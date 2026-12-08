@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_NF4Wa5aXHI3hytMP1PjmyQ0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I went through the winter swim listings around Toronto and nothing for 3-year-olds is open yet. I'll check again tomorrow and text you once something shows up.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2613,
+      "output_tokens": 588,
+      "cache_read_input_tokens": 18849,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

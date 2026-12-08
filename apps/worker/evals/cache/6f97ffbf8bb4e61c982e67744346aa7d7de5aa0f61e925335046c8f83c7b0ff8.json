@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_gem_u3EWa5dVuazK0w-IxJS4AQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_7123851292248023943",
+        "name": "lookup_week",
+        "input": {},
+        "_gemini_signature": "EtEGCs4GAVjVB3t9guP8rGpAgyX9HEWkO+8BodjP4gk6Sgk4Nvc+Gmh7HlboTo9lm+wa/tLpwQKVw6cSXB1R05fwOOFhCkzZwJ6nMme89Z6RclL6GCGGO5l5pPUBW2s64OKmLBV8Dx+C7tRa+3YnlVCQgjJwRhZPLUQz0GPb3ZDEB9wr7nJs5fgtM1UwHrxp9rqKi+5J7bQgXoM2q1SeG/BnQrDEFNUZWEzuzqIKLvmsQQlq961naM10nNjVdg/lsXYeykw6KQlHSwSJy4xIoLCqoUIIXTjv7P5obrBOJs59tApk8N+F5u/4ODTgi2C7Pn4GyPCzvYdr9SiLFeJUUOazcwcGmyVyTA/kODS3iofG+mi+m7V6k9EU4n17BAeJkCJm0uhDpINkkYk2itqlePrGPvdxiwva02CqFpJbDz9Lww64rkQ/3pGBqFChTCd5iYfjpTfbszYKXYks2wuM5v4+FlIcOp+gIAI7aZ3CfkmX7YWuC9d8JMlEJvLs9LXMOeaH9Li0fkRi4n+tlEbcygr80Am+C7mB8/4A+SW/dsPQb1m0ASqAUEglB5lwgTACvZ/lGfB0tgF/m7egMxLGre9Z/xS1hD14vta2upNhxUpEx+WlpG/JPdI3mq3zrNq17srCZJURnK89q8yqOKkx26LBPpqCfrraBrTpyUcrCs4ENjKkxU3Z2CqFTYEcmQbrIbMwubg+BUEaZh1BLPb9WbslnODVJYPpcA6QWB8lUgTVChXrZsIztKalCByGuAyQr0xvGdxpQfMo7b3skimLHYOGV1Een6i8TEH8e3f07voLuBFnokliGO1PkbxRTsA0m2Bc1JqFPs16wOYKaGNHiJkWDNt2jV6oeaJH0nOk5asfWqu8nOY2JBsI49nfjmYWQ9MKXpL0Mgb9eS9azXjk0HRDpstKIDXmBuVIghElefSU6u3a/HKXmQIev8TnakJ4ppYydne+PkbyW7DYipY6FCZrcB1yCJDOiK78pUli3hW8rYEs8WA7ctDdUB8v+9xYbadadwSUGh1pALA9Z8jLqMgb/B7KSrwilGhY/zqDc0npa77eQDgw6bJp42WVcO2MPrn5Dtyg+0m8tUOeo2r88rsvyZHztSuNP2viNZUj8bSqwXtz"
+      },
+      {
+        "type": "tool_use",
+        "id": "call_7123851292248025948",
+        "name": "search_village",
+        "input": {
+          "query": "free toddler activities today"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 264,
+      "cache_read_input_tokens": 17170,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

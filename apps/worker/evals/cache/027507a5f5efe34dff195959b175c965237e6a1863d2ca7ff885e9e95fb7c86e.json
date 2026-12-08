@@ -1,33 +1,29 @@
 {
   "response": {
-    "id": "msg_011CheB2AJkFQsG3fgA2qpKW",
+    "id": "msg_gem_HvcXa42NGffCxdIP1u36qAc",
     "type": "message",
     "role": "assistant",
-    "model": "claude-haiku-5-5",
+    "model": "gemini-4-hydrogen",
     "stop_reason": "end_turn",
     "stop_sequence": null,
     "content": [
       {
         "type": "text",
-        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"asks for the family's schedule for today\",\"language\":\"en\",\"language_request\":null}"
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"asking about today's schedule or list\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "EvkCCvYCAVjVB3tbad+JV76eHYNqogp2oElxBooEgVsihohEekxz38IkdwO/CfvsZ/LdIhjT3W+9DAiZpo2jDXJWcpnJzwzik80mEt5z8lP0a+Q1sKXNZi4EVCjskPGHrkF44rtq4JUOA0+H+S6V2SsoOVu/aWPWZ9aLhTRg/7b1qRWhiJXmAc+2xRb6lBjoS8ePwDPZkCFU5IctlLEJcMntLotqtyA+IvjTso4TaunQh8VdDxGTEDldkzBQBzG/KtDinDdKP9by8+oLWsbJ9GLx4PNTh2oXcpkQ+Xwo/maxXSMX5FE0NE5WIhRrL17+3Dfs9BiY3dCe8GdjeiWS74UAuFD0jaJsPYn3cMowpFshSzPb5U1tYMpdRrwjXNu35jh+gBnFg7CQ9anmupmJ93kwuFt8HdjayOTfXKc3nSgIsqPhvPFBIK3blEhckkFSYlA31ZsjxeJ0owiwYqwDlxiKubdsQgDMalNHtVIJAOsKXbdSPyYEkqKIey0="
       }
     ],
     "usage": {
-      "input_tokens": 19,
+      "input_tokens": 2049,
+      "output_tokens": 124,
+      "cache_read_input_tokens": 2110,
       "cache_creation_input_tokens": 0,
-      "cache_read_input_tokens": 5509,
-      "cache_creation": {
-        "ephemeral_5m_input_tokens": 0,
-        "ephemeral_1h_input_tokens": 0
-      },
-      "output_tokens": 45,
-      "output_tokens_details": {
-        "thinking_tokens": 0
-      },
-      "service_tier": "standard",
-      "inference_geo": "global",
-      "speed": "standard"
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
     }
   },
-  "elapsedMs": 1459
+  "elapsedMs": 2111
 }

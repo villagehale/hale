@@ -1,33 +1,29 @@
 {
   "response": {
-    "id": "msg_011Chg3cSQPdoiHJecsorKHY",
+    "id": "msg_gem_bfgXa5LwGcPLytMPmvWpgAQ",
     "type": "message",
     "role": "assistant",
-    "model": "claude-haiku-5-5",
+    "model": "gemini-4-hydrogen",
     "stop_reason": "end_turn",
     "stop_sequence": null,
     "content": [
       {
         "type": "text",
-        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"family schedule question about Saturday plans and kids' activities\",\"language\":\"en\",\"language_request\":null}"
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"parent asking for family activity options on Saturday around their schedule\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "Et8ECtwEAVjVB3twu6kIWJtZaiKJXnsr4eqzUqp4By5Bc8wLv1JPPKvz/BbcMC0RiJ7G50Xqhc7pfYJ9VLN7KeQR4czAfzVt8ZLU2hRAJ9JU6GTyCZyOPpm39LwoSwgGT9nWt7MG7DKeFppMP9kmrAo/USFiNlQpNBtCkSgX2TZpfmBPr6cs71NDtcmfGR+rBvEV0hoXzZcUoR9nSGtu0tDCErP23zhcp48nRMFlaZqBmNAFK4BsZZMcFhKvE2eFJGI/COQY5imb0lTCZqJY11jnwZCX3LMdlTs5sj26o3iyJrLROvlDkxyc03/Bq6hiP0VqWp5OJWD9sD8wTlkKXkRq3vKlekG64HWJQ804Jbg7E9EHbNhTR3xUyqU8Ylwus7IGSsC5+f9EmAiZn2LFynDRKxx/FSy8AooiDzSc4EscyDHSFuYJQrlmv0yn1VTBbFVR2TOQeDqQS51tnoi8o6/+BDEXPezVur1EPruZbeB2TJCZg9bFmEAPfZSqaF4gvyDLTxMQknwJawnohZxsmcRXs/SAhWv/fvlT3zzwWAuobCL2qTtNO+0hGPgx5jbfyGOYgR3xEOTOLmSd6dZMNoA4pVzTHuq9+4plJsGroljx3/YVj0Nu9P7B8e3is6iTYQJJU44+7zXOg+nYNbAXsH8LMzUoWmIlGk63yXsywNLj5IsrJ7uVLNxNhNCzXBaVN5eYZRtoHLZWaZsGDHiNcFWRHwkPM9u5d3e2qQAEdzzlo1uJ68+rpImiJmiEwIGCkMxr8KBEsEEPhZdJjdfbdbqfoI7IfgGPPv2RFEooRtMueA=="
       }
     ],
     "usage": {
-      "input_tokens": 40,
+      "input_tokens": 2049,
+      "output_tokens": 181,
+      "cache_read_input_tokens": 2124,
       "cache_creation_input_tokens": 0,
-      "cache_read_input_tokens": 5509,
-      "cache_creation": {
-        "ephemeral_5m_input_tokens": 0,
-        "ephemeral_1h_input_tokens": 0
-      },
-      "output_tokens": 52,
-      "output_tokens_details": {
-        "thinking_tokens": 0
-      },
-      "service_tier": "standard",
-      "inference_geo": "global",
-      "speed": "standard"
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
     }
   },
-  "elapsedMs": 955
+  "elapsedMs": 2085
 }

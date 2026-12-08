@@ -1,0 +1,10 @@
+{
+  "value": {
+    "reason": "early years centre reminder naming the child for a dinner tonight",
+    "clear": true,
+    "asks_to_add": false,
+    "text": "Robin's Holiday dinner is tonight, 5–7 PM at the Cedar Grove centre.\nCedar Grove EarlyON sent a reminder this morning.",
+    "about_the_kids": "yes"
+  },
+  "stopReason": "tool_use"
+}

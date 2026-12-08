@@ -1,33 +1,29 @@
 {
   "response": {
-    "id": "msg_011CheAvKH4xaHvoXhPe7H1Z",
+    "id": "msg_gem_jvYXa4jXNYqjo_UPx6GP6Q4",
     "type": "message",
     "role": "assistant",
-    "model": "claude-haiku-5-5",
+    "model": "gemini-4-hydrogen",
     "stop_reason": "end_turn",
     "stop_sequence": null,
     "content": [
       {
         "type": "text",
-        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"finding indoor activities for a toddler on a day they named; family week work\",\"language\":\"en\",\"language_request\":null}"
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"asking for indoor toddler activity ideas for Saturday\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "EuoFCucFAVjVB3tD2vuI72eN+Ke8Q/B57s+xbR/1GmreMHSX2t2wDBHRrRX6dg76phbObsnrWawtl508mooyvUiFPxVeTc3MBRNIswGevo2hHFCLmQQxBOhHn8bzCapfzpbU8Ukvlomlq3bO2D8fhq7jWGjbCtUPaj/rcv2A0QGgE3knr1BY2gy/V2xMOU5glFAhu/SrSkrcMAe24g+EgUwXb8uAMET8ZfM8BakSMkU9tSXKxE9JaBlwWUqKS/lMqR1I+3FtE54m9BPoJ3DAjM57YN9ppuYWWcQ3nB+cB+8hwD+STvmUNOXK18MeOcxkQiCvmTdQYiQc4wCUrHH/QGpUziY2J3+jACzOngqtEfFZP+VFUtdrc4hTEO8LGdZVSaGnSUBLsiAyvCHOGboDG+Z+kT45RZRP3uH+DdJ/kj0rky2S/eU8Fr/VpCO9+Sdk1cooKAIKC3z8X4pjqkJ10U77meqtEO4+QUfdB7IWzsPxSXFO7W5204x/Rt4IXLeclyIIsumJedxFX/J2Mor+c0ulNAA5ZI7YEqxyvFTjTPZjDSFUCBS9D1UiUVhJpOabw+y60U63r510AJP3zVWQoa1ghRvLoJ7bxgs+I8wFdonQm8WKsqQfekDXWCT1GX8OFKXILKcsM/IttYhUju7vrhkNucu8rktDN/5IUvROIr8EeqS6oqfJK8/lzj8ZCSMDoBPiZXNB+1sW5eDQo7Y6PHK+AnsTJjO9E6UJKRiH8G4TxACqbHxsQ550cqAlxpPIZV0O91S1GItKrfos+G/EwylNdqDCVoo7zkpFxna+ux/P21Kl6YFlpDoYrMawfSIvGHHGLdVHwjS09zA+Pvan1JR1cwEv/qyewPKByTBysaTbZc8RDG+3RxbEhtBqxVLfGsKi3R7AgX6HeH/odFpE93fLtkQTTJtVex1qNQ83uP4yFl0G29wK20QxwriQ7WXS5R0k54kDJx/yU2NZ/iT/VR8tTDbn9qBlu5Sce7Y="
       }
     ],
     "usage": {
-      "input_tokens": 30,
+      "input_tokens": 2049,
+      "output_tokens": 212,
+      "cache_read_input_tokens": 2111,
       "cache_creation_input_tokens": 0,
-      "cache_read_input_tokens": 5509,
-      "cache_creation": {
-        "ephemeral_5m_input_tokens": 0,
-        "ephemeral_1h_input_tokens": 0
-      },
-      "output_tokens": 55,
-      "output_tokens_details": {
-        "thinking_tokens": 0
-      },
-      "service_tier": "standard",
-      "inference_geo": "global",
-      "speed": "standard"
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
     }
   },
-  "elapsedMs": 1484
+  "elapsedMs": 5555
 }

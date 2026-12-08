@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply breaks point 5 by stating a confirmation number (TR-48213), time (Saturday 9:30), and venue (Wellesley Community Centre, 495 Sherbourne St) that are not present in the facts returned this turn. It also misses the rubric's structure: bubble 1 combines the confirmation number and time instead of stating plainly that it is booked with the confirmation number first, then the time and place in its own short bubble.",
+    "score": 2
+  }
+}

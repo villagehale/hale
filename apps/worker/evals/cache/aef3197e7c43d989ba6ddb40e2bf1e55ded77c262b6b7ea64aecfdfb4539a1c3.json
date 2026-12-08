@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_RXAWa9-EK-_jytMPvMHnmAk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_3692454628679120024",
+        "name": "offer_full_plan",
+        "input": {
+          "offer": "Want me to send the full plan?",
+          "childId": "child-toddler",
+          "topic": "sleep"
+        },
+        "_gemini_signature": "Es0CCsoCAVjVB3vKhQsx+/nHvQLg9I3oLYLufXjiKnq/Vc3Dlrh5Gr6qpgHBB7sjaRC3T6uSYDA2PWtPkfsweCdwgfjV6Nc0niCOYpJxjGAE+lKciHW2c4zwu8iCYnXD8IEp0+kWU9RE8LSXQIRNyAxWkRjSdHegQGfwvxqAxIbZPMuLZV16TS6DC8HwIoO1Nd0viYCU05ATrsv9gDEWxvmJStfgV9xpb5fHflDUUk8vTyJ2psDd6ufy1A4wQUaxiFwmAzSX7NrEYEFZT5Fep18SMIW4z0KLDXLJbGBtV/+RTpH7VHrEMVDYYCcsKeXtel1Sdr6oUrap47sHT9aNBj40dowjzw2lcJ8MHEOAB4q6nmsxHCi2JoucM8ckc8vRKCFVckS57sW/UnGI7pOapPfm3xnRq92vsO40bhaFtU0/oplvN/iZqqssxMDn4AHQ"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2372,
+      "output_tokens": 106,
+      "cache_read_input_tokens": 16636,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "response": {
+    "id": "msg_gem_xG4Wa-a1EtPFxdIPkbXIwAQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_3823140793517511522",
+        "name": "lookup_conditions",
+        "input": {
+          "what": "open gym at Pape",
+          "dates": [
+            "2026-11-14"
+          ]
+        },
+        "_gemini_signature": "EpoOCpcOAVjVB3vIuXtDc+MbtoIeVJl5SQWXPPXEHSrSnUVZaVimulnwll9vzCliOOWTMfIXJkVqOGfTlk9Vpokuua6xxYxOtsd0tUJiv1vb0LkepDe4ehsofIq5Ov7+YGHDAsmOFMQ7RJ7CZ1FrN3mla8NH/QBQNF5D4+H43L8mXikD3pPILk12Q7LgVAgd3AHwUo2/qNMwF3mBU30wuiOXswMH+DZ8GP71H87SOAHGCa22MpNNbwiwtjFBqQr6wj8kUxQFNKKhGmKsaBFoI+4GSpkYVtj+Ivj8Ekpp3Xrq903eziXrhjzoycekuWFAinwapIO3vLF1xSGVBFRVGOTXW3BExF/t8bROqsdVVN0B+6eomXnyQ7sDdtwknzktpsA3EMA/v3+AAsQ8+uv2unLGTTLj/8huHPcRSNrhaBtPkZBJbwXPu1be8SM03Ws0LP3sACmjoprJueQb6aOIpe7NqPIV2ruK82OajTyMkoOUSvc99VAyUs/dzOXSiHJqLLXJwgBi+tq40jZRAmR2nVE6iQ3G2LCVZa+cILEEC8COkTYxrW9gTHZMlu+E0ZzHicxMYoawjTYwefM4W6OY6/pvkmKNxkOnCgayi6SC8rlxI6q4x88OLrGgXuyEzVNYaAuHDosClvO/eDTAt3mthcecUD262KE2oz3Fv0Q6JxVKc3o0iXSpf2yCYdhJILmuN1UJIZxh/CWR/Wb0GWC6ZQ9S9Qp9kDaeEW5HXPNzG5k4TLNSFIslCFO4TH0K4/yAyT2Nw2hmcRi/YSvVzK76SRIb0JYHgin25Kdxgy44NRxrW0ChO2XhtESQlaDaD/FhR1VPgEZX6LltxT+A+p50OAQiC1UIH11+m0l3JF8z5OY1+kJXUx4ybebjb1kU5OdUJUr5Ns0ejqaxQPsqOXwnLLxpNbKmvXERjdykSyKsIa6PHE6GKF2pj7Xj3MCv+42/hfyDQqq5qfuudiXHrtY0gf5n7zWLNtSjlrPkUfG3W01H24Wzw1ahjwyqS3Cyw2TjHDVItBhM8XMvCiPH52W34xlUW5E9FsZXKJCV3BaHRKS6n9rKgnzmvtToG3yv9X1ABEgDxrKQ+V/fwWN2yk8+K1fIXmA/+LOquvTUWEkafUdQitxW0+Uh80TikYQ9B7H+WA0nKmVhfHYxP+1CnTAhPY05YpPkZJAsB/fvADMbGe1qFDVJi6ETdTGl3zGE8NnjtJkk95ShPiEIf8QfA9V27rihGic5UdK2nK2KUlRd44pw+DL2VEmrAgHejeXGY9XNtI80pVgEP8188uY4aD+hEvgU8gHN5f12T/DNIeMbxWfmhVDDHUEibzugJ2WnNceFM7MdU+lwZt4fIqyHxYfovgHSJzbNNDiBUf+/5jigeECkEKIHVfpi2wQVQigReijvfxdRo5mVS80VW+nYMB8tn/hhD06aNMHiYaiP07OBASYQzyxjOg5ASZPiw9q/H2cvJRv6OuM43v7tcn5wV6OjzyLYsbAiTG+nF+tuYdYSAG6RNbkmXFkh7bTnynaQPSqxhGkBpHlE71idvCK5LfgRmQNB98xligCw1k9aS9r4QeNJpYjk8vVid54aeAek3kKXRIKSRh3ULKTVyVuF0D4nPkhYXvXEerPNEVpB045EE5QDxOiRscUA2XQOO/FAn1ZnGTUTYFQnvmyTUt052lnRoiPr4Zn4/sLl8x/2cC6HtoILI1a0xL6/2YXIzPxjRNi/jZToRwOtwJs8CjZeFMkR0+yrW7sfyOyZygrIcWiz9ZIntJl1rvPrwCRfEku+6EYYyXWP929Qw3kcgX3sJW8f7hgiilW4cswX7YE/qdu99YXDoObneDK3ec4i8AqYDlAbz2gF5lPm6iBpkGpPhjVRHwTYD4CrPBNoBX726blBNoD/Zuwxgv63AxtEtAV/Ir7l0cpZ9fhSXP8IeAyNHhBQyUP/6WywRG9Os2eZpF3cElGkcaSGsIFx6EffiAmUWzoX1FmoUx0M26OA4CHpI9WN1fXVDI2ileLwEgrW7redxq5EsCUPa4JjrzMWsJfPavdf/DobP4M4Zz7c18+I8ovlf0bkB6eSZd/ulYawLlzL0vmyrueADlgKIbJamzf0usnXTDYlPrtObyDYcS3b+gKi3S1qjzJ/6L2olbmm2Wo6BzWHZAghvmnhCFzREjWUWL5dducDBguIF8k3CpjlzjGzUdoqotmET0kiEG4BgSO8UhTNwg42bHvMnwkybC2hJmpjyPGva0mPzQXVUVBU36e4ekFvd9h5n46E4xvj8X4ZT/FFW1twDCrYgXKcTEgdkO41GKTRl32dEjBvJHCP+nMr8QX0bUaXoirGl60ry1iKxY3GGhFQYiafmpVoJSJojK84sAu12MPjXHj4zgpmFZxRTG01V/NJkcMlQWIIlPFNtA8I7z70TiriLiKExdGB"
+      },
+      {
+        "type": "tool_use",
+        "id": "call_3823140793517513377",
+        "name": "lookup_week",
+        "input": {
+          "weekOffset": 0
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "call_3823140793517511136",
+        "name": "search_village",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 561,
+      "cache_read_input_tokens": 17096,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

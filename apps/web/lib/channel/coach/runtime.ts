@@ -7,6 +7,7 @@ import {
   type RunAgentResult,
   type Skill,
   agentRunCostUsd,
+  invokeTool,
   pickLane,
   pickModel,
   runAgent,
@@ -162,6 +163,8 @@ import {
   loadCalendarYesGrounding,
 } from './calendar-yes-grounding';
 import { draftOriginForTurn, productionChannelDraftPort } from './draft';
+import { earlyBubbleFrom, earlyBubbleStream } from './early-bubble';
+import { startEarlySearch } from './early-search';
 import { dropEmailOnlyTokens } from './email-only-tokens';
 import {
   type ExperienceCardIntent,
@@ -170,6 +173,8 @@ import {
 } from './experience-card-tool';
 import { createFastReplyClient, foundThisTurn } from './fast-reply';
 import {
+  type FindSearchArgs,
+  type FindTurnReadInput,
   type FindTurnReading,
   augmentCoachSkillForFindPrivate,
   createFindTurnReader,
@@ -227,6 +232,7 @@ import {
 } from './tools';
 import { type CoachRegistrationDistrict, loadCoachRegistrationDistrict } from './toronto-district';
 import { augmentCoachSkillForVoiceMemos, replyAsVoiceMemoTool } from './voice-memo-tool';
+import { weekReadNeeded } from './week-gate';
 
 /**
  * VIL-221 · C2 — the coach, over SMS.
@@ -260,6 +266,31 @@ import { augmentCoachSkillForVoiceMemos, replyAsVoiceMemoTool } from './voice-me
 /** The whole turn's model budget. Six steps is enough for lookup_week → resolve → two
  * drafts → answer, and a hard stop short of a loop that would outrun the ack. */
 const MAX_STEPS = 6;
+
+/**
+ * VIL-952 · `lookup_week` for this week, before the coach's first step. Same rails as a
+ * model call (input check, child-content gate, the permitted audit row), never the turn's
+ * `toolActed` count: a read is not an action. Any failure is logged and left out, so the
+ * model still has the tool and reads the week itself.
+ */
+async function readWeekBeforeCoach(
+  tool: RegisteredTool,
+  turn: ChannelTurn,
+  guardDeps: GuardDeps,
+): Promise<unknown> {
+  try {
+    return await invokeTool(
+      tool,
+      {},
+      { familyId: turn.familyId, actor: turn.parentUserId },
+      guardDeps,
+    );
+  } catch (err) {
+    if (contextReadAborted(err)) throw err;
+    console.error({ loader: 'thisWeek', ...contextFault(err) }, 'coach: week read failed');
+    return null;
+  }
+}
 
 /** A last answer on the cheap lane, after the coach lane has already failed twice.
  * Short on purpose: the parent is waiting, and a later redelivery still answers
@@ -355,6 +386,11 @@ export interface ChannelCoachPorts {
   /** Their coarse area's outlook, today onward (VIL-435). Optional: absent or empty
    * leaves the key out. */
   loadForecast?(familyId: string): Promise<ForecastDay[]>;
+  /**
+   * VIL-952 · whether this text reads the week before the first step. Production leaves
+   * it unset and gets {@link weekReadNeeded}; an eval arm can turn the read off.
+   */
+  needsWeek?(text: string): boolean;
   /** VIL-303 · this parent's earlier noes that are true now. Optional: absent or empty
    * leaves the key, the addendum and the correction verb out. */
   loadOwedCorrections?(familyId: string, parentUserId: string): Promise<OwedCorrection[]>;
@@ -442,12 +478,7 @@ export interface ChannelCoachPorts {
    * wires the model read, which answers not a find on a missing client or a failed
    * read (logged), so a calendar edit is never treated as a search.
    */
-  readFindTurn(input: {
-    text: string;
-    transcript: readonly { role: string; content: string }[];
-    /** The turn deadline, so the read aborts with the turn. */
-    signal?: AbortSignal;
-  }): Promise<FindTurnReading>;
+  readFindTurn(input: FindTurnReadInput): Promise<FindTurnReading>;
   /**
    * VIL-524. On a nearby-find turn, after the model writes, this decides whether
    * the whole reply is internal reasoning. Required: production wires the model
@@ -726,7 +757,10 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
       // not a find. The read is a model call on the SMS hot path, so it runs beside the
       // family context and the other reads rather than in front of them.
       const loadProviderWatch = ports.loadProviderWatch;
-      const [providerWatch, emailLit, { findTurn }, familyContext] = await Promise.all([
+      // VIL-952 · on a lit 1:1 turn the find read also reads the search's arguments, so a
+      // find's search can start before the coach's first step.
+      const earlySearchLit = turn.replyBubbles === true && turn.audience === 'direct';
+      const [providerWatch, emailLit, findReading, familyContext] = await Promise.all([
         withinBudget(
           'provider_watch',
           loadProviderWatch
@@ -745,7 +779,12 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
             : false,
           false,
         ),
-        ports.readFindTurn({ text: turn.body, transcript, signal: currentTurnSignal() }),
+        ports.readFindTurn({
+          text: turn.body,
+          transcript,
+          signal: currentTurnSignal(),
+          ...(earlySearchLit ? { searchArgs: { localNow: localDay.localNow ?? null } } : {}),
+        }),
         readOr(
           'loadContext',
           () =>
@@ -772,6 +811,9 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
           ),
         ),
       ]);
+      const findTurn = findReading.findTurn;
+      const plannedSearch: FindSearchArgs | null =
+        earlySearchLit && findReading.findTurn ? (findReading.searchArgs ?? null) : null;
       // The 1:1 skill stays byte-identical. The group section is a second file,
       // loaded only when this turn is the family group.
       const cardsLit = turn.audience !== 'group' && (ports.experienceCardsEnabled?.() ?? false);
@@ -985,6 +1027,11 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
       if (media.unwatched.length > 0) {
         Object.assign(context, { arrivedMedia: media.unwatched });
       }
+      // VIL-952: a re-ask after the first bubble already went. The model reads what the
+      // parent has, so the rest follows it. Absent on every other turn.
+      if (turn.alreadySent && turn.alreadySent.length > 0) {
+        Object.assign(context, { alreadySent: turn.alreadySent });
+      }
       // VIL-482. Facts from a .vcf the parent attached. Absent when this turn had
       // none, so an ordinary turn's prompt bytes stay the same.
       if (media.contacts.length > 0) {
@@ -1045,6 +1092,15 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         directBubbles && katReply ? katReply : null,
       );
       if (groupKat) skillForTurn = await appendGroupKatVoice(skillForTurn);
+      // VIL-952 · a lit 1:1 find keeps each pick's line short (Sloane, 2026-12-08). Scoped
+      // to find turns so the other kat-reply recordings keep their bytes.
+      if (directBubbles && katReply && findTurn) {
+        const short = await loadCronSkill('coach-kat-find-short');
+        skillForTurn = {
+          ...skillForTurn,
+          instructions: `${skillForTurn.instructions}\n\n${short.instructions}`,
+        };
+      }
       if (photoFacts) {
         Object.assign(context, {
           photoFacts: photoKeep
@@ -1076,7 +1132,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               const startedAt = Date.now();
               // A fresh tool set per turn: the two-draft cap is a closure inside it, so a
               // reused set would spend this text's budget on the last one's.
-              const builtTools = ports.buildTools(
+              const ownTools = ports.buildTools(
                 turnForTools,
                 (actionId) => draftedActionIds.push(actionId),
                 (offer) => {
@@ -1108,6 +1164,24 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   photoDateOffer = offer;
                 },
               );
+              // VIL-952 · a find's search starts now, on the arguments the find read gave,
+              // before the coach's first step. It writes nothing; the model's call takes it
+              // only with exactly those arguments, and anything else throws it away.
+              const searchTool = ownTools.find((tool) => tool.name === 'search_village');
+              const earlySearch =
+                plannedSearch &&
+                directBubbles &&
+                !groupScoped &&
+                media.blocks.length === 0 &&
+                searchTool
+                  ? startEarlySearch(searchTool, plannedSearch, {
+                      familyId: turn.familyId,
+                      actor: turn.parentUserId,
+                    })
+                  : null;
+              const builtTools = earlySearch
+                ? ownTools.map((tool) => (tool === searchTool ? earlySearch.tool : tool))
+                : ownTools;
               // VIL-439 (T18): no inbox, memory or Gmail tools in a group, and calendar reads
               // are busy-only, on every group turn. VIL-615: once read_email returns text,
               // only reads run for the rest of the turn.
@@ -1200,6 +1274,33 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                     ]
                   : []),
               ]);
+              // VIL-952 · the week, read before the first model step. On a lit 1:1 turn that
+              // is not a find, `lookup_week` for this week runs now, through the same rails a
+              // model call takes, and its result rides the context as `thisWeek`, so a
+              // schedule question is answered in one step instead of two. A pure read: it
+              // changes nothing, and a read that fails is left out (the tool is still there).
+              // Only on a text about their own days (week-gate.ts); every other turn keeps
+              // the tool and reads the week itself if it needs to.
+              const weekTool =
+                directBubbles &&
+                !groupScoped &&
+                !findTurn &&
+                media.blocks.length === 0 &&
+                (ports.needsWeek ?? weekReadNeeded)(turn.body)
+                  ? tools.find((tool) => tool.name === 'lookup_week')
+                  : undefined;
+              const thisWeek = weekTool
+                ? await readWeekBeforeCoach(weekTool, turn, ports.guardDeps)
+                : null;
+              // Only a turn that holds the week is told what it is, so every other turn
+              // keeps its prompt bytes.
+              if (thisWeek !== null) {
+                const addendum = await loadCronSkill('coach-this-week');
+                skillForTurn = {
+                  ...skillForTurn,
+                  instructions: `${skillForTurn.instructions}\n\n${addendum.instructions}`,
+                };
+              }
               // A tool that throws, a provider that times out, a step that runs long: the
               // loop can break anywhere, and by then the drafts it made are already rows.
               // Re-thrown rather than handled — the router owns what a parent is told.
@@ -1234,6 +1335,48 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               // reply and the send still have to finish.
               const slowSignal =
                 turnSignal && cutover ? AbortSignal.any([turnSignal, cutover.signal]) : turnSignal;
+              // VIL-952 · the first bubble early, on a lit 1:1 iMessage turn the router armed.
+              // Not on a turn with a photo or a file (the page read has its own gates), and
+              // not once a tool chose something that changes how the answer goes out.
+              const earlyBubble = turn.earlyBubble;
+              const findPagesNow = () => [
+                ...offeredThisTurn.read().flatMap((item) => (item.url ? [item.url] : [])),
+                ...offeredThisTurn.findLinks().map((link) => link.url),
+              ];
+              const early =
+                directBubbles && earlyBubble && media.blocks.length === 0
+                  ? earlyBubbleStream({
+                      send: earlyBubble,
+                      candidate: (paragraph) =>
+                        earlyBubbleFrom(paragraph, {
+                          children,
+                          now,
+                          activityLinks: turnLinks(),
+                          findPages:
+                            findTurn || findPagesNow().length > 0
+                              ? findPagesNow().map((url) => ({ ref: linkRef(url), url }))
+                              : null,
+                        }),
+                      // A drafted action rides a receipt the failed-turn path owns, so a turn
+                      // that drafted waits for the whole answer.
+                      blocked: () =>
+                        draftedActionIds.length > 0 ||
+                        voiceChosen ||
+                        experienceCard !== null ||
+                        groupLeave !== null ||
+                        reactionChoice !== null ||
+                        photoDateOffer !== null ||
+                        signupOffers.length > 0 ||
+                        gmailNotice !== null ||
+                        emailTexts().length > 0,
+                      onDiverged: () =>
+                        console.warn(
+                          { outcome: 'early_bubble_diverged' },
+                          'channel coach: the step that wrote the early bubble was not the answer',
+                        ),
+                    })
+                  : null;
+              const earlyStarted = () => early?.started() === true;
               const runCoach = (
                 attachments: Anthropic.ContentBlockParam[],
                 coachContext: object,
@@ -1255,9 +1398,13 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   guardDeps,
                   ...(attachments.length > 0 ? { attachments } : {}),
                   ...(slowSignal ? { signal: slowSignal } : {}),
+                  ...(early && !degraded ? { answerStream: early.hooks } : {}),
                 });
               let coachBlocks = media.blocks;
-              let coachContext: object = turnContext;
+              let coachContext: object = {
+                ...turnContext,
+                ...(thisWeek !== null ? { thisWeek } : {}),
+              };
               let degraded = false;
               const degrade = (err: unknown) => {
                 degraded = true;
@@ -1267,7 +1414,9 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 );
                 return runCoach(coachBlocks, coachContext, true);
               };
-              const nothingWritten = () => !toolActed && draftedActionIds.length === 0;
+              // A bubble the parent may already have is written too: nothing retries after it.
+              const nothingWritten = () =>
+                !toolActed && draftedActionIds.length === 0 && !earlyStarted();
               let answeredOnCheapLane = false;
               const answerOnCheapLane = async (why: unknown): Promise<RunAgentResult> => {
                 const lane = pickLane('answer');
@@ -1356,6 +1505,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                     if (
                       toolActed ||
                       draftedActionIds.length > 0 ||
+                      earlyStarted() ||
                       !documentRefused(err, media.blocks)
                     )
                       throw err;
@@ -1379,6 +1529,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   if (
                     toolActed ||
                     draftedActionIds.length > 0 ||
+                    earlyStarted() ||
                     !coachRetryRecoverable() ||
                     contextReadAborted(err)
                   ) {
@@ -1398,6 +1549,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   gmailNotice?.status !== 'ready' &&
                   !degraded &&
                   nothingWritten() &&
+                  !earlyStarted() &&
                   coachRetryRecoverable()
                 ) {
                   try {
@@ -1686,12 +1838,16 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 ? joinReplyBubbles(toSmsBubbles(spoken, { ...smsArgs, bubbles: !noticeReady }))
                 : toSmsReply(spoken, smsArgs);
               await ports.recordRun(record('completed'));
+              // VIL-952: the early bubble's send settles before the answer is handed back,
+              // so the rest can never overtake it.
+              const sentEarly = early ? await early.settle() : null;
               const card = experienceCard as ExperienceCardIntent | null;
               const capabilityNotes: CapabilityNotes | null =
                 declined.length > 0 || corrected.length > 0 ? { declined, corrected } : null;
               const chosen = reactionChoice as ReactionChoice | null;
               return {
                 reply,
+                ...(sentEarly !== null ? { earlyBubble: sentEarly } : {}),
                 planOffer,
                 activityPromise,
                 spotWatch,

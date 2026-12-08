@@ -126,6 +126,7 @@ import {
   type RouterResult,
   TurnDeferred,
   routeChannelMessage,
+  withEarlyBubbleFirst,
 } from './route';
 import { darkSideTurn } from './side-turn.fixture';
 import type { SmokeAlarmClaim } from './smoke-alarm';
@@ -10524,6 +10525,262 @@ describe('several bubbles through the production ledger and database', () => {
       'Bring a towel.',
       'Swim is Saturday at 10.',
     ]);
+  });
+
+  // VIL-952 · the first bubble early (COACH_EARLY_BUBBLE).
+  let liveBodies: () => string[] = () => [];
+  async function textEarly(
+    parent: { familyId: string; parentUserId: string },
+    coach: {
+      respond: (turn: ChannelTurn, rejected: readonly string[]) => Promise<ChannelTurnResult>;
+    },
+    lit = true,
+    extra: Partial<Parameters<typeof harness>[0]> = {},
+  ) {
+    vi.stubEnv('COACH_BUBBLES_ENABLED', 'true');
+    if (lit) vi.stubEnv('COACH_EARLY_BUBBLE_ENABLED', 'true');
+    const apology = fakeApology();
+    const h = harness({
+      coach,
+      apology,
+      context: { body: 'what is on saturday', reply: IMESSAGE },
+      ...extra,
+    });
+    h.deps.database = db.database;
+    h.deps.turns = auditTurnLedger(db.database);
+    liveBodies = () => h.transport.bodies();
+    const clock = new Date();
+    h.deps.now = () => clock;
+    const [inbound] = await db.database
+      .insert(schema.channelMessages)
+      .values({
+        ...parent,
+        channel: 'imessage',
+        providerChatId: IMESSAGE.chatId,
+        direction: 'in',
+        category: 'reply',
+        status: 'delivered',
+        body: 'what is on saturday',
+      })
+      .returning({ id: schema.channelMessages.id });
+    const inboundId = inbound?.id as string;
+    const result = await routeChannelMessage(
+      h.deps,
+      job({
+        family_id: parent.familyId,
+        parent_user_id: parent.parentUserId,
+        channel_message_id: inboundId,
+      }),
+    );
+    return { result, inboundId, said: h.transport.bodies(), apology };
+  }
+
+  const answered = (reply: string): ChannelTurnResult => ({
+    reply,
+    planOffer: null,
+    activityPromise: null,
+    spotWatch: null,
+  });
+
+  it('sends the first finished bubble before the coach returns, then the rest, each once and in order', async () => {
+    const parent = await seedFamily(db.database);
+    let saidBeforeReturn: string[] = [];
+    const coach = {
+      async respond(turn: ChannelTurn) {
+        expect(turn.earlyBubble).toBeDefined();
+        expect(await turn.earlyBubble?.('Swim is Saturday at 10.')).toBe(true);
+        saidBeforeReturn = [...liveBodies()];
+        return answered('Swim is Saturday at 10.\nBring a towel.');
+      },
+    };
+    const { result, inboundId, said } = await textEarly(parent, coach);
+    expect(result.status).toBe('agent_replied');
+    expect(said).toEqual(['Swim is Saturday at 10.', 'Bring a towel.']);
+    expect(saidBeforeReturn).toEqual(['Swim is Saturday at 10.']);
+    const out = await db.database
+      .select({ dedupeKey: schema.channelMessages.dedupeKey })
+      .from(schema.channelMessages)
+      .where(
+        and(
+          eq(schema.channelMessages.familyId, parent.familyId),
+          eq(schema.channelMessages.direction, 'out'),
+        ),
+      );
+    expect(out.map((row) => row.dedupeKey).sort()).toEqual([
+      `turn-reply:${inboundId}:0`,
+      `turn-reply:${inboundId}:1`,
+    ]);
+    const claims = await db.database
+      .select({ targetId: schema.auditLog.targetId })
+      .from(schema.auditLog)
+      .where(
+        and(
+          eq(schema.auditLog.familyId, parent.familyId),
+          eq(schema.auditLog.actionTaken, TURN_ANSWERED_ACTION),
+        ),
+      );
+    expect(claims).toEqual([{ targetId: inboundId }]);
+  });
+
+  it('an answer that no longer starts with the early bubble keeps it first and never repeats it', async () => {
+    const parent = await seedFamily(db.database);
+    const coach = {
+      async respond(turn: ChannelTurn) {
+        await turn.earlyBubble?.('Swim is Saturday at 10.');
+        return answered('Bring a towel.\nSwim is Saturday at 10.');
+      },
+    };
+    const { said } = await textEarly(parent, coach);
+    expect(said).toEqual(['Swim is Saturday at 10.', 'Bring a towel.']);
+  });
+
+  it('a re-ask after the claim gate is told what went, is offered no second early bubble, and nothing is sent twice', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const parent = await seedFamily(db.database);
+    const turns: ChannelTurn[] = [];
+    const coach = {
+      async respond(turn: ChannelTurn) {
+        turns.push(turn);
+        if (turns.length === 1) {
+          await turn.earlyBubble?.('Swim is Saturday at 10.');
+          return answered("Swim is Saturday at 10.\nYou're registered for it.");
+        }
+        return answered('Swim is Saturday at 10.\nBring a towel.');
+      },
+    };
+    const { said } = await textEarly(parent, coach);
+    expect(turns).toHaveLength(2);
+    expect(turns[1]?.earlyBubble).toBeUndefined();
+    expect(turns[1]?.alreadySent).toEqual(['Swim is Saturday at 10.']);
+    expect(said).toEqual(['Swim is Saturday at 10.', 'Bring a towel.']);
+  });
+
+  it('the rest failing after the early bubble sends nothing more: no apology, the turn answered', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const parent = await seedFamily(db.database);
+    const coach = {
+      async respond(turn: ChannelTurn): Promise<ChannelTurnResult> {
+        await turn.earlyBubble?.('Swim is Saturday at 10.');
+        throw new Error('model_failed');
+      },
+    };
+    const { result, said, apology } = await textEarly(parent, coach);
+    expect(result.status).toBe('agent_replied');
+    expect(said).toEqual(['Swim is Saturday at 10.']);
+    expect(apology.calls).toBe(0);
+  });
+
+  it('a bubble that claims a booking the ledger does not back waits for the whole answer', async () => {
+    const parent = await seedFamily(db.database);
+    let early: boolean | undefined;
+    const coach = {
+      async respond(turn: ChannelTurn) {
+        early = await turn.earlyBubble?.("You're registered for swim on Saturday at 10.");
+        return answered('Swim is Saturday at 10.\nBring a towel.');
+      },
+    };
+    const { said } = await textEarly(parent, coach);
+    expect(early).toBe(false);
+    expect(said).toEqual(['Swim is Saturday at 10.', 'Bring a towel.']);
+  });
+
+  function enforcing(reader: ClaimReader): ClaimEnforcer {
+    return createClaimEnforcer({
+      enforces: () => true,
+      reader,
+      loadContext: async () => ({
+        status: 'ready',
+        rows: [],
+        language: 'en',
+        timeZone: 'America/Toronto',
+      }),
+    });
+  }
+
+  it('when the claim reader enforces, a clean bubble still goes early and a failed read waits without silencing the reply', async () => {
+    const parent = await seedFamily(db.database);
+    const clean = scriptedClaimReader(() => []);
+    const coach = {
+      async respond(turn: ChannelTurn) {
+        expect(await turn.earlyBubble?.('Swim is Saturday at 10.')).toBe(true);
+        return answered('Swim is Saturday at 10.\nBring a towel.');
+      },
+    };
+    const sent = await textEarly(parent, coach, true, { claimEnforcer: enforcing(clean) });
+    expect(sent.said).toEqual(['Swim is Saturday at 10.', 'Bring a towel.']);
+    expect(clean.bodies[0]).toBe('Swim is Saturday at 10.');
+
+    const parent2 = await seedFamily(db.database);
+    let reads = 0;
+    const failing = scriptedClaimReader(() => {
+      reads += 1;
+      return reads === 1 ? 'unreachable' : [];
+    });
+    let early: boolean | undefined;
+    const again = {
+      async respond(turn: ChannelTurn) {
+        early = await turn.earlyBubble?.('Swim is Saturday at 10.');
+        return answered('Swim is Saturday at 10.\nBring a towel.');
+      },
+    };
+    const held = await textEarly(parent2, again, true, { claimEnforcer: enforcing(failing) });
+    expect(early).toBe(false);
+    expect(held.result.status).toBe('agent_replied');
+    expect(held.said).toEqual(['Swim is Saturday at 10.', 'Bring a towel.']);
+    expect(held.said.filter((body) => body === 'Swim is Saturday at 10.')).toHaveLength(1);
+  });
+
+  it('a stop hold blocks the first bubble and the rest of the reply', async () => {
+    vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
+    const parent = await seedFamily(db.database);
+    await db.database.insert(schema.parentChannels).values({
+      familyId: parent.familyId,
+      userId: parent.parentUserId,
+      kind: 'sms',
+      phoneE164Encrypted: encryptString(PHONE),
+      phoneE164Hash: phoneBlindIndex(PHONE),
+      verifiedAt: new Date(),
+      revokedAt: null,
+    });
+    await db.database.insert(schema.optOutHeldMessages).values({
+      providerMessageId: 'pm-stop',
+      phoneHash: phoneBlindIndex(PHONE),
+      heldAt: new Date(),
+      nextReadAt: new Date(),
+      kind: 'stop_pending',
+    });
+    let early: boolean | undefined;
+    const coach = {
+      async respond(turn: ChannelTurn) {
+        early = await turn.earlyBubble?.('Swim is Saturday at 10.');
+        return answered('Swim is Saturday at 10.\nBring a towel.');
+      },
+    };
+    const { result, said } = await textEarly(parent, coach);
+    expect(early).toBe(false);
+    expect(said).toEqual([]);
+    expect(result.status).toBe('agent_silent');
+  });
+
+  it('dark, the coach is offered no early bubble', async () => {
+    const parent = await seedFamily(db.database);
+    let offered = true;
+    const coach = {
+      async respond(turn: ChannelTurn) {
+        offered = turn.earlyBubble !== undefined;
+        return answered('Swim is Saturday at 10.\nBring a towel.');
+      },
+    };
+    const { said } = await textEarly(parent, coach, false);
+    expect(offered).toBe(false);
+    expect(said).toEqual(['Swim is Saturday at 10.', 'Bring a towel.']);
+  });
+
+  it('withEarlyBubbleFirst keeps the early bubble first, once', () => {
+    expect(withEarlyBubbleFirst(['A', 'B'], null)).toEqual(['A', 'B']);
+    expect(withEarlyBubbleFirst(['A', 'B'], 'A')).toEqual(['A', 'B']);
+    expect(withEarlyBubbleFirst(['B', 'A ', 'C'], 'A')).toEqual(['A', 'B', 'C']);
+    expect(withEarlyBubbleFirst(['B'], 'A')).toEqual(['A', 'B']);
   });
 
   it('appends a venue page the answer named to the last bubble, by one read', async () => {

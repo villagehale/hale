@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_g3YWa76iB7mlytMPs5K4sA4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Family open gym at Pape Recreation Centre is Sat, Nov 14 at 1:00. [link-23b281]\n\nIt's a drop-in for ages 1 to 6, so just show up with $4.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 20345,
+      "output_tokens": 783,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

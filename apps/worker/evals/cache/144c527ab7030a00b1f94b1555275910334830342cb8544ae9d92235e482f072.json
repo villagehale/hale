@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_eHgWa4DnILmsytMPnJCbqAY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_1372031609507698598",
+        "name": "offer_full_plan",
+        "input": {
+          "offer": "Want me to send the full plan?",
+          "childId": "child-toddler",
+          "topic": "sleep"
+        },
+        "_gemini_signature": "EvMFCvAFAVjVB3tTzXIxDdYPeC5pToFcO9hBX+d8NrRzfVLlZCmdKsgJY77IulHbxeBSKjlX7MNIEkhIjX3A2yDI7O+zGHyUdwnwvYYDI2ZGN2mgRb3xA6YfUsNsVcWEQGYNuHK60Qm+M/YzHS9dRA0s5kG5kDeoTLu/H/Un+nouec/T01vmIFDMivP5zgCRGFkabLeJpgA9oKedbNHvVKt6rBE8sY6LIjZsDevn32OpQWCu6bOZkA8YCZUxhtEKdawUGdF20p0waoufrqJVBgdXmGLgTqmTuHa6nLrW8uvighQu4Rtkj9Svid0spXR2lh6AyXAPd+tu9PKiF4IlcXn02l3xfqk4OIJXkdNDhh4Z5GG3CxNSIjrpK0ak+C8HVJAQun6YX2ECb/Ms5wiylrUkV21pM/IviELSY/9AVhoVjbY3GZbyiWuTKwDLkT9pmfO09WuriNtizCVcdR/jZQ+PP28YFDPmIJBlwJSpn9A3fauBtvKzNVSAb6+SPXe+CM41TlFOZbTlI3Iw5IenF5aM7QBNW9ArFewQNuyz16+ZCw9yQGj94TMLMPlKNhUbU3nDfZZZ3Xsh6NYgx4856wKJksZxi/LEJKesXtBsQY9mI4d0VuXwR8ZrSoMErtwO5DheffvuthnD666JumXsvBmhRLS+bLjpKYH3TIrKhhZO+DOHSiGNl/3flLl9MNRCtFgbJ++sPaQEgAIgJX1Jl+Ng0kaEFPLlAWKpkw+ZYCyZ13RsqlDFrxuaE5UNnPfHWwyZVia3dUwMG8oFiGBoHQv26wniuBv6WbALZD0cDAOXCxw0Df/pj8pLs/30QVaqpIl6kMZQRvRJkOeNKKO5HuTwu02yX+ukxhD4LwidqG8+/SoGd43H2sGNEsIyX5Lcl0IwW0qVNPh39dbFPIw+Ktf/9o5/eocqmYwZQZWXQcAzWY0x217yVVfVv3U2Em2G9heCPIg9dnyHmOxyOzcDA24Q7owHi3gOSo1kb6vlwWu0xmH5/Mo="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2713,
+      "output_tokens": 215,
+      "cache_read_input_tokens": 16178,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

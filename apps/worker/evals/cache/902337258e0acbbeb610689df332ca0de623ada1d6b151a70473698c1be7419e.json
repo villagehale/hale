@@ -1,0 +1,45 @@
+{
+  "value": {
+    "joinPointer": null,
+    "connectorsOffered": [],
+    "language": "en",
+    "asks": false,
+    "children": [
+      {
+        "agePrecision": "years",
+        "name": "kid 2",
+        "ageMonths": 12
+      },
+      {
+        "name": "kid 1",
+        "agePrecision": "years",
+        "ageMonths": 36
+      }
+    ],
+    "privacyScript": false,
+    "stillAsksAge": false,
+    "droppedAsk": false,
+    "reply": "Here is what's on in Toronto for a 1- and 3-year-old.",
+    "labelsStep": false,
+    "claimsSaved": false,
+    "groupLeads": [
+      "Toddler Time at Maryvale is Friday 10:30, for ages 19 months to 3.",
+      "Parent and Tot swim at the YMCA has registration December 17.",
+      "Parent and Tots free skate at Bill Bolton is Tuesdays 9 to 10."
+    ],
+    "arguedName": false,
+    "tooLong": false,
+    "closedAgain": false,
+    "placeReacted": false,
+    "expecting": false,
+    "parentQuestion": false,
+    "reasked": false
+  },
+  "latencyMs": 3280,
+  "usage": {
+    "input_tokens": 7334,
+    "output_tokens": 695,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

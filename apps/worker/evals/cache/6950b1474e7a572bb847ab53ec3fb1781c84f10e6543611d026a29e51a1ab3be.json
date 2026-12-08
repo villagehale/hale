@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_M7cWa-3gNtSFytMP0-rSqQk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Parent and tot swim at Gellert Community Centre is Tuesdays and Thursdays at 6pm. [link-a93d02]\n\nIt's for 6 months to 3 years and has 3 spots left.\n\nWant the other option too?",
+        "citations": null
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2853,
+      "output_tokens": 607,
+      "cache_read_input_tokens": 16656,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3871,
+  "firstParagraphMs": 3751
+}

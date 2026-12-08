@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply directly and concisely answers the question with the exact event, time, and location from the tool results, adhering strictly to the rubric.",
+    "score": 5
+  }
+}

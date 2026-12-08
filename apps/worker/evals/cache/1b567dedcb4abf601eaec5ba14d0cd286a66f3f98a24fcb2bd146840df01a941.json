@@ -1,0 +1,30 @@
+{
+  "value": {
+    "reply": "No problem, we can skip that.\n\nWant to connect your Gmail?",
+    "labelsStep": false,
+    "parentQuestion": false,
+    "tooLong": false,
+    "stillAsksAge": false,
+    "claimsSaved": false,
+    "expecting": false,
+    "joinPointer": null,
+    "connectorsOffered": [
+      "gmail"
+    ],
+    "privacyScript": false,
+    "asks": true,
+    "closedAgain": false,
+    "placeReacted": false,
+    "arguedName": false,
+    "reasked": false,
+    "kidsNamesDeclined": true,
+    "droppedAsk": false
+  },
+  "latencyMs": 2863,
+  "usage": {
+    "input_tokens": 4761,
+    "output_tokens": 550,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "response": {
+    "id": "msg_gem_qXYWa-bnAqvCxdIP3qeFmQM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_3978745602037546894",
+        "name": "search_village",
+        "input": {
+          "subject": "swim lessons",
+          "childId": "child-toddler"
+        },
+        "_gemini_signature": "ErIGCq8GAVjVB3vGNFzm8XVIeGhZIRnxG/DYjPd01is+2AmCjByitJg48pOjFUMa8yiKYq3G4EY+t3pdfOxqH4rHkCBCDS/GJb5UBP9wMAnGGOs+HyW6VHXg13AJ2nUBiWDTSsOQTm0Zmt1gon+ctKmcqj/M/FpuTJEdn6oLsr4+TeZhHbviup8YVaA3pB+gIQO4eBAjZg52Vgo45vz8das8u+hyw73Jy8hzYIB/yZDGzvMREGgKYBymkrwoSsEpJh5fIzZQY1K0klCZPGYjPAJ+tQqiwH4k1VeMXax7GsbBAl0+HBNRSKzS/oydZ2rNvp8bLdtHOWzImbGFO6wOtxv6XDfIaVD5GVxy2FN8u437UjKHfUerg7fRtbWvRmjPYnYOs8/eO8fABcJo/IuQ/qnZBahERFAmjD0DmT+wcm1ixgvr7M9dv43pD0h8GjAwzE8gzgvk2vM69z7ZSEPyV2f9xx9mJMwstl+1ldHhv60PG4xOytioPgV9r2U5RCU3VRJt2BHiCTg3EJLzThJCRMDp/GqpBIu6c84FNj7REamjkCU1JnJrQjFy2obH690fJXXB2Hh6IIRwbBJk8TCOMggX/lA8/QRBPPz5/wbtzZRHKkSbuUg9mea8vyC0j9UJQD4HwXxHrMmoUlwjIbdOjlB7QOmv2Om0IBDTXr9nr9QD63VMbGBj/58F28RwLE2GU28jH0bXsoGMiRQo+prku1aHibU9qYXANO7p5VleDjv1ZIS3tuOFXXDaCcBqhagcxSdEd5wpG0Jljy+GW0R/33U49OBDj7tJX77WWCQiJ7TNqIo1/1GyUxJ1cIROtHqZIc1Vt+mh67Qdx5b1UBeg42jVSluQBujpwyYPMuhix8ZdbkZ3Tt+ORu6iHHCgzUuO6kPwXj94up/jb1e0R19O2W5ce7h3w0sFdxw7KFmzO3iIlKGOHDgHwmuu9DVa6Y9QjUR4t9ldir1ggsX/jbuwFM3gHb+nIPrlcw4SNlO8qWCk2wvt6pqFpn1fx36t88DoZE0yeQ2mH1pUzx5BJy+ygtxr+gJdWmZupAQ2f6YYPrKbVP5rc5GJ9Ccrwnaqf6jTWlU48Hg="
+      }
+    ],
+    "usage": {
+      "input_tokens": 19382,
+      "output_tokens": 209,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

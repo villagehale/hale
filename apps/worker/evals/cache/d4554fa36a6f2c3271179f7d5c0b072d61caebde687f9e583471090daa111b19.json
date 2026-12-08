@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_vnMWa7GrKY6LytMPlq6OuAg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Nothing free is on today for a 20-month-old.\n\nWant me to keep an eye out for free drop-ins?",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2130,
+      "output_tokens": 738,
+      "cache_read_input_tokens": 17560,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

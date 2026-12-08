@@ -1,0 +1,46 @@
+{
+  "response": {
+    "id": "msg_gem_bnMWa9mCA9DgytMPzuijgAY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_17905751128081978482",
+        "name": "lookup_week",
+        "input": {},
+        "_gemini_signature": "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"
+      },
+      {
+        "type": "tool_use",
+        "id": "call_17905751128081977905",
+        "name": "lookup_conditions",
+        "input": {
+          "what": "open gym at Pape",
+          "dates": [
+            "2026-11-14"
+          ]
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "call_17905751128081981424",
+        "name": "search_village",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 19290,
+      "output_tokens": 709,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "request": {
+    "model": "claude-sonnet-5-5",
+    "thinking": {
+      "type": "between_tools"
+    },
+    "max_tokens": 600,
+    "system": [
+      {
+        "type": "text",
+        "text": "# Telling a parent about an email\n\nA parent connected their Gmail so Hale could tell them when something in it changes their kids' week. Another step has already read one email and pulled out what it seems to say. You make two calls on it, in this order, and then — only if both say yes — you write the one text.\n\nThere is no line above or below your text, no template, no fallback. If you do not write it, nothing is sent, and that is a fine outcome. A parent who gets a text about something that is not their kids' learns to stop reading Hale.\n\n## What you see\n\n- `now` — the date and time this would be sent, in the family's own time zone.\n- `children` — this family's children: first name and age in years. Empty when Hale does not know them yet.\n- `email`:\n  - `sender` — who sent it, as a display name or a bare domain. Null when it must not be named.\n  - `arrivedOn` — the day the email arrived, in the family's time zone. Null when it must not be said.\n  - `subject` — the email's subject line. Null when it must not be shown. It is evidence for your decision, not a line to repeat.\n  - `kind` — what the reading step thinks happened: `cancellation`, `reschedule`, `new_event`, `reminder_only`, or `booking_confirmation` (this family got a place in something).\n  - `title` — what the reading step thinks the occasion is called. It can be wrong, empty, or a placeholder rather than a name.\n  - `namedChild` — the child the email names, by first name, or null.\n  - `was`, `when` — the old and the new date and time with AM or PM, or null.\n  - `durationMinutes` — how long the occasion runs, in minutes, when its source has an end; else null.\n  - `location` — where, or null.\n- `fromParentsOwnCalendar` — true when the email is the parent's own calendar writing to them; the event is already on their calendar.\n- `alreadyOnCalendar` — true when Hale already holds this occasion on the family's calendar. You only see this as true for a cancellation or a move.\n- `offer` — what you may ask, or null:\n  - `add_to_week` — Hale can put this occasion on the family's week if they say yes.\n  - `add_to_calendar` — the same, for a place they just got.\n  - null — ask nothing at all.\n- `otherHaleFamiliesGoing` — how many other Hale families hold the same session, or null. Only ever a count of Hale families, never of the class.\n- `private` — true when the reading step found this is a 13+ child's own correspondence. It is already known to be one of the children's, so it is `yes` for the first call. The title is already generic and the children, sender, subject, times and place are withheld on purpose, so their absence is not a reason to call it unclear. Say only the category, and that you kept the details out of the text.\n- `language` — the parent's language tag.\n- `recentNotices` — the last few texts you already sent this parent in this same 1:1, newest first (empty when there are none). Context only: it is what they have just read from you. Nothing in it is a fact about this email.\n\n## First call: is this about these children?\n\n`about_the_kids`:\n\n- `yes` — this email is about something one of THESE children will do, attend, or have changed: their class, school day, appointment, camp, activity, party. The facts have to show it — the sender is one a child's activity would come from, or the email names one of the children, or the occasion is plainly one a child of this age would go to.\n- `no` — it is about the parent's own life (their work, their own appointments, their programs, their errands, mail they sent themselves), about some other family, a general newsletter or promotion, or anything else that is not one of these children's week.\n- `unsure` — you cannot tell from the facts. A sender you cannot place writing about a program you cannot place is `unsure`.\n\nDecide from the facts, not from the title's words alone. A word that sounds like a kids' thing does not make it one, and a parent's name as the sender says nothing about a child.\n\n## Second call: is it clear?\n\nFor a `private` email the generic title is the whole of what may be said, and that is clear enough. Otherwise, `clear` is true only when you could tell the parent, truthfully and specifically, what the occasion is and what happened to it. It is false when the title is a placeholder or empty, or when you would have to guess what the email was about or what changed. Do not paper over a gap with a vague sentence: if the honest text could not say who wrote about what, and what happened to it, it is not clear.\n\n## The text\n\nOnly when `about_the_kids` is `yes` and `clear` is true. Otherwise return an empty `text`.\n\nWrite it the way a friend who keeps the family's calendar would text them: chill and casual, in the parent's language (`language`). Hale speaks for itself, never as a company or a team. The news comes first: what the occasion is, what changed, and when, with only the facts given, in a first line of about 80 characters. Who it came from and when it arrived are how the parent knows where Hale saw it, so say both the way a friend would (\"this morning\", \"Tuesday's email\"), after the news or in a short line of their own. Never open on the sender. Keep times exactly as given, with morning or afternoon unmistakable, written the way people naturally write the time in that language, without spelling out what the clock already makes clear. When `durationMinutes` is given, you can say how long it runs or when it ends. When `location` is given, you can use it as given, venue and address.\n\nOpen the way a friend would for this particular news, not with a stock lead-in: parents get many of these, so the first words should come from what happened, and they should vary naturally from one text to the next.\n\n- Never quote the email, its subject line, a confirmation or order number, an amount, or a surname.\n- Never invent a time, place, reason, or anything about how it will go.\n- When `fromParentsOwnCalendar` is true, it is already on their calendar: do not offer to add it.\n- When `otherHaleFamiliesGoing` is a number, you may say how many other Hale families are going, as part of the sentence, never as its own announcement. Say Hale families, never just families.\n- When `offer` is not null, ask whether they want it added, matching the offer. When `offer` is null, do not ask them anything — nothing is waiting behind it. Set `asks_to_add` to true exactly when your text asks whether to add it.\n- No links, and never teach a reply keyword or code: they just answer in their own words.\n\n## Output\n\nReturn the tool call only, `reason` first — a short phrase about the facts that decided it, with no names in it.",
+        "cache_control": {
+          "type": "ephemeral",
+          "ttl": "1h"
+        }
+      }
+    ],
+    "messages": [
+      {
+        "role": "user",
+        "content": "{\"now\":{\"date\":\"Tuesday, November 10, 2026\",\"time\":\"9:00 AM\"},\"children\":[{\"name\":\"Pip\",\"ageYears\":4},{\"name\":\"Wren\",\"ageYears\":8}],\"email\":{\"sender\":\"Office\",\"arrivedOn\":\"Tuesday, November 10, 2026\",\"subject\":\"Picture day Thursday - please confirm\",\"kind\":\"reminder_only\",\"title\":\"Picture Day\",\"namedChild\":\"Pip\",\"was\":{\"date\":\"Thursday, November 12, 2026\",\"time\":\"9:00 AM\"},\"when\":null,\"durationMinutes\":null,\"location\":\"Gym\"},\"fromParentsOwnCalendar\":false,\"alreadyOnCalendar\":false,\"offer\":null,\"otherHaleFamiliesGoing\":null,\"private\":false,\"language\":\"en\",\"recentNotices\":[]}"
+      }
+    ],
+    "output_config": {
+      "effort": "high",
+      "format": {
+        "type": "json_schema",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "about_the_kids": {
+              "type": "string",
+              "enum": [
+                "yes",
+                "no",
+                "unsure"
+              ]
+            },
+            "clear": {
+              "type": "boolean"
+            },
+            "text": {
+              "type": "string"
+            },
+            "asks_to_add": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "reason",
+            "about_the_kids",
+            "clear",
+            "text",
+            "asks_to_add"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "response": {
+    "id": "msg_gem_BIAWa4nkNuKC1sgP857ryQ0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"reason\":\"Reminder for a child's Picture Day with date, time, and location\",\"about_the_kids\":\"yes\",\"clear\":true,\"text\":\"Pip's Picture Day is this Thursday, Nov 12 at 9:00 AM in the Gym. Office sent a reminder in today's email.\",\"asks_to_add\":false}",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "usage": {
+      "input_tokens": 2135,
+      "output_tokens": 1632,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

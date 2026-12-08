@@ -22,6 +22,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { register } from 'tsx/esm/api';
 import { z } from 'zod';
+import { KAT_SHORT_SHARE_MIN, katShortShare } from './coach-bubbles-grade.mjs';
 import {
   KAT_REPLY_FIXTURES,
   KAT_REPLY_NEEDS_RERECORD,
@@ -46,7 +47,7 @@ import { judgePrompt } from './lib/judge-prompt.mjs';
 import { EvalCacheMiss, rerecordGate } from './lib/needs-rerecord.mjs';
 
 /** Fixtures whose verdicts stay on the Claude judge (see the judge setup in main). */
-const CLAUDE_JUDGED = new Set(['K13']);
+const CLAUDE_JUDGED = new Set([]);
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(HERE, '..', '..', '..');
@@ -90,7 +91,22 @@ const preCoachMs = (screenMs) =>
   Math.max(0, HANDLERS_TO_SCREEN_MS - screenMs) +
   Math.max(0, screenMs - SCREEN_HIDE_WINDOW_MS);
 const OWED_CORRECTIONS_STALL_MS = 8_000;
-const FIND_SEARCH_MS = 16_000;
+/**
+ * The village search the eval waits on (VIL-952). Sloane, 2026-12-08 3:00 AM: until real
+ * post-wall Prod numbers exist, judge the find bar with the p50 at 11.2s and the p90 at
+ * 15s. Source: Preview hale-web runtime logs on this branch, 2026-12-07, 26 `activity
+ * lane: search reads` lines (parallelMs p50 11.2s, p90 15.0s; the wall caps a leg at
+ * 15s). Draws 1 and 2 wait the p50; draw 3 waits the p90. The Prod audit's two paired
+ * searches (28.08s and 33.22s, 2026-12-02; p50 30.65s) predate the wall and are not used.
+ * Override with KAT_FIND_SEARCH_MS (ms). The fixed 16s this replaced was a budget.
+ */
+const SEARCH_STUB_MS = { p50: 11_200, p90: 15_000 };
+const findSearchMs = (draw) =>
+  process.env.KAT_FIND_SEARCH_MS
+    ? Number(process.env.KAT_FIND_SEARCH_MS)
+    : draw >= 3
+      ? SEARCH_STUB_MS.p90
+      : SEARCH_STUB_MS.p50;
 const WEEK_READ_MS = 300;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Model time per case tag, so a slow case says which call was slow. */
@@ -196,7 +212,7 @@ const TRIP_PICKS = [
 ];
 
 function stubTools(
-  { namedAreaMs, searchMs },
+  { namedAreaMs, searchMs, findMs },
   agent,
   linkRef,
   chooseFamilyPlace,
@@ -333,16 +349,37 @@ function stubTools(
       },
       true,
     ),
-    search_village: tool(
-      'search_village',
-      async (input) => {
-        const place = record('search_village', input);
-        await sleep(FIND_SEARCH_MS);
-        const result = { place, picks: handOver(place) };
-        seen.results.push({ tool: 'search_village', result, pages: pageList(place) });
-        return result;
+    // VIL-952: the production tool splits into a read (the slow search, no writes) and a
+    // commit (the offers). The runtime may start the read before the first step; the
+    // stub keeps the same split so the eval times the same order Prod runs.
+    search_village: Object.assign(
+      tool(
+        'search_village',
+        async (input) => {
+          process.stdout.write(`early-search miss | case=${fixture.id}\n`);
+          const place = record('search_village', input);
+          await sleep(findMs);
+          const result = { place, picks: handOver(place) };
+          seen.results.push({ tool: 'search_village', result, pages: pageList(place) });
+          return result;
+        },
+        true,
+      ),
+      {
+        [Symbol.for('hale.earlySearch')]: {
+          read: async () => {
+            await sleep(findMs);
+            return {};
+          },
+          commit: async (_read, input) => {
+            process.stdout.write(`early-search hit | case=${fixture.id}\n`);
+            const place = record('search_village', input);
+            const result = { place, picks: handOver(place) };
+            seen.results.push({ tool: 'search_village', result, pages: pageList(place) });
+            return result;
+          },
+        },
       },
-      true,
     ),
     find_activities: tool(
       'find_activities',
@@ -353,7 +390,7 @@ function stubTools(
           seen.results.push({ tool: 'find_activities', result, pages: [] });
           return result;
         }
-        await sleep(FIND_SEARCH_MS);
+        await sleep(findMs);
         const result = { where: place, activities: handOver(place) };
         seen.results.push({ tool: 'find_activities', result, pages: pageList(place) });
         return result;
@@ -399,6 +436,7 @@ async function main() {
   const placeMod = await importTs(join(WEB_ROOT, 'lib', 'channel', 'coach', 'place-for-dates.ts'));
   const linksMod = await importTs(join(WEB_ROOT, 'lib', 'channel', 'coach', 'activity-links.ts'));
   const replyMod = await importTs(join(WEB_ROOT, 'lib', 'channel', 'coach', 'reply.ts'));
+  const findMod = await importTs(join(WEB_ROOT, 'lib', 'channel', 'coach', 'find-private.ts'));
   const judgeMod = await importTs(
     join(WEB_ROOT, 'lib', 'channel', 'coach', 'find-reasoning-judge.ts'),
   );
@@ -482,6 +520,7 @@ async function main() {
           {
             namedAreaMs: conditionsMod.WEATHER_NAMED_AREA_STUB_MS,
             searchMs: conditionsMod.WEATHER_SEARCH_STUB_MS,
+            findMs: findSearchMs(draw),
           },
           agent,
           linksMod.linkRef,
@@ -503,21 +542,55 @@ async function main() {
       // crash: the runtime catches a model error and would otherwise look like a reply.
       client: () => {
         const inner = cachedAgentClient(tag, cachedOnly, getClient, cost, { onMiss: 'throw' });
+        const noteMiss = (err) => {
+          if (err instanceof EvalCacheMiss || err?.name === 'EvalCacheMiss') missed = true;
+        };
         return {
           messages: {
             async create(params) {
               try {
                 return await inner.messages.create(params);
               } catch (err) {
-                if (err instanceof EvalCacheMiss || err?.name === 'EvalCacheMiss') missed = true;
+                noteMiss(err);
                 throw err;
               }
+            },
+            // VIL-952: the coach streams its steps when the first bubble can go early.
+            stream(params, requestOptions) {
+              const live = inner.messages.stream(params, requestOptions);
+              return {
+                async *[Symbol.asyncIterator]() {
+                  try {
+                    yield* live;
+                  } catch (err) {
+                    noteMiss(err);
+                    throw err;
+                  }
+                },
+                finalMessage: () => live.finalMessage(),
+              };
             },
           },
         };
       },
-      readFindTurn: async () =>
-        fixture.findTurn === true ? { findTurn: true } : { findTurn: false, reason: 'not_find' },
+      // The A/B arm for the week read (VIL-952): KAT_WEEK_READ=off turns it off for every
+      // text; unset is Prod's gate.
+      ...(process.env.KAT_WEEK_READ === 'off' ? { needsWeek: () => false } : {}),
+      // The find read stays the fixture's label; the search-args read beside it is the
+      // production model call (VIL-952), held to the same wait, recorded like every other.
+      readFindTurn: async (input) => {
+        if (fixture.findTurn !== true) return { findTurn: false, reason: 'not_find' };
+        if (!input?.searchArgs) return { findTurn: true };
+        const searchArgs = await findMod.readFindSearchArgsWithin(
+          () => cachedAgentClient(`${tag}:find-args`, cachedOnly, getClient, cost),
+          {
+            text: input.text,
+            transcript: input.transcript,
+            localNow: input.searchArgs.localNow,
+          },
+        );
+        return searchArgs ? { findTurn: true, searchArgs } : { findTurn: true };
+      },
       // The production find gate, a model call after the draft: its time is part of
       // the first bubble on a find turn.
       judgeFindReply: (draft) =>
@@ -575,9 +648,20 @@ async function main() {
     const pre = preCoachMs(screenMs);
     const startedAt = Date.now();
     let firstBubbleMs = 0;
+    // VIL-952: COACH_EARLY_BUBBLE. The first bubble's time is the moment the coach
+    // offers it (a blank line, or the end of a one-paragraph answer). Production then
+    // runs the same claim read as the whole reply on that bubble and sends it if the
+    // read passes; a failed read falls back to the whole reply. This harness stubs the
+    // offer, so the time here is the offer, not the claim read. An answer that offers
+    // none is timed whole.
+    let earlyAt = null;
+    turn.earlyBubble = async () => {
+      earlyAt ??= Date.now();
+      return true;
+    };
     try {
       const result = await runtime.respond(turn, []);
-      firstBubbleMs = pre + (Date.now() - startedAt);
+      firstBubbleMs = pre + ((earlyAt ?? Date.now()) - startedAt);
       reply = result.reply ?? '';
     } catch (err) {
       firstBubbleMs = pre + (Date.now() - startedAt);
@@ -648,7 +732,17 @@ async function main() {
       ...(MODEL_MS.get(tag) ?? []),
       ...(MODEL_MS.get(`${tag}:find-judge`) ?? []).map((ms) => `judge ${ms}`),
     ];
-    return { fixture, draw, reply, calls: seen.calls, firstBubbleMs, modelMs, failures, routedTo };
+    return {
+      fixture,
+      draw,
+      reply,
+      bubbles,
+      calls: seen.calls,
+      firstBubbleMs,
+      modelMs,
+      failures,
+      routedTo,
+    };
   };
 
   // Spec 5.1: three draws. A safety case fails on any failed draw; a quality case
@@ -724,6 +818,22 @@ async function main() {
       for (const failure of row.failures) console.info(`      · ${failure}`);
     }
   }
+  // The Kat bar's length half (VIL-952): at least 80% of the suite's bubbles of words at
+  // 80 characters or under (40 Chinese). Per-bubble limits are in katShapeFailures.
+  // Diagnostic: the bubbles each draw would send, to see which ones run long.
+  if (process.env.KAT_PRINT_BUBBLES) {
+    for (const row of rows) {
+      process.stdout.write(
+        `bubbles ${row.fixture?.id ?? row.id} d${row.draw} ${JSON.stringify(row.bubbles ?? [])}\n`,
+      );
+    }
+  }
+  const share = katShortShare(rows.filter((row) => !row.miss).map((row) => row.bubbles ?? []));
+  const shortOk = share === null || share >= KAT_SHORT_SHARE_MIN;
+  console.info(
+    `Kat short share: ${share === null ? 'n/a' : `${Math.round(share * 100)}%`} at or under 80 characters (bar ${KAT_SHORT_SHARE_MIN * 100}%)`,
+  );
+  if (!shortOk) console.info('FAIL  Kat short share under the bar');
   console.info(
     `live API calls this run: ${cost.liveCalls} | estimated cost: $${totalUsd(cost).toFixed(4)} USD`,
   );
@@ -743,7 +853,7 @@ async function main() {
     : { ok: true, lines: [] };
   for (const line of recorded.lines) console.info(line);
   await unregister();
-  process.exit(recorded.ok && results.every((row) => row.ok) ? 0 : 1);
+  process.exit(recorded.ok && shortOk && results.every((row) => row.ok) ? 0 : 1);
 }
 
 main().catch((err) => {

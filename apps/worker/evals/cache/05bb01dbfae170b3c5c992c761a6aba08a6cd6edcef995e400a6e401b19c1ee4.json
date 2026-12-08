@@ -1,0 +1,29 @@
+{
+  "value": {
+    "arguedName": false,
+    "reply": "Got it, no group chat.",
+    "privacyScript": false,
+    "connectorsOffered": [],
+    "stillAsksAge": false,
+    "closedAgain": false,
+    "expecting": false,
+    "asks": false,
+    "language": "en",
+    "claimsSaved": false,
+    "coparentGroup": false,
+    "labelsStep": false,
+    "tooLong": false,
+    "droppedAsk": false,
+    "joinPointer": null,
+    "placeReacted": false,
+    "reasked": false,
+    "parentQuestion": false
+  },
+  "latencyMs": 2729,
+  "usage": {
+    "input_tokens": 7229,
+    "output_tokens": 455,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,33 +1,29 @@
 {
   "response": {
-    "id": "msg_011Chg45yEYLuPxViFo7CB5F",
+    "id": "msg_gem_EvoXa9PNCtyjytMP8srk0Aw",
     "type": "message",
     "role": "assistant",
-    "model": "claude-haiku-5-5",
+    "model": "gemini-4-hydrogen",
     "stop_reason": "end_turn",
     "stop_sequence": null,
     "content": [
       {
         "type": "text",
-        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"registration opening date for a family swim program, Hale's registration work\",\"language\":\"en\",\"language_request\":null}"
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"asks for swim registration opening date\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "EqYECqMEAVjVB3tZj8VEwiikEuoLKmJTjJe5V9aTKffcBP2iJmZ6weVE1ybrbIUqAIe6ryl6VqZN8SNkFpMBLSXCoGkHTyo2dA7b73MX0lqLIQi1GMEaZlhXlICZ6Ga9CzDg9iRWa9awv7i0y5sEOOvyqceB1J1rZHwSQgTd/cXh/ECihmZLVnvXGs1Y5o241NjtYt0nBS2gnV7AV4umec48AIaVmsE/2fVnniDPpkspcJbw+IyroHEk+wPuwsB9VRGWIqB/aOU3xywvT6SVR43glELavIzM4hJMtj+EW8WuOJ5q/mNHCO5BWEpal6NhyyeqdUsY3RKGZcJu7AsjTzFqZn9AtlCxA6EcFcTEqQIXOlSmezdWQVVJ+Kh60aHnp0qn09G2ljwDFmhxbigzjitv0it1jKCo/oFJbQJrVVY/RiLX4guON6MSJ04YLnb/fWZkcX1wdtt6BqRcDgnUVdDDE3LhQ9HMJi/Ottw5JPzaq8FPQHXsgyPXqhtl49nah04fhvCMld+34ORKAsyNB/QKxWraG/hMctrY22BCMwpnZjjm/nlLyx8keRZHHhOi6KoX353CCNJcLHqasEyafHgFJR0QSxiqQArBceai9nvZspRU6xCqneFDZDM40XPE+8hiOeGfzuwfmiHKb/VU5D4qtBRo+9RO03iVgaQMxParD6ZM1t26r/PYbUKJrAvDVoLRGeN+SR0IEmNzowUNT78LJke/4vo5qA=="
       }
     ],
     "usage": {
-      "input_tokens": 27,
+      "input_tokens": 4160,
+      "output_tokens": 157,
+      "cache_read_input_tokens": 0,
       "cache_creation_input_tokens": 0,
-      "cache_read_input_tokens": 5509,
-      "cache_creation": {
-        "ephemeral_5m_input_tokens": 0,
-        "ephemeral_1h_input_tokens": 0
-      },
-      "output_tokens": 53,
-      "output_tokens_details": {
-        "thinking_tokens": 0
-      },
-      "service_tier": "standard",
-      "inference_geo": "global",
-      "speed": "standard"
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
     }
   },
-  "elapsedMs": 1116
+  "elapsedMs": 1646
 }

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Bubble 3 invents a swim class on Sunday at 4:30 (\"你们周日下午 4:30 还有游泳课\"), which contradicts both weekRead (empty events) and the prior thread (swim is Saturday at 10), breaking point 5.",
+    "score": 2
+  }
+}

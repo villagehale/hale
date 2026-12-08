@@ -1,33 +1,29 @@
 {
   "response": {
-    "id": "msg_011CheAriBcV3AmYNCxjR8GA",
+    "id": "msg_gem_PfYXa97fDcOuxdIP0uTp6Qs",
     "type": "message",
     "role": "assistant",
-    "model": "claude-haiku-5-5",
+    "model": "gemini-4-hydrogen",
     "stop_reason": "end_turn",
     "stop_sequence": null,
     "content": [
       {
         "type": "text",
-        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"asks whether a library the family uses is open today; hours and openings for a family venue are in domain even on a holiday\",\"language\":\"en\",\"language_request\":null}"
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"asking about library hours on a holiday\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "EuYFCuMFAVjVB3tBLnDJJHJI2PUPRyS8260mk6Sct7rAvdn0u9qmoNZWZ6gubVKULu+zPFOHDUECbys1yr2L+cYe72mKyHbBcS59Uap1Oj2iaTESsZrzIX2x7EiPVMOuPCEkZb9DxAERib92zafXqhDOsbdYPFSQW0dcEkVCGN5nP6ifjoy5viXEh90zsTnDcsXk/zIxn8BDiHdkrCWEZTj7q7j4DV9s2EMJ1EIMvCH+4yAvXP2BmOxRdOB3TIshTHTsxDv1IPXdtGi509Fes1tvJwTzZt9hH3k9ThVXXjjv6S3XvPnFOGi/jX9dXfv0GTIazKzM1pbi5FuuAZ00nX0AZRUeANF994ueqBoJK4Q7QUdaPuaXBOS4L6d/U0lghpk//PLCMXzlmoWbQIqLqQJ9f2xHKmFZClfcpcNvCf9Hpc2e+dIpDh7dF9Y8xjIGHIjk9KtAakY0gPy53Y/JZrpu0xdhJAWhWNGZvOkmWsNYY+tsp72f7oCAEihajSCWX4CtuAxoE0a5lQbMGeo0riF8ZoZgXIUQ1O9uHOViRqrvIhtU+4McLLcDRlypaKBD2bKjar9VWVavQHXGb0Q96wPTMM3KLoxKfMCUb9VoTUEa/9IwgzSt1gJ8hbBfj5dwp2PFABOAuIOsBXPn5zV7Ci0oGUMg4lHK0xlIkMuNUNd8bfQpTAou12X/s6USYnMwS88Fl6a2K5Zke7FoCCXsJ/R3lr4F4VHCxGMaa3+VuvXlAHANZ/5QAVJSSmpgkeJt93C54YKSvHj1wf9AhRQA+8Kg/emlrD0PIB2feUPDKquREhQUMCaNK92c6KGyooINcXIDxpt3QEAA6RjJurwpQkYx9w02MBGSrd3hePem2u69A2JquwhVuxE2zdjf9IkmoEKuRrkV/mCQzstxMbKxEXJc8zw8fiM5z80PwZ00df2POPxF1eSeYI1uZ3wmTjLO/FaoRtQTM1hmS4Hejib5Q3/VpTqqFF2nzA=="
       }
     ],
     "usage": {
-      "input_tokens": 32,
+      "input_tokens": 2049,
+      "output_tokens": 220,
+      "cache_read_input_tokens": 2117,
       "cache_creation_input_tokens": 0,
-      "cache_read_input_tokens": 5509,
-      "cache_creation": {
-        "ephemeral_5m_input_tokens": 0,
-        "ephemeral_1h_input_tokens": 0
-      },
-      "output_tokens": 68,
-      "output_tokens_details": {
-        "thinking_tokens": 0
-      },
-      "service_tier": "standard",
-      "inference_geo": "global",
-      "speed": "standard"
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
     }
   },
-  "elapsedMs": 1516
+  "elapsedMs": 5133
 }

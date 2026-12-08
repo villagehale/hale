@@ -1,0 +1,30 @@
+{
+  "value": {
+    "tooLong": false,
+    "stillAsksAge": false,
+    "connectorsOffered": [
+      "calendar"
+    ],
+    "joinPointer": null,
+    "expecting": false,
+    "privacyScript": false,
+    "closedAgain": false,
+    "placeReacted": false,
+    "reasked": false,
+    "reply": "Got it, indoor soccer works.\nWant to connect your calendar with this link?",
+    "asks": true,
+    "language": "en",
+    "parentQuestion": false,
+    "droppedAsk": false,
+    "labelsStep": false,
+    "claimsSaved": false,
+    "arguedName": false
+  },
+  "latencyMs": 4413,
+  "usage": {
+    "input_tokens": 7242,
+    "output_tokens": 766,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

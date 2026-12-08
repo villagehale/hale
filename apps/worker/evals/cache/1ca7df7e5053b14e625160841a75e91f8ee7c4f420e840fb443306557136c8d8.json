@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_xXwWa7fmH9WRytMP5cvfgQ0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"text\":\"Les inscriptions d'automne de Richmond Hill ouvrent demain à 6 h 30 pour Léa. Voici la page à avoir ouverte. https://www.richmondhill.example/programs\"}",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 1021,
+      "cache_read_input_tokens": 667,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 5432
+}

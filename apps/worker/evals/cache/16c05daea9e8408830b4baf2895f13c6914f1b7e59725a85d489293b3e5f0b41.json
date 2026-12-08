@@ -1,33 +1,29 @@
 {
   "response": {
-    "id": "msg_011Chg3opq5dT8ir9W9qFz5s",
+    "id": "msg_gem_1PgXa6GSDJ3EytMPhMWSoQU",
     "type": "message",
     "role": "assistant",
-    "model": "claude-haiku-5-5",
+    "model": "gemini-4-hydrogen",
     "stop_reason": "end_turn",
     "stop_sequence": null,
     "content": [
       {
         "type": "text",
-        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"asks for a parent-and-tot swim class this week, which is finding an activity for the family\",\"language\":\"en\",\"language_request\":null}"
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"asking for parent-and-tot swim activities this week\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "ErsFCrgFAVjVB3uz9E3VlqiNpvsKdci1f/rvyjbEMrsAtNRaOdVJcP7rA6qvtwRbGNoc733oAESgYhi2Z9RDQGMHcnLY4Ok8j061YVu2ur4qh6jlbwhnE2CoortcOyJDmtJDpKGmm0/fAJ95g+PEgOa23/Xrm5s0s3HtLUlgV+cufk+YfAnmb24Jx1ynF0vZFo//VStIA3ZCYK3Ev6Vq5k6fkAgmoGud/fYoewf636JSsBHIYAKYFqdMH28C/+TXXxpvjY/SBj8/n2oG5s4Kq5t79xDTYk4Q3oBSgFWWulvh77//ah7QHvzWbePyGkXVnTXxqnAole+LuNo3CDWYMMuqYSkFBXX2duIrsToP6i+GpBgXpIJUTUU0YxC5i0GrDbOpvVL2xXo7LewBO4Ykqm1LnkGYjU4yVvF5pWKRi/HSmSrF0PNOb1IZSD7UZE/T6+NQMpMB3KOn65rXz9vroBDXcAMyBTZh0oAOPcsJJRFLRkH6UXMZd8I+p5ELR28in/zruKdG0Zir5VzK2hjfNdiC+BB3FY6SFKm6700rl30782sEbP5FtEeB9VbYXE2sBey9nUhgQOlcGpPFhsYtWABPPIfNDVdeRccWrE7ehnKJiEvOpep7HsDVrK73wwYiGVWsEC4JBR4Gc+XqQev8A3S8Lj2xNmZzvdwa/zFB/Ds9kGJrh9WrBFNPzGZM1gNrw3fsU9zOF8joVHPphqzOyg/6yMq/wtvg/G7vHIGWMTiB8MRRaL4g4ktU2bTDE/zCRwkaeoHL0AbHZFovgOTi6Pp5FmdeOOX1x3B4/5gPj3NvFTgqdftaAyApFrJaoH/gHqJc5Eic51VsswGfLla2+XZLALl1lux6uIZBvC5a65vHe/1eKoqL6EXlgHObhc+GFQOr7AyhlnfiWDLM/3KFPs107VS8bnLbGXlK0NeP"
       }
     ],
     "usage": {
-      "input_tokens": 43,
+      "input_tokens": 2049,
+      "output_tokens": 220,
+      "cache_read_input_tokens": 2127,
       "cache_creation_input_tokens": 0,
-      "cache_read_input_tokens": 5509,
-      "cache_creation": {
-        "ephemeral_5m_input_tokens": 0,
-        "ephemeral_1h_input_tokens": 0
-      },
-      "output_tokens": 61,
-      "output_tokens_details": {
-        "thinking_tokens": 0
-      },
-      "service_tier": "standard",
-      "inference_geo": "global",
-      "speed": "standard"
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
     }
   },
-  "elapsedMs": 1141
+  "elapsedMs": 1965
 }

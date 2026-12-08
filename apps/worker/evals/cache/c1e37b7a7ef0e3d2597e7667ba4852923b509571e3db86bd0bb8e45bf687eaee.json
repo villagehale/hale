@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply follows the rubric and all core rules: it hands over one swim class whole with its name, day, time, and venue, places the clean URL in its own bubble, does not list the second class, and ends with a single short question. The only minor stylistic flaw is that the third bubble combines two separate facts (age/format and registration opening) and runs slightly over 80 characters.",
+    "score": 4
+  }
+}

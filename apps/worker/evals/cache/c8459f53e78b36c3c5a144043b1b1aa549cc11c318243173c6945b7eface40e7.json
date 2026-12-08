@@ -1,33 +1,29 @@
 {
   "response": {
-    "id": "msg_011CheAEnDhWngmrC5sHUDUk",
+    "id": "msg_gem_bfMXa_u3JLC-xdIP8uXMmQg",
     "type": "message",
     "role": "assistant",
-    "model": "claude-haiku-5-5",
+    "model": "gemini-4-hydrogen",
     "stop_reason": "end_turn",
     "stop_sequence": null,
     "content": [
       {
         "type": "text",
-        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"park outing for a child with weather as part of the plan\",\"language\":\"en\",\"language_request\":null}"
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"weather asked as part of a park plan for a child\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "ErYECrMEAVjVB3uwtiIS7O6TTlk8a1gmjydpKGnmcxU4Kw4IRdv8e10no/FnyBX6RjriwfdxiTPl5akmcTDifxRxRK8IiovQDbldu8aRP3Ec2i+P1sPWwAw3Mub+9ruNMsSWWZmUYFRO4LCfp3qNIOD1iHADK+U6+dRK4JCGboFaBkdaVNk4Tq3+fu3qt/5XB+S4Yr90zuPSW8AEYL/qJAnurkVCfeyGxCTWdmaoWQzlNZiyO0NfhtXQbjVZG4kSs5eYwEShB07z696g/cmeQB1ZY+WtRe7vrz7s2m1L/eHMb3LxvoGQvmxa2Nhef1atdhrpRg5Z3G+RYkSc8guTzPnOOKZIrGI0QJagqOcfafmhap/DM4BqkANfLjW7uLh6ckAwhFp1SI5Xd+6uMg05kxfYawLFYZ3fX1u+fblgTifo2GmkNKKh0xH6Jitg7LuWIms+fixSCzHwOI2wHvMrUQrwHRxu0zkBhPrzs1kvsR6Z/4T2qOFLXmZj5Yo7rGX40aUcYn0Fez+nx8w43ZASHrZD+HBlp2Zj3CXzcpG/sgJhCSQYANVTL+Na6zriS3Y0jk9paO++jmtT1fSPvtRr6PPb7jR1tzUTRjBWqDrQ6ONYlix+LDZUcST501Tn3kb8Ah8PFcxjUqmSpT7D4rMi7EZiMYJWumM7x6sjmJdBL14PJfw2KzPaevZ5bF1mOzSP8kLAIbhfHamHdY9iTKD0lmYWCUTmQ8qe6wQNTmYeInLRwiV0brd1Kbs="
       }
     ],
     "usage": {
-      "input_tokens": 30,
+      "input_tokens": 4167,
+      "output_tokens": 186,
+      "cache_read_input_tokens": 0,
       "cache_creation_input_tokens": 0,
-      "cache_read_input_tokens": 5509,
-      "cache_creation": {
-        "ephemeral_5m_input_tokens": 0,
-        "ephemeral_1h_input_tokens": 0
-      },
-      "output_tokens": 49,
-      "output_tokens_details": {
-        "thinking_tokens": 0
-      },
-      "service_tier": "standard",
-      "inference_geo": "global",
-      "speed": "standard"
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
     }
   },
-  "elapsedMs": 1366
+  "elapsedMs": 2509
 }

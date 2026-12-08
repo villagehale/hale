@@ -111,6 +111,13 @@ export const FLAGS = [
   // The probe runs a real coach turn and reads the model's reply. Default off
   // and env-only: the cadence and the spend wait on Barton. Off, the inbound
   // canary still answers with reply: null. PostHog cannot light it.
+  // VIL-952. A lit 1:1 iMessage reply sends its first finished bubble while the model is
+  // still writing the rest. Exact `true`, or one family on the allowlist while the env is
+  // unset (arm). Default off: a family that is not listed waits for the whole answer.
+  exact('coach-early-bubble', 'COACH_EARLY_BUBBLE_ENABLED', {
+    allowlistEnv: 'COACH_EARLY_BUBBLE_FAMILY_ALLOWLIST',
+    allowlistMode: 'arm',
+  }),
   exact('coach-path-canary', 'COACH_PATH_CANARY_ENABLED', { envOnly: true }),
   exact('cold-start-ladder', 'COLD_START_LADDER_ENABLED'),
   exact('coparent-duty-asks', 'COPARENT_DUTY_ASKS_ENABLED', {

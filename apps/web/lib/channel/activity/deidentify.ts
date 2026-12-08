@@ -116,6 +116,9 @@ export interface ActivityQuery {
    * Absent when the zone is unknown, so the payload other callers send does not grow a key.
    */
   today?: string;
+  /** The family's clock now, `HH:MM` (24h), beside `today`; a same-day pick that already
+   * ended is dropped against it (ended.ts). Absent with `today`. */
+  localTime?: string;
 }
 
 export type ActivityDeidResult =
@@ -170,6 +173,8 @@ export function deidentifyActivityQuery(input: {
   householdNames: readonly string[];
   /** From the family's own clock, never the model (see {@link ActivityQuery.today}). */
   today?: string | null;
+  /** The family's clock now, `HH:MM`, from their own zone. Kept only beside `today`. */
+  localTime?: string | null;
   /** The one day the find is for, `YYYY-MM-DD`, as the coach worked it out from `localNow`. */
   date?: string | null;
 }): ActivityDeidResult {
@@ -202,6 +207,9 @@ export function deidentifyActivityQuery(input: {
       town: input.town,
       stage: input.stage,
       ...(input.today ? { today: input.today } : {}),
+      ...(input.today && input.localTime && /^\d{2}:\d{2}$/.test(input.localTime)
+        ? { localTime: input.localTime }
+        : {}),
     },
   };
 }

@@ -1,33 +1,29 @@
 {
   "response": {
-    "id": "msg_011CheAMiiJHhFqe4PD1Yyot",
+    "id": "msg_gem_H_QXa5juE6Wc0_gP4u3yqQw",
     "type": "message",
     "role": "assistant",
-    "model": "claude-haiku-5-5",
+    "model": "gemini-4-hydrogen",
     "stop_reason": "end_turn",
     "stop_sequence": null,
     "content": [
       {
         "type": "text",
-        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"asks Hale to find an activity for the family this weekend\",\"language\":\"en\",\"language_request\":null}"
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"Asking for weekend family activities\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "EuoDCucDAVjVB3ulFPDjrEk9yIZtCoPs8KMX+L6EdZ+jxGaq1U8lIEJEbhxWrGcx57ZPLEo9s4JSVD7WvLqb78FyovT8riRy7rrxZMEw7B/vgFqYW6r51Nzz1okhiNmWxL/8sMfG5vAULdfoUT5EPoT+fayqRBw5rhI8V66zHg1fIqUfHApUFq9585Rxtt+9kTKpWpLbkJrXD+FfYLFNw0gsIU3hdrjX1BFlXaVHEoddaicJt8ODbJjV43mySOTk1NP9b8HenJWX6fv5pu54YT7LYM4wVai/KHUd101VkAzy2FSmrRJFCE0EtyWCYe03DLI7A9kcc2Rx7VTitvHCCw6OZtK4AvAc+nJQe/uKyJYB1AXR5nj61MPYXBp/pw19BFp8mn2lyVZSNJgY/Jj0OR2ISoz40uaqjudo5Ke3wqLrZ7cTDfOCiay+BwlsHXnGQLRL2EBoST9IUO1wySskpDh/Je7zTR3ViAfj1TZdCnDUdYP6mawLO5CyhVARdh8r3cv/sM/F95sP90yVBx6Z+gTgPphepGa/RDHkpcHOa7Uzp+zeNaxcgdoH7uX1hepWfw+v4ImwDuYaPqd73Pyc93IhfVPPi8j+90zOINlUqqhutCM9kMgR6eywgW0LDDGgcgx+ZaChTKXTwrJRmQ=="
       }
     ],
     "usage": {
-      "input_tokens": 28,
+      "input_tokens": 2049,
+      "output_tokens": 139,
+      "cache_read_input_tokens": 2113,
       "cache_creation_input_tokens": 0,
-      "cache_read_input_tokens": 5509,
-      "cache_creation": {
-        "ephemeral_5m_input_tokens": 0,
-        "ephemeral_1h_input_tokens": 0
-      },
-      "output_tokens": 51,
-      "output_tokens_details": {
-        "thinking_tokens": 0
-      },
-      "service_tier": "standard",
-      "inference_geo": "global",
-      "speed": "standard"
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
     }
   },
-  "elapsedMs": 1446
+  "elapsedMs": 1767
 }

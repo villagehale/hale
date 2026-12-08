@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_AHMWa8nnJOyi5NoP0Ka7oQQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Very common at 20 months, often tied to big language leaps or separation.\n\nKeep the 2am check-in boring: brief reassurance in the crib, no lights or play.",
+        "citations": null,
+        "_gemini_signature": "EscECsQEAVjVB3s1E45ZuhjhRrYOQwSggR/I/Xw1pxPPgf2E2zVP/sCKWZBRAlUpItDwzjmDTVvwBvIrQUilcwLFWbR5jDuSxMsqmiP79gi17OojGzyXHnjJa4h64uKGwlIQk9VHg9Egh3Pw/JsnprjYwFQujh2CuwieMSShmthV3g62IRsooNU1wDhlwQgGKLIkljKdAs5bbIWZJCihOQymQ8sX3M+b9KC0+dIuAxDN35/gF+7Uk7oKmcv46Hb+0M1SHvWg/6wjImKmWRLYBRI2FK52YHqPqFUWEoDSG5a5c1DelUISTaZvQiXB4drWvNWuElUyYCfYq+qhiqECsIzD/4DMuo8nXhzFk/9PMRbfKd4fiyGdANr6IxqdJG72/ja2pCJrJVnxEKDSs5JPulRK1VG4FA+5MCbz5kPTuyAtP1yLeF3gXDiyh7jwuiRDisatj7iN8+ZePeNdjzpmUPki8MofjGF3JzmcqxCJ65tEu+bVlsc6aG08pR8tdFfF1ESlVtXNAKC8u0Y8wr07C8UsYf2vySKS+0DLqidJwG+zLpxoYh2lMbLadXyw2zcxgoQGZdItSXFhc2kq/00Gp4gxy0ptmbIwU0qrazEvM/elakDsSeSFO6dmufd9bhB3cH0J+p1JuqRetEcJ53J8SFOJF4KLBEV4pMvzN/0iVA23KbyA8r7s7LsaB1luIEgmo4crxy0whJGb8qBff4FthM7FW0iczwgJQ8L8q5CuaItGIqasRI8xmnVoEuuN7MF7BeIJ/mSD0A5tPA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2548,
+      "output_tokens": 145,
+      "cache_read_input_tokens": 16778,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

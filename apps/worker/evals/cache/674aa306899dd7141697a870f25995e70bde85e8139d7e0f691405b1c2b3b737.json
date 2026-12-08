@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply directly answers the request with grounded details from the search results, presents the available option first, includes the proper reference links, follows the single-fact bubble structure, and closes with a natural next step.",
+    "score": 5
+  }
+}

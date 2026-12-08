@@ -1,38 +1,29 @@
 {
   "response": {
-    "id": "msg_011Chg46hzmyiBiDNwjoZaza",
+    "id": "msg_gem_IfoXa7PxDqn70_gPoIa66AU",
     "type": "message",
     "role": "assistant",
-    "model": "claude-haiku-5-5",
-    "stop_reason": "max_tokens",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
     "stop_sequence": null,
     "content": [
       {
-        "type": "thinking",
-        "thinking": "",
-        "signature": "CAQS6QYKEAgUGAI4AUIIdGhpbmtpbmcSDPPzh9jjPRqA+rKCsBoMuZoahce5E7fG8sD1IjCgf/YUi3E+zXkGVi6eLjgBkqmD2hxgymhuDslCSmk1JHE3tupkUWxCa+CcNt/neNYqhgbc0JEK3sQrxtoUaXJT8K5Ofdpz1NVRblJFoHv4lU2W0w6mY4m4AofzNySmGbYBru5nsKPf8TPbQ0Dr6L7zuNjfBDGhg8XJGXYuvDlg5Uplgie8BozUjbbMkCtyZz/2/xnwvJ9YE/jdDbsvEm4tS4wgpZ4YMzSj4SAkIt8+jhVe6MXaFTtVedjlLrlM83ltyNb74u2sXDYsXRqYtYs9+O0/pEpfJ/y6g/vg7rqS3aMRaBWZVdcbkqbSAQIXmCo8NrJmrjYQ4hyErKsglKdZURX5SlczQWXmij0iFAmgOZVkavjP5ki0BZkkbZwOqWEAqdQFa70aENrVU+bCeRbfm4wMHHCDyLApCSvuC1rThDh2pOHUZVbSKL57XiX3/Itj5qAySXw3wNLxRfh50qBMREnnAFDKN1hw/dTeflaKeHBNTZ4ILDtCIe3MECu2m6emfMVDzLxfdt5MlheuSCA9WNXBMlN0sAVdQV4qzoHiWT0a3VNERsfMQzYVfCAval+EPp3Xc0OMlRBjiSaYJ+dH1owDiBF2JWhrbABzoXTx/RqRjoersQBs3SnuY740gXYv+uDgRbMq+gG6A0OtY8BbC1e4ydX6gpKOoEULOKJJfELvD2G5SvpgYkrFrWvbxSZoX36RurJv7WxpXFlxsvrbESrQc+JznrPOhMqH9yVQyycNFLKG7zT4hmdVWdBbYPU+1ZFzcKPieQpTBlOVeZwOk8aVzsXXEwkqaXLl29eT/5bg0ZSb8kNzg9MjntckqyI/UFYsAtdtPlSi8Jpt+0pSbOB5QtbKZhlGjT2rtoPY2svGgLvWac0mWpYBrASdn6iH1KVb/2Uv1yNwrayepe6xmBLoQO1MXSUM5536aA3vqxTxJman9R31VvzGgNB3Hs9hmRzL39WMYeZi2tggck7Hthc0Sq19NR3Xx0aZObDA0u7Y1Wso680EbChkP8mxtLN8zZ5mo11n4Jzx5RfNFTrkXn7fYbhD5H9fLtffPZEGZMhxszD0k4zvWTqlkEDHiHDGc9/ahFWOFb4YAQ=="
-      },
-      {
         "type": "text",
-        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"asks when a swim program's registration opens, which is a sign-up date in the family's week\",\"language\":"
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"Question about swim registration sign-up date\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "EuoECucEAVjVB3voDewNluTfCQFQDqd1HYnQwXiypNv9xq6qwzyauDXaj+0xD84NW/XItw9DFmLISdiDDlEs4YEEB7+h4L+VBEnibkgVOZOEfR3pYkOl+i6YTvjgT75An7aLRcnbTE5rq6Ltf7nrNIC5HMyUPOZldyREl1lfy777jBI6QJvGeHpavh+vjP3PGBdDJcaVsnkQbeFdoyiAFLzvK2HqRf09EKvu0fkgSJGb4EpPif5nJCtBXkrvtDgEHEkkwNNY86DW0r6NEH1lzDmkTZYwVWMcrhnvXdZBmY6G9fSPT9jTKfOGh0wFhy5KTS69/XJ7wr7sSm8jhVlQAr//Gb8oi9aMTaKJJHvxGIo9L5abBz9TrmU7YHPkhd+JFmKRX0wkaktWoIM/ggle4nP3wbOFHbeyGPfHh7ikrpLGrVm1ikYC1/is9M5HYflPtJMcoxaTLS4iwguYYqqsCbiFbX9jh6qricRKcc7Byv/ytwJEQEMbfkcfAY0SFO9UakbL2ZoFphM1f05ZNLszSZ4Qe3Vi33eea1A22011gSFB5MjTTx8haYCmLMZQeUWq9IHFTgcUxxX9/HX7b7+hLILTjiJNc5QG7pnJI+V5Yhf2k0vSDWrpvi0U1WAqOkMzencihmI0JkSPVK0RmN4+0Dzf37JJ2gflUWvTCE2IX+pV454xKTE6MRZVQ2GHsqveAJvWPfSCbVx42Bd7X6NE2H9Xjr2+hR5Hny4VYD4ENU5J4Uf3lOtDCdVro8x92c2H/Sx1rLOJDSZkI1xBvo5mGPWnGdPMxczpnHErArL/RP6O48bDGwk7xilze8n7"
       }
     ],
     "usage": {
-      "input_tokens": 27,
+      "input_tokens": 2049,
+      "output_tokens": 181,
+      "cache_read_input_tokens": 2111,
       "cache_creation_input_tokens": 0,
-      "cache_read_input_tokens": 5509,
-      "cache_creation": {
-        "ephemeral_5m_input_tokens": 0,
-        "ephemeral_1h_input_tokens": 0
-      },
-      "output_tokens": 128,
-      "output_tokens_details": {
-        "thinking_tokens": 79
-      },
-      "service_tier": "standard",
-      "inference_geo": "global",
-      "speed": "standard"
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
     }
   },
-  "elapsedMs": 1644
+  "elapsedMs": 3060
 }

@@ -1,0 +1,46 @@
+{
+  "response": {
+    "id": "msg_gem_vfMXa_i5EufgytMPmca34AU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_17102318121595881143",
+        "name": "search_village",
+        "input": {
+          "date": "2026-12-05",
+          "window": "this weekend"
+        },
+        "_gemini_signature": "EpwGCpkGAVjVB3vcMOMqOALphLYc47hlcTbnWBLfWtHO2IKZ0I2wXsNUrLMOncOwAGU6ipgCJ1uSXslYzC+BlMd4syYbJ9m3750Udg71uU24wYg6TQDCX8U/umzh7pUd98C3H3wBDSmEN37n+zgkOQqA83D5o9Z4POJpTii1ONXtzjrmrZ90/nTHIAnrg1IPfuWTrZT9E9vKbrSkaSaxQ1XgIsGkXlSee72aqDRqcKIRpYbkBJCoQWyY9qjbQl7szHPMoZOFUHoMNgr3IHDrJeT5fwzba8yCX62rqNflmhjDs0htah7jthu4mr6hVwpxYkvHi64UCHEo3TCJ4G40h1F33kcTh207kWiaDYfiXrDzLp2/OijfY/Qfqi7s7jLfh3CDY6qZBbw5W/HKIE/b4b+lANxpPXwc9N6/Cj7BaHuChTL3DeVvIUoRbpTkaKmOB8J/u1sNSfmepo1Qz358J4YYOH0DRF0nQUtpH+fzYPiH4haZTmi0ZFnbjrABqSrVmkWzNoNNne5rbdWUg8pTTl7hsnT298W3OAAgfO/vbx/DGILEdu7oNNG4VBVvC/QLraVEsPsOGeCnadZC7faDtb9OzUKQUKz6G8kN5IV06KqJ1WYy3RJtWluWWTIvo3M3ypBI5ete6wKQopgBa8JePWrfKYJoVlJ63HDtx2wlFVNJUla348EYigMFVY9Aaf4w278ftzYBpU5hT5HnaLmFZVZvvCsEwInmLFkSqc1r2n4aq+hSQ4HmOaWw9hyXlXZReM4h4S2cEaRUPiOOnuMmLBy5rz1eoT9/J+vBgVlTx72SrimpnPcz95ntAIXybXulu2woDQpPHIruLBYfu9rXJYIOftiT7zzo+FUnhi9NQVgmm/qw+7C+RDd4CPmq0DOoBf2I8bC78zdDJizbN/R7FdHPRRc803chWjJMABKaB6qB12EU1IMHwmP4hScNJQxVtBzdNGjnP4iUrQQ3IDKVvovTBkLt64Atb5ukYd45H58WcABCk9LkMMkGHQwFBYv2lFSNfEJQt9e1LpP2NSUPOIxHZR3VXaq6JGYApRLy9A=="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_17102318121595881176",
+        "name": "lookup_week",
+        "input": {
+          "date": "2026-12-05"
+        }
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null
+      }
+    ],
+    "usage": {
+      "input_tokens": 18972,
+      "output_tokens": 250,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 7892
+}

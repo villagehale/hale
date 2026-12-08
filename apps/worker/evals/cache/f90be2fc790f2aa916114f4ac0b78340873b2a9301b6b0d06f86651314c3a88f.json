@@ -1,33 +1,29 @@
 {
   "response": {
-    "id": "msg_011Chg44kAhqNadk7tZcx7wq",
+    "id": "msg_gem_fvkXa_KWKZG3xdIPzrH3sAc",
     "type": "message",
     "role": "assistant",
-    "model": "claude-haiku-5-5",
+    "model": "gemini-4-hydrogen",
     "stop_reason": "end_turn",
     "stop_sequence": null,
     "content": [
       {
         "type": "text",
-        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"asks what is on for swim this week, the family's schedule\",\"language\":\"en\",\"language_request\":null}"
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"schedule question about swim this week\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "EpADCo0DAVjVB3va4qarjvzFHKtjJ4NoTZCId0Nw3QstjPnIQMakKyDZSB5RZrv5xR7FWSE56rOoQ3tuK+MZGbB0ZHPJBfQzu8umuJJspSw18ISXK4A1/7PyB8mF8323rJRr2il7gxSXuedF9BuTwz1hoVyJgcBT1f9mMgrfd0hChm25ME1R6TH7rDVKuAfKiKTnpFbCILvC/RADOxmg3IK+thOJzyeYST1VvGWq5XFzUAwOBm8xcz7lv904CXtRfj/+Lyiaqm2aP4sHO9/QSk1AK8WIioXN51lwu4MyERS6NzLdlsRJQqKyXOSLhen4GopKHDk1zqZ60Fn60aWPYej8lt+4LBw2EysDld7Jqyh+HWXF5O1xOxBWVqGislCyPULDuPKZT4o3JvPdp5DlLuPIo7ik7t6Oi98aWhGIMQ2nNzE9Xx2TT4qCTTwbbwFOwu4zjnPebw9g+3LxzQ7+yfBbcl0dEh7BKe032sKlUW2SqvtsjSS7w2gqzv5pHIbCKVHsfjgupjuXAiaSg0dRLWxRHA=="
       }
     ],
     "usage": {
-      "input_tokens": 22,
+      "input_tokens": 2049,
+      "output_tokens": 130,
+      "cache_read_input_tokens": 2112,
       "cache_creation_input_tokens": 0,
-      "cache_read_input_tokens": 5509,
-      "cache_creation": {
-        "ephemeral_5m_input_tokens": 0,
-        "ephemeral_1h_input_tokens": 0
-      },
-      "output_tokens": 51,
-      "output_tokens_details": {
-        "thinking_tokens": 0
-      },
-      "service_tier": "standard",
-      "inference_geo": "global",
-      "speed": "standard"
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
     }
   },
-  "elapsedMs": 1185
+  "elapsedMs": 1628
 }

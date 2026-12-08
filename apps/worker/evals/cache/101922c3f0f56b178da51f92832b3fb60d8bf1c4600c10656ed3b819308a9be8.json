@@ -1,33 +1,29 @@
 {
   "response": {
-    "id": "msg_011CheACuo4PraL8cBvkD9eA",
+    "id": "msg_gem_RfMXa5aiHfSr5NoPrJPTuQc",
     "type": "message",
     "role": "assistant",
-    "model": "claude-haiku-5-5",
+    "model": "gemini-4-hydrogen",
     "stop_reason": "end_turn",
     "stop_sequence": null,
     "content": [
       {
         "type": "text",
-        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"asks about the family's schedule for today\",\"language\":\"en\",\"language_request\":null}"
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"asking about today's schedule or list\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "Er0DCroDAVjVB3uOzEETs/rfrJ8/FXZScWYWCvqG1QB7e5UJj/wpptXZaBBwQ07WAyhR+2LE+vWhTVyOKWFASttDrhflExf/kCo6Jn4yeOmpFtlnHwXji7Pcb7Lpaq1kR8LdQwLLHgMkUD78eIzpcTLTkYqmQtLZfO/kaFuICqm/OOjvNs24DBcSRD+sq/ZV4GO+JyzEoFtB0c2NzftqLmo3FSb2jbQ2XTzX74V8mQTm4Nt3Y1PvoyueWKFBCkqpQgBCp2Bxvj3TIr5io2SYgINcOg4sVEwBqjoNg7JHEI5Mkdid1IS1Alus4GtQWFHgB17ZHCUcP/z4JQMQ4OC0OLYdts39DVnQqyJxZRjHItT5sNnfUuQRSPLqhwKyALlfjkuPCRuUpCn5PunleZFIMDIv5gD4G5MzOxd3DcBTDqLyb75ZYyhrxQUAVEU4hx6EJE78kfExaV3gfcmF+8rJOoRY1au4Luc+wnMQqE6tL0eGFnZAMv1sYhrREG+PsdmslNUIcLSqSPTviGqEM0pUmE5ILAPjm7w5xNDBALWeFvfUVDT9jgjkaD7ouu3vlaNVOqvbgFYCiSkEF6rSJIuz8g=="
       }
     ],
     "usage": {
-      "input_tokens": 19,
-      "cache_creation_input_tokens": 5509,
+      "input_tokens": 4159,
+      "output_tokens": 145,
       "cache_read_input_tokens": 0,
-      "cache_creation": {
-        "ephemeral_5m_input_tokens": 5509,
-        "ephemeral_1h_input_tokens": 0
-      },
-      "output_tokens": 45,
-      "output_tokens_details": {
-        "thinking_tokens": 0
-      },
-      "service_tier": "standard",
-      "inference_geo": "global",
-      "speed": "standard"
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
     }
   },
-  "elapsedMs": 1493
+  "elapsedMs": 8599
 }

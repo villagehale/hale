@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_ZXQWa--_Eavj5NoP-oTcgQE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Ordering diapers on Amazon is past me.",
+        "citations": null,
+        "_gemini_signature": "EuIKCt8KAVjVB3sY2LqDOqoUUZqgUt7QoXP7hDAAtzTcFsVvA5s1i0oWzuXzupxR9uVgwCaVJfmu5xUjOZIdARK77dk4vlWDheNZJxQwSuvWfvcAx7ZfW5XFhWMfGBHviHZQVhAzloAAbvcbsOKZpQjYB8n2XUTOyNITxRWz80FWdfcntK4wCz8+aaBljemhoazQs95zBaIo5R4HfY+F/4cKOWuip943M89VODu7H6kcJdwi6qgdLR1w9mwthVoDU3AIYoAWQ1lJ9v7w8X7RHEfurvRwsDWjyAOngGW7Xf8Y7ztXY0ut+A8ZxOyHO1aY7j+xuZNdfUUp/bkfqB+InLu45lu1u5K0Dc6Cjfyy7DKFY/J1V6l/AEvG6d2xmbP2pRqpjb9JL+hsKvZkvV+OyiWykys2lmSDpkdBfUUwpStYpqmdDFZEg7VA9+d3lkrNuxfssBkg/ENL6D7Hk6qbiSyXcPR5EvBXOLTi3DGr8Zn3e5y9bYs1TqQoc5TZo3oRVjXwPHEnszi7OsOH8aS8ql1R7hzsmJN38GKvSz7ZW41prTCS3B0DhcvdVlG4l8Vclrck+QrKFOZCzdG2oxXAiEUJXgvz/k+MSNntBk/rf86EaDo0uE33S/uqbYRl5ScsgqAknCMapIoXY8B6IlOYFar3ApS0BmXja3gLBsvgEV/0LvAMGBxsXSbchO5SMck788kzDIWYn/p36bzWRgrlk7fGg1Ycc6NXllqGMaJJPW+Dsua1yGJnRdBzCqT1yXbBAVTss3QK4/RloGf6QUFcIs+4qmNsBj6aPEZJUm8sty6y3nCxHEinC2a1blAEqzvBIZ+TZw1kQ49GjE05QT//Cl+B/5+idsaeBFrlhqUAjZ6+ctmSn5yyv/PeRNsSBPZ/W2MqPMejEpkiTVtWPOKlz1/XkBowI65rq6LwvEbD0Mn635WXCJKNMO+hY2ndaURds+shJAfH7fS5j4euG/mZKACSikj5Sy+NdBJx7vRI44OOuVRkJXsvFMaHa4FDwNG98aJXQnFktdaFffmhBl0wpuqA1+mYnz4+TCHFOt20QFj+kIe3bwY7yuGJq5SmbvSIhtD7UA/1YBCUDNElqRYH7d7mf5nYj9oM5cjqwtrA0rPNEb32shQXUF+gTX0jaR0/0dVjPODLWM3/eaQzZ13dyLHPehQSYfJoBcVRvUjGV2+cZLxcNjKLSCtZd+y0teBTQ870UwfntBEOesp1XULHJ84B09wYcUXzbVguF/aVTPJ+g52CVYA7qs4/pJHlEdnDqvbnuMe9QypD99YtT2PHr21cUw2/UXlzTS1mNSMUtqByUFLGmQEIBCCcuAE6H+b6cPCC5fjnhzI6T2A8rrrRqoIbIWo5dBlSz20AFbYj8HGA3GhOWYvLGVOSOzhe9jXxX6eAGhHyw3drJ0pvquWhu0vzTdXhgVgDG1hnXVtVvY7SaIntjf2ja4Dao8OkScrSrkRtEnrhBTK9KDKtZLRtQHBP2hN3skisykxagV7N+hIGmUu4a80wHD/BudyfKf69GdcNk1M2fmvTNxqmNxQ/rODrfQHWhDKbWKuVDuvgJcaMCQGHcBYluaqYehkR3cwanaukoaVREeoH1ZHuGyjXJpJv66LHTXWFfx5nK9ZN6+5PJjCYF1x+odjp8SyPDi+tbaySFzNtyW77k1RV+ya/5nacWERIp7e3YYgs2/F4e1XHnNM9WpnVQJVsu4pbVc2vcNY/i5/Ll6TvfVcqyfdlQ+/JiFZpnGRLPiCG0pvp66AnHr3inMWoYL922JsG83/DWuGXgOoJuG/VQORGb85Jb+kTfdTIo1ueSD4Gj2dj/+A+g1oJhA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 325,
+      "cache_read_input_tokens": 16070,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

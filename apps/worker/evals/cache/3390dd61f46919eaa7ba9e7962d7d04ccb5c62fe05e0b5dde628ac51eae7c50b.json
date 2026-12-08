@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_LG8Wa_aDF8G-xdIP1eeB4Ao",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Wellesley Community Centre pool的Parent and tot swim，1月9日到3月13日每周六9:30。[link-fd81ce]\n\n12月1日早上7点开放报名，要看另一个选择吗？",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 18630,
+      "output_tokens": 749,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

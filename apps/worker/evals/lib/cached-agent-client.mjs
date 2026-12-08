@@ -29,8 +29,123 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  */
 export function cachedAgentClient(tag, cachedOnly, getClient, cost, options = {}) {
   const { onElapsed = () => {}, replayTiming = false } = options;
-  return {
+  const keyFor = (request) =>
+    cacheKey(
+      evalRunTag(`${tag}:agent`),
+      JSON.stringify({
+        model: request.model,
+        system: request.system,
+        tools: request.tools,
+        messages: withoutMessageCacheMarkers(request.messages),
+        max_tokens: request.max_tokens,
+        thinking: request.thinking,
+        output_config: request.output_config,
+      }),
+    );
+  const client = {
     messages: {
+      /**
+       * VIL-952 · the coach streams its steps (runAgent `answerStream`). Same key as
+       * `create`, so a recording made either way replays either way. A live stream also
+       * records when the first paragraph was finished (`firstParagraphMs`); a replay that
+       * grades time hands that paragraph over then, and the rest at the call's own time.
+       */
+      stream(params, requestOptions) {
+        let settle;
+        let fail;
+        const final = new Promise((resolve, reject) => {
+          settle = resolve;
+          fail = reject;
+        });
+        final.catch(() => {});
+        const delta = (text) => ({
+          type: 'content_block_delta',
+          index: 0,
+          delta: { type: 'text_delta', text },
+        });
+        async function* events() {
+          try {
+            const request = evalSubjectRequest(params);
+            const key = keyFor(request);
+            const cached = await cacheGet(key);
+            const replayable =
+              cached &&
+              !isDryRun() &&
+              (!replayTiming || cached.elapsedMs !== undefined || cachedOnly);
+            if (replayable) {
+              const response = cached.response;
+              const elapsed = cached.elapsedMs ?? 0;
+              onElapsed(elapsed);
+              const text = (response.content ?? [])
+                .filter((block) => block.type === 'text')
+                .map((block) => block.text)
+                .join('');
+              const brk = /\n[^\S\n]*\n/.exec(text);
+              const firstAt = cached.firstParagraphMs;
+              if (replayTiming && brk && typeof firstAt === 'number') {
+                // The first paragraph is handed over when the recorded call finished it.
+                await sleep(Math.min(firstAt, elapsed));
+                yield delta(text.slice(0, brk.index + brk[0].length));
+                await sleep(Math.max(0, elapsed - firstAt));
+                yield delta(text.slice(brk.index + brk[0].length));
+              } else {
+                if (replayTiming) await sleep(elapsed);
+                if (text !== '') yield delta(text);
+              }
+              settle(response);
+              return;
+            }
+            if (cachedOnly || isDryRun()) {
+              // A miss or a dry plan: `create` owns both.
+              const response = await client.messages.create(params);
+              const text = (response.content ?? [])
+                .filter((block) => block.type === 'text')
+                .map((block) => block.text)
+                .join('');
+              if (text !== '') yield delta(text);
+              settle(response);
+              return;
+            }
+            const callStarted = Date.now();
+            const live = getClient().messages.stream(request, requestOptions);
+            let soFar = '';
+            let firstParagraphMs;
+            for await (const event of live) {
+              if (event.type === 'content_block_delta' && event.delta?.type === 'text_delta') {
+                soFar += event.delta.text;
+                if (firstParagraphMs === undefined && /\n[^\S\n]*\n/.test(soFar)) {
+                  firstParagraphMs = Date.now() - callStarted;
+                }
+              }
+              yield event;
+            }
+            const response = await live.finalMessage();
+            const elapsedMs = Date.now() - callStarted;
+            onElapsed(elapsedMs);
+            noteUsage(cost, request.model, response.usage);
+            const stored = {
+              id: response.id,
+              type: response.type,
+              role: response.role,
+              model: response.model,
+              stop_reason: response.stop_reason,
+              stop_sequence: response.stop_sequence,
+              content: response.content,
+              usage: response.usage,
+            };
+            await cachePut(key, {
+              response: stored,
+              elapsedMs,
+              ...(firstParagraphMs !== undefined ? { firstParagraphMs } : {}),
+            });
+            settle(stored);
+          } catch (err) {
+            fail(err);
+            throw err;
+          }
+        }
+        return { [Symbol.asyncIterator]: events, finalMessage: () => final };
+      },
       async create(params) {
         const request = evalSubjectRequest(params);
         const canonical = JSON.stringify({
@@ -42,7 +157,8 @@ export function cachedAgentClient(tag, cachedOnly, getClient, cost, options = {}
           thinking: request.thinking,
           output_config: request.output_config,
         });
-        const key = cacheKey(evalRunTag(`${tag}:agent`), canonical);
+        const key = keyFor(request);
+        void canonical;
         const cached = await cacheGet(key);
         if (isDryRun()) {
           DRY_SUBJECT_PLAN.push({
@@ -96,4 +212,5 @@ export function cachedAgentClient(tag, cachedOnly, getClient, cost, options = {}
       },
     },
   };
+  return client;
 }

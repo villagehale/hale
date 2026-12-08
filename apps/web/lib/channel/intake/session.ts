@@ -205,6 +205,11 @@ export interface FirstTouchGiven {
   parentRole?: { role: 'mother' | 'father' | 'unknown'; basis: 'stated' | 'guessed' } | null;
   /** True once they declined the parent-name ask. Absent on older sessions. */
   nameDeclined?: boolean;
+  /**
+   * VIL-952. True once a reply that asked the parent's name went out. It records the
+   * ask. It does not settle it: the question stays until a name or a decline.
+   */
+  nameAsked?: boolean;
   /** True once they declined the kids'-names ask. */
   kidsNamesDeclined?: boolean;
   /** True once they declined to give any place, the coarse code included. */
@@ -476,6 +481,7 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     connectGmail?: unknown;
     parentRole?: unknown;
     nameDeclined?: unknown;
+    nameAsked?: unknown;
     kidsNamesDeclined?: unknown;
     placeDeclined?: unknown;
     coarseCodeAsked?: unknown;
@@ -504,6 +510,7 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
   const connectGmail =
     row.connectGmail === true || row.connectGmail === false ? row.connectGmail : null;
   const nameDeclined = row.nameDeclined === true;
+  const nameAsked = row.nameAsked === true;
   const kidsNamesDeclined = row.kidsNamesDeclined === true;
   const placeDeclined = row.placeDeclined === true;
   const coarseCodeAsked = row.coarseCodeAsked === true;
@@ -533,6 +540,7 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     connectGmail == null &&
     !parentRole &&
     !nameDeclined &&
+    !nameAsked &&
     !kidsNamesDeclined &&
     !placeDeclined &&
     !coarseCodeAsked &&
@@ -557,6 +565,7 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     connectGmail,
     ...(parentRole ? { parentRole } : {}),
     ...(nameDeclined ? { nameDeclined } : {}),
+    ...(nameAsked ? { nameAsked } : {}),
     ...(kidsNamesDeclined ? { kidsNamesDeclined } : {}),
     ...(placeDeclined ? { placeDeclined } : {}),
     ...(coarseCodeAsked ? { coarseCodeAsked } : {}),

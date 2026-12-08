@@ -1,0 +1,39 @@
+{
+  "response": {
+    "id": "msg_gem_2wEYa785oazK0w-C7fDJBw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_1130632440018117980",
+        "name": "search_village",
+        "input": {
+          "date": "2026-12-02",
+          "query": "swim",
+          "window": "this week"
+        },
+        "_gemini_signature": "EvAGCu0GAVjVB3vHWSIrrF3XlW3s1gTYj4aPNPHmIgGuVfb56cZDhWtqhYF3ysIALdEKtqK3UnBNNEkf+MZ/U7khCSvl+d10wCpHtlcag4Esm7MIkQJw0Tyia2re+BoQJV8VrGkTTU55IA+DJUJsF5Bzj0OwSQ+0tWZkfrWJaDNW7r5RJ20SSjNNqwL65xg/zs9bVCOmFnNCuTINNgBCfP07k2kwyZDIojFIJF7VPAxo25kGdiOAxz9/jxnt7Vre7W9Rju9OOryVH0GBc4vZ5qgskJixa3X2dXJ6vb+3p0gsxvs/P92/3UhrupH7cwsv/1rD9r5gnF9FI3c5UDqMu9I90E4CdaWpBzN2tpDdjM6Oko3mOXgYXzdvLeP8mPMA1Fix5tg/zpE9WcATwijiVxS0xXnGI11HMkcOK6oRpyAvmb7L0AVVLRoDxfNMEZxTQAd8yZQ79iZ9ogxsuNdeWll+7Pzz6H/wKhv/Kvayd7Vw+4awO9sR2Y6glOduh2x++l4mwuNLomZplSikoHUbUvv6Rx0z86dOrpdsNy9cDMVoiSXEkDxrmS/JpI7BPV3GQ2Mcnyduod5SvZoeEpTQskXd/tzb1hqlnuZIjelWmt2RUZ73uceP5QpKq+7MqhWcHR58jLJjb/BJlnNi7Xv5381dBLGfR1ECiJ8Bu+5SBMN4Y/5T4yDxFaHHhLXK2SkE3BpIDDzgOhFuRGGHG9vkUwaDM5RcEY1fN3fA+JRXp5NTXi1V7Uzbmu7txO+4/H4zt7/cGdCHe4JZg++1E2Lh2gbi6SqpNu0zZWV3D/fTpwpzYUE09ceXxcZAN/fbb71MW+4+TflrixU0SShFGnOmpTCX0x7QyA3HPwJUPyi4GhPuJpTGmA+rm6KmfAx5oIUDTIxySdRq8DPigRB39c6M1jGV0JGk/+wxUE+Kkdr/YTaEFH7ZzeYgb0zi3VBM4Id/nqPq/jeQB4F4lx//MEI7jS0hJQyaKCldzSU9yA86ulU8ZFCzaQtX/k5i1pqkUVETDIdzGc542/kDAcaOKNaMAaY/uczczGTeFx1AkVUxuYoWqpPjHmIaARrlJAhNCZ+ZAhyeJ70lCNkmBmzG4lXkkK/KTJbQK9uUsQCqx2iIC81+PgAKr+x1ttTbp1/xpQ9JAs+w5kKRQXy5CtOIACsJDGxkJg=="
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 216,
+      "cache_read_input_tokens": 18360,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2276
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply puts the answer first, is accurately grounded in the tool results including the page URL, matches the friendly register, and follows the rubric with no unnecessary stalling or acknowledgement.",
+    "score": 5
+  }
+}

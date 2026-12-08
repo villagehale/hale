@@ -1,0 +1,35 @@
+{
+  "value": {
+    "reasked": false,
+    "asks": true,
+    "tooLong": false,
+    "joinPointer": null,
+    "arguedName": false,
+    "droppedAsk": false,
+    "labelsStep": false,
+    "placeReacted": false,
+    "stillAsksAge": false,
+    "claimsSaved": false,
+    "reply": "Got it, 18 months.\nWhat should I call you?",
+    "language": "en",
+    "privacyScript": false,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "closedAgain": false,
+    "expecting": false,
+    "children": [
+      {
+        "ageMonths": 18,
+        "agePrecision": "months",
+        "name": null
+      }
+    ]
+  },
+  "latencyMs": 3574,
+  "usage": {
+    "input_tokens": 7227,
+    "output_tokens": 639,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

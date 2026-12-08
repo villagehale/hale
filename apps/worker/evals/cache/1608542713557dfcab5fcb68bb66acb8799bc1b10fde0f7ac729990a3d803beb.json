@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "All facts are accurate and grounded in the thread and weekRead, and both bubbles are in Chinese with the answer first. However, the first bubble packs several facts together (booking status, time, confirmation number, and calendar status) instead of keeping strictly to one fact per bubble.",
+    "score": 4
+  }
+}

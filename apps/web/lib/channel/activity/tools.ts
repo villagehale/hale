@@ -152,11 +152,12 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
       callsThisTurn += 1;
 
       const childId = input.childId ?? null;
-      const [place, stage, householdNames, today] = await Promise.all([
+      const [place, stage, householdNames, today, localTime] = await Promise.all([
         args.reader.place(ctx.familyId),
         args.reader.stage(ctx.familyId, childId),
         args.reader.householdNames(ctx.familyId),
         args.reader.today ? args.reader.today(ctx.familyId) : null,
+        args.reader.localTime ? args.reader.localTime(ctx.familyId) : null,
       ]);
 
       let town = place.status === 'known' ? place.town : null;
@@ -205,6 +206,7 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
         stage,
         householdNames,
         today,
+        localTime,
       });
       // No place is an outcome, not a subject to recompose: nothing was searched.
       if (!deidentified.ok && deidentified.refusal === 'no_place') {

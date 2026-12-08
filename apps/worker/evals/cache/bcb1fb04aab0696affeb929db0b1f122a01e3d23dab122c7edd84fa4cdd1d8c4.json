@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply breaks point 5 by inventing a 4:30 PM swimming class in the second bubble when weekRead.events is empty. It also breaks point 4 by dumping a raw URL at the end of the first bubble instead of putting a clean page address in its own bubble, making the first bubble too long.",
+    "score": 1
+  }
+}

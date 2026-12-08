@@ -1,0 +1,46 @@
+{
+  "response": {
+    "id": "msg_gem_oL4Wa-HkLOmFuMYPkuGK-Q8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_3683900818444370269",
+        "name": "lookup_week",
+        "input": {
+          "date": "2026-12-05"
+        },
+        "_gemini_signature": "EoIKCv8JAVjVB3srbevypnYjBjOX3jgS9W6dPFwNM9CUES+LNMqgDYBJmExv6YR7+gat8x0Teccd21Uj/7McVNhDTQ1MJ+1GdSWbpj2oYWdiUJJ0yyof3DgXFglD+v3wrw9q+vsHWi6W4R81CPCfcWalF8ZD7ZUa/tb03m5WnuebiJ0NsjfefldEdMklcmscgmNbur4JCHMAr15N8xOGi1IoG8gDtlEuq3UbL+j1wDsz98SJ42qwaF5jzmDLckjvJLu+zRgOxwcSHXYpPKv44MWAvemqpJv1jRSai7bFTj4gPMqNrx+ywFCey6fZ80PzUhBuFHPgHbXYVM1M/WIYX6BwA2YOnE8QczQD25RAdfy4mhGey6kruI1Yo1ebvLDEStSpwVonj06eXorgmEhsSCYP1pWDZ/u9VPgmXmfti8cjmWi1UOW42QC9m3CcXmYXBOAaNF6rct/B7PshAHSMW3nlBnhphkm5vK9FqwzhciSXZYL74WS8VOr0CiNq4DszGVc8lCRM9M0FoeS8kbp/fyVp4tQL7+e6xQjdVBrfXQuphkhe0qYfmHn48u9ZCoit3F3k+45prdFkPJZXUgEUlentEVMAVdLPTHmSL6ALv9ECjTohnX6d7H5bf6pVhl4aEXIGTk5/Jyy09eDRMsp2F7cBaU3sp5sNoHWbbrC3+eywtMxBd2wElbNgs2vhQFHsy+Qzxj2Tq5YsW0G5MxcZh1jcSpJZ3LC9y35osxrr3Ps1BwptSiQAi2uEslBHoM/ZORz0dnbrqoQZ1kC9iVHcGGd/T0cWZ9YMim8f5lLBbSBSbOK4+r/vb8XvuwR07E2lP+r9OT8aOc59dFoiNp9YytcO8igd1efSleEEPDoNxLUcZJMFT+Pbg7QCDO1IUGHSW1L6tRgA3ax9cVMhPmFjDsXN55yB4SFwLlFPCGdQlpUbqfBDVd1UFXWMqWT3N4NBH4+AiPjOakmw+hWT5neV10/4PhEVDIGkDmsBIjYfU4Y60ByP5FUYxsNtURuYvoNBaW2zadKNcWHP5MX+PzBCohNRyCwTwcW3k+W1++Tu7XdKLSCwLchlLgkDCPk0W8Olt446ztHqSBUUIE5lMGH0c6fcWcchmajZlMhxHl452rjmCTD+Nzm9uAhjOKj1r8FJtwbQXwEYoTG+aVexW4e2ZXk+NeK2m9tDARC9otaH8br+xtQM6QrpnpWZtSnMM3jse3fRsssRJP/VHcLtC1yaD1p8GnmqtVSGaFdqxUy1fXGvAzjRJXbCcavIV+Qj6SVLLxlHWV2Jr8Hvmqn6GTLNb7Qn3qdylyPFH1//x/B8BWqtLszsy5K0PmQaRvvy5ncOWTwLcYvGmk+hKJx5xCq+YjNg3+sWHQj5hHhnmvGLfWDyy8D8+9avQ19iBRj5koboX6dd0o0m3KsbeogoOAx45K34KYkvsAVJlF1oOC4UfMJDgV6BufEvbcp8VnSz8gYjjmU6ZIzweIDcl10I10kLKmm1cqZLt3wrzFRP15tUGDEblI/68EEe2soCJN9i/332STiKnlkO1JDVs3DxuNavZ1hNWMG/K83SyQQPevidwbCOjckIyunR/AyvDQanffXrI6BvTFtpDpICC5+K6o61Q+CNzZ6zLy06/7AKuPUwoRntfz/Z4GqGsjQsBsmSvPV537yqeyBYz0TnQcdjp/jt8Ulu+f4yjrMCNWZOSaKJacdfxh2N5A=="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_3683900818444372576",
+        "name": "search_village",
+        "input": {
+          "date": "2026-12-05",
+          "window": "Saturday"
+        }
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 411,
+      "cache_read_input_tokens": 18126,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 7476
+}

@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_W3cWa6CLLd--xdIP94_x6QI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Je déplace la natation à dimanche 15 novembre à 10h00 ?",
+        "citations": null,
+        "_gemini_signature": "EsALCr0LAVjVB3vxY/JbJgRCDAqXxeEQUBUNwE3shZQEc7Ol1KEhLZf4/523Oy5lVoytmb9IisZM33gWxNNhB3dzsXIIJXtLAOYtCkxMR5tGQMJof8i053DWaIBwVOHXsvBFJr/oBOyYDduOiiSUR4FDNGtDUdP5F/dE1vriB+gpYa4iHVrUAdUXQELS8RJ0/KXHPKUZ8iP+0bysmHPHd/DGlrj8TpWmv4C1vLFPNYesOGuLXq4+tqkbwHam6VkQ7nPgGlCYOMUUM5VI/CwCzIh+9SnNvN2b9j+7tGkJg2RKCeO9RM+pjS/mwDB7Ysy2OANKo0Dfh9AHrFwGetIa5njqkgw3opKZLGtpgWNO7zuCA2Y0X90Nq/7lNfCautf8BFO/neoZISv7693UFraJK9GVHDb24jePdffHulqpo5lHnA+4cY7ZdHtQCwgHVCds6rbIGsUMD6DXUNWul0W6T+7kaNLv0dklN+c9ISfp02knr1giGSLAl+fEHOOCffpp9f2EUAj44gk8Fud+UGA9g8SwwH4vY99+kW7bXMdGhvT6BAYmcdAJ/1JHylpe7baq8RIP/EGo5Z95NAlDI4kE4WSJOyCWodLSEXu+tqG0lgTMNwibC4fgWBXPlOlSUoZLXno38Ns7q28wbv1R/AfV5gyVwFyJ06BldvKdi3lOcRzeol1E4jmjcjWZ44TJetEtbDFsgAyBr3Gi46kig3uwYKwDCyk4kXnqc3Kd9vbDvuhWtIA5NcoG1k2N2awSu2l20gBUC81Vk6bSTgffKVADyTR6xoY7GyTynDLnPRWUkEkM4U8ty7mc7BP8zRcC5CDPLVpsJf88xmNAbtV9cp9XIxRIexEgkJ+o4qNElHZJnmDi3927040lssCH6pu4S2dPkzDRAv8spkTdYbXIqJOtNNMXpvMwFNvaq1UbE20pd4ZwWcIc7335oeGejHvLu908HwnOm/0VZ7sHOBvpizSJQvKwz/wvoNTYdFFvLmGIsbrTu+EE2oO0wwkRNX9iwKHCY5PfWDwyRhe+f/3MESKVax0lgV+NV38xIZFfhy6DlpOsG2UOMWgHkz1b0pAp9TSM9KQtaBt3Uu5Wgaqd28tlUtcyV57V9WBUGT7dzuslUEACANhs+rkf+7IHR9/G2retKSraYgrmKrb8qvw9fx/njlHNOmPcUQkfhiE9kBYe41knFQg6L2CJuYIG64/82xeIgj8u8Npe44DHK3xrzxJK6pTkYFmhOwkRvnVUSrlkqYJJICQ1O2CsxoEv14LVwLV8cL/6kusbZRdBp3cFiMrB+MWlUQ5jEwMhRBIbWSIK5J5p7Z5E2rmJajMsJQJxcjGb7VjjBATHtTlDN55EBMZ9tH22hjcenBpxhKrihLfoysy/OzhRug/Cw4o7gdbEiKP1ogbP28wryzM9znFScPlZppbXfRCpoj+y4A7cwb33yscn3lwMx+Xhv4F82OCeVPuyUBK9kBYBcgWxWFRS6UAv+xvI5HDsXXbS2Zdsb+quwcxQkqBFr9epp6+OhNF+v/aXjgS7bEP4xV4q2X/rtmzkH0eqRSwT4pBFt3UcrhDa40WV0dKP753tE4UIzAEN33uk75JYQ2CBf/iGDh/C3V3dc9FVsIemDhP7gR3bDM1V4HT3wNcZ1LwXeSlOAyQd7WfksOLlzjQsyxC2N5UiNElkkQwgnN6snI5bQ4hvkzzQHk80+2XGYqZM/+k5C1m41WPHfwICFnlMz+gQmVdI48Z1XMSWH/57XPMrN2Tr0/83punh9ngUKvZto2nwSkoxnhTZSR2LT06dSyQRtdQMuFBiBFZZ+7b9GvEcIswanGE1/L5rVBQjoR0WYmwhwAIylyo7c5VPx0QjbBG15Vm/32619ceakyaeTV/cWSeexBY7ilpLXVD1I1wghGNAGpRCpr/AKlut1LpJFbt1IY+9+Taul2EOeKf3GkGm8ZAjA3T8kjuIIFQ="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2688,
+      "output_tokens": 418,
+      "cache_read_input_tokens": 16433,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

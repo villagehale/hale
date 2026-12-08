@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_bnQWa6TJB6GfuMYPwqio4QU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "周日下午2点在 Danforth Library 有 Toddler music circle。[link-60f088]\n\n室内免费，适合1到3岁。\n\n要我再帮你看看别的吗？",
+        "citations": null,
+        "_gemini_signature": "EoYUCoMUAVjVB3uCqp18CwEfnzJXRNnDgaPWlSVFsGuRxVbNKwQGvqJhf3wiUv8Z5V4LDSEoqMYrx1rqB6vhRPTaPTdouVZCz3B9aNZ3V2lru4M8RQnfmTJQRIlTbHevBrxuuWT2hZ9tsYWHW8q/21+m+9rr1n+IsU48TRFqUaUebq5jWgpTlehNOtWJ8KwEVmsIvEdPbX2WXQOrbwHJkeonfx0/4186LZb6jpLCAUvSr9gPAWTvHjgO+jrl6PROJvYIMEWfr0rrEz1IglTTRwPDd98kXUM9HMAAih+62cSRlHGdeuzgVCnonFpiAB75Y6L+l3oA5yic80sLRTUfFbNKoUJk5Llq69ceJOyfN4KV9sAzvfoiTv+VHsPfuIv/NOWbEdo7EASscah6EBFnBr6kd6Rxdij3kWMfzZ7RrkHG8P1BJx0w+SGPocsvYwc4HCLWfx+LEiD5RI1OD41xZdfRsv0OT0Trsbms0q5IAZHaqip4NmD8Rawzxwo7nJ3l3KQ/CMMS87GYMwIf+sYLO3t8n/wm3jmI5h8e/BRDrlj2TRIjBOVARob7+3e1Kg7xOL1gESPPmFCEyQUbXJ60neJJmaAYNGvRGhPthTU8GeD/b+mpGfee6bMFqXUV3vgT6HKst161G1U8plpqJQyGQVBuFlo5NdsoEOh5ETxZ58CM4WDeIajZvBC9hsUxldsJpOYx5fTjYVZT1nwggPP2lt5hydf8vRRxwYmeEB9aiVqJbTvz5nWUB5TZcsor7NwUkJB5851umKSTZMkdviKoR6AHvlnF0qPmBi/aMqtF6K2UO/T7jxMMgoet82BVFoYrEN3IS5BCcKrPbDH1JzTyIdaPr+nFnmxZsHrmrSrcPkgGsvMTWuVWrRwccM1q3UvDN3txi2/9yZmd+XxD80coVwHs5kCoW4+YMPeaC6thFDMRvnY2xNDOBjGGkqAT/OTR4h5Qo+btWmV6i+zJ0ZKTAObCmZFNdf5qUQDq4l8BMI4Yx79Z0/eam51q9RTUMXFM4+0enTWCieOZAFTZMsGwdTq5XGYoZx7mue83W/N5dOTc+0fyg2/uc1daCmDd4/Oxr7RqBXCD4MsD/8zsE5IxwWAq1eC7Q8wrr1cPS+6Tm+fbdnTDa42sU2apdk10kRc7xaLmcsOH1sYiiQWMpdOHWIb4+SZjtKOwMaz3r8vMsQ5TJevMRLlUBGjBjVZ+JZhXfNC4W/yYgYp7QQyT+Eqn/OhVOH0Mx6tCcSnbTLcS/BShb2YJhQN5osx9n/vtHmwjsvI875VjCTMpYiH1CfSVee3RwBa/rdFP3U8dim0GZqnHplsNylooD7OunOW9u3CJVlKEPpr92aFyz19VG9KepwWGeYIt6zG6GSotO3AoN/XCHP5DxSmFg7Q4Kr+eQIHz7+V9L7PGE3xx7jSKgEu2RNTvnXl7VKRnqo89rquXwFuSWdCBLT7g1ODny+BBRQtMC8nK5wowxCqqTUD66QXnZYVCpHOMfNCEb6o/XLM+vcJRiXUrfQi30CRYNGr4+UY7HOUZP1n2US2sr1sjlda2ZJsY5WRWMDjFtqG82ZCM/MrtE/OYimcGkX3Xq5nxCij2NSApwR3CqM9qQUfegOVil/SIfhbKqFYCWLPlLhKj4muWyx+GCw8uemwrjKDq/q7lngpV/25mb6/mnKBnUqRSRxVCC3Un2NIvtsV81ImMCzl0R/TdfIH5TPT5yTZfjhMyNoUbJcnNBjEUOImSvexHRT8n+h5GCc31PL1S2FRl+4WRYavVqEhcph1iFWfS4PPgA/RnSd5+xKXCLdtwTme/euXvTan15DBPaQwvhkxPULnRi6O1T+6q2K9+O9fkdyq/dQXMoPZxOx1aIt8akwKVC1DMMvDkXwA824JcVnDYmMo1FLSNzeJYHLxSAipSrlaMRZna6i9wnSdDSPIm8eFuQAIWShCOu/SxhQ5woz5i8eVQeVYT1Ev52oeJZ3iKDIT/R9/m9V0n6vS5JrmNeKYMi2LdjCVWClB3niLndXRJcAa75seBAGNmU8m/LlTul/p7hRVPi6eK3+30juNshRUBjs2ThVSl0mlPQEEssuHFMdqH+9nSaSf69Wscay+SbGKWQtUpueI7oTjuN1WvEu9a0YxNasaNBKxj9UVfSomQBkcU9An/V7Sbo3UHIbFu6e6KC2kS8dWqZR4pMUmq45VDSf9s/qFUNmFflqE0rGOBQCBYTBJyidW8mH0PsIorrcPt/H2268JMJDyhi5y94dDnSd83LGYhtku232rW8yVpOlA5I98bIA/4pf6+UoTv06JN/o8my3m5aMQLKou92Crwc9fHBhUCU8XcTXZ1PXhlR0eNcAXoLyz7we6EmVKZekKlEMcYDBowgyVIlQSwWlgb4kkdOCgd/w2RUrXD0ekh0BE9QKMfYEWo6BJ4JEpDsGLQL6ttHOGGVampbArXw5bDGbhElJYJ6GAawFtJF4WeMhnm2Wml8xH/L0/lH3nX99rnxN0+6ejbsNFAp043u0GGk5L2ZYYAvFGd9/cCd6iMaEM6qw0WMEotWe85Vj4hij+XW71dIehhHHdr+d1I8cpZir3kYlkq34iBV4yW72H9qGLD2cKkXd6Y50ILODZdIdnA9gW+PchfY9ujfC4qnG9iNNugVjUaJ22e8+rtnxSDWqpTxMWRIR8eu7QktWQZ0wbVYitiCpeEPJQUbv8kuPGj8gGUlweMqO90kFaldGcXK+hTlc78pCPLSyQC/CP45vf0itCZiFGK+SeSlWMXyWigc7m3D5fFz7R0F9g6kKzrq0kk5AdbwKeU50szchbGqCw8SparUqXrBKkTCY/MWFj6F4ZvSsDUCSC6qvxj7dun5oBKCVVe/Z8eHFLSaa6TDKN3y76nkm43F4l5lIXiJUX8Dq4eQTEAnmOviSMJGyBvmWNXRctsw6Xf5nAP0uyOuyY3OjJv1779a+rjGnRuUH6j+cYA4nGOBItQveeR3QSzO9WhFa669cEOpkX1LHNrgp65YMtHywhpIdnRvkSfW+4L7ig53YKmSNMuU0Jqxeb5lwQGd7jQghUvZnZH3SmWVmYUb7ADy0p5sxq2mBmqHj80FLw+QGnu7W35ZW47D96RlcMkoF+EieDVNy7Pzrt3yD1tIM4lCkvGNOKh02jp9b5NswZZoUE4HpTFeZnsQhQAeqvQn9d5o76ZbfhnB7GWAyQRdAHNsuRQeQOR0biVV6Cxe8B0sLCsTJA0ExY6TFPB2SwRLixlql/g/T33/tGfK+5ERUm8L2Cc2PJCC/VTRstBFzCrlHh6QnJigohHxEHL2TNjaOwhYuahJs+N7IquSKnu9D2vAUs/PhzT1y3vkNzP5W45mQyllI8ZlB+Hp22zAm0Z1ddGQxl/9rN3jbsJu41+GBNAy750S0YO2efMiRALAk30jX0YLnsOJg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18745,
+      "output_tokens": 761,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_encWa6LYH92CytMP3MuisQU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Story time and songs en Riverdale Library es este sábado 14 de nov a las 10:30. [link-46ae38]\n\n¿Quieres ver otra opción?",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2068,
+      "output_tokens": 688,
+      "cache_read_input_tokens": 16634,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

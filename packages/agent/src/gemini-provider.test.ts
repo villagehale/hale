@@ -1,6 +1,11 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it } from 'vitest';
-import { createGeminiClient, geminiRequestBody } from './gemini-provider.mjs';
+import {
+  SEARCH_FIRST,
+  createGeminiClient,
+  geminiRequestBody,
+  unescapedArgs,
+} from './gemini-provider.mjs';
 import { createRoutedClient, resetProviderCircuits } from './model-router.mjs';
 
 // biome-ignore lint/suspicious/noExplicitAny: assertions read loose provider JSON
@@ -103,6 +108,40 @@ describe('geminiRequestBody', () => {
     });
     expect(body.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'medium' });
     expect(body.generationConfig.maxOutputTokens).toBeGreaterThanOrEqual(400);
+  });
+
+  it('thinks low on the step that writes a find up, and keeps the level elsewhere', async () => {
+    const lane = {
+      model: 'gemini-4-hydrogen',
+      max_tokens: 2000,
+      thinking: { type: 'adaptive' },
+      output_config: { effort: 'high' },
+      tools: [{ name: 'search_village', description: 'x', input_schema: { type: 'object' } }],
+    };
+    const afterFind = (await geminiRequestBody({
+      ...lane,
+      messages: [
+        { role: 'user', content: 'swim this winter?' },
+        {
+          role: 'assistant',
+          content: [{ type: 'tool_use', id: 't1', name: 'search_village', input: {} }],
+        },
+        { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: '[]' }] },
+      ],
+    })) as { generationConfig: { thinkingConfig: unknown } };
+    expect(afterFind.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'low' });
+    const firstStep = (await geminiRequestBody({
+      ...lane,
+      messages: [{ role: 'user', content: 'swim this winter?' }],
+    })) as { generationConfig: { thinkingConfig: unknown } };
+    expect(firstStep.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'medium' });
+    const compose = (await geminiRequestBody({
+      ...lane,
+      tools: [{ name: 'activity_picks', description: 'x', input_schema: { type: 'object' } }],
+      tool_choice: { type: 'tool', name: 'activity_picks' },
+      messages: [{ role: 'user', content: '{}' }],
+    })) as { generationConfig: { thinkingConfig: unknown } };
+    expect(compose.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'low' });
   });
 
   it('carries a JSON schema as responseJsonSchema', async () => {
@@ -220,6 +259,38 @@ describe('createGeminiClient', () => {
     });
   });
 
+  it('a streamed answer thinks low, and the same call unstreamed keeps its level', async () => {
+    const sse =
+      'data: {"candidates":[{"content":{"parts":[{"text":"Hi"}]},"finishReason":"STOP"}]}\r\n\r\n';
+    const { calls, impl } = fakeFetch(
+      () => new Response(sse, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
+    );
+    const params = {
+      model: 'gemini-4-hydrogen',
+      max_tokens: 50,
+      thinking: { type: 'adaptive' as const },
+      output_config: { effort: 'high' as const },
+      messages: [{ role: 'user' as const, content: 'what is on saturday' }],
+    };
+    const client = createGeminiClient({ apiKey: 'k', fetch: impl });
+    const stream = client.messages.stream(params) as AsyncIterable<unknown> & {
+      finalMessage(): Promise<unknown>;
+    };
+    for await (const _event of stream) {
+      /* drain */
+    }
+    await stream.finalMessage();
+    expect(bodyOf(calls[0]).generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'low' });
+    const { calls: created, impl: createFetch } = fakeFetch(() =>
+      json({
+        candidates: [{ content: { parts: [{ text: 'Hi' }] }, finishReason: 'STOP' }],
+      }),
+    );
+    const plain = createGeminiClient({ apiKey: 'k', fetch: createFetch });
+    await plain.messages.create(params);
+    expect(bodyOf(created[0]).generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'medium' });
+  });
+
   it('streams text deltas and resolves finalMessage', async () => {
     const sse = [
       { candidates: [{ content: { parts: [{ text: 'Hel' }] } }] },
@@ -334,5 +405,47 @@ describe('router failover to Gemini', () => {
     expect(bodyOf(calls.find((call) => call.url.includes('generativelanguage'))).tools).toEqual([
       { google_search: {} },
     ]);
+  });
+});
+
+describe('unescapedArgs (VIL-952)', () => {
+  it('turns a typed-out line break back into a break, so no parent sees a backslash', () => {
+    expect(unescapedArgs({ reply: 'Sounds sweet.\\n\\nWhat is your postal code?' })).toEqual({
+      reply: 'Sounds sweet.\n\nWhat is your postal code?',
+    });
+  });
+  it('leaves a string with a real break, or none typed out, byte for byte', () => {
+    const value = { a: 'one\ntwo \\n kept', b: ['plain words'], n: 3, ok: true };
+    expect(unescapedArgs(value)).toEqual(value);
+  });
+});
+
+describe('search-only turns (VIL-952)', () => {
+  it('asks for the search in the last user turn when web_search is the only tool', async () => {
+    const body: Loose = await geminiRequestBody({
+      model: 'gemini-4-hydrogen',
+      max_tokens: 100,
+      system: 'Find programs.',
+      tools: [{ name: 'web_search', type: 'web_search_20250305', max_uses: 1 }],
+      messages: [{ role: 'user', content: '{"subject":"swim"}' }],
+    });
+    expect(body.contents.at(-1).parts.at(-1).text).toBe(SEARCH_FIRST);
+    expect(body.tools).toEqual([{ google_search: {} }]);
+  });
+  it('leaves a turn with function tools as it was', async () => {
+    const body: Loose = await geminiRequestBody({
+      model: 'gemini-4-hydrogen',
+      max_tokens: 100,
+      tools: [
+        { name: 'web_search', type: 'web_search_20250305', max_uses: 1 },
+        {
+          name: 'lookup_week',
+          description: 'week',
+          input_schema: { type: 'object', properties: {} },
+        },
+      ],
+      messages: [{ role: 'user', content: 'hi' }],
+    });
+    expect(JSON.stringify(body.contents)).not.toContain(SEARCH_FIRST);
   });
 });

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply answers first, is grounded in the weather lookup for Honolulu on Saturday, keeps one fact per bubble in a friendly tone, and puts the follow-up question in its own bubble.",
+    "score": 5
+  }
+}

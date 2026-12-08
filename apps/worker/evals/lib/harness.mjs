@@ -13,7 +13,7 @@
 
 import { createHash } from 'node:crypto';
 import { existsSync, realpathSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
@@ -251,6 +251,14 @@ export function agentCacheMaterial(request, prompt) {
 export async function cacheGet(key) {
   const path = join(CACHE_DIR, `${key}.json`);
   if (!existsSync(path)) return undefined;
+  // VIL-952: EVAL_RERECORD_SINCE=<epoch ms> on a live run reads no recording older than
+  // that, so every call is made again and written over the old one (a suite moving to
+  // another model or to streamed steps). A run cut short resumes: what it wrote is newer.
+  const since = Number(process.env.EVAL_RERECORD_SINCE ?? '0');
+  if (since > 0 && (await stat(path)).mtimeMs < since) return undefined;
+  // VIL-952: EVAL_CACHE_TRACE=<file> lists every recording a run replays, so a suite's
+  // recordings from another model can be found and retired.
+  if (process.env.EVAL_CACHE_TRACE) await appendFile(process.env.EVAL_CACHE_TRACE, `${key}\n`);
   return JSON.parse(await readFile(path, 'utf8'));
 }
 
@@ -473,7 +481,24 @@ export function assertNotDirectAnthropic(env = process.env, scope = 'eval') {
 }
 
 export function evalClaudeClient(options = {}) {
-  if (!options.baseURL && !isDryRun()) assertNotDirectAnthropic(options.env ?? process.env);
+  const env = options.env ?? process.env;
+  // VIL-952: EVAL_SUBJECT_ROUTE=gemini:<id> (or gateway:<creator/model>) runs the subject
+  // through the same router and transport Prod uses for parent replies. Pair it with
+  // EVAL_RUN_ID so the recordings key apart from the Claude ones.
+  const subjectRoute = env.EVAL_SUBJECT_ROUTE?.trim();
+  if (subjectRoute && !options.baseURL) {
+    return createRoutedClient({
+      taskClass: 'parent_reply',
+      env: { ...env, MODEL_ROUTE_PARENT_REPLY: subjectRoute },
+      fetch: options.fetch,
+      // The hot SMS path's own budget (HOT_SMS_CLIENT_OPTIONS in apps/web/lib/pipeline/client.ts):
+      // 30s, and no retry on the primary, because Prod's second try is the other provider.
+      // An eval that waits longer than Prod hides the hangs a parent would meet.
+      timeout: options.timeout ?? 30_000,
+      maxRetries: options.maxRetries ?? 0,
+    });
+  }
+  if (!options.baseURL && !isDryRun()) assertNotDirectAnthropic(env);
   return createClaudeClient({
     apiKey: options.apiKey ?? process.env.ANTHROPIC_API_KEY,
     fetch: options.fetch,

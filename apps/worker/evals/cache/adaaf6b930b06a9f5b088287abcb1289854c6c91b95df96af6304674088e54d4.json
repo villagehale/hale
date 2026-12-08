@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_8G4Wa_XuJ_2PytMP-MCxaQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_16710669060086732030",
+        "name": "lookup_week",
+        "input": {},
+        "_gemini_signature": "ErEJCq4JAVjVB3vKivWwlQvqN+4AumfeEqzrDAOQsc821uRJjmRUW8s5aPyRRs4D/K4oWZ8t3dk/BtZxxYAxER+wsvDsSYrJJTJsLUcvCHxh298M911H1ljNkPp+EILrv7GTXHK0X3B99aNHlg/laA4jmC9nKsuA5k4PJSNfLxTx3Es3fyY02nDDOeHtvW+bhaup27rlNOTypHshgWMB/Mwr/yE/SugNHRqfa410j7EBCNcThinzBu6ThMnK+YTiX35d5Oq4YGg/6q3LPux3cTxbg/UZFoz7R/oiK3dI2v+YBQT20nlRHx81JvZkfaWHOAQGCB/p8ICEP2HZAEiriPwtp8cvObc3B3mIuvX7S9rUreSocicMci569j32YivsMPToRN0QkCO0KqEzQ/hbZX1oViR2WyEyLgCqE+OZCZF1c3goJNsrzHOzQQbXRszzoUHWs7qOJrfXmOs0Wu+dSoLaQh7Ku+OIOOZ+1a6TqC4MJG+1YId7YDlWCou6rUiHqXmQ0biIYrLiHyl0Tk9teoeW9RrelFwM9i9fQJ34rPsNIFt2qYLanHxCxdC9q4h6f7YkcGG00tFn5vTbqhlSIjTbQiJPZI79AYNcY6ZzxCKwEHFnAJ4UQJlvBXAEaEr9LXFZbu5ELlszXhodSBAIoa4ConGGyoh72m64WZ6/Pn7LFyJd+m4fidbiKdbJlm2li3UZKML4D4dtGcRYGcY7LonM8ke6+pPc4UvARRYDwQkl9DSsnxwBkR3O/2C2se8kT6wRC+GkNhizMysQFyPbAqxuzL2Yz8mmWrxuJTovXaOVURs6UU7EL0KgVtezPv/p1GjdK7ROvHUSVsV441LJdvo79mD+NGiZVxYC9ekB74q+u9nkBqDpd+IJPCXIZ9AVHtswMHiblOthaLZeserqLqlCMuPYSR22s6w2U8HNYj18wgNFKN8eeB456Ws20NoPlYwiS/m9Y093AZAm3DMziHpvr4k0H67hsmG+fb5j6lCc9D+p/b+KIiVx2yfEBYl+0A9zSuk8QvuAghSThCLoyTPOHV62ZqCmjNBMRjmzzf9ieC/2MHuaZzCHVHzmazKU4Ztyg//TMhMr5FvTGPYwz/evoyDgShs3aftQnGQz3ulCXqJs48f3vF9h3qc8dinuZounViN3zgRS7RDz6ViTraj48pAod9OYmRxnopxD/uSlZiSbDC4+aDcgQGjGAgP7leMbUC4aqkDSSVJqAY6d6su6b36SYj4rOI/fdTyitzq5vuRAV6jXlM2GEKCL78Hq7k38f4RMiK/grDk3WGG9xbmPWD2x5lj5h7YioGMYb6M9z8wgiDac6rcbQblV1paHtnNSOYLQy8vstaoL8QFA/S+BxIK0NpG1ibl4DqS94bbV8mejzkpkykDnQCrp603hp5a6MWy8qocAfCTp/1e2/oApt3nd8hIl1ZsBurknaLGOCoChtBM/JULg2ljhcGOeWVcvBIKOU6waR9+cd16wlcdyZ8Icd3xT4Gumz7FauQjwYaYOKekwEANUssWjaCanQ2Bnk03Uf4aMn/oDFBWj5Goe1SJ5VYlJfO4s+idlWzVikbUNUCkqt+Kgq+QPQ2cQJUPLTg=="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_16710669060086732041",
+        "name": "search_village",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 353,
+      "cache_read_input_tokens": 17088,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

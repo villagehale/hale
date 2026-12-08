@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply is in Chinese to match the parent's text while keeping the program and venue names as given. It gives the Sunday afternoon indoor pick with its time and details in the first bubble, places the clean URL in its own following bubble, and ends with a single follow-up question in the last bubble. No facts are invented and the length and splitting are natural.",
+    "score": 5
+  }
+}

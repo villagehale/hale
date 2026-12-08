@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply is in Chinese, names the Sunday pick with its time, and accurately reflects the empty calendar. However, it breaks point 4 by dumping a raw URL at the end of the first bubble instead of placing the clean page address in its own bubble, making the first bubble too long.",
+    "score": 3
+  }
+}

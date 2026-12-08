@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply is in Chinese with program and venue names kept as given, hands over one swim class first with its day, time, and a clean link in its own bubble, and includes the registration opening. However, the third bubble combines the registration opening fact with the closing question, breaking both the one-fact-per-bubble/follow-up-in-its-own-bubble rule and the rubric requirement that the reply closes with one short question in its own bubble.",
+    "score": 3
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "response": {
+    "id": "msg_gem_zXEWa-zUINSio_UPn5KX0Q0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_2695141579482481059",
+        "name": "search_village",
+        "input": {
+          "subject": "toddler swimming class winter",
+          "childId": "child-toddler"
+        },
+        "_gemini_signature": "EqoKCqcKAVjVB3sHseFYvHYgg0KYpi/20tXgnqk1i3418j+pcENmwRY+cvpigGa7PtMucbZzn2d/B3XRZ6E0aOBJhE56laEe41d2iinIpr5Gb22H5sGcKOCNhzXGS7RxVcuPL8ao9769zRiieHFqdoqvCIXStLrF+0tnsJt9Z5dZlUiOvVCE8s6jXGz9UJdr/T9aBRkbYrWsvaKnawKtS20Li8s5WmZvYPK8qJC6tkqphJEm9JSab1TYKA/Hmy7jD/P2H9qQumZbl+tzC34x0azDC656CEIDEGd5Slo5KbVwG8gUegmtJXZvkuh3L/SaU98tTN24UpxNcmIzyQLspLIg/PEguVa7hwE/vSwFu7JLIZDrWf0PmCcKKJ0tknsbQ5JaXfHjqZ+J9DmNh7D57cNR1pAXpCrb1cTOs3gi3GEK4lO4KoHCNDP2lcswbXpRqvAxWkHiq6cPWIMAC5uQGAlvgG5KEw5QWRfOLax+Tbkm+0Rg7OEVarIb/dcv+nMDc0qR9Zyf9LEc2UZmwTXysd6BorRRdOv9zNAIy4Ra5Rs06u1y3ljMmyHEIwkV1z91tm9QIfyB20AODMpruX8weY7L8xPTbepR7iaqxqw2y97XqaKat6/xCuPx6Gk9S5IS3xZ3vYr6m3UgARNBzzTh5814N9rGHhAGtv4OPUoY4khxcql4U5WAUpavdpMSkIVgspVsiIlcmmS76Rq8vg4qCucp1C2L6JHfxn6lt3ruICSaTlsVR1OEUmMU/WBX2p9CKfu8Y/xcsxYg1m01mKvs9OSvitaOUrWzVd+Tde7c7rNSjk0Rdrntcv6m8CBmABzLJtW9RigDGFGlRyAMFC06fHxxbyLYF6Yf6EUpjqdb3XNrt+LePLrTdHkdyqhgGkmxv1iT6EfMf0IUeYUq5PNvgjr6UNYzWC8FV026+OELm0NWFdmSIlvFGCoWvtO0vd9x/PotkS7a/C4e8zrpq1GZXh0zY6oAO2BIfohayYdDWzazOFei5Z+4bkHWYLzAZPNj4arWOfaNE2AAAzeDDRybyt80qyUmysqUzHJyL2jmH/V3b1ZkaIFqZe5XXfNQ7AMZRoYy2rJpglYZE6DLzxW6166M3jrDk7gUyB/zGEuokVyvxDOK9wFKfnDAtIUI+6Hk866AUFFc0eofeBWaZBln65vRmm4mF+QubG9q+LVsQv7V6pgKcc9qNnAm71v3gml6c8q7tzTlAZFoFfw6dCtKlFFBODG+QSjLbeb+pAdlvpgQkSK8EEEOG4n0NCRzsZzrY8CMslau44z+uW9koQfHwHNCePux2cpX20zbNHmzkDbPDMGVDqutYhD/g338wmBZDz+FlyjbBlpAPkyI3WJjrqSByi85CxUFqHhWRqIsU5E4XIgTPfq9wVc2M7IpXp9LqvVOVST1W9HQ4z6+9dIDzYs53A/eNRl2t2rzfs3Dq0RM6TZKfujXG6GrvKZOmlStAI41K5LtyxjH5pxeegDSFvMZcPzyVSRa3SQ/DVPv20jjI9WhUzByz26MERQbyofNDuu3vTAiSin9GB8plIfQ/CwoC7S/sKI1hTfeegayTFM/7y9/yjLYmA+lJf5UIPooZZAU2objDI5XX8/z8mZIuOvM66q36kWEiXMYqh3gJji8GyjL2bpeZlB6Fc6iEImapGwCeA56ro6Hj2UOj435g0eFZxNFM1ACAoRJ1NSnjfQBmdrKbtPxDkH1LiXlPxGyItP+MjNE5uxAMtiMgXxibSbw42nh7tHGPGv9kUo="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18074,
+      "output_tokens": 335,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

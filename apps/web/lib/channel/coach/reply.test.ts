@@ -618,6 +618,40 @@ describe('toSmsBubbles', () => {
     ]);
   });
 
+  it('sends a paragraph past 160 characters one whole sentence per bubble, never cut', () => {
+    const raw =
+      'Guardian Swim at Pam McConnell fits ages 6 months to 5 years with a caregiver in the water. It starts the week of Jan 4. Registration opens Tuesday, Dec 8 at 7 a.m.\n\nWant me to remind you that morning?';
+
+    const bubbles = toSmsBubbles(raw, { children: [], now: NOW, bubbles: true });
+    expect(bubbles).toEqual([
+      'Guardian Swim at Pam McConnell fits ages 6 months to 5 years with a caregiver in the water.',
+      'It starts the week of Jan 4.',
+      'Registration opens Tuesday, Dec 8 at 7 a.m.',
+      'Want me to remind you that morning?',
+    ]);
+    expect(bubbles.join(' ')).toBe(raw.replace('\n\n', ' '));
+  });
+
+  it('ends a sentence at a.m. or p.m. when the next word starts one, not inside a time', () => {
+    const raw =
+      'Family Drop-in at the EarlyON centre near St. Clair runs Mondays 9:30 a.m. to 12:30 p.m. and 2:30 to 5:30 p.m. It is free for ages 0-6, so both of your kids fit and you can just walk in.';
+    const bubbles = toSmsBubbles(raw, {
+      children: [],
+      now: new Date('2026-12-07T12:00:00Z'),
+      activityLinks: [],
+      bubbles: true,
+    });
+    expect(bubbles).toEqual([
+      'Family Drop-in at the EarlyON centre near St. Clair runs Mondays 9:30 a.m. to 12:30 p.m. and 2:30 to 5:30 p.m.',
+      'It is free for ages 0-6, so both of your kids fit and you can just walk in.',
+    ]);
+  });
+
+  it('keeps one sentence past 160 characters whole', () => {
+    const sentence = `Family Time runs ${'every weekday morning at the library, '.repeat(5)}and it is free.`;
+    expect(toSmsBubbles(sentence, { children: [], now: NOW, bubbles: true })).toEqual([sentence]);
+  });
+
   it('drops a paragraph that flattens to nothing', () => {
     const raw = 'Swim is Saturday.\n\n```\nnotes\n```\n\nBring a towel.';
 
@@ -690,12 +724,12 @@ describe('toSmsBubbles', () => {
     ).toEqual(['Lights and a market.', PAGE.url]);
   });
 
-  it('appends the plan offer to the last bubble', () => {
+  it('sends the plan offer as the last bubble, on its own (Kat reference)', () => {
     const raw = 'Try a gradual fade.\n\nStart at bedtime.';
 
     expect(
       toSmsBubbles(raw, { children: [], now: NOW, planOffer: OFFER_LINE, bubbles: true }),
-    ).toEqual(['Try a gradual fade.', 'Start at bedtime. Want me to send the full plan?']);
+    ).toEqual(['Try a gradual fade.', 'Start at bedtime.', 'Want me to send the full plan?']);
   });
 
   it('sends the offer once when the model wrote it as its own last bubble', () => {
@@ -703,10 +737,10 @@ describe('toSmsBubbles', () => {
 
     expect(
       toSmsBubbles(raw, { children: [], now: NOW, planOffer: OFFER_LINE, bubbles: true }),
-    ).toEqual(['Try a gradual fade. Want me to send the full plan?']);
+    ).toEqual(['Try a gradual fade.', 'Want me to send the full plan?']);
   });
 
-  it('reads the nearby naming check across every bubble and appends the count to the last', () => {
+  it('reads the nearby naming check across every bubble and sends the count as its own last bubble', () => {
     const nearby = {
       clause: '3 families near you say Riverdale storytime is worth it.',
       title: 'Riverdale storytime',
@@ -716,7 +750,8 @@ describe('toSmsBubbles', () => {
 
     expect(toSmsBubbles(raw, { children: [], now: NOW, nearby, bubbles: true })).toEqual([
       'Riverdale storytime runs Saturdays at 10.',
-      'It fills up fast. 3 families near you say Riverdale storytime is worth it.',
+      'It fills up fast.',
+      '3 families near you say Riverdale storytime is worth it.',
     ]);
   });
 

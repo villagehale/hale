@@ -14,6 +14,7 @@ import { parentFacingActivityUrl } from '~/lib/format/http-url';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import { REGISTRATION_PLATFORM_HOST_MARKERS } from '~/lib/signup/plan/towns';
 import type { ActivityQuery } from './deidentify';
+import { withoutEndedToday } from './ended';
 import { type GroundingEvidence, namesAVenue, readEvidence } from './evidence';
 
 /**
@@ -370,6 +371,7 @@ export function groundUserMessage(query: ActivityQuery): string {
     ...(query.window ? { window: query.window } : {}),
     ...(query.date ? { date: query.date } : {}),
     ...(query.today ? { today: query.today } : {}),
+    ...(query.today && query.localTime ? { localTime: query.localTime } : {}),
   });
 }
 
@@ -704,6 +706,71 @@ function logSearchReads(perReadMs: readonly number[], parallelMs: number): void 
 
 type GroundLeg = { ms: number; evidence?: GroundingEvidence; error?: unknown };
 
+/**
+ * The wall on parallel search legs (VIL-952). One slow leg held a Preview find at 45s
+ * while the other two were back in 10s. After this wall the find writes from whatever
+ * legs came back grounded and stops the rest; with none back yet it keeps waiting for
+ * the first grounded leg, so a slow search is never turned into an empty one.
+ */
+export const SEARCH_WALL_MS = 15_000;
+
+function grounded(evidence: GroundingEvidence | undefined): boolean {
+  return evidence !== undefined && evidence.searchResults > 0 && evidence.notes !== '';
+}
+
+/** Run `count` legs at once; settle when all are back, or once the wall has passed and
+ * at least one leg came back grounded. Legs still running then are aborted and dropped. */
+export async function walledLegs(
+  count: number,
+  wallMs: number,
+  run: (index: number, signal: AbortSignal) => Promise<GroundingEvidence>,
+): Promise<GroundLeg[]> {
+  const controllers = Array.from({ length: count }, () => new AbortController());
+  const done: Array<GroundLeg | undefined> = Array.from({ length: count });
+  let wallPassed = false;
+  let settle: () => void = () => {};
+  const finished = new Promise<void>((resolve) => {
+    settle = resolve;
+  });
+  const check = () => {
+    const back = done.filter((leg): leg is GroundLeg => leg !== undefined);
+    if (back.length === count || (wallPassed && back.some((leg) => grounded(leg.evidence)))) {
+      settle();
+    }
+  };
+  const wall = setTimeout(() => {
+    wallPassed = true;
+    check();
+  }, wallMs);
+  controllers.forEach((controller, index) => {
+    const at = Date.now();
+    run(index, controller.signal).then(
+      (evidence) => {
+        done[index] = { ms: Date.now() - at, evidence };
+        check();
+      },
+      (error: unknown) => {
+        done[index] = { ms: Date.now() - at, error };
+        check();
+      },
+    );
+  });
+  await finished;
+  clearTimeout(wall);
+  const back: GroundLeg[] = [];
+  done.forEach((leg, index) => {
+    if (leg) back.push(leg);
+    else (controllers[index] as AbortController).abort();
+  });
+  if (back.length < count) {
+    console.info(
+      { legs: count, back: back.length, wallMs },
+      'activity lane: search wall - writing from the legs that came back',
+    );
+  }
+  return back;
+}
+
 /** One full attempt. Returns the picks, or throws an {@link ActivityUnresolvable} naming
  * the phase that failed. Never returns an ungrounded or half-finished find. */
 async function runActivityOnce(
@@ -757,6 +824,7 @@ async function runActivityOnce(
     searches: number,
     fetches: number,
     userMessage: string,
+    legSignal?: AbortSignal,
   ): Promise<GroundingEvidence> => {
     // STREAMED. A non-streamed `messages.create` on this web_search turn dies at the
     // 50s client timeout (ACTIVITY_CLIENT_OPTIONS): the deep lane measured the same
@@ -774,8 +842,9 @@ async function runActivityOnce(
       messages: [{ role: 'user' as const, content: userMessage }],
     };
     try {
-      const research = await (signal
-        ? resolved.messages.stream(groundRequest, { signal })
+      const legStop = legSignal ? combineSignals(signal, legSignal) : signal;
+      const research = await (legStop
+        ? resolved.messages.stream(groundRequest, { signal: legStop })
         : resolved.messages.stream(groundRequest)
       ).finalMessage();
       // `new Date()` here rather than a threaded clock: the only thing freshness feeds in
@@ -799,21 +868,8 @@ async function runActivityOnce(
     const fetchesForLeg = readPages || namesAVenue(query.subject) ? 1 : 0;
     const started = Date.now();
     const legs: GroundLeg[] = parallel
-      ? await Promise.all(
-          Array.from({ length: count }, async (_, index) => {
-            const at = Date.now();
-            try {
-              const evidence = await streamGround(
-                readPages,
-                1,
-                fetchesForLeg,
-                legUserMessage(query, index, count),
-              );
-              return { ms: Date.now() - at, evidence };
-            } catch (error) {
-              return { ms: Date.now() - at, error };
-            }
-          }),
+      ? await walledLegs(count, SEARCH_WALL_MS, (index, legSignal) =>
+          streamGround(readPages, 1, fetchesForLeg, legUserMessage(query, index, count), legSignal),
         )
       : [
           await (async () => {
@@ -926,6 +982,7 @@ async function runActivityOnce(
     console.error({ searchResults }, 'activity lane: no picks off snippets - reading pages once');
     ({ picks, notes } = await groundAndCompose(true));
   }
+  picks = withoutEndedToday(picks, query);
   if (picks.length === 0) {
     throw new ActivityUnresolvable('no_picks', undefined, {
       town: query.town,

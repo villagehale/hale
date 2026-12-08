@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_nXEWa5TfPKKQytMP4uDDsAE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Nothing free is on for today, and nothing is on your week yet.\n\nWant me to keep an eye out for toddler drop-ins?",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2096,
+      "output_tokens": 678,
+      "cache_read_input_tokens": 17600,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

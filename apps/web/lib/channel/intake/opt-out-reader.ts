@@ -15,6 +15,7 @@ import {
   certainLanguageHint,
 } from '~/lib/channel/language';
 import { linqGroupLeaveEnabled } from '~/lib/channel/linq/config';
+import { namesKeyword } from '~/lib/channel/no-stop-keyword';
 import { readerConfirmationViolation } from '~/lib/channel/voice/crisis-check';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { optOutReadingIndex } from '~/lib/crypto/blind-index';
@@ -297,9 +298,20 @@ export function createOptOutReader(
       // #868: one retry in this request. Two failures return null. VIL-931: that is not
       // an opt-out and it does not page. The intake machine queues the text, and the
       // recovery sweep reads it again once the model answers.
+      let keywordReading: OptOutReading | null = null;
       for (let attempt = 1; attempt <= 2; attempt += 1) {
         try {
           const reading = await once(input);
+          // VIL-952: Hale names no reply word (no STOP / START). A confirmation that hands
+          // one over is read again; a second one keeps the stop or start and sends no line.
+          if (reading?.confirmation && namesKeyword(reading.confirmation) !== null) {
+            console.error(
+              { attempt, intent: reading.intent },
+              'opt-out reader: confirmation named a keyword',
+            );
+            keywordReading = { ...reading, confirmation: '' };
+            continue;
+          }
           if (reading) return reading;
         } catch (err) {
           console.error(
@@ -308,7 +320,7 @@ export function createOptOutReader(
           );
         }
       }
-      return null;
+      return keywordReading;
     },
   };
   durableReaders.add(reader);

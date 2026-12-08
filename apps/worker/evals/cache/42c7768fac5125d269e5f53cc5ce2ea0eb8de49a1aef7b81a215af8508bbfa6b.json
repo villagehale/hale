@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_gHEWa7GsO73iytMPj7PUuQg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Parent and tot swim is Saturdays at 9:30 at Wellesley Community Centre pool, Jan 9 to Mar 13. [link-fd81ce]\n\nRegistration opens Dec 1 at 7:00.\n\nWant the Sunday option too?",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2687,
+      "output_tokens": 814,
+      "cache_read_input_tokens": 16982,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

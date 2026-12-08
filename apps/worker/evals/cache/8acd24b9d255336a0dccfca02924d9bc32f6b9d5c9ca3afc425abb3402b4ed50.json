@@ -1,33 +1,29 @@
 {
   "response": {
-    "id": "msg_011Chg3SCuzszE9pWwduTrLk",
+    "id": "msg_gem_7vcXa5G8DujAxdIPocHDsAU",
     "type": "message",
     "role": "assistant",
-    "model": "claude-haiku-5-5",
+    "model": "gemini-4-hydrogen",
     "stop_reason": "end_turn",
     "stop_sequence": null,
     "content": [
       {
         "type": "text",
-        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"asks about the family's schedule and what is on Saturday, with kids' activities in view\",\"language\":\"en\",\"language_request\":null}"
+        "text": "{\"lane\": \"in_domain\", \"category\": \"none\", \"reason\": \"Parent is asking for family activities on Saturday\", \"language\": \"en\", \"language_request\": null}",
+        "citations": null,
+        "_gemini_signature": "EusDCugDAVjVB3vJO6+6tbqiYQ9XDDOZETKe6Z63watimFW4izuJLhCRoUKi+0cOi1AIRcC3Kwm3H7I2fjxs6LPMLGUav1nlFVwEpFdQQqKiY38+Vgc4Ol7zSLR5N9ij2yLTib/QUfEzRaHnM25QeNACWAA/3odw9Mf8jqoaoulYbjMd5pfqOUmr9Q76YtGEDZcxyhLkQ/Gx4NV6qC3SRt25YHiiMEUVk3+yPDcfKm29Hxixo2rrO4Q28gVIQw00Sc8C0KtUFFgWUR5IqeHs9n/lw+Mb4L4BGYJ9+czHaYrZ90xT8JXts+1jUK+pqJeDXouQXgB409ZAh7YY7vzfGeVHZ7SnK2S9Mj3nU7GgmfZNNrcQWJM38Y8+7N/za5FHH2UNKhbCCKB+E6Ebecl5Ur+RsHWgEIZ2a494VQYYvr07t5pZ7v7fJg7yt05D5G1l7dHNTdnq4JZCIMMljUoGbSyYkOIugDd7qfWYAZ2sZzeLLyBtquadAdm3mBDNMHmJ66mffMcAYfEe9Grrt5xccXdr40wVpLWN59EXqTlFEN4K5HXJe4tO4AVTvRCzVGzcq0uaTiJ02aNtNqT1rVc2FHBIwxmbrLq0t0j6mZRQvgnoQgfBdKLV20RqWmC4u61EyOTU9jcy0PShtM8ufX4="
       }
     ],
     "usage": {
-      "input_tokens": 40,
+      "input_tokens": 4173,
+      "output_tokens": 133,
+      "cache_read_input_tokens": 0,
       "cache_creation_input_tokens": 0,
-      "cache_read_input_tokens": 5509,
-      "cache_creation": {
-        "ephemeral_5m_input_tokens": 0,
-        "ephemeral_1h_input_tokens": 0
-      },
-      "output_tokens": 60,
-      "output_tokens_details": {
-        "thinking_tokens": 0
-      },
-      "service_tier": "standard",
-      "inference_geo": "global",
-      "speed": "standard"
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
     }
   },
-  "elapsedMs": 1042
+  "elapsedMs": 2033
 }

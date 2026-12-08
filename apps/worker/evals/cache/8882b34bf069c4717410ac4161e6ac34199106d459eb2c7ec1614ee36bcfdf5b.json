@@ -1,0 +1,40 @@
+{
+  "response": {
+    "id": "msg_gem_j_QXa_GjJf3h0_gPvr2x4AM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_7139033383072711988",
+        "name": "lookup_conditions",
+        "input": {
+          "dates": [
+            "2026-12-05"
+          ],
+          "what": "weather forecast for Saturday"
+        },
+        "_gemini_signature": "EsYHCsMHAVjVB3stFW/PoDoBeZ7t9JfcCowW1h2AgdnGNCdrEor90D2mNC1QJftmnBph03cICRuHzJnCwSd+3dFv8tNpP3XaxRwobAz1DWAaMJS5YYAeHoSt35/XCraS95aE9Bsvbciw/6G/g6uABaYh6419FHTE+9TqUJmcwac/x9hneSb6RFRTieM5nV4XdvBWVOPSblrBRQG11XWmn8Jj/R4/DqdhRf8lSD87kvoifIysXXcdN/MtwWqqFdf3iBUBW96b7NWPo07fP7GW1jCLP4FVGm+dgEMkO95FME/Km+CJgTMbxUhysAHOfYccmUy/epMdyAxnAQe/2uidB5bMW9/kNoLgIsMC+slUUpeuRvElENj8xdO3mo4GOcp2ICPX6OZmdBUjqKQielvyA/3aSyybBkTuSH6ws3yBXbMhysPPIZaEZj8VfRvG1U1mYRlpbsq8pkhuNWfmBFow4+FHcNp/4GS93ELz3oclSkFW8anPdeCcsHswLT0GEbMBH7RvnfbWvuhkLGQsA1uc1Lhr6fKjkXid2eTK0kMmre3wYkvrEHQIcfzpY9/gD8qli6FzDYqekXXDZZATvQc3T3B4f86LEUjO2oWmZwd8a/u+7/MxKsmFUw4MIecRSSLSESZfcCd8v7ci5GseLS3cA4nTUVpDm3pSE6H366UX7dajgqHE3avc5xpNXaUXfZFov7CpsnqG5Ze3yWvYady9nE83CitGd6JcQumV+TlP9+rXMsq35llERlgMof092/FPW9FayRw7lvG7wSdbnFzNNTdbaNVhPbBostJaJ/W92SXOyX2IY5K3WluSs62HBGtTdGTZU8J1MnAFqAHjoGPIBwZ1FTn55cUpYfuOdR8Ci0UKCjmsfipVI8/ukR4ogRZJnv+PrWaxxB05lEFdgc3EbzoZlOWt3nsZnra9dsIrp+Oa/y8UIfItztrjrvz/zguEt+TQNVLd7Xq8ZGZKXzsTle0KYj2elxMFzmHX9clFYpuu7CZL4NCzGkeyRsnyzo3RDvV34NM0gfW2SiZOBzVBTsgGiXN1q7kvCXhoDRwLbF+q+zZL0dRkSW8KD48+0fDBnxs60tDaMrzfihfo0Cpt0w2JQKZo9miu+L2HHNltMDOUNcC1dhQjLijpw2XHwFpoMKSy4enShim0NbLoCQkcx9Tbys+uBcpclHYQNb7YtzmDoggHTf5/y+D9IwB4RJRnTCP0GdosAPzXN2bfcoMtH9VjmErvbLrz0e8OvqVRt1uGIJyhQS0SpnAKG1iu9onxmxpM+HeRay9Q"
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 230,
+      "cache_read_input_tokens": 16361,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1604
+}

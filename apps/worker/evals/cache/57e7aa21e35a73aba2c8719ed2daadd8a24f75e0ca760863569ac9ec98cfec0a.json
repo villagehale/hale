@@ -1,0 +1,32 @@
+{
+  "response": {
+    "id": "msg_gem_MV4Wa7WWILLHxdIPwdzOoAM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_668168943518581981",
+        "name": "promise_activity_followup",
+        "input": {
+          "subject": "preschool swim lessons this winter",
+          "childId": "child-preschool"
+        },
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2497,
+      "output_tokens": 537,
+      "cache_read_input_tokens": 18401,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

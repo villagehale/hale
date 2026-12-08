@@ -1,0 +1,34 @@
+{
+  "response": {
+    "id": "msg_gem_uvsXa8_YLb2eo_UPsa7o-Qs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "EarlyON festival dinner is tonight from 5 to 7pm in Acton.",
+        "citations": null
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null,
+        "_gemini_signature": "Ep4ICpsIAVjVB3vYR9cQIJbykpFBv2m42J5wTujzf9G8eqCaBl3ltnvFcfGXSHfZUIGIF2mHASK7q4R37YzU4lBEK5I2oPm25xTUD1/5BcDuRqKADXYNmWSz/BkmjJAy3KZUjhu2IHW3O1rDdyfphU/uzQDBDJQ3is5QML1rdN1ypdv7xnnP1D6mEe44h+5K4WLV6+OKhrTcZ/rOi6j1A+BSH9QHDig4tstvsi1puP9kjZRcffSOBT+t+WDAHwdi4YNJjvA7ZSwP0Je1eJH9G4VxQ46OjNU8A74CZJASmimiLTuBd5T1xGbWpeayYjT+tEak6/2SZTdQh8GIFmOAzNNGvk3z0ky9eCNU/K/YD/RUSt2U8a9jQvn4vYCODLYc8En4KUnj0OBZPiV0Ead6ygCwz82aeGOe1RqI6w1MCZIoKpXokqqXgSEg5EyaIfSVARGuxFU2Dq8lksY0MDVXlFDwKKnCfPGXNXe+RJDkUyDryT52P2XDx+pdbNeA//xksJOFZBo3QMwWIY+eYHNAu1evN1BNP5ffOmgPyMYQp6lyCRBL1RMv+hXjpD8dPxb2/Gd2Pel/z++riaLMSnBXjETTUELAAOUWKB2D7KjmMdrduo6kthTcUnWO3K5KcYGaJgcV6rHxLoKk/vyQRy6nPgGZPWv/ocQ8U44Aa8o4QoEO0AhluT9uXggghp1HBy9QeVM04L1vKlAY0zMzU9VyD3fcco49Axza73RBqPNzcvuBSeM+fC+V5TuRPR/X8t1GKaPvkftGDSLi6PgVCM9LTMt+gt+LUpwF9GEe0pRRAaZMXxMdeAMUZ51NzwO7/LMu1SenK53+dN7SDNJpu3BXyn7gEYrqDFe03B4HU00ZKmcioufNepYwXN9UwVgZrBc9Nx+SIZxbI6KA+YyeNvI+u6cWongr8NjzvsO5F7LU3jRHIYGHcCbSC2O4v6vVJHLREG+cvmOO7tcRMBx7zqST91MxcYKqTZXavIKsewGl33SgfHLz5I5tC6Adhy0eF4iIKevj4kV0S/J8NOcmQe3L4N7v2alxELmq+5aLdb7Ztl0NG8/mr9c11//ty/J5gEUmktLUxKqBahlUQaQEFdnXsy2/GzBpDAItKYfsEBDcKy5NVlqLYfvWuEQ0ULAQppR6H4a01jzR5hLLuOjiWYBT/ZKqLbcxJ24BInblKIhY2htpHKVlKF5NZL3ENWxOGl6neZkvqK1GUzWis5ah6vsL63jwW8uHuNWWH9wOiB4flybLNGQALpcqO5RJJPGstrqveDfFxKSRotArfMcfRV4fHA6v4GnBTkaQe/fbG3v/w/lmYKGnc1SLJael1R8W1lDqVPIuwqG7cX05tmcFPcayw/K9mA+3uhYFTnYT/pMlH8khiTJ2ldp0QRX1ozg6tUCCpg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2055,
+      "output_tokens": 227,
+      "cache_read_input_tokens": 16514,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1793
+}

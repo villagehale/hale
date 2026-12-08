@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply is grounded and names Honolulu in the first bubble, but it only gives one pick instead of the two or three short picks required by the rubric.",
+    "score": 3
+  }
+}

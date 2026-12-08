@@ -1,33 +1,29 @@
 {
   "response": {
-    "id": "msg_011Chg3hZtyrqvqQ8suaqe9o",
+    "id": "msg_gem_qPgXa9-XNbDfytMPrsnGkA0",
     "type": "message",
     "role": "assistant",
-    "model": "claude-haiku-5-5",
+    "model": "gemini-4-hydrogen",
     "stop_reason": "end_turn",
     "stop_sequence": null,
     "content": [
       {
         "type": "text",
-        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"asks for parent-and-tot swim activity this week, which is finding something for the family to do\",\"language\":\"en\",\"language_request\":null}"
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"Parent is asking to find local parent-and-tot swim classes for their children this week.\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "EuQDCuEDAVjVB3so4zh05Z51MLb7lxIY1Br4dzOSzdxy4ocXFnRdNT9RLNmOd4zX2naZuMhAlE1B1mO0LcWNneU9j0KJ2p2pNpejIJutoR5sNNBFEG6FV4thXTTSqTizVbB0d97ZdWCmcU3SvJi3onmyRH3RQp12EU2Kui133iQG3A20PHegBYCAwLlP31vZxmVebYXFCzgIknlCO3ZgbdD08VBL3yHV4Rqzlq3F7xtQbKNDeh+ulemSkyBXwgNSn/NR7/W1YaFdw8nGEzdO3IJRJz+Cgt/eiZGLTPN+3rfiKCm4Nc43EwxqFj8pufwSMFMdPQOrEwN4Bg4JQpGc91Nu41BCI5GBtEqUXUzg7/bHmOuRvkVjEPovcOd0oKGXtHosGP3iHqbYYPhpG/Q7vzj9tJmeCc8GPfLeAGMBJ1z5ncsfWCKdO9wm3UY6e8ilrHQut9chfYoo0GkT8+vNPA+d5imFIhZGgA8HS3tHQwLmz84nGDJVeaua2NurwPqB17FWeBfPw8V17bB3Ei5KheYFyZI9AoYi2L6fRJ4q8vRnpBk0FnCppwfBFQ6PI2yGLdSLPT2ZCS2b/fJaz0A9w4Ky9jOz2+kQrZSJStczo9DAK3YK/qZmxlsDu9REGCMOKgZFP5x1fw=="
       }
     ],
     "usage": {
-      "input_tokens": 43,
+      "input_tokens": 4176,
+      "output_tokens": 161,
+      "cache_read_input_tokens": 0,
       "cache_creation_input_tokens": 0,
-      "cache_read_input_tokens": 5509,
-      "cache_creation": {
-        "ephemeral_5m_input_tokens": 0,
-        "ephemeral_1h_input_tokens": 0
-      },
-      "output_tokens": 61,
-      "output_tokens_details": {
-        "thinking_tokens": 0
-      },
-      "service_tier": "standard",
-      "inference_geo": "global",
-      "speed": "standard"
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
     }
   },
-  "elapsedMs": 1209
+  "elapsedMs": 1659
 }

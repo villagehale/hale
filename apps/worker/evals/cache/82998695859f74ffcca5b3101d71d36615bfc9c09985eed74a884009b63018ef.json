@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply is in Chinese matching the parent's text while keeping the program and venue names as given. It gives the Sunday pick with its time and details in the first bubble, places the clean URL in its own following bubble, and ends with a single brief follow-up question in the last bubble, with all facts grounded in the tool output.",
+    "score": 5
+  }
+}

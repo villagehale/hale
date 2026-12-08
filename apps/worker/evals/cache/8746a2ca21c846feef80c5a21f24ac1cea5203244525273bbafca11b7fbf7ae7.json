@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The first bubble is a lead-in/count bubble ('有两个适合…'), which breaks point 3. Bubbles 2 and 3 are under-split, packing multiple facts and a raw URL into each bubble instead of one fact per bubble with a clean link bubble. The reply also fails the rubric by omitting a closing question in its own bubble.",
+    "score": 2
+  }
+}

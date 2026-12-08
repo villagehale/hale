@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_q3YWa6SDC9Cio_UP9KnHqQs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Parent and tot swim is Saturdays at 9:30, Jan 9 to Mar 13 at Wellesley Community Centre pool. [link-fd81ce]\n\nIt fits 6 to 36 months, and registration opens Dec 1 at 7:00.\n\nWant the other option too?",
+        "citations": null,
+        "_gemini_signature": "EtUTCtITAVjVB3t5+pwzdCfNs3ocido0sUuOD/EYA+JGxe/0YLZ0adcmg7sCw5cc9SFWWYgg0TX2PfLbHP2eH3jVIkO1cJ0TUvxn0aoGPX2ya8fL/tl6TOD9DNNLlZPKx+qADEYrJLvUgBWm/686ZJ3jcAXvjXSdGJAwMgHrgtQ33qKZrX5Pl9GfSLrImy82jdoYF/9jfXNb2bn/aFHHlbqBOu9eWzgy8uCn1XPxVnbTjAt9tsZSvIcmLO544uj7d2VC5rKTmpvs6jC+5mCa2SDASUP8c3E/Oz7gf2/ZqgT6/H23Arb3wGELGPOw52Wfb3//kJs6lfvmUL2NW3BkuylnJIGesk3iUqZkA2OprnK1H6SguSPaxp2i4xhrDRyYgIxaCkDadSX/9VfqTOt5dskouscUM0fY84SHBvxI3bsQJfI5qfFLrU3GJql0hhFSjVhhGDXUJYV4DLZ7n7QNs6P8vvC9qrdOvSrVJZxgAX21JPglj7Yd1FamKxJHOWarDFvGr1D824NWsqrLQf01BVPB4M7z/4sYy7sjrIa0nL36+QdPmuDsEKcjkQ102Yjhyz9WeTKE0yf/oTNTjfCRHm+lZqjjIsH8s5vCARAQHSUqWbiphaGmt+L2Yb8ApEoYrv8NHn4QT0+w0xSC9behrDRo24dVL2JWVd99QckNeA27e56ptuoYgshzxjzWe7C/4StN6x37k8oMjyHR2ooO6+q9RaLQTIP2N2IdJGG4swp8QsLV5XNeFCt/ahyDSTkJqXbnXZOhtdk6DsYmVIfeNEqQrfFe4p6cls4Xx7nvcoRe6GBAtvs387w2G8eQsMFf1DM0yeSZqG19T+1w7nCJKdU1lf56NYt7krUBx7ImMk9NAvofXH+MwGa0PI5OfE7Z0HfmcM7LRk8kGIuGZeK0Np+h8GKWSYDXEZeG/pRLe8RUXNQgbf+Ue68thhfo9zwpwrUWFr96dMA7gUOz65gYrmxDzYnfvzDy22prmXxhem1epFQ0TJ18OF3JTp4HLhqd3BDKQRm8NgZqeNlcqFMWNybqMRG7Gp4Od/GJX+BVl5TsFEFHcgo1PVo5vNfpCn/wHm2t7Wd60avPOnaF5ef4dwp9mIL3UEjRAlkm/MLJ8tpCg4VKrC0nA11UcIGsZ1JGBgCWndF0PpwuddmSRuQuxstpv3f0qvd7pQS7luhAy6u2O4O5WvQJvCJHBZqPre2OGMtF3sO3FUypaUt6asXmuxCY5BOk1oWdXCjRGnrg5VmednVV6r4OUWnGrICgP20fNJzRohUhJvTk5QCigfd7h6jIkU1u5yfmah9UEG6vMGEEBTHtFOUOIV6ujDMMgm8kfnrBtU7C7l70i2cH21Y66cFyYzf1K20bOPMtS0oRDtLso9we1KP3ESxKuRPKFZV8J7ktULWg+RiS7qBRONyqjxUKWCFinpRajEUvpMBkGpnkXhlbbi8U1vCyup9KuX8KpimtWibj2kZvwvUI+h77YS8QUg/HxcNCLo/fXKFZ9eKRK7G64aCOnTuLRujDNJMAwMjRWmUuj+7NLcVHCm2zPl7lo1j8IF8Xz+Wi2hv9sd4wC1/+T1QoQMjI8mZaavXQ3fqKBglgNPL9eI2enlSu2FqXU/nEOrBx26omLmX7tpe044Ab9SWYqZV0Q7lwDSH+z39Bygd8c3sQcB2JgTXrg7GvxOeOuJYOikd94aUCPHqe2xKsPaJVZIelPFe7b8CtxfTJM/ZbjM0MY+06uJyvFO9sVEJLH9Gn0mM6GFQnXGZh49KHSpkZTP9kjiDDGxtXsf3hlo2P6EAoQxfd3a8PqYPAZ+GdrrCdGORvkeIqnAR6nVJNmtCCtfv5rbgN0/LQozv8TnfVZWH+1BZXuYNbV3h+ZYZpGcmQZGQdjTyDe9Z7Wus+tXgrgrCVFP3EQObKUPyNc9t/vEqApt5xoAOuQVuX6YRC0IALdyyRfLPFUSgQAY10hkrdMxhFXAfXxpUBGt6+3aaSIaSzTLetwKjNyefZp2cfHmRRxz3xRwk/bMHWkHR/8RTV4DqVTn9gu3T+TO2LUi1864kQren3KDxIe/55fwWE4oP6VPHTf6ylkFoNlX1o/csd+1OP7tROwLcvAzM3aZH7c1jx9xxHweEEyVfwbApwuPyXvFEpKz5OxjAYM6U8co59xQoR07jo+pjCJn024LbEZCNBS8B8zlqmUuWJzX69S0jk6u4IhNM1J5RmpUjlq+zYB2lrmUYBqEoY3Yqf/Y+k0owWi/Fgdp2qjQa1KqRQUCbzaQbpP9uBtp6Yq7a9+6XyhDMVWJzsJF+62thnhTTBUsVOLDJKcd3mPWRM0lvKXiDKw5TI3/JJuB0zdaUmvsRL+vTzdoQ588mSv2/xVpBXLk7C+uuCKAhTqEVUJ7XfQogZRcmoRu3LGmSFsKOc/lWcRIqg92uGE0WLX+pTu1wXWntKkEIDzvbW/r++jiDlDDvRJ4Lq3QWwAVOhuDGBc6hMs+uzU8oZEjT3IyYdYEDW7cAGJwCLApBQnu80Nfar264q7ED5quDjT1ToY2gqqih1wUvSsAnNVmAob2E95oYozq483UAP0x9vsufn2UiaCN39ltZtrhIRZ3Gg8U3WlSYl3MtpHSLSsOZ3Q034DYg6juytxV5vi4BltOvgvOY5QoJDjoMpYyMVgzcq5Dk+ZWvhVmbIZemgAp5iOyeMLy1GZOLxIw9zEbhLPyRmsTJ7Mf7qd5oRHN448JeP5F3/lTAwGE8tn6+biAfIYZf41ChD4bdW+GKgj85Xo1AmUh1WyklZYWIYTDfBpvAD31rnpzeX7IrXM/9VltSVkRyM12/Y5phaBB4tfz6G/ioPmx+CwW37fIkSC8q1csnE4wmRO9kKoQakblspADfKXFfjoTBdKNRYSX/Ho8seGfe7JHlGPftC+ekvunAJUMN5V1suEM39PGGmpGwBzz1dD4cUh2w7VhZ8H31Fl/cyYNxBqh4c0Lte2bAkTW/uJ7p0ZOPRWAUMq9PxSalcRLYgGcZ1Ct0cLzrT+WRDgOwplM7W017DynMIPEGwkww7KqnyDnI9hmzVsX1dVUMtBIcuvEETlPDN6oqM7Zsw0VBgY5k/vDBlV8P1pCuTNiN640kcCweU0dxBiDd5opdosJ24fN8yc740IvhzU5tMEu5kBy6+S550I5kDOTcB5XXYpBEPdVOLFokO4VbgmByMKew9fNQ2pCUbeA6QA/0keBxgxgrfT0gZLJ+QHOz0BpBR9JtTXV/VNTzuDll/yT9uvBOVbMQ4CWOy61VUZXwRhF25O2dC2Ui40E0vpK4lz8843a21uv8CXlfU6wqJgWkwJk+7U59i7bWoDc4Yoc4wlobJdkFuHFp6P5d8"
+      }
+    ],
+    "usage": {
+      "input_tokens": 19779,
+      "output_tokens": 747,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

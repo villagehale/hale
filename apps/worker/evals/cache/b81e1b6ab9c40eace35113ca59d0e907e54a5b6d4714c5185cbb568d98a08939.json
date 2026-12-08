@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_mnIWa_qvEMCOytMPzo_12Qg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Your week is clear right now.\n\nWant me to check next week or add anything?",
+        "citations": null,
+        "_gemini_signature": "EuUKCuIKAVjVB3vabyw3Y7/U751z8cnL1gqsbA0Bc0oiwo6spcZGnt+t85hG/GG+8W7RMnzqr03PYXVFFHWhmDuXHoh+nvKdLL8zUfEpTAWy3D4BQn/u0piy3PXOrMTU44nE03UcLfFc6BY4DZ2TpdNro4W2r7LyFJnumRcXwGNyp4Jf+iWA7nSVZYHeRTIPUGcGfg1+h+6GKcjfFGB+IepHNwMobkmrlBrj3vO9iV2u0mFKKHue01JiPAqg9jTlfF7Yf3q3fiVbKHkPfWTZKaeRNp+EAq7cN46Zgeo8na0i3rGTKYw40JAUn3edpXG53H+UWN5unGhmEysygRXjzekkaMvLnhiXmYAWvytk3JyHiCc54TjutZzQT341C00SRK4gnmDclH2phP1/hBTvrdv3/r22rLf/S6tMnMlGdHOQHiApjkPjrxnra2UPt0S8V1mhYj6BxZfyB76B7lf2Pd4Q9ii0oKlxfW1e0lEQuHrYh9NAAutG210doU42YgwGP8NiTKgKWvHxUAzYz3psNZmJUtH9L68ivAu0MKrmZiDs4WqvD1UMo/dqOdemhQRaOXed6WwLYTT83hF6ZqdgO6q2ZNKRFO0CmjT9EJD5ifCIaga/cfr6Aptz3lPMHHeKdn4xxHHvG1sn6KoRghtNDwUYrLqIGn+Wp24bSU9d1KzWCGtYzlPdRTPWzWsoPgaZ3oAy5olYnTdYxiivAfSG7HT66DJrQkFCsC9Be4vzSyJplXeCKtInMFXgVFQ2rKVb6go2C98RFAmTbFh4wS37vJ0F3zAkE7ztveGOwRmbD6SU/DKr11nuvs37pmVyUMLuCr7BhhNuUVyPGyvo2vH4+7S7lGo/VFG6NiajHCcAt4Vl4ysqBJ/V5xG36YBsTu5YsbiCSLPr+cECEDk8Ihd/73bH/wnxeN3wLcNI+FrligzR4I0J8Dijrf0L9vZZEMGMHPY5OdjzcF5ZFjSyEOGDFzAU7itwbbR+vQSo8b8WLZuEAVNkc+Fkx/Ai4ioHdNi26kKd/fxFK9PT4mGl2jSWxSV5cH4dljXogyYjvKG7J54bp3s3S8B1jarCFvpStyQYnL6nKn+DA2sn49rsu2PYVLKncaJtqmrkw2SvAnDCFZfrBjBlpG5L8YML987cImi224W9jY70Rxcjhrs7eUCGWXt3unxyRCbZQGZonWVXkoRewD7pZS/KZOEby7g+o9fG7s3276R7XLP/fs1YqJaAZD3bfsxEDL5zIHEIJPxZ09C25a+Rt4ZVLly6tyTjfXo2bWugQxCTPf4l5++s5PXqtiTJ47kSZfaqz4ux+ZiJ+0Jq6R8M6LFC3ytARew6dtWdOgHb111If46pqwle/u/bstOdN+HIP/6d/k2anoht9/6gFV5Nfp3VPChDNfKdCcHVO2PD9VhmDTLHTHs64XbswHJdDN1zVG8VNyWAI/fyiSU/Mo6mLhL57x4FrxiIir+sLv7CGg6gPNkF5QqKohXSKkutIpzCiq9Uyprad+/DT0ue/u3Ovnj0oILSlvvHu9u34p+uCJG2Vz+sGY7GuvZYzY1ujkQMPlUNLgvoBYAgCscXo0Wbgp2Q+sY0+gP9TStoI8Q6bBf2k2xLJhzwU5eENUnVwf6u47ZFM+V3bqG9c8vCinoXt9Yk3xdlwo9O1LUICqdg5exyGMQEoqOw49pUBJ2u6nkkJKmNZg5et+hHopqph+iZZwNNDZ6ex6qe+o0NQdPNTlmPAVjuNm9Wxcw5FSNNx2FfdA/orsh/kqNB/9h+nj+xkmA4DJorvRyHEKgVfKv3UCuU0CTtHjmeCxjx+qMi1xwqzaKWea3xLZJINWEvong8+ZvHUw=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2186,
+      "output_tokens": 340,
+      "cache_read_input_tokens": 16017,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -165,7 +165,7 @@
   },
   "coach-bubbles.md": {
     "file": "coach-bubbles.md",
-    "sha256": "0ae273c8ec8ac1e43d09698b24eef5e929f772a714b123170261d539394ba227"
+    "sha256": "9ba32f7dc979bd8e5fa3c858e25a49e769a8013530f0a88b38c57b0a28bf6d0d"
   },
   "coach-calendar-yes.md": {
     "file": "coach-calendar-yes.md",
@@ -199,6 +199,10 @@
     "file": "coach-find-private.md",
     "sha256": "bc99f01663dc3672c87e1ccdb7763f243c54e944d8292012d840228ac8aec49f"
   },
+  "coach-find-search-args.md": {
+    "file": "coach-find-search-args.md",
+    "sha256": "399933f23e5293c9a58f8b056d133ee9f855d87346921829f64f6ef390aba0d9"
+  },
   "coach-find-turn.md": {
     "file": "coach-find-turn.md",
     "sha256": "2caf87d704110fef35689584caa399f84f4aa16ced1bf4320f9c1caf9c007bd6"
@@ -211,9 +215,13 @@
     "file": "coach-home-place.md",
     "sha256": "bef39bb45aa2c60a0da2cb6b8362f84ed87d4424c670d3cc57852922f9cfefa6"
   },
+  "coach-kat-find-short.md": {
+    "file": "coach-kat-find-short.md",
+    "sha256": "25359b88277153af464dc17213fbc77177fa597e0ea81269879b21afd9a974b8"
+  },
   "coach-kat-reply.md": {
     "file": "coach-kat-reply.md",
-    "sha256": "750736da10a6df9d5f1cbd12bb507275ba0afffc00b1eb1185ac00dc814829d8"
+    "sha256": "682ca239024c5367ac317bde178869fda15c2b35bee537c6f78800eb7947ea63"
   },
   "coach-live-conditions.md": {
     "file": "coach-live-conditions.md",
@@ -266,6 +274,10 @@
   "coach-signup-terms.md": {
     "file": "coach-signup-terms.md",
     "sha256": "d3a47323f9aa3397e232243d5300a7203e3d4355035c5f03f092630e22b384a2"
+  },
+  "coach-this-week.md": {
+    "file": "coach-this-week.md",
+    "sha256": "8771f38f0cbcc1e90a34082bacae2ad2ef8c935c93a6f53f106b7b9d049aead0"
   },
   "coach-voice-memo.md": {
     "file": "coach-voice-memo.md",
@@ -333,7 +345,7 @@
   },
   "email-alert-notice.md": {
     "file": "email-alert-notice.md",
-    "sha256": "ddc24c7f0be41323e5a9c21590e32a23c146b11cbace24896660bbb0e9900236"
+    "sha256": "f8fba6c1e883dab0d57626b851a4ca3046977058b3a00185c7344aa7b31e6f73"
   },
   "email-handle-reply-check.md": {
     "file": "email-handle-reply-check.md",

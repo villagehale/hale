@@ -1,0 +1,10 @@
+{
+  "value": {
+    "clear": true,
+    "text": "Robin's Parent and tot swim this Saturday, Sep 19 at 9 AM is cancelled.\n\nRiverside Pool emailed about it on Tuesday.",
+    "about_the_kids": "yes",
+    "asks_to_add": false,
+    "reason": "Swim class cancellation email from the pool for the 3-year-old."
+  },
+  "stopReason": "tool_use"
+}

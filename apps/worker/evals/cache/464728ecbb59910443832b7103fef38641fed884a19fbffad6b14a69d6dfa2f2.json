@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply puts the answer first, is grounded in the search_village results (title, time, ages, and page URL), uses the home/active area (Georgetown) rather than the past trip, and uses a friendly, natural register.",
+    "score": 5
+  }
+}

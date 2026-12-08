@@ -1424,6 +1424,30 @@ async function sendAndRecord(
     console.error({ reason: 'empty_outbound' }, 'intake: outbound not sent');
     return { transcript, channelMessageId: null };
   }
+  // VIL-952 · with the Kat walk lit, a reply's paragraphs are its bubbles on iMessage,
+  // as the coach sends them: each goes as its own message, in order. The last carries the
+  // template key, since the question something later answers is the last bubble.
+  if (ctx.pipe.channel === 'imessage' && intakeKatWalkEnabled()) {
+    const paragraphs = body
+      .split(/\n[^\S\n]*\n\s*/u)
+      .map((part) => part.trim())
+      .filter((part) => part.length > 0);
+    if (paragraphs.length > 1) {
+      let sentAll = { transcript, channelMessageId: null as string | null };
+      for (const [index, part] of paragraphs.entries()) {
+        const last = index === paragraphs.length - 1;
+        sentAll = await sendAndRecord(
+          database,
+          ctx,
+          part,
+          deps,
+          sentAll.transcript,
+          last ? templateKey : undefined,
+        );
+      }
+      return sentAll;
+    }
+  }
   await quietStopTyping(deps);
   // VIL-573 · on iMessage a link goes once, after the text, as its own bubble.
   const lifted =
@@ -2444,7 +2468,7 @@ function givenFromStored(
     googleLater?: boolean;
     expecting?: boolean;
   },
-  extra: { scheduled?: FirstTouchScheduled[]; coarseCodeAsked?: boolean } = {},
+  extra: { scheduled?: FirstTouchScheduled[]; coarseCodeAsked?: boolean; nameAsked?: boolean } = {},
 ): FirstTouchGiven | null {
   const scheduled = [...(prior?.scheduled ?? []), ...(extra.scheduled ?? [])];
   // VIL-721. Kept from earlier turns plus what this message added, by kid and phrase.
@@ -2464,6 +2488,8 @@ function givenFromStored(
     connectGmail: stored.connectGmail,
     parentRole: stored.parentRole,
     nameDeclined: prior?.nameDeclined === true || capture.nameDeclined,
+    // VIL-952. Records that the name was asked. It does not settle the ask.
+    ...(prior?.nameAsked === true || extra.nameAsked === true ? { nameAsked: true } : {}),
     kidsNamesDeclined: prior?.kidsNamesDeclined === true || capture.kidsNamesDeclined,
     placeDeclined: prior?.placeDeclined === true || capture.placeDeclined === true,
     coarseCodeAsked: prior?.coarseCodeAsked === true || extra.coarseCodeAsked === true,
@@ -2487,6 +2513,7 @@ function givenFromStored(
     given.connectGmail == null &&
     !given.parentRole &&
     !given.nameDeclined &&
+    !given.nameAsked &&
     !given.kidsNamesDeclined &&
     !given.placeDeclined &&
     !given.coarseCodeAsked &&
@@ -2610,6 +2637,24 @@ function agesKnown(
   given?: { expecting?: boolean } | null,
 ): boolean {
   return agesAreComplete(children) || given?.expecting === true;
+}
+
+/** VIL-952. The steps whose reply may ask the parent's name (friend-voice NAME_STEPS). */
+const NAME_ASK_STEPS = new Set<FriendStep>(['names', 'name_confirm', 'name_reply', 'find_empty']);
+
+/** This turn's reply went out and asked the parent's name. */
+function askedTheName(spoken: { asks: boolean; step: FriendStep }, sent: boolean): boolean {
+  return sent && spoken.asks && NAME_ASK_STEPS.has(spoken.step);
+}
+
+function emptyGiven(): FirstTouchGiven {
+  return { parentName: null, activityPick: null, connectCalendar: null, connectGmail: null };
+}
+
+/** Given or declined. Asking the name does not settle it: the next text still
+ * answers that question, and the connector stays behind it. */
+function nameClosed(given: FirstTouchGiven | null | undefined): boolean {
+  return Boolean(given?.parentName) || given?.nameDeclined === true;
 }
 
 function nameKnown(given: FirstTouchGiven | null, needsName: boolean): boolean {
@@ -2876,7 +2921,7 @@ async function friendOnboardingTurn(
         ? true
         : kidsKnown(knownChildren, priorGiven),
     ages: agesKnown(knownChildren, priorGiven),
-    name: Boolean(priorGiven?.parentName) || priorGiven?.nameDeclined === true,
+    name: nameClosed(priorGiven),
     gmail: gmailAnswered(priorGiven),
     calendar: calendarAnswered(priorGiven),
     schedule: false,
@@ -2992,6 +3037,7 @@ async function friendOnboardingTurn(
   // Kept only when the reply that asked it is the one going out.
   const given = givenFromStored(priorGiven, stored, spoken.capture, {
     coarseCodeAsked: friendOutbound(spoken) != null && spoken.placeAsk === 'coarse',
+    nameAsked: askedTheName(spoken, friendOutbound(spoken) != null),
   });
   const children = withKnownAges(collected.children, now);
   const settled = settledLocation(nextPlace, given);
@@ -3774,6 +3820,7 @@ async function friendColdTurn(
       : { scheduled: [], eventIds: [] };
   const nextGiven = givenFromStored(given, stored, spoken.capture, {
     scheduled: written.scheduled,
+    nameAsked: askedTheName(spoken, friendOutbound(spoken) != null),
   });
   await recordOnboardingChoices(database, {
     familyId,
@@ -4497,7 +4544,7 @@ async function provision(
         hasLine: (week) => week.outcome === 'found' && Boolean(week.line),
         isEmpty: (week) => week.outcome === 'empty',
         known: async () => {
-          const nameKnown = Boolean(given?.parentName) || given?.nameDeclined === true;
+          const nameKnown = nameClosed(given);
           const checklist: OnboardingChecklist = {
             postal: true,
             kids: kidsKnown(gathered.collected.children, given),
@@ -4596,6 +4643,7 @@ async function provision(
   const findLines = cityAges ? (weekLine ? [weekLine] : []) : linesOfFind(findBody);
   let outboundBody = findBody;
   let outboundAsked = false;
+  let outboundAskedName = false;
   let outboundKey: string | undefined = radar?.weekendPickOffered
     ? INTAKE_RADAR_WEEKEND_PICK_TEMPLATE_KEY
     : undefined;
@@ -4640,7 +4688,7 @@ async function provision(
       });
     }
     const empty = findLines.length === 0;
-    const nameKnown = Boolean(given?.parentName) || given?.nameDeclined === true;
+    const nameKnown = nameClosed(given);
     const coparentLink = await coparentLinkAtStep(database, {
       familyId,
       linkCanGo: ctx.pipe.channel === 'imessage',
@@ -4759,6 +4807,7 @@ async function provision(
     outboundBody = unseenBubble(sentBodies, outboundBody) ?? '';
     if (!connectorSent && outboundBody.trim().length === 0) askUnsent = unsentReason(spoken);
     outboundAsked = !mapUnsent && spoken.asks;
+    outboundAskedName = askedTheName(spoken, outboundAsked && outboundBody.trim().length > 0);
     if (discoveryOn && (step === 'find_empty' || step === 'names')) {
       outboundKey = PARENT_NAME_ASK_TEMPLATE_KEY;
     }
@@ -4967,6 +5016,9 @@ async function provision(
         ? {
             firstTouch: {
               ...session.firstTouch,
+              ...(outboundAskedName
+                ? { given: { ...emptyGiven(), ...session.firstTouch.given, nameAsked: true } }
+                : {}),
               coldStart: friendCold ?? {
                 step: 'pick',
                 group: ctx.pipe.isGroup,
@@ -5470,7 +5522,7 @@ async function helpBody(
     postal: placeSettled(session?.firstTouch),
     kids: kidsKnown(children, given),
     ages: agesKnown(children, given),
-    name: Boolean(given?.parentName) || given?.nameDeclined === true,
+    name: nameClosed(given),
     gmail: gmailAnswered(given),
     calendar: calendarAnswered(given),
     schedule: scheduleKnown(

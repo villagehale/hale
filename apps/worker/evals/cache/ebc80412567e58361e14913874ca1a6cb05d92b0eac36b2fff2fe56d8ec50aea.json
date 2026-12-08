@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_t7wWa5DsPLa5wbUPzvajqQw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Toddler story time at Toronto Public Library is Saturday Dec 5 at 10:30am, for ages 1 to 3. [link-80a1f7]\n\nWant another option for this week?",
+        "citations": null
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2078,
+      "output_tokens": 656,
+      "cache_read_input_tokens": 18696,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 5380,
+  "firstParagraphMs": 5369
+}

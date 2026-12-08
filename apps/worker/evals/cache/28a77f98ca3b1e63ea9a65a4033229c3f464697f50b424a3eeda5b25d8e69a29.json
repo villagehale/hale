@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_OXIWa6K8G6GoytMPmYDu4Q4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Ordering diapers is past me.",
+        "citations": null,
+        "_gemini_signature": "EoIICv8HAVjVB3vocKBoiJCpZ+OtBrLI7d0ve5Y4Tc9g8VW0/nmBEV6wzhbWmm4Q+xrXNZF2HfCAuj849HrWOADXRbMLAJSM0/d8pWDzEphIw6GRHlYv+WrywsjfyHvU8zFU5gciYGsE9PQzMnKUL/k8jFapDP1WYGHxuM9Zgozp9jWOls6h/TCnFQgtsPNitTBVOBhw9RqL6oR8CJrx9kp7l0qr2SSEqTB37i+Vsyp5v1cWTKDNqdclRhyTbwrwUd1uw096hNdSWRgC/29Rj1tIrAoTQsAxbWBt7gzaDHIKboHZ8oMXDJk38eVis9c3TNQaqdj76mef4lI+r4ZydZzY9RQwW67euvY4rfskdy86hIhGwKS41pPCoNHk8h5w8QsNi3BYAV77AtC46vIJ/UTfpwAcTW0YPgGlsNUeVO0dwsWD52Z0YcJwwVH7Qyk17vXoWoErp3bARgFYzSrm5urpR3MXt8voZ4hw28vRtnTbpJFzM+PI6af8b7/DQre+tRGBo0/fSsNavuau4UD/9sAXsjuyGXA5pVUtC9wdkizqJlWJd2Gatxzx6/CnEdxkJTshchZCU7GysD8QeXrc0RGV1QImmtVXKBT4ePPGEwLSybZeimfRjdfhQ5jW1+KJUxFoAb1R+gJ6n3vHXqHQIW/FACjdkRlYlWukjDHJ18sIK6HMmGqEqs2KUokMRCz3hmvkfVz93zsF9ZGVFyk9v+LSG30mGKZU1hWF3Q3tobggx8XwNSNoB7XKexQgD9Gqvu6QlqoIhnab0KRfr1ycmFA8fsNc8XcdXUL0tGTndX6MULRgPClssboFe5XZjJl8gx7jku9FP20cQgxwAsuiW8KDOSZDXahLnCiuXpIkM9WzmYdyTUk9wpHw22l+pJdYwCRjzpYmAKct/v2SKbclLz7Z0ROaj6d6WjkzZTII8feOm+xLM5xZUlSBTK2ohaNfcB4wx/Oj+3EmoobTV+UR0nkGo4reV9VmYuqxnAjTMxZ+dVJtnpe/MNBHYjzLZsGRW3QK0CrS0R680RDTlvViwToOrToYMtw65unBWxGrjqCGoc8PjMhGXRLmoPpAHm6xzUCgDURpYATj/cB3eqknCF8FDw0wAz82VkFqt4J198v6WgitdGKySkEjn6H8p9/TMzJW7oYasLWkyvY8PsJrf6z0qQ3LaGYgWVquWlaDQpvXa1/eYC9X7q9Nc+XXjBe5yilqOPsQF9vDbckGpilZh4lzaeopVJ5cDrUtA8YRYsdcTsq+XwAeiVqghwCG8fRsSmzkzwqkw6DG7wsXSUgC36FMRrF1Zq7dFt9x1vMjzkPGRMUlJxLLfsZzTxpe7gncH86AA/F0cLpuy3T3lpAi/XK7zkf7"
+      }
+    ],
+    "usage": {
+      "input_tokens": 18056,
+      "output_tokens": 215,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

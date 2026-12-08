@@ -35,6 +35,9 @@ const MIN_OUTPUT_TOKENS = 4096;
 // is not cut off by the model's own reasoning (seen on Preview: 4096 thought, 0 written).
 const THINKING_HEADROOM_TOKENS = 12288;
 const RESOLVE_TIMEOUT_MS = 3000;
+/** Transport instruction for a search-only turn (see geminiRequestBody). Never parent copy. */
+export const SEARCH_FIRST =
+  'Use Google Search now for this, then answer only from what it returns.';
 const PAGE_TIMEOUT_MS = 6000;
 const PAGE_TEXT_LIMIT = 60_000;
 const DUMMY_SIGNATURE = 'skip_thought_signature_validator';
@@ -207,6 +210,35 @@ function toolConfigFor(choice, hasFunctions, mixed) {
   return Object.keys(config).length > 0 ? config : null;
 }
 
+// The steps that write a find up from results already in hand (VIL-952): the coach step
+// right after `search_village` or `find_activities` came back, and the activity lane's
+// forced `activity_picks` compose. The search and the reasoning are done by then, and on
+// hydrogen medium thinking was 12-20s of a find the parent waited 52-65s for. These steps
+// think low. Every other step keeps its level.
+export const WRITE_STEP_TOOLS = Object.freeze([
+  'search_village',
+  'find_activities',
+  'activity_picks',
+]);
+
+function writesUpFind(params, names) {
+  const choice = params.tool_choice;
+  if (choice?.type === 'tool' && names.includes(choice.name)) return true;
+  const messages = params.messages ?? [];
+  const last = messages[messages.length - 1];
+  const answered =
+    last?.role === 'user' &&
+    Array.isArray(last.content) &&
+    last.content.some((block) => block?.type === 'tool_result');
+  if (!answered) return false;
+  const before = messages[messages.length - 2];
+  return (
+    before?.role === 'assistant' &&
+    Array.isArray(before.content) &&
+    before.content.some((block) => block?.type === 'tool_use' && names.includes(block.name))
+  );
+}
+
 export async function geminiRequestBody(params, options = {}) {
   const fetchImpl = options.fetch ?? globalThis.fetch;
   const model = params.model;
@@ -224,9 +256,22 @@ export async function geminiRequestBody(params, options = {}) {
 
   const body = { contents };
   const system = systemParts(params.system);
+  const tools = Array.isArray(params.tools) ? params.tools : [];
+  // A web_search tool on Claude is a search the turn runs; Google Search grounding is the
+  // model's own choice, and on the activity lane's prompt Gemini mostly skipped it and
+  // answered from memory (Preview, Dec 6: 10 of 12 legs with no search, so the find came
+  // back not_grounded and the parent waited out the turn). On a search-only turn the last
+  // user turn says the search is the job: in the system prompt it did not move Gemini, in
+  // the user turn hydrogen searched 4 of 4 (VIL-952).
+  if (
+    tools.some((tool) => tool?.type?.startsWith('web_search_')) &&
+    !tools.some((tool) => !isServerTool(tool) && tool?.name)
+  ) {
+    const lastUser = [...contents].reverse().find((content) => content.role === 'user');
+    if (lastUser) lastUser.parts.push({ text: SEARCH_FIRST });
+  }
   if (system.length > 0) body.systemInstruction = { parts: system };
 
-  const tools = Array.isArray(params.tools) ? params.tools : [];
   const functions = tools
     .filter((tool) => !isServerTool(tool) && tool?.name)
     .map((tool) => ({
@@ -269,7 +314,10 @@ export async function geminiRequestBody(params, options = {}) {
     // parent is waiting on these turns (Preview, Dec 6: effort medium on a screen read
     // took 30s+). max -> high, high -> medium, everything else -> low.
     const level =
-      params.thinking?.type === 'disabled' || !params.thinking
+      options.answerThinking === 'low' ||
+      params.thinking?.type === 'disabled' ||
+      !params.thinking ||
+      writesUpFind(params, options.writeStepTools ?? WRITE_STEP_TOOLS)
         ? 'low'
         : effort === 'max'
           ? 'high'
@@ -398,7 +446,7 @@ export async function anthropicMessage(
         type: 'tool_use',
         id: part.functionCall.id || newId('toolu_gem_'),
         name: part.functionCall.name,
-        input: part.functionCall.args ?? {},
+        input: unescapedArgs(part.functionCall.args ?? {}),
       };
       if (part.thoughtSignature) block[GEMINI_SIGNATURE] = part.thoughtSignature;
       content.push(block);
@@ -670,7 +718,13 @@ export function createGeminiClient(options = {}) {
     out.controller = controller;
     out.abort = () => controller.abort();
     (async () => {
-      const body = await geminiRequestBody({ ...params, model }, { fetch: fetchImpl });
+      // VIL-952: a streamed step is the parent-facing answer (runAgent answerStream).
+      // Medium thinking on hydrogen held the first sentence 12-20s. Write-up steps
+      // already think low; a streamed step does too, so bubble 1 is not behind that.
+      const body = await geminiRequestBody(
+        { ...params, model },
+        { fetch: fetchImpl, answerThinking: 'low' },
+      );
       const caller = combineSignals(requestOptions.signal, controller.signal);
       const { response, signal } = await post(model, 'streamGenerateContent?alt=sse', body, {
         ...requestOptions,
@@ -913,4 +967,24 @@ function createStream() {
     },
   };
   return stream;
+}
+
+/**
+ * Gemini sometimes writes a line break inside a function-call string as the two
+ * characters `\` `n` (the JSON escape typed out). A string with no real line break and
+ * only escaped ones gets them back as line breaks, so a bubble break the model meant is a
+ * break and never reaches a parent as a literal backslash (VIL-952). Any string with a
+ * real line break, or no escaped one, is left byte-for-byte.
+ */
+export function unescapedArgs(value) {
+  if (typeof value === 'string') {
+    return !value.includes('\n') && value.includes('\\n')
+      ? value.replaceAll('\\r\\n', '\n').replaceAll('\\n', '\n')
+      : value;
+  }
+  if (Array.isArray(value)) return value.map(unescapedArgs);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, unescapedArgs(v)]));
+  }
+  return value;
 }

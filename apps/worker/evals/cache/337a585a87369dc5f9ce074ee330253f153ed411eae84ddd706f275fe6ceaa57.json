@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_C3MWa7WxC961xdIPzfeNCQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "2am wakings are common at 20 months while language and big feelings ramp up.\n\nKeep the 2am check-in brief and boring, with lights off, so they resettle.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2624,
+      "output_tokens": 451,
+      "cache_read_input_tokens": 16632,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

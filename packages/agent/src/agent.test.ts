@@ -2149,3 +2149,134 @@ describe('runAgent read-only steps (E7)', () => {
     expect(ids).toEqual(['tu-a', 'tu-b']);
   });
 });
+
+describe('runAgent answerStream (VIL-952 first bubble early)', () => {
+  it('streams each step, resets after a tool step, and returns the same answer', async () => {
+    const client = fakeStreamingClient([
+      {
+        chunks: ['let me ', 'check'],
+        final: textAndToolUseMessage(
+          'let me check',
+          'tu-1',
+          'get_child_profile',
+          { childId: 'kid-1' },
+          usage(100, 20),
+        ),
+      },
+      {
+        chunks: ['Swim is Tue 6pm.', '\n\n', 'Want the page?'],
+        final: textMessage('Swim is Tue 6pm.\n\nWant the page?', usage(120, 30)),
+      },
+    ]);
+    const { deps } = guardDeps();
+    const seen: string[] = [];
+    let resets = 0;
+    const result = await runAgent({
+      skill,
+      context: { question: 'swim?' },
+      tools: [profileTool],
+      client,
+      maxSteps: 5,
+      toolContext: { familyId: 'fam-1', actor: 'agent-run-1' },
+      guardDeps: deps,
+      answerStream: {
+        onText: (text) => seen.push(text),
+        onReset: () => {
+          resets += 1;
+          seen.push('<reset>');
+        },
+      },
+    });
+    expect(result.answer).toBe('Swim is Tue 6pm.\n\nWant the page?');
+    expect(resets).toBe(1);
+    expect(seen).toEqual([
+      'let me ',
+      'let me check',
+      '<reset>',
+      'Swim is Tue 6pm.',
+      'Swim is Tue 6pm.\n\n',
+      'Swim is Tue 6pm.\n\nWant the page?',
+    ]);
+  });
+
+  it('never resends a step that already streamed text', async () => {
+    const final = textMessage('x', usage(1, 1));
+    let calls = 0;
+    const client = {
+      messages: {
+        stream: vi.fn(() => {
+          calls += 1;
+          return {
+            async *[Symbol.asyncIterator]() {
+              yield {
+                type: 'content_block_delta',
+                index: 0,
+                delta: { type: 'text_delta', text: 'Hi' },
+              };
+              throw Object.assign(new Error('grammar too large'), { status: 400 });
+            },
+            finalMessage: async () => final,
+          };
+        }),
+      },
+    } as unknown as AgentClient;
+    const { deps } = guardDeps();
+    await expect(
+      runAgent({
+        skill,
+        context: {},
+        tools: [profileTool],
+        client,
+        maxSteps: 2,
+        toolContext: { familyId: 'fam-1', actor: 'agent-run-1' },
+        guardDeps: deps,
+        answerStream: { onText: () => {}, onReset: () => {} },
+      }),
+    ).rejects.toThrow('grammar too large');
+    expect(calls).toBe(1);
+  });
+
+  it('hands a finished one-paragraph step to onAnswer', async () => {
+    const client = fakeStreamingClient([
+      {
+        chunks: ['Swim is Tue 6pm.'],
+        final: textMessage('Swim is Tue 6pm.', usage(10, 4)),
+      },
+    ]);
+    const { deps } = guardDeps();
+    let answer = '';
+    const result = await runAgent({
+      skill,
+      context: { question: 'swim?' },
+      tools: [profileTool],
+      client,
+      maxSteps: 2,
+      toolContext: { familyId: 'fam-1', actor: 'agent-run-1' },
+      guardDeps: deps,
+      answerStream: {
+        onText: () => {},
+        onReset: () => {},
+        onAnswer: (text) => {
+          answer = text;
+        },
+      },
+    });
+    expect(result.answer).toBe('Swim is Tue 6pm.');
+    expect(answer).toBe('Swim is Tue 6pm.');
+  });
+
+  it('is plain create when answerStream is omitted', async () => {
+    const client = fakeClient([textMessage('ok', usage(1, 1))]);
+    const { deps } = guardDeps();
+    const result = await runAgent({
+      skill,
+      context: {},
+      tools: [profileTool],
+      client,
+      maxSteps: 2,
+      toolContext: { familyId: 'fam-1', actor: 'agent-run-1' },
+      guardDeps: deps,
+    });
+    expect(result.answer).toBe('ok');
+  });
+});

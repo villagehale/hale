@@ -177,8 +177,49 @@ export const REPLY_BUBBLE_BREAK = '\n';
  *
  * With `bubbles` off the whole answer is one paragraph, which is exactly `toSmsReply`.
  */
+/** The longest bubble a lit 1:1 sends as one piece (the Kat bar's ceiling). */
+export const COACH_BUBBLE_MAX = 160;
+
+/**
+ * The bubbles inside a lit answer: one per paragraph (a blank line between), as the
+ * skill asks. A paragraph whose flattened text runs past {@link COACH_BUBBLE_MAX} goes out
+ * one sentence per bubble: whole sentences, in order, none added or dropped. A single
+ * sentence past it stays whole; code never truncates (VIL-952 Kat bar).
+ */
+export function coachParagraphs(raw: string): string[] {
+  return raw
+    .split(/\n[^\S\n]*\n\s*/)
+    .flatMap((paragraph) =>
+      plainText(paragraph).length <= COACH_BUBBLE_MAX ? [paragraph] : coachSentences(paragraph),
+    );
+}
+
+/** Sentences, split after . ! ? (not after a common abbreviation). Each keeps its punctuation. */
+function coachSentences(text: string): string[] {
+  const pieces = text
+    .split(/(?<=[.!?])\s+(?=\S)/u)
+    .map((part) => part.trim())
+    .filter((part) => part !== '');
+  const sentences: string[] = [];
+  for (const piece of pieces) {
+    const previous = sentences.at(-1);
+    if (previous !== undefined && continuesSentence(previous, piece)) {
+      sentences[sentences.length - 1] = `${previous} ${piece}`;
+    } else sentences.push(piece);
+  }
+  return sentences;
+}
+
+/** A title ("Dr.", "St. Clair") never ends a sentence. A time or a company ("9 a.m.",
+ * "Co.") ends one only when the next word starts a sentence (a capital). */
+function continuesSentence(previous: string, next: string): boolean {
+  if (/\b(?:Mr|Mrs|Ms|Dr|St|Jr|Sr|Mt|vs|e\.g|i\.e|approx|no)\.$/iu.test(previous)) return true;
+  if (/\b(?:a\.m|p\.m|Inc|Ltd|Co|Corp)\.$/iu.test(previous)) return !/^\p{Lu}/u.test(next);
+  return false;
+}
+
 export function toSmsBubbles(raw: string, args: SmsReplyArgs & { bubbles: boolean }): string[] {
-  const flattened = (args.bubbles ? raw.split(/\n[^\S\n]*\n\s*/) : [raw])
+  const flattened = (args.bubbles ? coachParagraphs(raw) : [raw])
     .map(plainText)
     .filter((paragraph) => paragraph !== '');
   if (flattened.length === 0) {
@@ -250,6 +291,11 @@ export function toSmsBubbles(raw: string, args: SmsReplyArgs & { bubbles: boolea
   // Nothing but the tail left: the model answered with it and nothing else, so it IS
   // the reply. Joining an empty answer to it would send a leading space.
   if (pieces.length === 0) return [tail];
+  // Kat reference (VIL-952): the follow-up or next step is a bubble of its own.
+  if (args.bubbles) {
+    pieces.push(tail);
+    return pieces;
+  }
   const tailAt = pieces.length - 1;
   if (isPageBubble(pieces[tailAt] as string, urls)) {
     pieces.push(tail);

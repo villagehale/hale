@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_KHcWa_CAKYDviLMP37uYQQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Anytime.",
+        "citations": null,
+        "_gemini_signature": "Eq0KCqoKAVjVB3sLIxbT5X7PWha9QjJnkvxVVywgEs9bOzaljyWBkBFMzsnCvcoCLAdbXQUMiaO7G1mnnNNRt2JsawgUrGnmw227qAbNaajaFAXL00YcPb/7drfcfJAwzfXcXffFdoHTJTrlgzfRFJ+WxJO6BWFCvSkCGhCvAc2GaLOxm7j8nWqD+O38s+o3vcF15Ojcs2J1WGYlAp0QVINXpMIJ5Ae+BFQT2I8RVXqVi1mmmE3G9PecsY4ENFlY6jBPGLtBQsNXG4FgbQmmwhCPQThfobD/RNM5UUqxpD9L8ztinV7yY36Oe9t5e/RaO2OZXPJjqAvsgD31udmklcYPEEXEzhcTLzPsVF0Twq4uklUSDGlQxbcODxmuegc8F3gOMxe864kUiO35JQNV3yvOIKekxd4G0nrRpyT8iTAUM4CZa4Cm6PUOGZ5l6FrfH92z0EIQKo7Eqp6My0m0yZSmqlLXcMhr3g6/SoXWoPmbzymmGn7GdnuZhWmFBTSlPwapZQKzxW0VYBXM9ZjhgKNtw508aWFA9hrAFbTTUANSlRdlL11I2UGt9lUAQSpZ0nAr93woKtA3nRw3QTshdKMPqVpR5ETIgz4O6/QvMIGQMsedXu2n/zU+aV/mlguaEj2LSsJhSaCOPIj8hpW8EBPEMFjEoNKrEys/sQBgoOaz9L4e84xk+bMDFIfGEGBHCSQqMISocAFwLNi4RAtePVaXuA4/7vbd9uqyLoD61g8xTc8KemETgLn8STzxyYhSSJ1AmK7PQTrbbOEwk4x1f2dc/3goK1EVTy3iP3TfsVtGQYT+stpn2vnxKiI6lFeT+5Wqz3Nntkv7S1msp32LDekPOaB4cPPEj0jSdudI1hdLZxzfLFZ4SyONJe0FIvr2E9MI82tXUL/HD88c1yAP0ldPIYXrqVMygVHgOZnTrIRLCypWUD4Goiplgs2hcWJyg9vBjFUu3j49tmWTkHn67LlKdwoU3L5vKpey7CMKbcFlFfbpVx0DzrWB/dda9UPnMWreerqDDv15oT7Qg9HdNDvOshWBbJUTTEiYT2DLSA6kYyHh0aYmq3mUMj/qBDWtXrOI5WfhRhRdDCQLgKnzj5Unsn7oflLH1B+oAalq+jxX+1+7Hiicfd0VX6rt0VXfjy44qNXY/sKy0GXl4lb5RjNcPsqwlDZOcthh/dV5ggUKh8Atm1y2cxk2WHnZEY8BrHQlakyqRGT0yz1n5ZR5CbrVDZ81Amt5gSo/Jb7tDC0+8XCqMKibZ7xUI0YjVbZ+MCENlqq7fUaCoND+jslrvd/DDhSno3Cb+q/S/3EomFP6zEGst9PpR/x0tHy9FrxX0Fe5pwOOZoe1aZ8VmcfPSCW9Trk4/H2NqLPpxsabXPGcUMiE2In9+b03oXTwbZuXugs5r+aOWo09Fw5xq3F+yIBSGox3NZzx50ZmBMjd8FP1IzjmzfH+Vr1JjHXWIaHX8MqLZYKDxDXD/I0Av+9mNbcdqA6paai6wrgBmWVG3kTojbLF40Cr9JghXRG4pfwisgMGYWF9h8jHCwpCrcT4sZoRMDKfCBR0etEmoMK+d3zJIs7Pb4Nao8b3NTkHCRXoa+c2QuDJQJvgxrMlVSNk5Te3+JC5gHJiweehMKhQJ0UyMO8KojSQudZkbKQ6MVVVmO9MdHfnVxCzeA/sYXtMHexszrn6giIvCbZhxPLAKqslieUdYqRqLUmwXrvx+YRCIxGn9Jd7Vvr057aL9LvM1SUr6It3sdDo+NIBrRHa03U="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 320,
+      "cache_read_input_tokens": 16178,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

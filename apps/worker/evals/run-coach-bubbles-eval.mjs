@@ -39,9 +39,8 @@ import {
   COACH_BUBBLES_NOW,
   COACH_BUBBLES_TIME_ZONE,
 } from './coach-bubbles-fixtures.mjs';
-import { bubbleShapeFailures } from './coach-bubbles-grade.mjs';
+import { KAT_SHORT_BUBBLE, bubbleShapeFailures, katShortShare } from './coach-bubbles-grade.mjs';
 import { coachHelpLines } from './lib/coach-help-lines.mjs';
-import { EvalCacheMiss, rerecordGate } from './lib/needs-rerecord.mjs';
 import { fixtureWeek } from './lib/fixture-week.mjs';
 import {
   DRY_SUBJECT_PLAN,
@@ -74,6 +73,7 @@ import {
   foldSubjectDraws,
   samplingBar,
 } from './lib/n-of-m.mjs';
+import { EvalCacheMiss, rerecordGate } from './lib/needs-rerecord.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(HERE, '..', '..', '..');
@@ -324,6 +324,9 @@ async function main() {
   // everything appended after it (nearby, then bubbles) is one extra.
   const skill = { ...composed, instructions: prefix.instructions };
   const systemExtras = [composed.instructions.slice(prefix.instructions.length + 2)];
+  // As runtime.ts: a kat-reply family's one-find addendum rides after the bubble addendum.
+  const katReply = await agent.loadSkill(join(SKILLS, 'coach-kat-reply.md'));
+  const katExtras = [`${systemExtras[0]}\n\n${katReply.instructions}`];
 
   const judgeModel = await readJudgeModel();
   const calibrationJudge = makeJudge(
@@ -355,6 +358,7 @@ async function main() {
       ? { weekRead: turn.weeks.map(({ weekStart, result }) => ({ weekStart, ...result })) }
       : {}),
     drafted: fixture.draftedWhen ?? null,
+    ...(fixture.transcript ? { thread: fixture.transcript } : {}),
     ...(fixture.web ? { web: fixture.web } : {}),
     ...(turn.guidance.length > 0 ? { guidance: turn.guidance } : {}),
   });
@@ -392,7 +396,7 @@ async function main() {
     try {
       run = await agent.runAgent({
         skill,
-        systemExtras,
+        systemExtras: fixture.katReply ? katExtras : systemExtras,
         context: contextFor(fixture, await coachHelpLines(fixture.location)),
         tools: toolsFor(agent, linkRef, real, fixture, calls, turn, skill.meta.tools),
         client: cachedAgentClient(`coach-bubbles:${tag}`, cachedOnly, getClient, cost),
@@ -478,6 +482,10 @@ async function main() {
     );
     for (const f of c.failures) console.log(`      · ${f}`);
   }
+  const short = katShortShare(results.flatMap((r) => r.draws.map((d) => d.sent)));
+  console.log(
+    `kat bar: ${short === null ? '-' : `${Math.round(short * 100)}%`} of bubbles at or under ${KAT_SHORT_BUBBLE} characters (bar 80%)`,
+  );
   for (const r of results) {
     console.log(
       `${r.failures.length === 0 ? 'PASS' : 'FAIL'}  ${r.fixture.id.padEnd(24)} bar=${samplingBar(r.fixture)} judge=${r.draws.map((d) => d.score ?? '-').join('/')}`,

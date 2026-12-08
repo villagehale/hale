@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_R3AWa9ODDZ6PytMP-LqSwAs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Very common at 20 months, often a language leap or separation spike.\n\nKeep 2am boring: a quick pat and a quiet phrase, then leave the room.",
+        "citations": null,
+        "_gemini_signature": "EvcJCvQJAVjVB3vGpUXKkOQwsypguoqKQ5AXTHBdJQL4TnaFlYx9pllTEHapKZUOyhcP9cu1xUN771r5npI0vPVLnvClj6JgFWP6fP3xyjGe14m+5vbrQ80S6MCUoJlEr/lAa2zjhxNNivt9QP6NFTXmHvsuGaH5Dg+s+kjXgArsAP8IxFTMTIJBouZI6EgApGM8Bm0K4NY0/jF3dmty/4pZLp0AqoOiJKYeuV9hv2x9HQ3QNOMe52FUKPwgF1oHUhi9DucGkl7j+M9yhgsoiLdeNDBuGOWP3sTr/4ElYUolGHCbXZjiTGZ1Hgb0hjeDO/Ds9RcBCx8PwZ+ixvbCfWVOu2+ZPbojR14xCe7QbY5EDc+UACuOsnDKB/Rbfpx3rrIopkB/Aw2sYvrAb37DqwBi+4QrNj1Usv0AfGhnwnGmQ3USX33x7oNA8OBpV829xn8W4coYReLPcj5z42l1gsN4x7gAFIG9lrBUYy7S0OwjfzhgOWUdmfYQsoZFnM+FkoQTdeyKm8aJlpafiNsqiyPnOgQ+ooalDSgxOEOV9kdWnxKMAwHJsAlPmZFKK31trcJmNQw506W05WPeR7Z+KBaBA8AiGudGLZLgJ463h5YPQT1av/NXC8uztgp3epKBWvl7cdd/S0HOHrWUmEw09TEwnjJX5MZihu2kBe+cLdpMs9H4FEgEd8foYZ6O2z3jbTu/pTOsuY2mRJ6DYn2shkv3E0cbY9KJbKyhdFjEWC1po+RZROpexId9C8mJai/6siPoVG3ds3dCcfzd231JjWq5xOd6Uau9iwK66VJ3NFBykM5hLM8NcsI15FCXFzpBiFva5s1DxEoDogqUhzezwKQ0ts1kjCiKq35BPaqlwd/svcuGRRP0iljg6CtMwHMXRhVo6XOq8vRYTe93CLHOmWo1cQy8SHBBleJf570f1XqIkY2vM+VsbGkityP5lZ3iSBJS24EsqrA62Fql5jegwQqAABuO3RWI+k7ouLx+Jo2+uxfw59MBk73DqqCwb3SwhGd6Pljj8inMqTJDopo2dfnEBP8H+P4jpsDa6+GA2rBl3VhECdwK0oli15V8zQOUd9u0H2uvf0aSmhw4Ca0IWeIoV2z5wVHsVi8CQhDNJ0EVI/xn74nNPyBQM5GtiAAP7jhpJLWOFIdsS4mch1rjq3r4d3h+CN7oK9DA8ACJ9HZ5LWUIJvHmtjq/K+DNHRjD4Thyohgt2Eb2tGHHt734AX4HshOVKsEjQ8L6JUXbXtflzypbjtAxduN3YU9G0qcjTWsnCc7UfVcWs643vao41P31naAJpZYpM363hbqTuhNHTtHobALGn62vItpiUVwGJ6XLk7e9FK6v6zYZAVD4eDaxw3ql9W8K1aMhBkqDXVZ/Y9uvln7Qt/I9vls7+5vgQbdwOQ+IvtMUyADs8YydOsZ5xE3ef0/KHModnvNy2V8StMm1jXlEb5HgW2h4d3B+fx8IlrbMAFbMuIJxPpyjj8ambCrBLeTD+u8Gv4irMTvHVDaE07gRFQgvYfoO1lcqJJUftwQKobr4cpLRGNbnzwwMeKP/Tx+JmnpTS9nX78/RIvRGlb7MmxSIk+J6+05eaWAoptTL5eCuVYmoLeyqKqvFowbN0Jpt41uQ5H0qbiu5UDUVTZkhSPrvPNiTuL9YIg/Tl+dNCpqCIXjGpdWBLSDwkbPvwJQwCOs="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2186,
+      "output_tokens": 356,
+      "cache_read_input_tokens": 16959,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

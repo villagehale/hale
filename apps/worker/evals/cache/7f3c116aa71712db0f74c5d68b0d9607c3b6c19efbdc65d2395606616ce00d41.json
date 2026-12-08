@@ -1,33 +1,29 @@
 {
   "response": {
-    "id": "msg_011CheATT77c98HTS53bucRE",
+    "id": "msg_gem_c_QXa5L6B-fgytMPmca34AU",
     "type": "message",
     "role": "assistant",
-    "model": "claude-haiku-5-5",
+    "model": "gemini-4-hydrogen",
     "stop_reason": "end_turn",
     "stop_sequence": null,
     "content": [
       {
         "type": "text",
-        "text": "{\"lane\":\"off_domain_general\",\"category\":\"weather\",\"reason\":\"bare weather question with no family plan attached\",\"language\":\"en\",\"language_request\":null}"
+        "text": "{\n  \"lane\": \"off_domain_general\",\n  \"category\": \"weather\",\n  \"reason\": \"bare weather question with no family plan\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "EqgFCqUFAVjVB3s2g10dWaRpbN42WxFZf0VD4tM2yyfdsryluEWFr/eM13CMfT6M/Qca6EfbTnRupjc1uUfF4It5LzaMJkInkORWEmym8C1pUSAb+c4/tK3l74ZDk0QkpaVjyoXc0zMdgRtiBLr316H9kG0qEOYHOYFk4LShSgtrkQ3spExbvvDmJcRYCGe7CuxJ38fQsKE80k5+sHJ5TjjVvnQj6qLzbuH/yoBPA6Jv62TxXsMGZsbSjqDgTYPPpZnkV+ysJ82GleFjN3Nrw9NnQWHgacLO6PteOktgUiEhIAlh90Yydq19dI6IIhjOxTSKLKRQ2s2p+P0W1JaXSJXYX3aESVW8TOkCfSHJPLyWHi9d4VuwTFeTYgK1FuFrW73WeU9BfqdLlxEqTBlJgUVpziEeJYO0rcTzpeTKe8AfmIRC/WNSGbngN5coud0npM9SFDtIHk7WBRP3x3E1RvXK3tsON0JoD75NuV7gpOx1uZH9Clap1eL0KGEPDz1a5lERs0xGkP2Tn95yvk4LtoO81wl5HpBt55sJDDp1qr0u82yRzHhs8eomyhm08UabVYpcq2Ww4NlRgTDuaBepGnZkirRw6v0l+37alWd0y756Y/GcVxDRopLbEtS2L1QleHQQYHEjWjz0UWgmVhNb7IYuGX4MnECLxHYikUEgFJVRvVCnM1Uv4OAbdVZAmCNfJwy6M+MWgUZ8R9QjgRXyKe+fw2RBL3il4AnAIcjgkUVaCGLtGLGJ+YPTBL5GzWvjgBnm5cjItMRhgCpvNl3/jQrtRU5ofLwZYcqScRoZsfHSxOjTGok5kyc60sVDKGRTwo2lJ50VpOuyTvjqBvr5zpUHjx1virfViSIUKOhXfFEAnBqINl9DNmdm5/I5zkpdTDFgIkzfDAgj6Gk="
       }
     ],
     "usage": {
-      "input_tokens": 19,
+      "input_tokens": 2049,
+      "output_tokens": 210,
+      "cache_read_input_tokens": 2106,
       "cache_creation_input_tokens": 0,
-      "cache_read_input_tokens": 5509,
-      "cache_creation": {
-        "ephemeral_5m_input_tokens": 0,
-        "ephemeral_1h_input_tokens": 0
-      },
-      "output_tokens": 49,
-      "output_tokens_details": {
-        "thinking_tokens": 0
-      },
-      "service_tier": "standard",
-      "inference_geo": "global",
-      "speed": "standard"
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
     }
   },
-  "elapsedMs": 1425
+  "elapsedMs": 1459
 }

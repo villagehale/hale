@@ -1,33 +1,29 @@
 {
   "response": {
-    "id": "msg_011CheAx82hek7use6gMsodW",
+    "id": "msg_gem_yPYXa_noG-LBxdIPr6nlsAQ",
     "type": "message",
     "role": "assistant",
-    "model": "claude-haiku-5-5",
+    "model": "gemini-4-hydrogen",
     "stop_reason": "end_turn",
     "stop_sequence": null,
     "content": [
       {
         "type": "text",
-        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"finding indoor activities for a toddler on a day they named; a plan for the family's week\",\"language\":\"en\",\"language_request\":null}"
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"Parent is asking for indoor toddler activity ideas for Saturday\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "ErQFCrEFAVjVB3ss3YA1tyXP2MXBbhvD6sdR7O5GDF5O2NdoqUTf6STVDcfjDXKCg9z6bFuGczzhnKpXcJrj26aPWV3/nU66GP8AJRWoeFvC5AWQ/QGIlGlAu02VigRORDHcmRAnkp3rrw888J7EjAN6z1N0adbh6o7BVMo8FShAx2MFGyghMTJcTidUT3xUdu7OZDBLKSOf6lB8hsgUcho7y7cJ7fq5QCFzBxSybhe1uqB8v6ONFRLBq6V23Lr9EoNZiYzDOw/2Sw0QPIoBZ3XYoQMly/7yWYQamngNIZUJ5ri2xJxegGk3OGDSOXjLhLlTGoIA8zFYQGCnMOJyx/8ae2OXR/G/f34U2o58W2VnMkBdFPygdpVZ/Sl3h7poabV6ZeFVV5yUx4iopD9l0HDDmc6FqdTxvZqeM902puIHgH2jS8IXBJzKl7UYPDpdd79pOW9C+AcwqCZNZNtmarNOjIuL7eHTbfI2MFknMoxzF7J1EIBZxFFYQ8X1zCaEPdqx/mc3XvUgO+5jT2k5QXIeWU0INYP6UJrXwFMZKdddUveJzjVTPcH3GXHMFBjtZsbXpUfz4MJDgLJYOgJQIawCIlsJEWW5X2gDoK5t9OwvZcrACcs2c8s9+4KIctdHrfhYDUzl6UiH16EmVagikLQLbQN77BB6LZiINFCowM1Uo82D0yosG7xoPJOzpmfWqFt/JhAF8OxijptKSkjOzDh478NlIzF8vznn+0AurWjFt8St2r2MjIqQtK+rUQkDynvBmMmAc/nQw4CuHMTxxQVHZlhl1PgcQ2pH9ugkqnBY3610sYV1Ln80hHxfpKqZHUeo91TiiN6eoE7Tduortsv/dsqPk6UwKKEJ/6+vj/6/4/aMPSJZWC8QNHrypog3tkxNbdDvZPYUdG6K654fITYhJrGVxU8="
       }
     ],
     "usage": {
-      "input_tokens": 30,
+      "input_tokens": 2049,
+      "output_tokens": 188,
+      "cache_read_input_tokens": 2111,
       "cache_creation_input_tokens": 0,
-      "cache_read_input_tokens": 5509,
-      "cache_creation": {
-        "ephemeral_5m_input_tokens": 0,
-        "ephemeral_1h_input_tokens": 0
-      },
-      "output_tokens": 60,
-      "output_tokens_details": {
-        "thinking_tokens": 0
-      },
-      "service_tier": "standard",
-      "inference_geo": "global",
-      "speed": "standard"
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
     }
   },
-  "elapsedMs": 1481
+  "elapsedMs": 1600
 }

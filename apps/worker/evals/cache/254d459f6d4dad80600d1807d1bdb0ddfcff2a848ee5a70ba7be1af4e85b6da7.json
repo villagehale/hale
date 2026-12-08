@@ -1,0 +1,31 @@
+{
+  "response": {
+    "id": "msg_gem_1nEWa-DpD4KEytMPguWWiAc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_29215724433771150",
+        "name": "search_village",
+        "input": {
+          "subject": "toddler swimming winter"
+        },
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 366,
+      "cache_read_input_tokens": 16025,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

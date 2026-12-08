@@ -1,0 +1,34 @@
+{
+  "response": {
+    "id": "msg_gem_gbwWa_mCO7vLxdIPsbib-AQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "EarlyON festival dinner is at 5pm in Acton.",
+        "citations": null
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2115,
+      "output_tokens": 380,
+      "cache_read_input_tokens": 16506,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2476
+}

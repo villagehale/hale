@@ -72,7 +72,7 @@
   "judges/coach-bubbles": {
     "name": "judges/coach-bubbles",
     "version": null,
-    "sha256": "e9bfef1d4d7e1ad3ab1748a473d22ca91070c5ba54684a88baf61258e35623a6"
+    "sha256": "589709520d9732278f3b79059504a22a418370da9ce2804758b3a6f6c28caded"
   },
   "judges/coach-capability-correction": {
     "name": "judges/coach-capability-correction",
@@ -287,7 +287,7 @@
   "judges/kat-reply": {
     "name": "judges/kat-reply",
     "version": null,
-    "sha256": "f75ab5328311a684eda31283cfec21468ede39f314cc9031d7886be43c40630a"
+    "sha256": "1ba84b871fac7f65eed609a1ec2c7e1cf9cd3003e7bf561082e9f8b3144d88e7"
   },
   "judges/kid-relevance": {
     "name": "judges/kid-relevance",

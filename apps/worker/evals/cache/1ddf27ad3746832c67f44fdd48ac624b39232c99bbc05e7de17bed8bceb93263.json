@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_d24Wa-OKOdTBxdIPidLv-QU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Drop it with Dana Ruiz, the aquatics lead, at the office beside the pool deck.\n\nIt's due back within 24 hours of the last class.\n\nBring your membership card number when you return it.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 696,
+      "cache_read_input_tokens": 17186,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

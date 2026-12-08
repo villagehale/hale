@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_WHgWa4uZL9TMxdIPveGjiQE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I went through Toronto's winter listings and no toddler gymnastics is up yet.\n\nI'll check again tomorrow and text you what's opened.",
+        "citations": null,
+        "_gemini_signature": "EoMHCoAHAVjVB3vQVI8GT38tgyoECIQ3qXaOHbPHZiKG1df+oXW7qw9pfrQPWUsWtt3FRF/wm6xCTajSYjnMGg0bryHnGzoLzvXwTs4VgBhL0CcBz1hLRlwM1jdosvr74zsM2VpRiAN35z9gTgKCyg9OJfzt2DZCiFZqhdMl0SyKeZcHtkRrN9pB4b8DpFkLKXpYUxK60Mep2anYPeEc6Wmqdvgq1rr5Xr5FAXPzWnqCWX/G+fMoBvFbIeHrqemssUdmMEUtx1obebWyu2Y4xSCOXAin+IKnxstU/wpf0pGsg7M45OiODb3JItXEQJ3Sw67ZnQVng51Hf4L1FjfHTHmEFdz2qS4nGX+26FtTCOHB7iwIPgUFWRuNfLjXiKkr8BbLc2RaYJG1DtF8trc7KrMMcPiV24WBqbdtgA6CTKLnAMDc5rb+ajhJtD1BDgsz/OYDuKjg1XXGoPyUurqUBk0GBAgSM8yYIFRvABXrVXcqDHFC1Ddr5wvn/+0TOY4VmiccKWRK0ERbTSkkLqQRM0L0ezEDvB5vS9+0JgDm9PPXN/8vkVviDZd+jtbonuGZLDM3hWp5wftRSwaFPhpsooY+XpxoQ0s34pYSUoT+vtWPmDk5NRCeWWF2REVUiBxcHUPdfM76ZHzbTTSG7DhtMouT7z0OjVGwFGQmvSNPi0IUOvc55syNhPhEc5XNrHdXYfBqUhwdvI9sBVqKLbraqqTwhthPFww90zKKKtmnS7hik8hfu/yJ32xwb9pfVQY8q393dN8hquG8KkY9Ug4ycuHUD2q1wyoRV1XeZG6jPMxvk86aT/L5OCTql+ZSyy4/s2Vh2Iz6ERJrlCe/R4SdmYqEVT0JUW/Pvehamu0JsFt9Apll6jmDaRZPDUR17TliJyPKzaF5tLYfZ2cSRj6fJydvL2BtZkG8tqk1+J/AkMpjmaWDJg6k/4ptZp3bP1FMOmibznvH7FD6WI9hQvjA4De0a0pBWZj4yS4C9ZVn3t4Jq2qkOCQuM818FKkNvYkUBTEVO3ZHZPUcOS7O5LHUSvJpqL2AbhhKPjlDYwnYLWz15o8498SAVnmOaMA96/szD2IpCTuYsxaimW84vi+AIi9Ve4mb0VCrQQottLVXmSw0FlUWZSNXT0dNNI0V5ZQgPUeMUqdzcW3dqk4akDuR12wsGguX0CXMtWRvplZ0Z67WiWqcY6s="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2926,
+      "output_tokens": 220,
+      "cache_read_input_tokens": 16156,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

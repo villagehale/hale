@@ -1,0 +1,32 @@
+{
+  "response": {
+    "id": "msg_gem_HHAWa4KaM9TMxdIPveGjiQE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_7778328844044314436",
+        "name": "search_village",
+        "input": {
+          "window": "winter",
+          "query": "toddler gymnastics"
+        },
+        "_gemini_signature": "EsMJCsAJAVjVB3uiev6O4h209tGRyxcl1QgEyvR3TN51ISp1Yh/qEb5vzNJrJolQWcbP+Oi4rdo+2JcJLWRiD8hcw8DabyebPrHhIcW9tqP1kDOal+D4jCSbsN1L7GhcZC7OvvVNUCXZiIQZka2RiTPuJ8cu/8w+ceXSM3C0xoUthm+VYslenN2kFAHmAVODeAeC9S2XMp1mUEoKQzx9uTajO8zB19kKqdTKUg8c26FxrO8kU5cRwRsBusPgYw5Awn6oIeFrXV2wWFRGpM47vx2QAvG4s0Ja35ZmJJDIcfFXdRG0Q8W47C/1iHaV9jzNdqYSxM/tpDz2SibydAmTOF9RPsTRqf5ipuV2Rv8rVSUDIVMBMpyotFV66sBaQ9roEZockJxaJdy4rrULFepToh/g4ps5aCYed5u7tIJdz5cXhvrIPdCCs263z04IuTvQV8PnKKe6Iy1fT9KNKkwb3pBrevNKO61mm3ZcW1sUEBoUsEch8hXOR8bfNJyn+JNhKP28yvls4xMuEb9e32c+nc6L4iSAkHDSjAvQstRoWYs65QjhXV+3+JqKxxbQcv8+wt+2csq6iEqzzjRGGrAYhMFEGNkyzZlWdd6+GKOfM1+l7Ar55sRgyAADVVhq1tILi0Z1Ks3gD0FUIM/ClR7eZ5dfnIHQmpIqoU0HcL9wshZezfSJf/T/bgABb2ySC6hfCLahf9Krh5e2hMZ1XUQoQWk79Zo2fpi30/x5BblF8fOLh4WPN6cvtP/8G40Cq/yAi0kidZCEtdp0q2DSIpogntnhNExXMdX04tc1tsLq73Gxd3htLV3ZHJET/yRUebOs2DEEIJTebrV8bxTwlo6aQdf79rLYy192EumMo0DNXa5MAjRWjw3R5cMXMdYssuf6OcwmNWZusKsnNrsCzvYvPjjjswFt+n1XGtOgDnqOmr7xyAqRnQF1RPf9aOJeb3ASao0ywDeKKlG+GxqeH+Yy3sykBVPOqdU9EBjdID3p6cyTHD2vKVJwY+x4EtuGE5TgTl8RWOjsVwUJbamQ0OUvWJO/tX5tJUN0AK8dPFUAwaTG7LpAA59/ooan71AvlrRNFDaoVGOyGcCTWVlY606QBgOGkB8PAVFKkg0a4r44Dm47FGUQyIumO69zUEviIMqnCioX2MYfKqWKxkUwgJ0wSUqkz9TNx30ZZPDdB1zQ13YU6d3PBev4H/2QythZvN3zUAc1rvNoBQ4aXq54z9IWZI1za4PIa/A4ysLu3bdl8oMB0jQgCF2CIPFYtQcX04SoZkHZczh/C8CTi4OG4cmdMV55sojg39HotXa8eIaQyAonSJnrjUDulTpTllAO16U3vssnXANFC8qDCXYvlRibfhF14hjXftOJYSJyKj41g8V1IPzhY5Vfrc6KFAAkzEwYcn9nV50kGVwL4H/x/Dplk0WWxSNQKwJiFvPProUJ2FCiMO6zS7wJPAf+qK4Qx1s3lGGwV1SJy+d8Kxk6PxROZkRhow5sJnpcxgiFyZzsu3VPIkA1JZzi82IISIubNp4Fh5ShvyVzb7SAus28AdCPsnTD/FLKvG74G0RaJm2IWFNjWBgSMdYOL5NMuEbAU9rJ3i9ABnLP84eijaUXX62rFIkmqNn3Sg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 324,
+      "cache_read_input_tokens": 15927,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

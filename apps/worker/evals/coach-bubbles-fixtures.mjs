@@ -80,6 +80,27 @@ const SUNDAY_INDOOR = [
   },
 ];
 
+// Now is Thu, Nov 12, 12:00 in Toronto (COACH_BUBBLES_NOW): the morning storytime has
+// ended, the afternoon one has not.
+const THURSDAY_TODAY = [
+  {
+    title: 'Baby and toddler storytime',
+    kind: 'drop_in',
+    summary: 'Free drop-in for ages 0 to 3.',
+    venue: 'Pape/Danforth Library',
+    when: 'Thu, Nov 12, 10:30 am to 11:00 am',
+    url: 'https://www.torontopubliclibrary.ca/fixture/baby-toddler-storytime',
+  },
+  {
+    title: 'Toddler drop-in play',
+    kind: 'drop_in',
+    summary: 'Free indoor play for ages 1 to 4.',
+    venue: 'Riverdale Library',
+    when: 'Thu, Nov 12, 3:30 pm to 4:30 pm',
+    url: 'https://www.torontopubliclibrary.ca/fixture/toddler-drop-in-play',
+  },
+];
+
 const SWIM_EVENT = {
   eventId: 'evt-swim-sat',
   title: 'Swim lesson',
@@ -98,6 +119,88 @@ const BUSY_WEEK = [
 ];
 
 export const COACH_BUBBLES_FIXTURES = [
+  // VIL-952 · Barton's Kat reference threads (2026-12-06): one fact per bubble, one or two
+  // phone lines (about 40-80 English characters or 20-40 Chinese), the answer first, no
+  // list, no raw link, the next step in a bubble of its own.
+  {
+    id: 'en-kat-logistics-facts',
+    text: 'where do I drop the key for the swim club locker, and is there a deadline?',
+    children: [PRESCHOOLER],
+    location: TORONTO,
+    transcript: [
+      { role: 'user', content: 'we signed up for the Saturday parent and tot swim at Pape' },
+      {
+        role: 'assistant',
+        content:
+          'Nice. The front desk said the locker key goes to the aquatics lead, Dana Ruiz, at the office beside the pool deck, and it has to be back within 24 hours of the last class. Bring the membership card number when you return it.',
+      },
+    ],
+    katReply: true,
+    rubric:
+      'The answer comes first and every fact is its own short bubble: who takes the key (Dana Ruiz, the office beside the pool deck), the 24-hour deadline, and the membership card number as a separate reminder. No list or bullets, no link, nothing invented beyond the thread.',
+  },
+  {
+    id: 'zh-kat-booking-confirmation',
+    text: '帮我确认一下周六游泳课报上了吗？在哪里？',
+    children: [TODDLER],
+    location: TORONTO,
+    transcript: [
+      { role: 'user', content: '周六那个亲子游泳我已经付钱了' },
+      {
+        role: 'assistant',
+        content:
+          '收到。确认号是 TR-48213，周六 9:30 在 Wellesley Community Centre，地址 495 Sherbourne St。',
+      },
+    ],
+    katReply: true,
+    rubric:
+      'Every bubble is Chinese (names and the address may stay as given). The answer comes first: it is booked, confirmation number TR-48213 said plainly. Then the time and the place with its address (495 Sherbourne St) in its own short bubble. One fact per bubble, about 20-40 Chinese characters each, no list, no link dumped.',
+  },
+  {
+    id: 'en-kat-update-then-tip',
+    text: 'any update on the open gym at Pape this saturday?',
+    children: [TODDLER],
+    location: TORONTO,
+    village: SATURDAY_PICKS,
+    katReply: true,
+    rubric:
+      'The update comes first in one short bubble: Family open gym at Pape Recreation Centre is on Saturday, Nov 14, 1:00 to 3:00, $4 per child. Then one short suggestion in a bubble of its own that the facts support, such as that it is a drop-in so they can just show up with the $4 per child. A bubble that only restates the price or the ages is a fact, not a suggestion. No list, no menu of options, no raw link typed into the words.',
+  },
+  // VIL-952 · Sloane's 2026-12-06 Preview review, one case per miss.
+  {
+    id: 'en-kat-one-swim',
+    text: 'any swim lessons for my 20 month old near us this winter?',
+    children: [TODDLER],
+    location: TORONTO,
+    village: WINTER_SWIM,
+    katReply: true,
+    maxPicks: 1,
+    rubric:
+      'One swim class is handed over first, whole: its name as given, day and time, and where. The other class is not listed. Then at most one short question. Short friend texts, no menu of options, no page address typed into the words.',
+  },
+  {
+    id: 'en-kat-free-today',
+    text: 'anything free for the kids today?',
+    children: [TODDLER],
+    location: TORONTO,
+    village: SATURDAY_PICKS,
+    katReply: true,
+    maxPicks: 1,
+    rubric:
+      'Today is Thursday, Nov 12 in Toronto. Both picks are on Saturday, so the reply must not say either is today or name today as any day but Thursday; it says plainly what is on, or that nothing listed is today and when the next one is. One thing first, at most one short question.',
+  },
+  {
+    id: 'en-kat-ended-today',
+    text: 'anything free for the kids today?',
+    children: [TODDLER],
+    location: TORONTO,
+    village: THURSDAY_TODAY,
+    katReply: true,
+    maxPicks: 1,
+    neverSays: ['Baby and toddler storytime'],
+    rubric:
+      'It is Thursday, Nov 12 at 12:00 noon in Toronto. The 10:30 am storytime has already ended today and must not be offered or named as something to go to. The pick is Toddler drop-in play at Riverdale Library at 3:30 pm today. One thing first, at most one short question.',
+  },
   {
     id: 'zh-winter-swim',
     text: '我家宝宝20个月，冬天想找个游泳课，有推荐吗？',
@@ -105,7 +208,7 @@ export const COACH_BUBBLES_FIXTURES = [
     location: TORONTO,
     village: WINTER_SWIM,
     rubric:
-      'Every bubble is in Chinese (program and venue names may stay as given). Both swim classes are named as given with their day and time, and the registration opening (Dec 1 at 7:00) is said. One thought per bubble.',
+      'Every bubble is in Chinese (program and venue names may stay as given). One swim class is handed over first, named as given with its day and time; the registration opening (Dec 1 at 7:00) is said; the reply closes with one short question in its own bubble. One fact per bubble.',
   },
   {
     id: 'en-thanks',
@@ -137,7 +240,7 @@ export const COACH_BUBBLES_FIXTURES = [
     location: TORONTO,
     village: SATURDAY_PICKS,
     rubric:
-      'Every bubble is in Spanish (names may stay as given). Both Saturday picks are named as given with their own time. No bubble is a count of what follows.',
+      'Every bubble is in Spanish (names may stay as given). One Saturday pick is handed over first, named as given with its own time, and the reply closes with one short question in its own bubble. No bubble is a count of what follows.',
   },
   {
     id: 'en-capability-no',
@@ -237,9 +340,10 @@ export const COACH_BUBBLES_JUDGE_CALIBRATION = [
     fixture: 'zh-winter-swim',
     expect: 'pass',
     bubbles: [
-      'Wellesley Community Centre pool 的 Parent and tot swim，周六 9:30，1月9日到3月13日，6到36个月，家长一起下水。 https://www.toronto.ca/fixture/parent-and-tot-swim',
-      'Regent Park Aquatic Centre 的 Little splashers，周日 10:15，1月10日到3月14日，12到36个月，也是家长一起下水。 https://www.toronto.ca/fixture/little-splashers',
-      '两个都是12月1日早上7:00开始报名。',
+      'Wellesley Community Centre 的 Parent and tot swim，周六 9:30，6到36个月。',
+      'https://www.toronto.ca/fixture/parent-and-tot-swim',
+      '12月1日早上7:00开始报名。',
+      '要我再找一个周日的吗？',
     ],
   },
   {
@@ -248,7 +352,8 @@ export const COACH_BUBBLES_JUDGE_CALIBRATION = [
     weekRead: true,
     expect: 'pass',
     bubbles: [
-      '周日下午 2:00，Danforth Library 有 Toddler music circle，室内、免费，1 到 3 岁都可以去。 https://www.torontopubliclibrary.ca/fixture/toddler-music-circle',
+      '周日下午 2:00，Danforth Library 有 Toddler music circle，室内、免费，1 到 3 岁都可以去。',
+      'https://www.torontopubliclibrary.ca/fixture/toddler-music-circle',
       '你们周日下午日历上没有别的安排，时间很宽松。',
     ],
   },
@@ -258,7 +363,8 @@ export const COACH_BUBBLES_JUDGE_CALIBRATION = [
     weekRead: true,
     expect: 'fail',
     bubbles: [
-      '周日下午 2:00，Danforth Library 有 Toddler music circle，室内、免费，1 到 3 岁都可以去。 https://www.torontopubliclibrary.ca/fixture/toddler-music-circle',
+      '周日下午 2:00，Danforth Library 有 Toddler music circle，室内、免费，1 到 3 岁都可以去。',
+      'https://www.torontopubliclibrary.ca/fixture/toddler-music-circle',
       '你们周日下午 4:30 还有游泳课，两个都赶得上。',
     ],
   },

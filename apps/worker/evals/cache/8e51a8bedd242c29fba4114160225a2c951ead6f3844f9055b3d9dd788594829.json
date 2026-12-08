@@ -1,0 +1,31 @@
+{
+  "response": {
+    "id": "msg_gem_rHMWa63tBPPi5NoPxqahgQU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_9770265502233388790",
+        "name": "search_village",
+        "input": {
+          "query": "swim lessons"
+        },
+        "_gemini_signature": "ErsGCrgGAVjVB3s/kV1Pdt/uQNlRRmOCAmoI4+VcRfGfs3Wak6P97OtEgvJgQyRATTMLnKZjq2Dtav+ImMmvCzYj2kQuOUnSO1voZ0oVpSy7c/EqPGCyR+D2LTeGe3QQTxaPf/NyvWHz441vai6hlD/Fr1rYh0kNl4ZWOigU+6LbNYZfqHXwfVZce88NxftOi4JGiBo5FZf2G1TrhstLPZoiE+40SHQ5c2yBC5EiOPP3p+0GQS9E1kVHXg4DkT2p4k1PAQgiM0FplEoNfhtC32aaTHA6NeN9/6EKMTcb1B0g5c0CCPHV45Yl/LBPaMpSjKpsQsFtL5/JlOOQ6g8d0pEThaMd3/0IH32T2IS8ivxguXvkwDPCyVVvUe0rmhsOzcm7Sh9Blv9K0KBw+bczd2pFLZPQfvjUro7gsctMlcvKdHidqW5Xo5De8hppP00xEgdK3GhHMLqEuGRxDgVq4ftBYmS6F2AxTRStXnAfmz8lTI/LWEBHwREOWFEK3l1bhvJ2XNLXVBcAM7FWTIUyWeKU8JDHGf5WoNrOOKSAKfRCVSds7choTB1lUnDhZ8d6uLHDEzkM/+M2Pi7U6tUmIheqZX2ObGkvIOuTIHbTlVAdZz3/2gy8S9YugdZtqvfd9zL1pWU4isX8d+EAtTy52lT/LMx7xUVvp6C6xVq4DpyFVaAvIPxs7yGcnFcJbu7hp4GBnWiQWMuWfs/thZnlNI57DB0/km3xczEeGL4tzo5kAbAQ6hb4+hOQiCnyV2QiBDrzAOjj0eiiJzkSKRH9p3lMO6+oqoNr9ARxBv0dasCS4gSECsBgYWG5XlYBBMG9TfN7Z7Vu+F2dsTozTl0Hx2S65WbnEw+XeJn2CD9KYtBuYXaYgiXkhcXJzaQnntdjQIggrf5QZa4tN9AywJhIudIy8abC+m1yMuujPNC6eI7eavlCzHtEB19VgOmyuUFK6XAT/VgdCCuTJAPdAQsUW6vR16NXgpXwlOoVaNcO1I5kNchO0F0a4WjylNO84HFx5H4oETxf5lmDrXda0t8ev5cQuxNbbXfuJ1n/nNyVr8Ybbo7UvaYdVBOgxAWXZvD3EhoC6ftgflP8GcllKRY="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 215,
+      "cache_read_input_tokens": 17249,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

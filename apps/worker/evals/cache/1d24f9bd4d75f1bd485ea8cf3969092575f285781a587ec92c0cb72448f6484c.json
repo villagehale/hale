@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_FfQXa8yVKc25xdIPo9WrqQ0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "City Lights Saturday evening is in Honolulu Saturday Dec 5 at 6pm, for all ages. [link-f2bc1f]\n\nWant another option for this weekend?",
+        "citations": null
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2062,
+      "output_tokens": 578,
+      "cache_read_input_tokens": 17339,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 4705,
+  "firstParagraphMs": 4628
+}

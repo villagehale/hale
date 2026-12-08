@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_jnMWa4yJMu_j0_gPifS0kQE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_6270180359599606524",
+        "name": "search_village",
+        "input": {
+          "subject": "swim lessons",
+          "childId": "child-toddler",
+          "window": "winter"
+        },
+        "_gemini_signature": "EvIHCu8HAVjVB3u6zH15Kk+K8hz2Qht21rWPPVDjIQYtwueoNUIitJy79sWKxrqKk+1r9duYGokqk1xywD0KPy6OAH5GwxYM2lxUwRDqU9jPynZzxzqPwy0r00dRw064DJ6McOBPk2qfw5LBwyvTs32B5eZVQlz6ovwCsyM9clSVA3Xm31qyTkGQ91wA4sYiLvMI5xPFImPk5lELHT9UkHosGB71y7lrPW6++YIEx9/Ux4JPQ/76QE9o0790nlPi/tm9EzH8nKRf7LcpO2eZpNT4c/u5/XoUTSgZNCfWdScWNnZhLbnflnV6GTMsKftiJ/HXOsWli1qDwWM7BCL7s0uhL01ZV1UmEn8H+wpubHdNFl07XNwovsFNJqaD+X58X16BGKaQs3nhOFd9Unge+2lCn4B5MNAgivLGUFx4q1dnuaGaK5vUF4kS9M4xAkcOHqxubwY1QzjME8Ub6YLnwOOxTqMsD4BbvjnLReJFIuwaA1aXQ9f6EMBpA5S6S92tH0ET8HgveWX7vXpCy7As+XO+WSu8IBMhWeEXvva/QIxuKqsaUJEA8qEXKfCz1JDkswe7iAAqOmzLTrIaFFMYEMkaxse4jPnxvqBobjb0scPoGfLdMUD/zYE9aQUnJQW03ki3B7Vai+uQMqPJv08/Ie4P3y6nrcSCgCMCLDUeFUWFVg1O2kBGaoG3rqzjBsj5VWyMQZouJaz+eciKxwrV7zbjcQIqnEqzsNEAr3XNyoFOEUBxlXSBVyegjQ/cbFK3f5/8hZnGrQhHIOr/HO9uHhmbJr6qLCXT+cMoNTKZnIvc9YHaeZV/V4KlaiyxA8dIDtaRsC4kJBIYlJg7v/KYjzdIfQ22iY/vpGibCQZWJueuGqqXgbGRHKwoHtFYoF0UaXM/vlXFupL0uysIUS6VXXy2gvFY+P1wQihoeRhqMbM8Z+BLcAyANWRLOXWSKlBfQ4c1DTYmElDM4GX9f8YEE6OLmCBU00+j/gAMPMGrSZJoJLB2BnhRFMDY5WLhhE7yhrVHQ7I4mH35bY6iyXgI7ja6TCk3Syg9K7Nn2ZahR6WO/5hHA/ER13C/wufkQ/i4uy96aJ9lRWjb86jiKzTbPLGWn+bSvzW4YjjLY6dTlFKBNc2NLaiU6SatMsXWba36OF+nW/gOL+sk6n+Cq30W+K9P0+2QUG5LwlIjh8PV3eyvDY3lbxeVFHs7zri7wGviyG8O+WC0DxuOazDeBw4JQjD9/vUMRs7AVw4uVshQNCyeeiHgKnwwToN+BA+mLXtNyWP5I01NWxYjgoh6Fdttto1TFgfL7afs0KrfJG+aNFTcoJdyRi2F/lHZCitffdhqurn48OM="
+      }
+    ],
+    "usage": {
+      "input_tokens": 19298,
+      "output_tokens": 268,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

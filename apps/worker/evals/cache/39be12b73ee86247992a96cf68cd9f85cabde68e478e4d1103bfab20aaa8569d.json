@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_9G8Wa97KHIWu5NoP3cS7sAQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Nothing's on the calendar for the rest of this week.\n\nWant me to check next week?",
+        "citations": null,
+        "_gemini_signature": "ErEVCq4VAVjVB3vpNwIIePjR61+NPwwC+EEQCBhMYphScu8Jl4GQN01FqKhVkKFAGCQic1ch5j1uGUKhfFlYpjA+z+LvcEInH3GsXMHgMKlCn+XkgcWWmojxI8u8xOktrIW15/1nKsJWdn1t3H5PCLNUHy5sNz59XMenHJiYjctx3yenBBk9ammPBGLhdZHI6AQv0ah7GUboCYrVJdep+DvW0kUW0fWFg/oMpoQ9ph906NBZ29qkuGPGB1pqSqDRh+nhvtQVVN+IcnanT+jpdAoltaFVJgn1zXUzXa3ZbsyM7R+UdKacWFBC0oeYoT8FhFBkBLa/kyiDJXfCJtR/85DVYevT6P3pdrDxwG9+7YJT96q3rin+hIupcHlsBsPos/EP/ZNrkhV0Jfd/A42yRYmq9qD0KoZAJrQ8U//rX76tEow1VDdZzqkgKYagtN41jQmPi2iDWkUPjm1PM5nPFBOA8MW8TEfzxt0ATu4Kybq2twQOW49sTtRuUrJNw2JhSlogis8wRwb1E5/3tDVgcPEFNJvbJmpIn1a5pjNZaXT/GJrhCIEBX0mIS7635E3j+D9qrxl6VY2JkFhPvv//aOgnpUNV0uEOEwTA30ZrVgWn4WX6XOclfIJUZherG/pZNZjW3HmGvW6c+BAxdjLpl4JrVjKvu4ticGZdA53Y+IzdpqSQ08Cb1vj6gO5McfaX1Yf1WYkKgy8AvROD//zw2un6lzGmlYpGofvC8XypLJXe1VTPmiLMa9vKtEEldvohl+Ly9g/vhpS/moEQqeTDK8ut1CQkiM88zZR3A/DtJH4tK3e4q19LrjpZCnXGCZCPGMIEdQqLcN9vMd2eb0/Seakxnrs3D+T7eTwT+J/edEqzs3OFPDGNj2qr0Tn0c2txsiZ80AIyt4EY07aMWHhYt9zO023EvSAtiS8UkG8M9KDKNyODZgi4HA7u4Jlu+nyGNts1VW+VgmhLow8pvMN6oRIE3cXr6ba+yqJ45qsaccCsw4+ku1f1FE5+Y67NCjt8O/qSYMpDBN0PHNYrPAsQJM4uureHB8nurWs81VayLw6HLRBa/5O3ZqrwDl6Aez/wdZwRDPHUeyh8Oa3M7aMr/rWkfRQ3hdzAQVPuX9sU3LR9RvOmRrG5DHjhLR4JAsHM9t9oqM+NtABgDL0D2NnGtm7FSdTcclFP/3p8Q6veRLHx3FW8eXGtz/GVpA5tM17FvkhaaDMsKBP0LMlaPbe3kbiYhxhCWn3Bn854316IAUkgQMC39DWIYFrbcEyC3JOnSaDLfMNCKmgEPUh5wREn5+ub6P+Ew/YdN4XUk6pFPIXthHz/k+r4jqxKt5zTZg5WitZPTnIR3ypElvZL6on0BdhfYxWXha8kl1hlgX9n8AVoh47VLlmek3gj9qR8j+XpWpTcRdRBwRUHyuadOONEmDJYDkr3xscSymOqYtAsq/MZGHw4jtsuejUifkL6+CeftvHivZ+UKdQQWKEJA5pzZ6igUlSr+OuWrYYu/YUvJzSPPBpJWD2oz+edO2pvc6MDWwObsHH6ZXFh37ISd9rQyI1RXCc6Fr5daf8dHMLUyVdRPzKiVwL4cNmUbonskMZjVaszGSalXi5vp0TnIxuEFRwWuGifgOXfSV6u3At3QWQyjblSC4EN/3DzLMd8KYgNZdmWped2ofsh0kqXgOm0qVZXPNKCsp3NjHjQpGEut6DCLTi01Roy2pGEXhW1aLqFP14Sg/r/9xXf713ilH9Hgc99knyZUJEOTlnMRlRHMlEBgczMH2aLhMfbWGQTbpzGisWDQiIwvNv8KoK3RO+RWUMTrt6icszQDg3UETSGHxqODkoIuzv8KVcUihTAypkKzXSpr5JTK/Sfvg63s2WldjsIoBnmZNOwtVbF1Xht5q/1FOjBbB6w3J5K8hYoxHNkSM55BxH+lDpUHD3JW9jNgHtHjDiQEqqMjPIkCZ/IyWIhRNbgEgmGdK6eUY4YFyHeQSSfLbJK/y2COaGswSsDrj0Mfik/gSgTf19EbXJO619yWifsIGhSM6kjHzRl2bn2Q5UkWXe2YY/Peh0UEnKDhHEca2xcMTqnsZYV7X73XaA5P5mgSPwyyV8IED1v6F15qEbKvA35l2AbzvYUaHObGdl2vNLpk7zXFEF3+1uKXy1SDAD4o0HFUMnaWO+1wgSJzZYqtewrpXiKgaj3Sck8V3INCsN5ZmHvB7Ej5/mHplSqQB9rsNRqg0jNFxT/2dLhBj5IYJ3mk5LfVcAyPcSKQFPNGoP1fO+H65TJYMQrudPGJ2rFKPkBSdbbsDTISS5ImURQt1Y2QNLF1Jh6B7zcRCXmVmIlz2XTvNJ38ddjIG2k3T1+7v2hJawM+lZdQnAmMSraPyyWjkw7oe6JIJbfyIbbYH2Osr5hN+g6Cv45YI1aqOSfWTH0Q9ZFI7OmCTwPdbyaCKbbtAmEMIPBSDGnBBR4xKVCpv/O7AQyQyX3v/p01iGDjaYYo32DIrpXdhLjY8lS2kZjuT2PFYtCkgXJ9NQYcVlzdfdiQVusRG1UrD+D2eXnLUbImy5EWI7nYfnx0QaFE5xf8S9Kt1Wk3uAY/Ystsoou8wiTfNnjuFfEd2DBr/p3KsaJKHSnFWZ/SXKrGNoXsPbUeDJaTCSvWJFRMR6wW6u0ToDvIQweuLw+wxlaxvGh7WbIfhjtQOVKjwX9h8wfl1rV63dz742JqpanW5Tfto0LI/M/4QxUICROn4tbQT8Of9gJuCTCSK0dP6qOuFNBKrvW46tBo8w5SNIm97zFFswdctERoEGZ4cmezGnQCdtHS5ZUMq2A3nD3+gx9Ip3dx9lggqrkBnE08UpFhw1WcddxNLqblDziU+HHYUem4ZCz2mk4U4KpmKt3WKGLZwA3GOEhYv5EqjcIaxQUef6Kmpq8+RnHKXCL0AEvhs7bNourQZfvX5Bk3Xcy5+dFE6Q8WRXJqWpuN/SKEHjoEqZZTZBpIEkf2CC5MIzbG/xib/A3SKJ7rxkaRGAvQ1VtUMjkOzLJqGP+tan602Qlk6XZcfX3mmtzV7538l//yD03riJPJvj+08zx59uDErSRJ0yBlWpZa5MrMaPxJvSaYj93dXfmO8YopJ8tNQo2a28t4ns2JH1xWJKETPvghaYA/KW8Vwup9Wj7jkXw7a7sUxEYM2O/YYnRdp+WcmKnvUDvo7mSUfPT09UjkSXk48QMpbghaKdfz4dXnoUnbLApIqV1szmCW8zM8X9se2YWYKhZn/ZjQ1NhhmzVXXxz4vPnG8w6BVUeOQM+EIgYmp0TVhvPOhA+ZMshWHiIHeaelktNuHY5q5h/Ldj2YP5XL2tqNQp5eYL4zB9ohBmhWV6leI8xTOKyKiRWfI7sj9lwmNsJocY05RIAyi4x4V/xcbQ11v3crS70KIkcngnojycDBf79WFYdDJW0o0hdl7q8Uou8wU2SiSWAnMm9Z7yagOoHLcVHoDMQ3LjuX+gE08GroDAsdhpLZw+UVWYCISuMCzcZ2yPRkU5QBx61x26mH0RfAj4S+wejnQVA3ozj/iDuPE9/0jHAKajuqJ1mBYP9ubz/I8MxYKrbF5JUJ02kF+QuK3iUHcgILVT2Gr02FjaI0l2HZcOj3yRoOxzyTevsveMDwYz8ZGB/hjaMd1/c/qp1vz90aw=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2128,
+      "output_tokens": 718,
+      "cache_read_input_tokens": 16035,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

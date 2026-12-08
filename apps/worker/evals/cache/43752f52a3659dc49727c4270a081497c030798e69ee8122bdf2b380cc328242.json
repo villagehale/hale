@@ -1,33 +1,29 @@
 {
   "response": {
-    "id": "msg_011CheAaYw49VYdjg5vbp9g4",
+    "id": "msg_gem_M_UXa6vMB_Sbo_UPstTO6Qs",
     "type": "message",
     "role": "assistant",
-    "model": "claude-haiku-5-5",
+    "model": "gemini-4-hydrogen",
     "stop_reason": "end_turn",
     "stop_sequence": null,
     "content": [
       {
         "type": "text",
-        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"asks what activities are on nearby this weekend, which is finding something for the family to do\",\"language\":\"en\",\"language_request\":null}"
+        "text": "{\"lane\": \"in_domain\", \"category\": \"none\", \"reason\": \"asking for local weekend activities\", \"language\": \"en\", \"language_request\": null}",
+        "citations": null,
+        "_gemini_signature": "EuwECukEAVjVB3tL+UPMvWtXxbti6MwxDJn2FVeF8erqfdgFR732KIxiaIsNUjHUS7YliKTkSxIGs85QZ94s7X9m1RS/BkLZx5b28dg4BHUc97STQaLad5fv9ty6+GkLiSPQkQM2koLUiWEbNNDsQJdobgQ5A7OkhPjYuaXib73ConzuwrnjwEtGSLHc3Y8jCWSFQbEi2wbujABc91lvy7AX7gum5N1YXFukyyDFPnJvviG6azdWS0KSfAFofH68NLAp+j49fjH4yc7WUF4L90vvRu8TPP+wU+7AblOKwBu724faXYvl49/k+aMbNDLHIi/49X37N7I1/PdVZVDe80Aj97RRfUc8dqn71yo3xeBlB6D2SgrZOnAiePnUuXsKYVC7Z9qpfrSuve/AcWxBEImxc4beVaUmZgvzLh1p+vOmyhIB+0wxIRtgHATDxSR2yxxLKDY03W2ltv1mLC38K1nI5eCHFeS9U0id2HyUOTGThnTG5vR09ekcbZ5D/UJm3jPof+Nm7GNbFgMMP09pxxGLAlHQT9E1zbJlgQt/gi1t7Z4COv1RfkwlyS8m+FB1kyXsThU10tXiEWfo3sF79YSwuHajbVjMAxo0iODwp7TNG3L3VFklTqH60i8UwAepGlgMQAw0ve4QSB3q2QIAd/IGVv1JGxHt+NHxjZ9CbEM+aiNof8PfDhccVj7HtEi+eHUfqK54kG3KjzBcv4rnFjn4ZqWK74TV/OjjD7BD1yBgOqMkIH0LfRNNZW6qFO5rX5g9b7mHoZyrSl91S7TWQfWiOLuuCGCTYzAvyhltMH4gMINH09671oiR3sr4sPk="
       }
     ],
     "usage": {
-      "input_tokens": 24,
+      "input_tokens": 2049,
+      "output_tokens": 169,
+      "cache_read_input_tokens": 2111,
       "cache_creation_input_tokens": 0,
-      "cache_read_input_tokens": 5509,
-      "cache_creation": {
-        "ephemeral_5m_input_tokens": 0,
-        "ephemeral_1h_input_tokens": 0
-      },
-      "output_tokens": 59,
-      "output_tokens_details": {
-        "thinking_tokens": 0
-      },
-      "service_tier": "standard",
-      "inference_geo": "global",
-      "speed": "standard"
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
     }
   },
-  "elapsedMs": 1539
+  "elapsedMs": 1774
 }

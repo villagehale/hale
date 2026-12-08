@@ -1,33 +1,29 @@
 {
   "response": {
-    "id": "msg_011Chg45N2U6EsMzecdgyLas",
+    "id": "msg_gem_4_kXa83HGYviytMPjJvX4QI",
     "type": "message",
     "role": "assistant",
-    "model": "claude-haiku-5-5",
+    "model": "gemini-4-hydrogen",
     "stop_reason": "end_turn",
     "stop_sequence": null,
     "content": [
       {
         "type": "text",
-        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"asks what is on for a kids' activity this week, the family schedule\",\"language\":\"en\",\"language_request\":null}"
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"Asking about swim schedule this week\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "EpIDCo8DAVjVB3sjw2X2gwxxe9B+g8YuceydxhwdbwVTj8cKgGCGQM2NZZRomvqipAl/SOShx7FvAKFyQCQZlwF+WyN5rKK/WaiWNKCP9fiT4/S3E0GjL0L60OStvQ83tTmWoR5VfD4hWbyHqxGIy7HBIxrmX2VwE0Zt6G+QjJzrkoIwGP0W26b2UybT15Jc23qkMg9qfWcZxrRqMhYJuJJ/reXc4QrsQw50Lp8Zg/QeQWC64VyRjEmAAMLDrnAnODiZEwhuzFKpggSpSFD5IXwKW7cH7GQkwpZjeZjl7xkczoO7yrpznUExrB7au8jhPoEdML4T4rrxpNQiG5pzMKxbkP5mKU8BHIK3ZSaRdAgb0OutJfAop+o97V1RPDCqleCbW4bsVipHh4v8Bgm/oeO/jkOvmYG0g73Om6mZ7IgCJxC/ZWLfQJ6o3rHltvaWfZ0OwWvisZX/xE3BEPAJyDHysjhlr4MlF8LNmgCMGSx5W+NxGjdEcg9j6BHfO7OLP620TsypIQqXxUF4ynL3S+8aH19p"
       }
     ],
     "usage": {
-      "input_tokens": 22,
+      "input_tokens": 2049,
+      "output_tokens": 132,
+      "cache_read_input_tokens": 2112,
       "cache_creation_input_tokens": 0,
-      "cache_read_input_tokens": 5509,
-      "cache_creation": {
-        "ephemeral_5m_input_tokens": 0,
-        "ephemeral_1h_input_tokens": 0
-      },
-      "output_tokens": 54,
-      "output_tokens_details": {
-        "thinking_tokens": 0
-      },
-      "service_tier": "standard",
-      "inference_geo": "global",
-      "speed": "standard"
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
     }
   },
-  "elapsedMs": 1170
+  "elapsedMs": 2119
 }

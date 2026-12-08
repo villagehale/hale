@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply directly answers the question with the event and location, but simplifies the time to 'at 5pm' instead of the full '5 to 7pm' window specified in the calendar and rubric.",
+    "score": 4
+  }
+}

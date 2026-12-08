@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_9G4Wa8Ra4oLWyA-elKuICA",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Nothing free is on for today.\n\nThe next free one is Story time and songs at Riverdale Library, Sat, Nov 14 at 10:30, for ages 2 to 5. [link-46ae38]\n\nWant me to keep an eye out for something free today for your 20-month-old?",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2074,
+      "output_tokens": 899,
+      "cache_read_input_tokens": 17605,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

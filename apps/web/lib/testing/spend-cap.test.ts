@@ -79,6 +79,61 @@ describe('spend cap at the call site', () => {
     expect(m.create).not.toHaveBeenCalled();
   });
 
+  it("hands a stream's events on as they arrive and still meters the call", async () => {
+    vi.stubEnv('HALE_MAX_USD', '1');
+    const m = mockClient();
+    const delta = (text: string) => ({
+      type: 'content_block_delta',
+      delta: { type: 'text_delta', text },
+    });
+    m.stream.mockImplementation(
+      () =>
+        ({
+          async *[Symbol.asyncIterator]() {
+            yield delta('Hi ');
+            yield delta('there');
+          },
+          finalMessage: m.finalMessage,
+        }) as never,
+    );
+    const w = capSdkClient(m.client, { rates });
+    const seen: string[] = [];
+    const stream = w.messages.stream(request, {}) as unknown as AsyncIterable<{
+      delta: { text: string };
+    }> & { finalMessage: () => Promise<unknown> };
+    for await (const event of stream) seen.push(event.delta.text);
+    await stream.finalMessage();
+    expect(seen).toEqual(['Hi ', 'there']);
+    expect(m.stream).toHaveBeenCalledTimes(1);
+    expect(readLedger().calls).toBe(1);
+    expect(readLedger().spentUsd).toBeCloseTo(0.003, 9);
+  });
+
+  it('a stream that fails throws on the read and the cap records nothing spent', async () => {
+    vi.stubEnv('HALE_MAX_USD', '1');
+    const m = mockClient();
+    m.stream.mockImplementation(
+      () =>
+        ({
+          [Symbol.asyncIterator]: () => ({
+            next: async () => {
+              throw new Error('boom');
+            },
+          }),
+          finalMessage: m.finalMessage,
+        }) as never,
+    );
+    const w = capSdkClient(m.client, { rates });
+    const stream = w.messages.stream(request, {}) as unknown as AsyncIterable<unknown>;
+    await expect(
+      (async () => {
+        for await (const _ of stream) {
+          // drained
+        }
+      })(),
+    ).rejects.toThrow('boom');
+  });
+
   it('passes request options through and turns SDK retries off for create and stream', async () => {
     vi.stubEnv('HALE_MAX_USD', '1');
     const m = mockClient();

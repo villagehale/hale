@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_lG8Wa8PPL-S0ytMPv4m_iQ0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Story time and songs en Riverdale Library, sábado a las 10:30, gratis. [link-46ae38]\n\n¿Quieres ver otra opción para el sábado?",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2105,
+      "output_tokens": 753,
+      "cache_read_input_tokens": 16417,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_IXIWa-bXNIago_UPzf6VmQ8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_12850960109351362605",
+        "name": "search_village",
+        "input": {},
+        "_gemini_signature": "EoYJCoMJAVjVB3vnQFdf0SKgxp1AKF/cqhWyAj3wrFvl9Nh7OspnEEtSpqwVhHAVRhKMGqlE4s/m6fnjQZnyGrybm+L3Iw2WH7NNCRM8vKh7uwrRnah1u/36K/9cpK8ofEE0FURVUK6R/snaZhSnFiyYYlB0GTXhtBWEkfQsrTYBIqgAqOsHheo4SDOUZvIiWoAAbJmqrlOguW0GvB0H1UMIXaOA0rKZEmVCbuYbgIw7lGdM/cdTsygpGdCv3c0CCvJM5x33RoPbttStSo8R76lXMXfYE0c1ZlUhdx59BGOpv3zZjnuAig/XyQg6yinjJBpcAylQEGtiRNSYzR6gP9wJ912ZztU8clXpCvbXX2ccFTGe3Pe1XQpK8HkgnYTFWfMRX/cgNtBgf3WV8zYPu46rR1g4XzZ4EKX1ir5zMN44v/aK3IjuEVtpspLxavYXoiDdSI3uDGE1L+AKqc6rui+DObwOZeWqtzp/C4FfGxi4vFn3BgM9jA8Yf+377WsagueNpVO3rQkoD8cF7P2G72bAZMDtjliYvqfZmnbbNIsobUl6khcVdHoUqIf7P8OD91o/GVCxhLpP2/L0C01H6NGKSSc1HSpzeRbvM0qIjVaMl5sf4inXg8NN0mCz5Zb46XrWU7Q3AbKy1x1NrX2FTS6xgVEQC7rSetWTzWiKs8KXpbp/0u2236DxurajtXVbQ4oa1GvopNGyoeX8RS9kVGNNSkBTQPphb0tPThHhQvhEENVdTqMYE5xgLTzMI+WknhvxmcG6fY707ABbv/g5Af3M5imr46qg4BFmFoWcGp6/vyAvxmEIR3UTZEu6HBJkX7blRf/FyUc8uRwXwwJHRiQ2g+1CZasWfwX+cAM95/w37OQMuqFm0Gw6Ub0tktLv2KzV0BeDO49upjD7/aDof6ifnFARaiBEo7KV44ZdFZ4pphH7qxIHHV8N7MUYiJbU9/woIiNnDc2x9XOBcJfr48Ga2Dbg0jGz90PKpSYn88rBIzE2M3OYlEKGoFbr+IqTx0hPnAozGk2o6LEWcLFM5xQ1JT2neLSUCGV98YQHnvFWij2JzYiE3kb3mBDHMJpihaWLSVjlHU/Ezx/wdzc8D/+GLpCNghC+I49YaUbYWg289GthYIE4EgFJ1ZPG4Wk6oFS6TW5qwVcUBTONJ9FwwqZdYrtqhwWTLNd4gRiLgKMHQo41T9M3Yvr3blPlby9uPCuZVbaZ0ZjkEgyauwD4wYXOHBM1nppx6cL8Z1zaENtCMiEojMvmqkaz1NefqW57lUdjzCMC37jrWI/elKwTRYEYh8G5A0f3dG5uqjp2dVkATQEBVfUbJFWUtew7EWNCqteqm+upwbdlj/ueO/1EqJoEC32+qCQgCZZ3vk16bm1G6KwXlGndcSLWCcXbatQfxu8D02e9LF6tRxLL0ekvVdHRKpsjcxfdwrPMP43/PHyF7Ob3wRoNwnSPY2oaeWf+Q0vNpUU/U9rvLWqQSOcz880O/DYsPiDaqSx1HvH8SyKdrIIOohItJ6O3ISBHiEnmJ43vax6r4q6w"
+      },
+      {
+        "type": "tool_use",
+        "id": "call_12850960109351363004",
+        "name": "lookup_week",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 324,
+      "cache_read_input_tokens": 16018,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

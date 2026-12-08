@@ -85,6 +85,21 @@ export interface RunAgentArgs {
    */
   signal?: AbortSignal;
   /**
+   * VIL-952 · the first bubble early. Set, every step STREAMS and `onText` hears that
+   * step's text so far, so a caller can send a finished first paragraph before the step
+   * ends. `onAnswer` hears the text when the step's text IS the answer (no tool call,
+   * or a registers-only tool), including a one-paragraph reply that never wrote a blank
+   * line. `onReset` fires whenever the streamed text stops being the answer: the step
+   * turned out to call tools, it is re-asked (garbled or cut), or a cut re-ask speaks
+   * instead. Everything else is `runAgent` as it is: the same requests (a stream body is
+   * the create body), the same re-asks, the same result. Omitted, nothing streams.
+   */
+  answerStream?: {
+    onText: (textSoFar: string) => void;
+    onReset: () => void;
+    onAnswer?: (text: string) => void;
+  };
+  /**
    * Ship `strict: true` with every tool whose schema compiles to a grammar. Default TRUE
    * — the saving it buys (#415) is real and every caller but one wants it.
    *
@@ -712,6 +727,30 @@ export async function runAgent(args: RunAgentArgs): Promise<RunAgentResult> {
       : args.client.messages.create(body);
     return sent as Promise<Anthropic.Message>;
   };
+  // VIL-952: the same body, streamed, when the caller wants the answer's text as it comes.
+  let streamedThisStep = false;
+  const streamMessage = async (
+    body: Anthropic.MessageCreateParamsNonStreaming,
+    hooks: NonNullable<RunAgentArgs['answerStream']>,
+  ): Promise<Anthropic.Message> => {
+    if (args.signal?.aborted) {
+      const abort = new Error('turn_aborted');
+      abort.name = 'AbortError';
+      throw abort;
+    }
+    const stream = args.signal
+      ? args.client.messages.stream(body, { signal: args.signal })
+      : args.client.messages.stream(body);
+    let text = '';
+    for await (const event of stream) {
+      if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
+        streamedThisStep = true;
+        text += event.delta.text;
+        hooks.onText(text);
+      }
+    }
+    return stream.finalMessage();
+  };
   const meter = (usage: Anthropic.Usage) => {
     promptTokens += usage.input_tokens + (usage.cache_creation_input_tokens ?? 0);
     completionTokens += usage.output_tokens;
@@ -731,17 +770,23 @@ export async function runAgent(args: RunAgentArgs): Promise<RunAgentResult> {
 
   while (steps < args.maxSteps) {
     steps += 1;
-    const send = () =>
-      createMessage({
-        ...lane,
-        max_tokens: maxTokens,
-        system,
-        ...(tools.wire().length > 0 && { tools: tools.wire() }),
-        messages: withHistoryBreakpoint(messages),
-      });
+    const body = (): Anthropic.MessageCreateParamsNonStreaming => ({
+      ...lane,
+      max_tokens: maxTokens,
+      system,
+      ...(tools.wire().length > 0 && { tools: tools.wire() }),
+      messages: withHistoryBreakpoint(messages),
+    });
+    const answerStream = args.answerStream;
+    const send = () => {
+      streamedThisStep = false;
+      return answerStream ? streamMessage(body(), answerStream) : createMessage(body());
+    };
+    // A step that already streamed text is never sent again here (the caller may have
+    // sent a bubble of it); the grammar refusal comes before any token anyway.
     const step = () =>
       send().catch((error: unknown) => {
-        if (!tools.loosen(error, steps)) throw error;
+        if (streamedThisStep || !tools.loosen(error, steps)) throw error;
         return send();
       });
     let response = await step();
@@ -753,6 +798,7 @@ export async function runAgent(args: RunAgentArgs): Promise<RunAgentResult> {
     // (linq/transport.ts) refuses it, so nothing reaches a parent and nothing stands in.
     if (!garbledReasked && answersGarbled(response)) {
       garbledReasked = true;
+      args.answerStream?.onReset();
       console.warn(
         JSON.stringify({ event: 'agent_reask_garbled', task: args.skill.meta.task, step: steps }),
       );
@@ -799,6 +845,7 @@ export async function runAgent(args: RunAgentArgs): Promise<RunAgentResult> {
     // already on the thread — that is accepted under thinking-off, so the history
     // needs no stripping.
     if (isTruncatedBeforeSpeaking(response, toolByName)) {
+      args.answerStream?.onReset();
       if (reaskLane !== null) {
         truncatedRetries += 1;
         response = await createMessage({
@@ -814,6 +861,7 @@ export async function runAgent(args: RunAgentArgs): Promise<RunAgentResult> {
         // — including a hallucinated tool call — is ignored: tools were not offered,
         // so nothing here is dispatched. The parent gets the text, or nothing.
         if (recovered !== null && !isTruncatedBeforeSpeaking(response, toolByName)) {
+          args.answerStream?.onAnswer?.(recovered);
           return {
             answer: recovered,
             steps,
@@ -839,8 +887,10 @@ export async function runAgent(args: RunAgentArgs): Promise<RunAgentResult> {
     );
 
     if (toolUses.length === 0) {
+      const answer = textFrom(response.content);
+      if (answer !== null) args.answerStream?.onAnswer?.(answer);
       return {
-        answer: textFrom(response.content),
+        answer,
         steps,
         hitMaxSteps: false,
         truncatedRetries,
@@ -867,6 +917,7 @@ export async function runAgent(args: RunAgentArgs): Promise<RunAgentResult> {
     // model owes another turn — a run that stopped there would send an answer composed
     // around a promise that was never registered.
     if (said !== null && allOk && toolUses.every((b) => toolByName.get(b.name)?.registersOnly)) {
+      args.answerStream?.onAnswer?.(said);
       return {
         answer: said,
         steps,
@@ -876,6 +927,8 @@ export async function runAgent(args: RunAgentArgs): Promise<RunAgentResult> {
         usage: loopUsage(),
       };
     }
+    // The step called tools and the loop goes on, so its text was not the answer.
+    args.answerStream?.onReset();
   }
 
   return {

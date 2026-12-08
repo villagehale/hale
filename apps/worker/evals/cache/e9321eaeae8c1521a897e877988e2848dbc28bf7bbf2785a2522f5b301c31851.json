@@ -1,0 +1,49 @@
+{
+  "response": {
+    "id": "msg_gem_DPUXa6LbCpmuxdIPl5Li-Ag",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_11259009142320833695",
+        "name": "search_village",
+        "input": {
+          "date": "2026-12-12",
+          "window": "this weekend"
+        },
+        "_gemini_signature": "EqgFCqUFAVjVB3vnPKRW5PxC2j/VFGcmjetqyJDqj5QeVAqoYI/AH/jd/M4KFq4nMcXvDR3pyRDZzcHHWho7th2z+Df4YRmyHral9v6ihP+hldRstmMhFPY6uBl3jy89ogFBRgrmfOGMwm4Nlx+/aETQpI3cd4MiAPRpdj+UEKtN9yg+nNvFB+BhFwCLdJ7yXKQ8vnaXajY1TDq7WlcBf7BYewQxkAQKBFhAxHffalK4ONc29QAGQ9hYixncJVcN/qXE0C1037SAQzk8jUztKPIXhrSPcur+7gY776FmxdUwEgg8mBi4Br2VhPpT8AvmizMrySGEUo04fj7v7tmkEtATYL275HCyHAlI+p2o9hX0DHLGvqflXmYUlSsvvFpKTAoMZZc1wwcdaY2apNR//7cReqTZ75yDX283oqQLYlg6q2RsHR4C2GNy3teSnzdMtOmt45aXf/zeoBkeJpWsIxDfHY9vZJFF7Hu0hmxdpG1Lun2GPn/MugkSKD47DHDXUQ4ZyteamnYjvlxfdPf8bR2f+76hxGerZxbtgY8PTKwhLdKVXIFGY3X0Anl/ct+YyS5/o+e2HYiYDKIK1vzkhyJPghkm1bFhSdNTbdlv++o875NOEP3XmWjtEKtl8SMudwRGHRVEWcuDoef0Xmg/m26thwZtXxEvGhcQKVrOT10r0gUOIuAbahQEnnO1GPTUwql+E7rUBROmCr5VSMM1jAG1V5omJ4CRzPYFl21DRpMhh1JvVYkXuJU9IxIUQs3RZUYS/fTdqdk41x6yJtVORr4jvKGJJsHOJ5es5ByIXaQRK6y53JLnJZzO4gRd6Ow+xNH4lDxntP2KxNY+x17oeWM159Fr1ggXES/e7kmhNWcTPgPRh2slcV3sOM6OY3wXsz4bQ5A+qciDCQI="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_11259009142320835710",
+        "name": "lookup_week",
+        "input": {
+          "dates": [
+            "2026-12-12",
+            "2026-12-13"
+          ]
+        }
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 235,
+      "cache_read_input_tokens": 16921,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 6214
+}

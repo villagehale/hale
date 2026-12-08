@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_Eb0Wa_27A4XHxdIP2IzwiQw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Preschool soccer at the community centre is Saturday Dec 5 at 9:00am, before nap, for Jonah. [link-eed125]\n\nIt's ages 3 to 5, so it leaves Mina out.\n\nWant me to keep an eye out for something Mina can join too?",
+        "citations": null
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2167,
+      "output_tokens": 873,
+      "cache_read_input_tokens": 18515,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 4851,
+  "firstParagraphMs": 4714
+}

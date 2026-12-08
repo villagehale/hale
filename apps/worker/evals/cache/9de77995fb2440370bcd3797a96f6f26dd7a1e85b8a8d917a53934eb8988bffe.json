@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_CW8Wa52cIZniytMP1KSlkQY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Toddler drop-in play is free today at 3:30 pm at Riverdale Library, for ages 1 to 4. [link-377fd4]\n\nWant me to look for another option?",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2219,
+      "output_tokens": 827,
+      "cache_read_input_tokens": 17467,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

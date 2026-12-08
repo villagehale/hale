@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply puts the answer first, is grounded in the tool results for Georgetown (the active home area, not the past trip), matches the weekend timeframe, and uses a friendly tone.",
+    "score": 5
+  }
+}

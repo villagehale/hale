@@ -1,4 +1,4 @@
-import { type RegisteredTool, defineTool } from '@hale/agent';
+import { type RegisteredTool, type ToolHandlerContext, defineTool } from '@hale/agent';
 import type { Database } from '@hale/db';
 import { z } from 'zod';
 import type { ActivityQuery } from '~/lib/channel/activity/deidentify';
@@ -9,6 +9,7 @@ import {
 } from '~/lib/channel/activity/lane';
 import { readFamilyToday } from '~/lib/channel/activity/reader';
 import { linkRef } from '~/lib/channel/coach/activity-links';
+import { EARLY_SEARCH, type EarlySearch } from '~/lib/channel/coach/early-search';
 import { topUpShortRadar } from '~/lib/channel/coach/radar-top-up';
 import type { NamedAreaReader } from '~/lib/channel/named-area';
 import { activityClient } from '~/lib/pipeline/client';
@@ -174,6 +175,23 @@ function liveTopUpQuery(
   return { ...query, subject: registrationTopUpSubject(venue) };
 }
 
+const searchVillageInput = z.object({
+  query: z.string().optional(),
+  window: z.string().optional(),
+  area: optionalArea,
+  // Last on purpose. A strict tool's arguments come out in schema order, so with
+  // `area` after it, a coach that wrote the day first could add only `area`, and put
+  // the day's words ("today") there.
+  date: z.string().optional(),
+});
+type SearchVillageInput = z.infer<typeof searchVillageInput>;
+type SearchVillageRead = {
+  now: Date;
+  found: Awaited<ReturnType<typeof findFamilyActivities>>;
+  picks: ActivityPick[];
+};
+type EarlySearchTool = RegisteredTool & { [EARLY_SEARCH]?: EarlySearch };
+
 export function searchVillageTool(
   database: Database,
   /**
@@ -186,19 +204,11 @@ export function searchVillageTool(
   finder?: ActivityFinder,
   areaReader?: NamedAreaReader,
 ): RegisteredTool {
-  return defineTool({
+  const tool = defineTool({
     name: 'search_village',
     description:
       'Find current local activities from live web sources for THIS family. Keep the public program/operator name in query and the requested month, year or date range in window, including on retries. When the ask is for one day, pass that day as `date` (YYYY-MM-DD, worked out from `localNow`); a full date written in query or window is removed before the search. When the parent names a different town, city, or area, pass that place alone as `area` (no street, no postal code) and the search uses it instead of the family home. Omit `area` to search around home. A trip or calendar city covering `date` or `window` is searched even when `area` is omitted or is home; `place` on the result is where that search ran, and you say it. A place that cannot be searched comes back as `liveRead` `area_unusable`, `area_names_a_person` or `area_unread` with no candidates — home was not searched. Household names, addresses and postal codes must not be included. Unknown times remain unknown. Never answer from saved history.',
-    inputSchema: z.object({
-      query: z.string().optional(),
-      window: z.string().optional(),
-      area: optionalArea,
-      // Last on purpose. A strict tool's arguments come out in schema order, so with
-      // `area` after it, a coach that wrote the day first could add only `area`, and put
-      // the day's words ("today") there.
-      date: z.string().optional(),
-    }),
+    inputSchema: searchVillageInput,
     // Invented values only — examples are compiled into a cached grammar that sits
     // outside the protections message content gets (rule #1). See EXAMPLE_CHILD_ID.
     inputExamples: [{ query: 'swim' }, {}, { query: 'trick or treat', area: 'Kingston' }],
@@ -206,111 +216,123 @@ export function searchVillageTool(
     readOnly: true,
     monetary: false,
     touchesChildContent: false,
-    handler: async (input, ctx) => {
-      const now = new Date();
-      // The finder `findFamilyActivities` calls is the radar read. The same finder
-      // is the one live search VIL-522 may spend afterwards, and only then — a
-      // short radar tops up once, a radar that already has two suitable finds
-      // does not search again. Intake and the nudge keep the single read.
-      const resolved = finder ?? createActivityFinder(activityClient);
-      let searched: ActivityQuery | null = null;
-      const radarRead: ActivityFinder = {
-        async find(query, options) {
-          searched = query;
-          return resolved.find(query, options);
-        },
-      };
-      const found = await findFamilyActivities(database, ctx.familyId, {
-        subject: input.query,
-        window: input.window,
-        date: input.date,
-        area: input.area,
-        areaReader,
-        finder: radarRead,
-        now,
-        today: await readFamilyToday(database, ctx.familyId, now),
-      });
-      const query = searched;
-      const needPage = signupOfferToolEnabled(ctx.familyId);
-      const picks =
-        found.reason === null && query
-          ? (
-              await topUpShortRadar({
-                radar: found.picks,
-                needPage,
-                liveSearch: async () => {
-                  const extra = await resolved.find(liveTopUpQuery(query, found.picks, needPage), {
-                    reads: 'parallel',
-                  });
-                  if (!extra.found) {
-                    console.info(
-                      { reason: extra.reason },
-                      'coach find: live top-up came back empty',
-                    );
-                    return [];
-                  }
-                  return extra.picks;
-                },
-              })
-            ).picks
-          : found.picks;
-      const offerable: OfferableEntry[] = picks.map((pick) => ({
-        pick,
-        candidate: {
-          title: pick.name,
-          kind: 'activity',
-          summary: [pick.ageFit, pick.when, pick.price].filter(Boolean).join(' — '),
-          venue: pick.sourceName,
-          when: pick.when ?? 'Current time could not be verified',
-          // A ref, not the page: the reply cites it and code attaches the URL.
-          ...(pick.sourceUrl ? { ref: linkRef(pick.sourceUrl) } : {}),
-        },
-        offer: {
-          title: pick.name,
-          venue: pick.sourceName,
-          candidateId: '',
-          placeId: pick.placeId ?? null,
-          civicVenueId: pick.civicVenueId ?? null,
-        },
-      }));
-
-      const offerableNow = await withoutPooledNegatives(database, ctx.familyId, offerable);
-      // VIL-366 · this household's own verdicts, after the pooled #677 drop. A
-      // worth_it floats; a not_worth_it is dropped when anything else remains.
-      // Neither step returns a sentence.
-      const householdBias = await readHouseholdFindBias(database, ctx.familyId);
-      const ordered = biasFindOrder(
-        offerableNow,
-        (entry) => (entry.offer ? offeredSubject(entry.offer) : null),
-        householdBias,
-      );
-      const candidates = ordered.map((entry) => entry.candidate);
-      const receipts = await recordActivityOffers(
-        database,
-        ctx.familyId,
-        ordered.map((entry) => entry.pick),
-        now,
-      );
-      const offered = receipts.map((row) => ({
-        title: row.title,
-        venue: row.venueName ?? '',
-        candidateId: row.id,
-        placeId: row.placeId,
-        civicVenueId: row.civicVenueId,
-        url: row.sourceUrl ?? undefined,
-      }));
-      // EXACTLY the rows that went out as `candidates` — never the in-verification
-      // count and never a teen-attributed row, which has no venue and no date and must
-      // not be nameable at all (rule #1).
-      onOffered?.(offered);
-
-      return {
-        candidates,
-        inVerification: 0,
-        standingOption: null,
-        liveRead: found.reason ?? 'verified',
-        ...(found.place ? { place: found.place } : {}),
-      };
-    },
+    handler: async (input, ctx) => commit(await read(input, ctx), ctx),
   });
+  // VIL-952 · the same search, split so it can start before the coach's first step:
+  // `read` writes nothing, `commit` is every write and the ledger, run once on a hit.
+  (tool as EarlySearchTool)[EARLY_SEARCH] = {
+    read: (input, ctx) => read(input as SearchVillageInput, ctx),
+    commit: (found, _input, ctx) => commit(found as SearchVillageRead, ctx),
+  } satisfies EarlySearch;
+  return tool;
+
+  /** The radar read and its one live top-up. No writes: nothing here records or sends. */
+  async function read(input: SearchVillageInput, ctx: ToolHandlerContext) {
+    const now = new Date();
+    // The finder `findFamilyActivities` calls is the radar read. The same finder
+    // is the one live search VIL-522 may spend afterwards, and only then — a
+    // short radar tops up once, a radar that already has two suitable finds
+    // does not search again. Intake and the nudge keep the single read.
+    const resolved = finder ?? createActivityFinder(activityClient);
+    let searched: ActivityQuery | null = null;
+    const radarRead: ActivityFinder = {
+      async find(query, options) {
+        searched = query;
+        return resolved.find(query, options);
+      },
+    };
+    const found = await findFamilyActivities(database, ctx.familyId, {
+      subject: input.query,
+      window: input.window,
+      date: input.date,
+      area: input.area,
+      areaReader,
+      finder: radarRead,
+      now,
+      today: await readFamilyToday(database, ctx.familyId, now),
+    });
+    const query = searched;
+    const needPage = signupOfferToolEnabled(ctx.familyId);
+    const picks =
+      found.reason === null && query
+        ? (
+            await topUpShortRadar({
+              radar: found.picks,
+              needPage,
+              liveSearch: async () => {
+                const extra = await resolved.find(liveTopUpQuery(query, found.picks, needPage), {
+                  reads: 'parallel',
+                });
+                if (!extra.found) {
+                  console.info({ reason: extra.reason }, 'coach find: live top-up came back empty');
+                  return [];
+                }
+                return extra.picks;
+              },
+            })
+          ).picks
+        : found.picks;
+    return { now, found, picks };
+  }
+
+  /** Offer rows, the household order and the turn ledger, on a read already made. */
+  async function commit({ now, found, picks }: SearchVillageRead, ctx: ToolHandlerContext) {
+    const offerable: OfferableEntry[] = picks.map((pick) => ({
+      pick,
+      candidate: {
+        title: pick.name,
+        kind: 'activity',
+        summary: [pick.ageFit, pick.when, pick.price].filter(Boolean).join(' — '),
+        venue: pick.sourceName,
+        when: pick.when ?? 'Current time could not be verified',
+        // A ref, not the page: the reply cites it and code attaches the URL.
+        ...(pick.sourceUrl ? { ref: linkRef(pick.sourceUrl) } : {}),
+      },
+      offer: {
+        title: pick.name,
+        venue: pick.sourceName,
+        candidateId: '',
+        placeId: pick.placeId ?? null,
+        civicVenueId: pick.civicVenueId ?? null,
+      },
+    }));
+
+    const offerableNow = await withoutPooledNegatives(database, ctx.familyId, offerable);
+    // VIL-366 · this household's own verdicts, after the pooled #677 drop. A
+    // worth_it floats; a not_worth_it is dropped when anything else remains.
+    // Neither step returns a sentence.
+    const householdBias = await readHouseholdFindBias(database, ctx.familyId);
+    const ordered = biasFindOrder(
+      offerableNow,
+      (entry) => (entry.offer ? offeredSubject(entry.offer) : null),
+      householdBias,
+    );
+    const candidates = ordered.map((entry) => entry.candidate);
+    const receipts = await recordActivityOffers(
+      database,
+      ctx.familyId,
+      ordered.map((entry) => entry.pick),
+      now,
+    );
+    const offered = receipts.map((row) => ({
+      title: row.title,
+      venue: row.venueName ?? '',
+      candidateId: row.id,
+      placeId: row.placeId,
+      civicVenueId: row.civicVenueId,
+      url: row.sourceUrl ?? undefined,
+    }));
+    // EXACTLY the rows that went out as `candidates` — never the in-verification
+    // count and never a teen-attributed row, which has no venue and no date and must
+    // not be nameable at all (rule #1).
+    onOffered?.(offered);
+
+    return {
+      candidates,
+      inVerification: 0,
+      standingOption: null,
+      liveRead: found.reason ?? 'verified',
+      ...(found.place ? { place: found.place } : {}),
+    };
+  }
 }

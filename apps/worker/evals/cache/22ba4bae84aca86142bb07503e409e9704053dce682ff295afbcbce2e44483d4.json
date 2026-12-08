@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_kHYWa-zqF7S4xdIPlIvq0QQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Family open gym at Pape Recreation Centre is Sat, Nov 14, 1:00 to 3:00. [link-23b281]\n\nIt's a drop-in for ages 1 to 6, so just show up with $4.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2070,
+      "output_tokens": 702,
+      "cache_read_input_tokens": 18296,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

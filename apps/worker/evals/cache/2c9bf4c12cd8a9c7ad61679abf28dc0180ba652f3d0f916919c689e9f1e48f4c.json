@@ -1,0 +1,31 @@
+{
+  "response": {
+    "id": "msg_gem_b3YWa6OdCYOj5NoPosSOoQE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_17148120092832300026",
+        "name": "lookup_week",
+        "input": {
+          "weekOffset": 0
+        },
+        "_gemini_signature": "EqEICp4IAVjVB3t6qIsNSduWCDmz2FTx3tTSr9o6HH5WYbzcsu1dXbLg2O1WlPB8l179if5IflF0RNv94GiqvRoksXre+MKQbH3GEHHMyISi2dFRewoxgNIoE3Bdhup7r+6Mod+URL9k/FV6W8l8NO2C/TrBz+PxuYZgVs4bQhtOTP1QihwHaSCJr8/fkYTXQyCl6FMUBeVJ2y8EVkBakdrW9DSVg8jC2JtN9GgIsR5xCLJBX9Voq4v/zEoVFsjeYYQ/FvDe8Ap88U58lP8o+AnecBP3ZLup/nVtmA2CO9duD50XgRpl2sVkKRqo1BBo961b8tfsTBD/aG6VmfBD3P1dduPewsim0aQgKE1fiWlCi9T0J13bhwAH2SzMd/IsT/gdhfeV0DpJ0G/YNeXgD8myFkZJ9lfMmlrJS/oOtw1EwVvs+ib8WAwi2SQ/mGQ5++iKfvRbhb0B/+cRS6Z0qjmal1dtwwYJ0Ibhs1Xsdiu1kRLdYXmhy/Z5MNuC+ZEoAyqB96qvDxP0U/YdssmyabKyxAptq3ZPM3uSTCVmI9KBuQ9mCM11nRLHty+P9dqN3SHykO/Zy3KSh+cfy9W2Q19p0pLbTuUCiroMbWRFXg4/YCH81HbFM1/F1TgNPNkJ6nbaCpLqjgwB/yVA7ExSVSFyHaSVTntCMvmqB6RKEH8dMQhkxP5bN+BYtFhSFjQR5nK3FJ6Qk40AcYwgOFkkp61gmtztZZMjjBNO3uLsNIXsr0yagWOna2iAmtYd4VJ5fDdjFuWwiSfXa/riJbnBxOBkkk5QbgXJC11ffplvHMaHublc+dVLCH1s4JTEhvv4p3HrhKf/45+GX8EmaUH8xZkxHtNVPQlVOjZSMRCEehk4t7huZ6A6UIFL2M/Ie/5No469GnfJcTdaGkDXfvUgj0lFeVdnzK4gJOaNNikgGAzFbmop8QLGu7BSPJu5T2oq5ZxfoIFa4WuHdPWP82Vh3n0dR3OfH70YUFTuSlrdIKmaYXyzXoOUUN6j2sVmoJloLIO9F/t+7k+KKPiIXZjaszjmdVYEka04kwYibkH/nroXvrKNbBiSSbHRrpRGw4H/j+o8mR+Aosy0qi8lEHNDn15xr7/kB0sgFi0eWk1AwpUzgAomoRXHHTCCYKNCr/+S9v8VARhIFSC2eAw+21DBqvawh9duj4W5+DREuDGhp/stplM3PPwWmd2Jbqu96kEcCcqOfzrJHBQImr02wa9Pv8W/ADgR8AD8EfnRplHXj5sYM2Mk6SWtlxhm5nCehy0QjObf9GNxI+UYsUcthAvPHadSevP7RoxaXcuQL1AxxBmsACJBYpRwwVwaU0rgJwT15dLkdJVEhwd6Ei71KnWf6RF+8avqL6uwoupbH7DKzpadqpOxpT1wjVWubtaKRBnm4oVzZg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 19437,
+      "output_tokens": 263,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

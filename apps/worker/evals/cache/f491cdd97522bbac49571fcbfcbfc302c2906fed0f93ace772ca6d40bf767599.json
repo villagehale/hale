@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_t28Wa_awGO2twbUPiM_OoAQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "周日下午2点在Danforth Library有Toddler music circle，室内免费，适合1到3岁。[link-60f088]\n\n要我再找找别的吗？",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2607,
+      "output_tokens": 822,
+      "cache_read_input_tokens": 16667,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

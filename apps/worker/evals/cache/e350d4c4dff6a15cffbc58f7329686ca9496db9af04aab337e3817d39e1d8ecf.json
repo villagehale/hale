@@ -1,33 +1,29 @@
 {
   "response": {
-    "id": "msg_011Chg43VmFGQ1ZN6mkLk5VR",
+    "id": "msg_gem_SPkXa-DEIbriytMPkPqw-Qs",
     "type": "message",
     "role": "assistant",
-    "model": "claude-haiku-5-5",
+    "model": "gemini-4-hydrogen",
     "stop_reason": "end_turn",
     "stop_sequence": null,
     "content": [
       {
         "type": "text",
-        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"short follow-up with no context; defaults to in_domain\",\"language\":\"en\",\"language_request\":null}"
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"short follow-up confirming payment\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "EqEECp4EAVjVB3vF8DOKNQJxpJGx/eDuYktvyBM6XG7/ulPefZXoOdGc1vOGqXYDHfClq0qtMMDVFsqj7xG3J90/hSzLKGSjXmwVAJNANYwfhPyEHIYuk2wK7Ov+yvrs36I6/TnzTXcetnmeOVOOgDlTb45Ih5SNV8j2qMGPKBF4M65uHRrL3LDIw7uxqfZxms4kMnUo39mivfIgkh4UdRgqN/m8n72uxIpeldthoXjaV1TGV0XsfNUmgxZGGxW4+Vml1P7u2/GHCak4RjFNie6pUIgZdPhPuR4dQY4gc2n9qec7KtZAZtZvsE0NIbaTBzqf+kdapO7yYAi+m1bzF/By/qu5PeA5+prql+jQ/HtVTAtybbAmuZZAPE6WTDxyePgyevZa7vDij8mAIuAKwRbDVns7lZyCWb1iBX78ZtYhKuSQ0JtcOqgfLZb6BeACCXGjqY9IZeKffQmnLZStC/ICFsoVoBch9/d0XTOHGivxBlFBqZlKr1yaGFGBItpNoIXizEakhIbU5DXSKdrE/OFFBGaBJil8pOCV4QS6WWn8HMywBr90d/NrV2ZCwmfeIPT3LZ/q72narJrn8JkiRfbJtHy2bheJfBYSV59hYK9p7mPbbyyUHabUSHII5gC++8r7COyLvGr+uwqgQE5TlKXnRHf90FC/H6t79voRnIayFUta4biFnpqMfpgxo3c7jD+3xPUJZACqFfH0FZGjkJyi1bw="
       }
     ],
     "usage": {
-      "input_tokens": 17,
+      "input_tokens": 2049,
+      "output_tokens": 168,
+      "cache_read_input_tokens": 2105,
       "cache_creation_input_tokens": 0,
-      "cache_read_input_tokens": 5509,
-      "cache_creation": {
-        "ephemeral_5m_input_tokens": 0,
-        "ephemeral_1h_input_tokens": 0
-      },
-      "output_tokens": 51,
-      "output_tokens_details": {
-        "thinking_tokens": 0
-      },
-      "service_tier": "standard",
-      "inference_geo": "global",
-      "speed": "standard"
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
     }
   },
-  "elapsedMs": 1196
+  "elapsedMs": 1695
 }

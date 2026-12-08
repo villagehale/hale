@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_O3QWa_iJD7msytMPiMSUuAE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Je déplace la natation à dimanche 10h ?",
+        "citations": null,
+        "_gemini_signature": "EvcJCvQJAVjVB3up+k/FlrxxjKedX5+HzhtCpDkqzPhcJkv+4GIR/iyuwwCXTNDvxsToKl3yW4VDcz2XmDm8T+baCjRQIazbBUJuRN+PI5moK6eenZiR+gocaWiIET30D3gGfxcAmoZKJ7l4b69DlsyCcroJMu4npKqyfx1A9wR++0znuS+kDktKbONuSwVPMMUGGnzLeeSYYpPyaIpDgBbT3/cKhtmLAFsxgd4wuflWfoEk/E+AtOmOguyVXNiKzD0bK7efZVFkHLjGxdEjoW1kpViZ5qexxCTX+wUoQPW3xv9/vHnNi19VRXV7aV4rrFbV6eQHX2TL+FGk907e/pYzzidm+KXIqu1KyhBuJLA2B7tENJQrHlO3D0ME636RwZlwA1HTpj/lN/7B8e9fd/dZwf9cHLGiDlC1maItiMI6+2vIl14GTbfs+LkbkuFguJzWlXnXlseF+BpIFhqxZz4+MJraDQ/ZfhfRwOjZ/AcVDRbOmpOqDRci4F7ZqaJNzT9kW3wKFt5xGCU3vb4YXr1AstdnoYidIBytr3W8LCUbpjX1MBpxuDYfV78a4WMLf/sKsL293Wu+ATQNtshpAcx2LZ95bOB4s/E/Ehf2wZnAhH9Q4PDZAYrxkKXUnBQN+s5cWG+wy7wHnEqY7OxfUdTRA8+yxVafKESnWcx6s+pXIy5d1CEIMx9xd+RhTUdeGCDg5HIVc7yh3jqfgjmEVibL7h0IrTQRDBXQKb0msLEcn03d3saqZD+YJIA7f87mZqlP1+ydXqNnGiHX/Lx8RkXiazMegPmvh1LRabjJwIPJXQh+SEots3ehUNyYyfNsIFckrfU52IVtmYwjVtOzOo3I5YbJgUEGr/qyuXNhmV4ypDpWMFFJAm+Tb6+ZW9PFYKN88DbMB+q2wAqT4gm266cT48B2uILaIS3rSPyR/lD4xwrb2GHq5xQoxYGPymZo9nOPZtrDG3NqRuwqvwzlP0oNr4+QEyarU+JfbFy4ewaOnsiVItFAuoZIc6+udZwCdsHoFboiTGh6ZcOiu3H0Cm84WaYR7RvoyAiqif2d3p9R5rySmG4/RSgQL94GDXFBXnsk2qivV4fG93jw3Ah8yRogBvDEshiDI7VXAR+dbjkj8aOPbjlXuwqGN7wAJQmKUekK2ZydnotqibO6xLkAqhtm9W9DxhCoTXBw/1gLoxSrgI0E/McSSx1yC+uP5H2nRIT+P9EtXahvyf+gin9cEv/5dCy3uft+FoeiyXInQdd1Oo8Z37WAlP/BjX1QNu/1GQ4oCgRoG9CQApxN3nVzSIpnBVrUv1192+FdONQH95ZpEvzIvn4QvpQV07P6n9FSm/X2Ff84LcWVaae0IoNO/O52om1p1DXKH0379szYWr3de9OuINjjl+YySlAOByC7OYVFzJWhAgbkHvIujBLsuPffN4EwtT3xHvwqc9x3wWj3UD3zIIlS0iYZ4lAiBpyyH9KtxxfnuOOBTT23203ZuPdaLTkdiI4WTWwpOACi2oGSKskmrarUkFXWwCezH1HpN+tiBLiAEs7fiTNRcOoWCx+/Q2FXptYDvfA/B1f/o4fIcSG0oLEamD/hW0tm2bKkw99QA/RgogKEl80F7Khe4zQfg6UuQOUYXJWHR75UafyE8iQJUf2eAIFUx1srwqoIKbOuWxI6+lQrTdKjniU0YY0sTWnICZqUWUE="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2546,
+      "output_tokens": 360,
+      "cache_read_input_tokens": 16341,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

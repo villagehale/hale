@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_gem_sfsXa4jGMoa2xdIPvImL0QM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_1246813165808871409",
+        "name": "lookup_week",
+        "input": {
+          "date": "2026-12-02"
+        },
+        "_gemini_signature": "EooDCocDAVjVB3uJsa7pcFIBecjSxKUW1KgD/ZNz1Mv2EzIjP74AsUa1CKZrx981+JKYMya7tK4xLX2Crj9gKj8Lq3MzPLTqzcohS5MUx7B46YrZU+MKlipWm2HYO1nLxOoFnt4inN9JtJKwDb0yTfUtyz0YwCO1Ba+mK9oRjlhLtUcVprZKcE5KtbI/NFx0LoecPJDLZdHYtgCMx/E8A5iDsOSSI7i3ZTjq1DkcGdby7Jt1ZIy/gTIqd5jRgcg//wCgCtFwl1/bz8mp92NjuA/F/XEipwLZITEQ2Th2Y/Z+d9cmmQIUNlpVXFrsEYuJPl5iuSuSm3S1BmfwqceEtCo8b/wV9WsbNz07fU7hwiQPScs8kmcGSnbyXhN3Q6zCgcSWfN8hzdvhYpSl5Urg/FfYj3bWzy7R46pVFs4WJoSJg4QPIL4C+JIpbic9b0wrRdzJaT1ERAbGXgGbn3r1iwjZLARt1dHNRabiEgkH1tn0wELJRGaUVS8e7/mWg/lf+KuO6TeLzCOaxmzEKQ=="
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null
+      }
+    ],
+    "usage": {
+      "input_tokens": 18401,
+      "output_tokens": 97,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1945
+}

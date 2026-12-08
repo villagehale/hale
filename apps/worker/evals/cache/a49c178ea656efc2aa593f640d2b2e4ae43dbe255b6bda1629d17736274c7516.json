@@ -1,0 +1,34 @@
+{
+  "response": {
+    "id": "msg_gem_l_QXa5yUEfHkwbUPx5GREA",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Great day for the park in Honolulu on Saturday, mostly sunny and 28 C. [link-73cc01]",
+        "citations": null
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null,
+        "_gemini_signature": "Et4NCtsNAVjVB3usj+sI5L2lN9+LHrNUJRRXoHp8Jq03FkcvW8rwNZdvBJQnQUoluQBEHG3ZMHQ2v13xtJm5dtKmY2g1mOV7NgWnooxWVjsVOZZZAcwxv8DHrw4RdFM1l7QVo2mcKnh1GpFOYqj9UjTb/MXKzYBxG5Ekr+rP3IVUFBVuUbwMxeehIJc/Csfrc3Y3g7LkezEXOzY1yXdlu1gGHBsEcQaqQD2l3MfkhpZujLmCi8fEATSsoZXyXxCQ+ZPk4HRfoX+Q8nEk6SnqFu1bgEyH15qKvGBj66EjAZVJSgg38Iz+y+ifG6mDA+jLbmFfAkuvqk6gpnESqlnOOwGoq5ehTCe5wksyFwVVNCa+n3TR/7+OiF14wGg2Ix1LZ+NlQERVbC33sXV/67E9fmPpZ+nKr78FDraIqUT4yXA83es72ZKfAZG4UVj2E2WBWc7IkjcKs4HSXpa/Z+mjXpdLkVZI4FfGQ9S7fXFrzlQcSJ/UQBN0d/CZhM+DoVzZN1HXW8ym3Q4I0FTETBETFAcMn2xc4EVUUrB63HaFnjUAtoxw5892siZ2i9BfBf337O4SXjiF/5QE9NOtbqK/Rht0v2oivD91/avha3A2ZlxxXO3Ivn3ElhMyF2735G2Sd9DkkjT4ct+PbpX1rDgR5HyjGxL2KM28XpAt5+l+yJqtydYh7nuQG+dMtaRTFMLe75CLrLSGexSNhglxdmihptJMJqazrCJWVirqF/CikyozqtQO5uR2dXd5Cu7KjBoKSKvlWU1hWbbftCE6p8FUKckhLL1K8fmDUxorXSEqaIMR0fvVP4K+ibBwFZ6Uhp9RA3w/63/xhgWrx3PihnsBtSipQfRGLFWesaxxcbTJVtz18bEVywcXUxb4cw6LPLLJW73J1PDUAtUh88rHKvNtg62lDgmxtzidVCGyH2OfbQqUmUBXDq6d4ZfFvmmCOb4bIDSruinX1VymtR0zQFhQJSW2zGDi2UtL//gBtRdXz/NCMqSK/KBpruj5aCisJ+NdzN2ETOBW0+FngqlfZZ7qt1Y4p4ts4MI0VoHJZU6+Nv7clKAoUd4FJkJ6n0dI1WyImA/u+zIN52usitwvXZjnwsAvPkzxmO7xlv+m+k5ETFWfp4jgvIXq6WcMiiRsrJOgiV+jflhjF1hUJlkBKl3wSzgCt1H4VoZQ3i2x/0LGKglowH2XZiAgiXn7cdZFNv9Ja3gvfeoRC0kVfTrhXS+DyeOGxa3ZNxHVQAZDV5nDfk6nCgUtlmLyBH+x7hNKyajr44vhzFhX3XtNbsGJUvunPSEVOZnDxY2d4C0uHY0f24RmwmkiEFK9xJdhERhDY76P2NIyS1VLlZNR5TNuOaqf5L2SKHCGcix3KAs9mgEz7bqBgAFc+/FdZHxfNRmLKP6gKgHNsEJ7L6GebdHaWQzZnj+cPOXLnC95UzrnrBSrePdFQO3KnYe4aIAvcB+7FEWZwyImK7g+4J6RC6Ap8UIFtD8Zde5mP3sZITwBvM3z+Q5iFVTavfscthVYZDQa+0TuBRW3dOUN/FN0CiioUgjweJAzSR5wfQaFPYRBKbLFCMF4ke9FUE9x+VaSWKelkMF4CcNZQdONVVa8KLGYwnQM1cboeDdYNmUuW9K5F+M9foRYS/uEp7Y7t5n/UD77sumJBzAydR5rK2c98xvMBF28NJOrzseHPFcyXz8vBVNUswlPY4BqcqGsomInBiaKteFbQDqCptJ8HShUhFTZsAhSoUZVpWSTO+6BTxOnZcTjn2rxygQR/3MJR2jc98Q6kcN7GHKQhCr/MLUHsBuYMgnGNDgbYcDBnqC4Y+N3+yZl7rQtPJu0peM5E6nnclU8mgQjw/5pJ9KodTrLQL9mgXAwxxct5bQRGI2w+wmsWJewXamdpwRAmkLbDZwkC9iytJKa7mJjAMjvgwM8T0ilMgVNeO5jocDE2kENvrL8jqVuXYVkgf30aP25Jp+82c5+jdOHHEQxbaPf1iF4qPBlJgKIma5uQQwNY8/HseGjTzlF/aDRXJh2N5mWbKuh4+mofE/t2XQ+BJHw7rGuqypcNTR1fyGgTCwMNYrB4jF80BhBLCaKkMig4BF8DvbM/0dVHZLw8LawECgRv8KIp11eGPH/cdJYk66MQwG24WmzoGnPO0lkPiEPn87N2GeQPuLsRTkJHbsLJ8y2UKJxllKGOxsxyp5yebsypgRg8SJGutjg5fVNZK0KDbLt/rzJsvwHt79ZviN2Yu2thTduC+jCCEQNkMHsEsEPmx7d1mXbhLlaQFqebIRhhidahwGJUKzCPiKjek6g6nbl50MD+kZmLiizq5S+izOK0amia/lRbv81DvYZ"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2376,
+      "output_tokens": 396,
+      "cache_read_input_tokens": 16361,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2638
+}

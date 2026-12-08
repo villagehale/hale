@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_A30Wa9iYHLmiuMYP5LOlwAM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"reason\": \"The draft names a specific event with a time and place.\",\n  \"withhold\": \"no\"\n}",
+        "citations": null,
+        "_gemini_signature": "ErsCCrgCAVjVB3tpsRy4H6BgVOg06X9XR8VTEFJwvfGrMMFgi71hR/Z1GSSBM+BLS6haAwz2dpIvQcBFKHy1wl9eOVgPhfqeN3NbUqFH3qIlBGFiOP7lCY4MqFgXC5NlMXZUO+SjJrCje4poEVbrn+aJ2f9gEuQYcV4qettrzwE6c/gbM+RlSst/EC165WyI5qgD4QYc94N+ye+h6NjxC4iRHZwqKQSZSu7zk0E6TmzSW85GGukcSzipUtn1SxJ2HnBeRYtopVmIDlIbeGQQkJ2zjDlozYQ0Z/bckf4YllvOenOl2tKhV892dkcvB19hyBAb9HfTdvSpCRNbeC4tl8r8ZOw4dMa2tr38NzWg3Lmb12mgy0JoSICkusR+TMcfGpIi9mLxhsBns+HnGcEhqM3J+yC6+cljmb4jl0wq"
+      }
+    ],
+    "usage": {
+      "input_tokens": 604,
+      "output_tokens": 81,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1984
+}

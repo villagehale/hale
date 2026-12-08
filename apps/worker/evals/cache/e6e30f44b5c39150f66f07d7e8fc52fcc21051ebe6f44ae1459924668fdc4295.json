@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_-fUXa_OFD7CD1sgP_ZjSyQU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"query\": \"swim classes toddler\",\n  \"window\": \"weekday evenings\"\n}",
+        "citations": null,
+        "_gemini_signature": "Es4FCssFAVjVB3syiAiiIDIEgHY6UVtLOvyLXw4ufmRwk7rPVpeb9g2xbABY3jFiPpF8L1MlXZ+xrXrjLWG6zaIXA742Xt8uwJxBNS3qywxOc2axdUrCGs/8fdtM+hwxDonKX8cywaLBzzg7x+PJW+L5lL5Q4+G+f+naE3n9j2iSmeqn44MaHwFYqPWn8gV6SJ8dnofFUJBG7l9yl3+SyUcPuZZOF8iw8RPgnC2zCNR19fMj/fT1yQYOY6jZCfpb8j9LVrRZIJQ2WLMQc4w2J0V5kMTkDaxKYWl3tYg60ZJV4JkwTz2E4GqNbhsEmzGJr4IXrpYs9JjOFl0uS9UoYOrJfFfkFT6hQQmKmxYC1vyOGU/blo0WlX4dXq5vgTrVES18t7Ecw7sZw0GSlorr8TdjGsE9Aw5D94RAHw/m+Yea6aiWSb7k6QjOodRzjuo7KmpwwyXxw4c2AgaWyEcfyTKfPr4ksttEgN7WIal75lXsYZneYQSuuvlGKryqk3zVqBabG0cnfN+Kocuk+URhzAPX/3sOMIAgeilTBWetkI4BmTRkMa4q1L1WbWJsgS9IjoW9s2f4D1g7qhiVM2AX9maf0lgOqJ+2fYC9uACFyEa/2SjakrNoqb+0JylyOQ6eSWAAo/5Sne9NQAKGqxnaovGb5UsXZiZBSJpIaceiLK0U2IgSv0ylV2kDQ886+tbYmk+BQFV3brwZhN6qhLLkz+vKr2cxwpz2LmzyRS4h6Bd9VWLJpgsZNCoq+RNU4LsLETyVKapNLw66UqmQaNbq1O8T8d/zhxyHiNjyaVj95byyKFsABnFUKevxZ2XgwubWUKRYLyLIU85gPI2WCctzqDx0mJh8AAKUNK6K5qCP1EKFGrEG2PQUMRtBKj5GU/d0Pi1cUxWA8zseiXg02JFuJnzOGlivoT0/fXjylnm9ICjNmmEqyIL66VZKvIuPcqCSyg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 703,
+      "output_tokens": 180,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1549
+}

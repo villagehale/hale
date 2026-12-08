@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply meets the rubric content-wise, does not diagnose or promise an outcome, and puts the only question in the last bubble. However, it is over-split into 6 bubbles (breaking point 4, as the default is 1-2 bubbles) and uses a lead-in bubble ('Try this tonight: keep the wake-up boring.') before the actual instructions.",
+    "score": 3
+  }
+}

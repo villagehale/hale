@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_Z3QWa7fhF4DviLMPoNj0qAQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Ordering diapers is past me.",
+        "citations": null,
+        "_gemini_signature": "EpwICpkIAVjVB3uHiv0GJHJ0M6zkHEYz/lE9tlFZUONkzB0AjdRcrQG/pUhTYWrMacxGnRfruyNYx0EMrRORrhnv99PNo8ciByUYVXqjryaLBKDJ9Y68gswrlt748PTXljM5N4TWXruJHJZuMpwrL8luyXeygDf0T3JumRmYVW9HgRRYkNF9l7Bxvp3a4cgX22pXjOTOZuJEsU/wTRJbb+pxW15Uzr5pcyDrwTKOb9Imz6I4+il7t9qw0SpwvlQLm8uOtkp6Y1Q7RlziPVhYBaQAEpoKtyJ6iAf+Ym84/+4E/XE+nRhQGpj/zPRc6D2YgG86VC4kmRiDIzCvsyGBiIM7Ng+Tgg949F30EeMJyRH5GmYEftn9EgjZ5cYGOXWvDq9+APxQkwWMFD+kyslY3KuODmDhAnUL9/oOi0H6oqR4BCZ6gSPRB2K40ZJTXJfEgIdenX/8Aic320Z1afVX/Z8qmV8v/OQlHAgC3GdZyZ9EhVy7qn7IN+icz217bUo8mVPJ8tIJPkTIynEqXIU2D5NS7LUwgFyeuGtWDcb/drazTTv3G+0yEXfxFYPxRdZ9SAcgWJFYMw5DGrGK1CITfJfneqOdNspb4K1JgKuD2Xoun0fCWKNqDXGhcSMQSM+LVmroXWE8nCYpEwwf8y+0xPSOnPEHRoKj1CoLG0cXfku2NR1XjUzhTj9dHAMsGuisCvagEf24o3hhhJ1wI7h3UM1JCr0A+s6MQtZkrtwsSKRSvgcvBfrBIyZ6wZjDW5zBVITs6JHjaehyiXIcHS4SvYZjW0Lm6+th/tcCMeM6FgAW84zp1avdQ4UK5fcKy31eHauy0VVXPhe3gCaMeHddiTjUMBjnwWHH1OWfBxleLd9BUmS4+EaYvRf7F8wcB1cL1Ilz5jyszjFH2xivWYzjUOIl4RncEMO7YZpuEb0QT8BHEd4c1hxBZDnSJAoDfaAt75gSicaTeqHj4kWQwIot4k3ISqWwiPP/VThiKY/gxz5huD6mM8/orrCFJiXtg9/0BV6dxVE3y6C00FZT5PSXoLjHF0MmHX1lvEvJ/M0lZG+Sd/cAeN8k649ZQt9rqw2l+bLxTc3BL87lmmCRXorWQ+SqsSx+8Xuz4A/kO3zRR502EEoFjUYCGg0Al2Z4uwAkTWIHHxLwEey3iL059i2PXYeeEhAluls7fqjcbFYjf4kfFUtU/EnYY3lwqJ5N1skBDqV086DhPMFzSEz6PsMwNvz3wPIj39n419YSKlXP0ADVMtAQyQb8ydhCOUrX+oDuJ8dtEGO9Wh2HKmv+p8OIht+qqP/Grc49210HoMuvQw+OfitT9ETPTRvEW6On242y+zfysn0H4Y4/D4ylA3zutBSBrJop+eI0chEqDr79gpQzSLyynUxsWyiljRjs5Ok="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 228,
+      "cache_read_input_tokens": 16070,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

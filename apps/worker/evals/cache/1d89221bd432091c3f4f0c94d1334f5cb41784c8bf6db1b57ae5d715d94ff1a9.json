@@ -1,0 +1,34 @@
+{
+  "response": {
+    "id": "msg_gem_vb8Wa97kFb_8ytMPlY7OsQ0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Toronto Winter 2027 swim registration opens Tue Dec 8 at 7 a.m.",
+        "citations": null
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 19612,
+      "output_tokens": 770,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3628
+}

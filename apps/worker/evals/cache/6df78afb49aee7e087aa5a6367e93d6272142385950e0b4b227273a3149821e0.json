@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_Y3kWa83HKt69xdIP-dbKMQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Yes, 2am wakes are common at 20 months as language and independence surge.\n\nTonight, keep the check-in brief and boring in the dark so they resettle.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2237,
+      "output_tokens": 722,
+      "cache_read_input_tokens": 16812,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

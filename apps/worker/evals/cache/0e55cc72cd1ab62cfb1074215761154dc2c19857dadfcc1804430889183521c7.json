@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_8PcXa6-_EJCao_UP_Yqc6Q0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"window\": \"Saturday\",\n  \"date\": \"2026-12-05\"\n}",
+        "citations": null,
+        "_gemini_signature": "EskJCsYJAVjVB3uN3m1GcDKpQWS4NkNFwxsKeKUMGNDqjC0a3S+aacrmlN3j+e+dsi2MAQsyeFegId4qECK4H1VLcLKuXm7oskKAcrl8LYTVc5/KhYHmysxBjrMw7wECO/NwLCQ6aoFwOZc3W+zoIOxb0HHFjpAsWhiHni49RopRO8A6eunz+W5eCMbbS/B2ymm5a4V7hcPnjnOLx7rAnLxOQkpNiNXM/Puq48Y3bz5z3GRW55Ilkp53dNoKdgtY3YzWxPzshABn5GYc7A8Q1BCRq0wQBUTMMusXg87LIlvAnMQU004QlCsMT/RsHVHXwRR5ckTvlDb1blO2WkGdP59elM4r0RUHJKPI7fep211k8QIP/vSbXRMOj61W1htKsW/zPFMVRlJugWkxrYCfVyuKeowRJHsWFG0/69BL/sQWbTN6bqvL8U5WVUxOxVj95UoGwpNlhBa+zrR7yx34uNampzcKzjXhs/tV25VdM3/4lw5onDOM2R4s8TOQHMAdHmXCxSaq1eLGNrScJvC3edJIcuud9FTZUX2tUZGUCE7i9uGfnXHxMCk9d2xPeUwMhrreOxu01LK2wyLmQajbnSYubn9KoKHW9FpFxDSTDTBN+Fv2XyeQOiCi6tpAJfUewHcu0qyaD5a9ZjdB7/oTwy3IvoKiMNt1ZlCI07Z9ER5Nv/9irNJ7UK2ViaKfxgWFLN1sAjimZ96mehY859VJ8c+xWcUGZwNXSex5G9qWoKZIVtsJJIfLlZ0ZF+VXHKYNG6xlQdczndRa3V6R1vUdkBjVzbMF1Mpn4yupRH+K5TDkKfAGw5g8VEbi5ZRFZRcXwSYQG9qGfS3r/nfEOxSenfSds7aSi/s9HLcnPDeggnYei8vjUp154j4MCf9CJ/SGqFdOc7Ogc5+riRlMsKk0p4RziRtXRH2OSvkKIFjh4ousn61hMoGoikwNKcXuFnT6oS5ez4vvX9lsjAiChm6Edr0IHjUN1oD8ztp3JFzK4fq2bZp0tvuOq7Y/S1fKEkMQ2lsLsXgw8phItNiQHTU6qxDp0R+8wpX9AxtdOHbLz/Hrdyk3qT8BgWBzpVoEiW6kpd7zrgoCVkWM/fSyQV+8nWhoGfPFuYHM9gIDdV8Ym29+WamUEBlNa1lL1V473sf/YcAtrIkMi1/eIM+dgUTsPkhT5mtaHNXYozZ5XHlUKSOazuWO9MBUZFD91lS3xTXPhST7DBuJLrrnkhS1MQplSSpvYmBy4b9OmEipDqoKrDordGMmvCJjhatH5oFQGQ0d65IXMcc45yhNb8XqouIk340n5CnV8LZ2k9dCcHcfK2VJ+/8HEJtRR7jZQvbpz2V9H44QX8PKVNGWJiubO4T8NWIOLSho/YaQAdgWD2LSKOgux25tQYHwqAxpKf/auU0TVpcPAYBiqT5Oe68g1uXJAhnnEqWIKzlB4kLvNHkMLkxpgILSrlFOAXeOZwNre091PFkf0vaPgXzeHs4mBYgwRwAtMkOnLLxzVzUYFtDPtOs8Udsr7/u/L5GRpvluxfQtWRo/7/89WbAMd1SJU3PvVkPLcy9fA29SCjwB/7tSEKKOEru7betj1CG6GFvKSOcpwJiyE5GODzvc9/IxrMFi86ZOk5N9J75Sos+AJg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 739,
+      "output_tokens": 388,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2646
+}

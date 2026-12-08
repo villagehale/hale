@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_D3UWa_3bN9e-xdIP8ZnKkQE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Very normal at 20 months, especially with language and separation spurts.\n\nKeep the 2am check-in boring, brief, and in the dark, then back down.",
+        "citations": null,
+        "_gemini_signature": "ErYICrMIAVjVB3tdkdjIuTqy1V8Sew+b7uWa14nLHhev6ZZ1YmmCcLC3VcC8Uz8FS/YML6XD2hTTjqTQHl3bIRjinTIKyTENACt1xb5Vr+Odvu4Xww8rr2eGEGYf26abRyZkgrOrvhXjb4REX4/04VOTysZVMUlhPtz+ATDSSt0IObqJn2wz+iWIS8KvWH1iTDBv/7cBIHH9pSyjxjXLcaK6f3zoAnw0w8KbzNiBFcbFOSCzpDj21koRDUpbeNhzF/gmnFBuJ6ARGCc/SBVu2Q71e5pcWjaDlqQEQcK0N3WvbRMBOrwIOMHb/VwQsIyXpEoQMDVkOIS30Mo0FtqXxS7UzpqwVXZL/pYJvsmz3DTo1hkpsj0k7+sU3rKRuHO4EwAxugWJSB2hMmB0JzUAkYjxH4LdAzrurdF/3w8Qo2ZIfc+Yy0s3751Ef+hnGIjoVh4eAwtsH/cILeKseCAmEzuXmB6wu9pABVCvIZjOtuRVsTysvng3GkZJEDeLwPscebAJjMYOq2CW8W6hUTMhoCs9nC87F9gqEKA+1WzskuZQtezqYipxKYBDY9BnDLutymlISWfRMaGtR3Sbx4TN8MwAvstnFTyT6hIzdNHdbRJcsobCSRM3Vai3JwFtMzW/w5rB3LsIP6GSxqbLf7J5PjH39HpUNmxe3yNoOph+iNLqlzb8B7Qn8kANNH6Thbf4od2GKuGrXuMqc/X4FjS/XGN4eJKnCBRTmYImZZRjdrUcVauezREP1reohSbplDUDPym6PxBBQZXmW89ZHMhhgDAsZoI03sF9IiIqwWKFpfQJ+sLEMrWkZYLl2pImZDJRUDH5W19iuWGSe72d/tZfnrAE0aFDq3Ky4dXgoFdJP6DHBqnDID6eBMv5fUNRpZvbLWs1VmnuZM4G6pgV8PNu6GvdzxL9DOOqWGm4zGmgL/KzIKRw1E8B6/LkxaA2CW87WWb2kgf+I3/2Vhas9O2vUMJsievQg+rGJwWOhYq2QFD65KFq5/B1YqFn0dsUHuZG8KTi70laaB8sJ7DXiTvjUiV5aYiB8TfJe+oj/tNxYQZcBVHwDFH4SA5KwCo2woYg2XA3PWj5ERrs59P4q0sBZOtuOnb9fj5toTiWbnlD4SX27z7khYDbt17rKEep1h+NqewSLbnNlLQtHHno2glG5TMzOAvNiarPN9j3my/ALq9G1zGrGrvHvRx5olfCwLXbqCiPrr6RhECCkJefuBgI6E/bv6mlppGELCiUpqIP8urRtaHK5WKDUOfNgbdKnLPqCiN2y9xyIXPDXJOB1PCXoaYLvFJ6UfmuCqzoUVfMhq8XABoSe4GnoS4rLV/sRJKjoJL7A/DDp4BbEKSO0T5tRYCMMG8UuE/UjIFB8J4dXRa5Js7Ep2DnAGUrako/b22K5QC5ztcpZlnVQpxnsZg00evsZYyeL07CIA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2526,
+      "output_tokens": 278,
+      "cache_read_input_tokens": 16728,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

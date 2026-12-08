@@ -544,15 +544,67 @@ export function capSdkClient(client, { rates, tag = 'eval' } = {}) {
       },
       stream: (request, options) => {
         const req = withCachedSystem(request);
+        const tagged = webSearchTool(req) ? `${tag}:search` : tag;
+        // VIL-952: the coach reads a step's text as it arrives. The call starts on the first
+        // read of the events or of finalMessage, goes through the same cap check, and the
+        // events are handed on as the real stream makes them.
+        const events = [];
+        const readers = [];
+        let ended = false;
+        let failure = null;
+        const wake = () => {
+          for (const reader of readers.splice(0)) reader();
+        };
+        let started = null;
+        const start = () => {
+          started ??= cappedCall({
+            client,
+            request: req,
+            call: async () => {
+              const live = messages.stream(req, { ...options, maxRetries: 0 });
+              if (typeof live[Symbol.asyncIterator] === 'function') {
+                try {
+                  for await (const event of live) {
+                    events.push(event);
+                    wake();
+                  }
+                } catch (err) {
+                  failure = err;
+                  ended = true;
+                  wake();
+                  throw err;
+                }
+              }
+              ended = true;
+              wake();
+              return live.finalMessage();
+            },
+            rates,
+            tag: tagged,
+          });
+          started.catch((err) => {
+            failure ??= err;
+            ended = true;
+            wake();
+          });
+          return started;
+        };
         return {
-          finalMessage: () =>
-            cappedCall({
-              client,
-              request: req,
-              call: () => messages.stream(req, { ...options, maxRetries: 0 }).finalMessage(),
-              rates,
-              tag: webSearchTool(req) ? `${tag}:search` : tag,
-            }),
+          finalMessage: () => start(),
+          [Symbol.asyncIterator]() {
+            start();
+            let index = 0;
+            return {
+              async next() {
+                while (true) {
+                  if (index < events.length) return { value: events[index++], done: false };
+                  if (failure) throw failure;
+                  if (ended) return { value: undefined, done: true };
+                  await new Promise((resolve) => readers.push(resolve));
+                }
+              },
+            };
+          },
         };
       },
     },

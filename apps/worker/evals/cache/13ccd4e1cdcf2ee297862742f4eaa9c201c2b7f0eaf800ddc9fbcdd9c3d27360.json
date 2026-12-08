@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_rG8Wa8GGIZa7wbUPw93GsAY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "周日下午2点在Danforth Library有Toddler music circle，免费室内活动，适合1到3岁。[link-60f088]\n\n要我再找找其他室内活动吗？",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 18716,
+      "output_tokens": 714,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

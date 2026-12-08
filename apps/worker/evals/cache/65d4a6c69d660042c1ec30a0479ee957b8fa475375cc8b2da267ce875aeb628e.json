@@ -1,33 +1,29 @@
 {
   "response": {
-    "id": "msg_011CheAzdbm1gDLuCc5Gm6rU",
+    "id": "msg_gem_BPcXa_OyHtngytMPpbup4As",
     "type": "message",
     "role": "assistant",
-    "model": "claude-haiku-5-5",
+    "model": "gemini-4-hydrogen",
     "stop_reason": "end_turn",
     "stop_sequence": null,
     "content": [
       {
         "type": "text",
-        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"acknowledgment reply to something Hale said\",\"language\":\"en\",\"language_request\":null}"
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"acknowledgment and thank-you\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "EroDCrcDAVjVB3s/QLVI+k+ovcDLFJY9id7veFHV/7RTWfhI8rs6kqigcmQfftRTPiUUrsdq4ubgnYJBjyflSyzbYRYU1wS8Bbu5/XPTd3OM4mfEDGZcJ+1+vj0qqnHmYVyOHlOUNtHwUup1rQSxnPYavYRLU//R3FwbMNeC57OnFkr9ma8Oua0r3nWeQup7S2cCdpegskpoGNfBGnTzLtst8BX77Q6ZXhwawMGlrcL4dGyC7FSlTMFGm7lDw4O/otv+wxm3yJ3nhFTxRkiR+wPCdi1XTpGcLbCxYIjn6OY0OtXKZCbcRWYfqOPOczD6mC9FGeF2MWkfmZx0Myy/Ib1T+1lnc35RgOQPYTZGOpgCoq0FUqplBpZoy3Sixalmi9G6PHrDJPE+PzXRiLPsC2FqIiyFfH4+ZkXDOAicLCPDEMiXRqkUK1Cf7AP2perO2me/dIFRUZ/kH7mXWVuVoVQUGvG5E3wOLbh4UIiUNwEbvEMhYq5SN///Gxn0ekyDnOY0+C3xIOuSUhtr4n5XBwuqhF0+9T8oeMtcfHJ5qZhXyGzkugo06SaSFviM8t9F0GSvrcEc+wp8VVJdfQ=="
       }
     ],
     "usage": {
-      "input_tokens": 20,
+      "input_tokens": 2049,
+      "output_tokens": 141,
+      "cache_read_input_tokens": 2107,
       "cache_creation_input_tokens": 0,
-      "cache_read_input_tokens": 5509,
-      "cache_creation": {
-        "ephemeral_5m_input_tokens": 0,
-        "ephemeral_1h_input_tokens": 0
-      },
-      "output_tokens": 48,
-      "output_tokens_details": {
-        "thinking_tokens": 0
-      },
-      "service_tier": "standard",
-      "inference_geo": "global",
-      "speed": "standard"
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
     }
   },
-  "elapsedMs": 1559
+  "elapsedMs": 1669
 }

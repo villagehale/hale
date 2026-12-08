@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply puts the answer first, is grounded in the tool results and family profile (Sebby's age), uses the right place and time, matches the thread's language and friendly register, and follows the rubric.",
+    "score": 5
+  }
+}

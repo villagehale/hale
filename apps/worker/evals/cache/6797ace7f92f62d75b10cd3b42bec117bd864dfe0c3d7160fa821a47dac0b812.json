@@ -1,33 +1,29 @@
 {
   "response": {
-    "id": "msg_011Chg43zGErGLKvThMFhwrm",
+    "id": "msg_gem_VPkXa8OyDrSrxdIPzZO4mAE",
     "type": "message",
     "role": "assistant",
-    "model": "claude-haiku-5-5",
+    "model": "gemini-4-hydrogen",
     "stop_reason": "end_turn",
     "stop_sequence": null,
     "content": [
       {
         "type": "text",
-        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"asks what is on for swim this week, the family's schedule\",\"language\":\"en\",\"language_request\":null}"
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"Schedule question about swim this week\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "citations": null,
+        "_gemini_signature": "EqwDCqkDAVjVB3vTN0JfCDNLdbAz0YWwqijPCgO6NfbjbsOIq0pQuFBr0HW+gejji1L97nFyjZrgz4haKwr26CTS1IHPU5TGLm6r79C2afG/6pMFdCHeChgE94pM+91WtJs6UAQlLzZOtliBk8yjRbAREll8GVzotvLJZJTaMeazJFGEx2Lvuap3duZ2O2/0a5M8i7NlzZt4h9xN2PP564zWSdHJNnYPfHdmbM79QcTINPfqKpF6FEWwbm0GmvkrULYgNHKorNuD0hlEHhZ8fyBC/nNL5eKPP0nioBVrn28wnUJdd3tK0Ss7CPxTr6wHZ6ZQlKBSND9tlYs+HHx3X3WVxAkjCIYNni2ds4FR7/Wx+TkP7w1S/tHGYMFIHD2J5tTj+kJ2KH/vOTkABp51eZghk+KfiYRLxki5tDEAsWFszdYMVwOtyXcNMYKtzf1+p7CYL3AOI27HhQNc/WrW3XTogzzxsXmbvkn1QFQSeNvb9V7J/oRlRkrLtA27n/pbp+EOgm8mriLEcnncbfY95qrhuRFh3QBkwFKFhcZJATvMByHAMIDbbr1gzLiaT5o="
       }
     ],
     "usage": {
-      "input_tokens": 22,
+      "input_tokens": 4161,
+      "output_tokens": 132,
+      "cache_read_input_tokens": 0,
       "cache_creation_input_tokens": 0,
-      "cache_read_input_tokens": 5509,
-      "cache_creation": {
-        "ephemeral_5m_input_tokens": 0,
-        "ephemeral_1h_input_tokens": 0
-      },
-      "output_tokens": 51,
-      "output_tokens_details": {
-        "thinking_tokens": 0
-      },
-      "service_tier": "standard",
-      "inference_geo": "global",
-      "speed": "standard"
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
     }
   },
-  "elapsedMs": 1139
+  "elapsedMs": 1169
 }

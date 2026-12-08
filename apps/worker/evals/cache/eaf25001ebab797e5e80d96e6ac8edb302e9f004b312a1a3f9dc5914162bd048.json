@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_gem_VPYXa_rgFK_hytMPwvO3iQM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_2039594417768318094",
+        "name": "lookup_conditions",
+        "input": {
+          "area": "Georgetown",
+          "what": "Georgetown library opening hours today"
+        },
+        "_gemini_signature": "Ep8JCpwJAVjVB3sAX0/AvF7tHm3XXOA1L9RXh+JgOMWMJQfSZoa0zG8JOQVf2TB4CGdkdjqlC79cjppv0T71uJrv16VcTuy2+XIBZCyixCQe05M9Aoz6be/37ckgDBHEivlf0jJB0UoHFe1Onb6schEKDxHVqCI78R/FHn8qbjL3kwkJcz37jUphNixx9FieHTeppIZ0Fhz+RVto9wxIkAhPq4B9cro5/HFcOS61MjRsUVA5T/CKjXVDkkaExmxOCbmB2pltRkzegvvukt34yoIckK8qkSwckF/6tYKYj5ou+o+rrkYjr3akDdxxWi+ecLAVoHo7wgGWn6dGy2G+GPj7/OyMrXLjPs2tUnM2/jDpmVp5E55xabKMxLLKgjPsgQ0rsZbSgd+JnWBwfNWUbE7LWsYJOWKZXZ0U7Ufc/oRpwAmo2O2PaY62TufEgdSrAEwP1YQVz0v8oJR/a/PDPUUOnjY84t4wMxPAyxR5chaawmcPWTofcDlFtUZBUpOzHo0zDwvdZuWPFDCxz9Z4oqBmwrmp0I1nGC14Pup6hW26NldKgtTqrX6KHKWBNwwPNNuNHsNGRZNtPjinx9s2bAVFMXL+5I5s02mrDHEAOYvNyV01IVlV+rMivJoSZD+8gpuZ8qUigJbLEnizNPjFC0OkT5cRB3jhDDVwN2y5DaaHM61Uuv3Re0w1nS9Sm3SGZ+XCbl1PXpc1cZJAVHVPhVkS9uAiyhu4gv5/7/oRspsY8nu1rEB9VqiDsBkh3wJWMuJu/REhhBcUHhpBnyfmJpib9dTUfLSsfW6Wz3XwfOf+q6HgiAek85mQzYxg0QYl3CCo4JxLD1yd8F7ZOFwX1mCibHe2OGOsS5r7+mlbyWOGaxPh7iPVKyAbLioKomI4lkp8ZVriBbdnnB5C50Kwvz5d1q8vPuR6qOcLDgEW5lWgAPjAjxYN6+LU9qUa73cG9AI0f3mSY3Sk4gciz3HqijdR7vyzbBRheIfNVWx0YUnGg25e3Dyk+NQgTVi8Vu1WcjXcUPb56FIT9D+nMXO8dBSewo+1Ql+4xmeQ8vDNk/tQZaWTk/glT/ejip2mkUyF9nv3Q9vb3lEOHBU+EQlEbD2/bQ/GYfhgTIc1OLrSoUVtmc1ITdwmwS4jeTMrrRuPki9OAaKWTPIfIm/BxDt+mNTiuaz2c1BpWq7ajzWNX43mHDxqYWbolrnaY5XUD9QE7quk0DbKSABKma+I8/RjS7gnM4wor1LYl5kMmjBwkcES45eNk2c8FwIlbTmXqEI92ZyzQBDObd7nz8wtwlBKr1Cg4lxjt1r+5kSEk8D+lUt/GZIfy/LycTZ0tmRiNS8fqFbSQ5XMlS5QIcmDYXXl3TyckUCVhtV39kv3UZ7z2T3OzIoGGbUMjd6NcR8tPkkxNKMJArLyC9vJayXIWvt1H8Ao1gdga0QYtW0kmyzwG156+zqUQhSGZPq5ibzpyXLcpHwg3JjXLGGw7dtX4i/6RwN7pKn+P0+08IS2pFH1XJqtgziuh3g/ug9zYoAttMcDeKjzhwKTQEJgdClPBvIg84kJJakiVB1gantwicB2MRbp8w=="
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null
+      }
+    ],
+    "usage": {
+      "input_tokens": 10216,
+      "output_tokens": 262,
+      "cache_read_input_tokens": 8192,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1844
+}

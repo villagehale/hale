@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The hours and holiday status are accurate and grounded in the tool result, but the text is split into two bubbles around the page link instead of being in one bubble with the page arriving after it, which breaks the rubric.",
+    "score": 3
+  }
+}

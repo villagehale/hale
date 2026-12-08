@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply is in Chinese with program and venue names preserved as given, leads directly with one swim class including its day and time, includes the registration opening time, places the clean URL in its own bubble right after the pick, and closes with one short question in its own bubble. All facts match the tool output and each bubble is concise.",
+    "score": 5
+  }
+}

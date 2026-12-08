@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_nXwWa-KsN-_i5NoPhPHkeA",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"text\":\"Oakville Fall 2026 programs open today at 10:30 a.m.\\nSign in here when it opens.\\nhttps://townofoakville.example/signin?return=course\"}",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2692,
+      "output_tokens": 769,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3512
+}
