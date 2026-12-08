@@ -35,6 +35,7 @@ import {
   noteCapabilityCorrectionTool,
   noteCapabilityDeclinedTool,
 } from '~/lib/channel/capabilities/tools';
+import { TURN_TIMEOUT } from '~/lib/channel/config';
 import {
   groupPlanDraftPort,
   productionRecordGroupPlanOrigin,
@@ -93,8 +94,15 @@ import {
   type ChannelTurn,
   ChannelTurnFailed,
   type ChannelTurnResult,
+  CutoverUnanswered,
 } from '~/lib/channel/router/coach-runtime';
-import { currentTurnSignal, turnSignalAborted } from '~/lib/channel/router/deadline';
+import {
+  DeadlineError,
+  currentCutover,
+  currentTurnSignal,
+  turnSignalAborted,
+  whenAborted,
+} from '~/lib/channel/router/deadline';
 import { augmentCoachSkillForStopWatching } from '~/lib/channel/spots/stop-tool';
 import {
   type SpotWatchIntent,
@@ -118,6 +126,7 @@ import { loadCronSkill } from '~/lib/cron/skill';
 import { DEFAULT_TIMEZONE } from '~/lib/format/datetime';
 import { occasionAlreadyHeld } from '~/lib/integrations/email-alert-offer';
 import { unavailableMemoryBrief } from '~/lib/memory/brief';
+import { pageOps } from '~/lib/monitoring/failure-page';
 import { HOT_SMS_CLIENT_OPTIONS, activityClient, budgetedAnthropic } from '~/lib/pipeline/client';
 import { createLiveClassAvailabilityReader } from '~/lib/registration/class-availability';
 import { createFetchBody } from '~/lib/registration/verify-sweep';
@@ -159,6 +168,7 @@ import {
   augmentCoachSkillForExperienceCards,
   shareExperienceCardTool,
 } from './experience-card-tool';
+import { createFastReplyClient, foundThisTurn } from './fast-reply';
 import {
   type FindTurnReading,
   augmentCoachSkillForFindPrivate,
@@ -483,6 +493,18 @@ export interface ChannelCoachPorts {
    */
   loadCalendarYesGrounding?(familyId: string): Promise<CalendarYesRead>;
   runAgent(args: RunAgentArgs): Promise<RunAgentResult>;
+  /**
+   * The fast reply's client: Gemini Flash, failing over to Bedrock Haiku. Absent uses
+   * {@link createFastReplyClient}. A test injects one so the cutover never builds a
+   * client that needs a key.
+   */
+  fastClient?: () => AgentClient;
+  /**
+   * Page #ops the moment the slow path is stopped. Production wires {@link pageOps}.
+   * Absent is logged by name and the fast reply still goes (rule #11): a missing page
+   * is not a reason to leave the parent waiting in silence.
+   */
+  onCutover?(input: { familyId: string; channelMessageId: string }): Promise<void>;
   recordRun(run: ChannelRunRecord): Promise<void>;
   now(): Date;
 }
@@ -1207,6 +1229,11 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 },
               };
               const turnSignal = currentTurnSignal();
+              const cutover = currentCutover();
+              // The slow path stops at the cutover. The turn signal stays open: the fast
+              // reply and the send still have to finish.
+              const slowSignal =
+                turnSignal && cutover ? AbortSignal.any([turnSignal, cutover.signal]) : turnSignal;
               const runCoach = (
                 attachments: Anthropic.ContentBlockParam[],
                 coachContext: object,
@@ -1227,7 +1254,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   toolContext: { familyId: turn.familyId, actor: turn.parentUserId },
                   guardDeps,
                   ...(attachments.length > 0 ? { attachments } : {}),
-                  ...(turnSignal ? { signal: turnSignal } : {}),
+                  ...(slowSignal ? { signal: slowSignal } : {}),
                 });
               let coachBlocks = media.blocks;
               let coachContext: object = turnContext;
@@ -1252,7 +1279,11 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   );
                   const cap = AbortSignal.timeout(CHEAP_ANSWER_TIMEOUT_MS);
                   const parentSignal = currentTurnSignal();
-                  const signal = parentSignal ? AbortSignal.any([parentSignal, cap]) : cap;
+                  const signal = AbortSignal.any([
+                    cap,
+                    ...(parentSignal ? [parentSignal] : []),
+                    ...(cutover ? [cutover.signal] : []),
+                  ]);
                   try {
                     const next = await ports.runAgent({
                       skill: { ...skillForAgent, instructions: prefix },
@@ -1310,83 +1341,172 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   );
                 }
               };
-              let result: RunAgentResult;
-              try {
+              let cutoverHappened = false;
+              const slowWork = (async (): Promise<RunAgentResult> => {
+                let result: RunAgentResult;
                 try {
-                  result = await runCoach(coachBlocks, coachContext, false);
+                  try {
+                    result = await runCoach(coachBlocks, coachContext, false);
+                  } catch (err) {
+                    // A file can open `%PDF-` and still be a PDF the API will not read
+                    // (encrypted, damaged, past its page limit). It refuses the whole request,
+                    // on the first call, since the document rides the first message. The turn
+                    // goes on without it, and the coach is told a file came that it could not
+                    // open.
+                    if (
+                      toolActed ||
+                      draftedActionIds.length > 0 ||
+                      !documentRefused(err, media.blocks)
+                    )
+                      throw err;
+                    const kept = media.blocks.filter((block) => block.type !== 'document');
+                    const refused = media.blocks.length - kept.length;
+                    console.info(
+                      { reason: 'provider_refused', count: refused },
+                      'channel coach: inbound document unread',
+                    );
+                    coachBlocks = kept;
+                    coachContext = {
+                      ...turnContext,
+                      arrivedMedia: [
+                        ...media.unwatched,
+                        ...Array.from({ length: refused }, () => ({ kind: 'file' as const })),
+                      ],
+                    };
+                    result = await runCoach(coachBlocks, coachContext, false);
+                  }
                 } catch (err) {
-                  // A file can open `%PDF-` and still be a PDF the API will not read
-                  // (encrypted, damaged, past its page limit). It refuses the whole request,
-                  // on the first call, since the document rides the first message. The turn
-                  // goes on without it, and the coach is told a file came that it could not
-                  // open.
                   if (
                     toolActed ||
                     draftedActionIds.length > 0 ||
-                    !documentRefused(err, media.blocks)
-                  )
-                    throw err;
-                  const kept = media.blocks.filter((block) => block.type !== 'document');
-                  const refused = media.blocks.length - kept.length;
-                  console.info(
-                    { reason: 'provider_refused', count: refused },
-                    'channel coach: inbound document unread',
-                  );
-                  coachBlocks = kept;
-                  coachContext = {
-                    ...turnContext,
-                    arrivedMedia: [
-                      ...media.unwatched,
-                      ...Array.from({ length: refused }, () => ({ kind: 'file' as const })),
-                    ],
-                  };
-                  result = await runCoach(coachBlocks, coachContext, false);
+                    !coachRetryRecoverable() ||
+                    contextReadAborted(err)
+                  ) {
+                    throw failed(
+                      err instanceof Error ? err.message : 'channel coach: agent loop failed',
+                      err,
+                    );
+                  }
+                  try {
+                    result = await degrade(err);
+                  } catch (retryErr) {
+                    result = await cheapAfter(retryErr);
+                  }
                 }
-              } catch (err) {
                 if (
-                  toolActed ||
-                  draftedActionIds.length > 0 ||
-                  !coachRetryRecoverable() ||
-                  contextReadAborted(err)
+                  result.answer === null &&
+                  gmailNotice?.status !== 'ready' &&
+                  !degraded &&
+                  nothingWritten() &&
+                  coachRetryRecoverable()
                 ) {
-                  throw failed(
-                    err instanceof Error ? err.message : 'channel coach: agent loop failed',
-                    err,
+                  try {
+                    result = await degrade(new Error('no_answer'));
+                  } catch (retryErr) {
+                    result = await cheapAfter(retryErr);
+                  }
+                }
+                if (
+                  result.answer === null &&
+                  gmailNotice?.status !== 'ready' &&
+                  nothingWritten() &&
+                  coachRetryRecoverable() &&
+                  !turnSignalAborted() &&
+                  !answeredOnCheapLane
+                ) {
+                  result = await cheapAfter(new Error('no_answer'));
+                }
+                return result;
+              })();
+              const pageCutover = async (): Promise<void> => {
+                const channelMessageId = turn.inboundChannelMessageId;
+                if (!ports.onCutover || !channelMessageId) {
+                  // rule #11: a cutover nobody was told about is named, not silent.
+                  console.error(
+                    { reason: ports.onCutover ? 'no_message' : 'not_configured' },
+                    'coach: cutover not paged',
+                  );
+                  return;
+                }
+                try {
+                  await ports.onCutover({ familyId: turn.familyId, channelMessageId });
+                } catch (err) {
+                  console.error(
+                    { fault: err instanceof Error ? err.name : 'unknown' },
+                    'coach: cutover page failed',
                   );
                 }
+              };
+              const fastReply = async (): Promise<RunAgentResult> => {
+                if (!cutover) throw new DeadlineError(TURN_TIMEOUT);
+                const budget = AbortSignal.timeout(cutover.budgetMs);
+                const parent = currentTurnSignal();
+                const signal = parent ? AbortSignal.any([parent, budget]) : budget;
+                const found = foundThisTurn(offeredThisTurn);
                 try {
-                  result = await degrade(err);
-                } catch (retryErr) {
-                  result = await cheapAfter(retryErr);
+                  const client = ports.fastClient ? ports.fastClient() : createFastReplyClient();
+                  return await ports.runAgent({
+                    // The same composed skill the slow path was given. No new parent copy.
+                    skill: skillForAgent,
+                    ...(systemExtras ? { systemExtras } : {}),
+                    context: {
+                      ...dropOptionalCoachContext(coachContext),
+                      ...(found ? { foundThisTurn: found } : {}),
+                    },
+                    tools: [],
+                    client,
+                    maxSteps: 1,
+                    maxTokens: MAX_TOKENS,
+                    strictTools: false,
+                    lane: pickLane('answer'),
+                    toolContext: { familyId: turn.familyId, actor: turn.parentUserId },
+                    guardDeps,
+                    ...(coachBlocks.length > 0 ? { attachments: coachBlocks } : {}),
+                    signal,
+                  });
+                } catch (err) {
+                  if (turnSignalAborted()) throw err;
+                  throw new CutoverUnanswered(
+                    err instanceof Error ? err.message : 'channel coach: fast reply failed',
+                    { cause: err, draftedActionIds, untouched: nothingWritten() },
+                  );
                 }
-              }
-              if (
-                result.answer === null &&
-                gmailNotice?.status !== 'ready' &&
-                !degraded &&
-                nothingWritten() &&
-                coachRetryRecoverable()
-              ) {
-                try {
-                  result = await degrade(new Error('no_answer'));
-                } catch (retryErr) {
-                  result = await cheapAfter(retryErr);
+              };
+              const takeFastReply = async (): Promise<RunAgentResult> => {
+                if (turnSignalAborted()) throw new DeadlineError(TURN_TIMEOUT);
+                cutoverHappened = true;
+                await pageCutover();
+                return fastReply();
+              };
+              let result: RunAgentResult;
+              if (!cutover || turnSignalAborted()) {
+                result = await slowWork;
+              } else if (cutover.signal.aborted) {
+                void slowWork.catch(() => undefined);
+                result = await takeFastReply();
+              } else {
+                const raced = await Promise.race([
+                  slowWork.then(
+                    (value) => ({ kind: 'reply' as const, value }),
+                    (err: unknown) => ({ kind: 'error' as const, err }),
+                  ),
+                  whenAborted(cutover.signal).then(() => ({ kind: 'cutover' as const })),
+                ]);
+                if (raced.kind === 'cutover') {
+                  void slowWork.catch(() => undefined);
+                  result = await takeFastReply();
+                } else if (raced.kind === 'error') {
+                  throw raced.err;
+                } else {
+                  result = raced.value;
                 }
-              }
-              if (
-                result.answer === null &&
-                gmailNotice?.status !== 'ready' &&
-                nothingWritten() &&
-                coachRetryRecoverable() &&
-                !turnSignalAborted() &&
-                !answeredOnCheapLane
-              ) {
-                result = await cheapAfter(new Error('no_answer'));
               }
 
-              const modelUsed = answeredOnCheapLane
+              const modelUsed = cutoverHappened
                 ? pickLane('answer').model
-                : pickModel(skillForTurn.meta.task);
+                : answeredOnCheapLane
+                  ? pickLane('answer').model
+                  : pickModel(skillForTurn.meta.task);
               trace.recordGeneration(`${CHANNEL_AGENT_NAME}-loop`, {
                 model: modelUsed,
                 usage: result.usage,
@@ -1406,9 +1526,16 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 langfuseTraceId: trace.traceId,
               });
 
+              const failTurn = (message: string, cause?: unknown, untouched = false): never => {
+                if (cutoverHappened) {
+                  throw new CutoverUnanswered(message, { cause, draftedActionIds, untouched });
+                }
+                throw failed(message, cause, untouched);
+              };
+
               if (gmailNotice?.status === 'unsent') {
                 await ports.recordRun(record('failed'));
-                throw failed(
+                throw failTurn(
                   'channel coach: gmail draft notice was not sent',
                   new GmailDraftNoticeUnsent(),
                 );
@@ -1416,7 +1543,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
 
               if (result.answer === null && gmailNotice?.status !== 'ready') {
                 await ports.recordRun(record('failed'));
-                throw failed(
+                throw failTurn(
                   result.hitMaxSteps
                     ? 'channel coach: agent hit maxSteps without an answer'
                     : result.truncated
@@ -1449,7 +1576,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   : result.answer;
               if (!drafted) {
                 await ports.recordRun(record('failed'));
-                throw failed(
+                throw failTurn(
                   'channel coach: gmail draft notice was not sent',
                   new GmailDraftNoticeUnsent(),
                 );
@@ -1500,7 +1627,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               }
               if (spoken === '') {
                 await ports.recordRun(record('failed'));
-                throw failed('channel coach: reply held only tokens the email gave');
+                throw failTurn('channel coach: reply held only tokens the email gave');
               }
               // VIL-524. The judge is the gate on a find reply: a nearby-find ask, or a
               // turn whose tools handed over a find (any language). It does not edit the
@@ -1530,7 +1657,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   // A failed turn, not a deliberate silence (Devin #983): the router's
                   // failed-turn path keeps the drafts receipt and the failed-turn ledger.
                   // The withheld draft itself is never sent.
-                  throw failed(
+                  throw failTurn(
                     gate.verdict === 'withhold'
                       ? 'channel coach: find reply withheld (find_reasoning)'
                       : `channel coach: find reply judge failed (${gate.reason})`,
@@ -1609,6 +1736,8 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 ...(photoKeep ? { photoDate: { offer: noticeReady ? null : photoDateOffer } } : {}),
                 // Absent on a turn not lit for reactions, so its result is today's.
                 ...(reactLit ? { reaction: chosen ? { ...chosen, otherToolCalls } : null } : {}),
+                // Absent on an ordinary turn, so its result shape is today's.
+                ...(cutoverHappened ? { cutover: true as const } : {}),
               };
             } catch (err) {
               await undoAll();
@@ -1726,6 +1855,13 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
   const findTurnReader = createFindTurnReader(anthropicClient);
   return {
     client: anthropicClient,
+    onCutover: async ({ channelMessageId }) => {
+      await pageOps(database, {
+        site: 'coach_turn_deadline',
+        facts: { reason: 'cutover' },
+        ref: channelMessageId,
+      });
+    },
     readFindTurn: (input) => findTurnReader.read(input),
     judgeFindReply: (draft) => judgeWholeFindReply(anthropicClient, draft),
     experienceCardsEnabled: linqExperiencesEnabled,

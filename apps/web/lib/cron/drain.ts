@@ -38,6 +38,7 @@ import {
   CHANNEL_SEND_QUEUE,
   CHANNEL_SEND_RETRY,
   SEND_RETRIES_EXHAUSTED,
+  TURN_CUTOVER_RETRY,
   TURN_EXPIRED_UNANSWERED,
 } from '~/lib/channel/config';
 import type { ChannelMessageReceivedJob } from '~/lib/channel/inbound-route';
@@ -49,6 +50,7 @@ import {
   bindInboundQueue,
   inboundRaceIds,
   inboundRaceStillOpen,
+  retuneJobRetry,
   runningDeploymentId,
 } from '~/lib/cron/singleton-fetch';
 import { startBoss } from '~/lib/pg-boss-start';
@@ -164,6 +166,16 @@ export interface DrainBoss {
   fetch<T>(name: string, options: { batchSize: number }): Promise<Array<{ id: string; data: T }>>;
   complete(name: string, id: string): Promise<void>;
   fail(name: string, id: string, data: object): Promise<void>;
+  /**
+   * Rewrite one active job's retry columns before `fail` copies them. A
+   * `turn_timeout` uses this so the deadline miss retries in minutes. Absent is
+   * logged by name (rule #11); the fail still happens, on the queue's own window.
+   */
+  retuneRetry?(
+    name: string,
+    id: string,
+    retry: { retryLimit: number; retryDelay: number; retryBackoff: boolean },
+  ): Promise<number>;
   /**
    * Fail or retry active jobs whose expire_in has elapsed, and return how many
    * inbound jobs were in that state. pg-boss only does this from maintain();
@@ -831,6 +843,40 @@ async function drainQueue(
   }
 }
 
+/** A deadline miss retries on {@link TURN_CUTOVER_RETRY}. Every other deferral keeps
+ * the queue policy. A retune that does not land is logged and the fail still runs:
+ * the parent is retried on the long window rather than not at all (rule #11). */
+async function retuneDeadlineRetry(
+  deps: DrainDeps,
+  queue: string,
+  jobId: string,
+  deferred: string,
+): Promise<void> {
+  if (deferred !== 'turn_timeout') return;
+  const retune = deps.boss.retuneRetry;
+  if (!retune) {
+    deps.log.error(
+      { queue, jobId, reason: 'not_configured' },
+      'drain: turn_timeout retry not retuned',
+    );
+    return;
+  }
+  try {
+    const updated = await retune(queue, jobId, TURN_CUTOVER_RETRY);
+    if (updated === 0) {
+      deps.log.error(
+        { queue, jobId, reason: 'not_active' },
+        'drain: turn_timeout retry not retuned',
+      );
+    }
+  } catch (err) {
+    deps.log.error(
+      { queue, jobId, fault: err instanceof Error ? err.name : 'unknown' },
+      'drain: turn_timeout retry retune failed',
+    );
+  }
+}
+
 async function settleJob(
   deps: DrainDeps,
   queue: string,
@@ -859,6 +905,7 @@ async function settleJob(
         { queue, jobId: job.id, deferred },
         'drain: turn deferred — failing job for retry',
       );
+      await retuneDeadlineRetry(deps, queue, job.id, deferred);
       await deps.boss.fail(queue, job.id, failure);
       return;
     }
@@ -1084,6 +1131,7 @@ export function drainBossFrom(boss: PgBoss): DrainBoss {
     fail: async (name, id, data) => {
       await boss.fail(name, id, data);
     },
+    retuneRetry: (name, id, retry) => retuneJobRetry(boss.getDb(), queueSchema(), name, id, retry),
     expire: () => inbound.expire(),
     inboundRace: (queue, holding) =>
       holding

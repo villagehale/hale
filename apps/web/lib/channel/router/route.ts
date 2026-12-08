@@ -34,6 +34,7 @@ import {
   GATE_TIMEOUT,
   OFF_DOMAIN_BUDGET_MS,
   OFF_DOMAIN_TIMEOUT,
+  TURN_CUTOVER_MS,
   TURN_DEADLINE_MS,
   TURN_TIMEOUT,
   TURN_UNREACHABLE,
@@ -199,6 +200,7 @@ import {
   type ChannelTurn,
   ChannelTurnFailed,
   type ChannelTurnResult,
+  CutoverUnanswered,
   draftsFromFailure,
 } from './coach-runtime';
 import {
@@ -843,6 +845,8 @@ export interface ChannelRouterDeps {
   log: Pick<Console, 'info' | 'warn' | 'error'>;
   /** Test seam. Production uses {@link TURN_DEADLINE_MS}. */
   turnDeadlineMs?: number;
+  /** Test seam. Production uses {@link TURN_CUTOVER_MS}. */
+  turnCutoverMs?: number;
   /** Test seam for GATE 2c / 2c-bis. Production uses {@link CALL_TIMEOUT_MS}. */
   callTimeoutMs?: number;
   /** Test seam. Production uses BUBBLE_GAP_MS (linq/bubble-gap.ts). */
@@ -1006,7 +1010,8 @@ export async function routeChannelMessage(
   job: ChannelMessageReceivedJob,
 ): Promise<RouterResult> {
   const deadlineMs = deps.turnDeadlineMs ?? TURN_DEADLINE_MS;
-  const signal = turnDeadlineSignal(deadlineMs);
+  const cutoverMs = deps.turnCutoverMs ?? TURN_CUTOVER_MS;
+  const signal = turnDeadlineSignal(deadlineMs, cutoverMs);
   const queries = turnQuerySignal(signal);
   const trailed: Promise<unknown>[] = [];
   const turnDeps = detachWorkstream(deps, trailed);
@@ -1038,6 +1043,9 @@ export async function routeChannelMessage(
     // inbound's, so a re-drive would be the same text again, and the coach must not
     // compose a different one. A deadline after the handoff is the same fact.
     if (handoff.happened && handoff.settle) return await handoff.settle(err);
+    // The fast reply already failed and this attempt was deferred. Doing it again
+    // here would page the miss twice and write the ledger twice.
+    if (err instanceof TurnDeferred && err.reason === 'turn_timeout') throw err;
     if (!isTurnTimeout(err) && !signal.aborted) throw err;
     // Nothing goes out. The job fails so the per-parent key is free for the
     // next text; the ledger is what makes a re-drive answer at most once.
@@ -3359,6 +3367,13 @@ async function runAgentTurn(
           ref: args.job.channel_message_id,
         });
       }
+      if (disposition.reason === 'turn_timeout') {
+        await pageOps(deps.database, {
+          site: 'coach_turn_deadline',
+          facts: { reason: 'turn_timeout' },
+          ref: args.job.channel_message_id,
+        });
+      }
       // A deferral is the quietest failure Hale has: the parent is told nothing and the
       // job goes back on the queue, so past the retry ceiling a question is simply never
       // answered. The log line above says it happened; this makes it a RATE, per reason
@@ -3369,7 +3384,7 @@ async function runAgentTurn(
         reason: disposition.reason,
         familyId: args.job.family_id,
         incidentId: args.job.channel_message_id,
-        ...(disposition.page ? { paged: true } : {}),
+        ...(disposition.page || disposition.reason === 'turn_timeout' ? { paged: true } : {}),
       });
       noteTurnFailed({
         familyId: args.job.family_id,
@@ -3992,6 +4007,18 @@ async function disposeOfFailedTurn(
       reply: null,
       reason: 'broke_after_answering',
       log: { brokeAfterAnswering: true },
+    };
+  }
+
+  // The slow path was stopped and the fast reply did not produce an answer. The
+  // short deadline retry is the re-drive. #ops for this miss is paged by the
+  // caller; the cutover itself was already paged when the slow path stopped.
+  if (err instanceof CutoverUnanswered) {
+    return {
+      outcome: 'deferred',
+      reason: 'turn_timeout',
+      page: false,
+      log: { deferred: 'turn_timeout', cutover: 'unanswered' },
     };
   }
 
