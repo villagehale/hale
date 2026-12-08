@@ -18,6 +18,7 @@ export type HaleStage =
   | 'intake_extract'
   | 'inbound_screen'
   | 'classify_event'
+  | 'kid_relevance'
   | 'drafter'
   | 'reviewer'
   | 'discovery'

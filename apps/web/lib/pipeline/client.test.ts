@@ -2,8 +2,11 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CRON_SWEEP_CLIENT_OPTIONS,
+  FIRST_PASS_HAIKU_BUDGET,
   HOT_SMS_CLIENT_OPTIONS,
   budgetedAiGateway,
+  budgetedFirstPassEscalation,
+  firstPassEscalationRoute,
   pipelineClient,
 } from './client';
 import {
@@ -104,6 +107,111 @@ describe('budgetedAiGateway requires a clearance for its provider', () => {
     expect(() =>
       budgetedAiGateway(CRON_SWEEP_CLIENT_OPTIONS, decision.cleared, 'deepseek'),
     ).toThrow(ProviderClearanceError);
+    expect(globalHosts).toEqual([]);
+  });
+});
+
+describe('budgetedFirstPassEscalation', () => {
+  let globalHosts: string[];
+  beforeEach(() => {
+    globalHosts = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string | URL) => {
+        globalHosts.push(new URL(String(url)).host);
+        return Response.json({});
+      }),
+    );
+    vi.stubEnv('AI_GATEWAY_API_KEY', '');
+    vi.stubEnv('VERCEL_KEY', '');
+    vi.stubEnv('JEV_KEY', '');
+    vi.stubEnv('FIRST_PASS_ESCALATION_ROUTE', '');
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  async function minted(provider: string = GOOGLE_CONTENT_PROVIDERS.anthropic) {
+    const decision = await clearForProvider({ kind: 'parent_text' }, provider, 'first pass test');
+    if (!('cleared' in decision)) throw new Error('expected a clearance for parent text');
+    return decision.cleared;
+  }
+
+  it('refuses a forged clearance before it reads a key', () => {
+    const forged = { basis: 'parent_text', provider: 'anthropic' } as unknown as ProviderClearance;
+    expect(() =>
+      budgetedFirstPassEscalation(forged, GOOGLE_CONTENT_PROVIDERS.anthropic, {
+        stage: 'kid_relevance',
+      }),
+    ).toThrow(ProviderClearanceError);
+    expect(globalHosts).toEqual([]);
+  });
+
+  it('refuses a Jev clearance offered to gateway Haiku', async () => {
+    const decision = await clearForProvider(
+      { kind: 'google' },
+      GOOGLE_CONTENT_PROVIDERS.jev,
+      'first pass test',
+    );
+    if (!('cleared' in decision)) throw new Error('expected a Jev clearance');
+    expect(() =>
+      budgetedFirstPassEscalation(decision.cleared, GOOGLE_CONTENT_PROVIDERS.anthropic, {
+        stage: 'kid_relevance',
+      }),
+    ).toThrow(ProviderClearanceError);
+    expect(globalHosts).toEqual([]);
+  });
+
+  it('rejects a direct Anthropic route', async () => {
+    vi.stubEnv('FIRST_PASS_ESCALATION_ROUTE', 'anthropic:claude-haiku-5-5');
+    vi.stubEnv('AI_GATEWAY_API_KEY', 'test-key-no-network');
+    expect(() => firstPassEscalationRoute()).toThrow(/gateway or bedrock/);
+    const clearance = await minted();
+    expect(() =>
+      budgetedFirstPassEscalation(clearance, GOOGLE_CONTENT_PROVIDERS.anthropic, {
+        stage: 'kid_relevance',
+      }),
+    ).toThrow(/gateway or bedrock/);
+    expect(globalHosts).toEqual([]);
+  });
+
+  it('names a missing gateway key and sends nothing', async () => {
+    const clearance = await minted();
+    expect(() =>
+      budgetedFirstPassEscalation(clearance, GOOGLE_CONTENT_PROVIDERS.anthropic, {
+        stage: 'kid_relevance',
+      }),
+    ).toThrow(/AI_GATEWAY_API_KEY is not set/);
+    expect(globalHosts).toEqual([]);
+  });
+
+  it('builds the default gateway Haiku route and sends nothing', async () => {
+    vi.stubEnv('AI_GATEWAY_API_KEY', 'test-key-no-network');
+    expect(firstPassEscalationRoute().spec).toBe('gateway:anthropic/claude-haiku-5.5');
+    const client = budgetedFirstPassEscalation(await minted(), GOOGLE_CONTENT_PROVIDERS.anthropic, {
+      stage: 'kid_relevance',
+    }) as Anthropic;
+    expect(client.timeout).toBe(FIRST_PASS_HAIKU_BUDGET.timeout);
+    expect(client.maxRetries).toBe(0);
+    expect(globalHosts).toEqual([]);
+  });
+
+  it('accepts a bedrock route and a gateway key carried as VERCEL_KEY', async () => {
+    vi.stubEnv('FIRST_PASS_ESCALATION_ROUTE', 'bedrock:claude-haiku-5-5');
+    expect(firstPassEscalationRoute()).toEqual({
+      provider: 'bedrock',
+      model: 'claude-haiku-5-5',
+      spec: 'bedrock:claude-haiku-5-5',
+    });
+    vi.stubEnv('FIRST_PASS_ESCALATION_ROUTE', '');
+    vi.stubEnv('VERCEL_KEY', 'vercel-test-key');
+    const clearance = await minted();
+    expect(() =>
+      budgetedFirstPassEscalation(clearance, GOOGLE_CONTENT_PROVIDERS.anthropic, {
+        stage: 'kid_relevance',
+      }),
+    ).not.toThrow();
     expect(globalHosts).toEqual([]);
   });
 });
