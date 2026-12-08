@@ -69,9 +69,19 @@ export interface SpokenLineRequest {
   refuseOptOutKeyword?: boolean;
 }
 
+/**
+ * A scripted writer returns the text. The live rec-morning writer also returns
+ * whether that text claims the page gives no opening date.
+ */
+export type SpokenLineWrite = string | { text: string; deniesOpeningDate: boolean };
+
 export interface SpokenLineWriter {
-  write(request: SpokenLineRequest): Promise<string | null>;
+  write(request: SpokenLineRequest): Promise<SpokenLineWrite | null>;
 }
+
+/** What the rec-morning tool tells the model the field means. */
+export const DENIES_OPENING_DATE_DESCRIPTION =
+  'True only when the reply claims the page gives no opening date.';
 
 const outputSchema = z.object({ text: z.string() });
 
@@ -80,6 +90,41 @@ const outputJsonSchema = {
   properties: { text: { type: 'string' } },
   required: ['text'],
 } as const;
+
+const recMorningOutputSchema = z.object({
+  text: z.string(),
+  deniesOpeningDate: z.boolean(),
+});
+
+const recMorningOutputJsonSchema = {
+  type: 'object',
+  properties: {
+    text: { type: 'string' },
+    deniesOpeningDate: {
+      type: 'boolean',
+      description: DENIES_OPENING_DATE_DESCRIPTION,
+    },
+  },
+  required: ['text', 'deniesOpeningDate'],
+} as const;
+
+const SPOKEN_TOOL_DESCRIPTION = 'Write the one text Hale will send.';
+
+const REC_MORNING_TOOL_DESCRIPTION = `${SPOKEN_TOOL_DESCRIPTION} deniesOpeningDate is true only when the reply claims the page gives no opening date.`;
+
+/** The handed opening states a date, so the model marks whether the reply denies it. */
+function recMorningStatesDate(request: SpokenLineRequest): boolean {
+  return request.purpose === 'rec_morning' && request.facts?.openingStatesDate !== undefined;
+}
+
+export function spokenLineText(written: SpokenLineWrite | null): string | null {
+  if (written == null) return null;
+  return typeof written === 'string' ? written : written.text;
+}
+
+export function spokenLineDeniesOpeningDate(written: SpokenLineWrite | null): boolean {
+  return typeof written === 'object' && written !== null && written.deniesOpeningDate === true;
+}
 
 /**
  * A line is sent only when it is not empty, carries every verbatim piece, and holds no
@@ -196,6 +241,7 @@ export function createSpokenLineWriter(
       const lanes = [first, smallerLane(first)];
       for (let attempt = 0; attempt < lanes.length; attempt += 1) {
         try {
+          const marksDenial = recMorningStatesDate(request);
           const { value } = await forceToolJson({
             client: client(),
             lane: lanes[attempt] ?? first,
@@ -204,13 +250,17 @@ export function createSpokenLineWriter(
             cacheTtl: SPARSE_CACHE_TTL,
             userMessage: spokenLineUserMessage(request),
             toolName: 'spoken_line',
-            toolDescription: 'Write the one text Hale will send.',
-            inputJsonSchema: outputJsonSchema,
-            schema: outputSchema,
+            toolDescription: marksDenial ? REC_MORNING_TOOL_DESCRIPTION : SPOKEN_TOOL_DESCRIPTION,
+            inputJsonSchema: marksDenial ? recMorningOutputJsonSchema : outputJsonSchema,
+            schema: marksDenial ? recMorningOutputSchema : outputSchema,
             maxTokens: MAX_TOKENS,
           });
           const accepted = acceptSpokenRequest(value.text, request);
-          if (accepted) return accepted;
+          if (accepted) {
+            return marksDenial && 'deniesOpeningDate' in value
+              ? { text: accepted, deniesOpeningDate: value.deniesOpeningDate }
+              : accepted;
+          }
         } catch (err) {
           console.error(
             {
@@ -248,6 +298,16 @@ export function setSharedSpokenLineWriter(writer: SpokenLineWriter | null): void
   shared = writer;
 }
 
-export function speak(request: SpokenLineRequest): Promise<string | null> {
-  return sharedSpokenLineWriter().write(request);
+/** The line, and whether a rec-morning reply claims the page gives no opening date. */
+export async function speakMarked(
+  request: SpokenLineRequest,
+): Promise<{ text: string; deniesOpeningDate: boolean } | null> {
+  const written = await sharedSpokenLineWriter().write(request);
+  const text = spokenLineText(written);
+  if (!text) return null;
+  return { text, deniesOpeningDate: spokenLineDeniesOpeningDate(written) };
+}
+
+export async function speak(request: SpokenLineRequest): Promise<string | null> {
+  return (await speakMarked(request))?.text ?? null;
 }

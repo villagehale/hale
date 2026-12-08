@@ -125,39 +125,62 @@ describe('friend voice brief', () => {
     expect(facts(blank({ step: 'ack', registrationOpening: opening })).registrationOpening).toBe(
       opening,
     );
+    const handed = blank({
+      step: 'email',
+      parentWords: 'when does registration open for the city swim lessons?',
+      registrationOpening: opening,
+      openingStatesDate: true,
+    });
+    expect(
+      (friendVoiceContext(handed) as { facts: { openingStatesDate: boolean } }).facts
+        .openingStatesDate,
+    ).toBe(true);
+    const schema = await onboardingReplySchemaForTurn(handed);
+    expect(schema.properties.deniesOpeningDate).toMatchObject({
+      type: 'boolean',
+      description: 'True only when the reply claims the page gives no opening date.',
+    });
+    expect(schema.required).toContain('deniesOpeningDate');
+    expect(
+      (await onboardingReplySchemaForTurn(blank({ step: 'email' }))).properties,
+    ).not.toHaveProperty('deniesOpeningDate');
+
     const refused = judgeFriendReply(
       "Got it, no Gmail. The date hasn't been posted yet. Want me to connect your calendar?",
-      blank({
-        step: 'email',
-        parentWords: 'when does registration open for the city swim lessons?',
-        registrationOpening: opening,
-      }),
+      handed,
+      { deniesOpeningDate: true },
     );
     expect(refused.ok).toBe(false);
     if (!refused.ok) expect(refused.kinds).toContain('registration_unposted');
 
     const preview =
       "I checked the official page for Toronto Winter 2027, and it doesn't state an opening date yet. Want me to connect your calendar?";
-    const denied = judgeFriendReply(
+    const denied = judgeFriendReply(preview, handed, { deniesOpeningDate: true });
+    expect(denied.ok).toBe(false);
+    if (!denied.ok) expect(denied.kinds).toContain('registration_unposted');
+
+    const dropIn = judgeFriendReply(
+      'Registration opens Tue Dec 8 at 7 a.m. There are no dates for drop-in swims on that page. Want me to connect Gmail?',
+      handed,
+      { deniesOpeningDate: false },
+    );
+    expect(dropIn).toEqual({ ok: true });
+
+    const wordsAlone = judgeFriendReply(preview, handed);
+    if (!wordsAlone.ok) expect(wordsAlone.kinds ?? []).not.toContain('registration_unposted');
+
+    const noDateOnPage = judgeFriendReply(
       preview,
       blank({
         step: 'email',
         parentWords: 'when does registration open for the city swim lessons?',
-        registrationOpening: opening,
+        registrationOpening:
+          'Toronto Winter 2027: the official page was read and it states no opening date.',
+        openingStatesDate: false,
       }),
+      { deniesOpeningDate: true },
     );
-    expect(denied.ok).toBe(false);
-    if (!denied.ok) expect(denied.kinds).toContain('registration_unposted');
-
-    const listedTime = judgeFriendReply(
-      "The page doesn't list a time. Want me to connect your calendar?",
-      blank({
-        step: 'email',
-        parentWords: 'when does registration open for the city swim lessons?',
-        registrationOpening: opening,
-      }),
-    );
-    if (!listedTime.ok) expect(listedTime.kinds ?? []).not.toContain('registration_unposted');
+    if (!noDateOnPage.ok) expect(noDateOnPage.kinds ?? []).not.toContain('registration_unposted');
 
     const dark = judgeFriendReply(
       preview,
@@ -165,6 +188,7 @@ describe('friend voice brief', () => {
         step: 'email',
         parentWords: 'when does registration open for the city swim lessons?',
       }),
+      { deniesOpeningDate: true },
     );
     if (!dark.ok) expect(dark.kinds ?? []).not.toContain('registration_unposted');
   });

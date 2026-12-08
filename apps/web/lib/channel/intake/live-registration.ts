@@ -3,7 +3,7 @@ import type { ReplyLanguage } from '~/lib/channel/language';
 import { matchPostalToken } from '~/lib/channel/off-domain/place';
 import { recMorningAsksOpeningDate, resolveRecMorningWhere } from '~/lib/channel/rec-morning/match';
 import { sharedRecMorningReader } from '~/lib/channel/rec-morning/read';
-import { speak } from '~/lib/channel/spoken-line';
+import { speak, speakMarked } from '~/lib/channel/spoken-line';
 import {
   CRON_SWEEP_CLIENT_OPTIONS,
   budgetedAnthropic,
@@ -27,7 +27,6 @@ import {
   windowsFromReading,
 } from '~/lib/registration/live-window';
 import { intakeLiveRegCityEnabled } from './first-touch-place';
-import { registrationDateDenied } from './registration-denial';
 
 /**
  * VIL-943 · a registration-date question during intake is answered from the same
@@ -45,7 +44,12 @@ export interface IntakeLiveRegistrationPort {
 }
 
 export type IntakeLiveRegistration =
-  | { status: 'answered'; body: string }
+  | {
+      status: 'answered';
+      body: string;
+      /** The sentence was built from a printed opening. False when the page states none. */
+      openingStatesDate: boolean;
+    }
   /** The page was not read, or it was not this question. The caller must not say "not posted". */
   | { status: 'silent' }
   /**
@@ -91,10 +95,14 @@ export function intakeAsksLiveOpeningFor(parentWords: string, city: string): boo
   );
 }
 
-/** A line the model wrote that does not claim there is no date. */
+/** The two shapes a gap line must not take. Left as they were. */
+const REGISTRATION_UNPOSTED =
+  /\b(?:has(?:n't| not) been posted|not been posted|has(?:n't| not) been announced|can(?:not|'t) tell you|not something I can tell)\b/i;
+
+/** A line the model wrote that does not claim the date is unposted. */
 function registrationLineUsable(body: string): boolean {
   const text = body.trim();
-  return text.length > 0 && !registrationDateDenied(text);
+  return text.length > 0 && !REGISTRATION_UNPOSTED.test(text);
 }
 
 /**
@@ -113,7 +121,9 @@ async function speakRegistrationGap(
       facts,
       addendum: 'intake-registration-gap',
     });
-    if (body && registrationLineUsable(body)) return { status: 'answered', body };
+    if (body && registrationLineUsable(body)) {
+      return { status: 'answered', body, openingStatesDate: false };
+    }
   }
   console.error(
     { outcome: 'registration_unwritten', purpose: facts.purpose },
@@ -169,25 +179,29 @@ async function speakOpening(
   sentence: string,
   language: ReplyLanguage | null,
   verbatim: string[],
-  /** The sentence states a date. A reply that says there is none is tried once more. */
+  /** The sentence was built from a printed opening. A denial of that date is tried once more. */
   keepsDate: boolean,
 ): Promise<string | null> {
   const attempts = keepsDate ? 2 : 1;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
-    const body = await speak({
+    const written = await speakMarked({
       purpose: 'rec_morning',
       language,
-      facts: { answer: sentence, parentWords },
+      facts: {
+        answer: sentence,
+        parentWords,
+        openingStatesDate: keepsDate ? 'true' : 'false',
+      },
       verbatim,
     });
-    if (!body) {
+    if (!written) {
       console.error(
         { outcome: 'registration_unwritten' },
         'intake registration: no model-written reply from the live page',
       );
       return null;
     }
-    if (!keepsDate || !registrationDateDenied(body)) return body;
+    if (!keepsDate || !written.deniesOpeningDate) return written.text;
     console.info(
       { outcome: 'registration_reply_denied_date' },
       'intake registration: the reply denied a date the page printed',
@@ -310,7 +324,9 @@ export async function readIntakeLiveRegistration(
       [stored.reading.sourceUrl],
       true,
     );
-    return body === null ? unreadGap(place.city, input.language) : { status: 'answered', body };
+    return body === null
+      ? unreadGap(place.city, input.language)
+      : { status: 'answered', body, openingStatesDate: true };
   }
   if (stored?.status === 'not_found') {
     console.info(
@@ -324,7 +340,9 @@ export async function readIntakeLiveRegistration(
       [],
       false,
     );
-    return body === null ? unreadGap(place.city, input.language) : { status: 'answered', body };
+    return body === null
+      ? unreadGap(place.city, input.language)
+      : { status: 'answered', body, openingStatesDate: false };
   }
   return unreadGap(place.city, input.language);
 }

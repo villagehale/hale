@@ -162,7 +162,10 @@ describe('intake answers a new Toronto family from the live page (VIL-943)', () 
     setSharedSpokenLineWriter({
       async write(request) {
         if (request.purpose === 'rec_morning' && mornings++ === 0) {
-          return `I checked the official page for Toronto Winter 2027, and it doesn't state an opening date yet.\n${PAGE}`;
+          return {
+            text: `I checked the official page for Toronto Winter 2027, and it doesn't state an opening date yet.\n${PAGE}`,
+            deniesOpeningDate: true,
+          };
         }
         return scriptedSpokenLineWriter.write(request);
       },
@@ -189,6 +192,40 @@ describe('intake answers a new Toronto family from the live page (VIL-943)', () 
     expect(outcome.body).toContain('Tue Dec 8 at 7 a.m.');
     expect(outcome.body).not.toMatch(/doesn't state|no opening date|not posted/i);
     expect(mornings).toBe(2);
+  });
+
+  it('keeps a reply that states the date and says there are no dates for drop-in', async () => {
+    const reply = `Registration opens Tue Dec 8 at 7 a.m. for Toronto and East York. There are no dates for drop-in swims on that page.\n${PAGE}`;
+    const seen: string[] = [];
+    setSharedSpokenLineWriter({
+      async write(request) {
+        if (request.purpose !== 'rec_morning') return scriptedSpokenLineWriter.write(request);
+        seen.push(request.facts?.openingStatesDate ?? '');
+        return { text: reply, deniesOpeningDate: false };
+      },
+    });
+    const lookup = vi.fn(
+      async (): Promise<CityLookup> => ({
+        status: 'verified',
+        municipality: 'Toronto',
+        sourceUrl: PAGE,
+        reading: torontoReading(),
+      }),
+    );
+    const outcome = await createIntakeAnswerComposer(
+      programDatesClient().client,
+      async () => null,
+      {
+        database: db.database,
+        lookup,
+      },
+    ).compose(ask);
+
+    expect(seen).toEqual(['true']);
+    expect(outcome.status).toBe('answered');
+    if (outcome.status !== 'answered') return;
+    expect(outcome.body).toContain('Tue Dec 8 at 7 a.m.');
+    expect(outcome.body).toContain('no dates for drop-in');
   });
 
   it('does not say the date is unposted when the page was read and states none', async () => {
