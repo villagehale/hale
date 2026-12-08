@@ -491,6 +491,16 @@ export interface FriendComposed {
   dueDate?: string | null;
   /** This message answered ages, including a baby that has not arrived. */
   ageGiven?: boolean;
+  /**
+   * The sentence in `reply` that says the name is not a name, copied by the model.
+   * Empty when the reply keeps the name.
+   */
+  nameArgument?: string | null;
+  /**
+   * The model says `parentName` holds the child's name because it was filed
+   * in the wrong place. A shared name is not this.
+   */
+  parentNameMisfiled?: boolean;
   /** VIL-948. The reply reacts to the place they just gave. False files the code and moves on. */
   placeReacted?: boolean;
   /** Lit walk. Their message asked for something and this reply does not answer it. */
@@ -791,6 +801,8 @@ const replyFields = z.object({
   childName: z.string().nullable().optional(),
   dueDate: z.string().nullable().optional(),
   ageGiven: z.boolean().optional(),
+  nameArgument: z.string().nullable().optional(),
+  parentNameMisfiled: z.boolean().optional(),
   // Lit walk. Optional with no default, so a dark tool value parses to what it did.
   droppedAsk: z.boolean().optional(),
   privacyScript: z.boolean().optional(),
@@ -1035,6 +1047,8 @@ const ANSWER_FIELDS = [
   'reasked',
   'expecting',
   'stillAsksAge',
+  'nameArgument',
+  'parentNameMisfiled',
 ] as const;
 
 const ANSWER_JSON: Record<
@@ -1073,6 +1087,16 @@ const ANSWER_JSON: Record<
   stillAsksAge: {
     type: 'boolean',
     description: 'True only when reply asks how old a child or the baby is.',
+  },
+  nameArgument: {
+    type: ['string', 'null'],
+    description:
+      'The sentence in reply that says the name is not a name, copied exactly. Empty when the reply keeps the name.',
+  },
+  parentNameMisfiled: {
+    type: 'boolean',
+    description:
+      "True only when parentName is the child's name filed in the wrong place. False when a parent and a child share a name.",
   },
 };
 
@@ -3129,6 +3153,11 @@ export async function speakFriend(
     input: FriendVoiceInput = base,
     /** A refusal of a last attempt is the error. An earlier short draft, while more are allowed, is a warning. */
     last = prompt === 'short',
+    /**
+     * The one clean rewrite after a name the model refused. That rewrite is sent
+     * even when the flag is still set, so the turn does not end with nothing.
+     */
+    sendFlagged = false,
   ): Promise<
     | {
         prose: string;
@@ -3215,9 +3244,11 @@ export async function speakFriend(
       }
       let lastDitch = false;
       // A flag on the draft says the name was refused, the question was asked again,
-      // or an expecting parent was asked for an age. The reply goes back.
+      // or an expecting parent was asked for an age. An earlier draft goes back.
+      // The last draft still goes out, the way a closed topic's last try does.
       const wordProblem = input.parentWords.trim().length > 0 ? draftAnswerProblem(composed) : null;
-      if (wordProblem) {
+      const lastTry = prompt === 'short' && last;
+      if (wordProblem && !lastTry) {
         noteRefusal({ reason: wordProblem, step: input.step, prompt }, 'unusable');
         return {
           fail: 'unusable',
@@ -3228,6 +3259,40 @@ export async function speakFriend(
           },
         };
       }
+      if (wordProblem && lastTry) {
+        const kept = flaggedDraftRemainder(composed, wordProblem);
+        if (kept) {
+          composed = {
+            ...composed,
+            reply: kept,
+            arguedName: false,
+            reasked: false,
+            stillAsksAge: false,
+            asks: false,
+            asksCount: 0,
+            connectorsOffered: [],
+          };
+          lastDitch = true;
+        } else if (wordProblem === 'argued_name' && !sendFlagged) {
+          // The refusal is the whole reply. One rewrite, then that text goes out.
+          const rewritten = await attempt(
+            'short',
+            {
+              ...input,
+              retry: {
+                draft: composed.reply.trim(),
+                problem: retryProblem('argued_name', undefined, input),
+              },
+            },
+            true,
+            true,
+          );
+          if ('prose' in rewritten) return rewritten;
+          lastDitch = true;
+        } else {
+          lastDitch = true;
+        }
+      }
       let katWalk = katWalkProblem(input, composed);
       const reopened = draftReopensClosed(input, capture, composed);
       if (!katWalk && reopened) katWalk = 'closed_again';
@@ -3236,7 +3301,6 @@ export async function speakFriend(
       // A closed topic that comes back is retried; on the last try, question
       // sentences come out below and the rest still goes, so the parent is not left silent.
       // A dropped ask or a labelled step on the last try also goes out.
-      const lastTry = prompt === 'short' && last;
       if (lastTry && (katWalk === 'closed_again' || reopened)) {
         const stripped = dropQuestionSentences(composed.reply);
         // Never an empty send: a draft that is only a question keeps its own words.
@@ -3638,7 +3702,7 @@ export async function speakFriend(
         placeInPlay(input) &&
         options.attemptTimeoutMs == null
       ) {
-        return attempt(prompt, { ...input, placeSkipped: true }, last);
+        return attempt(prompt, { ...input, placeSkipped: true }, last, sendFlagged);
       }
       noteRefusal(
         {
@@ -3929,6 +3993,38 @@ function lineFitsInThree(line: string): boolean {
 export function dropQuestionSentences(text: string): string {
   const kept = sentencesOf(text).filter((sentence) => !sentence.includes('?'));
   return kept.join(' ');
+}
+
+/**
+ * The model's own sentence that refuses the name, taken out of the reply.
+ * The rest is what the model wrote. Nothing is added. Null when the mark is
+ * missing or removing it would leave nothing to send.
+ */
+export function replyWithoutNameArgument(
+  reply: string,
+  argument: string | null | undefined,
+): string | null {
+  const mark = argument?.trim() ?? '';
+  if (!mark) return null;
+  const sentences = sentencesOf(reply);
+  const kept = sentences.filter((sentence) => sentence !== mark);
+  if (kept.length === 0 || kept.length === sentences.length) return null;
+  return kept.join(' ');
+}
+
+/**
+ * What can still be sent from a flagged draft, using only the model's fields
+ * and its own sentences. Null when that would be empty or would need new words.
+ */
+function flaggedDraftRemainder(
+  composed: FriendComposed,
+  problem: 'argued_name' | 'reasked' | 'expecting_age',
+): string | null {
+  if (problem === 'argued_name') {
+    return replyWithoutNameArgument(composed.reply, composed.nameArgument);
+  }
+  const stripped = dropQuestionSentences(composed.reply).trim();
+  return stripped.length > 0 ? stripped : null;
 }
 
 /** Drops a sentence that claims a registration Hale did not make. */
@@ -4616,6 +4712,10 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
     ...(value.childName !== undefined ? { childName: value.childName } : {}),
     ...(value.dueDate !== undefined ? { dueDate: value.dueDate } : {}),
     ...(value.ageGiven !== undefined ? { ageGiven: value.ageGiven } : {}),
+    ...(value.nameArgument !== undefined ? { nameArgument: value.nameArgument } : {}),
+    ...(value.parentNameMisfiled !== undefined
+      ? { parentNameMisfiled: value.parentNameMisfiled }
+      : {}),
     ...(value.placeReacted !== undefined ? { placeReacted: value.placeReacted } : {}),
     ...(value.droppedAsk !== undefined ? { droppedAsk: value.droppedAsk } : {}),
     ...(value.privacyScript !== undefined ? { privacyScript: value.privacyScript } : {}),
