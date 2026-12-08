@@ -38,7 +38,9 @@ import {
  * household group.
  *
  * `FIRST_PASS_HYBRID_ENABLED` (exact `true`, default off) runs Jev, then Haiku on the
- * AI Gateway, before this judge. Off, the requests and the stored hashes are unchanged.
+ * AI Gateway, before this judge. Every Jev kid verdict escalates, and so does an adult
+ * or unsure verdict under 0.5. Off, the requests and the stored hashes are unchanged.
+ * There is no keyword fallback.
  *
  * `unsure` and every failure mean the item is not tracked. A failure is never a verdict:
  * it comes back `held` with why, nothing is written, and the next tick asks again.

@@ -6,7 +6,7 @@ import { JEV_MODEL, type JevChoiceArgs, type JevChoiceEvaluator } from '~/lib/pi
 import { type ClearanceDecision, clearForNonAnthropic } from '~/lib/pipeline/provider-clearance';
 import { type TestDb, createTestDb, seedFamily, seedIntegration } from '~/lib/testing/pglite';
 import { structuredReply } from '~/lib/testing/structured-reply';
-import { FIRST_PASS_KNOWN_UNSAFE_MODEL, sampleFirstPassDecisions } from './hybrid';
+import { sampleFirstPassDecisions } from './hybrid';
 import { judgeKidRelevance } from './judge';
 import {
   KID_VERDICT_TOOL,
@@ -67,7 +67,9 @@ function failingClient() {
   });
 }
 
-function byText(rules: Record<string, { verdict: KidVerdictValue; childName?: string }>): Scripted {
+function byText(
+  rules: Record<string, { verdict: KidVerdictValue; childName?: string; proactive?: boolean }>,
+): Scripted {
   return (input) => ({
     verdicts: input.items.map((entry) => {
       const hit = Object.entries(rules).find(([needle]) => entry.text.includes(needle));
@@ -76,6 +78,7 @@ function byText(rules: Record<string, { verdict: KidVerdictValue; childName?: st
         reason: hit ? `about ${hit[0]}` : 'unclear',
         verdict: hit ? hit[1].verdict : 'unsure',
         childName: hit?.[1].childName ?? null,
+        ...(hit?.[1].proactive === false ? { proactive: false } : {}),
       };
     }),
   });
@@ -200,78 +203,79 @@ describe('first-pass hybrid judge', () => {
     expect(current.calls).toHaveLength(0);
   });
 
-  it('with clearance refused, only the denylist changes and a cached row is reused', async () => {
+  it('with clearance refused, keeps the current judge and reuses a cached row', async () => {
     const first = scriptedClient(byText({ 'Wren swim': { verdict: 'kid', childName: 'Wren' } }));
     await judge([calendar('swim', 'Wren swim')], { client: first.client });
     enable();
-    const current = failingClient();
+    const current = scriptedClient(
+      byText({ 'Registration confirmed': { verdict: 'kid', childName: 'Wren' } }),
+    );
     const jev = jevAlways('kid', 0.99);
     const judged = await judge(
       [calendar('a', 'Registration confirmed'), calendar('swim', 'Wren swim')],
       { client: current.client, evaluate: jev.evaluate, escalation: failingClient().client },
     );
-    expect(judged.find((entry) => entry.ref === 'a')).toMatchObject({ verdict: 'unsure' });
+    expect(judged.find((entry) => entry.ref === 'a')).toMatchObject({ verdict: 'kid' });
     expect(judged.find((entry) => entry.ref === 'swim')).toMatchObject({ verdict: 'kid' });
     expect(jev.calls).toHaveLength(0);
-    expect(current.calls).toHaveLength(0);
+    expect(current.calls).toHaveLength(1);
     const rows = await stored();
     expect(rows.find((row) => row.itemKey === 'key-a')).toMatchObject({
-      verdict: 'unsure',
-      model: FIRST_PASS_KNOWN_UNSAFE_MODEL,
+      verdict: 'kid',
+      model: HAIKU_MODEL,
     });
   });
 
-  it('does not track the known misses, and still tracks a real registration and a booked checkup', async () => {
+  it('sends every Jev kid verdict to Haiku, including a due-prompt marked proactive false', async () => {
     enable();
     const jev = jevAlways('kid', 0.9);
-    const misses = [
-      calendar('reg', 'Registration confirmed'),
-      calendar('wait', 'Waitlist spot'),
-      calendar('eat', 'Kids eat free'),
-      calendar('retail', 'Gap Kids sale'),
-      calendar('due', 'Time for vaccines, please book'),
-    ];
-    const judged = await judge(misses, {
-      client: failingClient().client,
-      evaluate: jev.evaluate,
-      escalation: failingClient().client,
-      clear: true,
-    });
-    expect(judged.every((entry) => entry.verdict === 'unsure')).toBe(true);
-    expect(jev.calls).toHaveLength(0);
-
-    const kept = jevAlways('kid', 0.9);
-    const real = await judge(
-      [
-        calendar('swim', 'Registration confirmed: Preschool Swim Level 1'),
-        calendar('check', "Wren's 18-month checkup"),
-        calendar('time', "Time for Wren's checkup"),
-        calendar('camp', 'soccer camp 20% off'),
-      ],
+    const haiku = scriptedClient(
+      byText({
+        swim: { verdict: 'kid', childName: 'Wren' },
+        vaccines: { verdict: 'kid', proactive: false },
+      }),
+    );
+    const judged = await judge(
+      [calendar('swim', 'Wren swim'), calendar('due', 'Time for vaccines, please book')],
       {
         client: failingClient().client,
-        evaluate: kept.evaluate,
-        escalation: failingClient().client,
+        evaluate: jev.evaluate,
+        escalation: haiku.client,
         clear: true,
       },
     );
-    expect(real.every((entry) => entry.verdict === 'kid')).toBe(true);
-    expect(kept.calls).toHaveLength(4);
-    const shipped = jevAlways('adult', 0.9);
+    expect(judged.find((entry) => entry.ref === 'swim')).toMatchObject({ verdict: 'kid' });
+    expect(judged.find((entry) => entry.ref === 'due')).toMatchObject({ verdict: 'unsure' });
+    expect(jev.calls).toHaveLength(2);
+    expect(haiku.calls).toHaveLength(1);
+    const due = haiku.calls[0]?.items.find((entry) => entry.text.includes('vaccines'));
+    expect(due?.text).toContain('Time for vaccines, please book');
+    const rows = await stored();
+    expect(rows.find((row) => row.itemKey === 'key-due')).toMatchObject({
+      verdict: 'unsure',
+      model: GATEWAY,
+    });
+    expect(rows.find((row) => row.itemKey === 'key-swim')).toMatchObject({
+      verdict: 'kid',
+      model: GATEWAY,
+    });
+    const adult = jevAlways('adult', 0.9);
+    const idle = failingClient();
     const order = await judge([calendar('order', 'Order shipped', { sender: "Carter's" })], {
       client: failingClient().client,
-      evaluate: shipped.evaluate,
-      escalation: failingClient().client,
+      evaluate: adult.evaluate,
+      escalation: idle.client,
       clear: true,
     });
     expect(order[0]).toMatchObject({ verdict: 'adult' });
-    expect(shipped.calls).toHaveLength(1);
+    expect(adult.calls).toHaveLength(1);
+    expect(idle.calls).toHaveLength(0);
   });
 
   it('sends the skill and the item text to Jev, and logs the decision without the subject', async () => {
     enable();
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});
-    const jev = jevAlways('kid', 0.75);
+    const jev = jevAlways('adult', 0.75);
     const title = 'Wren platypus practice';
     const event = calendar('a', title);
     await judge([event], {
@@ -292,7 +296,7 @@ describe('first-pass hybrid judge', () => {
     );
     expect(JSON.stringify(logged)).not.toContain('platypus');
     expect(logged[0]?.[0]).toMatchObject({
-      label: 'kid',
+      label: 'adult',
       model: JEV_MODEL,
       escalated: false,
       confidence: 0.75,
@@ -302,7 +306,7 @@ describe('first-pass hybrid judge', () => {
     );
     expect(sample[0]).toMatchObject({
       itemKey: 'key-a',
-      label: 'kid',
+      label: 'adult',
       model: JEV_MODEL,
       confidence: 0.75,
       escalated: false,
@@ -330,15 +334,26 @@ describe('first-pass hybrid judge', () => {
     );
     expect(lowSample).toMatchObject({ escalated: true, confidence: 0.25, model: GATEWAY });
 
-    const sure = jevAlways('kid', 0.5);
-    const idle = failingClient();
-    const held = await judge([calendar('b', 'Wren music')], {
+    const sureKid = jevAlways('kid', 0.9);
+    const sureHaiku = scriptedClient(byText({ music: { verdict: 'kid', childName: 'Wren' } }));
+    const sure = await judge([calendar('b', 'Wren music')], {
       client: failingClient().client,
-      evaluate: sure.evaluate,
+      evaluate: sureKid.evaluate,
+      escalation: sureHaiku.client,
+      clear: true,
+    });
+    expect(sure[0]).toMatchObject({ verdict: 'kid' });
+    expect(sureHaiku.calls).toHaveLength(1);
+
+    const heldAdult = jevAlways('adult', 0.5);
+    const idle = failingClient();
+    const held = await judge([calendar('e', 'Spin class')], {
+      client: failingClient().client,
+      evaluate: heldAdult.evaluate,
       escalation: idle.client,
       clear: true,
     });
-    expect(held[0]).toMatchObject({ verdict: 'kid' });
+    expect(held[0]).toMatchObject({ verdict: 'adult' });
     expect(idle.calls).toHaveLength(0);
 
     const timed = jevAlways('kid', 0.9);
@@ -416,12 +431,13 @@ describe('first-pass hybrid judge', () => {
     enable();
     await judge([calendar('a', 'Registration confirmed')], {
       client: failingClient().client,
-      evaluate: jevAlways('kid', 0.99).evaluate,
+      evaluate: jevAlways('adult', 0.9).evaluate,
+      escalation: failingClient().client,
       clear: true,
     });
     expect((await stored())[0]).toMatchObject({
-      verdict: 'unsure',
-      model: FIRST_PASS_KNOWN_UNSAFE_MODEL,
+      verdict: 'adult',
+      model: JEV_MODEL,
     });
     process.env.FIRST_PASS_HYBRID_ENABLED = undefined;
     const current = scriptedClient(byText({ 'Registration confirmed': { verdict: 'kid' } }));

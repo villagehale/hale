@@ -1,6 +1,5 @@
 import type { AgentClient, LaneConfig } from '@hale/agent';
 import { type Database, schema } from '@hale/db';
-import { deriveStage } from '@hale/types';
 import { desc, gte } from 'drizzle-orm';
 import {
   FIRST_PASS_HAIKU_BUDGET,
@@ -31,24 +30,23 @@ import {
   kidSkillMessage,
   kidVerdictsContract,
 } from './skill-contract';
-import { knownUnsafeKidMiss } from './unsafe-miss';
 
 /**
  * Flagged first pass in front of the kid-relevance judge.
  *
  * Jev reads the skill file (rule #2) and one item. The item text is the title, the
  * place and the sender. Children and notMineHints are family context the skill already
- * requires, not mailbox content. No body is sent. A top-class probability under 0.5, a
- * timeout, or a kid verdict in a family with a teenager (rule #1: the stored row needs
- * a child) escalates to Haiku. Haiku failure uses the current judge.
+ * requires, not mailbox content. No body is sent. There is no keyword list. A kid
+ * verdict always escalates, because Jev cannot return `proactive` and a due-prompt
+ * must stay don't-text. An adult or unsure verdict under 0.5, or a timeout, escalates
+ * too. Haiku returns the full verdict. Haiku failure uses the current judge.
  *
  * Provider clearance still refuses Google-derived content. Until that allowlist lands,
- * production takes the current judge, and the denylist is the only new behaviour.
+ * the flag changes nothing.
  */
 
 export const FIRST_PASS_JEV_TIMEOUT_MS = 2_000;
 export const FIRST_PASS_JEV_MIN_CONFIDENCE = 0.5;
-export const FIRST_PASS_KNOWN_UNSAFE_MODEL = 'rule:known-unsafe';
 const FIRST_PASS_ESCALATION_LABEL = 'gateway:anthropic/claude-haiku-5.5';
 
 const JEV_SUFFIX =
@@ -120,21 +118,18 @@ export function googleFirstPassClearance(stage: string): Promise<ClearanceDecisi
 }
 
 /**
- * Items whose stored hash carries the hybrid tag. Flag off: nothing. Flag on: a known
- * miss always, and a Gmail or Calendar item when clearance allows a non-Anthropic call.
- * The minted clearance from this probe is discarded. Each later call mints its own.
+ * Items whose stored hash carries the hybrid tag. Flag off: nothing. Flag on: a Gmail
+ * or Calendar item when clearance allows a non-Anthropic call. The minted clearance
+ * from this probe is discarded. Each later call mints its own.
  */
 export async function hybridPassPredicate(
-  items: readonly Pick<KidRelevanceItem, 'source' | 'title' | 'place' | 'sender'>[],
+  items: readonly Pick<KidRelevanceItem, 'source'>[],
   clear: (stage: string) => Promise<ClearanceDecision> = googleFirstPassClearance,
-): Promise<(item: Pick<KidRelevanceItem, 'source' | 'title' | 'place' | 'sender'>) => boolean> {
+): Promise<(item: Pick<KidRelevanceItem, 'source'>) => boolean> {
   if (!firstPassHybridEnabled()) return () => false;
   const google = items.some((item) => item.source === 'gmail' || item.source === 'google_calendar');
   const live = google && 'cleared' in (await clear('kid-relevance first pass'));
-  return (item) => {
-    if (knownUnsafeKidMiss(item)) return true;
-    return live && item.source !== 'group';
-  };
+  return (item) => live && item.source !== 'group';
 }
 
 /** The Jev question for one item. `state` is the skill input, one item, no body. */
@@ -194,10 +189,6 @@ function topClassConfidence(result: JevChoiceResult<KidVerdictValue>): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
-function familyHasTeen(children: readonly KidRelevanceChild[], now: Date): boolean {
-  return children.some((child) => deriveStage(child.dateOfBirth, now) === 'teenager');
-}
-
 function escalationLabel(): string {
   try {
     return firstPassEscalationRoute().spec;
@@ -206,36 +197,15 @@ function escalationLabel(): string {
   }
 }
 
-function jevVerdict(choice: KidVerdictValue, ref: string): Verdict {
-  const reason =
-    choice === 'kid'
-      ? 'a kid item, from the first pass'
-      : choice === 'adult'
+/** Adult and unsure only. A kid verdict never stops at Jev: Haiku sets proactive. */
+function jevVerdict(choice: Exclude<KidVerdictValue, 'kid'>, ref: string): Verdict {
+  return {
+    ref,
+    reason:
+      choice === 'adult'
         ? "the parent's own, from the first pass"
-        : 'open either way, from the first pass';
-  return {
-    ref,
-    reason,
+        : 'open either way, from the first pass',
     verdict: choice,
-    childName: null,
-    ...(choice === 'kid' ? { proactive: true } : {}),
-  };
-}
-
-function denylistVerdict(ref: string, due: boolean): Verdict {
-  if (due) {
-    return {
-      ref,
-      reason: 'a checkup that is due, from the first pass',
-      verdict: 'kid',
-      proactive: false,
-      childName: null,
-    };
-  }
-  return {
-    ref,
-    reason: 'not a kid item, from the first pass',
-    verdict: 'unsure',
     childName: null,
   };
 }
@@ -264,25 +234,7 @@ function elapsed(since: number): number {
 }
 
 export async function runFirstPass(run: FirstPassRun): Promise<FirstPassResult> {
-  const teen = familyHasTeen(run.children, run.now);
   const ready: Ready[] = [];
-  const pending: Tagged[] = [];
-  for (const tagged of run.items) {
-    const miss = knownUnsafeKidMiss(tagged.item);
-    if (!miss) {
-      pending.push(tagged);
-      continue;
-    }
-    const verdict = denylistVerdict(tagged.ref, miss.kind === 'due_prompt');
-    ready.push({
-      tagged,
-      verdict,
-      model: FIRST_PASS_KNOWN_UNSAFE_MODEL,
-      confidence: 1,
-      escalated: false,
-      latencyMs: 0,
-    });
-  }
 
   const evaluate =
     run.evaluate ??
@@ -290,7 +242,7 @@ export async function runFirstPass(run: FirstPassRun): Promise<FirstPassResult> 
       evaluateJevChoice(args, clearance, { timeoutMs: FIRST_PASS_JEV_TIMEOUT_MS }));
 
   const classified = await Promise.all(
-    pending.map(async (tagged): Promise<Ready | Escalation> => {
+    run.items.map(async (tagged): Promise<Ready | Escalation> => {
       const started = Date.now();
       try {
         const decision = await run.clear('kid-relevance first pass jev');
@@ -304,9 +256,10 @@ export async function runFirstPass(run: FirstPassRun): Promise<FirstPassResult> 
         const confidence = topClassConfidence(result);
         const latencyMs = elapsed(started);
         const thin = confidence < FIRST_PASS_JEV_MIN_CONFIDENCE;
-        const teenKid = result.choice === 'kid' && teen;
         if (thin) recordModelFallback('kid-relevance first pass jev', 'low_confidence');
-        if (thin || teenKid) return { tagged, confidence, latencyMs };
+        // Jev has no proactive field. Every kid verdict goes to Haiku, which can
+        // mark a due-prompt proactive false. Adult and unsure stay when they clear 0.5.
+        if (thin || result.choice === 'kid') return { tagged, confidence, latencyMs };
         return {
           tagged,
           verdict: jevVerdict(result.choice, tagged.ref),

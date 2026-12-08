@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { pickLane } from '@hale/agent';
 import type { Database } from '@hale/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -54,19 +55,30 @@ describe('hybridPassPredicate', () => {
     expect(clear).not.toHaveBeenCalled();
   });
 
-  it('keeps a known miss when clearance refuses, and a google item only when it allows', async () => {
+  it('stays off the pass when clearance refuses, and takes a google item only when it allows', async () => {
     vi.stubEnv('FIRST_PASS_HYBRID_ENABLED', 'true');
     const refused = vi.fn(async () => ({ refused: 'google_derived_input' as const }));
     const blocked = await hybridPassPredicate([gmail, bare, group], refused);
     expect(blocked(gmail)).toBe(false);
+    expect(blocked(bare)).toBe(false);
     expect(blocked(group)).toBe(false);
-    expect(blocked(bare)).toBe(true);
     expect(refused).toHaveBeenCalledOnce();
 
     const allowed = vi.fn((stage: string) => clearForNonAnthropic({ kind: 'parent_text' }, stage));
     const open = await hybridPassPredicate([gmail, group], allowed);
     expect(open(gmail)).toBe(true);
     expect(open(group)).toBe(false);
+  });
+});
+
+describe('the first-pass path', () => {
+  it('has no word-list regex and no keyword verdict', () => {
+    const wordList = /\\{1,2}b\((?:\?:)?[A-Za-z]{2,}(?:\|[A-Za-z]{2,})+\)\\{1,2}b/;
+    for (const name of ['hybrid.ts', 'flag.ts', 'judge.ts']) {
+      const source = readFileSync(new URL(`./${name}`, import.meta.url), 'utf8');
+      expect(source, name).not.toMatch(wordList);
+      expect(source, name).not.toMatch(/knownUnsafe|rule:known-unsafe|denylist/);
+    }
   });
 });
 
@@ -136,7 +148,7 @@ describe('writeFirstPassDecisions', () => {
         source: 'gmail',
         itemKey: 'message-1',
         label: 'unsure',
-        model: 'rule:known-unsafe',
+        model: 'typesafe-ai/jev',
         confidenceMillis: 1000,
         escalated: false,
         latencyMs: 0,
