@@ -57,6 +57,36 @@ export interface QueueSql {
   executeSql(text: string, values: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }>;
 }
 
+/**
+ * Point one active job at a shorter retry than the queue's. pg-boss copies the
+ * row's retry columns when it fails the job, and `fail` has no per-call override.
+ * Only an active row is changed: a job that already left `active` keeps the policy
+ * it had. Returns how many rows moved.
+ */
+export async function retuneJobRetry(
+  db: QueueSql,
+  schema: string,
+  queue: string,
+  id: string,
+  retry: { retryLimit: number; retryDelay: number; retryBackoff: boolean },
+): Promise<number> {
+  const safe = assertQueueSchema(schema);
+  if (!Number.isInteger(retry.retryLimit) || retry.retryLimit < 0) {
+    throw new Error('refusing a retry limit that is not a whole number');
+  }
+  if (!Number.isInteger(retry.retryDelay) || retry.retryDelay < 0) {
+    throw new Error('refusing a retry delay that is not a whole number of seconds');
+  }
+  const { rows } = await db.executeSql(
+    `UPDATE ${safe}.job
+     SET retry_limit = $3, retry_delay = $4, retry_backoff = $5
+     WHERE name = $1 AND id = $2 AND state = 'active'
+     RETURNING id`,
+    [queue, id, retry.retryLimit, retry.retryDelay, retry.retryBackoff],
+  );
+  return rows.length;
+}
+
 /** Schema names are interpolated. Only the two Hale pg-boss schemas are allowed. */
 export function assertQueueSchema(schema: string): string {
   if (!ALLOWED_SCHEMAS.has(schema)) {

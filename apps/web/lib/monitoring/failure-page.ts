@@ -179,10 +179,10 @@ export const OPS_PAGE_ROUTE = 'ops:page';
  */
 export const OPS_PAGE_VOCABULARY = {
   group_plan_unwritten: { change: ['added', 'moved', 'cancelled'] },
-  /** A coach turn hit its 90s deadline. Nothing was texted. The job is deferred
-   * so the re-drive can answer once the connections it was holding are free.
-   * `ref` is the inbound channel message id. */
-  coach_turn_deadline: { reason: ['turn_timeout'] },
+  /** A coach turn hit its cutover or its 90s deadline. `cutover` is the fast reply
+   * taking over while the parent is still waiting; `turn_timeout` is a deadline the
+   * parent was not answered on. `ref` is the inbound channel message id. */
+  coach_turn_deadline: { reason: ['turn_timeout', 'cutover'] },
   group_conflict_unwritten: { stage: ['skill_load', 'after_retry'] },
   spoken_line_unwritten: { stage: ['skill_load', 'after_retry'] },
   /** VIL-721 · the one Google link's text: the model could not write it, so it did not go. */
@@ -576,6 +576,11 @@ function isPerRefPage(page: OpsPage): page is Extract<OpsPage, { site: OpsPagePe
 function opsPageClaimKey(page: OpsPage): string {
   const site = failureCategory(page.site);
   if (page.site === 'loop_silent') return `${site}:${failureCategory(page.facts.loop)}`;
+  // A cutover and a deadline miss on the same text are two alerts. The reason is part
+  // of the claim so one does not swallow the other inside the hour.
+  if (page.site === 'coach_turn_deadline') {
+    return `${site}:${uuidOr(page.ref, 'redacted')}:${failureCategory(page.facts.reason)}`;
+  }
   const ref = isPerRefPage(page) || page.site === 'email_handle_unsent' ? page.ref : undefined;
   return ref === undefined ? site : `${site}:${uuidOr(ref, 'redacted')}`;
 }

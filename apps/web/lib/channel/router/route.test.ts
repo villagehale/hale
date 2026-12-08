@@ -1,7 +1,7 @@
 import { createHash, createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import Anthropic from '@anthropic-ai/sdk';
-import type { AgentClient, RegisteredTool, Skill } from '@hale/agent';
+import type { AgentClient, RegisteredTool, RunAgentArgs, Skill } from '@hale/agent';
 import { type Database, schema } from '@hale/db';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,8 +20,8 @@ vi.mock('~/lib/channel/linq/effect', async (importOriginal) => ({
 }));
 import { SCHOOL_BREAK_ENABLED_ENV } from '~/lib/care/school-break/flag';
 import type { ActivityPromise } from '~/lib/channel/activity/commitment';
-import type { FindReplyGate } from '~/lib/channel/coach/find-reasoning-judge';
-import { channelCoachRuntime } from '~/lib/channel/coach/runtime';
+import { type FindReplyGate, findReplyNotJudged } from '~/lib/channel/coach/find-reasoning-judge';
+import { type ChannelCoachPorts, channelCoachRuntime } from '~/lib/channel/coach/runtime';
 import { createConsentAskWriter } from '~/lib/channel/consent-ask';
 import type { ChannelMessageReceivedJob } from '~/lib/channel/inbound-route';
 import {
@@ -76,6 +76,7 @@ import {
   CRISIS_ANSWERED_ROUTE,
   CRISIS_UNANSWERED_AUDIT_ACTION,
   CRISIS_UNANSWERED_PAGE_ROUTE,
+  pageOps,
 } from '~/lib/monitoring/failure-page';
 import type { IncidentFailure } from '~/lib/monitoring/provider-health';
 import { FakeRateLimiter } from '~/lib/rate-limit/fake';
@@ -598,6 +599,7 @@ function harness(
     searchWeekdays?: ChannelRouterDeps['searchWeekdays'];
     dispatchDeepResearch?: ChannelRouterDeps['dispatchDeepResearch'];
     turnDeadlineMs?: number;
+    turnCutoverMs?: number;
     callTimeoutMs?: number;
     sendParentReaction?: ChannelRouterDeps['sendParentReaction'];
     bubbleGapMs?: number;
@@ -706,6 +708,7 @@ function harness(
       limiter: options.limiter ?? new FakeRateLimiter(() => NOW.getTime()),
       now: () => NOW,
       turnDeadlineMs: options.turnDeadlineMs,
+      turnCutoverMs: options.turnCutoverMs,
       callTimeoutMs: options.callTimeoutMs,
       log: {
         info: (...args: unknown[]) => logs.push(args),
@@ -6659,6 +6662,185 @@ describe('turn deadline (VIL-400)', () => {
     effectDecide.mockReset();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
+  });
+
+  const FAST_REPLY = 'Saturday swim is at 9.';
+  const SLOW_REPLY = 'SLOW SHOULD NOT SEND';
+
+  function modelAnswer(answer: string) {
+    return {
+      answer,
+      steps: 1,
+      hitMaxSteps: false,
+      truncatedRetries: 0,
+      truncated: false,
+      usage: {
+        promptTokens: 10,
+        cacheCreationTokens: 0,
+        cacheReadTokens: 0,
+        completionTokens: 4,
+      },
+    };
+  }
+
+  function cutoverPorts(
+    runAgent: ChannelCoachPorts['runAgent'],
+    onCutover: ChannelCoachPorts['onCutover'],
+  ): ChannelCoachPorts {
+    const skill: Skill = {
+      meta: { name: 'coach-channel-sms', whenToUse: 'x', task: 'converse', tools: [] },
+      instructions: 'be terse',
+    };
+    return {
+      loadSkill: async () => skill,
+      loadTranscript: async () => [],
+      loadContext: async (input) =>
+        ({
+          question: input.question,
+          transcript: input.transcript,
+          memoryFacts: [],
+          location: { city: null, province: null, country: 'Canada' },
+        }) as never,
+      loadChildren: async () => [],
+      loadRegistrationWindows: async () => [],
+      loadHealthPlace: async () => null,
+      buildTools: () => [] as RegisteredTool[],
+      nearbySaid: async () => null,
+      guardDeps: { async writeAudit() {} },
+      client: () => ({ messages: {} }) as AgentClient,
+      fastClient: () => ({ messages: {} }) as AgentClient,
+      readFindTurn: async () => ({ findTurn: false, reason: 'not_find' }),
+      judgeFindReply: findReplyNotJudged,
+      runAgent,
+      onCutover,
+      recordRun: async () => undefined,
+      now: () => NOW,
+    };
+  }
+
+  it('a hung coach cuts over once: one fast reply, the slow path aborted, typing still up', async () => {
+    vi.stubEnv('LINQ_API_KEY', '');
+    const events: string[] = [];
+    let slowSignal: AbortSignal | undefined;
+    let releaseSlow: () => void = () => undefined;
+    const slowGate = new Promise<void>((resolve) => {
+      releaseSlow = resolve;
+    });
+    const calls: RunAgentArgs[] = [];
+    const dbHolder: { db: Database | null } = { db: null };
+    const coach = channelCoachRuntime(
+      cutoverPorts(
+        async (args) => {
+          calls.push(args);
+          if (args.maxSteps === 1) {
+            events.push('fast');
+            return modelAnswer(FAST_REPLY);
+          }
+          slowSignal = args.signal;
+          await slowGate;
+          return modelAnswer(SLOW_REPLY);
+        },
+        async (input) => {
+          if (!dbHolder.db) throw new Error('cutover page has no database');
+          await pageOps(dbHolder.db, {
+            site: 'coach_turn_deadline',
+            facts: { reason: 'cutover' },
+            ref: input.channelMessageId,
+          });
+        },
+      ),
+    );
+    const h = harness({
+      coach,
+      turnDeadlineMs: 6_000,
+      turnCutoverMs: 1_500,
+      context: {
+        body: 'anything indoors this weekend?',
+        reply: { channel: 'imessage', to: PHONE, chatId: 'chat-1', replyToMessageId: 'in-1' },
+      },
+    });
+    dbHolder.db = h.fake.db;
+    const warn = h.deps.log.warn.bind(h.deps.log);
+    h.deps.log.warn = (...args: unknown[]) => {
+      const phase = (args[0] as { phase?: string } | undefined)?.phase;
+      if (phase === 'start' || phase === 'stop') events.push(phase);
+      warn(...args);
+    };
+    const paged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const result = await routeChannelMessage(h.deps, job());
+
+      expect(result.status).toBe('agent_replied');
+      expect(h.transport.sent.map((sent) => sent.body)).toEqual([FAST_REPLY]);
+      expect(calls).toHaveLength(2);
+      expect(calls[1]?.maxSteps).toBe(1);
+      expect(calls[1]?.tools).toEqual([]);
+      expect(calls[1]?.skill.instructions).toBe(calls[0]?.skill.instructions);
+      expect(calls[1]?.systemExtras).toEqual(calls[0]?.systemExtras);
+      expect(slowSignal?.aborted).toBe(true);
+      const fastAt = events.indexOf('fast');
+      expect(events.indexOf('start')).toBeGreaterThanOrEqual(0);
+      expect(fastAt).toBeGreaterThan(events.indexOf('start'));
+      expect(events.indexOf('stop')).toBeGreaterThan(fastAt);
+      expect(paged).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 'coach_turn_deadline', reason: 'cutover' }),
+        expect.stringContaining('paging #ops'),
+      );
+    } finally {
+      releaseSlow();
+      paged.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('a fast reply that fails defers the turn, pages the cutover and the miss', async () => {
+    let releaseSlow: () => void = () => undefined;
+    const slowGate = new Promise<void>((resolve) => {
+      releaseSlow = resolve;
+    });
+    const dbHolder: { db: Database | null } = { db: null };
+    const coach = channelCoachRuntime(
+      cutoverPorts(
+        async (args) => {
+          if (args.maxSteps === 1) throw new Error('fast reply unavailable');
+          await slowGate;
+          return modelAnswer(SLOW_REPLY);
+        },
+        async (input) => {
+          if (!dbHolder.db) throw new Error('cutover page has no database');
+          await pageOps(dbHolder.db, {
+            site: 'coach_turn_deadline',
+            facts: { reason: 'cutover' },
+            ref: input.channelMessageId,
+          });
+        },
+      ),
+    );
+    const h = harness({
+      coach,
+      turnDeadlineMs: 4_000,
+      turnCutoverMs: 200,
+    });
+    dbHolder.db = h.fake.db;
+    const paged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      await expect(routeChannelMessage(h.deps, job())).rejects.toMatchObject({
+        name: 'TurnDeferred',
+        reason: 'turn_timeout',
+      });
+      expect(h.transport.sent).toEqual([]);
+      expect(paged).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 'coach_turn_deadline', reason: 'cutover' }),
+        expect.stringContaining('paging #ops'),
+      );
+      expect(paged).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 'coach_turn_deadline', reason: 'turn_timeout' }),
+        expect.stringContaining('paging #ops'),
+      );
+    } finally {
+      releaseSlow();
+      paged.mockRestore();
+    }
   });
 });
 

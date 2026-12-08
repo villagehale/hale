@@ -75,6 +75,11 @@ export interface ChannelTurn {
    * Absent on a text-only turn.
    */
   inboundMedia?: readonly InboundMediaPart[];
+  /**
+   * The inbound row this turn answers. The cutover page's ref. Present on a routed
+   * turn; absent when the runtime is called on its own.
+   */
+  inboundChannelMessageId?: string | null;
   /** VIL-477 — the Linq group this turn is in; absent/null on a 1:1 or SMS turn. */
   groupChatId?: string | null;
   /**
@@ -197,6 +202,11 @@ export interface ChannelTurnResult {
    */
   voiceMemo?: boolean;
   /**
+   * This reply was written by the fast model after the slow path was stopped.
+   * Absent on an ordinary turn, so its result shape is today's.
+   */
+  cutover?: true;
+  /**
    * VIL-680 — the tapback the model chose for the parent's message, with how many other
    * tools this turn ran: a turn whose tools ran keeps its words (router/reaction-plan.ts).
    * Only on a turn lit for reactions (`ChannelTurn.reactions`); null there when the model
@@ -289,6 +299,23 @@ export class ChannelTurnFailed extends Error {
  * where "nothing was changed" is the true sentence. */
 export function draftsFromFailure(err: unknown): readonly string[] {
   return err instanceof ChannelTurnFailed ? err.draftedActionIds : [];
+}
+
+/**
+ * The fast reply did not produce an answer. The slow path is already stopped, so the
+ * router defers the turn on the short deadline retry rather than leaving the parent
+ * unanswered or sending a placeholder.
+ */
+export class CutoverUnanswered extends ChannelTurnFailed {
+  readonly cutoverMiss = true;
+
+  constructor(
+    message: string,
+    options: { cause?: unknown; draftedActionIds: readonly string[]; untouched?: boolean },
+  ) {
+    super(message, options);
+    this.name = 'CutoverUnanswered';
+  }
 }
 
 /**

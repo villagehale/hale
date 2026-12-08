@@ -4,6 +4,9 @@ import {
   GATE_TIMEOUT,
   OFF_DOMAIN_TIMEOUT,
   READER_TIMEOUT,
+  TURN_CUTOVER_MS,
+  TURN_FAST_REPLY_BUDGET_MS,
+  TURN_FAST_REPLY_HEADROOM_MS,
   TURN_TIMEOUT,
 } from '~/lib/channel/config';
 
@@ -63,6 +66,26 @@ const turnScope = new AsyncLocalStorage<AbortSignal>();
 const deadlineAt = new WeakMap<AbortSignal, number>();
 const tailHoldMs = new WeakMap<AbortSignal, number>();
 
+/** The fast reply's clock. It aborts the slow path only. The turn signal stays open
+ * so the fast reply and the send can still finish. */
+export interface TurnCutover {
+  readonly signal: AbortSignal;
+  readonly budgetMs: number;
+}
+
+const cutoverOf = new WeakMap<AbortSignal, TurnCutover>();
+
+/**
+ * Room for a fast reply before the hard deadline, or null when there is not enough
+ * left for the reply and the send. A test deadline shorter than the cutover does not
+ * arm one, so a turn that is already out of time still sends nothing.
+ */
+export function fastReplyBudgetMs(deadlineMs: number, cutoverMs: number): number | null {
+  const room = deadlineMs - cutoverMs;
+  if (room <= TURN_FAST_REPLY_HEADROOM_MS) return null;
+  return Math.min(TURN_FAST_REPLY_BUDGET_MS, room - TURN_FAST_REPLY_HEADROOM_MS);
+}
+
 /**
  * How long a claim read and its send may keep going after the turn deadline.
  * A fresh read is 15s and a send is 8s; two bubbles need the rest. The queue
@@ -95,10 +118,28 @@ function tailCovers(signal: AbortSignal): boolean {
 /** The turn's deadline signal, remembering when it fires so a step can ask how much of
  * the turn is left before it starts (VIL-581: a claim read the turn cannot finish is
  * never started). */
-export function turnDeadlineSignal(ms: number): AbortSignal {
+export function turnDeadlineSignal(ms: number, cutoverMs = TURN_CUTOVER_MS): AbortSignal {
   const signal = AbortSignal.timeout(ms);
   deadlineAt.set(signal, Date.now() + ms);
+  const budgetMs = fastReplyBudgetMs(ms, cutoverMs);
+  if (budgetMs !== null) {
+    cutoverOf.set(signal, { signal: AbortSignal.timeout(cutoverMs), budgetMs });
+  }
   return signal;
+}
+
+/** The cutover armed for this turn, or undefined when the deadline left no room. */
+export function currentCutover(): TurnCutover | undefined {
+  const signal = turnScope.getStore();
+  return signal ? cutoverOf.get(signal) : undefined;
+}
+
+/** Resolves when `signal` aborts. Already-aborted resolves at once. */
+export function whenAborted(signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    signal.addEventListener('abort', () => resolve(), { once: true });
+  });
 }
 
 /** Milliseconds left in this turn, or undefined outside a turn made by

@@ -78,10 +78,29 @@ export const CHANNEL_MESSAGE_RECEIVED_POLICY = 'singleton';
  * These sit on the QUEUE rather than on each send, which is how the policy converges on
  * an environment where the queue already exists — see inbound-deps.ts, where
  * createQueue + updateQueue are run as a pair for exactly that reason.
+ *
+ * A `turn_timeout` is not this window. The drain retunes that job to
+ * {@link TURN_CUTOVER_RETRY} before it fails, so a deadline miss retries within a few
+ * minutes and then stops. Every other deferral keeps the long window below.
  */
 export const CHANNEL_MESSAGE_RECEIVED_RETRY = {
   retryLimit: 8,
   retryDelay: 15,
+  retryBackoff: true,
+} as const;
+
+/**
+ * How a turn that missed its deadline is re-driven.
+ *
+ * pg-boss draws each wait uniformly from `[delay·2^n, delay·2^(n+1))` seconds, where
+ * `n` is the retry count already spent. With delay 20 that is about 20–40s, then
+ * 40–80s, then 80–160s. `retryLimit` 3 is three re-drives after the first attempt, so
+ * the parent is answered or the job dead-letters inside a few minutes. The queue's own
+ * {@link CHANNEL_MESSAGE_RECEIVED_RETRY} stays the long window for every other deferral.
+ */
+export const TURN_CUTOVER_RETRY = {
+  retryLimit: 3,
+  retryDelay: 20,
   retryBackoff: true,
 } as const;
 
@@ -103,6 +122,29 @@ export const CHANNEL_MESSAGE_RECEIVED_DLQ = 'channel.message.received.dead';
  * its own budget.
  */
 export const TURN_DEADLINE_MS = 90_000;
+
+/**
+ * When the slow coach is still going, stop waiting and ask a fast model for a real
+ * short reply. 68s leaves {@link TURN_DEADLINE_MS} minus this, minus the send headroom,
+ * for that reply to finish well before the hard deadline.
+ */
+export const TURN_CUTOVER_MS = 68_000;
+
+/**
+ * How long the fast reply may think. Two provider attempts
+ * ({@link TURN_FAST_REPLY_ATTEMPT_MS}) fit inside it, and 68s + 12s ends around 80s,
+ * about 10s before the hard deadline, which is the room the send and the claim need.
+ */
+export const TURN_FAST_REPLY_BUDGET_MS = 12_000;
+
+/** Seconds kept after the fast reply so the send and the claim still fit before 90s.
+ * A deadline with less room than this does not arm the cutover. */
+export const TURN_FAST_REPLY_HEADROOM_MS = 2_000;
+
+/** One provider attempt inside the fast reply. A timeout or a 5xx fails over to the
+ * other provider inside {@link TURN_FAST_REPLY_BUDGET_MS}; the turn abort is not a
+ * failover, so this has to be shorter than the budget. */
+export const TURN_FAST_REPLY_ATTEMPT_MS = 5_000;
 
 /**
  * Bound for one DB read on the turn (an open-question reader, GATE 2c, GATE
