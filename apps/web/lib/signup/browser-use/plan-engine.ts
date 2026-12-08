@@ -1,6 +1,9 @@
 import { presentUntrusted } from '@hale/agent';
 import type { AuthorizedSignupPlanResume } from '@hale/db';
 import { isEnabled } from '@hale/flags';
+import { withoutActivationLink } from '../auto-registration/activation-link';
+import { openResolvedActivationLink } from '../auto-registration/activation-open';
+import { activationFollowBindings } from '../auto-registration/generated-sign-in';
 import { takeoverLinkEnabled } from '../takeover/flag';
 import { type TakeoverPurpose, takeoverPurpose } from '../takeover/purpose';
 import { chargesNothing, compareCart, hasUnstatedPrice } from '../terms/cart';
@@ -27,6 +30,7 @@ import {
   secretBindingsFor,
   settleBrowser,
   signupFacts,
+  startGeneratedAccountSignIn,
   stopAndReadCost,
   structuredOutput,
   sumCost,
@@ -214,6 +218,10 @@ export interface BrowserUsePlanInput
     | 'credentials'
     | 'accountCreate'
     | 'emailCode'
+    | 'readActivationLink'
+    | 'activationOpened'
+    | 'generatedAccount'
+    | 'generatedAccountSignIn'
     | 'joinWaitlist'
     | 'askedStart'
   > {
@@ -714,7 +722,7 @@ async function drivePlan(
       };
     }
     const summary = await deps.api.getRun(runId);
-    const ids = {
+    let ids = {
       runId,
       sessionId: summary.sessionId || tracker.sessionId || null,
       costUsd: summary.totalCostUsd,
@@ -740,9 +748,132 @@ async function drivePlan(
       lastTakeover ? structuredOutput(summary.output) : summary.output,
     );
     if (!parsed) return mayHavePaid('unreadable_output');
-    const output = { ...parsed, detail: detailForLane(parsed.detail, takeover) };
+    let output = { ...parsed, detail: detailForLane(parsed.detail, takeover) };
     if (output.payment_details_entered) return mayHavePaid('payment_boundary');
-    const live = waited.liveViewUrl;
+    let live = waited.liveViewUrl;
+    let activationFollowed = false;
+    let openedLink: string | null = null;
+    if (output.outcome === 'needs_human' && output.detail === 'activation_link') {
+      const providerHost = new URL(input.registrationUrl).hostname;
+      const opened = await openResolvedActivationLink({
+        ...(input.readActivationLink ? { read: input.readActivationLink } : {}),
+        providerHost,
+        browserId: tracker.browserId,
+        sleep: deps.sleep,
+        now: deps.now,
+        ...(deps.openActivationLink ? { open: deps.openActivationLink } : {}),
+        getCdpUrl: async (browserId) => (await deps.api.getBrowser(browserId)).cdpUrl ?? null,
+      });
+      if (!opened.ok) return mayHavePaid(opened.detail);
+      if (!ids.sessionId) return mayHavePaid('activation_link_unopened');
+      const text = taskWithFacts(await runSkill(), planFacts({ ...input, activationOpened: true }));
+      const bindings = activationFollowBindings(secretBindingsFor(input));
+      const resumed = await resumeSessionRun(deps, tracker, {
+        sessionId: ids.sessionId,
+        text,
+        maxCostUsd: SIGNUP_RUN_MAX_COST_USD,
+        outputSchema,
+        ...(bindings ? { secretBindings: bindings } : {}),
+      });
+      if (!resumed.ok) return mayHavePaid(resumed.detail);
+      runId = resumed.runId;
+      tracker.runId = resumed.runId;
+      await input.onCheckpoint({
+        phase: 'signup',
+        runId,
+        sessionId: ids.sessionId,
+        browserId: tracker.browserId,
+        ...takeoverMark,
+      });
+      const nextWait = await waitForRunUntil(deps, runId, input.waitUntil.getTime(), tracker);
+      if (nextWait.kind === 'timeout') {
+        return {
+          outcome: 'checkpointed',
+          resume: {
+            phase: 'signup',
+            runId,
+            sessionId: tracker.sessionId ?? ids.sessionId,
+            browserId: tracker.browserId,
+            ...takeoverMark,
+          },
+        };
+      }
+      const nextSummary = await deps.api.getRun(runId);
+      ids = {
+        runId,
+        sessionId: nextSummary.sessionId || ids.sessionId,
+        costUsd: sumCost(ids.costUsd, nextSummary.totalCostUsd),
+      };
+      if (ids.sessionId) tracker.sessionId = ids.sessionId;
+      if (nextWait.status === 'failed') return mayHavePaid('run_failed');
+      if (nextWait.status === 'cancelled') return mayHavePaid('run_cancelled');
+      const nextParsed = parsePlanOutput(
+        lastTakeover ? structuredOutput(nextSummary.output) : nextSummary.output,
+      );
+      if (!nextParsed) return mayHavePaid('unreadable_output');
+      const next = { ...nextParsed, detail: detailForLane(nextParsed.detail, takeover) };
+      if (next.payment_details_entered) return mayHavePaid('payment_boundary');
+      if (next.outcome === 'needs_human' && next.detail === 'activation_link') {
+        return mayHavePaid('activation_link_timeout');
+      }
+      output = next;
+      live = nextWait.liveViewUrl ?? live;
+      activationFollowed = true;
+      openedLink = opened.url;
+    }
+    if (
+      activationFollowed &&
+      output.outcome === 'needs_login' &&
+      output.detail === 'login_wall' &&
+      ids.sessionId
+    ) {
+      const text = taskWithFacts(
+        await runSkill(),
+        planFacts({ ...input, activationOpened: true, generatedAccountSignIn: true }),
+      );
+      const started = await startGeneratedAccountSignIn({
+        registrationUrl: input.registrationUrl,
+        generatedAccount: input.generatedAccount,
+        credentials: input.credentials,
+        deps,
+        tracker,
+        sessionId: ids.sessionId,
+        task: text,
+        outputSchema,
+        maxCostUsd: SIGNUP_RUN_MAX_COST_USD,
+      });
+      if (started.started) {
+        runId = started.runId;
+        const signedWait = await waitForRunUntil(deps, runId, input.waitUntil.getTime(), tracker);
+        if (signedWait.kind === 'timeout') {
+          await deps.api.cancelRun(runId).catch(() => undefined);
+          if (signedWait.liveViewUrl) live = signedWait.liveViewUrl;
+        } else if (signedWait.status !== 'failed' && signedWait.status !== 'cancelled') {
+          const signedSummary = await deps.api.getRun(runId);
+          ids = {
+            runId,
+            sessionId: signedSummary.sessionId || ids.sessionId,
+            costUsd: sumCost(ids.costUsd, signedSummary.totalCostUsd),
+          };
+          if (ids.sessionId) tracker.sessionId = ids.sessionId;
+          const signedParsed = parsePlanOutput(
+            lastTakeover ? structuredOutput(signedSummary.output) : signedSummary.output,
+          );
+          if (signedParsed?.payment_details_entered) return mayHavePaid('payment_boundary');
+          const signed = signedParsed
+            ? { ...signedParsed, detail: detailForLane(signedParsed.detail, takeover) }
+            : null;
+          if (signed?.outcome === 'reached_checkout') {
+            output = signed;
+            live = signedWait.liveViewUrl ?? live;
+          } else if (signedWait.liveViewUrl) {
+            live = signedWait.liveViewUrl;
+          }
+        } else if (signedWait.liveViewUrl) {
+          live = signedWait.liveViewUrl;
+        }
+      }
+    }
 
     if (output.outcome !== 'reached_checkout') {
       const kept = parentTakesOverLiveView(output.outcome, output.detail, takeover) ? live : null;
@@ -780,14 +911,17 @@ async function drivePlan(
       pageCart = await witnessCart(witnessPorts(deps), {
         browserId: tracker.browserId,
         registrationUrl: input.registrationUrl,
-        reported: output.checkout_url,
+        reported: withoutActivationLink(output.checkout_url, openedLink ?? ''),
       });
       if (pageCart.host !== 'payee_host') {
         warnUnseen(input.correlationId, pageCart.host);
         return offPayee({
           ...stop('needs_human', 'none', choiceIndex),
           liveViewUrl: live,
-          checkoutUrl: sameProviderHttpsUrl(output.checkout_url, input.registrationUrl),
+          checkoutUrl: withoutActivationLink(
+            sameProviderHttpsUrl(output.checkout_url, input.registrationUrl),
+            openedLink ?? '',
+          ),
           holdExpiresAt: new Date(deps.now().getTime() + holdMinutes * 60_000),
           cartTotalCents: total,
         });
@@ -799,7 +933,10 @@ async function drivePlan(
     const checkout: BrowserUsePlanResult = {
       ...stop('needs_human', 'none', choiceIndex),
       liveViewUrl: live,
-      checkoutUrl: sameProviderHttpsUrl(output.checkout_url, input.registrationUrl),
+      checkoutUrl: withoutActivationLink(
+        sameProviderHttpsUrl(output.checkout_url, input.registrationUrl),
+        openedLink ?? '',
+      ),
       holdExpiresAt: new Date(deps.now().getTime() + holdMinutes * 60_000),
       cartTotalCents: shownTotal,
     };
@@ -852,8 +989,14 @@ async function drivePlan(
     // A free order is armed by its own family-scoped switch, and never by the payment one.
     // Hardened, a card needs an approval bound to this cart, whatever the caller armed.
     const paymentArmed =
-      input.paymentEnabled && (Boolean(input.binding) || !browserUseSignupHardeningEnabled());
-    if (!(free ? input.binding?.freeCheckoutEnabled === true : paymentArmed)) {
+      !activationFollowed &&
+      input.paymentEnabled &&
+      (Boolean(input.binding) || !browserUseSignupHardeningEnabled());
+    // An activation follow stops on the payment page. It does not review or pay.
+    if (
+      activationFollowed ||
+      !(free ? input.binding?.freeCheckoutEnabled === true : paymentArmed)
+    ) {
       return { ...checkout, detail: 'payment_off' };
     }
     if (!ids.sessionId) return checkout;

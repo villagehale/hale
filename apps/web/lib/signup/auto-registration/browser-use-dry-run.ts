@@ -17,6 +17,8 @@ import {
 } from '../browser-use/engine';
 import { resumeSessionRun } from '../browser-use/session-resume';
 import type { BusyInterval } from '../types';
+import type { ActivationLinkRead } from './activation-link';
+import { type ActivationOpen, openResolvedActivationLink } from './activation-open';
 import {
   type CaptchaEvent,
   type CaptchaFeed,
@@ -25,6 +27,7 @@ import {
   foldCaptcha,
   screenshotFrom,
 } from './captcha-watch';
+import { decideGeneratedSignIn } from './generated-sign-in';
 import type { DryRunIdentity, IdentityField } from './identity';
 import { classifyDryRunGap, coverDryRunGap, registrationFields } from './page-fit';
 import { detectPlatform } from './platforms';
@@ -56,6 +59,8 @@ const OUTCOMES = [
   'reached_payment',
   'awaiting_email_code',
   'awaiting_sms_code',
+  'awaiting_email_link',
+  'needs_sign_in',
   'missing_field',
   'error',
 ] as const;
@@ -66,11 +71,13 @@ export const DRY_RUN_STATES = [
   'missing_field',
   'awaiting_field',
   'awaiting_code',
+  'needs_sign_in',
   'error',
 ] as const;
 
 export type DryRunState = (typeof DRY_RUN_STATES)[number];
 export type CodePause = 'awaiting_email_code' | 'awaiting_sms_code';
+export type DryRunPause = CodePause | 'awaiting_email_link';
 
 export interface DryRunResult {
   platform: DetectedPlatform;
@@ -91,6 +98,11 @@ export interface DryRunResult {
   detail: string | null;
   /** A username generated for this site. Null when the email is the username. */
   accountUsername: string | null;
+  /**
+   * The browser the parent takes over when activation left a sign-in page.
+   * Null on every other stop. The activation link is not this URL.
+   */
+  liveViewUrl: string | null;
 }
 
 export interface BrowserUseDryRunInput {
@@ -105,6 +117,11 @@ export interface BrowserUseDryRunInput {
   /** Answers already stored, such as a parent gender from a previous ask. */
   answers?: Readonly<Record<string, string>>;
   random?: (bytes: number) => Buffer;
+  /**
+   * False when this run did not store a generated password. The operator
+   * identity's password is that credential, so this defaults to on.
+   */
+  generatedAccount?: boolean;
 }
 
 export interface BrowserUseDryRunDeps {
@@ -114,8 +131,21 @@ export interface BrowserUseDryRunDeps {
   now: () => Date;
   /** Opens the CDP captcha feed. Tests pass a fake. The URL is a credential. */
   openCaptcha?: (cdpUrl: string) => CaptchaFeed;
-  onPause?: (pause: { state: CodePause; sessionId: string; runId: string }) => void;
+  onPause?: (pause: { state: DryRunPause; sessionId: string; runId: string }) => void;
   readCode?: () => Promise<string | null>;
+  /** One look for an activation email. Polled until a link or the timeout. */
+  readActivationLink?: () => Promise<ActivationLinkRead>;
+  /** Opens an allowed link in the run's browser. Unset uses that browser's CDP address. */
+  openActivationLink?: (input: {
+    url: string;
+    providerHost: string;
+    browserId: string;
+  }) => Promise<ActivationOpen>;
+  /**
+   * The open page, read by code. When set, the agent's page_url cannot
+   * authorize the password. Unset, tests may pass page_url.
+   */
+  readSignInPage?: (browserId: string) => Promise<string | null>;
   /** One answer for a field the page requires and the identity does not have. */
   readField?: (ask: { key: string; label: string }) => Promise<string | null>;
   /** The username just generated for this site's account. */
@@ -235,6 +265,21 @@ function unique(values: readonly string[]): string[] {
   return [...new Set(values)];
 }
 
+/** The reader's page wins. A throw, or no browser, is not a page. Nothing is logged. */
+async function drySignInPage(
+  deps: BrowserUseDryRunDeps,
+  browserId: string | null,
+  reported: string | null,
+): Promise<string | null> {
+  if (!deps.readSignInPage) return reported;
+  if (!browserId) return null;
+  try {
+    return await deps.readSignInPage(browserId);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * One dry run on the production Browser Use path. Stops on the payment page.
  * A captcha waits for `BrowserUse.captchaSolverFinished`. An email or SMS code
@@ -273,6 +318,9 @@ export async function runBrowserUseDryRun(
   let code: string | null = null;
   let captchaSolved = false;
   let pause: CodePause | null = null;
+  let activationOpened = false;
+  let signInAsked = false;
+  let liveView: string | null = null;
   let keepBrowser = false;
   let done = false;
   const answers: Record<string, string> = { ...(input.answers ?? {}) };
@@ -333,6 +381,7 @@ export async function runBrowserUseDryRun(
         runId: tracker.runId ?? null,
         detail: 'already_finished',
         accountUsername: null,
+        liveViewUrl: null,
       };
     }
     done = true;
@@ -366,6 +415,7 @@ export async function runBrowserUseDryRun(
       runId: tracker.runId ?? null,
       detail: over ? 'over_cap' : detail === null ? null : redact(detail, secrets),
       accountUsername: heldUsername,
+      liveViewUrl: state === 'needs_sign_in' && !over ? liveView : null,
     };
   };
 
@@ -395,6 +445,8 @@ export async function runBrowserUseDryRun(
         verification_code: code,
         verification_channel: code ? (pause === 'awaiting_sms_code' ? 'sms' : 'email') : null,
         captcha_solved: captchaSolved,
+        ...(activationOpened ? { activation_opened: true } : {}),
+        ...(signInAsked ? { generated_account_sign_in: true } : {}),
       };
       if (input.identity.waivers.terms) facts.site_terms = 'accepted';
       if (busy.length > 0) facts.busy = busy;
@@ -500,6 +552,7 @@ export async function runBrowserUseDryRun(
           unfinished ? 'captcha_unfinished' : 'captcha_solver_failed',
         );
       }
+      if (waited.liveViewUrl) liveView = waited.liveViewUrl;
       if (waited.kind === 'timeout') {
         await deps.api.cancelRun(runId).catch(() => undefined);
         return await finish('error', 'timeout');
@@ -516,6 +569,27 @@ export async function runBrowserUseDryRun(
         return await finish('error', 'payment_entered');
       }
       if (output.outcome === 'reached_payment') return await finish('reached_payment', null);
+      if (output.outcome === 'needs_sign_in') {
+        if (!activationOpened || signInAsked || !tracker.sessionId) {
+          keepBrowser = true;
+          return await finish('needs_sign_in', 'login_wall');
+        }
+        if (!costKnown) return await finish('error', 'cost_unread');
+        if (spent > input.capUsd + 0.000_001) return await finish('error', 'over_cap');
+        const pageUrl = await drySignInPage(deps, tracker.browserId, output.page_url);
+        const decision = decideGeneratedSignIn({
+          accountPageUrl: input.url,
+          signInPageUrl: pageUrl,
+          storedGeneratedAccount:
+            input.generatedAccount !== false && input.identity.account.password.length > 0,
+        });
+        if (!decision.signIn) {
+          keepBrowser = true;
+          return await finish('needs_sign_in', 'login_wall');
+        }
+        signInAsked = true;
+        continue;
+      }
       if (output.outcome === 'missing_field') {
         const detail = output.detail ?? 'missing_field';
         const gap = classifyDryRunGap(detail);
@@ -544,6 +618,28 @@ export async function runBrowserUseDryRun(
         if (cover.fields.length === 0) return await finish('missing_field', detail);
         extra.push(...cover.fields);
         await rememberUsername(cover.username);
+        continue;
+      }
+      if (output.outcome === 'awaiting_email_link') {
+        const sessionId = tracker.sessionId;
+        if (!sessionId) return await finish('error', 'no_session');
+        if (!costKnown) return await finish('error', 'cost_unread');
+        if (spent > input.capUsd + 0.000_001) return await finish('error', 'over_cap');
+        deps.onPause?.({ state: 'awaiting_email_link', sessionId, runId });
+        if (activationOpened) return await finish('error', 'activation_link_timeout');
+        const providerHost = new URL(input.url).hostname;
+        const opened = await openResolvedActivationLink({
+          ...(deps.readActivationLink ? { read: deps.readActivationLink } : {}),
+          providerHost,
+          browserId: tracker.browserId,
+          sleep: deps.sleep,
+          now: deps.now,
+          ...(deps.openActivationLink ? { open: deps.openActivationLink } : {}),
+          getCdpUrl: async (browserId) => (await deps.api.getBrowser(browserId)).cdpUrl ?? null,
+        });
+        if (!opened.ok) return await finish('error', opened.detail);
+        secrets.push(opened.url);
+        activationOpened = true;
         continue;
       }
       if (output.outcome === 'awaiting_email_code' || output.outcome === 'awaiting_sms_code') {

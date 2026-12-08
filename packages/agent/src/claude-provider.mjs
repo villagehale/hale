@@ -14,8 +14,10 @@
 // Calls Bedrock cannot serve stay on Anthropic, and say so. They are not
 // silently dropped and not sent to a host that will 400:
 //   - server-side tools (web_search, web_fetch, code execution, tool search)
-//   - messages.countTokens (Bedrock CountTokens does not cover Claude 5.5, and
-//     @anthropic-ai/bedrock-sdk 0.12 deletes the method)
+// messages.countTokens stays on the same client. Bedrock's SDK deletes the
+// method, and the AI Gateway may not serve /v1/messages/count_tokens. Either
+// case returns a local token estimate so a spend cap still has a number. It
+// does not fall through to direct Anthropic.
 // The Messages body otherwise goes through unchanged, including thinking,
 // output_config, cache_control, and tool_use. Prompt caching (5 minute and 1
 // hour) is supported on Haiku 5.5, Sonnet 5.5, and Opus 5.5. Files API,
@@ -317,6 +319,60 @@ function anthropicStay(options, env, reason, feature) {
   return new Anthropic(anthropicOptions({ ...options, apiKey, baseURL: undefined }));
 }
 
+/**
+ * Input tokens for a spend cap when the client cannot count. Same bytes/3
+ * heuristic as the eval dry-run estimate: not a bound, and not a skipped cap.
+ */
+export function estimateInputTokens(request) {
+  const { system, messages, tools, output_config } = request ?? {};
+  const bytes = Buffer.byteLength(JSON.stringify({ system, messages, tools, output_config }));
+  return Math.ceil(bytes / 3);
+}
+
+function countTokensUnsupported(err) {
+  const status = err?.status ?? err?.statusCode;
+  if (status === 404 || status === 405 || status === 501) return true;
+  if (err?.name === 'NotFoundError') return true;
+  const message = String(err?.message ?? '').toLowerCase();
+  return (
+    status === 400 &&
+    /count[_ ]tokens/.test(message) &&
+    /not found|not supported|unknown|unrecognized/.test(message)
+  );
+}
+
+function noteCountEstimate(reason) {
+  const key = `count_estimate:${reason}`;
+  if (noted.has(key)) return;
+  noted.add(key);
+  console.info(`llm_provider count_tokens=estimate reason=${reason}`);
+}
+
+function estimatedCount(request, reason) {
+  noteCountEstimate(reason);
+  return { input_tokens: estimateInputTokens(request) };
+}
+
+/** Count on this client. A missing or unsupported endpoint estimates instead. */
+function countTokensOrEstimate(method, thisArg, params, rest) {
+  if (typeof method !== 'function') return Promise.resolve(estimatedCount(params, 'missing'));
+  return Promise.resolve()
+    .then(() => method.call(thisArg, params, ...rest))
+    .catch((err) => {
+      if (countTokensUnsupported(err)) return estimatedCount(params, 'unsupported');
+      throw err;
+    });
+}
+
+/** Gateway clients keep create on their base URL and estimate when count_tokens 404s. */
+function withCountTokensFallback(client) {
+  const messages = client.messages;
+  const method =
+    typeof messages.countTokens === 'function' ? messages.countTokens.bind(messages) : undefined;
+  messages.countTokens = (params, ...rest) => countTokensOrEstimate(method, messages, params, rest);
+  return client;
+}
+
 export function attachModelRouting(client, ctx) {
   const messages = new Proxy(client.messages, {
     get(target, prop, receiver) {
@@ -324,13 +380,15 @@ export function attachModelRouting(client, ctx) {
         return Reflect.get(target, prop, receiver);
       }
       const value = Reflect.get(target, prop, receiver);
+      if (prop === 'countTokens') {
+        return (params, ...rest) => countTokensOrEstimate(value, target, params, rest);
+      }
       return (params, ...rest) => {
         const feature = serverToolFeature(params);
-        if (feature || prop === 'countTokens') {
-          const reason = feature ? 'server_tool' : 'count_tokens';
+        if (feature) {
           let stayed;
           try {
-            stayed = ctx.stay(reason, feature ?? undefined);
+            stayed = ctx.stay('server_tool', feature);
           } catch (err) {
             return Promise.reject(err);
           }
@@ -423,7 +481,10 @@ function bedrockClient(options, env) {
 export function createClaudeClient(options = {}) {
   const env = options.env ?? process.env;
   if (options.baseURL || resolveLlmProvider(env, options.scope ?? 'runtime') === 'anthropic') {
-    return new Anthropic(anthropicOptions(options));
+    const client = new Anthropic(anthropicOptions(options));
+    // A baseURL is the AI Gateway. Its count_tokens route may not exist; the
+    // spend cap still needs a number from this same client.
+    return options.baseURL ? withCountTokensFallback(client) : client;
   }
   return bedrockClient(options, env);
 }

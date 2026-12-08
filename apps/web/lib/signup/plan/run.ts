@@ -8,7 +8,10 @@ import type { RegistrationPageFetch } from '~/lib/registration/page';
 import { prepareAutoFill } from '../auto-registration/fill';
 import { autoRegistrationEngineInput } from '../auto-registration/flag';
 import { freshAutoRun } from '../auto-registration/flow';
-import { readFamilyGmailVerification } from '../auto-registration/gmail-inbox';
+import {
+  probeFamilyActivationLink,
+  readFamilyGmailVerification,
+} from '../auto-registration/gmail-inbox';
 import { defaultAskClient, writeAccountLink, writeFieldAsk } from '../auto-registration/parent-ask';
 import { loadPersistedAuto, savePersistedAuto } from '../auto-registration/persist';
 import { planAutoRegistration } from '../auto-registration/turn';
@@ -1852,7 +1855,16 @@ async function runOnePlan(
       binding: runBinding,
       credentials: engine.credentials,
       accountCreate: engine.accountCreate,
+      generatedAccount: autoCreatingAccount === true && engine.credentials !== null,
       ...(emailCode ? { emailCode } : {}),
+      readActivationLink: () =>
+        probeFamilyActivationLink(database, {
+          familyId: plan.familyId,
+          parentUserId: plan.parentUserId,
+          providerHost,
+          now,
+          accountEmail: identity.parentEmail,
+        }),
       // A hold stops at checkout for the parent; a waitlist would finish it without them.
       // The auto path does not submit a waitlist either.
       joinWaitlist: onAutoPath

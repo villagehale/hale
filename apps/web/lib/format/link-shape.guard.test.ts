@@ -25,9 +25,10 @@ const NOT_A_GATE: Readonly<Record<string, number>> = {
   'signup/browser-use/proxy.ts': 1,
   // Parses an otpauth:// TOTP seed. Never a parent-text gate.
   'signup/credentials/totp.ts': 1,
-  // Pulls one https link out of a provider's verification message. The other
-  // line is the Gmail readonly scope constant, not a gate.
-  'signup/auto-registration/verify-mail.ts': 2,
+  // Pulls one https link out of a provider's verification message.
+  'signup/auto-registration/verify-mail.ts': 1,
+  // Host checks and the activation hrefs in a provider email. Not a parent-text gate.
+  'signup/auto-registration/activation-link.ts': 4,
   'social/extract.ts': 2,
   'social/forward.ts': 1,
   // Sets the code-appended link aside before another check reads the prose.

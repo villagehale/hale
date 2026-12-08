@@ -1,0 +1,17 @@
+From: Richmond Hill Recreation <richmondhill@active.com>
+To: test.parent@example.com
+Subject: New account activation
+
+Hello Test,
+
+Activate your Richmond Hill recreation account. The token below is fixture data.
+
+https://ca.activenetwork.com/servlet/AcctActivate?token=fixture-rh-token
+
+After activation you can sign in at
+https://anc.ca.apm.activecommunities.com/richmondhill/home
+
+Thank you,
+Richmond Hill
+https://www.richmondhill.ca/recreation
+https://anc.apm.activecommunities.com/denver/ActiveNet_Login/NewAccountActivation?id=fixture-other-city

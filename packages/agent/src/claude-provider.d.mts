@@ -68,6 +68,9 @@ export function graderSymbol(
   env?: Record<string, string | undefined>,
 ): 'HAIKU_MODEL' | 'SONNET_MODEL' | 'OPUS_MODEL' | 'JUDGE_MODEL';
 
+/** Bytes/3 estimate used when a client cannot count tokens. Not a bound. */
+export function estimateInputTokens(request?: object): number;
+
 export function createClaudeClient(options?: ClaudeClientOptions): Anthropic;
 
 export interface RoutedMessages {
@@ -81,8 +84,9 @@ export interface RoutedClient {
 }
 
 /**
- * Rewrites Hale model ids on a Bedrock client. `stay` handles a call Bedrock cannot
- * serve (server-side tools, token counting). Tests pass a fake client.
+ * Rewrites Hale model ids on a Bedrock client. `stay` handles a server-side tool
+ * Bedrock cannot serve. Token counting stays on this client and estimates when
+ * the method is missing. Tests pass a fake client.
  */
 export function attachModelRouting<C extends RoutedClient>(
   client: C,
@@ -90,6 +94,6 @@ export function attachModelRouting<C extends RoutedClient>(
     geo: InferenceGeo;
     /** Send a Hale 5.5 lane to its 4.x stand-in. Runtime failover only. */
     legacy?: boolean;
-    stay: (reason: 'server_tool' | 'count_tokens', feature?: string) => RoutedClient;
+    stay: (reason: 'server_tool', feature?: string) => RoutedClient;
   },
 ): C & { messages: RoutedMessages };
