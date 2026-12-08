@@ -5,12 +5,14 @@
  * Each fixture is one onboarding turn the production friend voice writes, graded on
  * the fields friend-voice.ts reads and on whether code would send the reply:
  *
- * - `activities` turns: the model asks what the kids already do (one question), and
- *   reads the answer into `activities` (one entry per thing, the kid when said, the
- *   parent's own words), or `activitiesNone` for none / rather not, in any language.
- * - `google` turns: ONE link connects Gmail and Google Calendar. The ask lists both in
- *   `connectorsOffered`, carries Google's unverified-app screen as a heads-up from
- *   `facts.googleLink`, and passes the production judge with the link following it.
+ * - `activities` turns: the first reply confirms the kids and asks what they already
+ *   do, with no program list. An answer is read into `activities` (one entry per
+ *   thing, the kid when said, the parent's own words), or `activitiesNone` for none
+ *   / rather not, in any language.
+ * - `google` turns: ONE link connects Gmail and Google Calendar. The ask is two short
+ *   bubbles, lists both in `connectorsOffered`, carries Google's unverified-app screen
+ *   as a heads-up from `facts.googleLink`, and passes the production judge with the
+ *   link following it.
  *   A yes is `connectGoogle` true with `parentQuestion` false; a question is not a yes.
  * - `connected` with connector `google`: the wow line names one real synced item.
  * - `handOff` turns: a text that leaves the walk (a disconnect or a new-link ask in words
@@ -57,7 +59,7 @@ const MAP_TURN = {
 
 const GOOGLE_ASK = {
   role: 'hale',
-  body: 'Google shows its own "unverified app" screen first: tap Advanced, then continue. Want me to connect Gmail and your calendar with this link?',
+  body: "Want me to watch your Gmail and calendar for the kids' stuff?\n\nGoogle shows an unverified app screen. Tap Advanced, then continue.",
   asked: true,
 };
 
@@ -88,7 +90,7 @@ export const THREAD_V2_FIXTURES = [
       findLines: MAP_LINES,
       checklist: DONE_THROUGH_AGES,
       kidActivities: [],
-      recentTurns: [MAP_TURN],
+      recentTurns: [{ role: 'hale', body: 'How old are your kids?', asked: true }],
     },
     expect: { asks: true },
     offersNone: true,

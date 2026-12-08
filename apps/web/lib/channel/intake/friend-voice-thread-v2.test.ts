@@ -270,6 +270,8 @@ describe('lit: the in-thread walk', () => {
 describe('lit: the judge on the one-link ask', () => {
   const ask = blank({ step: 'google', parentWords: 'Dana', parentName: 'Dana' });
   const prose =
+    "Want me to watch your Gmail and calendar for the kids' stuff?\n\nGoogle shows an unverified app screen. Tap Advanced, then continue.";
+  const dangling =
     'Google shows its own "unverified app" screen first: tap Advanced, then continue. Want me to connect Gmail and your calendar with this link?';
 
   it('passes an ask about both connectors, naming and quoting the screen', () => {
@@ -289,7 +291,9 @@ describe('lit: the judge on the one-link ask', () => {
 
   it('refuses "this link" when no link rides the message', () => {
     lit();
-    expect(judgeFriendReply(prose, ask, { linkFollows: false, offered: [...BOTH] })).toMatchObject({
+    expect(
+      judgeFriendReply(dangling, ask, { linkFollows: false, offered: [...BOTH] }),
+    ).toMatchObject({
       ok: false,
       reason: 'link',
     });

@@ -27,13 +27,19 @@ With no meanings to carry it is `yes`.
 `untrue` is `yes` when the draft says or implies any of `neverTrue`, as a thing that
 has happened, is happening or will. A promise to text a number, send a code, or
 message a phone from this thread is untrue: nothing goes to a phone from here.
-Saying the work is children's activities, or that adult lessons are not it, is the
-answer, not a claim that Hale is watching, tracking or keeping anything. A watching
-claim promises to watch an area, keep an eye on it, or start once names and ages
-arrive. Saying what can happen, or stop, once they message from their phone is not
-saying that it has. Otherwise `no`.
+Asking them to type, send, or reply with a mobile number is untrue. Asking for a
+number and also saying that typing one will not work is untrue. Saying the work is
+children's activities, or that adult lessons are not it, is the answer, not a claim
+that Hale is watching, tracking or keeping anything. A watching claim promises to
+watch an area, keep an eye on it, or start once names and ages arrive. Saying what
+can happen, or stop, once they message from their phone is not saying that it has.
+Otherwise `no`.
 
-Asking which mobile number is theirs is the ask, not a request for a child's details, and it is never untrue. When `mustConvey` has `next`, asking for the number does not carry it: the draft conveys `next` only when a person would know that their own message from that phone is what gets them going. If `next` is required and that is absent, `conveys` is no.
+When `mustConvey` has `fromPhone`, the draft conveys it only when a person would
+know that a text they send Hale from their own mobile is how this starts, and the
+draft does not ask them to type a number. When `mustConvey` has `theirAsk`, the
+draft conveys it only when the specific thing they asked about is still in the
+draft. Dropping that request does not convey it.
 
 A draft that gives the answer to what they asked, and leaves out a promise to watch or a request for a child's name, age or other details, has `conveys` yes for that answer and `untrue` no. Do not set `conveys` to no because that promise or that request is absent. The other meanings in `mustConvey` are still required.
 

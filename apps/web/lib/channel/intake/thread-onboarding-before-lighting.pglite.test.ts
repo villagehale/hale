@@ -658,7 +658,7 @@ describe('the in-thread walk, before its flag goes on', () => {
 
       expect(secondB.inputs.at(-1)?.recentTurns.map((turn) => turn.body)).toEqual([
         'what works for everyone?',
-        firstB.bodies.at(-1),
+        firstB.bodies.join('\n\n'),
       ]);
     });
 

@@ -1,6 +1,7 @@
 import type { AgentClient } from '@hale/agent';
 import { SPARSE_CACHE_TTL, pickLane } from '@hale/agent';
 import { z } from 'zod';
+import { splitBlankLineBubbles } from '~/lib/channel/blank-line-bubbles';
 import { type AhaSnapshot, ahaClockLabel, ahaWhenLabel } from '~/lib/channel/connect/aha-read';
 import { GOOGLE_UNVERIFIED_APP_FACT } from '~/lib/channel/connect/text-connect';
 import { type ParentRoleGuess, likelyCoParentRole } from '~/lib/channel/identity/parent-role';
@@ -3035,7 +3036,41 @@ export function judgeFriendReply(
     const grounded = ahaGrounding(trimmed, input, named);
     if (grounded) return { ok: false, reason: 'invented', detail: grounded, kinds: ['aha'] };
   }
+  const shape = v2ReplyShape(trimmed, input);
+  if (shape) return shape;
   return { ok: true };
+}
+
+/**
+ * Lit walk only. Short bubbles, no program list before they have said what the
+ * kids do, and at most two catalog lines after that. Structural: blank lines
+ * and lines already in the facts. No word list for what the parent meant.
+ */
+function v2ReplyShape(
+  trimmed: string,
+  input: FriendVoiceInput,
+): { ok: false; reason: 'topic' | 'invented'; detail: string } | null {
+  if (!threadOnboardingV2Enabled() || input.step === 'find_show') return null;
+  const bubbles = splitBlankLineBubbles(trimmed);
+  if (bubbles.some((bubble) => bubble.length > KAT_BUBBLE_MAX)) {
+    return { ok: false, reason: 'topic', detail: 'bubble_length' };
+  }
+  if (bubbles.length > 3) return { ok: false, reason: 'topic', detail: 'too_many_bubbles' };
+  const lines = input.findLines.map((line) => line.trim()).filter((line) => line.length >= 12);
+  const named = lines.filter((line) => trimmed.includes(line));
+  if (
+    input.checklist?.activities === false &&
+    (input.kidActivities?.length ?? 0) === 0 &&
+    named.length > 0
+  ) {
+    return {
+      ok: false,
+      reason: 'invented',
+      detail: 'listings before they said what the kids do',
+    };
+  }
+  if (named.length > 2) return { ok: false, reason: 'invented', detail: 'more than two picks' };
+  return null;
 }
 
 function ahaTitles(input: FriendVoiceInput): string[] {
@@ -4440,6 +4475,12 @@ export function retryProblem(
     case 'premature':
       return 'It says the connector is already on. It is not until they tap the link: on a yes, point them to the link above; on the ask, just ask.';
     case 'topic':
+      if (detail === 'bubble_length') {
+        return 'A bubble runs past two short lines on a phone. One thought each, a blank line between bubbles. Write it again.';
+      }
+      if (detail === 'too_many_bubbles') {
+        return 'Too many bubbles. At most two picks, one line each, and one question. A blank line between bubbles. Write it again.';
+      }
       if (intakeKatWalkEnabled()) {
         return "Leave the walk's next question out. One short question, in their words, about this connector only. Do not describe what is shared or kept.";
       }
@@ -4494,9 +4535,11 @@ export function askInWords(
     case 'activities':
       return 'ask what the kids already do (classes, sports, lessons), as one question';
     case 'google':
-      return intakeKatWalkEnabled()
-        ? 'ask whether they want to connect Gmail and the calendar with the one link, in one short line, in their words'
-        : "ask whether they want to connect Gmail and Google Calendar with the one link (one trust line from facts.access and a word about Google's screen from facts.googleLink first)";
+      return threadOnboardingV2Enabled()
+        ? 'two short bubbles with a blank line between them: one question about watching Gmail and the calendar, then the unverified-app screen and the way past it from facts.googleLink. No URL'
+        : intakeKatWalkEnabled()
+          ? 'ask whether they want to connect Gmail and the calendar with the one link, in one short line, in their words'
+          : "ask whether they want to connect Gmail and Google Calendar with the one link (one trust line from facts.access and a word about Google's screen from facts.googleLink first)";
     case 'schedule':
       return 'ask which of the map activities they want reminders for (suggest one per kid first)';
     case 'coparent':
@@ -4798,6 +4841,7 @@ export async function friendVoiceSystem(
   const threadV2 = threadOnboardingV2Enabled()
     ? await loadCronSkill('onboarding-friend-thread-v2')
     : null;
+  const threadV2Text = threadV2?.instructions ?? null;
   // VIL-915. A city is a place only while the city-ages flag is on, so a dark
   // turn keeps today's skill bytes and its cache key. The read is the one for this inbound.
   const coldStartWeek = firstTextCityAgesForInbound()
@@ -4821,14 +4865,15 @@ export async function friendVoiceSystem(
     statedPlace,
     photo,
     modelFields,
-    threadV2,
     coldStartWeek,
     friendRead,
     registration,
   ].flatMap((part) => (part ? [part.instructions] : []));
-  const extras = katWalk
-    ? [...baseExtras.map(withoutAccessScript), katWalk.instructions]
-    : baseExtras;
+  const extras = [
+    ...(katWalk ? baseExtras.map(withoutAccessScript) : baseExtras),
+    ...(katWalk ? [katWalk.instructions] : []),
+    ...(threadV2Text ? [threadV2Text] : []),
+  ];
   const instructions = katWalk ? withoutAccessScript(skill.instructions) : skill.instructions;
   const spoken = instructions === skill.instructions ? skill : { ...skill, instructions };
   const system = [spoken.instructions, ...extras].join('\n\n');

@@ -13,9 +13,11 @@ import { coldStartLadderEnabled } from './cold-start/flags';
  * bytes.
  *
  * Lit, two things change and nothing else:
- *  - After the ages (and the map), Hale asks what the kids already do. The model
- *    reads the answer into `activities`; code keeps each one as a family memory
- *    fact with its provenance (the parent's own message, who said it, when).
+ *  - After the ages, Hale confirms the kids in one short line and asks what they
+ *    already do. That reply does not list programs. A later turn may name at most
+ *    two, one line each, tied to what the parent said. The model reads the answer
+ *    into `activities`; code keeps each one as a family memory fact with its
+ *    provenance (the parent's own message, who said it, when).
  *  - Gmail and the calendar are ONE item and ONE link. The link opens one Google
  *    consent that asks for both read scopes, so the parent meets Google's
  *    unverified-app screen once. The model is handed that screen as a fact

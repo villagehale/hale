@@ -160,21 +160,20 @@ describe('VIL-721 what the walk keeps, on Postgres', () => {
   const audited = (action: string) =>
     db.database.select().from(schema.auditLog).where(eq(schema.auditLog.actionTaken, action));
 
-  it('walks postal, kids, ages, the map, activities, name, ONE Google link, schedule, co-parent', async () => {
+  it('walks postal, kids, ages, a short confirm, name, ONE Google link, schedule, co-parent', async () => {
     vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
     const talk = conversation(db.database);
     expect((await talk.say('hi')).bodies.join('\n')).toMatch(/postal code\?$/);
     expect((await talk.say('M5V 2T6')).bodies.join('\n')).toMatch(/kids' names\?$/);
     expect((await talk.say('Maya')).bodies.join('\n')).toMatch(/How old are your kids\?$/);
 
-    // The map is the first useful thing, and the activities ask follows it on its own.
+    // No program list on the reply that first knows the kids. One short confirm, then the question.
     const shown = await talk.say("she's 4");
-    expect(shown.bodies.length).toBeGreaterThanOrEqual(2);
-    expect(shown.bodies.slice(0, -1).join('\n')).toContain('Swim at the rec centre');
-    expect(shown.bodies.slice(0, -1).join('\n')).not.toContain('?');
+    expect(shown.bodies.join('\n')).not.toContain('Swim at the rec centre');
+    expect(shown.bodies[0]).toMatch(/^Got it:/);
     expect(shown.bodies.at(-1)).toMatch(/already do.*\?$/);
 
-    // First text at T0, the map on the fourth text, three minutes in.
+    // First text at T0, the kids confirmed on the fourth text, three minutes in.
     const completed = talk.events.find((entry) => entry.event === 'intake_completed');
     expect(completed?.properties.duration_s).toBe(180);
     expect(Number(completed?.properties.duration_s)).toBeLessThan(600);
@@ -185,7 +184,7 @@ describe('VIL-721 what the walk keeps, on Postgres', () => {
     // One link, for both. No per-provider link, ever.
     const google = await talk.say('Dana');
     const googleText = google.bodies.join('\n');
-    expect(googleText.replace(LINK, '')).toMatch(/connect Gmail and your calendar/);
+    expect(googleText.replace(LINK, '')).toMatch(/Gmail and calendar/);
     expect(googleText).toMatch(/unverified app/);
     expect(linksIn(google.bodies)).toHaveLength(1);
     expect(linksIn(google.bodies)[0]).toContain('to=google');
@@ -302,7 +301,7 @@ describe('VIL-721 what the walk keeps, on Postgres', () => {
       const attempts: { body: string; key: string | undefined }[] = [];
       let failNext = true;
       vi.spyOn(talk.transport, 'send').mockImplementation(async (input) => {
-        if (input.body.includes('unverified')) {
+        if (input.body.includes('Gmail and calendar')) {
           attempts.push({ body: input.body, key: input.sendKey });
           if (failNext) {
             failNext = false;
@@ -374,7 +373,7 @@ describe('VIL-721 what the walk keeps, on Postgres', () => {
 
       const next = await talk.say('nothing on the calendar this week really');
       expect(talk.seen.at(-1)?.step).toBe('google');
-      expect(next.bodies.join('\n')).toMatch(/connect Gmail and your calendar/);
+      expect(next.bodies.join('\n')).toMatch(/Gmail and calendar/);
       expect(await audited('onboarding_ask_declined')).toEqual([]);
     });
 

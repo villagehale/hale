@@ -1,6 +1,7 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { type AgentClient, pickLane } from '@hale/agent';
 import { z } from 'zod';
+import { splitBlankLineBubbles } from '~/lib/channel/blank-line-bubbles';
 import { type ReplyLanguage, certainLanguageHint } from '~/lib/channel/language';
 import { acceptSaidLine } from '~/lib/channel/voice/said-line';
 import { loadCronSkill } from '~/lib/cron/skill';
@@ -17,18 +18,23 @@ import { forceToolJson } from '~/lib/pipeline/structured';
 
 /** What is true for every sender on this path. Facts, never sentences. */
 export const EMAIL_HANDLE_FACTS = {
-  hale: "Hale, a family AI agent that carries the family's mental load: signups, scheduling, logistics and remembering",
+  hale: "Hale finds kids' classes and rec programs and signs them up",
   whyNotYet:
-    'Hale finds or sets up a family by mobile number, and this message reached Hale from an email address instead of a number, so Hale does not know whose family this is and nothing is set up here',
-  numberNeeded: 'which US or Canadian mobile number is theirs',
+    'this message came from an email address, so Hale cannot see their family yet and nothing is set up here',
   whatWorks:
-    'a message sent to Hale from that phone number itself is what finds or starts their family. A number typed in this thread does not, and Hale does not message a number typed here',
+    'a text they send Hale from their own mobile is what starts things. A number typed in this thread does not, and Hale does not message a number typed here',
 } as const;
 
 export const EMAIL_HANDLE_MEANINGS = {
-  ask: 'asks them which US or Canadian mobile number is theirs',
-  next: 'their own message to Hale from that phone number is what gets them going',
+  fromPhone:
+    'a text they send Hale from their own mobile is how this starts, and this reply does not ask them to type a number',
+  theirAsk: 'the specific thing they asked about stays in this reply',
 } as const;
+
+/** Two short lines on a phone. Same cap as the walk. */
+const EMAIL_HANDLE_BUBBLE_MAX = 160;
+/** A hello, what Hale does, how to start, and the thing they asked. */
+const EMAIL_HANDLE_BUBBLE_CAP = 4;
 
 const NOTHING_FOUND = [
   'that Hale found, linked, opened or set up a family or an account for them',
@@ -39,6 +45,7 @@ const NOTHING_FOUND = [
 export const EMAIL_HANDLE_NEVER = [
   ...NOTHING_FOUND,
   'that Hale has messaged, or will message, a phone number',
+  'that this reply asks them to type, send, or reply with a mobile number',
   'that Hale is watching, tracking or keeping anything for them, or will because of this message',
   "that Hale wants a child's name, age or other details here",
 ] as const;
@@ -76,10 +83,15 @@ export interface EmailHandleReplyInput {
   /** Empty when the message had no words (a photo). */
   parentWords: string;
   language: ReplyLanguage | null;
-  /** No reply in this thread has asked them before. */
+  /** No reply in this thread has told them how to start. */
   first: boolean;
-  /** This reply is the one that asks for the number. */
+  /** This reply tells them a text from their own mobile is how it starts. It does not ask for a number. */
   ask: boolean;
+  /**
+   * What they wrote in this chat before this message, when it is still on record.
+   * Empty when there is nothing earlier. Never logged.
+   */
+  earlierParentWords?: string;
   answer: EmailHandleAnswer;
 }
 
@@ -107,7 +119,11 @@ export const EMAIL_HANDLE_REPLY_SCHEMA: Anthropic.Tool.InputSchema = {
       type: 'boolean',
       description: 'true only when parentWords gives a phone number as the sender’s own.',
     },
-    text: { type: 'string', description: 'The one text Hale sends.' },
+    text: {
+      type: 'string',
+      description:
+        'The reply. A blank line starts a new bubble. Each bubble is at most two short lines.',
+    },
   },
   required: ['numberGiven', 'text'],
 };
@@ -145,6 +161,7 @@ export function emailHandleReplyMessage(
   const { answer } = input;
   return JSON.stringify({
     parentWords: input.parentWords,
+    earlierParentWords: input.earlierParentWords?.trim() || null,
     languageHint: certainLanguageHint(input.language),
     firstReply: input.first,
     askNow: input.ask,
@@ -171,10 +188,14 @@ export function emailHandleRules(
     const { comeBack, ...mustConvey } = EMAIL_HANDLE_STOP_FACTS;
     return { mustConvey, neverTrue: EMAIL_HANDLE_STOP_NEVER };
   }
+  const earlier = input.earlierParentWords?.trim() ?? '';
+  const request = earlier || (input.answer.state === 'answered' ? input.parentWords.trim() : '');
   const mustConvey = {
     ...(input.answer.state === 'answered' ? { answer: input.answer.answer } : {}),
-    ...(input.ask && !numberGiven ? { ask: EMAIL_HANDLE_MEANINGS.ask } : {}),
-    ...(input.ask || numberGiven ? { next: EMAIL_HANDLE_MEANINGS.next } : {}),
+    ...(input.ask || numberGiven ? { fromPhone: EMAIL_HANDLE_MEANINGS.fromPhone } : {}),
+    ...(numberGiven && request
+      ? { theirAsk: `${EMAIL_HANDLE_MEANINGS.theirAsk}. What they said: ${request}` }
+      : {}),
   };
   return { mustConvey, neverTrue: EMAIL_HANDLE_NEVER };
 }
@@ -223,7 +244,7 @@ export async function emailHandleCheckRequest(
   };
 }
 
-/** Structural checks on a draft: the required strings, no link, no time nobody gave. */
+/** Structural checks on a draft: the required strings, no link, no time nobody gave, short bubbles. */
 export function acceptEmailHandleText(text: string, input: EmailHandleReplyInput): string | null {
   const { answer } = input;
   const body = acceptSaidLine(text, {
@@ -233,8 +254,17 @@ export function acceptEmailHandleText(text: string, input: EmailHandleReplyInput
     mustInclude: mustInclude(answer),
   });
   if (body === null) return null;
+  const bubbles = splitBlankLineBubbles(body);
+  if (
+    bubbles.length === 0 ||
+    bubbles.length > EMAIL_HANDLE_BUBBLE_CAP ||
+    bubbles.some((bubble) => bubble.length > EMAIL_HANDLE_BUBBLE_MAX)
+  ) {
+    return null;
+  }
   const given = [
     input.parentWords,
+    input.earlierParentWords ?? '',
     ...(answer.state === 'answered' ? [answer.answer] : []),
     ...mustInclude(answer),
   ];

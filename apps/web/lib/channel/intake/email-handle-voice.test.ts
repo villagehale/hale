@@ -58,19 +58,26 @@ describe('what the reader of a draft is asked', () => {
     return (seen[1] as { mustConvey: Record<string, string> }).mustConvey;
   };
 
-  it('an asking reply must answer, ask, and say what gets them going', async () => {
+  it('an asking reply answers them and says a text from their mobile starts it', async () => {
     expect(await meanings(INPUT, false)).toEqual({
       answer: 'Hale keeps track of registration dates.',
-      ask: EMAIL_HANDLE_MEANINGS.ask,
-      next: EMAIL_HANDLE_MEANINGS.next,
+      fromPhone: EMAIL_HANDLE_MEANINGS.fromPhone,
     });
   });
 
-  it('a given number is not asked for again, and is answered with what gets them going', async () => {
-    const asked = { ...INPUT, answer: { state: 'nothing_asked' as const } };
-    expect(await meanings(asked, true)).toEqual({ next: EMAIL_HANDLE_MEANINGS.next });
+  it('a given number keeps the request and does not ask them to type one', async () => {
+    const asked = {
+      ...INPUT,
+      answer: { state: 'nothing_asked' as const },
+      earlierParentWords: 'swim lessons for my 4-year-old',
+    };
+    expect(await meanings(asked, true)).toEqual({
+      fromPhone: EMAIL_HANDLE_MEANINGS.fromPhone,
+      theirAsk: `${EMAIL_HANDLE_MEANINGS.theirAsk}. What they said: swim lessons for my 4-year-old`,
+    });
     expect(await meanings({ ...asked, ask: false }, true)).toEqual({
-      next: EMAIL_HANDLE_MEANINGS.next,
+      fromPhone: EMAIL_HANDLE_MEANINGS.fromPhone,
+      theirAsk: `${EMAIL_HANDLE_MEANINGS.theirAsk}. What they said: swim lessons for my 4-year-old`,
     });
   });
 
@@ -164,6 +171,13 @@ describe('the structural checks on a draft', () => {
       'This is Hale, villagehale.com.',
     );
     expect(acceptEmailHandleText('This is Hale.', identity)).toBeNull();
+  });
+
+  it('a bubble past two short lines, or too many bubbles, is refused', () => {
+    expect(acceptEmailHandleText('Hi there.', INPUT)).toBe('Hi there.');
+    expect(acceptEmailHandleText(`${'x'.repeat(161)}`, INPUT)).toBeNull();
+    const many = ['one', 'two', 'three', 'four', 'five'].join('\n\n');
+    expect(acceptEmailHandleText(many, INPUT)).toBeNull();
   });
 
   it('a link, and a time nobody gave, are refused; a time the answer gave is not', () => {

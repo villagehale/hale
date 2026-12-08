@@ -25,6 +25,7 @@ import {
   handleKnownNumberInbound,
   handleLapsedInviteReply,
 } from '~/lib/channel/caregiver/route';
+import { splitBlankLineBubbles } from '~/lib/channel/blank-line-bubbles';
 import { coachBubblesEnabled } from '~/lib/channel/coach/bubbles';
 import {} from '~/lib/channel/connect/detect';
 import { readConsent } from '~/lib/channel/consent-reply';
@@ -1754,6 +1755,35 @@ async function sendAndRecord(
   next[next.length - 1] = entry;
   ctx.session.transcript = next;
   return { transcript: next, channelMessageId: null };
+}
+
+/**
+ * Lit walk. A blank line is its own iMessage. Flag off, the body stays one send.
+ * The name-ask key rides the last bubble, which is the question.
+ */
+async function sendSpokenBubbles(
+  database: Database,
+  ctx: SendContext,
+  body: string,
+  deps: IntakeDeps,
+  transcript: TranscriptEntry[],
+  templateKey?: string,
+): Promise<{ transcript: TranscriptEntry[]; channelMessageId: string | null }> {
+  const parts = threadOnboardingV2Enabled() ? splitBlankLineBubbles(body) : [body];
+  const bubbles = parts.length > 0 ? parts : [body];
+  let last = { transcript, channelMessageId: null as string | null };
+  for (let index = 0; index < bubbles.length; index += 1) {
+    const piece = bubbles[index] ?? body;
+    last = await sendAndRecord(
+      database,
+      ctx,
+      piece,
+      deps,
+      index === 0 ? transcript : last.transcript,
+      index === bubbles.length - 1 ? templateKey : undefined,
+    );
+  }
+  return last;
 }
 
 /**
@@ -3999,7 +4029,7 @@ async function friendColdTurn(
         child.ageMonths == null ? [] : [child.ageMonths],
       ),
       children: friendChildren(session.collected.children),
-      findLines: lines,
+      findLines: threadOnboardingV2Enabled() && !activitiesAnswered(given) ? [] : lines,
       findGroups: groupsFromFindBody(progress.findBody),
       listKind: 'none',
       activity: progress.activity,
@@ -4321,7 +4351,7 @@ async function friendColdTurn(
       voicedOut = label === 'sent' || label === 'link_unconfirmed' || label === 'link_unsent';
     } else {
       console.info({ reason: gate.reason, ask: 'google' }, 'onboarding-friend: connector held');
-      await sendAndRecord(database, ctx, voiced, deps, recorded.transcript, replyKey);
+      await sendSpokenBubbles(database, ctx, voiced, deps, recorded.transcript, replyKey);
     }
   } else if (pending) {
     const provider = pending;
@@ -4358,9 +4388,10 @@ async function friendColdTurn(
     } else {
       console.info({ reason: gate.reason, ask }, 'onboarding-friend: connector held');
     }
-    if (!carried) await sendAndRecord(database, ctx, voiced, deps, recorded.transcript, replyKey);
+    if (!carried)
+      await sendSpokenBubbles(database, ctx, voiced, deps, recorded.transcript, replyKey);
   } else {
-    await sendAndRecord(database, ctx, voiced, deps, recorded.transcript, replyKey);
+    await sendSpokenBubbles(database, ctx, voiced, deps, recorded.transcript, replyKey);
   }
   // A connector card is its own turn. The next ask rides the receipt or the next text.
   const cardOwed = tookTheLink && wantedCard !== null;
@@ -4915,7 +4946,31 @@ async function provision(
     session.firstTouch?.place?.areaCoarse ||
     location?.areaCoarse ||
     null;
-  if (cityAges) {
+  if (cityAges && threadOnboardingV2Enabled()) {
+    // The first reply confirms the kids. The week line is kept for a later turn
+    // and is not sent as a listing now.
+    const stored = session.firstTouch?.place;
+    if (stored && location) {
+      deps.keepTyping?.();
+      try {
+        const week = await findOneThisWeek({
+          finder: deps.weekFinder ?? null,
+          place: stored as FirstTouchPlace,
+          ageMonths: gathered.children.map((child) => child.ageMonths),
+        });
+        weekLine = week.line;
+        weekUrl = week.url;
+        weekOutcome = week.outcome;
+        weekPick = week.pick;
+      } catch (err) {
+        weekOutcome = 'failed';
+        console.error(
+          { err: err instanceof Error ? err.name : 'unknown' },
+          'intake: week find failed',
+        );
+      }
+    }
+  } else if (cityAges) {
     const stored = session.firstTouch?.place;
     if (stored && location) {
       deps.keepTyping?.();
@@ -5133,9 +5188,12 @@ async function provision(
       ...kidActivitiesFor(given, ctx.pipe.isGroup),
       ...registrationVoice(registrationOpening),
     };
-    // Step 4: the map, as two or three bubbles with no question, then the next
+    // Flag off: the map, as two or three bubbles with no question, then the next
     // ask as its own message. Both are written at once so this turn costs one
     // model round-trip, not two; the sends stay in order.
+    // Lit (VIL-957): no program list on this reply. The lines stay on the session
+    // for a later turn, and this reply is not marked owed, so the next text does
+    // not dump the wall.
     const thread = gathered.transcript;
     const step: FriendStep =
       cityAges && weekOutcome === 'empty'
@@ -5152,8 +5210,9 @@ async function provision(
       lines: [...group.lines],
       ...('pages' in group && group.pages ? { pages: [...group.pages] } : {}),
     }));
+    const holdListings = threadOnboardingV2Enabled();
     const [map, spoken] = await Promise.all([
-      (discoveryOn || (cityAges && weekOutcome === 'found')) && !empty
+      !holdListings && (discoveryOn || (cityAges && weekOutcome === 'found')) && !empty
         ? friendSpeak(
             deps,
             { transcript: thread, door: ctx.pipe },
@@ -5173,7 +5232,7 @@ async function provision(
           ...common,
           introduce: !discoveryOn && !cityAges && step === 'names',
           parentWords: inbound.body,
-          findLines,
+          findLines: holdListings ? [] : findLines,
           listKind: 'none',
         }),
         {
@@ -5299,7 +5358,7 @@ async function provision(
   const sent =
     connectorSent || outboundBody.trim().length === 0
       ? { transcript: [] as TranscriptEntry[], channelMessageId: null }
-      : await sendAndRecord(database, ctx, outboundBody, deps, [], outboundKey);
+      : await sendSpokenBubbles(database, ctx, outboundBody, deps, [], outboundKey);
 
   // The find is its own bubble. A year-find with two or more titles, on the
   // Linq thread that just carried it, may ask which to look at first. That
