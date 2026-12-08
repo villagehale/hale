@@ -2,7 +2,7 @@ import { schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { REC_MORNING_MODEL_TOPIC_ENABLED_ENV } from '~/lib/channel/rec-morning/flag';
-import { setSharedSpokenLineWriter } from '~/lib/channel/spoken-line';
+import { type SpokenLineRequest, setSharedSpokenLineWriter } from '~/lib/channel/spoken-line';
 import { winterCycleLabel } from '~/lib/registration/city/cycle';
 import { OWN_CITY_REGISTRATION_ENABLED_ENV } from '~/lib/registration/city/flag';
 import type { CityLookup } from '~/lib/registration/city/lookup';
@@ -224,11 +224,60 @@ describe('intake answers a new Toronto family from the live page (VIL-943)', () 
       },
     ).compose(ask);
 
-    expect(seen).toEqual(['true']);
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((flag) => flag === 'true')).toBe(true);
     expect(outcome.status).toBe('answered');
     if (outcome.status !== 'answered') return;
     expect(outcome.body).toContain('Tue Dec 8 at 7 a.m.');
     expect(outcome.body).toContain('no dates for drop-in');
+    expect(outcome.body.split('\n').some((bubble) => bubble === PAGE)).toBe(true);
+    expect(
+      outcome.body.split('\n').some((bubble) => bubble.includes(PAGE) && bubble !== PAGE),
+    ).toBe(false);
+  });
+
+  it('keeps the register link in its own bubble and shows the line already sent', async () => {
+    const prior = 'Toronto and East York opened Tue Dec 8 at 7 a.m.';
+    const seen: SpokenLineRequest[] = [];
+    setSharedSpokenLineWriter({
+      async write(request) {
+        if (request.purpose !== 'rec_morning') return scriptedSpokenLineWriter.write(request);
+        seen.push(request);
+        return {
+          text: `Toronto Winter 2027 registration opened Tue Dec 8 at 7 a.m. for Toronto and East York. Details: ${PAGE}`,
+          deniesOpeningDate: false,
+        };
+      },
+    });
+    const lookup = vi.fn(
+      async (): Promise<CityLookup> => ({
+        status: 'verified',
+        municipality: 'Toronto',
+        sourceUrl: PAGE,
+        reading: torontoReading(),
+      }),
+    );
+    const hand = await createIntakeAnswerComposer(programDatesClient().client, async () => null, {
+      database: db.database,
+      lookup,
+    }).registrationAnswer?.({
+      parentWords: ASK,
+      postalCode: 'M6G 2L7',
+      language: null,
+      now: NOW,
+      familyId: null,
+      parentUserId: null,
+      alreadySent: prior,
+    });
+
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen[0]?.addendum).toBe('intake-registration-opening');
+    expect(seen[0]?.facts?.alreadySent).toBe(prior);
+    expect(seen[0]?.facts?.proseOver80).toBeUndefined();
+    expect(seen.at(-1)?.facts?.proseOver80).toBe('true');
+    const bubbles = hand?.body.split('\n') ?? [];
+    expect(bubbles.at(-1)).toBe(PAGE);
+    expect(bubbles.some((bubble) => bubble.includes(PAGE) && bubble !== PAGE)).toBe(false);
   });
 
   it('re-reads the watched page when a current not_found says there is no official page', async () => {

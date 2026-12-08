@@ -1715,6 +1715,16 @@ async function intakeRegistrationOpening(
   return read({ ...input, postalCode: postal });
 }
 
+/** Hale's earlier lines in this chat. The next registration opening must not restate one. */
+function registrationAlreadySent(transcript: readonly TranscriptEntry[]): string | undefined {
+  const lines = transcript.flatMap((entry) => {
+    if (entry.direction !== 'out') return [];
+    const body = entry.body.trim();
+    return body.length > 0 ? [body] : [];
+  });
+  return lines.length > 0 ? lines.join('\n') : undefined;
+}
+
 /** The opening, then the page on its own. iMessage lifts the one link into a preview
  * bubble; every other channel sends the page as its own message. */
 async function sendIntakeRegistration(
@@ -3193,6 +3203,7 @@ async function friendOnboardingTurn(
       now,
       familyId: session.familyId,
       parentUserId: session.userId,
+      alreadySent: registrationAlreadySent(transcript),
     });
     if (registrationOpening) {
       ({ transcript } = await sendIntakeRegistration(
@@ -3769,6 +3780,7 @@ async function friendColdTurn(
     now,
     familyId,
     parentUserId: userId,
+    alreadySent: registrationAlreadySent(session.transcript),
   });
   if (registrationOpening) {
     const recordedReg = await recordInbound(database, ctx, inbound, session.transcript);
@@ -4949,6 +4961,7 @@ async function provision(
         now,
         familyId,
         parentUserId: userId,
+        alreadySent: registrationAlreadySent(gathered.transcript),
       });
       if (registrationOpening) {
         await sendIntakeRegistration(
@@ -5462,6 +5475,7 @@ async function handleLadder(
       now,
       familyId,
       parentUserId: userId,
+      alreadySent: registrationAlreadySent(recorded.transcript),
     });
     if (registrationOpening) {
       const sent = await sendIntakeRegistration(

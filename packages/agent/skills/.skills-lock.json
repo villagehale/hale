@@ -595,6 +595,10 @@
     "file": "intake-registration-gap.md",
     "sha256": "b2fa76e98dcbbf1200828ee67142f030d6361e158d65659242ea70382cead729"
   },
+  "intake-registration-opening.md": {
+    "file": "intake-registration-opening.md",
+    "sha256": "b755ed3af42dfd7f754523396193c49b50b7dfd6d202666005e97220079360c6"
+  },
   "interest-passport-voice.md": {
     "file": "interest-passport-voice.md",
     "sha256": "2d3a751c0e6ac252aaea2c12c4f4d0eabad3e9bc645d557271524d06d229106a"

@@ -31,6 +31,12 @@ import {
   windowsFromReading,
 } from '~/lib/registration/live-window';
 import { intakeLiveRegCityEnabled } from './first-touch-place';
+import {
+  REGISTRATION_PROSE_BUBBLE_MAX,
+  longestRegistrationProse,
+  registrationBubbles,
+  registrationUrlSharesProse,
+} from './registration-bubbles';
 
 /**
  * VIL-943 · a registration-date question during intake is answered from the same
@@ -207,8 +213,12 @@ async function speakOpening(
   verbatim: string[],
   /** The sentence was built from a printed opening. A denial of that date is tried once more. */
   keepsDate: boolean,
+  /** Registration lines already sent in this chat. Empty on the first one. */
+  alreadySent: string | undefined,
 ): Promise<string | null> {
   const attempts = keepsDate ? 2 : 1;
+  let best: { body: string; prose: number } | null = null;
+  let askShorter = false;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     const written = await speakMarked({
       purpose: 'rec_morning',
@@ -217,23 +227,36 @@ async function speakOpening(
         answer: sentence,
         parentWords,
         openingStatesDate: keepsDate ? 'true' : 'false',
+        ...(alreadySent ? { alreadySent } : {}),
+        ...(askShorter ? { proseOver80: 'true' } : {}),
       },
       verbatim,
+      addendum: 'intake-registration-opening',
     });
     if (!written) {
       console.error(
         { outcome: 'registration_unwritten' },
         'intake registration: no model-written reply from the live page',
       );
-      return null;
+      return best?.body ?? null;
     }
-    if (!keepsDate || !written.deniesOpeningDate) return written.text;
-    console.info(
-      { outcome: 'registration_reply_denied_date' },
-      'intake registration: the reply denied a date the page printed',
-    );
+    if (keepsDate && written.deniesOpeningDate) {
+      console.info(
+        { outcome: 'registration_reply_denied_date' },
+        'intake registration: the reply denied a date the page printed',
+      );
+      continue;
+    }
+    const bubbles = registrationBubbles(written.text, verbatim);
+    if (registrationUrlSharesProse(bubbles, verbatim)) continue;
+    const body = bubbles.join('\n');
+    if (!body) continue;
+    const prose = longestRegistrationProse(bubbles, verbatim);
+    if (prose <= REGISTRATION_PROSE_BUBBLE_MAX) return body;
+    if (!best || prose < best.prose) best = { body, prose };
+    askShorter = true;
   }
-  return null;
+  return best?.body ?? null;
 }
 
 /**
@@ -253,6 +276,8 @@ export async function readIntakeLiveRegistration(
     now: Date;
     familyId: string | null;
     parentUserId: string | null;
+    /** Hale lines already in this chat. The next opening must not restate them. */
+    alreadySent?: string;
   },
 ): Promise<IntakeLiveRegistration> {
   if (ownCityAskLookupKilled()) {
@@ -373,6 +398,7 @@ export async function readIntakeLiveRegistration(
       input.language,
       [stored.reading.sourceUrl],
       true,
+      input.alreadySent,
     );
     return body === null
       ? unreadGap(place.city, input.language)
@@ -389,6 +415,7 @@ export async function readIntakeLiveRegistration(
       input.language,
       [],
       false,
+      input.alreadySent,
     );
     return body === null
       ? unreadGap(place.city, input.language)

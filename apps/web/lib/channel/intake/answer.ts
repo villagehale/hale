@@ -230,6 +230,8 @@ export interface IntakeRegistrationAsk {
   now: Date;
   familyId: string | null;
   parentUserId: string | null;
+  /** Hale lines already in this chat, so a second ask does not restate the opening. */
+  alreadySent?: string;
 }
 
 export interface IntakeAnswerComposer {
@@ -672,6 +674,7 @@ export function createIntakeAnswerComposer(
         now: ask.now,
         familyId: ask.familyId,
         parentUserId: ask.parentUserId,
+        alreadySent: ask.alreadySent,
       });
       return read.status === 'answered'
         ? { body: read.body, openingStatesDate: read.openingStatesDate }
