@@ -1,7 +1,7 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { type AgentClient, pickLane } from '@hale/agent';
 import { z } from 'zod';
-import { splitBlankLineBubbles } from '~/lib/channel/blank-line-bubbles';
+import { splitBlankLineBubbles, splitSentencesToBubbles } from '~/lib/channel/blank-line-bubbles';
 import { type ReplyLanguage, certainLanguageHint } from '~/lib/channel/language';
 import { acceptSaidLine } from '~/lib/channel/voice/said-line';
 import { loadCronSkill } from '~/lib/cron/skill';
@@ -13,7 +13,8 @@ import { forceToolJson } from '~/lib/pipeline/structured';
  * VIL-777 · the one reply to a 1:1 text from an Apple ID email, written by the model from
  * facts and read once more by another before it may go. A draft that misses what it must
  * carry, or says something that is not true for this sender, is rewritten once with the
- * reason; then nothing goes out.
+ * reason; then nothing goes out. A bubble past about 80 characters is asked once, then
+ * split at the model's own sentence ends and still read by the checker.
  */
 
 /** What is true for every sender on this path. Notes for the writer, not lines to paste. */
@@ -33,6 +34,9 @@ export const EMAIL_HANDLE_MEANINGS = {
 
 /** About two short lines on a phone. The lit walk uses the same cap. The Kat walk stays at 160. */
 const EMAIL_HANDLE_BUBBLE_MAX = 80;
+/** A reply that leads with the lack. Copy, not a reading of what the parent meant. */
+const LEADS_WITH_NO_ANSWER =
+  /\b(?:do not|don['’]t) have an answer\b|\bno answer on\b|\bpas de r[eé]ponse\b/iu;
 /** A hello, what Hale does, how to start, and the thing they asked. */
 const EMAIL_HANDLE_BUBBLE_CAP = 4;
 
@@ -95,11 +99,14 @@ export interface EmailHandleReplyInput {
   answer: EmailHandleAnswer;
 }
 
-export type EmailHandleDraftReason = 'write_failed' | 'must_convey' | 'judge_failed';
+export type EmailHandleDraftReason = 'write_failed' | 'must_convey' | 'judge_failed' | 'too_long';
+
+/** A reason that ends the turn with nothing sent. Length is one retry, then a split. */
+export type EmailHandleUnwrittenReason = Exclude<EmailHandleDraftReason, 'too_long'>;
 
 export type EmailHandleReply =
   | { status: 'written'; text: string }
-  | { status: 'unwritten'; reason: EmailHandleDraftReason };
+  | { status: 'unwritten'; reason: EmailHandleUnwrittenReason };
 
 export interface EmailHandleVoice {
   write(input: EmailHandleReplyInput): Promise<EmailHandleReply>;
@@ -209,6 +216,19 @@ export function emailHandleCheckMessage(
   return JSON.stringify({ draft, parentWords, ...rules });
 }
 
+type AttemptReply =
+  | { status: 'written'; text: string }
+  | { status: 'unwritten'; reason: EmailHandleDraftReason };
+
+/** Length never ends the turn. A last draft that is only long is a write failure to name. */
+function terminal(reply: AttemptReply): EmailHandleReply {
+  if (reply.status === 'written') return reply;
+  return {
+    status: 'unwritten',
+    reason: reply.reason === 'too_long' ? 'write_failed' : reply.reason,
+  };
+}
+
 async function request(name: string, userMessage: string) {
   const skill = await loadCronSkill(name);
   return { lane: pickLane(skill.meta.task), system: skill.instructions, userMessage };
@@ -244,8 +264,17 @@ export async function emailHandleCheckRequest(
   };
 }
 
-/** Structural checks on a draft: the required strings, no link, no time nobody gave, short bubbles. */
-export function acceptEmailHandleText(text: string, input: EmailHandleReplyInput): string | null {
+/**
+ * Structural checks on a draft: the required strings, no link, no time nobody gave.
+ * Over about 80 characters returns null so the writer is asked once. With `settle`,
+ * the same words are split at sentence ends and returned, including a sentence that
+ * cannot be split. No new words.
+ */
+export function acceptEmailHandleText(
+  text: string,
+  input: EmailHandleReplyInput,
+  options?: { settle?: boolean },
+): string | null {
   const { answer } = input;
   const body = acceptSaidLine(text, {
     purpose: 'identity',
@@ -253,29 +282,28 @@ export function acceptEmailHandleText(text: string, input: EmailHandleReplyInput
     facts: {},
     mustInclude: mustInclude(answer),
   });
-  if (body === null) return null;
+  if (body === null || LEADS_WITH_NO_ANSWER.test(body)) return null;
   const bubbles = splitBlankLineBubbles(body);
-  if (
-    bubbles.length === 0 ||
-    bubbles.length > EMAIL_HANDLE_BUBBLE_CAP ||
-    bubbles.some((bubble) => bubble.length > EMAIL_HANDLE_BUBBLE_MAX)
-  ) {
-    return null;
-  }
+  if (bubbles.length === 0 || bubbles.length > EMAIL_HANDLE_BUBBLE_CAP) return null;
+  const over = bubbles.some((bubble) => bubble.length > EMAIL_HANDLE_BUBBLE_MAX);
+  const settled =
+    over && options?.settle ? splitSentencesToBubbles(body, EMAIL_HANDLE_BUBBLE_MAX) : body;
+  if (over && !options?.settle) return null;
   const given = [
     input.parentWords,
     input.earlierParentWords ?? '',
     ...(answer.state === 'answered' ? [answer.answer] : []),
     ...mustInclude(answer),
   ];
-  return findInventedFacts(body, given).length > 0 ? null : body;
+  return findInventedFacts(settled, given).length > 0 ? null : settled;
 }
 
 export function createEmailHandleVoice(client: () => AgentClient): EmailHandleVoice {
   const attempt = async (
     input: EmailHandleReplyInput,
     rejected?: EmailHandleDraftReason,
-  ): Promise<EmailHandleReply> => {
+    settleLength = false,
+  ): Promise<AttemptReply> => {
     let draft: z.infer<typeof replySchema>;
     try {
       const ask = await emailHandleReplyRequest(input, rejected);
@@ -284,8 +312,14 @@ export function createEmailHandleVoice(client: () => AgentClient): EmailHandleVo
       logFailure('write', err);
       return { status: 'unwritten', reason: 'write_failed' };
     }
-    const text = acceptEmailHandleText(draft.text, input);
-    if (text === null) return { status: 'unwritten', reason: 'write_failed' };
+    // The last draft of the turn always settles length, whatever the first miss was.
+    const settling = settleLength || rejected === 'too_long';
+    const text = acceptEmailHandleText(draft.text, input, { settle: settling });
+    if (text === null) {
+      const lengthOnly =
+        !settling && acceptEmailHandleText(draft.text, input, { settle: true }) !== null;
+      return { status: 'unwritten', reason: lengthOnly ? 'too_long' : 'write_failed' };
+    }
     try {
       const ask = await emailHandleCheckRequest(
         text,
@@ -304,7 +338,8 @@ export function createEmailHandleVoice(client: () => AgentClient): EmailHandleVo
   return {
     async write(input) {
       const first = await attempt(input);
-      return first.status === 'written' ? first : attempt(input, first.reason);
+      if (first.status === 'written') return first;
+      return terminal(await attempt(input, first.reason, true));
     },
   };
 }

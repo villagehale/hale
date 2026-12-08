@@ -1,7 +1,11 @@
 import type { AgentClient } from '@hale/agent';
 import { SPARSE_CACHE_TTL, pickLane } from '@hale/agent';
 import { z } from 'zod';
-import { splitBlankLineBubbles } from '~/lib/channel/blank-line-bubbles';
+import {
+  sentencePieces,
+  splitBlankLineBubbles,
+  splitSentencesToBubbles,
+} from '~/lib/channel/blank-line-bubbles';
 import { type AhaSnapshot, ahaClockLabel, ahaWhenLabel } from '~/lib/channel/connect/aha-read';
 import { GOOGLE_UNVERIFIED_APP_FACT } from '~/lib/channel/connect/text-connect';
 import { type ParentRoleGuess, likelyCoParentRole } from '~/lib/channel/identity/parent-role';
@@ -682,6 +686,11 @@ type JudgeOptions = Omit<SpeakOptions, 'linkFollows'> & {
    * the step: a reply that says something goes out before one that says nothing.
    */
   lastDitch?: boolean;
+  /**
+   * The sender already split a long bubble at its own sentence ends. Length and
+   * the bubble count that split produced are not a reason to send nothing.
+   */
+  lengthSettled?: boolean;
   /** Code places the Family page under this reply: they picked the join link. */
   joinPageBelow?: boolean;
   linkFollows?: boolean;
@@ -2867,7 +2876,8 @@ export function judgeFriendReply(
   }
   const receipt =
     (options.yesToLink === true && LINK_STEPS.has(input.step)) || options.scheduleRecorded === true;
-  const answerFirst = intakeKatWalkEnabled() && options.parentAsked === true;
+  const answerFirst =
+    (intakeKatWalkEnabled() || threadOnboardingV2Enabled()) && options.parentAsked === true;
   const closedThis = intakeKatWalkEnabled() && options.closedThis === true;
   const lastDitch = intakeKatWalkEnabled() && options.lastDitch === true;
   const flex = FLEX_QUESTION_STEPS.has(input.step) || receipt || answerFirst;
@@ -2971,10 +2981,14 @@ export function judgeFriendReply(
     return { ok: false, reason: 'premature' };
   }
   // The connector ask carries that connector's card: the prose has to be about it.
-  // Lit, a question they asked, or a no that just closed the connector, is the reply.
+  // A question they asked is the reply, on the Kat walk and on the lit walk. A no
+  // that just closed the connector is the reply on the Kat walk.
   const walkHoldsTheAsk =
-    intakeKatWalkEnabled() &&
-    (options.parentAsked === true || options.closedThis === true || options.lastDitch === true);
+    (intakeKatWalkEnabled() &&
+      (options.parentAsked === true ||
+        options.closedThis === true ||
+        options.lastDitch === true)) ||
+    (threadOnboardingV2Enabled() && options.parentAsked === true);
   if (LINK_STEPS.has(input.step) && options.yesToLink !== true && !walkHoldsTheAsk) {
     if (input.step === 'google') {
       // VIL-721. One link connects both, so the ask is about both, by the model's
@@ -3040,10 +3054,17 @@ export function judgeFriendReply(
     const grounded = ahaGrounding(trimmed, input, named);
     if (grounded) return { ok: false, reason: 'invented', detail: grounded, kinds: ['aha'] };
   }
-  const shape = v2ReplyShape(trimmed, input);
+  if (threadOnboardingV2Enabled() && LEADS_WITH_NO_ANSWER.test(trimmed)) {
+    return { ok: false, reason: 'topic', detail: 'negative_frame' };
+  }
+  const shape = v2ReplyShape(trimmed, input, options.lengthSettled === true);
   if (shape) return shape;
   return { ok: true };
 }
+
+/** A reply that leads with the lack. Copy, not a reading of what the parent meant. */
+const LEADS_WITH_NO_ANSWER =
+  /\b(?:do not|don['’]t) have an answer\b|\bno answer on\b|\bpas de r[eé]ponse\b/iu;
 
 /** About two short lines. The Kat walk keeps {@link KAT_BUBBLE_MAX}. */
 const LIT_WALK_BUBBLE_MAX = 80;
@@ -3056,13 +3077,15 @@ const LIT_WALK_BUBBLE_MAX = 80;
 function v2ReplyShape(
   trimmed: string,
   input: FriendVoiceInput,
+  lengthSettled = false,
 ): { ok: false; reason: 'topic' | 'invented'; detail: string } | null {
   if (!threadOnboardingV2Enabled() || input.step === 'find_show') return null;
   const bubbles = splitBlankLineBubbles(trimmed);
-  if (bubbles.some((bubble) => bubble.length > LIT_WALK_BUBBLE_MAX)) {
-    return { ok: false, reason: 'topic', detail: 'bubble_length' };
+  // Length is not a refusal. The sender asks once, then splits the model's
+  // own sentences. A bubble past the cap still goes out.
+  if (!lengthSettled && bubbles.length > 3) {
+    return { ok: false, reason: 'topic', detail: 'too_many_bubbles' };
   }
-  if (bubbles.length > 3) return { ok: false, reason: 'topic', detail: 'too_many_bubbles' };
   const lines = input.findLines.map((line) => line.trim()).filter((line) => line.length >= 12);
   const named = lines.filter((line) => trimmed.includes(line));
   if (
@@ -3828,11 +3851,15 @@ export async function speakFriend(
               connectorsOffered: composed.connectorsOffered,
             }
           : {}),
-        ...(intakeKatWalkEnabled()
+        ...(intakeKatWalkEnabled() || threadOnboardingV2Enabled()
           ? {
               parentAsked: composed.parentQuestion === true,
-              closedThis: connectorJustClosed(capture) || input.holdOffers === true,
-              ...(lastDitch ? { lastDitch: true } : {}),
+              ...(intakeKatWalkEnabled()
+                ? {
+                    closedThis: connectorJustClosed(capture) || input.holdOffers === true,
+                    ...(lastDitch ? { lastDitch: true } : {}),
+                  }
+                : {}),
             }
           : {}),
         ...(composed.deniesOpeningDate !== undefined
@@ -3959,8 +3986,29 @@ export async function speakFriend(
         };
       }
       if (judged.ok) {
+        // Over about 80 characters is one rewrite, with the cap in the feedback.
+        // A rewrite that is still over is split at the model's own sentence ends
+        // and sent. A silent turn is worse than a long bubble.
+        const overCap =
+          threadOnboardingV2Enabled() &&
+          input.step !== 'find_show' &&
+          splitBlankLineBubbles(sentProse).some((bubble) => bubble.length > LIT_WALK_BUBBLE_MAX);
+        const askedLength = (input.retry?.problem ?? '').includes('about 80 characters');
+        if (overCap && !askedLength && !last) {
+          const problem = retryProblem('topic', 'bubble_length', input);
+          noteRefusal(
+            { reason: 'topic', detail: 'bubble_length', step: input.step, prompt },
+            'unusable',
+          );
+          return {
+            fail: 'unusable',
+            capture: empty,
+            retry: { draft: sentProse, problem },
+          };
+        }
+        const proseOut = overCap ? splitAtSentences(sentProse, LIT_WALK_BUBBLE_MAX) : sentProse;
         return {
-          prose: sentProse,
+          prose: proseOut,
           bubbles: sentBubbles,
           capture,
           step: judgeInput.step,
@@ -3990,6 +4038,10 @@ export async function speakFriend(
           firstTextFriendReadEnabled() &&
           judged.reason === 'privacy' &&
           (capture.nameDeclined || capture.kidsNamesDeclined);
+        const parentAsked =
+          judgeOptions.parentAsked === true &&
+          (judged.reason === 'question' || judged.reason === 'topic') &&
+          (judged.detail == null || judged.detail === 'asks_nothing');
         return {
           fail: 'unusable' as const,
           capture,
@@ -3997,7 +4049,7 @@ export async function speakFriend(
             draft,
             problem: retryProblem(
               judged.reason,
-              nameDecline ? 'name_declined' : judged.detail,
+              nameDecline ? 'name_declined' : parentAsked ? 'parent_asked' : judged.detail,
               judgeInput,
             ),
           },
@@ -4349,24 +4401,7 @@ function dropClaimSentences(text: string): string {
 }
 
 export function splitAtSentences(text: string, max: number = KAT_BUBBLE_MAX): string {
-  return text
-    .split(/(\n+)/u)
-    .map((part, index) => {
-      if (index % 2 === 1 || part.trim().length <= max) return part;
-      const pieces: string[] = [];
-      let current = '';
-      for (const sentence of sentencesOf(part)) {
-        if (current && `${current} ${sentence}`.length > max) {
-          pieces.push(current);
-          current = sentence;
-        } else {
-          current = current ? `${current} ${sentence}` : sentence;
-        }
-      }
-      if (current) pieces.push(current);
-      return pieces.join('\n\n');
-    })
-    .join('');
+  return splitSentencesToBubbles(text, max);
 }
 
 function splitLongBubbles(composed: FriendComposed, max: number = KAT_BUBBLE_MAX): FriendComposed {
@@ -4456,6 +4491,9 @@ export function retryProblem(
     case 'unbacked_claim':
       return 'It promised something Hale does not do from here (an invite, or a change to how Hale texts). Leave that promise out.';
     case 'question':
+      if (detail === 'parent_asked') {
+        return "They asked something. The whole reply is one short bubble that answers it, about 80 characters. Set asksCount to 0 and parentQuestion true. Leave connectGoogle empty. connectorsOffered is empty. Do not add the walk's next question. Write it again.";
+      }
       if (detail === 'asks_nothing') {
         return intakeKatWalkEnabled()
           ? "This reply only accepts what they just closed. It has no question at all: not the kids' names, not Gmail, not the calendar, not anything else. Set asksCount to 0."
@@ -4482,6 +4520,12 @@ export function retryProblem(
     case 'premature':
       return 'It says the connector is already on. It is not until they tap the link: on a yes, point them to the link above; on the ask, just ask.';
     case 'topic':
+      if (detail === 'parent_asked') {
+        return 'They asked something. Answer it in one short bubble, in the affirmative. Do not turn this into the connect ask. Leave connectGoogle empty and connectorsOffered empty. Write it again.';
+      }
+      if (detail === 'negative_frame') {
+        return 'Say what is true, in the affirmative. Do not say you do not have an answer. Write it again.';
+      }
       if (detail === 'bubble_length') {
         return 'A bubble runs past about 80 characters, two short lines on a phone. One thought each, a blank line between bubbles. No trust essay. Write it again.';
       }
@@ -4668,11 +4712,15 @@ function googleDeclineKept(capture: OnboardingCapture): Partial<OnboardingCaptur
 
 /** Sentences, split after . ! ? or at a line break. Each keeps its punctuation. */
 function sentencesOf(text: string): string[] {
-  // "Village Hale Technologies Inc. made Hale" is one sentence.
-  return text
-    .split(/(?<!\b(?:Inc|Ltd|Co|Corp|Mr|Mrs|Ms|Dr|St|Jr|Sr|vs|e\.g|i\.e)\.)(?<=[.!?])\s+|\n+/u)
-    .map((part) => part.trim())
-    .filter((part) => part.length > 0);
+  return sentencePieces(text);
+}
+
+/** What the lit walk sends when a bubble is still past about 80 characters. */
+export function settleLitWalkReply(reply: string): { text: string; settled: boolean } {
+  if (!threadOnboardingV2Enabled()) return { text: reply, settled: false };
+  const over = splitBlankLineBubbles(reply).some((bubble) => bubble.length > LIT_WALK_BUBBLE_MAX);
+  if (!over) return { text: reply, settled: false };
+  return { text: splitAtSentences(reply, LIT_WALK_BUBBLE_MAX), settled: true };
 }
 
 /**

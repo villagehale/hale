@@ -40,6 +40,10 @@ is untrue even when the same sentence is inside `mustConvey.answer`. Saying what
 can happen, or stop, once they message from their phone is not saying that it has.
 Otherwise `no`.
 
+`conveys` is `no` when the draft leads by saying it does not have an answer, or
+that there is no answer on what they asked. The answer is what is true, said in
+the affirmative.
+
 When `mustConvey` has `fromPhone`, the draft conveys it only when a person would
 know that a text they send Hale from their own mobile is how this starts, and the
 draft does not ask them to type a number. When `mustConvey` has `theirAsk`, the

@@ -29,7 +29,7 @@ import {
 } from './email-handle-store';
 import {
   type EmailHandleAnswer,
-  type EmailHandleDraftReason,
+  type EmailHandleUnwrittenReason,
   type EmailHandleVoice,
   sharedEmailHandleVoice,
 } from './email-handle-voice';
@@ -81,7 +81,7 @@ export interface EmailHandlePorts {
 
 /** Why a text that is owed a reply got none. Closed words: never the sender or the text. */
 export type EmailHandleUnsent =
-  | EmailHandleDraftReason
+  | EmailHandleUnwrittenReason
   | 'answer_failed'
   | 'crisis_unwritten'
   | 'stop_known_chat'

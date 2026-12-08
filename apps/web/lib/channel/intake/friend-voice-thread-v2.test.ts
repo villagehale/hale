@@ -13,6 +13,8 @@ import {
   judgeFriendReply,
   onboardingReplyToolSchema,
   parseReplyTool,
+  retryProblem,
+  settleLitWalkReply,
   speakFriend,
   stepAfterCapture,
   tidyProse,
@@ -274,14 +276,47 @@ describe('lit: the judge on the one-link ask', () => {
   const dangling =
     'Google shows its own "unverified app" screen first: tap Advanced, then continue. Want me to connect Gmail and your calendar with this link?';
 
-  it('refuses a bubble longer than about two short lines', () => {
+  it('does not refuse a bubble longer than about two short lines', () => {
     lit();
     const long = `${"Want me to watch your Gmail and calendar for the kids' stuff?".padEnd(81, '.')}\n\nGoogle shows an unverified app screen. Tap Advanced, then continue.`;
-    expect(judgeFriendReply(long, ask, { linkFollows: true, offered: [...BOTH] })).toMatchObject({
-      ok: false,
-      reason: 'topic',
-      detail: 'bubble_length',
+    expect(judgeFriendReply(long, ask, { linkFollows: true, offered: [...BOTH] })).toEqual({
+      ok: true,
     });
+    const settled = settleLitWalkReply(
+      "I can't start one, and a group doesn't bring them in. Want to send the join link from your Family page?",
+    );
+    expect(settled.settled).toBe(true);
+    expect(settled.text.split('\n\n').every((bubble) => bubble.length <= 80)).toBe(true);
+  });
+
+  it('sends an answer to their question without the connect ask', () => {
+    lit();
+    const asked = blank({
+      step: 'google',
+      parentWords: 'wait, does it read my work email too?',
+      parentName: 'Dana',
+    });
+    expect(
+      judgeFriendReply('It reads the email you already use for the kids.', asked, {
+        linkAbove: true,
+        parentAsked: true,
+        offered: [],
+      }),
+    ).toEqual({ ok: true });
+    expect(retryProblem('question', 'parent_asked')).toContain('one short bubble');
+    expect(retryProblem('topic', 'parent_asked')).toContain('connect ask');
+  });
+
+  it('refuses a reply that leads with not having an answer', () => {
+    lit();
+    const names = blank({
+      step: 'names',
+      parentWords: 'she does ballet',
+      kidActivities: [{ child: 'Maya', activity: 'ballet', when: null }],
+    });
+    expect(
+      judgeFriendReply("I don't have an answer on ballet. What should I call you?", names),
+    ).toMatchObject({ ok: false, reason: 'topic', detail: 'negative_frame' });
   });
 
   it('passes an ask about both connectors, naming and quoting the screen', () => {
@@ -559,6 +594,35 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
       expect(spoken.capture.googleLater).not.toBe(true);
     } finally {
       error.mockRestore();
+    }
+  });
+
+  it('lit: a bubble past about 80 characters is asked once, then its own sentences go out', async () => {
+    const reply =
+      'Soccer for Maya, got it, and that is already plenty for this whole year ahead. What should I call you?';
+    const names = blank({
+      step: 'names',
+      parentWords: 'Maya plays soccer',
+      kidActivities: [{ child: 'Maya', activity: 'soccer', when: null }],
+      checklist: { ...LIT_CHECKLIST, name: false },
+    });
+    const seen: FriendVoiceInput[] = [];
+    const composer = {
+      async compose(input: FriendVoiceInput) {
+        seen.push(input);
+        return draft(reply, {});
+      },
+    };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const spoken = await speakFriend(composer, names, { page: async () => undefined });
+      expect(seen).toHaveLength(2);
+      expect(seen[1]?.retry?.problem).toContain('about 80 characters');
+      expect(spoken.source).not.toBe('unsent');
+      expect(spoken.body).toContain('What should I call you?');
+      expect(spoken.body).toContain('\n\n');
+    } finally {
+      warn.mockRestore();
     }
   });
 
