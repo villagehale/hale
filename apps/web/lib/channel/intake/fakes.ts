@@ -305,6 +305,12 @@ function evaluate(tokens: WhereToken[], row: Record<string, unknown>): boolean {
   if (value instanceof Date && right.value instanceof Date) {
     if (operator.text === '>=') return value.getTime() >= right.value.getTime();
     if (operator.text === '<=') return value.getTime() <= right.value.getTime();
+    if (operator.text === '<') return value.getTime() < right.value.getTime();
+    if (operator.text === '>') return value.getTime() > right.value.getTime();
+  }
+  if (typeof value === 'string' && typeof right.value === 'string') {
+    if (operator.text === '<') return value < right.value;
+    if (operator.text === '>') return value > right.value;
   }
   throw new Error(`fake where: unsupported operator ${operator.text}`);
 }
@@ -595,10 +601,10 @@ export function makeFakeDb(): FakeDb {
 
   const handle = {
     select: () => ({ from: selectFrom }),
-    // The retention sweep's `lt(claimedAt, cutoff)` stays unmodelled — that sweep is
-    // proven against real DDL in the pglite suite, and an unrecognised predicate
-    // leaves the rows. Releasing one claim is an equality on provider_message_id
-    // and must remove that row, or a deferred moment answers the retry `duplicate`.
+    // Releasing one claim is an equality on its id or provider_message_id and must
+    // remove that row, or a deferred moment answers the retry `duplicate`. A `<`
+    // the lease uses to take over a dead turn is evaluated; an unrecognised
+    // predicate leaves the rows. The sweep is also proven against real DDL.
     delete: (table: unknown) => ({
       where: (expr: unknown) => {
         if (table === schema.smsIntakeTurnClaims) {

@@ -17,30 +17,32 @@ import { LINQ_INBOUND_MAX_DURATION_SECONDS } from '~/lib/channel/linq/signature'
  * THE INSERT IS THE CLAIM (relay-claim.ts's rule). Not a select-then-insert, which is
  * two statements with a race between them, and not the in-row lastProviderId, which is
  * one session's opinion written after the fact. The unique index on provider_message_id
- * (migration 0106) decides atomically; losing it is a plain empty `returning`, and the
- * machine answers 'duplicate' — the same named outcome the old check produced, now
- * covering the mid-turn window, the pre-session greet, and out-of-order redeliveries of
- * anything in the retention window.
+ * (migration 0106) decides atomically.
  *
- * THE DELIBERATE TRADE: a turn that crashes after claiming leaves its resend refused,
- * where the old racy check accidentally let the resend re-run the turn. That residue is
- * VISIBLE, not silent (rule #11) — `completed_at` stays NULL on the claim row — and the
- * window is the seconds of one webhook invocation, priced against a resend race that
- * fires today. Retention is housekeeping only (the relay idiom): the exactly-once
- * property is the unique index's, never the sweep's.
+ * The intake machine does not keep that insert. It leases the row ({@link ownIntakeTurn},
+ * the same primitive as an Apple-ID email turn, VIL-777): a finished claim is a duplicate,
+ * a young unfinished one asks Linq to redeliver, and one older than the turn's life is
+ * taken over by a single update that rotates the row id. {@link claimIntakeTurn} stays
+ * the boolean insert for a burst sibling. A crash leaves `completed_at` NULL (rule #11).
+ * Retention is housekeeping only: the exactly-once property is the unique index's.
  */
 
 /** Long enough that no Linq redelivery — including its multi-hour fallback retries —
  * can outlive it, and short enough that the table stays a day of texts. */
 const CLAIM_RETENTION_HOURS = 24;
 
-/** True for the first delivery of this provider message id, false for every one
- * after it — including deliveries racing a turn that is still running. */
-export async function claimIntakeTurn(
-  database: Database,
-  providerMessageId: string,
-  at: Date,
-): Promise<boolean> {
+/** One Linq idempotency key per bubble of this inbound. A retry sends the same key. */
+export function intakeBubbleSendKey(providerMessageId: string, index: number): string {
+  return `intake:${providerMessageId}:${index}`;
+}
+
+/** One live intake turn per phone. Never completed: a finished phone row can never be
+ * taken over. Released when the turn returns, so the next text can lease it. */
+export function intakePhoneLeaseId(phoneHash: string): string {
+  return `phone:${phoneHash}`;
+}
+
+async function sweepExpiredClaims(database: Database, at: Date): Promise<void> {
   await database
     .delete(schema.smsIntakeTurnClaims)
     .where(
@@ -49,7 +51,16 @@ export async function claimIntakeTurn(
         new Date(at.getTime() - CLAIM_RETENTION_HOURS * 3_600_000),
       ),
     );
+}
 
+/** True for the first delivery of this provider message id, false for every one
+ * after it — including deliveries racing a turn that is still running. */
+export async function claimIntakeTurn(
+  database: Database,
+  providerMessageId: string,
+  at: Date,
+): Promise<boolean> {
+  await sweepExpiredClaims(database, at);
   return insertIntakeTurnClaim(database, providerMessageId, at);
 }
 
@@ -161,6 +172,7 @@ export async function ownIntakeTurn(
   providerMessageId: string,
   now: Date,
 ): Promise<OwnedTurn> {
+  await sweepExpiredClaims(database, now);
   const claims = schema.smsIntakeTurnClaims;
   const [claimed] = await database
     .insert(claims)
@@ -215,6 +227,41 @@ export async function completeOwnedTurn(
 export async function releaseOwnedTurn(database: Database, token: string): Promise<void> {
   await database
     .delete(schema.smsIntakeTurnClaims)
+    .where(
+      and(eq(schema.smsIntakeTurnClaims.id, token), isNull(schema.smsIntakeTurnClaims.completedAt)),
+    );
+}
+
+/**
+ * The drain's delete of an unfinished claim. Only a row already past its life.
+ * A takeover refreshes `claimedAt` in the same moment the drain read "free", so
+ * a delete by message id alone would remove the new owner's row.
+ */
+export async function releaseStaleUnfinishedClaim(
+  database: Database,
+  providerMessageId: string,
+  now: Date,
+): Promise<void> {
+  const claims = schema.smsIntakeTurnClaims;
+  await database
+    .delete(claims)
+    .where(
+      and(
+        eq(claims.providerMessageId, providerMessageId),
+        isNull(claims.completedAt),
+        lt(claims.claimedAt, ownedTurnStaleBefore(now)),
+      ),
+    );
+}
+
+/** The process that held this token has stopped. The row stays unfinished, claimed
+ * before the lease window, so the next delivery takes it over. Epoch would be swept
+ * as retention and the takeover would never run. A token that no longer owns the row
+ * changes nothing. */
+export async function yieldOwnedTurn(database: Database, token: string, now: Date): Promise<void> {
+  await database
+    .update(schema.smsIntakeTurnClaims)
+    .set({ claimedAt: new Date(ownedTurnStaleBefore(now).getTime() - 1_000) })
     .where(
       and(eq(schema.smsIntakeTurnClaims.id, token), isNull(schema.smsIntakeTurnClaims.completedAt)),
     );

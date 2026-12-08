@@ -179,7 +179,13 @@ export type NamedInboundOutcome =
   | 'email_handle_unsent'
   /** VIL-777. Another delivery of the same text is still being answered. Linq is asked to
    * come back. A turn that died is answered only by a delivery after its life ran out. */
-  | 'email_handle_running';
+  | 'email_handle_running'
+  /** VIL-830. An intake turn holds this text and is still inside its lease. Linq is asked
+   * to deliver it again. A lease older than the turn's life is taken over instead. */
+  | 'intake_running'
+  /** VIL-830. The opt-out read failed and the hold row was not stored. Nothing was
+   * written, so Linq is asked to deliver the text again. */
+  | 'opt_out_reread';
 
 /** Ignored is never a bare word: it carries the closed reason it was ignored for. */
 export type InboundRouteOutcome = NamedInboundOutcome | IgnoredInbound | typeof INTAKE_RESEND;
@@ -247,6 +253,9 @@ export async function routeInboundText(
     }
     if (outcome.status === 'ignored') return ignoredFor(outcome.reason);
     if (outcome.status === 'duplicate') return INTAKE_RESEND;
+    if (outcome.status === 'intake_running' || outcome.status === 'opt_out_reread') {
+      return outcome.status;
+    }
     if (outcome.status === 'email_handle_running') return outcome.status;
     if (outcome.status === 'email_handle_unsent') {
       deps.log.error(
