@@ -214,6 +214,36 @@ export function evaluate(httpStatus, rawBody) {
   return hold(`prod text gate held production. stage ${stage}.`, stage);
 }
 
+/**
+ * How long the deciding turn took, from the body the route returned. Null when the body has
+ * no timing (an older build, a refusal). Read for tracking only: evaluate() decides the pass.
+ */
+export function timingOf(rawBody) {
+  try {
+    const body = JSON.parse(rawBody);
+    const replyMs = Number(body?.replyMs);
+    const budgetMs = Number(body?.budgetMs);
+    if (!Number.isFinite(replyMs) || !Number.isFinite(budgetMs) || body?.replyMs == null) {
+      return null;
+    }
+    return { replyMs, budgetMs };
+  } catch {
+    return null;
+  }
+}
+
+function noteTiming(rawBody) {
+  const timing = timingOf(rawBody);
+  if (!timing) return;
+  const used = timing.budgetMs > 0 ? Math.round((timing.replyMs / timing.budgetMs) * 100) : 0;
+  const line = `prod text gate time to reply ${timing.replyMs} ms of a ${timing.budgetMs} ms budget (${used}%)`;
+  console.info(line);
+  writeOutput('reply_ms', String(timing.replyMs));
+  writeOutput('budget_ms', String(timing.budgetMs));
+  const summary = process.env.GITHUB_STEP_SUMMARY;
+  if (summary) appendFileSync(summary, `${line}\n`);
+}
+
 function hold(summary, stage) {
   return { ok: false, stage, summary, title: '', body: '' };
 }
@@ -416,6 +446,7 @@ async function main() {
     const status = Number(process.argv[3]);
     const raw = readFileSync(0, 'utf8');
     const verdict = evaluate(Number.isFinite(status) ? status : 0, raw);
+    noteTiming(raw);
     finish(verdict, taskFor(verdict));
     return;
   }
@@ -466,6 +497,7 @@ async function main() {
     return;
   }
   const verdict = evaluate(response.status, raw);
+  noteTiming(raw);
   finish(verdict, taskFor(verdict));
 }
 

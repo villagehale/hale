@@ -41,7 +41,10 @@ export const PROD_GATE_ATTEMPTS = 2;
 export const PROD_GATE_INJECTION_TIMEOUT_MS = 15_000;
 export const PROD_GATE_DRAIN_TIMEOUT_MS = 45_000;
 export const PROD_GATE_POLL_INTERVAL_MS = 1_000;
-export const PROD_GATE_POLL_BUDGET_MS = 20_000;
+// A real coach turn on a fresh build runs 12 to 25 seconds (resolver, handler and screen
+// time on top of a 6 second model call). 20 seconds failed a healthy build on 2026-12-07.
+// This is a ceiling, not a delay: the poll ends the moment the reply row is there.
+export const PROD_GATE_POLL_BUDGET_MS = 60_000;
 
 export type ProdTextGateStage =
   | 'not_configured'
@@ -59,6 +62,15 @@ export interface ProdTextGateResult {
   attempts: number;
 }
 
+/** How long the deciding turn took, so the gate's headroom can be watched. */
+export interface ProdTextGateTiming {
+  /** Ms from the drain kick to the poll that saw the reply, or to the end of the budget when it never came. 1 second resolution. */
+  replyMs: number;
+  budgetMs: number;
+  stage: ProdTextGateStage;
+  attempt: number;
+}
+
 export interface ProdTextGateDeps {
   database: Database;
   fetch: typeof globalThis.fetch;
@@ -67,6 +79,8 @@ export interface ProdTextGateDeps {
   origin: string;
   deploymentId: string;
   env?: Readonly<Record<string, string | undefined>>;
+  /** Called once per turn with its timing. Observes only: it cannot change the verdict. */
+  onTiming?: (timing: ProdTextGateTiming) => void;
   sleep?: (ms: number) => Promise<void>;
   timing?: {
     attempts?: number;
@@ -306,9 +320,16 @@ export async function runProdTextGate(deps: ProdTextGateDeps): Promise<ProdTextG
     const posted = await postInbound(deps, env, messageId, injectionTimeoutMs);
     if (posted !== 'ok') return { ok: false, stage: 'injection', attempts: used };
 
+    const kickedAt = deps.now().getTime();
     await kickCandidateDrain(deps, env, drainTimeoutMs);
     const evidence = await pollTurn(deps, messageId, pollBudgetMs, pollIntervalMs);
     stage = stageOf(evidence, deploymentId);
+    deps.onTiming?.({
+      replyMs: Math.max(0, deps.now().getTime() - kickedAt),
+      budgetMs: pollBudgetMs,
+      stage,
+      attempt,
+    });
     if (stage === 'answered') return { ok: true, stage, attempts: used };
     if (stage !== 'answered_elsewhere') return { ok: false, stage, attempts: used };
   }

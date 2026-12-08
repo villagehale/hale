@@ -8,6 +8,7 @@ import {
   deploymentMarker,
   encodeStatusDescription,
   readStatusMarker,
+  timingOf,
 } from '../../.github/scripts/prod-text-gate.mjs';
 
 const script = path.join(
@@ -307,5 +308,21 @@ describe('deployment marker', () => {
       prior: [],
     });
     expect(decision.state).toBe('success');
+  });
+});
+
+describe('timingOf', () => {
+  it('reads the time to reply and the budget from the route body', () => {
+    expect(
+      timingOf(JSON.stringify({ ok: true, stage: 'answered', replyMs: 18200, budgetMs: 60000 })),
+    ).toEqual({ replyMs: 18200, budgetMs: 60000 });
+  });
+
+  it('is null when the body carries no timing, and never decides the verdict', () => {
+    expect(timingOf(JSON.stringify({ ok: true, stage: 'answered' }))).toBeNull();
+    expect(
+      timingOf(JSON.stringify({ stage: 'injection', replyMs: null, budgetMs: null })),
+    ).toBeNull();
+    expect(timingOf('not json')).toBeNull();
   });
 });

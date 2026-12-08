@@ -173,7 +173,7 @@ describe('the workflow holds production instead of promoting', () => {
     const probe = readFileSync(fileURLToPath(new URL('./prod-gate.ts', import.meta.url)), 'utf8');
     expect(probe).toContain('COACH_PATH_CANARY_ENABLED');
     expect(probe).not.toContain('No model call');
-    expect(probe).toContain('PROD_GATE_POLL_BUDGET_MS = 20_000');
+    expect(probe).toContain('PROD_GATE_POLL_BUDGET_MS = 60_000');
   });
 
   it('break-glass is the only skip and does not set the gate status', () => {
