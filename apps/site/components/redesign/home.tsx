@@ -68,6 +68,8 @@ export function RedesignHome({
   promo = null,
   blackFriday = null,
   priceSurface = 'legacy',
+  paidPlansLine = PAID_PLANS_LINE,
+  heroSub = HERO_SUB,
   currency = 'CAD',
 }: {
   locale: Locale;
@@ -80,6 +82,10 @@ export function RedesignHome({
   /** One-day price. Null outside the window, and the current promo stays. */
   blackFriday?: BlackFridayOffer | null;
   priceSurface?: SitePriceSurface;
+  /** Checkout-sku sentence. Defaults to today's line. */
+  paidPlansLine?: string;
+  /** Hero sub. Defaults to today's line. */
+  heroSub?: string;
   currency?: BillingCurrency;
 }) {
   const t = (s: string) => tx(locale, s);
@@ -117,7 +123,7 @@ export function RedesignHome({
         <span className="h1-lead">{t(H1_LEAD)}</span>
         <span className={`h1-name ${heroBrush.className}`}>{t(H1_BRUSH)}</span>
       </h1>
-      <p className="sub">{t(HERO_SUB)}</p>
+      <p className="sub">{t(heroSub)}</p>
       <div className="cta-row">
         <TextDoor className="btn btn-hero" placement="hero" locale={locale} smsNumber={smsNumber} prefill={prefill} mode={mode} source={source}>
           <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 2.75c4.28 0 7.75 2.86 7.75 6.38 0 3.53-3.47 6.38-7.75 6.38-.86 0-1.69-.11-2.46-.33L3.6 16.9a.4.4 0 0 1-.56-.46l.83-2.97C2.88 12.36 2.25 10.8 2.25 9.13c0-3.52 3.47-6.38 7.75-6.38Z" /></svg>
@@ -385,7 +391,7 @@ export function RedesignHome({
   <div className="hs-head">
    <p className="hs-eyebrow">{t("Pricing")}</p>
    <h2 className="hs-h2">{blackFriday?.max ? blackFridayMaxHeadline(locale, blackFriday.max.saleLabel) : list || yearlyOnly ? t("Plus, by the year.") : t("What you pay.")}</h2>
-   <p className="hs-lede">{blackFriday ? renewal : yearlyOnly ? t(paidPlansYearlyAnswer(currency)) : list ? t(plusPriceSentence(currency)) : t(PAID_PLANS_LINE)}</p>
+   <p className="hs-lede">{blackFriday ? renewal : yearlyOnly ? t(paidPlansYearlyAnswer(currency)) : list ? t(plusPriceSentence(currency)) : t(paidPlansLine)}</p>
   </div>
   <ol className="hs-tiers">
    <li className="hs-tier t-free">
@@ -432,7 +438,7 @@ export function RedesignHome({
   <div className="hs-faq-r">
    {promo ? <PromoFaqItems promo={promo} oneDay={blackFriday != null} locale={locale} /> : (<>
    <FaqItem id="does-hale-book-or-register-for-me" question={t("Does Hale book or register for me?")}>{t(SIGNUP_ANSWER)}</FaqItem>
-   <FaqItem id="is-it-free" question={list || yearlyOnly ? t("What does Plus cost?") : t("What's the cost?")}>{blackFriday ? renewal : yearlyOnly ? t(paidPlansYearlyAnswer(currency)) : list ? t(plusPriceStartSentence(currency)) : t(PAID_PLANS_LINE)}</FaqItem>
+   <FaqItem id="is-it-free" question={list || yearlyOnly ? t("What does Plus cost?") : t("What's the cost?")}>{blackFriday ? renewal : yearlyOnly ? t(paidPlansYearlyAnswer(currency)) : list ? t(plusPriceStartSentence(currency)) : t(paidPlansLine)}</FaqItem>
    </>)}
    <FaqItem id="do-i-need-an-app" question={t("Do I need an app?")}>{t("No. Hale works in iMessage and regular texts. Add it to a group chat, or text it on its own.")}</FaqItem>
    <FaqItem id="what-about-our-privacy" question={t("What about our privacy?")}><Phrase locale={locale} sentence="We don’t sell your family’s data. When you buy a plan, Meta gets a hashed email and phone, your IP, browser type and its click cookies, only to measure our ads. Nothing from your inbox or personal calendar shows up in a group chat. Tell Hale to stop texting, in any words, and it stops right away. Our privacy policy has the details." phrase="privacy policy" href={localeHref(locale, "/privacy")} /></FaqItem>
@@ -452,7 +458,7 @@ export function RedesignHome({
     <p className="hs-close-sub">{holidayCloseSub(locale, promo.plus.saleLabel)}</p>
     </>) : (<>
     <h2>{blackFriday?.max ? blackFridayCloseHeadline(locale, blackFriday.max.saleLabel) : t("Start with a text.")}</h2>
-    <p className="hs-close-sub">{blackFriday ? renewal : yearlyOnly ? t(paidPlansYearlyAnswer(currency)) : list ? t(plusCloseSentence(currency)) : t(PAID_PLANS_LINE)}</p>
+    <p className="hs-close-sub">{blackFriday ? renewal : yearlyOnly ? t(paidPlansYearlyAnswer(currency)) : list ? t(plusCloseSentence(currency)) : t(paidPlansLine)}</p>
     </>)}
     <div className="hs-close-cta"><TextDoor className="btn btn-hero" placement="closing" locale={locale} smsNumber={smsNumber} prefill={prefill} mode={mode} source={source}><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true"><path d="M8 2.5c3.3 0 6 2.2 6 4.9s-2.7 4.9-6 4.9c-.7 0-1.3-.1-1.9-.2L3 13.5l.9-2.5C2.7 10.1 2 8.8 2 7.4 2 4.7 4.7 2.5 8 2.5z" /></svg>{t("Text Hale")}</TextDoor></div>
     <p className="hs-close-terms">{t("Text Hale to start.")}</p>

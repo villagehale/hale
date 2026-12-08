@@ -32,8 +32,8 @@ export function DeviceTextLink({
   prefill: string | null;
   source?: string | null;
   /**
-   * plan v2, read on the server. On, a composer tap mints a text-start token
-   * before it navigates. The painted href stays token-less, so no-JS is unchanged.
+   * Text-start door, read on the server. On, a composer tap mints a text-start
+   * token before it navigates. The painted href stays token-less, so no-JS is unchanged.
    */
   textStart?: boolean;
   className?: string;

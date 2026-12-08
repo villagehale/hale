@@ -12,12 +12,12 @@ import { GET } from './route.js';
  */
 
 async function body(): Promise<string> {
-  return await GET().text();
+  return (await GET()).text();
 }
 
 describe('llms.txt', () => {
-  it('is served as plain text', () => {
-    const res = GET();
+  it('is served as plain text', async () => {
+    const res = await GET();
     expect(res.headers.get('content-type')).toContain('text/plain');
   });
 

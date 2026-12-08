@@ -1007,11 +1007,11 @@ describe('intake · VIL-332 first-hello cannot die after createSession', () => {
  * racers in would pass a test the deployed code fails), and the real DDL is proven in
  * turn-claim.pglite.test.ts.
  *
- * Mutation proof: disable the claimIntakeTurn gate inside claimedTurn (the pre-fix
- * shape) and both tests fail — the resend greets a second time.
+ * Mutation proof: disable the ownIntakeTurn running answer inside startClaimedTurn
+ * (the pre-fix shape) and the racing resend greets a second time.
  */
 describe('intake · P1-4 the turn claim', () => {
-  it('refuses a resend racing a turn that is STILL RUNNING (nothing saved to read)', async () => {
+  it('a resend racing a turn that is STILL RUNNING asks Linq to redeliver', async () => {
     const { fake, transport, deps } = harness({});
     // The first delivery is mid-turn: it holds the claim, and the session write that
     // the old check read — lastProviderId — does not exist yet.
@@ -1023,7 +1023,7 @@ describe('intake · P1-4 the turn claim', () => {
       deps,
     );
 
-    expect(resend).toEqual({ status: 'duplicate' });
+    expect(resend).toEqual({ status: 'intake_running' });
     // The resend spent nothing: no greeting, no session, no model-bound turn.
     expect(transport.sent).toHaveLength(0);
     expect(fake.rows(schema.smsIntakeSessions)).toHaveLength(0);

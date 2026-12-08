@@ -69,6 +69,19 @@ describe('/join offer surface', () => {
     expect(html).not.toMatch(/\bCAD\b/);
   });
 
+  it('the text-start door does not change the prices or the checkout a visitor sees', async () => {
+    vi.stubEnv('HOLIDAY_PROMO_ENABLED', 'true');
+    vi.stubEnv('PROMO_NEW_VISITOR_CHECKOUT_ENABLED', 'true');
+    vi.stubEnv('TEXT_START_DOOR_ENABLED', undefined);
+    const off = await renderFounding();
+    vi.stubEnv('TEXT_START_DOOR_ENABLED', 'true');
+    vi.resetModules();
+    const on = await renderFounding();
+    expect(on).toBe(off);
+    expect(on).toContain('$59/yr');
+    expect(on).toContain('$99/yr');
+  });
+
   it('titles the tab Join Hale, with no second Hale from the layout suffix', async () => {
     const { metadata } = await import('./page');
     expect(resolveDocumentTitle(metadata.title, PORTAL_TITLE.template, PORTAL_TITLE.default)).toBe(

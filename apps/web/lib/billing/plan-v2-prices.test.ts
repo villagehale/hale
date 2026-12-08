@@ -1,3 +1,4 @@
+import { PLAN_V2_PRICE_ENV_NAMES } from '@hale/flags/plan-v2';
 import { describe, expect, it } from 'vitest';
 import {
   FOUNDING_FAMILY_LIMIT,
@@ -199,6 +200,7 @@ describe('plan v2 price ids', () => {
   it('does not reuse the old Family or founding env names', () => {
     const names = planV2PriceEnvNames();
     expect(names).toHaveLength(10);
+    expect(names).toEqual([...PLAN_V2_PRICE_ENV_NAMES]);
     expect(names).not.toContain('STRIPE_PRICE_FAMILY_MONTHLY');
     expect(names).not.toContain('STRIPE_PRICE_FAMILY_ANNUAL');
     expect(names).not.toContain('STRIPE_PRICE_FOUNDING_ANNUAL_CAD');

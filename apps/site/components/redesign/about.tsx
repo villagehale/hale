@@ -12,12 +12,18 @@ export function RedesignAbout({
   smsNumber,
   prefill,
   source = null,
+  oneLiner = ONE_LINER,
+  paidPlansLine = PAID_PLANS_LINE,
 }: {
   locale: Locale;
   smsNumber: string;
   prefill: string;
   /** A `?s=` code the page already validated. */
   source?: string | null;
+  /** Site copy. Defaults to today's line. */
+  oneLiner?: string;
+  /** Checkout-sku sentence. Defaults to today's line. */
+  paidPlansLine?: string;
 }) {
   const t = (s: string) => tx(locale, s);
   const mode = 'sms' as const;
@@ -39,7 +45,7 @@ export function RedesignAbout({
     <p className="hs-eyebrow">{t("About Hale")}</p>
     <h1 className="sp-h1">{t(H1)}</h1>
     <p className="sp-lede">{t("Two parents building the agent we wanted.")}</p>
-    <p className="sp-lede">{t(ONE_LINER)}</p>
+    <p className="sp-lede">{t(oneLiner)}</p>
     
    </div>
    
@@ -54,7 +60,7 @@ export function RedesignAbout({
 </section><section className="hs hs-wash-c">
  <div className="hs-wrap">
   <div className="hs-head"><h2 className="hs-h2">{t("What Hale does")}</h2></div>
-  <p className="hs-lede">{t(ONE_LINER)} {t("No app to download.")}</p><ul className="hs-checks"><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Knows your family.")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Finds what fits, each find with the page it came from.")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t(PLUS_SIGNUP_LINE)}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Runs the group chat: who’s in, and who is driving.")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Reads your Gmail and calendar")}</span></li></ul>
+  <p className="hs-lede">{t(oneLiner)} {t("No app to download.")}</p><ul className="hs-checks"><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Knows your family.")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Finds what fits, each find with the page it came from.")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t(PLUS_SIGNUP_LINE)}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Runs the group chat: who’s in, and who is driving.")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Reads your Gmail and calendar")}</span></li></ul>
  </div>
 </section><section className="hs hs-wash-a">
  <div className="hs-wrap">
@@ -69,7 +75,7 @@ export function RedesignAbout({
 </section><section className="hs hs-wash-a">
  <div className="hs-wrap">
   <div className="hs-head"><h2 className="hs-h2">{t("How Hale works")}</h2></div>
-  <ol className="hs-checks"><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Text Hale. It asks where you are and how old your kids are.")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("It shows you what’s on this week, picked for your kids.")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Hale answers in the thread you started.")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t(PAID_PLANS_LINE)}</span></li></ol>
+  <ol className="hs-checks"><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Text Hale. It asks where you are and how old your kids are.")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("It shows you what’s on this week, picked for your kids.")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Hale answers in the thread you started.")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t(paidPlansLine)}</span></li></ol>
  </div>
 </section><section className="hs hs-wash-c">
  <div className="hs-wrap hs-grid">

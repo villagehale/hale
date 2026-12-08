@@ -5,7 +5,7 @@
  * failure this switch exists to undo.
  */
 
-import { getFlag, reportInexactFlagValue } from './catalog.js';
+import { getFlag, paymentEnvEnabled, reportInexactFlagValue } from './catalog.js';
 
 export const PLAN_V2_EDGE_KEY = 'plan-v2';
 
@@ -40,7 +40,7 @@ export type EnvBag = Record<string, string | undefined>;
 
 export type PlanV2Edge = 'read' | 'absent' | 'missing-key' | 'not-boolean' | 'unreadable';
 
-export type PlanV2Source = 'edge' | 'env' | 'env-kill' | 'default';
+export type PlanV2Source = 'edge' | 'env' | 'env-kill' | 'default' | 'refused';
 
 export type PlanV2EdgeState =
   | { status: 'absent' }
@@ -54,6 +54,56 @@ export interface PlanV2Read {
   source: PlanV2Source;
   /** Named even when the store was not used, so a miss is not a silent off. */
   edge: PlanV2Edge;
+  /**
+   * Env names that are blank, when a would-be on was refused. Names only.
+   * Never a connection string or a price id.
+   */
+  missing?: readonly string[];
+}
+
+/**
+ * Every v2 Stripe Price env name. The same list as `planV2PriceEnvNames` in
+ * `apps/web/lib/billing/plan-v2-prices.ts`. A web test locks the two copies
+ * together. The flags package cannot import the web app.
+ */
+export const PLAN_V2_PRICE_ENV_NAMES = [
+  'STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD',
+  'STRIPE_PRICE_V2_FAMILY_MONTHLY_USD',
+  'STRIPE_PRICE_V2_FAMILY_ANNUAL_CAD',
+  'STRIPE_PRICE_V2_FAMILY_ANNUAL_USD',
+  'STRIPE_PRICE_V2_FAMILY_PLUS_MONTHLY_CAD',
+  'STRIPE_PRICE_V2_FAMILY_PLUS_MONTHLY_USD',
+  'STRIPE_PRICE_V2_FAMILY_PLUS_ANNUAL_CAD',
+  'STRIPE_PRICE_V2_FAMILY_PLUS_ANNUAL_USD',
+  'STRIPE_PRICE_V2_FOUNDING_FAMILY_ANNUAL_CAD',
+  'STRIPE_PRICE_V2_FOUNDING_FAMILY_ANNUAL_USD',
+] as const;
+
+export type PlanV2PriceEnvName = (typeof PLAN_V2_PRICE_ENV_NAMES)[number];
+
+/**
+ * Family+ Prices. Required only while `FAMILY_PLUS_ENABLED` is the exact
+ * bytes `true`, the same check checkout uses. The other six are always
+ * required. Sloane approved those six and not Family+.
+ */
+const PLAN_V2_FAMILY_PLUS_PRICE_ENV_NAMES: ReadonlySet<PlanV2PriceEnvName> = new Set([
+  'STRIPE_PRICE_V2_FAMILY_PLUS_MONTHLY_CAD',
+  'STRIPE_PRICE_V2_FAMILY_PLUS_MONTHLY_USD',
+  'STRIPE_PRICE_V2_FAMILY_PLUS_ANNUAL_CAD',
+  'STRIPE_PRICE_V2_FAMILY_PLUS_ANNUAL_USD',
+]);
+
+export interface PlanV2Ready {
+  /**
+   * True when every required v2 price id is non-blank. The four Family+ ids
+   * count only while `FAMILY_PLUS_ENABLED` is exact `true`. The connection
+   * string does not decide this.
+   */
+  ready: boolean;
+  /** True when `GLOBAL_CONFIG` or `EDGE_CONFIG` is non-blank. */
+  globalConfig: boolean;
+  /** Env name → whether that value is non-blank. Never the value itself. */
+  prices: Record<PlanV2PriceEnvName, boolean>;
 }
 
 export interface PlanV2Marker {
@@ -69,6 +119,54 @@ export function planV2ConnectionString(env: EnvBag): string | undefined {
     if (value) return value;
   }
   return undefined;
+}
+
+function familyPlusPricesRequired(env: EnvBag): boolean {
+  return paymentEnvEnabled('FAMILY_PLUS_ENABLED', undefined, env);
+}
+
+/**
+ * Required price env names that are blank. The four Family+ names are
+ * required only while `FAMILY_PLUS_ENABLED` is the exact bytes `true`.
+ * Presence is a trimmed non-empty value. The values are not returned. A
+ * missing connection string is not a refusal; {@link planV2Readiness} reports
+ * it as `globalConfig`.
+ */
+export function planV2Missing(env: EnvBag = process.env): string[] {
+  const plus = familyPlusPricesRequired(env);
+  const missing: string[] = [];
+  for (const name of PLAN_V2_PRICE_ENV_NAMES) {
+    if (!plus && PLAN_V2_FAMILY_PLUS_PRICE_ENV_NAMES.has(name)) continue;
+    if (!env[name]?.trim()) missing.push(name);
+  }
+  return missing;
+}
+
+/** Whether every required v2 price id is present. Booleans only. */
+export function planV2Readiness(env: EnvBag = process.env): PlanV2Ready {
+  const missing = new Set(planV2Missing(env));
+  const prices = {} as PlanV2Ready['prices'];
+  for (const name of PLAN_V2_PRICE_ENV_NAMES) prices[name] = Boolean(env[name]?.trim());
+  return {
+    ready: missing.size === 0,
+    globalConfig: planV2ConnectionString(env) !== undefined,
+    prices,
+  };
+}
+
+/**
+ * Fail closed. A decision that would turn plan v2 on is refused while a
+ * required v2 price id is blank, so checkout stays on the current plans. The
+ * four Family+ ids are required only while `FAMILY_PLUS_ENABLED` is exact
+ * `true`. A missing connection string does not refuse: with no store, exact
+ * `PLAN_V2_ENABLED=true` can arm. An off decision is unchanged, including an
+ * explicit kill.
+ */
+export function closePlanV2UnlessReady(read: PlanV2Read, env: EnvBag = process.env): PlanV2Read {
+  if (!read.enabled) return read;
+  const missing = planV2Missing(env);
+  if (missing.length === 0) return read;
+  return { enabled: false, source: 'refused', edge: read.edge, missing };
 }
 
 /** JSON `true` or `false` counts. A string `"true"` does not. Null is a missing key. */
@@ -97,6 +195,9 @@ export function planV2EnvArms(raw: string | undefined): boolean {
  * Decide the switch. An explicit env kill beats the store. A boolean from the
  * store beats the env fallback. The env fallback arms only while the store is
  * not connected, and only for the exact bytes `true`. Anything else is off.
+ *
+ * `readPlanV2` then closes an on decision while the connection string or any
+ * v2 price id is blank. This function does not do that close.
  */
 export function resolvePlanV2(env: EnvBag, edge: PlanV2EdgeState): PlanV2Read {
   const spec = getFlag(PLAN_V2_EDGE_KEY);

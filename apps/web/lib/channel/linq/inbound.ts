@@ -12,6 +12,7 @@ import {
   countedInbound,
   ignoredFor,
   inboundOutcomeName,
+  linqRedelivers,
 } from '~/lib/channel/inbound-outcome';
 import {
   type InboundRouteDeps,
@@ -241,6 +242,12 @@ import { type LinqEffectResult, type LinqTapback, listLinqParticipantHandles } f
 
 function json(body: Record<string, unknown>, status = 200): Response {
   return Response.json(body, { status });
+}
+
+/** A turn Linq must deliver again is a 503. A finished one stays 200. */
+function redeliveryJson(outcome: InboundRouteOutcome): Response {
+  const status = linqRedelivers(outcome) ? 503 : 200;
+  return json({ outcome: inboundOutcomeName(outcome) }, status);
 }
 
 export interface OpenedLinqInbound {
@@ -572,10 +579,7 @@ export async function handleLinqInboundRequest(
   );
   await deps.countOutcome(...countedInbound(outcome));
   // Released, or held by a turn that may have died: Linq retries a 503.
-  if (outcome === 'email_handle_unsent' || outcome === 'email_handle_running') {
-    return json({ outcome }, 503);
-  }
-  return json({ outcome: inboundOutcomeName(outcome) });
+  return redeliveryJson(outcome);
 }
 
 async function handleLinqLocation(
@@ -644,7 +648,7 @@ async function handleLinqLocation(
     'linq inbound: location share continued the ladder',
   );
   await deps.countOutcome(...countedInbound(outcome));
-  return json({ outcome: inboundOutcomeName(outcome) });
+  return redeliveryJson(outcome);
 }
 
 async function routeOneToOne(
@@ -1678,7 +1682,7 @@ async function routeClaimedGroup(
     'linq inbound: group routed',
   );
   await deps.countOutcome(...countedInbound(outcome));
-  return json({ outcome: inboundOutcomeName(outcome) });
+  return redeliveryJson(outcome);
 }
 
 /**
@@ -2200,7 +2204,7 @@ async function answerLinqSignal(deps: LinqDoorDeps, signal: LinqSignal): Promise
       }
     }
     await deps.countOutcome(...countedInbound(outcome));
-    return json({ outcome: inboundOutcomeName(outcome) });
+    return redeliveryJson(outcome);
   }
   if (signal.event === 'participant.added' && signal.chatId && linqMultiFamilyGroupsEnabled()) {
     const added = await noticeSharedGroupAdded(

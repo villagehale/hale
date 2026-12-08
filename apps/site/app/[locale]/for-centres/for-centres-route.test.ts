@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { SiteFooter } from '~/components/site-footer.js';
 import { routing } from '~/i18n/routing.js';
 import { SITE_URL } from '~/lib/app-url.js';
-import sitemap from '../../sitemap.js';
 import { GET as llms } from '../../llms.txt/route.js';
+import sitemap from '../../sitemap.js';
 import ContactPage from '../contact/page.js';
 import ForCentresPage from './page.js';
 
@@ -41,6 +41,6 @@ describe('/for-centres redirects home', () => {
       await ContactPage({ params: Promise.resolve({ locale: 'en' as const }) }),
     );
     expect(contact).not.toContain('/for-centres');
-    expect(await llms().text()).not.toContain('/for-centres');
+    expect(await (await llms()).text()).not.toContain('/for-centres');
   });
 });
