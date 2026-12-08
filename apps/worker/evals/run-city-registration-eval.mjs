@@ -70,6 +70,7 @@ const { familyOpening } = await importTs(join(REGISTRATION, 'city', 'opening.ts'
 const { winterRegistrationWindow } = await importTs(join(REGISTRATION, 'city', 'cycle.ts'));
 const { createRegistrationReader } = await importTs(join(REGISTRATION, 'read.ts'));
 const { createRegistrationPageBytesFetch } = await importTs(join(REGISTRATION, 'page.ts'));
+const { MAX_PAGE_TEXT_CHARS, stripHtml } = await importTs(join(REGISTRATION, 'fetch.ts'));
 const {
   EXTRACTION_JSON_SCHEMA,
   EXTRACTION_MAX_TOKENS,
@@ -148,11 +149,10 @@ const FIXTURES = [
     why: 'Etobicoke shares the Toronto and East York morning.',
     place: place('Toronto', 'Ontario', 'etobicoke_york'),
     searchAs: 'toronto-north-york',
-    // The recorded draw (2026-11-12) quoted its section by stitching two passages that are
-    // not adjacent on the page, and the corroboration gate refused it, so this family
-    // hears "doesn't know yet" until the next lookup. Not re-drawn (eval spend rule): the
-    // hard zero here is a date the page does not state, and a find is graded on the page.
-    expect: 'no_wrong_date',
+    // The recorded model draw (2026-11-12) stitched two passages and corroboration
+    // refused it. The table is now read from the page itself, so this family gets
+    // the same Tuesday morning as Toronto and East York.
+    expect: 'find',
     host: 'toronto.ca',
     reference: { [TORONTO_REGISTER]: { own: ['2026-12-08', '07:00'], general: null } },
   },
@@ -391,6 +391,17 @@ async function main() {
     const readAndKeep = async (target, now) => {
       lastPageText = null;
       const reading = await reader(target, now);
+      // A printed table is read without the model, so extract never sees the page.
+      // The quote check still needs the text the reader used: the same strip.
+      if (lastPageText === null) {
+        const fetched = await cachedPage(target.sourceUrl, cachedOnly);
+        if (fetched.outcome === 'fetched') {
+          const bytes = Buffer.from(fetched.body);
+          if (!bytes.subarray(0, 1024).includes('%PDF-')) {
+            lastPageText = stripHtml(bytes.toString('utf8')).slice(0, MAX_PAGE_TEXT_CHARS);
+          }
+        }
+      }
       texts.set(target.sourceUrl, lastPageText);
       return reading;
     };
