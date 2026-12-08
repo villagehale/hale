@@ -59,6 +59,18 @@ describe('City of Toronto recreation catalogs', () => {
     expect(skate?.access).toBe('drop_in');
   });
 
+  it('marks a catalog program whose name says it is adapted', () => {
+    const [item] = swimFixture.items as ActiveNetItem[];
+    const picks = picksFromTorontoCatalog({
+      intent: 'swim',
+      swim: [{ ...item, name: 'Adapted Ultra Swim' }],
+      ageMonths: SIX,
+      today: TODAY,
+    });
+    expect(picks[0]?.name).toBe('Adapted Ultra Swim');
+    expect(picks[0]?.adapted).toBe(true);
+  });
+
   it('keeps a relative ActiveNet detail path as an absolute https page', () => {
     const [item] = swimFixture.items as ActiveNetItem[];
     const picks = picksFromTorontoCatalog({

@@ -1264,9 +1264,18 @@ const LINK_ASK_JSON: Record<
 function withLinkAskSchema<
   T extends { properties: Record<string, unknown>; required: readonly string[] },
 >(schema: T): T {
+  const leads = schema.properties.groupLeads;
+  const groupLeads =
+    leads && typeof leads === 'object'
+      ? {
+          ...leads,
+          description:
+            'One bubble per group on a find. Each bubble is about 80 characters and at most two lines. Say an exclusive upper age as under that age. When a line says adapted program, say the program is adapted.',
+        }
+      : leads;
   return {
     ...schema,
-    properties: { ...schema.properties, ...LINK_ASK_JSON },
+    properties: { ...schema.properties, ...LINK_ASK_JSON, groupLeads },
     required: [...schema.required, ...LINK_ASK_FIELDS],
   };
 }
@@ -2405,10 +2414,69 @@ export function peelFriendAsk(prose: string): { lead: string; ask: string } {
 }
 
 /**
+ * A find bubble the model already kept short stays as written. A longer one is
+ * split at the model's own sentence ends into bubbles of about 80 characters
+ * and at most two lines. A single sentence past that stays whole, and a bubble
+ * that is only a URL stays whole. Nothing is dropped.
+ */
+export function splitFindShowText(text: string): string[] {
+  const trimmed = text.trim();
+  if (trimmed.length === 0) return [];
+  if (absoluteHttpsUrl(trimmed) === trimmed) return [trimmed];
+  const lineCount = (value: string) => value.split('\n').length;
+  const fits = (value: string) => value.length <= KAT_BUBBLE_SOFT && lineCount(value) <= 2;
+  if (fits(trimmed)) return [trimmed];
+  const bubbles: string[] = [];
+  let current = '';
+  const push = () => {
+    if (current) bubbles.push(current);
+    current = '';
+  };
+  for (const line of trimmed.split(/\n+/u)) {
+    const row = line.trim();
+    if (!row) continue;
+    for (const piece of sentencePieces(row)) {
+      if (!current) {
+        current = piece;
+        continue;
+      }
+      const onNextLine = `${current}\n${piece}`;
+      if (!current.includes('\n') && fits(onNextLine)) current = onNextLine;
+      else {
+        push();
+        current = piece;
+      }
+    }
+  }
+  push();
+  return bubbles;
+}
+
+/** One line, cut only at the model's sentence ends. A sentence past the limit stays whole. */
+function sentencePieces(line: string): string[] {
+  const sentences = sentencesOf(line);
+  if (sentences.length <= 1) return [line];
+  const pieces: string[] = [];
+  let current = '';
+  for (const sentence of sentences) {
+    const joined = current ? `${current} ${sentence}` : sentence;
+    if (current && joined.length > KAT_BUBBLE_SOFT) {
+      pieces.push(current);
+      current = sentence;
+    } else {
+      current = joined;
+    }
+  }
+  if (current) pieces.push(current);
+  return pieces;
+}
+
+/**
  * The activity map as bubbles, every one written by the model: the opener,
  * then the bubble it wrote for each group, in group order. A group with no
  * lines has no bubble; speakFriend refuses a map short of any other group.
- * Code adds no numbers and no lines.
+ * Code adds no numbers and no lines. A long bubble is split at sentence ends
+ * before it is sent; a page URL stays its own bubble.
  */
 export function assembleFindShowBubbles(
   opener: string,
@@ -2416,12 +2484,11 @@ export function assembleFindShowBubbles(
   leads: readonly string[] | null | undefined,
 ): string[] {
   const bubbles: string[] = [];
-  const lead = opener.trim();
-  if (lead.length > 0) bubbles.push(lead);
+  for (const piece of splitFindShowText(opener)) bubbles.push(piece);
   groups.forEach((group, index) => {
     if (!group.lines.some((line) => line.trim().length > 0)) return;
     const written = (leads?.[index] ?? '').trim();
-    if (written.length > 0) bubbles.push(written);
+    for (const piece of splitFindShowText(written)) bubbles.push(piece);
     for (const page of group.pages ?? []) {
       const pageUrl = absoluteHttpsUrl(page);
       if (pageUrl && !bubbles.includes(pageUrl)) bubbles.push(pageUrl);

@@ -395,12 +395,15 @@ export function parseAgeRange(text: string | null): AgeBand | null {
   return null;
 }
 
-/** Whether a child's age sits in the band, with the slack a derived DOB earns. */
+/**
+ * Whether a child's age sits in the band. A derived DOB earns slack on an inclusive
+ * bound. An exclusive upper bound is not widened.
+ */
 function fitsBand(child: RadarChild, band: AgeBand, slack: number): boolean {
   if (child.ageMonths === null) return false;
   if (band.minMonths !== null && child.ageMonths < band.minMonths - slack) return false;
   if (band.maxMonths !== null) {
-    const limit = band.maxMonths + slack;
+    const limit = band.maxExclusive ? band.maxMonths : band.maxMonths + slack;
     if (band.maxExclusive ? child.ageMonths >= limit : child.ageMonths > limit) return false;
   }
   return true;

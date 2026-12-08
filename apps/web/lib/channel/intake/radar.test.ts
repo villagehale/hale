@@ -515,6 +515,35 @@ describe('createRadarComposer age fit for a stated age', () => {
       'Toddler gym',
     ]);
   });
+
+  it('drops Guardian Swim for a child whose stated age is 6 years', async () => {
+    const db = makeFakeDb();
+    const guardian: ActivityPick = {
+      name: 'Guardian Swim 1',
+      ageFit: 'Age at least 6m but less than 6 yrs,',
+      when: 'Mondays 4:30 PM',
+      price: null,
+      sourceName: 'City of Toronto',
+      source: 'web',
+    };
+    const ultra: ActivityPick = {
+      ...guardian,
+      name: 'Ultra Swim 1',
+      ageFit: 'Age at least 5 yrs but less than 17 yrs,',
+    };
+    const payload = await createRadarComposer({
+      database: db.db,
+      weather: fakeWeather([]),
+      client: null,
+      now: () => NOW,
+      yearFinder: { find: async () => ({ found: true, picks: [guardian, ultra] }) },
+    }).compose({
+      familyId: FAMILY_ID,
+      children: [{ name: 'Nora', ageMonths: 72, agePrecision: 'years' }],
+      ...at(FIXTURE_FSA),
+    });
+    expect(payload.titles).toEqual(['Ultra Swim 1']);
+  });
 });
 
 describe('checkpointSurvivedCompose — the told-marker is earned by the text (review P0, 2026-08-11)', () => {

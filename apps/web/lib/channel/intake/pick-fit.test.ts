@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitsHouseholdAges, onlyDatedBefore } from './pick-fit';
+import { exclusiveAgeNote, fitsHouseholdAges, onlyDatedBefore } from './pick-fit';
 
 const TODDLER_EXACT = { ageMonths: 18, dobPrecision: 'exact' as const };
 const TODDLER_DERIVED = { ageMonths: 18, dobPrecision: 'derived' as const };
@@ -25,6 +25,21 @@ describe('fitsHouseholdAges', () => {
     expect(fitsHouseholdAges({ ageFit: 'Ages 0-1' }, [{ ...TODDLER_DERIVED, ageMonths: 19 }])).toBe(
       false,
     );
+  });
+
+  it('does not apply the derived-DOB tolerance to an exclusive upper bound', () => {
+    // Nora is 6. Guardian Swim 1 is "less than 6 yrs", so 72 months is out even when the age was stated in years.
+    const nora = [{ ageMonths: 72, dobPrecision: 'derived' as const }];
+    expect(fitsHouseholdAges({ ageFit: 'Age at least 6m but less than 6 yrs,' }, nora)).toBe(false);
+    expect(fitsHouseholdAges({ ageFit: '6 months to under 6' }, nora)).toBe(false);
+    expect(fitsHouseholdAges({ ageFit: 'Age at least 5 yrs but less than 17 yrs,' }, nora)).toBe(
+      true,
+    );
+    expect(exclusiveAgeNote('Age at least 6m but less than 6 yrs,')).toBe(
+      'under 6 years, and a child who has reached that age does not fit',
+    );
+    expect(exclusiveAgeNote('up to 5')).toBeNull();
+    expect(exclusiveAgeNote('ages 3-5')).toBeNull();
   });
 
   it('keeps a pick that fits any one sibling', () => {

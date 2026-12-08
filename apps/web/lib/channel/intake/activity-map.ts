@@ -4,8 +4,8 @@ import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
 import { TORONTO_DROP_IN_SOURCE } from '~/lib/channel/activity/toronto-rec';
 import { absoluteHttpsUrl } from '~/lib/format/http-url';
 import { withoutLinks } from '~/lib/format/link-shape';
-import { activityRecommendationKey } from '~/lib/village/live';
-import { fitsHouseholdAges, onlyDatedBefore } from './pick-fit';
+import { activityRecommendationKey, withSourceUrl } from '~/lib/village/live';
+import { exclusiveAgeNote, fitsHouseholdAges, onlyDatedBefore } from './pick-fit';
 import { type RadarChild, type WeekendPick, asciiCopy } from './radar-decide';
 
 /**
@@ -178,13 +178,16 @@ function pagesFor(picks: readonly ActivityPick[]): string[] | undefined {
 }
 
 function webLine(pick: ActivityPick): string {
+  const note = exclusiveAgeNote(pick.ageFit);
+  const age = note ? `${pick.ageFit}; ${note}` : pick.ageFit;
+  const adapted = pick.adapted ? ' (adapted program)' : '';
   const when = pick.when ? ` - ${pick.when}` : '';
   const price = pick.price ? ` - ${pick.price}` : '';
   const page =
     pick.sourceName === TORONTO_DROP_IN_SOURCE
       ? ` - ${TORONTO_DROP_IN_SOURCE}, the city's shared page, not this session's own page`
       : '';
-  return asciiCopy(withoutLinks(`${pick.name} (${pick.ageFit})${when}${price}${page}`));
+  return asciiCopy(withoutLinks(`${pick.name}${adapted} (${age})${when}${price}${page}`));
 }
 
 function civicLine(pick: WeekendPick): string {
@@ -320,7 +323,8 @@ export async function collectActivityMap(input: {
   for (const group of groups) {
     if (!group.picks) continue;
     group.picks = group.picks.filter((pick) => {
-      const key = activityRecommendationKey(pick);
+      // Official listings identify themselves with `url`. One listing, one mention.
+      const key = activityRecommendationKey(withSourceUrl(pick));
       if (!key) return true;
       if (seen.has(key)) return false;
       seen.add(key);

@@ -207,6 +207,8 @@ export interface ActivityPick {
   url?: string;
   sourceUrl?: string;
   eventDate?: string;
+  /** The catalog names this an adapted program. The map line says so for the model. */
+  adapted?: boolean;
   indoorOutdoor?: 'indoor' | 'outdoor' | 'both' | null;
   access?: 'drop_in' | 'register_at_venue' | null;
   placeId?: string;

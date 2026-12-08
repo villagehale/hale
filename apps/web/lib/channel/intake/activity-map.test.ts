@@ -160,6 +160,44 @@ describe('collectActivityMap', () => {
     });
     expect(map.titles).toEqual(['Workshop']);
   });
+
+  it('mentions a listing once when the groups only share its page url', async () => {
+    const guardian = pick('Guardian Swim 1', {
+      url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/guardian-swim-1/173991',
+      ageFit: 'Age at least 6m but less than 6 yrs,',
+      when: 'Mondays 4:30 PM',
+    });
+    const { finder } = finderWith({ swimming: [guardian], learning_sports_arts: [guardian] });
+    const map = await collectActivityMap({
+      finder,
+      children: [{ name: null, ageMonths: 36, dobPrecision: 'derived' }],
+      town: 'Toronto',
+      civic: [],
+      familyId: FAMILY,
+      today: TODAY,
+    });
+    expect(map.titles).toEqual(['Guardian Swim 1']);
+    expect(map.lines[0]).toContain('under 6 years');
+    expect(map.lines[0]).toContain('does not fit');
+  });
+
+  it('labels an adapted program on the line the model reads', async () => {
+    const adapted = pick('Adapted Ultra Swim', {
+      adapted: true,
+      ageFit: 'Age at least 5 yrs but less than 17 yrs,',
+    });
+    const { finder } = finderWith({ swimming: [adapted] });
+    const map = await collectActivityMap({
+      finder,
+      children: [{ name: null, ageMonths: 72, dobPrecision: 'derived' }],
+      town: 'Toronto',
+      civic: [],
+      familyId: FAMILY,
+      today: TODAY,
+    });
+    expect(map.lines[0]).toContain('Adapted Ultra Swim (adapted program)');
+    expect(map.lines[0]).toContain('under 17 years');
+  });
   const kids = [{ name: 'Maya', ageMonths: 50, dobPrecision: 'derived' as const }];
 
   it('runs no category search with no place, and says the finder refused', async () => {

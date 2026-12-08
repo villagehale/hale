@@ -204,7 +204,14 @@ function swimPick(item: ActiveNetItem): ActivityPick | null {
     source: 'web',
     sourceName: 'City of Toronto',
     url,
+    ...(catalogNamesAdapted(name) ? { adapted: true } : {}),
   };
+}
+
+/** The catalog's own name says the program is adapted. Not a scan of a parent's words. */
+function catalogNamesAdapted(name: string | null | undefined): boolean {
+  const word = (name ?? '').trim().toLowerCase();
+  return word === 'adapted' || word.startsWith('adapted ');
 }
 
 function keepLatestSession(items: readonly ActiveNetItem[]): ActiveNetItem[] {
@@ -217,8 +224,8 @@ function keepLatestSession(items: readonly ActiveNetItem[]): ActiveNetItem[] {
       byName.set(name, item);
   }
   return [...byName.values()].sort((left, right) => {
-    const leftAdapted = /^adapted\b/i.test(left.name ?? '') ? 1 : 0;
-    const rightAdapted = /^adapted\b/i.test(right.name ?? '') ? 1 : 0;
+    const leftAdapted = catalogNamesAdapted(left.name) ? 1 : 0;
+    const rightAdapted = catalogNamesAdapted(right.name) ? 1 : 0;
     if (leftAdapted !== rightAdapted) return leftAdapted - rightAdapted;
     return (left.name ?? '').localeCompare(right.name ?? '');
   });

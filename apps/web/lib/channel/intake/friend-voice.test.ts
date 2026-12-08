@@ -42,6 +42,7 @@ import {
   retryProblem,
   speakFriend,
   splitAtSentences,
+  splitFindShowText,
   tidyProse,
 } from './friend-voice';
 import { FRIEND_CONVERSATIONS, fixtureBody } from './friend-voice-fixtures';
@@ -1283,7 +1284,12 @@ describe('speakFriend', () => {
     );
     expect(spoken.source).toBe('composed');
     expect(spoken.fallback).toBeNull();
-    expect(spoken.bubbles).toEqual([opener, lead]);
+    expect(spoken.bubbles[0]).toBe(opener);
+    expect(spoken.bubbles.join('\n').split(line).length - 1).toBe(lines.length);
+    for (const bubble of spoken.bubbles.slice(1)) {
+      expect(bubble.split('\n').length).toBeLessThanOrEqual(2);
+      expect(bubble.length).toBeLessThanOrEqual(80);
+    }
     expect(pages).toEqual([]);
     expect(spoken.body).not.toContain('?');
   });
@@ -1334,13 +1340,18 @@ describe('speakFriend', () => {
       expect(spoken.body).not.toMatch(/^\d+\.\s/m);
     });
 
-    it('keeps a group bubble with line breaks as one bubble', async () => {
+    it('keeps a two-line group bubble, and gives a third line its own bubble', async () => {
       const multiline = 'Two swims this week:\nSaturday at 10:00 at the rec centre\nages 3-5';
       const { spoken } = await speakWith(() => ({
         reply: OPENER,
         groupLeads: [multiline, STORY_BUBBLE],
       }));
-      expect(spoken.bubbles).toEqual([OPENER, multiline, STORY_BUBBLE]);
+      expect(spoken.bubbles[0]).toBe(OPENER);
+      expect(spoken.bubbles.at(-1)).toBe(STORY_BUBBLE);
+      const middle = spoken.bubbles.slice(1, -1);
+      expect(middle.join('\n')).toBe(multiline);
+      expect(middle.length).toBeGreaterThan(1);
+      for (const bubble of middle) expect(bubble.split('\n').length).toBeLessThanOrEqual(2);
     });
 
     it('refuses a map the model wrote nothing for one group in, and sends the retry that writes every group', async () => {
@@ -1395,6 +1406,37 @@ describe('speakFriend', () => {
       expect(readGroupLeads(null)).toBeNull();
       const escaped = 'Ultra Swim 1\\nLeisure Skate';
       expect(readGroupLeads([escaped])).toEqual(['Ultra Swim 1\nLeisure Skate']);
+    });
+
+    it('splits a long find bubble on sentence boundaries and leaves a url bubble whole', () => {
+      const lead = [
+        'Ultra Swim runs Mondays at five at Agincourt.',
+        'Guardian Swim is under six and Nora has aged out.',
+        'Leisure skate is Sundays at the arena.',
+      ].join('\n');
+      const page =
+        'https://ca.apm.activecommunities.com/toronto/Activity_Search/ultra-swim-1/200752?locale=en-US';
+      const sentence =
+        'This one sentence is intentionally past eighty characters so a find bubble still sends it whole.';
+      expect(sentence.length).toBeGreaterThan(80);
+      expect(page.length).toBeGreaterThan(80);
+      const bubbles = assembleFindShowBubbles(
+        'Here is what is on.',
+        [{ category: 'swimming', lines: ['Ultra Swim'], pages: [page] }],
+        [lead],
+      );
+      const prose = bubbles.filter((bubble) => bubble !== page);
+      expect(prose.length).toBeGreaterThan(2);
+      for (const bubble of prose) {
+        expect(bubble.split('\n').length).toBeLessThanOrEqual(2);
+        expect(bubble.length).toBeLessThanOrEqual(80);
+      }
+      expect(bubbles).toContain(page);
+      expect(bubbles.join(' ')).toContain('Ultra Swim runs Mondays');
+      expect(bubbles.join(' ')).toContain('Guardian Swim is under six');
+      expect(bubbles.join(' ')).toContain('Leisure skate is Sundays');
+      expect(splitFindShowText(page)).toEqual([page]);
+      expect(splitFindShowText(sentence)).toEqual([sentence]);
     });
 
     it('places each official page in its own bubble after the group', () => {

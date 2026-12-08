@@ -263,6 +263,14 @@ describe('decideRadar — age fit', () => {
     expect(decision.weekendPick).toBeNull();
   });
 
+  it('does not stretch an exclusive upper bound for a derived DOB', () => {
+    const decision = decide({
+      children: [child({ ageMonths: 72, dobPrecision: 'derived' })],
+      candidates: [candidate({ ageRange: 'Age at least 6m but less than 6 yrs,' })],
+    });
+    expect(decision.weekendPick).toBeNull();
+  });
+
   it('keeps a candidate whose age label it cannot read (unknown is not a disqualifier)', () => {
     const decision = decide({
       candidates: [candidate({ ageRange: 'school-aged kids welcome' })],

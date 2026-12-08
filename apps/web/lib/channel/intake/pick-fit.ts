@@ -76,7 +76,9 @@ function readableBand(ageFit: string | null): AgeBand | null {
  * Whether a found pick is for at least one of these children, read against their ages
  * in months, never their stages. A label we cannot read, an all-ages label, and a band
  * whose bounds read inverted are kept: there is no fact to leave them out on. A derived
- * DOB widens the band by the registration matcher's tolerance.
+ * DOB widens an inclusive band by the registration matcher's tolerance. An exclusive
+ * upper bound ("less than 6 yrs") is the city's line and is not widened: a child who
+ * has reached it does not fit.
  */
 export function fitsHouseholdAges(
   pick: Pick<ActivityPick, 'ageFit'>,
@@ -87,16 +89,31 @@ export function fitsHouseholdAges(
   const { minMonths, maxMonths } = band;
   if (minMonths === null && maxMonths === null) return true;
   if (minMonths !== null && maxMonths !== null && minMonths > maxMonths) return true;
-  return children.some((child) => {
-    if (child.ageMonths === null) return false;
-    const slack = child.dobPrecision === 'derived' ? AGE_TOLERANCE_MONTHS : 0;
-    if (minMonths !== null && child.ageMonths < minMonths - slack) return false;
-    if (maxMonths !== null) {
-      const limit = maxMonths + slack;
-      if (band.maxExclusive ? child.ageMonths >= limit : child.ageMonths > limit) return false;
-    }
-    return true;
-  });
+  return children.some((child) => childFitsBand(child, band));
+}
+
+/** The city's exclusive upper age, in words the model can say. Null when the max is inclusive or unread. */
+export function exclusiveAgeNote(ageFit: string | null | undefined): string | null {
+  const band = readableBand(ageFit ?? null);
+  if (!band?.maxExclusive || band.maxMonths === null) return null;
+  const bound =
+    band.maxMonths % 12 === 0 ? `${band.maxMonths / 12} years` : `${band.maxMonths} months`;
+  return `under ${bound}, and a child who has reached that age does not fit`;
+}
+
+function childFitsBand(
+  child: Pick<RadarChild, 'ageMonths' | 'dobPrecision'>,
+  band: AgeBand,
+): boolean {
+  if (child.ageMonths === null) return false;
+  const slack = child.dobPrecision === 'derived' ? AGE_TOLERANCE_MONTHS : 0;
+  if (band.minMonths !== null && child.ageMonths < band.minMonths - slack) return false;
+  if (band.maxMonths !== null) {
+    // An exclusive max is the city's line. Derived-DOB slack does not move it.
+    const limit = band.maxExclusive ? band.maxMonths : band.maxMonths + slack;
+    if (band.maxExclusive ? child.ageMonths >= limit : child.ageMonths > limit) return false;
+  }
+  return true;
 }
 
 const MONTH_NAMES = [
