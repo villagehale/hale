@@ -142,6 +142,9 @@ export const FLAGS = [
   exact('family-memory-kinds', 'FAMILY_MEMORY_KINDS_ENABLED'),
   exact('family-home-metro', 'FAMILY_HOME_METRO_ENABLED'),
   exact('family-tz-resolve', 'FAMILY_TZ_RESOLVE_ENABLED'),
+  // Gmail/Calendar kid judge: Jev, then Haiku on the AI Gateway when confidence is under 0.5.
+  // Exact `true`. Env-only: PostHog must not send Google-derived content to a new provider.
+  exact('first-pass-hybrid', 'FIRST_PASS_HYBRID_ENABLED', { envOnly: true }),
   exact('first-reply-action-line', 'FIRST_REPLY_ACTION_LINE'),
   // VIL-948. The first text asks the city and the kids' ages (the #1559 path).
   // Exact `true`. Env-only: nothing in PostHog may light the first text, and
