@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply directly answers the question using the exact information provided in the tool results, adheres strictly to the rubric constraints, and maintains a natural, helpful tone.",
+    "score": 5
+  }
+}

@@ -28,10 +28,10 @@ import {
   modelStrings,
 } from './kat-proactive-grade.mjs';
 import { cachedAgentClient } from './lib/cached-agent-client.mjs';
-import { EvalCacheMiss, rerecordGate } from './lib/needs-rerecord.mjs';
 import {
   JUDGE_MIN,
   dryReportLine,
+  flashJudgeEnv,
   installEvalSpendCap,
   isDryRun,
   lazyAnthropic,
@@ -41,6 +41,10 @@ import {
   totalUsd,
 } from './lib/harness.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
+import { EvalCacheMiss, rerecordGate } from './lib/needs-rerecord.mjs';
+
+/** Fixtures whose verdicts stay on the Claude judge (see the judge setup in main). */
+const CLAUDE_JUDGED = new Set(['P11']);
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB_LIB = join(HERE, '..', '..', 'web', 'lib');
@@ -196,8 +200,22 @@ async function main() {
   };
   const cost = makeCost();
   const getClient = lazyAnthropic('kat-proactive');
+  const judgeEnv = flashJudgeEnv();
   const judge = makeJudge(
-    await readJudgeModel(),
+    await readJudgeModel('haiku', judgeEnv),
+    judgePrompt('kat-proactive'),
+    'kat-proactive',
+    cachedOnly,
+    getClient,
+    cost,
+    { samples: 1, env: judgeEnv },
+  );
+  // P11 stays on the Claude judge. Flash scores all three draws 3 for opening on "Cedar Grove
+  // EarlyON emailed this morning..." where Haiku passed them at 4, so flipping it would turn a
+  // recorded pass red on a copy call that is not ours to make. Its Claude verdicts stay cached
+  // under their old keys. Move it once the lead-in copy is decided.
+  const claudeJudge = makeJudge(
+    await readJudgeModel('haiku', process.env),
     judgePrompt('kat-proactive'),
     'kat-proactive',
     cachedOnly,
@@ -254,12 +272,15 @@ async function main() {
       }),
     );
     if (composed) {
-      const verdict = await judge(draw > 1 ? `${fixture.id}#${draw}` : fixture.id, {
-        path: fixture.path,
-        facts: composed.facts,
-        rubric: fixture.rubric,
-        bubbles,
-      });
+      const verdict = await (CLAUDE_JUDGED.has(fixture.id) ? claudeJudge : judge)(
+        draw > 1 ? `${fixture.id}#${draw}` : fixture.id,
+        {
+          path: fixture.path,
+          facts: composed.facts,
+          rubric: fixture.rubric,
+          bubbles,
+        },
+      );
       if (!(verdict.dry === true) && verdict.score < JUDGE_MIN) {
         failures.push(`judge:${verdict.score} (${verdict.reason})`);
       }

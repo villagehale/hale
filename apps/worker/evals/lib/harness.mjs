@@ -169,6 +169,18 @@ export async function readJudgeModel(tier = 'haiku', env = process.env) {
   return m[1];
 }
 
+/**
+ * The grader env for the suites that Haiku judged: Gemini Flash is their default judge
+ * (VIL-952; 95% pass-agreement with the Haiku judge on 86 recorded cases, no false pass).
+ * An explicit grader route (MODEL_ROUTE_EVAL_GRADER, MODEL_ROUTES, EVAL_GRADER_PROVIDER,
+ * EVAL_LLM_PROVIDER, LLM_PROVIDER) still wins, so a run can put the Claude judge back.
+ * Opus-judged suites do not call this: they keep the Claude judge and their cache keys.
+ */
+export function flashJudgeEnv(env = process.env) {
+  if (resolveTaskRoute('eval_grader', env, 'eval').source !== 'default') return env;
+  return { ...env, EVAL_GRADER_PROVIDER: 'gemini' };
+}
+
 // --- content-addressed cache ------------------------------------------------
 // Key = sha256(tag + "\n" + canonical request). Any change to a model id, a
 // prompt/skill, or a fixture input mints a new key, so a stale answer is never
