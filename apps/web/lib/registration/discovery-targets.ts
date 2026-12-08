@@ -123,6 +123,20 @@ export const DISCOVERY_TARGETS: readonly DiscoveryTarget[] = [
  * town's next registration is the one they missed last season — the exact confusion this
  * field exists to remove.
  */
+/** The pages already watched for this city and season. The live lookup reads these
+ * when a search names nothing on the official site, so a known register page is
+ * not stored as "no official page". */
+export function watchedRegistrationPages(municipality: string, cycleLabel: string): string[] {
+  const urls: string[] = [];
+  for (const target of DISCOVERY_TARGETS) {
+    if (target.municipality !== municipality || target.cycleLabel !== cycleLabel) continue;
+    for (const url of target.sourceUrls) {
+      if (!urls.includes(url)) urls.push(url);
+    }
+  }
+  return urls;
+}
+
 export function nextWatchedCycle(
   municipality: string,
   programDomain: string,

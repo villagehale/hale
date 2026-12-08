@@ -24,7 +24,10 @@ import { createIntakeExtractor } from '~/lib/channel/intake/extract';
 import { createFriendVoiceComposer } from '~/lib/channel/intake/friend-voice';
 import { readIntakePhoto } from '~/lib/channel/intake/intake-photo';
 import { createReplyIntentReader } from '~/lib/channel/intake/intent';
-import { intakeRegistrationLookup } from '~/lib/channel/intake/live-registration';
+import {
+  intakeReadWatchedPages,
+  intakeRegistrationLookup,
+} from '~/lib/channel/intake/live-registration';
 import type { IntakeDeps } from '~/lib/channel/intake/machine';
 import { createOptOutReader, sharedOptOutReader } from '~/lib/channel/intake/opt-out-reader';
 import type { OptOutRecoveryDeps } from '~/lib/channel/intake/opt-out-recovery';
@@ -129,7 +132,11 @@ export function buildIntakeDeps(
     answerComposer: createIntakeAnswerComposer(
       client,
       (postal, now) => postalOwnCityOpening(database, postal, now),
-      { database, lookup: intakeRegistrationLookup() },
+      {
+        database,
+        lookup: intakeRegistrationLookup(),
+        readWatchedPages: intakeReadWatchedPages(database),
+      },
     ),
     identityAsk: createIdentityAskVoice(() => client),
     optOutReader: sharedOptOutReader(),

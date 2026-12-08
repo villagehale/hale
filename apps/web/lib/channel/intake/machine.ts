@@ -281,6 +281,7 @@ import {
   releaseOwnedTurn,
   yieldOwnedTurn,
 } from './turn-claim';
+import type { UnsentPageTrace } from './unsent-page';
 import { type WalkHandOff, walkHandOffFrom, walkTurnHandedOff } from './walk-hand-off';
 import { IMPLIED_WATCH_BASIS, recordWatchConsent } from './watch-consent';
 
@@ -2234,6 +2235,18 @@ async function deliverFirstHello(
  */
 const REASK_CAP = 2;
 
+function pageTraceFrom(
+  ctx: Pick<SendContext, 'session' | 'phoneE164'>,
+  inbound?: { providerId?: string | null },
+): UnsentPageTrace {
+  return {
+    sessionId: ctx.session.id,
+    familyId: ctx.session.familyId,
+    phoneE164: ctx.phoneE164,
+    providerMessageId: inbound?.providerId ?? null,
+  };
+}
+
 async function friendSpeak(
   deps: IntakeDeps,
   heard: {
@@ -2247,7 +2260,7 @@ async function friendSpeak(
   },
 ) {
   deps.keepTyping?.();
-  const { pageScope, ...speak } = options ?? {};
+  const { pageScope, pageTrace, ...speak } = options ?? {};
   // #868: whether they asked who Hale is comes from the turn's model read, not a regex.
   const identityAsked =
     input.identityAsked ??
@@ -2260,7 +2273,11 @@ async function friendSpeak(
   return speakFriend(
     deps.friendVoice,
     { ...input, identityAsked, recentTurns: turnsFromTranscript(sayableHere(heard)) },
-    pageScope ? { ...speak, page: pageOncePerDay(deps.limiter, pageScope) } : speak,
+    {
+      ...speak,
+      ...(pageScope ? { page: pageOncePerDay(deps.limiter, pageScope) } : {}),
+      ...(pageTrace ? { pageTrace } : {}),
+    },
   );
 }
 
@@ -2689,6 +2706,8 @@ function givenFromStored(
     connectGoogle?: boolean | null;
     googleLater?: boolean;
     expecting?: boolean;
+    dueDate?: string | null;
+    ageGiven?: boolean;
   },
   extra: { scheduled?: FirstTouchScheduled[]; coarseCodeAsked?: boolean } = {},
 ): FirstTouchGiven | null {
@@ -2725,6 +2744,10 @@ function givenFromStored(
     ...(connectGoogle != null ? { connectGoogle } : {}),
     ...(googleLater ? { googleLater } : {}),
     ...(prior?.expecting === true || capture.expecting === true ? { expecting: true } : {}),
+    ...(prior?.dueDate || capture.dueDate
+      ? { dueDate: capture.dueDate ?? prior?.dueDate ?? undefined }
+      : {}),
+    ...(prior?.ageGiven === true || capture.ageGiven === true ? { ageGiven: true } : {}),
   };
   if (
     !given.parentName &&
@@ -2745,7 +2768,9 @@ function givenFromStored(
     !activitiesNone &&
     connectGoogle == null &&
     !googleLater &&
-    given.expecting !== true
+    given.expecting !== true &&
+    !given.dueDate &&
+    given.ageGiven !== true
   ) {
     return null;
   }
@@ -2852,10 +2877,16 @@ async function keepParentRole(
 }
 
 function agesKnown(
-  children: readonly { ageMonths: number | null }[],
-  given?: { expecting?: boolean } | null,
+  children: readonly { ageMonths: number | null; dueDate?: string | null }[],
+  given?: { expecting?: boolean; dueDate?: string | null; ageGiven?: boolean } | null,
 ): boolean {
-  return agesAreComplete(children) || given?.expecting === true;
+  return (
+    agesAreComplete(children) ||
+    given?.expecting === true ||
+    Boolean(given?.dueDate) ||
+    given?.ageGiven === true ||
+    children.some((child) => Boolean(child.dueDate))
+  );
 }
 
 function nameKnown(given: FirstTouchGiven | null, needsName: boolean): boolean {
@@ -2993,7 +3024,7 @@ async function deliverColdStartWeek(
         checklist: { ...args.checklist, postal: true, kids: true, ages: false },
         listKind: 'none',
       }),
-      { pageScope: ctx.session.id },
+      { pageScope: ctx.session.id, pageTrace: pageTraceFrom(ctx, args.inbound) },
     );
     const text = friendOutbound(ages);
     return text ? [text] : [];
@@ -3017,7 +3048,7 @@ async function deliverColdStartWeek(
           findLines: [found.line],
           findGroups: [{ category: 'learning_sports_arts', lines: [found.line] }],
         }),
-        { pageScope: ctx.session.id },
+        { pageScope: ctx.session.id, pageTrace: pageTraceFrom(ctx, args.inbound) },
       );
       if (shown.source === 'unsent') return [];
       const prose = shown.bubbles.filter((bubble) => bubble.trim()).join('\n');
@@ -3033,7 +3064,7 @@ async function deliverColdStartWeek(
           findLines: [],
           listKind: 'none',
         }),
-        { pageScope: ctx.session.id },
+        { pageScope: ctx.session.id, pageTrace: pageTraceFrom(ctx, args.inbound) },
       );
       const prose = friendOutbound(shown) ?? '';
       if (!prose) return [];
@@ -3209,6 +3240,7 @@ async function friendOnboardingTurn(
     ),
     {
       pageScope: session.id,
+      pageTrace: pageTraceFrom(ctx, inbound),
       ...(opening ? { attemptTimeoutMs: OPENING_ATTEMPT_TIMEOUT_MS } : {}),
       // Place and an age provision this turn: the map and the name ask are the
       // reply, written next. This draft is read for its facts only.
@@ -3776,6 +3808,7 @@ async function friendColdTurn(
       }),
       {
         pageScope: familyId,
+        pageTrace: pageTraceFrom(ctx, inbound),
         replyDiscardedWhen: (capture) => walkHandOffFrom(capture, linkIsOut) !== null,
       },
     );
@@ -3874,6 +3907,7 @@ async function friendColdTurn(
         (gap === 'calendar' && progress.calendarOffered === true) ||
         (gap === 'google' && progress.googleOffered === true),
       pageScope: familyId,
+      pageTrace: pageTraceFrom(ctx, inbound),
       // Once this turn's map went, the inbound row is the walk's: the router cannot take it.
       ...(alreadyRecorded
         ? {}
@@ -4035,7 +4069,7 @@ async function friendColdTurn(
   const after: OnboardingChecklist = {
     postal: checklist.postal,
     kids: kidsKnown(mergedChildren, nextGiven),
-    ages: agesAreComplete(mergedChildren),
+    ages: agesKnown(mergedChildren, nextGiven),
     name: parentIsKnown,
     gmail: gmailAnswered(nextGiven),
     calendar: calendarAnswered(nextGiven),
@@ -4598,6 +4632,11 @@ async function sendPostYearFindLadder(
       parentWords: args.inbound.body,
       address: pipe.isGroup ? 'vous' : 'tu',
       door: pipe,
+      pageTrace: {
+        familyId: args.familyId,
+        phoneE164: args.phoneE164,
+        providerMessageId: args.inbound.providerId,
+      },
     },
   });
   // No voice, no fixed line: the ask is skipped and the ladder moves on.
@@ -4768,7 +4807,7 @@ async function provision(
               findLines: [],
               listKind: 'none',
             }),
-            { pageScope: familyId },
+            { pageScope: familyId, pageTrace: pageTraceFrom(ctx, inbound) },
           );
           const text = friendOutbound(shown);
           return text ? [text] : [];
@@ -4787,7 +4826,7 @@ async function provision(
               findLines: [week.line],
               findGroups: [{ category: 'learning_sports_arts', lines: [week.line] }],
             }),
-            { pageScope: familyId },
+            { pageScope: familyId, pageTrace: pageTraceFrom(ctx, inbound) },
           );
           if (shown.source === 'unsent') return [];
           const bubbles = shown.bubbles.map((bubble) => bubble.trim()).filter(Boolean);
@@ -4807,7 +4846,7 @@ async function provision(
               findLines: [],
               listKind: 'none',
             }),
-            { pageScope: familyId },
+            { pageScope: familyId, pageTrace: pageTraceFrom(ctx, inbound) },
           );
           const text = friendOutbound(shown);
           return text ? [text] : [];
@@ -4962,7 +5001,7 @@ async function provision(
               findLines,
               findGroups: groups,
             }),
-            { pageScope: familyId },
+            { pageScope: familyId, pageTrace: pageTraceFrom(ctx, inbound) },
           )
         : Promise.resolve(null),
       friendSpeak(
@@ -4979,6 +5018,7 @@ async function provision(
           linkFollows: (judged) =>
             judged === 'email' || judged === 'calendar' || judged === 'google',
           pageScope: familyId,
+          pageTrace: pageTraceFrom(ctx, inbound),
         },
       ),
     ]);
@@ -5301,7 +5341,14 @@ async function handleWatchReply(
   if (safety) {
     await sendCrisisBody(database, ctx, deps, inbound, recorded.transcript, safety.body);
   } else {
-    const body = await helpBody(deps, session, language, inbound.body, ctx.pipe);
+    const body = await helpBody(
+      deps,
+      session,
+      language,
+      inbound.body,
+      ctx.pipe,
+      pageTraceFrom(ctx, inbound),
+    );
     if (body) await sendAndRecord(database, ctx, body, deps, recorded.transcript);
   }
   await saveSession(
@@ -5459,6 +5506,7 @@ async function handleLadder(
         parentWords: inbound.body,
         address: friendAddress(ctx),
         door: ctx.pipe,
+        pageTrace: pageTraceFrom(ctx, inbound),
         ...(registrationOpening ? { registrationOpening } : {}),
       },
     });
@@ -5516,7 +5564,10 @@ async function handleLadder(
         ...(link ? { coparentPage: moot ? ('on_pick' as const) : ('follows' as const) } : {}),
         ...registrationVoice(registrationOpening),
       }),
-      { trailer: link ? null : coparentTrailer(join, null) },
+      {
+        trailer: link ? null : coparentTrailer(join, null),
+        pageTrace: pageTraceFrom(ctx, inbound),
+      },
     );
     const reply = friendOutbound(spoken);
     const pageBelow = link && (!moot || spoken.capture.coparentGroupMode === 'link');
@@ -5598,7 +5649,7 @@ async function sendLadderFriendCard(
       parentName: held ? safeGivenName(held.googleGivenName) : null,
       ...registrationVoice(args.registrationOpening),
     }),
-    { linkFollows: true },
+    { linkFollows: true, pageTrace: pageTraceFrom(ctx, args.inbound) },
   );
   if (args.nameReply) {
     await keepLadderName(database, {
@@ -5640,6 +5691,7 @@ async function sendLadderFriendCard(
       parentWords: args.inbound.body,
       ...registrationVoice(args.registrationOpening),
     }),
+    { pageTrace: pageTraceFrom(ctx, args.inbound) },
   );
   const retried = friendOutbound(retry);
   if (retried) {
@@ -5667,6 +5719,7 @@ async function askParentCallName(
       address: 'tu' | 'vous';
       door: TurnDoor;
       registrationOpening?: RegistrationHand;
+      pageTrace?: UnsentPageTrace;
     };
   },
 ): Promise<boolean> {
@@ -5700,6 +5753,7 @@ async function askParentCallName(
               ...registrationVoice(friend.registrationOpening),
             },
           ),
+          friend.pageTrace ? { pageTrace: friend.pageTrace } : undefined,
         );
         const voiced = friendOutbound(spoken);
         if (!voiced) return false;
@@ -5723,6 +5777,7 @@ async function helpBody(
   language: ReplyLanguage | null,
   parentWords: string,
   door: TurnDoor,
+  pageTrace?: UnsentPageTrace,
 ): Promise<string | null> {
   const inGroup = door.isGroup;
   const given = session?.firstTouch?.given ?? null;
@@ -5754,6 +5809,7 @@ async function helpBody(
       checklist,
       ...kidActivitiesFor(given, inGroup),
     }),
+    pageTrace ? { pageTrace } : undefined,
   );
   return friendOutbound(spoken);
 }

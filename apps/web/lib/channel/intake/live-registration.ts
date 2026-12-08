@@ -11,8 +11,12 @@ import {
 } from '~/lib/pipeline/client';
 import { winterCycleLabel } from '~/lib/registration/city/cycle';
 import { ownCityAskLookupKilled } from '~/lib/registration/city/flag';
-import { lookupCityRegistration } from '~/lib/registration/city/lookup';
-import { type OwnCity, ownCityOfRow } from '~/lib/registration/city/place';
+import {
+  type CityLookup,
+  lookupCityRegistration,
+  readWatchedCityPages,
+} from '~/lib/registration/city/lookup';
+import { type CityPlace, type OwnCity, ownCityOfRow } from '~/lib/registration/city/place';
 import {
   latestCityReading,
   recordCityReading,
@@ -41,6 +45,13 @@ import { intakeLiveRegCityEnabled } from './first-touch-place';
 export interface IntakeLiveRegistrationPort {
   database: Database;
   lookup: LiveCityLookup;
+  /** Re-reads the pages already watched for this city. A current not_found must
+   * not hide one that prints the date. Absent when a test stipulates the lookup. */
+  readWatchedPages?: (
+    place: CityPlace,
+    cycleLabel: string,
+    now: Date,
+  ) => Promise<CityLookup | null>;
 }
 
 export type IntakeLiveRegistration =
@@ -154,6 +165,21 @@ export function intakeRegistrationLookup(): LiveCityLookup {
       cycleLabel,
       now,
     );
+  };
+}
+
+/** The pages the discovery list already watches, read without a new web search.
+ * A stored miss stays in the table; a page that prints the date is appended. */
+export function intakeReadWatchedPages(
+  database: Database,
+): NonNullable<IntakeLiveRegistrationPort['readWatchedPages']> {
+  return async (place, cycleLabel, now) => {
+    if (!modelConfigured()) return null;
+    const deps = cityLookupDeps(
+      budgetedAnthropic(CRON_SWEEP_CLIENT_OPTIONS, { stage: 'registration' }),
+      database,
+    );
+    return readWatchedCityPages(deps, place, cycleLabel, now);
   };
 }
 
@@ -286,6 +312,22 @@ export async function readIntakeLiveRegistration(
     }
     await recordCityReading(port.database, place, cycle, lookup, input.now);
     stored = await latestCityReading(port.database, place, cycle);
+  }
+
+  // A current not_found is not the last word. The row stays. The pages already
+  // watched for this city are read again, and a date they print is appended.
+  if (fresh && stored?.status === 'not_found' && port.readWatchedPages) {
+    const again = await port.readWatchedPages(place, cycle, input.now);
+    if (again?.status === 'verified') {
+      await recordCityReading(port.database, place, cycle, again, input.now);
+      stored = await latestCityReading(port.database, place, cycle);
+    } else if (again?.status === 'retry') {
+      console.info(
+        { outcome: 'registration_live_unfinished', reason: again.reason },
+        'intake registration: the watched page was not read',
+      );
+      return unreadGap(place.city, input.language);
+    }
   }
 
   if (stored?.status === 'verified') {

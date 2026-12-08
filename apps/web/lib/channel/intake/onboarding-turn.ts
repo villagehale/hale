@@ -64,6 +64,8 @@ export interface OnboardingCapture {
     ageMonths: number | null;
     agePrecision: 'years' | 'months' | null;
     dateOfBirth?: string | null;
+    /** Civil due date YYYY-MM-DD. Not a birth date. Absent when they named no day. */
+    dueDate?: string | null;
   }[];
   parentName: string | null;
   /**
@@ -124,10 +126,14 @@ export interface OnboardingCapture {
   /** VIL-721, lit only. This text is not an answer to the walk: see walk-hand-off.ts. */
   handOff?: WalkHandOff | null;
   /**
-   * VIL-948, FIRST_TEXT_FRIEND_READ_ENABLED only (absent while dark). The baby
-   * has not arrived. Ages are not asked again, and no age is invented.
+   * The baby has not arrived. The model sets this. Ages are not asked again,
+   * and no age is invented.
    */
   expecting?: boolean;
+  /** Civil due date when the model named a day. Not written as a birth date. */
+  dueDate?: string | null;
+  /** The model says this message answered ages, even with no number. */
+  ageGiven?: boolean;
 }
 
 export const EMPTY_ONBOARDING_CAPTURE: OnboardingCapture = {
@@ -595,7 +601,8 @@ export function acceptOnboardingCapture(
         : null;
     const name = acceptName(item.name);
     const dateOfBirth = acceptCalendarDate(item.dateOfBirth);
-    if (ageMonths === null && !name && !dateOfBirth) return [];
+    const dueDate = acceptCalendarDate(item.dueDate);
+    if (ageMonths === null && !name && !dateOfBirth && !dueDate) return [];
     const agePrecision: 'years' | 'months' | null =
       ageMonths === null
         ? null
@@ -608,6 +615,7 @@ export function acceptOnboardingCapture(
         ageMonths,
         agePrecision,
         ...(dateOfBirth ? { dateOfBirth } : {}),
+        ...(dueDate ? { dueDate } : {}),
       },
     ];
   });
@@ -644,6 +652,19 @@ export function acceptOnboardingCapture(
     stopAsking: row.stopAsking === true,
     language: acceptReplyLanguage(typeof row.language === 'string' ? row.language : null),
     ...threadV2CaptureFields(row),
+    ...modelAnswerFields(row),
+  };
+}
+
+/** The model's name, due date, and ages answer. Shape only: a bad day is dropped. */
+function modelAnswerFields(row: Record<string, unknown>): Partial<OnboardingCapture> {
+  const dueDate = acceptCalendarDate(row.dueDate);
+  const expecting = row.expecting === true || Boolean(dueDate);
+  const ageGiven = row.ageGiven === true;
+  return {
+    ...(expecting ? { expecting: true } : {}),
+    ...(dueDate ? { dueDate } : {}),
+    ...(ageGiven ? { ageGiven: true } : {}),
   };
 }
 
@@ -699,7 +720,12 @@ export function storedChecklist(
   return {
     postal: placeSettled(session.firstTouch),
     kids: given?.kidsNamesDeclined === true || kidsAreNamed(children),
-    ages: agesAreComplete(children),
+    ages:
+      agesAreComplete(children) ||
+      given?.expecting === true ||
+      Boolean(given?.dueDate) ||
+      given?.ageGiven === true ||
+      children.some((child) => Boolean(child.dueDate)),
     name: nameStored || Boolean(given?.parentName) || given?.nameDeclined === true,
     gmail: gmailIn || given?.connectGmail != null || given?.gmailLater === true,
     calendar: calendarIn || given?.connectCalendar != null || given?.calendarLater === true,
@@ -733,7 +759,13 @@ export function checklistAfter(
       capture.placeDeclined ||
       placeFromGivenFields({ postalCode: capture.postalCode, city: capture.city }) != null,
     kids: prior.kids || capture.kidsNamesDeclined || kidsAreNamed(capture.children),
-    ages: prior.ages || agesAreComplete(capture.children) || capture.expecting === true,
+    ages:
+      prior.ages ||
+      agesAreComplete(capture.children) ||
+      capture.expecting === true ||
+      Boolean(capture.dueDate) ||
+      capture.ageGiven === true ||
+      capture.children.some((child) => Boolean(child.dueDate)),
     name: prior.name || capture.parentName != null || capture.nameDeclined,
     gmail: prior.gmail || capture.connectGmail != null || capture.gmailLater,
     calendar: prior.calendar || capture.connectCalendar != null || capture.calendarLater,
@@ -781,6 +813,9 @@ export function mergeCaptures(
     stopAsking: next.stopAsking || prior.stopAsking,
     language: next.language ?? prior.language,
     ...mergeThreadV2(prior, next),
+    ...(prior.expecting === true || next.expecting === true ? { expecting: true } : {}),
+    ...(next.dueDate || prior.dueDate ? { dueDate: next.dueDate ?? prior.dueDate } : {}),
+    ...(prior.ageGiven === true || next.ageGiven === true ? { ageGiven: true } : {}),
   };
 }
 
@@ -830,6 +865,7 @@ export function mergeChildFacts(
     ageMonths: number | null;
     agePrecision: 'years' | 'months' | null;
     dateOfBirth?: string | null;
+    dueDate?: string | null;
   }[],
 ): ExtractedChild[] {
   if (incoming.length === 0) return prior.map((child) => ({ ...child }));
@@ -839,6 +875,7 @@ export function mergeChildFacts(
       ageMonths: child.ageMonths,
       agePrecision: child.ageMonths == null ? null : (child.agePrecision ?? 'months'),
       ...(child.dateOfBirth ? { dateOfBirth: child.dateOfBirth } : {}),
+      ...(child.dueDate ? { dueDate: child.dueDate } : {}),
     }));
   }
   const next = prior.map((child) => ({ ...child }));
@@ -869,12 +906,14 @@ export function mergeChildFacts(
         row.agePrecision = child.agePrecision ?? row.agePrecision ?? 'months';
       }
       if (child.dateOfBirth) row.dateOfBirth = child.dateOfBirth;
-    } else if (child.name || child.ageMonths != null || child.dateOfBirth) {
+      if (child.dueDate) row.dueDate = child.dueDate;
+    } else if (child.name || child.ageMonths != null || child.dateOfBirth || child.dueDate) {
       next.push({
         name: child.name,
         ageMonths: child.ageMonths,
         agePrecision: child.ageMonths == null ? null : (child.agePrecision ?? 'months'),
         ...(child.dateOfBirth ? { dateOfBirth: child.dateOfBirth } : {}),
+        ...(child.dueDate ? { dueDate: child.dueDate } : {}),
       });
     }
   }

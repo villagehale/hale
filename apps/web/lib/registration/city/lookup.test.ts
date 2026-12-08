@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { watchedRegistrationPages } from '../discovery-targets';
 import type { LiveRegistrationReading } from '../live-reading';
 import type { RegistrationReader, RegistrationTarget } from '../read';
 import type { SiteSearch, SiteSearchAnswer } from '../site-search';
@@ -208,21 +209,22 @@ describe('lookupCityRegistration', () => {
     expect(busy).toEqual({ status: 'retry', reason: 'reader_busy' });
   });
 
-  it('names a city with no official page, and reads nothing', async () => {
+  it('reads the watched register page when the search names no official page', async () => {
     const asked: RegistrationTarget[] = [];
+    const [register] = watchedRegistrationPages('toronto', 'Winter 2027');
+    if (!register) throw new Error('toronto winter watch');
     const found = await lookupCityRegistration(
-      deps({ outcome: 'none', reason: 'not_this_place' }, {}, asked),
+      deps(
+        { outcome: 'none', reason: 'not_this_place' },
+        { [register]: verified(register, ['unclassified_open']) },
+        asked,
+      ),
       NORTH_YORK,
       'Winter 2027',
       NOW,
     );
-    expect(found).toEqual({
-      status: 'not_found',
-      reason: 'no_official_page',
-      municipality: null,
-      tried: [],
-    });
-    expect(asked).toEqual([]);
+    expect(found).toMatchObject({ status: 'verified', sourceUrl: register });
+    expect(asked.map((target) => target.sourceUrl)).toEqual([register]);
   });
 });
 
@@ -317,24 +319,22 @@ describe("the city's official site", () => {
     expect(asked.map((target) => target.sourceUrl)).toEqual([A]);
   });
 
-  it('a search that named only pages off the site is "no official page", and nothing is read', async () => {
+  it('a search that named only pages off the site still reads the watched register page', async () => {
     const asked: RegistrationTarget[] = [];
+    const [register] = watchedRegistrationPages('toronto', 'Winter 2027');
+    if (!register) throw new Error('toronto winter watch');
     const found = await lookupCityRegistration(
-      deps(pages([NEWS, COUNCILLOR, AGGREGATOR, MAYOR]), {}, asked),
+      deps(
+        pages([NEWS, COUNCILLOR, AGGREGATOR, MAYOR]),
+        { [register]: verified(register, ['unclassified_open']) },
+        asked,
+      ),
       NORTH_YORK,
       'Winter 2027',
       NOW,
     );
-    expect(found).toEqual({
-      status: 'not_found',
-      reason: 'no_official_page',
-      municipality: 'City of Toronto',
-      tried: [NEWS, COUNCILLOR, AGGREGATOR, MAYOR].map((url) => ({
-        url,
-        outcome: 'not_official_site',
-      })),
-    });
-    expect(asked).toEqual([]);
+    expect(found).toMatchObject({ status: 'verified', sourceUrl: register });
+    expect(asked.map((target) => target.sourceUrl)).toEqual([register]);
   });
 
   it('a city whose official site cannot be established is not searched', async () => {
@@ -533,13 +533,24 @@ describe("lookupCityRegistration with the official site's own search (VIL-826)",
       NOW,
     );
     expect(uncorroborated).toMatchObject({ reason: 'official_site_unconfirmed' });
+    const watched = Object.fromEntries(
+      watchedRegistrationPages('toronto', 'Winter 2027').map((url) => [
+        url,
+        {
+          ...source(url),
+          status: 'unverified' as const,
+          reason: 'no_dates_for_cycle' as const,
+          partialDates: [],
+        },
+      ]),
+    );
     const noPage = await lookupCityRegistration(
-      deps(pages([OFF_SITE]), {}, [], TORONTO_SITE, [], siteSearch),
+      deps(pages([OFF_SITE]), watched, [], TORONTO_SITE, [], siteSearch),
       NORTH_YORK,
       'Winter 2027',
       NOW,
     );
-    expect(noPage).toMatchObject({ reason: 'no_official_page' });
+    expect(noPage).toMatchObject({ reason: 'no_opening_for_family' });
     expect(asks).toEqual([]);
   });
 });

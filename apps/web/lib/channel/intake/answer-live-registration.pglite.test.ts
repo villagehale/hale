@@ -3,8 +3,11 @@ import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { REC_MORNING_MODEL_TOPIC_ENABLED_ENV } from '~/lib/channel/rec-morning/flag';
 import { setSharedSpokenLineWriter } from '~/lib/channel/spoken-line';
+import { winterCycleLabel } from '~/lib/registration/city/cycle';
 import { OWN_CITY_REGISTRATION_ENABLED_ENV } from '~/lib/registration/city/flag';
 import type { CityLookup } from '~/lib/registration/city/lookup';
+import { ownCityOfRow } from '~/lib/registration/city/place';
+import { recordCityReading } from '~/lib/registration/city/store';
 import type { VerifiedRegistrationReading } from '~/lib/registration/live-reading';
 import { type TestDb, createTestDb } from '~/lib/testing/pglite';
 import { scriptedSpokenLineWriter } from '~/lib/testing/spoken-line.fixture';
@@ -226,6 +229,66 @@ describe('intake answers a new Toronto family from the live page (VIL-943)', () 
     if (outcome.status !== 'answered') return;
     expect(outcome.body).toContain('Tue Dec 8 at 7 a.m.');
     expect(outcome.body).toContain('no dates for drop-in');
+  });
+
+  it('re-reads the watched page when a current not_found says there is no official page', async () => {
+    const own = await ownCityOfRow({
+      country: 'Canada',
+      province: null,
+      city: null,
+      postalCode: 'M6G 2L7',
+      areaCoarse: null,
+    });
+    expect(own.status).toBe('known');
+    if (own.status !== 'known') return;
+    const earlier = new Date(NOW.getTime() - 60_000);
+    await recordCityReading(
+      db.database,
+      own.place,
+      winterCycleLabel(NOW),
+      { status: 'not_found', reason: 'no_official_page', municipality: null, tried: [] },
+      earlier,
+    );
+    const lookup = vi.fn(async (): Promise<CityLookup> => {
+      throw new Error('a current not_found must not start another search');
+    });
+    const readWatchedPages = vi.fn(
+      async (): Promise<CityLookup> => ({
+        status: 'verified',
+        municipality: 'Toronto',
+        sourceUrl: PAGE,
+        reading: torontoReading(),
+      }),
+    );
+    const outcome = await createIntakeAnswerComposer(
+      programDatesClient().client,
+      async () => null,
+      {
+        database: db.database,
+        lookup,
+        readWatchedPages,
+      },
+    ).compose(ask);
+
+    expect(lookup).not.toHaveBeenCalled();
+    expect(readWatchedPages).toHaveBeenCalledOnce();
+    expect(outcome.status).toBe('answered');
+    if (outcome.status !== 'answered') return;
+    expect(outcome.body).toContain('Tue Dec 8 at 7 a.m.');
+    expect(outcome.body).toContain('Toronto and East York');
+    expect(outcome.body).toContain(PAGE);
+    const rows = await db.database
+      .select({
+        status: schema.cityRegistrationReadings.status,
+        reason: schema.cityRegistrationReadings.reason,
+      })
+      .from(schema.cityRegistrationReadings);
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        { status: 'not_found', reason: 'no_official_page' },
+        { status: 'verified', reason: null },
+      ]),
+    );
   });
 
   it('does not say the date is unposted when the page was read and states none', async () => {

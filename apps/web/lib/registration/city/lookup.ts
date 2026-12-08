@@ -1,5 +1,7 @@
 import { verifyOfficialHost } from '~/lib/official-host';
+import { watchedRegistrationPages } from '../discovery-targets';
 import type { LiveRegistrationReading, VerifiedRegistrationReading } from '../live-reading';
+import { municipalitySlug } from '../live-window';
 import type { RegistrationReader, RegistrationTarget } from '../read';
 import type { SiteSearch } from '../site-search';
 import { type OfficialSite, onOfficialSite } from './official-site';
@@ -141,6 +143,67 @@ export function readDidNotFinish(reading: LiveRegistrationReading): boolean {
   );
 }
 
+/** The register pages this season is already watched on, and only while they sit on
+ * the city's corroborated official site. A search that named news sites and nothing
+ * on that site used to store `no_official_page` without opening the page. */
+export function watchedOfficialPages(
+  place: Pick<CityPlace, 'city'>,
+  cycleLabel: string,
+  site: Extract<OfficialSite, { status: 'found' }>,
+): string[] {
+  if (!site.referenced) return [];
+  return watchedRegistrationPages(municipalitySlug(place.city), cycleLabel).filter((url) =>
+    onOfficialSite(url, site),
+  );
+}
+
+/** Re-read the pages the discovery list already watches. Null when this city has
+ * none on its official site. A read that did not finish is a retry, not "no page". */
+export async function readWatchedCityPages(
+  deps: Pick<CityLookupDeps, 'read' | 'officialSite'>,
+  place: CityPlace,
+  cycleLabel: string,
+  now: Date,
+): Promise<CityLookup | null> {
+  const site = await deps.officialSite(place, now);
+  if (site.status === 'retry') return { status: 'retry', reason: `official_site:${site.reason}` };
+  if (site.status !== 'found') return null;
+  const urls = watchedOfficialPages(place, cycleLabel, site);
+  if (urls.length === 0) return null;
+
+  const tried: Array<{ url: string; outcome: string }> = [];
+  let unfinished: string | null = null;
+  let notYet = false;
+  let noOpening = false;
+  let noYear = false;
+  for (const url of urls) {
+    const reading = await readCityPage(
+      deps.read,
+      { place, cycleLabel, municipality: place.city, sourceUrl: url },
+      now,
+    );
+    tried.push({ url, outcome: outcomeName(reading) });
+    if (reading.status === 'verified' && opensForSomeone(reading, place)) {
+      return { status: 'verified', municipality: place.city, sourceUrl: url, reading };
+    }
+    if (readDidNotFinish(reading)) {
+      unfinished ??=
+        reading.status === 'busy' || !('reason' in reading)
+          ? 'reader_busy'
+          : `page_unread:${reading.reason}`;
+    } else if (pageSaysSeasonNotOut(reading)) notYet = true;
+    else if (pageAnsweredWithoutOpening(reading)) noOpening = true;
+    if (reading.status === 'unverified' && reading.reason === 'incomplete_date') noYear = true;
+  }
+  if (unfinished !== null) return { status: 'retry', reason: unfinished };
+  return {
+    status: 'not_found',
+    reason: notFoundReason({ readSomething: true, noYear, notYet, noOpening }),
+    municipality: place.city,
+    tried,
+  };
+}
+
 /** Re-read one known page: the cheap re-verify of a city whose page Hale already has. */
 export async function readCityPage(
   read: RegistrationReader,
@@ -220,6 +283,21 @@ export async function lookupCityRegistration(
     return null;
   };
 
+  // A search that names nothing on the official site is not "no page" while the
+  // discovery list already watches one. Dec 7 stored no_official_page for Toronto
+  // because the search's hits were off-site and the portal pass never opens the
+  // register page, so the printed table was never read.
+  const readWatchedIfUnread = async (
+    municipality: string | null,
+  ): Promise<Extract<CityLookup, { status: 'verified' }> | null> => {
+    if (tried.some((row) => row.outcome !== 'not_official_site')) return null;
+    const urls = watchedOfficialPages(place, cycleLabel, site).filter(
+      (url) => !tried.some((row) => row.url === url),
+    );
+    if (urls.length === 0) return null;
+    return fromPages(urls, municipality ?? place.city);
+  };
+
   // A referenced site is already corroborated. Read the portal it links before the
   // model search, which is what runs out of time and hides a date the page printed.
   if (site.referenced && deps.portals) {
@@ -230,8 +308,10 @@ export async function lookupCityRegistration(
   const search = await deps.search(place, cycleLabel, now.toISOString().slice(0, 10));
   if (search.outcome === 'failed') return { status: 'retry', reason: search.reason };
   if (search.outcome === 'none') {
+    const watched = await readWatchedIfUnread(null);
+    if (watched) return watched;
     if (unfinished !== null) return { status: 'retry', reason: unfinished };
-    const readSomething = tried.length > 0;
+    const readSomething = tried.some((row) => row.outcome !== 'not_official_site');
     return {
       status: 'not_found',
       reason: notFoundReason({ readSomething, noYear, notYet, noOpening }),
@@ -269,6 +349,8 @@ export async function lookupCityRegistration(
     return on;
   });
   if (official.length === 0) {
+    const watched = await readWatchedIfUnread(search.municipality);
+    if (watched) return watched;
     if (unfinished !== null) return { status: 'retry', reason: unfinished };
     return {
       status: 'not_found',

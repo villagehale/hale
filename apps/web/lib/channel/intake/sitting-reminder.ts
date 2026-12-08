@@ -4,6 +4,7 @@ import { groupsFromFindBody } from '~/lib/channel/intake/activity-map';
 import { findRevokedChannelOwner } from '~/lib/channel/intake/channel-state';
 import { parseIntakePostal } from '~/lib/channel/intake/derive';
 import { type FriendVoiceComposer, speakFriend } from '~/lib/channel/intake/friend-voice';
+import { agesAreComplete } from '~/lib/channel/intake/onboarding-turn';
 import { isSenderHeld } from '~/lib/channel/intake/opt-out-hold';
 import {
   type FirstTouchPersisted,
@@ -456,6 +457,8 @@ async function firstTouchNudgeBody(
   composer: FriendVoiceComposer | undefined,
 ): Promise<string | null> {
   const session = await loadOpenSession(database, phoneE164);
+  // Null keeps the claim. A step the model already stored as answered is not asked again.
+  if (session && nudgeAlreadyAnswered(session, state)) return null;
   const language = session?.ladderLanguage ?? session?.firstTouch?.language ?? 'en';
   const cold = session?.firstTouch?.coldStart ?? null;
   // Null keeps the claim: there is no find to nudge about, or they already answered it.
@@ -472,28 +475,61 @@ async function firstTouchNudgeBody(
           .filter((line) => /^\d+\.\s+/.test(line))
           .map((line) => line.replace(/^\d+\.\s+/, ''))
       : [];
-  const spoken = await speakFriend(composer, {
-    step: mapOwed
-      ? 'find_show'
-      : state === 'awaiting_ages'
-        ? 'nudge_ages'
-        : state === 'awaiting_cold_start'
-          ? 'nudge_find'
-          : 'nudge_place',
-    language,
-    address: 'tu',
-    introduce: false,
-    parentWords: '',
-    recentTurns: [],
-    placeLabel: session?.firstTouch?.place?.city || session?.firstTouch?.place?.areaCoarse || null,
-    agesLabel: null,
-    ageMonths: [],
-    findLines,
-    ...(mapOwed && cold ? { findGroups: groupsFromFindBody(cold.findBody) } : {}),
-    listKind: mapOwed ? 'none' : findLines.length > 0 ? 'year' : 'none',
-    activity: cold?.activity ?? null,
-    day: cold?.day ?? null,
-    parentName: session?.firstTouch?.given?.parentName ?? null,
-  });
+  const spoken = await speakFriend(
+    composer,
+    {
+      step: mapOwed
+        ? 'find_show'
+        : state === 'awaiting_ages'
+          ? 'nudge_ages'
+          : state === 'awaiting_cold_start'
+            ? 'nudge_find'
+            : 'nudge_place',
+      language,
+      address: 'tu',
+      introduce: false,
+      parentWords: '',
+      recentTurns: [],
+      placeLabel:
+        session?.firstTouch?.place?.city || session?.firstTouch?.place?.areaCoarse || null,
+      agesLabel: null,
+      ageMonths: [],
+      findLines,
+      ...(mapOwed && cold ? { findGroups: groupsFromFindBody(cold.findBody) } : {}),
+      listKind: mapOwed ? 'none' : findLines.length > 0 ? 'year' : 'none',
+      activity: cold?.activity ?? null,
+      day: cold?.day ?? null,
+      parentName: session?.firstTouch?.given?.parentName ?? null,
+    },
+    {
+      pageTrace: {
+        sessionId: session?.id ?? null,
+        familyId: session?.familyId ?? null,
+        phoneE164,
+      },
+    },
+  );
   return spoken.body;
+}
+
+/**
+ * The morning nudge must not ask a step the model already stored as answered.
+ * An empty transcript, with nothing stored, still nudges. Old outbound text is not read.
+ */
+function nudgeAlreadyAnswered(session: IntakeSession, state: string): boolean {
+  const given = session.firstTouch?.given;
+  const children = session.collected.children;
+  if (state === 'awaiting_ages') {
+    return (
+      given?.expecting === true ||
+      Boolean(given?.dueDate) ||
+      given?.ageGiven === true ||
+      agesAreComplete(children) ||
+      children.some((child) => Boolean(child.dueDate))
+    );
+  }
+  if (state === 'awaiting_place') {
+    return given?.placeDeclined === true || session.firstTouch?.place != null;
+  }
+  return false;
 }
