@@ -16,7 +16,8 @@ import { TEXT_CHARS } from './tools';
  * A follow-up about something that already happened stays. An offer is past only when
  * every date it mentions is past: a booking date and "today" are both dates, and one
  * current day keeps the line. "this Sunday" is the next Sunday on or after the queue
- * day. A weekday written beside a calendar date names that date. What the parent asked
+ * day, and "this weekend" is that Saturday and Sunday. A line that already names a
+ * calendar date does not also take a weekday as a second day. What the parent asked
  * for is not dropped on that reading. It waits, and the text stays.
  */
 
@@ -233,12 +234,15 @@ function parseLine(line: BatchLine, now: Date, timeZone: string, today: string):
 function eventDays(text: string, queuedAt: string, now: Date, timeZone: string): string[] | null {
   const prose = stripUrls(text);
   const explicit = explicitDayKeys(prose, now, timeZone);
-  const relative = queuedAt ? relativeDayKeys(prose, queuedAt, timeZone) : [];
+  const relative = queuedAt ? relativeDayKeys(prose, queuedAt, timeZone, explicit.length > 0) : [];
   const days = [...new Set([...explicit, ...relative])];
   return days.length > 0 ? days : null;
 }
 
-/** Sunday = 0, matching `WEEKDAYS`. Full names only: a short token like "sat" is too easy to invent. */
+/**
+ * Sunday = 0, matching `WEEKDAYS`. Full names only: a short token like "sat" is too
+ * easy to invent. French names are the same days.
+ */
 const WEEKDAY_SUN0: Readonly<Record<string, number>> = {
   sunday: 0,
   monday: 1,
@@ -247,38 +251,50 @@ const WEEKDAY_SUN0: Readonly<Record<string, number>> = {
   thursday: 4,
   friday: 5,
   saturday: 6,
-};
-
-/** A short name can label a date ("Wed", "Dec 2 (Wed)") without being a day of its own. */
-const WEEKDAY_SHORT: Readonly<Record<string, number>> = {
-  sun: 0,
-  mon: 1,
-  tue: 2,
-  wed: 3,
-  thu: 4,
-  fri: 5,
-  sat: 6,
+  dimanche: 0,
+  lundi: 1,
+  mardi: 2,
+  mercredi: 3,
+  jeudi: 4,
+  vendredi: 5,
+  samedi: 6,
 };
 
 /**
  * Days the words name, measured from the queue day. "today" is that day. "this
- * Sunday" and a bare "Sunday" are the next Sunday on or after that day, so a
- * Saturday's "this Sunday" is tomorrow. "next" is seven days after that. A weekday
- * written beside a calendar date names that date and is not a second day.
+ * Sunday", a bare "Sunday", and "dimanche" are the next one on or after that day, so
+ * a Saturday's "this Sunday" is tomorrow. "weekend" is that Saturday and Sunday.
+ * "next" is seven days after that. Once the line names a calendar date, a weekday is
+ * a label for that date and is not another day.
  */
-function relativeDayKeys(text: string, queuedAt: string, timeZone: string): string[] {
+function relativeDayKeys(
+  text: string,
+  queuedAt: string,
+  timeZone: string,
+  dated: boolean,
+): string[] {
   const anchor = dayKeyOf(queuedAt, timeZone);
   const keys = new Set<string>();
   for (const shift of relativeShifts(text)) keys.add(addDaysToKey(anchor, shift));
+  if (dated) return [...keys];
   const words = foldedWords(text);
-  const labeled = weekdayLabelsOnDates(words);
   for (let i = 0; i < words.length; i++) {
-    const index = WEEKDAY_SUN0[words[i] ?? ''];
-    if (index === undefined || labeled.has(i)) continue;
-    const prev = words[i - 1] ?? '';
-    keys.add(weekdayAnchored(anchor, index, prev === 'next' ? 'next' : 'onOrAfter', timeZone));
+    const word = words[i] ?? '';
+    const which = laterWeek(words[i - 1] ?? '');
+    if (word === 'weekend') {
+      keys.add(weekdayAnchored(anchor, 6, which, timeZone));
+      keys.add(weekdayAnchored(anchor, 0, which, timeZone));
+      continue;
+    }
+    const index = WEEKDAY_SUN0[word];
+    if (index === undefined) continue;
+    keys.add(weekdayAnchored(anchor, index, which, timeZone));
   }
   return [...keys];
+}
+
+function laterWeek(prev: string): 'next' | 'onOrAfter' {
+  return prev === 'next' || prev === 'prochain' ? 'next' : 'onOrAfter';
 }
 
 function weekdayAnchored(
@@ -292,35 +308,6 @@ function weekdayAnchored(
   if (delta < 0) delta += 7;
   const onOrAfter = addDaysToKey(anchor, delta);
   return which === 'next' ? addDaysToKey(onOrAfter, 7) : onOrAfter;
-}
-
-/** Word indexes of a weekday that only names the calendar date beside it. */
-function weekdayLabelsOnDates(words: readonly string[]): Set<number> {
-  const labeled = new Set<number>();
-  for (const span of calendarWordSpans(words)) {
-    for (const index of [span.start - 1, span.end + 1]) {
-      const word = words[index] ?? '';
-      if (WEEKDAY_SUN0[word] !== undefined || WEEKDAY_SHORT[word] !== undefined) labeled.add(index);
-    }
-  }
-  return labeled;
-}
-
-function calendarWordSpans(words: readonly string[]): Array<{ start: number; end: number }> {
-  const names = monthNames();
-  const spans: Array<{ start: number; end: number }> = [];
-  for (let i = 0; i < words.length; i++) {
-    const word = words[i] ?? '';
-    const month = names.get(word.replace(/\.$/, ''));
-    if (month && dayNumberIn(words[i + 1] ?? '')) {
-      spans.push({ start: i, end: yearNumberIn(words[i + 2]) ? i + 2 : i + 1 });
-      continue;
-    }
-    if (dayNumberIn(word) && names.get((words[i + 1] ?? '').replace(/\.$/, ''))) {
-      spans.push({ start: i, end: yearNumberIn(words[i + 2]) ? i + 2 : i + 1 });
-    }
-  }
-  return spans;
 }
 
 function relativeShifts(text: string): number[] {
@@ -542,6 +529,17 @@ function explicitDayKeys(text: string, now: Date, timeZone: string): string[] {
   for (const match of folded.matchAll(/\b(\d{4})-(\d{2})-(\d{2})\b/g)) {
     const key = `${match[1]}-${match[2]}-${match[3]}`;
     if (realDay(key, timeZone)) found.push(key);
+  }
+  // Month then day, the same order as 12月2日: "12/2" and "12/2/2026".
+  for (const match of folded.matchAll(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\b/g)) {
+    const key = closestDay(
+      Number(match[1]),
+      Number(match[2]),
+      match[3] ? Number(match[3]) : null,
+      now,
+      timeZone,
+    );
+    if (key) found.push(key);
   }
   for (const match of folded.matchAll(/(\d{4})年\s*(\d{1,2})月(\d{1,2})日/g)) {
     const key = closestDay(Number(match[2]), Number(match[3]), Number(match[1]), now, timeZone);

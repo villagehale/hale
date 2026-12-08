@@ -327,11 +327,6 @@ describe('a current day named beside an older date, read on Tue Dec 8 at 10 AM T
       parentRequested: false,
       what: 'Following up on the Nov 28 newsletter: the snow day program is today at the rec centre.',
     },
-    {
-      id: 'saturday',
-      parentRequested: false,
-      what: 'Registration closed Dec 1, but drop-in spots are open this Saturday.',
-    },
   ] as const;
 
   it.each(examples)('keeps $id', ({ id, what, parentRequested }) => {
@@ -436,6 +431,66 @@ describe('a weekday that only names an explicit date', () => {
     });
     expect(shaped([item], review).drop).toEqual([{ id: 'dinner', reason: 'past_event' }]);
     expect(shaped([item], review).send).toEqual([]);
+  });
+
+  const queuedDec5 = '2026-12-05T15:00:00.000Z';
+
+  it.each([
+    ['Wednesday evening, Dec 2', 'Dinner on Wednesday evening, Dec 2 at 5.'],
+    ['Wednesday night Dec 2', 'Dinner Wednesday night Dec 2.'],
+    ['Dec 2, then Wednesday', 'Dinner on Dec 2 in the evening, Wednesday.'],
+    ['Wednesday 2026-12-02', 'Dinner on Wednesday 2026-12-02 at 5.'],
+    ['Wednesday 12月2日', 'Wednesday 12月2日 dinner.'],
+    ['Wednesday 12/2', 'Dinner on Wednesday 12/2 at 5.'],
+    ['2 décembre', 'Dîner mercredi 2 décembre.'],
+  ])('drops %s queued Saturday and read on Tuesday', (_label, what) => {
+    const item = line({ id: 'dinner', what, queuedAt: queuedDec5 });
+    expect(shaped([item], review).drop).toEqual([{ id: 'dinner', reason: 'past_event' }]);
+    expect(shaped([item], review).send).toEqual([]);
+  });
+
+  it('drops a weekday when the only other day is an older calendar date', () => {
+    const item = line({
+      id: 'saturday',
+      what: 'Registration closed Dec 1, but drop-in spots are open this Saturday.',
+      queuedAt: QUEUED_DEC8,
+    });
+    expect(shaped([item], review).drop).toEqual([{ id: 'saturday', reason: 'past_event' }]);
+    expect(shaped([item], review).send).toEqual([]);
+  });
+});
+
+describe('weekend and French weekdays, read from the queue day', () => {
+  it.each([
+    ['this weekend', 'Free skate this weekend'],
+    ['weekend', 'Free skate weekend'],
+  ])('drops %s queued Nov 14 and read on Dec 8', (_label, what) => {
+    const item = line({
+      id: 'skate',
+      what,
+      queuedAt: '2026-11-14T15:00:00.000Z',
+    });
+    expect(shaped([item], DEC8).drop).toEqual([{ id: 'skate', reason: 'past_event' }]);
+    expect(shaped([item], DEC8).send).toEqual([]);
+  });
+
+  it('drops a French weekday that has passed', () => {
+    const item = line({
+      id: 'croque',
+      what: 'Croque Matin est jeudi',
+      queuedAt: '2026-11-19T15:00:00Z',
+    });
+    expect(shaped([item], DEC8).drop).toEqual([{ id: 'croque', reason: 'past_event' }]);
+    expect(shaped([item], DEC8).send).toEqual([]);
+  });
+
+  it('keeps ce dimanche queued Tuesday, the next Sunday', () => {
+    const item = line({
+      id: 'skate',
+      what: 'Patinage en famille ce dimanche.',
+      queuedAt: QUEUED_DEC8,
+    });
+    expect(shaped([item], DEC8)).toEqual({ send: [item], drop: [], hold: [] });
   });
 });
 
