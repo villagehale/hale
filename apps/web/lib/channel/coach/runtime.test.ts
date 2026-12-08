@@ -20,7 +20,7 @@ import {
   ChannelTurnFailed,
   draftsFromFailure,
 } from '~/lib/channel/router/coach-runtime';
-import { runTurn } from '~/lib/channel/router/deadline';
+import { runTurn, turnDeadlineSignal } from '~/lib/channel/router/deadline';
 import { smsSegments } from '~/lib/channel/sms-segments';
 import { watchForOpeningTool } from '~/lib/channel/spots/tool';
 import type { TranscriptMessage } from '~/lib/coach/conversation';
@@ -149,6 +149,46 @@ describe('channelCoachRuntime', () => {
     const { reply } = await channelCoachRuntime(ports()).respond(turn(), []);
 
     expect(reply).toBe('Move swim to Tue 4:30? YES to confirm.');
+  });
+
+  it('a coach that answers before the cutover does not call the fast model', async () => {
+    const take = async (signal?: AbortSignal) => {
+      const calls: RunAgentArgs[] = [];
+      let fastBuilt = false;
+      const p = ports({
+        fastClient: () => {
+          fastBuilt = true;
+          return { messages: {} } as never;
+        },
+        runAgent: async (args) => {
+          calls.push(args);
+          return answering('Saturday swim is at 9.')(args);
+        },
+      });
+      const respond = () => channelCoachRuntime(p).respond(turn(), []);
+      const { reply } = signal ? await runTurn(signal, respond) : await respond();
+      return { reply, call: calls[0], calls: calls.length, fastBuilt };
+    };
+
+    const plain = await take();
+    const armed = await take(turnDeadlineSignal(5_000, 4_000));
+
+    expect(armed.reply).toBe(plain.reply);
+    expect(armed.reply).toBe('Saturday swim is at 9.');
+    expect(armed.calls).toBe(1);
+    expect(armed.fastBuilt).toBe(false);
+    expect(armed.call?.maxSteps).toBe(plain.call?.maxSteps);
+    expect(armed.call?.maxSteps).not.toBe(1);
+    expect(armed.call?.skill).toEqual(plain.call?.skill);
+    expect(armed.call?.systemExtras).toEqual(plain.call?.systemExtras);
+    expect(armed.call?.context).toEqual(plain.call?.context);
+    // Tool handlers are fresh closures each turn. The request is the same set of names.
+    expect((armed.call?.tools ?? []).map((tool) => tool.name)).toEqual(
+      (plain.call?.tools ?? []).map((tool) => tool.name),
+    );
+    expect(armed.call?.strictTools).toBe(plain.call?.strictTools);
+    expect(armed.call?.maxTokens).toBe(plain.call?.maxTokens);
+    expect(armed.call?.signal?.aborted).toBe(false);
   });
 
   it('passes the turn signal into the find-turn read', async () => {

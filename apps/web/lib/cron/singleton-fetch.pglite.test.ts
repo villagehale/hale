@@ -8,6 +8,7 @@ import {
   CHANNEL_MESSAGE_RECEIVED_POLICY,
   CHANNEL_MESSAGE_RECEIVED_QUEUE,
   CHANNEL_MESSAGE_RECEIVED_RETRY,
+  TURN_CUTOVER_RETRY,
   TURN_DEADLINE_MS,
 } from '~/lib/channel/config';
 import { channelSmsNoteKey } from '~/lib/coach/note-key';
@@ -431,6 +432,60 @@ describe('the per-drain expiry sweep', () => {
       { state: 'created', retry_count: 0 },
       { state: 'completed', retry_count: 0 },
     ]);
+  });
+
+  it('a turn_timeout deferral retries on the short backoff and stops at the cap', async () => {
+    const [parent] = PARENTS as [string];
+    const id = await sendTurn(parent);
+    const channelMessage = vi.fn(async () => {
+      const deferred = new Error('channel router: turn deferred (turn_timeout)');
+      deferred.name = 'TurnDeferred';
+      (deferred as Error & { reason: string }).reason = 'turn_timeout';
+      throw deferred;
+    });
+    const waits: number[] = [];
+    await makeDue();
+    let state = '';
+    for (let attempt = 0; attempt < 6; attempt++) {
+      await drainHotQueues(drainDeps(channelMessage), { queues: [QUEUE] });
+      const res = await db.client.query<{
+        state: string;
+        retry_limit: number;
+        retry_delay: string;
+        retry_backoff: boolean;
+        wait_s: number | null;
+      }>(
+        `select state::text as state,
+                retry_limit,
+                retry_delay::text as retry_delay,
+                retry_backoff,
+                extract(epoch from (start_after - now()))::float as wait_s
+         from pgboss.job where id = $1`,
+        [id],
+      );
+      const row = res.rows[0];
+      if (!row) throw new Error('deadline job missing');
+      state = row.state;
+      if (state !== 'retry') break;
+      expect(row.retry_limit).toBe(TURN_CUTOVER_RETRY.retryLimit);
+      expect(Number(row.retry_delay)).toBe(TURN_CUTOVER_RETRY.retryDelay);
+      expect(row.retry_backoff).toBe(true);
+      waits.push(row.wait_s ?? Number.NaN);
+      await makeDue();
+    }
+    expect(state).toBe('failed');
+    expect(channelMessage).toHaveBeenCalledTimes(TURN_CUTOVER_RETRY.retryLimit + 1);
+    expect(waits).toHaveLength(TURN_CUTOVER_RETRY.retryLimit);
+    const delay = TURN_CUTOVER_RETRY.retryDelay;
+    waits.forEach((wait, n) => {
+      expect(wait).toBeGreaterThanOrEqual(delay * 2 ** n - 1);
+      expect(wait).toBeLessThan(delay * 2 ** (n + 1) + 1);
+    });
+    const dead = await db.client.query<{ n: number }>(
+      'select count(*)::int as n from pgboss.job where name = $1',
+      [CHANNEL_MESSAGE_RECEIVED_DLQ],
+    );
+    expect(dead.rows[0]?.n).toBe(1);
   });
 });
 

@@ -1,0 +1,70 @@
+import { type AgentClient, createRoutedClient } from '@hale/agent';
+import type { TurnOfferLedger } from '~/lib/channel/coach/tools';
+import { TURN_FAST_REPLY_ATTEMPT_MS } from '~/lib/channel/config';
+
+/** Gemini Flash. The same id the Gemini client defaults to. */
+export const FAST_REPLY_MODEL = 'gemini-3.8-flash';
+
+/** Bedrock Haiku. The answer lane, and the failover when Flash does not answer. */
+export const FAST_REPLY_FALLBACK_MODEL = 'claude-haiku-5-5';
+
+/**
+ * What this turn has already found, as facts the fast reply can hand over. No sentence:
+ * the reply is still the composed coach skill (rule #2). Absent when the turn has
+ * found nothing, and the skill's own question is what moves it forward.
+ */
+export interface FoundThisTurn {
+  title: string;
+  venue: string | null;
+  url: string | null;
+}
+
+export function foundThisTurn(ledger: TurnOfferLedger): FoundThisTurn[] | undefined {
+  const offers = ledger.read().map((offer) => ({
+    title: offer.title,
+    venue: offer.venue,
+    url: offer.url ?? null,
+  }));
+  const links = ledger.findLinks().map((link) => ({
+    title: link.title,
+    venue: null as string | null,
+    url: link.url,
+  }));
+  const rows = [...offers, ...links];
+  return rows.length > 0 ? rows : undefined;
+}
+
+/** The route this client pins, closed over the caller's env so a process-wide
+ * `MODEL_ROUTE_PARENT_REPLY` cannot point the fast reply somewhere else. */
+export function fastReplyRouteEnv(
+  base: Record<string, string | undefined> = process.env,
+): Record<string, string | undefined> {
+  return {
+    ...base,
+    MODEL_ROUTE_PARENT_REPLY: `gemini:${FAST_REPLY_MODEL}`,
+    MODEL_FALLBACK_PARENT_REPLY: `bedrock:${FAST_REPLY_FALLBACK_MODEL}`,
+  };
+}
+
+/**
+ * Gemini Flash, failing over to Bedrock Haiku through the model router.
+ *
+ * The attempt timeout is what makes the failover happen: a turn abort is not a
+ * failover error, and the Gemini client's own default would spend the rest of the
+ * 90s on the first provider. Each attempt is short enough that both fit in the
+ * fast-reply budget. `maxRetries` 1 is the other provider, not a second wait on
+ * the first (the router zeroes the primary's retries when a fallback exists).
+ */
+export function createFastReplyClient(options?: {
+  fetch?: typeof fetch;
+  env?: Record<string, string | undefined>;
+  timeout?: number;
+}): AgentClient {
+  return createRoutedClient({
+    taskClass: 'parent_reply',
+    timeout: options?.timeout ?? TURN_FAST_REPLY_ATTEMPT_MS,
+    maxRetries: 1,
+    ...(options?.fetch ? { fetch: options.fetch } : {}),
+    env: fastReplyRouteEnv(options?.env),
+  });
+}
