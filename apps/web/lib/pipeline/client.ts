@@ -159,23 +159,34 @@ export function modelConfigured(taskClass: ModelTaskClass = 'parent_reply'): boo
 
 export function budgetedAnthropic(
   budget: AnthropicBudget,
-  trace: { stage?: HaleStage; taskClass?: ModelTaskClass } = {},
+  trace: {
+    stage?: HaleStage;
+    taskClass?: ModelTaskClass;
+    /**
+     * Route env for this client. Absent reads `process.env`, as before. A caller
+     * that must pin its route (the fast reply) passes its own env so a process-wide
+     * `MODEL_ROUTE_*` cannot move it, and the key check reads that same env.
+     */
+    env?: Record<string, string | undefined>;
+  } = {},
 ): Anthropic {
   const taskClass = trace.taskClass ?? taskClassForStage(trace.stage);
+  const env = trace.env ?? process.env;
   if (
-    resolveTaskRoute(taskClass, process.env, 'runtime').provider === 'anthropic' &&
-    !process.env.ANTHROPIC_API_KEY
+    resolveTaskRoute(taskClass, env, 'runtime').provider === 'anthropic' &&
+    !env.ANTHROPIC_API_KEY
   ) {
     throw new Error('ANTHROPIC_API_KEY is not set');
   }
   return traceAnthropic(
     createRoutedClient({
       taskClass,
-      apiKey: process.env.ANTHROPIC_API_KEY,
+      apiKey: env.ANTHROPIC_API_KEY,
       timeout: budget.timeout,
       maxRetries: budget.maxRetries,
       fetch: budget.fetch,
       scope: 'runtime',
+      ...(trace.env ? { env: trace.env } : {}),
     }) as Anthropic,
     { stage: trace.stage },
   );
