@@ -27,6 +27,7 @@ import {
   windowsFromReading,
 } from '~/lib/registration/live-window';
 import { intakeLiveRegCityEnabled } from './first-touch-place';
+import { registrationDateDenied } from './registration-denial';
 
 /**
  * VIL-943 · a registration-date question during intake is answered from the same
@@ -90,13 +91,10 @@ export function intakeAsksLiveOpeningFor(parentWords: string, city: string): boo
   );
 }
 
-const REGISTRATION_UNPOSTED =
-  /\b(?:has(?:n't| not) been posted|not been posted|has(?:n't| not) been announced|can(?:not|'t) tell you|not something I can tell)\b/i;
-
-/** A line the model wrote that does not claim the date is unposted. */
+/** A line the model wrote that does not claim there is no date. */
 function registrationLineUsable(body: string): boolean {
   const text = body.trim();
-  return text.length > 0 && !REGISTRATION_UNPOSTED.test(text);
+  return text.length > 0 && !registrationDateDenied(text);
 }
 
 /**
@@ -171,21 +169,31 @@ async function speakOpening(
   sentence: string,
   language: ReplyLanguage | null,
   verbatim: string[],
+  /** The sentence states a date. A reply that says there is none is tried once more. */
+  keepsDate: boolean,
 ): Promise<string | null> {
-  const body = await speak({
-    purpose: 'rec_morning',
-    language,
-    facts: { answer: sentence, parentWords },
-    verbatim,
-  });
-  if (!body) {
-    console.error(
-      { outcome: 'registration_unwritten' },
-      'intake registration: no model-written reply from the live page',
+  const attempts = keepsDate ? 2 : 1;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const body = await speak({
+      purpose: 'rec_morning',
+      language,
+      facts: { answer: sentence, parentWords },
+      verbatim,
+    });
+    if (!body) {
+      console.error(
+        { outcome: 'registration_unwritten' },
+        'intake registration: no model-written reply from the live page',
+      );
+      return null;
+    }
+    if (!keepsDate || !registrationDateDenied(body)) return body;
+    console.info(
+      { outcome: 'registration_reply_denied_date' },
+      'intake registration: the reply denied a date the page printed',
     );
-    return null;
   }
-  return body;
+  return null;
 }
 
 /**
@@ -215,7 +223,13 @@ export async function readIntakeLiveRegistration(
     return { status: 'silent' };
   }
   const resolved = await placeForAsk(input.postal, input.city ?? null);
-  if (resolved.kind === 'skip') return { status: 'not_this' };
+  if (resolved.kind === 'skip') {
+    console.info(
+      { outcome: 'registration_skipped' },
+      'intake registration: the live read was skipped',
+    );
+    return { status: 'not_this' };
+  }
   if (resolved.kind === 'ask') {
     return speakRegistrationGap(
       { purpose: 'registration_place', need: resolved.need, city: resolved.city },
@@ -285,17 +299,30 @@ export async function readIntakeLiveRegistration(
         );
       }
     }
-    const body = await speakOpening(input.parentWords, sentence, input.language, [
-      stored.reading.sourceUrl,
-    ]);
+    console.info(
+      { outcome: 'registration_page_read', district: place.district },
+      'intake registration: the page was read',
+    );
+    const body = await speakOpening(
+      input.parentWords,
+      sentence,
+      input.language,
+      [stored.reading.sourceUrl],
+      true,
+    );
     return body === null ? unreadGap(place.city, input.language) : { status: 'answered', body };
   }
   if (stored?.status === 'not_found') {
+    console.info(
+      { outcome: 'registration_page_no_date', reason: stored.reason },
+      'intake registration: the page states no opening date',
+    );
     const body = await speakOpening(
       input.parentWords,
       livePageStatesNoDate(place.city, cycle),
       input.language,
       [],
+      false,
     );
     return body === null ? unreadGap(place.city, input.language) : { status: 'answered', body };
   }

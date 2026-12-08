@@ -24,6 +24,7 @@ import {
 } from './page';
 import { type RegistrationPdfRead, registrationPdfText } from './pdf';
 import { isPortalLoginScheduleUrl, readPortalLoginSchedule } from './portal-schedule';
+import { readPrintedRegistrationRows } from './printed-rows';
 import {
   type CycleIdentity,
   type ExtractedWindow,
@@ -186,6 +187,20 @@ export function createRegistrationReader(
     // A page with no words on it (a bot challenge served as a 200) says nothing, and a
     // model asked about it answers "not published": it is unreadable, and never asked.
     if (!/\p{L}/u.test(pageText)) return unreadable('empty_page');
+
+    // The own-city lane only. A printed table (Toronto's district rows) is the page's
+    // own dates. The model is not asked to restate them, and a catalog read with no
+    // season window never takes this path.
+    const season = options.yearFromWeekday?.(now);
+    if (season) {
+      const printed = readPrintedRegistrationRows(pageText, {
+        sourceUrl: source.sourceUrl,
+        checkedAt: now,
+        cycleLabel: target.cycleLabel,
+        season,
+      });
+      if (printed) return printed;
+    }
 
     let extracted: ExtractedWindow;
     try {

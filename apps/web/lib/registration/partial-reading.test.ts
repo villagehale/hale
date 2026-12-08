@@ -145,7 +145,7 @@ describe('a yearless date pinned by the weekday the page prints (own-city lane o
     expect(reading).toMatchObject({ status: 'unverified', reason: 'incomplete_date' });
   });
 
-  it('infers nothing when neither this year nor next fits the weekday', () => {
+  it('infers nothing when no year in the season window fits the weekday', () => {
     const page = `${PAGE} Friday, December 9, 7 a.m.`;
     expect(toronto('Friday, December 9, 7 a.m.', page)).toMatchObject({
       status: 'unverified',
@@ -153,7 +153,7 @@ describe('a yearless date pinned by the weekday the page prints (own-city lane o
     });
   });
 
-  it('infers nothing for a date already past, or outside the season being read', () => {
+  it('keeps a morning that has already opened, and still refuses one outside the season', () => {
     const late = normalizeExtractedRegistration(
       extracted({
         evidence: ROW,
@@ -165,7 +165,10 @@ describe('a yearless date pinned by the weekday the page prints (own-city lane o
       { ...source, checkedAt: new Date('2026-12-10T12:00:00Z') },
       WINTER_2027,
     );
-    expect(late).toMatchObject({ status: 'unverified', reason: 'incomplete_date' });
+    expect(late).toMatchObject({
+      status: 'verified',
+      dates: [{ date: '2026-12-09', time: '07:00', yearFrom: 'printed_weekday' }],
+    });
     const offSeason = normalizeExtractedRegistration(
       extracted({
         evidence: ROW,
@@ -181,8 +184,8 @@ describe('a yearless date pinned by the weekday the page prints (own-city lane o
   });
 
   it('infers nothing for a date that does not fall in the months this season registers in', () => {
-    // Each fits exactly one of this year and next by its weekday, and each is ahead, but
-    // none is a Winter 2027 registration date: next winter's, a spring and a summer date.
+    // Each fits a weekday in some year, and none falls in Winter 2027's registration
+    // days: next winter's December, a spring date, and a summer date.
     const page = `${PAGE} Thursday, December 9, 7 a.m. Wednesday, June 9, 7 a.m. Wednesday, August 11.`;
     for (const quote of [
       'Thursday, December 9, 7 a.m.',

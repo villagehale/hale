@@ -135,6 +135,38 @@ describe('friend voice brief', () => {
     );
     expect(refused.ok).toBe(false);
     if (!refused.ok) expect(refused.kinds).toContain('registration_unposted');
+
+    const preview =
+      "I checked the official page for Toronto Winter 2027, and it doesn't state an opening date yet. Want me to connect your calendar?";
+    const denied = judgeFriendReply(
+      preview,
+      blank({
+        step: 'email',
+        parentWords: 'when does registration open for the city swim lessons?',
+        registrationOpening: opening,
+      }),
+    );
+    expect(denied.ok).toBe(false);
+    if (!denied.ok) expect(denied.kinds).toContain('registration_unposted');
+
+    const listedTime = judgeFriendReply(
+      "The page doesn't list a time. Want me to connect your calendar?",
+      blank({
+        step: 'email',
+        parentWords: 'when does registration open for the city swim lessons?',
+        registrationOpening: opening,
+      }),
+    );
+    if (!listedTime.ok) expect(listedTime.kinds ?? []).not.toContain('registration_unposted');
+
+    const dark = judgeFriendReply(
+      preview,
+      blank({
+        step: 'email',
+        parentWords: 'when does registration open for the city swim lessons?',
+      }),
+    );
+    if (!dark.ok) expect(dark.kinds ?? []).not.toContain('registration_unposted');
   });
 
   it('appends the household-group skill only when the fact rides; other turns keep their bytes (VIL-566)', async () => {

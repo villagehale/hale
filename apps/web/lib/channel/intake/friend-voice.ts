@@ -57,6 +57,11 @@ import {
   onboardingOrder,
 } from './onboarding-turn';
 import { firstTextCityAgesForInbound } from './plan-v2-turn';
+import {
+  openingStatesDate,
+  registrationDateDenied,
+  registrationUnposted,
+} from './registration-denial';
 import { intakeStatedPlaceEnabled } from './stated-place';
 import { googleDeclineKeptEnabled, threadOnboardingV2Enabled } from './thread-onboarding-v2';
 import { WALK_HAND_OFFS } from './walk-hand-off';
@@ -1143,10 +1148,6 @@ const COMPLIANCE =
 /** Adding to the calendar is a reminder. These words claim a registration Hale did not make. */
 const REGISTRATION_CLAIM =
   /\b(booked|enrolled|signed[- ]up|signed (?:you|them|her|him|\w+) up|registered|registration (?:is )?done|inscrit[es]?\b|réservé)\b/i;
-
-/** VIL-943. Once the page was read, the friend reply must not take the date back. */
-const REGISTRATION_UNPOSTED =
-  /\b(?:has(?:n't| not) been posted|not been posted|has(?:n't| not) been announced|can(?:not|'t) tell you|not something I can tell)\b/i;
 
 const ACTIVITY_WORD =
   /\b(swims?|swimming|soccer|gym|gymnastics|librar(?:y|ies)|zoo|museum|hockey|dance|ballet|music|storytime|story time|camps?|daycare|earlyon|farm|natation|scouts?|beavers)\b/gi;
@@ -2472,13 +2473,20 @@ export function judgeFriendReply(
 ): { ok: true } | FriendJudgeRefusal {
   const trimmed = body.trim();
   if (trimmed.length === 0) return { ok: false, reason: 'empty' };
-  if (input.registrationOpening && REGISTRATION_UNPOSTED.test(trimmed)) {
-    return {
-      ok: false,
-      reason: 'invented',
-      detail: 'registration_unposted',
-      kinds: ['registration_unposted'],
-    };
+  // VIL-943. Once a date was handed, any wording that says there is none is refused.
+  // An opening that states no date keeps the original two shapes only.
+  if (input.registrationOpening) {
+    const denies = openingStatesDate(input.registrationOpening)
+      ? registrationDateDenied(trimmed)
+      : registrationUnposted(trimmed);
+    if (denies) {
+      return {
+        ok: false,
+        reason: 'invented',
+        detail: 'registration_unposted',
+        kinds: ['registration_unposted'],
+      };
+    }
   }
   const needed = ZERO_QUESTION_STEPS.has(input.step) ? 0 : 1;
   const groupLines = (input.findGroups ?? []).flatMap((group) => group.lines);
