@@ -3,12 +3,19 @@ import type { Database } from '@hale/db';
 import { z } from 'zod';
 import type { ActivityQuery } from '~/lib/channel/activity/deidentify';
 import {
+  type ActivityFindOptions,
   type ActivityFinder,
   type ActivityPick,
+  type ActivitySearchObservation,
   createActivityFinder,
 } from '~/lib/channel/activity/lane';
 import { readFamilyToday } from '~/lib/channel/activity/reader';
 import { linkRef } from '~/lib/channel/coach/activity-links';
+import {
+  type SearchVillageMeasure,
+  coachFindRouteLabel,
+  recordCoachFindSearchTiming,
+} from '~/lib/channel/coach/find-search-timing';
 import { topUpShortRadar } from '~/lib/channel/coach/radar-top-up';
 import type { NamedAreaReader } from '~/lib/channel/named-area';
 import { activityClient } from '~/lib/pipeline/client';
@@ -185,6 +192,11 @@ export function searchVillageTool(
   onOffered?: (offers: readonly OfferedCandidate[]) => void,
   finder?: ActivityFinder,
   areaReader?: NamedAreaReader,
+  /**
+   * `coach_find_search_timing`. Optional so existing callers stay the same.
+   * The record is fire-and-forget and is not part of the model's return.
+   */
+  measure?: SearchVillageMeasure,
 ): RegisteredTool {
   return defineTool({
     name: 'search_village',
@@ -207,110 +219,175 @@ export function searchVillageTool(
     monetary: false,
     touchesChildContent: false,
     handler: async (input, ctx) => {
-      const now = new Date();
-      // The finder `findFamilyActivities` calls is the radar read. The same finder
-      // is the one live search VIL-522 may spend afterwards, and only then — a
-      // short radar tops up once, a radar that already has two suitable finds
-      // does not search again. Intake and the nudge keep the single read.
-      const resolved = finder ?? createActivityFinder(activityClient);
-      let searched: ActivityQuery | null = null;
-      const radarRead: ActivityFinder = {
-        async find(query, options) {
-          searched = query;
-          return resolved.find(query, options);
-        },
+      const clock = measure?.now ?? Date.now;
+      const callStarted = clock();
+      const handedStart = measure?.searchStartedAt;
+      let searchStartedAt = typeof handedStart === 'number' ? handedStart : null;
+      let searchRan = false;
+      let offeredAt: number | null = null;
+      const observation: ActivitySearchObservation = {
+        searchWallFired: false,
+        model: null,
+        provider: null,
       };
-      const found = await findFamilyActivities(database, ctx.familyId, {
-        subject: input.query,
-        window: input.window,
-        date: input.date,
-        area: input.area,
-        areaReader,
-        finder: radarRead,
-        now,
-        today: await readFamilyToday(database, ctx.familyId, now),
+      const watch = (options?: ActivityFindOptions): ActivityFindOptions => ({
+        ...options,
+        observe: (next) => {
+          try {
+            if (next.searchWallFired) observation.searchWallFired = true;
+            if (!observation.model && next.model) {
+              observation.model = next.model;
+              observation.provider = next.provider;
+            }
+            options?.observe?.(next);
+          } catch (err) {
+            console.warn(
+              { err: err instanceof Error ? err.name : 'unknown' },
+              'coach find: search observation failed',
+            );
+          }
+        },
       });
-      const query = searched;
-      const needPage = signupOfferToolEnabled(ctx.familyId);
-      const picks =
-        found.reason === null && query
-          ? (
-              await topUpShortRadar({
-                radar: found.picks,
-                needPage,
-                liveSearch: async () => {
-                  const extra = await resolved.find(liveTopUpQuery(query, found.picks, needPage), {
-                    reads: 'parallel',
-                  });
-                  if (!extra.found) {
-                    console.info(
-                      { reason: extra.reason },
-                      'coach find: live top-up came back empty',
+      try {
+        const now = new Date();
+        // The finder `findFamilyActivities` calls is the radar read. The same finder
+        // is the one live search VIL-522 may spend afterwards, and only then — a
+        // short radar tops up once, a radar that already has two suitable finds
+        // does not search again. Intake and the nudge keep the single read.
+        const resolved = finder ?? createActivityFinder(activityClient);
+        let searched: ActivityQuery | null = null;
+        const radarRead: ActivityFinder = {
+          async find(query, options) {
+            searched = query;
+            searchRan = true;
+            if (searchStartedAt === null) searchStartedAt = clock();
+            return resolved.find(query, watch(options));
+          },
+        };
+        const found = await findFamilyActivities(database, ctx.familyId, {
+          subject: input.query,
+          window: input.window,
+          date: input.date,
+          area: input.area,
+          areaReader,
+          finder: radarRead,
+          now,
+          today: await readFamilyToday(database, ctx.familyId, now),
+        });
+        const query = searched;
+        const needPage = signupOfferToolEnabled(ctx.familyId);
+        const picks =
+          found.reason === null && query
+            ? (
+                await topUpShortRadar({
+                  radar: found.picks,
+                  needPage,
+                  liveSearch: async () => {
+                    const extra = await resolved.find(
+                      liveTopUpQuery(query, found.picks, needPage),
+                      watch({ reads: 'parallel' }),
                     );
-                    return [];
-                  }
-                  return extra.picks;
-                },
-              })
-            ).picks
-          : found.picks;
-      const offerable: OfferableEntry[] = picks.map((pick) => ({
-        pick,
-        candidate: {
-          title: pick.name,
-          kind: 'activity',
-          summary: [pick.ageFit, pick.when, pick.price].filter(Boolean).join(' — '),
-          venue: pick.sourceName,
-          when: pick.when ?? 'Current time could not be verified',
-          // A ref, not the page: the reply cites it and code attaches the URL.
-          ...(pick.sourceUrl ? { ref: linkRef(pick.sourceUrl) } : {}),
-        },
-        offer: {
-          title: pick.name,
-          venue: pick.sourceName,
-          candidateId: '',
-          placeId: pick.placeId ?? null,
-          civicVenueId: pick.civicVenueId ?? null,
-        },
-      }));
+                    if (!extra.found) {
+                      console.info(
+                        { reason: extra.reason },
+                        'coach find: live top-up came back empty',
+                      );
+                      return [];
+                    }
+                    return extra.picks;
+                  },
+                })
+              ).picks
+            : found.picks;
+        const offerable: OfferableEntry[] = picks.map((pick) => ({
+          pick,
+          candidate: {
+            title: pick.name,
+            kind: 'activity',
+            summary: [pick.ageFit, pick.when, pick.price].filter(Boolean).join(' — '),
+            venue: pick.sourceName,
+            when: pick.when ?? 'Current time could not be verified',
+            // A ref, not the page: the reply cites it and code attaches the URL.
+            ...(pick.sourceUrl ? { ref: linkRef(pick.sourceUrl) } : {}),
+          },
+          offer: {
+            title: pick.name,
+            venue: pick.sourceName,
+            candidateId: '',
+            placeId: pick.placeId ?? null,
+            civicVenueId: pick.civicVenueId ?? null,
+          },
+        }));
 
-      const offerableNow = await withoutPooledNegatives(database, ctx.familyId, offerable);
-      // VIL-366 · this household's own verdicts, after the pooled #677 drop. A
-      // worth_it floats; a not_worth_it is dropped when anything else remains.
-      // Neither step returns a sentence.
-      const householdBias = await readHouseholdFindBias(database, ctx.familyId);
-      const ordered = biasFindOrder(
-        offerableNow,
-        (entry) => (entry.offer ? offeredSubject(entry.offer) : null),
-        householdBias,
-      );
-      const candidates = ordered.map((entry) => entry.candidate);
-      const receipts = await recordActivityOffers(
-        database,
-        ctx.familyId,
-        ordered.map((entry) => entry.pick),
-        now,
-      );
-      const offered = receipts.map((row) => ({
-        title: row.title,
-        venue: row.venueName ?? '',
-        candidateId: row.id,
-        placeId: row.placeId,
-        civicVenueId: row.civicVenueId,
-        url: row.sourceUrl ?? undefined,
-      }));
-      // EXACTLY the rows that went out as `candidates` — never the in-verification
-      // count and never a teen-attributed row, which has no venue and no date and must
-      // not be nameable at all (rule #1).
-      onOffered?.(offered);
+        const offerableNow = await withoutPooledNegatives(database, ctx.familyId, offerable);
+        // VIL-366 · this household's own verdicts, after the pooled #677 drop. A
+        // worth_it floats; a not_worth_it is dropped when anything else remains.
+        // Neither step returns a sentence.
+        const householdBias = await readHouseholdFindBias(database, ctx.familyId);
+        const ordered = biasFindOrder(
+          offerableNow,
+          (entry) => (entry.offer ? offeredSubject(entry.offer) : null),
+          householdBias,
+        );
+        const candidates = ordered.map((entry) => entry.candidate);
+        const receipts = await recordActivityOffers(
+          database,
+          ctx.familyId,
+          ordered.map((entry) => entry.pick),
+          now,
+        );
+        if (receipts.length > 0) offeredAt = clock();
+        const offered = receipts.map((row) => ({
+          title: row.title,
+          venue: row.venueName ?? '',
+          candidateId: row.id,
+          placeId: row.placeId,
+          civicVenueId: row.civicVenueId,
+          url: row.sourceUrl ?? undefined,
+        }));
+        // EXACTLY the rows that went out as `candidates` — never the in-verification
+        // count and never a teen-attributed row, which has no venue and no date and must
+        // not be nameable at all (rule #1).
+        onOffered?.(offered);
 
-      return {
-        candidates,
-        inVerification: 0,
-        standingOption: null,
-        liveRead: found.reason ?? 'verified',
-        ...(found.place ? { place: found.place } : {}),
-      };
+        return {
+          candidates,
+          inVerification: 0,
+          standingOption: null,
+          liveRead: found.reason ?? 'verified',
+          ...(found.place ? { place: found.place } : {}),
+        };
+      } finally {
+        // `coach_find_search_timing`. Not awaited. A sink failure stays here.
+        if (searchRan && searchStartedAt !== null) {
+          const started = searchStartedAt;
+          const finished = clock();
+          try {
+            const route = observation.model
+              ? { model: observation.model, provider: observation.provider ?? 'unknown' }
+              : coachFindRouteLabel();
+            (measure?.record ?? recordCoachFindSearchTiming)({
+              familyId: ctx.familyId,
+              turnId: measure?.turnId,
+              searchVillageMs: elapsed(callStarted, finished),
+              toOfferMs: offeredAt === null ? null : elapsed(started, offeredAt),
+              earlySearchUsed: typeof handedStart === 'number' && handedStart < callStarted,
+              searchWallFired: observation.searchWallFired,
+              model: route.model,
+              provider: route.provider,
+            });
+          } catch (err) {
+            console.warn(
+              { err: err instanceof Error ? err.name : 'unknown' },
+              'analytics: coach_find_search_timing failed',
+            );
+          }
+        }
+      }
     },
   });
+}
+
+function elapsed(from: number, to: number): number {
+  return Math.max(0, to - from);
 }

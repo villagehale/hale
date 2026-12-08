@@ -2020,7 +2020,9 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
         // The turn's offer ledger, written by the search verb and read by the add verb:
         // a placement should carry what placed it, and the process already holds the row.
         // Never shown to the model, which is the whole point.
-        villageTool: searchVillageTool(database, offered.record),
+        villageTool: searchVillageTool(database, offered.record, undefined, undefined, {
+          turnId: turn.inboundChannelMessageId,
+        }),
         recordActivityLinks: offered.recordLinks,
         recordReadingLinks: offered.recordReadingLinks,
         offeredThisTurn: offered.read,

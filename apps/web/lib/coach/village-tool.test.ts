@@ -5,6 +5,10 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { z } from 'zod';
 import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
 import { linkRef } from '~/lib/channel/coach/activity-links';
+import type {
+  CoachFindSearchTiming,
+  SearchVillageMeasure,
+} from '~/lib/channel/coach/find-search-timing';
 import type { NamedAreaReader } from '~/lib/channel/named-area';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
 import { searchVillageTool } from './tools';
@@ -45,9 +49,10 @@ async function search(
   recorder?: (rows: readonly unknown[]) => void,
   input: unknown = {},
   areaReader?: NamedAreaReader,
+  measure?: SearchVillageMeasure,
 ) {
   return invokeTool(
-    searchVillageTool(db.database, recorder, finder, areaReader),
+    searchVillageTool(db.database, recorder, finder, areaReader, measure ?? { record: () => {} }),
     input,
     { familyId, actor: 'test' },
     { writeAudit: async () => {} },
@@ -299,5 +304,162 @@ describe('VIL-522 search_village tops up a short radar', () => {
     expect(find).toHaveBeenCalledTimes(1);
     expect(result.candidates).toEqual([]);
     expect(result.liveRead).toBe('ground_failed');
+  });
+});
+
+describe('coach_find_search_timing on search_village', () => {
+  const second: ActivityPick = {
+    ...pick,
+    name: 'Harvest fair',
+    sourceName: 'Fairgrounds',
+    sourceUrl: 'https://fair.example/harvest',
+  };
+  const turnId = '22222222-2222-4222-8222-222222222222';
+
+  function measured(record: (timing: CoachFindSearchTiming) => void, extra?: SearchVillageMeasure) {
+    let t = 5_000;
+    return {
+      now: () => t,
+      advance: (ms: number) => {
+        t = ms;
+      },
+      measure: { turnId, now: () => t, record, ...extra } satisfies SearchVillageMeasure,
+    };
+  }
+
+  it('records one event from search start through the activity.offered write', async () => {
+    const familyId = await household();
+    const recorded: CoachFindSearchTiming[] = [];
+    const clock = measured((timing) => {
+      recorded.push(timing);
+    });
+    const find = vi.fn<ActivityFinder['find']>(async (_query, options) => {
+      options?.observe?.({
+        searchWallFired: true,
+        model: 'gemini-3.5-flash',
+        provider: 'gemini',
+      });
+      clock.advance(8_000);
+      return { found: true, picks: [pick, second] };
+    });
+
+    const result = await search(familyId, { find }, undefined, {}, undefined, clock.measure);
+
+    expect(find).toHaveBeenCalledTimes(1);
+    expect(result.candidates.map((row) => row.title)).toEqual(['Current swim', 'Harvest fair']);
+    expect(result).not.toHaveProperty('search_village_ms');
+    expect(recorded).toEqual([
+      {
+        familyId,
+        turnId,
+        searchVillageMs: 3_000,
+        toOfferMs: 3_000,
+        earlySearchUsed: false,
+        searchWallFired: true,
+        model: 'gemini-3.5-flash',
+        provider: 'gemini',
+      },
+    ]);
+  });
+
+  it('counts a search that was already running before the tool', async () => {
+    const familyId = await household();
+    const recorded: CoachFindSearchTiming[] = [];
+    const clock = measured((timing) => recorded.push(timing), { searchStartedAt: 1_000 });
+    const find = vi.fn<ActivityFinder['find']>(async () => {
+      clock.advance(8_000);
+      return { found: true, picks: [pick, second] };
+    });
+
+    await search(familyId, { find }, undefined, {}, undefined, clock.measure);
+
+    expect(recorded[0]).toMatchObject({
+      searchVillageMs: 3_000,
+      toOfferMs: 7_000,
+      earlySearchUsed: true,
+      searchWallFired: false,
+    });
+  });
+
+  it('still records when the search offers nothing', async () => {
+    const familyId = await household();
+    const recorded: CoachFindSearchTiming[] = [];
+    const clock = measured((timing) => recorded.push(timing));
+    const find = vi.fn<ActivityFinder['find']>(async () => {
+      clock.advance(9_000);
+      return { found: false, reason: 'ground_failed' };
+    });
+
+    const result = await search(familyId, { find }, undefined, {}, undefined, clock.measure);
+
+    expect(result.candidates).toEqual([]);
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]?.toOfferMs).toBeNull();
+    expect(recorded[0]?.searchVillageMs).toBe(4_000);
+  });
+
+  it('emits one timing when the radar tops up', async () => {
+    const familyId = await household();
+    const recorded: CoachFindSearchTiming[] = [];
+    const clock = measured((timing) => recorded.push(timing));
+    let calls = 0;
+    const find = vi.fn<ActivityFinder['find']>(async (_query, options) => {
+      calls += 1;
+      if (calls === 2) {
+        options?.observe?.({
+          searchWallFired: true,
+          model: 'gemini-3.5-flash',
+          provider: 'gemini',
+        });
+      }
+      clock.advance(9_000);
+      return calls === 1 ? { found: true, picks: [pick] } : { found: true, picks: [second] };
+    });
+
+    await search(familyId, { find }, undefined, {}, undefined, clock.measure);
+
+    expect(find).toHaveBeenCalledTimes(2);
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]?.searchWallFired).toBe(true);
+    expect(recorded[0]?.model).toBe('gemini-3.5-flash');
+    expect(recorded[0]?.searchVillageMs).toBe(4_000);
+  });
+
+  it('does not record a refusal that never searched', async () => {
+    const familyId = await household(true);
+    const record = vi.fn();
+    const find = vi.fn<ActivityFinder['find']>();
+
+    const result = await search(familyId, { find }, undefined, {}, undefined, {
+      record,
+      now: () => 1,
+    });
+
+    expect(find).not.toHaveBeenCalled();
+    expect(result.liveRead).toBe('no_non_teen_children');
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it('still returns the candidates when the record throws or never settles', async () => {
+    const familyId = await household();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const find = vi.fn<ActivityFinder['find']>().mockResolvedValue({
+      found: true,
+      picks: [pick, second],
+    });
+
+    const thrown = await search(familyId, { find }, undefined, {}, undefined, {
+      record: () => {
+        throw new Error('posthog down');
+      },
+    });
+    expect(thrown.candidates).toHaveLength(2);
+    expect(warn).toHaveBeenCalled();
+
+    const hung = await search(familyId, { find }, undefined, {}, undefined, {
+      record: () => new Promise<void>(() => {}) as unknown as undefined,
+    });
+    expect(hung.candidates).toHaveLength(2);
+    warn.mockRestore();
   });
 });

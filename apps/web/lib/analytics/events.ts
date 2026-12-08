@@ -124,6 +124,10 @@ export type AnalyticsEvent =
   // A proactive decision or send failed (lib/channel/proactive). Class is the
   // cause token or `send_failed` / `send_late`. Hashed family when one is known.
   | 'agent_proactive_failed'
+  // One per coach `search_village` (lib/channel/coach/find-search-timing.ts).
+  // Query this name for p50/p90 of `search_village_ms` and `to_offer_ms`.
+  // Hashed family and turn, durations, and the model route. No parent copy.
+  | 'coach_find_search_timing'
   // An inbound webhook that threw before it could answer — a parent experiences that
   // as silence (VIL-331). Carries the route and the error class only, and is fired
   // from a leg that never touches the database, because the failure it exists to
