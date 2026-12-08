@@ -4,12 +4,15 @@ import { RedesignHome } from '~/components/redesign/home';
 import { assertLocale } from '~/i18n/known-locale';
 import type { Locale } from '~/i18n/routing';
 import { homepagePricingClick } from '~/lib/analytics/homepage-pricing-click-env';
+import { PAID_PLANS_LINE } from '~/lib/billing/plain-price';
 import { sitePriceSurface } from '~/lib/billing/site-price-surface';
 import { visitorCurrency } from '~/lib/billing/visitor-currency';
+import { holdSiteMetadata, openSitePlanV2 } from '~/lib/flags/plan-v2';
 import { intakePrefill } from '~/lib/intake-prefill';
 import { pageSource } from '~/lib/page-source';
 import { requestBlackFridayOffer, requestHolidayPromo } from '~/lib/promo/server';
 import { homeMetadata } from '~/lib/site/home-meta';
+import { HERO_SUB } from '~/lib/site/narrative';
 import { shareQueryForRequest } from '~/lib/site/share-cards';
 import { siteJsonLd } from '~/lib/site/structured-data';
 import { readSmsNumber } from '~/lib/text-entry';
@@ -36,7 +39,11 @@ export async function generateMetadata({
   assertLocale(locale);
   // The layout cannot see the review query. This replaces its preview image
   // so ?promo_phase=holiday on the homepage is the card the HTML advertises.
-  return homeMetadata(locale, await shareQueryForRequest(locale, await searchParams));
+  const plan = await openSitePlanV2();
+  return holdSiteMetadata(
+    plan,
+    homeMetadata(locale, await shareQueryForRequest(locale, await searchParams)),
+  );
 }
 
 export default async function LandingPage({
@@ -53,7 +60,11 @@ export default async function LandingPage({
   const source = await pageSource(searchParams);
   const promo = await requestHolidayPromo(locale, searchParams);
   const blackFriday = await requestBlackFridayOffer(locale, searchParams);
-  const priceSurface = sitePriceSurface();
+  const plan = await openSitePlanV2();
+  const priceSurface = plan.hold('pricing', sitePriceSurface());
+  const paidPlansLine = plan.hold('checkout-skus', PAID_PLANS_LINE);
+  const heroSub = plan.hold('site-og', HERO_SUB);
+  const jsonLd = plan.hold('site-json-ld', siteJsonLd(locale, { search }));
   const currency = await visitorCurrency();
   const pricingClick = homepagePricingClick();
   return (
@@ -61,7 +72,7 @@ export default async function LandingPage({
       <script
         type="application/ld+json"
         // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON-LD is a serialized in-repo data object (no user input).
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(siteJsonLd(locale, { search })) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <RedesignHome
         locale={locale}
@@ -71,6 +82,8 @@ export default async function LandingPage({
         promo={promo}
         blackFriday={blackFriday}
         priceSurface={priceSurface}
+        paidPlansLine={paidPlansLine}
+        heroSub={heroSub}
         currency={currency}
       />
       {pricingClick ? <HomepagePricingClick sendTo={pricingClick.sendTo} /> : null}

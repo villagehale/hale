@@ -67,6 +67,7 @@ export function PricingHeroCopy({
   noChargeLine = null,
   headlineTest = null,
   decorative = false,
+  paidPlansLine = PAID_PLANS_LINE,
 }: {
   locale: Locale;
   promo: HolidayPromo | null;
@@ -79,6 +80,8 @@ export function PricingHeroCopy({
   headlineTest?: PricingHeadline | null;
   /** A sizing copy, not a second page heading. */
   decorative?: boolean;
+  /** Checkout-sku sentence. Defaults to today's line. */
+  paidPlansLine?: string;
 }) {
   const t = (s: string) => tx(locale, s);
   const list = priceSurface === 'list';
@@ -103,7 +106,7 @@ export function PricingHeroCopy({
         ? t(paidPlansYearlyAnswer(currency))
         : list
           ? t(plusPriceSentence(currency))
-          : t(PAID_PLANS_LINE));
+          : t(paidPlansLine));
   const Heading = decorative ? 'p' : 'h1';
   return (
     <div className="sp-grid">
@@ -130,6 +133,7 @@ export function RedesignPricing({
   regionBlocked = false,
   noChargeLine = null,
   headlineTest = null,
+  paidPlansLine = PAID_PLANS_LINE,
 }: {
   locale: Locale;
   smsNumber: string;
@@ -148,6 +152,8 @@ export function RedesignPricing({
   noChargeLine?: string | null;
   /** See PricingHeroCopy. */
   headlineTest?: PricingHeadline | null;
+  /** Checkout-sku sentence. Defaults to today's line. */
+  paidPlansLine?: string;
 }) {
   const t = (s: string) => tx(locale, s);
   const mode = 'sms' as const;
@@ -181,6 +187,7 @@ export function RedesignPricing({
     regionBlocked={regionBlocked}
     noChargeLine={noChargeLine}
     headlineTest={headlineTest}
+    paidPlansLine={paidPlansLine}
   />
  </main>
 </div>
@@ -246,7 +253,7 @@ export function RedesignPricing({
     <p className="hs-close-sub">{holidayCloseSub(locale, promo.plus.saleLabel)}</p>
     </>) : (<>
     <h2>{blackFriday?.max ? blackFridayCloseHeadline(locale, blackFriday.max.saleLabel) : t("Start with a text.")}</h2>
-    <p className="hs-close-sub">{blackFriday ? renewal : yearlyOnly ? t(paidPlansYearlyAnswer(currency)) : list ? t(plusCloseSentence(currency)) : t(PAID_PLANS_LINE)}</p>
+    <p className="hs-close-sub">{blackFriday ? renewal : yearlyOnly ? t(paidPlansYearlyAnswer(currency)) : list ? t(plusCloseSentence(currency)) : t(paidPlansLine)}</p>
     </>)}
     <div className="hs-close-cta"><TextDoor className="btn btn-hero" placement="pricing" locale={locale} smsNumber={smsNumber} prefill={prefill} mode={mode} source={source}><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true"><path d="M8 2.5c3.3 0 6 2.2 6 4.9s-2.7 4.9-6 4.9c-.7 0-1.3-.1-1.9-.2L3 13.5l.9-2.5C2.7 10.1 2 8.8 2 7.4 2 4.7 4.7 2.5 8 2.5z" /></svg>{t("Text Hale")}</TextDoor></div>
     <p className="hs-close-terms">{t("Text Hale to start.")}</p>

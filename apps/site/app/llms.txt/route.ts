@@ -2,6 +2,7 @@ import { type FamilyStage, PROMO_PRICE_DISPLAY, regularAnnualLabel } from '@hale
 import { publishedAnswers } from '~/lib/answers/index';
 import { SITE_URL } from '~/lib/app-url';
 import { REFUND_LINE } from '~/lib/billing/plain-price';
+import { openSitePlanV2 } from '~/lib/flags/plan-v2';
 import { ONE_LINER, PLUS_SIGNUP_LINE } from '~/lib/site/narrative';
 
 /**
@@ -11,7 +12,7 @@ import { ONE_LINER, PLUS_SIGNUP_LINE } from '~/lib/site/narrative';
  * reason it is noindexed and out of the sitemap. Served as text/plain.
  */
 
-export const dynamic = 'force-static';
+export const dynamic = 'force-dynamic';
 
 // The stages, in the order the corpus reads (0–18), each with its section label.
 const STAGE_SECTIONS: { stage: FamilyStage; label: string }[] = [
@@ -65,8 +66,9 @@ function buildLlmsTxt(): string {
   return lines.join('\n');
 }
 
-export function GET(): Response {
-  return new Response(buildLlmsTxt(), {
+export async function GET(): Promise<Response> {
+  const plan = await openSitePlanV2();
+  return new Response(plan.hold('site-llms', buildLlmsTxt()), {
     headers: { 'content-type': 'text/plain; charset=utf-8' },
   });
 }

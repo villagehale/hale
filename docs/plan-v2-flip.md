@@ -22,13 +22,17 @@ The read is a `GET` of `/item/plan-v2` on `global-config.vercel.com` or `edge-co
 
 Payment and pricing flags are env-only. Nothing in PostHog may turn a price on. `plan-v2` chooses the public price and the checkout SKUs, so it is `envOnly` in `packages/flags`. Sync does not create it. A PostHog click cannot light it, and it cannot kill it either.
 
-An env var on Vercel changes on the next deployment. `PLAN_V2_ENABLED=true` is the fallback for the case where the store cannot be used, and it arms only while no connection string is set. It needs a deploy of both `hale-web` and `site`. That is two builds, it can ship whatever else is on main after the freeze, and it is not one switch. Use it only if the store is abandoned.
+An env var on Vercel changes on the next deployment. `PLAN_V2_ENABLED=true` with no connection string does not turn the switch on. `readPlanV2` refuses any on decision while `GLOBAL_CONFIG` (or `EDGE_CONFIG`) is blank or any `STRIPE_PRICE_V2_*` price id is blank. The result is `source: 'refused'` and `enabled: false`. The missing env names are logged once per process as `plan-v2 refused GLOBAL_CONFIG STRIPE_PRICE_V2_…`. The log and `GET /api/health` (`planV2`) name presence only. They do not include the connection string or a price id. `hale-web` and `site` each fail closed on their own env. A store that says `true` does not flip a project that is missing those names.
+
+`TEXT_START_DOOR_ENABLED` (catalog key `text-start-door`) is a separate env-only flag, default off, exact `true`. It mints on `POST /api/text-start` and the /join already-paid door. It does not choose a price or a checkout. It stays off until someone sets the exact bytes `true`. It is not part of the 15 December flip. Sign-in still reads plan v2.
 
 The current `@vercel/global-config` package is not used. Its Next.js entry imports `cacheLife` from `next/cache`. Next 15.5 exports `unstable_cacheLife`, not `cacheLife`. Loading that entry would throw, the reader would fail closed, and the flip would never light. The package also caches in development and can reuse a stale value for a week after an error, which is the wrong failure for a price. The direct read has neither.
 
 ### What the reader returns
 
 Off returns the value the caller already had. On returns `{ plan: 'v2', surface }` and no parent-facing sentence. Callers branch with `isPlanV2Marker`. The surfaces are `site-copy`, `site-meta`, `site-og`, `site-json-ld`, `site-llms`, `site-share-cards`, `pricing`, `checkout-skus`, `sms-plan`, `success`, and `member`.
+
+The site pages pass that result through `openSitePlanV2().hold`. While the v2 value is a marker and not a sentence, hold returns today's value, so the page a visitor sees does not change. `sitePlanV2Surface` still returns the marker for the copy ticket to branch on.
 
 This flag does not read `FAMILY_PLUS_ENABLED`, `MAX_ENTITLEMENTS_ENABLED`, the holiday promo, the Black Friday window, or any auto-registration flag. Those stay whatever they already are. Family+ and auto-registration stay off at the flip.
 
@@ -40,8 +44,9 @@ This flag does not read `FAMILY_PLUS_ENABLED`, `MAX_ENTITLEMENTS_ENABLED`, the h
 
 1. `PLAN_V2_ENABLED` trimmed, any case, equal to `false` (`false`, `FALSE`, `false\n`) → off. This beats the store. It needs a deploy. It is the kill when the dashboard cannot be opened.
 2. The store item is a JSON boolean → that boolean.
-3. No connection string, and `PLAN_V2_ENABLED` is the exact bytes `true` → on. `true\n` and `TRUE` stay off.
+3. No connection string, and `PLAN_V2_ENABLED` is the exact bytes `true` → the pure decision is on. `true\n` and `TRUE` stay off. The reader then refuses it (step 5), because the connection string is missing. Do not use this as a way to flip.
 4. Anything else → off. A connected store with a missing or mistyped item stays off even if the env is `true`.
+5. After 1–4, an on decision is refused while the connection string or any `STRIPE_PRICE_V2_*` id is blank. The kill in step 1 is not a refusal. A store `false` is not a refusal.
 
 A miss is logged once per process as `plan-v2 edge absent` (or `missing-key`, `unreadable`, `not-boolean <type>`). The result names the same edge state on every call. The log does not include the connection string or the item value.
 
@@ -49,10 +54,11 @@ A miss is logged once per process as `plan-v2 edge absent` (or `missing-key`, `u
 
 Do this before 15 December. The connection-string deploy is setup. It is not the flip.
 
-- [ ] This reader is on main. Leave `PLAN_V2_ENABLED` unset on Production. Only the exact bytes `true` arm the fallback, and only while no store is connected. Any `false` (`false`, `FALSE`, `false` with a newline) kills the store and would undo the flip.
+- [ ] This reader is on main. Leave `PLAN_V2_ENABLED` unset on Production. Any `false` (`false`, `FALSE`, `false` with a newline) kills the store and would undo the flip. Exact `true` does not arm a checkout while the connection string or a price id is missing.
+- [ ] `GET /api/health` on hale-web shows `planV2.ready: false` until `GLOBAL_CONFIG` and every `STRIPE_PRICE_V2_*` id are present. The same names must be present on `site` before that project's read can turn on. Boot logs the missing names once.
 - [ ] Feature freeze, Saturday 12 December. After that, no product change except this flip.
 - [ ] Sloane has reviewed this page.
-- [ ] The copy, pricing, checkout, and SMS tickets call this reader. A surface that does not call it does not change when the item changes. `apps/site/app/llms.txt/route.ts` is `force-static` today. The copy ticket has to read the flag from a request-time route, or `/llms.txt` stays on the build until the next deploy.
+- [ ] The copy, pricing, checkout, and SMS tickets call this reader. A surface that does not call it does not change when the item changes. The site pages that call `openSitePlanV2` still paint today's sentence when the result is a v2 marker. The copy ticket replaces that branch. `/llms.txt` is request-time and holds today's body while the switch is off.
 - [ ] Family+ is off. Auto-registration is off, including `BROWSER_USE_SIGNUP_ENABLED` and `BROWSER_USE_SIGNUP_PAYMENT_ENABLED`.
 - [ ] PostHog has no flag named `plan-v2`. Do not create one. Sync will not create it.
 - [ ] Live Prices from VIL-921 exist and are allowlisted. Nothing in Prod can sell them while this item is `false`.
@@ -72,7 +78,7 @@ Tuesday 15 December, about 9:00 AM ET. Noah. Production store only.
 4. Do not redeploy. Do not change `PLAN_V2_ENABLED`. Do not touch PostHog. Do not turn on Family+ or auto-registration.
 5. Wait for the next requests. Allow a minute, then do the checks below.
 
-If the store cannot be used at all: set `PLAN_V2_ENABLED` to the exact bytes `true` on `hale-web` Production and on `site` Production, with no connection string, and redeploy both. That is the fallback. It is slower, and it is not the plan.
+If the store cannot be used at all, the switch stays off. Do not set `PLAN_V2_ENABLED` to `true` and remove the connection string. That path is refused. Fix the store, confirm `planV2.ready` on hale-web, and confirm the same names are set on site.
 
 ## After the flip, read only
 

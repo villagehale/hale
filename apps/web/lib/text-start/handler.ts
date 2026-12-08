@@ -19,7 +19,7 @@ import { insertTextStartToken } from './store';
  * rejected. The response `body` is the full composer text. The site puts that
  * string into its existing sms builder and does not assemble the tag itself.
  *
- * While plan v2 is off the answer is `{ enabled: false }` and nothing is
+ * While the text-start door is off the answer is `{ enabled: false }` and nothing is
  * written. A missing distinct id, or a mint that could not be stored, still
  * returns a body so the click can open the composer.
  */

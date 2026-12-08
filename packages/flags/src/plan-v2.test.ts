@@ -4,12 +4,16 @@ import { getFlag } from './catalog.js';
 import { isEnabled, setFlagEvaluatorForTests } from './evaluate.js';
 import {
   PLAN_V2_EDGE_KEY,
+  PLAN_V2_PRICE_ENV_NAMES,
   PLAN_V2_SURFACES,
   type PlanV2EdgeState,
   type PlanV2Surface,
   classifyPlanV2Edge,
+  closePlanV2UnlessReady,
   isPlanV2Marker,
   planV2ConnectionString,
+  planV2Missing,
+  planV2Readiness,
   planV2Surface,
   resolvePlanV2,
 } from './plan-v2.js';
@@ -157,6 +161,94 @@ describe('plan-v2 decision', () => {
       'https://edge.example/b',
     );
     expect(planV2ConnectionString({ GLOBAL_CONFIG: '  ', EDGE_CONFIG: '' })).toBeUndefined();
+  });
+});
+
+describe('text-start door', () => {
+  it('is env-only, default off, and exact true', () => {
+    expect(getFlag('text-start-door')).toMatchObject({
+      key: 'text-start-door',
+      env: 'TEXT_START_DOOR_ENABLED',
+      parser: 'exact-true',
+      default: false,
+      envOnly: true,
+    });
+  });
+
+  it('sync does not create it', async () => {
+    const fetchImpl = vi.fn();
+    const result = await syncFlags({
+      dry: true,
+      env: {
+        POSTHOG_PERSONAL_API_KEY: 'phx',
+        POSTHOG_PROJECT_ID: '1',
+        TEXT_START_DOOR_ENABLED: 'true',
+      },
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(
+      result.flags.some(
+        (row) => row.key === 'text-start-door' || row.env === 'TEXT_START_DOOR_ENABLED',
+      ),
+    ).toBe(false);
+  });
+});
+
+function priceEnv(value = 'price_test'): Record<string, string> {
+  return Object.fromEntries(PLAN_V2_PRICE_ENV_NAMES.map((name) => [name, value]));
+}
+
+describe('plan-v2 readiness', () => {
+  it('is not ready while the connection string or a price id is blank', () => {
+    expect(planV2Readiness({}).ready).toBe(false);
+    expect(planV2Readiness({}).globalConfig).toBe(false);
+    expect(planV2Missing({})).toEqual(['GLOBAL_CONFIG', ...PLAN_V2_PRICE_ENV_NAMES]);
+    const almost = {
+      GLOBAL_CONFIG: ' https://global-config.vercel.com/ecfg_x?token=t ',
+      ...priceEnv(),
+      STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD: '  ',
+    };
+    expect(planV2Readiness(almost).ready).toBe(false);
+    expect(planV2Readiness(almost).globalConfig).toBe(true);
+    expect(planV2Readiness(almost).prices.STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD).toBe(false);
+    expect(planV2Readiness({ EDGE_CONFIG: 'edge', ...priceEnv() }).ready).toBe(true);
+  });
+
+  it('refuses an on decision while anything is missing and leaves an off decision alone', () => {
+    const on = resolvePlanV2({ PLAN_V2_ENABLED: 'true' }, { status: 'absent' });
+    const refused = closePlanV2UnlessReady(on, {});
+    expect(refused.enabled).toBe(false);
+    expect(refused.source).toBe('refused');
+    expect(refused.edge).toBe('absent');
+    expect(refused.missing?.[0]).toBe('GLOBAL_CONFIG');
+    const kill = resolvePlanV2({ PLAN_V2_ENABLED: 'false' }, { status: 'read', value: true });
+    expect(closePlanV2UnlessReady(kill, {})).toEqual(kill);
+    const ready = closePlanV2UnlessReady(resolvePlanV2({}, { status: 'read', value: true }), {
+      GLOBAL_CONFIG: 'https://global-config.vercel.com/ecfg_x?token=t',
+      ...priceEnv(),
+    });
+    expect(ready).toEqual({ enabled: true, source: 'edge', edge: 'read' });
+  });
+
+  it('names a missing price and does not return the connection string or a price id', () => {
+    const refused = closePlanV2UnlessReady(
+      { enabled: true, source: 'edge', edge: 'read' },
+      {
+        FAMILY_PLUS_ENABLED: 'true',
+        BROWSER_USE_SIGNUP_ENABLED: 'true',
+        GLOBAL_CONFIG: 'https://global-config.vercel.com/ecfg_x?token=secret',
+        ...priceEnv('price_secret'),
+        STRIPE_PRICE_V2_FOUNDING_FAMILY_ANNUAL_USD: undefined,
+      },
+    );
+    expect(refused.missing).toEqual(['STRIPE_PRICE_V2_FOUNDING_FAMILY_ANNUAL_USD']);
+    const text = JSON.stringify(refused);
+    expect(text).not.toContain('secret');
+    expect(text).not.toContain('price_secret');
+    expect(
+      JSON.stringify(planV2Readiness({ GLOBAL_CONFIG: 'https://x?token=secret' })),
+    ).not.toContain('secret');
   });
 });
 
