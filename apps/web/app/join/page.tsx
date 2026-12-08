@@ -1,4 +1,4 @@
-import { planV2Enabled } from '@hale/flags';
+import { isEnabled } from '@hale/flags';
 import {
   CHECKOUT_REGION_UNSUPPORTED_MESSAGE,
   currencyFromIpCountry,
@@ -137,7 +137,7 @@ export default async function FoundingJoinPage({ searchParams }: PageProps) {
           maxLabel={chargedAnnualLabel({ tier: 'family', currency, now })}
           smsNumber={haleTextsNumber()}
           cancelled={checkout === 'cancelled'}
-          textStart={await planV2Enabled()}
+          textStart={isEnabled('text-start-door')}
         />
       </div>
     </ConnectStage>

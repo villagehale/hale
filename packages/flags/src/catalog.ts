@@ -206,8 +206,14 @@ export const FLAGS = [
   // chooses the price and the checkout SKUs, so a PostHog click must not light it and
   // sync must not create it. `isEnabled('plan-v2')` is that env fallback only. The value
   // both apps read at request time is `readPlanV2`: the Global Config item `plan-v2`
-  // (Edge Config). A trimmed `false`, any case, kills that item.
+  // (Edge Config). A trimmed `false`, any case, kills that item. `readPlanV2`
+  // then refuses an on decision while the connection string or any
+  // `STRIPE_PRICE_V2_*` id is blank, so the env fallback cannot arm a checkout.
   exact('plan-v2', 'PLAN_V2_ENABLED', { envOnly: true }),
+  // The composer mint on POST /api/text-start and the /join already-paid door.
+  // Exact `true`. Env-only, so PostHog cannot light it and plan v2 does not
+  // either. Off, both stay the bytes they have today. It does not choose a price.
+  exact('text-start-door', 'TEXT_START_DOOR_ENABLED', { envOnly: true }),
   exact('memory-digest-apply', 'MEMORY_DIGEST_APPLY', {
     allowlistEnv: 'MEMORY_DIGEST_FAMILY_ALLOWLIST',
     allowlistMode: 'both',

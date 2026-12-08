@@ -46,7 +46,7 @@ export function ClaimByPhoneForm({
   smsNumber?: string;
   /** A validated `?s=` from this page. The no-JS link carries it. */
   source?: string | null;
-  /** plan v2, read on the server. Off, the text-start link does not mint. */
+  /** Text-start door, read on the server. Off, the text-start link does not mint. */
   textStart?: boolean;
   /** NO_STOP_KEYWORD_COPY_ENABLED, read on the server. */
   noStopKeyword: boolean;

@@ -2,7 +2,10 @@ import type { Metadata } from 'next';
 import { cookies, headers } from 'next/headers';
 import { cache } from 'react';
 import { CheckoutState } from '~/components/checkout/checkout-state';
-import { PricingCheckoutVerify } from '~/components/checkout/pricing-verify';
+import {
+  PricingCheckoutVerify,
+  type PricingVerifyCopy,
+} from '~/components/checkout/pricing-verify';
 import { GooglePurchaseConversion } from '~/components/google-purchase-conversion';
 import { LandingCta } from '~/components/landing-cta';
 import { MetaPurchaseConversion } from '~/components/meta-purchase-conversion';
@@ -11,6 +14,7 @@ import { ShoreArt } from '~/components/redesign/shore-hero';
 import { tx } from '~/components/redesign/tx';
 import { SiteFooter } from '~/components/site-footer';
 import { SiteHeader } from '~/components/site-header';
+import { assertLocale } from '~/i18n/known-locale';
 import { absolutePageUrl } from '~/i18n/metadata';
 import { localeHref } from '~/i18n/navigation';
 import type { Locale } from '~/i18n/routing';
@@ -34,16 +38,17 @@ import {
   metaPurchaseFromPaidSession,
   paidPlanName,
 } from '~/lib/billing/checkout-success';
+import { PAID_PLANS_LINE } from '~/lib/billing/plain-price';
 import { type PricingCheckoutOpen, openPricingCheckout } from '~/lib/billing/pricing-checkout-open';
 import { sitePriceSurface } from '~/lib/billing/site-price-surface';
 import { visitorCheckoutCurrency } from '~/lib/billing/visitor-currency';
 import { type Platform, platformFromUa } from '~/lib/chooser';
+import { openSitePlanV2 } from '~/lib/flags/plan-v2';
 import { intakePrefill } from '~/lib/intake-prefill';
 import { requestHolidayPromo } from '~/lib/promo/server';
 import { PLUS_SIGNUP_LINE, REFUND_EMAIL } from '~/lib/site/narrative';
 import { shareCardImage, shareQueryForRequest } from '~/lib/site/share-cards';
 import { buildSmsHref, readSmsNumber } from '~/lib/text-entry';
-import { assertLocale } from '~/i18n/known-locale';
 
 interface PageProps {
   params: Promise<{ locale: Locale }>;
@@ -101,7 +106,8 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
   const facts = held ? await readFacts(held.sessionId, presentedProof(held)) : null;
   const view = checkoutViewForPage(held?.sessionId ?? null, facts);
   const purchased = view ? CONFIRMED_PURCHASE_STATES.has(view.state) : facts?.paid === true;
-  const title = purchased ? t('metaTitle') : t('unpaidTitle');
+  const plan = await openSitePlanV2();
+  const title = plan.hold('site-meta', purchased ? t('metaTitle') : t('unpaidTitle'));
   const image = shareCardImage('checkout', await shareQueryForRequest(locale, search, purchased));
   return {
     title,
@@ -162,6 +168,59 @@ export default async function CheckoutSuccessPage({ params, searchParams }: Page
   const platform = view ? await requestPlatform() : 'unknown';
   const promo = await requestHolidayPromo(locale, search);
   const currency = (await visitorCheckoutCurrency()) ?? 'CAD';
+  const plan = await openSitePlanV2();
+  const priceSurface = plan.hold('pricing', sitePriceSurface());
+  const plansLine = plan.hold('checkout-skus', PAID_PLANS_LINE);
+  const member = plan.hold('member', { plus: t('memberPlus'), max: t('memberMax') });
+  const verifyToday: PricingVerifyCopy = {
+    memberPlus: member.plus,
+    memberMax: member.max,
+    welcomePlus: t('welcomePlus'),
+    welcomeMax: t('welcomeMax'),
+    priceLocked: t('priceLocked'),
+    verifyPrompt: t('verifyPrompt'),
+    sayHi: t('sayHi'),
+    inPlus: t('inPlus'),
+    inMax: t('inMax'),
+    knowsTitle: tx(locale, 'Knows your family'),
+    knowsLine: t('knowsLine'),
+    findsTitle: tx(locale, 'Finds what fits'),
+    findsLine: t('findsLine'),
+    chatTitle: tx(locale, 'Runs the group chat'),
+    chatLine: t('chatLine'),
+    spotTitle: tx(locale, 'Gets the spot'),
+    spotLine: tx(locale, PLUS_SIGNUP_LINE),
+    maxEverything: tx(locale, 'Everything in Plus'),
+    maxLimits: tx(locale, 'Searches deeper and watches more spots and signups at once.'),
+    refund: t.raw('refund'),
+    codeSent: t('codeSent'),
+    phoneLabel: t('phoneLabel'),
+    codeLabel: t('codeLabel'),
+    resend: t('resend'),
+    editNumber: t('editNumber'),
+    saveNumber: t('saveNumber'),
+    wrongCode: t('wrongCode'),
+    expired: t('expired'),
+    locked: t('locked'),
+    limited: t('limited'),
+    cooldown: t('cooldown'),
+    notSent: t('notSent'),
+    phoneInvalid: t('phoneInvalid'),
+    confirm: t('confirm'),
+    paymentEnded: t('paymentEnded'),
+    alreadyOnPlan: t('alreadyOnPlan'),
+    textHale: t('textHale'),
+  };
+  const verify = plan.hold('success', verifyToday);
+  const words = plan.hold('success', {
+    heading: t('heading'),
+    unpaidHeading: t('unpaidHeading'),
+    lede: t('lede'),
+    unpaidLede: t('unpaidLede'),
+    continue: t('continue'),
+    textHale: t('textHale'),
+    plan: planName ? t('plan', { plan: planName }) : '',
+  });
 
   return (
     <>
@@ -174,7 +233,8 @@ export default async function CheckoutSuccessPage({ params, searchParams }: Page
               <PricingHeroCopy
                 locale={locale}
                 promo={promo}
-                priceSurface={sitePriceSurface()}
+                priceSurface={priceSurface}
+                paidPlansLine={plansLine}
                 currency={currency}
                 decorative
               />
@@ -193,48 +253,7 @@ export default async function CheckoutSuccessPage({ params, searchParams }: Page
               smsNumber={smsNumber ?? ''}
               prefill={intakePrefill(locale)}
               refundEmail={REFUND_EMAIL}
-              copy={{
-                memberPlus: t('memberPlus'),
-                memberMax: t('memberMax'),
-                welcomePlus: t('welcomePlus'),
-                welcomeMax: t('welcomeMax'),
-                priceLocked: t('priceLocked'),
-                verifyPrompt: t('verifyPrompt'),
-                sayHi: t('sayHi'),
-                inPlus: t('inPlus'),
-                inMax: t('inMax'),
-                knowsTitle: tx(locale, 'Knows your family'),
-                knowsLine: t('knowsLine'),
-                findsTitle: tx(locale, 'Finds what fits'),
-                findsLine: t('findsLine'),
-                chatTitle: tx(locale, 'Runs the group chat'),
-                chatLine: t('chatLine'),
-                spotTitle: tx(locale, 'Gets the spot'),
-                spotLine: tx(locale, PLUS_SIGNUP_LINE),
-                maxEverything: tx(locale, 'Everything in Plus'),
-                maxLimits: tx(
-                  locale,
-                  'Searches deeper and watches more spots and signups at once.',
-                ),
-                refund: t.raw('refund'),
-                codeSent: t('codeSent'),
-                phoneLabel: t('phoneLabel'),
-                codeLabel: t('codeLabel'),
-                resend: t('resend'),
-                editNumber: t('editNumber'),
-                saveNumber: t('saveNumber'),
-                wrongCode: t('wrongCode'),
-                expired: t('expired'),
-                locked: t('locked'),
-                limited: t('limited'),
-                cooldown: t('cooldown'),
-                notSent: t('notSent'),
-                phoneInvalid: t('phoneInvalid'),
-                confirm: t('confirm'),
-                paymentEnded: t('paymentEnded'),
-                alreadyOnPlan: t('alreadyOnPlan'),
-                textHale: t('textHale'),
-              }}
+              copy={verify}
             />
           ) : view ? (
             <div className="sp-grid">
@@ -251,16 +270,16 @@ export default async function CheckoutSuccessPage({ params, searchParams }: Page
           ) : (
             <div className="sp-grid">
               <div className="hs-glass sp-card sp-aside">
-                <h1 className="hs-h2">{paid ? t('heading') : t('unpaidHeading')}</h1>
+                <h1 className="hs-h2">{paid ? words.heading : words.unpaidHeading}</h1>
                 {paid ? (
                   <>
                     {planName ? (
                       <p className="hs-p" style={successCopyStyle}>
-                        {t('plan', { plan: planName })}
+                        {words.plan}
                       </p>
                     ) : null}
                     <p className="hs-p" style={successCopyStyle}>
-                      {t('lede')}
+                      {words.lede}
                     </p>
                     <p className="hs-p" style={successCopyStyle}>
                       {textHref ? (
@@ -270,16 +289,16 @@ export default async function CheckoutSuccessPage({ params, searchParams }: Page
                           channel="sms"
                           href={textHref}
                         >
-                          {t('textHale')}
+                          {words.textHale}
                         </LandingCta>
                       ) : null}
                       {textHref ? ' · ' : null}
-                      <a href={`${APP_URL}/settings#billing`}>{t('continue')}</a>
+                      <a href={`${APP_URL}/settings#billing`}>{words.continue}</a>
                     </p>
                   </>
                 ) : (
                   <p className="hs-p" style={successCopyStyle}>
-                    {t('unpaidLede')} <a href={`${APP_URL}/settings#billing`}>{t('continue')}</a>
+                    {words.unpaidLede} <a href={`${APP_URL}/settings#billing`}>{words.continue}</a>
                   </p>
                 )}
               </div>

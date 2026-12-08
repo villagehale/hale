@@ -40,7 +40,7 @@ export type EnvBag = Record<string, string | undefined>;
 
 export type PlanV2Edge = 'read' | 'absent' | 'missing-key' | 'not-boolean' | 'unreadable';
 
-export type PlanV2Source = 'edge' | 'env' | 'env-kill' | 'default';
+export type PlanV2Source = 'edge' | 'env' | 'env-kill' | 'default' | 'refused';
 
 export type PlanV2EdgeState =
   | { status: 'absent' }
@@ -54,6 +54,40 @@ export interface PlanV2Read {
   source: PlanV2Source;
   /** Named even when the store was not used, so a miss is not a silent off. */
   edge: PlanV2Edge;
+  /**
+   * Env names that are blank, when a would-be on was refused. Names only.
+   * Never a connection string or a price id.
+   */
+  missing?: readonly string[];
+}
+
+/**
+ * Every v2 Stripe Price env name. The same list as `planV2PriceEnvNames` in
+ * `apps/web/lib/billing/plan-v2-prices.ts`. A web test locks the two copies
+ * together. The flags package cannot import the web app.
+ */
+export const PLAN_V2_PRICE_ENV_NAMES = [
+  'STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD',
+  'STRIPE_PRICE_V2_FAMILY_MONTHLY_USD',
+  'STRIPE_PRICE_V2_FAMILY_ANNUAL_CAD',
+  'STRIPE_PRICE_V2_FAMILY_ANNUAL_USD',
+  'STRIPE_PRICE_V2_FAMILY_PLUS_MONTHLY_CAD',
+  'STRIPE_PRICE_V2_FAMILY_PLUS_MONTHLY_USD',
+  'STRIPE_PRICE_V2_FAMILY_PLUS_ANNUAL_CAD',
+  'STRIPE_PRICE_V2_FAMILY_PLUS_ANNUAL_USD',
+  'STRIPE_PRICE_V2_FOUNDING_FAMILY_ANNUAL_CAD',
+  'STRIPE_PRICE_V2_FOUNDING_FAMILY_ANNUAL_USD',
+] as const;
+
+export type PlanV2PriceEnvName = (typeof PLAN_V2_PRICE_ENV_NAMES)[number];
+
+export interface PlanV2Ready {
+  /** True when a connection string and every v2 price id are non-blank. */
+  ready: boolean;
+  /** True when `GLOBAL_CONFIG` or `EDGE_CONFIG` is non-blank. */
+  globalConfig: boolean;
+  /** Env name → whether that value is non-blank. Never the value itself. */
+  prices: Record<PlanV2PriceEnvName, boolean>;
 }
 
 export interface PlanV2Marker {
@@ -69,6 +103,44 @@ export function planV2ConnectionString(env: EnvBag): string | undefined {
     if (value) return value;
   }
   return undefined;
+}
+
+/**
+ * Env names that are blank. `GLOBAL_CONFIG` stands for the connection string
+ * (`EDGE_CONFIG` counts as the same string). Price names are listed one by one.
+ * Presence is a trimmed non-empty value. The values are not returned.
+ */
+export function planV2Missing(env: EnvBag = process.env): string[] {
+  const missing: string[] = [];
+  if (!planV2ConnectionString(env)) missing.push('GLOBAL_CONFIG');
+  for (const name of PLAN_V2_PRICE_ENV_NAMES) {
+    if (!env[name]?.trim()) missing.push(name);
+  }
+  return missing;
+}
+
+/** Whether the connection string and every v2 price id are present. Booleans only. */
+export function planV2Readiness(env: EnvBag = process.env): PlanV2Ready {
+  const missing = new Set(planV2Missing(env));
+  const prices = {} as PlanV2Ready['prices'];
+  for (const name of PLAN_V2_PRICE_ENV_NAMES) prices[name] = !missing.has(name);
+  return {
+    ready: missing.size === 0,
+    globalConfig: !missing.has('GLOBAL_CONFIG'),
+    prices,
+  };
+}
+
+/**
+ * Fail closed. A decision that would turn plan v2 on is refused while the
+ * connection string or any v2 price id is blank, so checkout stays on the
+ * current plans. An off decision is unchanged, including an explicit kill.
+ */
+export function closePlanV2UnlessReady(read: PlanV2Read, env: EnvBag = process.env): PlanV2Read {
+  if (!read.enabled) return read;
+  const missing = planV2Missing(env);
+  if (missing.length === 0) return read;
+  return { enabled: false, source: 'refused', edge: read.edge, missing };
 }
 
 /** JSON `true` or `false` counts. A string `"true"` does not. Null is a missing key. */
@@ -97,6 +169,9 @@ export function planV2EnvArms(raw: string | undefined): boolean {
  * Decide the switch. An explicit env kill beats the store. A boolean from the
  * store beats the env fallback. The env fallback arms only while the store is
  * not connected, and only for the exact bytes `true`. Anything else is off.
+ *
+ * `readPlanV2` then closes an on decision while the connection string or any
+ * v2 price id is blank. This function does not do that close.
  */
 export function resolvePlanV2(env: EnvBag, edge: PlanV2EdgeState): PlanV2Read {
   const spec = getFlag(PLAN_V2_EDGE_KEY);

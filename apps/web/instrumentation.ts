@@ -22,6 +22,8 @@ export async function register(): Promise<void> {
   }
   const { reportTzdataAtBoot } = await import('~/lib/runtime/tzdata');
   reportTzdataAtBoot();
+  const { reportPlanV2ReadinessAtBoot } = await import('@hale/flags/plan-v2');
+  reportPlanV2ReadinessAtBoot();
   // The group-flag probe stays on GET /api/ops/linq-group-flags. This file is
   // also bundled for the edge runtime, and the probe's reader pulls node:
   // builtins webpack will not compile there.

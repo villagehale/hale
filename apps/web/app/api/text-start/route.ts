@@ -1,4 +1,4 @@
-import { planV2Enabled } from '@hale/flags';
+import { isEnabled } from '@hale/flags';
 import { db } from '~/lib/db';
 import { clientIp, enforceRateLimit } from '~/lib/rate-limit/apply';
 import {
@@ -11,7 +11,8 @@ import { textStartRateKey } from '~/lib/text-start/store';
 /**
  * VIL-918 · mint a text-start token. The marketing site calls this from its
  * own server, or from the browser on villagehale.com. The contract — body
- * shape, the locked prefills, and `{ enabled: false }` while plan v2 is off —
+ * shape, the locked prefills, and `{ enabled: false }` while the text-start
+ * door is off —
  * is `handleTextStartRequest`.
  *
  * The IP cap is a flood guard. A site server sending for many visitors shares
@@ -42,7 +43,7 @@ export async function POST(req: Request): Promise<Response> {
   const limited = await enforceRateLimit('text-start', clientIp(req), true);
   if (limited) return withCors(req, limited);
 
-  const enabled = await planV2Enabled();
+  const enabled = isEnabled('text-start-door');
   const deps: TextStartRequestDeps = {
     database: enabled ? db() : unusedDatabase(),
     now: new Date(),
@@ -57,7 +58,7 @@ export async function POST(req: Request): Promise<Response> {
 function unusedDatabase(): TextStartRequestDeps['database'] {
   return new Proxy({} as TextStartRequestDeps['database'], {
     get() {
-      throw new Error('text-start: database used while plan v2 is off');
+      throw new Error('text-start: database used while the text-start door is off');
     },
   });
 }

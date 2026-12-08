@@ -36,7 +36,7 @@ export function FoundingJoinForm({
   maxLabel: string;
   smsNumber?: string;
   cancelled?: boolean;
-  /** plan v2, read on the server. Off, a new parent's text-start link does not mint. */
+  /** Text-start door, read on the server. Off, a new parent's text-start link does not mint. */
   textStart?: boolean;
 }) {
   const [phone, setPhone] = useState('');

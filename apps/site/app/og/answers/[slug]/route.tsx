@@ -1,4 +1,5 @@
 import { getAnswer } from '~/lib/answers/index';
+import { openSitePlanV2 } from '~/lib/flags/plan-v2';
 import { renderShareCard } from '~/lib/site/share-card';
 import {
   paintAnswerCard,
@@ -18,7 +19,10 @@ export async function GET(
   if (!page) return new Response('Not found', { status: 404 });
   const url = new URL(request.url);
   const now = new Date();
-  const image = renderShareCard(paintAnswerCard(page.question, shareCardQueryFromUrl(url, now)));
+  const plan = await openSitePlanV2();
+  const image = renderShareCard(
+    plan.hold('site-share-cards', paintAnswerCard(page.question, shareCardQueryFromUrl(url, now))),
+  );
   const bypass = url.searchParams.has('bf') || url.searchParams.has('bf_now');
   image.headers.set('Cache-Control', shareImageCacheControl(now, { bypass }));
   return image;
