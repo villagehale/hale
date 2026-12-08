@@ -291,30 +291,30 @@ type SloganLines = {
 
 /**
  * Homepage share headline, split the way Style D draws it. The last line is
- * the marked one, so the highlighter sits on "Now it's Hale." French and
+ * the marked one, so the highlighter sits on "You say yes." French and
  * Chinese use the same two sentences.
  */
 export const HOME_CARD: Record<Locale, SloganLines> = {
   en: {
-    lead: 'Every family has',
-    quote: 'a default parent.',
+    lead: 'An AI family agent',
+    quote: 'that signs your kids up.',
     bridge: '',
-    marked: 'Now it’s Hale.',
+    marked: 'You say yes.',
     plain: H1,
   },
   fr: {
-    lead: 'Chaque famille a',
-    quote: 'un parent par défaut.',
+    lead: 'Un agent IA',
+    quote: 'qui inscrit tes enfants.',
     bridge: '',
-    marked: 'Maintenant, c’est Hale.',
-    plain: 'Chaque famille a un parent par défaut. Maintenant, c’est Hale.',
+    marked: 'Maintenant, tu dis oui.',
+    plain: 'Un agent IA qui inscrit tes enfants. Maintenant, tu dis oui.',
   },
   zh: {
-    lead: '每个家庭都有',
-    quote: '一位默认家长。',
+    lead: '会给孩子报名的',
+    quote: 'AI 家庭智能体。',
     bridge: '',
-    marked: '现在是 Hale。',
-    plain: '每个家庭都有一位默认家长。现在是 Hale。',
+    marked: '你说可以就行。',
+    plain: '会给孩子报名的 AI 家庭智能体。你说可以就行。',
   },
 };
 

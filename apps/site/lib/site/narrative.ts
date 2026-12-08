@@ -1,27 +1,28 @@
 /**
  * Approved site copy. The homepage headline, the line under it, and the
- * one-liner are three different sentences. The older headline stays only as
- * the group-chat section heading. The homepage share card paints H1. Pillar
- * titles stay the 11-23 names.
+ * one-liner are three different sentences. The homepage share card paints H1.
+ * Pillar titles stay the 11-23 names.
  */
 
-export const H1 = "Every family has a default parent. Now it’s Hale.";
+export const H1_LEAD = 'An AI family agent that signs your kids up.';
+
+export const H1_BRUSH = 'You say yes.';
+
+export const H1 = `${H1_LEAD} ${H1_BRUSH}`;
 
 export const PAGE_TITLE = `Hale: ${H1}`;
 
 /**
- * The first sentence of the hero sub. og:description and twitter:description
- * use this one line. The second sentence, about how to reach Hale, stays on
- * the page.
+ * The line under the homepage H1. og:description and twitter:description use
+ * the same sentences. Each sentence names Hale once.
  */
 export const HERO_SHARE =
-  'It knows your kids, finds what fits, signs them up with your ok, and handles the schedule, the driving and the other parents.';
+  'Hale finds swim, skating, art and camp spots that fit. You say yes, Hale fills in the registration and puts it on your calendar. You just tap to pay.';
 
-/** The line under the homepage H1. Longer than the one-liner, and not the search snippet. */
-export const HERO_SUB = `${HERO_SHARE} Text it one-on-one or add it to a group chat.`;
+/** The line under the homepage H1. Same words as the share line. */
+export const HERO_SUB = HERO_SHARE;
 
-export const ONE_LINER =
-  'Hale is the AI agent for family life. It knows your kids, finds what fits, signs them up with your ok, and handles the schedule, the driving and the other parents.';
+export const ONE_LINER = `Hale is an AI family agent. ${HERO_SHARE}`;
 
 /** Mission quote with the retired plate clause removed. The age span stays. */
 export const MISSION =

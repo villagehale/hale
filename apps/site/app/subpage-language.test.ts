@@ -67,7 +67,7 @@ const termsHtml = await renderAsync(TermsPage({ params: Promise.resolve(EN) }));
 /** The eight pages that wear the pulled-up headline, and the sentence each must
  * still read as once the words are split apart. */
 const REDESIGN_H1: [name: string, html: string, headline: string][] = [
-  ['/about', pages['/about'], "Every family has a default parent. Now it’s Hale."],
+  ['/about', pages['/about'], 'An AI family agent that signs your kids up. You say yes.'],
   ['/pricing', pages['/pricing'], 'What you pay.'],
   ['/faq', pages['/faq'], 'Is Hale right for your family?'],
   ['/contact', pages['/contact'], 'Say hello.'],
@@ -133,7 +133,7 @@ describe('/about — the locked page', () => {
 
   it('says why now, and drops the old framing', () => {
     const text = rawText(html);
-    expect(text.replace(/\u00a0/g, ' ')).toContain('Parent-built in Toronto.');
+    expect(text.replace(/\u00a0/g, ' ')).toContain('Parent-built, for families.');
     expect(text).toContain('Every parent should have someone who knows the family.');
     expect(text).not.toMatch(/agentic|Anzhe/i);
     expect(text).not.toMatch(/equity|ownership|cap table|cap-table/i);

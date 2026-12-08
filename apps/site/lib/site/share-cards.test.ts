@@ -542,7 +542,7 @@ describe('share card copy', () => {
       expect(card.headline, locale).not.toContain("we should");
     }
     expect(HOME_CARD.en.plain).toBe(H1);
-    expect(HOME_CARD.en.marked).toBe('Now it’s Hale.');
+    expect(HOME_CARD.en.marked).toBe('You say yes.');
   });
 
   it('keeps the older group-chat line on the about card', () => {
