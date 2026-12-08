@@ -191,6 +191,10 @@
     "file": "coach-fact-source.md",
     "sha256": "20e86b9157be89631cfc16276ad8e945042e0e8f1731627b7c1fbd8108b480f4"
   },
+  "coach-fast-after-early.md": {
+    "file": "coach-fast-after-early.md",
+    "sha256": "0842b59071cde762ec41901257414d937d0fd35c246349a88dbc982e47518fa6"
+  },
   "coach-find-day.md": {
     "file": "coach-find-day.md",
     "sha256": "b959bd6d79cb479579ad54ac239e584c7a75f433dd69ca2ffe7f9663928c0d9b"

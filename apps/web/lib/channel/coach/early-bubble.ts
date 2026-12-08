@@ -70,6 +70,11 @@ export interface EarlyBubbleStream {
   started: () => boolean;
   /** The bubble the router sent, once its send settled. Null when none went. */
   settle: () => Promise<string | null>;
+  /**
+   * The step's whole answer text was that one bubble: the early bubble already answered,
+   * with nothing left to write. False while the answer is still being written.
+   */
+  wholeAnswer: () => boolean;
 }
 
 /**
@@ -87,6 +92,7 @@ export function earlyBubbleStream(args: {
   let handed = false;
   let stepTried = false;
   let sent: string | null = null;
+  let answerText: string | null = null;
   let pending: Promise<void> = Promise.resolve();
   const offer = (paragraph: string) => {
     if (handed || stepTried) return;
@@ -112,6 +118,7 @@ export function earlyBubbleStream(args: {
       // A one-paragraph answer never writes the blank line the stream waits on. When
       // the step's text is the answer, that paragraph is bubble 1.
       onAnswer(text) {
+        answerText = text;
         const paragraph = firstFinishedParagraph(text) ?? text;
         if (paragraph.trim() === '') return;
         offer(paragraph);
@@ -122,6 +129,7 @@ export function earlyBubbleStream(args: {
       },
     },
     started: () => handed,
+    wholeAnswer: () => sent !== null && answerText !== null && answerText.trim() === sent.trim(),
     async settle() {
       await pending;
       return sent;

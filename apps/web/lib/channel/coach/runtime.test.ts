@@ -1703,6 +1703,99 @@ describe('channelCoachRuntime · several bubbles on a 1:1 iMessage turn', () => 
     expect(one.earlyBubble).toBe('Swim is Saturday at 10.');
   });
 
+  // VIL-952 · the #1670 cutover after an early bubble. The slow path hangs after the first
+  // bubble went; the cutover fires at 50ms of a 5s turn.
+  async function cutoverAfterEarly(opts: {
+    stream: (args: RunAgentArgs) => void;
+    earlyOk?: boolean;
+  }) {
+    const offered: string[] = [];
+    const fastCalls: RunAgentArgs[] = [];
+    let fastBuilt = false;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const p = ports({
+      fastClient: () => {
+        fastBuilt = true;
+        return { messages: {} } as never;
+      },
+      runAgent: async (args) => {
+        if (args.maxSteps === 1) {
+          fastCalls.push(args);
+          return answering('Want me to add it to your calendar?')(args);
+        }
+        opts.stream(args);
+        await gate;
+        return answering('slow answer, never used')(args);
+      },
+    });
+    try {
+      const result = await runTurn(turnDeadlineSignal(5_000, 50), () =>
+        channelCoachRuntime(p).respond(
+          {
+            ...turn(),
+            replyBubbles: true,
+            earlyBubble: async (bubble) => {
+              offered.push(bubble);
+              return opts.earlyOk ?? true;
+            },
+          },
+          [],
+        ),
+      );
+      return { result, offered, fastCalls, fastBuilt };
+    } finally {
+      release();
+    }
+  }
+
+  it('cutover after an early bubble that was the whole answer: no fast reply, nothing repeated (VIL-952)', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    const { result, offered, fastCalls, fastBuilt } = await cutoverAfterEarly({
+      stream: (args) => {
+        args.answerStream?.onText('Swim is Saturday at 10.\n\n');
+        args.answerStream?.onAnswer?.('Swim is Saturday at 10.');
+      },
+    });
+    expect(offered).toEqual(['Swim is Saturday at 10.']);
+    expect(fastCalls).toHaveLength(0);
+    expect(fastBuilt).toBe(false);
+    expect(result.reply).toBe('Swim is Saturday at 10.');
+    expect(result.earlyBubble).toBe('Swim is Saturday at 10.');
+  });
+
+  it('cutover after an early bubble with more to say: the fast reply is told what went and writes what follows (VIL-952)', async () => {
+    const { result, offered, fastCalls } = await cutoverAfterEarly({
+      stream: (args) => {
+        args.answerStream?.onText('Swim is Saturday at 10.\n\nWant me to add');
+      },
+    });
+    const rule = (await loadCronSkill('coach-fast-after-early')).instructions;
+    expect(offered).toEqual(['Swim is Saturday at 10.']);
+    expect(fastCalls).toHaveLength(1);
+    expect(fastCalls[0]?.context).toMatchObject({ alreadySent: ['Swim is Saturday at 10.'] });
+    expect(fastCalls[0]?.skill.instructions.endsWith(`\n\n${rule}`)).toBe(true);
+    expect(result.earlyBubble).toBe('Swim is Saturday at 10.');
+    expect(result.reply).toBe('Want me to add it to your calendar?');
+    expect(result.reply).not.toContain('Saturday at 10');
+  });
+
+  it('cutover with no early bubble sent: the fast reply is unchanged (VIL-952)', async () => {
+    const { result, fastCalls } = await cutoverAfterEarly({
+      stream: (args) => {
+        args.answerStream?.onText('Swim is Saturday at 10.\n\nWant me to add');
+      },
+      earlyOk: false,
+    });
+    const rule = (await loadCronSkill('coach-fast-after-early')).instructions;
+    expect(fastCalls).toHaveLength(1);
+    expect(fastCalls[0]?.context).not.toHaveProperty('alreadySent');
+    expect(fastCalls[0]?.skill.instructions).not.toContain(rule);
+    expect(result.earlyBubble).toBeUndefined();
+  });
+
   it('early: never on a group turn or a turn the router did not arm', async () => {
     const offered: string[] = [];
     const earlyBubble = async (bubble: string) => {

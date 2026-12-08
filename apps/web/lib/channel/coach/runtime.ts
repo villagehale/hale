@@ -1595,15 +1595,48 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 const parent = currentTurnSignal();
                 const signal = parent ? AbortSignal.any([parent, budget]) : budget;
                 const found = foundThisTurn(offeredThisTurn);
+                // VIL-952 · the first bubble may already be with the parent. If it was the
+                // whole answer, nothing more is written: a second answer would repeat it or
+                // disagree with it. If more was coming, the fast reply is told what went and
+                // writes only what follows.
+                const sentEarly = early?.started() ? await early.settle() : null;
+                if (sentEarly !== null && early?.wholeAnswer()) {
+                  console.info(
+                    { outcome: 'cutover_early_answered' },
+                    'coach: the early bubble was the whole answer - no fast reply',
+                  );
+                  return {
+                    answer: sentEarly,
+                    steps: 0,
+                    hitMaxSteps: false,
+                    truncatedRetries: 0,
+                    truncated: false,
+                    usage: {
+                      promptTokens: 0,
+                      cacheCreationTokens: 0,
+                      cacheReadTokens: 0,
+                      completionTokens: 0,
+                    },
+                  };
+                }
+                const afterEarly =
+                  sentEarly !== null ? await loadCronSkill('coach-fast-after-early') : null;
                 try {
                   const client = ports.fastClient ? ports.fastClient() : createFastReplyClient();
                   return await ports.runAgent({
-                    // The same composed skill the slow path was given. No new parent copy.
-                    skill: skillForAgent,
+                    // The same composed skill the slow path was given. After an early bubble it
+                    // carries one rule more, an instruction and not parent copy.
+                    skill: afterEarly
+                      ? {
+                          ...skillForAgent,
+                          instructions: `${skillForAgent.instructions}\n\n${afterEarly.instructions}`,
+                        }
+                      : skillForAgent,
                     ...(systemExtras ? { systemExtras } : {}),
                     context: {
                       ...dropOptionalCoachContext(coachContext),
                       ...(found ? { foundThisTurn: found } : {}),
+                      ...(sentEarly !== null ? { alreadySent: [sentEarly] } : {}),
                     },
                     tools: [],
                     client,
