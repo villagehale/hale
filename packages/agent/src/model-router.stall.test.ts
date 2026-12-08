@@ -7,22 +7,22 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createClaudeClient } from './claude-provider.mjs';
 import { createRoutedClient, resetProviderCircuits } from './model-router.mjs';
 
-// Real sockets, not a fetch double. The client still builds the Gemini and Bedrock
-// URLs; the fetch below only moves that URL onto the local server so the suite
-// stays offline and makes no paid call.
+// Real sockets, not a fetch double. The client still builds the Gemini, Gateway,
+// and Bedrock URLs; the fetch below only moves that URL onto the local server so
+// the suite stays offline and makes no paid call.
 
 const CALL_TIMEOUT = 300;
 // Far enough for a cold SDK sign, and still well under the 15s idle default and
 // the 8s Bedrock request timeout the stall test leaves armed.
 const CALL_MARGIN = 2_500;
 const IDLE_TIMEOUT = 250;
-const TEXT = 'from-bedrock';
+const TEXT = 'from-gateway';
 
 const MESSAGE = {
-  id: 'msg_bedrock',
+  id: 'msg_gateway',
   type: 'message',
   role: 'assistant',
-  model: 'us.anthropic.claude-haiku-4-5',
+  model: 'anthropic/claude-sonnet-5.5',
   content: [{ type: 'text', text: TEXT }],
   stop_reason: 'end_turn',
   stop_sequence: null,
@@ -73,6 +73,23 @@ function bedrockStreamBytes(text: string): Uint8Array {
 
 const BEDROCK_STREAM = bedrockStreamBytes(TEXT);
 
+function gatewaySse(text: string): string {
+  const message = { ...MESSAGE, content: [{ type: 'text', text }] };
+  const events: Array<[string, object]> = [
+    ['message_start', { message: { ...message, content: [], stop_reason: null } }],
+    ['content_block_start', { index: 0, content_block: { type: 'text', text: '' } }],
+    ['content_block_delta', { index: 0, delta: { type: 'text_delta', text } }],
+    ['content_block_stop', { index: 0 }],
+    ['message_delta', { delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 1 } }],
+    ['message_stop', {}],
+  ];
+  return events
+    .map(
+      ([event, data]) => `event: ${event}\ndata: ${JSON.stringify({ type: event, ...data })}\n\n`,
+    )
+    .join('');
+}
+
 function redirectFetch(port: number): typeof fetch {
   return (input, init) => {
     const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
@@ -94,6 +111,32 @@ function listen(
     paths.push(path);
     req.on('error', () => {});
     res.on('error', () => {});
+    if (path.includes('/v1/messages')) {
+      const chunks: Buffer[] = [];
+      req.on('data', (chunk) => chunks.push(chunk as Buffer));
+      req.on('end', () => {
+        let streaming = false;
+        try {
+          streaming = JSON.parse(Buffer.concat(chunks).toString('utf8')).stream === true;
+        } catch {
+          streaming = false;
+        }
+        if (streaming) {
+          res.writeHead(200, {
+            'content-type': 'text/event-stream',
+            'request-id': 'req_gateway',
+          });
+          res.end(gatewaySse(TEXT));
+          return;
+        }
+        res.writeHead(200, {
+          'content-type': 'application/json',
+          'request-id': 'req_gateway',
+        });
+        res.end(JSON.stringify(MESSAGE));
+      });
+      return;
+    }
     req.resume();
     const bedrock = path.includes('/model/') || path.includes('invoke');
     if (bedrock) {
@@ -185,9 +228,7 @@ async function quiet<T>(run: () => Promise<T>): Promise<T> {
 const ENV = {
   MODEL_ROUTE_PARENT_REPLY: 'gemini:gemini-3.8-flash',
   GEMINI_API_KEY: 'AQ.test',
-  BEDROCK_AWS_REGION: 'us-east-1',
-  BEDROCK_AWS_ACCESS_KEY_ID: 'AKIATEST',
-  BEDROCK_AWS_SECRET_ACCESS_KEY: 'secret',
+  AI_GATEWAY_API_KEY: 'gw-test',
   MODEL_CIRCUIT_FAILURES: '20',
 };
 
@@ -201,27 +242,27 @@ beforeEach(() => {
   resetProviderCircuits();
 });
 
-describe('gemini stall fails over to bedrock on a local server', () => {
+describe('gemini stall fails over to gateway claude on a local server', () => {
   const cases = [
     {
       method: 'create',
       mode: 'no-headers',
-      name: 'create hangs with no headers and Bedrock answers within the call timeout',
+      name: 'create hangs with no headers and Gateway Claude answers within the call timeout',
     },
     {
       method: 'create',
       mode: 'headers-only',
-      name: 'create stalls after headers and Bedrock answers within the call timeout',
+      name: 'create stalls after headers and Gateway Claude answers within the call timeout',
     },
     {
       method: 'create',
       mode: 'one-chunk',
-      name: 'create stalls after one body chunk and Bedrock answers within the call timeout',
+      name: 'create stalls after one body chunk and Gateway Claude answers within the call timeout',
     },
     {
       method: 'stream',
       mode: 'no-headers',
-      name: 'stream hangs with no headers and Bedrock answers within the call timeout',
+      name: 'stream hangs with no headers and Gateway Claude answers within the call timeout',
     },
     {
       method: 'stream',
@@ -264,23 +305,23 @@ describe('gemini stall fails over to bedrock on a local server', () => {
         expect(elapsed).toBeGreaterThanOrEqual(CALL_TIMEOUT - 80);
         expect(elapsed).toBeLessThan(CALL_TIMEOUT + CALL_MARGIN);
         expect(final.content).toEqual([expect.objectContaining({ type: 'text', text: TEXT })]);
-        expect(final[Symbol.for('hale.servedRoute')]).toMatchObject({ provider: 'bedrock' });
+        expect(final[Symbol.for('hale.servedRoute')]).toMatchObject({ provider: 'gateway' });
         const failovers = logs.filter((line) => line.includes('"event":"model_route_failover"'));
         expect(failovers).toHaveLength(1);
         expect(JSON.parse(failovers[0] ?? '{}')).toMatchObject({
           event: 'model_route_failover',
           provider: 'gemini',
-          fallback: 'bedrock',
+          fallback: 'gateway',
           type: 'APIConnectionTimeoutError',
         });
         const geminiHits = server.paths.filter((path) => /generatecontent/i.test(path));
-        const bedrockHits = server.paths.filter((path) => path.includes('invoke'));
+        const gatewayHits = server.paths.filter((path) => path.includes('/v1/messages'));
         expect(geminiHits).toHaveLength(1);
-        expect(bedrockHits).toHaveLength(1);
+        expect(gatewayHits).toHaveLength(1);
         if (method === 'stream') {
           expect(JSON.stringify(events)).not.toContain('msg_gem');
           expect(events[0]?.type).toBe('message_start');
-          expect(events[0]?.message?.id).toBe('msg_bedrock');
+          expect(events[0]?.message?.id).toBe('msg_gateway');
         }
       } finally {
         await server.close();
@@ -352,7 +393,7 @@ describe('turn abort is not a gemini failover', () => {
       expect(elapsed).toBeGreaterThanOrEqual(CALL_TIMEOUT - 80);
       expect(elapsed).toBeLessThan(CALL_TIMEOUT + CALL_MARGIN);
       expect(logs.some((line) => line.includes('"event":"model_route_failover"'))).toBe(false);
-      expect(server.paths.some((path) => path.includes('invoke'))).toBe(false);
+      expect(server.paths.some((path) => path.includes('/v1/messages'))).toBe(false);
       expect(server.paths.filter((path) => path.includes('generateContent'))).toHaveLength(1);
     } finally {
       await server.close();

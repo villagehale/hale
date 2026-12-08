@@ -6,7 +6,6 @@ import {
   LlmProviderError,
   attachModelRouting,
   bedrockCredentials,
-  bedrockLegacyTarget,
   bedrockModelId,
   createClaudeClient,
   graderSymbol,
@@ -104,120 +103,26 @@ describe('graderSymbol', () => {
   });
 });
 
-describe('bedrock legacy stand-ins (Claude 5.5 not granted on the account)', () => {
-  const base = { max_tokens: 8, messages: [] as unknown[] };
-  async function sent(ctx: { legacy?: boolean }, params: Record<string, unknown>) {
-    const seen: Record<string, unknown>[] = [];
-    const routed = attachModelRouting(
-      {
-        messages: {
-          create: async (p: unknown) => {
-            seen.push(p as Record<string, unknown>);
-            return { via: 'bedrock' };
-          },
-        },
-      },
-      { geo: 'us', stay: () => ({ messages: { create: async () => ({}) } }), ...ctx },
-    );
-    await routed.messages.create({ ...base, ...params });
-    return seen[0];
-  }
-
-  it('sends each 5.5 lane to a 4.x profile and fits the request to it', async () => {
-    expect(
-      await sent(
-        { legacy: true },
-        {
-          model: HAIKU,
-          thinking: { type: 'adaptive' },
-          output_config: { effort: 'medium' },
-        },
-      ),
-    ).toEqual({ ...base, model: 'us.anthropic.claude-haiku-4-5-20251001-v1:0' });
-    expect(
-      await sent(
-        { legacy: true },
-        {
-          model: SONNET_MODEL,
-          thinking: { type: 'between_tools' },
-          output_config: { effort: 'high' },
-        },
-      ),
-    ).toEqual({
-      ...base,
-      model: 'us.anthropic.claude-sonnet-4-6',
-      thinking: { type: 'disabled' },
-      output_config: { effort: 'high' },
-    });
-    expect(
-      await sent(
-        { legacy: true },
-        { model: OPUS_MODEL, thinking: { type: 'adaptive' }, output_config: { effort: 'xhigh' } },
-      ),
-    ).toEqual({
-      ...base,
-      model: 'us.anthropic.claude-opus-4-6-v1',
-      thinking: { type: 'adaptive' },
-      output_config: { effort: 'high' },
-    });
-  });
-
-  it('keeps a Haiku disabled-thinking lane and its structured-output format', async () => {
-    expect(
-      await sent(
-        { legacy: true },
-        {
-          model: HAIKU,
-          thinking: { type: 'disabled' },
-          output_config: { effort: 'low', format: { type: 'json_schema', schema: {} } },
-        },
-      ),
-    ).toMatchObject({
-      thinking: { type: 'disabled' },
-      output_config: { format: { type: 'json_schema', schema: {} } },
-    });
-  });
-
-  it('uses the global profile off the us geo, and leaves a profile id or native mode alone', async () => {
-    expect(bedrockLegacyTarget(SONNET_MODEL, 'eu')?.id).toBe('global.anthropic.claude-sonnet-4-6');
-    expect(bedrockLegacyTarget('us.anthropic.claude-sonnet-4-6', 'us')).toBeNull();
-    expect(await sent({ legacy: true }, { model: 'us.anthropic.claude-sonnet-4-6' })).toMatchObject(
-      {
-        model: 'us.anthropic.claude-sonnet-4-6',
-      },
-    );
-    expect(await sent({}, { model: HAIKU, thinking: { type: 'adaptive' } })).toMatchObject({
-      model: 'us.anthropic.claude-haiku-5-5',
-      thinking: { type: 'adaptive' },
-    });
-  });
-
-  it('is on for runtime, off for eval, and off once BEDROCK_CLAUDE_GEN=5.5', async () => {
-    const calls: string[] = [];
-    const fetchFake = async (_url: unknown, init?: { body?: unknown }) => {
-      calls.push(String(JSON.stringify(init?.body ?? '')));
-      return new Response('{}', { status: 400 });
-    };
-    for (const [scope, env, expectUrl] of [
-      ['runtime', BEDROCK_ENV, 'claude-haiku-4-5'],
-      ['eval', BEDROCK_ENV, 'claude-haiku-5-5'],
-      ['runtime', { ...BEDROCK_ENV, BEDROCK_CLAUDE_GEN: '5.5' }, 'claude-haiku-5-5'],
-    ] as const) {
+describe('bedrock sends the 5.5 profile', () => {
+  it('requests the 5.5 id for runtime and for eval', async () => {
+    for (const scope of ['runtime', 'eval'] as const) {
       const urls: string[] = [];
       const client = createClaudeClient({
         timeout: 1000,
         maxRetries: 0,
         scope,
-        env,
-        fetch: async (url: unknown, init?: unknown) => {
+        env: BEDROCK_ENV,
+        fetch: async (url: unknown) => {
           urls.push(String(url));
-          return fetchFake(url, init as { body?: unknown });
+          return new Response('{}', { status: 400 });
         },
       });
       await client.messages
         .create({ model: HAIKU, max_tokens: 8, messages: [{ role: 'user', content: 'hi' }] })
         .catch(() => undefined);
-      expect(decodeURIComponent(urls[0] ?? '')).toContain(expectUrl);
+      const url = decodeURIComponent(urls[0] ?? '');
+      expect(url).toContain('claude-haiku-5-5');
+      expect(url).not.toContain('claude-haiku-4-5');
     }
   });
 });

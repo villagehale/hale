@@ -267,11 +267,12 @@ export async function geminiRequestBody(params, options = {}) {
     const effort = params.output_config?.effort;
     // One step lighter than the Claude effort: Gemini thinks longer per level, and a
     // parent is waiting on these turns (Preview, Dec 6: effort medium on a screen read
-    // took 30s+). max -> high, high -> medium, everything else -> low.
+    // took 30s+). max and xhigh -> high, high -> medium, everything else -> low.
+    // xhigh is the high-stakes-judgment lane. It used to fall through to low.
     const level =
       params.thinking?.type === 'disabled' || !params.thinking
         ? 'low'
-        : effort === 'max'
+        : effort === 'max' || effort === 'xhigh'
           ? 'high'
           : effort === 'high'
             ? 'medium'

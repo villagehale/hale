@@ -77,35 +77,9 @@ export const BEDROCK_MODELS = {
   },
 };
 
-// AWS has not opened Claude 5.5 on the Hale Bedrock account (156189283302): the model
-// agreement reads NOT_AVAILABLE and every 5.5 call is a 403 "not available for this
-// account" (Dec 3 and Dec 7 2026). Runtime failover therefore sends the newest
-// generation the account can call, until BEDROCK_CLAUDE_GEN=5.5 says the gate is open.
-// Eval scope never downgrades: an eval on Bedrock names the model it really ran.
-// Each target was called live on the account on 2026-12-07.
-export const BEDROCK_LEGACY = {
-  'claude-haiku-5-5': {
-    kind: 'haiku',
-    profiles: {
-      us: 'us.anthropic.claude-haiku-4-5-20251001-v1:0',
-      global: 'global.anthropic.claude-haiku-4-5-20251001-v1:0',
-    },
-  },
-  'claude-sonnet-5-5': {
-    kind: 'sonnet',
-    profiles: {
-      us: 'us.anthropic.claude-sonnet-4-6',
-      global: 'global.anthropic.claude-sonnet-4-6',
-    },
-  },
-  'claude-opus-5-5': {
-    kind: 'opus',
-    profiles: {
-      us: 'us.anthropic.claude-opus-4-6-v1',
-      global: 'global.anthropic.claude-opus-4-6-v1',
-    },
-  },
-};
+// A Bedrock call names the 5.5 profile. The Hale account is not granted Claude 5.5
+// (403, Dec 3 and Dec 7 2026), so parent-reply failover does not stand in a 4.x id.
+// That lane leaves Gemini for Gateway Claude instead. See model-router.mjs.
 
 const GEOS = new Set(['us', 'ca', 'eu', 'au', 'jp', 'global']);
 
@@ -163,33 +137,6 @@ export function bedrockModelId(model, geo = 'us') {
     );
   }
   return id;
-}
-
-/** The legacy Bedrock profile for a Hale 5.5 lane id, or null when the id is not one. */
-export function bedrockLegacyTarget(model, geo = 'us') {
-  const row = typeof model === 'string' ? BEDROCK_LEGACY[model] : undefined;
-  if (!row) return null;
-  return { id: geo === 'us' ? row.profiles.us : row.profiles.global, kind: row.kind };
-}
-
-/**
- * The request a 5.5 lane built, made valid for the 4.x model that stands in for it.
- * Measured on the account: Haiku 4.5 400s on adaptive thinking and on any effort;
- * Sonnet 4.6 and Opus 4.6 400 on `between_tools` and on effort `xhigh`.
- */
-export function bedrockLegacyParams(params, kind) {
-  const { thinking, output_config: outputConfig, ...rest } = params;
-  const out = { ...rest };
-  if (thinking?.type === 'between_tools') out.thinking = { type: 'disabled' };
-  else if (thinking && !(kind === 'haiku' && thinking.type === 'adaptive')) out.thinking = thinking;
-  if (outputConfig) {
-    const { effort, ...config } = outputConfig;
-    if (kind !== 'haiku' && effort !== undefined) {
-      config.effort = effort === 'xhigh' ? 'high' : effort;
-    }
-    if (Object.keys(config).length > 0) out.output_config = config;
-  }
-  return out;
 }
 
 export function graderSymbol(tier, env = process.env) {
@@ -358,15 +305,6 @@ function noteStay(reason, feature) {
   console.info(`llm_provider stayed=anthropic reason=${reason}${featurePart}`);
 }
 
-function noteLegacy(lane, id) {
-  const key = `legacy:${lane}`;
-  if (noted.has(key)) return;
-  noted.add(key);
-  console.info(
-    `llm_provider bedrock_legacy lane=${lane} model=${id} reason=claude_5_5_not_granted`,
-  );
-}
-
 function anthropicStay(options, env, reason, feature) {
   const apiKey = options.apiKey ?? read(env, 'ANTHROPIC_API_KEY');
   if (!apiKey) {
@@ -398,15 +336,6 @@ export function attachModelRouting(client, ctx) {
           }
           const method = stayed.messages[prop];
           return method.call(stayed.messages, params, ...rest);
-        }
-        const legacy = ctx.legacy ? bedrockLegacyTarget(params?.model, ctx.geo) : null;
-        if (legacy) {
-          noteLegacy(params.model, legacy.id);
-          return value.call(
-            target,
-            { ...bedrockLegacyParams(params, legacy.kind), model: legacy.id },
-            ...rest,
-          );
         }
         const model = bedrockModelId(params?.model, ctx.geo);
         return value.call(target, { ...params, model }, ...rest);
@@ -479,7 +408,6 @@ function bedrockClient(options, env) {
   let stayed;
   return attachModelRouting(raw, {
     geo,
-    legacy: (options.scope ?? 'runtime') !== 'eval' && read(env, 'BEDROCK_CLAUDE_GEN') !== '5.5',
     stay(reason, feature) {
       noteStay(reason, feature);
       stayed ??= anthropicStay(options, env, reason, feature);

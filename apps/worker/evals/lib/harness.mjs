@@ -58,6 +58,11 @@ export const PRICE = {
   'claude-sonnet-5': { input: 3.0, output: 15.0 },
   'claude-sonnet-5.5': { input: 2.0, output: 10.0 },
   'claude-sonnet-5-5': { input: 2.0, output: 10.0 },
+  // Gateway ids for the same cards. The parent-reply failover speaks
+  // anthropic/claude-sonnet-5.5; the spend cap has to price that id.
+  'anthropic/claude-haiku-5.5': { input: 0.1, output: 0.5 },
+  'anthropic/claude-sonnet-5.5': { input: 2.0, output: 10.0 },
+  'anthropic/claude-opus-5.5': { input: 4.0, output: 20.0 },
   'claude-opus-4-8': { input: 15.0, output: 75.0 },
   // Opus 5, matching packages/agent/src/cost.ts (the runtime's own LIST table). It was
   // MISSING while the deep synthesis lane was already spending on it, and `totalUsd`

@@ -48,8 +48,7 @@ describe('fast reply client', () => {
       error.mockRestore();
     }
     expect(hosts[0]).toContain(FAST_REPLY_MODEL);
-    // Runtime Bedrock still serves the Haiku generation this account can call.
-    // The lane id is claude-haiku-5-5; the invoke URL is that lane's profile.
+    // The lane id is claude-haiku-5-5. The invoke URL is that lane's 5.5 profile.
     expect(hosts[1]).toContain('bedrock-runtime');
     expect(hosts[1]).toContain('claude-haiku');
     expect(hosts.some((href) => href.includes('claude-sonnet'))).toBe(false);

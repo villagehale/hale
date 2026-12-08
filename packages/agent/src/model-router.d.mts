@@ -82,6 +82,8 @@ export function withProviderFailover(
     env?: Record<string, string | undefined>;
     /** Milliseconds. Tests pin the cooldown. */
     now?: () => number;
+    /** Tests pin the hedge wait. Production uses a real timer. */
+    sleep?: (ms: number, signal?: AbortSignal) => Promise<unknown>;
     buildFallback: () => FailoverClient;
   },
 ): RoutedFailoverClient;
@@ -100,4 +102,19 @@ export function createRoutedClient(options?: {
   log?: (line: string) => void;
   /** Milliseconds. Tests pin the circuit cooldown. */
   now?: () => number;
+  /** Tests pin the hedge wait. Production uses a real timer. */
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<unknown>;
 }): import('@anthropic-ai/sdk').default;
+
+/** Gateway Claude that serves a parent reply when Gemini does not. */
+export const GATEWAY_PARENT_REPLY_MODEL: string;
+
+/**
+ * Milliseconds before a parent-reply hedge starts, or null when the hedge is off.
+ * `MODEL_HEDGE_ENABLED` must be the exact string `true`. An unset
+ * `MODEL_HEDGE_MS_PARENT_REPLY` is off.
+ */
+export function hedgeDelayMs(options?: {
+  taskClass?: string;
+  env?: Record<string, string | undefined>;
+}): number | null;
