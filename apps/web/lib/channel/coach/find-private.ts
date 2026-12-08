@@ -51,6 +51,8 @@ export interface FindTurnReadInput {
    * exactly as before. `localNow` is the family's own day, so a day can become a date.
    */
   searchArgs?: { localNow: unknown } | null;
+  /** The turn deadline. A missing signal is a read outside a turn. */
+  signal?: AbortSignal;
 }
 
 export interface FindTurnReader {
@@ -143,6 +145,7 @@ export async function readFindSearchArgs(
     text: string;
     transcript: readonly { role: string; content: string }[];
     localNow: unknown;
+    signal?: AbortSignal;
   },
 ): Promise<FindSearchArgs | null> {
   try {
@@ -157,6 +160,7 @@ export async function readFindSearchArgs(
       inputJsonSchema: FIND_SEARCH_ARGS_TOOL_SCHEMA,
       schema: findSearchArgsSchema,
       maxTokens: FIND_SEARCH_ARGS_MAX_TOKENS,
+      signal: input.signal,
     });
     const args: FindSearchArgs = {};
     for (const key of ['query', 'window', 'area', 'date'] as const) {
@@ -199,13 +203,13 @@ function readFailed(
  */
 export function createFindTurnReader(client: () => AgentClient): FindTurnReader {
   return {
-    async read({ text, transcript, searchArgs }) {
+    async read({ text, transcript, signal, searchArgs }) {
       // VIL-952 · the args read runs beside the find read, never in front of it, and
       // only rides out on a find.
       const argsRead = searchArgs
-        ? readFindSearchArgs(client, { text, transcript, localNow: searchArgs.localNow })
+        ? readFindSearchArgs(client, { text, transcript, localNow: searchArgs.localNow, signal })
         : Promise.resolve(null);
-      const reading = await readFind(client, text, transcript);
+      const reading = await readFind(client, text, transcript, signal);
       const args = await argsRead;
       return reading.findTurn && args ? { findTurn: true, searchArgs: args } : reading;
     },
@@ -216,6 +220,7 @@ async function readFind(
   client: () => AgentClient,
   text: string,
   transcript: readonly { role: string; content: string }[],
+  signal?: AbortSignal,
 ): Promise<FindTurnReading> {
   let resolved: AgentClient;
   try {
@@ -242,6 +247,7 @@ async function readFind(
       inputJsonSchema: FIND_TURN_TOOL_SCHEMA,
       schema: findTurnSchema,
       maxTokens: FIND_TURN_MAX_TOKENS,
+      signal,
     });
     return toFindTurnReading(value);
   } catch (err) {

@@ -754,6 +754,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         ports.readFindTurn({
           text: turn.body,
           transcript,
+          signal: currentTurnSignal(),
           ...(earlySearchLit ? { searchArgs: { localNow: localDay.localNow ?? null } } : {}),
         }),
         readOr(

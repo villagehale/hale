@@ -219,12 +219,119 @@ function serverToolFeature(params) {
   return null;
 }
 
+/**
+ * Silence after response headers before the stream is failed. The Anthropic SDK
+ * clears its request timeout once headers arrive, so this is what stops a
+ * Bedrock or Anthropic stream from hanging. A caller can set `streamIdleTimeout`.
+ */
+export const STREAM_IDLE_TIMEOUT_MS = 15_000;
+
+function requestUrl(input) {
+  if (typeof input === 'string') return input;
+  if (input instanceof URL) return input.href;
+  if (input && typeof input === 'object' && 'url' in input) return String(input.url);
+  return '';
+}
+
+function bodyRequestsStream(body) {
+  if (typeof body !== 'string') return false;
+  try {
+    return JSON.parse(body).stream === true;
+  } catch {
+    return false;
+  }
+}
+
+function isStreamRequest(input, init) {
+  const url = requestUrl(input);
+  if (url.includes('streamGenerateContent') || url.includes('invoke-with-response-stream')) {
+    return true;
+  }
+  const headers = new Headers(init?.headers ?? input?.headers);
+  const accept = headers.get('accept');
+  if (accept?.includes('text/event-stream')) return true;
+  return bodyRequestsStream(init?.body);
+}
+
+/**
+ * Errors the response body when a stream goes quiet. Non-stream responses are
+ * returned as the transport gave them: a create call is still bounded by the
+ * request timeout, which stays armed until the body arrives.
+ */
+export function fetchWithStreamIdle(fetchImpl, idleMs) {
+  const base = fetchImpl ?? globalThis.fetch.bind(globalThis);
+  if (!(idleMs > 0)) return base;
+  return async (input, init) => {
+    const response = await base(input, init);
+    if (!response?.body || !isStreamRequest(input, init)) return response;
+    const headers = new Headers(response.headers);
+    // fetch has already decoded the body. Leaving these on would make the next
+    // reader gunzip or stop at a length that no longer matches.
+    headers.delete('content-encoding');
+    headers.delete('content-length');
+    return new Response(bodyWithIdleTimeout(response.body, idleMs), {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  };
+}
+
+function bodyWithIdleTimeout(body, idleMs) {
+  const reader = body.getReader();
+  let timer;
+  let settled = false;
+  const clear = () => {
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+  };
+  return new ReadableStream({
+    async pull(controller) {
+      if (settled) return;
+      const read = reader.read();
+      read.catch(() => {});
+      const idle = new Promise((_resolve, reject) => {
+        timer = setTimeout(() => {
+          reject(new DOMException(`The stream was idle for ${idleMs}ms`, 'TimeoutError'));
+        }, idleMs);
+      });
+      // Race can settle on the read while this timer still fires.
+      idle.catch(() => {});
+      try {
+        const next = await Promise.race([read, idle]);
+        clear();
+        if (next.done) {
+          settled = true;
+          controller.close();
+          return;
+        }
+        if (next.value !== undefined) controller.enqueue(next.value);
+      } catch (err) {
+        clear();
+        settled = true;
+        reader.cancel(err).catch(() => {});
+        try {
+          controller.error(err);
+        } catch {
+          // The consumer already cancelled this stream.
+        }
+      }
+    },
+    cancel(reason) {
+      clear();
+      settled = true;
+      return reader.cancel(reason);
+    },
+  });
+}
+
 function anthropicOptions(options) {
   const opts = {};
   if (options.apiKey !== undefined) opts.apiKey = options.apiKey;
   if (options.timeout !== undefined) opts.timeout = options.timeout;
   if (options.maxRetries !== undefined) opts.maxRetries = options.maxRetries;
-  if (options.fetch) opts.fetch = options.fetch;
+  const idle = options.streamIdleTimeout ?? STREAM_IDLE_TIMEOUT_MS;
+  opts.fetch = fetchWithStreamIdle(options.fetch, idle);
   if (options.baseURL) opts.baseURL = options.baseURL;
   return opts;
 }
@@ -366,6 +473,7 @@ function bedrockClient(options, env) {
       timeout: options.timeout,
       maxRetries: options.maxRetries,
       fetch: options.fetch,
+      streamIdleTimeout: options.streamIdleTimeout,
     }),
   });
   let stayed;

@@ -20,7 +20,11 @@
 // Nothing here writes a parent-facing line.
 
 import Anthropic from '@anthropic-ai/sdk';
-import { LlmProviderError } from './claude-provider.mjs';
+import {
+  LlmProviderError,
+  STREAM_IDLE_TIMEOUT_MS,
+  fetchWithStreamIdle,
+} from './claude-provider.mjs';
 
 export const DEFAULT_GEMINI_RUNTIME_MODEL = 'gemini-3.8-flash';
 const API_HOST = 'https://generativelanguage.googleapis.com';
@@ -588,7 +592,11 @@ function apiError(status, payload, headers) {
   return Anthropic.APIError.generate(status, body, `${status} ${JSON.stringify(body)}`, headers);
 }
 
-function transportError(err, signal) {
+function transportError(err, signal, caller) {
+  // The turn deadline is itself an AbortSignal.timeout. That abort ends the
+  // turn; it is not a reason to spend the other provider. The call budget is a
+  // different signal, so a caller that has aborted wins over a TimeoutError name.
+  if (caller?.aborted) return new Anthropic.APIUserAbortError();
   if (signal?.aborted || err?.name === 'AbortError') {
     if (err?.name === 'TimeoutError' || signal?.reason?.name === 'TimeoutError') {
       return new Anthropic.APIConnectionTimeoutError();
@@ -628,7 +636,8 @@ function combineSignals(...signals) {
 export function createGeminiClient(options = {}) {
   const env = options.env ?? process.env;
   const apiKey = options.apiKey ?? geminiRuntimeAuth(env);
-  const fetchImpl = options.fetch ?? globalThis.fetch;
+  const streamIdleTimeout = options.streamIdleTimeout ?? STREAM_IDLE_TIMEOUT_MS;
+  const fetchImpl = fetchWithStreamIdle(options.fetch ?? globalThis.fetch, streamIdleTimeout);
   const defaultModel = options.model ?? DEFAULT_GEMINI_RUNTIME_MODEL;
   const timeout = options.timeout ?? 60_000;
   const maxRetries = options.maxRetries ?? 1;
@@ -656,7 +665,7 @@ export function createGeminiClient(options = {}) {
           signal,
         });
       } catch (err) {
-        const mapped = transportError(err, signal);
+        const mapped = transportError(err, signal, requestOptions.signal);
         if (attempt < retries && !(mapped instanceof Anthropic.APIUserAbortError)) {
           attempt += 1;
           continue;
@@ -677,8 +686,15 @@ export function createGeminiClient(options = {}) {
   async function create(params, requestOptions = {}) {
     const model = modelFor(params);
     const body = await geminiRequestBody({ ...params, model }, { fetch: fetchImpl });
-    const { response } = await post(model, 'generateContent', body, requestOptions);
-    const payload = await response.json();
+    const { response, signal } = await post(model, 'generateContent', body, requestOptions);
+    let payload;
+    try {
+      payload = await response.json();
+    } catch (err) {
+      // Headers can arrive before the JSON body. A stall there rejects json(),
+      // and that rejection is not a timeout until it is mapped.
+      throw transportError(err, signal, requestOptions.signal);
+    }
     const candidate = payload?.candidates?.[0];
     return anthropicMessage(
       {
@@ -709,9 +725,10 @@ export function createGeminiClient(options = {}) {
         { ...params, model },
         { fetch: fetchImpl, answerThinking: 'low' },
       );
-      const { response } = await post(model, 'streamGenerateContent?alt=sse', body, {
+      const caller = combineSignals(requestOptions.signal, controller.signal);
+      const { response, signal } = await post(model, 'streamGenerateContent?alt=sse', body, {
         ...requestOptions,
-        signal: combineSignals(requestOptions.signal, controller.signal),
+        signal: caller,
       });
       const parts = [];
       let finishReason;
@@ -789,26 +806,36 @@ export function createGeminiClient(options = {}) {
           }
         }
       };
+      if (!response.body) {
+        throw transportError(new Error('gemini stream had no body'), signal, caller);
+      }
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        let cut = buffer.indexOf('\n');
-        while (cut !== -1) {
-          const line = buffer.slice(0, cut).trim();
-          buffer = buffer.slice(cut + 1);
-          if (line.startsWith('data:')) {
-            const data = line.slice(5).trim();
-            if (data && data !== '[DONE]') onChunk(JSON.parse(data));
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let cut = buffer.indexOf('\n');
+          while (cut !== -1) {
+            const line = buffer.slice(0, cut).trim();
+            buffer = buffer.slice(cut + 1);
+            if (line.startsWith('data:')) {
+              const data = line.slice(5).trim();
+              if (data && data !== '[DONE]') onChunk(JSON.parse(data));
+            }
+            cut = buffer.indexOf('\n');
           }
-          cut = buffer.indexOf('\n');
         }
+        const tail = buffer.trim();
+        if (tail.startsWith('data:')) onChunk(JSON.parse(tail.slice(5).trim()));
+      } catch (err) {
+        // reader.read rejects on the call abort and on the stream idle timeout.
+        // Neither is an APIError until transportError maps it, so a stall would
+        // otherwise die here and never fail over.
+        throw transportError(err, signal, caller);
       }
-      const tail = buffer.trim();
-      if (tail.startsWith('data:')) onChunk(JSON.parse(tail.slice(5).trim()));
       closeText();
       const message = await anthropicMessage(
         { model, parts, finishReason, grounding, urlContext, usage, blocked, responseId },

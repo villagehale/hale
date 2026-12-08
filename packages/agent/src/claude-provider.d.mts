@@ -15,6 +15,11 @@ export type InferenceGeo = 'us' | 'ca' | 'eu' | 'au' | 'jp' | 'global';
 export interface ClaudeClientOptions {
   apiKey?: string;
   timeout?: number;
+  /**
+   * Milliseconds of silence allowed after a stream's headers. The SDK clears
+   * its request timeout once those headers arrive. Default 15000.
+   */
+  streamIdleTimeout?: number;
   maxRetries?: number;
   /** Forces the Anthropic SDK, including the Vercel AI Gateway. Never Bedrock. */
   baseURL?: string;

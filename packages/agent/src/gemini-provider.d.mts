@@ -15,6 +15,8 @@ export declare function createGeminiClient(options?: {
   apiKey?: string;
   model?: string;
   timeout?: number;
+  /** Milliseconds of silence after a stream's headers. Default 15000. */
+  streamIdleTimeout?: number;
   maxRetries?: number;
   fetch?: typeof fetch;
 }): {

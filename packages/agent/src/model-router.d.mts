@@ -90,6 +90,8 @@ export function createRoutedClient(options?: {
   taskClass?: string;
   apiKey?: string;
   timeout?: number;
+  /** Milliseconds of silence after a stream's headers. Default 15000. */
+  streamIdleTimeout?: number;
   maxRetries?: number;
   fetch?: typeof fetch;
   baseURL?: string;
