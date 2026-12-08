@@ -13,10 +13,11 @@ import {
   type FriendComposed,
   type FriendVoiceComposer,
   type FriendVoiceInput,
-  activitiesAlreadyAsked,
-  activitiesAskedAgain,
+  activitiesAlreadyStored,
+  activitiesAskProblem,
   assembleFindShowBubbles,
   assembleFriendBody,
+  bubblesWithOfficialPages,
   closeAccessOnNo,
   connectorJustClosed,
   createFriendVoiceComposer,
@@ -33,10 +34,10 @@ import {
   onboardingReplyMaxTokens,
   onboardingReplySchemaForTurn,
   onboardingReplyToolSchema,
+  openEscapedNewlines,
   parentReading,
   parseReplyTool,
   readGroupLeads,
-  replyRefusesLinks,
   retryProblem,
   speakFriend,
   splitAtSentences,
@@ -100,16 +101,27 @@ describe('friend voice brief', () => {
     vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
   });
 
-  it('does not ask activities again and never claims a link cannot be sent', () => {
+  it('does not ask activities again from stored ask-state', async () => {
     const asked = 'Does Nora do any activities, lessons, or sports?';
-    expect(activitiesAlreadyAsked([])).toBe(false);
-    expect(activitiesAskedAgain(asked, [{ role: 'hale', body: asked }])).toBe(true);
-    expect(activitiesAskedAgain(asked, [])).toBe(false);
-    expect(replyRefusesLinks("I can't send links over text")).toBe(true);
-    expect(replyRefusesLinks('I cannot send a link')).toBe(true);
-    expect(replyRefusesLinks('The page is with the listing')).toBe(false);
+    const prior = [{ role: 'hale' as const, body: asked, asksActivities: true }];
+    expect(activitiesAlreadyStored([])).toBe(false);
+    expect(activitiesAlreadyStored([{ role: 'hale', body: asked }])).toBe(false);
+    expect(activitiesAskProblem({ asksActivities: true }, prior)).toBe('activities_again');
+    expect(activitiesAskProblem({ asksActivities: true }, [])).toBeNull();
+    expect(activitiesAskProblem({}, prior)).toBeNull();
     expect(retryProblem('activities_again')).toMatch(/Do not ask that again/);
-    expect(retryProblem('refuses_links')).toMatch(/Never say you cannot send a link/);
+    expect(openEscapedNewlines('One\\n\\nTwo')).toBe('One\n\nTwo');
+    expect(
+      bubblesWithOfficialPages(
+        ['Here they are.'],
+        [{ category: 'swimming', lines: ['Ultra Swim'], pages: ['https://example.com/ultra'] }],
+        true,
+      ),
+    ).toEqual(['Here they are.', 'https://example.com/ultra']);
+    expect(onboardingReplyToolSchema().properties).not.toHaveProperty('asksActivities');
+    const live = await onboardingReplySchemaForTurn();
+    expect(live.properties).toHaveProperty('wantsLinks');
+    expect(live.required).toEqual(expect.arrayContaining(['asksActivities', 'wantsLinks']));
   });
 
   it('hands the household group as its own fact, and leaves the key out when it is not in play (VIL-566)', () => {
@@ -129,6 +141,20 @@ describe('friend voice brief', () => {
             {
               role: 'hale',
               body: 'Does Nora do any activities, lessons, or sports?',
+            },
+          ],
+        }),
+      ),
+    ).not.toHaveProperty('activitiesAsked');
+    expect(
+      facts(
+        blank({
+          step: 'ack',
+          recentTurns: [
+            {
+              role: 'hale',
+              body: 'Does Nora do any activities, lessons, or sports?',
+              asksActivities: true,
             },
           ],
         }),

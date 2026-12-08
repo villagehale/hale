@@ -1,6 +1,7 @@
 import { STAGE_BOUNDARIES_MONTHS, stageFromAgeInMonths } from '@hale/types';
 import { type ActivityQuery, deidentifyActivityQuery } from '~/lib/channel/activity/deidentify';
 import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
+import { TORONTO_DROP_IN_SOURCE } from '~/lib/channel/activity/toronto-rec';
 import { absoluteHttpsUrl } from '~/lib/format/http-url';
 import { withoutLinks } from '~/lib/format/link-shape';
 import { activityRecommendationKey } from '~/lib/village/live';
@@ -179,7 +180,11 @@ function pagesFor(picks: readonly ActivityPick[]): string[] | undefined {
 function webLine(pick: ActivityPick): string {
   const when = pick.when ? ` - ${pick.when}` : '';
   const price = pick.price ? ` - ${pick.price}` : '';
-  return asciiCopy(withoutLinks(`${pick.name} (${pick.ageFit})${when}${price}`));
+  const page =
+    pick.sourceName === TORONTO_DROP_IN_SOURCE
+      ? ` - ${TORONTO_DROP_IN_SOURCE}, the city's shared page, not this session's own page`
+      : '';
+  return asciiCopy(withoutLinks(`${pick.name} (${pick.ageFit})${when}${price}${page}`));
 }
 
 function civicLine(pick: WeekendPick): string {
@@ -418,4 +423,16 @@ export function groupsFromFindBody(findBody: string): ActivityMapGroup[] {
       }
       return group;
     });
+}
+
+/** Official https pages on a stored map, each once, in the order they were written. */
+export function officialPages(findBody: string): string[] {
+  const seen: string[] = [];
+  for (const group of groupsFromFindBody(findBody)) {
+    for (const page of group.pages ?? []) {
+      const url = absoluteHttpsUrl(page);
+      if (url && !seen.includes(url)) seen.push(url);
+    }
+  }
+  return seen;
 }

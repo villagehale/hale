@@ -84,50 +84,28 @@ export function isTorontoTown(town: string): boolean {
   return /\btoronto\b/i.test(town);
 }
 
-const OTHER_SPORTS = [
-  'gymnastics',
-  'soccer',
-  'dance',
-  'music',
-  'choir',
-  'camp',
-  'scout',
-  'art',
-] as const;
+/** Which catalog the lane's model asked for. `none` stays on web search. */
+export type TorontoProgram = 'swim' | 'skate' | 'both' | 'none';
 
-/** Whole word, so "art" does not match inside "start". */
-function hasWholeWord(text: string, word: string): boolean {
-  let from = 0;
-  while (from < text.length) {
-    const at = text.indexOf(word, from);
-    if (at < 0) return false;
-    const beforeOk = at === 0 || !/[a-z]/i.test(text[at - 1] ?? '');
-    const afterAt = at + word.length;
-    const afterOk = afterAt >= text.length || !/[a-z]/i.test(text[afterAt] ?? '');
-    if (beforeOk && afterOk) return true;
-    from = afterAt;
-  }
-  return false;
-}
+const ACTIVE_NET_ORIGIN = 'https://anc.ca.apm.activecommunities.com';
+
+/** The drop-in map is one shared city page. The model is told that, in the pick. */
+export const TORONTO_DROP_IN_SOURCE = 'City of Toronto drop-in sports map';
 
 /**
- * Swim and skate are the catalogs we can read. A named other sport (gymnastics)
- * stays on web search, including for a Toronto family. A broad "activities"
- * subject reads both catalogs.
+ * ActiveNet sometimes returns a path. A parent can only open an absolute https
+ * page, so a relative detail_url is resolved against the catalog origin.
  */
-export function torontoRecIntent(subject: string): 'swim' | 'skate' | 'both' | null {
-  const text = subject.toLowerCase();
-  // Weekday care already searches these subjects on the web. Leave that path alone.
-  if (/^after-school activities\b/.test(text) || /^weekday activities\b/.test(text)) return null;
-  const swim = /\bswims?\b|\bswimming\b|\baquatics?\b/.test(text);
-  const skate = /\bskat(?:e|ing)\b|\bhockey\b/.test(text);
-  if (swim && skate) return 'both';
-  if (swim) return 'swim';
-  if (skate) return 'skate';
-  const otherSport = OTHER_SPORTS.some((word) => hasWholeWord(text, word));
-  const broad = /\b(activit\w*|programs?|lessons?|classes|recreation|drop-?ins?)\b/.test(text);
-  if (broad && !otherSport) return 'both';
-  return null;
+function officialPage(raw: string | null | undefined): string | null {
+  const direct = absoluteHttpsUrl(raw);
+  if (direct) return direct;
+  const trimmed = raw?.trim() ?? '';
+  if (trimmed === '') return null;
+  try {
+    return absoluteHttpsUrl(new URL(trimmed, ACTIVE_NET_ORIGIN).href);
+  } catch {
+    return null;
+  }
 }
 
 function todayOf(query: ActivityQuery): string | null {
@@ -208,7 +186,7 @@ function fitsAge(ageFit: string, ageMonths: readonly number[] | undefined): bool
 
 function swimPick(item: ActiveNetItem): ActivityPick | null {
   const name = item.name?.trim() ?? '';
-  const url = absoluteHttpsUrl(item.detail_url);
+  const url = officialPage(item.detail_url);
   if (name === '' || !url) return null;
   const day = weekdayPlural(item.days_of_week ?? '');
   const time = item.time_range?.trim() ?? '';
@@ -306,7 +284,8 @@ function skatePick(group: SkateGroup, locationName: string | null): ActivityPick
     price: null,
     ageFit: ageFitFromDropIn(group.ageMin, group.ageMax),
     source: 'web',
-    sourceName: 'City of Toronto',
+    sourceName: TORONTO_DROP_IN_SOURCE,
+    access: 'drop_in',
     url: TORONTO_DROP_IN_PAGE,
   };
 }
@@ -410,11 +389,16 @@ function finish(picks: readonly ActivityPick[]): TorontoRecRead {
 
 export async function readTorontoRec(
   query: ActivityQuery,
-  options: { ageMonths?: readonly number[]; client?: TorontoRecClient } = {},
+  options: {
+    ageMonths?: readonly number[];
+    client?: TorontoRecClient;
+    /** The lane model's field. Absent or `none` does not read a catalog. */
+    program?: TorontoProgram;
+  } = {},
 ): Promise<TorontoRecRead> {
   if (!isTorontoTown(query.town)) return { status: 'skip' };
-  const intent = torontoRecIntent(query.subject);
-  if (!intent) return { status: 'skip' };
+  const intent = options.program ?? 'none';
+  if (intent === 'none') return { status: 'skip' };
   const client = options.client ?? defaultTorontoRecClient();
   const today = todayOf(query);
 

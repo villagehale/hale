@@ -7,11 +7,11 @@ import {
   type DropInLocation,
   type DropInRecord,
   TORONTO_DROP_IN_PAGE,
+  TORONTO_DROP_IN_SOURCE,
   type TorontoRecClient,
   isTorontoTown,
   picksFromTorontoCatalog,
   readTorontoRec,
-  torontoRecIntent,
 } from './toronto-rec';
 
 const SIX = [72];
@@ -55,6 +55,21 @@ describe('City of Toronto recreation catalogs', () => {
     expect(skate?.when).toMatch(/2:45/);
     expect(skate?.when).toMatch(/3:30/);
     expect(skate?.url).toBe(TORONTO_DROP_IN_PAGE);
+    expect(skate?.sourceName).toBe(TORONTO_DROP_IN_SOURCE);
+    expect(skate?.access).toBe('drop_in');
+  });
+
+  it('keeps a relative ActiveNet detail path as an absolute https page', () => {
+    const [item] = swimFixture.items as ActiveNetItem[];
+    const picks = picksFromTorontoCatalog({
+      intent: 'swim',
+      swim: [{ ...item, detail_url: '/toronto/Activity_Search/ultra-swim-1/200752?locale=en-US' }],
+      ageMonths: SIX,
+      today: TODAY,
+    });
+    expect(picks[0]?.url).toBe(
+      'https://anc.ca.apm.activecommunities.com/toronto/Activity_Search/ultra-swim-1/200752?locale=en-US',
+    );
   });
 
   it('does not ship a clock when the catalog named no day', () => {
@@ -84,7 +99,7 @@ describe('City of Toronto recreation catalogs', () => {
     };
     await readTorontoRec(
       { ...QUERY, subject: 'swim lessons for Nora' },
-      { ageMonths: SIX, client },
+      { ageMonths: SIX, client, program: 'swim' },
     );
     const body = JSON.stringify(seen);
     expect(body).not.toMatch(/nora/i);
@@ -93,14 +108,73 @@ describe('City of Toronto recreation catalogs', () => {
     expect(seen.length).toBeGreaterThan(0);
   });
 
-  it('leaves other towns and other sports on web search', () => {
+  it('reads a catalog only when the model named one', async () => {
     expect(isTorontoTown('Halton Hills')).toBe(false);
     expect(isTorontoTown('Toronto')).toBe(true);
-    expect(torontoRecIntent('toddler gymnastics')).toBeNull();
-    expect(torontoRecIntent('after-school activities')).toBeNull();
-    expect(torontoRecIntent('weekday activities')).toBeNull();
-    expect(torontoRecIntent('kids swimming lessons')).toBe('swim');
-    expect(torontoRecIntent('drop-in skating')).toBe('skate');
+    let calls = 0;
+    const client: TorontoRecClient = {
+      async activeNet() {
+        calls += 1;
+        return [];
+      },
+      async dropIn() {
+        calls += 1;
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    expect(await readTorontoRec(QUERY, { client, program: 'none' })).toEqual({ status: 'skip' });
+    expect(
+      await readTorontoRec({ ...QUERY, town: 'Halton Hills' }, { client, program: 'swim' }),
+    ).toEqual({
+      status: 'skip',
+    });
+    expect(calls).toBe(0);
+    await readTorontoRec(QUERY, { client, program: 'swim' });
+    expect(calls).toBeGreaterThan(0);
+  });
+
+  it('routes the catalog from the model field, not the subject', async () => {
+    const seen: string[] = [];
+    let userMessage = '';
+    const client: TorontoRecClient = {
+      async activeNet() {
+        seen.push('swim');
+        return [];
+      },
+      async dropIn() {
+        seen.push('skate');
+        return skateFixture.records as DropInRecord[];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const finder = createActivityFinder(
+      () =>
+        ({
+          messages: {
+            async create(req: { messages?: { content?: unknown }[] }) {
+              const content = req.messages?.[0]?.content;
+              userMessage = typeof content === 'string' ? content : JSON.stringify(content);
+              return {
+                content: [{ type: 'text', text: JSON.stringify({ toronto_program: 'skate' }) }],
+                usage: { input_tokens: 1, output_tokens: 1 },
+                stop_reason: 'end_turn',
+              };
+            },
+          },
+        }) as never,
+      { torontoClient: client },
+    );
+    const found = await finder.find(QUERY, { ageMonths: SIX });
+    expect(found.found).toBe(true);
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((call) => call === 'skate')).toBe(true);
+    expect(userMessage).not.toMatch(/\b72\b/);
+    expect(userMessage).toMatch(/kids swimming lessons/);
   });
 
   it('returns official picks without calling the model', async () => {

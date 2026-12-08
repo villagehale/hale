@@ -16,7 +16,13 @@ import { forceToolJson } from '~/lib/pipeline/structured';
 import { REGISTRATION_PLATFORM_HOST_MARKERS } from '~/lib/signup/plan/towns';
 import type { ActivityQuery } from './deidentify';
 import { type GroundingEvidence, namesAVenue, readEvidence } from './evidence';
-import { type TorontoRecRead, isTorontoTown, readTorontoRec } from './toronto-rec';
+import {
+  type TorontoProgram,
+  type TorontoRecClient,
+  type TorontoRecRead,
+  isTorontoTown,
+  readTorontoRec,
+} from './toronto-rec';
 
 /**
  * THE WEB-GROUNDED ACTIVITY LANE — what a parent gets when they ask what their child can
@@ -1054,9 +1060,63 @@ function logActivityFailure(err: unknown, attempt: number): void {
  * retried: the search ran and found nothing, and running it again costs the parent
  * latency to be told the same true thing twice.
  *
- * Toronto swim and skate are read from the city's catalogs before any model call.
- * Other towns, and a Toronto subject that is not swim or skate, stay on web search.
+ * Toronto swim and skate are read from the city's catalogs when the model sets
+ * `toronto_program`. Other towns, and a program of `none`, stay on web search.
  */
+const TORONTO_PROGRAMS = ['swim', 'skate', 'both', 'none'] as const;
+
+const torontoProgramSchema = z.object({
+  toronto_program: z.enum(TORONTO_PROGRAMS),
+});
+
+const torontoProgramJsonSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    toronto_program: {
+      type: 'string',
+      enum: [...TORONTO_PROGRAMS],
+      description:
+        'swim: swimming or aquatic programs. skate: skating or hockey. both: activities in general, not some other specific sport. none: a different activity, or you are unsure.',
+    },
+  },
+  required: ['toronto_program'],
+} as const;
+
+/**
+ * The model reads the de-identified subject and names the catalog. The subject
+ * is not matched here. A failed read is logged and the lane stays on web search.
+ */
+async function classifyTorontoProgram(
+  client: () => AgentClient,
+  query: ActivityQuery,
+): Promise<TorontoProgram> {
+  let resolved: AgentClient;
+  try {
+    resolved = client();
+  } catch (err) {
+    throw new ActivityUnresolvable('client_unavailable', message(err));
+  }
+  const skill = await loadCronSkill('activity-finder-toronto');
+  const { value } = await forceToolJson({
+    client: resolved,
+    lane: pickLane(skill.meta.task),
+    system: skill.instructions,
+    userMessage: JSON.stringify({
+      subject: query.subject,
+      town: query.town,
+      stage: query.stage,
+      ...(query.window ? { window: query.window } : {}),
+    }),
+    toolName: 'report_toronto_program',
+    toolDescription: 'Which City of Toronto catalog this de-identified subject is asking for.',
+    inputJsonSchema: torontoProgramJsonSchema,
+    schema: torontoProgramSchema,
+    maxTokens: 1024,
+  });
+  return value.toronto_program;
+}
+
 export function createActivityFinder(
   client: () => AgentClient,
   deps?: {
@@ -1064,6 +1124,8 @@ export function createActivityFinder(
       query: ActivityQuery,
       options: { ageMonths?: readonly number[] },
     ) => Promise<TorontoRecRead>;
+    /** Catalog transport. Absent uses the city's own endpoints. */
+    torontoClient?: TorontoRecClient;
   },
 ): ActivityFinder {
   return {
@@ -1075,8 +1137,24 @@ export function createActivityFinder(
       };
       try {
         if (isTorontoTown(query.town)) {
+          let program: TorontoProgram = 'none';
+          if (!deps?.readToronto) {
+            try {
+              program = await classifyTorontoProgram(client, query);
+            } catch (err) {
+              if (err instanceof ActivityUnresolvable && err.reason === 'client_unavailable') {
+                return { found: false, reason: 'client_unavailable' };
+              }
+              console.error(
+                { reason: 'toronto_program' },
+                'activity lane: toronto program not read',
+              );
+              program = 'none';
+            }
+          }
           const read = await (deps?.readToronto ?? readTorontoRec)(query, {
             ageMonths: options?.ageMonths,
+            ...(deps?.readToronto ? {} : { program, client: deps?.torontoClient }),
           });
           if (read.status === 'picks' && read.picks && read.picks.length > 0) {
             return { found: true, picks: read.picks };

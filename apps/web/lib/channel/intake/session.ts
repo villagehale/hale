@@ -100,6 +100,11 @@ export interface TranscriptEntry {
    */
   asked?: boolean;
   /**
+   * The model set `asksActivities` on this outbound. Absent on older rows.
+   * The reply's words are not a substitute.
+   */
+  asksActivities?: boolean;
+  /**
    * INBOUND only: this text was read as a crisis and took the crisis path. A reply
    * the crisis writer could not send is never followed up with an onboarding ask.
    */
