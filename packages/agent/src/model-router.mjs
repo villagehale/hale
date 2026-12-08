@@ -1,9 +1,18 @@
 // One config-driven route per task class. Defaults are today's path: direct
 // Anthropic, and the model id the call site already chose. A Gemini or Bedrock
 // primary also fails over to the other of those two on a timeout, a 5xx, a 400,
-// or a credit/quota error, even when MODEL_FALLBACK_<CLASS> is unset. A
-// configured fallback to a different provider is honored. A same-provider
-// fallback is not the other provider, so the peer is used instead.
+// or a credit/quota error, even when MODEL_FALLBACK_<CLASS> is unset. Parent
+// reply is the exception: its Gemini peer is Gateway Claude
+// (anthropic/claude-sonnet-5.5), not Bedrock. A configured fallback to a
+// different provider is honored. A same-provider fallback is not the other
+// provider, so the peer is used instead.
+//
+// MODEL_HEDGE_ENABLED must be the exact string `true` (a trailing space or
+// newline leaves it off) and MODEL_HEDGE_MS_PARENT_REPLY must be a positive
+// integer. Unset, the hedge stays off and the turn is failover-only. When both
+// are set, a parent-reply call starts the fallback in parallel if the primary
+// has not produced an answer by that delay. The first answer is the one the
+// parent sees. The other call is aborted. A parent is not sent two replies.
 // messages.stream() returns its stream object on the same turn. The fallback
 // runs only when the primary errors before the first content event: a text
 // delta, or a tool_use start or input delta. message_start arrives with the
@@ -31,6 +40,9 @@
 // calls them yet. Browser Use stays its own client. A TypeSafe Jev client is
 // not built here.
 
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import Anthropic from '@anthropic-ai/sdk';
 import { BEDROCK_MODELS, LlmProviderError, createClaudeClient } from './claude-provider.mjs';
 import { createGeminiGraderClient, geminiModelId } from './gemini-grader.mjs';
@@ -53,7 +65,159 @@ const PROVIDERS = new Set(['anthropic', 'bedrock', 'gemini', 'gateway', 'openai'
 // only by MODEL_ROUTE_<CLASS>=gateway:<creator/model>, after Gemini fails that lane's eval.
 const GATEWAY_MESSAGES_BASE_URL = 'https://ai-gateway.vercel.sh';
 
+/** Parent-reply failover and hedge target. Gateway Claude, not a Bedrock stand-in. */
+export const GATEWAY_PARENT_REPLY_MODEL = 'anthropic/claude-sonnet-5.5';
+
 const SERVER_TOOL_PREFIXES = ['web_search_', 'web_fetch_', 'code_execution_', 'tool_search_'];
+
+// hard rule #2: the reminder is the skill file, loaded by name. Not a prompt
+// pasted into this source, and not a sentence a parent is shown.
+let shortBubbleText;
+function shortBubbleReminder() {
+  if (shortBubbleText === undefined) {
+    const path = join(dirname(fileURLToPath(import.meta.url)), '..', 'skills', 'short-bubble.md');
+    shortBubbleText = readFileSync(path, 'utf8').trim();
+    if (shortBubbleText === '') {
+      throw new LlmProviderError('short-bubble skill is empty', 'bad_config');
+    }
+  }
+  return shortBubbleText;
+}
+
+function systemHasReminder(system, reminder) {
+  if (typeof system === 'string') return system.includes(reminder);
+  if (!Array.isArray(system)) return false;
+  return system.some((block) => typeof block?.text === 'string' && block.text.includes(reminder));
+}
+
+/** Append the short-bubble skill when this request is the one Gateway Claude will serve. */
+export function withShortBubbleReminder(params) {
+  if (!params || typeof params !== 'object') return params;
+  const reminder = shortBubbleReminder();
+  const system = params.system;
+  if (systemHasReminder(system, reminder)) return params;
+  if (typeof system === 'string') return { ...params, system: `${system}\n\n${reminder}` };
+  if (Array.isArray(system)) {
+    return { ...params, system: [...system, { type: 'text', text: reminder }] };
+  }
+  if (system == null) return { ...params, system: reminder };
+  return params;
+}
+
+export function prepareParentReply(params, taskClass, provider, model) {
+  if (taskClass !== 'parent_reply') return params;
+  if (provider !== 'gateway' || model !== GATEWAY_PARENT_REPLY_MODEL) return params;
+  return withShortBubbleReminder(params);
+}
+
+/**
+ * Milliseconds before a parent-reply hedge starts, or null when the hedge is off.
+ * The flag is exact `true`. An unset delay is off. A delay that is not a positive
+ * integer is a bad config, not a silent off.
+ */
+export function hedgeDelayMs(options) {
+  if (options?.taskClass !== 'parent_reply') return null;
+  const env = options.env ?? process.env;
+  if (!env || env.MODEL_HEDGE_ENABLED !== 'true') return null;
+  const raw = env.MODEL_HEDGE_MS_PARENT_REPLY;
+  if (typeof raw !== 'string' || raw.trim() === '') return null;
+  const trimmed = raw.trim();
+  if (!/^[0-9]+$/.test(trimmed)) {
+    throw new LlmProviderError(
+      'MODEL_HEDGE_MS_PARENT_REPLY must be a positive integer number of milliseconds',
+      'bad_config',
+    );
+  }
+  const ms = Number(trimmed);
+  if (!Number.isSafeInteger(ms) || ms < 1) return null;
+  return ms;
+}
+
+function defaultSleep(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Anthropic.APIUserAbortError());
+      return;
+    }
+    const timer = setTimeout(resolve, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new Anthropic.APIUserAbortError());
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+function isAbortError(err) {
+  if (!err || typeof err !== 'object') return false;
+  if (err instanceof Anthropic.APIUserAbortError) return true;
+  return err.name === 'APIUserAbortError' || err.name === 'AbortError';
+}
+
+function callerSignal(rest) {
+  const extra = rest?.[0];
+  if (!extra || typeof extra !== 'object' || Array.isArray(extra)) return undefined;
+  return extra.signal;
+}
+
+function anySignal(signals) {
+  const live = signals.filter(Boolean);
+  if (live.length === 0) return undefined;
+  if (live.length === 1) return live[0];
+  const controller = new AbortController();
+  const abort = () => {
+    if (!controller.signal.aborted) controller.abort();
+  };
+  for (const signal of live) {
+    if (signal.aborted) {
+      abort();
+      break;
+    }
+    signal.addEventListener('abort', abort, { once: true });
+  }
+  return controller.signal;
+}
+
+function restWithSignal(rest, signal) {
+  if (!signal) return rest ?? [];
+  const extra = rest?.[0];
+  if (extra && typeof extra === 'object' && !Array.isArray(extra)) {
+    return [{ ...extra, signal: anySignal([extra.signal, signal]) }, ...rest.slice(1)];
+  }
+  return [{ signal }, ...(rest ?? [])];
+}
+
+function settle(promise) {
+  let done = false;
+  const wrapped = Promise.resolve(promise).then(
+    (result) => {
+      done = true;
+      return { ok: true, result };
+    },
+    (err) => {
+      done = true;
+      return { ok: false, err };
+    },
+  );
+  return { promise: wrapped, finished: () => done };
+}
+
+function elapsedMs(options, started) {
+  const now = (options.now ?? Date.now)();
+  return Math.max(0, now - started);
+}
+
+function logHedge(options, fields) {
+  logLine(options.log, {
+    event: 'model_route_hedge',
+    class: options.taskClass,
+    primary: options.from,
+    fallback: options.fallback?.provider ?? null,
+    fired: fields.fired,
+    winner: fields.winner,
+    ms: fields.ms,
+  });
+}
 
 function read(env, name) {
   const value = env?.[name];
@@ -348,12 +512,16 @@ function bedrockCallerModel(callerModel) {
 }
 
 /**
- * The other of Gemini and Bedrock. The Bedrock model is the caller's Claude
- * lane id when Bedrock has that profile. The Gemini model is never a Claude id.
+ * The other provider. Parent reply's Gemini peer is Gateway Claude. Every other
+ * Gemini lane still peers with Bedrock, using the caller's Claude lane id when
+ * Bedrock has that profile. The Gemini model is never a Claude id.
  */
-export function crossProviderPeer(route, callerModel) {
+export function crossProviderPeer(route, callerModel, taskClass) {
   if (!route) return null;
   if (route.provider === 'gemini') {
+    if (taskClass === 'parent_reply') {
+      return { provider: 'gateway', model: GATEWAY_PARENT_REPLY_MODEL };
+    }
     return { provider: 'bedrock', model: bedrockCallerModel(callerModel) };
   }
   if (route.provider === 'bedrock') {
@@ -366,8 +534,8 @@ export function crossProviderPeer(route, callerModel) {
   return null;
 }
 
-function failoverRoute(route, configured, callerModel) {
-  const peer = crossProviderPeer(route, callerModel);
+function failoverRoute(route, configured, callerModel, taskClass) {
+  const peer = crossProviderPeer(route, callerModel, taskClass);
   if (configured && configured.provider !== route.provider) return configured;
   return peer ?? configured;
 }
@@ -594,6 +762,74 @@ async function readStream(stream, onEvent) {
   }
 }
 
+function abortStream(stream) {
+  if (!stream || typeof stream !== 'object') return;
+  try {
+    if (typeof stream.abort === 'function') stream.abort();
+  } catch {
+    // The abort is best-effort. The signal on the request is what stops the bill.
+  }
+}
+
+/**
+ * Reads a stream into a queue until release. The first content event, a clean
+ * end, or an error before content settles `first`. Events stay queued until
+ * this stream is the one the parent will see.
+ */
+function watchStream(stream) {
+  let released = false;
+  let forward = null;
+  const queue = [];
+  let saw = false;
+  let resolved = false;
+  let resolveFirst;
+  const first = new Promise((resolve) => {
+    resolveFirst = resolve;
+  });
+  const resolveOnce = (value) => {
+    if (resolved) return;
+    resolved = true;
+    resolveFirst(value);
+  };
+  const onEvent = (event) => {
+    if (!saw && isContentEvent(event)) {
+      saw = true;
+      resolveOnce({ kind: 'content' });
+    }
+    if (!released) queue.push(event);
+    else if (forward) forward(event);
+  };
+  const reading = readStream(stream, onEvent).then(
+    (outcome) => {
+      if (!saw) {
+        resolveOnce(outcome.error ? { kind: 'error', error: outcome.error } : { kind: 'end' });
+      }
+      return outcome;
+    },
+    (error) => {
+      if (!saw) resolveOnce({ kind: 'error', error });
+      return { saw, error, message: null };
+    },
+  );
+  return {
+    first,
+    saw: () => saw,
+    release(fn) {
+      forward = fn;
+      released = true;
+      const batch = queue.splice(0, queue.length);
+      for (const event of batch) fn(event);
+    },
+    drop() {
+      released = true;
+      forward = null;
+      queue.length = 0;
+      abortStream(stream);
+    },
+    reading,
+  };
+}
+
 function createMessageFacade() {
   const listeners = new Map();
   const queue = [];
@@ -747,8 +983,11 @@ export function withProviderFailover(primary, options) {
   const fallbackBlocked = (params) => {
     const feature = serverTool(params);
     // Gemini serves web_search / web_fetch through grounding and url_context.
+    // Gateway is the Anthropic Messages API. It serves the same server tools.
     const serves =
-      options.fallback.provider === 'anthropic' || options.fallback.provider === 'gemini';
+      options.fallback.provider === 'anthropic' ||
+      options.fallback.provider === 'gemini' ||
+      options.fallback.provider === 'gateway';
     return feature && !serves ? feature : null;
   };
   const logSkip = (feature) => {
@@ -771,10 +1010,19 @@ export function withProviderFailover(primary, options) {
       type: err?.error?.error?.type ?? errorKind(err),
     });
   };
-  const fallbackParams = (params) => ({
-    ...paramsForFallback(params, options.fallback.provider),
-    model: options.fallback.model ?? options.primaryModel ?? params?.model,
-  });
+  const shapePrimary = (params) =>
+    prepareParentReply(
+      params,
+      options.taskClass,
+      options.from,
+      options.primaryModel ?? params?.model,
+    );
+  const fallbackParams = (params) => {
+    const model = options.fallback.model ?? options.primaryModel ?? params?.model ?? null;
+    const base = paramsForFallback(params, options.fallback.provider);
+    const next = base && typeof base === 'object' ? { ...base, model } : { model };
+    return prepareParentReply(next, options.taskClass, options.fallback.provider, model);
+  };
   const primaryModelOf = (params) => options.primaryModel ?? params?.model ?? null;
   const fallbackModelOf = (params) =>
     options.fallback.model ?? options.primaryModel ?? params?.model ?? null;
@@ -814,12 +1062,144 @@ export function withProviderFailover(primary, options) {
     if (cause) throw stampServedRoute(cause, options.from, primaryModelOf(params));
     throw stampServedRoute(err, options.fallback.provider, fallbackModelOf(params));
   };
+  const sleep = (ms, signal) => (options.sleep ?? defaultSleep)(ms, signal);
+  const hedgeOn = (params) =>
+    !fallbackBlocked(params) &&
+    hedgeDelayMs({ taskClass: options.taskClass, env: options.env }) != null;
+
+  async function hedgedCreate(params, rest) {
+    const delay = hedgeDelayMs({ taskClass: options.taskClass, env: options.env });
+    const started = (options.now ?? Date.now)();
+    if (!beginPrimary(options)) {
+      logHedge(options, { fired: false, winner: 'fallback', ms: 0 });
+      return callFallback('create', params, rest, null);
+    }
+    const primaryAbort = new AbortController();
+    const timerAbort = new AbortController();
+    const caller = callerSignal(rest);
+    if (caller?.aborted) throw new Anthropic.APIUserAbortError();
+    caller?.addEventListener(
+      'abort',
+      () => {
+        primaryAbort.abort();
+        timerAbort.abort();
+      },
+      { once: true },
+    );
+    const primaryCall = settle(
+      Promise.resolve().then(() =>
+        primary.messages.create.call(
+          primary.messages,
+          shapePrimary(params),
+          ...restWithSignal(rest, primaryAbort.signal),
+        ),
+      ),
+    );
+    const timer = settle(sleep(delay, timerAbort.signal));
+    const first = await Promise.race([
+      primaryCall.promise.then((outcome) => ({ from: 'primary', outcome })),
+      timer.promise.then((outcome) => ({ from: 'timer', outcome })),
+    ]);
+    const finishPrimary = (outcome) => {
+      timerAbort.abort();
+      if (outcome.ok) {
+        notePrimary(options, false);
+        logHedge(options, { fired: false, winner: 'primary', ms: elapsedMs(options, started) });
+        return stampServedRoute(outcome.result, options.from, primaryModelOf(params));
+      }
+      if (isAbortError(outcome.err) || !isFailoverError(outcome.err)) {
+        throw stampServedRoute(outcome.err, options.from, primaryModelOf(params));
+      }
+      notePrimary(options, true);
+      logFailover(outcome.err);
+      logHedge(options, { fired: false, winner: null, ms: elapsedMs(options, started) });
+      return callFallback('create', params, rest, outcome.err);
+    };
+    if (first.from === 'primary' || primaryCall.finished()) {
+      const outcome = first.from === 'primary' ? first.outcome : await primaryCall.promise;
+      return finishPrimary(outcome);
+    }
+    if (!first.outcome.ok && isAbortError(first.outcome.err)) {
+      return finishPrimary(await primaryCall.promise);
+    }
+    const fallbackAbort = new AbortController();
+    caller?.addEventListener('abort', () => fallbackAbort.abort(), { once: true });
+    const fallbackCall = settle(
+      Promise.resolve().then(async () => {
+        const fallback = clientFor();
+        return fallback.messages.create.call(
+          fallback.messages,
+          fallbackParams(params),
+          ...restWithSignal(rest, fallbackAbort.signal),
+        );
+      }),
+    );
+    const raced = await Promise.race([
+      primaryCall.promise.then((outcome) => ({ who: 'primary', outcome })),
+      fallbackCall.promise.then((outcome) => ({ who: 'fallback', outcome })),
+    ]);
+    const take = (who, outcome) => {
+      timerAbort.abort();
+      if (who === 'primary') fallbackAbort.abort();
+      else primaryAbort.abort();
+      const loser = who === 'primary' ? fallbackCall.promise : primaryCall.promise;
+      loser.then(
+        () => {},
+        () => {},
+      );
+      if (who === 'primary') notePrimary(options, false);
+      logHedge(options, { fired: true, winner: who, ms: elapsedMs(options, started) });
+      const provider = who === 'primary' ? options.from : options.fallback.provider;
+      const model = who === 'primary' ? primaryModelOf(params) : fallbackModelOf(params);
+      return stampServedRoute(outcome.result, provider, model);
+    };
+    if (raced.outcome.ok) return take(raced.who, raced.outcome);
+    if (isAbortError(raced.outcome.err)) {
+      primaryAbort.abort();
+      fallbackAbort.abort();
+      timerAbort.abort();
+      const provider = raced.who === 'primary' ? options.from : options.fallback.provider;
+      const model = raced.who === 'primary' ? primaryModelOf(params) : fallbackModelOf(params);
+      throw stampServedRoute(raced.outcome.err, provider, model);
+    }
+    const otherWho = raced.who === 'primary' ? 'fallback' : 'primary';
+    const other = otherWho === 'primary' ? await primaryCall.promise : await fallbackCall.promise;
+    if (other.ok) return take(otherWho, other);
+    primaryAbort.abort();
+    fallbackAbort.abort();
+    timerAbort.abort();
+    const primaryOutcome = raced.who === 'primary' ? raced.outcome : other;
+    const fallbackOutcome = raced.who === 'fallback' ? raced.outcome : other;
+    if (isFailoverError(primaryOutcome.err)) notePrimary(options, true);
+    logHedge(options, { fired: true, winner: null, ms: elapsedMs(options, started) });
+    if (isAbortError(primaryOutcome.err)) {
+      throw stampServedRoute(primaryOutcome.err, options.from, primaryModelOf(params));
+    }
+    if (fallbackUnavailable(fallbackOutcome.err)) {
+      return refuseFallback(fallbackOutcome.err, params, primaryOutcome.err);
+    }
+    if (
+      fallbackOutcome.err &&
+      typeof fallbackOutcome.err === 'object' &&
+      primaryOutcome.err &&
+      !fallbackOutcome.err.cause
+    ) {
+      try {
+        fallbackOutcome.err.cause = primaryOutcome.err;
+      } catch {
+        // A frozen error still surfaces. The cause is only for the trace.
+      }
+    }
+    throw stampServedRoute(fallbackOutcome.err, options.fallback.provider, fallbackModelOf(params));
+  }
+
   const send = async (method, params, rest) => {
     const blocked = fallbackBlocked(params);
+    if (method === 'create' && hedgeOn(params)) return hedgedCreate(params, rest);
     if (!blocked && !beginPrimary(options)) return callFallback(method, params, rest, null);
     try {
       const value = primary.messages[method];
-      const result = await value.call(primary.messages, params, ...rest);
+      const result = await value.call(primary.messages, shapePrimary(params), ...rest);
       notePrimary(options, false);
       return stampServedRoute(result, options.from, primaryModelOf(params));
     } catch (err) {
@@ -866,15 +1246,187 @@ export function withProviderFailover(primary, options) {
       stampServedRoute(outcome.message, options.fallback.provider, fallbackModelOf(params)),
     );
   }
+  function streamUsable(event) {
+    return event?.kind === 'content' || event?.kind === 'end';
+  }
+  async function finishWatch(facade, watch, who, params, rest, started, fired) {
+    watch.release((event) => facade.push(event));
+    const outcome = await watch.reading;
+    const provider = who === 'primary' ? options.from : options.fallback.provider;
+    const model = who === 'primary' ? primaryModelOf(params) : fallbackModelOf(params);
+    if (outcome.error) {
+      if (!outcome.saw && who === 'primary' && isFailoverError(outcome.error) && !fired) {
+        notePrimary(options, true);
+        logFailover(outcome.error);
+        logHedge(options, { fired, winner: null, ms: elapsedMs(options, started) });
+        await pipeFallback(facade, params, rest, outcome.error);
+        return;
+      }
+      if (who === 'primary' && isFailoverError(outcome.error)) notePrimary(options, true);
+      logHedge(options, { fired, winner: who, ms: elapsedMs(options, started) });
+      throw stampServedRoute(outcome.error, provider, model);
+    }
+    if (who === 'primary') notePrimary(options, false);
+    logHedge(options, { fired, winner: who, ms: elapsedMs(options, started) });
+    facade.finish(stampServedRoute(outcome.message, provider, model));
+  }
+  async function hedgedDrive(facade, params, rest) {
+    const delay = hedgeDelayMs({ taskClass: options.taskClass, env: options.env });
+    const started = (options.now ?? Date.now)();
+    if (!beginPrimary(options)) {
+      logHedge(options, { fired: false, winner: 'fallback', ms: 0 });
+      await pipeFallback(facade, params, rest, null);
+      return;
+    }
+    const primaryAbort = new AbortController();
+    const timerAbort = new AbortController();
+    const caller = callerSignal(rest);
+    if (caller?.aborted) throw new Anthropic.APIUserAbortError();
+    let stream;
+    try {
+      stream = primary.messages.stream.call(
+        primary.messages,
+        shapePrimary(params),
+        ...restWithSignal(rest, primaryAbort.signal),
+      );
+    } catch (err) {
+      timerAbort.abort();
+      if (!isFailoverError(err)) throw stampServedRoute(err, options.from, primaryModelOf(params));
+      notePrimary(options, true);
+      logFailover(err);
+      logHedge(options, { fired: false, winner: null, ms: elapsedMs(options, started) });
+      await pipeFallback(facade, params, rest, err);
+      return;
+    }
+    const watch = watchStream(stream);
+    caller?.addEventListener(
+      'abort',
+      () => {
+        primaryAbort.abort();
+        timerAbort.abort();
+        watch.drop();
+      },
+      { once: true },
+    );
+    const timer = settle(sleep(delay, timerAbort.signal));
+    const first = await Promise.race([
+      watch.first.then((event) => ({ from: 'primary', event })),
+      timer.promise.then((outcome) => ({ from: 'timer', outcome })),
+    ]);
+    const primaryAlready = first.from === 'primary' || watch.saw();
+    const primaryEvent = first.from === 'primary' ? first.event : { kind: 'content' };
+    if (primaryAlready && streamUsable(primaryEvent)) {
+      timerAbort.abort();
+      await finishWatch(facade, watch, 'primary', params, rest, started, false);
+      return;
+    }
+    if (first.from === 'primary' && first.event.kind === 'error') {
+      timerAbort.abort();
+      watch.drop();
+      if (isAbortError(first.event.error) || !isFailoverError(first.event.error)) {
+        throw stampServedRoute(first.event.error, options.from, primaryModelOf(params));
+      }
+      notePrimary(options, true);
+      logFailover(first.event.error);
+      logHedge(options, { fired: false, winner: null, ms: elapsedMs(options, started) });
+      await pipeFallback(facade, params, rest, first.event.error);
+      return;
+    }
+    if (!first.outcome?.ok && isAbortError(first.outcome?.err)) {
+      watch.drop();
+      const outcome = await watch.reading;
+      throw stampServedRoute(
+        outcome.error ?? first.outcome.err,
+        options.from,
+        primaryModelOf(params),
+      );
+    }
+    const fallbackAbort = new AbortController();
+    caller?.addEventListener('abort', () => fallbackAbort.abort(), { once: true });
+    let fallbackStream;
+    try {
+      const fallback = clientFor();
+      const method = fallback.messages.stream;
+      if (typeof method !== 'function') {
+        throw new LlmProviderError(
+          'fallback provider has no messages.stream',
+          'provider_not_wired',
+        );
+      }
+      fallbackStream = method.call(
+        fallback.messages,
+        fallbackParams(params),
+        ...restWithSignal(rest, fallbackAbort.signal),
+      );
+    } catch (err) {
+      timerAbort.abort();
+      if (fallbackUnavailable(err)) {
+        await finishWatch(facade, watch, 'primary', params, rest, started, false);
+        return;
+      }
+      watch.drop();
+      primaryAbort.abort();
+      throw stampServedRoute(err, options.fallback.provider, fallbackModelOf(params));
+    }
+    const other = watchStream(fallbackStream);
+    const raced = await Promise.race([
+      watch.first.then((event) => ({ who: 'primary', event })),
+      other.first.then((event) => ({ who: 'fallback', event })),
+    ]);
+    const winner = streamUsable(raced.event)
+      ? raced
+      : await (raced.who === 'primary' ? other.first : watch.first).then((event) => ({
+          who: raced.who === 'primary' ? 'fallback' : 'primary',
+          event,
+        }));
+    timerAbort.abort();
+    if (!streamUsable(winner.event)) {
+      watch.drop();
+      other.drop();
+      primaryAbort.abort();
+      fallbackAbort.abort();
+      const err = winner.event?.error ?? raced.event?.error;
+      if (isFailoverError(err)) notePrimary(options, true);
+      logHedge(options, { fired: true, winner: null, ms: elapsedMs(options, started) });
+      throw stampServedRoute(err, options.fallback.provider, fallbackModelOf(params));
+    }
+    if (winner.who === 'primary') {
+      other.drop();
+      fallbackAbort.abort();
+      other.reading.then(
+        () => {},
+        () => {},
+      );
+      if (isFailoverError(raced.who === 'fallback' ? raced.event?.error : null)) {
+        // The fallback lost. Its error is not the parent's.
+      }
+      await finishWatch(facade, watch, 'primary', params, rest, started, true);
+      return;
+    }
+    watch.drop();
+    primaryAbort.abort();
+    watch.reading.then(
+      () => {},
+      () => {},
+    );
+    const primaryErr = raced.who === 'primary' ? raced.event : null;
+    if (primaryErr?.kind === 'error' && isFailoverError(primaryErr.error))
+      notePrimary(options, true);
+    await finishWatch(facade, other, 'fallback', params, rest, started, true);
+  }
   async function driveStream(facade, params, rest) {
     const blocked = fallbackBlocked(params);
+    if (!blocked && hedgeOn(params)) {
+      await hedgedDrive(facade, params, rest);
+      return;
+    }
     if (!blocked && !beginPrimary(options)) {
       await pipeFallback(facade, params, rest, null);
       return;
     }
     let stream;
     try {
-      stream = primary.messages.stream.call(primary.messages, params, ...rest);
+      stream = primary.messages.stream.call(primary.messages, shapePrimary(params), ...rest);
     } catch (err) {
       if (!isFailoverError(err) || blocked) {
         if (blocked && isFailoverError(err)) {
@@ -1021,13 +1573,14 @@ export function createRoutedClient(options = {}) {
   });
   const dispatch = (method, params, rest) => {
     const { route, fallback } = live();
-    const chosen = failoverRoute(route, fallback, params?.model);
+    const chosen = failoverRoute(route, fallback, params?.model, taskClass);
     // The second attempt is the other provider. Leaving the caller's retry on
     // the primary spends another full timeout on the provider that just failed.
     const primary = clientFor(route, chosen ? { ...options, maxRetries: 0 } : options);
     const model = route.model ?? params?.model ?? null;
     if (!chosen) {
-      const pending = primary.messages[method].call(primary.messages, params, ...rest);
+      const outgoing = prepareParentReply(params, taskClass, route.provider, model);
+      const pending = primary.messages[method].call(primary.messages, outgoing, ...rest);
       if (method === 'stream') return stampStream(pending, route.provider, model);
       return Promise.resolve(pending).then(
         (result) => stampServedRoute(result, route.provider, model),
@@ -1044,6 +1597,7 @@ export function createRoutedClient(options = {}) {
       log: options.log,
       env,
       now: options.now,
+      sleep: options.sleep,
       buildFallback: () => clientFor(chosen),
     }).messages[method](params, ...rest);
   };

@@ -6,9 +6,9 @@ import {
   LlmProviderError,
   attachModelRouting,
   bedrockCredentials,
-  bedrockLegacyTarget,
   bedrockModelId,
   createClaudeClient,
+  estimateInputTokens,
   graderSymbol,
   inferenceGeo,
   resolveLlmProvider,
@@ -104,120 +104,26 @@ describe('graderSymbol', () => {
   });
 });
 
-describe('bedrock legacy stand-ins (Claude 5.5 not granted on the account)', () => {
-  const base = { max_tokens: 8, messages: [] as unknown[] };
-  async function sent(ctx: { legacy?: boolean }, params: Record<string, unknown>) {
-    const seen: Record<string, unknown>[] = [];
-    const routed = attachModelRouting(
-      {
-        messages: {
-          create: async (p: unknown) => {
-            seen.push(p as Record<string, unknown>);
-            return { via: 'bedrock' };
-          },
-        },
-      },
-      { geo: 'us', stay: () => ({ messages: { create: async () => ({}) } }), ...ctx },
-    );
-    await routed.messages.create({ ...base, ...params });
-    return seen[0];
-  }
-
-  it('sends each 5.5 lane to a 4.x profile and fits the request to it', async () => {
-    expect(
-      await sent(
-        { legacy: true },
-        {
-          model: HAIKU,
-          thinking: { type: 'adaptive' },
-          output_config: { effort: 'medium' },
-        },
-      ),
-    ).toEqual({ ...base, model: 'us.anthropic.claude-haiku-4-5-20251001-v1:0' });
-    expect(
-      await sent(
-        { legacy: true },
-        {
-          model: SONNET_MODEL,
-          thinking: { type: 'between_tools' },
-          output_config: { effort: 'high' },
-        },
-      ),
-    ).toEqual({
-      ...base,
-      model: 'us.anthropic.claude-sonnet-4-6',
-      thinking: { type: 'disabled' },
-      output_config: { effort: 'high' },
-    });
-    expect(
-      await sent(
-        { legacy: true },
-        { model: OPUS_MODEL, thinking: { type: 'adaptive' }, output_config: { effort: 'xhigh' } },
-      ),
-    ).toEqual({
-      ...base,
-      model: 'us.anthropic.claude-opus-4-6-v1',
-      thinking: { type: 'adaptive' },
-      output_config: { effort: 'high' },
-    });
-  });
-
-  it('keeps a Haiku disabled-thinking lane and its structured-output format', async () => {
-    expect(
-      await sent(
-        { legacy: true },
-        {
-          model: HAIKU,
-          thinking: { type: 'disabled' },
-          output_config: { effort: 'low', format: { type: 'json_schema', schema: {} } },
-        },
-      ),
-    ).toMatchObject({
-      thinking: { type: 'disabled' },
-      output_config: { format: { type: 'json_schema', schema: {} } },
-    });
-  });
-
-  it('uses the global profile off the us geo, and leaves a profile id or native mode alone', async () => {
-    expect(bedrockLegacyTarget(SONNET_MODEL, 'eu')?.id).toBe('global.anthropic.claude-sonnet-4-6');
-    expect(bedrockLegacyTarget('us.anthropic.claude-sonnet-4-6', 'us')).toBeNull();
-    expect(await sent({ legacy: true }, { model: 'us.anthropic.claude-sonnet-4-6' })).toMatchObject(
-      {
-        model: 'us.anthropic.claude-sonnet-4-6',
-      },
-    );
-    expect(await sent({}, { model: HAIKU, thinking: { type: 'adaptive' } })).toMatchObject({
-      model: 'us.anthropic.claude-haiku-5-5',
-      thinking: { type: 'adaptive' },
-    });
-  });
-
-  it('is on for runtime, off for eval, and off once BEDROCK_CLAUDE_GEN=5.5', async () => {
-    const calls: string[] = [];
-    const fetchFake = async (_url: unknown, init?: { body?: unknown }) => {
-      calls.push(String(JSON.stringify(init?.body ?? '')));
-      return new Response('{}', { status: 400 });
-    };
-    for (const [scope, env, expectUrl] of [
-      ['runtime', BEDROCK_ENV, 'claude-haiku-4-5'],
-      ['eval', BEDROCK_ENV, 'claude-haiku-5-5'],
-      ['runtime', { ...BEDROCK_ENV, BEDROCK_CLAUDE_GEN: '5.5' }, 'claude-haiku-5-5'],
-    ] as const) {
+describe('bedrock sends the 5.5 profile', () => {
+  it('requests the 5.5 id for runtime and for eval', async () => {
+    for (const scope of ['runtime', 'eval'] as const) {
       const urls: string[] = [];
       const client = createClaudeClient({
         timeout: 1000,
         maxRetries: 0,
         scope,
-        env,
-        fetch: async (url: unknown, init?: unknown) => {
+        env: BEDROCK_ENV,
+        fetch: async (url: unknown) => {
           urls.push(String(url));
-          return fetchFake(url, init as { body?: unknown });
+          return new Response('{}', { status: 400 });
         },
       });
       await client.messages
         .create({ model: HAIKU, max_tokens: 8, messages: [{ role: 'user', content: 'hi' }] })
         .catch(() => undefined);
-      expect(decodeURIComponent(urls[0] ?? '')).toContain(expectUrl);
+      const url = decodeURIComponent(urls[0] ?? '');
+      expect(url).toContain('claude-haiku-5-5');
+      expect(url).not.toContain('claude-haiku-4-5');
     }
   });
 });
@@ -267,8 +173,59 @@ describe('attachModelRouting', () => {
     expect(seen[1]).toMatchObject({
       stay: { model: HAIKU, tools: [{ type: 'web_search_20250305' }] },
     });
-    expect(await routed.messages.countTokens?.({ model: HAIKU })).toEqual({ input_tokens: 7 });
-    expect(reasons).toEqual(['server_tool:web_search_20250305', 'count_tokens']);
+    const counted = await routed.messages.countTokens?.({
+      model: HAIKU,
+      messages: [{ role: 'user', content: 'hi' }],
+    });
+    expect(counted).toEqual({
+      input_tokens: estimateInputTokens({
+        model: HAIKU,
+        messages: [{ role: 'user', content: 'hi' }],
+      }),
+    });
+    expect(reasons).toEqual(['server_tool:web_search_20250305']);
+  });
+
+  it('counts tokens on the same client when that client has the method', async () => {
+    const seen: unknown[] = [];
+    const fake = {
+      messages: {
+        create: async () => ({ via: 'bedrock' }),
+        countTokens: async (params: unknown) => {
+          seen.push(params);
+          return { input_tokens: 3 };
+        },
+      },
+    };
+    const routed = attachModelRouting(fake, {
+      geo: 'us',
+      stay() {
+        throw new Error('countTokens must not stay on direct Anthropic');
+      },
+    });
+    expect(await routed.messages.countTokens?.({ model: HAIKU })).toEqual({ input_tokens: 3 });
+    expect(seen).toEqual([{ model: HAIKU }]);
+  });
+
+  it('estimates when the same client has no count_tokens route', async () => {
+    const fake = {
+      messages: {
+        create: async () => ({ via: 'bedrock' }),
+        countTokens: async () => {
+          throw Object.assign(new Error('404 count_tokens not found'), { status: 404 });
+        },
+      },
+    };
+    const routed = attachModelRouting(fake, {
+      geo: 'us',
+      stay() {
+        throw new Error('countTokens must not stay on direct Anthropic');
+      },
+    });
+    const request = { model: HAIKU, messages: [{ role: 'user', content: 'hi' }] };
+    expect(await routed.messages.countTokens?.(request)).toEqual({
+      input_tokens: estimateInputTokens(request),
+    });
   });
 });
 
@@ -378,12 +335,94 @@ describe('createClaudeClient', () => {
     expect(seen[0]?.url).toContain('api.anthropic.com');
     expect(seen[0]?.url).not.toContain('bedrock');
     expect(JSON.parse(seen[0]?.body ?? '')).toMatchObject({ model: HAIKU });
+    const countRequest = {
+      model: HAIKU,
+      messages: [{ role: 'user' as const, content: 'hi' }],
+    };
+    const counted = await client.messages.countTokens(countRequest);
+    expect(counted.input_tokens).toBe(4);
+    expect(seen[1]?.url).toContain('count_tokens');
+    expect(seen[1]?.url).not.toContain('api.anthropic.com');
+  });
+
+  it('counts on the gateway and estimates when that host has no count_tokens', async () => {
+    const seen: string[] = [];
+    const client = createClaudeClient({
+      apiKey: 'gateway-key',
+      baseURL: 'https://ai-gateway.vercel.sh',
+      timeout: 1000,
+      maxRetries: 0,
+      env: {},
+      fetch: async (input: string | URL | Request) => {
+        const url =
+          typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        seen.push(url);
+        if (url.includes('count_tokens')) {
+          return new Response(JSON.stringify({ error: { message: 'not found' } }), {
+            status: 404,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        return new Response(JSON.stringify(MESSAGE), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      },
+    });
+    const request = {
+      model: HAIKU,
+      max_tokens: 8,
+      messages: [{ role: 'user' as const, content: 'hi' }],
+    };
+    const counted = await client.messages.countTokens(request);
+    expect(counted.input_tokens).toBe(estimateInputTokens(request));
+    expect(seen[0]).toContain('https://ai-gateway.vercel.sh');
+    expect(seen[0]).toContain('count_tokens');
+    expect(seen.some((url) => url.includes('api.anthropic.com'))).toBe(false);
+    await client.messages.create(request);
+    expect(seen.at(-1)).toContain('https://ai-gateway.vercel.sh');
+    expect(seen.at(-1)).not.toContain('count_tokens');
+  });
+
+  it('does not estimate a gateway count that the host answered', async () => {
+    const client = createClaudeClient({
+      apiKey: 'gateway-key',
+      baseURL: 'https://ai-gateway.vercel.sh',
+      timeout: 1000,
+      maxRetries: 0,
+      env: {},
+      fetch: async () =>
+        new Response(JSON.stringify({ input_tokens: 11 }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+    });
     const counted = await client.messages.countTokens({
       model: HAIKU,
       messages: [{ role: 'user', content: 'hi' }],
     });
-    expect(counted.input_tokens).toBe(4);
-    expect(seen[1]?.url).toContain('count_tokens');
+    expect(counted.input_tokens).toBe(11);
+  });
+
+  it('lets an auth failure on the gateway count stop the spend cap', async () => {
+    const client = createClaudeClient({
+      apiKey: 'gateway-key',
+      baseURL: 'https://ai-gateway.vercel.sh',
+      timeout: 1000,
+      maxRetries: 0,
+      env: {},
+      fetch: async () =>
+        new Response(JSON.stringify({ error: { message: 'unauthorized' } }), {
+          status: 401,
+          headers: { 'content-type': 'application/json' },
+        }),
+    });
+    await expect(
+      client.messages.countTokens({
+        model: HAIKU,
+        messages: [{ role: 'user', content: 'hi' }],
+      }),
+    ).rejects.toMatchObject({ status: 401 });
   });
 
   it('names a server tool that cannot stay on Anthropic because the key is missing', async () => {

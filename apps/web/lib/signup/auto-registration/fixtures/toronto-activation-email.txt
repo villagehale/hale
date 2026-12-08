@@ -1,0 +1,16 @@
+From: City of Toronto <toronto@active.com>
+To: test.parent@example.com
+Subject: New account activation
+
+Dear Test Parent,
+
+Thank you for creating an account with City of Toronto Recreation. Activate it by opening this link. The token below is fixture data.
+
+https://anc.ca.apm.activecommunities.com/toronto/ActiveNet_Login/NewAccountActivation?id=fixture-toronto-token
+
+This link can be used once. If you did not create an account, ignore this message.
+
+City of Toronto
+https://www.toronto.ca/recreation
+http://anc.ca.apm.activecommunities.com/toronto/ActiveNet_Login/NewAccountActivation?id=fixture-toronto-http
+https://evil.example/activate?id=fixture-toronto-token

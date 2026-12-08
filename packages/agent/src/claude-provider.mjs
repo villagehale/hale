@@ -14,8 +14,10 @@
 // Calls Bedrock cannot serve stay on Anthropic, and say so. They are not
 // silently dropped and not sent to a host that will 400:
 //   - server-side tools (web_search, web_fetch, code execution, tool search)
-//   - messages.countTokens (Bedrock CountTokens does not cover Claude 5.5, and
-//     @anthropic-ai/bedrock-sdk 0.12 deletes the method)
+// messages.countTokens stays on the same client. Bedrock's SDK deletes the
+// method, and the AI Gateway may not serve /v1/messages/count_tokens. Either
+// case returns a local token estimate so a spend cap still has a number. It
+// does not fall through to direct Anthropic.
 // The Messages body otherwise goes through unchanged, including thinking,
 // output_config, cache_control, and tool_use. Prompt caching (5 minute and 1
 // hour) is supported on Haiku 5.5, Sonnet 5.5, and Opus 5.5. Files API,
@@ -77,35 +79,9 @@ export const BEDROCK_MODELS = {
   },
 };
 
-// AWS has not opened Claude 5.5 on the Hale Bedrock account (156189283302): the model
-// agreement reads NOT_AVAILABLE and every 5.5 call is a 403 "not available for this
-// account" (Dec 3 and Dec 7 2026). Runtime failover therefore sends the newest
-// generation the account can call, until BEDROCK_CLAUDE_GEN=5.5 says the gate is open.
-// Eval scope never downgrades: an eval on Bedrock names the model it really ran.
-// Each target was called live on the account on 2026-12-07.
-export const BEDROCK_LEGACY = {
-  'claude-haiku-5-5': {
-    kind: 'haiku',
-    profiles: {
-      us: 'us.anthropic.claude-haiku-4-5-20251001-v1:0',
-      global: 'global.anthropic.claude-haiku-4-5-20251001-v1:0',
-    },
-  },
-  'claude-sonnet-5-5': {
-    kind: 'sonnet',
-    profiles: {
-      us: 'us.anthropic.claude-sonnet-4-6',
-      global: 'global.anthropic.claude-sonnet-4-6',
-    },
-  },
-  'claude-opus-5-5': {
-    kind: 'opus',
-    profiles: {
-      us: 'us.anthropic.claude-opus-4-6-v1',
-      global: 'global.anthropic.claude-opus-4-6-v1',
-    },
-  },
-};
+// A Bedrock call names the 5.5 profile. The Hale account is not granted Claude 5.5
+// (403, Dec 3 and Dec 7 2026), so parent-reply failover does not stand in a 4.x id.
+// That lane leaves Gemini for Gateway Claude instead. See model-router.mjs.
 
 const GEOS = new Set(['us', 'ca', 'eu', 'au', 'jp', 'global']);
 
@@ -163,33 +139,6 @@ export function bedrockModelId(model, geo = 'us') {
     );
   }
   return id;
-}
-
-/** The legacy Bedrock profile for a Hale 5.5 lane id, or null when the id is not one. */
-export function bedrockLegacyTarget(model, geo = 'us') {
-  const row = typeof model === 'string' ? BEDROCK_LEGACY[model] : undefined;
-  if (!row) return null;
-  return { id: geo === 'us' ? row.profiles.us : row.profiles.global, kind: row.kind };
-}
-
-/**
- * The request a 5.5 lane built, made valid for the 4.x model that stands in for it.
- * Measured on the account: Haiku 4.5 400s on adaptive thinking and on any effort;
- * Sonnet 4.6 and Opus 4.6 400 on `between_tools` and on effort `xhigh`.
- */
-export function bedrockLegacyParams(params, kind) {
-  const { thinking, output_config: outputConfig, ...rest } = params;
-  const out = { ...rest };
-  if (thinking?.type === 'between_tools') out.thinking = { type: 'disabled' };
-  else if (thinking && !(kind === 'haiku' && thinking.type === 'adaptive')) out.thinking = thinking;
-  if (outputConfig) {
-    const { effort, ...config } = outputConfig;
-    if (kind !== 'haiku' && effort !== undefined) {
-      config.effort = effort === 'xhigh' ? 'high' : effort;
-    }
-    if (Object.keys(config).length > 0) out.output_config = config;
-  }
-  return out;
 }
 
 export function graderSymbol(tier, env = process.env) {
@@ -358,15 +307,6 @@ function noteStay(reason, feature) {
   console.info(`llm_provider stayed=anthropic reason=${reason}${featurePart}`);
 }
 
-function noteLegacy(lane, id) {
-  const key = `legacy:${lane}`;
-  if (noted.has(key)) return;
-  noted.add(key);
-  console.info(
-    `llm_provider bedrock_legacy lane=${lane} model=${id} reason=claude_5_5_not_granted`,
-  );
-}
-
 function anthropicStay(options, env, reason, feature) {
   const apiKey = options.apiKey ?? read(env, 'ANTHROPIC_API_KEY');
   if (!apiKey) {
@@ -379,6 +319,60 @@ function anthropicStay(options, env, reason, feature) {
   return new Anthropic(anthropicOptions({ ...options, apiKey, baseURL: undefined }));
 }
 
+/**
+ * Input tokens for a spend cap when the client cannot count. Same bytes/3
+ * heuristic as the eval dry-run estimate: not a bound, and not a skipped cap.
+ */
+export function estimateInputTokens(request) {
+  const { system, messages, tools, output_config } = request ?? {};
+  const bytes = Buffer.byteLength(JSON.stringify({ system, messages, tools, output_config }));
+  return Math.ceil(bytes / 3);
+}
+
+function countTokensUnsupported(err) {
+  const status = err?.status ?? err?.statusCode;
+  if (status === 404 || status === 405 || status === 501) return true;
+  if (err?.name === 'NotFoundError') return true;
+  const message = String(err?.message ?? '').toLowerCase();
+  return (
+    status === 400 &&
+    /count[_ ]tokens/.test(message) &&
+    /not found|not supported|unknown|unrecognized/.test(message)
+  );
+}
+
+function noteCountEstimate(reason) {
+  const key = `count_estimate:${reason}`;
+  if (noted.has(key)) return;
+  noted.add(key);
+  console.info(`llm_provider count_tokens=estimate reason=${reason}`);
+}
+
+function estimatedCount(request, reason) {
+  noteCountEstimate(reason);
+  return { input_tokens: estimateInputTokens(request) };
+}
+
+/** Count on this client. A missing or unsupported endpoint estimates instead. */
+function countTokensOrEstimate(method, thisArg, params, rest) {
+  if (typeof method !== 'function') return Promise.resolve(estimatedCount(params, 'missing'));
+  return Promise.resolve()
+    .then(() => method.call(thisArg, params, ...rest))
+    .catch((err) => {
+      if (countTokensUnsupported(err)) return estimatedCount(params, 'unsupported');
+      throw err;
+    });
+}
+
+/** Gateway clients keep create on their base URL and estimate when count_tokens 404s. */
+function withCountTokensFallback(client) {
+  const messages = client.messages;
+  const method =
+    typeof messages.countTokens === 'function' ? messages.countTokens.bind(messages) : undefined;
+  messages.countTokens = (params, ...rest) => countTokensOrEstimate(method, messages, params, rest);
+  return client;
+}
+
 export function attachModelRouting(client, ctx) {
   const messages = new Proxy(client.messages, {
     get(target, prop, receiver) {
@@ -386,27 +380,20 @@ export function attachModelRouting(client, ctx) {
         return Reflect.get(target, prop, receiver);
       }
       const value = Reflect.get(target, prop, receiver);
+      if (prop === 'countTokens') {
+        return (params, ...rest) => countTokensOrEstimate(value, target, params, rest);
+      }
       return (params, ...rest) => {
         const feature = serverToolFeature(params);
-        if (feature || prop === 'countTokens') {
-          const reason = feature ? 'server_tool' : 'count_tokens';
+        if (feature) {
           let stayed;
           try {
-            stayed = ctx.stay(reason, feature ?? undefined);
+            stayed = ctx.stay('server_tool', feature);
           } catch (err) {
             return Promise.reject(err);
           }
           const method = stayed.messages[prop];
           return method.call(stayed.messages, params, ...rest);
-        }
-        const legacy = ctx.legacy ? bedrockLegacyTarget(params?.model, ctx.geo) : null;
-        if (legacy) {
-          noteLegacy(params.model, legacy.id);
-          return value.call(
-            target,
-            { ...bedrockLegacyParams(params, legacy.kind), model: legacy.id },
-            ...rest,
-          );
         }
         const model = bedrockModelId(params?.model, ctx.geo);
         return value.call(target, { ...params, model }, ...rest);
@@ -479,7 +466,6 @@ function bedrockClient(options, env) {
   let stayed;
   return attachModelRouting(raw, {
     geo,
-    legacy: (options.scope ?? 'runtime') !== 'eval' && read(env, 'BEDROCK_CLAUDE_GEN') !== '5.5',
     stay(reason, feature) {
       noteStay(reason, feature);
       stayed ??= anthropicStay(options, env, reason, feature);
@@ -495,7 +481,10 @@ function bedrockClient(options, env) {
 export function createClaudeClient(options = {}) {
   const env = options.env ?? process.env;
   if (options.baseURL || resolveLlmProvider(env, options.scope ?? 'runtime') === 'anthropic') {
-    return new Anthropic(anthropicOptions(options));
+    const client = new Anthropic(anthropicOptions(options));
+    // A baseURL is the AI Gateway. Its count_tokens route may not exist; the
+    // spend cap still needs a number from this same client.
+    return options.baseURL ? withCountTokensFallback(client) : client;
   }
   return bedrockClient(options, env);
 }

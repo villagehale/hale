@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { SignupPaymentWallet } from '../link/wallet';
 import type { SignupIdentity } from '../types';
 import { BrowserUseApiError, browserUseApi } from './client';
 import {
@@ -1211,6 +1212,372 @@ describe("a portal's profile is seeded with that portal's session only (VIL-825)
       expect(empty.loaded).toEqual({ cookies: [], opened: [], stored: [] });
     },
   );
+
+  it('opens an ActiveNet activation link in the same browser and does not pay', async () => {
+    const run2 = '8c3d4e5f-2a6b-4c7d-9e1f-0a1b2c3d4e5f';
+    const link =
+      'https://anc.ca.apm.activecommunities.com/toronto/ActiveNet_Login/NewAccountActivation?id=fixture-toronto-token';
+    const opened: string[] = [];
+    const { deps, requests } = setup({
+      ...happyRoutes(
+        summaryWith({ outcome: 'needs_human', detail: 'activation_link', checkout_url: null }),
+      ),
+      'POST /runs': [{ body: runCreated }, { body: { ...runCreated, id: run2 } }],
+      [`GET /runs/${run2}/status`]: { body: { status: 'completed' } },
+      [`GET /runs/${run2}/events`]: { body: { events: [], nextAfter: null, hasMore: false } },
+      [`GET /runs/${run2}`]: { body: { ...checkoutSummary, id: run2 } },
+    });
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const wallet = {
+      kind: 'stripe_link_agent_wallet',
+      approvalWindowMinutes: 5,
+      api: new Proxy(
+        {},
+        {
+          get: () => () => {
+            throw new Error('paid');
+          },
+        },
+      ),
+    } as SignupPaymentWallet;
+    const result = await runBrowserUseSignup(
+      input({
+        payment: wallet,
+        readActivationLink: async () => ({ status: 'link', url: link }),
+      }),
+      {
+        ...deps,
+        openActivationLink: async ({ url, browserId }) => {
+          opened.push(`${browserId} ${url}`);
+          return 'opened';
+        },
+      },
+    );
+    expect(result).toMatchObject({ outcome: 'reached_checkout', detail: 'none' });
+    expect(opened).toEqual([`040b64a4-e01c-4b87-8179-44f5bc9093fe ${link}`]);
+    const sent = requests.filter(
+      (request) => request.method === 'POST' && request.path === '/api/v4/runs',
+    );
+    expect(sent).toHaveLength(2);
+    expect(sent[1]?.body).toMatchObject({ sessionId: runCreated.sessionId });
+    expect(JSON.stringify(sent[1]?.body)).not.toContain('browserSettings');
+    const task = (sent[1]?.body as { task: string }).task;
+    expect(task).toContain('"activation_opened": true');
+    expect(task).not.toContain('fixture-toronto-token');
+    expect(JSON.stringify(sent)).not.toContain('fixture-toronto-token');
+    expect(JSON.stringify(result)).not.toContain('fixture-toronto-token');
+    expect(
+      [info, warn]
+        .flatMap((spy) => spy.mock.calls.flat())
+        .map(String)
+        .join(' '),
+    ).not.toContain('fixture-toronto-token');
+  });
+
+  it('stops when no activation link arrives and does not open one', async () => {
+    const opened: string[] = [];
+    const { deps, requests } = setup(
+      happyRoutes(
+        summaryWith({ outcome: 'needs_human', detail: 'activation_link', checkout_url: null }),
+      ),
+    );
+    const result = await runBrowserUseSignup(
+      input({ readActivationLink: async () => ({ status: 'none' }) }),
+      {
+        ...deps,
+        openActivationLink: async () => {
+          opened.push('opened');
+          return 'opened';
+        },
+      },
+    );
+    expect(result).toMatchObject({ outcome: 'error', detail: 'activation_link_timeout' });
+    expect(opened).toEqual([]);
+    expect(
+      requests.filter((request) => request.method === 'POST' && request.path === '/api/v4/runs'),
+    ).toHaveLength(1);
+  });
+
+  it('hands the parent the same browser when activation leaves a sign-in page', async () => {
+    const run2 = '9d4e5f60-3b7c-4d8e-a012-1b2c3d4e5f60';
+    const link =
+      'https://anc.ca.apm.activecommunities.com/toronto/ActiveNet_Login/NewAccountActivation?id=fixture-toronto-token';
+    const { deps, requests } = setup({
+      ...happyRoutes(
+        summaryWith({ outcome: 'needs_human', detail: 'activation_link', checkout_url: null }),
+      ),
+      'POST /runs': [{ body: runCreated }, { body: { ...runCreated, id: run2 } }],
+      [`GET /runs/${run2}/status`]: { body: { status: 'completed' } },
+      [`GET /runs/${run2}/events`]: { body: eventsReady },
+      [`GET /runs/${run2}`]: {
+        body: {
+          ...checkoutSummary,
+          id: run2,
+          output: {
+            ...checkoutSummary.output,
+            outcome: 'needs_login',
+            detail: 'login_wall',
+            checkout_url: null,
+            cart_total_cents: null,
+          },
+        },
+      },
+    });
+    const wallet = {
+      kind: 'stripe_link_agent_wallet',
+      approvalWindowMinutes: 5,
+      api: new Proxy(
+        {},
+        {
+          get: () => () => {
+            throw new Error('paid');
+          },
+        },
+      ),
+    } as SignupPaymentWallet;
+    const result = await runBrowserUseSignup(
+      input({
+        payment: wallet,
+        readActivationLink: async () => ({ status: 'link', url: link }),
+      }),
+      {
+        ...deps,
+        openActivationLink: async ({ browserId }) => {
+          expect(browserId).toBe('040b64a4-e01c-4b87-8179-44f5bc9093fe');
+          return 'opened';
+        },
+      },
+    );
+    expect(result).toMatchObject({
+      outcome: 'needs_login',
+      detail: 'login_wall',
+      liveViewUrl: 'https://live.browser-use.com/s/fixture-live-view-token',
+    });
+    expect(JSON.stringify(result)).not.toContain('fixture-toronto-token');
+    expect(
+      requests.some(
+        (request) => request.method === 'PATCH' && request.path.includes('/browsers/040b64a4'),
+      ),
+    ).toBe(false);
+  });
+
+  const generatedPassword = 'generated-password-fixture';
+  const generatedUser = 'grace@example.test';
+  const sameSignIn = 'https://anc.ca.apm.activecommunities.com/toronto/ActiveNet_Login';
+  const run2 = '2b6c7d8e-3f4a-4b5c-9d6e-7f8a9b0c1d2e';
+  const run3 = '3c7d8e9f-4a5b-4c6d-8e7f-9a0b1c2d3e4f';
+  const activation =
+    'https://anc.ca.apm.activecommunities.com/toronto/ActiveNet_Login/NewAccountActivation?id=fixture-toronto-token';
+
+  function loginWall(id: string) {
+    return {
+      ...checkoutSummary,
+      id,
+      output: {
+        ...checkoutSummary.output,
+        outcome: 'needs_login',
+        detail: 'login_wall',
+        checkout_url: null,
+        cart_total_cents: null,
+      },
+    };
+  }
+
+  function signInRoutes(third: 'checkout' | 'login_wall' | 'none') {
+    const posts = [
+      { body: runCreated },
+      { body: { ...runCreated, id: run2 } },
+      ...(third === 'none' ? [] : [{ body: { ...runCreated, id: run3 } }]),
+    ];
+    return {
+      ...happyRoutes(
+        summaryWith({ outcome: 'needs_human', detail: 'activation_link', checkout_url: null }),
+      ),
+      'POST /runs': posts,
+      [`GET /runs/${run2}/status`]: { body: { status: 'completed' } },
+      [`GET /runs/${run2}/events`]: { body: eventsReady },
+      [`GET /runs/${run2}`]: { body: loginWall(run2) },
+      ...(third === 'none'
+        ? {}
+        : {
+            [`GET /runs/${run3}/status`]: { body: { status: 'completed' } },
+            [`GET /runs/${run3}/events`]: { body: eventsReady },
+            [`GET /runs/${run3}`]: {
+              body: third === 'checkout' ? { ...checkoutSummary, id: run3 } : loginWall(run3),
+            },
+          }),
+    };
+  }
+
+  function aliases(body: unknown): string[] {
+    const bindings = (body as { secretBindings?: { alias: string }[] }).secretBindings ?? [];
+    return bindings.map((binding) => binding.alias);
+  }
+
+  function taskOf(body: unknown): string {
+    return (body as { task: string }).task;
+  }
+
+  const wallet = {
+    kind: 'stripe_link_agent_wallet',
+    approvalWindowMinutes: 5,
+    api: new Proxy(
+      {},
+      {
+        get: () => () => {
+          throw new Error('paid');
+        },
+      },
+    ),
+  } as SignupPaymentWallet;
+
+  it('signs in with the generated credential on the same origin and does not pay', async () => {
+    const { deps, requests } = setup(signInRoutes('checkout'));
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const result = await runBrowserUseSignup(
+      input({
+        payment: wallet,
+        generatedAccount: true,
+        credentials: { username: generatedUser, password: generatedPassword, totp: null },
+        readActivationLink: async () => ({ status: 'link', url: activation }),
+      }),
+      {
+        ...deps,
+        readSignInPage: async () => sameSignIn,
+        openActivationLink: async () => 'opened',
+      },
+    );
+    expect(result).toMatchObject({ outcome: 'reached_checkout', detail: 'none' });
+    const sent = requests.filter(
+      (request) => request.method === 'POST' && request.path === '/api/v4/runs',
+    );
+    expect(sent).toHaveLength(3);
+    expect(aliases(sent[1]?.body)).not.toContain('provider_password');
+    expect(aliases(sent[2]?.body).sort()).toEqual(['provider_password', 'provider_username']);
+    expect(taskOf(sent[2]?.body)).toContain('"generated_account_sign_in": true');
+    expect(taskOf(sent[0]?.body)).not.toContain('generated_account_sign_in');
+    expect(taskOf(sent[1]?.body)).not.toContain('generated_account_sign_in');
+    const logged = [info, warn]
+      .flatMap((spy) => spy.mock.calls.flat())
+      .map(String)
+      .join(' ');
+    expect(logged).not.toContain(generatedPassword);
+    expect(sent.map((request) => taskOf(request.body)).join('\n')).not.toContain(generatedPassword);
+    expect(JSON.stringify(result)).not.toContain(generatedPassword);
+    expect(
+      requests.some(
+        (request) => request.method === 'PATCH' && request.path.includes('/browsers/040b64a4'),
+      ),
+    ).toBe(false);
+  });
+
+  it('refuses the generated password on a different origin', async () => {
+    const { deps, requests } = setup(signInRoutes('none'));
+    const result = await runBrowserUseSignup(
+      input({
+        payment: wallet,
+        generatedAccount: true,
+        credentials: { username: generatedUser, password: generatedPassword, totp: null },
+        readActivationLink: async () => ({ status: 'link', url: activation }),
+      }),
+      {
+        ...deps,
+        readSignInPage: async () => 'https://ca.activenetwork.com/servlet/login',
+        openActivationLink: async () => 'opened',
+      },
+    );
+    expect(result).toMatchObject({
+      outcome: 'needs_login',
+      detail: 'login_wall',
+      liveViewUrl: 'https://live.browser-use.com/s/fixture-live-view-token',
+    });
+    expect(
+      requests.filter((request) => request.method === 'POST' && request.path === '/api/v4/runs'),
+    ).toHaveLength(2);
+  });
+
+  it('refuses a sign-in when no stored credential exists', async () => {
+    const read = vi.fn(async () => sameSignIn);
+    const { deps, requests } = setup(signInRoutes('none'));
+    const result = await runBrowserUseSignup(
+      input({
+        payment: wallet,
+        generatedAccount: true,
+        readActivationLink: async () => ({ status: 'link', url: activation }),
+      }),
+      {
+        ...deps,
+        readSignInPage: read,
+        openActivationLink: async () => 'opened',
+      },
+    );
+    expect(result).toMatchObject({ outcome: 'needs_login', detail: 'login_wall' });
+    expect(read).not.toHaveBeenCalled();
+    expect(
+      requests.filter((request) => request.method === 'POST' && request.path === '/api/v4/runs'),
+    ).toHaveLength(2);
+  });
+
+  it('does not type a parent password into the sign-in page', async () => {
+    const { deps, requests } = setup(signInRoutes('none'));
+    const result = await runBrowserUseSignup(
+      input({
+        payment: wallet,
+        generatedAccount: false,
+        credentials: { username: generatedUser, password: 'parent-password-fixture', totp: null },
+        readActivationLink: async () => ({ status: 'link', url: activation }),
+      }),
+      {
+        ...deps,
+        readSignInPage: async () => sameSignIn,
+        openActivationLink: async () => 'opened',
+      },
+    );
+    expect(result).toMatchObject({ outcome: 'needs_login', detail: 'login_wall' });
+    const sent = requests.filter(
+      (request) => request.method === 'POST' && request.path === '/api/v4/runs',
+    );
+    expect(sent).toHaveLength(2);
+    expect(aliases(sent[1]?.body)).not.toContain('provider_password');
+    expect(JSON.stringify(sent.map((request) => taskOf(request.body)))).not.toContain(
+      'parent-password-fixture',
+    );
+  });
+
+  it('keeps the live-view handoff when the generated sign-in fails', async () => {
+    const { deps, requests } = setup(signInRoutes('login_wall'));
+    const result = await runBrowserUseSignup(
+      input({
+        payment: wallet,
+        generatedAccount: true,
+        credentials: { username: generatedUser, password: generatedPassword, totp: null },
+        readActivationLink: async () => ({ status: 'link', url: activation }),
+      }),
+      {
+        ...deps,
+        readSignInPage: async () => sameSignIn,
+        openActivationLink: async () => 'opened',
+      },
+    );
+    expect(result).toMatchObject({
+      outcome: 'needs_login',
+      detail: 'login_wall',
+      liveViewUrl: 'https://live.browser-use.com/s/fixture-live-view-token',
+    });
+    const sent = requests.filter(
+      (request) => request.method === 'POST' && request.path === '/api/v4/runs',
+    );
+    expect(sent).toHaveLength(3);
+    expect(taskOf(sent[2]?.body)).toContain('"generated_account_sign_in": true');
+    expect(JSON.stringify(result)).not.toContain(generatedPassword);
+    expect(
+      requests.some(
+        (request) => request.method === 'PATCH' && request.path.includes('/browsers/040b64a4'),
+      ),
+    ).toBe(false);
+  });
 });
 
 describe('a start written by the site is not given to the acting agent (VIL-825)', () => {

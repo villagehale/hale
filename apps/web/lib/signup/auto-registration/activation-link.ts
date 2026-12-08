@@ -1,0 +1,175 @@
+/**
+ * ActiveNet account activation is a link in the mail, not a typed code.
+ * hard rule #1: this module returns a URL or nothing. It does not log the
+ * message, the URL, or the token in the query.
+ */
+
+export const ACTIVATION_LINK_TIMEOUT_MS = 120_000;
+export const ACTIVATION_LINK_POLL_MS = 5_000;
+
+/** Vendor mail domains. The link host allowlist is separate and narrower. */
+export const ACTIVE_NET_MAIL_DOMAINS = [
+  'active.com',
+  'activenetwork.com',
+  'activecommunities.com',
+] as const;
+
+export const ACTIVE_NET_LINK_HOST = 'activenetwork.com';
+
+export type ActivationLinkRead =
+  | { status: 'link'; url: string }
+  | { status: 'none' }
+  | { status: 'unavailable' };
+
+export type ActivationLinkFailure =
+  | 'activation_link_unread'
+  | 'activation_link_timeout'
+  | 'activation_link_refused'
+  | 'activation_link_unopened';
+
+export function normalizeHost(hostname: string): string {
+  return hostname
+    .trim()
+    .toLowerCase()
+    .replace(/\.$/, '')
+    .replace(/^www\./, '');
+}
+
+export function isActiveNetProviderHost(hostname: string): boolean {
+  const host = normalizeHost(hostname);
+  return host === 'activecommunities.com' || host.endsWith('.activecommunities.com');
+}
+
+function hostUnder(hostname: string, root: string): boolean {
+  const host = normalizeHost(hostname);
+  return host === root || host.endsWith(`.${root}`);
+}
+
+function senderHost(from: string): string | null {
+  const match = from.toLowerCase().match(/[a-z0-9._%+-]+@([a-z0-9.-]+\.[a-z]{2,})/);
+  if (!match?.[1]) return null;
+  return normalizeHost(match[1]);
+}
+
+/** The city's ActiveNet host, or a vendor mailbox when the provider is ActiveNet. */
+export function activationSenderTrusted(from: string, providerHost: string): boolean {
+  const city = normalizeHost(providerHost);
+  const sender = senderHost(from);
+  if (!city || !sender) return false;
+  if (hostUnder(sender, city)) return true;
+  if (!isActiveNetProviderHost(city)) return false;
+  return ACTIVE_NET_MAIL_DOMAINS.some((domain) => hostUnder(sender, domain));
+}
+
+/**
+ * https only, on the provider host, and on activenetwork.com when that provider
+ * is ActiveNet. Any other host is refused, including active.com.
+ */
+export function canonicalActivationLink(raw: string, providerHost: string): string | null {
+  const city = normalizeHost(providerHost);
+  if (!city) return null;
+  let url: URL;
+  try {
+    url = new URL(raw.trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' || url.username || url.password) return null;
+  const host = normalizeHost(url.hostname);
+  const onCity = host === city;
+  const onVendor = isActiveNetProviderHost(city) && hostUnder(host, ACTIVE_NET_LINK_HOST);
+  if (!onCity && !onVendor) return null;
+  return url.toString();
+}
+
+function cleanUrl(raw: string): string {
+  return raw.replace(/&amp;/gi, '&').replace(/[),.;:]+$/g, '');
+}
+
+function urlsIn(body: string): string[] {
+  const found: string[] = [];
+  const href = /href\s*=\s*(?:"(https:\/\/[^"]+)"|'(https:\/\/[^']+)')/gi;
+  for (const match of body.matchAll(href)) {
+    const value = match[1] ?? match[2];
+    if (value) found.push(cleanUrl(value));
+  }
+  const bare = /https:\/\/[^\s<>"'()]+/gi;
+  for (const match of body.matchAll(bare)) {
+    if (match[0]) found.push(cleanUrl(match[0]));
+  }
+  return found;
+}
+
+/**
+ * The first allowed activation link. A link with a query wins over a bare
+ * homepage on the same host. Other links are ignored.
+ */
+export function extractActivationLink(body: string, providerHost: string): string | null {
+  const allowed: string[] = [];
+  for (const raw of urlsIn(body)) {
+    const link = canonicalActivationLink(raw, providerHost);
+    if (link && !allowed.includes(link)) allowed.push(link);
+  }
+  const withQuery = allowed.find((link) => {
+    try {
+      return new URL(link).search.length > 1;
+    } catch {
+      return false;
+    }
+  });
+  return withQuery ?? allowed[0] ?? null;
+}
+
+export function addressedTo(header: string, accountEmail: string): boolean {
+  const want = accountEmail.trim().toLowerCase();
+  if (!want) return false;
+  const found = header.toLowerCase().match(/[a-z0-9._%+-]+@[a-z0-9.-]+/g) ?? [];
+  return found.some((item) => item === want);
+}
+
+/** Drops the activation URL if a later field repeats it. The token is not kept. */
+export function withoutActivationLink(value: string | null, link: string): string | null {
+  if (!value || !link) return value;
+  if (value.includes(link)) return null;
+  try {
+    const token = new URL(link).search.slice(1);
+    if (token.length > 0 && value.includes(token)) return null;
+  } catch {
+    // The link was already checked. A field that is not that link stays.
+  }
+  return value;
+}
+
+/**
+ * One recent read, polled until a link, a hard stop, or the timeout.
+ * `unavailable` and a refused link fail closed without waiting the rest of the window.
+ */
+export async function takeActivationLink(input: {
+  read?: () => Promise<ActivationLinkRead>;
+  providerHost: string;
+  sleep: (ms: number) => Promise<void>;
+  now: () => Date;
+  timeoutMs?: number;
+  pollMs?: number;
+}): Promise<{ ok: true; url: string } | { ok: false; detail: ActivationLinkFailure }> {
+  if (!input.read) return { ok: false, detail: 'activation_link_unread' };
+  const timeout = input.timeoutMs ?? ACTIVATION_LINK_TIMEOUT_MS;
+  const poll = input.pollMs ?? ACTIVATION_LINK_POLL_MS;
+  const deadline = input.now().getTime() + timeout;
+  for (;;) {
+    let read: ActivationLinkRead;
+    try {
+      read = await input.read();
+    } catch {
+      return { ok: false, detail: 'activation_link_unread' };
+    }
+    if (read.status === 'unavailable') return { ok: false, detail: 'activation_link_unread' };
+    if (read.status === 'link') {
+      const url = canonicalActivationLink(read.url, input.providerHost);
+      if (!url) return { ok: false, detail: 'activation_link_refused' };
+      return { ok: true, url };
+    }
+    if (input.now().getTime() >= deadline) return { ok: false, detail: 'activation_link_timeout' };
+    await input.sleep(poll);
+  }
+}

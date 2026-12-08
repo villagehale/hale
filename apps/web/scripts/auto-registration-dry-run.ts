@@ -10,6 +10,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { loadCronSkill } from '../lib/cron/skill';
+import { extractActivationLink } from '../lib/signup/auto-registration/activation-link';
 import {
   dryCostEstimate,
   liveDryRunRefusal,
@@ -18,6 +19,7 @@ import {
   runBrowserUseDryRun,
 } from '../lib/signup/auto-registration/browser-use-dry-run';
 import { openCaptchaFeed } from '../lib/signup/auto-registration/captcha-watch';
+import { readOpenHttpsPage } from '../lib/signup/auto-registration/generated-sign-in';
 import { parseDryRunIdentity } from '../lib/signup/auto-registration/identity';
 import { browserUseApi } from '../lib/signup/browser-use/client';
 
@@ -89,6 +91,37 @@ const api = browserUseApi({
   solveCaptchas: true,
 });
 
+function readStdinMessage(): Promise<string | null> {
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = [];
+    const finish = () => {
+      process.stdin.pause();
+      process.stdin.removeListener('data', onData);
+      process.stdin.removeListener('end', onEnd);
+      const text = Buffer.concat(chunks).toString('utf8');
+      const lines = text.split('\n');
+      const end = lines.findIndex((line) => line.trim() === '.');
+      const body = (end >= 0 ? lines.slice(0, end) : lines).join('\n').trim();
+      resolve(body.length > 0 ? body : null);
+    };
+    const onData = (chunk: Buffer | string) => {
+      chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+      if (
+        Buffer.concat(chunks)
+          .toString('utf8')
+          .split('\n')
+          .some((line) => line.trim() === '.')
+      ) {
+        finish();
+      }
+    };
+    const onEnd = () => finish();
+    process.stdin.on('data', onData);
+    process.stdin.on('end', onEnd);
+    process.stdin.resume();
+  });
+}
+
 function readStdinLine(): Promise<string | null> {
   return new Promise((resolve) => {
     const chunks: Buffer[] = [];
@@ -112,6 +145,7 @@ function readStdinLine(): Promise<string | null> {
 }
 
 const results = [];
+let activationBody: Promise<{ status: 'link'; url: string } | { status: 'none' }> | null = null;
 for (let i = 0; i < runs; i += 1) {
   results.push(
     await runBrowserUseDryRun(
@@ -129,6 +163,28 @@ for (let i = 0; i < runs; i += 1) {
           );
         },
         readCode: readStdinLine,
+        readSignInPage: async (browserId) => {
+          try {
+            const browser = await api.getBrowser(browserId);
+            if (!browser.cdpUrl) return null;
+            return await readOpenHttpsPage(
+              { getCdpUrl: async () => browser.cdpUrl ?? null },
+              browserId,
+            );
+          } catch {
+            return null;
+          }
+        },
+        readActivationLink: () => {
+          if (!activationBody) {
+            activationBody = readStdinMessage().then((body) => {
+              if (!body) return { status: 'none' as const };
+              const link = extractActivationLink(body, parsed.hostname);
+              return link ? { status: 'link' as const, url: link } : { status: 'none' as const };
+            });
+          }
+          return activationBody;
+        },
       },
     ),
   );

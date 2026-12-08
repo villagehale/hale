@@ -105,6 +105,36 @@ describe('geminiRequestBody', () => {
     expect(body.generationConfig.maxOutputTokens).toBeGreaterThanOrEqual(400);
   });
 
+  it('maps effort xhigh to thinkingLevel high and leaves the other levels alone', async () => {
+    const bodyFor = async (extra: Record<string, unknown>) =>
+      (await geminiRequestBody({
+        model: 'gemini-3.8-flash',
+        max_tokens: 100,
+        messages: [{ role: 'user', content: 'x' }],
+        ...extra,
+      })) as Loose;
+    const xhigh = await bodyFor({
+      thinking: { type: 'adaptive' },
+      output_config: { effort: 'xhigh' },
+    });
+    const max = await bodyFor({
+      thinking: { type: 'adaptive' },
+      output_config: { effort: 'max' },
+    });
+    const low = await bodyFor({
+      thinking: { type: 'adaptive' },
+      output_config: { effort: 'low' },
+    });
+    const disabled = await bodyFor({
+      thinking: { type: 'disabled' },
+      output_config: { effort: 'xhigh' },
+    });
+    expect(xhigh.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'high' });
+    expect(max.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'high' });
+    expect(low.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'low' });
+    expect(disabled.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'low' });
+  });
+
   it('carries a JSON schema as responseJsonSchema', async () => {
     const schema = { type: 'object', properties: { kid: { type: 'boolean' } } };
     const body = (await geminiRequestBody({

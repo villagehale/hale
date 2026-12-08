@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import {
   createClaudeClient,
+  estimateInputTokens,
   graderSymbol,
   resolveLlmProvider,
 } from '../../../../packages/agent/src/claude-provider.mjs';
@@ -58,6 +59,11 @@ export const PRICE = {
   'claude-sonnet-5': { input: 3.0, output: 15.0 },
   'claude-sonnet-5.5': { input: 2.0, output: 10.0 },
   'claude-sonnet-5-5': { input: 2.0, output: 10.0 },
+  // Gateway ids for the same cards. The parent-reply failover speaks
+  // anthropic/claude-sonnet-5.5; the spend cap has to price that id.
+  'anthropic/claude-haiku-5.5': { input: 0.1, output: 0.5 },
+  'anthropic/claude-sonnet-5.5': { input: 2.0, output: 10.0 },
+  'anthropic/claude-opus-5.5': { input: 4.0, output: 20.0 },
   'claude-opus-4-8': { input: 15.0, output: 75.0 },
   // Opus 5, matching packages/agent/src/cost.ts (the runtime's own LIST table). It was
   // MISSING while the deep synthesis lane was already spending on it, and `totalUsd`
@@ -428,12 +434,11 @@ export function requireSpendGuard(tag = 'eval') {
  * UTF-8 bytes of the JSON-serialised request. It is NOT guaranteed to be at or above the
  * live count (JSON escaping inflates CJK text, while the API also adds tokens of its own
  * for tool definitions and formatting), so the live guard's countTokens figure is the one
- * that decides; a dry projection is an estimate of it.
+ * that decides when the client can count. When it cannot, the spend cap uses this same
+ * heuristic rather than skipping the call.
  */
 export function estimateInputTokensOffline(request) {
-  const { system, messages, tools, output_config } = request;
-  const bytes = Buffer.byteLength(JSON.stringify({ system, messages, tools, output_config }));
-  return Math.ceil(bytes / 3);
+  return estimateInputTokens(request);
 }
 
 /** A client that fails loudly on any use: what --dry hands out instead of a real one. */
@@ -485,8 +490,30 @@ export function evalClaudeClient(options = {}) {
   });
 }
 
-export function lazyAnthropic(tag = 'eval') {
+export const GATEWAY_MESSAGES_BASE_URL = 'https://ai-gateway.vercel.sh';
+
+/** The key evalSubjectClient and EVAL_LLM_PROVIDER=gateway both send. */
+export function gatewayApiKey(env = process.env) {
+  const value = env.AI_GATEWAY_API_KEY ?? env.VERCEL_KEY ?? env.JEV_KEY;
+  return typeof value === 'string' && value.trim() !== '' ? value : undefined;
+}
+
+/**
+ * Live-client options for EVAL_LLM_PROVIDER=gateway. Empty when the switch is
+ * off, so a cached replay never changes host or request shape. Resolved when
+ * the client is built, not when the runner loads.
+ */
+export function evalGatewayOptions(env = process.env) {
+  const provider = (env.EVAL_LLM_PROVIDER ?? '').trim().toLowerCase();
+  if (provider !== 'gateway') return {};
+  const apiKey = gatewayApiKey(env);
+  if (!apiKey) throw new Error('Set AI_GATEWAY_API_KEY, VERCEL_KEY, or JEV_KEY');
+  return { apiKey, baseURL: GATEWAY_MESSAGES_BASE_URL };
+}
+
+export function lazyAnthropic(tag = 'eval', clientOptions = {}) {
   let client;
+  const resolve = () => (typeof clientOptions === 'function' ? clientOptions() : clientOptions);
   return () => {
     if (isDryRun()) return dryClient(tag);
     requireSpendGuard(tag);
@@ -494,6 +521,7 @@ export function lazyAnthropic(tag = 'eval') {
       evalClaudeClient({
         // Native fetch: the SDK's bundled fetch shim breaks on this box's egress proxy.
         fetch: globalThis.fetch,
+        ...resolve(),
       }),
       { suite: tag, stage: 'unattributed' },
     );
@@ -509,12 +537,12 @@ export function evalSubjectClient(getCurrentClient) {
   if (!process.env.EVAL_GATEWAY_MODEL) return getCurrentClient();
   if (isDryRun()) return dryClient('gateway');
   requireSpendGuard('gateway');
-  const apiKey = process.env.AI_GATEWAY_API_KEY ?? process.env.VERCEL_KEY ?? process.env.JEV_KEY;
+  const apiKey = gatewayApiKey();
   if (!apiKey) throw new Error('Set AI_GATEWAY_API_KEY, VERCEL_KEY, or JEV_KEY');
   gatewayAnthropic ??= wrapEvalAnthropic(
     evalClaudeClient({
       apiKey,
-      baseURL: 'https://ai-gateway.vercel.sh',
+      baseURL: GATEWAY_MESSAGES_BASE_URL,
     }),
     { suite: 'gateway', stage: 'unattributed' },
   );
