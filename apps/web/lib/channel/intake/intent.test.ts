@@ -1,13 +1,17 @@
 import { type AgentClient, SONNET_MODEL } from '@hale/agent';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type NonGoogleClearance, assertClearance } from '~/lib/pipeline/provider-clearance';
+import {
+  GOOGLE_CONTENT_PROVIDERS,
+  type ProviderClearance,
+  assertClearance,
+} from '~/lib/pipeline/provider-clearance';
 import { structuredReply } from '~/lib/testing/structured-reply';
 import { applyVerbatimGuard, createReplyIntentReader } from './intent';
 
 const PARENT_TEXT = { kind: 'parent_text' } as const;
 
 function confidentDecline() {
-  return vi.fn(async (_args: unknown, _clearance: NonGoogleClearance) => ({
+  return vi.fn(async (_args: unknown, _clearance: ProviderClearance) => ({
     choice: 'decline' as const,
     probabilities: { assent: 0.02, decline: 0.95, ambiguous: 0.03 },
     confidence: 0.95,
@@ -119,37 +123,61 @@ describe('createReplyIntentReader rollout', () => {
     const clearance = evaluateChoice.mock.calls[0]?.[1];
     if (!clearance) throw new Error('the candidate was called without a clearance');
     expect(clearance.basis).toBe('parent_text');
-    expect(() => assertClearance(clearance)).not.toThrow();
+    expect(clearance.provider).toBe(GOOGLE_CONTENT_PROVIDERS.jev);
+    expect(() => assertClearance(clearance, GOOGLE_CONTENT_PROVIDERS.jev)).not.toThrow();
   });
 
-  it.each([
-    [{ kind: 'google' } as const, 'google_derived_input'],
-    [{ kind: 'unproven' } as const, 'origin_unproven'],
-  ])(
-    'origin %j never reaches the candidate: Sonnet reads it and the refusal is named',
-    async (origin, refusal) => {
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      const client = currentClient();
-      const evaluateChoice = confidentDecline();
+  it('a declared Google origin reaches Jev and does not call Sonnet', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const client = currentClient();
+    const evaluateChoice = confidentDecline();
 
-      const result = await createReplyIntentReader(client, {
-        modelMode: 'candidate',
-        evaluateChoice,
-      }).read({ question: 'Want me to watch this?', reply: 'no thanks', origin });
+    const result = await createReplyIntentReader(client, {
+      modelMode: 'candidate',
+      evaluateChoice,
+    }).read({ question: 'Want me to watch this?', reply: 'no thanks', origin: { kind: 'google' } });
 
-      expect(evaluateChoice).not.toHaveBeenCalled();
-      expect(client.messages.create).toHaveBeenCalledTimes(1);
-      expect(client.messages.create).toHaveBeenCalledWith(
-        expect.objectContaining({ model: SONNET_MODEL }),
-      );
-      expect(result.intent).toBe('decline');
-      expect(result.candidateRefusal).toBe(refusal);
-      expect(warn.mock.calls.map((call) => call[0])).toContainEqual({
-        stage: 'reply intent',
-        refusal,
-      });
-    },
-  );
+    expect(evaluateChoice).toHaveBeenCalledTimes(1);
+    expect(client.messages.create).not.toHaveBeenCalled();
+    expect(result.intent).toBe('decline');
+    expect(result.candidateRefusal).toBeNull();
+    const clearance = evaluateChoice.mock.calls[0]?.[1];
+    if (!clearance) throw new Error('the candidate was called without a clearance');
+    expect(clearance).toMatchObject({
+      basis: 'allowlisted_provider',
+      provider: GOOGLE_CONTENT_PROVIDERS.jev,
+    });
+    expect(() => assertClearance(clearance, GOOGLE_CONTENT_PROVIDERS.jev)).not.toThrow();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('an unproven origin never reaches the candidate: Sonnet reads it and the refusal is named', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const client = currentClient();
+    const evaluateChoice = confidentDecline();
+
+    const result = await createReplyIntentReader(client, {
+      modelMode: 'candidate',
+      evaluateChoice,
+    }).read({
+      question: 'Want me to watch this?',
+      reply: 'no thanks',
+      origin: { kind: 'unproven' },
+    });
+
+    expect(evaluateChoice).not.toHaveBeenCalled();
+    expect(client.messages.create).toHaveBeenCalledTimes(1);
+    expect(client.messages.create).toHaveBeenCalledWith(
+      expect.objectContaining({ model: SONNET_MODEL }),
+    );
+    expect(result.intent).toBe('decline');
+    expect(result.candidateRefusal).toBe('origin_unproven');
+    expect(warn.mock.calls.map((call) => call[0])).toContainEqual({
+      stage: 'reply intent',
+      refusal: 'origin_unproven',
+      provider: GOOGLE_CONTENT_PROVIDERS.jev,
+    });
+  });
 
   it('sends assent and low-confidence choices through the guarded Sonnet path', async () => {
     const client = currentClient();

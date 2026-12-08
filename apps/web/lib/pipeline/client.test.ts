@@ -7,9 +7,10 @@ import {
   pipelineClient,
 } from './client';
 import {
-  type NonGoogleClearance,
+  GOOGLE_CONTENT_PROVIDERS,
+  type ProviderClearance,
   ProviderClearanceError,
-  clearForNonAnthropic,
+  clearForProvider,
 } from './provider-clearance';
 
 /**
@@ -46,11 +47,11 @@ describe('the anthropic client budgets', () => {
 });
 
 /**
- * VIL-556: the gateway client is a non-Anthropic transport, so it is built only for a
- * minted NonGoogleClearance. No request is made here: `.messages.create` is never called,
- * and the global fetch is replaced so a regression cannot reach the network.
+ * VIL-556: the gateway client is built only for a clearance minted for the provider it
+ * will call. No request is made here: `.messages.create` is never called, and the global
+ * fetch is replaced so a regression cannot reach the network.
  */
-describe('budgetedAiGateway requires a clearance', () => {
+describe('budgetedAiGateway requires a clearance for its provider', () => {
   let globalHosts: string[];
   beforeEach(() => {
     globalHosts = [];
@@ -71,18 +72,38 @@ describe('budgetedAiGateway requires a clearance', () => {
   });
 
   it('refuses to build a client for a forged clearance', () => {
-    const forged = { basis: 'family_without_google' } as unknown as NonGoogleClearance;
-    expect(() => budgetedAiGateway(CRON_SWEEP_CLIENT_OPTIONS, forged)).toThrow(
+    const forged = {
+      basis: 'family_without_google',
+      provider: 'deepseek',
+    } as unknown as ProviderClearance;
+    expect(() => budgetedAiGateway(CRON_SWEEP_CLIENT_OPTIONS, forged, 'deepseek')).toThrow(
       ProviderClearanceError,
     );
     expect(globalHosts).toEqual([]);
   });
 
   it('positive control: a minted clearance builds a client and sends nothing', async () => {
-    const decision = await clearForNonAnthropic({ kind: 'parent_text' }, 'client test');
+    const decision = await clearForProvider({ kind: 'parent_text' }, 'deepseek', 'client test');
     if (!('cleared' in decision)) throw new Error('expected a clearance for parent text');
-    const gateway = budgetedAiGateway(CRON_SWEEP_CLIENT_OPTIONS, decision.cleared) as Anthropic;
+    const gateway = budgetedAiGateway(
+      CRON_SWEEP_CLIENT_OPTIONS,
+      decision.cleared,
+      'deepseek',
+    ) as Anthropic;
     expect(gateway.timeout).toBe(CRON_SWEEP_CLIENT_OPTIONS.timeout);
+    expect(globalHosts).toEqual([]);
+  });
+
+  it('refuses a Jev clearance offered to the DeepSeek gateway, before any key is required', async () => {
+    const decision = await clearForProvider(
+      { kind: 'google' },
+      GOOGLE_CONTENT_PROVIDERS.jev,
+      'client test',
+    );
+    if (!('cleared' in decision)) throw new Error('expected a Jev clearance');
+    expect(() =>
+      budgetedAiGateway(CRON_SWEEP_CLIENT_OPTIONS, decision.cleared, 'deepseek'),
+    ).toThrow(ProviderClearanceError);
     expect(globalHosts).toEqual([]);
   });
 });

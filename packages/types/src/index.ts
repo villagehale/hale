@@ -12,6 +12,7 @@ export * from './registration-season.js';
 export * from './promo.js';
 export * from './black-friday.js';
 export * from './attribution.js';
+export * from './source-venues.js';
 export * from './analytics-traffic.js';
 export * from './checkout-proof.js';
 export * from './pricing-headline.js';

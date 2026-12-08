@@ -66,6 +66,11 @@ describe('source_code', () => {
     expect(parseAttribution(serializeAttribution(parsed))).toEqual(parsed);
   });
 
+  it('folds a shouted source code to lowercase', () => {
+    expect(parseAttribution({ source_code: 'CR02' })).toEqual({ source_code: 'cr02' });
+    expect(parseAttribution({ source_code: 'INTERNAL' })).toEqual({ source_code: 'internal' });
+  });
+
   it('drops a source code outside the site grammar or longer than 48 characters', () => {
     expect(parseAttribution({ source_code: 'Poster Oakville' })).toEqual({});
     expect(parseAttribution({ source_code: 'parent@example.com' })).toEqual({});

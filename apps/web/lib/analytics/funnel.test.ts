@@ -165,7 +165,7 @@ describe('signupFunnelExtras', () => {
   });
 
   it('keeps a venue-less source code', () => {
-    for (const code of ['eemf', 'nicole', 'internal']) {
+    for (const code of ['eemf', 'nicole', 'internal', 'familyfun', 'cr02']) {
       expect(signupFunnelExtras({ sourceCode: code, now }, ON).properties).toEqual({
         source_code: code,
       });

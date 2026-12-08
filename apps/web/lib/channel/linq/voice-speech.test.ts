@@ -1,11 +1,12 @@
 import type { Database } from '@hale/db';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearForNonAnthropic } from '~/lib/pipeline/provider-clearance';
+import { clearForProvider } from '~/lib/pipeline/provider-clearance';
 import { productionVoiceReplyDeps } from './voice-reply';
 import {
   HALE_TRANSCRIBE_MODEL,
   HALE_TTS_MODEL,
   HALE_TTS_VOICE,
+  VOICE_GATEWAY_PROVIDER,
   VOICE_MEMO_MAX_BYTES,
   VoiceSpeechError,
   hearVoiceMemo,
@@ -18,7 +19,7 @@ import {
 const KEY = 'gateway_test_key_not_a_secret';
 
 async function cleared() {
-  const decision = await clearForNonAnthropic({ kind: 'parent_text' }, 'test');
+  const decision = await clearForProvider({ kind: 'parent_text' }, VOICE_GATEWAY_PROVIDER, 'test');
   if (!('cleared' in decision)) throw new Error('expected a clearance');
   return decision.cleared;
 }
@@ -55,7 +56,7 @@ describe('synthesizeHaleVoice', () => {
   it('refuses without a minted clearance, before any fetch (VIL-556)', async () => {
     const f = gateway({ audio: 'AA==' });
     const forged = { basis: 'parent_text' } as unknown as Awaited<ReturnType<typeof cleared>>;
-    await expect(synthesizeHaleVoice('x', forged, f)).rejects.toThrow('NonGoogleClearance');
+    await expect(synthesizeHaleVoice('x', forged, f)).rejects.toThrow('ProviderClearance');
     expect(f).not.toHaveBeenCalled();
   });
 

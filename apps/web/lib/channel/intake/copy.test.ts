@@ -111,8 +111,8 @@ describe('sourceCodeFromBody / venueForCode', () => {
     expect(venue?.areaCoarse).toMatch(/^[A-Z]\d[A-Z]$/); // an FSA, not a full postal code
   });
 
-  it('stores eemf, nicole and internal, and seeds no place (VIL-918)', () => {
-    for (const code of ['eemf', 'nicole', 'internal']) {
+  it('stores eemf, nicole, internal, familyfun and cr02, and seeds no place (VIL-918)', () => {
+    for (const code of ['eemf', 'nicole', 'internal', 'familyfun', 'cr02']) {
       expect(sourceCodeFromBody(`Hey Hale, what's going on? (via ${code})`)).toBe(code);
       expect(sourceCodeFromBody(`HALE ${code}`)).toBe(code);
       const venue = venueForCode(code);
@@ -126,6 +126,11 @@ describe('sourceCodeFromBody / venueForCode', () => {
         how: 'they texted Hale first',
       });
     }
+    expect(venueForCode('cr02')?.name).toBe('eemf');
+    expect(venueForCode('eemf')?.name).toBe('eemf');
+    expect(sourceCodeFromBody("Hey Hale, what's going on? (via CR02)")).toBe('cr02');
+    expect(sourceCodeFromBody('HALE CR02')).toBe('cr02');
+    expect(sourceCodeFromBody("Hey Hale, what's going on? (via FamilyFun)")).toBe('familyfun');
     expect(sourceCodeFromBody("Hey Hale, what's going on? (via atlantis-nowhere)")).toBeNull();
     expect(sourceCodeIsQr('LIBRARY')).toBe(true);
     expect(sourceCodeIsQr('MILLIKEN-POOL')).toBe(true);

@@ -108,6 +108,11 @@ describe('hasSecretQuery', () => {
     `?next=${encodeURIComponent(`/text?s=${TAG}`)}`,
     `#${TAG}`,
     `#s=${TAG}`,
+    `?code=${'4/0AeaYSHauthorizationcodevalue-longer-than-a-partner-code'}`,
+    '?code=a1b2c3d4e5f6g7h8i9j0',
+    `?code=${'a1b2c3d4e5f6'.repeat(3)}`,
+    '?code=constructor',
+    '?code=__proto__',
   ])('%s is a key', (search) => {
     expect(hasSecretQuery(search)).toBe(true);
   });
@@ -120,9 +125,40 @@ describe('hasSecretQuery', () => {
     '?utm_source=chatgpt&gclid=Cj0KCQ',
     '?promo_phase=holiday',
     '#pricing',
+    '?s=CR02',
+    '?code=eemf',
+    '?code=nicole',
+    '?code=familyfun',
+    '?code=CR02',
   ])('%s is not', (search) => {
     expect(hasSecretQuery(search)).toBe(false);
   });
+});
+
+describe('a short authorization code', () => {
+  it.each([
+    ['20', 'a1b2c3d4e5f6g7h8i9j0'],
+    ['36', 'a1b2c3d4e5f6'.repeat(3)],
+  ])(
+    'a %s-character ?code= keeps Google and Meta off and is not a first touch',
+    async (length, code) => {
+      expect(code).toHaveLength(Number(length));
+      at(`/?code=${code}`);
+      expect(await start()).toEqual(NONE);
+      expect(readFirstTouchSourceCode(window.location.search, sessionStorage)).toBeNull();
+      expect(sessionStorage.getItem(SOURCE_CODE_STORAGE_KEY)).toBeNull();
+    },
+  );
+
+  it.each(['constructor', '__proto__'])(
+    '?code=%s is a secret and is not a first touch',
+    async (code) => {
+      at(`/?code=${code}`);
+      expect(await start()).toEqual(NONE);
+      expect(readFirstTouchSourceCode(window.location.search, sessionStorage)).toBeNull();
+      expect(sessionStorage.getItem(SOURCE_CODE_STORAGE_KEY)).toBeNull();
+    },
+  );
 });
 
 describe('a tag does not load', () => {

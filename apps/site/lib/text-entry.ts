@@ -1,3 +1,5 @@
+import { isPartnerSourceCode } from '@hale/types';
+
 /**
  * M5 entry surfaces (VIL-240) — the /text funnel's pure half.
  *
@@ -8,7 +10,8 @@
  *
  * ── Source-code convention (VIL-240) ────────────────────────────────────────
  *   URL      villagehale.com/text?s=earlyon-richmondhill
- *   Shape    lowercase kebab, `<channel>-<place>`, ≤ 48 chars
+ *   Shape    lowercase kebab, `<channel>-<place>`, ≤ 48 chars.
+ *            A shouted value is folded before the check.
  *            /^[a-z0-9]+(?:-[a-z0-9]+)*$/
  *            e.g. earlyon-richmondhill · swim-loyalfitness · daycare-brightpath-milton
  *   In SMS   appended to the pre-filled body as a trailing "(via <code>)" token:
@@ -46,11 +49,35 @@ export const INTAKE_PREFILL = "Hey Hale, what's going on?";
  */
 export const INTAKE_PREFILL_FR = "Salut Hale, qu'est-ce qui se passe?";
 
-/** A `?s=` value, or null when absent, repeated, or not a venue code. */
+/**
+ * A source-code value, or null when absent, repeated, or not a venue code.
+ * Case is folded first: a flip pack prints `CR02`, and the stored code is `cr02`.
+ */
 export function parseSourceCode(raw: string | string[] | undefined): string | null {
   if (typeof raw !== 'string') return null;
-  if (raw.length > SOURCE_CODE_MAX_LENGTH) return null;
-  return SOURCE_CODE_PATTERN.test(raw) ? raw : null;
+  const code = raw.toLowerCase();
+  if (code.length > SOURCE_CODE_MAX_LENGTH) return null;
+  return SOURCE_CODE_PATTERN.test(code) ? code : null;
+}
+
+/**
+ * A `?code=` value. That param is also an OAuth secret, so the grammar is not
+ * enough: the folded value has to be a partner code in `SOURCE_VENUES`.
+ */
+export function partnerSourceCode(raw: string | string[] | undefined): string | null {
+  const code = parseSourceCode(raw);
+  return code !== null && isPartnerSourceCode(code) ? code : null;
+}
+
+/**
+ * The /text door's source. Reads `s`, then `code`. `s` is any venue code.
+ * `code` is a partner code only. A repeated value is skipped for that key.
+ */
+export function textStartSource(
+  params: { s?: string | string[]; code?: string | string[] } | null | undefined,
+): string | null {
+  if (!params) return null;
+  return parseSourceCode(params.s) ?? partnerSourceCode(params.code);
 }
 
 /**

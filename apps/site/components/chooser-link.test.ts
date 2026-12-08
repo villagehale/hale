@@ -126,7 +126,7 @@ describe('ChooserLink hydrates the primary door', () => {
   });
 
   it('keeps a rejected ?s= off both the server link and the composer', () => {
-    const link = renderPair(IPHONE, '?s=JOIN-ABC');
+    const link = renderPair(IPHONE, '?s=not_a_code');
     expect(link.serverHref).toBe('/text');
     expect(link.href).toBe('sms:+16475551234&body=Hey%20Hale%2C%20what%27s%20going%20on%3F');
     expect(link.href).not.toContain('via');
