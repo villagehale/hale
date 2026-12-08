@@ -47,6 +47,23 @@ export function resolveLlmProvider(
 
 export function inferenceGeo(env?: Record<string, string | undefined>): InferenceGeo;
 
+export const BEDROCK_LEGACY: {
+  readonly [lane: string]: {
+    readonly kind: 'haiku' | 'sonnet' | 'opus';
+    readonly profiles: { readonly us: string; readonly global: string };
+  };
+};
+
+export function bedrockLegacyTarget(
+  model: string,
+  geo?: InferenceGeo,
+): { id: string; kind: 'haiku' | 'sonnet' | 'opus' } | null;
+
+export function bedrockLegacyParams<P extends Record<string, unknown>>(
+  params: P,
+  kind: 'haiku' | 'sonnet' | 'opus',
+): P;
+
 export function bedrockModelId(model: string, geo?: InferenceGeo): string;
 
 export function bedrockCredentials(env?: Record<string, string | undefined>): {
@@ -83,6 +100,8 @@ export function attachModelRouting<C extends RoutedClient>(
   client: C,
   ctx: {
     geo: InferenceGeo;
+    /** Send a Hale 5.5 lane to its 4.x stand-in. Runtime failover only. */
+    legacy?: boolean;
     stay: (reason: 'server_tool' | 'count_tokens', feature?: string) => RoutedClient;
   },
 ): C & { messages: RoutedMessages };
