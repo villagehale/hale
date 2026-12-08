@@ -460,6 +460,39 @@ describe('a weekday that only names an explicit date', () => {
   });
 });
 
+describe('a slash number is a date only with a year or a date cue', () => {
+  it.each(['9/10 parents loved this class.', 'Parents rated it 10/10.', '24/7', '1/2', '3/4'])(
+    'keeps %s',
+    (what) => {
+      const item = line({ id: 'note', what, queuedAt: QUEUED_DEC8 });
+      expect(shaped([item], DEC8)).toEqual({ send: [item], drop: [], hold: [] });
+    },
+  );
+
+  it('sends a parent-asked score instead of holding it', () => {
+    const item = line({
+      id: 'score',
+      what: 'Parents rated it 10/10.',
+      queuedAt: QUEUED_DEC8,
+      parentRequested: true,
+    });
+    expect(shaped([item], DEC8)).toEqual({ send: [item], drop: [], hold: [] });
+  });
+
+  it.each(['Dinner on 12/2 at 5', 'Wed 12/2 dinner', 'Dinner 12/2/2026'])(
+    'drops %s queued Dec 5',
+    (what) => {
+      const item = line({
+        id: 'dinner',
+        what,
+        queuedAt: '2026-12-05T15:00:00.000Z',
+      });
+      expect(shaped([item], DEC8).drop).toEqual([{ id: 'dinner', reason: 'past_event' }]);
+      expect(shaped([item], DEC8).send).toEqual([]);
+    },
+  );
+});
+
 describe('weekend and French weekdays, read from the queue day', () => {
   it.each([
     ['this weekend', 'Free skate this weekend'],

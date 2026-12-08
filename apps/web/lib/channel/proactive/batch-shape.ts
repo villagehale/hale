@@ -530,15 +530,12 @@ function explicitDayKeys(text: string, now: Date, timeZone: string): string[] {
     const key = `${match[1]}-${match[2]}-${match[3]}`;
     if (realDay(key, timeZone)) found.push(key);
   }
-  // Month then day, the same order as 12月2日: "12/2" and "12/2/2026".
+  // A slash date needs a year ("12/2/2026") or a date cue on the word before it.
+  // A score, a fraction, or "24/7" is not a date.
   for (const match of folded.matchAll(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\b/g)) {
-    const key = closestDay(
-      Number(match[1]),
-      Number(match[2]),
-      match[3] ? Number(match[3]) : null,
-      now,
-      timeZone,
-    );
+    const year = match[3] ? Number(match[3]) : null;
+    if (year === null && !slashDateCue(folded, match.index ?? 0)) continue;
+    const key = closestDay(Number(match[1]), Number(match[2]), year, now, timeZone);
     if (key) found.push(key);
   }
   for (const match of folded.matchAll(/(\d{4})年\s*(\d{1,2})月(\d{1,2})日/g)) {
@@ -550,6 +547,32 @@ function explicitDayKeys(text: string, now: Date, timeZone: string): string[] {
     if (key) found.push(key);
   }
   return [...new Set(found)];
+}
+
+const SLASH_DATE_CUES = new Set(['on', 'le', 'du', 'au', 'until', 'by', 'from']);
+
+/** Short names label a slash date ("Wed 12/2"). They are not days on their own. */
+const WEEKDAY_ABBR = new Set([
+  'sun',
+  'mon',
+  'tue',
+  'wed',
+  'thu',
+  'fri',
+  'sat',
+  'dim',
+  'lun',
+  'mar',
+  'mer',
+  'jeu',
+  'ven',
+  'sam',
+]);
+
+function slashDateCue(text: string, at: number): boolean {
+  const words = text.slice(0, at).match(/[\p{L}\p{N}]+/gu);
+  const prev = words?.[words.length - 1] ?? '';
+  return SLASH_DATE_CUES.has(prev) || WEEKDAY_SUN0[prev] !== undefined || WEEKDAY_ABBR.has(prev);
 }
 
 function dayNumberIn(word: string): number | null {
