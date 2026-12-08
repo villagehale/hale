@@ -92,26 +92,21 @@ const preCoachMs = (screenMs) =>
   Math.max(0, screenMs - SCREEN_HIDE_WINDOW_MS);
 const OWED_CORRECTIONS_STALL_MS = 8_000;
 /**
- * The village search, as Prod measured it (VIL-952).
- *
- * Source (Prod audit, last 7 days to 2026-12-08 HST; SELECT only on
- * plcnrtgzddumtqjonffn.audit_log): for each `tool:search_village` row, the seconds to
- * that family's next `activity.offered` within 120s. Two paired searches (28.08s,
- * 33.22s) → p50 30.65s, p90 32.71s. The one older paired search (2026-11-13) was 16.08s.
- * Vercel Pro keeps only ~1 day of runtime logs, so the last-7-day window has no
- * `activity lane: search reads` lines in Prod; Preview (same branch, 2026-12-07) had
- * parallelMs p50 11.2s / p90 15.0s (n=26), which is the search-reads wall alone.
- *
- * Stub: draws 1–2 wait the Prod-audit p50; draw 3 waits the p90. Override with
- * KAT_FIND_SEARCH_MS (ms) for an A/B. The fixed 16s this replaced was a budget.
+ * The village search the eval waits on (VIL-952). Sloane, 2026-12-08 3:00 AM: until real
+ * post-wall Prod numbers exist, judge the find bar with the p50 at 11.2s and the p90 at
+ * 15s. Source: Preview hale-web runtime logs on this branch, 2026-12-07, 26 `activity
+ * lane: search reads` lines (parallelMs p50 11.2s, p90 15.0s; the wall caps a leg at
+ * 15s). Draws 1 and 2 wait the p50; draw 3 waits the p90. The Prod audit's two paired
+ * searches (28.08s and 33.22s, 2026-12-02; p50 30.65s) predate the wall and are not used.
+ * Override with KAT_FIND_SEARCH_MS (ms). The fixed 16s this replaced was a budget.
  */
-const PROD_SEARCH_MS = { p50: 30_650, p90: 32_710 };
+const SEARCH_STUB_MS = { p50: 11_200, p90: 15_000 };
 const findSearchMs = (draw) =>
   process.env.KAT_FIND_SEARCH_MS
     ? Number(process.env.KAT_FIND_SEARCH_MS)
     : draw >= 3
-      ? PROD_SEARCH_MS.p90
-      : PROD_SEARCH_MS.p50;
+      ? SEARCH_STUB_MS.p90
+      : SEARCH_STUB_MS.p50;
 const WEEK_READ_MS = 300;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Model time per case tag, so a slow case says which call was slow. */

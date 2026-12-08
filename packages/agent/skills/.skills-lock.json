@@ -215,6 +215,10 @@
     "file": "coach-home-place.md",
     "sha256": "bef39bb45aa2c60a0da2cb6b8362f84ed87d4424c670d3cc57852922f9cfefa6"
   },
+  "coach-kat-find-short.md": {
+    "file": "coach-kat-find-short.md",
+    "sha256": "25359b88277153af464dc17213fbc77177fa597e0ea81269879b21afd9a974b8"
+  },
   "coach-kat-reply.md": {
     "file": "coach-kat-reply.md",
     "sha256": "682ca239024c5367ac317bde178869fda15c2b35bee537c6f78800eb7947ea63"

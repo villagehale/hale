@@ -1070,6 +1070,15 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         directBubbles && katReply ? katReply : null,
       );
       if (groupKat) skillForTurn = await appendGroupKatVoice(skillForTurn);
+      // VIL-952 · a lit 1:1 find keeps each pick's line short (Sloane, 2026-12-08). Scoped
+      // to find turns so the other kat-reply recordings keep their bytes.
+      if (directBubbles && katReply && findTurn) {
+        const short = await loadCronSkill('coach-kat-find-short');
+        skillForTurn = {
+          ...skillForTurn,
+          instructions: `${skillForTurn.instructions}\n\n${short.instructions}`,
+        };
+      }
       if (photoFacts) {
         Object.assign(context, {
           photoFacts: photoKeep

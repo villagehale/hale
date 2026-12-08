@@ -1758,6 +1758,29 @@ describe('channelCoachRuntime · one best find on a 1:1 (VIL-913)', () => {
     expect(group).not.toContain(kat);
   });
 
+  it('a lit find keeps each pick short; no other turn gets that rule (VIL-952)', async () => {
+    const short = (await loadCronSkill('coach-kat-find-short')).instructions;
+    const kat = await KAT();
+    const seen: string[] = [];
+    const lit = { ...turn('anything on saturday?'), replyBubbles: true };
+    try {
+      vi.stubEnv('KAT_REPLY_ENABLED', '');
+      vi.stubEnv('KAT_REPLY_FAMILY_ALLOWLIST', FAMILY);
+      const p = (find: boolean) =>
+        ports({ runAgent: seeing(seen), readFindTurn: readingFindTurn(find) });
+      await channelCoachRuntime(p(true)).respond(lit, []);
+      await channelCoachRuntime(p(false)).respond(lit, []);
+      await channelCoachRuntime(p(true)).respond({ ...lit, audience: 'group' }, []);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    const [find, notFind, group] = seen;
+    expect(find?.endsWith(`\n\n${kat}\n\n${short}`)).toBe(true);
+    expect(notFind).not.toContain(short);
+    expect(notFind?.endsWith(`\n\n${kat}`)).toBe(true);
+    expect(group).not.toContain(short);
+  });
+
   it('a dark 1:1 keeps the same prompt bytes as a turn with the flag unset', async () => {
     const seen: string[] = [];
     const p = ports({ runAgent: seeing(seen) });
