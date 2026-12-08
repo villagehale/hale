@@ -9,6 +9,7 @@ import {
   ownIntakeTurn,
   ownedTurnState,
   releaseOwnedTurn,
+  releaseStaleUnfinishedClaim,
 } from './turn-claim';
 
 /**
@@ -114,6 +115,31 @@ describe('ownIntakeTurn (VIL-777)', () => {
     await completeOwnedTurn(db.database, token, NOW);
     await releaseOwnedTurn(db.database, token);
     expect(await ownedTurnState(db.database, 'SM-own-4', NOW)).toBe('completed');
+  });
+
+  it('a stale delete leaves the takeover and removes only the dead row', async () => {
+    const dead = await own('SM-own-drain', NOW);
+    const live = await own('SM-own-drain', at(331));
+    expect(live).not.toBe(dead);
+    await releaseStaleUnfinishedClaim(db.database, 'SM-own-drain', at(331));
+    const [row] = await db.database
+      .select({ id: schema.smsIntakeTurnClaims.id })
+      .from(schema.smsIntakeTurnClaims)
+      .where(eq(schema.smsIntakeTurnClaims.providerMessageId, 'SM-own-drain'));
+    expect(row?.id).toBe(live);
+
+    await own('SM-own-young', NOW);
+    await releaseStaleUnfinishedClaim(db.database, 'SM-own-young', NOW);
+    expect(await ownedTurnState(db.database, 'SM-own-young', NOW)).toBe('running');
+
+    await own('SM-own-stale', NOW);
+    await releaseStaleUnfinishedClaim(db.database, 'SM-own-stale', at(331));
+    expect(await ownedTurnState(db.database, 'SM-own-stale', at(331))).toBe('free');
+
+    const finished = await own('SM-own-kept', NOW);
+    await completeOwnedTurn(db.database, finished, NOW);
+    await releaseStaleUnfinishedClaim(db.database, 'SM-own-kept', at(400));
+    expect(await ownedTurnState(db.database, 'SM-own-kept', at(400))).toBe('completed');
   });
 
   it('two deliveries of a dead turn: one takes it', async () => {

@@ -16,6 +16,8 @@ export const NAMED_DROPS = [
   'not_a_parent',
   'email_handle_unsent',
   'email_handle_running',
+  'intake_running',
+  'opt_out_reread',
   'location_stopped',
   'location_ignored',
   'location_handle_not_phone',
@@ -85,6 +87,21 @@ export function ignoredFor(reason: IgnoreReason): IgnoredInbound {
 /** A resend the intake machine dropped. Linq still gets `intake`, as it did for the first
  * delivery; the counter and the log say `duplicate`. */
 export const INTAKE_RESEND = { outcome: 'intake', countedAs: 'duplicate' } as const;
+
+/** Linq retries a 503. These outcomes are that ask: the turn is still owed, or another
+ * delivery of it is still inside its lease. A finished turn is not in this set. */
+const LINQ_REDELIVERS = new Set<string>([
+  'email_handle_unsent',
+  'email_handle_running',
+  'intake_running',
+  'opt_out_reread',
+  'group_reminder_retry',
+]);
+
+export function linqRedelivers(outcome: InboundRouteOutcome | string): boolean {
+  const name = typeof outcome === 'string' ? outcome : outcome.outcome;
+  return LINQ_REDELIVERS.has(name);
+}
 
 /** What a counter is handed: `ignored` never travels without its reason. */
 export type CountedInbound =

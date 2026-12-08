@@ -241,7 +241,7 @@ describe('an answer at the invite door is one turn', () => {
   );
 
   it.each(ANSWERS)(
-    '$who, resent while its line is written: duplicate, one text, no session',
+    '$who, resent while its line is written: the live resend waits, then one text, no session',
     async (lane) => {
       const { familyId, parentUserId } = await seedFamily(db.database, 'Resend Family');
       await enrol(familyId, parentUserId, PARENT);
@@ -266,7 +266,9 @@ describe('an answer at the invite door is one turn', () => {
       );
 
       expect(first.status).toBe(lane.answered);
-      expect(resent?.status).toBe('duplicate');
+      // The line is still being written, so the claim is unfinished and young.
+      // Linq is asked to come back. Once the line is out, the same text is a duplicate.
+      expect(resent?.status).toBe('intake_running');
       expect(afterwards.status).toBe('duplicate');
       expect(transport.sent.filter((text) => text.to === INVITEE)).toHaveLength(1);
       expect(await sessionsFor(INVITEE)).toEqual([]);
