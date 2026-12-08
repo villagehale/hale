@@ -1,7 +1,7 @@
-import { type AgentClient, HAIKU_MODEL } from '@hale/agent';
+import type { AgentClient } from '@hale/agent';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { evaluateJevChoice } from '~/lib/pipeline/jev';
-import { clearForNonAnthropic } from '~/lib/pipeline/provider-clearance';
+import { GOOGLE_CONTENT_PROVIDERS, clearForProvider } from '~/lib/pipeline/provider-clearance';
 import { triageEmail } from './triage';
 
 function client(childRelated: boolean): AgentClient {
@@ -106,12 +106,13 @@ describe('triageEmail rollout', () => {
 });
 
 /**
- * VIL-556: a Gmail envelope is Google user data, so the candidate (JEV on the Vercel AI
- * Gateway) never sees it, whatever HALE_TRIAGE_MODEL_MODE says. This asserts ROUTING,
- * not model behaviour: which transport is called, with nothing from the model checked.
+ * VIL-556: a Gmail envelope may go to Jev, which is on the provider allowlist. Candidate
+ * mode is the only switch that asks for it. Current mode stays on Haiku. This asserts
+ * ROUTING, not model behaviour: which transport is called, with nothing from the model
+ * checked. The production flag stays `current`; flipping it is a later change.
  */
-describe('triageEmail · Gmail envelopes reach Anthropic only', () => {
-  it('candidate mode refuses the JEV transport, runs Haiku and names the refusal', async () => {
+describe('triageEmail · a Gmail envelope may go to Jev', () => {
+  it('candidate mode runs Jev and does not call Haiku when the choice is confident', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const currentClient = client(true);
     const evaluateChoice = vi.fn(async () => ({
@@ -126,33 +127,35 @@ describe('triageEmail · Gmail envelopes reach Anthropic only', () => {
       evaluateChoice,
     });
 
-    expect(evaluateChoice).not.toHaveBeenCalled();
-    expect(currentClient.messages.create).toHaveBeenCalledTimes(1);
-    expect(currentClient.messages.create).toHaveBeenCalledWith(
-      expect.objectContaining({ model: HAIKU_MODEL }),
-    );
-    expect(result.childRelated).toBe(true);
-    expect(result.candidateRefusal).toBe('google_derived_input');
-    expect(warn.mock.calls.map((call) => call[0])).toContainEqual({
-      stage: 'sentinel triage',
-      refusal: 'google_derived_input',
-    });
+    expect(evaluateChoice).toHaveBeenCalledTimes(1);
+    expect(currentClient.messages.create).not.toHaveBeenCalled();
+    expect(result.childRelated).toBe(false);
+    expect(result.candidateRefusal).toBeNull();
+    expect(warn).not.toHaveBeenCalled();
+    expect(JSON.stringify(evaluateChoice.mock.calls)).toContain(envelope.snippet);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(envelope.snippet);
   });
 
-  it('candidate set only in env, with the default transport: nothing reaches the gateway', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  it('candidate set only in env reaches Jev once and does not call Haiku', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.stubEnv('HALE_TRIAGE_MODEL_MODE', 'candidate');
     const currentClient = client(true);
 
     const result = await triageEmail(envelope, ['Ada'], currentClient);
 
-    expect(globalHosts.filter((host) => host === GATEWAY_HOST)).toEqual([]);
-    expect(currentClient.messages.create).toHaveBeenCalledTimes(1);
-    expect(result.candidateRefusal).toBe('google_derived_input');
+    expect(globalHosts.filter((host) => host === GATEWAY_HOST)).toEqual([GATEWAY_HOST]);
+    expect(currentClient.messages.create).not.toHaveBeenCalled();
+    expect(result.childRelated).toBe(false);
+    expect(result.candidateRefusal).toBeNull();
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(envelope.snippet);
   });
 
   it('positive control: the global stub does record a gateway request when one is made', async () => {
-    const decision = await clearForNonAnthropic({ kind: 'parent_text' }, 'triage test');
+    const decision = await clearForProvider(
+      { kind: 'parent_text' },
+      GOOGLE_CONTENT_PROVIDERS.jev,
+      'triage test',
+    );
     if (!('cleared' in decision)) throw new Error('expected a clearance for parent text');
 
     await evaluateJevChoice(

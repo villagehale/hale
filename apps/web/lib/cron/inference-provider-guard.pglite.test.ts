@@ -4,10 +4,10 @@ import { schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  type NonGoogleClearance,
+  type ProviderClearance,
   ProviderClearanceError,
   assertClearance,
-  clearForNonAnthropic,
+  clearForProvider,
 } from '~/lib/pipeline/provider-clearance';
 import { type TestDb, createTestDb, seedFamily } from '~/lib/testing/pglite';
 import { defaultInferenceDeps, runInferenceForFamily } from './inference';
@@ -16,9 +16,9 @@ import { defaultInferenceDeps, runInferenceForFamily } from './inference';
  * VIL-556: memory inference reads family-wide state (events, episodes, facts,
  * conversations, bookings, family events), and for a family that connected Gmail or
  * Calendar that state carries Google-derived content with no per-row origin to filter
- * on. So the DeepSeek candidate runs only for a family that has never had a Google
- * integrations row, in any status. Everything else stays on Anthropic, whatever
- * HALE_MEMORY_INFER_MODEL_MODE says.
+ * on. DeepSeek is not on the VIL-556 allowlist, so the candidate runs only for a
+ * family that has never had a Google integrations row, in any status. Everything else
+ * stays on Anthropic, whatever HALE_MEMORY_INFER_MODEL_MODE says.
  *
  * ROUTING only: which client is called and which model is recorded. The fake clients
  * answer one plain turn; inference quality is the memory-writeback eval (rule #8).
@@ -86,7 +86,7 @@ describe('runInferenceForFamily · candidate mode keeps Google families on Anthr
       const { familyId } = await seedFamily(db.database, 'Guard Google');
       await addIntegration(familyId, provider, status);
       const anthropic = plainTurnClient();
-      const candidateClient = vi.fn((_clearance: NonGoogleClearance) => plainTurnClient());
+      const candidateClient = vi.fn((_clearance: ProviderClearance) => plainTurnClient());
 
       const result = await runInferenceForFamily(
         familyId,
@@ -108,7 +108,7 @@ describe('runInferenceForFamily · candidate mode keeps Google families on Anthr
     const { familyId } = await seedFamily(db.database, 'Guard None');
     const anthropic = plainTurnClient();
     const gateway = plainTurnClient();
-    const candidateClient = vi.fn((_clearance: NonGoogleClearance) => gateway);
+    const candidateClient = vi.fn((_clearance: ProviderClearance) => gateway);
 
     const result = await runInferenceForFamily(
       familyId,
@@ -121,7 +121,8 @@ describe('runInferenceForFamily · candidate mode keeps Google families on Anthr
     const clearance = candidateClient.mock.calls[0]?.[0];
     if (!clearance) throw new Error('candidateClient was called without a clearance');
     expect(clearance.basis).toBe('family_without_google');
-    expect(() => assertClearance(clearance)).not.toThrow();
+    expect(clearance.provider).toBe('deepseek');
+    expect(() => assertClearance(clearance, 'deepseek')).not.toThrow();
     expect(gateway.messages.create).toHaveBeenCalledWith(
       expect.objectContaining({ model: DEEPSEEK_MODEL, thinking: { type: 'disabled' } }),
     );
@@ -145,8 +146,9 @@ describe('defaultInferenceDeps · candidate mode', () => {
 
     // Positive control for the baseURL check: the cleared factory IS the gateway.
     const { familyId } = await seedFamily(db.database, 'Guard Factory');
-    const decision = await clearForNonAnthropic(
+    const decision = await clearForProvider(
       { kind: 'family_state', database: db.database, familyId },
+      'deepseek',
       'factory test',
     );
     if (!('cleared' in decision))
@@ -172,8 +174,9 @@ describe('defaultInferenceDeps · candidate mode', () => {
       throw new Error(`expected candidate, got ${deps.modelMode}`);
 
     const { familyId } = await seedFamily(db.database, 'Guard Reuse A');
-    const decision = await clearForNonAnthropic(
+    const decision = await clearForProvider(
       { kind: 'family_state', database: db.database, familyId },
+      'deepseek',
       'reuse test',
     );
     if (!('cleared' in decision))

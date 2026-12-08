@@ -1,18 +1,18 @@
 import {
-  type NonGoogleClearance,
+  type ProviderClearance,
   assertClearance,
-  clearForNonAnthropic,
+  clearForProvider,
 } from '~/lib/pipeline/provider-clearance';
 
 /**
  * VIL-495 · Hale's one voice, and the ear for a parent's voice memo, both through the
  * Vercel AI Gateway (OpenAI `tts-1` / `whisper-1`, US).
  *
- * The Gateway is a non-Anthropic transport, so each call spends a
- * {@link NonGoogleClearance} first (VIL-556): Google-derived text never reaches it. A
- * missing key is a named `not_configured`; every other failure is a
- * {@link VoiceSpeechError} with a code, and the caller sends text. No text and no audio
- * is logged here.
+ * OpenAI speech on the gateway is not on the VIL-556 allowlist, so each call spends a
+ * {@link ProviderClearance} minted for {@link VOICE_GATEWAY_PROVIDER} first: Google-derived
+ * text never reaches it. A missing key is a named `not_configured`; every other failure
+ * is a {@link VoiceSpeechError} with a code, and the caller sends text. No text and no
+ * audio is logged here.
  *
  * https://vercel.com/docs/ai-gateway/modalities/text-to-speech
  * https://vercel.com/docs/ai-gateway/modalities/speech-to-text
@@ -23,6 +23,8 @@ export const HALE_TTS_MODEL = 'openai/tts-1';
 /** Design lock: one fixed warm-friend voice for every memo Hale sends. */
 export const HALE_TTS_VOICE = 'nova';
 export const HALE_TRANSCRIBE_MODEL = 'openai/whisper-1';
+/** OpenAI on the Vercel AI Gateway. Not a Google-content provider (VIL-556). */
+export const VOICE_GATEWAY_PROVIDER = 'openai';
 /** OpenAI's speech input limit. A reply longer than this goes as text. */
 const TTS_MAX_CHARS = 4096;
 /** Linq's direct-URL limit, and well under Whisper's 25 MB. */
@@ -82,10 +84,10 @@ async function gatewayCall(
 /** Speak the written reply in Hale's voice. Returns mp3 bytes. */
 export async function synthesizeHaleVoice(
   text: string,
-  clearance: NonGoogleClearance,
+  clearance: ProviderClearance,
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ audio: Uint8Array; contentType: 'audio/mpeg' }> {
-  assertClearance(clearance);
+  assertClearance(clearance, VOICE_GATEWAY_PROVIDER);
   const spoken = text.trim();
   if (!spoken) throw new VoiceSpeechError('empty');
   if (spoken.length > TTS_MAX_CHARS) throw new VoiceSpeechError('too_long');
@@ -137,10 +139,10 @@ async function readCapped(response: Response, max: number): Promise<Buffer> {
  */
 export async function transcribeVoiceMemo(
   input: { url: string; mime: string | null },
-  clearance: NonGoogleClearance,
+  clearance: ProviderClearance,
   fetchImpl: typeof fetch = fetch,
 ): Promise<string> {
-  assertClearance(clearance);
+  assertClearance(clearance, VOICE_GATEWAY_PROVIDER);
   let response: Response;
   try {
     response = await fetchImpl(input.url, {
@@ -185,7 +187,11 @@ export async function hearVoiceMemo(
     console.info({ reason: 'group_turn' }, 'voice memo: not heard');
     return null;
   }
-  const decision = await clearForNonAnthropic({ kind: 'parent_text' }, 'voice_memo_transcribe');
+  const decision = await clearForProvider(
+    { kind: 'parent_text' },
+    VOICE_GATEWAY_PROVIDER,
+    'voice_memo_transcribe',
+  );
   if ('refused' in decision) return null;
   try {
     return await transcribeVoiceMemo({ url: part.url, mime: part.mime }, decision.cleared);

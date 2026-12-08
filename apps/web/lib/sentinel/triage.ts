@@ -4,7 +4,11 @@ import { z } from 'zod';
 import { type JevChoiceEvaluator, evaluateJevChoice, meetsJevConfidence } from '~/lib/pipeline/jev';
 import { recordModelFallback } from '~/lib/pipeline/model-fallback';
 import { parseModelMode } from '~/lib/pipeline/model-mode';
-import { type ClearanceRefusal, clearForNonAnthropic } from '~/lib/pipeline/provider-clearance';
+import {
+  type ClearanceRefusal,
+  GOOGLE_CONTENT_PROVIDERS,
+  clearForProvider,
+} from '~/lib/pipeline/provider-clearance';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import { loadTriageChildEventSkill } from './skill';
 import type { InboxEnvelope } from './types';
@@ -104,11 +108,14 @@ export async function triageEmail(
 ): Promise<TriageResult> {
   const mode =
     deps.modelMode ?? parseModelMode(process.env.HALE_TRIAGE_MODEL_MODE, 'sentinel triage');
-  // An envelope is always Gmail content, so a candidate request refuses every time: the
-  // JEV branch below is unreachable in production (VIL-556). It stays, unchanged, for the
-  // VIL-376/431 decision on the lane; this guard does not make that decision.
+  // An envelope is Gmail content. Jev is on the VIL-556 allowlist (Barton 2026-12-08),
+  // so a candidate request may send it. The branch runs only when this mode is
+  // candidate. Production stays on the current lane until that flag is flipped; this
+  // guard does not make that decision.
   const decision =
-    mode === 'candidate' ? await clearForNonAnthropic({ kind: 'google' }, 'sentinel triage') : null;
+    mode === 'candidate'
+      ? await clearForProvider({ kind: 'google' }, GOOGLE_CONTENT_PROVIDERS.jev, 'sentinel triage')
+      : null;
   const candidateRefusal = decision && 'refused' in decision ? decision.refused : null;
   if (decision && 'cleared' in decision) {
     try {

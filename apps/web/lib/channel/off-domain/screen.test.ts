@@ -1,6 +1,10 @@
 import type { AgentClient } from '@hale/agent';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type NonGoogleClearance, assertClearance } from '~/lib/pipeline/provider-clearance';
+import {
+  GOOGLE_CONTENT_PROVIDERS,
+  type ProviderClearance,
+  assertClearance,
+} from '~/lib/pipeline/provider-clearance';
 import { createInboundLaneScreen, laneUserMessage, toReading } from './screen';
 
 /**
@@ -198,7 +202,7 @@ describe('createInboundLaneScreen · every failure hands the turn to the coach',
       category: 'none',
       reason: 'fallback',
     });
-    const evaluateChoice = vi.fn(async (_args: unknown, _clearance: NonGoogleClearance) => ({
+    const evaluateChoice = vi.fn(async (_args: unknown, _clearance: ProviderClearance) => ({
       choice: 'off_domain_general__weather' as const,
       probabilities: { off_domain_general__weather: 0.7, in_domain__none: 0.3 },
       confidence: 0.7,
@@ -220,7 +224,8 @@ describe('createInboundLaneScreen · every failure hands the turn to the coach',
     const clearance = evaluateChoice.mock.calls[0]?.[1];
     if (!clearance) throw new Error('the candidate was called without a clearance');
     expect(clearance.basis).toBe('parent_text');
-    expect(() => assertClearance(clearance)).not.toThrow();
+    expect(clearance.provider).toBe(GOOGLE_CONTENT_PROVIDERS.jev);
+    expect(() => assertClearance(clearance, GOOGLE_CONTENT_PROVIDERS.jev)).not.toThrow();
   });
 
   it('falls back to Haiku on a low-confidence JEV reading', async () => {

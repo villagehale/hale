@@ -5,7 +5,11 @@ import { loadCronSkill } from '~/lib/cron/skill';
 import { type JevChoiceEvaluator, evaluateJevChoice, meetsJevConfidence } from '~/lib/pipeline/jev';
 import { recordModelFallback } from '~/lib/pipeline/model-fallback';
 import { parseModelMode } from '~/lib/pipeline/model-mode';
-import { type ClearanceRefusal, clearForNonAnthropic } from '~/lib/pipeline/provider-clearance';
+import {
+  type ClearanceRefusal,
+  GOOGLE_CONTENT_PROVIDERS,
+  clearForProvider,
+} from '~/lib/pipeline/provider-clearance';
 import { forceToolJson } from '~/lib/pipeline/structured';
 
 /**
@@ -124,7 +128,9 @@ export function createReplyIntentReader(
       const mode =
         deps.modelMode ?? parseModelMode(process.env.HALE_REPLY_INTENT_MODEL_MODE, 'reply intent');
       const decision =
-        mode === 'candidate' ? await clearForNonAnthropic(input.origin, 'reply intent') : null;
+        mode === 'candidate'
+          ? await clearForProvider(input.origin, GOOGLE_CONTENT_PROVIDERS.jev, 'reply intent')
+          : null;
       const candidateRefusal = decision && 'refused' in decision ? decision.refused : null;
       if (decision && 'cleared' in decision) {
         try {
