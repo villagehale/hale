@@ -103,8 +103,9 @@ export function proactiveNoRepeatEnabled(): boolean {
  * ones that are stale or say the same thing as another, and the writer writes everything
  * still going out, sweep-written lines included, as one short text. Off unless the env
  * is exactly `true`: the decider sees no words, and a sweep-written line in the family's
- * script is sent as that line. Send time drops a past offer and a repeat either way,
- * and it does not join those lines into one bubble.
+ * script is sent as that line. Send time drops a past offer and a repeat either way.
+ * Lines that fit as one short note, including a group copy, stay one bubble. A stack
+ * of calendar openers does not.
  */
 export function proactiveBatchWriterEnabled(): boolean {
   return isEnabled('proactive-batch-writer');

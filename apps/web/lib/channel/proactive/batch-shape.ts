@@ -1,4 +1,6 @@
+import { WEEKDAYS, weekdayOf } from '~/lib/channel/coach/weekday';
 import { dayKeyOf } from '~/lib/format/datetime';
+import { hasLinkShape } from '~/lib/format/link-shape';
 import { addDaysToKey, zonedLocalInstant } from '~/lib/plan/spine';
 import { TEXT_CHARS } from './tools';
 
@@ -11,9 +13,10 @@ import { TEXT_CHARS } from './tools';
  * The decider can be asked to drop those. This still runs when it does not, and when
  * the batch writer is off, so a send_now cannot put that bubble on the phone.
  *
- * A follow-up about something that already happened stays. An offer for a day that
- * has passed does not, even when the parent asked for the item: the date in it is
- * no longer true.
+ * A follow-up about something that already happened stays. An offer is past only when
+ * every date it mentions is past: a booking date and "today" are both dates, and one
+ * current day keeps the line. A weekday is read from the day the line was queued.
+ * What the parent asked for is not dropped on that reading. It waits, and the text stays.
  */
 
 /** One review sends at most this many lines. The rest wait an hour. */
@@ -76,11 +79,13 @@ export interface BatchLine {
 
 export type BatchDropReason = 'past_event' | 'repeat_event';
 
+export type BatchHoldReason = 'batch_cap' | 'past_event';
+
 export interface ShapedBatch {
-  /** Oldest first, at most PROACTIVE_SEND_ITEM_CAP. */
+  /** Queue order. At most PROACTIVE_SEND_ITEM_CAP, with a parent-requested line taken first. */
   send: BatchLine[];
   drop: Array<{ id: string; reason: BatchDropReason }>;
-  hold: Array<{ id: string; reason: 'batch_cap' }>;
+  hold: Array<{ id: string; reason: BatchHoldReason }>;
 }
 
 interface Parsed {
@@ -101,10 +106,17 @@ export function shapeProactiveBatch(input: {
   const today = dayKeyOf(input.now, input.timeZone);
   const parsed = input.items.map((line) => parseLine(line, input.now, input.timeZone, today));
   const drop: ShapedBatch['drop'] = [];
+  const heldPast: ShapedBatch['hold'] = [];
   const live: Parsed[] = [];
   for (const item of parsed) {
-    if (item.past && !item.checkIn) drop.push({ id: item.line.id, reason: 'past_event' });
-    else live.push(item);
+    if (!item.past || item.checkIn) {
+      live.push(item);
+      continue;
+    }
+    // A date reading is a guess. Dropping clears the text, so a line the parent
+    // asked for waits instead of being thrown away.
+    if (item.line.parentRequested) heldPast.push({ id: item.line.id, reason: 'past_event' });
+    else drop.push({ id: item.line.id, reason: 'past_event' });
   }
 
   const survivors: Parsed[] = [];
@@ -119,14 +131,31 @@ export function shapeProactiveBatch(input: {
     }
   }
 
-  const ranked = survivors.slice().sort(byQueued);
-  const overflow = Math.max(0, ranked.length - PROACTIVE_SEND_ITEM_CAP);
-  const held = ranked.slice(0, overflow);
-  const send = ranked.slice(overflow);
+  const capped = capSend(survivors);
   return {
-    send: send.map((item) => item.line),
+    send: capped.send.map((item) => item.line),
     drop,
-    hold: held.map((item) => ({ id: item.line.id, reason: 'batch_cap' as const })),
+    hold: [
+      ...heldPast,
+      ...capped.hold.map((item) => ({ id: item.line.id, reason: 'batch_cap' as const })),
+    ],
+  };
+}
+
+/** Parent-requested lines take the seats. What is left goes to the newest of the rest. */
+function capSend(survivors: readonly Parsed[]): { send: Parsed[]; hold: Parsed[] } {
+  const ranked = survivors.slice().sort(byQueued);
+  const requested = ranked.filter((item) => item.line.parentRequested);
+  const rest = ranked.filter((item) => !item.line.parentRequested);
+  const roomForRequested = Math.min(requested.length, PROACTIVE_SEND_ITEM_CAP);
+  const sendRequested = requested.slice(requested.length - roomForRequested);
+  const heldRequested = requested.slice(0, requested.length - roomForRequested);
+  const room = PROACTIVE_SEND_ITEM_CAP - sendRequested.length;
+  const sendRest = rest.slice(Math.max(0, rest.length - room));
+  const heldRest = rest.slice(0, Math.max(0, rest.length - room));
+  return {
+    send: [...sendRequested, ...sendRest].sort(byQueued),
+    hold: [...heldRequested, ...heldRest],
   };
 }
 
@@ -201,12 +230,58 @@ function parseLine(line: BatchLine, now: Date, timeZone: string, today: string):
 }
 
 function eventDays(text: string, queuedAt: string, now: Date, timeZone: string): string[] | null {
-  const explicit = explicitDayKeys(stripUrls(text), now, timeZone);
-  if (explicit.length > 0) return explicit;
-  const shifts = relativeShifts(stripUrls(text));
-  if (shifts.length === 0 || !queuedAt) return null;
+  const prose = stripUrls(text);
+  const explicit = explicitDayKeys(prose, now, timeZone);
+  const relative = queuedAt ? relativeDayKeys(prose, queuedAt, timeZone) : [];
+  const days = [...new Set([...explicit, ...relative])];
+  return days.length > 0 ? days : null;
+}
+
+/** Sunday = 0, matching `WEEKDAYS`. Full names only: a short token like "sat" is too easy to invent. */
+const WEEKDAY_SUN0: Readonly<Record<string, number>> = {
+  sunday: 0,
+  monday: 1,
+  tuesday: 2,
+  wednesday: 3,
+  thursday: 4,
+  friday: 5,
+  saturday: 6,
+};
+
+/**
+ * Days the words name, measured from the queue day. "today" is that day. A bare
+ * weekday is the next one on or after it, so "Thursday" queued on Thursday is that
+ * Thursday. "this" is the same Sunday-start week. "next" is seven days after that.
+ */
+function relativeDayKeys(text: string, queuedAt: string, timeZone: string): string[] {
   const anchor = dayKeyOf(queuedAt, timeZone);
-  return [...new Set(shifts.map((shift) => addDaysToKey(anchor, shift)))];
+  const keys = new Set<string>();
+  for (const shift of relativeShifts(text)) keys.add(addDaysToKey(anchor, shift));
+  const words = foldedWords(text);
+  for (let i = 0; i < words.length; i++) {
+    const index = WEEKDAY_SUN0[words[i] ?? ''];
+    if (index === undefined) continue;
+    const prev = words[i - 1] ?? '';
+    const which = prev === 'next' ? 'next' : prev === 'this' ? 'this' : 'bare';
+    keys.add(weekdayAnchored(anchor, index, which, timeZone));
+  }
+  return [...keys];
+}
+
+function weekdayAnchored(
+  anchor: string,
+  weekdaySun0: number,
+  which: 'this' | 'next' | 'bare',
+  timeZone: string,
+): string {
+  const anchorDow = WEEKDAYS.indexOf(weekdayOf(anchor, timeZone));
+  if (which === 'bare') {
+    let delta = weekdaySun0 - anchorDow;
+    if (delta < 0) delta += 7;
+    return addDaysToKey(anchor, delta);
+  }
+  const sameWeek = addDaysToKey(anchor, weekdaySun0 - anchorDow);
+  return which === 'next' ? addDaysToKey(sameWeek, 7) : sameWeek;
 }
 
 function relativeShifts(text: string): number[] {
@@ -290,7 +365,7 @@ function titleTokens(raw: string): Set<string> {
     .replace(/^(?:the|a|an)\s+/, '')
     .replace(/^(?:\p{L}+)'s\s+/u, '');
   const tokens = new Set<string>();
-  for (const word of lower.split(/[^\p{L}\p{N}]+/u)) {
+  for (const word of lower.match(/\p{L}[\p{L}\p{N}]*/gu) ?? []) {
     if (word.length < 3 || STOP_TOKENS.has(word)) continue;
     const suffix = TOKEN_SUFFIXES.find(
       (ending) => word.endsWith(ending) && word.length > ending.length + 2,
@@ -356,8 +431,22 @@ function clusters(items: readonly Parsed[]): Parsed[][] {
   return [...groups.values()];
 }
 
+/** A link is not a date. `hasLinkShape` is the one link check (VIL-613). */
 function stripUrls(text: string): string {
-  return text.replace(/https?:\/\/\S+/g, ' ');
+  return text
+    .split(/(\s+)/)
+    .map((part) => (part.trim().length > 0 && hasLinkShape(part) ? ' ' : part))
+    .join('');
+}
+
+function foldedWords(text: string): string[] {
+  return (
+    text
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '')
+      .toLowerCase()
+      .match(/[\p{L}\p{N}]+/gu) ?? []
+  );
 }
 
 let monthIndex: Map<string, number> | null = null;
@@ -391,32 +480,25 @@ function monthNames(): Map<string, number> {
 function explicitDayKeys(text: string, now: Date, timeZone: string): string[] {
   const folded = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const names = monthNames();
-  const monthAlt = [...names.keys()]
-    .sort((a, b) => b.length - a.length)
-    .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-    .join('|');
+  const words = foldedWords(folded);
   const found: string[] = [];
-  const monthDay = new RegExp(
-    `\\b(?:${monthAlt})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:\\s*,\\s*(\\d{4})|\\s+(\\d{4}))?\\b`,
-    'gi',
-  );
-  for (const match of folded.matchAll(monthDay)) {
-    const month = monthNumber(match[0], names);
-    const day = Number(match[1]);
-    const year = numberOrNull(match[2] ?? match[3]);
-    const key = closestDay(month, day, year, now, timeZone);
-    if (key) found.push(key);
-  }
-  const dayMonth = new RegExp(
-    `\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:${monthAlt})\\.?(?:\\s*,\\s*(\\d{4})|\\s+(\\d{4}))?\\b`,
-    'gi',
-  );
-  for (const match of folded.matchAll(dayMonth)) {
-    const month = monthNumber(match[0], names);
-    const day = Number(match[1]);
-    const year = numberOrNull(match[2] ?? match[3]);
-    const key = closestDay(month, day, year, now, timeZone);
-    if (key) found.push(key);
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i] ?? '';
+    const month = names.get(word.replace(/\.$/, ''));
+    if (month) {
+      const day = dayNumberIn(words[i + 1] ?? '');
+      if (day) {
+        const key = closestDay(month, day, yearNumberIn(words[i + 2]), now, timeZone);
+        if (key) found.push(key);
+      }
+      continue;
+    }
+    const day = dayNumberIn(word);
+    const nextMonth = names.get((words[i + 1] ?? '').replace(/\.$/, ''));
+    if (day && nextMonth) {
+      const key = closestDay(nextMonth, day, yearNumberIn(words[i + 2]), now, timeZone);
+      if (key) found.push(key);
+    }
   }
   for (const match of folded.matchAll(/\b(\d{4})-(\d{2})-(\d{2})\b/g)) {
     const key = `${match[1]}-${match[2]}-${match[3]}`;
@@ -433,25 +515,17 @@ function explicitDayKeys(text: string, now: Date, timeZone: string): string[] {
   return [...new Set(found)];
 }
 
-function monthNumber(matched: string, names: Map<string, number>): number {
-  const lower = matched.toLowerCase();
-  let bestLength = 0;
-  let month = 0;
-  for (const [name, index] of names) {
-    if (name.length <= bestLength) continue;
-    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    if (new RegExp(`\\b${escaped}\\b`).test(lower)) {
-      bestLength = name.length;
-      month = index;
-    }
-  }
-  return month;
+function dayNumberIn(word: string): number | null {
+  const match = /^(\d{1,2})(?:st|nd|rd|th)?$/i.exec(word);
+  if (!match?.[1]) return null;
+  const day = Number(match[1]);
+  return day >= 1 && day <= 31 ? day : null;
 }
 
-function numberOrNull(value: string | undefined): number | null {
-  if (!value) return null;
-  const parsed = Number(value);
-  return Number.isInteger(parsed) ? parsed : null;
+function yearNumberIn(word: string | undefined): number | null {
+  if (!word || !/^\d{4}$/.test(word)) return null;
+  const year = Number(word);
+  return year >= 1900 && year <= 2100 ? year : null;
 }
 
 function closestDay(

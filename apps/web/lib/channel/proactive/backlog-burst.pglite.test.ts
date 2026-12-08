@@ -252,7 +252,7 @@ describe('the 2026-12-07 backlog burst', () => {
       expect(offered).not.toHaveProperty('what');
       expect(offered).not.toHaveProperty('queuedAt');
     }
-    expect(summary).toMatchObject({ sent: 2 });
+    expect(summary).toMatchObject({ sent: 2, dropped: 8 });
     expect(h.written).toHaveLength(1);
     expect(h.written[0]?.map((item) => item.what)).toEqual([
       BACKLOG.find((line) => line.key === 'activity_followup:gymnastics')?.what,
@@ -451,7 +451,12 @@ describe('the 2026-12-07 backlog burst', () => {
     await runProactiveReview(db.database, h.deps, BURST_REVIEW);
 
     expect(h.written).toEqual([]);
-    expect(h.transport.bodies()).toEqual(lines.slice(1).map((line) => line.what));
+    expect(h.transport.bodies()).toEqual([
+      lines
+        .slice(1)
+        .map((line) => line.what)
+        .join('\n\n'),
+    ]);
     const after = await rows();
     expect(after.find((row) => row.dedupeKey === 'email_alert:current:alpha')).toMatchObject({
       status: 'held',

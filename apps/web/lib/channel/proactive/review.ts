@@ -100,6 +100,7 @@ import { closeBriefedTrip, tripIdFromBriefDedupeKey } from '~/lib/travel/sweep';
 import { applyCandidateAfterSend, payloadOf, releaseEmailAlertReservationsFor } from './after-send';
 import {
   type BatchDropReason,
+  combinedSendFits,
   draftInFamilyLanguage,
   sendShapeRefusal,
   shapeProactiveBatch,
@@ -1022,7 +1023,7 @@ async function dropAlreadySent(
       now,
     });
     await audit(database, familyId, 'proactive_cadence_skipped', { reason, itemIds, mode: 'live' });
-    summary.dropped += 1;
+    summary.dropped += group.length;
   }
   return kept;
 }
@@ -1189,6 +1190,20 @@ function writerItem(item: QueuedItem): ToolCandidate {
 }
 
 /**
+ * One bubble when the lines still read as a short note, including a group copy.
+ * Calendar openers stacked in one text, or a note past the length cap, go out as
+ * one bubble each. One line is that line.
+ */
+function verbatimBubbles(
+  items: readonly QueuedItem[],
+): Array<{ items: QueuedItem[]; message: string }> {
+  if (items.length === 0) return [];
+  const message = items.map((item) => item.what).join('\n\n');
+  if (combinedSendFits(message, items.length)) return [{ items: [...items], message }];
+  return items.map((item) => ({ items: [item], message: item.what }));
+}
+
+/**
  * Drops a past offer and a second telling of the same event, and holds anything past
  * the cap, before a copy is voiced. What remains is what this parent may be sent.
  */
@@ -1234,14 +1249,16 @@ async function applyBatchShape(
       itemIds,
       mode: 'live',
     });
-    summary.dropped += 1;
+    summary.dropped += rows.length;
   }
-  const held = shaped.hold.flatMap((entry) => {
+  const heldByReason = new Map<string, QueuedItem[]>();
+  for (const entry of shaped.hold) {
     const row = byId.get(entry.id);
-    return row ? [row] : [];
-  });
-  if (held.length > 0) {
-    await holdByName(database, familyId, held, 'batch_cap', now);
+    if (!row) continue;
+    heldByReason.set(entry.reason, [...(heldByReason.get(entry.reason) ?? []), row]);
+  }
+  for (const [reason, rows] of heldByReason) {
+    await holdByName(database, familyId, rows, reason, now);
     summary.held += 1;
   }
   return shaped.send.flatMap((entry) => {
@@ -1417,7 +1434,7 @@ async function reviewFamily(
       itemIds: droppedIds,
       mode,
     });
-    summary.dropped += 1;
+    summary.dropped += staleOrRepeat.length;
   }
 
   if (chosen.length === 0) return;
@@ -1473,7 +1490,7 @@ async function reviewFamily(
       holdUntil: null,
       now,
     });
-    summary.dropped += 1;
+    summary.dropped += droppable.length;
     return;
   }
   if (decision.action === 'hold' && hold.clamped === 'no_time_left') {
@@ -1760,8 +1777,10 @@ async function sendChosen(
   // One text per distinct set of items: parents who share the same items share one
   // composition, and a parent is never texted about an item that is not theirs.
   // VIL-612 · a class that queued its own CTA, in the family's script, is sent as that
-  // sentence. The writer must not rewrite it. Joining those sentences is what put ten
-  // paragraphs on one phone (2026-12-07), so each one is its own bubble.
+  // sentence. The writer must not rewrite it. A group copy is one bubble, and so is
+  // any set of those sentences that still fits as a short note. A stack of calendar
+  // openers, or a note past the length cap, is one bubble per line: joining them is
+  // what put ten paragraphs on one phone (2026-12-07).
   const writtenFor = new Map<string, WriterResult>();
   const voiced: Array<(typeof gated)[number] & { message: string }> = [];
   for (const copy of gated) {
@@ -1789,8 +1808,8 @@ async function sendChosen(
       ? []
       : kept.filter((item) => isVerbatimKind(item.kind) && inLanguage(item));
     const rewrite = batchWriter ? kept : kept.filter((item) => !paste.includes(item));
-    for (const item of paste) {
-      voiced.push({ ...copy, items: [item], message: item.what });
+    for (const bubble of verbatimBubbles(paste)) {
+      voiced.push({ ...copy, ...bubble });
     }
     if (rewrite.length === 0) continue;
     const distinct = new Map<string, ToolCandidate>();
@@ -1838,7 +1857,7 @@ async function sendChosen(
           itemIds,
           mode: 'live',
         });
-        summary.dropped += 1;
+        summary.dropped += rewrite.length;
         continue;
       }
       await holdByName(database, familyId, rewrite, `unvoiced:${written.skipped}`, now);
@@ -1851,8 +1870,8 @@ async function sendChosen(
       // sweep already wrote can still go as its own bubble. The rest waits, by name.
       const fallback = rewrite.filter((item) => isVerbatimKind(item.kind) && inLanguage(item));
       const stuck = rewrite.filter((item) => !fallback.includes(item));
-      for (const item of fallback) {
-        voiced.push({ ...copy, items: [item], message: item.what });
+      for (const bubble of verbatimBubbles(fallback)) {
+        voiced.push({ ...copy, ...bubble });
       }
       if (stuck.length > 0) {
         await holdByName(database, familyId, stuck, `unvoiced:${refusal}`, now);

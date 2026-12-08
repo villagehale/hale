@@ -12,6 +12,9 @@ import { BURST_LINES, BURST_REVIEW, BURST_TZ, burstBubble } from './burst-lines'
 import { TEXT_CHARS } from './tools';
 
 const NOW = BURST_REVIEW;
+/** Tue Dec 8, 2026, 10:00 AM America/Toronto. */
+const DEC8 = new Date('2026-12-08T15:00:00.000Z');
+const QUEUED_DEC8 = '2026-12-08T14:00:00.000Z';
 
 function line(input: Partial<BatchLine> & Pick<BatchLine, 'id' | 'what' | 'queuedAt'>): BatchLine {
   return {
@@ -93,7 +96,7 @@ describe('shapeProactiveBatch', () => {
       line({
         id: 'dinner',
         what: 'You are all set for the EarlyON Holiday Dinner on Wednesday, Dec 2 at 5:00 PM. Want me to add it to the calendar?',
-        queuedAt: NOW.toISOString(),
+        queuedAt: '2026-11-19T15:36:04Z',
       }),
     ]);
     expect(result.drop).toEqual([{ id: 'dinner', reason: 'past_event' }]);
@@ -126,11 +129,11 @@ describe('shapeProactiveBatch', () => {
     expect(shaped([item]).send).toEqual([item]);
   });
 
-  it('keeps a check-in the parent asked for and drops a past offer they asked for', () => {
+  it('keeps a check-in the parent asked for and holds a past offer they asked for', () => {
     const offer = line({
       id: 'dinner',
       what: 'You are all set for the EarlyON Holiday Dinner on Wednesday, Dec 2 at 5:00 PM.',
-      queuedAt: NOW.toISOString(),
+      queuedAt: '2026-11-19T15:36:04Z',
       parentRequested: true,
     });
     const check = line({
@@ -141,7 +144,8 @@ describe('shapeProactiveBatch', () => {
       parentRequested: true,
     });
     const result = shaped([offer, check]);
-    expect(result.drop).toEqual([{ id: 'dinner', reason: 'past_event' }]);
+    expect(result.drop).toEqual([]);
+    expect(result.hold).toEqual([{ id: 'dinner', reason: 'past_event' }]);
     expect(result.send).toEqual([check]);
   });
 
@@ -270,6 +274,21 @@ describe('shapeProactiveBatch', () => {
     expect(result).toEqual({ send: [item], drop: [], hold: [] });
   });
 
+  it('sends a parent-requested line ahead of newer ones once a send is past the cap', () => {
+    const items = ['alpha', 'beta', 'gamma', 'delta'].map((id, index) =>
+      line({
+        id,
+        what: `${id} club is Thursday at the hall.`,
+        queuedAt: new Date(Date.UTC(2026, 11, 7, 14, index)).toISOString(),
+        parentRequested: id === 'alpha',
+      }),
+    );
+    const result = shaped(items);
+    expect(result.send.map((item) => item.id)).toEqual(['alpha', 'gamma', 'delta']);
+    expect(result.hold).toEqual([{ id: 'beta', reason: 'batch_cap' }]);
+    expect(result.drop).toEqual([]);
+  });
+
   it('holds the oldest lines once a send is past the cap', () => {
     const items = ['alpha', 'beta', 'gamma', 'delta'].map((id, index) =>
       line({
@@ -283,6 +302,67 @@ describe('shapeProactiveBatch', () => {
     expect(result.send.map((item) => item.id)).toEqual(['beta', 'gamma', 'delta']);
     expect(result.hold).toEqual([{ id: 'alpha', reason: 'batch_cap' }]);
     expect(result.drop).toEqual([]);
+  });
+});
+
+describe('a current day named beside an older date, read on Tue Dec 8 at 10 AM Toronto', () => {
+  const examples = [
+    {
+      id: 'booked-today',
+      parentRequested: true,
+      what: 'Your Dec 3 booking is confirmed: Parent & Tot Skate is today at 4 PM at the rink.',
+    },
+    {
+      id: 'booked-nov',
+      parentRequested: false,
+      what: 'Your booking from Nov 30 is confirmed: Parent & Tot Skate is today at 4 PM',
+    },
+    {
+      id: 'tomorrow',
+      parentRequested: false,
+      what: 'Booked on Dec 1: swim lessons start tomorrow at 5.',
+    },
+    {
+      id: 'newsletter',
+      parentRequested: false,
+      what: 'Following up on the Nov 28 newsletter: the snow day program is today at the rec centre.',
+    },
+    {
+      id: 'saturday',
+      parentRequested: false,
+      what: 'Registration closed Dec 1, but drop-in spots are open this Saturday.',
+    },
+  ] as const;
+
+  it.each(examples)('keeps $id', ({ id, what, parentRequested }) => {
+    const item = line({ id, what, queuedAt: QUEUED_DEC8, parentRequested });
+    expect(shaped([item], DEC8).send).toEqual([item]);
+    expect(shaped([item], DEC8).drop).toEqual([]);
+    expect(shaped([item], DEC8).hold).toEqual([]);
+  });
+
+  it('keeps one of those lines on its own', () => {
+    const item = line({
+      id: 'one',
+      what: 'Your booking from Nov 30 is confirmed: Parent & Tot Skate is today at 4 PM',
+      queuedAt: QUEUED_DEC8,
+    });
+    expect(shaped([item], DEC8)).toEqual({ send: [item], drop: [], hold: [] });
+  });
+
+  it('drops a weekday that has passed, anchored to the day the line was queued', () => {
+    const result = shaped(
+      [
+        line({
+          id: 'croque',
+          what: 'Croque Matin is Thursday',
+          queuedAt: '2026-11-19T15:00:00Z',
+        }),
+      ],
+      DEC8,
+    );
+    expect(result.drop).toEqual([{ id: 'croque', reason: 'past_event' }]);
+    expect(result.send).toEqual([]);
   });
 });
 
