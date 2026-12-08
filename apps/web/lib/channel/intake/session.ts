@@ -232,10 +232,12 @@ export interface FirstTouchGiven {
   connectGoogle?: boolean | null;
   /** VIL-721. Not now for the Google link. */
   googleLater?: boolean;
-  /** The baby has not arrived. Set from their words, or from the model when friend-read is on. */
+  /** The baby has not arrived. The model sets this. */
   expecting?: boolean;
-  /** Civil due date YYYY-MM-DD when they named a day. Not a birth date. */
+  /** Civil due date YYYY-MM-DD when the model named a day. Not a birth date. */
   dueDate?: string;
+  /** The model says ages were answered, even with no number. */
+  ageGiven?: boolean;
 }
 
 export interface ColdStartProgress {
@@ -494,6 +496,7 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     googleLater?: unknown;
     expecting?: unknown;
     dueDate?: unknown;
+    ageGiven?: unknown;
   };
   const parentName =
     typeof row.parentName === 'string' && row.parentName.trim() ? row.parentName : null;
@@ -531,6 +534,7 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
   const googleLater = row.googleLater === true;
   const expecting = row.expecting === true;
   const dueDate = acceptCalendarDate(row.dueDate);
+  const ageGiven = row.ageGiven === true;
   if (
     !parentName &&
     activityPick == null &&
@@ -552,7 +556,8 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     connectGoogle == null &&
     !googleLater &&
     !expecting &&
-    !dueDate
+    !dueDate &&
+    !ageGiven
   ) {
     return null;
   }
@@ -578,6 +583,7 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     ...(googleLater ? { googleLater } : {}),
     ...(expecting ? { expecting } : {}),
     ...(dueDate ? { dueDate } : {}),
+    ...(ageGiven ? { ageGiven } : {}),
   };
 }
 

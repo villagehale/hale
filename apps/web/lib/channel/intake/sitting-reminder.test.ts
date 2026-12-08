@@ -680,7 +680,7 @@ describe('runSittingReminderCron', () => {
     expect(fake.rows(schema.smsIntakeSessions)[0]?.sittingReminderSentAt).toEqual(TORONTO_8AM);
   });
 
-  it('does not ask an age the parent already answered, in any wording', async () => {
+  it('does not ask an age the model already stored as answered', async () => {
     const fake = makeFakeDb();
     const transport = new FakeTransport();
     seedSession(fake, {
@@ -691,21 +691,17 @@ describe('runSittingReminderCron', () => {
             children: [{ name: 'True', ageMonths: null, agePrecision: null }],
             postalCode: null,
           },
-          transcript: [
-            {
-              direction: 'out',
-              body: 'How old is True?',
-              providerId: 'SMout',
-              at: FIRST_HELLO_PREVIOUS_EVENING.toISOString(),
+          transcript: [],
+          firstTouch: {
+            ...firstTouchAt(EASTERN_FSA),
+            given: {
+              parentName: null,
+              activityPick: null,
+              connectCalendar: null,
+              connectGmail: null,
+              ageGiven: true,
             },
-            {
-              direction: 'in',
-              body: "Hasn't come yet",
-              providerId: 'SMin',
-              at: FIRST_HELLO_PREVIOUS_EVENING.toISOString(),
-            },
-          ],
-          firstTouch: firstTouchAt(EASTERN_FSA),
+          },
         }),
       ),
     });

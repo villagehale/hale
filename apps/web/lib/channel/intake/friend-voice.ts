@@ -56,13 +56,7 @@ import {
   onboardingMissing,
   onboardingOrder,
 } from './onboarding-turn';
-import {
-  applyParentAnswer,
-  givenChildName,
-  namesExpectingSkillInPlay,
-  parentAnswerProblem,
-  replyRejectsGivenName,
-} from './parent-answer';
+import { applyModelAnswer, draftAnswerProblem, namesExpectingSkillInPlay } from './parent-answer';
 import { firstTextCityAgesForInbound } from './plan-v2-turn';
 import { intakeStatedPlaceEnabled } from './stated-place';
 import { googleDeclineKeptEnabled, threadOnboardingV2Enabled } from './thread-onboarding-v2';
@@ -491,6 +485,12 @@ export interface FriendComposed {
   expecting?: boolean;
   /** VIL-948. The reply asks how old a child or the baby is. */
   stillAsksAge?: boolean;
+  /** The child's name this message gave. Empty when it is not a name. */
+  childName?: string | null;
+  /** YYYY-MM-DD when they named the due day. Not a birth date. */
+  dueDate?: string | null;
+  /** This message answered ages, including a baby that has not arrived. */
+  ageGiven?: boolean;
   /** VIL-948. The reply reacts to the place they just gave. False files the code and moves on. */
   placeReacted?: boolean;
   /** Lit walk. Their message asked for something and this reply does not answer it. */
@@ -788,6 +788,9 @@ const replyFields = z.object({
   expecting: z.boolean().optional(),
   stillAsksAge: z.boolean().optional(),
   placeReacted: z.boolean().optional(),
+  childName: z.string().nullable().optional(),
+  dueDate: z.string().nullable().optional(),
+  ageGiven: z.boolean().optional(),
   // Lit walk. Optional with no default, so a dark tool value parses to what it did.
   droppedAsk: z.boolean().optional(),
   privacyScript: z.boolean().optional(),
@@ -1024,6 +1027,70 @@ const FRIEND_READ_JSON: Record<
   },
 };
 
+const ANSWER_FIELDS = [
+  'childName',
+  'dueDate',
+  'ageGiven',
+  'arguedName',
+  'reasked',
+  'expecting',
+  'stillAsksAge',
+] as const;
+
+const ANSWER_JSON: Record<
+  (typeof ANSWER_FIELDS)[number],
+  { type: 'boolean' | 'string' | ['string', 'null']; description: string }
+> = {
+  childName: {
+    type: ['string', 'null'],
+    description:
+      "The child's name they gave, the first time. Empty when this message is not a name.",
+  },
+  dueDate: {
+    type: ['string', 'null'],
+    description:
+      'YYYY-MM-DD when they named the due day. Empty when they named no day. Not a birth date.',
+  },
+  ageGiven: {
+    type: 'boolean',
+    description:
+      'True when this message answered how old, including a baby that has not arrived. False otherwise.',
+  },
+  arguedName: {
+    type: 'boolean',
+    description:
+      'True only when reply says a name they gave is not a name. False when that name is kept.',
+  },
+  reasked: {
+    type: 'boolean',
+    description:
+      'True only when reply acknowledges an answer and asks that same question again. False otherwise.',
+  },
+  expecting: {
+    type: 'boolean',
+    description: 'True when the baby has not arrived yet. False otherwise. Do not invent an age.',
+  },
+  stillAsksAge: {
+    type: 'boolean',
+    description: 'True only when reply asks how old a child or the baby is.',
+  },
+};
+
+/**
+ * Dark names and ages turns only. The friend-read tool already carries its own
+ * fields, and every other turn's tool stays the bytes a recording hashed.
+ */
+function withAnswerFieldSchema<
+  T extends { properties: Record<string, unknown>; required: readonly string[] },
+>(schema: T, input?: { step?: FriendStep }): T {
+  if (firstTextFriendReadEnabled() || !input || !namesExpectingSkillInPlay(input)) return schema;
+  return {
+    ...schema,
+    properties: { ...schema.properties, ...ANSWER_JSON },
+    required: [...schema.required, ...ANSWER_FIELDS],
+  };
+}
+
 /** Friend-read only. A dark turn's tool does not carry these, so its bytes stay. */
 function withFriendReadSchema<
   T extends { properties: Record<string, unknown>; required: readonly string[] },
@@ -1042,7 +1109,7 @@ export async function onboardingReplySchemaForTurn(
 ): Promise<ReturnType<typeof onboardingReplyToolSchema>> {
   const schema = onboardingReplyToolSchema(input);
   const withCity = firstTextCityAgesForInbound() ? withColdStartPlaceFields(schema) : schema;
-  return withKatWalkSchema(withFriendReadSchema(withCity));
+  return withKatWalkSchema(withFriendReadSchema(withAnswerFieldSchema(withCity, input)));
 }
 
 /** About two short lines on a phone. A longer bubble is sent back while the walk is lit. */
@@ -3132,8 +3199,8 @@ export async function speakFriend(
         capture = closeAccessOnNo(capture, input, composed);
       }
       if (firstTextFriendReadEnabled() && composed.expecting === true) capture.expecting = true;
-      // A name or an unborn baby is kept from their words, even when the draft omitted it.
-      if (input.parentWords.trim().length > 0) capture = applyParentAnswer(capture, input);
+      // The model's fields, not the parent's words. An omitted field changes nothing.
+      if (input.parentWords.trim().length > 0) capture = applyModelAnswer(capture, composed);
       const friendRead = firstTextFriendReadEnabled() ? friendReadProblem(input, composed) : null;
       if (friendRead) {
         noteRefusal({ reason: friendRead, step: input.step, prompt }, 'unusable');
@@ -3147,40 +3214,19 @@ export async function speakFriend(
         };
       }
       let lastDitch = false;
-      // Their words already answered this. A rejecting or re-asking draft goes back.
-      // On the last try the bad sentence comes out, and the rest still goes.
-      const wordProblem =
-        input.parentWords.trim().length > 0 ? parentAnswerProblem(input, composed.reply) : null;
+      // A flag on the draft says the name was refused, the question was asked again,
+      // or an expecting parent was asked for an age. The reply goes back.
+      const wordProblem = input.parentWords.trim().length > 0 ? draftAnswerProblem(composed) : null;
       if (wordProblem) {
-        const lastTryWords = prompt === 'short' && last;
-        const stripped =
-          wordProblem === 'argued_name'
-            ? dropNameRejections(composed.reply)
-            : dropQuestionSentences(composed.reply);
-        if (
-          lastTryWords &&
-          stripped.trim().length > 0 &&
-          stripped.trim() !== composed.reply.trim()
-        ) {
-          composed = {
-            ...composed,
-            reply: stripped,
-            asks: false,
-            asksCount: 0,
-            connectorsOffered: [],
-          };
-          lastDitch = true;
-        } else {
-          noteRefusal({ reason: wordProblem, step: input.step, prompt }, 'unusable');
-          return {
-            fail: 'unusable',
-            capture,
-            retry: {
-              draft: composed.reply.trim(),
-              problem: retryProblem(wordProblem, undefined, input),
-            },
-          };
-        }
+        noteRefusal({ reason: wordProblem, step: input.step, prompt }, 'unusable');
+        return {
+          fail: 'unusable',
+          capture,
+          retry: {
+            draft: composed.reply.trim(),
+            problem: retryProblem(wordProblem, undefined, input),
+          },
+        };
       }
       let katWalk = katWalkProblem(input, composed);
       const reopened = draftReopensClosed(input, capture, composed);
@@ -3885,13 +3931,6 @@ export function dropQuestionSentences(text: string): string {
   return kept.join(' ');
 }
 
-/** Drops a sentence that says the name they gave is not a name. */
-function dropNameRejections(text: string): string {
-  return sentencesOf(text)
-    .filter((sentence) => !replyRejectsGivenName(sentence))
-    .join(' ');
-}
-
 /** Drops a sentence that claims a registration Hale did not make. */
 function dropClaimSentences(text: string): string {
   return sentencesOf(text)
@@ -3956,7 +3995,7 @@ export function retryProblem(
     case 'model_fields':
       return 'The reply left out a decision field. Fill asksCount, asksName, speaksAsParent, joinInProse, messageIsYes, messageOnlyName, and questionBeforeList. Write the reply again.';
     case 'argued_name': {
-      const name = input ? (offeredKidName(input) ?? givenChildName(input)) : null;
+      const name = input ? offeredKidName(input) : null;
       return name
         ? `Accept the name they gave (${name}), the first time, whatever it is. Put it in children. Say it back. Do not ask the city or the ages again. Never say it is not a name. Write the reply again.`
         : 'Accept the name they gave, the first time, whatever it is. Never say it is not a name. Write the reply again.';
@@ -4183,6 +4222,7 @@ function factsOnly(capture: OnboardingCapture): OnboardingCapture {
     // VIL-721. What the kids do is a fact the parent stated, kept like their names.
     ...(capture.expecting === true ? { expecting: true } : {}),
     ...(capture.dueDate ? { dueDate: capture.dueDate } : {}),
+    ...(capture.ageGiven === true ? { ageGiven: true } : {}),
     ...(capture.activities !== undefined ? { activities: capture.activities } : {}),
     ...googleDeclineKept(capture),
   };
@@ -4351,10 +4391,9 @@ export async function friendVoiceSystem(
     | 'householdGroup'
     | 'coarseCodeAsked'
     | 'placeDeclined'
-    | 'placeLabel'
     | 'photo'
     | 'registrationOpening'
-  > & { parentWords?: string },
+  > & { parentWords?: string; placeLabel?: string | null },
   short: boolean,
 ) {
   const skill = short ? await loadOnboardingFriendShortSkill() : await loadOnboardingFriendSkill();
@@ -4392,13 +4431,6 @@ export async function friendVoiceSystem(
   // VIL-948. The name, the re-ask, the expecting parent and the ZIP reaction
   // ride only while the friend-read flag is on, so a dark turn keeps its bytes.
   const friendRead = firstTextFriendReadEnabled() ? await loadCronSkill('first-text-friend') : null;
-  // A name or an expecting answer only, and only while the friend-read skill is
-  // off. That skill already says this, so a lit turn keeps the system bytes its
-  // eval recorded. Every other turn keeps its system bytes too.
-  const namesExpecting =
-    !firstTextFriendReadEnabled() && namesExpectingSkillInPlay(input)
-      ? await loadCronSkill('onboarding-names-expecting')
-      : null;
   // VIL-943. Only the turn that already has the page's opening, so every other
   // onboarding turn (and its eval cache key) keeps today's skill bytes.
   const registration = input.registrationOpening
@@ -4417,7 +4449,6 @@ export async function friendVoiceSystem(
     threadV2,
     coldStartWeek,
     friendRead,
-    namesExpecting,
     registration,
   ].flatMap((part) => (part ? [part.instructions] : []));
   const extras = katWalk
@@ -4427,6 +4458,21 @@ export async function friendVoiceSystem(
   const spoken = instructions === skill.instructions ? skill : { ...skill, instructions };
   const system = [spoken.instructions, ...extras].join('\n\n');
   return { skill: spoken, system, extras };
+}
+
+/**
+ * The prompt the live composer sends. The names addendum rides here, not in
+ * {@link friendVoiceSystem}, so a recorded system prompt keeps its bytes.
+ */
+export async function friendComposePrompt(
+  input: Parameters<typeof friendVoiceSystem>[0],
+  short: boolean,
+) {
+  const built = await friendVoiceSystem(input, short);
+  if (firstTextFriendReadEnabled() || !namesExpectingSkillInPlay(input)) return built;
+  const names = await loadCronSkill('onboarding-names-expecting');
+  const extras = [...built.extras, names.instructions];
+  return { ...built, extras, system: [built.skill.instructions, ...extras].join('\n\n') };
 }
 
 /**
@@ -4567,6 +4613,9 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
     ...(value.reasked !== undefined ? { reasked: value.reasked } : {}),
     ...(value.expecting !== undefined ? { expecting: value.expecting } : {}),
     ...(value.stillAsksAge !== undefined ? { stillAsksAge: value.stillAsksAge } : {}),
+    ...(value.childName !== undefined ? { childName: value.childName } : {}),
+    ...(value.dueDate !== undefined ? { dueDate: value.dueDate } : {}),
+    ...(value.ageGiven !== undefined ? { ageGiven: value.ageGiven } : {}),
     ...(value.placeReacted !== undefined ? { placeReacted: value.placeReacted } : {}),
     ...(value.droppedAsk !== undefined ? { droppedAsk: value.droppedAsk } : {}),
     ...(value.privacyScript !== undefined ? { privacyScript: value.privacyScript } : {}),
@@ -4586,7 +4635,7 @@ export function createFriendVoiceComposer(client: AgentClient | null): FriendVoi
     async compose(input, options) {
       if (!client) throw new Error('onboarding-friend: voice_unavailable');
       const short = options?.prompt === 'short';
-      const { skill, extras } = await friendVoiceSystem(input, short);
+      const { skill, extras } = await friendComposePrompt(input, short);
       const { value } = await forceToolJson({
         client,
         lane: pickLane(skill.meta.task),

@@ -5,11 +5,14 @@ import {
   type FriendVoiceInput,
   PLACE_ATTEMPT_TIMEOUT_MS,
   friendAttemptBudget,
+  friendComposePrompt,
   friendVoiceSystem,
   katWalkProblem,
+  onboardingReplySchemaForTurn,
   speakFriend,
 } from './friend-voice';
-import { expectingFromWords, givenChildName } from './parent-answer';
+import { EMPTY_ONBOARDING_CAPTURE } from './onboarding-turn';
+import { applyModelAnswer, draftAnswerProblem } from './parent-answer';
 import { intakePageTraffic, unsentPageText } from './unsent-page';
 
 beforeEach(() => {
@@ -260,32 +263,30 @@ describe('place attempt budget', () => {
 });
 
 describe('names and an expecting parent', () => {
-  it('accepts True, Hope, Sunny and River, and refuses a greeting or a question', () => {
-    for (const name of ['True', 'Hope', 'Sunny', 'River']) {
-      expect(givenChildName({ parentWords: name, step: 'kids_names' })).toBe(name);
-    }
-    expect(givenChildName({ parentWords: 'My kid first name is true', step: 'place' })).toBe(
-      'true',
-    );
-    expect(givenChildName({ parentWords: 'my name is Barton', step: 'kids_names' })).toBeNull();
-    for (const word of ['no', 'hi', 'yes', 'ok', 'What?']) {
-      expect(givenChildName({ parentWords: word, step: 'kids_names' })).toBeNull();
-    }
-  });
+  const empty = { ...EMPTY_ONBOARDING_CAPTURE, parentName: 'True', scheduleAdds: [] };
 
-  it('reads a due date, and leaves a month or an unborn baby without an invented day', () => {
-    const january = new Date('2026-01-15T15:00:00.000Z');
-    const december = new Date('2026-12-08T15:00:00.000Z');
-    expect(expectingFromWords('due March 3', january)).toEqual({ dueDate: '2026-03-03' });
-    expect(expectingFromWords('due March 3rd', december)).toEqual({ dueDate: '2027-03-03' });
-    expect(expectingFromWords('due date is March 3, 2027', january)).toEqual({
-      dueDate: '2027-03-03',
+  it('keeps the name and the due date the model returned, and drops a day that is not real', () => {
+    const named = applyModelAnswer(empty, { childName: 'True' });
+    expect(named.parentName).toBeNull();
+    expect(named.children).toEqual([{ name: 'True', ageMonths: null, agePrecision: null }]);
+    expect(named.children[0]?.dateOfBirth).toBeUndefined();
+    const due = applyModelAnswer(empty, {
+      childName: 'True',
+      expecting: true,
+      dueDate: '2026-03-03',
     });
-    expect(expectingFromWords('due in March', january)).toEqual({ dueDate: null });
-    expect(expectingFromWords("Hasn't come yet", january)).toEqual({ dueDate: null });
-    expect(expectingFromWords('not born yet', january)).toEqual({ dueDate: null });
-    expect(expectingFromWords('due February 31', january)).toEqual({ dueDate: null });
-    expect(expectingFromWords('payment is due', january)).toBeNull();
+    expect(due.expecting).toBe(true);
+    expect(due.dueDate).toBe('2026-03-03');
+    expect(due.children[0]?.dueDate).toBe('2026-03-03');
+    expect(due.children[0]?.dateOfBirth).toBeUndefined();
+    const invented = applyModelAnswer(empty, { expecting: true, dueDate: '2026-02-31' });
+    expect(invented.expecting).toBe(true);
+    expect(invented.dueDate).toBeUndefined();
+    expect(applyModelAnswer(empty, {}).expecting).toBeUndefined();
+    expect(draftAnswerProblem({ arguedName: true })).toBe('argued_name');
+    expect(draftAnswerProblem({ reasked: true })).toBe('reasked');
+    expect(draftAnswerProblem({ expecting: true, stillAsksAge: true })).toBe('expecting_age');
+    expect(draftAnswerProblem({ expecting: true })).toBeNull();
   });
 
   it('keeps the name True when the draft says it is not a name', async () => {
@@ -295,11 +296,15 @@ describe('names and an expecting parent', () => {
           if (options?.prompt === 'short') {
             return {
               reply: 'True. How old is True?',
+              childName: 'True',
+              arguedName: false,
               capture: { parentName: 'True', children: [] },
             };
           }
           return {
             reply: "That doesn't look like a first name. What are their names?",
+            arguedName: true,
+            childName: 'True',
             capture: { parentName: 'True', children: [] },
           };
         },
@@ -314,11 +319,15 @@ describe('names and an expecting parent', () => {
     expect(spoken.capture.parentName).toBeNull();
   });
 
-  it('keeps a name given as "my kid first name is true" when the draft omits it', async () => {
+  it('keeps a childName the draft returns when children is empty', async () => {
     const spoken = await speakFriend(
       {
         async compose() {
-          return { reply: 'true. How old is true?', capture: { children: [] } };
+          return {
+            reply: 'true. How old is true?',
+            childName: 'true',
+            capture: { children: [] },
+          };
         },
       },
       blank({ step: 'ages', parentWords: 'My kid first name is true', checklist: AGES }),
@@ -332,8 +341,9 @@ describe('names and an expecting parent', () => {
     const spoken = await speakFriend(
       {
         async compose(_input, options) {
-          if (options?.prompt === 'short') return { reply: 'True. How old is True?' };
-          return { reply: 'Got it, thanks. What are their names?' };
+          if (options?.prompt === 'short')
+            return { reply: 'True. How old is True?', reasked: false };
+          return { reply: 'Got it, thanks. What are their names?', reasked: true };
         },
       },
       blank({ step: 'kids_names', parentWords: 'True', checklist: NAMES }),
@@ -344,7 +354,7 @@ describe('names and an expecting parent', () => {
     expect(spoken.body).not.toMatch(/what are their names/i);
   });
 
-  it('treats "Hasn\'t come yet" as the ages answer and does not ask the age again', async () => {
+  it('treats an expecting draft as the ages answer and does not ask the age again', async () => {
     const spoken = await speakFriend(
       {
         async compose(_input, options) {
@@ -352,9 +362,17 @@ describe('names and an expecting parent', () => {
             return {
               reply:
                 "That's lovely. Are you looking for an older sibling, a prenatal class, or nothing yet?",
+              expecting: true,
+              ageGiven: true,
+              stillAsksAge: false,
             };
           }
-          return { reply: 'No problem, take your time. How old is True?' };
+          return {
+            reply: 'No problem, take your time. How old is True?',
+            expecting: true,
+            ageGiven: true,
+            stillAsksAge: true,
+          };
         },
       },
       blank({
@@ -369,21 +387,29 @@ describe('names and an expecting parent', () => {
     expect(spoken.body).not.toMatch(/how old/i);
     expect(spoken.body).toMatch(/prenatal|sibling|nothing/i);
     expect(spoken.capture.expecting).toBe(true);
+    expect(spoken.capture.ageGiven).toBe(true);
     expect(spoken.capture.dueDate ?? null).toBeNull();
   });
 
-  it('saves due March 3 as the ages answer', async () => {
+  it('saves the due date the model returned, and not a birth date', async () => {
     const spoken = await speakFriend(
       {
         async compose(_input, options) {
           if (options?.prompt === 'short') {
             return {
               reply: 'March, how lovely. Are you looking for a prenatal class, or nothing yet?',
+              expecting: true,
+              dueDate: '2026-03-03',
+              ageGiven: true,
+              stillAsksAge: false,
               capture: { children: [{ name: 'True', ageMonths: null }] },
             };
           }
           return {
             reply: 'No problem. How old is True?',
+            expecting: true,
+            dueDate: '2026-03-03',
+            stillAsksAge: true,
             capture: { children: [{ name: 'True', ageMonths: null }] },
           };
         },
@@ -403,30 +429,36 @@ describe('names and an expecting parent', () => {
     expect(spoken.capture.expecting).toBe(true);
     expect(spoken.capture.dueDate).toBe('2026-03-03');
     expect(spoken.capture.children.some((child) => child.dueDate === '2026-03-03')).toBe(true);
+    expect(spoken.capture.children.some((child) => child.dateOfBirth === '2026-03-03')).toBe(false);
   });
 
-  it('loads the names skill only when this turn is a name or an expecting answer', async () => {
-    const plain = await friendVoiceSystem({ step: 'ages' }, false);
+  it('asks the model for the fields on a dark names turn, and leaves a recorded prompt alone', async () => {
+    const ages = await friendVoiceSystem({ step: 'ages' }, false);
     const question = await friendVoiceSystem(
       { step: 'ages', parentWords: 'what kind of things do you find for them?' },
       false,
     );
-    expect(question.system).toBe(plain.system);
-    expect(question.system).not.toContain('prenatal');
-    const expecting = await friendVoiceSystem(
-      { step: 'ages', parentWords: "Hasn't come yet" },
-      false,
-    );
-    expect(expecting.system).toContain('prenatal');
-    const named = await friendVoiceSystem({ step: 'kids_names', parentWords: 'True' }, false);
-    expect(named.system).toContain('prenatal');
+    expect(question.system).toBe(ages.system);
+    expect(ages.system).not.toContain('prenatal');
     const ack = await friendVoiceSystem({ step: 'ack' }, false);
     expect(ack.system).not.toContain('prenatal');
-    const ages = await friendVoiceSystem(
-      { step: 'ages', parentWords: 'Mia is 4 and Leo is 1' },
-      false,
-    );
-    expect(ages.system).toBe(plain.system);
+    const live = await friendComposePrompt({ step: 'ages' }, false);
+    expect(live.system).toContain('prenatal');
+    const liveAck = await friendComposePrompt({ step: 'ack' }, false);
+    expect(liveAck.system).toBe(ack.system);
+    const dark = await onboardingReplySchemaForTurn({ step: 'ages' });
+    expect(dark.properties).toHaveProperty('dueDate');
+    expect(dark.properties).toHaveProperty('childName');
+    expect(dark.properties).toHaveProperty('ageGiven');
+    expect(dark.required).toEqual(expect.arrayContaining(['expecting', 'arguedName', 'reasked']));
+    const other = await onboardingReplySchemaForTurn({ step: 'ack' });
+    expect(other.properties).not.toHaveProperty('dueDate');
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    const lit = await onboardingReplySchemaForTurn({ step: 'ages' });
+    expect(lit.properties).not.toHaveProperty('dueDate');
+    expect(lit.properties).toHaveProperty('expecting');
+    const litPrompt = await friendComposePrompt({ step: 'kids_names', parentWords: 'True' }, false);
+    expect(litPrompt.system).not.toContain('prenatal');
   });
 });
 

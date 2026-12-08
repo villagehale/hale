@@ -457,7 +457,7 @@ async function firstTouchNudgeBody(
   composer: FriendVoiceComposer | undefined,
 ): Promise<string | null> {
   const session = await loadOpenSession(database, phoneE164);
-  // Null keeps the claim. A step they already answered, in any wording, is not asked again.
+  // Null keeps the claim. A step the model already stored as answered is not asked again.
   if (session && nudgeAlreadyAnswered(session, state)) return null;
   const language = session?.ladderLanguage ?? session?.firstTouch?.language ?? 'en';
   const cold = session?.firstTouch?.coldStart ?? null;
@@ -512,46 +512,24 @@ async function firstTouchNudgeBody(
   return spoken.body;
 }
 
-/** An outbound that asked the age, then any inbound, means ages was answered. */
-function askedAge(body: string): boolean {
-  return /\bhow old\b|\bâge\b|\bages?\b/i.test(body);
-}
-
-/** An outbound that asked for a postal code or ZIP. */
-function askedPlace(body: string): boolean {
-  return /\bpostal\b|\bzip\b|\bcode postal\b/i.test(body);
-}
-
-function answeredAfterAsk(
-  transcript: readonly { direction: string; body: string }[],
-  asked: (body: string) => boolean,
-): boolean {
-  let askedAt = -1;
-  transcript.forEach((entry, index) => {
-    if (entry.direction === 'out' && asked(entry.body)) askedAt = index;
-  });
-  if (askedAt < 0) return false;
-  return transcript
-    .slice(askedAt + 1)
-    .some((entry) => entry.direction === 'in' && entry.body.trim().length > 0);
-}
-
 /**
- * The morning nudge must not ask a step the parent already answered, even when
- * the answer was not the shape the walk expected. An empty transcript still nudges.
+ * The morning nudge must not ask a step the model already stored as answered.
+ * An empty transcript, with nothing stored, still nudges. Old outbound text is not read.
  */
 function nudgeAlreadyAnswered(session: IntakeSession, state: string): boolean {
   const given = session.firstTouch?.given;
   const children = session.collected.children;
   if (state === 'awaiting_ages') {
-    if (given?.expecting === true || Boolean(given?.dueDate)) return true;
-    if (agesAreComplete(children) || children.some((child) => Boolean(child.dueDate))) return true;
-    return answeredAfterAsk(session.transcript, askedAge);
+    return (
+      given?.expecting === true ||
+      Boolean(given?.dueDate) ||
+      given?.ageGiven === true ||
+      agesAreComplete(children) ||
+      children.some((child) => Boolean(child.dueDate))
+    );
   }
   if (state === 'awaiting_place') {
-    if (given?.placeDeclined === true) return true;
-    if (session.firstTouch?.place != null) return true;
-    return answeredAfterAsk(session.transcript, askedPlace);
+    return given?.placeDeclined === true || session.firstTouch?.place != null;
   }
   return false;
 }

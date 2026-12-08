@@ -2693,6 +2693,7 @@ function givenFromStored(
     googleLater?: boolean;
     expecting?: boolean;
     dueDate?: string | null;
+    ageGiven?: boolean;
   },
   extra: { scheduled?: FirstTouchScheduled[]; coarseCodeAsked?: boolean } = {},
 ): FirstTouchGiven | null {
@@ -2732,6 +2733,7 @@ function givenFromStored(
     ...(prior?.dueDate || capture.dueDate
       ? { dueDate: capture.dueDate ?? prior?.dueDate ?? undefined }
       : {}),
+    ...(prior?.ageGiven === true || capture.ageGiven === true ? { ageGiven: true } : {}),
   };
   if (
     !given.parentName &&
@@ -2753,7 +2755,8 @@ function givenFromStored(
     connectGoogle == null &&
     !googleLater &&
     given.expecting !== true &&
-    !given.dueDate
+    !given.dueDate &&
+    given.ageGiven !== true
   ) {
     return null;
   }
@@ -2861,12 +2864,13 @@ async function keepParentRole(
 
 function agesKnown(
   children: readonly { ageMonths: number | null; dueDate?: string | null }[],
-  given?: { expecting?: boolean; dueDate?: string | null } | null,
+  given?: { expecting?: boolean; dueDate?: string | null; ageGiven?: boolean } | null,
 ): boolean {
   return (
     agesAreComplete(children) ||
     given?.expecting === true ||
     Boolean(given?.dueDate) ||
+    given?.ageGiven === true ||
     children.some((child) => Boolean(child.dueDate))
   );
 }
@@ -4051,7 +4055,7 @@ async function friendColdTurn(
   const after: OnboardingChecklist = {
     postal: checklist.postal,
     kids: kidsKnown(mergedChildren, nextGiven),
-    ages: agesAreComplete(mergedChildren) || nextGiven?.expecting === true,
+    ages: agesKnown(mergedChildren, nextGiven),
     name: parentIsKnown,
     gmail: gmailAnswered(nextGiven),
     calendar: calendarAnswered(nextGiven),

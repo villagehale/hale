@@ -98,3 +98,50 @@ describe('English word-list regexes', () => {
     expect(countWordLists('const n = /\\b(https?:\\/\\/|www)\\b/;')).toBe(0);
   });
 });
+
+/**
+ * The shapes #1675 used to decide a name, an unborn baby, or a re-ask from the
+ * parent's words or an old outbound. They are not the `\b(yes|no)\b` form, so
+ * the allowlist above does not see them. They stay at zero.
+ */
+const INTENT_SHAPE =
+  /expectingFromWords|NOT_A_CHILD_NAME|EXPLICIT_CHILD_NAME|gaveNumericAge|NAME_REJECTION|function askedAge|function askedPlace|okay\|hi\|hey|reads those words/g;
+
+function intentShapes(source: string): string[] {
+  return [...stripComments(source).matchAll(INTENT_SHAPE)].map((hit) => hit[0]);
+}
+
+describe('intent word lists from parent words', () => {
+  it('are not in production source', () => {
+    const found: Record<string, string[]> = {};
+    for (const root of ['apps', 'packages']) {
+      for (const file of sourceFiles(join(REPO_ROOT, root))) {
+        const hits = intentShapes(readFileSync(file, 'utf8'));
+        if (hits.length > 0) found[relative(REPO_ROOT, file)] = hits;
+      }
+    }
+    expect(found).toEqual({});
+  });
+
+  it('positive control: the scan sees the name list, the age ask, and the flipped note', () => {
+    expect(intentShapes('const NOT_A_CHILD_NAME = /^(?:yes|no|okay|hi|hey)$/i;')).toEqual([
+      'NOT_A_CHILD_NAME',
+      'okay|hi|hey',
+    ]);
+    expect(intentShapes('function askedAge(body: string) { return /\\bhow old\\b/; }')).toEqual([
+      'function askedAge',
+    ]);
+    expect(intentShapes('function askedPlace(body: string) {}')).toEqual(['function askedPlace']);
+    expect(intentShapes('parent-answer.ts reads those words')).toEqual(['reads those words']);
+    expect(intentShapes('const n = /(yes|no)/;')).toEqual([]);
+  });
+
+  it("keeps the note that code does not read the parent's words", () => {
+    const note = readFileSync(
+      join(REPO_ROOT, 'apps/web/lib/channel/intake/onboarding-turn.ts'),
+      'utf8',
+    );
+    expect(note).toContain("It does not read the parent's words to");
+    expect(intentShapes(note)).toEqual([]);
+  });
+});
