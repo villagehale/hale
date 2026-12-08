@@ -801,6 +801,52 @@ describe('stream failover does not double-send', () => {
     expect(events).toEqual([TEXT]);
     expect(fallback).toBe(0);
   });
+
+  it('a timeout after message_start still fails over, and that preamble is not forwarded', async () => {
+    const timeout = Object.assign(new Error('timed out'), { name: 'APIConnectionTimeoutError' });
+    const preamble = { type: 'message_start', message: { id: 'msg_primary' } };
+    let fallback = 0;
+    const wrapped = withProviderFailover(
+      {
+        messages: {
+          create: async () => {
+            throw new Error('not used');
+          },
+          stream: () => streamThatRejects(timeout, [preamble]),
+        },
+      },
+      {
+        taskClass: 'parent_reply',
+        from: 'gemini',
+        fallback: { provider: 'bedrock', model: 'claude-haiku-5-5' },
+        log: () => {},
+        buildFallback: () => ({
+          messages: {
+            create: async () => {
+              throw new Error('not used');
+            },
+            stream: () => {
+              fallback += 1;
+              return streamOf([TEXT], {
+                text: 'from-fallback',
+                content: [{ type: 'text', text: 'from-fallback' }],
+              });
+            },
+          },
+        }),
+      },
+    );
+    const stream = wrapped.messages.stream({ model: 'claude-sonnet-5-5' });
+    const events: unknown[] = [];
+    await quiet(async () => {
+      for await (const event of stream) events.push(event);
+    });
+    expect(fallback).toBe(1);
+    expect(events).toEqual([TEXT]);
+    expect(JSON.stringify(events)).not.toContain('msg_primary');
+    const message = (await stream.finalMessage()) as { text: string };
+    expect(message.text).toBe('from-fallback');
+  });
 });
 
 describe('circuit breaker', () => {

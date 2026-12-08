@@ -43,6 +43,8 @@ export interface FindTurnReader {
   read(input: {
     text: string;
     transcript: readonly { role: string; content: string }[];
+    /** The turn deadline. A missing signal is a read outside a turn. */
+    signal?: AbortSignal;
   }): Promise<FindTurnReading>;
 }
 
@@ -113,7 +115,7 @@ function readFailed(
  */
 export function createFindTurnReader(client: () => AgentClient): FindTurnReader {
   return {
-    async read({ text, transcript }) {
+    async read({ text, transcript, signal }) {
       let resolved: AgentClient;
       try {
         resolved = client();
@@ -139,6 +141,7 @@ export function createFindTurnReader(client: () => AgentClient): FindTurnReader 
           inputJsonSchema: FIND_TURN_TOOL_SCHEMA,
           schema: findTurnSchema,
           maxTokens: FIND_TURN_MAX_TOKENS,
+          signal,
         });
         return toFindTurnReading(value);
       } catch (err) {

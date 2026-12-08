@@ -435,6 +435,8 @@ export interface ChannelCoachPorts {
   readFindTurn(input: {
     text: string;
     transcript: readonly { role: string; content: string }[];
+    /** The turn deadline, so the read aborts with the turn. */
+    signal?: AbortSignal;
   }): Promise<FindTurnReading>;
   /**
    * VIL-524. On a nearby-find turn, after the model writes, this decides whether
@@ -721,7 +723,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
             : false,
           false,
         ),
-        ports.readFindTurn({ text: turn.body, transcript }),
+        ports.readFindTurn({ text: turn.body, transcript, signal: currentTurnSignal() }),
         readOr(
           'loadContext',
           () =>

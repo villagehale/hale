@@ -57,6 +57,38 @@ describe('findTurnUserMessage', () => {
 });
 
 describe('createFindTurnReader', () => {
+  it('passes the turn signal through to the model read', async () => {
+    const signal = new AbortController().signal;
+    let seen: AbortSignal | undefined;
+    const client = {
+      messages: {
+        create: async (_body: unknown, options?: { signal?: AbortSignal }) => {
+          seen = options?.signal;
+          return {
+            id: 'msg_find',
+            type: 'message',
+            role: 'assistant',
+            model: 'claude-haiku-5-5',
+            stop_reason: 'end_turn',
+            stop_sequence: null,
+            content: [{ type: 'text', text: '{"intent":"not_find"}' }],
+            usage: {
+              input_tokens: 1,
+              output_tokens: 1,
+              cache_creation_input_tokens: null,
+              cache_read_input_tokens: null,
+            },
+          };
+        },
+      },
+    };
+    const reader = createFindTurnReader(() => client as never);
+    await expect(
+      reader.read({ text: 'move swim to tuesday', transcript: [], signal }),
+    ).resolves.toEqual({ findTurn: false, reason: 'not_find' });
+    expect(seen).toBe(signal);
+  });
+
   it('names a missing client as a failed read, warns, and leaves out the parent text', async () => {
     const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const reader = createFindTurnReader(() => {
