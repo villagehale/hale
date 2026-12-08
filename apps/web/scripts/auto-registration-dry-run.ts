@@ -19,6 +19,7 @@ import {
   runBrowserUseDryRun,
 } from '../lib/signup/auto-registration/browser-use-dry-run';
 import { openCaptchaFeed } from '../lib/signup/auto-registration/captcha-watch';
+import { readOpenHttpsPage } from '../lib/signup/auto-registration/generated-sign-in';
 import { parseDryRunIdentity } from '../lib/signup/auto-registration/identity';
 import { browserUseApi } from '../lib/signup/browser-use/client';
 
@@ -162,6 +163,18 @@ for (let i = 0; i < runs; i += 1) {
           );
         },
         readCode: readStdinLine,
+        readSignInPage: async (browserId) => {
+          try {
+            const browser = await api.getBrowser(browserId);
+            if (!browser.cdpUrl) return null;
+            return await readOpenHttpsPage(
+              { getCdpUrl: async () => browser.cdpUrl ?? null },
+              browserId,
+            );
+          } catch {
+            return null;
+          }
+        },
         readActivationLink: () => {
           if (!activationBody) {
             activationBody = readStdinMessage().then((body) => {

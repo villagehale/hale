@@ -2101,6 +2101,7 @@ async function runBrowserUseBranch(
       proxyCountryCode: browserUseProxyFor(ctx.providerHost),
       credentials: engine.credentials,
       accountCreate: engine.accountCreate,
+      generatedAccount: ctx.creatingAccount === true && engine.credentials !== null,
       ...(ctx.paymentForcedOff ? { siteTermsAccepted: true } : {}),
       ...(emailCode ? { emailCode } : {}),
       readActivationLink: () =>

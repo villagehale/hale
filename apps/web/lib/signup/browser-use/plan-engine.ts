@@ -3,6 +3,7 @@ import type { AuthorizedSignupPlanResume } from '@hale/db';
 import { isEnabled } from '@hale/flags';
 import { withoutActivationLink } from '../auto-registration/activation-link';
 import { openResolvedActivationLink } from '../auto-registration/activation-open';
+import { activationFollowBindings } from '../auto-registration/generated-sign-in';
 import { takeoverLinkEnabled } from '../takeover/flag';
 import { type TakeoverPurpose, takeoverPurpose } from '../takeover/purpose';
 import { chargesNothing, compareCart, hasUnstatedPrice } from '../terms/cart';
@@ -29,6 +30,7 @@ import {
   secretBindingsFor,
   settleBrowser,
   signupFacts,
+  startGeneratedAccountSignIn,
   stopAndReadCost,
   structuredOutput,
   sumCost,
@@ -218,6 +220,8 @@ export interface BrowserUsePlanInput
     | 'emailCode'
     | 'readActivationLink'
     | 'activationOpened'
+    | 'generatedAccount'
+    | 'generatedAccountSignIn'
     | 'joinWaitlist'
     | 'askedStart'
   > {
@@ -763,7 +767,7 @@ async function drivePlan(
       if (!opened.ok) return mayHavePaid(opened.detail);
       if (!ids.sessionId) return mayHavePaid('activation_link_unopened');
       const text = taskWithFacts(await runSkill(), planFacts({ ...input, activationOpened: true }));
-      const bindings = secretBindingsFor(input);
+      const bindings = activationFollowBindings(secretBindingsFor(input));
       const resumed = await resumeSessionRun(deps, tracker, {
         sessionId: ids.sessionId,
         text,
@@ -816,6 +820,59 @@ async function drivePlan(
       live = nextWait.liveViewUrl ?? live;
       activationFollowed = true;
       openedLink = opened.url;
+    }
+    if (
+      activationFollowed &&
+      output.outcome === 'needs_login' &&
+      output.detail === 'login_wall' &&
+      ids.sessionId
+    ) {
+      const text = taskWithFacts(
+        await runSkill(),
+        planFacts({ ...input, activationOpened: true, generatedAccountSignIn: true }),
+      );
+      const started = await startGeneratedAccountSignIn({
+        registrationUrl: input.registrationUrl,
+        generatedAccount: input.generatedAccount,
+        credentials: input.credentials,
+        deps,
+        tracker,
+        sessionId: ids.sessionId,
+        task: text,
+        outputSchema,
+        maxCostUsd: SIGNUP_RUN_MAX_COST_USD,
+      });
+      if (started.started) {
+        runId = started.runId;
+        const signedWait = await waitForRunUntil(deps, runId, input.waitUntil.getTime(), tracker);
+        if (signedWait.kind === 'timeout') {
+          await deps.api.cancelRun(runId).catch(() => undefined);
+          if (signedWait.liveViewUrl) live = signedWait.liveViewUrl;
+        } else if (signedWait.status !== 'failed' && signedWait.status !== 'cancelled') {
+          const signedSummary = await deps.api.getRun(runId);
+          ids = {
+            runId,
+            sessionId: signedSummary.sessionId || ids.sessionId,
+            costUsd: sumCost(ids.costUsd, signedSummary.totalCostUsd),
+          };
+          if (ids.sessionId) tracker.sessionId = ids.sessionId;
+          const signedParsed = parsePlanOutput(
+            lastTakeover ? structuredOutput(signedSummary.output) : signedSummary.output,
+          );
+          if (signedParsed?.payment_details_entered) return mayHavePaid('payment_boundary');
+          const signed = signedParsed
+            ? { ...signedParsed, detail: detailForLane(signedParsed.detail, takeover) }
+            : null;
+          if (signed?.outcome === 'reached_checkout') {
+            output = signed;
+            live = signedWait.liveViewUrl ?? live;
+          } else if (signedWait.liveViewUrl) {
+            live = signedWait.liveViewUrl;
+          }
+        } else if (signedWait.liveViewUrl) {
+          live = signedWait.liveViewUrl;
+        }
+      }
     }
 
     if (output.outcome !== 'reached_checkout') {

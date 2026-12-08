@@ -1855,6 +1855,7 @@ async function runOnePlan(
       binding: runBinding,
       credentials: engine.credentials,
       accountCreate: engine.accountCreate,
+      generatedAccount: autoCreatingAccount === true && engine.credentials !== null,
       ...(emailCode ? { emailCode } : {}),
       readActivationLink: () =>
         probeFamilyActivationLink(database, {

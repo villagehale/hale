@@ -7,6 +7,13 @@ import {
   openResolvedActivationLink,
 } from '../auto-registration/activation-open';
 import { emptyCaptcha, noteCaptcha } from '../auto-registration/captcha';
+import {
+  activationFollowBindings,
+  decideGeneratedSignIn,
+  generatedSignInBindings,
+  readOpenHttpsPage,
+  storedGeneratedAccount,
+} from '../auto-registration/generated-sign-in';
 import type { ShareableSignupField } from '../consent';
 import {
   PROVIDER_EMAIL_CODE_ALIAS,
@@ -193,6 +200,13 @@ export interface BrowserUseSignupInput {
   readActivationLink?: () => Promise<ActivationLinkRead>;
   /** Set only on the follow-up task, after this browser opened the link. */
   activationOpened?: boolean;
+  /**
+   * This run created the account and stored the password it generated.
+   * A parent's saved login is not this.
+   */
+  generatedAccount?: boolean;
+  /** Set only on the sign-in task, after the page is this account's own site. */
+  generatedAccountSignIn?: boolean;
 }
 
 /** The agent's outcomes plus the two that only the payment step reaches. */
@@ -267,6 +281,11 @@ export interface BrowserUseEngineDeps {
     providerHost: string;
     browserId: string;
   }) => Promise<ActivationOpen>;
+  /**
+   * The open page after activation, read by code. Unset reads the browser.
+   * A test injects this so a reported address cannot authorize the password.
+   */
+  readSignInPage?: (browserId: string) => Promise<string | null>;
 }
 
 export function failure(
@@ -308,6 +327,7 @@ export function signupFacts(
     | 'emailCode'
     | 'siteTermsAccepted'
     | 'activationOpened'
+    | 'generatedAccountSignIn'
   >,
 ): Record<string, unknown> {
   const grant = new Set<string>(input.fieldsAllowed);
@@ -377,6 +397,7 @@ export function signupFacts(
     account_create: input.accountCreate === true && providerAccountCreateEnabled(),
     ...(input.emailCode ? { email_code_alias: PROVIDER_EMAIL_CODE_ALIAS } : {}),
     ...(input.activationOpened ? { activation_opened: true } : {}),
+    ...(input.generatedAccountSignIn ? { generated_account_sign_in: true } : {}),
     join_waitlist: input.joinWaitlist === true,
     // It can be a site option's own words, and no skill reads it.
     ...(browserUseSignupHardeningEnabled() ? {} : { asked_start: input.askedStart ?? null }),
@@ -874,10 +895,77 @@ export async function runBrowserUseSignup(
   return settleBrowser(deps, result, tracker);
 }
 
+async function signInPageUrl(
+  deps: BrowserUseEngineDeps,
+  browserId: string | null,
+): Promise<string | null> {
+  if (!browserId) return null;
+  try {
+    if (deps.readSignInPage) return await deps.readSignInPage(browserId);
+    return await readOpenHttpsPage(
+      {
+        getCdpUrl: async (id) => (await deps.api.getBrowser(id)).cdpUrl ?? null,
+        ...(deps.connect ? { connect: deps.connect } : {}),
+      },
+      browserId,
+    );
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * One more run on this session, only when the sign-in page is the account this
+ * run just created and the password is the one Hale stored for it. The password
+ * stays in the binding. Nothing here is logged.
+ */
+export async function startGeneratedAccountSignIn(args: {
+  registrationUrl: string;
+  generatedAccount?: boolean;
+  credentials?: BrowserUseSignupInput['credentials'];
+  deps: BrowserUseEngineDeps;
+  tracker: BrowserTracker;
+  sessionId: string;
+  task: string;
+  outputSchema: Record<string, unknown>;
+  maxCostUsd: number;
+}): Promise<{ started: false } | { started: true; runId: string }> {
+  const stored = storedGeneratedAccount({
+    generatedAccount: args.generatedAccount,
+    username: args.credentials?.username,
+    password: args.credentials?.password,
+  });
+  if (!stored || !args.credentials) return { started: false };
+  const decision = decideGeneratedSignIn({
+    accountPageUrl: args.registrationUrl,
+    signInPageUrl: await signInPageUrl(args.deps, args.tracker.browserId),
+    storedGeneratedAccount: stored,
+  });
+  if (!decision.signIn) return { started: false };
+  const { resumeSessionRun } = await import('./session-resume');
+  const turn = args.tracker as BrowserTracker & { runAttempted: boolean; turnTaken: boolean };
+  turn.runAttempted = true;
+  turn.turnTaken = true;
+  const resumed = await resumeSessionRun(args.deps, turn, {
+    sessionId: args.sessionId,
+    text: args.task,
+    maxCostUsd: args.maxCostUsd,
+    outputSchema: args.outputSchema,
+    secretBindings: generatedSignInBindings({
+      username: args.credentials.username,
+      password: args.credentials.password,
+      hosts: decision.hosts,
+    }),
+  });
+  if (!resumed.ok) return { started: false };
+  args.tracker.runId = resumed.runId;
+  return { started: true, runId: resumed.runId };
+}
+
 /**
  * Opens the activation link in this browser, then continues the same session.
  * session-resume imports this module, so the resume is loaded from here.
- * The link is not written into the task.
+ * The link is not written into the task. The password is not on this run.
  */
 async function followActivationLink(
   input: BrowserUseSignupInput,
@@ -904,7 +992,7 @@ async function followActivationLink(
     `${await withControl(deps, await deps.loadTask(SIGNUP_SKILL))}\n\n${await deps.loadTask(FILL_SKILL)}`,
     signupFacts({ ...input, activationOpened: true }),
   );
-  const bindings = secretBindingsFor(input);
+  const bindings = activationFollowBindings(secretBindingsFor(input));
   const resumed = await resumeSessionRun(
     deps,
     { ...tracker, runAttempted: true, turnTaken: true },
@@ -1002,6 +1090,60 @@ async function driveSignup(
       live = nextWait.liveViewUrl ?? live;
       activationFollowed = true;
       openedLink = followed.url;
+    }
+    if (
+      activationFollowed &&
+      output.outcome === 'needs_login' &&
+      output.detail === 'login_wall' &&
+      ids.sessionId
+    ) {
+      const task = taskWithFacts(
+        `${await withControl(deps, await deps.loadTask(SIGNUP_SKILL))}\n\n${await deps.loadTask(FILL_SKILL)}`,
+        signupFacts({ ...input, activationOpened: true, generatedAccountSignIn: true }),
+      );
+      const started = await startGeneratedAccountSignIn({
+        registrationUrl: input.registrationUrl,
+        generatedAccount: input.generatedAccount,
+        credentials: input.credentials,
+        deps,
+        tracker,
+        sessionId: ids.sessionId,
+        task,
+        outputSchema: BROWSER_USE_SIGNUP_OUTPUT_SCHEMA,
+        maxCostUsd: SIGNUP_RUN_MAX_COST_USD,
+      });
+      if (started.started) {
+        runId = started.runId;
+        const signedWait = await waitForRun(deps, started.runId, tracker);
+        if (signedWait.kind === 'timeout') {
+          await deps.api.cancelRun(started.runId).catch(() => undefined);
+        }
+        if (
+          signedWait.kind !== 'timeout' &&
+          signedWait.status !== 'failed' &&
+          signedWait.status !== 'cancelled'
+        ) {
+          const signedSummary = await deps.api.getRun(started.runId);
+          ids = {
+            runId: started.runId,
+            sessionId: signedSummary.sessionId || ids.sessionId,
+            costUsd: sumCost(ids.costUsd, signedSummary.totalCostUsd),
+          };
+          if (ids.sessionId) tracker.sessionId = ids.sessionId;
+          const signedOutput = parseSignupOutput(signedSummary.output);
+          if (signedOutput?.payment_details_entered) {
+            return failure('error', 'payment_boundary', ids);
+          }
+          if (signedOutput?.outcome === 'reached_checkout') {
+            output = signedOutput;
+            live = signedWait.liveViewUrl ?? live;
+          } else if (signedWait.liveViewUrl) {
+            live = signedWait.liveViewUrl;
+          }
+        } else if (signedWait.liveViewUrl) {
+          live = signedWait.liveViewUrl;
+        }
+      }
     }
     if (output.outcome === 'rush') {
       return { ...failure('rush', output.detail, ids), opensAt: output.opens_at };

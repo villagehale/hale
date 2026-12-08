@@ -27,6 +27,7 @@ import {
   foldCaptcha,
   screenshotFrom,
 } from './captcha-watch';
+import { decideGeneratedSignIn } from './generated-sign-in';
 import type { DryRunIdentity, IdentityField } from './identity';
 import { classifyDryRunGap, coverDryRunGap, registrationFields } from './page-fit';
 import { detectPlatform } from './platforms';
@@ -116,6 +117,11 @@ export interface BrowserUseDryRunInput {
   /** Answers already stored, such as a parent gender from a previous ask. */
   answers?: Readonly<Record<string, string>>;
   random?: (bytes: number) => Buffer;
+  /**
+   * False when this run did not store a generated password. The operator
+   * identity's password is that credential, so this defaults to on.
+   */
+  generatedAccount?: boolean;
 }
 
 export interface BrowserUseDryRunDeps {
@@ -135,6 +141,11 @@ export interface BrowserUseDryRunDeps {
     providerHost: string;
     browserId: string;
   }) => Promise<ActivationOpen>;
+  /**
+   * The open page, read by code. When set, the agent's page_url cannot
+   * authorize the password. Unset, tests may pass page_url.
+   */
+  readSignInPage?: (browserId: string) => Promise<string | null>;
   /** One answer for a field the page requires and the identity does not have. */
   readField?: (ask: { key: string; label: string }) => Promise<string | null>;
   /** The username just generated for this site's account. */
@@ -254,6 +265,21 @@ function unique(values: readonly string[]): string[] {
   return [...new Set(values)];
 }
 
+/** The reader's page wins. A throw, or no browser, is not a page. Nothing is logged. */
+async function drySignInPage(
+  deps: BrowserUseDryRunDeps,
+  browserId: string | null,
+  reported: string | null,
+): Promise<string | null> {
+  if (!deps.readSignInPage) return reported;
+  if (!browserId) return null;
+  try {
+    return await deps.readSignInPage(browserId);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * One dry run on the production Browser Use path. Stops on the payment page.
  * A captcha waits for `BrowserUse.captchaSolverFinished`. An email or SMS code
@@ -293,6 +319,7 @@ export async function runBrowserUseDryRun(
   let captchaSolved = false;
   let pause: CodePause | null = null;
   let activationOpened = false;
+  let signInAsked = false;
   let liveView: string | null = null;
   let keepBrowser = false;
   let done = false;
@@ -419,6 +446,7 @@ export async function runBrowserUseDryRun(
         verification_channel: code ? (pause === 'awaiting_sms_code' ? 'sms' : 'email') : null,
         captcha_solved: captchaSolved,
         ...(activationOpened ? { activation_opened: true } : {}),
+        ...(signInAsked ? { generated_account_sign_in: true } : {}),
       };
       if (input.identity.waivers.terms) facts.site_terms = 'accepted';
       if (busy.length > 0) facts.busy = busy;
@@ -542,8 +570,25 @@ export async function runBrowserUseDryRun(
       }
       if (output.outcome === 'reached_payment') return await finish('reached_payment', null);
       if (output.outcome === 'needs_sign_in') {
-        keepBrowser = true;
-        return await finish('needs_sign_in', 'login_wall');
+        if (!activationOpened || signInAsked || !tracker.sessionId) {
+          keepBrowser = true;
+          return await finish('needs_sign_in', 'login_wall');
+        }
+        if (!costKnown) return await finish('error', 'cost_unread');
+        if (spent > input.capUsd + 0.000_001) return await finish('error', 'over_cap');
+        const pageUrl = await drySignInPage(deps, tracker.browserId, output.page_url);
+        const decision = decideGeneratedSignIn({
+          accountPageUrl: input.url,
+          signInPageUrl: pageUrl,
+          storedGeneratedAccount:
+            input.generatedAccount !== false && input.identity.account.password.length > 0,
+        });
+        if (!decision.signIn) {
+          keepBrowser = true;
+          return await finish('needs_sign_in', 'login_wall');
+        }
+        signInAsked = true;
+        continue;
       }
       if (output.outcome === 'missing_field') {
         const detail = output.detail ?? 'missing_field';

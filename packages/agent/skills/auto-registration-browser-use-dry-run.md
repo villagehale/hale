@@ -23,7 +23,7 @@ The facts include `registration_url` and `fields`. Each field has `kind` (`text`
 
 If the site asks for a code sent by email, stop and return `awaiting_email_code`. If it asks for a code sent by text message, stop and return `awaiting_sms_code`. Do not invent a code. When `verification_code` is present, type that value into the code field it names and continue the same registration.
 
-If the site sends an account-activation email and there is no code to type, stop and return `awaiting_email_link`. Do not open a link and do not create a second account. When `activation_opened` is true, that link was opened in this same browser, the one that created the account. If that account is already signed in, continue to the payment page. Type `account_password` only into a new-account password field. If the page asks you to sign in, stop and return `needs_sign_in`. Do not type the password. Do not pay.
+If the site sends an account-activation email and there is no code to type, stop and return `awaiting_email_link`. Do not open a link and do not create a second account. When `activation_opened` is true, that link was opened in this same browser, the one that created the account. If that account is already signed in, continue to the payment page. When `generated_account_sign_in` is true, type `account_email` or `account_username` into the username field and `account_password` only into the password field, then continue to the payment page. Do not type the password into any other field. If the site rejects it, return `needs_sign_in`. When `generated_account_sign_in` is absent, type `account_password` only into a new-account password field, and a sign-in page returns `needs_sign_in`. Do not pay.
 
 ## Captcha
 
