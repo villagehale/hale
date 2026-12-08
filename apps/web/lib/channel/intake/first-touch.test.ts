@@ -2082,8 +2082,13 @@ describe('friend voice onboarding', () => {
       ),
     ]);
     const statuses = [first.status, second.status];
-    expect(statuses).toContain('duplicate');
-    expect(statuses.filter((status) => status !== 'duplicate')).toHaveLength(1);
+    // The loser of the phone lease is unfinished and young, so it asks Linq to
+    // come back. The winner already folded that bubble into the one reply.
+    const waiting = statuses.filter(
+      (status) => status === 'duplicate' || status === 'intake_running',
+    );
+    expect(waiting).toHaveLength(1);
+    expect(statuses.filter((status) => !waiting.includes(status))).toHaveLength(1);
     expect(heard.length).toBeGreaterThan(0);
     expect(
       heard.every(

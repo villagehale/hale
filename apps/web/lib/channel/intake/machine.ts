@@ -521,7 +521,8 @@ export type IntakeOutcome =
   | { status: 'duplicate' }
   /** VIL-830. Another delivery holds this text inside its lease. Linq redelivers. */
   | { status: 'intake_running' }
-  /** VIL-830. The opt-out read failed and nothing was stored. Linq redelivers. */
+  /** VIL-830. The opt-out read failed, the hold was not stored, and this number
+   * has no session and no channel. Linq redelivers. A known parent is handed on. */
   | { status: 'opt_out_reread' }
   /**
    * `group_stop` — a STOP inside the family group, with group onboarding v2 on. It is
@@ -732,8 +733,9 @@ async function runIntakeTurn(
         deps.optOutHold,
       );
       // A turn with no words (a photo) has nothing to read, so a null reading is not an
-      // unread stop. Step 5 makes the same check before it reads.
-      if (settled === 'unstored') return { status: 'opt_out_reread' };
+      // unread stop. An over-limit turn stays silent when the hold did not land:
+      // asking Linq to redeliver would re-run the read for a flood. The miss is
+      // already logged. Step 5 is where a number that stored nothing answers 503.
       if (reading?.intent === 'stop' || settled === 'kept_for_stop') {
         return stopThenReleaseHold(
           database,
@@ -795,7 +797,14 @@ async function runIntakeTurn(
       now,
       deps.optOutHold,
     );
-    if (settled === 'unstored') return { status: 'opt_out_reread' };
+    // The hold row is what a later sweep re-reads. When it did not land, a number
+    // with no session and no channel stored nothing else, so Linq delivers the
+    // text again (VIL-830). A known parent still gets this turn: the hand-off
+    // carries the unread flag, and that is the record the plan door reads (VIL-931).
+    if (settled === 'unstored' && found == null) {
+      const known = await resolveVerifiedChannelByPhone(database, phoneE164);
+      if (!known) return { status: 'opt_out_reread' };
+    }
     if (reading?.intent === 'stop' || settled === 'kept_for_stop') {
       return stopThenReleaseHold(
         database,
@@ -5794,9 +5803,10 @@ async function settleOptOutHold(
     return 'ok';
   } catch (err) {
     // The queue write missed. Named, and not a page: a model outage is one health
-    // signal, not one page per family. A null reading stored nothing, so the
-    // caller answers 503 and Linq delivers the text again. A release that missed
-    // still lets this turn reply; the row is read again.
+    // signal, not one page per family. A null reading stored no hold. The caller
+    // answers 503 only when this number has no session and no channel; a known
+    // parent still gets the turn. A release that missed still lets this turn
+    // reply; the row is read again.
     const name = err instanceof Error ? err.name : 'unknown';
     if (reading === null) {
       console.error({ err: name, outcome: 'opt_out_reread_unqueued' }, 'opt-out reread unqueued');
