@@ -1,5 +1,7 @@
-import type { Database } from '@hale/db';
+import { type Database, schema } from '@hale/db';
+import { asc, eq } from 'drizzle-orm';
 import { withLlmContext } from '~/lib/analytics/llm-trace';
+import { splitBlankLineBubbles } from '~/lib/channel/blank-line-bubbles';
 import { healthLineFacts } from '~/lib/channel/health-line';
 import {
   linqRefusedForCertain,
@@ -51,11 +53,11 @@ import {
  * VIL-777 · a 1:1 iMessage text whose sender is an Apple ID email and not a phone number.
  *
  * Every other turn is keyed by a phone, so this sender has nothing to be looked up by and
- * used to get no reply. It gets one: the model answers what they asked, asks for their
- * number (and not again for a day), and says that a message from that phone is what Hale
- * can act on. A number typed here proves nothing, so nothing is looked up, linked, read or
- * created from it, and nothing is ever sent to it. Every reply goes into the chat the text
- * came from.
+ * used to get no reply. It gets one: the model answers what they asked, in short
+ * bubbles, and says that a text from their own mobile is what Hale can act on. It
+ * never asks them to type a number. A number typed here proves nothing, so nothing
+ * is looked up, linked, read or created from it, and nothing is ever sent to it.
+ * Every reply goes into the chat the text came from.
  *
  * A text is one turn by its provider id, and its reply's Linq key is that id, so a turn
  * that runs again cannot send twice. A turn that sent nothing gives its claim back and
@@ -280,8 +282,10 @@ async function reply(
   }
   if (answer.status === 'failed') return unsent(turn, 'answer_failed');
   const back = restarted && answer.answer.state === 'nothing_asked';
+  const earlier = await earlierParentWords(database, turn.chatId, inbound.providerId);
   const written = await turn.ports.voice.write({
     parentWords: inbound.body,
+    ...(earlier ? { earlierParentWords: earlier } : {}),
     language: reading?.language ?? null,
     first: plan.first,
     ask: plan.ask,
@@ -424,20 +428,74 @@ async function end<T extends EmailHandleOutcome | Ignored>(
   return outcome;
 }
 
+/**
+ * Parent texts already recorded for this chat, other than this one. The preview door
+ * records them before the reply is written. A real Linq chat has no such row, so this
+ * is empty and the reply does not invent a request. The words are not logged.
+ */
+export function parentTextsBefore(
+  rows: readonly { path: string; body: unknown }[],
+  currentProviderId: string,
+): string {
+  const texts: string[] = [];
+  for (const row of rows) {
+    if (row.path !== '/preview/inbound') continue;
+    if (typeof row.body !== 'object' || row.body === null) continue;
+    const body = row.body as { messageId?: unknown; text?: unknown };
+    if (body.messageId === currentProviderId) continue;
+    if (typeof body.text !== 'string') continue;
+    const text = body.text.trim();
+    if (text) texts.push(text);
+  }
+  return texts.slice(-3).join('\n');
+}
+
+async function earlierParentWords(
+  database: Database,
+  chatId: string,
+  currentProviderId: string,
+): Promise<string> {
+  try {
+    const rows = await database
+      .select({
+        path: schema.previewCapturedLinqCalls.path,
+        body: schema.previewCapturedLinqCalls.body,
+      })
+      .from(schema.previewCapturedLinqCalls)
+      .where(eq(schema.previewCapturedLinqCalls.chatId, chatId))
+      .orderBy(asc(schema.previewCapturedLinqCalls.capturedAt));
+    return parentTextsBefore(rows, currentProviderId);
+  } catch (err) {
+    console.error(
+      { err: err instanceof Error ? err.name : 'unknown' },
+      'email handle: earlier texts not read',
+    );
+    return '';
+  }
+}
+
 /** Anything but `sent`: Linq did not take it. The key names the text being answered, so a
- * second try is the same send. The chat is asked about once more, since writing takes time. */
+ * second try is the same send. A blank line is its own bubble; the first keeps this key. */
 async function trySend(
   turn: EmailTurn,
   text: string,
 ): Promise<'sent' | 'known_chat' | 'send_refused' | 'send_unconfirmed'> {
   if (await chatIsOnRecord(turn.database, turn.chatId)) return 'known_chat';
   await turn.deps.stopTyping?.();
+  const bubbles = splitBlankLineBubbles(text);
+  const parts = bubbles.length > 0 ? bubbles : [text];
   try {
-    await turn.ports.send({
-      chatId: turn.chatId,
-      text,
-      sendKey: `email-handle:${turn.inbound.providerId}`,
-    });
+    for (let index = 0; index < parts.length; index += 1) {
+      const part = parts[index] ?? text;
+      await turn.ports.send({
+        chatId: turn.chatId,
+        text: part,
+        sendKey:
+          index === 0
+            ? `email-handle:${turn.inbound.providerId}`
+            : `email-handle:${turn.inbound.providerId}:${index}`,
+      });
+    }
     return 'sent';
   } catch (err) {
     // The error's name only: a provider error can carry the request back (rule #1).
