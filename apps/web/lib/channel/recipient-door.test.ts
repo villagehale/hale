@@ -52,7 +52,7 @@ const RULES = {
   // A test port of the group door, and the model call behind a spoken line.
   harmless: new Set([
     'lib/channel/linq/inbound.ts#answerCounted.sendGroupText: sendGroupText(input)',
-    'lib/channel/spoken-line.ts#speak: sharedSpokenLineWriter().write(request)',
+    'lib/channel/spoken-line.ts#speakMarked: sharedSpokenLineWriter().write(request)',
   ]),
 };
 
