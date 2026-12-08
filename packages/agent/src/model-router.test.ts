@@ -1,6 +1,4 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { EventStreamCodec } from '@smithy/eventstream-codec';
-import { fromUtf8, toUtf8 } from '@smithy/util-utf8';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   TASK_CLASSES,
@@ -1225,7 +1223,6 @@ describe('createRoutedClient', () => {
   }
 
   const GEMINI_TIMEOUT_LANES = [
-    ['parent_reply', 'MODEL_ROUTE_PARENT_REPLY', 'claude-sonnet-5-5'],
     ['background_classify_extract', 'MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT', 'claude-haiku-5-5'],
     ['hard_reasoning_rules', 'MODEL_ROUTE_HARD_REASONING_RULES', 'claude-opus-5-5'],
     ['vision_photos_flyers', 'MODEL_ROUTE_VISION_PHOTOS_FLYERS', 'claude-sonnet-5-5'],
@@ -1274,9 +1271,10 @@ describe('createRoutedClient', () => {
     },
   );
 
-  it('a parent-reply Gemini timeout before the first stream event is served by Bedrock', async () => {
+  it('a parent-reply Gemini timeout before the first stream event is served by Gateway Claude', async () => {
     resetProviderCircuits();
     const hosts: string[] = [];
+    const bodies: Array<{ model?: string; system?: unknown }> = [];
     const client = createRoutedClient({
       taskClass: 'parent_reply',
       timeout: 200,
@@ -1284,26 +1282,46 @@ describe('createRoutedClient', () => {
       env: {
         MODEL_ROUTE_PARENT_REPLY: 'gemini:gemini-3.8-flash',
         GEMINI_API_KEY: 'AQ.test',
-        BEDROCK_AWS_REGION: 'us-east-1',
-        BEDROCK_AWS_ACCESS_KEY_ID: 'AKIATEST',
-        BEDROCK_AWS_SECRET_ACCESS_KEY: 'secret',
+        AI_GATEWAY_API_KEY: 'gw-test',
       },
-      fetch: geminiTimeoutThen(hosts, () => bedrockStream('from bedrock')),
+      fetch: (async (
+        url: string | URL | Request,
+        init?: { body?: unknown; signal?: AbortSignal },
+      ) => {
+        const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+        hosts.push(new URL(href).host);
+        const raw = typeof init?.body === 'string' ? init.body : '{}';
+        bodies.push(JSON.parse(raw) as { model?: string; system?: unknown });
+        if (href.includes('generativelanguage.googleapis.com')) {
+          await new Promise((_resolve, reject) => {
+            const abort = () => {
+              const err = new Error('aborted');
+              err.name = 'AbortError';
+              reject(err);
+            };
+            if (init?.signal?.aborted) abort();
+            else init?.signal?.addEventListener('abort', abort, { once: true });
+          });
+        }
+        return sse('from gateway');
+      }) as typeof fetch,
     });
     const stream = client.messages.stream({
       model: 'claude-sonnet-5-5',
       max_tokens: 8,
+      system: 'Be brief.',
       messages: [{ role: 'user', content: 'hi' }],
     });
     const final = await quiet(() => stream.finalMessage());
-    expect(hosts.map((host) => host.split('.')[0])).toEqual([
-      'generativelanguage',
-      'bedrock-runtime',
-    ]);
-    expect(final.content).toEqual([{ type: 'text', text: 'from bedrock' }]);
+    expect(hosts.map((host) => host.split('.')[0])).toEqual(['generativelanguage', 'ai-gateway']);
+    expect(final.content).toEqual([{ type: 'text', text: 'from gateway' }]);
+    expect(bodies[1]?.model).toBe('anthropic/claude-sonnet-5.5');
+    expect(JSON.stringify(bodies[1]?.system)).toContain('Hard formatting limit');
+    expect(JSON.stringify(bodies[1]?.system)).toContain('80 characters or fewer');
+    expect(JSON.stringify(bodies[0]?.system ?? '')).not.toContain('Hard formatting limit');
     expect(
       (final as unknown as { [key: symbol]: { provider: string } })[Symbol.for('hale.servedRoute')],
-    ).toMatchObject({ provider: 'bedrock' });
+    ).toMatchObject({ provider: 'gateway', model: 'anthropic/claude-sonnet-5.5' });
   });
 
   it('names the OpenAI-compatible slot and does not call it', () => {
@@ -1353,52 +1371,6 @@ describe('createRoutedClient', () => {
     await client.messages.create(params);
     expect(seen).toEqual(['claude-haiku-5-5', 'claude-opus-5-5']);
   });
-
-  function bedrockStream(text: string) {
-    const message = {
-      ...MESSAGE,
-      content: [{ type: 'text', text }],
-    };
-    const events = [
-      { type: 'message_start', message: { ...message, content: [], stop_reason: null } },
-      {
-        type: 'content_block_start',
-        index: 0,
-        content_block: { type: 'text', text: '' },
-      },
-      { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } },
-      { type: 'content_block_stop', index: 0 },
-      {
-        type: 'message_delta',
-        delta: { stop_reason: 'end_turn' },
-        usage: { output_tokens: 1 },
-      },
-      { type: 'message_stop' },
-    ];
-    const codec = new EventStreamCodec(toUtf8, fromUtf8);
-    const frames = events.map((event) =>
-      codec.encode({
-        headers: {
-          ':message-type': { type: 'string', value: 'event' },
-          ':event-type': { type: 'string', value: 'chunk' },
-          ':content-type': { type: 'string', value: 'application/json' },
-        },
-        body: new TextEncoder().encode(
-          JSON.stringify({ bytes: Buffer.from(JSON.stringify(event)).toString('base64') }),
-        ),
-      }),
-    );
-    const body = new Uint8Array(frames.reduce((sum, frame) => sum + frame.length, 0));
-    let offset = 0;
-    for (const frame of frames) {
-      body.set(frame, offset);
-      offset += frame.length;
-    }
-    return new Response(body, {
-      status: 200,
-      headers: { 'content-type': 'application/vnd.amazon.eventstream' },
-    });
-  }
 
   function sse(text: string) {
     const message = {

@@ -6,8 +6,11 @@ import { budgetedAnthropic } from '~/lib/pipeline/client';
 /** Gemini Flash. The same id the Gemini client defaults to. */
 export const FAST_REPLY_MODEL = 'gemini-3.8-flash';
 
-/** Bedrock Haiku. The answer lane, and the failover when Flash does not answer. */
-export const FAST_REPLY_FALLBACK_MODEL = 'claude-haiku-5-5';
+/**
+ * Gateway Haiku. The failover when Flash does not answer.
+ * Bedrock 5.5 is not granted on this account.
+ */
+export const FAST_REPLY_FALLBACK_MODEL = 'anthropic/claude-haiku-5.5';
 
 /**
  * What this turn has already found, as facts the fast reply can hand over. No sentence:
@@ -43,12 +46,12 @@ export function fastReplyRouteEnv(
   return {
     ...base,
     MODEL_ROUTE_PARENT_REPLY: `gemini:${FAST_REPLY_MODEL}`,
-    MODEL_FALLBACK_PARENT_REPLY: `bedrock:${FAST_REPLY_FALLBACK_MODEL}`,
+    MODEL_FALLBACK_PARENT_REPLY: `gateway:${FAST_REPLY_FALLBACK_MODEL}`,
   };
 }
 
 /**
- * Gemini Flash, failing over to Bedrock Haiku through the model router.
+ * Gemini Flash, failing over to Gateway Haiku through the model router.
  *
  * The client is `budgetedAnthropic` (audit P1-7): the attempt timeout is a budget
  * the door requires, not an SDK default. That timeout is what makes the failover

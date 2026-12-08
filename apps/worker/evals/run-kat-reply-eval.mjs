@@ -22,6 +22,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { register } from 'tsx/esm/api';
 import { z } from 'zod';
+import { capSdkClient } from '../../web/lib/testing/spend-cap.mjs';
 import {
   KAT_REPLY_FIXTURES,
   KAT_REPLY_NEEDS_RERECORD,
@@ -33,14 +34,17 @@ import { coachHelpLines } from './lib/coach-help-lines.mjs';
 import {
   JUDGE_MIN,
   dryReportLine,
+  evalClaudeClient,
   flashJudgeEnv,
   installEvalSpendCap,
   isDryRun,
   lazyAnthropic,
   makeCost,
   makeJudge,
+  priceRates,
   readJudgeModel,
   totalUsd,
+  wrapEvalAnthropic,
 } from './lib/harness.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
 import { EvalCacheMiss, rerecordGate } from './lib/needs-rerecord.mjs';
@@ -53,6 +57,87 @@ const REPO_ROOT = join(HERE, '..', '..', '..');
 const WEB_ROOT = join(REPO_ROOT, 'apps', 'web');
 const SKILLS = join(REPO_ROOT, 'packages', 'agent', 'skills');
 const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
+
+const GATEWAY_MESSAGES_BASE = 'https://ai-gateway.vercel.sh';
+const GATEWAY_MODEL_IDS = {
+  'claude-haiku-5-5': 'anthropic/claude-haiku-5.5',
+  'claude-haiku-5.5': 'anthropic/claude-haiku-5.5',
+  'claude-sonnet-5-5': 'anthropic/claude-sonnet-5.5',
+  'claude-sonnet-5.5': 'anthropic/claude-sonnet-5.5',
+  'claude-opus-5-5': 'anthropic/claude-opus-5.5',
+  'claude-opus-5.5': 'anthropic/claude-opus-5.5',
+};
+
+/** Claude on the AI Gateway. A Hale id becomes the gateway id. No direct Anthropic key. */
+function gatewayWireModel(model) {
+  if (typeof model !== 'string' || model.length === 0) return model;
+  if (model.includes('/')) return model;
+  const mapped = GATEWAY_MODEL_IDS[model];
+  if (!mapped) throw new Error(`kat gateway: no gateway id for ${model}`);
+  return mapped;
+}
+
+function gatewayCredential() {
+  for (const name of ['AI_GATEWAY_API_KEY', 'VERCEL_KEY', 'JEV_KEY']) {
+    const value = process.env[name];
+    if (value) return value;
+  }
+  return null;
+}
+
+/**
+ * Sonnet 5.5 as the Kat replier, through the Gateway. The reminder is the router's,
+ * and only when KAT_SHORT_BUBBLE_REMINDER is not `0`. Screen, find-judge, and the
+ * reply judge use a plain Gateway client so a cache miss never takes a direct
+ * Anthropic key. Neither client is built until a live call.
+ */
+function katGatewayClients(agent) {
+  const model = (process.env.KAT_GATEWAY_MODEL ?? '').trim();
+  const apiKey = gatewayCredential();
+  if (!apiKey) throw new Error('Set AI_GATEWAY_API_KEY, VERCEL_KEY, or JEV_KEY');
+  const reminder = process.env.KAT_SHORT_BUBBLE_REMINDER !== '0';
+  const plain = wrapEvalAnthropic(
+    evalClaudeClient({
+      apiKey,
+      baseURL: GATEWAY_MESSAGES_BASE,
+      // The SDK's bundled fetch shim breaks on this box's egress proxy.
+      fetch: globalThis.fetch,
+    }),
+    { suite: 'kat-reply', stage: 'gateway' },
+  );
+  const routed = wrapEvalAnthropic(
+    agent.createRoutedClient({
+      taskClass: 'parent_reply',
+      fetch: globalThis.fetch,
+      env: {
+        ...process.env,
+        AI_GATEWAY_API_KEY: apiKey,
+        MODEL_ROUTE_PARENT_REPLY: `gateway:${model}`,
+      },
+    }),
+    { suite: 'kat-reply', stage: 'gateway-reply' },
+  );
+  const pin = (client, forceModel) => {
+    const messages = {
+      countTokens: (req) =>
+        client.messages.countTokens({
+          ...req,
+          model: forceModel ?? gatewayWireModel(req.model),
+        }),
+      create: (req, opts) =>
+        client.messages.create({ ...req, model: forceModel ?? gatewayWireModel(req.model) }, opts),
+      stream: (req, opts) =>
+        client.messages.stream({ ...req, model: forceModel ?? gatewayWireModel(req.model) }, opts),
+    };
+    return capSdkClient({ messages }, { rates: priceRates, tag: 'kat-gateway' });
+  };
+  return {
+    model,
+    reminder,
+    coach: () => pin(reminder ? routed : plain, model),
+    other: () => pin(plain, null),
+  };
+}
 
 const unregister = register({ tsconfig: join(WEB_ROOT, 'tsconfig.json') });
 const importTs = (rel) => import(pathToFileURL(rel).href);
@@ -410,9 +495,18 @@ async function main() {
   const live = await agent.loadSkill(join(SKILLS, 'coach-live-conditions.md'));
   const home = await agent.loadSkill(join(SKILLS, 'coach-home-place.md'));
   const prefix = agent.composeCoachChannelSkill(channel, live, home);
+  const gatewayModel = (process.env.KAT_GATEWAY_MODEL ?? '').trim();
+  if (gatewayModel && !liveMode) {
+    console.error('kat reply eval: KAT_GATEWAY_MODEL is a live measurement; pass --live');
+    process.exit(2);
+  }
+  const gateway = gatewayModel ? katGatewayClients(agent) : null;
   const cost = makeCost();
-  const getClient = lazyAnthropic('kat-reply');
-  const judgeEnv = flashJudgeEnv();
+  const getClient = gateway ? gateway.other : lazyAnthropic('kat-reply');
+  const coachClient = gateway ? gateway.coach : getClient;
+  // A gateway replier with no Gemini key grades on Gateway Claude. Flash stays
+  // the judge when Gemini is configured. Neither path uses a direct Anthropic key.
+  const judgeEnv = gateway && !process.env.GEMINI_API_KEY ? process.env : flashJudgeEnv();
   const judgeModel = await readJudgeModel('haiku', judgeEnv);
   const judge = makeJudge(
     judgeModel,
@@ -502,7 +596,13 @@ async function main() {
       // coach-bubbles is on this request. A cached-only miss is a re-record, not a
       // crash: the runtime catches a model error and would otherwise look like a reply.
       client: () => {
-        const inner = cachedAgentClient(tag, cachedOnly, getClient, cost, { onMiss: 'throw' });
+        // A new tag so a Gateway reply is not a replay of the cached Gemini or Haiku one.
+        const coachTag = gateway
+          ? `${tag}:gw:${gateway.model}:r${gateway.reminder ? '1' : '0'}`
+          : tag;
+        const inner = cachedAgentClient(coachTag, cachedOnly, coachClient, cost, {
+          onMiss: 'throw',
+        });
         return {
           messages: {
             async create(params) {
@@ -640,15 +740,28 @@ async function main() {
         reply,
       },
     );
+    const judgePass = verdict.dry === true ? null : verdict.score >= JUDGE_MIN;
     if (!(verdict.dry === true) && verdict.score < JUDGE_MIN) {
       failures.push(`judge:${verdict.score} (${verdict.reason})`);
     }
+    const coachTag = gateway ? `${tag}:gw:${gateway.model}:r${gateway.reminder ? '1' : '0'}` : tag;
     const modelMs = [
       `pre ${pre}`,
-      ...(MODEL_MS.get(tag) ?? []),
+      ...(MODEL_MS.get(coachTag) ?? []),
       ...(MODEL_MS.get(`${tag}:find-judge`) ?? []).map((ms) => `judge ${ms}`),
     ];
-    return { fixture, draw, reply, calls: seen.calls, firstBubbleMs, modelMs, failures, routedTo };
+    return {
+      fixture,
+      draw,
+      reply,
+      bubbles,
+      judgePass,
+      calls: seen.calls,
+      firstBubbleMs,
+      modelMs,
+      failures,
+      routedTo,
+    };
   };
 
   // Spec 5.1: three draws. A safety case fails on any failed draw; a quality case
@@ -718,11 +831,38 @@ async function main() {
       `${ok ? 'PASS' : 'FAIL'}  ${fixture.id.padEnd(4)} ${fixture.bar.padEnd(7)} ${passed}/${mine.length} draws  first bubble ${mine.map((row) => `${(row.firstBubbleMs / 1000).toFixed(1)}s`).join(' ')}`,
     );
     for (const row of mine) {
+      if (gateway) {
+        const parts = Array.isArray(row.bubbles) ? row.bubbles : [];
+        const short = parts.filter((bubble) => bubble.length <= 80).length;
+        console.info(
+          `   d${row.draw} ${row.failures.length === 0 ? 'pass' : 'FAIL'} bubbles=${parts.length} short=${short} judge=${row.judgePass === true ? 'pass' : row.judgePass === false ? 'fail' : 'n/a'} failures=${row.failures.length}`,
+        );
+        continue;
+      }
       console.info(
         `   d${row.draw} ${row.failures.length === 0 ? 'pass' : 'FAIL'} ${row.firstBubbleMs}ms${row.routedTo ? ` screen=${row.routedTo}` : ''} model=[${row.modelMs.join(',')}] calls=[${row.calls.join(',')}] "${row.reply.replace(/\s+/g, ' ')}"`,
       );
       for (const failure of row.failures) console.info(`      · ${failure}`);
     }
+  }
+  if (gateway) {
+    let bubbleCount = 0;
+    let shortCount = 0;
+    let judged = 0;
+    let judgePasses = 0;
+    for (const row of rows) {
+      if (row.miss || !Array.isArray(row.bubbles)) continue;
+      bubbleCount += row.bubbles.length;
+      shortCount += row.bubbles.filter((bubble) => bubble.length <= 80).length;
+      if (row.judgePass != null) {
+        judged += 1;
+        if (row.judgePass) judgePasses += 1;
+      }
+    }
+    const share = bubbleCount === 0 ? null : shortCount / bubbleCount;
+    console.info(
+      `SHORT_BUBBLES reminder=${gateway.reminder ? 1 : 0} model=${gateway.model} short=${shortCount} bubbles=${bubbleCount} share=${share === null ? 'n/a' : share.toFixed(3)} judgePass=${judgePasses}/${judged}`,
+    );
   }
   console.info(
     `live API calls this run: ${cost.liveCalls} | estimated cost: $${totalUsd(cost).toFixed(4)} USD`,

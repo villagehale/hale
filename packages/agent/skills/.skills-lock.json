@@ -855,6 +855,10 @@
     "file": "shared-group-voice.md",
     "sha256": "2c535477a69c40ebb6df9ca341040f8408635baa73a0d58078a8483d4db2a630"
   },
+  "short-bubble.md": {
+    "file": "short-bubble.md",
+    "sha256": "529733f6aa96ba853125070103100e8d9a924c150b42f032172f715430ab421f"
+  },
   "signup-account-link.md": {
     "file": "signup-account-link.md",
     "sha256": "fcd620312286c683abfaf3a031fd0f40478958f6d3ee94c3f6afdfbadb8ae2a5"
