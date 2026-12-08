@@ -27,7 +27,7 @@ import { FaqDeepLink } from './faq-deeplink';
 import { FaqItem } from './faq-item';
 import { groupChatSlides } from './group-chats';
 import { HomeMotion } from './home-motion';
-import { HaleHead, ImBack, ImCompose, OneStamp, StackAvatars } from './imessage-ui';
+import { HaleHead, ImBack, ImCompose, OneStamp } from './imessage-ui';
 import { TypingBubble } from './phone-chat';
 import { TextDoor } from './text-door';
 import { BlackFridayBanner } from '~/components/promo/black-friday-banner';
@@ -111,7 +111,7 @@ export function RedesignHome({
     <section className="copy">
       <span className="chip">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" aria-hidden="true"><path d="M6.5 2.5c2.5 0 4.5 1.6 4.5 3.6S9 9.7 6.5 9.7c-.45 0-.9-.05-1.3-.15L2.8 10.6l.65-1.75C2.55 8.2 2 7.2 2 6.1 2 4.1 4 2.5 6.5 2.5Z" /><path d="M12.2 6.2c1.1.6 1.8 1.6 1.8 2.7 0 .9-.45 1.7-1.2 2.3l.5 1.5-1.9-.85c-.4.1-.8.15-1.2.15-1.3 0-2.45-.45-3.25-1.2" /></svg>
-        {t("An AI family agent")}
+        {t("Signs your kids up for classes")}
       </span>
       <h1 className={locale === "fr" ? "h1-fr" : undefined}>
         <span className="h1-lead">{t(H1_LEAD)}</span>
@@ -152,7 +152,7 @@ export function RedesignHome({
     </section>
 
     <div className="visual-col">
-      <div className="visual" data-motion-scene="hero" aria-label={t("Example: a family calendar and the Saturday group chat.")}>
+      <div className="visual" data-motion-scene="hero" aria-label={t("Example: a family calendar and a text with Hale.")}>
 
         <article className="cal">
           <div className="cal-head">
@@ -223,35 +223,20 @@ export function RedesignHome({
             </div>
             <div className="im-phone-head">
               <ImBack />
-              <StackAvatars left="P" right="J" />
-              <span className="im-name">{t("Saturday crew")}</span>
-              <span className="im-members">{t("Priya, Jen, Hale")}</span>
+              <span className="im-head-av"><img src={logoSrc} alt="" /></span>
+              <span className="im-name">Hale</span>
             </div>
             <div className="im-thread im-phone-thread">
               <div className="im-run group">
-                <div className="im-who">Priya</div>
-                <span className="im-pic im-mono">P</span>
-                <div className="im-b in tail">{t("Playdate this weekend? Ava can do Sat morning")}</div>
+                <img className="im-pic" src={logoSrc} alt="" />
+                <div className="im-b in tail">{t("Winter swim opens Tue. Sat 10am fits Leo’s level. Want me to sign him up?")}</div>
               </div>
               <div className="im-run out">
-                <div className="im-b out tail">{t("Maya too!")}</div>
+                <div className="im-b out tail">{t("yes")}</div>
               </div>
               <div className="im-run group">
-                <div className="im-who">Hale</div>
                 <img className="im-pic" src={logoSrc} alt="" />
-                <div className="im-b in">{t("Story time at the library at 10, then the playground next door?")}</div>
-                <div className="im-b in tail">{t("Saturday 10 works for everyone?")}</div>
-              </div>
-              <div className="im-run group" data-motion-step="0.6">
-                <div className="im-who">Jen</div>
-                <span className="im-pic im-mono">J</span>
-                <div className="im-b in tail">{t("We’re in, I can drive")}</div>
-              </div>
-              <div className="im-run group" data-motion-step="1.6">
-                <div className="im-who">Hale</div>
-                <img className="im-pic" src={logoSrc} alt="" />
-                <TypingBubble />
-                <div className="im-b in tail">{t("Jen’s driving. Saturday is set for everyone.")}</div>
+                <div className="im-b in tail">{t("Done, he’s in. Tap to pay $84 →")}</div>
               </div>
             </div>
             <ImCompose />

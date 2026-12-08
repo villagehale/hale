@@ -6,10 +6,10 @@
     "notFoundTitle": "Page not found · Hale"
   },
   "HomeMeta": {
-    "title": "Hale: An AI family agent for your home. You say yes.",
-    "description": "Hale is an AI family agent. Hale finds what fits, you say yes, Hale fills in the registration and puts it on your calendar; you tap to pay.",
-    "ogDescription": "Hale finds what fits, you say yes, Hale fills in the registration and puts it on your calendar; you tap to pay.",
-    "twitterDescription": "Hale finds what fits, you say yes, Hale fills in the registration and puts it on your calendar; you tap to pay."
+    "title": "Hale: An AI family agent that signs your kids up. You say yes.",
+    "description": "Hale is an AI family agent. Hale finds swim, skating, art and camp spots that fit. You say yes, Hale fills in the registration and puts it on your calendar. You just tap to pay.",
+    "ogDescription": "Hale finds swim, skating, art and camp spots that fit. You say yes, Hale fills in the registration and puts it on your calendar. You just tap to pay.",
+    "twitterDescription": "Hale finds swim, skating, art and camp spots that fit. You say yes, Hale fills in the registration and puts it on your calendar. You just tap to pay."
   },
   "Header": {
     "navPricing": "Pricing",
@@ -18,7 +18,7 @@
     "signIn": "Sign in"
   },
   "Footer": {
-    "blurb": "Hale is an AI family agent. Hale finds what fits, you say yes, Hale fills in the registration and puts it on your calendar; you tap to pay.",
+    "blurb": "Hale is an AI family agent. Hale finds swim, skating, art and camp spots that fit. You say yes, Hale fills in the registration and puts it on your calendar. You just tap to pay.",
     "pronunciationPrefix": "Hale",
     "pronunciation": "/HAH-leh/",
     "pronunciationSuffix": "— Hawaiian for home.",
@@ -62,12 +62,12 @@
   },
   "About": {
     "metaTitle": "About · Hale",
-    "metaDescription": "Hale is an AI family agent. Hale finds what fits, you say yes, Hale fills in the registration and puts it on your calendar; you tap to pay. For parents in the US and Canada. Made by Barton Dong and Eugene Song at Village Hale Technologies Inc."
+    "metaDescription": "Hale is an AI family agent. Hale finds swim, skating, art and camp spots that fit. You say yes, Hale fills in the registration and puts it on your calendar. You just tap to pay. For parents in the US and Canada. Made by Barton Dong and Eugene Song at Village Hale Technologies Inc."
   },
   "Pricing": {
     "noCharge": "No charge was made.",
     "metaTitle": "Pricing · Hale",
-    "metaDescription": "Hale is an AI family agent. Hale finds what fits, you say yes, Hale fills in the registration and puts it on your calendar; you tap to pay."
+    "metaDescription": "Hale is an AI family agent. Hale finds swim, skating, art and camp spots that fit. You say yes, Hale fills in the registration and puts it on your calendar. You just tap to pay."
   },
   "Contact": {
     "metaTitle": "Contact · Hale",
@@ -113,7 +113,7 @@
   },
   "Text": {
     "metaTitle": "Text Hale",
-    "metaDescription": "Hale is an AI family agent. Hale finds what fits, you say yes, Hale fills in the registration and puts it on your calendar; you tap to pay."
+    "metaDescription": "Hale is an AI family agent. Hale finds swim, skating, art and camp spots that fit. You say yes, Hale fills in the registration and puts it on your calendar. You just tap to pay."
   },
   "CheckoutSuccess": {
     "plan": "You’re on {plan}.",
@@ -176,7 +176,7 @@
     "refund": "Changed your mind? Email {email} and we’ll refund you, any time."
   },
   "Jsonld": {
-    "orgDescription": "Hale is an AI family agent. Hale finds what fits, you say yes, Hale fills in the registration and puts it on your calendar; you tap to pay.",
-    "appDescription": "Hale is an AI family agent. Hale finds what fits, you say yes, Hale fills in the registration and puts it on your calendar; you tap to pay."
+    "orgDescription": "Hale is an AI family agent. Hale finds swim, skating, art and camp spots that fit. You say yes, Hale fills in the registration and puts it on your calendar. You just tap to pay.",
+    "appDescription": "Hale is an AI family agent. Hale finds swim, skating, art and camp spots that fit. You say yes, Hale fills in the registration and puts it on your calendar. You just tap to pay."
   }
 }

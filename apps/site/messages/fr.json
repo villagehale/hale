@@ -6,10 +6,10 @@
     "notFoundTitle": "Page introuvable · Hale"
   },
   "HomeMeta": {
-    "title": "Hale: Un agent IA pour ta famille, chez toi. Maintenant, tu dis oui.",
-    "description": "Hale est l’agent IA de ta famille. Hale trouve ce qui convient, tu dis oui, Hale remplit l’inscription et la met à ton calendrier; tu n’as qu’à payer.",
-    "ogDescription": "Hale trouve ce qui convient, tu dis oui, Hale remplit l’inscription et la met à ton calendrier; tu n’as qu’à payer.",
-    "twitterDescription": "Hale trouve ce qui convient, tu dis oui, Hale remplit l’inscription et la met à ton calendrier; tu n’as qu’à payer."
+    "title": "Hale: Un agent IA qui inscrit tes enfants. Maintenant, tu dis oui.",
+    "description": "Hale est l’agent IA de ta famille. Hale trouve la natation, le patin, l’art et les camps qui te vont. Tu dis oui, Hale remplit l’inscription et la met à ton calendrier. Tu touches pour payer.",
+    "ogDescription": "Hale trouve la natation, le patin, l’art et les camps qui te vont. Tu dis oui, Hale remplit l’inscription et la met à ton calendrier. Tu touches pour payer.",
+    "twitterDescription": "Hale trouve la natation, le patin, l’art et les camps qui te vont. Tu dis oui, Hale remplit l’inscription et la met à ton calendrier. Tu touches pour payer."
   },
   "Header": {
     "navPricing": "Tarifs",
@@ -18,7 +18,7 @@
     "signIn": "Se connecter"
   },
   "Footer": {
-    "blurb": "Hale est l’agent IA de ta famille. Hale trouve ce qui convient, tu dis oui, Hale remplit l’inscription et la met à ton calendrier; tu n’as qu’à payer.",
+    "blurb": "Hale est l’agent IA de ta famille. Hale trouve la natation, le patin, l’art et les camps qui te vont. Tu dis oui, Hale remplit l’inscription et la met à ton calendrier. Tu touches pour payer.",
     "pronunciationPrefix": "Hale",
     "pronunciation": "/HAH-leh/",
     "pronunciationSuffix": "— hawaïen pour « maison ».",
@@ -62,12 +62,12 @@
   },
   "About": {
     "metaTitle": "À propos · Hale",
-    "metaDescription": "Hale est l’agent IA de ta famille. Hale trouve ce qui convient, tu dis oui, Hale remplit l’inscription et la met à ton calendrier; tu n’as qu’à payer. Pour les parents aux États-Unis et au Canada. Créée par Barton Dong et Eugene Song chez Village Hale Technologies Inc."
+    "metaDescription": "Hale est l’agent IA de ta famille. Hale trouve la natation, le patin, l’art et les camps qui te vont. Tu dis oui, Hale remplit l’inscription et la met à ton calendrier. Tu touches pour payer. Pour les parents aux États-Unis et au Canada. Créée par Barton Dong et Eugene Song chez Village Hale Technologies Inc."
   },
   "Pricing": {
     "noCharge": "Aucun montant n’a été débité.",
     "metaTitle": "Tarifs · Hale",
-    "metaDescription": "Hale est l’agent IA de ta famille. Hale trouve ce qui convient, tu dis oui, Hale remplit l’inscription et la met à ton calendrier; tu n’as qu’à payer."
+    "metaDescription": "Hale est l’agent IA de ta famille. Hale trouve la natation, le patin, l’art et les camps qui te vont. Tu dis oui, Hale remplit l’inscription et la met à ton calendrier. Tu touches pour payer."
   },
   "Contact": {
     "metaTitle": "Contact · Hale",
@@ -173,11 +173,11 @@
   },
   "Text": {
     "metaTitle": "Texter Hale",
-    "metaDescription": "Hale est l’agent IA de ta famille. Hale trouve ce qui convient, tu dis oui, Hale remplit l’inscription et la met à ton calendrier; tu n’as qu’à payer."
+    "metaDescription": "Hale est l’agent IA de ta famille. Hale trouve la natation, le patin, l’art et les camps qui te vont. Tu dis oui, Hale remplit l’inscription et la met à ton calendrier. Tu touches pour payer."
   },
   "Jsonld": {
-    "orgDescription": "Hale est l’agent IA de ta famille. Hale trouve ce qui convient, tu dis oui, Hale remplit l’inscription et la met à ton calendrier; tu n’as qu’à payer.",
-    "appDescription": "Hale est l’agent IA de ta famille. Hale trouve ce qui convient, tu dis oui, Hale remplit l’inscription et la met à ton calendrier; tu n’as qu’à payer."
+    "orgDescription": "Hale est l’agent IA de ta famille. Hale trouve la natation, le patin, l’art et les camps qui te vont. Tu dis oui, Hale remplit l’inscription et la met à ton calendrier. Tu touches pour payer.",
+    "appDescription": "Hale est l’agent IA de ta famille. Hale trouve la natation, le patin, l’art et les camps qui te vont. Tu dis oui, Hale remplit l’inscription et la met à ton calendrier. Tu touches pour payer."
   },
   "Rd": {
     "0–11 months": "0–11 mois",
@@ -483,12 +483,15 @@
     "Will Hale tell me if a class is any good?": "Hale va me dire si un cours est bon?",
     "With your co-parent or crew": "Avec l’autre parent ou la gang",
     "Works in your group chats": "Dans tes groupes texto",
-    "An AI family agent": "L’agent IA de ta famille",
-    "An AI family agent for your home.": "Un agent IA pour ta famille, chez toi.",
+    "Signs your kids up for classes": "Inscrit tes enfants aux cours",
+    "An AI family agent that signs your kids up.": "Un agent IA qui inscrit tes enfants.",
     "You say yes.": "Maintenant, tu dis oui.",
-    "An AI family agent for your home. You say yes.": "Un agent IA pour ta famille, chez toi. Maintenant, tu dis oui.",
-    "Hale finds what fits, you say yes, Hale fills in the registration and puts it on your calendar; you tap to pay. Text it one-on-one or add it to a group chat.": "Hale trouve ce qui convient, tu dis oui, Hale remplit l’inscription et la met à ton calendrier; tu n’as qu’à payer. Texte-le en tête-à-tête, ou ajoute-le à un groupe.",
-    "Hale is an AI family agent. Hale finds what fits, you say yes, Hale fills in the registration and puts it on your calendar; you tap to pay.": "Hale est l’agent IA de ta famille. Hale trouve ce qui convient, tu dis oui, Hale remplit l’inscription et la met à ton calendrier; tu n’as qu’à payer.",
+    "An AI family agent that signs your kids up. You say yes.": "Un agent IA qui inscrit tes enfants. Maintenant, tu dis oui.",
+    "Hale finds swim, skating, art and camp spots that fit. You say yes, Hale fills in the registration and puts it on your calendar. You just tap to pay.": "Hale trouve la natation, le patin, l’art et les camps qui te vont. Tu dis oui, Hale remplit l’inscription et la met à ton calendrier. Tu touches pour payer.",
+    "Hale is an AI family agent. Hale finds swim, skating, art and camp spots that fit. You say yes, Hale fills in the registration and puts it on your calendar. You just tap to pay.": "Hale est l’agent IA de ta famille. Hale trouve la natation, le patin, l’art et les camps qui te vont. Tu dis oui, Hale remplit l’inscription et la met à ton calendrier. Tu touches pour payer.",
+    "Winter swim opens Tue. Sat 10am fits Leo’s level. Want me to sign him up?": "La natation d’hiver ouvre mardi. Samedi 10 h va pour le niveau de Léo. Je l’inscris?",
+    "yes": "oui",
+    "Done, he’s in. Tap to pay $84 →": "C’est fait, il est inscrit. Touche pour payer 84 $ →",
     "Sign-ups done for you, when you say yes": "Inscriptions faites pour toi, quand tu dis oui",
     "Help with sign-ups": "De l’aide pour les inscriptions",
     "Yes. Start a group with Hale and whoever shares the load: your co-parent, the carpool, other parents from the class. Ask in the chat and Hale answers there.": "Oui. Pars un groupe avec Hale et ceux qui partagent la charge : l’autre parent, le covoiturage, d’autres parents du cours. Demande dans le groupe et Hale répond là.",
@@ -605,7 +608,7 @@
     "Winter concert": "Concert d’hiver",
     "Thursday · 6:00 p.m.": "Jeudi · 18 h",
     "From Maya's school email: the winter concert moved to Thursday at 6.": "Du courriel de l’école de Maya : le concert d’hiver est passé à jeudi à 18 h.",
-    "Example: a family calendar and the Saturday group chat.": "Exemple : un calendrier familial et le groupe texto du samedi.",
+    "Example: a family calendar and a text with Hale.": "Exemple : un calendrier familial et un texto avec Hale.",
     "From “we should”": "De « on devrait »",
     "to “we’re in.”": "à « on y va ».",
     "In the thread already": "Dans le fil, déjà",

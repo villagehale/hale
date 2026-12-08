@@ -282,11 +282,10 @@ export function pricingHeadlines(
   };
 }
 
-function mentalLoadMaxHeadline(locale: Locale, saleLabel: string): string {
-  const price = promoPriceLabel(locale, saleLabel);
-  if (locale === 'fr') return `Tu dis oui, Hale inscrit. Max à ${price}.`;
-  if (locale === 'zh') return `你说可以，Hale 帮你报名。Max ${price}。`;
-  return `You say yes, Hale signs up. Max is ${price}.`;
+function mentalLoadMaxHeadline(locale: Locale, _saleLabel: string): string {
+  if (locale === 'fr') return 'Tu dis oui, Hale inscrit.';
+  if (locale === 'zh') return '你说可以，Hale 帮你报名。';
+  return 'You say yes, Hale signs up.';
 }
 
 export function holidayCloseSub(locale: Locale, plusLabel: string): string {

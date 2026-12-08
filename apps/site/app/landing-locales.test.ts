@@ -36,21 +36,21 @@ describe('every locale renders the redesign', () => {
 
   it('opens on the approved H1 in each language', () => {
     expect(HTML.en).toContain('class="h1-lead"');
-    expect(HTML.en).toContain('An AI family agent for your home.');
+    expect(HTML.en).toContain('An AI family agent that signs your kids up.');
     expect(HTML.en).toContain('h1-name');
     expect(HTML.en).toContain('You say yes.');
-    expect(HTML.en).toContain('An AI family agent');
-    expect(HTML.en).toContain('Hale finds what fits, you say yes');
+    expect(HTML.en).toContain('Signs your kids up for classes');
+    expect(HTML.en).toContain('Hale finds swim, skating, art and camp spots that fit.');
     expect(HTML.en).toContain('From \u201cwe should\u201d to \u201cwe\u2019re in.\u201d');
     expect(HTML.en).not.toContain('From \u201cwe should\u201d<br/>');
     expect(HTML.en).toContain('Library playgroup');
-    expect(rd(HTML.fr)).toContain('Un agent IA pour ta famille, chez toi.');
+    expect(rd(HTML.fr)).toContain('Un agent IA qui inscrit tes enfants.');
     expect(rd(HTML.fr)).toContain('Maintenant, tu dis oui.');
     expect(rd(HTML.fr)).toContain('Hale remplit l’inscription');
     expect(rd(HTML.fr)).toContain('De « on devrait »');
     expect(rd(HTML.fr)).toContain('à « on y va ».');
     expect(rd(HTML.fr)).not.toContain('From \u201cwe should\u201d');
-    expect(rd(HTML.zh)).toContain('家庭智能体，就在你们家里。');
+    expect(rd(HTML.zh)).toContain('会给孩子报名的 AI 家庭智能体。');
     expect(rd(HTML.zh)).toContain('你说可以就行。');
     expect(rd(HTML.zh)).toContain('填好报名');
     expect(rd(HTML.zh)).toContain('从“改天吧”');

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { RedesignHome } from '~/components/redesign/home';
 import { RedesignPricing } from '~/components/redesign/pricing';
 import { FOUNDING_REFUND_LINE, type PromoPhase, buildHolidayPromo } from '~/lib/promo/holiday';
+import { ONE_LINER } from '~/lib/site/narrative';
 import { pricingCheckoutTarget } from './founding-checkout-link';
 import {
   PromoBanner,
@@ -172,7 +173,7 @@ for (const { phase, currency } of CASES) {
         );
         expect(promoOnly).toContain('Signs them up with your ok.');
         expect(promoOnly).not.toContain('Starting Dec 1, signs them up with your ok.');
-        expect(promoOnly).not.toMatch(/\bcamps?\b/i);
+        expect(promoOnly.replaceAll(ONE_LINER, '')).not.toMatch(/\bcamps?\b/i);
         expect(body).not.toMatch(/signs your kid up|sign-ups done for you/i);
         expect(body).not.toMatch(/referr|refer a|gift a year|gift-a-year/i);
         expect(body.toLowerCase()).not.toContain('nothing to pay');

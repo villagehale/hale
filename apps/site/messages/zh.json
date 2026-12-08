@@ -6,10 +6,10 @@
     "notFoundTitle": "找不到这个页面 · Hale"
   },
   "HomeMeta": {
-    "title": "Hale: 家庭智能体，就在你们家里。你说可以就行。",
-    "description": "Hale 是 AI 家庭智能体。Hale 找到合适的，你说可以，Hale 填好报名并放进日历；你点一下付款。",
-    "ogDescription": "Hale 找到合适的，你说可以，Hale 填好报名并放进日历；你点一下付款。",
-    "twitterDescription": "Hale 找到合适的，你说可以，Hale 填好报名并放进日历；你点一下付款。"
+    "title": "Hale: 会给孩子报名的 AI 家庭智能体。你说可以就行。",
+    "description": "Hale 是 AI 家庭智能体。Hale 找到合适的游泳、滑冰、美术和夏令营名额。你说可以，Hale 填好报名并放进日历。你点一下付款。",
+    "ogDescription": "Hale 找到合适的游泳、滑冰、美术和夏令营名额。你说可以，Hale 填好报名并放进日历。你点一下付款。",
+    "twitterDescription": "Hale 找到合适的游泳、滑冰、美术和夏令营名额。你说可以，Hale 填好报名并放进日历。你点一下付款。"
   },
   "Header": {
     "navPricing": "价格",
@@ -18,7 +18,7 @@
     "signIn": "登录"
   },
   "Footer": {
-    "blurb": "Hale 是 AI 家庭智能体。Hale 找到合适的，你说可以，Hale 填好报名并放进日历；你点一下付款。",
+    "blurb": "Hale 是 AI 家庭智能体。Hale 找到合适的游泳、滑冰、美术和夏令营名额。你说可以，Hale 填好报名并放进日历。你点一下付款。",
     "pronunciationPrefix": "Hale",
     "pronunciation": "/HAH-leh/",
     "pronunciationSuffix": "——夏威夷语，意为「家」。",
@@ -62,12 +62,12 @@
   },
   "About": {
     "metaTitle": "关于 · Hale",
-    "metaDescription": "Hale 是 AI 家庭智能体。Hale 找到合适的，你说可以，Hale 填好报名并放进日历；你点一下付款。给美国和加拿大的家长。由 Village Hale Technologies Inc. 的 Barton Dong 和 Eugene Song 打造。"
+    "metaDescription": "Hale 是 AI 家庭智能体。Hale 找到合适的游泳、滑冰、美术和夏令营名额。你说可以，Hale 填好报名并放进日历。你点一下付款。给美国和加拿大的家长。由 Village Hale Technologies Inc. 的 Barton Dong 和 Eugene Song 打造。"
   },
   "Pricing": {
     "noCharge": "你没有被扣款。",
     "metaTitle": "价格 · Hale",
-    "metaDescription": "Hale 是 AI 家庭智能体。Hale 找到合适的，你说可以，Hale 填好报名并放进日历；你点一下付款。"
+    "metaDescription": "Hale 是 AI 家庭智能体。Hale 找到合适的游泳、滑冰、美术和夏令营名额。你说可以，Hale 填好报名并放进日历。你点一下付款。"
   },
   "Contact": {
     "metaTitle": "联系我们 · Hale",
@@ -113,7 +113,7 @@
   },
   "Text": {
     "metaTitle": "给 Hale 发 iMessage",
-    "metaDescription": "Hale 是 AI 家庭智能体。Hale 找到合适的，你说可以，Hale 填好报名并放进日历；你点一下付款。"
+    "metaDescription": "Hale 是 AI 家庭智能体。Hale 找到合适的游泳、滑冰、美术和夏令营名额。你说可以，Hale 填好报名并放进日历。你点一下付款。"
   },
   "CheckoutSuccess": {
     "plan": "你现在用的是 {plan}。",
@@ -176,8 +176,8 @@
     "refund": "改主意了？写邮件给 {email}，我们随时退款。"
   },
   "Jsonld": {
-    "orgDescription": "Hale 是 AI 家庭智能体。Hale 找到合适的，你说可以，Hale 填好报名并放进日历；你点一下付款。",
-    "appDescription": "Hale 是 AI 家庭智能体。Hale 找到合适的，你说可以，Hale 填好报名并放进日历；你点一下付款。"
+    "orgDescription": "Hale 是 AI 家庭智能体。Hale 找到合适的游泳、滑冰、美术和夏令营名额。你说可以，Hale 填好报名并放进日历。你点一下付款。",
+    "appDescription": "Hale 是 AI 家庭智能体。Hale 找到合适的游泳、滑冰、美术和夏令营名额。你说可以，Hale 填好报名并放进日历。你点一下付款。"
   },
   "Rd": {
     "0–11 months": "0–11 个月",
@@ -483,12 +483,15 @@
     "Will Hale tell me if a class is any good?": "Hale 会告诉我一门课好不好吗？",
     "With your co-parent or crew": "和另一位家长，或者你们一伙",
     "Works in your group chats": "在你的群聊里就行",
-    "An AI family agent": "AI 家庭智能体",
-    "An AI family agent for your home.": "家庭智能体，就在你们家里。",
+    "Signs your kids up for classes": "给孩子报名上课",
+    "An AI family agent that signs your kids up.": "会给孩子报名的 AI 家庭智能体。",
     "You say yes.": "你说可以就行。",
-    "An AI family agent for your home. You say yes.": "家庭智能体，就在你们家里。你说可以就行。",
-    "Hale finds what fits, you say yes, Hale fills in the registration and puts it on your calendar; you tap to pay. Text it one-on-one or add it to a group chat.": "Hale 找到合适的，你说可以，Hale 填好报名并放进日历；你点一下付款。可以一对一发消息，也可以拉进群聊。",
-    "Hale is an AI family agent. Hale finds what fits, you say yes, Hale fills in the registration and puts it on your calendar; you tap to pay.": "Hale 是 AI 家庭智能体。Hale 找到合适的，你说可以，Hale 填好报名并放进日历；你点一下付款。",
+    "An AI family agent that signs your kids up. You say yes.": "会给孩子报名的 AI 家庭智能体。你说可以就行。",
+    "Hale finds swim, skating, art and camp spots that fit. You say yes, Hale fills in the registration and puts it on your calendar. You just tap to pay.": "Hale 找到合适的游泳、滑冰、美术和夏令营名额。你说可以，Hale 填好报名并放进日历。你点一下付款。",
+    "Hale is an AI family agent. Hale finds swim, skating, art and camp spots that fit. You say yes, Hale fills in the registration and puts it on your calendar. You just tap to pay.": "Hale 是 AI 家庭智能体。Hale 找到合适的游泳、滑冰、美术和夏令营名额。你说可以，Hale 填好报名并放进日历。你点一下付款。",
+    "Winter swim opens Tue. Sat 10am fits Leo’s level. Want me to sign him up?": "冬季游泳周二开始报名。周六上午 10 点适合 Leo 的水平。要我帮他报名吗？",
+    "yes": "好",
+    "Done, he’s in. Tap to pay $84 →": "报好了，他进去了。点一下付 $84 →",
     "Sign-ups done for you, when you say yes": "你点头后代你报名",
     "Help with sign-ups": "协助报名",
     "Yes. Start a group with Hale and whoever shares the load: your co-parent, the carpool, other parents from the class. Ask in the chat and Hale answers there.": "可以。跟 Hale 和一起分担的人建个群：另一位家长、拼车的、班上别的家长。在群里问，Hale 就在群里答。",
@@ -605,7 +608,7 @@
     "Winter concert": "冬季音乐会",
     "Thursday · 6:00 p.m.": "周四 · 下午 6:00",
     "From Maya's school email: the winter concert moved to Thursday at 6.": "Maya 的学校邮件：冬季音乐会改到周四晚上 6 点。",
-    "Example: a family calendar and the Saturday group chat.": "示例：一份家庭日历，以及周六的家长群。",
+    "Example: a family calendar and a text with Hale.": "示例：一份家庭日历，以及和 Hale 的短信。",
     "From “we should”": "从“改天吧”",
     "to “we’re in.”": "到“就这么定了”。",
     "In the thread already": "已经在这个对话里",

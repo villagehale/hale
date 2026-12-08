@@ -34,9 +34,9 @@ vi.mock('next/headers', () => ({
  */
 
 const HOME_TITLES = {
-  en: 'Hale: An AI family agent for your home. You say yes.',
-  fr: 'Hale: Un agent IA pour ta famille, chez toi. Maintenant, tu dis oui.',
-  zh: 'Hale: 家庭智能体，就在你们家里。你说可以就行。',
+  en: 'Hale: An AI family agent that signs your kids up. You say yes.',
+  fr: 'Hale: Un agent IA qui inscrit tes enfants. Maintenant, tu dis oui.',
+  zh: 'Hale: 会给孩子报名的 AI 家庭智能体。你说可以就行。',
 } as const;
 
 const NOT_FOUND_TITLES = {

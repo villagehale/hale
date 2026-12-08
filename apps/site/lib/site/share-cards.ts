@@ -297,24 +297,24 @@ type SloganLines = {
 export const HOME_CARD: Record<Locale, SloganLines> = {
   en: {
     lead: 'An AI family agent',
-    quote: 'for your home.',
+    quote: 'that signs your kids up.',
     bridge: '',
     marked: 'You say yes.',
     plain: H1,
   },
   fr: {
     lead: 'Un agent IA',
-    quote: 'pour ta famille, chez toi.',
+    quote: 'qui inscrit tes enfants.',
     bridge: '',
     marked: 'Maintenant, tu dis oui.',
-    plain: 'Un agent IA pour ta famille, chez toi. Maintenant, tu dis oui.',
+    plain: 'Un agent IA qui inscrit tes enfants. Maintenant, tu dis oui.',
   },
   zh: {
-    lead: '家庭智能体，',
-    quote: '就在你们家里。',
+    lead: '会给孩子报名的',
+    quote: 'AI 家庭智能体。',
     bridge: '',
     marked: '你说可以就行。',
-    plain: '家庭智能体，就在你们家里。你说可以就行。',
+    plain: '会给孩子报名的 AI 家庭智能体。你说可以就行。',
   },
 };
 

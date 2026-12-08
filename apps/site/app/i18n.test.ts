@@ -292,18 +292,18 @@ describe('VIL-325 designer-locked intake copy', () => {
   it('keeps HomeMeta, page meta, and Jsonld on the one-liner', () => {
     const oneLiner = {
       en: ONE_LINER,
-      fr: 'Hale est l’agent IA de ta famille. Hale trouve ce qui convient, tu dis oui, Hale remplit l’inscription et la met à ton calendrier; tu n’as qu’à payer.',
-      zh: 'Hale 是 AI 家庭智能体。Hale 找到合适的，你说可以，Hale 填好报名并放进日历；你点一下付款。',
+      fr: 'Hale est l’agent IA de ta famille. Hale trouve la natation, le patin, l’art et les camps qui te vont. Tu dis oui, Hale remplit l’inscription et la met à ton calendrier. Tu touches pour payer.',
+      zh: 'Hale 是 AI 家庭智能体。Hale 找到合适的游泳、滑冰、美术和夏令营名额。你说可以，Hale 填好报名并放进日历。你点一下付款。',
     } as const;
     const shareLine = {
       en: HERO_SHARE,
-      fr: 'Hale trouve ce qui convient, tu dis oui, Hale remplit l’inscription et la met à ton calendrier; tu n’as qu’à payer.',
-      zh: 'Hale 找到合适的，你说可以，Hale 填好报名并放进日历；你点一下付款。',
+      fr: 'Hale trouve la natation, le patin, l’art et les camps qui te vont. Tu dis oui, Hale remplit l’inscription et la met à ton calendrier. Tu touches pour payer.',
+      zh: 'Hale 找到合适的游泳、滑冰、美术和夏令营名额。你说可以，Hale 填好报名并放进日历。你点一下付款。',
     } as const;
     const title = {
       en: `Hale: ${H1}`,
-      fr: 'Hale: Un agent IA pour ta famille, chez toi. Maintenant, tu dis oui.',
-      zh: 'Hale: 家庭智能体，就在你们家里。你说可以就行。',
+      fr: 'Hale: Un agent IA qui inscrit tes enfants. Maintenant, tu dis oui.',
+      zh: 'Hale: 会给孩子报名的 AI 家庭智能体。你说可以就行。',
     } as const;
     const banned = [
       'village your family lost',
@@ -374,7 +374,7 @@ describe('VIL-325 designer-locked intake copy', () => {
       await AboutPage({ params: Promise.resolve({ locale: 'en' as const }) }),
     );
     expect(html).toContain('Parent-built, for families');
-    expect(html).toContain('An AI family agent for your home. You say yes.');
+    expect(html).toContain('An AI family agent that signs your kids up. You say yes.');
     expect(html).not.toContain('It starts with one text');
   });
 });
