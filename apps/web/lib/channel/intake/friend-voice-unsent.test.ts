@@ -267,8 +267,11 @@ describe('names and an expecting parent', () => {
 
   it('keeps the name and the due date the model returned, and drops a day that is not real', () => {
     const named = applyModelAnswer(empty, { childName: 'True' });
-    expect(named.parentName).toBeNull();
+    expect(named.parentName).toBe('True');
     expect(named.children).toEqual([{ name: 'True', ageMonths: null, agePrecision: null }]);
+    const misfiled = applyModelAnswer(empty, { childName: 'True', parentNameMisfiled: true });
+    expect(misfiled.parentName).toBeNull();
+    expect(misfiled.children[0]?.name).toBe('True');
     expect(named.children[0]?.dateOfBirth).toBeUndefined();
     const due = applyModelAnswer(empty, {
       childName: 'True',
@@ -298,6 +301,7 @@ describe('names and an expecting parent', () => {
               reply: 'True. How old is True?',
               childName: 'True',
               arguedName: false,
+              parentNameMisfiled: true,
               capture: { parentName: 'True', children: [] },
             };
           }
@@ -305,6 +309,7 @@ describe('names and an expecting parent', () => {
             reply: "That doesn't look like a first name. What are their names?",
             arguedName: true,
             childName: 'True',
+            parentNameMisfiled: true,
             capture: { parentName: 'True', children: [] },
           };
         },
@@ -317,6 +322,100 @@ describe('names and an expecting parent', () => {
     expect(spoken.body).not.toMatch(/not a name|doesn't look like/i);
     expect(spoken.capture.children.some((child) => child.name === 'True')).toBe(true);
     expect(spoken.capture.parentName).toBeNull();
+  });
+
+  it('sends a reply when every retry flags the name', async () => {
+    const pages: string[] = [];
+    let calls = 0;
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          calls += 1;
+          if (calls < 3) {
+            return {
+              reply: "That doesn't look like a first name.",
+              arguedName: true,
+              childName: 'True',
+            };
+          }
+          return {
+            reply: 'True. How old is True?',
+            arguedName: true,
+            childName: 'True',
+          };
+        },
+      },
+      blank({ step: 'kids_names', parentWords: 'True', checklist: NAMES }),
+      {
+        page: async () => {
+          pages.push('paged');
+        },
+      },
+    );
+    expect(calls).toBe(3);
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body).toMatch(/How old is True/);
+    expect(spoken.body).not.toMatch(/doesn't look like/i);
+    expect(pages).toEqual([]);
+  });
+
+  it('drops the sentence the model marked and still sends when every retry flags the name', async () => {
+    const pages: string[] = [];
+    let calls = 0;
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          calls += 1;
+          return {
+            reply: "That doesn't look like a first name. How old is True?",
+            arguedName: true,
+            childName: 'True',
+            nameArgument: "That doesn't look like a first name.",
+          };
+        },
+      },
+      blank({ step: 'kids_names', parentWords: 'True', checklist: NAMES }),
+      {
+        page: async () => {
+          pages.push('paged');
+        },
+      },
+    );
+    expect(calls).toBe(2);
+    expect(spoken.source).toBe('retry');
+    expect(spoken.body).toMatch(/How old is True/);
+    expect(spoken.body).not.toMatch(/doesn't look like/i);
+    expect(pages).toEqual([]);
+  });
+
+  it("keeps a parent who shares their child's name", async () => {
+    const stored = applyModelAnswer(
+      { ...EMPTY_ONBOARDING_CAPTURE, parentName: 'Sam' },
+      { childName: 'Sam' },
+    );
+    expect(stored.parentName).toBe('Sam');
+    expect(stored.children).toEqual([{ name: 'Sam', ageMonths: null, agePrecision: null }]);
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          return {
+            reply: 'Sam. How old is Sam?',
+            childName: 'Sam',
+            parentNameMisfiled: false,
+            capture: { parentName: 'Sam', children: [] },
+          };
+        },
+      },
+      blank({
+        step: 'kids_names',
+        parentWords: 'Sam',
+        parentName: 'Sam',
+        checklist: NAMES,
+      }),
+    );
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.capture.parentName).toBe('Sam');
+    expect(spoken.capture.children.some((child) => child.name === 'Sam')).toBe(true);
   });
 
   it('keeps a childName the draft returns when children is empty', async () => {
@@ -450,12 +549,20 @@ describe('names and an expecting parent', () => {
     expect(dark.properties).toHaveProperty('dueDate');
     expect(dark.properties).toHaveProperty('childName');
     expect(dark.properties).toHaveProperty('ageGiven');
-    expect(dark.required).toEqual(expect.arrayContaining(['expecting', 'arguedName', 'reasked']));
+    expect(dark.properties).toHaveProperty('nameArgument');
+    expect(dark.properties).toHaveProperty('parentNameMisfiled');
+    expect(dark.required).toEqual(
+      expect.arrayContaining(['expecting', 'arguedName', 'reasked', 'parentNameMisfiled']),
+    );
     const other = await onboardingReplySchemaForTurn({ step: 'ack' });
     expect(other.properties).not.toHaveProperty('dueDate');
+    expect(other.properties).not.toHaveProperty('nameArgument');
+    expect(other.properties).not.toHaveProperty('parentNameMisfiled');
     vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
     const lit = await onboardingReplySchemaForTurn({ step: 'ages' });
     expect(lit.properties).not.toHaveProperty('dueDate');
+    expect(lit.properties).not.toHaveProperty('nameArgument');
+    expect(lit.properties).not.toHaveProperty('parentNameMisfiled');
     expect(lit.properties).toHaveProperty('expecting');
     const litPrompt = await friendComposePrompt({ step: 'kids_names', parentWords: 'True' }, false);
     expect(litPrompt.system).not.toContain('prenatal');
