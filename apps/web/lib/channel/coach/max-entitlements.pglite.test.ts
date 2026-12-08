@@ -28,7 +28,8 @@ const net = vi.hoisted(() => ({ searchBudgets: [] as unknown[] }));
 
 vi.mock('~/lib/pipeline/client', async (importOriginal) => {
   const refuse = (params: { tools?: { name: string; max_uses?: number }[] }) => {
-    net.searchBudgets.push(params.tools?.find((tool) => tool.name === 'web_search')?.max_uses);
+    const search = params.tools?.find((tool) => tool.name === 'web_search');
+    if (search) net.searchBudgets.push(search.max_uses);
     throw new Error('max-entitlements.pglite.test: no model call leaves this process');
   };
   const client = () => ({ messages: { create: refuse, stream: refuse } });

@@ -1279,12 +1279,20 @@ export async function onboardingReplySchemaForTurn(
 ): Promise<ReturnType<typeof onboardingReplyToolSchema>> {
   const schema = onboardingReplyToolSchema(input);
   const withCity = firstTextCityAgesForInbound() ? withColdStartPlaceFields(schema) : schema;
-  return withLinkAskSchema(
-    withOpeningDenialSchema(
-      withKatWalkSchema(withFriendReadSchema(withAnswerFieldSchema(withCity, input))),
-      input,
-    ),
+  return withOpeningDenialSchema(
+    withKatWalkSchema(withFriendReadSchema(withAnswerFieldSchema(withCity, input))),
+    input,
   );
+}
+
+/**
+ * The live inbound tool. Recorded evals call {@link onboardingReplySchemaForTurn}
+ * and hash those bytes, so the two flags stay off that schema.
+ */
+export async function friendReplySchemaForTurn(
+  input?: Parameters<typeof onboardingReplySchemaForTurn>[0],
+): Promise<ReturnType<typeof onboardingReplyToolSchema>> {
+  return withLinkAskSchema(await onboardingReplySchemaForTurn(input));
 }
 
 /** About two short lines on a phone. A longer bubble is sent back while the walk is lit. */
@@ -4957,7 +4965,7 @@ export function createFriendVoiceComposer(client: AgentClient | null): FriendVoi
           input.openingStatesDate === true
             ? 'Return the onboarding reply and any facts the parent just gave. deniesOpeningDate is true only when the reply claims the page gives no opening date.'
             : 'Return the onboarding reply and any facts the parent just gave.',
-        inputJsonSchema: await onboardingReplySchemaForTurn(input),
+        inputJsonSchema: await friendReplySchemaForTurn(input),
         schema: replySchema,
         maxTokens: onboardingReplyMaxTokens(),
         transport: llmTransport(),

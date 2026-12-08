@@ -23,6 +23,7 @@ import {
   createFriendVoiceComposer,
   dropQuestionSentences,
   friendReadProblem,
+  friendReplySchemaForTurn,
   friendVoiceContext,
   friendVoiceSystem,
   friendWeekAction,
@@ -119,7 +120,10 @@ describe('friend voice brief', () => {
       ),
     ).toEqual(['Here they are.', 'https://example.com/ultra']);
     expect(onboardingReplyToolSchema().properties).not.toHaveProperty('asksActivities');
-    const live = await onboardingReplySchemaForTurn();
+    const recorded = await onboardingReplySchemaForTurn();
+    expect(recorded.properties).not.toHaveProperty('asksActivities');
+    expect(recorded.properties).not.toHaveProperty('wantsLinks');
+    const live = await friendReplySchemaForTurn();
     expect(live.properties).toHaveProperty('wantsLinks');
     expect(live.required).toEqual(expect.arrayContaining(['asksActivities', 'wantsLinks']));
   });
