@@ -21,6 +21,7 @@ import {
   loadOnboardingFriendShortSkill,
   loadOnboardingFriendSkill,
 } from '~/lib/cron/skill';
+import { absoluteHttpsUrl } from '~/lib/format/http-url';
 import { asHandsetReads, linksOutside, noteLinkGate } from '~/lib/format/link-shape';
 import { findInventedFacts } from '~/lib/loop/voice/facts-lint';
 import { postOpsSlack } from '~/lib/monitoring/ops-slack';
@@ -2363,7 +2364,8 @@ export function assembleFindShowBubbles(
     const written = (leads?.[index] ?? '').trim();
     if (written.length > 0) bubbles.push(written);
     for (const page of group.pages ?? []) {
-      if (/^https:\/\//i.test(page) && !bubbles.includes(page)) bubbles.push(page);
+      const pageUrl = absoluteHttpsUrl(page);
+      if (pageUrl && !bubbles.includes(pageUrl)) bubbles.push(pageUrl);
     }
   });
   return bubbles;

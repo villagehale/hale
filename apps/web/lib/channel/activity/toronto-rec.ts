@@ -1,6 +1,7 @@
 import type { ActivityQuery } from '~/lib/channel/activity/deidentify';
 import type { ActivityPick } from '~/lib/channel/activity/lane';
 import { fitsHouseholdAges } from '~/lib/channel/intake/pick-fit';
+import { absoluteHttpsUrl } from '~/lib/format/http-url';
 
 /**
  * City of Toronto recreation, read from the two catalogs that actually list a
@@ -83,6 +84,32 @@ export function isTorontoTown(town: string): boolean {
   return /\btoronto\b/i.test(town);
 }
 
+const OTHER_SPORTS = [
+  'gymnastics',
+  'soccer',
+  'dance',
+  'music',
+  'choir',
+  'camp',
+  'scout',
+  'art',
+] as const;
+
+/** Whole word, so "art" does not match inside "start". */
+function hasWholeWord(text: string, word: string): boolean {
+  let from = 0;
+  while (from < text.length) {
+    const at = text.indexOf(word, from);
+    if (at < 0) return false;
+    const beforeOk = at === 0 || !/[a-z]/i.test(text[at - 1] ?? '');
+    const afterAt = at + word.length;
+    const afterOk = afterAt >= text.length || !/[a-z]/i.test(text[afterAt] ?? '');
+    if (beforeOk && afterOk) return true;
+    from = afterAt;
+  }
+  return false;
+}
+
 /**
  * Swim and skate are the catalogs we can read. A named other sport (gymnastics)
  * stays on web search, including for a Toronto family. A broad "activities"
@@ -97,7 +124,7 @@ export function torontoRecIntent(subject: string): 'swim' | 'skate' | 'both' | n
   if (swim && skate) return 'both';
   if (swim) return 'swim';
   if (skate) return 'skate';
-  const otherSport = /\b(gymnastics|soccer|dance|music|choir|camp|scout|art)\b/.test(text);
+  const otherSport = OTHER_SPORTS.some((word) => hasWholeWord(text, word));
   const broad = /\b(activit\w*|programs?|lessons?|classes|recreation|drop-?ins?)\b/.test(text);
   if (broad && !otherSport) return 'both';
   return null;
@@ -113,18 +140,6 @@ export function nextMonthStart(iso: string): string {
   const [year, month] = iso.split('-').map(Number);
   const date = new Date(Date.UTC(year ?? 0, month ?? 1, 1));
   return date.toISOString().slice(0, 10);
-}
-
-function absoluteHttps(raw: string | undefined): string | null {
-  const trimmed = raw?.trim() ?? '';
-  if (!/^https:\/\//i.test(trimmed)) return null;
-  try {
-    const url = new URL(trimmed);
-    if (url.protocol !== 'https:') return null;
-    return url.toString();
-  } catch {
-    return null;
-  }
 }
 
 const WEEKDAY_WORD: Record<string, string> = {
@@ -186,14 +201,14 @@ function ageFitFromDropIn(
 function fitsAge(ageFit: string, ageMonths: readonly number[] | undefined): boolean {
   if (!ageMonths || ageMonths.length === 0) return true;
   return fitsHouseholdAges(
-    { ageFit, dobPrecision: 'exact' },
-    ageMonths.map((ageMonths) => ({ ageMonths, dobPrecision: 'exact' as const })),
+    { ageFit },
+    ageMonths.map((months) => ({ ageMonths: months, dobPrecision: 'exact' as const })),
   );
 }
 
 function swimPick(item: ActiveNetItem): ActivityPick | null {
   const name = item.name?.trim() ?? '';
-  const url = absoluteHttps(item.detail_url);
+  const url = absoluteHttpsUrl(item.detail_url);
   if (name === '' || !url) return null;
   const day = weekdayPlural(item.days_of_week ?? '');
   const time = item.time_range?.trim() ?? '';

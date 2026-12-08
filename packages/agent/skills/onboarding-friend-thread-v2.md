@@ -13,7 +13,7 @@ A not-now on google sets `googleLater` and `asks` true. That reply is the schedu
 
 ## activities
 
-What the kids already do now: classes, lessons, sports, clubs, a program they go to. One question, in your own words, about all the kids at once; it can name each kid. It comes after the map, so it may follow on from what you just showed. Ask it once. `facts.activitiesAsked` means it is closed: answer what they just asked.
+What the kids already do now: classes, lessons, sports, clubs, a program they go to. One question, in your own words, about all the kids at once; it can name each kid. It comes after the map, so it may follow on from what you just showed.
 
 - Fill `activities` with one entry per thing they said: `child` is the kid's first name from `facts.children` when they said whose it is, else null; `activity` is what it is, in their words, short; `when` is the day or time only if they said one, else null. Set `health` true when the entry is health or care for the kid, in any words or language: therapy of any kind, a specialist, a clinic, a treatment, support for how their body or mind is doing. Leave it out for everything else.
 - Take activities from any message, at any step, even before you ask. Never ask for one that is in `facts.kidActivities` or in this message.

@@ -100,10 +100,7 @@ describe('friend voice brief', () => {
     vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
   });
 
-  it('does not ask activities again and never claims a link cannot be sent', async () => {
-    const skill = await loadOnboardingFriendSkill();
-    expect(skill.instructions).toMatch(/activitiesAsked/);
-    expect(skill.instructions).toMatch(/cannot send a link/);
+  it('does not ask activities again and never claims a link cannot be sent', () => {
     const asked = 'Does Nora do any activities, lessons, or sports?';
     expect(activitiesAlreadyAsked([])).toBe(false);
     expect(activitiesAskedAgain(asked, [{ role: 'hale', body: asked }])).toBe(true);
@@ -618,8 +615,7 @@ describe('onboarding friend fixtures', () => {
     const skill = await loadOnboardingFriendSkill();
     const words = skill.instructions.split(/\s+/).filter(Boolean).length;
     const ruleWords = skill.instructions.match(/\b(never|do not|don't|always)\b/gi) ?? [];
-    // The activities-once fact and the false "cannot send a link" claim sit in the playbook.
-    expect(words).toBeLessThan(2540);
+    expect(words).toBeLessThan(2500);
     expect(skill.instructions).toContain(
       'A take-back is not a name: letting go of what was just said, including casual shorthand for letting go, is not an answer to what to call them.',
     );
@@ -637,7 +633,7 @@ describe('onboarding friend fixtures', () => {
     // The retry prompt is a skill too, and knows the step it is rewriting.
     const short = await loadOnboardingFriendShortSkill();
     const shortWords = short.instructions.split(/\s+/).filter(Boolean).length;
-    expect(shortWords).toBeLessThan(730);
+    expect(shortWords).toBeLessThan(700);
     expect(short.instructions).toContain('**find_show**');
     expect(short.instructions).toContain('**connected**');
     expect(short.instructions).toContain('lastInbound');

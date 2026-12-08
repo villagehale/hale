@@ -1,6 +1,7 @@
 import { STAGE_BOUNDARIES_MONTHS, stageFromAgeInMonths } from '@hale/types';
 import { type ActivityQuery, deidentifyActivityQuery } from '~/lib/channel/activity/deidentify';
 import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
+import { absoluteHttpsUrl } from '~/lib/format/http-url';
 import { withoutLinks } from '~/lib/format/link-shape';
 import { activityRecommendationKey } from '~/lib/village/live';
 import { fitsHouseholdAges, onlyDatedBefore } from './pick-fit';
@@ -167,13 +168,7 @@ export interface ActivityMap {
 }
 
 function httpsPage(raw: string | undefined): string {
-  const trimmed = raw?.trim() ?? '';
-  if (!/^https:\/\//i.test(trimmed)) return '';
-  try {
-    return new URL(trimmed).protocol === 'https:' ? trimmed : '';
-  } catch {
-    return '';
-  }
+  return absoluteHttpsUrl(raw) ?? '';
 }
 
 function pagesFor(picks: readonly ActivityPick[]): string[] | undefined {
@@ -375,15 +370,15 @@ export function renderActivityMapBody(map: Pick<ActivityMap, 'groups'>): string 
     for (let i = 0; i < group.lines.length; i += 1) {
       index += 1;
       parts.push(`${index}. ${group.lines[i]}`);
-      const page = group.pages?.[i];
-      if (page && /^https:\/\//i.test(page)) parts.push(`[page]${page}`);
+      const page = absoluteHttpsUrl(group.pages?.[i]);
+      if (page) parts.push(`[page]${page}`);
     }
   }
   return parts.join('\n');
 }
 
 const MARKER = /^\[([a-z_]+)\]$/u;
-const PAGE_MARKER = /^\[page\](https:\/\/\S+)$/u;
+const PAGE_MARKER = /^\[page\](\S+)$/u;
 
 /** Groups off a stored map body. A body with no markers is one unnamed group. */
 export function groupsFromFindBody(findBody: string): ActivityMapGroup[] {
@@ -391,10 +386,11 @@ export function groupsFromFindBody(findBody: string): ActivityMapGroup[] {
   let current: ActivityMapGroup | null = null;
   for (const raw of findBody.split('\n')) {
     const line = raw.trim();
-    const page = PAGE_MARKER.exec(line);
-    if (page?.[1] && current && current.lines.length > 0) {
+    const marked = PAGE_MARKER.exec(line);
+    const page = marked?.[1] ? absoluteHttpsUrl(marked[1]) : null;
+    if (page && current && current.lines.length > 0) {
       current.pages = current.pages ?? current.lines.map(() => '');
-      current.pages[current.lines.length - 1] = page[1];
+      current.pages[current.lines.length - 1] = page;
       continue;
     }
     const marker = MARKER.exec(line);
