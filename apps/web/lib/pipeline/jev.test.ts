@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { evaluateJevChoice, meetsJevConfidence } from './jev';
 import {
-  type NonGoogleClearance,
+  GOOGLE_CONTENT_PROVIDERS,
+  type ProviderClearance,
   ProviderClearanceError,
-  clearForNonAnthropic,
+  clearForProvider,
 } from './provider-clearance';
 
 const JEV_BODY = {
@@ -42,8 +43,12 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-async function parentTextClearance(): Promise<NonGoogleClearance> {
-  const decision = await clearForNonAnthropic({ kind: 'parent_text' }, 'jev test');
+async function parentTextClearance(): Promise<ProviderClearance> {
+  const decision = await clearForProvider(
+    { kind: 'parent_text' },
+    GOOGLE_CONTENT_PROVIDERS.jev,
+    'jev test',
+  );
   if (!('cleared' in decision)) throw new Error('expected a clearance for parent text');
   return decision.cleared;
 }
@@ -66,7 +71,10 @@ describe('evaluateJevChoice', () => {
     const injected = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
       Response.json(JEV_BODY),
     );
-    const forged = { basis: 'parent_text' } as unknown as NonGoogleClearance;
+    const forged = {
+      basis: 'parent_text',
+      provider: 'jev',
+    } as unknown as ProviderClearance;
 
     await expect(
       evaluateJevChoice(ARGS, forged, { apiKey: 'test-key-no-network', fetch: injected }),
@@ -86,7 +94,27 @@ describe('evaluateJevChoice', () => {
     });
     expect(injected).toHaveBeenCalledTimes(1);
     expect(injected.mock.calls[0]?.[0]).toBe('https://ai-gateway.vercel.sh/v1/evaluate');
+    const body = JSON.parse(String(injected.mock.calls[0]?.[1]?.body)) as Record<string, unknown>;
+    expect(body).not.toHaveProperty('providerOptions');
+    expect(body).not.toHaveProperty('training');
+    expect(JSON.stringify(body)).not.toMatch(/retention|training/i);
     expect(globalHosts).toEqual([]);
+  });
+
+  it('refuses a clearance minted for another provider before any request leaves', async () => {
+    const injected = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
+      Response.json(JEV_BODY),
+    );
+    const decision = await clearForProvider(
+      { kind: 'parent_text' },
+      GOOGLE_CONTENT_PROVIDERS.gemini,
+      'jev test',
+    );
+    if (!('cleared' in decision)) throw new Error('expected a clearance');
+    await expect(
+      evaluateJevChoice(ARGS, decision.cleared, { apiKey: 'test-key-no-network', fetch: injected }),
+    ).rejects.toThrow(ProviderClearanceError);
+    expect(injected).not.toHaveBeenCalled();
   });
 });
 

@@ -6,10 +6,10 @@ import {
   uploadLinqAttachment,
 } from '~/lib/channel/outbound-transport';
 import { hasLinkShape } from '~/lib/format/link-shape';
-import { clearForNonAnthropic } from '~/lib/pipeline/provider-clearance';
+import { clearForProvider } from '~/lib/pipeline/provider-clearance';
 import { linqVoiceMemosEnabled } from './config';
 import type { LinqIMessageCapability } from './transport';
-import { VoiceSpeechError, synthesizeHaleVoice } from './voice-speech';
+import { VOICE_GATEWAY_PROVIDER, VoiceSpeechError, synthesizeHaleVoice } from './voice-speech';
 
 /**
  * VIL-476 / VIL-495 · The Design-locked gate for sending a written reply as a native
@@ -115,16 +115,17 @@ export async function sendReplyAsVoiceMemo(
 }
 
 /**
- * The production TTS and hosting for one family's reply. The reply is family state, so
- * a family that has or had a Google connection is refused the Gateway (VIL-556) and its
- * reply goes as text (`tts_failed`, code `not_cleared:<refusal>`). The audio is
- * pre-uploaded to Linq, so Hale hosts nothing public.
+ * The production TTS and hosting for one family's reply. The reply is family state.
+ * OpenAI speech is not on the VIL-556 allowlist, so a family that has or had a Google
+ * connection is refused and the reply goes as text (`tts_failed`, code
+ * `not_cleared:<refusal>`). The audio is pre-uploaded to Linq, so Hale hosts nothing public.
  */
 export function productionVoiceReplyDeps(database: Database, familyId: string): VoiceReplyDeps {
   return {
     tts: async (text) => {
-      const decision = await clearForNonAnthropic(
+      const decision = await clearForProvider(
         { kind: 'family_state', database, familyId },
+        VOICE_GATEWAY_PROVIDER,
         'voice_memo_tts',
       );
       if ('refused' in decision) throw new VoiceSpeechError(`not_cleared:${decision.refused}`);
