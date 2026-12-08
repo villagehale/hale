@@ -1,0 +1,34 @@
+{
+  "response": {
+    "id": "msg_gem_KvwXa5roCIWr5NoPtcjRmQc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Got it. Just a heads-up that your calendar isn't connected, so I can't write that to your week.",
+        "citations": null
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 435,
+      "cache_read_input_tokens": 17665,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2816
+}

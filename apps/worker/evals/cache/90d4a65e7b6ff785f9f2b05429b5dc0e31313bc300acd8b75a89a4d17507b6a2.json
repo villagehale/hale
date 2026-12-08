@@ -1,6 +1,6 @@
 {
   "response": {
-    "id": "msg_gem_WK4Wa7fZH-rj5NoPqLOhEA",
+    "id": "msg_gem_VfMXa9q_O_3hytMPg42A6Qo",
     "type": "message",
     "role": "assistant",
     "model": "gemini-4-hydrogen",
@@ -11,7 +11,7 @@
         "type": "text",
         "text": "{\"lane\": \"in_domain\", \"category\": \"none\", \"reason\": \"asking about today's schedule or tasks\", \"language\": \"en\", \"language_request\": null}",
         "citations": null,
-        "_gemini_signature": "EvkCCvYCAVjVB3tSP7zOLWei/1igSytZxtHWxscT2zuXTQjhTfXIXTFt18ZLx/2fRuzJ6sgSnPWkXgwQJha+CePYQmpCcZ1XQ8mSkPBbHshcUxHG4ifbkZenGbmApVO4fjjCmyhA+WvjosgY+2P7MRwFtarCLUGMkEhArCrZ6rtH0mwJOIN813f+7nJISILX315O7aSCX3Zzq0M6ZCnYq3o80nTwyV936jW7ataafugE+M9tMk9KBd+PcTjffqJsOVSXZSXhAvzAIXvFYXumkpCyW0y2wg0Zp/Y6Rx8Ewyi2GzaMQahreZtG4UWS7Q2nhFwybvJpCfq5RP43N7/7+q4YdHgD/dLxANPFo8bvhlpM6rdGlvx0qTj+HPwQ8bppCr85Fr4eHrtWfjnK+sr1zG1lF69DmSE32FAcR9BseIRYyqT/yTOmxaaEYFpBlR9nCi90oGj9N3nhy/pAY+D+5crdhqy0wgnqYQcscRGUonYxdbH8uR7Dedu8dzs="
+        "_gemini_signature": "EvgCCvUCAVjVB3swgmvw6Gc4ieBjLLqq+49EE3fk+a7UFzUXUxk1CqMvwYk4GNC5CzAZTRYfNHqkhXSyyhEEgrTkVweoe8XneOw1Xd2HBOilHSn4oQGwzSdeu6yTVuZIxe16MUsqT5I6JNFaxplIq7lVnIWBwYtGCF+nQJwewEDShc7Plc+4Bk7IeyA+Kej7cD2Z0BG//MYPDECjMy8Ujn27xsMf/C6s8N9/a5covhUqmOav9NInNzmZfH8wanztZI6eavR2nxWVxGBRrC+04IMvPkQZHeuANSQtwzMLIvnJs9e1twTNScPPrssWo7EH9aiYwFSvvEjsfmirUcRWVA+1B0Oh/trZ3woYaRz3BS0ZHxZ/41m4EA0HP0g7Mosnzw2auBnpUr3Vvur1noKee4nerjtQbBTLajeZFdJihylE5YM4xPyvqQnyAZZ/GMPpsgfJTBdPQ+VRT0j3fNpT56qe3Kn+BqHPFN7fDovrlPPMSh6YOWeu6HWvNw=="
       }
     ],
     "usage": {
@@ -25,5 +25,5 @@
       }
     }
   },
-  "elapsedMs": 3496
+  "elapsedMs": 1476
 }

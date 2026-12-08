@@ -1,6 +1,6 @@
 {
   "response": {
-    "id": "msg_gem_M64Wa_CPAYGEytMPlNORuA4",
+    "id": "msg_gem_RfMXa5aiHfSr5NoPrJPTuQc",
     "type": "message",
     "role": "assistant",
     "model": "gemini-4-hydrogen",
@@ -11,13 +11,13 @@
         "type": "text",
         "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"asking about today's schedule or list\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
         "citations": null,
-        "_gemini_signature": "EoUDCoIDAVjVB3sikB99TTv2wdy+lyk+95Td8K0kg+rLwS3Fwei18XJ0X052PHh01wkElC5I0TR+t4q23+zzer/QW6J7PaJIiK0SFwpeWcIGkYVvxghRCCX2g3tt95OBbSDn3G5dBNVCJfkvBfGei2uoza372Zhc5X8ORqqqnGSWaEk34sDgvyc/HqbNKMm2fRMbeaT5JtbPxL0HfuL7MHTmASuXSwt+zHQIsX8nD775j6LWs/USD+mv0pxNTbTqbLMPLrExA35l3ir8p1ouDeC0UiHDC44bEf49y4lsGEqdZ46sHmVMPrNFHcTPKU6OeddARdmonYGi+vXYNLkTzAtCF8tcJ90+Qs/g0niPR2NXY+EoZLSI94y2sDhuPudh1AXMMOBuaT1fmrGlA7Mnwf33wb4uxbjVbyQ/7kpggVfBB4S4FOhPp/Ygi6OPKvlN5w4KbJldbUzgFkjFGCYeYQMEUdBmIBa/5epozi3DEt6TyP0GEJ2AwyDwvU06lJe15C87OLGYUGc="
+        "_gemini_signature": "Er0DCroDAVjVB3uOzEETs/rfrJ8/FXZScWYWCvqG1QB7e5UJj/wpptXZaBBwQ07WAyhR+2LE+vWhTVyOKWFASttDrhflExf/kCo6Jn4yeOmpFtlnHwXji7Pcb7Lpaq1kR8LdQwLLHgMkUD78eIzpcTLTkYqmQtLZfO/kaFuICqm/OOjvNs24DBcSRD+sq/ZV4GO+JyzEoFtB0c2NzftqLmo3FSb2jbQ2XTzX74V8mQTm4Nt3Y1PvoyueWKFBCkqpQgBCp2Bxvj3TIr5io2SYgINcOg4sVEwBqjoNg7JHEI5Mkdid1IS1Alus4GtQWFHgB17ZHCUcP/z4JQMQ4OC0OLYdts39DVnQqyJxZRjHItT5sNnfUuQRSPLqhwKyALlfjkuPCRuUpCn5PunleZFIMDIv5gD4G5MzOxd3DcBTDqLyb75ZYyhrxQUAVEU4hx6EJE78kfExaV3gfcmF+8rJOoRY1au4Luc+wnMQqE6tL0eGFnZAMv1sYhrREG+PsdmslNUIcLSqSPTviGqEM0pUmE5ILAPjm7w5xNDBALWeFvfUVDT9jgjkaD7ouu3vlaNVOqvbgFYCiSkEF6rSJIuz8g=="
       }
     ],
     "usage": {
-      "input_tokens": 2049,
-      "output_tokens": 125,
-      "cache_read_input_tokens": 2110,
+      "input_tokens": 4159,
+      "output_tokens": 145,
+      "cache_read_input_tokens": 0,
       "cache_creation_input_tokens": 0,
       "server_tool_use": {
         "web_search_requests": 0,
@@ -25,5 +25,5 @@
       }
     }
   },
-  "elapsedMs": 18560
+  "elapsedMs": 8599
 }

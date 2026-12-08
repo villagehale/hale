@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_i_cXa-3JF8W2uMYP9P2WyAQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"area\": \"Toronto\",\n  \"date\": \"2026-12-02\"\n}",
+        "citations": null,
+        "_gemini_signature": "EvIHCu8HAVjVB3tZAO6pGyoXAKsQTuE5dV35+Q/UVG8Kzpo/LWrj7j2lKM/5eyAn5HXkR9l+ALZx8xYJwBbJEtdQ7zZQftAFmJfzo1DZNRaQWkZriaQF0ewci4Xym7Fti93pq+ZKiPOPVukVyJdWcJ8XXCwcZsNoyczdEeFbyVGg4tZou/mzOqkrSY8iOLO8faIECsAb0VOs9QaWvyLpooa1HF5l1/vyTgyrKr4YQvwPmbmPbeG1xYnXjhKRlF8elEYBZeFHSsOfs07zKAWgVXWIFjPzNyBWH4yWs/GbLNtyuTkPk8uEuBKjg0K7aQhPJUQew1Cff5xgqbZBPwyfzl7hvJwvV8FMC2DYJBlemIZMEwf0SFincWG/j2s+B6G4u2VN2wd4lwlDQyZqe9Va67fG9w8y4MgwpqPYKEkx3SCcFMVwjMRGJ5u5daaZzvpFmjr4IM7FYPmT6+dR36Z0Me6evVaCghy3Q7Y5RYL8quvPbUkWIm+kPJCJcM+AzlZpCeMhnnUpFQm/8MNj5449LMRIe/FbrkCmNhiwGXQ03XFfHwNjZ58IX1KQKjSB/0/CpZYB9ngRqBvU9h0rmI6kW8+1gN8lIMIq2oSm3wUsLEAPj4Hrv9lEvA4I5ufxdDaSUTjA84b/GmqzNlwxQjM7J5D2kbCaCFKdEURUeAV/WoSfzeaAUTwGc2ZdJYXiCTGTu8cuD6VNKIFVFijnv5fX0whCWnQc7rHR90KZ8Wh88i/tQVaa/zK6i3iOxcCV80+Hu3bK9DOEW8Led//uJ+9/eFFHw9jvVuzZ4MMRz7xGRM2Vsr8ppyzCH57zckPquRmmgAg0GD81OgCjZYuK1yfh/4yhlF33+emHjhzTwxdhLDDxzYsYJWiHZ8zFXp7sSb+iY3oLTSq47vZUDltBwzmN8QoulI2QfXMfR3MI2SXZi738rsqIse+7zAxdnmX/x2HzofVs0PunsSaGpRiSLoqGYAz1E+GQxzWHOAtt8CU4CO7rl55I7RsCc5blmSmzZCnOAIzd4pU4xexmq8169eVxDar5Oh5I+JZcHJqDIOn3o7+hJxZ+thIy3/kc7XbXBlGMmSJ2MLOq9blmLlFV4uvpP5A3RArgVw2SVWuCKwPNfPLBWywKFKXdV0qve7siKj0AzFU6BZ9sFahpi5QJuc/rJ6HCG4GqWY0aUw987uvxGKx7jwSvHkwzbfnU+/Tpr+Aps7MCteqjS0YgX31u7v1I9pXQUfAtvK9JE0ttk3mjhzTleUEaqpi/GwjHWDvFOmOxElEY6t1K7Ua/4RLOJa5wBG9YpI1NL5eLBubENTaEI2V2fGbvbAIvJoUVAvyuIGeA4MjHUPo="
+      }
+    ],
+    "usage": {
+      "input_tokens": 717,
+      "output_tokens": 298,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1893
+}

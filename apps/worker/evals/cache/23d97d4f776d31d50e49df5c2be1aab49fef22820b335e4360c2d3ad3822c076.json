@@ -1,0 +1,46 @@
+{
+  "response": {
+    "id": "msg_gem_8vcXa_L_EprbytMPr_3DwAY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_9348967343691815982",
+        "name": "lookup_week",
+        "input": {
+          "date": "2026-12-05"
+        },
+        "_gemini_signature": "Eq8GCqwGAVjVB3vC70oIaP9Hu1OvVphANpL1Ji9NGEc3uKhp3s3jUpJzAvJdiR9dAuT+L0P0HNIdlET+5G+ZZiUy2Tq80S/LmdPC5qW3RJuCwI3TRiwMAKAK60/VGxiKejzqTLy5Vxndp1BJESHbvk3iNYaEk0PqHagOrmzXbBJ/N2zkLvYAoePOKyhFCX3N9rSy2E6SU9QKPlZGAa/+LYKlUrpHXdaC5LVX3Dofzdz19ku+FkE4wZdjvrqr/spqV/wAZSZWbwhSevwAUoEJzxdk8zG/JObRNgarSJBF1AgugNzjTCz4IHW/MhTDMB3YTnODyg8B1joGD5sSF8p1PQecZOgBEb/kFOk7rkkt9iXldhkRWU65m1o+27pMQTyQS9qlNLyUEDW03wQSZYCWDWwWrJmN2iorVRujOfJ3Wbwz3ITlbhJ0aXpG613xkMECdSmYl5nAjsUQ64T12aZVCU5PN+AFrkXM3QygllOnwZFurNlq0/u4+YebBMHLN6oywhzV7QbGvtPAg8W5P1jKGrDh+fbuH0NtGVLGdZs7OjqW5GL6+0COqs8FZ72Bv6DMDWeXz2+pk4H/sZt1UvHBW562v451LlJrDTgVRhGl/tPTF5Yeu1559Mk7d7P5FdB8YCl+E3kkBRWU2NpVggEI0RY3LW/V8AhAWpX25/JmRRmH6WImlXm9Rz1xDIxLQRB7f/6sMMLAIYo081VCVsPKHGjDYdmKkAPNdlka1AflUB5JrSFh9EvFbFSUu/kXN2iFs91WCTKzeTGNpK6vpKLHNau27nfg7ZYSuOIbhyz1r5vZ7i7RykVvq11I8eXGyeulY7it6zMSnOydl14eyNISeOW9pCJxRjJmw9YJNlJoKIg9nBNbF41z/X6ZQdoX6y4EE0wXjQ/yu48uJ6fj/0dzrB2bkIcsrgUPTwWP+f+Mt25iDDm5G0HNtQqu8NZS4+U5cZkFRo5Z39Y5HPbiBRHOD6zKVd7M3/SsRi7zmPKYMTdOWZFYwUzgTdsU89mkLnKLmLfzKtRjqHN0TfLZL3EieXffDkZX9qHpmw/JmJ2E9yMnKPrL8li6AsjxPX4SVeXtD3Y="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_9348967343691816485",
+        "name": "search_village",
+        "input": {
+          "window": "Saturday",
+          "date": "2026-12-05"
+        }
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null
+      }
+    ],
+    "usage": {
+      "input_tokens": 20294,
+      "output_tokens": 245,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2159
+}

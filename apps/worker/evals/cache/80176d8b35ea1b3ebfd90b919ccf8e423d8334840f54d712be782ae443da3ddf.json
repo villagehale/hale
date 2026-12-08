@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply accurately names the event and location, but states 'at 5pm' instead of the full '5 to 7pm' window specified in the tool results and rubric. Otherwise, it is direct, friendly, and properly grounded.",
+    "score": 4
+  }
+}

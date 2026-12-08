@@ -1,6 +1,6 @@
 {
   "response": {
-    "id": "msg_gem_QKwWa_-eNuDAxdIPlJeDuAM",
+    "id": "msg_gem_ufMXa4uxM_n8wbUPyIOimAE",
     "type": "message",
     "role": "assistant",
     "model": "gemini-4-hydrogen",
@@ -9,14 +9,14 @@
     "content": [
       {
         "type": "text",
-        "text": "{\"lane\": \"in_domain\", \"category\": \"none\", \"reason\": \"finding family activities for the weekend\", \"language\": \"en\", \"language_request\": null}",
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"asking for weekend family activities\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
         "citations": null,
-        "_gemini_signature": "EocFCoQFAVjVB3ssHebJIl81G3w23qXDxjzM41Q1nw4f2NzclNPi0dwuVWM9fLwEzLzx9KT7CnwxppiuBrWWy9xe4rjXABTpbovB54GO9QvFKFAE+4RpvuqjErgp3VIWZcwOj0nCb0f8SY8CgDZ8ngIECBaUiT9v7cp6LtiLRMqzW9KQ9pbMv9qjng6UTRnDNlYOm6j7kZOERFc00dbVNY/saR1IU1jU/UrJDP1qqkcU5hy4bOjArAq+4tJIx5RgIku7vkDDW8YiZTaPlm+Zo/WDuW3lCAerCEiyuDAGLsdtvIBIWi1nG/+V7RmB0eA2LhfmABPD98HI/8Q1xwiVhVnSaL0TWUMguuyqXOvEO4fR28OQqtaoKbagjHHl6yv86NAf8Oo6pov9It25RUFFkqxYTjmVk7ur3skQm90qkDfEWE2IyPdVosRxzQXT/aOv3ZNjVpiOdI/eQ/ovNjzBqrYQ+azkLJ7qamH+tEMMIlYKVuqGfTCGmue1HSFKvCu3vgxZfLjdU8Nw9yh7rajL6nylHanxWEAR1E/MjNH8/OJVPbRy0Nge2FkJlL74klj/xl/LyNAZ/Ky6qKrLtrhCfRoffiUs0Jmy4f4C1/QwL8ute/wrVXcGp34JKyRahcRMwF4ahY8copYxYOE8jKR/6lWeR9p/KdcPBUX6avY5DrBZhbxfJiU5pvQ02+UTS/A7wmIIOZ41DTOxRK6bj7YBSq0TRvIgcwNfGv7Ufs9xin2LA+L14LXNAl8uMQ0+7PO+KgKCqZ0L2oUrKnDKE6gDyUxSEQEn8hosFBHm0rDhw8v2YvzSE/io143phL4ltM3LLM5PAnfxKewsDZHhwnx/DoBLwdg0VabIr98="
+        "_gemini_signature": "Eu0GCuoGAVjVB3sNurAJ+MPmHMZnW728m9eSdqx7Ob0tGXDJydEK3xaLo4fkprv60J2gI/rqZ/wSoy8XMn7g2VTvtHmnDv50xBRGwH0BzWrn7Tuq3+9p4G6zdX9rzbUKRhQKdJalils0d7Sanx8UDEowzRhqVBNdcSjQbT6Yx6jGdSa8zeY96/gbl56WuAUwRNoJIi0O6w7+i1oHxnAb8TiD2vYA7hP6QBVu47XcmbD0jjeaDtk+jEBk04AMqZxUwPgcaDK/jdSVRbzv3hLcTJ94M4imzJ15Dodcq/5J9mEdt8+xDAZKAmA8Qdq2s5Dshv1PtVF9TAtDSjcDhyuT1LXK5BMJm7S3IBKZrNeumXpTW2O1wAlN/xQ9owGK0+jfWaYcFBHJG5EdJ8pOxstCWsA6pEdI+pnwAdBf345tPmUahTUEzIN6dy9uYnlBVoXmggual5QwM/kAvcaA7R0gTm1awRYvHbD/9PcNxlxfcU0QWIy/RJFcDA80hZQc8VoeQBaMCKd8OXRhY3b/3vkoT6L/+3OKBy7Gsqh8bfsvFjgXv8zVhGXw+EhcH/hIDMSmJidvHVmFTC/4GHNOHjODnE32PjkD5RqhARZMp+fNF0cwBKolHuLr7P41EeFP4yCvewvhBskAGkm4MAxBrJKszF74/zCf5ulDHw57lNFzU8a2ZKZ4Mh0YNkTF9wCvkGCcK0uUCuDfysyw0WMYrJBuUz5cvNB5M4MUxcfRPcFlxtmayQ+TjPaOs9t03cv6UJBLGD8iLceg/HMuHC9pGQ3Vm2tYakq/dXvykoLBEFLHV18aBCCbzFGp0tyfKVY0y2B26Zmv7lvNaosXyHXoKgJStsX6CBUWZg4UUsrLjsZke1BNWuRfdMSpalFwiNYJvwNgtwhxUvZI1Xy4fV9YDksZbZ3X3WXTW6Kn66SG+cW+oCB60CxnINi1yjfquAOIZ2fcT3be0fDZFQlAN/6HmhQRPk0cbH+FqXks3OVz/xb0WwctsEBvMRiW1aJu5fJ491LhFK0ICFLZ9JV+rLe4N9mKBZPQ6ABgrROAVm6/ostW47OTDwIa7caipaNlESFJ5MgQIJwdB/sgBZM5PQOw/4yLCJk/yo3hNPt9TvDiZBJg8mTgud4x9aTMNFqUtxskEuEYQrtGwiTzMlQif3bVxJjiqQ=="
       }
     ],
     "usage": {
       "input_tokens": 4162,
-      "output_tokens": 170,
+      "output_tokens": 242,
       "cache_read_input_tokens": 0,
       "cache_creation_input_tokens": 0,
       "server_tool_use": {
@@ -25,5 +25,5 @@
       }
     }
   },
-  "elapsedMs": 2936
+  "elapsedMs": 1986
 }

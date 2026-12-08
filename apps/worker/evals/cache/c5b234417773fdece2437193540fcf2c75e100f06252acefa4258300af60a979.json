@@ -1,6 +1,6 @@
 {
   "response": {
-    "id": "msg_gem_X6wWa_H4B5SO5NoP7eCNgAM",
+    "id": "msg_gem_9vMXa_uXPPPnytMPlKCX4Ag",
     "type": "message",
     "role": "assistant",
     "model": "gemini-4-hydrogen",
@@ -9,23 +9,20 @@
     "content": [
       {
         "type": "tool_use",
-        "id": "call_13840719306806993253",
+        "id": "call_12070294895960851601",
         "name": "lookup_week",
         "input": {
-          "dates": [
-            "2026-12-05",
-            "2026-12-06"
-          ]
+          "date": "2026-12-05"
         },
-        "_gemini_signature": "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"
+        "_gemini_signature": "EsgGCsUGAVjVB3vW4yo1TttXzCVjB7YLvCu61Whr0m7Zy8m84MWgD1lHilZsklUBVELMnDmv7DoHb8Y3Kpl71O3HX0Jbp6lJzz7u9rbWttZJ+Hab+9T6IzWEdg+EuZu4FGfuLg2GGQRsYk4om6psZnZbktYkbKQVN5NnoX8w/+6ii7ivf0Cua+t8bgvNwK9XJkpf0oL23w2bMip9nR8IlD0pL4Rc67LdQdzEoGvAqlPn/NLVNIgxm6PfPKroMM8N43MHcUoRxYo+um7kPOu9NiBapOBz1ZjZjObes5jDn2MRS7SKso8K+JfFqWHRZQUw2D4Gq0Kl7qJjqhueAt4bbPpn+BZXcPA7QQqTjJfwUs+WN9JLzUKvyrnWU6oodrLNQSDQTmIFl8+ytFfdOX5ekx1X6ZCLPzeIgpp4Wad2RwvheNqUBF52x5G9Ix2/xqGD0GUXW4kb4uE+RSB1Y397TH33W62/Ezur9N+E1hgldai7ko5MsUmsgRseHnWRc1ikgCUfzC1Ztt0hPL8mRdwfIpIFur8oindBRaKSq2S/hU1QjSVgiJ5jUINcOVcI1skBG+5jotnY8AGA9ZIOZ5EPHNQD0ylQqrTua6VVwv/1SUQR/r6Wx90VvGMt914J638/fJokHKoAWNBPEQ2pbxxO2gCLLc9TFO0Nfg96M9LOR+pLEFlZaGKD52vMXZdhCDzgAjr5RccDugC+bdvOS6P+vQ4T7b+ECKDr1DLjdZmpKww6U4ddWmd3C8tgAzku9229qdxLhXCfjq5yMt3zJUvh4/mI4508SU//9pPJlHoYrYwdjr2husjRu957MCwZPvF7kg/b97+Tae4a15p1iRE6u7CzzSMitDLf/6Dn7nRp6ed5HztjL9+PV+NFiUnsDTG5SnRDJlR4LtWhXs9h025E07rKs0GLjW7WGfOx1E2/ClnrgONruwtpWd1t8GP28JAPo46lc0LdpUZGdRIJFtXQu3x3+OP1B+hVG39uYju9YioRTUbo6igvGysqgVhXOJQikXC+D4L9xbnxwR6c8GzqkDzAFlEfQei1qQj84YiHBmVX4wlVtPwcWIXGR6B2CPZVtYfokm451uZM2ChG411fzy7oIliVjH8oo3bc"
       },
       {
         "type": "tool_use",
-        "id": "call_13840719306806993606",
+        "id": "call_12070294895960851692",
         "name": "search_village",
         "input": {
-          "window": "this weekend",
-          "date": "2026-12-05"
+          "date": "2026-12-05",
+          "window": "this weekend"
         }
       },
       {
@@ -36,7 +33,7 @@
     ],
     "usage": {
       "input_tokens": 2049,
-      "output_tokens": 464,
+      "output_tokens": 263,
       "cache_read_input_tokens": 16923,
       "cache_creation_input_tokens": 0,
       "server_tool_use": {
@@ -45,5 +42,5 @@
       }
     }
   },
-  "elapsedMs": 3001
+  "elapsedMs": 2317
 }

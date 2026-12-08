@@ -1,6 +1,6 @@
 {
   "response": {
-    "id": "msg_gem_JL8Wa-eDOJa5xdIP2t36kAw",
+    "id": "msg_gem_P_kXa-qKOciH1sgP37LGCQ",
     "type": "message",
     "role": "assistant",
     "model": "gemini-4-hydrogen",
@@ -9,14 +9,14 @@
     "content": [
       {
         "type": "text",
-        "text": "{\"lane\": \"in_domain\", \"category\": \"none\", \"reason\": \"bare follow-up likely confirming a payment or registration\", \"language\": \"en\", \"language_request\": null}",
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"short follow-up likely confirming payment for a family activity or registration\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
         "citations": null,
-        "_gemini_signature": "EpEECo4EAVjVB3vS9lo5x/A+lJYiJ1VheQ0YKvar5XbzM3F+X8U82qKVIwq/CEfojtKnWvbjZVSyMUAKbEwFM7h6XY5K755723vgCtDNSLQLxWu3noq98L81mdfJoC+lJwB0ALTSa9/EZBAU7Kn3wVE1RcU9x261x48fiSXkvQAWN+GZ8Ip+ft1kQntxgBo8aLOZMaoLA2LjKj/zZ2+9ymNpD+j4VIq6kQ3gGzgC5/8hHx1NS0B84acjIwfye7EuiuC1AuBbFhgJpfNOEM5kAObw/LhKN/nMmoTRJeKgrGY1pJmbuDiPb/AdeZQCB9Xc/LutAJESUkBc0w1uBviCQ0m4MqG+6jJNr0TIKiTykdNtUcOsH4SKFdBNvWEcP5bEqMWWFyMcK+eNX/6R5xiIUfObFMVOuqi9pn0JZMOoSxvC2JEQZtei8NRvYUFU/OeRUnu7CktPlfmNjrXz6b0nAZ0NYe2w07B1HqGMDHhI/naVK4BgfB7eyfJ947RqE604UFZA089E+8iZUqhlcNRRkCnm3VkcHP/hr3ucebPx+pn73cFuwgrhHODuM4/Szs3gOC7DDJ3g84sB8XBNeYJuVWLcBslkjBdzEJdHk3KI83j1nUbw9u6fke207pFkcb1C//NGIkh1YzHJFj3AEfvO0CpxHJwtxs5EL9KhZ6/DZelAAqU+RuLJ7ckefv6kih4J6sGPHg=="
+        "_gemini_signature": "Eq8GCqwGAVjVB3tdaZyD45hWGWfpQ2CUbrAQgD2jAhNDxlol/UdvBDHktS8YpkOzlUYOYLotrED1eCcYTrGjUfUpo6L1O5ZChIICXoTTst0WTO7RoBN2iZzlp+WKhG9rVjChSazyXYQGnALZmJ1oZaqA30W7eac4Vy/Cnt3O1YPvkGmwW3jaFH8nSoOgJ7l6NmYumzxuJqHZp14r+cHcS7W6VJ7nY3NTiBst9i0V/XU2SBKdEGAEA42PvFN4rZ+qV7Rgy7sWzvm7oUbUtLnZIZiKEiCXkU8wxlVPwfyzMwtHHYWCnfWjBHiVQ+4093HoKf1ZvH3SKR1pK7/L1NBksSQOvhpqDLhMh6J53hI00+dHl4PRVhglJ1+2EzCcB5Sp4/2IUgHEwKrYO+EPLY5VZhFdtUn8SLo9/BDW2uJ914oRzw1LcIUog5K9LU9B60ksUhKUn6rvVWJm7k26Cu/9bHUULl5V7IqXWY+61laVu/x7xYO4mAUIwr0JgYmf1uCnbXnxfznc0hH4zzIs1ckKakH9BihI2uhcFHLdUVZzTg9cERa+z0jbZ37vxT0NlSeTm6wCY5x/ySwkFlrTu5K3d8kRZ2Szbyzi0YtLDnnOYa1XFeF3a6xuYz8HXwKBbnYB5G25mkg+ffRMjICDCHBEHroOeFknVNBMEgr4TWhqidOQPBh1nm0r1xXTp571Kwq4kmsEfUkikYN7v2c4jOvcIvMG/FXYwK0oOcOGygBjptYKgkD11OmNx0LKzNPRaM67gDRQXLRt5h0ceOloUcrD0JuaIYAAGxL8Sdn+Y8OvRAXlh7mrxnb2n1mjq25saW3ufFRjWhmdZ9T6q+XeSJlLu1/6hX7udr2CWO4zhX2+hmMuuNcryEPDEn+PQ3afjmTzSYoZuwxXQhwRQAnL9lKBCcPeUmzxXIILB13/dZfm2tjIL4o4kuezxNK5YY/DasdMyBeRcqLy+w/4prkjZxZilMkfzvam8PCv63S9u1R+0TFEofxbGZydlC4z4dzDXDta4p4tSi1NNM+kh4olx3lDtC5Iua2yCRPB9Rl+D1NHi6iX2WHmEYkAJV3u4qjdUdStzH0="
       }
     ],
     "usage": {
       "input_tokens": 2049,
-      "output_tokens": 151,
+      "output_tokens": 241,
       "cache_read_input_tokens": 2105,
       "cache_creation_input_tokens": 0,
       "server_tool_use": {
@@ -25,5 +25,5 @@
       }
     }
   },
-  "elapsedMs": 1625
+  "elapsedMs": 1767
 }

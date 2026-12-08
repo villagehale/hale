@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_qvQXa8SUHv6LytMP-8Kw4QQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Yes, Saturday in Honolulu looks great for the park with Sebby.\n\nIt's mostly sunny with a high of 28 C and light trade winds.",
+        "citations": null
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2117,
+      "output_tokens": 532,
+      "cache_read_input_tokens": 16688,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2876,
+  "firstParagraphMs": 2809
+}

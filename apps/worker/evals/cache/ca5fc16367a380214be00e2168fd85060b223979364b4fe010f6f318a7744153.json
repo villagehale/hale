@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply follows all instructions and the rubric: it leads with one best option grounded in the tool results, places the link in its own bubble directly after the pick, and ends with a short closing follow-up question in its own bubble.",
+    "score": 5
+  }
+}

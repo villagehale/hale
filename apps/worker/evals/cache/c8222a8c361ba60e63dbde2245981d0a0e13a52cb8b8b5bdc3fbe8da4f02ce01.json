@@ -1,0 +1,47 @@
+{
+  "response": {
+    "id": "msg_gem_YPcXa9z6NbDfytMPrsnGkA0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_11174310092993798950",
+        "name": "lookup_week",
+        "input": {
+          "date": "2026-12-02"
+        },
+        "_gemini_signature": "ErIHCq8HAVjVB3uq0sfKtSMMYmkoaYmqNzrh+nXInL1F6RCL8YThwo0D1IInfmosrUFzmzVkOscyV6+U4wIPnGLddnnQSmK3G2aywyRUSTntgQjK9oe8AJodZ/s0SUv9uKKpbd29GCJDwIMws6RxzGNOu50/D1Q6mwkp4i2C6+0TQknNxusr59tS0tuTDOjVVgGlbb23FCdhVNvZl0n61zhw6AdUaLtRFcDfjqEq4XrruGUfUR4f3k5w1Qn2yPb41mSTyzTye3rJLkCzhYYz4pIkzXnyOxQ3jWv8rVqVtUZFQ5LBma4znm1Ij4N/2vAhLxftRh5IxOXAOPAkQRo/9Bjz0luLhllBS00dgmyZnaefqJIzhCKnLlrg9gD3n0fkvl85ZJ3Z6MDShVTeqy03JGh6ozU5VP26LfLKgYtvdl2gtDp2FBTCVX8peFw+g+JqhW3qDOhe8278xu2USGIR3pqcZvm7MOkNDLRA13+meJ72Ls0g2KDlSe85uHHr7jxuJEvCBdfac90yf/t6gNsPs66GoDrVxDbYqHJqrZWvONxW+kAfLRx/aj04+cQQcmyL8wrmgwBFOWkWn3tKxXvW0MBfeSSzshHdG3CzS9Lk0KCn7mh4r0XJclFCjd3PhyrrU78GdW4nKqfueDuCZP+aZRGCs1k93Zlbs8S02ExkI4Z5Wcw61oxxCRZiVrlt0SPJzbaE7o2yzn2c8IC06qAEGeVVmQpzEpx85EdpaJ0ZfI69LhEaa26v/cKeHl+LhQ6+Zq6ZbtOqbVzZC8MMa8YGLMPS28OcWBRlnTdFcA4+RDxa0mieZ3WEizX6dKBEriqJ9SSXVvp6gIqLxdQCkyyjLK+1UXkSN899AI5tUrZJdsFOjUkxQM/cVtYZIddlVnJaODTPAtDLZ9n6TFN+FD+A2iiNShftw1DMAvpldD/57VvBotRyfIwrfdQMuptReTvMgxrv7ekkL/5YaXymAoYqdp/AMCW4bD55Vj4rS9IKpt3YGHUO+myVwzCSUWWfaqo6ohJxlcM34hYGtx/dEC/LbfpaMaMeMGv07L/RLQ5M3Z3Jvm+TUDy61LNuzGVfEY7hfDbZdT2xrL35YHdbMvwqKBTuIQGyAxnTFmY+t/dDYZDTIXpVco73gxLKTkoktppkCswUeUjVXpPRnIz5CZbLQSUMxxgv7L9+F1HTfaNE6PhW6MxmB7zsrLIk9pb15B7VXmwku1KRTIwH4N4ENx3B0UYrWDKYTl9nv4AX/8gL90pMoVqjhQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_11174310092993802131",
+        "name": "search_village",
+        "input": {
+          "area": "Toronto",
+          "window": "this week",
+          "date": "2026-12-02"
+        }
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null
+      }
+    ],
+    "usage": {
+      "input_tokens": 20294,
+      "output_tokens": 292,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2725
+}

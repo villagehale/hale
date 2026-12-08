@@ -1,6 +1,6 @@
 {
   "response": {
-    "id": "msg_gem_tbsWa5qVO7riytMPvbysyQo",
+    "id": "msg_gem_VPYXa_rgFK_hytMPwvO3iQM",
     "type": "message",
     "role": "assistant",
     "model": "gemini-4-hydrogen",
@@ -9,13 +9,13 @@
     "content": [
       {
         "type": "tool_use",
-        "id": "call_16494475293226031030",
+        "id": "call_2039594417768318094",
         "name": "lookup_conditions",
         "input": {
-          "what": "Georgetown library hours today",
-          "area": "Georgetown"
+          "area": "Georgetown",
+          "what": "Georgetown library opening hours today"
         },
-        "_gemini_signature": "EscJCsQJAVjVB3skkoQ2vDC2CATb8lOWzA2IVgXSq6dftfgYXVELUX+mj/uOLAFxWJYBXQpnkG+Nxg7SnOPjkae7sxjSzII3rGIAY4M14UOGAD/A07cY7uj4exXiT0S9XIhhPQ18NFsNFmIpzsFnph7z2G5CupTe/kQLWyUvKGQAtZBvTjgAeghKdIu3GwCkgg+qy1yT8tctS11fT/0/jjRGtiySv4fPmTLKiTM3GPaWC8WFgWBVHihCg2qPAzOhQFBvU64yOXF78h/NjaKRAUBgmpIpmSDJ4vsBwpGliCH4iW4wfXjYnz6ZhMyzfekffQVyYSuXZAF2CRya2Us5KJa+VMRFT6D0g55/RRyrRKT+O1GS98gfB71P4qxAVoqGGVPHjZ08pGHzqKCXgPuGwJd6KC2W5C0K2h4IG2WNrVa16NIZjv4UmWQLj0vbKP6JLYv75eKMC/yJfJrKNW5WhdLVzeSfM1hdUzXBJZcTPN/JNT1WYsKsDwrL6SkT16J5gt2E9qd6PRoHs6xKrmgqPXYtBCjaexSd6AhghpXaNQgHCx0ZrdSahLsQF5cWAlTa1I4xy/x0rctfArQIQy1XI+LP0hIaqCh4sChFJHIXlWDk+5xdu1P1h1XWaN26r20PC3b45DXr7hnTmfAhHaBgbTx5ofji9fP723RuJBI5V0JyHdcHHvGLXrUkBbu8KlJpxEH2Zc9K2rWgsuEVVSvmKETYLJ9prZmP6y0NQ9eaT/l6Dy1Rl7RwEjRqGzm6x3PzyvEIvBPrHw1LB6lx4+5txMzr9jQJL/HpFhK2z0hitBJOGqiOuyaj/+KfA6eWOClHLcduqOC51XbY6Q/4fMkZfeCa+kAeh0ug9ruopVHypCDkgTGRaZsDoI96cqdI9gflxK3/gC9EKNem3yCOx0/Y1rJdtRiZAuslGsIYGx4qGYdAzBhisitkmtfrk9orQCXjT9zAKf6YZj8Kuhj7FijaKxyN8QhWahpWUvcLGksIVgjc/YTyQ6HGPbqCvv2ogSMp3cwl8QuYCI+RPHj5xvDIl5YdGSKQPPvu67YAbUHEjiILK7dQZQjdVCo4albrMVheYE/HNgG6ZlHkdSV9QlqYGhHgmLOIbtzhEdgOyxN5kqL75tNEbS2PsiBBJ56FcpRbW8a7k+Bwx3IwwVRUWMLHsNdFz8Ev2jwhqzHLMz3pp0VJ5oaZCu/8bc0BvepEW0XGl0CgIQ36DOb6P1v0ISFYq/slota8NZozvV5Er7dvgiMbvRZ7GxJuS3eEJA3g0LgXycEwLOl6enjOslSIai6rcXyzXhbgGM8Pk13jNrD9WXMbKhmJuFc/cF7A4q6kxyVrSEP8YLIuVEJhwGs2D9EiXay9ViVqhTo/zVh1Qo9zMPMIqP8XoDy9LeDvgBXzeRZdz8XrT+C04Lj2W3F0tWheaBfhV80dPmtBsI3tAzrheqU3RRK3HOW9NzWb2UF+r2HAVKaKqkZ8sML8ux5Zx3o07f57ZOXdmtSY8qRakNgExLd7Dvhfwi35Jyiy3fpoDMsAUZmy+8DgUtYmiFupN31vtc/+oQOXGVbVOam+Fpfzbqggo5Y9qWRdieDlIC4JBVIbPRBTB5qwuPaVLDwAkjz3zIfKgwmgIoX0giY="
+        "_gemini_signature": "Ep8JCpwJAVjVB3sAX0/AvF7tHm3XXOA1L9RXh+JgOMWMJQfSZoa0zG8JOQVf2TB4CGdkdjqlC79cjppv0T71uJrv16VcTuy2+XIBZCyixCQe05M9Aoz6be/37ckgDBHEivlf0jJB0UoHFe1Onb6schEKDxHVqCI78R/FHn8qbjL3kwkJcz37jUphNixx9FieHTeppIZ0Fhz+RVto9wxIkAhPq4B9cro5/HFcOS61MjRsUVA5T/CKjXVDkkaExmxOCbmB2pltRkzegvvukt34yoIckK8qkSwckF/6tYKYj5ou+o+rrkYjr3akDdxxWi+ecLAVoHo7wgGWn6dGy2G+GPj7/OyMrXLjPs2tUnM2/jDpmVp5E55xabKMxLLKgjPsgQ0rsZbSgd+JnWBwfNWUbE7LWsYJOWKZXZ0U7Ufc/oRpwAmo2O2PaY62TufEgdSrAEwP1YQVz0v8oJR/a/PDPUUOnjY84t4wMxPAyxR5chaawmcPWTofcDlFtUZBUpOzHo0zDwvdZuWPFDCxz9Z4oqBmwrmp0I1nGC14Pup6hW26NldKgtTqrX6KHKWBNwwPNNuNHsNGRZNtPjinx9s2bAVFMXL+5I5s02mrDHEAOYvNyV01IVlV+rMivJoSZD+8gpuZ8qUigJbLEnizNPjFC0OkT5cRB3jhDDVwN2y5DaaHM61Uuv3Re0w1nS9Sm3SGZ+XCbl1PXpc1cZJAVHVPhVkS9uAiyhu4gv5/7/oRspsY8nu1rEB9VqiDsBkh3wJWMuJu/REhhBcUHhpBnyfmJpib9dTUfLSsfW6Wz3XwfOf+q6HgiAek85mQzYxg0QYl3CCo4JxLD1yd8F7ZOFwX1mCibHe2OGOsS5r7+mlbyWOGaxPh7iPVKyAbLioKomI4lkp8ZVriBbdnnB5C50Kwvz5d1q8vPuR6qOcLDgEW5lWgAPjAjxYN6+LU9qUa73cG9AI0f3mSY3Sk4gciz3HqijdR7vyzbBRheIfNVWx0YUnGg25e3Dyk+NQgTVi8Vu1WcjXcUPb56FIT9D+nMXO8dBSewo+1Ql+4xmeQ8vDNk/tQZaWTk/glT/ejip2mkUyF9nv3Q9vb3lEOHBU+EQlEbD2/bQ/GYfhgTIc1OLrSoUVtmc1ITdwmwS4jeTMrrRuPki9OAaKWTPIfIm/BxDt+mNTiuaz2c1BpWq7ajzWNX43mHDxqYWbolrnaY5XUD9QE7quk0DbKSABKma+I8/RjS7gnM4wor1LYl5kMmjBwkcES45eNk2c8FwIlbTmXqEI92ZyzQBDObd7nz8wtwlBKr1Cg4lxjt1r+5kSEk8D+lUt/GZIfy/LycTZ0tmRiNS8fqFbSQ5XMlS5QIcmDYXXl3TyckUCVhtV39kv3UZ7z2T3OzIoGGbUMjd6NcR8tPkkxNKMJArLyC9vJayXIWvt1H8Ao1gdga0QYtW0kmyzwG156+zqUQhSGZPq5ibzpyXLcpHwg3JjXLGGw7dtX4i/6RwN7pKn+P0+08IS2pFH1XJqtgziuh3g/ug9zYoAttMcDeKjzhwKTQEJgdClPBvIg84kJJakiVB1gantwicB2MRbp8w=="
       },
       {
         "type": "text",
@@ -24,9 +24,9 @@
       }
     ],
     "usage": {
-      "input_tokens": 2049,
-      "output_tokens": 282,
-      "cache_read_input_tokens": 16359,
+      "input_tokens": 10216,
+      "output_tokens": 262,
+      "cache_read_input_tokens": 8192,
       "cache_creation_input_tokens": 0,
       "server_tool_use": {
         "web_search_requests": 0,
@@ -34,5 +34,5 @@
       }
     }
   },
-  "elapsedMs": 4609
+  "elapsedMs": 1844
 }

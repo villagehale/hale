@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_vvcXa57YKq2pytMPg_aMmAY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"window\": \"this week\",\n  \"area\": \"Toronto\",\n  \"date\": \"2026-12-02\"\n}",
+        "citations": null,
+        "_gemini_signature": "EtIHCs8HAVjVB3vbwi6FO2QgvfFGKPzT7LGAV+CX/Re5j69JnFthkw7uAPPk4K7dthP/pfbl/q8yNSMQz3Og1WogUzn2NVaMYPp6tZXHjh/I/43MFzkiInQIqZgQMRmjvT8g6i7V4pW0631c6HIvIwCh603WSeu3RwaQrwJQSxpSCPy7Hbed/bg4/zM0Hz3CHIjhR/IkqWHVAFTioio9us2qPCUsJGA5QicgIE97GOs+xZvuQZ51LP3JwvAroRSWHpuOa0m2TCooIuSryePYRnTI1OsgQN5deJNN1jnc6gBauO7KP6/23ZBRDUJE0RYPSei20eQFKucFOuDREA+xghaYqp1VV7FOPllmwX0DYB+3K1m4TzCW6hsjeHglVPHVu3pHRGBJLfRy00MvKitm5vbdbmMDISg7QC4J7OD8UEvpBJfYWrWdfu6sGWX3PV7+vcuS4Aw0XXd0LbUW4XHKc+RVLTWUecZ5uQ3hNp7LbLVtTjOMT6HxWcTKiV/UhOtLFWEVnNzF+2ssB3/C9T05niQb/qQHg++RmOQa4fHncY9HrJlpURsWd2EPusznCLw7ft0BItQmqv+dNFJuDyKkhOQ00lwduXIboFFXNl3KZx9tI22kBMXKhcGK38ezERt6ZaaxQc0nTQfb2NRbbqCkiR2r7LCsBg7D7UVKLHUjeu4imqZPeUSgQZ39c+fZLezzh+0uo2TOTIgngmwcK50XuF5n05th2nd9aLDqgQncZRWhxJPOgF09pOmv9Eu4M/Vg/BQVmbAf1X5gHN5LIxXNjXUn/w90bCLL/SttFzK07qBU0YiPzDO4o/8esrHvgVcgUxckndzZVHek1GF4ZW9qGRkBRB8UidktG92HA64tMtuGjAGXUBQYziUxQY+hutqz0whfmPGz7d3F2ndBeOviAhmj/z/IRulq97mx9zduWg0QuVYKFXo7OLg/pjNSg0caw5WGvBBBfAUwjNb/d70nmkgftVPS/StxQNs+4Nx+Dw+uu4ltnd2R7TIQ+3maL7BMbSxFctCWXpB0BBVYF0aHL/2/tl1RAmTSYcfm1GhkwlTOsnBW7JohJbs1gelAlPqT2eOtmlxoIkQYPLpAhukMQHBXMRRb27kDaWvvC+NtNjbo38OQhT175YqLqVD5sH5v4qto7ZJcCeiAdvKMrpxNeWR7k2FpgFy/O97+3Yw09nBi6NSwZ86qEYjuCWlJF9sqfaSV3b1ufhovzvFdXg7KLJPX+p2OMIrihCu2p3G290VYGVhl9yY8a+dyoaJMhIJr0b7Fp71hzjspBsTtQ7Jw1xRQ7YRr"
+      }
+    ],
+    "usage": {
+      "input_tokens": 717,
+      "output_tokens": 322,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2410
+}

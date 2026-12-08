@@ -1,6 +1,6 @@
 {
   "response": {
-    "id": "msg_gem_9bYWa8WZOoGqytMPzP3euQo",
+    "id": "msg_gem_kvUXa8aqJeWKytMPr4GKoQU",
     "type": "message",
     "role": "assistant",
     "model": "gemini-4-hydrogen",
@@ -9,15 +9,15 @@
     "content": [
       {
         "type": "text",
-        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"Parent is asking to find local swim classes and check availability for their toddler.\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"finding local swim classes and checking availability for a toddler\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
         "citations": null,
-        "_gemini_signature": "Eo8FCowFAVjVB3uT65c4wFYGoa5fjGdlv0vTKuLXOqnh7BOenIySSVm10n/2YlnEbS2QUbsl2grbWCBp0k9CNavy9geiojTG8+sNrtcUb/UZQzlq7Ahzg8NgId9LBw3DYgNtnG9X1byh+hvpOyXc9N9m8d9erhqIS4U64u8oerXNWGq+raM0nbUnICwyrLPX9+m2wX6Qs5aPbK3d+Z6rtoGJBnCCFJIEgzq3mYgyz4GJY1/fj2SvBvrGP+ygX0XpDyLqz7ffa7a0CF0+l/hAvsw1fuWbXKOLNt1xYGT/Ox1BEy9+lkuownRMhcfbNc8K63cb4rlu0OYg2ZxH1Dcgl2fjDCZGIR9q/N4s4tns+UNDMs68oWXrxHgBCPP1qEGlEXbFhyav6RxXMZ1sOKd7krtpy3Bw3+AB1j9QU3IpT1Y3TNxOvNgDrK7iRnuMv40l5tUtWcbjkw30lrVjhZWXK6TdRBY+M6VtTPJNBRV0gv3fGDDY3M1Goxczj69f9l4GlQz7fufrL1UMAjPmrnN5CrEpaPRGweblNq/QqV/6wmVy6HVnt0MHcucDu0rBVN9A0gyabs1DokcPhgkK5F+EXLf/G8AI62AR6IPgNF9IwRzKJttDvyINLslrq8GA4N3Xuaf7/5VuSoIbKfLbAxJMc5RAO7Vm6PxYaA/sJvu4SZwTuDEIwdOUN/FyTrlkUoRu3l4QY+e+pZttWRDvczVssHRfu1ryichpHnzr3q9YJqAY5+lRnjztGielGhJpKptPKyuXodYZfQTvBZh3RenlWnmoB/OQ2h0WEmQLe9ZNUnJhCj2tarw3OGqt6VYaI/n9+4SufRYLv7yWO31+XgZyztBBMTxI322tRtyCV6uLuuf2XA=="
+        "_gemini_signature": "EukECuYEAVjVB3tFW4IwiEl0Ur5pYGpnoT5CTI8tXkMugEsCGyh8/SSUu4xaWb4t+chCEaVCqKMIYqkBuUNBrb0Dtpm5ZKExFBh/1KzLR3wR3/O366kUN5Sim7CF+dis+Z64WsYZ4BNLOSl69zBa9/BNWXwPymASI6mh0D6mEBVvAWu1bstcIrHQfZu43QaiMFwxNEWIiu+t0u+LI8ENYowcKmZLOE7Nc4hVYEPaqYbPlIk6/JZPiv78QmADLwLkDKviCPodm/ogm0cSO2LamQBDhe4FX3nonFdWuiGsiXT0FYzrWJrWFxlw7y6moT0Hny5hF4Kvs7g8MdDdKrBPzwXvGBdDMe7qaVg7PmzuLnf5gApiQD7gabqqbkM0RO/uO2MmOZaxSnOavqjnPozwecalxBirWVIaCXw1LKvkS7Di/TA0wpD7R4txs6JZF6zKVTPXtN6fQvEMpp1kS8wNaphzNa8LzXRryJ55uTiYTSCKReS3eour7lfhEGJwShVPheTN5G5U/U1s4PRAXzibvbt8kKwPHEu7rHi9ibU1kbPI6zCO75AI9E8aplJtPjNCfCB0xr8Tx3ZAKpaVOrpDTk9Ajbcx0sXRSr9CZOFKryz7PSJ+1zLtx7/Zk0GEiX83AVowv6gAt7hCA1Z3uGFWdn1Uc1sDZVOpgr5bNqONarn7fw3nmZiJwCIEnEftUOb/oeloJKMZakpWlq6g8PAIgCcVkibt28FJ5eQ5FijaDFO8ougz5hvQYrNkx1qdYL8aBo50b+yD/durW1uXsm/FLf9Vkr97j4RR2w1I9M6bgL0D8XZ1pWgDT8Zt4zc="
       }
     ],
     "usage": {
-      "input_tokens": 4170,
-      "output_tokens": 195,
-      "cache_read_input_tokens": 0,
+      "input_tokens": 2049,
+      "output_tokens": 175,
+      "cache_read_input_tokens": 2121,
       "cache_creation_input_tokens": 0,
       "server_tool_use": {
         "web_search_requests": 0,
@@ -25,5 +25,5 @@
       }
     }
   },
-  "elapsedMs": 4748
+  "elapsedMs": 2112
 }

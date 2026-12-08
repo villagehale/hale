@@ -1,6 +1,6 @@
 {
   "response": {
-    "id": "msg_gem_R64Wa47bBa-OytMPitzo2AI",
+    "id": "msg_gem_sfsXa4jGMoa2xdIPvImL0QM",
     "type": "message",
     "role": "assistant",
     "model": "gemini-4-hydrogen",
@@ -9,12 +9,12 @@
     "content": [
       {
         "type": "tool_use",
-        "id": "call_2764399547941980100",
+        "id": "call_1246813165808871409",
         "name": "lookup_week",
         "input": {
           "date": "2026-12-02"
         },
-        "_gemini_signature": "EtADCs0DAVjVB3uO+klYl5nO4pA+f9wEyaW6R/qQ4gVOBPTAPuder+2ki19zekozwu3buztbWtmXmpflSoot3Pl5tSwckfO5Sx0dp8GAJRWoJWegg8Rx782WhGQWwxrv2y832ze7CGyqXpXS6aCERB7UKDp0AYjW5z/FXBFri7GjaInxNHzy7wB2bwtUvbiM5QP2o4di1YPSCKMIM4zICaN8q72wJrFBudvhxzSv8NMcwZZK98wMksdf0FtiBcqg7sJtqnlLcBdq9tY2sJUKKqvVSRwMFPRLPOH8XMPNE7ouBZknJ45uE0BmEz1et7YiWNMA1s1si5h7YyUCQ0rAv539NQk5WcAycBZdXnbOjw0eFsc4YAxGdlBPIt2CDrMQfC5EkhhTf4ukned9/lppXmhPz6cCaOUuT1LgDWM5D4CAlv2itOE+9V8NOe/F0svyaNxz7TbYbyOQ2JMxn+Ji9NIPUnWgW+TS0rRRkCD7DZi0phLBceLRDDZo5XAf1t2bk/WpgHPYEYIdMTB/+NSiB5NoZhUorlmYjI4VJJ1e5/AqBTlJ7TDqG7/3Zq3C0G1rrTpnlq6JSy2Yy1wIp0M2Nca7utEBCvONJr5ebYGkjosO40A="
+        "_gemini_signature": "EooDCocDAVjVB3uJsa7pcFIBecjSxKUW1KgD/ZNz1Mv2EzIjP74AsUa1CKZrx981+JKYMya7tK4xLX2Crj9gKj8Lq3MzPLTqzcohS5MUx7B46YrZU+MKlipWm2HYO1nLxOoFnt4inN9JtJKwDb0yTfUtyz0YwCO1Ba+mK9oRjlhLtUcVprZKcE5KtbI/NFx0LoecPJDLZdHYtgCMx/E8A5iDsOSSI7i3ZTjq1DkcGdby7Jt1ZIy/gTIqd5jRgcg//wCgCtFwl1/bz8mp92NjuA/F/XEipwLZITEQ2Th2Y/Z+d9cmmQIUNlpVXFrsEYuJPl5iuSuSm3S1BmfwqceEtCo8b/wV9WsbNz07fU7hwiQPScs8kmcGSnbyXhN3Q6zCgcSWfN8hzdvhYpSl5Urg/FfYj3bWzy7R46pVFs4WJoSJg4QPIL4C+JIpbic9b0wrRdzJaT1ERAbGXgGbn3r1iwjZLARt1dHNRabiEgkH1tn0wELJRGaUVS8e7/mWg/lf+KuO6TeLzCOaxmzEKQ=="
       },
       {
         "type": "text",
@@ -23,9 +23,9 @@
       }
     ],
     "usage": {
-      "input_tokens": 2049,
-      "output_tokens": 119,
-      "cache_read_input_tokens": 16352,
+      "input_tokens": 18401,
+      "output_tokens": 97,
+      "cache_read_input_tokens": 0,
       "cache_creation_input_tokens": 0,
       "server_tool_use": {
         "web_search_requests": 0,
@@ -33,5 +33,5 @@
       }
     }
   },
-  "elapsedMs": 10184
+  "elapsedMs": 1945
 }

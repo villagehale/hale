@@ -1,6 +1,6 @@
 {
   "response": {
-    "id": "msg_gem_OrwWa9bDBsWMytMP2rGa8QI",
+    "id": "msg_gem_9_YXa8MxurPK0w_HuZLwDw",
     "type": "message",
     "role": "assistant",
     "model": "gemini-4-hydrogen",
@@ -9,19 +9,19 @@
     "content": [
       {
         "type": "text",
-        "text": "You got it.",
+        "text": "Anytime.",
         "citations": null
       },
       {
         "type": "text",
         "text": "",
         "citations": null,
-        "_gemini_signature": "Eu0LCuoLAVjVB3vKnM1pXxtaX6Vx4P6TqN1GXp7MyyiMk6CgpI8g+8hF9x7pcDw4Kp0X5IZ8iWJZBaqvX4AtM2jmDT03kVi8crD10ae3Kcxy16Ohvjut4JyoPO5lgb/+JOD0hOSoAccUSs9l7JjUEvYNZMzWwA1m2VsLGT92GSiXMlytHHofjrfcAnri8pTIhDSSrbs4xz1TlpwY7Vl7RbT7VSrKPPg4lwh+XHaCFguNwfewbxK32xszaQI0LFxsFGpczHlWSLSfJixkUNOxK9uU3XVmfcFkwEKDwfo3Rp9RHdgqICSJeBbGzGx9RqeDAxEDL6eac/AEy2HsfEfmL95EIsSs03ZIzi3kUyjCJXwKs/i1ypQEh3i1iLc2eNZwga6VBYqVeijXn+l70r/Ods5t671enQgUmVSPnCiojjGr5OReZrvz7JP5XfF9Pn+WeBLIlyMV+7UQRuxq/pQEKpIBlabiYHPtBK6fMGBloYfKnz81XQLp9ZR0PSGKczLxpNk2cDSopLAhT7e5RoryghtThiowozY0PQAEp+CwaGoxHW+W7/916mokUUjh5mCrGBKavnZp3+zavMYIvxyEfPfo3qvmjsVbvQ7piWMiaSbjznN70uruua1GcIl7hf3GbBTCeiqIWokT+sx82ARbpVaH6Du0qAuwR51Wu3jsYE43XZk6fWdVo5kWapkwVe5jIp82PVoZBR8Lk2WU+oaqq0Y72A/Zf0VsCP9pit/6hVdYRv2g9HlftZpQWGt6i6UUYwOhG86ZWeJLGV+dN8frAfc/Zvys4CS+TC4d9CY9nM/e8v+UsEfVKwzaDyxEW21oxFBZzKhgXBovCxIi/DDrGSL64fKGuTU1V2GWZJaSAX+Jji4pCzlnv+ItGOQA97SznDEHYVuxHa2is/JBtt3DBe7btc68eamB820ePoPkkQ/b/4nmyMOzzNk+DYZ/1cSxQh3Cdr7J2Qu31L+xYmsIq+Xgrf74hciKxKKabeDsbHQGCHhbpBP2IRX0kLk/vJGhMBXRhm0sxx2y7tfKwBvx2x1iCiltG/y/oFQK6Y344SP34Fk7GPYoZttrP/5unEfikYacyCViCbTq+Dao3bihzcUNdjE66/O2B3J63jXPdi7ItzQv/skyuYx+ea9kDVmmpZvYupDqfjrAfXmUK6NiXCxlkrClcEcck+uARhu1qNS+Eqi0Z/8jnnOTU4PEtGRxMQA5qWAHfBolbAjNm2a2JpA+qx57c9O8SWMekkv06aoJaQbXA1y6z7SKQTdqvh1JeIAXpYhMDfpbxNn2h+NfMVNul5GgAZh5fqkQtX3tmvnfQQwTU0dOU8sJb9AoZUTdGh6nYDvrk4vIHawt6pvNqvGBWfXnHRhcdxqkfDg+UwN8JGUsVOyI09p66Oz+W0IPYaEADKQD7MmBeP2gxVSeQYNIPFPP2FNAfIn/4MpbILj5uCr3HaIvpVaXAetIC/EQOki0sBTLxhPCdvkrp7GS3XA4D3Dmr0hDJJXCvvm4pjV7bBnUeRF1GMVAKMbeDSghzg/bfso3MWXvgI6K8h6z0hveGeG3VDmhBwHA+Ep0CwKbUgTgpfei4VSJqLup4G2u9OC2Triym6caG3UBHFQ6coiLm1HjjgY5sEbUomDhr/oQIbGqA8cuYlgvCxKJp+jQUYoXQFPV5fXvsJTGi7thyx62eo5phABVjL2IeUtv9ttcBHnUWPu06HKHiNayWLkdznSin8UgmDVxH3pFTPl/64zrOXO2tqrvRONh8Yl+nIKwcBVOh2EadaAnvdc28HaSUGaz7kgey8BxXDgtakJ31fUnwszIzxNsDXPSzhtl0RGFVfuhONGU1igfaXHEXb5n+vh3gNoZgrnwwsYRhUuVpRxarLYbY4ak0UHiXlZJjBxNsqpmX6rgc/w5NksjNBDQMILBwHskWS0WsOm3yfShEYMm73DKGRII6WU9f0dkOQMrLn27JWxQC1vfc/wXPNr46gwDJ6t+roxOOMEavHACFCs2vP4VfWat2iZsl/tXkgM="
+        "_gemini_signature": "EvcHCvQHAVjVB3vu0lHb5IXfT/IToK4J36zlGJW7FWV60L0Y0BjmWZexKQjt/aCwchOidSGrcReJc8nSQDr9iXfHypqcgGWGBxlMoJZ/OZw63Gsylk23gMRHX825M+bwNEzBz6VQvwMKZvHmzPmcrbSvifRO/vTuHrm+3bxqTvjBWbuGSbbT5StJYjQ3nSF8lReWuoj/CY92KAL+pwiYuJ9AJDlarJMFVDag4eUNwZTnT2k3Q4Z6/YohdjkYqhNh6lpkez4ijOg6SeIyIloHkgQYE6WEXLzgse416yhix1AIrZPEZy6kw6sGYHBWNEtkZObW3jEBy0sQ0TIQ5uHS1rc0HHD9T9SyKYvtlRolE7zgapQmKLToA+iuw2WRcYkzLksZDqphJTZhWQ4TjTKeP3creCx2kQZUZ4sDXCJg7G6wwtHQCGV5d5vb0DnqzdLDit2ftlDAf/7l/zNdPwQUsk6W4MIAdXDi9lv6OakVDQ5GFaCu12GdZayd+rRM08n+ItpBHBPfhWbb7OndrbzpgNtb7wuI9Sj7yaC+2oL6sODOYqAMtc08Cc2ZXbKljinHxWP6x+/H1+QNRcSz+g3JoMpt7/pC5giBj54nj6wwzFgz60fQ3TgOCZmjRZNjTduagShAILnImcV2q4cals4yUl1BIQKTmmK/4hdxxmeny82o94mLF9LTIJVICXjTk5XRP7Et4VGYOFPnfGO8bvaHE9qjlNFM4+Oy627uE//6YLfA1M08aSNsuSYOYm5ASWfVJfu7lvbMk/Ion/kKIGGcuk+f1sbbMj3uNNx9FWDLJ4NGjV/MygJSv0G7SVpkh9IlaY6XRiAvVu3axthB9HldCAhfJbU1zL7YrZUEbvsKnJAYtaIgmvfUwRYUa6GKc4BhjtVg+K2X1JQ1sM+ZhZPIOb33olAfwJ6HuNZ5d2YR1SxtjmVe80eMftFOcCTj0ATa+Ftv7qIEZp4GU6rMI0SSnpqKjafWFN5ynHHbzGJJBLTaTGTQ4Vcoq8wDJAz2xqh19ErYC8/Gcu2HW7+mbMfVAhU+VW4mLjvUobKmh4tOaODQ9+hcTpdKr1Rx0zJV6+6m3RDceveyJ8sV1QytSHmU0f3VUUzxwT1RaZWe+ZWzz4pjFdMMoi8oqHC1r5Y5N8HEmWi4XV70mAsglZ0vlEsCREGj6UQRKUq8W2MM5S0FEgKtTkY0uA/JWn+BCvdnqdqFOUjwUwLRl7H7liCs8hk6yMuUKOaC8C+hno2uHUeG+FGJIbr7EeuHE1yD7beJDtLE0/5NwDRgS3fFSZeMqtT2drOhF/eBBgcJJhND0yezOuVOcB3CTCE6Mf5cQkw97sl+MMyugI8Iovo/Wg=="
       }
     ],
     "usage": {
       "input_tokens": 18398,
-      "output_tokens": 318,
+      "output_tokens": 195,
       "cache_read_input_tokens": 0,
       "cache_creation_input_tokens": 0,
       "server_tool_use": {
@@ -30,5 +30,5 @@
       }
     }
   },
-  "elapsedMs": 4349
+  "elapsedMs": 2912
 }

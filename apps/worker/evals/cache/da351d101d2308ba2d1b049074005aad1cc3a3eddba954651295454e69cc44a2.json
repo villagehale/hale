@@ -1,0 +1,34 @@
+{
+  "response": {
+    "id": "msg_gem_JPoXa9PZK4ulytMPzaSi6AM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Toronto Winter 2027 swim registration opens Tue Dec 8 at 7 a.m.",
+        "citations": null
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 348,
+      "cache_read_input_tokens": 17682,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 4072
+}

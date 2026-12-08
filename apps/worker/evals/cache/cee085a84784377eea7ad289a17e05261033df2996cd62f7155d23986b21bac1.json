@@ -1,6 +1,6 @@
 {
   "response": {
-    "id": "msg_gem_iq4Wa8C_AYTgytMPnpqryQE",
+    "id": "msg_gem_avMXa9DdAqyxytMPz7_IiQo",
     "type": "message",
     "role": "assistant",
     "model": "gemini-4-hydrogen",
@@ -9,14 +9,14 @@
     "content": [
       {
         "type": "text",
-        "text": "{\n  \"lane\": \"off_domain_general\",\n  \"category\": \"weather\",\n  \"reason\": \"standalone weather question with no family-week context\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "text": "{\n  \"lane\": \"off_domain_general\",\n  \"category\": \"weather\",\n  \"reason\": \"standalone weather question without family plan context\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
         "citations": null,
-        "_gemini_signature": "EvMECvAEAVjVB3ut1B5Z1dNtPVZCNGsTCHvxfjWvbs98O6l6mmaPGFUOmY8ICv7lQ7TaX2sjVWEGAi7vrooJ9Kn5u3Nag73+jAUto+ELS8LNUSjQEKbwsCem8+Ew8KF0Lyuu5axz4+YRFYJE4LJLDX45lY/0iBYNj+V3Q9meUQ2Z31pF4bI94hyJj+MFixKNmgRtXxzBYBANV8zsI759ToCYCdlwVAptt7UP9fZC5a5Xf1FirkLyQskr9lvzkF1FRQr5+9DEc0NRiT+BH28wNxtjjvi03uIf3Aw/nAht1ovKsN20AcmLWhk0rBy4utH6YvaobgQ2AB63vTQbelnBrB4onSRV4SpsaZa1cjNmxVbezLWly5f1PizhJiyvPeOxW2S0ObR3vVNXXjRxAEsdfvL1+fuvI6OXuT2Hn432HxuZeML/es1Cn/SCSuWpDMw/gXxWWQYn12jaS7vDznfhngbdo2W4d8YIk1AVDcpmLtjLw8P2RR+VVqA9GeTceljb5O1sWAOthmUoLBXZJK6A9KQStRY7HaaUdyjk1EemeRuNTnTzkcgBgj1vd2DP9QLETedGFwdjPCueHMXpUfeIbBC3X4RCg4cqOksy2uEX0t+scrpobWk52GzHxjdFAyXORq9WSCZ8/wsSsd0sh23nZL6rkUVt/Mgw5KGt1Q8XyIQT/gg1nJ+4lQFl4G0lHEqKDAViiUHLBTJ0yzwNhCZHLWjA6+PrGKJ6r4xZPlRbPC43FCsW5oGOFyPyY9ptehIIE3H4+riuHewPj/gP8e8Mi3VGM3OaiuBZ68Dv0o+/hAC1kCUw9sEVErUiXxaAyvOK7a+Q+LDI"
+        "_gemini_signature": "Eu0ECuoEAVjVB3vTWv0EKIyQsfcJEiPjvC8BoJLHh0cikMGXOuYHW5zlQVJ0W0Nl+yR4u4otvSUoLywrx9+8r3oa1YdGSf3tKdEVYPCUeJBk4XtylW+k9rDAGgJ0RE18lWiH+0X5K4weTF6YZ7ZLSWqbt3z8Pnxhjguv9JgNEXh972/dFbpdMxgZJgwqvfCn7+6gFNn0MvOnDitHzyKx+Fo1bWDV/biaW4iKO3UB2RW7tSFW73N5i9FADCljQQgREYx7x3tbibDplhM2Vi3beUoMs2YQuItNLOLGjwjJdRqxtfvybdtj4HTzDZQjHzuxdj7ik+NUyKNsp8uerOBzd4A28pSeSeDmMsRqUiVZuhav/L/7m0rPM7BiNJ7lAmzZsty9Mkk1D3A0msRG8Idf3D5jCqxrCzSvt7jTKqrF1xql2+oN7rJuXLMCYMx9r4wl24UuwT5Xp+ajDzOf8lwH2qrP2QBI+0y7S3rCh/8yk6xqlUtM05r1pGxzf568V8BLZnhWi4mKj7M2PUW+Jshk40h4bTP2yFnPMt7tsanGsWEr56M2j3m0XRzvgKx0fgv3lUlUWZtECwBV0nY3xCFlLtGPtYsh0EjUrhJAGWEOmhjpIxih47sk6Oi1+eoKrl5lSOImEeOkfeF2U0HO1oaSQ48LC8MEFpRLgsIY77tijd/p2sgXWgXgtVscRXpTLpjJxGUwWWri5IGAzWv+JK3rSHAW2eu4CwIHciO8bs75/9S7ZNNAKaHEqHy26LVkpEg708Y7MdmS3YzXffiTNNqt3wbtJUr+BRo8xbVQwCrKOvvob0CeHoFPxHijBKxnwcQu"
       }
     ],
     "usage": {
       "input_tokens": 2049,
-      "output_tokens": 192,
+      "output_tokens": 187,
       "cache_read_input_tokens": 2109,
       "cache_creation_input_tokens": 0,
       "server_tool_use": {
@@ -25,5 +25,5 @@
       }
     }
   },
-  "elapsedMs": 11912
+  "elapsedMs": 2291
 }

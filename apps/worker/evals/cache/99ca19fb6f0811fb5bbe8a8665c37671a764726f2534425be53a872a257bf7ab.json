@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The response gives the single best option matching both children's ages with its day and time, includes the link bubble, avoids listing the soccer option or repeating rejected integrations, and closes with a brief question in its own bubble.",
+    "score": 5
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_b_gXa7OeJa6PytMP1K33kAU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"window\": \"Saturday\",\n  \"date\": \"2026-12-05\"\n}",
+        "citations": null,
+        "_gemini_signature": "EtkHCtYHAVjVB3uS/hZlE6MH/podVpLZn97C75kY01w7FlJPMoCjYzzXuPjWIZAknVOP4+rtC9wrlJksL1R0IdEIhh5k+uVyMXZX57PiCrKQ62YmzTTzik49dzsIGyQvV3ygK7uimpxO7dpsNTPurDWVy3Fg3F4/97nh1KTJfqEqhy+pLUP5nxuQlbeQsPbunsucu0C8e5RKKMxHGDPFLa71v69fC841NtdLami0vE7SHthJaI0op+kGb9vkKaBG/6egqN568uFFjZKiKn/wfKfS1LUEHb+nJYQ44kc3BsjwrgJ0NwIxW3CrSCvQ0ACM7g+Xx1x6ZFlarDFmBinOSjv5UZPGwVVh2gVqJx+22vAod5fSCgWPydXhT+rijsLQ49PgSeDmm+pRcBwwRD3vV3835p1KZkx2nxjOycpzC8mSlfgrKaUGv01pwKLh2e7KnKOZ3gjjdwgSaYI0kF1Ui0nZQjnj3+xIuMeFJDLyby0AYR3zS9rSiV2nZuNUYv7erN/NtaX7koSHoUOl+QIi+lInEcHjRa+zguyUGf1YcHqnaETnb79ddCpfRFxfbNW8PMxoqpOYp4MyqzpALCAng/eecEwtsjBP8Yjh++ESKGUVqhAUYg5D7MzctHWyf0tl74lChNUKQ7wMSLxONYLV8Vid++yfqYIVRoFl6VfyMwMtUoV4sVFDK2ffiaemJ3429wG3yauJtbVfDYzSnVGHTddzCv7sIBFLNQGsM/J+ff9BPtt17CBI4Mgl2SACDzVar7fwA69lKb2GOY6VI3PJoHPJ+cpsfztuqaBm0yJdOc7DpDy/yFWc50w+Q83XbEoFnw2WPxpn6Y9kC8AhfrlikfHpAh09X9H/IQA1wY0d/R7V5Crb/uliKWFenFBkAUxIrv9/P5cm8+KKb1dKqafQGq+2kmAJ8uk9Oum53CVb+RGg2M93E/EIjYx9zuX0RS0UPduJXOG5Q9aS8ZgAYT9JsinIO1syW/XqGJWBOoU1TM5veNg7bi1M00V6kpm/clHn5VoazSVwriY7fwUCaTNLde9EI5E/BI8pUfnz9HNO4Qs+Ewwg2Z/mn1seyCAObWnUbnGb6Yaq3li+UjjLJdfyvobVdGF6OpuqWGFZigQA5TZYbgaLa2FUiaNL9Q8U6Qy7Qg2KnPOoVjFhOkOglqc6brPlqH05mcgYvYXOeskWNBJxxw+mbWbFDeGX7xeid0tKJRRKiptzh0wKeHScbAx4k2/iVhow5o5t0/fWqu+bcFq0KapIXt55zLLLi6/zT76MfEosJN7Iv5QHuVOESayp0YlQivV8QhF8ZtgBuA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 739,
+      "output_tokens": 298,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2286
+}

@@ -1,0 +1,46 @@
+{
+  "response": {
+    "id": "msg_gem_QvgXa97tLNe4uMYPhqGHiAM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_12025154823551633598",
+        "name": "lookup_week",
+        "input": {
+          "date": "2026-12-05"
+        },
+        "_gemini_signature": "ErkFCrYFAVjVB3tBlFodLW3EiuLLJVriCIMTuHPcRXEOdAs8v8Klup0rt+iBy/JWnO1GO3vzkDjDgWGsAV/pQUXoRElk6QEY8W1KrVMpWKaOEbK7gM52WrV9w6csz78FtTNb0aU5GN0D12ctdOK0nqR9NHicbO324EUGFeTURgsDSdj8luO5u56OHr/DTUwbdOvHpoRE8FSiNN2Nu8DLBkO2LcERShNTJT24+3i4MgDBuoDwznq6ohym+7Y95lCLA73az8U9kVsZ8qCvi7Zzbv2/m0MdyBDqRqY14SbrLE0+w6iamFOUQT39nDWCK08Z0qya9M97AaCC1xKJkVcaj2s4+ZHrJMMgH8lQcbMod4oSnAH31Mh2RXRpgoRCtzBhlDcojq7Metaf2dVjwZ5t8MM6275XoJlID7kFiYD+NGXWFvlL7LXJ1Quqn7mj101yj6gIaoHIAQ8tCZrbUDTvc4Ohu+M60leShNKzyt5NNe4omvL9qz9ASs342nnCjPE0XBg2jq7YRuDJunjyllb2iyGWr/BsVfTnwllIZBJmUN2DLMIDfV0UREJil/IaK2AxNgQduE6dxGsLvaQM17Qo+VckKTaTckEDGw0l0tKLW80YgX2tdWMMEOLU6+fy1G8iX0ENH5QAgQx2S3kCxJ3LLsJkptqhZi/AIe1/UToxOFhEiE96hX6ecv72QWL85vBcPV0zcfjM1LbB1uqqqakq8CYW+3vuc8Sc/S2UTOUGk8pTcmzFiqzcnrxdkpTtzAfnHD9QCy1UcTrdIuWQzhHpjPNJWMaqiho4PuZ1eA3JmpKVrcITlkRaMMFbQdQZ0SWN+hB685icHQtwgN/QxVsKeMtYN9ozN0p2PwgbMu4u0Uy8G10rgz46LEurAp2PPImcolMXG28xbq+YHYzeVusaJjHhsV2IB5/hZRqVWg=="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_12025154823551634135",
+        "name": "search_village",
+        "input": {
+          "window": "Saturday",
+          "date": "2026-12-05"
+        }
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 209,
+      "cache_read_input_tokens": 18245,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1544
+}

@@ -1,6 +1,6 @@
 {
   "response": {
-    "id": "msg_gem_PLsWa9ybGY2A1sgP74uSyA4",
+    "id": "msg_gem_LfYXa5rpJrC3xdIPleyawQY",
     "type": "message",
     "role": "assistant",
     "model": "gemini-4-hydrogen",
@@ -9,13 +9,13 @@
     "content": [
       {
         "type": "tool_use",
-        "id": "call_11722591664694812595",
+        "id": "call_3927307205111318535",
         "name": "lookup_conditions",
         "input": {
-          "what": "Georgetown library hours and whether it is open today",
-          "area": "Georgetown"
+          "area": "Georgetown",
+          "what": "Georgetown library hours today"
         },
-        "_gemini_signature": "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"
+        "_gemini_signature": "Eo8ECowEAVjVB3t1vqiSyQyXjpoix/zd6CfrlonBE1O0i/6iZNakfpz7w6XqfkOUR6jKN139NjjvAXiwEen1w4vJI3sv69lDpokJdIbxIo8Bf8CzjnsK/hPH2cvjxHntJt3KapuadJzWXl0X+V6MG70/YBk34J0qPMDK85Ro3NkqQRhwVVa1BFQYnBZrLQo27OilLlNEuus/AoJh1YxX48w0vk84c1EExhodBxPdGltxqtMbCFQMZF0Xt7170Pa8gFcmvhSw4kbdJSIapOoKFXYB1Ssz+C78rQ9my3FmyCTOrrlGSS4Aj3fgXI1FfvNIDTq6dzxNIv9ck80VjmxUPnVk+heV13uEgkEIJNg1aMcxLCnm3urngKjDyxJCFXhrz2qWEr6IpddlvOUvt92azU3yGj8aYREnVYsltlJbUFmOCoAnml/iYI8j8MERRB5nDFB4OxSBygyQAthL5o0YlazeNxhINSUtdep35cJGMX2WdQ3kLxazYfXW+yy5Eo+dBXpHdahcq4+jwCuwjJ8RBqKrp/mZE9RZuOpymON1iV8hEELMttyWmjJPpqL1zmQNcPD8Mvj/+ctQs5YCGk42zSwHQUqgJHOQeErFrUjrbBzZ4fLG9uMxXtp/qYJf/0gSiHjPDIYecxUzHpRT6Y2/aZYL9SRL/R6rOPbXVJFhbMIxYFPsaDzrGh/sZ7gAwV5ksD8="
       },
       {
         "type": "text",
@@ -25,7 +25,7 @@
     ],
     "usage": {
       "input_tokens": 18408,
-      "output_tokens": 345,
+      "output_tokens": 107,
       "cache_read_input_tokens": 0,
       "cache_creation_input_tokens": 0,
       "server_tool_use": {
@@ -34,5 +34,5 @@
       }
     }
   },
-  "elapsedMs": 6271
+  "elapsedMs": 1328
 }

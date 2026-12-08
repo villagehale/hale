@@ -1,6 +1,6 @@
 {
   "response": {
-    "id": "msg_gem_Nq0Wa7i0KbOoxdIP15W_mAQ",
+    "id": "msg_gem_dPQXa96UJKKO1sgPwdaAmAY",
     "type": "message",
     "role": "assistant",
     "model": "gemini-4-hydrogen",
@@ -9,14 +9,14 @@
     "content": [
       {
         "type": "text",
-        "text": "{\n  \"lane\": \"off_domain_general\",\n  \"category\": \"weather\",\n  \"reason\": \"standalone weather question with no family plan\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "text": "{\n  \"lane\": \"off_domain_general\",\n  \"category\": \"weather\",\n  \"reason\": \"standalone weather question\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
         "citations": null,
-        "_gemini_signature": "EqEJCp4JAVjVB3t+cMn/Uri15VUdHffie36l3Q3mZ4sSqnqawQO2WIHSog8b5egHUeMwr8mvLn24zQpC9ZTpakE+Fu8/P5Pk3Hw5IQrZtTajIJm3al5YoR8Nba3JBAC9v1rEohUQmhIzoTJHsK9YJPBtZCTyc0QF1Awg/lLofuInWqVuHQmVBNc0xsC9lTIW2t6e7xLLbG0gKhEAD4/Es2VE8u3QUIA7j/WwCdMZq5c4EMJ03+EEdLROYCUfDK9ILtoUK9IHWmSkahKW1wpGu6xAMAjF8ccGpodCCMx+OJ2vfMz7aZ6ajuGvMwPr2q02HYnrxvPbcJubv1PbF1z81HZz51CuqXA2vIBEnnvkJOX72Qm5SMMlKLIR6H1XMVkvK/lKYkcdxvUMni+83ntu+QLoe5VyKWNRWFmJ4mBvMF0oJZ7mQMBslwpdf2ZgfeLR/A4yijSxFSLrt4pDPuUW/Zzdk4Q7H98xhndaiYw8QXg8LjhgK3lE1Cfx5sdZImTAO0qxc4ZmQ8p3N6k1tcEY8thZvj+5mUuxKG+KXJ1trq9kMhBgioFnK0uAaExs8KMwmy7aM+Rk3rpVz6JB11t4mHR/TdrizU4VFKZFjgWNrlxASFPlA2VFmNaiWsW08sDIL7diO0vvMgI4olyPoSfNsbz5NeHwxHWxff12boTJRpJj2o12wNIKyFvvROTpqu0T1E3uAbdYarPVDm19bgy/eV1BacXDLyWSdAczHGjofaR4kZuE8qto/LjB09/j2zfHH1sLAuzL4nCtm2EIbrYGiX0C7TSh0/tYsdJQDG0f2DK04pVO07kg23Npx7EAvGBTM7FjXNNOpliSV/geoEssOhUyj0j2Uiu8z5qp1GEHdLKWKVXtAjQuKwo59rmKUmE8iGbaQN3FZzB5477xWCjVlF0Y9OV5o45Ttag5q4wPgODObmfOgE0QzLjjzrbvgm5EHaEjnaBm1zBx501jjaAVYY2AzGd0UXTEksScMEbRk7VY/mz86Hkw4aM/OiMJ5ssUiIE1AYH6J8NYQJoK3hhACXMgOUi/jV+kT81T9cp3B662a/WSMJh0t4pMlFqyhp9jpAz5zudhDlX0oKuQh8m6njCsMeg06EX75A7oCmdL4u26FMUy1eshKHFUVekc3m58pC9vPL7KR7gd70zNZh7ivXpmq1zQtRMMt6WY4F+opLZrys+vc9EZNSKMtex0lqp4LM6aH/H9IKJ5etP5fUoWgfkvZM8XjzA6H+aKhatgU/P4TLU2Uw0u8zW7y9yU05dHH6MkBB15jxDKEmteHbVMEJ+X75mww71CWu6zmiULkBqSO4gxoUD+HAYvXEKnQqhQqz2LMTAIP1C2PqswjENLSo6py8r2wSOpVV2/puogLWn30LqlLuooaWSg9YU3kVGbfLontRPJcYCv//ih7x7FoOqLQzOE3Jc5fHAP4LyhM7NVbAmW5dUyYscItXJu2tA5tUqDMTCak8kB24prjuJYUm1FbrBvJSF5vYsBszP3kIWvNireCVPwpvU+4aMrqj3omeC5EVVqRNqnzR9luALi36Ulyg5cXrJIr4A1WqTLvNHwMEZq"
+        "_gemini_signature": "Eq8ICqwIAVjVB3vrcR8CByvhiJrEESGD/ajEXnpaHfcAXFkx2kQRh9rASydDTmAByrnvhqHZexJH9/2gp6LmtLHox6/KWnQpID69bx2/HuqA8+MmcfXCHOhKy2c389TWmfUwg+Jn4jPGilWvYP+nZTPpHugSEycYx8+fTeWG7gQATjamCKDLfRW5CMQ9DaUCKVRIbX91/c4uAx2QhOYY/Q/3o0+C12JnQOp+OJNJJhjEjYkq/Cb8X5Lq6UtteuI4q1bTE95a6SZc59adkWMSI6C9PpjMENONvv12ZQsHK0OotJRfUOOk5RmXUafk+Bmo6qVtXH7Wn8Kv7+TAT09UJ43PFjeDXoDSehkUrNgsJOpH8LNkivUmEvNhCcqu8OzbtIwCwctGZJhORRif+sOjq030xGkNoLCZNCmnh+vSc2/lolL6gcveMAHKs6DReeVgD8iy9lltFeN0IRCNDpUSGQRQ+Tgq7FzdUDvvJpPTtNtiQ4bkQAUpSZUywdUj/1kTQCEWPzjNk+thR2TVTXYYaPK59KiUsL7JlQusfOIpy3KajBhsPBqABdrT75QHZqnTmDG/XPlgWRJpeTiEDK6EdUy3tPZ+NqrfsIGIu19JLOoyz6IvfgDYfxoLgGsETVXW7/xL8XBeJCFLMsgX7v709f94Kha8cJISF7bDfHovpTJ2MOrOwpiyquCxEeAfjovQiBn+hjrWJ2YZ45TWLL8oWsfzOPrqt0uJHapmfJHOtCxQ3YirwSO9EiM8OcL7HbG2pMb4D0WgWkF2TU+uB4caiSta7wWRPiqVhqzhqhorh0CQNQn8WeZYqIvWpkfGALzof3bPgNvj9cwXEQO657hLYEDsB6Kq0Jd33cp6dj3HPmY4iatFGIAnmUh6krW95KZmH6Ffupq0IU7rYCMLNviT8KX3GdQ9H+OdQSPURo06iBLJilh+U9jg/bG2OIvzZBS6N4huuSWWN+NLuTHcHJ+O4I0sIPXgPzG1rUardzLdm/IOj7rt8zkaB5l0osdUiK6xTZXBJqCIy1iBGms0Z/6a9YjJp2jIXGFmeHUxfGDembVyL6NT4eaHZQk/NvS1uCthbCClNNgLoo8/euyQSIjW89gTsp1h4kq1SW75Hq1Zij5AVHsbivxrOGgxBEdzmK0xqa0/+U5ZHyw2EVGPo+AMSvBLuSD8SlvQ55747Ww5+V0LdNBtSC2x1K56QZrNY4gGiU0KIH7wqHDRMR7TWyVZYLiTcO+afDEr7LcgwqgP5b+cv6s/19BfsL+afZtQD4hxbgcuRPbXwOXH/F+nKdOapKFceHP9Kc9ANIdPDj/MitDc4vhUXOha3FXDib1HrEmJMelTT8xUTPUslYHVlVgUmw2imkm7edXo60fahwy24ex5uJlBOecepIn2Gi9pa4UH65ImFVV4evA94iSta6X33rj3"
       }
     ],
     "usage": {
       "input_tokens": 2049,
-      "output_tokens": 322,
+      "output_tokens": 297,
       "cache_read_input_tokens": 2106,
       "cache_creation_input_tokens": 0,
       "server_tool_use": {
@@ -25,5 +25,5 @@
       }
     }
   },
-  "elapsedMs": 2683
+  "elapsedMs": 2208
 }

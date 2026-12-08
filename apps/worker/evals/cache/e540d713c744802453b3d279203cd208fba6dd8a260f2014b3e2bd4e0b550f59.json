@@ -1,6 +1,6 @@
 {
   "response": {
-    "id": "msg_gem_ULsWa7bhIMKnxdIP58XjIQ",
+    "id": "msg_gem_PfYXa97fDcOuxdIP0uTp6Qs",
     "type": "message",
     "role": "assistant",
     "model": "gemini-4-hydrogen",
@@ -11,13 +11,13 @@
         "type": "text",
         "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"asking about library hours on a holiday\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
         "citations": null,
-        "_gemini_signature": "Eu8FCuwFAVjVB3s8HcQcteXkr1hYuce2/DXolTmKKJZ4liEt70pOxkyGbMzmPkG0+q949Bu6Z1CdhiYjoLzicfPGh6XHverBzokotx22k6f2QXudryhDDH0RJiC/2Ig4gd11mJBp++New0mpEKFDiYacs/PFy4fKfMVMVyb9vD4IRbKbVnEXVLWwfcKUyYiFJ00oStwk7YTq3zGMQfa9S1+ClUyjW+UhZqXmmsF6EYLdHsfMYUxVta/yP5V9sEAVY17O408Q5pXLBOMZFJbwN1/ysLFQC4o7TPfp0so4eQJIu/SlyiRSwb1aevTCtSCHWYXy/3eksLZdS6vbd7wOMUjjcjp/IgQiSV6XfhGO34GNNNsTJ0RpjSjBaYH+ahuZ+sZp223Et3BDbnRLRwWg1Vwo15FXHVcZhuQbDLgLxxnyHiuNToXph47xuWf9A1rjYeOgMZ5N34jQygcdgbSzdAbyOWXpa1VdLS7ZX7oSCQ9W2M5kV9fSjhmmF7EMN4A7plBsjSSZJQYgn1Km35j85ynivMz02/ciLZaPEBxWmNmMM53fQrxjDpyBsFBN3ePQ23lMx64fB8X7hHYP2SnvwFqXlHXK9l1x7Bcou0JIz30Y59/kH8bdDpqVRClHz3JyEwMhV21kLwrUuuZSKLOegSFAUeviq+8AEJAAaVvz617FOLfp2h08GmOgqhmAuHJ5QUn1mWlOWWyhhHlHxqBIuOE6hnf2I6xGGJHW3wIADoFnFzrNh4muLxKQO0DM4gdNhY85d15XIpS0o5tBh2vH74x5Yba3AcToGTumWozhzp4kWqqPtP4XPk+WLRp68lIUgw6u1fNCwA23XVWmdSnC6Cw43ZMGv+Xx5VZ5kjzf1Aiw8HVXVhP1AYgd8MKz7G+C6Pm4z/AePazbr2cNI7jyQMxQ4iWU0ybyvvE1YdI61Kge0smwAGLVYf3eDsEQZFCuPqgNL1Q43TsXgyYiU9PxDm51fKbtgdYwscTiQJeIXftnTQ=="
+        "_gemini_signature": "EuYFCuMFAVjVB3tBLnDJJHJI2PUPRyS8260mk6Sct7rAvdn0u9qmoNZWZ6gubVKULu+zPFOHDUECbys1yr2L+cYe72mKyHbBcS59Uap1Oj2iaTESsZrzIX2x7EiPVMOuPCEkZb9DxAERib92zafXqhDOsbdYPFSQW0dcEkVCGN5nP6ifjoy5viXEh90zsTnDcsXk/zIxn8BDiHdkrCWEZTj7q7j4DV9s2EMJ1EIMvCH+4yAvXP2BmOxRdOB3TIshTHTsxDv1IPXdtGi509Fes1tvJwTzZt9hH3k9ThVXXjjv6S3XvPnFOGi/jX9dXfv0GTIazKzM1pbi5FuuAZ00nX0AZRUeANF994ueqBoJK4Q7QUdaPuaXBOS4L6d/U0lghpk//PLCMXzlmoWbQIqLqQJ9f2xHKmFZClfcpcNvCf9Hpc2e+dIpDh7dF9Y8xjIGHIjk9KtAakY0gPy53Y/JZrpu0xdhJAWhWNGZvOkmWsNYY+tsp72f7oCAEihajSCWX4CtuAxoE0a5lQbMGeo0riF8ZoZgXIUQ1O9uHOViRqrvIhtU+4McLLcDRlypaKBD2bKjar9VWVavQHXGb0Q96wPTMM3KLoxKfMCUb9VoTUEa/9IwgzSt1gJ8hbBfj5dwp2PFABOAuIOsBXPn5zV7Ci0oGUMg4lHK0xlIkMuNUNd8bfQpTAou12X/s6USYnMwS88Fl6a2K5Zke7FoCCXsJ/R3lr4F4VHCxGMaa3+VuvXlAHANZ/5QAVJSSmpgkeJt93C54YKSvHj1wf9AhRQA+8Kg/emlrD0PIB2feUPDKquREhQUMCaNK92c6KGyooINcXIDxpt3QEAA6RjJurwpQkYx9w02MBGSrd3hePem2u69A2JquwhVuxE2zdjf9IkmoEKuRrkV/mCQzstxMbKxEXJc8zw8fiM5z80PwZ00df2POPxF1eSeYI1uZ3wmTjLO/FaoRtQTM1hmS4Hejib5Q3/VpTqqFF2nzA=="
       }
     ],
     "usage": {
-      "input_tokens": 4166,
-      "output_tokens": 224,
-      "cache_read_input_tokens": 0,
+      "input_tokens": 2049,
+      "output_tokens": 220,
+      "cache_read_input_tokens": 2117,
       "cache_creation_input_tokens": 0,
       "server_tool_use": {
         "web_search_requests": 0,
@@ -25,5 +25,5 @@
       }
     }
   },
-  "elapsedMs": 2112
+  "elapsedMs": 5133
 }

@@ -1,0 +1,39 @@
+{
+  "response": {
+    "id": "msg_gem_hwEYa62nM9ru5NoPs6LQ4Qc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_12824445081910712098",
+        "name": "search_village",
+        "input": {
+          "date": "2026-12-02",
+          "window": "this week",
+          "query": "parent-and-tot swim"
+        },
+        "_gemini_signature": "ErYHCrMHAVjVB3s1z53xdunSC+9VaPi/8oUUVGeTy0tRqlyTTuwSRkPSKINKSVQi7BuJP8NEO5CJx91jRotbJZppb55ZIIgNhggHFbtcW+c+qpE4Ob+fqhMOJAw828IG4t3WhJ8QPgdxCD7E3X/LmwHilgAu+UzlgWow9gBm4h4KGWC92rpPwax/C/XMfxSjb0sJ/glfXGLZ6ANpK9Obrd3GRYZrkVv4A4EvTdDEtimF01HC9fnQpvntztDnZgqjf0Cr/y+2UEScMHVoCBslaCRsje8XB1D8ILZ74r0Hr/4Lx7u/IsXo0D6riJ3FgKIV5XCMxGn12OAxIfJeKZphOb5mEf7NSQgx0y4JjOo2APMWs+EWmPfVEXspWS/Hsr5ZTwpRYg3TPwf3/NKsF/lFu8mvcK1y+35zERakcF6bj2hYqhUUPJJMxO/a/k5OUuNGMI5p20m+TqPHweE1hehDNFSsJ18kmlOBgv2D3tghV7Z/2rep2aIMV6V2pE74R137dkr7ywZxzSWSN24BvbsIwg4/4ZxNILGLVMd4Ni/BlB1UrjJd/j5FvfGTBTUDoBmozZL9YGc5Tm6ccTE5Lidv3oqoJQAj9ClF4063d3TcHlzMLat5tPNr5RavasaL9TZqN1NduqPONz4UyWLMBEKkngJADKCIKJ0qiRpZkLGTwumM2jHPeeF9G4GyRZ4PM8U+rFcQVUNVOrhgVvrXOD2CclD1YSzfXnRs0J+VSTVD+3UuU9DT4sSJXlYdENj7d9yX72AhJOADNsWwzeBNBqHt0P1Lx5b0auS7n5d2ThSqLx+LCJqPYbdG2TQoVtklcJ4A/y/JJtTQGCAURM/dd3gZ2xWCTHE7+fBANrcpiussEd0lVspRT2QB5jEn4x4ccdL6XRy8vuTPcCMLhVF2JoByWaisRquwOotH8twnJLXHu/MjLv7uGA+Knv7vTcTU0mO/iTFDDrQwGrH5FWVOxhs1WO9EkQfBYYuK7n37GLCoJxAw6NS3fMb3z+ctifw0M3wubFIKN1+3wI0YND2GHfgCJbV/2AVSxV/rlI90Z6NWOMbhQQ54n3RxzhcPpl+EQ8kXWlg3QypoMBDsqHSNGkPE4rOK/4fQiMfwh3RuEqjpW4FUO4Li+kYADtTdJcA+sgqrLox33owgk76oDYfXxHg9XPrk9DhZuyK0fp3cKHNC+ZwhUurao0T3OlW09wHuj9KnNgoRfg1WTfF1Gl92KksDuYWaosJoCqvXTJEADiAWBp5GVeiZ6oWGYig="
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 259,
+      "cache_read_input_tokens": 18375,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2267
+}

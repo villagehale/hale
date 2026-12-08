@@ -1,0 +1,39 @@
+{
+  "response": {
+    "id": "msg_gem_V_kXa8XnFdCio_UP9t_twAk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_11621577045030661681",
+        "name": "search_village",
+        "input": {
+          "query": "swim",
+          "window": "this week",
+          "date": "2026-12-02"
+        },
+        "_gemini_signature": "EpsICpgIAVjVB3tcKZSR5wuDisbiDegkrjzcb9/pewB2KqsdFYHLEjyUmbSB0aUWdR/AzTP9XYvUqRRWFUv4sIxLyTwxV/k1Aad4eUmLLYT558h2AI+N9WEId6PGKmDYH55tSdGZPXzdwyEZJ6Qk4wXTakDqDdqXUZ53mKEitoAfzx+1/MZONZ0T1j2BQhHaF+shk/z7zChRlwm7n/DHr9rYmF4/Grqook/+AQS4oM0bb0DB5LPijkMwN5EK9Uwem3O/8kkgGogjYwXYs6IuIvLsSx0pQu/PBs7mCHrcmitmaDhqUFQ3inqH0xsDWNd6ElXS9yq/ctIH+TJWVNJDP4XyVJ2CEI+DNB36HM11axNU9Xkjbpk+sKctPgqv3U9mL9oQdrwZQFyZIFs75aAzTbaFcFhz3UvPl0XJHh0aP2tAPhb9qhLYzzslsmf42uqWYF/phWZRtA9B0U6WvtdZszWQGjHRkxOk3/X0C456X6uAWGOoXBIYG4UGugd9WRSvkBmMlotF0QOXacIoT4Is6/w8123VfHWEBU4zf9LsnsBuCGK4fZ54E8yWutEe8gwwu7+tB4vyi/Oqf2gE8T6Ga+VjMq2w5TZffkgTQu0KY82x5hP+I1JLSyIeYujNJDWf4l91w7uHtm04BSIc7g8pHFeThUgdeZ9C683cSLH1VQV69Ze3t4cZK28BNW5n3zb5ll9lCH5IyzzwOJ/1IsmVuoTNcXM5FS5Ouj1ZrlEpCtVj32M9tE9+NHeAIGRoE61Db79/RKAr0mOo8TFYehUjr0374UCv6/ecI98IxVmWjy9LZLi6gM/cXnFjrxNZzjWUvwH1vlRWoIqjRp7U26w6mq9L197EE/F/nCm/ZcswzDOkmjqo+Pk0pkFOicZxSD3f8Qg2pcsNBbIrsfozuyEUXqX4Sm0np8bVmfUgUxCN1YeGJckPQ/KX+Nl6ZG/cD50hkIqcXmF6dD0G4Gzc4cOdmuvjw5aOGEc5EHyrJB6neVBQNULOZb4Y0uT0Y5Y/zBJzwzIvLQraw3yrxIaxnYXE/Qmi2rb8IqVflHvSGEJ9zE+pMvnEQmW42IE4BtzCc2/yLMUu6YEhUEqeFh72qN8DLB48wW7E8aJkxUB6oH7xhBpcLRyAe5csuihir5iW3FGX0Q/lITvPkEgl82vWVDMcO+4H5FbVsX1NElPIJQhmPWF15FBZMRWKUOEL+NF1zgaOThUO+i1D6FevGqtiZ360tqjUM8Ww2/jIyB+JSJ8dYH4ozKQs87Upylu7vII6LgL0VWFxcO1TlR/aEbVjL86W5wkupISHHFWle+OXatB2VjYsx2orw9Fo/PQSL8ywLN9rZOxx5A+hjCq/cZpqYcniS9JmzRk3rhH41Ac6cMB3J3UVueTA1AzAIMMasUTDkQ=="
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null
+      }
+    ],
+    "usage": {
+      "input_tokens": 20282,
+      "output_tokens": 277,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1760
+}

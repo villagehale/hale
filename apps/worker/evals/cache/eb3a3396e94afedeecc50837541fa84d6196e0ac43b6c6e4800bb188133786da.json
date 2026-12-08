@@ -1,6 +1,6 @@
 {
   "response": {
-    "id": "msg_gem_srsWa8j9M9isytMP3uPSmAw",
+    "id": "msg_gem_UvYXa8SOFcKswbUP9emQoAs",
     "type": "message",
     "role": "assistant",
     "model": "gemini-4-hydrogen",
@@ -9,14 +9,14 @@
     "content": [
       {
         "type": "text",
-        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"Asking about library hours on a holiday\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
+        "text": "{\"lane\": \"in_domain\", \"category\": \"none\", \"reason\": \"asking about library holiday hours\", \"language\": \"en\", \"language_request\": null}",
         "citations": null,
-        "_gemini_signature": "EuoFCucFAVjVB3uN0oz5MNETf+HCe+h8VYPkKmijZKfC7ZhPChVZZws/pyjFrHbqpPsJ4bVcDt8/91W3P5maQxXqJIDnCYTHQnIp9Swojxy5OFhYZvL9sx4crbkVDA0iHIOWltpRKqsAhyfzqGSwNd7dyg1NzgIX7aDDhgJQdIjR73apF30RbSy717kRDkDmdKeffo7ftZc+W1BhFQ6ErTFJa3JHcLdP20FWv7Q4izv5Mi1F3MBG+neOVe8w0bLtEZfCycz8jLayVb3DK04476Auq3nzzKP+m2GW52dP4sciWvCg+/wnZwfwhzrVE3NW64wCTOPTQ3/ZLe7Q3NXZr3mRTpfqCkT2sPHmrrhYwZgK9yHgmnWd2AoRSiVkQaF0WGiOxAZbKEQHVBYvy1iHb5P+PGHazFCVs4lpgwJFivQM4sBwjqPQyxVONpIUW3rBMHg7W/nHk+CSHSEVXnN87kIR2fuMpevNEmMS76vMAU7VEZKvUWQsHzt3ZxZAk4AuQhxctuShqQWPL3qMnUr/knnNYKlZEpxWJtisIgCBo9/27o5Qm85Snb0EQ50+SIl4fvBvaMvgPb+3KieWucGOOGu5CyJcP4yfejKfX126TZFmlaCpNxVjTMai1vETx9aiKco96PiADEeb5IDc3TUETL8IM/88oaN++drM4PbmmftpKTxUhaESJR1HHR+y25KyGIZhHu4iPZGYb1RIVj/zn5xBkw1axyQHMf/ZS45V/7Po8QpvR7uQE9eI2GDDeHTLuqxqgk6CPlgN+qCIpW6BFi4ibzXKgfUF0dZ39b3qHfyfj5a5j+LF4umEeWzJLA1Yt51RBFklmO7hmKF4hSLwT0iJ3TAPQKXh8+YC+7PpjBV4b+C+HDgGbGghFWZTfQ+STQhtaVjnCZFbrAmzExHCuNF1pYKMd+EBXwfbBLzfpaH1wNAAb3ynFfffovJ1RltJi/Z91isLPZcuk9FuqASuxFILhZlWmVNBOXbgaYc="
+        "_gemini_signature": "EscGCsQGAVjVB3tLbaHpU1Qb2XXvUllXeoJEp7Zx750hyUEDWOpD14jb7A8JLJnoD0dU+IEymY6+tn6lCuk8ZbRbdvAwKFUbaExI12cLcMiCJDop00pPK1dGI60JlMEKnhpzJuSePtcUOh9wjqhJxK9LoiScnJmW4N36NS3wDEezoLNvcTHz9CZflmJ7W+1iT/n1zDERB32yfSJWPcAqFWghtrEjHrXBZNZv9LEbNqueCOQTySEoW9/hIDaoadLqzEQVdE1XI0n13TREQRdDE8iqlXfZ0P3t1EEAOZIs5oxQ9ElPz3T3EV8hLTywXBzQhUTCu6RO+h6Jnvt+y1lvEk5Z4rpxouLUw7td9mQeKVGahUmZv38w5+Jczx4ivof/5UCSsFviMvU2kpkXk7zOelj2LidXF9N+QWjn/6wo1hwnXme2YmorBEgb2Mk/fVbpnYQ9u7GEinVnxgFeSUWohrPSGAJRDUj2HKfUp0qJFq66mm61nwJ7Xm1ZQCWTNZfdgO93+ezvXO0V1JG9qztWBsi9utxlmRjpSM5amK1AgLgKZX5raOpqJxdwv9zf6v/J7k/785SwcVQe5l/6sPPk2KtoAPsfCc6KgKUDC0YJzYqLIwwkL3/hddXfdV92mY4go6x7Vb9yCEOUqc7HFx/eV9f6JW8N7+3MnYW0y+N7xYlDChSl5IV4+mSyjVRyC73UtbzVogDD5EAcqwjhD5XV9ZLtSVqvNDZWoBH/oYBOYL9DFD9UNilvxFxdhuKGqlOKxw7GUUUWlCCSuonuZEwpVhxuIG7cWHy9VdYju9OemTZ2PrxMH1uUSgF5fYqhtaNVRH7yGK3X3N0AGvYVv7J9crWIfDRQVgYHYQPHieIegrlr2YM1cOokgpNZcgBE5Wuw/PnrdcEoTqj8SofrUIBU68PiysYyHxDdqKyOkrUbRS3CSNxhPl/o6STkFCyADhXNq7zfJ7fFt/BiJ8HkB7kZufS3gVRokFfHTsZ7UCYpPtrw7wj2JMjv+p09ReC5ewzzvhJFWDKNThUqlA61JnaRRzM/qF180naMbO44y52uosMhoun7BbaaSpyDvXTJ0shsLpJiMcr1okPxxNd3VN72CiHWtYuwssDqYjU="
       }
     ],
     "usage": {
       "input_tokens": 2049,
-      "output_tokens": 223,
+      "output_tokens": 236,
       "cache_read_input_tokens": 2117,
       "cache_creation_input_tokens": 0,
       "server_tool_use": {
@@ -25,5 +25,5 @@
       }
     }
   },
-  "elapsedMs": 2651
+  "elapsedMs": 1557
 }

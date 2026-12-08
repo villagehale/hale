@@ -1,0 +1,34 @@
+{
+  "response": {
+    "id": "msg_gem_oPMXa_rkBLPGxdIPoanWsAI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I couldn't check the current weather in Georgetown right now.",
+        "citations": null
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null,
+        "_gemini_signature": "EtkHCtYHAVjVB3tJPhUHXCYa9y+AqHSy4wCr7YZqTnsFo4zJWk4XIejBCaOZDbjkp7+0KNfGcT83bq87X9RjZyX3LvkkL+wMGfdujbp4TXCf2o0JFkZyqAkVVWuOoAZuJXmK33VU91mc7v3VNAQ4VjIwq6uiBoE5td9HhP/AFyJd3GMMt1D6ijlOBdLEilzrV2udrmm1xr63ARlcHWQVY6PuvwYvVC4siFd7DwvQYVaKNjGxXVZ/DYFQXAesl/Rh9Y9zAowC4GMhPE4l4OyiFLMWMkFzsRvkYsOwAvGhntnf9aPP6xnPGlnrTu44089tiXYyKc9Thkil5cJZ3i9D7M9FPXfUI+vH1CUZM0nMrLyHHpEL6awe7b7H4QiITdoHJGRu+BQzAzbehz6+pscbSgoX2JebChVppRswBWp6PxZF3dGU33ZSj7KIm2opiQ0t8Un6KT3sbmdbxWlka7s2YhNLuh4lEWDrUh+emtTFVp8Yi1FIbFoe7C5WCPRtbZpG/wocVz+OLwDnbyPeMKPY0nM71pyHp2mUbsRDTUHUfgebZqQtlFYSzeRybPAQrtDnuGaPT0L1ZxdKHRz+c3eirjBBxbzUmFBEnDmMY0LKNYOwc6utJNjjXWc3wusDKZNOdaFSwZmTOfYeyrzQnTvMVdVF/tqk7wYmJ/HQDy2id7yydNbQ6wP5uSMuLHum7LNhnGeEE5rEjjYqvTd9sJwNHAzKucZYV3fxFOfLXwHUYMBTBLySaNrjYf3EGveie9ncVyoaqnDnD+vvoPeTuScqD8VJntzWxrbIoAU2te8T4Dt+DHp07YJ6uzOpZJezWZQ24NNexRIfJ1dBHJLMIIXW8Q5GeyAl11wMB+vd0whL8G2mGAB0jesjUuVyYCzJ6u+CF0vuAMXaeZ9/GsEJrMhqliv+yO5eIL1I0h+jo2a6U0DM6Rdt6c7gNoGDCZxw0hzooOGwS0yJ/bV9dYNbwqnf5fmtjvWLYeJ6qhx6HsbU7YLAfUWvqQEX7QNvQ8Y9ZckzorTc2rO15LwXdXtHqdEuFWa6suhKdDT48eMWsCIZTzutbyV6WfwxMDyeOHC01fsMK3jl8B1evvraev9BSXuyYyo5zEKd+mX0YGad7OJPgm7YqdtIeKK50IW7pDqqHnTf4CJXQUng0lP1J5j81YrbuumDISBx0zNEqhkiSUWVk16lxVi1ZpFuGq+JndoTrg9P9GPwYuxthr0QciIV0Nihpvmt/ytlNCLGuKT0KyqFmGCfkcjUTLSOa+3oSArklZ7h7ZNEZM7NzxQb3U4t35Tjs41JxT3tz8U4KuBG/w=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2243,
+      "output_tokens": 200,
+      "cache_read_input_tokens": 16360,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1901
+}

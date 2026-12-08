@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_7PYXa9S_MIyoxdIP9pHJuAo",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Toddler story time, Georgetown Library is Saturdays at 10:30am, indoors for Sebby's age. [link-9d337e]\n\nWant another idea?",
+        "citations": null
+      },
+      {
+        "type": "text",
+        "text": "",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2082,
+      "output_tokens": 602,
+      "cache_read_input_tokens": 17332,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3628,
+  "firstParagraphMs": 3588
+}

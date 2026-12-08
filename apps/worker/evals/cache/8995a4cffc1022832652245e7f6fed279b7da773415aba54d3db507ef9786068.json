@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply directly answers the parent's request using grounded information from the tool results, formats the options cleanly across short bubbles with URLs following each pick, and ends with a natural, concise follow-up question in its own bubble.",
+    "score": 5
+  }
+}

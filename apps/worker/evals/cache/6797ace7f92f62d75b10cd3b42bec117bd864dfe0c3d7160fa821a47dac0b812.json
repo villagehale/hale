@@ -1,6 +1,6 @@
 {
   "response": {
-    "id": "msg_gem_Q78Wa7fnDsK5xdIP2OfyqQM",
+    "id": "msg_gem_VPkXa8OyDrSrxdIPzZO4mAE",
     "type": "message",
     "role": "assistant",
     "model": "gemini-4-hydrogen",
@@ -9,14 +9,14 @@
     "content": [
       {
         "type": "text",
-        "text": "{\"lane\": \"in_domain\", \"category\": \"none\", \"reason\": \"asking about the family's swim schedule this week\", \"language\": \"en\", \"language_request\": null}",
+        "text": "{\n  \"lane\": \"in_domain\",\n  \"category\": \"none\",\n  \"reason\": \"Schedule question about swim this week\",\n  \"language\": \"en\",\n  \"language_request\": null\n}",
         "citations": null,
-        "_gemini_signature": "EqgBCqUBAVjVB3uVLr6fwtB9f5SIFIq7Zzm+le3ACfLSkSR/a/Uhjb+uUg8rKRy23bfKos9Hce5bAa0dZ+IDOoECBh7zMYb74xl0SbuH7Zj1Vf6PMlx18ieTm5Zxvp4wTxvGWDcBZboEJwYQu+KWkhjqNsjMVdw7ybB3SP1gWOSuop1e3MnSWiAbKWo11YdJMbWhBX5jmwzq0MiAxLbseKWOpikacrkhm0Dn"
+        "_gemini_signature": "EqwDCqkDAVjVB3vTN0JfCDNLdbAz0YWwqijPCgO6NfbjbsOIq0pQuFBr0HW+gejji1L97nFyjZrgz4haKwr26CTS1IHPU5TGLm6r79C2afG/6pMFdCHeChgE94pM+91WtJs6UAQlLzZOtliBk8yjRbAREll8GVzotvLJZJTaMeazJFGEx2Lvuap3duZ2O2/0a5M8i7NlzZt4h9xN2PP564zWSdHJNnYPfHdmbM79QcTINPfqKpF6FEWwbm0GmvkrULYgNHKorNuD0hlEHhZ8fyBC/nNL5eKPP0nioBVrn28wnUJdd3tK0Ss7CPxTr6wHZ6ZQlKBSND9tlYs+HHx3X3WVxAkjCIYNni2ds4FR7/Wx+TkP7w1S/tHGYMFIHD2J5tTj+kJ2KH/vOTkABp51eZghk+KfiYRLxki5tDEAsWFszdYMVwOtyXcNMYKtzf1+p7CYL3AOI27HhQNc/WrW3XTogzzxsXmbvkn1QFQSeNvb9V7J/oRlRkrLtA27n/pbp+EOgm8mriLEcnncbfY95qrhuRFh3QBkwFKFhcZJATvMByHAMIDbbr1gzLiaT5o="
       }
     ],
     "usage": {
       "input_tokens": 4161,
-      "output_tokens": 55,
+      "output_tokens": 132,
       "cache_read_input_tokens": 0,
       "cache_creation_input_tokens": 0,
       "server_tool_use": {
@@ -25,5 +25,5 @@
       }
     }
   },
-  "elapsedMs": 1754
+  "elapsedMs": 1169
 }

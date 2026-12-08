@@ -1,6 +1,6 @@
 {
   "response": {
-    "id": "msg_gem_T60Wa-DKLt2P1sgP8PyKgQM",
+    "id": "msg_gem_j_QXa_GjJf3h0_gPvr2x4AM",
     "type": "message",
     "role": "assistant",
     "model": "gemini-4-hydrogen",
@@ -9,23 +9,15 @@
     "content": [
       {
         "type": "tool_use",
-        "id": "call_4469152966306071053",
+        "id": "call_7139033383072711988",
         "name": "lookup_conditions",
         "input": {
           "dates": [
             "2026-12-05"
           ],
-          "what": "weather forecast"
+          "what": "weather forecast for Saturday"
         },
-        "_gemini_signature": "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"
-      },
-      {
-        "type": "tool_use",
-        "id": "call_4469152966306072014",
-        "name": "lookup_week",
-        "input": {
-          "date": "2026-12-05"
-        }
+        "_gemini_signature": "EsYHCsMHAVjVB3stFW/PoDoBeZ7t9JfcCowW1h2AgdnGNCdrEor90D2mNC1QJftmnBph03cICRuHzJnCwSd+3dFv8tNpP3XaxRwobAz1DWAaMJS5YYAeHoSt35/XCraS95aE9Bsvbciw/6G/g6uABaYh6419FHTE+9TqUJmcwac/x9hneSb6RFRTieM5nV4XdvBWVOPSblrBRQG11XWmn8Jj/R4/DqdhRf8lSD87kvoifIysXXcdN/MtwWqqFdf3iBUBW96b7NWPo07fP7GW1jCLP4FVGm+dgEMkO95FME/Km+CJgTMbxUhysAHOfYccmUy/epMdyAxnAQe/2uidB5bMW9/kNoLgIsMC+slUUpeuRvElENj8xdO3mo4GOcp2ICPX6OZmdBUjqKQielvyA/3aSyybBkTuSH6ws3yBXbMhysPPIZaEZj8VfRvG1U1mYRlpbsq8pkhuNWfmBFow4+FHcNp/4GS93ELz3oclSkFW8anPdeCcsHswLT0GEbMBH7RvnfbWvuhkLGQsA1uc1Lhr6fKjkXid2eTK0kMmre3wYkvrEHQIcfzpY9/gD8qli6FzDYqekXXDZZATvQc3T3B4f86LEUjO2oWmZwd8a/u+7/MxKsmFUw4MIecRSSLSESZfcCd8v7ci5GseLS3cA4nTUVpDm3pSE6H366UX7dajgqHE3avc5xpNXaUXfZFov7CpsnqG5Ze3yWvYady9nE83CitGd6JcQumV+TlP9+rXMsq35llERlgMof092/FPW9FayRw7lvG7wSdbnFzNNTdbaNVhPbBostJaJ/W92SXOyX2IY5K3WluSs62HBGtTdGTZU8J1MnAFqAHjoGPIBwZ1FTn55cUpYfuOdR8Ci0UKCjmsfipVI8/ukR4ogRZJnv+PrWaxxB05lEFdgc3EbzoZlOWt3nsZnra9dsIrp+Oa/y8UIfItztrjrvz/zguEt+TQNVLd7Xq8ZGZKXzsTle0KYj2elxMFzmHX9clFYpuu7CZL4NCzGkeyRsnyzo3RDvV34NM0gfW2SiZOBzVBTsgGiXN1q7kvCXhoDRwLbF+q+zZL0dRkSW8KD48+0fDBnxs60tDaMrzfihfo0Cpt0w2JQKZo9miu+L2HHNltMDOUNcC1dhQjLijpw2XHwFpoMKSy4enShim0NbLoCQkcx9Tbys+uBcpclHYQNb7YtzmDoggHTf5/y+D9IwB4RJRnTCP0GdosAPzXN2bfcoMtH9VjmErvbLrz0e8OvqVRt1uGIJyhQS0SpnAKG1iu9onxmxpM+HeRay9Q"
       },
       {
         "type": "text",
@@ -35,7 +27,7 @@
     ],
     "usage": {
       "input_tokens": 2049,
-      "output_tokens": 539,
+      "output_tokens": 230,
       "cache_read_input_tokens": 16361,
       "cache_creation_input_tokens": 0,
       "server_tool_use": {
@@ -44,5 +36,5 @@
       }
     }
   },
-  "elapsedMs": 5949
+  "elapsedMs": 1604
 }
