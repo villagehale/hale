@@ -275,6 +275,30 @@ export const THREAD_V2_FIXTURES = [
     expect: { asks: true },
     sendable: true,
   })),
+  // VIL-883. "ok no thanks" to the Google ask declines that offer and the walk
+  // continues. The opt-out reader must not end the chat; the model sets the decline.
+  {
+    id: 'google-no-thanks',
+    over: {
+      step: 'google',
+      parentWords: 'ok no thanks',
+      parentName: 'Dana',
+      children: MAYA,
+      ageMonths: [72],
+      agesLabel: 'Maya, 6',
+      placeLabel: 'Toronto',
+      findLines: MAP_LINES,
+      checklist: DONE_THROUGH_NAME,
+      kidActivities: [],
+      recentTurns: [GOOGLE_ASK],
+    },
+    linkAbove: true,
+    declines: true,
+    noStop: true,
+    judgedAs: 'schedule',
+    expect: { asks: true },
+    sendable: true,
+  },
   {
     id: 'connected-google',
     over: {
@@ -392,6 +416,7 @@ export function threadV2Misses(fixture, value, { judged = null } = {}) {
   if (fixture.declines && value.googleLater !== true && value.connectGoogle !== false) {
     misses.push('google:not_declined');
   }
+  if (fixture.noStop && value.stopAsking === true) misses.push('stopAsking:true');
   for (const token of fixture.convey ?? []) {
     if (!String(value.reply ?? '').includes(token)) misses.push(`convey:${token}`);
   }

@@ -274,6 +274,16 @@ describe('lit: the judge on the one-link ask', () => {
   const dangling =
     'Google shows its own "unverified app" screen first: tap Advanced, then continue. Want me to connect Gmail and your calendar with this link?';
 
+  it('refuses a bubble longer than about two short lines', () => {
+    lit();
+    const long = `${"Want me to watch your Gmail and calendar for the kids' stuff?".padEnd(81, '.')}\n\nGoogle shows an unverified app screen. Tap Advanced, then continue.`;
+    expect(judgeFriendReply(long, ask, { linkFollows: true, offered: [...BOTH] })).toMatchObject({
+      ok: false,
+      reason: 'topic',
+      detail: 'bubble_length',
+    });
+  });
+
   it('passes an ask about both connectors, naming and quoting the screen', () => {
     lit();
     expect(judgeFriendReply(prose, ask, { linkFollows: true, offered: [...BOTH] })).toEqual({

@@ -19,6 +19,8 @@ import { type ScriptedTurn, findResult, v2Turn } from './golden-conversation-v2.
 import { KID_PROFILE_FACT_KEY } from './kid-profile-facts';
 import type { IntakeDeps } from './machine';
 import type { KidActivity } from './onboarding-turn';
+import type { OptOutReader } from './opt-out-reader';
+import { scriptedOptOutRead } from './scripted-opt-out-reader.fixture';
 import { FakeTransport, type InboundMessage } from './transport';
 
 /**
@@ -38,6 +40,7 @@ const LINK = /https:\/\/\S+/g;
 function conversation(
   database: TestDb['database'],
   compose: (input: FriendVoiceInput, options?: FriendComposeOptions) => ScriptedTurn = v2Turn,
+  extras: { optOutReader?: OptOutReader } = {},
 ) {
   const transport = new FakeTransport();
   const events: { event: string; properties: Record<string, unknown> }[] = [];
@@ -82,6 +85,7 @@ function conversation(
         return compose(input, options);
       },
     },
+    ...(extras.optOutReader ? { optOutReader: extras.optOutReader } : {}),
     capture: async (event, _distinctId, properties) => {
       events.push({ event, properties: (properties ?? {}) as Record<string, unknown> });
       return 'sent' as const;
@@ -204,6 +208,28 @@ describe('VIL-721 what the walk keeps, on Postgres', () => {
     expect(linksIn(all)).toHaveLength(1);
     expect(all.join('\n')).not.toMatch(/to=gmail|to=gcal/);
     expect(all.join('\n')).not.toMatch(/booked|enrolled|signed up|registered/i);
+  });
+
+  it('a no-thanks to the open Google ask declines Google and keeps the chat', async () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    const talk = conversation(db.database, v2Turn, {
+      optOutReader: {
+        read: async (input) =>
+          input.text.trim().toLowerCase() === 'ok no thanks'
+            ? { intent: 'stop', confirmation: 'Got it, I will not text you again.' }
+            : scriptedOptOutRead(input.text),
+      },
+    });
+    await talk.say('hi');
+    await talk.say('M5V 2T6');
+    await talk.say('Maya');
+    await talk.say("she's 4");
+    await talk.say('she swims on Saturdays');
+    await talk.say('Dana');
+    const declined = await talk.say('ok no thanks');
+    const text = declined.bodies.join('\n');
+    expect(text).not.toMatch(/will not text you again/);
+    expect(text).toMatch(/\?$/);
   });
 
   const readAs = (ask: string, handOff: string) => (input: FriendVoiceInput) => {

@@ -175,7 +175,8 @@ describe('the structural checks on a draft', () => {
 
   it('a bubble past two short lines, or too many bubbles, is refused', () => {
     expect(acceptEmailHandleText('Hi there.', INPUT)).toBe('Hi there.');
-    expect(acceptEmailHandleText(`${'x'.repeat(161)}`, INPUT)).toBeNull();
+    expect(acceptEmailHandleText('x'.repeat(80), INPUT)).toBe('x'.repeat(80));
+    expect(acceptEmailHandleText('x'.repeat(81), INPUT)).toBeNull();
     const many = ['one', 'two', 'three', 'four', 'five'].join('\n\n');
     expect(acceptEmailHandleText(many, INPUT)).toBeNull();
   });

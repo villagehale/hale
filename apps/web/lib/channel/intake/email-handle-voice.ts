@@ -16,13 +16,13 @@ import { forceToolJson } from '~/lib/pipeline/structured';
  * reason; then nothing goes out.
  */
 
-/** What is true for every sender on this path. Facts, never sentences. */
+/** What is true for every sender on this path. Notes for the writer, not lines to paste. */
 export const EMAIL_HANDLE_FACTS = {
-  hale: "Hale finds kids' classes and rec programs and signs them up",
+  hale: 'Hale',
   whyNotYet:
-    'this message came from an email address, so Hale cannot see their family yet and nothing is set up here',
+    'the message arrived from an email address; their family is not visible from here; nothing is set up',
   whatWorks:
-    'a text they send Hale from their own mobile is what starts things. A number typed in this thread does not, and Hale does not message a number typed here',
+    'a text they send from their own mobile is what starts this; a number typed here is not messaged and does not start it',
 } as const;
 
 export const EMAIL_HANDLE_MEANINGS = {
@@ -31,8 +31,8 @@ export const EMAIL_HANDLE_MEANINGS = {
   theirAsk: 'the specific thing they asked about stays in this reply',
 } as const;
 
-/** Two short lines on a phone. Same cap as the walk. */
-const EMAIL_HANDLE_BUBBLE_MAX = 160;
+/** About two short lines on a phone. The lit walk uses the same cap. The Kat walk stays at 160. */
+const EMAIL_HANDLE_BUBBLE_MAX = 80;
 /** A hello, what Hale does, how to start, and the thing they asked. */
 const EMAIL_HANDLE_BUBBLE_CAP = 4;
 

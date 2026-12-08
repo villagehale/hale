@@ -73,6 +73,7 @@ export function v2Turn(input: FriendVoiceInput): ScriptedTurn {
   }
   if (input.step === 'schedule' && (input.scheduled ?? []).length > 0) capture.scheduleDone = true;
   if (/^(no|nope)$/i.test(words) && input.step === 'google') capture.connectGoogle = false;
+  if (input.step === 'google' && /^ok no thanks$/i.test(words)) capture.googleLater = true;
 
   const known = input.checklist;
   const postalKnown = Boolean(capture.postalCode) || Boolean(input.placeLabel) || known?.postal;
@@ -87,7 +88,8 @@ export function v2Turn(input: FriendVoiceInput): ScriptedTurn {
     capture.activitiesNone === true ||
     known?.activities !== false;
   const nameKnown = Boolean(capture.parentName) || Boolean(input.parentName) || known?.name;
-  const googleKnown = capture.connectGoogle != null || known?.google !== false;
+  const googleKnown =
+    capture.connectGoogle != null || capture.googleLater === true || known?.google !== false;
   const scheduleKnown = capture.scheduleDone || known?.schedule === true;
   const coparentKnown = capture.coparentGroup != null || known?.coparent === true;
 
@@ -107,8 +109,7 @@ export function v2Turn(input: FriendVoiceInput): ScriptedTurn {
   // The yes to the one link: its receipt, about both, asking nothing.
   if (input.step === 'google' && capture.connectGoogle === true && !known?.google) {
     return {
-      reply:
-        "Great, the link is right there. Tap it when you're ready and I'll text you what I see.",
+      reply: "The link is right there. Tap it when you're ready.",
       capture,
       connectorsOffered: ['gmail', 'calendar'],
     };

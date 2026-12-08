@@ -185,6 +185,31 @@ export async function recordStopRan(
     );
 }
 
+/** The stop on this text already ran. A pending mark has not, so the onboarding model
+ * can still read the same text as a decline of the open offer. */
+export async function stopAlreadyRan(
+  database: Database,
+  input: { phoneHash: string; providerMessageId: string },
+): Promise<boolean> {
+  const [row] = await database
+    .select({ id: schema.optOutHeldMessages.providerMessageId })
+    .from(schema.optOutHeldMessages)
+    .where(and(heldTextOf(input), eq(schema.optOutHeldMessages.kind, STOP_RAN_HOLD)))
+    .limit(1);
+  return row !== undefined;
+}
+
+/** A pending stop the onboarding model read as a decline of the open offer, before
+ * the stop ran. A stop that already ran is not released here. */
+export async function releaseUncommittedStop(
+  database: Database,
+  input: { phoneHash: string; providerMessageId: string },
+): Promise<void> {
+  await database
+    .delete(schema.optOutHeldMessages)
+    .where(and(heldTextOf(input), eq(schema.optOutHeldMessages.kind, STOP_PENDING_HOLD)));
+}
+
 /** This number's held text is a stop already read, pending or ran: a later read of the
  * same text does not decide it again. */
 export async function isHeldStop(
