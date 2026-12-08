@@ -232,6 +232,28 @@ export async function releaseOwnedTurn(database: Database, token: string): Promi
     );
 }
 
+/**
+ * The drain's delete of an unfinished claim. Only a row already past its life.
+ * A takeover refreshes `claimedAt` in the same moment the drain read "free", so
+ * a delete by message id alone would remove the new owner's row.
+ */
+export async function releaseStaleUnfinishedClaim(
+  database: Database,
+  providerMessageId: string,
+  now: Date,
+): Promise<void> {
+  const claims = schema.smsIntakeTurnClaims;
+  await database
+    .delete(claims)
+    .where(
+      and(
+        eq(claims.providerMessageId, providerMessageId),
+        isNull(claims.completedAt),
+        lt(claims.claimedAt, ownedTurnStaleBefore(now)),
+      ),
+    );
+}
+
 /** The process that held this token has stopped. The row stays unfinished, claimed
  * before the lease window, so the next delivery takes it over. Epoch would be swept
  * as retention and the takeover would never run. A token that no longer owns the row
