@@ -97,7 +97,10 @@ function conversation(
     transport,
     events,
     seen,
-    say: async (body: string, where: { group?: boolean } = {}) => {
+    say: async (
+      body: string,
+      where: { group?: boolean; providerAnsweredKeyword?: 'stop' | 'start' | 'help' | null } = {},
+    ) => {
       sequence += 1;
       clock = new Date(clock.getTime() + 60_000);
       vi.setSystemTime(clock);
@@ -110,6 +113,9 @@ function conversation(
         transport: 'imessage',
         chatId: where.group ? GROUP_CHAT : CHAT,
         ...(where.group ? { isGroup: true } : {}),
+        ...(where.providerAnsweredKeyword
+          ? { providerAnsweredKeyword: where.providerAnsweredKeyword }
+          : {}),
       };
       await routeInboundText(
         {
@@ -230,6 +236,36 @@ describe('VIL-721 what the walk keeps, on Postgres', () => {
     const text = declined.bodies.join('\n');
     expect(text).not.toMatch(/will not text you again/);
     expect(text).toMatch(/\?$/);
+  });
+
+  it('a real stop while the Google offer is open still stops', async () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    const talk = conversation(db.database, v2Turn);
+    for (const words of ['hi', 'M5V 2T6', 'Maya', "she's 4", 'she swims on Saturdays', 'Dana']) {
+      await talk.say(words);
+    }
+    const stopped = await talk.say('stop');
+    expect(stopped.bodies.join('\n')).toContain('Done, you will not hear from me again.');
+  });
+
+  it('a carrier STOP while the Google offer is open stops, even when the words decline the offer', async () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    const talk = conversation(db.database, v2Turn, {
+      optOutReader: {
+        read: async (input) =>
+          input.text.trim().toLowerCase() === 'ok no thanks'
+            ? { intent: 'stop', confirmation: 'Got it, I will not text you again.' }
+            : scriptedOptOutRead(input.text),
+      },
+    });
+    for (const words of ['hi', 'M5V 2T6', 'Maya', "she's 4", 'she swims on Saturdays', 'Dana']) {
+      await talk.say(words);
+    }
+    const stopped = await talk.say('ok no thanks', { providerAnsweredKeyword: 'stop' });
+    // The carrier already sent the STOP confirmation, so Hale sends nothing and does not continue.
+    expect(stopped.bodies.join('\n')).not.toMatch(/\?/);
+    const [session] = await db.database.select().from(schema.smsIntakeSessions);
+    expect(session?.state).toBe('stopped');
   });
 
   const readAs = (ask: string, handOff: string) => (input: FriendVoiceInput) => {

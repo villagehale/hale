@@ -83,7 +83,12 @@ async function run(mode) {
     const request = await voice.emailHandleReplyRequest(input);
     const draft = await call(id, request);
     const raw = String(draft.value?.text ?? '');
-    const body = draft.dry ? null : voice.acceptEmailHandleText(raw, input);
+    // One recorded draw. A bubble past about 80 characters is settled the way a
+    // rewrite that is still long is sent: split at the model's own sentences.
+    const accepted = draft.dry ? null : voice.acceptEmailHandleText(raw, input);
+    const body = draft.dry
+      ? null
+      : (accepted ?? voice.acceptEmailHandleText(raw, input, { settle: true }));
     const rules = voice.emailHandleRules(input, draft.value?.numberGiven === true);
     const checked = await check(id, body ?? raw, input.parentWords, rules);
     const verdict = await judge(id, {

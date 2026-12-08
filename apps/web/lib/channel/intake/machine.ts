@@ -819,6 +819,7 @@ async function runIntakeTurn(
     }
     // A reply to the open Google offer is not decided here. The onboarding model
     // says whether it declined that offer or wants no further texts. No word list.
+    // A carrier STOP is the keyword itself, so it is not deferred.
     const googleOpen =
       inbound.isGroup !== true && reading?.intent === 'stop' && googleOfferAwaiting(found);
     const stopRan =
@@ -828,7 +829,7 @@ async function runIntakeTurn(
             providerMessageId: inbound.providerId,
           })
         : false;
-    const deferGoogleStop = googleOpen && !stopRan;
+    const deferGoogleStop = googleOpen && !stopRan && inbound.providerAnsweredKeyword !== 'stop';
     if ((reading?.intent === 'stop' || settled === 'kept_for_stop') && !deferGoogleStop) {
       return stopThenReleaseHold(
         database,

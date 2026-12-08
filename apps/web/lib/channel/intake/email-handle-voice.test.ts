@@ -151,6 +151,18 @@ describe('what a verdict does', () => {
     expect(await voice.write(INPUT)).toEqual({ status: 'unwritten', reason: 'judge_failed' });
   });
 
+  it('a bubble past 80 is asked once, then its own sentences are sent', async () => {
+    const long =
+      'Hale is here, and this note came in from an email address. A text from your own phone is how it starts.';
+    const { voice, seen } = scripted([{ numberGiven: false, text: long }], [OK]);
+    const written = await voice.write(INPUT);
+    expect(written.status).toBe('written');
+    if (written.status !== 'written') return;
+    expect(written.text).toContain('\n\n');
+    expect(seen[1]).toMatchObject({ previousTextNotSent: 'too_long' });
+    expect(seen).toHaveLength(3);
+  });
+
   it('a writer that fails, or writes nothing, sends nothing', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const down = scripted([new Error('secret words in the error')], [OK]);
@@ -173,12 +185,20 @@ describe('the structural checks on a draft', () => {
     expect(acceptEmailHandleText('This is Hale.', identity)).toBeNull();
   });
 
-  it('a bubble past two short lines, or too many bubbles, is refused', () => {
+  it('a bubble past two short lines is asked again, then split; too many bubbles stay refused', () => {
     expect(acceptEmailHandleText('Hi there.', INPUT)).toBe('Hi there.');
     expect(acceptEmailHandleText('x'.repeat(80), INPUT)).toBe('x'.repeat(80));
     expect(acceptEmailHandleText('x'.repeat(81), INPUT)).toBeNull();
+    expect(acceptEmailHandleText('x'.repeat(81), INPUT, { settle: true })).toBe('x'.repeat(81));
+    const long =
+      'Hale is here, and this note came in from an email address. A text from your own phone is how it starts.';
+    const settled = acceptEmailHandleText(long, INPUT, { settle: true });
+    expect(acceptEmailHandleText(long, INPUT)).toBeNull();
+    expect(settled).toContain('\n\n');
+    expect(settled?.split('\n\n').every((bubble) => bubble.length <= 80)).toBe(true);
     const many = ['one', 'two', 'three', 'four', 'five'].join('\n\n');
     expect(acceptEmailHandleText(many, INPUT)).toBeNull();
+    expect(acceptEmailHandleText("I don't have an answer on ballet.", INPUT)).toBeNull();
   });
 
   it('a link, and a time nobody gave, are refused; a time the answer gave is not', () => {

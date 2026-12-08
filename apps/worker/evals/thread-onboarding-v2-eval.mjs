@@ -144,23 +144,28 @@ async function record() {
   for (const fixture of THREAD_V2_FIXTURES) {
     const input = inputFor(fixture);
     const tag = `thread-onboarding-v2:${fixture.id}`;
-    const result = await cachedToolCall({
-      tag,
-      lane,
-      system: (await voice.friendVoiceSystem(input, fixture.prompt === 'short')).system,
-      userMessage: JSON.stringify(voice.friendVoiceContext(input)),
-      toolName: voice.ONBOARDING_REPLY_TOOL,
-      toolDescription: voice.ONBOARDING_REPLY_TOOL_DESCRIPTION,
-      toolSchema: voice.onboardingReplyToolSchema(input),
-      maxTokens: voice.onboardingReplyMaxTokens(),
-      cachedOnly,
-      getClient,
-      cost,
-    }).catch((err) => {
-      // A draw production refuses (call markup in a field) is that refusal, named.
-      if (err?.name !== 'StructuredOutputError') throw err;
-      return { refused: err.outcome, value: null };
-    });
+    const draw = async (drawTag) =>
+      cachedToolCall({
+        tag: drawTag,
+        lane,
+        system: (await voice.friendVoiceSystem(input, fixture.prompt === 'short')).system,
+        userMessage: JSON.stringify(voice.friendVoiceContext(input)),
+        toolName: voice.ONBOARDING_REPLY_TOOL,
+        toolDescription: voice.ONBOARDING_REPLY_TOOL_DESCRIPTION,
+        toolSchema: voice.onboardingReplyToolSchema(input),
+        maxTokens: voice.onboardingReplyMaxTokens(),
+        cachedOnly,
+        getClient,
+        cost,
+      }).catch((err) => {
+        // A draw production refuses (call markup in a field) is that refusal, named.
+        // Markup is asked once more, the same request, under its own cache tag.
+        // It is not stripped: stripping would keep the answer and drop the field.
+        if (err?.name !== 'StructuredOutputError') throw err;
+        return { refused: err.outcome, value: null };
+      });
+    let result = await draw(tag);
+    if (result.refused === 'tool_markup') result = await draw(`${tag}:markup-retry`);
     if (result.dry) {
       console.info(`DRY   ${fixture.id}`);
       continue;
@@ -170,10 +175,12 @@ async function record() {
       console.info(`FAIL  ${fixture.id.padEnd(28)} refused:${result.refused}`);
       continue;
     }
-    // The production judge for the step code judges, with the link this turn carries.
+    // The production judge, on the text the sender would actually send. A bubble
+    // past about 80 characters is split at the model's own sentences first.
+    const settled = voice.settleLitWalkReply(String(result.value?.reply ?? ''));
     const judged = fixture.sendable
       ? voice.judgeFriendReply(
-          String(result.value?.reply ?? ''),
+          settled.text,
           { ...input, step: fixture.judgedAs ?? input.step },
           {
             linkFollows: fixture.linkFollows === true,
@@ -181,7 +188,13 @@ async function record() {
             ahaMention: result.value?.ahaMention ?? null,
             yesToLink: result.value?.connectGoogle === true && input.step === 'google',
             parentAsked: result.value?.parentQuestion === true,
+            lengthSettled: settled.settled,
             offered: result.value?.connectorsOffered,
+            asksCount: result.value?.asksCount,
+            asksName: result.value?.asksName,
+            speaksAsParent: result.value?.speaksAsParent,
+            questionBeforeList: result.value?.questionBeforeList,
+            connectorsOffered: result.value?.connectorsOffered,
           },
         )
       : null;
