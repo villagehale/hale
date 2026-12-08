@@ -341,6 +341,7 @@ function stubTools(
       tool(
         'search_village',
         async (input) => {
+          process.stdout.write(`early-search miss | case=${fixture.id}\n`);
           const place = record('search_village', input);
           await sleep(FIND_SEARCH_MS);
           const result = { place, picks: handOver(place) };
@@ -356,6 +357,7 @@ function stubTools(
             return {};
           },
           commit: async (_read, input) => {
+            process.stdout.write(`early-search hit | case=${fixture.id}\n`);
             const place = record('search_village', input);
             const result = { place, picks: handOver(place) };
             seen.results.push({ tool: 'search_village', result, pages: pageList(place) });

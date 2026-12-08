@@ -72,7 +72,9 @@ const noDatabase = new Proxy(
 
 const CTX = { familyId: 'fam-1', actor: 'parent-1' };
 const GUARD = { async writeAudit() {} };
-const finder = { find: vi.fn(async () => ({ found: false as const, reason: 'no_picks' as const })) };
+const finder = {
+  find: vi.fn(async () => ({ found: false as const, reason: 'no_picks' as const })),
+};
 
 beforeEach(() => {
   writes.offers = 0;

@@ -3525,15 +3525,13 @@ describe('channelCoachRuntime · early search on a find turn (VIL-952)', () => {
     expect(JSON.stringify(r.seen)).not.toContain('EARLY-');
   });
 
-  it('hit: the same arguments commit the early read exactly once, and the plan rides the context', async () => {
+  it('hit: the same arguments commit the early read exactly once, and the model is told nothing about it', async () => {
     const r = run({ query: 'swim' });
     await r.respond;
     expect(r.calls).toEqual({ read: 1, commit: 1, handler: 0 });
     expect(r.audits).toEqual(['tool:search_village']);
     expect(r.seen[0]?.results).toEqual([{ candidates: ['EARLY-swim'] }]);
-    expect((r.seen[0]?.context as Record<string, unknown>).plannedSearch).toEqual({
-      query: 'swim',
-    });
+    expect(r.seen[0]?.context as Record<string, unknown>).not.toHaveProperty('plannedSearch');
   });
 
   it('an unlit turn reads no arguments and starts no search', async () => {

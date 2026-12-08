@@ -491,9 +491,11 @@ export function evalClaudeClient(options = {}) {
       taskClass: 'parent_reply',
       env: { ...env, MODEL_ROUTE_PARENT_REPLY: subjectRoute },
       fetch: options.fetch,
-      // A Gemini turn with thinking and tools can run past the SDK's 60s; an eval waits.
-      timeout: options.timeout ?? 180_000,
-      maxRetries: options.maxRetries ?? 2,
+      // The hot SMS path's own budget (HOT_SMS_CLIENT_OPTIONS in apps/web/lib/pipeline/client.ts):
+      // 30s, and no retry on the primary, because Prod's second try is the other provider.
+      // An eval that waits longer than Prod hides the hangs a parent would meet.
+      timeout: options.timeout ?? 30_000,
+      maxRetries: options.maxRetries ?? 0,
     });
   }
   if (!options.baseURL && !isDryRun()) assertNotDirectAnthropic(env);

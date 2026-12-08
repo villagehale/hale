@@ -1250,13 +1250,6 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 : null;
               // Only a turn that holds the week is told what it is, so every other turn
               // keeps its prompt bytes.
-              if (earlySearch) {
-                const addendum = await loadCronSkill('coach-planned-search');
-                skillForTurn = {
-                  ...skillForTurn,
-                  instructions: `${skillForTurn.instructions}\n\n${addendum.instructions}`,
-                };
-              }
               if (thisWeek !== null) {
                 const addendum = await loadCronSkill('coach-this-week');
                 skillForTurn = {
@@ -1362,7 +1355,6 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               let coachContext: object = {
                 ...turnContext,
                 ...(thisWeek !== null ? { thisWeek } : {}),
-                ...(earlySearch && plannedSearch ? { plannedSearch } : {}),
               };
               let degraded = false;
               const degrade = (err: unknown) => {
