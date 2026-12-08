@@ -366,6 +366,79 @@ describe('a current day named beside an older date, read on Tue Dec 8 at 10 AM T
   });
 });
 
+describe('this Sunday is the next Sunday on or after the queue day', () => {
+  const skate = 'Family skate this Sunday at the rink.';
+
+  it('keeps this Sunday queued and reviewed on Saturday, when Sunday is tomorrow', () => {
+    const item = line({
+      id: 'skate',
+      what: skate,
+      queuedAt: '2026-12-12T14:00:00.000Z',
+    });
+    expect(shaped([item], new Date('2026-12-12T15:00:00.000Z')).send).toEqual([item]);
+  });
+
+  it('keeps this Sunday queued and reviewed on Friday', () => {
+    const item = line({
+      id: 'skate',
+      what: skate,
+      queuedAt: '2026-12-11T14:00:00.000Z',
+    });
+    expect(shaped([item], new Date('2026-12-11T15:00:00.000Z')).send).toEqual([item]);
+  });
+
+  it('keeps a pajama night queued Monday and reviewed Tuesday', () => {
+    const item = line({
+      id: 'pajama',
+      what: 'Library pajama night this Sunday.',
+      queuedAt: '2026-12-07T15:00:00.000Z',
+    });
+    expect(shaped([item], DEC8).send).toEqual([item]);
+  });
+
+  it('keeps this Sunday queued Tuesday, including when the parent asked for it', () => {
+    const asked = line({
+      id: 'skate',
+      what: 'Family skate this Sunday',
+      queuedAt: QUEUED_DEC8,
+      parentRequested: true,
+    });
+    const open = line({ ...asked, parentRequested: false });
+    expect(shaped([open], DEC8)).toEqual({ send: [open], drop: [], hold: [] });
+    expect(shaped([asked], DEC8)).toEqual({ send: [asked], drop: [], hold: [] });
+  });
+});
+
+describe('a weekday that only names an explicit date', () => {
+  const review = DEC8;
+
+  it.each([
+    ['Saturday Dec 5', '2026-12-05T15:00:00.000Z'],
+    ['Monday Dec 7', '2026-12-07T15:00:00.000Z'],
+  ])('drops the Dec 2 dinner queued %s and read on Dec 8', (_label, queuedAt) => {
+    const item = line({
+      id: 'dinner',
+      what: "You're all set for the EarlyON Holiday Dinner on Wednesday, Dec 2 at 5:00 PM.",
+      queuedAt,
+    });
+    expect(shaped([item], review).drop).toEqual([{ id: 'dinner', reason: 'past_event' }]);
+    expect(shaped([item], review).send).toEqual([]);
+  });
+
+  it.each([
+    ['Wed Dec 2', "You're all set for the EarlyON Holiday Dinner on Wed Dec 2 at 5:00 PM."],
+    ['Dec 2 (Wed)', "You're all set for the EarlyON Holiday Dinner on Dec 2 (Wed) at 5:00 PM."],
+  ])('drops a %s label instead of reading a later weekday', (_label, what) => {
+    const item = line({
+      id: 'dinner',
+      what,
+      queuedAt: '2026-12-05T15:00:00.000Z',
+    });
+    expect(shaped([item], review).drop).toEqual([{ id: 'dinner', reason: 'past_event' }]);
+    expect(shaped([item], review).send).toEqual([]);
+  });
+});
+
 describe('family language and calendar openers', () => {
   const gymnastics = BURST_LINES.find((item) => item.key === 'activity_followup:gymnastics');
   const headsUp = BURST_LINES[0]?.what ?? '';

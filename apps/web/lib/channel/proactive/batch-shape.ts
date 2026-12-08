@@ -15,8 +15,9 @@ import { TEXT_CHARS } from './tools';
  *
  * A follow-up about something that already happened stays. An offer is past only when
  * every date it mentions is past: a booking date and "today" are both dates, and one
- * current day keeps the line. A weekday is read from the day the line was queued.
- * What the parent asked for is not dropped on that reading. It waits, and the text stays.
+ * current day keeps the line. "this Sunday" is the next Sunday on or after the queue
+ * day. A weekday written beside a calendar date names that date. What the parent asked
+ * for is not dropped on that reading. It waits, and the text stays.
  */
 
 /** One review sends at most this many lines. The rest wait an hour. */
@@ -248,22 +249,34 @@ const WEEKDAY_SUN0: Readonly<Record<string, number>> = {
   saturday: 6,
 };
 
+/** A short name can label a date ("Wed", "Dec 2 (Wed)") without being a day of its own. */
+const WEEKDAY_SHORT: Readonly<Record<string, number>> = {
+  sun: 0,
+  mon: 1,
+  tue: 2,
+  wed: 3,
+  thu: 4,
+  fri: 5,
+  sat: 6,
+};
+
 /**
- * Days the words name, measured from the queue day. "today" is that day. A bare
- * weekday is the next one on or after it, so "Thursday" queued on Thursday is that
- * Thursday. "this" is the same Sunday-start week. "next" is seven days after that.
+ * Days the words name, measured from the queue day. "today" is that day. "this
+ * Sunday" and a bare "Sunday" are the next Sunday on or after that day, so a
+ * Saturday's "this Sunday" is tomorrow. "next" is seven days after that. A weekday
+ * written beside a calendar date names that date and is not a second day.
  */
 function relativeDayKeys(text: string, queuedAt: string, timeZone: string): string[] {
   const anchor = dayKeyOf(queuedAt, timeZone);
   const keys = new Set<string>();
   for (const shift of relativeShifts(text)) keys.add(addDaysToKey(anchor, shift));
   const words = foldedWords(text);
+  const labeled = weekdayLabelsOnDates(words);
   for (let i = 0; i < words.length; i++) {
     const index = WEEKDAY_SUN0[words[i] ?? ''];
-    if (index === undefined) continue;
+    if (index === undefined || labeled.has(i)) continue;
     const prev = words[i - 1] ?? '';
-    const which = prev === 'next' ? 'next' : prev === 'this' ? 'this' : 'bare';
-    keys.add(weekdayAnchored(anchor, index, which, timeZone));
+    keys.add(weekdayAnchored(anchor, index, prev === 'next' ? 'next' : 'onOrAfter', timeZone));
   }
   return [...keys];
 }
@@ -271,17 +284,43 @@ function relativeDayKeys(text: string, queuedAt: string, timeZone: string): stri
 function weekdayAnchored(
   anchor: string,
   weekdaySun0: number,
-  which: 'this' | 'next' | 'bare',
+  which: 'next' | 'onOrAfter',
   timeZone: string,
 ): string {
   const anchorDow = WEEKDAYS.indexOf(weekdayOf(anchor, timeZone));
-  if (which === 'bare') {
-    let delta = weekdaySun0 - anchorDow;
-    if (delta < 0) delta += 7;
-    return addDaysToKey(anchor, delta);
+  let delta = weekdaySun0 - anchorDow;
+  if (delta < 0) delta += 7;
+  const onOrAfter = addDaysToKey(anchor, delta);
+  return which === 'next' ? addDaysToKey(onOrAfter, 7) : onOrAfter;
+}
+
+/** Word indexes of a weekday that only names the calendar date beside it. */
+function weekdayLabelsOnDates(words: readonly string[]): Set<number> {
+  const labeled = new Set<number>();
+  for (const span of calendarWordSpans(words)) {
+    for (const index of [span.start - 1, span.end + 1]) {
+      const word = words[index] ?? '';
+      if (WEEKDAY_SUN0[word] !== undefined || WEEKDAY_SHORT[word] !== undefined) labeled.add(index);
+    }
   }
-  const sameWeek = addDaysToKey(anchor, weekdaySun0 - anchorDow);
-  return which === 'next' ? addDaysToKey(sameWeek, 7) : sameWeek;
+  return labeled;
+}
+
+function calendarWordSpans(words: readonly string[]): Array<{ start: number; end: number }> {
+  const names = monthNames();
+  const spans: Array<{ start: number; end: number }> = [];
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i] ?? '';
+    const month = names.get(word.replace(/\.$/, ''));
+    if (month && dayNumberIn(words[i + 1] ?? '')) {
+      spans.push({ start: i, end: yearNumberIn(words[i + 2]) ? i + 2 : i + 1 });
+      continue;
+    }
+    if (dayNumberIn(word) && names.get((words[i + 1] ?? '').replace(/\.$/, ''))) {
+      spans.push({ start: i, end: yearNumberIn(words[i + 2]) ? i + 2 : i + 1 });
+    }
+  }
+  return spans;
 }
 
 function relativeShifts(text: string): number[] {
