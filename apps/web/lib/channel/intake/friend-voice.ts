@@ -227,6 +227,8 @@ export interface FriendTurn {
 export interface FriendFindGroup {
   category: string;
   lines: readonly string[];
+  /** Official https pages, parallel to lines. Code places each one as its own bubble. */
+  pages?: readonly string[];
 }
 
 /** One kid as stored: name and age, either may still be unknown. */
@@ -693,12 +695,17 @@ const scheduleAddSchema = z.object({
   child: z.string().nullable().optional().default(null),
 });
 
+/** The two characters backslash-n are a line break the model escaped. They stay inside this bubble. */
+function unescapeLeadNewlines(text: string): string {
+  return text.replace(/\\n/g, '\n');
+}
+
 function leadText(value: unknown): string {
-  if (typeof value === 'string') return value;
+  if (typeof value === 'string') return unescapeLeadNewlines(value);
   if (value && typeof value === 'object') {
     const row = value as Record<string, unknown>;
     for (const key of ['lead', 'text', 'groupLead', 'intro']) {
-      if (typeof row[key] === 'string') return row[key] as string;
+      if (typeof row[key] === 'string') return unescapeLeadNewlines(row[key]);
     }
   }
   return '';
@@ -715,7 +722,7 @@ function splitLeadString(text: string): string[] {
       // Not JSON after all: the string is one bubble.
     }
   }
-  return [trimmed];
+  return [unescapeLeadNewlines(trimmed)];
 }
 
 /**
@@ -731,6 +738,66 @@ export function readGroupLeads(value: unknown): string[] | null {
     return Object.values(value as Record<string, unknown>).map((item) => leadText(item).trim());
   }
   return null;
+}
+
+const ACTIVITIES_ASK = /\bactivit/i;
+const ACTIVITIES_KIND = /\b(lessons?|sports?|classes?|do)\b/i;
+const REFUSES_LINKS =
+  /can(?:not|'t|’t)\s+send\s+(?:a\s+|the\s+|any\s+)?links?\b|unable\s+to\s+send\s+(?:a\s+|the\s+)?links?\b/i;
+
+/** The activities question, in any wording that asks it: a question that names activities and a lesson, sport, class, or "do". */
+export function isActivitiesQuestion(text: string): boolean {
+  return sentencesOf(text).some(
+    (sentence) =>
+      sentence.includes('?') && ACTIVITIES_ASK.test(sentence) && ACTIVITIES_KIND.test(sentence),
+  );
+}
+
+export function activitiesAlreadyAsked(turns: readonly FriendTurn[]): boolean {
+  return turns.some((turn) => turn.role === 'hale' && isActivitiesQuestion(turn.body));
+}
+
+export function activitiesAskedAgain(reply: string, turns: readonly FriendTurn[]): boolean {
+  return activitiesAlreadyAsked(turns) && isActivitiesQuestion(reply);
+}
+
+/** The false claim that this thread cannot carry a link. */
+export function replyRefusesLinks(text: string): boolean {
+  return REFUSES_LINKS.test(text);
+}
+
+function dropMatchingSentences(text: string, drop: (sentence: string) => boolean): string {
+  return sentencesOf(text)
+    .filter((sentence) => !drop(sentence))
+    .join(' ')
+    .trim();
+}
+
+/**
+ * A second activities question, or a claim that links cannot be sent, is not the reply.
+ * An earlier attempt goes back to the model. The last attempt drops those sentences
+ * and sends what is left. A reply that is only that sentence is not sent.
+ */
+function holdRepeatedAsk(
+  composed: FriendComposed,
+  input: FriendVoiceInput,
+  last: boolean,
+):
+  | { fail: false; composed: FriendComposed }
+  | { fail: true; reason: 'activities_again' | 'refuses_links'; retry: boolean } {
+  const spoken = [composed.reply, ...(composed.groupLeads ?? [])].join('\n');
+  const activitiesAgain = activitiesAskedAgain(spoken, input.recentTurns);
+  const refuses = replyRefusesLinks(spoken);
+  if (!activitiesAgain && !refuses) return { fail: false, composed };
+  const reason = refuses ? 'refuses_links' : 'activities_again';
+  if (!last) return { fail: true, reason, retry: true };
+  const drop = (sentence: string): boolean =>
+    (activitiesAgain && isActivitiesQuestion(sentence)) || (refuses && replyRefusesLinks(sentence));
+  const reply = dropMatchingSentences(composed.reply, drop);
+  const groupLeads = composed.groupLeads?.map((lead) => dropMatchingSentences(lead, drop));
+  const remains = [reply, ...(groupLeads ?? [])].some((part) => part.trim().length > 0);
+  if (!remains) return { fail: true, reason, retry: false };
+  return { fail: false, composed: { ...composed, reply, ...(groupLeads ? { groupLeads } : {}) } };
 }
 
 const replyFields = z.object({
@@ -1759,6 +1826,8 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
             openingStatesDate: input.openingStatesDate === true,
           }
         : {}),
+      // Set only after Hale has already asked what they do, so other turns keep their bytes.
+      ...(activitiesAlreadyAsked(input.recentTurns) ? { activitiesAsked: true } : {}),
     },
     ...(input.retry ? { retry: input.retry } : {}),
   };
@@ -2090,6 +2159,7 @@ export function friendFactSlots(input: FriendVoiceInput, link?: string | null): 
   for (const line of input.findLines) slots.push(line, ...twelveHourTimes(line));
   for (const group of input.findGroups ?? []) {
     for (const line of group.lines) slots.push(line, ...twelveHourTimes(line));
+    for (const page of group.pages ?? []) if (page) slots.push(page);
   }
   for (const months of input.ageMonths) slots.push(String(months));
   if (input.activity) slots.push(input.activity);
@@ -2292,6 +2362,9 @@ export function assembleFindShowBubbles(
     if (!group.lines.some((line) => line.trim().length > 0)) return;
     const written = (leads?.[index] ?? '').trim();
     if (written.length > 0) bubbles.push(written);
+    for (const page of group.pages ?? []) {
+      if (/^https:\/\//i.test(page) && !bubbles.includes(page)) bubbles.push(page);
+    }
   });
   return bubbles;
 }
@@ -2616,6 +2689,7 @@ function linkAllowList(input: FriendVoiceInput, options: JudgeOptions): string[]
     HALE_IDENTITY.site,
     `https://${HALE_IDENTITY.site}`,
     HALE_IDENTITY.contact,
+    ...(input.findGroups ?? []).flatMap((group) => group.pages ?? []),
   ];
 }
 
@@ -4129,7 +4203,9 @@ export function retryProblem(
     | KatWalkProblem
     | 'expecting_age'
     | 'zip_unreacted'
-    | 'postal_opener',
+    | 'postal_opener'
+    | 'activities_again'
+    | 'refuses_links',
   detail?: string,
   input?: FriendVoiceInput,
 ): string {
@@ -4157,6 +4233,10 @@ export function retryProblem(
     }
     case 'postal_opener':
       return 'The first text is two short bubbles: who you are, then which city and how old the kids are. Do not lead with a postal code or a ZIP. Set placeAsk to none. Write the reply again.';
+    case 'activities_again':
+      return 'You already asked what activities, lessons, or sports they do. Do not ask that again. Answer what they just asked. Write the reply again.';
+    case 'refuses_links':
+      return 'Never say you cannot send a link over text. That is false. If a program has a page, code places it; point at that page. If it does not, say you could not find the page. Write the reply again.';
     case 'place_closed':
       return 'They turned the place down twice, so it is settled, and the draft asked for it again. Accept the no and ask `next`, with no code, ZIP or town in it.';
     case 'no_group_bubble':
@@ -4456,6 +4536,7 @@ export function tidyProse(
 function groupBubbleSlots(group: FriendFindGroup, input: FriendVoiceInput): string[] {
   const slots = [input.parentWords, input.agesLabel ?? '', input.placeLabel ?? ''];
   for (const line of group.lines) slots.push(line, ...twelveHourTimes(line));
+  for (const page of group.pages ?? []) if (page) slots.push(page);
   for (const months of input.ageMonths) slots.push(String(months));
   for (const child of input.children ?? []) if (child.name) slots.push(child.name);
   if (input.parentName) slots.push(input.parentName);

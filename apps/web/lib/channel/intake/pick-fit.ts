@@ -91,7 +91,10 @@ export function fitsHouseholdAges(
     if (child.ageMonths === null) return false;
     const slack = child.dobPrecision === 'derived' ? AGE_TOLERANCE_MONTHS : 0;
     if (minMonths !== null && child.ageMonths < minMonths - slack) return false;
-    if (maxMonths !== null && child.ageMonths > maxMonths + slack) return false;
+    if (maxMonths !== null) {
+      const limit = maxMonths + slack;
+      if (band.maxExclusive ? child.ageMonths >= limit : child.ageMonths > limit) return false;
+    }
     return true;
   });
 }

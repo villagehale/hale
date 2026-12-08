@@ -37,6 +37,14 @@ describe('fitsHouseholdAges', () => {
   it('reads open-ended bands from one side only', () => {
     expect(fitsHouseholdAges({ ageFit: '5+' }, [TODDLER_EXACT])).toBe(false);
     expect(fitsHouseholdAges({ ageFit: 'under 2' }, [TODDLER_EXACT])).toBe(true);
+    const six = [{ ageMonths: 72, dobPrecision: 'exact' as const }];
+    expect(fitsHouseholdAges({ ageFit: '6 months to under 6' }, six)).toBe(false);
+    expect(fitsHouseholdAges({ ageFit: 'Age at least 6m but less than 6 yrs,' }, six)).toBe(false);
+    expect(fitsHouseholdAges({ ageFit: 'Age at least 5 yrs but less than 17 yrs,' }, six)).toBe(
+      true,
+    );
+    expect(fitsHouseholdAges({ ageFit: 'ages 6 to 12' }, six)).toBe(true);
+    expect(fitsHouseholdAges({ ageFit: 'ages 6 to 12' }, [TODDLER_EXACT])).toBe(false);
   });
 });
 

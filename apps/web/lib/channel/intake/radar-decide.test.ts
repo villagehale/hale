@@ -194,7 +194,35 @@ describe('parseAgeRange', () => {
   it('reads open-ended bands', () => {
     expect(parseAgeRange('5+')).toEqual({ minMonths: 60, maxMonths: null });
     expect(parseAgeRange('18 months and up')).toEqual({ minMonths: 18, maxMonths: null });
-    expect(parseAgeRange('under 5')).toEqual({ minMonths: null, maxMonths: 60 });
+    expect(parseAgeRange('under 5')).toEqual({
+      minMonths: null,
+      maxMonths: 60,
+      maxExclusive: true,
+    });
+    expect(parseAgeRange('up to 5')).toEqual({ minMonths: null, maxMonths: 60 });
+  });
+
+  it('keeps each side of a mixed unit band, and does not include a child who has reached an "under" max', () => {
+    expect(parseAgeRange('6 months to under 6')).toEqual({
+      minMonths: 6,
+      maxMonths: 72,
+      maxExclusive: true,
+    });
+    expect(parseAgeRange('ages 5 to under 17')).toEqual({
+      minMonths: 60,
+      maxMonths: 204,
+      maxExclusive: true,
+    });
+    expect(parseAgeRange('Age at least 5 yrs but less than 17 yrs,')).toEqual({
+      minMonths: 60,
+      maxMonths: 204,
+      maxExclusive: true,
+    });
+    expect(parseAgeRange('Age at least 6m but less than 6 yrs,')).toEqual({
+      minMonths: 6,
+      maxMonths: 72,
+      maxExclusive: true,
+    });
   });
 
   it('treats an all-ages label as unbounded, not unknown', () => {

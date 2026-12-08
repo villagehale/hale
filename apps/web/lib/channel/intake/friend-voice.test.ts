@@ -13,6 +13,9 @@ import {
   type FriendComposed,
   type FriendVoiceComposer,
   type FriendVoiceInput,
+  activitiesAlreadyAsked,
+  activitiesAskedAgain,
+  assembleFindShowBubbles,
   assembleFriendBody,
   closeAccessOnNo,
   connectorJustClosed,
@@ -33,6 +36,7 @@ import {
   parentReading,
   parseReplyTool,
   readGroupLeads,
+  replyRefusesLinks,
   retryProblem,
   speakFriend,
   splitAtSentences,
@@ -96,6 +100,21 @@ describe('friend voice brief', () => {
     vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
   });
 
+  it('does not ask activities again and never claims a link cannot be sent', async () => {
+    const skill = await loadOnboardingFriendSkill();
+    expect(skill.instructions).toMatch(/activitiesAsked/);
+    expect(skill.instructions).toMatch(/cannot send a link/);
+    const asked = 'Does Nora do any activities, lessons, or sports?';
+    expect(activitiesAlreadyAsked([])).toBe(false);
+    expect(activitiesAskedAgain(asked, [{ role: 'hale', body: asked }])).toBe(true);
+    expect(activitiesAskedAgain(asked, [])).toBe(false);
+    expect(replyRefusesLinks("I can't send links over text")).toBe(true);
+    expect(replyRefusesLinks('I cannot send a link')).toBe(true);
+    expect(replyRefusesLinks('The page is with the listing')).toBe(false);
+    expect(retryProblem('activities_again')).toMatch(/Do not ask that again/);
+    expect(retryProblem('refuses_links')).toMatch(/Never say you cannot send a link/);
+  });
+
   it('hands the household group as its own fact, and leaves the key out when it is not in play (VIL-566)', () => {
     const facts = (input: FriendVoiceInput) =>
       (friendVoiceContext(input) as { facts: Record<string, unknown> }).facts;
@@ -104,6 +123,20 @@ describe('friend voice brief', () => {
     expect(facts(blank({ step: 'coparent', householdGroup: 'unclaimed' })).householdGroup).toBe(
       'unclaimed',
     );
+    expect(facts(blank({ step: 'ack' }))).not.toHaveProperty('activitiesAsked');
+    expect(
+      facts(
+        blank({
+          step: 'ack',
+          recentTurns: [
+            {
+              role: 'hale',
+              body: 'Does Nora do any activities, lessons, or sports?',
+            },
+          ],
+        }),
+      ).activitiesAsked,
+    ).toBe(true);
     expect(facts(blank({ step: 'ack' }))).not.toHaveProperty('householdGroup');
     expect(facts(blank({ step: 'ack', householdGroup: null }))).not.toHaveProperty(
       'householdGroup',
@@ -585,7 +618,8 @@ describe('onboarding friend fixtures', () => {
     const skill = await loadOnboardingFriendSkill();
     const words = skill.instructions.split(/\s+/).filter(Boolean).length;
     const ruleWords = skill.instructions.match(/\b(never|do not|don't|always)\b/gi) ?? [];
-    expect(words).toBeLessThan(2500);
+    // The activities-once fact and the false "cannot send a link" claim sit in the playbook.
+    expect(words).toBeLessThan(2540);
     expect(skill.instructions).toContain(
       'A take-back is not a name: letting go of what was just said, including casual shorthand for letting go, is not an answer to what to call them.',
     );
@@ -603,7 +637,7 @@ describe('onboarding friend fixtures', () => {
     // The retry prompt is a skill too, and knows the step it is rewriting.
     const short = await loadOnboardingFriendShortSkill();
     const shortWords = short.instructions.split(/\s+/).filter(Boolean).length;
-    expect(shortWords).toBeLessThan(700);
+    expect(shortWords).toBeLessThan(730);
     expect(short.instructions).toContain('**find_show**');
     expect(short.instructions).toContain('**connected**');
     expect(short.instructions).toContain('lastInbound');
@@ -1333,6 +1367,27 @@ describe('speakFriend', () => {
       expect(readGroupLeads({ swimming: { lead: multiline } })).toEqual([multiline]);
       expect(readGroupLeads(JSON.stringify([multiline, 'Story']))).toEqual([multiline, 'Story']);
       expect(readGroupLeads(null)).toBeNull();
+      const escaped = 'Ultra Swim 1\\nLeisure Skate';
+      expect(readGroupLeads([escaped])).toEqual(['Ultra Swim 1\nLeisure Skate']);
+    });
+
+    it('places each official page in its own bubble after the group', () => {
+      const page =
+        'https://ca.apm.activecommunities.com/toronto/Activity_Search/ultra-swim-1/200752';
+      expect(
+        assembleFindShowBubbles(
+          OPENER,
+          [{ category: 'swimming', lines: [SWIM_LINE], pages: [page] }],
+          [SWIM_BUBBLE],
+        ),
+      ).toEqual([OPENER, SWIM_BUBBLE, page]);
+      expect(
+        assembleFindShowBubbles(
+          OPENER,
+          [{ category: 'swimming', lines: [SWIM_LINE] }],
+          [SWIM_BUBBLE],
+        ),
+      ).toEqual([OPENER, SWIM_BUBBLE]);
     });
   });
 

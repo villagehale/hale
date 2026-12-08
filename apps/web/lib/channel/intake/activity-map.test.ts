@@ -407,6 +407,27 @@ describe('the stored map body', () => {
     ]);
   });
 
+  it('keeps an official page beside the line, not inside it', () => {
+    const page = 'https://ca.apm.activecommunities.com/toronto/Activity_Search/ultra-swim-1/200752';
+    const map = {
+      groups: [
+        {
+          category: 'swimming' as const,
+          lines: ['Ultra Swim 1 (ages 5 to under 17) - Mondays'],
+          titles: ['Ultra Swim 1'],
+          pages: [page],
+        },
+      ],
+    };
+    const body = renderActivityMapBody(map);
+    expect(body).toContain(`[page]${page}`);
+    expect(body).not.toContain(`1. Ultra Swim 1 (ages 5 to under 17) - Mondays ${page}`);
+    expect(groupsFromFindBody(body)[0]?.pages).toEqual([page]);
+    for (const line of groupsFromFindBody(body)[0]?.lines ?? []) {
+      expect(hasLinkShape(line)).toBe(false);
+    }
+  });
+
   it('reads a flat numbered find as one unnamed group, so an older session still has a map', () => {
     expect(groupsFromFindBody('1. Swim (ages 3-5) - Saturday\n2. Story time - Tuesday')).toEqual([
       {

@@ -298,15 +298,35 @@ const MONTH_UNIT = /\b(months?|mos?)\b/i;
 const RANGE = /(\d+(?:\.\d+)?)\s*(?:[-–—]|to)\s*(\d+(?:\.\d+)?)/;
 const OPEN_MIN =
   /(\d+(?:\.\d+)?)\s*(?:months?|mos?|years?|yrs?)?\s*(?:\+|and up|and older|or older|and over)/i;
-const OPEN_MAX = /(?:under|up to|below|younger than)\s*(\d+(?:\.\d+)?)/i;
+const OPEN_MAX = /(?:under|up to|below|younger than|less than)\s*(\d+(?:\.\d+)?)/i;
+const AT_LEAST_LESS =
+  /at least\s+(\d+(?:\.\d+)?)\s*(months?|mos?|m|years?|yrs?|y)\b\s+but\s+less\s+than\s+(\d+(?:\.\d+)?)\s*(months?|mos?|m|years?|yrs?|y)\b/i;
+const TO_UNDER =
+  /(\d+(?:\.\d+)?)\s*(months?|mos?|years?|yrs?)?\s*(?:[-–—]|to)\s*(under|less than|below|younger than|up to)\s*(\d+(?:\.\d+)?)\s*(months?|mos?|years?|yrs?)?/i;
+const EXCLUSIVE_MAX = /^(?:under|below|younger than|less than)\b/i;
 
 export interface AgeBand {
   minMonths: number | null;
   maxMonths: number | null;
+  /**
+   * The max is exclusive ("under 6", "less than 17 yrs"). Absent means the
+   * max month still fits, which is what "3-5 years" and "up to 5" mean.
+   */
+  maxExclusive?: boolean;
 }
 
 function toMonths(value: number, inMonths: boolean): number {
   return Math.round(inMonths ? value : value * MONTHS_PER_YEAR);
+}
+
+/** A unit token is months when it starts with m ("m", "mo", "months"). Years do not. */
+function unitIsMonths(token: string | undefined): boolean | null {
+  if (!token) return null;
+  return /^m/i.test(token);
+}
+
+function exclusiveMax(word: string): boolean {
+  return EXCLUSIVE_MAX.test(word);
 }
 
 /**
@@ -322,6 +342,36 @@ export function parseAgeRange(text: string | null): AgeBand | null {
 
   const inMonths = MONTH_UNIT.test(label);
 
+  // "Age at least 6m but less than 6 yrs" — each side keeps its own unit, and
+  // "less than" does not include a child who has reached the max.
+  const atLeast = AT_LEAST_LESS.exec(label);
+  if (atLeast) {
+    return {
+      minMonths: toMonths(Number(atLeast[1]), unitIsMonths(atLeast[2]) === true),
+      maxMonths: toMonths(Number(atLeast[3]), unitIsMonths(atLeast[4]) === true),
+      maxExclusive: true,
+    };
+  }
+
+  // "6 months to under 6", "ages 5 to under 17". A missing unit on an
+  // "under" max, after a months min, is years: "under 6" is not "under 6 months"
+  // when the min already said months.
+  const toUnder = TO_UNDER.exec(label);
+  if (toUnder) {
+    const leftMonths = unitIsMonths(toUnder[2]);
+    let rightMonths = unitIsMonths(toUnder[5]);
+    if (rightMonths === null) {
+      rightMonths = leftMonths === true && exclusiveMax(toUnder[3] as string) ? false : leftMonths;
+    }
+    const minIsMonths = leftMonths ?? rightMonths ?? false;
+    const maxIsMonths = rightMonths ?? leftMonths ?? false;
+    return {
+      minMonths: toMonths(Number(toUnder[1]), minIsMonths),
+      maxMonths: toMonths(Number(toUnder[4]), maxIsMonths),
+      ...(exclusiveMax(toUnder[3] as string) ? { maxExclusive: true } : {}),
+    };
+  }
+
   const range = RANGE.exec(label);
   if (range) {
     return {
@@ -334,7 +384,13 @@ export function parseAgeRange(text: string | null): AgeBand | null {
   if (openMin) return { minMonths: toMonths(Number(openMin[1]), inMonths), maxMonths: null };
 
   const openMax = OPEN_MAX.exec(label);
-  if (openMax) return { minMonths: null, maxMonths: toMonths(Number(openMax[1]), inMonths) };
+  if (openMax) {
+    return {
+      minMonths: null,
+      maxMonths: toMonths(Number(openMax[1]), inMonths),
+      ...(exclusiveMax(openMax[0]) ? { maxExclusive: true } : {}),
+    };
+  }
 
   return null;
 }
@@ -343,7 +399,10 @@ export function parseAgeRange(text: string | null): AgeBand | null {
 function fitsBand(child: RadarChild, band: AgeBand, slack: number): boolean {
   if (child.ageMonths === null) return false;
   if (band.minMonths !== null && child.ageMonths < band.minMonths - slack) return false;
-  if (band.maxMonths !== null && child.ageMonths > band.maxMonths + slack) return false;
+  if (band.maxMonths !== null) {
+    const limit = band.maxMonths + slack;
+    if (band.maxExclusive ? child.ageMonths >= limit : child.ageMonths > limit) return false;
+  }
   return true;
 }
 

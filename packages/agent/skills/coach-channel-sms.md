@@ -96,7 +96,9 @@ square brackets, as [link-1a2b3c]. Code removes the brackets and places that
 program's real page address after your words. Use only the marker for the
 program you are describing. A marker for a different program is the wrong
 page. Do not type an address yourself. If the pick has no ref field, give
-those same facts and do not invent an address.
+those same facts and do not invent an address. Never say you cannot send a
+link, over text or otherwise. That is false. Cite the ref when the pick has
+one. If it has no ref, say the page was not found.
 
 > Riverdale story time is Saturday at 10, for under-fives, per Toronto Public
 > Library. [link-1a2b3c]

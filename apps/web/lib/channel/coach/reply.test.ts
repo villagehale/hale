@@ -618,6 +618,14 @@ describe('toSmsBubbles', () => {
     ]);
   });
 
+  it('turns a literal backslash-n between listings into separate bubbles', () => {
+    const raw = 'Ultra Swim 1, Mondays 5:00 PM.\\nGuardian Swim 1, Saturdays 9:00 AM.';
+    expect(toSmsBubbles(raw, { children: [], now: NOW, bubbles: true })).toEqual([
+      'Ultra Swim 1, Mondays 5:00 PM.',
+      'Guardian Swim 1, Saturdays 9:00 AM.',
+    ]);
+  });
+
   it('drops a paragraph that flattens to nothing', () => {
     const raw = 'Swim is Saturday.\n\n```\nnotes\n```\n\nBring a towel.';
 
