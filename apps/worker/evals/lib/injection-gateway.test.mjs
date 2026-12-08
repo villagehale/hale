@@ -8,6 +8,7 @@ import {
   evalClaudeClient,
   evalGatewayOptions,
   priceRates,
+  wrapEvalAnthropic,
 } from './harness.mjs';
 
 const MESSAGE = {
@@ -67,26 +68,29 @@ describe('injection gateway spend cap', () => {
     const seen = [];
     const env = { EVAL_LLM_PROVIDER: 'gateway', AI_GATEWAY_API_KEY: 'gw' };
     const client = capSdkClient(
-      evalClaudeClient({
-        ...evalGatewayOptions(env),
-        env,
-        timeout: 1000,
-        maxRetries: 0,
-        fetch: async (input) => {
-          const url = requestUrl(input);
-          seen.push(url);
-          if (url.includes('count_tokens')) {
-            return new Response(JSON.stringify({ error: { message: 'not found' } }), {
-              status: 404,
+      wrapEvalAnthropic(
+        evalClaudeClient({
+          ...evalGatewayOptions(env),
+          env,
+          timeout: 1000,
+          maxRetries: 0,
+          fetch: async (input) => {
+            const url = requestUrl(input);
+            seen.push(url);
+            if (url.includes('count_tokens')) {
+              return new Response(JSON.stringify({ error: { message: 'not found' } }), {
+                status: 404,
+                headers: { 'content-type': 'application/json' },
+              });
+            }
+            return new Response(JSON.stringify(MESSAGE), {
+              status: 200,
               headers: { 'content-type': 'application/json' },
             });
-          }
-          return new Response(JSON.stringify(MESSAGE), {
-            status: 200,
-            headers: { 'content-type': 'application/json' },
-          });
-        },
-      }),
+          },
+        }),
+        { suite: 'injection', stage: 'unattributed' },
+      ),
       { rates: priceRates },
     );
     const request = {
