@@ -60,11 +60,6 @@ import {
   buildOutboundGatePorts,
 } from '~/lib/channel/outbound-gate';
 import { createOutboundTransport, previewCaptureLine } from '~/lib/channel/outbound-transport';
-import {
-  CRON_SWEEP_CLIENT_OPTIONS,
-  budgetedAnthropic,
-  modelConfigured,
-} from '~/lib/pipeline/client';
 import { readParentLanguage } from '~/lib/channel/parent-language';
 import {
   CONTENT_CLASSES,
@@ -92,12 +87,23 @@ import {
   abortsSendWindow,
   providerPreflight,
 } from '~/lib/monitoring/provider-health';
+import {
+  CRON_SWEEP_CLIENT_OPTIONS,
+  budgetedAnthropic,
+  modelConfigured,
+} from '~/lib/pipeline/client';
 import { addDaysToKey, zonedLocalInstant } from '~/lib/plan/spine';
 import { previewFamilyScope } from '~/lib/preview/family-scope';
 import { REGISTRATION_OPENING_KIND } from '~/lib/registration/city/context';
 import { ownCityRegistrationEnabled } from '~/lib/registration/city/flag';
 import { closeBriefedTrip, tripIdFromBriefDedupeKey } from '~/lib/travel/sweep';
 import { applyCandidateAfterSend, payloadOf, releaseEmailAlertReservationsFor } from './after-send';
+import {
+  type BatchDropReason,
+  draftInFamilyLanguage,
+  sendShapeRefusal,
+  shapeProactiveBatch,
+} from './batch-shape';
 import { type WriterResult, composeProactiveBatch } from './compose';
 import {
   type DecideResult,
@@ -848,6 +854,8 @@ type SettledReason =
   | 'requested_drop_after_parent_text'
   | 'hold_past_last_send'
   | 'repeat'
+  | 'past_event'
+  | 'repeat_event'
   | 'stale_or_repeat'
   | OpenAskClosedReason;
 
@@ -1180,17 +1188,88 @@ function writerItem(item: QueuedItem): ToolCandidate {
   };
 }
 
-/** The queued CTAs, in the order they were queued, without rewriting any of them. */
-function joinVerbatim(items: readonly QueuedItem[]): string {
-  const seen = new Set<string>();
-  const lines: string[] = [];
-  for (const item of items) {
-    const key = `${item.kind}\n${item.what}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    lines.push(item.what);
+/**
+ * Drops a past offer and a second telling of the same event, and holds anything past
+ * the cap, before a copy is voiced. What remains is what this parent may be sent.
+ */
+async function applyBatchShape(
+  database: Database,
+  familyId: string,
+  items: readonly QueuedItem[],
+  now: Date,
+  timeZone: string,
+  summary: ProactiveReviewSummary,
+): Promise<QueuedItem[]> {
+  const shaped = shapeProactiveBatch({
+    items: items.map((item) => ({
+      id: item.id,
+      kind: item.kind,
+      what: item.what,
+      queuedAt: item.createdAt,
+      parentRequested: item.parentRequested,
+    })),
+    now,
+    timeZone,
+  });
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const dropped = new Map<BatchDropReason, QueuedItem[]>();
+  for (const entry of shaped.drop) {
+    const row = byId.get(entry.id);
+    if (!row) continue;
+    const group = dropped.get(entry.reason) ?? [];
+    group.push(row);
+    dropped.set(entry.reason, group);
   }
-  return lines.join('\n\n');
+  for (const [reason, rows] of dropped) {
+    const itemIds = rows.map((row) => row.id);
+    await mark(database, familyId, itemIds, {
+      status: 'dropped',
+      reason,
+      decision: 'send_now',
+      holdUntil: null,
+      now,
+    });
+    await audit(database, familyId, 'proactive_cadence_skipped', {
+      reason,
+      itemIds,
+      mode: 'live',
+    });
+    summary.dropped += 1;
+  }
+  const held = shaped.hold.flatMap((entry) => {
+    const row = byId.get(entry.id);
+    return row ? [row] : [];
+  });
+  if (held.length > 0) {
+    await holdByName(database, familyId, held, 'batch_cap', now);
+    summary.held += 1;
+  }
+  return shaped.send.flatMap((entry) => {
+    const row = byId.get(entry.id);
+    return row ? [row] : [];
+  });
+}
+
+/**
+ * A combined text that stacks calendar openers, or runs past the writer's length,
+ * does not go out. A script the family does not read does not go out either, when
+ * the writer was translating a sweep line or rewriting lines that were already in
+ * the family's script. A nudge is notes for the writer: the send still trusts the
+ * text it returns, which is what a parent's own language tag was built for.
+ */
+function writerRefusal(
+  message: string,
+  items: readonly QueuedItem[],
+  language: string | null,
+): 'wrong_language' | 'stacked_openers' | 'over_length' | null {
+  const refusal = sendShapeRefusal(message, items.length, language);
+  if (refusal !== 'wrong_language') return refusal;
+  const translating = items.some(
+    (item) => isVerbatimKind(item.kind) && !draftInFamilyLanguage(item.what, language),
+  );
+  if (translating) return refusal;
+  const sourcesInLanguage = items.every((item) => draftInFamilyLanguage(item.what, language));
+  return sourcesInLanguage ? refusal : null;
 }
 
 async function reviewFamily(
@@ -1484,6 +1563,7 @@ async function reviewFamily(
         summary,
         language: context.language,
         localNow: snapshot.localNow,
+        timeZone: context.timeZone,
       });
     }
     return;
@@ -1495,6 +1575,7 @@ async function reviewFamily(
     summary,
     language: context.language,
     localNow: snapshot.localNow,
+    timeZone: context.timeZone,
   });
 }
 
@@ -1584,6 +1665,8 @@ async function sendChosen(
     language?: string | null;
     /** The parent's wall clock from the snapshot, for the batch writer. */
     localNow?: string | null;
+    /** The family's zone. "today" in a queued line is a day in this zone. */
+    timeZone: string;
   },
 ): Promise<void> {
   const { familyId, now, summary } = input;
@@ -1676,32 +1759,45 @@ async function sendChosen(
 
   // One text per distinct set of items: parents who share the same items share one
   // composition, and a parent is never texted about an item that is not theirs.
-  // VIL-612 · a class that queued its own CTA is sent as that sentence. The writer
-  // must not rewrite it.
+  // VIL-612 · a class that queued its own CTA, in the family's script, is sent as that
+  // sentence. The writer must not rewrite it. Joining those sentences is what put ten
+  // paragraphs on one phone (2026-12-07), so each one is its own bubble.
   const writtenFor = new Map<string, WriterResult>();
   const voiced: Array<(typeof gated)[number] & { message: string }> = [];
   for (const copy of gated) {
-    // With the batch writer on, every chosen line is written as one text, the sweep's own
-    // sentences included: the decider already read their words, and joining them as
-    // written is what put ten paragraphs on one phone (2026-12-07).
+    const kept = await applyBatchShape(
+      database,
+      familyId,
+      copy.items,
+      now,
+      input.timeZone,
+      summary,
+    );
+    if (kept.length === 0) continue;
+    // With the batch writer on, every line still going out is one text, the sweep's own
+    // sentences included. Off, a sweep-written line in the family's script is sent as
+    // written, and anything else (a nudge, a line in another script) goes to the writer.
     const batchWriter = proactiveBatchWriterEnabled();
-    const verbatim = batchWriter ? [] : copy.items.filter((item) => isVerbatimKind(item.kind));
-    const rest = batchWriter ? copy.items : copy.items.filter((item) => !isVerbatimKind(item.kind));
-    if (verbatim.length > 0) {
-      voiced.push({ ...copy, items: verbatim, message: joinVerbatim(verbatim) });
-    }
-    if (rest.length === 0) continue;
-    const distinct = new Map<string, ToolCandidate>();
-    for (const item of rest) {
-      const key = `${item.kind}\n${item.what}`;
-      if (!distinct.has(key)) distinct.set(key, writerItem(item));
-    }
     // VIL-572 · a parent's own copy is written in that parent's proactive language. The
     // household's one group copy stays in the family's.
     const language =
       copy.target.channel === 'group'
         ? (input.language ?? null)
         : await readParentLanguage(database, { familyId, parentUserId: copy.parentUserId });
+    const inLanguage = (item: QueuedItem) => draftInFamilyLanguage(item.what, language);
+    const paste = batchWriter
+      ? []
+      : kept.filter((item) => isVerbatimKind(item.kind) && inLanguage(item));
+    const rewrite = batchWriter ? kept : kept.filter((item) => !paste.includes(item));
+    for (const item of paste) {
+      voiced.push({ ...copy, items: [item], message: item.what });
+    }
+    if (rewrite.length === 0) continue;
+    const distinct = new Map<string, ToolCandidate>();
+    for (const item of rewrite) {
+      const key = `${item.kind}\n${item.what}`;
+      if (!distinct.has(key)) distinct.set(key, writerItem(item));
+    }
     // A group copy is read by every member. The 1:1 thread is that parent's alone
     // (rule #5), so it is not material for a text the group will see.
     const recentTexts =
@@ -1729,7 +1825,7 @@ async function sendChosen(
     }
     if ('skipped' in written) {
       if (written.skipped === 'repeat') {
-        const itemIds = rest.map((item) => item.id);
+        const itemIds = rewrite.map((item) => item.id);
         await mark(database, familyId, itemIds, {
           status: 'dropped',
           reason: 'repeat',
@@ -1745,11 +1841,26 @@ async function sendChosen(
         summary.dropped += 1;
         continue;
       }
-      await holdByName(database, familyId, rest, `unvoiced:${written.skipped}`, now);
+      await holdByName(database, familyId, rewrite, `unvoiced:${written.skipped}`, now);
       summary.held += 1;
       continue;
     }
-    voiced.push({ ...copy, items: rest, message: written.message });
+    const refusal = writerRefusal(written.message, rewrite, language);
+    if (refusal !== null) {
+      // The combined text is the stack, or the wrong script. An in-language line the
+      // sweep already wrote can still go as its own bubble. The rest waits, by name.
+      const fallback = rewrite.filter((item) => isVerbatimKind(item.kind) && inLanguage(item));
+      const stuck = rewrite.filter((item) => !fallback.includes(item));
+      for (const item of fallback) {
+        voiced.push({ ...copy, items: [item], message: item.what });
+      }
+      if (stuck.length > 0) {
+        await holdByName(database, familyId, stuck, `unvoiced:${refusal}`, now);
+        summary.held += 1;
+      }
+      continue;
+    }
+    voiced.push({ ...copy, items: rewrite, message: written.message });
   }
 
   const finalizer: SendFinalizerPorts = {

@@ -1,0 +1,325 @@
+import { describe, expect, it } from 'vitest';
+import {
+  type BatchLine,
+  PROACTIVE_SEND_ITEM_CAP,
+  combinedSendFits,
+  draftInFamilyLanguage,
+  sendShapeRefusal,
+  shapeProactiveBatch,
+  stackedCalendarReminders,
+} from './batch-shape';
+import { BURST_LINES, BURST_REVIEW, BURST_TZ, burstBubble } from './burst-lines';
+import { TEXT_CHARS } from './tools';
+
+const NOW = BURST_REVIEW;
+
+function line(input: Partial<BatchLine> & Pick<BatchLine, 'id' | 'what' | 'queuedAt'>): BatchLine {
+  return {
+    kind: 'email_alert',
+    parentRequested: false,
+    ...input,
+  };
+}
+
+function burstItems(queuedAt?: string): BatchLine[] {
+  return BURST_LINES.map((item) =>
+    line({
+      id: item.key,
+      kind: item.kind,
+      what: item.what,
+      queuedAt: queuedAt ?? item.queuedAt,
+    }),
+  );
+}
+
+function shaped(items: readonly BatchLine[], now = NOW) {
+  return shapeProactiveBatch({ items, now, timeZone: BURST_TZ });
+}
+
+describe('the Dec 7 burst, before a send is shaped', () => {
+  it('joins the ten lines into one 2005-character bubble', () => {
+    const bubble = burstBubble();
+    expect(bubble).toHaveLength(2005);
+    expect(bubble.split('\n\n')).toHaveLength(10);
+    expect(stackedCalendarReminders(bubble)).toBe(true);
+  });
+});
+
+describe('shapeProactiveBatch', () => {
+  it('drops past offers and the repeated haircut, and keeps the check-in and the class', () => {
+    const result = shaped(burstItems());
+
+    expect(result.send.map((item) => item.id)).toEqual([
+      'followup:activity:haircut',
+      'activity_followup:gymnastics',
+    ]);
+    expect(result.hold).toEqual([]);
+    const dropped = Object.fromEntries(result.drop.map((item) => [item.id, item.reason]));
+    expect(dropped).toEqual({
+      'email_alert:conn:msg-croque-1': 'past_event',
+      'email_alert:conn:msg-skate-1': 'past_event',
+      'email_alert:conn:msg-dinner': 'past_event',
+      'followup:activity:kidscut': 'repeat_event',
+      'email_alert:conn:msg-storytime-1': 'past_event',
+      'email_alert:conn:msg-storytime-2': 'past_event',
+      'email_alert:conn:msg-skate-2': 'past_event',
+      'email_alert:conn:msg-croque-2': 'past_event',
+    });
+  });
+
+  it('drops a notice whose "today" is the day it was queued, not the day it would send', () => {
+    const result = shaped([
+      line({
+        id: 'swim',
+        what: 'Swim is today at the pool, 4 to 5.',
+        queuedAt: '2026-11-19T15:00:00Z',
+      }),
+    ]);
+    expect(result.drop).toEqual([{ id: 'swim', reason: 'past_event' }]);
+    expect(result.send).toEqual([]);
+  });
+
+  it('keeps a notice queued today that says today', () => {
+    const item = line({
+      id: 'swim',
+      what: 'Swim is today at the pool, 4 to 5.',
+      queuedAt: NOW.toISOString(),
+    });
+    expect(shaped([item]).send).toEqual([item]);
+  });
+
+  it('drops an offer for an explicit date that has passed', () => {
+    const result = shaped([
+      line({
+        id: 'dinner',
+        what: 'You are all set for the EarlyON Holiday Dinner on Wednesday, Dec 2 at 5:00 PM. Want me to add it to the calendar?',
+        queuedAt: NOW.toISOString(),
+      }),
+    ]);
+    expect(result.drop).toEqual([{ id: 'dinner', reason: 'past_event' }]);
+  });
+
+  it('keeps a notice when one of its dates is still ahead', () => {
+    const item = line({
+      id: 'range',
+      what: 'The class runs Dec 2 through Dec 20 at the hall.',
+      queuedAt: '2026-11-19T15:00:00Z',
+    });
+    expect(shaped([item]).send).toEqual([item]);
+  });
+
+  it('keeps the winter class whose start is still ahead', () => {
+    const gymnastics = burstItems().find((item) => item.id === 'activity_followup:gymnastics');
+    expect(gymnastics).toBeDefined();
+    expect(shaped([gymnastics as BatchLine]).send.map((item) => item.id)).toEqual([
+      'activity_followup:gymnastics',
+    ]);
+  });
+
+  it('keeps a follow-up about a day that has passed', () => {
+    const item = line({
+      id: 'after',
+      kind: 'followup',
+      what: 'How did swim go today?',
+      queuedAt: '2026-11-19T21:00:00Z',
+    });
+    expect(shaped([item]).send).toEqual([item]);
+  });
+
+  it('keeps a check-in the parent asked for and drops a past offer they asked for', () => {
+    const offer = line({
+      id: 'dinner',
+      what: 'You are all set for the EarlyON Holiday Dinner on Wednesday, Dec 2 at 5:00 PM.',
+      queuedAt: NOW.toISOString(),
+      parentRequested: true,
+    });
+    const check = line({
+      id: 'after',
+      kind: 'followup',
+      what: 'How did the dinner go?',
+      queuedAt: '2026-12-03T15:00:00Z',
+      parentRequested: true,
+    });
+    const result = shaped([offer, check]);
+    expect(result.drop).toEqual([{ id: 'dinner', reason: 'past_event' }]);
+    expect(result.send).toEqual([check]);
+  });
+
+  it('keeps one check-in when two questions are the same haircut', () => {
+    const older = line({
+      id: 'older',
+      kind: 'followup',
+      what: 'How did KidsCut with Anyone go?',
+      queuedAt: '2026-11-19T21:17:46Z',
+    });
+    const newer = line({
+      id: 'newer',
+      kind: 'followup',
+      what: 'Hey! How did the kids haircut go?',
+      queuedAt: '2026-11-20T13:17:48Z',
+    });
+    const result = shaped([older, newer]);
+    expect(result.send).toEqual([newer]);
+    expect(result.drop).toEqual([{ id: 'older', reason: 'repeat_event' }]);
+  });
+
+  it('does not treat two different check-ins as the same event', () => {
+    const haircut = line({
+      id: 'hair',
+      kind: 'followup',
+      what: 'How did the kids haircut go?',
+      queuedAt: '2026-11-20T13:17:48Z',
+    });
+    const swim = line({
+      id: 'swim',
+      kind: 'followup',
+      what: 'How did swim class go?',
+      queuedAt: '2026-11-20T18:00:00Z',
+    });
+    expect(shaped([haircut, swim]).send).toEqual([haircut, swim]);
+  });
+
+  it('keeps two current storytimes at different branches', () => {
+    const gellert = line({
+      id: 'gellert',
+      what: 'Heads up, your Google Calendar reminder this morning says Family Storytime is today at 10 AM at the Gellert Centre.',
+      queuedAt: '2026-12-07T14:00:00Z',
+    });
+    const branch = line({
+      id: 'branch',
+      what: 'Heads up, your Google Calendar reminder this morning says Family Storytime is today at 10 AM at the Georgetown Branch.',
+      queuedAt: '2026-12-07T14:30:00Z',
+    });
+    expect(shaped([gellert, branch]).send).toEqual([gellert, branch]);
+  });
+
+  it('keeps one current skate when two lines name the same rink', () => {
+    const older = line({
+      id: 'older',
+      what: "Sebby's Parent & Tot Skate is Thursday at Mold-Masters SportsPlex.",
+      queuedAt: '2026-12-07T14:00:00Z',
+    });
+    const newer = line({
+      id: 'newer',
+      what: 'Parent & Tot Skate is Thursday at Mold-Masters SportsPlex.',
+      queuedAt: '2026-12-07T15:00:00Z',
+    });
+    const result = shaped([older, newer]);
+    expect(result.send).toEqual([newer]);
+    expect(result.drop).toEqual([{ id: 'older', reason: 'repeat_event' }]);
+  });
+
+  it('keeps the copy the parent asked for when two notices are the same event', () => {
+    const asked = line({
+      id: 'asked',
+      what: 'Parent & Tot Skate is Thursday at Mold-Masters SportsPlex.',
+      queuedAt: '2026-12-07T14:00:00Z',
+      parentRequested: true,
+    });
+    const later = line({
+      id: 'later',
+      what: 'Parent & Tot Skate is Thursday at Mold-Masters SportsPlex.',
+      queuedAt: '2026-12-07T15:00:00Z',
+    });
+    expect(shaped([asked, later]).send).toEqual([asked]);
+  });
+
+  it('does not fold a mentioned clash into the event the line is about', () => {
+    const current = burstItems(NOW.toISOString()).filter((item) =>
+      ['email_alert:conn:msg-croque-2', 'email_alert:conn:msg-skate-2'].includes(item.id),
+    );
+    expect(
+      shaped(current)
+        .send.map((item) => item.id)
+        .sort(),
+    ).toEqual(['email_alert:conn:msg-croque-2', 'email_alert:conn:msg-skate-2']);
+  });
+
+  it('keeps a tomorrow that is still today', () => {
+    const item = line({
+      id: 'tomorrow',
+      what: 'Parent & Tot Skate is tomorrow at Mold-Masters SportsPlex.',
+      queuedAt: '2026-12-06T15:00:00Z',
+    });
+    expect(shaped([item]).send).toEqual([item]);
+  });
+
+  it('does not treat two notes with no event name as the same event', () => {
+    const older = line({
+      id: 'older',
+      kind: 'nudge',
+      what: 'Indoor climbing by the river',
+      queuedAt: '2026-12-07T14:00:00Z',
+    });
+    const newer = line({
+      id: 'newer',
+      kind: 'nudge',
+      what: 'Indoor climbing by the river',
+      queuedAt: '2026-12-07T15:00:00Z',
+    });
+    expect(shaped([older, newer]).send).toEqual([older, newer]);
+  });
+
+  it('leaves a single current item unchanged', () => {
+    const item = line({
+      id: 'one',
+      what: 'Swim Level 2 is Thursday at 4. Want me to add it to your week?',
+      queuedAt: '2026-12-07T14:00:00Z',
+    });
+    const result = shaped([item]);
+    expect(result).toEqual({ send: [item], drop: [], hold: [] });
+  });
+
+  it('holds the oldest lines once a send is past the cap', () => {
+    const items = ['alpha', 'beta', 'gamma', 'delta'].map((id, index) =>
+      line({
+        id,
+        what: `${id} club is Thursday at the hall.`,
+        queuedAt: new Date(Date.UTC(2026, 11, 7, 14, index)).toISOString(),
+      }),
+    );
+    const result = shaped(items);
+    expect(PROACTIVE_SEND_ITEM_CAP).toBe(3);
+    expect(result.send.map((item) => item.id)).toEqual(['beta', 'gamma', 'delta']);
+    expect(result.hold).toEqual([{ id: 'alpha', reason: 'batch_cap' }]);
+    expect(result.drop).toEqual([]);
+  });
+});
+
+describe('family language and calendar openers', () => {
+  const gymnastics = BURST_LINES.find((item) => item.key === 'activity_followup:gymnastics');
+  const headsUp = BURST_LINES[0]?.what ?? '';
+
+  it('reads the gymnastics paragraph as Chinese and an English heads-up as English', () => {
+    expect(gymnastics).toBeDefined();
+    const chinese = gymnastics?.what ?? '';
+    expect(draftInFamilyLanguage(chinese, 'en')).toBe(false);
+    expect(draftInFamilyLanguage(chinese, 'zh')).toBe(true);
+    expect(draftInFamilyLanguage(headsUp, 'en')).toBe(true);
+    expect(draftInFamilyLanguage(headsUp, 'fr')).toBe(true);
+    expect(draftInFamilyLanguage(headsUp, 'zh')).toBe(false);
+  });
+
+  it('counts a stack of calendar openers and not a single one', () => {
+    expect(stackedCalendarReminders(headsUp)).toBe(false);
+    expect(stackedCalendarReminders(`${headsUp}\n\n${BURST_LINES[1]?.what ?? ''}`)).toBe(true);
+    expect(stackedCalendarReminders('Quick one: the skate is at 10:30.')).toBe(false);
+  });
+
+  it('accepts one short combined note and refuses a long or stacked one', () => {
+    expect(combinedSendFits('Quick one: how did the haircut go?', 2)).toBe(true);
+    expect(combinedSendFits(burstBubble(), 10)).toBe(false);
+    expect(combinedSendFits('x'.repeat(TEXT_CHARS + 1), 2)).toBe(false);
+    expect(combinedSendFits('x'.repeat(TEXT_CHARS + 1), 1)).toBe(true);
+  });
+
+  it('names why a combined text stays off the phone', () => {
+    const chinese = gymnastics?.what ?? '';
+    expect(sendShapeRefusal(chinese, 1, 'en')).toBe('wrong_language');
+    expect(sendShapeRefusal('Quick one: how did the haircut go?', 1, 'en')).toBeNull();
+    expect(sendShapeRefusal(`${headsUp}\n\n${BURST_LINES[1]?.what ?? ''}`, 2, 'en')).toBe(
+      'stacked_openers',
+    );
+    expect(sendShapeRefusal('x'.repeat(TEXT_CHARS + 1), 2, 'en')).toBe('over_length');
+  });
+});
