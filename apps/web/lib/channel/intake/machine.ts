@@ -106,6 +106,7 @@ import {
   noteCrisisReplyLeaving,
   noteCrisisReplySent,
   pageOps,
+  releaseCrisisReply,
   reportFirstHelloFailure,
 } from '~/lib/monitoring/failure-page';
 import { optOutGuestRemindersOnStop } from '~/lib/party/store';
@@ -264,11 +265,16 @@ import {
 import { threadOnboardingV2Enabled } from './thread-onboarding-v2';
 import type { ChannelTransport } from './transport';
 import {
-  claimIntakeTurn,
   completeIntakeTurn,
-  intakeTurnClaimed,
+  completeOwnedTurn,
+  intakeBubbleSendKey,
+  intakePhoneLeaseId,
+  ownIntakeTurn,
+  ownedTurnState,
   readIntakeTurnClaim,
   releaseIntakeTurn,
+  releaseOwnedTurn,
+  yieldOwnedTurn,
 } from './turn-claim';
 import { type WalkHandOff, walkHandOffFrom, walkTurnHandedOff } from './walk-hand-off';
 import { IMPLIED_WATCH_BASIS, recordWatchConsent } from './watch-consent';
@@ -513,6 +519,10 @@ export type IntakeOutcome =
   | { status: 'region_unavailable' }
   | { status: 'rate_limited' }
   | { status: 'duplicate' }
+  /** VIL-830. Another delivery holds this text inside its lease. Linq redelivers. */
+  | { status: 'intake_running' }
+  /** VIL-830. The opt-out read failed and nothing was stored. Linq redelivers. */
+  | { status: 'opt_out_reread' }
   /**
    * `group_stop` — a STOP inside the family group, with group onboarding v2 on. It is
    * about the group (linq/roster-stop.ts answers it), so it revokes no channel here and
@@ -723,6 +733,7 @@ async function runIntakeTurn(
       );
       // A turn with no words (a photo) has nothing to read, so a null reading is not an
       // unread stop. Step 5 makes the same check before it reads.
+      if (settled === 'unstored') return { status: 'opt_out_reread' };
       if (reading?.intent === 'stop' || settled === 'kept_for_stop') {
         return stopThenReleaseHold(
           database,
@@ -755,7 +766,11 @@ async function runIntakeTurn(
   // claim NOTHING: that seam has its own 0085 claim, and an intake-side refusal there
   // would swallow the retry that heals a crash before the hand-off row existed.
   if (found && found.lastProviderId === inbound.providerId) {
-    return { status: 'duplicate' };
+    const claim = await readIntakeTurnClaim(database, inbound.providerId);
+    // An unfinished claim is a lease, not a duplicate: a young one asks Linq to
+    // come back, and a dead one is taken over below. No row, or a finished one,
+    // is the carrier retry of a turn that already ended.
+    if (!claim || claim.completedAt) return { status: 'duplicate' };
   }
 
   // 5. "Stop texting me" or "start again", in any wording, read by the model. A stop is
@@ -780,6 +795,7 @@ async function runIntakeTurn(
       now,
       deps.optOutHold,
     );
+    if (settled === 'unstored') return { status: 'opt_out_reread' };
     if (reading?.intent === 'stop' || settled === 'kept_for_stop') {
       return stopThenReleaseHold(
         database,
@@ -939,11 +955,10 @@ async function runIntakeTurn(
     if (existing) {
       // A yes above seated this number, so its resend arrives here rather than at the invite.
       // So does the resend of a word about Google, once 5d has acted on it.
-      if (
-        (joinDoorModelCopyEnabled() || connectLinkFamilyEnabled()) &&
-        (await intakeTurnClaimed(database, inbound.providerId))
-      ) {
-        return { status: 'duplicate' };
+      if (joinDoorModelCopyEnabled() || connectLinkFamilyEnabled()) {
+        const held = await ownedTurnState(database, inbound.providerId, now);
+        if (held === 'completed') return { status: 'duplicate' };
+        if (held === 'running') return { status: 'intake_running' };
       }
       // Either a caregiver (who gets the one scoped line) or a parent adding one. Any
       // other message keeps the old silence.
@@ -1122,13 +1137,19 @@ async function claimedTurn(
       'intake: phone lock unavailable',
     );
   }
-  // The lock covers the claim and the burst fold only. A send that never
-  // returns (Linq took the words and the call did not) must not hold the
-  // phone, or the parent's next text waits forever.
+  // The lock covers the claim and the burst fold only. The phone lease below
+  // covers the rest of the turn. A send that never returns must not hold the
+  // in-process lock, or the parent's next text waits out the lock timeout.
   const start = () => startClaimedTurn(database, inbound, now, phoneHash);
   const started = phoneHash ? await withIntakePhoneLock(database, phoneHash, start) : await start();
-  if (started.status === 'duplicate') return started;
-  return finishClaimedTurn(database, inbound, now, started.siblings, run);
+  if (started.status !== 'owned') return { status: started.status };
+  return finishClaimedTurn(database, inbound, now, started.lease, run);
+}
+
+interface TurnLease {
+  token: string;
+  phoneToken: string | null;
+  siblings: readonly string[];
 }
 
 async function startClaimedTurn(
@@ -1136,32 +1157,64 @@ async function startClaimedTurn(
   inbound: Inbound,
   now: Date,
   phoneHash: string | null,
-): Promise<{ status: 'duplicate' } | { status: 'claimed'; siblings: string[] }> {
-  if (!(await claimIntakeTurn(database, inbound.providerId, now))) {
-    return { status: 'duplicate' };
+): Promise<{ status: 'duplicate' | 'intake_running' } | { status: 'owned'; lease: TurnLease }> {
+  const message = await ownIntakeTurn(database, inbound.providerId, now);
+  if (message.status === 'completed') return { status: 'duplicate' };
+  if (message.status === 'running') return { status: 'intake_running' };
+  let phoneToken: string | null = null;
+  try {
+    if (phoneHash && !inbound.isGroup) {
+      const phone = await ownIntakeTurn(database, intakePhoneLeaseId(phoneHash), now);
+      if (phone.status !== 'owned') {
+        // The message lease we just took must not sit there and answer the retry
+        // as a duplicate. The phone's turn is the one Linq should wait on.
+        await releaseOwnedTurn(database, message.token);
+        if (phone.status === 'completed') {
+          await releaseIntakeTurn(database, intakePhoneLeaseId(phoneHash));
+        }
+        return { status: 'intake_running' };
+      }
+      phoneToken = phone.token;
+    }
+    const siblings =
+      phoneHash && !inbound.isGroup
+        ? await foldIntakeBurst(database, inbound, phoneHash, now).catch((err: unknown) => {
+            console.error(
+              { err: err instanceof Error ? err.name : 'unknown' },
+              'intake: burst fold failed',
+            );
+            return [] as string[];
+          })
+        : [];
+    return { status: 'owned', lease: { token: message.token, phoneToken, siblings } };
+  } catch (err) {
+    await yieldOwnedTurn(database, message.token, now).catch((yieldErr: unknown) => {
+      console.error(
+        { err: yieldErr instanceof Error ? yieldErr.name : 'unknown' },
+        'intake: turn lease not yielded',
+      );
+    });
+    if (phoneToken) {
+      await releaseOwnedTurn(database, phoneToken).catch((releaseErr: unknown) => {
+        console.error(
+          { err: releaseErr instanceof Error ? releaseErr.name : 'unknown' },
+          'intake: phone lease not released',
+        );
+      });
+    }
+    throw err;
   }
-  const siblings =
-    phoneHash && !inbound.isGroup
-      ? await foldIntakeBurst(database, inbound, phoneHash, now).catch((err: unknown) => {
-          console.error(
-            { err: err instanceof Error ? err.name : 'unknown' },
-            'intake: burst fold failed',
-          );
-          return [] as string[];
-        })
-      : [];
-  return { status: 'claimed', siblings };
 }
 
 async function finishClaimedTurn(
   database: Database,
   inbound: Inbound,
   now: Date,
-  siblings: readonly string[],
+  lease: TurnLease,
   run: () => Promise<IntakeOutcome>,
 ): Promise<IntakeOutcome> {
   const releaseSiblings = async () => {
-    for (const providerId of siblings) {
+    for (const providerId of lease.siblings) {
       await releaseIntakeTurn(database, providerId).catch((err: unknown) => {
         console.error(
           { err: err instanceof Error ? err.name : 'unknown' },
@@ -1170,31 +1223,82 @@ async function finishClaimedTurn(
       });
     }
   };
+  const releasePhone = async () => {
+    if (!lease.phoneToken) return;
+    await releaseOwnedTurn(database, lease.phoneToken).catch((err: unknown) => {
+      console.error(
+        { err: err instanceof Error ? err.name : 'unknown' },
+        'intake: phone lease not released',
+      );
+    });
+  };
   try {
     const outcome = await run();
     // The router's record of a hand-off is written after this returns, so a claim kept here
     // would answer the resend of a failed write `duplicate`, and nothing would re-drive it.
     // An unsent reply is the same shape: the model did not write, the parent heard nothing,
     // and a claim left finished would make the retry a duplicate that sends nothing.
+    // A map that did not land is owed on the session. The turn still stamps
+    // lastProviderId, so deleting the claim would make the redelivery a duplicate
+    // (no row, and the stamp matches). The row stays unfinished and already past
+    // its life: the redelivery takes it over and sends the same bubbles.
+    if (outcome.status === 'provisioned' && outcome.mapOwed != null) {
+      await yieldOwnedTurn(database, lease.token, now);
+      await releaseSiblings();
+      return outcome;
+    }
     if (
       (outcome.status === 'ignored' && outcome.walkHandOff) ||
       outcome.status === 'first_touch_unsent'
     ) {
-      await releaseIntakeTurn(database, inbound.providerId);
+      await releaseOwnedTurn(database, lease.token);
       await releaseSiblings();
       return outcome;
     }
-    // Stamped only on a turn that returned: a claim whose completed_at stays NULL is
-    // the named crash residue (rule #11), visible to an operator, never a silence.
-    await completeIntakeTurn(database, inbound.providerId, now);
-    for (const providerId of siblings) {
+    // Stamped only on a turn that returned, and only on the token this delivery
+    // holds. A takeover rotates the row id, so a slow owner cannot finish the
+    // new one's claim. completed_at NULL is the crash residue (rule #11).
+    await completeOwnedTurn(database, lease.token, now);
+    for (const providerId of lease.siblings) {
       await completeIntakeTurn(database, providerId, now);
     }
     return outcome;
   } catch (err) {
+    try {
+      const [held] = await database
+        .select({ id: schema.smsIntakeTurnClaims.id })
+        .from(schema.smsIntakeTurnClaims)
+        .where(eq(schema.smsIntakeTurnClaims.providerMessageId, inbound.providerId))
+        .limit(1);
+      if (held?.id === lease.token) {
+        await clearStampedProvider(database, inbound, now);
+        await yieldOwnedTurn(database, lease.token, now);
+      }
+    } catch (yieldErr) {
+      console.error(
+        { err: yieldErr instanceof Error ? yieldErr.name : 'unknown' },
+        'intake: turn lease not yielded',
+      );
+    }
     await releaseSiblings();
     throw err;
+  } finally {
+    await releasePhone();
   }
+}
+
+/** A throw after the turn stamped this provider id must not make the retry a
+ * duplicate. Only the lease this process still holds is cleared. */
+async function clearStampedProvider(
+  database: Database,
+  inbound: Inbound,
+  now: Date,
+): Promise<void> {
+  const phone = normalizePhoneE164(inbound.from);
+  if (!phone) return;
+  const session = await loadOpenSession(database, phone);
+  if (!session || session.lastProviderId !== inbound.providerId) return;
+  await forgetUnsentProvider(database, session.id, now);
 }
 
 /**
@@ -1266,6 +1370,10 @@ interface SendContext {
   session: IntakeSession;
   phoneE164: string;
   now: Date;
+  /** This inbound's provider id, and how many bubbles this turn has already sent.
+   * The Linq key is `intake:<id>:<bubble>`, so a retry is the same bubble. */
+  providerId: string;
+  bubble: number;
   /** The pipe this turn arrived on. Outbound rows and the transcript replay
    * record it, so a later receipt can find the Linq chat. `service` is the one Linq said
    * carried the text, null when it did not say. `answerBy` is when the webhook it came on
@@ -1305,8 +1413,29 @@ function sendContext(args: {
     session: args.session,
     phoneE164: args.phoneE164,
     now: args.now,
+    providerId: args.inbound.providerId,
+    bubble: 0,
     pipe: messagingPipe(args.inbound),
   };
+}
+
+/** The bubble this turn already composed for this inbound, if the transcript has it. */
+function storedOutbound(
+  transcript: readonly TranscriptEntry[],
+  providerId: string,
+  index: number,
+): string | null {
+  const start = transcript.findIndex(
+    (entry) => entry.direction === 'in' && entry.providerId === providerId,
+  );
+  if (start < 0) return null;
+  const outs: TranscriptEntry[] = [];
+  for (const entry of transcript.slice(start + 1)) {
+    if (entry.direction === 'in') break;
+    if (entry.direction === 'out') outs.push(entry);
+  }
+  const found = outs[index];
+  return found?.body.trim() ? found.body : null;
 }
 
 /**
@@ -1430,10 +1559,40 @@ async function sendAndRecord(
     ctx.session.familyId && ctx.session.userId && ctx.pipe.channel === 'imessage' && ctx.pipe.chatId
       ? liftPreviewLink(body)
       : null;
-  const text = lifted ? lifted.text : body;
+  const composed = lifted ? lifted.text : body;
+  const index = ctx.bubble;
+  ctx.bubble += 1;
+  const sendKey = intakeBubbleSendKey(ctx.providerId, index);
+  const remembered = storedOutbound(transcript, ctx.providerId, index);
+  const text = remembered ?? composed;
+  const preFamily = !(ctx.session.familyId && ctx.session.userId);
+  const pending: TranscriptEntry[] =
+    preFamily && remembered === null
+      ? [
+          ...transcript,
+          {
+            direction: 'out',
+            body: text,
+            providerId: null,
+            at: ctx.now.toISOString(),
+            channel: ctx.pipe.channel,
+            chatId: ctx.pipe.chatId,
+          },
+        ]
+      : transcript;
+  if (preFamily && remembered === null) {
+    ctx.session.transcript = pending;
+    await saveSession(database, ctx.session, { transcript: pending }, ctx.now);
+  }
   let sent: Awaited<ReturnType<typeof sendResolvingNewChat>>;
   try {
-    sent = await sendResolvingNewChat(deps.transport, { to: ctx.phoneE164, body: text });
+    sent = await sendResolvingNewChat(deps.transport, {
+      to: ctx.phoneE164,
+      body: text,
+      sendKey,
+      keyAlways: true,
+      keyMayBeTaken: true,
+    });
   } catch (err) {
     if (isGarbledRefusal(err) && ctx.session.familyId) {
       await recordGarbledRefusal(database, { familyId: ctx.session.familyId, surface: 'intake' });
@@ -1461,6 +1620,7 @@ async function sendAndRecord(
       entry,
       ctx.now,
       templateKey,
+      sendKey,
     );
     let threaded = wireBody;
     if (lifted) {
@@ -1498,9 +1658,13 @@ async function sendAndRecord(
       parentUserId: ctx.session.userId,
       body: threaded,
     });
-    return { transcript, channelMessageId: id };
+    return { transcript: pending, channelMessageId: id };
   }
-  return { transcript: [...transcript, entry], channelMessageId: null };
+  if (remembered !== null) return { transcript: pending, channelMessageId: null };
+  const next = [...pending];
+  next[next.length - 1] = entry;
+  ctx.session.transcript = next;
+  return { transcript: next, channelMessageId: null };
 }
 
 /**
@@ -1579,7 +1743,15 @@ async function recordInbound(
     );
     return { transcript, channelMessageId: id };
   }
-  return { transcript: [...transcript, entry], channelMessageId: null };
+  if (
+    transcript.some((item) => item.direction === 'in' && item.providerId === inbound.providerId)
+  ) {
+    return { transcript, channelMessageId: null };
+  }
+  const next = [...transcript, entry];
+  ctx.session.transcript = next;
+  await saveSession(database, ctx.session, { transcript: next }, ctx.now);
+  return { transcript: next, channelMessageId: null };
 }
 
 /** One channel_messages row + its audit row (rule #6: no message without a trail).
@@ -1591,6 +1763,7 @@ export async function writeChannelMessage(
   entry: TranscriptEntry,
   now: Date,
   templateKey?: string,
+  dedupeKey?: string,
 ): Promise<string> {
   const { familyId, parentUserId } = owner;
   const channel = entry.channel === 'imessage' ? 'imessage' : 'sms';
@@ -1610,36 +1783,52 @@ export async function writeChannelMessage(
       // Verbatim bodies for INBOUND only — an outbound is reconstructable from the
       // copy module, and storing rendered child data is a liability (rule #1).
       body: entry.direction === 'in' ? entry.body : null,
+      ...(dedupeKey ? { dedupeKey } : {}),
       sentAt: now,
       // Born marked: the machine consumed this text in this very request. The
       // reconciler re-drives any unmarked inbound row to C1, and an intake turn
       // re-driven is a parent answered twice — minutes later, out of context.
       handedOffAt: entry.direction === 'in' ? now : null,
     })
-    .onConflictDoNothing({
-      target: schema.channelMessages.providerMessageId,
-      where: sql`${schema.channelMessages.direction} = 'in' AND ${schema.channelMessages.providerMessageId} IS NOT NULL`,
-    })
+    .onConflictDoNothing(
+      dedupeKey
+        ? {
+            target: schema.channelMessages.dedupeKey,
+            where: sql`${schema.channelMessages.dedupeKey} IS NOT NULL`,
+          }
+        : {
+            target: schema.channelMessages.providerMessageId,
+            where: sql`${schema.channelMessages.direction} = 'in' AND ${schema.channelMessages.providerMessageId} IS NOT NULL`,
+          },
+    )
     .returning({ id: schema.channelMessages.id });
   // A retry of a turn that recorded the inbound and then sent nothing hits the
   // provider-id unique index. The row already exists; the retry owes the reply,
   // not a second ledger line.
   const id =
     row?.id ??
-    (entry.direction === 'in' && entry.providerId
+    (dedupeKey
       ? (
           await database
             .select({ id: schema.channelMessages.id })
             .from(schema.channelMessages)
-            .where(
-              and(
-                eq(schema.channelMessages.providerMessageId, entry.providerId),
-                eq(schema.channelMessages.direction, 'in'),
-              ),
-            )
+            .where(eq(schema.channelMessages.dedupeKey, dedupeKey))
             .limit(1)
         )[0]?.id
-      : undefined);
+      : entry.direction === 'in' && entry.providerId
+        ? (
+            await database
+              .select({ id: schema.channelMessages.id })
+              .from(schema.channelMessages)
+              .where(
+                and(
+                  eq(schema.channelMessages.providerMessageId, entry.providerId),
+                  eq(schema.channelMessages.direction, 'in'),
+                ),
+              )
+              .limit(1)
+          )[0]?.id
+        : undefined);
   if (!id) {
     throw new Error('writeChannelMessage: channel_messages insert returned no row');
   }
@@ -2237,6 +2426,33 @@ function crisisPage(
   };
 }
 
+/** A crisis reply is owed until the transport accepts it. No body: the writer already
+ * paged #ops. A send that throws releases the leaving mark so the retry still owes it. */
+async function sendCrisisBody(
+  database: Database,
+  ctx: SendContext,
+  deps: IntakeDeps,
+  inbound: Inbound,
+  transcript: TranscriptEntry[],
+  body: string | null,
+): Promise<TranscriptEntry[]> {
+  if (!body) return transcript;
+  await noteCrisisReplyLeaving(database, inbound.providerId, ctx.now);
+  try {
+    const sent = await sendAndRecord(database, ctx, body, deps, transcript);
+    await noteCrisisReplySent(database, inbound.providerId, ctx.now);
+    return sent.transcript;
+  } catch (err) {
+    await releaseCrisisReply(database, inbound.providerId).catch((releaseErr: unknown) => {
+      console.error(
+        { err: releaseErr instanceof Error ? releaseErr.name : 'unknown' },
+        'intake: crisis reply mark not released',
+      );
+    });
+    throw err;
+  }
+}
+
 /** The kids as the model sees them: name and age only, so a line's age fit lands on the right kid. */
 function friendChildren(
   children: readonly { name: string | null; ageMonths: number | null }[],
@@ -2257,19 +2473,26 @@ function threadForNext(
 ): TranscriptEntry[] {
   const heard = door === undefined ? {} : { inGroup: door.isGroup, chatId: door.chatId };
   const last = transcript.at(-1);
-  const base =
-    last?.direction === 'in' && last.body === inboundBody
-      ? transcript
-      : [
-          ...transcript,
-          {
-            direction: 'in' as const,
-            body: inboundBody,
-            providerId: null,
-            at: inboundAt,
-            ...heard,
-          },
-        ];
+  // A redelivery of this text already has the line, even when a later outbound
+  // is now the last entry. Same words at a new time are a new text.
+  const alreadyHeard = transcript.some(
+    (entry) =>
+      entry.direction === 'in' &&
+      entry.body === inboundBody &&
+      (entry.at === inboundAt || entry === last),
+  );
+  const base = alreadyHeard
+    ? transcript
+    : [
+        ...transcript,
+        {
+          direction: 'in' as const,
+          body: inboundBody,
+          providerId: null,
+          at: inboundAt,
+          ...heard,
+        },
+      ];
   if (outboundBody === null) return base;
   return [
     ...base,
@@ -2822,9 +3045,7 @@ async function friendOnboardingTurn(
   const safety = await crisisReply(database, session, inbound, language, deps);
   if (safety) {
     transcript = markedLastInbound(transcript, 'crisis');
-    if (safety.body) {
-      ({ transcript } = await sendAndRecord(database, ctx, safety.body, deps, transcript));
-    }
+    transcript = await sendCrisisBody(database, ctx, deps, inbound, transcript, safety.body);
     await saveSession(
       database,
       session,
@@ -3467,7 +3688,7 @@ async function friendColdTurn(
   const safety = await crisisReply(database, session, inbound, language, deps);
   if (safety) {
     const recorded = await recordInbound(database, ctx, inbound, session.transcript);
-    if (safety.body) await sendAndRecord(database, ctx, safety.body, deps, recorded.transcript);
+    await sendCrisisBody(database, ctx, deps, inbound, recorded.transcript, safety.body);
     await saveSession(database, session, { lastProviderId: inbound.providerId }, now);
     return { status: 'first_touch', step: 'find_sent' };
   }
@@ -4419,7 +4640,6 @@ async function provision(
         collected: gathered.collected,
         familyId,
         userId,
-        lastProviderId: inbound.providerId,
       },
       now,
     );
@@ -5049,10 +5269,12 @@ async function handleWatchReply(
   // A session left waiting on it still gets an answer, written by the model,
   // and is closed so the next text reaches the family's own thread.
   const safety = await crisisReply(database, session, inbound, language, deps);
-  const body = safety
-    ? safety.body
-    : await helpBody(deps, session, language, inbound.body, ctx.pipe);
-  if (body) await sendAndRecord(database, ctx, body, deps, recorded.transcript);
+  if (safety) {
+    await sendCrisisBody(database, ctx, deps, inbound, recorded.transcript, safety.body);
+  } else {
+    const body = await helpBody(deps, session, language, inbound.body, ctx.pipe);
+    if (body) await sendAndRecord(database, ctx, body, deps, recorded.transcript);
+  }
   await saveSession(
     database,
     session,
@@ -5096,7 +5318,7 @@ async function handleLadder(
 
   const crisis = await crisisReply(database, session, inbound, language, deps);
   if (crisis) {
-    if (crisis.body) await sendAndRecord(database, ctx, crisis.body, deps, recorded.transcript);
+    await sendCrisisBody(database, ctx, deps, inbound, recorded.transcript, crisis.body);
     await saveSession(database, session, { lastProviderId: inbound.providerId }, now);
     return { status: 'question_answered', source: 'safety' };
   }
@@ -5130,12 +5352,24 @@ async function handleLadder(
         // A crisis reply is answered once the transport accepted it, never before (VIL-602):
         // the recovery pass then releases a held copy of this text with no second reply.
         if (offScript.crisis) await noteCrisisReplyLeaving(database, inbound.providerId, now);
-        if (offScript.registration) {
-          await sendIntakeRegistration(database, ctx, offScript.body, deps, recorded.transcript);
-        } else {
-          await sendAndRecord(database, ctx, offScript.body, deps, recorded.transcript);
+        try {
+          if (offScript.registration) {
+            await sendIntakeRegistration(database, ctx, offScript.body, deps, recorded.transcript);
+          } else {
+            await sendAndRecord(database, ctx, offScript.body, deps, recorded.transcript);
+          }
+          if (offScript.crisis) await noteCrisisReplySent(database, inbound.providerId, now);
+        } catch (err) {
+          if (offScript.crisis) {
+            await releaseCrisisReply(database, inbound.providerId).catch((releaseErr: unknown) => {
+              console.error(
+                { err: releaseErr instanceof Error ? releaseErr.name : 'unknown' },
+                'intake: crisis reply mark not released',
+              );
+            });
+          }
+          throw err;
         }
-        if (offScript.crisis) await noteCrisisReplySent(database, inbound.providerId, now);
       }
       held = offScript.held;
       heldForQuestion = true;
@@ -5510,7 +5744,7 @@ export interface OptOutHoldPort {
  * end the turn: the parent still gets a reply. A successful read settles only the
  * message it read. A stop that is not recorded yet stays `stop_pending`.
  */
-type HoldSettle = 'ok' | 'kept_for_stop';
+type HoldSettle = 'ok' | 'kept_for_stop' | 'unstored';
 
 async function settleOptOutHold(
   database: Database,
@@ -5560,14 +5794,15 @@ async function settleOptOutHold(
     return 'ok';
   } catch (err) {
     // The queue write missed. Named, and not a page: a model outage is one health
-    // signal, not one page per family. The turn still replies. The provider's
-    // redelivery, or the next text, reads again.
+    // signal, not one page per family. A null reading stored nothing, so the
+    // caller answers 503 and Linq delivers the text again. A release that missed
+    // still lets this turn reply; the row is read again.
     const name = err instanceof Error ? err.name : 'unknown';
     if (reading === null) {
       console.error({ err: name, outcome: 'opt_out_reread_unqueued' }, 'opt-out reread unqueued');
-    } else {
-      console.warn({ err: name }, 'opt-out hold: release failed - the row is read again');
+      return 'unstored';
     }
+    console.warn({ err: name }, 'opt-out hold: release failed - the row is read again');
     return 'ok';
   }
 }

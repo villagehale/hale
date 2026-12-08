@@ -1,7 +1,7 @@
 import { type Database, schema } from '@hale/db';
 import { and, eq, isNull } from 'drizzle-orm';
 import { loadOpenSession, transcriptHasOutbound } from '~/lib/channel/intake/session';
-import { releaseIntakeTurn } from '~/lib/channel/intake/turn-claim';
+import { ownedTurnState, releaseIntakeTurn } from '~/lib/channel/intake/turn-claim';
 import { normalizePhoneE164 } from '~/lib/channels/phone';
 import { decryptString } from '~/lib/crypto/string-cipher';
 import { handleLinqInboundRequest } from './inbound';
@@ -39,7 +39,13 @@ export class LinqIntakeTurnDeferred extends Error {
 
 type LinqTurnDeps = Parameters<typeof handleLinqInboundRequest>[1];
 
-const RETRY_OUTCOMES = new Set(['intake_unsent', 'email_handle_unsent', 'group_reminder_retry']);
+const RETRY_OUTCOMES = new Set([
+  'intake_unsent',
+  'email_handle_unsent',
+  'group_reminder_retry',
+  'intake_running',
+  'opt_out_reread',
+]);
 
 function identityOf(
   rawBody: string,
@@ -138,7 +144,12 @@ export async function runPersistedLinqIntake(
     await finishLinqIntakeEvent(database, row.eventId, now);
     return;
   }
-  if (messageId) await releaseUnfinishedClaim(database, messageId);
+  // A young lease is a turn that may still be running. Deleting it would let this
+  // drain start a second one. A stale or missing claim is released so the door can
+  // take the text. A finished claim stays: the door answers it as a duplicate.
+  if (messageId && (await ownedTurnState(database, messageId, now)) !== 'running') {
+    await releaseUnfinishedClaim(database, messageId);
+  }
   if (phone && messageId) await reopenUnsentTurn(database, phone, messageId, now);
 
   let response: Response;
