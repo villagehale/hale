@@ -154,13 +154,16 @@ export interface BrowserUseDryRunDeps {
   secrets?: readonly string[];
 }
 
+/** A step is a log line. Past this length it is cut, and the outcome still stands. */
+const STEP_LOG_MAX = 160;
+
 const outputSchema = z
   .object({
     outcome: z.enum(OUTCOMES),
     detail: z.string().nullable(),
     page_url: z.string().nullable(),
     payment_details_entered: z.boolean(),
-    steps: z.array(z.string().max(160)).max(40),
+    steps: z.array(z.string().transform((step) => step.slice(0, STEP_LOG_MAX))).max(40),
   })
   .strict();
 
@@ -258,7 +261,7 @@ function redact(text: string, secrets: readonly string[]): string {
   for (const secret of secrets) {
     if (secret.length >= 4) out = out.split(secret).join('[redacted]');
   }
-  return out.slice(0, 160);
+  return out.slice(0, STEP_LOG_MAX);
 }
 
 function unique(values: readonly string[]): string[] {
