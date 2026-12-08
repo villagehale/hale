@@ -226,6 +226,8 @@ import {
   recordStopRan,
   releaseHeldMessage,
   releaseStoppedMessage,
+  releaseUncommittedStop,
+  stopAlreadyRan,
 } from './opt-out-hold';
 import {
   type OptOutReadInput,
@@ -815,7 +817,19 @@ async function runIntakeTurn(
       const known = await resolveVerifiedChannelByPhone(database, phoneE164);
       if (!known) return { status: 'opt_out_reread' };
     }
-    if (reading?.intent === 'stop' || settled === 'kept_for_stop') {
+    // A reply to the open Google offer is not decided here. The onboarding model
+    // says whether it declined that offer or wants no further texts. No word list.
+    const googleOpen =
+      inbound.isGroup !== true && reading?.intent === 'stop' && googleOfferAwaiting(found);
+    const stopRan =
+      googleOpen && optOutHoldUntilStopCommitsEnabled()
+        ? await stopAlreadyRan(database, {
+            phoneHash,
+            providerMessageId: inbound.providerId,
+          })
+        : false;
+    const deferGoogleStop = googleOpen && !stopRan;
+    if ((reading?.intent === 'stop' || settled === 'kept_for_stop') && !deferGoogleStop) {
       return stopThenReleaseHold(
         database,
         {
@@ -830,6 +844,7 @@ async function runIntakeTurn(
         settled,
       );
     }
+    if (deferGoogleStop && reading?.intent === 'stop') offerStops.set(inbound, reading);
     // A start re-enrols a number that stopped. Not a stopped number with a seat → the
     // turn goes on as ordinary conversation.
     if (reading?.intent === 'start') {
@@ -3079,6 +3094,23 @@ function closedAccessItems(given: FirstTouchGiven | null): OnboardingItem[] {
   return closed;
 }
 
+/**
+ * The one Google offer is out and still unanswered. Structural: the walk's open
+ * access item, not the parent's words. A stop read on that turn waits for the
+ * onboarding model to decide whether it declined that offer or asked Hale to stop.
+ */
+function googleOfferAwaiting(session: IntakeSession | null): boolean {
+  if (!session || !threadOnboardingV2Enabled()) return false;
+  if (session.state === 'stopped' || session.state === 'complete') return false;
+  const given = session.firstTouch?.given ?? null;
+  const progress = session.firstTouch?.coldStart ?? null;
+  if (lastAccessAsk(given, progress) === 'google') return true;
+  return session.firstTouch?.lastAsk === 'google' && !googleAnswered(given);
+}
+
+/** A stop the opt-out reader returned while the Google offer was still open. */
+const offerStops = new WeakMap<Inbound, OptOutReading>();
+
 function lastAccessAsk(
   given: FirstTouchGiven | null,
   progress: Pick<
@@ -4084,7 +4116,45 @@ async function friendColdTurn(
   );
   const handOff = alreadyRecorded ? null : walkHandOffFrom(spoken.capture, linkIsOut);
   if (handOff) {
+    const pending = offerStops.get(inbound);
+    if (pending) {
+      offerStops.delete(inbound);
+      if (optOutHoldUntilStopCommitsEnabled()) {
+        await releaseUncommittedStop(database, {
+          phoneHash: phoneBlindIndex(args.phoneE164),
+          providerMessageId: inbound.providerId,
+        });
+      }
+    }
     return { status: 'ignored', reason: 'no_open_conversation', walkHandOff: handOff };
+  }
+  const offerStop = offerStops.get(inbound);
+  if (offerStop) {
+    offerStops.delete(inbound);
+    const declinedOffer =
+      spoken.capture.stopAsking !== true &&
+      (spoken.capture.connectGoogle === false || spoken.capture.googleLater === true);
+    if (!declinedOffer) {
+      return stopThenReleaseHold(
+        database,
+        {
+          phoneE164: args.phoneE164,
+          inbound,
+          session,
+          now,
+          providerAnswered: inbound.providerAnsweredKeyword === 'stop',
+          confirmation: stopConfirmationOf(offerStop),
+        },
+        deps,
+        optOutHoldUntilStopCommitsEnabled() ? 'kept_for_stop' : 'ok',
+      );
+    }
+    if (optOutHoldUntilStopCommitsEnabled()) {
+      await releaseUncommittedStop(database, {
+        phoneHash: phoneBlindIndex(args.phoneE164),
+        providerMessageId: inbound.providerId,
+      });
+    }
   }
   if (!alreadyRecorded && (await handedOff())) return { status: 'duplicate' };
   const tookTheLink =
@@ -4957,11 +5027,11 @@ async function provision(
     session.firstTouch?.place?.areaCoarse ||
     location?.areaCoarse ||
     null;
-  if (cityAges && threadOnboardingV2Enabled()) {
-    // The first reply confirms the kids. The week line is kept for a later turn
-    // and is not sent as a listing now.
+  if (cityAges) {
+    // One week find. Lit stores the line for a later turn and does not send it
+    // on the reply that first knows the kids. The other walk delivers it.
     const stored = session.firstTouch?.place;
-    if (stored && location) {
+    if (stored && location && threadOnboardingV2Enabled()) {
       deps.keepTyping?.();
       try {
         const week = await findOneThisWeek({
@@ -4980,10 +5050,7 @@ async function provision(
           'intake: week find failed',
         );
       }
-    }
-  } else if (cityAges) {
-    const stored = session.firstTouch?.place;
-    if (stored && location) {
+    } else if (stored && location) {
       deps.keepTyping?.();
       const given = session.firstTouch?.given ?? null;
       const lead = await runFindLead({

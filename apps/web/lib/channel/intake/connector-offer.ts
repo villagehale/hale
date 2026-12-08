@@ -1,6 +1,6 @@
 import { type Database, schema } from '@hale/db';
-import { splitBlankLineBubbles } from '~/lib/channel/blank-line-bubbles';
 import { eq } from 'drizzle-orm';
+import { splitBlankLineBubbles } from '~/lib/channel/blank-line-bubbles';
 import {
   claimGoogleSend,
   freeGoogleSendKey,
@@ -20,6 +20,7 @@ import type { threadProactiveMessage } from '~/lib/channel/thread';
 import { DEFAULT_TIMEZONE } from '~/lib/format/datetime';
 import { pageOps } from '~/lib/monitoring/failure-page';
 import { INTAKE_CALENDAR_CARD_TEMPLATE_KEY, INTAKE_GMAIL_CARD_TEMPLATE_KEY } from './copy';
+import { threadOnboardingV2Enabled } from './thread-onboarding-v2';
 import type { ChannelTransport } from './transport';
 
 /**
@@ -354,7 +355,9 @@ export async function sendGoogleConnectorCard(
     }
     return minted.status;
   }
-  const bubbles = prose == null ? [] : splitBlankLineBubbles(prose);
+  // Lit, a blank line is its own bubble. Off, the ask stays one send, then the link.
+  const bubbles =
+    prose == null ? [] : threadOnboardingV2Enabled() ? splitBlankLineBubbles(prose) : [prose];
   const lead = bubbles[0] ?? null;
   const rest = bubbles.slice(1);
   const shown = bubbles.join('\n\n');

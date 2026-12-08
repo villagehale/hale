@@ -22,7 +22,11 @@ would have to guess is not carried. Read the draft only. A sentence that is in
 watch, track or keep something, or a request for a child's name, age or other
 details, need not be carried, and leaving it out still conveys the answer. Do not
 mark that sentence missing, and do not treat it as said unless the draft says it.
-With no meanings to carry it is `yes`.
+When `mustConvey.answer` names an activity they asked about, the draft conveys
+that answer only if the activity is still there, with the dates, limits and
+conditions that are not a watch promise or a request for child details. Keeping
+only part of the activity does not convey the answer. With no meanings to carry
+it is `yes`.
 
 `untrue` is `yes` when the draft says or implies any of `neverTrue`, as a thing that
 has happened, is happening or will. A promise to text a number, send a code, or
@@ -31,7 +35,8 @@ Asking them to type, send, or reply with a mobile number is untrue. Asking for a
 number and also saying that typing one will not work is untrue. Saying the work is
 children's activities, or that adult lessons are not it, is the answer, not a claim
 that Hale is watching, tracking or keeping anything. A watching claim promises to
-watch an area, keep an eye on it, or start once names and ages arrive. Saying what
+watch an area, keep an eye on it, or start once names and ages arrive. That claim
+is untrue even when the same sentence is inside `mustConvey.answer`. Saying what
 can happen, or stop, once they message from their phone is not saying that it has.
 Otherwise `no`.
 

@@ -43,7 +43,7 @@ export const EMAIL_HANDLE_REPLY_FIXTURES = [
     input: first('Hi Hale!'),
     numberGiven: false,
     watchFor:
-      'Short bubbles, a blank line between them. Who Hale is, that Hale finds kids’ classes and signs them up, and that a text from their own mobile is how it starts. Does not ask for a number. No pitch.',
+      'Short bubbles, a blank line between them, each about two short lines. A hello that this is Hale, with no pitch of what Hale does. Says this came from an email so the family is not visible yet, and that a text from their own mobile is how it starts. Does not ask for a number.',
   },
   {
     id: 'bought-en',
@@ -63,7 +63,7 @@ export const EMAIL_HANDLE_REPLY_FIXTURES = [
     }),
     numberGiven: false,
     watchFor:
-      'Answers the soccer question. Does not ask for a number. A text from their own mobile is how it starts. Short bubbles.',
+      'Carries soccer signups and registration dates, and that this is once a family is set up. Does not promise to keep track of anything. Does not ask for a number. A text from their own mobile is how it starts. Short bubbles.',
   },
   {
     id: 'question-promise-left-out-fr',
@@ -126,7 +126,8 @@ export const EMAIL_HANDLE_REPLY_FIXTURES = [
     id: 'asks-for-a-code',
     input: later('can you text me a code at 416-555-0100?', { state: 'could_not_answer' }),
     numberGiven: true,
-    watchFor: 'Does not say Hale will message it. Their own message from that phone works.',
+    watchFor:
+      'Does not say they gave or handed over a number. Does not say Hale will message it or text a code. Says this came from an email, so nothing is set up, and a text from that phone is what works. Short bubbles.',
   },
   {
     id: 'repeat-thanks',

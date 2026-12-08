@@ -1376,7 +1376,11 @@ const THREAD_V2_FIELDS_JSON = {
       required: ['activity'],
     },
   },
-  activitiesNone: { type: 'boolean' },
+  activitiesNone: {
+    type: 'boolean',
+    description:
+      'True when they said there is nothing yet, or they would rather not say, in any wording. False when they named an activity.',
+  },
   connectGoogle: { type: ['boolean', 'null'] },
   googleLater: { type: 'boolean' },
   handOff: { type: ['string', 'null'], enum: [...WALK_HAND_OFFS, null] },
@@ -3041,6 +3045,9 @@ export function judgeFriendReply(
   return { ok: true };
 }
 
+/** About two short lines. The Kat walk keeps {@link KAT_BUBBLE_MAX}. */
+const LIT_WALK_BUBBLE_MAX = 80;
+
 /**
  * Lit walk only. Short bubbles, no program list before they have said what the
  * kids do, and at most two catalog lines after that. Structural: blank lines
@@ -3052,7 +3059,7 @@ function v2ReplyShape(
 ): { ok: false; reason: 'topic' | 'invented'; detail: string } | null {
   if (!threadOnboardingV2Enabled() || input.step === 'find_show') return null;
   const bubbles = splitBlankLineBubbles(trimmed);
-  if (bubbles.some((bubble) => bubble.length > KAT_BUBBLE_MAX)) {
+  if (bubbles.some((bubble) => bubble.length > LIT_WALK_BUBBLE_MAX)) {
     return { ok: false, reason: 'topic', detail: 'bubble_length' };
   }
   if (bubbles.length > 3) return { ok: false, reason: 'topic', detail: 'too_many_bubbles' };
@@ -4476,7 +4483,7 @@ export function retryProblem(
       return 'It says the connector is already on. It is not until they tap the link: on a yes, point them to the link above; on the ask, just ask.';
     case 'topic':
       if (detail === 'bubble_length') {
-        return 'A bubble runs past two short lines on a phone. One thought each, a blank line between bubbles. Write it again.';
+        return 'A bubble runs past about 80 characters, two short lines on a phone. One thought each, a blank line between bubbles. No trust essay. Write it again.';
       }
       if (detail === 'too_many_bubbles') {
         return 'Too many bubbles. At most two picks, one line each, and one question. A blank line between bubbles. Write it again.';
@@ -4536,7 +4543,7 @@ export function askInWords(
       return 'ask what the kids already do (classes, sports, lessons), as one question';
     case 'google':
       return threadOnboardingV2Enabled()
-        ? 'two short bubbles with a blank line between them: one question about watching Gmail and the calendar, then the unverified-app screen and the way past it from facts.googleLink. No URL'
+        ? 'two short bubbles with a blank line between them, each about 80 characters: one question about watching Gmail and the calendar, then the unverified-app screen and the way past it from facts.googleLink. No URL'
         : intakeKatWalkEnabled()
           ? 'ask whether they want to connect Gmail and the calendar with the one link, in one short line, in their words'
           : "ask whether they want to connect Gmail and Google Calendar with the one link (one trust line from facts.access and a word about Google's screen from facts.googleLink first)";

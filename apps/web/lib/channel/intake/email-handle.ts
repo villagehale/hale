@@ -8,6 +8,7 @@ import {
   outboundChatConfigured,
   sendLinqChatMessage,
 } from '~/lib/channel/outbound-transport';
+import { previewGroupCaptureOpen } from '~/lib/channel/preview-linq-capture';
 import {
   type CrisisKind,
   deliverCrisisReply,
@@ -432,6 +433,8 @@ async function end<T extends EmailHandleOutcome | Ignored>(
  * Parent texts already recorded for this chat, other than this one. The preview door
  * records them before the reply is written. A real Linq chat has no such row, so this
  * is empty and the reply does not invent a request. The words are not logged.
+ *
+ * Production does not query the preview table. The door that writes it is closed there.
  */
 export function parentTextsBefore(
   rows: readonly { path: string; body: unknown }[],
@@ -455,6 +458,7 @@ async function earlierParentWords(
   chatId: string,
   currentProviderId: string,
 ): Promise<string> {
+  if (!previewGroupCaptureOpen()) return '';
   try {
     const rows = await database
       .select({

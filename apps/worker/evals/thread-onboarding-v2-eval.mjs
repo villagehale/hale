@@ -180,6 +180,7 @@ async function record() {
             linkAbove: fixture.linkAbove === true,
             ahaMention: result.value?.ahaMention ?? null,
             yesToLink: result.value?.connectGoogle === true && input.step === 'google',
+            parentAsked: result.value?.parentQuestion === true,
             offered: result.value?.connectorsOffered,
           },
         )
