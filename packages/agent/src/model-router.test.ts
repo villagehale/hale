@@ -528,6 +528,155 @@ describe('failover', () => {
   });
 });
 
+describe('gemini signatures on failover', () => {
+  function signedTurn() {
+    const text: { type: string; text: string; citations: null; _gemini_signature?: string } = {
+      type: 'text',
+      text: 'looking',
+      citations: null,
+    };
+    Object.defineProperty(text, '_gemini_signature', {
+      value: 'text-sig',
+      enumerable: true,
+    });
+    const tool = {
+      type: 'tool_use' as const,
+      id: 'c1',
+      name: 'pick',
+      input: { n: 1 },
+      _gemini_signature: 'tool-sig',
+    };
+    const nested: { type: string; text: string; _gemini_signature?: string } = {
+      type: 'text',
+      text: 'note',
+    };
+    Object.defineProperty(nested, '_gemini_signature', {
+      value: 'nested-sig',
+      enumerable: true,
+    });
+    const assistant = { role: 'assistant' as const, content: [text, tool] };
+    const params = {
+      model: 'gemini-4-hydrogen',
+      max_tokens: 8,
+      messages: [
+        { role: 'user' as const, content: 'find a camp' },
+        assistant,
+        {
+          role: 'user' as const,
+          content: [{ type: 'tool_result' as const, tool_use_id: 'c1', content: [nested] }],
+        },
+      ],
+    };
+    return { params, assistant, text, tool, nested };
+  }
+
+  function failover(provider: 'bedrock' | 'gemini', seen: unknown[]) {
+    const primarySeen: unknown[] = [];
+    const wrapped = withProviderFailover(
+      {
+        messages: {
+          create: async (incoming: unknown) => {
+            primarySeen.push(incoming);
+            throw fail(500, 'api_error');
+          },
+          stream: (incoming: unknown) => {
+            primarySeen.push(incoming);
+            return streamThatRejects(fail(500, 'api_error'));
+          },
+        },
+      },
+      {
+        taskClass: 'parent_reply',
+        from: 'gemini',
+        fallback: {
+          provider,
+          model: provider === 'gemini' ? 'gemini-3.8-flash' : 'claude-haiku-5-5',
+        },
+        log: () => {},
+        buildFallback: () => ({
+          messages: {
+            create: async (incoming: unknown) => {
+              seen.push(incoming);
+              return { text: 'from-fallback' };
+            },
+            stream: (incoming: unknown) => {
+              seen.push(incoming);
+              return streamOf([TEXT], { text: 'from-fallback' });
+            },
+          },
+        }),
+      },
+    );
+    return { wrapped, primarySeen };
+  }
+
+  it('drops Gemini signatures on a Bedrock fallback and leaves the caller messages intact', async () => {
+    const { params, assistant, text, tool, nested } = signedTurn();
+    const seen: unknown[] = [];
+    const { wrapped, primarySeen } = failover('bedrock', seen);
+    await expect(wrapped.messages.create(params)).resolves.toEqual({ text: 'from-fallback' });
+    const stream = wrapped.messages.stream(params);
+    await quiet(async () => {
+      await expect(stream.finalMessage()).resolves.toEqual({ text: 'from-fallback' });
+    });
+    expect(primarySeen).toEqual([params, params]);
+    expect(seen).toHaveLength(2);
+    for (const request of seen) {
+      expect(JSON.stringify(request)).not.toContain('_gemini_signature');
+      expect(request).toMatchObject({
+        model: 'claude-haiku-5-5',
+        messages: [
+          { role: 'user', content: 'find a camp' },
+          {
+            role: 'assistant',
+            content: [
+              { type: 'text', text: 'looking', citations: null },
+              { type: 'tool_use', id: 'c1', name: 'pick', input: { n: 1 } },
+            ],
+          },
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'tool_result',
+                tool_use_id: 'c1',
+                content: [{ type: 'text', text: 'note' }],
+              },
+            ],
+          },
+        ],
+      });
+    }
+    expect(text._gemini_signature).toBe('text-sig');
+    expect(tool._gemini_signature).toBe('tool-sig');
+    expect(nested._gemini_signature).toBe('nested-sig');
+    expect(params.messages).toContain(assistant);
+    expect(assistant.content).toEqual([text, tool]);
+  });
+
+  it('keeps Gemini signatures when the fallback is Gemini', async () => {
+    const { params, assistant, text, tool, nested } = signedTurn();
+    const seen: unknown[] = [];
+    const { wrapped } = failover('gemini', seen);
+    await expect(wrapped.messages.create(params)).resolves.toEqual({ text: 'from-fallback' });
+    expect(seen).toHaveLength(1);
+    const request = seen[0] as {
+      model: string;
+      messages: typeof params.messages;
+    };
+    expect(request.model).toBe('gemini-3.8-flash');
+    expect(request.messages).toBe(params.messages);
+    expect(request.messages).toContain(assistant);
+    expect(assistant.content).toEqual([text, tool]);
+    expect(text._gemini_signature).toBe('text-sig');
+    expect(tool._gemini_signature).toBe('tool-sig');
+    expect(nested._gemini_signature).toBe('nested-sig');
+    expect(JSON.stringify(request)).toContain('"_gemini_signature":"text-sig"');
+    expect(JSON.stringify(request)).toContain('"_gemini_signature":"tool-sig"');
+    expect(JSON.stringify(request)).toContain('"_gemini_signature":"nested-sig"');
+  });
+});
+
 describe('one failover, then stop', () => {
   it('a quota error on both providers is two calls, not a loop', async () => {
     let calls = 0;
