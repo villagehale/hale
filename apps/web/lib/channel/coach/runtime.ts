@@ -155,13 +155,13 @@ import {
 } from './calendar-yes-grounding';
 import { draftOriginForTurn, productionChannelDraftPort } from './draft';
 import { earlyBubbleFrom, earlyBubbleStream } from './early-bubble';
+import { startEarlySearch } from './early-search';
 import { dropEmailOnlyTokens } from './email-only-tokens';
 import {
   type ExperienceCardIntent,
   augmentCoachSkillForExperienceCards,
   shareExperienceCardTool,
 } from './experience-card-tool';
-import { startEarlySearch } from './early-search';
 import {
   type FindSearchArgs,
   type FindTurnReadInput,
@@ -222,6 +222,7 @@ import {
 } from './tools';
 import { type CoachRegistrationDistrict, loadCoachRegistrationDistrict } from './toronto-district';
 import { augmentCoachSkillForVoiceMemos, replyAsVoiceMemoTool } from './voice-memo-tool';
+import { weekReadNeeded } from './week-gate';
 
 /**
  * VIL-221 · C2 — the coach, over SMS.
@@ -375,6 +376,11 @@ export interface ChannelCoachPorts {
   /** Their coarse area's outlook, today onward (VIL-435). Optional: absent or empty
    * leaves the key out. */
   loadForecast?(familyId: string): Promise<ForecastDay[]>;
+  /**
+   * VIL-952 · whether this text reads the week before the first step. Production leaves
+   * it unset and gets {@link weekReadNeeded}; an eval arm can turn the read off.
+   */
+  needsWeek?(text: string): boolean;
   /** VIL-303 · this parent's earlier noes that are true now. Optional: absent or empty
    * leaves the key, the addendum and the correction verb out. */
   loadOwedCorrections?(familyId: string, parentUserId: string): Promise<OwedCorrection[]>;
@@ -1242,8 +1248,14 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               // model call takes, and its result rides the context as `thisWeek`, so a
               // schedule question is answered in one step instead of two. A pure read: it
               // changes nothing, and a read that fails is left out (the tool is still there).
+              // Only on a text about their own days (week-gate.ts); every other turn keeps
+              // the tool and reads the week itself if it needs to.
               const weekTool =
-                directBubbles && !groupScoped && !findTurn && media.blocks.length === 0
+                directBubbles &&
+                !groupScoped &&
+                !findTurn &&
+                media.blocks.length === 0 &&
+                (ports.needsWeek ?? weekReadNeeded)(turn.body)
                   ? tools.find((tool) => tool.name === 'lookup_week')
                   : undefined;
               const thisWeek = weekTool

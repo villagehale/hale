@@ -2,6 +2,7 @@ import type { Skill } from '@hale/agent';
 import { describe, expect, it, vi } from 'vitest';
 import { loadCronSkill } from '~/lib/cron/skill';
 import {
+  FIND_SEARCH_ARGS_WAIT_MS,
   augmentCoachSkillForFindPrivate,
   createFindTurnReader,
   findTurnUserMessage,
@@ -101,6 +102,82 @@ describe('createFindTurnReader', () => {
     expect(JSON.stringify(warned.mock.calls)).toContain('client_unavailable');
     expect(JSON.stringify(warned.mock.calls)).not.toContain("what's on this weekend");
     warned.mockRestore();
+  });
+});
+
+describe('createFindTurnReader · the search-args read is held to its wait (VIL-952)', () => {
+  function reply(text: string) {
+    return {
+      id: 'msg',
+      type: 'message',
+      role: 'assistant',
+      model: 'm',
+      stop_reason: 'end_turn',
+      stop_sequence: null,
+      content: [{ type: 'text', text }],
+      usage: {
+        input_tokens: 1,
+        output_tokens: 1,
+        cache_creation_input_tokens: null,
+        cache_read_input_tokens: null,
+      },
+    };
+  }
+  /** The find read answers at once; the args read answers after `argsMs`, or on abort. */
+  function client(argsMs: number) {
+    const argsSignals: AbortSignal[] = [];
+    return {
+      argsSignals,
+      client: {
+        messages: {
+          create: (body: unknown, options?: { signal?: AbortSignal }) => {
+            if (!JSON.stringify(body).includes('find_search_args')) {
+              return Promise.resolve(reply('{"intent":"find"}'));
+            }
+            if (options?.signal) argsSignals.push(options.signal);
+            return new Promise((resolve, reject) => {
+              const timer = setTimeout(() => resolve(reply('{"query":"swim"}')), argsMs);
+              options?.signal?.addEventListener('abort', () => {
+                clearTimeout(timer);
+                reject(new Error('aborted'));
+              });
+            });
+          },
+        },
+      },
+    };
+  }
+
+  it('an args read inside the wait rides out on the find', async () => {
+    const { client: c } = client(5);
+    const reader = createFindTurnReader(() => c as never);
+    await expect(
+      reader.read({ text: 'swim this week?', transcript: [], searchArgs: { localNow: null } }),
+    ).resolves.toEqual({ findTurn: true, searchArgs: { query: 'swim' } });
+  });
+
+  it('late: an args read past the wait is aborted and the find has no early search', async () => {
+    vi.useFakeTimers();
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const { client: c, argsSignals } = client(FIND_SEARCH_ARGS_WAIT_MS + 3_000);
+      const reader = createFindTurnReader(() => c as never);
+      const read = reader.read({
+        text: 'swim this week?',
+        transcript: [],
+        searchArgs: { localNow: null },
+      });
+      await vi.advanceTimersByTimeAsync(FIND_SEARCH_ARGS_WAIT_MS + 1);
+      await expect(read).resolves.toEqual({ findTurn: true });
+      expect(argsSignals.length).toBeGreaterThan(0);
+      expect(argsSignals.every((signal) => signal.aborted)).toBe(true);
+      expect(JSON.stringify(info.mock.calls)).toContain('search_args_late');
+    } finally {
+      info.mockRestore();
+      warn.mockRestore();
+      vi.useRealTimers();
+    }
   });
 });
 

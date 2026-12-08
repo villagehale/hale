@@ -16,13 +16,18 @@ first. `localNow` is today where the family lives: read the date and the weekday
 Call `find_search_args` once. Each field is optional. Leave out what the parent did not
 say.
 
-- `query`: the public program or activity name, or the kind of thing they want, in a
-  few words ("swim", "story time", "indoor play"). Leave it out for a bare "something to
-  do". Never a child's name, an address or a postal code.
-- `window`: the time they asked about, in their words ("this weekend", "Saturday",
-  "this week", "weekday evenings").
-- `date`: when the ask is for one day, that day as YYYY-MM-DD, worked out from
-  `localNow`. For a weekend, the first day of it.
+- `query`: the kind of thing they want, in their own words and in the order they wrote
+  them, then the child's stage when they named it ("swim", "story time", "swim classes
+  toddler", "indoor toddler"). Leave it out for a bare "something to do". Never a
+  child's name, an address or a postal code.
+- `window`: the time they asked about, in their words ("this weekend", "this week",
+  "weekday evenings"). A day of the week is written with a capital ("Saturday").
+- `date`: the day the search starts, as YYYY-MM-DD, worked out from `localNow`.
+  - One day ("Saturday", "tomorrow"): that day.
+  - A weekend: its first day.
+  - Today, tonight, this week, or the coming days: today's date.
+  - Leave it out only when they named no time at all, or only a time of day across
+    the week ("weekday evenings").
 - `area`: only when they named a different town, city or area. The place alone, no
   street and no postal code. Leave it out to search around home.
 

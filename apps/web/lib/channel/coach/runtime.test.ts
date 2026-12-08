@@ -1,4 +1,3 @@
-import { EARLY_SEARCH } from './early-search';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
@@ -28,6 +27,7 @@ import type { TranscriptMessage } from '~/lib/coach/conversation';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { linkRef } from './activity-links';
 import { katReplyEnabled } from './bubbles';
+import { EARLY_SEARCH } from './early-search';
 import { findReplyNotJudged } from './find-reasoning-judge';
 import { OPTIONAL_CONTEXT_BUDGET_MS } from './optional-read';
 import { coachEmailReader } from './read-email-tool';
@@ -3400,6 +3400,31 @@ describe('channelCoachRuntime · this week read before the coach (VIL-952)', () 
     expect(result.reply).toBe('Swim is Saturday at 10.');
   });
 
+  it('a text not about their own days reads no week early, and keeps the tool (week-gate)', async () => {
+    const calls: string[] = [];
+    const seen: Array<Record<string, unknown>> = [];
+    await channelCoachRuntime(
+      ports({ buildTools: () => [weekTool(calls)], runAgent: seeingContext(seen) }),
+    ).respond({ ...turn("how's the weather for the park today?"), replyBubbles: true }, []);
+    expect(calls).toEqual([]);
+    expect(seen[0]?.thisWeek).toBeUndefined();
+    expect(seen[0]?.tools).toContain('lookup_week');
+  });
+
+  it('a port that turns the week read off wins over the gate', async () => {
+    const calls: string[] = [];
+    const seen: Array<Record<string, unknown>> = [];
+    await channelCoachRuntime(
+      ports({
+        buildTools: () => [weekTool(calls)],
+        runAgent: seeingContext(seen),
+        needsWeek: () => false,
+      }),
+    ).respond({ ...turn("what's on my list today"), replyBubbles: true }, []);
+    expect(calls).toEqual([]);
+    expect(seen[0]?.thisWeek).toBeUndefined();
+  });
+
   it('a find turn, a group turn and an unlit turn read no week early', async () => {
     for (const [t, find] of [
       [{ ...turn('find something saturday'), replyBubbles: true }, true],
@@ -3546,6 +3571,36 @@ describe('channelCoachRuntime · early search on a find turn (VIL-952)', () => {
     expect(r.audits).toEqual(['tool:search_village']);
     expect(r.seen[0]?.results).toEqual([{ candidates: ['EARLY-swim'] }]);
     expect(r.seen[0]?.context as Record<string, unknown>).not.toHaveProperty('plannedSearch');
+  });
+
+  it('late: a find whose args read came back late (no searchArgs) starts no early search', async () => {
+    const { tool, calls } = earlyTool();
+    const sent: string[] = [];
+    const audits: string[] = [];
+    await channelCoachRuntime(
+      ports({
+        buildTools: () => [tool],
+        readFindTurn: async () => ({ findTurn: true }),
+        guardDeps: {
+          async writeAudit(entry) {
+            audits.push(entry.actionTaken);
+          },
+        },
+      }),
+    ).respond(
+      {
+        ...turn('anything on saturday?'),
+        replyBubbles: true,
+        earlyBubble: async (bubble: string) => {
+          sent.push(bubble);
+          return true;
+        },
+      },
+      [],
+    );
+    expect(calls).toEqual({ read: 0, commit: 0, handler: 0 });
+    expect(audits).toEqual([]);
+    expect(sent).toEqual([]);
   });
 
   it('an unlit turn reads no arguments and starts no search', async () => {

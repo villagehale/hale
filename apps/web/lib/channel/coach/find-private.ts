@@ -103,6 +103,11 @@ export function findTurnUserMessage(
 export const FIND_SEARCH_ARGS_MAX_TOKENS = 256;
 export const FIND_SEARCH_ARGS_TOOL = 'find_search_args';
 export const FIND_SEARCH_ARGS_SKILL = 'coach-find-search-args';
+/**
+ * VIL-952 · how long the turn waits for the search-args read. Past this the read is
+ * aborted and the turn has no early search: the coach searches as it always has.
+ */
+export const FIND_SEARCH_ARGS_WAIT_MS = 2_000;
 
 export const findSearchArgsSchema = z.object({
   query: z.string().optional(),
@@ -177,6 +182,37 @@ export async function readFindSearchArgs(
   }
 }
 
+/**
+ * {@link readFindSearchArgs} held to {@link FIND_SEARCH_ARGS_WAIT_MS}. A late read is
+ * aborted and is null, so a slow model never holds the turn and never starts a search.
+ */
+export async function readFindSearchArgsWithin(
+  client: () => AgentClient,
+  input: {
+    text: string;
+    transcript: readonly { role: string; content: string }[];
+    localNow: unknown;
+    signal?: AbortSignal;
+  },
+  waitMs: number = FIND_SEARCH_ARGS_WAIT_MS,
+): Promise<FindSearchArgs | null> {
+  const late = new AbortController();
+  const signal = input.signal ? AbortSignal.any([input.signal, late.signal]) : late.signal;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<'late'>((resolve) => {
+    timer = setTimeout(() => resolve('late'), waitMs);
+  });
+  try {
+    const first = await Promise.race([readFindSearchArgs(client, { ...input, signal }), deadline]);
+    if (first !== 'late') return first;
+    late.abort();
+    console.info({ reason: 'search_args_late', waitMs }, 'find turn: no early search');
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function toFindTurnReading(raw: { intent: string }): FindTurnReading {
   if (raw.intent === 'find') return { findTurn: true };
   if (raw.intent === 'not_find') return { findTurn: false, reason: 'not_find' };
@@ -207,7 +243,12 @@ export function createFindTurnReader(client: () => AgentClient): FindTurnReader 
       // VIL-952 · the args read runs beside the find read, never in front of it, and
       // only rides out on a find.
       const argsRead = searchArgs
-        ? readFindSearchArgs(client, { text, transcript, localNow: searchArgs.localNow, signal })
+        ? readFindSearchArgsWithin(client, {
+            text,
+            transcript,
+            localNow: searchArgs.localNow,
+            signal,
+          })
         : Promise.resolve(null);
       const reading = await readFind(client, text, transcript, signal);
       const args = await argsRead;

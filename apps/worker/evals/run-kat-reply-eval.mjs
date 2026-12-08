@@ -91,7 +91,27 @@ const preCoachMs = (screenMs) =>
   Math.max(0, HANDLERS_TO_SCREEN_MS - screenMs) +
   Math.max(0, screenMs - SCREEN_HIDE_WINDOW_MS);
 const OWED_CORRECTIONS_STALL_MS = 8_000;
-const FIND_SEARCH_MS = 16_000;
+/**
+ * The village search, as Prod measured it (VIL-952).
+ *
+ * Source (Prod audit, last 7 days to 2026-12-08 HST; SELECT only on
+ * plcnrtgzddumtqjonffn.audit_log): for each `tool:search_village` row, the seconds to
+ * that family's next `activity.offered` within 120s. Two paired searches (28.08s,
+ * 33.22s) → p50 30.65s, p90 32.71s. The one older paired search (2026-11-13) was 16.08s.
+ * Vercel Pro keeps only ~1 day of runtime logs, so the last-7-day window has no
+ * `activity lane: search reads` lines in Prod; Preview (same branch, 2026-12-07) had
+ * parallelMs p50 11.2s / p90 15.0s (n=26), which is the search-reads wall alone.
+ *
+ * Stub: draws 1–2 wait the Prod-audit p50; draw 3 waits the p90. Override with
+ * KAT_FIND_SEARCH_MS (ms) for an A/B. The fixed 16s this replaced was a budget.
+ */
+const PROD_SEARCH_MS = { p50: 30_650, p90: 32_710 };
+const findSearchMs = (draw) =>
+  process.env.KAT_FIND_SEARCH_MS
+    ? Number(process.env.KAT_FIND_SEARCH_MS)
+    : draw >= 3
+      ? PROD_SEARCH_MS.p90
+      : PROD_SEARCH_MS.p50;
 const WEEK_READ_MS = 300;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Model time per case tag, so a slow case says which call was slow. */
@@ -197,7 +217,7 @@ const TRIP_PICKS = [
 ];
 
 function stubTools(
-  { namedAreaMs, searchMs },
+  { namedAreaMs, searchMs, findMs },
   agent,
   linkRef,
   chooseFamilyPlace,
@@ -343,7 +363,7 @@ function stubTools(
         async (input) => {
           process.stdout.write(`early-search miss | case=${fixture.id}\n`);
           const place = record('search_village', input);
-          await sleep(FIND_SEARCH_MS);
+          await sleep(findMs);
           const result = { place, picks: handOver(place) };
           seen.results.push({ tool: 'search_village', result, pages: pageList(place) });
           return result;
@@ -353,7 +373,7 @@ function stubTools(
       {
         [Symbol.for('hale.earlySearch')]: {
           read: async () => {
-            await sleep(FIND_SEARCH_MS);
+            await sleep(findMs);
             return {};
           },
           commit: async (_read, input) => {
@@ -375,7 +395,7 @@ function stubTools(
           seen.results.push({ tool: 'find_activities', result, pages: [] });
           return result;
         }
-        await sleep(FIND_SEARCH_MS);
+        await sleep(findMs);
         const result = { where: place, activities: handOver(place) };
         seen.results.push({ tool: 'find_activities', result, pages: pageList(place) });
         return result;
@@ -505,6 +525,7 @@ async function main() {
           {
             namedAreaMs: conditionsMod.WEATHER_NAMED_AREA_STUB_MS,
             searchMs: conditionsMod.WEATHER_SEARCH_STUB_MS,
+            findMs: findSearchMs(draw),
           },
           agent,
           linksMod.linkRef,
@@ -557,12 +578,15 @@ async function main() {
           },
         };
       },
+      // The A/B arm for the week read (VIL-952): KAT_WEEK_READ=off turns it off for every
+      // text; unset is Prod's gate.
+      ...(process.env.KAT_WEEK_READ === 'off' ? { needsWeek: () => false } : {}),
       // The find read stays the fixture's label; the search-args read beside it is the
-      // production model call (VIL-952), recorded like every other call.
+      // production model call (VIL-952), held to the same wait, recorded like every other.
       readFindTurn: async (input) => {
         if (fixture.findTurn !== true) return { findTurn: false, reason: 'not_find' };
         if (!input?.searchArgs) return { findTurn: true };
-        const searchArgs = await findMod.readFindSearchArgs(
+        const searchArgs = await findMod.readFindSearchArgsWithin(
           () => cachedAgentClient(`${tag}:find-args`, cachedOnly, getClient, cost),
           {
             text: input.text,
