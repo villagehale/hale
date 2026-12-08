@@ -213,7 +213,7 @@
   },
   "coach-kat-reply.md": {
     "file": "coach-kat-reply.md",
-    "sha256": "750736da10a6df9d5f1cbd12bb507275ba0afffc00b1eb1185ac00dc814829d8"
+    "sha256": "bc4b9c6163bdbed73d14969ac7b300f921471c3713d68d9ea68dc4a634b3e33a"
   },
   "coach-live-conditions.md": {
     "file": "coach-live-conditions.md",
@@ -266,6 +266,10 @@
   "coach-signup-terms.md": {
     "file": "coach-signup-terms.md",
     "sha256": "d3a47323f9aa3397e232243d5300a7203e3d4355035c5f03f092630e22b384a2"
+  },
+  "coach-this-week.md": {
+    "file": "coach-this-week.md",
+    "sha256": "8771f38f0cbcc1e90a34082bacae2ad2ef8c935c93a6f53f106b7b9d049aead0"
   },
   "coach-voice-memo.md": {
     "file": "coach-voice-memo.md",

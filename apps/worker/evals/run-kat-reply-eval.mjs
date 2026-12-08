@@ -47,7 +47,7 @@ import { judgePrompt } from './lib/judge-prompt.mjs';
 import { EvalCacheMiss, rerecordGate } from './lib/needs-rerecord.mjs';
 
 /** Fixtures whose verdicts stay on the Claude judge (see the judge setup in main). */
-const CLAUDE_JUDGED = new Set(['K13']);
+const CLAUDE_JUDGED = new Set([]);
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(HERE, '..', '..', '..');

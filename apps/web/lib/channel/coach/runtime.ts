@@ -7,6 +7,7 @@ import {
   type RunAgentResult,
   type Skill,
   agentRunCostUsd,
+  invokeTool,
   pickLane,
   pickModel,
   runAgent,
@@ -251,6 +252,31 @@ import { augmentCoachSkillForVoiceMemos, replyAsVoiceMemoTool } from './voice-me
 /** The whole turn's model budget. Six steps is enough for lookup_week → resolve → two
  * drafts → answer, and a hard stop short of a loop that would outrun the ack. */
 const MAX_STEPS = 6;
+
+/**
+ * VIL-952 · `lookup_week` for this week, before the coach's first step. Same rails as a
+ * model call (input check, child-content gate, the permitted audit row), never the turn's
+ * `toolActed` count: a read is not an action. Any failure is logged and left out, so the
+ * model still has the tool and reads the week itself.
+ */
+async function readWeekBeforeCoach(
+  tool: RegisteredTool,
+  turn: ChannelTurn,
+  guardDeps: GuardDeps,
+): Promise<unknown> {
+  try {
+    return await invokeTool(
+      tool,
+      {},
+      { familyId: turn.familyId, actor: turn.parentUserId },
+      guardDeps,
+    );
+  } catch (err) {
+    if (contextReadAborted(err)) throw err;
+    console.error({ loader: 'thisWeek', ...contextFault(err) }, 'coach: week read failed');
+    return null;
+  }
+}
 
 /** A last answer on the cheap lane, after the coach lane has already failed twice.
  * Short on purpose: the parent is waiting, and a later redelivery still answers
@@ -1182,6 +1208,27 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                     ]
                   : []),
               ]);
+              // VIL-952 · the week, read before the first model step. On a lit 1:1 turn that
+              // is not a find, `lookup_week` for this week runs now, through the same rails a
+              // model call takes, and its result rides the context as `thisWeek`, so a
+              // schedule question is answered in one step instead of two. A pure read: it
+              // changes nothing, and a read that fails is left out (the tool is still there).
+              const weekTool =
+                directBubbles && !groupScoped && !findTurn && media.blocks.length === 0
+                  ? tools.find((tool) => tool.name === 'lookup_week')
+                  : undefined;
+              const thisWeek = weekTool
+                ? await readWeekBeforeCoach(weekTool, turn, ports.guardDeps)
+                : null;
+              // Only a turn that holds the week is told what it is, so every other turn
+              // keeps its prompt bytes.
+              if (thisWeek !== null) {
+                const addendum = await loadCronSkill('coach-this-week');
+                skillForTurn = {
+                  ...skillForTurn,
+                  instructions: `${skillForTurn.instructions}\n\n${addendum.instructions}`,
+                };
+              }
               // A tool that throws, a provider that times out, a step that runs long: the
               // loop can break anywhere, and by then the drafts it made are already rows.
               // Re-thrown rather than handled — the router owns what a parent is told.
@@ -1277,7 +1324,8 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   ...(early && !degraded ? { answerStream: early.hooks } : {}),
                 });
               let coachBlocks = media.blocks;
-              let coachContext: object = turnContext;
+              let coachContext: object =
+                thisWeek !== null ? { ...turnContext, thisWeek } : turnContext;
               let degraded = false;
               const degrade = (err: unknown) => {
                 degraded = true;

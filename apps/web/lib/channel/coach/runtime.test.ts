@@ -3328,3 +3328,94 @@ describe('a coach turn whose context or first request fails', () => {
     for (const line of PROD_APOLOGIES) expect(reply).not.toBe(line);
   });
 });
+
+/**
+ * VIL-952 · the week is read before the first model step on a lit 1:1 turn that is not a
+ * find, so a schedule question is answered in one step. A pure read through the rails: the
+ * model sees `thisWeek`, the tool stays offered, and nothing else changes.
+ */
+describe('channelCoachRuntime · this week read before the coach (VIL-952)', () => {
+  const WEEK = { weekStart: '2026-07-27', events: [{ eventId: 'e1', title: 'Swim' }] };
+  function weekTool(calls: string[], fail = false) {
+    return defineTool({
+      name: 'lookup_week',
+      description: 'x',
+      inputSchema: z.object({ weekOffset: z.number().optional() }),
+      readOnly: true,
+      monetary: false,
+      touchesChildContent: false,
+      handler: async () => {
+        calls.push('lookup_week');
+        if (fail) throw new Error('db down');
+        return WEEK;
+      },
+    });
+  }
+  function seeingContext(seen: Array<Record<string, unknown>>): ChannelCoachPorts['runAgent'] {
+    return async (args) => {
+      seen.push({
+        ...(args.context as Record<string, unknown>),
+        tools: args.tools.map((t) => t.name),
+        prompt: promptOf(args),
+      });
+      return answering('Swim is Saturday at 10.')(args);
+    };
+  }
+
+  it('lit 1:1, not a find: thisWeek is in the context before the first step, tool still offered', async () => {
+    const calls: string[] = [];
+    const audits: string[] = [];
+    const seen: Array<Record<string, unknown>> = [];
+    const result = await channelCoachRuntime(
+      ports({
+        buildTools: () => [weekTool(calls)],
+        guardDeps: {
+          async writeAudit(entry) {
+            audits.push(entry.actionTaken);
+          },
+        },
+        runAgent: seeingContext(seen),
+      }),
+    ).respond({ ...turn("what's on today"), replyBubbles: true }, []);
+    expect(calls).toEqual(['lookup_week']);
+    expect(seen[0]?.thisWeek).toEqual(WEEK);
+    expect(seen[0]?.tools).toContain('lookup_week');
+    expect(audits).toEqual(['tool:lookup_week']);
+    expect(seen[0]?.prompt).toContain((await loadCronSkill('coach-this-week')).instructions);
+    expect(result.reply).toBe('Swim is Saturday at 10.');
+  });
+
+  it('a find turn, a group turn and an unlit turn read no week early', async () => {
+    for (const [t, find] of [
+      [{ ...turn('find something saturday'), replyBubbles: true }, true],
+      [{ ...turn('whats on'), replyBubbles: true, audience: 'group' as const }, false],
+      [turn('whats on'), false],
+    ] as const) {
+      const calls: string[] = [];
+      const seen: Array<Record<string, unknown>> = [];
+      await channelCoachRuntime(
+        ports({
+          buildTools: () => [weekTool(calls)],
+          readFindTurn: readingFindTurn(find),
+          runAgent: seeingContext(seen),
+        }),
+      )
+        .respond(t, [])
+        .catch(() => undefined);
+      expect(calls).toEqual([]);
+      expect(seen[0]?.thisWeek).toBeUndefined();
+      expect(String(seen[0]?.prompt ?? '')).not.toContain('This week is already read');
+    }
+  });
+
+  it('a week read that fails is left out and the turn still answers', async () => {
+    const seen: Array<Record<string, unknown>> = [];
+    const result = await channelCoachRuntime(
+      ports({ buildTools: () => [weekTool([], true)], runAgent: seeingContext(seen) }),
+    ).respond({ ...turn('whats on today'), replyBubbles: true }, []);
+    expect(seen[0]).not.toHaveProperty('thisWeek');
+    expect(String(seen[0]?.prompt)).not.toContain('This week is already read');
+    expect(seen[0]?.tools).toContain('lookup_week');
+    expect(result.reply).toBe('Swim is Saturday at 10.');
+  });
+});
