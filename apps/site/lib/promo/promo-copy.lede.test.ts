@@ -38,7 +38,7 @@ describe('first-year wording (Barton, 2026-12-01 2:53 PM ET)', () => {
       'Plus is $39/yr and Max is $79/yr for the first year, then they renew at the regular price: $119/yr and $259/yr. Join by Dec\u00A031. Full refund anytime if it’s not for you.',
     );
     expect(holidayPricingLede('fr', '$59/yr', '$99/yr', '$159/yr', '$329/yr')).toBe(
-      "Plus coûte 59 $/an et Max coûte 99 $/an la première année, puis ils se renouvellent au prix habituel\u00A0: 159 $/an et 329 $/an. Inscris-toi d'ici le 31\u00A0décembre. Remboursement complet en tout temps si ce n'est pas pour toi.",
+      'Plus coûte 59 $/an et Max coûte 99 $/an la première année, puis ils se renouvellent au prix habituel\u00A0: 159 $/an et 329 $/an. Inscris\u2011toi d\u2019ici le 31\u00A0décembre. Remboursement complet en tout temps si ce n\u2019est pas pour toi.',
     );
     expect(firstYearTierLine('en', '$159/yr')).toBe(
       'First-year price. Renews at $159/yr. Full refund anytime if it’s not for you.',

@@ -12,12 +12,15 @@
     "twitterDescription": "Hale 找到合适的游泳、滑冰、美术和夏令营名额。你说可以，Hale 填好报名并放进日历。你点一下付款。"
   },
   "Header": {
+    "primary": "主导航",
+    "home": "Hale，首页",
     "navPricing": "价格",
     "navFaq": "常见问题",
     "navAbout": "关于",
     "signIn": "登录"
   },
   "Footer": {
+    "nav": "页脚",
     "blurb": "Hale 是 AI 家庭智能体。Hale 找到合适的游泳、滑冰、美术和夏令营名额。你说可以，Hale 填好报名并放进日历。你点一下付款。",
     "pronunciationPrefix": "Hale",
     "pronunciation": "/HAH-leh/",
@@ -32,7 +35,7 @@
     "linkContact": "联系我们",
     "linkPrivacy": "隐私政策",
     "linkTerms": "服务条款",
-    "cookieSettings": "Cookie 设置",
+    "cookieSettings": "隐私偏好设置",
     "copyright": "© {year} Hale。保留所有权利。",
     "company": "Village Hale Technologies Inc.",
     "signIn": "登录",
@@ -664,6 +667,8 @@
     "We should": "我们该去",
     "From Maya's school email: the winter concert moved to Thursday at 6. I’ll remind you that day. Tonight.": "Maya 学校的邮件：冬季音乐会改到周四晚 6 点了。到时候我提醒你。今晚。",
     "Signs them up.": "帮他们报名。",
-    "Signs them up with your ok.": "经你同意帮他们报名。"
+    "Signs them up with your ok.": "经你同意帮他们报名。",
+    "Hale signs your kids up.": "Hale 帮你的孩子报名。",
+    "Starting Dec 15, Hale fills in the registration and puts it on your calendar. You just tap to pay. Until then, text Hale your kids’ ages and it sends you the exact signup link.": "12月15日起，Hale 填好报名并放进你的日历。你点一下付款。在那之前，把孩子的年龄发给 Hale，它会把确切的报名链接发给你。"
   }
 }
