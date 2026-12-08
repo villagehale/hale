@@ -46,6 +46,7 @@ export {
   hashFamilyIdForEvents,
   hashFamilyIdForFlags,
 } from './hash.js';
+export { OPS_FLAG_ENVS, readOpsFlags, type OpsFlagName } from './ops.js';
 export { syncFlags, type SyncOptions, type SyncResult } from './sync.js';
 export {
   PLAN_V2_CONNECTION_ENVS,

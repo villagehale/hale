@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { type NonGoogleClearance, assertClearance } from './provider-clearance';
+import {
+  GOOGLE_CONTENT_PROVIDERS,
+  type ProviderClearance,
+  assertClearance,
+} from './provider-clearance';
 
 const ENDPOINT = 'https://ai-gateway.vercel.sh/v1/evaluate';
 const MODEL = 'typesafe-ai/jev';
@@ -45,7 +49,7 @@ export interface JevChoiceArgs<TChoice extends string> {
 
 export type JevChoiceEvaluator<TChoice extends string> = (
   args: JevChoiceArgs<TChoice>,
-  clearance: NonGoogleClearance,
+  clearance: ProviderClearance,
 ) => Promise<JevChoiceResult<TChoice>>;
 
 export function meetsJevConfidence<TChoice extends string>(
@@ -68,14 +72,14 @@ interface JevDependencies {
   fetch?: typeof fetch;
 }
 
-/** A non-Anthropic transport (VIL-556): it runs only for a minted clearance, checked
- * before the key is read or anything is sent. */
+/** Jev on the Vercel AI Gateway (VIL-556). It runs only for a clearance minted for
+ * {@link GOOGLE_CONTENT_PROVIDERS.jev}, checked before the key is read or anything is sent. */
 export async function evaluateJevChoice<TChoice extends string>(
   args: JevChoiceArgs<TChoice>,
-  clearance: NonGoogleClearance,
+  clearance: ProviderClearance,
   dependencies: JevDependencies = {},
 ): Promise<JevChoiceResult<TChoice>> {
-  assertClearance(clearance);
+  assertClearance(clearance, GOOGLE_CONTENT_PROVIDERS.jev);
   const apiKey =
     dependencies.apiKey ??
     process.env.AI_GATEWAY_API_KEY ??

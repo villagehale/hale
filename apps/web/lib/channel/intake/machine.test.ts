@@ -17,6 +17,7 @@ import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { RATE_LIMITS } from '~/lib/rate-limit/config';
 import { FakeRateLimiter } from '~/lib/rate-limit/fake';
+import { buildSmsBody, textStartSource } from '../../../../site/lib/text-entry';
 import type { IntakeCollected } from './extract';
 import {
   FakeAnswerComposer,
@@ -1007,11 +1008,11 @@ describe('intake · VIL-332 first-hello cannot die after createSession', () => {
  * racers in would pass a test the deployed code fails), and the real DDL is proven in
  * turn-claim.pglite.test.ts.
  *
- * Mutation proof: disable the claimIntakeTurn gate inside claimedTurn (the pre-fix
- * shape) and both tests fail — the resend greets a second time.
+ * Mutation proof: disable the ownIntakeTurn running answer inside startClaimedTurn
+ * (the pre-fix shape) and the racing resend greets a second time.
  */
 describe('intake · P1-4 the turn claim', () => {
-  it('refuses a resend racing a turn that is STILL RUNNING (nothing saved to read)', async () => {
+  it('a resend racing a turn that is STILL RUNNING asks Linq to redeliver', async () => {
     const { fake, transport, deps } = harness({});
     // The first delivery is mid-turn: it holds the claim, and the session write that
     // the old check read — lastProviderId — does not exist yet.
@@ -1023,7 +1024,7 @@ describe('intake · P1-4 the turn claim', () => {
       deps,
     );
 
-    expect(resend).toEqual({ status: 'duplicate' });
+    expect(resend).toEqual({ status: 'intake_running' });
     // The resend spent nothing: no greeting, no session, no model-bound turn.
     expect(transport.sent).toHaveLength(0);
     expect(fake.rows(schema.smsIntakeSessions)).toHaveLength(0);
@@ -1437,13 +1438,13 @@ describe('intake · attribution-only source codes', () => {
     };
   }
 
-  it('stores eemf, nicole and internal, seeds no place, and keeps the ordinary hello', async () => {
+  it('stores eemf, nicole, internal, familyfun and cr02, seeds no place, and keeps the ordinary hello', async () => {
     const plain = await opened(PREFILL);
     expect(plain.row?.sourceCode ?? null).toBeNull();
     expect(plain.session?.firstTouch?.place ?? null).toBeNull();
     expect(plain.session?.state).toBe('awaiting_place');
 
-    for (const code of ['eemf', 'nicole', 'internal'] as const) {
+    for (const code of ['eemf', 'nicole', 'internal', 'familyfun', 'cr02'] as const) {
       const run = await opened(`${PREFILL} (via ${code})`);
       expect(run.row?.sourceCode).toBe(code);
       expect(run.session?.sourceCode).toBe(code);
@@ -1467,6 +1468,91 @@ describe('intake · attribution-only source codes', () => {
     const run = await opened('Hi (via LIBRARY)');
     expect(run.row?.sourceCode).toBe('LIBRARY');
     expect(run.session?.firstTouch?.place).toMatchObject({ areaCoarse: 'M5V', city: null });
+  });
+
+  it('keeps eemf, nicole, familyfun, cr02, CR02 and ?code=CR02 from /text through the family and the events', async () => {
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_WEB_ENABLED', 'true');
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', 'phc_test');
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_HOST', 'https://ph.example.com');
+    vi.stubEnv('POSTHOG_HOST', '');
+    vi.stubEnv('POSTHOG_PROJECT_API_KEY', '');
+    vi.stubEnv('FUNNEL_ATTRIBUTION_ENABLED', 'true');
+    resetPosthogClientsForTests();
+    const fetchMock = vi.fn(
+      async (_url: string, _init?: RequestInit) => new Response(null, { status: 200 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const cases = [
+      { params: { s: 'eemf' }, code: 'eemf' },
+      { params: { s: 'nicole' }, code: 'nicole' },
+      { params: { s: 'familyfun' }, code: 'familyfun' },
+      { params: { s: 'cr02' }, code: 'cr02' },
+      { params: { s: 'CR02' }, code: 'cr02' },
+      { params: { code: 'CR02' }, code: 'cr02' },
+    ] as const;
+    try {
+      const plain = await opened(PREFILL);
+      for (const { params, code } of cases) {
+        const source = textStartSource(params);
+        expect(source, JSON.stringify(params)).toBe(code);
+        const calls: Array<{
+          event: string;
+          properties: Record<string, unknown>;
+          options?: { setOnce?: Record<string, unknown> };
+        }> = [];
+        const capture: IntakeDeps['capture'] = async (event, _distinctId, properties, options) => {
+          calls.push({
+            event,
+            properties: properties ?? {},
+            ...(options ? { options } : {}),
+          });
+          return 'sent';
+        };
+        const { fake, transport, deps } = harness({ capture });
+        await text(fake, transport, deps, buildSmsBody(source));
+        const session = await loadOpenSession(fake.db, PHONE);
+        expect(session?.sourceCode, code).toBe(code);
+        expect(session?.firstTouch?.place ?? null, code).toBeNull();
+        expect(transport.bodies(), code).toEqual(plain.transport.bodies());
+        expect(transport.bodies().join('\n').toLowerCase(), code).not.toContain(code);
+        const first = calls.find((call) => call.event === 'first_text_received');
+        expect(first?.properties.source_code, code).toBe(code);
+        expect(first?.options, code).toEqual({ setOnce: { first_source_code: code } });
+
+        const signups = () =>
+          fetchMock.mock.calls
+            .filter(([url]) => String(url) === 'https://ph.example.com/batch/')
+            .flatMap(([, init]) => decodeBatch(init).events)
+            .filter(
+              (event) =>
+                event.event === 'signup_completed' && ours(event.properties).source_code === code,
+            );
+        const before = signups().length;
+        await text(fake, transport, deps, 'Maya is 4, Leo is 1. M5V 2T6');
+        const consent = inserts(fake, schema.consentRecords).find(
+          (row) => row.consentType === 'sms_service_messages' && row.granted === true,
+        );
+        expect(consent?.evidence, code).toMatchObject({ sourceCode: code });
+        const audit = inserts(fake, schema.auditLog).find(
+          (row) => row.actionTaken === 'sms_intake_provisioned',
+        );
+        expect(audit?.after, code).toMatchObject({ sourceCode: code });
+        expect(
+          inserts(fake, schema.auditLog).some((row) => row.actionTaken === 'family_plan_comped'),
+          code,
+        ).toBe(false);
+        const completed = calls.find((call) => call.event === 'intake_completed');
+        expect(completed?.properties.source_code, code).toBe(code);
+        await vi.waitFor(() => expect(signups().length, code).toBe(before + 1));
+        expect(ours(signups().at(-1)?.properties ?? {}), code).toEqual({
+          surface: 'sms',
+          source_code: code,
+        });
+      }
+    } finally {
+      vi.unstubAllGlobals();
+      resetPosthogClientsForTests();
+    }
   });
 });
 

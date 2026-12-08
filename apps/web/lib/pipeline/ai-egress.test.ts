@@ -6,11 +6,12 @@ import { describe, expect, it } from 'vitest';
 /**
  * NON-ANTHROPIC AI EGRESS lives only where a reviewer has signed for it (VIL-556).
  *
- * Content Hale received from Gmail or Google Calendar is sent to Anthropic only. The two
- * non-Anthropic transports in lib/pipeline (jev.ts and budgetedAiGateway in client.ts)
- * refuse to run without a NonGoogleClearance (provider-clearance.ts). That only holds if
- * no third transport appears beside them, so this test fails CI when a known AI host, a
- * redirected client base URL or a gateway key name shows up in any other file.
+ * Google-derived content may reach only GOOGLE_CONTENT_PROVIDERS (provider-clearance.ts):
+ * Anthropic, Jev on the Vercel AI Gateway, Gemini, and Bedrock. jev.ts and
+ * budgetedAiGateway refuse to run without a ProviderClearance minted for the provider
+ * they call. That only holds if no third transport appears beside them, so this test
+ * fails CI when a known AI host, a redirected client base URL or a gateway key name
+ * shows up in any other file.
  *
  * Same shape as no-raw-anthropic.test.ts. Adding a file to the allowlist is a deliberate
  * act: its justification says whether that egress is clearance-gated.
@@ -50,7 +51,7 @@ const ALLOWLIST: Record<string, string> = {
   'packages/agent/src/claude-provider.mjs':
     'forwards a caller baseURL (the clearance-gated gateway in client.ts). Bedrock host is chosen inside the SDK from AWS_REGION',
   'packages/agent/src/gemini-provider.mjs':
-    "UNGATED by clearance, on Barton's P0 lane plan (VIL-952, Dec 6): runtime classes routed to gemini call Google's own Gemini API with GEMINI_API_KEY (paid tier, no training). Google-origin content goes back to Google, not a third party; VIL-556's Anthropic-only rule is superseded for these routes",
+    "UNGATED by clearance, on Barton's P0 lane plan (VIL-952, Dec 6): runtime classes routed to gemini call Google's own Gemini API with GEMINI_API_KEY (paid tier, no training). Gemini is on the VIL-556 allowlist (Barton 2026-12-08); this file is the direct Gemini API",
   'packages/agent/src/model-router.mjs':
     'UNGATED env-only lane option (VIL-952): gateway:<creator/model> sends a lane to the AI Gateway Messages surface. No route sets it by default; moving a lane there is an env change after a failed Gemini eval',
   'packages/agent/src/gemini-grader.mjs':
@@ -142,7 +143,7 @@ describe('non-Anthropic AI egress only in allowlisted files (VIL-556)', () => {
     const strangers = found.filter((file) => !(file in ALLOWLIST));
     expect(
       strangers,
-      `These files name a non-Anthropic AI host, a redirected base URL or a gateway key. Google-derived content must reach Anthropic only, so route through a clearance-gated transport in lib/pipeline, or add the file here WITH a justification that says whether it is gated:
+      `These files name a non-Anthropic AI host, a redirected base URL or a gateway key. Google-derived content may reach only GOOGLE_CONTENT_PROVIDERS, so route through a clearance-gated transport in lib/pipeline, or add the file here WITH a justification that says whether it is gated:
   ${strangers.join('\n  ')}`,
     ).toEqual([]);
   });

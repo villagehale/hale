@@ -5,7 +5,8 @@
  * skipped kick can drain up to three of them at once. Two of those both saw
  * no session and both tried to greet. This lock is the wait: the second turn
  * claims only after the first has folded the burst. It does not cover the
- * send. A send that never returns must not hold the phone.
+ * send. The phone lease (turn-claim.ts) is what keeps the second text waiting
+ * for the whole turn. A send that never returns must not hold this lock.
  *
  * In-process, a queue per phone hash. Across processes, a session advisory
  * lock on a reserved connection, because a pooled `pg_advisory_lock` unlocks

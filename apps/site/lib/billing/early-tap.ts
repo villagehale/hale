@@ -2,7 +2,9 @@ import {
   ATTRIBUTION_KEYS,
   ATTRIBUTION_VALUE_MAX,
   JOIN_CAPABILITY,
+  SOURCE_VENUES,
   UNSAFE_ATTRIBUTION_VALUE,
+  isPartnerSourceCode,
 } from '@hale/types';
 import { ATTRIBUTION_STORAGE_KEY } from '~/lib/analytics/attribution';
 import { SOURCE_CODE_PARAMS, SOURCE_CODE_STORAGE_KEY } from '~/lib/analytics/source-code';
@@ -22,6 +24,9 @@ import {
  * what a Preview visitor picks a price with, and Production does not read it.
  */
 const CARRIED = [...ATTRIBUTION_KEYS.filter((key) => key !== 'source_code'), 'country'];
+
+/** Partner keys of {@link SOURCE_VENUES}. `?code=` is a source only for one of these. */
+const PARTNER_SOURCE_CODES = Object.keys(SOURCE_VENUES).filter((code) => isPartnerSourceCode(code));
 
 /**
  * A sale button is a link until React has hydrated it, and following that link creates
@@ -62,9 +67,21 @@ export const EARLY_TAP_SCRIPT = `(function () {
       });
       var seen = [];
       try { seen.push(sessionStorage.getItem('${SOURCE_CODE_STORAGE_KEY}')); } catch (refused) {}
-      ${JSON.stringify(SOURCE_CODE_PARAMS)}.forEach(function (key) { seen.push(search.get(key)); });
+      var partners = ${JSON.stringify(PARTNER_SOURCE_CODES)};
+      ${JSON.stringify(SOURCE_CODE_PARAMS)}.forEach(function (key) {
+        var value = search.get(key);
+        if (key === 'code') {
+          if (typeof value === 'string' && partners.indexOf(value.toLowerCase()) !== -1) {
+            seen.push(value);
+          }
+          return;
+        }
+        seen.push(value);
+      });
       if (search.get('utm_source') === 'poster') seen.push(search.get('utm_campaign'));
-      var card = seen.find(function (code) {
+      var card = seen.map(function (code) {
+        return typeof code === 'string' ? code.toLowerCase() : code;
+      }).find(function (code) {
         return code && code.length <= ${SOURCE_CODE_MAX_LENGTH} && ${SOURCE_CODE_PATTERN}.test(code);
       });
       if (card && !${JOIN_CAPABILITY}.test(card)) action += '&source_code=' + card;

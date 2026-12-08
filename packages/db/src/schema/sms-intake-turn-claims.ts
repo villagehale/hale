@@ -10,11 +10,11 @@ import { pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core
  * ran everything again (two welcome texts, doubled extractor spend, a last-write-wins
  * session clobber; the exact race migration 0085's comment records firing in production
  * for the post-intake leg). Pre-provisioning sessions write no channel_messages row, so
- * the 0085 unique index cannot arbitrate the early funnel. THE INSERT HERE IS THE CLAIM
- * (relay-claim.ts's rule): the first delivery to insert a provider id owns the turn, and
- * every later one reads its empty `returning` as 'duplicate'. It also remembers every
- * provider id in its retention window, not just the last, closing the out-of-order
- * redelivery gap.
+ * the 0085 unique index cannot arbitrate the early funnel. The row is a lease
+ * (intake/turn-claim.ts `ownIntakeTurn`): the first insert owns the turn, a finished
+ * row is a duplicate, a young unfinished row asks the carrier to redeliver, and one
+ * older than the turn's life is taken over by updating this row. It also remembers
+ * every provider id in its retention window, not just the last.
  *
  * Family-AGNOSTIC ops data: a MessageSid is an opaque
  * provider handle with no number, no name and no family in it, and rows age out in a day

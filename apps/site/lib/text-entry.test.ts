@@ -10,6 +10,7 @@ import {
   parseSourceCode,
   readSmsNumber,
   smsUriFormForPlatform,
+  textStartSource,
 } from './text-entry.js';
 
 /**
@@ -25,6 +26,9 @@ describe('parseSourceCode (venue attribution from ?s=)', () => {
     expect(parseSourceCode('swim-loyalfitness')).toBe('swim-loyalfitness');
     expect(parseSourceCode('daycare-brightpath-milton')).toBe('daycare-brightpath-milton');
     expect(parseSourceCode('qr1')).toBe('qr1');
+    expect(parseSourceCode('CR02')).toBe('cr02');
+    expect(parseSourceCode('INTERNAL')).toBe('internal');
+    expect(parseSourceCode('EarlyON-RichmondHill')).toBe('earlyon-richmondhill');
   });
 
   /**
@@ -47,7 +51,6 @@ describe('parseSourceCode (venue attribution from ?s=)', () => {
       undefined,
       '',
       '   ',
-      'EarlyON-RichmondHill', // uppercase
       'earlyon richmondhill', // space
       'earlyon_richmondhill', // underscore
       '-earlyon',
@@ -64,6 +67,36 @@ describe('parseSourceCode (venue attribution from ?s=)', () => {
 
   it('ignores a repeated param — Next hands back an array and there is only ever one source', () => {
     expect(parseSourceCode(['earlyon-richmondhill', 'swim-loyalfitness'])).toBeNull();
+  });
+});
+
+describe('textStartSource (/text reads ?s= or ?code=)', () => {
+  it('keeps eemf, nicole, familyfun, cr02, CR02 and ?code=CR02, folded to lowercase', () => {
+    const cases = [
+      { params: { s: 'eemf' }, code: 'eemf' },
+      { params: { s: 'nicole' }, code: 'nicole' },
+      { params: { s: 'familyfun' }, code: 'familyfun' },
+      { params: { s: 'cr02' }, code: 'cr02' },
+      { params: { s: 'CR02' }, code: 'cr02' },
+      { params: { code: 'CR02' }, code: 'cr02' },
+    ] as const;
+    for (const { params, code } of cases) {
+      expect(textStartSource(params), JSON.stringify(params)).toBe(code);
+    }
+  });
+
+  it('prefers s, and a bad or repeated s falls through to code', () => {
+    expect(textStartSource({ s: 'eemf', code: 'CR02' })).toBe('eemf');
+    expect(textStartSource({ s: 'FamilyFun' })).toBe('familyfun');
+    expect(textStartSource({ s: ['CR02'], code: 'familyfun' })).toBe('familyfun');
+    expect(textStartSource({ s: 'NOT A CODE', code: 'CR02' })).toBe('cr02');
+    expect(textStartSource({ s: '  FamilyFun  ' })).toBeNull();
+    expect(textStartSource({ code: 'a1b2c3d4e5f6g7h8i9j0' })).toBeNull();
+    expect(textStartSource({ code: 'a1b2c3d4e5f6'.repeat(3) })).toBeNull();
+    expect(textStartSource({ code: 'constructor' })).toBeNull();
+    expect(textStartSource({ code: '__proto__' })).toBeNull();
+    expect(textStartSource(null)).toBeNull();
+    expect(textStartSource({})).toBeNull();
   });
 });
 

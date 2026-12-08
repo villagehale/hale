@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 import { RedesignText } from '~/components/redesign/text';
+import { assertLocale } from '~/i18n/known-locale';
 import { buildAlternates, socialMetadata } from '~/i18n/metadata';
 import type { Locale } from '~/i18n/routing';
 import { getTranslator } from '~/i18n/server';
 import { intakePrefill } from '~/lib/intake-prefill';
 import { shareQueryForRequest } from '~/lib/site/share-cards';
-import { parseSourceCode, readSmsNumber } from '~/lib/text-entry';
-import { assertLocale } from '~/i18n/known-locale';
+import { readSmsNumber, textStartSource } from '~/lib/text-entry';
 
 /**
  * villagehale.com/text — the QR cards' landing surface, and the destination of
@@ -47,13 +47,13 @@ export default async function TextEntryPage({
   searchParams,
 }: {
   params: Promise<{ locale: Locale }>;
-  searchParams?: Promise<{ s?: string | string[] }>;
+  searchParams?: Promise<{ s?: string | string[]; code?: string | string[] }>;
 }) {
   const { locale } = await params;
   assertLocale(locale);
-  // Same validator the header pill's first-touch reader uses. Absent, repeated,
-  // or not a source code → null, and the door stays the bare hello.
-  const source = parseSourceCode((await searchParams)?.s);
+  // `?s=` then `?code=`, folded to lowercase. Absent, repeated, or not a
+  // source code → null, and the door stays the bare hello.
+  const source = textStartSource(await searchParams);
   return (
     <RedesignText
       locale={locale}

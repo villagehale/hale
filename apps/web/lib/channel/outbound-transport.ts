@@ -198,6 +198,8 @@ export async function sendResolvingNewChat(
       to: input.to,
       body: plain,
       ...(input.sendKey ? { sendKey: input.sendKey } : {}),
+      ...(input.keyAlways ? { keyAlways: true } : {}),
+      ...(input.keyMayBeTaken ? { keyMayBeTaken: true } : {}),
       heldQuestion: input.heldQuestion,
     });
     return { ...sent, linkOmitted: 'link_on_new_chat' };

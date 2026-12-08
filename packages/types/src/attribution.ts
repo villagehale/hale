@@ -15,8 +15,10 @@ import {
  * analytics. Anything else a campaign name holds (accents, `'`, CJK, `|`, `/`, `:`)
  * passes.
  *
- * `source_code` is Hale's card code. The site reads it from its own `s` / `src` tag
- * with its own validator, never from a landing URL under this name.
+ * `source_code` is Hale's card code. The site reads it from its own `s` / `src` /
+ * `code` tag with its own validator, never from a landing URL under this name.
+ * A shouted code is folded to lowercase before the grammar check, same as that
+ * validator.
  */
 
 export const ATTRIBUTION_KEYS = [
@@ -54,11 +56,12 @@ function cleanValue(key: AttributionKey, raw: unknown): string | undefined {
   const trimmed = raw.trim();
   if (!trimmed) return undefined;
   if (key === 'source_code') {
-    if (trimmed.length > SOURCE_CODE_MAX_LENGTH || !SOURCE_CODE_VALUE.test(trimmed)) {
+    const code = trimmed.toLowerCase();
+    if (code.length > SOURCE_CODE_MAX_LENGTH || !SOURCE_CODE_VALUE.test(code)) {
       return undefined;
     }
-    if (JOIN_CAPABILITY.test(trimmed)) return undefined;
-    return trimmed;
+    if (JOIN_CAPABILITY.test(code)) return undefined;
+    return code;
   }
   const bounded = trimmed.slice(0, ATTRIBUTION_VALUE_MAX);
   return UNSAFE_ATTRIBUTION_VALUE.test(bounded) ? undefined : bounded;

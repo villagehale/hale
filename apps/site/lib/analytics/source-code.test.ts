@@ -94,6 +94,28 @@ describe('poster QR params (?src= with utm_campaign fallback)', () => {
     // An ad campaign is not a card.
     expect(sourceCodeFromSearch('?utm_source=google&utm_campaign=spring')).toBeNull();
   });
+  it('reads ?code= after s and src, and folds a shouted code', () => {
+    expect(sourceCodeFromSearch('?s=CR02')).toBe('cr02');
+    expect(sourceCodeFromSearch('?code=eemf')).toBe('eemf');
+    expect(sourceCodeFromSearch('?code=nicole')).toBe('nicole');
+    expect(sourceCodeFromSearch('?code=familyfun')).toBe('familyfun');
+    expect(sourceCodeFromSearch('?code=CR02')).toBe('cr02');
+    expect(sourceCodeFromSearch('?s=eemf&code=nicole')).toBe('eemf');
+    expect(sourceCodeFromSearch('?src=poster-oakville&code=eemf')).toBe('poster-oakville');
+  });
+  it('does not store a short authorization code from ?code= as a first touch', () => {
+    const github = 'a1b2c3d4e5f6g7h8i9j0';
+    const cognito = 'a1b2c3d4e5f6'.repeat(3);
+    expect(github).toHaveLength(20);
+    expect(cognito).toHaveLength(36);
+    for (const code of [github, cognito, 'constructor', '__proto__']) {
+      const storage = fakeStorage();
+      expect(readFirstTouchSourceCode(`?code=${code}`, storage)).toBeNull();
+      expect(storage.store[SOURCE_CODE_STORAGE_KEY]).toBeUndefined();
+      expect(sourceCodeFromSearch(`?code=${code}`)).toBeNull();
+    }
+    expect(sourceCodeFromSearch('?code=earlyon-richmondhill')).toBeNull();
+  });
   it('drops an invalid value rather than sending it', () => {
     expect(sourceCodeFromSearch('?src=Maya%20Smith')).toBeNull();
   });

@@ -26,6 +26,11 @@ import {
   transcriptOwesReply,
 } from '~/lib/channel/intake/session';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
+import {
+  completeIntakeTurn,
+  intakeBubbleSendKey,
+  ownedTurnState,
+} from '~/lib/channel/intake/turn-claim';
 import type { ReplyLanguage } from '~/lib/channel/language';
 import { linqDrainOwnsProviderMessage } from '~/lib/channel/linq/intake-event';
 import { inProactiveQuietHours } from '~/lib/channel/outbound-gate';
@@ -243,6 +248,13 @@ export async function runFirstReplyRecoveryCron(
       result.drainHeld = (result.drainHeld ?? 0) + 1;
       continue;
     }
+    const pendingId = [...recovery.transcript]
+      .reverse()
+      .find((entry) => entry.direction === 'in')?.providerId;
+    if (pendingId && (await ownedTurnState(database, pendingId, now)) === 'running') {
+      result.skipped += 1;
+      continue;
+    }
     owed.push({ ...row, recovery, timeZone });
     if (owed.length === MAX_FIRST_REPLY_RECOVERIES_PER_RUN) break;
   }
@@ -289,9 +301,20 @@ export async function runFirstReplyRecoveryCron(
         console.error({ reason: 'voice_unsent' }, 'first-reply recovery: reply not sent');
         continue;
       }
-      const sent = await sendResolvingNewChat(deps.transport, { to: phoneE164, body });
+      const sent = await sendResolvingNewChat(deps.transport, {
+        to: phoneE164,
+        body,
+        ...(inbound?.providerId
+          ? {
+              sendKey: intakeBubbleSendKey(inbound.providerId, 0),
+              keyAlways: true,
+              keyMayBeTaken: true,
+            }
+          : {}),
+      });
       const wireBody = sent.linkOmitted ? plainTextWithoutLinks(body) : body;
       await recordFirstReplyOutbound(database, phoneE164, wireBody, sent.providerMessageId, now);
+      if (inbound?.providerId) await completeIntakeTurn(database, inbound.providerId, now);
       result.sent += 1;
       if (row.timeZone === null) {
         result.zoneUnknownAnswered = (result.zoneUnknownAnswered ?? 0) + 1;

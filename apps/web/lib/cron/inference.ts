@@ -20,8 +20,8 @@ import {
 import { parseModelMode } from '~/lib/pipeline/model-mode';
 import {
   type ClearanceRefusal,
-  type NonGoogleClearance,
-  clearForNonAnthropic,
+  type ProviderClearance,
+  clearForProvider,
 } from '~/lib/pipeline/provider-clearance';
 import { traceAgentRun } from '~/lib/telemetry/langfuse';
 import { MAX_FAMILIES_PER_RUN, selectFamiliesForRun } from './families';
@@ -43,28 +43,32 @@ import { loadInferMemorySkill } from './skill';
  * cached Claude (rule #8), not asserted here.
  *
  * RESIDUAL (VIL-556, check-then-use): in candidate mode the Google witness is read ONCE,
- * before the agent loop. If a parent connects Gmail or Calendar and a sync lands while a
- * cleared family's run is in progress, the read tools can hand that new content to the
- * gateway model for the rest of the run. The window is one run (at most MAX_STEPS steps);
- * the next run reads the witness again and refuses. Closing it means re-checking inside
- * the read tools (inference-tools.ts), which this guard does not do.
+ * before the agent loop. DeepSeek is not on the provider allowlist, so a family that has
+ * or had Google stays on Anthropic. If a parent connects Gmail or Calendar and a sync
+ * lands while a cleared family's run is in progress, the read tools can hand that new
+ * content to DeepSeek for the rest of the run. The window is one run (at most MAX_STEPS
+ * steps); the next run reads the witness again and refuses. Closing it means re-checking
+ * inside the read tools (inference-tools.ts), which this guard does not do.
  */
 
 const MAX_STEPS = 8;
 const MAX_TOKENS = 1024;
+/** DeepSeek on the gateway. Not a Google-content provider (VIL-556). */
+const INFERENCE_CANDIDATE_PROVIDER = 'deepseek';
 
 /**
  * What ONE family's agent leg needs. `client` is always Anthropic. The candidate adds a
  * gateway factory that takes a clearance, because the inferencer reads family-wide state
- * that carries Gmail- and Calendar-derived content for any family that connected Google
- * (VIL-556): the candidate runs only for a family the clearance witness clears.
+ * that carries Gmail- and Calendar-derived content for any family that connected Google.
+ * DeepSeek is not on the VIL-556 allowlist: the candidate runs only for a family the
+ * clearance witness clears.
  */
 export type InferenceDeps =
   | { client: AgentClient; modelMode?: 'current' }
   | {
       client: AgentClient;
       modelMode: 'candidate';
-      candidateClient: (clearance: NonGoogleClearance) => AgentClient;
+      candidateClient: (clearance: ProviderClearance) => AgentClient;
     };
 
 /**
@@ -99,7 +103,9 @@ export function defaultInferenceDeps(): InferenceDeps {
       modelMode,
       // Built per cleared family, so each gateway client is tied to its own clearance.
       candidateClient: (clearance) =>
-        budgetedAiGateway(CRON_SWEEP_CLIENT_OPTIONS, clearance, { stage: 'memory_infer' }),
+        budgetedAiGateway(CRON_SWEEP_CLIENT_OPTIONS, clearance, INFERENCE_CANDIDATE_PROVIDER, {
+          stage: 'memory_infer',
+        }),
     };
   }
   return { client: anthropicClient, modelMode };
@@ -128,8 +134,9 @@ export async function runInferenceForFamily(
   let lane: LaneConfig = pickLane(skill.meta.task);
   let candidateRefusal: ClearanceRefusal | null = null;
   if (deps.modelMode === 'candidate') {
-    const decision = await clearForNonAnthropic(
+    const decision = await clearForProvider(
       { kind: 'family_state', database, familyId },
+      INFERENCE_CANDIDATE_PROVIDER,
       'memory inference',
     );
     if ('cleared' in decision) {
