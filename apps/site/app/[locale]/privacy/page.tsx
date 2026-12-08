@@ -163,7 +163,7 @@ export default async function PrivacyPage({
       lastUpdatedIso="2026-11-30"
       intro={
         <p>
-          Hale knows your family, finds what fits, and runs group chats you add it to, so it handles
+          Hale knows your family, finds what fits, and runs group chats you add it to, so it keeps
           information about children. We treat that responsibility as the centre of the product, not
           an afterthought. This policy explains, in plain language, what we collect, why, who it is
           ever shared with, and the control you keep over it. Village Hale Technologies Inc. is a
@@ -542,7 +542,7 @@ export default async function PrivacyPage({
           <li>
             <strong>Vercel AI Gateway</strong> — routes some AI requests, which may be handled by
             another model provider, including DeepSeek. Processed in the United States or another
-            country, depending on the provider that handles the request.
+            country, depending on the provider that runs the request.
           </li>
           <li>
             <strong>Google Maps / Places</strong> — address autocomplete and public-venue lookup.

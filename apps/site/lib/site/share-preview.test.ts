@@ -156,7 +156,7 @@ describe('share previews', () => {
 
     const about = await aboutPageMetadata({ params: Promise.resolve(en) });
     expect(about.openGraph?.description).toContain('Barton Dong');
-    expect(about.openGraph?.description).toContain('the AI agent for family life');
+    expect(about.openGraph?.description).toContain('an AI family agent');
   });
 
   it('does not sell Hale with the retired pitch in the new preview copy', async () => {

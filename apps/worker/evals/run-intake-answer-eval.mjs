@@ -37,12 +37,12 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tsImport } from 'tsx/esm/api';
-import { loadHasLinkShape } from './lib/has-link-shape.mjs';
 import { healthRoutingFailures } from './health-line-gates.mjs';
 import { INTAKE_ANSWER_FIXTURES, WATCH_OFFER_ASK } from './intake-answer-fixtures.mjs';
 import {
   JUDGE_MIN,
   cachedToolCall,
+  flashJudgeEnv,
   installEvalSpendCap,
   lazyAnthropic,
   makeCost,
@@ -50,6 +50,7 @@ import {
   readJudgeModel,
   totalUsd,
 } from './lib/harness.mjs';
+import { loadHasLinkShape } from './lib/has-link-shape.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
 import {
   normalizeForCompare,
@@ -212,8 +213,11 @@ async function main() {
   const samples = await skillSampleSentences(SKILL_PATH);
   const model = agent.pickModel(skill.meta.task);
   const subjectLane = agent.pickLane(skill.meta.task);
-  const judgeModel = await readJudgeModel();
-  const judge = makeJudge(judgeModel, JUDGE_SYSTEM, 'intake-answer', cachedOnly, getClient, cost);
+  const judgeEnv = flashJudgeEnv();
+  const judgeModel = await readJudgeModel('haiku', judgeEnv);
+  const judge = makeJudge(judgeModel, JUDGE_SYSTEM, 'intake-answer', cachedOnly, getClient, cost, {
+    env: judgeEnv,
+  });
 
   console.log(
     `intake-answer eval | mode=${broken ? 'broken' : 'real'}${cachedOnly ? ' (cached-only)' : ''} | compose=${model} judge=${judgeModel}`,

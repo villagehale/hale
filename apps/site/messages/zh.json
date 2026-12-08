@@ -6,10 +6,10 @@
     "notFoundTitle": "找不到这个页面 · Hale"
   },
   "HomeMeta": {
-    "title": "Hale: 每个家庭都有一位默认家长。现在是 Hale。",
-    "description": "Hale 是家庭生活的 AI 智能体。它了解你家的孩子，找到合适的，经你同意帮他们报名，并处理日程、接送和其他家长。",
-    "ogDescription": "它了解你家的孩子，找到合适的，经你同意帮他们报名，并处理日程、接送和其他家长。",
-    "twitterDescription": "它了解你家的孩子，找到合适的，经你同意帮他们报名，并处理日程、接送和其他家长。"
+    "title": "Hale: 会给孩子报名的 AI 家庭智能体。你说可以就行。",
+    "description": "Hale 是 AI 家庭智能体。Hale 找到合适的游泳、滑冰、美术和夏令营名额。你说可以，Hale 填好报名并放进日历。你点一下付款。",
+    "ogDescription": "Hale 找到合适的游泳、滑冰、美术和夏令营名额。你说可以，Hale 填好报名并放进日历。你点一下付款。",
+    "twitterDescription": "Hale 找到合适的游泳、滑冰、美术和夏令营名额。你说可以，Hale 填好报名并放进日历。你点一下付款。"
   },
   "Header": {
     "navPricing": "价格",
@@ -18,7 +18,7 @@
     "signIn": "登录"
   },
   "Footer": {
-    "blurb": "Hale 是家庭生活的 AI 智能体。它了解你家的孩子，找到合适的，经你同意帮他们报名，并处理日程、接送和其他家长。",
+    "blurb": "Hale 是 AI 家庭智能体。Hale 找到合适的游泳、滑冰、美术和夏令营名额。你说可以，Hale 填好报名并放进日历。你点一下付款。",
     "pronunciationPrefix": "Hale",
     "pronunciation": "/HAH-leh/",
     "pronunciationSuffix": "——夏威夷语，意为「家」。",
@@ -62,12 +62,12 @@
   },
   "About": {
     "metaTitle": "关于 · Hale",
-    "metaDescription": "Hale 是家庭生活的 AI 智能体。它了解你家的孩子，找到合适的，经你同意帮他们报名，并处理日程、接送和其他家长。给美国和加拿大的家长。由 Village Hale Technologies Inc. 的 Barton Dong 和 Eugene Song 打造。"
+    "metaDescription": "Hale 是 AI 家庭智能体。Hale 找到合适的游泳、滑冰、美术和夏令营名额。你说可以，Hale 填好报名并放进日历。你点一下付款。给美国和加拿大的家长。由 Village Hale Technologies Inc. 的 Barton Dong 和 Eugene Song 打造。"
   },
   "Pricing": {
     "noCharge": "你没有被扣款。",
     "metaTitle": "价格 · Hale",
-    "metaDescription": "Hale 是家庭生活的 AI 智能体。它了解你家的孩子，找到合适的，经你同意帮他们报名，并处理日程、接送和其他家长。"
+    "metaDescription": "Hale 是 AI 家庭智能体。Hale 找到合适的游泳、滑冰、美术和夏令营名额。你说可以，Hale 填好报名并放进日历。你点一下付款。"
   },
   "Contact": {
     "metaTitle": "联系我们 · Hale",
@@ -113,7 +113,7 @@
   },
   "Text": {
     "metaTitle": "给 Hale 发 iMessage",
-    "metaDescription": "Hale 是家庭生活的 AI 智能体。它了解你家的孩子，找到合适的，经你同意帮他们报名，并处理日程、接送和其他家长。"
+    "metaDescription": "Hale 是 AI 家庭智能体。Hale 找到合适的游泳、滑冰、美术和夏令营名额。你说可以，Hale 填好报名并放进日历。你点一下付款。"
   },
   "CheckoutSuccess": {
     "plan": "你现在用的是 {plan}。",
@@ -176,8 +176,8 @@
     "refund": "改主意了？写邮件给 {email}，我们随时退款。"
   },
   "Jsonld": {
-    "orgDescription": "Hale 是家庭生活的 AI 智能体。它了解你家的孩子，找到合适的，经你同意帮他们报名，并处理日程、接送和其他家长。",
-    "appDescription": "Hale 是家庭生活的 AI 智能体。它了解你家的孩子，找到合适的，经你同意帮他们报名，并处理日程、接送和其他家长。"
+    "orgDescription": "Hale 是 AI 家庭智能体。Hale 找到合适的游泳、滑冰、美术和夏令营名额。你说可以，Hale 填好报名并放进日历。你点一下付款。",
+    "appDescription": "Hale 是 AI 家庭智能体。Hale 找到合适的游泳、滑冰、美术和夏令营名额。你说可以，Hale 填好报名并放进日历。你点一下付款。"
   },
   "Rd": {
     "0–11 months": "0–11 个月",
@@ -234,7 +234,7 @@
     "Can’t do Tuesday pickup this week 😩": "这周周二接不了 😩",
     "Classes at community centres, from toddler gym to art and dance.": "社区中心的课，从幼儿体操到画画、跳舞。",
     "Climbing gym · 2:00 PM": "攀岩馆 · 下午 2:00",
-    "Climbing gym! Booked Sat the 14th at 2": "攀岩馆！我订了，周六 14 号下午 2 点",
+    "Climbing gym! Set for Sat the 14th at 2": "攀岩馆！定在周六 14 号下午 2 点",
     "Coming soon": "即将推出",
     "Contact": "联系",
     "Copied": "已复制",
@@ -483,12 +483,15 @@
     "Will Hale tell me if a class is any good?": "Hale 会告诉我一门课好不好吗？",
     "With your co-parent or crew": "和另一位家长，或者你们一伙",
     "Works in your group chats": "在你的群聊里就行",
-    "The AI agent for family life": "家庭生活的 AI 智能体",
-    "Every family has a default parent.": "每个家庭都有一位默认家长。",
-    "Now it’s Hale.": "现在是 Hale。",
-    "Every family has a default parent. Now it’s Hale.": "每个家庭都有一位默认家长。现在是 Hale。",
-    "It knows your kids, finds what fits, signs them up with your ok, and handles the schedule, the driving and the other parents. Text it one-on-one or add it to a group chat.": "它了解你家的孩子，找到合适的，经你同意帮他们报名，并处理日程、接送和其他家长。可以一对一发消息，也可以拉进群聊。",
-    "Hale is the AI agent for family life. It knows your kids, finds what fits, signs them up with your ok, and handles the schedule, the driving and the other parents.": "Hale 是家庭生活的 AI 智能体。它了解你家的孩子，找到合适的，经你同意帮他们报名，并处理日程、接送和其他家长。",
+    "Signs your kids up for classes": "给孩子报名上课",
+    "An AI family agent that signs your kids up.": "会给孩子报名的 AI 家庭智能体。",
+    "You say yes.": "你说可以就行。",
+    "An AI family agent that signs your kids up. You say yes.": "会给孩子报名的 AI 家庭智能体。你说可以就行。",
+    "Hale finds swim, skating, art and camp spots that fit. You say yes, Hale fills in the registration and puts it on your calendar. You just tap to pay.": "Hale 找到合适的游泳、滑冰、美术和夏令营名额。你说可以，Hale 填好报名并放进日历。你点一下付款。",
+    "Hale is an AI family agent. Hale finds swim, skating, art and camp spots that fit. You say yes, Hale fills in the registration and puts it on your calendar. You just tap to pay.": "Hale 是 AI 家庭智能体。Hale 找到合适的游泳、滑冰、美术和夏令营名额。你说可以，Hale 填好报名并放进日历。你点一下付款。",
+    "Winter swim opens Tue. Sat 10am fits Leo’s level. Want me to sign him up?": "冬季游泳周二开始报名。周六上午 10 点适合 Leo 的水平。要我帮他报名吗？",
+    "yes": "好",
+    "Done, he’s in. Tap to pay $84 →": "报好了，他进去了。点一下付 $84 →",
     "Sign-ups done for you, when you say yes": "你点头后代你报名",
     "Help with sign-ups": "协助报名",
     "Yes. Start a group with Hale and whoever shares the load: your co-parent, the carpool, other parents from the class. Ask in the chat and Hale answers there.": "可以。跟 Hale 和一起分担的人建个群：另一位家长、拼车的、班上别的家长。在群里问，Hale 就在群里答。",
@@ -542,11 +545,9 @@
     "It finds it, signs them up, and sorts it out.": "它去找、帮他们报名，再把事情理顺。",
     "The same job, in the thread you already have.": "同一件事，就在你已有的对话里。",
     "From your email": "从你的邮件里",
-    "Knows what’s booked and picks up dates from school and rec emails.": "它知道已经订了什么，并从学校和活动邮件里记下日期。",
     "Fall programs": "秋季项目",
     "Tuesday · 7:00 a.m.": "周二 · 早上 7:00",
     "Each kid": "每个孩子",
-    "Each kid’s age, what they like, and what’s already booked.": "每个孩子的年龄、喜欢什么、已经订了什么。",
     "Here’s what I know so far.": "这是我目前知道的。",
     "Mia loves swimming. Theo is 3.": "Mia 喜欢游泳。Theo 3 岁。",
     "Got it. I’ll use that when I find what fits.": "记下了。找到合适的时候我会用上。",
@@ -591,7 +592,7 @@
     "Hale finds real classes and plans near you for your kids' ages, and gets the group chat to a yes.": "Hale 帮你找到附近适合孩子年龄的真实活动，让家长群一起定下来。",
     "Every parent should have someone who knows the family. Across every stage of childhood, from the first months to almost grown.": "每个家长都该有一个了解这个家的人。从最初几个月到快成年，每个阶段都算。",
     "From the first months to almost grown, not one season or one app.": "从出生头几个月到快成年，而不只是某一季或某一个 App。",
-    "Parent-built in Toronto.": "家长做的，来自多伦多。",
+    "Parent-built, for families.": "家长做的，给家里人。",
     "Remembers your family, season to season": "一季一季，记得你的家庭。",
     "Max searches deeper and watches more spots and signups at once. Unlimited chat, on your own or in a group, up to 30 texts an hour on one number, 30 answers an hour in a group, and 20 full replies an hour per parent.": "Max 搜索更深入，同时盯着更多名额和报名。聊天不限量，自己聊或者在群里：一个号码一小时最多 30 条，一个群一小时最多 30 条回复，一个家长一小时 20 条完整回复。",
     "One plan, everyone on it": "一个计划，大家都在上面。",
@@ -607,7 +608,7 @@
     "Winter concert": "冬季音乐会",
     "Thursday · 6:00 p.m.": "周四 · 下午 6:00",
     "From Maya's school email: the winter concert moved to Thursday at 6.": "Maya 的学校邮件：冬季音乐会改到周四晚上 6 点。",
-    "Example: a family calendar and the Saturday group chat.": "示例：一份家庭日历，以及周六的家长群。",
+    "Example: a family calendar and a text with Hale.": "示例：一份家庭日历，以及和 Hale 的短信。",
     "From “we should”": "从“改天吧”",
     "to “we’re in.”": "到“就这么定了”。",
     "In the thread already": "已经在这个对话里",
@@ -625,7 +626,6 @@
     "The winter concert": "冬季音乐会",
     "For every one of them": "对他们每一个",
     "Knows the family": "了解这个家",
-    "Each kid’s age, what they like, and what’s already booked. One text can fix any of it.": "每个孩子的年龄、喜欢什么、已经订了什么。一条 iMessage 就能改。",
     "Here’s what I know so far about them.": "这是我目前知道的关于他们的事。",
     "Got it. I’ll use that when I find what fits, and when I sort the week.": "记下了。我找合适的、排这一周的时候都会用上。",
     "Knows the family so far": "目前了解的这个家",
@@ -659,7 +659,7 @@
     "Swim, camps, drop-ins, the library down the street. Picked for their ages, from the places that run them. Near you.": "游泳、营、随到随玩，还有街尾的图书馆。按他们的年龄，从真正办这些的地方挑。就在附近。",
     "With your ok, Hale signs them up when you say yes, and you still pay. Near you.": "经你同意，你点头之后 Hale 帮他们报名，钱还是你付。就在附近。",
     "It reads school and rec mail and keeps dates that moved. Near you.": "它读学校和活动的邮件，改了的日期它记着。就在附近。",
-    "Each kid’s age, what they like, and what’s already booked. One text can fix any of it. Near you.": "每个孩子的年龄、喜欢什么、已经订了什么。一条 iMessage 就能改。就在附近。",
+    "Each kid’s age, what they like, and what’s already planned. One text can fix any of it. Near you.": "每个孩子的年龄、喜欢什么、已经安排了什么。一条 iMessage 就能改。就在附近。",
     "Keeps them, season to season": "一季一季都记得",
     "Searches deeper and watches more spots and signups at once.": "搜索更深入，同时盯着更多名额和报名。",
     "We should": "我们该去",

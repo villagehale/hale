@@ -179,9 +179,9 @@ describe('siteJsonLd', () => {
     const org = nodes.find((n) => n['@type'] === 'Organization');
     const app = nodes.find((n) => n['@type'] === 'SoftwareApplication');
     const oneLiner = {
-      en: 'Hale is the AI agent for family life. It knows your kids, finds what fits, signs them up with your ok, and handles the schedule, the driving and the other parents.',
-      fr: 'Hale est l’agent IA pour la vie de famille. Il connaît tes enfants, trouve ce qui leur va, les inscrit avec ton accord, et s’occupe de l’horaire, des trajets et des autres parents.',
-      zh: 'Hale 是家庭生活的 AI 智能体。它了解你家的孩子，找到合适的，经你同意帮他们报名，并处理日程、接送和其他家长。',
+      en: 'Hale is an AI family agent. Hale finds swim, skating, art and camp spots that fit. You say yes, Hale fills in the registration and puts it on your calendar. You just tap to pay.',
+      fr: 'Hale est l’agent IA de ta famille. Hale trouve la natation, le patin, l’art et les camps qui te vont. Tu dis oui, Hale remplit l’inscription et la met à ton calendrier. Tu touches pour payer.',
+      zh: 'Hale 是 AI 家庭智能体。Hale 找到合适的游泳、滑冰、美术和夏令营名额。你说可以，Hale 填好报名并放进日历。你点一下付款。',
     }[locale];
     expect(org?.description).toBe(oneLiner);
     expect(app?.description).toBe(oneLiner);

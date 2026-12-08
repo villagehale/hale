@@ -1,7 +1,33 @@
 import { unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CACHE_DIR, cacheKey, makeCost, makeJudge, readJudgeModel } from './harness.mjs';
+import {
+  CACHE_DIR,
+  cacheKey,
+  flashJudgeEnv,
+  makeCost,
+  makeJudge,
+  readJudgeModel,
+} from './harness.mjs';
+
+describe('the Flash judge default for the Haiku-judged suites', () => {
+  it('puts Flash in as the judge when no grader route is set', async () => {
+    const env = flashJudgeEnv({});
+    expect(env.EVAL_GRADER_PROVIDER).toBe('gemini');
+    expect(await readJudgeModel('haiku', env)).toBe('gemini-3.8-flash');
+  });
+
+  it('lets any explicit grader route put the Claude judge back', async () => {
+    for (const set of [
+      { EVAL_GRADER_PROVIDER: 'anthropic' },
+      { MODEL_ROUTE_EVAL_GRADER: 'anthropic' },
+      { LLM_PROVIDER: 'bedrock' },
+    ]) {
+      expect(flashJudgeEnv(set)).toBe(set);
+    }
+    expect(await readJudgeModel('haiku', {})).toBe('claude-haiku-5-5');
+  });
+});
 
 describe('the grader route', () => {
   it('keeps the Claude judge when no grader provider is set', async () => {

@@ -291,6 +291,37 @@ describe('runProdTextGate', () => {
     expect(fake.inbound).toBe(1);
   });
 
+  it('reports the time from kick to the poll that saw the reply, on a pass and on a timeout', async () => {
+    let clock = NOW.getTime();
+    const timings: Array<{ replyMs: number; budgetMs: number; stage: string; attempt: number }> =
+      [];
+    const tick = () => {
+      clock += 1_500;
+      return new Date(clock);
+    };
+    const withClock = (fetchImpl: typeof globalThis.fetch) =>
+      runProdTextGate({
+        database: db.database,
+        fetch: fetchImpl,
+        now: tick,
+        origin: ORIGIN,
+        deploymentId: DEPLOYMENT_ID,
+        env: productionEnv(),
+        sleep: async () => {},
+        timing: { ...FAST, pollBudgetMs: 4_000 },
+        onTiming: (timing) => timings.push(timing),
+      });
+    const passed = await withClock(door({ answer: 'this' }).fetch);
+    expect(passed.ok).toBe(true);
+    const unanswered = await withClock(door({ answer: 'none' }).fetch);
+    expect(unanswered).toEqual({ ok: false, stage: 'never_answered', attempts: 1 });
+    expect(timings).toHaveLength(2);
+    expect(timings[0]).toMatchObject({ stage: 'answered', budgetMs: 4_000, attempt: 1 });
+    expect(timings[0]?.replyMs).toBeGreaterThan(0);
+    expect(timings[1]).toMatchObject({ stage: 'never_answered', budgetMs: 4_000 });
+    expect(timings[1]?.replyMs).toBeGreaterThanOrEqual(4_000);
+  });
+
   it('an answer from the previous build is retried once, then held', async () => {
     const fake = door({ answer: 'previous' });
     const result = await run(fake.fetch);

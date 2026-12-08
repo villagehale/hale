@@ -44,7 +44,7 @@ export function metaInAppBrowser(ua: string | null | undefined): MetaInApp | nul
  * the number keeps its leading `+`, and the scheme is applied because the data
  * part has none. `S.sms_body` is percent-encoded, including the apostrophe, so
  * a `;` in a body cannot split the intent parameters. No package is pinned, so
- * the phone's own messaging app handles it. No browser fallback: a failed
+ * the phone's own messaging app opens it. No browser fallback: a failed
  * intent must not reload this page inside the webview.
  */
 export function androidSmsIntentHref(number: string, body: string | null): string {

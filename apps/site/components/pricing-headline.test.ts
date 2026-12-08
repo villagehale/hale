@@ -53,31 +53,31 @@ const HEADLINES: Record<Locale, Record<'CAD' | 'USD', Record<PricingHeadline, st
   en: {
     CAD: {
       control: 'Holiday Sale: Max for $99/yr.',
-      mental_load: 'Hale for the mental load. Max is $99/yr.',
+      mental_load: 'You say yes, Hale signs up.',
     },
     USD: {
       control: 'Holiday Sale: Max for $79/yr.',
-      mental_load: 'Hale for the mental load. Max is $79/yr.',
+      mental_load: 'You say yes, Hale signs up.',
     },
   },
   fr: {
     CAD: {
       control: 'Soldes des Fêtes : Max à 99 $/an.',
-      mental_load: 'Hale pour la charge mentale. Max à 99 $/an.',
+      mental_load: 'Tu dis oui, Hale inscrit.',
     },
     USD: {
       control: 'Soldes des Fêtes : Max à 79 $/an.',
-      mental_load: 'Hale pour la charge mentale. Max à 79 $/an.',
+      mental_load: 'Tu dis oui, Hale inscrit.',
     },
   },
   zh: {
     CAD: {
       control: '节日特惠：Max 每年 $99。',
-      mental_load: '家庭的心力负担，交给 Hale。Max 每年 $99。',
+      mental_load: '你说可以，Hale 帮你报名。',
     },
     USD: {
       control: '节日特惠：Max 每年 $79。',
-      mental_load: '家庭的心力负担，交给 Hale。Max 每年 $79。',
+      mental_load: '你说可以，Hale 帮你报名。',
     },
   },
 };
