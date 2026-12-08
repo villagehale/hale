@@ -172,8 +172,8 @@ function sameSite(account: URL, signIn: URL): boolean {
 }
 
 /**
- * Toronto and Mississauga share a host. A sign-in under another town is another
- * site. A host-root login has no town path and stays on this site.
+ * Two towns on one ActiveNet host are different sites. A sign-in under another
+ * town is another site. A host-root login has no town path and stays on this site.
  */
 function differentActiveNetTown(account: URL, signIn: URL): boolean {
   const wanted = townOf(account);
