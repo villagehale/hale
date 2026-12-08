@@ -1,0 +1,14 @@
+{
+  "value": {
+    "frequency_note": null,
+    "drop_item_ids": [],
+    "action": "drop",
+    "frequency_direction": null,
+    "item_ids": [
+      "weekend-swim"
+    ],
+    "reason": "Dropping this unrequested weekend find because the family has three consecutive unanswered texts.",
+    "hold_until": null
+  },
+  "stopReason": "tool_use"
+}

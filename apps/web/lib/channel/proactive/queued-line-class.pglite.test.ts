@@ -42,7 +42,7 @@ const NANNY_PHONE = '+15555550134';
 /** 14:00 America/Toronto. */
 const DAY = new Date('2026-09-25T18:00:00.000Z');
 const WRITTEN = 'FAKE household line';
-/** What a sweep queued. Its kinds are sent as queued, so this is the text that goes. */
+/** What a sweep queued. The writer turns it into one text; WRITTEN is what goes out. */
 const QUEUED = 'FAKE queued notice';
 
 let db: TestDb;
@@ -392,14 +392,11 @@ describe('a household line queued under live cadence', () => {
       'event_logistics',
       'pickup_duty',
     ]);
-    const lines = queued.map((row) => row.what);
-
     const { deps, transport } = reviewDeps(wire);
     const summary = await runProactiveReview(db.database, deps, DAY);
 
     expect(summary).toMatchObject({ sent: 1, held: 0, failed: 0 });
-    expect(wire.groupTexts).toHaveLength(1);
-    for (const line of lines) expect(wire.groupTexts[0]).toContain(line);
+    expect(wire.groupTexts).toEqual([WRITTEN]);
     expect(transport.sent).toEqual([]);
     expect((await candidates(household.familyId)).map((row) => row.status)).toEqual([
       'sent',
@@ -508,7 +505,7 @@ describe('a household line queued under live cadence', () => {
     const summary = await runProactiveReview(db.database, deps, DAY);
 
     expect(summary).toMatchObject({ sent: 2, failed: 0 });
-    expect(wire.groupTexts).toEqual([QUEUED]);
+    expect(wire.groupTexts).toEqual([WRITTEN]);
     expect(oneToOne(transport)).toEqual([COPARENT_PHONE]);
   });
 
@@ -541,7 +538,7 @@ describe('a household line queued under live cadence', () => {
     const { deps, transport } = reviewDeps(wire);
     await runProactiveReview(db.database, deps, DAY);
     expect({ group: wire.groupTexts, direct: oneToOne(transport) }).toEqual(
-      toGroup ? { group: [LINE], direct: [] } : { group: [], direct: [PRIMARY_PHONE] },
+      toGroup ? { group: [WRITTEN], direct: [] } : { group: [], direct: [PRIMARY_PHONE] },
     );
   });
 
@@ -572,7 +569,7 @@ describe('a household line queued under live cadence', () => {
       contentClass: 'event_logistics',
     });
     await runProactiveReview(db.database, deps, new Date(DAY.getTime() + 3_600_000));
-    expect(wire.groupTexts).toEqual([QUEUED]);
+    expect(wire.groupTexts).toEqual([WRITTEN]);
     expect(transport.sent).toHaveLength(1);
   });
 
@@ -597,9 +594,9 @@ describe('a household line queued under live cadence', () => {
     await runProactiveReview(db.database, deps, DAY);
 
     expect(asked).toEqual(['event_logistics', undefined]);
-    expect(wire.groupTexts).toEqual(['FAKE event_logistics']);
+    expect(wire.groupTexts).toEqual([WRITTEN]);
     expect(transport.sent.map(({ to, body }) => ({ to, body }))).toEqual([
-      { to: PRIMARY_PHONE, body: 'FAKE FAKE_later_class' },
+      { to: PRIMARY_PHONE, body: WRITTEN },
     ]);
   });
 
@@ -645,7 +642,7 @@ describe('the people in the chat, gated before one bubble', () => {
     const summary = await runProactiveReview(db.database, deps, DAY);
 
     expect(summary).toMatchObject({ sent: 1, held: 0, failed: 0 });
-    expect(wire.groupTexts).toEqual([QUEUED]);
+    expect(wire.groupTexts).toEqual([WRITTEN]);
     expect(transport.sent).toEqual([]);
   });
 
@@ -728,7 +725,7 @@ describe('the people in the chat, gated before one bubble', () => {
     expect(summary).toMatchObject({ sent: 1, held: 0, failed: 0 });
     expect(wire.groupTexts).toEqual([]);
     expect(transport.sent.map(({ to, body }) => ({ to, body }))).toEqual([
-      { to: PRIMARY_PHONE, body: `FAKE own line\n\n${QUEUED}` },
+      { to: PRIMARY_PHONE, body: WRITTEN },
     ]);
   });
 
@@ -763,10 +760,16 @@ describe('the people in the chat, gated before one bubble', () => {
       });
     }
 
+    const handed: string[][] = [];
     const { deps } = reviewDeps(wire);
+    deps.compose = async ({ items }) => {
+      handed.push(items.map((item) => item.what));
+      return { message: WRITTEN };
+    };
     await runProactiveReview(db.database, deps, DAY);
 
-    expect(wire.groupTexts).toEqual(['FAKE line 1\n\nFAKE line 2\n\nFAKE line 3']);
+    expect(handed).toEqual([['FAKE line 1', 'FAKE line 2', 'FAKE line 3']]);
+    expect(wire.groupTexts).toEqual([WRITTEN]);
   });
 });
 
@@ -813,7 +816,7 @@ describe('a group plan report queued under live cadence', () => {
     const summary = await runProactiveReview(db.database, deps, DAY);
 
     expect(summary).toMatchObject({ sent: 1, held: 0, failed: 0 });
-    expect(wire.groupTexts).toEqual(['FAKE plan line\n\nFAKE link line']);
+    expect(wire.groupTexts).toEqual([WRITTEN]);
     expect(transport.sent).toEqual([]);
   });
 });

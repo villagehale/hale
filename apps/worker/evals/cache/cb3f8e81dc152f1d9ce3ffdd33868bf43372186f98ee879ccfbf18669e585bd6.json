@@ -1,0 +1,16 @@
+{
+  "value": {
+    "reason": "Send the Sunday afternoon library program on Thursday evening since it fits after the morning study block, and drop the Saturday program due to an all-day conflict.",
+    "frequency_direction": null,
+    "drop_item_ids": [
+      "sat-lib"
+    ],
+    "hold_until": null,
+    "frequency_note": null,
+    "action": "send_now",
+    "item_ids": [
+      "sun-lib"
+    ]
+  },
+  "stopReason": "tool_use"
+}

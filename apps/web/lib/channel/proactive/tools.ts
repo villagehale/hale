@@ -70,8 +70,8 @@ export interface DeciderDecision {
   frequencyPreference: { direction: 'less' | 'more'; note: string } | null;
   /**
    * Candidates to drop in the same decision because their moment has passed or they say
-   * what another candidate or a recent text already says. Only the batch decider schema
-   * asks for it; absent means none.
+   * what another candidate or a recent text already says. Empty when nothing is dropped.
+   * The tool schema requires the field; parse always sets it.
    */
   dropItemIds?: string[];
 }
@@ -106,28 +106,22 @@ export const DECIDER_TOOL_SCHEMA = {
       type: ['string', 'null'],
       description: 'With frequency_direction: what the parent said, in one line. Null otherwise.',
     },
-  },
-  required: ['reason', 'action', 'item_ids', 'hold_until', 'frequency_direction', 'frequency_note'],
-} satisfies Anthropic.Tool.InputSchema;
-
-/**
- * The decider's schema while PROACTIVE_BATCH_WRITER_ENABLED is on: the same decision plus
- * the candidates to drop beside it, so one review can send what is still true and settle
- * what is stale or a repeat. A separate schema, so the decider's recordings with the flag
- * off keep their keys.
- */
-export const DECIDER_TOOL_SCHEMA_BATCH = {
-  ...DECIDER_TOOL_SCHEMA,
-  properties: {
-    ...DECIDER_TOOL_SCHEMA.properties,
     drop_item_ids: {
       type: 'array',
       items: { type: 'string' },
       description:
-        'Ids of candidates to drop now: their moment has passed, or they say what another candidate or a recent text already says. Never an id in item_ids.',
+        'Ids of candidates to drop now: their moment has passed, or they say what another candidate or a recent text already says. Never an id in item_ids. Empty when nothing is dropped.',
     },
   },
-  required: [...DECIDER_TOOL_SCHEMA.required, 'drop_item_ids'],
+  required: [
+    'reason',
+    'action',
+    'item_ids',
+    'hold_until',
+    'frequency_direction',
+    'frequency_note',
+    'drop_item_ids',
+  ],
 } satisfies Anthropic.Tool.InputSchema;
 
 const decisionSchema = z
@@ -144,7 +138,7 @@ const decisionSchema = z
       .nullable(),
     frequency_direction: z.enum(['less', 'more']).nullable(),
     frequency_note: z.string().nullable(),
-    drop_item_ids: z.array(z.string()).optional(),
+    drop_item_ids: z.array(z.string()).default([]),
   })
   .strict()
   .refine((value) => (value.frequency_direction === null) === (value.frequency_note === null));
@@ -161,11 +155,7 @@ export function parseDeciderDecision(value: unknown): DeciderDecision | null {
       parsed.data.frequency_direction !== null && parsed.data.frequency_note !== null
         ? { direction: parsed.data.frequency_direction, note: parsed.data.frequency_note }
         : null,
-    ...(parsed.data.drop_item_ids
-      ? {
-          dropItemIds: parsed.data.drop_item_ids.filter((id) => !parsed.data.item_ids.includes(id)),
-        }
-      : {}),
+    dropItemIds: parsed.data.drop_item_ids.filter((id) => !parsed.data.item_ids.includes(id)),
   };
 }
 

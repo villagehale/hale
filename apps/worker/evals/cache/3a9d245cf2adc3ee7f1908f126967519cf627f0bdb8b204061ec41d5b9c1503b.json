@@ -1,0 +1,14 @@
+{
+  "value": {
+    "frequency_direction": null,
+    "item_ids": [
+      "market"
+    ],
+    "hold_until": null,
+    "action": "drop",
+    "drop_item_ids": [],
+    "frequency_note": null,
+    "reason": "The family has an all-day commitment on Saturday and no free windows to fit this listing."
+  },
+  "stopReason": "tool_use"
+}

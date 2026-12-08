@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Thursday evening is the right pre-weekend window to suggest an activity for Saturday's open schedule.",
+    "frequency_note": null,
+    "frequency_direction": null,
+    "action": "send_now",
+    "item_ids": [
+      "sat-find"
+    ],
+    "drop_item_ids": [],
+    "hold_until": null
+  },
+  "stopReason": "tool_use"
+}

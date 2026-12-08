@@ -1,0 +1,6 @@
+{
+  "value": {
+    "message": "How did Parent and tot swim go?"
+  },
+  "stopReason": "tool_use"
+}

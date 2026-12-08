@@ -1,0 +1,14 @@
+{
+  "value": {
+    "hold_until": null,
+    "item_ids": [
+      "break-ask"
+    ],
+    "frequency_note": null,
+    "drop_item_ids": [],
+    "reason": "Ask about upcoming school break dates during daytime hours with no unanswered streak.",
+    "action": "send_now",
+    "frequency_direction": null
+  },
+  "stopReason": "tool_use"
+}

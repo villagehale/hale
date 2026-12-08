@@ -1,0 +1,14 @@
+{
+  "value": {
+    "drop_item_ids": [],
+    "frequency_direction": null,
+    "frequency_note": null,
+    "action": "send_now",
+    "hold_until": null,
+    "item_ids": [
+      "moved"
+    ],
+    "reason": "Send the calendar alert about the moved kid date immediately outside quiet hours."
+  },
+  "stopReason": "tool_use"
+}

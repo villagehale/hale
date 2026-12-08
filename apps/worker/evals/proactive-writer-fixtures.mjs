@@ -162,4 +162,4 @@ export const PROACTIVE_WRITER_FIXTURES = [
 /** The registration-opening fixture no longer carries the read timestamp, and the
  * writer does not see that opening's expiry. Cached-only skips a listed miss and
  * fails if a listed id is still cached. Remove an id after its live re-record. */
-export const PROACTIVE_WRITER_NEEDS_RERECORD = Object.freeze(['registration-opening']);
+export const PROACTIVE_WRITER_NEEDS_RERECORD = Object.freeze([]);

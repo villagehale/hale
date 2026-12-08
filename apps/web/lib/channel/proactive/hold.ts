@@ -1,5 +1,4 @@
 import { dayKeyOf } from '~/lib/format/datetime';
-import { proactiveBatchWriterEnabled } from './flag';
 import type { LoadedPriorDecision, SnapshotCandidate } from './snapshot';
 import { boundedText } from './tools';
 
@@ -104,8 +103,7 @@ function asCandidate(item: OpenCandidate): SnapshotCandidate {
     sourceUrl: item.sourceUrl,
     worthlessAfter: item.worthlessAfter,
     parentRequested: item.parentRequested,
-    ...(proactiveBatchWriterEnabled()
-      ? { what: boundedText(item.what), queuedAt: item.createdAt }
-      : {}),
+    what: boundedText(item.what),
+    queuedAt: item.createdAt,
   };
 }

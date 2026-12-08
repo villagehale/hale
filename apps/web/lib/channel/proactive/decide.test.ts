@@ -27,6 +27,8 @@ const CANDIDATE = {
   sourceUrl: 'https://example.test/lantern',
   worthlessAfter: null,
   parentRequested: false,
+  what: 'empty_saturday',
+  queuedAt: '2026-10-08T21:00:00.000Z',
 };
 
 /** A client that records whether it was reached. It never answers: no model is mocked. */
@@ -64,6 +66,7 @@ describe('the decider tool schema', () => {
       'hold_until',
       'frequency_direction',
       'frequency_note',
+      'drop_item_ids',
     ]);
     expect(DECIDER_TOOL_SCHEMA.additionalProperties).toBe(false);
     expect(DECIDER_TOOL_SCHEMA.required).toEqual([
@@ -73,6 +76,7 @@ describe('the decider tool schema', () => {
       'hold_until',
       'frequency_direction',
       'frequency_note',
+      'drop_item_ids',
     ]);
   });
 });
@@ -87,6 +91,7 @@ describe('parseDeciderDecision', () => {
         hold_until: '2026-10-09T12:00:00Z',
         frequency_direction: 'less',
         frequency_note: 'text me less',
+        drop_item_ids: [],
       }),
     ).toEqual({
       reason: 'two texts unanswered',
@@ -94,6 +99,7 @@ describe('parseDeciderDecision', () => {
       itemIds: ['a'],
       holdUntil: '2026-10-09T12:00:00.000Z',
       frequencyPreference: { direction: 'less', note: 'text me less' },
+      dropItemIds: [],
     });
   });
 

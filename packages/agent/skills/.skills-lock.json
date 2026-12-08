@@ -707,17 +707,9 @@
     "file": "party-guest-line.md",
     "sha256": "239bbe828d49ee8734de5c7da3f0f6e44f20bdedeff28e5b2e555fb4ee13d6d9"
   },
-  "proactive-decider-batch.md": {
-    "file": "proactive-decider-batch.md",
-    "sha256": "9724900fb1c009b4168932fa0aa663a6248f195bc85f2b1dc17c3a87ca48a7f0"
-  },
   "proactive-decider.md": {
     "file": "proactive-decider.md",
-    "sha256": "a1c011c3f0e5c4e906f731b36930516a18b60670f06026f465cad28ad98fbeab"
-  },
-  "proactive-writer-batch.md": {
-    "file": "proactive-writer-batch.md",
-    "sha256": "003f786a5b9f5c4e6b0c281e6b778e34f1bd83d73e4927b28feb2ff1bce8a7cc"
+    "sha256": "7b7dca0560fd4c06f70e67a909b573115f030ff08ddd382e9f49d9eb76927fcc"
   },
   "proactive-writer-no-repeat.md": {
     "file": "proactive-writer-no-repeat.md",
@@ -725,7 +717,7 @@
   },
   "proactive-writer.md": {
     "file": "proactive-writer.md",
-    "sha256": "c4484afe53521e8d8d27f9e502e8eb63fa90fafb584fec02a3599dd2cd70b66d"
+    "sha256": "848265e934982796dfde2227fb5c38cd0b87b8b82c394067ceba55001bd88bdb"
   },
   "radar-voice.md": {
     "file": "radar-voice.md",

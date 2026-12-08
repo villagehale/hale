@@ -1,0 +1,17 @@
+{
+  "value": {
+    "frequency_direction": null,
+    "item_ids": [
+      "storytime-3"
+    ],
+    "drop_item_ids": [
+      "storytime-1",
+      "storytime-2"
+    ],
+    "hold_until": null,
+    "frequency_note": null,
+    "reason": "Send the library rhyme time alert to help plan for Thursday, dropping the older duplicate alerts.",
+    "action": "send_now"
+  },
+  "stopReason": "tool_use"
+}

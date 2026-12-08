@@ -1,0 +1,14 @@
+{
+  "value": {
+    "frequency_direction": null,
+    "item_ids": [
+      "back"
+    ],
+    "drop_item_ids": [],
+    "action": "send_now",
+    "reason": "Follow-up is ready to send during evening hours with no unanswered streak.",
+    "hold_until": null,
+    "frequency_note": null
+  },
+  "stopReason": "tool_use"
+}

@@ -1,0 +1,14 @@
+{
+  "value": {
+    "frequency_direction": null,
+    "drop_item_ids": [],
+    "item_ids": [
+      "watch-1"
+    ],
+    "frequency_note": null,
+    "action": "send_now",
+    "hold_until": null,
+    "reason": "The parent explicitly asked to be notified immediately when a seat opened and it expires within the hour."
+  },
+  "stopReason": "tool_use"
+}

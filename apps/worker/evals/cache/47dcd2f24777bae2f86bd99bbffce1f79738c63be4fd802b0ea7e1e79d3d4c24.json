@@ -1,0 +1,14 @@
+{
+  "value": {
+    "hold_until": null,
+    "action": "send_now",
+    "frequency_note": null,
+    "item_ids": [
+      "intro"
+    ],
+    "frequency_direction": null,
+    "reason": "Sending the village introduction during evening hours outside quiet hours with no unanswered streak.",
+    "drop_item_ids": []
+  },
+  "stopReason": "tool_use"
+}

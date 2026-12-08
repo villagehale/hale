@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Check in on winter break weekday care coverage ahead of next week outside quiet hours.",
+    "hold_until": null,
+    "frequency_note": null,
+    "drop_item_ids": [],
+    "item_ids": [
+      "winter-break"
+    ],
+    "frequency_direction": null,
+    "action": "send_now"
+  },
+  "stopReason": "tool_use"
+}
