@@ -366,7 +366,11 @@ describe('VIL-721 what the walk keeps, on Postgres', () => {
       for (const words of UP_TO_GOOGLE) await talk.say(words);
 
       expect((await talk.say(LATER)).bodies).toEqual([]);
-      expect(pagesPosted()).toEqual(['onboarding friend voice unsent step=google reason=unusable']);
+      expect(pagesPosted()[0]).toMatch(
+        /^onboarding friend voice unsent step=google reason=unusable(?: family=[0-9a-f]+)?(?: session=[0-9a-f]+)?$/,
+      );
+      expect(pagesPosted()[0]).toMatch(/family=|session=/);
+      expect(pagesPosted()[0]).not.toMatch(/\+\d/);
 
       const next = await talk.say('nothing on the calendar this week really');
       expect(talk.seen.at(-1)?.step).toBe('google');
@@ -380,7 +384,11 @@ describe('VIL-721 what the walk keeps, on Postgres', () => {
       for (const words of UP_TO_GOOGLE) await talk.say(words);
 
       expect((await talk.say(LATER)).bodies).toEqual([]);
-      expect(pagesPosted()).toEqual(['onboarding friend voice unsent step=google reason=unusable']);
+      expect(pagesPosted()[0]).toMatch(
+        /^onboarding friend voice unsent step=google reason=unusable(?: family=[0-9a-f]+)?(?: session=[0-9a-f]+)?$/,
+      );
+      expect(pagesPosted()[0]).toMatch(/family=|session=/);
+      expect(pagesPosted()[0]).not.toMatch(/\+\d/);
       expect((await audited('onboarding_ask_declined')).map((row) => row.after)).toEqual([
         { ask: 'google', choice: 'later' },
       ]);

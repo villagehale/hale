@@ -5,6 +5,7 @@ import { type ReplyLanguage, acceptReplyLanguage } from '~/lib/channel/language'
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { SealedBlobRejected, decryptString, encryptString } from '~/lib/crypto/string-cipher';
 import { haleContactCardDay } from '../linq/contact-card';
+import { acceptCalendarDate } from './calendar-date';
 import type { IntakeCollected } from './extract';
 import type { KidActivity } from './onboarding-turn';
 
@@ -231,8 +232,12 @@ export interface FirstTouchGiven {
   connectGoogle?: boolean | null;
   /** VIL-721. Not now for the Google link. */
   googleLater?: boolean;
-  /** VIL-948. The baby has not arrived. Absent while the friend-read flag is dark. */
+  /** The baby has not arrived. The model sets this. */
   expecting?: boolean;
+  /** Civil due date YYYY-MM-DD when the model named a day. Not a birth date. */
+  dueDate?: string;
+  /** The model says ages were answered, even with no number. */
+  ageGiven?: boolean;
 }
 
 export interface ColdStartProgress {
@@ -490,6 +495,8 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     connectGoogle?: unknown;
     googleLater?: unknown;
     expecting?: unknown;
+    dueDate?: unknown;
+    ageGiven?: unknown;
   };
   const parentName =
     typeof row.parentName === 'string' && row.parentName.trim() ? row.parentName : null;
@@ -526,6 +533,8 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     row.connectGoogle === true || row.connectGoogle === false ? row.connectGoogle : null;
   const googleLater = row.googleLater === true;
   const expecting = row.expecting === true;
+  const dueDate = acceptCalendarDate(row.dueDate);
+  const ageGiven = row.ageGiven === true;
   if (
     !parentName &&
     activityPick == null &&
@@ -546,7 +555,9 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     !activitiesNone &&
     connectGoogle == null &&
     !googleLater &&
-    !expecting
+    !expecting &&
+    !dueDate &&
+    !ageGiven
   ) {
     return null;
   }
@@ -571,6 +582,8 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     ...(connectGoogle != null ? { connectGoogle } : {}),
     ...(googleLater ? { googleLater } : {}),
     ...(expecting ? { expecting } : {}),
+    ...(dueDate ? { dueDate } : {}),
+    ...(ageGiven ? { ageGiven } : {}),
   };
 }
 
