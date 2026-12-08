@@ -163,7 +163,12 @@ export async function handlePreviewFakeInbound(
     ...(imessageChatId
       ? // As Linq says it for a real 1:1 (inbound.ts): the service is what lights bubbles, so
         // a Preview iMessage turn takes the same reply shape a Prod one does (VIL-952).
-        { transport: 'imessage' as const, chatId: imessageChatId, isGroup: false, service: 'iMessage' }
+        {
+          transport: 'imessage' as const,
+          chatId: imessageChatId,
+          isGroup: false,
+          service: 'iMessage',
+        }
       : { transport: 'sms' as const }),
     body: text,
     providerId,
