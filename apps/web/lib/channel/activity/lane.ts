@@ -2,6 +2,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import {
   type AgentClient,
   cachedSystemBlocks,
+  generationRoute,
   layoutTools,
   pickLane,
   pickModel,
@@ -259,6 +260,28 @@ export interface ActivityFindOptions {
    * valid until that corpus is re-recorded.
    */
   reads?: 'parallel';
+  /**
+   * Called once when `find` finishes, including on failure. Counts and the
+   * served route only, for `coach_find_search_timing`. A throw here is logged
+   * and does not change the find.
+   */
+  observe?: (observation: ActivitySearchObservation) => void;
+}
+
+/**
+ * Parallel search legs still running at this mark set `search_wall_fired` on
+ * `coach_find_search_timing`. The legs are not stopped. Stopping them would
+ * change what the parent is offered.
+ */
+export const SEARCH_WALL_MS = 15_000;
+
+/** What one `find` did. The search does not wait on whoever reads this. */
+export interface ActivitySearchObservation {
+  /** True once a parallel search was still running at {@link SEARCH_WALL_MS}. */
+  searchWallFired: boolean;
+  /** The model that served, or null when the lane never reached a stream. */
+  model: string | null;
+  provider: string | null;
 }
 
 export interface ActivityFinder {
@@ -718,6 +741,7 @@ async function runActivityOnce(
     budgetSignal?: AbortSignal;
     turnSignal?: AbortSignal;
   },
+  observation: ActivitySearchObservation,
 ): Promise<ActivityPick[]> {
   const { maxSearches, maxFetches, allowReadPass, reads, signal, budgetSignal, turnSignal } =
     attempt;
@@ -778,10 +802,12 @@ async function runActivityOnce(
         ? resolved.messages.stream(groundRequest, { signal })
         : resolved.messages.stream(groundRequest)
       ).finalMessage();
+      noteServed(observation, research, groundRequest.model);
       // `new Date()` here rather than a threaded clock: the only thing freshness feeds in
       // this lane is the count, and the inline leg makes no claim that rests on it.
       return readEvidence(new Date(), research.content);
     } catch (err) {
+      noteServed(observation, err, groundRequest.model);
       if (stoppedForBudget(budgetSignal, turnSignal)) {
         throw new ActivityUnresolvable('over_budget');
       }
@@ -798,52 +824,62 @@ async function runActivityOnce(
     const parallel = reads === 'parallel' && count > 1;
     const fetchesForLeg = readPages || namesAVenue(query.subject) ? 1 : 0;
     const started = Date.now();
-    const legs: GroundLeg[] = parallel
-      ? await Promise.all(
-          Array.from({ length: count }, async (_, index) => {
-            const at = Date.now();
-            try {
+    // Marks `coach_find_search_timing.search_wall_fired`. Does not stop the legs.
+    const stopWall = parallel
+      ? armSearchWall(() => {
+          observation.searchWallFired = true;
+        })
+      : () => {};
+    try {
+      const legs: GroundLeg[] = parallel
+        ? await Promise.all(
+            Array.from({ length: count }, async (_, index) => {
+              const at = Date.now();
+              try {
+                const evidence = await streamGround(
+                  readPages,
+                  1,
+                  fetchesForLeg,
+                  legUserMessage(query, index, count),
+                );
+                return { ms: Date.now() - at, evidence };
+              } catch (error) {
+                return { ms: Date.now() - at, error };
+              }
+            }),
+          )
+        : [
+            await (async () => {
+              const at = Date.now();
               const evidence = await streamGround(
                 readPages,
-                1,
-                fetchesForLeg,
-                legUserMessage(query, index, count),
+                maxSearches,
+                maxFetches,
+                groundUserMessage(query),
               );
               return { ms: Date.now() - at, evidence };
-            } catch (error) {
-              return { ms: Date.now() - at, error };
-            }
-          }),
-        )
-      : [
-          await (async () => {
-            const at = Date.now();
-            const evidence = await streamGround(
-              readPages,
-              maxSearches,
-              maxFetches,
-              groundUserMessage(query),
-            );
-            return { ms: Date.now() - at, evidence };
-          })(),
-        ];
-    logSearchReads(
-      legs.map((leg) => leg.ms),
-      Date.now() - started,
-    );
-    const grounded = legs.flatMap((leg) =>
-      leg.evidence && leg.evidence.searchResults > 0 && leg.evidence.notes !== ''
-        ? [leg.evidence]
-        : [],
-    );
-    if (grounded.length > 0) return mergeEvidence(grounded);
-    const failure = legs.find((leg) => leg.error !== undefined)?.error;
-    if (failure instanceof ActivityUnresolvable) throw failure;
-    if (failure !== undefined) {
-      throw new ActivityUnresolvable('ground_failed', message(failure));
+            })(),
+          ];
+      logSearchReads(
+        legs.map((leg) => leg.ms),
+        Date.now() - started,
+      );
+      const grounded = legs.flatMap((leg) =>
+        leg.evidence && leg.evidence.searchResults > 0 && leg.evidence.notes !== ''
+          ? [leg.evidence]
+          : [],
+      );
+      if (grounded.length > 0) return mergeEvidence(grounded);
+      const failure = legs.find((leg) => leg.error !== undefined)?.error;
+      if (failure instanceof ActivityUnresolvable) throw failure;
+      if (failure !== undefined) {
+        throw new ActivityUnresolvable('ground_failed', message(failure));
+      }
+      const emptyNotes = legs.some((leg) => leg.evidence && leg.evidence.searchResults > 0);
+      throw new ActivityUnresolvable('not_grounded', emptyNotes ? 'empty_research' : undefined);
+    } finally {
+      stopWall();
     }
-    const emptyNotes = legs.some((leg) => leg.evidence && leg.evidence.searchResults > 0);
-    throw new ActivityUnresolvable('not_grounded', emptyNotes ? 'empty_research' : undefined);
   };
 
   const groundAndCompose = async (
@@ -946,6 +982,36 @@ async function runActivityOnce(
   return picks;
 }
 
+/** The served route, else the model the lane asked for. A label must not fail the search. */
+function noteServed(
+  observation: ActivitySearchObservation,
+  value: unknown,
+  requestedModel: string,
+): void {
+  if (observation.model) return;
+  try {
+    const served = generationRoute(value, requestedModel);
+    if (!served.model) return;
+    observation.model = served.model;
+    observation.provider = served.provider;
+  } catch (err) {
+    console.warn(
+      { err: err instanceof Error ? err.name : 'unknown' },
+      'activity lane: served route unread',
+    );
+  }
+}
+
+/** Starts the 15s mark. The returned function cancels it. Does not abort the search. */
+function armSearchWall(onFire: () => void): () => void {
+  const timer = setTimeout(onFire, SEARCH_WALL_MS);
+  const handle = timer as { unref?: () => void };
+  handle.unref?.();
+  return () => {
+    clearTimeout(timer);
+  };
+}
+
 function logActivityFailure(err: unknown, attempt: number): void {
   const reason: ActivityFailure | 'unknown' =
     err instanceof ActivityUnresolvable ? err.reason : 'unknown';
@@ -968,60 +1034,84 @@ function logActivityFailure(err: unknown, attempt: number): void {
 export function createActivityFinder(client: () => AgentClient): ActivityFinder {
   return {
     async find(query, options) {
-      const requested = options?.maxSearches ?? MAX_SEARCHES;
-      const budgetMs = options?.budgetMs;
-      const maxSearches = inlineSearchUses(budgetMs, requested);
-      const maxFetches = inlineFetchUses(budgetMs);
-      const allowReadPass = budgetMs === undefined || budgetMs >= INLINE_SEARCH_MS * 2;
-      const budgetSignal = budgetMs === undefined ? undefined : AbortSignal.timeout(budgetMs);
-      const signal = combineSignals(options?.signal, budgetSignal);
-      for (let attempt = 1; attempt <= 2; attempt += 1) {
-        try {
-          return {
-            found: true,
-            picks: await runActivityOnce(client, query, {
-              maxSearches,
-              maxFetches,
-              allowReadPass,
-              reads: options?.reads === 'parallel' ? 'parallel' : 'serial',
-              signal,
-              budgetSignal,
-              turnSignal: options?.signal,
-            }),
-          };
-        } catch (err) {
-          if (err instanceof ActivityUnresolvable && err.reason === 'over_budget') {
-            console.error(
-              { reason: 'over_budget' },
-              'activity lane: search stopped so the turn can still answer',
+      const observation: ActivitySearchObservation = {
+        searchWallFired: false,
+        model: null,
+        provider: null,
+      };
+      try {
+        const requested = options?.maxSearches ?? MAX_SEARCHES;
+        const budgetMs = options?.budgetMs;
+        const maxSearches = inlineSearchUses(budgetMs, requested);
+        const maxFetches = inlineFetchUses(budgetMs);
+        const allowReadPass = budgetMs === undefined || budgetMs >= INLINE_SEARCH_MS * 2;
+        const budgetSignal = budgetMs === undefined ? undefined : AbortSignal.timeout(budgetMs);
+        const signal = combineSignals(options?.signal, budgetSignal);
+        for (let attempt = 1; attempt <= 2; attempt += 1) {
+          try {
+            return {
+              found: true,
+              picks: await runActivityOnce(
+                client,
+                query,
+                {
+                  maxSearches,
+                  maxFetches,
+                  allowReadPass,
+                  reads: options?.reads === 'parallel' ? 'parallel' : 'serial',
+                  signal,
+                  budgetSignal,
+                  turnSignal: options?.signal,
+                },
+                observation,
+              ),
+            };
+          } catch (err) {
+            if (err instanceof ActivityUnresolvable && err.reason === 'over_budget') {
+              console.error(
+                { reason: 'over_budget' },
+                'activity lane: search stopped so the turn can still answer',
+              );
+              return { found: false, reason: 'over_budget' };
+            }
+            if (
+              options?.signal?.aborted ||
+              (err instanceof Error &&
+                (err.name === 'AbortError' || err.name === 'APIUserAbortError'))
+            ) {
+              return { found: false, reason: 'ground_failed' };
+            }
+            logActivityFailure(err, attempt);
+            if (err instanceof ActivityUnresolvable && err.reason === 'no_picks') {
+              return {
+                found: false,
+                reason: 'no_picks',
+                ...(err.searched ? { searched: err.searched } : {}),
+              };
+            }
+            if (attempt === 2) {
+              return {
+                found: false,
+                reason: err instanceof ActivityUnresolvable ? err.reason : 'ground_failed',
+              };
+            }
+          }
+        }
+        /* c8 ignore next -- the loop always returns; this satisfies the type checker. */
+        return { found: false, reason: 'ground_failed' };
+      } finally {
+        const observe = options?.observe;
+        if (observe) {
+          try {
+            observe(observation);
+          } catch (err) {
+            console.warn(
+              { err: err instanceof Error ? err.name : 'unknown' },
+              'activity lane: search observation failed',
             );
-            return { found: false, reason: 'over_budget' };
-          }
-          if (
-            options?.signal?.aborted ||
-            (err instanceof Error &&
-              (err.name === 'AbortError' || err.name === 'APIUserAbortError'))
-          ) {
-            return { found: false, reason: 'ground_failed' };
-          }
-          logActivityFailure(err, attempt);
-          if (err instanceof ActivityUnresolvable && err.reason === 'no_picks') {
-            return {
-              found: false,
-              reason: 'no_picks',
-              ...(err.searched ? { searched: err.searched } : {}),
-            };
-          }
-          if (attempt === 2) {
-            return {
-              found: false,
-              reason: err instanceof ActivityUnresolvable ? err.reason : 'ground_failed',
-            };
           }
         }
       }
-      /* c8 ignore next -- the loop always returns; this satisfies the type checker. */
-      return { found: false, reason: 'ground_failed' };
     },
   };
 }

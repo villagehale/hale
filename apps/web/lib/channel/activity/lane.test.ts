@@ -4,7 +4,9 @@ import { loadCronSkill } from '~/lib/cron/skill';
 import { isStage } from '~/lib/testing/structured-reply';
 import type { ActivityQuery } from './deidentify';
 import {
+  type ActivitySearchObservation,
   MAX_SEARCHES,
+  SEARCH_WALL_MS,
   composeUserMessage,
   createActivityFinder,
   groundUserMessage,
@@ -971,6 +973,88 @@ describe('parallel search reads', () => {
       expect(timing.parallelMs).toBeLessThan(140);
     } finally {
       info.mockRestore();
+    }
+  });
+
+  it('reports the served model and leaves the 15s wall unset when the legs finish', async () => {
+    const seen: ActivitySearchObservation[] = [];
+    const found = await createActivityFinder(
+      makeClient({
+        ground: () => groundResult(1),
+        compose: composeResult({ picks: [WHOLE_PICK] }),
+      }),
+    ).find(QUERY, {
+      reads: 'parallel',
+      observe: (observation) => {
+        seen.push({ ...observation });
+      },
+    });
+    expect(found.found).toBe(true);
+    expect(seen).toEqual([
+      { searchWallFired: false, model: 'claude-sonnet-5-5', provider: 'anthropic' },
+    ]);
+  });
+
+  it('marks the 15s search wall and still returns the picks', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const seen: ActivitySearchObservation[] = [];
+    let started = 0;
+    try {
+      const pending = createActivityFinder(
+        makeClient({
+          ground: () =>
+            new Promise((resolve) => {
+              started += 1;
+              setTimeout(() => resolve(groundResult(1)), SEARCH_WALL_MS + 5_000);
+            }),
+          compose: composeResult({ picks: [WHOLE_PICK] }),
+        }),
+      ).find(QUERY, {
+        reads: 'parallel',
+        observe: (observation) => {
+          seen.push({ ...observation });
+        },
+      });
+      let settled = false;
+      const done = pending.then((value) => {
+        settled = true;
+        return value;
+      });
+      for (let i = 0; i < 50 && started < 3; i += 1) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      expect(started).toBe(3);
+      await vi.advanceTimersByTimeAsync(SEARCH_WALL_MS);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(5_000);
+      const found = await done;
+      expect(found.found).toBe(true);
+      expect(seen).toEqual([
+        { searchWallFired: true, model: 'claude-sonnet-5-5', provider: 'anthropic' },
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not fail the find when the observation throws', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const found = await createActivityFinder(
+        makeClient({
+          ground: () => groundResult(1),
+          compose: composeResult({ picks: [WHOLE_PICK] }),
+        }),
+      ).find(QUERY, {
+        reads: 'parallel',
+        observe: () => {
+          throw new Error('sink down');
+        },
+      });
+      expect(found.found).toBe(true);
+      expect(warn).toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
     }
   });
 });
