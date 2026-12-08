@@ -143,32 +143,22 @@ export function readDidNotFinish(reading: LiveRegistrationReading): boolean {
   );
 }
 
-/** The register pages this season is already watched on, and only while they sit on
- * the city's corroborated official site. A search that named news sites and nothing
- * on that site used to store `no_official_page` without opening the page. */
-export function watchedOfficialPages(
-  place: Pick<CityPlace, 'city'>,
-  cycleLabel: string,
-  site: Extract<OfficialSite, { status: 'found' }>,
-): string[] {
-  if (!site.referenced) return [];
-  return watchedRegistrationPages(municipalitySlug(place.city), cycleLabel).filter((url) =>
-    onOfficialSite(url, site),
-  );
+/** The register pages this season is already watched on. The list is the repo's
+ * discovery targets, not Wikidata's reference flag: an unreferenced toronto.ca
+ * still prints the date, and skipping it stored `no_official_page` on Dec 7. */
+export function watchedCityPages(place: Pick<CityPlace, 'city'>, cycleLabel: string): string[] {
+  return watchedRegistrationPages(municipalitySlug(place.city), cycleLabel);
 }
 
 /** Re-read the pages the discovery list already watches. Null when this city has
- * none on its official site. A read that did not finish is a retry, not "no page". */
+ * none. A read that did not finish is a retry, not "no page". */
 export async function readWatchedCityPages(
-  deps: Pick<CityLookupDeps, 'read' | 'officialSite'>,
+  deps: Pick<CityLookupDeps, 'read'>,
   place: CityPlace,
   cycleLabel: string,
   now: Date,
 ): Promise<CityLookup | null> {
-  const site = await deps.officialSite(place, now);
-  if (site.status === 'retry') return { status: 'retry', reason: `official_site:${site.reason}` };
-  if (site.status !== 'found') return null;
-  const urls = watchedOfficialPages(place, cycleLabel, site);
+  const urls = watchedCityPages(place, cycleLabel);
   if (urls.length === 0) return null;
 
   const tried: Array<{ url: string; outcome: string }> = [];
@@ -291,7 +281,7 @@ export async function lookupCityRegistration(
     municipality: string | null,
   ): Promise<Extract<CityLookup, { status: 'verified' }> | null> => {
     if (tried.some((row) => row.outcome !== 'not_official_site')) return null;
-    const urls = watchedOfficialPages(place, cycleLabel, site).filter(
+    const urls = watchedCityPages(place, cycleLabel).filter(
       (url) => !tried.some((row) => row.url === url),
     );
     if (urls.length === 0) return null;

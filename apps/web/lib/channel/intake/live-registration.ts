@@ -318,6 +318,14 @@ export async function readIntakeLiveRegistration(
   // watched for this city are read again, and a date they print is appended.
   if (fresh && stored?.status === 'not_found' && port.readWatchedPages) {
     const again = await port.readWatchedPages(place, cycle, input.now);
+    console.info(
+      {
+        outcome: 'registration_watched_reread',
+        status: again?.status ?? 'none',
+        reason: again && 'reason' in again ? again.reason : null,
+      },
+      'intake registration: re-read the watched page',
+    );
     if (again?.status === 'verified') {
       await recordCityReading(port.database, place, cycle, again, input.now);
       stored = await latestCityReading(port.database, place, cycle);

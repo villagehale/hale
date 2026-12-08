@@ -3,7 +3,12 @@ import { watchedRegistrationPages } from '../discovery-targets';
 import type { LiveRegistrationReading } from '../live-reading';
 import type { RegistrationReader, RegistrationTarget } from '../read';
 import type { SiteSearch, SiteSearchAnswer } from '../site-search';
-import { type CityLookupDeps, lookupCityRegistration, readCycleLabel } from './lookup';
+import {
+  type CityLookupDeps,
+  lookupCityRegistration,
+  readCycleLabel,
+  readWatchedCityPages,
+} from './lookup';
 import type { OfficialSite } from './official-site';
 import type { OwnCity } from './place';
 import type { PageSearch } from './search';
@@ -207,6 +212,45 @@ describe('lookupCityRegistration', () => {
       NOW,
     );
     expect(busy).toEqual({ status: 'retry', reason: 'reader_busy' });
+  });
+
+  it('reads the watched register page when the site is unreferenced and the search names nothing', async () => {
+    const asked: RegistrationTarget[] = [];
+    const [register] = watchedRegistrationPages('toronto', 'Winter 2027');
+    if (!register) throw new Error('toronto winter watch');
+    const unreferenced: OfficialSite = { ...TORONTO_SITE, referenced: false };
+    const found = await lookupCityRegistration(
+      deps(
+        { outcome: 'none', reason: 'not_this_place' },
+        { [register]: verified(register, ['unclassified_open']) },
+        asked,
+        unreferenced,
+      ),
+      NORTH_YORK,
+      'Winter 2027',
+      NOW,
+    );
+    expect(found).toMatchObject({ status: 'verified', sourceUrl: register });
+    expect(asked.map((target) => target.sourceUrl)).toEqual([register]);
+  });
+
+  it('re-reads the watched register page without asking Wikidata whether the site is referenced', async () => {
+    const asked: RegistrationTarget[] = [];
+    const [register] = watchedRegistrationPages('toronto', 'Winter 2027');
+    if (!register) throw new Error('toronto winter watch');
+    const found = await readWatchedCityPages(
+      deps(
+        { outcome: 'none', reason: 'not_this_place' },
+        { [register]: verified(register, ['unclassified_open']) },
+        asked,
+        { ...TORONTO_SITE, referenced: false },
+      ),
+      NORTH_YORK,
+      'Winter 2027',
+      NOW,
+    );
+    expect(found).toMatchObject({ status: 'verified', sourceUrl: register });
+    expect(asked.map((target) => target.sourceUrl)).toEqual([register]);
   });
 
   it('reads the watched register page when the search names no official page', async () => {
