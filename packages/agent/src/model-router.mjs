@@ -1,11 +1,13 @@
 // One config-driven route per task class. Defaults are today's path: direct
-// Anthropic, and the model id the call site already chose. A Gemini or Bedrock
-// primary also fails over to the other of those two on a timeout, a 5xx, a 400,
-// or a credit/quota error, even when MODEL_FALLBACK_<CLASS> is unset. Parent
-// reply is the exception: its Gemini peer is Gateway Claude
-// (anthropic/claude-sonnet-5.5), not Bedrock. A configured fallback to a
-// different provider is honored. A same-provider fallback is not the other
-// provider, so the peer is used instead.
+// Anthropic, and the model id the call site already chose. A Gemini primary
+// fails over to Gateway Claude on a timeout, a 5xx, a 400, or a credit/quota
+// error, even when MODEL_FALLBACK_<CLASS> is unset. Parent reply's peer is
+// anthropic/claude-sonnet-5.5. Every other Gemini lane uses the caller's Claude
+// tier on the Gateway: Sonnet, Haiku, or Opus. An unknown caller stands in
+// Haiku. Bedrock is not that peer. The Hale account is not granted Claude 5.5
+// there (403). A Bedrock primary still fails over to Gemini. A configured
+// fallback to a different provider is honored. A same-provider fallback is not
+// the other provider, so the peer is used instead.
 //
 // MODEL_HEDGE_ENABLED must be the exact string `true` (a trailing space or
 // newline leaves it off) and MODEL_HEDGE_MS_PARENT_REPLY must be a positive
@@ -44,7 +46,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Anthropic from '@anthropic-ai/sdk';
-import { BEDROCK_MODELS, LlmProviderError, createClaudeClient } from './claude-provider.mjs';
+import { LlmProviderError, createClaudeClient } from './claude-provider.mjs';
 import { createGeminiGraderClient, geminiModelId } from './gemini-grader.mjs';
 import { DEFAULT_GEMINI_RUNTIME_MODEL, createGeminiClient } from './gemini-provider.mjs';
 
@@ -67,6 +69,13 @@ const GATEWAY_MESSAGES_BASE_URL = 'https://ai-gateway.vercel.sh';
 
 /** Parent-reply failover and hedge target. Gateway Claude, not a Bedrock stand-in. */
 export const GATEWAY_PARENT_REPLY_MODEL = 'anthropic/claude-sonnet-5.5';
+
+/** Hale Claude id → the Gateway model of the same tier. */
+const GATEWAY_CLAUDE_BY_HALE_ID = Object.freeze({
+  'claude-haiku-5-5': 'anthropic/claude-haiku-5.5',
+  'claude-sonnet-5-5': GATEWAY_PARENT_REPLY_MODEL,
+  'claude-opus-5-5': 'anthropic/claude-opus-5.5',
+});
 
 const SERVER_TOOL_PREFIXES = ['web_search_', 'web_fetch_', 'code_execution_', 'tool_search_'];
 
@@ -504,26 +513,32 @@ function fallbackUnavailable(err) {
   return status === 401 || status === 403;
 }
 
-function bedrockCallerModel(callerModel) {
-  if (typeof callerModel === 'string' && Object.hasOwn(BEDROCK_MODELS, callerModel)) {
-    return callerModel;
+/**
+ * Gateway Claude for a Gemini lane. Parent reply stays on Sonnet for every
+ * caller. Every other lane keeps the caller's tier. An id this table does not
+ * know stands in Haiku, which is the tier the old Bedrock peer used.
+ */
+function gatewayClaudePeer(callerModel, taskClass) {
+  if (taskClass === 'parent_reply') {
+    return { provider: 'gateway', model: GATEWAY_PARENT_REPLY_MODEL };
   }
-  return 'claude-haiku-5-5';
+  const known =
+    typeof callerModel === 'string' && Object.hasOwn(GATEWAY_CLAUDE_BY_HALE_ID, callerModel);
+  return {
+    provider: 'gateway',
+    model: known
+      ? GATEWAY_CLAUDE_BY_HALE_ID[callerModel]
+      : GATEWAY_CLAUDE_BY_HALE_ID['claude-haiku-5-5'],
+  };
 }
 
 /**
- * The other provider. Parent reply's Gemini peer is Gateway Claude. Every other
- * Gemini lane still peers with Bedrock, using the caller's Claude lane id when
- * Bedrock has that profile. The Gemini model is never a Claude id.
+ * The other provider. A Gemini lane's peer is Gateway Claude. A Bedrock primary
+ * still peers with Gemini. The Gemini model is never a Claude id.
  */
 export function crossProviderPeer(route, callerModel, taskClass) {
   if (!route) return null;
-  if (route.provider === 'gemini') {
-    if (taskClass === 'parent_reply') {
-      return { provider: 'gateway', model: GATEWAY_PARENT_REPLY_MODEL };
-    }
-    return { provider: 'bedrock', model: bedrockCallerModel(callerModel) };
-  }
+  if (route.provider === 'gemini') return gatewayClaudePeer(callerModel, taskClass);
   if (route.provider === 'bedrock') {
     const model =
       typeof route.model === 'string' && route.model.startsWith('gemini-')
