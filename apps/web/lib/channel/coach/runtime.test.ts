@@ -20,6 +20,7 @@ import {
   ChannelTurnFailed,
   draftsFromFailure,
 } from '~/lib/channel/router/coach-runtime';
+import { runTurn } from '~/lib/channel/router/deadline';
 import { smsSegments } from '~/lib/channel/sms-segments';
 import { watchForOpeningTool } from '~/lib/channel/spots/tool';
 import type { TranscriptMessage } from '~/lib/coach/conversation';
@@ -148,6 +149,19 @@ describe('channelCoachRuntime', () => {
     const { reply } = await channelCoachRuntime(ports()).respond(turn(), []);
 
     expect(reply).toBe('Move swim to Tue 4:30? YES to confirm.');
+  });
+
+  it('passes the turn signal into the find-turn read', async () => {
+    const signal = AbortSignal.timeout(90_000);
+    let seen: AbortSignal | undefined;
+    const p = ports({
+      readFindTurn: async (input) => {
+        seen = input.signal;
+        return { findTurn: false, reason: 'not_find' };
+      },
+    });
+    await runTurn(signal, () => channelCoachRuntime(p).respond(turn('hello'), []));
+    expect(seen).toBe(signal);
   });
 
   /** E7: Preview's owed-corrections read hit the 8s pool timeout on every turn. */

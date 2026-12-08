@@ -5,8 +5,12 @@
 // configured fallback to a different provider is honored. A same-provider
 // fallback is not the other provider, so the peer is used instead.
 // messages.stream() returns its stream object on the same turn. The fallback
-// runs only when the primary errors before the first event. An error after
-// that event stays on this turn, so a parent is not sent two replies.
+// runs only when the primary errors before the first content event: a text
+// delta, or a tool_use start or input delta. message_start arrives with the
+// headers, so it is held, with the other preamble, until that content, and
+// dropped if this stream fails first. A parent then never sees the primary's
+// events ahead of the fallback. An error after content stays on this turn,
+// so a parent is not sent two replies.
 //
 // MODEL_CIRCUIT_FAILURES consecutive primary failures or timeouts (default 3)
 // send that provider and class straight to the fallback for
@@ -525,10 +529,29 @@ function pull(iterator) {
 }
 
 /**
+ * A text delta or a tool_use start/delta is parent-visible content. message_start
+ * and a text block's open are not: Gemini emits message_start as soon as headers
+ * arrive, before any token.
+ */
+function isContentEvent(event) {
+  if (!event || typeof event !== 'object') return false;
+  if (event.type === 'content_block_start' && event.content_block?.type === 'tool_use') {
+    return true;
+  }
+  if (event.type !== 'content_block_delta') return false;
+  const kind = event.delta?.type;
+  return kind === 'text_delta' || kind === 'input_json_delta';
+}
+
+/**
  * Reads one stream. finalMessage is caught before the first await so a primary
  * 403 cannot become an unhandled rejection. Failover looks at the iterator:
  * finalMessage can reject before the first yield on a fake, and that rejection
  * must not hide an event that already left the model.
+ *
+ * Preamble is held until the first content event. A failure before that drops
+ * the held events, so the parent-facing stream stays empty and the fallback
+ * can start clean.
  */
 async function readStream(stream, onEvent) {
   armStream(stream);
@@ -541,6 +564,11 @@ async function readStream(stream, onEvent) {
   }
   const iterator = stream[Symbol.asyncIterator]();
   let saw = false;
+  const held = [];
+  const release = () => {
+    for (const event of held) onEvent(event);
+    held.length = 0;
+  };
   let pending = pull(iterator);
   while (true) {
     const step = await pending;
@@ -548,10 +576,20 @@ async function readStream(stream, onEvent) {
     if (step.result.done) {
       const outcome = await guarded;
       if (!outcome.ok) return { saw, error: outcome.error, message: null };
+      if (!saw) release();
       return { saw, error: null, message: outcome.message };
     }
-    saw = true;
-    onEvent(step.result.value);
+    const event = step.result.value;
+    if (!saw && !isContentEvent(event)) {
+      held.push(event);
+      pending = pull(iterator);
+      continue;
+    }
+    if (!saw) {
+      saw = true;
+      release();
+    }
+    onEvent(event);
     pending = pull(iterator);
   }
 }
@@ -814,7 +852,7 @@ export function withProviderFailover(primary, options) {
     }
     const outcome = await readStream(stream, (event) => facade.push(event));
     if (outcome.error) {
-      // An event already left this stream. Do not swap in the primary error:
+      // Content already left this stream. Do not swap in the primary error:
       // the caller has seen the fallback's bytes.
       if (!outcome.saw && fallbackUnavailable(outcome.error)) {
         refuseFallback(outcome.error, params, cause);
@@ -897,6 +935,7 @@ function buildProvider(route, options, env, taskClass) {
         env,
         model: route.model ?? DEFAULT_GEMINI_RUNTIME_MODEL,
         timeout: options.timeout,
+        streamIdleTimeout: options.streamIdleTimeout,
         maxRetries: options.maxRetries,
         fetch: options.fetch,
       });
@@ -919,6 +958,7 @@ function buildProvider(route, options, env, taskClass) {
       apiKey,
       baseURL: GATEWAY_MESSAGES_BASE_URL,
       timeout: options.timeout,
+      streamIdleTimeout: options.streamIdleTimeout,
       maxRetries: options.maxRetries,
       fetch: options.fetch,
       scope: options.scope,
@@ -929,6 +969,7 @@ function buildProvider(route, options, env, taskClass) {
     return createClaudeClient({
       apiKey: options.apiKey,
       timeout: options.timeout,
+      streamIdleTimeout: options.streamIdleTimeout,
       maxRetries: options.maxRetries,
       fetch: options.fetch,
       scope: options.scope,
@@ -938,6 +979,7 @@ function buildProvider(route, options, env, taskClass) {
   return createClaudeClient({
     apiKey: options.apiKey,
     timeout: options.timeout,
+    streamIdleTimeout: options.streamIdleTimeout,
     maxRetries: options.maxRetries,
     fetch: options.fetch,
     scope: options.scope,
