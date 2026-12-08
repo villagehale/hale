@@ -1,6 +1,7 @@
-import { type AgentClient, createRoutedClient } from '@hale/agent';
+import type { AgentClient } from '@hale/agent';
 import type { TurnOfferLedger } from '~/lib/channel/coach/tools';
 import { TURN_FAST_REPLY_ATTEMPT_MS } from '~/lib/channel/config';
+import { budgetedAnthropic } from '~/lib/pipeline/client';
 
 /** Gemini Flash. The same id the Gemini client defaults to. */
 export const FAST_REPLY_MODEL = 'gemini-3.8-flash';
@@ -49,22 +50,25 @@ export function fastReplyRouteEnv(
 /**
  * Gemini Flash, failing over to Bedrock Haiku through the model router.
  *
- * The attempt timeout is what makes the failover happen: a turn abort is not a
- * failover error, and the Gemini client's own default would spend the rest of the
- * 90s on the first provider. Each attempt is short enough that both fit in the
- * fast-reply budget. `maxRetries` 1 is the other provider, not a second wait on
- * the first (the router zeroes the primary's retries when a fallback exists).
+ * The client is `budgetedAnthropic` (audit P1-7): the attempt timeout is a budget
+ * the door requires, not an SDK default. That timeout is what makes the failover
+ * happen: a turn abort is not a failover error, and the Gemini client's own default
+ * would spend the rest of the 90s on the first provider. Each attempt is short
+ * enough that both fit in the fast-reply budget. `maxRetries` 1 is the other
+ * provider, not a second wait on the first (the router zeroes the primary's
+ * retries when a fallback exists).
  */
 export function createFastReplyClient(options?: {
   fetch?: typeof fetch;
   env?: Record<string, string | undefined>;
   timeout?: number;
 }): AgentClient {
-  return createRoutedClient({
-    taskClass: 'parent_reply',
-    timeout: options?.timeout ?? TURN_FAST_REPLY_ATTEMPT_MS,
-    maxRetries: 1,
-    ...(options?.fetch ? { fetch: options.fetch } : {}),
-    env: fastReplyRouteEnv(options?.env),
-  });
+  return budgetedAnthropic(
+    {
+      timeout: options?.timeout ?? TURN_FAST_REPLY_ATTEMPT_MS,
+      maxRetries: 1,
+      ...(options?.fetch ? { fetch: options.fetch } : {}),
+    },
+    { stage: 'coach', env: fastReplyRouteEnv(options?.env) },
+  );
 }
