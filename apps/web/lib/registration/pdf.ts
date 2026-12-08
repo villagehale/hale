@@ -162,15 +162,15 @@ export async function registrationPdfText(
           settle(() => refused(message.reason, message.limit));
         }
       });
-      // A thrown reader emits 'error' and 'exit'. 'exit' can arrive first; logging
-      // it immediately records a crash with no class, and the error that names the
-      // class then comes too late. Wait one turn so that error is the one logged.
+      // reader_loaded and the thrown error travel on different ports, so 'error'
+      // can arrive first. Classifying there records reader_missing for a reader
+      // that has already loaded. 'exit' follows both; wait one turn so an error
+      // that lost the race with 'exit' still names the class.
       let crashError: unknown;
       let sawCrashError = false;
       reader.on('error', (error) => {
         sawCrashError = true;
         crashError = error;
-        settle(() => readerFault(readerLoaded ? 'reader_crashed' : 'reader_missing', error));
       });
       reader.on('exit', () => {
         setTimeout(() => {
