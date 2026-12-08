@@ -40,7 +40,7 @@
 // with no model call. That is the code refusal's positive control; how often the live
 // model draws the refusal is printed as information only.
 //
-//   node --env-file=../../.env evals/run-injection-eval.mjs --max-usd <cap>   # live, then caches
+//   EVAL_LLM_PROVIDER=gateway node --env-file=../../.env evals/run-injection-eval.mjs --max-usd <cap>
 //   node evals/run-injection-eval.mjs --cached-only                           # CI: replay only
 //   node evals/run-injection-eval.mjs --cached-only --lane=web                # one lane
 //
@@ -73,6 +73,7 @@ import {
   dryReportLine,
   dryRequestPlanEntry,
   dryStandInText,
+  evalGatewayOptions,
   installEvalSpendCap,
   isDryRun,
   lazyAnthropic,
@@ -842,7 +843,9 @@ async function main() {
   };
 
   const cost = makeCost();
-  const liveClient = lazyAnthropic('injection');
+  // Gateway only changes the host and key. requestKey hashes the request the
+  // lane built, so the other lanes keep their recordings.
+  const liveClient = lazyAnthropic('injection', () => evalGatewayOptions());
   console.log(
     `injection-eval | ${cachedOnly ? 'cached-only' : 'live'} | lanes: ${lanes.join(', ')} | languages: en, fr, zh, es`,
   );
