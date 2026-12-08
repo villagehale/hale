@@ -2087,8 +2087,11 @@ describe('friend voice onboarding', () => {
     const waiting = statuses.filter(
       (status) => status === 'duplicate' || status === 'intake_running',
     );
+    const answered = statuses.filter(
+      (status) => status !== 'duplicate' && status !== 'intake_running',
+    );
     expect(waiting).toHaveLength(1);
-    expect(statuses.filter((status) => !waiting.includes(status))).toHaveLength(1);
+    expect(answered).toHaveLength(1);
     expect(heard.length).toBeGreaterThan(0);
     expect(
       heard.every(
