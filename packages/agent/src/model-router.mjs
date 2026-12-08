@@ -655,6 +655,50 @@ function createMessageFacade() {
   return facade;
 }
 
+const GEMINI_SIGNATURE = '_gemini_signature';
+
+// Gemini stamps thought signatures onto text and tool_use. Bedrock and Anthropic
+// reject that extra field. A Gemini fallback still needs it, and the caller's
+// messages stay as they were.
+function withoutGeminiSignature(value) {
+  if (Array.isArray(value)) {
+    let changed = false;
+    const next = value.map((item) => {
+      const stripped = withoutGeminiSignature(item);
+      if (stripped !== item) changed = true;
+      return stripped;
+    });
+    return changed ? next : value;
+  }
+  if (!value || typeof value !== 'object') return value;
+
+  const signed = Object.hasOwn(value, GEMINI_SIGNATURE);
+  let content = value.content;
+  let contentChanged = false;
+  if (Array.isArray(content)) {
+    const stripped = withoutGeminiSignature(content);
+    if (stripped !== content) {
+      content = stripped;
+      contentChanged = true;
+    }
+  }
+  if (!signed && !contentChanged) return value;
+
+  const copy = {};
+  for (const key of Object.keys(value)) {
+    if (key === GEMINI_SIGNATURE) continue;
+    copy[key] = key === 'content' && contentChanged ? content : value[key];
+  }
+  return copy;
+}
+
+function paramsForFallback(params, provider) {
+  if (provider === 'gemini' || !params || typeof params !== 'object') return params;
+  const messages = withoutGeminiSignature(params.messages);
+  if (messages === params.messages) return params;
+  return { ...params, messages };
+}
+
 export function withProviderFailover(primary, options) {
   if (!options?.fallback) return primary;
   let fallbackClient;
@@ -690,7 +734,7 @@ export function withProviderFailover(primary, options) {
     });
   };
   const fallbackParams = (params) => ({
-    ...params,
+    ...paramsForFallback(params, options.fallback.provider),
     model: options.fallback.model ?? options.primaryModel ?? params?.model,
   });
   const primaryModelOf = (params) => options.primaryModel ?? params?.model ?? null;
