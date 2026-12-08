@@ -73,6 +73,27 @@ describe('earlyBubbleStream', () => {
     await expect(early.settle()).resolves.toBe('Swim is Tue.');
   });
 
+  it('offers a finished one-paragraph answer when the step ends, and not twice', async () => {
+    const send = vi.fn(async () => true);
+    const early = earlyBubbleStream({ send, candidate: (p) => p, blocked: () => false });
+    early.hooks.onText('Swim is Tue 6pm.');
+    expect(send).not.toHaveBeenCalled();
+    early.hooks.onAnswer('Swim is Tue 6pm.');
+    early.hooks.onAnswer('Swim is Tue 6pm.');
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith('Swim is Tue 6pm.');
+    await expect(early.settle()).resolves.toBe('Swim is Tue 6pm.');
+  });
+
+  it('a blank line already sent it, so the end of the step does not send it again', async () => {
+    const send = vi.fn(async () => true);
+    const early = earlyBubbleStream({ send, candidate: (p) => p, blocked: () => false });
+    early.hooks.onText('A.\n\nB');
+    early.hooks.onAnswer('A.\n\nB');
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith('A.');
+  });
+
   it('a refused or failed send is not a sent bubble', async () => {
     const refused = earlyBubbleStream({
       send: async () => false,

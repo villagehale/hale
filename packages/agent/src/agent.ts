@@ -87,12 +87,18 @@ export interface RunAgentArgs {
   /**
    * VIL-952 · the first bubble early. Set, every step STREAMS and `onText` hears that
    * step's text so far, so a caller can send a finished first paragraph before the step
-   * ends. `onReset` fires whenever the streamed text stops being the answer: the step
+   * ends. `onAnswer` hears the text when the step's text IS the answer (no tool call,
+   * or a registers-only tool), including a one-paragraph reply that never wrote a blank
+   * line. `onReset` fires whenever the streamed text stops being the answer: the step
    * turned out to call tools, it is re-asked (garbled or cut), or a cut re-ask speaks
    * instead. Everything else is `runAgent` as it is: the same requests (a stream body is
    * the create body), the same re-asks, the same result. Omitted, nothing streams.
    */
-  answerStream?: { onText: (textSoFar: string) => void; onReset: () => void };
+  answerStream?: {
+    onText: (textSoFar: string) => void;
+    onReset: () => void;
+    onAnswer?: (text: string) => void;
+  };
   /**
    * Ship `strict: true` with every tool whose schema compiles to a grammar. Default TRUE
    * — the saving it buys (#415) is real and every caller but one wants it.
@@ -855,6 +861,7 @@ export async function runAgent(args: RunAgentArgs): Promise<RunAgentResult> {
         // — including a hallucinated tool call — is ignored: tools were not offered,
         // so nothing here is dispatched. The parent gets the text, or nothing.
         if (recovered !== null && !isTruncatedBeforeSpeaking(response, toolByName)) {
+          args.answerStream?.onAnswer?.(recovered);
           return {
             answer: recovered,
             steps,
@@ -880,8 +887,10 @@ export async function runAgent(args: RunAgentArgs): Promise<RunAgentResult> {
     );
 
     if (toolUses.length === 0) {
+      const answer = textFrom(response.content);
+      if (answer !== null) args.answerStream?.onAnswer?.(answer);
       return {
-        answer: textFrom(response.content),
+        answer,
         steps,
         hitMaxSteps: false,
         truncatedRetries,
@@ -908,6 +917,7 @@ export async function runAgent(args: RunAgentArgs): Promise<RunAgentResult> {
     // model owes another turn — a run that stopped there would send an answer composed
     // around a promise that was never registered.
     if (said !== null && allOk && toolUses.every((b) => toolByName.get(b.name)?.registersOnly)) {
+      args.answerStream?.onAnswer?.(said);
       return {
         answer: said,
         steps,

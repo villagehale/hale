@@ -1584,6 +1584,7 @@ describe('channelCoachRuntime · several bubbles on a 1:1 iMessage turn', () => 
         args.answerStream?.onText(soFar);
         await Promise.resolve();
       }
+      args.answerStream?.onAnswer?.(text);
       return answering(text)(args);
     };
   }
@@ -1605,6 +1606,7 @@ describe('channelCoachRuntime · several bubbles on a 1:1 iMessage turn', () => 
         soFar += piece;
         args.answerStream?.onText(soFar);
       }
+      args.answerStream?.onAnswer?.(TWO_THOUGHTS);
       return answering(TWO_THOUGHTS)(args);
     };
     const result = await channelCoachRuntime(ports({ runAgent })).respond(
@@ -1623,7 +1625,7 @@ describe('channelCoachRuntime · several bubbles on a 1:1 iMessage turn', () => 
     expect(result.reply).toBe('Swim is Saturday at 10.\nWant me to add it to your calendar?');
   });
 
-  it('early: a refused offer hands back no early bubble, and a one-paragraph answer offers none', async () => {
+  it('early: a refused offer hands back no early bubble, and a one-paragraph answer is offered when the step ends', async () => {
     const refused = await channelCoachRuntime(
       ports({ runAgent: streaming(TWO_THOUGHTS, [TWO_THOUGHTS]) }),
     ).respond({ ...turn(), replyBubbles: true, earlyBubble: async () => false }, []);
@@ -1642,8 +1644,8 @@ describe('channelCoachRuntime · several bubbles on a 1:1 iMessage turn', () => 
       },
       [],
     );
-    expect(offered).toEqual([]);
-    expect(one.earlyBubble).toBeUndefined();
+    expect(offered).toEqual(['Swim is Saturday at 10.']);
+    expect(one.earlyBubble).toBe('Swim is Saturday at 10.');
   });
 
   it('early: never on a group turn or a turn the router did not arm', async () => {

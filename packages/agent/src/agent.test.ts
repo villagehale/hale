@@ -2236,6 +2236,35 @@ describe('runAgent answerStream (VIL-952 first bubble early)', () => {
     expect(calls).toBe(1);
   });
 
+  it('hands a finished one-paragraph step to onAnswer', async () => {
+    const client = fakeStreamingClient([
+      {
+        chunks: ['Swim is Tue 6pm.'],
+        final: textMessage('Swim is Tue 6pm.', usage(10, 4)),
+      },
+    ]);
+    const { deps } = guardDeps();
+    let answer = '';
+    const result = await runAgent({
+      skill,
+      context: { question: 'swim?' },
+      tools: [profileTool],
+      client,
+      maxSteps: 2,
+      toolContext: { familyId: 'fam-1', actor: 'agent-run-1' },
+      guardDeps: deps,
+      answerStream: {
+        onText: () => {},
+        onReset: () => {},
+        onAnswer: (text) => {
+          answer = text;
+        },
+      },
+    });
+    expect(result.answer).toBe('Swim is Tue 6pm.');
+    expect(answer).toBe('Swim is Tue 6pm.');
+  });
+
   it('is plain create when answerStream is omitted', async () => {
     const client = fakeClient([textMessage('ok', usage(1, 1))]);
     const { deps } = guardDeps();

@@ -259,6 +259,38 @@ describe('createGeminiClient', () => {
     });
   });
 
+  it('a streamed answer thinks low, and the same call unstreamed keeps its level', async () => {
+    const sse =
+      'data: {"candidates":[{"content":{"parts":[{"text":"Hi"}]},"finishReason":"STOP"}]}\r\n\r\n';
+    const { calls, impl } = fakeFetch(
+      () => new Response(sse, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
+    );
+    const params = {
+      model: 'gemini-4-hydrogen',
+      max_tokens: 50,
+      thinking: { type: 'adaptive' as const },
+      output_config: { effort: 'high' as const },
+      messages: [{ role: 'user' as const, content: 'what is on saturday' }],
+    };
+    const client = createGeminiClient({ apiKey: 'k', fetch: impl });
+    const stream = client.messages.stream(params) as AsyncIterable<unknown> & {
+      finalMessage(): Promise<unknown>;
+    };
+    for await (const _event of stream) {
+      /* drain */
+    }
+    await stream.finalMessage();
+    expect(bodyOf(calls[0]).generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'low' });
+    const { calls: created, impl: createFetch } = fakeFetch(() =>
+      json({
+        candidates: [{ content: { parts: [{ text: 'Hi' }] }, finishReason: 'STOP' }],
+      }),
+    );
+    const plain = createGeminiClient({ apiKey: 'k', fetch: createFetch });
+    await plain.messages.create(params);
+    expect(bodyOf(created[0]).generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'medium' });
+  });
+
   it('streams text deltas and resolves finalMessage', async () => {
     const sse = [
       { candidates: [{ content: { parts: [{ text: 'Hel' }] } }] },

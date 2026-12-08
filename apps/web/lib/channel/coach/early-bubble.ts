@@ -7,7 +7,9 @@ import { COACH_BUBBLE_MAX, plainText, toSmsBubbles } from './reply';
  * A lit 1:1 iMessage answer is several bubbles, and the parent reads the first while the
  * model writes the rest. The coach streams its answer step (runAgent `answerStream`), and
  * the first paragraph it finishes is offered to the router once, as the bubble the full
- * answer would send first. The router's own claim checks decide whether it goes.
+ * answer would send first. A step that ends as one paragraph, with no blank line, is
+ * that bubble too: it is offered when the step ends, before the rest of the turn's
+ * checks. The router's own claim checks decide whether it goes.
  *
  * Only a bubble the post-processor would send unchanged as the answer's first one is
  * offered: no page address of its own, no mark copied from a read, under the Kat ceiling
@@ -58,7 +60,11 @@ export function earlyBubbleFrom(paragraph: string, shape: EarlyBubbleShape): str
 }
 
 export interface EarlyBubbleStream {
-  hooks: { onText: (textSoFar: string) => void; onReset: () => void };
+  hooks: {
+    onText: (textSoFar: string) => void;
+    onReset: () => void;
+    onAnswer: (text: string) => void;
+  };
   /** A bubble was handed to the router (sent or still sending). Nothing retries after it. */
   started: () => boolean;
   /** The bubble the router sent, once its send settled. Null when none went. */
@@ -81,23 +87,33 @@ export function earlyBubbleStream(args: {
   let stepTried = false;
   let sent: string | null = null;
   let pending: Promise<void> = Promise.resolve();
+  const offer = (paragraph: string) => {
+    if (handed || stepTried) return;
+    stepTried = true;
+    if (args.blocked()) return;
+    const bubble = args.candidate(paragraph);
+    if (bubble === null) return;
+    handed = true;
+    pending = args.send(bubble).then(
+      (ok) => {
+        if (ok) sent = bubble;
+      },
+      () => {},
+    );
+  };
   return {
     hooks: {
       onText(textSoFar) {
-        if (handed || stepTried) return;
         const paragraph = firstFinishedParagraph(textSoFar);
         if (paragraph === null) return;
-        stepTried = true;
-        if (args.blocked()) return;
-        const bubble = args.candidate(paragraph);
-        if (bubble === null) return;
-        handed = true;
-        pending = args.send(bubble).then(
-          (ok) => {
-            if (ok) sent = bubble;
-          },
-          () => {},
-        );
+        offer(paragraph);
+      },
+      // A one-paragraph answer never writes the blank line the stream waits on. When
+      // the step's text is the answer, that paragraph is bubble 1.
+      onAnswer(text) {
+        const paragraph = firstFinishedParagraph(text) ?? text;
+        if (paragraph.trim() === '') return;
+        offer(paragraph);
       },
       onReset() {
         if (handed) args.onDiverged?.();

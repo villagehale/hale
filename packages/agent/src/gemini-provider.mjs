@@ -310,6 +310,7 @@ export async function geminiRequestBody(params, options = {}) {
     // parent is waiting on these turns (Preview, Dec 6: effort medium on a screen read
     // took 30s+). max -> high, high -> medium, everything else -> low.
     const level =
+      options.answerThinking === 'low' ||
       params.thinking?.type === 'disabled' ||
       !params.thinking ||
       writesUpFind(params, options.writeStepTools ?? WRITE_STEP_TOOLS)
@@ -701,7 +702,13 @@ export function createGeminiClient(options = {}) {
     out.controller = controller;
     out.abort = () => controller.abort();
     (async () => {
-      const body = await geminiRequestBody({ ...params, model }, { fetch: fetchImpl });
+      // VIL-952: a streamed step is the parent-facing answer (runAgent answerStream).
+      // Medium thinking on hydrogen held the first sentence 12-20s. Write-up steps
+      // already think low; a streamed step does too, so bubble 1 is not behind that.
+      const body = await geminiRequestBody(
+        { ...params, model },
+        { fetch: fetchImpl, answerThinking: 'low' },
+      );
       const { response } = await post(model, 'streamGenerateContent?alt=sse', body, {
         ...requestOptions,
         signal: combineSignals(requestOptions.signal, controller.signal),

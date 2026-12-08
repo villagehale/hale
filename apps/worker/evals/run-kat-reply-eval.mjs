@@ -575,9 +575,12 @@ async function main() {
     const pre = preCoachMs(screenMs);
     const startedAt = Date.now();
     let firstBubbleMs = 0;
-    // VIL-952: COACH_EARLY_BUBBLE. The first bubble the coach finishes goes when it is
-    // offered (the router's claim gate on it is regex over one bubble, no model), so the
-    // first bubble's time is that moment; an answer that offers none is timed whole.
+    // VIL-952: COACH_EARLY_BUBBLE. The first bubble's time is the moment the coach
+    // offers it (a blank line, or the end of a one-paragraph answer). Production then
+    // runs the same claim read as the whole reply on that bubble and sends it if the
+    // read passes; a failed read falls back to the whole reply. This harness stubs the
+    // offer, so the time here is the offer, not the claim read. An answer that offers
+    // none is timed whole.
     let earlyAt = null;
     turn.earlyBubble = async () => {
       earlyAt ??= Date.now();

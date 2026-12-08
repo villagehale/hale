@@ -10353,6 +10353,7 @@ describe('several bubbles through the production ledger and database', () => {
       respond: (turn: ChannelTurn, rejected: readonly string[]) => Promise<ChannelTurnResult>;
     },
     lit = true,
+    extra: Partial<Parameters<typeof harness>[0]> = {},
   ) {
     vi.stubEnv('COACH_BUBBLES_ENABLED', 'true');
     if (lit) vi.stubEnv('COACH_EARLY_BUBBLE_ENABLED', 'true');
@@ -10361,6 +10362,7 @@ describe('several bubbles through the production ledger and database', () => {
       coach,
       apology,
       context: { body: 'what is on saturday', reply: IMESSAGE },
+      ...extra,
     });
     h.deps.database = db.database;
     h.deps.turns = auditTurnLedger(db.database);
@@ -10498,6 +10500,84 @@ describe('several bubbles through the production ledger and database', () => {
     const { said } = await textEarly(parent, coach);
     expect(early).toBe(false);
     expect(said).toEqual(['Swim is Saturday at 10.', 'Bring a towel.']);
+  });
+
+  function enforcing(reader: ClaimReader): ClaimEnforcer {
+    return createClaimEnforcer({
+      enforces: () => true,
+      reader,
+      loadContext: async () => ({
+        status: 'ready',
+        rows: [],
+        language: 'en',
+        timeZone: 'America/Toronto',
+      }),
+    });
+  }
+
+  it('when the claim reader enforces, a clean bubble still goes early and a failed read waits without silencing the reply', async () => {
+    const parent = await seedFamily(db.database);
+    const clean = scriptedClaimReader(() => []);
+    const coach = {
+      async respond(turn: ChannelTurn) {
+        expect(await turn.earlyBubble?.('Swim is Saturday at 10.')).toBe(true);
+        return answered('Swim is Saturday at 10.\nBring a towel.');
+      },
+    };
+    const sent = await textEarly(parent, coach, true, { claimEnforcer: enforcing(clean) });
+    expect(sent.said).toEqual(['Swim is Saturday at 10.', 'Bring a towel.']);
+    expect(clean.bodies[0]).toBe('Swim is Saturday at 10.');
+
+    const parent2 = await seedFamily(db.database);
+    let reads = 0;
+    const failing = scriptedClaimReader(() => {
+      reads += 1;
+      return reads === 1 ? 'unreachable' : [];
+    });
+    let early: boolean | undefined;
+    const again = {
+      async respond(turn: ChannelTurn) {
+        early = await turn.earlyBubble?.('Swim is Saturday at 10.');
+        return answered('Swim is Saturday at 10.\nBring a towel.');
+      },
+    };
+    const held = await textEarly(parent2, again, true, { claimEnforcer: enforcing(failing) });
+    expect(early).toBe(false);
+    expect(held.result.status).toBe('agent_replied');
+    expect(held.said).toEqual(['Swim is Saturday at 10.', 'Bring a towel.']);
+    expect(held.said.filter((body) => body === 'Swim is Saturday at 10.')).toHaveLength(1);
+  });
+
+  it('a stop hold blocks the first bubble and the rest of the reply', async () => {
+    vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
+    const parent = await seedFamily(db.database);
+    await db.database.insert(schema.parentChannels).values({
+      familyId: parent.familyId,
+      userId: parent.parentUserId,
+      kind: 'sms',
+      phoneE164Encrypted: encryptString(PHONE),
+      phoneE164Hash: phoneBlindIndex(PHONE),
+      verifiedAt: new Date(),
+      revokedAt: null,
+    });
+    await db.database.insert(schema.optOutHeldMessages).values({
+      providerMessageId: 'pm-stop',
+      phoneHash: phoneBlindIndex(PHONE),
+      heldAt: new Date(),
+      nextReadAt: new Date(),
+      kind: 'stop_pending',
+    });
+    let early: boolean | undefined;
+    const coach = {
+      async respond(turn: ChannelTurn) {
+        early = await turn.earlyBubble?.('Swim is Saturday at 10.');
+        return answered('Swim is Saturday at 10.\nBring a towel.');
+      },
+    };
+    const { result, said } = await textEarly(parent, coach);
+    expect(early).toBe(false);
+    expect(said).toEqual([]);
+    expect(result.status).toBe('agent_silent');
   });
 
   it('dark, the coach is offered no early bubble', async () => {
