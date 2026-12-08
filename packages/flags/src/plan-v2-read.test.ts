@@ -132,7 +132,9 @@ describe('readPlanV2', () => {
     expect(first.source).toBe('refused');
     expect(first.edge).toBe('read');
     expect(first.missing).toEqual(
-      PLAN_V2_PRICE_ENV_NAMES.filter((name) => name !== 'STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD'),
+      PLAN_V2_PRICE_ENV_NAMES.filter(
+        (name) => name !== 'STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD' && !name.includes('FAMILY_PLUS'),
+      ),
     );
     expect(second.source).toBe('refused');
     const lines = warn.mock.calls.map((call) => call.map(String).join(' '));
@@ -145,15 +147,55 @@ describe('readPlanV2', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
-  it('refuses the env fallback when there is no store, even with every price id', async () => {
+  it('arms from exact true on the six prices when there is no store and Family+ is off', async () => {
     const fetchImpl = vi.fn();
     vi.stubGlobal('fetch', fetchImpl);
-    const read = await readPlanV2({ PLAN_V2_ENABLED: 'true', ...priceEnv() });
+    const six = Object.fromEntries(
+      PLAN_V2_PRICE_ENV_NAMES.filter((name) => !name.includes('FAMILY_PLUS')).map((name) => [
+        name,
+        'price_test',
+      ]),
+    );
+    const read = await readPlanV2({ PLAN_V2_ENABLED: 'true', ...six });
+    expect(read).toEqual({ enabled: true, source: 'env', edge: 'absent' });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('refuses exact true when Family+ is on and its price ids are missing', async () => {
+    const six = Object.fromEntries(
+      PLAN_V2_PRICE_ENV_NAMES.filter((name) => !name.includes('FAMILY_PLUS')).map((name) => [
+        name,
+        'price_test',
+      ]),
+    );
+    const read = await readPlanV2({
+      PLAN_V2_ENABLED: 'true',
+      FAMILY_PLUS_ENABLED: 'true',
+      ...six,
+    });
     expect(read.enabled).toBe(false);
     expect(read.source).toBe('refused');
-    expect(read.edge).toBe('absent');
-    expect(read.missing).toEqual(['GLOBAL_CONFIG']);
-    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(read.missing).toEqual(
+      PLAN_V2_PRICE_ENV_NAMES.filter((name) => name.includes('FAMILY_PLUS')),
+    );
+  });
+
+  it('refuses exact true when a required price id is blank', async () => {
+    const six = Object.fromEntries(
+      PLAN_V2_PRICE_ENV_NAMES.filter((name) => !name.includes('FAMILY_PLUS')).map((name) => [
+        name,
+        'price_test',
+      ]),
+    );
+    const read = await readPlanV2({
+      PLAN_V2_ENABLED: 'true',
+      ...six,
+      STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD: '   ',
+    });
+    expect(read.enabled).toBe(false);
+    expect(read.source).toBe('refused');
+    expect(read.missing).toEqual(['STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD']);
+    expect(JSON.stringify(read)).not.toContain('price_test');
   });
 
   it('reports the same refusal once at boot and stays quiet when ready', () => {

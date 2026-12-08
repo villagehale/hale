@@ -5,7 +5,7 @@
  * failure this switch exists to undo.
  */
 
-import { getFlag, reportInexactFlagValue } from './catalog.js';
+import { getFlag, paymentEnvEnabled, reportInexactFlagValue } from './catalog.js';
 
 export const PLAN_V2_EDGE_KEY = 'plan-v2';
 
@@ -81,8 +81,24 @@ export const PLAN_V2_PRICE_ENV_NAMES = [
 
 export type PlanV2PriceEnvName = (typeof PLAN_V2_PRICE_ENV_NAMES)[number];
 
+/**
+ * Family+ Prices. Required only while `FAMILY_PLUS_ENABLED` is the exact
+ * bytes `true`, the same check checkout uses. The other six are always
+ * required. Sloane approved those six and not Family+.
+ */
+const PLAN_V2_FAMILY_PLUS_PRICE_ENV_NAMES: ReadonlySet<PlanV2PriceEnvName> = new Set([
+  'STRIPE_PRICE_V2_FAMILY_PLUS_MONTHLY_CAD',
+  'STRIPE_PRICE_V2_FAMILY_PLUS_MONTHLY_USD',
+  'STRIPE_PRICE_V2_FAMILY_PLUS_ANNUAL_CAD',
+  'STRIPE_PRICE_V2_FAMILY_PLUS_ANNUAL_USD',
+]);
+
 export interface PlanV2Ready {
-  /** True when a connection string and every v2 price id are non-blank. */
+  /**
+   * True when every required v2 price id is non-blank. The four Family+ ids
+   * count only while `FAMILY_PLUS_ENABLED` is exact `true`. The connection
+   * string does not decide this.
+   */
   ready: boolean;
   /** True when `GLOBAL_CONFIG` or `EDGE_CONFIG` is non-blank. */
   globalConfig: boolean;
@@ -105,36 +121,46 @@ export function planV2ConnectionString(env: EnvBag): string | undefined {
   return undefined;
 }
 
+function familyPlusPricesRequired(env: EnvBag): boolean {
+  return paymentEnvEnabled('FAMILY_PLUS_ENABLED', undefined, env);
+}
+
 /**
- * Env names that are blank. `GLOBAL_CONFIG` stands for the connection string
- * (`EDGE_CONFIG` counts as the same string). Price names are listed one by one.
- * Presence is a trimmed non-empty value. The values are not returned.
+ * Required price env names that are blank. The four Family+ names are
+ * required only while `FAMILY_PLUS_ENABLED` is the exact bytes `true`.
+ * Presence is a trimmed non-empty value. The values are not returned. A
+ * missing connection string is not a refusal; {@link planV2Readiness} reports
+ * it as `globalConfig`.
  */
 export function planV2Missing(env: EnvBag = process.env): string[] {
+  const plus = familyPlusPricesRequired(env);
   const missing: string[] = [];
-  if (!planV2ConnectionString(env)) missing.push('GLOBAL_CONFIG');
   for (const name of PLAN_V2_PRICE_ENV_NAMES) {
+    if (!plus && PLAN_V2_FAMILY_PLUS_PRICE_ENV_NAMES.has(name)) continue;
     if (!env[name]?.trim()) missing.push(name);
   }
   return missing;
 }
 
-/** Whether the connection string and every v2 price id are present. Booleans only. */
+/** Whether every required v2 price id is present. Booleans only. */
 export function planV2Readiness(env: EnvBag = process.env): PlanV2Ready {
   const missing = new Set(planV2Missing(env));
   const prices = {} as PlanV2Ready['prices'];
-  for (const name of PLAN_V2_PRICE_ENV_NAMES) prices[name] = !missing.has(name);
+  for (const name of PLAN_V2_PRICE_ENV_NAMES) prices[name] = Boolean(env[name]?.trim());
   return {
     ready: missing.size === 0,
-    globalConfig: !missing.has('GLOBAL_CONFIG'),
+    globalConfig: planV2ConnectionString(env) !== undefined,
     prices,
   };
 }
 
 /**
- * Fail closed. A decision that would turn plan v2 on is refused while the
- * connection string or any v2 price id is blank, so checkout stays on the
- * current plans. An off decision is unchanged, including an explicit kill.
+ * Fail closed. A decision that would turn plan v2 on is refused while a
+ * required v2 price id is blank, so checkout stays on the current plans. The
+ * four Family+ ids are required only while `FAMILY_PLUS_ENABLED` is exact
+ * `true`. A missing connection string does not refuse: with no store, exact
+ * `PLAN_V2_ENABLED=true` can arm. An off decision is unchanged, including an
+ * explicit kill.
  */
 export function closePlanV2UnlessReady(read: PlanV2Read, env: EnvBag = process.env): PlanV2Read {
   if (!read.enabled) return read;
