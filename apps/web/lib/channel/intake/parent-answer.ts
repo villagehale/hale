@@ -36,6 +36,11 @@ export interface ModelAnswerFields {
   /** YYYY-MM-DD. Checked as a civil day. Never written as a birth date. */
   dueDate?: string | null;
   ageGiven?: boolean;
+  /**
+   * The model says `parentName` holds the child's name because it was filed
+   * in the wrong place. A parent and a child who share a name is not this.
+   */
+  parentNameMisfiled?: boolean;
 }
 
 function sameName(left: string | null | undefined, right: string): boolean {
@@ -52,8 +57,9 @@ export function applyModelAnswer(
 ): OnboardingCapture {
   let next = capture;
   const childName = fields.childName?.trim() ?? '';
+  // Cleared only when the model marks parentName as the child's name filed in the wrong place.
+  if (fields.parentNameMisfiled === true) next = { ...next, parentName: null };
   if (childName) {
-    if (sameName(next.parentName, childName)) next = { ...next, parentName: null };
     if (!next.children.some((child) => sameName(child.name, childName))) {
       next = {
         ...next,
