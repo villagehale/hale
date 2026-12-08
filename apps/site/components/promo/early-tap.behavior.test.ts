@@ -247,6 +247,8 @@ describe('a tap on a sale button React has not hydrated', () => {
     ['?code=CR02', null, 'cr02'],
     [`?code=${'a'.repeat(20)}`, null, undefined],
     [`?code=${'a'.repeat(36)}`, null, undefined],
+    ['?code=constructor', null, undefined],
+    ['?code=__proto__', null, undefined],
     ['?utm_source=x&s=earlyon-richmondhill&gclid=G', null, 'earlyon-richmondhill'],
     ['?src=poster-one', null, 'poster-one'],
     ['?src=poster-one&s=card-one', null, 'card-one'],

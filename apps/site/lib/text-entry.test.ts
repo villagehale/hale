@@ -93,6 +93,8 @@ describe('textStartSource (/text reads ?s= or ?code=)', () => {
     expect(textStartSource({ s: '  FamilyFun  ' })).toBeNull();
     expect(textStartSource({ code: 'a1b2c3d4e5f6g7h8i9j0' })).toBeNull();
     expect(textStartSource({ code: 'a1b2c3d4e5f6'.repeat(3) })).toBeNull();
+    expect(textStartSource({ code: 'constructor' })).toBeNull();
+    expect(textStartSource({ code: '__proto__' })).toBeNull();
     expect(textStartSource(null)).toBeNull();
     expect(textStartSource({})).toBeNull();
   });

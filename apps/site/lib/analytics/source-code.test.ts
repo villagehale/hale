@@ -108,7 +108,7 @@ describe('poster QR params (?src= with utm_campaign fallback)', () => {
     const cognito = 'a1b2c3d4e5f6'.repeat(3);
     expect(github).toHaveLength(20);
     expect(cognito).toHaveLength(36);
-    for (const code of [github, cognito]) {
+    for (const code of [github, cognito, 'constructor', '__proto__']) {
       const storage = fakeStorage();
       expect(readFirstTouchSourceCode(`?code=${code}`, storage)).toBeNull();
       expect(storage.store[SOURCE_CODE_STORAGE_KEY]).toBeUndefined();

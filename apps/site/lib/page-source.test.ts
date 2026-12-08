@@ -35,6 +35,8 @@ describe('pageSource', () => {
     expect(await pageSource(Promise.resolve({ src: 'Maya Smith' }))).toBeNull();
     expect(await pageSource(Promise.resolve({ code: 'a1b2c3d4e5f6g7h8i9j0' }))).toBeNull();
     expect(await pageSource(Promise.resolve({ code: 'a1b2c3d4e5f6'.repeat(3) }))).toBeNull();
+    expect(await pageSource(Promise.resolve({ code: 'constructor' }))).toBeNull();
+    expect(await pageSource(Promise.resolve({ code: '__proto__' }))).toBeNull();
     expect(await pageSource()).toBeNull();
   });
 });

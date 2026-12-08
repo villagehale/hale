@@ -17,5 +17,8 @@ describe('isPartnerSourceCode', () => {
     expect(isPartnerSourceCode('ossington')).toBe(false);
     expect(isPartnerSourceCode('CR02')).toBe(false);
     expect(isPartnerSourceCode('cr02')).toBe(true);
+    expect(isPartnerSourceCode('constructor')).toBe(false);
+    expect(isPartnerSourceCode('__proto__')).toBe(false);
+    expect(isPartnerSourceCode('toString')).toBe(false);
   });
 });

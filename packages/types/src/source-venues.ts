@@ -348,10 +348,11 @@ export const SOURCE_VENUES: Record<string, SourceVenue> = {
 /**
  * An attribution-only registry key: no area and no poster. The marketing site's
  * `?code=` is a partner source, and not an OAuth secret, only when the lowercased
- * value is one of these. Callers fold case first. The set is this object, not a
- * second list.
+ * value is one of these. Callers fold case first. The set is this object's own
+ * keys, not a second list and not an inherited name such as `constructor`.
  */
 export function isPartnerSourceCode(code: string): boolean {
+  if (!Object.hasOwn(SOURCE_VENUES, code)) return false;
   const venue = SOURCE_VENUES[code];
   return venue !== undefined && venue.areaCoarse === undefined && venue.poster === undefined;
 }

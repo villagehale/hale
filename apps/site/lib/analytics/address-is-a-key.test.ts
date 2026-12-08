@@ -111,6 +111,8 @@ describe('hasSecretQuery', () => {
     `?code=${'4/0AeaYSHauthorizationcodevalue-longer-than-a-partner-code'}`,
     '?code=a1b2c3d4e5f6g7h8i9j0',
     `?code=${'a1b2c3d4e5f6'.repeat(3)}`,
+    '?code=constructor',
+    '?code=__proto__',
   ])('%s is a key', (search) => {
     expect(hasSecretQuery(search)).toBe(true);
   });
@@ -141,6 +143,16 @@ describe('a short authorization code', () => {
     'a %s-character ?code= keeps Google and Meta off and is not a first touch',
     async (length, code) => {
       expect(code).toHaveLength(Number(length));
+      at(`/?code=${code}`);
+      expect(await start()).toEqual(NONE);
+      expect(readFirstTouchSourceCode(window.location.search, sessionStorage)).toBeNull();
+      expect(sessionStorage.getItem(SOURCE_CODE_STORAGE_KEY)).toBeNull();
+    },
+  );
+
+  it.each(['constructor', '__proto__'])(
+    '?code=%s is a secret and is not a first touch',
+    async (code) => {
       at(`/?code=${code}`);
       expect(await start()).toEqual(NONE);
       expect(readFirstTouchSourceCode(window.location.search, sessionStorage)).toBeNull();

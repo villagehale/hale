@@ -131,6 +131,11 @@ describe('a secret in the URL never reaches PostHog on the marketing site', () =
     expect(requests).toEqual([]);
   });
 
+  it.each(['constructor', '__proto__'])('does not load PostHog on ?code=%s', async (code) => {
+    await bootAt(`/?code=${code}`);
+    expect(requests).toEqual([]);
+  });
+
   it('does not load PostHog on an OAuth-style ?code=', async () => {
     const oauth = '4/0AeaYSHauthorizationcodevalue-longer-than-a-partner-code';
     await bootAt(`/?code=${encodeURIComponent(oauth)}`);
