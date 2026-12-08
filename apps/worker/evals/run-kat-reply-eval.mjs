@@ -825,6 +825,14 @@ async function main() {
   }
   // The Kat bar's length half (VIL-952): at least 80% of the suite's bubbles of words at
   // 80 characters or under (40 Chinese). Per-bubble limits are in katShapeFailures.
+  // Diagnostic: the bubbles each draw would send, to see which ones run long.
+  if (process.env.KAT_PRINT_BUBBLES) {
+    for (const row of rows) {
+      process.stdout.write(
+        `bubbles ${row.fixture?.id ?? row.id} d${row.draw} ${JSON.stringify(row.bubbles ?? [])}\n`,
+      );
+    }
+  }
   const share = katShortShare(rows.filter((row) => !row.miss).map((row) => row.bubbles ?? []));
   const shortOk = share === null || share >= KAT_SHORT_SHARE_MIN;
   console.info(
