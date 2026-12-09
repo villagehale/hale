@@ -224,11 +224,14 @@ async function driveAssisted(
         task: taskWithFacts(await runSkill(), assistedFacts(input)),
         outputSchema,
         ...ACTION_MODEL,
-        browserSettings: withPaymentHandoffBrowser({
-          profileId: profile.profileId,
-          record: false,
-          proxyCountryCode: input.proxyCountryCode ?? null,
-        }),
+        browserSettings: withPaymentHandoffBrowser(
+          {
+            profileId: profile.profileId,
+            record: false,
+            proxyCountryCode: input.proxyCountryCode ?? null,
+          },
+          input.familyId,
+        ),
         keepAlive: CHECKOUT_KEEP_ALIVE_SECONDS,
         agentmail: false,
         maxCostUsd: SIGNUP_RUN_MAX_COST_USD,

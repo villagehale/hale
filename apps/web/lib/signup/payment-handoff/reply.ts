@@ -67,7 +67,7 @@ export async function answerPaymentHandoff(
   input: { familyId: string; parentUserId: string; body: string; now: Date },
   ports: PaymentReplyPorts,
 ): Promise<PaymentReplyTurn | null> {
-  if (!paymentHandoffEnabled()) return null;
+  if (!paymentHandoffEnabled(input.familyId)) return null;
   const attempt = await openReplyAttempt(database, input);
   if (!attempt) return null;
   const reading = await ports.classify({

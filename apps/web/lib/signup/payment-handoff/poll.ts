@@ -1,6 +1,6 @@
 import type { Database, PaymentAttempt } from '@hale/db';
 import { outcomeBubbles } from '../outcome-reply';
-import { paymentRerunMode, rerunAllowed } from './flag';
+import { paymentHandoffEnabled, paymentRerunMode, rerunAllowed } from './flag';
 import { applyPaymentDetection } from './handoff';
 import { PAID_FINISH_LIMIT, nextMailDue, statedHoldMinutes, statedMinutesLeft } from './machine';
 import type { PaymentMailFetch } from './mail';
@@ -96,6 +96,7 @@ export async function pollPaymentHandoffs(
 
   const due = await openPastHold(database, now);
   for (const attempt of due) {
+    if (!paymentHandoffEnabled(attempt.familyId)) continue;
     const current = (await attemptById(database, attempt.id)) ?? attempt;
     if (current.status !== 'ready' && current.status !== 'paying') continue;
     const moved = await setAttemptStatus(database, {
@@ -230,6 +231,10 @@ async function onReading(
 async function nudgeOne(database: Database, now: Date, ports: PaymentPollPorts): Promise<string> {
   const claimed = await claimNudge(database, now);
   if (!claimed) return 'none';
+  if (!paymentHandoffEnabled(claimed.familyId)) {
+    await releaseNudge(database, claimed.id, now);
+    return 'skipped';
+  }
   const facts = noticeFacts(claimed, 'nudge', now, { rerun: false });
   facts.link = claimed.payUrl;
   if (claimed.childId) {
@@ -263,6 +268,7 @@ export async function rerunOne(
   now: Date,
   ports: Pick<PaymentPollPorts, 'stopBrowser' | 'write' | 'deliver' | 'page'>,
 ): Promise<string> {
+  if (!paymentHandoffEnabled(attempt.familyId)) return 'flag_off';
   if (attempt.amountCents !== null) {
     await recordRerun(database, { id: attempt.id, now, result: 'charged' });
     return 'charged';
@@ -380,6 +386,7 @@ async function tell(
     pageOnMiss?: boolean;
   } = {},
 ): Promise<{ status: 'sent'; bubbles: string[] } | { status: 'missed' }> {
+  if (!paymentHandoffEnabled(attempt.familyId)) return { status: 'missed' };
   const facts = noticeFacts(attempt, moment, now, extra);
   if (attempt.childId) {
     facts.childFirstName = await childName(database, {

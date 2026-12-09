@@ -54,7 +54,7 @@ export async function beginPaymentHandoff(
   database: Database,
   input: BeginPaymentHandoffInput,
 ): Promise<BeginPaymentHandoff> {
-  if (!paymentHandoffEnabled()) return { status: 'flag_off' };
+  if (!paymentHandoffEnabled(input.familyId)) return { status: 'flag_off' };
   const pinned = input.liveViewUrl ? liveViewUrl(input.liveViewUrl) : null;
   if (!pinned) return { status: 'no_live_view' };
   const hold = input.holdExpiresAt ?? new Date(input.now.getTime() + DEFAULT_HOLD_MS);
@@ -201,7 +201,7 @@ export async function notifyPaymentStop(
     page(reason: string): Promise<void>;
   },
 ): Promise<'sent' | 'failed' | 'withheld' | null> {
-  if (!paymentHandoffEnabled()) return null;
+  if (!paymentHandoffEnabled(input.familyId)) return null;
   const context = await readPayLinkContext(database, input);
   const filled: PaymentStopNotice = {
     ...input,

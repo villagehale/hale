@@ -370,7 +370,7 @@ export async function runAuthorizedSignup(
     );
     return { ...UNCLAIMED, outcome: 'opt_out_unread' };
   }
-  if (paymentHandoffEnabled()) {
+  if (paymentHandoffEnabled(input.familyId)) {
     const { answerPaymentHandoffFromEnv } = await import('./payment-handoff/from-env');
     const handoff = await answerPaymentHandoffFromEnv(database, {
       familyId: input.familyId,
@@ -2095,6 +2095,7 @@ async function runBrowserUseBranch(
 
   const runOnce = (emailCode?: string) =>
     runner.run({
+      familyId: input.familyId,
       correlationId: ctx.offerId,
       registrationUrl: ctx.href,
       identity: ctx.identity,

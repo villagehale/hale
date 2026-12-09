@@ -231,6 +231,10 @@ export interface BrowserUsePlanInput
    * parent submits and pays on the live browser (`runBrowserUseAssistedSignup`).
    */
   mode: 'auto' | 'assisted';
+  /**
+   * The family this run is for. A set PAYMENT_HANDOFF_FAMILIES reads off when this is absent.
+   */
+  familyId?: string;
   /** The parent's ranked choices, best first. Never empty. */
   choices: BrowserUseSignupInput['session'][];
   maxPriceCents: number;
@@ -688,11 +692,14 @@ async function drivePlan(
         task,
         outputSchema,
         ...ACTION_MODEL,
-        browserSettings: withPaymentHandoffBrowser({
-          profileId: profile.profileId,
-          record: false,
-          proxyCountryCode: input.proxyCountryCode ?? null,
-        }),
+        browserSettings: withPaymentHandoffBrowser(
+          {
+            profileId: profile.profileId,
+            record: false,
+            proxyCountryCode: input.proxyCountryCode ?? null,
+          },
+          input.familyId,
+        ),
         keepAlive: CHECKOUT_KEEP_ALIVE_SECONDS,
         agentmail: false,
         maxCostUsd: SIGNUP_RUN_MAX_COST_USD,

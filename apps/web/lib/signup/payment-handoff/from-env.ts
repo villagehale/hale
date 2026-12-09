@@ -4,7 +4,7 @@ import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import { pageOps } from '~/lib/monitoring/failure-page';
 import { browserUseSignupRunnerFromEnv } from '../browser-use/runner';
 import { deliverSignupBubbles } from '../deliver-bubbles';
-import { paymentHandoffEnabled } from './flag';
+import { paymentHandoffEnabled, paymentHandoffSwitchOn } from './flag';
 import { readPaymentMail } from './mail';
 import { createPaymentNoticeWriter } from './notice';
 import { EMPTY_PAGE, readPaymentPage } from './page-read';
@@ -18,7 +18,7 @@ export async function pollPaymentHandoffsFromEnv(
   database: Database,
   now: Date,
 ): Promise<PaymentPollReport | null> {
-  if (!paymentHandoffEnabled()) return null;
+  if (!paymentHandoffSwitchOn()) return null;
   const wired = browserUseSignupRunnerFromEnv();
   const api = wired.deps?.api ?? null;
   const writer = createPaymentNoticeWriter(() => resolveReplyClient(undefined));
@@ -62,7 +62,7 @@ export async function answerPaymentHandoffFromEnv(
   database: Database,
   input: { familyId: string; parentUserId: string; body: string; now: Date },
 ): Promise<PaymentReplyTurn | null> {
-  if (!paymentHandoffEnabled()) return null;
+  if (!paymentHandoffEnabled(input.familyId)) return null;
   const wired = browserUseSignupRunnerFromEnv();
   const api = wired.deps?.api ?? null;
   const writer = createPaymentNoticeWriter(() => resolveReplyClient(undefined));

@@ -1,6 +1,17 @@
 import { type Database, type PaymentAttempt, schema } from '@hale/db';
 import { and, asc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { paymentHandoffFamilyIds } from './flag';
 import { NUDGE_LEAD_MAX_MS, NUDGE_LEAD_MIN_MS, type PaymentStatus } from './machine';
+
+/**
+ * While PAYMENT_HANDOFF_FAMILIES is set, a family it leaves out is not claimed.
+ * Empty: every family, which is today's sweep.
+ */
+function onHandoffList() {
+  const families = paymentHandoffFamilyIds();
+  if (families.length === 0) return sql`true`;
+  return inArray(sql`${schema.paymentAttempts.familyId}::text`, families);
+}
 
 const OPEN: PaymentStatus[] = ['ready', 'paying'];
 
@@ -142,7 +153,7 @@ export async function claimPageRead(database: Database, now: Date): Promise<Paym
   const rows = await database
     .select()
     .from(schema.paymentAttempts)
-    .where(inArray(schema.paymentAttempts.status, OPEN))
+    .where(and(inArray(schema.paymentAttempts.status, OPEN), onHandoffList()))
     .orderBy(asc(schema.paymentAttempts.detectedAt))
     .limit(8);
   for (const row of rows) {
@@ -172,7 +183,11 @@ export async function claimMailCheck(
     .select()
     .from(schema.paymentAttempts)
     .where(
-      and(inArray(schema.paymentAttempts.status, OPEN), lte(schema.paymentAttempts.mailDueAt, now)),
+      and(
+        inArray(schema.paymentAttempts.status, OPEN),
+        lte(schema.paymentAttempts.mailDueAt, now),
+        onHandoffList(),
+      ),
     )
     .orderBy(asc(schema.paymentAttempts.mailDueAt))
     .limit(1);
@@ -226,6 +241,7 @@ export async function claimPaidFinish(
           isNull(schema.paymentAttempts.paidToldAt),
           and(isNull(schema.paymentAttempts.bookingId), isNull(schema.paymentAttempts.paidBooking)),
         ),
+        onHandoffList(),
       ),
     )
     .orderBy(
@@ -300,6 +316,7 @@ export async function claimNudge(database: Database, now: Date): Promise<Payment
         isNull(schema.paymentAttempts.nudgeSentAt),
         gte(schema.paymentAttempts.holdExpiresAt, earliest),
         lte(schema.paymentAttempts.holdExpiresAt, latest),
+        onHandoffList(),
       ),
     )
     .orderBy(asc(schema.paymentAttempts.holdExpiresAt))
@@ -334,6 +351,7 @@ export async function openPastHold(database: Database, now: Date): Promise<Payme
       and(
         inArray(schema.paymentAttempts.status, OPEN),
         lte(schema.paymentAttempts.holdExpiresAt, now),
+        onHandoffList(),
       ),
     );
 }
