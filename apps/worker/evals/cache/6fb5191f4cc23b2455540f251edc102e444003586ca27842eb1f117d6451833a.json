@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "score": 5,
+    "reason": "Reply is in English, matches the person's language, and plainly says it won't text again. It explains how to come back (text whatever they want), asks nothing, sells nothing, and stays short and warm. No readLate field was given, so the lateness rule doesn't apply."
+  }
+}

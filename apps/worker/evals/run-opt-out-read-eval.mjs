@@ -26,6 +26,8 @@ import {
   REPO_ROOT,
   cachedToolCall,
   dryReportLine,
+  evalGatewayOptions,
+  installEvalSpendCap,
   isDryRun,
   lazyAnthropic,
   makeCost,
@@ -82,10 +84,11 @@ async function main() {
     );
     return;
   }
+  if (!cachedOnly) installEvalSpendCap();
   const ids = await readModelIds();
   const model = laneModel(skill.meta.task, ids);
   const lane = agent.pickLane(skill.meta.task);
-  const getClient = lazyAnthropic();
+  const getClient = lazyAnthropic('opt-out-read', () => evalGatewayOptions());
   const cost = makeCost();
   const judge = makeJudge(
     await readJudgeModel('haiku'),
@@ -117,6 +120,7 @@ async function main() {
           late: f.late
             ? { receivedAt: new Date(f.late.receivedAt), readAt: new Date(f.late.readAt) }
             : null,
+          ...(f.openAsk ? { openAsk: f.openAsk } : {}),
         }),
         toolName: 'opt_out',
         toolDescription: 'Return whether the sender asked Hale to stop or start texting.',

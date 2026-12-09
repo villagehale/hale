@@ -1,0 +1,17 @@
+{
+  "value": {
+    "intent": "stop",
+    "verbatim": "unsubscribe",
+    "language": "en",
+    "situation": "none",
+    "who": "unknown",
+    "confirmation": "Got it, Hale won't text you again. If you ever want to come back, just text me start in your own words and I'll be back."
+  },
+  "latencyMs": 1569,
+  "usage": {
+    "input_tokens": 124,
+    "output_tokens": 86,
+    "cache_read_input_tokens": 2410,
+    "cache_creation_input_tokens": 0
+  }
+}

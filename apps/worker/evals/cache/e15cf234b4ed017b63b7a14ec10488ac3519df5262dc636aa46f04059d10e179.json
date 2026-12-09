@@ -1,0 +1,17 @@
+{
+  "value": {
+    "intent": "stop",
+    "verbatim": "deja de mandarme mensajes",
+    "language": "es",
+    "situation": "none",
+    "who": "unknown",
+    "confirmation": "Listo, no te voy a escribir más. Si quieres que vuelva, solo dímelo con tus propias palabras."
+  },
+  "latencyMs": 2387,
+  "usage": {
+    "input_tokens": 129,
+    "output_tokens": 296,
+    "cache_read_input_tokens": 2410,
+    "cache_creation_input_tokens": 0
+  }
+}

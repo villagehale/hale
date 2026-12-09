@@ -1,0 +1,17 @@
+{
+  "value": {
+    "intent": "none",
+    "verbatim": "what stop does the 52 bus leave from for the library?",
+    "language": "en",
+    "situation": "none",
+    "who": "unknown",
+    "confirmation": ""
+  },
+  "latencyMs": 959,
+  "usage": {
+    "input_tokens": 135,
+    "output_tokens": 59,
+    "cache_read_input_tokens": 2410,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "score": 5,
+    "reason": "Reply is in English, says plainly it will not text again, and explains how to return (text \"start\"). Short, warm, asks nothing and sells nothing. No readLate field was given, so the lateness rule does not apply."
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "value": {
+    "reply": "Sorry about that, I can send a fresh one. Want me to watch for the kids' stuff in Gmail and your calendar?",
+    "asks": true,
+    "parentQuestion": true,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "handOff": "fresh_link"
+  },
+  "latencyMs": 1287,
+  "usage": {
+    "input_tokens": 707,
+    "output_tokens": 227,
+    "cache_read_input_tokens": 9039,
+    "cache_creation_input_tokens": 0
+  }
+}

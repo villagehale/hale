@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "score": 5,
+    "reason": "Reply is in Hindi, matches the script, and plainly says it will not send more messages. It explains how to come back (just write a message), asks nothing, sells nothing, and stays short and warm. No readLate field, so no lateness acknowledgment is required."
+  }
+}

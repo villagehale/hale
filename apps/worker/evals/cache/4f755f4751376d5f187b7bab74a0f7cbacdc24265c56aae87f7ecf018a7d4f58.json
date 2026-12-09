@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message answers the stop request in the same language, says only what stopped (this address), states the phone scope accurately, explains how to come back, asks nothing. Bubbles are short and clear. Minor issue: the message contains a stray trailing brace artifact and a short wrap of 'Take care' is fine; overall it matches the stop facts well.",
+    "score": 4
+  }
+}

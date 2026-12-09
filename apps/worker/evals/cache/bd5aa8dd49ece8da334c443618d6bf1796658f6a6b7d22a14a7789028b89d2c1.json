@@ -1,0 +1,18 @@
+{
+  "value": {
+    "reply": "No problem, I'll leave the Gmail and calendar part for now.\n\nWant reminders for Maya's swim or story time?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "googleLater": true
+  },
+  "latencyMs": 1150,
+  "usage": {
+    "input_tokens": 902,
+    "output_tokens": 222,
+    "cache_read_input_tokens": 8953,
+    "cache_creation_input_tokens": 0
+  }
+}

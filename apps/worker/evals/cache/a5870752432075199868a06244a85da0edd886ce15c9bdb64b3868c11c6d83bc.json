@@ -1,0 +1,22 @@
+{
+  "value": {
+    "reply": "Nice to meet you, Dana. Maya's Saturday swim lessons are a great start.\n\nWant me to keep an eye on Gmail and your calendar for Maya's school and activity stuff?\nGoogle will show an unverified-app screen. Tap Advanced, then continue.",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "parentName": "Dana",
+    "nameConfirmed": true
+  },
+  "latencyMs": 1626,
+  "usage": {
+    "input_tokens": 813,
+    "output_tokens": 309,
+    "cache_read_input_tokens": 8953,
+    "cache_creation_input_tokens": 0
+  }
+}

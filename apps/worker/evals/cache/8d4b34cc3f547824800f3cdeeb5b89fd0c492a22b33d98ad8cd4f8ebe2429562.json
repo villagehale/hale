@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reply": "No problem, we can leave it for now.\n\nWhich reminders would you like for Maya? The swim on Saturdays or story time on Tuesdays?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "googleLater": true,
+    "stopAsking": false
+  },
+  "latencyMs": 1390,
+  "usage": {
+    "input_tokens": 902,
+    "output_tokens": 254,
+    "cache_read_input_tokens": 9039,
+    "cache_creation_input_tokens": 0
+  }
+}

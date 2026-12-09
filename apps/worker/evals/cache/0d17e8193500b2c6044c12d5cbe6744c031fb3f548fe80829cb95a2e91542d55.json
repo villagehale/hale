@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "Yes, soccer signups are part of it.\n\nI cover registration dates and signups for kids, once a family is set up.\n\nThis is Hale. Your message came from an email, so I can't see your family yet.\n\nA text from your own mobile is how it starts."
+  },
+  "latencyMs": 1439,
+  "usage": {
+    "input_tokens": 328,
+    "output_tokens": 102,
+    "cache_read_input_tokens": 3572,
+    "cache_creation_input_tokens": 0
+  }
+}

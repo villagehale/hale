@@ -1,7 +1,11 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { type AgentClient, pickLane } from '@hale/agent';
 import { z } from 'zod';
-import { fitSentencesToBubbles, splitBlankLineBubbles } from '~/lib/channel/blank-line-bubbles';
+import {
+  fitSentencesToBubbles,
+  prefixSentencesToBubbles,
+  splitBlankLineBubbles,
+} from '~/lib/channel/blank-line-bubbles';
 import { type ReplyLanguage, certainLanguageHint } from '~/lib/channel/language';
 import { acceptSaidLine } from '~/lib/channel/voice/said-line';
 import { loadCronSkill } from '~/lib/cron/skill';
@@ -228,7 +232,7 @@ type AttemptReply =
   | { status: 'written'; text: string }
   | { status: 'unwritten'; reason: EmailHandleDraftReason };
 
-/** Shape never ends the turn. A last draft that is only long or crowded is named as a write failure. */
+/** A last draft that is only long or crowded is named as a write failure when nothing of it fits. */
 function terminal(reply: AttemptReply): EmailHandleReply {
   if (reply.status === 'written') return reply;
   return {
@@ -286,9 +290,11 @@ export function emailHandleShapeMiss(text: string): EmailHandleShapeReason | nul
 /**
  * Structural checks on a draft: the required strings, no link, no time nobody gave.
  * Over about 80 characters, or more than four bubbles, returns null so the writer
- * is asked once. With `settle`, the same words are packed onto sentence boundaries
- * into at most four bubbles, each about 80 characters. Null when they cannot fit
- * that way. No new words, and no long last bubble.
+ * is asked once to rewrite shorter. With `settle`, the same words are packed onto
+ * sentence boundaries into at most four bubbles, each about 80 characters. When
+ * they still cannot all fit, the longest prefix that does is what gets sent. A
+ * sentence past about 80 characters is left out, not cut. No new words, and no
+ * long last bubble. Null when nothing fits.
  */
 export function acceptEmailHandleText(
   text: string,
@@ -307,9 +313,11 @@ export function acceptEmailHandleText(
   if (miss && !options?.settle) return null;
   const settled =
     miss && options?.settle
-      ? fitSentencesToBubbles(body, EMAIL_HANDLE_BUBBLE_MAX, EMAIL_HANDLE_BUBBLE_CAP)
+      ? (fitSentencesToBubbles(body, EMAIL_HANDLE_BUBBLE_MAX, EMAIL_HANDLE_BUBBLE_CAP) ??
+        prefixSentencesToBubbles(body, EMAIL_HANDLE_BUBBLE_MAX, EMAIL_HANDLE_BUBBLE_CAP))
       : body;
   if (settled === null || emailHandleShapeMiss(settled)) return null;
+  if (mustInclude(answer).some((item) => !settled.includes(item))) return null;
   const given = [
     input.parentWords,
     input.earlierParentWords ?? '',
@@ -337,8 +345,8 @@ export function createEmailHandleVoice(client: () => AgentClient): EmailHandleVo
     const settling = settleLength || rejected === 'too_long' || rejected === 'too_many_bubbles';
     const text = acceptEmailHandleText(draft.text, input, { settle: settling });
     if (text === null) {
-      // Tell the model which shape missed, even when packing cannot fix it.
-      // The retry is the model writing shorter. An over-long bubble is not sent.
+      // Tell the model which shape missed. The one retry writes it shorter.
+      // What still fits of that rewrite is sent. An over-long bubble is not.
       if (!settling) {
         const miss = emailHandleShapeMiss(draft.text);
         if (miss) return { status: 'unwritten', reason: miss };

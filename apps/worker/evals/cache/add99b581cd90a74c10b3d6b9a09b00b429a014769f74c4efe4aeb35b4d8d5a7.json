@@ -1,0 +1,17 @@
+{
+  "value": {
+    "intent": "stop",
+    "verbatim": "stop texting me",
+    "language": "en",
+    "situation": "none",
+    "who": "unknown",
+    "confirmation": "Got it, Hale won't text you again. If you ever want to hear from us, just text START in your own words and we'll pick back up."
+  },
+  "latencyMs": 2787,
+  "usage": {
+    "input_tokens": 123,
+    "output_tokens": 89,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 2410
+  }
+}

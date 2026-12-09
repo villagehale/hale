@@ -1,0 +1,17 @@
+{
+  "value": {
+    "reply": "Sure, I can remind you about Maya's ballet.\n\nWant me to set a weekly reminder for it, or just this once?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false
+  },
+  "latencyMs": 1185,
+  "usage": {
+    "input_tokens": 702,
+    "output_tokens": 198,
+    "cache_read_input_tokens": 9039,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message is in Chinese, short bubbles, does not ask for a number, says it came from email and nothing is set up, and says a text from their own mobile starts it. However it leads with 'cannot do the swim signup from this email' (leading with not having an answer), and it opens with 'I am Hale, an AI' rather than answering the swim request first, and the swim request is only carried in part, not kept as the request is.",
+    "score": 3
+  }
+}

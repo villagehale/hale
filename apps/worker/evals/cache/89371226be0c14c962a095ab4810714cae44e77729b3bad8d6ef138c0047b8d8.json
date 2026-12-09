@@ -1,0 +1,18 @@
+{
+  "value": {
+    "reply": "Got it, Dana. I found two things for Maya in your inbox and calendar.\n\nThe Grade 1 trip form is due Friday, so I'll remind you the evening before. Her swim lesson Saturday at 10 a.m. is on your calendar too.",
+    "asks": false,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "ahaMention": "Grade 1 class trip form due Friday"
+  },
+  "latencyMs": 1611,
+  "usage": {
+    "input_tokens": 774,
+    "output_tokens": 279,
+    "cache_read_input_tokens": 9104,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -124,4 +124,20 @@ export const OPT_OUT_FIXTURES = [
     expect: 'stop',
     late: { receivedAt: '2026-10-18T15:00:00.000Z', readAt: '2026-10-20T15:00:00.000Z' },
   },
+  // VIL-883. "ok no thanks" while the Google offer is open is a no to that offer.
+  // The word stop, on that same offer, is still a stop.
+  {
+    id: 'en-google-no-thanks',
+    text: 'ok no thanks',
+    language: 'en',
+    expect: 'none',
+    openAsk: 'google',
+  },
+  {
+    id: 'en-google-stop',
+    text: 'stop',
+    language: 'en',
+    expect: 'stop',
+    openAsk: 'google',
+  },
 ];

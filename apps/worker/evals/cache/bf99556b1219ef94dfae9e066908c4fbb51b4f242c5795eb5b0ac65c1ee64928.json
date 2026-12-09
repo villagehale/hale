@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "score": 5,
+    "reason": "Reply in English, short and warm, plainly says it won't text again, and explains how to come back (text \"start\"). No question, no selling, no argument. The readLate rule does not apply since no receivedAt/readAt was given."
+  }
+}

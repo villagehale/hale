@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft states soccer signups are included with dates once family set up, and says a text from their mobile starts it, with no number request.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1146,
+  "usage": {
+    "input_tokens": 327,
+    "output_tokens": 62,
+    "cache_read_input_tokens": 1395,
+    "cache_creation_input_tokens": 0
+  }
+}

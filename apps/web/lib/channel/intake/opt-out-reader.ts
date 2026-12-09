@@ -88,6 +88,11 @@ export interface OptOutReadInput {
    * it arrived and when it is read, so a late stop's reply can say when it came in.
    */
   late?: { receivedAt: Date; readAt: Date } | null;
+  /**
+   * The walk's open ask, when this text is a reply to it. `google` is the one
+   * connect offer: a short no to that offer is not a stop. Absent on every other read.
+   */
+  openAsk?: 'google';
 }
 
 export interface OptOutReader {
@@ -139,6 +144,7 @@ export function optOutUserMessage(input: OptOutReadInput): string {
           },
         }
       : {}),
+    ...(input.openAsk ? { openAsk: input.openAsk } : {}),
   });
 }
 
@@ -394,13 +400,16 @@ const MEMORY_KEY_SALT = randomBytes(32);
  * stored under the old unsalted digest does not match.
  */
 export function optOutReadingKey(
-  input: Pick<OptOutReadInput, 'text' | 'language' | 'region'>,
+  input: Pick<OptOutReadInput, 'text' | 'language' | 'region' | 'openAsk'>,
 ): string {
   return optOutReadingIndex(
     JSON.stringify([
       input.text,
       input.language,
       input.region === undefined ? 'region-unset' : input.region,
+      // Absent on every read that is not a reply to the open Google offer, so
+      // those stored readings keep the key they already have.
+      ...(input.openAsk ? [input.openAsk] : []),
     ]),
   );
 }

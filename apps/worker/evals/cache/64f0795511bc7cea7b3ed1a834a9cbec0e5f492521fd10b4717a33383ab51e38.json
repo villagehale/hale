@@ -1,0 +1,21 @@
+{
+  "value": {
+    "reply": "Nice to meet you, Sam.\n\nNext, want me to keep an eye on Gmail and the calendar for Maya's stuff?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "parentName": "Sam"
+  },
+  "latencyMs": 1164,
+  "usage": {
+    "input_tokens": 612,
+    "output_tokens": 236,
+    "cache_read_input_tokens": 8953,
+    "cache_creation_input_tokens": 0
+  }
+}

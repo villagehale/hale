@@ -1,0 +1,18 @@
+{
+  "value": {
+    "reply": "Got it, no activities for Maya yet is totally fine.\n\nWhat should I call you?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "activitiesNone": true
+  },
+  "latencyMs": 1264,
+  "usage": {
+    "input_tokens": 628,
+    "output_tokens": 211,
+    "cache_read_input_tokens": 9039,
+    "cache_creation_input_tokens": 0
+  }
+}

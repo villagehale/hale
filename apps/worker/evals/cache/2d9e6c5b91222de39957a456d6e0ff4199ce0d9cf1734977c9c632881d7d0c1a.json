@@ -1,0 +1,17 @@
+{
+  "value": {
+    "intent": "stop",
+    "verbatim": "请不要再给我发短信了",
+    "language": "zh",
+    "situation": "none",
+    "who": "unknown",
+    "confirmation": "好的，我不会再给你发短信了。如果你想让我重新开始，用你自己的话告诉我就行。"
+  },
+  "latencyMs": 1738,
+  "usage": {
+    "input_tokens": 128,
+    "output_tokens": 261,
+    "cache_read_input_tokens": 2410,
+    "cache_creation_input_tokens": 0
+  }
+}

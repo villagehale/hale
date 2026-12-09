@@ -297,6 +297,12 @@ describe('lit: the judge on the one-link ask', () => {
     );
     expect(settled.settled).toBe(true);
     expect(settled.text.split('\n\n').every((bubble) => bubble.length <= 80)).toBe(true);
+    const pause = settleLitWalkReply(
+      'Which reminders would you like for Maya: the Saturday swim or the Tuesday story time?',
+    );
+    expect(pause.settled).toBe(true);
+    expect(pause.text.split('\n\n').every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(pause.text).toContain('Saturday swim');
   });
 
   it('sends an answer to their question without the connect ask', () => {
@@ -315,6 +321,28 @@ describe('lit: the judge on the one-link ask', () => {
     ).toEqual({ ok: true });
     expect(retryProblem('question', 'parent_asked')).toContain('one short bubble');
     expect(retryProblem('topic', 'parent_asked')).toContain('connect ask');
+  });
+
+  it('refuses a yes that still asks, and the retry asks nothing', () => {
+    lit();
+    const yes = blank({ step: 'google', parentWords: 'yes please', parentName: 'Dana' });
+    expect(
+      judgeFriendReply('Great, the link is above.\n\nWhat day should I remind you?', yes, {
+        linkAbove: true,
+        yesToLink: true,
+        offered: [...BOTH],
+      }),
+    ).toMatchObject({ ok: false, reason: 'question', detail: 'asks_nothing' });
+    expect(
+      judgeFriendReply('Great, the link is above.', yes, {
+        linkAbove: true,
+        yesToLink: true,
+        offered: [...BOTH],
+      }),
+    ).toEqual({ ok: true });
+    const problem = retryProblem('question', 'asks_nothing', yes);
+    expect(problem).toContain('asks false');
+    expect(problem).toContain('above');
   });
 
   it('refuses a reply that leads with not having an answer', () => {

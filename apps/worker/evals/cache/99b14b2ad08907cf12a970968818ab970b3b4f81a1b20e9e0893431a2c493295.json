@@ -1,0 +1,17 @@
+{
+  "value": {
+    "intent": "none",
+    "verbatim": "On arrête le soccer en mars, tu peux me rappeler l'inscription au printemps?",
+    "language": "fr",
+    "situation": "none",
+    "who": "unknown",
+    "confirmation": ""
+  },
+  "latencyMs": 991,
+  "usage": {
+    "input_tokens": 150,
+    "output_tokens": 74,
+    "cache_read_input_tokens": 2410,
+    "cache_creation_input_tokens": 0
+  }
+}

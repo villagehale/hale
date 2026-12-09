@@ -1,0 +1,32 @@
+{
+  "value": {
+    "reply": "Good to know, Maya does swim and Leo just started soccer.\n\nWhat should I call you?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "activities": [
+      {
+        "child": "Maya",
+        "activity": "swim lessons",
+        "when": "Saturdays",
+        "health": false
+      },
+      {
+        "child": "Leo",
+        "activity": "soccer",
+        "when": null,
+        "health": false
+      }
+    ],
+    "activitiesNone": false
+  },
+  "latencyMs": 1742,
+  "usage": {
+    "input_tokens": 673,
+    "output_tokens": 294,
+    "cache_read_input_tokens": 9104,
+    "cache_creation_input_tokens": 0
+  }
+}
