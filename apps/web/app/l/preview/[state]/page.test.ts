@@ -1,0 +1,45 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import PaymentPreviewPage from './page';
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe('/l/preview/:state', () => {
+  it('is gone until the page flag is on outside production', async () => {
+    vi.stubEnv('PAYMENT_HANDOFF_PAGE_ENABLED', 'true');
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('NODE_ENV', 'production');
+    await expect(
+      PaymentPreviewPage({ params: Promise.resolve({ state: 'ready' }) }),
+    ).rejects.toThrow();
+  });
+
+  it('renders each stub state when the page flag is on in preview', async () => {
+    vi.stubEnv('PAYMENT_HANDOFF_PAGE_ENABLED', 'true');
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('NODE_ENV', 'production');
+    const ready = renderToStaticMarkup(
+      await PaymentPreviewPage({ params: Promise.resolve({ state: 'ready' }) }),
+    );
+    expect(ready).toContain('Preschool swim');
+    expect(ready).toContain('Pay Halton Hills');
+
+    const paying = renderToStaticMarkup(
+      await PaymentPreviewPage({ params: Promise.resolve({ state: 'paying' }) }),
+    );
+    expect(paying).toContain('fit=1');
+    expect(paying).toContain('ui=false');
+
+    const takeover = renderToStaticMarkup(
+      await PaymentPreviewPage({ params: Promise.resolve({ state: 'takeover' }) }),
+    );
+    expect(takeover).toContain('fit=1');
+    expect(takeover).toContain('I&#x27;m done');
+
+    await expect(
+      PaymentPreviewPage({ params: Promise.resolve({ state: 'nope' }) }),
+    ).rejects.toThrow();
+  });
+});

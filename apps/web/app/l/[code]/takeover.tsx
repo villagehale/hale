@@ -3,6 +3,8 @@
 import { type CSSProperties, useState } from 'react';
 import { POSTHOG_MASK_INPUT_SELECTOR } from '~/lib/analytics/posthog-provider';
 import { TAKEOVER_PAGE_COPY } from '~/lib/signup/login-link/page-copy';
+import { PAYMENT_COPY, TAKEOVER_PHONE_HELP } from './payment/copy';
+import { LiveFrame, PhoneLiveStage } from './phone-live';
 import { GoneScreen } from './vault';
 
 interface TakeoverProps {
@@ -12,6 +14,14 @@ interface TakeoverProps {
   title: string | null;
   description: string | null;
   smsHref: string | null;
+  /** BROWSER_USE_PHONE_VIEWPORT. Off, the frame stays the desktop-sized one. */
+  phoneViewport?: boolean;
+  /**
+   * Preview only. A real card never puts a live URL in the first HTML: the
+   * parent taps, and the URL arrives from POST /live.
+   */
+  initialLiveUrl?: string | null;
+  allowPreviewSrc?: boolean;
 }
 
 /**
@@ -103,14 +113,6 @@ const secondaryButton: CSSProperties = {
   border: '1px solid #444',
 };
 
-const frame: CSSProperties = {
-  width: 'min(1024px, 100%)',
-  height: '70vh',
-  border: '1px solid #333',
-  borderRadius: 12,
-  background: '#000',
-};
-
 const errorText: CSSProperties = { margin: 0, color: '#ffab91', fontSize: 13 };
 
 const check: CSSProperties = {
@@ -125,13 +127,19 @@ const check: CSSProperties = {
   fontSize: 28,
 };
 
-export function TakeoverScreen({ code, host, title, description, smsHref }: TakeoverProps) {
-  const [liveUrl, setLiveUrl] = useState<string | null>(null);
+export function TakeoverScreen({
+  code,
+  host,
+  title,
+  description,
+  smsHref,
+  phoneViewport = false,
+  initialLiveUrl = null,
+  allowPreviewSrc = false,
+}: TakeoverProps) {
+  const [liveUrl, setLiveUrl] = useState<string | null>(initialLiveUrl);
   const [state, setState] = useState<'idle' | 'opening' | 'finishing' | 'done' | 'gone'>('idle');
   const [error, setError] = useState<string | null>(null);
-
-  if (state === 'gone') return <GoneScreen />;
-  if (state === 'done') return <TakeoverDoneScreen smsHref={smsHref} />;
 
   const open = async () => {
     setState('opening');
@@ -155,6 +163,32 @@ export function TakeoverScreen({ code, host, title, description, smsHref }: Take
     setError(TAKEOVER_PAGE_COPY.doneError);
     setState('idle');
   };
+
+  if (state === 'gone') return <GoneScreen />;
+  if (state === 'done') return <TakeoverDoneScreen smsHref={smsHref} />;
+
+  if (phoneViewport && liveUrl) {
+    return (
+      <PhoneLiveStage
+        src={liveUrl}
+        host={host}
+        title={title ?? TAKEOVER_PAGE_COPY.frameTitle(host)}
+        helpLabel={PAYMENT_COPY.help}
+        help={TAKEOVER_PHONE_HELP(host)}
+        exitLabel={TAKEOVER_PAGE_COPY.done}
+        onExit={() => void done()}
+        exiting={state === 'finishing'}
+        error={error}
+        confirmExit={false}
+        exitTitle={TAKEOVER_PAGE_COPY.done}
+        exitLine={TAKEOVER_PHONE_HELP(host)}
+        stayLabel={PAYMENT_COPY.stay}
+        helpTitle={PAYMENT_COPY.help}
+        closeLabel={PAYMENT_COPY.close}
+        allowPreviewSrc={allowPreviewSrc}
+      />
+    );
+  }
 
   return (
     <main className={POSTHOG_MASK_INPUT_SELECTOR} style={page}>
@@ -187,15 +221,29 @@ export function TakeoverScreen({ code, host, title, description, smsHref }: Take
   );
 }
 
-/** The live browser. `autoplay` is all it needs: the vendor's frame gets no clipboard access. */
-export function TakeoverFrame({ liveUrl, host }: { liveUrl: string; host: string }) {
+/**
+ * The live browser. `autoplay` is all it needs while the phone flag is off:
+ * the vendor's frame gets no clipboard access. With the flag on, the source
+ * gains `fit=1` and `ui=false` and the frame is allowed to offer payment and
+ * a passkey. Clipboard stays off.
+ */
+export function TakeoverFrame({
+  liveUrl,
+  host,
+  phoneViewport = false,
+  allowPreviewSrc = false,
+}: {
+  liveUrl: string;
+  host: string;
+  phoneViewport?: boolean;
+  allowPreviewSrc?: boolean;
+}) {
   return (
-    <iframe
-      src={liveUrl}
-      title={TAKEOVER_PAGE_COPY.frameTitle(host)}
-      style={frame}
-      referrerPolicy="no-referrer"
-      allow="autoplay"
+    <LiveFrame
+      liveUrl={liveUrl}
+      host={host}
+      phoneViewport={phoneViewport}
+      allowPreviewSrc={allowPreviewSrc}
     />
   );
 }

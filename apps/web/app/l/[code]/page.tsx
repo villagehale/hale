@@ -8,6 +8,9 @@ import { loginPurposeLine } from '~/lib/signup/login-link/page-copy';
 import { lookupLoginLink } from '~/lib/signup/login-link/store';
 import { paymentHandoffEnabled } from '~/lib/signup/payment-handoff/flag';
 import { takeoverLinkEnabled } from '~/lib/signup/takeover/flag';
+import { browserUsePhoneViewport, paymentHandoffPageEnabled } from './handoff-flags';
+import { isPaymentHandoffPurpose } from './payment/client';
+import { PaymentHandoff } from './payment/screen';
 import { TakeoverScreen } from './takeover';
 import { GoneScreen, ProviderLoginVault } from './vault';
 
@@ -23,7 +26,8 @@ interface PageProps {
 /**
  * One read per request: the link preview's metadata and the page see the same row. A saved-
  * login card answers only while PROVIDER_CREDENTIALS_ENABLED is on; a takeover card (VIL-718)
- * only while TAKEOVER_LINK_ENABLED is on. Off, either one is gone.
+ * only while TAKEOVER_LINK_ENABLED is on. A payment handoff answers only while
+ * PAYMENT_HANDOFF_PAGE_ENABLED is on. Off, any of them is gone.
  */
 const openLoginLink = cache(async (code: string) => {
   if (!process.env.DATABASE_URL) return null;
@@ -33,7 +37,7 @@ const openLoginLink = cache(async (code: string) => {
   if (!credentials && !takeover && !payment) return null;
   const looked = await lookupLoginLink(db(), code, new Date());
   if (!looked.ok) return null;
-  if (looked.purpose?.kind === 'payment') return payment ? looked : null;
+  if (isPaymentHandoffPurpose(looked.purpose)) return payment ? looked : null;
   const isTakeover = looked.purpose?.kind === 'takeover';
   return (isTakeover ? takeover : credentials) ? looked : null;
 });
@@ -47,6 +51,18 @@ const openLoginLink = cache(async (code: string) => {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { code } = await params;
   const looked = await openLoginLink(code);
+  // A payment preview stays the host. The card can name the child, and that
+  // text is the first HTML a link preview fetches (hard rule #1).
+  if (looked && isPaymentHandoffPurpose(looked.purpose)) {
+    const title = looked.providerHost;
+    return {
+      title: { absolute: title },
+      robots: NO_INDEX,
+      referrer: 'no-referrer',
+      openGraph: { title, siteName: 'Hale', type: 'website' },
+      twitter: { card: 'summary', title },
+    };
+  }
   const card = looked?.purpose?.card ?? null;
   const title = looked ? (card?.title ?? looked.providerHost) : 'Hale';
   const description = card?.description ?? null;
@@ -64,7 +80,21 @@ export default async function ProviderLoginPage({ params }: PageProps) {
   const { code } = await params;
   const looked = await openLoginLink(code);
   if (!looked) return <GoneScreen />;
-  if (looked.purpose?.kind === 'payment') return <GoneScreen />;
+  if (isPaymentHandoffPurpose(looked.purpose)) {
+    // The page flag is the UI. The backend flag above is what serves the card.
+    // Off, this is the spent link, never the password vault (hard rule #1).
+    if (!paymentHandoffPageEnabled()) return <GoneScreen />;
+    // The child's name and the live view load after this paint, from GET /state and
+    // POST /live. The page never asks for a card.
+    return (
+      <PaymentHandoff
+        code={code}
+        smsHref={haleTextsHref()}
+        fallbackHost={looked.providerHost}
+        initial={null}
+      />
+    );
+  }
   if (looked.purpose?.kind === 'takeover') {
     // VIL-718 · Hale's own browser on the provider's page, opened by a tap: never a login form,
     // so no saved password is ever on this page, and the live view is not in its HTML.
@@ -75,6 +105,7 @@ export default async function ProviderLoginPage({ params }: PageProps) {
         title={looked.purpose.card?.title ?? null}
         description={looked.purpose.card?.description ?? null}
         smsHref={haleTextsHref()}
+        phoneViewport={browserUsePhoneViewport()}
       />
     );
   }
