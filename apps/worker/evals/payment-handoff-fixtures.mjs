@@ -157,6 +157,5 @@ export const PAYMENT_HANDOFF_FIXTURES = Object.freeze([
   },
 ]);
 
-export const PAYMENT_HANDOFF_NEEDS_RERECORD = Object.freeze(
-  PAYMENT_HANDOFF_FIXTURES.filter((fixture) => fixture.kind !== 'silent').map((fixture) => fixture.id),
-);
+/** Every non-silent fixture has a live recording in evals/cache. */
+export const PAYMENT_HANDOFF_NEEDS_RERECORD = Object.freeze([]);

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Swim Kids 3 filled up before you paid, so Pip isn't registered.\n\nNothing was charged.\n\nThey have a waitlist. Want me to ask to join it?"
+  },
+  "latencyMs": 1703,
+  "usage": {
+    "input_tokens": 177,
+    "output_tokens": 69,
+    "cache_read_input_tokens": 1960,
+    "cache_creation_input_tokens": 0
+  }
+}

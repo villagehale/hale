@@ -1,0 +1,13 @@
+{
+  "value": {
+    "verdict": "says_paid",
+    "question": null
+  },
+  "latencyMs": 1281,
+  "usage": {
+    "input_tokens": 52,
+    "output_tokens": 18,
+    "cache_read_input_tokens": 545,
+    "cache_creation_input_tokens": 0
+  }
+}

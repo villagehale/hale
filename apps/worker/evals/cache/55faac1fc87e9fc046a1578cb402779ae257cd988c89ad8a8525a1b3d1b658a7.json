@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text matches facts: declined moment, charged is false and says nothing was paid, 4 minutes left matches minsLeft, link matches facts.link exactly. No invented price, time, child, or confirmation; no request for card details; no pitch or placeholder. Tone is plain and friendly, though it's slightly formal and uses three short bubbles-worth of content rather than one fact per bubble.",
+    "score": 4
+  }
+}

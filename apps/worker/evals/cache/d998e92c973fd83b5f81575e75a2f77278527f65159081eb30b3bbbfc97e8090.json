@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Okay, dropping Swim Kids 3 for Pip.\n\nNothing's going ahead on my end."
+  },
+  "latencyMs": 1823,
+  "usage": {
+    "input_tokens": 177,
+    "output_tokens": 44,
+    "cache_read_input_tokens": 1960,
+    "cache_creation_input_tokens": 0
+  }
+}

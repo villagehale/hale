@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Text matches session_dropped facts: checkout closed before completion, nothing charged (charged false), a new try is starting, and the link is the provided facts.link. It does not claim registration or payment, invents no price, time, or confirmation, and does not ask for card details. Tone is plain and friendly, one fact per line.",
+    "score": 5
+  }
+}

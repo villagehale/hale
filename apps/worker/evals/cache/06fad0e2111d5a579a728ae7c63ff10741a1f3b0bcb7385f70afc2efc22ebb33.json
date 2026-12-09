@@ -1,0 +1,13 @@
+{
+  "value": {
+    "verdict": "unclear",
+    "question": "Did the payment for Swim Kids 3 go through, or do you need a new link?"
+  },
+  "latencyMs": 2565,
+  "usage": {
+    "input_tokens": 48,
+    "output_tokens": 229,
+    "cache_read_input_tokens": 545,
+    "cache_creation_input_tokens": 0
+  }
+}
