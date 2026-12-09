@@ -163,5 +163,5 @@ export const PAYMENT_HANDOFF_FIXTURES = Object.freeze([
   },
 ]);
 
-/** T12 is the starting moment. It has no live recording yet. */
-export const PAYMENT_HANDOFF_NEEDS_RERECORD = Object.freeze(['T12']);
+/** Every non-silent fixture, T12 included, has a live recording in evals/cache. */
+export const PAYMENT_HANDOFF_NEEDS_RERECORD = Object.freeze([]);
