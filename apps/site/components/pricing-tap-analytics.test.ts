@@ -95,7 +95,7 @@ describe.each(['en', 'fr', 'zh'] as const)('a tap on /pricing, %s', (locale) => 
       {
         tap: 'promo_cta_click',
         cta_placement: 'pricing_plus',
-        cta_label: plusLabel(locale),
+        cta_label: plusLabel(locale).replace(/\s+/g, ' '),
         locale,
       },
     ]);

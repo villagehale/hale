@@ -277,7 +277,7 @@ describe('promo sale label by phase and locale', () => {
         'fr',
         'Soldes des Fêtes',
         ', Plus 59 $/an',
-        "Inscris-toi d'ici le 31 décembre",
+        'Inscris\u2011toi d\u2019ici le 31 décembre',
         '31\u00A0décembre',
       ],
       ['zh', '节日特惠', ', Plus 每年 $59', '12 月 31 日前加入', '12\u00A0月\u00A031\u00A0日'],
@@ -299,7 +299,7 @@ describe('promo sale label by phase and locale', () => {
         locale === 'en'
           ? 'Join by Dec 31.'
           : locale === 'fr'
-            ? "Inscris-toi d'ici le 31 décembre."
+            ? 'Inscris\u2011toi d\u2019ici le 31 décembre.'
             : '12 月 31 日前加入。',
       );
       expect(card, locale).not.toContain('Refund anytime.');
@@ -406,7 +406,7 @@ describe('fr and zh promo copy', () => {
       const offer = pricing.match(/id="founding"[\s\S]*?<\/section>/)?.[0] ?? '';
       if (locale === 'fr') {
         expect(pricing).toContain('Soldes des Fêtes\u00A0: Max à 99 $/an.');
-        expect(offer).toContain('Prends Max, 99 $/an');
+        expect(offer).toContain('Prends\u00A0Max,\u00A099\u00A0$/an');
         expect(offer).toContain('<s class="promo-price-regular">329 $</s>');
         expect(offer).toContain('<s class="promo-price-regular">159 $/an</s>');
         expect(offer).toContain('<b>59 $/an</b>');

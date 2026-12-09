@@ -72,6 +72,7 @@ export function SiteFooter({
   omitPrivacyLink?: boolean;
 }) {
   const t = getTranslator(locale, 'Footer');
+  const header = getTranslator(locale, 'Header');
   const theme = getTranslator(locale, 'ThemeSwitch');
   const lang = getTranslator(locale, 'LanguageSwitcher');
 
@@ -109,7 +110,7 @@ export function SiteFooter({
             <a
               href={localeHref(locale, '/')}
               className="inline-flex min-h-11 items-center gap-2.5"
-              aria-label="Hale, home"
+              aria-label={header('home')}
             >
               <LogoMark size={28} />
               <Wordmark className="text-spruce" />
@@ -151,7 +152,7 @@ export function SiteFooter({
             </div>
           </div>
 
-          <nav aria-label="Footer" className="grid grid-cols-2 gap-8 md:gap-12 lg:w-[38%]">
+          <nav aria-label={t('nav')} className="grid grid-cols-2 gap-8 md:gap-12 lg:w-[38%]">
             {columns.map((column) => (
               <div key={column.heading}>
                 <h2 className="mb-2 text-[14px] font-semibold text-spruce">{column.heading}</h2>

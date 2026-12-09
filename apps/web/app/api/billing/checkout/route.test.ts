@@ -44,6 +44,7 @@ async function post(body: unknown, headers: Record<string, string> = {}) {
 describe('POST /api/billing/checkout', () => {
   beforeEach(() => {
     vi.stubEnv('PLAN_V2_ENABLED', undefined);
+    vi.stubEnv('PRICING_V2_ENABLED', undefined);
     vi.stubEnv('GLOBAL_CONFIG', undefined);
     vi.stubEnv('EDGE_CONFIG', undefined);
   });
@@ -128,18 +129,25 @@ describe('POST /api/billing/checkout', () => {
     expect(createMock).not.toHaveBeenCalled();
   });
 
-  it('never silently falls back to a list price when the promo offer is asked for', async () => {
+  it('charges the promo price after the cutoff when the promo offer is asked for', async () => {
     vi.stubEnv('HOLIDAY_PROMO_ENABLED', 'true');
+    vi.stubEnv('PRICING_V2_ENABLED', 'false');
     vi.stubEnv('PROMO_FOUNDING_ENDS_AT', '2020-01-01T00:00:00Z');
     vi.stubEnv('STRIPE_PRICE_PROMO_PLUS_ANNUAL_CAD', 'price_plus_cad');
     vi.stubEnv('STRIPE_PRICE_PLUS_ANNUAL', 'price_plus_annual_cad');
     vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test');
     vi.stubEnv('APP_URL', 'https://app.example.com');
+    createMock.mockResolvedValue({
+      status: 'created',
+      url: 'https://checkout.stripe.com/c/pay/cs_1',
+    });
 
-    const res = await post({ period: 'annual', offer: 'founding', expectedCurrency: 'CAD' });
-    expect(res.status).toBe(409);
-    expect(await res.json()).toEqual({ error: 'founding_unavailable' });
-    expect(createMock).not.toHaveBeenCalled();
+    const res = await post({ period: 'annual', offer: 'promo', expectedCurrency: 'CAD' });
+    expect(res.status).toBe(200);
+    expect(createMock.mock.calls[0]?.[0]).toMatchObject({
+      priceId: 'price_plus_cad',
+      sku: 'promo_plus_annual',
+    });
   });
 
   it('rewrites a monthly list request during the window to Plus promo annual', async () => {
@@ -217,9 +225,12 @@ describe('POST /api/billing/checkout', () => {
     });
   });
 
-  it('lets list prices through after the cutoff', async () => {
+  it('keeps the holiday promo price when the promo window has already ended', async () => {
     vi.stubEnv('HOLIDAY_PROMO_ENABLED', 'true');
+    vi.stubEnv('PRICING_V2_ENABLED', undefined);
     vi.stubEnv('PROMO_FOUNDING_ENDS_AT', '2020-01-01T00:00:00Z');
+    vi.stubEnv('STRIPE_PRICE_PROMO_PLUS_ANNUAL_CAD', 'price_plus_cad');
+    vi.stubEnv('STRIPE_PRICE_PROMO_MAX_ANNUAL_CAD', 'price_max_cad');
     vi.stubEnv('STRIPE_PRICE_PLUS_ANNUAL', 'price_cad_yr');
     vi.stubEnv('STRIPE_PRICE_MAX_ANNUAL_CAD', 'price_max_list_cad');
     vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test');
@@ -231,21 +242,23 @@ describe('POST /api/billing/checkout', () => {
 
     const res = await post({ period: 'annual' });
     expect(res.status).toBe(200);
-    const arg = createMock.mock.calls[0]?.[0] as { priceId: string; sku: string };
-    expect(arg.priceId).toBe('price_cad_yr');
-    expect(arg.sku).toBe('plus_annual');
-    expect(arg).toMatchObject({ tier: 'plus' });
+    expect(createMock.mock.calls[0]?.[0]).toMatchObject({
+      priceId: 'price_plus_cad',
+      sku: 'promo_plus_annual',
+      tier: 'plus',
+    });
 
     createMock.mockClear();
     const maxAfter = await post({ period: 'annual', tier: 'max' });
     expect(maxAfter.status).toBe(200);
     expect(createMock.mock.calls[0]?.[0]).toMatchObject({
-      priceId: 'price_max_list_cad',
-      sku: 'max_annual',
+      priceId: 'price_max_cad',
+      sku: 'promo_max_annual',
       tier: 'family',
     });
 
     createMock.mockClear();
+    vi.stubEnv('STRIPE_PRICE_PROMO_MAX_ANNUAL_USD', undefined);
     const usdMaxMissing = await post(
       { period: 'annual', tier: 'max' },
       { 'x-vercel-ip-country': 'US' },
@@ -350,7 +363,7 @@ describe('POST /api/billing/checkout', () => {
     expect(await gold.json()).toEqual({ error: 'invalid_tier' });
   });
 
-  it('returns no_price for post-window US Plus when the USD list id is unset', async () => {
+  it('returns no_price after the window when the USD promo id is unset, and does not charge CAD list', async () => {
     vi.stubEnv('HOLIDAY_PROMO_ENABLED', 'true');
     vi.stubEnv('CHECKOUT_SERVER_CURRENCY_ENABLED', 'true');
     vi.stubEnv('PROMO_FOUNDING_ENDS_AT', '2020-01-01T00:00:00Z');

@@ -21,12 +21,13 @@ const applyStripeBillingEvent = (...[event, database, map, options, deps]: Apply
     env: deps?.env ?? pinnedApplyEnv(),
   });
 
-/** The all-flags job sets PLAN_V2_ENABLED. These cases are the off path. */
+/** The all-flags job sets PLAN_V2_ENABLED and PRICING_V2_ENABLED. These cases are the off path. */
 function pinnedApplyEnv(): NodeJS.ProcessEnv {
   return {
     ...process.env,
     STRIPE_REFUND_ENDS_SUBSCRIPTION_ENABLED: 'false',
     PLAN_V2_ENABLED: undefined,
+    PRICING_V2_ENABLED: undefined,
     GLOBAL_CONFIG: undefined,
     EDGE_CONFIG: undefined,
   };
@@ -753,5 +754,79 @@ describe('applyStripeBillingEvent', () => {
       { planV2: true, env: { STRIPE_PRICE_V2_FAMILY_ANNUAL_CAD: 'price_v2' } },
     );
     expect(renewal).toEqual({ status: 'applied', tier: 'plus' });
+  });
+
+  const familyPriceEnv = {
+    STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD: 'price_fam_mo_cad',
+    STRIPE_PRICE_V2_FAMILY_MONTHLY_USD: 'price_fam_mo_usd',
+    STRIPE_PRICE_V2_FAMILY_ANNUAL_CAD: 'price_fam_yr_cad',
+    STRIPE_PRICE_V2_FAMILY_ANNUAL_USD: 'price_fam_yr_usd',
+  };
+
+  it('grants a Plus checkout when plan_v2 is on and pricing_v2 is off', async () => {
+    const { db, rec } = fakeDb({ existingTier: 'free' });
+    const result = await applyStripeBillingEvent(
+      checkout('evt_plan_only', 'plus'),
+      db,
+      MAP,
+      {},
+      {
+        env: {
+          ...pinnedApplyEnv(),
+          PLAN_V2_ENABLED: 'true',
+          PRICING_V2_ENABLED: undefined,
+          ...familyPriceEnv,
+        },
+      },
+    );
+    expect(result).toEqual({ status: 'applied', tier: 'plus' });
+    expect(rec.planWrites).toEqual([{ tier: 'plus' }]);
+  });
+
+  it('grants a Plus checkout when pricing_v2 is on and a Family id is blank', async () => {
+    const { db, rec } = fakeDb({ existingTier: 'free' });
+    const result = await applyStripeBillingEvent(
+      checkout('evt_blank_id', 'plus'),
+      db,
+      MAP,
+      {},
+      {
+        env: {
+          ...pinnedApplyEnv(),
+          PLAN_V2_ENABLED: 'true',
+          PRICING_V2_ENABLED: 'true',
+          ...familyPriceEnv,
+          STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD: '   ',
+        },
+      },
+    );
+    expect(result).toEqual({ status: 'applied', tier: 'plus' });
+    expect(rec.planWrites).toEqual([{ tier: 'plus' }]);
+  });
+
+  it('refuses a non-v2 checkout when pricing_v2 is on and the four Family ids are set', async () => {
+    const alerts: Array<Record<string, unknown>> = [];
+    const { db, rec } = fakeDb({ existingTier: 'free' });
+    const result = await applyStripeBillingEvent(
+      checkout('evt_priced', 'plus'),
+      db,
+      MAP,
+      {},
+      {
+        env: {
+          ...pinnedApplyEnv(),
+          PLAN_V2_ENABLED: undefined,
+          PRICING_V2_ENABLED: 'true',
+          ...familyPriceEnv,
+        },
+        onDisallowedPrice: async (info) => {
+          alerts.push(info);
+          return 'sent';
+        },
+      },
+    );
+    expect(result.status).toBe('refund_ready');
+    expect(alerts[0]).toMatchObject({ reason: 'not_v2' });
+    expect(rec.planWrites).toEqual([]);
   });
 });

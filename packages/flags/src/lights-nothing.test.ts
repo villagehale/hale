@@ -132,6 +132,7 @@ describe('PostHog can light nothing: every catalog flag on in PostHog', () => {
     expect(envOnly.map((spec) => spec.key)).toContain('thread-onboarding-v2');
     expect(envOnly.map((spec) => spec.key)).toContain('max-entitlements');
     expect(envOnly.map((spec) => spec.key)).toContain('plan-v2');
+    expect(envOnly.map((spec) => spec.key)).toContain('pricing-v2');
     expect(envOnly.map((spec) => spec.key)).toContain('text-start-door');
     expect(envOnly.map((spec) => spec.key)).toContain('plan-change-payer');
     for (const spec of envOnly) {

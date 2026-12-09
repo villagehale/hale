@@ -1486,6 +1486,7 @@ describe.each(['/api/billing/checkout', '/api/promo/join/checkout'])('the real %
     vi.stubGlobal('fetch', fake.fetch);
     for (const [name, value] of Object.entries({
       PLAN_V2_ENABLED: undefined,
+      PRICING_V2_ENABLED: undefined,
       GLOBAL_CONFIG: undefined,
       EDGE_CONFIG: undefined,
       HOLIDAY_PROMO_ENABLED: 'true',

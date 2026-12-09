@@ -37,6 +37,9 @@ describe('every locale renders the redesign', () => {
   it('opens on the approved H1 in each language', () => {
     expect(HTML.en).toContain('class="h1-lead"');
     expect(HTML.en).toContain('An AI family agent that signs your kids up.');
+    expect(HTML.en).toContain(
+      'Starting Dec 15, Hale fills in the registration and puts it on your calendar. You just tap to pay. Until then, text Hale your kids\u2019 ages and it sends you the exact signup link.',
+    );
     expect(HTML.en).toContain('h1-name');
     expect(HTML.en).toContain('You say yes.');
     expect(HTML.en).toContain('Signs your kids up for classes');

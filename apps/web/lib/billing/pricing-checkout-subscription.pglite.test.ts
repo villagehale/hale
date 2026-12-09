@@ -5,9 +5,9 @@ import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
+import { BUYER_PROOF, BUYER_PROOF_HASH } from '~/lib/testing/checkout-buyer';
 import { type FakeStripe, createFakeStripe, stripeError } from '~/lib/testing/fake-stripe';
 import { type TestDb, createTestDb, seedFamily } from '~/lib/testing/pglite';
-import { BUYER_PROOF, BUYER_PROOF_HASH } from '~/lib/testing/checkout-buyer';
 import { POST as openRoute } from '../../app/api/billing/pricing-checkout/open/route';
 import { POST as verifyRoute } from '../../app/api/billing/pricing-checkout/verify/route';
 import { POST as webhookRoute } from '../../app/api/webhooks/[provider]/route';
@@ -41,6 +41,7 @@ const CLEAR = { STRIPE_CLEAR_DELETED_SUBSCRIPTION_ENABLED: 'true' };
 const ALL_ON = { ...REVOKE, ...CLEAR, STRIPE_REFUND_ENDS_SUBSCRIPTION_ENABLED: 'true' };
 const ALL_OFF = {
   PLAN_V2_ENABLED: 'false',
+  PRICING_V2_ENABLED: 'false',
   GLOBAL_CONFIG: '',
   EDGE_CONFIG: '',
   STRIPE_BILLING_REVOKE_ENABLED: 'false',

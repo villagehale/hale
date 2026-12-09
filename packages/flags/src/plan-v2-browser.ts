@@ -10,7 +10,6 @@ export {
   PLAN_V2_PRICE_ENV_NAMES,
   PLAN_V2_SURFACES,
   classifyPlanV2Edge,
-  closePlanV2UnlessReady,
   isPlanV2Marker,
   planV2ConnectionString,
   planV2Missing,
@@ -39,8 +38,4 @@ export async function readPlanV2(): Promise<never> {
 
 export async function planV2Enabled(): Promise<never> {
   throw new Error('@hale/flags: plan-v2 is read on the server');
-}
-
-export function reportPlanV2ReadinessAtBoot(): never {
-  throw new Error('@hale/flags: plan-v2 readiness is reported on the server');
 }

@@ -1,5 +1,5 @@
 import { type Database, schema } from '@hale/db';
-import { planV2Enabled } from '@hale/flags';
+import { pricingV2Enabled } from '@hale/flags';
 import type { PlanTier } from '@hale/types';
 import { and, eq } from 'drizzle-orm';
 import { grantedPlanTier } from '~/lib/billing/comp-entitlement';
@@ -156,7 +156,10 @@ export interface ApplyStripeBillingDeps {
   }) => Promise<OpsPageOutcome | undefined>;
   /** Test seam for the refused-Stripe and refund-pending pages. */
   pageDeps?: FailurePageDeps;
-  /** Overrides the plan_v2 read. Omitted reads `planV2Enabled`. */
+  /**
+   * Overrides the pricing_v2 read. Omitted reads `pricingV2Enabled`. The name
+   * stays `planV2` because `decidePaidSessionGrant` still calls the option that.
+   */
   planV2?: boolean;
 }
 
@@ -173,7 +176,7 @@ export async function applyStripeBillingEvent(
   }
   const now = paidEventOccurredAt(event, deps.now ?? new Date());
   const env = deps.env ?? process.env;
-  const planV2 = deps.planV2 ?? (await planV2Enabled(env));
+  const planV2 = deps.planV2 ?? (await pricingV2Enabled(env));
   const priceDecision = decidePaidSessionGrant(event, now, env, { planV2 });
   if (priceDecision.status === 'disallowed') {
     return markRefundReady(event, eventId, priceDecision, database, priceTierMap, deps);

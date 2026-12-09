@@ -55,7 +55,6 @@ export {
   PLAN_V2_PRICE_ENV_NAMES,
   PLAN_V2_SURFACES,
   classifyPlanV2Edge,
-  closePlanV2UnlessReady,
   isPlanV2Marker,
   planV2ConnectionString,
   planV2Enabled,
@@ -63,7 +62,6 @@ export {
   planV2Readiness,
   planV2Surface,
   readPlanV2,
-  reportPlanV2ReadinessAtBoot,
   resetPlanV2ForTests,
   resolvePlanV2,
   setPlanV2EdgeReaderForTests,
@@ -77,3 +75,17 @@ export {
   type PlanV2Source,
   type PlanV2Surface,
 } from './plan-v2-read.js';
+export {
+  PRICING_V2_PRICE_ENV_NAMES,
+  pricingV2Enabled,
+  pricingV2Missing,
+  pricingV2Readiness,
+  readPricingV2,
+  reportPricingV2ReadinessAtBoot,
+  resetPricingV2ForTests,
+  resolvePricingV2,
+  type PricingV2PriceEnvName,
+  type PricingV2Read,
+  type PricingV2Ready,
+  type PricingV2Source,
+} from './pricing-v2-read.js';

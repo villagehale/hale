@@ -5,26 +5,25 @@ import {
   isFoundingPromoWindowOpen,
   parseFoundingPromoEndsAt,
 } from '@hale/types';
-import { checkoutServerCurrencyEnabled, holidayPromoEnabled } from './flags.js';
+import { holidayPromoEnabled } from './flags.js';
 import { promoPriceLabel } from './price-display.js';
 import { stripePaymentLinkUrl } from './promo-preview.js';
 
 export type PaidTier = 'plus' | 'family';
 
 /**
- * Env-driven Stripe price selection for the holiday promo and the USD list path.
+ * Env-driven Stripe price selection for the holiday promo.
  *
  * Amounts are never read here. Promo yearly ids arrive as
  * STRIPE_PRICE_PROMO_{PLUS,MAX}_ANNUAL_{CAD,USD}. Leftover
  * STRIPE_PRICE_FOUNDING_ANNUAL_* names are not selected for checkout, not
- * on the grant map, and not in the lockdown keep-alive set. After the
- * cutoff, Max list annual ids (`STRIPE_PRICE_MAX_ANNUAL_{CAD,USD}`) are
- * purchasable.
+ * on the grant map, and not in the lockdown keep-alive set.
  *
- * During the window every new checkout is that tier's promo yearly price for
- * the visitor's currency — never a list or monthly id, even if the client asked.
- * Missing promo id is unavailable (never a silent list charge). After the
- * window, new checkouts never pick promo. The promo price covers the first
+ * While the holiday flag is on, every new checkout is that tier's promo
+ * yearly price for the visitor's currency, including after 2027-01-01
+ * 00:00 America/Toronto. A date does not select a list id. `PRICING_V2_ENABLED`
+ * is what leaves this path; this file does not read it. Missing promo id is
+ * unavailable (never a silent list charge). The promo price covers the first
  * year only; `firstYearRenewal` names the regular price it renews at.
  */
 
@@ -425,21 +424,6 @@ export function renewalPriceIdForSubscription(
   return null;
 }
 
-function listSelection(
-  currency: BillingCurrency,
-  period: BillingPeriod,
-  env: Record<string, string | undefined>,
-): CheckoutPrice | null {
-  const priceId = plusListPriceId(currency, period, env);
-  if (!priceId) return null;
-  return {
-    priceId,
-    sku: period === 'annual' ? 'plus_annual' : 'plus_monthly',
-    currency,
-    period,
-  };
-}
-
 function promoSelection(
   tier: PaidTier,
   currency: BillingCurrency,
@@ -470,35 +454,20 @@ function bfSelection(
   };
 }
 
-function maxListSelection(
-  currency: BillingCurrency,
-  env: Record<string, string | undefined>,
-): CheckoutPrice | null {
-  const priceId = maxListAnnualPriceId(currency, env);
-  if (!priceId) return null;
-  return {
-    priceId,
-    sku: 'max_annual',
-    currency,
-    period: 'annual',
-  };
-}
-
 /**
  * Pick the Stripe price for a new checkout.
  *
- * 1. Flag off and not a preview caller → unavailable (the route 404s).
- * 2. Window open → that tier's promo yearly for the visitor's currency.
- *    Client period / list / monthly env ids are ignored. Missing promo id
- *    is unavailable.
- * 3. After the window, Plus uses that currency's list price. USD list is
- *    US$14/mo (`STRIPE_PRICE_PLUS_MONTHLY_USD`) or US$119/yr
- *    (`STRIPE_PRICE_PLUS_ANNUAL_USD`). When CHECKOUT_SERVER_CURRENCY_ENABLED
- *    is exactly `true`, a missing USD id is `no_price` — never the CAD id.
- *    With the flag off, USD still falls back to CAD. Max uses only that
- *    currency's dedicated `STRIPE_PRICE_MAX_ANNUAL_*` id — never CAD-for-USD,
- *    never `STRIPE_PRICE_FAMILY_ANNUAL`, never Plus list. Missing is
- *    unavailable. Preview callers do not get list prices after the cutoff.
+ * 1. Holiday flag off and not a preview caller → unavailable (the route 404s).
+ * 2. Black Friday window and the holiday flag on → that tier's one-day id
+ *    when it is set. A missing id falls through to the season promo price.
+ * 3. Holiday flag on → that tier's promo yearly id, including after
+ *    2027-01-01 00:00 America/Toronto. Client period and list env ids are
+ *    ignored. A missing promo id is unavailable, never a list id.
+ * 4. Preview with the holiday flag off still gets the promo price only while
+ *    the window is open, then `flag_off`. Preview does not get a list price.
+ *
+ * `PRICING_V2_ENABLED` is the switch off this path. The checkout routes read
+ * it and do not call this function when it is on. This function does not.
  */
 export function resolveCheckoutPrice(input: {
   currency: BillingCurrency;
@@ -524,29 +493,15 @@ export function resolveCheckoutPrice(input: {
     if (bf) return { status: 'selected', price: bf };
   }
 
-  if (foundingWindowOpen(input.now, env)) {
+  // The date does not choose a list price. Promo continues while the holiday
+  // flag is on. Preview with that flag off ends when the window ends.
+  if (holidayPromoEnabled(env) || foundingWindowOpen(input.now, env)) {
     const promo = promoSelection(tier, input.currency, env);
     if (!promo) return { status: 'unavailable', reason: 'no_price' };
     return { status: 'selected', price: promo };
   }
 
-  if (!holidayPromoEnabled(env)) {
-    return { status: 'unavailable', reason: 'flag_off' };
-  }
-
-  if (tier === 'family') {
-    const maxNative = maxListSelection(input.currency, env);
-    if (maxNative) return { status: 'selected', price: maxNative };
-    return { status: 'unavailable', reason: 'no_price' };
-  }
-
-  const native = listSelection(input.currency, input.period, env);
-  if (native) return { status: 'selected', price: native };
-  if (!checkoutServerCurrencyEnabled(env) && input.currency !== 'CAD') {
-    const cad = listSelection('CAD', input.period, env);
-    if (cad) return { status: 'selected', price: cad };
-  }
-  return { status: 'unavailable', reason: 'no_price' };
+  return { status: 'unavailable', reason: 'flag_off' };
 }
 
 /** The yearly label checkout will charge. The one-day price, or the season price. */

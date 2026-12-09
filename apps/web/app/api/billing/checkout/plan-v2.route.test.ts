@@ -1,9 +1,5 @@
-import { resetPlanV2ForTests } from '@hale/flags/plan-v2';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PROMO_JOIN_COOKIE, signPromoJoinBinding } from '~/lib/billing/promo-join-cookie';
-
-const STORE = 'https://global-config.vercel.com/ecfg_test?token=test-token';
-let storeOn = false;
 
 const CHECKOUT_URL = 'https://checkout.stripe.com/c/pay/cs_test_v2?s=internal&utm_source=internal';
 
@@ -59,8 +55,9 @@ const PRICES = {
 };
 
 function armV2(extra: Record<string, string | undefined> = {}): void {
-  vi.stubEnv('PLAN_V2_ENABLED', 'true');
-  vi.stubEnv('GLOBAL_CONFIG', STORE);
+  vi.stubEnv('PRICING_V2_ENABLED', 'true');
+  vi.stubEnv('PLAN_V2_ENABLED', undefined);
+  vi.stubEnv('GLOBAL_CONFIG', undefined);
   vi.stubEnv('EDGE_CONFIG', undefined);
   vi.stubEnv('FAMILY_PLUS_ENABLED', undefined);
   vi.stubEnv('APP_URL', 'https://app.example.com');
@@ -68,21 +65,12 @@ function armV2(extra: Record<string, string | undefined> = {}): void {
   for (const [name, value] of Object.entries({ ...PRICES, ...extra })) {
     vi.stubEnv(name, value);
   }
-  storeOn = true;
-}
-
-/** The route imports a fresh flags module after `resetModules`. Arm that one. */
-async function bindPlanV2(): Promise<void> {
-  if (!storeOn) return;
-  const flags = await import('@hale/flags/plan-v2');
-  flags.setPlanV2EdgeReaderForTests(async () => true);
 }
 
 async function postBilling(
   body: unknown,
   headers: Record<string, string> = { 'x-vercel-ip-country': 'CA' },
 ) {
-  await bindPlanV2();
   const { POST } = await import('./route');
   return POST(
     new Request('https://app.example.com/api/billing/checkout', {
@@ -94,7 +82,6 @@ async function postBilling(
 }
 
 async function postJoin(body: unknown, country = 'CA') {
-  await bindPlanV2();
   const { POST } = await import('../../promo/join/checkout/route');
   const cookie = `${PROMO_JOIN_COOKIE}=${signPromoJoinBinding({
     familyId: 'fam-join',
@@ -117,8 +104,6 @@ async function postJoin(body: unknown, country = 'CA') {
 describe('plan_v2 checkout routes', () => {
   beforeEach(() => {
     vi.resetModules();
-    resetPlanV2ForTests();
-    storeOn = false;
     familyState.planTier = 'free';
     resolveFamilyMock.mockResolvedValue('fam-9');
     claimMock.mockResolvedValue({ status: 'list', foundingNumber: null });
@@ -126,7 +111,6 @@ describe('plan_v2 checkout routes', () => {
   });
 
   afterEach(() => {
-    resetPlanV2ForTests();
     vi.unstubAllEnvs();
     vi.resetModules();
     createMock.mockReset();
@@ -134,13 +118,18 @@ describe('plan_v2 checkout routes', () => {
     resolveFamilyMock.mockReset();
   });
 
-  it('stays on the holiday path while plan_v2 is off', async () => {
-    vi.stubEnv('PLAN_V2_ENABLED', undefined);
-    vi.stubEnv('GLOBAL_CONFIG', undefined);
-    vi.stubEnv('EDGE_CONFIG', undefined);
-    const res = await postBilling({ tier: 'plus', period: 'annual' });
-    expect(res.status).toBe(404);
+  it('keeps the holiday checkout when plan_v2 is on and pricing_v2 is off', async () => {
+    armV2();
+    vi.stubEnv('PRICING_V2_ENABLED', undefined);
+    vi.stubEnv('PLAN_V2_ENABLED', 'true');
+    const billing = await postBilling({ tier: 'plus', period: 'annual' });
+    expect(billing.status).toBe(404);
+    expect(await billing.json()).toEqual({ error: 'not_found' });
+    const join = await postJoin({ tier: 'max' });
+    expect(join.status).toBe(404);
+    expect(await join.json()).toEqual({ error: 'not_found' });
     expect(createMock).not.toHaveBeenCalled();
+    expect(claimMock).not.toHaveBeenCalled();
   });
 
   it('refuses plus, max, and promo', async () => {
@@ -220,10 +209,15 @@ describe('plan_v2 checkout routes', () => {
     expect(await retired.json()).toEqual({ error: 'sku_retired' });
   });
 
-  it('stays on the holiday path when a v2 price id is missing', async () => {
-    armV2({ STRIPE_PRICE_V2_FOUNDING_FAMILY_ANNUAL_CAD: undefined });
-    const res = await postBilling({ tier: 'family', period: 'annual' });
-    expect(res.status).toBe(404);
+  it('stays on the holiday path when pricing_v2 is on and a Family id is blank', async () => {
+    armV2({ STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD: '   ' });
+    vi.stubEnv('PLAN_V2_ENABLED', 'true');
+    const billing = await postBilling({ tier: 'family', period: 'annual' });
+    expect(billing.status).toBe(404);
+    expect(await billing.json()).toEqual({ error: 'not_found' });
+    const join = await postJoin({ tier: 'family', period: 'annual' });
+    expect(join.status).toBe(404);
+    expect(await join.json()).toEqual({ error: 'not_found' });
     expect(createMock).not.toHaveBeenCalled();
     expect(claimMock).not.toHaveBeenCalled();
   });

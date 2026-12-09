@@ -182,8 +182,8 @@ describe('resolveBlackFridayOffer', () => {
     expect(blackFridayPlanButton('en', 'plus', '$39/yr')).toBe('Get Plus, $39/yr');
     expect(blackFridayPlanButton('en', 'max', '$59/yr')).toBe('Get Max at $59/yr');
     expect(blackFridayPlanButton('en', 'max', '$99/yr')).toBe('Get Max at $99/yr');
-    expect(blackFridayPlanButton('fr', 'plus', '$39/yr')).toBe('Prends Plus, 39 $/an');
-    expect(blackFridayPlanButton('fr', 'max', '$99/yr')).toBe('Prends Max, 99 $/an');
+    expect(blackFridayPlanButton('fr', 'plus', '$39/yr')).toBe('Prends\u00A0Plus,\u00A039\u00A0$/an');
+    expect(blackFridayPlanButton('fr', 'max', '$99/yr')).toBe('Prends\u00A0Max,\u00A099\u00A0$/an');
     expect(blackFridayPlanButton('zh', 'max', '$49/yr')).toBe('开通 Max，每年 $49');
     expect(blackFridayPlanButton('zh', 'max', '$99/yr')).toBe('开通 Max，每年 $99');
     expect(blackFridayMaxHeadline('fr', '$59/yr')).toBe('Cyber Monday : Max à 59 $/an.');
