@@ -211,6 +211,7 @@ const DOORS = [
   'lib/memory/workstream-followup.ts#runWorkstreamFollowupSweep createOutboundTransport if deps.transport ??',
   'lib/party/reminders.ts#defaultPartyReminderDeps createOutboundTransport',
   'lib/registration/sequence/run.ts#defaultSequenceRunDeps createOutboundTransport',
+  'lib/signup/payment-handoff/from-env.ts#pollPaymentHandoffsFromEnv createOutboundTransport',
   'lib/signup/plan/notice.ts#signupPlanDepsFromEnv createOutboundTransport',
   'lib/signup/plan/notice.ts#signupPlanPrepDepsFromEnv createOutboundTransport',
   'lib/signup/plan/takeover.ts#takeoverDepsFromEnv createOutboundTransport',

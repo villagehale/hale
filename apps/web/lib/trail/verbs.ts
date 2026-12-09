@@ -596,6 +596,7 @@ export const AUDIT_VERBS = [
   'registration_window_remembered',
   'registration_reminder_armed',
   'authorized_signup_step',
+  'payment_handoff',
   // ── watched spots (VIL-337) ─────────────────────────────────────────────
   'watched_spot_armed',
   'watched_spot_arm_failed',
@@ -2248,6 +2249,11 @@ const VERBS: Record<AuditVerb, Verb> = {
   // before the flag is lit.
   authorized_signup_step: {
     sentence: 'Hale recorded a step of a signup you authorized',
+    family: 'note',
+  },
+  // The parent pays on the provider's page. The sentence does not say Hale paid.
+  payment_handoff: {
+    sentence: 'Hale held a signup at the provider payment page for you to pay',
     family: 'note',
   },
   // ── watched spots (VIL-337) ─────────────────────────────────────────────
