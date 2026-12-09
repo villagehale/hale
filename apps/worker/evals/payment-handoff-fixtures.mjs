@@ -108,6 +108,12 @@ export const PAYMENT_HANDOFF_FIXTURES = Object.freeze([
     { dayTime: null, priceCents: null, holdMinutes: null, city: null },
     'The parent dropped this one and Hale let it go. No other class, no link, no pitch.',
   ),
+  notice(
+    'T12',
+    'starting',
+    { link: LINK, holdMinutes: null },
+    'The parent is about to pay. It names Pip, Swim Kids 3, and the pay link. It does not say the payment went through or that Pip is registered. It does not ask for a card number, an expiry, or a security code.',
+  ),
   {
     id: 'R1',
     kind: 'reply',
@@ -157,5 +163,5 @@ export const PAYMENT_HANDOFF_FIXTURES = Object.freeze([
   },
 ]);
 
-/** Every non-silent fixture has a live recording in evals/cache. */
-export const PAYMENT_HANDOFF_NEEDS_RERECORD = Object.freeze([]);
+/** T12 is the starting moment. It has no live recording yet. */
+export const PAYMENT_HANDOFF_NEEDS_RERECORD = Object.freeze(['T12']);

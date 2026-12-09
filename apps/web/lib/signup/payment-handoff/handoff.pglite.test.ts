@@ -388,6 +388,92 @@ describe('payment handoff poller', () => {
     await pollPaymentHandoffs(harness.db.database, now, stuckPorts);
     expect(stuckPages).toEqual(['paid_unfinished']);
   });
+
+  it('finishes a newer paid row while a paged row is still stuck', async () => {
+    const seeded = await family();
+    const now = new Date();
+    await harness.db.database
+      .update(schema.paymentAttempts)
+      .set({ status: 'failed', updatedAt: now })
+      .where(eq(schema.paymentAttempts.status, 'ready'));
+    await harness.db.database
+      .update(schema.paymentAttempts)
+      .set({ status: 'failed', updatedAt: now })
+      .where(eq(schema.paymentAttempts.status, 'paying'));
+    await harness.db.database
+      .update(schema.paymentAttempts)
+      .set({ paidToldAt: now, paidBooking: 'no_session', updatedAt: now })
+      .where(eq(schema.paymentAttempts.status, 'paid'));
+    const [paged] = await harness.db.database
+      .insert(schema.paymentAttempts)
+      .values({
+        familyId: seeded.familyId,
+        parentUserId: seeded.parentUserId,
+        childId: seeded.childId,
+        lane: 'plan',
+        providerHost: HOST,
+        programLabel: 'Preschool Swim Sat 9:00',
+        status: 'paid',
+        holdExpiresAt: new Date(now.getTime() + 10 * 60_000),
+        paidAt: new Date(now.getTime() - 10 * 60_000),
+        paidPagedAt: now,
+        paidFinishTries: PAID_FINISH_LIMIT,
+        mailDueAt: new Date(now.getTime() + 60 * 60_000),
+        createdAt: new Date(now.getTime() - 10 * 60_000),
+        updatedAt: now,
+      })
+      .returning();
+    const [newer] = await harness.db.database
+      .insert(schema.paymentAttempts)
+      .values({
+        familyId: seeded.familyId,
+        parentUserId: seeded.parentUserId,
+        childId: seeded.childId,
+        lane: 'plan',
+        providerHost: HOST,
+        programLabel: 'Preschool Swim Sat 9:00',
+        status: 'paid',
+        holdExpiresAt: new Date(now.getTime() + 10 * 60_000),
+        paidAt: new Date(now.getTime() - 60_000),
+        sessionStartsAt: new Date('2027-01-09T14:00:00.000Z'),
+        sessionEndsAt: new Date('2027-01-09T14:45:00.000Z'),
+        mailDueAt: new Date(now.getTime() + 60 * 60_000),
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning();
+    if (!paged || !newer) throw new Error('no attempt');
+    const sent: string[] = [];
+    await pollPaymentHandoffs(harness.db.database, now, {
+      readPage: async () => ({ ...EMPTY_PAGE, read: 'no_browser' as const }),
+      readMail: async () => ({ status: 'not_connected' as const }),
+      classify: async () => null,
+      recordBooking: async (attempt, at) => {
+        if (attempt.id === paged.id) throw new Error('booking_down');
+        return recordPaidBooking(harness.db.database, attempt, at);
+      },
+      write: async () => ({ status: 'written' as const, text: 'You are in.' }),
+      deliver: async (input: { dedupeKey: string }) => {
+        sent.push(input.dedupeKey);
+        return 'sent' as const;
+      },
+      stopBrowser: async () => undefined,
+      page: async () => undefined,
+    });
+    const [pagedAfter] = await harness.db.database
+      .select()
+      .from(schema.paymentAttempts)
+      .where(eq(schema.paymentAttempts.id, paged.id));
+    const [newerAfter] = await harness.db.database
+      .select()
+      .from(schema.paymentAttempts)
+      .where(eq(schema.paymentAttempts.id, newer.id));
+    expect(pagedAfter?.paidFinishTries).toBe(PAID_FINISH_LIMIT);
+    expect(pagedAfter?.paidToldAt).toBeNull();
+    expect(newerAfter?.bookingId).not.toBeNull();
+    expect(newerAfter?.paidToldAt).not.toBeNull();
+    expect(sent).toEqual([`payment-handoff:${newer.id}:paid`]);
+  });
 });
 
 describe('payment handoff replies', () => {

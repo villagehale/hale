@@ -8,11 +8,11 @@ import { readFamilyAccountNotes } from '~/lib/signup/auto-registration/gmail-inb
 import { advancePendingApprovals } from '~/lib/signup/auto-registration/pending-approval';
 import { browserUseSignupRunnerFromEnv } from '~/lib/signup/browser-use/runner';
 import { authorizedSignupSwitchOn, signupRunRecordEnabled } from '~/lib/signup/flag';
+import { pollPaymentHandoffsFromEnv } from '~/lib/signup/payment-handoff/from-env';
 import { registrationPlanRunEnabled } from '~/lib/signup/plan/flag';
 import { signupPlanDepsFromEnv, signupPlanPrepDepsFromEnv } from '~/lib/signup/plan/notice';
 import { runDueSignupPlanPrep } from '~/lib/signup/plan/prep';
 import { runDueSignupPlans } from '~/lib/signup/plan/run';
-import { pollPaymentHandoffsFromEnv } from '~/lib/signup/payment-handoff/from-env';
 import { resumeApprovedAccountRun } from '~/lib/signup/run';
 import { captureSignupRun, recordSignupRuns } from '~/lib/signup/run-record';
 

@@ -207,7 +207,11 @@ export function paidFollowupDone(
   return bookingSettled(attempt) && attempt.paidToldAt != null;
 }
 
-/** One unfinished paid row per tick. The try is counted before the work, so a crash still counts. */
+/**
+ * One unfinished paid row per tick. The try is counted before the work, so a crash still counts.
+ * A row already paged to ops waits behind rows that have not been paged, so one stuck
+ * payment does not take every minute.
+ */
 export async function claimPaidFinish(
   database: Database,
   now: Date,
@@ -224,7 +228,10 @@ export async function claimPaidFinish(
         ),
       ),
     )
-    .orderBy(asc(schema.paymentAttempts.paidAt))
+    .orderBy(
+      sql`${schema.paymentAttempts.paidPagedAt} is null desc`,
+      asc(schema.paymentAttempts.paidAt),
+    )
     .limit(1);
   if (!row || paidFollowupDone(row)) return null;
   const [claimed] = await database

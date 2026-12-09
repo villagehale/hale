@@ -60,13 +60,16 @@ describe('payment handoff state', () => {
     expect(nudgeDue({ ...open, now: new Date(NOW.getTime() + 3 * 60_000) })).toBe(false);
   });
 
-  it('floors a hold to five-minute steps and never above the time left', () => {
+  it('says whole minutes under ten, and five-minute steps from ten up', () => {
     const later = new Date(NOW.getTime() + 14 * 60_000 + 30_000);
     expect(statedHoldMinutes(NOW, later)).toBe(10);
     expect(statedHoldMinutes(NOW, new Date(NOW.getTime() + 15 * 60_000))).toBe(15);
-    expect(statedHoldMinutes(NOW, new Date(NOW.getTime() + 9 * 60_000 + 59_000))).toBe(5);
+    expect(statedHoldMinutes(NOW, new Date(NOW.getTime() + 11 * 60_000))).toBe(10);
+    expect(statedHoldMinutes(NOW, new Date(NOW.getTime() + 10 * 60_000))).toBe(10);
+    expect(statedHoldMinutes(NOW, new Date(NOW.getTime() + 9 * 60_000 + 59_000))).toBe(9);
+    expect(statedHoldMinutes(NOW, new Date(NOW.getTime() + 4 * 60_000))).toBe(4);
+    expect(statedHoldMinutes(NOW, new Date(NOW.getTime() + 30_000))).toBe(0);
     expect(statedMinutesLeft(NOW, new Date(NOW.getTime() + 4 * 60_000 + 30_000))).toBe(4);
-    expect(statedHoldMinutes(NOW, new Date(NOW.getTime() + 4 * 60_000))).toBe(0);
   });
 });
 

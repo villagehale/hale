@@ -64,12 +64,13 @@ export const DEFAULT_HOLD_MS = 15 * 60_000;
 export const MAIL_CHECKS = MAIL_OFFSETS_MS.length;
 
 /**
- * Minutes to say for a hold. Steps of five, and never more than the minutes
- * actually left. Fourteen minutes is ten, not fifteen.
+ * Minutes to say for a hold. Under ten, the whole minutes left. At ten or more,
+ * a five-minute step, and never more than the minutes actually left. Fourteen
+ * minutes is ten, not fifteen. Nine is nine, not five.
  */
 export function statedHoldMinutes(now: Date, holdExpiresAt: Date): number {
   const whole = Math.floor((holdExpiresAt.getTime() - now.getTime()) / 60_000);
-  if (whole <= 0) return 0;
+  if (whole < 10) return Math.max(0, whole);
   return Math.floor(whole / 5) * 5;
 }
 
