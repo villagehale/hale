@@ -1,0 +1,20 @@
+.lockup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  color: #17294a;
+}
+
+.cream {
+  color: #f4f1ea;
+}
+
+.logo {
+  width: 28px;
+  height: 28px;
+  border-radius: 30%;
+  object-fit: cover;
+  display: block;
+  flex: none;
+}

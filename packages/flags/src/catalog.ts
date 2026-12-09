@@ -539,6 +539,12 @@ export const PAYMENT_ENV_ONLY = [
     note: 'env-only; exact `true`, and only while BROWSER_USE_SIGNUP_HARDENING_ENABLED is exact `true` too; BROWSER_USE_SIGNUP_PAYMENT_FAMILIES, when set, narrows it to those family ids and never turns it on; nothing in PostHog may turn this on',
   },
   {
+    env: 'PAYMENT_HANDOFF_PAGE_ENABLED',
+    posthogKey: null,
+    type: 'boolean' as const,
+    note: 'env-only; exact `true`; the parent /l payment page only. It does not charge, collect a card, or turn BROWSER_USE_SIGNUP_PAYMENT_ENABLED on. Nothing in PostHog may turn this on',
+  },
+  {
     env: 'REGISTRATION_FREE_CHECKOUT_ENABLED',
     posthogKey: null,
     type: 'boolean' as const,

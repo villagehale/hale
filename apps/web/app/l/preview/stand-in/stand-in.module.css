@@ -1,0 +1,63 @@
+.page {
+  min-height: 100dvh;
+  margin: 0;
+  background: var(--color-card);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+}
+
+.brand {
+  padding: calc(0.85rem + env(safe-area-inset-top)) 20px 0.75rem;
+  background: #fdfcfa;
+}
+
+.banner {
+  margin: 0;
+  padding: 0.9rem 1.15rem;
+  background: var(--color-ink);
+  color: var(--color-on-ink);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.body {
+  padding: 1.25rem 1.15rem 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.body h1 {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.25;
+  color: var(--color-ink);
+}
+
+.line {
+  margin: 0;
+  color: var(--color-ink-2);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.amount {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.slot {
+  margin-top: 0.5rem;
+  border: 1px dashed var(--color-rule-strong);
+  border-radius: var(--r-md);
+  min-height: 8rem;
+  padding: 1rem;
+  color: var(--color-ink-3);
+  font-size: 0.95rem;
+  line-height: 1.4;
+}

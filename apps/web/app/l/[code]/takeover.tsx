@@ -3,6 +3,10 @@
 import { type CSSProperties, useState } from 'react';
 import { POSTHOG_MASK_INPUT_SELECTOR } from '~/lib/analytics/posthog-provider';
 import { TAKEOVER_PAGE_COPY } from '~/lib/signup/login-link/page-copy';
+import { HaleLockup } from '../lockup';
+import { PAYMENT_COPY, TAKEOVER_PHONE_HELP } from './payment/copy';
+import { PaymentMessage } from './payment/screen';
+import { LiveFrame, PhoneLiveStage } from './phone-live';
 import { GoneScreen } from './vault';
 
 interface TakeoverProps {
@@ -12,6 +16,14 @@ interface TakeoverProps {
   title: string | null;
   description: string | null;
   smsHref: string | null;
+  /** BROWSER_USE_PHONE_VIEWPORT. Off, the frame stays the desktop-sized one. */
+  phoneViewport?: boolean;
+  /**
+   * Preview only. A real card never puts a live URL in the first HTML: the
+   * parent taps, and the URL arrives from POST /live.
+   */
+  initialLiveUrl?: string | null;
+  allowPreviewSrc?: boolean;
 }
 
 /**
@@ -68,29 +80,27 @@ async function finish(code: string): Promise<TakeoverAnswer> {
 }
 
 const page: CSSProperties = {
-  minHeight: '100vh',
+  minHeight: '100dvh',
   margin: 0,
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'center',
   gap: 16,
-  background: '#111',
-  color: '#f4f1ea',
-  fontFamily: 'Inter, system-ui, sans-serif',
+  background: '#fdfcfa',
+  color: '#17294a',
+  fontFamily: 'var(--font-body), system-ui, sans-serif',
   textAlign: 'center',
   padding: 24,
 };
 
-const heading: CSSProperties = { margin: 0, fontWeight: 500, color: 'inherit' };
-
-const logo: CSSProperties = { width: 56, height: 56, borderRadius: 14, objectFit: 'cover' };
+const heading: CSSProperties = { margin: 0, fontWeight: 600, color: 'inherit' };
 
 const button: CSSProperties = {
   border: 0,
-  borderRadius: 999,
-  padding: '12px 20px',
-  background: '#e8f5e9',
-  color: '#111',
+  borderRadius: 12,
+  padding: '14px 18px',
+  background: '#17294a',
+  color: '#fff',
   fontWeight: 600,
   textDecoration: 'none',
   cursor: 'pointer',
@@ -99,39 +109,25 @@ const button: CSSProperties = {
 const secondaryButton: CSSProperties = {
   ...button,
   background: 'transparent',
-  color: 'inherit',
-  border: '1px solid #444',
+  color: '#17294a',
+  border: '1px solid #17294a',
 };
 
-const frame: CSSProperties = {
-  width: 'min(1024px, 100%)',
-  height: '70vh',
-  border: '1px solid #333',
-  borderRadius: 12,
-  background: '#000',
-};
+const errorText: CSSProperties = { margin: 0, color: '#8b3a3a', fontSize: 13 };
 
-const errorText: CSSProperties = { margin: 0, color: '#ffab91', fontSize: 13 };
-
-const check: CSSProperties = {
-  width: 56,
-  height: 56,
-  borderRadius: 999,
-  background: '#2e7d32',
-  color: '#fff',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  fontSize: 28,
-};
-
-export function TakeoverScreen({ code, host, title, description, smsHref }: TakeoverProps) {
-  const [liveUrl, setLiveUrl] = useState<string | null>(null);
+export function TakeoverScreen({
+  code,
+  host,
+  title,
+  description,
+  smsHref,
+  phoneViewport = false,
+  initialLiveUrl = null,
+  allowPreviewSrc = false,
+}: TakeoverProps) {
+  const [liveUrl, setLiveUrl] = useState<string | null>(initialLiveUrl);
   const [state, setState] = useState<'idle' | 'opening' | 'finishing' | 'done' | 'gone'>('idle');
   const [error, setError] = useState<string | null>(null);
-
-  if (state === 'gone') return <GoneScreen />;
-  if (state === 'done') return <TakeoverDoneScreen smsHref={smsHref} />;
 
   const open = async () => {
     setState('opening');
@@ -156,9 +152,35 @@ export function TakeoverScreen({ code, host, title, description, smsHref }: Take
     setState('idle');
   };
 
+  if (state === 'gone') return <GoneScreen />;
+  if (state === 'done') return <TakeoverDoneScreen smsHref={smsHref} />;
+
+  if (phoneViewport && liveUrl) {
+    return (
+      <PhoneLiveStage
+        src={liveUrl}
+        host={host}
+        title={title ?? TAKEOVER_PAGE_COPY.frameTitle(host)}
+        helpLabel={PAYMENT_COPY.help}
+        help={TAKEOVER_PHONE_HELP(host)}
+        exitLabel={TAKEOVER_PAGE_COPY.done}
+        onExit={() => void done()}
+        exiting={state === 'finishing'}
+        error={error}
+        confirmExit={false}
+        exitTitle={TAKEOVER_PAGE_COPY.done}
+        exitLine={TAKEOVER_PHONE_HELP(host)}
+        stayLabel={PAYMENT_COPY.stay}
+        helpTitle={PAYMENT_COPY.help}
+        closeLabel={PAYMENT_COPY.close}
+        allowPreviewSrc={allowPreviewSrc}
+      />
+    );
+  }
+
   return (
     <main className={POSTHOG_MASK_INPUT_SELECTOR} style={page}>
-      <img src="/connect/hale-logo.jpeg" alt="" style={logo} />
+      <HaleLockup />
       <h1 style={{ ...heading, fontSize: 26, maxWidth: 520 }}>{title ?? host}</h1>
       {description ? <p style={{ opacity: 0.7, margin: 0, maxWidth: 520 }}>{description}</p> : null}
       {liveUrl ? (
@@ -187,33 +209,41 @@ export function TakeoverScreen({ code, host, title, description, smsHref }: Take
   );
 }
 
-/** The live browser. `autoplay` is all it needs: the vendor's frame gets no clipboard access. */
-export function TakeoverFrame({ liveUrl, host }: { liveUrl: string; host: string }) {
+/**
+ * The live browser. `autoplay` is all it needs while the phone flag is off:
+ * the vendor's frame gets no clipboard access. With the flag on, the source
+ * gains `fit=1` and `ui=false` and the frame is allowed to offer payment and
+ * a passkey. Clipboard stays off.
+ */
+export function TakeoverFrame({
+  liveUrl,
+  host,
+  phoneViewport = false,
+  allowPreviewSrc = false,
+}: {
+  liveUrl: string;
+  host: string;
+  phoneViewport?: boolean;
+  allowPreviewSrc?: boolean;
+}) {
   return (
-    <iframe
-      src={liveUrl}
-      title={TAKEOVER_PAGE_COPY.frameTitle(host)}
-      style={frame}
-      referrerPolicy="no-referrer"
-      allow="autoplay"
+    <LiveFrame
+      liveUrl={liveUrl}
+      host={host}
+      phoneViewport={phoneViewport}
+      allowPreviewSrc={allowPreviewSrc}
     />
   );
 }
 
 export function TakeoverDoneScreen({ smsHref }: { smsHref: string | null }) {
   return (
-    <main style={{ ...page, justifyContent: 'center' }}>
-      <img src="/connect/hale-logo.jpeg" alt="" style={logo} />
-      <span style={check} aria-hidden>
-        ✓
-      </span>
-      <h1 style={{ ...heading, fontSize: 32 }}>{TAKEOVER_PAGE_COPY.doneHeading}</h1>
-      <p style={{ margin: 0, opacity: 0.8 }}>{TAKEOVER_PAGE_COPY.doneLine}</p>
-      {smsHref ? (
-        <a href={smsHref} style={button}>
-          {TAKEOVER_PAGE_COPY.backToHale}
-        </a>
-      ) : null}
-    </main>
+    <PaymentMessage
+      heading={TAKEOVER_PAGE_COPY.doneHeading}
+      line={TAKEOVER_PAGE_COPY.doneLine}
+      smsHref={smsHref}
+      button={TAKEOVER_PAGE_COPY.backToHale}
+      mark={<span aria-hidden="true">✓</span>}
+    />
   );
 }

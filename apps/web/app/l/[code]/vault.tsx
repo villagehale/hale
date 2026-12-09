@@ -3,6 +3,8 @@
 import { type CSSProperties, useState } from 'react';
 import { POSTHOG_MASK_INPUT_SELECTOR } from '~/lib/analytics/posthog-provider';
 import { LOGIN_PAGE_COPY, SPENT_LINK_LINE } from '~/lib/signup/login-link/page-copy';
+import { HaleLockup } from '../lockup';
+import { PaymentMessage } from './payment/screen';
 
 interface VaultProps {
   code: string;
@@ -66,13 +68,6 @@ const heading: CSSProperties = {
   margin: 0,
   fontWeight: 500,
   color: 'inherit',
-};
-
-const logo: CSSProperties = {
-  width: 64,
-  height: 64,
-  borderRadius: 16,
-  objectFit: 'cover',
 };
 
 const check: CSSProperties = {
@@ -143,7 +138,7 @@ export function ProviderLoginVault({ code, host, purpose, retentionDays, smsHref
 
   return (
     <main className={POSTHOG_MASK_INPUT_SELECTOR} style={page}>
-      <img src="/connect/hale-logo.jpeg" alt="" style={logo} />
+      <HaleLockup tone="cream" />
       <h1 style={{ ...heading, fontSize: 28, maxWidth: 420 }}>{LOGIN_PAGE_COPY.heading(host)}</h1>
       {purpose ? <p style={{ opacity: 0.7, margin: 0, maxWidth: 420 }}>{purpose}</p> : null}
       <form
@@ -210,7 +205,7 @@ export function ProviderLoginVault({ code, host, purpose, retentionDays, smsHref
 export function SavedScreen({ host, smsHref }: { host: string; smsHref: string | null }) {
   return (
     <main style={page}>
-      <img src="/connect/hale-logo.jpeg" alt="" style={logo} />
+      <HaleLockup tone="cream" />
       <span style={check} aria-hidden>
         ✓
       </span>
@@ -225,10 +220,6 @@ export function SavedScreen({ host, smsHref }: { host: string; smsHref: string |
   );
 }
 
-export function GoneScreen() {
-  return (
-    <main style={page}>
-      <h1 style={{ ...heading, fontSize: 28 }}>{SPENT_LINK_LINE}</h1>
-    </main>
-  );
+export function GoneScreen({ smsHref = null }: { smsHref?: string | null }) {
+  return <PaymentMessage heading={SPENT_LINK_LINE} line={null} smsHref={smsHref} />;
 }

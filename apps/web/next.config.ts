@@ -132,6 +132,19 @@ const config: NextConfig = {
       './lib/registration/pdf-worker.mjs',
       '../../node_modules/unpdf/**',
     ],
+    // The payment link card reads these off disk. next/og cannot use the
+    // variable woff2 faces, so the static instances travel with the route.
+    // They stay out of app/fonts/, which is the page faces only.
+    '/l/[code]/card': [
+      './app/l/og-fonts/figtree-700.ttf',
+      './app/l/og-fonts/fraunces-600.ttf',
+      './public/connect/hale-logo.jpeg',
+    ],
+    '/l/preview/[state]/opengraph-image': [
+      './app/l/og-fonts/figtree-700.ttf',
+      './app/l/og-fonts/fraunces-600.ttf',
+      './public/connect/hale-logo.jpeg',
+    ],
   },
   webpack: (config, { isServer, nextRuntime }) => {
     // Workspace packages use ESM '.js' import specifiers against .ts sources;
