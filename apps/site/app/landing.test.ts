@@ -50,10 +50,10 @@ describe('landing — the redesign hero', () => {
     expect(html).toContain('shore-art');
     expect([...html.matchAll(/<h1[\s>]/g)]).toHaveLength(1);
     expect(html).toContain('class="h1-lead"');
-    expect(html).toContain('Hale signs your kids up.');
+    expect(html).toContain('An AI family agent that signs your kids up.');
     expect(html).toContain('h1-name');
     expect(html).toContain('You say yes.');
-    expect(html).not.toContain('Hale signs your kids up.<br/>');
+    expect(html).not.toContain('An AI family agent that signs your kids up.<br/>');
     expect(html).toContain('Signs your kids up for classes');
     expect(html).toContain('From \u201cwe should\u201d to \u201cwe\u2019re in.\u201d');
     expect(html).not.toContain('From \u201cwe should\u201d<br/>to \u201cwe\u2019re in.\u201d');

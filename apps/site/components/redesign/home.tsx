@@ -12,6 +12,7 @@ import {
 } from '~/lib/billing/plain-price';
 import {
   H1_BRUSH,
+  H1_LEAD,
   HERO_SUB,
   SIGNUP_ANSWER,
 } from '~/lib/site/narrative';
@@ -119,7 +120,7 @@ export function RedesignHome({
         {t("Signs your kids up for classes")}
       </span>
       <h1 className={locale === "fr" ? "h1-fr" : undefined}>
-        <span className="h1-lead">{t("Hale signs your kids up.")}</span>
+        <span className="h1-lead">{t(H1_LEAD)}</span>
         <span className={`h1-name ${heroBrush.className}`}>{t(H1_BRUSH)}</span>
       </h1>
       <p className="sub">{t(heroSub)}</p>
