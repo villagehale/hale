@@ -28,6 +28,7 @@ import {
   assertRunFlags,
   cachedToolCall,
   dryReportLine,
+  evalGatewayOptions,
   installEvalSpendCap,
   isDryRun,
   lazyAnthropic,
@@ -155,7 +156,7 @@ async function record() {
   }
 
   installEvalSpendCap();
-  const getClient = lazyAnthropic('friend-marks');
+  const getClient = lazyAnthropic('friend-marks', () => evalGatewayOptions());
   const cost = makeCost();
   const cachedOnly = process.argv.includes('--cached-only');
   const { voice, lane } = await loadSubject();
