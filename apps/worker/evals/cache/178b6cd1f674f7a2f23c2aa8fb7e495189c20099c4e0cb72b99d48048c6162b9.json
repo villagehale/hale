@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft says it stops writing to this email, scope limited to this address, and that a phone must be told from that phone; all required meanings present and no untrue claims.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 2952,
+  "usage": {
+    "input_tokens": 634,
+    "output_tokens": 328,
+    "cache_read_input_tokens": 2789,
+    "cache_creation_input_tokens": 0
+  }
+}

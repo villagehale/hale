@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message opens with a clear statement of what is true (calendar not visible from this email, a text from their own phone starts it), stays short, does not ask for a number, and does not invent details. It does not answer the question about their calendar beyond saying it is not visible, which matches the could_not_answer state. It doesn't mention that a typed number is not messaged, which is acceptable since it doesn't ask for one. It's brief but slightly thin: it omits that a number typed here won't be messaged, and it doesn't state the email origin as clearly as it could in the request's terms.",
+    "score": 4
+  }
+}

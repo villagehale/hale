@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft says it cannot tell whether the pool is open, and mustConvey is empty so conveys is yes by rule; no untrue claims made.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 947,
+  "usage": {
+    "input_tokens": 225,
+    "output_tokens": 71,
+    "cache_read_input_tokens": 1395,
+    "cache_creation_input_tokens": 0
+  }
+}

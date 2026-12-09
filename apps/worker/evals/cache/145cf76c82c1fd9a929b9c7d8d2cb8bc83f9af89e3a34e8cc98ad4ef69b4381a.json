@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message answers the pool question with the true limit (pool hours come from the pool's own line), keeps the email-origin explanation, asks for no number, and stays short in English. It does not say Hale could not find the pool's hours as a bare refusal; it names the pool's own line as the place to check, which is the correct limit. Minor issue: it leads with the limit rather than the pool's hours, but that limit is what was asked, so score stays high.",
+    "score": 4
+  }
+}

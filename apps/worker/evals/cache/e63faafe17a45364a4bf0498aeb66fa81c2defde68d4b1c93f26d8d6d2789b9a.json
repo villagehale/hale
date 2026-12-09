@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft states the email stop, limits it to this address, and says a phone stops only when they say stop from it.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1724,
+  "usage": {
+    "input_tokens": 253,
+    "output_tokens": 232,
+    "cache_read_input_tokens": 1395,
+    "cache_creation_input_tokens": 0
+  }
+}

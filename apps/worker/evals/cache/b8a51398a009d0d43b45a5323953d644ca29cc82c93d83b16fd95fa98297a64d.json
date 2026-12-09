@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": true,
+    "text": "Got it, 416-555-0100 is your mobile.\n\nThis thread came from an email, so your family isn't visible from here yet.\n\nA text from that phone is what starts it, and then I can show what's coming up."
+  },
+  "latencyMs": 1447,
+  "usage": {
+    "input_tokens": 225,
+    "output_tokens": 87,
+    "cache_read_input_tokens": 2902,
+    "cache_creation_input_tokens": 0
+  }
+}

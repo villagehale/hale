@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "draft conveys soccer coverage once family set up and that a mobile text starts it, without asking for a number or claiming tracking",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 3534,
+  "usage": {
+    "input_tokens": 658,
+    "output_tokens": 319,
+    "cache_read_input_tokens": 2789,
+    "cache_creation_input_tokens": 0
+  }
+}

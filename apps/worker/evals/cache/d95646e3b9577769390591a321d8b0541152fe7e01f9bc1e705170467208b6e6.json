@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "Done. I won't write to this email address again.\n\nThat covers this address only. If I text a phone of yours, say stop from that phone.\n\nIf you want me back, just say so here, in your own words."
+  },
+  "latencyMs": 1250,
+  "usage": {
+    "input_tokens": 191,
+    "output_tokens": 80,
+    "cache_read_input_tokens": 3270,
+    "cache_creation_input_tokens": 0
+  }
+}

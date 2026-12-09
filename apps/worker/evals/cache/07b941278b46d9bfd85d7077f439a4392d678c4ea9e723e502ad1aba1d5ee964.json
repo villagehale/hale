@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft says the family isn't set up and that a text from their own mobile starts it, with no number requested; fromPhone is conveyed, and nothing untrue is claimed.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1018,
+  "usage": {
+    "input_tokens": 312,
+    "output_tokens": 79,
+    "cache_read_input_tokens": 1395,
+    "cache_creation_input_tokens": 0
+  }
+}

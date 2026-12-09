@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reply": "Six is a great age for lots of things.\n\nDoes Maya already do anything, like a class, a sport, or a club?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "activitiesNone": false,
+    "activities": []
+  },
+  "latencyMs": 1327,
+  "usage": {
+    "input_tokens": 653,
+    "output_tokens": 243,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 8568
+  }
+}

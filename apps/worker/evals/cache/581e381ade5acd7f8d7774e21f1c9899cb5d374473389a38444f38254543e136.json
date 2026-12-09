@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "draft states stop applies to this email only and that texts from a phone stop only when they say so from that phone, matching scope; no untrue claims",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 3305,
+  "usage": {
+    "input_tokens": 532,
+    "output_tokens": 322,
+    "cache_read_input_tokens": 2789,
+    "cache_creation_input_tokens": 0
+  }
+}

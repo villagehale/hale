@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "draft says to start by texting Hale from their own phone without asking for a number, and makes no untrue claims",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 3359,
+  "usage": {
+    "input_tokens": 632,
+    "output_tokens": 312,
+    "cache_read_input_tokens": 2789,
+    "cache_creation_input_tokens": 0
+  }
+}

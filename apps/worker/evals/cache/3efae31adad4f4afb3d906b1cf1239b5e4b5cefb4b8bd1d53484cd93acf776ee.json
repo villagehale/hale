@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "draft states texting from own mobile starts it and asks no number; no untrue claims",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 3606,
+  "usage": {
+    "input_tokens": 540,
+    "output_tokens": 305,
+    "cache_read_input_tokens": 2789,
+    "cache_creation_input_tokens": 0
+  }
+}

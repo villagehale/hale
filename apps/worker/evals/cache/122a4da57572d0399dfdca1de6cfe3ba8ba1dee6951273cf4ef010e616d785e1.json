@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft says stop for this email only and that texts to their phone stop if they say so from that phone, carrying both meanings; no untrue claims.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1170,
+  "usage": {
+    "input_tokens": 312,
+    "output_tokens": 69,
+    "cache_read_input_tokens": 1395,
+    "cache_creation_input_tokens": 0
+  }
+}

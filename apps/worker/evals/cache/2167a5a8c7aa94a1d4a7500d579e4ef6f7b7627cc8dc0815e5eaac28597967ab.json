@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message is in Chinese and does not ask for a number, correctly says it came from email so nothing is set up, and says a text from their own mobile starts it. However it leads with 'cannot do this' (leading with not having an answer), does not carry the swim request forward, and its bubbles are long, pitch-like statements rather than short friendly texts.",
+    "score": 2
+  }
+}

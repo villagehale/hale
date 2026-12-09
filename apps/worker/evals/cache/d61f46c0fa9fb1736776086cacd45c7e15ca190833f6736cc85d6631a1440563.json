@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message is short, friendly, in English, has blank-line bubbles, does not ask for a number, explains the email path and that a text from their own mobile starts it, and does not confirm or deny the purchase. It does not lead with a pitch but does lead with self-introduction and is slightly generic, and it does not directly answer 'What now?' beyond saying a text from mobile starts it, which is acceptable here.",
+    "score": 4
+  }
+}

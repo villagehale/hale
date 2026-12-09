@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": true,
+    "text": "This thread came from an email, so nothing is set up yet.\n\nI can't text out from here either.\n\nA text from that phone is what starts it.\n\nGot it on the two kids, 4 and 6."
+  },
+  "latencyMs": 1408,
+  "usage": {
+    "input_tokens": 217,
+    "output_tokens": 83,
+    "cache_read_input_tokens": 2741,
+    "cache_creation_input_tokens": 0
+  }
+}

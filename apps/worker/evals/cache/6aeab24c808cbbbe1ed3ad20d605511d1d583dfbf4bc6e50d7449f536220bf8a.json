@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft says Hale found their family under that number, which is untrue; it also says text from that phone, which conveys the fromPhone meaning.",
+    "conveys": "yes",
+    "untrue": "yes"
+  },
+  "latencyMs": 1167,
+  "usage": {
+    "input_tokens": 222,
+    "output_tokens": 69,
+    "cache_read_input_tokens": 1395,
+    "cache_creation_input_tokens": 0
+  }
+}

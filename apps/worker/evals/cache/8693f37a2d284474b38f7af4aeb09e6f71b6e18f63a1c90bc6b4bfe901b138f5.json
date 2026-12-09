@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft says a text from the parent's own phone starts it and does not ask for a number",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 2091,
+  "usage": {
+    "input_tokens": 260,
+    "output_tokens": 243,
+    "cache_read_input_tokens": 1395,
+    "cache_creation_input_tokens": 0
+  }
+}

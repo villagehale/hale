@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "Good to have you back, this thread is open again.\n\nTexts to your phone aren't back on, and nothing is set up.\n\nThis came from an email, so I can't see your family from here.\n\nA text you send from your own mobile is how it starts."
+  },
+  "latencyMs": 1709,
+  "usage": {
+    "input_tokens": 202,
+    "output_tokens": 96,
+    "cache_read_input_tokens": 3270,
+    "cache_creation_input_tokens": 0
+  }
+}

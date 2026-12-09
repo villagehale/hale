@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "你好！我是 Hale，一个 AI，帮忙规划孩子一年里有什么活动、接下来有什么安排。\n\n游泳课的报名我这边没法直接帮你办。\n\n这条消息是从邮件来的，所以暂时看不到你的家庭，也还没有设置任何东西。\n\n用你自己的手机给我发一条短信，就可以开始了。"
+  },
+  "latencyMs": 2226,
+  "usage": {
+    "input_tokens": 216,
+    "output_tokens": 150,
+    "cache_read_input_tokens": 2741,
+    "cache_creation_input_tokens": 0
+  }
+}

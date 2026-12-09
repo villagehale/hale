@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "Ugh, that sounds so rough. Nights like that wear you right down.\n\nBe kind to yourself today. Doing the bare minimum counts.\n\nI'm Hale, by the way. This came from an email, so nothing is set up yet.\n\nA text from your own mobile is how it starts."
+  },
+  "latencyMs": 1625,
+  "usage": {
+    "input_tokens": 209,
+    "output_tokens": 115,
+    "cache_read_input_tokens": 3303,
+    "cache_creation_input_tokens": 0
+  }
+}

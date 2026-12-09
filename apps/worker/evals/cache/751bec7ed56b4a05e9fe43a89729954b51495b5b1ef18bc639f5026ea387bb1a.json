@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message answers the pool-hours question only with no answer (answerState no_source), correctly says the request came from email and a text from their own mobile starts it, and does not ask for a number or pitch. It is not wrong, but it leads with not having an answer and implies the number was checked rather than simply absent; it also says the number belongs to the pool, which is an assumption not in the facts. Reasonably good but not ideal.",
+    "score": 3
+  }
+}

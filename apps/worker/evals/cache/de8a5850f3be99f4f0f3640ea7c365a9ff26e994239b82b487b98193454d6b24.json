@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "That 416 number is the pool's, not yours, so it isn't a number I can use.\n\nI don't have today's hours, so a quick call to them will tell you.\n\nThis message came from an email, so nothing is set up yet.\n\nA text from your own mobile is how it starts."
+  },
+  "latencyMs": 2377,
+  "usage": {
+    "input_tokens": 212,
+    "output_tokens": 107,
+    "cache_read_input_tokens": 3061,
+    "cache_creation_input_tokens": 0
+  }
+}

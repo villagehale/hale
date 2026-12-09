@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft confirms stop for this email address, scopes it to this address only, and explains phone texts stop when they reply from that phone; all required meanings present.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1220,
+  "usage": {
+    "input_tokens": 254,
+    "output_tokens": 72,
+    "cache_read_input_tokens": 1356,
+    "cache_creation_input_tokens": 0
+  }
+}

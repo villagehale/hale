@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message wrongly confirms the number as their mobile and says it is the number that will start the service, which is a number-handling error; it also says a text 'from that phone' will work, implying the typed number is linked, and it does not directly answer the calendar question, though it correctly says the family is not visible from email.",
+    "score": 2
+  }
+}

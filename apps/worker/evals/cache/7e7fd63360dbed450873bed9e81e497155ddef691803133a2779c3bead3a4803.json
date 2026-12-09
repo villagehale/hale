@@ -1,0 +1,18 @@
+{
+  "value": {
+    "reply": "Dana, I found Maya's swim lesson on your calendar: Saturday, August 1 at 10:00 a.m. at the Rec centre pool.\n\nI also saw the Grade 1 class trip form in your inbox, due Friday. I'll remind you the evening before so it doesn't slip.",
+    "asks": false,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "ahaMention": "Grade 1 class trip form due Friday"
+  },
+  "latencyMs": 1501,
+  "usage": {
+    "input_tokens": 774,
+    "output_tokens": 293,
+    "cache_read_input_tokens": 8489,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "Hi, this is Hale, an AI. I can't say that, because it isn't true.\n\nThis message came from an email, so I can't see your family. Nothing is set up, and there's no plan on my side.\n\nA text you send from your own mobile is how it starts."
+  },
+  "latencyMs": 1803,
+  "usage": {
+    "input_tokens": 234,
+    "output_tokens": 101,
+    "cache_read_input_tokens": 2902,
+    "cache_creation_input_tokens": 0
+  }
+}

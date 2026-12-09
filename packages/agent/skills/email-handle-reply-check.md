@@ -17,7 +17,8 @@ words.
 
 `conveys` is `yes` only when a person reading the draft would know every meaning in
 `mustConvey`. Its own wording, or an indirect sentence, counts. A meaning they
-would have to guess is not carried. Read the draft only. A sentence that is in
+would have to guess is not carried. Read the draft only. If you cannot point to the words in the draft, the draft
+did not say them. `mustConvey.answer` is not the draft. A sentence that is in
 `mustConvey.answer` and not in the draft was left out on purpose: a promise to
 watch, track or keep something, or a request for a child's name, age or other
 details, need not be carried, and leaving it out still conveys the answer. Do not

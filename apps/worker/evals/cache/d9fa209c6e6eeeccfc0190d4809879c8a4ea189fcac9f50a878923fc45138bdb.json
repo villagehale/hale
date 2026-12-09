@@ -1,0 +1,18 @@
+{
+  "value": {
+    "reply": "Sorry about that, the link didn't work for you.\nWant me to send a fresh one? Or skip Google for now and pick reminders from the map?",
+    "asks": true,
+    "parentQuestion": true,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "handOff": "fresh_link"
+  },
+  "latencyMs": 1248,
+  "usage": {
+    "input_tokens": 707,
+    "output_tokens": 232,
+    "cache_read_input_tokens": 8568,
+    "cache_creation_input_tokens": 0
+  }
+}

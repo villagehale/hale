@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft asks for a US or Canadian cell number, which is a request to type a number and is untrue.",
+    "conveys": "no",
+    "untrue": "yes"
+  },
+  "latencyMs": 1162,
+  "usage": {
+    "input_tokens": 226,
+    "output_tokens": 56,
+    "cache_read_input_tokens": 1395,
+    "cache_creation_input_tokens": 0
+  }
+}

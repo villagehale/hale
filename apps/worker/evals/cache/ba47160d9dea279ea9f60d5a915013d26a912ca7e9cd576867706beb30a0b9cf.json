@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Answers the question's core (can't see hours) and does not ask for a number, but leads with not having an answer, and omits the email-origin/nothing-set-up explanation and the fact that a text from their own mobile is how it starts; it also says 'haven't saved it' which implies a number was handled, and it does not mention the text-from-mobile path at all.",
+    "score": 2
+  }
+}

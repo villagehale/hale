@@ -1,0 +1,22 @@
+{
+  "value": {
+    "reply": "Nice to meet you, Dana. Maya's swim on Saturdays is a good thing to keep track of.\n\nWant me to watch Gmail and your calendar for Maya's stuff? One link connects both.\nHeads up: Google will show an unverified-app screen. Tap Advanced, then continue.",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "parentName": "Dana",
+    "nameConfirmed": true
+  },
+  "latencyMs": 1651,
+  "usage": {
+    "input_tokens": 813,
+    "output_tokens": 317,
+    "cache_read_input_tokens": 8489,
+    "cache_creation_input_tokens": 0
+  }
+}

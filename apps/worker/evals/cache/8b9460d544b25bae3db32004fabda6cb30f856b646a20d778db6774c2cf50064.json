@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": true,
+    "text": "Hi, this is Hale, an AI.\n\nThis thread came from an email, so nothing is set up here yet.\n\nI can't text a code out from here.\n\nA text from that phone is what works. That's how it starts."
+  },
+  "latencyMs": 1592,
+  "usage": {
+    "input_tokens": 213,
+    "output_tokens": 89,
+    "cache_read_input_tokens": 2741,
+    "cache_creation_input_tokens": 0
+  }
+}

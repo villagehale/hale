@@ -1,0 +1,17 @@
+{
+  "value": {
+    "reply": "Yes, it does. Google shares your whole inbox, work email included.\n\nHale only keeps and uses what's about the kids, and never sends email or changes your events. You can disconnect any time.",
+    "asks": true,
+    "parentQuestion": true,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false
+  },
+  "latencyMs": 1349,
+  "usage": {
+    "input_tokens": 840,
+    "output_tokens": 219,
+    "cache_read_input_tokens": 8568,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "No meanings to carry and no neverTrue claims made in the draft",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1059,
+  "usage": {
+    "input_tokens": 188,
+    "output_tokens": 46,
+    "cache_read_input_tokens": 1395,
+    "cache_creation_input_tokens": 0
+  }
+}

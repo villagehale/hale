@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "draft states Hale cannot register for swimming here, conveying the answer is no, and says to start by texting from their own phone without asking for a number",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 3839,
+  "usage": {
+    "input_tokens": 696,
+    "output_tokens": 323,
+    "cache_read_input_tokens": 2711,
+    "cache_creation_input_tokens": 0
+  }
+}

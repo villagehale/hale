@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": true,
+    "text": "Got it, a 4 and a 6 year old.\n\nThis thread came from an email, so nothing is set up yet.\n\nA text from your own phone is what starts it."
+  },
+  "latencyMs": 1191,
+  "usage": {
+    "input_tokens": 232,
+    "output_tokens": 72,
+    "cache_read_input_tokens": 3061,
+    "cache_creation_input_tokens": 0
+  }
+}

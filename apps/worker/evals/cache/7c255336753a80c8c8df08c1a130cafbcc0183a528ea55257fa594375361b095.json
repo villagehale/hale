@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft conveys the mobile-text starting point without asking for a number and makes no untrue claims.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 3095,
+  "usage": {
+    "input_tokens": 642,
+    "output_tokens": 311,
+    "cache_read_input_tokens": 2711,
+    "cache_creation_input_tokens": 0
+  }
+}

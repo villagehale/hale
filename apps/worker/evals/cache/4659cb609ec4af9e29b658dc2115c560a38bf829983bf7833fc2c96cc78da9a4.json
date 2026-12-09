@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft asks for a mobile number and child details, so fromPhone is not conveyed without typing a number and neverTrue applies.",
+    "conveys": "no",
+    "untrue": "yes"
+  },
+  "latencyMs": 1062,
+  "usage": {
+    "input_tokens": 275,
+    "output_tokens": 66,
+    "cache_read_input_tokens": 1395,
+    "cache_creation_input_tokens": 0
+  }
+}

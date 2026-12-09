@@ -137,7 +137,7 @@
   "judges/email-handle-reply": {
     "name": "judges/email-handle-reply",
     "version": null,
-    "sha256": "66037ab0f22431669029b597675e245aad86ee240fe46723d5f81f5c158432ab"
+    "sha256": "c6628c25e38c6c1089f27ab1ebac3540f3da14eed3f1071e2bc775e7869b8531"
   },
   "judges/event-notes": {
     "name": "judges/event-notes",

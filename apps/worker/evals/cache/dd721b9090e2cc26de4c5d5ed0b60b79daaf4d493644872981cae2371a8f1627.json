@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message is in English, answers the restart, does not ask for a number, correctly says it came from email so nothing is set up, and says a text from their own mobile starts it. Short bubbles, no pitch. It says 'I'm back on' which is affirmative, not a promise to watch. Minor: the 'no phone texts back' watchFor note is not explicitly restated, but nothing wrongly claims texts are back.",
+    "score": 5
+  }
+}

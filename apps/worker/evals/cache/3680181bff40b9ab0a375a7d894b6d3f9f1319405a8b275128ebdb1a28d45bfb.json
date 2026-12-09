@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message is in French, acknowledges the stop, says it covers only this email address, says a phone must be stopped from that phone, and invites return by writing here. It asks nothing and makes no promises. Stays in short bubbles. Matches the stop facts well; minor issue is it does not say the stop scope covers only this address in the request-specified plain form, but it does.",
+    "score": 5
+  }
+}

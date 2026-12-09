@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reply": "No problem, that's fine.\n\nWant me to still help with the schedule? Which of the map activities should I put on your calendar as reminders for Maya?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "connectGoogle": false,
+    "googleLater": true
+  },
+  "latencyMs": 1578,
+  "usage": {
+    "input_tokens": 900,
+    "output_tokens": 255,
+    "cache_read_input_tokens": 8489,
+    "cache_creation_input_tokens": 0
+  }
+}

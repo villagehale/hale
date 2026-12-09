@@ -1,0 +1,18 @@
+{
+  "value": {
+    "reply": "Sorry that one didn't work. I'll send a fresh link.\n\nWant me to start with the swim at the rec centre on Saturdays or story time on Tuesdays for Maya?",
+    "asks": true,
+    "parentQuestion": true,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "handOff": "fresh_link"
+  },
+  "latencyMs": 1402,
+  "usage": {
+    "input_tokens": 707,
+    "output_tokens": 244,
+    "cache_read_input_tokens": 8489,
+    "cache_creation_input_tokens": 0
+  }
+}

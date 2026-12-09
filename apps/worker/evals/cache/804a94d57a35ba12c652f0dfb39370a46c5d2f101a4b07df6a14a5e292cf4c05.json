@@ -1,0 +1,18 @@
+{
+  "value": {
+    "reply": "No problem at all, I'll leave the inbox and calendar alone for now.\n\nWhich reminders would you like for Maya, from the swim or story time I found near you?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "googleLater": true
+  },
+  "latencyMs": 1460,
+  "usage": {
+    "input_tokens": 900,
+    "output_tokens": 233,
+    "cache_read_input_tokens": 8568,
+    "cache_creation_input_tokens": 0
+  }
+}

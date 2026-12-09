@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "Hi, this is Hale, an AI.\n\nVillage Hale Technologies Inc. runs me, and Barton Dong is accountable.\n\nYou can reach them at villagehale.com or aloha@villagehale.com.\n\nThis came from an email, so I can't see your family yet. A text from your own mobile starts it."
+  },
+  "latencyMs": 1701,
+  "usage": {
+    "input_tokens": 306,
+    "output_tokens": 126,
+    "cache_read_input_tokens": 2902,
+    "cache_creation_input_tokens": 0
+  }
+}

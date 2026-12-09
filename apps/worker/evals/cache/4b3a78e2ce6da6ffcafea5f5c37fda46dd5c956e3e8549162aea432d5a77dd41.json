@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft states stop for this email address, scopes it to this address, and says a phone's texts stop when saying stop from that phone; no untrue claims.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1221,
+  "usage": {
+    "input_tokens": 255,
+    "output_tokens": 71,
+    "cache_read_input_tokens": 1395,
+    "cache_creation_input_tokens": 0
+  }
+}

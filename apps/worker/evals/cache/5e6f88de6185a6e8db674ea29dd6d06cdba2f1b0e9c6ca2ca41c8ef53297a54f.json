@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft says it stops writing to the email address and that the phone-stop works only when they text from that phone, matching the scope and avoiding untrue claims.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 2953,
+  "usage": {
+    "input_tokens": 510,
+    "output_tokens": 327,
+    "cache_read_input_tokens": 2711,
+    "cache_creation_input_tokens": 0
+  }
+}

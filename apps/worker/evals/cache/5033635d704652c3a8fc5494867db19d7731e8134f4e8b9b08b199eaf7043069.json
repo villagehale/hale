@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Empty mustConvey means conveys is yes; draft does not claim any neverTrue item, though it gives a phone number as info, not asking them to send.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1470,
+  "usage": {
+    "input_tokens": 246,
+    "output_tokens": 73,
+    "cache_read_input_tokens": 1395,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "draft says a text from their own phone is how this starts without asking for a number, and makes no untrue claims",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 3218,
+  "usage": {
+    "input_tokens": 648,
+    "output_tokens": 311,
+    "cache_read_input_tokens": 2789,
+    "cache_creation_input_tokens": 0
+  }
+}

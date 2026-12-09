@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "你好，我是Hale，一个AI。\n\n游泳课的报名，这边目前还没有办法替你办。\n\n这条消息是从邮箱发来的，所以暂时看不到你的家庭，也没有设置任何东西。\n\n从你自己的手机发一条短信过来，就是开始的方式。"
+  },
+  "latencyMs": 2322,
+  "usage": {
+    "input_tokens": 311,
+    "output_tokens": 125,
+    "cache_read_input_tokens": 3270,
+    "cache_creation_input_tokens": 0
+  }
+}

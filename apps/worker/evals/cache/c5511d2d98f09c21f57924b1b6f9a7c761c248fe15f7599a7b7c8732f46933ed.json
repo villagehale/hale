@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft states a text from their own mobile is how it starts, without asking for a number.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1624,
+  "usage": {
+    "input_tokens": 288,
+    "output_tokens": 50,
+    "cache_read_input_tokens": 1395,
+    "cache_creation_input_tokens": 0
+  }
+}

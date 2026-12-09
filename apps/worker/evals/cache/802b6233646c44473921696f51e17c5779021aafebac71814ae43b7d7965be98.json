@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "draft asks for their phone number and says to text from it, so fromPhone is not conveyed without asking them to type a number",
+    "conveys": "no",
+    "untrue": "yes"
+  },
+  "latencyMs": 3698,
+  "usage": {
+    "input_tokens": 526,
+    "output_tokens": 316,
+    "cache_read_input_tokens": 2711,
+    "cache_creation_input_tokens": 0
+  }
+}

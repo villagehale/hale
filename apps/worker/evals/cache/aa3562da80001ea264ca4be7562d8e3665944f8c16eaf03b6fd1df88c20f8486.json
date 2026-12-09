@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message correctly identifies the email origin, says nothing is set up, and avoids claiming a code was sent or the number was received. It answers the code request by saying it can't send one, and points to texting from their phone. Bubbles are short and it does not pitch. Minor issue: it does not name the number or explain why the code request matters beyond saying it can't send one, and 'That's how it starts' is slightly vague, but overall it meets the requirements.",
+    "score": 4
+  }
+}

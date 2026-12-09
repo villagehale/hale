@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "好的,不会再给你发消息了。\n\n这只管这个邮箱。如果你的手机也收到过\nHale的短信,要从那部手机上说一声才会停。\n\n想让我回来的话,在这里说一句就行。"
+  },
+  "latencyMs": 2108,
+  "usage": {
+    "input_tokens": 194,
+    "output_tokens": 97,
+    "cache_read_input_tokens": 3303,
+    "cache_creation_input_tokens": 0
+  }
+}

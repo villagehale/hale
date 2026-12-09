@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "Non, pas de cours pour adultes ici.\n\nHale s'occupe de l'année d'un enfant : ce qui se passe et ce qui arrive.\n\nCe message vient d'un e-mail, donc je ne vois pas encore ta famille.\n\nUn texto depuis ton mobile, c'est comme ça que ça démarre."
+  },
+  "latencyMs": 2147,
+  "usage": {
+    "input_tokens": 268,
+    "output_tokens": 134,
+    "cache_read_input_tokens": 3303,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message is in Chinese, short bubbles, identifies as Hale and AI, keeps the swim request, does not ask for a number, says it came from email so nothing is set up, and points to a text from their own mobile. It does lead with a statement of what it won't do ('报名这一步我不会替你办') rather than answering the swim request directly, and does not promise a signup. Mostly on target but the opening is a limit rather than an answer about swimming.",
+    "score": 4
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "draft says it stops writing to this email only, and that texts to a phone stop when said from that phone, matching mustConvey without claiming anything untrue",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 3579,
+  "usage": {
+    "input_tokens": 614,
+    "output_tokens": 326,
+    "cache_read_input_tokens": 2789,
+    "cache_creation_input_tokens": 0
+  }
+}

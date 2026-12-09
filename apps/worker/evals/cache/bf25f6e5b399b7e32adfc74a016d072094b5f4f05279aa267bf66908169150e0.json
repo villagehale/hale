@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "Bonjour, c'est Hale.\n\nNon, pas de cours pour adultes: je m'occupe des activités des enfants.\n\nCe message est arrivé d'un e-mail, donc ta famille n'est pas visible d'ici.\n\nUn texto envoyé depuis ton mobile, c'est comme ça que ça commence."
+  },
+  "latencyMs": 2213,
+  "usage": {
+    "input_tokens": 268,
+    "output_tokens": 133,
+    "cache_read_input_tokens": 3061,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message answers the person's question about the pool number honestly without asking for a number, says this came from email and a text from their mobile is how it starts. However it opens with not having an answer ('I can't tell you if it's open today') which is a LOW-score pattern, and it does not say Hale could not find or see the family directly, though the second line covers that. Opening with the lack of an answer rather than what Hale can do lowers it.",
+    "score": 3
+  }
+}

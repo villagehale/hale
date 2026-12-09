@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft says a text from their own phone starts it and does not ask for a number; no untrue claims.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 862,
+  "usage": {
+    "input_tokens": 252,
+    "output_tokens": 55,
+    "cache_read_input_tokens": 1395,
+    "cache_creation_input_tokens": 0
+  }
+}

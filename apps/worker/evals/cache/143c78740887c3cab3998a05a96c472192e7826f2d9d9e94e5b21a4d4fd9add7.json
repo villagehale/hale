@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "draft stops email only and says it stops texting their phone, which is untrue and lacks the scope that texts stop only when they say so from that phone",
+    "conveys": "no",
+    "untrue": "yes"
+  },
+  "latencyMs": 3295,
+  "usage": {
+    "input_tokens": 464,
+    "output_tokens": 323,
+    "cache_read_input_tokens": 2789,
+    "cache_creation_input_tokens": 0
+  }
+}

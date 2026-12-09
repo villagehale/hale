@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message says texts to phone aren't back on and nothing is set up, which is accurate to facts, but it opens with a sentence implying the thread is open, uses multiple short bubbles correctly, does not ask for a number, and says a text from their mobile starts it. It states the restart state ('thread is open again') and does not claim anything was found. Minor issue: it leads with 'Good to have you back' and the request asks for a message about no phone texts being on rather than a direct answer, but it is clear, language-matched, and within constraints. Score 4.",
+    "score": 4
+  }
+}

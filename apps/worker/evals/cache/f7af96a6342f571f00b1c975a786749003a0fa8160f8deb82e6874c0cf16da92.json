@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft says no adult lessons, Hale handles children's activities, and the phone text starts things; no watching promise or child-detail request remains.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1275,
+  "usage": {
+    "input_tokens": 402,
+    "output_tokens": 69,
+    "cache_read_input_tokens": 1395,
+    "cache_creation_input_tokens": 0
+  }
+}

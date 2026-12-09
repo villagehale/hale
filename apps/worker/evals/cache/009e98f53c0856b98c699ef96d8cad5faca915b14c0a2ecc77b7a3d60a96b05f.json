@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "Hi, this is Hale, an AI.\n\nYes, soccer signups are part of it, along with other kids' activities.\n\nThis message came from an email, so I can't see your family yet.\n\nA text from your own mobile is how it starts."
+  },
+  "latencyMs": 1565,
+  "usage": {
+    "input_tokens": 248,
+    "output_tokens": 96,
+    "cache_read_input_tokens": 2902,
+    "cache_creation_input_tokens": 0
+  }
+}

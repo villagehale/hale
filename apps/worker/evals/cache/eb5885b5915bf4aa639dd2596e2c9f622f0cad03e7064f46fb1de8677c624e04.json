@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message is in English, opens with a friendly tone rather than answering first, and says Hale is an AI, what it does, and that the email means the family is not visible. It does not ask for a number, and says a text from their own mobile starts things, matching the request. However it wrongly claims texting is back on in the thread, which the request does not state (watchFor says no phone texts are back), and it does not say nothing is set up yet. It also has a stray closing brace in the text, and the bubbles are short-ish but the answer state is restarted, so nothing was answered directly.",
+    "score": 2
+  }
+}
