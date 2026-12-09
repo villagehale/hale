@@ -1,0 +1,36 @@
+{
+  "records": [
+    {
+      "Location ID": 568,
+      "Course Title": "Leisure Skate: Child with Caregiver",
+      "Age Min": "6",
+      "Age Max": "12",
+      "Start Hour": 14,
+      "Start Minute": 45,
+      "End Hour": 15,
+      "End Min": 30,
+      "First Date": "2026-12-06",
+      "Last Date": "2026-12-06",
+      "DayOftheWeek": "Sunday"
+    },
+    {
+      "Location ID": 568,
+      "Course Title": "Leisure Skate: Child with Caregiver",
+      "Age Min": "6",
+      "Age Max": "12",
+      "Start Hour": 14,
+      "Start Minute": 45,
+      "End Hour": 15,
+      "End Min": 30,
+      "First Date": "2026-12-13",
+      "Last Date": "2027-01-03",
+      "DayOftheWeek": "Sunday"
+    }
+  ],
+  "locations": [
+    {
+      "Location ID": 568,
+      "Location Name": "Downsview Arena"
+    }
+  ]
+}

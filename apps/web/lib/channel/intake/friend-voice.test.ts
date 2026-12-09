@@ -13,12 +13,17 @@ import {
   type FriendComposed,
   type FriendVoiceComposer,
   type FriendVoiceInput,
+  activitiesAlreadyStored,
+  activitiesAskProblem,
+  assembleFindShowBubbles,
   assembleFriendBody,
+  bubblesWithOfficialPages,
   closeAccessOnNo,
   connectorJustClosed,
   createFriendVoiceComposer,
   dropQuestionSentences,
   friendReadProblem,
+  friendReplySchemaForTurn,
   friendVoiceContext,
   friendVoiceSystem,
   friendWeekAction,
@@ -30,12 +35,14 @@ import {
   onboardingReplyMaxTokens,
   onboardingReplySchemaForTurn,
   onboardingReplyToolSchema,
+  openEscapedNewlines,
   parentReading,
   parseReplyTool,
   readGroupLeads,
   retryProblem,
   speakFriend,
   splitAtSentences,
+  splitFindShowText,
   tidyProse,
 } from './friend-voice';
 import { FRIEND_CONVERSATIONS, fixtureBody } from './friend-voice-fixtures';
@@ -96,6 +103,32 @@ describe('friend voice brief', () => {
     vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
   });
 
+  it('does not ask activities again from stored ask-state', async () => {
+    const asked = 'Does Nora do any activities, lessons, or sports?';
+    const prior = [{ role: 'hale' as const, body: asked, asksActivities: true }];
+    expect(activitiesAlreadyStored([])).toBe(false);
+    expect(activitiesAlreadyStored([{ role: 'hale', body: asked }])).toBe(false);
+    expect(activitiesAskProblem({ asksActivities: true }, prior)).toBe('activities_again');
+    expect(activitiesAskProblem({ asksActivities: true }, [])).toBeNull();
+    expect(activitiesAskProblem({}, prior)).toBeNull();
+    expect(retryProblem('activities_again')).toMatch(/Do not ask that again/);
+    expect(openEscapedNewlines('One\\n\\nTwo')).toBe('One\n\nTwo');
+    expect(
+      bubblesWithOfficialPages(
+        ['Here they are.'],
+        [{ category: 'swimming', lines: ['Ultra Swim'], pages: ['https://example.com/ultra'] }],
+        true,
+      ),
+    ).toEqual(['Here they are.', 'https://example.com/ultra']);
+    expect(onboardingReplyToolSchema().properties).not.toHaveProperty('asksActivities');
+    const recorded = await onboardingReplySchemaForTurn();
+    expect(recorded.properties).not.toHaveProperty('asksActivities');
+    expect(recorded.properties).not.toHaveProperty('wantsLinks');
+    const live = await friendReplySchemaForTurn();
+    expect(live.properties).toHaveProperty('wantsLinks');
+    expect(live.required).toEqual(expect.arrayContaining(['asksActivities', 'wantsLinks']));
+  });
+
   it('hands the household group as its own fact, and leaves the key out when it is not in play (VIL-566)', () => {
     const facts = (input: FriendVoiceInput) =>
       (friendVoiceContext(input) as { facts: Record<string, unknown> }).facts;
@@ -104,6 +137,34 @@ describe('friend voice brief', () => {
     expect(facts(blank({ step: 'coparent', householdGroup: 'unclaimed' })).householdGroup).toBe(
       'unclaimed',
     );
+    expect(facts(blank({ step: 'ack' }))).not.toHaveProperty('activitiesAsked');
+    expect(
+      facts(
+        blank({
+          step: 'ack',
+          recentTurns: [
+            {
+              role: 'hale',
+              body: 'Does Nora do any activities, lessons, or sports?',
+            },
+          ],
+        }),
+      ),
+    ).not.toHaveProperty('activitiesAsked');
+    expect(
+      facts(
+        blank({
+          step: 'ack',
+          recentTurns: [
+            {
+              role: 'hale',
+              body: 'Does Nora do any activities, lessons, or sports?',
+              asksActivities: true,
+            },
+          ],
+        }),
+      ).activitiesAsked,
+    ).toBe(true);
     expect(facts(blank({ step: 'ack' }))).not.toHaveProperty('householdGroup');
     expect(facts(blank({ step: 'ack', householdGroup: null }))).not.toHaveProperty(
       'householdGroup',
@@ -1223,7 +1284,12 @@ describe('speakFriend', () => {
     );
     expect(spoken.source).toBe('composed');
     expect(spoken.fallback).toBeNull();
-    expect(spoken.bubbles).toEqual([opener, lead]);
+    expect(spoken.bubbles[0]).toBe(opener);
+    expect(spoken.bubbles.join('\n').split(line).length - 1).toBe(lines.length);
+    for (const bubble of spoken.bubbles.slice(1)) {
+      expect(bubble.split('\n').length).toBeLessThanOrEqual(2);
+      expect(bubble.length).toBeLessThanOrEqual(80);
+    }
     expect(pages).toEqual([]);
     expect(spoken.body).not.toContain('?');
   });
@@ -1274,13 +1340,18 @@ describe('speakFriend', () => {
       expect(spoken.body).not.toMatch(/^\d+\.\s/m);
     });
 
-    it('keeps a group bubble with line breaks as one bubble', async () => {
+    it('keeps a two-line group bubble, and gives a third line its own bubble', async () => {
       const multiline = 'Two swims this week:\nSaturday at 10:00 at the rec centre\nages 3-5';
       const { spoken } = await speakWith(() => ({
         reply: OPENER,
         groupLeads: [multiline, STORY_BUBBLE],
       }));
-      expect(spoken.bubbles).toEqual([OPENER, multiline, STORY_BUBBLE]);
+      expect(spoken.bubbles[0]).toBe(OPENER);
+      expect(spoken.bubbles.at(-1)).toBe(STORY_BUBBLE);
+      const middle = spoken.bubbles.slice(1, -1);
+      expect(middle.join('\n')).toBe(multiline);
+      expect(middle.length).toBeGreaterThan(1);
+      for (const bubble of middle) expect(bubble.split('\n').length).toBeLessThanOrEqual(2);
     });
 
     it('refuses a map the model wrote nothing for one group in, and sends the retry that writes every group', async () => {
@@ -1333,6 +1404,58 @@ describe('speakFriend', () => {
       expect(readGroupLeads({ swimming: { lead: multiline } })).toEqual([multiline]);
       expect(readGroupLeads(JSON.stringify([multiline, 'Story']))).toEqual([multiline, 'Story']);
       expect(readGroupLeads(null)).toBeNull();
+      const escaped = 'Ultra Swim 1\\nLeisure Skate';
+      expect(readGroupLeads([escaped])).toEqual(['Ultra Swim 1\nLeisure Skate']);
+    });
+
+    it('splits a long find bubble on sentence boundaries and leaves a url bubble whole', () => {
+      const lead = [
+        'Ultra Swim runs Mondays at five at Agincourt.',
+        'Guardian Swim is under six and Nora has aged out.',
+        'Leisure skate is Sundays at the arena.',
+      ].join('\n');
+      const page =
+        'https://ca.apm.activecommunities.com/toronto/Activity_Search/ultra-swim-1/200752?locale=en-US';
+      const sentence =
+        'This one sentence is intentionally past eighty characters so a find bubble still sends it whole.';
+      expect(sentence.length).toBeGreaterThan(80);
+      expect(page.length).toBeGreaterThan(80);
+      const bubbles = assembleFindShowBubbles(
+        'Here is what is on.',
+        [{ category: 'swimming', lines: ['Ultra Swim'], pages: [page] }],
+        [lead],
+      );
+      const prose = bubbles.filter((bubble) => bubble !== page);
+      expect(prose.length).toBeGreaterThan(2);
+      for (const bubble of prose) {
+        expect(bubble.split('\n').length).toBeLessThanOrEqual(2);
+        expect(bubble.length).toBeLessThanOrEqual(80);
+      }
+      expect(bubbles).toContain(page);
+      expect(bubbles.join(' ')).toContain('Ultra Swim runs Mondays');
+      expect(bubbles.join(' ')).toContain('Guardian Swim is under six');
+      expect(bubbles.join(' ')).toContain('Leisure skate is Sundays');
+      expect(splitFindShowText(page)).toEqual([page]);
+      expect(splitFindShowText(sentence)).toEqual([sentence]);
+    });
+
+    it('places each official page in its own bubble after the group', () => {
+      const page =
+        'https://ca.apm.activecommunities.com/toronto/Activity_Search/ultra-swim-1/200752';
+      expect(
+        assembleFindShowBubbles(
+          OPENER,
+          [{ category: 'swimming', lines: [SWIM_LINE], pages: [page] }],
+          [SWIM_BUBBLE],
+        ),
+      ).toEqual([OPENER, SWIM_BUBBLE, page]);
+      expect(
+        assembleFindShowBubbles(
+          OPENER,
+          [{ category: 'swimming', lines: [SWIM_LINE] }],
+          [SWIM_BUBBLE],
+        ),
+      ).toEqual([OPENER, SWIM_BUBBLE]);
     });
   });
 

@@ -1,9 +1,11 @@
 import { STAGE_BOUNDARIES_MONTHS, stageFromAgeInMonths } from '@hale/types';
 import { type ActivityQuery, deidentifyActivityQuery } from '~/lib/channel/activity/deidentify';
 import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
+import { TORONTO_DROP_IN_SOURCE } from '~/lib/channel/activity/toronto-rec';
+import { absoluteHttpsUrl } from '~/lib/format/http-url';
 import { withoutLinks } from '~/lib/format/link-shape';
-import { activityRecommendationKey } from '~/lib/village/live';
-import { fitsHouseholdAges, onlyDatedBefore } from './pick-fit';
+import { activityRecommendationKey, withSourceUrl } from '~/lib/village/live';
+import { exclusiveAgeNote, fitsHouseholdAges, onlyDatedBefore } from './pick-fit';
 import { type RadarChild, type WeekendPick, asciiCopy } from './radar-decide';
 
 /**
@@ -146,6 +148,13 @@ export interface ActivityMapGroup {
   lines: string[];
   /** The finds' own titles, same order as lines. */
   titles: string[];
+  /**
+   * Official https pages, parallel to `lines`. Omitted when every entry is
+   * empty so a group with no page keeps the stored shape it had before.
+   * Never written into a line: the line stays link-free, and code appends
+   * each page as its own bubble.
+   */
+  pages?: string[];
   picks?: ActivityPick[];
 }
 
@@ -159,10 +168,26 @@ export interface ActivityMap {
   finder: ActivityMapFinder;
 }
 
+function httpsPage(raw: string | undefined): string {
+  return absoluteHttpsUrl(raw) ?? '';
+}
+
+function pagesFor(picks: readonly ActivityPick[]): string[] | undefined {
+  const pages = picks.map((pick) => httpsPage(pick.url));
+  return pages.some((page) => page !== '') ? pages : undefined;
+}
+
 function webLine(pick: ActivityPick): string {
+  const note = exclusiveAgeNote(pick.ageFit);
+  const age = note ? `${pick.ageFit}; ${note}` : pick.ageFit;
+  const adapted = pick.adapted ? ' (adapted program)' : '';
   const when = pick.when ? ` - ${pick.when}` : '';
   const price = pick.price ? ` - ${pick.price}` : '';
-  return asciiCopy(withoutLinks(`${pick.name} (${pick.ageFit})${when}${price}`));
+  const page =
+    pick.sourceName === TORONTO_DROP_IN_SOURCE
+      ? ` - ${TORONTO_DROP_IN_SOURCE}, the city's shared page, not this session's own page`
+      : '';
+  return asciiCopy(withoutLinks(`${pick.name}${adapted} (${age})${when}${price}${page}`));
 }
 
 function civicLine(pick: WeekendPick): string {
@@ -261,7 +286,10 @@ export async function collectActivityMap(input: {
       const empty: ActivityMapGroup = { category: category.id, lines: [], titles: [] };
       if (!query) return empty;
       try {
-        const found = await input.finder?.find(query);
+        const found = await input.finder?.find(
+          query,
+          ages.length > 0 ? { ageMonths: ages } : undefined,
+        );
         if (!found || !found.found) return empty;
         anyUsed = true;
         const current = found.picks.filter((pick) => !onlyDatedBefore(pick, input.today));
@@ -269,10 +297,12 @@ export async function collectActivityMap(input: {
         droppedPast += found.picks.length - current.length;
         droppedAge += current.length - fitting.length;
         const picks = fitting.slice(0, MAX_MAP_ITEMS_PER_GROUP);
+        const pages = pagesFor(picks);
         return {
           category: category.id,
           lines: picks.map(webLine),
           titles: picks.map((pick) => pick.name.trim()),
+          ...(pages ? { pages } : {}),
           picks,
         };
       } catch (err) {
@@ -293,7 +323,8 @@ export async function collectActivityMap(input: {
   for (const group of groups) {
     if (!group.picks) continue;
     group.picks = group.picks.filter((pick) => {
-      const key = activityRecommendationKey(pick);
+      // Official listings identify themselves with `url`. One listing, one mention.
+      const key = activityRecommendationKey(withSourceUrl(pick));
       if (!key) return true;
       if (seen.has(key)) return false;
       seen.add(key);
@@ -301,14 +332,19 @@ export async function collectActivityMap(input: {
     });
     group.lines = group.picks.map(webLine);
     group.titles = group.picks.map((pick) => pick.name.trim());
+    const pages = pagesFor(group.picks);
+    if (pages) group.pages = pages;
+    else group.pages = undefined;
   }
   if (civicGroup) {
     const free = groups.find((group) => group.category === 'free_public');
     if (free) {
       const room = MAX_MAP_ITEMS_PER_GROUP - free.lines.length;
       if (room > 0) {
-        free.lines.push(...civicGroup.lines.slice(0, room));
+        const added = civicGroup.lines.slice(0, room);
+        free.lines.push(...added);
         free.titles.push(...civicGroup.titles.slice(0, room));
+        if (free.pages) free.pages.push(...added.map(() => ''));
       }
     } else {
       groups.push(civicGroup);
@@ -340,15 +376,18 @@ export function renderActivityMapBody(map: Pick<ActivityMap, 'groups'>): string 
   for (const group of map.groups) {
     if (group.lines.length === 0) continue;
     parts.push(`[${group.category}]`);
-    for (const line of group.lines) {
+    for (let i = 0; i < group.lines.length; i += 1) {
       index += 1;
-      parts.push(`${index}. ${line}`);
+      parts.push(`${index}. ${group.lines[i]}`);
+      const page = absoluteHttpsUrl(group.pages?.[i]);
+      if (page) parts.push(`[page]${page}`);
     }
   }
   return parts.join('\n');
 }
 
 const MARKER = /^\[([a-z_]+)\]$/u;
+const PAGE_MARKER = /^\[page\](\S+)$/u;
 
 /** Groups off a stored map body. A body with no markers is one unnamed group. */
 export function groupsFromFindBody(findBody: string): ActivityMapGroup[] {
@@ -356,6 +395,13 @@ export function groupsFromFindBody(findBody: string): ActivityMapGroup[] {
   let current: ActivityMapGroup | null = null;
   for (const raw of findBody.split('\n')) {
     const line = raw.trim();
+    const marked = PAGE_MARKER.exec(line);
+    const page = marked?.[1] ? absoluteHttpsUrl(marked[1]) : null;
+    if (page && current && current.lines.length > 0) {
+      current.pages = current.pages ?? current.lines.map(() => '');
+      current.pages[current.lines.length - 1] = page;
+      continue;
+    }
     const marker = MARKER.exec(line);
     if (marker) {
       current = { category: marker[1] as ActivityCategoryId, lines: [], titles: [] };
@@ -368,8 +414,29 @@ export function groupsFromFindBody(findBody: string): ActivityMapGroup[] {
       current = { category: 'learning_sports_arts', lines: [], titles: [] };
       groups.push(current);
     }
+    if (current.pages) current.pages.push('');
     current.lines.push(numbered[1]);
     current.titles.push(numbered[1].replace(/\s+\(.*$/u, '').trim());
   }
-  return groups.filter((group) => group.lines.length > 0);
+  return groups
+    .filter((group) => group.lines.length > 0)
+    .map((group) => {
+      if (!group.pages || group.pages.every((page) => page === '')) {
+        const { pages: _pages, ...rest } = group;
+        return rest;
+      }
+      return group;
+    });
+}
+
+/** Official https pages on a stored map, each once, in the order they were written. */
+export function officialPages(findBody: string): string[] {
+  const seen: string[] = [];
+  for (const group of groupsFromFindBody(findBody)) {
+    for (const page of group.pages ?? []) {
+      const url = absoluteHttpsUrl(page);
+      if (url && !seen.includes(url)) seen.push(url);
+    }
+  }
+  return seen;
 }

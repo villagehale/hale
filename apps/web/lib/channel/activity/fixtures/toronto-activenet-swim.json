@@ -1,0 +1,28 @@
+{
+  "items": [
+    {
+      "id": 200752,
+      "name": "Ultra Swim 1",
+      "age_description": "Age at least 5 yrs but less than 17 yrs,",
+      "days_of_week": "Mon",
+      "time_range": "5:00 PM - 5:30 PM",
+      "date_range": "January 4, 2027 to March 8, 2027",
+      "date_range_end": "2027-03-08",
+      "detail_url": "https://ca.apm.activecommunities.com/toronto/Activity_Search/ultra-swim-1/200752?locale=en-US",
+      "fee": { "label": "$106.88" },
+      "location": { "label": "Agincourt Cmty Rec Centre" }
+    },
+    {
+      "id": 173991,
+      "name": "Guardian Swim 1",
+      "age_description": "Age at least 6m but less than 6 yrs,",
+      "days_of_week": "Sat",
+      "time_range": "9:00 AM - 9:30 AM",
+      "date_range": "October 24, 2026 to December 19, 2026",
+      "date_range_end": "2026-12-19",
+      "detail_url": "https://ca.apm.activecommunities.com/toronto/Activity_Search/guardian-swim-1/173991?locale=en-US",
+      "fee": { "label": "$53.76" },
+      "location": { "label": "St. Lawrence Cmty Rec Centre" }
+    }
+  ]
+}
