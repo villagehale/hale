@@ -1,14 +1,24 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { paymentPreviewFixture, paymentShareText } from '../../[code]/payment/client';
-import PaymentStandInPage, { metadata as standInMetadata } from '../stand-in/page';
+import PaymentStandInPage, {
+  metadata as standInMetadata,
+  standInShowsLockup,
+} from '../stand-in/page';
 import PaymentPreviewPage, { generateMetadata } from './page';
+
+const { fetchDest } = vi.hoisted(() => ({ fetchDest: { value: null as string | null } }));
+
+vi.mock('next/headers', () => ({
+  headers: async () => ({ get: () => fetchDest.value }),
+}));
 
 const SHARE_STATES = ['ready', 'paying', 'paid', 'expired', 'full', 'failed'] as const;
 const PORTAL_DESCRIPTION =
   'Sign in to Hale to see your family, your messages with Hale, and your settings.';
 
 afterEach(() => {
+  fetchDest.value = null;
   vi.unstubAllEnvs();
 });
 
@@ -80,11 +90,11 @@ describe('/l/preview/:state', () => {
     ).rejects.toThrow();
   });
 
-  it('names the stand-in child with the preview placeholder', () => {
+  it('names the stand-in child with the preview placeholder', async () => {
     vi.stubEnv('PAYMENT_HANDOFF_PAGE_ENABLED', 'true');
     vi.stubEnv('VERCEL_ENV', 'preview');
     vi.stubEnv('NODE_ENV', 'production');
-    const html = renderToStaticMarkup(PaymentStandInPage());
+    const html = renderToStaticMarkup(await PaymentStandInPage());
     expect(html).toContain('Sam');
     expect(html).not.toMatch(/\{[^{}]*\}/);
     expect(html).toContain('viewBox="0 0 905.840370 590.701960"');
@@ -95,6 +105,21 @@ describe('/l/preview/:state', () => {
     expect(html).not.toContain('Halton Hills');
     expect(html).not.toContain('$98');
     expect(standInMetadata.title).toEqual({ absolute: 'City of Toronto' });
+  });
+
+  it('keeps the stand-in lockup off when paying or takeover embed it', async () => {
+    vi.stubEnv('PAYMENT_HANDOFF_PAGE_ENABLED', 'true');
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('NODE_ENV', 'production');
+    expect(standInShowsLockup(null)).toBe(true);
+    expect(standInShowsLockup('document')).toBe(true);
+    expect(standInShowsLockup('iframe')).toBe(false);
+    fetchDest.value = 'iframe';
+    const html = renderToStaticMarkup(await PaymentStandInPage());
+    expect(html).not.toContain('viewBox="0 0 905.840370 590.701960"');
+    expect(html).not.toContain('/connect/hale-logo.jpeg');
+    expect(html).toContain('City of Toronto');
+    expect(html).toContain('Sam');
   });
 
   it('sets each state share card from the fixture, not the portal sentence', async () => {
