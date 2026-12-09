@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { isPreviewStandInSrc, liveFrameSrc, phoneLiveViewSrc } from '../live-frame';
 import {
   calendarEventPath,
+  heldUntilText,
   isPaymentHandoffPurpose,
   parsePaymentHandoff,
+  paySiteName,
   paymentPreviewFixture,
 } from './client';
 
@@ -21,14 +23,43 @@ describe('parsePaymentHandoff', () => {
         price: '$98',
         calendarToken: '  ',
       }),
-    ).toEqual({
-      state: 'ready',
-      program: 'Preschool swim',
-      child: 'Ada',
-      provider: 'Halton Hills',
-      providerHost: 'haltonhills.perfectmind.com',
-      price: '$98',
-      calendarToken: null,
+    ).toEqual(
+      expect.objectContaining({
+        state: 'ready',
+        program: 'Preschool swim',
+        child: 'Ada',
+        provider: 'Halton Hills',
+        providerHost: 'haltonhills.perfectmind.com',
+        price: '$98',
+        calendarToken: null,
+        level: null,
+        holdEndsAt: null,
+        options: null,
+      }),
+    );
+  });
+
+  it('reads the ticket fields and drops a blank option', () => {
+    const view = parsePaymentHandoff({
+      state: 'full',
+      level: 'Level 3',
+      holdSeconds: 600,
+      options: [
+        { title: 'Sunday', detail: '10:00' },
+        { title: ' ', detail: 'nope' },
+      ],
+      calendar: { weekday: 'SAT', day: '10' },
+    });
+    expect(view?.level).toBe('Level 3');
+    expect(view?.holdSeconds).toBe(600);
+    expect(view?.options).toEqual([{ title: 'Sunday', detail: '10:00' }]);
+    expect(view?.calendar).toEqual({
+      weekday: 'SAT',
+      day: '10',
+      month: null,
+      title: null,
+      detail: null,
+      repeats: null,
     });
   });
 
@@ -46,6 +77,27 @@ describe('payment purpose', () => {
     expect(isPaymentHandoffPurpose({ kind: 'takeover', takeover: 'payment' })).toBe(true);
     expect(isPaymentHandoffPurpose({ kind: 'takeover', takeover: 'sign_in' })).toBe(false);
     expect(isPaymentHandoffPurpose({ kind: 'login_ask' })).toBe(false);
+  });
+});
+
+describe('the static hold line', () => {
+  it('keeps a preformatted clock and otherwise formats the end in the family zone', () => {
+    const ready = paymentPreviewFixture('ready');
+    if (!ready) throw new Error('ready');
+    expect(heldUntilText({ ...ready, heldUntil: '9:14 AM' })).toBe('9:14 AM');
+    expect(
+      heldUntilText({
+        ...ready,
+        heldUntil: null,
+        holdEndsAt: '2026-12-09T14:14:00.000Z',
+        timeZone: 'America/Toronto',
+      }),
+    ).toBe('9:14 AM');
+    expect(paySiteName('City of Toronto')).toBe('Toronto');
+    expect(paySiteName('Halton Hills')).toBe('Halton Hills');
+    expect(paySiteName(null)).toBeNull();
+    expect(ready.child).toBe('{kid}');
+    expect(ready.price).toBe('$18.15');
   });
 });
 
@@ -90,10 +142,12 @@ describe('paymentPreviewFixture', () => {
     const ready = paymentPreviewFixture('ready');
     const paid = paymentPreviewFixture('paid');
     const full = paymentPreviewFixture('full');
-    expect(ready?.price).toBe('$98');
+    expect(ready?.price).toBe('$18.15');
+    expect(ready?.child).toBe('{kid}');
     expect(ready?.calendarToken).toBeNull();
     expect(paid?.calendarToken).toBe('preview');
-    expect(full?.price).toBeNull();
+    expect(full?.price).toBe('$18.15');
+    expect(full?.options).toHaveLength(2);
     expect(paymentPreviewFixture('nope')).toBeNull();
   });
 });

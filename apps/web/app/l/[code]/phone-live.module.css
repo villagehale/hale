@@ -37,8 +37,9 @@
 }
 
 .barButton:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--color-canvas), 0 0 0 5px var(--color-apricot-deep);
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+  box-shadow: none;
 }
 
 .barButton:disabled {
@@ -81,6 +82,7 @@
 
 .sheet {
   position: static;
+  box-shadow: none;
   width: min(100%, 28rem);
   max-width: none;
   max-height: none;
@@ -88,6 +90,13 @@
   color: inherit;
   border-radius: var(--r-lg) var(--r-lg) 0 0;
   padding: 1.25rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
+}
+
+.sheet button:focus-visible,
+.sheet a:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 3px;
+  box-shadow: none;
 }
 
 .sheet h2 {

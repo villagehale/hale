@@ -119,7 +119,12 @@ export function PhoneLiveStage({
       <LiveFrame liveUrl={src} host={host} phoneViewport allowPreviewSrc={allowPreviewSrc} />
       {sheet ? (
         <div className={`hale-modal-scrim ${styles.scrim}`}>
-          <dialog open className={`hale-modal ${styles.sheet}`} aria-labelledby={titleId}>
+          <dialog
+            open
+            className={`hale-modal ${styles.sheet}`}
+            style={{ boxShadow: 'none' }}
+            aria-labelledby={titleId}
+          >
             <h2 id={titleId}>{sheet === 'exit' ? exitTitle : helpTitle}</h2>
             <p>{sheet === 'exit' ? exitLine : help}</p>
             <div className={styles.sheetActions}>

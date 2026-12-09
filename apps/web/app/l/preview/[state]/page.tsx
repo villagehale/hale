@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { paymentPreviewAllowed } from '../../[code]/handoff-flags';
 import { previewStandInSrc } from '../../[code]/live-frame';
 import { paymentPreviewFixture } from '../../[code]/payment/client';
+import { paymentOgTitle } from '../../[code]/payment/og-card';
 import { PaymentHandoff } from '../../[code]/payment/screen';
 import { TakeoverScreen } from '../../[code]/takeover';
 
@@ -10,11 +11,19 @@ export const dynamic = 'force-dynamic';
 
 const NO_INDEX = { index: false, follow: false };
 
-export const metadata: Metadata = {
-  title: { absolute: 'Hale' },
-  robots: NO_INDEX,
-  referrer: 'no-referrer',
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ state: string }>;
+}): Promise<Metadata> {
+  const { state } = await params;
+  const view = paymentPreviewAllowed() ? paymentPreviewFixture(state) : null;
+  return {
+    title: { absolute: view ? paymentOgTitle(view) : 'Hale' },
+    robots: NO_INDEX,
+    referrer: 'no-referrer',
+  };
+}
 
 /**
  * Stub states for Preview review. Production never renders these, even when

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -24,19 +25,26 @@ function html(state: string) {
 }
 
 describe('the payment page', () => {
-  it('ready names the program, the child, the provider and the price, and the pay action', () => {
+  it('ready is the boarding pass, the tracker and the navy pay button', () => {
     const page = html('ready');
-    expect(page).toContain('Preschool swim');
-    expect(page).toContain('Ada');
-    expect(page).toContain('Halton Hills');
-    expect(page).toContain('$98');
-    expect(page).toContain('Pay Halton Hills');
-    expect(page).toContain('You pay on haltonhills.perfectmind.com.');
+    expect(page).toContain('Swim Kids 3');
+    expect(page).toContain('{kid}');
+    expect(page).toContain('City of Toronto');
+    expect(page).toContain('$18.15');
+    expect(page).toContain('Found');
+    expect(page).toContain('Filled');
+    expect(page).toContain('Pay');
+    expect(page).toContain('Calendar');
+    expect(page).toContain('9:42');
+    expect(page).toContain('Pay $18.15 on Toronto&#x27;s site');
+    expect(page).toContain('Hale doesn&#x27;t store your card.');
+    expect(page).toContain('After you pay, it lands here');
     expect(page).toContain('ph-no-capture');
     expect(page).not.toMatch(/<input|<form/i);
+    expect(page).not.toMatch(/box-shadow/i);
   });
 
-  it('omits the price row when the price is not known', () => {
+  it('omits the total when the price is not known', () => {
     const view = paymentPreviewFixture('ready');
     if (!view) throw new Error('ready');
     const page = renderToStaticMarkup(
@@ -48,8 +56,8 @@ describe('the payment page', () => {
         preview: true,
       }),
     );
-    expect(page).not.toContain('>Price<');
-    expect(page).toContain('Pay Halton Hills');
+    expect(page).not.toContain('>Total<');
+    expect(page).toContain('Pay on Toronto&#x27;s site');
   });
 
   it('paying fills the frame with fit=1 and ui=false and does not ask for a card', () => {
@@ -65,33 +73,55 @@ describe('the payment page', () => {
     expect(page).not.toMatch(/card number|cvv|cvc|postal/i);
   });
 
-  it('paid offers the calendar file', () => {
+  it('paid links the calendar preview and goes back to texts', () => {
     const page = html('paid');
-    expect(page).toContain('Paid');
-    expect(page).toContain('The provider confirmed payment.');
+    expect(page).toContain('You&#x27;re in!');
+    expect(page).toContain('A-48213');
     expect(page).toContain('href="/api/ics/event/preview"');
-    expect(page).toContain('Add to calendar');
+    expect(page).toContain('Added to your Google Calendar');
+    expect(page).toContain('Back to texts');
     expect(page).toContain(SMS);
   });
 
-  it('expired and full say what happens next', () => {
-    const expired = html('expired');
-    expect(expired).toContain('This hold expired');
-    expect(expired).toContain('Preschool swim');
-    expect(expired).toContain('The payment page closed before it was paid.');
-    expect(expired).toContain('Text Hale if you still want this spot.');
-    expect(expired).not.toContain('Pay Halton Hills');
-
-    const full = html('full');
-    expect(full).toContain('This section is full');
-    expect(full).toContain('Preschool swim filled before payment finished.');
-    expect(full).toContain('Text Hale if you want another section.');
+  it('a paid payload with only a token still links the calendar file', () => {
+    const view = paymentPreviewFixture('paid');
+    if (!view) throw new Error('paid');
+    const page = renderToStaticMarkup(
+      createElement(PaymentHandoff, {
+        code: 'preview',
+        smsHref: SMS,
+        fallbackHost: view.providerHost,
+        initial: { ...view, calendar: null },
+        preview: true,
+      }),
+    );
+    expect(page).toContain('href="/api/ics/event/preview"');
+    expect(page).toContain('Add to calendar');
   });
 
-  it('failed does not claim a charge', () => {
+  it('expired shows the re-grab and full shows the other times', () => {
+    const expired = html('expired');
+    expect(expired).toContain('The hold');
+    expect(expired).toContain('ran out.');
+    expect(expired).toContain('Swim Kids 3');
+    expect(expired).toContain('I&#x27;m grabbing {kid}&#x27;s spot again.');
+    expect(expired).toContain('Try 1 of 2');
+    expect(expired).not.toContain('Pay $18.15');
+
+    const full = html('full');
+    expect(full).toContain('That class');
+    expect(full).toContain('filled up.');
+    expect(full).toContain('Join the waitlist');
+    expect(full).toContain('Hold this one');
+    expect(full).toContain('Swim Kids 3 · Sunday');
+  });
+
+  it('failed follows the stopped ticket and does not claim a charge', () => {
     const page = html('failed');
-    expect(page).toContain('Payment didn&#x27;t finish');
+    expect(page).toContain('Payment didn&#x27;t finish.');
     expect(page).toContain('The provider did not confirm it.');
+    expect(page).toContain('Text Hale');
+    expect(page).toContain('Found');
     expect(page).not.toMatch(/charged|refund/i);
   });
 
@@ -105,13 +135,16 @@ describe('the payment page', () => {
       }),
     );
     expect(page).toContain('Opening the payment page.');
+    expect(page).not.toContain('{kid}');
     expect(page).not.toContain('Ada');
     expect(page).not.toContain('live.browser-use.com');
     expect(page).not.toContain('real-code');
   });
 
-  it('has no pitch', () => {
+  it('has no pitch and no drop shadow', () => {
     const page = ['ready', 'paying', 'paid', 'expired', 'full', 'failed'].map(html).join('\n');
     expect(page).not.toMatch(/founding|first 100/i);
+    const css = readFileSync(new URL('./screen.module.css', import.meta.url), 'utf8');
+    expect(css).not.toMatch(/box-shadow\s*:/);
   });
 });

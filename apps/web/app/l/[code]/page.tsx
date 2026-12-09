@@ -59,8 +59,17 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       title: { absolute: title },
       robots: NO_INDEX,
       referrer: 'no-referrer',
-      openGraph: { title, siteName: 'Hale', type: 'website' },
-      twitter: { card: 'summary', title },
+      openGraph: {
+        title,
+        siteName: 'Hale',
+        type: 'website',
+        images: [{ url: `/l/${encodeURIComponent(code)}/card`, width: 1200, height: 630 }],
+      },
+      twitter: {
+        card: 'summary_large_image',
+        title,
+        images: [`/l/${encodeURIComponent(code)}/card`],
+      },
     };
   }
   const card = looked?.purpose?.card ?? null;

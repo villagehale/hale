@@ -6,10 +6,12 @@ import { SPENT_LINK_LINE } from '~/lib/signup/login-link/page-copy';
 import { phoneLiveViewSrc, previewStandInSrc } from '../live-frame';
 import { PhoneLiveStage } from '../phone-live';
 import {
+  type PaymentCalendarCard,
   type PaymentHandoffView,
   calendarEventPath,
   loadPaymentState,
   openPaymentLive,
+  paySiteName,
   postPaymentAnswer,
   postPaymentView,
   withFallbackHost,
@@ -18,14 +20,17 @@ import { PAYMENT_COPY } from './copy';
 import styles from './screen.module.css';
 
 const POLL_MS = 4_000;
+const RING_R = 39;
+const RING_C = 2 * Math.PI * RING_R;
+const HOLD_FALLBACK_SECONDS = 10 * 60;
 
-function Check() {
+function Check({ size = 14 }: { size?: number }) {
   return (
-    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path
-        d="M3.5 8.2 6.4 11.2 12.5 4.8"
+        d="M5 12.5l4.5 4.5L19 7.5"
         stroke="currentColor"
-        strokeWidth="1.8"
+        strokeWidth="3.2"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -33,14 +38,13 @@ function Check() {
   );
 }
 
-function Clock() {
+function Arrow() {
   return (
-    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <circle cx="8" cy="8" r="5.25" stroke="currentColor" strokeWidth="1.6" />
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path
-        d="M8 5.2V8l2 1.4"
+        d="M5 12h14M13 6l6 6-6 6"
         stroke="currentColor"
-        strokeWidth="1.6"
+        strokeWidth="2.6"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -48,63 +52,123 @@ function Clock() {
   );
 }
 
-function Block() {
+function Lock() {
   return (
-    <svg viewBox="0 0 16 16" aria-hidden="true">
-      <rect x="4" y="4" width="8" height="8" rx="1.5" fill="currentColor" />
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="4" y="10" width="16" height="11" rx="2" stroke="#17294a" strokeWidth="2.2" />
+      <path d="M8 10V7a4 4 0 018 0v3" stroke="#17294a" strokeWidth="2.2" strokeLinecap="round" />
     </svg>
   );
 }
 
-function Status({
-  tone,
-  label,
-  glyph,
-}: {
-  tone: 'paid' | 'waiting' | 'stopped';
-  label: string;
-  glyph: ReactNode;
-}) {
+function Bag() {
   return (
-    <p className={styles.status}>
-      <span className={`${styles.glyph} ${styles[tone]}`}>{glyph}</span>
-      <span>{label}</span>
-    </p>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M5 8h14l-1 13H6L5 8z" stroke="#17294a" strokeWidth="2.2" strokeLinejoin="round" />
+      <path d="M9 8V6a3 3 0 016 0v2" stroke="#17294a" strokeWidth="2.2" strokeLinecap="round" />
+    </svg>
   );
 }
 
-function Terminal({
-  tone,
-  glyph,
-  heading,
-  lines,
-  smsHref,
-}: {
-  tone: 'waiting' | 'stopped';
-  glyph: ReactNode;
-  heading: string;
-  lines: string[];
-  smsHref: string | null;
-}) {
+function Hourglass() {
   return (
-    <Shell>
-      <div className={styles.intro}>
-        <span className={`${styles.glyph} ${styles[tone]}`} aria-hidden="true">
-          {glyph}
-        </span>
-        <h1>{heading}</h1>
-      </div>
-      {lines.map((line) => (
-        <p className={styles.note} key={line}>
-          {line}
-        </p>
+    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"
+        stroke="#17294a"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function Dots() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="5" cy="12" r="2.4" fill="#17294a" />
+      <circle cx="12" cy="12" r="2.4" fill="#17294a" />
+      <circle cx="19" cy="12" r="2.4" fill="#17294a" />
+    </svg>
+  );
+}
+
+function Waves() {
+  const wave = (y: number) =>
+    `M0 ${y} q 16.7 -5 33.3 0 q 16.7 5 33.3 0 q 16.7 -5 33.3 0 q 16.7 5 33.3 0 q 16.7 -5 33.3 0 q 16.7 5 33.3 0`;
+  return (
+    <svg className={styles.waves} viewBox="0 0 200 60" aria-hidden="true">
+      {[12, 26, 40].map((y) => (
+        <path
+          key={y}
+          d={wave(y)}
+          fill="none"
+          stroke="#17294a"
+          strokeOpacity="0.18"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        />
       ))}
-      {smsHref ? (
-        <div className={styles.actions}>
-          <TextHale href={smsHref} primary />
-        </div>
-      ) : null}
-    </Shell>
+    </svg>
+  );
+}
+
+function secondsOf(label: string): number | null {
+  const match = /^(\d+):(\d{2})$/.exec(label);
+  if (!match) return null;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+function formatLeft(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+/** First paint uses the payload label. The clock starts after mount, so the server and client match. */
+function HoldRing({
+  label,
+  endsAt,
+  totalSeconds,
+}: {
+  label: string;
+  endsAt: string | null;
+  totalSeconds: number;
+}) {
+  const [text, setText] = useState(label);
+  useEffect(() => {
+    if (!endsAt) return;
+    const ends = new Date(endsAt).getTime();
+    if (Number.isNaN(ends)) return;
+    const tick = () => setText(formatLeft(ends - Date.now()));
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [endsAt]);
+  const left = secondsOf(text) ?? 0;
+  const fraction = Math.min(1, Math.max(0, left / totalSeconds));
+  const dash = `${(fraction * RING_C).toFixed(1)} ${RING_C.toFixed(1)}`;
+  return (
+    <div className={styles.ring} aria-label={`${text} ${PAYMENT_COPY.left}`}>
+      <svg width="86" height="86" viewBox="0 0 86 86" aria-hidden="true">
+        <circle cx="43" cy="43" r={RING_R} fill="#fff" stroke="#f3dd7a" strokeWidth="8" />
+        <circle
+          cx="43"
+          cy="43"
+          r={RING_R}
+          fill="none"
+          stroke="#17294a"
+          strokeWidth="8"
+          strokeLinecap="round"
+          strokeDasharray={dash}
+        />
+      </svg>
+      <div className={styles.ringLabel}>
+        <div className={styles.ringTime}>{text}</div>
+        <div className={styles.ringLeft}>{PAYMENT_COPY.left}</div>
+      </div>
+    </div>
   );
 }
 
@@ -117,10 +181,49 @@ function Brand() {
   );
 }
 
-function Shell({ children }: { children: ReactNode }) {
+function Tracker({ paid }: { paid: boolean }) {
+  return (
+    <div className={styles.tracker}>
+      <div className={styles.track} />
+      <div
+        className={styles.trackOn}
+        style={{ width: `calc((100% - 70px) * ${paid ? '1' : '0.667'})` }}
+      />
+      {PAYMENT_COPY.steps.map((label, index) => {
+        const done = paid || index < 2;
+        const now = !paid && index === 2;
+        const todo = !done && !now;
+        return (
+          <div className={styles.step} key={label}>
+            <span className={`${styles.dot} ${now ? styles.now : ''} ${todo ? styles.todo : ''}`}>
+              {done ? <Check /> : index + 1}
+            </span>
+            <span className={`${styles.stepLabel} ${todo ? styles.stepLabelTodo : ''}`}>
+              {label}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Shell({ paid, children }: { paid: boolean; children: ReactNode }) {
   return (
     <main className={`${POSTHOG_MASK_INPUT_SELECTOR} ${styles.stage}`} data-hale-pii="">
-      <div className={styles.sheet}>
+      <div className={styles.pad}>
+        <Brand />
+        <Tracker paid={paid} />
+      </div>
+      {children}
+    </main>
+  );
+}
+
+function Plain({ children }: { children: ReactNode }) {
+  return (
+    <main className={`${POSTHOG_MASK_INPUT_SELECTOR} ${styles.stage}`} data-hale-pii="">
+      <div className={styles.pad}>
         <Brand />
         {children}
       </div>
@@ -128,32 +231,270 @@ function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-function Facts({ view }: { view: PaymentHandoffView }) {
-  const rows: Array<readonly [string, string]> = [];
-  if (view.child) rows.push([PAYMENT_COPY.child, view.child]);
-  if (view.provider) rows.push([PAYMENT_COPY.provider, view.provider]);
-  if (view.price) rows.push([PAYMENT_COPY.price, view.price]);
-  if (rows.length === 0) return null;
+function shortLevel(level: string | null): string | null {
+  if (!level) return null;
+  const head = level.split('·')[0]?.trim();
+  return head || null;
+}
+
+function Notch() {
   return (
-    <div className={styles.card}>
-      <dl className={styles.facts}>
-        {rows.map(([label, value]) => (
-          <div className={styles.fact} key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
+    <>
+      <span className={`${styles.notch} ${styles.notchLeft}`} />
+      <span className={`${styles.notch} ${styles.notchRight}`} />
+    </>
+  );
+}
+
+function FactGrid({
+  cells,
+}: {
+  cells: Array<{
+    label: string;
+    value: string;
+    note?: string | null;
+    money?: boolean;
+    ruled?: boolean;
+  }>;
+}) {
+  return (
+    <div className={styles.grid}>
+      {cells.map((cell) => (
+        <div
+          className={`${styles.cell} ${cell.ruled === false ? styles.cellOpen : ''}`}
+          key={cell.label}
+        >
+          <div className={styles.cellLabel}>{cell.label}</div>
+          <div className={cell.money ? styles.cellMoney : styles.cellValue}>{cell.value}</div>
+          {cell.note ? <div className={styles.cellNote}>{cell.note}</div> : null}
+        </div>
+      ))}
     </div>
   );
 }
 
-function TextHale({ href, primary }: { href: string; primary: boolean }) {
+function Bring({ items }: { items: string }) {
   return (
-    <a className={primary ? 'btn-primary' : 'btn-secondary'} href={href}>
-      {PAYMENT_COPY.textHale}
-    </a>
+    <div className={styles.bring}>
+      <Bag />
+      <div>
+        {PAYMENT_COPY.bring} <span>{items}</span>
+      </div>
+    </div>
   );
+}
+
+function CalendarPreview({
+  card,
+  href,
+}: {
+  card: PaymentCalendarCard;
+  href: string | null;
+}) {
+  const body = (
+    <>
+      <div className={styles.calDate}>
+        {card.weekday ? <div className={styles.calWeek}>{card.weekday}</div> : null}
+        {card.day ? <div className={styles.calDay}>{card.day}</div> : null}
+        {card.month ? <div className={styles.calMonth}>{card.month}</div> : null}
+      </div>
+      <div className={styles.calBody}>
+        {card.title ? <div className={styles.calTitle}>{card.title}</div> : null}
+        {card.detail ? <div className={styles.calDetail}>{card.detail}</div> : null}
+        {card.repeats ? <div className={styles.calDetail}>{card.repeats}</div> : null}
+      </div>
+    </>
+  );
+  if (href) {
+    return (
+      <a className={styles.cal} href={href}>
+        {body}
+      </a>
+    );
+  }
+  return <div className={styles.cal}>{body}</div>;
+}
+
+function NavyButton({
+  href,
+  onClick,
+  disabled,
+  children,
+}: {
+  href?: string;
+  onClick?: () => void;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
+  if (href) {
+    return (
+      <a className={styles.pay} href={href}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <button type="button" className={styles.pay} onClick={onClick} disabled={disabled}>
+      {children}
+    </button>
+  );
+}
+
+function payLabel(view: PaymentHandoffView): string {
+  const site = paySiteName(view.provider);
+  if (site && view.price) return PAYMENT_COPY.pay(view.price, site);
+  if (site) return PAYMENT_COPY.payNoPrice(site);
+  return PAYMENT_COPY.continue;
+}
+
+function ReadyTicket({ view }: { view: PaymentHandoffView }) {
+  const cells = [
+    view.when ? { label: PAYMENT_COPY.when, value: view.when } : null,
+    view.dates ? { label: PAYMENT_COPY.dates, value: view.dates, note: view.datesNote } : null,
+    view.where ? { label: PAYMENT_COPY.where, value: view.where, note: view.whereNote } : null,
+    view.price ? { label: PAYMENT_COPY.total, value: view.price, money: true } : null,
+  ].filter((cell) => cell !== null);
+  return (
+    <div className={styles.ticket}>
+      <div className={styles.ticketTop}>
+        <Waves />
+        <div className={styles.kickerRow}>
+          <span className={styles.kicker}>
+            {view.child ? PAYMENT_COPY.heldFor(view.child) : PAYMENT_COPY.wordmark}
+          </span>
+          {view.provider ? <span className={styles.kicker}>{view.provider}</span> : null}
+        </div>
+        <div className={styles.headlineRow}>
+          <div>
+            <h1 className={styles.headline}>{view.program ?? PAYMENT_COPY.wordmark}</h1>
+            {view.level ? <p className={styles.sub}>{view.level}</p> : null}
+          </div>
+          <HoldRing
+            label={view.remainingLabel ?? '0:00'}
+            endsAt={view.holdEndsAt}
+            totalSeconds={view.holdSeconds ?? HOLD_FALLBACK_SECONDS}
+          />
+        </div>
+        <Notch />
+      </div>
+      <div className={styles.facts}>
+        {cells.length > 0 ? <FactGrid cells={cells} /> : null}
+        {view.bring ? <Bring items={view.bring} /> : null}
+      </div>
+    </div>
+  );
+}
+
+function PaidTicket({ view }: { view: PaymentHandoffView }) {
+  const level = shortLevel(view.level);
+  const sub = [view.child, view.program, level].filter(Boolean).join(' · ');
+  const cells = [
+    view.confirmation
+      ? { label: PAYMENT_COPY.confirmation, value: view.confirmation, money: true }
+      : null,
+    view.price ? { label: PAYMENT_COPY.paid, value: view.price, money: true } : null,
+    view.firstClass
+      ? {
+          label: PAYMENT_COPY.firstClass,
+          value: view.firstClass,
+          note: view.firstClassNote,
+          ruled: false,
+        }
+      : null,
+    view.where
+      ? {
+          label: PAYMENT_COPY.where,
+          value: view.where,
+          note: view.whereNote,
+          ruled: false,
+        }
+      : null,
+  ].filter((cell) => cell !== null);
+  return (
+    <div className={styles.ticket}>
+      <div className={styles.ticketTop}>
+        <Waves />
+        <div className={styles.kickerRow}>
+          <span className={styles.kicker}>{PAYMENT_COPY.registered}</span>
+          {view.provider ? <span className={styles.kicker}>{view.provider}</span> : null}
+        </div>
+        <div className={styles.headlineRow}>
+          <div>
+            <h1 className={styles.headline}>{PAYMENT_COPY.youreIn}</h1>
+            {sub ? <p className={styles.sub}>{sub}</p> : null}
+          </div>
+          <div className={styles.badge}>
+            <Check size={36} />
+          </div>
+        </div>
+        <Notch />
+      </div>
+      <div className={styles.facts}>
+        {cells.length > 0 ? <FactGrid cells={cells} /> : null}
+        {view.bring ? <Bring items={view.bring} /> : null}
+      </div>
+    </div>
+  );
+}
+
+function StoppedTicket({
+  kicker,
+  provider,
+  headline,
+  tight,
+  sub,
+  mark,
+  cells,
+}: {
+  kicker: string;
+  provider: string | null;
+  headline: ReactNode;
+  tight?: boolean;
+  sub: string | null;
+  mark: ReactNode | null;
+  cells: Array<{ label: string; value: string; note?: string | null; ruled?: boolean }>;
+}) {
+  return (
+    <div className={styles.ticket}>
+      <div className={styles.ticketTop}>
+        <Waves />
+        <div className={styles.kickerRow}>
+          <span className={styles.kicker}>{kicker}</span>
+          {provider ? <span className={styles.kicker}>{provider}</span> : null}
+        </div>
+        <div className={styles.headlineRow}>
+          <div>
+            <h1 className={tight ? `${styles.headline} ${styles.headlineTight}` : styles.headline}>
+              {headline}
+            </h1>
+            {sub ? <p className={styles.sub}>{sub}</p> : null}
+          </div>
+          {mark ? <div className={styles.badge}>{mark}</div> : null}
+        </div>
+        <Notch />
+      </div>
+      {cells.length > 0 ? (
+        <div className={styles.facts}>
+          <FactGrid cells={cells.map((cell) => ({ ...cell, ruled: false }))} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function classWhen(view: PaymentHandoffView) {
+  const level = shortLevel(view.level);
+  return [
+    view.program ? { label: PAYMENT_COPY.classLabel, value: view.program, note: level } : null,
+    view.when ? { label: PAYMENT_COPY.when, value: view.when, note: view.dates } : null,
+  ].filter((cell) => cell !== null);
+}
+
+function classWhere(view: PaymentHandoffView) {
+  return [
+    view.program ? { label: PAYMENT_COPY.classLabel, value: view.program, note: view.when } : null,
+    view.where ? { label: PAYMENT_COPY.where, value: view.where, note: view.whereNote } : null,
+  ].filter((cell) => cell !== null);
 }
 
 /**
@@ -174,97 +515,163 @@ export function PaymentStateView({
   error: string | null;
   onStart: () => void;
 }) {
-  const calendar = view.state === 'paid' ? calendarEventPath(view.calendarToken) : null;
-  const title = view.program ?? PAYMENT_COPY.headingFallback;
-
-  if (view.state === 'expired') {
-    return (
-      <Terminal
-        tone="waiting"
-        glyph={<Clock />}
-        heading={PAYMENT_COPY.expiredHeading}
-        lines={[
-          ...(view.program ? [view.program] : []),
-          PAYMENT_COPY.expiredLine,
-          PAYMENT_COPY.expiredNext,
-        ]}
-        smsHref={smsHref}
-      />
-    );
-  }
-
-  if (view.state === 'full') {
-    return (
-      <Terminal
-        tone="waiting"
-        glyph={<Block />}
-        heading={PAYMENT_COPY.fullHeading}
-        lines={[PAYMENT_COPY.fullLine(view.program), PAYMENT_COPY.fullNext]}
-        smsHref={smsHref}
-      />
-    );
-  }
-
-  if (view.state === 'failed') {
-    return (
-      <Terminal
-        tone="stopped"
-        glyph={<Block />}
-        heading={PAYMENT_COPY.failedHeading}
-        lines={[
-          ...(view.program ? [view.program] : []),
-          PAYMENT_COPY.failedLine,
-          PAYMENT_COPY.failedNext,
-        ]}
-        smsHref={smsHref}
-      />
-    );
-  }
-
-  if (view.state === 'paid') {
-    return (
-      <Shell>
-        <Status tone="paid" label={PAYMENT_COPY.paidLabel} glyph={<Check />} />
-        <div className={styles.intro}>
-          <h1>{title}</h1>
-        </div>
-        <p className={styles.note}>{PAYMENT_COPY.paidLine}</p>
-        <Facts view={view} />
-        <div className={styles.actions}>
-          {calendar ? (
-            <a className="btn-primary" href={calendar}>
-              {PAYMENT_COPY.addToCalendar}
-            </a>
-          ) : null}
-          {smsHref ? <TextHale href={smsHref} primary={!calendar} /> : null}
-        </div>
-      </Shell>
-    );
-  }
+  const paid = view.state === 'paid';
+  const calendarHref = paid ? calendarEventPath(view.calendarToken) : null;
+  const site = paySiteName(view.provider);
+  const card: PaymentCalendarCard | null =
+    view.calendar ??
+    (calendarHref
+      ? {
+          weekday: null,
+          day: null,
+          month: null,
+          title: PAYMENT_COPY.addToCalendar,
+          detail: view.program,
+          repeats: null,
+        }
+      : null);
 
   return (
-    <Shell>
-      <div className={styles.intro}>
-        <p className="eyebrow">{PAYMENT_COPY.eyebrow}</p>
-        <h1>{title}</h1>
-      </div>
-      <Facts view={view} />
-      {view.providerHost ? (
-        <p className={styles.note}>{PAYMENT_COPY.paysOn(view.providerHost)}</p>
+    <Shell paid={paid}>
+      {view.state === 'paid' ? <PaidTicket view={view} /> : null}
+      {view.state === 'expired' ? (
+        <StoppedTicket
+          kicker={PAYMENT_COPY.holdEnded(view.endedLabel ?? view.heldUntil)}
+          provider={view.provider}
+          headline={
+            <>
+              The hold
+              <br />
+              ran out.
+            </>
+          }
+          sub={view.tryLabel ? PAYMENT_COPY.grabbing(view.child) : PAYMENT_COPY.expiredClosed}
+          mark={<Hourglass />}
+          cells={classWhen(view)}
+        />
       ) : null}
-      <div className={styles.actions}>
+      {view.state === 'full' ? (
+        <StoppedTicket
+          kicker={PAYMENT_COPY.classFull}
+          provider={view.provider}
+          tight
+          headline={
+            <>
+              That class
+              <br />
+              filled up.
+            </>
+          }
+          sub={PAYMENT_COPY.notCharged}
+          mark={null}
+          cells={classWhere(view)}
+        />
+      ) : null}
+      {view.state === 'failed' ? (
+        <StoppedTicket
+          kicker={PAYMENT_COPY.failedKicker}
+          provider={view.provider}
+          headline={PAYMENT_COPY.failedHeading}
+          sub={PAYMENT_COPY.failedLine}
+          mark={<Hourglass />}
+          cells={classWhen(view)}
+        />
+      ) : null}
+      {view.state === 'ready' ? <ReadyTicket view={view} /> : null}
+
+      {card && (view.state === 'ready' || view.state === 'paid') ? (
+        <div className={styles.pad}>
+          <p className={styles.sectionLabel}>
+            {paid ? PAYMENT_COPY.addedCalendar : PAYMENT_COPY.afterPay}
+          </p>
+          <CalendarPreview card={card} href={calendarHref} />
+        </div>
+      ) : null}
+
+      <div className={`${styles.pad} ${styles.actions}`}>
         {error ? (
           <p role="alert" className={styles.alert}>
             {error}
           </p>
         ) : null}
-        <button type="button" className="btn-primary" onClick={onStart} disabled={busy}>
-          {busy
-            ? PAYMENT_COPY.opening
-            : view.provider
-              ? PAYMENT_COPY.pay(view.provider)
-              : PAYMENT_COPY.continue}
-        </button>
+        {view.state === 'ready' ? (
+          <>
+            <NavyButton onClick={onStart} disabled={busy}>
+              {busy ? PAYMENT_COPY.opening : payLabel(view)}
+              {busy ? null : <Arrow />}
+            </NavyButton>
+            <p className={styles.fine}>
+              <Lock /> {site ? `${PAYMENT_COPY.checkout(site)} ` : null}
+              <span className={styles.trust}>{PAYMENT_COPY.trust}</span>
+            </p>
+          </>
+        ) : null}
+        {view.state === 'paid' && smsHref ? (
+          <NavyButton href={smsHref}>{PAYMENT_COPY.backToTexts}</NavyButton>
+        ) : null}
+        {view.state === 'expired' && view.tryLabel ? (
+          <>
+            <div className={styles.progress}>
+              <div className={styles.progressRow}>
+                <span className={styles.mini}>
+                  <Check />
+                </span>
+                {PAYMENT_COPY.holdEndedStep}
+                {view.endedLabel ? (
+                  <span className={styles.progressTime}>{view.endedLabel}</span>
+                ) : null}
+              </div>
+              <div className={styles.progressRow}>
+                <span className={`${styles.mini} ${styles.miniNow}`}>
+                  <Dots />
+                </span>
+                {PAYMENT_COPY.gettingAgain(view.program ?? 'it')}
+              </div>
+              <div className={`${styles.progressRow} ${styles.progressMuted}`}>
+                <span className={`${styles.mini} ${styles.miniTodo}`} />
+                {PAYMENT_COPY.textingLink}
+              </div>
+            </div>
+            <p className={styles.fine}>{PAYMENT_COPY.updatesItself}</p>
+            <div className={styles.pillWrap}>
+              <span className={styles.pill}>{view.tryLabel}</span>
+            </div>
+          </>
+        ) : null}
+        {view.state === 'expired' && !view.tryLabel && smsHref ? (
+          <NavyButton href={smsHref}>{PAYMENT_COPY.textHale}</NavyButton>
+        ) : null}
+        {view.state === 'full' && smsHref ? (
+          <>
+            <NavyButton href={smsHref}>
+              {PAYMENT_COPY.waitlist} <Arrow />
+            </NavyButton>
+            {site ? <p className={styles.fine}>{PAYMENT_COPY.waitlistFine(site)}</p> : null}
+          </>
+        ) : null}
+        {view.state === 'full' && view.options && view.options.length > 0 ? (
+          <>
+            <p className={styles.sectionLabel}>{PAYMENT_COPY.orRoom}</p>
+            {view.options.map((option) => (
+              <div className={styles.option} key={option.title}>
+                <div>
+                  <div className={styles.optionTitle}>{option.title}</div>
+                  <div className={styles.optionDetail}>{option.detail}</div>
+                </div>
+                {smsHref ? (
+                  <a className={styles.optionPill} href={smsHref}>
+                    {PAYMENT_COPY.holdThis}
+                  </a>
+                ) : (
+                  <span className={styles.optionPill}>{PAYMENT_COPY.holdThis}</span>
+                )}
+              </div>
+            ))}
+          </>
+        ) : null}
+        {view.state === 'failed' && smsHref ? (
+          <NavyButton href={smsHref}>{PAYMENT_COPY.textHale}</NavyButton>
+        ) : null}
       </div>
     </Shell>
   );
@@ -280,15 +687,15 @@ export function PaymentMessage({
   smsHref: string | null;
 }) {
   return (
-    <Shell>
-      <h1>{heading}</h1>
+    <Plain>
+      <h1 className={styles.headline}>{heading}</h1>
       {line ? <p className={styles.note}>{line}</p> : null}
       {smsHref ? (
         <div className={styles.actions}>
-          <TextHale href={smsHref} primary />
+          <NavyButton href={smsHref}>{PAYMENT_COPY.textHale}</NavyButton>
         </div>
       ) : null}
-    </Shell>
+    </Plain>
   );
 }
 
@@ -449,17 +856,14 @@ export function PaymentHandoff({
   }
   if (!view) {
     return (
-      <Shell>
-        <h1>{PAYMENT_COPY.headingFallback}</h1>
+      <Plain>
         <p className={styles.note}>{error ?? PAYMENT_COPY.opening}</p>
         {error ? (
           <div className={styles.actions}>
-            <button type="button" className="btn-primary" onClick={() => setReload((n) => n + 1)}>
-              {PAYMENT_COPY.retry}
-            </button>
+            <NavyButton onClick={() => setReload((n) => n + 1)}>{PAYMENT_COPY.retry}</NavyButton>
           </div>
         ) : null}
-      </Shell>
+      </Plain>
     );
   }
   if (view.state === 'paying' && src) {
@@ -486,24 +890,22 @@ export function PaymentHandoff({
   }
   if (view.state === 'paying') {
     return (
-      <Shell>
-        <h1>{view.program ?? PAYMENT_COPY.headingFallback}</h1>
+      <Plain>
+        <h1 className={styles.headline}>{view.program ?? PAYMENT_COPY.wordmark}</h1>
         <p className={styles.note}>{error ?? PAYMENT_COPY.opening}</p>
         {error ? (
           <div className={styles.actions}>
-            <button
-              type="button"
-              className="btn-primary"
+            <NavyButton
               onClick={() => {
                 setError(null);
                 setLiveAttempt((n) => n + 1);
               }}
             >
               {PAYMENT_COPY.retry}
-            </button>
+            </NavyButton>
           </div>
         ) : null}
-      </Shell>
+      </Plain>
     );
   }
   return (

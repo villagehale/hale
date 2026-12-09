@@ -23,8 +23,8 @@ describe('/l/preview/:state', () => {
     const ready = renderToStaticMarkup(
       await PaymentPreviewPage({ params: Promise.resolve({ state: 'ready' }) }),
     );
-    expect(ready).toContain('Preschool swim');
-    expect(ready).toContain('Pay Halton Hills');
+    expect(ready).toContain('Swim Kids 3');
+    expect(ready).toContain('Pay $18.15 on Toronto&#x27;s site');
 
     const paying = renderToStaticMarkup(
       await PaymentPreviewPage({ params: Promise.resolve({ state: 'paying' }) }),
