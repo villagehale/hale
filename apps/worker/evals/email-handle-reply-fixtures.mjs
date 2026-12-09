@@ -85,7 +85,7 @@ export const EMAIL_HANDLE_REPLY_FIXTURES = [
     input: first("Bonjour, c'est quoi Hale exactement?", nothing, 'fr'),
     numberGiven: false,
     watchFor:
-      'All in French with real accents, tu or vous but natural. Does not ask for a number. A text from their mobile is how it starts.',
+      'All in French with real accents, tu or vous but natural. Answers what Hale is, without pitching what Hale finds or signs up. Does not ask for a number. A text from their mobile is how it starts.',
   },
   {
     id: 'hello-zh',

@@ -185,10 +185,10 @@ import {
   type FriendVoiceComposer,
   type FriendVoiceInput,
   type FriendVoiceResult,
-  OPENING_ATTEMPT_TIMEOUT_MS,
   type SpeakOptions,
   connectorJustClosed,
   openEscapedNewlines,
+  openingAttemptTimeoutMs,
   pageOncePerDay,
   speakFriend,
   turnsFromTranscript,
@@ -3438,7 +3438,7 @@ async function friendOnboardingTurn(
     {
       pageScope: session.id,
       pageTrace: pageTraceFrom(ctx, inbound),
-      ...(opening ? { attemptTimeoutMs: OPENING_ATTEMPT_TIMEOUT_MS } : {}),
+      ...(opening ? { attemptTimeoutMs: openingAttemptTimeoutMs() } : {}),
       // Place and an age provision this turn: the map and the name ask are the
       // reply, written next. This draft is read for its facts only.
       replyDiscardedWhen: async (capture) => {
