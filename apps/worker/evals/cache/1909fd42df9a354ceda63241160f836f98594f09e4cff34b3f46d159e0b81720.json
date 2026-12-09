@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Pip's in. Swim Kids 3, Sat Jan 10 at 9:30.\n\nConfirmation A-48213. They charged $18.15 CAD.\n\nIt's on your Google Calendar."
+  },
+  "latencyMs": 2300,
+  "usage": {
+    "input_tokens": 209,
+    "output_tokens": 79,
+    "cache_read_input_tokens": 1960,
+    "cache_creation_input_tokens": 0
+  }
+}

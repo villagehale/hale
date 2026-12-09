@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "The checkout for Pip's Swim Kids 3 closed before it was finished.\n\nNothing was charged. I'm starting another try now.\n\nThis link opens when the new page is ready:\n\nhttps://app.villagehale.com/l/PayFixture1"
+  },
+  "latencyMs": 1868,
+  "usage": {
+    "input_tokens": 213,
+    "output_tokens": 96,
+    "cache_read_input_tokens": 1960,
+    "cache_creation_input_tokens": 0
+  }
+}

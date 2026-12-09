@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Swim Kids 3 for Pip is filled in and ready.\n\nSat Jan 10 at 9:30, $18.15 CAD.\n\nThe page stays open about 10 minutes.\n\nhttps://app.villagehale.com/l/PayFixture1"
+  },
+  "latencyMs": 2063,
+  "usage": {
+    "input_tokens": 212,
+    "output_tokens": 99,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 1960
+  }
+}

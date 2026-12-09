@@ -875,6 +875,33 @@ describe('the final total, read before the saved card is charged', () => {
     expect(checkpoints.map((c) => c.phase)).toEqual(['signup']);
     expect(steps.map((s) => s.step)).toEqual(['checkout', 'spending_cap']);
   });
+
+  it.each([
+    'https://register.example-rec.test/Clients/BookMe4LandingPages/CoursesLandingPage',
+    'https://anc.example-rec.test/programs/swim',
+  ])(
+    'a handoff with payment off holds %s and never starts a saved-card payment',
+    async (registrationUrl) => {
+      vi.stubEnv('PAYMENT_HANDOFF_ENABLED', 'true');
+      try {
+        const { deps, log } = setup({ plan: CHECKOUT, payment: PAID });
+        const { input, checkpoints } = plan({ paymentEnabled: false, registrationUrl });
+        const result = await runBrowserUsePlanSignup(input, deps);
+        expect(result).toMatchObject({
+          outcome: 'needs_human',
+          detail: 'payment_off',
+          liveViewUrl: LIVE,
+          charged: 'nothing',
+        });
+        expect(skills(log)).toEqual(['# skill browser-use-plan-signup']);
+        expect(checkpoints.map((c) => c.phase)).not.toContain('paying');
+        expect(runPosts(log)[0]?.body.browserSettings).toMatchObject({ allowResizing: true });
+        expect(JSON.stringify(log)).not.toContain('browser-use-payment');
+      } finally {
+        vi.stubEnv('PAYMENT_HANDOFF_ENABLED', '');
+      }
+    },
+  );
 });
 
 describe('what the run charged, as the engine itself knows it', () => {

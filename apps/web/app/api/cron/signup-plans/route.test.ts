@@ -37,6 +37,7 @@ describe('/api/cron/signup-plans', () => {
     vi.stubEnv('CRON_SECRET', 'cron-fixture');
     vi.stubEnv('REGISTRATION_PLAN_RUN_ENABLED', '');
     vi.stubEnv('SIGNUP_RUN_RECORD_ENABLED', '');
+    vi.stubEnv('PAYMENT_HANDOFF_ENABLED', '');
     dbMock.mockReset();
     recordMock.mockReset();
     sweepMock.mockReset();

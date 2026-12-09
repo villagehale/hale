@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Pip's Swim Kids 3 spot is still held, about 4 minutes left.\n\nSat Jan 10 at 9:30, $18.15 CAD.\n\nhttps://app.villagehale.com/l/PayFixture1"
+  },
+  "latencyMs": 1778,
+  "usage": {
+    "input_tokens": 211,
+    "output_tokens": 88,
+    "cache_read_input_tokens": 1960,
+    "cache_creation_input_tokens": 0
+  }
+}

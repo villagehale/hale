@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text matches gave_up: it states Hale is stopping after the hold ran out, does not invent price, time, child registration or charge, includes the provider link that matches facts.link, avoids pitch and placeholders, and does not ask for card details. Tone is plain and friend-like, one fact per bubble.",
+    "score": 5
+  }
+}

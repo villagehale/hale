@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "I can't tell if Pip's payment went through.\n\nDid it finish? Just answer yes or no."
+  },
+  "latencyMs": 1482,
+  "usage": {
+    "input_tokens": 179,
+    "output_tokens": 41,
+    "cache_read_input_tokens": 1960,
+    "cache_creation_input_tokens": 0
+  }
+}

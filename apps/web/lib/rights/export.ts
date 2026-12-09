@@ -224,6 +224,23 @@ export interface FamilyExportDocument {
     updatedAt: string;
   }[];
   /**
+   * A checkout the parent pays on the provider's own page. Program, status, amount
+   * and confirmation number are the parent's record. Browser id, session id, the
+   * detection note and any mail id stay off this copy. A 13+ child's program,
+   * amount and confirmation are withheld.
+   */
+  paymentHandoffs: {
+    providerHost: string;
+    program: string | null;
+    status: string;
+    confirmationNumber: string | null;
+    amountCents: number | null;
+    currency: string | null;
+    paidAt: string | null;
+    createdAt: string;
+    withheld: 'teen' | null;
+  }[];
+  /**
    * VIL-375 — slots a parent allowed Hale to share with one provider, taken
    * from their explicit yes. Slot names, host, and time only. No values and
    * no message body.
@@ -403,6 +420,35 @@ export interface AssembleFamilyExportDeps {
  * Preview shares the Prod database and does not migrate, so an export there can run before
  * this table exists. Only that one error reads as no rows; any other failure still throws.
  */
+async function readPaymentHandoffRows(database: Database, familyId: string, actorUserId: string) {
+  const attempts = schema.paymentAttempts;
+  try {
+    return await database
+      .select({
+        providerHost: attempts.providerHost,
+        programLabel: attempts.programLabel,
+        status: attempts.status,
+        confirmationNumber: attempts.confirmationNumber,
+        amountCents: attempts.amountCents,
+        currency: attempts.currency,
+        childId: attempts.childId,
+        paidAt: attempts.paidAt,
+        createdAt: attempts.createdAt,
+      })
+      .from(attempts)
+      .where(
+        accessExportRound2Enabled()
+          ? and(eq(attempts.familyId, familyId), eq(attempts.parentUserId, actorUserId))
+          : eq(attempts.familyId, familyId),
+      )
+      .orderBy(attempts.createdAt);
+  } catch (err) {
+    const fields = err as { code?: string; cause?: { code?: string } } | null;
+    if (fields?.code === '42P01' || fields?.cause?.code === '42P01') return [];
+    throw err;
+  }
+}
+
 async function readSignupTermsRows(database: Database, familyId: string) {
   const terms = schema.authorizedSignupTerms;
   try {
@@ -877,6 +923,22 @@ export async function assembleFamilyExport(
   const household = await loadHouseholdExport(database, familyId, deps.actorUserId, gate);
   const requesterOnly = await loadRequesterOnlyExport(database, familyId, deps.actorUserId, gate);
   const termsRows = await readSignupTermsRows(database, familyId);
+  const paymentRows = await readPaymentHandoffRows(database, familyId, deps.actorUserId);
+  const paymentHandoffs = paymentRows.map((row) => {
+    const teen = gate.isPrivate([row.childId], [row.programLabel]);
+    return {
+      providerHost: row.providerHost,
+      program: teen ? null : row.programLabel,
+      status: row.status,
+      confirmationNumber: teen ? null : row.confirmationNumber,
+      amountCents: teen ? null : row.amountCents,
+      currency: teen ? null : row.currency,
+      paidAt: row.paidAt?.toISOString() ?? null,
+      createdAt: row.createdAt.toISOString(),
+      withheld: teen ? ('teen' as const) : null,
+    };
+  });
+
   const signupTerms = termsRows.map((row) => {
     const withheld = gate.isPrivate([row.childId], [])
       ? ('teen' as const)
@@ -923,6 +985,7 @@ export async function assembleFamilyExport(
     watchedSpots,
     activityBookings,
     authorizedSignups,
+    paymentHandoffs,
     signupTerms,
     signupFieldConsents,
     sameActivityOptIns,

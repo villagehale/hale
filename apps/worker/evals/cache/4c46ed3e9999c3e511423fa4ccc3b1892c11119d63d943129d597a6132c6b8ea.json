@@ -1,0 +1,13 @@
+{
+  "value": {
+    "verdict": "try_again",
+    "question": null
+  },
+  "latencyMs": 995,
+  "usage": {
+    "input_tokens": 53,
+    "output_tokens": 17,
+    "cache_read_input_tokens": 545,
+    "cache_creation_input_tokens": 0
+  }
+}

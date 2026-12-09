@@ -15,6 +15,7 @@ export type {
   FamilyEventNotes,
   NewFamilyEvent,
 } from './schema/family-events.js';
+export type { PaymentAttempt, PaymentAttemptDetection } from './schema/payment-attempts.js';
 export type {
   BillingNotice,
   BillingNoticeEventFacts,

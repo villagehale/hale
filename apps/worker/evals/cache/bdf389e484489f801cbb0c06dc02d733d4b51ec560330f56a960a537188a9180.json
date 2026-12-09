@@ -1,0 +1,13 @@
+{
+  "value": {
+    "verdict": "never_mind",
+    "question": null
+  },
+  "latencyMs": 1392,
+  "usage": {
+    "input_tokens": 54,
+    "output_tokens": 18,
+    "cache_read_input_tokens": 545,
+    "cache_creation_input_tokens": 0
+  }
+}

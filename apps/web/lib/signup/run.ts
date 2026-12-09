@@ -91,6 +91,7 @@ import { providerAccountCreateEnabled, providerCredentialsEnabled } from './cred
 import { readCredentialsForRun } from './credentials/store';
 import { deliverSignupBubbles } from './deliver-bubbles';
 import { type ReportDoor, chooseReportDoor } from './door';
+import { paymentHandoffEnabled } from './payment-handoff/flag';
 import { signupVerifiedConfirmationEnabled } from './flag';
 import { authorizedSignupEnabled } from './flag';
 import { type RushSignal, rushOpensAt } from './forms/rush';
@@ -368,6 +369,16 @@ export async function runAuthorizedSignup(
       'signup asks: a text of theirs may be an unread stop - no ask moves',
     );
     return { ...UNCLAIMED, outcome: 'opt_out_unread' };
+  }
+  if (paymentHandoffEnabled()) {
+    const { answerPaymentHandoffFromEnv } = await import('./payment-handoff/from-env');
+    const handoff = await answerPaymentHandoffFromEnv(database, {
+      familyId: input.familyId,
+      parentUserId: input.parentUserId,
+      body: input.body,
+      now: input.now,
+    });
+    if (handoff) return handoff;
   }
   const parked = await answerParkedAuto(database, {
     familyId: input.familyId,

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "They declined the card. Nothing was paid.\n\nThe page is still open for 4 more minutes.\n\nHere's where you can try another card:\n\nhttps://app.villagehale.com/l/PayFixture1"
+  },
+  "latencyMs": 1825,
+  "usage": {
+    "input_tokens": 209,
+    "output_tokens": 80,
+    "cache_read_input_tokens": 1960,
+    "cache_creation_input_tokens": 0
+  }
+}

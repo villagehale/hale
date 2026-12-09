@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '~/lib/db';
+import { paymentPageLive } from '~/lib/signup/payment-handoff/http';
+import { phoneLiveViewUrl } from '~/lib/signup/payment-handoff/viewport';
 import { writePlanAudit } from '~/lib/signup/plan/store';
 import { takeoverLinkEnabled } from '~/lib/signup/takeover/flag';
 import { takeoverLiveView } from '~/lib/signup/takeover/store';
@@ -19,14 +21,22 @@ export async function POST(
   _req: Request,
   context: { params: Promise<{ code: string }> },
 ): Promise<Response> {
+  const { code } = await context.params;
+  const payment = await paymentPageLive(db(), code, new Date());
+  if (payment !== 'not_payment') {
+    if ('error' in payment) {
+      return NextResponse.json({ error: 'gone' }, { status: 404, headers: PRIVATE });
+    }
+    return NextResponse.json({ liveViewUrl: payment.liveViewUrl }, { headers: PRIVATE });
+  }
   if (!takeoverLinkEnabled()) {
     return NextResponse.json({ error: 'gone' }, { status: 404, headers: PRIVATE });
   }
-  const { code } = await context.params;
   const opened = await takeoverLiveView(db(), code, new Date());
   if (!opened.ok) {
     return NextResponse.json({ error: 'gone' }, { status: 404, headers: PRIVATE });
   }
+  const live = phoneLiveViewUrl(opened.liveViewUrl) ?? opened.liveViewUrl;
   await writePlanAudit(db(), {
     familyId: opened.link.familyId,
     actor: opened.link.parentUserId,
@@ -37,5 +47,5 @@ export async function POST(
       host: opened.link.providerHost,
     },
   });
-  return NextResponse.json({ liveViewUrl: opened.liveViewUrl }, { headers: PRIVATE });
+  return NextResponse.json({ liveViewUrl: live }, { headers: PRIVATE });
 }

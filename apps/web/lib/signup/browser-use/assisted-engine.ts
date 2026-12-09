@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { withPaymentHandoffBrowser } from '../payment-handoff/flag';
 import { BrowserUseApiError } from './client';
 import {
   ACTION_MODEL,
@@ -223,11 +224,11 @@ async function driveAssisted(
         task: taskWithFacts(await runSkill(), assistedFacts(input)),
         outputSchema,
         ...ACTION_MODEL,
-        browserSettings: {
+        browserSettings: withPaymentHandoffBrowser({
           profileId: profile.profileId,
           record: false,
           proxyCountryCode: input.proxyCountryCode ?? null,
-        },
+        }),
         keepAlive: CHECKOUT_KEEP_ALIVE_SECONDS,
         agentmail: false,
         maxCostUsd: SIGNUP_RUN_MAX_COST_USD,

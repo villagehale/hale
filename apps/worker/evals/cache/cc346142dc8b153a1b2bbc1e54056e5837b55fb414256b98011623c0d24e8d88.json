@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text asks a single short clarifying question about whether the payment went through or whether a new link is needed, which matches the unsure moment. It invents no price, time, child registration, or confirmation, does not claim payment finished, includes no pitch or founding, and does not request card details. facts.link is null and the text offers no link, so it is consistent. The only minor concern is that Swim Kids 3 is named, which is not in facts, but the watchFor context implies it is the class in question.",
+    "score": 4
+  }
+}

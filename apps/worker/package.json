@@ -140,6 +140,7 @@
     "eval:weekday-care-reply:estimate": "node evals/weekday-care-reply-eval.mjs --estimate",
     "eval:autonomy-notice": "node evals/run-autonomy-notice-eval.mjs --cached-only",
     "eval:calendar-write-notice": "node evals/run-calendar-write-notice-eval.mjs --cached-only",
+    "eval:payment-handoff": "node evals/run-payment-handoff-eval.mjs --cached-only",
     "eval:signup-outcome-reply": "node evals/run-signup-outcome-reply-eval.mjs --cached-only",
     "eval:signup-parent-text": "node evals/run-signup-parent-text-eval.mjs --cached-only",
     "eval:signup-consent": "node evals/run-signup-consent-eval.mjs --cached-only",
