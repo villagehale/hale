@@ -1,4 +1,4 @@
-import type { AgentClient } from '@hale/agent';
+import type { AgentClient, LaneConfig } from '@hale/agent';
 import { HAIKU_MODEL, SPARSE_CACHE_TTL, pickLane } from '@hale/agent';
 import { z } from 'zod';
 import {
@@ -4262,7 +4262,11 @@ export async function speakFriend(
       { asksActivities: first.asksActivities, wantsLinks: first.wantsLinks },
     );
   }
-  if (first.fail === 'model_failed' && first.timedOut) return fastReply(input, first.capture);
+  // A caller that set the budget (the opening turn, 4.5s twice, under ten seconds)
+  // keeps that ceiling. The faster pass is for a hang at the normal 12s budget.
+  if (first.fail === 'model_failed' && first.timedOut && options.attemptTimeoutMs == null) {
+    return fastReply(input, first.capture);
+  }
   if (firstPrompt === 'short') return failed(first.fail, first.capture);
 
   // The parent's message settled the current item (a name, a yes) but the
@@ -4314,7 +4318,7 @@ export async function speakFriend(
       { asksActivities: second.asksActivities, wantsLinks: second.wantsLinks },
     );
   }
-  if (second.timedOut) {
+  if (second.timedOut && options.attemptTimeoutMs == null) {
     return fastReply(retryInput, mergeCaptures(first.capture, second.capture));
   }
   if (!keepAnswering) return failed(second.fail, mergeCaptures(first.capture, second.capture));
@@ -4353,7 +4357,9 @@ export async function speakFriend(
         { asksActivities: again.asksActivities, wantsLinks: again.wantsLinks },
       );
     }
-    if (again.timedOut) return fastReply(againInput, mergeCaptures(priorCapture, again.capture));
+    if (again.timedOut && options.attemptTimeoutMs == null) {
+      return fastReply(againInput, mergeCaptures(priorCapture, again.capture));
+    }
     priorCapture = mergeCaptures(priorCapture, again.capture);
     lastFail = again.fail;
     if (again.retry) lastRetry = again.retry;
@@ -5310,8 +5316,9 @@ export function createFriendVoiceComposer(client: AgentClient | null): FriendVoi
       if (!client) throw new Error('onboarding-friend: voice_unavailable');
       const short = options?.prompt === 'short';
       const { skill, extras } = await friendComposePrompt(input, short);
-      const lane = options?.fast
-        ? { model: HAIKU_MODEL, thinking: 'disabled' as const, effort: 'low' as const }
+      // Annotated: a ternary with pickLane widens `model` to string, which is not a lane.
+      const lane: LaneConfig = options?.fast
+        ? { model: HAIKU_MODEL, thinking: 'disabled', effort: 'low' }
         : pickLane(skill.meta.task);
       const { value } = await forceToolJson({
         client,
