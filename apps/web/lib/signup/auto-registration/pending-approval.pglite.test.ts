@@ -492,6 +492,120 @@ describe('a staff-approval wait', () => {
     expect(await stored(f.offerId)).toMatchObject({ status: 'handed_back' });
   });
 
+  it('pages a signing-in one-shot while the browser runner is off, then resumes', async () => {
+    const f = await family(null);
+    const { writer } = writerFor(WAITING);
+    const { transport } = transportFor();
+    await parkPendingApproval(
+      db.database,
+      {
+        offerId: f.offerId,
+        familyId: f.familyId,
+        parentUserId: f.parentUserId,
+        childFirstName: 'Ada',
+        activityLabel: 'Preschool Swim',
+        registrationUrl: URL,
+        now: NOW,
+      },
+      { writer, transport },
+    );
+    await advancePendingApprovals(
+      db.database,
+      { now: new Date(NOW.getTime() + 60_000) },
+      {
+        writer,
+        transport,
+        readNotes: async () => [
+          {
+            id: 'mail-signing-in',
+            subject: 'Your account',
+            body: 'You can sign in.',
+            internalDateMs: NOW.getTime() + 30_000,
+            hasActivationLink: false,
+          },
+        ],
+        judge: async () => 'approved',
+        resumeOneShot: async () => undefined,
+        browserSignupEnabled: true,
+      },
+    );
+    const pages: string[] = [];
+    const page = async (_database: unknown, input: { site: string; ref?: string }) => {
+      pages.push(`${input.site}:${input.ref ?? ''}`);
+      return 'paged' as const;
+    };
+    const leased = new Date(NOW.getTime() + 120_000);
+    await db.database
+      .update(schema.authorizedSignupOffers)
+      .set({ status: 'submitting', planLeaseUntil: new Date(leased.getTime() + 60_000) })
+      .where(eq(schema.authorizedSignupOffers.id, f.offerId));
+    const duringLease = await advancePendingApprovals(
+      db.database,
+      { now: leased },
+      {
+        writer,
+        transport,
+        readNotes: async () => {
+          throw new Error('mailbox');
+        },
+        judge: async () => 'approved',
+        resumeOneShot: async () => {
+          throw new Error('resumed');
+        },
+        browserSignupEnabled: false,
+        page,
+      },
+    );
+    expect(duringLease).toEqual({ resumed: [], closed: [] });
+    expect(pages.some((item) => item.endsWith(f.offerId))).toBe(false);
+    await db.database
+      .update(schema.authorizedSignupOffers)
+      .set({ status: 'planned', planLeaseUntil: null })
+      .where(eq(schema.authorizedSignupOffers.id, f.offerId));
+    const held = await advancePendingApprovals(
+      db.database,
+      { now: new Date(leased.getTime() + 60_000) },
+      {
+        writer,
+        transport,
+        readNotes: async () => {
+          throw new Error('mailbox');
+        },
+        judge: async () => 'approved',
+        resumeOneShot: async () => {
+          throw new Error('resumed');
+        },
+        browserSignupEnabled: false,
+        page,
+      },
+    );
+    expect(held).toEqual({ resumed: [], closed: [] });
+    expect(pages).toContain(`registration_approval_held:${f.offerId}`);
+    const resumed: string[] = [];
+    const back = await advancePendingApprovals(
+      db.database,
+      { now: new Date(leased.getTime() + 120_000) },
+      {
+        writer,
+        transport,
+        readNotes: async () => {
+          throw new Error('mailbox');
+        },
+        judge: async () => 'approved',
+        resumeOneShot: async (input) => {
+          resumed.push(input.offerId);
+        },
+        browserSignupEnabled: true,
+        page,
+      },
+    );
+    expect(back.resumed).toContain(f.offerId);
+    expect(resumed).toContain(f.offerId);
+    expect(pages.filter((item) => item.endsWith(f.offerId))).toEqual([
+      `registration_approval_held:${f.offerId}`,
+    ]);
+  });
+
   it('resumes a one-shot whose submitting lease has ended', async () => {
     const f = await family(null);
     const { writer } = writerFor(WAITING);

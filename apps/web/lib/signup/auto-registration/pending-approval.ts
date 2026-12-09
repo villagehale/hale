@@ -530,6 +530,15 @@ async function advanceOne(
       });
       return 'resumed';
     }
+    // A live lease is a sign-in still running. A runner that is off is paged,
+    // and the next sweep resumes once that runner is back.
+    if (deps.browserSignupEnabled === false) {
+      await (deps.page ?? pageOps)(database, {
+        site: 'registration_approval_held',
+        facts: {},
+        ref: row.id,
+      });
+    }
     return 'waiting';
   }
   const checked = state.pendingMailCheckedAt ? Date.parse(state.pendingMailCheckedAt) : Number.NaN;

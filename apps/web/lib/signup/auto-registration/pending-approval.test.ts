@@ -1,25 +1,88 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { Database } from '@hale/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as gmailDraft from '~/lib/integrations/gmail-draft-service';
 import { pendingApprovalReplyText, planReplyViolations } from '../plan/writer';
+import { openResolvedActivationLink } from './activation-open';
 import { SIGNUP_PENDING_APPROVAL_ENABLED_ENV } from './flag';
 import { freshAutoRun } from './flow';
 import {
   clearActivationPollCache,
   noteApprovalKind,
+  probeFamilyActivationLink,
   resolveActivationRead,
-  reusePolledRead,
 } from './gmail-inbox';
 import { addBusinessDays, signInResumeEngineFlags } from './pending-approval';
 import { persistedRecord } from './persist';
 import { readGmailAccountNotes, readGmailActivationLink } from './verify-gmail';
+import { GMAIL_READONLY_SCOPE } from './verify-mail';
 
 const dir = dirname(fileURLToPath(import.meta.url));
 const ajax = readFileSync(join(dir, 'fixtures/ajax-approval-email.txt'), 'utf8');
 const TORONTO = 'anc.ca.apm.activecommunities.com';
 const TORONTO_LINK =
   'https://anc.ca.apm.activecommunities.com/toronto/ActiveNet_Login/NewAccountActivation?id=fixture-toronto-token';
+
+/** The same connection row for every poll. The token read is stubbed by the caller. */
+function connectedMailbox(): Database {
+  const query = {
+    from: () => query,
+    where: () => query,
+    limit: async () => [{ id: 'integration-1', scopes: [GMAIL_READONLY_SCOPE] }],
+  };
+  return { select: () => query } as unknown as Database;
+}
+
+/**
+ * The first poll's inbox is empty. The second poll's inbox has the Toronto link.
+ * Search stays empty, matching a link that is labeled before Gmail's index sees it.
+ */
+function lateActivationMailbox() {
+  let polls = 0;
+  let lists = 0;
+  const fetchImpl = (async (url: string) => {
+    const text = String(url);
+    if (text.includes('/messages?')) {
+      lists += 1;
+      if (text.includes('q=')) {
+        polls += 1;
+        return Response.json({ messages: [] });
+      }
+      if (text.includes('labelIds=INBOX') && polls >= 2) {
+        return Response.json({ messages: [{ id: 'late' }] });
+      }
+      return Response.json({ messages: [] });
+    }
+    if (text.includes('/messages/late')) {
+      return Response.json({
+        internalDate: String(Date.parse('2026-12-09T15:00:00.000Z')),
+        payload: {
+          headers: [
+            { name: 'From', value: 'City of Toronto <noreply@active.com>' },
+            { name: 'To', value: 'test.parent@example.com' },
+            { name: 'Subject', value: 'Activate your account' },
+          ],
+          mimeType: 'text/html',
+          body: {
+            data: Buffer.from(`<a href="${TORONTO_LINK}">Activate</a>`).toString('base64url'),
+          },
+        },
+      });
+    }
+    return new Response('missing', { status: 404 });
+  }) as typeof fetch;
+  return {
+    fetchImpl,
+    get lists() {
+      return lists;
+    },
+    get polls() {
+      return polls;
+    },
+  };
+}
 
 describe('staff-approval mail', () => {
   afterEach(() => {
@@ -183,7 +246,7 @@ describe('the parent text', () => {
     ).toContain('link');
   });
 
-  it('does not remember a failed judgment, and reuses one mailbox snapshot', async () => {
+  it('does not remember a failed judgment, and a later poll reads the mailbox again', async () => {
     clearActivationPollCache();
     const judge = vi
       .fn<() => Promise<'approved' | null>>()
@@ -192,18 +255,61 @@ describe('the parent text', () => {
     expect(await noteApprovalKind('mail-1', judge)).toBeNull();
     expect(await noteApprovalKind('mail-1', judge)).toBe('approved');
     expect(judge).toHaveBeenCalledTimes(2);
-    let loads = 0;
-    const first = await reusePolledRead('family', 1_000, async () => {
-      loads += 1;
-      return { status: 'none' };
-    });
-    const second = await reusePolledRead('family', 1_000 + 5_000, async () => {
-      loads += 1;
-      return { status: 'approved', atMs: 2 };
-    });
+    vi.stubEnv(SIGNUP_PENDING_APPROVAL_ENABLED_ENV, '');
+    const token = vi.spyOn(gmailDraft, 'integrationAccessToken').mockResolvedValue('token');
+    const mailbox = lateActivationMailbox();
+    const now = new Date('2026-12-09T15:00:00.000Z');
+    const probe = () =>
+      probeFamilyActivationLink(connectedMailbox(), {
+        familyId: 'family-1',
+        parentUserId: 'parent-1',
+        providerHost: TORONTO,
+        now,
+        accountEmail: 'test.parent@example.com',
+        fetchImpl: mailbox.fetchImpl,
+      });
+    const first = await probe();
+    const listsAfterFirst = mailbox.lists;
+    const second = await probe();
+    token.mockRestore();
     expect(first).toEqual({ status: 'none' });
-    expect(second).toEqual({ status: 'none' });
-    expect(loads).toBe(1);
+    expect(second).toEqual({ status: 'link', url: TORONTO_LINK });
+    expect(mailbox.lists).toBeGreaterThan(listsAfterFirst);
+    expect(mailbox.polls).toBe(2);
+  });
+
+  it('opens a Toronto link that arrives on a later poll while the flag is off', async () => {
+    vi.stubEnv(SIGNUP_PENDING_APPROVAL_ENABLED_ENV, '');
+    const token = vi.spyOn(gmailDraft, 'integrationAccessToken').mockResolvedValue('token');
+    const mailbox = lateActivationMailbox();
+    const runNow = new Date('2026-12-09T15:00:00.000Z');
+    let clock = runNow.getTime();
+    const opened: string[] = [];
+    const result = await openResolvedActivationLink({
+      read: () =>
+        probeFamilyActivationLink(connectedMailbox(), {
+          familyId: 'family-1',
+          parentUserId: 'parent-1',
+          providerHost: TORONTO,
+          now: runNow,
+          accountEmail: 'test.parent@example.com',
+          fetchImpl: mailbox.fetchImpl,
+        }),
+      providerHost: TORONTO,
+      browserId: 'browser-1',
+      sleep: async (ms) => {
+        clock += ms;
+      },
+      now: () => new Date(clock),
+      open: async ({ url }) => {
+        opened.push(url);
+        return 'opened';
+      },
+    });
+    token.mockRestore();
+    expect(result).toEqual({ ok: true, url: TORONTO_LINK });
+    expect(opened).toEqual([TORONTO_LINK]);
+    expect(mailbox.polls).toBeGreaterThan(1);
   });
 
   it('reads each Gmail list and message once, and caps a sweep', async () => {

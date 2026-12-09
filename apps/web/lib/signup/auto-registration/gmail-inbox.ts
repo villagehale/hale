@@ -54,12 +54,7 @@ export async function readFamilyGmailVerification(
  */
 const noteJudgments = new Map<string, AccountApprovalKind>();
 
-/** One mailbox snapshot for an activation wait. The 5s poll must not list Gmail again. */
-const POLL_REUSE_MS = 120_000;
-const activationPolls = new Map<string, { until: number; read: ActivationLinkRead }>();
-
 export function clearActivationPollCache(): void {
-  activationPolls.clear();
   noteJudgments.clear();
 }
 
@@ -117,23 +112,12 @@ export async function noteApprovalKind(
   return kind;
 }
 
-export async function reusePolledRead(
-  key: string,
-  nowMs: number,
-  load: () => Promise<ActivationLinkRead>,
-): Promise<ActivationLinkRead> {
-  const hit = activationPolls.get(key);
-  if (hit && hit.until > nowMs) return hit.read;
-  const read = await load();
-  if (read.status === 'unavailable') return read;
-  activationPolls.set(key, { until: nowMs + POLL_REUSE_MS, read });
-  if (activationPolls.size > 50) {
-    const first = activationPolls.keys().next().value;
-    if (first) activationPolls.delete(first);
-  }
-  return read;
-}
-
+/**
+ * One activation read. Each poll calls this again: a link that arrives after
+ * the first miss is still found. One call shares a memo, so the link read and
+ * the note read do not list the same messages twice. Nothing is kept for the
+ * next poll. The flag does not gate this read.
+ */
 export async function probeFamilyActivationLink(
   database: Database,
   input: {
@@ -146,13 +130,7 @@ export async function probeFamilyActivationLink(
     judge?: (note: { subject: string; body: string }) => Promise<AccountApprovalKind | null>;
   },
 ): Promise<ActivationLinkRead> {
-  const key = [
-    input.familyId,
-    input.parentUserId,
-    input.providerHost,
-    input.accountEmail ?? '',
-  ].join('\n');
-  return reusePolledRead(key, input.now.getTime(), () => probeMailbox(database, input));
+  return probeMailbox(database, input);
 }
 
 async function probeMailbox(
