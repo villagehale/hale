@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { createOutboundTransport } from '~/lib/channel/outbound-transport';
 import { cronRoute } from '~/lib/cron/auth';
 import { db } from '~/lib/db';
 import { runProductionSignupApprovalClock } from '~/lib/signup/approval-clock';
@@ -82,15 +81,16 @@ async function pendingApprovalsIfOn() {
   const database = db();
   const now = new Date();
   const built = browserUseSignupRunnerFromEnv();
+  const transport = signupPlanDepsFromEnv(database).transport ?? null;
   return advancePendingApprovals(
     database,
     { now },
     {
-      transport: createOutboundTransport(),
+      transport,
       readNotes: (input) => readFamilyAccountNotes(database, input),
       judge: (note) => defaultApprovalJudge(note),
       resumeOneShot: (input) =>
-        resumeApprovedAccountRun(database, input, { transport: createOutboundTransport() }),
+        resumeApprovedAccountRun(database, input, transport ? { transport } : {}),
       planRunEnabled: registrationPlanRunEnabled(undefined),
       browserSignupEnabled: built.runner !== null,
     },

@@ -57,6 +57,8 @@ export interface AutoRunState {
   judgedMailIds?: string[];
   /** A later mail was judged approved, and the sign-in run has not started. */
   approvalSeen?: boolean;
+  /** Last parked-offer mailbox read. The sweep waits ten minutes before another. */
+  pendingMailCheckedAt?: string | null;
 }
 
 export type AutoEffect =
@@ -138,6 +140,7 @@ export function freshAutoRun(input?: {
     pendingNoticeAttempts: 0,
     judgedMailIds: [],
     approvalSeen: false,
+    pendingMailCheckedAt: null,
   };
 }
 

@@ -339,6 +339,23 @@ describe('activation links', () => {
     expect(sleeps).toEqual([]);
   });
 
+  it('signs in at once when the note is already approved and does not wait out the timeout', async () => {
+    let now = Date.parse('2026-12-07T08:00:00.000Z');
+    const atMs = now - 30_000;
+    const sleeps: number[] = [];
+    const taken = await takeActivationLink({
+      read: async () => ({ status: 'approved', atMs }),
+      providerHost: TORONTO,
+      now: () => new Date(now),
+      sleep: async (ms) => {
+        sleeps.push(ms);
+        now += ms;
+      },
+    });
+    expect(taken).toEqual({ ok: false, detail: 'account_approved', atMs });
+    expect(sleeps).toEqual([]);
+  });
+
   it('fails closed when no link arrives before the timeout', async () => {
     let now = Date.parse('2026-12-07T08:00:00.000Z');
     const read = vi.fn(async () => ({ status: 'none' as const }));

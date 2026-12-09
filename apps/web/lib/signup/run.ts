@@ -35,7 +35,12 @@ import {
   readFamilyGmailVerification,
 } from './auto-registration/gmail-inbox';
 import { defaultAskClient, writeAccountLink, writeFieldAsk } from './auto-registration/parent-ask';
-import { parkPendingApproval, signInResumeEngineFlags } from './auto-registration/pending-approval';
+import {
+  ONE_SHOT_SUBMIT_LEASE_MS,
+  holdApprovedSignIn,
+  parkPendingApproval,
+  signInResumeEngineFlags,
+} from './auto-registration/pending-approval';
 import {
   type ParkedOffer,
   loadPersistedAuto,
@@ -2179,7 +2184,10 @@ async function runBrowserUseBranch(
         };
       }
     }
-    if (ctx.paymentForcedOff && result.detail === 'pending_approval') {
+    if (
+      ctx.paymentForcedOff &&
+      (result.detail === 'pending_approval' || result.detail === 'account_approved')
+    ) {
       await recordBrowserUseCost(database, {
         offerId: ctx.offerId,
         familyId: input.familyId,
@@ -2188,6 +2196,37 @@ async function runBrowserUseBranch(
         now: input.now,
         readCost,
       });
+      const pendingSince =
+        typeof result.approvalAtMs === 'number' && result.approvalAtMs > 0
+          ? new Date(result.approvalAtMs)
+          : null;
+      if (result.detail === 'account_approved') {
+        await holdApprovedSignIn(database, {
+          offerId: ctx.offerId,
+          familyId: input.familyId,
+          parentUserId: input.parentUserId,
+          now: input.now,
+          pendingSince,
+        });
+        if (ctx.signInResume !== true) {
+          await resumeApprovedAccountRun(
+            database,
+            {
+              offerId: ctx.offerId,
+              familyId: input.familyId,
+              parentUserId: input.parentUserId,
+              now: input.now,
+            },
+            deps,
+          );
+        }
+        return {
+          claimed: true,
+          outcome: 'pending_approval',
+          reply: null,
+          deliverOnThread: false,
+        };
+      }
       await parkPendingApproval(
         database,
         {
@@ -2198,6 +2237,7 @@ async function runBrowserUseBranch(
           activityLabel: ctx.activityLabel,
           registrationUrl: ctx.href,
           now: input.now,
+          pendingSince,
         },
         { transport: deps.transport ?? null },
       );
@@ -2800,6 +2840,19 @@ export async function resumeApprovedAccountRun(
     now: input.now,
   });
   if (!claimed) return;
+  await database
+    .update(schema.authorizedSignupOffers)
+    .set({
+      planLeaseUntil: new Date(input.now.getTime() + ONE_SHOT_SUBMIT_LEASE_MS),
+      updatedAt: input.now,
+    })
+    .where(
+      and(
+        eq(schema.authorizedSignupOffers.id, input.offerId),
+        eq(schema.authorizedSignupOffers.familyId, input.familyId),
+        eq(schema.authorizedSignupOffers.status, 'submitting'),
+      ),
+    );
   const result = await startParkedBrowser(
     database,
     {

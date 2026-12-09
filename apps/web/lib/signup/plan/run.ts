@@ -14,6 +14,7 @@ import {
 } from '../auto-registration/gmail-inbox';
 import { defaultAskClient, writeAccountLink, writeFieldAsk } from '../auto-registration/parent-ask';
 import {
+  holdApprovedSignIn,
   parkPendingApproval,
   signInResumeEngineFlags,
 } from '../auto-registration/pending-approval';
@@ -1240,7 +1241,11 @@ async function runOnePlan(
           };
         }
       }
-      if (onAutoPath && result.outcome !== 'checkpointed' && result.detail === 'pending_approval') {
+      if (
+        onAutoPath &&
+        result.outcome !== 'checkpointed' &&
+        (result.detail === 'pending_approval' || result.detail === 'account_approved')
+      ) {
         const released = await letBrowserGo(result);
         await recordBrowserUseCost(database, {
           offerId: plan.offerId,
@@ -1250,6 +1255,25 @@ async function runOnePlan(
           now,
           readCost,
         });
+        const pendingSince =
+          typeof result.approvalAtMs === 'number' && result.approvalAtMs > 0
+            ? new Date(result.approvalAtMs)
+            : null;
+        if (result.detail === 'account_approved') {
+          await holdApprovedSignIn(database, {
+            offerId: plan.offerId,
+            familyId: plan.familyId,
+            parentUserId: plan.parentUserId,
+            now,
+            pendingSince,
+          });
+          return {
+            offerId: plan.offerId,
+            outcome: 'pending_approval',
+            detail: 'pending_approval',
+            notice: 'withheld',
+          };
+        }
         const notice = await parkPendingApproval(
           database,
           {
@@ -1260,6 +1284,7 @@ async function runOnePlan(
             activityLabel: choices[0]?.label ?? null,
             registrationUrl: allowed.ok ? allowed.href : plan.registrationUrl,
             now,
+            pendingSince,
           },
           { transport: deps.transport ?? null },
         );

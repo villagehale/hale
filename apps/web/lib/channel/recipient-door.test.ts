@@ -171,8 +171,6 @@ const KNOWN_HOLES: ReadonlyArray<{ issue: 'VIL-859'; line: number; wire: string;
 /** Every place that builds or names a phone door, with the condition it sits under. */
 const DOORS = [
   'app/api/cron/drain/route.ts#runTeamScheduleDriverLeg.portsFor createOutboundTransport',
-  'app/api/cron/signup-plans/route.ts#pendingApprovalsIfOn createOutboundTransport',
-  'app/api/cron/signup-plans/route.ts#pendingApprovalsIfOn.resumeOneShot createOutboundTransport',
   'lib/auth/claim-code-sender.ts#createClaimCodeSender createOutboundTransport',
   'lib/channel/activity/sweep.ts#defaultActivityFollowUpDeps createOutboundTransport',
   'lib/channel/adapters/phone-sms.ts#createSmsChannel createOutboundTransport if deps.transport ??',

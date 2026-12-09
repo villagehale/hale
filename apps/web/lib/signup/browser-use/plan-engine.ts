@@ -764,66 +764,119 @@ async function drivePlan(
         ...(deps.openActivationLink ? { open: deps.openActivationLink } : {}),
         getCdpUrl: async (browserId) => (await deps.api.getBrowser(browserId)).cdpUrl ?? null,
       });
-      if (!opened.ok) {
-        if (opened.detail === 'pending_approval')
-          return stop('pending_approval', 'pending_approval');
-        return mayHavePaid(opened.detail);
-      }
-      if (!ids.sessionId) return mayHavePaid('activation_link_unopened');
-      const text = taskWithFacts(await runSkill(), planFacts({ ...input, activationOpened: true }));
-      const bindings = activationFollowBindings(secretBindingsFor(input));
-      const resumed = await resumeSessionRun(deps, tracker, {
-        sessionId: ids.sessionId,
-        text,
-        maxCostUsd: SIGNUP_RUN_MAX_COST_USD,
-        outputSchema,
-        ...(bindings ? { secretBindings: bindings } : {}),
-      });
-      if (!resumed.ok) return mayHavePaid(resumed.detail);
-      runId = resumed.runId;
-      tracker.runId = resumed.runId;
-      await input.onCheckpoint({
-        phase: 'signup',
-        runId,
-        sessionId: ids.sessionId,
-        browserId: tracker.browserId,
-        ...takeoverMark,
-      });
-      const nextWait = await waitForRunUntil(deps, runId, input.waitUntil.getTime(), tracker);
-      if (nextWait.kind === 'timeout') {
-        return {
-          outcome: 'checkpointed',
-          resume: {
-            phase: 'signup',
-            runId,
-            sessionId: tracker.sessionId ?? ids.sessionId,
-            browserId: tracker.browserId,
-            ...takeoverMark,
-          },
+      if (!opened.ok && opened.detail === 'account_approved') {
+        const held = {
+          ...stop('pending_approval', 'account_approved'),
+          ...(opened.atMs ? { approvalAtMs: opened.atMs } : {}),
         };
+        if (!ids.sessionId) return held;
+        const signInText = taskWithFacts(
+          await runSkill(),
+          planFacts({ ...input, generatedAccountSignIn: true }),
+        );
+        const started = await startGeneratedAccountSignIn({
+          registrationUrl: input.registrationUrl,
+          generatedAccount: input.generatedAccount,
+          credentials: input.credentials,
+          deps,
+          tracker,
+          sessionId: ids.sessionId,
+          task: signInText,
+          outputSchema,
+          maxCostUsd: SIGNUP_RUN_MAX_COST_USD,
+        });
+        if (!started.started) return held;
+        runId = started.runId;
+        tracker.runId = runId;
+        const signedWait = await waitForRunUntil(deps, runId, input.waitUntil.getTime(), tracker);
+        if (signedWait.kind === 'timeout') {
+          await deps.api.cancelRun(runId).catch(() => undefined);
+          return held;
+        }
+        if (signedWait.status === 'failed' || signedWait.status === 'cancelled') return held;
+        const signedSummary = await deps.api.getRun(runId);
+        ids = {
+          runId,
+          sessionId: signedSummary.sessionId || ids.sessionId,
+          costUsd: sumCost(ids.costUsd, signedSummary.totalCostUsd),
+        };
+        if (ids.sessionId) tracker.sessionId = ids.sessionId;
+        const signedParsed = parsePlanOutput(
+          lastTakeover ? structuredOutput(signedSummary.output) : signedSummary.output,
+        );
+        if (!signedParsed) return held;
+        if (signedParsed.payment_details_entered) return mayHavePaid('payment_boundary');
+        output = { ...signedParsed, detail: detailForLane(signedParsed.detail, takeover) };
+        live = signedWait.liveViewUrl ?? live;
+        activationFollowed = true;
+      } else if (!opened.ok) {
+        if (opened.detail === 'pending_approval') {
+          return {
+            ...stop('pending_approval', 'pending_approval'),
+            ...(opened.atMs ? { approvalAtMs: opened.atMs } : {}),
+          };
+        }
+        return mayHavePaid(opened.detail);
+      } else {
+        if (!ids.sessionId) return mayHavePaid('activation_link_unopened');
+        const text = taskWithFacts(
+          await runSkill(),
+          planFacts({ ...input, activationOpened: true }),
+        );
+        const bindings = activationFollowBindings(secretBindingsFor(input));
+        const resumed = await resumeSessionRun(deps, tracker, {
+          sessionId: ids.sessionId,
+          text,
+          maxCostUsd: SIGNUP_RUN_MAX_COST_USD,
+          outputSchema,
+          ...(bindings ? { secretBindings: bindings } : {}),
+        });
+        if (!resumed.ok) return mayHavePaid(resumed.detail);
+        runId = resumed.runId;
+        tracker.runId = resumed.runId;
+        await input.onCheckpoint({
+          phase: 'signup',
+          runId,
+          sessionId: ids.sessionId,
+          browserId: tracker.browserId,
+          ...takeoverMark,
+        });
+        const nextWait = await waitForRunUntil(deps, runId, input.waitUntil.getTime(), tracker);
+        if (nextWait.kind === 'timeout') {
+          return {
+            outcome: 'checkpointed',
+            resume: {
+              phase: 'signup',
+              runId,
+              sessionId: tracker.sessionId ?? ids.sessionId,
+              browserId: tracker.browserId,
+              ...takeoverMark,
+            },
+          };
+        }
+        const nextSummary = await deps.api.getRun(runId);
+        ids = {
+          runId,
+          sessionId: nextSummary.sessionId || ids.sessionId,
+          costUsd: sumCost(ids.costUsd, nextSummary.totalCostUsd),
+        };
+        if (ids.sessionId) tracker.sessionId = ids.sessionId;
+        if (nextWait.status === 'failed') return mayHavePaid('run_failed');
+        if (nextWait.status === 'cancelled') return mayHavePaid('run_cancelled');
+        const nextParsed = parsePlanOutput(
+          lastTakeover ? structuredOutput(nextSummary.output) : nextSummary.output,
+        );
+        if (!nextParsed) return mayHavePaid('unreadable_output');
+        const next = { ...nextParsed, detail: detailForLane(nextParsed.detail, takeover) };
+        if (next.payment_details_entered) return mayHavePaid('payment_boundary');
+        if (next.outcome === 'needs_human' && next.detail === 'activation_link') {
+          return mayHavePaid('activation_link_timeout');
+        }
+        output = next;
+        live = nextWait.liveViewUrl ?? live;
+        activationFollowed = true;
+        openedLink = opened.url;
       }
-      const nextSummary = await deps.api.getRun(runId);
-      ids = {
-        runId,
-        sessionId: nextSummary.sessionId || ids.sessionId,
-        costUsd: sumCost(ids.costUsd, nextSummary.totalCostUsd),
-      };
-      if (ids.sessionId) tracker.sessionId = ids.sessionId;
-      if (nextWait.status === 'failed') return mayHavePaid('run_failed');
-      if (nextWait.status === 'cancelled') return mayHavePaid('run_cancelled');
-      const nextParsed = parsePlanOutput(
-        lastTakeover ? structuredOutput(nextSummary.output) : nextSummary.output,
-      );
-      if (!nextParsed) return mayHavePaid('unreadable_output');
-      const next = { ...nextParsed, detail: detailForLane(nextParsed.detail, takeover) };
-      if (next.payment_details_entered) return mayHavePaid('payment_boundary');
-      if (next.outcome === 'needs_human' && next.detail === 'activation_link') {
-        return mayHavePaid('activation_link_timeout');
-      }
-      output = next;
-      live = nextWait.liveViewUrl ?? live;
-      activationFollowed = true;
-      openedLink = opened.url;
     }
     if (
       activationFollowed &&

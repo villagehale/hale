@@ -669,6 +669,14 @@ export async function runBrowserUseDryRun(
           if (opened.detail === 'pending_approval') {
             return await finish('pending_approval', 'pending_approval');
           }
+          if (opened.detail === 'account_approved') {
+            if (generatedCredentialReady(input) && tracker.sessionId) {
+              activationOpened = true;
+              signInAsks = 1;
+              continue;
+            }
+            return await finish('needs_sign_in', 'account_approved');
+          }
           return await finish('error', opened.detail);
         }
         secrets.push(opened.url);

@@ -1,5 +1,5 @@
 import { type Database, schema } from '@hale/db';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, lte, or, sql } from 'drizzle-orm';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { readParentLanguage } from '~/lib/channel/parent-language';
 import { pageOps } from '~/lib/monitoring/failure-page';
@@ -16,6 +16,17 @@ import type { AccountMailNote } from './verify-gmail';
 
 /** About three business days, the window after a staff-approval note. Weekends are not counted. */
 export const PENDING_APPROVAL_BUSINESS_DAYS = 3;
+
+/** Parked offers are not listed in Gmail on every minute cron. */
+export const PENDING_APPROVAL_SWEEP_MS = 10 * 60 * 1000;
+
+/** Message reads for one sweep, across every parked offer. Lists are separate. */
+export const PENDING_APPROVAL_MAIL_CAP = 20;
+
+const MAIL_READS_PER_OFFER = 8;
+
+/** A one-shot left in `submitting` is released after this, so a dead run can sign in again. */
+export const ONE_SHOT_SUBMIT_LEASE_MS = 20 * 60 * 1000;
 
 const NOTICE_ATTEMPTS = 2;
 
@@ -235,6 +246,8 @@ export async function parkPendingApproval(
     activityLabel: string | null;
     registrationUrl: string;
     now: Date;
+    /** The note's date. The wait starts then, not at the moment the run parked. */
+    pendingSince?: Date | null;
   },
   deps: {
     writer?: PlanReplyWriter;
@@ -270,6 +283,10 @@ export async function parkPendingApproval(
     link: null,
   });
   const notice = delivery === 'sent' ? 'sent' : delivery === 'failed' ? 'unsent' : 'unwritten';
+  const since =
+    input.pendingSince && !Number.isNaN(input.pendingSince.getTime())
+      ? input.pendingSince
+      : input.now;
   await savePersistedAuto(database, {
     offerId: input.offerId,
     familyId: input.familyId,
@@ -280,7 +297,7 @@ export async function parkPendingApproval(
       parentSaidYes: true,
       hasStoredLogin: true,
       signInResume: false,
-      pendingSince: input.now.toISOString(),
+      pendingSince: since.toISOString(),
       pendingNotice: notice,
       pendingNoticeAttempts: (base.pendingNoticeAttempts ?? 0) + (delivery === 'sent' ? 0 : 1),
       approvalSeen: false,
@@ -294,6 +311,49 @@ export async function parkPendingApproval(
   return delivery;
 }
 
+/**
+ * The mailbox already said the account is approved. Sign in on the next run.
+ * No waiting text: the parent is not told the city is still deciding.
+ */
+export async function holdApprovedSignIn(
+  database: Database,
+  input: {
+    offerId: string;
+    familyId: string;
+    parentUserId: string;
+    now: Date;
+    pendingSince?: Date | null;
+  },
+): Promise<void> {
+  const prior = await loadPersistedAuto(database, {
+    offerId: input.offerId,
+    familyId: input.familyId,
+  });
+  const base = prior?.state ?? freshAutoRun();
+  const since =
+    input.pendingSince && !Number.isNaN(input.pendingSince.getTime())
+      ? input.pendingSince
+      : input.now;
+  await savePersistedAuto(database, {
+    offerId: input.offerId,
+    familyId: input.familyId,
+    parentUserId: input.parentUserId,
+    state: {
+      ...base,
+      phase: 'registering',
+      parentSaidYes: true,
+      hasStoredLogin: true,
+      signInResume: true,
+      approvalSeen: true,
+      pendingSince: since.toISOString(),
+      actions: base.actions.includes('yes') ? base.actions : ['yes', ...base.actions],
+    },
+    required: prior?.required ?? [],
+    now: input.now,
+    releaseClaim: true,
+  });
+}
+
 interface PendingRow {
   id: string;
   familyId: string;
@@ -303,6 +363,7 @@ interface PendingRow {
   providerHost: string;
   activityLabel: string | null;
   planOpensAt: Date | null;
+  planLeaseUntil: Date | null;
   status: string;
   autoRegistration: unknown;
 }
@@ -315,6 +376,8 @@ export interface PendingApprovalSweepDeps {
     parentUserId: string;
     providerHost: string;
     since: Date;
+    accountEmail?: string | null;
+    maxMessages?: number;
   }) => Promise<readonly AccountMailNote[]>;
   judge: (note: { subject: string; body: string }) => Promise<
     'pending_approval' | 'approved' | 'other' | null
@@ -377,6 +440,7 @@ export async function advancePendingApprovals(
       providerHost: offers.providerHost,
       activityLabel: offers.activityLabel,
       planOpensAt: offers.planOpensAt,
+      planLeaseUntil: offers.planLeaseUntil,
       status: offers.status,
       autoRegistration: offers.autoRegistration,
     })
@@ -393,9 +457,10 @@ export async function advancePendingApprovals(
     )) as PendingRow[];
   const resumed: string[] = [];
   const closed: string[] = [];
+  const budget = { left: PENDING_APPROVAL_MAIL_CAP };
   for (const row of rows) {
     try {
-      const outcome = await advanceOne(database, row, input.now, deps);
+      const outcome = await advanceOne(database, row, input.now, deps, budget);
       if (outcome === 'resumed') resumed.push(row.id);
       if (outcome === 'closed') closed.push(row.id);
     } catch (err) {
@@ -408,11 +473,25 @@ export async function advancePendingApprovals(
   return { resumed, closed };
 }
 
+async function parentAccountEmail(
+  database: Database,
+  parentUserId: string,
+): Promise<string | null> {
+  const [parent] = await database
+    .select({ email: schema.users.email })
+    .from(schema.users)
+    .where(eq(schema.users.id, parentUserId))
+    .limit(1);
+  const email = parent?.email?.trim() ?? '';
+  return email.length > 0 ? email : null;
+}
+
 async function advanceOne(
   database: Database,
   row: PendingRow,
   now: Date,
   deps: PendingApprovalSweepDeps,
+  budget: { left: number },
 ): Promise<'resumed' | 'closed' | 'waiting'> {
   const persisted = await loadPersistedAuto(database, { offerId: row.id, familyId: row.familyId });
   const state = persisted?.state;
@@ -429,8 +508,16 @@ async function advanceOne(
   const signingIn = state.phase === 'registering' && state.signInResume === true;
   if (signingIn) {
     // The approval already arrived. The deadline closes only a wait with no approval.
+    let status = row.status;
+    if (status === 'submitting' && row.planOpensAt === null) {
+      const lease = row.planLeaseUntil?.getTime() ?? 0;
+      if (lease > now.getTime()) return 'waiting';
+      const released = await releaseOneShotLease(database, row, now);
+      if (!released) return 'waiting';
+      status = 'planned';
+    }
     if (
-      row.status === 'planned' &&
+      status === 'planned' &&
       row.planOpensAt === null &&
       deps.browserSignupEnabled !== false &&
       deps.resumeOneShot
@@ -445,13 +532,27 @@ async function advanceOne(
     }
     return 'waiting';
   }
-  const notes = await deps.readNotes({
-    familyId: row.familyId,
-    parentUserId: row.parentUserId,
-    providerHost: row.providerHost,
-    since: pendingSince,
-  });
+  const checked = state.pendingMailCheckedAt ? Date.parse(state.pendingMailCheckedAt) : Number.NaN;
+  const mailFresh = Number.isFinite(checked) && now.getTime() - checked < PENDING_APPROVAL_SWEEP_MS;
+  const atDeadline = now.getTime() >= deadline.getTime();
+  let notes: readonly AccountMailNote[] = [];
   let next = state;
+  if (!mailFresh || atDeadline) {
+    const cap = Math.min(MAIL_READS_PER_OFFER, budget.left);
+    if (cap > 0) {
+      budget.left -= cap;
+      const accountEmail = await parentAccountEmail(database, row.parentUserId);
+      notes = await deps.readNotes({
+        familyId: row.familyId,
+        parentUserId: row.parentUserId,
+        providerHost: row.providerHost,
+        since: pendingSince,
+        ...(accountEmail ? { accountEmail } : {}),
+        maxMessages: cap,
+      });
+      next = { ...next, pendingMailCheckedAt: now.toISOString() };
+    }
+  }
   let approved = state.approvalSeen === true;
   const seen = new Set(state.judgedMailIds ?? []);
   for (const note of notes) {
@@ -468,12 +569,22 @@ async function advanceOne(
       ? deps.planRunEnabled !== false
       : deps.browserSignupEnabled !== false && Boolean(deps.resumeOneShot);
     if (!canResume) {
-      if (next.approvalSeen !== true || next !== state) {
+      await (deps.page ?? pageOps)(database, {
+        site: 'registration_approval_held',
+        facts: {},
+        ref: row.id,
+      });
+      const held = { ...next, approvalSeen: true };
+      if (
+        held.approvalSeen !== state.approvalSeen ||
+        held.pendingMailCheckedAt !== state.pendingMailCheckedAt ||
+        (held.judgedMailIds ?? []).join() !== (state.judgedMailIds ?? []).join()
+      ) {
         await savePersistedAuto(database, {
           offerId: row.id,
           familyId: row.familyId,
           parentUserId: row.parentUserId,
-          state: { ...next, approvalSeen: true },
+          state: held,
           required: persisted?.required ?? [],
           now,
           releaseClaim: false,
@@ -507,6 +618,10 @@ async function advanceOne(
     }
     return 'resumed';
   }
+  if (now.getTime() >= deadline.getTime()) {
+    const closed = await closePending(database, row, next, persisted?.required ?? [], now, deps);
+    return closed ? 'closed' : 'waiting';
+  }
   if (next !== state) {
     await savePersistedAuto(database, {
       offerId: row.id,
@@ -517,10 +632,6 @@ async function advanceOne(
       now,
       releaseClaim: false,
     });
-  }
-  if (now.getTime() >= deadline.getTime()) {
-    await closePending(database, row, next, persisted?.required ?? [], now, deps);
-    return 'closed';
   }
   if (next.pendingNotice !== 'sent' && (next.pendingNoticeAttempts ?? 0) < NOTICE_ATTEMPTS) {
     await retryWaitingNotice(database, row, next, persisted?.required ?? [], now, deps);
@@ -582,46 +693,68 @@ async function closePending(
   required: readonly MemoryField[],
   now: Date,
   deps: PendingApprovalSweepDeps,
-): Promise<void> {
-  const language = await readParentLanguage(database, {
-    familyId: row.familyId,
-    parentUserId: row.parentUserId,
-  });
-  const writer = deps.writer ?? defaultPendingApprovalWriter();
-  const text = await writer.write(
-    pendingReplyFacts({
-      moment: 'pending_approval_closed',
-      childFirstName: await childName(database, row.familyId, row.childId),
-      activityLabel: row.activityLabel,
-      language,
-    }),
-  );
-  const delivery = await deliverNotice(database, deps.transport, {
-    offerId: row.id,
-    familyId: row.familyId,
-    parentUserId: row.parentUserId,
-    text,
-    dedupeKey: `signup-pending-approval-closed:${row.id}`,
-    now,
-    link: row.registrationUrl,
-  });
+): Promise<boolean> {
   const offers = schema.authorizedSignupOffers;
-  const closedState: AutoRunState = {
-    ...state,
-    phase: 'ready',
-    signInResume: false,
-    pendingNotice: delivery === 'sent' ? 'sent' : 'unwritten',
-  };
-  await database
+  const claimed = await database
     .update(offers)
     .set({
       status: 'handed_back',
       planResume: null,
       planLeaseUntil: null,
-      autoRegistration: persistedRecord(closedState, required),
+      autoRegistration: persistedRecord(
+        { ...state, phase: 'ready', signInResume: false, pendingNotice: 'unwritten' },
+        required,
+      ),
       updatedAt: now,
     })
-    .where(and(eq(offers.id, row.id), eq(offers.familyId, row.familyId)));
+    .where(
+      and(
+        eq(offers.id, row.id),
+        eq(offers.familyId, row.familyId),
+        sql`${offers.autoRegistration}->>'phase' = 'pending_approval'`,
+      ),
+    )
+    .returning({ id: offers.id });
+  if (claimed.length === 0) return false;
+  const language = await readParentLanguage(database, {
+    familyId: row.familyId,
+    parentUserId: row.parentUserId,
+  });
+  const writer = deps.writer ?? defaultPendingApprovalWriter();
+  let delivery: PendingDelivery = 'unwritten';
+  try {
+    const text = await writer.write(
+      pendingReplyFacts({
+        moment: 'pending_approval_closed',
+        childFirstName: await childName(database, row.familyId, row.childId),
+        activityLabel: row.activityLabel,
+        language,
+      }),
+    );
+    delivery = await deliverNotice(database, deps.transport, {
+      offerId: row.id,
+      familyId: row.familyId,
+      parentUserId: row.parentUserId,
+      text,
+      dedupeKey: `signup-pending-approval-closed:${row.id}`,
+      now,
+      link: row.registrationUrl,
+    });
+  } catch {
+    delivery = 'unwritten';
+  }
+  if (delivery === 'sent') {
+    await database
+      .update(offers)
+      .set({
+        autoRegistration: persistedRecord(
+          { ...state, phase: 'ready', signInResume: false, pendingNotice: 'sent' },
+          required,
+        ),
+        updatedAt: now,
+      })
+      .where(and(eq(offers.id, row.id), eq(offers.familyId, row.familyId)));
+  }
   await writePlanAudit(database, {
     familyId: row.familyId,
     actor: row.parentUserId,
@@ -629,4 +762,26 @@ async function closePending(
     after: { step: 'pending_approval_closed', notice: delivery },
   });
   if (delivery !== 'sent') await pageUnwritten(database, row.id, deps.page ?? pageOps);
+  return true;
+}
+
+async function releaseOneShotLease(
+  database: Database,
+  row: PendingRow,
+  now: Date,
+): Promise<boolean> {
+  const offers = schema.authorizedSignupOffers;
+  const released = await database
+    .update(offers)
+    .set({ status: 'planned', planLeaseUntil: null, updatedAt: now })
+    .where(
+      and(
+        eq(offers.id, row.id),
+        eq(offers.familyId, row.familyId),
+        eq(offers.status, 'submitting'),
+        or(isNull(offers.planLeaseUntil), lte(offers.planLeaseUntil, now)),
+      ),
+    )
+    .returning({ id: offers.id });
+  return released.length > 0;
 }

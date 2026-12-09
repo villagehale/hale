@@ -3,6 +3,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { writePlanAudit } from '../plan/store';
 import type { SignupSession } from '../types';
 
+import { pendingApprovalEnabled } from './flag';
 import { type AutoRunState, PARKED_PHASES, type ParkedPhase, autoActionAudit } from './flow';
 import { MEMORY_FIELDS, type MemoryField } from './memory';
 import type { PageFieldAsk } from './page-fit';
@@ -94,8 +95,29 @@ export function parsePersistedAuto(value: unknown): PersistedAuto | null {
           : 0,
       judgedMailIds: mailIds(row.judgedMailIds),
       approvalSeen: row.approvalSeen === true,
+      pendingMailCheckedAt:
+        typeof row.pendingMailCheckedAt === 'string' ? row.pendingMailCheckedAt : null,
     },
   };
+}
+
+const STAFF_APPROVAL_KEYS = [
+  'pendingSince',
+  'signInResume',
+  'pendingNotice',
+  'pendingNoticeAttempts',
+  'judgedMailIds',
+  'approvalSeen',
+  'pendingMailCheckedAt',
+] as const;
+
+function staffApprovalInUse(state: AutoRunState): boolean {
+  return (
+    state.phase === 'pending_approval' ||
+    state.signInResume === true ||
+    state.approvalSeen === true ||
+    (typeof state.pendingSince === 'string' && state.pendingSince.length > 0)
+  );
 }
 
 function mailIds(value: unknown): string[] {
@@ -127,7 +149,13 @@ export function persistedRecord(
   state: AutoRunState,
   required: readonly MemoryField[],
 ): Record<string, unknown> {
-  return { ...state, required: [...required] };
+  const record: Record<string, unknown> = { ...state, required: [...required] };
+  // Flag off: an ordinary offer does not grow the six staff-approval keys.
+  // A wait already stored keeps them, so turning the flag off does not wipe it.
+  if (!pendingApprovalEnabled() && !staffApprovalInUse(state)) {
+    for (const key of STAFF_APPROVAL_KEYS) delete record[key];
+  }
+  return record;
 }
 
 export async function loadPersistedAuto(

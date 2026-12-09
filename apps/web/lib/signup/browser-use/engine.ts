@@ -150,7 +150,12 @@ export type BrowserUseEngineDetail =
    * The mailbox held a staff-approval note and no activation link.
    * Not `approval_timeout`, which is a payment wait.
    */
-  | 'pending_approval';
+  | 'pending_approval'
+  /**
+   * The same wait already held an approval. The run signs in with the
+   * account it created. It is not a staff wait and not a payment wait.
+   */
+  | 'account_approved';
 
 export interface BrowserUseSignupInput {
   /** Opaque id that labels the Browser Use profile. Never a name. */
@@ -255,6 +260,11 @@ export interface BrowserUseSignupResult {
   fees?: SiteFees | null;
   /** Solver codes. The page URL is not kept. */
   captcha?: ReturnType<typeof emptyCaptcha>;
+  /**
+   * The staff-approval note's internal date. The wait starts then, so a note
+   * that arrived during the poll is not treated as already too old.
+   */
+  approvalAtMs?: number;
 }
 
 export type BrowserUseConfirmationResult =
@@ -980,7 +990,8 @@ async function followActivationLink(
   tracker: BrowserTracker,
   sessionId: string | null,
 ): Promise<
-  { ok: true; url: string; runId: string } | { ok: false; detail: BrowserUseEngineDetail }
+  | { ok: true; url: string; runId: string; signedIn?: boolean }
+  | { ok: false; detail: BrowserUseEngineDetail; atMs?: number }
 > {
   const providerHost = new URL(input.registrationUrl).hostname;
   const opened = await openResolvedActivationLink({
@@ -992,6 +1003,26 @@ async function followActivationLink(
     ...(deps.openActivationLink ? { open: deps.openActivationLink } : {}),
     getCdpUrl: async (browserId) => (await deps.api.getBrowser(browserId)).cdpUrl ?? null,
   });
+  if (!opened.ok && opened.detail === 'account_approved') {
+    if (!sessionId) return opened;
+    const task = taskWithFacts(
+      `${await withControl(deps, await deps.loadTask(SIGNUP_SKILL))}\n\n${await deps.loadTask(FILL_SKILL)}`,
+      signupFacts({ ...input, generatedAccountSignIn: true }),
+    );
+    const started = await startGeneratedAccountSignIn({
+      registrationUrl: input.registrationUrl,
+      generatedAccount: input.generatedAccount,
+      credentials: input.credentials,
+      deps,
+      tracker,
+      sessionId,
+      task,
+      outputSchema: BROWSER_USE_SIGNUP_OUTPUT_SCHEMA,
+      maxCostUsd: SIGNUP_RUN_MAX_COST_USD,
+    });
+    if (!started.started) return opened;
+    return { ok: true, url: '', runId: started.runId, signedIn: true };
+  }
   if (!opened.ok) return opened;
   if (!sessionId) return { ok: false, detail: 'activation_link_unopened' };
   const { resumeSessionRun } = await import('./session-resume');
@@ -1073,8 +1104,11 @@ async function driveSignup(
     if (output.outcome === 'needs_human' && output.detail === 'activation_link') {
       const followed = await followActivationLink(input, deps, tracker, ids.sessionId);
       if (!followed.ok) {
-        if (followed.detail === 'pending_approval') {
-          return failure('pending_approval', 'pending_approval', ids);
+        if (followed.detail === 'pending_approval' || followed.detail === 'account_approved') {
+          return {
+            ...failure('pending_approval', followed.detail, ids),
+            ...(followed.atMs ? { approvalAtMs: followed.atMs } : {}),
+          };
         }
         return failure('error', followed.detail, ids);
       }
@@ -1101,7 +1135,7 @@ async function driveSignup(
       output = next;
       live = nextWait.liveViewUrl ?? live;
       activationFollowed = true;
-      openedLink = followed.url;
+      openedLink = followed.signedIn ? null : followed.url;
     }
     if (
       activationFollowed &&

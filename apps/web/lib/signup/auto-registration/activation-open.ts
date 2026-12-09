@@ -78,7 +78,9 @@ export async function openResolvedActivationLink(input: {
     browserId: string;
   }) => Promise<ActivationOpen>;
   getCdpUrl?: (browserId: string) => Promise<string | null>;
-}): Promise<{ ok: true; url: string } | { ok: false; detail: ActivationLinkFailure }> {
+}): Promise<
+  { ok: true; url: string } | { ok: false; detail: ActivationLinkFailure; atMs?: number }
+> {
   const taken = await takeActivationLink({
     ...(input.read ? { read: input.read } : {}),
     providerHost: input.providerHost,

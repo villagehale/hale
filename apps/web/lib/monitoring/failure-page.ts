@@ -316,6 +316,11 @@ export const OPS_PAGE_VOCABULARY = {
   registration_review_unread: {},
   /** VIL-825 · a first run nobody read, or one that says it entered payment details. No review ran. */
   registration_run_unread: {},
+  /**
+   * A staff approval arrived and the plan runner or the browser runner was off.
+   * The sign-in waits until that runner is back. Nothing was charged.
+   */
+  registration_approval_held: {},
   /** VIL-718 · a takeover text the model could not write: nothing went to the parent. */
   takeover_unwritten: {
     purpose: ['sign_in', 'code', 'passkey', 'captcha'],
@@ -514,6 +519,7 @@ const OPS_PAGE_PER_REF = [
   'registration_review_placed_order',
   'registration_review_unread',
   'registration_run_unread',
+  'registration_approval_held',
   // VIL-715: one family's registration each, so a second family's in the same hour pages too.
   'registration_text_unwritten',
   'provider_email_unwritten',

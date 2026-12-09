@@ -354,4 +354,204 @@ describe('a staff-approval wait', () => {
     expect(result).toEqual({ resumed: [], closed: [] });
     expect(readNotes).not.toHaveBeenCalled();
   });
+
+  it('pages when the runner is off, then resumes without reading the mailbox again', async () => {
+    const f = await family(OPENS);
+    const { writer } = writerFor(WAITING);
+    const { transport } = transportFor();
+    const noteAt = new Date('2026-12-09T14:50:00.000Z');
+    await parkPendingApproval(
+      db.database,
+      {
+        offerId: f.offerId,
+        familyId: f.familyId,
+        parentUserId: f.parentUserId,
+        childFirstName: 'Ada',
+        activityLabel: 'Preschool Swim',
+        registrationUrl: URL,
+        now: NOW,
+        pendingSince: noteAt,
+      },
+      { writer, transport },
+    );
+    const [parked] = await db.database
+      .select({ autoRegistration: schema.authorizedSignupOffers.autoRegistration })
+      .from(schema.authorizedSignupOffers)
+      .where(eq(schema.authorizedSignupOffers.id, f.offerId));
+    expect((parked?.autoRegistration as { pendingSince?: string }).pendingSince).toBe(
+      noteAt.toISOString(),
+    );
+    const pages: string[] = [];
+    let accountEmail: string | null = null;
+    const first = await advancePendingApprovals(
+      db.database,
+      { now: new Date(NOW.getTime() + 60_000) },
+      {
+        writer,
+        transport,
+        readNotes: async (input) => {
+          accountEmail = input.accountEmail ?? null;
+          return [
+            {
+              id: 'mail-held',
+              subject: 'Your account',
+              body: 'You can sign in.',
+              internalDateMs: NOW.getTime() + 30_000,
+              hasActivationLink: false,
+            },
+          ];
+        },
+        judge: async () => 'approved',
+        planRunEnabled: false,
+        page: async (_database, page) => {
+          pages.push(page.site);
+          return 'paged';
+        },
+      },
+    );
+    expect(first).toEqual({ resumed: [], closed: [] });
+    expect(pages).toEqual(['registration_approval_held']);
+    expect(accountEmail).toBe(`${f.familyId}@example.test`);
+    const second = await advancePendingApprovals(
+      db.database,
+      { now: new Date(NOW.getTime() + 120_000) },
+      {
+        writer,
+        transport,
+        readNotes: async () => {
+          throw new Error('mailbox');
+        },
+        judge: async () => 'approved',
+        planRunEnabled: true,
+        page: async () => 'paged',
+      },
+    );
+    expect(second.resumed).toEqual([f.offerId]);
+    expect(await stored(f.offerId)).toMatchObject({
+      status: 'planned',
+      phase: 'registering',
+      signInResume: true,
+    });
+  });
+
+  it('hands a wait back once when two sweeps close it together', async () => {
+    const f = await family(new Date('2026-12-20T15:00:00.000Z'));
+    const { writer, moments } = writerFor(WAITING);
+    const { transport, sent } = transportFor();
+    await parkPendingApproval(
+      db.database,
+      {
+        offerId: f.offerId,
+        familyId: f.familyId,
+        parentUserId: f.parentUserId,
+        childFirstName: 'Ada',
+        activityLabel: 'Preschool Swim',
+        registrationUrl: URL,
+        now: new Date('2026-12-01T15:00:00.000Z'),
+      },
+      { writer, transport },
+    );
+    let entered = 0;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const due = new Date('2026-12-08T15:00:00.000Z');
+    const sweep = () =>
+      advancePendingApprovals(
+        db.database,
+        { now: due },
+        {
+          writer,
+          transport,
+          readNotes: async () => {
+            entered += 1;
+            if (entered >= 2) release();
+            await Promise.race([gate, new Promise((resolve) => setTimeout(resolve, 2_000))]);
+            return [];
+          },
+          judge: async () => 'other',
+          planRunEnabled: true,
+        },
+      );
+    const [left, right] = await Promise.all([sweep(), sweep()]);
+    expect(left.closed.length + right.closed.length).toBe(1);
+    expect(moments.filter((moment) => moment === 'pending_approval_closed')).toEqual([
+      'pending_approval_closed',
+    ]);
+    expect(sent.filter((body) => body.includes('stopping'))).toHaveLength(1);
+    const audits = await db.database
+      .select({ after: schema.auditLog.after })
+      .from(schema.auditLog)
+      .where(eq(schema.auditLog.targetId, f.offerId));
+    expect(
+      audits.filter(
+        (row) => (row.after as { step?: string } | null)?.step === 'pending_approval_closed',
+      ),
+    ).toHaveLength(1);
+    expect(await stored(f.offerId)).toMatchObject({ status: 'handed_back' });
+  });
+
+  it('resumes a one-shot whose submitting lease has ended', async () => {
+    const f = await family(null);
+    const { writer } = writerFor(WAITING);
+    const { transport } = transportFor();
+    await parkPendingApproval(
+      db.database,
+      {
+        offerId: f.offerId,
+        familyId: f.familyId,
+        parentUserId: f.parentUserId,
+        childFirstName: 'Ada',
+        activityLabel: 'Preschool Swim',
+        registrationUrl: URL,
+        now: NOW,
+      },
+      { writer, transport },
+    );
+    await advancePendingApprovals(
+      db.database,
+      { now: new Date(NOW.getTime() + 60_000) },
+      {
+        writer,
+        transport,
+        readNotes: async () => [
+          {
+            id: 'mail-lease',
+            subject: 'Your account',
+            body: 'You can sign in.',
+            internalDateMs: NOW.getTime() + 30_000,
+            hasActivationLink: false,
+          },
+        ],
+        judge: async () => 'approved',
+        resumeOneShot: async () => undefined,
+        browserSignupEnabled: true,
+      },
+    );
+    const expired = new Date(NOW.getTime() + 60_000);
+    await db.database
+      .update(schema.authorizedSignupOffers)
+      .set({ status: 'submitting', planLeaseUntil: new Date(expired.getTime() - 60_000) })
+      .where(eq(schema.authorizedSignupOffers.id, f.offerId));
+    const resumed: string[] = [];
+    const again = await advancePendingApprovals(
+      db.database,
+      { now: new Date(NOW.getTime() + 120_000) },
+      {
+        writer,
+        transport,
+        readNotes: async () => {
+          throw new Error('mailbox');
+        },
+        judge: async () => 'approved',
+        resumeOneShot: async (input) => {
+          resumed.push(input.offerId);
+        },
+        browserSignupEnabled: true,
+      },
+    );
+    expect(again.resumed).toContain(f.offerId);
+    expect(resumed).toContain(f.offerId);
+  });
 });

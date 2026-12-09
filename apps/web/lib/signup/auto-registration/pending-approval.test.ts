@@ -1,11 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { pendingApprovalReplyText, planReplyViolations } from '../plan/writer';
-import { resolveActivationRead } from './gmail-inbox';
+import { SIGNUP_PENDING_APPROVAL_ENABLED_ENV } from './flag';
+import { freshAutoRun } from './flow';
+import {
+  clearActivationPollCache,
+  noteApprovalKind,
+  resolveActivationRead,
+  reusePolledRead,
+} from './gmail-inbox';
 import { addBusinessDays, signInResumeEngineFlags } from './pending-approval';
-import { readGmailAccountNotes } from './verify-gmail';
+import { persistedRecord } from './persist';
+import { readGmailAccountNotes, readGmailActivationLink } from './verify-gmail';
 
 const dir = dirname(fileURLToPath(import.meta.url));
 const ajax = readFileSync(join(dir, 'fixtures/ajax-approval-email.txt'), 'utf8');
@@ -14,6 +22,11 @@ const TORONTO_LINK =
   'https://anc.ca.apm.activecommunities.com/toronto/ActiveNet_Login/NewAccountActivation?id=fixture-toronto-token';
 
 describe('staff-approval mail', () => {
+  afterEach(() => {
+    clearActivationPollCache();
+    vi.unstubAllEnvs();
+  });
+
   it('returns an activation link without asking the model, flag on or off', async () => {
     const judge = vi.fn();
     const loadNote = vi.fn(async () => {
@@ -65,7 +78,27 @@ describe('staff-approval mail', () => {
         async () => 'pending_approval',
         true,
       ),
-    ).toEqual({ status: 'pending_approval' });
+    ).toEqual({ status: 'pending_approval', atMs: 1 });
+    const later = {
+      id: 'm2',
+      subject: 'Account approved',
+      body: 'You can sign in.',
+      internalDateMs: 5,
+      hasActivationLink: false,
+    };
+    const judged: string[] = [];
+    expect(
+      await resolveActivationRead(
+        { ok: false, reason: 'none' },
+        async () => [note, later],
+        async (item) => {
+          judged.push(item.id);
+          return item.id === 'm2' ? 'approved' : 'other';
+        },
+        true,
+      ),
+    ).toEqual({ status: 'approved', atMs: 5 });
+    expect(judged).toEqual(['m1', 'm2']);
     expect(
       await resolveActivationRead(
         { ok: false, reason: 'none' },
@@ -148,6 +181,89 @@ describe('the parent text', () => {
     expect(
       planReplyViolations('See https://city.example/approve', PENDING_FACTS).join(' '),
     ).toContain('link');
+  });
+
+  it('does not remember a failed judgment, and reuses one mailbox snapshot', async () => {
+    clearActivationPollCache();
+    const judge = vi
+      .fn<() => Promise<'approved' | null>>()
+      .mockRejectedValueOnce(new Error('model'))
+      .mockResolvedValueOnce('approved');
+    expect(await noteApprovalKind('mail-1', judge)).toBeNull();
+    expect(await noteApprovalKind('mail-1', judge)).toBe('approved');
+    expect(judge).toHaveBeenCalledTimes(2);
+    let loads = 0;
+    const first = await reusePolledRead('family', 1_000, async () => {
+      loads += 1;
+      return { status: 'none' };
+    });
+    const second = await reusePolledRead('family', 1_000 + 5_000, async () => {
+      loads += 1;
+      return { status: 'approved', atMs: 2 };
+    });
+    expect(first).toEqual({ status: 'none' });
+    expect(second).toEqual({ status: 'none' });
+    expect(loads).toBe(1);
+  });
+
+  it('reads each Gmail list and message once, and caps a sweep', async () => {
+    let gets = 0;
+    let lists = 0;
+    const fetchImpl = (async (url: string) => {
+      const text = String(url);
+      if (text.includes('/messages?')) {
+        lists += 1;
+        return Response.json({ messages: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] });
+      }
+      gets += 1;
+      return Response.json({
+        internalDate: String(Date.parse('2026-12-06T12:00:00.000Z')),
+        payload: {
+          headers: [
+            { name: 'From', value: 'Town of Ajax <ajax@active.com>' },
+            { name: 'To', value: 'test.parent@example.com' },
+            { name: 'Subject', value: 'Account Request' },
+          ],
+          mimeType: 'text/plain',
+          body: { data: Buffer.from('waiting on staff').toString('base64url') },
+        },
+      });
+    }) as typeof fetch;
+    const memo = { lists: new Map(), messages: new Map() };
+    const mail = {
+      accessToken: 'token',
+      providerHost: 'anc.ca.apm.activecommunities.com',
+      since: new Date('2026-12-01T00:00:00.000Z'),
+      accountEmail: 'test.parent@example.com',
+      memo,
+      fetchImpl,
+    };
+    await readGmailActivationLink(mail);
+    const firstGets = gets;
+    const firstLists = lists;
+    await readGmailAccountNotes(mail);
+    expect(gets).toBe(firstGets);
+    expect(lists).toBe(firstLists);
+    const capped = await readGmailAccountNotes({ ...mail, memo: undefined, maxMessages: 1 });
+    expect(capped === 'unreadable' ? 0 : capped.length).toBeLessThanOrEqual(1);
+    expect(gets).toBe(firstGets + 1);
+  });
+
+  it('leaves the staff-approval keys off an ordinary offer while the flag is off', () => {
+    vi.stubEnv(SIGNUP_PENDING_APPROVAL_ENABLED_ENV, '');
+    const off = persistedRecord(freshAutoRun(), []);
+    for (const key of [
+      'pendingSince',
+      'signInResume',
+      'pendingNotice',
+      'pendingNoticeAttempts',
+      'judgedMailIds',
+      'approvalSeen',
+    ]) {
+      expect(off).not.toHaveProperty(key);
+    }
+    vi.stubEnv(SIGNUP_PENDING_APPROVAL_ENABLED_ENV, 'true');
+    expect(persistedRecord(freshAutoRun(), [])).toHaveProperty('pendingSince', null);
   });
 });
 

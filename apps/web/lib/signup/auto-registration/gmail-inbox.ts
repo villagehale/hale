@@ -7,6 +7,7 @@ import type { ActivationLinkRead } from './activation-link';
 import { pendingApprovalEnabled } from './flag';
 import {
   type AccountMailNote,
+  type GmailReadMemo,
   readGmailAccountNotes,
   readGmailActivationLink,
   readGmailVerification,
@@ -51,47 +52,86 @@ export async function readFamilyGmailVerification(
  * A miss is `none` so the caller can poll. A missing connection is `unavailable`
  * and the caller stops. The link is returned to the caller and is not logged.
  */
-const noteJudgments = new Map<string, AccountApprovalKind | 'miss'>();
+const noteJudgments = new Map<string, AccountApprovalKind>();
+
+/** One mailbox snapshot for an activation wait. The 5s poll must not list Gmail again. */
+const POLL_REUSE_MS = 120_000;
+const activationPolls = new Map<string, { until: number; read: ActivationLinkRead }>();
+
+export function clearActivationPollCache(): void {
+  activationPolls.clear();
+  noteJudgments.clear();
+}
 
 /**
  * A link is returned before any judgment, so a town whose mail has an activation
- * link never waits on the model. The flag off never reads a note.
+ * link never waits on the model. The flag off never reads a note. Every no-link
+ * note is judged. An approval signs in. A failed judgment is not stored.
  */
 export async function resolveActivationRead(
   link: { ok: true; link: string } | { ok: false; reason: 'none' | 'unreadable' },
-  loadNote: () => Promise<AccountMailNote | null>,
+  loadNote: () => Promise<AccountMailNote | readonly AccountMailNote[] | null>,
   judge: (note: AccountMailNote) => Promise<AccountApprovalKind | null>,
   flagOn: boolean,
 ): Promise<ActivationLinkRead> {
   if (link.ok) return { status: 'link', url: link.link };
   if (link.reason !== 'none') return { status: 'unavailable' };
   if (!flagOn) return { status: 'none' };
-  const note = await loadNote();
-  if (!note || note.hasActivationLink) return { status: 'none' };
-  let kind: AccountApprovalKind | null;
-  try {
-    kind = await judge(note);
-  } catch {
-    kind = null;
+  const loaded = await loadNote();
+  if (!loaded) return { status: 'none' };
+  const notes = (Array.isArray(loaded) ? loaded : [loaded]).filter(
+    (note) => !note.hasActivationLink,
+  );
+  let pendingAt: number | null = null;
+  for (const note of notes) {
+    let kind: AccountApprovalKind | null;
+    try {
+      kind = await judge(note);
+    } catch {
+      kind = null;
+    }
+    if (kind === 'approved') return { status: 'approved', atMs: note.internalDateMs };
+    if (kind === 'pending_approval' && pendingAt === null) pendingAt = note.internalDateMs;
   }
-  if (kind === 'pending_approval' || kind === 'approved') return { status: 'pending_approval' };
+  if (pendingAt !== null) return { status: 'pending_approval', atMs: pendingAt };
   return { status: 'none' };
 }
 
-async function cachedKind(
+/**
+ * A judgment is remembered. A throw or a null is not: the next read asks again.
+ * Nothing here is the message body.
+ */
+export async function noteApprovalKind(
   id: string,
   judge: () => Promise<AccountApprovalKind | null>,
 ): Promise<AccountApprovalKind | null> {
   const hit = noteJudgments.get(id);
-  if (hit === 'miss') return null;
   if (hit) return hit;
   const kind = await judge().catch(() => null);
-  noteJudgments.set(id, kind ?? 'miss');
+  if (!kind) return null;
+  noteJudgments.set(id, kind);
   if (noteJudgments.size > 100) {
     const first = noteJudgments.keys().next().value;
     if (first) noteJudgments.delete(first);
   }
   return kind;
+}
+
+export async function reusePolledRead(
+  key: string,
+  nowMs: number,
+  load: () => Promise<ActivationLinkRead>,
+): Promise<ActivationLinkRead> {
+  const hit = activationPolls.get(key);
+  if (hit && hit.until > nowMs) return hit.read;
+  const read = await load();
+  if (read.status === 'unavailable') return read;
+  activationPolls.set(key, { until: nowMs + POLL_REUSE_MS, read });
+  if (activationPolls.size > 50) {
+    const first = activationPolls.keys().next().value;
+    if (first) activationPolls.delete(first);
+  }
+  return read;
 }
 
 export async function probeFamilyActivationLink(
@@ -106,32 +146,50 @@ export async function probeFamilyActivationLink(
     judge?: (note: { subject: string; body: string }) => Promise<AccountApprovalKind | null>;
   },
 ): Promise<ActivationLinkRead> {
+  const key = [
+    input.familyId,
+    input.parentUserId,
+    input.providerHost,
+    input.accountEmail ?? '',
+  ].join('\n');
+  return reusePolledRead(key, input.now.getTime(), () => probeMailbox(database, input));
+}
+
+async function probeMailbox(
+  database: Database,
+  input: {
+    familyId: string;
+    parentUserId: string;
+    providerHost: string;
+    now: Date;
+    accountEmail?: string | null;
+    fetchImpl?: typeof fetch;
+    judge?: (note: { subject: string; body: string }) => Promise<AccountApprovalKind | null>;
+  },
+): Promise<ActivationLinkRead> {
   const connection = await gmailConnection(database, input);
   if (!connection.ok) return { status: 'unavailable' };
   const since = new Date(input.now.getTime() - RECENT_MS);
-  const read = await readGmailActivationLink({
+  const memo: GmailReadMemo = { lists: new Map(), messages: new Map() };
+  const mail = {
     accessToken: connection.accessToken,
     providerHost: input.providerHost,
     since,
+    memo,
     ...(input.accountEmail ? { accountEmail: input.accountEmail } : {}),
     ...(input.fetchImpl ? { fetchImpl: input.fetchImpl } : {}),
-  });
+  };
+  const read = await readGmailActivationLink(mail);
   if (!read.ok && read.reason !== 'none') return { status: 'unavailable' };
   const flagOn = pendingApprovalEnabled();
   return resolveActivationRead(
     read.ok ? { ok: true, link: read.link } : { ok: false, reason: 'none' },
     async () => {
-      const notes = await readGmailAccountNotes({
-        accessToken: connection.accessToken,
-        providerHost: input.providerHost,
-        since,
-        ...(input.accountEmail ? { accountEmail: input.accountEmail } : {}),
-        ...(input.fetchImpl ? { fetchImpl: input.fetchImpl } : {}),
-      });
+      const notes = await readGmailAccountNotes(mail);
       if (notes === 'unreadable') return null;
-      return notes.find((note) => !note.hasActivationLink) ?? null;
+      return notes;
     },
-    (note) => cachedKind(note.id, () => (input.judge ?? defaultApprovalJudge)(note)),
+    (note) => noteApprovalKind(note.id, () => (input.judge ?? defaultApprovalJudge)(note)),
     flagOn,
   );
 }
@@ -145,6 +203,7 @@ export async function readFamilyAccountNotes(
     providerHost: string;
     since: Date;
     accountEmail?: string | null;
+    maxMessages?: number;
     fetchImpl?: typeof fetch;
   },
 ): Promise<AccountMailNote[]> {
@@ -155,6 +214,7 @@ export async function readFamilyAccountNotes(
     providerHost: input.providerHost,
     since: input.since,
     ...(input.accountEmail ? { accountEmail: input.accountEmail } : {}),
+    ...(input.maxMessages !== undefined ? { maxMessages: input.maxMessages } : {}),
     ...(input.fetchImpl ? { fetchImpl: input.fetchImpl } : {}),
   });
   return notes === 'unreadable' ? [] : notes;
