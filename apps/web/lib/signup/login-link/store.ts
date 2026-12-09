@@ -11,7 +11,13 @@ import { hashLoginCode, loginLinkExpiresAt, loginLinkUrl, newLoginCode } from '.
  * `takeover` (VIL-718) is the one link for a step only the parent can do while a run is
  * stopped: it opens Hale's own browser on the provider's page instead of a login form.
  */
-const LOGIN_LINK_KINDS = ['login_ask', 'account_prep', 'password_rejected', 'takeover'] as const;
+const LOGIN_LINK_KINDS = [
+  'login_ask',
+  'account_prep',
+  'password_rejected',
+  'takeover',
+  'payment',
+] as const;
 
 /**
  * The words on the card's preview in the thread, written by the notice writer in the
@@ -303,6 +309,70 @@ export async function mintTakeoverLink(
     throw new Error('a takeover link carries a takeover purpose');
   }
   return withHostLock(database, input, (tx) => replaceOpenLoginLinks(tx, input));
+}
+
+/**
+ * The card a parent opens to pay on the provider's page. The live view is sealed.
+ * One live card per host, same as a takeover. The raw code exists only in the URL.
+ */
+export async function mintPaymentLink(
+  database: Database,
+  input: MintLoginLinkInput & {
+    expiresAt: Date;
+    browser: { browserId: string | null; liveViewUrl: string };
+  },
+): Promise<MintedLoginLink> {
+  if (input.purpose.kind !== 'payment') {
+    throw new Error('a payment link carries a payment purpose');
+  }
+  return withHostLock(database, input, (tx) => replaceOpenLoginLinks(tx, input));
+}
+
+export type PaymentLinkLookup =
+  | {
+      ok: true;
+      id: string;
+      familyId: string;
+      parentUserId: string;
+      offerId: string | null;
+      providerHost: string;
+      purpose: LoginLinkPurpose & { kind: 'payment' };
+      /** Past expiresAt. The page can still show paid or expired. */
+      expired: boolean;
+      browserId: string | null;
+    }
+  | { ok: false; reason: 'unknown' | 'used' | 'not_payment' };
+
+/**
+ * A payment card by its code, including one whose hold has passed. A consumed card is
+ * used. Any other kind is `not_payment` so the takeover route can take the same code.
+ */
+export async function lookupPaymentLink(
+  database: Database,
+  code: string,
+  now: Date,
+): Promise<PaymentLinkLookup> {
+  if (!/^[0-9A-Za-z]{8,16}$/.test(code)) return { ok: false, reason: 'unknown' };
+  const [row] = await database
+    .select()
+    .from(schema.providerLoginLinks)
+    .where(eq(schema.providerLoginLinks.tokenHash, hashLoginCode(code)))
+    .limit(1);
+  if (!row) return { ok: false, reason: 'unknown' };
+  const purpose = loginLinkPurposeSchema.safeParse(row.purpose).data ?? null;
+  if (purpose?.kind !== 'payment') return { ok: false, reason: 'not_payment' };
+  if (row.consumedAt) return { ok: false, reason: 'used' };
+  return {
+    ok: true,
+    id: row.id,
+    familyId: row.familyId,
+    parentUserId: row.parentUserId,
+    offerId: row.offerId,
+    providerHost: row.providerHost,
+    purpose: { ...purpose, kind: 'payment' },
+    expired: row.expiresAt.getTime() <= now.getTime(),
+    browserId: row.browserId,
+  };
 }
 
 export type TakeoverLinkLookup =

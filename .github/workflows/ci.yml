@@ -698,6 +698,9 @@ jobs:
       - name: Signup provider notice calibration (cached-only)
         run: pnpm --filter @hale/worker eval:signup-provider-notice:broken
 
+      - name: Payment handoff eval (cached-only)
+        run: pnpm --filter @hale/worker eval:payment-handoff
+
       - name: Rec-morning read eval (cached-only)
         run: pnpm --filter @hale/worker eval:rec-morning-read
 

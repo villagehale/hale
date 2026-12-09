@@ -12,6 +12,7 @@ import { registrationPlanRunEnabled } from '~/lib/signup/plan/flag';
 import { signupPlanDepsFromEnv, signupPlanPrepDepsFromEnv } from '~/lib/signup/plan/notice';
 import { runDueSignupPlanPrep } from '~/lib/signup/plan/prep';
 import { runDueSignupPlans } from '~/lib/signup/plan/run';
+import { pollPaymentHandoffsFromEnv } from '~/lib/signup/payment-handoff/from-env';
 import { resumeApprovedAccountRun } from '~/lib/signup/run';
 import { captureSignupRun, recordSignupRuns } from '~/lib/signup/run-record';
 
@@ -42,6 +43,7 @@ export const GET = cronRoute(
           skipped: 'flag_off',
           ...(approval ? { approval } : {}),
           ...(pendingApproval ? { pendingApproval } : {}),
+          ...(await handoffIfOn()),
           ...(await signupRuns()),
         },
         { status: 200 },
@@ -58,6 +60,7 @@ export const GET = cronRoute(
         prep,
         ...(approval ? { approval } : {}),
         ...(pendingApproval ? { pendingApproval } : {}),
+        ...(await handoffIfOn()),
         ...(await signupRuns()),
       },
       { status: 200 },
@@ -95,6 +98,19 @@ async function pendingApprovalsIfOn() {
       browserSignupEnabled: built.runner !== null,
     },
   );
+}
+
+async function handoffIfOn() {
+  try {
+    const handoff = await pollPaymentHandoffsFromEnv(db(), new Date());
+    return handoff ? { handoff } : {};
+  } catch (err) {
+    console.error(
+      { err: err instanceof Error ? err.name : 'unknown' },
+      'payment handoff: the minute pass failed',
+    );
+    return { handoff: { error: 'failed' as const } };
+  }
 }
 
 async function signupRuns() {

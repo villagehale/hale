@@ -194,6 +194,10 @@ export interface PlanOutcomeNotice {
   confirmationNumber: string | null;
   liveViewUrl: string | null;
   holdExpiresAt: Date | null;
+  /** The browser left open on a payment stop. Absent when none was. */
+  browserId?: string | null;
+  sessionId?: string | null;
+  runId?: string | null;
   /** VIL-715 · what differed from the approval, on a `cart_mismatch`. */
   cartDifferences?: CartDifference[];
   /** VIL-715 · the bound terms, so the notice can say them. Absent on an unbound plan. */
@@ -888,12 +892,19 @@ async function runOnePlan(
     ) {
       await releaseSignupHelpAttempt(database, { familyId: plan.familyId, seasonKey, now });
     }
-    const { costUsd, sessionCostUsd, started: _started, openBrowser: _open, ...facts } = result;
+    const { costUsd, sessionCostUsd, started: _started, openBrowser, ...facts } = result;
     const noticeFacts: PlanOutcomeNotice = {
       ...facts,
       offerId: plan.offerId,
       familyId: plan.familyId,
       parentUserId: plan.parentUserId,
+      ...(openBrowser
+        ? {
+            browserId: openBrowser.browserId,
+            sessionId: openBrowser.sessionId,
+            runId: openBrowser.runId,
+          }
+        : {}),
       ...(bound ? { terms: bound } : {}),
       ...(receipt ? { receipt } : {}),
     };

@@ -44,7 +44,12 @@ export interface BrowserUseRunRequest {
    * `proxyCountryCode: null` runs without Browser Use's residential proxy; the
    * API defaults to a US residential proxy when the field is omitted.
    */
-  browserSettings?: { profileId: string; record: boolean; proxyCountryCode: string | null };
+  browserSettings?: {
+    profileId?: string;
+    record?: boolean;
+    proxyCountryCode?: string | null;
+    allowResizing?: boolean;
+  };
   keepAlive?: number;
   agentmail: false;
   maxCostUsd: number;

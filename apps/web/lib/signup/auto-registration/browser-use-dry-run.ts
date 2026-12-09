@@ -32,6 +32,9 @@ import type { DryRunIdentity, IdentityField } from './identity';
 import { classifyDryRunGap, coverDryRunGap, registrationFields } from './page-fit';
 import { detectPlatform } from './platforms';
 import type { DetectedPlatform } from './types';
+import { paymentHandoffEnabled } from '../payment-handoff/flag';
+import { beginPaymentHandoff } from '../payment-handoff/handoff';
+import { signupProviderHost } from '../consent';
 
 export const DRY_RUN_SKILL = 'auto-registration-browser-use-dry-run';
 /** Per run, Browser Use session total, which includes the model. */
@@ -106,6 +109,8 @@ export interface DryRunResult {
    * Null on every other stop. The activation link is not this URL.
    */
   liveViewUrl: string | null;
+  /** The Hale /l link when a payment handoff was minted. Null otherwise. */
+  payLink: string | null;
 }
 
 export interface BrowserUseDryRunInput {
@@ -125,10 +130,23 @@ export interface BrowserUseDryRunInput {
    * identity's password is that credential, so this defaults to on.
    */
   generatedAccount?: boolean;
+  /**
+   * Set when this dry run belongs to a family. A payment stop then keeps the browser
+   * and mints a /l link. Absent, the browser stops as it does today.
+   */
+  handoff?: {
+    familyId: string;
+    parentUserId: string;
+    offerId: string | null;
+    childId: string | null;
+    programLabel: string | null;
+  } | null;
 }
 
 export interface BrowserUseDryRunDeps {
   api: BrowserUseApi;
+  /** Set when a payment stop should mint a /l link for `input.handoff`. */
+  database?: import('@hale/db').Database;
   loadTask: (skill: string) => Promise<string>;
   sleep: (ms: number) => Promise<void>;
   now: () => Date;
@@ -335,6 +353,7 @@ export async function runBrowserUseDryRun(
   let signInAsks = 0;
   let liveView: string | null = null;
   let keepBrowser = false;
+  let payLink: string | null = null;
   let done = false;
   const answers: Record<string, string> = { ...(input.answers ?? {}) };
   let heldUsername: string | null = input.identity.account.username ?? null;
@@ -395,6 +414,7 @@ export async function runBrowserUseDryRun(
         detail: 'already_finished',
         accountUsername: null,
         liveViewUrl: null,
+        payLink: null,
       };
     }
     done = true;
@@ -429,6 +449,7 @@ export async function runBrowserUseDryRun(
       detail: over ? 'over_cap' : detail === null ? null : redact(detail, secrets),
       accountUsername: heldUsername,
       liveViewUrl: state === 'needs_sign_in' && !over ? liveView : null,
+      payLink: state === 'reached_payment' && !over ? payLink : null,
     };
   };
 
@@ -482,6 +503,7 @@ export async function runBrowserUseDryRun(
           task,
           outputSchema: DRY_RUN_OUTPUT_SCHEMA,
           ...ACTION_MODEL,
+          ...(paymentHandoffEnabled() ? { browserSettings: { allowResizing: true } } : {}),
           keepAlive: CHECKOUT_KEEP_ALIVE_SECONDS,
           agentmail: false,
           maxCostUsd: room,
@@ -592,7 +614,42 @@ export async function runBrowserUseDryRun(
       if (output.payment_details_entered || output.steps.some((step) => stepClicksPay(step))) {
         return await finish('error', 'payment_entered');
       }
-      if (output.outcome === 'reached_payment') return await finish('reached_payment', null);
+      if (output.outcome === 'reached_payment') {
+        if (paymentHandoffEnabled() && input.handoff && deps.database && liveView) {
+          try {
+            const begun = await beginPaymentHandoff(deps.database, {
+              familyId: input.handoff.familyId,
+              parentUserId: input.handoff.parentUserId,
+              offerId: input.handoff.offerId,
+              childId: input.handoff.childId,
+              lane: 'dry_run',
+              providerHost: signupProviderHost(new URL(input.url).hostname),
+              programLabel: input.handoff.programLabel,
+              registrationUrl: input.url,
+              quotedCents: null,
+              liveViewUrl: liveView,
+              browserId: tracker.browserId,
+              sessionId: tracker.sessionId,
+              runId,
+              holdExpiresAt: null,
+              sessionStartsAt: null,
+              sessionEndsAt: null,
+              now: deps.now(),
+            });
+            if (begun.status === 'minted' || begun.status === 'reused') {
+              keepBrowser = true;
+              if (begun.status === 'minted') payLink = begun.url;
+            }
+          } catch (err) {
+            keepBrowser = false;
+            console.error(
+              { error: err instanceof Error ? err.name : 'unknown' },
+              'payment handoff: dry run did not mint',
+            );
+          }
+        }
+        return await finish('reached_payment', null);
+      }
       if (output.outcome === 'needs_sign_in') {
         if (
           !activationOpened ||

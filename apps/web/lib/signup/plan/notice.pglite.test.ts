@@ -60,6 +60,7 @@ afterAll(async () => {
 });
 beforeEach(() => {
   vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
+  vi.stubEnv('PAYMENT_HANDOFF_ENABLED', '');
 });
 afterEach(() => {
   vi.unstubAllEnvs();

@@ -6,6 +6,7 @@ import { providerCredentialsEnabled } from '~/lib/signup/credentials/flag';
 import { CREDENTIAL_RETENTION_MS } from '~/lib/signup/credentials/store';
 import { loginPurposeLine } from '~/lib/signup/login-link/page-copy';
 import { lookupLoginLink } from '~/lib/signup/login-link/store';
+import { paymentHandoffEnabled } from '~/lib/signup/payment-handoff/flag';
 import { takeoverLinkEnabled } from '~/lib/signup/takeover/flag';
 import { TakeoverScreen } from './takeover';
 import { GoneScreen, ProviderLoginVault } from './vault';
@@ -28,9 +29,11 @@ const openLoginLink = cache(async (code: string) => {
   if (!process.env.DATABASE_URL) return null;
   const credentials = providerCredentialsEnabled();
   const takeover = takeoverLinkEnabled();
-  if (!credentials && !takeover) return null;
+  const payment = paymentHandoffEnabled();
+  if (!credentials && !takeover && !payment) return null;
   const looked = await lookupLoginLink(db(), code, new Date());
   if (!looked.ok) return null;
+  if (looked.purpose?.kind === 'payment') return payment ? looked : null;
   const isTakeover = looked.purpose?.kind === 'takeover';
   return (isTakeover ? takeover : credentials) ? looked : null;
 });
@@ -61,6 +64,7 @@ export default async function ProviderLoginPage({ params }: PageProps) {
   const { code } = await params;
   const looked = await openLoginLink(code);
   if (!looked) return <GoneScreen />;
+  if (looked.purpose?.kind === 'payment') return <GoneScreen />;
   if (looked.purpose?.kind === 'takeover') {
     // VIL-718 · Hale's own browser on the provider's page, opened by a tap: never a login form,
     // so no saved password is ever on this page, and the live view is not in its HTML.

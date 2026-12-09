@@ -48,6 +48,8 @@ afterAll(async () => {
 beforeEach(() => {
   vi.stubEnv('DATABASE_URL', 'postgres://pglite.invalid/test');
   vi.stubEnv(TAKEOVER_LINK_ENABLED_ENV, 'true');
+  vi.stubEnv('PAYMENT_HANDOFF_ENABLED', '');
+  vi.stubEnv('BROWSER_USE_PHONE_VIEWPORT', '');
   vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
   vi.stubEnv('LINQ_FROM_E164', '+14165550100');
 });

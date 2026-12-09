@@ -719,6 +719,18 @@
     "file": "party-guest-line.md",
     "sha256": "239bbe828d49ee8734de5c7da3f0f6e44f20bdedeff28e5b2e555fb4ee13d6d9"
   },
+  "payment-handoff-notice.md": {
+    "file": "payment-handoff-notice.md",
+    "sha256": "255b58e8f3934de0893a30de5e60396f3102a3af37dfce4b767c7db31944ea69"
+  },
+  "payment-handoff-read.md": {
+    "file": "payment-handoff-read.md",
+    "sha256": "986844eb59602b32babb87b814a2ad03c6948f54e50ffc253a629e5f2ddeb5fa"
+  },
+  "payment-handoff-reply.md": {
+    "file": "payment-handoff-reply.md",
+    "sha256": "d5813ae399ba3e4ab0e90254dfa00c137ffd9c9b77345f31b3ebbbd956a891c7"
+  },
   "proactive-decider-batch.md": {
     "file": "proactive-decider-batch.md",
     "sha256": "9724900fb1c009b4168932fa0aa663a6248f195bc85f2b1dc17c3a87ca48a7f0"

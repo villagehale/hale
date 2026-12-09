@@ -4,6 +4,7 @@ import { isEnabled } from '@hale/flags';
 import { withoutActivationLink } from '../auto-registration/activation-link';
 import { openResolvedActivationLink } from '../auto-registration/activation-open';
 import { activationFollowBindings } from '../auto-registration/generated-sign-in';
+import { withPaymentHandoffBrowser } from '../payment-handoff/flag';
 import { takeoverLinkEnabled } from '../takeover/flag';
 import { type TakeoverPurpose, takeoverPurpose } from '../takeover/purpose';
 import { chargesNothing, compareCart, hasUnstatedPrice } from '../terms/cart';
@@ -687,11 +688,11 @@ async function drivePlan(
         task,
         outputSchema,
         ...ACTION_MODEL,
-        browserSettings: {
+        browserSettings: withPaymentHandoffBrowser({
           profileId: profile.profileId,
           record: false,
           proxyCountryCode: input.proxyCountryCode ?? null,
-        },
+        }),
         keepAlive: CHECKOUT_KEEP_ALIVE_SECONDS,
         agentmail: false,
         maxCostUsd: SIGNUP_RUN_MAX_COST_USD,

@@ -29,6 +29,9 @@ import { markLoginLinkSent } from '../login-link/store';
 import { AskOrderUnmarked, type AskedAbout, type SendStamp, askStamp } from '../store';
 import { boundPriceCents, writerTerms } from '../terms/ask';
 import { someOfferHasTerms } from '../terms/store';
+import { isPaymentStopDetail } from '../payment-handoff/machine';
+import { notifyPaymentStop } from '../payment-handoff/handoff';
+import { createPaymentNoticeWriter } from '../payment-handoff/notice';
 import { childFirstName, parentTimeZone, replySessions } from './conversation';
 import { createProviderNoticeWriter } from './notice-writer';
 import type { PlanNoticeKind, PlanPrepDeliver, PlanPrepDeps } from './prep';
@@ -110,6 +113,57 @@ export function createPlanNotifier(
       offer.sessions.filter((session) => session.id === id),
     );
     const live = liveViewUrl(notice.liveViewUrl);
+    if (isPaymentStopDetail(notice.detail) && live) {
+      const session = choices[0] ?? offer.sessions[0] ?? null;
+      const starts = session ? new Date(session.startsAt) : null;
+      const ends = session ? new Date(session.endsAt) : null;
+      const told = await notifyPaymentStop(
+        database,
+        {
+          offerId: notice.offerId,
+          familyId: notice.familyId,
+          parentUserId: notice.parentUserId,
+          childId: offer.childId,
+          providerHost: offer.providerHost,
+          programLabel: offer.activityLabel,
+          registrationUrl: offer.registrationUrl,
+          quotedCents: notice.cartTotalCents,
+          liveViewUrl: live,
+          browserId: notice.browserId ?? null,
+          sessionId: notice.sessionId ?? null,
+          runId: notice.runId ?? null,
+          holdExpiresAt: notice.holdExpiresAt,
+          sessionStartsAt: starts && !Number.isNaN(starts.getTime()) ? starts : null,
+          sessionEndsAt: ends && !Number.isNaN(ends.getTime()) ? ends : null,
+          childFirstName: await childFirstName(database, {
+            familyId: notice.familyId,
+            childId: offer.childId,
+          }),
+          language: await readParentLanguage(database, {
+            familyId: notice.familyId,
+            parentUserId: notice.parentUserId,
+          }),
+          now,
+        },
+        {
+          write: (facts) =>
+            createPaymentNoticeWriter(() => resolveReplyClient(undefined)).write(facts),
+          deliver: async (body) => {
+            const to = await resolveSendablePhone(database, notice.parentUserId);
+            if (!to) return 'withheld';
+            return deliverDirect(database, deps, notice, { body, to, now });
+          },
+          page: async () => {
+            await pageOps(database, {
+              site: 'registration_text_unwritten',
+              facts: { moment: 'run_notice' },
+              ref: notice.offerId,
+            });
+          },
+        },
+      );
+      if (told) return told;
+    }
     const confirmed = notice.outcome === 'completed' && notice.confirmationNumber !== null;
     const holdMinutes =
       live && notice.holdExpiresAt

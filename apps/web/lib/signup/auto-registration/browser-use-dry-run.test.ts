@@ -317,7 +317,11 @@ describe('browser use dry run', () => {
     expect(sent).toHaveLength(1);
     const body = sent[0]?.body as { maxCostUsd: number; keepAlive: number; agentmail: boolean };
     expect(body).not.toHaveProperty('solveCaptchas');
-    expect(body).not.toHaveProperty('browserSettings');
+    if (process.env.PAYMENT_HANDOFF_ENABLED === 'true') {
+      expect(body).toMatchObject({ browserSettings: { allowResizing: true } });
+    } else {
+      expect(body).not.toHaveProperty('browserSettings');
+    }
     expect(body).not.toHaveProperty('sessionId');
     expect(body.maxCostUsd).toBe(5);
     expect(body.keepAlive).toBe(CHECKOUT_KEEP_ALIVE_SECONDS);

@@ -21,6 +21,7 @@ import {
   credentialSecretBindings,
 } from '../credentials/bindings';
 import { providerAccountCreateEnabled } from '../credentials/flag';
+import { withPaymentHandoffBrowser } from '../payment-handoff/flag';
 import { LINK_SPEND_CEILING_CENTS, LinkApiError, type LinkCard } from '../link/client';
 import type { SignupPaymentWallet } from '../link/wallet';
 import type { SiteChoice, SiteFees } from '../site-choices';
@@ -1070,11 +1071,11 @@ async function driveSignup(
       task,
       outputSchema: BROWSER_USE_SIGNUP_OUTPUT_SCHEMA,
       ...ACTION_MODEL,
-      browserSettings: {
+      browserSettings: withPaymentHandoffBrowser({
         profileId: profile.profileId,
         record: false,
         proxyCountryCode: input.proxyCountryCode ?? null,
-      },
+      }),
       keepAlive: CHECKOUT_KEEP_ALIVE_SECONDS,
       agentmail: false,
       maxCostUsd: SIGNUP_RUN_MAX_COST_USD,
