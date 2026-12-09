@@ -237,14 +237,14 @@ describe('intake answers a new Toronto family from the live page (VIL-943)', () 
   });
 
   it('keeps the register link in its own bubble and shows the line already sent', async () => {
-    const prior = 'Toronto and East York opened Tue Dec 8 at 7 a.m.';
+    const prior = 'The register page is the one I sent.';
     const seen: SpokenLineRequest[] = [];
     setSharedSpokenLineWriter({
       async write(request) {
         if (request.purpose !== 'rec_morning') return scriptedSpokenLineWriter.write(request);
         seen.push(request);
         return {
-          text: `Toronto Winter 2027 registration opened Tue Dec 8 at 7 a.m. for Toronto and East York. Details: ${PAGE}`,
+          text: `The next step is the register page, and it is the same one from the last text I sent you here today. ${PAGE}`,
           deniesOpeningDate: false,
         };
       },
@@ -278,6 +278,124 @@ describe('intake answers a new Toronto family from the live page (VIL-943)', () 
     const bubbles = hand?.body.split('\n') ?? [];
     expect(bubbles.at(-1)).toBe(PAGE);
     expect(bubbles.some((bubble) => bubble.includes(PAGE) && bubble !== PAGE)).toBe(false);
+  });
+
+  it('does not repeat the opening already sent when the parent asks again', async () => {
+    const turn2 = 'Toronto Winter 2027 opened Tue Dec 8 at 7 a.m. for Toronto and East York.';
+    const seen: SpokenLineRequest[] = [];
+    setSharedSpokenLineWriter({
+      async write(request) {
+        if (request.purpose !== 'rec_morning') return scriptedSpokenLineWriter.write(request);
+        seen.push(request);
+        if (seen.length === 1) {
+          return { text: `${turn2}\n${PAGE}`, deniesOpeningDate: false };
+        }
+        return { text: `The page is the next step.\n${PAGE}`, deniesOpeningDate: false };
+      },
+    });
+    const lookup = vi.fn(
+      async (): Promise<CityLookup> => ({
+        status: 'verified',
+        municipality: 'Toronto',
+        sourceUrl: PAGE,
+        reading: torontoReading(),
+      }),
+    );
+    const hand = await createIntakeAnswerComposer(programDatesClient().client, async () => null, {
+      database: db.database,
+      lookup,
+    }).registrationAnswer?.({
+      parentWords: ASK,
+      postalCode: 'M6G 2L7',
+      language: null,
+      now: NOW,
+      familyId: null,
+      parentUserId: null,
+      alreadySent: turn2,
+    });
+
+    expect(seen).toHaveLength(2);
+    expect(seen[0]?.facts?.alreadySent).toBe(turn2);
+    expect(seen[0]?.facts?.restatedOpening).toBeUndefined();
+    expect(seen[1]?.facts?.restatedOpening).toBe('true');
+    expect(hand?.body).not.toContain('Tue Dec 8');
+    expect(hand?.body).not.toContain('Winter 2027');
+    expect(hand?.body).toContain('The page is the next step.');
+    expect(hand?.body.split('\n').at(-1)).toBe(PAGE);
+  });
+
+  it('passes an opening already sent when compose reads the live page', async () => {
+    const turn2 = 'Toronto Winter 2027 opened Tue Dec 8 at 7 a.m. for Toronto and East York.';
+    const seen: SpokenLineRequest[] = [];
+    setSharedSpokenLineWriter({
+      async write(request) {
+        if (request.purpose !== 'rec_morning') return scriptedSpokenLineWriter.write(request);
+        seen.push(request);
+        if (seen.length === 1) {
+          return { text: `${turn2}\n${PAGE}`, deniesOpeningDate: false };
+        }
+        return { text: `The page is the next step.\n${PAGE}`, deniesOpeningDate: false };
+      },
+    });
+    const lookup = vi.fn(
+      async (): Promise<CityLookup> => ({
+        status: 'verified',
+        municipality: 'Toronto',
+        sourceUrl: PAGE,
+        reading: torontoReading(),
+      }),
+    );
+    const outcome = await createIntakeAnswerComposer(
+      programDatesClient().client,
+      async () => null,
+      {
+        database: db.database,
+        lookup,
+      },
+    ).compose({ ...ask, alreadySent: turn2 });
+
+    expect(seen[0]?.facts?.alreadySent).toBe(turn2);
+    expect(seen[1]?.facts?.restatedOpening).toBe('true');
+    expect(outcome).toMatchObject({ status: 'answered', registration: true });
+    if (outcome.status !== 'answered') return;
+    expect(outcome.body).not.toContain('Tue Dec 8');
+    expect(outcome.body).toContain('The page is the next step.');
+  });
+
+  it('uses the second attempt when the first write fails', async () => {
+    let calls = 0;
+    setSharedSpokenLineWriter({
+      async write(request) {
+        if (request.purpose !== 'rec_morning') return scriptedSpokenLineWriter.write(request);
+        calls += 1;
+        if (calls === 1) return null;
+        return { text: `The page is the next step.\n${PAGE}`, deniesOpeningDate: false };
+      },
+    });
+    const lookup = vi.fn(
+      async (): Promise<CityLookup> => ({
+        status: 'verified',
+        municipality: 'Toronto',
+        sourceUrl: PAGE,
+        reading: torontoReading(),
+      }),
+    );
+    const hand = await createIntakeAnswerComposer(programDatesClient().client, async () => null, {
+      database: db.database,
+      lookup,
+    }).registrationAnswer?.({
+      parentWords: ASK,
+      postalCode: 'M6G 2L7',
+      language: null,
+      now: NOW,
+      familyId: null,
+      parentUserId: null,
+      alreadySent: 'Toronto Winter 2027 opened Tue Dec 8 at 7 a.m. for Toronto and East York.',
+    });
+
+    expect(calls).toBe(2);
+    expect(hand?.body).toContain('The page is the next step.');
+    expect(hand?.body).not.toContain('Tue Dec 8');
   });
 
   it('re-reads the watched page when a current not_found says there is no official page', async () => {
