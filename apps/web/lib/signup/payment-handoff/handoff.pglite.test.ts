@@ -7,6 +7,7 @@ import {
   beginPaymentHandoff,
   classDayTime,
   currencyFromTerms,
+  notifyPaymentStop,
   payLinkFacts,
   readPayLinkContext,
 } from './handoff';
@@ -39,6 +40,7 @@ beforeEach(() => {
   vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
   vi.stubEnv('DATABASE_URL', 'postgres://pglite.invalid/test');
   vi.stubEnv('PAYMENT_HANDOFF_ENABLED', 'true');
+  vi.stubEnv('PAYMENT_HANDOFF_FAMILIES', '');
   vi.stubEnv('BROWSER_USE_PHONE_VIEWPORT', '');
 });
 
@@ -135,6 +137,211 @@ describe('payment /l routes', () => {
       await ProviderLoginPage({ params: Promise.resolve({ code: row.code }) }),
     );
     expect(html).not.toContain('type="password"');
+  });
+});
+
+describe('payment handoff family list', () => {
+  it('produces no /l link and no parent text for a family off the list', async () => {
+    const listed = await family();
+    const other = await family();
+    vi.stubEnv('PAYMENT_HANDOFF_FAMILIES', listed.familyId);
+    const now = new Date();
+    const denied = await beginPaymentHandoff(harness.db.database, {
+      familyId: other.familyId,
+      parentUserId: other.parentUserId,
+      offerId: null,
+      childId: other.childId,
+      lane: 'dry_run',
+      providerHost: HOST,
+      programLabel: 'Preschool Swim Sat 9:00',
+      registrationUrl: `https://${HOST}/cart`,
+      quotedCents: 9800,
+      liveViewUrl: LIVE,
+      browserId: 'browser-pay',
+      sessionId: 'session-pay',
+      runId: 'run-pay',
+      holdExpiresAt: new Date(now.getTime() + 15 * 60_000),
+      sessionStartsAt: null,
+      sessionEndsAt: null,
+      now,
+    });
+    expect(denied).toEqual({ status: 'flag_off' });
+    const attempts = await harness.db.database
+      .select()
+      .from(schema.paymentAttempts)
+      .where(eq(schema.paymentAttempts.familyId, other.familyId));
+    const links = await harness.db.database
+      .select()
+      .from(schema.providerLoginLinks)
+      .where(eq(schema.providerLoginLinks.familyId, other.familyId));
+    expect(attempts).toEqual([]);
+    expect(links).toEqual([]);
+
+    const texts: string[] = [];
+    const told = await notifyPaymentStop(
+      harness.db.database,
+      {
+        offerId: listed.familyId,
+        familyId: other.familyId,
+        parentUserId: other.parentUserId,
+        childId: other.childId,
+        providerHost: HOST,
+        programLabel: 'Preschool Swim Sat 9:00',
+        registrationUrl: `https://${HOST}/cart`,
+        quotedCents: 9800,
+        liveViewUrl: LIVE,
+        browserId: null,
+        sessionId: null,
+        runId: null,
+        holdExpiresAt: new Date(now.getTime() + 15 * 60_000),
+        sessionStartsAt: null,
+        sessionEndsAt: null,
+        childFirstName: 'Bea',
+        language: null,
+        now,
+      },
+      {
+        write: async () => {
+          texts.push('written');
+          return { status: 'written', text: 'Pay at https://app.villagehale.com/l/ShouldNot' };
+        },
+        deliver: async (body) => {
+          texts.push(body);
+          return 'sent';
+        },
+        page: async () => {
+          texts.push('paged');
+        },
+      },
+    );
+    expect(told).toBeNull();
+    expect(texts).toEqual([]);
+    expect(texts.join('')).not.toContain('/l/');
+
+    const payUrl = 'https://app.villagehale.com/l/OffListPay1';
+    const [nudge] = await harness.db.database
+      .insert(schema.paymentAttempts)
+      .values({
+        familyId: other.familyId,
+        parentUserId: other.parentUserId,
+        childId: other.childId,
+        lane: 'dry_run',
+        providerHost: HOST,
+        programLabel: 'Preschool Swim Sat 9:00',
+        status: 'ready',
+        payUrl,
+        holdExpiresAt: new Date(now.getTime() + 4 * 60_000),
+        mailDueAt: new Date(now.getTime() + 60 * 60_000),
+        createdAt: new Date(now.getTime() - 11 * 60_000),
+        updatedAt: now,
+      })
+      .returning();
+    const [lapsed] = await harness.db.database
+      .insert(schema.paymentAttempts)
+      .values({
+        familyId: other.familyId,
+        parentUserId: other.parentUserId,
+        childId: other.childId,
+        lane: 'plan',
+        providerHost: HOST,
+        programLabel: 'Preschool Swim Sat 9:00',
+        status: 'ready',
+        payUrl,
+        holdExpiresAt: new Date(now.getTime() - 60_000),
+        mailDueAt: new Date(now.getTime() + 60 * 60_000),
+        createdAt: new Date(now.getTime() - 20 * 60_000),
+        updatedAt: now,
+      })
+      .returning();
+    if (!nudge || !lapsed) throw new Error('no attempt');
+    const seen: PaymentNoticeFacts[] = [];
+    await pollPaymentHandoffs(harness.db.database, now, {
+      readPage: async () => ({ ...EMPTY_PAGE, read: 'no_browser' as const }),
+      readMail: async () => ({ status: 'not_connected' as const }),
+      classify: async () => null,
+      recordBooking: async () => {
+        throw new Error('unexpected');
+      },
+      write: async (facts) => {
+        seen.push(facts);
+        return { status: 'written' as const, text: `Still time ${payUrl}` };
+      },
+      deliver: async () => 'sent' as const,
+      stopBrowser: async () => undefined,
+      page: async () => undefined,
+    });
+    expect(seen).toEqual([]);
+    const [untouched] = await harness.db.database
+      .select()
+      .from(schema.paymentAttempts)
+      .where(eq(schema.paymentAttempts.id, nudge.id));
+    expect(untouched?.nudgeSentAt).toBeNull();
+    expect(untouched?.status).toBe('ready');
+    const [held] = await harness.db.database
+      .select()
+      .from(schema.paymentAttempts)
+      .where(eq(schema.paymentAttempts.id, lapsed.id));
+    expect(held?.status).toBe('ready');
+    expect(held?.rerunAt).toBeNull();
+
+    const reply = await answerPaymentHandoff(
+      harness.db.database,
+      {
+        familyId: other.familyId,
+        parentUserId: other.parentUserId,
+        body: 'opening it',
+        now,
+      },
+      {
+        classify: async () => {
+          throw new Error('a family off the list is not read');
+        },
+        readPage: async () => ({ ...EMPTY_PAGE, read: 'no_browser' }),
+        readDetection: async () => null,
+        recordBooking: async () => {
+          throw new Error('unexpected');
+        },
+        write: async () => {
+          texts.push('reply');
+          return { status: 'written', text: 'Here is https://app.villagehale.com/l/ReplyNo' };
+        },
+        deliver: async () => 'sent',
+        stopBrowser: async () => undefined,
+        page: async () => undefined,
+      },
+    );
+    expect(reply).toBeNull();
+    expect(texts).toEqual([]);
+
+    const allowed = await beginPaymentHandoff(harness.db.database, {
+      familyId: listed.familyId,
+      parentUserId: listed.parentUserId,
+      offerId: null,
+      childId: listed.childId,
+      lane: 'dry_run',
+      providerHost: HOST,
+      programLabel: 'Preschool Swim Sat 9:00',
+      registrationUrl: `https://${HOST}/cart`,
+      quotedCents: 9800,
+      liveViewUrl: LIVE,
+      browserId: 'browser-listed',
+      sessionId: 'session-listed',
+      runId: 'run-listed',
+      holdExpiresAt: new Date(now.getTime() + 15 * 60_000),
+      sessionStartsAt: null,
+      sessionEndsAt: null,
+      now,
+    });
+    expect(allowed.status).toBe('minted');
+    if (allowed.status === 'minted') expect(allowed.url).toContain('/l/');
+    await harness.db.database
+      .update(schema.paymentAttempts)
+      .set({ status: 'expired' })
+      .where(eq(schema.paymentAttempts.familyId, other.familyId));
+    await harness.db.database
+      .update(schema.paymentAttempts)
+      .set({ status: 'expired' })
+      .where(eq(schema.paymentAttempts.familyId, listed.familyId));
   });
 });
 

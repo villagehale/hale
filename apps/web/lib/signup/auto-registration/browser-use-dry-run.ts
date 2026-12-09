@@ -503,7 +503,9 @@ export async function runBrowserUseDryRun(
           task,
           outputSchema: DRY_RUN_OUTPUT_SCHEMA,
           ...ACTION_MODEL,
-          ...(paymentHandoffEnabled() ? { browserSettings: { allowResizing: true } } : {}),
+          ...(paymentHandoffEnabled(input.handoff?.familyId)
+            ? { browserSettings: { allowResizing: true } }
+            : {}),
           keepAlive: CHECKOUT_KEEP_ALIVE_SECONDS,
           agentmail: false,
           maxCostUsd: room,
@@ -615,7 +617,12 @@ export async function runBrowserUseDryRun(
         return await finish('error', 'payment_entered');
       }
       if (output.outcome === 'reached_payment') {
-        if (paymentHandoffEnabled() && input.handoff && deps.database && liveView) {
+        if (
+          paymentHandoffEnabled(input.handoff?.familyId) &&
+          input.handoff &&
+          deps.database &&
+          liveView
+        ) {
           try {
             const begun = await beginPaymentHandoff(deps.database, {
               familyId: input.handoff.familyId,

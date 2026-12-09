@@ -6,7 +6,7 @@ import { providerCredentialsEnabled } from '~/lib/signup/credentials/flag';
 import { CREDENTIAL_RETENTION_MS } from '~/lib/signup/credentials/store';
 import { loginPurposeLine } from '~/lib/signup/login-link/page-copy';
 import { lookupLoginLink } from '~/lib/signup/login-link/store';
-import { paymentHandoffEnabled } from '~/lib/signup/payment-handoff/flag';
+import { paymentHandoffEnabled, paymentHandoffSwitchOn } from '~/lib/signup/payment-handoff/flag';
 import { takeoverLinkEnabled } from '~/lib/signup/takeover/flag';
 import { browserUsePhoneViewport, paymentHandoffPageEnabled } from './handoff-flags';
 import { isPaymentHandoffPurpose, paymentHandoffShell, paymentShareText } from './payment/client';
@@ -33,11 +33,13 @@ const openLoginLink = cache(async (code: string) => {
   if (!process.env.DATABASE_URL) return null;
   const credentials = providerCredentialsEnabled();
   const takeover = takeoverLinkEnabled();
-  const payment = paymentHandoffEnabled();
+  const payment = paymentHandoffSwitchOn();
   if (!credentials && !takeover && !payment) return null;
   const looked = await lookupLoginLink(db(), code, new Date());
   if (!looked.ok) return null;
-  if (isPaymentHandoffPurpose(looked.purpose)) return payment ? looked : null;
+  if (isPaymentHandoffPurpose(looked.purpose)) {
+    return paymentHandoffEnabled(looked.familyId) ? looked : null;
+  }
   const isTakeover = looked.purpose?.kind === 'takeover';
   return (isTakeover ? takeover : credentials) ? looked : null;
 });

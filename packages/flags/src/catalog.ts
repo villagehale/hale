@@ -452,8 +452,14 @@ export const FLAGS = [
   // browser for them. Exact `true`. Env-only: a PostHog sync must never light it.
   exact('takeover-link', 'TAKEOVER_LINK_ENABLED', { envOnly: true }),
   // The parent pays on the provider's page. Exact `true`. Env-only: PostHog must never light it.
-  // Hale paying with a saved card stays BROWSER_USE_SIGNUP_PAYMENT_ENABLED, which this does not arm.
-  exact('payment-handoff', 'PAYMENT_HANDOFF_ENABLED', { envOnly: true }),
+  // PAYMENT_HANDOFF_FAMILIES, when set, narrows it to those family ids and never turns it on.
+  // An empty list is every family. Hale paying with a saved card stays
+  // BROWSER_USE_SIGNUP_PAYMENT_ENABLED, which this does not arm.
+  exact('payment-handoff', 'PAYMENT_HANDOFF_ENABLED', {
+    envOnly: true,
+    allowlistEnv: 'PAYMENT_HANDOFF_FAMILIES',
+    allowlistMode: 'narrow',
+  }),
   // The live view URL gains fit=1 and ui=false. Exact `true`. Env-only.
   exact('browser-use-phone-viewport', 'BROWSER_USE_PHONE_VIEWPORT', { envOnly: true }),
   exact('linq-group-coparent', 'LINQ_GROUP_COPARENT', {

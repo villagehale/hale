@@ -161,6 +161,10 @@ export type BrowserUseEngineDetail =
 export interface BrowserUseSignupInput {
   /** Opaque id that labels the Browser Use profile. Never a name. */
   correlationId: string;
+  /**
+   * The family this run is for. A set PAYMENT_HANDOFF_FAMILIES reads off when this is absent.
+   */
+  familyId?: string;
   registrationUrl: string;
   identity: SignupIdentity;
   /** The consent grant. A detail outside it never reaches the task. */
@@ -1071,11 +1075,14 @@ async function driveSignup(
       task,
       outputSchema: BROWSER_USE_SIGNUP_OUTPUT_SCHEMA,
       ...ACTION_MODEL,
-      browserSettings: withPaymentHandoffBrowser({
-        profileId: profile.profileId,
-        record: false,
-        proxyCountryCode: input.proxyCountryCode ?? null,
-      }),
+      browserSettings: withPaymentHandoffBrowser(
+        {
+          profileId: profile.profileId,
+          record: false,
+          proxyCountryCode: input.proxyCountryCode ?? null,
+        },
+        input.familyId,
+      ),
       keepAlive: CHECKOUT_KEEP_ALIVE_SECONDS,
       agentmail: false,
       maxCostUsd: SIGNUP_RUN_MAX_COST_USD,

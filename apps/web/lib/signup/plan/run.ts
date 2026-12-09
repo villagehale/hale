@@ -1934,6 +1934,7 @@ async function runOnePlan(
   return carry(mayOfferTakeover, (emailCode) =>
     runner.run({
       mode,
+      familyId: plan.familyId,
       correlationId: plan.offerId,
       registrationUrl: allowed.href,
       identity,
