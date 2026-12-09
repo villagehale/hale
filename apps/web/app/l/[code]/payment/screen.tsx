@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { POSTHOG_MASK_INPUT_SELECTOR } from '~/lib/analytics/posthog-provider';
 import { SPENT_LINK_LINE } from '~/lib/signup/login-link/page-copy';
+import { HaleLockup } from '../../lockup';
 import { phoneLiveViewSrc, previewStandInSrc } from '../live-frame';
 import { LiveFrame } from '../phone-live';
 import {
@@ -178,12 +179,7 @@ function HoldRing({
 }
 
 function Brand() {
-  return (
-    <div className={styles.brand}>
-      <img className={styles.logo} src="/connect/hale-logo.jpeg" alt="" width={28} height={28} />
-      <p className={styles.wordmark}>{PAYMENT_COPY.wordmark}</p>
-    </div>
-  );
+  return <HaleLockup />;
 }
 
 function Tracker({ paid, compact = false }: { paid: boolean; compact?: boolean }) {
@@ -464,10 +460,12 @@ function StoppedTicket({
     <div className={styles.ticket}>
       <div className={styles.ticketTop}>
         <Waves />
-        <div className={styles.kickerRow}>
-          <span className={styles.kicker}>{kicker}</span>
-          {provider ? <span className={styles.kicker}>{provider}</span> : null}
-        </div>
+        {kicker || provider ? (
+          <div className={styles.kickerRow}>
+            {kicker ? <span className={styles.kicker}>{kicker}</span> : null}
+            {provider ? <span className={styles.kicker}>{provider}</span> : null}
+          </div>
+        ) : null}
         <div className={styles.headlineRow}>
           <div>
             <h1 className={tight ? `${styles.headline} ${styles.headlineTight}` : styles.headline}>
@@ -687,21 +685,31 @@ export function PaymentMessage({
   heading,
   line,
   smsHref,
+  button = PAYMENT_COPY.textHale,
+  mark,
 }: {
-  heading: string;
+  heading: ReactNode;
   line: string | null;
   smsHref: string | null;
+  button?: string | null;
+  mark?: ReactNode | null;
 }) {
   return (
-    <Plain>
-      <h1 className={styles.headline}>{heading}</h1>
-      {line ? <p className={styles.note}>{line}</p> : null}
-      {smsHref ? (
-        <div className={styles.actions}>
-          <NavyButton href={smsHref}>{PAYMENT_COPY.textHale}</NavyButton>
+    <Shell paid={false}>
+      <StoppedTicket
+        kicker=""
+        provider={null}
+        headline={heading}
+        sub={line}
+        mark={mark === undefined ? <Hourglass /> : mark}
+        cells={[]}
+      />
+      {smsHref && button ? (
+        <div className={`${styles.pad} ${styles.actions}`}>
+          <NavyButton href={smsHref}>{button}</NavyButton>
         </div>
       ) : null}
-    </Plain>
+    </Shell>
   );
 }
 
@@ -828,6 +836,7 @@ export function PaymentHandoff({
   initial,
   preview = false,
   liveSrc = null,
+  startLeft = false,
 }: {
   code: string;
   smsHref: string | null;
@@ -835,13 +844,15 @@ export function PaymentHandoff({
   initial: PaymentHandoffView | null;
   preview?: boolean;
   liveSrc?: string | null;
+  /** Preview only. Paints the left-the-page ticket without a tap. */
+  startLeft?: boolean;
 }) {
   const [view, setView] = useState<PaymentHandoffView | null>(initial);
   const [src, setSrc] = useState<string | null>(liveSrc);
   const [gone, setGone] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [left, setLeft] = useState(false);
+  const [left, setLeft] = useState(startLeft);
   const [reload, setReload] = useState(0);
   const [liveAttempt, setLiveAttempt] = useState(0);
   const seen = useRef(initial !== null);
@@ -961,11 +972,22 @@ export function PaymentHandoff({
   }
   if (left) {
     return (
-      <PaymentMessage
-        heading={PAYMENT_COPY.leftHeading}
-        line={PAYMENT_COPY.leftLine}
-        smsHref={smsHref}
-      />
+      <Shell paid={false}>
+        <StoppedTicket
+          kicker=""
+          provider={view?.provider ?? null}
+          headline={PAYMENT_COPY.leftHeading}
+          tight
+          sub={PAYMENT_COPY.leftLine}
+          mark={<Hourglass />}
+          cells={view ? classWhen(view) : []}
+        />
+        {smsHref ? (
+          <div className={`${styles.pad} ${styles.actions}`}>
+            <NavyButton href={smsHref}>{PAYMENT_COPY.textHale}</NavyButton>
+          </div>
+        ) : null}
+      </Shell>
     );
   }
   if (!view) {

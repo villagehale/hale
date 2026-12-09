@@ -3,7 +3,9 @@
 import { type CSSProperties, useState } from 'react';
 import { POSTHOG_MASK_INPUT_SELECTOR } from '~/lib/analytics/posthog-provider';
 import { TAKEOVER_PAGE_COPY } from '~/lib/signup/login-link/page-copy';
+import { HaleLockup } from '../lockup';
 import { PAYMENT_COPY, TAKEOVER_PHONE_HELP } from './payment/copy';
+import { PaymentMessage } from './payment/screen';
 import { LiveFrame, PhoneLiveStage } from './phone-live';
 import { GoneScreen } from './vault';
 
@@ -78,29 +80,27 @@ async function finish(code: string): Promise<TakeoverAnswer> {
 }
 
 const page: CSSProperties = {
-  minHeight: '100vh',
+  minHeight: '100dvh',
   margin: 0,
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'center',
   gap: 16,
-  background: '#111',
-  color: '#f4f1ea',
-  fontFamily: 'Inter, system-ui, sans-serif',
+  background: '#fdfcfa',
+  color: '#17294a',
+  fontFamily: 'var(--font-body), system-ui, sans-serif',
   textAlign: 'center',
   padding: 24,
 };
 
-const heading: CSSProperties = { margin: 0, fontWeight: 500, color: 'inherit' };
-
-const logo: CSSProperties = { width: 56, height: 56, borderRadius: 14, objectFit: 'cover' };
+const heading: CSSProperties = { margin: 0, fontWeight: 600, color: 'inherit' };
 
 const button: CSSProperties = {
   border: 0,
-  borderRadius: 999,
-  padding: '12px 20px',
-  background: '#e8f5e9',
-  color: '#111',
+  borderRadius: 12,
+  padding: '14px 18px',
+  background: '#17294a',
+  color: '#fff',
   fontWeight: 600,
   textDecoration: 'none',
   cursor: 'pointer',
@@ -109,23 +109,11 @@ const button: CSSProperties = {
 const secondaryButton: CSSProperties = {
   ...button,
   background: 'transparent',
-  color: 'inherit',
-  border: '1px solid #444',
+  color: '#17294a',
+  border: '1px solid #17294a',
 };
 
-const errorText: CSSProperties = { margin: 0, color: '#ffab91', fontSize: 13 };
-
-const check: CSSProperties = {
-  width: 56,
-  height: 56,
-  borderRadius: 999,
-  background: '#2e7d32',
-  color: '#fff',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  fontSize: 28,
-};
+const errorText: CSSProperties = { margin: 0, color: '#8b3a3a', fontSize: 13 };
 
 export function TakeoverScreen({
   code,
@@ -192,7 +180,7 @@ export function TakeoverScreen({
 
   return (
     <main className={POSTHOG_MASK_INPUT_SELECTOR} style={page}>
-      <img src="/connect/hale-logo.jpeg" alt="" style={logo} />
+      <HaleLockup />
       <h1 style={{ ...heading, fontSize: 26, maxWidth: 520 }}>{title ?? host}</h1>
       {description ? <p style={{ opacity: 0.7, margin: 0, maxWidth: 520 }}>{description}</p> : null}
       {liveUrl ? (
@@ -250,18 +238,12 @@ export function TakeoverFrame({
 
 export function TakeoverDoneScreen({ smsHref }: { smsHref: string | null }) {
   return (
-    <main style={{ ...page, justifyContent: 'center' }}>
-      <img src="/connect/hale-logo.jpeg" alt="" style={logo} />
-      <span style={check} aria-hidden>
-        ✓
-      </span>
-      <h1 style={{ ...heading, fontSize: 32 }}>{TAKEOVER_PAGE_COPY.doneHeading}</h1>
-      <p style={{ margin: 0, opacity: 0.8 }}>{TAKEOVER_PAGE_COPY.doneLine}</p>
-      {smsHref ? (
-        <a href={smsHref} style={button}>
-          {TAKEOVER_PAGE_COPY.backToHale}
-        </a>
-      ) : null}
-    </main>
+    <PaymentMessage
+      heading={TAKEOVER_PAGE_COPY.doneHeading}
+      line={TAKEOVER_PAGE_COPY.doneLine}
+      smsHref={smsHref}
+      button={TAKEOVER_PAGE_COPY.backToHale}
+      mark={<span aria-hidden="true">✓</span>}
+    />
   );
 }

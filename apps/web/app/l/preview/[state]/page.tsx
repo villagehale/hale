@@ -4,7 +4,8 @@ import { paymentPreviewAllowed } from '../../[code]/handoff-flags';
 import { previewStandInSrc } from '../../[code]/live-frame';
 import { paymentPreviewFixture, paymentShareText } from '../../[code]/payment/client';
 import { PaymentHandoff } from '../../[code]/payment/screen';
-import { TakeoverScreen } from '../../[code]/takeover';
+import { TakeoverDoneScreen, TakeoverScreen } from '../../[code]/takeover';
+import { GoneScreen } from '../../[code]/vault';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,6 +51,36 @@ export default async function PaymentPreviewPage({
         phoneViewport
         initialLiveUrl={previewStandInSrc()}
         allowPreviewSrc
+      />
+    );
+  }
+  if (state === 'opening') {
+    return (
+      <TakeoverScreen
+        code="preview"
+        host="haltonhills.perfectmind.com"
+        title="Sign in to Halton Hills"
+        description="Preschool swim"
+        smsHref="sms:+14165550100"
+        phoneViewport
+      />
+    );
+  }
+  if (state === 'done') {
+    return <TakeoverDoneScreen smsHref="sms:+14165550100" />;
+  }
+  if (state === 'gone') return <GoneScreen />;
+  if (state === 'left') {
+    const paying = paymentPreviewFixture('paying');
+    if (!paying) notFound();
+    return (
+      <PaymentHandoff
+        code="preview"
+        smsHref="sms:+14165550100"
+        fallbackHost={paying.providerHost}
+        initial={paying}
+        preview
+        startLeft
       />
     );
   }

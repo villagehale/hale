@@ -126,6 +126,46 @@ describe('the payment page', () => {
     expect(full).toContain('Swim Kids 3 · Sunday');
   });
 
+  it('draws the site wordmark, not a typed Hale', () => {
+    const page = html('ready');
+    expect(page).toContain('viewBox="0 0 905.840370 590.701960"');
+    expect(page).toContain('/connect/hale-logo.jpeg');
+    expect(page).not.toContain('class="wordmark"');
+    const pathOf = (file: URL) => {
+      const match = readFileSync(file, 'utf8').match(/d="([^"]+)"/);
+      if (!match) throw new Error(file.pathname);
+      return match[1];
+    };
+    expect(pathOf(new URL('../../wordmark.tsx', import.meta.url))).toBe(
+      pathOf(new URL('../../../../../site/components/wordmark.tsx', import.meta.url)),
+    );
+  });
+
+  it('leaving the payment page uses the stopped ticket', () => {
+    const view = paymentPreviewFixture('paying');
+    if (!view) throw new Error('paying');
+    const page = renderToStaticMarkup(
+      createElement(PaymentHandoff, {
+        code: 'preview',
+        smsHref: SMS,
+        fallbackHost: view.providerHost,
+        initial: view,
+        preview: true,
+        startLeft: true,
+      }),
+    );
+    expect(page).toContain(PAYMENT_COPY.leftHeading);
+    expect(page).toContain(PAYMENT_COPY.leftLine);
+    expect(page).toContain('Text Hale');
+    expect(page).toContain(SMS);
+    expect(page).toContain('Found');
+    expect(page).toContain('Pay');
+    expect(page).toContain('Calendar');
+    expect(page).toContain('viewBox="0 0 905.840370 590.701960"');
+    expect(page).toContain('City of Toronto');
+    expect(page).not.toMatch(/<input|<form/i);
+  });
+
   it('failed follows the stopped ticket and does not claim a charge', () => {
     const page = html('failed');
     expect(page).toContain('Payment didn&#x27;t finish.');

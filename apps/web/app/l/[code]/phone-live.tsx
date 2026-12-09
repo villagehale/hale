@@ -3,6 +3,7 @@
 import { type CSSProperties, useEffect, useId, useRef, useState } from 'react';
 import { POSTHOG_MASK_INPUT_SELECTOR } from '~/lib/analytics/posthog-provider';
 import { TAKEOVER_PAGE_COPY } from '~/lib/signup/login-link/page-copy';
+import { HaleLockup } from '../lockup';
 import { PHONE_FRAME_ALLOW, liveFrameSrc } from './live-frame';
 import styles from './phone-live.module.css';
 
@@ -107,6 +108,7 @@ export function PhoneLiveStage({
         <button type="button" className={styles.barButton} onClick={() => setSheet('help')}>
           {helpLabel}
         </button>
+        <HaleLockup />
         <button type="button" className={styles.barButton} onClick={exit} disabled={exiting}>
           {exitLabel}
         </button>

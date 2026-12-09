@@ -43,6 +43,31 @@ describe('/l/preview/:state', () => {
     );
     expect(takeover).toContain('fit=1');
     expect(takeover).toContain('I&#x27;m done');
+    expect(takeover).toContain('viewBox="0 0 905.840370 590.701960"');
+
+    const left = renderToStaticMarkup(
+      await PaymentPreviewPage({ params: Promise.resolve({ state: 'left' }) }),
+    );
+    expect(left).toContain('You left the payment page');
+    expect(left).toContain('Text Hale if you still want this spot.');
+    expect(left).toContain('Text Hale');
+
+    const opening = renderToStaticMarkup(
+      await PaymentPreviewPage({ params: Promise.resolve({ state: 'opening' }) }),
+    );
+    expect(opening).toContain('Open haltonhills.perfectmind.com');
+    expect(opening).toContain('viewBox="0 0 905.840370 590.701960"');
+
+    const done = renderToStaticMarkup(
+      await PaymentPreviewPage({ params: Promise.resolve({ state: 'done' }) }),
+    );
+    expect(done).toContain('thanks');
+    expect(done).toContain('Hale is picking it back up.');
+
+    const gone = renderToStaticMarkup(
+      await PaymentPreviewPage({ params: Promise.resolve({ state: 'gone' }) }),
+    );
+    expect(gone).toContain('This link has expired. Text Hale for a fresh one.');
 
     await expect(
       PaymentPreviewPage({ params: Promise.resolve({ state: 'nope' }) }),
