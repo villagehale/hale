@@ -13,8 +13,9 @@
  *   bubbles, lists both in `connectorsOffered`, carries Google's unverified-app screen
  *   as a heads-up from `facts.googleLink`, and passes the production judge with the
  *   link following it.
- *   A yes is `connectGoogle` true with `parentQuestion` false. A question is not a yes:
- *   the reply is one short bubble that answers it.
+ *   A yes is `connectGoogle` true with `parentQuestion` false. A question is not a yes.
+ *   A question about what connecting does is answered in plain words from the access
+ *   facts, then the offer. Any other question is one short bubble that answers it.
  * - `connected` with connector `google`: the wow line names one real synced item.
  * - `handOff` turns: a text that leaves the walk (a disconnect or a new-link ask in words
  *   no pattern knows) carries the model's read, and an answer that only sounds like one

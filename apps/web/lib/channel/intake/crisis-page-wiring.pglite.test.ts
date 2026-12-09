@@ -2,7 +2,11 @@ import { join } from 'node:path';
 import { schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type SaidLineWriter, createSaidLineWriter } from '~/lib/channel/voice/said-line';
+import {
+  type SaidLineWriter,
+  createSaidLineWriter,
+  crisisReplyViolation,
+} from '~/lib/channel/voice/said-line';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { loadTrailForFamily } from '~/lib/dashboard/trail-query';
@@ -146,8 +150,12 @@ describe('a crisis with no reply pages #ops through the default pager', () => {
     await handleInboundSms(db.database, inbound, turn);
 
     expect(recorded.misses).toEqual([]);
-    // Positive control: the crisis reply went out, and nothing paged.
-    expect(transport.bodies()).toHaveLength(1);
+    // The reply goes out as short bubbles. Together they are the crisis line.
+    const bodies = transport.bodies();
+    expect(bodies.length).toBeGreaterThan(0);
+    for (const body of bodies) expect(body.length).toBeLessThanOrEqual(80);
+    expect(crisisReplyViolation('mental', bodies.join('\n\n'), 'fr')).toBeNull();
+    expect(bodies.join('\n')).toContain('988');
     expect(posted).toEqual([]);
     expect(await crisisReplyState(db.database, inbound.providerId, NOW)).toBe('answered');
   }, 30_000);

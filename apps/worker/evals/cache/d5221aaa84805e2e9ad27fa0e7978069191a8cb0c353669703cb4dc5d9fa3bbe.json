@@ -1,0 +1,20 @@
+{
+  "value": {
+    "reply": "No problem, we can do that later.\n\nWant me to start with the reminders for Maya's swim and story time? Which would you like reminders for?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "googleLater": true,
+    "connectGoogle": false,
+    "stopAsking": false
+  },
+  "latencyMs": 1513,
+  "usage": {
+    "input_tokens": 902,
+    "output_tokens": 276,
+    "cache_read_input_tokens": 6241,
+    "cache_creation_input_tokens": 0
+  }
+}

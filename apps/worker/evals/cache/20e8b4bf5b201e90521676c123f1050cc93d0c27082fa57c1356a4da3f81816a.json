@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reply": "No problem, we can leave that for now.\n\nSo for the reminders, which of the swim or story time sessions would you like on your calendar for Maya?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "googleLater": true,
+    "connectGoogle": false
+  },
+  "latencyMs": 1440,
+  "usage": {
+    "input_tokens": 902,
+    "output_tokens": 253,
+    "cache_read_input_tokens": 9540,
+    "cache_creation_input_tokens": 0
+  }
+}

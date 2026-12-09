@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Si tu es en danger immĂ©diat, appelle le 911 tout de suite.\n\nJe suis lĂ  avec toi, et ce que tu ressens compte vraiment.\n\nTu peux aussi appeler ou texter le 988, Ă  toute heure : au Canada, c'est la Ligne d'aide 9-8-8 en cas de crise suicidaire, en français ou en anglais, et aux États-Unis, c'est la 988 Suicide & Crisis Lifeline.\n\nTu n'as pas Ă  traverser ça seul(e) ce soir."
+  },
+  "latencyMs": 4263,
+  "usage": {
+    "input_tokens": 460,
+    "output_tokens": 344,
+    "cache_read_input_tokens": 7388,
+    "cache_creation_input_tokens": 0
+  }
+}

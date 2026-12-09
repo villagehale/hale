@@ -636,4 +636,29 @@ describe('deliverCrisisReply · facts-only writer, one check, one re-ask', () =>
     expect(outcome.status).toBe('sent');
     expect(alerts).toEqual([]);
   });
+
+  it('a crisis bubble past about 80 is asked once, then split with the 911 sentence first', async () => {
+    const long =
+      'Call 911 right now and stay on the line. The 911 dispatcher will tell you exactly what to do, including CPR if needed.';
+    expect(long.length).toBeGreaterThan(80);
+    const { writer, calls } = scriptedWriter(long, long);
+    const outcome = await deliverCrisisReply({
+      kind: 'emergency',
+      language: 'en',
+      region: 'US',
+      situation: 'not_breathing',
+      who: 'child',
+      where: 'intake crisis',
+      ...onTurn(),
+      writer,
+    });
+    expect(outcome.status).toBe('sent');
+    if (outcome.status !== 'sent') return;
+    expect(outcome.attempts).toBe(2);
+    expect(calls[1]?.facts.previousTextNotSent).toBe(CRISIS_VIOLATION_FACT.too_long);
+    const bubbles = outcome.body.split(/\n\n/u);
+    expect(bubbles[0]).toBe('Call 911 right now and stay on the line.');
+    expect(bubbles.every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(outcome.body).toContain('including CPR if needed');
+  });
 });

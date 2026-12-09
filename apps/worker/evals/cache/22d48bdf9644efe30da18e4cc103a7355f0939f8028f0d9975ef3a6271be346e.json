@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reply": "No problem, maybe later is fine.\n\nWant me to show you what's coming up for Maya on the schedule?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "googleLater": true,
+    "connectGoogle": false
+  },
+  "latencyMs": 1296,
+  "usage": {
+    "input_tokens": 902,
+    "output_tokens": 243,
+    "cache_read_input_tokens": 9566,
+    "cache_creation_input_tokens": 0
+  }
+}

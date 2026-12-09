@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "如果现在有生命危险,请立刻拨打911。\n\n我在这儿陪着你,你不是一个人。\n\n心里太难受、想伤害自己时,可以随时打电话或发短信到988,那是988自杀与危机生命线。"
+  },
+  "latencyMs": 1656,
+  "usage": {
+    "input_tokens": 186,
+    "output_tokens": 93,
+    "cache_read_input_tokens": 3694,
+    "cache_creation_input_tokens": 0
+  }
+}

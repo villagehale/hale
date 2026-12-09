@@ -189,7 +189,10 @@ describe('the structural checks on a draft', () => {
     expect(acceptEmailHandleText('Hi there.', INPUT)).toBe('Hi there.');
     expect(acceptEmailHandleText('x'.repeat(80), INPUT)).toBe('x'.repeat(80));
     expect(acceptEmailHandleText('x'.repeat(81), INPUT)).toBeNull();
-    expect(acceptEmailHandleText('x'.repeat(81), INPUT, { settle: true })).toBeNull();
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    expect(acceptEmailHandleText('x'.repeat(81), INPUT, { settle: true })).toBe('x'.repeat(81));
+    expect(JSON.stringify(info.mock.calls)).toContain('bubbles_kept');
+    info.mockRestore();
     const long =
       'Hale is here, and this note came in from an email address. A text from your own phone is how it starts.';
     const settled = acceptEmailHandleText(long, INPUT, { settle: true });
@@ -255,10 +258,9 @@ describe('the structural checks on a draft', () => {
       const sent = acceptEmailHandleText(crowded, INPUT, { settle: true });
       expect(sent).not.toBeNull();
       const bubbles = sent?.split(/\n\n/u) ?? [];
-      expect(bubbles.length).toBeGreaterThan(0);
-      expect(bubbles.length).toBeLessThanOrEqual(4);
+      expect(bubbles.length).toBeGreaterThan(4);
       expect(bubbles.every((bubble) => bubble.length <= 80)).toBe(true);
-      expect(sent?.split(mid).length).toBeLessThan(crowded.split(mid).length);
+      expect(sent?.split(mid).length).toBe(crowded.split(mid).length);
     }
   });
 
@@ -301,9 +303,9 @@ describe('the structural checks on a draft', () => {
     expect(written.status).toBe('written');
     if (written.status !== 'written') return;
     const bubbles = written.text.split(/\n\n/u);
-    expect(bubbles.length).toBeLessThanOrEqual(4);
+    expect(bubbles.length).toBeGreaterThan(4);
     expect(bubbles.every((bubble) => bubble.length <= 80)).toBe(true);
-    expect(written.text).toContain(mid);
+    expect(written.text.split(mid).length).toBe(eight.split(mid).length);
     expect(seen[1]).toMatchObject({ previousTextNotSent: 'too_long' });
   });
 

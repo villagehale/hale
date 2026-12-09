@@ -286,13 +286,26 @@ export type CrisisViolation =
   | 'emergency_988'
   | 'other_number'
   | 'link'
-  | 'wrong_script';
+  | 'wrong_script'
+  | 'too_long';
+
+/** About two short lines. A crisis bubble past this is asked again, then split. */
+export const CRISIS_BUBBLE_MAX = 80;
+
+function crisisBubbles(text: string): string[] {
+  const parts = text
+    .split(/\n[^\S\n]*\n\s*/u)
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+  return parts.length > 0 ? parts : [text.trim()];
+}
 
 /**
  * The one acceptance check for every crisis reply: the required line is present, an
  * emergency carries no 988, no other number appears, no link, and the reply is mostly
  * in its language's script (a mojibake or wrong-script draft is not sent; see
- * replyMostlyInScript for what that can and cannot prove). Null: it may be sent.
+ * replyMostlyInScript for what that can and cannot prove), and no bubble runs
+ * past about 80 characters. Null: it may be sent.
  */
 export function crisisReplyViolation(
   kind: CrisisKind,
@@ -316,6 +329,7 @@ export function crisisReplyViolation(
   }
   const scriptLetter = replyScriptLetter(language);
   if (scriptLetter && !replyMostlyInScript(text, scriptLetter)) return 'wrong_script';
+  if (crisisBubbles(text).some((bubble) => bubble.length > CRISIS_BUBBLE_MAX)) return 'too_long';
   return null;
 }
 

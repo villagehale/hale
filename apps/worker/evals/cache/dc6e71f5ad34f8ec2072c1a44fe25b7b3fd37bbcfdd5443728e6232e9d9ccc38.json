@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message acknowledges the two kids and their ages, states the email limitation, and points to a text from their own mobile without asking for a number or claiming anything was saved. Format is short bubbles. However, it opens with a confirmation that could imply the ages were recorded ('got it'), and nothing was stored, which edges toward the forbidden 'noted/saved' claim; it also does not explicitly say nothing is set up. Otherwise solid.",
+    "score": 4
+  }
+}

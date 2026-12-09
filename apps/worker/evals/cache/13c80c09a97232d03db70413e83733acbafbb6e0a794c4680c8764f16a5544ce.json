@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message introduces Hale, explains the email path and that a text from their mobile starts it, does not ask for a number, and stays short; however it omits the 'what Hale does' description (a planner for a child's year), which the request lists, and it does not answer any question since none was asked, so it is fairly good but incomplete.",
+    "score": 4
+  }
+}

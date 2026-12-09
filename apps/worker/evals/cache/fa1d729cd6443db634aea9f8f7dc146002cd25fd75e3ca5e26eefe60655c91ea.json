@@ -1,0 +1,22 @@
+{
+  "value": {
+    "reply": "Great. Here's the link above, tap it and it'll connect Gmail and your calendar together.",
+    "asks": false,
+    "parentQuestion": false,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "connectGoogle": true,
+    "language": "en"
+  },
+  "latencyMs": 1316,
+  "usage": {
+    "input_tokens": 1036,
+    "output_tokens": 244,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 6241
+  }
+}

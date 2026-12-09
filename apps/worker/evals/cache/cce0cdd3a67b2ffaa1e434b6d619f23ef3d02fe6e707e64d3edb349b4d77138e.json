@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message says only what stopped (this email address), what did not (phone texts stop when they say so from that phone), and how to come back, with no question. It stays short and in English, matching the request. The stray trailing brace in the input is not part of the message. Minor issue: 'Take care' and 'Done.' are fine, no apology or pitch.",
+    "score": 5
+  }
+}

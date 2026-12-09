@@ -1,0 +1,22 @@
+{
+  "value": {
+    "reply": "Nice to meet you, Sam.\n\nWant me to keep an eye on Gmail and the calendar for Maya's stuff? It's one link for both, and Google will show an unverified-app screen, so tap Advanced, then continue.",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "parentName": "Sam",
+    "nameConfirmed": true
+  },
+  "latencyMs": 1702,
+  "usage": {
+    "input_tokens": 686,
+    "output_tokens": 293,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 9566
+  }
+}

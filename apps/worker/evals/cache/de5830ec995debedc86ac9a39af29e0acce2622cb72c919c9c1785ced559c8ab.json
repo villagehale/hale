@@ -1,0 +1,20 @@
+{
+  "value": {
+    "reply": "No problem, we can do that later.\n\nWant me to pick the reminders for Maya's swim or story time next?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "googleLater": true,
+    "connectGoogle": false,
+    "stopAsking": false
+  },
+  "latencyMs": 1526,
+  "usage": {
+    "input_tokens": 902,
+    "output_tokens": 267,
+    "cache_read_input_tokens": 6215,
+    "cache_creation_input_tokens": 0
+  }
+}

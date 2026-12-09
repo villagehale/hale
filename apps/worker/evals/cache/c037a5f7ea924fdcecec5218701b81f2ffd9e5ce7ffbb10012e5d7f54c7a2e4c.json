@@ -1,0 +1,26 @@
+{
+  "value": {
+    "reply": "Maya fait de la natation le samedi, c'est super.\n\nEst-ce que tu veux que je te dise comment je peux t'aider à garder un œil sur ses activités, ou on passe au prénom à utiliser?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "activities": [
+      {
+        "child": "Maya",
+        "activity": "natation",
+        "when": "samedi",
+        "health": false
+      }
+    ],
+    "language": "fr"
+  },
+  "latencyMs": 1613,
+  "usage": {
+    "input_tokens": 616,
+    "output_tokens": 303,
+    "cache_read_input_tokens": 9566,
+    "cache_creation_input_tokens": 0
+  }
+}

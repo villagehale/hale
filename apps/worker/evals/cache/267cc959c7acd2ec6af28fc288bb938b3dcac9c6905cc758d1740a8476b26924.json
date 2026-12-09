@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message correctly states the code can't be sent from this email and that a text from their own mobile is how it starts. It does not ask them to type a number, does not claim Hale will message the number, and stays in short bubbles. It leads with not having an answer and drops the explicit reason nothing is set up, though it gives a closeish explanation. Minor deductions for leading with the negative and not fully explaining the email situation in the second bubble.",
+    "score": 3
+  }
+}

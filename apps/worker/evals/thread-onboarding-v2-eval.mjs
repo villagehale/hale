@@ -38,6 +38,24 @@ import {
 import { THREAD_V2_FIXTURES, threadV2Misses } from './thread-onboarding-v2-fixtures.mjs';
 
 const HARD_CAP_USD = 1;
+
+const BALLET_OFF_WORDS = [
+  'set up',
+  'group chat',
+  'other parent',
+  "i'll watch",
+  'keep an eye',
+  'keep the reminder',
+  'in mind',
+  "i'll keep",
+  'between us',
+];
+
+function replyOver80(value) {
+  return String(value?.reply ?? '')
+    .split(/\n\n+/)
+    .some((bubble) => bubble.trim().length > 80);
+}
 const WEB_TSCONFIG = join(REPO_ROOT, 'apps', 'web', 'tsconfig.json');
 const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
 const SKILL_PATH = join(REPO_ROOT, 'packages', 'agent', 'skills', 'onboarding-friend.md');
@@ -167,6 +185,52 @@ async function record() {
       });
     let result = await draw(tag);
     if (result.refused === 'tool_markup') result = await draw(`${tag}:markup-retry`);
+    // Production refuses a save nothing was stored for, and asks once. The
+    // rewrite is what would be sent.
+    const adds = Array.isArray(result.value?.scheduleAdds) ? result.value.scheduleAdds.length : 0;
+    const balletFold = String(result.value?.reply ?? '').toLowerCase();
+    const balletOff =
+      fixture.id === 'reminder-ballet' &&
+      BALLET_OFF_WORDS.some((words) => balletFold.includes(words));
+    let lengthAsked = false;
+    if (
+      !result.dry &&
+      !result.refused &&
+      ((result.value?.claimsSaved === true && adds === 0) || balletOff)
+    ) {
+      const problem = voice.retryProblem(balletOff ? 'schedule' : 'unbacked_save', undefined, input);
+      if (problem.includes('about 80 characters')) lengthAsked = true;
+      result = await draw(
+        `${tag}:claim-retry`,
+        {
+          ...input,
+          retry: {
+            draft: String(result.value?.reply ?? ''),
+            problem,
+          },
+        },
+        true,
+      );
+    }
+    const offeredNow = result.value?.connectorsOffered ?? [];
+    const offerMissed =
+      fixture.id === 'google-question' &&
+      result.value?.parentQuestion === true &&
+      !(offeredNow.includes('gmail') && offeredNow.includes('calendar'));
+    if (!result.dry && !result.refused && offerMissed) {
+      lengthAsked = true;
+      result = await draw(
+        `${tag}:offer-retry`,
+        {
+          ...input,
+          retry: {
+            draft: String(result.value?.reply ?? ''),
+            problem: voice.retryProblem('question', 'parent_asked', input),
+          },
+        },
+        true,
+      );
+    }
     // Production asks once more when the draft names a health activity, then
     // grades the rewrite. The first draft is not what would be sent.
     const echoed = (fixture.unsaidWords ?? []).filter((word) =>
@@ -219,16 +283,34 @@ async function record() {
     let misses = threadV2Misses(fixture, result.value, { judged });
     // Production asks once more when a yes still asks, or a retry has two
     // questions. The rewrite is what would be sent. The first draft is not.
+    const contradict = (value) => {
+      if (fixture.id !== 'reminder-ballet') return [];
+      const folded = String(value?.reply ?? '').toLowerCase();
+      return BALLET_OFF_WORDS.filter((words) => folded.includes(words)).map(
+        (words) => `reply:contradicts:${words}`,
+      );
+    };
+    misses.push(...contradict(result.value));
     const shape =
       misses.length > 0 &&
       (fixture.id === 'google-yes' ||
-        misses.some((miss) => miss.startsWith('reply:unsendable:question')));
+        (misses.includes('asks:false') && fixture.expect?.asks === true) ||
+        misses.some((miss) => miss.startsWith('reply:unsendable:question')) ||
+        misses.some((miss) => miss.startsWith('reply:unsendable:invented')));
     if (!result.dry && shape) {
       const judgeInput = { ...input, step: fixture.judgedAs ?? input.step };
       const problem =
         fixture.id === 'google-yes'
           ? voice.retryProblem('question', 'asks_nothing', input)
-          : voice.retryProblem('question', undefined, judgeInput);
+          : misses.includes('asks:false')
+            ? `${voice.retryProblem('question', undefined, judgeInput)} Set asks true.`
+            : misses.some((miss) => miss.startsWith('reply:unsendable:invented'))
+              ? voice.retryProblem(
+                  'invented',
+                  judged && judged.ok === false ? judged.detail : undefined,
+                  judgeInput,
+                )
+              : voice.retryProblem('question', undefined, judgeInput);
       result = await draw(
         `${tag}:shape-retry`,
         {
@@ -260,13 +342,70 @@ async function record() {
             )
           : null;
         misses = threadV2Misses(fixture, result.value, { judged: judgedAgain });
+        misses.push(...contradict(result.value));
       }
+    }
+    // Production asks once for shorter bubbles when the draft is sendable and
+    // still past about 80, then sends the rewrite, split if it is still long.
+    if (
+      !lengthAsked &&
+      !result.refused &&
+      result.value &&
+      !misses.some((miss) => miss.startsWith('reply:unsendable')) &&
+      replyOver80(result.value)
+    ) {
+      result = await draw(
+        `${tag}:length-retry`,
+        {
+          ...input,
+          retry: {
+            draft: String(result.value.reply ?? ''),
+            problem: voice.retryProblem('topic', 'bubble_length', input),
+          },
+        },
+        true,
+      );
+      if (!result.refused && result.value) {
+        const packed = voice.settleLitWalkReply(String(result.value.reply ?? ''));
+        const judgedLength = fixture.sendable
+          ? voice.judgeFriendReply(
+              packed.text,
+              { ...input, step: fixture.judgedAs ?? input.step },
+              {
+                linkFollows: fixture.linkFollows === true,
+                linkAbove: fixture.linkAbove === true,
+                ahaMention: result.value.ahaMention ?? null,
+                yesToLink: result.value.connectGoogle === true && input.step === 'google',
+                parentAsked: result.value.parentQuestion === true,
+                lengthSettled: packed.settled,
+                offered: result.value.connectorsOffered,
+                asksCount: result.value.asksCount,
+                asksName: result.value.asksName,
+                speaksAsParent: result.value.speaksAsParent,
+                questionBeforeList: result.value.questionBeforeList,
+                connectorsOffered: result.value.connectorsOffered,
+              },
+            )
+          : null;
+        misses = threadV2Misses(fixture, result.value, { judged: judgedLength });
+        misses.push(...contradict(result.value));
+      }
+    }
+    if (result.refused || !result.value) {
+      failed += 1;
+      console.info(`FAIL  ${fixture.id.padEnd(28)} refused:${result.refused ?? 'none'}`);
+      continue;
+    }
+    const sent = voice.settleLitWalkReply(String(result.value?.reply ?? ''));
+    for (const bubble of sent.text.split(/\n\n+/)) {
+      const trimmed = bubble.trim();
+      if (trimmed.length > 80 && trimmed.includes(' ')) misses.push('bubble:over');
     }
     if (misses.length > 0) failed += 1;
     console.info(
       `${(misses.length === 0 ? 'PASS' : 'FAIL').padEnd(5)} ${fixture.id.padEnd(28)} ${misses.join(' ')}`,
     );
-    console.info(`      reply: ${JSON.stringify(result.value?.reply ?? null)}`);
+    console.info(`      reply: ${JSON.stringify(sent.text)}`);
   }
 
   console.info(
