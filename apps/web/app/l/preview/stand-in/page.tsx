@@ -1,12 +1,15 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { paymentPreviewAllowed } from '../../[code]/handoff-flags';
+import { paymentPreviewFixture } from '../../[code]/payment/client';
 import styles from './stand-in.module.css';
 
 export const dynamic = 'force-dynamic';
 
+const STAND_IN = paymentPreviewFixture('ready');
+
 export const metadata: Metadata = {
-  title: { absolute: 'Halton Hills Recreation' },
+  title: { absolute: STAND_IN?.provider ?? 'Hale' },
   robots: { index: false, follow: false },
 };
 
@@ -18,11 +21,11 @@ export default function PaymentStandInPage() {
   if (!paymentPreviewAllowed()) notFound();
   return (
     <main className={styles.page}>
-      <p className={styles.banner}>Halton Hills Recreation</p>
+      <p className={styles.banner}>{STAND_IN?.provider}</p>
       <div className={styles.body}>
         <h1>Preschool swim</h1>
-        <p className={styles.line}>{'{kid}'}</p>
-        <p className={styles.amount}>$98</p>
+        <p className={styles.line}>{STAND_IN?.child}</p>
+        <p className={styles.amount}>{STAND_IN?.price}</p>
         <p className={styles.slot}>
           The town&apos;s payment form opens here. Card, postal code, and Apple Pay stay on this
           page.

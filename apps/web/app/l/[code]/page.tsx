@@ -9,7 +9,7 @@ import { lookupLoginLink } from '~/lib/signup/login-link/store';
 import { paymentHandoffEnabled } from '~/lib/signup/payment-handoff/flag';
 import { takeoverLinkEnabled } from '~/lib/signup/takeover/flag';
 import { browserUsePhoneViewport, paymentHandoffPageEnabled } from './handoff-flags';
-import { isPaymentHandoffPurpose } from './payment/client';
+import { isPaymentHandoffPurpose, paymentHandoffShell, paymentShareText } from './payment/client';
 import { PaymentHandoff } from './payment/screen';
 import { TakeoverScreen } from './takeover';
 import { GoneScreen, ProviderLoginVault } from './vault';
@@ -51,23 +51,29 @@ const openLoginLink = cache(async (code: string) => {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { code } = await params;
   const looked = await openLoginLink(code);
-  // A payment preview stays the host. The card can name the child, and that
-  // text is the first HTML a link preview fetches (hard rule #1).
+  // The document title stays the host. A real code's first HTML has no class
+  // facts yet, so the share card is the host too, never the portal sentence
+  // and never a child's name (hard rule #1). Preview states fill the line
+  // from the fixture.
   if (looked && isPaymentHandoffPurpose(looked.purpose)) {
     const title = looked.providerHost;
+    const description = paymentShareText(paymentHandoffShell('ready', looked.providerHost));
     return {
       title: { absolute: title },
+      description,
       robots: NO_INDEX,
       referrer: 'no-referrer',
       openGraph: {
-        title,
+        title: description,
+        description,
         siteName: 'Hale',
         type: 'website',
         images: [{ url: `/l/${encodeURIComponent(code)}/card`, width: 1200, height: 630 }],
       },
       twitter: {
         card: 'summary_large_image',
-        title,
+        title: description,
+        description,
         images: [`/l/${encodeURIComponent(code)}/card`],
       },
     };

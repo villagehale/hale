@@ -7,6 +7,8 @@ import {
   parsePaymentHandoff,
   paySiteName,
   paymentPreviewFixture,
+  paymentShareLine,
+  paymentShareText,
 } from './client';
 
 const LIVE = 'https://live.browser-use.com/s/fixture-live-view-token';
@@ -134,6 +136,67 @@ describe('phone live view', () => {
     );
     expect(isPreviewStandInSrc('https://evil.example/l/preview/stand-in')).toBe(false);
     expect(isPreviewStandInSrc('//evil.example/l/preview/stand-in')).toBe(false);
+  });
+});
+
+describe('paymentShareLine', () => {
+  const PORTAL = 'Sign in to Hale to see your family';
+
+  it('joins the facts each state has and leaves a missing one out', () => {
+    const line = (state: string) => {
+      const view = paymentPreviewFixture(state);
+      if (!view) throw new Error(state);
+      return paymentShareLine(view);
+    };
+    expect(line('ready')).toBe('Swim Kids 3 · Sat 9:30 AM · $18.15 · Held until 9:14 AM');
+    expect(line('paying')).toBe(line('ready'));
+    expect(line('paid')).toBe('Swim Kids 3 · Sat 9:30 AM · $18.15 · A-48213');
+    expect(line('expired')).toBe('Swim Kids 3 · Sat 9:30 AM · Hold ended · 9:12 AM');
+    expect(line('full')).toBe('Swim Kids 3 · Saturday · Sat Jan 10, 9:30 AM · $18.15');
+    expect(line('failed')).toBe('Swim Kids 3 · Sat 9:30 AM');
+    for (const state of ['ready', 'paying', 'paid', 'expired', 'full', 'failed']) {
+      expect(line(state)).not.toContain('Ada');
+      expect(line(state)).not.toContain('{kid}');
+      expect(line(state)).not.toContain(PORTAL);
+    }
+  });
+
+  it('formats the hold in the handoff zone and skips a clock it cannot place', () => {
+    const ready = paymentPreviewFixture('ready');
+    if (!ready) throw new Error('ready');
+    expect(
+      paymentShareLine({
+        ...ready,
+        child: 'Ada',
+        price: null,
+        heldUntil: null,
+        holdEndsAt: '2026-12-09T14:14:00.000Z',
+        timeZone: 'America/Toronto',
+      }),
+    ).toBe('Swim Kids 3 · Sat 9:30 AM · Held until 9:14 AM');
+    expect(
+      paymentShareLine({
+        ...ready,
+        heldUntil: null,
+        timeZone: null,
+        holdEndsAt: '2026-12-09T14:14:00.000Z',
+      }),
+    ).toBe('Swim Kids 3 · Sat 9:30 AM · $18.15');
+    const paid = paymentPreviewFixture('paid');
+    if (!paid) throw new Error('paid');
+    expect(paymentShareLine({ ...paid, when: null, confirmation: null })).toBe(
+      'Swim Kids 3 · Sat Jan 10 9:30 AM · $18.15',
+    );
+    expect(
+      paymentShareText({
+        ...ready,
+        program: null,
+        when: null,
+        price: null,
+        heldUntil: null,
+        holdEndsAt: null,
+      }),
+    ).toBe('efun.toronto.ca');
   });
 });
 

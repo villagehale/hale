@@ -2,8 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { paymentPreviewAllowed } from '../../[code]/handoff-flags';
 import { previewStandInSrc } from '../../[code]/live-frame';
-import { paymentPreviewFixture } from '../../[code]/payment/client';
-import { paymentOgTitle } from '../../[code]/payment/og-card';
+import { paymentPreviewFixture, paymentShareText } from '../../[code]/payment/client';
 import { PaymentHandoff } from '../../[code]/payment/screen';
 import { TakeoverScreen } from '../../[code]/takeover';
 
@@ -18,10 +17,14 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { state } = await params;
   const view = paymentPreviewAllowed() ? paymentPreviewFixture(state) : null;
+  const text = view ? paymentShareText(view) : 'Hale';
   return {
-    title: { absolute: view ? paymentOgTitle(view) : 'Hale' },
+    title: { absolute: text },
+    description: text,
     robots: NO_INDEX,
     referrer: 'no-referrer',
+    openGraph: { title: text, description: text, siteName: 'Hale', type: 'website' },
+    twitter: { card: 'summary_large_image', title: text, description: text },
   };
 }
 

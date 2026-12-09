@@ -1,7 +1,12 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import PaymentStandInPage from '../stand-in/page';
-import PaymentPreviewPage from './page';
+import { paymentPreviewFixture, paymentShareText } from '../../[code]/payment/client';
+import PaymentStandInPage, { metadata as standInMetadata } from '../stand-in/page';
+import PaymentPreviewPage, { generateMetadata } from './page';
+
+const SHARE_STATES = ['ready', 'paying', 'paid', 'expired', 'full', 'failed'] as const;
+const PORTAL_DESCRIPTION =
+  'Sign in to Hale to see your family, your messages with Hale, and your settings.';
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -50,6 +55,30 @@ describe('/l/preview/:state', () => {
     vi.stubEnv('NODE_ENV', 'production');
     const html = renderToStaticMarkup(PaymentStandInPage());
     expect(html).toContain('{kid}');
+    expect(html).toContain('City of Toronto');
+    expect(html).toContain('$18.15');
     expect(html).not.toContain('Ada');
+    expect(html).not.toContain('Halton Hills');
+    expect(html).not.toContain('$98');
+    expect(standInMetadata.title).toEqual({ absolute: 'City of Toronto' });
+  });
+
+  it('sets each state share card from the fixture, not the portal sentence', async () => {
+    vi.stubEnv('PAYMENT_HANDOFF_PAGE_ENABLED', 'true');
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('NODE_ENV', 'production');
+    for (const state of SHARE_STATES) {
+      const view = paymentPreviewFixture(state);
+      if (!view) throw new Error(state);
+      const text = paymentShareText(view);
+      const meta = await generateMetadata({ params: Promise.resolve({ state }) });
+      expect(text).not.toContain(PORTAL_DESCRIPTION);
+      expect(text).not.toContain('Ada');
+      expect(text).not.toContain('{kid}');
+      expect(meta.title).toEqual({ absolute: text });
+      expect(meta.description).toBe(text);
+      expect(meta.openGraph).toMatchObject({ title: text, description: text });
+      expect(meta.twitter).toMatchObject({ title: text, description: text });
+    }
   });
 });

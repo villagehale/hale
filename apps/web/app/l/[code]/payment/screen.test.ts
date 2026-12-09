@@ -35,7 +35,7 @@ describe('the payment page', () => {
     expect(page).toContain('Filled');
     expect(page).toContain('Pay');
     expect(page).toContain('Calendar');
-    expect(page).toContain('9:42');
+    expect(page).toContain('9:40');
     expect(page).toContain('Pay $18.15 on Toronto&#x27;s site');
     expect(page).toContain('Hale doesn&#x27;t store your card.');
     expect(page).toContain('After you pay, it lands here');
@@ -69,7 +69,7 @@ describe('the payment page', () => {
     expect(page).not.toContain('clipboard');
     expect(page).toContain('Swim Kids 3 · {kid}');
     expect(page).toContain('$18.15');
-    expect(page).toContain('9:42');
+    expect(page).toContain('9:40');
     expect(page).toContain('left');
     expect(page).toContain('Found');
     expect(page).toContain('Pay');

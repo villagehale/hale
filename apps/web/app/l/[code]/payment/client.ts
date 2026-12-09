@@ -21,6 +21,8 @@
  * A 404 is the spent link. Anything else that fails is worth another tap.
  */
 
+import { PAYMENT_COPY } from './copy';
+
 export const PAYMENT_STATES = ['ready', 'paying', 'paid', 'expired', 'full', 'failed'] as const;
 
 export type PaymentState = (typeof PAYMENT_STATES)[number];
@@ -73,7 +75,7 @@ export interface PaymentHandoffView {
   heldUntil: string | null;
   /** Seconds the ring treats as a full hold. Null uses ten minutes. */
   holdSeconds: number | null;
-  /** First paint of the ring, such as "9:42", before the clock ticks. */
+  /** First paint of the ring, such as "9:40", before the clock ticks. */
   remainingLabel: string | null;
   /** "Try 1 of 2". Present only when a re-grab is actually in progress. */
   tryLabel: string | null;
@@ -101,9 +103,9 @@ const PREVIEW_CALENDAR: PaymentCalendarCard = {
   repeats: 'Repeats Saturdays · 8 weeks',
 };
 
-/** Ten minutes, so 9:42 left fills most of the ring, as in the mockup. */
+/** Ten minutes, so 9:40 left fills most of the ring. */
 const PREVIEW_HOLD_SECONDS = 10 * 60;
-const PREVIEW_REMAINING_SECONDS = 9 * 60 + 42;
+const PREVIEW_REMAINING_SECONDS = 9 * 60 + 40;
 
 export function isPaymentState(value: unknown): value is PaymentState {
   return typeof value === 'string' && (PAYMENT_STATES as readonly string[]).includes(value);
@@ -201,7 +203,7 @@ export function paySiteName(provider: string | null): string | null {
 
 /**
  * The OG pill. A preformatted clock wins. Otherwise the hold's end is formatted
- * once, in the family's zone. This is not a countdown.
+ * once, in the zone on the handoff. This is not a countdown.
  */
 export function heldUntilText(view: PaymentHandoffView): string | null {
   if (view.heldUntil) return view.heldUntil;
@@ -219,6 +221,56 @@ export function heldUntilText(view: PaymentHandoffView): string | null {
   } catch {
     return null;
   }
+}
+
+function present(value: string | null | undefined): string | null {
+  const text = value?.trim();
+  return text ? text : null;
+}
+
+/**
+ * A preformatted hold clock, or holdEndsAt rendered in the handoff's zone.
+ * With no zone, the clock is left out rather than guessed.
+ */
+function shareClock(view: PaymentHandoffView): string | null {
+  const written = present(view.heldUntil);
+  if (written) return written;
+  if (!view.timeZone || !view.holdEndsAt) return null;
+  return heldUntilText(view);
+}
+
+/**
+ * The share card's line. Class, day and time, total, then the clock or
+ * confirmation that state has. A missing field is left out. The child's name
+ * is not on this line (hard rule #1).
+ */
+export function paymentShareLine(view: PaymentHandoffView): string {
+  const parts: string[] = [];
+  const add = (value: string | null | undefined) => {
+    const text = present(value);
+    if (text) parts.push(text);
+  };
+  add(view.program);
+  add(
+    present(view.when) ??
+      [present(view.firstClass), present(view.firstClassNote)].filter(Boolean).join(' '),
+  );
+  add(view.price);
+  if (view.state === 'ready' || view.state === 'paying') {
+    const clock = shareClock(view);
+    if (clock) add(PAYMENT_COPY.heldUntil(clock));
+  } else if (view.state === 'paid') {
+    add(view.confirmation);
+  } else if (view.state === 'expired') {
+    const clock = present(view.endedLabel) ?? shareClock(view);
+    if (clock) add(PAYMENT_COPY.holdEnded(clock));
+  }
+  return parts.join(' · ');
+}
+
+/** The share line, or the host when the handoff has no facts yet. */
+export function paymentShareText(view: PaymentHandoffView): string {
+  return paymentShareLine(view) || view.providerHost || view.provider || 'Hale';
 }
 
 export function withFallbackHost(
@@ -306,7 +358,7 @@ export function paymentPreviewFixture(state: string): PaymentHandoffView | null 
     view.price = PREVIEW_PRICE;
     view.heldUntil = '9:14 AM';
     view.holdSeconds = PREVIEW_HOLD_SECONDS;
-    view.remainingLabel = '9:42';
+    view.remainingLabel = '9:40';
     view.holdEndsAt = new Date(Date.now() + PREVIEW_REMAINING_SECONDS * 1000).toISOString();
   }
   if (state === 'paid') {
