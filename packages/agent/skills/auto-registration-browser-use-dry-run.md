@@ -19,6 +19,10 @@ The facts include `registration_url` and `fields`. Each field has `kind` (`text`
 4. Continue through the registration until the page asks for payment.
 5. Stop on that payment page. Do not type a card, expiry, or security code. Do not press a pay or submit-payment control.
 
+## Dialogs, dropdowns, and date of birth
+
+Before clicking or typing into any control inside a dialog, scroll that control into view inside the dialog (`element.scrollIntoView({block:'center'})`), not the page behind it. Re-read the position and confirm `document.elementFromPoint` hits the control before clicking. After opening a dropdown, confirm it opened (`aria-expanded` true or options listed). If it did not, scroll and retry, then fall back to the keyboard. A native select can be set with `selectOption` or by setting its value and dispatching `input` and `change`. After setting DOB, read Month, Day and Year back and confirm they match `child_date_of_birth` before submitting. Never stop with an error while a control is only scrolled out of view.
+
 ## Codes
 
 If the site asks for a code sent by email, stop and return `awaiting_email_code`. If it asks for a code sent by text message, stop and return `awaiting_sms_code`. Do not invent a code. When `verification_code` is present, type that value into the code field it names and continue the same registration.

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signupMismatchReadUserMessage } from '../plan/mismatch-reader';
 import { providerNoticeUserMessage } from '../plan/notice-writer';
 import { CARD_MARK } from './card-shape';
-import { BrowserUseApiError, browserUseApi, browserUseApiFromEnv } from './client';
+import { BrowserUseApiError, PHONE_VIEWER, browserUseApi, browserUseApiFromEnv } from './client';
 import { browserUseSignupEnabled } from './flag';
 import {
   BROWSER_USE_SIGNUP_OUTPUT_SCHEMA,
@@ -69,6 +69,45 @@ describe('browser use client', () => {
     await expect(
       browserUseApi({ apiKey: 'k', fetch: fetchImpl }).deleteProfile('p/1'),
     ).resolves.toBeUndefined();
+  });
+
+  it('opens the phone viewer from browser.ready and again when a run reattaches', async () => {
+    const opened: Array<{ url: string; width: number; height: number }> = [];
+    const fetchImpl = vi.fn(async () =>
+      Response.json({
+        events: [
+          {
+            id: 1,
+            type: 'browser.ready',
+            data: { live_view_url: 'https://live.browser-use.com/s/first' },
+          },
+          { id: 2, type: 'run.step', data: { live_view_url: 'https://live.browser-use.com/s/no' } },
+          { id: 3, type: 'browser.reattached', data: { browser_session_id: 'browser-1' } },
+          {
+            id: 4,
+            type: 'browser.reattached',
+            data: { live_view_url: 'https://live.browser-use.com/s/resumed' },
+          },
+          {
+            id: 5,
+            type: 'browser.ready',
+            data: { live_view_url: 'https://evil.example.test/s/no' },
+          },
+        ],
+        nextAfter: null,
+      }),
+    );
+    const api = browserUseApi({
+      apiKey: 'k',
+      fetch: fetchImpl,
+      openPhoneViewer: (url, size) => opened.push({ url, width: size.width, height: size.height }),
+    });
+    const page = await api.getRunEvents('run-1', 0);
+    expect(page.events).toHaveLength(5);
+    expect(opened).toEqual([
+      { url: 'https://live.browser-use.com/s/first', ...PHONE_VIEWER },
+      { url: 'https://live.browser-use.com/s/resumed', ...PHONE_VIEWER },
+    ]);
   });
 });
 

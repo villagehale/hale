@@ -1170,6 +1170,16 @@ describe('operator script', () => {
     expect(skill.instructions).not.toContain('Sign in to the same account');
     expect(skill.instructions).toContain('awaiting_sms_code');
     expect(skill.instructions).toContain('captcha_solved');
+    expect(skill.instructions).toContain('## Dialogs, dropdowns, and date of birth');
+    expect(skill.instructions).toContain("element.scrollIntoView({block:'center'})");
+    expect(skill.instructions).toContain('document.elementFromPoint');
+    expect(skill.instructions).toContain('child_date_of_birth');
+    expect(skill.instructions).toContain(
+      'Never stop with an error while a control is only scrolled out of view.',
+    );
+    expect(skill.instructions.indexOf('## Dialogs, dropdowns, and date of birth')).toBeLessThan(
+      skill.instructions.indexOf('## Codes'),
+    );
   });
 
   it('the signup skills keep the new-account password rule and hand a sign-in back', async () => {
