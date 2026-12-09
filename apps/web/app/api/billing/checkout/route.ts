@@ -1,4 +1,4 @@
-import { readPlanV2 } from '@hale/flags';
+import { readPricingV2 } from '@hale/flags';
 import { type BillingPeriod, resolveBlackFridayNow } from '@hale/types';
 import { NextResponse } from 'next/server';
 import { auth } from '~/auth';
@@ -31,12 +31,13 @@ const PERIODS: ReadonlySet<string> = new Set<BillingPeriod>(['monthly', 'annual'
 /**
  * POST /api/billing/checkout — founding / Plus Stripe Checkout for a signed-in family.
  *
- * With plan_v2 on, this sells Family, founding Family, and Family+ (only while
+ * With pricing_v2 on, this sells Family, founding Family, and Family+ (only while
  * FAMILY_PLUS_ENABLED is exactly `true`). Plus, Max, promo, and BF are refused.
- * With plan_v2 off the holiday path below is unchanged.
+ * With pricing_v2 off, or refused because a Family price id is blank, the
+ * holiday path below is unchanged. PLAN_V2_ENABLED does not choose this path.
  *
  * Dark unless HOLIDAY_PROMO_ENABLED is exactly `true` (404, same as the deleted
- * route) while plan_v2 is off. Currency comes from `x-vercel-ip-country`. With
+ * route) while pricing_v2 is off. Currency comes from `x-vercel-ip-country`. With
  * CHECKOUT_SERVER_CURRENCY_ENABLED exactly `true`, only US → USD and CA → CAD
  * are charged, and a client currency never picks the price. The promo window
  * is enforced here, not in Stripe. Attribution from the hale_attr cookie,
@@ -45,7 +46,7 @@ const PERIODS: ReadonlySet<string> = new Set<BillingPeriod>(['monthly', 'annual'
  * STRIPE_WEBHOOK_SECRET is set and a signed event has been applied.
  */
 export async function POST(req: Request): Promise<Response> {
-  if ((await readPlanV2()).enabled) return postPlanV2(req);
+  if ((await readPricingV2()).enabled) return postPlanV2(req);
   const session = await auth();
   const externalAuthId = session?.user?.id;
   const url = new URL(req.url);

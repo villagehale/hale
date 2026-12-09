@@ -1,4 +1,5 @@
 import { PLAN_V2_PRICE_ENV_NAMES } from '@hale/flags/plan-v2';
+import { PRICING_V2_PRICE_ENV_NAMES } from '@hale/flags/pricing-v2';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('~/lib/db', () => ({
@@ -28,6 +29,13 @@ describe('GET /api/health', () => {
     expect(Object.keys(body.planV2.prices).sort()).toEqual([...PLAN_V2_PRICE_ENV_NAMES].sort());
     expect(body.planV2.prices.STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD).toBe(true);
     expect(body.planV2.prices.STRIPE_PRICE_V2_FAMILY_ANNUAL_CAD).toBe(false);
+    expect(body.pricingV2.ready).toBe(false);
+    expect(Object.keys(body.pricingV2.prices).sort()).toEqual(
+      [...PRICING_V2_PRICE_ENV_NAMES].sort(),
+    );
+    expect(body.pricingV2.prices.STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD).toBe(true);
+    expect(body.pricingV2.prices.STRIPE_PRICE_V2_FAMILY_ANNUAL_CAD).toBe(false);
+    expect(body.pricingV2.globalConfig).toBeUndefined();
     const text = JSON.stringify(body);
     expect(text).not.toContain('token=');
     expect(text).not.toContain('test-token');

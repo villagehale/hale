@@ -1,11 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  readPlanV2,
-  reportPlanV2ReadinessAtBoot,
-  resetPlanV2ForTests,
-  setPlanV2EdgeReaderForTests,
-} from './plan-v2-read.js';
-import { PLAN_V2_FETCH_CACHE, PLAN_V2_PRICE_ENV_NAMES, planV2Missing } from './plan-v2.js';
+import { readPlanV2, resetPlanV2ForTests, setPlanV2EdgeReaderForTests } from './plan-v2-read.js';
+import { PLAN_V2_FETCH_CACHE, PLAN_V2_PRICE_ENV_NAMES } from './plan-v2.js';
 
 function priceEnv(): Record<string, string> {
   return Object.fromEntries(PLAN_V2_PRICE_ENV_NAMES.map((name) => [name, 'price_test']));
@@ -121,102 +116,39 @@ describe('readPlanV2', () => {
     expect(text).not.toContain('true');
   });
 
-  it('refuses a store that says true while a price id is blank', async () => {
+  it('arms from a store that says true while every price id is blank', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const fetchImpl = vi.fn(async () => jsonResponse('true'));
     vi.stubGlobal('fetch', fetchImpl);
     const env = { GLOBAL_CONFIG: CONNECTION, STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD: 'price_secret' };
     const first = await readPlanV2(env);
     const second = await readPlanV2(env);
-    expect(first.enabled).toBe(false);
-    expect(first.source).toBe('refused');
-    expect(first.edge).toBe('read');
-    expect(first.missing).toEqual(
-      PLAN_V2_PRICE_ENV_NAMES.filter(
-        (name) => name !== 'STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD' && !name.includes('FAMILY_PLUS'),
-      ),
-    );
-    expect(second.source).toBe('refused');
-    const lines = warn.mock.calls.map((call) => call.map(String).join(' '));
-    expect(lines).toEqual([`plan-v2 refused ${first.missing?.join(' ')}`]);
-    const text = lines.join('\n');
-    expect(text).not.toContain(TOKEN);
-    expect(text).not.toContain('token=');
-    expect(text).not.toContain('price_secret');
-    expect(text).not.toContain('STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD');
+    expect(first).toEqual({ enabled: true, source: 'edge', edge: 'read' });
+    expect(second).toEqual(first);
+    expect(warn).not.toHaveBeenCalled();
+    expect(JSON.stringify(first)).not.toContain('price_secret');
+    expect(JSON.stringify(first)).not.toContain(TOKEN);
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
-  it('arms from exact true on the six prices when there is no store and Family+ is off', async () => {
+  it('arms from exact true with no price ids and no store', async () => {
     const fetchImpl = vi.fn();
     vi.stubGlobal('fetch', fetchImpl);
-    const six = Object.fromEntries(
-      PLAN_V2_PRICE_ENV_NAMES.filter((name) => !name.includes('FAMILY_PLUS')).map((name) => [
-        name,
-        'price_test',
-      ]),
-    );
-    const read = await readPlanV2({ PLAN_V2_ENABLED: 'true', ...six });
+    const read = await readPlanV2({
+      PLAN_V2_ENABLED: 'true',
+      FAMILY_PLUS_ENABLED: 'true',
+    });
     expect(read).toEqual({ enabled: true, source: 'env', edge: 'absent' });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it('refuses exact true when Family+ is on and its price ids are missing', async () => {
-    const six = Object.fromEntries(
-      PLAN_V2_PRICE_ENV_NAMES.filter((name) => !name.includes('FAMILY_PLUS')).map((name) => [
-        name,
-        'price_test',
-      ]),
-    );
+  it('stays on when a price id is blank', async () => {
     const read = await readPlanV2({
       PLAN_V2_ENABLED: 'true',
-      FAMILY_PLUS_ENABLED: 'true',
-      ...six,
-    });
-    expect(read.enabled).toBe(false);
-    expect(read.source).toBe('refused');
-    expect(read.missing).toEqual(
-      PLAN_V2_PRICE_ENV_NAMES.filter((name) => name.includes('FAMILY_PLUS')),
-    );
-  });
-
-  it('refuses exact true when a required price id is blank', async () => {
-    const six = Object.fromEntries(
-      PLAN_V2_PRICE_ENV_NAMES.filter((name) => !name.includes('FAMILY_PLUS')).map((name) => [
-        name,
-        'price_test',
-      ]),
-    );
-    const read = await readPlanV2({
-      PLAN_V2_ENABLED: 'true',
-      ...six,
       STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD: '   ',
     });
-    expect(read.enabled).toBe(false);
-    expect(read.source).toBe('refused');
-    expect(read.missing).toEqual(['STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD']);
-    expect(JSON.stringify(read)).not.toContain('price_test');
-  });
-
-  it('reports the same refusal once at boot and stays quiet when ready', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const missing = reportPlanV2ReadinessAtBoot({});
-    reportPlanV2ReadinessAtBoot({});
-    expect(missing.ready).toBe(false);
-    expect(missing.globalConfig).toBe(false);
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(String(warn.mock.calls[0]?.[0])).toBe(`plan-v2 refused ${planV2Missing({}).join(' ')}`);
-    expect(String(warn.mock.calls[0]?.[0])).not.toContain('token=');
-    resetPlanV2ForTests();
-    warn.mockClear();
-    const ready = reportPlanV2ReadinessAtBoot({
-      GLOBAL_CONFIG: CONNECTION,
-      ...priceEnv(),
-    });
-    expect(ready.ready).toBe(true);
-    expect(warn).not.toHaveBeenCalled();
-    expect(JSON.stringify(ready)).not.toContain(TOKEN);
-    expect(JSON.stringify(ready)).not.toContain('price_test');
+    expect(read).toEqual({ enabled: true, source: 'env', edge: 'absent' });
+    expect(JSON.stringify(read)).not.toContain('price');
   });
 
   it('logs the type of a non-boolean item and not the value', async () => {

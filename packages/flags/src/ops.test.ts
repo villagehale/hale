@@ -16,6 +16,7 @@ const REQUIRED: readonly OpsFlagName[] = [
   'PARENT_SEND_RECEIPT_ENABLED',
   'SITE_AGENT_SEARCH_ENABLED',
   'PLAN_V2_ENABLED',
+  'PRICING_V2_ENABLED',
   'FAMILY_PLUS_ENABLED',
 ];
 
@@ -92,12 +93,15 @@ describe('readOpsFlags', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('store'));
     const env = {
       PLAN_V2_ENABLED: 'true',
+      PRICING_V2_ENABLED: 'true',
       GLOBAL_CONFIG: 'https://global-config.vercel.com/ecfg_test?token=test-token',
       STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD: 'price_secret',
     };
     const body = readOpsFlags(env);
     expect(body.PLAN_V2_ENABLED).toBe(isEnabled('plan-v2', undefined, env));
     expect(body.PLAN_V2_ENABLED).toBe(true);
+    expect(body.PRICING_V2_ENABLED).toBe(isEnabled('pricing-v2', undefined, env));
+    expect(body.PRICING_V2_ENABLED).toBe(true);
     expect(fetchSpy).not.toHaveBeenCalled();
     const text = JSON.stringify(body);
     expect(text).not.toContain('test-token');
@@ -107,10 +111,13 @@ describe('readOpsFlags', () => {
 
   it('reads the bag it is given, not process.env', () => {
     vi.stubEnv('PLAN_V2_ENABLED', 'true');
+    vi.stubEnv('PRICING_V2_ENABLED', 'true');
     vi.stubEnv('FAMILY_PLUS_ENABLED', 'TRUE');
     expect(readOpsFlags({}).PLAN_V2_ENABLED).toBe(false);
+    expect(readOpsFlags({}).PRICING_V2_ENABLED).toBe(false);
     expect(readOpsFlags({}).FAMILY_PLUS_ENABLED).toBe(false);
     expect(readOpsFlags().PLAN_V2_ENABLED).toBe(true);
+    expect(readOpsFlags().PRICING_V2_ENABLED).toBe(true);
     expect(readOpsFlags().FAMILY_PLUS_ENABLED).toBe(false);
   });
 });

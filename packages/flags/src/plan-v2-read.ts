@@ -10,13 +10,9 @@ import {
   PLAN_V2_FETCH_CACHE,
   type PlanV2EdgeState,
   type PlanV2Read,
-  type PlanV2Ready,
   classifyPlanV2Edge,
-  closePlanV2UnlessReady,
   planV2ConnectionString,
   planV2EnvInexact,
-  planV2Missing,
-  planV2Readiness,
   resolvePlanV2,
 } from './plan-v2.js';
 
@@ -27,7 +23,6 @@ export {
   PLAN_V2_PRICE_ENV_NAMES,
   PLAN_V2_SURFACES,
   classifyPlanV2Edge,
-  closePlanV2UnlessReady,
   isPlanV2Marker,
   planV2ConnectionString,
   planV2Missing,
@@ -152,21 +147,7 @@ export async function readPlanV2(env: EnvBag = process.env): Promise<PlanV2Read>
   const edge = await readEdge(env);
   noteEdge(edge);
   if (planV2EnvInexact(env)) note('env inexact');
-  const read = closePlanV2UnlessReady(resolvePlanV2(env, edge), env);
-  if (read.source === 'refused' && read.missing && read.missing.length > 0) {
-    note(`refused ${read.missing.join(' ')}`);
-  }
-  return read;
-}
-
-/**
- * Boot report. The same log line as a refused read, once per process, so boot
- * and the first refuse do not double-log. Names only.
- */
-export function reportPlanV2ReadinessAtBoot(env: EnvBag = process.env): PlanV2Ready {
-  const ready = planV2Readiness(env);
-  if (!ready.ready) note(`refused ${planV2Missing(env).join(' ')}`);
-  return ready;
+  return resolvePlanV2(env, edge);
 }
 
 export async function planV2Enabled(env: EnvBag = process.env): Promise<boolean> {
