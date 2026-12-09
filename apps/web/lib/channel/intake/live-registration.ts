@@ -36,6 +36,7 @@ import {
   longestRegistrationProse,
   registrationBubbles,
   registrationUrlSharesProse,
+  restatesRegistrationOpening,
 } from './registration-bubbles';
 
 /**
@@ -216,9 +217,10 @@ async function speakOpening(
   /** Registration lines already sent in this chat. Empty on the first one. */
   alreadySent: string | undefined,
 ): Promise<string | null> {
-  const attempts = keepsDate ? 2 : 1;
+  const attempts = keepsDate || alreadySent ? 2 : 1;
   let best: { body: string; prose: number } | null = null;
   let askShorter = false;
+  let restated = false;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     const written = await speakMarked({
       purpose: 'rec_morning',
@@ -229,16 +231,17 @@ async function speakOpening(
         openingStatesDate: keepsDate ? 'true' : 'false',
         ...(alreadySent ? { alreadySent } : {}),
         ...(askShorter ? { proseOver80: 'true' } : {}),
+        ...(restated ? { restatedOpening: 'true' } : {}),
       },
       verbatim,
       addendum: 'intake-registration-opening',
     });
     if (!written) {
       console.error(
-        { outcome: 'registration_unwritten' },
+        { outcome: 'registration_unwritten', attempt: attempt + 1 },
         'intake registration: no model-written reply from the live page',
       );
-      return best?.body ?? null;
+      continue;
     }
     if (keepsDate && written.deniesOpeningDate) {
       console.info(
@@ -251,12 +254,23 @@ async function speakOpening(
     if (registrationUrlSharesProse(bubbles, verbatim)) continue;
     const body = bubbles.join('\n');
     if (!body) continue;
+    if (alreadySent && restatesRegistrationOpening(bubbles, alreadySent, sentence, verbatim)) {
+      console.info(
+        { outcome: 'registration_reply_restated' },
+        'intake registration: the reply restated an opening already sent',
+      );
+      restated = true;
+      continue;
+    }
     const prose = longestRegistrationProse(bubbles, verbatim);
     if (prose <= REGISTRATION_PROSE_BUBBLE_MAX) return body;
     if (!best || prose < best.prose) best = { body, prose };
     askShorter = true;
   }
-  return best?.body ?? null;
+  if (best) return best.body;
+  // Both drafts failed. The page address is still the next step, and it is not a sentence.
+  const pages = verbatim.filter((url) => url.length > 0);
+  return alreadySent && pages.length > 0 ? pages.join('\n') : null;
 }
 
 /**

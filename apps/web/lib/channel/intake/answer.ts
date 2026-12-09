@@ -195,6 +195,11 @@ export interface IntakeAnswerInput {
   familyId?: string | null;
   parentUserId?: string | null;
   /**
+   * Registration lines already sent in this chat. The live opening read uses them
+   * so a second ask does not restate the date. Never handed to the answer model.
+   */
+  alreadySent?: string;
+  /**
    * The session's stored language, when intake has one. Null means the rec-morning
    * line is written in the language of `parentWords`, not English.
    */
@@ -450,6 +455,7 @@ async function liveRegistrationOutcome(
     now,
     familyId: input.familyId ?? null,
     parentUserId: input.parentUserId ?? null,
+    alreadySent: input.alreadySent,
   });
   return outcomeOfLiveRead(read);
 }

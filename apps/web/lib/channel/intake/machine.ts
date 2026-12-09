@@ -244,6 +244,7 @@ import { bindFirstTextInbound, firstTextCityAgesForInbound } from './plan-v2-tur
 import { type ProvisionChild, provisionFromIntake } from './provision';
 import { INTAKE_RADAR_WEEKEND_PICK_TEMPLATE_KEY, type RadarComposer } from './radar';
 import { FIRST_FIND_BEAT, FIRST_FIND_DUE_HOURS } from './radar-voice';
+import { registrationLinesAlreadySent } from './registration-bubbles';
 import { writeScheduleAdds } from './schedule-adds';
 import {
   type ColdStartProgress,
@@ -1788,14 +1789,38 @@ async function intakeRegistrationOpening(
   return read({ ...input, postalCode: postal });
 }
 
-/** Hale's earlier lines in this chat. The next registration opening must not restate one. */
+/** Registration openings already in this chat. The hello is not one of them. */
 function registrationAlreadySent(transcript: readonly TranscriptEntry[]): string | undefined {
-  const lines = transcript.flatMap((entry) => {
-    if (entry.direction !== 'out') return [];
-    const body = entry.body.trim();
-    return body.length > 0 ? [body] : [];
-  });
-  return lines.length > 0 ? lines.join('\n') : undefined;
+  return registrationLinesAlreadySent(transcript);
+}
+
+/** The bubbles just sent are the registration opening, including when a family
+ * already exists and the send itself does not append them to the session. */
+function markRegistrationSend(
+  transcript: TranscriptEntry[],
+  before: number,
+  body: string,
+  ctx: SendContext,
+): TranscriptEntry[] {
+  if (transcript.length > before) {
+    return transcript.map((entry, index) =>
+      index >= before && entry.direction === 'out' ? { ...entry, registration: true } : entry,
+    );
+  }
+  const trimmed = body.trim();
+  if (!trimmed) return transcript;
+  return [
+    ...transcript,
+    {
+      direction: 'out',
+      body: trimmed,
+      providerId: null,
+      at: ctx.now.toISOString(),
+      channel: ctx.pipe.channel === 'imessage' ? 'imessage' : 'sms',
+      chatId: ctx.pipe.chatId,
+      registration: true,
+    },
+  ];
 }
 
 /** The opening, then the page on its own. iMessage lifts the one link into a preview
@@ -1807,19 +1832,22 @@ async function sendIntakeRegistration(
   deps: IntakeDeps,
   transcript: TranscriptEntry[],
 ): Promise<{ transcript: TranscriptEntry[]; channelMessageId: string | null }> {
-  if (ctx.pipe.channel === 'imessage') {
-    return sendAndRecord(database, ctx, body, deps, transcript);
-  }
+  const parts =
+    ctx.pipe.channel === 'imessage'
+      ? [body]
+      : body
+          .split('\n')
+          .map((line) => line.trim())
+          .filter((line) => line.length > 0);
   let current = transcript;
   let channelMessageId: string | null = null;
-  for (const part of body
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0)) {
+  for (const part of parts) {
+    const before = current.length;
     const sent = await sendAndRecord(database, ctx, part, deps, current);
-    current = sent.transcript;
+    current = markRegistrationSend(sent.transcript, before, part, ctx);
     channelMessageId = sent.channelMessageId;
   }
+  ctx.session.transcript = current;
   return { transcript: current, channelMessageId };
 }
 
@@ -2016,6 +2044,8 @@ async function offScriptReply(
     /** How Hale has this number: an intake session exists because they texted first. */
     numberOrigin?: NumberOrigin | null;
     language?: ReplyLanguage | null;
+    /** Registration lines already in this chat. The live read must not restate them. */
+    alreadySent?: string;
   },
   deps: IntakeDeps,
   turn: Inbound,
@@ -2043,7 +2073,13 @@ async function offScriptReply(
   if (identity.challenge) {
     return identity.body ? { body: identity.body, source: 'identity' } : HELD_SILENT;
   }
-  const { numberOrigin: _origin, placeTokens: _placeTokens, city: _city, ...composeArgs } = args;
+  const {
+    numberOrigin: _origin,
+    placeTokens: _placeTokens,
+    city: _city,
+    alreadySent,
+    ...composeArgs
+  } = args;
   const placed = firstIntakePostal(args.placeTokens);
   const outcome = await deps.answerComposer.compose({
     ...composeArgs,
@@ -2051,6 +2087,7 @@ async function offScriptReply(
     city: args.city ?? null,
     familyId: page.familyId,
     parentUserId: page.parentUserId,
+    ...(alreadySent ? { alreadySent } : {}),
   });
   if (outcome.status === 'mental_crisis') {
     // The answer model saw a crisis the reader did not. The same facts-only writer and
@@ -5000,6 +5037,8 @@ async function provision(
     : undefined;
   let askUnsent: FriendFallback | null = null;
   let registrationSent = false;
+  /** The transcript after the opening went out, with those bubbles marked. */
+  let registrationTranscript: TranscriptEntry[] | null = null;
   let friendCold: ColdStartProgress | null = null;
   let connectorSent = false;
   // VIL-721. The one Google card reached the parent with its link (or already had).
@@ -5069,13 +5108,14 @@ async function provision(
         alreadySent: registrationAlreadySent(gathered.transcript),
       });
       if (registrationOpening) {
-        await sendIntakeRegistration(
+        const sent = await sendIntakeRegistration(
           database,
           ctx,
           registrationOpening.body,
           deps,
           gathered.transcript,
         );
+        registrationTranscript = sent.transcript;
         registrationSent = true;
       }
     }
@@ -5358,7 +5398,7 @@ async function provision(
     {
       collected: gathered.collected,
       transcript: [
-        ...gathered.transcript,
+        ...(registrationTranscript ?? gathered.transcript),
         {
           direction: 'out' as const,
           body: outboundBody,
@@ -5540,6 +5580,7 @@ async function handleLadder(
         placeTokens: sessionPlaceTokens(session),
         numberOrigin: { kind: 'texted_first', viaQr: sourceCodeIsQr(session.sourceCode) },
         language,
+        alreadySent: registrationAlreadySent(recorded.transcript),
       },
       deps,
       inbound,
@@ -5552,7 +5593,14 @@ async function handleLadder(
         if (offScript.crisis) await noteCrisisReplyLeaving(database, inbound.providerId, now);
         try {
           if (offScript.registration) {
-            await sendIntakeRegistration(database, ctx, offScript.body, deps, recorded.transcript);
+            const sent = await sendIntakeRegistration(
+              database,
+              ctx,
+              offScript.body,
+              deps,
+              recorded.transcript,
+            );
+            recorded.transcript = sent.transcript;
           } else {
             await sendAndRecord(database, ctx, offScript.body, deps, recorded.transcript);
           }
