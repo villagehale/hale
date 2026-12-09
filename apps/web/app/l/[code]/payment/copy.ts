@@ -51,6 +51,8 @@ export const PAYMENT_COPY = {
   openError: "Couldn't open it. Try again.",
   retry: 'Try again',
   help: 'Help',
+  needHelp: 'Need help?',
+  imDone: "I'm done",
   leave: 'Leave',
   stay: 'Stay',
   leaveTitle: 'Leave this page?',

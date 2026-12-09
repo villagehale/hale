@@ -67,10 +67,20 @@ describe('the payment page', () => {
     expect(page).toContain('allow="autoplay; payment; publickey-credentials-get"');
     expect(page).toContain('referrerPolicy="no-referrer"');
     expect(page).not.toContain('clipboard');
-    expect(page).toContain(PAYMENT_COPY.help);
-    expect(page).toContain(PAYMENT_COPY.leave);
+    expect(page).toContain('Swim Kids 3 · {kid}');
+    expect(page).toContain('$18.15');
+    expect(page).toContain('9:42');
+    expect(page).toContain('left');
+    expect(page).toContain('Found');
+    expect(page).toContain('Pay');
+    expect(page).toContain('Calendar');
+    expect(page).toContain(PAYMENT_COPY.needHelp);
+    expect(page).toContain('I&#x27;m done');
+    expect(page).not.toContain(`>${PAYMENT_COPY.help}<`);
+    expect(page).not.toContain(`>${PAYMENT_COPY.leave}<`);
     expect(page).not.toMatch(/<input|<form/i);
     expect(page).not.toMatch(/card number|cvv|cvc|postal/i);
+    expect(page).not.toMatch(/box-shadow/i);
   });
 
   it('paid links the calendar preview and goes back to texts', () => {
@@ -146,5 +156,6 @@ describe('the payment page', () => {
     expect(page).not.toMatch(/founding|first 100/i);
     const css = readFileSync(new URL('./screen.module.css', import.meta.url), 'utf8');
     expect(css).not.toMatch(/box-shadow\s*:/);
+    expect(css).toContain('border-radius: calc(22px - 1.5px) calc(22px - 1.5px) 0 0;');
   });
 });

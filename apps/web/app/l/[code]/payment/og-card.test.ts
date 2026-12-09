@@ -1,8 +1,10 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { paymentPreviewFixture } from './client';
-import { paymentOgTitle, renderPaymentCard } from './og-card';
+import { PaymentOgPillIcon, paymentOgTitle, renderPaymentCard } from './og-card';
 
 const PNG = [0x89, 0x50, 0x4e, 0x47];
 
@@ -41,5 +43,13 @@ describe('payment link cards', () => {
     const full = await png('full');
     expect(paymentOgTitle(full.view)).toBe('That class filled up');
     expect(Array.from(full.bytes.slice(0, 4))).toEqual(PNG);
+  });
+
+  it('puts an hourglass on the expired pill and keeps the clock on pay', () => {
+    const expired = renderToStaticMarkup(createElement(PaymentOgPillIcon, { state: 'expired' }));
+    expect(expired).toContain('M6 3h12');
+    const paying = renderToStaticMarkup(createElement(PaymentOgPillIcon, { state: 'paying' }));
+    expect(paying).toContain('M12 7v5l3 2');
+    expect(paying).not.toContain('M6 3h12');
   });
 });

@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import PaymentStandInPage from '../stand-in/page';
 import PaymentPreviewPage from './page';
 
 afterEach(() => {
@@ -41,5 +42,14 @@ describe('/l/preview/:state', () => {
     await expect(
       PaymentPreviewPage({ params: Promise.resolve({ state: 'nope' }) }),
     ).rejects.toThrow();
+  });
+
+  it('names the stand-in child with the preview placeholder', () => {
+    vi.stubEnv('PAYMENT_HANDOFF_PAGE_ENABLED', 'true');
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('NODE_ENV', 'production');
+    const html = renderToStaticMarkup(PaymentStandInPage());
+    expect(html).toContain('{kid}');
+    expect(html).not.toContain('Ada');
   });
 });

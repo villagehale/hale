@@ -1,10 +1,10 @@
 'use client';
 
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { POSTHOG_MASK_INPUT_SELECTOR } from '~/lib/analytics/posthog-provider';
 import { SPENT_LINK_LINE } from '~/lib/signup/login-link/page-copy';
 import { phoneLiveViewSrc, previewStandInSrc } from '../live-frame';
-import { PhoneLiveStage } from '../phone-live';
+import { LiveFrame } from '../phone-live';
 import {
   type PaymentCalendarCard,
   type PaymentHandoffView,
@@ -127,15 +127,7 @@ function formatLeft(ms: number): string {
 }
 
 /** First paint uses the payload label. The clock starts after mount, so the server and client match. */
-function HoldRing({
-  label,
-  endsAt,
-  totalSeconds,
-}: {
-  label: string;
-  endsAt: string | null;
-  totalSeconds: number;
-}) {
+function useHoldClock(label: string, endsAt: string | null): string {
   const [text, setText] = useState(label);
   useEffect(() => {
     if (!endsAt) return;
@@ -146,6 +138,19 @@ function HoldRing({
     const id = window.setInterval(tick, 1000);
     return () => window.clearInterval(id);
   }, [endsAt]);
+  return text;
+}
+
+function HoldRing({
+  label,
+  endsAt,
+  totalSeconds,
+}: {
+  label: string;
+  endsAt: string | null;
+  totalSeconds: number;
+}) {
+  const text = useHoldClock(label, endsAt);
   const left = secondsOf(text) ?? 0;
   const fraction = Math.min(1, Math.max(0, left / totalSeconds));
   const dash = `${(fraction * RING_C).toFixed(1)} ${RING_C.toFixed(1)}`;
@@ -181,13 +186,14 @@ function Brand() {
   );
 }
 
-function Tracker({ paid }: { paid: boolean }) {
+function Tracker({ paid, compact = false }: { paid: boolean; compact?: boolean }) {
+  const stepWidth = compact ? 64 : 70;
   return (
-    <div className={styles.tracker}>
+    <div className={compact ? `${styles.tracker} ${styles.trackerCompact}` : styles.tracker}>
       <div className={styles.track} />
       <div
         className={styles.trackOn}
-        style={{ width: `calc((100% - 70px) * ${paid ? '1' : '0.667'})` }}
+        style={{ width: `calc((100% - ${stepWidth}px) * ${paid ? '1' : '0.667'})` }}
       />
       {PAYMENT_COPY.steps.map((label, index) => {
         const done = paid || index < 2;
@@ -703,6 +709,114 @@ function payingCopy(view: PaymentHandoffView): string {
   return PAYMENT_COPY.helpLine(view.provider ?? view.providerHost ?? 'provider');
 }
 
+function HoldPill({ label, endsAt }: { label: string; endsAt: string | null }) {
+  const text = useHoldClock(label, endsAt);
+  return (
+    <span className={styles.countPill} aria-label={`${text} ${PAYMENT_COPY.left}`}>
+      {text} {PAYMENT_COPY.left}
+    </span>
+  );
+}
+
+/**
+ * Paying chrome for the payment page. The live frame stays full width.
+ * The takeover page keeps PhoneLiveStage's own bar.
+ */
+function PayingChrome({
+  view,
+  src,
+  preview,
+  error,
+  onLeave,
+}: {
+  view: PaymentHandoffView;
+  src: string;
+  preview: boolean;
+  error: string | null;
+  onLeave: () => void;
+}) {
+  const [sheet, setSheet] = useState<'help' | 'exit' | null>(null);
+  const titleId = useId();
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const host = view.providerHost ?? view.provider ?? 'payment';
+  const title = [view.program, view.child].filter(Boolean).join(' · ');
+
+  useEffect(() => {
+    if (!sheet) return;
+    closeRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSheet(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sheet]);
+
+  return (
+    <main className={`${POSTHOG_MASK_INPUT_SELECTOR} ${styles.paying}`} data-hale-pii="">
+      <h1 className={styles.srOnly}>
+        {PAYMENT_COPY.frameTitle(view.provider ?? view.program ?? 'Payment')}
+      </h1>
+      <div className={styles.payingTop}>
+        <Brand />
+        <Tracker paid={false} compact />
+        <div className={styles.strip}>
+          {title ? <div className={styles.stripTitle}>{title}</div> : null}
+          {view.price ? <div className={styles.stripPrice}>{view.price}</div> : null}
+          {view.remainingLabel || view.holdEndsAt ? (
+            <HoldPill label={view.remainingLabel ?? '0:00'} endsAt={view.holdEndsAt} />
+          ) : null}
+        </div>
+      </div>
+      {error ? (
+        <p role="alert" className={styles.payingAlert}>
+          {error}
+        </p>
+      ) : null}
+      <div className={styles.payingFrame}>
+        <LiveFrame liveUrl={src} host={host} phoneViewport allowPreviewSrc={preview} />
+      </div>
+      <footer className={styles.payingBar}>
+        <button type="button" className={styles.helpLink} onClick={() => setSheet('help')}>
+          {PAYMENT_COPY.needHelp}
+        </button>
+        <button type="button" className={styles.done} onClick={() => setSheet('exit')}>
+          {PAYMENT_COPY.imDone}
+        </button>
+      </footer>
+      {sheet ? (
+        <div className={styles.scrim}>
+          <dialog
+            open
+            className={styles.sheet}
+            style={{ boxShadow: 'none' }}
+            aria-labelledby={titleId}
+          >
+            <h2 id={titleId}>
+              {sheet === 'exit' ? PAYMENT_COPY.leaveTitle : PAYMENT_COPY.helpTitle}
+            </h2>
+            <p>{sheet === 'exit' ? PAYMENT_COPY.leaveLine : payingCopy(view)}</p>
+            <div className={styles.sheetActions}>
+              {sheet === 'exit' ? (
+                <button type="button" className={styles.sheetLeave} onClick={onLeave}>
+                  {PAYMENT_COPY.leave}
+                </button>
+              ) : null}
+              <button
+                ref={closeRef}
+                type="button"
+                className={styles.sheetStay}
+                onClick={() => setSheet(null)}
+              >
+                {sheet === 'exit' ? PAYMENT_COPY.stay : PAYMENT_COPY.close}
+              </button>
+            </div>
+          </dialog>
+        </div>
+      ) : null}
+    </main>
+  );
+}
+
 /**
  * The /l payment page. Details arrive from GET /state after the first paint,
  * so a link preview does not receive the child's name or the live view.
@@ -868,23 +982,12 @@ export function PaymentHandoff({
   }
   if (view.state === 'paying' && src) {
     return (
-      <PhoneLiveStage
+      <PayingChrome
+        view={view}
         src={src}
-        host={view.providerHost ?? view.provider ?? 'payment'}
-        title={PAYMENT_COPY.frameTitle(view.provider ?? view.program ?? 'Payment')}
-        helpLabel={PAYMENT_COPY.help}
-        help={payingCopy(view)}
-        exitLabel={PAYMENT_COPY.leave}
-        onExit={() => void leave()}
-        exiting={false}
+        preview={preview}
         error={error}
-        confirmExit
-        exitTitle={PAYMENT_COPY.leaveTitle}
-        exitLine={PAYMENT_COPY.leaveLine}
-        stayLabel={PAYMENT_COPY.stay}
-        helpTitle={PAYMENT_COPY.helpTitle}
-        closeLabel={PAYMENT_COPY.close}
-        allowPreviewSrc={preview}
+        onLeave={() => void leave()}
       />
     );
   }

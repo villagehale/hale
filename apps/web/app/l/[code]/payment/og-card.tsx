@@ -96,6 +96,28 @@ function Clock() {
   );
 }
 
+function Hourglass() {
+  return (
+    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"
+        stroke={INK}
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/** The mark in the status pill. Pay keeps the clock. A stopped hold gets the hourglass. */
+export function PaymentOgPillIcon({ state }: { state: PaymentHandoffView['state'] }) {
+  if (state === 'ready' || state === 'paying') return <Clock />;
+  if (state === 'paid') return <Check color={INK} />;
+  if (state === 'expired' || state === 'failed') return <Hourglass />;
+  return null;
+}
+
 function step(label: string, mode: 'done' | 'now' | 'todo', number: string) {
   const todo = mode === 'todo';
   return (
@@ -353,8 +375,7 @@ function Card({ view, logo }: { view: PaymentHandoffView; logo: string | null })
             fontWeight: 700,
           }}
         >
-          {view.state === 'ready' || view.state === 'paying' ? <Clock /> : null}
-          {paid ? <Check color={INK} /> : null}
+          <PaymentOgPillIcon state={view.state} />
           <div>{status}</div>
         </div>
       </div>

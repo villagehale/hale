@@ -21,7 +21,7 @@ export default function PaymentStandInPage() {
       <p className={styles.banner}>Halton Hills Recreation</p>
       <div className={styles.body}>
         <h1>Preschool swim</h1>
-        <p className={styles.line}>Ada</p>
+        <p className={styles.line}>{'{kid}'}</p>
         <p className={styles.amount}>$98</p>
         <p className={styles.slot}>
           The town&apos;s payment form opens here. Card, postal code, and Apple Pay stay on this
