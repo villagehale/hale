@@ -39,6 +39,8 @@ export const DEFAULT_DRY_RUN_CAP_USD = 5;
 /** After the agent stops, how long a still-open solver may finish. */
 export const CAPTCHA_WAIT_MS = 20_000;
 const MAX_RESUMES = 3;
+/** The post-activation sign-in task, plus one retry when that task still returns needs_sign_in. */
+const SIGN_IN_ASKS = 2;
 
 const PAY_SUBMIT = [
   'pay now',
@@ -154,7 +156,10 @@ export interface BrowserUseDryRunDeps {
   secrets?: readonly string[];
 }
 
-/** A step is a log line. Past this length it is cut, and the outcome still stands. */
+/**
+ * A step is a log line. Redact the whole line, then cut. Cutting first can keep
+ * the start of a password or an activation link. hard rule #1.
+ */
 const STEP_LOG_MAX = 160;
 
 const outputSchema = z
@@ -163,7 +168,7 @@ const outputSchema = z
     detail: z.string().nullable(),
     page_url: z.string().nullable(),
     payment_details_entered: z.boolean(),
-    steps: z.array(z.string().transform((step) => step.slice(0, STEP_LOG_MAX))).max(40),
+    steps: z.array(z.string()).max(40),
   })
   .strict();
 
@@ -264,6 +269,10 @@ function redact(text: string, secrets: readonly string[]): string {
   return out.slice(0, STEP_LOG_MAX);
 }
 
+function generatedCredentialReady(input: BrowserUseDryRunInput): boolean {
+  return input.generatedAccount !== false && input.identity.account.password.length > 0;
+}
+
 function unique(values: readonly string[]): string[] {
   return [...new Set(values)];
 }
@@ -322,7 +331,7 @@ export async function runBrowserUseDryRun(
   let captchaSolved = false;
   let pause: CodePause | null = null;
   let activationOpened = false;
-  let signInAsked = false;
+  let signInAsks = 0;
   let liveView: string | null = null;
   let keepBrowser = false;
   let done = false;
@@ -422,6 +431,17 @@ export async function runBrowserUseDryRun(
     };
   };
 
+  /** The link we just opened is this account. A readable foreign page is not. */
+  async function activationPageAllowsSignIn(): Promise<boolean> {
+    const pageUrl = await drySignInPage(deps, tracker.browserId, null);
+    if (!pageUrl) return true;
+    return decideGeneratedSignIn({
+      accountPageUrl: input.url,
+      signInPageUrl: pageUrl,
+      storedGeneratedAccount: true,
+    }).signIn;
+  }
+
   try {
     const skill = await deps.loadTask(DRY_RUN_SKILL);
     for (;;) {
@@ -449,7 +469,7 @@ export async function runBrowserUseDryRun(
         verification_channel: code ? (pause === 'awaiting_sms_code' ? 'sms' : 'email') : null,
         captcha_solved: captchaSolved,
         ...(activationOpened ? { activation_opened: true } : {}),
-        ...(signInAsked ? { generated_account_sign_in: true } : {}),
+        ...(signInAsks > 0 ? { generated_account_sign_in: true } : {}),
       };
       if (input.identity.waivers.terms) facts.site_terms = 'accepted';
       if (busy.length > 0) facts.busy = busy;
@@ -573,7 +593,12 @@ export async function runBrowserUseDryRun(
       }
       if (output.outcome === 'reached_payment') return await finish('reached_payment', null);
       if (output.outcome === 'needs_sign_in') {
-        if (!activationOpened || signInAsked || !tracker.sessionId) {
+        if (
+          !activationOpened ||
+          !tracker.sessionId ||
+          !generatedCredentialReady(input) ||
+          signInAsks >= SIGN_IN_ASKS
+        ) {
           keepBrowser = true;
           return await finish('needs_sign_in', 'login_wall');
         }
@@ -583,14 +608,13 @@ export async function runBrowserUseDryRun(
         const decision = decideGeneratedSignIn({
           accountPageUrl: input.url,
           signInPageUrl: pageUrl,
-          storedGeneratedAccount:
-            input.generatedAccount !== false && input.identity.account.password.length > 0,
+          storedGeneratedAccount: true,
         });
         if (!decision.signIn) {
           keepBrowser = true;
           return await finish('needs_sign_in', 'login_wall');
         }
-        signInAsked = true;
+        signInAsks += 1;
         continue;
       }
       if (output.outcome === 'missing_field') {
@@ -643,6 +667,9 @@ export async function runBrowserUseDryRun(
         if (!opened.ok) return await finish('error', opened.detail);
         secrets.push(opened.url);
         activationOpened = true;
+        if (generatedCredentialReady(input) && (await activationPageAllowsSignIn())) {
+          signInAsks = 1;
+        }
         continue;
       }
       if (output.outcome === 'awaiting_email_code' || output.outcome === 'awaiting_sms_code') {

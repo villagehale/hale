@@ -13,6 +13,11 @@ import {
   PROVIDER_TOTP_ALIAS,
   PROVIDER_USERNAME_ALIAS,
 } from '../credentials/bindings';
+import {
+  explicitUrlPort,
+  isActiveNetExactLinkHost,
+  isActiveNetProviderHost,
+} from './activation-link';
 
 /**
  * After ActiveNet activation the site shows a sign-in page. Hale's password rule
@@ -48,7 +53,7 @@ export function decideGeneratedSignIn(input: {
   if (!input.storedGeneratedAccount) return { signIn: false, reason: 'no_credential' };
   const account = httpsPage(input.accountPageUrl);
   const signIn = input.signInPageUrl ? httpsPage(input.signInPageUrl) : null;
-  if (!account || !signIn || !sameSite(account, signIn)) {
+  if (!account || !signIn || !sameAccount(account, signIn)) {
     return { signIn: false, reason: 'other_origin' };
   }
   const hosts = [
@@ -155,10 +160,25 @@ function httpsPage(raw: string): URL | null {
   }
   if (url.protocol !== 'https:') return null;
   if (url.username !== '' || url.password !== '') return null;
+  if (url.port !== '' || explicitUrlPort(raw)) return null;
   const host = url.hostname.toLowerCase().replace(/\.$/, '');
   if (host.length === 0) return null;
   url.hostname = host;
   return url;
+}
+
+/**
+ * The registration host, or the exact ActiveNet activation host for that town.
+ * anprod.active.com and anprodca.active.com are where the mail link signs in.
+ * Another town on either host is another site. An explicit port is already refused.
+ */
+function sameAccount(account: URL, signIn: URL): boolean {
+  if (sameSite(account, signIn)) return true;
+  if (!isActiveNetProviderHost(account.hostname)) return false;
+  if (!isActiveNetExactLinkHost(signIn.hostname)) return false;
+  const wanted = activeNetTownPath(account);
+  const seen = activeNetTownPath(signIn);
+  return !(wanted && seen && wanted !== seen);
 }
 
 function sameSite(account: URL, signIn: URL): boolean {

@@ -17,6 +17,22 @@ const toronto = readFileSync(join(dir, 'fixtures/toronto-activation-email.txt'),
 const richmond = readFileSync(join(dir, 'fixtures/richmond-hill-activation-email.txt'), 'utf8');
 const ajax = readFileSync(join(dir, 'fixtures/ajax-approval-email.txt'), 'utf8');
 
+function gmailMessage(input: { internalDate: string; to: string; href: string }): Response {
+  return Response.json({
+    internalDate: input.internalDate,
+    payload: {
+      headers: [
+        { name: 'From', value: 'City <city@active.com>' },
+        { name: 'To', value: input.to },
+      ],
+      mimeType: 'text/html',
+      body: {
+        data: Buffer.from(`<a href="${input.href}">Activate</a>`).toString('base64url'),
+      },
+    },
+  });
+}
+
 const TORONTO = 'anc.ca.apm.activecommunities.com';
 const TORONTO_LINK =
   'https://anc.ca.apm.activecommunities.com/toronto/ActiveNet_Login/NewAccountActivation?id=fixture-toronto-token';
@@ -142,9 +158,47 @@ describe('activation links', () => {
     expect(query?.q).toContain('from:active.com');
     expect(query?.q).toContain('from:activenetwork.com');
     expect(query?.q).toContain(`from:${TORONTO}`);
-    expect(query?.q).toContain('to:test.parent@example.com');
+    expect(query?.q).toContain('to:"test.parent@example.com"');
     expect(query?.q).toContain(`after:${Math.floor(since.getTime() / 1000)}`);
+    expect(
+      activationMailSearch({
+        providerHost: TORONTO,
+        since,
+        accountEmail: 'parent+city@example.com',
+      })?.q,
+    ).toContain('to:"parent+city@example.com"');
     expect(activationMailSearch({ providerHost: 'register.example.com', since })).toBeNull();
+  });
+
+  it('rejects a port or userinfo on every allowed host', () => {
+    const providers = ['anc.apm.activecommunities.com', 'anc.ca.apm.activecommunities.com'];
+    const vendorHosts = [
+      'activenetwork.com',
+      'www.activenetwork.com',
+      'ca.activenetwork.com',
+      'anprod.active.com',
+      'anprodca.active.com',
+    ];
+    const ports = ['8443', '444', '443'];
+    for (const provider of providers) {
+      const hosts = [provider, `www.${provider}`, ...vendorHosts];
+      for (const host of hosts) {
+        const plain = `https://${host}/activate?id=fixture-token`;
+        expect(canonicalActivationLink(plain, provider), plain).toBe(plain);
+        for (const port of ports) {
+          expect(
+            canonicalActivationLink(`https://${host}:${port}/activate?id=fixture-token`, provider),
+            `${host}:${port}`,
+          ).toBeNull();
+        }
+        expect(
+          canonicalActivationLink(`https://user:pass@${host}/activate?id=fixture-token`, provider),
+        ).toBeNull();
+        expect(
+          canonicalActivationLink(`https://user@${host}/activate?id=fixture-token`, provider),
+        ).toBeNull();
+      }
+    }
   });
 
   it('reads a recorded Toronto message from Gmail and does not call send', async () => {
@@ -184,6 +238,89 @@ describe('activation links', () => {
     expect(urls[0]).toContain('in%3Aanywhere');
     expect(urls.join(' ')).not.toContain('/send');
     expect(info.mock.calls.flat().map(String).join(' ')).not.toContain('fixture-toronto-token');
+  });
+
+  it('reads an inbox message the search index has not listed yet', async () => {
+    const alias = 'parent+city@example.com';
+    const other = 'parent+other@example.com';
+    const link =
+      'https://anprodca.active.com/fixturetown/servlet/OnlineActivate.sdi?id=fixture-ca-token';
+    const since = new Date('2026-12-08T23:30:00.000Z');
+    const fresh = String(since.getTime() + 60_000);
+    const urls: string[] = [];
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const fetchImpl = (async (url: string) => {
+      const text = String(url);
+      urls.push(text);
+      if (text.includes('q=')) return Response.json({ messages: [] });
+      if (text.includes('labelIds=INBOX')) {
+        return Response.json({ messages: [{ id: 'other' }, { id: 'fresh' }] });
+      }
+      if (text.includes('/messages/other')) {
+        return gmailMessage({
+          internalDate: fresh,
+          to: other,
+          href: link,
+        });
+      }
+      if (text.includes('/messages/fresh')) {
+        return gmailMessage({
+          internalDate: fresh,
+          to: `Parent <${alias}>`,
+          href: link,
+        });
+      }
+      return new Response('missing', { status: 404 });
+    }) as typeof fetch;
+    const read = await readGmailActivationLink({
+      accessToken: 'token',
+      providerHost: TORONTO,
+      since,
+      accountEmail: alias,
+      fetchImpl,
+    });
+    expect(read).toEqual({ ok: true, link });
+    expect(urls[0]).toContain('in%3Aanywhere');
+    expect(urls[0]).toContain('parent%2Bcity');
+    expect(urls.some((item) => item.includes('labelIds=INBOX'))).toBe(true);
+    expect(urls.join(' ')).not.toContain('/send');
+    const logged = [info, warn, error]
+      .flatMap((spy) => spy.mock.calls.flat().map(String))
+      .join(' ');
+    expect(logged).not.toContain('fixture-ca-token');
+  });
+
+  it('ignores an activation mail older than the window and one for another alias', async () => {
+    const alias = 'parent+city@example.com';
+    const staleLink =
+      'https://anprodca.active.com/fixturetown/servlet/OnlineActivate.sdi?id=fixture-stale-token';
+    const since = new Date('2026-12-08T23:30:00.000Z');
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const fetchImpl = (async (url: string) => {
+      const text = String(url);
+      if (text.includes('q=')) return Response.json({ messages: [] });
+      if (text.includes('labelIds=INBOX')) return Response.json({ messages: [{ id: 'stale' }] });
+      if (text.includes('labelIds=SPAM')) return Response.json({ messages: [] });
+      if (text.includes('/messages/stale')) {
+        return gmailMessage({
+          internalDate: String(since.getTime() - 60_000),
+          to: alias,
+          href: staleLink,
+        });
+      }
+      return new Response('missing', { status: 404 });
+    }) as typeof fetch;
+    const read = await readGmailActivationLink({
+      accessToken: 'token',
+      providerHost: TORONTO,
+      since,
+      accountEmail: alias,
+      fetchImpl,
+    });
+    expect(read).toEqual({ ok: false, reason: 'none' });
+    expect(info.mock.calls.flat().map(String).join(' ')).not.toContain('fixture-stale-token');
   });
 
   it('fails closed when no link arrives before the timeout', async () => {
