@@ -185,7 +185,7 @@ describe('the structural checks on a draft', () => {
     expect(acceptEmailHandleText('This is Hale.', identity)).toBeNull();
   });
 
-  it('a bubble past two short lines is asked again, then split; too many bubbles stay refused', () => {
+  it('a bubble past two short lines, or more than four, is asked again, then packed', () => {
     expect(acceptEmailHandleText('Hi there.', INPUT)).toBe('Hi there.');
     expect(acceptEmailHandleText('x'.repeat(80), INPUT)).toBe('x'.repeat(80));
     expect(acceptEmailHandleText('x'.repeat(81), INPUT)).toBeNull();
@@ -198,7 +198,45 @@ describe('the structural checks on a draft', () => {
     expect(settled?.split('\n\n').every((bubble) => bubble.length <= 80)).toBe(true);
     const many = ['one', 'two', 'three', 'four', 'five'].join('\n\n');
     expect(acceptEmailHandleText(many, INPUT)).toBeNull();
+    const packed = acceptEmailHandleText(many, INPUT, { settle: true });
+    expect(packed?.split(/\n\n/u).length).toBeLessThanOrEqual(4);
+    for (const word of ['one', 'two', 'three', 'four', 'five']) expect(packed).toContain(word);
     expect(acceptEmailHandleText("I don't have an answer on ballet.", INPUT)).toBeNull();
+    expect(
+      acceptEmailHandleText("I don't have an answer on ballet.", INPUT, { settle: true }),
+    ).toBeNull();
+  });
+
+  it('a five-bubble fever draft is asked once, then sent with 911 still in it', async () => {
+    const health: EmailHandleReplyInput = {
+      ...INPUT,
+      parentWords: 'my son has a 40 degree fever and is limp',
+      answer: {
+        state: 'health',
+        facts: { healthLine: "your child's doctor's after-hours line", emergency: '911' },
+        mustInclude: ['911'],
+      },
+    };
+    const fever = [
+      "Your child's doctor's after-hours line.",
+      'A 40 degree fever.',
+      'He is limp.',
+      'Call 911.',
+      'This is Hale.',
+    ].join('\n\n');
+    expect(acceptEmailHandleText(fever, health)).toBeNull();
+    const sent = acceptEmailHandleText(fever, health, { settle: true });
+    expect(sent).toContain('911');
+    expect(sent?.split(/\n\n/u).length).toBeLessThanOrEqual(4);
+    expect(sent).toContain('40');
+    expect(sent).toContain('fever');
+    const { voice, seen } = scripted([{ numberGiven: false, text: fever }], [OK]);
+    const written = await voice.write(health);
+    expect(written.status).toBe('written');
+    if (written.status !== 'written') return;
+    expect(written.text).toContain('911');
+    expect(written.text.split(/\n\n/u).length).toBeLessThanOrEqual(4);
+    expect(seen[1]).toMatchObject({ previousTextNotSent: 'too_many_bubbles' });
   });
 
   it('a link, and a time nobody gave, are refused; a time the answer gave is not', () => {

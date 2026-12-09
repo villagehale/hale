@@ -83,8 +83,9 @@ async function run(mode) {
     const request = await voice.emailHandleReplyRequest(input);
     const draft = await call(id, request);
     const raw = String(draft.value?.text ?? '');
-    // One recorded draw. A bubble past about 80 characters is settled the way a
-    // rewrite that is still long is sent: split at the model's own sentences.
+    // One recorded draw. A bubble past about 80 characters, or more than four,
+    // is settled the way a rewrite that is still over is sent: packed onto the
+    // model's own sentences, with no words added.
     const accepted = draft.dry ? null : voice.acceptEmailHandleText(raw, input);
     const body = draft.dry
       ? null

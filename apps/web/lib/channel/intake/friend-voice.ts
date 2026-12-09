@@ -46,6 +46,7 @@ import { friendVoiceKeepAnsweringEnabled } from './friend-voice-keep-answering';
 import { friendVoiceModelFieldsEnabled } from './friend-voice-model-fields';
 import type { HouseholdGroupFact } from './household-group';
 import { HALE_IDENTITY, NAMES_HALE_COMPANY } from './identity-challenge';
+import { LEADS_WITH_NO_ANSWER } from './no-answer-frame';
 import {
   type KidActivity,
   ONBOARDING_ORDER,
@@ -178,6 +179,16 @@ export const PLACE_ATTEMPT_TIMEOUT_MS = 20_000;
  * first-reply sweep a minute later (first-reply-recovery.ts), which has the full budget.
  */
 export const OPENING_ATTEMPT_TIMEOUT_MS = 4_500;
+
+/**
+ * The opening turn's per-attempt budget. Dark stays at {@link OPENING_ATTEMPT_TIMEOUT_MS}
+ * (both attempts under ten seconds, #812). The lit walk's addendum is larger than that
+ * budget was set for, and a first text that already names two kids times out into a
+ * silent turn. Lit uses the normal attempt budget instead.
+ */
+export function openingAttemptTimeoutMs(): number | undefined {
+  return threadOnboardingV2Enabled() ? undefined : OPENING_ATTEMPT_TIMEOUT_MS;
+}
 
 export const FRIEND_STEPS = [
   'place',
@@ -3062,9 +3073,25 @@ export function judgeFriendReply(
   return { ok: true };
 }
 
-/** A reply that leads with the lack. Copy, not a reading of what the parent meant. */
-const LEADS_WITH_NO_ANSWER =
-  /\b(?:do not|don['’]t) have an answer\b|\bno answer on\b|\bpas de r[eé]ponse\b/iu;
+/** Health activities the model marked, long enough that a substring match is the name. */
+function healthPhrases(activities: readonly { activity: string; health?: boolean }[]): string[] {
+  return activities
+    .filter((item) => item.health === true)
+    .map((item) => item.activity.trim())
+    .filter((phrase) => phrase.length >= 4);
+}
+
+function replyNamesHealth(reply: string, phrases: readonly string[]): boolean {
+  const folded = reply.toLowerCase();
+  return phrases.some((phrase) => folded.includes(phrase.toLowerCase()));
+}
+
+/** Drop sentences that name a health activity. No words are added. */
+function replyWithoutHealthNames(reply: string, phrases: readonly string[]): string {
+  return sentencePieces(reply)
+    .filter((sentence) => !replyNamesHealth(sentence, phrases))
+    .join(' ');
+}
 
 /** About two short lines. The Kat walk keeps {@link KAT_BUBBLE_MAX}. */
 const LIT_WALK_BUBBLE_MAX = 80;
@@ -3663,6 +3690,26 @@ export async function speakFriend(
       // Lit, a bubble past about one phone line is cut at its own sentence ends. Whole
       // sentences, in order; nothing is added or dropped.
       if (intakeKatWalkEnabled()) composed = splitLongBubbles(composed, KAT_BUBBLE_SOFT);
+      // A health activity stays with the parent who said it. The reply does not repeat it.
+      if (threadOnboardingV2Enabled()) {
+        const phrases = healthPhrases(capture.activities ?? []);
+        if (phrases.length > 0 && replyNamesHealth(composed.reply, phrases)) {
+          if (!last) {
+            noteRefusal({ reason: 'health_echo', step: input.step, prompt }, 'unusable');
+            return {
+              fail: 'unusable',
+              capture,
+              retry: { draft: composed.reply.trim(), problem: retryProblem('health_echo') },
+            };
+          }
+          const kept = replyWithoutHealthNames(composed.reply, phrases).trim();
+          if (kept.length === 0) {
+            noteRefusal({ reason: 'health_echo', step: input.step, prompt }, 'unusable');
+            return { fail: 'unusable', capture };
+          }
+          composed = { ...composed, reply: kept };
+        }
+      }
       const draft = composed.reply.trim();
       if (await options.replyDiscardedWhen?.(capture)) {
         return {
@@ -4422,6 +4469,7 @@ export function retryProblem(
     | 'join'
     | 'other_connector'
     | 'unbacked_save'
+    | 'health_echo'
     | 'unbacked_claim'
     | 'no_group_bubble'
     | 'stop_still_asking'
@@ -4486,8 +4534,10 @@ export function retryProblem(
       return "The draft offered to connect the connector this step is not (Gmail on the calendar step, the calendar on the Gmail step), but the link under it connects only this step's. Ask about this step's connector only; the other one comes later.";
     case 'schedule':
       return 'A scheduleAdd pointed at a line that does not fit that child or is not on the map, so nothing was saved. Use the n of a map line that matches, for a child its ages suit. When no line matches, nothing is saved: do not say it was, and do not confirm a day or time for it.';
+    case 'health_echo':
+      return 'The reply names a health or care activity. Someone else may be reading this thread. Acknowledge it without the name or the kind of care, and name the other activities they said. Write it again.';
     case 'unbacked_save':
-      return 'It says something was saved, added or set, and nothing was saved this turn. Do not say it was or confirm a day or time for it; say plainly it is not saved.';
+      return 'It says something was saved, noted, added or set, and nothing was saved this turn. Take that claim out. Keep the acknowledgement of what they already do. Do not take it back by saying you only have reminders for programs from the map, and do not confirm a day or time for a reminder.';
     case 'unbacked_claim':
       return 'It promised something Hale does not do from here (an invite, or a change to how Hale texts). Leave that promise out.';
     case 'question':

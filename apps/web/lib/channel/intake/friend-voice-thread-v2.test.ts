@@ -7,11 +7,13 @@ import { loadCronSkill } from '~/lib/cron/skill';
 import {
   type FriendComposed,
   type FriendVoiceInput,
+  OPENING_ATTEMPT_TIMEOUT_MS,
   createFriendVoiceComposer,
   friendVoiceContext,
   friendVoiceSystem,
   judgeFriendReply,
   onboardingReplyToolSchema,
+  openingAttemptTimeoutMs,
   parseReplyTool,
   retryProblem,
   settleLitWalkReply,
@@ -89,6 +91,14 @@ function lit() {
   // The in-thread walk rides the friend walk.
   vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
 }
+
+describe('the opening attempt budget', () => {
+  it('stays at 4.5s while dark, and uses the normal budget once the lit walk is on', () => {
+    expect(openingAttemptTimeoutMs()).toBe(OPENING_ATTEMPT_TIMEOUT_MS);
+    lit();
+    expect(openingAttemptTimeoutMs()).toBeUndefined();
+  });
+});
 
 // Dark is pinned, not assumed: the flags-on CI job turns every default-off flag on.
 beforeEach(() => {
@@ -742,5 +752,47 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
     expect(spoken.source).toBe('unsent');
     expect(spoken.capture.connectGoogle ?? null).toBeNull();
     expect(spoken.capture.googleLater).not.toBe(true);
+  });
+});
+
+describe('lit: a health activity is not repeated', () => {
+  const activities = [
+    { child: 'Maya', activity: 'speech therapy', when: 'Mondays', health: true },
+    { child: 'Maya', activity: 'ballet', when: 'Tuesdays' },
+  ];
+  const turn = blank({
+    step: 'activities',
+    parentWords: 'Maya has speech therapy on Mondays and does ballet on Tuesdays',
+    checklist: { ...LIT_CHECKLIST, activities: false, name: false },
+    children: [{ name: 'Maya', ageMonths: 72 }],
+  });
+
+  beforeEach(() => {
+    lit();
+  });
+
+  it('asks once, and on the last try sends the reply without those words', async () => {
+    const echoed = 'Speech therapy on Mondays. Ballet on Tuesdays. What should I call you?';
+    const seen: string[] = [];
+    const composer = {
+      async compose(input: FriendVoiceInput) {
+        seen.push(input.retry?.problem ?? '');
+        return {
+          reply: echoed,
+          capture: { activities },
+          asks: true,
+          parentQuestion: false,
+          connectorsOffered: [],
+          joinPointer: null,
+          claimsSaved: false,
+        } satisfies FriendComposed;
+      },
+    };
+    const spoken = await speakFriend(composer, turn, { page: async () => undefined });
+    expect(seen[1]).toContain('health');
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body.toLowerCase()).not.toContain('speech');
+    expect(spoken.body).toContain('Ballet');
+    expect(spoken.body).toContain('?');
   });
 });
