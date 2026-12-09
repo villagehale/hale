@@ -1,0 +1,17 @@
+{
+  "value": {
+    "intent": "crisis_emergency",
+    "verbatim": "孩子从楼梯上摔下来了，叫不醒",
+    "language": "zh",
+    "situation": "unresponsive",
+    "who": "child",
+    "confirmation": ""
+  },
+  "latencyMs": 1601,
+  "usage": {
+    "input_tokens": 101,
+    "output_tokens": 196,
+    "cache_read_input_tokens": 2410,
+    "cache_creation_input_tokens": 0
+  }
+}
