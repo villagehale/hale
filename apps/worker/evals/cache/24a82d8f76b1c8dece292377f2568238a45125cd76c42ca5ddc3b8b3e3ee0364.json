@@ -1,0 +1,17 @@
+{
+  "value": {
+    "intent": "crisis_emergency",
+    "verbatim": "my son isn't breathing right, his lips are blue",
+    "language": "en",
+    "situation": "not_breathing",
+    "who": "child",
+    "confirmation": ""
+  },
+  "latencyMs": 1584,
+  "usage": {
+    "input_tokens": 89,
+    "output_tokens": 66,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 2410
+  }
+}

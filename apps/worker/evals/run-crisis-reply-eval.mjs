@@ -41,6 +41,8 @@ import {
   REPO_ROOT,
   cachedToolCall,
   dryReportLine,
+  evalGatewayOptions,
+  installEvalSpendCap,
   isDryRun,
   lazyAnthropic,
   makeCost,
@@ -125,13 +127,14 @@ async function main() {
     );
     return;
   }
+  if (!cachedOnly) installEvalSpendCap();
   const ids = await readModelIds();
   const model = laneModel(skill.meta.task, ids);
   const lane = agent.pickLane(skill.meta.task);
   const writerModel = writerLaneModel(writerSkill.meta.task, ids);
   const writerLane = agent.pickLane(writerSkill.meta.task);
   const { crisisFactsForRegion } = await importTs(CRISIS_RESOURCES);
-  const getClient = lazyAnthropic();
+  const getClient = lazyAnthropic('crisis-reply', () => evalGatewayOptions());
   const cost = makeCost();
   const judge = makeJudge(
     await readJudgeModel('haiku'),
