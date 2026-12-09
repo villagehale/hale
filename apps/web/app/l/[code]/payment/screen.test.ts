@@ -28,7 +28,8 @@ describe('the payment page', () => {
   it('ready is the boarding pass, the tracker and the navy pay button', () => {
     const page = html('ready');
     expect(page).toContain('Swim Kids 3');
-    expect(page).toContain('{kid}');
+    expect(page).toContain('Sam');
+    expect(page).not.toMatch(/\{[^{}]*\}/);
     expect(page).toContain('City of Toronto');
     expect(page).toContain('$18.15');
     expect(page).toContain('Found');
@@ -67,7 +68,7 @@ describe('the payment page', () => {
     expect(page).toContain('allow="autoplay; payment; publickey-credentials-get"');
     expect(page).toContain('referrerPolicy="no-referrer"');
     expect(page).not.toContain('clipboard');
-    expect(page).toContain('Swim Kids 3 · {kid}');
+    expect(page).toContain('Swim Kids 3 · Sam');
     expect(page).toContain('$18.15');
     expect(page).toContain('9:40');
     expect(page).toContain('left');
@@ -114,7 +115,7 @@ describe('the payment page', () => {
     expect(expired).toContain('The hold');
     expect(expired).toContain('ran out.');
     expect(expired).toContain('Swim Kids 3');
-    expect(expired).toContain('I&#x27;m grabbing {kid}&#x27;s spot again.');
+    expect(expired).toContain('I&#x27;m grabbing Sam&#x27;s spot again.');
     expect(expired).toContain('Try 1 of 2');
     expect(expired).not.toContain('Pay $18.15');
 
@@ -173,6 +174,28 @@ describe('the payment page', () => {
     expect(page).toContain('Text Hale');
     expect(page).toContain('Found');
     expect(page).not.toMatch(/charged|refund/i);
+  });
+
+  it('never paints an unfilled placeholder, on a stub or a real payload', () => {
+    const ready = paymentPreviewFixture('ready');
+    if (!ready) throw new Error('ready');
+    const page = renderToStaticMarkup(
+      createElement(PaymentHandoff, {
+        code: 'preview',
+        smsHref: SMS,
+        fallbackHost: ready.providerHost,
+        initial: {
+          ...ready,
+          child: '{kid}',
+          program: 'Swim {kid}',
+          calendar: ready.calendar ? { ...ready.calendar, title: 'Swim Kids 3 · {kid}' } : null,
+        },
+        preview: true,
+      }),
+    );
+    expect(page).not.toMatch(/\{[^{}]*\}/);
+    expect(page).toContain('Swim');
+    expect(page).not.toContain('Spot held for');
   });
 
   it('a real link paints no child and no live view until the state loads', () => {

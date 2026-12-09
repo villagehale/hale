@@ -4,6 +4,7 @@ import {
   calendarEventPath,
   heldUntilText,
   isPaymentHandoffPurpose,
+  parentFacingText,
   parsePaymentHandoff,
   paySiteName,
   paymentPreviewFixture,
@@ -130,7 +131,7 @@ describe('the static hold line', () => {
     expect(paySiteName('City of Toronto')).toBe('Toronto');
     expect(paySiteName('Halton Hills')).toBe('Halton Hills');
     expect(paySiteName(null)).toBeNull();
-    expect(ready.child).toBe('{kid}');
+    expect(ready.child).toBe('Sam');
     expect(ready.price).toBe('$18.15');
   });
 });
@@ -238,7 +239,12 @@ describe('paymentPreviewFixture', () => {
     const paid = paymentPreviewFixture('paid');
     const full = paymentPreviewFixture('full');
     expect(ready?.price).toBe('$18.15');
-    expect(ready?.child).toBe('{kid}');
+    expect(ready?.child).toBe('Sam');
+    expect(parentFacingText('{kid}')).toBeNull();
+    expect(parentFacingText('Swim {kid} 3')).toBe('Swim 3');
+    expect(
+      parsePaymentHandoff({ state: 'ready', child: '{kid}', program: 'Swim Kids 3' })?.child,
+    ).toBeNull();
     expect(ready?.calendarToken).toBeNull();
     expect(paid?.calendarToken).toBe('preview');
     expect(full?.price).toBe('$18.15');

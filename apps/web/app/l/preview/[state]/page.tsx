@@ -44,8 +44,8 @@ export default async function PaymentPreviewPage({
     return (
       <TakeoverScreen
         code="preview"
-        host="haltonhills.perfectmind.com"
-        title="Sign in to Halton Hills"
+        host="efun.toronto.ca"
+        title="Sign in to Toronto"
         description="Preschool swim"
         smsHref="sms:+14165550100"
         phoneViewport
@@ -58,8 +58,8 @@ export default async function PaymentPreviewPage({
     return (
       <TakeoverScreen
         code="preview"
-        host="haltonhills.perfectmind.com"
-        title="Sign in to Halton Hills"
+        host="efun.toronto.ca"
+        title="Sign in to Toronto"
         description="Preschool swim"
         smsHref="sms:+14165550100"
         phoneViewport
@@ -69,7 +69,7 @@ export default async function PaymentPreviewPage({
   if (state === 'done') {
     return <TakeoverDoneScreen smsHref="sms:+14165550100" />;
   }
-  if (state === 'gone') return <GoneScreen />;
+  if (state === 'gone') return <GoneScreen smsHref="sms:+14165550100" />;
   if (state === 'left') {
     const paying = paymentPreviewFixture('paying');
     if (!paying) notFound();

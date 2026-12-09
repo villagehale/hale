@@ -220,6 +220,6 @@ export function SavedScreen({ host, smsHref }: { host: string; smsHref: string |
   );
 }
 
-export function GoneScreen() {
-  return <PaymentMessage heading={SPENT_LINK_LINE} line={null} smsHref={null} button={null} />;
+export function GoneScreen({ smsHref = null }: { smsHref?: string | null }) {
+  return <PaymentMessage heading={SPENT_LINK_LINE} line={null} smsHref={smsHref} />;
 }

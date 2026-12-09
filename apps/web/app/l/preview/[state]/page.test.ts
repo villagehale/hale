@@ -44,6 +44,8 @@ describe('/l/preview/:state', () => {
     expect(takeover).toContain('fit=1');
     expect(takeover).toContain('I&#x27;m done');
     expect(takeover).toContain('viewBox="0 0 905.840370 590.701960"');
+    expect(takeover).toContain('Sign in to Toronto');
+    expect(takeover).not.toContain('Halton Hills');
 
     const left = renderToStaticMarkup(
       await PaymentPreviewPage({ params: Promise.resolve({ state: 'left' }) }),
@@ -55,7 +57,9 @@ describe('/l/preview/:state', () => {
     const opening = renderToStaticMarkup(
       await PaymentPreviewPage({ params: Promise.resolve({ state: 'opening' }) }),
     );
-    expect(opening).toContain('Open haltonhills.perfectmind.com');
+    expect(opening).toContain('Open efun.toronto.ca');
+    expect(opening).toContain('Sign in to Toronto');
+    expect(opening).not.toContain('Halton Hills');
     expect(opening).toContain('viewBox="0 0 905.840370 590.701960"');
 
     const done = renderToStaticMarkup(
@@ -68,6 +72,8 @@ describe('/l/preview/:state', () => {
       await PaymentPreviewPage({ params: Promise.resolve({ state: 'gone' }) }),
     );
     expect(gone).toContain('This link has expired. Text Hale for a fresh one.');
+    expect(gone).toContain('>Text Hale<');
+    expect(gone).toContain('sms:+14165550100');
 
     await expect(
       PaymentPreviewPage({ params: Promise.resolve({ state: 'nope' }) }),
@@ -79,7 +85,10 @@ describe('/l/preview/:state', () => {
     vi.stubEnv('VERCEL_ENV', 'preview');
     vi.stubEnv('NODE_ENV', 'production');
     const html = renderToStaticMarkup(PaymentStandInPage());
-    expect(html).toContain('{kid}');
+    expect(html).toContain('Sam');
+    expect(html).not.toMatch(/\{[^{}]*\}/);
+    expect(html).toContain('viewBox="0 0 905.840370 590.701960"');
+    expect(html).toContain('/connect/hale-logo.jpeg');
     expect(html).toContain('City of Toronto');
     expect(html).toContain('$18.15');
     expect(html).not.toContain('Ada');

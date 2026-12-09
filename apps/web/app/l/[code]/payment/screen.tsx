@@ -15,6 +15,7 @@ import {
   paySiteName,
   postPaymentAnswer,
   postPaymentView,
+  sanitizePaymentView,
   withFallbackHost,
 } from './client';
 import { PAYMENT_COPY } from './copy';
@@ -967,6 +968,8 @@ export function PaymentHandoff({
     if (next.state === 'paying') setLeft(true);
   };
 
+  const face = view ? sanitizePaymentView(view) : null;
+
   if (gone) {
     return <PaymentMessage heading={SPENT_LINK_LINE} line={null} smsHref={smsHref} />;
   }
@@ -975,12 +978,12 @@ export function PaymentHandoff({
       <Shell paid={false}>
         <StoppedTicket
           kicker=""
-          provider={view?.provider ?? null}
+          provider={face?.provider ?? null}
           headline={PAYMENT_COPY.leftHeading}
           tight
           sub={PAYMENT_COPY.leftLine}
           mark={<Hourglass />}
-          cells={view ? classWhen(view) : []}
+          cells={face ? classWhen(face) : []}
         />
         {smsHref ? (
           <div className={`${styles.pad} ${styles.actions}`}>
@@ -1002,10 +1005,11 @@ export function PaymentHandoff({
       </Plain>
     );
   }
-  if (view.state === 'paying' && src) {
+  if (!face) return null;
+  if (face.state === 'paying' && src) {
     return (
       <PayingChrome
-        view={view}
+        view={face}
         src={src}
         preview={preview}
         error={error}
@@ -1013,10 +1017,10 @@ export function PaymentHandoff({
       />
     );
   }
-  if (view.state === 'paying') {
+  if (face.state === 'paying') {
     return (
       <Plain>
-        <h1 className={styles.headline}>{view.program ?? PAYMENT_COPY.wordmark}</h1>
+        <h1 className={styles.headline}>{face.program ?? PAYMENT_COPY.wordmark}</h1>
         <p className={styles.note}>{error ?? PAYMENT_COPY.opening}</p>
         {error ? (
           <div className={styles.actions}>
@@ -1035,7 +1039,7 @@ export function PaymentHandoff({
   }
   return (
     <PaymentStateView
-      view={view}
+      view={face}
       smsHref={smsHref}
       busy={busy}
       error={error}

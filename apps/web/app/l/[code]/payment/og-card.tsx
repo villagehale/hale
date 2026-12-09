@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 import type { ReactElement, ReactNode } from 'react';
-import { type PaymentHandoffView, heldUntilText, paySiteName } from './client';
+import { type PaymentHandoffView, heldUntilText, paySiteName, sanitizePaymentView } from './client';
 import { PAYMENT_COPY } from './copy';
 
 const WIDTH = 1200;
@@ -17,14 +17,15 @@ const CREAM_INK = '#F7F4EC';
 
 /** The sentence under a preview image. A real /l document keeps the host as its title. */
 export function paymentOgTitle(view: PaymentHandoffView): string {
-  if (view.state === 'paid' && view.program) return PAYMENT_COPY.ogConfirmedTitle(view.program);
-  if (view.state === 'expired') return PAYMENT_COPY.ogExpiredTitle;
-  if (view.state === 'full') return PAYMENT_COPY.ogFullTitle;
-  if (view.state === 'failed') return PAYMENT_COPY.failedHeading;
-  if (view.child && view.program && view.price) {
-    return PAYMENT_COPY.ogPayTitle(view.child, view.program, view.price);
+  const face = sanitizePaymentView(view);
+  if (face.state === 'paid' && face.program) return PAYMENT_COPY.ogConfirmedTitle(face.program);
+  if (face.state === 'expired') return PAYMENT_COPY.ogExpiredTitle;
+  if (face.state === 'full') return PAYMENT_COPY.ogFullTitle;
+  if (face.state === 'failed') return PAYMENT_COPY.failedHeading;
+  if (face.child && face.program && face.price) {
+    return PAYMENT_COPY.ogPayTitle(face.child, face.program, face.price);
   }
-  return view.providerHost ?? view.provider ?? 'Hale';
+  return face.providerHost ?? face.provider ?? 'Hale';
 }
 
 function file(...parts: string[]): Buffer | null {
@@ -517,9 +518,10 @@ function Card({ view, logo }: { view: PaymentHandoffView; logo: string | null })
 
 /** Static link card. The hold time is a formatted clock, not a ticking ring. */
 export function renderPaymentCard(view: PaymentHandoffView): ImageResponse {
+  const face = sanitizePaymentView(view);
   const logo = logoSrc();
   const loaded = fonts();
   const shared = { width: WIDTH, height: HEIGHT };
-  if (loaded.length === 0) return new ImageResponse(<Card view={view} logo={logo} />, shared);
-  return new ImageResponse(<Card view={view} logo={logo} />, { ...shared, fonts: loaded });
+  if (loaded.length === 0) return new ImageResponse(<Card view={face} logo={logo} />, shared);
+  return new ImageResponse(<Card view={face} logo={logo} />, { ...shared, fonts: loaded });
 }

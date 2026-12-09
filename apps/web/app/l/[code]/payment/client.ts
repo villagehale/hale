@@ -80,7 +80,8 @@ export type PaymentResult =
   | { ok: true; view: PaymentHandoffView }
   | { ok: false; reason: 'gone' | 'retry' };
 
-const PREVIEW_CHILD = '{kid}';
+/** A fixture name. Not a family, and not an unfilled `{token}`. */
+const PREVIEW_CHILD = 'Sam';
 const PREVIEW_PROGRAM = 'Swim Kids 3';
 const PREVIEW_PROVIDER = 'City of Toronto';
 const PREVIEW_HOST = 'efun.toronto.ca';
@@ -115,10 +116,63 @@ export function isPaymentHandoffPurpose(
   return purpose.kind === 'takeover' && purpose.takeover === 'payment';
 }
 
+/** `{kid}` and any other unfilled brace token. A parent never sees one. */
+const UNFILLED = /\{[^{}]*\}/g;
+
+export function parentFacingText(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const cleaned = value.replace(UNFILLED, ' ').replace(/\s+/g, ' ').trim();
+  return cleaned.length > 0 ? cleaned : null;
+}
+
 function textOrNull(value: unknown): string | null {
   if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : null;
+  return parentFacingText(value);
+}
+
+export function sanitizePaymentView(view: PaymentHandoffView): PaymentHandoffView {
+  const text = parentFacingText;
+  const calendar = view.calendar
+    ? {
+        weekday: text(view.calendar.weekday),
+        day: text(view.calendar.day),
+        month: text(view.calendar.month),
+        title: text(view.calendar.title),
+        detail: text(view.calendar.detail),
+        repeats: text(view.calendar.repeats),
+      }
+    : null;
+  const options = view.options
+    ?.map((option) => {
+      const title = text(option.title);
+      const detail = text(option.detail);
+      return title && detail ? { title, detail } : null;
+    })
+    .filter((option): option is { title: string; detail: string } => option !== null);
+  return {
+    ...view,
+    program: text(view.program),
+    child: text(view.child),
+    provider: text(view.provider),
+    providerHost: text(view.providerHost),
+    price: text(view.price),
+    level: text(view.level),
+    when: text(view.when),
+    dates: text(view.dates),
+    datesNote: text(view.datesNote),
+    where: text(view.where),
+    whereNote: text(view.whereNote),
+    bring: text(view.bring),
+    confirmation: text(view.confirmation),
+    firstClass: text(view.firstClass),
+    firstClassNote: text(view.firstClassNote),
+    calendar: calendar && Object.values(calendar).some((part) => part !== null) ? calendar : null,
+    heldUntil: text(view.heldUntil),
+    remainingLabel: text(view.remainingLabel),
+    tryLabel: text(view.tryLabel),
+    endedLabel: text(view.endedLabel),
+    options: options && options.length > 0 ? options : null,
+  };
 }
 
 function numberOrNull(value: unknown): number | null {

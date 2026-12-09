@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { paymentPreviewAllowed } from '../../[code]/handoff-flags';
 import { paymentPreviewFixture } from '../../[code]/payment/client';
+import { HaleLockup } from '../../lockup';
 import styles from './stand-in.module.css';
 
 export const dynamic = 'force-dynamic';
@@ -21,6 +22,9 @@ export default function PaymentStandInPage() {
   if (!paymentPreviewAllowed()) notFound();
   return (
     <main className={styles.page}>
+      <div className={styles.brand}>
+        <HaleLockup />
+      </div>
       <p className={styles.banner}>{STAND_IN?.provider}</p>
       <div className={styles.body}>
         <h1>Preschool swim</h1>

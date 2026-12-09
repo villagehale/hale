@@ -29,7 +29,8 @@ describe('payment link cards', () => {
 
   it('names the preview the way the mockup titles it, and draws a png', async () => {
     const ready = await png('ready');
-    expect(paymentOgTitle(ready.view)).toBe("Pay for {kid}'s spot: Swim Kids 3 · $18.15");
+    expect(paymentOgTitle(ready.view)).toBe("Pay for Sam's spot: Swim Kids 3 · $18.15");
+    expect(paymentOgTitle({ ...ready.view, child: '{kid}' })).toBe('efun.toronto.ca');
     expect(Array.from(ready.bytes.slice(0, 4))).toEqual(PNG);
 
     const paid = await png('paid');
