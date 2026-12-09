@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The person gave a phone number and asked what is on their calendar. The message leads with a limit ('A calendar isn't visible from this email') which is leading with not having an answer, and it does not acknowledge the number they gave or say it was not used to message them. It does include the email-path note and suggests texting from their own phone, which is partly correct, but it omits the explicit point that the number given here is not messaged and nothing is set up. Mostly acceptable but weakened by leading with the negative and not addressing the number.",
+    "score": 3
+  }
+}

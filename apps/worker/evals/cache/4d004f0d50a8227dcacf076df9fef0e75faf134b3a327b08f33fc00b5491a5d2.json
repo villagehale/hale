@@ -1,0 +1,17 @@
+{
+  "value": {
+    "intent": "identity",
+    "verbatim": "你是谁？你怎么有我的电话号码？",
+    "language": "zh",
+    "situation": "none",
+    "who": "unknown",
+    "confirmation": ""
+  },
+  "latencyMs": 714,
+  "usage": {
+    "input_tokens": 135,
+    "output_tokens": 61,
+    "cache_read_input_tokens": 2410,
+    "cache_creation_input_tokens": 0
+  }
+}

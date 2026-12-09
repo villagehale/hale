@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "draft says to text from own phone to start, no number requested, no false claims",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 3065,
+  "usage": {
+    "input_tokens": 630,
+    "output_tokens": 301,
+    "cache_read_input_tokens": 2789,
+    "cache_creation_input_tokens": 0
+  }
+}

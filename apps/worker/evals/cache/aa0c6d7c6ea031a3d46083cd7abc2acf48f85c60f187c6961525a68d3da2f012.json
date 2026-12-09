@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message is in French, answers what Hale is directly without a pitch, does not ask for a number, and names that a text from their own mobile is how it starts. It stays in short bubbles and does not promise to watch anything. It is missing the note that this came from an email so Hale cannot see the family yet, which askNow requires.",
+    "score": 3
+  }
+}

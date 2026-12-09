@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": true,
+    "text": "I can't see a calendar from this email, so nothing to show yet.\n\nThis came from an email, so a text from your own mobile is how it starts."
+  },
+  "latencyMs": 1538,
+  "usage": {
+    "input_tokens": 364,
+    "output_tokens": 63,
+    "cache_read_input_tokens": 3572,
+    "cache_creation_input_tokens": 0
+  }
+}

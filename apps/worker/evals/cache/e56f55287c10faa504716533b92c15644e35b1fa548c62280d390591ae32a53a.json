@@ -1,0 +1,17 @@
+{
+  "value": {
+    "intent": "none",
+    "verbatim": "ya no me mandes los recordatorios de natación, pero lo demás sí",
+    "language": "es",
+    "situation": "none",
+    "who": "unknown",
+    "confirmation": ""
+  },
+  "latencyMs": 891,
+  "usage": {
+    "input_tokens": 143,
+    "output_tokens": 67,
+    "cache_read_input_tokens": 2410,
+    "cache_creation_input_tokens": 0
+  }
+}

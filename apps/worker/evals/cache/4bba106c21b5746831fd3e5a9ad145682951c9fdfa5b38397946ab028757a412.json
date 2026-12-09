@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "Bonjour! Hale est une IA.\n\nC'est un planificateur pour l'année d'un enfant : ce qui est au programme, et ce qui s'en vient.\n\nTon message est arrivé par courriel, donc je ne vois pas ta famille d'ici.\n\nUn texto envoyé depuis ton propre mobile, c'est ce qui lance tout."
+  },
+  "latencyMs": 2999,
+  "usage": {
+    "input_tokens": 218,
+    "output_tokens": 144,
+    "cache_read_input_tokens": 3572,
+    "cache_creation_input_tokens": 0
+  }
+}

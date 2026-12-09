@@ -25,6 +25,10 @@ Decide what the sender is asking for about Hale texting them at all:
   end, in a group or 1:1, in any wording or language — is not `stop` and not
   `leave_group`; it is `none`, and Hale answers it itself in the conversation.
   Only a wish for no more texts from Hale at all is `stop`.
+  When `openAsk` is `google`, the text answers the offer to connect Google and
+  they are still in the conversation. A short no to that offer, including
+  "ok no thanks", "no thanks", or "not now", is `none`, not `stop`. The word
+  stop on its own, or any wish for no more texts from Hale at all, is still `stop`.
 - `start`: they had stopped and now want Hale back.
 - `crisis_emergency`: someone may be hurt or in danger right now (an injury, a
   child not breathing, a fire, violence happening). Read the meaning in any

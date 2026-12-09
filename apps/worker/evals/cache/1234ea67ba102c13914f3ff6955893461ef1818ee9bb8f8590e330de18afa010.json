@@ -1,0 +1,21 @@
+{
+  "value": {
+    "reply": "Great, the link is above. Tap it, then Advanced and continue on Google's screen.\n\nNow, which reminders would you like for Maya's swim lessons on Saturdays?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "connectGoogle": true
+  },
+  "latencyMs": 1851,
+  "usage": {
+    "input_tokens": 861,
+    "output_tokens": 249,
+    "cache_read_input_tokens": 8953,
+    "cache_creation_input_tokens": 0
+  }
+}

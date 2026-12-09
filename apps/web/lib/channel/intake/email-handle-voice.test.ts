@@ -246,15 +246,64 @@ describe('the structural checks on a draft', () => {
     expect(seen[1]).toMatchObject({ previousTextNotSent: 'too_many_bubbles' });
   });
 
-  it('sentences that cannot fit in four bubbles of 80 are not sent as one long bubble', async () => {
+  it('sentences that cannot fit in four bubbles of 80 are not sent as one long bubble', () => {
     const mid = 'A text from your own phone is how it starts today now.';
     expect(mid.length).toBeLessThanOrEqual(80);
     const eight = Array.from({ length: 8 }, () => mid).join(' ');
     const six = Array.from({ length: 6 }, () => `${mid} Today.`).join(' ');
-    expect(acceptEmailHandleText(eight, INPUT, { settle: true })).toBeNull();
-    expect(acceptEmailHandleText(six, INPUT, { settle: true })).toBeNull();
+    for (const crowded of [eight, six]) {
+      const sent = acceptEmailHandleText(crowded, INPUT, { settle: true });
+      expect(sent).not.toBeNull();
+      const bubbles = sent?.split(/\n\n/u) ?? [];
+      expect(bubbles.length).toBeGreaterThan(0);
+      expect(bubbles.length).toBeLessThanOrEqual(4);
+      expect(bubbles.every((bubble) => bubble.length <= 80)).toBe(true);
+      expect(sent?.split(mid).length).toBeLessThan(crowded.split(mid).length);
+    }
+  });
+
+  it('an over-long draft is asked once to be shorter, and that turn is sent', async () => {
+    const mid = 'A text from your own phone is how it starts today now.';
+    const eight = Array.from({ length: 8 }, () => mid).join(' ');
+    const short = 'A text from your own phone is how it starts.';
+    const { voice, seen } = scripted(
+      [
+        { numberGiven: false, text: eight },
+        { numberGiven: false, text: short },
+      ],
+      [OK],
+    );
+    const written = await voice.write(INPUT);
+    expect(written).toEqual({ status: 'written', text: short });
+    expect(seen[1]).toMatchObject({ previousTextNotSent: 'too_long' });
+    if (written.status !== 'written') return;
+    expect(written.text.split(/\n\n/u).every((bubble) => bubble.length <= 80)).toBe(true);
+  });
+
+  it('a sentence past 80 is split at the comma the model wrote, and the turn is sent', () => {
+    const long =
+      'A calendar shows up once a family is set up, and that is not visible from this email. This thread came from an email, so a text from your own phone is what starts it.';
+    const sent = acceptEmailHandleText(long, INPUT, { settle: true });
+    expect(sent).not.toBeNull();
+    const bubbles = sent?.split(/\n\n/u) ?? [];
+    expect(bubbles.length).toBeGreaterThan(0);
+    expect(bubbles.length).toBeLessThanOrEqual(4);
+    expect(bubbles.every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(sent).toContain('calendar');
+    expect(sent).toContain('your own phone');
+  });
+
+  it('an over-long draft that is not shortened still sends the sentences that fit', async () => {
+    const mid = 'A text from your own phone is how it starts today now.';
+    const eight = Array.from({ length: 8 }, () => mid).join(' ');
     const { voice, seen } = scripted([{ numberGiven: false, text: eight }], [OK]);
-    expect(await voice.write(INPUT)).toEqual({ status: 'unwritten', reason: 'write_failed' });
+    const written = await voice.write(INPUT);
+    expect(written.status).toBe('written');
+    if (written.status !== 'written') return;
+    const bubbles = written.text.split(/\n\n/u);
+    expect(bubbles.length).toBeLessThanOrEqual(4);
+    expect(bubbles.every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(written.text).toContain(mid);
     expect(seen[1]).toMatchObject({ previousTextNotSent: 'too_long' });
   });
 

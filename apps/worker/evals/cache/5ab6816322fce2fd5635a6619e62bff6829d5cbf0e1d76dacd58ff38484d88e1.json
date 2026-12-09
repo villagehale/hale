@@ -1,0 +1,17 @@
+{
+  "value": {
+    "intent": "none",
+    "verbatim": "stop sending the swim reminders but keep the rest",
+    "language": "en",
+    "situation": "none",
+    "who": "unknown",
+    "confirmation": ""
+  },
+  "latencyMs": 759,
+  "usage": {
+    "input_tokens": 134,
+    "output_tokens": 58,
+    "cache_read_input_tokens": 2410,
+    "cache_creation_input_tokens": 0
+  }
+}

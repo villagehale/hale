@@ -8,6 +8,7 @@ import {
   TEXT_READ_MAX_ENTRIES,
   acceptOptOutReading,
   createOptOutReader,
+  optOutReadingKey,
   optOutReadingsAreStored,
   optOutUserMessage,
   readIntentOnce,
@@ -186,6 +187,21 @@ describe('opt-out reader guards (structural, no model)', () => {
     });
     const live = JSON.parse(optOutUserMessage({ text: 'stop texting me', language: null }));
     expect(Object.keys(live).sort()).toEqual(['facts', 'languageHint', 'text']);
+  });
+
+  it('tells the reader when the text is a no to the open Google offer', () => {
+    const offered = JSON.parse(
+      optOutUserMessage({ text: 'ok no thanks', language: 'en', openAsk: 'google' }),
+    );
+    expect(offered.openAsk).toBe('google');
+    const plain = optOutReadingKey({ text: 'ok no thanks', language: 'en', region: null });
+    const google = optOutReadingKey({
+      text: 'ok no thanks',
+      language: 'en',
+      region: null,
+      openAsk: 'google',
+    });
+    expect(google).not.toBe(plain);
   });
 });
 

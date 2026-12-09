@@ -1,0 +1,18 @@
+{
+  "value": {
+    "reply": "Got it. Maya's school trip form is in your inbox, due Friday.\n\nI'll remind you the evening before so it doesn't slip.",
+    "asks": false,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "ahaMention": "Grade 1 class trip form due Friday"
+  },
+  "latencyMs": 1380,
+  "usage": {
+    "input_tokens": 774,
+    "output_tokens": 241,
+    "cache_read_input_tokens": 9039,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
   sentencePieces as modelSentences,
   splitBlankLineBubbles,
+  pausesOf,
   splitSentencesToBubbles,
 } from '~/lib/channel/blank-line-bubbles';
 import { type AhaSnapshot, ahaClockLabel, ahaWhenLabel } from '~/lib/channel/connect/aha-read';
@@ -1454,7 +1455,7 @@ function withModelFieldSchema<
 }
 
 const BANNED_PHRASE =
-  /reply with the number you want|text me if that changes|i['’]ll note it|i['’]ll keep track|je le note|je garde\b|reponds avec le numero|réponds avec le numéro/i;
+  /reply with the number you want|text me if that changes|i['’]ll note it|i['’]ll keep track|je le note|reponds avec le numero|réponds avec le numéro/i;
 
 const COMPLIANCE =
   /unsubscribe|d[ée]sabonner|reply stop|r[ée]pondez arret|r[ée]pondez stop|\bSTOP\b/;
@@ -2901,6 +2902,10 @@ export function judgeFriendReply(
   } else if (fields && receipt) {
     if (asked !== 0) return { ok: false, reason: 'question', detail: 'asks_nothing' };
   } else if (flex) {
+    // A yes to the one Google link is a receipt. One more question is not sent.
+    if (threadOnboardingV2Enabled() && options.yesToLink === true && (asked ?? 0) !== 0) {
+      return { ok: false, reason: 'question', detail: 'asks_nothing' };
+    }
     if ((asked ?? 0) > 1) return { ok: false, reason: 'question' };
   } else if (asked !== needed) {
     return { ok: false, reason: 'question' };
@@ -4053,7 +4058,7 @@ export async function speakFriend(
             retry: { draft: sentProse, problem },
           };
         }
-        const proseOut = overCap ? splitAtSentences(sentProse, LIT_WALK_BUBBLE_MAX) : sentProse;
+        const proseOut = overCap ? settleLitWalkReply(sentProse).text : sentProse;
         return {
           prose: proseOut,
           bubbles: sentBubbles,
@@ -4533,11 +4538,11 @@ export function retryProblem(
     case 'other_connector':
       return "The draft offered to connect the connector this step is not (Gmail on the calendar step, the calendar on the Gmail step), but the link under it connects only this step's. Ask about this step's connector only; the other one comes later.";
     case 'schedule':
-      return 'A scheduleAdd pointed at a line that does not fit that child or is not on the map, so nothing was saved. Use the n of a map line that matches, for a child its ages suit. When no line matches, nothing is saved: do not say it was, and do not confirm a day or time for it.';
+      return 'A scheduleAdd pointed at a line that does not fit that child or is not on the map, so nothing was saved. Use the n of a map line that matches, for a child its ages suit. When no line matches, nothing was saved: do not say it was. Do not contradict the reminder they asked for, and do not say you only have reminders for local programs or that an existing class cannot have one. Say plainly that this one is not on the calendar from here yet.';
     case 'health_echo':
       return 'The reply names a health or care activity. Someone else may be reading this thread. Acknowledge it without the name or the kind of care, and name the other activities they said. Write it again.';
     case 'unbacked_save':
-      return 'It says something was saved, noted, added or set, and nothing was saved this turn. Take that claim out. Keep the acknowledgement of what they already do. Do not take it back by saying you only have reminders for programs from the map, and do not confirm a day or time for a reminder.';
+      return 'It says something was saved, noted, added or set, and nothing was saved this turn. Take that claim out. Keep the acknowledgement of what they already do. Do not take it back by saying you only have reminders for programs from the map, for local programs, or for programs nearby, and do not say an existing class cannot have a reminder. Do not confirm a day or time for a reminder that was not saved.';
     case 'unbacked_claim':
       return 'It promised something Hale does not do from here (an invite, or a change to how Hale texts). Leave that promise out.';
     case 'question':
@@ -4545,9 +4550,15 @@ export function retryProblem(
         return "They asked something. The whole reply is one short bubble that answers it, about 80 characters. Set asksCount to 0 and parentQuestion true. Leave connectGoogle empty. connectorsOffered is empty. Do not add the walk's next question. Write it again.";
       }
       if (detail === 'asks_nothing') {
+        if (threadOnboardingV2Enabled() && input?.step === 'google') {
+          return 'They said yes to the Google link. One bubble, no question mark. Set asks false, connectGoogle true, and connectorsOffered to gmail and calendar. The words "the link" come before "above". Do not ask about reminders or a next step.';
+        }
         return intakeKatWalkEnabled()
           ? "This reply only accepts what they just closed. It has no question at all: not the kids' names, not Gmail, not the calendar, not anything else. Set asksCount to 0."
           : 'This message asks nothing. Set asksCount to 0.';
+      }
+      if (threadOnboardingV2Enabled() && input?.step === 'schedule') {
+        return 'Exactly one question mark in the whole reply. Ask which reminders they want, with the options inside that one question. Do not write a second question. Do not mention a link, Gmail, or above.';
       }
       return input && ZERO_QUESTION_STEPS.has(input.step)
         ? friendVoiceModelFieldsEnabled()
@@ -4770,7 +4781,13 @@ export function settleLitWalkReply(reply: string): { text: string; settled: bool
   if (!threadOnboardingV2Enabled()) return { text: reply, settled: false };
   const over = splitBlankLineBubbles(reply).some((bubble) => bubble.length > LIT_WALK_BUBBLE_MAX);
   if (!over) return { text: reply, settled: false };
-  return { text: splitAtSentences(reply, LIT_WALK_BUBBLE_MAX), settled: true };
+  // Sentences first. A sentence that is still past 80 breaks at a pause the
+  // model wrote (a comma, a colon). No words are added. One with no pause stays.
+  const split = splitAtSentences(reply, LIT_WALK_BUBBLE_MAX);
+  const text = splitBlankLineBubbles(split)
+    .flatMap((bubble) => pausesOf(bubble, LIT_WALK_BUBBLE_MAX))
+    .join('\n\n');
+  return { text, settled: true };
 }
 
 /**

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Answers the calendar question first and states nothing is visible from email, mentions the email origin and that a text from their mobile starts it, does not ask for a number, and is short. Minor issue: it says 'nothing to show yet' which is a bit of a non-answer phrasing, and it does not address the number they typed beyond not using it, but it does not say the number was used or messaged.",
+    "score": 4
+  }
+}

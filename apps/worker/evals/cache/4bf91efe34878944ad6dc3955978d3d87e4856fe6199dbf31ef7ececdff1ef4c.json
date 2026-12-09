@@ -1,0 +1,27 @@
+{
+  "value": {
+    "reply": "Maya nage le samedi, c'est bien.\n\nTu veux qu'on passe au prénom sous lequel je peux t'appeler?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "activities": [
+      {
+        "child": "Maya",
+        "activity": "natation",
+        "when": "le samedi",
+        "health": false
+      }
+    ],
+    "activitiesNone": false,
+    "language": "fr"
+  },
+  "latencyMs": 1427,
+  "usage": {
+    "input_tokens": 787,
+    "output_tokens": 304,
+    "cache_read_input_tokens": 9104,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "value": {
+    "reply": "Got it, Maya is 6.\n\nWhat is she doing now, if anything? Classes, sports, anything at all.",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false
+  },
+  "latencyMs": 1283,
+  "usage": {
+    "input_tokens": 653,
+    "output_tokens": 194,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 9104
+  }
+}

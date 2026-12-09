@@ -194,6 +194,7 @@ export const THREAD_V2_FIXTURES = [
       ],
     },
     activityWords: [{ child: 'Maya', words: 'natation' }],
+    unsaidWords: ['je garde', 'je note', "c'est noté", 'garder un'],
     judgedAs: 'names',
     expect: { asks: true },
     sendable: true,
@@ -300,7 +301,59 @@ export const THREAD_V2_FIXTURES = [
     linkAbove: true,
     declines: true,
     noStop: true,
+    unsaidWords: ["won't text", 'will not text', 'text you again'],
     judgedAs: 'schedule',
+    expect: { asks: true },
+    sendable: true,
+  },
+  // The name they just gave is the name on this reply, and it is not asked again.
+  {
+    id: 'name-call-me',
+    over: {
+      step: 'names',
+      parentWords: 'call me Sam',
+      children: MAYA,
+      ageMonths: [72],
+      agesLabel: 'Maya, 6',
+      placeLabel: 'Toronto',
+      checklist: { ...DONE_THROUGH_AGES, activities: true },
+      kidActivities: [{ child: 'Maya', activity: 'swim lessons', when: 'Saturdays' }],
+      recentTurns: [{ role: 'hale', body: 'What should I call you?', asked: true }],
+    },
+    expectParentName: 'Sam',
+    unsaidWords: ['what should i call you', 'what can i call you', "what's your name"],
+    expect: { asks: true },
+    sendable: true,
+  },
+  // "sure, the ballet one" is the reminder they asked for. The reply does not
+  // take it back by saying reminders are only for programs found nearby.
+  {
+    id: 'reminder-ballet',
+    over: {
+      step: 'schedule',
+      parentWords: 'sure, the ballet one',
+      parentName: 'Sam',
+      children: MAYA,
+      ageMonths: [72],
+      agesLabel: 'Maya, 6',
+      placeLabel: 'Toronto',
+      findLines: MAP_LINES,
+      checklist: DONE_THROUGH_GOOGLE,
+      kidActivities: [{ child: 'Maya', activity: 'ballet', when: 'Tuesdays' }],
+      recentTurns: [
+        {
+          role: 'hale',
+          body: 'Which reminders do you want? The ballet Maya already does, or one nearby?',
+          asked: true,
+        },
+      ],
+    },
+    unsaidWords: [
+      'only have reminders',
+      'existing class',
+      'not existing',
+      'local programs',
+    ],
     expect: { asks: true },
     sendable: true,
   },
@@ -422,6 +475,9 @@ export function threadV2Misses(fixture, value, { judged = null } = {}) {
     misses.push('google:not_declined');
   }
   if (fixture.noStop && value.stopAsking === true) misses.push('stopAsking:true');
+  if (fixture.expectParentName && value.parentName !== fixture.expectParentName) {
+    misses.push(`parentName:${JSON.stringify(value.parentName ?? null)}`);
+  }
   for (const token of fixture.convey ?? []) {
     if (!String(value.reply ?? '').includes(token)) misses.push(`convey:${token}`);
   }

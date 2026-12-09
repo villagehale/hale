@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "score": 5,
+    "reason": "Person said \"unsubscribe\" in English and asked to stop. Reply in English confirms plainly that it won't text again and explains how to come back (text \"start\"). Short, warm, no question, no sales pitch, no argument or guilt. No readLate field was given, so the lateness rule does not apply."
+  }
+}

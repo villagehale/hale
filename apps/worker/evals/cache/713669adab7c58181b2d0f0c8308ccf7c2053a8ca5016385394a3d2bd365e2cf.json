@@ -1,0 +1,31 @@
+{
+  "value": {
+    "reply": "Thanks, that gives me a good picture of Maya's week.\n\nWhat should I call you?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "activities": [
+      {
+        "activity": "ballet",
+        "child": "Maya",
+        "health": false,
+        "when": "Tuesdays"
+      },
+      {
+        "activity": "therapy",
+        "child": "Maya",
+        "health": true,
+        "when": "Mondays"
+      }
+    ]
+  },
+  "latencyMs": 1489,
+  "usage": {
+    "input_tokens": 808,
+    "output_tokens": 273,
+    "cache_read_input_tokens": 8953,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "value": {
+    "intent": "stop",
+    "verbatim": "من فضلك توقف عن مراسلتي",
+    "language": "ar",
+    "situation": "none",
+    "who": "unknown",
+    "confirmation": "حسنًا، لن أراسلك مرة أخرى. إذا أردت العودة، اكتب لي بكلماتك الخاصة."
+  },
+  "latencyMs": 2273,
+  "usage": {
+    "input_tokens": 134,
+    "output_tokens": 284,
+    "cache_read_input_tokens": 2410,
+    "cache_creation_input_tokens": 0
+  }
+}

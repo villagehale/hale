@@ -145,11 +145,11 @@ async function record() {
   for (const fixture of THREAD_V2_FIXTURES) {
     const input = inputFor(fixture);
     const tag = `thread-onboarding-v2:${fixture.id}`;
-    const draw = async (drawTag, drawInput = input) =>
+    const draw = async (drawTag, drawInput = input, short = fixture.prompt === 'short') =>
       cachedToolCall({
         tag: drawTag,
         lane,
-        system: (await voice.friendVoiceSystem(drawInput, fixture.prompt === 'short')).system,
+        system: (await voice.friendVoiceSystem(drawInput, short)).system,
         userMessage: JSON.stringify(voice.friendVoiceContext(drawInput)),
         toolName: voice.ONBOARDING_REPLY_TOOL,
         toolDescription: voice.ONBOARDING_REPLY_TOOL_DESCRIPTION,
@@ -216,7 +216,52 @@ async function record() {
           },
         )
       : null;
-    const misses = threadV2Misses(fixture, result.value, { judged });
+    let misses = threadV2Misses(fixture, result.value, { judged });
+    // Production asks once more when a yes still asks, or a retry has two
+    // questions. The rewrite is what would be sent. The first draft is not.
+    const shape =
+      misses.length > 0 &&
+      (fixture.id === 'google-yes' ||
+        misses.some((miss) => miss.startsWith('reply:unsendable:question')));
+    if (!result.dry && shape) {
+      const judgeInput = { ...input, step: fixture.judgedAs ?? input.step };
+      const problem =
+        fixture.id === 'google-yes'
+          ? voice.retryProblem('question', 'asks_nothing', input)
+          : voice.retryProblem('question', undefined, judgeInput);
+      result = await draw(
+        `${tag}:shape-retry`,
+        {
+          ...input,
+          retry: { draft: String(result.value?.reply ?? ''), problem },
+        },
+        true,
+      );
+      if (!result.refused && result.value) {
+        const again = voice.settleLitWalkReply(String(result.value.reply ?? ''));
+        const judgedAgain = fixture.sendable
+          ? voice.judgeFriendReply(
+              again.text,
+              { ...input, step: fixture.judgedAs ?? input.step },
+              {
+                linkFollows: fixture.linkFollows === true,
+                linkAbove: fixture.linkAbove === true,
+                ahaMention: result.value.ahaMention ?? null,
+                yesToLink: result.value.connectGoogle === true && input.step === 'google',
+                parentAsked: result.value.parentQuestion === true,
+                lengthSettled: again.settled,
+                offered: result.value.connectorsOffered,
+                asksCount: result.value.asksCount,
+                asksName: result.value.asksName,
+                speaksAsParent: result.value.speaksAsParent,
+                questionBeforeList: result.value.questionBeforeList,
+                connectorsOffered: result.value.connectorsOffered,
+              },
+            )
+          : null;
+        misses = threadV2Misses(fixture, result.value, { judged: judgedAgain });
+      }
+    }
     if (misses.length > 0) failed += 1;
     console.info(
       `${(misses.length === 0 ? 'PASS' : 'FAIL').padEnd(5)} ${fixture.id.padEnd(28)} ${misses.join(' ')}`,

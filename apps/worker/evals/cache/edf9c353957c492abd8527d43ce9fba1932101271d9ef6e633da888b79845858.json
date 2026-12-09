@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft confirms no more emails to this address and says texts to a phone stop when they say so from it, carrying both meanings.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1064,
+  "usage": {
+    "input_tokens": 249,
+    "output_tokens": 63,
+    "cache_read_input_tokens": 1395,
+    "cache_creation_input_tokens": 0
+  }
+}

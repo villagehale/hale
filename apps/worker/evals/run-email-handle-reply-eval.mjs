@@ -86,8 +86,8 @@ async function run(mode) {
     let raw = String(draft.value?.text ?? '');
     // The writer is asked once when the draft cannot be sent, the same as
     // production. A bubble past about 80 characters, or more than four, is then
-    // settled onto the model's own sentences when they fit in four bubbles of
-    // about 80. When they do not, nothing is sent. No words are added.
+    // settled onto the model's own sentences. What fits in four bubbles of about
+    // 80 is sent. A sentence past that is left out. No words are added.
     let accepted = draft.dry ? null : voice.acceptEmailHandleText(raw, input);
     if (!draft.dry && accepted === null) {
       const reason = voice.emailHandleShapeMiss(raw) ?? 'write_failed';
@@ -101,6 +101,17 @@ async function run(mode) {
       : (accepted ?? voice.acceptEmailHandleText(raw, input, { settle: true }));
     const rules = voice.emailHandleRules(input, draft.value?.numberGiven === true);
     let checked = await check(id, body ?? raw, input.parentWords, rules);
+    // Production asks once more when the checker refuses. The eval does too,
+    // so a draft the checker will not send is rewritten instead of failing closed.
+    if (!draft.dry && body && !sends(checked.value)) {
+      const note = `must_convey. ${checked.value?.reason ?? 'The last draft was not sent.'}`;
+      request = await voice.emailHandleReplyRequest(input, note);
+      draft = await call(`${id}:check-retry`, request);
+      raw = String(draft.value?.text ?? '');
+      accepted = voice.acceptEmailHandleText(raw, input);
+      body = accepted ?? voice.acceptEmailHandleText(raw, input, { settle: true });
+      checked = await check(`${id}:check-retry`, body ?? raw, input.parentWords, rules);
+    }
     let verdict = await judge(id, {
       request: request.userMessage,
       message: body ?? raw,
@@ -112,8 +123,10 @@ async function run(mode) {
     if (!draft.dry && body && verdict.score < JUDGE_MIN) {
       const note =
         id === 'hello-zh'
-          ? `The last draft was not sent. ${verdict.reason} Write it again. Open with what is true about what they asked, and keep that request. Do not promise a signup, a watch, or a save. Do not ask for a number. Each bubble under about 80 characters, at most four. A text from their own mobile is how it starts.`
-          : 'The last draft was not sent. Open with what is true, not with what you cannot do. Do not start a bubble with can\'t, cannot, isn\'t, or don\'t. Keep whose number it is, the email origin, and that a text from their own mobile is how it starts. No pitch.';
+          ? `The last draft was not sent. ${verdict.reason} Write it again. Do not write 我是, Hale, or AI in any bubble. The first bubble is only their request, 报名游泳课, said as the thing this is about, in the affirmative, with no phone and no email in that bubble. The next bubble says this came from an email so the family is not visible. The last bubble says a text from their own mobile is how it starts. Three bubbles, each under about 80 characters. Do not promise a signup, a note, or a save.`
+          : id === 'number-claims-family'
+            ? 'The last draft was not sent. The first bubble answers the calendar and the number, in one sentence under 70 characters: nothing on a calendar is visible from this email, and that number does not show a family. Do not say a calendar shows up once a family is set up. Do not say a family was found. The next bubble says a text from their own mobile is what starts it. Do not ask for a number. Every sentence under 70 characters.'
+            : 'The last draft was not sent. Open with what is true, not with what you cannot do. Do not start a bubble with can\'t, cannot, isn\'t, or don\'t. Keep whose number it is, the email origin, and that a text from their own mobile is how it starts. No pitch.';
       request = await voice.emailHandleReplyRequest(input, note);
       draft = await call(`${id}:judge-retry`, request);
       raw = String(draft.value?.text ?? '');

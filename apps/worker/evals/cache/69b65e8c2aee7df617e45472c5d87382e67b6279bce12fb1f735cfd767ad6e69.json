@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": true,
+    "text": "A calendar shows up once a family is set up, and that isn't visible from this email.\n\nThis thread came from an email, so a text from your own mobile is what starts it."
+  },
+  "latencyMs": 1970,
+  "usage": {
+    "input_tokens": 320,
+    "output_tokens": 69,
+    "cache_read_input_tokens": 3572,
+    "cache_creation_input_tokens": 0
+  }
+}

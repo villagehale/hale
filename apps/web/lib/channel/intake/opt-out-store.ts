@@ -24,7 +24,7 @@ export const OPT_OUT_READING_TTL_MS = 60 * 60 * 1000;
  */
 export async function readKnownOptOut(
   database: Database,
-  input: Pick<OptOutReadInput, 'text' | 'language' | 'region'>,
+  input: Pick<OptOutReadInput, 'text' | 'language' | 'region' | 'openAsk'>,
 ): Promise<OptOutReading | null> {
   try {
     const [row] = await database
@@ -65,7 +65,7 @@ export async function readKnownOptOut(
  * may mention when the text arrived, which the next text did not. */
 export async function rememberOptOut(
   database: Database,
-  input: Pick<OptOutReadInput, 'text' | 'language' | 'region'>,
+  input: Pick<OptOutReadInput, 'text' | 'language' | 'region' | 'openAsk'>,
   reading: OptOutReading,
 ): Promise<void> {
   try {

@@ -1,0 +1,20 @@
+{
+  "value": {
+    "reply": "No problem, we can leave that for later.\n\nWhich reminders would you like for Maya? Swim at the rec centre is Saturdays at 10:00, and story time is Tuesdays at 10:30.",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "googleLater": true,
+    "connectGoogle": false,
+    "stopAsking": false
+  },
+  "latencyMs": 1684,
+  "usage": {
+    "input_tokens": 902,
+    "output_tokens": 297,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 5714
+  }
+}

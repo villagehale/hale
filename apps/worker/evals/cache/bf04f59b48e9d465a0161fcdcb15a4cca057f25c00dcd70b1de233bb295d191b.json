@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft states a text from their own mobile starts it and does not ask for a number; no neverTrue claims made.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1011,
+  "usage": {
+    "input_tokens": 277,
+    "output_tokens": 59,
+    "cache_read_input_tokens": 1395,
+    "cache_creation_input_tokens": 0
+  }
+}

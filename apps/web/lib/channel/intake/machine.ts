@@ -798,6 +798,11 @@ async function runIntakeTurn(
       text: inbound.body,
       language: found?.ladderLanguage ?? null,
       region: crisisRegionForSession(found),
+      // A reply to the open Google offer. The reader sees that, so a short no
+      // to the offer is not read as a stop. A wish for no more texts still is.
+      ...(inbound.isGroup !== true && googleOfferAwaiting(found)
+        ? { openAsk: 'google' as const }
+        : {}),
     });
     turnIntent = reading?.intent ?? null;
     read.optOutUnread = reading === null;

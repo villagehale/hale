@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "你好，我是 Hale。\n\n游泳课的报名我这边帮不上忙，我是帮孩子规划一年的小助手。\n\n这条消息来自邮件，所以我还看不到你们家的情况。\n\n从你自己的手机发一条短信给我，就能开始了。"
+  },
+  "latencyMs": 1636,
+  "usage": {
+    "input_tokens": 216,
+    "output_tokens": 117,
+    "cache_read_input_tokens": 3572,
+    "cache_creation_input_tokens": 0
+  }
+}

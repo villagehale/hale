@@ -1,0 +1,17 @@
+{
+  "value": {
+    "intent": "stop",
+    "verbatim": "ARRÊT",
+    "language": "fr",
+    "situation": "none",
+    "who": "unknown",
+    "confirmation": "D'accord, Hale ne vous enverra plus de SMS. Pour revenir, écrivez-nous simplement avec vos mots."
+  },
+  "latencyMs": 1249,
+  "usage": {
+    "input_tokens": 125,
+    "output_tokens": 96,
+    "cache_read_input_tokens": 2410,
+    "cache_creation_input_tokens": 0
+  }
+}

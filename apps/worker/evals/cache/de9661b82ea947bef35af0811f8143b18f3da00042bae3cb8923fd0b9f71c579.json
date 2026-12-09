@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "score": 5,
+    "reason": "Reply is in Chinese, matching the user's language. It plainly says it will not text again (\"我不会再给你发短信了\") and explains how to restart (\"用你自己的话告诉我就行\"). It is short, warm, asks nothing and sells nothing. No readLate field was provided, so the lateness criterion does not apply."
+  }
+}

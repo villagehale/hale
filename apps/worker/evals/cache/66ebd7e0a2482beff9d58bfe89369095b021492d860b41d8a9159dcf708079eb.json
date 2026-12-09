@@ -1,0 +1,27 @@
+{
+  "value": {
+    "reply": "Maya fait de la natation le samedi, parfait.\n\nQu'est-ce que tu aimerais que je te rappelle pour elle, ou comment je peux t'appeler?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "activities": [
+      {
+        "child": "Maya",
+        "activity": "natation",
+        "when": "le samedi",
+        "health": false
+      }
+    ],
+    "activitiesNone": false,
+    "language": "fr"
+  },
+  "latencyMs": 1641,
+  "usage": {
+    "input_tokens": 616,
+    "output_tokens": 317,
+    "cache_read_input_tokens": 9039,
+    "cache_creation_input_tokens": 0
+  }
+}

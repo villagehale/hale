@@ -1,0 +1,31 @@
+{
+  "value": {
+    "reply": "Got it, Maya's Tuesday ballet is on the list.\n\nWhat else does Maya do, or is that everything for now?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "activities": [
+      {
+        "activity": "speech therapy",
+        "child": "Maya",
+        "when": "Mondays",
+        "health": true
+      },
+      {
+        "activity": "ballet",
+        "child": "Maya",
+        "when": "Tuesdays",
+        "health": false
+      }
+    ]
+  },
+  "latencyMs": 1515,
+  "usage": {
+    "input_tokens": 804,
+    "output_tokens": 282,
+    "cache_read_input_tokens": 9039,
+    "cache_creation_input_tokens": 0
+  }
+}
