@@ -1,4 +1,4 @@
-import type { AgentClient } from '@hale/agent';
+import type { AgentClient, LaneConfig } from '@hale/agent';
 import { HAIKU_MODEL, SPARSE_CACHE_TTL, pickLane } from '@hale/agent';
 import { z } from 'zod';
 import {
@@ -5310,7 +5310,7 @@ export function createFriendVoiceComposer(client: AgentClient | null): FriendVoi
       if (!client) throw new Error('onboarding-friend: voice_unavailable');
       const short = options?.prompt === 'short';
       const { skill, extras } = await friendComposePrompt(input, short);
-      const lane = options?.fast
+      const lane: LaneConfig = options?.fast
         ? { model: HAIKU_MODEL, thinking: 'disabled' as const, effort: 'low' as const }
         : pickLane(skill.meta.task);
       const { value } = await forceToolJson({
