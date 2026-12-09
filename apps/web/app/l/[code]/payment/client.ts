@@ -1,22 +1,14 @@
 /**
- * Thin client for the payment handoff page.
+ * Thin client for the payment handoff page. The wire shape is
+ * docs/payment-handoff-contract.md. The screen still uses the view below.
  *
- * Shapes follow docs/payment-handoff-contract.md when that file is present.
- * Until then this is the page's reading of the handoff:
- *
- * GET  /api/signup/l/:code/state
- *   { state, program, child, provider, providerHost, price, calendarToken }
- *   state is ready | paying | paid | expired | full | failed.
- *   Strings are null when unknown. The live view URL is not on this response.
- *
- * POST /api/signup/l/:code/answer
- *   { answer: "start" | "leave" } → the same object, or 404 when the link is gone.
- *
- * POST /api/signup/l/:code/view
- *   { state } — a beacon that the parent is looking. Failures are ignored.
- *
- * POST /api/signup/l/:code/live
- *   the existing takeover response { liveViewUrl }.
+ * GET  /api/signup/l/:code/state — status, program, child, provider host,
+ *   priceCents, currency, holdExpiresAt, confirmationNumber, calendarUrl.
+ *   The live view URL is not on this response.
+ * POST /api/signup/l/:code/answer — { action: "start" | "exit" }.
+ *   The screen's "leave" is the contract's "exit".
+ * POST /api/signup/l/:code/view — no body. Failures are ignored.
+ * POST /api/signup/l/:code/live — { liveViewUrl }.
  *
  * A 404 is the spent link. Anything else that fails is worth another tap.
  */
@@ -160,18 +152,49 @@ function optionsOrNull(value: unknown): PaymentOption[] | null {
   return options.length > 0 ? options : null;
 }
 
+function money(cents: unknown, currency: unknown): string | null {
+  if (typeof cents !== 'number' || !Number.isFinite(cents) || cents < 0) return null;
+  if (currency !== 'cad' && currency !== 'usd') return null;
+  return new Intl.NumberFormat('en-CA', {
+    style: 'currency',
+    currency: currency === 'cad' ? 'CAD' : 'USD',
+  })
+    .format(cents / 100)
+    .replace(/[\u202f\u00a0]/g, ' ');
+}
+
+function calendarTokenFromUrl(value: unknown): string | null {
+  const url = textOrNull(value);
+  if (!url) return null;
+  const match = /\/api\/ics\/event\/([^/?#]+)$/.exec(url);
+  if (!match?.[1]) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
+}
+
 export function parsePaymentHandoff(body: unknown): PaymentHandoffView | null {
   if (!body || typeof body !== 'object') return null;
   const record = body as Record<string, unknown>;
-  if (!isPaymentState(record.state)) return null;
+  const state = isPaymentState(record.state)
+    ? record.state
+    : isPaymentState(record.status)
+      ? record.status
+      : null;
+  if (!state) return null;
+  const host = textOrNull(record.providerHost) ?? textOrNull(record.provider);
+  const quoted = money(record.priceCents, record.currency);
+  const confirmed = money(record.amountCents, record.currency);
   return {
-    state: record.state,
+    state,
     program: textOrNull(record.program),
     child: textOrNull(record.child),
     provider: textOrNull(record.provider),
-    providerHost: textOrNull(record.providerHost),
-    price: textOrNull(record.price),
-    calendarToken: textOrNull(record.calendarToken),
+    providerHost: host,
+    price: textOrNull(record.price) ?? (state === 'paid' ? (confirmed ?? quoted) : quoted),
+    calendarToken: textOrNull(record.calendarToken) ?? calendarTokenFromUrl(record.calendarUrl),
     level: textOrNull(record.level),
     when: textOrNull(record.when),
     dates: textOrNull(record.dates),
@@ -179,11 +202,11 @@ export function parsePaymentHandoff(body: unknown): PaymentHandoffView | null {
     where: textOrNull(record.where),
     whereNote: textOrNull(record.whereNote),
     bring: textOrNull(record.bring),
-    confirmation: textOrNull(record.confirmation),
+    confirmation: textOrNull(record.confirmation) ?? textOrNull(record.confirmationNumber),
     firstClass: textOrNull(record.firstClass),
     firstClassNote: textOrNull(record.firstClassNote),
     calendar: calendarOrNull(record.calendar),
-    holdEndsAt: textOrNull(record.holdEndsAt),
+    holdEndsAt: textOrNull(record.holdEndsAt) ?? textOrNull(record.holdExpiresAt),
     timeZone: textOrNull(record.timeZone),
     heldUntil: textOrNull(record.heldUntil),
     holdSeconds: numberOrNull(record.holdSeconds),
@@ -425,7 +448,7 @@ export async function postPaymentAnswer(
       cache: 'no-store',
       referrerPolicy: 'no-referrer',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ answer }),
+      body: JSON.stringify({ action: answer === 'leave' ? 'exit' : 'start' }),
     });
     return await readResult(response);
   } catch {

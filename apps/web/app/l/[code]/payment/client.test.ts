@@ -65,6 +65,38 @@ describe('parsePaymentHandoff', () => {
     });
   });
 
+  it('reads the route contract: status, cents, and the calendar path', () => {
+    expect(
+      parsePaymentHandoff({
+        purpose: 'payment',
+        status: 'paid',
+        program: 'Preschool Swim Sat 9:00',
+        child: 'Ada',
+        provider: 'register.example-rec.test',
+        priceCents: 9800,
+        currency: 'cad',
+        holdExpiresAt: '2026-12-09T14:14:00.000Z',
+        confirmationNumber: 'A-48213',
+        amountCents: 1815,
+        calendarUrl: 'https://villagehale.com/api/ics/event/preview',
+        phoneViewport: false,
+      }),
+    ).toEqual(
+      expect.objectContaining({
+        state: 'paid',
+        provider: 'register.example-rec.test',
+        providerHost: 'register.example-rec.test',
+        price: '$18.15',
+        confirmation: 'A-48213',
+        calendarToken: 'preview',
+        holdEndsAt: '2026-12-09T14:14:00.000Z',
+      }),
+    );
+    expect(parsePaymentHandoff({ status: 'ready', priceCents: 100, currency: null })?.price).toBe(
+      null,
+    );
+  });
+
   it('rejects a body that is not a known state', () => {
     expect(parsePaymentHandoff(null)).toBeNull();
     expect(parsePaymentHandoff({ state: 'charging', price: '$98' })).toBeNull();
