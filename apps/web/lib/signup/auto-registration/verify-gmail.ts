@@ -239,3 +239,102 @@ function partBodies(part: GmailPart | undefined): string {
 function decode(data: string): string {
   return Buffer.from(data.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
 }
+
+const NOTE_BODY_MAX = 6_000;
+
+export interface AccountMailNote {
+  id: string;
+  subject: string;
+  body: string;
+  internalDateMs: number;
+  /** An activation link this run would open. The body is still returned for a later judgment. */
+  hasActivationLink: boolean;
+}
+
+/**
+ * Provider mail in the activation search, including a note with no link.
+ * The body is returned to the caller and is not logged. Nothing is sent.
+ */
+export async function readGmailAccountNotes(input: {
+  accessToken: string;
+  providerHost: string;
+  since: Date;
+  accountEmail?: string | null;
+  fetchImpl?: typeof fetch;
+}): Promise<AccountMailNote[] | 'unreadable'> {
+  const query = activationMailSearch({
+    providerHost: input.providerHost,
+    since: input.since,
+    ...(input.accountEmail ? { accountEmail: input.accountEmail } : {}),
+  });
+  if (!query) return [];
+  const fetchImpl = input.fetchImpl ?? fetch;
+  const searched = await messageIds(
+    fetchImpl,
+    input.accessToken,
+    `maxResults=${query.maxResults}&q=${encodeURIComponent(query.q)}`,
+  );
+  if (searched === 'unreadable') return 'unreadable';
+  const inbox = await messageIds(
+    fetchImpl,
+    input.accessToken,
+    `maxResults=${RECENT_LABEL_MAX}&labelIds=INBOX`,
+  );
+  if (inbox === 'unreadable') return 'unreadable';
+  const spam = await messageIds(
+    fetchImpl,
+    input.accessToken,
+    `maxResults=${RECENT_LABEL_MAX}&labelIds=SPAM`,
+  );
+  const ids = [...searched, ...inbox, ...(spam === 'unreadable' ? [] : spam)];
+  const seen = new Set<string>();
+  const notes: AccountMailNote[] = [];
+  for (const id of ids) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const note = await accountNote(fetchImpl, input.accessToken, id, input, !searched.includes(id));
+    if (note === 'unreadable') return 'unreadable';
+    if (note) notes.push(note);
+  }
+  return notes;
+}
+
+async function accountNote(
+  fetchImpl: typeof fetch,
+  accessToken: string,
+  id: string,
+  input: { providerHost: string; since: Date; accountEmail?: string | null },
+  labelList: boolean,
+): Promise<AccountMailNote | null | 'unreadable'> {
+  const getUrl = `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(id)}?format=full`;
+  try {
+    const response = await fetchImpl(getUrl, {
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    if (!response.ok) return 'unreadable';
+    const message = (await response.json()) as { internalDate?: string; payload?: GmailPart };
+    const age = messageAge(message.internalDate, input.since);
+    if (labelList && age !== 'fresh') return null;
+    if (age === 'older') return null;
+    const from = headerFrom(message.payload, 'from');
+    if (!activationSenderTrusted(from, input.providerHost)) return null;
+    const account = input.accountEmail?.trim() ?? '';
+    if (account.length > 0 && !addressedTo(recipientHeaders(message.payload), account)) return null;
+    const bodies = partBodies(message.payload);
+    const plain = partText(message.payload).trim();
+    const body = (plain || bodies.replace(/<[^>]+>/g, ' '))
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, NOTE_BODY_MAX);
+    const millis = Number(message.internalDate);
+    return {
+      id,
+      subject: headerFrom(message.payload, 'subject').slice(0, 300),
+      body,
+      internalDateMs: Number.isFinite(millis) ? millis : 0,
+      hasActivationLink: extractActivationLink(bodies, input.providerHost) !== null,
+    };
+  } catch {
+    return 'unreadable';
+  }
+}

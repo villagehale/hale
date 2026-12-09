@@ -57,13 +57,16 @@ export function explicitUrlPort(raw: string): boolean {
 export type ActivationLinkRead =
   | { status: 'link'; url: string }
   | { status: 'none' }
-  | { status: 'unavailable' };
+  | { status: 'unavailable' }
+  /** A staff-approval note, judged by the model. There is no link to open. */
+  | { status: 'pending_approval' };
 
 export type ActivationLinkFailure =
   | 'activation_link_unread'
   | 'activation_link_timeout'
   | 'activation_link_refused'
-  | 'activation_link_unopened';
+  | 'activation_link_unopened'
+  | 'pending_approval';
 
 export function normalizeHost(hostname: string): string {
   return hostname
@@ -208,6 +211,7 @@ export async function takeActivationLink(input: {
       return { ok: false, detail: 'activation_link_unread' };
     }
     if (read.status === 'unavailable') return { ok: false, detail: 'activation_link_unread' };
+    if (read.status === 'pending_approval') return { ok: false, detail: 'pending_approval' };
     if (read.status === 'link') {
       const url = canonicalActivationLink(read.url, input.providerHost);
       if (!url) return { ok: false, detail: 'activation_link_refused' };

@@ -11,13 +11,13 @@
     "file": "activity-finder-events.md",
     "sha256": "ed21d26ed46009fa0c26ee1a6fc4e868f046781e02a76f55e4216d9e8edd7a3e"
   },
-  "activity-finder.md": {
-    "file": "activity-finder.md",
-    "sha256": "fb5903ad7e966cf619a770981cc7072882a288f129dc247bde8fcdc5d8419c88"
-  },
   "activity-finder-toronto.md": {
     "file": "activity-finder-toronto.md",
     "sha256": "06be0d482cbdf6e0843815c8dc460aef531be68fb75aeae6d9487e9f296194d6"
+  },
+  "activity-finder.md": {
+    "file": "activity-finder.md",
+    "sha256": "fb5903ad7e966cf619a770981cc7072882a288f129dc247bde8fcdc5d8419c88"
   },
   "activity-synthesis.md": {
     "file": "activity-synthesis.md",
@@ -867,6 +867,10 @@
     "file": "short-bubble.md",
     "sha256": "529733f6aa96ba853125070103100e8d9a924c150b42f032172f715430ab421f"
   },
+  "signup-account-approval.md": {
+    "file": "signup-account-approval.md",
+    "sha256": "e15e685e64b4b20904c34c1000852e63878fac8d054ca0a016c1f5f8f35fdb02"
+  },
   "signup-account-link.md": {
     "file": "signup-account-link.md",
     "sha256": "fcd620312286c683abfaf3a031fd0f40478958f6d3ee94c3f6afdfbadb8ae2a5"
@@ -914,6 +918,10 @@
   "signup-parent-in-read.md": {
     "file": "signup-parent-in-read.md",
     "sha256": "c0914ad2cdbc6f065d9dd3b02684934df96465bbbf51df0895e5d0217a369116"
+  },
+  "signup-pending-approval-reply.md": {
+    "file": "signup-pending-approval-reply.md",
+    "sha256": "d0d8bfa2ff74363c7b45fdc1922104bf2921b7aa6c8cd96ff793ace159ad32ea"
   },
   "signup-plan-hardening.md": {
     "file": "signup-plan-hardening.md",

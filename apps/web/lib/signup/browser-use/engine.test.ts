@@ -1299,6 +1299,27 @@ describe("a portal's profile is seeded with that portal's session only (VIL-825)
     ).toHaveLength(1);
   });
 
+  it('parks on a staff-approval note instead of the activation-link timeout', async () => {
+    const opened: string[] = [];
+    const { deps } = setup(
+      happyRoutes(
+        summaryWith({ outcome: 'needs_human', detail: 'activation_link', checkout_url: null }),
+      ),
+    );
+    const result = await runBrowserUseSignup(
+      input({ readActivationLink: async () => ({ status: 'pending_approval' }) }),
+      {
+        ...deps,
+        openActivationLink: async () => {
+          opened.push('opened');
+          return 'opened';
+        },
+      },
+    );
+    expect(result).toMatchObject({ outcome: 'pending_approval', detail: 'pending_approval' });
+    expect(opened).toEqual([]);
+  });
+
   it('hands the parent the same browser when activation leaves a sign-in page', async () => {
     const run2 = '9d4e5f60-3b7c-4d8e-a012-1b2c3d4e5f60';
     const link =

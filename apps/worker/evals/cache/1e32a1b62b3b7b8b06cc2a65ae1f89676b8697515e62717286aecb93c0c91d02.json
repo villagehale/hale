@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "The city never approved the account in time, so I'm stopping the Preschool Swim sign-up for Ada.\n\nI didn't register her for anything and nothing was charged."
+  },
+  "latencyMs": 1780,
+  "usage": {
+    "input_tokens": 177,
+    "output_tokens": 62,
+    "cache_read_input_tokens": 3370,
+    "cache_creation_input_tokens": 0
+  }
+}

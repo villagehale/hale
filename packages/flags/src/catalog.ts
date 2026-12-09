@@ -282,6 +282,9 @@ export const FLAGS = [
   // start a browser. AUTO_REGISTRATION_US_TOWNS stays the dry-run bar's US town
   // set, operator config, not a list of towns Hale serves.
   exact('auto-registration', 'AUTO_REGISTRATION_ENABLED', { envOnly: true }),
+  // A staff-approval mail with no activation link parks the signup. Exact `true`.
+  // Env-only: PostHog must not decide a parent-visible wait or a later sign-in.
+  exact('signup-pending-approval', 'SIGNUP_PENDING_APPROVAL_ENABLED', { envOnly: true }),
   exact('signup-sandbox-runtime', 'SIGNUP_SANDBOX_RUNTIME_ENABLED'),
   exact('travel-brief', 'TRAVEL_BRIEF_ENABLED', {
     allowlistEnv: 'TRAVEL_BRIEF_FAMILY_ALLOWLIST',

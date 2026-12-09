@@ -764,7 +764,11 @@ async function drivePlan(
         ...(deps.openActivationLink ? { open: deps.openActivationLink } : {}),
         getCdpUrl: async (browserId) => (await deps.api.getBrowser(browserId)).cdpUrl ?? null,
       });
-      if (!opened.ok) return mayHavePaid(opened.detail);
+      if (!opened.ok) {
+        if (opened.detail === 'pending_approval')
+          return stop('pending_approval', 'pending_approval');
+        return mayHavePaid(opened.detail);
+      }
       if (!ids.sessionId) return mayHavePaid('activation_link_unopened');
       const text = taskWithFacts(await runSkill(), planFacts({ ...input, activationOpened: true }));
       const bindings = activationFollowBindings(secretBindingsFor(input));

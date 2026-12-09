@@ -25,7 +25,10 @@ export type AutoPhase =
   | 'registering'
   | 'pay_link'
   | 'walkthrough'
+  | 'pending_approval'
   | ParkedPhase;
+
+export type PendingNotice = 'unsent' | 'sent' | 'unwritten';
 
 export interface AutoRunState {
   phase: AutoPhase;
@@ -43,6 +46,17 @@ export interface AutoRunState {
   captcha: CaptchaNote;
   hasStoredLogin: boolean;
   verifyChannel: 'email' | 'sms' | null;
+  /** When the staff-approval wait started. Null until that mail is judged. */
+  pendingSince?: string | null;
+  /** The next browser run signs in with the generated account instead of creating one. */
+  signInResume?: boolean;
+  /** The one waiting text. `unwritten` is not retried every sweep. */
+  pendingNotice?: PendingNotice;
+  pendingNoticeAttempts?: number;
+  /** Provider message ids already judged. Bodies are not stored. */
+  judgedMailIds?: string[];
+  /** A later mail was judged approved, and the sign-in run has not started. */
+  approvalSeen?: boolean;
 }
 
 export type AutoEffect =
@@ -118,6 +132,12 @@ export function freshAutoRun(input?: {
     captcha: emptyCaptcha(),
     hasStoredLogin: input?.hasStoredLogin === true,
     verifyChannel: null,
+    pendingSince: null,
+    signInResume: false,
+    pendingNotice: 'unsent',
+    pendingNoticeAttempts: 0,
+    judgedMailIds: [],
+    approvalSeen: false,
   };
 }
 

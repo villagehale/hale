@@ -512,6 +512,25 @@ describe('an env-only flag, read before any family is known', () => {
       isEnabled('signup-run-record', undefined, { ...ON, SIGNUP_RUN_RECORD_ENABLED: 'true' }),
     ).toBe(true);
   });
+
+  it('staff approval: PostHog cannot light or darken the pending-approval wait', () => {
+    setFlagEvaluatorForTests(() => true);
+    expect(isEnabled('signup-pending-approval', undefined, ON)).toBe(false);
+    expect(
+      isEnabled('signup-pending-approval', undefined, {
+        ...ON,
+        SIGNUP_PENDING_APPROVAL_ENABLED: 'true\n',
+      }),
+    ).toBe(false);
+    setFlagEvaluatorForTests(() => false);
+    expect(
+      isEnabled('signup-pending-approval', undefined, {
+        ...ON,
+        SIGNUP_PENDING_APPROVAL_ENABLED: 'true',
+      }),
+    ).toBe(true);
+    expect(FLAG_BY_KEY['signup-pending-approval'].envOnly).toBe(true);
+  });
 });
 
 describe('VIL-871 · a signup family list narrows its flag and never lights it', () => {

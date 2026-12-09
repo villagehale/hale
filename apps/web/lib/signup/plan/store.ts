@@ -335,7 +335,7 @@ export async function claimDuePlan(
             o.plan_availability is null
             or o.plan_availability->>'kind' in ('join_waitlist', 'take_option')
           )
-          and coalesce(o.auto_registration->>'phase', '') not in ('awaiting_field', 'awaiting_parent_account', 'awaiting_parent_code')
+          and coalesce(o.auto_registration->>'phase', '') not in ('awaiting_field', 'awaiting_parent_account', 'awaiting_parent_code', 'pending_approval')
           and not exists (
             select 1 from authorized_signup_offers busy
             where busy.family_id = o.family_id and busy.status = 'submitting'
@@ -404,7 +404,7 @@ export async function releaseUnstartedPlansBeforeOpen(
         gt(offers.planOpensAt, input.now),
         or(isNull(offers.planAlreadyOpen), eq(offers.planAlreadyOpen, false)),
         not(hasOpsStop),
-        sql`coalesce(${offers.autoRegistration}->>'phase', '') not in ('awaiting_field', 'awaiting_parent_account', 'awaiting_parent_code')`,
+        sql`coalesce(${offers.autoRegistration}->>'phase', '') not in ('awaiting_field', 'awaiting_parent_account', 'awaiting_parent_code', 'pending_approval')`,
         sql`(
           ${offers.planResume} is null
           or (
@@ -450,7 +450,7 @@ export async function claimResumablePlan(
             or o.plan_cancel_requested_at is not null
           )
           and (o.plan_lease_until is null or o.plan_lease_until <= ${now}::timestamptz)
-          and coalesce(o.auto_registration->>'phase', '') not in ('awaiting_field', 'awaiting_parent_account', 'awaiting_parent_code')
+          and coalesce(o.auto_registration->>'phase', '') not in ('awaiting_field', 'awaiting_parent_account', 'awaiting_parent_code', 'pending_approval')
         order by o.plan_opens_at
         limit 1
         for update skip locked

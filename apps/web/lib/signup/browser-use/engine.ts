@@ -145,7 +145,12 @@ export type BrowserUseEngineDetail =
   /** A link arrived on a host this run does not open. */
   | 'activation_link_refused'
   /** The allowed link was not opened in this browser. */
-  | 'activation_link_unopened';
+  | 'activation_link_unopened'
+  /**
+   * The mailbox held a staff-approval note and no activation link.
+   * Not `approval_timeout`, which is a payment wait.
+   */
+  | 'pending_approval';
 
 export interface BrowserUseSignupInput {
   /** Opaque id that labels the Browser Use profile. Never a name. */
@@ -213,7 +218,9 @@ export interface BrowserUseSignupInput {
 export type BrowserUseEngineOutcome =
   | BrowserUseSignupOutcome
   | 'completed'
-  | 'payment_not_approved';
+  | 'payment_not_approved'
+  /** The provider's mail asked staff to approve the account. No link was opened. */
+  | 'pending_approval';
 
 export interface BrowserUseSignupResult {
   outcome: BrowserUseEngineOutcome;
@@ -1065,7 +1072,12 @@ async function driveSignup(
     let openedLink: string | null = null;
     if (output.outcome === 'needs_human' && output.detail === 'activation_link') {
       const followed = await followActivationLink(input, deps, tracker, ids.sessionId);
-      if (!followed.ok) return failure('error', followed.detail, ids);
+      if (!followed.ok) {
+        if (followed.detail === 'pending_approval') {
+          return failure('pending_approval', 'pending_approval', ids);
+        }
+        return failure('error', followed.detail, ids);
+      }
       runId = followed.runId;
       const nextWait = await waitForRun(deps, followed.runId, tracker);
       if (nextWait.kind === 'timeout') {

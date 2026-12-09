@@ -18,6 +18,7 @@ const PHASES = new Set<string>([
   'registering',
   'pay_link',
   'walkthrough',
+  'pending_approval',
   ...PARKED_PHASES,
 ]);
 
@@ -81,8 +82,29 @@ export function parsePersistedAuto(value: unknown): PersistedAuto | null {
       hasStoredLogin: row.hasStoredLogin === true,
       verifyChannel:
         row.verifyChannel === 'email' || row.verifyChannel === 'sms' ? row.verifyChannel : null,
+      pendingSince: typeof row.pendingSince === 'string' ? row.pendingSince : null,
+      signInResume: row.signInResume === true,
+      pendingNotice:
+        row.pendingNotice === 'sent' || row.pendingNotice === 'unwritten'
+          ? row.pendingNotice
+          : 'unsent',
+      pendingNoticeAttempts:
+        typeof row.pendingNoticeAttempts === 'number' && row.pendingNoticeAttempts > 0
+          ? Math.min(Math.floor(row.pendingNoticeAttempts), 5)
+          : 0,
+      judgedMailIds: mailIds(row.judgedMailIds),
+      approvalSeen: row.approvalSeen === true,
     },
   };
+}
+
+function mailIds(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(
+      (item): item is string => typeof item === 'string' && item.length > 0 && item.length < 200,
+    )
+    .slice(0, 20);
 }
 
 function parsePageField(value: unknown): PageFieldAsk | null {
@@ -206,6 +228,51 @@ export async function loadParkedOffer(
   if (!row || row.parentUserId !== input.parentUserId) return null;
   const persisted = parsePersistedAuto(row.autoRegistration);
   if (!persisted || !isParkedPhase(persisted.state.phase)) return null;
+  return {
+    offerId: row.id,
+    childId: row.childId,
+    parentUserId: row.parentUserId,
+    registrationUrl: row.registrationUrl,
+    providerHost: row.providerHost,
+    activityKey: row.activityKey,
+    activityLabel: row.activityLabel,
+    authorizingMessageId: row.authorizingMessageId,
+    authorizedSessionId: row.authorizedSessionId,
+    planOpensAt: row.planOpensAt,
+    approvedPriceCents: row.approvedPriceCents,
+    sessions: row.sessions,
+    persisted,
+  };
+}
+
+/** One offer, including a sign-in resume that is not a parent-reply park. */
+export async function loadSignupOffer(
+  database: Database,
+  input: { offerId: string; familyId: string },
+): Promise<ParkedOffer | null> {
+  const offers = schema.authorizedSignupOffers;
+  const [row] = await database
+    .select({
+      id: offers.id,
+      childId: offers.childId,
+      parentUserId: offers.parentUserId,
+      registrationUrl: offers.registrationUrl,
+      providerHost: offers.providerHost,
+      activityKey: offers.activityKey,
+      activityLabel: offers.activityLabel,
+      authorizingMessageId: offers.authorizingMessageId,
+      authorizedSessionId: offers.authorizedSessionId,
+      planOpensAt: offers.planOpensAt,
+      approvedPriceCents: offers.approvedPriceCents,
+      sessions: offers.sessions,
+      autoRegistration: offers.autoRegistration,
+    })
+    .from(offers)
+    .where(and(eq(offers.id, input.offerId), eq(offers.familyId, input.familyId)))
+    .limit(1);
+  if (!row) return null;
+  const persisted = parsePersistedAuto(row.autoRegistration);
+  if (!persisted) return null;
   return {
     offerId: row.id,
     childId: row.childId,

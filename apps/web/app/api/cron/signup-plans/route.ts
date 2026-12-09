@@ -1,12 +1,19 @@
 import { NextResponse } from 'next/server';
+import { createOutboundTransport } from '~/lib/channel/outbound-transport';
 import { cronRoute } from '~/lib/cron/auth';
 import { db } from '~/lib/db';
 import { runProductionSignupApprovalClock } from '~/lib/signup/approval-clock';
+import { defaultApprovalJudge } from '~/lib/signup/auto-registration/account-approval';
+import { pendingApprovalEnabled } from '~/lib/signup/auto-registration/flag';
+import { readFamilyAccountNotes } from '~/lib/signup/auto-registration/gmail-inbox';
+import { advancePendingApprovals } from '~/lib/signup/auto-registration/pending-approval';
+import { browserUseSignupRunnerFromEnv } from '~/lib/signup/browser-use/runner';
 import { authorizedSignupSwitchOn, signupRunRecordEnabled } from '~/lib/signup/flag';
 import { registrationPlanRunEnabled } from '~/lib/signup/plan/flag';
 import { signupPlanDepsFromEnv, signupPlanPrepDepsFromEnv } from '~/lib/signup/plan/notice';
 import { runDueSignupPlanPrep } from '~/lib/signup/plan/prep';
 import { runDueSignupPlans } from '~/lib/signup/plan/run';
+import { resumeApprovedAccountRun } from '~/lib/signup/run';
 import { captureSignupRun, recordSignupRuns } from '~/lib/signup/run-record';
 
 // Node runtime: the sweep opens Postgres and drives Browser Use runs.
@@ -28,12 +35,14 @@ export const GET = cronRoute(
   'signup-plans',
   async () => {
     const approval = await approvalClockIfOn();
+    const pendingApproval = await pendingApprovalsIfOn();
     if (!registrationPlanRunEnabled(undefined)) {
       return NextResponse.json(
         {
           ok: true,
           skipped: 'flag_off',
           ...(approval ? { approval } : {}),
+          ...(pendingApproval ? { pendingApproval } : {}),
           ...(await signupRuns()),
         },
         { status: 200 },
@@ -44,7 +53,14 @@ export const GET = cronRoute(
     const prep = await runDueSignupPlanPrep(database, { now }, signupPlanPrepDepsFromEnv(database));
     const result = await runDueSignupPlans(database, { now }, signupPlanDepsFromEnv(database));
     return NextResponse.json(
-      { ok: true, ...result, prep, ...(approval ? { approval } : {}), ...(await signupRuns()) },
+      {
+        ok: true,
+        ...result,
+        prep,
+        ...(approval ? { approval } : {}),
+        ...(pendingApproval ? { pendingApproval } : {}),
+        ...(await signupRuns()),
+      },
       { status: 200 },
     );
   },
@@ -55,6 +71,30 @@ export const GET = cronRoute(
 async function approvalClockIfOn() {
   if (!authorizedSignupSwitchOn()) return null;
   return runProductionSignupApprovalClock(db(), new Date());
+}
+
+/**
+ * Staff-approval waits. Off, this reads no mailbox and claims nothing. It runs
+ * before the plan sweep so an approval can be claimed in the same minute.
+ */
+async function pendingApprovalsIfOn() {
+  if (!pendingApprovalEnabled()) return null;
+  const database = db();
+  const now = new Date();
+  const built = browserUseSignupRunnerFromEnv();
+  return advancePendingApprovals(
+    database,
+    { now },
+    {
+      transport: createOutboundTransport(),
+      readNotes: (input) => readFamilyAccountNotes(database, input),
+      judge: (note) => defaultApprovalJudge(note),
+      resumeOneShot: (input) =>
+        resumeApprovedAccountRun(database, input, { transport: createOutboundTransport() }),
+      planRunEnabled: registrationPlanRunEnabled(undefined),
+      browserSignupEnabled: built.runner !== null,
+    },
+  );
 }
 
 async function signupRuns() {

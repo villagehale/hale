@@ -424,6 +424,11 @@
     "version": null,
     "sha256": "d6c0df95739eba59a1f8899f351a87e5bb807dda48712697180c0a2bbfc3fb15"
   },
+  "judges/signup-pending-approval": {
+    "name": "judges/signup-pending-approval",
+    "version": null,
+    "sha256": "e1b0d4005041420ffbd4f4cc80fd82de1731ba0fa78d46d4a73c36f7face4d4a"
+  },
   "judges/signup-plan-reply": {
     "name": "judges/signup-plan-reply",
     "version": null,

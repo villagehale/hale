@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "The city never approved the account in time, so I'm stopping here.\n\nAda isn't registered for Preschool Swim.\n\nNothing was charged, and I won't keep trying."
+  },
+  "latencyMs": 1558,
+  "usage": {
+    "input_tokens": 191,
+    "output_tokens": 66,
+    "cache_read_input_tokens": 3370,
+    "cache_creation_input_tokens": 0
+  }
+}

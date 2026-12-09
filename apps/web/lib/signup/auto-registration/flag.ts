@@ -18,6 +18,18 @@ export function autoRegistrationEnabled(
   return isEnabled('auto-registration', undefined, env);
 }
 
+/**
+ * A provider's "staff will approve the account" mail parks the signup instead of
+ * the activation-link timeout. Exact `true`, env-only, default off.
+ */
+export const SIGNUP_PENDING_APPROVAL_ENABLED_ENV = 'SIGNUP_PENDING_APPROVAL_ENABLED';
+
+export function pendingApprovalEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return isEnabled('signup-pending-approval', undefined, env);
+}
+
 export function usRealTownSet(env: Record<string, string | undefined> = process.env): Set<string> {
   return new Set(
     [...parseAllowlist(env, AUTO_REGISTRATION_US_TOWNS_ENV)]

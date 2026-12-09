@@ -13,6 +13,10 @@ import {
   readFamilyGmailVerification,
 } from '../auto-registration/gmail-inbox';
 import { defaultAskClient, writeAccountLink, writeFieldAsk } from '../auto-registration/parent-ask';
+import {
+  parkPendingApproval,
+  signInResumeEngineFlags,
+} from '../auto-registration/pending-approval';
 import { loadPersistedAuto, savePersistedAuto } from '../auto-registration/persist';
 import { planAutoRegistration } from '../auto-registration/turn';
 import type { WalkthroughWriter } from '../auto-registration/walkthrough';
@@ -280,6 +284,13 @@ export type PlanRunSummary =
       offerId: string;
       outcome: 'awaiting_parent';
       phase: 'awaiting_field' | 'awaiting_parent_account' | 'awaiting_parent_code';
+      notice: PlanNotice;
+    }
+  /** The city's staff still have to approve the account. The browser is stopped. */
+  | {
+      offerId: string;
+      outcome: 'pending_approval';
+      detail: 'pending_approval';
       notice: PlanNotice;
     };
 
@@ -1166,6 +1177,7 @@ async function runOnePlan(
 
   let onAutoPath = false;
   let autoCreatingAccount = false;
+  let signInResume = false;
   let autoHtml = '';
   let autoStreetRequired = false;
 
@@ -1227,6 +1239,36 @@ async function runOnePlan(
             notice: 'withheld',
           };
         }
+      }
+      if (onAutoPath && result.outcome !== 'checkpointed' && result.detail === 'pending_approval') {
+        const released = await letBrowserGo(result);
+        await recordBrowserUseCost(database, {
+          offerId: plan.offerId,
+          familyId: plan.familyId,
+          sessionCostUsd: released ?? result.sessionCostUsd ?? (result.sessionId ? null : '0'),
+          sessionId: result.sessionId,
+          now,
+          readCost,
+        });
+        const notice = await parkPendingApproval(
+          database,
+          {
+            offerId: plan.offerId,
+            familyId: plan.familyId,
+            parentUserId: plan.parentUserId,
+            childFirstName: identity?.childFirstName ?? null,
+            activityLabel: choices[0]?.label ?? null,
+            registrationUrl: allowed.ok ? allowed.href : plan.registrationUrl,
+            now,
+          },
+          { transport: deps.transport ?? null },
+        );
+        return {
+          offerId: plan.offerId,
+          outcome: 'pending_approval',
+          detail: 'pending_approval',
+          notice: notice === 'sent' ? 'sent' : notice === 'failed' ? 'failed' : 'withheld',
+        };
       }
       if (
         onAutoPath &&
@@ -1604,6 +1646,11 @@ async function runOnePlan(
     }
   }
   if (onAutoPath && held === null && autoHtml) {
+    const autoPersisted = await loadPersistedAuto(database, {
+      offerId: plan.offerId,
+      familyId: plan.familyId,
+    });
+    signInResume = autoPersisted?.state.signInResume === true;
     const prepared = await prepareAutoFill(database, {
       familyId: plan.familyId,
       childId: plan.childId,
@@ -1611,7 +1658,7 @@ async function runOnePlan(
       html: autoHtml,
       streetRequired: autoStreetRequired,
       alreadyApproved: true,
-      state: null,
+      state: signInResume ? (autoPersisted?.state ?? null) : null,
       messageId: plan.messageId,
       activityKey: plan.activityKey,
       providerHost,
@@ -1754,6 +1801,9 @@ async function runOnePlan(
   if (!stored && !credentials && !lastTakeover && !onAutoPath) {
     return handBack('no_provider_session', 'needs_login');
   }
+  if (signInResume && !credentials) {
+    return handBack('no_provider_session', 'needs_login');
+  }
   // VIL-825. An earlier sweep claimed this plan and stored no run's id: a run that nobody can
   // read or cancel may exist. Hardened, no other is created beside it. So too for the turn after
   // a takeover that an earlier sweep set out to start and never stored (VIL-718, VIL-897).
@@ -1838,6 +1888,12 @@ async function runOnePlan(
     accountCreate: providerAccountCreateEnabled(),
     creatingAccount: autoCreatingAccount,
   });
+  const resumeFlags = signInResumeEngineFlags({
+    signInResume,
+    creatingAccount: autoCreatingAccount,
+    hasCredentials: engine.credentials !== null,
+    accountCreate: engine.accountCreate,
+  });
   const runBinding = onAutoPath && binding ? { ...binding, freeCheckoutEnabled: false } : binding;
   return carry(mayOfferTakeover, (emailCode) =>
     runner.run({
@@ -1854,8 +1910,9 @@ async function runOnePlan(
       paymentEnabled: engine.paymentEnabled,
       binding: runBinding,
       credentials: engine.credentials,
-      accountCreate: engine.accountCreate,
-      generatedAccount: autoCreatingAccount === true && engine.credentials !== null,
+      accountCreate: resumeFlags.accountCreate,
+      generatedAccount: resumeFlags.generatedAccount,
+      generatedAccountSignIn: resumeFlags.generatedAccountSignIn,
       ...(emailCode ? { emailCode } : {}),
       readActivationLink: () =>
         probeFamilyActivationLink(database, {

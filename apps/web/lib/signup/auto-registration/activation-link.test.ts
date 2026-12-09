@@ -323,6 +323,22 @@ describe('activation links', () => {
     expect(info.mock.calls.flat().map(String).join(' ')).not.toContain('fixture-stale-token');
   });
 
+  it('stops at once on a staff-approval note and does not wait out the link timeout', async () => {
+    let now = Date.parse('2026-12-07T08:00:00.000Z');
+    const sleeps: number[] = [];
+    const taken = await takeActivationLink({
+      read: async () => ({ status: 'pending_approval' }),
+      providerHost: TORONTO,
+      now: () => new Date(now),
+      sleep: async (ms) => {
+        sleeps.push(ms);
+        now += ms;
+      },
+    });
+    expect(taken).toEqual({ ok: false, detail: 'pending_approval' });
+    expect(sleeps).toEqual([]);
+  });
+
   it('fails closed when no link arrives before the timeout', async () => {
     let now = Date.parse('2026-12-07T08:00:00.000Z');
     const read = vi.fn(async () => ({ status: 'none' as const }));
