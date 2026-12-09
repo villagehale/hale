@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { paymentPreviewFixture } from './client';
 import { paymentOgTitle, renderPaymentCard } from './og-card';
@@ -13,6 +15,16 @@ async function png(state: string) {
 }
 
 describe('payment link cards', () => {
+  it('keeps the static instances beside the card, not in the page font directory', () => {
+    const root = existsSync(join(process.cwd(), 'app/l/og-fonts'))
+      ? process.cwd()
+      : join(process.cwd(), 'apps/web');
+    expect(existsSync(join(root, 'app/l/og-fonts/figtree-700.ttf'))).toBe(true);
+    expect(existsSync(join(root, 'app/l/og-fonts/fraunces-600.ttf'))).toBe(true);
+    expect(existsSync(join(root, 'app/fonts/figtree-700.ttf'))).toBe(false);
+    expect(existsSync(join(root, 'app/fonts/fraunces-600.ttf'))).toBe(false);
+  });
+
   it('names the preview the way the mockup titles it, and draws a png', async () => {
     const ready = await png('ready');
     expect(paymentOgTitle(ready.view)).toBe("Pay for {kid}'s spot: Swim Kids 3 · $18.15");

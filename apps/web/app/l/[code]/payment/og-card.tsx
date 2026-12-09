@@ -39,9 +39,10 @@ function logoSrc(): string | null {
 }
 
 function fonts(): { name: string; data: ArrayBuffer; weight: 400 | 600 | 700; style: 'normal' }[] {
-  // next/og reads static TrueType. The variable woff2 faces are for the page.
-  const body = file('app', 'fonts', 'figtree-700.ttf');
-  const display = file('app', 'fonts', 'fraunces-600.ttf');
+  // next/og reads static TrueType. The instances live outside app/fonts/, which
+  // holds only the variable faces the page registers.
+  const body = file('app', 'l', 'og-fonts', 'figtree-700.ttf');
+  const display = file('app', 'l', 'og-fonts', 'fraunces-600.ttf');
   const loaded: { name: string; data: ArrayBuffer; weight: 400 | 600 | 700; style: 'normal' }[] =
     [];
   const bytes = (buffer: Buffer) =>
