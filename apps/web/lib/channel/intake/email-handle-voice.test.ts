@@ -189,7 +189,7 @@ describe('the structural checks on a draft', () => {
     expect(acceptEmailHandleText('Hi there.', INPUT)).toBe('Hi there.');
     expect(acceptEmailHandleText('x'.repeat(80), INPUT)).toBe('x'.repeat(80));
     expect(acceptEmailHandleText('x'.repeat(81), INPUT)).toBeNull();
-    expect(acceptEmailHandleText('x'.repeat(81), INPUT, { settle: true })).toBe('x'.repeat(81));
+    expect(acceptEmailHandleText('x'.repeat(81), INPUT, { settle: true })).toBeNull();
     const long =
       'Hale is here, and this note came in from an email address. A text from your own phone is how it starts.';
     const settled = acceptEmailHandleText(long, INPUT, { settle: true });
@@ -199,7 +199,10 @@ describe('the structural checks on a draft', () => {
     const many = ['one', 'two', 'three', 'four', 'five'].join('\n\n');
     expect(acceptEmailHandleText(many, INPUT)).toBeNull();
     const packed = acceptEmailHandleText(many, INPUT, { settle: true });
-    expect(packed?.split(/\n\n/u).length).toBeLessThanOrEqual(4);
+    const packedBubbles = packed?.split(/\n\n/u) ?? [];
+    expect(packedBubbles.length).toBeGreaterThan(0);
+    expect(packedBubbles.length).toBeLessThanOrEqual(4);
+    expect(packedBubbles.every((bubble) => bubble.length <= 80)).toBe(true);
     for (const word of ['one', 'two', 'three', 'four', 'five']) expect(packed).toContain(word);
     expect(acceptEmailHandleText("I don't have an answer on ballet.", INPUT)).toBeNull();
     expect(
@@ -227,7 +230,9 @@ describe('the structural checks on a draft', () => {
     expect(acceptEmailHandleText(fever, health)).toBeNull();
     const sent = acceptEmailHandleText(fever, health, { settle: true });
     expect(sent).toContain('911');
-    expect(sent?.split(/\n\n/u).length).toBeLessThanOrEqual(4);
+    const sentBubbles = sent?.split(/\n\n/u) ?? [];
+    expect(sentBubbles.length).toBeLessThanOrEqual(4);
+    expect(sentBubbles.every((bubble) => bubble.length <= 80)).toBe(true);
     expect(sent).toContain('40');
     expect(sent).toContain('fever');
     const { voice, seen } = scripted([{ numberGiven: false, text: fever }], [OK]);
@@ -235,8 +240,22 @@ describe('the structural checks on a draft', () => {
     expect(written.status).toBe('written');
     if (written.status !== 'written') return;
     expect(written.text).toContain('911');
-    expect(written.text.split(/\n\n/u).length).toBeLessThanOrEqual(4);
+    const writtenBubbles = written.text.split(/\n\n/u);
+    expect(writtenBubbles.length).toBeLessThanOrEqual(4);
+    expect(writtenBubbles.every((bubble) => bubble.length <= 80)).toBe(true);
     expect(seen[1]).toMatchObject({ previousTextNotSent: 'too_many_bubbles' });
+  });
+
+  it('sentences that cannot fit in four bubbles of 80 are not sent as one long bubble', async () => {
+    const mid = 'A text from your own phone is how it starts today now.';
+    expect(mid.length).toBeLessThanOrEqual(80);
+    const eight = Array.from({ length: 8 }, () => mid).join(' ');
+    const six = Array.from({ length: 6 }, () => `${mid} Today.`).join(' ');
+    expect(acceptEmailHandleText(eight, INPUT, { settle: true })).toBeNull();
+    expect(acceptEmailHandleText(six, INPUT, { settle: true })).toBeNull();
+    const { voice, seen } = scripted([{ numberGiven: false, text: eight }], [OK]);
+    expect(await voice.write(INPUT)).toEqual({ status: 'unwritten', reason: 'write_failed' });
+    expect(seen[1]).toMatchObject({ previousTextNotSent: 'too_long' });
   });
 
   it('a link, and a time nobody gave, are refused; a time the answer gave is not', () => {

@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "Soccer signups, yes. Registration dates for kids' activities, soccer included.\n\nThat's once a family is set up, which hasn't happened yet.\n\nThis is Hale, by the way. This message came from an email.\n\nSo I can't see your family yet. A text from your own mobile is how it starts."
+  },
+  "latencyMs": 1638,
+  "usage": {
+    "input_tokens": 233,
+    "output_tokens": 118,
+    "cache_read_input_tokens": 3270,
+    "cache_creation_input_tokens": 0
+  }
+}

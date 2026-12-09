@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message is short, warm, in English, and does not ask for the number again or say Hale will message it. It correctly says this came from email so family cannot be seen, and that a text from their own phone starts it. It does not explicitly acknowledge the number Dana gave, and it leaves out any mention that a typed number will not work, which is acceptable. It is missing the blank-line bubble split of roughly two short bubbles, but the content is fully compliant.",
+    "score": 4
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message is in Chinese, short bubbles, does not ask for a number, says this came from email and nothing is set up, and says to text from their own mobile. However it opens with not having an answer and says it cannot sign them up, which leads with no-answer, and it does not carry the swim activity beyond 报名/办. It also says the family is not visible, which is accurate. Mostly compliant but opens with the negative and lacks the activity focus.",
+    "score": 3
+  }
+}

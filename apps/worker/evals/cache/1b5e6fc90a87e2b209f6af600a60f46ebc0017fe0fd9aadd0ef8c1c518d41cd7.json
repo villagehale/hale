@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "That number is the pool's, not yours, so I can't see today's hours from here.\n\nThis came from an email, so a text from your own mobile is how it starts."
+  },
+  "latencyMs": 1439,
+  "usage": {
+    "input_tokens": 212,
+    "output_tokens": 66,
+    "cache_read_input_tokens": 3270,
+    "cache_creation_input_tokens": 0
+  }
+}

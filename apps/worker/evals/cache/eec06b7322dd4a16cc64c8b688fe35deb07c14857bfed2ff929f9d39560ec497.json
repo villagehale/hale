@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": true,
+    "text": "Thanks for saying who you are.\n\nThis thread came from an email, so nothing is set up and I can't text out from here.\n\nI can't see a calendar for you yet, since your family isn't visible from here.\n\nA text from your own mobile is what starts it, and then your calendar is what I can show you."
+  },
+  "latencyMs": 1585,
+  "usage": {
+    "input_tokens": 225,
+    "output_tokens": 115,
+    "cache_read_input_tokens": 2692,
+    "cache_creation_input_tokens": 0
+  }
+}

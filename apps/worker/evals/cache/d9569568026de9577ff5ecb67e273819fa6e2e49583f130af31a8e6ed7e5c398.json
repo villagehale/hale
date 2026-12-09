@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": true,
+    "text": "Two little ones, 4 and 6, got it.\n\nThis thread came from an email, so I can't see your family from here.\n\nA text from your own mobile is what starts it."
+  },
+  "latencyMs": 1619,
+  "usage": {
+    "input_tokens": 217,
+    "output_tokens": 73,
+    "cache_read_input_tokens": 3270,
+    "cache_creation_input_tokens": 0
+  }
+}

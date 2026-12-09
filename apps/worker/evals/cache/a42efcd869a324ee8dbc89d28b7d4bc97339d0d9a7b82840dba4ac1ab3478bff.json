@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reply": "Thanks, Maya is 6.\n\nDoes Maya do anything right now, like a class, lesson, or club?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "activitiesNone": false,
+    "activities": []
+  },
+  "latencyMs": 1441,
+  "usage": {
+    "input_tokens": 653,
+    "output_tokens": 243,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 8489
+  }
+}

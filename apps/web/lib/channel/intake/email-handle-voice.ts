@@ -15,15 +15,16 @@ import { LEADS_WITH_NO_ANSWER } from './no-answer-frame';
  * facts and read once more by another before it may go. A draft that misses what it must
  * carry, or says something that is not true for this sender, is rewritten once with the
  * reason; then nothing goes out. A bubble past about 80 characters, or more than
- * four bubbles, is asked once with that reason, then packed onto the model's own
- * sentence boundaries and still read by the checker. Length and bubble count do
- * not end the turn.
+ * four bubbles, is asked once with that reason. A rewrite that still fits in four
+ * bubbles of about 80 characters is packed on the model's own sentence boundaries
+ * and sent. One that does not fit is not sent: no bubble goes out over that length.
  */
 
 /** What is true for every sender on this path. Notes for the writer, not lines to paste. */
 export const EMAIL_HANDLE_FACTS = {
   hale: 'Hale',
   who: 'Hale is an AI',
+  does: "a planner for a child's year: what is on, and what is coming up",
   whyNotYet:
     'the message arrived from an email address; their family is not visible from here; nothing is set up',
   whatWorks:
@@ -286,8 +287,8 @@ export function emailHandleShapeMiss(text: string): EmailHandleShapeReason | nul
  * Structural checks on a draft: the required strings, no link, no time nobody gave.
  * Over about 80 characters, or more than four bubbles, returns null so the writer
  * is asked once. With `settle`, the same words are packed onto sentence boundaries
- * into at most four bubbles and returned, including a sentence that cannot be
- * split and a last bubble that still runs long. No new words.
+ * into at most four bubbles, each about 80 characters. Null when they cannot fit
+ * that way. No new words, and no long last bubble.
  */
 export function acceptEmailHandleText(
   text: string,
@@ -303,11 +304,12 @@ export function acceptEmailHandleText(
   });
   if (body === null || LEADS_WITH_NO_ANSWER.test(body)) return null;
   const miss = emailHandleShapeMiss(body);
+  if (miss && !options?.settle) return null;
   const settled =
     miss && options?.settle
       ? fitSentencesToBubbles(body, EMAIL_HANDLE_BUBBLE_MAX, EMAIL_HANDLE_BUBBLE_CAP)
       : body;
-  if (miss && !options?.settle) return null;
+  if (settled === null || emailHandleShapeMiss(settled)) return null;
   const given = [
     input.parentWords,
     input.earlierParentWords ?? '',
@@ -335,10 +337,13 @@ export function createEmailHandleVoice(client: () => AgentClient): EmailHandleVo
     const settling = settleLength || rejected === 'too_long' || rejected === 'too_many_bubbles';
     const text = acceptEmailHandleText(draft.text, input, { settle: settling });
     if (text === null) {
-      const miss = settling ? null : emailHandleShapeMiss(draft.text);
-      const shapeOnly =
-        miss !== null && acceptEmailHandleText(draft.text, input, { settle: true }) !== null;
-      return { status: 'unwritten', reason: shapeOnly && miss ? miss : 'write_failed' };
+      // Tell the model which shape missed, even when packing cannot fix it.
+      // The retry is the model writing shorter. An over-long bubble is not sent.
+      if (!settling) {
+        const miss = emailHandleShapeMiss(draft.text);
+        if (miss) return { status: 'unwritten', reason: miss };
+      }
+      return { status: 'unwritten', reason: 'write_failed' };
     }
     try {
       const ask = await emailHandleCheckRequest(

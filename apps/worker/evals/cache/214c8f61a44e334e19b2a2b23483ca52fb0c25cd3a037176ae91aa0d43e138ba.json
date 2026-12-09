@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "You're welcome!\n\nAny time you want a hand, just say."
+  },
+  "latencyMs": 1064,
+  "usage": {
+    "input_tokens": 204,
+    "output_tokens": 38,
+    "cache_read_input_tokens": 3270,
+    "cache_creation_input_tokens": 0
+  }
+}

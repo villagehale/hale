@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "Nothing is set up yet, and there's no plan on my end.\n\nThis is Hale, a planner for a child's year.\n\nThis message came from an email, so I can't see your family yet.\n\nA text from your own mobile is how it starts."
+  },
+  "latencyMs": 1605,
+  "usage": {
+    "input_tokens": 234,
+    "output_tokens": 96,
+    "cache_read_input_tokens": 3270,
+    "cache_creation_input_tokens": 0
+  }
+}

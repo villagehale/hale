@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Answers the greeting in kind, introduces Hale as an AI, explains the email origin and that a text from their mobile starts things, asks no number, and stays in short bubbles. It does lead with a brief description of what Hale does, which the watchFor asks to avoid, so it is not a perfect 5.",
+    "score": 4
+  }
+}

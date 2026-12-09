@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "A 40 degree fever with a limp child needs a doctor right now.\n\nCall 911 if he is hard to wake or struggling to breathe.\n\nOtherwise call your child's doctor's after-hours line now.\n\nThis is Hale, an AI. This came from an email, so a text from your own mobile starts things."
+  },
+  "latencyMs": 1585,
+  "usage": {
+    "input_tokens": 236,
+    "output_tokens": 122,
+    "cache_read_input_tokens": 2902,
+    "cache_creation_input_tokens": 0
+  }
+}

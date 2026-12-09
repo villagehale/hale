@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft confirms no more emails to this address, notes scope limit, and explains saying stop from their phone; all required meanings present and no untrue claims.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1010,
+  "usage": {
+    "input_tokens": 270,
+    "output_tokens": 72,
+    "cache_read_input_tokens": 1356,
+    "cache_creation_input_tokens": 0
+  }
+}

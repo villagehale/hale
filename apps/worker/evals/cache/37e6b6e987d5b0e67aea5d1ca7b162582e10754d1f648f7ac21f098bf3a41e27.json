@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "Hi, thanks for getting Hale. I'm Hale, an AI that plans a child's year: what's on, and what's coming up.\n\nThis message came from an email, so I can't see your family yet and nothing is set up.\n\nA text you send from your own mobile is how it starts."
+  },
+  "latencyMs": 1410,
+  "usage": {
+    "input_tokens": 216,
+    "output_tokens": 108,
+    "cache_read_input_tokens": 2692,
+    "cache_creation_input_tokens": 0
+  }
+}

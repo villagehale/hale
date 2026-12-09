@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Answers the soccer signup question directly in the person's language, carries the registration dates detail, says a family is not set up yet, explains this came from email and a text from their own mobile starts it, does not ask for a number, and keeps bubbles short. Minor issue: it says 'Registration dates for kids' activities' without a promise to track, which is fine, and the tone is friendly.",
+    "score": 5
+  }
+}

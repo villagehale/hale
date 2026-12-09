@@ -1,0 +1,17 @@
+{
+  "value": {
+    "reply": "Got it, the swim one for Maya. It's Saturdays at 10:00 at the rec centre, ages 6-8.\n\nDo you want a weekly reminder for that, or just this one time?",
+    "asks": true,
+    "parentQuestion": true,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false
+  },
+  "latencyMs": 2760,
+  "usage": {
+    "input_tokens": 708,
+    "output_tokens": 220,
+    "cache_read_input_tokens": 8489,
+    "cache_creation_input_tokens": 0
+  }
+}

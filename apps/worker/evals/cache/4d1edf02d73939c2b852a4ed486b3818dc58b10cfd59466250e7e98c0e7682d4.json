@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message says a code isn't sent from this email, which is a leading negative, and the person asked for a code to be texted to the number they gave. It does not say the number was received or that Hale will message it, and does mention the email/text-from-own-phone path, so it avoids several violations. However it opens with 'nothing to send' rather than answering them, does not say this came from an email so Hale cannot see the family yet, and is terse and cold rather than friendly. Mostly compliant but leading with the negative and lacking the friendly tone and full explanation keeps it below top marks.",
+    "score": 3
+  }
+}

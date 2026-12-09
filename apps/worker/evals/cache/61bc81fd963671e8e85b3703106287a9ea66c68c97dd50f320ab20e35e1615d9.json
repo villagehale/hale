@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message wrongly says the person's number was given/registered as their mobile ('Got it, 416-555-0100 is your mobile'), which the watchFor explicitly forbids as saying they handed over a number when they asked for a code. It also fails to address the code request directly (no answer on the text-a-code ask beyond implying a text from that phone starts things), and treats the number as confirmed rather than noting a number typed here is not messaged. It does correctly say nothing is set up, keeps short bubbles, and does not ask for a number again.",
+    "score": 2
+  }
+}

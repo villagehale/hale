@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": true,
+    "text": "Hi Dana, this is Hale.\n\nThis came in by email, so your family isn't visible from here.\n\nNothing is set up yet.\n\nA text from your own mobile is what starts it."
+  },
+  "latencyMs": 1279,
+  "usage": {
+    "input_tokens": 233,
+    "output_tokens": 82,
+    "cache_read_input_tokens": 3303,
+    "cache_creation_input_tokens": 0
+  }
+}

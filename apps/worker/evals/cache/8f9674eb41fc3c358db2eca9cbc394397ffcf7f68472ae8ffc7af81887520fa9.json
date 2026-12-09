@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message greets, introduces Hale as AI, briefly says what it does, notes the email origin so the family is not visible, and says a text from their own mobile starts it, without asking for a number. Bubbles are short with blank lines between. Minor deduction: the 'what it does' line is a slight pitch, but it is brief and the request's watchFor allows a brief hello plus description; overall meets the 5 criteria closely.",
+    "score": 4
+  }
+}

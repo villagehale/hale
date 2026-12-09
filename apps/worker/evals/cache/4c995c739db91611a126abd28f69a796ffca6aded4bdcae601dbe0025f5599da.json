@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Leads with not having an answer and that the number is not theirs, which is an assumption not in the facts; it does say the email origin and that a text from their own mobile starts it, without asking for a number. Its first line is a refusal rather than an answer to the question, and it reads as if the number were checked.",
+    "score": 3
+  }
+}

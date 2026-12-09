@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "No mustConvey meanings to carry; draft makes no untrue claims about the family, messaging, or watching.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1393,
+  "usage": {
+    "input_tokens": 238,
+    "output_tokens": 60,
+    "cache_read_input_tokens": 1395,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "Hi, this is Hale. Nothing is set up for your family, and there's no plan.\n\nThis message came from an email, so I can't see your family from here.\n\nA text from your own mobile is how it starts."
+  },
+  "latencyMs": 1249,
+  "usage": {
+    "input_tokens": 234,
+    "output_tokens": 84,
+    "cache_read_input_tokens": 3303,
+    "cache_creation_input_tokens": 0
+  }
+}

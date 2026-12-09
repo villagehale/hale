@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft says it will stop writing to this email, limited to this address, and that texts to their phone stop when they say so from that phone; all required meanings present and nothing untrue.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 3251,
+  "usage": {
+    "input_tokens": 510,
+    "output_tokens": 333,
+    "cache_read_input_tokens": 2789,
+    "cache_creation_input_tokens": 0
+  }
+}

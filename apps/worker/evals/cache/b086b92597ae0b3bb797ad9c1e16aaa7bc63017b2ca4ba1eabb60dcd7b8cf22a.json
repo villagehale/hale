@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "Non, pas de cours pour adultes : moi, c'est les activités des enfants.\n\nJe suis Hale, une IA. Ton message vient d'un e-mail, donc je ne vois pas encore ta famille.\n\nRien n'est en place pour l'instant.\n\nUn texto envoyé depuis ton mobile, c'est comme ça que ça démarre."
+  },
+  "latencyMs": 1980,
+  "usage": {
+    "input_tokens": 268,
+    "output_tokens": 143,
+    "cache_read_input_tokens": 2692,
+    "cache_creation_input_tokens": 0
+  }
+}

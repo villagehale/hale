@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "Non, pas de cours pour adultes ici.\n\nJe m'occupe des activités des enfants.\n\nCe message est arrivé par e-mail: je ne vois pas encore ta famille.\n\nUn texto depuis ton mobile, et on commence."
+  },
+  "latencyMs": 1530,
+  "usage": {
+    "input_tokens": 283,
+    "output_tokens": 105,
+    "cache_read_input_tokens": 2741,
+    "cache_creation_input_tokens": 0
+  }
+}

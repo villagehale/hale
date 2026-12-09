@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "C'est noté, je ne t'écrirai plus à cette adresse.\n\nSi Hale t'écrit aussi sur un téléphone, dis-le depuis ce téléphone.\n\nSi tu veux que je revienne, écris-moi ici, simplement."
+  },
+  "latencyMs": 1577,
+  "usage": {
+    "input_tokens": 219,
+    "output_tokens": 107,
+    "cache_read_input_tokens": 3270,
+    "cache_creation_input_tokens": 0
+  }
+}

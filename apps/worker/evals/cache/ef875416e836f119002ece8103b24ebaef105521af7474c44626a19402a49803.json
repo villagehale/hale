@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Reply is in French, short bubbles, states the stop is for this email address only and that a phone stops from that phone, explains how to come back, asks nothing. Matches the stop facts and watchFor; no invented claims or numbers requested.",
+    "score": 5
+  }
+}

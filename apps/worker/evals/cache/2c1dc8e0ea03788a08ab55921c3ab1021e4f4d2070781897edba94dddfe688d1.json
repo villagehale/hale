@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft says a text from their own mobile is how it starts and asks for no number.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1561,
+  "usage": {
+    "input_tokens": 303,
+    "output_tokens": 192,
+    "cache_read_input_tokens": 1395,
+    "cache_creation_input_tokens": 0
+  }
+}

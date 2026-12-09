@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "Yes, soccer signups are part of it, along with other kids' activities.\n\nOnce a family is set up, it covers signup dates too.\n\nThis is Hale, an AI. Your message came from an email, so I can't see your family yet and nothing is set up.\n\nA text you send from your own mobile is how it starts."
+  },
+  "latencyMs": 1741,
+  "usage": {
+    "input_tokens": 233,
+    "output_tokens": 121,
+    "cache_read_input_tokens": 2741,
+    "cache_creation_input_tokens": 0
+  }
+}

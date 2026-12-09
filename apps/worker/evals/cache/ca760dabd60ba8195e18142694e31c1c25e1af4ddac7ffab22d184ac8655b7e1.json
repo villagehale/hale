@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft ties the start to a text from their own phone and keeps swim lessons, with no number request or watch claim",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 3212,
+  "usage": {
+    "input_tokens": 592,
+    "output_tokens": 314,
+    "cache_read_input_tokens": 2711,
+    "cache_creation_input_tokens": 0
+  }
+}

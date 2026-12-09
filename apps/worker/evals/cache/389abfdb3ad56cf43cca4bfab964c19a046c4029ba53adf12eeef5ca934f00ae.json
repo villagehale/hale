@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Opens with the affirmative path (a code comes by text once they text from their own mobile) rather than a refusal, keeps the request for a code, does not ask for a number, does not say Hale will message the number or that they gave one, states the email/nothing-set-up framing, and stays in short bubbles. Minor issue: it does not really say a code is sent to the number they typed, so it reads as answering a slightly different question.",
+    "score": 4
+  }
+}

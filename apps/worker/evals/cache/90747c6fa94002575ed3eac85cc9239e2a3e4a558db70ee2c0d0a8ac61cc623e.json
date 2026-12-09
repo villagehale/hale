@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message answers in English, stays in short bubbles, does not ask for a number, states the email origin and that a text from their own mobile starts it. However, it leads with what cannot be seen rather than opening with what is true, and it does not address the number they typed or say that a typed number is not messaged; it also fails to name the calendar request affirmatively. Score drops for these omissions.",
+    "score": 3
+  }
+}

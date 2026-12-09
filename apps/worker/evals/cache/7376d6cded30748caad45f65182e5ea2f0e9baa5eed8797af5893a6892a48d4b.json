@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "C'est noté, je n'écrirai plus à cette adresse e-mail.\n\nÇa ne vaut que pour cette adresse. Si je vous écris aussi sur un téléphone, dites-le depuis ce téléphone.\n\nSi vous voulez que je revienne, un mot ici suffit."
+  },
+  "latencyMs": 2234,
+  "usage": {
+    "input_tokens": 204,
+    "output_tokens": 121,
+    "cache_read_input_tokens": 2692,
+    "cache_creation_input_tokens": 0
+  }
+}

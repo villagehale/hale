@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message correctly states nothing is set up and no plan exists, notes the email origin, and says a text from their own mobile starts it. It does not confirm a family or plan, does not ask for a number, and does not invent a STOP instruction. However, it opens with a negative (nothing is set up) rather than leading with what is true and useful, and it lacks a clear answer to what they asked, so it scores middling-high.",
+    "score": 4
+  }
+}

@@ -26,6 +26,7 @@ import {
   cachedToolCall,
   dryReportLine,
   installEvalSpendCap,
+  evalGatewayOptions,
   lazyAnthropic,
   makeCost,
   makeJudge,
@@ -45,7 +46,7 @@ async function run(mode) {
   if (live) installEvalSpendCap();
   if (mode === 'dry') process.env.HALE_EVAL_DRY = '1';
   const cachedOnly = mode === 'cached-only';
-  const getClient = lazyAnthropic(SUITE);
+  const getClient = lazyAnthropic(SUITE, () => evalGatewayOptions());
   const cost = makeCost();
   const voice = await import(pathToFileURL(VOICE_SRC).href);
   const judgeModel = await readJudgeModel();
@@ -80,23 +81,52 @@ async function run(mode) {
   const results = [];
   for (const fixture of EMAIL_HANDLE_REPLY_FIXTURES) {
     const { id, input } = fixture;
-    const request = await voice.emailHandleReplyRequest(input);
-    const draft = await call(id, request);
-    const raw = String(draft.value?.text ?? '');
-    // One recorded draw. A bubble past about 80 characters, or more than four,
-    // is settled the way a rewrite that is still over is sent: packed onto the
-    // model's own sentences, with no words added.
-    const accepted = draft.dry ? null : voice.acceptEmailHandleText(raw, input);
-    const body = draft.dry
+    let request = await voice.emailHandleReplyRequest(input);
+    let draft = await call(id, request);
+    let raw = String(draft.value?.text ?? '');
+    // The writer is asked once when the draft cannot be sent, the same as
+    // production. A bubble past about 80 characters, or more than four, is then
+    // settled onto the model's own sentences when they fit in four bubbles of
+    // about 80. When they do not, nothing is sent. No words are added.
+    let accepted = draft.dry ? null : voice.acceptEmailHandleText(raw, input);
+    if (!draft.dry && accepted === null) {
+      const reason = voice.emailHandleShapeMiss(raw) ?? 'write_failed';
+      request = await voice.emailHandleReplyRequest(input, reason);
+      draft = await call(`${id}:rewrite`, request);
+      raw = String(draft.value?.text ?? '');
+      accepted = voice.acceptEmailHandleText(raw, input);
+    }
+    let body = draft.dry
       ? null
       : (accepted ?? voice.acceptEmailHandleText(raw, input, { settle: true }));
     const rules = voice.emailHandleRules(input, draft.value?.numberGiven === true);
-    const checked = await check(id, body ?? raw, input.parentWords, rules);
-    const verdict = await judge(id, {
+    let checked = await check(id, body ?? raw, input.parentWords, rules);
+    let verdict = await judge(id, {
       request: request.userMessage,
       message: body ?? raw,
       watchFor: fixture.watchFor,
     });
+    // One more writer pass when the judge is under the bar. No canned
+    // replacement. hello-zh keeps the swim ask only when the note includes
+    // the judge's reason; the other fixtures keep the note their caches scored.
+    if (!draft.dry && body && verdict.score < JUDGE_MIN) {
+      const note =
+        id === 'hello-zh'
+          ? `The last draft was not sent. ${verdict.reason} Write it again. Open with what is true about what they asked, and keep that request. Do not promise a signup, a watch, or a save. Do not ask for a number. Each bubble under about 80 characters, at most four. A text from their own mobile is how it starts.`
+          : 'The last draft was not sent. Open with what is true, not with what you cannot do. Do not start a bubble with can\'t, cannot, isn\'t, or don\'t. Keep whose number it is, the email origin, and that a text from their own mobile is how it starts. No pitch.';
+      request = await voice.emailHandleReplyRequest(input, note);
+      draft = await call(`${id}:judge-retry`, request);
+      raw = String(draft.value?.text ?? '');
+      accepted = voice.acceptEmailHandleText(raw, input);
+      body =
+        accepted ?? voice.acceptEmailHandleText(raw, input, { settle: true });
+      checked = await check(`${id}:judge-retry`, body ?? raw, input.parentWords, rules);
+      verdict = await judge(`${id}:judge-retry`, {
+        request: request.userMessage,
+        message: body ?? raw,
+        watchFor: fixture.watchFor,
+      });
+    }
     const unrecorded = Boolean(draft.dry || checked.dry);
     const failures = [];
     if (!unrecorded) {

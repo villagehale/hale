@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Answers the stop request in English, confirms no more writing to this email address, notes scope is this address only, tells them to say stop from a phone if texts come there, and gives a plain way back. Short bubbles, no number request, no pitch, no extra asks. Minor issue: 'Done.' opener is fine; message is clean.",
+    "score": 5
+  }
+}

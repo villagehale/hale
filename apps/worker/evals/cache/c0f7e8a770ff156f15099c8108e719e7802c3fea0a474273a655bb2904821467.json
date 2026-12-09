@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "Oof, that sounds really rough. Nights like that wear you right down.\n\nI hope you can get some rest soon, even a little.\n\nThis is Hale, an AI. Your message came from an email, so I can't see your family yet and nothing is set up.\n\nA text from your own mobile is how it starts, whenever you're ready."
+  },
+  "latencyMs": 1910,
+  "usage": {
+    "input_tokens": 209,
+    "output_tokens": 125,
+    "cache_read_input_tokens": 2741,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message misreads the request: it treats the number as the pool's rather than something the person sent, but it does not answer the email, does not state that this came from an email and nothing is set up, and does not address the open-today question beyond saying to call. It does not ask for a number or pitch Hale, and it stays short, but it leads with a correction and does not carry the required framing about what Hale can see or how to start.",
+    "score": 2
+  }
+}

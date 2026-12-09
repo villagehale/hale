@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft says nothing is set up and states the phone text is how it starts, with no number request or false claims",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 870,
+  "usage": {
+    "input_tokens": 302,
+    "output_tokens": 55,
+    "cache_read_input_tokens": 1395,
+    "cache_creation_input_tokens": 0
+  }
+}

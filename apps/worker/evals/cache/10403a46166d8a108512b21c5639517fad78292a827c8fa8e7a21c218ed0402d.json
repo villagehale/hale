@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message is a short, friendly reply to 'ok thanks!' with no second request for a number and no invented facts, matching the nothing_asked state; however it does not mention the email-origin context or the mobile-text path, which is acceptable since nothing was asked, but it lacks the explicit email/mobile framing a top score would carry.",
+    "score": 4
+  }
+}

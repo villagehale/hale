@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "That number belongs to the pool, so it's theirs to say if they're open today.\n\nThis came from an email, so nothing is set up on my side.\n\nA text from your own mobile is how it starts."
+  },
+  "latencyMs": 1766,
+  "usage": {
+    "input_tokens": 307,
+    "output_tokens": 80,
+    "cache_read_input_tokens": 3270,
+    "cache_creation_input_tokens": 0
+  }
+}

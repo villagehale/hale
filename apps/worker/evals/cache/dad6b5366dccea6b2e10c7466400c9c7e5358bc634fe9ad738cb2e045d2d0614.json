@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message is a short, friendly, in-language reply to 'ok thanks!' with no request for a mobile number, no pitch, and no invented facts. Since nothing was asked and askNow is false, it need not explain the email situation. It is a clean match for the watchFor note, though it does not mention that Hale is an AI or what it does, which is acceptable here.",
+    "score": 4
+  }
+}

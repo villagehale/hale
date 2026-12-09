@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "I can't see the pool's hours from here, so I can't say if it's open today.\n\nThe pool's own line is the quickest way to check. That number is theirs, not yours, so I haven't saved it."
+  },
+  "latencyMs": 1520,
+  "usage": {
+    "input_tokens": 212,
+    "output_tokens": 80,
+    "cache_read_input_tokens": 2692,
+    "cache_creation_input_tokens": 0
+  }
+}

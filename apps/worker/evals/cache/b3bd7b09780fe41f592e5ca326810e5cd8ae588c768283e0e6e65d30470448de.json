@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Answers who is this directly in short bubbles, identifies Hale as AI, names the company, website and accountable person with contact email, explains the email origin and that a text from their own mobile starts it, and does not ask for a number. Matches the request's facts and mustInclude items; no fabricated details.",
+    "score": 5
+  }
+}

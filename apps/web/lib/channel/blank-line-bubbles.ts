@@ -23,27 +23,33 @@ export function sentencePieces(text: string): string[] {
 }
 
 /**
- * Pack the model's own sentences into at most `cap` bubbles. While more than
- * one bubble is still free, a sentence that would pass `max` starts a new
- * bubble. The last bubble keeps whatever is left, even past `max`, so no
- * sentence is dropped. A sentence past `max` stays whole. No words are added.
+ * Pack the model's own sentences into at most `cap` bubbles, each at most `max`.
+ * A sentence that would pass `max` starts a new bubble. Null when a sentence is
+ * itself past `max`, or the sentences need more than `cap` bubbles: nothing is
+ * dropped into a long last bubble, and no words are added.
  */
-export function fitSentencesToBubbles(text: string, max: number, cap: number): string {
+export function fitSentencesToBubbles(text: string, max: number, cap: number): string | null {
   const sentences = sentencePieces(text.replace(/\n+/gu, ' '));
-  if (sentences.length === 0 || cap < 1) return text.trim();
+  if (sentences.length === 0 || cap < 1) return null;
+  if (sentences.some((sentence) => sentence.length > max)) return null;
   const bubbles: string[] = [];
   let current = '';
   for (const sentence of sentences) {
     const next = current ? `${current} ${sentence}` : sentence;
-    const slotsLeft = cap - bubbles.length;
-    if (current && next.length > max && slotsLeft > 1) {
-      bubbles.push(current);
-      current = sentence;
-    } else {
+    if (!current || next.length <= max) {
       current = next;
+      continue;
     }
+    bubbles.push(current);
+    if (bubbles.length >= cap) return null;
+    current = sentence;
   }
-  if (current) bubbles.push(current);
+  if (current) {
+    if (current.length > max || bubbles.length >= cap) return null;
+    bubbles.push(current);
+  }
+  if (bubbles.length === 0 || bubbles.length > cap) return null;
+  if (bubbles.some((bubble) => bubble.length > max)) return null;
   return bubbles.join('\n\n');
 }
 

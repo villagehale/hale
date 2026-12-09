@@ -2,7 +2,7 @@ import type { AgentClient } from '@hale/agent';
 import { SPARSE_CACHE_TTL, pickLane } from '@hale/agent';
 import { z } from 'zod';
 import {
-  sentencePieces,
+  sentencePieces as modelSentences,
   splitBlankLineBubbles,
   splitSentencesToBubbles,
 } from '~/lib/channel/blank-line-bubbles';
@@ -1454,7 +1454,7 @@ function withModelFieldSchema<
 }
 
 const BANNED_PHRASE =
-  /reply with the number you want|text me if that changes|i['’]ll note it|i['’]ll keep track|je le note|reponds avec le numero|réponds avec le numéro/i;
+  /reply with the number you want|text me if that changes|i['’]ll note it|i['’]ll keep track|je le note|je garde\b|reponds avec le numero|réponds avec le numéro/i;
 
 const COMPLIANCE =
   /unsubscribe|d[ée]sabonner|reply stop|r[ée]pondez arret|r[ée]pondez stop|\bSTOP\b/;
@@ -3088,7 +3088,7 @@ function replyNamesHealth(reply: string, phrases: readonly string[]): boolean {
 
 /** Drop sentences that name a health activity. No words are added. */
 function replyWithoutHealthNames(reply: string, phrases: readonly string[]): string {
-  return sentencePieces(reply)
+  return modelSentences(reply)
     .filter((sentence) => !replyNamesHealth(sentence, phrases))
     .join(' ');
 }
@@ -4762,7 +4762,7 @@ function googleDeclineKept(capture: OnboardingCapture): Partial<OnboardingCaptur
 
 /** Sentences, split after . ! ? or at a line break. Each keeps its punctuation. */
 function sentencesOf(text: string): string[] {
-  return sentencePieces(text);
+  return modelSentences(text);
 }
 
 /** What the lit walk sends when a bubble is still past about 80 characters. */

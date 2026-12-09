@@ -1,0 +1,26 @@
+{
+  "value": {
+    "reply": "Super, la natation le samedi, c'est chouette pour Maya.\n\nEst-ce qu'elle fait autre chose pendant la semaine?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "activities": [
+      {
+        "child": "Maya",
+        "activity": "natation",
+        "when": "samedi"
+      }
+    ],
+    "activitiesNone": false,
+    "language": "fr"
+  },
+  "latencyMs": 1858,
+  "usage": {
+    "input_tokens": 616,
+    "output_tokens": 302,
+    "cache_read_input_tokens": 8568,
+    "cache_creation_input_tokens": 0
+  }
+}

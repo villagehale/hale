@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft confirms soccer is covered and says a text from their own mobile starts it, without asking for a number; the 'keeps track' promise is omitted, which is allowed.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1187,
+  "usage": {
+    "input_tokens": 332,
+    "output_tokens": 79,
+    "cache_read_input_tokens": 1356,
+    "cache_creation_input_tokens": 0
+  }
+}

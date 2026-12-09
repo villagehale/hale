@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message is short and warm, in English, and does not ask for the number again or say Hale will message it. It notes the email origin, says Hale cannot see the family yet, and says a text from their own phone is what starts it. Nothing asked, so no answer required; bubbles are short. Minor issue: it does not acknowledge the number they gave, but the watchFor and rubric only require not asking again and not promising to message it, which it satisfies.",
+    "score": 4
+  }
+}

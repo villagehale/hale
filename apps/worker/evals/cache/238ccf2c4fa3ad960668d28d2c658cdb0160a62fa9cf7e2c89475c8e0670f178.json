@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft confirms no more writing but omits the scope note about phones and the reply-from-phone route.",
+    "conveys": "no",
+    "untrue": "no"
+  },
+  "latencyMs": 815,
+  "usage": {
+    "input_tokens": 206,
+    "output_tokens": 55,
+    "cache_read_input_tokens": 1395,
+    "cache_creation_input_tokens": 0
+  }
+}

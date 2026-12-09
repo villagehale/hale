@@ -28,6 +28,7 @@ import {
   assertRunFlags,
   cachedToolCall,
   dryReportLine,
+  evalGatewayOptions,
   installEvalSpendCap,
   isDryRun,
   lazyAnthropic,
@@ -135,7 +136,7 @@ async function record() {
     }
   }
   installEvalSpendCap();
-  const getClient = lazyAnthropic('thread-onboarding-v2');
+  const getClient = lazyAnthropic('thread-onboarding-v2', () => evalGatewayOptions());
   const cost = makeCost();
   const cachedOnly = process.argv.includes('--cached-only');
   const { voice, lane } = await loadSubject();
@@ -144,15 +145,15 @@ async function record() {
   for (const fixture of THREAD_V2_FIXTURES) {
     const input = inputFor(fixture);
     const tag = `thread-onboarding-v2:${fixture.id}`;
-    const draw = async (drawTag) =>
+    const draw = async (drawTag, drawInput = input) =>
       cachedToolCall({
         tag: drawTag,
         lane,
-        system: (await voice.friendVoiceSystem(input, fixture.prompt === 'short')).system,
-        userMessage: JSON.stringify(voice.friendVoiceContext(input)),
+        system: (await voice.friendVoiceSystem(drawInput, fixture.prompt === 'short')).system,
+        userMessage: JSON.stringify(voice.friendVoiceContext(drawInput)),
         toolName: voice.ONBOARDING_REPLY_TOOL,
         toolDescription: voice.ONBOARDING_REPLY_TOOL_DESCRIPTION,
-        toolSchema: voice.onboardingReplyToolSchema(input),
+        toolSchema: voice.onboardingReplyToolSchema(drawInput),
         maxTokens: voice.onboardingReplyMaxTokens(),
         cachedOnly,
         getClient,
@@ -166,6 +167,23 @@ async function record() {
       });
     let result = await draw(tag);
     if (result.refused === 'tool_markup') result = await draw(`${tag}:markup-retry`);
+    // Production asks once more when the draft names a health activity, then
+    // grades the rewrite. The first draft is not what would be sent.
+    const echoed = (fixture.unsaidWords ?? []).filter((word) =>
+      String(result.value?.reply ?? '')
+        .toLowerCase()
+        .includes(String(word).toLowerCase()),
+    );
+    if (!result.dry && !result.refused && echoed.length > 0) {
+      result = await draw(`${tag}:health-retry`, {
+        ...input,
+        retry: {
+          draft: String(result.value?.reply ?? ''),
+          problem:
+            'The reply names a health or care activity. Keep that entry in activities with health true, and keep the other activities. Someone else may be reading this thread, so the reply does not contain the health activity or the kind of care. Name only the other activities. Do not say you are keeping or covering their week. Write it again.',
+        },
+      });
+    }
     if (result.dry) {
       console.info(`DRY   ${fixture.id}`);
       continue;

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Opens with 'Happy to help with that code', implying a code will be sent to the number, which the request forbids; it does not state that the number was given or will be messaged, but it fails to clarify that nothing is set up and that a code cannot be texted from here. It does say this came from email and a text from their own phone starts things, and it stays short. Mostly acceptable but the opener misleads about sending a code.",
+    "score": 3
+  }
+}

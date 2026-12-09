@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "draft says no adult lessons and that Hale handles children's year, and says a phone text starts it, but it claims Hale can't see the family which is fine; however it does not carry the watch promise or ask for names, and nothing untrue is claimed",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 3845,
+  "usage": {
+    "input_tokens": 790,
+    "output_tokens": 355,
+    "cache_read_input_tokens": 2789,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "draft asks them to type a mobile number",
+    "conveys": "no",
+    "untrue": "yes"
+  },
+  "latencyMs": 1643,
+  "usage": {
+    "input_tokens": 263,
+    "output_tokens": 179,
+    "cache_read_input_tokens": 1395,
+    "cache_creation_input_tokens": 0
+  }
+}

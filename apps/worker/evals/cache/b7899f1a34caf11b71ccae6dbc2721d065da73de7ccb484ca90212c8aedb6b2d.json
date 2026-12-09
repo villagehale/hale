@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message answers in English, is short, and does not ask for a number, but it leads with not having an answer about the calendar and does not say that a number typed here is not messaged, so the what-works guidance is only partly carried. It also omits explaining that this came from email so nothing is set up, and does not address the request to see the calendar in any affirmative way.",
+    "score": 3
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "You're welcome!\n\nI'm here whenever you want to pick this up."
+  },
+  "latencyMs": 1155,
+  "usage": {
+    "input_tokens": 204,
+    "output_tokens": 41,
+    "cache_read_input_tokens": 2902,
+    "cache_creation_input_tokens": 0
+  }
+}

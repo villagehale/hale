@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message is in English, short bubbles, does not ask for a number, says this came from email so nothing is set up, and says a text from their own mobile is how it starts. However it claims texts to their phone are not back on and opens with 'Good to have you back, this thread is open again' which is a fair reading of restarted state. It stays within facts without promising monitoring. Minor issue: 'Texts to your phone aren't back on' implies a prior state of being on, which is a slightly invented detail not in facts. Overall close to the spec.",
+    "score": 4
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message correctly declines to use the pool number, says it lacks today's hours without inventing them, notes the email origin and that nothing is set up, and points to a text from their own mobile. It does not ask for a number, makes no unsupported claims, and stays in short bubbles. It does not answer the 'is it open today' question directly, which is appropriate since no answer source exists, though it could have been clearer that it simply has no way to check. Minor issues: opens with a negative about the number, and the first bubble is slightly longer than two short lines.",
+    "score": 4
+  }
+}
