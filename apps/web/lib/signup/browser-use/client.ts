@@ -1,3 +1,6 @@
+import { spawn } from 'node:child_process';
+import { liveViewUrl } from './live-view';
+
 /**
  * Minimal REST client for Browser Use Cloud API v4 (US region).
  *
@@ -6,6 +9,9 @@
  * request leaves the process. Live-view and CDP URLs it returns are credentials:
  * never log them and never write them to audit rows.
  */
+
+/** The operator dry run watches the live view at a phone size. */
+export const PHONE_VIEWER = { width: 390, height: 844 } as const;
 export const BROWSER_USE_API_KEY_ENV = 'BROWSER_USE_API_KEY';
 export const BROWSER_USE_API_BASE = 'https://api.browser-use.com/api/v4';
 
@@ -185,6 +191,55 @@ export class CaptchaSolverNotOff extends BrowserUseApiError {
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
+/** A live view to show at phone size. A resume without a URL is not one. */
+function phoneViewerUrl(event: BrowserUseRunEvent): string | null {
+  if (event.type !== 'browser.ready' && event.type !== 'browser.reattached') return null;
+  return liveViewUrl(event.data.live_view_url);
+}
+
+/**
+ * Opens the live view at phone size on the operator's machine. A signup poll
+ * never starts a window: this runs only while the dry run is armed. The URL
+ * is a credential and is not logged. When no opener is installed, that absence
+ * is named and the events still return.
+ */
+function openPhoneViewerWindow(url: string, size: { width: number; height: number }): void {
+  if (process.env.AUTO_REGISTRATION_DRY_RUN_LIVE !== '1' || process.env.VITEST) return;
+  const windowSize = `--window-size=${size.width},${size.height}`;
+  const app = `--app=${url}`;
+  const commands =
+    process.platform === 'darwin'
+      ? [{ cmd: 'open', args: ['-na', 'Google Chrome', '--args', app, windowSize] }]
+      : [
+          { cmd: 'google-chrome', args: [app, windowSize] },
+          { cmd: 'chromium', args: [app, windowSize] },
+          { cmd: 'chromium-browser', args: [app, windowSize] },
+        ];
+  launchPhoneViewer(commands, 0);
+}
+
+function launchPhoneViewer(
+  commands: readonly { cmd: string; args: string[] }[],
+  index: number,
+): void {
+  const command = commands[index];
+  if (!command) {
+    console.warn({ missing: 'phone_viewer' }, 'browser use: phone viewer did not open');
+    return;
+  }
+  let child: ReturnType<typeof spawn>;
+  try {
+    child = spawn(command.cmd, command.args, { detached: true, stdio: 'ignore' });
+  } catch {
+    launchPhoneViewer(commands, index + 1);
+    return;
+  }
+  child.once('error', () => {
+    launchPhoneViewer(commands, index + 1);
+  });
+  child.unref();
+}
+
 export function browserUseApi(options: {
   apiKey: string;
   fetch: FetchLike;
@@ -195,7 +250,13 @@ export function browserUseApi(options: {
    * never sends the field. `false` is not sent.
    */
   solveCaptchas?: boolean;
+  /**
+   * Opens the phone-size live view. Tests pass a fake. Unset opens it on the
+   * operator's machine only while the dry run is armed.
+   */
+  openPhoneViewer?: (url: string, size: { width: number; height: number }) => void;
 }): BrowserUseApi {
+  const openPhoneViewer = options.openPhoneViewer ?? openPhoneViewerWindow;
   const base = (options.baseUrl ?? BROWSER_USE_API_BASE).replace(/\/+$/, '');
   const omitSolverField = options.solveCaptchas === true;
   const call = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
@@ -296,7 +357,15 @@ export function browserUseApi(options: {
         'GET',
         `/runs/${id(runId)}/events?after=${after}&include_output=false`,
       );
-      return { events: page.events ?? [], nextAfter: page.nextAfter ?? null };
+      const events = page.events ?? [];
+      // The first run opens the phone viewer from browser.ready. A resume
+      // announces browser.reattached with a new live view; opening that too
+      // is what keeps the browser at phone width.
+      for (const event of events) {
+        const url = phoneViewerUrl(event);
+        if (url) openPhoneViewer(url, PHONE_VIEWER);
+      }
+      return { events, nextAfter: page.nextAfter ?? null };
     },
     async cancelRun(runId) {
       await call('POST', `/runs/${id(runId)}/cancel`);
