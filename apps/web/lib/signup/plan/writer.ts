@@ -32,7 +32,9 @@ export type PlanReplyMoment =
   | 'declined'
   | 'clarify'
   | 'refused'
-  | 'run_finished';
+  | 'run_finished'
+  | 'pending_approval'
+  | 'pending_approval_closed';
 
 export interface PlanReplySession {
   label: string;
@@ -125,6 +127,8 @@ export const SIGNUP_PLAN_REPLY_SKILL = 'signup-plan-reply';
 export const SIGNUP_PLAN_TERMS_SKILL = 'signup-plan-terms';
 /** VIL-825 · the addendum for a run stopped off the payee's site. Loaded only on that detail. */
 export const SIGNUP_PLAN_HARDENING_SKILL = 'signup-plan-hardening';
+/** Staff-approval wait and its follow-up. Loaded only for those two moments. */
+export const SIGNUP_PENDING_APPROVAL_REPLY_SKILL = 'signup-pending-approval-reply';
 export const SIGNUP_PLAN_REPLY_TOOL = 'signup_plan_reply';
 export const SIGNUP_PLAN_REPLY_TOOL_DESCRIPTION =
   'Write the one text the parent sees about this registration plan.';
@@ -258,6 +262,18 @@ export function planReplyViolations(text: string, facts?: PlanReplyFacts): strin
     if (clocksIn(tidy).some((mins) => !allowedClocks.has(mins))) {
       out.push('invented figure: a time that is not in the facts');
     }
+    if (facts.moment === 'pending_approval' || facts.moment === 'pending_approval_closed') {
+      const bubbles = tidy
+        .split(/\n\s*\n/)
+        .map((bubble) => bubble.trim())
+        .filter((bubble) => bubble.length > 0);
+      if (
+        bubbles.length === 0 ||
+        bubbles.some((bubble) => bubble.length > 80 || bubble.includes('\n'))
+      ) {
+        out.push('a bubble is longer than 80 characters');
+      }
+    }
   }
   return out;
 }
@@ -278,6 +294,23 @@ export function planReplyText(raw: string): string {
     .replace(LATIN_BEFORE_CJK, '$1 ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+/** Blank lines stay, so each bubble can be checked on its own. Other moments collapse. */
+export function pendingApprovalReplyText(raw: string): string {
+  return raw
+    .replace(CJK_BEFORE_LATIN, '$1 ')
+    .replace(LATIN_BEFORE_CJK, '$1 ')
+    .replace(/\r\n/g, '\n')
+    .split(/\n\s*\n/)
+    .map((bubble) =>
+      bubble
+        .replace(/[ \t]*\n[ \t]*/g, ' ')
+        .replace(/[ \t]+/g, ' ')
+        .trim(),
+    )
+    .filter((bubble) => bubble.length > 0)
+    .join('\n\n');
 }
 
 /** Labels and the question come from a page or a model: no link in them reaches the writer. */
@@ -366,6 +399,29 @@ export function planReplyUsesHardeningSkill(facts: PlanReplyFacts): boolean {
   return facts.run?.detail === 'payee_mismatch';
 }
 
+/** The staff-approval moments bring their own addendum. Every other request is unchanged. */
+export function planReplyUsesPendingSkill(facts: PlanReplyFacts): boolean {
+  return facts.moment === 'pending_approval' || facts.moment === 'pending_approval_closed';
+}
+
+/** The runtime system prompt: the base skill, then only the addenda this moment needs. */
+export async function planReplySystem(
+  baseInstructions: string,
+  facts: PlanReplyFacts,
+): Promise<string> {
+  let system = baseInstructions;
+  if (planReplyUsesTermsSkill(facts)) {
+    system = `${system}\n\n${(await loadCronSkill(SIGNUP_PLAN_TERMS_SKILL)).instructions}`;
+  }
+  if (planReplyUsesHardeningSkill(facts)) {
+    system = `${system}\n\n${(await loadCronSkill(SIGNUP_PLAN_HARDENING_SKILL)).instructions}`;
+  }
+  if (planReplyUsesPendingSkill(facts)) {
+    system = `${system}\n\n${(await loadCronSkill(SIGNUP_PENDING_APPROVAL_REPLY_SKILL)).instructions}`;
+  }
+  return system;
+}
+
 /** Wall time in the parent's zone, for the writer to restate. */
 export function planOpensAtLocal(opensAt: Date, timeZone: string): PlanReplyFacts['opensAt'] {
   const local = new Intl.DateTimeFormat('en-CA', {
@@ -411,12 +467,7 @@ export function createPlanReplyWriter(
       let system: string;
       try {
         skill = await loadCronSkill(SIGNUP_PLAN_REPLY_SKILL);
-        system = planReplyUsesTermsSkill(facts)
-          ? `${skill.instructions}\n\n${(await loadCronSkill(SIGNUP_PLAN_TERMS_SKILL)).instructions}`
-          : skill.instructions;
-        if (planReplyUsesHardeningSkill(facts)) {
-          system = `${system}\n\n${(await loadCronSkill(SIGNUP_PLAN_HARDENING_SKILL)).instructions}`;
-        }
+        system = await planReplySystem(skill.instructions, facts);
       } catch (err) {
         return unwritten('skill_unavailable', className(err));
       }
@@ -434,7 +485,9 @@ export function createPlanReplyWriter(
             schema: signupPlanReplySchema,
             maxTokens: SIGNUP_PLAN_REPLY_MAX_TOKENS,
           });
-          const text = planReplyText(value.text);
+          const text = planReplyUsesPendingSkill(facts)
+            ? pendingApprovalReplyText(value.text)
+            : planReplyText(value.text);
           const violations = planReplyViolations(text, facts);
           if (violations.length === 0) return text;
           note = violations.join('; ');

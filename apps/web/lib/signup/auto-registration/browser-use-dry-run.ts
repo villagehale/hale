@@ -74,6 +74,7 @@ export const DRY_RUN_STATES = [
   'awaiting_field',
   'awaiting_code',
   'needs_sign_in',
+  'pending_approval',
   'error',
 ] as const;
 
@@ -664,7 +665,20 @@ export async function runBrowserUseDryRun(
           ...(deps.openActivationLink ? { open: deps.openActivationLink } : {}),
           getCdpUrl: async (browserId) => (await deps.api.getBrowser(browserId)).cdpUrl ?? null,
         });
-        if (!opened.ok) return await finish('error', opened.detail);
+        if (!opened.ok) {
+          if (opened.detail === 'pending_approval') {
+            return await finish('pending_approval', 'pending_approval');
+          }
+          if (opened.detail === 'account_approved') {
+            if (generatedCredentialReady(input) && tracker.sessionId) {
+              activationOpened = true;
+              signInAsks = 1;
+              continue;
+            }
+            return await finish('needs_sign_in', 'account_approved');
+          }
+          return await finish('error', opened.detail);
+        }
         secrets.push(opened.url);
         activationOpened = true;
         if (generatedCredentialReady(input) && (await activationPageAllowsSignIn())) {

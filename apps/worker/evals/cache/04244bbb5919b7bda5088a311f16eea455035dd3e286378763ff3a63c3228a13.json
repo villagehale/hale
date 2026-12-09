@@ -1,0 +1,12 @@
+{
+  "value": {
+    "kind": "other"
+  },
+  "latencyMs": 1294,
+  "usage": {
+    "input_tokens": 496,
+    "output_tokens": 11,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

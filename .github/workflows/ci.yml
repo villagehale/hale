@@ -685,6 +685,9 @@ jobs:
       - name: Signup plan reply eval (cached-only)
         run: pnpm --filter @hale/worker eval:signup-plan-reply
 
+      - name: Signup pending approval eval (cached-only)
+        run: pnpm --filter @hale/worker eval:signup-pending-approval
+
       - name: Signup plan reply calibration (cached-only)
         run: pnpm --filter @hale/worker eval:signup-plan-reply:broken
 

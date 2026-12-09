@@ -57,13 +57,25 @@ export function explicitUrlPort(raw: string): boolean {
 export type ActivationLinkRead =
   | { status: 'link'; url: string }
   | { status: 'none' }
-  | { status: 'unavailable' };
+  | { status: 'unavailable' }
+  /**
+   * A staff-approval note, judged by the model. There is no link to open.
+   * `atMs` is the note's internal date, so the wait starts then.
+   */
+  | { status: 'pending_approval'; atMs?: number }
+  /**
+   * The model read the note as already approved. The run signs in.
+   * It does not park, so this note is not skipped as older than the park.
+   */
+  | { status: 'approved'; atMs?: number };
 
 export type ActivationLinkFailure =
   | 'activation_link_unread'
   | 'activation_link_timeout'
   | 'activation_link_refused'
-  | 'activation_link_unopened';
+  | 'activation_link_unopened'
+  | 'pending_approval'
+  | 'account_approved';
 
 export function normalizeHost(hostname: string): string {
   return hostname
@@ -195,7 +207,9 @@ export async function takeActivationLink(input: {
   now: () => Date;
   timeoutMs?: number;
   pollMs?: number;
-}): Promise<{ ok: true; url: string } | { ok: false; detail: ActivationLinkFailure }> {
+}): Promise<
+  { ok: true; url: string } | { ok: false; detail: ActivationLinkFailure; atMs?: number }
+> {
   if (!input.read) return { ok: false, detail: 'activation_link_unread' };
   const timeout = input.timeoutMs ?? ACTIVATION_LINK_TIMEOUT_MS;
   const poll = input.pollMs ?? ACTIVATION_LINK_POLL_MS;
@@ -208,6 +222,10 @@ export async function takeActivationLink(input: {
       return { ok: false, detail: 'activation_link_unread' };
     }
     if (read.status === 'unavailable') return { ok: false, detail: 'activation_link_unread' };
+    if (read.status === 'pending_approval' || read.status === 'approved') {
+      const detail = read.status === 'approved' ? 'account_approved' : 'pending_approval';
+      return read.atMs ? { ok: false, detail, atMs: read.atMs } : { ok: false, detail };
+    }
     if (read.status === 'link') {
       const url = canonicalActivationLink(read.url, input.providerHost);
       if (!url) return { ok: false, detail: 'activation_link_refused' };

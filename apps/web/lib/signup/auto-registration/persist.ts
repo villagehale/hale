@@ -3,6 +3,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { writePlanAudit } from '../plan/store';
 import type { SignupSession } from '../types';
 
+import { pendingApprovalEnabled } from './flag';
 import { type AutoRunState, PARKED_PHASES, type ParkedPhase, autoActionAudit } from './flow';
 import { MEMORY_FIELDS, type MemoryField } from './memory';
 import type { PageFieldAsk } from './page-fit';
@@ -18,6 +19,7 @@ const PHASES = new Set<string>([
   'registering',
   'pay_link',
   'walkthrough',
+  'pending_approval',
   ...PARKED_PHASES,
 ]);
 
@@ -81,8 +83,50 @@ export function parsePersistedAuto(value: unknown): PersistedAuto | null {
       hasStoredLogin: row.hasStoredLogin === true,
       verifyChannel:
         row.verifyChannel === 'email' || row.verifyChannel === 'sms' ? row.verifyChannel : null,
+      pendingSince: typeof row.pendingSince === 'string' ? row.pendingSince : null,
+      signInResume: row.signInResume === true,
+      pendingNotice:
+        row.pendingNotice === 'sent' || row.pendingNotice === 'unwritten'
+          ? row.pendingNotice
+          : 'unsent',
+      pendingNoticeAttempts:
+        typeof row.pendingNoticeAttempts === 'number' && row.pendingNoticeAttempts > 0
+          ? Math.min(Math.floor(row.pendingNoticeAttempts), 5)
+          : 0,
+      judgedMailIds: mailIds(row.judgedMailIds),
+      approvalSeen: row.approvalSeen === true,
+      pendingMailCheckedAt:
+        typeof row.pendingMailCheckedAt === 'string' ? row.pendingMailCheckedAt : null,
     },
   };
+}
+
+const STAFF_APPROVAL_KEYS = [
+  'pendingSince',
+  'signInResume',
+  'pendingNotice',
+  'pendingNoticeAttempts',
+  'judgedMailIds',
+  'approvalSeen',
+  'pendingMailCheckedAt',
+] as const;
+
+function staffApprovalInUse(state: AutoRunState): boolean {
+  return (
+    state.phase === 'pending_approval' ||
+    state.signInResume === true ||
+    state.approvalSeen === true ||
+    (typeof state.pendingSince === 'string' && state.pendingSince.length > 0)
+  );
+}
+
+function mailIds(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(
+      (item): item is string => typeof item === 'string' && item.length > 0 && item.length < 200,
+    )
+    .slice(0, 20);
 }
 
 function parsePageField(value: unknown): PageFieldAsk | null {
@@ -105,7 +149,13 @@ export function persistedRecord(
   state: AutoRunState,
   required: readonly MemoryField[],
 ): Record<string, unknown> {
-  return { ...state, required: [...required] };
+  const record: Record<string, unknown> = { ...state, required: [...required] };
+  // Flag off: an ordinary offer does not grow the six staff-approval keys.
+  // A wait already stored keeps them, so turning the flag off does not wipe it.
+  if (!pendingApprovalEnabled() && !staffApprovalInUse(state)) {
+    for (const key of STAFF_APPROVAL_KEYS) delete record[key];
+  }
+  return record;
 }
 
 export async function loadPersistedAuto(
@@ -206,6 +256,51 @@ export async function loadParkedOffer(
   if (!row || row.parentUserId !== input.parentUserId) return null;
   const persisted = parsePersistedAuto(row.autoRegistration);
   if (!persisted || !isParkedPhase(persisted.state.phase)) return null;
+  return {
+    offerId: row.id,
+    childId: row.childId,
+    parentUserId: row.parentUserId,
+    registrationUrl: row.registrationUrl,
+    providerHost: row.providerHost,
+    activityKey: row.activityKey,
+    activityLabel: row.activityLabel,
+    authorizingMessageId: row.authorizingMessageId,
+    authorizedSessionId: row.authorizedSessionId,
+    planOpensAt: row.planOpensAt,
+    approvedPriceCents: row.approvedPriceCents,
+    sessions: row.sessions,
+    persisted,
+  };
+}
+
+/** One offer, including a sign-in resume that is not a parent-reply park. */
+export async function loadSignupOffer(
+  database: Database,
+  input: { offerId: string; familyId: string },
+): Promise<ParkedOffer | null> {
+  const offers = schema.authorizedSignupOffers;
+  const [row] = await database
+    .select({
+      id: offers.id,
+      childId: offers.childId,
+      parentUserId: offers.parentUserId,
+      registrationUrl: offers.registrationUrl,
+      providerHost: offers.providerHost,
+      activityKey: offers.activityKey,
+      activityLabel: offers.activityLabel,
+      authorizingMessageId: offers.authorizingMessageId,
+      authorizedSessionId: offers.authorizedSessionId,
+      planOpensAt: offers.planOpensAt,
+      approvedPriceCents: offers.approvedPriceCents,
+      sessions: offers.sessions,
+      autoRegistration: offers.autoRegistration,
+    })
+    .from(offers)
+    .where(and(eq(offers.id, input.offerId), eq(offers.familyId, input.familyId)))
+    .limit(1);
+  if (!row) return null;
+  const persisted = parsePersistedAuto(row.autoRegistration);
+  if (!persisted) return null;
   return {
     offerId: row.id,
     childId: row.childId,

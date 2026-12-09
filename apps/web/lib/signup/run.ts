@@ -36,8 +36,15 @@ import {
 } from './auto-registration/gmail-inbox';
 import { defaultAskClient, writeAccountLink, writeFieldAsk } from './auto-registration/parent-ask';
 import {
+  ONE_SHOT_SUBMIT_LEASE_MS,
+  holdApprovedSignIn,
+  parkPendingApproval,
+  signInResumeEngineFlags,
+} from './auto-registration/pending-approval';
+import {
   type ParkedOffer,
   loadPersistedAuto,
+  loadSignupOffer,
   savePersistedAuto,
 } from './auto-registration/persist';
 import { handWalkthrough, oneShotAutoRegistration } from './auto-registration/turn';
@@ -1738,6 +1745,7 @@ async function startParkedBrowser(
     resetsOn: season?.resetsOn ?? '',
     paymentForcedOff: true,
     creatingAccount: parked.persisted.state.phase === 'creating_account',
+    signInResume: parked.persisted.state.signInResume === true,
   });
   if (result.skipped === 'season_cap') {
     return handWalkthrough({
@@ -1796,6 +1804,8 @@ async function runBrowserUseBranch(
     paymentForcedOff?: boolean;
     /** The generated password was just stored. The browser creates the account with it. */
     creatingAccount?: boolean;
+    /** A later approval mail. Sign in with the account this signup already created. */
+    signInResume?: boolean;
   },
 ): Promise<BrowserUseBranchResult> {
   const readCost = browserUseSessionCostReader(deps.readSessionCost);
@@ -2006,6 +2016,12 @@ async function runBrowserUseBranch(
     accountCreate: providerAccountCreateEnabled(),
     creatingAccount: ctx.creatingAccount === true,
   });
+  const resumeFlags = signInResumeEngineFlags({
+    signInResume: ctx.signInResume === true,
+    creatingAccount: ctx.creatingAccount === true,
+    hasCredentials: engine.credentials !== null,
+    accountCreate: engine.accountCreate,
+  });
 
   const paymentSkipped = ctx.paymentForcedOff
     ? 'payment_flag_off'
@@ -2100,8 +2116,9 @@ async function runBrowserUseBranch(
           : Promise.resolve(true),
       proxyCountryCode: browserUseProxyFor(ctx.providerHost),
       credentials: engine.credentials,
-      accountCreate: engine.accountCreate,
-      generatedAccount: ctx.creatingAccount === true && engine.credentials !== null,
+      accountCreate: resumeFlags.accountCreate,
+      generatedAccount: resumeFlags.generatedAccount,
+      generatedAccountSignIn: resumeFlags.generatedAccountSignIn,
       ...(ctx.paymentForcedOff ? { siteTermsAccepted: true } : {}),
       ...(emailCode ? { emailCode } : {}),
       readActivationLink: () =>
@@ -2166,6 +2183,70 @@ async function runBrowserUseBranch(
           deliverOnThread: false,
         };
       }
+    }
+    if (
+      ctx.paymentForcedOff &&
+      (result.detail === 'pending_approval' || result.detail === 'account_approved')
+    ) {
+      await recordBrowserUseCost(database, {
+        offerId: ctx.offerId,
+        familyId: input.familyId,
+        sessionCostUsd: result.sessionCostUsd,
+        sessionId: result.sessionId,
+        now: input.now,
+        readCost,
+      });
+      const pendingSince =
+        typeof result.approvalAtMs === 'number' && result.approvalAtMs > 0
+          ? new Date(result.approvalAtMs)
+          : null;
+      if (result.detail === 'account_approved') {
+        await holdApprovedSignIn(database, {
+          offerId: ctx.offerId,
+          familyId: input.familyId,
+          parentUserId: input.parentUserId,
+          now: input.now,
+          pendingSince,
+        });
+        if (ctx.signInResume !== true) {
+          await resumeApprovedAccountRun(
+            database,
+            {
+              offerId: ctx.offerId,
+              familyId: input.familyId,
+              parentUserId: input.parentUserId,
+              now: input.now,
+            },
+            deps,
+          );
+        }
+        return {
+          claimed: true,
+          outcome: 'pending_approval',
+          reply: null,
+          deliverOnThread: false,
+        };
+      }
+      await parkPendingApproval(
+        database,
+        {
+          offerId: ctx.offerId,
+          familyId: input.familyId,
+          parentUserId: input.parentUserId,
+          childFirstName: ctx.identity.childFirstName,
+          activityLabel: ctx.activityLabel,
+          registrationUrl: ctx.href,
+          now: input.now,
+          pendingSince,
+        },
+        { transport: deps.transport ?? null },
+      );
+      return {
+        claimed: true,
+        outcome: 'pending_approval',
+        reply: null,
+        deliverOnThread: false,
+      };
     }
   } catch (err) {
     console.warn(
@@ -2734,6 +2815,83 @@ async function replyFor(
     deliverOnThread: true,
     ...(stamp ? { stamp } : {}),
   };
+}
+
+/**
+ * A later approval mail. Signs in with the account this signup already created
+ * and sends the outcome the run writes. A missing transport is named, not a success.
+ */
+export async function resumeApprovedAccountRun(
+  database: Database,
+  input: { offerId: string; familyId: string; parentUserId: string; now: Date },
+  deps: SignupRunDeps,
+): Promise<void> {
+  const parked = await loadSignupOffer(database, {
+    offerId: input.offerId,
+    familyId: input.familyId,
+  });
+  if (!parked || parked.parentUserId !== input.parentUserId) return;
+  if (parked.persisted.state.signInResume !== true) return;
+  const claimed = await markOffer(database, {
+    offerId: input.offerId,
+    familyId: input.familyId,
+    from: 'planned',
+    status: 'submitting',
+    now: input.now,
+  });
+  if (!claimed) return;
+  await database
+    .update(schema.authorizedSignupOffers)
+    .set({
+      planLeaseUntil: new Date(input.now.getTime() + ONE_SHOT_SUBMIT_LEASE_MS),
+      updatedAt: input.now,
+    })
+    .where(
+      and(
+        eq(schema.authorizedSignupOffers.id, input.offerId),
+        eq(schema.authorizedSignupOffers.familyId, input.familyId),
+        eq(schema.authorizedSignupOffers.status, 'submitting'),
+      ),
+    );
+  const result = await startParkedBrowser(
+    database,
+    {
+      familyId: input.familyId,
+      parentUserId: input.parentUserId,
+      body: '',
+      inboundChannelMessageId: null,
+      existingThread: false,
+      now: input.now,
+    },
+    deps,
+    parked,
+  );
+  if (!result.deliverOnThread) return;
+  const bubbles = (result.replies ?? (result.reply ? [result.reply] : []))
+    .map((bubble) => bubble.trim())
+    .filter((bubble) => bubble.length > 0);
+  if (bubbles.length === 0) return;
+  if (!deps.transport) {
+    console.info(
+      { absent: 'transport', offerId: input.offerId },
+      'signup pending approval: resume reply not sent',
+    );
+    await pageOps(database, {
+      site: 'registration_text_unwritten',
+      facts: { moment: 'run_notice' },
+      ref: input.offerId,
+    });
+    return;
+  }
+  await deliverSignupBubbles(database, deps.transport, {
+    familyId: input.familyId,
+    parentUserId: input.parentUserId,
+    bubbles,
+    link: null,
+    dedupeKey: `signup-approval-resume:${input.offerId}`,
+    now: input.now,
+    offerIds: [input.offerId],
+  });
 }
 
 async function writeAudit(

@@ -758,6 +758,25 @@ describe('browser use dry run', () => {
     expect(stops(requests)).toHaveLength(1);
   });
 
+  it('stops as pending approval when the mailbox has a staff-approval note', async () => {
+    const opened: string[] = [];
+    const { run } = harness(
+      baseRoutes(dryOutput({ outcome: 'awaiting_email_link', steps: ['Activation email'] })),
+    );
+    const result = await run(
+      {},
+      {
+        readActivationLink: async () => ({ status: 'pending_approval' }),
+        openActivationLink: async () => {
+          opened.push('opened');
+          return 'opened';
+        },
+      },
+    );
+    expect(result).toMatchObject({ state: 'pending_approval', detail: 'pending_approval' });
+    expect(opened).toEqual([]);
+  });
+
   it('does not open a link on another host', async () => {
     const opened: string[] = [];
     const { requests, run } = harness(

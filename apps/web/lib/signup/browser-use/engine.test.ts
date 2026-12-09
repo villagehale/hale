@@ -1299,6 +1299,27 @@ describe("a portal's profile is seeded with that portal's session only (VIL-825)
     ).toHaveLength(1);
   });
 
+  it('parks on a staff-approval note instead of the activation-link timeout', async () => {
+    const opened: string[] = [];
+    const { deps } = setup(
+      happyRoutes(
+        summaryWith({ outcome: 'needs_human', detail: 'activation_link', checkout_url: null }),
+      ),
+    );
+    const result = await runBrowserUseSignup(
+      input({ readActivationLink: async () => ({ status: 'pending_approval' }) }),
+      {
+        ...deps,
+        openActivationLink: async () => {
+          opened.push('opened');
+          return 'opened';
+        },
+      },
+    );
+    expect(result).toMatchObject({ outcome: 'pending_approval', detail: 'pending_approval' });
+    expect(opened).toEqual([]);
+  });
+
   it('hands the parent the same browser when activation leaves a sign-in page', async () => {
     const run2 = '9d4e5f60-3b7c-4d8e-a012-1b2c3d4e5f60';
     const link =
@@ -1471,6 +1492,47 @@ describe("a portal's profile is seeded with that portal's session only (VIL-825)
         (request) => request.method === 'PATCH' && request.path.includes('/browsers/040b64a4'),
       ),
     ).toBe(false);
+  });
+
+  it('signs in when the poll already judges the note approved', async () => {
+    const opened: string[] = [];
+    const approvedRun = '4d8e9f10-5b6c-4d7e-8f90-1a2b3c4d5e6f';
+    const { deps, requests } = setup({
+      ...happyRoutes(
+        summaryWith({ outcome: 'needs_human', detail: 'activation_link', checkout_url: null }),
+      ),
+      'POST /runs': [{ body: runCreated }, { body: { ...runCreated, id: approvedRun } }],
+      [`GET /runs/${approvedRun}/status`]: { body: { status: 'completed' } },
+      [`GET /runs/${approvedRun}/events`]: { body: eventsReady },
+      [`GET /runs/${approvedRun}`]: { body: { ...checkoutSummary, id: approvedRun } },
+    });
+    const result = await runBrowserUseSignup(
+      input({
+        generatedAccount: true,
+        credentials: { username: generatedUser, password: generatedPassword, totp: null },
+        readActivationLink: async () => ({
+          status: 'approved',
+          atMs: Date.parse('2026-12-09T14:59:00.000Z'),
+        }),
+      }),
+      {
+        ...deps,
+        readSignInPage: async () => sameSignIn,
+        openActivationLink: async () => {
+          opened.push('opened');
+          return 'opened';
+        },
+      },
+    );
+    expect(opened).toEqual([]);
+    expect(result).toMatchObject({ outcome: 'reached_checkout', detail: 'none' });
+    const sent = requests.filter(
+      (request) => request.method === 'POST' && request.path === '/api/v4/runs',
+    );
+    expect(sent).toHaveLength(2);
+    expect(taskOf(sent[1]?.body)).toContain('"generated_account_sign_in": true');
+    expect(JSON.stringify(sent)).not.toContain('fixture-toronto-token');
+    expect(JSON.stringify(result)).not.toContain(generatedPassword);
   });
 
   it('refuses the generated password on a different origin', async () => {
