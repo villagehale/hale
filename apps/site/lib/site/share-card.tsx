@@ -496,8 +496,12 @@ export function renderShareCard(card: PaintedShareCard): ImageResponse {
           color: NOTES,
         }}
       >
-        <div style={{ display: 'flex' }}>‹ Notes</div>
-        <div style={{ display: 'flex' }}>Done</div>
+        <div style={{ display: 'flex' }}>
+          {card.locale === 'fr' ? '‹ Carnet' : card.locale === 'zh' ? '‹ 备忘录' : '‹ Notes'}
+        </div>
+        <div style={{ display: 'flex' }}>
+          {card.locale === 'fr' ? 'Terminé' : card.locale === 'zh' ? '完成' : 'Done'}
+        </div>
       </div>
       <div
         style={{

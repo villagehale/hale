@@ -828,6 +828,18 @@
   content: "Done";
   font-weight: 600;
 }
+:lang(fr) .promo-sec.promo-notes .promo-notes-back::before {
+  content: "‹ Carnet";
+}
+:lang(fr) .promo-sec.promo-notes .promo-notes-done::before {
+  content: "Terminé";
+}
+:lang(zh) .promo-sec.promo-notes .promo-notes-back::before {
+  content: "‹ 备忘录";
+}
+:lang(zh) .promo-sec.promo-notes .promo-notes-done::before {
+  content: "完成";
+}
 .promo-sec.promo-notes .promo-kicker {
   display: block;
   width: fit-content;
@@ -1090,6 +1102,14 @@
   text-align: center;
   padding-inline: 8px;
   font-size: 13px;
+}
+/* French "Prends Max, 79 $/an" stays one line. English keeps the wrap above. */
+@media (max-width: 719.98px) {
+  :lang(fr) .promo-sec.promo-notes.promo-buy-first .promo-btn,
+  :lang(fr) .promo-sec.promo-notes.promo-buy-first .promo-btn-plus {
+    white-space: nowrap;
+    text-wrap: nowrap;
+  }
 }
 .promo-label-full,
 .promo-label-short {

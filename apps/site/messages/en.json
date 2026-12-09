@@ -12,12 +12,15 @@
     "twitterDescription": "Hale finds swim, skating, art and camp spots that fit. You say yes, Hale fills in the registration and puts it on your calendar. You just tap to pay."
   },
   "Header": {
+    "primary": "Primary",
+    "home": "Hale, home",
     "navPricing": "Pricing",
     "navFaq": "FAQ",
     "navAbout": "About",
     "signIn": "Sign in"
   },
   "Footer": {
+    "nav": "Footer",
     "blurb": "Hale is an AI family agent. Hale finds swim, skating, art and camp spots that fit. You say yes, Hale fills in the registration and puts it on your calendar. You just tap to pay.",
     "pronunciationPrefix": "Hale",
     "pronunciation": "/HAH-leh/",

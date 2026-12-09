@@ -1,3 +1,11 @@
+/* Chinese keeps a word together and avoids a one-character last line.
+   English and French keep their own wrapping. */
+:lang(zh) {
+  word-break: keep-all;
+  line-break: strict;
+  text-wrap: pretty;
+}
+
 /* Landing redesign (Oct 2026). Scoped under .rd so production chrome is untouched.
    Tokens and measurements come from the approved home.html / subpages CSS.
    Design --nav-h is not set here: the shore pulls under the real sticky header. */

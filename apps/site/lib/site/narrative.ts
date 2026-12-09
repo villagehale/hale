@@ -13,14 +13,15 @@ export const H1 = `${H1_LEAD} ${H1_BRUSH}`;
 export const PAGE_TITLE = `Hale: ${H1}`;
 
 /**
- * The line under the homepage H1. og:description and twitter:description use
- * the same sentences. Each sentence names Hale once.
+ * og:description and twitter:description. Each sentence names Hale once.
+ * The line under the homepage H1 is HERO_SUB.
  */
 export const HERO_SHARE =
   'Hale finds swim, skating, art and camp spots that fit. You say yes, Hale fills in the registration and puts it on your calendar. You just tap to pay.';
 
-/** The line under the homepage H1. Same words as the share line. */
-export const HERO_SUB = HERO_SHARE;
+/** The line under the homepage H1. */
+export const HERO_SUB =
+  'Starting Dec 15, Hale fills in the registration and puts it on your calendar. You just tap to pay. Until then, text Hale your kids\u2019 ages and it sends you the exact signup link.';
 
 export const ONE_LINER = `Hale is an AI family agent. ${HERO_SHARE}`;
 

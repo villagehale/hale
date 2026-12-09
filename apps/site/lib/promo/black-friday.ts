@@ -223,7 +223,7 @@ export function blackFridayPlanButton(
 ): string {
   if (plan === 'max') return holidayMaxCta(locale, saleLabel);
   const price = blackFridayPriceLabel(locale, saleLabel);
-  if (locale === 'fr') return `Prends Plus, ${price}`;
+  if (locale === 'fr') return `Prends\u00A0Plus,\u00A0${price.replaceAll(' ', '\u00A0')}`;
   if (locale === 'zh') return `开通 Plus，${price}`;
   return `Get Plus, ${price}`;
 }

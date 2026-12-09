@@ -75,11 +75,11 @@ export function SiteHeader({
           : 'sticky top-0 z-50 px-4 sm:px-6'
       }
     >
-      <nav className="v4-nav v4-glass" aria-label="Primary">
+      <nav className="v4-nav v4-glass" aria-label={t('primary')}>
         <a
           href={localeHref(locale, '/')}
           className="flex items-center gap-2.5"
-          aria-label="Hale, home"
+          aria-label={t('home')}
         >
           <LogoMark size={28} />
           <Wordmark className="text-navy" />
