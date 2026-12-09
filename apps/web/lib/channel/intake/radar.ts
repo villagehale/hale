@@ -403,8 +403,8 @@ export function createRadarComposer(deps: RadarDeps): RadarComposer {
         const map = await collectActivityMap({
           finder: deps.yearFinder
             ? {
-                async find(query) {
-                  const found = await deps.yearFinder!.find(query);
+                async find(query, options) {
+                  const found = await deps.yearFinder!.find(query, options);
                   return found.found
                     ? {
                         found: true,

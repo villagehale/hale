@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { entitlementsForFamily } from '~/lib/billing/max-entitlements';
 import { linkRef } from '~/lib/channel/coach/activity-links';
 import { datesForAsk } from '~/lib/channel/coach/place-for-dates';
+import { fitsHouseholdAges } from '~/lib/channel/intake/pick-fit';
 import {
   type AreaRefusal,
   type NamedAreaReader,
@@ -19,8 +20,28 @@ import { optionalArea } from '~/lib/coach/optional-area';
 import { EXAMPLE_CHILD_ID } from '~/lib/coach/tools';
 import type { ActivityPromise } from './commitment';
 import { deidentifyActivityQuery, deidentifyActivitySubject, refusalSentence } from './deidentify';
-import type { ActivityFinder } from './lane';
-import type { BoundActivityReader } from './reader';
+import type { ActivityFinder, ActivityPick } from './lane';
+import type { BoundActivityReader, FamilyFit } from './reader';
+
+/** Whole years from the family record, as months. Empty when no child has an age, so nothing is filtered. */
+function householdAgeMonths(family: FamilyFit | null): number[] {
+  if (!family) return [];
+  return family.children.flatMap((child) =>
+    typeof child.ageYears === 'number' ? [child.ageYears * 12] : [],
+  );
+}
+
+function picksForHousehold(
+  picks: readonly ActivityPick[],
+  ageMonths: readonly number[],
+): ActivityPick[] {
+  if (ageMonths.length === 0) return [...picks];
+  const children = ageMonths.map((months) => ({
+    ageMonths: months,
+    dobPrecision: 'exact' as const,
+  }));
+  return picks.filter((pick) => fitsHouseholdAges(pick, children));
+}
 
 /** Time kept for the coach to write the text after a live search returns. */
 export const COACH_REPLY_RESERVE_MS = 15_000;
@@ -152,11 +173,14 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
       callsThisTurn += 1;
 
       const childId = input.childId ?? null;
-      const [place, stage, householdNames, today] = await Promise.all([
+      const [place, stage, householdNames, today, family] = await Promise.all([
         args.reader.place(ctx.familyId),
         args.reader.stage(ctx.familyId, childId),
         args.reader.householdNames(ctx.familyId),
         args.reader.today ? args.reader.today(ctx.familyId) : null,
+        args.reader.familyFit
+          ? args.reader.familyFit(ctx.familyId).catch(() => null)
+          : Promise.resolve(null),
       ]);
 
       let town = place.status === 'known' ? place.town : null;
@@ -227,9 +251,11 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
         return { found: false as const, reason: 'over_budget' as const };
       }
       const signal = currentTurnSignal();
+      const ageMonths = householdAgeMonths(family);
       const result = await args.finder.find(deidentified.query, {
         maxSearches: limits.activitySearchesPerCall,
         reads: 'parallel',
+        ...(ageMonths.length > 0 ? { ageMonths } : {}),
         ...(signal ? { signal } : {}),
         ...(typeof allowance === 'number' ? { budgetMs: allowance } : {}),
       });
@@ -266,26 +292,29 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
       //
       // `recordActivityPromise` supersedes, so a turn that ALSO says the sentence and
       // calls the verb writes one row rather than two — the newest promise is the promise.
-      if (result.picks.some((pick) => pick.when === null || pick.price === null || !pick.url)) {
+      const fitting = picksForHousehold(result.picks, ageMonths);
+      if (fitting.length === 0) {
+        console.info({ dropped: result.picks.length }, 'find: picks outside household ages');
+        return { found: false as const, reason: 'no_picks' as const };
+      }
+      if (fitting.some((pick) => pick.when === null || pick.price === null || !pick.url)) {
         args.onPromise({ subject: deidentified.query.subject, childId });
       }
-      const linked = result.picks.flatMap((pick) =>
+      const linked = fitting.flatMap((pick) =>
         pick.url ? [{ title: pick.name, url: pick.url }] : [],
       );
       if (linked.length > 0) args.onLinks?.(linked);
       // The model sees a page's REF, never its URL: a reply cites the ref and code
       // attaches the page (coach/activity-links.ts), so a typed URL can never reach a parent.
-      const picks = result.picks.map(({ url, ...pick }) =>
+      const picks = fitting.map(({ url, ...pick }) =>
         url ? { ...pick, ref: linkRef(url) } : pick,
       );
       // VIL-518. The family slice the picks are ranked and opened on, read off the record
       // (never the model's arguments) and handed back beside them — so "fits Zephyrina at
       // 4, near home, indoors" is a fact the model holds at composition, not a hope in a
-      // skill. It never reaches the search. Absent reader or a failed read: the find
-      // still lands, without a slice, and nothing is invented to fill it.
-      const family = args.reader.familyFit
-        ? await args.reader.familyFit(ctx.familyId).catch(() => null)
-        : null;
+      // skill. The age in months is applied to the picks here; it never reaches web search.
+      // Absent reader or a failed read: the find still lands, without a slice, and nothing
+      // is invented to fill it.
       const where = searchedPlace ? { place: searchedPlace } : {};
       return family
         ? { found: true as const, picks, family, ...where }

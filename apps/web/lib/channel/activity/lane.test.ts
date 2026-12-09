@@ -11,6 +11,7 @@ import {
   createActivityFinder,
   groundUserMessage,
   preferVenuePage,
+  publishedWhen,
   stampReadPageUrl,
   toPicks,
 } from './lane';
@@ -798,6 +799,20 @@ describe('VIL-499 · source_url stamped from pages read this turn', () => {
       ],
     );
     expect(pick?.url).toBeUndefined();
+  });
+});
+
+describe('a clock with no day is not a schedule', () => {
+  it('drops a time that names no weekday and no date, and keeps one that does', () => {
+    expect(publishedWhen('2:45-3:30 PM')).toBeNull();
+    expect(publishedWhen('Sundays 2:45-3:30 PM')).toBe('Sundays 2:45-3:30 PM');
+    expect(publishedWhen('Saturdays 9:15am, fall session from Sept 13')).toBe(
+      'Saturdays 9:15am, fall session from Sept 13',
+    );
+    expect(toPicks([{ ...WHOLE_PICK, when: '2:45-3:30 PM' }])[0]?.when).toBeNull();
+    expect(toPicks([{ ...WHOLE_PICK, when: 'Sundays 2:45-3:30 PM' }])[0]?.when).toBe(
+      'Sundays 2:45-3:30 PM',
+    );
   });
 });
 

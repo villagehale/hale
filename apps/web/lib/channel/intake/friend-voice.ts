@@ -21,6 +21,7 @@ import {
   loadOnboardingFriendShortSkill,
   loadOnboardingFriendSkill,
 } from '~/lib/cron/skill';
+import { absoluteHttpsUrl } from '~/lib/format/http-url';
 import { asHandsetReads, linksOutside, noteLinkGate } from '~/lib/format/link-shape';
 import { findInventedFacts } from '~/lib/loop/voice/facts-lint';
 import { postOpsSlack } from '~/lib/monitoring/ops-slack';
@@ -221,12 +222,19 @@ export interface FriendTurn {
    * older rows: a question mark in `body` is not a substitute.
    */
   asked?: boolean;
+  /**
+   * The model set `asksActivities` on the outbound that produced this turn.
+   * Absent on older rows. The reply's words are not a substitute.
+   */
+  asksActivities?: boolean;
 }
 
 /** One group on the activity map, as code found it. */
 export interface FriendFindGroup {
   category: string;
   lines: readonly string[];
+  /** Official https pages, parallel to lines. Code places each one as its own bubble. */
+  pages?: readonly string[];
 }
 
 /** One kid as stored: name and age, either may still be unknown. */
@@ -411,6 +419,11 @@ export interface FriendVoiceInput {
    * makes no new connect or setup offer. Absent on a dark turn.
    */
   holdOffers?: boolean;
+  /**
+   * The activities question has already gone out, from stored ask-state.
+   * Absent means it has not, so a turn that was never asked keeps its bytes.
+   */
+  activitiesAsked?: boolean;
 }
 
 /**
@@ -441,6 +454,10 @@ export interface FriendVoiceResult {
   asks: boolean;
   /** The model's `placeAsk` on the reply that went out, when the place was in play. */
   placeAsk?: PlaceAsk | null;
+  /** The model set `asksActivities` on the reply that went out. */
+  asksActivities?: boolean;
+  /** The model set `wantsLinks`: code sends each official page as its own bubble. */
+  wantsLinks?: boolean;
 }
 
 export interface FriendComposeOptions {
@@ -487,6 +504,10 @@ export interface FriendComposed {
   arguedName?: boolean;
   /** VIL-948. True only when the reply acknowledges an answer and asks it again. */
   reasked?: boolean;
+  /** True only when this reply asks what activities, lessons, or sports the kids do. */
+  asksActivities?: boolean;
+  /** True only when their message asks to be sent the links, the pages, or the listings. */
+  wantsLinks?: boolean;
   /** VIL-948. The baby has not arrived. */
   expecting?: boolean;
   /** VIL-948. The reply asks how old a child or the baby is. */
@@ -693,12 +714,17 @@ const scheduleAddSchema = z.object({
   child: z.string().nullable().optional().default(null),
 });
 
+/** The two characters backslash-n are a line break the model escaped. They stay inside this bubble. */
+function unescapeLeadNewlines(text: string): string {
+  return openEscapedNewlines(text);
+}
+
 function leadText(value: unknown): string {
-  if (typeof value === 'string') return value;
+  if (typeof value === 'string') return unescapeLeadNewlines(value);
   if (value && typeof value === 'object') {
     const row = value as Record<string, unknown>;
     for (const key of ['lead', 'text', 'groupLead', 'intro']) {
-      if (typeof row[key] === 'string') return row[key] as string;
+      if (typeof row[key] === 'string') return unescapeLeadNewlines(row[key]);
     }
   }
   return '';
@@ -715,7 +741,7 @@ function splitLeadString(text: string): string[] {
       // Not JSON after all: the string is one bubble.
     }
   }
-  return [trimmed];
+  return [unescapeLeadNewlines(trimmed)];
 }
 
 /**
@@ -731,6 +757,53 @@ export function readGroupLeads(value: unknown): string[] | null {
     return Object.values(value as Record<string, unknown>).map((item) => leadText(item).trim());
   }
   return null;
+}
+
+/**
+ * The two characters backslash and n, including a doubled escape, become a real
+ * line break. A parent never sees the letters.
+ */
+export function openEscapedNewlines(text: string): string {
+  let current = text;
+  for (let pass = 0; pass < 4; pass += 1) {
+    const next = current.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n');
+    if (next === current) return current;
+    current = next;
+  }
+  return current;
+}
+
+/**
+ * The activities question was already sent when a stored outbound carries the
+ * model's own flag. The reply text is not read.
+ */
+export function activitiesAlreadyStored(turns: readonly FriendTurn[]): boolean {
+  return turns.some((turn) => turn.role === 'hale' && turn.asksActivities === true);
+}
+
+export function activitiesAskProblem(
+  draft: { asksActivities?: boolean },
+  turns: readonly FriendTurn[],
+): 'activities_again' | null {
+  if (draft.asksActivities !== true) return null;
+  return activitiesAlreadyStored(turns) ? 'activities_again' : null;
+}
+
+/** Each official page as its own bubble, after the model's words, when the model asked for the links. */
+export function bubblesWithOfficialPages(
+  bubbles: readonly string[],
+  groups: readonly FriendFindGroup[] | undefined,
+  wantsLinks: boolean,
+): string[] {
+  if (!wantsLinks) return [...bubbles];
+  const out = [...bubbles];
+  for (const group of groups ?? []) {
+    for (const page of group.pages ?? []) {
+      const url = absoluteHttpsUrl(page);
+      if (url && !out.includes(url)) out.push(url);
+    }
+  }
+  return out;
 }
 
 const replyFields = z.object({
@@ -822,6 +895,10 @@ const replyFields = z.object({
   tooLong: z.boolean().optional(),
   closedAgain: z.boolean().optional(),
   labelsStep: z.boolean().optional(),
+  // The model's own flags. Optional with no default, so a recorded tool value
+  // that never had them parses to what it did. An omitted field is not a miss.
+  asksActivities: z.boolean().optional(),
+  wantsLinks: z.boolean().optional(),
   // BCP-47, or null when the model omits it. A sentence is not a tag.
   language: z.string().nullable().optional().default(null).catch(null),
   // VIL-721. Optional with no default, so a dark tool value parses to what it did
@@ -1162,6 +1239,47 @@ function withOpeningDenialSchema<
   };
 }
 
+const LINK_ASK_FIELDS = ['asksActivities', 'wantsLinks'] as const;
+
+const LINK_ASK_JSON: Record<
+  (typeof LINK_ASK_FIELDS)[number],
+  { type: 'boolean'; description: string }
+> = {
+  asksActivities: {
+    type: 'boolean',
+    description:
+      'True only when this reply asks what activities, lessons, or sports the kids do. False when it does not. This is about the reply you just wrote.',
+  },
+  wantsLinks: {
+    type: 'boolean',
+    description:
+      'True only when their message asks to be sent the links, the pages, or the listings. False otherwise. When this is true, code sends each official page as its own bubble on this turn, including each swim page and each skate page. Do not say the links will wait until setup is finished, and do not say a link cannot be sent.',
+  },
+};
+
+/**
+ * The live composer's tool, not the recorded eval tool. The two flags are how
+ * the model reports an activities question and a request for the links.
+ */
+function withLinkAskSchema<
+  T extends { properties: Record<string, unknown>; required: readonly string[] },
+>(schema: T): T {
+  const leads = schema.properties.groupLeads;
+  const groupLeads =
+    leads && typeof leads === 'object'
+      ? {
+          ...leads,
+          description:
+            'One bubble per group on a find. Each bubble is about 80 characters and at most two lines. Say an exclusive upper age as under that age. When a line says adapted program, say the program is adapted.',
+        }
+      : leads;
+  return {
+    ...schema,
+    properties: { ...schema.properties, ...LINK_ASK_JSON, groupLeads },
+    required: [...schema.required, ...LINK_ASK_FIELDS],
+  };
+}
+
 /** The tool schema for this turn. The city-ages flag adds the English-name city rule. */
 export async function onboardingReplySchemaForTurn(
   input?: Parameters<typeof onboardingReplyToolSchema>[0] & {
@@ -1174,6 +1292,16 @@ export async function onboardingReplySchemaForTurn(
     withKatWalkSchema(withFriendReadSchema(withAnswerFieldSchema(withCity, input))),
     input,
   );
+}
+
+/**
+ * The live inbound tool. Recorded evals call {@link onboardingReplySchemaForTurn}
+ * and hash those bytes, so the two flags stay off that schema.
+ */
+export async function friendReplySchemaForTurn(
+  input?: Parameters<typeof onboardingReplySchemaForTurn>[0],
+): Promise<ReturnType<typeof onboardingReplyToolSchema>> {
+  return withLinkAskSchema(await onboardingReplySchemaForTurn(input));
 }
 
 /** About two short lines on a phone. A longer bubble is sent back while the walk is lit. */
@@ -1385,12 +1513,18 @@ const FLEX_QUESTION_STEPS = new Set<FriendStep>(['name_reply']);
 const LINK_STEPS = new Set<FriendStep>(['calendar', 'email', 'google']);
 
 export function turnsFromTranscript(
-  transcript: readonly { direction: 'in' | 'out'; body: string; asked?: boolean }[],
+  transcript: readonly {
+    direction: 'in' | 'out';
+    body: string;
+    asked?: boolean;
+    asksActivities?: boolean;
+  }[],
 ): FriendTurn[] {
   return transcript.slice(-8).map((entry) => ({
     role: entry.direction === 'in' ? 'parent' : 'hale',
     body: entry.body,
     ...(entry.asked === true ? { asked: true } : {}),
+    ...(entry.asksActivities === true ? { asksActivities: true } : {}),
   }));
 }
 
@@ -1759,6 +1893,10 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
             openingStatesDate: input.openingStatesDate === true,
           }
         : {}),
+      // Set only after Hale has already asked what they do, so other turns keep their bytes.
+      ...(activitiesAlreadyStored(input.recentTurns) || input.activitiesAsked === true
+        ? { activitiesAsked: true }
+        : {}),
     },
     ...(input.retry ? { retry: input.retry } : {}),
   };
@@ -2090,6 +2228,7 @@ export function friendFactSlots(input: FriendVoiceInput, link?: string | null): 
   for (const line of input.findLines) slots.push(line, ...twelveHourTimes(line));
   for (const group of input.findGroups ?? []) {
     for (const line of group.lines) slots.push(line, ...twelveHourTimes(line));
+    for (const page of group.pages ?? []) if (page) slots.push(page);
   }
   for (const months of input.ageMonths) slots.push(String(months));
   if (input.activity) slots.push(input.activity);
@@ -2275,10 +2414,69 @@ export function peelFriendAsk(prose: string): { lead: string; ask: string } {
 }
 
 /**
+ * A find bubble the model already kept short stays as written. A longer one is
+ * split at the model's own sentence ends into bubbles of about 80 characters
+ * and at most two lines. A single sentence past that stays whole, and a bubble
+ * that is only a URL stays whole. Nothing is dropped.
+ */
+export function splitFindShowText(text: string): string[] {
+  const trimmed = text.trim();
+  if (trimmed.length === 0) return [];
+  if (absoluteHttpsUrl(trimmed) === trimmed) return [trimmed];
+  const lineCount = (value: string) => value.split('\n').length;
+  const fits = (value: string) => value.length <= KAT_BUBBLE_SOFT && lineCount(value) <= 2;
+  if (fits(trimmed)) return [trimmed];
+  const bubbles: string[] = [];
+  let current = '';
+  const push = () => {
+    if (current) bubbles.push(current);
+    current = '';
+  };
+  for (const line of trimmed.split(/\n+/u)) {
+    const row = line.trim();
+    if (!row) continue;
+    for (const piece of sentencePieces(row)) {
+      if (!current) {
+        current = piece;
+        continue;
+      }
+      const onNextLine = `${current}\n${piece}`;
+      if (!current.includes('\n') && fits(onNextLine)) current = onNextLine;
+      else {
+        push();
+        current = piece;
+      }
+    }
+  }
+  push();
+  return bubbles;
+}
+
+/** One line, cut only at the model's sentence ends. A sentence past the limit stays whole. */
+function sentencePieces(line: string): string[] {
+  const sentences = sentencesOf(line);
+  if (sentences.length <= 1) return [line];
+  const pieces: string[] = [];
+  let current = '';
+  for (const sentence of sentences) {
+    const joined = current ? `${current} ${sentence}` : sentence;
+    if (current && joined.length > KAT_BUBBLE_SOFT) {
+      pieces.push(current);
+      current = sentence;
+    } else {
+      current = joined;
+    }
+  }
+  if (current) pieces.push(current);
+  return pieces;
+}
+
+/**
  * The activity map as bubbles, every one written by the model: the opener,
  * then the bubble it wrote for each group, in group order. A group with no
  * lines has no bubble; speakFriend refuses a map short of any other group.
- * Code adds no numbers and no lines.
+ * Code adds no numbers and no lines. A long bubble is split at sentence ends
+ * before it is sent; a page URL stays its own bubble.
  */
 export function assembleFindShowBubbles(
   opener: string,
@@ -2286,12 +2484,15 @@ export function assembleFindShowBubbles(
   leads: readonly string[] | null | undefined,
 ): string[] {
   const bubbles: string[] = [];
-  const lead = opener.trim();
-  if (lead.length > 0) bubbles.push(lead);
+  for (const piece of splitFindShowText(opener)) bubbles.push(piece);
   groups.forEach((group, index) => {
     if (!group.lines.some((line) => line.trim().length > 0)) return;
     const written = (leads?.[index] ?? '').trim();
-    if (written.length > 0) bubbles.push(written);
+    for (const piece of splitFindShowText(written)) bubbles.push(piece);
+    for (const page of group.pages ?? []) {
+      const pageUrl = absoluteHttpsUrl(page);
+      if (pageUrl && !bubbles.includes(pageUrl)) bubbles.push(pageUrl);
+    }
   });
   return bubbles;
 }
@@ -2616,6 +2817,7 @@ function linkAllowList(input: FriendVoiceInput, options: JudgeOptions): string[]
     HALE_IDENTITY.site,
     `https://${HALE_IDENTITY.site}`,
     HALE_IDENTITY.contact,
+    ...(input.findGroups ?? []).flatMap((group) => group.pages ?? []),
   ];
 }
 
@@ -3139,22 +3341,31 @@ export async function speakFriend(
     step: FriendStep,
     asks: boolean,
     placeAsk: PlaceAsk | null,
+    marks?: { asksActivities?: boolean; wantsLinks?: boolean },
   ): FriendVoiceResult => {
     const capture = withPre(turnCapture);
+    const sent = bubblesWithOfficialPages(
+      input.step === 'find_show' ? bubbles : [prose],
+      input.findGroups,
+      marks?.wantsLinks === true,
+    );
     const body =
       input.step === 'find_show'
-        ? bubbles.join('\n\n')
-        : assembleFriendBody(prose, input, options.link, options.trailer);
+        ? sent.join('\n\n')
+        : assembleFriendBody(sent[0] ?? prose, input, options.link, options.trailer);
+    const outbound = input.step === 'find_show' ? sent : [body, ...sent.slice(1)];
     return {
-      body,
+      body: input.step === 'find_show' ? body : (outbound[0] ?? body),
       prose: prose.trim(),
-      bubbles: input.step === 'find_show' ? bubbles : [body],
+      bubbles: outbound.map((bubble) => openEscapedNewlines(bubble)),
       source,
       fallback: null,
       step,
       capture,
       asks,
       placeAsk,
+      ...(marks?.asksActivities ? { asksActivities: true } : {}),
+      ...(marks?.wantsLinks ? { wantsLinks: true } : {}),
     };
   };
 
@@ -3209,6 +3420,8 @@ export async function speakFriend(
         step: FriendStep;
         asks: boolean;
         placeAsk: PlaceAsk | null;
+        asksActivities?: boolean;
+        wantsLinks?: boolean;
       }
     | {
         fail: FriendFallback;
@@ -3289,7 +3502,12 @@ export async function speakFriend(
       // A flag on the draft says the name was refused, the question was asked again,
       // or an expecting parent was asked for an age. An earlier draft goes back.
       // The last draft still goes out, the way a closed topic's last try does.
-      const wordProblem = input.parentWords.trim().length > 0 ? draftAnswerProblem(composed) : null;
+      const activitiesAgain = activitiesAskProblem(composed, input.recentTurns);
+      const wordProblem = activitiesAgain
+        ? activitiesAgain
+        : input.parentWords.trim().length > 0
+          ? draftAnswerProblem(composed)
+          : null;
       const lastTry = prompt === 'short' && last;
       if (wordProblem && !lastTry) {
         noteRefusal({ reason: wordProblem, step: input.step, prompt }, 'unusable');
@@ -3312,6 +3530,7 @@ export async function speakFriend(
             reasked: false,
             stillAsksAge: false,
             asks: false,
+            asksActivities: false,
             asksCount: 0,
             connectorsOffered: [],
           };
@@ -3705,6 +3924,10 @@ export async function speakFriend(
           step: judgeInput.step,
           asks: sentProse === prose ? marks.asks : false,
           placeAsk: sentProse === prose ? marks.placeAsk : null,
+          ...(sentProse === prose && composed.asksActivities === true
+            ? { asksActivities: true }
+            : {}),
+          ...(composed.wantsLinks === true ? { wantsLinks: true } : {}),
         };
       }
       return reject(judged);
@@ -3792,6 +4015,7 @@ export async function speakFriend(
       first.step,
       first.asks,
       first.placeAsk,
+      { asksActivities: first.asksActivities, wantsLinks: first.wantsLinks },
     );
   }
   if (firstPrompt === 'short') return failed(first.fail, first.capture);
@@ -3842,6 +4066,7 @@ export async function speakFriend(
       second.step,
       second.asks,
       second.placeAsk,
+      { asksActivities: second.asksActivities, wantsLinks: second.wantsLinks },
     );
   }
   if (!keepAnswering) return failed(second.fail, mergeCaptures(first.capture, second.capture));
@@ -3877,6 +4102,7 @@ export async function speakFriend(
         again.step,
         again.asks,
         again.placeAsk,
+        { asksActivities: again.asksActivities, wantsLinks: again.wantsLinks },
       );
     }
     priorCapture = mergeCaptures(priorCapture, again.capture);
@@ -4064,7 +4290,7 @@ export function replyWithoutNameArgument(
  */
 function flaggedDraftRemainder(
   composed: FriendComposed,
-  problem: 'argued_name' | 'reasked' | 'expecting_age',
+  problem: 'argued_name' | 'reasked' | 'expecting_age' | 'activities_again',
 ): string | null {
   if (problem === 'argued_name') {
     return replyWithoutNameArgument(composed.reply, composed.nameArgument);
@@ -4129,7 +4355,8 @@ export function retryProblem(
     | KatWalkProblem
     | 'expecting_age'
     | 'zip_unreacted'
-    | 'postal_opener',
+    | 'postal_opener'
+    | 'activities_again',
   detail?: string,
   input?: FriendVoiceInput,
 ): string {
@@ -4157,6 +4384,8 @@ export function retryProblem(
     }
     case 'postal_opener':
       return 'The first text is two short bubbles: who you are, then which city and how old the kids are. Do not lead with a postal code or a ZIP. Set placeAsk to none. Write the reply again.';
+    case 'activities_again':
+      return 'You already asked what activities, lessons, or sports they do. Do not ask that again. Answer what they just asked. Write the reply again.';
     case 'place_closed':
       return 'They turned the place down twice, so it is settled, and the draft asked for it again. Accept the no and ask `next`, with no code, ZIP or town in it.';
     case 'no_group_bubble':
@@ -4456,6 +4685,7 @@ export function tidyProse(
 function groupBubbleSlots(group: FriendFindGroup, input: FriendVoiceInput): string[] {
   const slots = [input.parentWords, input.agesLabel ?? '', input.placeLabel ?? ''];
   for (const line of group.lines) slots.push(line, ...twelveHourTimes(line));
+  for (const page of group.pages ?? []) if (page) slots.push(page);
   for (const months of input.ageMonths) slots.push(String(months));
   for (const child of input.children ?? []) if (child.name) slots.push(child.name);
   if (input.parentName) slots.push(input.parentName);
@@ -4689,7 +4919,7 @@ function withoutAccessScript(text: string): string {
 /** The parsed tool value as the composer hands it to speakFriend. */
 /** A model reply often carries the two characters `\` and `n` where a line break belongs. */
 function normalizeEscapedNewlines(text: string): string {
-  return text.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n');
+  return openEscapedNewlines(text);
 }
 
 function normalizeComposed<T extends { reply: string; groupLeads?: readonly string[] | null }>(
@@ -4774,6 +5004,8 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
     ...(value.deniesOpeningDate !== undefined
       ? { deniesOpeningDate: value.deniesOpeningDate }
       : {}),
+    ...(value.asksActivities !== undefined ? { asksActivities: value.asksActivities } : {}),
+    ...(value.wantsLinks !== undefined ? { wantsLinks: value.wantsLinks } : {}),
   };
 }
 
@@ -4800,7 +5032,7 @@ export function createFriendVoiceComposer(client: AgentClient | null): FriendVoi
           input.openingStatesDate === true
             ? 'Return the onboarding reply and any facts the parent just gave. deniesOpeningDate is true only when the reply claims the page gives no opening date.'
             : 'Return the onboarding reply and any facts the parent just gave.',
-        inputJsonSchema: await onboardingReplySchemaForTurn(input),
+        inputJsonSchema: await friendReplySchemaForTurn(input),
         schema: replySchema,
         maxTokens: onboardingReplyMaxTokens(),
         transport: llmTransport(),

@@ -178,7 +178,11 @@ export const REPLY_BUBBLE_BREAK = '\n';
  * With `bubbles` off the whole answer is one paragraph, which is exactly `toSmsReply`.
  */
 export function toSmsBubbles(raw: string, args: SmsReplyArgs & { bubbles: boolean }): string[] {
-  const flattened = (args.bubbles ? raw.split(/\n[^\S\n]*\n\s*/) : [raw])
+  // A model sometimes writes the two characters "\n" between listings. That is a
+  // bubble break when bubbles are on, and a real line break otherwise, so the
+  // parent never sees the backslash.
+  const opened = raw.replace(/\\n/g, args.bubbles ? '\n\n' : '\n');
+  const flattened = (args.bubbles ? opened.split(/\n[^\S\n]*\n\s*/) : [opened])
     .map(plainText)
     .filter((paragraph) => paragraph !== '');
   if (flattened.length === 0) {

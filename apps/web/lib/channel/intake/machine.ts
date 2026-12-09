@@ -96,6 +96,7 @@ import { normalizePhoneE164 } from '~/lib/channels/phone';
 import { resolveVerifiedChannelByPhone, revokeSmsChannel } from '~/lib/channels/sms-consent-core';
 import { recordCommitment } from '~/lib/commitments/ledger';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
+import { absoluteHttpsUrl } from '~/lib/format/http-url';
 import { recordCheckpointTold } from '~/lib/health/told';
 import { readHeldConnectAnswer, settleHeldConnect } from '~/lib/integrations/held-connect';
 import { takeHeldReply } from '~/lib/integrations/held-reply';
@@ -116,7 +117,7 @@ import { bodyWithoutTextStartToken } from '~/lib/text-start/grammar';
 import type { TextStartJoinOutcome } from '~/lib/text-start/join';
 import { rememberTextStart } from '~/lib/text-start/store';
 import { recordActivityOffers, withSourceUrl } from '~/lib/village/live';
-import { groupsFromFindBody } from './activity-map';
+import { groupsFromFindBody, officialPages } from './activity-map';
 import {
   type IntakeAnswerComposer,
   type IntakeRegistrationAsk,
@@ -186,6 +187,7 @@ import {
   OPENING_ATTEMPT_TIMEOUT_MS,
   type SpeakOptions,
   connectorJustClosed,
+  openEscapedNewlines,
   pageOncePerDay,
   speakFriend,
   turnsFromTranscript,
@@ -1552,6 +1554,76 @@ async function sendMapBubbles(
   return toSend.length > 0 ? 'delivered' : 'send_failed';
 }
 
+/**
+ * Official pages for a parent who asked for the links. Stored pages go first.
+ * A map that never kept a page is read again. A miss is logged by name.
+ */
+async function pagesForLinkAsk(
+  deps: IntakeDeps,
+  session: IntakeSession,
+  findBody: string,
+  language: ReplyLanguage | null,
+): Promise<string[]> {
+  const stored = officialPages(findBody);
+  if (stored.length > 0) return stored;
+  const familyId = session.familyId;
+  const place = session.firstTouch?.place;
+  const timeZone = place?.timezone;
+  if (!familyId || !place || !timeZone) {
+    console.info({ reason: 'no_place' }, 'intake: links asked, official pages not read');
+    return [];
+  }
+  try {
+    const radar = await deps.radar.compose({
+      familyId,
+      children: session.collected.children,
+      areaCoarse: place.areaCoarse,
+      place: await activityPlaceOfPostal(place.postalCode ?? place.areaCoarse),
+      timeZone,
+      language,
+      activityMap: true,
+    });
+    const fromGroups = (radar.groups ?? []).flatMap((group) => group.pages ?? []);
+    const pages = [...fromGroups, ...officialPages(radar.message)].flatMap((page) => {
+      const url = absoluteHttpsUrl(page);
+      return url ? [url] : [];
+    });
+    const unique = [...new Set(pages)];
+    if (unique.length === 0) {
+      console.info({ reason: 'no_pages' }, 'intake: links asked, official pages not read');
+    }
+    return unique;
+  } catch (err) {
+    console.error(
+      { reason: 'map_reread', err: err instanceof Error ? err.name : 'unknown' },
+      'intake: links asked, official pages not read',
+    );
+    return [];
+  }
+}
+
+async function sendAskedLinks(
+  database: Database,
+  ctx: SendContext,
+  deps: IntakeDeps,
+  transcript: TranscriptEntry[],
+  spoken: FriendVoiceResult,
+  findBody: string,
+  language: ReplyLanguage | null,
+): Promise<string[]> {
+  if (spoken.wantsLinks !== true || spoken.step === 'find_show') return [];
+  const carried = spoken.bubbles.flatMap((bubble) => {
+    const url = absoluteHttpsUrl(bubble);
+    return url && url === bubble.trim() ? [url] : [];
+  });
+  const pages =
+    carried.length > 0 ? carried : await pagesForLinkAsk(deps, ctx.session, findBody, language);
+  for (const page of pages) {
+    await sendAndRecord(database, ctx, page, deps, transcript);
+  }
+  return pages;
+}
+
 async function sendAndRecord(
   database: Database,
   ctx: SendContext,
@@ -1564,7 +1636,8 @@ async function sendAndRecord(
    * asks for the parent's name carries a key the name capture can query for. */
   templateKey?: string,
 ): Promise<{ transcript: TranscriptEntry[]; channelMessageId: string | null }> {
-  if (body.trim().length === 0) {
+  const opened = openEscapedNewlines(body);
+  if (opened.trim().length === 0) {
     console.error({ reason: 'empty_outbound' }, 'intake: outbound not sent');
     return { transcript, channelMessageId: null };
   }
@@ -1572,9 +1645,9 @@ async function sendAndRecord(
   // VIL-573 · on iMessage a link goes once, after the text, as its own bubble.
   const lifted =
     ctx.session.familyId && ctx.session.userId && ctx.pipe.channel === 'imessage' && ctx.pipe.chatId
-      ? liftPreviewLink(body)
+      ? liftPreviewLink(opened)
       : null;
-  const composed = lifted ? lifted.text : body;
+  const composed = lifted ? lifted.text : opened;
   const index = ctx.bubble;
   ctx.bubble += 1;
   const sendKey = intakeBubbleSendKey(ctx.providerId, index);
@@ -2520,6 +2593,7 @@ function threadForNext(
   asked = false,
   /** Lit only: where this turn was said. Undefined keeps a dark entry's bytes. */
   door?: TurnDoor,
+  marks?: { asksActivities?: boolean },
 ): TranscriptEntry[] {
   const heard = door === undefined ? {} : { inGroup: door.isGroup, chatId: door.chatId };
   const last = transcript.at(-1);
@@ -2552,6 +2626,7 @@ function threadForNext(
       providerId: null,
       at: now.toISOString(),
       ...(asked ? { asked: true } : {}),
+      ...(marks?.asksActivities ? { asksActivities: true } : {}),
       ...heard,
     },
   ];
@@ -4253,21 +4328,51 @@ async function friendColdTurn(
   // A connector card is its own turn. The next ask rides the receipt or the next text.
   const cardOwed = tookTheLink && wantedCard !== null;
   const complete = next == null && !pending && !googleOwedInOwnThread && !cardOwed;
+  const linkPages = voicedOut
+    ? await sendAskedLinks(
+        database,
+        ctx,
+        deps,
+        recorded.transcript,
+        spoken,
+        progress.findBody,
+        language,
+      )
+    : [];
+  const heard = threadForNext(
+    session.transcript,
+    inbound.body,
+    inbound.receivedAt.toISOString(),
+    voicedOut ? voiced : null,
+    now,
+    spoken.asks,
+    threadOnboardingV2Enabled() ? ctx.pipe : undefined,
+    spoken.asksActivities === true ? { asksActivities: true } : undefined,
+  );
+  const door = threadOnboardingV2Enabled() ? ctx.pipe : undefined;
+  const withLinks =
+    door === undefined
+      ? linkPages.map((page) => ({
+          direction: 'out' as const,
+          body: page,
+          providerId: null,
+          at: now.toISOString(),
+        }))
+      : linkPages.map((page) => ({
+          direction: 'out' as const,
+          body: page,
+          providerId: null,
+          at: now.toISOString(),
+          inGroup: door.isGroup,
+          chatId: door.chatId,
+        }));
   await saveSession(
     database,
     session,
     {
       lastProviderId: inbound.providerId,
       collected: { ...session.collected, children: mergedChildren },
-      transcript: threadForNext(
-        session.transcript,
-        inbound.body,
-        inbound.receivedAt.toISOString(),
-        voicedOut ? voiced : null,
-        now,
-        spoken.asks,
-        threadOnboardingV2Enabled() ? ctx.pipe : undefined,
-      ),
+      transcript: [...heard, ...withLinks],
       firstTouch: { ...withColdStart(session, language, nextProgress), given: nextGiven },
       ...(complete ? { state: 'complete' as const, closedAt: now, ladderNext: null } : {}),
     },
@@ -5001,8 +5106,12 @@ async function provision(
     const groups = (
       radar?.groups && radar.groups.length > 0
         ? radar.groups
-        : [{ category: 'learning_sports_arts', lines: findLines }]
-    ).map((group) => ({ category: group.category, lines: [...group.lines] }));
+        : [{ category: 'learning_sports_arts' as const, lines: findLines }]
+    ).map((group) => ({
+      category: group.category,
+      lines: [...group.lines],
+      ...('pages' in group && group.pages ? { pages: [...group.pages] } : {}),
+    }));
     const [map, spoken] = await Promise.all([
       (discoveryOn || (cityAges && weekOutcome === 'found')) && !empty
         ? friendSpeak(

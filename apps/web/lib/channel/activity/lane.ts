@@ -16,6 +16,13 @@ import { forceToolJson } from '~/lib/pipeline/structured';
 import { REGISTRATION_PLATFORM_HOST_MARKERS } from '~/lib/signup/plan/towns';
 import type { ActivityQuery } from './deidentify';
 import { type GroundingEvidence, namesAVenue, readEvidence } from './evidence';
+import {
+  type TorontoProgram,
+  type TorontoRecClient,
+  type TorontoRecRead,
+  isTorontoTown,
+  readTorontoRec,
+} from './toronto-rec';
 
 /**
  * THE WEB-GROUNDED ACTIVITY LANE — what a parent gets when they ask what their child can
@@ -192,14 +199,16 @@ export interface ActivityPick {
   when: string | null;
   /** What it costs, in the source's own words, or null when the source did not say. */
   price: string | null;
-  /** WHOSE page this came off — the organisation, not a URL. Hale never texts a link
-   * (coach-channel-sms.md), so a link here would be an invitation to break that. */
+  /** WHOSE page this came off — the organisation, not a URL. The page itself is `url`.
+   * The model never types that address (coach-channel-sms.md); code places it. */
   sourceName: string;
   source: ActivitySource;
   /** The page the pick was read off, when that page is an absolute http(s) URL. */
   url?: string;
   sourceUrl?: string;
   eventDate?: string;
+  /** The catalog names this an adapted program. The map line says so for the model. */
+  adapted?: boolean;
   indoorOutdoor?: 'indoor' | 'outdoor' | 'both' | null;
   access?: 'drop_in' | 'register_at_venue' | null;
   placeId?: string;
@@ -266,6 +275,11 @@ export interface ActivityFindOptions {
    * and does not change the find.
    */
   observe?: (observation: ActivitySearchObservation) => void;
+  /**
+   * Household ages in months, applied only after a catalog returns. Never copied
+   * onto {@link ActivityQuery} and never sent to web search or ActiveNet.
+   */
+  ageMonths?: readonly number[];
 }
 
 /**
@@ -614,6 +628,23 @@ export function preferVenuePage(
   return !ownHost(composed) && ownHost(stamped) ? stamped : composed;
 }
 
+const WEEKDAY =
+  /\b(mon(?:day)?s?|tue(?:s(?:day)?)?s?|wed(?:nesday)?s?|thu(?:rs(?:day)?)?s?|fri(?:day)?s?|sat(?:urday)?s?|sun(?:day)?s?)\b/i;
+const CLOCK = /\b\d{1,2}:\d{2}\b|\b\d{1,2}\s*(?:a\.?m\.?|p\.?m\.?)\b/i;
+const DATED =
+  /\b20\d{2}-\d{2}-\d{2}\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}\b/i;
+
+/**
+ * A clock with no weekday and no calendar date is not a schedule ("2:45-3:30 PM").
+ * Drop it rather than text a time the parent cannot place. A weekday or a date keeps it.
+ */
+export function publishedWhen(raw: string): string | null {
+  const when = raw.trim();
+  if (when === '') return null;
+  if (CLOCK.test(when) && !WEEKDAY.test(when) && !DATED.test(when)) return null;
+  return when;
+}
+
 export function toPicks(
   raw: z.infer<typeof composeSchema>['picks'],
   pages: ReadonlyArray<{ url: string; text: string }> = [],
@@ -625,7 +656,7 @@ export function toPicks(
     const ageFit = field(item.age_fit);
     const sourceName = field(item.source_name);
     if (name === '' || ageFit === '' || sourceName === '') continue;
-    const when = field(item.when);
+    const when = publishedWhen(field(item.when));
     const price = field(item.price);
     const url = preferVenuePage(
       parentFacingActivityUrl(field(item.source_url)),
@@ -636,7 +667,7 @@ export function toPicks(
     const pick: ActivityPick = {
       name,
       ageFit,
-      when: when === '' ? null : when,
+      when,
       price: price === '' ? null : price,
       sourceName,
       // STAMPED HERE. There is no argument through which the model could claim this find
@@ -1030,8 +1061,75 @@ function logActivityFailure(err: unknown, attempt: number): void {
  * ONE RETRY, then an honest failure — the medical lane's shape. A `no_picks` is NOT
  * retried: the search ran and found nothing, and running it again costs the parent
  * latency to be told the same true thing twice.
+ *
+ * Toronto swim and skate are read from the city's catalogs when the model sets
+ * `toronto_program`. Other towns, and a program of `none`, stay on web search.
  */
-export function createActivityFinder(client: () => AgentClient): ActivityFinder {
+const TORONTO_PROGRAMS = ['swim', 'skate', 'both', 'none'] as const;
+
+const torontoProgramSchema = z.object({
+  toronto_program: z.enum(TORONTO_PROGRAMS),
+});
+
+const torontoProgramJsonSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    toronto_program: {
+      type: 'string',
+      enum: [...TORONTO_PROGRAMS],
+      description:
+        'swim: swimming or aquatic programs. skate: skating or hockey. both: activities in general, not some other specific sport. none: a different activity, or you are unsure.',
+    },
+  },
+  required: ['toronto_program'],
+} as const;
+
+/**
+ * The model reads the de-identified subject and names the catalog. The subject
+ * is not matched here. A failed read is logged and the lane stays on web search.
+ */
+async function classifyTorontoProgram(
+  client: () => AgentClient,
+  query: ActivityQuery,
+): Promise<TorontoProgram> {
+  let resolved: AgentClient;
+  try {
+    resolved = client();
+  } catch (err) {
+    throw new ActivityUnresolvable('client_unavailable', message(err));
+  }
+  const skill = await loadCronSkill('activity-finder-toronto');
+  const { value } = await forceToolJson({
+    client: resolved,
+    lane: pickLane(skill.meta.task),
+    system: skill.instructions,
+    userMessage: JSON.stringify({
+      subject: query.subject,
+      town: query.town,
+      stage: query.stage,
+      ...(query.window ? { window: query.window } : {}),
+    }),
+    toolName: 'report_toronto_program',
+    toolDescription: 'Which City of Toronto catalog this de-identified subject is asking for.',
+    inputJsonSchema: torontoProgramJsonSchema,
+    schema: torontoProgramSchema,
+    maxTokens: 1024,
+  });
+  return value.toronto_program;
+}
+
+export function createActivityFinder(
+  client: () => AgentClient,
+  deps?: {
+    readToronto?: (
+      query: ActivityQuery,
+      options: { ageMonths?: readonly number[] },
+    ) => Promise<TorontoRecRead>;
+    /** Catalog transport. Absent uses the city's own endpoints. */
+    torontoClient?: TorontoRecClient;
+  },
+): ActivityFinder {
   return {
     async find(query, options) {
       const observation: ActivitySearchObservation = {
@@ -1040,6 +1138,31 @@ export function createActivityFinder(client: () => AgentClient): ActivityFinder 
         provider: null,
       };
       try {
+        if (isTorontoTown(query.town)) {
+          let program: TorontoProgram = 'none';
+          if (!deps?.readToronto) {
+            try {
+              program = await classifyTorontoProgram(client, query);
+            } catch (err) {
+              if (err instanceof ActivityUnresolvable && err.reason === 'client_unavailable') {
+                return { found: false, reason: 'client_unavailable' };
+              }
+              console.error(
+                { reason: 'toronto_program' },
+                'activity lane: toronto program not read',
+              );
+              program = 'none';
+            }
+          }
+          const read = await (deps?.readToronto ?? readTorontoRec)(query, {
+            ageMonths: options?.ageMonths,
+            ...(deps?.readToronto ? {} : { program, client: deps?.torontoClient }),
+          });
+          if (read.status === 'picks' && read.picks && read.picks.length > 0) {
+            return { found: true, picks: read.picks };
+          }
+          if (read.status === 'none') return { found: false, reason: 'no_picks' };
+        }
         const requested = options?.maxSearches ?? MAX_SEARCHES;
         const budgetMs = options?.budgetMs;
         const maxSearches = inlineSearchUses(budgetMs, requested);
