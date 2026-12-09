@@ -55,9 +55,29 @@ export function statusAfterStart(current: PaymentStatus): PaymentStatus {
 }
 
 export const MAIL_OFFSETS_MS = [0, 3 * 60_000, 10 * 60_000] as const;
-export const NUDGE_AFTER_MS = 3 * 60_000;
+/** The nudge goes out only while this much time is left on the hold. */
+export const NUDGE_LEAD_MIN_MS = 3 * 60_000;
+export const NUDGE_LEAD_MAX_MS = 5 * 60_000;
+/** How many times the poller tries to book and tell a paid row before it pages. */
+export const PAID_FINISH_LIMIT = 3;
 export const DEFAULT_HOLD_MS = 15 * 60_000;
 export const MAIL_CHECKS = MAIL_OFFSETS_MS.length;
+
+/**
+ * Minutes to say for a hold. Steps of five, and never more than the minutes
+ * actually left. Fourteen minutes is ten, not fifteen.
+ */
+export function statedHoldMinutes(now: Date, holdExpiresAt: Date): number {
+  const whole = Math.floor((holdExpiresAt.getTime() - now.getTime()) / 60_000);
+  if (whole <= 0) return 0;
+  return Math.floor(whole / 5) * 5;
+}
+
+/** Whole minutes left, never rounded up. Null once the hold is over. */
+export function statedMinutesLeft(now: Date, holdExpiresAt: Date): number | null {
+  const whole = Math.floor((holdExpiresAt.getTime() - now.getTime()) / 60_000);
+  return whole > 0 ? whole : null;
+}
 
 /** The next mail slot after `completed` checks, or null when the three slots are done. */
 export function nextMailDue(createdAt: Date, completed: number): Date | null {
@@ -68,12 +88,13 @@ export function nextMailDue(createdAt: Date, completed: number): Date | null {
 
 export function nudgeDue(input: {
   status: PaymentStatus;
-  createdAt: Date;
+  holdExpiresAt: Date;
   openedAt: Date | null;
   nudgeSentAt: Date | null;
   now: Date;
 }): boolean {
   if (input.status !== 'ready' && input.status !== 'paying') return false;
   if (input.openedAt || input.nudgeSentAt) return false;
-  return input.now.getTime() >= input.createdAt.getTime() + NUDGE_AFTER_MS;
+  const left = input.holdExpiresAt.getTime() - input.now.getTime();
+  return left >= NUDGE_LEAD_MIN_MS && left <= NUDGE_LEAD_MAX_MS;
 }

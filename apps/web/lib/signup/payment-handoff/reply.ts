@@ -1,15 +1,16 @@
-import type { Database } from '@hale/db';
+import type { Database, PaymentAttempt } from '@hale/db';
 import { outcomeBubbles } from '../outcome-reply';
 import { paymentHandoffEnabled, paymentRerunMode } from './flag';
 import { applyPaymentDetection } from './handoff';
-import { paidCalendarFacts, type PaymentNoticeFacts } from './notice';
+import type { PaymentNoticeFacts } from './notice';
 import type { PaymentPageFacts } from './page-read';
-import { recordPaidBooking } from './paid';
+import type { PaidBooking } from './paid';
+import { finishPaidAttempt, noticeFacts, rerunOne } from './poll';
 import type { PaymentReading } from './read';
 import type { PaymentReplyReading } from './reply-read';
-import { rerunOne, noticeFacts } from './poll';
 import {
   auditPaymentHandoff,
+  childName,
   markEngaged,
   markOpened,
   openReplyAttempt,
@@ -26,7 +27,8 @@ export interface PaymentReplyTurn {
   outcome: string;
   reply: string | null;
   replies?: string[];
-  deliverOnThread: true;
+  /** False when this turn already sent the text, so the inbound handler must not send it again. */
+  deliverOnThread: boolean;
   unsent?: 'reply_unwritten';
 }
 
@@ -43,10 +45,19 @@ export interface PaymentReplyPorts {
     providerHost: string;
     page: PaymentPageFacts;
   }): Promise<PaymentReading | null>;
-  write(facts: PaymentNoticeFacts): Promise<
-    | { status: 'written'; text: string }
-    | { status: 'absent' | 'unwritten'; reason: string }
+  recordBooking(attempt: PaymentAttempt, now: Date): Promise<PaidBooking>;
+  write(
+    facts: PaymentNoticeFacts,
+  ): Promise<
+    { status: 'written'; text: string } | { status: 'absent' | 'unwritten'; reason: string }
   >;
+  deliver(input: {
+    familyId: string;
+    parentUserId: string;
+    bubbles: string[];
+    dedupeKey: string;
+    now: Date;
+  }): Promise<'sent' | 'failed' | 'withheld'>;
   stopBrowser(browserId: string): Promise<void>;
   page(input: { familyId: string; ref: string; reason: string }): Promise<void>;
 }
@@ -80,15 +91,20 @@ export async function answerPaymentHandoff(
 
   if (reading.verdict === 'start') {
     await markOpened(database, { id: attempt.id, now: input.now });
-    return {
-      claimed: true,
-      outcome: 'payment_start',
-      reply: null,
-      deliverOnThread: true,
-    };
+    return sendMoment(database, attempt, 'starting', input.now, ports);
   }
 
   if (reading.verdict === 'never_mind') {
+    if (attempt.browserId) {
+      try {
+        await ports.stopBrowser(attempt.browserId);
+      } catch (err) {
+        console.error(
+          { attemptId: attempt.id, error: err instanceof Error ? err.name : 'unknown' },
+          'payment handoff: the browser did not stop',
+        );
+      }
+    }
     await setAttemptStatus(database, {
       id: attempt.id,
       from: ['ready', 'paying', 'expired', 'failed'],
@@ -147,11 +163,14 @@ export async function answerPaymentHandoff(
     browserId: attempt.browserId,
     providerHost: attempt.providerHost,
   });
-  const detected = page.read === 'ok' ? await ports.readDetection({
-    source: 'page',
-    providerHost: attempt.providerHost,
-    page,
-  }) : null;
+  const detected =
+    page.read === 'ok'
+      ? await ports.readDetection({
+          source: 'page',
+          providerHost: attempt.providerHost,
+          page,
+        })
+      : null;
   if (detected) {
     const moved = await applyPaymentDetection(database, attempt, {
       ...detected,
@@ -159,34 +178,38 @@ export async function answerPaymentHandoff(
       now: input.now,
     });
     if (moved?.to === 'paid') {
-      const booked = await recordPaidBooking(database, moved.attempt, input.now);
-      const calendarUrl = 'calendarUrl' in booked ? booked.calendarUrl : null;
-      const google = 'google' in booked ? booked.google : null;
-      const calendar = paidCalendarFacts(google, calendarUrl);
-      return sendMoment(database, moved.attempt, 'paid', input.now, ports, {
-        calendarUrl: calendar.link,
-        calendar: calendar.calendar,
-      });
+      try {
+        const finished = await finishPaidAttempt(database, moved.attempt, input.now, ports);
+        if (finished.told) {
+          return {
+            claimed: true,
+            outcome: 'payment_paid',
+            reply: finished.bubbles[0] ?? null,
+            replies: finished.bubbles,
+            deliverOnThread: false,
+          };
+        }
+      } catch (err) {
+        console.error(
+          { attemptId: attempt.id, error: err instanceof Error ? err.name : 'unknown' },
+          'payment handoff: paid follow-up',
+        );
+      }
+      return {
+        claimed: true,
+        outcome: 'payment_unwritten',
+        reply: null,
+        deliverOnThread: false,
+        unsent: 'reply_unwritten',
+      };
     }
   }
   return sendMoment(database, attempt, 'not_paid_yet', input.now, ports);
 }
 
 async function sendMoment(
-  _database: Database,
-  attempt: {
-    id: string;
-    familyId: string;
-    status: string;
-    programLabel: string | null;
-    providerHost: string;
-    quotedCents: number | null;
-    currency: 'cad' | 'usd' | null;
-    confirmationNumber: string | null;
-    amountCents: number | null;
-    holdExpiresAt: Date;
-    childId: string | null;
-  },
+  database: Database,
+  attempt: PaymentAttempt,
   moment: PaymentNoticeFacts['moment'],
   now: Date,
   ports: PaymentReplyPorts,
@@ -197,6 +220,13 @@ async function sendMoment(
   } = {},
 ): Promise<PaymentReplyTurn> {
   const facts = noticeFacts(attempt, moment, now, extra);
+  if (attempt.childId) {
+    facts.childFirstName = await childName(database, {
+      familyId: attempt.familyId,
+      childId: attempt.childId,
+    });
+  }
+  if (moment === 'starting' && attempt.payUrl) facts.link = attempt.payUrl;
   if (extra.calendar) facts.calendar = extra.calendar;
   if (extra.calendarUrl) facts.link = extra.calendarUrl;
   const draft = await ports.write(facts);

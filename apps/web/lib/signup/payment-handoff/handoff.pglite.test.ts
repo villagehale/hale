@@ -3,10 +3,19 @@ import { eq } from 'drizzle-orm';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
-import { beginPaymentHandoff } from './handoff';
+import {
+  beginPaymentHandoff,
+  classDayTime,
+  currencyFromTerms,
+  payLinkFacts,
+  readPayLinkContext,
+} from './handoff';
+import { PAID_FINISH_LIMIT } from './machine';
+import type { PaymentNoticeFacts } from './notice';
 import { EMPTY_PAGE } from './page-read';
-import { pollPaymentHandoffs } from './poll';
 import { recordPaidBooking } from './paid';
+import { pollPaymentHandoffs } from './poll';
+import { answerPaymentHandoff } from './reply';
 
 const harness = vi.hoisted(() => ({ db: undefined as unknown as TestDb }));
 vi.mock('~/lib/db', () => ({ db: () => harness.db.database }));
@@ -130,10 +139,11 @@ describe('payment /l routes', () => {
 });
 
 describe('payment handoff poller', () => {
-  it('nudges once when the page has not been opened', async () => {
+  it('nudges three to five minutes before the hold ends, with the link and the child', async () => {
     const seeded = await family();
-    const created = new Date(Date.now() - 4 * 60_000);
-    const [row] = await harness.db.database
+    const now = new Date();
+    const payUrl = 'https://app.villagehale.com/l/PayFixture1';
+    const [early] = await harness.db.database
       .insert(schema.paymentAttempts)
       .values({
         familyId: seeded.familyId,
@@ -143,35 +153,70 @@ describe('payment handoff poller', () => {
         providerHost: HOST,
         programLabel: 'Preschool Swim Sat 9:00',
         status: 'ready',
-        holdExpiresAt: new Date(Date.now() + 10 * 60_000),
-        mailDueAt: new Date(Date.now() + 60 * 60_000),
-        createdAt: created,
-        updatedAt: created,
+        payUrl,
+        holdExpiresAt: new Date(now.getTime() + 10 * 60_000),
+        mailDueAt: new Date(now.getTime() + 60 * 60_000),
+        createdAt: new Date(now.getTime() - 4 * 60_000),
+        updatedAt: now,
       })
       .returning();
-    if (!row) throw new Error('no attempt');
-    const moments: string[] = [];
-    const sent: string[] = [];
+    if (!early) throw new Error('no attempt');
+    const seen: PaymentNoticeFacts[] = [];
     const ports = {
       readPage: async () => ({ ...EMPTY_PAGE, read: 'no_browser' as const }),
       readMail: async () => ({ status: 'not_connected' as const }),
       classify: async () => null,
-      write: async (facts: { moment: string }) => {
-        moments.push(facts.moment);
-        return { status: 'written' as const, text: 'The page is still open.' };
+      recordBooking: async () => {
+        throw new Error('unexpected');
       },
-      deliver: async (input: { dedupeKey: string }) => {
-        sent.push(input.dedupeKey);
-        return 'sent' as const;
+      write: async (facts: PaymentNoticeFacts) => {
+        seen.push(facts);
+        return { status: 'written' as const, text: 'About four minutes left.' };
       },
+      deliver: async () => 'sent' as const,
       stopBrowser: async () => undefined,
       page: async () => undefined,
     };
-    const now = new Date();
+    await pollPaymentHandoffs(harness.db.database, now, ports);
+    expect(seen.filter((facts) => facts.moment === 'nudge')).toEqual([]);
+
+    const [due] = await harness.db.database
+      .insert(schema.paymentAttempts)
+      .values({
+        familyId: seeded.familyId,
+        parentUserId: seeded.parentUserId,
+        childId: seeded.childId,
+        lane: 'dry_run',
+        providerHost: HOST,
+        programLabel: 'Preschool Swim Sat 9:00',
+        status: 'ready',
+        payUrl,
+        holdExpiresAt: new Date(now.getTime() + 4 * 60_000),
+        mailDueAt: new Date(now.getTime() + 60 * 60_000),
+        createdAt: new Date(now.getTime() - 11 * 60_000),
+        updatedAt: now,
+      })
+      .returning();
+    if (!due) throw new Error('no due attempt');
     await pollPaymentHandoffs(harness.db.database, now, ports);
     await pollPaymentHandoffs(harness.db.database, now, ports);
-    expect(moments.filter((moment) => moment === 'nudge')).toEqual(['nudge']);
-    expect(sent).toEqual([`payment-handoff:${row.id}:nudge`]);
+    expect(
+      seen
+        .filter((facts) => facts.moment === 'nudge')
+        .map((facts) => ({
+          moment: facts.moment,
+          link: facts.link,
+          childFirstName: facts.childFirstName,
+          minsLeft: facts.minsLeft,
+        })),
+    ).toEqual([{ moment: 'nudge', link: payUrl, childFirstName: 'Ada', minsLeft: 4 }]);
+
+    await harness.db.database
+      .update(schema.paymentAttempts)
+      .set({ nudgeSentAt: null, openedAt: now })
+      .where(eq(schema.paymentAttempts.id, due.id));
+    await pollPaymentHandoffs(harness.db.database, now, ports);
+    expect(seen.filter((facts) => facts.moment === 'nudge')).toHaveLength(1);
   });
 
   it('records a booking and a calendar link when the page is paid, and skips Google without a connection', async () => {
@@ -202,14 +247,271 @@ describe('payment handoff poller', () => {
     expect(booked.booking).toBe('written');
     if (booked.booking !== 'written') return;
     expect(booked.calendarUrl).toContain('/api/ics/event/');
-    expect(booked.google === 'skipped' || booked.google === 'flag_off' || booked.google === 'not_connected').toBe(
-      true,
-    );
+    expect(
+      booked.google === 'skipped' ||
+        booked.google === 'flag_off' ||
+        booked.google === 'not_connected',
+    ).toBe(true);
     const [booking] = await harness.db.database
       .select()
       .from(schema.activityBookings)
       .where(eq(schema.activityBookings.id, booked.bookingId));
     expect(booking?.providerHost).toBe(HOST);
     expect(JSON.stringify(booking)).not.toContain('R-55120');
+  });
+
+  it('retries a paid row until the booking and the confirmation exist, then pages', async () => {
+    const seeded = await family();
+    const now = new Date();
+    await harness.db.database
+      .update(schema.paymentAttempts)
+      .set({ status: 'failed', updatedAt: now })
+      .where(eq(schema.paymentAttempts.status, 'ready'));
+    await harness.db.database
+      .update(schema.paymentAttempts)
+      .set({ status: 'failed', updatedAt: now })
+      .where(eq(schema.paymentAttempts.status, 'paying'));
+    await harness.db.database
+      .update(schema.paymentAttempts)
+      .set({ paidToldAt: now, paidBooking: 'no_session', updatedAt: now })
+      .where(eq(schema.paymentAttempts.status, 'paid'));
+    const [row] = await harness.db.database
+      .insert(schema.paymentAttempts)
+      .values({
+        familyId: seeded.familyId,
+        parentUserId: seeded.parentUserId,
+        childId: seeded.childId,
+        lane: 'plan',
+        providerHost: HOST,
+        programLabel: 'Preschool Swim Sat 9:00',
+        status: 'paying',
+        browserId: 'browser-paid',
+        holdExpiresAt: new Date(now.getTime() + 10 * 60_000),
+        mailDueAt: new Date(now.getTime() + 60 * 60_000),
+        sessionStartsAt: new Date('2027-01-09T14:00:00.000Z'),
+        sessionEndsAt: new Date('2027-01-09T14:45:00.000Z'),
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning();
+    if (!row) throw new Error('no attempt');
+    let fails = 1;
+    const pages: string[] = [];
+    const sent: string[] = [];
+    const ports = {
+      readPage: async (input: { browserId: string | null }) =>
+        input.browserId === 'browser-paid'
+          ? {
+              read: 'ok' as const,
+              host: HOST,
+              path: '/pay',
+              onProviderHost: true,
+              title: 'Pay',
+              nodes: [],
+            }
+          : { ...EMPTY_PAGE, read: 'no_browser' as const },
+      readMail: async () => ({ status: 'not_connected' as const }),
+      classify: async () => ({
+        outcome: 'paid' as const,
+        confirmationNumber: 'A-48213',
+        amountCents: 1815,
+        currency: 'cad' as const,
+      }),
+      recordBooking: async (attempt: typeof row, at: Date) => {
+        if (fails > 0) {
+          fails -= 1;
+          throw new Error('booking_down');
+        }
+        return recordPaidBooking(harness.db.database, attempt, at);
+      },
+      write: async () => ({ status: 'written' as const, text: 'You are in.' }),
+      deliver: async (input: { dedupeKey: string }) => {
+        sent.push(input.dedupeKey);
+        return 'sent' as const;
+      },
+      stopBrowser: async () => undefined,
+      page: async (input: { reason: string }) => {
+        pages.push(input.reason);
+      },
+    };
+    await pollPaymentHandoffs(harness.db.database, now, ports);
+    const [afterThrow] = await harness.db.database
+      .select()
+      .from(schema.paymentAttempts)
+      .where(eq(schema.paymentAttempts.id, row.id));
+    expect(afterThrow?.status).toBe('paid');
+    expect(afterThrow?.bookingId).toBeNull();
+    expect(afterThrow?.paidToldAt).toBeNull();
+    expect(afterThrow?.paidFinishTries).toBe(1);
+    expect(pages).toEqual([]);
+
+    await pollPaymentHandoffs(harness.db.database, now, ports);
+    const [done] = await harness.db.database
+      .select()
+      .from(schema.paymentAttempts)
+      .where(eq(schema.paymentAttempts.id, row.id));
+    expect(done?.bookingId).not.toBeNull();
+    expect(done?.paidToldAt).not.toBeNull();
+    expect(sent).toEqual([`payment-handoff:${row.id}:paid`]);
+    expect(pages).toEqual([]);
+
+    const [stuck] = await harness.db.database
+      .insert(schema.paymentAttempts)
+      .values({
+        familyId: seeded.familyId,
+        parentUserId: seeded.parentUserId,
+        childId: seeded.childId,
+        lane: 'plan',
+        providerHost: HOST,
+        programLabel: 'Preschool Swim Sat 9:00',
+        status: 'paid',
+        holdExpiresAt: new Date(now.getTime() + 10 * 60_000),
+        paidAt: new Date(now.getTime() - 60_000),
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning();
+    if (!stuck) throw new Error('no stuck attempt');
+    const stuckPages: string[] = [];
+    const stuckPorts = {
+      ...ports,
+      recordBooking: async () => {
+        throw new Error('booking_down');
+      },
+      page: async (input: { reason: string }) => {
+        stuckPages.push(input.reason);
+      },
+    };
+    for (let attempt = 0; attempt < PAID_FINISH_LIMIT; attempt += 1) {
+      await pollPaymentHandoffs(harness.db.database, now, stuckPorts);
+    }
+    await pollPaymentHandoffs(harness.db.database, now, stuckPorts);
+    expect(stuckPages).toEqual(['paid_unfinished']);
+  });
+});
+
+describe('payment handoff replies', () => {
+  it('answers a start with a written text and stops the browser on never mind', async () => {
+    const row = await minted();
+    const stopped: string[] = [];
+    const moments: string[] = [];
+    const ports = {
+      classify: async () => ({ verdict: 'start' as const }),
+      readPage: async () => ({ ...EMPTY_PAGE, read: 'no_browser' as const }),
+      readDetection: async () => null,
+      recordBooking: async () => {
+        throw new Error('unexpected');
+      },
+      write: async (facts: {
+        moment: string;
+        link: string | null;
+        childFirstName: string | null;
+      }) => {
+        moments.push(facts.moment);
+        return {
+          status: 'written' as const,
+          text: facts.link ? `Tap to pay.\n\n${facts.link}` : 'Tap to pay.',
+        };
+      },
+      deliver: async () => 'sent' as const,
+      stopBrowser: async (browserId: string) => {
+        stopped.push(browserId);
+      },
+      page: async () => undefined,
+    };
+    const started = await answerPaymentHandoff(
+      harness.db.database,
+      {
+        familyId: row.familyId,
+        parentUserId: row.parentUserId,
+        body: 'opening it',
+        now: new Date(),
+      },
+      ports,
+    );
+    expect(started?.reply).toBeTruthy();
+    expect(started?.deliverOnThread).toBe(true);
+    expect(moments).toEqual(['starting']);
+
+    const dropped = await answerPaymentHandoff(
+      harness.db.database,
+      {
+        familyId: row.familyId,
+        parentUserId: row.parentUserId,
+        body: 'never mind',
+        now: new Date(),
+      },
+      { ...ports, classify: async () => ({ verdict: 'never_mind' as const }) },
+    );
+    expect(stopped).toEqual(['browser-pay']);
+    expect(dropped?.reply).toBeTruthy();
+    const [attempt] = await harness.db.database
+      .select()
+      .from(schema.paymentAttempts)
+      .where(eq(schema.paymentAttempts.id, row.attemptId));
+    expect(attempt?.status).toBe('failed');
+  });
+});
+
+describe('pay link facts', () => {
+  it('says the class time, the city and the currency, and does not round the hold up', async () => {
+    const now = new Date('2026-01-10T14:00:00.000Z');
+    expect(classDayTime(new Date('2026-01-10T14:30:00.000Z'), 'America/Toronto')).toBe(
+      'Sat Jan 10 at 9:30',
+    );
+    expect(
+      currencyFromTerms({ currency: 'cad' } as Parameters<typeof currencyFromTerms>[0], null),
+    ).toBe('cad');
+    const facts = payLinkFacts(
+      {
+        offerId: 'offer',
+        familyId: 'family',
+        parentUserId: 'parent',
+        childId: 'child',
+        providerHost: HOST,
+        programLabel: 'Swim Kids 3',
+        registrationUrl: `https://${HOST}/swim`,
+        quotedCents: 1815,
+        liveViewUrl: LIVE,
+        browserId: null,
+        sessionId: null,
+        runId: null,
+        holdExpiresAt: new Date(now.getTime() + 14 * 60_000 + 30_000),
+        sessionStartsAt: new Date('2026-01-10T14:30:00.000Z'),
+        sessionEndsAt: null,
+        childFirstName: 'Pip',
+        language: null,
+        city: 'Toronto',
+        dayTime: 'Sat Jan 10 at 9:30',
+        currency: 'cad',
+        now,
+      },
+      'https://app.villagehale.com/l/PayFixture1',
+    );
+    expect(facts.holdMinutes).toBe(10);
+    expect(facts.city).toBe('Toronto');
+    expect(facts.dayTime).toBe('Sat Jan 10 at 9:30');
+    expect(facts.currency).toBe('cad');
+
+    const seeded = await family();
+    await harness.db.database
+      .update(schema.families)
+      .set({ city: 'Toronto' })
+      .where(eq(schema.families.id, seeded.familyId));
+    await harness.db.database
+      .update(schema.users)
+      .set({ timezone: 'America/Toronto' })
+      .where(eq(schema.users.id, seeded.parentUserId));
+    const context = await readPayLinkContext(harness.db.database, {
+      familyId: seeded.familyId,
+      parentUserId: seeded.parentUserId,
+      offerId: null,
+      sessionStartsAt: new Date('2026-01-10T14:30:00.000Z'),
+    });
+    expect(context).toEqual({
+      city: 'Toronto',
+      dayTime: 'Sat Jan 10 at 9:30',
+      currency: null,
+    });
   });
 });

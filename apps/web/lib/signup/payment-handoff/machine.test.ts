@@ -4,6 +4,8 @@ import {
   nextMailDue,
   nextPaymentStatus,
   nudgeDue,
+  statedHoldMinutes,
+  statedMinutesLeft,
 } from './machine';
 import { factsFromPage, sameProviderSite } from './page-read';
 import { phoneLiveViewUrl } from './viewport';
@@ -35,26 +37,36 @@ describe('payment handoff state', () => {
     expect(nextMailDue(NOW, 3)).toBeNull();
   });
 
-  it('nudges once, only before the page is opened', () => {
-    const due = new Date(NOW.getTime() + 3 * 60_000);
+  it('nudges only in the last three to five minutes, and only if the page is closed', () => {
+    const hold = new Date(NOW.getTime() + 15 * 60_000);
+    const open = {
+      status: 'ready' as const,
+      holdExpiresAt: hold,
+      openedAt: null,
+      nudgeSentAt: null,
+    };
+    expect(nudgeDue({ ...open, now: new Date(hold.getTime() - 6 * 60_000) })).toBe(false);
+    expect(nudgeDue({ ...open, now: new Date(hold.getTime() - 5 * 60_000) })).toBe(true);
+    expect(nudgeDue({ ...open, now: new Date(hold.getTime() - 4 * 60_000) })).toBe(true);
+    expect(nudgeDue({ ...open, now: new Date(hold.getTime() - 3 * 60_000) })).toBe(true);
+    expect(nudgeDue({ ...open, now: new Date(hold.getTime() - 2 * 60_000) })).toBe(false);
     expect(
       nudgeDue({
-        status: 'ready',
-        createdAt: NOW,
-        openedAt: null,
-        nudgeSentAt: null,
-        now: due,
-      }),
-    ).toBe(true);
-    expect(
-      nudgeDue({
-        status: 'ready',
-        createdAt: NOW,
-        openedAt: due,
-        nudgeSentAt: null,
-        now: due,
+        ...open,
+        openedAt: new Date(hold.getTime() - 4 * 60_000),
+        now: new Date(hold.getTime() - 4 * 60_000),
       }),
     ).toBe(false);
+    expect(nudgeDue({ ...open, now: new Date(NOW.getTime() + 3 * 60_000) })).toBe(false);
+  });
+
+  it('floors a hold to five-minute steps and never above the time left', () => {
+    const later = new Date(NOW.getTime() + 14 * 60_000 + 30_000);
+    expect(statedHoldMinutes(NOW, later)).toBe(10);
+    expect(statedHoldMinutes(NOW, new Date(NOW.getTime() + 15 * 60_000))).toBe(15);
+    expect(statedHoldMinutes(NOW, new Date(NOW.getTime() + 9 * 60_000 + 59_000))).toBe(5);
+    expect(statedMinutesLeft(NOW, new Date(NOW.getTime() + 4 * 60_000 + 30_000))).toBe(4);
+    expect(statedHoldMinutes(NOW, new Date(NOW.getTime() + 4 * 60_000))).toBe(0);
   });
 });
 
@@ -106,8 +118,8 @@ describe('phone live view', () => {
     expect(phoneLiveViewUrl(live, { BROWSER_USE_PHONE_VIEWPORT: 'true' })).toBe(
       `${live}?fit=1&ui=false`,
     );
-    expect(phoneLiveViewUrl('https://evil.example.test/s/x', { BROWSER_USE_PHONE_VIEWPORT: 'true' })).toBe(
-      null,
-    );
+    expect(
+      phoneLiveViewUrl('https://evil.example.test/s/x', { BROWSER_USE_PHONE_VIEWPORT: 'true' }),
+    ).toBe(null);
   });
 });

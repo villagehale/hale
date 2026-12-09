@@ -1,10 +1,22 @@
-import { type Database, type PaymentAttempt, schema } from '@hale/db';
-import { eq } from 'drizzle-orm';
+import {
+  type Database,
+  type PaymentAttempt,
+  type SignupTermsApproved,
+  type SignupTermsShown,
+  schema,
+} from '@hale/db';
+import { and, eq } from 'drizzle-orm';
 import { liveViewUrl } from '../browser-use/live-view';
 import { signupProviderHost } from '../consent';
 import { markLoginLinkSent, mintPaymentLink } from '../login-link/store';
+import { loadSignupTerms } from '../terms/store';
 import { paymentHandoffEnabled } from './flag';
-import { DEFAULT_HOLD_MS, type DetectionOutcome, nextPaymentStatus } from './machine';
+import {
+  DEFAULT_HOLD_MS,
+  type DetectionOutcome,
+  nextPaymentStatus,
+  statedHoldMinutes,
+} from './machine';
 import type { PaymentNoticeDraft, PaymentNoticeFacts } from './notice';
 import { auditPaymentHandoff, openAttemptForOffer, setAttemptStatus } from './store';
 
@@ -32,6 +44,9 @@ export interface BeginPaymentHandoffInput {
   holdExpiresAt: Date | null;
   sessionStartsAt: Date | null;
   sessionEndsAt: Date | null;
+  city?: string | null;
+  dayTime?: string | null;
+  currency?: 'cad' | 'usd' | null;
   now: Date;
 }
 
@@ -75,6 +90,10 @@ export async function beginPaymentHandoff(
           sessionId: input.sessionId,
           runId: input.runId,
           holdExpiresAt: hold,
+          payUrl: minted.url,
+          city: input.city ?? null,
+          dayTime: input.dayTime ?? null,
+          currency: input.currency ?? null,
           updatedAt: input.now,
         })
         .where(eq(schema.paymentAttempts.id, open.id));
@@ -95,6 +114,10 @@ export async function beginPaymentHandoff(
       registrationUrl: input.registrationUrl,
       status: 'ready',
       quotedCents: input.quotedCents,
+      currency: input.currency ?? null,
+      payUrl: minted.url,
+      city: input.city ?? null,
+      dayTime: input.dayTime ?? null,
       loginLinkId: minted.id,
       browserId: input.browserId,
       sessionId: input.sessionId,
@@ -158,6 +181,9 @@ export interface PaymentStopNotice {
   sessionEndsAt: Date | null;
   childFirstName: string | null;
   language: string | null;
+  city?: string | null;
+  dayTime?: string | null;
+  currency?: 'cad' | 'usd' | null;
   now: Date;
 }
 
@@ -176,9 +202,16 @@ export async function notifyPaymentStop(
   },
 ): Promise<'sent' | 'failed' | 'withheld' | null> {
   if (!paymentHandoffEnabled()) return null;
+  const context = await readPayLinkContext(database, input);
+  const filled: PaymentStopNotice = {
+    ...input,
+    city: input.city ?? context.city,
+    dayTime: input.dayTime ?? context.dayTime,
+    currency: input.currency ?? context.currency,
+  };
   let begun: BeginPaymentHandoff;
   try {
-    begun = await beginPaymentHandoff(database, { ...input, lane: 'plan' });
+    begun = await beginPaymentHandoff(database, { ...filled, lane: 'plan' });
   } catch (err) {
     console.error(
       { offerId: input.offerId, error: err instanceof Error ? err.name : 'unknown' },
@@ -193,7 +226,7 @@ export async function notifyPaymentStop(
     await ports.page(begun.status);
     return 'failed';
   }
-  const draft = await ports.write(payLinkFacts(input, begun.url));
+  const draft = await ports.write(payLinkFacts(filled, begun.url));
   if (draft.status !== 'written') {
     if (draft.status === 'absent') return 'failed';
     await ports.page(draft.reason);
@@ -210,24 +243,131 @@ export async function notifyPaymentStop(
   return went;
 }
 
+/** "Sat Jan 10 at 9:30" in the parent's zone. Null when the zone or the instant is unusable. */
+export function classDayTime(startsAt: Date, timeZone: string): string | null {
+  if (Number.isNaN(startsAt.getTime())) return null;
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(startsAt);
+    const part = (type: Intl.DateTimeFormatPartTypes) =>
+      parts.find((item) => item.type === type)?.value ?? '';
+    const weekday = part('weekday');
+    const month = part('month');
+    const day = part('day');
+    const minute = part('minute');
+    const hour = part('hour');
+    if (!weekday || !month || !day || !minute || hour === '') return null;
+    return `${weekday} ${month} ${day} at ${Number(hour)}:${minute}`;
+  } catch {
+    return null;
+  }
+}
+
+export function currencyFromTerms(
+  shown: Pick<SignupTermsShown, 'currency'> | null,
+  approved: Pick<SignupTermsApproved, 'sessions'> | null,
+): 'cad' | 'usd' | null {
+  if (shown?.currency === 'cad' || shown?.currency === 'usd') return shown.currency;
+  for (const session of approved?.sessions ?? []) {
+    if (session.amount.kind !== 'exact') continue;
+    if (session.amount.currency === 'cad' || session.amount.currency === 'usd') {
+      return session.amount.currency;
+    }
+  }
+  return null;
+}
+
+export function chosenSessionStart(
+  offer: {
+    planChoiceIds: readonly string[] | null;
+    sessions: readonly { id: string; startsAt: string }[];
+  } | null,
+): Date | null {
+  if (!offer) return null;
+  const preferred = offer.planChoiceIds?.[0];
+  const session = offer.sessions.find((item) => item.id === preferred) ?? offer.sessions[0] ?? null;
+  if (!session) return null;
+  const starts = new Date(session.startsAt);
+  return Number.isNaN(starts.getTime()) ? null : starts;
+}
+
+/**
+ * City from the family, class time from the plan's session, currency from the
+ * terms. Nothing here is guessed: a missing fact stays null.
+ */
+export async function readPayLinkContext(
+  database: Database,
+  input: {
+    familyId: string;
+    parentUserId: string;
+    offerId: string | null;
+    sessionStartsAt: Date | null;
+  },
+): Promise<{ city: string | null; dayTime: string | null; currency: 'cad' | 'usd' | null }> {
+  const [family] = await database
+    .select({ city: schema.families.city })
+    .from(schema.families)
+    .where(eq(schema.families.id, input.familyId))
+    .limit(1);
+  const [parent] = await database
+    .select({ timezone: schema.users.timezone })
+    .from(schema.users)
+    .where(eq(schema.users.id, input.parentUserId))
+    .limit(1);
+  let starts = input.sessionStartsAt;
+  if (!starts && input.offerId) {
+    const [offer] = await database
+      .select({
+        planChoiceIds: schema.authorizedSignupOffers.planChoiceIds,
+        sessions: schema.authorizedSignupOffers.sessions,
+      })
+      .from(schema.authorizedSignupOffers)
+      .where(
+        and(
+          eq(schema.authorizedSignupOffers.id, input.offerId),
+          eq(schema.authorizedSignupOffers.familyId, input.familyId),
+        ),
+      )
+      .limit(1);
+    starts = chosenSessionStart(offer ?? null);
+  }
+  const dayTime = starts && parent?.timezone ? classDayTime(starts, parent.timezone) : null;
+  let currency: 'cad' | 'usd' | null = null;
+  if (input.offerId) {
+    const terms = await loadSignupTerms(database, {
+      offerId: input.offerId,
+      familyId: input.familyId,
+    });
+    if (terms.status === 'read') {
+      currency = currencyFromTerms(terms.row.shown, terms.row.approved);
+    }
+  }
+  return { city: family?.city?.trim() || null, dayTime, currency };
+}
+
 export function payLinkFacts(input: PaymentStopNotice, url: string): PaymentNoticeFacts {
-  const holdMinutes = input.holdExpiresAt
-    ? Math.max(0, Math.ceil((input.holdExpiresAt.getTime() - input.now.getTime()) / 60_000))
-    : 15;
+  const hold = input.holdExpiresAt ?? new Date(input.now.getTime() + DEFAULT_HOLD_MS);
   return {
     moment: 'pay_link',
     link: url,
     program: input.programLabel,
     childFirstName: input.childFirstName,
     providerHost: signupProviderHost(input.providerHost),
-    city: null,
-    dayTime: null,
+    city: input.city ?? null,
+    dayTime: input.dayTime ?? null,
     priceCents: input.quotedCents,
-    currency: null,
+    currency: input.currency ?? null,
     confirmationNumber: null,
     amountCents: null,
     firstClass: null,
-    holdMinutes,
+    holdMinutes: statedHoldMinutes(input.now, hold),
     minsLeft: null,
     calendar: null,
     charged: null,
@@ -256,12 +396,7 @@ export async function applyPaymentDetection(
     now: Date;
   },
 ): Promise<PaymentAttemptStatusMove | null> {
-  const next = nextPaymentStatus(
-    attempt.status,
-    input.outcome,
-    input.now,
-    attempt.holdExpiresAt,
-  );
+  const next = nextPaymentStatus(attempt.status, input.outcome, input.now, attempt.holdExpiresAt);
   if (!next || next === attempt.status) {
     await database
       .update(schema.paymentAttempts)

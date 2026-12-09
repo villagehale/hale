@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  type PaymentNoticeFacts,
   paidCalendarFacts,
   paymentMomentSends,
   paymentNoticeViolations,
-  type PaymentNoticeFacts,
 } from './notice';
 
 const LINK = 'https://app.villagehale.com/l/PayFixture1';
@@ -38,15 +38,15 @@ describe('payment notice shape', () => {
     expect(paymentMomentSends('expired_idle')).toBe(false);
     expect(paymentMomentSends('expired_retry')).toBe(false);
     expect(paymentMomentSends('nudge')).toBe(true);
-    expect(paymentNoticeViolations('The hold ran out.', facts({ moment: 'expired_idle', link: null }))).toEqual([
-      'this moment sends nothing',
-    ]);
+    expect(
+      paymentNoticeViolations('The hold ran out.', facts({ moment: 'expired_idle', link: null })),
+    ).toEqual(['this moment sends nothing']);
   });
 
   it('rejects a live browser host, founding, and a bubble over 80 characters', () => {
-    expect(paymentNoticeViolations('https://live.browser-use.com/s/secret', facts()).join(' ')).toMatch(
-      /browser-use\.com/,
-    );
+    expect(
+      paymentNoticeViolations('https://live.browser-use.com/s/secret', facts()).join(' '),
+    ).toMatch(/browser-use\.com/);
     expect(
       paymentNoticeViolations('This is a founding note.', facts({ link: null })).join(' '),
     ).toMatch(/founding/);
@@ -69,9 +69,9 @@ describe('payment notice shape', () => {
       calendar: 'google',
       link: null,
     });
-    expect(paidCalendarFacts('flag_off', 'https://app.villagehale.com/api/ics/event/x').calendar).toBe(
-      'hale',
-    );
+    expect(
+      paidCalendarFacts('flag_off', 'https://app.villagehale.com/api/ics/event/x').calendar,
+    ).toBe('hale');
     expect(paidCalendarFacts('failed', null).calendar).toBe('google_failed');
   });
 });

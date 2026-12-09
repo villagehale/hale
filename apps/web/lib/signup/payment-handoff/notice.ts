@@ -14,6 +14,7 @@ import { outcomeBubbles, tidyOutcomeText } from '../outcome-reply';
 export const PAYMENT_NOTICE_MOMENTS = [
   'pay_link',
   'nudge',
+  'starting',
   'paid',
   'session_dropped',
   'ready_again',
@@ -94,7 +95,10 @@ export const PAYMENT_NOTICE_TOOL_SCHEMA = {
   required: ['text'],
 } as const;
 
-export function paymentNoticeUserMessage(facts: PaymentNoticeFacts, violation: string | null): string {
+export function paymentNoticeUserMessage(
+  facts: PaymentNoticeFacts,
+  violation: string | null,
+): string {
   return JSON.stringify({ facts, violation });
 }
 

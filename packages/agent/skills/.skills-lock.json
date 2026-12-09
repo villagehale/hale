@@ -721,7 +721,7 @@
   },
   "payment-handoff-notice.md": {
     "file": "payment-handoff-notice.md",
-    "sha256": "a7630d946c3b31ac07e224f116ec306541a6c0b2825052a1f7dce63a9c952b65"
+    "sha256": "5a972ebe53fd4fc4b718544b03a086b26b0a67228709e099690e0cd66bac272f"
   },
   "payment-handoff-read.md": {
     "file": "payment-handoff-read.md",
@@ -729,7 +729,7 @@
   },
   "payment-handoff-reply.md": {
     "file": "payment-handoff-reply.md",
-    "sha256": "d5813ae399ba3e4ab0e90254dfa00c137ffd9c9b77345f31b3ebbbd956a891c7"
+    "sha256": "52266fb6a7abe2a509ada71b48d345a953a95671739e362af8e33e01a20f9fc2"
   },
   "proactive-decider-batch.md": {
     "file": "proactive-decider-batch.md",

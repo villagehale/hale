@@ -1863,6 +1863,13 @@
       "when": 1796844800000,
       "tag": "0288_payment_attempts",
       "breakpoints": true
+    },
+    {
+      "idx": 274,
+      "version": "7",
+      "when": 1796931200000,
+      "tag": "0289_payment_attempt_followup",
+      "breakpoints": true
     }
   ]
 }

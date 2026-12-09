@@ -1,9 +1,9 @@
 import type { Database, PaymentAttempt } from '@hale/db';
-import { lookupPaymentLink, cardLiveView } from '../login-link/store';
+import { cardLiveView, lookupPaymentLink } from '../login-link/store';
 import { paymentHandoffEnabled, phoneViewportEnabled } from './flag';
 import { isTerminalStatus, statusAfterStart } from './machine';
-import { phoneLiveViewUrl } from './viewport';
 import { attemptByLoginLink, childName, markEngaged, markOpened } from './store';
+import { phoneLiveViewUrl } from './viewport';
 
 const GONE = { error: 'gone' as const };
 

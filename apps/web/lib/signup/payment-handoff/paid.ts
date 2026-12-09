@@ -2,14 +2,11 @@ import { type Database, type PaymentAttempt, schema } from '@hale/db';
 import { deriveStage } from '@hale/types';
 import { and, eq } from 'drizzle-orm';
 import { bookingDedupeKey } from '~/lib/integrations/booking';
-import { createGoogleCalendarPlacement } from '~/lib/integrations/google-calendar-placement';
 import { sessionKey } from '~/lib/integrations/going';
+import { createGoogleCalendarPlacement } from '~/lib/integrations/google-calendar-placement';
 import { mintEventInviteLink } from '~/lib/loop/ics-invite';
 import { signupProviderHost } from '../consent';
-import {
-  SIGNUP_BOOKING_INTEGRATION_ID,
-  signupBookingMessageId,
-} from '../verified-confirmation';
+import { SIGNUP_BOOKING_INTEGRATION_ID, signupBookingMessageId } from '../verified-confirmation';
 import { childStageFacts } from './store';
 
 export type PaidBooking =
@@ -167,9 +164,6 @@ export async function recordPaidBooking(
     })
     .where(eq(schema.paymentAttempts.id, attempt.id));
 
-  console.info(
-    { attemptId: attempt.id, booking: 'written', google },
-    'payment handoff: paid',
-  );
+  console.info({ attemptId: attempt.id, booking: 'written', google }, 'payment handoff: paid');
   return { booking: 'written', bookingId, eventId, calendarUrl, google };
 }

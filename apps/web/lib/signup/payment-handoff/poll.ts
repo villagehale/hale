@@ -2,26 +2,32 @@ import type { Database, PaymentAttempt } from '@hale/db';
 import { outcomeBubbles } from '../outcome-reply';
 import { paymentRerunMode, rerunAllowed } from './flag';
 import { applyPaymentDetection } from './handoff';
+import { PAID_FINISH_LIMIT, nextMailDue, statedHoldMinutes, statedMinutesLeft } from './machine';
 import type { PaymentMailFetch } from './mail';
-import { nextMailDue } from './machine';
 import {
-  paidCalendarFacts,
-  paymentMomentSends,
   type PaymentCalendarFact,
   type PaymentNoticeFacts,
   type PaymentNoticeMoment,
+  paidCalendarFacts,
+  paymentMomentSends,
 } from './notice';
 import type { PaymentPageFacts } from './page-read';
-import { recordPaidBooking } from './paid';
+import type { PaidBooking } from './paid';
 import type { PaymentReadInput, PaymentReading } from './read';
 import {
   attemptById,
   auditPaymentHandoff,
+  bookingSettled,
   childName,
   claimMailCheck,
   claimNudge,
   claimPageRead,
+  claimPaidFinish,
+  markPaidBookingSkip,
+  markPaidPaged,
+  markPaidTold,
   openPastHold,
+  paidFollowupDone,
   recordMailOutcome,
   recordRerun,
   releaseNudge,
@@ -38,7 +44,10 @@ export interface PaymentPollPorts {
     since: Date;
   }): Promise<PaymentMailFetch>;
   classify(input: PaymentReadInput): Promise<PaymentReading | null>;
-  write(facts: PaymentNoticeFacts): Promise<
+  recordBooking(attempt: PaymentAttempt, now: Date): Promise<PaidBooking>;
+  write(
+    facts: PaymentNoticeFacts,
+  ): Promise<
     | { status: 'written'; text: string }
     | { status: 'absent'; reason: string }
     | { status: 'unwritten'; reason: string }
@@ -57,6 +66,7 @@ export interface PaymentPollPorts {
 export interface PaymentPollReport {
   page: string;
   mail: string;
+  paid: string;
   expired: number;
   nudge: string;
   reruns: number;
@@ -70,6 +80,7 @@ export async function pollPaymentHandoffs(
   const report: PaymentPollReport = {
     page: 'none',
     mail: 'none',
+    paid: 'none',
     expired: 0,
     nudge: 'none',
     reruns: 0,
@@ -80,6 +91,8 @@ export async function pollPaymentHandoffs(
 
   const mail = await claimMailCheck(database, now).catch(() => null);
   if (mail) report.mail = await readOneMail(database, mail, now, ports);
+
+  report.paid = await retryPaid(database, now, ports);
 
   const due = await openPastHold(database, now);
   for (const attempt of due) {
@@ -205,17 +218,8 @@ async function onReading(
 ): Promise<void> {
   const moved = await applyPaymentDetection(database, attempt, { ...reading, source, now });
   if (!moved) return;
-  if (moved.to === 'paid') {
-    const booked = await recordPaidBooking(database, moved.attempt, now);
-    const calendarUrl = 'calendarUrl' in booked ? booked.calendarUrl : null;
-    const google = 'google' in booked ? booked.google : null;
-    const calendar = paidCalendarFacts(google, calendarUrl);
-    await tell(database, moved.attempt, 'paid', now, ports, {
-      calendarUrl: calendar.link,
-      calendar: calendar.calendar,
-    });
-    return;
-  }
+  // Paid is finished by retryPaid, which runs again until the booking and the text exist.
+  if (moved.to === 'paid') return;
   if (moved.to === 'failed') await tell(database, moved.attempt, 'declined', now, ports);
   if (moved.to === 'full') await tell(database, moved.attempt, 'full', now, ports);
   if (moved.to === 'expired') {
@@ -223,14 +227,18 @@ async function onReading(
   }
 }
 
-async function nudgeOne(
-  database: Database,
-  now: Date,
-  ports: PaymentPollPorts,
-): Promise<string> {
+async function nudgeOne(database: Database, now: Date, ports: PaymentPollPorts): Promise<string> {
   const claimed = await claimNudge(database, now);
   if (!claimed) return 'none';
-  const draft = await ports.write(noticeFacts(claimed, 'nudge', now, { rerun: false }));
+  const facts = noticeFacts(claimed, 'nudge', now, { rerun: false });
+  facts.link = claimed.payUrl;
+  if (claimed.childId) {
+    facts.childFirstName = await childName(database, {
+      familyId: claimed.familyId,
+      childId: claimed.childId,
+    });
+  }
+  const draft = await ports.write(facts);
   if (draft.status === 'absent') {
     await releaseNudge(database, claimed.id, now);
     return 'absent';
@@ -281,11 +289,12 @@ export async function rerunOne(
   }
   let result: string;
   if (!attempt.offerId) result = 'no_offer';
-  else result = await requeuePlanOffer(database, {
-    offerId: attempt.offerId,
-    familyId: attempt.familyId,
-    now,
-  });
+  else
+    result = await requeuePlanOffer(database, {
+      offerId: attempt.offerId,
+      familyId: attempt.familyId,
+      now,
+    });
   const recorded = await recordRerun(database, { id: attempt.id, now, result });
   const lapse = result === 'queued' ? 'expired_retry' : 'expired_idle';
   if (recorded && (result === 'queued' || result === 'no_offer') && paymentMomentSends(lapse)) {
@@ -294,14 +303,83 @@ export async function rerunOne(
   return result;
 }
 
+/**
+ * One try at the booking and the confirmation. Idempotent: a booking already
+ * stored is not written again, and a text already sent is not sent again.
+ * The poller calls this until both exist, and pages after {@link PAID_FINISH_LIMIT} tries.
+ */
+export async function finishPaidAttempt(
+  database: Database,
+  attempt: PaymentAttempt,
+  now: Date,
+  ports: Pick<PaymentPollPorts, 'recordBooking' | 'write' | 'deliver' | 'page'>,
+): Promise<{ told: boolean; bubbles: string[] }> {
+  let current = (await attemptById(database, attempt.id)) ?? attempt;
+  if (current.status !== 'paid') return { told: false, bubbles: [] };
+  let booked: PaidBooking | null = null;
+  if (!bookingSettled(current)) {
+    booked = await ports.recordBooking(current, now);
+    if (booked.booking === 'teen_redacted') {
+      await markPaidBookingSkip(database, { id: current.id, kind: 'teen', now });
+    } else if (booked.booking === 'no_session') {
+      await markPaidBookingSkip(database, { id: current.id, kind: 'no_session', now });
+    }
+    current = (await attemptById(database, current.id)) ?? current;
+  }
+  if (!bookingSettled(current) || current.paidToldAt) {
+    return { told: current.paidToldAt != null, bubbles: [] };
+  }
+  const calendarUrl = booked && 'calendarUrl' in booked ? booked.calendarUrl : current.calendarUrl;
+  const google = booked && booked.booking === 'written' ? booked.google : null;
+  const calendar = paidCalendarFacts(google, calendarUrl);
+  const sent = await tell(database, current, 'paid', now, ports, {
+    calendarUrl: calendar.link,
+    calendar: calendar.calendar,
+    pageOnMiss: false,
+  });
+  if (sent.status !== 'sent') return { told: false, bubbles: [] };
+  await markPaidTold(database, { id: current.id, now });
+  return { told: true, bubbles: sent.bubbles };
+}
+
+async function retryPaid(database: Database, now: Date, ports: PaymentPollPorts): Promise<string> {
+  const claimed = await claimPaidFinish(database, now);
+  if (!claimed) return 'none';
+  try {
+    await finishPaidAttempt(database, claimed, now, ports);
+  } catch (err) {
+    console.error(
+      { attemptId: claimed.id, error: err instanceof Error ? err.name : 'unknown' },
+      'payment handoff: paid follow-up',
+    );
+  }
+  const fresh = await attemptById(database, claimed.id);
+  if (
+    fresh &&
+    !paidFollowupDone(fresh) &&
+    fresh.paidFinishTries >= PAID_FINISH_LIMIT &&
+    !fresh.paidPagedAt
+  ) {
+    await ports.page({ familyId: fresh.familyId, ref: fresh.id, reason: 'paid_unfinished' });
+    await markPaidPaged(database, { id: fresh.id, now });
+    return 'paged';
+  }
+  return fresh && paidFollowupDone(fresh) ? 'done' : 'retry';
+}
+
 async function tell(
   database: Database,
   attempt: PaymentAttempt,
   moment: PaymentNoticeMoment,
   now: Date,
   ports: Pick<PaymentPollPorts, 'write' | 'deliver' | 'page'>,
-  extra: { rerun?: boolean; calendarUrl?: string | null; calendar?: PaymentCalendarFact | null } = {},
-): Promise<void> {
+  extra: {
+    rerun?: boolean;
+    calendarUrl?: string | null;
+    calendar?: PaymentCalendarFact | null;
+    pageOnMiss?: boolean;
+  } = {},
+): Promise<{ status: 'sent'; bubbles: string[] } | { status: 'missed' }> {
   const facts = noticeFacts(attempt, moment, now, extra);
   if (attempt.childId) {
     facts.childFirstName = await childName(database, {
@@ -312,18 +390,21 @@ async function tell(
   if (extra.calendar) facts.calendar = extra.calendar;
   if (extra.calendarUrl) facts.link = extra.calendarUrl;
   const draft = await ports.write(facts);
-  if (draft.status === 'absent') return;
   if (draft.status !== 'written') {
-    await ports.page({ familyId: attempt.familyId, ref: attempt.id, reason: draft.reason });
-    return;
+    if (extra.pageOnMiss !== false && draft.status !== 'absent') {
+      await ports.page({ familyId: attempt.familyId, ref: attempt.id, reason: draft.reason });
+    }
+    return { status: 'missed' };
   }
-  await ports.deliver({
+  const bubbles = outcomeBubbles(draft.text);
+  const sent = await ports.deliver({
     familyId: attempt.familyId,
     parentUserId: attempt.parentUserId,
-    bubbles: outcomeBubbles(draft.text),
+    bubbles,
     dedupeKey: `payment-handoff:${attempt.id}:${moment}`,
     now,
   });
+  return sent === 'sent' ? { status: 'sent', bubbles } : { status: 'missed' };
 }
 
 export function noticeFacts(
@@ -336,30 +417,28 @@ export function noticeFacts(
     | 'currency'
     | 'confirmationNumber'
     | 'amountCents'
+    | 'city'
+    | 'dayTime'
   >,
   moment: PaymentNoticeMoment,
   now: Date,
   extra: { rerun?: boolean } = {},
 ): PaymentNoticeFacts {
-  const holdMinutes = Math.max(
-    0,
-    Math.ceil((attempt.holdExpiresAt.getTime() - now.getTime()) / 60_000),
-  );
   return {
     moment,
     link: null,
     program: attempt.programLabel,
     childFirstName: null,
     providerHost: attempt.providerHost,
-    city: null,
-    dayTime: null,
+    city: attempt.city,
+    dayTime: attempt.dayTime,
     priceCents: attempt.quotedCents,
     currency: attempt.currency,
     confirmationNumber: attempt.confirmationNumber,
     amountCents: attempt.amountCents,
     firstClass: null,
-    holdMinutes,
-    minsLeft: holdMinutes > 0 ? holdMinutes : null,
+    holdMinutes: statedHoldMinutes(now, attempt.holdExpiresAt),
+    minsLeft: statedMinutesLeft(now, attempt.holdExpiresAt),
     calendar: null,
     charged: moment === 'full' || moment === 'declined' ? false : null,
     waitlist: null,

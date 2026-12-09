@@ -1,6 +1,6 @@
 import { type Database, type PaymentAttempt, schema } from '@hale/db';
-import { and, asc, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
-import type { PaymentStatus } from './machine';
+import { and, asc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { NUDGE_LEAD_MAX_MS, NUDGE_LEAD_MIN_MS, type PaymentStatus } from './machine';
 
 const OPEN: PaymentStatus[] = ['ready', 'paying'];
 
@@ -54,10 +54,7 @@ export async function attemptByLoginLink(
   return row ?? null;
 }
 
-export async function attemptById(
-  database: Database,
-  id: string,
-): Promise<PaymentAttempt | null> {
+export async function attemptById(database: Database, id: string): Promise<PaymentAttempt | null> {
   const [row] = await database
     .select()
     .from(schema.paymentAttempts)
@@ -95,9 +92,7 @@ export async function childName(
   const [row] = await database
     .select({ name: schema.children.name })
     .from(schema.children)
-    .where(
-      and(eq(schema.children.id, input.childId), eq(schema.children.familyId, input.familyId)),
-    )
+    .where(and(eq(schema.children.id, input.childId), eq(schema.children.familyId, input.familyId)))
     .limit(1);
   return row?.name ?? null;
 }
@@ -109,9 +104,7 @@ export async function childStageFacts(
   const [row] = await database
     .select({ name: schema.children.name, dateOfBirth: schema.children.dateOfBirth })
     .from(schema.children)
-    .where(
-      and(eq(schema.children.id, input.childId), eq(schema.children.familyId, input.familyId)),
-    )
+    .where(and(eq(schema.children.id, input.childId), eq(schema.children.familyId, input.familyId)))
     .limit(1);
   return row ?? null;
 }
@@ -145,10 +138,7 @@ export async function markEngaged(
 }
 
 /** One page read per tick: the open row least recently read. Compare-and-set on detected_at. */
-export async function claimPageRead(
-  database: Database,
-  now: Date,
-): Promise<PaymentAttempt | null> {
+export async function claimPageRead(database: Database, now: Date): Promise<PaymentAttempt | null> {
   const rows = await database
     .select()
     .from(schema.paymentAttempts)
@@ -182,10 +172,7 @@ export async function claimMailCheck(
     .select()
     .from(schema.paymentAttempts)
     .where(
-      and(
-        inArray(schema.paymentAttempts.status, OPEN),
-        lte(schema.paymentAttempts.mailDueAt, now),
-      ),
+      and(inArray(schema.paymentAttempts.status, OPEN), lte(schema.paymentAttempts.mailDueAt, now)),
     )
     .orderBy(asc(schema.paymentAttempts.mailDueAt))
     .limit(1);
@@ -208,11 +195,94 @@ export async function claimMailCheck(
   return claimed ?? null;
 }
 
-export async function claimNudge(
+export function bookingSettled(
+  attempt: Pick<PaymentAttempt, 'bookingId' | 'paidBooking'>,
+): boolean {
+  return attempt.bookingId != null || attempt.paidBooking != null;
+}
+
+export function paidFollowupDone(
+  attempt: Pick<PaymentAttempt, 'bookingId' | 'paidBooking' | 'paidToldAt'>,
+): boolean {
+  return bookingSettled(attempt) && attempt.paidToldAt != null;
+}
+
+/** One unfinished paid row per tick. The try is counted before the work, so a crash still counts. */
+export async function claimPaidFinish(
   database: Database,
   now: Date,
 ): Promise<PaymentAttempt | null> {
-  const due = new Date(now.getTime() - 3 * 60_000);
+  const [row] = await database
+    .select()
+    .from(schema.paymentAttempts)
+    .where(
+      and(
+        eq(schema.paymentAttempts.status, 'paid'),
+        or(
+          isNull(schema.paymentAttempts.paidToldAt),
+          and(isNull(schema.paymentAttempts.bookingId), isNull(schema.paymentAttempts.paidBooking)),
+        ),
+      ),
+    )
+    .orderBy(asc(schema.paymentAttempts.paidAt))
+    .limit(1);
+  if (!row || paidFollowupDone(row)) return null;
+  const [claimed] = await database
+    .update(schema.paymentAttempts)
+    .set({ paidFinishTries: row.paidFinishTries + 1, updatedAt: now })
+    .where(
+      and(
+        eq(schema.paymentAttempts.id, row.id),
+        eq(schema.paymentAttempts.paidFinishTries, row.paidFinishTries),
+        eq(schema.paymentAttempts.status, 'paid'),
+      ),
+    )
+    .returning();
+  return claimed ?? null;
+}
+
+export async function markPaidTold(
+  database: Database,
+  input: { id: string; now: Date },
+): Promise<void> {
+  await database
+    .update(schema.paymentAttempts)
+    .set({
+      paidToldAt: sql`coalesce(${schema.paymentAttempts.paidToldAt}, ${input.now})`,
+      updatedAt: input.now,
+    })
+    .where(eq(schema.paymentAttempts.id, input.id));
+}
+
+export async function markPaidBookingSkip(
+  database: Database,
+  input: { id: string; kind: 'teen' | 'no_session'; now: Date },
+): Promise<void> {
+  await database
+    .update(schema.paymentAttempts)
+    .set({
+      paidBooking: sql`coalesce(${schema.paymentAttempts.paidBooking}, ${input.kind})`,
+      updatedAt: input.now,
+    })
+    .where(eq(schema.paymentAttempts.id, input.id));
+}
+
+export async function markPaidPaged(
+  database: Database,
+  input: { id: string; now: Date },
+): Promise<void> {
+  await database
+    .update(schema.paymentAttempts)
+    .set({
+      paidPagedAt: sql`coalesce(${schema.paymentAttempts.paidPagedAt}, ${input.now})`,
+      updatedAt: input.now,
+    })
+    .where(eq(schema.paymentAttempts.id, input.id));
+}
+
+export async function claimNudge(database: Database, now: Date): Promise<PaymentAttempt | null> {
+  const earliest = new Date(now.getTime() + NUDGE_LEAD_MIN_MS);
+  const latest = new Date(now.getTime() + NUDGE_LEAD_MAX_MS);
   const [row] = await database
     .select()
     .from(schema.paymentAttempts)
@@ -221,10 +291,11 @@ export async function claimNudge(
         inArray(schema.paymentAttempts.status, OPEN),
         isNull(schema.paymentAttempts.openedAt),
         isNull(schema.paymentAttempts.nudgeSentAt),
-        lte(schema.paymentAttempts.createdAt, due),
+        gte(schema.paymentAttempts.holdExpiresAt, earliest),
+        lte(schema.paymentAttempts.holdExpiresAt, latest),
       ),
     )
-    .orderBy(asc(schema.paymentAttempts.createdAt))
+    .orderBy(asc(schema.paymentAttempts.holdExpiresAt))
     .limit(1);
   if (!row) return null;
   const [claimed] = await database
@@ -248,10 +319,7 @@ export async function releaseNudge(database: Database, id: string, now: Date): P
     .where(and(eq(schema.paymentAttempts.id, id), eq(schema.paymentAttempts.nudgeSentAt, now)));
 }
 
-export async function openPastHold(
-  database: Database,
-  now: Date,
-): Promise<PaymentAttempt[]> {
+export async function openPastHold(database: Database, now: Date): Promise<PaymentAttempt[]> {
   return database
     .select()
     .from(schema.paymentAttempts)

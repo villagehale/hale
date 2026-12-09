@@ -1,6 +1,6 @@
 import type { Database } from '@hale/db';
-import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import { createOutboundTransport } from '~/lib/channel/outbound-transport';
+import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import { pageOps } from '~/lib/monitoring/failure-page';
 import { browserUseSignupRunnerFromEnv } from '../browser-use/runner';
 import { deliverSignupBubbles } from '../deliver-bubbles';
@@ -8,9 +8,10 @@ import { paymentHandoffEnabled } from './flag';
 import { readPaymentMail } from './mail';
 import { createPaymentNoticeWriter } from './notice';
 import { EMPTY_PAGE, readPaymentPage } from './page-read';
-import { pollPaymentHandoffs, type PaymentPollReport } from './poll';
+import { recordPaidBooking } from './paid';
+import { type PaymentPollReport, pollPaymentHandoffs } from './poll';
 import { createPaymentReader } from './read';
-import { answerPaymentHandoff, type PaymentReplyTurn } from './reply';
+import { type PaymentReplyTurn, answerPaymentHandoff } from './reply';
 import { createPaymentReplyReader } from './reply-read';
 
 export async function pollPaymentHandoffsFromEnv(
@@ -33,6 +34,7 @@ export async function pollPaymentHandoffsFromEnv(
         : Promise.resolve({ ...EMPTY_PAGE, read: 'no_reader' }),
     readMail: (input) => readPaymentMail(database, input),
     classify: (input) => reader.read(input),
+    recordBooking: (attempt, at) => recordPaidBooking(database, attempt, at),
     write: (facts) => writer.write(facts),
     deliver: (input) =>
       deliverSignupBubbles(database, transport, {
@@ -66,6 +68,7 @@ export async function answerPaymentHandoffFromEnv(
   const writer = createPaymentNoticeWriter(() => resolveReplyClient(undefined));
   const reader = createPaymentReader(() => resolveReplyClient(undefined));
   const replies = createPaymentReplyReader(() => resolveReplyClient(undefined));
+  const transport = createOutboundTransport();
   return answerPaymentHandoff(database, input, {
     classify: (facts) => replies.read(facts),
     readPage: (page) =>
@@ -77,6 +80,15 @@ export async function answerPaymentHandoffFromEnv(
         : Promise.resolve({ ...EMPTY_PAGE, read: 'no_reader' }),
     readDetection: (facts) => reader.read(facts),
     write: (facts) => writer.write(facts),
+    deliver: (sent) =>
+      deliverSignupBubbles(database, transport, {
+        familyId: sent.familyId,
+        parentUserId: sent.parentUserId,
+        bubbles: sent.bubbles,
+        dedupeKey: sent.dedupeKey,
+        now: sent.now,
+      }),
+    recordBooking: (attempt, at) => recordPaidBooking(database, attempt, at),
     stopBrowser: async (browserId) => {
       if (api) await api.stopBrowser(browserId);
     },

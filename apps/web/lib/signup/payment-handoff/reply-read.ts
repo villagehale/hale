@@ -2,6 +2,7 @@ import { type AgentClient, pickLane } from '@hale/agent';
 import { z } from 'zod';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { forceToolJson } from '~/lib/pipeline/structured';
+import { type PaymentNoticeFacts, paymentNoticeViolations } from './notice';
 
 /**
  * What the parent just said about an open payment handoff. A model decides.
@@ -25,7 +26,6 @@ export type PaymentReplyReading =
   | { verdict: 'unclear'; question: string };
 
 const MAX_TEXT = 1600;
-const MAX_QUESTION = 320;
 
 export const PAYMENT_REPLY_TOOL = 'payment_handoff_reply';
 export const PAYMENT_REPLY_TOOL_DESCRIPTION =
@@ -60,12 +60,35 @@ export function paymentReplyUserMessage(input: {
   });
 }
 
+/** The clarifying question is a parent text: same bubble, link and founding rules, and no link was handed. */
+const UNCLEAR_QUESTION: PaymentNoticeFacts = {
+  moment: 'unsure',
+  link: null,
+  program: null,
+  childFirstName: null,
+  providerHost: '',
+  city: null,
+  dayTime: null,
+  priceCents: null,
+  currency: null,
+  confirmationNumber: null,
+  amountCents: null,
+  firstClass: null,
+  holdMinutes: null,
+  minsLeft: null,
+  calendar: null,
+  charged: null,
+  waitlist: null,
+  rerun: false,
+  language: null,
+};
+
 export function toPaymentReplyReading(
   raw: z.infer<typeof paymentReplySchema>,
 ): PaymentReplyReading | null {
   if (raw.verdict === 'unclear') {
-    const question = raw.question?.replace(/\s+/g, ' ').trim() ?? '';
-    if (!question || question.length > MAX_QUESTION) return null;
+    const question = raw.question?.trim() ?? '';
+    if (paymentNoticeViolations(question, UNCLEAR_QUESTION).length > 0) return null;
     return { verdict: 'unclear', question };
   }
   return { verdict: raw.verdict };

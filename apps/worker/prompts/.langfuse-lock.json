@@ -347,7 +347,7 @@
   "judges/payment-handoff": {
     "name": "judges/payment-handoff",
     "version": null,
-    "sha256": "a07305d6e150a05b1d59a3c5e5c55714a4b38f84c268b2e6e11fe74372382a7b"
+    "sha256": "bd237b82bbe3949bf889bb10617c5ce5bbd7d8d69d256df7f8d8272276f4cbd2"
   },
   "judges/proactive-repeat": {
     "name": "judges/proactive-repeat",

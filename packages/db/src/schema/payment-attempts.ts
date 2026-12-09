@@ -57,6 +57,12 @@ export const paymentAttempts = pgTable(
     amountCents: integer('amount_cents'),
     currency: text('currency').$type<'cad' | 'usd' | null>(),
     quotedCents: integer('quoted_cents'),
+    /** The parent-facing /l link, so a later nudge can repeat it. Never the live view. */
+    payUrl: text('pay_url'),
+    /** Municipality, when the family record has one. */
+    city: text('city'),
+    /** Class day and time, already formatted for the parent. */
+    dayTime: text('day_time'),
     loginLinkId: uuid('login_link_id').references(() => providerLoginLinks.id, {
       onDelete: 'set null',
     }),
@@ -68,6 +74,14 @@ export const paymentAttempts = pgTable(
     engagedAt: timestamp('engaged_at', { withTimezone: true }),
     nudgeSentAt: timestamp('nudge_sent_at', { withTimezone: true }),
     paidAt: timestamp('paid_at', { withTimezone: true }),
+    /** Set once the confirmation text has gone out. Until then the poller retries. */
+    paidToldAt: timestamp('paid_told_at', { withTimezone: true }),
+    /** Tries to write the booking and send the confirmation. The poller pages after the cap. */
+    paidFinishTries: smallint('paid_finish_tries').notNull().default(0),
+    /** Set once #ops has been paged for a paid row that still has no booking or no text. */
+    paidPagedAt: timestamp('paid_paged_at', { withTimezone: true }),
+    /** A paid row with no booking on purpose: a teenager, or no session time. */
+    paidBooking: text('paid_booking').$type<'teen' | 'no_session' | null>(),
     detectedAt: timestamp('detected_at', { withTimezone: true }),
     detection: jsonb('detection').$type<PaymentAttemptDetection | null>(),
     mailDueAt: timestamp('mail_due_at', { withTimezone: true }),
@@ -101,6 +115,9 @@ export const paymentAttempts = pgTable(
       table.parentUserId,
       table.createdAt,
     ),
+    paidFinishIdx: index('payment_attempts_paid_finish_idx')
+      .on(table.paidAt)
+      .where(sql`${table.status} = 'paid' and ${table.paidToldAt} is null`),
   }),
 );
 

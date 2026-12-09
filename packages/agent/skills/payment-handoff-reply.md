@@ -16,6 +16,6 @@ The user message is JSON: the handoff's status, the program, the provider, and t
 - `try_again`: they want another try.
 - `start`: they are going to pay now, or asking for the page.
 - `unrelated`: the text is not about this payment.
-- `unclear`: it might be about this payment and you cannot tell which. `question` is one short question in their language. Otherwise `question` is null.
+- `unclear`: it might be about this payment and you cannot tell which. `question` is one short question in their language, eighty characters or fewer per bubble, split with a blank line when there are two, no link, and no "founding". Otherwise `question` is null.
 
 A text that only mentions something else going on in the family is `unrelated`. Do not decide from a word list.

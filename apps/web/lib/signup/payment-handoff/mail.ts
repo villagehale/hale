@@ -1,8 +1,8 @@
 import { type Database, schema } from '@hale/db';
 import { and, eq } from 'drizzle-orm';
 import { integrationAccessToken } from '~/lib/integrations/gmail-draft-service';
-import { signupProviderHost } from '../consent';
 import { gmailReadAllowed, verificationSearch } from '../auto-registration/verify-mail';
+import { signupProviderHost } from '../consent';
 import { sameProviderSite } from './page-read';
 
 /**
@@ -105,7 +105,9 @@ function senderDomain(from: string): string | null {
 function partText(part: GmailPart | undefined): string {
   if (!part) return '';
   if (part.mimeType === 'text/plain' && part.body?.data) return decode(part.body.data);
-  const nested = (part.parts ?? []).map((child) => partText(child)).filter((text) => text.length > 0);
+  const nested = (part.parts ?? [])
+    .map((child) => partText(child))
+    .filter((text) => text.length > 0);
   if (nested.length > 0) return nested.join('\n');
   if (part.body?.data && part.mimeType !== 'text/html') return decode(part.body.data);
   return '';
