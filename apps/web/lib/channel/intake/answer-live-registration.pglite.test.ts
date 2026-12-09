@@ -324,6 +324,44 @@ describe('intake answers a new Toronto family from the live page (VIL-943)', () 
     expect(hand?.body.split('\n').at(-1)).toBe(PAGE);
   });
 
+  it('passes an opening already sent when compose reads the live page', async () => {
+    const turn2 = 'Toronto Winter 2027 opened Tue Dec 8 at 7 a.m. for Toronto and East York.';
+    const seen: SpokenLineRequest[] = [];
+    setSharedSpokenLineWriter({
+      async write(request) {
+        if (request.purpose !== 'rec_morning') return scriptedSpokenLineWriter.write(request);
+        seen.push(request);
+        if (seen.length === 1) {
+          return { text: `${turn2}\n${PAGE}`, deniesOpeningDate: false };
+        }
+        return { text: `The page is the next step.\n${PAGE}`, deniesOpeningDate: false };
+      },
+    });
+    const lookup = vi.fn(
+      async (): Promise<CityLookup> => ({
+        status: 'verified',
+        municipality: 'Toronto',
+        sourceUrl: PAGE,
+        reading: torontoReading(),
+      }),
+    );
+    const outcome = await createIntakeAnswerComposer(
+      programDatesClient().client,
+      async () => null,
+      {
+        database: db.database,
+        lookup,
+      },
+    ).compose({ ...ask, alreadySent: turn2 });
+
+    expect(seen[0]?.facts?.alreadySent).toBe(turn2);
+    expect(seen[1]?.facts?.restatedOpening).toBe('true');
+    expect(outcome).toMatchObject({ status: 'answered', registration: true });
+    if (outcome.status !== 'answered') return;
+    expect(outcome.body).not.toContain('Tue Dec 8');
+    expect(outcome.body).toContain('The page is the next step.');
+  });
+
   it('uses the second attempt when the first write fails', async () => {
     let calls = 0;
     setSharedSpokenLineWriter({

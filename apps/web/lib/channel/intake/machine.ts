@@ -2044,6 +2044,8 @@ async function offScriptReply(
     /** How Hale has this number: an intake session exists because they texted first. */
     numberOrigin?: NumberOrigin | null;
     language?: ReplyLanguage | null;
+    /** Registration lines already in this chat. The live read must not restate them. */
+    alreadySent?: string;
   },
   deps: IntakeDeps,
   turn: Inbound,
@@ -2071,7 +2073,13 @@ async function offScriptReply(
   if (identity.challenge) {
     return identity.body ? { body: identity.body, source: 'identity' } : HELD_SILENT;
   }
-  const { numberOrigin: _origin, placeTokens: _placeTokens, city: _city, ...composeArgs } = args;
+  const {
+    numberOrigin: _origin,
+    placeTokens: _placeTokens,
+    city: _city,
+    alreadySent,
+    ...composeArgs
+  } = args;
   const placed = firstIntakePostal(args.placeTokens);
   const outcome = await deps.answerComposer.compose({
     ...composeArgs,
@@ -2079,6 +2087,7 @@ async function offScriptReply(
     city: args.city ?? null,
     familyId: page.familyId,
     parentUserId: page.parentUserId,
+    ...(alreadySent ? { alreadySent } : {}),
   });
   if (outcome.status === 'mental_crisis') {
     // The answer model saw a crisis the reader did not. The same facts-only writer and
@@ -5028,6 +5037,8 @@ async function provision(
     : undefined;
   let askUnsent: FriendFallback | null = null;
   let registrationSent = false;
+  /** The transcript after the opening went out, with those bubbles marked. */
+  let registrationTranscript: TranscriptEntry[] | null = null;
   let friendCold: ColdStartProgress | null = null;
   let connectorSent = false;
   // VIL-721. The one Google card reached the parent with its link (or already had).
@@ -5097,13 +5108,14 @@ async function provision(
         alreadySent: registrationAlreadySent(gathered.transcript),
       });
       if (registrationOpening) {
-        await sendIntakeRegistration(
+        const sent = await sendIntakeRegistration(
           database,
           ctx,
           registrationOpening.body,
           deps,
           gathered.transcript,
         );
+        registrationTranscript = sent.transcript;
         registrationSent = true;
       }
     }
@@ -5386,7 +5398,7 @@ async function provision(
     {
       collected: gathered.collected,
       transcript: [
-        ...gathered.transcript,
+        ...(registrationTranscript ?? gathered.transcript),
         {
           direction: 'out' as const,
           body: outboundBody,
@@ -5568,6 +5580,7 @@ async function handleLadder(
         placeTokens: sessionPlaceTokens(session),
         numberOrigin: { kind: 'texted_first', viaQr: sourceCodeIsQr(session.sourceCode) },
         language,
+        alreadySent: registrationAlreadySent(recorded.transcript),
       },
       deps,
       inbound,
@@ -5580,7 +5593,14 @@ async function handleLadder(
         if (offScript.crisis) await noteCrisisReplyLeaving(database, inbound.providerId, now);
         try {
           if (offScript.registration) {
-            await sendIntakeRegistration(database, ctx, offScript.body, deps, recorded.transcript);
+            const sent = await sendIntakeRegistration(
+              database,
+              ctx,
+              offScript.body,
+              deps,
+              recorded.transcript,
+            );
+            recorded.transcript = sent.transcript;
           } else {
             await sendAndRecord(database, ctx, offScript.body, deps, recorded.transcript);
           }
