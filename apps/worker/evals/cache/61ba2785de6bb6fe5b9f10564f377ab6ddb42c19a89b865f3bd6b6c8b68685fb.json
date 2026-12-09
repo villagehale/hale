@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "Answers the first-reply question in short bubbles, names the email origin and that nothing is set up, says a text from their own mobile starts it, and does not ask for a number or confirm the purchase. Slightly long for two-line bubbles and does not fully explain what Hale does, but the core requirements are met.",
-    "score": 4
-  }
-}

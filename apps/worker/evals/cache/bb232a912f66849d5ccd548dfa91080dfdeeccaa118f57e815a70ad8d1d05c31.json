@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "Message responds warmly to the tiredness, identifies as Hale, correctly says it came from email so the family is not visible and nothing is set up, and points to a text from their own mobile without asking for a number. Bubbles are short and separated. It doesn't carry the answer's cheer-up content beyond the warm line, but the request's answerState is cheer_up with no answer, so this fits. Minor issue: it does not state that Hale sees no number was given, but nothing required it. Overall strong.",
-    "score": 4
-  }
-}

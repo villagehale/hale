@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "Answers the soccer signup question directly in short bubbles, notes the email origin and that the family isn't visible yet, and points to a text from their own mobile. However, the 'once a family is set up' framing softly implies family setup, and it leads with the soccer answer which is fine; it does promise tracking indirectly by saying Hale 'can't see your family yet' without carrying the 'keeps track of registration dates' promise—which is excluded. Minor issues keep it from a 5: it says 'Soccer signups, yes' before stating the setup limit, which is acceptable, but the middle bubble restates the tracking capability in a way that edges toward a promise.",
-    "score": 4
-  }
-}

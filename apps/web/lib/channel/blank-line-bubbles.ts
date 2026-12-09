@@ -54,16 +54,18 @@ export function fitSentencesToBubbles(text: string, max: number, cap: number): s
 }
 
 /**
- * A sentence past `max`, broken at pauses the model already wrote (a comma, a
- * colon, "and", "so") so every piece stays at most `max`. The sentence itself
- * when no such split exists: the caller then breaks at spaces and keeps every
- * word. A pause split that cannot land under `max` is not used, because
- * dropping the leftover piece is how a turn lost its words.
+ * A sentence past `max`, broken at a pause the model already wrote (a comma, a
+ * semicolon, a colon) so every piece stays at most `max`. "so" and "and" stay
+ * inside the sentence: splitting there puts the second half of one clause in
+ * the next bubble. The sentence itself when no such split exists: the caller
+ * then breaks at spaces and keeps every word. A pause split that cannot land
+ * under `max` is not used, because dropping the leftover piece is how a turn
+ * lost its words.
  */
 function clausesUnder(sentence: string, max: number, depth = 0): string[] {
   if (sentence.length <= max) return [sentence];
   if (depth > 8) return [sentence];
-  const marks = [', ', '; ', ': ', ' so ', ' and '];
+  const marks = [', ', '; ', ': '];
   let best: { left: string; right: string; gap: number } | null = null;
   for (const mark of marks) {
     const word = mark.startsWith(' ');
@@ -73,6 +75,11 @@ function clausesUnder(sentence: string, max: number, depth = 0): string[] {
       if (at < 0) break;
       const left = sentence.slice(0, word ? at : at + 1).trim();
       const right = sentence.slice(at + (word ? 1 : mark.length)).trim();
+      // ", so" is one clause. A break there is the second bubble starting with "so".
+      if (/^(?:so|and)\b/iu.test(right)) {
+        from = at + mark.length;
+        continue;
+      }
       if (left.length > 0 && right.length > 0) {
         const gap = Math.abs(left.length - right.length);
         if (!best || gap < best.gap) best = { left, right, gap };
@@ -108,7 +115,16 @@ function piecesUnder(
   let rest = sentence.trim();
   let over = false;
   while (rest.length > max) {
-    const cut = rest.lastIndexOf(' ', max);
+    let cut = rest.lastIndexOf(' ', max);
+    if (cut > 0) {
+      const next = rest.slice(cut + 1);
+      const gap = next.indexOf(' ');
+      const word = (gap < 0 ? next : next.slice(0, gap)).toLowerCase();
+      // Same clause. An earlier space keeps "so" and "and" with the words before them.
+      if ((word === 'so' || word === 'and') && rest.lastIndexOf(' ', cut - 1) > 0) {
+        cut = rest.lastIndexOf(' ', cut - 1);
+      }
+    }
     if (cut <= 0) {
       parts.push(rest);
       over = true;

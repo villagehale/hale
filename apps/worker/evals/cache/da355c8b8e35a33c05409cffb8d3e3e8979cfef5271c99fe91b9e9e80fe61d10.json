@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "Message is in French, answers the stop request by confirming no more emails to this address, clarifies scope to this address only, says to stop phone texts from that phone, and explains how to come back. Asks nothing, no link, no number request, no promise to watch. Short bubbles. Matches the stop-state requirements well.",
-    "score": 5
-  }
-}

@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The person gave their phone number and asked for their calendar. The message never asks them to type a number and does not say Hale messaged or will message that number. It says this came from an email so Hale cannot see a family yet and a text from their own mobile is how it starts. It answers the calendar question by saying a calendar only shows once a family is set up, which is what is true. It leads with the limit, which the request permits, and stays in two short bubbles with no pitch. It does not restate the number as given or handed over, but it also does not explain why the number cannot be used, so it is slightly thin on the part the person said first.",
-    "score": 4
-  }
-}

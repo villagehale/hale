@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "Message acknowledges the ages (4 and 6), correctly says nothing is set up because the thread came from email, and points to a text from their own mobile as the start. It does not ask for a number, does not claim anything was saved, and keeps the ages. Language is English and tone is friendly and short. Minor gap: the parent gave a number, and the message does not state that Hale cannot message it, so it does not fully address the number they provided.",
-    "score": 4
-  }
-}

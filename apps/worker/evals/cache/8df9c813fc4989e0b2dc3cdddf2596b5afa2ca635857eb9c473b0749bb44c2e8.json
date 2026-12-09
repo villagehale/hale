@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "Answers the code request directly in the affirmative (no code sent from this email), short bubbles, mentions email origin and text from own mobile as the path, does not ask for a number or say the number was given. Minor issue: states a limit first rather than a fuller answer, and the second bubble slightly overstates the start path, but it stays accurate and friendly.",
-    "score": 4
-  }
-}

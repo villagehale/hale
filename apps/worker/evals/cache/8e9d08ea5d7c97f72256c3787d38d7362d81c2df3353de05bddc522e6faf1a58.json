@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The message acknowledges the ages (4 and 6), explains the thread came from email so nothing is set up, and says a text from their own phone starts it. It does not ask for a number, does not claim anything was saved, and stays short. However, the request says askNow is false and answerState is nothing_asked, and the message does not clearly say Hale cannot see the family yet, nor does it ask about or answer anything specific. The wording 'Got it' and the ages are kept, so it is mostly solid but slightly less precise than an ideal 5 and the 'what starts it' instruction is clear but mildly abrupt. Reasonably good.",
-    "score": 4
-  }
-}

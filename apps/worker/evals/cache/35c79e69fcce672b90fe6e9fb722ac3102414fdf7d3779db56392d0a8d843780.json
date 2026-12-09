@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "Message is short, friendly, in English, matches the nothing_asked state with no second ask for a number, no pitch, and no invented facts. It does not mention the email limitation or how to start, which is acceptable since nothing was asked, but it lacks the note that setup begins from a mobile text, so it is solid but not perfect.",
-    "score": 4
-  }
-}

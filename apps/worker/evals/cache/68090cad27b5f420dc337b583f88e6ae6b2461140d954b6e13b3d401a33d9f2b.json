@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "Message correctly says it cannot text a code, notes the email origin and that nothing is set up, and points to a text from their own mobile. Short bubbles, friendly tone, no number request, no claim of messaging the number. Minor issue: it does not restate that a typed number is not messaged, though the sentence about what works covers it.",
-    "score": 4
-  }
-}

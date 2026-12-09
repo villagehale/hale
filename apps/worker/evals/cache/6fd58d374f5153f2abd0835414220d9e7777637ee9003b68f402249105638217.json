@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The message is a short, friendly reply to 'ok thanks!' with no request for a mobile number and no pitch, which fits the nothing_asked state. It is brief and in English, matching the language hint. It does not mention the email limitation, which is not required when nothing was asked, and it does not ask for the number again, satisfying the watch-for note.",
-    "score": 4
-  }
-}

@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "Answers the greeting in a friendly way, keeps bubbles short with a blank line between them, does not ask for a number or pitch what Hale does, and says the email means the family is not visible yet and a text from their own mobile starts it. Matches the askNow and nothing_asked case well; the first bubble is slightly over two short lines but close enough.",
-    "score": 5
-  }
-}

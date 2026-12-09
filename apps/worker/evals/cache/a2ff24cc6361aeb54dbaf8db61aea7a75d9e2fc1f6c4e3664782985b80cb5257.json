@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "Message is in Chinese, answers the stop request directly, states only what stopped (this email address), explains the phone case must be stopped from that phone, says how to come back, asks nothing, and uses short bubbles. Matches the stop requirements.",
-    "score": 5
-  }
-}

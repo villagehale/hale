@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "Message correctly says the code cannot be sent from email and that a text from their own phone starts things, with short bubbles and no claim of having the number or promising to message it. However, it leads with 'there's nothing to send' rather than a warm friend tone, and does not explicitly say the email means Hale cannot see their family yet, nor does it avoid sounding like a flat refusal; the watchFor asks for saying nothing is set up, which is only implied. Solid but slightly curt and incomplete.",
-    "score": 3
-  }
-}

@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The message is a short friendly reply ('Anytime! 🙂') that answers the person's 'ok thanks!' in English, with no second ask for a number. However, it does not carry the required context that this came from an email so nothing is set up, nor that a text from their own mobile is how it starts; since the request does not set askNow true and nothing_asked applies, the core content needed is limited, but the reply is far too thin to explain Hale's status, which the facts supply. It is a reasonable but incomplete reply.",
-    "score": 3
-  }
-}

@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "Message leads with thanks and then clearly says nothing is visible or set up, which is an unanswered-request opener rather than an answer; it does not tell them what is on their calendar (answerState is could_not_answer, so that is acceptable, but it reads as a wall of text with a stacked list of negatives), it does not ask for a number, and it correctly notes the email origin and that a text from their mobile starts it. It says 'I can't text out from here', which is consistent with the facts, but its tone is flat and it leads with limits rather than a friendly acknowledgement of their question. Mostly compliant but not a clean 5.",
-    "score": 3
-  }
-}

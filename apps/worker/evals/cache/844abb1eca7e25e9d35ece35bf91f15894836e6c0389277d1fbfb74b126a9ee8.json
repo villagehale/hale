@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "Message is in French with accents, answers what Hale is, gives the planner description, notes the email origin so family is not visible, and does not ask for a number. However, it omits the explicit point that a text from their own mobile is how it starts, which the request's facts and watchFor require, and it is somewhat list-like rather than two short friendly bubbles.",
-    "score": 3
-  }
-}

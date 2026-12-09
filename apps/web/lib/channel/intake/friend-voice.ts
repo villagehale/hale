@@ -3,8 +3,8 @@ import { HAIKU_MODEL, SPARSE_CACHE_TTL, pickLane } from '@hale/agent';
 import { z } from 'zod';
 import {
   sentencePieces as modelSentences,
-  splitBlankLineBubbles,
   prefixSentencesToBubbles,
+  splitBlankLineBubbles,
   splitSentencesToBubbles,
 } from '~/lib/channel/blank-line-bubbles';
 import { type AhaSnapshot, ahaClockLabel, ahaWhenLabel } from '~/lib/channel/connect/aha-read';
@@ -511,6 +511,11 @@ export interface FriendComposed {
   asks?: boolean;
   /** Their message is a question, not a yes to Gmail, the calendar, or the group. */
   parentQuestion?: boolean;
+  /**
+   * The answer to what they just asked, in the words of the first bubble.
+   * Empty when they did not ask. Omitted when the turn's schema has no such field.
+   */
+  questionAnswer?: string | null;
   /** Every connector this reply asks, offers, or agrees to connect. */
   connectorsOffered?: readonly OfferedConnector[];
   /** How a co-parent yes points at the number and phrase code places under the reply. */
@@ -710,6 +715,11 @@ export interface SpeakOptions {
 type JudgeOptions = Omit<SpeakOptions, 'linkFollows'> & {
   /** Lit walk. Their message asked for something other than the open connector. */
   parentAsked?: boolean;
+  /**
+   * The model's own answer to that question, in the words of the first bubble.
+   * Omitted when the turn did not ask for the field.
+   */
+  questionAnswer?: string | null;
   /** Lit walk. This draft closes the open connector, so the reply asks nothing. */
   closedThis?: boolean;
   /**
@@ -951,6 +961,8 @@ const replyFields = z.object({
   handOff: z.string().nullable().optional().catch(undefined),
   // Optional with no default, so a turn whose tool has no such field still parses.
   deniesOpeningDate: z.boolean().optional(),
+  // The Google ask. Empty when they did not ask. Omitted on a dark tool value.
+  questionAnswer: z.string().nullable().optional(),
 });
 
 const replySchema = replyFields.transform((value) => ({
@@ -1093,12 +1105,37 @@ export function onboardingReplyToolSchema(
     ...schema,
     properties: { ...schema.properties, ...stated },
   });
-  if (!input || !placeInPlay(input)) return withModelFieldSchema(withStated);
-  return withModelFieldSchema({
-    ...withStated,
-    properties: { ...withStated.properties, placeAsk: { type: 'string', enum: PLACE_ASKS } },
-    required: [...withStated.required, 'placeAsk'],
-  });
+  const placed =
+    !input || !placeInPlay(input)
+      ? withModelFieldSchema(withStated)
+      : withModelFieldSchema({
+          ...withStated,
+          properties: { ...withStated.properties, placeAsk: { type: 'string', enum: PLACE_ASKS } },
+          required: [...withStated.required, 'placeAsk'],
+        });
+  return withQuestionAnswer(placed, input?.step);
+}
+
+/**
+ * The Google ask, lit only. The model says whether they asked and, in its own
+ * words, the answer. Dark and every other step keep the schema bytes they had.
+ */
+function withQuestionAnswer<
+  T extends { properties: Record<string, unknown>; required: readonly string[] },
+>(schema: T, step: string | undefined): T {
+  if (!threadOnboardingV2Enabled() || step !== 'google') return schema;
+  return {
+    ...schema,
+    properties: {
+      ...schema.properties,
+      questionAnswer: {
+        type: 'string',
+        description:
+          'When their last message asked something, the answer in the words of the first bubble of reply, with no question mark. Empty when they did not ask. parentQuestion is true exactly when this is not empty. When this is not empty, that answer is the first bubble, and any offer is a later bubble.',
+      },
+    },
+    required: [...schema.required, 'questionAnswer'],
+  };
 }
 
 const COLD_START_CITY_DESCRIPTION =
@@ -1917,15 +1954,20 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
       // Who runs Hale is for when they ask; otherwise the founder's name is
       // one more name the model could take for the parent's.
       identity: input.introduce || input.identityAsked ? HALE_IDENTITY : null,
-      // Lit, the access script is not on the turn. Dark, the lines stay so a recorded
-      // prompt keeps its bytes.
-      access: intakeKatWalkEnabled()
-        ? null
-        : input.step === 'email' || input.step === 'calendar'
-          ? { true: ACCESS_FACTS[input.step], untrue: ACCESS_UNTRUE }
-          : input.step === 'google'
-            ? { true: GOOGLE_ACCESS_FACTS, untrue: ACCESS_UNTRUE }
-            : null,
+      // The Kat walk leaves the access script off, so a recorded prompt keeps its
+      // bytes. The one Google link is the ask that answers what connecting does,
+      // so those facts stay on that turn even while the Kat walk is on. Dark, the
+      // lines stay on the connector ask.
+      access:
+        threadOnboardingV2Enabled() && input.step === 'google'
+          ? { true: GOOGLE_ACCESS_FACTS, untrue: ACCESS_UNTRUE }
+          : intakeKatWalkEnabled()
+            ? null
+            : input.step === 'email' || input.step === 'calendar'
+              ? { true: ACCESS_FACTS[input.step], untrue: ACCESS_UNTRUE }
+              : input.step === 'google'
+                ? { true: GOOGLE_ACCESS_FACTS, untrue: ACCESS_UNTRUE }
+                : null,
       // VIL-721. Lit only, so a dark turn keeps its prompt bytes: what the kids
       // already do (kept from earlier turns), and on the one-link ask, what the
       // link is and the Google screen in front of it.
@@ -2879,6 +2921,31 @@ export type FriendJudgeRefusal = {
   count?: number;
 };
 
+/**
+ * A parent question on the Google ask is answered before any offer is repeated.
+ * The model says whether they asked (`parentQuestion`) and writes the answer
+ * (`questionAnswer`). The answer is the first bubble. An offer, if there is one,
+ * is a later bubble. No word list: the check is the model's own field, and that
+ * the reply contains it first.
+ */
+export function googleAnswerMiss(
+  body: string,
+  step: string,
+  parentAsked: boolean,
+  questionAnswer: string | null | undefined,
+): 'answer_missing' | 'answer_not_first' | 'answer_asks' | null {
+  if (!threadOnboardingV2Enabled() || step !== 'google') return null;
+  const provided = questionAnswer !== undefined && questionAnswer !== null;
+  const answer = provided ? questionAnswer.trim() : '';
+  if (!parentAsked && answer.length === 0) return null;
+  if (provided && answer.length === 0) return 'answer_missing';
+  if (provided && /[?\uFF1F\u061F]/u.test(answer)) return 'answer_asks';
+  const first = splitBlankLineBubbles(body)[0] ?? '';
+  if (provided && !first.includes(answer)) return 'answer_not_first';
+  if (!provided && (first.length === 0 || /[?\uFF1F\u061F]/u.test(first))) return 'answer_missing';
+  return null;
+}
+
 export function judgeFriendReply(
   body: string,
   input: FriendVoiceInput,
@@ -3094,6 +3161,13 @@ export function judgeFriendReply(
   }
   const shape = v2ReplyShape(trimmed, input, options.lengthSettled === true);
   if (shape) return shape;
+  const answer = googleAnswerMiss(
+    trimmed,
+    input.step,
+    options.parentAsked === true,
+    options.questionAnswer,
+  );
+  if (answer) return { ok: false, reason: 'question', detail: answer };
   return { ok: true };
 }
 
@@ -3290,9 +3364,7 @@ function withTimeout<T>(work: Promise<T>, ms: number, onTimeout?: () => void): P
 }
 
 function attemptTimedOut(err: unknown): boolean {
-  return (
-    err instanceof FriendAttemptTimeout || (err instanceof Error && err.name === 'AbortError')
-  );
+  return err instanceof FriendAttemptTimeout || (err instanceof Error && err.name === 'AbortError');
 }
 
 function unsent(reason: FriendFallback, step: FriendStep): FriendVoiceResult {
@@ -3379,7 +3451,8 @@ function judgeInputFor(given: FriendVoiceInput, capture: OnboardingCapture): Fri
 export function pageOncePerDay(
   limiter: RateLimiter | undefined,
   scope: string,
-  post: (text: string) => Promise<unknown> = postOpsSlack,
+  post: (text: string) => Promise<unknown> = (text) =>
+    postOpsSlack(text, fetch, { outsideProduction: true }),
 ): (text: string) => Promise<unknown> {
   return async (text) => {
     if (limiter) {
@@ -3508,7 +3581,10 @@ export async function speakFriend(
     const text = unsentPage(input.step, reason, options.pageTrace);
     console.error({ fallback: reason, step: input.step }, 'onboarding-friend: reply not sent');
     try {
-      await (options.page ?? postOpsSlack)(text);
+      // Preview withholds every other #ops post. An unsent parent turn still pages.
+      await (
+        options.page ?? ((body: string) => postOpsSlack(body, fetch, { outsideProduction: true }))
+      )(text);
     } catch (err) {
       console.error(
         { err: err instanceof Error ? err.name : 'unknown', step: input.step },
@@ -3946,6 +4022,9 @@ export async function speakFriend(
         ...(intakeKatWalkEnabled() || threadOnboardingV2Enabled()
           ? {
               parentAsked: composed.parentQuestion === true,
+              ...(composed.questionAnswer !== undefined
+                ? { questionAnswer: composed.questionAnswer }
+                : {}),
               ...(intakeKatWalkEnabled()
                 ? {
                     closedThis: connectorJustClosed(capture) || input.holdOffers === true,
@@ -4248,6 +4327,46 @@ export async function speakFriend(
     return failed(fast.fail, mergeCaptures(prior, fast.capture));
   };
 
+  // The refusals ran out. One more draft, and that one has to pass. If it does
+  // not, the turn pages #ops. It does not end with no reply and no page.
+  const recoverOrPage = async (
+    reason: FriendFallback,
+    capture: OnboardingCapture,
+    turn: FriendVoiceInput,
+    priorRetry: FriendVoiceInput['retry'],
+  ) => {
+    if (!threadOnboardingV2Enabled() || reason !== 'unusable') return failed(reason, capture);
+    const told = priorRetry?.problem?.trim() ?? '';
+    const problem = told
+      ? `${told} The last draft was not sent. Write one reply that passes.`
+      : 'The last draft was not sent. Answer what they just said, then the one next thing. Each bubble is about 80 characters. Write one reply that passes.';
+    const againInput: FriendVoiceInput = {
+      ...turn,
+      retry: { draft: priorRetry?.draft ?? '', problem },
+    };
+    const again = await attempt('short', againInput, true);
+    if ('prose' in again) {
+      console.info(
+        { recovered: true, step: input.step, pass: 'final' },
+        'onboarding-friend: retry recovered',
+      );
+      return finish(
+        again.prose,
+        again.bubbles,
+        'retry',
+        mergeCaptures(capture, again.capture),
+        again.step,
+        again.asks,
+        again.placeAsk,
+        { asksActivities: again.asksActivities, wantsLinks: again.wantsLinks },
+      );
+    }
+    if (again.timedOut && options.attemptTimeoutMs == null) {
+      return fastReply(againInput, mergeCaptures(capture, again.capture));
+    }
+    return failed(again.fail, mergeCaptures(capture, again.capture));
+  };
+
   const firstPrompt = options.prompt === 'short' ? 'short' : 'full';
   const first = await attempt(firstPrompt);
   if ('prose' in first) {
@@ -4267,7 +4386,9 @@ export async function speakFriend(
   if (first.fail === 'model_failed' && first.timedOut && options.attemptTimeoutMs == null) {
     return fastReply(input, first.capture);
   }
-  if (firstPrompt === 'short') return failed(first.fail, first.capture);
+  if (firstPrompt === 'short') {
+    return recoverOrPage(first.fail, first.capture, input, first.retry ?? input.retry ?? null);
+  }
 
   // The parent's message settled the current item (a name, a yes) but the
   // reply was off: the retry writes from where the walk now is, so the model
@@ -4321,7 +4442,14 @@ export async function speakFriend(
   if (second.timedOut && options.attemptTimeoutMs == null) {
     return fastReply(retryInput, mergeCaptures(first.capture, second.capture));
   }
-  if (!keepAnswering) return failed(second.fail, mergeCaptures(first.capture, second.capture));
+  if (!keepAnswering) {
+    return recoverOrPage(
+      second.fail,
+      mergeCaptures(first.capture, second.capture),
+      retryInput,
+      second.retry ?? retryInput.retry ?? null,
+    );
+  }
 
   // VIL-883, lit. Two unusable drafts are not the end of the turn. Up to two more
   // short drafts are asked. The first usable one goes out. If every one is
@@ -4329,6 +4457,7 @@ export async function speakFriend(
   let priorCapture = mergeCaptures(first.capture, second.capture);
   let lastFail = second.fail;
   let lastRetry = second.retry ?? first.retry ?? null;
+  let lastTurn: FriendVoiceInput = retryInput;
   for (let extra = 0; extra < 2; extra += 1) {
     const againInput: FriendVoiceInput = {
       ...retryBase,
@@ -4336,6 +4465,7 @@ export async function speakFriend(
         ? { draft: lastRetry.draft, problem: `${lastRetry.problem}${askNote}` }
         : null,
     };
+    lastTurn = againInput;
     const again = await attempt('short', againInput, extra === 1);
     if ('prose' in again) {
       console.info(
@@ -4364,7 +4494,7 @@ export async function speakFriend(
     lastFail = again.fail;
     if (again.retry) lastRetry = again.retry;
   }
-  return failed(lastFail, priorCapture);
+  return recoverOrPage(lastFail, priorCapture, lastTurn, lastRetry);
 }
 
 /**
@@ -4671,9 +4801,14 @@ export function retryProblem(
     case 'unbacked_claim':
       return 'It promised something Hale does not do from here (an invite, or a change to how Hale texts). Leave that promise out.';
     case 'question':
-      if (detail === 'parent_asked') {
+      if (
+        detail === 'parent_asked' ||
+        detail === 'answer_missing' ||
+        detail === 'answer_not_first' ||
+        detail === 'answer_asks'
+      ) {
         if (threadOnboardingV2Enabled() && input?.step === 'google') {
-          return 'They asked what connecting does. The first bubble answers that in plain words from facts.access: the whole inbox and calendar are shared, Hale keeps only what is about the kids, Hale never sends mail or changes events, and they can disconnect any time. The next bubble is the offer, one question about watching Gmail and the calendar, then the unverified-app heads-up. Each bubble about 80 characters. Set parentQuestion true. connectorsOffered lists gmail and calendar. Leave connectGoogle empty. Do not answer by only asking the question again. Write it again.';
+          return 'They asked what connecting does. The first bubble answers that in plain words from facts.access: the whole inbox and calendar are shared, Hale keeps only what is about the kids, Hale never sends mail or changes events, and they can disconnect any time. The next bubble is the offer, one question about watching Gmail and the calendar, then the unverified-app heads-up. Each bubble about 80 characters. Set parentQuestion true. questionAnswer is that first bubble, with no question mark. connectorsOffered lists gmail and calendar. Leave connectGoogle empty. Do not answer by only asking the question again. Write it again.';
         }
         return "They asked something. The whole reply is one short bubble that answers it, about 80 characters. Set asksCount to 0 and parentQuestion true. Leave connectGoogle empty. connectorsOffered is empty. Do not add the walk's next question. Write it again.";
       }
@@ -5269,6 +5404,7 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
     ahaMention: value.ahaMention,
     asks: value.asks,
     parentQuestion: value.parentQuestion,
+    ...(typeof value.questionAnswer === 'string' ? { questionAnswer: value.questionAnswer } : {}),
     connectorsOffered: value.connectorsOffered,
     joinPointer: value.joinPointer,
     claimsSaved: value.claimsSaved,

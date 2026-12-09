@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The message answers in the right language and short bubbles, avoids asking for a number, and explains the email-origin limitation. However, the request's facts say a number typed here is not messaged and does not start the process, and the message does not repeat that, nor does it acknowledge they offered their number; it also leads with 'nothing to show yet' which is leading with not having an answer, a low-score trait. It misses the 'they gave a number' handling and the mandated note that typing a number here won't work.",
-    "score": 3
-  }
-}

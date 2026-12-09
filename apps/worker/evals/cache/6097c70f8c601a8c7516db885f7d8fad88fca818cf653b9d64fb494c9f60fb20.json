@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The message is a short, friendly reply to 'ok thanks!' in English, with no second ask for a number and no pitch. It is two short bubbles, matching the request's answerState of nothing_asked. It does not overpromise or invent facts, and it fits the watchFor note.",
-    "score": 5
-  }
-}

@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "Opens with an identity pitch ('this is Hale, an AI that plans your child's year') rather than answering the user's question 'What now?' directly, though it does correctly explain the email origin, nothing set up, and that a text from their mobile starts it. No number is requested and no purchase is confirmed. Bubbles are short and in English. The pitch-first opening and slightly padded structure keep it from a top score.",
-    "score": 3
-  }
-}

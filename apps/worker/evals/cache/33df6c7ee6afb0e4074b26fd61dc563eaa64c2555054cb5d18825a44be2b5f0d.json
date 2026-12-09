@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "Message is in French, answers the stop request directly, states the stop covers only this email address, says a phone stops from that phone, explains how to come back, asks nothing, and stays in short bubbles.",
-    "score": 5
-  }
-}

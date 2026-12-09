@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "Answers the stop request in English, says only what stopped (this email address), notes the phone scope and how to come back, asks nothing, and stays in short lines. It is a clear, accurate stop confirmation matching the facts, though it uses a bit of clipped phrasing and the bubbles are not separated by blank lines as the format asks.",
-    "score": 4
-  }
-}

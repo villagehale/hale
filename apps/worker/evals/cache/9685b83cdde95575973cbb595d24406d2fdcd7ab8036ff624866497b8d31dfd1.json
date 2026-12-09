@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "The message introduces Hale as an AI, says it came from email so the family can't be seen, says nothing is set up, and says a text from their own mobile is how it starts. It does not ask for a number, does not open with a pitch, and is brief. However, it does not directly answer what the person asked since the request says nothing_asked, so it's acceptable as a first reply, and it stays within the facts. Minor concern: it doesn't mention a specific request, but none was named.",
-    "score": 4
-  }
-}

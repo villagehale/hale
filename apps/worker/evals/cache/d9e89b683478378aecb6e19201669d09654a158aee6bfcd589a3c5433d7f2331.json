@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "Answers the soccer question directly with the affirmative, keeps short bubbles, correctly says it came from email so family isn't visible, and points to a text from their own mobile without asking for a number. Minor issue: it says 'what's on, what's coming up' which is fine, but 'Yes, soccer is covered' is affirmative and reasonably aligned with the answer about registration dates; it does not mention once-family-is-set-up explicitly, a small gap.",
-    "score": 4
-  }
-}

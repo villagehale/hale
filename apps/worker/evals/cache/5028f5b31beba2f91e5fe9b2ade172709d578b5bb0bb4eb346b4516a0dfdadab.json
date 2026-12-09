@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "Message says it can't send a code from the email, which leads with inability rather than what is true, and it does not give the requested-code context, but it avoids asking for a number, avoids claiming Hale will message the number, and mentions email origin and a text from their own mobile. It is terse, one bubble, and a bit awkward in wording, but acceptable.",
-    "score": 3
-  }
-}

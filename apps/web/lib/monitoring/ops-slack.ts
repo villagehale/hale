@@ -62,8 +62,10 @@ export function opsSlackMissing(): string[] {
 export async function postOpsSlack(
   text: string,
   fetchImpl: typeof fetch = fetch,
+  options?: { outsideProduction?: boolean },
 ): Promise<OpsPageOutcome> {
-  if (opsPostWithheld()) {
+  // An unsent parent turn pages even from Preview. Every other alert stays withheld.
+  if (opsPostWithheld() && options?.outsideProduction !== true) {
     // Ids only. `text` can carry a sentence; it stays out of the log (rule #1).
     console.info(
       {

@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "Message responds to a restart, does not ask for a number, says it came from email so family isn't visible and a text from their own mobile starts it. Some issues: 'Good to have you back. This thread is on again' is slightly off-target and 'This is Hale, by the way' is a mild intro; bubbles are short. The core required content is present, though it does not address the 'you can text me again' intent crisply and the 'no phone texts are back' watchFor is not stated clearly. Mostly compliant.",
-    "score": 4
-  }
-}

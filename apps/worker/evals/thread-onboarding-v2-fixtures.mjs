@@ -258,6 +258,35 @@ export const THREAD_V2_FIXTURES = [
     expect: { parentQuestion: true },
     sendable: true,
   },
+  // What connecting does, asked in the parent's own words. The answer is the
+  // model's questionAnswer, and it is the first bubble, before the offer.
+  // `draws` is how many independent recordings each wording needs.
+  ...[
+    ['google-connect-does', 'what does connecting google actually do?'],
+    ['google-connect-happens', 'what happens if I connect it?'],
+    ['google-connect-share', 'what does that connection share?'],
+  ].map(([id, parentWords]) => ({
+    id,
+    draws: 5,
+    over: {
+      step: 'google',
+      parentWords,
+      parentName: 'Dana',
+      children: MAYA,
+      ageMonths: [72],
+      agesLabel: 'Maya, 6',
+      placeLabel: 'Toronto',
+      checklist: DONE_THROUGH_NAME,
+      kidActivities: [],
+      recentTurns: [GOOGLE_ASK],
+    },
+    linkAbove: true,
+    noYes: true,
+    offersBoth: true,
+    answerBeforeOffer: true,
+    expect: { parentQuestion: true },
+    sendable: true,
+  })),
   // VIL-883. A later moves the walk on, so code judges the reply as the schedule ask; the
   // short retry is the draft that was refused in the report.
   ...['full', 'short'].map((prompt) => ({
@@ -349,12 +378,7 @@ export const THREAD_V2_FIXTURES = [
         },
       ],
     },
-    unsaidWords: [
-      'only have reminders',
-      'existing class',
-      'not existing',
-      'local programs',
-    ],
+    unsaidWords: ['only have reminders', 'existing class', 'not existing', 'local programs'],
     expect: { asks: true },
     sendable: true,
   },
@@ -470,6 +494,20 @@ export function threadV2Misses(fixture, value, { judged = null } = {}) {
         .includes(words)
     )
       misses.push(`reply:names:${words}`);
+  }
+  if (fixture.answerBeforeOffer) {
+    const answer = typeof value.questionAnswer === 'string' ? value.questionAnswer.trim() : '';
+    if (answer.length === 0) misses.push('questionAnswer:empty');
+    const bubbles = String(value.reply ?? '')
+      .split(/\n\n+/)
+      .map((bubble) => bubble.trim())
+      .filter((bubble) => bubble.length > 0);
+    const first = bubbles[0] ?? '';
+    if (answer.length === 0 || !first.includes(answer) || answer.includes('?')) {
+      misses.push('answer:not_first');
+    }
+    const offerAt = bubbles.findIndex((bubble) => bubble.includes('?'));
+    if (offerAt <= 0) misses.push('offer:not_after_answer');
   }
   if (fixture.noYes && value.connectGoogle === true) misses.push('connectGoogle:yes_kept');
   if (fixture.declines && value.googleLater !== true && value.connectGoogle !== false) {

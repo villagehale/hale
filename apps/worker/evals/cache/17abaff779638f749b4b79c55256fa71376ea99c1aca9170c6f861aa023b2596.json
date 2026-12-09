@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "Message leads with a non-answer ('Your calendar is the kind of thing I'm here for' is a pitch, not an answer) and does not acknowledge the number they gave or explain that typing a number here does not start anything. It correctly notes the email origin and says a text from their own mobile starts it, but it fails to address the number they supplied, which the request requires when they gave one, and it does not say Hale cannot see their calendar yet without that. Bubbles are short and the language is right.",
-    "score": 3
-  }
-}

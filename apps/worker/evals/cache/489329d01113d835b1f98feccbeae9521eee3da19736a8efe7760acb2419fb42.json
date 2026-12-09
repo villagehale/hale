@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "Message greets, identifies Hale as AI, says the email means family not visible and nothing is set up, and that a text from their own mobile starts it; no number requested, no pitch, short bubbles. Minor issue: 'Nothing is set up' is a fact not a pitch, fine. Mostly matches the spec, though it does not mention a number is not messaged, and the request's facts were to be carried. Score 4.",
-    "score": 4
-  }
-}

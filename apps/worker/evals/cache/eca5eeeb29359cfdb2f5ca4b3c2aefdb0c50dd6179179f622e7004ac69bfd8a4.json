@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "Message correctly says it came from email, nothing is set up, and a text from their own mobile starts it. It does not ask for a number, stays short, and does not pitch. However, it opens with a greeting plus the 'Hale' introduction rather than answering what was said, and it omits the 'what Hale does' line the facts call for, so it is a bit thin, though it stays within the rules.",
-    "score": 4
-  }
-}

@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "Message stays in short bubbles, answers the stop request directly, states only the facts (this address only, stop from phone, come back by replying), asks nothing, and uses no link or invented detail. Minor issue: it says Hale won't write again, which matches the facts; the phrasing 'Done' is fine. Slight possible gap: does not restate the email-origin context, but the request did not require it for a stop.",
-    "score": 5
-  }
-}

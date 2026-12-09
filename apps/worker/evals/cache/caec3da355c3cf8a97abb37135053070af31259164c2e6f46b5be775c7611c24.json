@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "Message is in English and short, but it opens by implying the thread is back and says phone texts aren't back, which contradicts the watchFor note that says the thread is back and the request's restarted state. It does not ask for a number and correctly says the email origin means nothing is set up and a text from their own mobile starts it. Sounds friendly and stays in short bubbles, but the first bubble's framing and the 'phone texts aren't back' claim are not what the facts support, so it is a mid score.",
-    "score": 3
-  }
-}

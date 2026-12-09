@@ -1,6 +1,0 @@
-{
-  "parsed": {
-    "reason": "Answers the question first, in English, short bubbles, does not ask for a number or say Hale will message it, notes the email origin and that a text from their own mobile starts things. It says the number is the pool's and that it can't see if it's open today, which is a true limit matching the request's facts, and it does not invent hours. Minor shortfall: it doesn't point to the pool's own line for hours, and the phrase 'I can't see' is slightly weaker than stating the number is the pool's and its hours come from the pool.",
-    "score": 4
-  }
-}
