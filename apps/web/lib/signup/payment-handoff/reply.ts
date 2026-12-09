@@ -2,7 +2,7 @@ import type { Database } from '@hale/db';
 import { outcomeBubbles } from '../outcome-reply';
 import { paymentHandoffEnabled, paymentRerunMode } from './flag';
 import { applyPaymentDetection } from './handoff';
-import type { PaymentNoticeFacts } from './notice';
+import { paidCalendarFacts, type PaymentNoticeFacts } from './notice';
 import type { PaymentPageFacts } from './page-read';
 import { recordPaidBooking } from './paid';
 import type { PaymentReading } from './read';
@@ -161,7 +161,12 @@ export async function answerPaymentHandoff(
     if (moved?.to === 'paid') {
       const booked = await recordPaidBooking(database, moved.attempt, input.now);
       const calendarUrl = 'calendarUrl' in booked ? booked.calendarUrl : null;
-      return sendMoment(database, moved.attempt, 'paid', input.now, ports, { calendarUrl });
+      const google = 'google' in booked ? booked.google : null;
+      const calendar = paidCalendarFacts(google, calendarUrl);
+      return sendMoment(database, moved.attempt, 'paid', input.now, ports, {
+        calendarUrl: calendar.link,
+        calendar: calendar.calendar,
+      });
     }
   }
   return sendMoment(database, attempt, 'not_paid_yet', input.now, ports);
@@ -185,9 +190,14 @@ async function sendMoment(
   moment: PaymentNoticeFacts['moment'],
   now: Date,
   ports: PaymentReplyPorts,
-  extra: { rerun?: boolean; calendarUrl?: string | null } = {},
+  extra: {
+    rerun?: boolean;
+    calendarUrl?: string | null;
+    calendar?: PaymentNoticeFacts['calendar'];
+  } = {},
 ): Promise<PaymentReplyTurn> {
   const facts = noticeFacts(attempt, moment, now, extra);
+  if (extra.calendar) facts.calendar = extra.calendar;
   if (extra.calendarUrl) facts.link = extra.calendarUrl;
   const draft = await ports.write(facts);
   if (draft.status !== 'written') {

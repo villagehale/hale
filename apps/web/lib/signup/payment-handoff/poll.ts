@@ -4,7 +4,13 @@ import { paymentRerunMode, rerunAllowed } from './flag';
 import { applyPaymentDetection } from './handoff';
 import type { PaymentMailFetch } from './mail';
 import { nextMailDue } from './machine';
-import type { PaymentNoticeFacts, PaymentNoticeMoment } from './notice';
+import {
+  paidCalendarFacts,
+  paymentMomentSends,
+  type PaymentCalendarFact,
+  type PaymentNoticeFacts,
+  type PaymentNoticeMoment,
+} from './notice';
 import type { PaymentPageFacts } from './page-read';
 import { recordPaidBooking } from './paid';
 import type { PaymentReadInput, PaymentReading } from './read';
@@ -202,7 +208,12 @@ async function onReading(
   if (moved.to === 'paid') {
     const booked = await recordPaidBooking(database, moved.attempt, now);
     const calendarUrl = 'calendarUrl' in booked ? booked.calendarUrl : null;
-    await tell(database, moved.attempt, 'paid', now, ports, { calendarUrl });
+    const google = 'google' in booked ? booked.google : null;
+    const calendar = paidCalendarFacts(google, calendarUrl);
+    await tell(database, moved.attempt, 'paid', now, ports, {
+      calendarUrl: calendar.link,
+      calendar: calendar.calendar,
+    });
     return;
   }
   if (moved.to === 'failed') await tell(database, moved.attempt, 'declined', now, ports);
@@ -253,7 +264,7 @@ export async function rerunOne(
   if (!rerunAllowed(mode, engaged)) {
     const result = mode === 'never' ? 'skipped_mode' : 'skipped_idle';
     const fresh = await recordRerun(database, { id: attempt.id, now, result });
-    if (fresh) {
+    if (fresh && paymentMomentSends('expired_idle')) {
       await tell(database, attempt, 'expired_idle', now, ports, { rerun: false });
     }
     return result;
@@ -276,10 +287,9 @@ export async function rerunOne(
     now,
   });
   const recorded = await recordRerun(database, { id: attempt.id, now, result });
-  if (recorded && (result === 'queued' || result === 'no_offer')) {
-    await tell(database, attempt, result === 'queued' ? 'expired_retry' : 'expired_idle', now, ports, {
-      rerun: result === 'queued',
-    });
+  const lapse = result === 'queued' ? 'expired_retry' : 'expired_idle';
+  if (recorded && (result === 'queued' || result === 'no_offer') && paymentMomentSends(lapse)) {
+    await tell(database, attempt, lapse, now, ports, { rerun: result === 'queued' });
   }
   return result;
 }
@@ -290,7 +300,7 @@ async function tell(
   moment: PaymentNoticeMoment,
   now: Date,
   ports: Pick<PaymentPollPorts, 'write' | 'deliver' | 'page'>,
-  extra: { rerun?: boolean; calendarUrl?: string | null } = {},
+  extra: { rerun?: boolean; calendarUrl?: string | null; calendar?: PaymentCalendarFact | null } = {},
 ): Promise<void> {
   const facts = noticeFacts(attempt, moment, now, extra);
   if (attempt.childId) {
@@ -299,6 +309,7 @@ async function tell(
       childId: attempt.childId,
     });
   }
+  if (extra.calendar) facts.calendar = extra.calendar;
   if (extra.calendarUrl) facts.link = extra.calendarUrl;
   const draft = await ports.write(facts);
   if (draft.status === 'absent') return;
@@ -340,11 +351,18 @@ export function noticeFacts(
     program: attempt.programLabel,
     childFirstName: null,
     providerHost: attempt.providerHost,
+    city: null,
+    dayTime: null,
     priceCents: attempt.quotedCents,
     currency: attempt.currency,
     confirmationNumber: attempt.confirmationNumber,
     amountCents: attempt.amountCents,
+    firstClass: null,
     holdMinutes,
+    minsLeft: holdMinutes > 0 ? holdMinutes : null,
+    calendar: null,
+    charged: moment === 'full' || moment === 'declined' ? false : null,
+    waitlist: null,
     rerun: extra.rerun === true,
     language: null,
   };
