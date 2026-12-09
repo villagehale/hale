@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reply": "Got it, no rush on that. Maya's still little, so there's plenty of time.\n\nWhat should I call you?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "activitiesNone": true,
+    "activities": []
+  },
+  "latencyMs": 1418,
+  "usage": {
+    "input_tokens": 628,
+    "output_tokens": 241,
+    "cache_read_input_tokens": 9566,
+    "cache_creation_input_tokens": 0
+  }
+}

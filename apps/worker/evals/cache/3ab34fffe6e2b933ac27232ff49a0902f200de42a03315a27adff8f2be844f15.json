@@ -1,0 +1,20 @@
+{
+  "value": {
+    "reply": "Yes, it does. Google shares your whole inbox, work email included.\n\nI only keep and use what's about Maya, never send mail, and you can disconnect any time.\n\nWant me to watch Gmail and the calendar for Maya's stuff? Google will show an unverified app screen, so tap Advanced, then continue.",
+    "asks": true,
+    "parentQuestion": true,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "joinPointer": null,
+    "claimsSaved": false
+  },
+  "latencyMs": 1304,
+  "usage": {
+    "input_tokens": 840,
+    "output_tokens": 268,
+    "cache_read_input_tokens": 9540,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message says the calendar isn't visible from this email and that a text from their own phone starts it, which fits the could_not_answer state and email path. It does not ask for a number, and it does not say anything was set up or noted. However, it does not acknowledge the number they gave or explain that a typed number is not messaged, and it leads with the limitation, which is a weakness. Still a usable but thin reply.",
+    "score": 3
+  }
+}

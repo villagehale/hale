@@ -1,0 +1,25 @@
+{
+  "value": {
+    "reply": "Maya fait de la natation le samedi, c'est super.\n\nEt à part ça, quelqu'un d'autre dans la famille a-t-il une activité de son côté?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "activities": [
+      {
+        "child": "Maya",
+        "activity": "natation",
+        "when": "samedi"
+      }
+    ],
+    "language": "fr"
+  },
+  "latencyMs": 1543,
+  "usage": {
+    "input_tokens": 616,
+    "output_tokens": 283,
+    "cache_read_input_tokens": 9540,
+    "cache_creation_input_tokens": 0
+  }
+}

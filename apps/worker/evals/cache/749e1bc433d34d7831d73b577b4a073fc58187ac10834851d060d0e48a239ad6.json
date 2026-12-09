@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "游泳课报名，这是你想办的事。\n\n这条消息是从邮件来的，所以我这边还看不到你的家庭。\n\n用你自己的手机给我发一条短信，就从那里开始。"
+  },
+  "latencyMs": 2114,
+  "usage": {
+    "input_tokens": 516,
+    "output_tokens": 89,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 3572
+  }
+}

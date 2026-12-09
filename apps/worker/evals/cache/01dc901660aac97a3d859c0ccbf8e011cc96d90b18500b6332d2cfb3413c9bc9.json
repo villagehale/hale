@@ -1,0 +1,21 @@
+{
+  "value": {
+    "reply": "Great. Here's the link above, tap it and it'll connect Gmail and your calendar together.\n\nWant reminders for Maya's swim lessons on Saturdays? I can't put them on your calendar from here, but I can keep the day in view.",
+    "asks": false,
+    "parentQuestion": false,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "connectGoogle": true
+  },
+  "latencyMs": 1486,
+  "usage": {
+    "input_tokens": 861,
+    "output_tokens": 269,
+    "cache_read_input_tokens": 9566,
+    "cache_creation_input_tokens": 0
+  }
+}

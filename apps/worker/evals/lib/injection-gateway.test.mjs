@@ -26,14 +26,13 @@ function requestUrl(input) {
 }
 
 describe('evalGatewayOptions', () => {
-  it('stays off unless EVAL_LLM_PROVIDER=gateway, and then uses the gateway key', () => {
-    expect(evalGatewayOptions({})).toEqual({});
-    expect(evalGatewayOptions({ EVAL_LLM_PROVIDER: 'bedrock', AI_GATEWAY_API_KEY: 'gw' })).toEqual(
-      {},
-    );
-    expect(
-      evalGatewayOptions({ EVAL_LLM_PROVIDER: ' Gateway ', AI_GATEWAY_API_KEY: 'gw' }),
-    ).toEqual({
+  it('uses the gateway for every live re-record, and throws without a key', () => {
+    expect(() => evalGatewayOptions({})).toThrow(/AI_GATEWAY_API_KEY/);
+    expect(evalGatewayOptions({ AI_GATEWAY_API_KEY: 'gw' })).toEqual({
+      apiKey: 'gw',
+      baseURL: GATEWAY_MESSAGES_BASE_URL,
+    });
+    expect(evalGatewayOptions({ EVAL_LLM_PROVIDER: 'bedrock', AI_GATEWAY_API_KEY: 'gw' })).toEqual({
       apiKey: 'gw',
       baseURL: GATEWAY_MESSAGES_BASE_URL,
     });

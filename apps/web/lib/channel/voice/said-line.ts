@@ -3,6 +3,7 @@ import type { AgentClient } from '@hale/agent';
 import { pickLane } from '@hale/agent';
 import { z } from 'zod';
 import { CHANNEL_SIGNIN_TTL_MS } from '~/lib/auth/channel-signin';
+import { prefixSentencesToBubbles } from '~/lib/channel/blank-line-bubbles';
 import { connectorNoun } from '~/lib/channel/connect/copy';
 import { GOOGLE_UNVERIFIED_APP_FACT } from '~/lib/channel/connect/text-connect';
 import {
@@ -20,6 +21,7 @@ import { forceToolJson } from '~/lib/pipeline/structured';
 import {
   type CrisisKind,
   type CrisisViolation,
+  CRISIS_BUBBLE_MAX,
   crisisReplyViolation,
   replyLocale,
 } from './crisis-check';
@@ -316,6 +318,8 @@ export const CRISIS_VIOLATION_FACT: Readonly<Record<CrisisViolation | 'write_fai
   other_number: 'the last draft carried a number that is not in facts, so it was not sent',
   link: 'the last draft carried a link or web address, so it was not sent',
   wrong_script: 'the last draft was not written in the reply language, so it was not sent',
+  too_long:
+    'a bubble ran past about 80 characters, so it was not sent. Write it again in short bubbles, a blank line between them. The sentence that says to call 911 stays first and whole.',
 };
 
 /** The person in danger, from the reader's closed `who`. "Someone" read as a stranger (zh, 11-03). */
@@ -525,12 +529,14 @@ export async function deliverCrisisReply(input: {
     kind,
     await writer.write(crisisLineInput(kind, region, language, situation, who)),
     language,
+    false,
   );
   if ('body' in first) return { status: 'sent', body: first.body, attempts: 1 };
   const second = checkCrisisDraft(
     kind,
     await writer.write(crisisLineInput(kind, region, language, situation, who, first.reason)),
     language,
+    true,
   );
   if ('body' in second) return { status: 'sent', body: second.body, attempts: 2 };
   const page = await logCrisisUnanswered(pager, {
@@ -552,10 +558,27 @@ function checkCrisisDraft(
   kind: CrisisKind,
   draft: string | null,
   language: ReplyLanguage | null,
+  settle: boolean,
 ): { body: string } | { reason: CrisisViolation | 'write_failed' } {
   if (draft === null) return { reason: 'write_failed' };
   const reason = crisisReplyViolation(kind, draft, language);
-  return reason === null ? { body: draft } : { reason };
+  if (reason === null) return { body: draft };
+  // One re-ask already named the length. What is still long is split at the
+  // model's own sentences, the 911 sentence first, and sent. A token with no
+  // space stays whole and is logged. A safety miss is still not sent.
+  if (reason === 'too_long' && settle) {
+    const text =
+      prefixSentencesToBubbles(draft, CRISIS_BUBBLE_MAX, 4) ?? draft;
+    const again = crisisReplyViolation(kind, text, language);
+    if (again === null || again === 'too_long') {
+      if (again === 'too_long') {
+        console.info({ event: 'crisis_bubble_over' }, 'crisis reply settled past 80');
+      }
+      return { body: text };
+    }
+    return { reason: again };
+  }
+  return { reason };
 }
 
 /**

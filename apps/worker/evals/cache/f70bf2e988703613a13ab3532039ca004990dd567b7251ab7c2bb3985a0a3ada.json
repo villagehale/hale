@@ -1,0 +1,21 @@
+{
+  "value": {
+    "reply": "Sorry, that link didn't work for you. I'll send a fresh one.\n\nGoogle will show an unverified app screen. Tap Advanced, then continue.\n\nWant me to watch your Gmail and calendar for the kids' stuff?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "handOff": "fresh_link"
+  },
+  "latencyMs": 1399,
+  "usage": {
+    "input_tokens": 707,
+    "output_tokens": 269,
+    "cache_read_input_tokens": 9540,
+    "cache_creation_input_tokens": 0
+  }
+}

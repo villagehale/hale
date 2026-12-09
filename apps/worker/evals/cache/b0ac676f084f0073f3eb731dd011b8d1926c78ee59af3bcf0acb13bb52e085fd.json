@@ -1,0 +1,18 @@
+{
+  "value": {
+    "reply": "Sorry about that, the link didn't take. Hale is sent to you on a fresh link when it's ready.\n\nRight now, which of these would you like reminders for: Maya's Saturday swim at the rec centre, or Tuesday story time?",
+    "asks": true,
+    "parentQuestion": true,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "handOff": "fresh_link"
+  },
+  "latencyMs": 1456,
+  "usage": {
+    "input_tokens": 707,
+    "output_tokens": 262,
+    "cache_read_input_tokens": 9566,
+    "cache_creation_input_tokens": 0
+  }
+}

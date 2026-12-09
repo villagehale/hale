@@ -54,13 +54,15 @@ export function fitSentencesToBubbles(text: string, max: number, cap: number): s
 }
 
 /**
- * A sentence past `max`, broken once at a pause the model already wrote (a comma,
- * a colon, "and", "so") so both parts stay at most `max`. Empty when it has no
- * such pause: that sentence is left out, and later ones are kept. No words added.
+ * A sentence past `max`, broken at pauses the model already wrote (a comma, a
+ * colon, "and", "so") so every piece stays at most `max`. The sentence itself
+ * when no such split exists: the caller then breaks at spaces and keeps every
+ * word. A pause split that cannot land under `max` is not used, because
+ * dropping the leftover piece is how a turn lost its words.
  */
 function clausesUnder(sentence: string, max: number, depth = 0): string[] {
   if (sentence.length <= max) return [sentence];
-  if (depth > 2) return [];
+  if (depth > 8) return [sentence];
   const marks = [', ', '; ', ': ', ' so ', ' and '];
   let best: { left: string; right: string; gap: number } | null = null;
   for (const mark of marks) {
@@ -78,40 +80,93 @@ function clausesUnder(sentence: string, max: number, depth = 0): string[] {
       from = at + mark.length;
     }
   }
-  if (!best) return [];
-  return [
+  if (!best) return [sentence];
+  const parts = [
     ...clausesUnder(best.left, max, depth + 1),
     ...clausesUnder(best.right, max, depth + 1),
   ];
+  if (parts.some((part) => part.length > max)) return [sentence];
+  return parts;
 }
 
 /**
- * The model's own sentences, packed into at most `cap` bubbles of at most `max`.
- * Used after one shorter rewrite still does not fit, so the turn is sent. A
- * sentence past `max` is split at a pause the model wrote, or left out. Later
- * sentences are kept. No words are added, and no bubble runs past `max`. Null
- * when nothing fits.
+ * A sentence past `max`. A pause the model wrote, when every piece stays at
+ * most `max`. Otherwise the last space before `max`, still the model's words.
+ * A token with no space stays whole: dropping it, or the sentences after it,
+ * is how a turn went silent.
+ */
+function piecesUnder(
+  sentence: string,
+  max: number,
+): { parts: string[]; split: boolean; over: boolean } {
+  if (sentence.length <= max) return { parts: [sentence], split: false, over: false };
+  const paused = clausesUnder(sentence, max);
+  if (paused.length > 0 && paused.every((part) => part.length <= max)) {
+    return { parts: paused, split: true, over: false };
+  }
+  const parts: string[] = [];
+  let rest = sentence.trim();
+  let over = false;
+  while (rest.length > max) {
+    const cut = rest.lastIndexOf(' ', max);
+    if (cut <= 0) {
+      parts.push(rest);
+      over = true;
+      rest = '';
+      break;
+    }
+    const piece = rest.slice(0, cut).trim();
+    if (piece.length > 0) parts.push(piece);
+    rest = rest.slice(cut + 1).trim();
+  }
+  if (rest.length > 0) parts.push(rest);
+  return { parts, split: true, over };
+}
+
+/**
+ * The model's own sentences, packed into bubbles of at most `max`, after one
+ * shorter rewrite still does not fit. `cap` is the count the rewrite was asked
+ * for. Extra bubbles are kept, and a token with no space is kept whole. Nothing
+ * is dropped. Null only when the text is empty. A split, an over-long token, or
+ * a count past `cap` is logged, with no parent words.
  */
 export function prefixSentencesToBubbles(text: string, max: number, cap: number): string | null {
-  const sentences = sentencePieces(text.replace(/\n+/gu, ' ')).flatMap((sentence) =>
-    clausesUnder(sentence, max),
-  );
-  if (sentences.length === 0 || cap < 1 || max < 1) return null;
+  const sentences = sentencePieces(text.replace(/\n+/gu, ' '));
+  if (sentences.length === 0 || max < 1) return null;
+  const pieces: string[] = [];
+  let split = false;
+  let over = false;
+  for (const sentence of sentences) {
+    const piece = piecesUnder(sentence, max);
+    pieces.push(...piece.parts);
+    split = split || piece.split;
+    over = over || piece.over;
+  }
   const bubbles: string[] = [];
   let current = '';
-  for (const sentence of sentences) {
-    if (sentence.length > max) continue;
-    const next = current ? `${current} ${sentence}` : sentence;
+  for (const piece of pieces) {
+    if (piece.length > max) {
+      if (current) bubbles.push(current);
+      bubbles.push(piece);
+      current = '';
+      continue;
+    }
+    const next = current ? `${current} ${piece}` : piece;
     if (!current || next.length <= max) {
       current = next;
       continue;
     }
-    if (bubbles.length + 1 >= cap) break;
     bubbles.push(current);
-    current = sentence;
+    current = piece;
   }
-  if (current && bubbles.length < cap && current.length <= max) bubbles.push(current);
-  if (bubbles.length === 0 || bubbles.some((bubble) => bubble.length > max)) return null;
+  if (current) bubbles.push(current);
+  if (bubbles.length === 0) return null;
+  if (split || over || bubbles.length > cap) {
+    console.info(
+      { event: 'bubbles_kept', bubbles: bubbles.length, cap, split, over },
+      'bubble settle kept the draft',
+    );
+  }
   return bubbles.join('\n\n');
 }
 
@@ -122,9 +177,22 @@ export function prefixSentencesToBubbles(text: string, max: number, cap: number)
  */
 export function pausesOf(sentence: string, max: number): string[] {
   if (sentence.length <= max) return [sentence];
-  const parts = clausesUnder(sentence, max);
-  if (parts.length > 0 && parts.every((part) => part.length <= max)) return parts;
-  return [sentence];
+  const paused = clausesUnder(sentence, max);
+  if (paused.length > 0 && paused.every((part) => part.length <= max)) return paused;
+  const pieces = piecesUnder(sentence, max);
+  if (pieces.split || pieces.over) {
+    console.info(
+      {
+        event: 'bubbles_kept',
+        bubbles: pieces.parts.length,
+        cap: 1,
+        split: pieces.split,
+        over: pieces.over,
+      },
+      'bubble settle kept the draft',
+    );
+  }
+  return pieces.parts;
 }
 
 /**

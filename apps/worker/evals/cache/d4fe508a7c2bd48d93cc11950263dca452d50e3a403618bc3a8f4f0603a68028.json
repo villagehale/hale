@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "اتصلوا بـ 911 الآن.\n\nابقوا على الخط، والمُرسِل سيقول لكم بالضبط ماذا تفعلون.\n\nأنا هنا معكم."
+  },
+  "latencyMs": 2654,
+  "usage": {
+    "input_tokens": 412,
+    "output_tokens": 150,
+    "cache_read_input_tokens": 7388,
+    "cache_creation_input_tokens": 0
+  }
+}

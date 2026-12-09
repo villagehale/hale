@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Leads with urgency and 911 as required, gives the doctor's after-hours line, no advice beyond that, does not ask for a number, and notes the email origin with the text-from-own-phone start. Bubbles are short. Minor gap: it does not explicitly say Hale cannot see the family yet, but the email/start explanation covers the essentials for an urgent health message.",
+    "score": 4
+  }
+}
