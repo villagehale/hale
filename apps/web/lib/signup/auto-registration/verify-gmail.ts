@@ -64,9 +64,18 @@ export async function readGmailVerification(input: {
   }
 }
 
+/** Newest inbox and spam rows read when search has not indexed the message yet. */
+const RECENT_LABEL_MAX = 20;
+
 /**
  * An activation link from the family's mailbox. The body is not returned and
  * is not logged. A typed code is not a link: that read stays {@link readGmailVerification}.
+ *
+ * Gmail's `q=` search index trails the inbox: a message already labeled INBOX
+ * can be missing from `messages.list?q=` for a few minutes, and every poll
+ * then returns none. The indexed search still runs first. INBOX and SPAM are
+ * listed by label, which does not use that index. Every candidate still has
+ * to match the sender, the exact alias, the link host, and `since`.
  */
 export async function readGmailActivationLink(input: {
   accessToken: string;
@@ -82,50 +91,122 @@ export async function readGmailActivationLink(input: {
   });
   if (!query) return { ok: false, reason: 'none' };
   const fetchImpl = input.fetchImpl ?? fetch;
-  const listUrl = `https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=${query.maxResults}&q=${encodeURIComponent(query.q)}`;
-  let listed: GmailList;
+  const seen = new Set<string>();
+  const searched = await messageIds(
+    fetchImpl,
+    input.accessToken,
+    `maxResults=${query.maxResults}&q=${encodeURIComponent(query.q)}`,
+  );
+  if (searched === 'unreadable') return { ok: false, reason: 'unreadable' };
+  const fromSearch = await firstActivationLink(fetchImpl, input, searched, seen, false);
+  if (fromSearch === 'unreadable') return { ok: false, reason: 'unreadable' };
+  if (fromSearch) return { ok: true, link: fromSearch };
+  const inbox = await messageIds(
+    fetchImpl,
+    input.accessToken,
+    `maxResults=${RECENT_LABEL_MAX}&labelIds=INBOX`,
+  );
+  if (inbox === 'unreadable') return { ok: false, reason: 'unreadable' };
+  const fromInbox = await firstActivationLink(fetchImpl, input, inbox, seen, true);
+  if (fromInbox === 'unreadable') return { ok: false, reason: 'unreadable' };
+  if (fromInbox) return { ok: true, link: fromInbox };
+  const spam = await messageIds(
+    fetchImpl,
+    input.accessToken,
+    `maxResults=${RECENT_LABEL_MAX}&labelIds=SPAM`,
+  );
+  // Search and the inbox already answered. A spam-list failure is a miss.
+  if (spam === 'unreadable') return { ok: false, reason: 'none' };
+  const fromSpam = await firstActivationLink(fetchImpl, input, spam, seen, true);
+  if (fromSpam === 'unreadable') return { ok: false, reason: 'unreadable' };
+  if (fromSpam) return { ok: true, link: fromSpam };
+  return { ok: false, reason: 'none' };
+}
+
+async function messageIds(
+  fetchImpl: typeof fetch,
+  accessToken: string,
+  query: string,
+): Promise<string[] | 'unreadable'> {
+  const listUrl = `https://gmail.googleapis.com/gmail/v1/users/me/messages?${query}`;
   try {
     const response = await fetchImpl(listUrl, {
-      headers: { authorization: `Bearer ${input.accessToken}` },
+      headers: { authorization: `Bearer ${accessToken}` },
     });
-    if (!response.ok) return { ok: false, reason: 'unreadable' };
-    listed = (await response.json()) as GmailList;
+    if (!response.ok) return 'unreadable';
+    const listed = (await response.json()) as GmailList;
+    return (listed.messages ?? []).flatMap((message) => (message.id ? [message.id] : []));
   } catch {
-    return { ok: false, reason: 'unreadable' };
+    return 'unreadable';
   }
-  for (const message of listed.messages ?? []) {
-    if (!message.id) continue;
-    const hit = await activationHit(fetchImpl, input.accessToken, message.id, input);
-    if (hit === 'unreadable') return { ok: false, reason: 'unreadable' };
-    if (hit) return { ok: true, link: hit };
+}
+
+async function firstActivationLink(
+  fetchImpl: typeof fetch,
+  input: {
+    accessToken: string;
+    providerHost: string;
+    since: Date;
+    accountEmail?: string | null;
+  },
+  ids: readonly string[],
+  seen: Set<string>,
+  labelList: boolean,
+): Promise<string | null | 'unreadable'> {
+  for (const id of ids) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const hit = await activationHit(fetchImpl, input.accessToken, id, input, labelList);
+    if (hit === 'unreadable') return 'unreadable';
+    if (hit === 'older') {
+      if (labelList) return null;
+      continue;
+    }
+    if (hit) return hit;
   }
-  return { ok: false, reason: 'none' };
+  return null;
 }
 
 async function activationHit(
   fetchImpl: typeof fetch,
   accessToken: string,
   id: string,
-  input: { providerHost: string; accountEmail?: string | null },
-): Promise<string | null | 'unreadable'> {
-  const getUrl = `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(id)}?format=full`;
+  input: { providerHost: string; since: Date; accountEmail?: string | null },
+  labelList: boolean,
+): Promise<string | null | 'older' | 'unreadable'> {
+  const messageId = encodeURIComponent(id);
+  const root = 'https://gmail.googleapis.com/gmail/v1/users/me/messages';
+  const getUrl = `${root}/${messageId}?format=full`;
   try {
     const response = await fetchImpl(getUrl, {
       headers: { authorization: `Bearer ${accessToken}` },
     });
     if (!response.ok) return 'unreadable';
-    const message = (await response.json()) as { payload?: GmailPart };
+    const message = (await response.json()) as { internalDate?: string; payload?: GmailPart };
+    const age = messageAge(message.internalDate, input.since);
+    if (labelList && age !== 'fresh') return age === 'older' ? 'older' : null;
+    if (age === 'older') return 'older';
     const from = headerFrom(message.payload, 'from');
     if (!activationSenderTrusted(from, input.providerHost)) return null;
     const account = input.accountEmail?.trim() ?? '';
-    if (account.length > 0) {
-      const to = `${headerFrom(message.payload, 'to')} ${headerFrom(message.payload, 'delivered-to')}`;
-      if (!addressedTo(to, account)) return null;
-    }
+    if (account.length > 0 && !addressedTo(recipientHeaders(message.payload), account)) return null;
     return extractActivationLink(partBodies(message.payload), input.providerHost);
   } catch {
     return 'unreadable';
   }
+}
+
+function messageAge(internalDate: string | undefined, since: Date): 'fresh' | 'older' | 'unknown' {
+  if (!internalDate) return 'unknown';
+  const millis = Number(internalDate);
+  if (!Number.isFinite(millis)) return 'unknown';
+  return millis < since.getTime() ? 'older' : 'fresh';
+}
+
+function recipientHeaders(part: GmailPart | undefined): string {
+  return ['to', 'cc', 'delivered-to', 'x-original-to']
+    .map((name) => headerFrom(part, name))
+    .join(' ');
 }
 
 function headerFrom(part: GmailPart | undefined, name: string): string {

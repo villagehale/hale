@@ -61,8 +61,8 @@ export function activationMailSearch(input: {
     .map((domain) => `from:${domain}`)
     .join(' OR ');
   const unix = Math.floor(input.since.getTime() / 1000);
-  const account = input.accountEmail?.trim().toLowerCase() ?? '';
-  const to = account.length > 0 ? ` to:${account}` : '';
+  const account = input.accountEmail?.trim().toLowerCase().replaceAll('"', '') ?? '';
+  const to = account.length > 0 ? ` to:"${account}"` : '';
   return { q: `in:anywhere (${from}) after:${unix}${to}`, maxResults: 5 };
 }
 

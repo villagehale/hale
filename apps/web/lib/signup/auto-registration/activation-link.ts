@@ -19,6 +19,41 @@ export const ACTIVE_NET_LINK_HOST = 'activenetwork.com';
 /** Exact link hosts. Not a suffix and not any other active.com name. */
 const ACTIVE_NET_EXACT_LINK_HOSTS = new Set(['anprod.active.com', 'anprodca.active.com']);
 
+export function isActiveNetExactLinkHost(hostname: string): boolean {
+  return ACTIVE_NET_EXACT_LINK_HOSTS.has(normalizeHost(hostname));
+}
+
+/**
+ * True when the raw URL writes a port. The parser drops a default :443 or :80,
+ * so `url.port` is empty for those even though the port was written.
+ */
+export function explicitUrlPort(raw: string): boolean {
+  const trimmed = raw.trim();
+  const scheme = trimmed.indexOf('://');
+  if (scheme < 0) return false;
+  let authority = trimmed.slice(scheme + 3);
+  let end = authority.length;
+  for (const mark of ['/', '?', '#']) {
+    const cut = authority.indexOf(mark);
+    if (cut >= 0 && cut < end) end = cut;
+  }
+  authority = authority.slice(0, end);
+  const at = authority.lastIndexOf('@');
+  const hostport = at >= 0 ? authority.slice(at + 1) : authority;
+  if (hostport.startsWith('[')) {
+    const bracket = hostport.indexOf(']');
+    return bracket >= 0 && hostport.charAt(bracket + 1) === ':';
+  }
+  const colon = hostport.lastIndexOf(':');
+  if (colon < 0) return false;
+  const port = hostport.slice(colon + 1);
+  if (port.length === 0) return false;
+  for (const char of port) {
+    if (char < '0' || char > '9') return false;
+  }
+  return true;
+}
+
 export type ActivationLinkRead =
   | { status: 'link'; url: string }
   | { status: 'none' }
@@ -65,9 +100,10 @@ export function activationSenderTrusted(from: string, providerHost: string): boo
 }
 
 /**
- * https only, on the provider host. When that provider is ActiveNet, also on
- * activenetwork.com and its subdomains, and on the exact hosts anprod.active.com
- * and anprodca.active.com. Any other host is refused, including every other
+ * https only, no userinfo, and no explicit port (including :443). On the
+ * provider host. When that provider is ActiveNet, also on activenetwork.com
+ * and its subdomains, and on the exact hosts anprod.active.com and
+ * anprodca.active.com. Any other host is refused, including every other
  * active.com name.
  */
 export function canonicalActivationLink(raw: string, providerHost: string): string | null {
@@ -80,6 +116,7 @@ export function canonicalActivationLink(raw: string, providerHost: string): stri
     return null;
   }
   if (url.protocol !== 'https:' || url.username || url.password) return null;
+  if (url.port !== '' || explicitUrlPort(raw)) return null;
   const host = normalizeHost(url.hostname);
   const onCity = host === city;
   const onVendor =

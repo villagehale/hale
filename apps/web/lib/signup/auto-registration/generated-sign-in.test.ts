@@ -80,6 +80,69 @@ describe('decideGeneratedSignIn', () => {
     ).toBe(true);
   });
 
+  it('signs in on the ActiveNet activation host for the same town', () => {
+    const account = 'https://anc.ca.apm.activecommunities.com/fixturetown/activity/search';
+    expect(
+      decideGeneratedSignIn({
+        accountPageUrl: account,
+        signInPageUrl: 'https://anprodca.active.com/fixturetown/login',
+        storedGeneratedAccount: true,
+      }),
+    ).toEqual({
+      signIn: true,
+      hosts: ['anc.ca.apm.activecommunities.com', 'anprodca.active.com'],
+    });
+    expect(
+      decideGeneratedSignIn({
+        accountPageUrl: account,
+        signInPageUrl: 'https://anprod.active.com/fixturetown/login',
+        storedGeneratedAccount: true,
+      }).signIn,
+    ).toBe(true);
+  });
+
+  it('refuses another town, a port, or userinfo on the activation host', () => {
+    const account = 'https://anc.ca.apm.activecommunities.com/fixturetown/activity/search';
+    expect(
+      decideGeneratedSignIn({
+        accountPageUrl: account,
+        signInPageUrl: 'https://anprodca.active.com/othertown/login',
+        storedGeneratedAccount: true,
+      }),
+    ).toEqual({ signIn: false, reason: 'other_origin' });
+    for (const port of ['8443', '444', '443']) {
+      expect(
+        decideGeneratedSignIn({
+          accountPageUrl: account,
+          signInPageUrl: `https://anprodca.active.com:${port}/fixturetown/login`,
+          storedGeneratedAccount: true,
+        }).signIn,
+        port,
+      ).toBe(false);
+    }
+    expect(
+      decideGeneratedSignIn({
+        accountPageUrl: account,
+        signInPageUrl: 'https://user:pass@anprodca.active.com/fixturetown/login',
+        storedGeneratedAccount: true,
+      }).signIn,
+    ).toBe(false);
+    expect(
+      decideGeneratedSignIn({
+        accountPageUrl: 'https://www.amilia.com/en/register',
+        signInPageUrl: 'https://anprodca.active.com/fixturetown/login',
+        storedGeneratedAccount: true,
+      }).signIn,
+    ).toBe(false);
+    expect(
+      decideGeneratedSignIn({
+        accountPageUrl: 'https://www.amilia.com/en/register',
+        signInPageUrl: 'https://www.amilia.com:8443/login',
+        storedGeneratedAccount: true,
+      }).signIn,
+    ).toBe(false);
+  });
+
   it('refuses http, a userinfo URL, and a page that was not read', () => {
     expect(
       decideGeneratedSignIn({

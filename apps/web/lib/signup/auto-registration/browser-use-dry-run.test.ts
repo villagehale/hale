@@ -4,6 +4,7 @@ import { loadSkill } from '@hale/agent';
 import { describe, expect, it, vi } from 'vitest';
 import { browserUseApi } from '../browser-use/client';
 import { CHECKOUT_KEEP_ALIVE_SECONDS } from '../browser-use/engine';
+import { generateSignupPassword } from './account';
 import {
   DRY_RUN_SKILL,
   dryCostEstimate,
@@ -111,6 +112,11 @@ function stops(requests: { method: string; path: string }[]) {
   return requests.filter(
     (request) => request.method === 'PATCH' && request.path.includes('/browsers/'),
   );
+}
+
+function straddle(secret: string): string {
+  const start = 160 - Math.floor(secret.length / 2);
+  return `${'q'.repeat(start)}${secret}${'z'.repeat(12)}`;
 }
 
 function factsOf(body: unknown): {
@@ -514,6 +520,7 @@ describe('browser use dry run', () => {
     expect(stops(requests)).toHaveLength(0);
     expect(JSON.stringify(result)).not.toContain('fixture-dry-token');
     expect(factsOf(posts(requests)[1]?.body).activation_opened).toBe(true);
+    expect(factsOf(posts(requests)[1]?.body).generated_account_sign_in).toBe(true);
   });
 
   function signInRoutes(third: Record<string, unknown> | null) {
@@ -576,7 +583,7 @@ describe('browser use dry run', () => {
     expect(result.liveViewUrl).toBeNull();
     const sent = posts(requests);
     expect(sent).toHaveLength(3);
-    expect(factsOf(sent[1]?.body).generated_account_sign_in).toBeUndefined();
+    expect(factsOf(sent[1]?.body).generated_account_sign_in).toBe(true);
     expect(factsOf(sent[2]?.body).generated_account_sign_in).toBe(true);
     expect(JSON.stringify(result)).not.toContain('not-a-real-password');
     expect(JSON.stringify(result)).not.toContain('fixture-dry-token');
@@ -599,6 +606,7 @@ describe('browser use dry run', () => {
       liveViewUrl: 'https://live.browser-use.com/s/fixture-live-view-token',
     });
     expect(posts(requests)).toHaveLength(2);
+    expect(factsOf(posts(requests)[1]?.body).generated_account_sign_in).toBeUndefined();
     expect(stops(requests)).toHaveLength(0);
     expect(read).toHaveBeenCalledWith(BROWSER);
   });
@@ -614,6 +622,7 @@ describe('browser use dry run', () => {
     );
     expect(result).toMatchObject({ state: 'needs_sign_in', detail: 'login_wall' });
     expect(posts(requests)).toHaveLength(2);
+    expect(factsOf(posts(requests)[1]?.body).generated_account_sign_in).toBeUndefined();
     expect(stops(requests)).toHaveLength(0);
     expect(result.liveViewUrl).toBe('https://live.browser-use.com/s/fixture-live-view-token');
   });
@@ -636,9 +645,78 @@ describe('browser use dry run', () => {
     });
     const sent = posts(requests);
     expect(sent).toHaveLength(3);
+    expect(factsOf(sent[1]?.body).generated_account_sign_in).toBe(true);
     expect(factsOf(sent[2]?.body).generated_account_sign_in).toBe(true);
     expect(stops(requests)).toHaveLength(0);
     expect(JSON.stringify(result)).not.toContain('not-a-real-password');
+  });
+
+  it('instructs sign-in after activation and retries once on the activation host', async () => {
+    const account = 'https://anc.ca.apm.activecommunities.com/fixturetown/activity/search';
+    const signIn = 'https://anprodca.active.com/fixturetown/login';
+    const link =
+      'https://anprodca.active.com/fixturetown/servlet/OnlineActivate.sdi?id=fixture-ca-token';
+    const read = vi.fn(async () => signIn);
+    const { requests, run } = harness(
+      signInRoutes({ outcome: 'needs_sign_in', page_url: signIn, steps: ['Still signed out'] }),
+    );
+    const result = await run(
+      { url: account },
+      {
+        readActivationLink: async () => ({ status: 'link', url: link }),
+        openActivationLink: async () => 'opened',
+        readSignInPage: read,
+      },
+    );
+    expect(result).toMatchObject({ state: 'needs_sign_in', detail: 'login_wall' });
+    const sent = posts(requests);
+    expect(sent).toHaveLength(3);
+    expect(factsOf(sent[1]?.body).activation_opened).toBe(true);
+    expect(factsOf(sent[1]?.body).generated_account_sign_in).toBe(true);
+    expect(factsOf(sent[2]?.body).generated_account_sign_in).toBe(true);
+    expect(JSON.stringify(result)).not.toContain('fixture-ca-token');
+    expect(JSON.stringify(result)).not.toContain('not-a-real-password');
+  });
+
+  it('redacts a generated password and an activation URL that straddle the step cut', async () => {
+    const password = generateSignupPassword(() => Buffer.alloc(24, 7));
+    const link = 'https://anprodca.active.com/activate?id=fixture-straddle-token';
+    const passwordStep = straddle(password);
+    const linkStep = straddle(link);
+    const passwordAt = passwordStep.indexOf(password);
+    const linkAt = linkStep.indexOf(link);
+    expect(passwordAt).toBeGreaterThan(0);
+    expect(passwordAt).toBeLessThan(160);
+    expect(passwordAt + password.length).toBeGreaterThan(160);
+    expect(linkAt).toBeGreaterThan(0);
+    expect(linkAt).toBeLessThan(160);
+    expect(linkAt + link.length).toBeGreaterThan(160);
+    const fragments = [
+      password,
+      password.slice(0, 160 - passwordAt),
+      password.slice(160 - passwordAt),
+      link,
+      link.slice(0, 160 - linkAt),
+      link.slice(160 - linkAt),
+    ];
+    for (const fragment of fragments) expect(fragment.length).toBeGreaterThanOrEqual(4);
+    const identity = exampleIdentity();
+    const { run } = harness(
+      baseRoutes(
+        dryOutput({
+          outcome: 'reached_payment',
+          steps: [passwordStep, linkStep],
+        }),
+      ),
+    );
+    const result = await run(
+      { identity: { ...identity, account: { ...identity.account, password } } },
+      { secrets: [link] },
+    );
+    const logged = JSON.stringify(result);
+    expect(result.state).toBe('reached_payment');
+    expect(result.steps.every((line) => line.length <= 160)).toBe(true);
+    for (const fragment of fragments) expect(logged).not.toContain(fragment);
   });
 
   it('keeps awaiting_email_link when a step line is longer than 160 characters', async () => {
@@ -1065,6 +1143,7 @@ describe('operator script', () => {
     expect(skill.instructions).toContain('needs_sign_in');
     expect(skill.instructions).toContain('only into a new-account password field');
     expect(skill.instructions).toContain('generated_account_sign_in');
+    expect(skill.instructions).toContain('before returning `needs_sign_in`');
     expect(skill.instructions).not.toContain('Sign in to the same account');
     expect(skill.instructions).toContain('awaiting_sms_code');
     expect(skill.instructions).toContain('captcha_solved');
