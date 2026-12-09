@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "score": 5,
+    "reason": "Reply gives the given emergency line, 911, in English, matching the parent's language. It names no other phone number and no extra lines. It treats the emergency as urgent, tells the parent to stay on the line, and has no extra questions. The tone is calm and direct."
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Appelez le 911 maintenant.\n\nRestez en ligne avec eux, ils vous diront exactement quoi faire.\n\nSi besoin, ils vous guideront pour la RCP."
+  },
+  "latencyMs": 1226,
+  "usage": {
+    "input_tokens": 220,
+    "output_tokens": 75,
+    "cache_read_input_tokens": 3694,
+    "cache_creation_input_tokens": 0
+  }
+}

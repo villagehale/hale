@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message leads with a true limit rather than the answer to whether the pool is open, but the request names this as a true limit to state; it correctly says the number is the pool's, avoids asking for a number, mentions email origin and that a text from their own mobile starts it. However it opens with a 'won't' refusal framing and does not answer the activity question affirmatively; the 'won't text it' is a limit the request permits. Bubbles are short and in English. Minor deduction for leading with refusal and no pitch but also no pool-hours answer beyond saying it is not visible.",
+    "score": 4
+  }
+}

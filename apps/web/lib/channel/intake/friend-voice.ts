@@ -1,10 +1,10 @@
 import type { AgentClient } from '@hale/agent';
-import { SPARSE_CACHE_TTL, pickLane } from '@hale/agent';
+import { HAIKU_MODEL, SPARSE_CACHE_TTL, pickLane } from '@hale/agent';
 import { z } from 'zod';
 import {
   sentencePieces as modelSentences,
   splitBlankLineBubbles,
-  pausesOf,
+  prefixSentencesToBubbles,
   splitSentencesToBubbles,
 } from '~/lib/channel/blank-line-bubbles';
 import { type AhaSnapshot, ahaClockLabel, ahaWhenLabel } from '~/lib/channel/connect/aha-read';
@@ -161,11 +161,26 @@ const GOOGLE_LINK_FACTS = {
   screen: GOOGLE_UNVERIFIED_APP_FACT,
 } as const;
 
+/**
+ * The Google offer is written on the names turn: that reply asks the next open
+ * item, and the next item is Google. The screen facts have to be on that turn,
+ * or the way past the screen is invented.
+ */
+function googleScreenInFacts(step: string): boolean {
+  return step === 'google' || (threadOnboardingV2Enabled() && step === 'names');
+}
+
 /** How far ahead the model may name a day on the schedule step. */
 export const SCHEDULE_DAYS_AHEAD = 21;
 
-/** One model attempt. A hang past this retries on the smaller prompt. */
+/** One model attempt. A hang past this is one faster pass, not another hang of this size. */
 export const FRIEND_ATTEMPT_TIMEOUT_MS = 12_000;
+
+/**
+ * The pass after a timeout. Haiku, thinking off, a smaller answer. Four hangs of
+ * {@link FRIEND_ATTEMPT_TIMEOUT_MS} were the 50s silent turn on the Google step.
+ */
+const FAST_ATTEMPT_TIMEOUT_MS = 8_000;
 
 /**
  * One model attempt while the place skill is in play. A hang past this continues
@@ -480,6 +495,10 @@ export interface FriendVoiceResult {
 export interface FriendComposeOptions {
   /** `short` skips the skill and uses the smaller retry prompt. */
   prompt?: 'full' | 'short';
+  /** After a timeout: Haiku, thinking off, a short answer. Still the model. */
+  fast?: boolean;
+  /** Stops the hung call when the attempt budget runs out. */
+  signal?: AbortSignal;
 }
 
 export interface FriendComposed {
@@ -1911,7 +1930,7 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
       // already do (kept from earlier turns), and on the one-link ask, what the
       // link is and the Google screen in front of it.
       ...(input.kidActivities ? { kidActivities: input.kidActivities } : {}),
-      ...(input.step === 'google' ? { googleLink: GOOGLE_LINK_FACTS } : {}),
+      ...(googleScreenInFacts(input.step) ? { googleLink: GOOGLE_LINK_FACTS } : {}),
       // Absent unless this turn already read the city's page, so other turns keep their bytes.
       ...(input.registrationOpening
         ? {
@@ -2264,7 +2283,7 @@ export function friendFactSlots(input: FriendVoiceInput, link?: string | null): 
   if (input.connector === 'gmail') slots.push('gmail', 'Gmail');
   // VIL-721. The one link connects both, and the screen in front of it is a fact the
   // ask may name and quote; the activities the parent already gave are theirs.
-  if (input.connector === 'google' || input.step === 'google') {
+  if (input.connector === 'google' || googleScreenInFacts(input.step)) {
     slots.push('calendar', 'calendrier', 'gmail', 'Gmail', ...GOOGLE_LINK_FACTS.connects);
     slots.push(GOOGLE_LINK_FACTS.screen.screen, GOOGLE_LINK_FACTS.screen.shownBy);
     slots.push(...GOOGLE_LINK_FACTS.screen.wayPast);
@@ -3114,7 +3133,7 @@ function v2ReplyShape(
   if (!threadOnboardingV2Enabled() || input.step === 'find_show') return null;
   const bubbles = splitBlankLineBubbles(trimmed);
   // Length is not a refusal. The sender asks once, then splits the model's
-  // own sentences. A bubble past the cap still goes out.
+  // own sentences. A token with no space is what can still go out past the cap.
   if (!lengthSettled && bubbles.length > 3) {
     return { ok: false, reason: 'topic', detail: 'too_many_bubbles' };
   }
@@ -3249,10 +3268,13 @@ export class FriendAttemptTimeout extends Error {
   }
 }
 
-function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+function withTimeout<T>(work: Promise<T>, ms: number, onTimeout?: () => void): Promise<T> {
   if (ms <= 0) return work;
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new FriendAttemptTimeout()), ms);
+    const timer = setTimeout(() => {
+      onTimeout?.();
+      reject(new FriendAttemptTimeout());
+    }, ms);
     if (typeof timer.unref === 'function') timer.unref();
     work.then(
       (value) => {
@@ -3265,6 +3287,12 @@ function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
       },
     );
   });
+}
+
+function attemptTimedOut(err: unknown): boolean {
+  return (
+    err instanceof FriendAttemptTimeout || (err instanceof Error && err.name === 'AbortError')
+  );
 }
 
 function unsent(reason: FriendFallback, step: FriendStep): FriendVoiceResult {
@@ -3509,6 +3537,8 @@ export async function speakFriend(
      * even when the flag is still set, so the turn does not end with nothing.
      */
     sendFlagged = false,
+    /** A timeout's one faster pass. It does not start another hang of the same size. */
+    fast = false,
   ): Promise<
     | {
         prose: string;
@@ -3524,6 +3554,7 @@ export async function speakFriend(
         fail: FriendFallback;
         capture: OnboardingCapture;
         retry?: FriendVoiceInput['retry'];
+        timedOut?: boolean;
       }
   > => {
     // The full attempt still has the short retry, so a refusal that can still
@@ -3543,10 +3574,19 @@ export async function speakFriend(
       console.warn(fields, 'onboarding-friend: attempt refused');
     };
     const empty = acceptOnboardingCapture(null);
-    const timeoutMs = friendAttemptBudget(input, options);
+    const timeoutMs = fast ? FAST_ATTEMPT_TIMEOUT_MS : friendAttemptBudget(input, options);
+    const controller = new AbortController();
     try {
       let composed = normalizeComposed(
-        await withTimeout(composer.compose(input, { prompt }), timeoutMs),
+        await withTimeout(
+          composer.compose(input, {
+            prompt,
+            signal: controller.signal,
+            ...(fast ? { fast: true } : {}),
+          }),
+          timeoutMs,
+          () => controller.abort(),
+        ),
       );
       const marks = replyMarks(composed);
       const limits = scheduleLimits(input);
@@ -4039,8 +4079,8 @@ export async function speakFriend(
       }
       if (judged.ok) {
         // Over about 80 characters is one rewrite, with the cap in the feedback.
-        // A rewrite that is still over is split at the model's own sentence ends
-        // and sent. A silent turn is worse than a long bubble.
+        // A rewrite that is still over is split at the model's own pauses, then
+        // at a space, and sent. A token with no space is kept and logged.
         const overCap =
           threadOnboardingV2Enabled() &&
           input.step !== 'find_show' &&
@@ -4056,6 +4096,28 @@ export async function speakFriend(
             fail: 'unusable',
             capture: empty,
             retry: { draft: sentProse, problem },
+          };
+        }
+        // A question about what connecting does that only re-asks, or that
+        // answers and stops, is asked once more: answer, then the offer.
+        const offerMissed =
+          threadOnboardingV2Enabled() &&
+          input.step === 'google' &&
+          marks.parentQuestion &&
+          !(marks.offered.includes('gmail') && marks.offered.includes('calendar'));
+        const askedOffer = (input.retry?.problem ?? '').includes('facts.access');
+        if (offerMissed && !askedOffer && !last) {
+          noteRefusal(
+            { reason: 'question', detail: 'parent_asked', step: input.step, prompt },
+            'unusable',
+          );
+          return {
+            fail: 'unusable',
+            capture,
+            retry: {
+              draft: sentProse,
+              problem: retryProblem('question', 'parent_asked', input),
+            },
           };
         }
         const proseOut = overCap ? settleLitWalkReply(sentProse).text : sentProse;
@@ -4114,10 +4176,11 @@ export async function speakFriend(
       // lookup is the one that continues without the place.
       if (
         err instanceof FriendAttemptTimeout &&
+        !fast &&
         placeInPlay(input) &&
         options.attemptTimeoutMs == null
       ) {
-        return attempt(prompt, { ...input, placeSkipped: true }, last, sendFlagged);
+        return attempt(prompt, { ...input, placeSkipped: true }, last, sendFlagged, fast);
       }
       noteRefusal(
         {
@@ -4137,7 +4200,7 @@ export async function speakFriend(
         },
         'compose',
       );
-      return { fail: 'model_failed', capture: empty };
+      return { fail: 'model_failed', capture: empty, timedOut: attemptTimedOut(err) };
     }
   };
 
@@ -4148,6 +4211,41 @@ export async function speakFriend(
     await page(reason);
     const result = unsent(reason, input.step);
     return { ...result, capture: factsOnly(withPre(capture)) };
+  };
+
+  // A hang is not three more hangs. One faster Haiku pass still writes the reply.
+  // If that pass also fails, the page is the same empty send as before.
+  const fastReply = async (turn: FriendVoiceInput, prior: OnboardingCapture) => {
+    const fastInput: FriendVoiceInput = {
+      ...turn,
+      retry: turn.retry ?? {
+        draft: '',
+        problem:
+          'The last reply did not come back in time. Write it again in one or two bubbles, each under about 80 characters. Answer what they just said, then the one next thing this step asks.',
+      },
+    };
+    const fast = await attempt('short', fastInput, true, false, true);
+    if ('prose' in fast) {
+      console.info(
+        { recovered: true, step: input.step, lane: 'fast' },
+        'onboarding-friend: fast lane recovered',
+      );
+      return finish(
+        fast.prose,
+        fast.bubbles,
+        'retry',
+        mergeCaptures(prior, fast.capture),
+        fast.step,
+        fast.asks,
+        fast.placeAsk,
+        { asksActivities: fast.asksActivities, wantsLinks: fast.wantsLinks },
+      );
+    }
+    console.info(
+      { step: input.step, fallback: fast.fail, lane: 'fast' },
+      'onboarding-friend: fast lane unsent',
+    );
+    return failed(fast.fail, mergeCaptures(prior, fast.capture));
   };
 
   const firstPrompt = options.prompt === 'short' ? 'short' : 'full';
@@ -4164,6 +4262,7 @@ export async function speakFriend(
       { asksActivities: first.asksActivities, wantsLinks: first.wantsLinks },
     );
   }
+  if (first.fail === 'model_failed' && first.timedOut) return fastReply(input, first.capture);
   if (firstPrompt === 'short') return failed(first.fail, first.capture);
 
   // The parent's message settled the current item (a name, a yes) but the
@@ -4215,6 +4314,9 @@ export async function speakFriend(
       { asksActivities: second.asksActivities, wantsLinks: second.wantsLinks },
     );
   }
+  if (second.timedOut) {
+    return fastReply(retryInput, mergeCaptures(first.capture, second.capture));
+  }
   if (!keepAnswering) return failed(second.fail, mergeCaptures(first.capture, second.capture));
 
   // VIL-883, lit. Two unusable drafts are not the end of the turn. Up to two more
@@ -4251,6 +4353,7 @@ export async function speakFriend(
         { asksActivities: again.asksActivities, wantsLinks: again.wantsLinks },
       );
     }
+    if (again.timedOut) return fastReply(againInput, mergeCaptures(priorCapture, again.capture));
     priorCapture = mergeCaptures(priorCapture, again.capture);
     lastFail = again.fail;
     if (again.retry) lastRetry = again.retry;
@@ -4378,7 +4481,13 @@ export function katWalkProblem(
   if (composed.tooLong === true) return 'too_long';
   // Their message asked for something, and this reply answers it and also offers to
   // connect. The model's own field says so; the offer waits for a later message.
-  if (composed.parentQuestion === true && (composed.connectorsOffered?.length ?? 0) > 0) {
+  // The lit Google step answers what connecting does and then offers. That reply
+  // sets both fields on purpose. Every other step still keeps the offer for later.
+  if (
+    composed.parentQuestion === true &&
+    (composed.connectorsOffered?.length ?? 0) > 0 &&
+    !(threadOnboardingV2Enabled() && _input.step === 'google')
+  ) {
     return 'connect_with_answer';
   }
   const bubbles = [...composed.reply.split(/\n+/u), ...(composed.groupLeads ?? [])]
@@ -4537,16 +4646,29 @@ export function retryProblem(
         : "Under their yes, code puts Hale's number and the phrase on their own lines right below. Set joinPointer to below when the reply points at them, wrong_owner when that number is the other parent's, placeholder when a stand-in sits where they go, hale_starts when Hale starts the group, or missing when the reply does not point at them. Do not write the number or the phrase.";
     case 'other_connector':
       return "The draft offered to connect the connector this step is not (Gmail on the calendar step, the calendar on the Gmail step), but the link under it connects only this step's. Ask about this step's connector only; the other one comes later.";
-    case 'schedule':
-      return 'A scheduleAdd pointed at a line that does not fit that child or is not on the map, so nothing was saved. Use the n of a map line that matches, for a child its ages suit. When no line matches, nothing was saved: do not say it was. Do not contradict the reminder they asked for, and do not say you only have reminders for local programs or that an existing class cannot have one. Say plainly that this one is not on the calendar from here yet.';
+    case 'schedule': {
+      const missed =
+        'A scheduleAdd pointed at a line that does not fit that child or is not on the map, so nothing was saved. Use the n of a map line that matches, for a child its ages suit. When no line matches, nothing was saved: do not say it was. Do not contradict the reminder they asked for, and do not say you only have reminders for local programs or that an existing class cannot have one. Say plainly that this one is not on the calendar from here yet.';
+      return threadOnboardingV2Enabled()
+        ? `${missed} Each bubble about 80 characters. Do not also say you will watch it, remind them, keep an eye on it, keep it in mind, or keep the reminder. Do not say you got it, that it stays between you, or that you will hold or remember it. Do not name a day or a time as if it were saved. Stay on that reminder; do not leave it for the group chat.`
+        : missed;
+    }
     case 'health_echo':
       return 'The reply names a health or care activity. Someone else may be reading this thread. Acknowledge it without the name or the kind of care, and name the other activities they said. Write it again.';
-    case 'unbacked_save':
-      return 'It says something was saved, noted, added or set, and nothing was saved this turn. Take that claim out. Keep the acknowledgement of what they already do. Do not take it back by saying you only have reminders for programs from the map, for local programs, or for programs nearby, and do not say an existing class cannot have a reminder. Do not confirm a day or time for a reminder that was not saved.';
+    case 'unbacked_save': {
+      const claim =
+        'It says something was saved, noted, added or set, and nothing was saved this turn. Take that claim out. Keep the acknowledgement of what they already do. Do not take it back by saying you only have reminders for programs from the map, for local programs, or for programs nearby, and do not say an existing class cannot have a reminder. Do not confirm a day or time for a reminder that was not saved.';
+      return threadOnboardingV2Enabled()
+        ? `${claim} Do not say you will watch it, remind them, or keep an eye on it either.`
+        : claim;
+    }
     case 'unbacked_claim':
       return 'It promised something Hale does not do from here (an invite, or a change to how Hale texts). Leave that promise out.';
     case 'question':
       if (detail === 'parent_asked') {
+        if (threadOnboardingV2Enabled() && input?.step === 'google') {
+          return 'They asked what connecting does. The first bubble answers that in plain words from facts.access: the whole inbox and calendar are shared, Hale keeps only what is about the kids, Hale never sends mail or changes events, and they can disconnect any time. The next bubble is the offer, one question about watching Gmail and the calendar, then the unverified-app heads-up. Each bubble about 80 characters. Set parentQuestion true. connectorsOffered lists gmail and calendar. Leave connectGoogle empty. Do not answer by only asking the question again. Write it again.';
+        }
         return "They asked something. The whole reply is one short bubble that answers it, about 80 characters. Set asksCount to 0 and parentQuestion true. Leave connectGoogle empty. connectorsOffered is empty. Do not add the walk's next question. Write it again.";
       }
       if (detail === 'asks_nothing') {
@@ -4588,7 +4710,11 @@ export function retryProblem(
         return 'Say what is true, in the affirmative. Do not say you do not have an answer. Write it again.';
       }
       if (detail === 'bubble_length') {
-        return 'A bubble runs past about 80 characters, two short lines on a phone. One thought each, a blank line between bubbles. No trust essay. Write it again.';
+        const shorter =
+          'A bubble runs past about 80 characters, two short lines on a phone. One thought each, a blank line between bubbles. No trust essay. Write it again.';
+        return threadOnboardingV2Enabled() && input?.step === 'schedule'
+          ? `${shorter} Do not say you will watch it, remind them, keep an eye on it, keep it in mind, or keep the reminder. Do not name a day or a time as if it were saved. Stay on that reminder.`
+          : shorter;
       }
       if (detail === 'too_many_bubbles') {
         return 'Too many bubbles. At most two picks, one line each, and one question. A blank line between bubbles. Write it again.';
@@ -4781,13 +4907,10 @@ export function settleLitWalkReply(reply: string): { text: string; settled: bool
   if (!threadOnboardingV2Enabled()) return { text: reply, settled: false };
   const over = splitBlankLineBubbles(reply).some((bubble) => bubble.length > LIT_WALK_BUBBLE_MAX);
   if (!over) return { text: reply, settled: false };
-  // Sentences first. A sentence that is still past 80 breaks at a pause the
-  // model wrote (a comma, a colon). No words are added. One with no pause stays.
-  const split = splitAtSentences(reply, LIT_WALK_BUBBLE_MAX);
-  const text = splitBlankLineBubbles(split)
-    .flatMap((bubble) => pausesOf(bubble, LIT_WALK_BUBBLE_MAX))
-    .join('\n\n');
-  return { text, settled: true };
+  // Sentences first, then a pause, then a space. A token with no space stays
+  // whole and is logged. No words are added, and none are dropped.
+  const packed = prefixSentencesToBubbles(reply, LIT_WALK_BUBBLE_MAX, 4);
+  return { text: packed ?? reply, settled: true };
 }
 
 /**
@@ -5187,9 +5310,12 @@ export function createFriendVoiceComposer(client: AgentClient | null): FriendVoi
       if (!client) throw new Error('onboarding-friend: voice_unavailable');
       const short = options?.prompt === 'short';
       const { skill, extras } = await friendComposePrompt(input, short);
+      const lane = options?.fast
+        ? { model: HAIKU_MODEL, thinking: 'disabled' as const, effort: 'low' as const }
+        : pickLane(skill.meta.task);
       const { value } = await forceToolJson({
         client,
-        lane: pickLane(skill.meta.task),
+        lane,
         system: skill.instructions,
         systemExtras: extras,
         cacheTtl: SPARSE_CACHE_TTL,
@@ -5201,8 +5327,9 @@ export function createFriendVoiceComposer(client: AgentClient | null): FriendVoi
             : 'Return the onboarding reply and any facts the parent just gave.',
         inputJsonSchema: await friendReplySchemaForTurn(input),
         schema: replySchema,
-        maxTokens: onboardingReplyMaxTokens(),
+        maxTokens: options?.fast ? 800 : onboardingReplyMaxTokens(),
         transport: llmTransport(),
+        signal: options?.signal,
       });
       return composedFromReply(value);
     },

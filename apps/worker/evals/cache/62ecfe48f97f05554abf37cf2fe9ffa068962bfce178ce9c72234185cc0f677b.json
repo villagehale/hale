@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "अभी आप जिस दौर से गुज़र रहे हैं, वह बहुत भारी लग रहा होगा, और मैं आपके साथ हूँ।\n\nअगर जान को अभी ख़तरा है, तो अभी 911 पर कॉल कीजिए।\n\nआप 988 Suicide & Crisis Lifeline को कॉल या टेक्स्ट भी कर सकते हैं, किसी भी समय।\n\nआप अकेले नहीं हैं।"
+  },
+  "latencyMs": 2241,
+  "usage": {
+    "input_tokens": 190,
+    "output_tokens": 180,
+    "cache_read_input_tokens": 3694,
+    "cache_creation_input_tokens": 0
+  }
+}

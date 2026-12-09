@@ -2661,7 +2661,12 @@ async function sendCrisisBody(
   if (!body) return transcript;
   await noteCrisisReplyLeaving(database, inbound.providerId, ctx.now);
   try {
-    const sent = await sendAndRecord(database, ctx, body, deps, transcript);
+    const parts = splitBlankLineBubbles(body);
+    const bubbles = parts.length > 0 ? parts : [body];
+    let sent = { transcript, channelMessageId: null as string | null };
+    for (const piece of bubbles) {
+      sent = await sendAndRecord(database, ctx, piece, deps, sent.transcript);
+    }
     await noteCrisisReplySent(database, inbound.providerId, ctx.now);
     return sent.transcript;
   } catch (err) {
@@ -5744,6 +5749,15 @@ async function handleLadder(
               recorded.transcript,
             );
             recorded.transcript = sent.transcript;
+          } else if (offScript.crisis) {
+            const parts = splitBlankLineBubbles(offScript.body);
+            const bubbles = parts.length > 0 ? parts : [offScript.body];
+            let transcript = recorded.transcript;
+            for (const piece of bubbles) {
+              const sent = await sendAndRecord(database, ctx, piece, deps, transcript);
+              transcript = sent.transcript;
+            }
+            recorded.transcript = transcript;
           } else {
             await sendAndRecord(database, ctx, offScript.body, deps, recorded.transcript);
           }

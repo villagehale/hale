@@ -1,0 +1,22 @@
+{
+  "value": {
+    "reply": "Nice to meet you, Sam.\n\nWant me to keep an eye on Gmail and the calendar for Maya's stuff?\nGoogle will show an unverified-app screen. Tap \"Advanced\", then \"Go to Hale\" to get past it.",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "parentName": "Sam",
+    "nameConfirmed": true
+  },
+  "latencyMs": 1548,
+  "usage": {
+    "input_tokens": 733,
+    "output_tokens": 297,
+    "cache_read_input_tokens": 6241,
+    "cache_creation_input_tokens": 0
+  }
+}

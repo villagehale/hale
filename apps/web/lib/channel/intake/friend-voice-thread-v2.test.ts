@@ -9,9 +9,11 @@ import {
   type FriendVoiceInput,
   OPENING_ATTEMPT_TIMEOUT_MS,
   createFriendVoiceComposer,
+  friendFactSlots,
   friendVoiceContext,
   friendVoiceSystem,
   judgeFriendReply,
+  katWalkProblem,
   onboardingReplyToolSchema,
   openingAttemptTimeoutMs,
   parseReplyTool,
@@ -124,6 +126,14 @@ describe('dark: the model reads what it read before VIL-721', () => {
     expect(context.facts).not.toHaveProperty('googleLink');
   });
 
+  it('does not hand the names step the Google screen', () => {
+    const facts = (
+      friendVoiceContext(blank({ step: 'names' })) as { facts: Record<string, unknown> }
+    ).facts;
+    expect(facts).not.toHaveProperty('googleLink');
+    expect(friendFactSlots(blank({ step: 'names' }))).not.toContain('Advanced');
+  });
+
   it('keeps the tool schema without any VIL-721 field', () => {
     const schema = onboardingReplyToolSchema({ step: 'email' });
     for (const field of ['activities', 'activitiesNone', 'connectGoogle', 'googleLater']) {
@@ -216,6 +226,14 @@ describe('lit: the in-thread walk', () => {
       }
     ).facts;
     expect(facts.kidActivities).toEqual(kept);
+    expect(facts.googleLink).toEqual({
+      connects: ['Gmail', 'Google Calendar'],
+      oneLink: true,
+      screen: GOOGLE_UNVERIFIED_APP_FACT,
+    });
+    expect(friendFactSlots(blank({ step: 'names', kidActivities: kept }))).toEqual(
+      expect.arrayContaining(['Advanced', 'continue']),
+    );
   });
 
   it('adds the activities and the one-link answer to the tool, and requires none of them', () => {
@@ -303,6 +321,19 @@ describe('lit: the judge on the one-link ask', () => {
     expect(pause.settled).toBe(true);
     expect(pause.text.split('\n\n').every((bubble) => bubble.length <= 80)).toBe(true);
     expect(pause.text).toContain('Saturday swim');
+    const whole =
+      'This sentence has no pause at all and it keeps going until it is clearly longer than eighty characters.';
+    expect(whole.length).toBeGreaterThan(80);
+    const words = settleLitWalkReply(whole);
+    expect(words.settled).toBe(true);
+    expect(words.text.split('\n\n').every((bubble) => bubble.length <= 80)).toBe(true);
+    const nested =
+      'Si vous pensez à vous faire du mal, vous pouvez appeler ou texter le 988 à tout moment (Ligne d\'aide 9-8-8 en cas de crise suicidaire au Canada, en français ou en anglais, ou la 988 Suicide & Crisis Lifeline aux États-Unis).';
+    const kept = settleLitWalkReply(nested);
+    expect(kept.text.replace(/\s+/g, ' ').trim()).toBe(nested);
+    expect(kept.text.split('\n\n').every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(kept.text).toContain('texter le 988');
+    expect(words.text.replace(/\n\n/g, ' ')).toBe(whole);
   });
 
   it('sends an answer to their question without the connect ask', () => {
@@ -320,6 +351,16 @@ describe('lit: the judge on the one-link ask', () => {
       }),
     ).toEqual({ ok: true });
     expect(retryProblem('question', 'parent_asked')).toContain('one short bubble');
+    expect(retryProblem('question', 'parent_asked', asked)).toContain('facts.access');
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    expect(
+      katWalkProblem(asked, {
+        reply: 'Google shares the whole inbox. Want me to watch Gmail and the calendar?',
+        asks: true,
+        parentQuestion: true,
+        connectorsOffered: ['gmail', 'calendar'],
+      }),
+    ).toBeNull();
     expect(retryProblem('topic', 'parent_asked')).toContain('connect ask');
   });
 

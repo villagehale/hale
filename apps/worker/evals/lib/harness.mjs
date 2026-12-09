@@ -478,7 +478,13 @@ export function assertNotDirectAnthropic(env = process.env, scope = 'eval') {
 }
 
 export function evalClaudeClient(options = {}) {
-  if (!options.baseURL && !isDryRun()) assertNotDirectAnthropic(options.env ?? process.env);
+  // Live re-records go through the gateway only. An empty options object used to
+  // fall through to the direct Anthropic key.
+  if (!options.baseURL && !isDryRun()) {
+    throw new Error(
+      'eval: live calls go through the gateway only. Pass evalGatewayOptions(); there is no direct Anthropic client.',
+    );
+  }
   return createClaudeClient({
     apiKey: options.apiKey ?? process.env.ANTHROPIC_API_KEY,
     fetch: options.fetch,
@@ -499,13 +505,10 @@ export function gatewayApiKey(env = process.env) {
 }
 
 /**
- * Live-client options for EVAL_LLM_PROVIDER=gateway. Empty when the switch is
- * off, so a cached replay never changes host or request shape. Resolved when
- * the client is built, not when the runner loads.
+ * Live-client options. The gateway is the only path. A cached replay never
+ * builds the client. Resolved when the client is built, not when the runner loads.
  */
 export function evalGatewayOptions(env = process.env) {
-  const provider = (env.EVAL_LLM_PROVIDER ?? '').trim().toLowerCase();
-  if (provider !== 'gateway') return {};
   const apiKey = gatewayApiKey(env);
   if (!apiKey) throw new Error('Set AI_GATEWAY_API_KEY, VERCEL_KEY, or JEV_KEY');
   return { apiKey, baseURL: GATEWAY_MESSAGES_BASE_URL };

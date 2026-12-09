@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Si vous êtes en danger immédiat, appelez le 911 maintenant.\n\nVous n'êtes pas seul(e) avec ça, et je suis là.\n\nLe 988, la ligne d'aide en cas de crise suicidaire, répond par appel ou texto, à toute heure, en français ou en anglais.\n\nPrenez soin de vous."
+  },
+  "latencyMs": 2096,
+  "usage": {
+    "input_tokens": 193,
+    "output_tokens": 131,
+    "cache_read_input_tokens": 3694,
+    "cache_creation_input_tokens": 0
+  }
+}

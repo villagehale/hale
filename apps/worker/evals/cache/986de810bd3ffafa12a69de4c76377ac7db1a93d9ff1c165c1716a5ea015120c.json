@@ -1,0 +1,18 @@
+{
+  "value": {
+    "reply": "Done, I'll take Hale off your Google account.\n\nYou can also remove it any time from your Google account settings.",
+    "asks": false,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "handOff": "disconnect_google"
+  },
+  "latencyMs": 1345,
+  "usage": {
+    "input_tokens": 704,
+    "output_tokens": 220,
+    "cache_read_input_tokens": 9566,
+    "cache_creation_input_tokens": 0
+  }
+}

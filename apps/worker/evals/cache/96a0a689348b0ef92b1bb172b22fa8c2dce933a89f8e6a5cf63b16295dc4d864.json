@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "If you might be in danger right now, call 911.\n\nYou don't have to carry this alone.\n\nYou can also call or text 988, the Suicide Crisis Helpline, any time, in English or French.\n\nI'm here with you."
+  },
+  "latencyMs": 1277,
+  "usage": {
+    "input_tokens": 192,
+    "output_tokens": 84,
+    "cache_read_input_tokens": 3694,
+    "cache_creation_input_tokens": 0
+  }
+}

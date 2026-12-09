@@ -1,0 +1,18 @@
+{
+  "value": {
+    "reply": "Got it, I'll set up a reminder for Maya's ballet.\n\nWould a group chat with the other parent help? Both of you would see the same kid plans and reminders, and nothing private.",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "scheduleDone": false
+  },
+  "latencyMs": 1396,
+  "usage": {
+    "input_tokens": 702,
+    "output_tokens": 244,
+    "cache_read_input_tokens": 9540,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -226,6 +226,25 @@ describe('speakFriend sends a usable reply', () => {
     });
   }
 
+  it('a timeout is one faster model pass, not four hangs', async () => {
+    vi.stubEnv('FRIEND_VOICE_KEEP_ANSWERING_ENABLED', 'true');
+    const seen: string[] = [];
+    const spoken = await speakFriend(
+      {
+        async compose(_input, options) {
+          seen.push(options?.fast ? 'fast' : (options?.prompt ?? 'full'));
+          if (!options?.fast) throw new FriendAttemptTimeout();
+          return { reply: "What are the kids' names?" };
+        },
+      },
+      blank({ step: 'kids_names', parentWords: 'ok no thanks' }),
+      { page: async () => undefined },
+    );
+    expect(seen).toEqual(['full', 'fast']);
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body).toMatch(/names/i);
+  });
+
   it('still sends the long opener when keep-answering is on', async () => {
     vi.stubEnv('FRIEND_VOICE_KEEP_ANSWERING_ENABLED', 'true');
     vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
