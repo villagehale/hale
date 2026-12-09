@@ -10,7 +10,8 @@ import {
 
 const NOW = new Date('2026-11-25T18:00:00.000Z');
 const TAP = `${NOW.getTime()}${'ab'.repeat(16)}`;
-const AFTER = new Date('2027-01-02T05:00:00.000Z');
+/** One millisecond after 2027-01-01 00:00 America/Toronto. */
+const JUST_AFTER = new Date('2027-01-01T00:00:00.001-05:00');
 
 const PROMO = {
   HOLIDAY_PROMO_ENABLED: 'true',
@@ -67,19 +68,31 @@ describe('direct checkout price', () => {
     ).toBe('unavailable');
   });
 
-  it('uses list ids after the window, and stays dark when the promo flag is off', () => {
+  it('keeps promo ids just after 2027-01-01 00:00 America/Toronto, and stays dark when the promo flag is off', () => {
+    const env = { ...PROMO, PRICING_V2_ENABLED: 'false' };
     expect(
-      selectDirectCheckoutPrice({ tier: 'plus', currency: 'USD', now: AFTER, env: PROMO }),
+      selectDirectCheckoutPrice({ tier: 'plus', currency: 'USD', now: JUST_AFTER, env }),
     ).toMatchObject({
-      priceId: 'price_plus_list_usd',
-      sku: 'plus_annual',
+      priceId: 'price_plus_usd',
+      sku: 'promo_plus_annual',
     });
     expect(
-      selectDirectCheckoutPrice({ tier: 'family', currency: 'CAD', now: AFTER, env: PROMO }),
+      selectDirectCheckoutPrice({ tier: 'family', currency: 'CAD', now: JUST_AFTER, env }),
     ).toMatchObject({
-      priceId: 'price_max_list_cad',
-      sku: 'max_annual',
+      priceId: 'price_max_cad',
+      sku: 'promo_max_annual',
     });
+    expect(
+      selectDirectCheckoutPrice({
+        tier: 'plus',
+        currency: 'USD',
+        now: JUST_AFTER,
+        env: {
+          ...env,
+          STRIPE_PRICE_PROMO_PLUS_ANNUAL_USD: '',
+        },
+      }),
+    ).toEqual({ status: 'unavailable', reason: 'no_price' });
     expect(
       selectDirectCheckoutPrice({
         tier: 'plus',

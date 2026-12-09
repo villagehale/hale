@@ -10,7 +10,9 @@
  *
  * `PLAN_V2_ENABLED` is the env fallback `isEnabled('plan-v2')`. The
  * request-time switch is `readPlanV2`, which also reads the store, and this
- * list does not call it.
+ * list does not call it. `PRICING_V2_ENABLED` is `isEnabled('pricing-v2')`.
+ * The request-time switch is `readPricingV2`, which also fails closed while a
+ * Family price id is blank, and this list does not call it.
  *
  * `MODEL_HEDGE_ENABLED` is not in the catalog yet. Add it here when it is.
  */
@@ -39,6 +41,7 @@ export const OPS_FLAG_ENVS = [
   'PARENT_SEND_RECEIPT_ENABLED',
   'SITE_AGENT_SEARCH_ENABLED',
   'PLAN_V2_ENABLED',
+  'PRICING_V2_ENABLED',
   'FAMILY_PLUS_ENABLED',
 ] as const satisfies readonly KnownFlagEnv[];
 

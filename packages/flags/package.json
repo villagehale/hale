@@ -16,6 +16,11 @@
       "types": "./dist/plan-v2-read.d.ts",
       "browser": "./dist/plan-v2-browser.js",
       "default": "./dist/plan-v2-read.js"
+    },
+    "./pricing-v2": {
+      "types": "./dist/pricing-v2-read.d.ts",
+      "browser": "./dist/pricing-v2-browser.js",
+      "default": "./dist/pricing-v2-read.js"
     }
   },
   "scripts": {

@@ -9,7 +9,6 @@ import {
   type PlanV2EdgeState,
   type PlanV2Surface,
   classifyPlanV2Edge,
-  closePlanV2UnlessReady,
   isPlanV2Marker,
   planV2ConnectionString,
   planV2Missing,
@@ -243,11 +242,11 @@ describe('plan-v2 readiness', () => {
     expect(ready.globalConfig).toBe(false);
     expect(ready.prices.STRIPE_PRICE_V2_FAMILY_PLUS_MONTHLY_CAD).toBe(false);
     expect(planV2Missing(env)).toEqual([]);
-    const on = closePlanV2UnlessReady(
-      resolvePlanV2({ PLAN_V2_ENABLED: 'true' }, { status: 'absent' }),
-      { PLAN_V2_ENABLED: 'true', ...env },
-    );
-    expect(on).toEqual({ enabled: true, source: 'env', edge: 'absent' });
+    expect(resolvePlanV2({ PLAN_V2_ENABLED: 'true' }, { status: 'absent' })).toEqual({
+      enabled: true,
+      source: 'env',
+      edge: 'absent',
+    });
     expect(planV2Readiness({ ...env, FAMILY_PLUS_ENABLED: 'true\n' }).ready).toBe(true);
     expect(planV2Readiness({ ...env, FAMILY_PLUS_ENABLED: 'TRUE' }).ready).toBe(true);
   });
@@ -256,10 +255,11 @@ describe('plan-v2 readiness', () => {
     const env = { ...sixPrices(), FAMILY_PLUS_ENABLED: 'true' };
     expect(planV2Readiness(env).ready).toBe(false);
     expect(planV2Missing(env)).toEqual([...FAMILY_PLUS_PRICE_ENV_NAMES]);
-    const refused = closePlanV2UnlessReady({ enabled: true, source: 'env', edge: 'absent' }, env);
-    expect(refused.enabled).toBe(false);
-    expect(refused.source).toBe('refused');
-    expect(refused.missing).toEqual([...FAMILY_PLUS_PRICE_ENV_NAMES]);
+    expect(resolvePlanV2({ PLAN_V2_ENABLED: 'true', ...env }, { status: 'absent' })).toEqual({
+      enabled: true,
+      source: 'env',
+      edge: 'absent',
+    });
   });
 
   it('treats a blank price id as missing', () => {
@@ -267,45 +267,39 @@ describe('plan-v2 readiness', () => {
     expect(planV2Readiness(env).ready).toBe(false);
     expect(planV2Readiness(env).prices.STRIPE_PRICE_V2_FOUNDING_FAMILY_ANNUAL_CAD).toBe(false);
     expect(planV2Missing(env)).toEqual(['STRIPE_PRICE_V2_FOUNDING_FAMILY_ANNUAL_CAD']);
-    const refused = closePlanV2UnlessReady({ enabled: true, source: 'edge', edge: 'read' }, env);
-    expect(refused.missing).toEqual(['STRIPE_PRICE_V2_FOUNDING_FAMILY_ANNUAL_CAD']);
-    expect(JSON.stringify(refused)).not.toContain('price_');
+    expect(JSON.stringify(planV2Readiness(env))).not.toContain('price_');
   });
 
-  it('refuses an on decision while anything is missing and leaves an off decision alone', () => {
-    const on = resolvePlanV2({ PLAN_V2_ENABLED: 'true' }, { status: 'absent' });
-    const refused = closePlanV2UnlessReady(on, {});
-    expect(refused.enabled).toBe(false);
-    expect(refused.source).toBe('refused');
-    expect(refused.edge).toBe('absent');
-    expect(refused.missing?.[0]).toBe('STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD');
-    const kill = resolvePlanV2({ PLAN_V2_ENABLED: 'false' }, { status: 'read', value: true });
-    expect(closePlanV2UnlessReady(kill, {})).toEqual(kill);
-    const ready = closePlanV2UnlessReady(resolvePlanV2({}, { status: 'read', value: true }), {
-      GLOBAL_CONFIG: 'https://global-config.vercel.com/ecfg_x?token=t',
-      ...priceEnv(),
+  it('arms with no price ids and does not read Family+', () => {
+    expect(resolvePlanV2({ PLAN_V2_ENABLED: 'true' }, { status: 'absent' })).toEqual({
+      enabled: true,
+      source: 'env',
+      edge: 'absent',
     });
-    expect(ready).toEqual({ enabled: true, source: 'edge', edge: 'read' });
+    expect(
+      resolvePlanV2({ PLAN_V2_ENABLED: 'true', FAMILY_PLUS_ENABLED: 'true' }, { status: 'absent' }),
+    ).toEqual({ enabled: true, source: 'env', edge: 'absent' });
+    expect(resolvePlanV2({ PLAN_V2_ENABLED: 'false' }, { status: 'read', value: true })).toEqual({
+      enabled: false,
+      source: 'env-kill',
+      edge: 'read',
+    });
+    expect(resolvePlanV2({}, { status: 'read', value: true })).toEqual({
+      enabled: true,
+      source: 'edge',
+      edge: 'read',
+    });
   });
 
-  it('names a missing price and does not return the connection string or a price id', () => {
-    const refused = closePlanV2UnlessReady(
-      { enabled: true, source: 'edge', edge: 'read' },
-      {
-        FAMILY_PLUS_ENABLED: 'true',
-        BROWSER_USE_SIGNUP_ENABLED: 'true',
+  it('does not return the connection string or a price id', () => {
+    const text = JSON.stringify(
+      planV2Readiness({
         GLOBAL_CONFIG: 'https://global-config.vercel.com/ecfg_x?token=secret',
         ...priceEnv('price_secret'),
-        STRIPE_PRICE_V2_FOUNDING_FAMILY_ANNUAL_USD: undefined,
-      },
+      }),
     );
-    expect(refused.missing).toEqual(['STRIPE_PRICE_V2_FOUNDING_FAMILY_ANNUAL_USD']);
-    const text = JSON.stringify(refused);
     expect(text).not.toContain('secret');
     expect(text).not.toContain('price_secret');
-    expect(
-      JSON.stringify(planV2Readiness({ GLOBAL_CONFIG: 'https://x?token=secret' })),
-    ).not.toContain('secret');
   });
 });
 

@@ -1,4 +1,5 @@
 import { planV2Readiness } from '@hale/flags/plan-v2';
+import { pricingV2Readiness } from '@hale/flags/pricing-v2';
 import { sql } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { linqWebhookHealth } from '~/lib/channel/linq/subscription';
@@ -21,6 +22,7 @@ export async function GET() {
     db: await pingDb(),
     linqWebhooks: await linqWebhookHealth(),
     planV2: planV2Readiness(),
+    pricingV2: pricingV2Readiness(),
     timestamp: new Date().toISOString(),
   });
 }

@@ -15,9 +15,7 @@ import {
   checkoutRef,
   firstYearRenewalLine,
   isBlackFridayWindowOpen,
-  isFoundingPromoWindowOpen,
   parseAttribution,
-  parseFoundingPromoEndsAt,
 } from '@hale/types';
 import type { Locale } from '~/i18n/routing';
 import { siteCheckoutAnalyticsEnabled } from '../analytics/checkout-analytics';
@@ -30,19 +28,16 @@ import { siteCheckoutAnalyticsEnabled } from '../analytics/checkout-analytics';
  * the charge is the Stripe price id named here. A missing id is unavailable,
  * never a list price swapped in during the promo window.
  *
- * During the window (until 2027-01-01 00:00 America/Toronto) the id is
- * STRIPE_PRICE_PROMO_{PLUS,MAX}_ANNUAL_{CAD,USD}. After it, Plus uses the list
- * annual id and Max uses STRIPE_PRICE_MAX_ANNUAL_{CAD,USD}.
+ * While HOLIDAY_PROMO_ENABLED is the exact bytes `true`, the id is
+ * STRIPE_PRICE_PROMO_{PLUS,MAX}_ANNUAL_{CAD,USD}, including after 2027-01-01
+ * 00:00 America/Toronto. A date does not select a list id. `PRICING_V2_ENABLED`
+ * is what changes the sale; this selector does not read it.
  */
 
 const PROMO_PLUS_CAD = 'STRIPE_PRICE_PROMO_PLUS_ANNUAL_CAD';
 const PROMO_PLUS_USD = 'STRIPE_PRICE_PROMO_PLUS_ANNUAL_USD';
 const PROMO_MAX_CAD = 'STRIPE_PRICE_PROMO_MAX_ANNUAL_CAD';
 const PROMO_MAX_USD = 'STRIPE_PRICE_PROMO_MAX_ANNUAL_USD';
-const PLUS_ANNUAL_CAD = 'STRIPE_PRICE_PLUS_ANNUAL';
-const PLUS_ANNUAL_USD = 'STRIPE_PRICE_PLUS_ANNUAL_USD';
-const MAX_ANNUAL_CAD = 'STRIPE_PRICE_MAX_ANNUAL_CAD';
-const MAX_ANNUAL_USD = 'STRIPE_PRICE_MAX_ANNUAL_USD';
 const BF_PLUS_CAD = 'STRIPE_PRICE_BF_PLUS_ANNUAL_CAD';
 const BF_PLUS_USD = 'STRIPE_PRICE_BF_PLUS_ANNUAL_USD';
 const BF_MAX_CAD = 'STRIPE_PRICE_BF_MAX_ANNUAL_CAD';
@@ -122,17 +117,6 @@ export function bfAnnualPriceId(
   return currency === 'USD' ? trimId(env[BF_PLUS_USD]) : trimId(env[BF_PLUS_CAD]);
 }
 
-function listAnnualId(
-  tier: DirectTier,
-  currency: BillingCurrency,
-  env: Record<string, string | undefined>,
-): string | null {
-  if (tier === 'family') {
-    return currency === 'USD' ? trimId(env[MAX_ANNUAL_USD]) : trimId(env[MAX_ANNUAL_CAD]);
-  }
-  return currency === 'USD' ? trimId(env[PLUS_ANNUAL_USD]) : trimId(env[PLUS_ANNUAL_CAD]);
-}
-
 export function selectDirectCheckoutPrice(input: {
   tier: DirectTier;
   currency: BillingCurrency;
@@ -153,48 +137,15 @@ export function selectDirectCheckoutPrice(input: {
       };
     }
   }
-  const windowOpen = isFoundingPromoWindowOpen(
-    input.now,
-    parseFoundingPromoEndsAt(env.PROMO_FOUNDING_ENDS_AT),
-  );
-  if (windowOpen) {
-    const priceId = promoId(input.tier, input.currency, env);
-    if (!priceId) return { status: 'unavailable', reason: 'no_price' };
-    return {
-      status: 'selected',
-      priceId,
-      sku: input.tier === 'family' ? 'promo_max_annual' : 'promo_plus_annual',
-      currency: input.currency,
-      tier: input.tier,
-    };
-  }
-  const native = listAnnualId(input.tier, input.currency, env);
-  if (native) {
-    return {
-      status: 'selected',
-      priceId: native,
-      sku: input.tier === 'family' ? 'max_annual' : 'plus_annual',
-      currency: input.currency,
-      tier: input.tier,
-    };
-  }
-  if (
-    input.tier === 'plus' &&
-    env.CHECKOUT_SERVER_CURRENCY_ENABLED !== 'true' &&
-    input.currency !== 'CAD'
-  ) {
-    const cad = listAnnualId('plus', 'CAD', env);
-    if (cad) {
-      return {
-        status: 'selected',
-        priceId: cad,
-        sku: 'plus_annual',
-        currency: 'CAD',
-        tier: 'plus',
-      };
-    }
-  }
-  return { status: 'unavailable', reason: 'no_price' };
+  const priceId = promoId(input.tier, input.currency, env);
+  if (!priceId) return { status: 'unavailable', reason: 'no_price' };
+  return {
+    status: 'selected',
+    priceId,
+    sku: input.tier === 'family' ? 'promo_max_annual' : 'promo_plus_annual',
+    currency: input.currency,
+    tier: input.tier,
+  };
 }
 
 export const CHECKOUT_SESSION_ID_PLACEHOLDER = '{CHECKOUT_SESSION_ID}';

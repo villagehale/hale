@@ -40,6 +40,7 @@ async function post(
 describe('POST /api/promo/join/checkout', () => {
   beforeEach(() => {
     vi.stubEnv('PLAN_V2_ENABLED', undefined);
+    vi.stubEnv('PRICING_V2_ENABLED', undefined);
     vi.stubEnv('GLOBAL_CONFIG', undefined);
     vi.stubEnv('EDGE_CONFIG', undefined);
   });

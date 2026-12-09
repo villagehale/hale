@@ -1,4 +1,4 @@
-import { readPlanV2 } from '@hale/flags';
+import { readPricingV2 } from '@hale/flags';
 import { resolveBlackFridayNow } from '@hale/types';
 import { NextResponse } from 'next/server';
 import { founderFamilyIdOrNull } from '~/lib/analytics/founder-family';
@@ -29,9 +29,12 @@ export const runtime = 'nodejs';
 /**
  * POST /api/promo/join/checkout — Stripe Checkout for the pending family bound
  * by the join cookie. No Auth.js session: the parent has not texted Hale yet.
+ * pricing_v2 on sells Family through the same checkout as the signed-in route.
+ * Off, or refused because a Family price id is blank, the holiday path below
+ * is unchanged. PLAN_V2_ENABLED does not choose this path.
  */
 export async function POST(req: Request): Promise<Response> {
-  if ((await readPlanV2()).enabled) return postPlanV2(req);
+  if ((await readPricingV2()).enabled) return postPlanV2(req);
   const url = new URL(req.url);
   const token = promoPreviewTokenFromSearch(url.searchParams);
   const now = resolveBlackFridayNow({

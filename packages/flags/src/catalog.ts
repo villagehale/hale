@@ -205,16 +205,21 @@ export const FLAGS = [
   // The search, watch and sign-up help each plan gets. Exact `true`. Env-only, like the
   // payment rows: nothing in PostHog may change what a paying family is entitled to.
   exact('max-entitlements', 'MAX_ENTITLEMENTS_ENABLED', { envOnly: true }),
-  // VIL-912. The one public plan_v2 switch. Exact `true`, default off. Env-only: it
-  // chooses the price and the checkout SKUs, so a PostHog click must not light it and
-  // sync must not create it. `isEnabled('plan-v2')` is that env fallback only. The value
-  // both apps read at request time is `readPlanV2`: the Global Config item `plan-v2`
-  // (Edge Config) when a connection string is set. A trimmed `false`, any case,
-  // kills that item. With no store, this exact `true` is the read. `readPlanV2`
-  // refuses an on decision while a required `STRIPE_PRICE_V2_*` id is blank.
-  // The four Family+ ids are required only while `FAMILY_PLUS_ENABLED` is exact
-  // `true`. A missing connection string is not a refusal.
+  // VIL-912. The public plan_v2 switch. Exact `true`, default off. Env-only, so a
+  // PostHog click must not light it and sync must not create it. It does not
+  // choose a price or a checkout SKU. `isEnabled('plan-v2')` is the env word
+  // only. The value both apps read at request time is `readPlanV2`: the Global
+  // Config item `plan-v2` (Edge Config) when a connection string is set. A
+  // trimmed `false`, any case, kills that item. With no store, this exact
+  // `true` is the read. `readPlanV2` does not read price ids.
   exact('plan-v2', 'PLAN_V2_ENABLED', { envOnly: true }),
+  // The price switch. Exact `true`, default off. Env-only: nothing in PostHog
+  // may turn a price on, and there is no Global Config item. A trimmed `false`,
+  // any case, kills it. `readPricingV2` refuses an on decision while any of the
+  // four Family list ids is blank, so checkout stays on the holiday path.
+  // Founding and Family+ ids are not this switch. `PLAN_V2_ENABLED` does not
+  // read it.
+  exact('pricing-v2', 'PRICING_V2_ENABLED', { envOnly: true }),
   // The composer mint on POST /api/text-start and the /join already-paid door.
   // Exact `true`. Env-only, so PostHog cannot light it and plan v2 does not
   // either. Off, both stay the bytes they have today. It does not choose a price.
