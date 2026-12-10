@@ -1,16 +1,13 @@
-import type { AgentClient } from '@hale/agent';
+import { type AgentClient, BEDROCK_FAILOVER_MODEL, GEMINI_FLASH_MODEL } from '@hale/agent';
 import type { TurnOfferLedger } from '~/lib/channel/coach/tools';
 import { TURN_FAST_REPLY_ATTEMPT_MS } from '~/lib/channel/config';
 import { budgetedAnthropic } from '~/lib/pipeline/client';
 
-/** Gemini Flash. The same id the Gemini client defaults to. */
-export const FAST_REPLY_MODEL = 'gemini-3.8-flash';
+/** Gemini Flash. The one Flash id, shared with the other background lanes. */
+export const FAST_REPLY_MODEL = GEMINI_FLASH_MODEL;
 
-/**
- * Bedrock Haiku 4.5. The failover when Flash does not answer.
- * Claude 5.5 is not granted on this Bedrock account.
- */
-export const FAST_REPLY_FALLBACK_MODEL = 'claude-haiku-4-5';
+/** Bedrock failover when Flash does not answer. The us profile of Opus 4.6. */
+export const FAST_REPLY_FALLBACK_MODEL = BEDROCK_FAILOVER_MODEL;
 
 /**
  * What this turn has already found, as facts the fast reply can hand over. No sentence:
@@ -51,7 +48,7 @@ export function fastReplyRouteEnv(
 }
 
 /**
- * Gemini Flash, failing over to Bedrock Haiku 4.5 through the model router.
+ * Gemini Flash, failing over to Bedrock Opus 4.6 through the model router.
  *
  * The client is `budgetedAnthropic` (audit P1-7): the attempt timeout is a budget
  * the door requires, not an SDK default. That timeout is what makes the failover

@@ -24,6 +24,12 @@ import {
   resolveLlmProvider,
 } from '../../../../packages/agent/src/claude-provider.mjs';
 import { geminiModelForJudge } from '../../../../packages/agent/src/gemini-grader.mjs';
+
+// Not a live key. Cached replays still ask modelConfigured(), which skips the
+// replay client when GEMINI_API_KEY is unset ("the lane never called its model").
+if (process.argv.includes('--cached-only')) {
+  process.env.GEMINI_API_KEY ||= 'AQ.cached-only-replay';
+}
 import {
   createRoutedClient,
   resolveTaskFallback,
@@ -476,8 +482,13 @@ export const DIRECT_ANTHROPIC_PROD_ONLY_ERROR =
 /** Evals, grading and Preview never spend on direct Anthropic; only Prod holds that key. */
 export function assertNotDirectAnthropic(env = process.env, scope = 'eval') {
   if (env.VERCEL_ENV === 'production') return;
-  if (resolveLlmProvider(env, scope) === 'anthropic') {
-    throw new Error(DIRECT_ANTHROPIC_PROD_ONLY_ERROR);
+  try {
+    if (resolveLlmProvider(env, scope) === 'anthropic') {
+      throw new Error(DIRECT_ANTHROPIC_PROD_ONLY_ERROR);
+    }
+  } catch (err) {
+    if (err?.code === 'anthropic_retired') throw new Error(DIRECT_ANTHROPIC_PROD_ONLY_ERROR);
+    throw err;
   }
 }
 

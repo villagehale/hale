@@ -84,6 +84,10 @@ export function withProviderFailover(
     now?: () => number;
     /** Tests pin the hedge wait. Production uses a real timer. */
     sleep?: (ms: number, signal?: AbortSignal) => Promise<unknown>;
+    /** Turn budget for a throttled Bedrock backoff. The request timeout. */
+    timeout?: number;
+    /** Tests pin jitter. Production uses Math.random. */
+    random?: () => number;
     buildFallback: () => FailoverClient;
   },
 ): RoutedFailoverClient;
@@ -104,6 +108,8 @@ export function createRoutedClient(options?: {
   now?: () => number;
   /** Tests pin the hedge wait. Production uses a real timer. */
   sleep?: (ms: number, signal?: AbortSignal) => Promise<unknown>;
+  /** Tests pin Bedrock throttle jitter. Production uses Math.random. */
+  random?: () => number;
   /** False skips the cross-provider peer. The caller owns the next step. */
   failover?: boolean;
 }): import('@anthropic-ai/sdk').default;

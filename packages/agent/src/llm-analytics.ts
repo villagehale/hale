@@ -80,6 +80,26 @@ export interface ServedModelCall {
   model: string;
 }
 
+/**
+ * One array per turn. A nested call for the same family and trace appends to
+ * the parent's array. A different family, or a different trace, starts clean
+ * so a cron that wraps many families does not stamp one family's calls onto
+ * the next.
+ */
+export function servedCallsForContext(
+  parent: LlmTraceContext | undefined,
+  ctx: LlmTraceContext,
+): ServedModelCall[] {
+  if (
+    parent?.servedCalls &&
+    (!ctx.familyId || parent.familyId === ctx.familyId) &&
+    (!ctx.traceId || parent.traceId === ctx.traceId)
+  ) {
+    return parent.servedCalls;
+  }
+  return ctx.servedCalls ? [...ctx.servedCalls] : [];
+}
+
 export interface Usage {
   input_tokens?: number | null;
   output_tokens?: number | null;
