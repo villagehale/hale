@@ -1,5 +1,5 @@
 import { type Database, type SignupPlanPendingNotice, schema } from '@hale/db';
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { noteRegistrationRunFailed, noteTaskCompleted } from '~/lib/analytics/product-hooks';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { readParentLanguage } from '~/lib/channel/parent-language';
@@ -454,19 +454,57 @@ function storedPlanNotice(
  * On an assisted town (ActiveNet) the engine only fills the registration and the parent gets the
  * live browser to submit and pay: no cap is asked because Hale moves no money there.
  */
+const FAMILY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Puts an unstarted claim back to `planned`. A scoped sweep uses this when a claim
+ * is not the family it named, so that claim is not left `submitting`.
+ */
+async function restoreUnstartedClaim(
+  database: Database,
+  plan: ClaimedPlan,
+  now: Date,
+): Promise<void> {
+  const offers = schema.authorizedSignupOffers;
+  await database
+    .update(offers)
+    .set({
+      status: 'planned',
+      planResume: null,
+      planLeaseUntil: null,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(offers.id, plan.offerId),
+        eq(offers.familyId, plan.familyId),
+        eq(offers.status, 'submitting'),
+        sql`(${offers.planResume}->>'runId') is null`,
+        sql`coalesce(${offers.planResume}->>'phase', 'signup') <> 'paying'`,
+      ),
+    );
+}
+
 export async function runDueSignupPlans(
   database: Database,
-  input: { now: Date },
+  input: { now: Date; onlyFamilyId?: string },
   deps: PlanRunDeps,
 ): Promise<PlanSweepResult> {
+  if (input.onlyFamilyId && !FAMILY_ID.test(input.onlyFamilyId)) {
+    throw new Error('signup plans: onlyFamilyId is not a uuid');
+  }
   if (!registrationPlanRunEnabled(undefined)) return { skipped: 'flag_off', plans: [] };
   const runner = deps.runner;
   if (!runner) {
+    // A scoped proof must not deliver another family's unnoticed ending.
+    if (input.onlyFamilyId) return { skipped: 'not_configured', plans: [] };
     const unnoticed = await deliverUnnoticedPlanEndings(database, deps.notifyParent);
     if (unnoticed.length > 0) return { skipped: null, plans: unnoticed };
     console.warn({ skipped: 'not_configured' }, 'signup plans: browser use engine not configured');
     return { skipped: 'not_configured', plans: [] };
   }
+  // A scoped proof touches one family. The global frees and releases stay on the cron.
+  if (!input.onlyFamilyId) {
   // Not gated on the takeover flag: a card already out when the flag goes off still closes.
   const freed = await freeLapsedParkedPlans(database);
   if (freed > 0) console.info({ freed }, 'signup plans: freed parked plans whose yes lapsed');
@@ -490,6 +528,7 @@ export async function runDueSignupPlans(
       );
     }
   }
+  }
   const claimed: ClaimedPlan[] = [];
   for (
     let attempt = 0;
@@ -497,14 +536,23 @@ export async function runDueSignupPlans(
     attempt++
   ) {
     const plan =
-      (await claimResumablePlan(database, { now: input.now, leaseMs: PLAN_LEASE_MS })) ??
+      (await claimResumablePlan(database, {
+        now: input.now,
+        leaseMs: PLAN_LEASE_MS,
+        ...(input.onlyFamilyId ? { onlyFamilyId: input.onlyFamilyId } : {}),
+      })) ??
       (await claimDuePlan(database, {
         now: input.now,
         leadMs: planJoinLeadMs(),
         leaseMs: PLAN_LEASE_MS,
+        ...(input.onlyFamilyId ? { onlyFamilyId: input.onlyFamilyId } : {}),
       }));
     if (plan === 'contended') continue;
     if (!plan) break;
+    if (input.onlyFamilyId && plan.familyId !== input.onlyFamilyId) {
+      await restoreUnstartedClaim(database, plan, input.now);
+      continue;
+    }
     claimed.push(plan);
   }
   const waitUntil = new Date(input.now.getTime() + PLAN_SWEEP_BUDGET_MS);
@@ -522,7 +570,10 @@ export async function runDueSignupPlans(
   );
   // After the claims. A killed plan's finish is written here, and a claim in this same
   // sweep still sees that plan as unfinished, so a charge nobody audited still holds the next yes.
-  const unnoticed = await deliverUnnoticedPlanEndings(database, deps.notifyParent);
+  // A scoped proof does not deliver another family's unnoticed ending.
+  const unnoticed = input.onlyFamilyId
+    ? []
+    : await deliverUnnoticedPlanEndings(database, deps.notifyParent);
   return { skipped: null, plans: [...unnoticed, ...plans] };
 }
 

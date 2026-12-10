@@ -336,10 +336,14 @@ function claimedPlan(row: OfferRow, resume: AuthorizedSignupPlanResume | null): 
  */
 export async function claimDuePlan(
   database: Database,
-  input: { now: Date; leadMs: number; leaseMs: number },
+  input: { now: Date; leadMs: number; leaseMs: number; onlyFamilyId?: string },
 ): Promise<ClaimedPlan | 'contended' | null> {
   const offers = schema.authorizedSignupOffers;
   const dueBy = new Date(input.now.getTime() + input.leadMs).toISOString();
+  // A proof sweep names one family. Unset, the claim is the production one.
+  const onlyFamily = input.onlyFamilyId
+    ? sql`and o.family_id = ${input.onlyFamilyId}::uuid`
+    : sql``;
   const claim = database
     .update(offers)
     .set({
@@ -349,10 +353,12 @@ export async function claimDuePlan(
       updatedAt: input.now,
     })
     .where(
-      sql`${offers.id} = (
+      and(
+        sql`${offers.id} = (
         select o.id from authorized_signup_offers o
         where o.status = 'planned'
           and o.plan_opens_at <= ${dueBy}::timestamptz
+          ${onlyFamily}
           and ${onPlanRunList(sql`o.family_id`) ?? sql`true`}
           and (
             o.plan_availability is null
@@ -367,6 +373,8 @@ export async function claimDuePlan(
         limit 1
         for update skip locked
       ) and ${offers.status} = 'planned'`,
+        input.onlyFamilyId ? eq(offers.familyId, input.onlyFamilyId) : undefined,
+      ),
     )
     .returning();
   let row: Awaited<typeof claim>[number] | undefined;
@@ -452,18 +460,23 @@ export async function releaseUnstartedPlansBeforeOpen(
  */
 export async function claimResumablePlan(
   database: Database,
-  input: { now: Date; leaseMs: number },
+  input: { now: Date; leaseMs: number; onlyFamilyId?: string },
 ): Promise<ClaimedPlan | null> {
   const offers = schema.authorizedSignupOffers;
   const now = input.now.toISOString();
+  const onlyFamily = input.onlyFamilyId
+    ? sql`and o.family_id = ${input.onlyFamilyId}::uuid`
+    : sql``;
   const [row] = await database
     .update(offers)
     .set({ planLeaseUntil: new Date(input.now.getTime() + input.leaseMs), updatedAt: input.now })
     .where(
-      sql`${offers.id} = (
+      and(
+        sql`${offers.id} = (
         select o.id from authorized_signup_offers o
         where o.status = 'submitting'
           and o.plan_resume is not null
+          ${onlyFamily}
           and (
             ${onPlanRunList(sql`o.family_id`) ?? sql`true`}
             -- VIL-871. Off the list, a plan is still carried to its end once a run exists at
@@ -479,6 +492,8 @@ export async function claimResumablePlan(
         for update skip locked
       ) and ${offers.status} = 'submitting'
         and (${offers.planLeaseUntil} is null or ${offers.planLeaseUntil} <= ${now}::timestamptz)`,
+        input.onlyFamilyId ? eq(offers.familyId, input.onlyFamilyId) : undefined,
+      ),
     )
     .returning();
   if (!row?.planResume) return null;
