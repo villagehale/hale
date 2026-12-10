@@ -1688,8 +1688,8 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               };
               // A lit turn's reply breaks between bubbles and nowhere else. A Gmail draft
               // notice is a receipt to read, so it is one bubble. Kat reply, when it is
-              // lit, breaks a sentence past two phone lines into the model's own words.
-              // A bubble that already fits is unchanged. A dark turn is the branch below.
+              // lit, breaks a bubble past one phone line where the model already broke
+              // the sentence. A dark turn is the branch below.
               const reply =
                 katReply && !noticeReady
                   ? joinReplyBubbles(

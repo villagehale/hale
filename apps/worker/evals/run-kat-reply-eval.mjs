@@ -49,9 +49,6 @@ import {
 import { judgePrompt } from './lib/judge-prompt.mjs';
 import { EvalCacheMiss, rerecordGate } from './lib/needs-rerecord.mjs';
 
-/** Fixtures whose verdicts stay on the Claude judge (see the judge setup in main). */
-const CLAUDE_JUDGED = new Set(['K13']);
-
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(HERE, '..', '..', '..');
 const WEB_ROOT = join(REPO_ROOT, 'apps', 'web');
@@ -504,9 +501,8 @@ async function main() {
   const cost = makeCost();
   const getClient = gateway ? gateway.other : lazyAnthropic('kat-reply');
   const coachClient = gateway ? gateway.coach : getClient;
-  // A gateway replier with no Gemini key grades on Gateway Claude. Flash stays
-  // the judge when Gemini is configured. Neither path uses a direct Anthropic key.
-  const judgeEnv = gateway && !process.env.GEMINI_API_KEY ? process.env : flashJudgeEnv();
+  // The judge is direct Gemini Flash, including when a gateway replier is measuring length.
+  const judgeEnv = flashJudgeEnv();
   const judgeModel = await readJudgeModel('haiku', judgeEnv);
   const judge = makeJudge(
     judgeModel,
@@ -520,20 +516,6 @@ async function main() {
       env: judgeEnv,
     },
   );
-  // K13 stays on the Claude judge. Flash fails two of its three draws for not reacting to the
-  // swim and nap the parent named, where Haiku passed them, so flipping it would turn a recorded
-  // pass red. Its Claude verdicts stay cached under their old keys. Move it once the reply is
-  // decided to be fine or fixed.
-  const claudeJudge = makeJudge(
-    await readJudgeModel('haiku', process.env),
-    judgePrompt('kat-reply'),
-    'kat-reply',
-    cachedOnly,
-    getClient,
-    cost,
-    { samples: 1 },
-  );
-
   const runCase = async (fixture, draw) => {
     const tag = `kat-reply:${fixture.id}${draw > 1 ? `:d${draw}` : ''}`;
     const now = new Date(fixture.now);
@@ -713,33 +695,30 @@ async function main() {
         expectShape: { ...fixture.expectShape, firstBubbleMaxMs: katFirstBubbleMaxMs(fixture) },
       }),
     );
-    const verdict = await (CLAUDE_JUDGED.has(fixture.id) ? claudeJudge : judge)(
-      draw > 1 ? `${fixture.id}#${draw}` : fixture.id,
-      {
-        parentText: fixture.input,
-        thread: prior,
-        calls: seen.calls,
-        // Facts the coach is handed in its context, not by a tool, are grounded too: the
-        // judge reads them here, under the same key it reads tool results.
-        toolResults: handedToCoach(fixture, seen.results),
-        today: `${fixture.now.slice(0, 10)} (${new Intl.DateTimeFormat('en-CA', { weekday: 'long', timeZone: fixture.timeZone }).format(now)})`,
-        family: {
-          home: fixture.family.home,
-          activeArea: fixture.family.activeArea,
-          children: fixture.family.children.every((child) => child.ageMonths == null)
-            ? [{ name: 'Sebby', ageMonths: 30, stage: 'toddler' }]
-            : fixture.family.children.map((child) => ({
-                name: child.name,
-                ageMonths: child.ageMonths,
-                stage: child.stage,
-              })),
-          trips: fixture.trips,
-        },
-        placeSource: seen.placeSource,
-        rubric: fixture.rubric,
-        reply,
+    const verdict = await judge(draw > 1 ? `${fixture.id}#${draw}` : fixture.id, {
+      parentText: fixture.input,
+      thread: prior,
+      calls: seen.calls,
+      // Facts the coach is handed in its context, not by a tool, are grounded too: the
+      // judge reads them here, under the same key it reads tool results.
+      toolResults: handedToCoach(fixture, seen.results),
+      today: `${fixture.now.slice(0, 10)} (${new Intl.DateTimeFormat('en-CA', { weekday: 'long', timeZone: fixture.timeZone }).format(now)})`,
+      family: {
+        home: fixture.family.home,
+        activeArea: fixture.family.activeArea,
+        children: fixture.family.children.every((child) => child.ageMonths == null)
+          ? [{ name: 'Sebby', ageMonths: 30, stage: 'toddler' }]
+          : fixture.family.children.map((child) => ({
+              name: child.name,
+              ageMonths: child.ageMonths,
+              stage: child.stage,
+            })),
+        trips: fixture.trips,
       },
-    );
+      placeSource: seen.placeSource,
+      rubric: fixture.rubric,
+      reply,
+    });
     const judgePass = verdict.dry === true ? null : verdict.score >= JUDGE_MIN;
     if (!(verdict.dry === true) && verdict.score < JUDGE_MIN) {
       failures.push(`judge:${verdict.score} (${verdict.reason})`);
