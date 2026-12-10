@@ -17,14 +17,11 @@ describe('the Flash judge default for the Haiku-judged suites', () => {
     expect(await readJudgeModel('haiku', env)).toBe('gemini-3.8-flash');
   });
 
-  it('lets any explicit grader route put the Claude judge back', async () => {
-    for (const set of [
-      { EVAL_GRADER_PROVIDER: 'anthropic' },
-      { MODEL_ROUTE_EVAL_GRADER: 'anthropic' },
-      { LLM_PROVIDER: 'bedrock' },
-    ]) {
-      expect(flashJudgeEnv(set)).toBe(set);
-    }
+  it('rejects a direct Anthropic grader route and keeps an explicit Bedrock route', async () => {
+    expect(() => flashJudgeEnv({ EVAL_GRADER_PROVIDER: 'anthropic' })).toThrow(/Anthropic/);
+    expect(() => flashJudgeEnv({ MODEL_ROUTE_EVAL_GRADER: 'anthropic' })).toThrow(/Anthropic/);
+    const bedrock = { LLM_PROVIDER: 'bedrock' };
+    expect(flashJudgeEnv(bedrock)).toBe(bedrock);
     expect(await readJudgeModel('haiku', {})).toBe('claude-haiku-5-5');
   });
 });

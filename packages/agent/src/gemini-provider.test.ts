@@ -325,17 +325,11 @@ describe('createGeminiClient', () => {
 });
 
 describe('router failover to Gemini', () => {
-  it('fails a billing 400 over to Gemini, server tools included', async () => {
+  it('fails a Bedrock server-tool call over to Gemini, search included', async () => {
     resetProviderCircuits();
     const { calls, impl } = fakeFetch((call) => {
-      if (call.url.includes('api.anthropic.com')) {
-        return json(
-          {
-            type: 'error',
-            error: { type: 'billing_error', message: 'Your credit balance is too low' },
-          },
-          400,
-        );
+      if (call.url.includes('bedrock')) {
+        return json({ message: 'should not be fetched' }, 500);
       }
       return json({
         candidates: [{ content: { parts: [{ text: 'found one' }] }, finishReason: 'STOP' }],
@@ -343,14 +337,16 @@ describe('router failover to Gemini', () => {
     });
     const client = createRoutedClient({
       taskClass: 'parent_reply',
-      apiKey: 'sk-ant-test',
       maxRetries: 0,
       fetch: impl,
       log: () => {},
       env: {
-        ANTHROPIC_API_KEY: 'sk-ant-test',
         GEMINI_API_KEY: 'AQ.test',
+        MODEL_ROUTE_PARENT_REPLY: 'bedrock:claude-haiku-4-5',
         MODEL_FALLBACK_PARENT_REPLY: 'gemini:gemini-3.8-flash',
+        BEDROCK_AWS_REGION: 'us-east-1',
+        BEDROCK_AWS_ACCESS_KEY_ID: 'AKIATEST',
+        BEDROCK_AWS_SECRET_ACCESS_KEY: 'secret',
       },
     });
     const message = (await client.messages.create({

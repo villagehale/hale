@@ -119,13 +119,15 @@ JEV and DeepSeek require `AI_GATEWAY_API_KEY`. Candidate failures retry the curr
 except memory inference, whose tool loop is not retried because that could duplicate writes.
 
 `FIRST_PASS_HYBRID_ENABLED` (exact `true`, default off, env-only) is separate from those
-switches. On, the Gmail and Calendar kid judge asks Jev first. A kid verdict, or an adult
-or unsure top class under 0.5, escalates to Haiku 5.5 through the AI Gateway.
-`FIRST_PASS_ESCALATION_ROUTE` can move that Haiku call to `bedrock:<model>`; a direct
-Anthropic provider is rejected. There is no keyword fallback. Rollback is unsetting the
-flag, or setting anything except exact `true`, and redeploying apps/web. Jev and gateway
-Haiku need `AI_GATEWAY_API_KEY`. Both are on the provider allowlist, so with the flag
-on those calls run for Gmail and Calendar items.
+switches. On, the Gmail and Calendar kid judge asks Gemini Flash-Lite first. A kid
+verdict, or an adult or unsure top class under 0.5, escalates to Bedrock Haiku 4.5.
+`FIRST_PASS_ESCALATION_ROUTE` may be `bedrock:<model>` or `gemini:<model>`. Gateway and
+direct Anthropic are rejected. A Bedrock miss uses the current judge. `FIRST_PASS_CLASSIFIER=jev`
+keeps the old Jev choice. There is no keyword fallback. Rollback is unsetting the flag,
+or setting anything except exact `true`, and redeploying apps/web. The choice needs
+`GEMINI_API_KEY`. The escalation needs `BEDROCK_AWS_REGION`, `BEDROCK_AWS_ACCESS_KEY_ID`,
+and `BEDROCK_AWS_SECRET_ACCESS_KEY`. Both providers are on the allowlist, so with the
+flag on those calls run for Gmail and Calendar items.
 
 ---
 

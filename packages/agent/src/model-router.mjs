@@ -1,13 +1,12 @@
-// One config-driven route per task class. Defaults are today's path: direct
-// Anthropic, and the model id the call site already chose. A Gemini primary
-// fails over to Gateway Claude on a timeout, a 5xx, a 400, or a credit/quota
-// error, even when MODEL_FALLBACK_<CLASS> is unset. Parent reply's peer is
-// anthropic/claude-sonnet-5.5. Every other Gemini lane uses the caller's Claude
-// tier on the Gateway: Sonnet, Haiku, or Opus. An unknown caller stands in
-// Haiku. Bedrock is not that peer. The Hale account is not granted Claude 5.5
-// there (403). A Bedrock primary still fails over to Gemini. A configured
-// fallback to a different provider is honored. A same-provider fallback is not
-// the other provider, so the peer is used instead.
+// One config-driven route per task class. The code default is Gemini for every
+// class, including production, so an unset MODEL_ROUTE_* cannot fall through to
+// the Anthropic API. A Gemini primary fails over to Bedrock Haiku 4.5 on a
+// timeout, a 5xx, a 400, or a credit/quota error, even when MODEL_FALLBACK_<CLASS>
+// is unset. Claude 5.5 is not that peer: the Hale account is not granted it
+// (403). A Bedrock primary still fails over to Gemini. A configured fallback to
+// a different provider is honored. A same-provider fallback is not the other
+// provider, so the peer is used instead. Direct Anthropic and a Claude model on
+// the AI Gateway are rejected at the route, not left as a dormant client.
 //
 // MODEL_HEDGE_ENABLED must be the exact string `true` (a trailing space or
 // newline leaves it off) and MODEL_HEDGE_MS_PARENT_REPLY must be a positive
@@ -42,11 +41,13 @@
 // calls them yet. Browser Use stays its own client. A TypeSafe Jev client is
 // not built here.
 
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import Anthropic from '@anthropic-ai/sdk';
-import { LlmProviderError, createClaudeClient } from './claude-provider.mjs';
+import {
+  BEDROCK_FAILOVER_MODEL,
+  LlmProviderError,
+  createClaudeClient,
+  isClaudeModel,
+} from './claude-provider.mjs';
 import { createGeminiGraderClient, geminiModelId } from './gemini-grader.mjs';
 import { DEFAULT_GEMINI_RUNTIME_MODEL, createGeminiClient } from './gemini-provider.mjs';
 
@@ -67,56 +68,30 @@ const PROVIDERS = new Set(['anthropic', 'bedrock', 'gemini', 'gateway', 'openai'
 // only by MODEL_ROUTE_<CLASS>=gateway:<creator/model>, after Gemini fails that lane's eval.
 const GATEWAY_MESSAGES_BASE_URL = 'https://ai-gateway.vercel.sh';
 
-/** Parent-reply failover and hedge target. Gateway Claude, not a Bedrock stand-in. */
-export const GATEWAY_PARENT_REPLY_MODEL = 'anthropic/claude-sonnet-5.5';
-
-/** Hale Claude id → the Gateway model of the same tier. */
-const GATEWAY_CLAUDE_BY_HALE_ID = Object.freeze({
-  'claude-haiku-5-5': 'anthropic/claude-haiku-5.5',
-  'claude-sonnet-5-5': GATEWAY_PARENT_REPLY_MODEL,
-  'claude-opus-5-5': 'anthropic/claude-opus-5.5',
-});
-
 const SERVER_TOOL_PREFIXES = ['web_search_', 'web_fetch_', 'code_execution_', 'tool_search_'];
 
-// hard rule #2: the reminder is the skill file, loaded by name. Not a prompt
-// pasted into this source, and not a sentence a parent is shown.
-let shortBubbleText;
-function shortBubbleReminder() {
-  if (shortBubbleText === undefined) {
-    const path = join(dirname(fileURLToPath(import.meta.url)), '..', 'skills', 'short-bubble.md');
-    shortBubbleText = readFileSync(path, 'utf8').trim();
-    if (shortBubbleText === '') {
-      throw new LlmProviderError('short-bubble skill is empty', 'bad_config');
-    }
-  }
-  return shortBubbleText;
+/** The model each class uses when no route env is set. Replies stay on Gemini. */
+const DEFAULT_GCP_MODELS = Object.freeze({
+  parent_reply: 'gemini-4-hydrogen',
+  hard_reasoning_rules: 'gemini-4-hydrogen',
+  background_classify_extract: 'gemini-3.8-flash',
+  vision_photos_flyers: 'gemini-3.8-flash',
+  triage_relevance: 'gemini-3.5-flash-lite',
+  eval_grader: 'gemini-3.8-flash',
+  browser_signup_agent: 'gemini-3.8-flash',
+});
+
+function defaultGcpRoute(taskClass) {
+  return {
+    provider: 'gemini',
+    model: DEFAULT_GCP_MODELS[taskClass] ?? DEFAULT_GEMINI_RUNTIME_MODEL,
+    source: 'default',
+  };
 }
 
-function systemHasReminder(system, reminder) {
-  if (typeof system === 'string') return system.includes(reminder);
-  if (!Array.isArray(system)) return false;
-  return system.some((block) => typeof block?.text === 'string' && block.text.includes(reminder));
-}
-
-/** Append the short-bubble skill when this request is the one Gateway Claude will serve. */
-export function withShortBubbleReminder(params) {
-  if (!params || typeof params !== 'object') return params;
-  const reminder = shortBubbleReminder();
-  const system = params.system;
-  if (systemHasReminder(system, reminder)) return params;
-  if (typeof system === 'string') return { ...params, system: `${system}\n\n${reminder}` };
-  if (Array.isArray(system)) {
-    return { ...params, system: [...system, { type: 'text', text: reminder }] };
-  }
-  if (system == null) return { ...params, system: reminder };
+/** Parent-reply shaping used to append a skill for Gateway Claude. That path is gone. */
+export function prepareParentReply(params) {
   return params;
-}
-
-export function prepareParentReply(params, taskClass, provider, model) {
-  if (taskClass !== 'parent_reply') return params;
-  if (provider !== 'gateway' || model !== GATEWAY_PARENT_REPLY_MODEL) return params;
-  return withShortBubbleReminder(params);
 }
 
 /**
@@ -251,34 +226,21 @@ export function parseProviderModel(spec, label) {
   const model = colon === -1 ? null : value.slice(colon + 1).trim();
   if (!PROVIDERS.has(provider)) {
     throw new LlmProviderError(
-      `${label} provider must be anthropic, bedrock, gemini, gateway, or openai`,
+      `${label} provider must be bedrock, gemini, gateway, or openai`,
       'unknown_provider',
+    );
+  }
+  if (provider === 'anthropic') {
+    throw new LlmProviderError(`${label} cannot use direct Anthropic`, 'anthropic_retired');
+  }
+  if (provider === 'gateway' && isClaudeModel(model)) {
+    throw new LlmProviderError(
+      `${label} cannot send Claude through the AI Gateway`,
+      'anthropic_retired',
     );
   }
   if (model === '') throw new LlmProviderError(`${label} is missing a model id`, 'bad_config');
   return { provider, model };
-}
-
-// Preview and Development carry no Anthropic key (Sloane, 2026-12-06). A branch deploy
-// with no route of its own runs on Gemini, on the models Prod's routes use, so it never
-// falls to the direct-Anthropic default with nothing to call it with. Prod is not
-// touched: VERCEL_ENV must say preview or development, and an explicit MODEL_ROUTE_*,
-// MODEL_ROUTES or LLM_PROVIDER still wins over this.
-const NON_PROD_GEMINI_MODELS = Object.freeze({
-  parent_reply: 'gemini-4-hydrogen',
-  hard_reasoning_rules: 'gemini-4-hydrogen',
-  background_classify_extract: 'gemini-3.8-flash',
-  vision_photos_flyers: 'gemini-3.8-flash',
-  triage_relevance: 'gemini-3.5-flash-lite',
-});
-
-function nonProdGeminiRoute(taskClass, env, scope) {
-  if (scope !== 'runtime') return null;
-  const deploy = read(env, 'VERCEL_ENV');
-  if (deploy !== 'preview' && deploy !== 'development') return null;
-  if (!read(env, 'GEMINI_API_KEY')) return null;
-  const model = NON_PROD_GEMINI_MODELS[taskClass];
-  return model ? { provider: 'gemini', model, source: 'non_prod_default' } : null;
 }
 
 function jsonTable(env) {
@@ -311,9 +273,8 @@ function routeFromSpec(spec, label) {
 
 /**
  * Primary route. An explicit MODEL_ROUTE_<CLASS> wins, then MODEL_ROUTES,
- * then EVAL_GRADER_PROVIDER for the grader, then LLM_PROVIDER, then Gemini on a
- * Preview or Development deploy that has a Gemini key, then Anthropic with the
- * caller's own model id.
+ * then EVAL_GRADER_PROVIDER for the grader, then LLM_PROVIDER, then the Gemini
+ * default for that class. The default does not read an env value.
  */
 export function resolveTaskRoute(taskClass, env = process.env, scope = 'runtime') {
   assertClass(taskClass);
@@ -337,9 +298,7 @@ export function resolveTaskRoute(taskClass, env = process.env, scope = 'runtime'
   }
   const global = read(env, 'LLM_PROVIDER');
   if (global) return routeFromSpec(global, 'LLM_PROVIDER');
-  const nonProd = nonProdGeminiRoute(taskClass, env, scope);
-  if (nonProd) return nonProd;
-  return { provider: 'anthropic', model: null, source: 'default' };
+  return defaultGcpRoute(taskClass);
 }
 
 export function resolveTaskFallback(taskClass, env = process.env) {
@@ -514,37 +473,19 @@ function fallbackUnavailable(err) {
 }
 
 /**
- * Gateway Claude for a Gemini lane. Parent reply stays on Sonnet for every
- * caller. Every other lane keeps the caller's tier. An id this table does not
- * know stands in Haiku, which is the tier the old Bedrock peer used.
+ * The other provider. A Gemini lane's peer is Bedrock Haiku 4.5. A Bedrock
+ * primary still peers with that class's Gemini model.
  */
-function gatewayClaudePeer(callerModel, taskClass) {
-  if (taskClass === 'parent_reply') {
-    return { provider: 'gateway', model: GATEWAY_PARENT_REPLY_MODEL };
-  }
-  const known =
-    typeof callerModel === 'string' && Object.hasOwn(GATEWAY_CLAUDE_BY_HALE_ID, callerModel);
-  return {
-    provider: 'gateway',
-    model: known
-      ? GATEWAY_CLAUDE_BY_HALE_ID[callerModel]
-      : GATEWAY_CLAUDE_BY_HALE_ID['claude-haiku-5-5'],
-  };
-}
-
-/**
- * The other provider. A Gemini lane's peer is Gateway Claude. A Bedrock primary
- * still peers with Gemini. The Gemini model is never a Claude id.
- */
-export function crossProviderPeer(route, callerModel, taskClass) {
+export function crossProviderPeer(route, _callerModel, taskClass) {
   if (!route) return null;
-  if (route.provider === 'gemini') return gatewayClaudePeer(callerModel, taskClass);
+  if (route.provider === 'gemini') {
+    return { provider: 'bedrock', model: BEDROCK_FAILOVER_MODEL };
+  }
   if (route.provider === 'bedrock') {
-    const model =
-      typeof route.model === 'string' && route.model.startsWith('gemini-')
-        ? route.model
-        : DEFAULT_GEMINI_RUNTIME_MODEL;
-    return { provider: 'gemini', model };
+    return {
+      provider: 'gemini',
+      model: DEFAULT_GCP_MODELS[taskClass] ?? DEFAULT_GEMINI_RUNTIME_MODEL,
+    };
   }
   return null;
 }
@@ -1472,6 +1413,8 @@ export function withProviderFailover(primary, options) {
   }
   const messages = {
     create: (params, ...rest) => send('create', params, rest),
+    // Returned on this turn. A fallback must not make stream() a Promise:
+    // the caller reads finalMessage before the primary has answered.
     stream: (params, ...rest) => {
       const facade = createMessageFacade();
       driveStream(facade, params, rest).catch((err) => facade.fail(err));
@@ -1534,7 +1477,6 @@ function buildProvider(route, options, env, taskClass) {
   }
   if (route.provider === 'bedrock') {
     return createClaudeClient({
-      apiKey: options.apiKey,
       timeout: options.timeout,
       streamIdleTimeout: options.streamIdleTimeout,
       maxRetries: options.maxRetries,
@@ -1543,15 +1485,10 @@ function buildProvider(route, options, env, taskClass) {
       env: { ...env, LLM_PROVIDER: 'bedrock' },
     });
   }
-  return createClaudeClient({
-    apiKey: options.apiKey,
-    timeout: options.timeout,
-    streamIdleTimeout: options.streamIdleTimeout,
-    maxRetries: options.maxRetries,
-    fetch: options.fetch,
-    scope: options.scope,
-    env: { ...env, LLM_PROVIDER: 'anthropic' },
-  });
+  throw new LlmProviderError(
+    `direct Anthropic is not a Hale provider (class=${taskClass})`,
+    'anthropic_retired',
+  );
 }
 
 /**
@@ -1588,7 +1525,8 @@ export function createRoutedClient(options = {}) {
   });
   const dispatch = (method, params, rest) => {
     const { route, fallback } = live();
-    const chosen = failoverRoute(route, fallback, params?.model, taskClass);
+    const chosen =
+      options.failover === false ? null : failoverRoute(route, fallback, params?.model, taskClass);
     // The second attempt is the other provider. Leaving the caller's retry on
     // the primary spends another full timeout on the provider that just failed.
     const primary = clientFor(route, chosen ? { ...options, maxRetries: 0 } : options);

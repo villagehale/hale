@@ -104,10 +104,9 @@ export function createRoutedClient(options?: {
   now?: () => number;
   /** Tests pin the hedge wait. Production uses a real timer. */
   sleep?: (ms: number, signal?: AbortSignal) => Promise<unknown>;
+  /** False skips the cross-provider peer. The caller owns the next step. */
+  failover?: boolean;
 }): import('@anthropic-ai/sdk').default;
-
-/** Gateway Claude that serves a parent reply when Gemini does not. */
-export const GATEWAY_PARENT_REPLY_MODEL: string;
 
 /**
  * Milliseconds before a parent-reply hedge starts, or null when the hedge is off.

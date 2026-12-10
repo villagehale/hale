@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { pickLane } from '@hale/agent';
 import type { Database } from '@hale/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { JEV_MODEL } from '~/lib/pipeline/jev';
 import { clearForProvider } from '~/lib/pipeline/provider-clearance';
+import { FIRST_PASS_GEMINI_MODEL } from './first-pass-gemini';
 import { firstPassHybridEnabled } from './flag';
 import { hybridPassPredicate, runFirstPass, withDeadline, writeFirstPassDecisions } from './hybrid';
 import type { KidRelevanceItem, KidSkillInput } from './skill-contract';
@@ -76,7 +76,7 @@ describe('hybridPassPredicate', () => {
 describe('the first-pass path', () => {
   it('has no word-list regex and no keyword verdict', () => {
     const wordList = /\\{1,2}b\((?:\?:)?[A-Za-z]{2,}(?:\|[A-Za-z]{2,})+\)\\{1,2}b/;
-    for (const name of ['hybrid.ts', 'flag.ts', 'judge.ts']) {
+    for (const name of ['hybrid.ts', 'flag.ts', 'judge.ts', 'first-pass-gemini.ts']) {
       const source = readFileSync(new URL(`./${name}`, import.meta.url), 'utf8');
       expect(source, name).not.toMatch(wordList);
       expect(source, name).not.toMatch(/knownUnsafe|rule:known-unsafe|denylist/);
@@ -85,17 +85,23 @@ describe('the first-pass path', () => {
 });
 
 describe('runFirstPass request', () => {
-  it('sends the skill and the item text, and no body, through Jev', async () => {
-    vi.stubEnv('AI_GATEWAY_API_KEY', 'test-key-no-network');
+  it('sends the skill and the item text, and no body, through Gemini', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'AQ.test-no-network');
     const bodies: unknown[] = [];
+    const urls: string[] = [];
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (_url: string, init?: RequestInit) => {
+      vi.fn(async (url: string, init?: RequestInit) => {
+        urls.push(String(url));
         bodies.push(JSON.parse(String(init?.body)));
         return Response.json({
-          answers: {
-            verdict: { choice: 'adult', probabilities: { adult: 0.91, kid: 0.05, unsure: 0.04 } },
-          },
+          candidates: [
+            {
+              content: { parts: [{ text: '{"choice":"adult","confidence":0.91}' }] },
+              finishReason: 'STOP',
+            },
+          ],
+          usageMetadata: { promptTokenCount: 8, candidatesTokenCount: 4 },
         });
       }),
     );
@@ -114,14 +120,16 @@ describe('runFirstPass request', () => {
       },
     });
     expect(result.kind).toBe('answered');
+    expect(urls[0]).toContain(FIRST_PASS_GEMINI_MODEL);
+    expect(urls[0]).toContain('generativelanguage.googleapis.com');
     const body = bodies[0] as {
-      model: string;
-      state: KidSkillInput;
-      questions: { verdict: { instructions: string } };
+      systemInstruction?: { parts?: { text?: string }[] };
+      contents?: { parts?: { text?: string }[] }[];
     };
-    expect(body.model).toBe(JEV_MODEL);
-    expect(body.questions.verdict.instructions).toContain('Which items are about the kids');
-    expect(body.state.items[0]?.text).toBe('Wren platypus practice');
+    const system = body.systemInstruction?.parts?.map((part) => part.text ?? '').join('\n') ?? '';
+    expect(system).toContain('Which items are about the kids');
+    const state = JSON.parse(body.contents?.[0]?.parts?.[0]?.text ?? '{}') as KidSkillInput;
+    expect(state.items[0]?.text).toBe('Wren platypus practice');
     const keys: string[] = [];
     const walk = (value: unknown) => {
       if (!value || typeof value !== 'object') return;
@@ -130,8 +138,11 @@ describe('runFirstPass request', () => {
         walk(child);
       }
     };
-    walk(body.state);
+    walk(state);
     expect(keys).not.toEqual(expect.arrayContaining(['body', 'snippet', 'html', 'payload']));
+    if (result.kind === 'answered') {
+      expect(result.models.get('i0')).toBe(FIRST_PASS_GEMINI_MODEL);
+    }
   });
 });
 

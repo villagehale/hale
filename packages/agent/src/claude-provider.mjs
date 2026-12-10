@@ -45,7 +45,20 @@ export class LlmProviderError extends Error {
 }
 
 /** Hale id -> Bedrock foundation model id and the inference profiles that exist. */
+export const BEDROCK_FAILOVER_MODEL = 'claude-haiku-4-5';
+
 export const BEDROCK_MODELS = {
+  // Dated profile. Haiku 4.5 answered on this account (Dec 3 2026). Claude 5.5 did not.
+  'claude-haiku-4-5': {
+    modelId: 'anthropic.claude-haiku-4-5-20251001-v1:0',
+    profiles: {
+      us: 'us.anthropic.claude-haiku-4-5-20251001-v1:0',
+      eu: 'eu.anthropic.claude-haiku-4-5-20251001-v1:0',
+      au: 'au.anthropic.claude-haiku-4-5-20251001-v1:0',
+      jp: 'jp.anthropic.claude-haiku-4-5-20251001-v1:0',
+      global: 'global.anthropic.claude-haiku-4-5-20251001-v1:0',
+    },
+  },
   'claude-haiku-5-5': {
     modelId: 'anthropic.claude-haiku-5-5',
     profiles: {
@@ -79,10 +92,8 @@ export const BEDROCK_MODELS = {
   },
 };
 
-// A Bedrock call names the 5.5 profile. The Hale account is not granted Claude 5.5
-// (403, Dec 3 and Dec 7 2026), so a Gemini lane does not fail over to Bedrock.
-// It fails over to Gateway Claude. See model-router.mjs. Bedrock remains a
-// primary when a route asks for it.
+// Gemini failover uses claude-haiku-4-5. The 5.5 profiles stay for an explicit
+// route. The Hale account is not granted Claude 5.5 (403, Dec 3 and Dec 7 2026).
 
 const GEOS = new Set(['us', 'ca', 'eu', 'au', 'jp', 'global']);
 
@@ -300,24 +311,37 @@ function loadAnthropicBedrock() {
   return ctor;
 }
 
-function noteStay(reason, feature) {
-  const key = feature ? `${reason}:${feature}` : reason;
-  if (noted.has(key)) return;
-  noted.add(key);
-  const featurePart = feature ? ` feature=${feature}` : '';
-  console.info(`llm_provider stayed=anthropic reason=${reason}${featurePart}`);
+/** A Claude model id, including one prefixed with the Anthropic creator on a gateway. */
+export function isClaudeModel(model) {
+  if (typeof model !== 'string') return false;
+  const id = model.trim().toLowerCase();
+  return id.includes('claude') || id.startsWith('anthropic/');
 }
 
-function anthropicStay(options, env, reason, feature) {
-  const apiKey = options.apiKey ?? read(env, 'ANTHROPIC_API_KEY');
-  if (!apiKey) {
-    const featurePart = feature ? ` feature=${feature}` : '';
-    throw new LlmProviderError(
-      `llm_provider stayed=anthropic reason=${reason}${featurePart}; ANTHROPIC_API_KEY is not set`,
-      reason,
-    );
+function rejectGatewayClaude(params) {
+  if (!isClaudeModel(params?.model)) return;
+  throw new LlmProviderError('Claude is not sent through the AI Gateway', 'anthropic_retired');
+}
+
+function guardGatewayClaude(client) {
+  const messages = client.messages;
+  for (const name of ['create', 'stream', 'countTokens']) {
+    const original = messages[name];
+    if (typeof original !== 'function') continue;
+    const bound = original.bind(messages);
+    messages[name] = (params, ...rest) => {
+      rejectGatewayClaude(params);
+      return bound(params, ...rest);
+    };
   }
-  return new Anthropic(anthropicOptions({ ...options, apiKey, baseURL: undefined }));
+  return client;
+}
+
+function serverToolUnsupported(feature) {
+  const err = new Error(`llm_provider: Bedrock cannot serve ${feature}`);
+  err.status = 400;
+  err.name = 'BadRequestError';
+  return err;
 }
 
 /**
@@ -387,14 +411,9 @@ export function attachModelRouting(client, ctx) {
       return (params, ...rest) => {
         const feature = serverToolFeature(params);
         if (feature) {
-          let stayed;
-          try {
-            stayed = ctx.stay('server_tool', feature);
-          } catch (err) {
-            return Promise.reject(err);
-          }
-          const method = stayed.messages[prop];
-          return method.call(stayed.messages, params, ...rest);
+          const err = serverToolUnsupported(feature);
+          if (prop === 'stream') throw err;
+          return Promise.reject(err);
         }
         const model = bedrockModelId(params?.model, ctx.geo);
         return value.call(target, { ...params, model }, ...rest);
@@ -464,28 +483,21 @@ function bedrockClient(options, env) {
       streamIdleTimeout: options.streamIdleTimeout,
     }),
   });
-  let stayed;
-  return attachModelRouting(raw, {
-    geo,
-    stay(reason, feature) {
-      noteStay(reason, feature);
-      stayed ??= anthropicStay(options, env, reason, feature);
-      return stayed;
-    },
-  });
+  return attachModelRouting(raw, { geo });
 }
 
 /**
  * The only Anthropic / AnthropicBedrock construction in the repo.
- * A baseURL (the AI Gateway) stays on the Anthropic SDK even when the switch is Bedrock.
+ * A baseURL is the AI Gateway, and it refuses a Claude model. There is no
+ * direct Anthropic client.
  */
 export function createClaudeClient(options = {}) {
   const env = options.env ?? process.env;
-  if (options.baseURL || resolveLlmProvider(env, options.scope ?? 'runtime') === 'anthropic') {
-    const client = new Anthropic(anthropicOptions(options));
-    // A baseURL is the AI Gateway. Its count_tokens route may not exist; the
-    // spend cap still needs a number from this same client.
-    return options.baseURL ? withCountTokensFallback(client) : client;
+  if (options.baseURL) {
+    return guardGatewayClaude(withCountTokensFallback(new Anthropic(anthropicOptions(options))));
   }
-  return bedrockClient(options, env);
+  if (resolveLlmProvider(env, options.scope ?? 'runtime') === 'bedrock') {
+    return bedrockClient(options, env);
+  }
+  throw new LlmProviderError('direct Anthropic is not a Hale provider', 'anthropic_retired');
 }

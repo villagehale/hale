@@ -126,10 +126,32 @@ describe('bedrock sends the 5.5 profile', () => {
       expect(url).not.toContain('claude-haiku-4-5');
     }
   });
+
+  it('sends Haiku 4.5 on the dated us profile', async () => {
+    const urls: string[] = [];
+    const client = createClaudeClient({
+      timeout: 1000,
+      maxRetries: 0,
+      env: BEDROCK_ENV,
+      fetch: async (url: unknown) => {
+        urls.push(String(url));
+        return new Response('{}', { status: 400 });
+      },
+    });
+    await client.messages
+      .create({
+        model: 'claude-haiku-4-5',
+        max_tokens: 8,
+        messages: [{ role: 'user', content: 'hi' }],
+      })
+      .catch(() => undefined);
+    const url = decodeURIComponent(urls[0] ?? '');
+    expect(url).toContain('us.anthropic.claude-haiku-4-5-20251001-v1:0');
+  });
 });
 
 describe('attachModelRouting', () => {
-  it('rewrites the model id and leaves a server tool on the stay client', async () => {
+  it('rewrites the model id and refuses a server tool instead of calling Anthropic', async () => {
     const seen: unknown[] = [];
     const fake = {
       timeout: 50,
@@ -140,39 +162,21 @@ describe('attachModelRouting', () => {
         },
       },
     };
-    const stay = {
-      messages: {
-        create: async (params: unknown) => {
-          seen.push({ stay: params });
-          return { via: 'anthropic' };
-        },
-        countTokens: async () => ({ input_tokens: 7 }),
-      },
-    };
-    const reasons: string[] = [];
-    const routed = attachModelRouting(fake, {
-      geo: 'us',
-      stay(reason, feature) {
-        reasons.push(feature ? `${reason}:${feature}` : reason);
-        return stay;
-      },
-    });
+    const routed = attachModelRouting(fake, { geo: 'us' });
     expect(routed.timeout).toBe(50);
     expect(await routed.messages.create({ model: HAIKU, max_tokens: 8, messages: [] })).toEqual({
       via: 'bedrock',
     });
     expect(seen[0]).toMatchObject({ model: 'us.anthropic.claude-haiku-5-5' });
-    expect(
-      await routed.messages.create({
+    await expect(
+      routed.messages.create({
         model: HAIKU,
         max_tokens: 8,
         messages: [],
         tools: [{ name: 'web_search', type: 'web_search_20250305' }],
       }),
-    ).toEqual({ via: 'anthropic' });
-    expect(seen[1]).toMatchObject({
-      stay: { model: HAIKU, tools: [{ type: 'web_search_20250305' }] },
-    });
+    ).rejects.toMatchObject({ status: 400 });
+    expect(seen).toHaveLength(1);
     const counted = await routed.messages.countTokens?.({
       model: HAIKU,
       messages: [{ role: 'user', content: 'hi' }],
@@ -183,7 +187,6 @@ describe('attachModelRouting', () => {
         messages: [{ role: 'user', content: 'hi' }],
       }),
     });
-    expect(reasons).toEqual(['server_tool:web_search_20250305']);
   });
 
   it('counts tokens on the same client when that client has the method', async () => {
@@ -197,12 +200,7 @@ describe('attachModelRouting', () => {
         },
       },
     };
-    const routed = attachModelRouting(fake, {
-      geo: 'us',
-      stay() {
-        throw new Error('countTokens must not stay on direct Anthropic');
-      },
-    });
+    const routed = attachModelRouting(fake, { geo: 'us' });
     expect(await routed.messages.countTokens?.({ model: HAIKU })).toEqual({ input_tokens: 3 });
     expect(seen).toEqual([{ model: HAIKU }]);
   });
@@ -216,12 +214,7 @@ describe('attachModelRouting', () => {
         },
       },
     };
-    const routed = attachModelRouting(fake, {
-      geo: 'us',
-      stay() {
-        throw new Error('countTokens must not stay on direct Anthropic');
-      },
-    });
+    const routed = attachModelRouting(fake, { geo: 'us' });
     const request = { model: HAIKU, messages: [{ role: 'user', content: 'hi' }] };
     expect(await routed.messages.countTokens?.(request)).toEqual({
       input_tokens: estimateInputTokens(request),
@@ -236,40 +229,15 @@ describe('createClaudeClient', () => {
     restoreEnv(original);
   });
 
-  it('sends the Hale model id when the switch is unset', async () => {
-    const seen: { url: string; body: string }[] = [];
-    const client = createClaudeClient({
-      apiKey: 'test-key',
-      timeout: 30_000,
-      maxRetries: 0,
-      env: {},
-      fetch: async (input: string | URL | Request, init?: { body?: unknown }) => {
-        const url =
-          typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-        const body =
-          typeof init?.body === 'string'
-            ? init.body
-            : input instanceof Request
-              ? await input.text()
-              : '';
-        seen.push({ url, body });
-        return new Response(JSON.stringify(MESSAGE), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        });
-      },
-    });
-    expect(client.timeout).toBe(30_000);
-    expect(client.maxRetries).toBe(0);
-    const reply = await client.messages.create({
-      model: HAIKU,
-      max_tokens: 8,
-      messages: [{ role: 'user', content: 'hi' }],
-    });
-    expect(reply.content).toEqual(MESSAGE.content);
-    expect(seen).toHaveLength(1);
-    expect(seen[0]?.url).toContain('api.anthropic.com');
-    expect(JSON.parse(seen[0]?.body ?? '')).toMatchObject({ model: HAIKU });
+  it('refuses a direct Anthropic client when the switch is unset', () => {
+    expect(() =>
+      createClaudeClient({
+        apiKey: 'test-key',
+        timeout: 30_000,
+        maxRetries: 0,
+        env: {},
+      }),
+    ).toThrow(/direct Anthropic/);
   });
 
   it('keeps a gateway base URL on the Anthropic SDK when the switch is bedrock', async () => {
@@ -299,13 +267,12 @@ describe('createClaudeClient', () => {
     expect(seen[0]).not.toContain('bedrock');
   });
 
-  it('builds a Bedrock client without calling AWS, and keeps server tools on Anthropic', async () => {
+  it('builds a Bedrock client without calling AWS, and refuses a server tool', async () => {
     const seen: { url: string; body: string }[] = [];
     const client = createClaudeClient({
-      apiKey: 'test-key',
       timeout: 12_000,
       maxRetries: 0,
-      env: { ...BEDROCK_ENV, ANTHROPIC_API_KEY: 'test-key' },
+      env: BEDROCK_ENV,
       fetch: async (input: string | URL | Request, init?: { body?: unknown }) => {
         const url =
           typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
@@ -326,23 +293,23 @@ describe('createClaudeClient', () => {
     expect(client.timeout).toBe(12_000);
     expect(client.maxRetries).toBe(0);
     expect(seen).toEqual([]);
-    await client.messages.create({
-      model: HAIKU,
-      max_tokens: 8,
-      messages: [{ role: 'user', content: 'hi' }],
-      tools: [{ name: 'web_fetch', type: 'web_fetch_20260209', max_uses: 1 }] as never,
-    });
-    expect(seen[0]?.url).toContain('api.anthropic.com');
-    expect(seen[0]?.url).not.toContain('bedrock');
-    expect(JSON.parse(seen[0]?.body ?? '')).toMatchObject({ model: HAIKU });
+    await expect(
+      client.messages.create({
+        model: HAIKU,
+        max_tokens: 8,
+        messages: [{ role: 'user', content: 'hi' }],
+        tools: [{ name: 'web_fetch', type: 'web_fetch_20260209', max_uses: 1 }] as never,
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(seen).toEqual([]);
     const countRequest = {
       model: HAIKU,
       messages: [{ role: 'user' as const, content: 'hi' }],
     };
     const counted = await client.messages.countTokens(countRequest);
     expect(counted.input_tokens).toBe(4);
-    expect(seen[1]?.url).toContain('count_tokens');
-    expect(seen[1]?.url).not.toContain('api.anthropic.com');
+    expect(seen[0]?.url).toContain('count_tokens');
+    expect(seen[0]?.url).toContain('bedrock');
   });
 
   it('counts on the gateway and estimates when that host has no count_tokens', async () => {
@@ -370,7 +337,7 @@ describe('createClaudeClient', () => {
       },
     });
     const request = {
-      model: HAIKU,
+      model: 'deepseek/deepseek-v4-flash',
       max_tokens: 8,
       messages: [{ role: 'user' as const, content: 'hi' }],
     };
@@ -398,7 +365,7 @@ describe('createClaudeClient', () => {
         }),
     });
     const counted = await client.messages.countTokens({
-      model: HAIKU,
+      model: 'deepseek/deepseek-v4-flash',
       messages: [{ role: 'user', content: 'hi' }],
     });
     expect(counted.input_tokens).toBe(11);
@@ -419,13 +386,13 @@ describe('createClaudeClient', () => {
     });
     await expect(
       client.messages.countTokens({
-        model: HAIKU,
+        model: 'deepseek/deepseek-v4-flash',
         messages: [{ role: 'user', content: 'hi' }],
       }),
     ).rejects.toMatchObject({ status: 401 });
   });
 
-  it('names a server tool that cannot stay on Anthropic because the key is missing', async () => {
+  it('names a server tool Bedrock cannot serve, and does not call out', async () => {
     const client = createClaudeClient({
       timeout: 1000,
       maxRetries: 0,
@@ -441,7 +408,7 @@ describe('createClaudeClient', () => {
         messages: [{ role: 'user', content: 'hi' }],
         tools: [{ name: 'web_search', type: 'web_search_20250305' }],
       }),
-    ).rejects.toThrow(/stayed=anthropic reason=server_tool feature=web_search_20250305/);
+    ).rejects.toThrow(/Bedrock cannot serve web_search_20250305/);
   });
 
   it('refuses to build a Bedrock client with no region or keys', () => {
@@ -512,18 +479,20 @@ describe('the factory does not open a socket by being constructed', () => {
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const port = (server.address() as AddressInfo).port;
     try {
-      createClaudeClient({
-        apiKey: 'test-key',
-        timeout: 1000,
-        maxRetries: 0,
-        env: {},
-        fetch: async (input: string | URL | Request) => {
-          hits.push(
-            typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
-          );
-          return new Response('{}', { status: 500 });
-        },
-      });
+      expect(() =>
+        createClaudeClient({
+          apiKey: 'test-key',
+          timeout: 1000,
+          maxRetries: 0,
+          env: {},
+          fetch: async (input: string | URL | Request) => {
+            hits.push(
+              typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
+            );
+            return new Response('{}', { status: 500 });
+          },
+        }),
+      ).toThrow(/direct Anthropic/);
       expect(hits).toEqual([]);
       expect(port).toBeGreaterThan(0);
     } finally {

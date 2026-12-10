@@ -4,7 +4,7 @@
 //
 //   pnpm --filter @hale/web booked-detection:dry-run scripts/fixtures/booked-detection/envelopes.json
 //
-// ANTHROPIC_API_KEY must be set — this calls the real classifyChildEventEmail
+// GEMINI_API_KEY must be set — this calls the real classifyChildEventEmail
 // extractor (skills off disk). It writes no booking row and sends no SMS. Do not
 // point it at a real mailbox export; the fixture set is invented providers only.
 
@@ -20,9 +20,9 @@ if (!file) {
   console.error('usage: tsx scripts/booked-detection-dry-run.ts <envelopes.json>');
   process.exit(1);
 }
-if (!process.env.ANTHROPIC_API_KEY) {
+if (!process.env.GEMINI_API_KEY) {
   console.error(
-    'ANTHROPIC_API_KEY is not set. This dry-run calls the extractor and writes nothing.',
+    'GEMINI_API_KEY is not set. This dry-run calls the extractor and writes nothing.',
   );
   process.exit(1);
 }
