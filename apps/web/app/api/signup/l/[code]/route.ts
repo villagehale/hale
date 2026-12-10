@@ -1,12 +1,10 @@
-import { schema } from '@hale/db';
-import { and, eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '~/lib/db';
 import { providerCredentialsEnabled } from '~/lib/signup/credentials/flag';
 import { saveProviderCredentials } from '~/lib/signup/credentials/store';
 import { consumeLoginLink, lookupLoginLink } from '~/lib/signup/login-link/store';
-import { writePlanAudit } from '~/lib/signup/plan/store';
+import { clearLoginWait, writePlanAudit } from '~/lib/signup/plan/store';
 
 export const runtime = 'nodejs';
 
@@ -53,22 +51,11 @@ export async function POST(
   }
   await consumeLoginLink(db(), { id: looked.id, now });
   if (looked.offerId) {
-    const offers = schema.authorizedSignupOffers;
-    const [offer] = await db()
-      .select({ availability: offers.planAvailability })
-      .from(offers)
-      .where(and(eq(offers.id, looked.offerId), eq(offers.familyId, looked.familyId)))
-      .limit(1);
-    const kind =
-      offer?.availability && typeof offer.availability.kind === 'string'
-        ? offer.availability.kind
-        : null;
-    if (kind === 'password_rejected') {
-      await db()
-        .update(offers)
-        .set({ planAvailability: null, planAvailabilityAt: null, updatedAt: now })
-        .where(and(eq(offers.id, looked.offerId), eq(offers.familyId, looked.familyId)));
-    }
+    await clearLoginWait(db(), {
+      offerId: looked.offerId,
+      familyId: looked.familyId,
+      now,
+    });
     await writePlanAudit(db(), {
       familyId: looked.familyId,
       actor: looked.parentUserId,

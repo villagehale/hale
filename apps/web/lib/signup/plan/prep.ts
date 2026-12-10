@@ -309,52 +309,21 @@ export async function runDueSignupPlanPrep(
         ? { labelsFromPage: true }
         : {}),
     };
-    const draft = await deps.writer.write(facts);
-    const written = draft ? asBubbles(draft.bubbles) : null;
-    if (!draft || !written) {
-      console.warn({ offerId: offer.id, kind, code: 'unwritten' }, 'signup plan prep: not sent');
-      await pageUnwrittenOnTerms(database, offer.familyId, offer.id);
-      notices.push({ offerId: offer.id, kind, outcome: 'unwritten' });
-      continue;
-    }
-    const card = carriesCard
-      ? await loginLinkForNotice(database, {
-          familyId: offer.familyId,
-          parentUserId: offer.parentUserId,
-          offerId: offer.id,
-          providerHost: host,
-          purpose: { kind, sessionLabel, opensAt, card: draft.card },
-          now: sweep.now,
-        })
-      : null;
-    const link = card?.status === 'minted' ? card : null;
-    const delivered = await deps.deliver({
-      familyId: offer.familyId,
-      parentUserId: offer.parentUserId,
-      offerId: offer.id,
-      kind,
-      noticeKey: `${offer.id}:${kind}`,
-      parts: withLinkBubbles(written, link),
-      now: sweep.now,
-    });
-    if (delivered !== 'sent') {
-      notices.push({ offerId: offer.id, kind, outcome: delivered });
-      continue;
-    }
-    await recordPlanNotice(database, {
-      familyId: offer.familyId,
-      offerId: offer.id,
-      providerHost: host,
-      kind,
-      now: sweep.now,
-    });
-    await writePlanAudit(database, {
-      familyId: offer.familyId,
-      actor: offer.parentUserId,
-      offerId: offer.id,
-      after: { step: `plan_${kind}`, host },
-    });
-    notices.push({ offerId: offer.id, kind, outcome: 'sent' });
+    const outcome = await deliverRecordedPrepNotice(
+      database,
+      {
+        familyId: offer.familyId,
+        parentUserId: offer.parentUserId,
+        offerId: offer.id,
+        providerHost: host,
+        kind,
+        facts,
+        carriesCard,
+        now: sweep.now,
+      },
+      deps,
+    );
+    notices.push({ offerId: offer.id, kind, outcome });
   }
   return { notices };
 }
@@ -371,6 +340,79 @@ async function pageUnwrittenOnTerms(
     facts: { moment: 'run_notice' },
     ref: offerId,
   });
+}
+
+/**
+ * The recorded prep notice: the writer's bubbles, the login card when this kind carries
+ * one, then the row that makes a later sweep send this kind at most once. The day-before
+ * sweep and a plan that has already reached its open with no city login use this same send.
+ */
+export async function deliverRecordedPrepNotice(
+  database: Database,
+  input: {
+    familyId: string;
+    parentUserId: string;
+    offerId: string;
+    providerHost: string;
+    kind: PlanPrepKind;
+    facts: PlanPrepFacts;
+    carriesCard: boolean;
+    now: Date;
+  },
+  deps: PlanPrepDeps,
+): Promise<PlanPrepSummary['outcome']> {
+  const draft = await deps.writer.write(input.facts);
+  const written = draft ? asBubbles(draft.bubbles) : null;
+  if (!draft || !written) {
+    console.warn(
+      { offerId: input.offerId, kind: input.kind, code: 'unwritten' },
+      'signup plan prep: not sent',
+    );
+    await pageUnwrittenOnTerms(database, input.familyId, input.offerId);
+    return 'unwritten';
+  }
+  const linkKind = input.kind === 'login_ask' || input.kind === 'account_prep' ? input.kind : null;
+  const card =
+    input.carriesCard && linkKind
+      ? await loginLinkForNotice(database, {
+          familyId: input.familyId,
+          parentUserId: input.parentUserId,
+          offerId: input.offerId,
+          providerHost: input.providerHost,
+          purpose: {
+            kind: linkKind,
+            sessionLabel: input.facts.sessionLabel ?? input.facts.loginCard?.sessionLabel ?? null,
+            opensAt: input.facts.loginCard?.opensAt ?? null,
+            card: draft.card,
+          },
+          now: input.now,
+        })
+      : null;
+  const link = card?.status === 'minted' ? card : null;
+  const delivered = await deps.deliver({
+    familyId: input.familyId,
+    parentUserId: input.parentUserId,
+    offerId: input.offerId,
+    kind: input.kind,
+    noticeKey: `${input.offerId}:${input.kind}`,
+    parts: withLinkBubbles(written, link),
+    now: input.now,
+  });
+  if (delivered !== 'sent') return delivered;
+  await recordPlanNotice(database, {
+    familyId: input.familyId,
+    offerId: input.offerId,
+    providerHost: input.providerHost,
+    kind: input.kind,
+    now: input.now,
+  });
+  await writePlanAudit(database, {
+    familyId: input.familyId,
+    actor: input.parentUserId,
+    offerId: input.offerId,
+    after: { step: `plan_${input.kind}`, host: input.providerHost },
+  });
+  return 'sent';
 }
 
 /**

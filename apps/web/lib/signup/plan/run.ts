@@ -60,9 +60,10 @@ import { signupProviderHost, typedOutsideGrant } from '../consent';
 import { providerAccountCreateEnabled, providerCredentialsEnabled } from '../credentials/flag';
 import { markCredentialsStale, readCredentialsForRun } from '../credentials/store';
 import { deliverSignupBubbles } from '../deliver-bubbles';
-import { signupVerifiedConfirmationEnabled } from '../flag';
+import { authorizedSignupEnabled, signupVerifiedConfirmationEnabled } from '../flag';
 import { loginLinkExpiresAt } from '../login-link/code';
 import { mintFreshLoginLink } from '../login-link/store';
+import { paymentHandoffEnabled } from '../payment-handoff/flag';
 import { BROWSER_USE_REGISTRATION_RESERVE_USD, signupSpendingCap } from '../run';
 import { releaseSignupHelpAttempt, signupHelpSlotReleaseEnabled } from '../signup-help-season';
 import {
@@ -100,7 +101,9 @@ import {
 import {
   type PlanNoticeKind,
   type PlanPrepDeps,
+  deliverRecordedPrepNotice,
   firstChoiceLabel,
+  hasPlanNotice,
   sendSignupPlanNotice,
 } from './prep';
 import {
@@ -1452,6 +1455,26 @@ async function runOnePlan(
       const parked = await parkAndTell(database, plan, result, now, host, deps);
       if (parked) return parked;
     }
+    // A run that never started because there is no city login. The same ask as the
+    // day-before sweep, when those gates are on. A started run, or one with a live view, ends as it did.
+    if (
+      result.outcome === 'needs_login' &&
+      result.detail === 'no_provider_session' &&
+      result.charged === 'nothing' &&
+      result.liveViewUrl === null &&
+      result.runId === null &&
+      result.sessionId === null
+    ) {
+      const asked = await askParentForSavedLogin(
+        database,
+        plan,
+        now,
+        providerHost,
+        deps,
+        allowanceHeld,
+      );
+      if (asked) return asked;
+    }
     await pageIfReviewMayHavePlaced(result.charged, result.detail);
     // The engine kept this browser only for a link that did not go, and a captcha's live view
     // never goes in a text whatever the outcome reads. Scoped to takeover steps: a checkout
@@ -1834,10 +1857,18 @@ async function runOnePlan(
   }
   // After a takeover the parent is signed in on the browser itself: no saved login is needed,
   // on the sweep that picks the session up or on any sweep that waits on that turn after it.
+  // A class already open never reached the day-before login ask. With the credential gates
+  // on, this is that same ask, and the plan waits to run again once the parent saves it.
+  const askForSavedLogin = () =>
+    askParentForSavedLogin(database, plan, now, providerHost, deps, allowanceHeld);
   if (!stored && !credentials && !lastTakeover && !onAutoPath) {
+    const asked = await askForSavedLogin();
+    if (asked) return asked;
     return handBack('no_provider_session', 'needs_login');
   }
   if (signInResume && !credentials) {
+    const asked = await askForSavedLogin();
+    if (asked) return asked;
     return handBack('no_provider_session', 'needs_login');
   }
   // VIL-825. An earlier sweep claimed this plan and stored no run's id: a run that nobody can
@@ -2057,6 +2088,104 @@ function askedStartFromAvailability(availability: Record<string, unknown> | null
     if (typeof starts === 'string' && starts.trim()) return starts;
   }
   return typeof availability.askedStart === 'string' ? availability.askedStart : null;
+}
+
+/** The credential gates the login ask already lives behind. Any one off leaves the hand-back as it was. */
+function savedLoginAskEnabled(familyId: string): boolean {
+  return (
+    providerCredentialsEnabled() &&
+    authorizedSignupEnabled(familyId) &&
+    registrationPlanRunEnabled(familyId) &&
+    paymentHandoffEnabled(familyId)
+  );
+}
+
+/**
+ * The day-before login ask, for a plan that stopped because it has no city login.
+ * Null when a gate is off, an ops stop is on, or the ask did not go: the caller keeps
+ * today's hand-back. One `login_ask` row per offer, so a later sweep does not send another.
+ * A sent ask parks the plan; saving the login clears that wait and the next sweep runs it.
+ */
+async function askParentForSavedLogin(
+  database: Database,
+  plan: ClaimedPlan,
+  now: Date,
+  providerHost: string,
+  deps: PlanRunDeps,
+  allowanceHeld: boolean,
+): Promise<PlanRunSummary | null> {
+  if (!savedLoginAskEnabled(plan.familyId)) return null;
+  if (await planOpsStopped(database, plan)) return null;
+  if (!(await hasPlanNotice(database, plan.offerId, 'login_ask'))) {
+    const timeZone = await parentTimeZone(database, plan.parentUserId);
+    const opensAt = planOpensAtLocal(plan.opensAt, timeZone);
+    const cardOpen = plan.opensAt.getTime() > loginLinkExpiresAt(now).getTime() ? opensAt : null;
+    const sessionLabel = firstChoiceLabel(plan.sessions, plan.choiceIds);
+    const sent = await deliverRecordedPrepNotice(
+      database,
+      {
+        familyId: plan.familyId,
+        parentUserId: plan.parentUserId,
+        offerId: plan.offerId,
+        providerHost,
+        kind: 'login_ask',
+        carriesCard: true,
+        now,
+        facts: {
+          kind: 'login_ask',
+          childFirstName: await childFirstName(database, {
+            familyId: plan.familyId,
+            childId: plan.childId,
+          }),
+          opensAt,
+          host: providerHost,
+          language: await readParentLanguage(database, {
+            familyId: plan.familyId,
+            parentUserId: plan.parentUserId,
+          }),
+          sessionLabel,
+          loginCard: { sessionLabel, opensAt: cardOpen },
+          ...((await someOfferHasTerms(database, {
+            familyId: plan.familyId,
+            offerIds: [plan.offerId],
+          }))
+            ? { labelsFromPage: true }
+            : {}),
+        },
+      },
+      deps.prep ?? signupPlanPrepDepsFromEnv(database),
+    );
+    if (sent !== 'sent') return null;
+  }
+  const parked = await parkUnlessOpsStopped(database, {
+    offerId: plan.offerId,
+    familyId: plan.familyId,
+    availability: { kind: 'needs_login' },
+    now,
+  });
+  if (parked === 'ops_stopped') return null;
+  if (allowanceHeld) {
+    await recordBrowserUseCost(database, {
+      offerId: plan.offerId,
+      familyId: plan.familyId,
+      sessionCostUsd: '0',
+      sessionId: null,
+      now,
+      readCost: browserUseSessionCostReader(deps.readSessionCost),
+    });
+  }
+  await writePlanAudit(database, {
+    familyId: plan.familyId,
+    actor: plan.parentUserId,
+    offerId: plan.offerId,
+    after: { step: 'plan_parked', kind: 'needs_login', host: providerHost },
+  });
+  return {
+    offerId: plan.offerId,
+    outcome: 'needs_login',
+    detail: 'no_provider_session',
+    notice: 'sent',
+  };
 }
 
 /** Null when an ops stop is on the plan: nothing was parked and the parent was asked nothing. */

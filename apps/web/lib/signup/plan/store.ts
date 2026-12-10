@@ -241,6 +241,29 @@ export async function parkSignupPlan(
   return rows.length > 0;
 }
 
+/**
+ * A saved city login lifts the wait a rejected password or a missing login parked.
+ * Any other availability stays, so a parent answering a different question is not cleared.
+ */
+export async function clearLoginWait(
+  database: Database,
+  input: { offerId: string; familyId: string; now: Date },
+): Promise<boolean> {
+  const offers = schema.authorizedSignupOffers;
+  const rows = await database
+    .update(offers)
+    .set({ planAvailability: null, planAvailabilityAt: null, updatedAt: input.now })
+    .where(
+      and(
+        eq(offers.id, input.offerId),
+        eq(offers.familyId, input.familyId),
+        sql`${offers.planAvailability} ->> 'kind' in ('password_rejected', 'needs_login')`,
+      ),
+    )
+    .returning({ id: offers.id });
+  return rows.length > 0;
+}
+
 export interface ClaimedPlan {
   offerId: string;
   familyId: string;
@@ -853,7 +876,7 @@ export async function loadConversablePlans(
             or(
               gt(offers.planOpensAt, input.now),
               eq(offers.planAlreadyOpen, true),
-              sql`${offers.planAvailability} ->> 'kind' in ('options_mismatch', 'password_rejected')`,
+              sql`${offers.planAvailability} ->> 'kind' in ('options_mismatch', 'password_rejected', 'needs_login')`,
               // VIL-715: an ask with terms stays a plan past its open, never a one-shot.
               registrationPreflightEnabled(input.familyId)
                 ? sql`${offers.status} = 'pending' and exists (select 1 from ${schema.authorizedSignupTerms} where ${schema.authorizedSignupTerms.offerId} = ${offers.id})`
