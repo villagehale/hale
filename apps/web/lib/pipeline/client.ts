@@ -94,10 +94,9 @@ export interface AnthropicBudget {
  * The ONE web door that builds a Claude client (audit P1-7). Construction itself
  * is createRoutedClient in @hale/agent, class parent_reply. This function forces
  * every caller to state a budget, because the SDK's silent defaults (600s, 2
- * retries) are bigger than every serverless window this app runs in. On the
- * Anthropic provider a missing key throws (a silent no-op client is not a client).
- * A Bedrock route does not require the Anthropic key here. Unset routing is the
- * same Anthropic client as before.
+ * retries) are bigger than every serverless window this app runs in. A missing
+ * Gemini key throws when the client is built. Unset routing is the Gemini
+ * default. A Bedrock route needs its own credentials.
  */
 /**
  * Every client this factory returns is ALSO handed through `traceAnthropic`
@@ -138,9 +137,8 @@ export function taskClassForStage(stage: HaleStage | undefined): ModelTaskClass 
 }
 
 /**
- * True when the lane's route has its credential. This replaces bare
- * `process.env.ANTHROPIC_API_KEY` checks, so a lane routed to Gemini still runs
- * on a deployment that carries no Anthropic key (Preview, Development).
+ * True when the lane's route has its credential. A Gemini lane runs without an
+ * Anthropic key. A missing Gemini key is still a named error at the call.
  */
 export function modelConfigured(taskClass: ModelTaskClass = 'parent_reply'): boolean {
   let provider: string;
@@ -153,7 +151,6 @@ export function modelConfigured(taskClass: ModelTaskClass = 'parent_reply'): boo
   if (provider === 'bedrock') {
     return Boolean(process.env.BEDROCK_AWS_ACCESS_KEY_ID ?? process.env.AWS_ACCESS_KEY_ID);
   }
-  if (provider === 'anthropic') return Boolean(process.env.ANTHROPIC_API_KEY);
   if (provider === 'gateway') return Boolean(process.env.AI_GATEWAY_API_KEY);
   return false;
 }
@@ -169,25 +166,20 @@ export function budgetedAnthropic(
      * `MODEL_ROUTE_*` cannot move it, and the key check reads that same env.
      */
     env?: Record<string, string | undefined>;
+    /** False skips the router's peer. The caller owns the next step. */
+    failover?: boolean;
   } = {},
 ): Anthropic {
   const taskClass = trace.taskClass ?? taskClassForStage(trace.stage);
-  const env = trace.env ?? process.env;
-  if (
-    resolveTaskRoute(taskClass, env, 'runtime').provider === 'anthropic' &&
-    !env.ANTHROPIC_API_KEY
-  ) {
-    throw new Error('ANTHROPIC_API_KEY is not set');
-  }
   return traceAnthropic(
     createRoutedClient({
       taskClass,
-      apiKey: env.ANTHROPIC_API_KEY,
       timeout: budget.timeout,
       maxRetries: budget.maxRetries,
       fetch: budget.fetch,
       scope: 'runtime',
       ...(trace.env ? { env: trace.env } : {}),
+      ...(trace.failover === false ? { failover: false } : {}),
     }) as Anthropic,
     { stage: trace.stage },
   );
@@ -219,10 +211,10 @@ export function budgetedAiGateway(
   );
 }
 
-/** Haiku for the kid-relevance first pass. One attempt, 12s, then the current judge. */
+/** Bedrock Haiku for the kid-relevance first pass. One attempt, 12s, then the current judge. */
 export const FIRST_PASS_HAIKU_BUDGET = { timeout: 12_000, maxRetries: 0 } as const;
 
-const FIRST_PASS_ESCALATION_DEFAULT = 'gateway:anthropic/claude-haiku-5.5';
+const FIRST_PASS_ESCALATION_DEFAULT = 'bedrock:claude-haiku-4-5';
 
 function nonempty(value: string | undefined): string | undefined {
   const trimmed = value?.trim();
@@ -230,12 +222,12 @@ function nonempty(value: string | undefined): string | undefined {
 }
 
 /**
- * Escalation route for the kid-relevance first pass. Gateway by default.
- * `FIRST_PASS_ESCALATION_ROUTE` may name gateway or bedrock. A direct Anthropic
- * provider is rejected: this path does not use an Anthropic key.
+ * Escalation route for the kid-relevance first pass. Bedrock Haiku 4.5 by
+ * default. `FIRST_PASS_ESCALATION_ROUTE` may name bedrock or gemini. Gateway
+ * and direct Anthropic are rejected.
  */
 export function firstPassEscalationRoute(env: Record<string, string | undefined> = process.env): {
-  provider: 'gateway' | 'bedrock';
+  provider: 'bedrock' | 'gemini';
   model: string;
   spec: string;
 } {
@@ -243,19 +235,23 @@ export function firstPassEscalationRoute(env: Record<string, string | undefined>
   const colon = spec.indexOf(':');
   const provider = (colon === -1 ? spec : spec.slice(0, colon)).trim().toLowerCase();
   const model = colon === -1 ? '' : spec.slice(colon + 1).trim();
-  if (provider !== 'gateway' && provider !== 'bedrock') {
-    throw new Error('FIRST_PASS_ESCALATION_ROUTE must be gateway or bedrock');
+  if (provider !== 'bedrock' && provider !== 'gemini') {
+    throw new Error('FIRST_PASS_ESCALATION_ROUTE must be bedrock or gemini');
   }
   if (!model) throw new Error('FIRST_PASS_ESCALATION_ROUTE is missing a model id');
+  if (provider === 'bedrock' && /claude-(haiku|sonnet|opus)-5/.test(model)) {
+    throw new Error('FIRST_PASS_ESCALATION_ROUTE cannot use a Claude 5.5 Bedrock model');
+  }
+  if (provider === 'gemini' && !model.startsWith('gemini-')) {
+    throw new Error('FIRST_PASS_ESCALATION_ROUTE gemini model must be a Gemini id');
+  }
   return { provider, model, spec: `${provider}:${model}` };
 }
 
 /**
- * Haiku 5.5 for the first pass, on the AI Gateway unless the route says bedrock.
- * A minted clearance for `provider` is required (rule #1): `anthropic` for gateway
- * Haiku, `bedrock` when the route says bedrock. The route is pinned on the env this
- * client reads, so a preview Gemini default cannot take the call. The gateway
- * key is copied onto that env: the router reads `AI_GATEWAY_API_KEY` only.
+ * Haiku 4.5 on Bedrock for the first pass, unless the route says Gemini.
+ * A minted clearance for `provider` is required (rule #1). The route is pinned
+ * on the env this client reads, so another process route cannot take the call.
  */
 export function budgetedFirstPassEscalation(
   clearance: ProviderClearance,
@@ -264,22 +260,13 @@ export function budgetedFirstPassEscalation(
 ): Anthropic {
   assertClearance(clearance, provider);
   const route = firstPassEscalationRoute();
-  const gatewayKey =
-    nonempty(process.env.AI_GATEWAY_API_KEY) ??
-    nonempty(process.env.VERCEL_KEY) ??
-    nonempty(process.env.JEV_KEY);
-  if (route.provider === 'gateway' && !gatewayKey) {
-    throw new Error('AI_GATEWAY_API_KEY is not set');
-  }
   const env = {
     ...process.env,
     MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: route.spec,
-    ...(route.provider === 'gateway' && gatewayKey ? { AI_GATEWAY_API_KEY: gatewayKey } : {}),
   };
   return traceAnthropic(
     createRoutedClient({
       taskClass: 'background_classify_extract',
-      ...(route.provider === 'gateway' && gatewayKey ? { apiKey: gatewayKey } : {}),
       timeout: FIRST_PASS_HAIKU_BUDGET.timeout,
       maxRetries: FIRST_PASS_HAIKU_BUDGET.maxRetries,
       scope: 'runtime',

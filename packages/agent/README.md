@@ -1,10 +1,10 @@
 # Model router
 
 `src/model-router.mjs` chooses the provider for a task class. With no
-`MODEL_ROUTE_*`, `MODEL_FALLBACK_*`, `MODEL_ROUTES`, or `LLM_PROVIDER`, a call
-is the Anthropic SDK call the site already made: the caller's model id, no
-fallback, and no circuit breaker. `messages.create` and `messages.stream`
-return that SDK's own values.
+`MODEL_ROUTE_*`, `MODEL_FALLBACK_*`, `MODEL_ROUTES`, or `LLM_PROVIDER`, every
+class goes to Gemini. A Gemini failure fails over to Bedrock Haiku 4.5.
+Direct Anthropic and a Claude model on the AI Gateway are rejected.
+`messages.stream` returns its stream object on the same turn.
 
 ## Cached client
 

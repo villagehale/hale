@@ -1,4 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { EventStreamCodec } from '@smithy/eventstream-codec';
+import { fromUtf8, toUtf8 } from '@smithy/util-utf8';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   TASK_CLASSES,
@@ -85,14 +87,26 @@ async function quiet<T>(run: () => Promise<T>) {
   }
 }
 
-describe('task routes default to today', () => {
-  it('leaves every class on Anthropic, the caller model, and no fallback', () => {
+const DEFAULT_MODELS: Record<(typeof TASK_CLASSES)[number], string> = {
+  parent_reply: 'gemini-4-hydrogen',
+  hard_reasoning_rules: 'gemini-4-hydrogen',
+  background_classify_extract: 'gemini-3.8-flash',
+  vision_photos_flyers: 'gemini-3.8-flash',
+  triage_relevance: 'gemini-3.5-flash-lite',
+  eval_grader: 'gemini-3.8-flash',
+  browser_signup_agent: 'gemini-3.8-flash',
+};
+
+describe('task routes default to Gemini', () => {
+  it('leaves every class on Gemini, in every scope, with no configured fallback', () => {
     for (const taskClass of TASK_CLASSES) {
-      expect(resolveTaskRoute(taskClass, {}, 'runtime')).toEqual({
-        provider: 'anthropic',
-        model: null,
-        source: 'default',
-      });
+      for (const scope of ['runtime', 'eval'] as const) {
+        expect(resolveTaskRoute(taskClass, {}, scope)).toEqual({
+          provider: 'gemini',
+          model: DEFAULT_MODELS[taskClass],
+          source: 'default',
+        });
+      }
       expect(resolveTaskFallback(taskClass, {})).toBeNull();
     }
   });
@@ -100,18 +114,18 @@ describe('task routes default to today', () => {
   it('lets a per-class env beat the JSON table, and keeps the model id case', () => {
     const env = {
       MODEL_ROUTES: JSON.stringify({
-        parent_reply: { route: 'bedrock:claude-sonnet-5-5', fallback: 'anthropic' },
+        parent_reply: { route: 'bedrock:claude-sonnet-5-5', fallback: 'gemini:gemini-3.8-flash' },
       }),
-      MODEL_ROUTE_PARENT_REPLY: 'anthropic:Claude-Sonnet',
+      MODEL_ROUTE_PARENT_REPLY: 'gemini:Gemini-Custom',
     };
     expect(resolveTaskRoute('parent_reply', env)).toMatchObject({
-      provider: 'anthropic',
-      model: 'Claude-Sonnet',
+      provider: 'gemini',
+      model: 'Gemini-Custom',
       source: 'MODEL_ROUTE_PARENT_REPLY',
     });
     expect(resolveTaskFallback('parent_reply', env)).toEqual({
-      provider: 'anthropic',
-      model: null,
+      provider: 'gemini',
+      model: 'gemini-3.8-flash',
     });
   });
 
@@ -119,50 +133,60 @@ describe('task routes default to today', () => {
     expect(
       resolveTaskRoute('eval_grader', { EVAL_GRADER_PROVIDER: 'gemini' }, 'eval'),
     ).toMatchObject({ provider: 'gemini', model: null, source: 'EVAL_GRADER_PROVIDER' });
-    expect(
-      resolveTaskRoute('parent_reply', { EVAL_GRADER_PROVIDER: 'gemini' }, 'runtime').provider,
-    ).toBe('anthropic');
-  });
-
-  it('runs a Preview or Development deploy with a Gemini key on Gemini, and never Prod', () => {
-    const gemini = { GEMINI_API_KEY: 'AQ.test' };
-    for (const deploy of ['preview', 'development']) {
-      expect(resolveTaskRoute('parent_reply', { ...gemini, VERCEL_ENV: deploy })).toEqual({
+    expect(resolveTaskRoute('parent_reply', { EVAL_GRADER_PROVIDER: 'gemini' }, 'runtime')).toEqual(
+      {
         provider: 'gemini',
         model: 'gemini-4-hydrogen',
-        source: 'non_prod_default',
-      });
-    }
-    expect(
-      resolveTaskRoute('background_classify_extract', { ...gemini, VERCEL_ENV: 'preview' }),
-    ).toMatchObject({ provider: 'gemini', model: 'gemini-3.8-flash' });
-    expect(
-      resolveTaskRoute('triage_relevance', { ...gemini, VERCEL_ENV: 'preview' }),
-    ).toMatchObject({ provider: 'gemini', model: 'gemini-3.5-flash-lite' });
-    // Prod, an unset VERCEL_ENV (CI, a laptop), no key, and the grader and slot classes stay put.
-    for (const env of [
-      { ...gemini, VERCEL_ENV: 'production' },
-      { ...gemini },
-      { VERCEL_ENV: 'preview' },
-    ]) {
-      expect(resolveTaskRoute('parent_reply', env)).toMatchObject({
-        provider: 'anthropic',
         source: 'default',
-      });
-    }
-    expect(
-      resolveTaskRoute('eval_grader', { ...gemini, VERCEL_ENV: 'preview' }, 'eval').provider,
-    ).toBe('anthropic');
-    expect(
-      resolveTaskRoute('browser_signup_agent', { ...gemini, VERCEL_ENV: 'preview' }).provider,
-    ).toBe('anthropic');
-    expect(
-      resolveTaskRoute('parent_reply', { ...gemini, VERCEL_ENV: 'preview' }, 'eval').provider,
-    ).toBe('anthropic');
+      },
+    );
   });
 
-  it('keeps an explicit route or LLM_PROVIDER over the Preview Gemini default', () => {
-    const env = { GEMINI_API_KEY: 'AQ.test', VERCEL_ENV: 'preview' };
+  it('uses that Gemini default in production, preview, and when no key is visible', () => {
+    for (const env of [
+      { VERCEL_ENV: 'production' },
+      { VERCEL_ENV: 'preview' },
+      { VERCEL_ENV: 'development' },
+      {},
+      { GEMINI_API_KEY: 'AQ.test', VERCEL_ENV: 'production' },
+      { GEMINI_API_KEY: 'AQ.test', VERCEL_ENV: 'preview' },
+    ]) {
+      expect(resolveTaskRoute('parent_reply', env, 'runtime')).toEqual({
+        provider: 'gemini',
+        model: 'gemini-4-hydrogen',
+        source: 'default',
+      });
+      expect(resolveTaskRoute('parent_reply', env, 'eval').provider).toBe('gemini');
+    }
+    expect(resolveTaskRoute('eval_grader', { VERCEL_ENV: 'preview' }, 'eval')).toMatchObject({
+      provider: 'gemini',
+      model: 'gemini-3.8-flash',
+      source: 'default',
+    });
+    expect(resolveTaskRoute('browser_signup_agent', { VERCEL_ENV: 'production' })).toMatchObject({
+      provider: 'gemini',
+      model: 'gemini-3.8-flash',
+    });
+  });
+
+  it('rejects direct Anthropic and a Claude model on the gateway', () => {
+    expect(() =>
+      resolveTaskRoute('parent_reply', { MODEL_ROUTE_PARENT_REPLY: 'anthropic:claude-sonnet-5-5' }),
+    ).toThrow(/direct Anthropic/);
+    expect(() =>
+      resolveTaskRoute('parent_reply', {
+        MODEL_ROUTE_PARENT_REPLY: 'gateway:anthropic/claude-sonnet-5.5',
+      }),
+    ).toThrow(/AI Gateway/);
+    expect(() =>
+      resolveTaskFallback('parent_reply', {
+        MODEL_FALLBACK_PARENT_REPLY: 'anthropic:claude-haiku-5-5',
+      }),
+    ).toThrow(/direct Anthropic/);
+  });
+
+  it('keeps an explicit route or LLM_PROVIDER over the Gemini default', () => {
+    const env = { GEMINI_API_KEY: 'AQ.test', VERCEL_ENV: 'production' };
     expect(
       resolveTaskRoute('parent_reply', {
         ...env,
@@ -189,13 +213,13 @@ describe('triage_relevance stays unwired', () => {
 
   it('escalates only under the threshold, and only when a second route is set', () => {
     const env = {
-      MODEL_ESCALATE_TRIAGE_RELEVANCE: 'anthropic:claude-sonnet-5-5',
+      MODEL_ESCALATE_TRIAGE_RELEVANCE: 'bedrock:claude-haiku-4-5',
       TRIAGE_RELEVANCE_MIN_CONFIDENCE: '0.7',
     };
     expect(triageEscalation(0.69, env)).toMatchObject({
       escalate: true,
       reason: 'below_threshold',
-      route: { provider: 'anthropic', model: 'claude-sonnet-5-5' },
+      route: { provider: 'bedrock', model: 'claude-haiku-4-5' },
     });
     expect(triageEscalation(0.7, env).escalate).toBe(false);
     expect(triageEscalation(0.1, { TRIAGE_RELEVANCE_MIN_CONFIDENCE: '0.7' })).toEqual({
@@ -208,8 +232,8 @@ describe('triage_relevance stays unwired', () => {
     const env = {
       MODEL_ROUTES: JSON.stringify({
         triage_relevance: {
-          route: 'anthropic',
-          escalate: 'anthropic:claude-haiku-5-5',
+          route: 'gemini:gemini-3.5-flash-lite',
+          escalate: 'bedrock:claude-haiku-4-5',
           minConfidence: 0.4,
         },
       }),
@@ -979,32 +1003,36 @@ describe('circuit breaker', () => {
 });
 
 describe('createRoutedClient', () => {
-  it('is the Anthropic client, with the caller model, when no route is set', async () => {
+  it('is the Gemini client, on the default model, when no route is set', async () => {
     const seen: { url: string; body: string }[] = [];
     const client = createRoutedClient({
       taskClass: 'parent_reply',
-      apiKey: 'test-key',
       timeout: 1000,
       maxRetries: 0,
-      env: {},
+      env: { GEMINI_API_KEY: 'AQ.test' },
       fetch: async (input: string | URL | Request, init?: { body?: unknown }) => {
         const url =
           typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
         const body = typeof init?.body === 'string' ? init.body : '';
         seen.push({ url, body });
-        return new Response(JSON.stringify(MESSAGE), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        });
+        return new Response(
+          JSON.stringify({
+            candidates: [{ content: { parts: [{ text: 'ok' }] }, finishReason: 'STOP' }],
+            usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1 },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
       },
     });
-    await client.messages.create({
+    const message = await client.messages.create({
       model: 'claude-haiku-5-5',
       max_tokens: 8,
       messages: [{ role: 'user', content: 'hi' }],
     });
-    expect(seen[0]?.url).toContain('api.anthropic.com');
-    expect(JSON.parse(seen[0]?.body ?? '')).toMatchObject({ model: 'claude-haiku-5-5' });
+    expect(seen[0]?.url).toContain('generativelanguage.googleapis.com');
+    expect(seen[0]?.url).toContain('gemini-4-hydrogen');
+    expect(seen[0]?.url).not.toContain('api.anthropic.com');
+    expect(message.model).toBe('gemini-4-hydrogen');
   });
 
   it('routes a parent-facing class to the Gemini runtime transport', async () => {
@@ -1039,7 +1067,7 @@ describe('createRoutedClient', () => {
     });
   });
 
-  it('fails a claim-read Gemini timeout, 5xx, 400, and quota over to Gateway Haiku once', async () => {
+  it('fails a claim-read Gemini timeout, 5xx, 400, and quota over to Bedrock Haiku 4.5 once', async () => {
     const cases = [
       { status: 503, body: { error: { message: 'unavailable' } } },
       { status: 400, body: { error: { message: 'schema' } } },
@@ -1049,7 +1077,6 @@ describe('createRoutedClient', () => {
     for (const failure of cases) {
       resetProviderCircuits();
       const hosts: string[] = [];
-      const models: string[] = [];
       const client = createRoutedClient({
         taskClass: 'background_classify_extract',
         timeout: 1000,
@@ -1057,23 +1084,20 @@ describe('createRoutedClient', () => {
         env: {
           MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: 'gemini:gemini-3.8-flash',
           GEMINI_API_KEY: 'AQ.test',
-          AI_GATEWAY_API_KEY: 'gw-test',
           BEDROCK_AWS_REGION: 'us-east-1',
           BEDROCK_AWS_ACCESS_KEY_ID: 'AKIATEST',
           BEDROCK_AWS_SECRET_ACCESS_KEY: 'secret',
         },
-        fetch: (async (url: string | URL | Request, init?: { body?: unknown }) => {
+        fetch: (async (url: string | URL | Request) => {
           const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
           hosts.push(new URL(href).host);
-          const raw = typeof init?.body === 'string' ? init.body : '{}';
-          models.push(JSON.parse(raw).model as string);
           if (href.includes('generativelanguage.googleapis.com')) {
             return new Response(JSON.stringify(failure.body), {
               status: failure.status,
               headers: { 'content-type': 'application/json' },
             });
           }
-          return new Response(JSON.stringify({ ...MESSAGE, model: 'anthropic/claude-haiku-5.5' }), {
+          return new Response(JSON.stringify(MESSAGE), {
             status: 200,
             headers: { 'content-type': 'application/json' },
           });
@@ -1085,19 +1109,18 @@ describe('createRoutedClient', () => {
           max_tokens: 32,
           messages: [{ role: 'user', content: 'read' }],
         }),
-      )) as unknown as { model: string; [key: symbol]: { provider: string; model: string } };
-      expect(hosts).toEqual(['generativelanguage.googleapis.com', 'ai-gateway.vercel.sh']);
-      expect(hosts.some((host) => host.includes('bedrock'))).toBe(false);
-      expect(models[1]).toBe('anthropic/claude-haiku-5.5');
+      )) as unknown as { [key: symbol]: { provider: string; model: string } };
+      expect(hosts[0]).toBe('generativelanguage.googleapis.com');
+      expect(hosts[1]).toContain('bedrock');
+      expect(hosts.some((host) => host.includes('ai-gateway'))).toBe(false);
       expect(message[Symbol.for('hale.servedRoute')]).toMatchObject({
-        provider: 'gateway',
-        model: 'anthropic/claude-haiku-5.5',
+        provider: 'bedrock',
+        model: 'claude-haiku-4-5',
       });
-      expect(message.model).toBe('anthropic/claude-haiku-5.5');
     }
   });
 
-  it('keeps the Gemini error when Gateway Claude refuses the model', async () => {
+  it('keeps the Gemini error when Bedrock refuses the model', async () => {
     resetProviderCircuits();
     const hosts: string[] = [];
     const client = createRoutedClient({
@@ -1131,11 +1154,12 @@ describe('createRoutedClient', () => {
         }),
       ),
     ).rejects.toMatchObject({ status: 503 });
-    expect(hosts).toEqual(['generativelanguage.googleapis.com', 'ai-gateway.vercel.sh']);
-    expect(hosts.some((host) => host.includes('bedrock'))).toBe(false);
+    expect(hosts[0]).toBe('generativelanguage.googleapis.com');
+    expect(hosts[1]).toContain('bedrock');
+    expect(hosts.some((host) => host.includes('ai-gateway'))).toBe(false);
   });
 
-  it('keeps the Gemini error when the Gateway key is missing, and does not call Bedrock', async () => {
+  it('keeps the Gemini error when Bedrock credentials are missing, and does not call Bedrock', async () => {
     const hosts: string[] = [];
     const client = createRoutedClient({
       taskClass: 'background_classify_extract',
@@ -1144,9 +1168,6 @@ describe('createRoutedClient', () => {
       env: {
         MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: 'gemini:gemini-3.8-flash',
         GEMINI_API_KEY: 'AQ.test',
-        BEDROCK_AWS_REGION: 'us-east-1',
-        BEDROCK_AWS_ACCESS_KEY_ID: 'AKIATEST',
-        BEDROCK_AWS_SECRET_ACCESS_KEY: 'secret',
       },
       fetch: (async (url: string | URL | Request) => {
         const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
@@ -1170,7 +1191,7 @@ describe('createRoutedClient', () => {
     expect(hosts.some((host) => host.includes('bedrock'))).toBe(false);
   });
 
-  it('a claim-read Gemini timeout fails over to Gateway Haiku before the budget is gone', async () => {
+  it('a claim-read Gemini timeout fails over to Bedrock Haiku before the budget is gone', async () => {
     const hosts: string[] = [];
     const client = createRoutedClient({
       taskClass: 'background_classify_extract',
@@ -1211,76 +1232,26 @@ describe('createRoutedClient', () => {
         messages: [{ role: 'user', content: 'read' }],
       }),
     );
-    expect(hosts).toEqual(['generativelanguage.googleapis.com', 'ai-gateway.vercel.sh']);
-    expect(hosts.some((host) => host.includes('bedrock'))).toBe(false);
+    expect(hosts[0]).toBe('generativelanguage.googleapis.com');
+    expect(hosts[1]).toContain('bedrock');
+    expect(hosts.some((host) => host.includes('ai-gateway'))).toBe(false);
   });
 
-  const GEMINI_GATEWAY_LANES = [
-    [
-      'parent_reply',
-      'MODEL_ROUTE_PARENT_REPLY',
-      'claude-sonnet-5-5',
-      'anthropic/claude-sonnet-5.5',
-    ],
-    ['parent_reply', 'MODEL_ROUTE_PARENT_REPLY', 'claude-haiku-5-5', 'anthropic/claude-sonnet-5.5'],
-    [
-      'background_classify_extract',
-      'MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT',
-      'claude-haiku-5-5',
-      'anthropic/claude-haiku-5.5',
-    ],
-    [
-      'background_classify_extract',
-      'MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT',
-      'claude-sonnet-5-5',
-      'anthropic/claude-sonnet-5.5',
-    ],
-    [
-      'background_classify_extract',
-      'MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT',
-      'claude-opus-5-5',
-      'anthropic/claude-opus-5.5',
-    ],
-    [
-      'background_classify_extract',
-      'MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT',
-      'not-a-claude-id',
-      'anthropic/claude-haiku-5.5',
-    ],
-    [
-      'hard_reasoning_rules',
-      'MODEL_ROUTE_HARD_REASONING_RULES',
-      'claude-opus-5-5',
-      'anthropic/claude-opus-5.5',
-    ],
-    [
-      'vision_photos_flyers',
-      'MODEL_ROUTE_VISION_PHOTOS_FLYERS',
-      'claude-sonnet-5-5',
-      'anthropic/claude-sonnet-5.5',
-    ],
-    [
-      'triage_relevance',
-      'MODEL_ROUTE_TRIAGE_RELEVANCE',
-      'claude-haiku-5-5',
-      'anthropic/claude-haiku-5.5',
-    ],
-    [
-      'browser_signup_agent',
-      'MODEL_ROUTE_BROWSER_SIGNUP_AGENT',
-      'claude-haiku-5-5',
-      'anthropic/claude-haiku-5.5',
-    ],
-    ['eval_grader', 'MODEL_ROUTE_EVAL_GRADER', 'claude-opus-5-5', 'anthropic/claude-opus-5.5'],
-    ['eval_grader', 'MODEL_ROUTE_EVAL_GRADER', 'claude-haiku-5-5', 'anthropic/claude-haiku-5.5'],
+  const GEMINI_BEDROCK_LANES = [
+    ['parent_reply', 'MODEL_ROUTE_PARENT_REPLY', 'claude-sonnet-5-5'],
+    ['background_classify_extract', 'MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT', 'claude-haiku-5-5'],
+    ['hard_reasoning_rules', 'MODEL_ROUTE_HARD_REASONING_RULES', 'claude-opus-5-5'],
+    ['vision_photos_flyers', 'MODEL_ROUTE_VISION_PHOTOS_FLYERS', 'claude-sonnet-5-5'],
+    ['triage_relevance', 'MODEL_ROUTE_TRIAGE_RELEVANCE', 'claude-haiku-5-5'],
+    ['browser_signup_agent', 'MODEL_ROUTE_BROWSER_SIGNUP_AGENT', 'claude-haiku-5-5'],
+    ['eval_grader', 'MODEL_ROUTE_EVAL_GRADER', 'claude-opus-5-5'],
   ] as const;
 
-  it.each(GEMINI_GATEWAY_LANES)(
-    '%s (%s) caller %s fails over to %s and never Bedrock',
-    async (taskClass, envKey, callerModel, gatewayModel) => {
+  it.each(GEMINI_BEDROCK_LANES)(
+    '%s caller %s fails over to Bedrock Haiku 4.5',
+    async (taskClass, envKey, callerModel) => {
       resetProviderCircuits();
       const hosts: string[] = [];
-      const bodies: Array<{ model?: string; system?: unknown }> = [];
       const client = createRoutedClient({
         taskClass,
         timeout: 1000,
@@ -1288,23 +1259,20 @@ describe('createRoutedClient', () => {
         env: {
           [envKey]: 'gemini:gemini-3.8-flash',
           GEMINI_API_KEY: 'AQ.test',
-          AI_GATEWAY_API_KEY: 'gw-test',
           BEDROCK_AWS_REGION: 'us-east-1',
           BEDROCK_AWS_ACCESS_KEY_ID: 'AKIATEST',
           BEDROCK_AWS_SECRET_ACCESS_KEY: 'secret',
         },
-        fetch: (async (url: string | URL | Request, init?: { body?: unknown }) => {
+        fetch: (async (url: string | URL | Request) => {
           const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
           hosts.push(new URL(href).host);
-          const raw = typeof init?.body === 'string' ? init.body : '{}';
-          bodies.push(JSON.parse(raw) as { model?: string; system?: unknown });
           if (href.includes('generativelanguage.googleapis.com')) {
             return new Response(JSON.stringify({ error: { message: 'unavailable' } }), {
               status: 503,
               headers: { 'content-type': 'application/json' },
             });
           }
-          return new Response(JSON.stringify({ ...MESSAGE, model: gatewayModel }), {
+          return new Response(JSON.stringify(MESSAGE), {
             status: 200,
             headers: { 'content-type': 'application/json' },
           });
@@ -1318,19 +1286,13 @@ describe('createRoutedClient', () => {
           messages: [{ role: 'user', content: 'hi' }],
         }),
       )) as unknown as { [key: symbol]: { provider: string; model: string } };
-      expect(hosts).toEqual(['generativelanguage.googleapis.com', 'ai-gateway.vercel.sh']);
-      expect(hosts.some((host) => host.includes('bedrock'))).toBe(false);
-      expect(bodies[1]?.model).toBe(gatewayModel);
+      expect(hosts[0]).toBe('generativelanguage.googleapis.com');
+      expect(hosts[1]).toContain('bedrock');
+      expect(hosts.some((host) => host.includes('ai-gateway'))).toBe(false);
       expect(message[Symbol.for('hale.servedRoute')]).toMatchObject({
-        provider: 'gateway',
-        model: gatewayModel,
+        provider: 'bedrock',
+        model: 'claude-haiku-4-5',
       });
-      const system = JSON.stringify(bodies[1]?.system ?? '');
-      if (taskClass === 'parent_reply') {
-        expect(system).toContain('Hard formatting limit');
-      } else {
-        expect(system).toBe(JSON.stringify('Be brief.'));
-      }
     },
   );
 
@@ -1380,10 +1342,9 @@ describe('createRoutedClient', () => {
     expect(message[Symbol.for('hale.servedRoute')]).toMatchObject({ provider: 'gemini' });
   });
 
-  it('a parent-reply Gemini timeout before the first stream event is served by Gateway Claude', async () => {
+  it('a parent-reply Gemini timeout before the first stream event is served by Bedrock', async () => {
     resetProviderCircuits();
     const hosts: string[] = [];
-    const bodies: Array<{ model?: string; system?: unknown }> = [];
     const client = createRoutedClient({
       taskClass: 'parent_reply',
       timeout: 200,
@@ -1391,7 +1352,9 @@ describe('createRoutedClient', () => {
       env: {
         MODEL_ROUTE_PARENT_REPLY: 'gemini:gemini-3.8-flash',
         GEMINI_API_KEY: 'AQ.test',
-        AI_GATEWAY_API_KEY: 'gw-test',
+        BEDROCK_AWS_REGION: 'us-east-1',
+        BEDROCK_AWS_ACCESS_KEY_ID: 'AKIATEST',
+        BEDROCK_AWS_SECRET_ACCESS_KEY: 'secret',
       },
       fetch: (async (
         url: string | URL | Request,
@@ -1399,8 +1362,6 @@ describe('createRoutedClient', () => {
       ) => {
         const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
         hosts.push(new URL(href).host);
-        const raw = typeof init?.body === 'string' ? init.body : '{}';
-        bodies.push(JSON.parse(raw) as { model?: string; system?: unknown });
         if (href.includes('generativelanguage.googleapis.com')) {
           await new Promise((_resolve, reject) => {
             const abort = () => {
@@ -1412,7 +1373,11 @@ describe('createRoutedClient', () => {
             else init?.signal?.addEventListener('abort', abort, { once: true });
           });
         }
-        return sse('from gateway');
+        if (href.includes('invoke-with-response-stream')) return bedrockStream('from bedrock');
+        return new Response(JSON.stringify(MESSAGE), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
       }) as typeof fetch,
     });
     const stream = client.messages.stream({
@@ -1421,16 +1386,14 @@ describe('createRoutedClient', () => {
       system: 'Be brief.',
       messages: [{ role: 'user', content: 'hi' }],
     });
+    expect(typeof stream.finalMessage).toBe('function');
     const final = await quiet(() => stream.finalMessage());
-    expect(hosts.map((host) => host.split('.')[0])).toEqual(['generativelanguage', 'ai-gateway']);
-    expect(final.content).toEqual([{ type: 'text', text: 'from gateway' }]);
-    expect(bodies[1]?.model).toBe('anthropic/claude-sonnet-5.5');
-    expect(JSON.stringify(bodies[1]?.system)).toContain('Hard formatting limit');
-    expect(JSON.stringify(bodies[1]?.system)).toContain('80 characters or fewer');
-    expect(JSON.stringify(bodies[0]?.system ?? '')).not.toContain('Hard formatting limit');
+    expect(hosts[0]).toBe('generativelanguage.googleapis.com');
+    expect(hosts[1]).toContain('bedrock');
+    expect(final.content).toEqual([{ type: 'text', text: 'from bedrock' }]);
     expect(
       (final as unknown as { [key: symbol]: { provider: string } })[Symbol.for('hale.servedRoute')],
-    ).toMatchObject({ provider: 'gateway', model: 'anthropic/claude-sonnet-5.5' });
+    ).toMatchObject({ provider: 'bedrock', model: 'claude-haiku-4-5' });
   });
 
   it('names the OpenAI-compatible slot and does not call it', () => {
@@ -1452,22 +1415,25 @@ describe('createRoutedClient', () => {
     expect(called).toBe(false);
   });
 
-  it('reads a fallback env change on the next call', async () => {
-    const env: Record<string, string> = {};
+  it('reads a route env change on the next call', async () => {
+    const env: Record<string, string> = { GEMINI_API_KEY: 'AQ.test' };
     const seen: string[] = [];
     const client = createRoutedClient({
       taskClass: 'parent_reply',
-      apiKey: 'test-key',
       timeout: 1000,
       maxRetries: 0,
       env,
-      fetch: async (_input: string | URL | Request, init?: { body?: unknown }) => {
-        const body = typeof init?.body === 'string' ? init.body : '';
-        seen.push(JSON.parse(body).model);
-        return new Response(JSON.stringify(MESSAGE), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        });
+      fetch: async (input: string | URL | Request) => {
+        const url =
+          typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        seen.push(url);
+        return new Response(
+          JSON.stringify({
+            candidates: [{ content: { parts: [{ text: 'ok' }] }, finishReason: 'STOP' }],
+            usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1 },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
       },
     });
     const params = {
@@ -1476,43 +1442,65 @@ describe('createRoutedClient', () => {
       messages: [{ role: 'user' as const, content: 'hi' }],
     };
     await client.messages.create(params);
-    env.MODEL_ROUTE_PARENT_REPLY = 'anthropic:claude-opus-5-5';
+    env.MODEL_ROUTE_PARENT_REPLY = 'gemini:gemini-3.8-flash';
     await client.messages.create(params);
-    expect(seen).toEqual(['claude-haiku-5-5', 'claude-opus-5-5']);
+    expect(seen[0]).toContain('gemini-4-hydrogen');
+    expect(seen[1]).toContain('gemini-3.8-flash');
   });
 
-  function sse(text: string) {
-    const message = {
-      ...MESSAGE,
-      content: [{ type: 'text', text }],
+  function geminiSse(text: string) {
+    const chunk = {
+      candidates: [{ content: { parts: [{ text }] }, finishReason: 'STOP' }],
+      usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1 },
     };
-    const events: Array<[string, object]> = [
-      ['message_start', { message: { ...message, content: [], stop_reason: null } }],
-      ['content_block_start', { index: 0, content_block: { type: 'text', text: '' } }],
-      ['content_block_delta', { index: 0, delta: { type: 'text_delta', text } }],
-      ['content_block_stop', { index: 0 }],
-      ['message_delta', { delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 1 } }],
-      ['message_stop', {}],
-    ];
-    const body = events
-      .map(
-        ([event, data]) => `event: ${event}\ndata: ${JSON.stringify({ type: event, ...data })}\n\n`,
-      )
-      .join('');
-    return new Response(body, {
+    return new Response(`data: ${JSON.stringify(chunk)}\n\n`, {
       status: 200,
-      headers: { 'content-type': 'text/event-stream', 'request-id': 'req_test' },
+      headers: { 'content-type': 'text/event-stream' },
     });
   }
 
-  it('streams with the SDK when no fallback is set', async () => {
+  function bedrockStream(text: string) {
+    const message = { ...MESSAGE, content: [{ type: 'text', text }] };
+    const events = [
+      { type: 'message_start', message: { ...message, content: [], stop_reason: null } },
+      { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+      { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } },
+      { type: 'content_block_stop', index: 0 },
+      { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 1 } },
+      { type: 'message_stop' },
+    ];
+    const codec = new EventStreamCodec(toUtf8, fromUtf8);
+    const frames = events.map((event) =>
+      codec.encode({
+        headers: {
+          ':message-type': { type: 'string', value: 'event' },
+          ':event-type': { type: 'string', value: 'chunk' },
+          ':content-type': { type: 'string', value: 'application/json' },
+        },
+        body: new TextEncoder().encode(
+          JSON.stringify({ bytes: Buffer.from(JSON.stringify(event)).toString('base64') }),
+        ),
+      }),
+    );
+    const body = new Uint8Array(frames.reduce((sum, frame) => sum + frame.length, 0));
+    let offset = 0;
+    for (const frame of frames) {
+      body.set(frame, offset);
+      offset += frame.length;
+    }
+    return new Response(body, {
+      status: 200,
+      headers: { 'content-type': 'application/vnd.amazon.eventstream' },
+    });
+  }
+
+  it('returns the stream on the same turn for the Gemini default', async () => {
     const client = createRoutedClient({
       taskClass: 'parent_reply',
-      apiKey: 'test-key',
       timeout: 1000,
       maxRetries: 0,
-      env: {},
-      fetch: async () => sse('hello'),
+      env: { GEMINI_API_KEY: 'AQ.test' },
+      fetch: async () => geminiSse('hello'),
     });
     const stream = client.messages.stream({
       model: 'claude-haiku-5-5',
@@ -1521,20 +1509,25 @@ describe('createRoutedClient', () => {
     });
     expect(typeof stream.finalMessage).toBe('function');
     const final = await stream.finalMessage();
-    expect(final.content).toEqual([{ type: 'text', text: 'hello' }]);
+    expect(final.content[0]).toMatchObject({ type: 'text', text: 'hello' });
   });
 
   it('streams a working primary when a fallback is set', async () => {
     let calls = 0;
     const client = createRoutedClient({
       taskClass: 'parent_reply',
-      apiKey: 'test-key',
       timeout: 1000,
       maxRetries: 0,
-      env: { MODEL_FALLBACK_PARENT_REPLY: 'anthropic:claude-haiku-5-5' },
+      env: {
+        GEMINI_API_KEY: 'AQ.test',
+        MODEL_FALLBACK_PARENT_REPLY: 'bedrock:claude-haiku-4-5',
+        BEDROCK_AWS_REGION: 'us-east-1',
+        BEDROCK_AWS_ACCESS_KEY_ID: 'AKIATEST',
+        BEDROCK_AWS_SECRET_ACCESS_KEY: 'secret',
+      },
       fetch: async () => {
         calls += 1;
-        return sse('hello');
+        return geminiSse('hello');
       },
     });
     const stream = client.messages.stream({
@@ -1542,6 +1535,7 @@ describe('createRoutedClient', () => {
       max_tokens: 8,
       messages: [{ role: 'user' as const, content: 'hi' }],
     });
+    expect(typeof stream.finalMessage).toBe('function');
     const texts: string[] = [];
     for await (const event of stream) {
       if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
@@ -1555,38 +1549,38 @@ describe('createRoutedClient', () => {
     expect(calls).toBe(1);
   });
 
-  it('fails a 403 stream and a 403 create over to the fallback model', async () => {
-    const models: string[] = [];
+  it('fails a 403 stream and a 403 create over to Bedrock, and stream() stays synchronous', async () => {
+    const hosts: string[] = [];
     const client = createRoutedClient({
       taskClass: 'parent_reply',
-      apiKey: 'test-key',
       timeout: 1000,
       maxRetries: 0,
       env: {
-        MODEL_FALLBACK_PARENT_REPLY: 'anthropic:claude-haiku-5-5',
+        GEMINI_API_KEY: 'AQ.test',
+        MODEL_FALLBACK_PARENT_REPLY: 'bedrock:claude-haiku-4-5',
+        BEDROCK_AWS_REGION: 'us-east-1',
+        BEDROCK_AWS_ACCESS_KEY_ID: 'AKIATEST',
+        BEDROCK_AWS_SECRET_ACCESS_KEY: 'secret',
         MODEL_CIRCUIT_FAILURES: '5',
       },
-      fetch: async (_input: string | URL | Request, init?: { body?: unknown }) => {
-        const body = typeof init?.body === 'string' ? init.body : '{}';
-        const model = JSON.parse(body).model as string;
-        models.push(model);
-        if (model === 'claude-sonnet-5-5') {
+      fetch: async (input: string | URL | Request) => {
+        const href =
+          typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        hosts.push(new URL(href).host);
+        if (href.includes('generativelanguage.googleapis.com')) {
           return new Response(
-            JSON.stringify({
-              type: 'error',
-              error: { type: 'permission_error', message: 'no' },
-            }),
-            {
-              status: 403,
-              headers: { 'content-type': 'application/json', 'request-id': 'req_denied' },
-            },
+            JSON.stringify({ error: { message: 'no', status: 'PERMISSION_DENIED' } }),
+            { status: 403, headers: { 'content-type': 'application/json' } },
           );
         }
-        if (JSON.parse(body).stream === true) return sse('from-fallback');
-        return new Response(JSON.stringify(MESSAGE), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        });
+        if (href.includes('invoke-with-response-stream')) return bedrockStream('from-fallback');
+        return new Response(
+          JSON.stringify({ ...MESSAGE, content: [{ type: 'text', text: 'from-fallback' }] }),
+          {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          },
+        );
       },
     });
     const params = {
@@ -1601,15 +1595,11 @@ describe('createRoutedClient', () => {
         content: [{ type: 'text', text: 'from-fallback' }],
       });
       await expect(client.messages.create(params)).resolves.toMatchObject({
-        content: MESSAGE.content,
+        content: [{ type: 'text', text: 'from-fallback' }],
       });
     });
-    expect(models).toEqual([
-      'claude-sonnet-5-5',
-      'claude-haiku-5-5',
-      'claude-sonnet-5-5',
-      'claude-haiku-5-5',
-    ]);
+    expect(hosts.filter((host) => host.includes('bedrock')).length).toBeGreaterThanOrEqual(2);
+    expect(hosts.some((host) => host.includes('ai-gateway'))).toBe(false);
   });
 });
 

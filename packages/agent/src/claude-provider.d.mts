@@ -1,6 +1,6 @@
 import type Anthropic from '@anthropic-ai/sdk';
 
-/** `LLM_PROVIDER` / `EVAL_LLM_PROVIDER`. Unset means Anthropic. */
+/** `LLM_PROVIDER` / `EVAL_LLM_PROVIDER`. Unset reads as anthropic, which createClaudeClient refuses. */
 export type LlmProvider = 'anthropic' | 'bedrock';
 
 /** Runtime reads `LLM_PROVIDER` only. Eval reads `EVAL_LLM_PROVIDER`, then `LLM_PROVIDER`. */
@@ -39,7 +39,12 @@ export class LlmProviderError extends Error {
   constructor(message: string, code: string);
 }
 
+export const BEDROCK_FAILOVER_MODEL: 'claude-haiku-4-5';
+
+export function isClaudeModel(model: unknown): boolean;
+
 export const BEDROCK_MODELS: {
+  readonly 'claude-haiku-4-5': BedrockModelRow;
   readonly 'claude-haiku-5-5': BedrockModelRow;
   readonly 'claude-sonnet-5-5': BedrockModelRow;
   readonly 'claude-opus-5-5': BedrockModelRow;
@@ -84,9 +89,9 @@ export interface RoutedClient {
 }
 
 /**
- * Rewrites Hale model ids on a Bedrock client. `stay` handles a server-side tool
- * Bedrock cannot serve. Token counting stays on this client and estimates when
- * the method is missing. Tests pass a fake client.
+ * Rewrites Hale model ids on a Bedrock client. A server-side tool throws,
+ * because Bedrock cannot serve it. Token counting stays on this client and
+ * estimates when the method is missing. Tests pass a fake client.
  */
 export function attachModelRouting<C extends RoutedClient>(
   client: C,
@@ -94,6 +99,5 @@ export function attachModelRouting<C extends RoutedClient>(
     geo: InferenceGeo;
     /** Send a Hale 5.5 lane to its 4.x stand-in. Runtime failover only. */
     legacy?: boolean;
-    stay: (reason: 'server_tool', feature?: string) => RoutedClient;
   },
 ): C & { messages: RoutedMessages };

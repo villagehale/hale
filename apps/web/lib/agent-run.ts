@@ -1,4 +1,5 @@
 import { type Database, schema } from '@hale/db';
+import { servedCallsThisTurn } from '~/lib/analytics/llm-trace';
 
 /**
  * The single web-side writer for agent_runs rows — every agent call path (the
@@ -37,6 +38,25 @@ export interface RecordAgentRunInput {
   /** Set only by the draft pipeline, which links the run to its event/action. */
   eventId?: string;
   actionId?: string;
+  /**
+   * Who actually served each model call, after routing and failover. Absent
+   * reads the calls collected on the current turn. An empty list stores NULL.
+   */
+  servedCalls?: readonly { provider: string; model: string }[];
+}
+
+function servedColumns(input: RecordAgentRunInput): {
+  servedProvider: string | null;
+  servedModel: string | null;
+  servedCalls: { provider: string; model: string }[] | null;
+} {
+  const calls = (input.servedCalls ?? servedCallsThisTurn()).map((call) => ({
+    provider: call.provider,
+    model: call.model,
+  }));
+  const last = calls[calls.length - 1];
+  if (!last) return { servedProvider: null, servedModel: null, servedCalls: null };
+  return { servedProvider: last.provider, servedModel: last.model, servedCalls: calls };
 }
 
 export async function recordAgentRun(
@@ -59,6 +79,7 @@ export async function recordAgentRun(
       cacheReadTokens: input.cacheReadTokens,
       cacheWriteTokens: input.cacheWriteTokens,
       langfuseTraceId: input.langfuseTraceId,
+      ...servedColumns(input),
       completedAt: new Date(),
       status: input.status,
     })

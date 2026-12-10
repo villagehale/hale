@@ -813,6 +813,8 @@ export function createGeminiClient(options = {}) {
   }
 
   return {
+    timeout,
+    maxRetries,
     messages: {
       create,
       stream,
