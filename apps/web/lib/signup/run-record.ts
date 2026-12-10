@@ -249,6 +249,16 @@ function lastRow(run: Run, step: string): Step | null {
 }
 
 function parked(kind: unknown, run: Run): Ending | null {
+  if (kind === 'needs_login') {
+    return {
+      outcome: 'needs_login',
+      detail: 'no_provider_session',
+      confirmed: false,
+      liveHandOff: false,
+      told: run.rows.some((row) => row.step === 'plan_login_ask'),
+      costUsd: null,
+    };
+  }
   if (kind !== 'options_mismatch' && kind !== 'password_rejected') return null;
   return {
     outcome: kind === 'password_rejected' ? 'needs_login' : 'options_mismatch',
