@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Bubbles are in Chinese and match facts (host, opensAt 12月1日7:00). Card title is in English ('Login for...') and description is in English ('Preschool Swim Sat 9:00, opens 7:00 a.m.'), not Chinese as facts.language requires. Otherwise facts, time and privacy are correct: no child name, no price, no link, time matches loginCard.",
+    "score": 2
+  }
+}
