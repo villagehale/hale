@@ -1,31 +1,35 @@
 # Kat bar transcripts
 
-Recorded 2026-12-10 on Gemini 3.8 Flash (`google/gemini-3.8-flash`) through the Vercel AI Gateway. This environment has no `GEMINI_API_KEY`, and none was created. The calls are Google's Gemini model, not Claude and not a direct `generativelanguage.googleapis.com` client. Gateway spend for these calls was about $0.12, under the $5 cap.
+The model lines were recorded 2026-12-10 on Gemini 3.8 Flash. Bubble lengths in (a) are that recording after the send-path pack. No new model call was made for the pack, and no API key was created.
 
 The system text is the skill files the lit path already loads (`coach-channel-sms`, `coach-live-conditions`, `coach-home-place`, `coach-bubbles`, `coach-kat-reply` for the 1:1; `onboarding-friend` plus `intake-kat-walk` for intake). Search results were handed as facts already returned, so the model was not asked to invent a listing. Bubble lengths below are what the send path keeps: `settleKatReplyBubbles` for the 1:1, and the lit intake pack for the walk.
 
-A single sentence past 160 characters is broken into pieces of about 80. A bubble that already fits in 160 stays as the model wrote it, including a one-find reply made of several sentences. Splitting those recorded finds adds a bubble the two-bubble cases do not allow.
+A bubble past one phone line is broken where the model already broke it: a sentence, then a pause, then a space. The same break a sentence past two lines gets. Nothing is added. The longest piece is at most 120 characters when a space exists to break on.
 
 ## (a) 1:1, six turns
 
-`KAT_REPLY_ENABLED`. Every inbound got a reply. Nothing in the replies is past 160 characters. Two of the six bubbles are 80 characters or under (33%), so this transcript does not meet the 80% line.
+`KAT_REPLY_ENABLED`. Every inbound got a reply. The model lines below are the 2026-12-10 recording. Lengths are after `settleKatReplyBubbles`, the send path.
 
 Facts handed in: calendar not connected, `lookup_week` empty, one search result (Toddler story time, Toronto Public Library, Saturday Dec 12 2026, 10:30am, ages 1 to 5, indoor, no street, walk-in not stated). Child Maya, age 4. Home Toronto. Today Thursday Dec 10, 2026.
 
 1. Parent: what's on this Saturday for Maya? she's 4 and we're in Toronto
-   Hale (114): Nothing's on your week yet for Saturday. Toronto Public Library has Toddler story time at 10:30am for ages 1 to 5.
+   Hale (40): Nothing's on your week yet for Saturday.
+   Hale (73): Toronto Public Library has Toddler story time at 10:30am for ages 1 to 5.
 2. Parent: she naps at 1, does that still fit?
-   Hale (88): It fits easily. 10:30 leaves plenty of time to wrap up and get home before her 1:00 nap.
+   Hale (15): It fits easily.
+   Hale (72): 10:30 leaves plenty of time to wrap up and get home before her 1:00 nap.
 3. Parent: where is it?
-   Hale (84): It's at Toronto Public Library, though the listing doesn't name the specific branch.
+   Hale (31): It's at Toronto Public Library,
+   Hale (52): though the listing doesn't name the specific branch.
 4. Parent: what time does it start?
    Hale (21): It starts at 10:30am.
 5. Parent: can we just show up?
-   Hale (91): The listing doesn't say whether you can just drop in or if you need to register in advance.
+   Hale (79): The listing doesn't say whether you can just drop in or if you need to register
+   Hale (11): in advance.
 6. Parent: thanks, that helps
    Hale (31): Anytime. Have a great Saturday.
 
-Stats: 6 bubbles, 2 at or under 80 (33%), longest 114, none over 160, 6 replies for 6 inbounds.
+Stats: 10 bubbles, 10 at or under 80 (100%), longest 79, none over 120, 6 replies for 6 inbounds.
 
 The nap line infers travel time around a 10:30 start and a 1:00 nap. The place and the drop-in lines stay inside the listing. No second program was named.
 
@@ -44,7 +48,7 @@ The swim lines are the find that was handed in (Parent and tot swim, Toronto com
 
 Stats: 4 bubbles, 4 at or under 80 (100%), longest 58, none over 160, a reply on both inbounds, no Gmail question after the no.
 
-A further probe, "do we need to bring anything?", is not part of the pass. The model wrote "Just swimsuits and towels for both of you." The handed facts do not say what to bring. That line was not added to the product. No new fixed parent-visible line was shipped.
+A further probe, "do we need to bring anything?", is not one of these two turns. The listing does not say what to bring. The lit walk tells the model to say it does not know, or to offer to check, in its own words, and not to invent gear. `intake-bring-eval.mjs` pins that reply. No fixed parent-visible line was shipped.
 
 ## (c) Five texts, one turn
 

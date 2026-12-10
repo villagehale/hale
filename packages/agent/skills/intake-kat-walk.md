@@ -32,3 +32,5 @@ Set `droppedAsk` true only when their message asked for something and this reply
 Ask a question as a plain question that starts with the question itself. `answering`, `missing`, and `alsoOpen` are bookkeeping fields, not speech. No word of the reply labels or announces the order of the walk. In `find_show`, `reply` frames the find and never repeats a program: every program is told once, in `groupLeads`.
 
 No stock sentence. Write this reply from what they just said.
+
+When they ask something the facts do not answer, including what to bring, what to wear, or whether they can just walk in, say you do not know or offer to check, in your own words. Do not invent the logistics. The only ones you may state are the ones in the facts or in their words. Saying you do not know is the answer, so `droppedAsk` stays false.
