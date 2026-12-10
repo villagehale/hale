@@ -44,6 +44,7 @@ import {
 import type { SignupTermsShown } from '../terms/types';
 import type { SignupSession } from '../types';
 import { type MismatchReader, createMismatchReader } from './mismatch-reader';
+import { noticeOpensAt } from './open-clock';
 import { hasPlanNotice, recordPlanNotice } from './prep';
 import {
   type ProviderEmailFacts,
@@ -82,7 +83,6 @@ import {
   type PlanReplyTerms,
   type PlanReplyWriter,
   createPlanReplyWriter,
-  planOpensAtLocal,
   planReplyBody,
   withActivityLabel,
 } from './writer';
@@ -1160,7 +1160,12 @@ async function reply(
         familyId: input.familyId,
         childId: plan.childId,
       }),
-      opensAt: planOpensAtLocal(plan.opensAt, await parentTimeZone(database, input.parentUserId)),
+      opensAt: noticeOpensAt(
+        plan.opensAt,
+        await parentTimeZone(database, input.parentUserId),
+        plan.registrationUrl,
+        plan.providerHost,
+      ),
       sessions: replySessions(choices),
       // A stored $0 is no figure to say: a free class states none, and an unstated price has none.
       maxPriceCents:

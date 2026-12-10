@@ -21,6 +21,15 @@ describe('notice open clock', () => {
     expect(opens.local).toBe('Thu Dec 10 at 12:06 PM PST');
   });
 
+  it("restates the open in the family's zone", () => {
+    // 12:00Z on 1 December is 6:00 in Chicago (CST, UTC-6) and 7:00 in New York (EST, UTC-5).
+    const at = new Date('2026-12-01T12:00:00.000Z');
+    expect(noticeOpensAt(at, 'America/Chicago', TORONTO_URL, TORONTO_HOST).local).toContain('6:00');
+    expect(noticeOpensAt(at, 'America/New_York', TORONTO_URL, TORONTO_HOST).local).toContain(
+      '7:00',
+    );
+  });
+
   it('keeps a real family zone that matches the provider, with no abbreviation', () => {
     expect(noticeOpensAt(PROOF, 'America/Toronto', TORONTO_URL, TORONTO_HOST).local).toBe(
       'Thu Dec 10 at 3:06 PM',

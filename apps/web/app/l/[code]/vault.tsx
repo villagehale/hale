@@ -1,10 +1,9 @@
 'use client';
 
 import { type CSSProperties, useState } from 'react';
-import { POSTHOG_MASK_INPUT_SELECTOR } from '~/lib/analytics/posthog-provider';
 import { LOGIN_PAGE_COPY, SPENT_LINK_LINE } from '~/lib/signup/login-link/page-copy';
-import { HaleLockup } from '../lockup';
-import { PaymentMessage } from './payment/screen';
+import { LoginLinkFrame, PaymentMessage, SavedLinkFrame } from './payment/screen';
+import styles from './payment/screen.module.css';
 
 interface VaultProps {
   code: string;
@@ -59,76 +58,9 @@ async function saveLogin(code: string, data: FormData): Promise<SaveOutcome> {
   return saveOutcome(response.status, error);
 }
 
-const page: CSSProperties = {
-  minHeight: '100vh',
-  margin: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  justifyContent: 'center',
-  gap: 16,
-  background: '#111',
-  color: '#f4f1ea',
-  fontFamily: 'Inter, system-ui, sans-serif',
-  textAlign: 'center',
-  padding: 24,
-};
-
-/** The global h1 is ink on the light portal; this page is dark, so it takes the page's color. */
-const heading: CSSProperties = {
-  margin: 0,
-  fontWeight: 500,
-  color: 'inherit',
-};
-
-const check: CSSProperties = {
-  width: 56,
-  height: 56,
-  borderRadius: 999,
-  background: '#2e7d32',
-  color: '#fff',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  fontSize: 28,
-};
-
-const button: CSSProperties = {
-  border: 0,
-  borderRadius: 999,
-  padding: '12px 20px',
-  background: '#e8f5e9',
-  color: '#111',
-  fontWeight: 600,
-  textDecoration: 'none',
-};
-
-const field: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 6,
-  textAlign: 'left',
-  fontSize: 14,
-};
-
-const input: CSSProperties = {
-  border: '1px solid #333',
-  background: '#1a1a1a',
-  color: 'inherit',
-  borderRadius: 10,
-  padding: '10px 12px',
-};
-
-const secondaryButton: CSSProperties = {
-  ...button,
-  background: 'transparent',
-  color: 'inherit',
-  border: '1px solid #444',
-};
-
 const errorText: CSSProperties = {
   margin: 0,
-  color: '#ffab91',
+  color: '#a83a28',
   fontSize: 13,
   textAlign: 'left',
 };
@@ -177,21 +109,17 @@ export function ProviderLoginVault({
         ? LOGIN_PAGE_COPY.retryError
         : null;
 
+  const heading = providerName
+    ? LOGIN_PAGE_COPY.heading(providerName)
+    : LOGIN_PAGE_COPY.fallbackHeading(host);
+
   return (
-    <main className={POSTHOG_MASK_INPUT_SELECTOR} style={page}>
-      <HaleLockup tone="cream" />
-      <h1 style={{ ...heading, ...wrapping, fontSize: 28, maxWidth: 'min(420px, 100%)' }}>
-        {providerName
-          ? LOGIN_PAGE_COPY.heading(providerName)
-          : LOGIN_PAGE_COPY.fallbackHeading(host)}
-      </h1>
-      {purpose ? (
-        <p style={{ ...wrapping, opacity: 0.7, margin: 0, maxWidth: 'min(420px, 100%)' }}>
-          {purpose}
-        </p>
-      ) : null}
+    <LoginLinkFrame
+      heading={<span style={wrapping}>{heading}</span>}
+      line={purpose ? <span style={wrapping}>{purpose}</span> : null}
+    >
       <form
-        style={{ display: 'flex', flexDirection: 'column', gap: 12, width: 'min(420px, 100%)' }}
+        className={styles.loginForm}
         onSubmit={async (event) => {
           event.preventDefault();
           setBusy(true);
@@ -199,29 +127,29 @@ export function ProviderLoginVault({
           setBusy(false);
         }}
       >
-        <label style={field}>
+        <label className={styles.loginField}>
           {LOGIN_PAGE_COPY.username}
-          <input name="username" autoComplete="username" required style={input} />
+          <input name="username" autoComplete="username" required className={styles.loginInput} />
         </label>
-        <label style={field}>
+        <label className={styles.loginField}>
           {LOGIN_PAGE_COPY.password}
           <input
             name="password"
             type="password"
             autoComplete="current-password"
             required
-            style={input}
+            className={styles.loginInput}
           />
         </label>
         {showTotp ? (
-          <label style={field}>
+          <label className={styles.loginField}>
             {LOGIN_PAGE_COPY.totp}
             <input
               name="totpSeed"
               autoComplete="one-time-code"
               aria-invalid={outcome === 'fix_totp'}
               aria-describedby={outcome === 'fix_totp' ? 'totp-error' : undefined}
-              style={input}
+              className={styles.loginInput}
             />
             {outcome === 'fix_totp' ? (
               <span id="totp-error" role="alert" style={errorText}>
@@ -239,42 +167,35 @@ export function ProviderLoginVault({
             {formError}
           </p>
         ) : null}
-        <div style={{ display: 'flex', gap: 12 }}>
+        <div className={styles.loginActions}>
           {smsHref ? (
-            <a href={smsHref} style={{ ...secondaryButton, flex: 1 }}>
+            <a href={smsHref} className={styles.notNow}>
               {LOGIN_PAGE_COPY.notNow}
             </a>
           ) : null}
-          <button type="submit" disabled={busy} style={{ ...button, flex: 1 }}>
+          <button type="submit" disabled={busy} className={styles.pay}>
             {LOGIN_PAGE_COPY.save}
           </button>
         </div>
       </form>
-      <p style={{ ...wrapping, fontSize: 14, opacity: 0.75, maxWidth: 'min(360px, 100%)' }}>
+      <p style={{ ...wrapping, fontSize: 14, opacity: 0.75, maxWidth: '100%' }}>
         {LOGIN_PAGE_COPY.lockLine(host, retentionDays)}
       </p>
-    </main>
+    </LoginLinkFrame>
   );
 }
 
 export function SavedScreen({ site, smsHref }: { site: string; smsHref: string | null }) {
   return (
-    <main style={page}>
-      <HaleLockup tone="cream" />
-      <span style={check} aria-hidden>
-        ✓
-      </span>
-      <h1 style={{ ...heading, ...wrapping, fontSize: 32 }}>{LOGIN_PAGE_COPY.savedHeading}</h1>
-      <p style={{ ...wrapping, margin: 0, opacity: 0.8 }}>{LOGIN_PAGE_COPY.savedLine(site)}</p>
-      {smsHref ? (
-        <a href={smsHref} style={button}>
-          {LOGIN_PAGE_COPY.backToHale}
-        </a>
-      ) : null}
-    </main>
+    <SavedLinkFrame
+      heading={<span style={wrapping}>{LOGIN_PAGE_COPY.savedHeading}</span>}
+      line={<span style={wrapping}>{LOGIN_PAGE_COPY.savedLine(site)}</span>}
+      smsHref={smsHref}
+      actionLabel={LOGIN_PAGE_COPY.backToHale}
+    />
   );
 }
 
 export function GoneScreen({ smsHref = null }: { smsHref?: string | null }) {
-  return <PaymentMessage heading={SPENT_LINK_LINE} line={null} smsHref={smsHref} />;
+  return <PaymentMessage heading={SPENT_LINK_LINE} line={null} smsHref={smsHref} room />;
 }

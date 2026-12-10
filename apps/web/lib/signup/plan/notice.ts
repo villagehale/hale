@@ -26,14 +26,15 @@ import type { ReceiptResult } from '../browser-use/receipt';
 import { browserUseSignupRunnerFromEnv } from '../browser-use/runner';
 import { type SignupBubbleInput, deliverSignupBubbles } from '../deliver-bubbles';
 import { markLoginLinkSent } from '../login-link/store';
+import { notifyPaymentStop } from '../payment-handoff/handoff';
+import { isPaymentStopDetail } from '../payment-handoff/machine';
+import { createPaymentNoticeWriter } from '../payment-handoff/notice';
 import { AskOrderUnmarked, type AskedAbout, type SendStamp, askStamp } from '../store';
 import { boundPriceCents, writerTerms } from '../terms/ask';
 import { someOfferHasTerms } from '../terms/store';
-import { isPaymentStopDetail } from '../payment-handoff/machine';
-import { notifyPaymentStop } from '../payment-handoff/handoff';
-import { createPaymentNoticeWriter } from '../payment-handoff/notice';
 import { childFirstName, parentTimeZone, replySessions } from './conversation';
 import { createProviderNoticeWriter } from './notice-writer';
+import { noticeOpensAt } from './open-clock';
 import type { PlanNoticeKind, PlanPrepDeliver, PlanPrepDeps } from './prep';
 import type { PlanNotice, PlanOutcomeNotice, PlanRunDeps } from './run';
 import { planLapse, writePlanAudit } from './store';
@@ -42,7 +43,6 @@ import {
   type PlanReplyTerms,
   type PlanReplyWriter,
   createPlanReplyWriter,
-  planOpensAtLocal,
   planReplyBody,
   withActivityLabel,
 } from './writer';
@@ -184,9 +184,11 @@ export function createPlanNotifier(
             familyId: notice.familyId,
             childId: offer.childId,
           }),
-          opensAt: planOpensAtLocal(
+          opensAt: noticeOpensAt(
             offer.planOpensAt,
             await parentTimeZone(database, notice.parentUserId),
+            offer.registrationUrl,
+            offer.providerHost,
           ),
           sessions: replySessions(choices),
           // With terms the bound price is the figure to say: the stored maximum carries a tax

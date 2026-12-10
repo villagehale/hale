@@ -10,9 +10,9 @@ describe('provider login page copy', () => {
   });
 
   it('keeps the saved screen wording', () => {
-    expect(LOGIN_PAGE_COPY.savedHeading).toBe('saved');
+    expect(LOGIN_PAGE_COPY.savedHeading).toBe('Saved');
     expect(LOGIN_PAGE_COPY.savedLine('haltonhills.perfectmind.com')).toBe(
-      'Hale can sign in to haltonhills.perfectmind.com now',
+      'Hale can sign in to haltonhills.perfectmind.com now.',
     );
     expect(LOGIN_PAGE_COPY.backToHale).toBe('back to Hale');
   });
@@ -44,10 +44,17 @@ describe('provider login page copy', () => {
       }),
     );
     expect(html).toContain('Hale needs your City of Toronto login');
+    expect(html).toContain('to finish signing up for Preschool Swim Sat 9:00');
     expect(html).not.toContain('Hale needs your login for anc.ca.apm.activecommunities.com');
     expect(html).toContain('Used only to sign in to anc.ca.apm.activecommunities.com for you.');
     expect(html).toContain('Uses a code app?');
     expect(html).not.toContain('2-step code key');
+    expect(html).toContain('Found');
+    expect(html).toContain('Filled');
+    expect(html).toContain('Pay');
+    expect(html).toContain('Calendar');
+    expect(html).not.toContain('#111');
+    expect(html).not.toContain('#e8f5e9');
     expect(html).toContain('overflow-wrap:anywhere');
   });
 
@@ -72,8 +79,9 @@ describe('provider login page copy', () => {
     const html = renderToStaticMarkup(
       createElement(SavedScreen, { site: 'City of Toronto', smsHref: null }),
     );
-    expect(html).toContain('saved');
-    expect(html).toContain('Hale can sign in to City of Toronto now');
+    expect(html).toContain('Saved');
+    expect(html).toContain('Hale can sign in to City of Toronto now.');
+    expect(html).toContain('Found');
     expect(html).toContain('overflow-wrap:anywhere');
   });
 

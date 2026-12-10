@@ -29,8 +29,8 @@ export const LOGIN_PAGE_COPY = {
   notNow: 'Not now',
   lockLine: (host: string, retentionDays: number) =>
     `Encrypted and stored by Hale. Used only to sign in to ${host} for you. Deleted after ${retentionDays} days unless a registration there is still open.`,
-  savedHeading: 'saved',
-  savedLine: (host: string) => `Hale can sign in to ${host} now`,
+  savedHeading: 'Saved',
+  savedLine: (host: string) => `Hale can sign in to ${host} now.`,
   backToHale: 'back to Hale',
 } as const;
 

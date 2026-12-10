@@ -445,6 +445,7 @@ function StoppedTicket({
   provider,
   headline,
   tight,
+  room = false,
   sub,
   mark,
   cells,
@@ -453,13 +454,20 @@ function StoppedTicket({
   provider: string | null;
   headline: ReactNode;
   tight?: boolean;
-  sub: string | null;
+  /** Extra yellow under a long headline, so it sits clear of the waves and the hourglass. */
+  room?: boolean;
+  sub: ReactNode;
   mark: ReactNode | null;
   cells: Array<{ label: string; value: string; note?: string | null; ruled?: boolean }>;
 }) {
+  const title = room
+    ? `${styles.headline} ${styles.headlineRoom}`
+    : tight
+      ? `${styles.headline} ${styles.headlineTight}`
+      : styles.headline;
   return (
     <div className={styles.ticket}>
-      <div className={styles.ticketTop}>
+      <div className={room ? `${styles.ticketTop} ${styles.ticketTopRoom}` : styles.ticketTop}>
         <Waves />
         {kicker || provider ? (
           <div className={styles.kickerRow}>
@@ -469,9 +477,7 @@ function StoppedTicket({
         ) : null}
         <div className={styles.headlineRow}>
           <div>
-            <h1 className={tight ? `${styles.headline} ${styles.headlineTight}` : styles.headline}>
-              {headline}
-            </h1>
+            <h1 className={title}>{headline}</h1>
             {sub ? <p className={styles.sub}>{sub}</p> : null}
           </div>
           {mark ? <div className={styles.badge}>{mark}</div> : null}
@@ -688,12 +694,15 @@ export function PaymentMessage({
   smsHref,
   button = PAYMENT_COPY.textHale,
   mark,
+  room = false,
 }: {
   heading: ReactNode;
-  line: string | null;
+  line: ReactNode;
   smsHref: string | null;
   button?: string | null;
   mark?: ReactNode | null;
+  /** A long headline needs the waves to sit below the type. Payment tickets stay as they are. */
+  room?: boolean;
 }) {
   return (
     <Shell paid={false}>
@@ -701,6 +710,7 @@ export function PaymentMessage({
         kicker=""
         provider={null}
         headline={heading}
+        room={room}
         sub={line}
         mark={mark === undefined ? <Hourglass /> : mark}
         cells={[]}
@@ -823,6 +833,61 @@ function PayingChrome({
         </div>
       ) : null}
     </main>
+  );
+}
+
+/**
+ * Login and saved pages share this header with the payment and expired screens:
+ * the honu lockup and the Found, Filled, Pay, Calendar stepper.
+ */
+export function LoginLinkFrame({
+  heading,
+  line,
+  children,
+}: {
+  heading: ReactNode;
+  line: ReactNode | null;
+  children: ReactNode;
+}) {
+  return (
+    <Shell paid={false}>
+      <StoppedTicket
+        kicker=""
+        provider={null}
+        headline={heading}
+        room
+        sub={line}
+        mark={null}
+        cells={[]}
+      />
+      <div className={`${styles.pad} ${styles.loginBody}`}>{children}</div>
+    </Shell>
+  );
+}
+
+/** Saved confirmation on the same light page as the login and the expired link. */
+export function SavedLinkFrame({
+  heading,
+  line,
+  smsHref,
+  actionLabel,
+}: {
+  heading: ReactNode;
+  line: ReactNode;
+  smsHref: string | null;
+  actionLabel: string;
+}) {
+  return (
+    <Shell paid={false}>
+      <div className={`${styles.pad} ${styles.saved}`}>
+        <span className={styles.savedCheck} aria-hidden="true">
+          ✓
+        </span>
+        <h1 className={`${styles.headline} ${styles.headlineRoom}`}>{heading}</h1>
+        <p className={styles.savedLine}>{line}</p>
+        {smsHref ? <NavyButton href={smsHref}>{actionLabel}</NavyButton> : null}
+      </div>
+    </Shell>
   );
 }
 
@@ -971,7 +1036,7 @@ export function PaymentHandoff({
   const face = view ? sanitizePaymentView(view) : null;
 
   if (gone) {
-    return <PaymentMessage heading={SPENT_LINK_LINE} line={null} smsHref={smsHref} />;
+    return <PaymentMessage heading={SPENT_LINK_LINE} line={null} smsHref={smsHref} room />;
   }
   if (left) {
     return (

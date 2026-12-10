@@ -177,6 +177,50 @@ describe('offerSignupFromFacts (production caller)', () => {
     expect(row?.planOpensAt?.toISOString()).toBe(opensAt.toISOString());
   });
 
+  it('tells a UTC-stored parent the Toronto open, not UTC', async () => {
+    const seeded = await family();
+    await db.database
+      .update(schema.users)
+      .set({ timezone: 'UTC' })
+      .where(eq(schema.users.id, seeded.parentUserId));
+    const href = 'https://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/207168';
+    const opensAt = new Date('2026-12-10T20:06:00.000Z');
+    const planFacts: PlanReplyFacts[] = [];
+    vi.stubEnv('REGISTRATION_PLAN_RUN_ENABLED', 'true');
+    const result = await offerSignupFromFacts(
+      db.database,
+      {
+        familyId: seeded.familyId,
+        parentUserId: seeded.parentUserId,
+        childId: seeded.childId,
+        now: NOW,
+        planOpensAt: opensAt,
+        facts: {
+          source: 'chat',
+          evidence: 'Winter swim registration opens Thursday at 3',
+          registrationUrl: href,
+          sessions: [SESSION],
+          approvedPriceCents: null,
+          language: null,
+        },
+      },
+      {
+        writer: echoOfferWriter(),
+        planWriter: {
+          write: async (facts) => {
+            planFacts.push(facts);
+            return 'Plan text from the model.';
+          },
+        },
+      },
+    );
+    if (!result.ok) throw new Error(result.reason);
+    expect(planFacts[0]?.opensAt).toEqual({
+      local: 'Thu Dec 10 at 3:06 PM',
+      timeZone: 'America/Toronto',
+    });
+  });
+
   it('writes from facts, records the offer, and audits without a locked sentence', async () => {
     const seeded = await family();
     const writer = echoOfferWriter();
