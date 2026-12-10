@@ -1,4 +1,5 @@
 import { namesSource } from '@hale/types';
+import { prefixSentencesToBubbles, sentencePieces } from '~/lib/channel/blank-line-bubbles';
 import { distinctiveWords, mentionsActivity } from '~/lib/channel/followup/screen';
 import { reachesForTheHealthLine } from '~/lib/channel/off-domain/copy';
 import { CHILD_NAME_GENERIC, resolveChildNameLevel } from '~/lib/loop/prefs';
@@ -409,4 +410,48 @@ function dropDuplicateOffer(body: string, offer: string): string {
   const haystack = body.trim();
   if (!haystack.toLowerCase().endsWith(needle)) return haystack;
   return haystack.slice(0, haystack.length - needle.length).trim();
+}
+
+/** About one phone line. Two lines is the hard cap. */
+const KAT_REPLY_SOFT = 80;
+const KAT_REPLY_MAX = 160;
+
+function isAddressBubble(bubble: string): boolean {
+  return /^https?:\/\/\S+$/i.test(bubble.trim());
+}
+
+function bubblesOf(packed: string): string[] {
+  return packed
+    .split(/\n\n/u)
+    .map((piece) => piece.trim())
+    .filter((piece) => piece.length > 0);
+}
+
+/**
+ * Kat reply only. A page address stays its own bubble. A bubble that already
+ * fits in two phone lines stays as the model wrote it. So does a bubble of
+ * several sentences that each fit in two lines: that is the one-find reply,
+ * and splitting it adds a bubble that reply does not have room for. One
+ * sentence past two lines is broken at a pause the model wrote, then at a
+ * space. No words are added. A comma the pause split drops is the only
+ * character that does not survive.
+ */
+export function settleKatReplyBubbles(bubbles: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const bubble of bubbles) {
+    const trimmed = bubble.trim();
+    if (trimmed.length === 0) continue;
+    if (isAddressBubble(trimmed) || trimmed.length <= KAT_REPLY_MAX) {
+      out.push(trimmed);
+      continue;
+    }
+    const sentences = sentencePieces(trimmed);
+    if (sentences.length > 1 && sentences.every((sentence) => sentence.length <= KAT_REPLY_MAX)) {
+      out.push(trimmed);
+      continue;
+    }
+    const packed = prefixSentencesToBubbles(trimmed, KAT_REPLY_SOFT, 8) ?? trimmed;
+    out.push(...bubblesOf(packed));
+  }
+  return out;
 }

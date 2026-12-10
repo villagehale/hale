@@ -41,9 +41,7 @@ function shortCrisisLine(calls: SaidLineInput[]): SaidLineWriter {
   return {
     async write(input) {
       calls.push(input);
-      return input.purpose === 'crisis_emergency'
-        ? 'Call 911 now.'
-        : 'Call or text 988, any time.';
+      return input.purpose === 'crisis_emergency' ? 'Call 911 now.' : 'Call or text 988, any time.';
     },
   };
 }
@@ -2112,9 +2110,17 @@ describe('friend voice onboarding', () => {
     expect(
       heard.every(
         (words) =>
-          words.includes('Toronto M4M') && words.includes('3 and 1') && words.includes('hey'),
+          words.includes('hey') &&
+          words.includes('Toronto M4M') &&
+          words.includes('3 and 1') &&
+          words.includes('Saturday') &&
+          words.includes("what's on") &&
+          words.includes('thanks'),
       ),
     ).toBe(true);
+    expect(transport.bodies().length).toBeGreaterThan(0);
+    const sent = transport.bodies();
+    expect(new Set(sent).size).toBe(sent.length);
     const said = transport.bodies().join('\n');
     expect(said.match(/What city are you in/g) ?? []).toHaveLength(0);
     expect(said.match(/How old are your kids\?/g) ?? []).toHaveLength(0);

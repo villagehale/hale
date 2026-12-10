@@ -3808,8 +3808,9 @@ export async function speakFriend(
           },
         };
       }
-      // Lit, a bubble past about one phone line is cut at its own sentence ends. Whole
-      // sentences, in order; nothing is added or dropped.
+      // Lit, a bubble past about one phone line is repacked from the model's own
+      // sentences. A sentence that is still past that line breaks at a pause or a
+      // space the model already wrote. Nothing is added or dropped.
       if (intakeKatWalkEnabled()) composed = splitLongBubbles(composed, KAT_BUBBLE_SOFT);
       // A health activity stays with the parent who said it. The reply does not repeat it.
       if (threadOnboardingV2Enabled()) {
@@ -4702,12 +4703,25 @@ export function splitAtSentences(text: string, max: number = KAT_BUBBLE_MAX): st
 }
 
 function splitLongBubbles(composed: FriendComposed, max: number = KAT_BUBBLE_MAX): FriendComposed {
+  const pack = (text: string) => {
+    const lines = text
+      .split(/\n+/u)
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+    const pieces = lines.flatMap((line) => {
+      if (line.length <= max) return [line];
+      const packed = prefixSentencesToBubbles(line, max, 8) ?? line;
+      return packed
+        .split(/\n\n/u)
+        .map((piece) => piece.trim())
+        .filter((piece) => piece.length > 0);
+    });
+    return pieces.join('\n\n');
+  };
   return {
     ...composed,
-    reply: splitAtSentences(composed.reply, max),
-    ...(composed.groupLeads
-      ? { groupLeads: composed.groupLeads.map((lead) => splitAtSentences(lead, max)) }
-      : {}),
+    reply: pack(composed.reply),
+    ...(composed.groupLeads ? { groupLeads: composed.groupLeads.map((lead) => pack(lead)) } : {}),
   };
 }
 

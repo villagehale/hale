@@ -6,6 +6,7 @@ import {
   pageBubbles,
   plainText,
   redactTeenNames,
+  settleKatReplyBubbles,
   splitReplyBubbles,
   toSmsBubbles,
   toSmsReply,
@@ -838,5 +839,48 @@ describe("pageBubbles (Kat style on Hale's own texts)", () => {
       '周六游泳课有位置了。',
       SWIM,
     ]);
+  });
+});
+
+describe('settleKatReplyBubbles', () => {
+  const PAGE = 'https://www.toronto.ca/fixture/parent-and-tot-swim';
+  const LONG =
+    'Saturday parent and child swim at the Wellesley pool starts at ten and it fits a four year old who already likes being in the water with you on a weekend morning';
+
+  it('repacks a long bubble into short ones and keeps every word', () => {
+    expect(LONG.length).toBeGreaterThan(160);
+    const bubbles = settleKatReplyBubbles([LONG, PAGE]);
+    expect(bubbles.at(-1)).toBe(PAGE);
+    const words = bubbles.slice(0, -1);
+    expect(words.length).toBeGreaterThan(1);
+    expect(words.every((bubble) => bubble.length <= 160)).toBe(true);
+    expect(
+      words.filter((bubble) => bubble.length <= 80).length / words.length,
+    ).toBeGreaterThanOrEqual(0.8);
+    expect(words.join(' ')).toBe(LONG);
+  });
+
+  it('leaves a short bubble as the model wrote it', () => {
+    expect(settleKatReplyBubbles(['Swim is Saturday at ten.'])).toEqual([
+      'Swim is Saturday at ten.',
+    ]);
+  });
+
+  it('leaves a one-find bubble whose sentences already fit in two lines', () => {
+    const find =
+      "Nothing's on your week yet. For the weekend, there's Toddler story time at Toronto Public Library, Saturday Dec 5 at 10:30am. It fits both Mina and Jonah, and it's indoors.";
+    expect(find.length).toBeGreaterThan(160);
+    expect(settleKatReplyBubbles([find, 'Want me to add it to your week?'])).toEqual([
+      find,
+      'Want me to add it to your week?',
+    ]);
+  });
+
+  it('leaves two short sentences that already fit in two lines', () => {
+    const text =
+      "Nothing's on your week yet for Saturday. Toronto Public Library has story time at 10:30.";
+    expect(text.length).toBeGreaterThan(80);
+    expect(text.length).toBeLessThanOrEqual(160);
+    expect(settleKatReplyBubbles([text])).toEqual([text]);
   });
 });

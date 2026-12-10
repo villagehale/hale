@@ -30,6 +30,7 @@ import { katReplyEnabled } from './bubbles';
 import { findReplyNotJudged } from './find-reasoning-judge';
 import { OPTIONAL_CONTEXT_BUDGET_MS } from './optional-read';
 import { coachEmailReader } from './read-email-tool';
+import { splitReplyBubbles } from './reply';
 import {
   CHANNEL_COACH_MAX_TOKENS,
   type ChannelCoachPorts,
@@ -1719,6 +1720,54 @@ describe('channelCoachRuntime · one best find on a 1:1 (VIL-913)', () => {
       vi.unstubAllEnvs();
     }
     expect(seen[0]).toBe(seen[1]);
+  });
+
+  it('six turns stay short when kat reply is on, and a dark turn keeps the long line', async () => {
+    const long =
+      'Saturday parent and child swim at the Wellesley pool starts at ten and it fits a four year old who already likes being in the water with you on a weekend morning';
+    const parents = [
+      'what is on Saturday',
+      'does that fit a four year old',
+      'where is the pool',
+      'what time does it start',
+      'can we just show up',
+      'thanks, that helps',
+    ];
+    const thread: { role: 'user' | 'assistant'; content: string }[] = [];
+    const replies: string[] = [];
+    try {
+      vi.stubEnv('KAT_REPLY_ENABLED', 'true');
+      for (const body of parents) {
+        const { reply } = await channelCoachRuntime(
+          ports({
+            loadTranscript: async () => thread,
+            runAgent: answering(long),
+          }),
+        ).respond({ ...turn(body), replyBubbles: true }, []);
+        expect(reply.trim().length).toBeGreaterThan(0);
+        replies.push(reply);
+        thread.push({ role: 'user', content: body }, { role: 'assistant', content: reply });
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(thread).toHaveLength(12);
+    const bubbles = replies.flatMap((reply) => splitReplyBubbles(reply));
+    expect(bubbles.length).toBeGreaterThanOrEqual(parents.length);
+    expect(bubbles.every((bubble) => bubble.length <= 160)).toBe(true);
+    expect(
+      bubbles.filter((bubble) => bubble.length <= 80).length / bubbles.length,
+    ).toBeGreaterThanOrEqual(0.8);
+    for (const reply of replies) {
+      expect(reply.replace(/\n/g, ' ').replace(/\s+/g, ' ').trim()).toBe(long);
+    }
+
+    const dark = await channelCoachRuntime(ports({ runAgent: answering(long) })).respond(
+      { ...turn(parents[0]), replyBubbles: true },
+      [],
+    );
+    expect(dark.reply).toBe(long);
+    expect(dark.reply.length).toBeGreaterThan(160);
   });
 });
 

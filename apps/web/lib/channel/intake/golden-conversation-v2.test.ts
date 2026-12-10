@@ -181,10 +181,12 @@ describe('VIL-721 in-thread onboarding, flag on', () => {
     expect(next.bodies.join('\n')).toMatch(/What should I call you\?$/);
   });
 
-  it('sends nothing on the Google ask when the model offers only one connector, twice', async () => {
+  it('sends nothing on the Google ask when every draft offers only one connector', async () => {
+    vi.stubEnv('FRIEND_VOICE_KEEP_ANSWERING_ENABLED', 'false');
     const talk = conversation((input) => {
       const turn = v2Turn(input);
-      // A draft about Gmail alone cannot ride the one link: refused, retried, refused.
+      // A draft about Gmail alone cannot ride the one link. The first two drafts
+      // are refused, and the recovery draft is refused the same way.
       return input.step === 'google' ? { ...turn, connectorsOffered: ['gmail'] } : turn;
     });
     for (const words of ['hi', 'M5V 2T6', 'Maya', "she's 4", 'she swims on Saturdays']) {
@@ -193,7 +195,7 @@ describe('VIL-721 in-thread onboarding, flag on', () => {
     const google = await talk.say('Dana');
     expect(google.bodies).toEqual([]);
     expect(linksIn(talk.transport.bodies())).toEqual([]);
-    expect(talk.seen.filter((input) => input.step === 'google')).toHaveLength(2);
+    expect(talk.seen.filter((input) => input.step === 'google')).toHaveLength(3);
   });
 
   it('hands the model the unverified-app screen as a fact, never as a sentence', async () => {
