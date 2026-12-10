@@ -28,6 +28,11 @@ export interface ActiveNetActivity {
 export interface ActiveNetFixture {
   id: 'toronto' | 'denver' | 'newport';
   label: string;
+  /**
+   * The organization the login page names. The host is the platform, so it is
+   * not this. Toronto's is the name the recreation catalog already prints.
+   */
+  orgName: string;
   host: string;
   /** First path segment of the public home. */
   segment: string;
@@ -42,6 +47,7 @@ const SESSION_DATE = '2027-01-09';
 export const TORONTO: ActiveNetFixture = {
   id: 'toronto',
   label: 'Toronto',
+  orgName: 'City of Toronto',
   host: 'anc.ca.apm.activecommunities.com',
   segment: 'toronto',
   currency: 'cad',
@@ -61,6 +67,7 @@ export const TORONTO: ActiveNetFixture = {
 export const DENVER: ActiveNetFixture = {
   id: 'denver',
   label: 'Denver',
+  orgName: 'Denver',
   host: 'anc.apm.activecommunities.com',
   segment: 'denver',
   currency: 'usd',
@@ -80,6 +87,7 @@ export const DENVER: ActiveNetFixture = {
 export const NEWPORT: ActiveNetFixture = {
   id: 'newport',
   label: 'Newport Beach',
+  orgName: 'Newport Beach',
   host: 'anc.apm.activecommunities.com',
   segment: 'cnbreg',
   currency: 'usd',

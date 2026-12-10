@@ -9,9 +9,24 @@ import { PaymentMessage } from './payment/screen';
 interface VaultProps {
   code: string;
   host: string;
+  /** Organization name when Hale knows one. Otherwise the heading is the host. */
+  providerName: string | null;
   purpose: string | null;
   retentionDays: number;
   smsHref: string | null;
+}
+
+/** The JSON the save route already accepts. A blank or absent key is null. */
+export function loginSaveBody(data: FormData): {
+  username: string;
+  password: string;
+  totpSeed: string | null;
+} {
+  return {
+    username: String(data.get('username') ?? ''),
+    password: String(data.get('password') ?? ''),
+    totpSeed: String(data.get('totpSeed') ?? '') || null,
+  };
 }
 
 export type SaveOutcome = 'saved' | 'gone' | 'fix_totp' | 'fix_form' | 'retry';
@@ -34,11 +49,7 @@ async function saveLogin(code: string, data: FormData): Promise<SaveOutcome> {
     response = await fetch(`/api/signup/l/${encodeURIComponent(code)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        username: String(data.get('username') ?? ''),
-        password: String(data.get('password') ?? ''),
-        totpSeed: String(data.get('totpSeed') ?? '') || null,
-      }),
+      body: JSON.stringify(loginSaveBody(data)),
     });
   } catch {
     return saveOutcome(null, undefined);
@@ -122,11 +133,41 @@ const errorText: CSSProperties = {
   textAlign: 'left',
 };
 
-export function ProviderLoginVault({ code, host, purpose, retentionDays, smsHref }: VaultProps) {
+/** A long host or organization name wraps inside the phone column. It never clips. */
+const wrapping: CSSProperties = {
+  overflowWrap: 'anywhere',
+  wordBreak: 'break-word',
+  maxWidth: '100%',
+};
+
+const textLink: CSSProperties = {
+  background: 'none',
+  border: 0,
+  padding: 0,
+  color: 'inherit',
+  opacity: 0.75,
+  font: 'inherit',
+  fontSize: 13,
+  textAlign: 'left',
+  textDecoration: 'underline',
+  cursor: 'pointer',
+};
+
+export function ProviderLoginVault({
+  code,
+  host,
+  providerName,
+  purpose,
+  retentionDays,
+  smsHref,
+}: VaultProps) {
   const [outcome, setOutcome] = useState<SaveOutcome | null>(null);
   const [busy, setBusy] = useState(false);
+  const [totpOpen, setTotpOpen] = useState(false);
+  const showTotp = totpOpen || outcome === 'fix_totp';
+  const site = providerName ?? host;
 
-  if (outcome === 'saved') return <SavedScreen host={host} smsHref={smsHref} />;
+  if (outcome === 'saved') return <SavedScreen site={site} smsHref={smsHref} />;
   if (outcome === 'gone') return <GoneScreen />;
 
   const formError =
@@ -139,8 +180,16 @@ export function ProviderLoginVault({ code, host, purpose, retentionDays, smsHref
   return (
     <main className={POSTHOG_MASK_INPUT_SELECTOR} style={page}>
       <HaleLockup tone="cream" />
-      <h1 style={{ ...heading, fontSize: 28, maxWidth: 420 }}>{LOGIN_PAGE_COPY.heading(host)}</h1>
-      {purpose ? <p style={{ opacity: 0.7, margin: 0, maxWidth: 420 }}>{purpose}</p> : null}
+      <h1 style={{ ...heading, ...wrapping, fontSize: 28, maxWidth: 'min(420px, 100%)' }}>
+        {providerName
+          ? LOGIN_PAGE_COPY.heading(providerName)
+          : LOGIN_PAGE_COPY.fallbackHeading(host)}
+      </h1>
+      {purpose ? (
+        <p style={{ ...wrapping, opacity: 0.7, margin: 0, maxWidth: 'min(420px, 100%)' }}>
+          {purpose}
+        </p>
+      ) : null}
       <form
         style={{ display: 'flex', flexDirection: 'column', gap: 12, width: 'min(420px, 100%)' }}
         onSubmit={async (event) => {
@@ -164,21 +213,27 @@ export function ProviderLoginVault({ code, host, purpose, retentionDays, smsHref
             style={input}
           />
         </label>
-        <label style={field}>
-          {LOGIN_PAGE_COPY.totp}
-          <input
-            name="totpSeed"
-            autoComplete="one-time-code"
-            aria-invalid={outcome === 'fix_totp'}
-            aria-describedby={outcome === 'fix_totp' ? 'totp-error' : undefined}
-            style={input}
-          />
-          {outcome === 'fix_totp' ? (
-            <span id="totp-error" role="alert" style={errorText}>
-              {LOGIN_PAGE_COPY.totpError}
-            </span>
-          ) : null}
-        </label>
+        {showTotp ? (
+          <label style={field}>
+            {LOGIN_PAGE_COPY.totp}
+            <input
+              name="totpSeed"
+              autoComplete="one-time-code"
+              aria-invalid={outcome === 'fix_totp'}
+              aria-describedby={outcome === 'fix_totp' ? 'totp-error' : undefined}
+              style={input}
+            />
+            {outcome === 'fix_totp' ? (
+              <span id="totp-error" role="alert" style={errorText}>
+                {LOGIN_PAGE_COPY.totpError}
+              </span>
+            ) : null}
+          </label>
+        ) : (
+          <button type="button" style={textLink} onClick={() => setTotpOpen(true)}>
+            {LOGIN_PAGE_COPY.totpPrompt}
+          </button>
+        )}
         {formError ? (
           <p role="alert" style={errorText}>
             {formError}
@@ -195,22 +250,22 @@ export function ProviderLoginVault({ code, host, purpose, retentionDays, smsHref
           </button>
         </div>
       </form>
-      <p style={{ fontSize: 14, opacity: 0.75, maxWidth: 360 }}>
+      <p style={{ ...wrapping, fontSize: 14, opacity: 0.75, maxWidth: 'min(360px, 100%)' }}>
         {LOGIN_PAGE_COPY.lockLine(host, retentionDays)}
       </p>
     </main>
   );
 }
 
-export function SavedScreen({ host, smsHref }: { host: string; smsHref: string | null }) {
+export function SavedScreen({ site, smsHref }: { site: string; smsHref: string | null }) {
   return (
     <main style={page}>
       <HaleLockup tone="cream" />
       <span style={check} aria-hidden>
         ✓
       </span>
-      <h1 style={{ ...heading, fontSize: 32 }}>{LOGIN_PAGE_COPY.savedHeading}</h1>
-      <p style={{ margin: 0, opacity: 0.8 }}>{LOGIN_PAGE_COPY.savedLine(host)}</p>
+      <h1 style={{ ...heading, ...wrapping, fontSize: 32 }}>{LOGIN_PAGE_COPY.savedHeading}</h1>
+      <p style={{ ...wrapping, margin: 0, opacity: 0.8 }}>{LOGIN_PAGE_COPY.savedLine(site)}</p>
       {smsHref ? (
         <a href={smsHref} style={button}>
           {LOGIN_PAGE_COPY.backToHale}

@@ -11,13 +11,17 @@ export const SPENT_LINK_LINE = 'This link has expired. Text Hale for a fresh one
  * in for the parent, so it never claims the login stays on the device.
  */
 export const LOGIN_PAGE_COPY = {
-  heading: (host: string) => `Hale needs your login for ${host}`,
+  /** Known organization: "Hale needs your City of Toronto login". */
+  heading: (provider: string) => `Hale needs your ${provider} login`,
+  /** No organization name: the host, and the heading wraps. */
+  fallbackHeading: (host: string) => `Hale needs your login for ${host}`,
   opens: (local: string) => `opens ${local}`,
   finishing: (session: string | null) =>
     session ? `to finish signing up for ${session}` : 'to finish signing up',
   username: 'Username',
   password: 'Password',
-  totp: 'Authenticator setup (optional)',
+  totpPrompt: 'Uses a code app?',
+  totp: '2-step code key (if your account uses one)',
   totpError: "That key didn't work. Check it, or leave it blank.",
   formError: 'Check the username and password.',
   retryError: "Couldn't save. Try again.",

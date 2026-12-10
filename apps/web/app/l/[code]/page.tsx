@@ -1,3 +1,5 @@
+import { schema } from '@hale/db';
+import { and, eq } from 'drizzle-orm';
 import type { Metadata } from 'next';
 import { cache } from 'react';
 import { haleTextsHref } from '~/lib/channel/connect/hale-texts-href';
@@ -7,6 +9,7 @@ import { CREDENTIAL_RETENTION_MS } from '~/lib/signup/credentials/store';
 import { loginPurposeLine } from '~/lib/signup/login-link/page-copy';
 import { lookupLoginLink } from '~/lib/signup/login-link/store';
 import { paymentHandoffEnabled, paymentHandoffSwitchOn } from '~/lib/signup/payment-handoff/flag';
+import { loginOrgName } from '~/lib/signup/plan/open-clock';
 import { takeoverLinkEnabled } from '~/lib/signup/takeover/flag';
 import { browserUsePhoneViewport, paymentHandoffPageEnabled } from './handoff-flags';
 import { isPaymentHandoffPurpose, paymentHandoffShell, paymentShareText } from './payment/client';
@@ -130,9 +133,30 @@ export default async function ProviderLoginPage({ params }: PageProps) {
     <ProviderLoginVault
       code={code}
       host={looked.providerHost}
+      providerName={await loginProviderName(looked)}
       purpose={loginPurposeLine(looked.purpose)}
       retentionDays={Math.round(CREDENTIAL_RETENTION_MS / DAY_MS)}
       smsHref={haleTextsHref()}
     />
   );
+}
+
+/** The organization on the offer's registration URL, when the site config names one. */
+async function loginProviderName(looked: {
+  offerId: string | null;
+  familyId: string;
+  providerHost: string;
+}): Promise<string | null> {
+  if (!looked.offerId) return loginOrgName(null, looked.providerHost);
+  const [offer] = await db()
+    .select({ registrationUrl: schema.authorizedSignupOffers.registrationUrl })
+    .from(schema.authorizedSignupOffers)
+    .where(
+      and(
+        eq(schema.authorizedSignupOffers.id, looked.offerId),
+        eq(schema.authorizedSignupOffers.familyId, looked.familyId),
+      ),
+    )
+    .limit(1);
+  return loginOrgName(offer?.registrationUrl ?? null, looked.providerHost);
 }

@@ -172,9 +172,10 @@ describe('plan prep before the open', () => {
     expect(PRE_OPEN_LEAD_MS).toBe(30 * 60_000);
     expect(preOpenDueAt(OPENS).toISOString()).toBe('2026-12-01T11:30:00.000Z');
 
-    // 12:00Z on 1 December is 7:00 in Toronto (EST, UTC-5).
+    // 12:00Z on 1 December is 7:00 in Toronto (EST, UTC-5). The family's zone
+    // matches the provider's, so the clock has no year and no zone name.
     const opensAt = {
-      local: 'Tuesday, December 1, 2026 at 7:00 a.m.',
+      local: 'Tue Dec 1 at 7:00 AM',
       timeZone: 'America/Toronto',
     };
     const first = fakes();

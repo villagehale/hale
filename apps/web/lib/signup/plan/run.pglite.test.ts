@@ -4535,6 +4535,11 @@ describe('an already-open class with no saved login', () => {
     expect(wired.notices.filter((notice) => notice.offerId === family.offerId)).toEqual([]);
     const asked = notices.forOffer(family.offerId);
     expect(asked.map((row) => row.facts.kind)).toEqual(['login_ask']);
+    // A stored UTC default is not told to the parent. 10:58Z is 5:58 AM in Toronto.
+    expect(asked[0]?.facts.opensAt).toEqual({
+      local: 'Tue Dec 1 at 5:58 AM',
+      timeZone: 'America/Toronto',
+    });
     expect(asked[0]?.facts.loginCard).toMatchObject({
       sessionLabel: 'Preschool Swim Sat 9:00',
       opensAt: null,

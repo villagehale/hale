@@ -200,6 +200,41 @@ export function formatSnapshotLocalNow(now: Date, timeZone: string): string {
   return `${pick('weekday')} ${pick('hour')}:${pick('minute')} ${pick('dayPeriod').toUpperCase()} ${timeZone}`;
 }
 
+/**
+ * "Thu Dec 10 at 3:06 PM" — the registration-open clock a parent is told, in
+ * `familyZone`. No year. A zone abbreviation is added only when that zone is
+ * not `providerZone`: the clock is already the family's, and the abbreviation
+ * is there only so a parent whose zone is not the provider's can see which.
+ */
+export function formatRegistrationOpen(
+  iso: string | Date,
+  familyZone: string,
+  providerZone: string,
+): string {
+  const date = new Date(iso);
+  const parts = new Intl.DateTimeFormat('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: familyZone,
+  }).formatToParts(date);
+  const pick = (type: Intl.DateTimeFormatPartTypes): string =>
+    parts.find((part) => part.type === type)?.value ?? '';
+  const clock = [
+    `${pick('weekday')} ${pick('month')} ${pick('day')}`,
+    `at ${pick('hour')}:${pick('minute')} ${pick('dayPeriod').toUpperCase()}`,
+  ].join(' ');
+  if (familyZone === providerZone) return clock;
+  const abbr =
+    new Intl.DateTimeFormat('en-US', { timeZone: familyZone, timeZoneName: 'short' })
+      .formatToParts(date)
+      .find((part) => part.type === 'timeZoneName')?.value ?? '';
+  return abbr ? `${clock} ${abbr}` : clock;
+}
+
 export function formatLongDate(date: Date, timeZone: string): LongDateParts {
   const parts = new Intl.DateTimeFormat('en-US', {
     weekday: 'long',
