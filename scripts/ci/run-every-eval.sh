@@ -11,6 +11,9 @@ REPO_ROOT=$(cd "$SCRIPT_DIR/../.." && pwd)
 
 # Never spend. Unset (not empty): worker config Zod rejects ANTHROPIC_API_KEY="".
 unset ANTHROPIC_API_KEY AI_GATEWAY_API_KEY VERCEL_KEY JEV_KEY OPENAI_API_KEY
+# Not a live key. A lane that checks modelConfigured skips its replay client
+# without one, and the suite then fails as "the lane never called its model".
+export GEMINI_API_KEY=AQ.cached-only-replay
 
 cd "$REPO_ROOT/apps/worker"
 table=""

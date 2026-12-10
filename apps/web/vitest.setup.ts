@@ -52,6 +52,10 @@ for (const key of Object.keys(process.env)) {
   }
 }
 
+// Gemini is the default client, and construction throws when the key is absent.
+// This is not a live key. A test that asserts the missing-key error deletes it.
+process.env.GEMINI_API_KEY = 'AQ.test-vitest-placeholder';
+
 // The claim reader enforces by default in production, and it is a real model call
 // (rule #8: no mock). A test that is about it hands a scripted reader or sets the mode;
 // gate.pglite.test.ts deletes this to pin the production default.

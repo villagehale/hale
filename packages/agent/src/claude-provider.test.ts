@@ -12,6 +12,7 @@ import {
   graderSymbol,
   inferenceGeo,
   resolveLlmProvider,
+  shapeBedrockRequest,
 } from './claude-provider.mjs';
 import { HAIKU_MODEL, OPUS_MODEL, SONNET_MODEL } from './model.js';
 
@@ -38,10 +39,12 @@ function restoreEnv(original: NodeJS.ProcessEnv) {
 }
 
 describe('resolveLlmProvider', () => {
-  it('defaults to anthropic when the switch is unset', () => {
-    expect(resolveLlmProvider({}, 'runtime')).toBe('anthropic');
-    expect(resolveLlmProvider({ LLM_PROVIDER: '  ' }, 'runtime')).toBe('anthropic');
-    expect(resolveLlmProvider({ LLM_PROVIDER: 'Anthropic' }, 'runtime')).toBe('anthropic');
+  it('refuses an unset or anthropic switch', () => {
+    expect(() => resolveLlmProvider({}, 'runtime')).toThrow(/direct Anthropic/);
+    expect(() => resolveLlmProvider({ LLM_PROVIDER: '  ' }, 'runtime')).toThrow(/direct Anthropic/);
+    expect(() => resolveLlmProvider({ LLM_PROVIDER: 'Anthropic' }, 'runtime')).toThrow(
+      /direct Anthropic/,
+    );
   });
 
   it('reads bedrock only from the scope that owns it', () => {
@@ -49,11 +52,13 @@ describe('resolveLlmProvider', () => {
     expect(
       resolveLlmProvider({ EVAL_LLM_PROVIDER: 'bedrock', LLM_PROVIDER: 'anthropic' }, 'eval'),
     ).toBe('bedrock');
-    expect(resolveLlmProvider({ EVAL_LLM_PROVIDER: 'bedrock' }, 'runtime')).toBe('anthropic');
-    expect(resolveLlmProvider({ LLM_PROVIDER: 'bedrock' }, 'eval')).toBe('bedrock');
-    expect(resolveLlmProvider({ EVAL_LLM_PROVIDER: '  ', LLM_PROVIDER: 'anthropic' }, 'eval')).toBe(
-      'anthropic',
+    expect(() => resolveLlmProvider({ EVAL_LLM_PROVIDER: 'bedrock' }, 'runtime')).toThrow(
+      /direct Anthropic/,
     );
+    expect(resolveLlmProvider({ LLM_PROVIDER: 'bedrock' }, 'eval')).toBe('bedrock');
+    expect(() =>
+      resolveLlmProvider({ EVAL_LLM_PROVIDER: '  ', LLM_PROVIDER: 'anthropic' }, 'eval'),
+    ).toThrow(/direct Anthropic/);
   });
 
   it('rejects an unknown provider', () => {
@@ -147,6 +152,60 @@ describe('bedrock sends the 5.5 profile', () => {
       .catch(() => undefined);
     const url = decodeURIComponent(urls[0] ?? '');
     expect(url).toContain('us.anthropic.claude-haiku-4-5-20251001-v1:0');
+  });
+});
+
+describe('shapeBedrockRequest', () => {
+  const lane = {
+    thinking: { type: 'adaptive' },
+    output_config: {
+      effort: 'high',
+      format: { type: 'json_schema', schema: { type: 'object' } },
+    },
+    max_tokens: 8,
+  };
+
+  it('keeps adaptive thinking, effort, and format on Opus 4.6', () => {
+    const shaped = shapeBedrockRequest('us.anthropic.claude-opus-4-6-v1', lane);
+    expect(shaped.thinking).toEqual({ type: 'adaptive' });
+    expect(shaped.output_config).toEqual(lane.output_config);
+  });
+
+  it('keeps the same fields on Sonnet 4.6', () => {
+    const shaped = shapeBedrockRequest('us.anthropic.claude-sonnet-4-6', lane);
+    expect(shaped.thinking).toEqual({ type: 'adaptive' });
+    expect(shaped.output_config).toEqual(lane.output_config);
+  });
+
+  it('maps adaptive thinking to disabled and strips effort on Haiku 4.5, keeping format', () => {
+    const shaped = shapeBedrockRequest('us.anthropic.claude-haiku-4-5-20251001-v1:0', lane) as {
+      thinking: unknown;
+      output_config: unknown;
+    };
+    expect(shaped.thinking).toEqual({ type: 'disabled' });
+    expect(shaped.output_config).toEqual({
+      format: { type: 'json_schema', schema: { type: 'object' } },
+    });
+  });
+
+  it('maps adaptive thinking to disabled and strips effort on Opus 4.5, keeping format', () => {
+    const shaped = shapeBedrockRequest('us.anthropic.claude-opus-4-5-20251101-v1:0', {
+      ...lane,
+      output_config: { effort: 'max', format: { type: 'json_schema', schema: { type: 'object' } } },
+    }) as { thinking: unknown; output_config: unknown };
+    expect(shaped.thinking).toEqual({ type: 'disabled' });
+    expect(shaped.output_config).toEqual({
+      format: { type: 'json_schema', schema: { type: 'object' } },
+    });
+  });
+
+  it('maps between_tools to disabled on Opus 4.6 and keeps effort', () => {
+    const shaped = shapeBedrockRequest('us.anthropic.claude-opus-4-6-v1', {
+      thinking: { type: 'between_tools' },
+      output_config: { effort: 'high' },
+    }) as { thinking: unknown; output_config: unknown };
+    expect(shaped.thinking).toEqual({ type: 'disabled' });
+    expect(shaped.output_config).toEqual({ effort: 'high' });
   });
 });
 

@@ -15,8 +15,9 @@
 // message so the existing verdict parser is unchanged.
 
 import { LlmProviderError } from './claude-provider.mjs';
+import { GEMINI_FLASH_MODEL } from './gemini-provider.mjs';
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
+export const DEFAULT_GEMINI_MODEL = GEMINI_FLASH_MODEL;
 export const DEFAULT_GEMINI_PRO_MODEL = 'gemini-pro-latest';
 
 /** Live Gemini API ids as of 2026-12-04. A configured id outside this list still sends. */

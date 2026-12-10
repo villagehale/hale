@@ -1,12 +1,18 @@
 // One config-driven route per task class. The code default is Gemini for every
 // class, including production, so an unset MODEL_ROUTE_* cannot fall through to
-// the Anthropic API. A Gemini primary fails over to Bedrock Haiku 4.5 on a
-// timeout, a 5xx, a 400, or a credit/quota error, even when MODEL_FALLBACK_<CLASS>
-// is unset. Claude 5.5 is not that peer: the Hale account is not granted it
-// (403). A Bedrock primary still fails over to Gemini. A configured fallback to
-// a different provider is honored. A same-provider fallback is not the other
-// provider, so the peer is used instead. Direct Anthropic and a Claude model on
-// the AI Gateway are rejected at the route, not left as a dormant client.
+// the Anthropic API. An empty or whitespace MODEL_ROUTE_* throws bad_config at
+// client build. It does not fall back. A Gemini primary fails over to
+// BEDROCK_FAILOVER_MODEL (the us profile of Opus 4.6, env-overridable) on a
+// timeout, a 5xx, a 400, or a credit/quota error, even when
+// MODEL_FALLBACK_<CLASS> is unset. A Bedrock 429 or ThrottlingException waits
+// through two short jittered retries inside the turn budget, then the same
+// lane's Gemini model is called again. Any other 4xx is logged and thrown.
+// The turn does not become an empty reply. A Bedrock primary still fails
+// over to Gemini. A configured fallback to a different provider is honored. A
+// same-provider fallback is not the other provider, so the peer is used
+// instead. Direct Anthropic and a Claude model on the AI Gateway are rejected
+// at the route, not left as a dormant client. There is no {provider:'anthropic',
+// model:null} default.
 //
 // MODEL_HEDGE_ENABLED must be the exact string `true` (a trailing space or
 // newline leaves it off) and MODEL_HEDGE_MS_PARENT_REPLY must be a positive
@@ -41,15 +47,22 @@
 // calls them yet. Browser Use stays its own client. A TypeSafe Jev client is
 // not built here.
 
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import Anthropic from '@anthropic-ai/sdk';
 import {
-  BEDROCK_FAILOVER_MODEL,
   LlmProviderError,
   createClaudeClient,
   isClaudeModel,
+  resolveBedrockFailoverModel,
 } from './claude-provider.mjs';
 import { createGeminiGraderClient, geminiModelId } from './gemini-grader.mjs';
-import { DEFAULT_GEMINI_RUNTIME_MODEL, createGeminiClient } from './gemini-provider.mjs';
+import {
+  DEFAULT_GEMINI_RUNTIME_MODEL,
+  GEMINI_FLASH_MODEL,
+  createGeminiClient,
+} from './gemini-provider.mjs';
 
 export const TASK_CLASSES = Object.freeze([
   'parent_reply',
@@ -74,12 +87,19 @@ const SERVER_TOOL_PREFIXES = ['web_search_', 'web_fetch_', 'code_execution_', 't
 const DEFAULT_GCP_MODELS = Object.freeze({
   parent_reply: 'gemini-4-hydrogen',
   hard_reasoning_rules: 'gemini-4-hydrogen',
-  background_classify_extract: 'gemini-3.8-flash',
-  vision_photos_flyers: 'gemini-3.8-flash',
+  background_classify_extract: GEMINI_FLASH_MODEL,
+  vision_photos_flyers: GEMINI_FLASH_MODEL,
   triage_relevance: 'gemini-3.5-flash-lite',
-  eval_grader: 'gemini-3.8-flash',
-  browser_signup_agent: 'gemini-3.8-flash',
+  eval_grader: GEMINI_FLASH_MODEL,
+  browser_signup_agent: GEMINI_FLASH_MODEL,
 });
+
+// These names are not routes. A value here does not move the class.
+const RETIRED_MODEL_ROUTE_VARS = new Set([
+  'MODEL_ROUTE_VISION_PHOTOS_FLYERS',
+  'MODEL_ROUTE_TRIAGE_RELEVANCE',
+  'MODEL_ROUTE_HARD_REASONING_RULES',
+]);
 
 function defaultGcpRoute(taskClass) {
   return {
@@ -89,9 +109,45 @@ function defaultGcpRoute(taskClass) {
   };
 }
 
-/** Parent-reply shaping used to append a skill for Gateway Claude. That path is gone. */
-export function prepareParentReply(params) {
+// hard rule #2: the reminder is the skill file, loaded by name. Not a prompt
+// pasted into this source, and not a sentence a parent is shown.
+let shortBubbleText;
+function shortBubbleReminder() {
+  if (shortBubbleText === undefined) {
+    const path = join(dirname(fileURLToPath(import.meta.url)), '..', 'skills', 'short-bubble.md');
+    shortBubbleText = readFileSync(path, 'utf8').trim();
+    if (shortBubbleText === '') {
+      throw new LlmProviderError('short-bubble skill is empty', 'bad_config');
+    }
+  }
+  return shortBubbleText;
+}
+
+function systemHasReminder(system, reminder) {
+  if (typeof system === 'string') return system.includes(reminder);
+  if (!Array.isArray(system)) return false;
+  return system.some((block) => typeof block?.text === 'string' && block.text.includes(reminder));
+}
+
+/** Append the short-bubble skill when Bedrock is the model that writes the reply. */
+export function withShortBubbleReminder(params) {
+  if (!params || typeof params !== 'object') return params;
+  const reminder = shortBubbleReminder();
+  const system = params.system;
+  if (systemHasReminder(system, reminder)) return params;
+  if (typeof system === 'string') return { ...params, system: `${system}\n\n${reminder}` };
+  if (Array.isArray(system)) {
+    return { ...params, system: [...system, { type: 'text', text: reminder }] };
+  }
+  if (system == null) return { ...params, system: reminder };
   return params;
+}
+
+export function prepareParentReply(params, taskClass, provider, model) {
+  if (taskClass !== 'parent_reply') return params;
+  if (provider !== 'bedrock') return params;
+  if (typeof model !== 'string' || model.trim() === '') return params;
+  return withShortBubbleReminder(params);
 }
 
 /**
@@ -115,6 +171,27 @@ export function hedgeDelayMs(options) {
   const ms = Number(trimmed);
   if (!Number.isSafeInteger(ms) || ms < 1) return null;
   return ms;
+}
+
+const BEDROCK_THROTTLE_RETRIES = 2;
+const BEDROCK_THROTTLE_MIN_MS = 80;
+const BEDROCK_THROTTLE_MAX_MS = 250;
+
+function isBedrockThrottle(err) {
+  if (!err || typeof err !== 'object') return false;
+  if (err.status === 429) return true;
+  const type = err.error?.error?.type ?? err.error?.type ?? err.type ?? err.name;
+  if (type === 'ThrottlingException') return true;
+  const message = String(err.error?.error?.message ?? err.error?.message ?? err.message ?? '');
+  return message.includes('ThrottlingException');
+}
+
+function throttleWaitMs(random) {
+  const roll = typeof random === 'function' ? Number(random()) : Math.random();
+  const unit = Number.isFinite(roll) ? Math.min(1, Math.max(0, roll)) : Math.random();
+  return (
+    BEDROCK_THROTTLE_MIN_MS + Math.floor(unit * (BEDROCK_THROTTLE_MAX_MS - BEDROCK_THROTTLE_MIN_MS))
+  );
 }
 
 function defaultSleep(ms, signal) {
@@ -210,6 +287,18 @@ function read(env, name) {
   return trimmed === '' ? undefined : trimmed;
 }
 
+/** A present but blank MODEL_ROUTE_* is a broken deploy, not an unset default. */
+function assertModelRouteEnv(env) {
+  if (!env) return;
+  for (const key of Object.keys(env)) {
+    if (!key.startsWith('MODEL_ROUTE_') || RETIRED_MODEL_ROUTE_VARS.has(key)) continue;
+    const value = env[key];
+    if (typeof value !== 'string' || value.trim() === '') {
+      throw new LlmProviderError(`${key} is empty`, 'bad_config');
+    }
+  }
+}
+
 function assertClass(taskClass) {
   if (!TASK_CLASSES.includes(taskClass)) {
     throw new LlmProviderError(`unknown task class ${taskClass}`, 'unknown_class');
@@ -278,9 +367,13 @@ function routeFromSpec(spec, label) {
  */
 export function resolveTaskRoute(taskClass, env = process.env, scope = 'runtime') {
   assertClass(taskClass);
+  assertModelRouteEnv(env);
   const suffix = taskClass.toUpperCase();
-  const specific = read(env, `MODEL_ROUTE_${suffix}`);
-  if (specific) return routeFromSpec(specific, `MODEL_ROUTE_${suffix}`);
+  const name = `MODEL_ROUTE_${suffix}`;
+  if (!RETIRED_MODEL_ROUTE_VARS.has(name)) {
+    const specific = read(env, name);
+    if (specific) return routeFromSpec(specific, name);
+  }
   const entry = jsonClass(env, taskClass);
   if (typeof entry?.route === 'string') return routeFromSpec(entry.route, 'MODEL_ROUTES');
   if (taskClass === 'eval_grader') {
@@ -473,13 +566,13 @@ function fallbackUnavailable(err) {
 }
 
 /**
- * The other provider. A Gemini lane's peer is Bedrock Haiku 4.5. A Bedrock
- * primary still peers with that class's Gemini model.
+ * The other provider. A Gemini lane's peer is the Bedrock failover model. A
+ * Bedrock primary still peers with that class's Gemini model.
  */
-export function crossProviderPeer(route, _callerModel, taskClass) {
+export function crossProviderPeer(route, _callerModel, taskClass, env = process.env) {
   if (!route) return null;
   if (route.provider === 'gemini') {
-    return { provider: 'bedrock', model: BEDROCK_FAILOVER_MODEL };
+    return { provider: 'bedrock', model: resolveBedrockFailoverModel(env) };
   }
   if (route.provider === 'bedrock') {
     return {
@@ -490,8 +583,8 @@ export function crossProviderPeer(route, _callerModel, taskClass) {
   return null;
 }
 
-function failoverRoute(route, configured, callerModel, taskClass) {
-  const peer = crossProviderPeer(route, callerModel, taskClass);
+function failoverRoute(route, configured, callerModel, taskClass, env) {
+  const peer = crossProviderPeer(route, callerModel, taskClass, env);
   if (configured && configured.provider !== route.provider) return configured;
   return peer ?? configured;
 }
@@ -966,6 +1059,19 @@ export function withProviderFailover(primary, options) {
       type: err?.error?.error?.type ?? errorKind(err),
     });
   };
+  const logFallbackFailure = (err) => {
+    const status = typeof err?.status === 'number' ? err.status : null;
+    if (status == null || status < 400 || status >= 500) return;
+    logLine(options.log, {
+      event: 'model_route_failover',
+      class: options.taskClass,
+      provider: options.from,
+      fallback: options.fallback.provider,
+      failed: true,
+      status,
+      type: errorKind(err),
+    });
+  };
   const shapePrimary = (params) =>
     prepareParentReply(
       params,
@@ -982,8 +1088,15 @@ export function withProviderFailover(primary, options) {
   const primaryModelOf = (params) => options.primaryModel ?? params?.model ?? null;
   const fallbackModelOf = (params) =>
     options.fallback.model ?? options.primaryModel ?? params?.model ?? null;
+  const finishFallbackError = (fallbackErr, params, cause) => {
+    logFallbackFailure(fallbackErr);
+    if (fallbackUnavailable(fallbackErr)) return refuseFallback(fallbackErr, params, cause);
+    if (fallbackErr && typeof fallbackErr === 'object' && cause && !fallbackErr.cause) {
+      fallbackErr.cause = cause;
+    }
+    throw stampServedRoute(fallbackErr, options.fallback.provider, fallbackModelOf(params));
+  };
   const callFallback = async (method, params, rest, cause) => {
-    const next = fallbackParams(params);
     let fallback;
     try {
       fallback = clientFor();
@@ -994,15 +1107,25 @@ export function withProviderFailover(primary, options) {
       }
       throw configErr;
     }
+    if (method === 'create' && options.fallback.provider === 'bedrock') {
+      const outcome = await bedrockCreateWithBackoff(params, rest, null);
+      if (outcome.ok) {
+        return stampServedRoute(outcome.result, options.fallback.provider, fallbackModelOf(params));
+      }
+      if (options.from === 'gemini' && isBedrockThrottle(outcome.err)) {
+        return geminiAfterThrottle(params, rest, outcome.err);
+      }
+      return finishFallbackError(outcome.err, params, cause);
+    }
     try {
-      const result = await fallback.messages[method].call(fallback.messages, next, ...rest);
+      const result = await fallback.messages[method].call(
+        fallback.messages,
+        fallbackParams(params),
+        ...rest,
+      );
       return stampServedRoute(result, options.fallback.provider, fallbackModelOf(params));
     } catch (fallbackErr) {
-      if (fallbackUnavailable(fallbackErr)) return refuseFallback(fallbackErr, params, cause);
-      if (fallbackErr && typeof fallbackErr === 'object' && cause && !fallbackErr.cause) {
-        fallbackErr.cause = cause;
-      }
-      throw stampServedRoute(fallbackErr, options.fallback.provider, fallbackModelOf(params));
+      return finishFallbackError(fallbackErr, params, cause);
     }
   };
   const refuseFallback = (err, params, cause) => {
@@ -1019,6 +1142,82 @@ export function withProviderFailover(primary, options) {
     throw stampServedRoute(err, options.fallback.provider, fallbackModelOf(params));
   };
   const sleep = (ms, signal) => (options.sleep ?? defaultSleep)(ms, signal);
+  const throttleStarted = (options.now ?? Date.now)();
+  const throttleBudgetMs =
+    typeof options.timeout === 'number' && options.timeout > 0 ? options.timeout : 500;
+  const throttleRemaining = () =>
+    throttleBudgetMs - ((options.now ?? Date.now)() - throttleStarted);
+  async function pauseForThrottle(rest) {
+    const wait = throttleWaitMs(options.random);
+    if (throttleRemaining() < wait) return false;
+    await sleep(wait, callerSignal(rest));
+    return true;
+  }
+  const logThrottle = (err, extra) => {
+    logLine(options.log, {
+      event: 'model_route_failover',
+      class: options.taskClass,
+      provider: 'bedrock',
+      fallback: options.from,
+      throttled: true,
+      status: typeof err?.status === 'number' ? err.status : 429,
+      type: errorKind(err),
+      ...extra,
+    });
+  };
+  async function bedrockCreate(params, rest) {
+    const fallback = clientFor();
+    return fallback.messages.create.call(fallback.messages, fallbackParams(params), ...rest);
+  }
+  async function geminiAfterThrottle(params, rest, throttleErr) {
+    logThrottle(throttleErr, { retry: 'gemini' });
+    try {
+      const result = await primary.messages.create.call(
+        primary.messages,
+        shapePrimary(params),
+        ...rest,
+      );
+      return stampServedRoute(result, options.from, primaryModelOf(params));
+    } catch (err) {
+      logLine(options.log, {
+        event: 'model_route_failover',
+        class: options.taskClass,
+        provider: options.from,
+        failed: true,
+        status: typeof err?.status === 'number' ? err.status : null,
+        type: errorKind(err),
+      });
+      if (err && typeof err === 'object' && throttleErr && !err.cause) {
+        try {
+          err.cause = throttleErr;
+        } catch {
+          // A frozen error still surfaces. The cause is only for the trace.
+        }
+      }
+      throw stampServedRoute(err, options.from, primaryModelOf(params));
+    }
+  }
+  async function bedrockCreateWithBackoff(params, rest, priorErr) {
+    let lastErr = priorErr ?? null;
+    const first = priorErr ? 2 : 1;
+    for (let attempt = first; attempt <= 1 + BEDROCK_THROTTLE_RETRIES; attempt += 1) {
+      if (attempt > 1) {
+        const waited = await pauseForThrottle(rest);
+        if (!waited) break;
+        logThrottle(lastErr, { retry: attempt - 1 });
+      }
+      try {
+        return { ok: true, result: await bedrockCreate(params, rest) };
+      } catch (err) {
+        if (isAbortError(err)) {
+          throw stampServedRoute(err, options.fallback.provider, fallbackModelOf(params));
+        }
+        lastErr = err;
+        if (!isBedrockThrottle(err)) break;
+      }
+    }
+    return { ok: false, err: lastErr };
+  }
   const hedgeOn = (params) =>
     !fallbackBlocked(params) &&
     hedgeDelayMs({ taskClass: options.taskClass, env: options.env }) != null;
@@ -1135,6 +1334,17 @@ export function withProviderFailover(primary, options) {
       return refuseFallback(fallbackOutcome.err, params, primaryOutcome.err);
     }
     if (
+      options.fallback.provider === 'bedrock' &&
+      options.from === 'gemini' &&
+      isBedrockThrottle(fallbackOutcome.err)
+    ) {
+      const more = await bedrockCreateWithBackoff(params, rest, fallbackOutcome.err);
+      if (more.ok) {
+        return stampServedRoute(more.result, options.fallback.provider, fallbackModelOf(params));
+      }
+      return geminiAfterThrottle(params, rest, more.err ?? fallbackOutcome.err);
+    }
+    if (
       fallbackOutcome.err &&
       typeof fallbackOutcome.err === 'object' &&
       primaryOutcome.err &&
@@ -1169,38 +1379,101 @@ export function withProviderFailover(primary, options) {
       return callFallback(method, params, rest, err);
     }
   };
-  async function pipeFallback(facade, params, rest, cause) {
+  async function retryGeminiStream(facade, params, rest, throttleErr) {
+    logThrottle(throttleErr, { retry: 'gemini' });
     let stream;
     try {
-      const fallback = clientFor();
-      const method = fallback.messages.stream;
+      const method = primary.messages.stream;
       if (typeof method !== 'function') {
-        throw new LlmProviderError(
-          'fallback provider has no messages.stream',
-          'provider_not_wired',
-        );
+        throw new LlmProviderError('gemini provider has no messages.stream', 'provider_not_wired');
       }
-      stream = method.call(fallback.messages, fallbackParams(params), ...rest);
+      stream = method.call(primary.messages, shapePrimary(params), ...rest);
     } catch (err) {
-      if (fallbackUnavailable(err)) refuseFallback(err, params, cause);
-      if (err && typeof err === 'object' && cause && !err.cause) err.cause = cause;
-      throw stampServedRoute(err, options.fallback.provider, fallbackModelOf(params));
+      if (err && typeof err === 'object' && throttleErr && !err.cause) {
+        try {
+          err.cause = throttleErr;
+        } catch {
+          // A frozen error still surfaces.
+        }
+      }
+      throw stampServedRoute(err, options.from, primaryModelOf(params));
     }
     const outcome = await readStream(stream, (event) => facade.push(event));
     if (outcome.error) {
-      // Content already left this stream. Do not swap in the primary error:
-      // the caller has seen the fallback's bytes.
-      if (!outcome.saw && fallbackUnavailable(outcome.error)) {
-        refuseFallback(outcome.error, params, cause);
-      }
-      if (typeof outcome.error === 'object' && outcome.error && cause && !outcome.error.cause) {
-        outcome.error.cause = cause;
-      }
-      throw stampServedRoute(outcome.error, options.fallback.provider, fallbackModelOf(params));
+      throw stampServedRoute(outcome.error, options.from, primaryModelOf(params));
     }
-    facade.finish(
-      stampServedRoute(outcome.message, options.fallback.provider, fallbackModelOf(params)),
-    );
+    facade.finish(stampServedRoute(outcome.message, options.from, primaryModelOf(params)));
+  }
+  async function pipeFallback(facade, params, rest, cause) {
+    const attempts = options.fallback.provider === 'bedrock' ? 1 + BEDROCK_THROTTLE_RETRIES : 1;
+    let lastErr = null;
+    let saw = false;
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      if (attempt > 1) {
+        const waited = await pauseForThrottle(rest);
+        if (!waited) break;
+        logThrottle(lastErr, { retry: attempt - 1 });
+      }
+      let stream;
+      try {
+        const fallback = clientFor();
+        const method = fallback.messages.stream;
+        if (typeof method !== 'function') {
+          throw new LlmProviderError(
+            'fallback provider has no messages.stream',
+            'provider_not_wired',
+          );
+        }
+        stream = method.call(fallback.messages, fallbackParams(params), ...rest);
+      } catch (err) {
+        lastErr = err;
+        if (isAbortError(err)) {
+          throw stampServedRoute(err, options.fallback.provider, fallbackModelOf(params));
+        }
+        if (
+          options.fallback.provider === 'bedrock' &&
+          isBedrockThrottle(err) &&
+          attempt < attempts
+        ) {
+          continue;
+        }
+        break;
+      }
+      const outcome = await readStream(stream, (event) => facade.push(event));
+      if (!outcome.error) {
+        facade.finish(
+          stampServedRoute(outcome.message, options.fallback.provider, fallbackModelOf(params)),
+        );
+        return;
+      }
+      saw = outcome.saw;
+      lastErr = outcome.error;
+      if (saw || isAbortError(outcome.error)) break;
+      if (
+        !(
+          options.fallback.provider === 'bedrock' &&
+          isBedrockThrottle(outcome.error) &&
+          attempt < attempts
+        )
+      ) {
+        break;
+      }
+    }
+    if (
+      !saw &&
+      options.fallback.provider === 'bedrock' &&
+      options.from === 'gemini' &&
+      isBedrockThrottle(lastErr)
+    ) {
+      await retryGeminiStream(facade, params, rest, lastErr);
+      return;
+    }
+    logFallbackFailure(lastErr);
+    if (!saw && fallbackUnavailable(lastErr)) refuseFallback(lastErr, params, cause);
+    if (lastErr && typeof lastErr === 'object' && cause && !lastErr.cause) {
+      lastErr.cause = cause;
+    }
+    throw stampServedRoute(lastErr, options.fallback.provider, fallbackModelOf(params));
   }
   function streamUsable(event) {
     return event?.kind === 'content' || event?.kind === 'end';
@@ -1316,6 +1589,7 @@ export function withProviderFailover(primary, options) {
       );
     } catch (err) {
       timerAbort.abort();
+      logFallbackFailure(err);
       if (fallbackUnavailable(err)) {
         await finishWatch(facade, watch, 'primary', params, rest, started, false);
         return;
@@ -1343,6 +1617,7 @@ export function withProviderFailover(primary, options) {
       fallbackAbort.abort();
       const err = winner.event?.error ?? raced.event?.error;
       if (isFailoverError(err)) notePrimary(options, true);
+      logFallbackFailure(err);
       logHedge(options, { fired: true, winner: null, ms: elapsedMs(options, started) });
       throw stampServedRoute(err, options.fallback.provider, fallbackModelOf(params));
     }
@@ -1498,6 +1773,7 @@ function buildProvider(route, options, env, taskClass) {
  */
 export function createRoutedClient(options = {}) {
   const env = options.env ?? process.env;
+  assertModelRouteEnv(env);
   const taskClass = options.taskClass ?? 'parent_reply';
   const scope = options.scope ?? 'runtime';
   if (options.baseURL) {
@@ -1526,7 +1802,9 @@ export function createRoutedClient(options = {}) {
   const dispatch = (method, params, rest) => {
     const { route, fallback } = live();
     const chosen =
-      options.failover === false ? null : failoverRoute(route, fallback, params?.model, taskClass);
+      options.failover === false
+        ? null
+        : failoverRoute(route, fallback, params?.model, taskClass, env);
     // The second attempt is the other provider. Leaving the caller's retry on
     // the primary spends another full timeout on the provider that just failed.
     const primary = clientFor(route, chosen ? { ...options, maxRetries: 0 } : options);
@@ -1551,7 +1829,10 @@ export function createRoutedClient(options = {}) {
       env,
       now: options.now,
       sleep: options.sleep,
-      buildFallback: () => clientFor(chosen),
+      timeout: options.timeout,
+      random: options.random,
+      buildFallback: () =>
+        clientFor(chosen, chosen.provider === 'bedrock' ? { ...options, maxRetries: 0 } : options),
     }).messages[method](params, ...rest);
   };
   const messages = new Proxy(root.messages, {

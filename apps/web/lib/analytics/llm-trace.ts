@@ -8,6 +8,7 @@ import {
   hashLlmFamilyId,
   llmContentCaptureEnabled,
   logModelFailure,
+  servedCallsForContext,
   servedRouteOf,
 } from '@hale/agent';
 import { canaryCaptureExtras } from '@hale/agent/canary-analytics';
@@ -43,7 +44,7 @@ const storage = new AsyncLocalStorage<LlmTraceContext>();
 /** Run `fn` with a trace context; nested calls inherit and override field by field. */
 export function withLlmContext<T>(ctx: LlmTraceContext, fn: () => T): T {
   const parent = storage.getStore();
-  const servedCalls = parent?.servedCalls ?? ctx.servedCalls ?? [];
+  const servedCalls = servedCallsForContext(parent, ctx);
   return storage.run({ ...parent, ...ctx, servedCalls }, fn);
 }
 

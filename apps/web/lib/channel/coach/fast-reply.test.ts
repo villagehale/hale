@@ -15,7 +15,7 @@ const KEYS = {
 };
 
 describe('fast reply client', () => {
-  it('routes the fast reply to Gemini Flash and fails over to Bedrock Haiku', () => {
+  it('routes the fast reply to Gemini Flash and fails over to Bedrock Opus 4.6', () => {
     const env = fastReplyRouteEnv(KEYS);
     expect(resolveTaskRoute('parent_reply', env)).toMatchObject({
       provider: 'gemini',
@@ -27,7 +27,7 @@ describe('fast reply client', () => {
     });
   });
 
-  it('asks Gemini Flash first and Bedrock Haiku when Flash returns 503', async () => {
+  it('asks Gemini Flash first and Bedrock Opus 4.6 when Flash returns 503', async () => {
     const hosts: string[] = [];
     const fetchImpl = (async (url: string | URL | Request) => {
       const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
@@ -49,7 +49,7 @@ describe('fast reply client', () => {
     }
     expect(hosts[0]).toContain(FAST_REPLY_MODEL);
     expect(hosts[1]).toContain('bedrock');
-    expect(hosts[1]).toContain('haiku-4-5');
+    expect(hosts[1]).toContain('claude-opus-4-6-v1');
     expect(hosts.some((href) => href.includes('ai-gateway.vercel.sh'))).toBe(false);
   });
 });
