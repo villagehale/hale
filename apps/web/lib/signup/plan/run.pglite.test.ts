@@ -35,8 +35,10 @@ import {
 } from '../credentials/flag';
 import { PROVIDER_CREDENTIALS_MASTER_KEY_ENV } from '../credentials/kms';
 import { saveProviderCredentials } from '../credentials/store';
+import { AUTHORIZED_SIGNUP_ENABLED_ENV } from '../flag';
 import { loginPurposeLine } from '../login-link/page-copy';
 import { lookupLoginLink } from '../login-link/store';
+import { PAYMENT_HANDOFF_ENABLED_ENV, PAYMENT_HANDOFF_FAMILIES_ENV } from '../payment-handoff/flag';
 import {
   SIGNUP_HELP_SLOT_RELEASE_ENABLED_ENV,
   claimSignupHelpAttempt,
@@ -61,7 +63,7 @@ import {
 import { signupMismatchReadUserMessage } from './mismatch-reader';
 import { PLAN_NOTICE_TEMPLATE, createPlanNotifier } from './notice';
 import { providerNoticeUserMessage } from './notice-writer';
-import type { PlanPrepFacts } from './prep';
+import { type PlanPrepFacts, runDueSignupPlanPrep } from './prep';
 import {
   PLAN_JOIN_LEAD_MS,
   PLAN_LEASE_MS,
@@ -76,6 +78,7 @@ import {
   approveSignupPlan,
   cancelSignupPlan,
   claimDuePlan,
+  clearLoginWait,
   parkSignupPlan,
   releaseUnstartedPlansBeforeOpen,
   requestStopForRunningPlans,
@@ -167,7 +170,13 @@ function stubOpsSlack(): string[] {
 }
 
 async function plannedFamily(
-  options: { url?: string; maxPriceCents?: number; opensAt?: Date; session?: boolean } = {},
+  options: {
+    url?: string;
+    maxPriceCents?: number;
+    opensAt?: Date;
+    session?: boolean;
+    alreadyOpen?: boolean;
+  } = {},
 ) {
   const seeded = await seedFamily(db.database);
   const phone = await enrolParent(seeded.familyId, seeded.parentUserId);
@@ -194,6 +203,7 @@ async function plannedFamily(
     maxPriceCents: options.maxPriceCents ?? 10000,
     opensAt: options.opensAt ?? OPENS,
     waiverAccepted: true,
+    alreadyOpen: options.alreadyOpen,
     now: new Date(NOW.getTime() - 20 * 60 * 60_000),
   });
   expect(approved).toEqual({ ok: true });
@@ -4429,4 +4439,296 @@ describe('the month cap on registrations (VIL-870)', () => {
       }
     },
   );
+});
+
+describe('an already-open class with no saved login', () => {
+  const ALREADY_OPEN = new Date(NOW.getTime() - 60 * 60_000);
+  const OTHER_FAMILY = 'aaaaaaaa-1111-4111-8111-111111111111';
+
+  function armSavedLoginAsk() {
+    vi.stubEnv(PROVIDER_CREDENTIALS_ENABLED_ENV, 'true');
+    vi.stubEnv(PROVIDER_CREDENTIALS_MASTER_KEY_ENV, Buffer.alloc(32, 9).toString('base64'));
+    vi.stubEnv(AUTHORIZED_SIGNUP_ENABLED_ENV, 'on');
+    vi.stubEnv(PAYMENT_HANDOFF_ENABLED_ENV, 'true');
+    vi.stubEnv(REGISTRATION_PLAN_RUN_ENABLED_ENV, 'true');
+  }
+
+  function noticePrep() {
+    const sent: { offerId: string; facts: PlanPrepFacts; bodies: string[] }[] = [];
+    return {
+      forOffer(offerId: string) {
+        return sent.filter((row) => row.offerId === offerId);
+      },
+      prep: {
+        writer: {
+          write: async (input: PlanPrepFacts) => ({
+            // The sweep runs claimed plans together, so the facts travel in the bubble
+            // the deliver reads back, instead of a slot two plans would share.
+            bubbles: [JSON.stringify(input)],
+            card: input.loginCard ? { title: 'Nouveau lien', description: 'Natation' } : null,
+          }),
+        },
+        deliver: async (input: { offerId: string; parts: readonly PlanNoticePart[] }) => {
+          const text = input.parts.find((part) => part.type === 'text');
+          const facts = text?.type === 'text' ? (JSON.parse(text.body) as PlanPrepFacts) : null;
+          if (facts) {
+            sent.push({
+              offerId: input.offerId,
+              facts,
+              bodies: input.parts.map((part) => (part.type === 'link' ? part.url : part.body)),
+            });
+          }
+          return 'sent' as const;
+        },
+      },
+    };
+  }
+
+  function quietRunner(result: BrowserUsePlanResult) {
+    const inputs: BrowserUsePlanInput[] = [];
+    return {
+      inputs,
+      runner: {
+        run: vi.fn(async (input: BrowserUsePlanInput) => {
+          inputs.push(input);
+          return result;
+        }),
+        release: vi.fn(async () => null),
+        settlePayment: vi.fn(async () => {
+          throw new Error('no payment under way');
+        }),
+      },
+    };
+  }
+
+  async function openFamily(session = false) {
+    return plannedFamily({ session, alreadyOpen: true, opensAt: ALREADY_OPEN });
+  }
+
+  async function loginAskCount(offerId: string) {
+    const rows = await db.database
+      .select({ kind: schema.providerLoginNotices.kind })
+      .from(schema.providerLoginNotices)
+      .where(eq(schema.providerLoginNotices.offerId, offerId));
+    return rows.filter((row) => row.kind === 'login_ask').length;
+  }
+
+  it('sends one login_ask link and waits, instead of ending with no way in', async () => {
+    armSavedLoginAsk();
+    const family = await openFamily();
+    const notices = noticePrep();
+    const prep = await runDueSignupPlanPrep(db.database, { now: NOW }, notices.prep);
+    expect(prep.notices.filter((notice) => notice.offerId === family.offerId)).toEqual([]);
+    const { runner, inputs } = engineLike(PAID);
+    const wired = deps(runner);
+    const result = await runDueSignupPlans(
+      db.database,
+      { now: NOW },
+      { ...wired.deps, prep: notices.prep },
+    );
+    expect(result.plans.find((plan) => plan.offerId === family.offerId)).toMatchObject({
+      outcome: 'needs_login',
+      detail: 'no_provider_session',
+      notice: 'sent',
+    });
+    expect(inputs.find((input) => input.correlationId === family.offerId)).toBeUndefined();
+    expect(wired.notices.filter((notice) => notice.offerId === family.offerId)).toEqual([]);
+    const asked = notices.forOffer(family.offerId);
+    expect(asked.map((row) => row.facts.kind)).toEqual(['login_ask']);
+    expect(asked[0]?.facts.loginCard).toMatchObject({
+      sessionLabel: 'Preschool Swim Sat 9:00',
+      opensAt: null,
+    });
+    const link = asked[0]?.bodies.find((body) => body.includes('/l/'));
+    expect(link?.startsWith('https://app.villagehale.com/l/')).toBe(true);
+    const code = link?.slice('https://app.villagehale.com/l/'.length);
+    expect(code).toHaveLength(10);
+    expect(await lookupLoginLink(db.database, code ?? '', NOW)).toMatchObject({
+      ok: true,
+      purpose: { kind: 'login_ask', opensAt: null, sessionLabel: 'Preschool Swim Sat 9:00' },
+    });
+    const row = await offerRow(family.offerId);
+    expect(row?.status).toBe('planned');
+    expect(row?.planAvailability).toMatchObject({ kind: 'needs_login' });
+    expect(await loginAskCount(family.offerId)).toBe(1);
+  });
+
+  it('stays a hand-back with no link when provider credentials are off', async () => {
+    vi.stubEnv(PROVIDER_CREDENTIALS_ENABLED_ENV, '');
+    vi.stubEnv(AUTHORIZED_SIGNUP_ENABLED_ENV, 'on');
+    vi.stubEnv(PAYMENT_HANDOFF_ENABLED_ENV, 'true');
+    const family = await openFamily();
+    const { runner, inputs } = engineLike(PAID);
+    const wired = deps(runner);
+    const notices = noticePrep();
+    const result = await runDueSignupPlans(
+      db.database,
+      { now: NOW },
+      { ...wired.deps, prep: notices.prep },
+    );
+    expect(result.plans.find((plan) => plan.offerId === family.offerId)).toMatchObject({
+      outcome: 'needs_login',
+      detail: 'no_provider_session',
+    });
+    expect(inputs.find((input) => input.correlationId === family.offerId)).toBeUndefined();
+    expect(notices.forOffer(family.offerId)).toEqual([]);
+    expect(wired.notices.find((notice) => notice.offerId === family.offerId)).toMatchObject({
+      outcome: 'needs_login',
+      detail: 'no_provider_session',
+    });
+    expect((await offerRow(family.offerId))?.status).toBe('handed_back');
+    expect(await loginAskCount(family.offerId)).toBe(0);
+  });
+
+  it.each([
+    ['the authorized-signup list leaves the family out', 'AUTHORIZED_SIGNUP_FAMILIES'],
+    ['the payment-handoff list leaves the family out', PAYMENT_HANDOFF_FAMILIES_ENV],
+  ])('stays a hand-back with no link when %s', async (_name, list) => {
+    armSavedLoginAsk();
+    vi.stubEnv(list, OTHER_FAMILY);
+    const family = await openFamily();
+    const { runner } = engineLike(PAID);
+    const wired = deps(runner);
+    const notices = noticePrep();
+    await runDueSignupPlans(db.database, { now: NOW }, { ...wired.deps, prep: notices.prep });
+    expect(notices.forOffer(family.offerId)).toEqual([]);
+    expect((await offerRow(family.offerId))?.status).toBe('handed_back');
+    expect(await loginAskCount(family.offerId)).toBe(0);
+  });
+
+  it.each([
+    ['payment handoff', PAYMENT_HANDOFF_ENABLED_ENV],
+    ['authorized signup', AUTHORIZED_SIGNUP_ENABLED_ENV],
+  ])('stays a hand-back with no link when %s is off', async (_name, flag) => {
+    armSavedLoginAsk();
+    vi.stubEnv(flag, '');
+    const family = await openFamily();
+    const wired = deps(engineLike(PAID).runner);
+    const notices = noticePrep();
+    await runDueSignupPlans(db.database, { now: NOW }, { ...wired.deps, prep: notices.prep });
+    expect(notices.forOffer(family.offerId)).toEqual([]);
+    expect((await offerRow(family.offerId))?.status).toBe('handed_back');
+    expect(await loginAskCount(family.offerId)).toBe(0);
+  });
+
+  it('sends no link when the plan-run list leaves the family out', async () => {
+    armSavedLoginAsk();
+    vi.stubEnv('REGISTRATION_PLAN_RUN_FAMILIES', OTHER_FAMILY);
+    const family = await openFamily();
+    const notices = noticePrep();
+    const result = await runDueSignupPlans(
+      db.database,
+      { now: NOW },
+      { ...deps(engineLike(PAID).runner).deps, prep: notices.prep },
+    );
+    expect(result.plans.find((plan) => plan.offerId === family.offerId)).toBeUndefined();
+    expect(notices.forOffer(family.offerId)).toEqual([]);
+    expect((await offerRow(family.offerId))?.status).toBe('planned');
+    expect((await offerRow(family.offerId))?.planAvailability).toBeNull();
+  });
+
+  it('sends the ask once, and a later sweep does not send another', async () => {
+    armSavedLoginAsk();
+    const family = await openFamily();
+    const notices = noticePrep();
+    const wired = deps(engineLike(PAID).runner);
+    await runDueSignupPlans(db.database, { now: NOW }, { ...wired.deps, prep: notices.prep });
+    expect(notices.forOffer(family.offerId)).toHaveLength(1);
+    await runDueSignupPlans(db.database, { now: NOW }, { ...wired.deps, prep: notices.prep });
+    expect(notices.forOffer(family.offerId)).toHaveLength(1);
+    expect((await offerRow(family.offerId))?.planAvailability).toMatchObject({
+      kind: 'needs_login',
+    });
+    expect(
+      await clearLoginWait(db.database, {
+        offerId: family.offerId,
+        familyId: family.familyId,
+        now: NOW,
+      }),
+    ).toBe(true);
+    await runDueSignupPlans(db.database, { now: NOW }, { ...wired.deps, prep: notices.prep });
+    expect(notices.forOffer(family.offerId)).toHaveLength(1);
+    expect(await loginAskCount(family.offerId)).toBe(1);
+    expect((await offerRow(family.offerId))?.status).toBe('planned');
+    expect((await offerRow(family.offerId))?.planAvailability).toMatchObject({
+      kind: 'needs_login',
+    });
+  });
+
+  it('runs again once the parent has saved the city login', async () => {
+    armSavedLoginAsk();
+    const family = await openFamily();
+    const notices = noticePrep();
+    const first = quietRunner(PAID);
+    await runDueSignupPlans(
+      db.database,
+      { now: NOW },
+      { ...deps(first.runner).deps, prep: notices.prep },
+    );
+    expect(first.inputs.find((input) => input.correlationId === family.offerId)).toBeUndefined();
+    expect(
+      (
+        await saveProviderCredentials(db.database, {
+          familyId: family.familyId,
+          parentUserId: family.parentUserId,
+          providerHost: AUTO_HOST,
+          username: 'ada',
+          password: 'city-pass',
+          now: NOW,
+        })
+      ).ok,
+    ).toBe(true);
+    expect(
+      await clearLoginWait(db.database, {
+        offerId: family.offerId,
+        familyId: family.familyId,
+        now: NOW,
+      }),
+    ).toBe(true);
+    const second = quietRunner(PAID);
+    const result = await runDueSignupPlans(
+      db.database,
+      { now: NOW },
+      { ...deps(second.runner).deps, prep: notices.prep },
+    );
+    const ran = second.inputs.find((input) => input.correlationId === family.offerId);
+    expect(ran?.credentials).toMatchObject({ username: 'ada' });
+    expect(typeof ran?.credentials?.password).toBe('string');
+    expect(result.plans.find((plan) => plan.offerId === family.offerId)).toMatchObject({
+      outcome: 'completed',
+    });
+    expect((await offerRow(family.offerId))?.status).toBe('completed');
+    expect(notices.forOffer(family.offerId)).toHaveLength(1);
+  });
+
+  it('sends the same ask when a saved session holds nothing and the run never starts', async () => {
+    armSavedLoginAsk();
+    const family = await openFamily(true);
+    const notices = noticePrep();
+    const empty: BrowserUsePlanResult = {
+      ...PAID,
+      outcome: 'needs_login',
+      detail: 'no_provider_session',
+      confirmationNumber: null,
+      amountChargedCents: null,
+      liveViewUrl: null,
+      holdExpiresAt: null,
+      runId: null,
+      sessionId: null,
+      browserId: null,
+      sessionCostUsd: null,
+      charged: 'nothing',
+    };
+    const { runner, inputs } = quietRunner(empty);
+    const wired = deps(runner);
+    await runDueSignupPlans(db.database, { now: NOW }, { ...wired.deps, prep: notices.prep });
+    expect(inputs.find((input) => input.correlationId === family.offerId)).toBeDefined();
+    expect(notices.forOffer(family.offerId).map((row) => row.facts.kind)).toEqual(['login_ask']);
+    expect(wired.notices.filter((notice) => notice.offerId === family.offerId)).toEqual([]);
+    const row = await offerRow(family.offerId);
+    expect(row?.status).toBe('planned');
+    expect(row?.planAvailability).toMatchObject({ kind: 'needs_login' });
+    expect(row?.browserUseCostUsd).not.toBeNull();
+    expect(Number(row?.browserUseCostUsd)).toBe(0);
+  });
 });
