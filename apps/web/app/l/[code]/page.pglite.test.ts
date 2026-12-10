@@ -110,7 +110,8 @@ describe('/l/<code> — the login card and its page', () => {
     // The page itself is web chrome, not the thread.
     expect(html).toContain(TITLE);
     expect(html).toContain(PURPOSE_LINE);
-    expect(html).toMatch(/<a [^>]*href="sms:\+14165550100"[^>]*>Not now<\/a>/);
+    expect(html).toContain('>Save<');
+    expect(html).not.toContain('Not now');
     expect(html).toContain(`Used only to sign in to ${HOST} for you.`);
     expect(html).toContain('Deleted after 45 days unless a registration there is still open.');
     expect(html).not.toMatch(/\bcity\b/i);
@@ -170,7 +171,7 @@ describe('/l/<code> — the login card and its page', () => {
       url: `https://${host}/toronto/activity/search/detail/207168`,
     });
     const { html } = await open(code);
-    expect(html).toContain('Hale needs your City of Toronto login');
+    expect(html).toContain('Hale needs your City\u00a0of\u00a0Toronto login');
     expect(html).not.toContain(`Hale needs your login for ${host}`);
     expect(html).toContain(`Used only to sign in to ${host} for you.`);
     expect(html).toContain('Uses a code app?');

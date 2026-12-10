@@ -181,6 +181,7 @@
   line-height: 1.16;
   overflow-wrap: anywhere;
   word-break: break-word;
+  text-wrap: balance;
 }
 
 .ring {

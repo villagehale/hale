@@ -4,6 +4,19 @@ import type { LoginLinkPurpose } from './store';
 /** The one fixed line on a spent or expired /l/<code> page. */
 export const SPENT_LINK_LINE = 'This link has expired. Text Hale for a fresh one.';
 
+/** A provider name this short stays one phrase in the heading. */
+export const LOGIN_HEADING_NAME_ONE_LINE = 24;
+
+/**
+ * A name of {@link LOGIN_HEADING_NAME_ONE_LINE} characters or fewer is joined
+ * with non-breaking spaces, so the heading breaks around it. A longer name
+ * keeps ordinary spaces and wraps.
+ */
+export function loginHeadingProvider(name: string): string {
+  if (name.length > LOGIN_HEADING_NAME_ONE_LINE) return name;
+  return name.replaceAll(' ', '\u00a0');
+}
+
 /**
  * Static web UI copy for /l/<code>. Model-written SMS is a different surface, and so is the
  * card's preview in the thread: its words come from the notice writer (page.tsx).
@@ -11,8 +24,8 @@ export const SPENT_LINK_LINE = 'This link has expired. Text Hale for a fresh one
  * in for the parent, so it never claims the login stays on the device.
  */
 export const LOGIN_PAGE_COPY = {
-  /** Known organization: "Hale needs your City of Toronto login". */
-  heading: (provider: string) => `Hale needs your ${provider} login`,
+  /** Known organization: "Hale needs your City of Toronto login". A short name stays one phrase. */
+  heading: (provider: string) => `Hale needs your ${loginHeadingProvider(provider)} login`,
   /** No organization name: the host, and the heading wraps. */
   fallbackHeading: (host: string) => `Hale needs your login for ${host}`,
   opens: (local: string) => `opens ${local}`,
@@ -31,7 +44,7 @@ export const LOGIN_PAGE_COPY = {
     `Encrypted and stored by Hale. Used only to sign in to ${host} for you. Deleted after ${retentionDays} days unless a registration there is still open.`,
   savedHeading: 'Saved',
   savedLine: (host: string) => `Hale can sign in to ${host} now.`,
-  backToHale: 'back to Hale',
+  backToHale: 'Back to Hale',
 } as const;
 
 /**

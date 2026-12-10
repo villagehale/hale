@@ -2,7 +2,14 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GoneScreen, ProviderLoginVault, SavedScreen, loginSaveBody } from '~/app/l/[code]/vault';
-import { LOGIN_PAGE_COPY, SPENT_LINK_LINE, TAKEOVER_PAGE_COPY, backToHaleHref } from './page-copy';
+import {
+  LOGIN_HEADING_NAME_ONE_LINE,
+  LOGIN_PAGE_COPY,
+  SPENT_LINK_LINE,
+  TAKEOVER_PAGE_COPY,
+  backToHaleHref,
+  loginHeadingProvider,
+} from './page-copy';
 
 describe('provider login page copy', () => {
   afterEach(() => {
@@ -14,7 +21,25 @@ describe('provider login page copy', () => {
     expect(LOGIN_PAGE_COPY.savedLine('haltonhills.perfectmind.com')).toBe(
       'Hale can sign in to haltonhills.perfectmind.com now.',
     );
-    expect(LOGIN_PAGE_COPY.backToHale).toBe('back to Hale');
+    expect(LOGIN_PAGE_COPY.backToHale).toBe('Back to Hale');
+  });
+
+  it('keeps a provider name of 24 characters or fewer on one line', () => {
+    expect('City of Toronto'.length).toBeLessThanOrEqual(LOGIN_HEADING_NAME_ONE_LINE);
+    expect(loginHeadingProvider('City of Toronto')).toBe('City\u00a0of\u00a0Toronto');
+    expect(LOGIN_PAGE_COPY.heading('City of Toronto')).toBe(
+      'Hale needs your City\u00a0of\u00a0Toronto login',
+    );
+    const exact = `Short name ${'x'.repeat(LOGIN_HEADING_NAME_ONE_LINE - 'Short name '.length)}`;
+    expect(exact).toHaveLength(LOGIN_HEADING_NAME_ONE_LINE);
+    expect(loginHeadingProvider(exact)).toBe(exact.replaceAll(' ', '\u00a0'));
+    const over = `${exact}y`;
+    expect(over).toHaveLength(LOGIN_HEADING_NAME_ONE_LINE + 1);
+    expect(loginHeadingProvider(over)).toBe(over);
+    const long = 'Halton Hills Parks, Recreation and Culture';
+    expect(long.length).toBeGreaterThan(LOGIN_HEADING_NAME_ONE_LINE);
+    expect(loginHeadingProvider(long)).toBe(long);
+    expect(LOGIN_PAGE_COPY.heading(long)).toBe(`Hale needs your ${long} login`);
   });
 
   it('a spent or expired link reads the approved line', () => {
@@ -43,7 +68,9 @@ describe('provider login page copy', () => {
         smsHref: null,
       }),
     );
-    expect(html).toContain('Hale needs your City of Toronto login');
+    expect(html).toContain('Hale needs your City\u00a0of\u00a0Toronto login');
+    expect(html).toContain('>2<');
+    expect(html).not.toContain('Not now');
     expect(html).toContain('to finish signing up for Preschool Swim Sat 9:00');
     expect(html).not.toContain('Hale needs your login for anc.ca.apm.activecommunities.com');
     expect(html).toContain('Used only to sign in to anc.ca.apm.activecommunities.com for you.');
@@ -75,12 +102,26 @@ describe('provider login page copy', () => {
     expect(html).toContain('word-break:break-word');
   });
 
+  it('the saved screen uses the same sms link as Text Hale', () => {
+    const href = 'sms:+14165550100';
+    const saved = renderToStaticMarkup(
+      createElement(SavedScreen, { site: 'City of Toronto', smsHref: href }),
+    );
+    const expired = renderToStaticMarkup(createElement(GoneScreen, { smsHref: href }));
+    expect(saved).toContain('Back to Hale');
+    expect(saved).toContain(`href="${href}"`);
+    expect(expired).toContain('Text Hale');
+    expect(expired).toContain(`href="${href}"`);
+    expect(expired).not.toContain('>2<');
+  });
+
   it('the saved screen names the organization and wraps', () => {
     const html = renderToStaticMarkup(
       createElement(SavedScreen, { site: 'City of Toronto', smsHref: null }),
     );
     expect(html).toContain('Saved');
     expect(html).toContain('Hale can sign in to City of Toronto now.');
+    expect(html).toContain('>2<');
     expect(html).toContain('Found');
     expect(html).toContain('overflow-wrap:anywhere');
   });

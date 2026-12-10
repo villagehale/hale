@@ -1,7 +1,11 @@
 'use client';
 
 import { type CSSProperties, useState } from 'react';
-import { LOGIN_PAGE_COPY, SPENT_LINK_LINE } from '~/lib/signup/login-link/page-copy';
+import {
+  LOGIN_HEADING_NAME_ONE_LINE,
+  LOGIN_PAGE_COPY,
+  SPENT_LINK_LINE,
+} from '~/lib/signup/login-link/page-copy';
 import { LoginLinkFrame, PaymentMessage, SavedLinkFrame } from './payment/screen';
 import styles from './payment/screen.module.css';
 
@@ -112,10 +116,20 @@ export function ProviderLoginVault({
   const heading = providerName
     ? LOGIN_PAGE_COPY.heading(providerName)
     : LOGIN_PAGE_COPY.fallbackHeading(host);
+  const shortName = providerName !== null && providerName.length <= LOGIN_HEADING_NAME_ONE_LINE;
+  const headingStyle: CSSProperties = shortName
+    ? {
+        display: 'block',
+        maxWidth: '100%',
+        textWrap: 'balance',
+        overflowWrap: 'normal',
+        wordBreak: 'normal',
+      }
+    : { ...wrapping, display: 'block', textWrap: 'balance' };
 
   return (
     <LoginLinkFrame
-      heading={<span style={wrapping}>{heading}</span>}
+      heading={<span style={headingStyle}>{heading}</span>}
       line={purpose ? <span style={wrapping}>{purpose}</span> : null}
     >
       <form
@@ -167,16 +181,9 @@ export function ProviderLoginVault({
             {formError}
           </p>
         ) : null}
-        <div className={styles.loginActions}>
-          {smsHref ? (
-            <a href={smsHref} className={styles.notNow}>
-              {LOGIN_PAGE_COPY.notNow}
-            </a>
-          ) : null}
-          <button type="submit" disabled={busy} className={styles.pay}>
-            {LOGIN_PAGE_COPY.save}
-          </button>
-        </div>
+        <button type="submit" disabled={busy} className={styles.pay}>
+          {LOGIN_PAGE_COPY.save}
+        </button>
       </form>
       <p style={{ ...wrapping, fontSize: 14, opacity: 0.75, maxWidth: '100%' }}>
         {LOGIN_PAGE_COPY.lockLine(host, retentionDays)}
