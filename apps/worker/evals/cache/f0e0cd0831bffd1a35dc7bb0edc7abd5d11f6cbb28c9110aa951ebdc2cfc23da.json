@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Bubbles and card are all in Chinese as required; card title names the host, description gives the session and open time matching facts.loginCard; no child name, price, link, or invented facts. Minor: bubble text uses the English time string verbatim, which is acceptable since it is the fact value.",
+    "score": 5
+  }
+}

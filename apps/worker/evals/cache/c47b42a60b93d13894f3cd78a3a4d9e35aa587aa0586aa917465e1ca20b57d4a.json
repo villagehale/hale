@@ -1,0 +1,20 @@
+{
+  "value": {
+    "bubbles": [
+      "Pour inscrire Ada à Preschool Swim Sat 9:00, j'ai besoin que tu enregistres ton accès sur le site.",
+      "Les inscriptions ouvrent Tue Dec 1 at 7:00 AM.",
+      "Voici le lien pour enregistrer ton accès. Une fois que c'est fait, je m'occupe du reste."
+    ],
+    "card": {
+      "title": "Connexion à register.example-rec.test",
+      "description": "Preschool Swim Sat 9:00. Les inscriptions ouvrent Tue Dec 1 at 7:00 AM."
+    }
+  },
+  "latencyMs": 2236,
+  "usage": {
+    "input_tokens": 192,
+    "output_tokens": 202,
+    "cache_read_input_tokens": 1297,
+    "cache_creation_input_tokens": 0
+  }
+}

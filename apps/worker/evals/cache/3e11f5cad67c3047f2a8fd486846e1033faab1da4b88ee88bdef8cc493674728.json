@@ -1,0 +1,16 @@
+{
+  "value": {
+    "bubbles": [
+      "Registration for Preschool Swim Sat 9:00 opens Tue Dec 1 at 7:00 AM.",
+      "Nothing to do before then.",
+      "I'll be ready when it opens and check with you before I take a spot for Ada."
+    ]
+  },
+  "latencyMs": 1884,
+  "usage": {
+    "input_tokens": 124,
+    "output_tokens": 86,
+    "cache_read_input_tokens": 1297,
+    "cache_creation_input_tokens": 0
+  }
+}

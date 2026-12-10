@@ -1,0 +1,21 @@
+{
+  "value": {
+    "bubbles": [
+      "To get Ada into Preschool Swim Sat 9:00, I need the login for the city's registration site.",
+      "Registration opens Tue Dec 1 at 7:00 AM.",
+      "Here's the link to save it.",
+      "Once that's in, I can get her set up."
+    ],
+    "card": {
+      "title": "Save your login for register.example-rec.test",
+      "description": "For Preschool Swim Sat 9:00. Registration opens Tue Dec 1 at 7:00 AM."
+    }
+  },
+  "latencyMs": 2684,
+  "usage": {
+    "input_tokens": 191,
+    "output_tokens": 157,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 1297
+  }
+}

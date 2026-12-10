@@ -1,0 +1,20 @@
+{
+  "value": {
+    "bubbles": [
+      "Ada 的 Preschool Swim Sat 9:00 这边需要先登录。",
+      "报名将在 Tue Dec 1 at 7:00 AM 开放。",
+      "点下面的链接,把登录信息存好,我就能接着帮你办。"
+    ],
+    "card": {
+      "title": "登录 register.example-rec.test",
+      "description": "Preschool Swim Sat 9:00 · 报名 Tue Dec 1 at 7:00 AM 开放"
+    }
+  },
+  "latencyMs": 2415,
+  "usage": {
+    "input_tokens": 192,
+    "output_tokens": 159,
+    "cache_read_input_tokens": 1297,
+    "cache_creation_input_tokens": 0
+  }
+}
