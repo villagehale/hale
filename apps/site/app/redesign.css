@@ -258,33 +258,25 @@
 /* Approved two-line H1. These sizes keep each line on one row. French stays on h1-fr. */
 .rd .hero h1:lang(en) { font-size: 81px; }
 .rd .hero h1:lang(zh) { font-size: 80px; }
-/* Variant B. Line 1 is the headline face at 60% and a lighter weight. Line 2 is
-   Caveat Brush, large, with a highlighter stripe, and it does not wrap.
-   The stripe and the ink stay the same in dark mode. */
+/* Both hero lines are Caveat Brush. The highlighter sits on the second line only.
+   Sizes are px so the h1 em scale and the French and Chinese clamps cannot shrink them. */
 .rd .hero h1 .h1-lead,
-.rd .hero h1 .h1-name { display: block; }
-.rd .hero h1 .h1-lead {
-  font-size: 0.6em;
+.rd .hero h1 .h1-name {
+  display: block;
   font-weight: 400;
-  line-height: 1.08;
-  letter-spacing: -0.03em;
-  text-wrap: balance;
+  line-height: 1;
+  letter-spacing: 0;
+  color: #1C1C1E;
+  white-space: normal;
 }
+.rd .hero h1 .h1-lead { font-size: 66px; }
 .rd .hero h1 .h1-name {
   width: fit-content;
   max-width: 100%;
-  font-weight: 400;
-  /* Sized to the column, not the viewport: the long French line sets its own
-     clamp so English can stay large without pushing French onto two lines. */
-  font-size: clamp(52px, 9vw, 104px);
-  line-height: 0.98;
-  letter-spacing: 0;
-  color: #1C1C1E;
-  white-space: nowrap;
+  margin-top: 6px;
+  font-size: 74px;
   background: linear-gradient(transparent 52%, #FFE066 52%, #FFE066 92%, transparent 92%);
 }
-.rd .hero h1.h1-fr .h1-name { font-size: clamp(32px, 5vw, 64px); }
-.rd .hero h1:lang(zh) .h1-name { font-size: clamp(36px, 7vw, 88px); }
 :root[data-theme="dark"] .rd .hero h1 .h1-name,
 :root.dark .rd .hero h1 .h1-name,
 :root:not([data-theme="light"]):not(.light) .rd .hero h1 .h1-name {
@@ -308,6 +300,16 @@
   line-height: 1.45;
   text-wrap: pretty;
   color: var(--navy); opacity: 0.9;
+}
+.rd .hero .sub {
+  font-family: var(--font-ui);
+  font-weight: 500;
+  font-size: 19px;
+  line-height: 1.45;
+  margin-top: 22px;
+  max-width: 520px;
+  color: rgb(23 41 74);
+  opacity: 0.78;
 }
 .rd .cta-row { margin-top: var(--s6); display: flex; align-items: center; flex-wrap: wrap; gap: var(--s5); }
 .rd .btn-hero svg { width: 16px; height: 16px; }
@@ -478,10 +480,11 @@
   .rd h1 { font-size: 54px; letter-spacing: -0.035em; line-height: 0.95; margin-left: 0; margin-top: var(--s5); } /* production @390: 54 / -1.89px / 51.3px */
   .rd .hero h1:lang(en) { font-size: 48px; }
   .rd .hero h1:lang(zh) { font-size: 47px; }
-  .rd .hero h1 .h1-name { margin-inline: auto; }
-  .rd .hero h1:lang(zh) .h1-lead { font-size: clamp(20px, 6.6vw, 0.6em); }
+  .rd .hero h1 .h1-lead { font-size: 42px; }
+  .rd .hero h1 .h1-name { margin-top: 4px; font-size: 48px; margin-inline: auto; }
   .rd h1.h1-fr { font-size: 36px; letter-spacing: -0.04em; }
   .rd .sub { font-size: 16px; line-height: 1.45; margin-top: var(--s5); }                                          /* production @390: 16 / 23.2px */
+  .rd .hero .sub { font-size: 15.5px; margin-top: 18px; max-width: 330px; margin-inline: auto; text-align: center; }
   .rd .cta-row { margin-top: var(--s6); justify-content: center; }
   .rd .hero-pricing { display: inline-flex; }
   .rd .visual-col { margin-top: var(--s7); width: 100%; display: flex; justify-content: center; }

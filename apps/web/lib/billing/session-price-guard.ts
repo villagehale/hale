@@ -1,4 +1,8 @@
-import { planV2PriceIdsFromEnv } from './plan-v2-prices.js';
+import {
+  directMonthlyPlanTier,
+  directMonthlyPriceIds,
+  planV2PriceIdsFromEnv,
+} from './plan-v2-prices.js';
 import {
   bfPriceIdsFromEnv,
   familyPriceIdsFromEnv,
@@ -11,10 +15,11 @@ import {
  * Promo-window grant gate for paid Stripe Checkout Sessions (and a Payment Link
  * subscription.created that carries a list price).
  *
- * During the window the only allowed new-checkout prices are the four promo
- * yearly ids (Plus/Max × CAD/USD). A list monthly/annual id, an unknown id, or
- * a Payment Link with no visible promo price must not grant. After the cutoff,
- * list prices are allowed again; in-flight promo ids still grant.
+ * During the window the allowed new-checkout prices are the promo yearly ids
+ * and the four monthly v2 ids (Plus and Max, CAD and USD). A list price, an
+ * unknown id, or a Payment Link with no visible allowed price must not grant.
+ * After the cutoff, list prices are allowed again. The monthly v2 ids stay
+ * allowed. A date does not add the v2 annual list ids.
  */
 
 export type DisallowedPriceReason = 'list_price' | 'unknown_price' | 'payment_link' | 'not_v2';
@@ -89,6 +94,30 @@ function invoiceLinePriceId(object: Record<string, unknown>): string | null {
   return null;
 }
 
+/**
+ * Plus or Max for a monthly v2 price on this event, while pricing v2 is off.
+ * Plus wins if one event somehow names both. A sale price returns null.
+ */
+export function directMonthlyTierFromEvent(
+  payload: unknown,
+  env: Record<string, string | undefined> = process.env,
+): 'plus' | 'family' | null {
+  const event = eventObject(payload);
+  if (!event) return null;
+  const ids = new Set(paidSessionPriceIds(event.object));
+  const subscription = subscriptionPriceId(event.object);
+  if (subscription) ids.add(subscription);
+  const invoice = invoiceLinePriceId(event.object);
+  if (invoice) ids.add(invoice);
+  let tier: 'plus' | 'family' | null = null;
+  for (const id of ids) {
+    const next = directMonthlyPlanTier(id, env);
+    if (next === 'plus') return 'plus';
+    if (next === 'family') tier = 'family';
+  }
+  return tier;
+}
+
 function eventObject(payload: unknown): { type: string; object: Record<string, unknown> } | null {
   if (!isRecord(payload)) return null;
   const type = readString(payload.type);
@@ -117,6 +146,7 @@ export function decidePaidSessionGrant(
 
   const promo = new Set([...promoPriceIdsFromEnv(env), ...bfPriceIdsFromEnv(env)]);
   const list = new Set([...listPriceIdsFromEnv(env), ...familyPriceIdsFromEnv(env)]);
+  const monthly = directMonthlyPriceIds(env);
   const windowOpen = foundingWindowOpen(now, env);
 
   if (event.type === 'customer.subscription.created' && windowOpen) {
@@ -151,7 +181,9 @@ export function decidePaidSessionGrant(
   const priceIds = paidSessionPriceIds(event.object);
   const paymentLink = readString(event.object.payment_link);
   const sessionId = readString(event.object.id);
-  const allowed = windowOpen ? promo : new Set([...promo, ...list]);
+  const allowed = windowOpen
+    ? new Set([...promo, ...monthly])
+    : new Set([...promo, ...list, ...monthly]);
 
   if (priceIds.some((id) => !allowed.has(id))) {
     const reason: DisallowedPriceReason = priceIds.some((id) => list.has(id))

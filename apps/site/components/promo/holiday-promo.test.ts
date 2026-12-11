@@ -23,7 +23,7 @@ import {
  *  - CA: Plus $59/yr (regular $159), Max $99/yr (regular $329);
  *    US: Plus $39/yr (regular $119), Max $79/yr (regular $259);
  *  - plain "$", never CAD / USD / C$ / US$ beside a price;
- *  - yearly only: no monthly option, no trial wording;
+ *  - yearly is the default. Monthly appears only when the monthly price ids are set;
  *  - no was / save / % off wording; registration stays soft; no camp-finding,
  *    referral or gift offer.
  */
@@ -525,6 +525,77 @@ describe('/fr/pricing and /zh/pricing', () => {
         expect(visible).toContain('Hale 是 AI 家庭智能体。');
         expect(visible).toContain('不用下载应用。');
       }
+    }
+  });
+});
+
+describe('monthly beside the annual sale', () => {
+  it('keeps the annual sale as the default and offers monthly when the ids are set', () => {
+    vi.stubEnv('STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD', 'price_v2_plus_cad');
+    vi.stubEnv('STRIPE_PRICE_V2_FAMILY_MONTHLY_USD', 'price_v2_plus_usd');
+    vi.stubEnv('STRIPE_PRICE_V2_FAMILY_PLUS_MONTHLY_CAD', 'price_v2_max_cad');
+    vi.stubEnv('STRIPE_PRICE_V2_FAMILY_PLUS_MONTHLY_USD', 'price_v2_max_usd');
+    try {
+      for (const currency of ['CAD', 'USD'] as const) {
+        const promo = buildHolidayPromo('holiday', currency);
+        const html = renderToStaticMarkup(createElement(RedesignPricing, { ...door, promo }));
+        const plus = card(html, 'plus');
+        const max = card(html, 'max');
+        expect(html).toContain('data-billing-interval="annual"');
+        expect(html).toContain('Holiday Sale');
+        expect(html).toContain('href="/api/checkout?tier=plus"');
+        expect(html).toContain('href="/api/checkout?tier=plus&amp;interval=monthly"');
+        expect(html).toContain('href="/api/checkout?tier=max&amp;interval=monthly"');
+        expect(html).toContain('class="bill-monthly"');
+        if (currency === 'CAD') {
+          expect(plus).toContain('$59/yr');
+          expect(plus).toContain('$15/mo');
+          expect(plus).not.toContain('$12/mo');
+          expect(max).toContain('$99/yr');
+          expect(max).toContain('$29/mo');
+          expect(max).not.toContain('$24/mo');
+          expect(html).toContain('Get Plus, $15/mo');
+          expect(html).toContain('Get Max at $29/mo');
+        } else {
+          expect(plus).toContain('$39/yr');
+          expect(plus).toContain('$12/mo');
+          expect(plus).not.toContain('$15/mo');
+          expect(max).toContain('$79/yr');
+          expect(max).toContain('$24/mo');
+          expect(max).not.toContain('$29/mo');
+        }
+      }
+      const french = renderToStaticMarkup(
+        createElement(RedesignPricing, {
+          ...door,
+          locale: 'fr',
+          promo: buildHolidayPromo('holiday', 'CAD'),
+        }),
+      );
+      expect(french).toContain('Annuel');
+      expect(french).toContain('Mensuel');
+      expect(french).toContain('15 $/mois');
+      expect(french).toContain('29 $/mois');
+      expect(french).toContain('Soldes des Fêtes');
+      const chinese = renderToStaticMarkup(
+        createElement(RedesignPricing, {
+          ...door,
+          locale: 'zh',
+          promo: buildHolidayPromo('holiday', 'CAD'),
+        }),
+      );
+      expect(chinese).toContain('按年');
+      expect(chinese).toContain('按月');
+      expect(chinese).toContain('每月 $15');
+      expect(chinese).toContain('每月 $29');
+      const home = renderToStaticMarkup(
+        createElement(RedesignHome, { ...door, promo: buildHolidayPromo('holiday', 'CAD') }),
+      );
+      expect(home).not.toContain('interval=monthly');
+      expect(home).not.toContain('$15/mo');
+    } finally {
+      vi.unstubAllEnvs();
+      vi.stubEnv('NEXT_PUBLIC_HALE_SMS_NUMBER', '+16475551234');
     }
   });
 });

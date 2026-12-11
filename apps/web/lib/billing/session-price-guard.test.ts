@@ -85,6 +85,56 @@ describe('decidePaidSessionGrant', () => {
     ).toEqual({ status: 'allow' });
   });
 
+  it('allows monthly v2 prices during the window and after it, and still refuses list and v2 annual ids', () => {
+    const env = {
+      ...ENV,
+      STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD: 'price_v2_plus_cad',
+      STRIPE_PRICE_V2_FAMILY_PLUS_MONTHLY_USD: 'price_v2_max_usd',
+      STRIPE_PRICE_V2_FAMILY_ANNUAL_CAD: 'price_v2_year_cad',
+    };
+    expect(
+      decidePaidSessionGrant(
+        checkout({
+          id: 'cs_mo',
+          metadata: { priceId: 'price_v2_plus_cad' },
+          line_items: { data: [{ price: { id: 'price_v2_plus_cad' } }] },
+        }),
+        BEFORE,
+        env,
+      ),
+    ).toEqual({ status: 'allow' });
+    expect(
+      decidePaidSessionGrant(
+        checkout({
+          id: 'cs_mo_late',
+          line_items: { data: [{ price: { id: 'price_v2_max_usd' } }] },
+        }),
+        AFTER,
+        env,
+      ),
+    ).toEqual({ status: 'allow' });
+    expect(
+      decidePaidSessionGrant(
+        checkout({
+          id: 'cs_list',
+          line_items: { data: [{ price: { id: 'price_cad_mo' } }] },
+        }),
+        BEFORE,
+        env,
+      ),
+    ).toMatchObject({ status: 'disallowed', reason: 'list_price' });
+    expect(
+      decidePaidSessionGrant(
+        checkout({
+          id: 'cs_year',
+          line_items: { data: [{ price: { id: 'price_v2_year_cad' } }] },
+        }),
+        AFTER,
+        env,
+      ),
+    ).toMatchObject({ status: 'disallowed', reason: 'unknown_price' });
+  });
+
   it('refuses a list monthly or annual price on a paid session during the window', () => {
     expect(
       decidePaidSessionGrant(

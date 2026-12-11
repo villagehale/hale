@@ -1,7 +1,7 @@
 import { blackFridayCountdownRemainingMs } from '@hale/types';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PromoStickyCta } from '~/components/promo/holiday-promo';
 import { RedesignHome } from '~/components/redesign/home';
 import { RedesignPricing } from '~/components/redesign/pricing';
@@ -182,7 +182,9 @@ describe('resolveBlackFridayOffer', () => {
     expect(blackFridayPlanButton('en', 'plus', '$39/yr')).toBe('Get Plus, $39/yr');
     expect(blackFridayPlanButton('en', 'max', '$59/yr')).toBe('Get Max at $59/yr');
     expect(blackFridayPlanButton('en', 'max', '$99/yr')).toBe('Get Max at $99/yr');
-    expect(blackFridayPlanButton('fr', 'plus', '$39/yr')).toBe('Prends\u00A0Plus,\u00A039\u00A0$/an');
+    expect(blackFridayPlanButton('fr', 'plus', '$39/yr')).toBe(
+      'Prends\u00A0Plus,\u00A039\u00A0$/an',
+    );
     expect(blackFridayPlanButton('fr', 'max', '$99/yr')).toBe('Prends\u00A0Max,\u00A099\u00A0$/an');
     expect(blackFridayPlanButton('zh', 'max', '$49/yr')).toBe('开通 Max，每年 $49');
     expect(blackFridayPlanButton('zh', 'max', '$99/yr')).toBe('开通 Max，每年 $99');
@@ -418,6 +420,36 @@ describe('in-window pages name only today’s price', () => {
     expect(zh).not.toMatch(
       /Lock in|Get Plus|Get Max|Join by Dec|Ends Monday|Ends in|Today only|regular price|Cyber Monday:|Max for |This price stays/,
     );
+  });
+});
+
+describe('monthly beside the one-day sale', () => {
+  it('keeps the one-day sale name on the annual choice', () => {
+    vi.stubEnv('STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD', 'price_v2_plus_cad');
+    vi.stubEnv('STRIPE_PRICE_V2_FAMILY_PLUS_MONTHLY_CAD', 'price_v2_max_cad');
+    try {
+      const canada = resolveBlackFridayOffer({
+        now: new Date('2026-11-27T18:00:00.000Z'),
+        country: 'CA',
+        env: IDS,
+      });
+      const html = renderToStaticMarkup(
+        createElement(RedesignPricing, {
+          ...door,
+          promo: null,
+          blackFriday: canada,
+        }),
+      );
+      expect(html).toContain('data-billing-interval="annual"');
+      expect(html).toContain('Cyber Monday sale');
+      expect(html).not.toMatch(/Holiday|Soldes des Fêtes|节日特惠/);
+      expect(html).toContain('Get Plus, $39/yr');
+      expect(html).toContain('Get Plus, $15/mo');
+      expect(html).toContain('href="/api/checkout?tier=plus&amp;interval=monthly"');
+    } finally {
+      vi.stubEnv('STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD', '');
+      vi.stubEnv('STRIPE_PRICE_V2_FAMILY_PLUS_MONTHLY_CAD', '');
+    }
   });
 });
 

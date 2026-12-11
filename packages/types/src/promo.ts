@@ -193,6 +193,25 @@ export const PROMO_PRICE_DISPLAY: Record<
 };
 
 /**
+ * Monthly amounts beside the annual sale on /pricing.
+ * Plus is family_monthly. Max is family_plus_monthly.
+ * Cents live in PLAN_V2_PRICE_SPECS. The charge is the Stripe price id.
+ */
+export const MONTHLY_PRICE_DISPLAY: Record<
+  'plus' | 'family',
+  Record<BillingCurrency, { symbol: '$'; amount: number; perMonth: string }>
+> = {
+  plus: {
+    CAD: { symbol: '$', amount: 15, perMonth: '$15/mo' },
+    USD: { symbol: '$', amount: 12, perMonth: '$12/mo' },
+  },
+  family: {
+    CAD: { symbol: '$', amount: 29, perMonth: '$29/mo' },
+    USD: { symbol: '$', amount: 24, perMonth: '$24/mo' },
+  },
+};
+
+/**
  * Site #1288 still reads this (Plus-only founding copy with a CAD/USD note).
  * Hale-web promo surfaces use PROMO_PRICE_DISPLAY and do not show a currency
  * code. Do not reuse these amounts on new promo UI.

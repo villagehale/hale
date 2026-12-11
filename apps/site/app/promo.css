@@ -2196,3 +2196,67 @@ a[data-cta="promo_cta_click"][data-opening="true"] {
   cursor: pointer;
   transform: none;
 }
+
+/* /pricing annual or monthly. Annual is the sale and the first paint. */
+.bill-root {
+  display: contents;
+}
+.bill-switch-row {
+  display: flex;
+  justify-content: center;
+  margin: 0 0 22px;
+}
+.bill-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.72);
+  border: 1px solid rgb(23 41 74 / 0.12);
+}
+.bill-switch button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-family: var(--font-ui), Figtree, system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #17294a;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.bill-switch button[aria-pressed="true"] {
+  background: #17294a;
+  color: #fdfcfa;
+}
+.bill-sale {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: #ffe066;
+  color: #1c1c1e;
+}
+[data-billing-interval="annual"] .bill-monthly,
+[data-billing-interval="monthly"] .bill-annual {
+  display: none;
+}
+[data-billing-interval="annual"] .hs-tier-cta > .bill-annual,
+[data-billing-interval="monthly"] .hs-tier-cta > .bill-monthly {
+  display: contents;
+}
+[data-billing-interval="annual"] .pricing-buybar-in > .bill-annual,
+[data-billing-interval="monthly"] .pricing-buybar-in > .bill-monthly {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+}

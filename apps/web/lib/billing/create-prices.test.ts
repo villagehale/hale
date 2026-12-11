@@ -1,3 +1,4 @@
+import { MONTHLY_PRICE_DISPLAY } from '@hale/types';
 import { describe, expect, it } from 'vitest';
 import {
   MAX_LIST_CAD_CENTS,
@@ -310,6 +311,21 @@ describe('ensurePlanV2Prices', () => {
     expect(PLAN_V2_PRICE_SPECS.map((spec) => spec.cents)).toEqual([
       1500, 1200, 12900, 9900, 2900, 2400, 24900, 19900, 5900, 3900,
     ]);
+    const monthlyShown = {
+      family_monthly: {
+        cad: MONTHLY_PRICE_DISPLAY.plus.CAD.amount,
+        usd: MONTHLY_PRICE_DISPLAY.plus.USD.amount,
+      },
+      family_plus_monthly: {
+        cad: MONTHLY_PRICE_DISPLAY.family.CAD.amount,
+        usd: MONTHLY_PRICE_DISPLAY.family.USD.amount,
+      },
+    } as const;
+    for (const spec of PLAN_V2_PRICE_SPECS) {
+      if (spec.interval !== 'month') continue;
+      const sku = spec.sku as keyof typeof monthlyShown;
+      expect(spec.cents).toBe(monthlyShown[sku][spec.currency] * 100);
+    }
     const founding = createdPrices.filter((price) => price.lookupKey?.includes('founding'));
     expect(founding.map((price) => price.unitAmount).sort()).toEqual([3900, 5900]);
     expect(founding.every((price) => price.metadata.sku === 'founding_family_annual')).toBe(true);

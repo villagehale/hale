@@ -1,4 +1,5 @@
-import { type BillingCurrency, CHECKOUT_REGION_UNSUPPORTED_MESSAGE, type PricingHeadline } from '@hale/types';
+import { type BillingCurrency, CHECKOUT_REGION_UNSUPPORTED_MESSAGE, MONTHLY_PRICE_DISPLAY, type PricingHeadline } from '@hale/types';
+import type { ReactNode } from 'react';
 import {
   PAID_PLANS_LINE,
   maxAnnualLabel,
@@ -25,7 +26,9 @@ import { ShoreArt } from './shore-hero';
 import { TextDoor } from './text-door';
 import { BlackFridayBanner } from '~/components/promo/black-friday-banner';
 import { PromoBanner, PromoFaqItems, PromoSection, TierSalePrice } from '~/components/promo/holiday-promo';
+import { BillingInterval, BillingIntervalSwitch } from '~/components/promo/billing-interval';
 import { FoundingCheckoutLink } from '~/components/promo/founding-checkout-link';
+import { directMonthlyPricesReady } from '~/lib/billing/direct-checkout';
 import { PricingBuyBar } from '~/components/promo/pricing-buy-bar';
 import {
   type BlackFridayOffer,
@@ -36,8 +39,8 @@ import {
   blackFridayRenewalCopy,
   blackFridayYearlyNote,
 } from '~/lib/promo/black-friday';
-import type { HolidayPromo } from '~/lib/promo/holiday';
-import { firstYearTierLine, holidayCloseSub, holidayMaxFor, holidayPricingLede, holidayTierTag, holidayYearlyNote, pricingHeadlines, splitZhPricingLedeJoin } from '~/lib/promo/promo-copy';
+import type { HolidayPromo, PromoTierPrice } from '~/lib/promo/holiday';
+import { billingIntervalCopy, firstYearTierLine, holidayCloseSub, holidayMaxFor, holidayPricingLede, holidayTierTag, holidayYearlyNote, monthlyPlanButton, monthlyPriceLabel, pricingHeadlines, promoSaleLabel, splitZhPricingLedeJoin } from '~/lib/promo/promo-copy';
 
 function PricingLede({ locale, lede }: { locale: Locale; lede: string }) {
   const parts = locale === 'zh' ? splitZhPricingLedeJoin(lede) : null;
@@ -121,6 +124,99 @@ export function PricingHeroCopy({
   );
 }
 
+function SaleTierPrices({
+  card,
+  plan,
+  locale,
+  currency,
+  monthlyReady,
+  meta,
+  tag,
+}: {
+  card: PromoTierPrice;
+  plan: 'plus' | 'max';
+  locale: Locale;
+  currency: BillingCurrency;
+  monthlyReady: boolean;
+  meta: ReactNode;
+  tag: ReactNode;
+}) {
+  const annual = (
+    <>
+      <TierSalePrice price={card} locale={locale} />
+      {meta}
+      {tag}
+    </>
+  );
+  if (!monthlyReady) return annual;
+  const monthly = MONTHLY_PRICE_DISPLAY[plan === 'max' ? 'family' : 'plus'][currency];
+  return (
+    <>
+      <div className="bill-annual">{annual}</div>
+      <div className="bill-monthly">
+        <h3 className="promo-tier-price">
+          <span className="promo-tier-sale">{monthlyPriceLabel(locale, monthly.perMonth)}</span>
+        </h3>
+        <p className="hs-tier-meta">{billingIntervalCopy(locale).billed}</p>
+      </div>
+    </>
+  );
+}
+
+function SaleTierButtons({
+  plan,
+  locale,
+  currency,
+  phase,
+  query,
+  saleLabel,
+  placement,
+  className,
+  monthlyReady,
+}: {
+  plan: 'plus' | 'max';
+  locale: Locale;
+  currency: BillingCurrency;
+  phase: 'black_friday' | 'holiday';
+  query: string;
+  saleLabel: string;
+  placement: string;
+  className?: string;
+  monthlyReady: boolean;
+}) {
+  const annual = (
+    <FoundingCheckoutLink
+      className={className}
+      placement={placement}
+      phase={phase}
+      currency={currency}
+      plan={plan}
+      query={query}
+    >
+      {blackFridayPlanButton(locale, plan, saleLabel)}
+    </FoundingCheckoutLink>
+  );
+  if (!monthlyReady) return annual;
+  return (
+    <>
+      <span className="bill-annual">{annual}</span>
+      <span className="bill-monthly">
+        <FoundingCheckoutLink
+          className={className}
+          placement={placement}
+          phase={phase}
+          currency={currency}
+          plan={plan}
+          query={query}
+          interval="monthly"
+        >
+          {monthlyPlanButton(locale, plan, currency)}
+        </FoundingCheckoutLink>
+      </span>
+    </>
+  );
+}
+
 export function RedesignPricing({
   locale,
   smsNumber,
@@ -166,11 +262,20 @@ export function RedesignPricing({
   const renewal = blackFriday
     ? `${blackFridayRenewalCopy(locale, blackFriday.plus?.saleLabel ?? null, blackFriday.max?.saleLabel ?? null)} ${blackFridayRefundLine(locale)}`
     : null;
+  const monthlyReady = Boolean(plusCard && maxCard) && directMonthlyPricesReady(checkoutCurrency);
+  const checkoutQuery = blackFriday?.checkoutQuery ?? '';
+  const tierTag = (forMax: boolean) =>
+    (forMax ? blackFriday?.max : blackFriday?.plus) || !promo ? null : (
+      <p className="promo-tier-tag" data-promo-phase={blackFriday != null ? 'black_friday' : promo.phase}>
+        {holidayTierTag(locale, blackFriday != null)}
+      </p>
+    );
 
   return (
     <>
       {blackFriday ? <BlackFridayBanner offer={blackFriday} locale={locale} seePrices={false} /> : promo ? <PromoBanner promo={promo} locale={locale} cyberMonday={false} jump={false} /> : null}
       <SiteHeader locale={locale} source={source} />
+      <BillingInterval enabled={monthlyReady}>
       <div className="rd">
         <FaqDeepLink />
         <PricingTapAnalytics />
@@ -195,6 +300,7 @@ export function RedesignPricing({
 {promo ? <PromoSection promo={promo} todayPlus={blackFriday?.plus} todayMax={blackFriday?.max} checkoutQuery={blackFriday?.checkoutQuery ?? ''} cyberMonday={blackFriday != null} buyFirst locale={locale} smsNumber={smsNumber} prefill={prefill} mode={mode} source={source} /> : null}
 <section className="hs hs-wash-c" id="pricing">
  <div className="hs-wrap">
+  {monthlyReady ? <BillingIntervalSwitch locale={locale} saleLabel={promoSaleLabel(locale, blackFriday != null)} /> : null}
   <ol className="hs-tiers">
    <li className="hs-tier t-free">
     <div className="hs-tier-head"><span className="hs-tier-name">{t("Text")}</span><span className="hs-tier-num">01</span></div>
@@ -206,35 +312,32 @@ export function RedesignPricing({
    </li>
    <li className="hs-tier t-plus">
     <div className="hs-tier-head"><span className="hs-tier-name">Plus</span><span className="hs-tier-num">02</span></div>
-    {plusCard ? (<>
-    <TierSalePrice price={plusCard} locale={locale} />
-    {promo ? <p className="hs-tier-meta promo-tier-refund">{firstYearTierLine(locale, plusCard.regularLabel)}</p> : null}
-    </>) : yearlyOnly ? (
+    {plusCard ? (
+    <SaleTierPrices card={plusCard} plan="plus" locale={locale} currency={checkoutCurrency} monthlyReady={monthlyReady} meta={promo ? <p className="hs-tier-meta promo-tier-refund">{firstYearTierLine(locale, plusCard.regularLabel)}</p> : null} tag={tierTag(false)} />
+    ) : yearlyOnly ? (
     <h3>{t(plusAnnualLabel(currency))}</h3>
     ) : (<>
     <h3>{t(plusMonthlyLabel(currency))}</h3>
     <p className="hs-tier-meta">{t(orAnnualLabel(currency))}</p>
     </>)}
-    {blackFriday?.plus ? null : promo ? <p className="promo-tier-tag" data-promo-phase={blackFriday != null ? 'black_friday' : promo.phase}>{holidayTierTag(locale, blackFriday != null)}</p> : null}
     <p className="hs-tier-body">{t("Hale gets to know your family and keeps track, season to season.")}</p>
     <ul className="hs-checks"><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Knows your family")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Keeps them, season to season")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Signs them up with your ok.")}</span></li></ul>
-    <div className="hs-tier-cta">{plusCard ? <FoundingCheckoutLink className="hs-btn-primary" placement="pricing_plus" phase={checkoutPhase} currency={checkoutCurrency} plan="plus" query={blackFriday?.checkoutQuery ?? ''}>{blackFridayPlanButton(locale, 'plus', plusCard.saleLabel)}</FoundingCheckoutLink> : list || yearlyOnly ? <TextDoor className="hs-btn-primary" placement="pricing_tier" locale={locale} smsNumber={smsNumber} prefill={prefill} mode={mode} source={source}>{t("Text Hale")}</TextDoor> : <button type="button" className="hs-btn-soon" disabled>{t("Coming soon")}</button>}</div>
+    <div className="hs-tier-cta">{plusCard ? <SaleTierButtons plan="plus" locale={locale} currency={checkoutCurrency} phase={checkoutPhase} query={checkoutQuery} saleLabel={plusCard.saleLabel} placement="pricing_plus" className="hs-btn-primary" monthlyReady={monthlyReady} /> : list || yearlyOnly ? <TextDoor className="hs-btn-primary" placement="pricing_tier" locale={locale} smsNumber={smsNumber} prefill={prefill} mode={mode} source={source}>{t("Text Hale")}</TextDoor> : <button type="button" className="hs-btn-soon" disabled>{t("Coming soon")}</button>}</div>
    </li>
    <li className="hs-tier t-max">
     <div className="hs-tier-head"><span className="hs-tier-name">Max</span><span className="hs-tier-num">03</span></div>
-    {maxCard ? (<>
-    <TierSalePrice price={maxCard} locale={locale} />
-    {promo ? <p className="hs-tier-meta promo-tier-refund">{firstYearTierLine(locale, maxCard.regularLabel)}</p> : null}
-    {blackFriday?.max ? null : promo ? <p className="promo-tier-tag" data-promo-phase={blackFriday != null ? 'black_friday' : promo.phase}>{holidayTierTag(locale, blackFriday != null)}</p> : null}
-    </>) : (<>
+    {maxCard ? (
+    <SaleTierPrices card={maxCard} plan="max" locale={locale} currency={checkoutCurrency} monthlyReady={monthlyReady} meta={promo ? <p className="hs-tier-meta promo-tier-refund">{firstYearTierLine(locale, maxCard.regularLabel)}</p> : null} tag={tierTag(true)} />
+    ) : (<>
     <h3>{t(maxAnnualLabel(currency))}</h3>
     </>)}
     <p className="hs-tier-body">{t("It watches more at once.")}</p>
     <ul className="hs-checks"><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Everything in Plus")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Searches deeper and watches more spots and signups at once.")}</span></li><li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg><span>{t("Help with sign-ups")}</span></li></ul>
-    <div className="hs-tier-cta">{maxCard ? <FoundingCheckoutLink className="hs-btn-primary promo-max-btn" placement="pricing_max" phase={checkoutPhase} currency={checkoutCurrency} plan="max" query={blackFriday?.checkoutQuery ?? ''}>{blackFridayPlanButton(locale, 'max', maxCard.saleLabel)}</FoundingCheckoutLink> : yearlyOnly ? <TextDoor className="hs-btn-primary" placement="pricing_tier" locale={locale} smsNumber={smsNumber} prefill={prefill} mode={mode} source={source}>{t("Text Hale")}</TextDoor> : <button type="button" className="hs-btn-soon" disabled>{t("Coming soon")}</button>}</div>
+    <div className="hs-tier-cta">{maxCard ? <SaleTierButtons plan="max" locale={locale} currency={checkoutCurrency} phase={checkoutPhase} query={checkoutQuery} saleLabel={maxCard.saleLabel} placement="pricing_max" className="hs-btn-primary promo-max-btn" monthlyReady={monthlyReady} /> : yearlyOnly ? <TextDoor className="hs-btn-primary" placement="pricing_tier" locale={locale} smsNumber={smsNumber} prefill={prefill} mode={mode} source={source}>{t("Text Hale")}</TextDoor> : <button type="button" className="hs-btn-soon" disabled>{t("Coming soon")}</button>}</div>
    </li>
   </ol>
-  <p className="hs-meta hs-foot-note">{blackFriday ? blackFridayYearlyNote(locale) : promo ? holidayYearlyNote(locale) : list || yearlyOnly ? t("Plus is available today.") : t("Paid plans are Plus and Max.")}</p>
+  <p className={monthlyReady ? 'hs-meta hs-foot-note bill-annual' : 'hs-meta hs-foot-note'}>{blackFriday ? blackFridayYearlyNote(locale) : promo ? holidayYearlyNote(locale) : list || yearlyOnly ? t("Plus is available today.") : t("Paid plans are Plus and Max.")}</p>
+  {monthlyReady ? <p className="hs-meta hs-foot-note bill-monthly">{billingIntervalCopy(locale).billed}</p> : null}
  </div>
 </section><section className="hs hs-wash-d">
  <div className="hs-wrap hs-grid">
@@ -271,10 +374,12 @@ export function RedesignPricing({
           locale={locale}
           phase={checkoutPhase}
           currency={checkoutCurrency}
-          query={blackFriday?.checkoutQuery ?? ''}
+          query={checkoutQuery}
           maxSaleLabel={(maxCard ?? promo.max).saleLabel}
+          monthly={monthlyReady}
         />
       ) : null}
+      </BillingInterval>
       <SiteFooter locale={locale} />
     </>
   );

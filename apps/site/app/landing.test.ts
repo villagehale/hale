@@ -49,17 +49,31 @@ describe('landing — the redesign hero', () => {
     expect(html).toContain('class="stage"');
     expect(html).toContain('shore-art');
     expect([...html.matchAll(/<h1[\s>]/g)]).toHaveLength(1);
-    expect(html).toContain('class="h1-lead"');
-    expect(html).toContain('An AI family agent that signs your kids up.');
+    expect(html).toContain('class="h1-lead ');
+    expect(html).toContain('Hale signs your kids up.');
     expect(html).toContain('h1-name');
-    expect(html).toContain('You say yes.');
-    expect(html).not.toContain('An AI family agent that signs your kids up.<br/>');
-    expect(html).toContain('Signs your kids up for classes');
+    expect(html).toContain('You just say yes.');
+    expect(html).toContain('Swim, skating, camps, and city rec \u2014 handled over text.');
+    expect(html).not.toContain('Signs your kids up for classes');
+    expect(html).not.toContain('Near you.');
+    expect(html).not.toContain('Tonight.');
+    const phone = html.match(/class="phone"[\s\S]*?class="home"/)?.[0] ?? '';
+    expect(phone).toContain('data-motion-step="0.6"');
+    expect(phone).toContain('>yes<');
+    expect(phone).toContain('data-motion-step="1.6"');
+    expect(phone).toContain('data-motion-typing');
+    expect(phone).toContain('Done, he\u2019s in. Tap to pay $84');
+    expect(html).toContain('data-motion-step="2.5"');
+    expect(html).toContain('data-motion-step="3.2"');
     expect(html).toContain('From \u201cwe should\u201d to \u201cwe\u2019re in.\u201d');
     expect(html).not.toContain('From \u201cwe should\u201d<br/>to \u201cwe\u2019re in.\u201d');
     const css = readFileSync(fileURLToPath(new URL('./redesign.css', import.meta.url)), 'utf8');
     expect(css).toMatch(/\.rd h1 \{[^}]*font-size: 84px;/);
     expect(css).toContain('.rd h1 { font-size: 54px;');
+    expect(css).toContain('.rd .hero h1 .h1-lead { font-size: 66px; }');
+    expect(css).toContain('font-size: 74px;');
+    expect(css).toContain('.rd .hero h1 .h1-lead { font-size: 42px; }');
+    expect(css).toContain('font-size: 48px;');
   });
 
   it('shows Library playgroup on the hero calendar', () => {

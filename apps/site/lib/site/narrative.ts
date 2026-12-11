@@ -4,11 +4,13 @@
  * Pillar titles stay the 11-23 names.
  */
 
-export const H1_LEAD = 'An AI family agent that signs your kids up.';
+/** Homepage hero, line 1. Share cards, the tab title, and About keep H1. */
+export const H1_LEAD = 'Hale signs your kids up.';
 
-export const H1_BRUSH = 'You say yes.';
+/** Homepage hero, line 2. The highlighter sits on this line only. */
+export const H1_BRUSH = 'You just say yes.';
 
-export const H1 = `${H1_LEAD} ${H1_BRUSH}`;
+export const H1 = 'An AI family agent that signs your kids up. You say yes.';
 
 export const PAGE_TITLE = `Hale: ${H1}`;
 
@@ -20,8 +22,7 @@ export const HERO_SHARE =
   'Hale finds swim, skating, art and camp spots that fit. You say yes, Hale fills in the registration and puts it on your calendar. You just tap to pay.';
 
 /** The line under the homepage H1. */
-export const HERO_SUB =
-  'Starting Dec 15, Hale fills in the registration and puts it on your calendar. You just tap to pay. Until then, text Hale your kids\u2019 ages and it sends you the exact signup link.';
+export const HERO_SUB = 'Swim, skating, camps, and city rec \u2014 handled over text.';
 
 export const ONE_LINER = `Hale is an AI family agent. ${HERO_SHARE}`;
 

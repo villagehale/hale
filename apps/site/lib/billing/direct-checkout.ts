@@ -28,10 +28,16 @@ import { siteCheckoutAnalyticsEnabled } from '../analytics/checkout-analytics';
  * the charge is the Stripe price id named here. A missing id is unavailable,
  * never a list price swapped in during the promo window.
  *
- * While HOLIDAY_PROMO_ENABLED is the exact bytes `true`, the id is
+ * While HOLIDAY_PROMO_ENABLED is the exact bytes `true`, the yearly id is
  * STRIPE_PRICE_PROMO_{PLUS,MAX}_ANNUAL_{CAD,USD}, including after 2027-01-01
  * 00:00 America/Toronto. A date does not select a list id. `PRICING_V2_ENABLED`
  * is what changes the sale; this selector does not read it.
+ *
+ * `interval=monthly` is a separate selector. It charges
+ * STRIPE_PRICE_V2_FAMILY_MONTHLY_{CAD,USD} for Plus and
+ * STRIPE_PRICE_V2_FAMILY_PLUS_MONTHLY_{CAD,USD} for Max. Those names match
+ * PLAN_V2_PRICE_ENV in apps/web/lib/billing/plan-v2-prices.ts. The site cannot
+ * import that module. A missing monthly id is unavailable, never a list price.
  */
 
 const PROMO_PLUS_CAD = 'STRIPE_PRICE_PROMO_PLUS_ANNUAL_CAD';
@@ -42,6 +48,10 @@ const BF_PLUS_CAD = 'STRIPE_PRICE_BF_PLUS_ANNUAL_CAD';
 const BF_PLUS_USD = 'STRIPE_PRICE_BF_PLUS_ANNUAL_USD';
 const BF_MAX_CAD = 'STRIPE_PRICE_BF_MAX_ANNUAL_CAD';
 const BF_MAX_USD = 'STRIPE_PRICE_BF_MAX_ANNUAL_USD';
+const V2_FAMILY_MONTHLY_CAD = 'STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD';
+const V2_FAMILY_MONTHLY_USD = 'STRIPE_PRICE_V2_FAMILY_MONTHLY_USD';
+const V2_FAMILY_PLUS_MONTHLY_CAD = 'STRIPE_PRICE_V2_FAMILY_PLUS_MONTHLY_CAD';
+const V2_FAMILY_PLUS_MONTHLY_USD = 'STRIPE_PRICE_V2_FAMILY_PLUS_MONTHLY_USD';
 
 export type DirectTier = 'plus' | 'family';
 export type DirectSku =
@@ -50,7 +60,9 @@ export type DirectSku =
   | 'bf_plus_annual'
   | 'bf_max_annual'
   | 'plus_annual'
-  | 'max_annual';
+  | 'max_annual'
+  | 'family_monthly'
+  | 'family_plus_monthly';
 
 export type DirectCheckoutPrice =
   | {
@@ -146,6 +158,55 @@ export function selectDirectCheckoutPrice(input: {
     currency: input.currency,
     tier: input.tier,
   };
+}
+
+/** Monthly id beside the annual sale. Null when that env var is blank. */
+export function directMonthlyPriceId(
+  tier: DirectTier,
+  currency: BillingCurrency,
+  env: Record<string, string | undefined>,
+): string | null {
+  if (tier === 'family') {
+    return currency === 'USD'
+      ? trimId(env[V2_FAMILY_PLUS_MONTHLY_USD])
+      : trimId(env[V2_FAMILY_PLUS_MONTHLY_CAD]);
+  }
+  return currency === 'USD'
+    ? trimId(env[V2_FAMILY_MONTHLY_USD])
+    : trimId(env[V2_FAMILY_MONTHLY_CAD]);
+}
+
+/**
+ * Plus or Max monthly, from the v2 monthly price ids.
+ * Does not read the sale flag, the date, or PRICING_V2_ENABLED.
+ * A missing id is unavailable. It does not fall through to a list price.
+ */
+export function selectDirectMonthlyPrice(input: {
+  tier: DirectTier;
+  currency: BillingCurrency;
+  env?: Record<string, string | undefined>;
+}): DirectCheckoutPrice {
+  const env = input.env ?? process.env;
+  const priceId = directMonthlyPriceId(input.tier, input.currency, env);
+  if (!priceId) return { status: 'unavailable', reason: 'no_price' };
+  return {
+    status: 'selected',
+    priceId,
+    sku: input.tier === 'family' ? 'family_plus_monthly' : 'family_monthly',
+    currency: input.currency,
+    tier: input.tier,
+  };
+}
+
+/** Both monthly ids for this currency are set, so /pricing can offer the choice. */
+export function directMonthlyPricesReady(
+  currency: BillingCurrency,
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return (
+    selectDirectMonthlyPrice({ tier: 'plus', currency, env }).status === 'selected' &&
+    selectDirectMonthlyPrice({ tier: 'family', currency, env }).status === 'selected'
+  );
 }
 
 export const CHECKOUT_SESSION_ID_PLACEHOLDER = '{CHECKOUT_SESSION_ID}';
@@ -256,7 +317,9 @@ export function directCheckoutForm(input: {
     'metadata[source]': 'pricing_direct',
     [`metadata[${CHECKOUT_PROOF_METADATA_KEY}]`]: input.proofHash,
     'subscription_data[metadata][tier]': input.tier,
+    'subscription_data[metadata][plan]': directCheckoutPlan(input.tier),
     'subscription_data[metadata][sku]': input.sku,
+    'subscription_data[metadata][interval]': directCheckoutInterval(input.sku),
     'subscription_data[metadata][currency]': input.currency,
     'subscription_data[metadata][source]': 'pricing_direct',
   });

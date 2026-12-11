@@ -35,27 +35,33 @@ describe('every locale renders the redesign', () => {
   });
 
   it('opens on the approved H1 in each language', () => {
-    expect(HTML.en).toContain('class="h1-lead"');
-    expect(HTML.en).toContain('An AI family agent that signs your kids up.');
-    expect(HTML.en).toContain(
-      'Starting Dec 15, Hale fills in the registration and puts it on your calendar. You just tap to pay. Until then, text Hale your kids\u2019 ages and it sends you the exact signup link.',
-    );
-    expect(HTML.en).toContain('h1-name');
-    expect(HTML.en).toContain('You say yes.');
-    expect(HTML.en).toContain('Signs your kids up for classes');
+    expect(rd(HTML.en)).toContain('class="h1-lead ');
+    expect(rd(HTML.en)).toContain('Hale signs your kids up.');
+    expect(rd(HTML.en)).toContain('Swim, skating, camps, and city rec \u2014 handled over text.');
+    expect(rd(HTML.en)).toContain('h1-name');
+    expect(rd(HTML.en)).toContain('You just say yes.');
+    expect(rd(HTML.en)).not.toContain('Signs your kids up for classes');
+    expect(rd(HTML.en)).not.toContain('Near you.');
+    expect(rd(HTML.en)).not.toContain('Tonight.');
     expect(HTML.en).toContain('Hale finds swim, skating, art and camp spots that fit.');
-    expect(HTML.en).toContain('From \u201cwe should\u201d to \u201cwe\u2019re in.\u201d');
+    expect(rd(HTML.en)).toContain('From \u201cwe should\u201d to \u201cwe\u2019re in.\u201d');
     expect(HTML.en).not.toContain('From \u201cwe should\u201d<br/>');
     expect(HTML.en).toContain('Library playgroup');
-    expect(rd(HTML.fr)).toContain('Un agent IA qui inscrit tes enfants.');
-    expect(rd(HTML.fr)).toContain('Maintenant, tu dis oui.');
-    expect(rd(HTML.fr)).toContain('Hale remplit l’inscription');
+    expect(rd(HTML.fr)).toContain('Hale inscrit tes enfants.');
+    expect(rd(HTML.fr)).toContain('Tu n’as qu’à dire oui.');
+    expect(rd(HTML.fr)).toContain('Natation, patin, camps et loisirs municipaux');
+    expect(rd(HTML.fr)).not.toContain('Un agent IA qui inscrit tes enfants.');
+    expect(rd(HTML.fr)).not.toContain('Près de toi.');
+    expect(rd(HTML.fr)).not.toContain('Ce soir.');
     expect(rd(HTML.fr)).toContain('De « on devrait »');
     expect(rd(HTML.fr)).toContain('à « on y va ».');
     expect(rd(HTML.fr)).not.toContain('From \u201cwe should\u201d');
-    expect(rd(HTML.zh)).toContain('会给孩子报名的 AI 家庭智能体。');
-    expect(rd(HTML.zh)).toContain('你说可以就行。');
-    expect(rd(HTML.zh)).toContain('填好报名');
+    expect(rd(HTML.zh)).toContain('Hale 帮孩子报名。');
+    expect(rd(HTML.zh)).toContain('你只要说可以。');
+    expect(rd(HTML.zh)).toContain('游泳、滑冰、营和市政活动，一条消息就办好。');
+    expect(rd(HTML.zh)).not.toContain('会给孩子报名的 AI 家庭智能体。');
+    expect(rd(HTML.zh)).not.toContain('就在附近。');
+    expect(rd(HTML.zh)).not.toContain('今晚。');
     expect(rd(HTML.zh)).toContain('从“改天吧”');
     expect(rd(HTML.zh)).toContain('到“就这么定了”。');
     expect(rd(HTML.zh)).not.toContain('From \u201cwe should\u201d');
@@ -74,18 +80,20 @@ describe('every locale renders the redesign', () => {
 
   it('keeps the FR and ZH hero and sign-up lines on the English promise', () => {
     const fr = rd(HTML.fr);
-    expect(fr).toContain('Hale remplit l’inscription');
+    expect(fr).toContain('Natation, patin, camps et loisirs municipaux');
     expect(fr).toContain('Les inscrit.');
     expect(fr).toContain('Hale apprend à connaître ta famille et les garde, saison après saison.');
     expect(fr).toContain('Il surveille plus à la fois.');
     expect(fr).toContain('Tu dis oui, et tu paies.');
     expect(fr).toContain('Texte Hale');
-    expect(rd(HTML.en)).toContain('Hale gets to know your family and keeps track, season to season.');
+    expect(rd(HTML.en)).toContain(
+      'Hale gets to know your family and keeps track, season to season.',
+    );
     expect(rd(HTML.en)).toContain('It watches more at once.');
     expect(rd(HTML.en)).not.toContain('Every kid, caregivers included');
     expect(rd(HTML.en)).not.toContain('For the whole crew');
     const zh = rd(HTML.zh);
-    expect(zh).toContain('填好报名');
+    expect(zh).toContain('一条消息就办好。');
     expect(zh).toContain('帮他们报名。');
     expect(zh).toContain('Hale 会慢慢了解你家，一季一季都记着。');
     expect(zh).toContain('它同时盯得更多。');

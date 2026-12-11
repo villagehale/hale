@@ -26,7 +26,8 @@ import {
  *  - Plain "$" with no CAD / USD beside any price. The number itself follows
  *    the visitor's country (US → USD amounts, everything else → CAD amounts),
  *    the same rule checkout uses.
- *  - No monthly option and no "try it for a month" during the promo.
+ *  - The homepage sale stays yearly. /pricing can also offer monthly beside it
+ *    when those price ids are set. Annual stays the default. No trial line.
  *  - Never was / save / % off wording.
  *
  * DISPLAY ONLY. Checkout charges whatever Stripe price id the env names
