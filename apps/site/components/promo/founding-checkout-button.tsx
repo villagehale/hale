@@ -27,8 +27,12 @@ import { readConsent } from '~/lib/site/consent';
  * loaded, in the request's body or header: an address is kept in the browser's
  * history. No cookie is written here.
  */
-export function pricingCheckoutPath(plan: PromoTier): string {
-  return `/api/checkout?tier=${plan}`;
+export function pricingCheckoutPath(
+  plan: PromoTier,
+  interval: 'annual' | 'monthly' = 'annual',
+): string {
+  const base = `/api/checkout?tier=${plan}`;
+  return interval === 'monthly' ? `${base}&interval=monthly` : base;
 }
 
 /**
@@ -57,8 +61,12 @@ function dropSourceCode(attribution: Attribution): Attribution {
 }
 
 /** The checkout path, plus a query string that has no leading `?`. */
-export function pricingCheckoutTarget(plan: PromoTier, query = ''): string {
-  const href = pricingCheckoutPath(plan);
+export function pricingCheckoutTarget(
+  plan: PromoTier,
+  query = '',
+  interval: 'annual' | 'monthly' = 'annual',
+): string {
+  const href = pricingCheckoutPath(plan, interval);
   return query ? `${href}&${query}` : href;
 }
 
@@ -95,6 +103,8 @@ export interface FoundingCheckoutLinkProps {
   className?: string;
   /** Extra checkout query, such as a non-production clock. No leading `?`. */
   query?: string;
+  /** Annual is the sale. Monthly uses the v2 monthly price. */
+  interval?: 'annual' | 'monthly';
   children: ReactNode;
 }
 
@@ -109,12 +119,14 @@ export function FoundingCheckoutButton({
   plan,
   className,
   query = '',
+  interval = 'annual',
   children,
   needsTap,
 }: FoundingCheckoutLinkProps & { needsTap: boolean }) {
   const capture = useAnalytics();
   const consentedIds = useConsentedIds();
-  const href = pricingCheckoutTarget(plan, query);
+  const href = pricingCheckoutTarget(plan, query, interval);
+  const tapPlan = interval === 'monthly' ? `${plan}:monthly` : plan;
   const openedAt = useRef(0);
   const resetTimer = useRef(0);
   const [opening, setOpening] = useState(false);
@@ -179,7 +191,7 @@ export function FoundingCheckoutButton({
         const ids = consentedIds();
         const attributionQuery = pricingCheckoutQuery({ stored, search, sourceCode });
         const merged = [query, attributionQuery].filter(Boolean).join('&');
-        const target = pricingCheckoutTarget(plan, merged);
+        const target = pricingCheckoutTarget(plan, merged, interval);
         const fbq = (window as Window & { fbq?: (...args: unknown[]) => void }).fbq;
         if (needsTap) {
           event.preventDefault();
@@ -189,7 +201,7 @@ export function FoundingCheckoutButton({
               ? { fbq, storage: window.sessionStorage }
               : null;
           void openCheckoutOnTap({
-            plan,
+            plan: tapPlan,
             href: country ? `${target}&${country}` : target,
             ids,
             pixel,

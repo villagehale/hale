@@ -1,4 +1,4 @@
-import type { PricingHeadline } from '@hale/types';
+import { MONTHLY_PRICE_DISPLAY, type PricingHeadline } from '@hale/types';
 import type { Locale } from '~/i18n/routing';
 import { FOUNDING_REFUND_LINE } from './holiday';
 
@@ -8,6 +8,60 @@ import { FOUNDING_REFUND_LINE } from './holiday';
  * From 2026-12-01T08:00:00Z the holiday name returns.
  * Plain "$" only. No was / save / % off, and no "today".
  */
+
+/** Monthly amount, written the way this locale already writes a price. Does not force a year. */
+export function monthlyPriceLabel(locale: Locale, perMonth: string): string {
+  const amount = perMonth.match(/\$(\d+)/)?.[1];
+  if (!amount) return perMonth;
+  if (locale === 'fr') return `${amount} $/mois`;
+  if (locale === 'zh') return `每月 $${amount}`;
+  return perMonth;
+}
+
+export function monthlyPlanButton(
+  locale: Locale,
+  plan: 'plus' | 'max',
+  currency: 'CAD' | 'USD',
+): string {
+  const price = monthlyPriceLabel(
+    locale,
+    MONTHLY_PRICE_DISPLAY[plan === 'max' ? 'family' : 'plus'][currency].perMonth,
+  );
+  if (plan === 'max') {
+    if (locale === 'fr') return `Prends\u00A0Max,\u00A0${price.replaceAll(' ', '\u00A0')}`;
+    if (locale === 'zh') return `开通 Max，${price}`;
+    return `Get Max at ${price}`;
+  }
+  if (locale === 'fr') return `Prends\u00A0Plus,\u00A0${price.replaceAll(' ', '\u00A0')}`;
+  if (locale === 'zh') return `开通 Plus，${price}`;
+  return `Get Plus, ${price}`;
+}
+
+/** Annual stays the selected choice. The sale name rides on that choice. */
+export function billingIntervalCopy(locale: Locale): {
+  group: string;
+  annual: string;
+  monthly: string;
+  billed: string;
+} {
+  if (locale === 'fr') {
+    return {
+      group: 'Période',
+      annual: 'Annuel',
+      monthly: 'Mensuel',
+      billed: 'Facturé chaque mois.',
+    };
+  }
+  if (locale === 'zh') {
+    return { group: '怎么付', annual: '按年', monthly: '按月', billed: '按月计费。' };
+  }
+  return {
+    group: 'Billing period',
+    annual: 'Annual',
+    monthly: 'Monthly',
+    billed: 'Billed monthly.',
+  };
+}
 
 export function promoPriceLabel(locale: Locale, saleLabel: string): string {
   const amount = saleLabel.match(/\$(\d+)/)?.[1];

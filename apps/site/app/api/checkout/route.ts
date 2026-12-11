@@ -34,6 +34,7 @@ import {
   directCheckoutTier,
   isCheckoutPrefetch,
   selectDirectCheckoutPrice,
+  selectDirectMonthlyPrice,
   stripeHostedCheckoutUrl,
 } from '~/lib/billing/direct-checkout';
 import {
@@ -105,7 +106,10 @@ async function openCheckoutSession(request: Request, tap: CheckoutTap | null): P
     bf: url.searchParams.get('bf'),
     bfNow: url.searchParams.get('bf_now'),
   });
-  const selected = selectDirectCheckoutPrice({ tier, currency, now });
+  const monthly = url.searchParams.get('interval') === 'monthly';
+  const selected = monthly
+    ? selectDirectMonthlyPrice({ tier, currency })
+    : selectDirectCheckoutPrice({ tier, currency, now });
   if (selected.status === 'unavailable' && selected.reason === 'flag_off') {
     return NextResponse.json({ error: 'not_found' }, { status: 404 });
   }

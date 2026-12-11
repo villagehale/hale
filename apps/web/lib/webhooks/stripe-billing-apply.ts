@@ -9,7 +9,10 @@ import {
   stripeRefundEndsSubscriptionEnabled,
 } from '~/lib/billing/flags';
 import { pricingPurchaseFor } from '~/lib/billing/pricing-checkout';
-import { decidePaidSessionGrant } from '~/lib/billing/session-price-guard';
+import {
+  decidePaidSessionGrant,
+  directMonthlyTierFromEvent,
+} from '~/lib/billing/session-price-guard';
 import {
   type RefundedCharge,
   type StripeChargeLookup,
@@ -199,7 +202,14 @@ export async function applyStripeBillingEvent(
       return applyChargeRevoke(event, eventId, revoke, database, deps);
     }
   }
-  const eventTier = planTierFromStripeEvent(event, priceTierMap, tierOptions);
+  let eventTier = planTierFromStripeEvent(event, priceTierMap, tierOptions);
+  // The v2 grant map stores every v2 price as family. While pricing v2 is off,
+  // a Plus monthly price must stay plus and a Max monthly price must stay family.
+  // The flag is what flips that map. A date does not.
+  if (!planV2) {
+    const monthlyTier = directMonthlyTierFromEvent(event, env);
+    if (monthlyTier) eventTier = monthlyTier;
+  }
   if (eventTier === null) {
     return { status: 'no_tier' };
   }

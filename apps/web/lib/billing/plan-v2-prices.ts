@@ -96,6 +96,44 @@ export function planV2PriceIdsFromEnv(
   return ids;
 }
 
+const DIRECT_MONTHLY_SKUS = ['family_monthly', 'family_plus_monthly'] as const;
+
+/**
+ * The four monthly ids the marketing site can charge beside the annual sale.
+ * Unset vars are omitted. Annual v2 list ids are not included: a date must
+ * not start selling those while the sale is still the yearly price.
+ */
+export function directMonthlyPriceIds(
+  env: Record<string, string | undefined> = process.env,
+): string[] {
+  const ids: string[] = [];
+  for (const sku of DIRECT_MONTHLY_SKUS) {
+    for (const currency of ['CAD', 'USD'] as const) {
+      const id = planV2PriceId(sku, currency, env);
+      if (id) ids.push(id);
+    }
+  }
+  return ids;
+}
+
+/**
+ * Plan tier for one monthly v2 price while pricing v2 is off.
+ * Plus is family_monthly. Max is family_plus_monthly.
+ * A price that is not one of those four returns null.
+ */
+export function directMonthlyPlanTier(
+  priceId: string,
+  env: Record<string, string | undefined> = process.env,
+): 'plus' | 'family' | null {
+  for (const currency of ['CAD', 'USD'] as const) {
+    if (planV2PriceId('family_monthly', currency, env) === priceId) return 'plus';
+  }
+  for (const currency of ['CAD', 'USD'] as const) {
+    if (planV2PriceId('family_plus_monthly', currency, env) === priceId) return 'family';
+  }
+  return null;
+}
+
 /** Grant map for a paid v2 price. Every v2 price stores plan_tier `family`. */
 export function planV2GrantMapFromEnv(
   env: Record<string, string | undefined> = process.env,

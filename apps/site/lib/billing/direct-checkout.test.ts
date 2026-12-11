@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
-import { PROMO_PRICE_DISPLAY, checkoutEventId } from '@hale/types';
+import { MONTHLY_PRICE_DISPLAY, PROMO_PRICE_DISPLAY, checkoutEventId } from '@hale/types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET, POST } from '../../app/api/checkout/route';
 import {
   directCheckoutForm,
   directCheckoutSubmitMessage,
+  directMonthlyPricesReady,
   selectDirectCheckoutPrice,
+  selectDirectMonthlyPrice,
 } from './direct-checkout';
 
 const NOW = new Date('2026-11-25T18:00:00.000Z');
@@ -66,6 +68,74 @@ describe('direct checkout price', () => {
     expect(
       selectDirectCheckoutPrice({ tier: 'family', currency: 'USD', now: NOW, env }).status,
     ).toBe('unavailable');
+  });
+
+  it('charges the monthly v2 ids and does not fall through to a list price', () => {
+    expect(MONTHLY_PRICE_DISPLAY.plus.CAD.amount).toBe(15);
+    expect(MONTHLY_PRICE_DISPLAY.plus.USD.amount).toBe(12);
+    expect(MONTHLY_PRICE_DISPLAY.family.CAD.amount).toBe(29);
+    expect(MONTHLY_PRICE_DISPLAY.family.USD.amount).toBe(24);
+    const env = {
+      ...PROMO,
+      HOLIDAY_PROMO_ENABLED: 'false',
+      PRICING_V2_ENABLED: 'true',
+      STRIPE_PRICE_PLUS_MONTHLY: 'price_list_mo',
+      STRIPE_PRICE_V2_FAMILY_ANNUAL_CAD: 'price_v2_year_cad',
+      STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD: 'price_v2_plus_cad',
+      STRIPE_PRICE_V2_FAMILY_MONTHLY_USD: 'price_v2_plus_usd',
+      STRIPE_PRICE_V2_FAMILY_PLUS_MONTHLY_CAD: 'price_v2_max_cad',
+      STRIPE_PRICE_V2_FAMILY_PLUS_MONTHLY_USD: 'price_v2_max_usd',
+    };
+    expect(selectDirectMonthlyPrice({ tier: 'plus', currency: 'CAD', env })).toMatchObject({
+      priceId: 'price_v2_plus_cad',
+      sku: 'family_monthly',
+      tier: 'plus',
+    });
+    expect(selectDirectMonthlyPrice({ tier: 'plus', currency: 'USD', env })).toMatchObject({
+      priceId: 'price_v2_plus_usd',
+      sku: 'family_monthly',
+    });
+    expect(selectDirectMonthlyPrice({ tier: 'family', currency: 'CAD', env })).toMatchObject({
+      priceId: 'price_v2_max_cad',
+      sku: 'family_plus_monthly',
+      tier: 'family',
+    });
+    expect(selectDirectMonthlyPrice({ tier: 'family', currency: 'USD', env })).toMatchObject({
+      priceId: 'price_v2_max_usd',
+      sku: 'family_plus_monthly',
+    });
+    expect(
+      selectDirectMonthlyPrice({
+        tier: 'plus',
+        currency: 'CAD',
+        env: { ...env, STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD: '' },
+      }),
+    ).toEqual({ status: 'unavailable', reason: 'no_price' });
+    expect(directMonthlyPricesReady('CAD', env)).toBe(true);
+    expect(
+      directMonthlyPricesReady('CAD', { ...env, STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD: ' ' }),
+    ).toBe(false);
+    const form = directCheckoutForm({
+      priceId: 'price_v2_plus_cad',
+      tier: 'plus',
+      sku: 'family_monthly',
+      currency: 'CAD',
+      successUrl: 'https://www.villagehale.com/checkout/success?session_id={CHECKOUT_SESSION_ID}',
+      cancelUrl: 'https://www.villagehale.com/pricing?checkout=cancelled',
+      proofHash: 'a'.repeat(64),
+      locale: 'en',
+    });
+    expect(form.get('metadata[plan]')).toBe('plus');
+    expect(form.get('metadata[sku]')).toBe('family_monthly');
+    expect(form.get('metadata[interval]')).toBe('monthly');
+    expect(form.get('subscription_data[metadata][plan]')).toBe('plus');
+    expect(form.get('subscription_data[metadata][interval]')).toBe('monthly');
+    expect(form.get('custom_text[submit][message]')).toBe(
+      "Full refund anytime if it's not for you. Hale texts you here.",
+    );
+    expect(
+      selectDirectCheckoutPrice({ tier: 'plus', currency: 'CAD', now: JUST_AFTER, env: PROMO }),
+    ).toMatchObject({ priceId: 'price_plus_cad', sku: 'promo_plus_annual' });
   });
 
   it('keeps promo ids just after 2027-01-01 00:00 America/Toronto, and stays dark when the promo flag is off', () => {
@@ -351,6 +421,59 @@ describe('GET /api/checkout', () => {
       { method: 'POST', headers, body: new URLSearchParams({ tap: TAP }).toString() },
     );
   }
+
+  it('charges the monthly v2 id when interval=monthly and keeps the sale id otherwise', async () => {
+    const bodies: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: RequestInit) => {
+        bodies.push(String(init?.body));
+        return new Response(
+          JSON.stringify({
+            url: 'https://checkout.stripe.com/c/pay/cs_test_mo',
+            amount_total: 1500,
+          }),
+          { status: 200 },
+        );
+      }),
+    );
+    vi.stubEnv('STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD', 'price_v2_plus_cad');
+    vi.stubEnv('STRIPE_PRICE_V2_FAMILY_PLUS_MONTHLY_CAD', 'price_v2_max_cad');
+    vi.stubEnv('STRIPE_PRICE_PLUS_MONTHLY', 'price_list_mo');
+    vi.stubEnv('STRIPE_PRICE_V2_FAMILY_ANNUAL_CAD', 'price_v2_year_cad');
+    vi.stubEnv('PRICING_V2_ENABLED', 'true');
+
+    const monthly = await POST(request('plus', 'CA', undefined, '&interval=monthly'));
+    expect(monthly.status).toBe(303);
+    const plus = new URLSearchParams(bodies[0]);
+    expect(plus.get('line_items[0][price]')).toBe('price_v2_plus_cad');
+    expect(plus.get('metadata[sku]')).toBe('family_monthly');
+    expect(plus.get('metadata[plan]')).toBe('plus');
+    expect(plus.get('metadata[interval]')).toBe('monthly');
+
+    const maxRes = await POST(request('max', 'CA', undefined, '&interval=monthly'));
+    expect(maxRes.status).toBe(303);
+    const max = new URLSearchParams(bodies[1]);
+    expect(max.get('line_items[0][price]')).toBe('price_v2_max_cad');
+    expect(max.get('metadata[plan]')).toBe('max');
+    expect(max.get('metadata[sku]')).toBe('family_plus_monthly');
+
+    vi.setSystemTime(JUST_AFTER);
+    const annual = await POST(request('plus', 'CA'));
+    expect(annual.status).toBe(303);
+    const sale = new URLSearchParams(bodies[2]);
+    expect(sale.get('line_items[0][price]')).toBe('price_plus_cad');
+    expect(sale.get('metadata[interval]')).toBe('annual');
+
+    const stillMonthly = await POST(request('plus', 'CA', undefined, '&interval=monthly'));
+    expect(stillMonthly.status).toBe(303);
+    expect(new URLSearchParams(bodies[3]).get('line_items[0][price]')).toBe('price_v2_plus_cad');
+
+    vi.stubEnv('STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD', '');
+    const missing = await POST(request('plus', 'CA', undefined, '&interval=monthly'));
+    expect(missing.status).toBe(501);
+    expect(bodies).toHaveLength(4);
+  });
 
   it('redirects CA Plus and US Max at the promo price, with a required phone and no family', async () => {
     const bodies: string[] = [];

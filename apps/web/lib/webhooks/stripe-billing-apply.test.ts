@@ -168,6 +168,58 @@ describe('applyStripeBillingEvent', () => {
     expect(rec.audits).toEqual([]);
   });
 
+  it('grants plus for a Family monthly price while pricing v2 is off', async () => {
+    const { db, rec } = fakeDb({ existingTier: 'free' });
+    const priceId = 'price_v2_family_monthly_cad';
+    const result = await applyStripeBillingEvent(
+      subscription('evt_mo_plus', 'customer.subscription.created', priceId),
+      db,
+      { ...MAP, [priceId]: 'family' },
+      {},
+      { env: { ...pinnedApplyEnv(), STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD: priceId } },
+    );
+    expect(result).toEqual({ status: 'applied', tier: 'plus' });
+    expect(rec.planWrites).toEqual([{ tier: 'plus' }]);
+  });
+
+  it('grants family for a Max monthly price while pricing v2 is off', async () => {
+    const { db, rec } = fakeDb({ existingTier: 'free' });
+    const priceId = 'price_v2_family_plus_monthly_cad';
+    const result = await applyStripeBillingEvent(
+      subscription('evt_mo_max', 'customer.subscription.created', priceId),
+      db,
+      { ...MAP, [priceId]: 'family' },
+      {},
+      { env: { ...pinnedApplyEnv(), STRIPE_PRICE_V2_FAMILY_PLUS_MONTHLY_CAD: priceId } },
+    );
+    expect(result).toEqual({ status: 'applied', tier: 'family' });
+    expect(rec.planWrites).toEqual([{ tier: 'family' }]);
+  });
+
+  it('keeps the v2 family grant for a Plus monthly price when pricing v2 is on', async () => {
+    const { db, rec } = fakeDb({ existingTier: 'free' });
+    const priceId = 'price_v2_family_monthly_cad';
+    const result = await applyStripeBillingEvent(
+      subscription('evt_mo_v2', 'customer.subscription.created', priceId),
+      db,
+      { [priceId]: 'family' },
+      {},
+      {
+        planV2: true,
+        env: {
+          ...pinnedApplyEnv(),
+          PRICING_V2_ENABLED: 'true',
+          STRIPE_PRICE_V2_FAMILY_MONTHLY_CAD: priceId,
+          STRIPE_PRICE_V2_FAMILY_MONTHLY_USD: 'price_v2_mo_usd',
+          STRIPE_PRICE_V2_FAMILY_ANNUAL_CAD: 'price_v2_year_cad',
+          STRIPE_PRICE_V2_FAMILY_ANNUAL_USD: 'price_v2_year_usd',
+        },
+      },
+    );
+    expect(result).toEqual({ status: 'applied', tier: 'family' });
+    expect(rec.planWrites).toEqual([{ tier: 'family' }]);
+  });
+
   it('activates on subscription.created (primary activation) via the price→tier map', async () => {
     const { db, rec } = fakeDb({ existingTier: 'free' });
 

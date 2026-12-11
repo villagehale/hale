@@ -115,12 +115,8 @@ export function RedesignHome({
 <main id="main" className="hero">
   <div className="grid">
     <section className="copy">
-      <span className="chip">
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" aria-hidden="true"><path d="M6.5 2.5c2.5 0 4.5 1.6 4.5 3.6S9 9.7 6.5 9.7c-.45 0-.9-.05-1.3-.15L2.8 10.6l.65-1.75C2.55 8.2 2 7.2 2 6.1 2 4.1 4 2.5 6.5 2.5Z" /><path d="M12.2 6.2c1.1.6 1.8 1.6 1.8 2.7 0 .9-.45 1.7-1.2 2.3l.5 1.5-1.9-.85c-.4.1-.8.15-1.2.15-1.3 0-2.45-.45-3.25-1.2" /></svg>
-        {t("Signs your kids up for classes")}
-      </span>
       <h1 className={locale === "fr" ? "h1-fr" : undefined}>
-        <span className="h1-lead">{t(H1_LEAD)}</span>
+        <span className={`h1-lead ${heroBrush.className}`}>{t(H1_LEAD)}</span>
         <span className={`h1-name ${heroBrush.className}`}>{t(H1_BRUSH)}</span>
       </h1>
       <p className="sub">{t(heroSub)}</p>
@@ -238,13 +234,8 @@ export function RedesignHome({
                 <img className="im-pic" src={logoSrc} alt="" />
                 <div className="im-b in tail">{t("Winter swim opens Tue. Sat 10am fits Leo’s level. Want me to sign him up?")}</div>
               </div>
-              <div className="im-run out">
-                <div className="im-b out tail">{t("yes")}</div>
-              </div>
-              <div className="im-run group">
-                <img className="im-pic" src={logoSrc} alt="" />
-                <div className="im-b in tail">{t("Done, he’s in. Tap to pay $84 →")}</div>
-              </div>
+              <div className="im-run out" data-motion-step="0.6"><div className="im-b out tail">{t("yes")}</div></div>
+              <div className="im-run group" data-motion-step="1.6"><img className="im-pic" src={logoSrc} alt="" /><TypingBubble /><div className="im-b in tail">{t("Done, he’s in. Tap to pay $84 →")}</div></div>
             </div>
             <ImCompose />
             <div className="home"><i /></div>
@@ -299,7 +290,7 @@ export function RedesignHome({
    <div className="hs-beat hs-glass">
     <p className="hs-when">{t("Any week")}</p>
     <h3 className="hs-h3">{t("Finds what fits near you now")}</h3>
-    <p className="hs-p">{t("Swim, camps, drop-ins, the library down the street. Picked for their ages, from the places that run them. Near you.")}</p>
+    <p className="hs-p">{t("Swim, camps, drop-ins, the library down the street. Picked for their ages, from the places that run them.")}</p>
     <div className="hs-art"><div className="im-screen" data-motion-scene="chat">
      <HaleHead />
      <div className="im-thread">
@@ -311,7 +302,7 @@ export function RedesignHome({
    <div className="hs-beat hs-glass">
     <p className="hs-when">{t("When you say yes")}</p>
     <h3 className="hs-h3">{t("Signs them up with your ok")}</h3>
-    <p className="hs-p">{t("Hale signs them up when you say yes. Paying is a parent’s tap. Near you.")}</p>
+    <p className="hs-p">{t("Hale signs them up when you say yes. Paying is a parent’s tap.")}</p>
     <div className="hs-art"><div className="im-screen" data-motion-scene="chat">
      <HaleHead />
      <div className="im-thread">
@@ -323,13 +314,13 @@ export function RedesignHome({
    <div className="hs-beat hs-glass">
     <p className="hs-when">{t("From your email")}</p>
     <h3 className="hs-h3">{t("Reads your Gmail and calendar")}</h3>
-    <p className="hs-p">{t("It reads school and rec mail and keeps dates that moved. Near you.")}</p>
+    <p className="hs-p">{t("It reads school and rec mail and keeps dates that moved.")}</p>
     <div className="hs-art"><div data-motion-scene="chat">
      <div className="im-screen">
       <HaleHead />
       <div className="im-thread">
        <OneStamp today={t("Today")} time={t("9:41 AM")} />
-       <div className="im-run" data-motion-step="0.6"><TypingBubble /><div className="im-b in tail">{t("From Maya's school email: the winter concert moved to Thursday at 6. I’ll remind you that day. Tonight.")}</div></div>
+       <div className="im-run" data-motion-step="0.6"><TypingBubble /><div className="im-b in tail">{t("From Maya's school email: the winter concert moved to Thursday at 6. I’ll remind you that day.")}</div></div>
       </div>
      </div>
      <div className="im-event" data-motion-step="1.4"><div className="hs-rem-date"><span className="hs-rem-cal"><i>{t("Thu")}</i><b>6</b></span><div><div className="hs-rem-t">{t("The winter concert")}</div><div className="hs-wm">{t("Thursday · 6:00 p.m.")}</div></div></div></div>
@@ -338,7 +329,7 @@ export function RedesignHome({
    <div className="hs-beat hs-glass">
     <p className="hs-when">{t("For every one of them")}</p>
     <h3 className="hs-h3">{t("Knows the whole family")}</h3>
-    <p className="hs-p">{t("Each kid’s age, what they like, and what’s already planned. One text can fix any of it. Near you.")}</p>
+    <p className="hs-p">{t("Each kid’s age, what they like, and what’s already planned. One text can fix any of it.")}</p>
     <div className="hs-art"><div data-motion-scene="chat">
      <div className="im-screen">
       <HaleHead />
