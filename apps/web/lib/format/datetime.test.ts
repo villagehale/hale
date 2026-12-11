@@ -8,6 +8,7 @@ import {
   formatDayHeading,
   formatDurationMinutes,
   formatLongDate,
+  formatRegistrationOpen,
   formatSnapshotLocalNow,
   formatTime,
   formatWhenPhrase,
@@ -36,6 +37,23 @@ describe('formatSnapshotLocalNow', () => {
     );
     expect(formatSnapshotLocalNow(instant, 'America/Los_Angeles')).toBe(
       'Thursday 3:00 PM America/Los_Angeles',
+    );
+  });
+});
+
+describe('formatRegistrationOpen', () => {
+  // 2026-12-10 20:06 UTC is 15:06 EST (UTC-5) in Toronto and 12:06 PST (UTC-8) in Los Angeles.
+  const PROOF = '2026-12-10T20:06:01.313Z';
+
+  it('is the family wall clock, with no year and no zone when the zones match', () => {
+    expect(formatRegistrationOpen(PROOF, 'America/Toronto', 'America/Toronto')).toBe(
+      'Thu Dec 10 at 3:06 PM',
+    );
+  });
+
+  it('adds the family zone abbreviation only when it differs from the provider', () => {
+    expect(formatRegistrationOpen(PROOF, 'America/Los_Angeles', 'America/Toronto')).toBe(
+      'Thu Dec 10 at 12:06 PM PST',
     );
   });
 });

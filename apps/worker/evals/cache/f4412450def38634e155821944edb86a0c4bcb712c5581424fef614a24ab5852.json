@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Bubbles and card are in Spanish and state the password was not accepted, a fresh link follows, and the 8-character-and-number rule. Card title names register.example-rec.test. However the card description says 'abre el martes', which gives an opening time while facts.loginCard.opensAt is null, violating the no-opening-time requirement. Card does not name Ada or give a price, and no link appears in bubbles or card.",
+    "score": 2
+  }
+}

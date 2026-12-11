@@ -28,6 +28,7 @@ import {
   recordSignupOffer,
 } from '../store';
 import { echoOutcomeWriter } from '../test-models';
+import { runPlanAsk } from './conversation';
 import { REGISTRATION_PLAN_RUN_ENABLED_ENV } from './flag';
 import {
   type MismatchReader,
@@ -44,7 +45,7 @@ import {
   providerEmailHash,
 } from './provider-email';
 import { type PlanReader, type PlanReading, toPlanReading } from './reader';
-import { approveSignupPlan, parkSignupPlan, writePlanAudit } from './store';
+import { approveSignupPlan, loadConversablePlans, parkSignupPlan, writePlanAudit } from './store';
 import type { PlanReplyFacts, PlanReplyWriter } from './writer';
 
 // Invented hosts and details only. The read and the reply are model calls with their own
@@ -92,7 +93,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-async function family(options: { opensAt?: Date | null } = {}) {
+async function family(options: { opensAt?: Date | null; url?: string } = {}) {
   const seeded = await seedFamily(db.database);
   const childId = await seedChild(db.database, seeded.familyId, 'Ada', 40, undefined, NOW);
   const offer = await recordSignupOffer(db.database, {
@@ -101,7 +102,7 @@ async function family(options: { opensAt?: Date | null } = {}) {
     parentUserId: seeded.parentUserId,
     activityKey: 'swim-preschool',
     activityLabel: 'Preschool Swim',
-    registrationUrl: URL,
+    registrationUrl: options.url ?? URL,
     sessions: SESSIONS,
     approvedPriceCents: null,
     planOpensAt: options.opensAt === undefined ? OPENS : options.opensAt,
@@ -3134,6 +3135,34 @@ describe('when the site options do not match', () => {
       expect(send).not.toHaveBeenCalled();
       expect(result.reply ?? '').not.toContain('@');
       expect((await offer(f.offerId)).planAvailability).toMatchObject({ kind: 'options_mismatch' });
+    });
+  });
+});
+
+describe('a plan reply states the Toronto open', () => {
+  it('tells a UTC-stored parent Thu Dec 10 at 3:06 PM', async () => {
+    const proof = new Date('2026-12-10T20:06:00.000Z');
+    const url = 'https://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/207168';
+    const f = await family({ opensAt: proof, url });
+    await db.database
+      .update(schema.users)
+      .set({ timezone: 'UTC' })
+      .where(eq(schema.users.id, f.parentUserId));
+    const plans = await loadConversablePlans(db.database, { familyId: f.familyId, now: NOW });
+    const plan = plans.find((row) => row.offerId === f.offerId);
+    if (!plan) throw new Error('the Toronto plan was not loaded');
+    const { planReader, planWriter, written } = fakes({
+      verdict: 'unclear',
+      question: 'Which day?',
+      named: null,
+    });
+    await runPlanAsk(db.database, await turn(f, 'hmm'), { planReader, planWriter }, plan, {
+      newest: true,
+      laneNewest: true,
+    });
+    expect(written[0]?.opensAt).toEqual({
+      local: 'Thu Dec 10 at 3:06 PM',
+      timeZone: 'America/Toronto',
     });
   });
 });

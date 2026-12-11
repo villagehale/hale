@@ -1,0 +1,31 @@
+{
+  "response": {
+    "id": "gen_01M9HXWWXNDSCDFHAR4A0BXD17",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"text\":\"Gymnastics Tots for Ada opens Tue Dec 1 at 7:00 AM, and the one session I see is Saturday 10:15. Want me to join at the open and go for that one? Also, if you queue on your own phone or computer too, you'd hold two places in line.\"}"
+      }
+    ],
+    "usage": {
+      "input_tokens": 232,
+      "output_tokens": 97,
+      "cache_creation_input_tokens": 3065,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 3065,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "speed": "standard",
+      "service_tier": "standard",
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      }
+    }
+  }
+}

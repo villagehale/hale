@@ -9,7 +9,7 @@
 // Invented provider, family and values only (the repo is public).
 
 const HOST = 'register.example-rec.test';
-const OPENS = { local: 'Tuesday, December 1, 2026 at 7:00 a.m.', timeZone: 'America/Toronto' };
+const OPENS = { local: 'Tue Dec 1 at 7:00 AM', timeZone: 'America/Toronto' };
 const SESSION = 'Preschool Swim Sat 9:00';
 
 const BASE = {

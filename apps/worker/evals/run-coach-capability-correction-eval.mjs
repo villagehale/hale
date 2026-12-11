@@ -39,6 +39,7 @@ import {
   evalSubjectRequest,
   installEvalSpendCap,
   isDryRun,
+  evalGatewayOptions,
   lazyAnthropic,
   makeCost,
   makeJudge,
@@ -320,7 +321,9 @@ async function main() {
   const broken = process.argv.includes('--broken');
   const cachedOnly = process.argv.includes('--cached-only');
   installEvalSpendCap();
-  const getClient = lazyAnthropic('coach-capability-correction');
+  const getClient = lazyAnthropic('coach-capability-correction', () =>
+    process.env.EVAL_LLM_PROVIDER === 'gateway' ? evalGatewayOptions() : {},
+  );
   const cost = makeCost();
   const agent = await importTs(AGENT_SRC);
   const capabilityTools = await importTs(join(WEB_LIB, 'channel', 'capabilities', 'tools.ts'));

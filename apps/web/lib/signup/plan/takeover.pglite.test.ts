@@ -50,6 +50,7 @@ import {
   freeLapsedParkedPlans,
   requestStopForRunningPlans,
 } from './store';
+import { offerTakeover } from './takeover';
 
 // VIL-718 · the takeover link on the plan lane, over the real DDL. The Browser Use engine is
 // its own tested unit (plan-engine.takeover.test.ts); here a stand-in runner returns the stops
@@ -2886,5 +2887,76 @@ describe('VIL-718 · each takeover text the model could not write is paged', () 
         `Hale: ops page. site takeover_unwritten. purpose captcha. moment ask. ref ${family.offerId}.`,
       );
     }
+  });
+});
+
+describe('a takeover text states the Toronto open', () => {
+  it('tells a UTC-stored parent Thu Dec 10 at 3:06 PM', async () => {
+    const proof = new Date('2026-12-10T20:06:00.000Z');
+    const url = 'https://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/207168';
+    const host = 'anc.ca.apm.activecommunities.com';
+    const family = await plannedFamily();
+    await db.database
+      .update(schema.users)
+      .set({ timezone: 'UTC' })
+      .where(eq(schema.users.id, family.parentUserId));
+    await db.database
+      .update(schema.authorizedSignupOffers)
+      .set({
+        registrationUrl: url,
+        providerHost: host,
+        planOpensAt: proof,
+        status: 'submitting',
+      })
+      .where(eq(schema.authorizedSignupOffers.id, family.offerId));
+    const row = await offerRow(family.offerId);
+    if (
+      !row?.planChoiceIds ||
+      row.planMaxPriceCents === null ||
+      !row.planOpensAt ||
+      !row.authorizingMessageId
+    ) {
+      throw new Error('plan row incomplete');
+    }
+    const door = takeoverDoor();
+    const offered = await offerTakeover(
+      db.database,
+      {
+        plan: {
+          offerId: row.id,
+          familyId: row.familyId,
+          childId: row.childId,
+          parentUserId: row.parentUserId,
+          activityKey: row.activityKey,
+          registrationUrl: row.registrationUrl,
+          sessions: row.sessions,
+          choiceIds: row.planChoiceIds,
+          maxPriceCents: row.planMaxPriceCents,
+          opensAt: row.planOpensAt,
+          waiverAccepted: row.planWaiverAccepted === true,
+          messageId: row.authorizingMessageId,
+          resume: null,
+          takenBack: false,
+          alreadyOpen: row.planAlreadyOpen === true,
+          availability: row.planAvailability,
+        },
+        stop: {
+          ...stopAt('needs_human', 'captcha'),
+          liveViewUrl: LIVE,
+          sessionId: 'bu-session-1',
+          runId: 'run-clock',
+        },
+        purpose: 'captcha',
+        round: 0,
+        mode: 'auto',
+        host,
+      },
+      door.deps,
+    );
+    expect(offered.status).toBe('parked');
+    expect(door.facts[0]?.opensAt).toEqual({
+      local: 'Thu Dec 10 at 3:06 PM',
+      timeZone: 'America/Toronto',
+    });
   });
 });

@@ -91,6 +91,7 @@ import {
   registrationTakeBackUnverifiedEnabled,
 } from './flag';
 import { PLAN_RECEIPT_TEMPLATE, signupPlanPrepDepsFromEnv } from './notice';
+import { noticeOpensAt } from './open-clock';
 import {
   claimUnnoticedPlan,
   clearPlanPendingNotice,
@@ -130,7 +131,6 @@ import {
   tellTakeoverUnfinished,
 } from './takeover';
 import { planModeFor } from './towns';
-import { planOpensAtLocal } from './writer';
 
 /**
  * How long before the open a sweep may claim a plan while
@@ -2117,8 +2117,12 @@ async function askParentForSavedLogin(
   if (!savedLoginAskEnabled(plan.familyId)) return null;
   if (await planOpsStopped(database, plan)) return null;
   if (!(await hasPlanNotice(database, plan.offerId, 'login_ask'))) {
-    const timeZone = await parentTimeZone(database, plan.parentUserId);
-    const opensAt = planOpensAtLocal(plan.opensAt, timeZone);
+    const opensAt = noticeOpensAt(
+      plan.opensAt,
+      await parentTimeZone(database, plan.parentUserId),
+      plan.registrationUrl,
+      providerHost,
+    );
     const cardOpen = plan.opensAt.getTime() > loginLinkExpiresAt(now).getTime() ? opensAt : null;
     const sessionLabel = firstChoiceLabel(plan.sessions, plan.choiceIds);
     const sent = await deliverRecordedPrepNotice(
@@ -2207,13 +2211,13 @@ async function parkAndTell(
   }
   // The card names the open only while it is still ahead for the card's whole life; the
   // run has usually reached the open by now, so the card is for finishing the session.
+  const storedZone = await parentTimeZone(database, plan.parentUserId);
+  const hostName = host ?? new URL(plan.registrationUrl).hostname;
+  const opensLocal = noticeOpensAt(plan.opensAt, storedZone, plan.registrationUrl, hostName);
   const loginCard = passwordRejected
     ? {
         sessionLabel: firstChoiceLabel(plan.sessions, plan.choiceIds),
-        opensAt:
-          plan.opensAt.getTime() > loginLinkExpiresAt(now).getTime()
-            ? planOpensAtLocal(plan.opensAt, await parentTimeZone(database, plan.parentUserId))
-            : null,
+        opensAt: plan.opensAt.getTime() > loginLinkExpiresAt(now).getTime() ? opensLocal : null,
       }
     : null;
   const parked = await parkUnlessOpsStopped(database, {
@@ -2244,8 +2248,8 @@ async function parkAndTell(
       familyId: plan.familyId,
       childId: plan.childId,
     }),
-    opensAt: planOpensAtLocal(plan.opensAt, await parentTimeZone(database, plan.parentUserId)),
-    host: host ?? new URL(plan.registrationUrl).hostname,
+    opensAt: opensLocal,
+    host: hostName,
     language: await readParentLanguage(database, {
       familyId: plan.familyId,
       parentUserId: plan.parentUserId,

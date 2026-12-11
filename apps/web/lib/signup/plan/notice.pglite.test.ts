@@ -273,6 +273,26 @@ describe('the parent notice after a plan run', () => {
     expect(await lastAsked(f)).toBe(f.offerId);
   });
 
+  it('tells a UTC-stored parent the Toronto open, not UTC', async () => {
+    const proof = new Date('2026-12-10T20:06:00.000Z');
+    const url = 'https://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/207168';
+    const f = await plannedFamily({ url });
+    await db.database
+      .update(schema.users)
+      .set({ timezone: 'UTC' })
+      .where(eq(schema.users.id, f.parentUserId));
+    await db.database
+      .update(schema.authorizedSignupOffers)
+      .set({ planOpensAt: proof })
+      .where(eq(schema.authorizedSignupOffers.id, f.offerId));
+    const { notify, facts } = rig();
+    expect(await notify(notice(f))).toBe('sent');
+    expect(facts[0]?.opensAt).toEqual({
+      local: 'Thu Dec 10 at 3:06 PM',
+      timeZone: 'America/Toronto',
+    });
+  });
+
   it('hands an ActiveNet parent a filled registration on the generic auto path, with the live browser after the text', async () => {
     vi.stubEnv(REGISTRATION_ASSISTED_RUN_ENABLED_ENV, 'true');
     const f = await plannedFamily({

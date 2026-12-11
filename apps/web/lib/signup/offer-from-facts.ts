@@ -13,12 +13,12 @@ import {
 } from './offer-writer';
 import { parentTimeZone, replySessions } from './plan/conversation';
 import { registrationPlanRunEnabled } from './plan/flag';
+import { noticeOpensAt } from './plan/open-clock';
 import { planModeFor } from './plan/towns';
 import {
   type PlanReplyTerms,
   type PlanReplyWriter,
   createPlanReplyWriter,
-  planOpensAtLocal,
   planReplyBody,
   withActivityLabel,
 } from './plan/writer';
@@ -343,9 +343,11 @@ async function writePlanOffer(
         moment: 'offer',
         mode: known.mode,
         childFirstName: known.childName,
-        opensAt: planOpensAtLocal(
+        opensAt: noticeOpensAt(
           known.opensAt,
           await parentTimeZone(database, input.parentUserId),
+          known.registrationUrl,
+          new URL(known.registrationUrl).hostname,
         ),
         sessions: replySessions(input.facts.sessions),
         maxPriceCents: input.facts.approvedPriceCents,

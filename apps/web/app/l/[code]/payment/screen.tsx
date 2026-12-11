@@ -183,18 +183,28 @@ function Brand() {
   return <HaleLockup />;
 }
 
-function Tracker({ paid, compact = false }: { paid: boolean; compact?: boolean }) {
+function Tracker({
+  paid,
+  current = 2,
+  compact = false,
+}: {
+  paid: boolean;
+  /** The yellow step while unpaid. Pay is 2, so an omitted step leaves the payment page as it is. */
+  current?: number;
+  compact?: boolean;
+}) {
   const stepWidth = compact ? 64 : 70;
+  const fraction = paid ? '1' : current === 2 ? '0.667' : (current / 3).toFixed(3);
   return (
     <div className={compact ? `${styles.tracker} ${styles.trackerCompact}` : styles.tracker}>
       <div className={styles.track} />
       <div
         className={styles.trackOn}
-        style={{ width: `calc((100% - ${stepWidth}px) * ${paid ? '1' : '0.667'})` }}
+        style={{ width: `calc((100% - ${stepWidth}px) * ${fraction})` }}
       />
       {PAYMENT_COPY.steps.map((label, index) => {
-        const done = paid || index < 2;
-        const now = !paid && index === 2;
+        const done = paid || index < current;
+        const now = !paid && index === current;
         const todo = !done && !now;
         return (
           <div className={styles.step} key={label}>
@@ -211,12 +221,20 @@ function Tracker({ paid, compact = false }: { paid: boolean; compact?: boolean }
   );
 }
 
-function Shell({ paid, children }: { paid: boolean; children: ReactNode }) {
+function Shell({
+  paid,
+  current,
+  children,
+}: {
+  paid: boolean;
+  current?: number;
+  children: ReactNode;
+}) {
   return (
     <main className={`${POSTHOG_MASK_INPUT_SELECTOR} ${styles.stage}`} data-hale-pii="">
       <div className={styles.pad}>
         <Brand />
-        <Tracker paid={paid} />
+        <Tracker paid={paid} current={current} />
       </div>
       {children}
     </main>
@@ -445,6 +463,7 @@ function StoppedTicket({
   provider,
   headline,
   tight,
+  room = false,
   sub,
   mark,
   cells,
@@ -453,13 +472,20 @@ function StoppedTicket({
   provider: string | null;
   headline: ReactNode;
   tight?: boolean;
-  sub: string | null;
+  /** Extra yellow under a long headline, so it sits clear of the waves and the hourglass. */
+  room?: boolean;
+  sub: ReactNode;
   mark: ReactNode | null;
   cells: Array<{ label: string; value: string; note?: string | null; ruled?: boolean }>;
 }) {
+  const title = room
+    ? `${styles.headline} ${styles.headlineRoom}`
+    : tight
+      ? `${styles.headline} ${styles.headlineTight}`
+      : styles.headline;
   return (
     <div className={styles.ticket}>
-      <div className={styles.ticketTop}>
+      <div className={room ? `${styles.ticketTop} ${styles.ticketTopRoom}` : styles.ticketTop}>
         <Waves />
         {kicker || provider ? (
           <div className={styles.kickerRow}>
@@ -469,9 +495,7 @@ function StoppedTicket({
         ) : null}
         <div className={styles.headlineRow}>
           <div>
-            <h1 className={tight ? `${styles.headline} ${styles.headlineTight}` : styles.headline}>
-              {headline}
-            </h1>
+            <h1 className={title}>{headline}</h1>
             {sub ? <p className={styles.sub}>{sub}</p> : null}
           </div>
           {mark ? <div className={styles.badge}>{mark}</div> : null}
@@ -688,12 +712,15 @@ export function PaymentMessage({
   smsHref,
   button = PAYMENT_COPY.textHale,
   mark,
+  room = false,
 }: {
   heading: ReactNode;
-  line: string | null;
+  line: ReactNode;
   smsHref: string | null;
   button?: string | null;
   mark?: ReactNode | null;
+  /** A long headline needs the waves to sit below the type. Payment tickets stay as they are. */
+  room?: boolean;
 }) {
   return (
     <Shell paid={false}>
@@ -701,16 +728,23 @@ export function PaymentMessage({
         kicker=""
         provider={null}
         headline={heading}
+        room={room}
         sub={line}
         mark={mark === undefined ? <Hourglass /> : mark}
         cells={[]}
       />
-      {smsHref && button ? (
-        <div className={`${styles.pad} ${styles.actions}`}>
-          <NavyButton href={smsHref}>{button}</NavyButton>
-        </div>
-      ) : null}
+      <SmsButton href={smsHref} label={button} />
     </Shell>
+  );
+}
+
+/** The sms: control shared by "Text Hale" and "Back to Hale". No second link is built here. */
+function SmsButton({ href, label }: { href: string | null; label: string | null }) {
+  if (!href || !label) return null;
+  return (
+    <div className={`${styles.pad} ${styles.actions}`}>
+      <NavyButton href={href}>{label}</NavyButton>
+    </div>
   );
 }
 
@@ -823,6 +857,61 @@ function PayingChrome({
         </div>
       ) : null}
     </main>
+  );
+}
+
+/**
+ * Login and saved pages share this header with the payment and expired screens:
+ * the honu lockup and the Found, Filled, Pay, Calendar stepper.
+ */
+export function LoginLinkFrame({
+  heading,
+  line,
+  children,
+}: {
+  heading: ReactNode;
+  line: ReactNode | null;
+  children: ReactNode;
+}) {
+  return (
+    <Shell paid={false} current={1}>
+      <StoppedTicket
+        kicker=""
+        provider={null}
+        headline={heading}
+        room
+        sub={line}
+        mark={null}
+        cells={[]}
+      />
+      <div className={`${styles.pad} ${styles.loginBody}`}>{children}</div>
+    </Shell>
+  );
+}
+
+/** Saved confirmation on the same light page as the login and the expired link. */
+export function SavedLinkFrame({
+  heading,
+  line,
+  smsHref,
+  actionLabel,
+}: {
+  heading: ReactNode;
+  line: ReactNode;
+  smsHref: string | null;
+  actionLabel: string;
+}) {
+  return (
+    <Shell paid={false} current={1}>
+      <div className={`${styles.pad} ${styles.saved}`}>
+        <span className={styles.savedCheck} aria-hidden="true">
+          ✓
+        </span>
+        <h1 className={`${styles.headline} ${styles.headlineRoom}`}>{heading}</h1>
+        <p className={styles.savedLine}>{line}</p>
+      </div>
+      <SmsButton href={smsHref} label={actionLabel} />
+    </Shell>
   );
 }
 
@@ -971,7 +1060,7 @@ export function PaymentHandoff({
   const face = view ? sanitizePaymentView(view) : null;
 
   if (gone) {
-    return <PaymentMessage heading={SPENT_LINK_LINE} line={null} smsHref={smsHref} />;
+    return <PaymentMessage heading={SPENT_LINK_LINE} line={null} smsHref={smsHref} room />;
   }
   if (left) {
     return (

@@ -26,6 +26,7 @@ import {
   REPO_ROOT,
   cachedToolCall,
   dryReportLine,
+  evalGatewayOptions,
   installEvalSpendCap,
   isDryRun,
   lazyAnthropic,
@@ -84,7 +85,9 @@ async function main() {
   const judgeModel = await readJudgeModel();
 
   installEvalSpendCap();
-  const getClient = lazyAnthropic('signup-provider-notice');
+  const getClient = lazyAnthropic('signup-provider-notice', () =>
+    process.env.EVAL_LLM_PROVIDER === 'gateway' ? evalGatewayOptions() : {},
+  );
   const cost = makeCost();
   const judge = makeJudge(
     judgeModel,

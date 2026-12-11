@@ -1,0 +1,21 @@
+{
+  "value": {
+    "bubbles": [
+      "No aceptaron esa contraseña.",
+      "Dicen que debe incluir un número.",
+      "Su regla es: 8 caracteres y un número.",
+      "Aquí va un enlace nuevo."
+    ],
+    "card": {
+      "title": "Inicio de sesión en register.example-rec.test",
+      "description": "Para la sesión Preschool Swim Sat 9:00."
+    }
+  },
+  "latencyMs": 2033,
+  "usage": {
+    "input_tokens": 190,
+    "output_tokens": 122,
+    "cache_read_input_tokens": 1297,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -48,6 +48,7 @@ afterEach(() => {
 
 async function card(
   purpose: LoginLinkPurpose = PURPOSE,
+  site: { host: string; url: string } = { host: HOST, url: `https://${HOST}/Clients/x` },
 ): Promise<{ code: string; mintAgain: () => Promise<string> }> {
   const database = harness.db.database;
   const seeded = await seedFamily(database);
@@ -57,7 +58,7 @@ async function card(
     childId,
     parentUserId: seeded.parentUserId,
     activityKey: 'swim-preschool',
-    registrationUrl: `https://${HOST}/Clients/x`,
+    registrationUrl: site.url,
     sessions: [
       {
         id: 'sat-0900',
@@ -77,7 +78,7 @@ async function card(
       familyId: seeded.familyId,
       parentUserId: seeded.parentUserId,
       offerId: offer.id,
-      providerHost: HOST,
+      providerHost: site.host,
       purpose,
       now: new Date(),
     });
@@ -109,7 +110,8 @@ describe('/l/<code> — the login card and its page', () => {
     // The page itself is web chrome, not the thread.
     expect(html).toContain(TITLE);
     expect(html).toContain(PURPOSE_LINE);
-    expect(html).toMatch(/<a [^>]*href="sms:\+14165550100"[^>]*>Not now<\/a>/);
+    expect(html).toContain('>Save<');
+    expect(html).not.toContain('Not now');
     expect(html).toContain(`Used only to sign in to ${HOST} for you.`);
     expect(html).toContain('Deleted after 45 days unless a registration there is still open.');
     expect(html).not.toMatch(/\bcity\b/i);
@@ -160,5 +162,19 @@ describe('/l/<code> — the login card and its page', () => {
     const live = await open(fresh);
     expect(live.html).toContain(TITLE);
     expect(live.meta.title).toEqual({ absolute: CARD.title });
+  });
+
+  it('names the ActiveNet organization and leaves the host in the small print', async () => {
+    const host = 'anc.ca.apm.activecommunities.com';
+    const { code } = await card(PURPOSE, {
+      host,
+      url: `https://${host}/toronto/activity/search/detail/207168`,
+    });
+    const { html } = await open(code);
+    expect(html).toContain('Hale needs your City\u00a0of\u00a0Toronto login');
+    expect(html).not.toContain(`Hale needs your login for ${host}`);
+    expect(html).toContain(`Used only to sign in to ${host} for you.`);
+    expect(html).toContain('Uses a code app?');
+    expect(html).not.toContain('2-step code key');
   });
 });

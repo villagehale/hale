@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Bubbles and card are in French with tu, the card title names the host, the description gives the session and the open time from facts.loginCard, and the card does not name Ada or give a price. Minor issue: the opening time 'Tue Dec 1 at 7:00 AM' is left in English inside French text, which is a language-consistency blemish but not a fact error.",
+    "score": 4
+  }
+}

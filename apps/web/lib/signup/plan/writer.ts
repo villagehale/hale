@@ -422,20 +422,6 @@ export async function planReplySystem(
   return system;
 }
 
-/** Wall time in the parent's zone, for the writer to restate. */
-export function planOpensAtLocal(opensAt: Date, timeZone: string): PlanReplyFacts['opensAt'] {
-  const local = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(opensAt);
-  return { local, timeZone };
-}
-
 /** The text as sent: the model's words, then the one link code chose, on its own line. */
 export function planReplyBody(text: string, link: string | null): string {
   return link ? `${text}\n${link}` : text;

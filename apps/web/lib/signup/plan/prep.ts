@@ -11,8 +11,8 @@ import { askIsOnTerms, someOfferHasTerms } from '../terms/store';
 import type { SignupSession } from '../types';
 import { type PlanNoticePart, asBubbles, withLinkBubbles } from './bubbles';
 import { parentTimeZone } from './conversation';
+import { noticeOpensAt } from './open-clock';
 import { onPlanRunList, writePlanAudit } from './store';
-import { planOpensAtLocal } from './writer';
 
 /** Reminder fires 30 minutes before the open (6:30 for a 7:00 open). */
 export const PRE_OPEN_LEAD_MS = 30 * 60_000;
@@ -282,9 +282,11 @@ export async function runDueSignupPlanPrep(
       .where(eq(schema.children.id, offer.childId))
       .limit(1);
     const sessionLabel = firstChoiceLabel(offer.sessions, offer.planChoiceIds);
-    const opensAt = planOpensAtLocal(
+    const opensAt = noticeOpensAt(
       offer.planOpensAt,
       await parentTimeZone(database, offer.parentUserId),
+      offer.registrationUrl,
+      host,
     );
     const carriesCard =
       kind === 'login_ask' ||

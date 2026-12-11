@@ -7,7 +7,6 @@ import {
   SIGNUP_PLAN_HARDENING_SKILL,
   SIGNUP_PLAN_REPLY_SKILL,
   createPlanReplyWriter,
-  planOpensAtLocal,
   planReplyBody,
   planReplyText,
   planReplyUserMessage,
@@ -173,12 +172,6 @@ describe('the plan reply gate', () => {
       planReplyUserMessage({ ...FACTS, activityLabel: 'Little Kickers' }, null),
     );
     expect(withName.facts.activityLabel).toBe('Little Kickers');
-  });
-
-  it("restates the open in the parent's own zone", () => {
-    const at = new Date('2026-12-01T12:00:00.000Z');
-    expect(planOpensAtLocal(at, 'America/Chicago').local).toContain('6:00');
-    expect(planOpensAtLocal(at, 'America/New_York').local).toContain('7:00');
   });
 });
 

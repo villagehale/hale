@@ -14,6 +14,7 @@ import { type PlanNoticePart, asBubbles, withLinkBubbles } from './bubbles';
 import { childFirstName, parentTimeZone } from './conversation';
 import { createPlanPrepDeliver } from './notice';
 import { SIGNUP_TAKEOVER_NOTICE_SKILL, createProviderNoticeWriter } from './notice-writer';
+import { noticeOpensAt } from './open-clock';
 import {
   type PlanPrepDeps,
   type PlanPrepFacts,
@@ -21,7 +22,6 @@ import {
   firstChoiceLabel,
 } from './prep';
 import { type ClaimedPlan, planLapse, planTakenBack, writePlanAudit } from './store';
-import { planOpensAtLocal } from './writer';
 
 /**
  * VIL-718 · THE ONE TAKEOVER LINK, on the plan lane.
@@ -79,7 +79,12 @@ async function baseFacts(
       familyId: plan.familyId,
       childId: plan.childId,
     }),
-    opensAt: planOpensAtLocal(plan.opensAt, await parentTimeZone(database, plan.parentUserId)),
+    opensAt: noticeOpensAt(
+      plan.opensAt,
+      await parentTimeZone(database, plan.parentUserId),
+      plan.registrationUrl,
+      host,
+    ),
     host,
     language: await readParentLanguage(database, {
       familyId: plan.familyId,
