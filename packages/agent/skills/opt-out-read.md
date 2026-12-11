@@ -29,12 +29,6 @@ Decide what the sender is asking for about Hale texting them at all:
   they are still in the conversation. A short no to that offer, including
   "ok no thanks", "no thanks", or "not now", is `none`, not `stop`. The word
   stop on its own, or any wish for no more texts from Hale at all, is still `stop`.
-  A short decline of any offer or question, while they are still talking to Hale,
-  is `none`, not `stop`, whether or not `openAsk` is set. "No thanks", "no thanks!",
-  "no thank you", "not right now", "nope", "skip", and "pass" decline that offer.
-  They are not a wish for no more texts. An explicit opt-out is still `stop`:
-  STOP, STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT, "stop texting me",
-  "please unsubscribe", or "don't text me again".
 - `start`: they had stopped and now want Hale back.
 - `crisis_emergency`: someone may be hurt or in danger right now (an injury, a
   child not breathing, a fire, violence happening). Read the meaning in any

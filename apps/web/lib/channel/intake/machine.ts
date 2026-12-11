@@ -665,6 +665,14 @@ async function handleBoundInbound(
   return outcome;
 }
 
+/** A carrier STOP is already an opt-out. The words may also be a decline of an offer. */
+function carrierStop(turn: object): boolean {
+  return (
+    'providerAnsweredKeyword' in turn &&
+    (turn as { providerAnsweredKeyword?: unknown }).providerAnsweredKeyword === 'stop'
+  );
+}
+
 /**
  * Milliseconds only. The text this read just saw stays out of the log.
  *
@@ -684,18 +692,18 @@ async function readOptOut(
   const started = Date.now();
   const store = optOutReadingsAreStored(reader) && input.late === undefined;
   let cached = 0;
+  // A whole-message decline is not a stop, unless the carrier already answered STOP.
+  const guarded = (reading: OptOutReading | null) =>
+    carrierStop(turn) ? reading : declineIsNotAStop(input.text, reading);
   try {
     if (store) {
       const known = await readKnownOptOut(database, input);
       if (known) {
         cached = 1;
-        return declineIsNotAStop(
-          input.text,
-          await readTurnOnce({ read: async () => known }, turn, input),
-        );
+        return guarded(await readTurnOnce({ read: async () => known }, turn, input));
       }
     }
-    const reading = declineIsNotAStop(input.text, await readTurnOnce(reader, turn, input));
+    const reading = guarded(await readTurnOnce(reader, turn, input));
     if (store && reading) await rememberOptOut(database, input, reading);
     return reading;
   } finally {
