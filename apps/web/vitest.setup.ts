@@ -55,6 +55,10 @@ for (const key of Object.keys(process.env)) {
 // Gemini is the default client, and construction throws when the key is absent.
 // This is not a live key. A test that asserts the missing-key error deletes it.
 process.env.GEMINI_API_KEY = 'AQ.test-vitest-placeholder';
+// A connection failure counts toward the breaker. Three of them skip Gemini, and
+// Bedrock is not configured in this suite, so the next call would throw
+// "AWS_REGION is not set" instead of the connection error the test asserts.
+process.env.MODEL_CIRCUIT_FAILURES = '1000000';
 
 // The claim reader enforces by default in production, and it is a real model call
 // (rule #8: no mock). A test that is about it hands a scripted reader or sets the mode;
@@ -87,3 +91,36 @@ vi.mock('~/lib/integrations/held-reply', async (load) => ({
   ...(await load<typeof import('~/lib/integrations/held-reply')>()),
   endHeldConsentsAt: async () => true,
 }));
+
+// The placeholder key lets a client construct. It must not leave the process.
+// A test that injects `fetch` on the client, or replaces global fetch, still
+// owns that call. Model hosts fail here as a connection error, with no live key.
+const realFetch = globalThis.fetch.bind(globalThis);
+
+function requestUrl(input: RequestInfo | URL): string {
+  if (typeof input === 'string') return input;
+  if (input instanceof URL) return input.href;
+  return input.url;
+}
+
+function isBlockedModelHost(raw: string): boolean {
+  let host: string;
+  try {
+    host = new URL(raw).hostname;
+  } catch {
+    return false;
+  }
+  return (
+    host === 'generativelanguage.googleapis.com' ||
+    host === 'api.anthropic.com' ||
+    host === 'ai-gateway.vercel.sh' ||
+    host.startsWith('bedrock-runtime.')
+  );
+}
+
+globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  if (isBlockedModelHost(requestUrl(input))) {
+    throw new TypeError('fetch failed');
+  }
+  return realFetch(input, init);
+}) as typeof fetch;

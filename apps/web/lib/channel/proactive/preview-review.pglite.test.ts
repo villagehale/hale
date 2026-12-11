@@ -87,6 +87,7 @@ beforeEach(() => {
     vi.stubEnv(name, '');
   }
   vi.stubEnv('ANTHROPIC_API_KEY', '');
+  vi.stubEnv('GEMINI_API_KEY', '');
   vi.stubEnv('LINQ_GROUP_COPARENT', 'on');
   vi.stubEnv('LINQ_GROUP_ONBOARDING_V2_ENABLED', 'true');
   vi.stubEnv('PROACTIVE_CADENCE', 'live');

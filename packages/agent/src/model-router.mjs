@@ -57,7 +57,7 @@ import {
   isClaudeModel,
   resolveBedrockFailoverModel,
 } from './claude-provider.mjs';
-import { createGeminiGraderClient, geminiModelId } from './gemini-grader.mjs';
+import { DEFAULT_GEMINI_MODEL, createGeminiGraderClient, geminiModelId } from './gemini-grader.mjs';
 import {
   DEFAULT_GEMINI_RUNTIME_MODEL,
   GEMINI_FLASH_MODEL,
@@ -90,7 +90,7 @@ const DEFAULT_GCP_MODELS = Object.freeze({
   background_classify_extract: GEMINI_FLASH_MODEL,
   vision_photos_flyers: GEMINI_FLASH_MODEL,
   triage_relevance: 'gemini-3.5-flash-lite',
-  eval_grader: GEMINI_FLASH_MODEL,
+  eval_grader: DEFAULT_GEMINI_MODEL,
   browser_signup_agent: GEMINI_FLASH_MODEL,
 });
 

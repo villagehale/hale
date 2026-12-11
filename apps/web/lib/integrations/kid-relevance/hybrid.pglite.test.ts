@@ -2,11 +2,10 @@ import { type AgentClient, HAIKU_MODEL } from '@hale/agent';
 import { schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { JevChoiceArgs, JevChoiceEvaluator } from '~/lib/pipeline/jev';
+import { JEV_MODEL, type JevChoiceArgs, type JevChoiceEvaluator } from '~/lib/pipeline/jev';
 import { type ClearanceDecision, clearForProvider } from '~/lib/pipeline/provider-clearance';
 import { type TestDb, createTestDb, seedFamily, seedIntegration } from '~/lib/testing/pglite';
 import { structuredReply } from '~/lib/testing/structured-reply';
-import { FIRST_PASS_GEMINI_MODEL } from './first-pass-gemini';
 import { sampleFirstPassDecisions } from './hybrid';
 import { judgeKidRelevance } from './judge';
 import {
@@ -309,7 +308,7 @@ describe('first-pass hybrid judge', () => {
     expect(JSON.stringify(logged)).not.toContain('platypus');
     expect(logged[0]?.[0]).toMatchObject({
       label: 'adult',
-      model: FIRST_PASS_GEMINI_MODEL,
+      model: JEV_MODEL,
       escalated: false,
       confidence: 0.75,
     });
@@ -319,7 +318,7 @@ describe('first-pass hybrid judge', () => {
     expect(sample[0]).toMatchObject({
       itemKey: 'key-a',
       label: 'adult',
-      model: FIRST_PASS_GEMINI_MODEL,
+      model: JEV_MODEL,
       confidence: 0.75,
       escalated: false,
     });
@@ -449,7 +448,7 @@ describe('first-pass hybrid judge', () => {
     });
     expect((await stored())[0]).toMatchObject({
       verdict: 'adult',
-      model: FIRST_PASS_GEMINI_MODEL,
+      model: JEV_MODEL,
     });
     process.env.FIRST_PASS_HYBRID_ENABLED = undefined;
     const current = scriptedClient(byText({ 'Registration confirmed': { verdict: 'kid' } }));

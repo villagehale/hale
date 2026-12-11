@@ -55,8 +55,11 @@ describe('shared group path has no keyword list', () => {
   });
 
   it('has no reader when the model is not there — not a word list', () => {
+    vi.stubEnv('GEMINI_API_KEY', '');
     expect(process.env.ANTHROPIC_API_KEY).toBeFalsy();
+    expect(process.env.GEMINI_API_KEY).toBeFalsy();
     expect(sharedGroupReader()).toBeNull();
+    vi.unstubAllEnvs();
   });
 
   it('keeps memory, calendar, email, children, and signups out of the reply context', () => {

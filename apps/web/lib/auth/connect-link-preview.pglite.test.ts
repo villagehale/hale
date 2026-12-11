@@ -180,6 +180,7 @@ describe('VIL-882 · the texted Google link on a Preview fake-door deploy', () =
     vi.stubEnv('GOOGLE_WRITE_SCOPES_ENABLED', 'false');
     vi.stubEnv('GOOGLE_PUSH_SYNC_ENABLED', '');
     vi.stubEnv('ANTHROPIC_API_KEY', '');
+    vi.stubEnv('GEMINI_API_KEY', '');
     // No Google client on the Preview deploy: the fake needs none.
     for (const name of [
       'GOOGLE_OAUTH_CLIENT_ID',

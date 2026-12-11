@@ -2434,6 +2434,7 @@ describe('find reasoning stays off the reply (VIL-524)', () => {
 
   it('production wires the model judge, not the pass-through', async () => {
     vi.stubEnv('ANTHROPIC_API_KEY', '');
+    vi.stubEnv('GEMINI_API_KEY', '');
     const gate = await productionChannelCoachPorts({} as Database).judgeFindReply(
       'EarlyON Saturday at 10.',
     );
@@ -2443,6 +2444,7 @@ describe('find reasoning stays off the reply (VIL-524)', () => {
 
   it('production wires a find-turn reader, not a word list', async () => {
     vi.stubEnv('ANTHROPIC_API_KEY', '');
+    vi.stubEnv('GEMINI_API_KEY', '');
     const logged = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const reading = await productionChannelCoachPorts({} as Database).readFindTurn({
       text: "what's on this weekend",

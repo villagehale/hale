@@ -20,7 +20,6 @@ import {
   clearForProvider,
 } from '~/lib/pipeline/provider-clearance';
 import { forceToolJson, llmTransport } from '~/lib/pipeline/structured';
-import { FIRST_PASS_GEMINI_MODEL, evaluateGeminiFirstPass } from './first-pass-gemini';
 import { firstPassHybridEnabled } from './flag';
 import {
   KID_JUDGE_MAX_TOKENS,
@@ -39,32 +38,26 @@ import {
 /**
  * Flagged first pass in front of the kid-relevance judge.
  *
- * Gemini Flash-Lite reads the skill file (rule #2) and one item. The item text is
- * the title, the place and the sender. Children and notMineHints are family context
- * the skill already requires, not mailbox content. No body is sent. There is no
- * keyword list. A kid verdict always escalates, because the cheap choice cannot
- * return `proactive` and a due-prompt must stay don't-text. An adult or unsure
- * verdict under 0.5, or a timeout, escalates too. Bedrock Haiku 4.5 returns the
- * full verdict. If Bedrock is not usable, the current judge runs. `FIRST_PASS_CLASSIFIER=jev`
- * keeps the old Jev choice. Jev is not the default.
+ * Jev (`typesafe-ai/jev` on the AI Gateway) reads the skill file (rule #2) and one
+ * item. The item text is the title, the place and the sender. Children and
+ * notMineHints are family context the skill already requires, not mailbox content.
+ * No body is sent. There is no keyword list. A kid verdict always escalates, because
+ * the cheap choice cannot return `proactive` and a due-prompt must stay don't-text.
+ * An adult or unsure verdict under 0.5, or a timeout, escalates too. Bedrock Haiku
+ * 4.5 returns the full verdict. If Bedrock is not usable, the current judge runs.
+ * Gateway Claude and direct Anthropic are not an escalation.
  */
 
 export const FIRST_PASS_JEV_TIMEOUT_MS = 2_000;
 export const FIRST_PASS_JEV_MIN_CONFIDENCE = 0.5;
 const FIRST_PASS_ESCALATION_LABEL = 'bedrock:claude-haiku-4-5';
 
-function classifierName(env: Record<string, string | undefined> = process.env): 'gemini' | 'jev' {
-  return env.FIRST_PASS_CLASSIFIER?.trim() === 'jev' ? 'jev' : 'gemini';
+function classifierProvider(): string {
+  return GOOGLE_CONTENT_PROVIDERS.jev;
 }
 
-function classifierProvider(env: Record<string, string | undefined> = process.env): string {
-  return classifierName(env) === 'jev'
-    ? GOOGLE_CONTENT_PROVIDERS.jev
-    : GOOGLE_CONTENT_PROVIDERS.gemini;
-}
-
-function classifierModel(env: Record<string, string | undefined> = process.env): string {
-  return classifierName(env) === 'jev' ? JEV_MODEL : FIRST_PASS_GEMINI_MODEL;
+function classifierModel(): string {
+  return JEV_MODEL;
 }
 
 const JEV_SUFFIX =
@@ -265,13 +258,10 @@ function elapsed(since: number): number {
 export async function runFirstPass(run: FirstPassRun): Promise<FirstPassResult> {
   const ready: Ready[] = [];
 
-  const useJev = classifierName() === 'jev';
   const evaluate =
     run.evaluate ??
     ((args, clearance) =>
-      useJev
-        ? evaluateJevChoice(args, clearance, { timeoutMs: FIRST_PASS_JEV_TIMEOUT_MS })
-        : evaluateGeminiFirstPass(args, clearance, { timeoutMs: FIRST_PASS_JEV_TIMEOUT_MS }));
+      evaluateJevChoice(args, clearance, { timeoutMs: FIRST_PASS_JEV_TIMEOUT_MS }));
   const choiceModel = classifierModel();
 
   const classified = await Promise.all(

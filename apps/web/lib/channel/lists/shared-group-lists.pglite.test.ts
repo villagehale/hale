@@ -56,6 +56,10 @@ afterAll(async () => {
 
 beforeEach(() => {
   vi.stubEnv('APP_ENCRYPTION_KEY', KEY);
+  // The suite scripts the model. A configured Gemini key would call out and
+  // land on the Linq fetch spy.
+  vi.stubEnv('GEMINI_API_KEY', '');
+  vi.stubEnv('ANTHROPIC_API_KEY', '');
 });
 
 afterEach(async () => {
