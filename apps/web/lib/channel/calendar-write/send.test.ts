@@ -231,6 +231,7 @@ describe('VIL-719 a notice whose writer could not start', () => {
 
   function noClientPorts() {
     vi.stubEnv('ANTHROPIC_API_KEY', '');
+    vi.stubEnv('GEMINI_API_KEY', '');
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(console, 'info').mockImplementation(() => {});
     return ports({ compose: productionCalendarWriteNoticePorts({} as Database).compose });

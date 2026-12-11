@@ -14,7 +14,7 @@ describe('the Flash judge default for the Haiku-judged suites', () => {
   it('puts Flash in as the judge when no grader route is set', async () => {
     const env = flashJudgeEnv({});
     expect(env.EVAL_GRADER_PROVIDER).toBe('gemini');
-    expect(await readJudgeModel('haiku', env)).toBe('gemini-3.8-flash');
+    expect(await readJudgeModel('haiku', env)).toBe('gemini-4-hydrogen');
   });
 
   it('rejects a direct Anthropic grader route and keeps an explicit Bedrock route', async () => {
@@ -34,7 +34,7 @@ describe('the grader route', () => {
 
   it('uses Flash for a Haiku grader and Pro for the heavy judge', async () => {
     const env = { EVAL_GRADER_PROVIDER: 'gemini' };
-    expect(await readJudgeModel('haiku', env)).toBe('gemini-3.8-flash');
+    expect(await readJudgeModel('haiku', env)).toBe('gemini-4-hydrogen');
     expect(await readJudgeModel('sonnet', env)).toBe('gemini-pro-latest');
     expect(
       await readJudgeModel('haiku', { ...env, EVAL_GEMINI_MODEL: 'gemini-flash-latest' }),
@@ -87,7 +87,7 @@ describe('the grader route', () => {
     );
     const key = cacheKey(
       `${prefix}:judge:case`,
-      `gemini-3.8-flash\n${system}\n${JSON.stringify(payload)}\nprompt:${salt}`,
+      `gemini-4-hydrogen\n${system}\n${JSON.stringify(payload)}\nprompt:${salt}`,
     );
     try {
       await expect(judge('case', payload)).resolves.toMatchObject({

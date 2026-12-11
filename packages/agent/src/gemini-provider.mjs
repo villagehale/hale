@@ -27,11 +27,10 @@ import {
 } from './claude-provider.mjs';
 
 /**
- * Newest Flash this key can call, as of 2026-12-10. gemini-4-hydrogen is not a
- * Flash id, and a live pass showed 3.8-flash missing the 2s deadline on a third
- * of items, so the kid-relevance first pass stays on gemini-3.5-flash-lite.
- * One assignment: inbound screen, claim read, memory infer, the fast reply,
- * background extract, vision, the signup agent, and the grader all read it.
+ * Newest Flash this key can call, as of 2026-12-10. Parent reply, hard
+ * reasoning, and the eval reply judge use gemini-4-hydrogen. The kid-relevance
+ * first pass is Jev. Inbound screen, claim read, memory infer, the fast reply,
+ * background extract, vision, and the signup agent read this Flash id.
  */
 export const GEMINI_FLASH_MODEL = 'gemini-3.8-flash';
 export const DEFAULT_GEMINI_RUNTIME_MODEL = GEMINI_FLASH_MODEL;

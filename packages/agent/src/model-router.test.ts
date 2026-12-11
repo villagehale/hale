@@ -3,6 +3,7 @@ import { EventStreamCodec } from '@smithy/eventstream-codec';
 import { fromUtf8, toUtf8 } from '@smithy/util-utf8';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BEDROCK_FAILOVER_MODEL, createClaudeClient } from './claude-provider.mjs';
+import { DEFAULT_GEMINI_MODEL } from './gemini-grader.mjs';
 import { GEMINI_FLASH_MODEL } from './gemini-provider.mjs';
 import {
   TASK_CLASSES,
@@ -95,7 +96,7 @@ const DEFAULT_MODELS: Record<(typeof TASK_CLASSES)[number], string> = {
   background_classify_extract: GEMINI_FLASH_MODEL,
   vision_photos_flyers: GEMINI_FLASH_MODEL,
   triage_relevance: 'gemini-3.5-flash-lite',
-  eval_grader: GEMINI_FLASH_MODEL,
+  eval_grader: DEFAULT_GEMINI_MODEL,
   browser_signup_agent: GEMINI_FLASH_MODEL,
 };
 
@@ -162,7 +163,7 @@ describe('task routes default to Gemini', () => {
     }
     expect(resolveTaskRoute('eval_grader', { VERCEL_ENV: 'preview' }, 'eval')).toMatchObject({
       provider: 'gemini',
-      model: GEMINI_FLASH_MODEL,
+      model: DEFAULT_GEMINI_MODEL,
       source: 'default',
     });
     expect(resolveTaskRoute('browser_signup_agent', { VERCEL_ENV: 'production' })).toMatchObject({

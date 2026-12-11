@@ -24,15 +24,15 @@ const SCHEMA = {
 const KEY = 'AQ.test-key';
 
 describe('gemini grader defaults', () => {
-  it('uses Flash for the grader and Pro for a heavy judge', () => {
+  it('uses hydrogen for the grader and Pro for a heavy judge', () => {
     expect(GEMINI_LIVE_MODELS).toContain(DEFAULT_GEMINI_MODEL);
     expect(GEMINI_LIVE_MODELS).toContain(DEFAULT_GEMINI_PRO_MODEL);
-    expect(geminiModelId({})).toBe('gemini-3.8-flash');
+    expect(geminiModelId({})).toBe('gemini-4-hydrogen');
     expect(geminiProModelId({})).toBe('gemini-pro-latest');
-    expect(geminiModelForJudge('claude-haiku-5-5', {})).toBe('gemini-3.8-flash');
+    expect(geminiModelForJudge('claude-haiku-5-5', {})).toBe('gemini-4-hydrogen');
     expect(geminiModelForJudge('claude-opus-5-5', {})).toBe('gemini-pro-latest');
     expect(geminiModelForJudge('claude-opus-5-5', { EVAL_GRADER_MODEL: 'haiku' })).toBe(
-      'gemini-3.8-flash',
+      'gemini-4-hydrogen',
     );
     expect(geminiModelForJudge('claude-haiku-5-5', { EVAL_GEMINI_MODEL: 'gemini-3.5-flash' })).toBe(
       'gemini-3.5-flash',

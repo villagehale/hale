@@ -287,6 +287,7 @@ describe('createRecheckOpenAsk', () => {
     // (empty here) it would never be asked and the ask would be owed, so a held
     // check-back proves the asker's booking reached the default reader.
     vi.stubEnv('ANTHROPIC_API_KEY', '');
+    vi.stubEnv('GEMINI_API_KEY', '');
     await booking(coParentId, 'Aquatics Level 2 - Session 1');
     expect(await defaultRecheckOpenAsk()(db.database, item())).toEqual({
       verdict: 'unchecked',
