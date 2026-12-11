@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_NFQca_XOHZGs5NoP6-HikAY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Parent and tot swim is on Saturday Dec 5 at 9:30am, and it fits both Mina and Jonah. [link-c08a9e]",
+        "citations": null,
+        "_gemini_signature": "EqQJCqEJAVjVB3vYQKozKmCOMjkx8LfV6sccJXcr2bwHaI10rgZ5MoYu2i2Yu2Pllni4iv+uav2lGF/WgTLH0m46sadW38JZ63lcTKORKZArylRaGcFN/HPNhdvJkrx4Ny2RSsxdqa6j0PlQUik0nVFULGfD0hc4YgyMh/MD4KMvviYzRnnMbfSm5RgvieeVKReb1du4NhX4VFg+EZhI0row4MhVz+XyARXg1a7Rhlanv6Yht/s7KinkKVuPxIhsuLYUET2pdB/4mgU5I6XWwQXTHNw0q3MxqITO7CQ8n4fxJFqe/+TJ/u+KGABRhSlnHBu/96fl66ByuBTiis0Rg/qYtZ6Z83EJgythIaADbBR1j1KPmCbV31FlAHFD0C4TG9VOWvoXhQtEw0/zUH0lgWHRfP5OqTo41WGZMLUJFaC7klUn/npcYFLNG2CIIR4qXrDyHKe4iLHE6ybz2AqVKyfjA3fE9suUtxU1bLDq9GWOIB3c1316rciqQvUqxUverVgdTWB3aTr6+Ios2HgUQz89xrs7RjV+x1HP3vsYra8iqsgcpoxEOQXiXYeKpUIAvT9Wn6uBI1Lh6iLZfKbKJBRO2a7G2MXMeBGFvh/yY9/6XpV6IQItbafuUqT9+3t6+yIrQPoscQ2dz4yuVvc2OXe9ym8XM8f1HyWMN2i1jenkcKa13KDvZZyOBHaK+EbfA1kGsTBKpTWWPmXLRC2kAZP+u0PgmlS8ZAdRO3kG3SXCtoiJepK7e7vGT21y7zHIbD3eOkOr14dqu/4SnoKdvcx4ma43kOUJq6MPx4k0bnyxWHM+bRewhmQac+PRwj7cjNra4o44pwbgxjq6W52ynq8Fm+s2d1J4GJnq4vs/9ktB+WdvQQwY8fPCtQZOv8TGezGpWha/7bP8dhSLILAnW7bv8HB5bLn7rB5BkNoQnwKnFs7ttyBtWh2ntix6dVN55AhqjKDgCpJBrcXOyfBa52F95Q6N58u0mTVraI0M6nW3fP3pp9g2CprAK51Bx75Dm+hl04ma9YcM3uhtsU8iJhptxBCOxXnNrQgGIw8oo+QYELaWCxULpJnpEtzQDBISz0D4s6yUXf24oTtV10XegKmH5pBq0qEKcbw0WDRUJ8HFu5cLv4sjWNcHPOk3+liaKnUpTayJh35kuy1x81vlBoCltjK9awIat4X6yhfeycGsfwb4WEVFItvwlxlL52/TlkZrW3WauiFp8/JW4lDd8CyNdRYu3h2hQGhk+5x+ZOU6C3cztVern4go7zRNhwFmr56KJTI7KizLCO907KuQyZM5k+OIbMgmI191BM5PSjF9ngW8w9EnqV+i107AVApN+I6isELGuUewAWvPHAOZPfEu0XyggeutgG5mf8pGkWsAB/6SSze3m9uUqPTQ/SSpcxBmHK5COz/5+LQb3YAWD6fnD7pMOGNj6mhJJfIK9kV5Qku/wYHg3Apbws7rvcGgyukBwGKkTf79+wcEjDfdfPUWuoEY02K+BlMo3nj2765SrEoDg1/b0mYv9B/N+IMpBTeDwjvRDLWV3TbaLkJFzdg66a0nIIlV6BdvG37hZlu2SM9LbS65"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2052,
+      "output_tokens": 341,
+      "cache_read_input_tokens": 18223,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2038
+}

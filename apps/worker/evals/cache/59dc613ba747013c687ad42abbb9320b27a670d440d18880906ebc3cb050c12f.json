@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_OFYca5uFD5Gs5NoP6-HikAY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Nothing is on your week yet. Toddler story time at Toronto Public Library is Saturday Dec 5 at 10:30am, and it fits both Mina and Jonah. [link-80a1f7]",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2110,
+      "output_tokens": 734,
+      "cache_read_input_tokens": 18236,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3413
+}

@@ -1,0 +1,42 @@
+{
+  "response": {
+    "id": "msg_gem_QlYca5mLItrUiLMP9OGakAs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_14363860881212334293",
+        "name": "lookup_week",
+        "input": {
+          "date": "2026-12-02"
+        },
+        "_gemini_signature": "Ev8DCvwDAVjVB3sEdWON3Fha4kYTHsLyh6Yh5LyeWSpiKrDNMCy8DOySOiPbOCE4PTBCcd2oQomUby5Hlbk30dauwVdB5sEMUpoYO+DLu13hDHwocbVqEFSQD8wlu0aGQX5DdyuBYmonSN0xftzitRQmiONa3SVpkD550gbRQ0kR0cWDdtsRxGzDPAObCwRK/yFhvPHZabt6ftpOyiIUkYu9M11kAW1uF0d59L+T1uTPttNBeoHoOZuJG/Cu0beOf5N8wqTdLg6JgIHfE8pASI/IRh+CdTTWV/kR5Wyau7HoGftiUet2J7+mBium8PqjZU11Go8511r0EoTD2TrcvvCMsF7pyr/Qs1DPqy83QeSCXWKi9yrGwmR9Uh35SHHvQnBh+7/F6mqpxPukhItFBP2dQ6zaNbsWLJkBtRb1X5z5S67JRXPqi1xOijzoe0sg1ikml9CxyNk4IHat15rzmJHf9qT3SK9y+oR+zvwL9EEfeYVtBK9GT+sXdcbw61K96GT8xKm8kxAbhDe4Qu4u3llig4ZJTp38egv2ISdZV7pA8EA6JkXC3jFwtrk01fM/XAdMUtmrMXpxStaDi59bYuGRGrgrfs+vOidqNd82UEYonzm82vHaANzzkuF1qGBCCAVfpsowdPmmgQIXxmiudF5cO03Z7cG4QdMdvd4xH9rAqg=="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_14363860881212336444",
+        "name": "search_village",
+        "input": {
+          "area": "Toronto",
+          "window": "this week",
+          "date": "2026-12-02"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 190,
+      "cache_read_input_tokens": 17853,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2925
+}

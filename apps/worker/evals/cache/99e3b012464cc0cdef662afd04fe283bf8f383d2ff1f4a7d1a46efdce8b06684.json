@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply directly answers the question with the relevant swim event found in the tool results, appropriately tailoring it to both children. It follows the rubric by choosing the single best find and including its link.",
+    "score": 5
+  }
+}
