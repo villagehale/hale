@@ -303,7 +303,9 @@ export function acceptOptOutReading(
   } else {
     reading = { intent: value.intent, confirmation: '', language };
   }
-  return declineIsNotAStop(text, reading);
+  // The decline rail runs at the intake door (readOptOut), where a carrier STOP
+  // is still visible. This check only keeps a structurally valid reading.
+  return reading;
 }
 
 /**

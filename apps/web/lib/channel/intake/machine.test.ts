@@ -1639,6 +1639,20 @@ describe('a conversational decline during intake is not an opt-out', () => {
     },
   );
 
+  it('a carrier STOP still opts out when the words decline an offer', async () => {
+    const { fake, transport, deps } = harness({});
+    await text(fake, transport, deps, 'hi');
+    const outcome = await handleInboundSms(
+      fake.db,
+      transport.inbound(PHONE, 'ok no thanks', {
+        receivedAt: AFTER_NOW,
+        providerAnsweredKeyword: 'stop',
+      }),
+      { ...deps, optOutReader: modelSaysStop() },
+    );
+    expect(outcome).toMatchObject({ status: 'stopped' });
+  });
+
   it.each(['STOP', 'stop', 'unsubscribe', 'stop texting me'])('%s still opts out', async (body) => {
     const { fake, transport, deps } = harness({});
     await text(fake, transport, deps, 'hi');

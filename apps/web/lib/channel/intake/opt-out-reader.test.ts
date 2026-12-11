@@ -8,6 +8,7 @@ import {
   TEXT_READ_MAX_ENTRIES,
   acceptOptOutReading,
   createOptOutReader,
+  declineIsNotAStop,
   isConversationalDecline,
   optOutReadingKey,
   optOutReadingsAreStored,
@@ -32,15 +33,18 @@ afterAll(() => {
 
 describe('a conversational decline is not an opt-out', () => {
   const stopReading = (text: string) =>
-    acceptOptOutReading(
-      {
-        intent: 'stop',
-        verbatim: text,
-        language: 'en',
-        confirmation:
-          "Got it, I won't text you again. If you ever want to chat again, just text START.",
-      },
+    declineIsNotAStop(
       text,
+      acceptOptOutReading(
+        {
+          intent: 'stop',
+          verbatim: text,
+          language: 'en',
+          confirmation:
+            "Got it, I won't text you again. If you ever want to chat again, just text START.",
+        },
+        text,
+      ),
     );
 
   it.each(['No thanks', 'no thanks!', 'No thank you', 'Not right now', 'Nope', 'Skip', 'Pass'])(
