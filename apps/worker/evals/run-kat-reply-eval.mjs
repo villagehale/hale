@@ -177,7 +177,7 @@ function katGeminiClients(agent) {
     coach: lazy(
       'parent_reply',
       'MODEL_ROUTE_PARENT_REPLY',
-      (process.env.MODEL_ROUTE_PARENT_REPLY ?? '').trim() || 'gemini:gemini-4-carbon',
+      (process.env.MODEL_ROUTE_PARENT_REPLY ?? '').trim() || 'gemini:gemini-4-hydrogen',
       'gemini-reply',
     ),
     other: lazy(

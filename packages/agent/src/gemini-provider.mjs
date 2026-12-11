@@ -62,6 +62,24 @@ function supportsThinkingLevel(model) {
   return /^gemini-(3|4)/.test(model ?? '');
 }
 
+/**
+ * One step lighter than the Claude effort: Gemini thinks longer per level, and a
+ * parent is waiting on these turns (Preview, Dec 6: effort medium on a screen read
+ * took 30s+). max and xhigh -> high, high -> medium, everything else -> low.
+ * xhigh is the high-stakes-judgment lane. It used to fall through to low.
+ *
+ * A parent reply on gemini-4-hydrogen stays at low even when the lane effort is
+ * high. That model at medium holds the first bubble past the find budget.
+ */
+function thinkingLevelFor(model, params, taskClass) {
+  if (taskClass === 'parent_reply' && model === 'gemini-4-hydrogen') return 'low';
+  const effort = params.output_config?.effort;
+  if (params.thinking?.type === 'disabled' || !params.thinking) return 'low';
+  if (effort === 'max' || effort === 'xhigh') return 'high';
+  if (effort === 'high') return 'medium';
+  return 'low';
+}
+
 // ── request: Anthropic -> Gemini ─────────────────────────────────────────────
 
 function systemParts(system) {
@@ -264,20 +282,9 @@ export async function geminiRequestBody(params, options = {}) {
     generationConfig.responseJsonSchema = schema;
   }
   if (supportsThinkingLevel(model)) {
-    const effort = params.output_config?.effort;
-    // One step lighter than the Claude effort: Gemini thinks longer per level, and a
-    // parent is waiting on these turns (Preview, Dec 6: effort medium on a screen read
-    // took 30s+). max and xhigh -> high, high -> medium, everything else -> low.
-    // xhigh is the high-stakes-judgment lane. It used to fall through to low.
-    const level =
-      params.thinking?.type === 'disabled' || !params.thinking
-        ? 'low'
-        : effort === 'max' || effort === 'xhigh'
-          ? 'high'
-          : effort === 'high'
-            ? 'medium'
-            : 'low';
-    generationConfig.thinkingConfig = { thinkingLevel: level };
+    generationConfig.thinkingConfig = {
+      thinkingLevel: thinkingLevelFor(model, params, options.taskClass),
+    };
   }
   body.generationConfig = generationConfig;
   return body;
@@ -592,6 +599,7 @@ export function createGeminiClient(options = {}) {
   const streamIdleTimeout = options.streamIdleTimeout ?? STREAM_IDLE_TIMEOUT_MS;
   const fetchImpl = fetchWithStreamIdle(options.fetch ?? globalThis.fetch, streamIdleTimeout);
   const defaultModel = options.model ?? DEFAULT_GEMINI_RUNTIME_MODEL;
+  const taskClass = options.taskClass;
   const timeout = options.timeout ?? 60_000;
   const maxRetries = options.maxRetries ?? 1;
 
@@ -638,7 +646,7 @@ export function createGeminiClient(options = {}) {
 
   async function create(params, requestOptions = {}) {
     const model = modelFor(params);
-    const body = await geminiRequestBody({ ...params, model }, { fetch: fetchImpl });
+    const body = await geminiRequestBody({ ...params, model }, { fetch: fetchImpl, taskClass });
     const { response, signal } = await post(model, 'generateContent', body, requestOptions);
     let payload;
     try {
@@ -671,7 +679,7 @@ export function createGeminiClient(options = {}) {
     out.controller = controller;
     out.abort = () => controller.abort();
     (async () => {
-      const body = await geminiRequestBody({ ...params, model }, { fetch: fetchImpl });
+      const body = await geminiRequestBody({ ...params, model }, { fetch: fetchImpl, taskClass });
       const caller = combineSignals(requestOptions.signal, controller.signal);
       const { response, signal } = await post(model, 'streamGenerateContent?alt=sse', body, {
         ...requestOptions,

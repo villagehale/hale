@@ -2,7 +2,7 @@ export declare const DEFAULT_GEMINI_RUNTIME_MODEL: string;
 export declare function geminiRuntimeAuth(env?: Record<string, string | undefined>): string;
 export declare function geminiRequestBody(
   params: Record<string, unknown>,
-  options?: { fetch?: typeof fetch },
+  options?: { fetch?: typeof fetch; taskClass?: string },
 ): Promise<Record<string, unknown>>;
 export declare function anthropicMessage(
   input: Record<string, unknown>,
@@ -17,6 +17,7 @@ export declare function createGeminiClient(options?: {
   streamIdleTimeout?: number;
   maxRetries?: number;
   fetch?: typeof fetch;
+  taskClass?: string;
 }): {
   messages: {
     create: (params: unknown, options?: unknown) => Promise<unknown>;

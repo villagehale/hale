@@ -38,7 +38,7 @@ describe('Kat reply structural gate', () => {
     expect(katStructuralSelfCheck()).toEqual([]);
   });
 
-  it('gives a find 35s only when the thread has 9 or more messages', () => {
+  it('gives a long find thread the longer ceiling', () => {
     const find = { expectShape: { firstBubbleMaxMs: KAT_FIRST_BUBBLE_MS.find } };
     const eight = {
       ...find,

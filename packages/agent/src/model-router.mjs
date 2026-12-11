@@ -1501,6 +1501,7 @@ function buildProvider(route, options, env, taskClass) {
       return createGeminiClient({
         env,
         model: route.model ?? DEFAULT_GEMINI_RUNTIME_MODEL,
+        taskClass,
         timeout: options.timeout,
         streamIdleTimeout: options.streamIdleTimeout,
         maxRetries: options.maxRetries,
