@@ -177,13 +177,14 @@ function katGeminiClients(agent) {
     coach: lazy(
       'parent_reply',
       'MODEL_ROUTE_PARENT_REPLY',
-      'gemini:gemini-4-hydrogen',
+      (process.env.MODEL_ROUTE_PARENT_REPLY ?? '').trim() || 'gemini:gemini-4-carbon',
       'gemini-reply',
     ),
     other: lazy(
       'background_classify_extract',
       'MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT',
-      'gemini:gemini-3.8-flash',
+      (process.env.MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT ?? '').trim() ||
+        'gemini:gemini-4-carbon',
       'gemini-other',
     ),
   };
