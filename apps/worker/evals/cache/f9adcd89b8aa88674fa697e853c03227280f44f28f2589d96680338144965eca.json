@@ -1,0 +1,36 @@
+{
+  "response": {
+    "id": "gen_01M9HXXDBH3RVHYV3Y1WW09XD9",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "",
+        "signature": "CAQS7AcKEAgUGAI4AUIIdGhpbmtpbmcSDM+vjhR4PWweMaFNbhoMViWLkf9vio+VU0htIjAUtyHCWLeSRDQiI88k4NW9MuTSynM9pmhg1JaB1HZL6K4Lm53FTh3nJHj2sG0dTckqiQdFMV78t8h6ndHjLRvIVQ0duEZbAM9XOJSxgU+Nx2nZ0YKte5GfRGlhHRKRy3fz1VzpnDce+RCHgMFDszAoFyNDYWsFmzG9BA0AVjYhYepDmFL5iLW8D/uMavYY0OhuWT8qLIUgjyPzQdzs2bUIQsXtvOuIYU2eRdH8qNcNuGXMI/imyK8TdqO5MTt7F7TKnyHtRBOmmcCAtgscez2gRtmlMhQSAFwkmkjapfPdfRt7JfTE5vyZzcIqaTD2+YmklmDbKehy+3u8Q7gln8dS2TFNZBAik9XL2edUHE00dQ9d6+yGZUuYCkQXMamUSxkvrDySM/6e+jlPrMSy5lEAA6nTgBj45Rz+qgFnZA8SRbg0kOByZDUZf5Nbv7ND09oQX/GOHPQijXTKEbiXHFR2AQYDilxeQQo4iggfoih3wNhvVVSasMNWq43OdBTVoBNfE0w2PJoYWfa6leTy8+rvhOi0aGe/GCxW9576GEBR3w/tOA69F0URDSbWjrSjKwOXYlwyefucFn0LqWJk/0gSgEy3WLn36wdURLq4KYDJI5W7sYiw9YYao6dA51YYzTbv7Vg9VpNWVbTtadl39l1gperCiTGmuPl8BPvAbnGw7CNy2bKJFAPDaqQwWTqleUns6yps+v+3JnaTUiNK5rPqd6M+lpn6HF7I+gthl6E96eK70lKkyECnexZA/6gJeOn4+6nMpLwSYDScwHt7hmmoqn0s2NaPWKxtEQk0za/edYSjz+hWGnsRfrZpgtR22QTnkDgxA9LJJ7vu3zvs1Or7IEr9OKPcPL5KMbROWwlUH6OcdFOaI1xvnshaxLpN7XBtgbq22HHu/XLcwAqeMMU9O3/GgqJvRNQLg+uAhZB0JHZGsv9UACNlR4wFdBi+vqLZRkr8zUoMQ3O5sz6M8jWMswfXUAS0ZaOWQ4gszfm+OkO9j0kYVkJECVGcqf4HC60/dQ0KcoxvCbd9YChTJ1+NT6mpvv16JiAjRfU88pLkCctAcHHWxwf+SN54CRRaBd3zICqoOG+Om5QdSHkzPkf9Zred98YUpYnGBu4N4RMSrShXgqdU0KYF1/krZWhcwMDzBqmxfPHF7TzbYS6gKk3imXqbazjbLKF9c6l8FqlYIAAjRXkQ0ywWAW8PYMJY5vO7u7E+mlsPPVh1pFZSfChmp6FiN+KWMKDGSR297VU/1lZ+8gPHUg58Rz6aUxgB"
+      },
+      {
+        "type": "text",
+        "text": "Gymnastics Tots 那个先取消了。\n\nAda 的 Little Kickers 将在 12月1日 周二 7:00 AM 开放报名,目前只有周六 9:30 这一场。你想报这一场吗?如果你也同时用自己的手机或电脑排队,我们家会在队伍里占两个位置。\nhttps://kickers.example-sport.test/register/little-kickers-sat-0930"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "output_tokens": 254,
+      "cache_creation_input_tokens": 1166,
+      "cache_read_input_tokens": 22503,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1166,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "speed": "standard",
+      "service_tier": "standard",
+      "output_tokens_details": {
+        "thinking_tokens": 113
+      }
+    }
+  }
+}

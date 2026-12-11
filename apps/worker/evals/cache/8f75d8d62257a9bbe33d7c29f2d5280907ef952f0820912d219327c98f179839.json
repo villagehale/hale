@@ -1,0 +1,31 @@
+{
+  "response": {
+    "id": "gen_01M9HXXV4NRK66HQYHEPHEG49X",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-5-5",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Little Kickers for Ada opens Tue Dec 1 at 7:00 AM, and the only session I saw is the Saturday 9:30 class. Want me to go for it? If you also queue on your own phone or computer, the family holds two places in line.\nhttps://kickers.example-sport.test/register/little-kickers-sat-0930"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2,
+      "output_tokens": 110,
+      "cache_creation_input_tokens": 1089,
+      "cache_read_input_tokens": 22503,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1089,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "speed": "standard",
+      "service_tier": "standard",
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      }
+    }
+  }
+}
