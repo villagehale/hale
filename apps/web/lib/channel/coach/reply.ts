@@ -2,6 +2,7 @@ import { namesSource } from '@hale/types';
 import { prefixSentencesToBubbles } from '~/lib/channel/blank-line-bubbles';
 import { distinctiveWords, mentionsActivity } from '~/lib/channel/followup/screen';
 import { reachesForTheHealthLine } from '~/lib/channel/off-domain/copy';
+import { hasLinkShape, withoutLinks } from '~/lib/format/link-shape';
 import { CHILD_NAME_GENERIC, resolveChildNameLevel } from '~/lib/loop/prefs';
 import { type RefLink, attachLinks } from './activity-links';
 
@@ -416,7 +417,8 @@ function dropDuplicateOffer(body: string, offer: string): string {
 const KAT_REPLY_SOFT = 80;
 
 function isAddressBubble(bubble: string): boolean {
-  return /^https?:\/\/\S+$/i.test(bubble.trim());
+  const trimmed = bubble.trim();
+  return trimmed.length > 0 && hasLinkShape(trimmed) && withoutLinks(trimmed) === '';
 }
 
 function bubblesOf(packed: string): string[] {
