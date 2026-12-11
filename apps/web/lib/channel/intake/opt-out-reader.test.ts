@@ -8,6 +8,7 @@ import {
   TEXT_READ_MAX_ENTRIES,
   acceptOptOutReading,
   createOptOutReader,
+  isConversationalDecline,
   optOutReadingKey,
   optOutReadingsAreStored,
   optOutUserMessage,
@@ -27,6 +28,42 @@ beforeEach(() => {
 afterAll(() => {
   if (previousReadingKey === undefined) Reflect.deleteProperty(process.env, 'APP_ENCRYPTION_KEY');
   else process.env.APP_ENCRYPTION_KEY = previousReadingKey;
+});
+
+describe('a conversational decline is not an opt-out', () => {
+  const stopReading = (text: string) =>
+    acceptOptOutReading(
+      {
+        intent: 'stop',
+        verbatim: text,
+        language: 'en',
+        confirmation:
+          "Got it, I won't text you again. If you ever want to chat again, just text START.",
+      },
+      text,
+    );
+
+  it.each(['No thanks', 'no thanks!', 'No thank you', 'Not right now', 'Nope', 'Skip', 'Pass'])(
+    '%s is not a stop, even when the model says stop',
+    (text) => {
+      expect(isConversationalDecline(text)).toBe(true);
+      expect(stopReading(text)).toEqual({ intent: 'none', confirmation: '', language: 'en' });
+    },
+  );
+
+  it.each([
+    'STOP',
+    'stop',
+    'unsubscribe',
+    'stop texting me',
+    'STOPALL',
+    'please unsubscribe',
+    "don't text me again",
+  ])('%s is still a stop', (text) => {
+    expect(isConversationalDecline(text)).toBe(false);
+    expect(stopReading(text)).toMatchObject({ intent: 'stop' });
+    expect(stopReading(text)?.confirmation.length).toBeGreaterThan(0);
+  });
 });
 
 describe('opt-out reader guards (structural, no model)', () => {
