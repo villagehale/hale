@@ -6,6 +6,7 @@ import {
   pageBubbles,
   plainText,
   redactTeenNames,
+  settleKatReplyBubbles,
   splitReplyBubbles,
   toSmsBubbles,
   toSmsReply,
@@ -838,5 +839,74 @@ describe("pageBubbles (Kat style on Hale's own texts)", () => {
       '周六游泳课有位置了。',
       SWIM,
     ]);
+  });
+});
+
+describe('settleKatReplyBubbles', () => {
+  const PAGE = 'https://www.toronto.ca/fixture/parent-and-tot-swim';
+  const LONG =
+    'Saturday parent and child swim at the Wellesley pool starts at ten and it fits a four year old who already likes being in the water with you on a weekend morning';
+
+  it('repacks a long bubble into short ones and keeps every word', () => {
+    expect(LONG.length).toBeGreaterThan(160);
+    const bubbles = settleKatReplyBubbles([LONG, PAGE]);
+    expect(bubbles.at(-1)).toBe(PAGE);
+    const words = bubbles.slice(0, -1);
+    expect(words.length).toBeGreaterThan(1);
+    expect(words.every((bubble) => bubble.length <= 160)).toBe(true);
+    expect(
+      words.filter((bubble) => bubble.length <= 80).length / words.length,
+    ).toBeGreaterThanOrEqual(0.8);
+    expect(words.join(' ')).toBe(LONG);
+  });
+
+  it('leaves a short bubble as the model wrote it', () => {
+    expect(settleKatReplyBubbles(['Swim is Saturday at ten.'])).toEqual([
+      'Swim is Saturday at ten.',
+    ]);
+  });
+
+  it('breaks a one-find reply at the sentences the model wrote', () => {
+    const find =
+      "Nothing's on your week yet. For the weekend, there's Toddler story time at Toronto Public Library, Saturday Dec 5 at 10:30am. It fits both Mina and Jonah, and it's indoors.";
+    const ask = 'Want me to add it to your week?';
+    expect(find.length).toBeGreaterThan(160);
+    const bubbles = settleKatReplyBubbles([find, ask]);
+    const words = bubbles.filter((bubble) => bubble !== ask);
+    expect(bubbles.at(-1)).toBe(ask);
+    expect(words.length).toBeGreaterThan(1);
+    expect(words.every((bubble) => bubble.length <= 120)).toBe(true);
+    expect(
+      bubbles.filter((bubble) => bubble.length <= 80).length / bubbles.length,
+    ).toBeGreaterThanOrEqual(0.8);
+    expect(words.join(' ').replace(/,/gu, '')).toBe(find.replace(/,/gu, ''));
+  });
+
+  it('breaks two sentences that together pass one phone line', () => {
+    const first = "Nothing's on your week yet for Saturday.";
+    const second = 'Toronto Public Library has story time at 10:30.';
+    const text = `${first} ${second}`;
+    expect(text.length).toBeGreaterThan(80);
+    expect(text.length).toBeLessThanOrEqual(160);
+    const bubbles = settleKatReplyBubbles([text]);
+    expect(bubbles).toEqual([first, second]);
+    expect(Math.max(...bubbles.map((bubble) => bubble.length))).toBeLessThanOrEqual(120);
+  });
+
+  it('packs the six-turn 1:1 lines to the phone bar', () => {
+    const lines = [
+      "Nothing's on your week yet for Saturday. Toronto Public Library has Toddler story time at 10:30am for ages 1 to 5.",
+      'It fits easily. 10:30 leaves plenty of time to wrap up and get home before her 1:00 nap.',
+      "It's at Toronto Public Library, though the listing doesn't name the specific branch.",
+      'It starts at 10:30am.',
+      "The listing doesn't say whether you can just drop in or if you need to register in advance.",
+      'Anytime. Have a great Saturday.',
+    ];
+    const bubbles = lines.flatMap((line) => settleKatReplyBubbles([line]));
+    const short = bubbles.filter((bubble) => bubble.length <= 80).length;
+    expect(bubbles.length).toBeGreaterThanOrEqual(6);
+    expect(short / bubbles.length).toBeGreaterThanOrEqual(0.8);
+    expect(Math.max(...bubbles.map((bubble) => bubble.length))).toBeLessThanOrEqual(120);
+    expect(bubbles.every((bubble) => bubble.length > 0)).toBe(true);
   });
 });

@@ -146,6 +146,22 @@ describe('postOpsSlack', () => {
     },
   );
 
+  it('an unsent parent turn pages from preview', async () => {
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('OPS_SLACK_WEBHOOK_URL', WEBHOOK);
+    const { calls, fetch } = recorder();
+
+    const outcome = await postOpsSlack(
+      'onboarding friend voice unsent step=schedule reason=unusable',
+      fetch,
+      { outsideProduction: true },
+    );
+
+    expect(outcome).toBe('sent');
+    expect(calls).toHaveLength(1);
+    expect(JSON.parse(calls[0]?.body ?? '').text).toContain('step=schedule');
+  });
+
   it('an unset VERCEL_ENV posts nothing', async () => {
     // biome-ignore lint/performance/noDelete: process.env only unsets with delete
     delete process.env.VERCEL_ENV;

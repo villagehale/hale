@@ -2,6 +2,7 @@ import type { AgentClient } from '@hale/agent';
 import { schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { splitBlankLineBubbles, splitSentencesToBubbles } from '~/lib/channel/blank-line-bubbles';
 import { createAddThemYourselfVoice } from '~/lib/channel/caregiver/add-them-yourself';
 import { productionChannelCoachPorts } from '~/lib/channel/coach/runtime';
 import { sendConnectorConnectedText } from '~/lib/channel/connect/connected-notice';
@@ -92,6 +93,11 @@ const LINK_ASK =
   "ask whether they would like the other parent in on the kids' plans, through the join link";
 const OFFER =
   "I can't start one, and a group doesn't bring them in. Want to send the join link from your Family page?";
+/** What a sent reply looks like once a bubble past about 80 characters is split. */
+const asSent = (text: string): string[] => splitBlankLineBubbles(splitSentencesToBubbles(text, 80));
+/** The in-thread walk sends the split. The older walk is one body. */
+const sentAs = (text: string): string[] =>
+  process.env.THREAD_ONBOARDING_V2_ENABLED === 'true' ? asSent(text) : [text];
 
 type LinqPost = { path: string; to: string[] | null; text: string | null };
 type WalkReply = Record<string, unknown> & { reply: string };
@@ -127,6 +133,8 @@ let coachTurns: number;
 let coachReply: string;
 let sequence = 0;
 let walkReplies: WalkReply[];
+/** The last scripted walk reply, re-served when the only retry is the 80-character cap. */
+let lastWalkReply: WalkReply | undefined;
 /** The model's reading of whose number it is, and its own note on the Family page. */
 let otherParent: boolean;
 /** The model's reading of what the number is for, on the number door. Null leaves it out. */
@@ -165,8 +173,27 @@ const client: AgentClient = (() => {
           : `I never text anyone first.${how}`,
       });
     }
+    const problem = call.payload.retry?.problem ?? '';
+    if (problem.includes('runs past about 80') && lastWalkReply) {
+      return structuredReply(request, 'reply', {
+        asks: lastWalkReply.reply.endsWith('?'),
+        parentQuestion: false,
+        connectorsOffered: [],
+        joinPointer: null,
+        claimsSaved: false,
+        asksCount: lastWalkReply.reply.endsWith('?') ? 1 : 0,
+        asksName: false,
+        speaksAsParent: false,
+        joinInProse: false,
+        messageIsYes: false,
+        messageOnlyName: null,
+        questionBeforeList: false,
+        ...lastWalkReply,
+      });
+    }
     const scripted = walkReplies.shift();
     if (!scripted) throw new Error('the walk asked the model for a reply the test did not script');
+    lastWalkReply = scripted;
     return structuredReply(request, 'reply', {
       asks: scripted.reply.endsWith('?'),
       parentQuestion: false,
@@ -208,6 +235,7 @@ beforeEach(() => {
   coachTurns = 0;
   coachReply = 'coach reply';
   walkReplies = [];
+  lastWalkReply = undefined;
   otherParent = true;
   answersTheAsk = true;
   pagePointer = null;
@@ -223,6 +251,9 @@ beforeEach(() => {
   vi.stubEnv('LINQ_GROUP_ONBOARDING_V2_ENABLED', 'true');
   vi.stubEnv('FRIEND_VOICE_MODEL_FIELDS_ENABLED', 'true');
   vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+  // Pinned off: the length path under test retries once, then splits. The Kat
+  // split would send the long reply on the first call.
+  vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'false');
   vi.stubEnv('INTEREST_PASSPORT_ENABLED', '');
   vi.stubEnv('LINQ_API_KEY', 'linq_test_key_not_a_secret');
   vi.stubEnv('LINQ_FROM_E164', LINE);
@@ -843,9 +874,9 @@ describe('a parent who asks Hale to start a group, flag on', () => {
       const { outcome, texts } = await says(ASK);
 
       expect(outcome).toBe('intake');
-      expect(texts.map((post) => [post.path, post.text])).toEqual([
-        [`/chats/${CHAT}/messages`, OFFER],
-      ]);
+      expect(texts.map((post) => [post.path, post.text])).toEqual(
+        sentAs(OFFER).map((text) => [`/chats/${CHAT}/messages`, text]),
+      );
       expect(opened()).toEqual([]);
       expect(await stepStillOpen()).toBeNull();
       expect(await loadOpenSession(db.database, PARENT)).not.toBeNull();
@@ -865,7 +896,7 @@ describe('a parent who asks Hale to start a group, flag on', () => {
 
       const { texts } = await says(ASK);
 
-      expect(texts.map((post) => post.text)).toEqual([OFFER]);
+      expect(texts.map((post) => post.text)).toEqual(sentAs(OFFER));
       expect(calls[1]?.payload.retry?.problem).toContain('cannot start');
       expect(calls[1]?.payload.retry?.problem).toContain(`This message should ${LINK_ASK}.`);
       expect(opened()).toEqual([]);
@@ -882,7 +913,7 @@ describe('a parent who asks Hale to start a group, flag on', () => {
       expect(calls[1]?.payload.retry?.problem).toBe(
         `Exactly one question: ${LINK_ASK}. Never ask for something already known. This message should ${LINK_ASK}.`,
       );
-      expect(texts.map((post) => post.text)).toEqual([OFFER]);
+      expect(texts.map((post) => post.text)).toEqual(sentAs(OFFER));
     });
 
     it(`positive control, ${walk} walk, flag off: the same draft is told main's ask`, async () => {
@@ -959,8 +990,8 @@ describe('what the parent picked, flag on', () => {
 
         const { texts } = await says(body);
 
-        expect(texts.map((post) => post.text)).toEqual([OFFER]);
-        expect(calls).toHaveLength(1);
+        expect(texts.map((post) => post.text)).toEqual(sentAs(OFFER));
+        expect(calls).toHaveLength(walk === 'in_thread' ? 2 : 1);
         const given = (await loadOpenSession(db.database, PARENT))?.firstTouch?.given;
         expect([given?.coparentGroup, given?.coparentGroupMode]).toEqual([undefined, undefined]);
         await says('ok');
@@ -979,7 +1010,7 @@ describe('what the parent picked, flag on', () => {
 
     const { texts } = await says('our group');
 
-    expect(texts.map((post) => post.text)).toEqual([OFFER]);
+    expect(texts.map((post) => post.text)).toEqual(sentAs(OFFER));
     expect(calls[1]?.payload.retry?.problem).toContain(
       'Adding you to a group does not bring the other parent in',
     );
@@ -991,7 +1022,7 @@ describe('what the parent picked, flag on', () => {
 
     const { texts } = await says('our group');
 
-    expect(texts.map((post) => post.text)).toEqual([OFFER]);
+    expect(texts.map((post) => post.text)).toEqual(sentAs(OFFER));
   });
 
   it('a no closes the step', async () => {
@@ -1244,7 +1275,7 @@ describe('the step before it, when the co-parent step is next, flag on', () => {
     const { texts } = await says('skip google');
 
     expect(calls[1]?.payload.retry?.problem).toContain(`This message should ${LINK_ASK}.`);
-    expect(texts.map((post) => post.text)).toEqual([OFFER]);
+    expect(texts.map((post) => post.text)).toEqual(sentAs(OFFER));
   });
 
   it('two items answered at once: the reply asks the co-parent item, with the link', async () => {
@@ -1253,9 +1284,12 @@ describe('the step before it, when the co-parent step is next, flag on', () => {
 
     const { texts } = await says('no google and no reminders');
 
-    expect(calls.map((call) => call.payload.missing)).toEqual([['google', 'schedule', 'coparent']]);
+    expect(calls.map((call) => call.payload.missing)).toEqual([
+      ['google', 'schedule', 'coparent'],
+      ['google', 'schedule', 'coparent'],
+    ]);
     expect(joinTold()).toEqual(IS_THE_LINK);
-    expect(texts.map((post) => post.text)).toEqual([OFFER]);
+    expect(texts.map((post) => post.text)).toEqual(sentAs(OFFER));
   });
 
   it('the name reader, which has no link, has no co-parent ask to write either', async () => {
@@ -1670,7 +1704,7 @@ describe('the reply and the page agree, flag on', () => {
       const { texts } = await says('actually, send me the join link for Sam');
 
       expect(calls[0]?.payload.missing).not.toContain('coparent');
-      expect(texts.map((post) => post.text)).toEqual([reply, FAMILY_PAGE]);
+      expect(texts.map((post) => post.text)).toEqual([...asSent(reply), FAMILY_PAGE]);
       expect(await stepStillOpen()).toBe(true);
     });
   }
@@ -1782,7 +1816,7 @@ describe('the reply and the page agree, flag on', () => {
     const { texts } = await says('4!');
 
     expect(calls[1]?.payload).toMatchObject({ step: 'coparent', missing: ['coparent'] });
-    expect(texts.map((post) => post.text)).toEqual([OFFER]);
+    expect(texts.map((post) => post.text)).toEqual(sentAs(OFFER));
     await says('yes please');
     expect(JSON.stringify(posts)).toContain(FAMILY_PAGE);
   });
@@ -1830,9 +1864,9 @@ describe('a number sent afterwards, flag on', () => {
     const { outcome, texts } = await says('Sam 905-555-0182');
 
     expect(outcome).toBe('intake');
-    expect(texts.map((post) => [post.path, post.text])).toEqual([
-      [`/chats/${CHAT}/messages`, OFFER],
-    ]);
+    expect(texts.map((post) => [post.path, post.text])).toEqual(
+      sentAs(OFFER).map((text) => [`/chats/${CHAT}/messages`, text]),
+    );
     expect(toTheCoParent()).toEqual([]);
     expect(coachTurns).toBe(0);
   });
@@ -1988,8 +2022,10 @@ describe('a number sent afterwards, flag on', () => {
       name: null,
       otherParent: 'read_it',
       words: 'her number is',
-      answering: { to: 'the_coparent_ask', lastFromHale: OFFER },
+      answering: { to: 'the_coparent_ask' },
     });
+    // Both bubbles share a timestamp, so either sentence of the sent reply can be last.
+    expect(asSent(OFFER)).toContain(calls.at(-1)?.payload.facts.answering?.lastFromHale);
   });
 
   for (const body of ['Dr Patel 905-555-0182', 'Nana 905-555-0182']) {

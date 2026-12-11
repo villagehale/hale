@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_V1Qca7-PFPThytMP06rR0QY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Toronto winter swim registration opens Tue Dec 8 at 7 a.m.",
+        "citations": null,
+        "_gemini_signature": "ErsJCrgJAVjVB3uuGop4i4jP1Rv26q6xZrUHu+P4oFmx1niycfN3R4PDR165wPqwPeFZV8Dxtpu5LyHcC8QXEtPYBU2d8xEP55bQoQVcWJRnweyG06Ctw4O4bGbiZ0nXt3MbUCx9xO7oBZP54x048tq2Eb1v8YUjY9tl+ODoqF0QSG/FBr0AHh7BJs0RX/sHKOa5N+npWei5iOLeRymuzLNYcjQpUjQ+89cJn2QrdgQZHyusrfSdSbt4jpjXXBISeGNTlqriX/uB1G/5QAwo5v8rEEERqoHwSI8heIRGE8TaLc0Ut2B7aD83Q3xNG5t2ayfN7xNLmpWMq78xCVDaTrFgvoc0Ffh5XyWWd/znM2iCP2WvxbWsxdlFtbm4arXH8k+T2fmIrjogrY2X7O1RYWGPFBbowV0+gPZlNpNCONjppX/UBDEIgoKMYoKUw/vKXEs2IMwHYLx+5olkuU2J75D4eF3QqR1jurydsLZQ6CYHI4sOaawyPJVVBEc4XfVwZuir/phUKiUqQmzCPrD6c8Lkmdx5zxNvkblouy9tB0Xiot4uPeTPzCU5YTv8UkK3cg5xuFvJ9vNAE0cb1vKmQZcFaAxhCdT2S2UK59sdzZ1jlbvB2/SFohfT39LuR1MP1N7HaZxczTNVKzLOkqfylIg3/o4KD6TtY/yGAj2Gr5rVJn6ctMlNkB7Znbd9JC7QGiUTQbn5mR6cMU9osCqfo8I6GnZlumOMFVKKcJdpgti4YuEUf3b8lX+7vNCwpxOLyxgehTo+plOzCLZ21bTrsm45sRrOiFeJF9LZg7EEy5eT3pFg6xBlhyCe2lrDLIqAmJsMvfTFM6ySXixG0wTWT39CoNUocB3oUSxZCvh+bMffNJldM3LUoZ9D+HJsygvUtsS2Mq+j+MZextwgtfkVsK3muXCeP4jnk8KddHI1OwHE2uRDbLn7upAXrTAOPjFPN3Hqk+unhUSfOOTmQ2ZulRj2m0YSlNrFyXVDAZlq9sbRLOzSb2pUElUh0/lDgbj7CYqdu9t/EMOwNBbiGZzIO4OylBKVCSBV5mTypM21QZOmi69bbCpjotQuL8AbNP/+9mCgjNVJnqdnoh/ty6ofUNVdVFyWH8GJKwYyj+7hwOz0lPiHPyX5dKn7b4V7y9Zi4W7pyeSkh30ViBgazXRuObFvt2nq7kReIHrmDjQKQ2obdBY5EJpMVH8wJ+nnsWt0pfSHbHwWro5N+yaBFeR0YgD0++ldkbP5AmTyT93hzK/chxjUlPl/ob4kkTrbRCAnQWGCvUUxlrkx0KlnHSHbl0L9cRWEnsI2AGZLEOL00mwVSOSD3oa5DS51Nz+O+l2BT6WM1LuZPmnySmoh+bBdLqoE7ryt4qgp0zIjd4Xb1dETDTS02BleA/hVDlietGalvFRzukXfUyo4Wa2oeawDK6Lk7+3060VVzLb76n7kXr4djT5Nhs5AUIrPIHOjUk9vWwdyUzM06hXEadYl9BpXHYk8BuSQENOGrR9Vti3sZLiN9OgRDY9KpcHgNqX3la94xl0Lt/tRQWoGiA4LlpCjqxuIQLA4D8jFrIHaCF/M1Rh7w3ZCi+YONJ2BAokz/QRbBhxTm7iL4/u22NLOZ0E="
+      }
+    ],
+    "usage": {
+      "input_tokens": 19339,
+      "output_tokens": 304,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2444
+}

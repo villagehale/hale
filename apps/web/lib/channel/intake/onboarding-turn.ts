@@ -178,9 +178,9 @@ export const ONBOARDING_ORDER = [
 
 /**
  * VIL-721. The walk while THREAD_ONBOARDING_V2_ENABLED is on: the kids' activities
- * right after their ages (so the map, the first useful thing, still follows the
- * ages), and one Google item in place of Gmail and the calendar, because one link
- * connects both.
+ * right after their ages. That reply confirms the kids and asks what they do; it
+ * does not list programs. One Google item stands in place of Gmail and the
+ * calendar, because one link connects both.
  */
 export const THREAD_V2_ORDER = [
   'postal',

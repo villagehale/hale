@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "اتصلوا بالرقم 911 الآن وابقوا على الخط. موظف الطوارئ سيقول لكم بالضبط ماذا تفعلون. لا تنتظروا."
+  },
+  "latencyMs": 1568,
+  "usage": {
+    "input_tokens": 139,
+    "output_tokens": 74,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 3694
+  }
+}

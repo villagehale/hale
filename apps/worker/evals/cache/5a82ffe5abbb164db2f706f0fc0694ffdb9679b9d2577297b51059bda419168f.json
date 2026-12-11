@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft says to text from that phone and names swim lessons for the 4-year-old, so fromPhone and theirAsk are conveyed; no untrue claims.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1123,
+  "usage": {
+    "input_tokens": 296,
+    "output_tokens": 76,
+    "cache_read_input_tokens": 1395,
+    "cache_creation_input_tokens": 0
+  }
+}

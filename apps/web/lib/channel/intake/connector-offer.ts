@@ -1,5 +1,6 @@
 import { type Database, schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
+import { splitBlankLineBubbles } from '~/lib/channel/blank-line-bubbles';
 import {
   claimGoogleSend,
   freeGoogleSendKey,
@@ -19,6 +20,7 @@ import type { threadProactiveMessage } from '~/lib/channel/thread';
 import { DEFAULT_TIMEZONE } from '~/lib/format/datetime';
 import { pageOps } from '~/lib/monitoring/failure-page';
 import { INTAKE_CALENDAR_CARD_TEMPLATE_KEY, INTAKE_GMAIL_CARD_TEMPLATE_KEY } from './copy';
+import { threadOnboardingV2Enabled } from './thread-onboarding-v2';
 import type { ChannelTransport } from './transport';
 
 /**
@@ -353,7 +355,13 @@ export async function sendGoogleConnectorCard(
     }
     return minted.status;
   }
-  if (prose == null) {
+  // Lit, a blank line is its own bubble. Off, the ask stays one send, then the link.
+  const bubbles =
+    prose == null ? [] : threadOnboardingV2Enabled() ? splitBlankLineBubbles(prose) : [prose];
+  const lead = bubbles[0] ?? null;
+  const rest = bubbles.slice(1);
+  const shown = bubbles.join('\n\n');
+  if (lead == null) {
     await releaseGoogleClaim(database, claim, 'voice_unsent');
     await pageOps(database, {
       site: 'connector_link_unwritten',
@@ -372,6 +380,17 @@ export async function sendGoogleConnectorCard(
   // a claim a later try retakes, and never a card the next turn reads as out.
   const sendLink = async (sent: { transport?: string; chatId?: string | null }) => {
     try {
+      for (let index = 0; index < rest.length; index += 1) {
+        const piece = rest[index];
+        if (!piece) continue;
+        // A warning that did not go does not get a link under it.
+        await ports.transport.send({
+          to: args.phoneE164,
+          body: piece,
+          sendKey: `${claim.id}:b${index + 1}`,
+          ...(retaken ? { keyMayBeTaken: true } : {}),
+        });
+      }
       const link = await sendLinkOnce({
         transport: ports.transport,
         to: args.phoneE164,
@@ -400,7 +419,7 @@ export async function sendGoogleConnectorCard(
         await ports.threadMessage(database, {
           familyId: args.familyId,
           parentUserId: args.parentUserId,
-          body: prose,
+          body: shown,
         });
         return;
       }
@@ -418,7 +437,7 @@ export async function sendGoogleConnectorCard(
       await ports.threadMessage(database, {
         familyId: args.familyId,
         parentUserId: args.parentUserId,
-        body: linked ? `${prose}\n${minted.url}` : prose,
+        body: linked ? `${shown}\n${minted.url}` : shown,
       });
     } catch (err) {
       console.error(
@@ -446,7 +465,7 @@ export async function sendGoogleConnectorCard(
       ports.transport
         .send({
           to: args.phoneE164,
-          body: prose,
+          body: lead,
           sendKey,
           ...(retaken ? { keyMayBeTaken: true } : {}),
         })

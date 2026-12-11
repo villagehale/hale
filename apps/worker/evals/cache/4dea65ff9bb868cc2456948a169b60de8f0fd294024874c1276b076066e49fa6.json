@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_aFQca9PfJNvl5NoP16idwAY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Toronto Winter 2027 swim registration opens Tue Dec 8 at 7 a.m.",
+        "citations": null,
+        "_gemini_signature": "EosKCogKAVjVB3tEqGQLzNf9KnlD+F2pm27SPlnE5xX1yK3p6OKJO4hnhKhe6GAOrmIiIKQL2wMzZgbGyr9Jun5pgLbV6Ug041EFBm/EBTebfuVpW+qjfGNmIYxcYZpGOGOhJNiZwAoin2iyW8CzC9ja72stNgIoqJRARrPoMUU5EdwxAgdMkvJQyNBxQNsPJ/gFucZThfB4cs4SSefExwTPa1U1j1fMZP1wMRT9SKCHUjLT2d2mE6L/sg/35yVOCKH6WouHJSd7j2FoCQi0BAgbZVkKbSP+vE709WClRnioWP0iBcN53hY83BSAlX7IGsvAsNcznIKAl656hI+3neH/pd8iNJt9Yp3Fz6HcdyWADhY9OlclLtdxMe3lQY3U91jA691T2Rbp1pbv2JV/s78tj4yBZvxlPBzgLuRyis27xKbHXtt91HaGM/8Aom4R9XxuhqbEiXPbawZQPZe9dM36bD+xeZrcHr1tLbRGI2YVONoNpUYWat1QitTPh/2Zdca8W4lGkMcKmh66b/uEfRkegYRgZ4xTojy6FpSyVkiLfgpi2U9PGlB29IL/OPCT2/91pbIkTTm8tg0cj2XGn+d/tbneXKs0igrNk/CoJSVRwDvZAdrdlU4frnUvhyQwrejnfUmr/n/tfXdC4mmUdSV2K6ExD6+0+f/VHfVQmm5PvSF8kzfXZCTdZqqMxkaKe550KdM2sJ6RrLMfOij/e+ycsC/iphMimJiQGRvyR5eSMLj0DOpdD9EKa1AQPC9XfXQu33McRFMqzvl1XIbT3AzLZPPCVksUZq6UT7Fa10cRXG9w46VLEdHnExVhoBbHmr/p8ur7CFG0rZ3xLDSDtaJP2Gv972hir5Z/oP3Sk6H89+Pohqg0nc1e1VGw1ODxRvxTxlWezm6/WYlmMbm2A/3FDfB1c0is1/nFgZI/AeLZqFncC8TCH/ZsjsiyXSP6jSE5gSdtIo5mqN1NnpnAgBfJW2rdtTUZnaXkKJOulpx53Avgk15q++bmkwowSftN2kLcVVGEIggzVm56K4l7V1jKhFyQ8fLDaeHurxOwc2AjRMo33X5bSHpd65SmajFQ55+62D8SdkaK6DHQPbnLI4QgzhrmESNHNlign5aXLaoEL2ET3NBki7mWP6Ug3v0iGfVkMQD8xs6uT7qabVkIfYB8FdaUtrNSZFpHneQWKMnX+Br6N5hpL27zx0UzyPa7i3L4N5BOaIwfoEs5pzbvzVW+aB9yJyAoDtNIZH5h5VOcQKCI6E2edPmqcRhI4/QbPBUTeOy89Q9O/qeR3hgf6GMBASDAcEJecqlnm0t5RkjXleAfcooV6c7r6Wqj7svYk4Lh1s7MX7eA7REeRCJS5vK4obqcXwwkFFig1rZmBPKlqDZ4qm3avmI5HApm+IB3knKif7UxuJUbiHnQr6ijy/hnYa9/bDfh/BzS9PSXjwscwMbsGlHXNLs+CsGil3gWoiXRZvnWOQPJm55KCSRSlNHqMFwQZeWAbopivscTkdZnWpmegkXHHNlCixX6c3yADt9v9XtU3HQX678aGDtkiumj+icwfDSXfhjp2VOpd622YJz0+Gc1IaPE5cWtL3EQQlbpgHOY2l1OXxgTvkztPB08qKcEq2wMwDpTTZYxJMGty027utXPZqYK8yMoW4Azeqj5yVGNYSWYCG3Uaf6z775K2XWUwNUu5CAq0eyfA++WHKUXp04ihOfKh4NPzA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 330,
+      "cache_read_input_tokens": 17290,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2656
+}

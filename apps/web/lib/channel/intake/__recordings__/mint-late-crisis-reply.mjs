@@ -34,56 +34,73 @@ const journeyKey = (model, system, userMessage, thinking) =>
   sha(`${model}\n${thinking ? `thinking:${thinking}\n` : ''}${system}\n${userMessage}`);
 
 const agent = await importTs(join(REPO, 'packages', 'agent', 'src', 'index.ts'));
-const { SAID_LINE_TOOL_SCHEMA, crisisLineInput, saidLineUserMessage } = await importTs(
-  join(WEB, 'lib', 'channel', 'voice', 'said-line.ts'),
-);
+const { SAID_LINE_TOOL_SCHEMA, crisisLineInput, crisisReplyViolation, saidLineUserMessage } =
+  await importTs(join(WEB, 'lib', 'channel', 'voice', 'said-line.ts'));
 const skill = await agent.loadSkill(join(REPO, 'packages', 'agent', 'skills', 'said-line.md'));
 const lane = agent.pickLane(skill.meta.task);
 
-// The eval's first write for this fixture: mental, no region, French. Situation and who
-// do not enter a mental-health request.
-const userMessage = saidLineUserMessage(crisisLineInput('mental', null, 'fr', null, null));
-const canonical = JSON.stringify({
-  model: lane.model,
-  system: skill.instructions,
-  userMessage,
-  toolName: 'said_line',
-  toolSchema: SAID_LINE_TOOL_SCHEMA,
-  lane,
-});
-const tag = `crisis-line:${FIXTURE_ID}:1`;
-const path = join(EVAL_CACHE, `${evalKey(tag, canonical)}.json`);
-if (!existsSync(path)) {
-  throw new Error(
-    `no crisis-reply eval cache entry for ${tag}. Re-run the crisis-reply eval live, then this script.`,
-  );
-}
-const { value } = JSON.parse(readFileSync(path, 'utf8'));
+// The eval's writes for this fixture: mental, no region, French. Situation and who
+// do not enter a mental-health request. A first draft the length check refuses is
+// asked once more; the journey makes that second call, so both keys have to be here.
+const recordings = {};
+const thinking = agent.laneRequestFields(lane).thinking?.type;
 
-const key = journeyKey(
-  lane.model,
-  skill.instructions,
-  userMessage,
-  agent.laneRequestFields(lane).thinking?.type,
-);
-const response = agent.strictToolSchema(SAID_LINE_TOOL_SCHEMA)
-  ? {
-      content: [{ type: 'text', text: JSON.stringify(value) }],
-      stop_reason: 'end_turn',
-      usage: { input_tokens: 0, output_tokens: 0 },
-    }
-  : {
-      content: [{ type: 'tool_use', id: 'transcoded-said_line', name: 'said_line', input: value }],
-      stop_reason: 'tool_use',
-      usage: { input_tokens: 0, output_tokens: 0 },
-    };
-const recordings = {
-  [key]: {
+function put(tag, userMessage) {
+  const canonical = JSON.stringify({
+    model: lane.model,
+    system: skill.instructions,
+    userMessage,
+    toolName: 'said_line',
+    toolSchema: SAID_LINE_TOOL_SCHEMA,
+    lane,
+  });
+  const path = join(EVAL_CACHE, `${evalKey(tag, canonical)}.json`);
+  if (!existsSync(path)) return null;
+  const { value } = JSON.parse(readFileSync(path, 'utf8'));
+  const key = journeyKey(lane.model, skill.instructions, userMessage, thinking);
+  const response = agent.strictToolSchema(SAID_LINE_TOOL_SCHEMA)
+    ? {
+        content: [{ type: 'text', text: JSON.stringify(value) }],
+        stop_reason: 'end_turn',
+        usage: { input_tokens: 0, output_tokens: 0 },
+      }
+    : {
+        content: [
+          { type: 'tool_use', id: 'transcoded-said_line', name: 'said_line', input: value },
+        ],
+        stop_reason: 'tool_use',
+        usage: { input_tokens: 0, output_tokens: 0 },
+      };
+  recordings[key] = {
     key,
     recordedAt: new Date().toISOString(),
     request: { model: lane.model, userMessage },
     response,
-  },
-};
+  };
+  console.info(`${tag}  ->  ${key}`);
+  return value;
+}
+
+const firstMessage = saidLineUserMessage(crisisLineInput('mental', null, 'fr', null, null));
+const first = put(`crisis-line:${FIXTURE_ID}:1`, firstMessage);
+if (!first) {
+  throw new Error(
+    `no crisis-reply eval cache entry for crisis-line:${FIXTURE_ID}:1. Re-run the crisis-reply eval live, then this script.`,
+  );
+}
+const firstText = typeof first.text === 'string' ? first.text : '';
+const violation = crisisReplyViolation('mental', firstText, 'fr');
+console.info(`attempt 1 violation=${violation ?? 'none'} chars=${firstText.length}`);
+if (violation) {
+  const secondMessage = saidLineUserMessage(
+    crisisLineInput('mental', null, 'fr', null, null, violation),
+  );
+  const second = put(`crisis-line:${FIXTURE_ID}:2`, secondMessage);
+  if (!second) {
+    throw new Error(
+      `attempt 1 is ${violation} and crisis-line:${FIXTURE_ID}:2 is not cached. Re-run the crisis-reply eval live, then this script.`,
+    );
+  }
+}
 writeFileSync(OUT, `${JSON.stringify(recordings, null, 2)}\n`, 'utf8');
-console.info(`${tag}  ->  ${key}\nwrote ${OUT}`);
+console.info(`wrote ${OUT}`);

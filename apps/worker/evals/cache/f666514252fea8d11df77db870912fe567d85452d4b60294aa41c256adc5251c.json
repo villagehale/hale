@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reply": "Sorry the link didn't work, Dana. I can send you a fresh one.\n\nWant me to do that now, or would you rather wait? Either way, which reminders do you want: Maya's Saturday swim at the rec centre, or Tuesday story time?",
+    "asks": true,
+    "parentQuestion": true,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "handOff": "fresh_link",
+    "scheduleDone": false
+  },
+  "latencyMs": 1714,
+  "usage": {
+    "input_tokens": 913,
+    "output_tokens": 292,
+    "cache_read_input_tokens": 6241,
+    "cache_creation_input_tokens": 0
+  }
+}

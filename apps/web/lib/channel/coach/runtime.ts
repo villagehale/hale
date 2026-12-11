@@ -217,8 +217,14 @@ import {
   productionRegistrationContextPorts,
 } from './registration-context';
 import { registrationDateHandedToTurn } from './registration-date-handed';
-import { redactTeenNames } from './reply';
-import { type ReplyChild, joinReplyBubbles, toSmsBubbles, toSmsReply } from './reply';
+import {
+  type ReplyChild,
+  joinReplyBubbles,
+  redactTeenNames,
+  settleKatReplyBubbles,
+  toSmsBubbles,
+  toSmsReply,
+} from './reply';
 import {
   type TurnOfferLedger,
   buildChannelCoachTools,
@@ -1681,10 +1687,21 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                     }),
               };
               // A lit turn's reply breaks between bubbles and nowhere else. A Gmail draft
-              // notice is a receipt to read, so it is one bubble.
-              const reply = bubblesLit
-                ? joinReplyBubbles(toSmsBubbles(spoken, { ...smsArgs, bubbles: !noticeReady }))
-                : toSmsReply(spoken, smsArgs);
+              // notice is a receipt to read, so it is one bubble. Kat reply, when it is
+              // lit, breaks a bubble past one phone line where the model already broke
+              // the sentence. A dark turn is the branch below.
+              const reply =
+                katReply && !noticeReady
+                  ? joinReplyBubbles(
+                      settleKatReplyBubbles(
+                        bubblesLit
+                          ? toSmsBubbles(spoken, { ...smsArgs, bubbles: true })
+                          : [toSmsReply(spoken, smsArgs)],
+                      ),
+                    )
+                  : bubblesLit
+                    ? joinReplyBubbles(toSmsBubbles(spoken, { ...smsArgs, bubbles: !noticeReady }))
+                    : toSmsReply(spoken, smsArgs);
               await ports.recordRun(record('completed'));
               const card = experienceCard as ExperienceCardIntent | null;
               const capabilityNotes: CapabilityNotes | null =

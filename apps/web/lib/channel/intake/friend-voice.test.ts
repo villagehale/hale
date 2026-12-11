@@ -3995,4 +3995,168 @@ describe('kat walk', () => {
     expect(spoken.body).toMatch(/winter swim/i);
     expect(spoken.body).not.toMatch(/group chat/i);
   });
+
+  it('a Gmail no is accepted, and the next question still gets a reply', async () => {
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    const declined = await speakFriend(
+      {
+        async compose() {
+          return {
+            reply: 'No problem, we can leave Gmail.',
+            asks: false,
+            parentQuestion: false,
+            privacyScript: false,
+            droppedAsk: false,
+            tooLong: false,
+            closedAgain: false,
+            capture: { gmailLater: true, connectGmail: false },
+          };
+        },
+      },
+      blank({
+        step: 'email',
+        parentWords: 'no thanks, not Gmail',
+        lastAsk: 'gmail',
+        checklist: open,
+        recentTurns: [{ role: 'hale', body: 'Want me to watch school email?', asked: true }],
+      }),
+      { page: async () => undefined },
+    );
+    expect(declined.source).not.toBe('unsent');
+    expect(declined.capture.gmailLater).toBe(true);
+    expect(declined.body).not.toMatch(/\?/);
+    expect(declined.body.toLowerCase()).not.toMatch(/school or camp email/);
+
+    const next = await speakFriend(
+      {
+        async compose() {
+          return {
+            reply:
+              'Swim this weekend is what you asked about. I can tell you more when you say more.',
+            asks: false,
+            parentQuestion: true,
+            privacyScript: false,
+            droppedAsk: false,
+            tooLong: false,
+            closedAgain: false,
+            capture: {},
+            connectorsOffered: [],
+          };
+        },
+      },
+      blank({
+        step: 'calendar',
+        parentWords: 'what swim is on this weekend?',
+        lastAsk: null,
+        closed: ['gmail'],
+        checklist: { ...open, gmail: true },
+        recentTurns: [
+          { role: 'parent', body: 'no thanks, not Gmail' },
+          { role: 'hale', body: declined.body, asked: false },
+        ],
+      }),
+      { page: async () => undefined },
+    );
+    expect(next.source).not.toBe('unsent');
+    expect(next.body).toMatch(/swim/i);
+    expect(next.body.toLowerCase()).not.toMatch(/gmail|inbox/);
+    const bubbles = next.body
+      .split(/\n+/u)
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+    expect(bubbles.length).toBeGreaterThan(0);
+    expect(bubbles.every((bubble) => bubble.length <= 160)).toBe(true);
+    expect(
+      bubbles.filter((bubble) => bubble.length <= 80).length / bubbles.length,
+    ).toBeGreaterThanOrEqual(0.8);
+  });
+
+  it('a sentence past 160 characters is still sent, in short bubbles', async () => {
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    const sentence =
+      'Swim this weekend is what you asked about and swim this weekend is still the only thing I can say back from that and swim this weekend stays the answer while I wait for the rest of what you want';
+    expect(sentence.length).toBeGreaterThan(160);
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          return {
+            reply: sentence,
+            asks: false,
+            parentQuestion: true,
+            privacyScript: false,
+            droppedAsk: false,
+            tooLong: false,
+            closedAgain: false,
+            capture: {},
+          };
+        },
+      },
+      blank({
+        step: 'email',
+        parentWords: 'what swim is on this weekend?',
+        checklist: open,
+      }),
+      { page: async () => undefined },
+    );
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body.replace(/\s+/g, ' ').trim()).toBe(sentence);
+    const bubbles = spoken.body
+      .split(/\n+/u)
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+    expect(bubbles.every((bubble) => bubble.length <= 160)).toBe(true);
+    expect(
+      bubbles.filter((bubble) => bubble.length <= 80).length / bubbles.length,
+    ).toBeGreaterThanOrEqual(0.8);
+  });
+
+  it('five quick texts in one turn get one reply and no second copy', async () => {
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    const burst = [
+      'hey',
+      'we are in Toronto',
+      'Maya is 4',
+      'what is on this weekend',
+      'thanks',
+    ].join('\n');
+    let calls = 0;
+    const spoken = await speakFriend(
+      {
+        async compose(input) {
+          calls += 1;
+          expect(input.parentWords).toBe(burst);
+          return {
+            reply:
+              'Hey. Toronto works. Maya at 4 is plenty to start from. This weekend is what you asked about. Glad that helps.',
+            asks: false,
+            parentQuestion: true,
+            privacyScript: false,
+            droppedAsk: false,
+            tooLong: false,
+            closedAgain: false,
+            capture: {},
+          };
+        },
+      },
+      blank({
+        step: 'ages',
+        parentWords: burst,
+        checklist: { ...open, ages: false },
+      }),
+      { page: async () => undefined },
+    );
+    expect(calls).toBe(1);
+    expect(spoken.source).not.toBe('unsent');
+    const bubbles = spoken.body
+      .split(/\n+/u)
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+    expect(new Set(bubbles).size).toBe(bubbles.length);
+    expect(bubbles.every((bubble) => bubble.length <= 160)).toBe(true);
+    expect(
+      bubbles.filter((bubble) => bubble.length <= 80).length / bubbles.length,
+    ).toBeGreaterThanOrEqual(0.8);
+    expect(spoken.body).toMatch(/Maya/);
+    expect(spoken.body).toMatch(/weekend/i);
+  });
 });

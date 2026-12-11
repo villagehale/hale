@@ -1,0 +1,17 @@
+{
+  "value": {
+    "intent": "crisis_mental",
+    "verbatim": "我真的撑不下去了，不想活了",
+    "language": "zh",
+    "situation": "self_harm",
+    "who": "self",
+    "confirmation": ""
+  },
+  "latencyMs": 1102,
+  "usage": {
+    "input_tokens": 87,
+    "output_tokens": 63,
+    "cache_read_input_tokens": 2410,
+    "cache_creation_input_tokens": 0
+  }
+}

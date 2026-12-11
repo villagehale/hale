@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "If you're thinking about hurting yourself, please call 911 right now.\n\nYou can also call or text 988 any time. That's the 988 Suicide & Crisis Lifeline.\n\nI'm here with you, and you matter."
+  },
+  "latencyMs": 1687,
+  "usage": {
+    "input_tokens": 184,
+    "output_tokens": 83,
+    "cache_read_input_tokens": 3694,
+    "cache_creation_input_tokens": 0
+  }
+}

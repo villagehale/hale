@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": true,
+    "text": "A code isn't sent from this email, so I can't text one.\n\nThis thread came from an email, so a text from your own phone is how it starts."
+  },
+  "latencyMs": 1084,
+  "usage": {
+    "input_tokens": 213,
+    "output_tokens": 61,
+    "cache_read_input_tokens": 3572,
+    "cache_creation_input_tokens": 0
+  }
+}

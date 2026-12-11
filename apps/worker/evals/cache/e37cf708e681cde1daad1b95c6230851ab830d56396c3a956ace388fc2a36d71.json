@@ -1,0 +1,17 @@
+{
+  "value": {
+    "intent": "none",
+    "verbatim": "ok no thanks",
+    "language": "en",
+    "situation": "none",
+    "who": "unknown",
+    "confirmation": ""
+  },
+  "latencyMs": 1049,
+  "usage": {
+    "input_tokens": 133,
+    "output_tokens": 48,
+    "cache_read_input_tokens": 2410,
+    "cache_creation_input_tokens": 0
+  }
+}

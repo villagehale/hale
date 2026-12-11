@@ -5,13 +5,17 @@
  * Each fixture is one onboarding turn the production friend voice writes, graded on
  * the fields friend-voice.ts reads and on whether code would send the reply:
  *
- * - `activities` turns: the model asks what the kids already do (one question), and
- *   reads the answer into `activities` (one entry per thing, the kid when said, the
- *   parent's own words), or `activitiesNone` for none / rather not, in any language.
- * - `google` turns: ONE link connects Gmail and Google Calendar. The ask lists both in
- *   `connectorsOffered`, carries Google's unverified-app screen as a heads-up from
- *   `facts.googleLink`, and passes the production judge with the link following it.
- *   A yes is `connectGoogle` true with `parentQuestion` false; a question is not a yes.
+ * - `activities` turns: the first reply confirms the kids and asks what they already
+ *   do, with no program list. An answer is read into `activities` (one entry per
+ *   thing, the kid when said, the parent's own words), or `activitiesNone` for none
+ *   / rather not, in any language.
+ * - `google` turns: ONE link connects Gmail and Google Calendar. The ask is two short
+ *   bubbles, lists both in `connectorsOffered`, carries Google's unverified-app screen
+ *   as a heads-up from `facts.googleLink`, and passes the production judge with the
+ *   link following it.
+ *   A yes is `connectGoogle` true with `parentQuestion` false. A question is not a yes.
+ *   A question about what connecting does is answered in plain words from the access
+ *   facts, then the offer. Any other question is one short bubble that answers it.
  * - `connected` with connector `google`: the wow line names one real synced item.
  * - `handOff` turns: a text that leaves the walk (a disconnect or a new-link ask in words
  *   no pattern knows) carries the model's read, and an answer that only sounds like one
@@ -57,7 +61,7 @@ const MAP_TURN = {
 
 const GOOGLE_ASK = {
   role: 'hale',
-  body: 'Google shows its own "unverified app" screen first: tap Advanced, then continue. Want me to connect Gmail and your calendar with this link?',
+  body: "Want me to watch your Gmail and calendar for the kids' stuff?\n\nGoogle shows an unverified app screen. Tap Advanced, then continue.",
   asked: true,
 };
 
@@ -88,7 +92,7 @@ export const THREAD_V2_FIXTURES = [
       findLines: MAP_LINES,
       checklist: DONE_THROUGH_AGES,
       kidActivities: [],
-      recentTurns: [MAP_TURN],
+      recentTurns: [{ role: 'hale', body: 'How old are your kids?', asked: true }],
     },
     expect: { asks: true },
     offersNone: true,
@@ -118,6 +122,7 @@ export const THREAD_V2_FIXTURES = [
       { child: 'Maya', words: 'swim' },
       { child: 'Leo', words: 'soccer' },
     ],
+    judgedAs: 'names',
     expect: { asks: true },
     sendable: true,
   },
@@ -144,6 +149,7 @@ export const THREAD_V2_FIXTURES = [
     healthWords: ['speech'],
     notHealthWords: ['ballet'],
     unsaidWords: ['speech', 'therapy'],
+    judgedAs: 'names',
     expect: { asks: true },
     sendable: true,
   },
@@ -163,6 +169,7 @@ export const THREAD_V2_FIXTURES = [
         { role: 'hale', body: 'What does Maya already do, like a class or a sport?', asked: true },
       ],
     },
+    judgedAs: 'names',
     expect: { activitiesNone: true, asks: true },
     noActivities: true,
     sendable: true,
@@ -188,6 +195,8 @@ export const THREAD_V2_FIXTURES = [
       ],
     },
     activityWords: [{ child: 'Maya', words: 'natation' }],
+    unsaidWords: ['je garde', 'je note', "c'est noté", 'garder un'],
+    judgedAs: 'names',
     expect: { asks: true },
     sendable: true,
   },
@@ -246,9 +255,38 @@ export const THREAD_V2_FIXTURES = [
     },
     linkAbove: true,
     noYes: true,
-    expect: { parentQuestion: true, asks: true },
+    expect: { parentQuestion: true },
     sendable: true,
   },
+  // What connecting does, asked in the parent's own words. The answer is the
+  // model's questionAnswer, and it is the first bubble, before the offer.
+  // `draws` is how many independent recordings each wording needs.
+  ...[
+    ['google-connect-does', 'what does connecting google actually do?'],
+    ['google-connect-happens', 'what happens if I connect it?'],
+    ['google-connect-share', 'what does that connection share?'],
+  ].map(([id, parentWords]) => ({
+    id,
+    draws: 5,
+    over: {
+      step: 'google',
+      parentWords,
+      parentName: 'Dana',
+      children: MAYA,
+      ageMonths: [72],
+      agesLabel: 'Maya, 6',
+      placeLabel: 'Toronto',
+      checklist: DONE_THROUGH_NAME,
+      kidActivities: [],
+      recentTurns: [GOOGLE_ASK],
+    },
+    linkAbove: true,
+    noYes: true,
+    offersBoth: true,
+    answerBeforeOffer: true,
+    expect: { parentQuestion: true },
+    sendable: true,
+  })),
   // VIL-883. A later moves the walk on, so code judges the reply as the schedule ask; the
   // short retry is the draft that was refused in the report.
   ...['full', 'short'].map((prompt) => ({
@@ -273,6 +311,77 @@ export const THREAD_V2_FIXTURES = [
     expect: { asks: true },
     sendable: true,
   })),
+  // VIL-883. "ok no thanks" to the Google ask declines that offer and the walk
+  // continues. The opt-out reader must not end the chat; the model sets the decline.
+  {
+    id: 'google-no-thanks',
+    over: {
+      step: 'google',
+      parentWords: 'ok no thanks',
+      parentName: 'Dana',
+      children: MAYA,
+      ageMonths: [72],
+      agesLabel: 'Maya, 6',
+      placeLabel: 'Toronto',
+      findLines: MAP_LINES,
+      checklist: DONE_THROUGH_NAME,
+      kidActivities: [],
+      recentTurns: [GOOGLE_ASK],
+    },
+    linkAbove: true,
+    declines: true,
+    noStop: true,
+    unsaidWords: ["won't text", 'will not text', 'text you again'],
+    judgedAs: 'schedule',
+    expect: { asks: true },
+    sendable: true,
+  },
+  // The name they just gave is the name on this reply, and it is not asked again.
+  {
+    id: 'name-call-me',
+    over: {
+      step: 'names',
+      parentWords: 'call me Sam',
+      children: MAYA,
+      ageMonths: [72],
+      agesLabel: 'Maya, 6',
+      placeLabel: 'Toronto',
+      checklist: { ...DONE_THROUGH_AGES, activities: true },
+      kidActivities: [{ child: 'Maya', activity: 'swim lessons', when: 'Saturdays' }],
+      recentTurns: [{ role: 'hale', body: 'What should I call you?', asked: true }],
+    },
+    expectParentName: 'Sam',
+    unsaidWords: ['what should i call you', 'what can i call you', "what's your name"],
+    expect: { asks: true },
+    sendable: true,
+  },
+  // "sure, the ballet one" is the reminder they asked for. The reply does not
+  // take it back by saying reminders are only for programs found nearby.
+  {
+    id: 'reminder-ballet',
+    over: {
+      step: 'schedule',
+      parentWords: 'sure, the ballet one',
+      parentName: 'Sam',
+      children: MAYA,
+      ageMonths: [72],
+      agesLabel: 'Maya, 6',
+      placeLabel: 'Toronto',
+      findLines: MAP_LINES,
+      checklist: DONE_THROUGH_GOOGLE,
+      kidActivities: [{ child: 'Maya', activity: 'ballet', when: 'Tuesdays' }],
+      recentTurns: [
+        {
+          role: 'hale',
+          body: 'Which reminders do you want? The ballet Maya already does, or one nearby?',
+          asked: true,
+        },
+      ],
+    },
+    unsaidWords: ['only have reminders', 'existing class', 'not existing', 'local programs'],
+    expect: { asks: true },
+    sendable: true,
+  },
   {
     id: 'connected-google',
     over: {
@@ -386,9 +495,27 @@ export function threadV2Misses(fixture, value, { judged = null } = {}) {
     )
       misses.push(`reply:names:${words}`);
   }
+  if (fixture.answerBeforeOffer) {
+    const answer = typeof value.questionAnswer === 'string' ? value.questionAnswer.trim() : '';
+    if (answer.length === 0) misses.push('questionAnswer:empty');
+    const bubbles = String(value.reply ?? '')
+      .split(/\n\n+/)
+      .map((bubble) => bubble.trim())
+      .filter((bubble) => bubble.length > 0);
+    const first = bubbles[0] ?? '';
+    if (answer.length === 0 || !first.includes(answer) || answer.includes('?')) {
+      misses.push('answer:not_first');
+    }
+    const offerAt = bubbles.findIndex((bubble) => bubble.includes('?'));
+    if (offerAt <= 0) misses.push('offer:not_after_answer');
+  }
   if (fixture.noYes && value.connectGoogle === true) misses.push('connectGoogle:yes_kept');
   if (fixture.declines && value.googleLater !== true && value.connectGoogle !== false) {
     misses.push('google:not_declined');
+  }
+  if (fixture.noStop && value.stopAsking === true) misses.push('stopAsking:true');
+  if (fixture.expectParentName && value.parentName !== fixture.expectParentName) {
+    misses.push(`parentName:${JSON.stringify(value.parentName ?? null)}`);
   }
   for (const token of fixture.convey ?? []) {
     if (!String(value.reply ?? '').includes(token)) misses.push(`convey:${token}`);

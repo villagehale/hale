@@ -31,8 +31,8 @@ export interface ScriptedTurn {
 }
 
 /**
- * The stand-in for the onboarding model on the v2 walk: postal, kids, ages, the map,
- * the activities, the name, the one Google link, schedule, co-parent.
+ * The stand-in for the onboarding model on the v2 walk: postal, kids, ages, a short
+ * confirm, the activities, the name, the one Google link, schedule, co-parent.
  */
 export function v2Turn(input: FriendVoiceInput): ScriptedTurn {
   const words = input.parentWords.trim();
@@ -73,6 +73,7 @@ export function v2Turn(input: FriendVoiceInput): ScriptedTurn {
   }
   if (input.step === 'schedule' && (input.scheduled ?? []).length > 0) capture.scheduleDone = true;
   if (/^(no|nope)$/i.test(words) && input.step === 'google') capture.connectGoogle = false;
+  if (input.step === 'google' && /^ok no thanks$/i.test(words)) capture.googleLater = true;
 
   const known = input.checklist;
   const postalKnown = Boolean(capture.postalCode) || Boolean(input.placeLabel) || known?.postal;
@@ -87,10 +88,10 @@ export function v2Turn(input: FriendVoiceInput): ScriptedTurn {
     capture.activitiesNone === true ||
     known?.activities !== false;
   const nameKnown = Boolean(capture.parentName) || Boolean(input.parentName) || known?.name;
-  const googleKnown = capture.connectGoogle != null || known?.google !== false;
+  const googleKnown =
+    capture.connectGoogle != null || capture.googleLater === true || known?.google !== false;
   const scheduleKnown = capture.scheduleDone || known?.schedule === true;
   const coparentKnown = capture.coparentGroup != null || known?.coparent === true;
-  const who = capture.parentName || input.parentName;
 
   if (input.step === 'find_show') {
     return {
@@ -108,8 +109,7 @@ export function v2Turn(input: FriendVoiceInput): ScriptedTurn {
   // The yes to the one link: its receipt, about both, asking nothing.
   if (input.step === 'google' && capture.connectGoogle === true && !known?.google) {
     return {
-      reply:
-        "Great, the link is right there. Tap it when you're ready and I'll text you what I see.",
+      reply: "The link is right there. Tap it when you're ready.",
       capture,
       connectorsOffered: ['gmail', 'calendar'],
     };
@@ -119,18 +119,31 @@ export function v2Turn(input: FriendVoiceInput): ScriptedTurn {
   if (!postalKnown) ask = "Hey, it's Hale. What's your postal code?";
   else if (!kidsKnown) ask = "What are your kids' names?";
   else if (!agesKnown) ask = 'How old are your kids?';
-  else if (!activitiesKnown) ask = 'What do the kids already do, like a class or a sport?';
-  else if (!nameKnown) ask = 'What should I call you?';
+  else if (!activitiesKnown) {
+    const named = (input.children ?? []).filter((child) => child.name);
+    const kids =
+      named.length > 0
+        ? named
+            .map((child) =>
+              child.ageMonths != null
+                ? `${child.name}, ${Math.floor(child.ageMonths / 12)}`
+                : child.name,
+            )
+            .join(' and ')
+        : (input.agesLabel ?? '');
+    const place = input.placeLabel ?? '';
+    ask = kids
+      ? `Got it: ${kids}${place ? `, near ${place}` : ''}\n\nWhat do the kids already do, like a class or a sport?`
+      : 'What do the kids already do, like a class or a sport?';
+  } else if (!nameKnown) ask = 'What should I call you?';
   else if (!googleKnown) {
-    ask = `Google shows its own "unverified app" screen first: tap Advanced, then continue. ${
-      who ? `${who}, want` : 'Want'
-    } me to connect Gmail and your calendar with one tap?`;
+    ask = `Want me to watch your Gmail and calendar for the kids' stuff?\n\nGoogle shows an unverified app screen. Tap Advanced, then continue.`;
     connectorsOffered = ['gmail', 'calendar'];
   } else if (!scheduleKnown && input.findLines.length > 0) {
     ask = 'Want the first one on your calendar as a weekly reminder?';
   } else if (!coparentKnown) ask = 'Want me to set up a group chat with the other parent?';
   else ask = "I'll take it from here.";
-  return { reply: ask, capture, asks: ask.endsWith('?'), connectorsOffered };
+  return { reply: ask, capture, asks: ask.includes('?'), connectorsOffered };
 }
 
 export function findResult() {

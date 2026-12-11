@@ -19,6 +19,8 @@ import { type ScriptedTurn, findResult, v2Turn } from './golden-conversation-v2.
 import { KID_PROFILE_FACT_KEY } from './kid-profile-facts';
 import type { IntakeDeps } from './machine';
 import type { KidActivity } from './onboarding-turn';
+import type { OptOutReader } from './opt-out-reader';
+import { scriptedOptOutRead } from './scripted-opt-out-reader.fixture';
 import { FakeTransport, type InboundMessage } from './transport';
 
 /**
@@ -38,6 +40,7 @@ const LINK = /https:\/\/\S+/g;
 function conversation(
   database: TestDb['database'],
   compose: (input: FriendVoiceInput, options?: FriendComposeOptions) => ScriptedTurn = v2Turn,
+  extras: { optOutReader?: OptOutReader } = {},
 ) {
   const transport = new FakeTransport();
   const events: { event: string; properties: Record<string, unknown> }[] = [];
@@ -82,6 +85,7 @@ function conversation(
         return compose(input, options);
       },
     },
+    ...(extras.optOutReader ? { optOutReader: extras.optOutReader } : {}),
     capture: async (event, _distinctId, properties) => {
       events.push({ event, properties: (properties ?? {}) as Record<string, unknown> });
       return 'sent' as const;
@@ -93,7 +97,10 @@ function conversation(
     transport,
     events,
     seen,
-    say: async (body: string, where: { group?: boolean } = {}) => {
+    say: async (
+      body: string,
+      where: { group?: boolean; providerAnsweredKeyword?: 'stop' | 'start' | 'help' | null } = {},
+    ) => {
       sequence += 1;
       clock = new Date(clock.getTime() + 60_000);
       vi.setSystemTime(clock);
@@ -106,6 +113,9 @@ function conversation(
         transport: 'imessage',
         chatId: where.group ? GROUP_CHAT : CHAT,
         ...(where.group ? { isGroup: true } : {}),
+        ...(where.providerAnsweredKeyword
+          ? { providerAnsweredKeyword: where.providerAnsweredKeyword }
+          : {}),
       };
       await routeInboundText(
         {
@@ -160,21 +170,20 @@ describe('VIL-721 what the walk keeps, on Postgres', () => {
   const audited = (action: string) =>
     db.database.select().from(schema.auditLog).where(eq(schema.auditLog.actionTaken, action));
 
-  it('walks postal, kids, ages, the map, activities, name, ONE Google link, schedule, co-parent', async () => {
+  it('walks postal, kids, ages, a short confirm, name, ONE Google link, schedule, co-parent', async () => {
     vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
     const talk = conversation(db.database);
     expect((await talk.say('hi')).bodies.join('\n')).toMatch(/postal code\?$/);
     expect((await talk.say('M5V 2T6')).bodies.join('\n')).toMatch(/kids' names\?$/);
     expect((await talk.say('Maya')).bodies.join('\n')).toMatch(/How old are your kids\?$/);
 
-    // The map is the first useful thing, and the activities ask follows it on its own.
+    // No program list on the reply that first knows the kids. One short confirm, then the question.
     const shown = await talk.say("she's 4");
-    expect(shown.bodies.length).toBeGreaterThanOrEqual(2);
-    expect(shown.bodies.slice(0, -1).join('\n')).toContain('Swim at the rec centre');
-    expect(shown.bodies.slice(0, -1).join('\n')).not.toContain('?');
+    expect(shown.bodies.join('\n')).not.toContain('Swim at the rec centre');
+    expect(shown.bodies[0]).toMatch(/^Got it:/);
     expect(shown.bodies.at(-1)).toMatch(/already do.*\?$/);
 
-    // First text at T0, the map on the fourth text, three minutes in.
+    // First text at T0, the kids confirmed on the fourth text, three minutes in.
     const completed = talk.events.find((entry) => entry.event === 'intake_completed');
     expect(completed?.properties.duration_s).toBe(180);
     expect(Number(completed?.properties.duration_s)).toBeLessThan(600);
@@ -185,7 +194,7 @@ describe('VIL-721 what the walk keeps, on Postgres', () => {
     // One link, for both. No per-provider link, ever.
     const google = await talk.say('Dana');
     const googleText = google.bodies.join('\n');
-    expect(googleText.replace(LINK, '')).toMatch(/connect Gmail and your calendar/);
+    expect(googleText.replace(LINK, '')).toMatch(/Gmail and calendar/);
     expect(googleText).toMatch(/unverified app/);
     expect(linksIn(google.bodies)).toHaveLength(1);
     expect(linksIn(google.bodies)[0]).toContain('to=google');
@@ -205,6 +214,58 @@ describe('VIL-721 what the walk keeps, on Postgres', () => {
     expect(linksIn(all)).toHaveLength(1);
     expect(all.join('\n')).not.toMatch(/to=gmail|to=gcal/);
     expect(all.join('\n')).not.toMatch(/booked|enrolled|signed up|registered/i);
+  });
+
+  it('a no-thanks to the open Google ask declines Google and keeps the chat', async () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    const talk = conversation(db.database, v2Turn, {
+      optOutReader: {
+        read: async (input) =>
+          input.text.trim().toLowerCase() === 'ok no thanks'
+            ? { intent: 'stop', confirmation: 'Got it, I will not text you again.' }
+            : scriptedOptOutRead(input.text),
+      },
+    });
+    await talk.say('hi');
+    await talk.say('M5V 2T6');
+    await talk.say('Maya');
+    await talk.say("she's 4");
+    await talk.say('she swims on Saturdays');
+    await talk.say('Dana');
+    const declined = await talk.say('ok no thanks');
+    const text = declined.bodies.join('\n');
+    expect(text).not.toMatch(/will not text you again/);
+    expect(text).toMatch(/\?$/);
+  });
+
+  it('a real stop while the Google offer is open still stops', async () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    const talk = conversation(db.database, v2Turn);
+    for (const words of ['hi', 'M5V 2T6', 'Maya', "she's 4", 'she swims on Saturdays', 'Dana']) {
+      await talk.say(words);
+    }
+    const stopped = await talk.say('stop');
+    expect(stopped.bodies.join('\n')).toContain('Done, you will not hear from me again.');
+  });
+
+  it('a carrier STOP while the Google offer is open stops, even when the words decline the offer', async () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    const talk = conversation(db.database, v2Turn, {
+      optOutReader: {
+        read: async (input) =>
+          input.text.trim().toLowerCase() === 'ok no thanks'
+            ? { intent: 'stop', confirmation: 'Got it, I will not text you again.' }
+            : scriptedOptOutRead(input.text),
+      },
+    });
+    for (const words of ['hi', 'M5V 2T6', 'Maya', "she's 4", 'she swims on Saturdays', 'Dana']) {
+      await talk.say(words);
+    }
+    const stopped = await talk.say('ok no thanks', { providerAnsweredKeyword: 'stop' });
+    // The carrier already sent the STOP confirmation, so Hale sends nothing and does not continue.
+    expect(stopped.bodies.join('\n')).not.toMatch(/\?/);
+    const [session] = await db.database.select().from(schema.smsIntakeSessions);
+    expect(session?.state).toBe('stopped');
   });
 
   const readAs = (ask: string, handOff: string) => (input: FriendVoiceInput) => {
@@ -302,7 +363,7 @@ describe('VIL-721 what the walk keeps, on Postgres', () => {
       const attempts: { body: string; key: string | undefined }[] = [];
       let failNext = true;
       vi.spyOn(talk.transport, 'send').mockImplementation(async (input) => {
-        if (input.body.includes('unverified')) {
+        if (input.body.includes('Gmail and calendar')) {
           attempts.push({ body: input.body, key: input.sendKey });
           if (failNext) {
             failNext = false;
@@ -374,7 +435,7 @@ describe('VIL-721 what the walk keeps, on Postgres', () => {
 
       const next = await talk.say('nothing on the calendar this week really');
       expect(talk.seen.at(-1)?.step).toBe('google');
-      expect(next.bodies.join('\n')).toMatch(/connect Gmail and your calendar/);
+      expect(next.bodies.join('\n')).toMatch(/Gmail and calendar/);
       expect(await audited('onboarding_ask_declined')).toEqual([]);
     });
 

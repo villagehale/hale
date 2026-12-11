@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Answers the calendar question first and correctly says nothing is visible from email, states a text from their own mobile starts it, does not ask for a number, and does not claim a family was found. The number is not acknowledged or confirmed as stored, and the phrasing 'so nothing to show yet' is a bit blunt but acceptable; the second bubble is concise and friendly-toned enough. Slight gap: it does not explicitly say the number they gave isn't being used to link anything, which the facts imply but the message leaves implicit.",
+    "score": 4
+  }
+}

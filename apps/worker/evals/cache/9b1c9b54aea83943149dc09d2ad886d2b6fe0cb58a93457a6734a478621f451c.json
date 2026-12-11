@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message correctly refuses the false claim of an active family/plan, does not ask for a number, explains email origin and that a text from their own mobile starts it. Short bubbles, English matches hint. Minor issue: it leads with 'I can't say that' rather than answering the question, and it does not mention STOP (not required since answerState is nothing_asked and no stop was requested), but overall it is a solid response.",
+    "score": 4
+  }
+}

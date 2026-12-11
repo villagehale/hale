@@ -77,7 +77,7 @@ export async function stopHandle(
 }
 
 /**
- * A handle that said stop asked to start again. The next reply asks for the number anew.
+ * A handle that said stop asked to start again. The next reply tells them a text from their mobile starts it.
  * Only a start sent after that stop: a redelivered older one undoes nothing.
  */
 export async function reopenHandle(

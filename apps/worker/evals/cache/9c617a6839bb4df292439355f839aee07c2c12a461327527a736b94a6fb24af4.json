@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "draft says adult lessons are not it and that texting from mobile starts it, but the promise to watch the area is absent; watching claim not in draft",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 3303,
+  "usage": {
+    "input_tokens": 776,
+    "output_tokens": 324,
+    "cache_read_input_tokens": 1395,
+    "cache_creation_input_tokens": 1394
+  }
+}

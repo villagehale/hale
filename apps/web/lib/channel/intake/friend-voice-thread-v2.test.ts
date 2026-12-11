@@ -7,12 +7,19 @@ import { loadCronSkill } from '~/lib/cron/skill';
 import {
   type FriendComposed,
   type FriendVoiceInput,
+  OPENING_ATTEMPT_TIMEOUT_MS,
   createFriendVoiceComposer,
+  friendFactSlots,
   friendVoiceContext,
   friendVoiceSystem,
   judgeFriendReply,
+  katWalkProblem,
   onboardingReplyToolSchema,
+  openingAttemptTimeoutMs,
+  pageOncePerDay,
   parseReplyTool,
+  retryProblem,
+  settleLitWalkReply,
   speakFriend,
   stepAfterCapture,
   tidyProse,
@@ -88,6 +95,14 @@ function lit() {
   vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
 }
 
+describe('the opening attempt budget', () => {
+  it('stays at 4.5s while dark, and uses the normal budget once the lit walk is on', () => {
+    expect(openingAttemptTimeoutMs()).toBe(OPENING_ATTEMPT_TIMEOUT_MS);
+    lit();
+    expect(openingAttemptTimeoutMs()).toBeUndefined();
+  });
+});
+
 // Dark is pinned, not assumed: the flags-on CI job turns every default-off flag on.
 beforeEach(() => {
   vi.stubEnv(THREAD_ONBOARDING_V2_ENABLED_ENV, 'false');
@@ -110,6 +125,14 @@ describe('dark: the model reads what it read before VIL-721', () => {
     expect(context.next).toBe('calendar');
     expect(context.facts).not.toHaveProperty('kidActivities');
     expect(context.facts).not.toHaveProperty('googleLink');
+  });
+
+  it('does not hand the names step the Google screen', () => {
+    const facts = (
+      friendVoiceContext(blank({ step: 'names' })) as { facts: Record<string, unknown> }
+    ).facts;
+    expect(facts).not.toHaveProperty('googleLink');
+    expect(friendFactSlots(blank({ step: 'names' }))).not.toContain('Advanced');
   });
 
   it('keeps the tool schema without any VIL-721 field', () => {
@@ -195,6 +218,23 @@ describe('lit: the in-thread walk', () => {
     expect(access.untrue).toContain('it is connected before they tap the link');
   });
 
+  it('keeps those access lines on the Google ask while the Kat walk is on', () => {
+    lit();
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    const google = (
+      friendVoiceContext(blank({ step: 'google', checklist: LIT_CHECKLIST })) as {
+        facts: Record<string, unknown>;
+      }
+    ).facts.access as { true: readonly string[] };
+    expect(google.true).toContain('Google shares the whole inbox and the whole calendar with Hale');
+    const activities = (
+      friendVoiceContext(blank({ step: 'activities', checklist: LIT_CHECKLIST })) as {
+        facts: Record<string, unknown>;
+      }
+    ).facts;
+    expect(activities.access).toBeNull();
+  });
+
   it('hands every turn what the kids already do, and only when lit', () => {
     const kept = [{ child: 'Maya', activity: 'swim lessons', when: 'Saturdays' }];
     lit();
@@ -204,6 +244,14 @@ describe('lit: the in-thread walk', () => {
       }
     ).facts;
     expect(facts.kidActivities).toEqual(kept);
+    expect(facts.googleLink).toEqual({
+      connects: ['Gmail', 'Google Calendar'],
+      oneLink: true,
+      screen: GOOGLE_UNVERIFIED_APP_FACT,
+    });
+    expect(friendFactSlots(blank({ step: 'names', kidActivities: kept }))).toEqual(
+      expect.arrayContaining(['Advanced', 'continue']),
+    );
   });
 
   it('adds the activities and the one-link answer to the tool, and requires none of them', () => {
@@ -213,6 +261,10 @@ describe('lit: the in-thread walk', () => {
       expect(schema.properties).toHaveProperty(field);
       expect(schema.required).not.toContain(field);
     }
+    expect(schema.properties).not.toHaveProperty('questionAnswer');
+    const google = onboardingReplyToolSchema({ step: 'google' });
+    expect(google.properties).toHaveProperty('questionAnswer');
+    expect(google.required).toContain('questionAnswer');
   });
 
   it('appends the in-thread addendum to the full prompt and to the retry', async () => {
@@ -270,7 +322,133 @@ describe('lit: the in-thread walk', () => {
 describe('lit: the judge on the one-link ask', () => {
   const ask = blank({ step: 'google', parentWords: 'Dana', parentName: 'Dana' });
   const prose =
+    "Want me to watch your Gmail and calendar for the kids' stuff?\n\nGoogle shows an unverified app screen. Tap Advanced, then continue.";
+  const dangling =
     'Google shows its own "unverified app" screen first: tap Advanced, then continue. Want me to connect Gmail and your calendar with this link?';
+
+  it('does not refuse a bubble longer than about two short lines', () => {
+    lit();
+    const long = `${"Want me to watch your Gmail and calendar for the kids' stuff?".padEnd(81, '.')}\n\nGoogle shows an unverified app screen. Tap Advanced, then continue.`;
+    expect(judgeFriendReply(long, ask, { linkFollows: true, offered: [...BOTH] })).toEqual({
+      ok: true,
+    });
+    const settled = settleLitWalkReply(
+      "I can't start one, and a group doesn't bring them in. Want to send the join link from your Family page?",
+    );
+    expect(settled.settled).toBe(true);
+    expect(settled.text.split('\n\n').every((bubble) => bubble.length <= 80)).toBe(true);
+    const pause = settleLitWalkReply(
+      'Which reminders would you like for Maya: the Saturday swim or the Tuesday story time?',
+    );
+    expect(pause.settled).toBe(true);
+    expect(pause.text.split('\n\n').every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(pause.text).toContain('Saturday swim');
+    const whole =
+      'This sentence has no pause at all and it keeps going until it is clearly longer than eighty characters.';
+    expect(whole.length).toBeGreaterThan(80);
+    const words = settleLitWalkReply(whole);
+    expect(words.settled).toBe(true);
+    expect(words.text.split('\n\n').every((bubble) => bubble.length <= 80)).toBe(true);
+    const nested =
+      "Si vous pensez à vous faire du mal, vous pouvez appeler ou texter le 988 à tout moment (Ligne d'aide 9-8-8 en cas de crise suicidaire au Canada, en français ou en anglais, ou la 988 Suicide & Crisis Lifeline aux États-Unis).";
+    const kept = settleLitWalkReply(nested);
+    expect(kept.text.replace(/\s+/g, ' ').trim()).toBe(nested);
+    expect(kept.text.split('\n\n').every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(kept.text).toContain('texter le 988');
+    expect(words.text.replace(/\n\n/g, ' ')).toBe(whole);
+  });
+
+  it('sends an answer to their question without the connect ask', () => {
+    lit();
+    const asked = blank({
+      step: 'google',
+      parentWords: 'wait, does it read my work email too?',
+      parentName: 'Dana',
+    });
+    expect(
+      judgeFriendReply('It reads the email you already use for the kids.', asked, {
+        linkAbove: true,
+        parentAsked: true,
+        offered: [],
+      }),
+    ).toEqual({ ok: true });
+    expect(
+      judgeFriendReply('Want me to watch your Gmail and calendar for the kids?', asked, {
+        linkAbove: true,
+        parentAsked: true,
+        offered: [...BOTH],
+        questionAnswer: '',
+      }),
+    ).toMatchObject({ ok: false, reason: 'question', detail: 'answer_missing' });
+    const answered =
+      'Google shares the whole inbox and calendar.\n\nWant me to watch Gmail and the calendar?';
+    expect(
+      judgeFriendReply(answered, asked, {
+        linkAbove: true,
+        parentAsked: true,
+        offered: [...BOTH],
+        questionAnswer: 'Google shares the whole inbox and calendar.',
+      }),
+    ).toEqual({ ok: true });
+    expect(
+      judgeFriendReply(
+        'Want me to watch Gmail and the calendar?\n\nGoogle shares the whole inbox and calendar.',
+        asked,
+        {
+          linkAbove: true,
+          parentAsked: true,
+          offered: [...BOTH],
+          questionAnswer: 'Google shares the whole inbox and calendar.',
+        },
+      ),
+    ).toMatchObject({ ok: false, reason: 'question', detail: 'answer_not_first' });
+    expect(retryProblem('question', 'parent_asked')).toContain('one short bubble');
+    expect(retryProblem('question', 'parent_asked', asked)).toContain('facts.access');
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    expect(
+      katWalkProblem(asked, {
+        reply: 'Google shares the whole inbox. Want me to watch Gmail and the calendar?',
+        asks: true,
+        parentQuestion: true,
+        connectorsOffered: ['gmail', 'calendar'],
+      }),
+    ).toBeNull();
+    expect(retryProblem('topic', 'parent_asked')).toContain('connect ask');
+  });
+
+  it('refuses a yes that still asks, and the retry asks nothing', () => {
+    lit();
+    const yes = blank({ step: 'google', parentWords: 'yes please', parentName: 'Dana' });
+    expect(
+      judgeFriendReply('Great, the link is above.\n\nWhat day should I remind you?', yes, {
+        linkAbove: true,
+        yesToLink: true,
+        offered: [...BOTH],
+      }),
+    ).toMatchObject({ ok: false, reason: 'question', detail: 'asks_nothing' });
+    expect(
+      judgeFriendReply('Great, the link is above.', yes, {
+        linkAbove: true,
+        yesToLink: true,
+        offered: [...BOTH],
+      }),
+    ).toEqual({ ok: true });
+    const problem = retryProblem('question', 'asks_nothing', yes);
+    expect(problem).toContain('asks false');
+    expect(problem).toContain('above');
+  });
+
+  it('refuses a reply that leads with not having an answer', () => {
+    lit();
+    const names = blank({
+      step: 'names',
+      parentWords: 'she does ballet',
+      kidActivities: [{ child: 'Maya', activity: 'ballet', when: null }],
+    });
+    expect(
+      judgeFriendReply("I don't have an answer on ballet. What should I call you?", names),
+    ).toMatchObject({ ok: false, reason: 'topic', detail: 'negative_frame' });
+  });
 
   it('passes an ask about both connectors, naming and quoting the screen', () => {
     lit();
@@ -289,7 +467,9 @@ describe('lit: the judge on the one-link ask', () => {
 
   it('refuses "this link" when no link rides the message', () => {
     lit();
-    expect(judgeFriendReply(prose, ask, { linkFollows: false, offered: [...BOTH] })).toMatchObject({
+    expect(
+      judgeFriendReply(dangling, ask, { linkFollows: false, offered: [...BOTH] }),
+    ).toMatchObject({
       ok: false,
       reason: 'link',
     });
@@ -500,6 +680,7 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
         const { sent, composer } = replying(
           { ...fields, parentQuestion: MARKUP },
           { ...fields, parentQuestion: false },
+          { ...fields, parentQuestion: false },
         );
         const pages: string[] = [];
         const spoken = await speakFriend(composer, turn, {
@@ -508,7 +689,7 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
             pages.push(text);
           },
         });
-        expect(sent).toHaveLength(2);
+        expect(sent).toHaveLength(3);
         expect(spoken).toMatchObject({ source: 'unsent', body: '' });
         expect(pages).toEqual(['onboarding friend voice unsent step=google reason=unusable']);
         expect(warn.mock.calls).toContainEqual([
@@ -534,9 +715,10 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
       const { steps, composer } = scripted(
         draft(ASKS_NONE, { googleLater: true }),
         draft(ASK_ONE, {}),
+        draft(ASK_ONE, {}),
       );
       const spoken = await speakFriend(composer, turn, linkOut);
-      expect(steps).toEqual(['google', 'google']);
+      expect(steps).toEqual(['google', 'google', 'google']);
       expect(error.mock.calls).toContainEqual([
         { reason: 'topic', step: 'google', judgedAs: 'google', prompt: 'short' },
         'onboarding-friend: unusable reply',
@@ -545,6 +727,35 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
       expect(spoken.capture.googleLater).not.toBe(true);
     } finally {
       error.mockRestore();
+    }
+  });
+
+  it('lit: a bubble past about 80 characters is asked once, then its own sentences go out', async () => {
+    const reply =
+      'Soccer for Maya, got it, and that is already plenty for this whole year ahead. What should I call you?';
+    const names = blank({
+      step: 'names',
+      parentWords: 'Maya plays soccer',
+      kidActivities: [{ child: 'Maya', activity: 'soccer', when: null }],
+      checklist: { ...LIT_CHECKLIST, name: false },
+    });
+    const seen: FriendVoiceInput[] = [];
+    const composer = {
+      async compose(input: FriendVoiceInput) {
+        seen.push(input);
+        return draft(reply, {});
+      },
+    };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const spoken = await speakFriend(composer, names, { page: async () => undefined });
+      expect(seen).toHaveLength(2);
+      expect(seen[1]?.retry?.problem).toContain('about 80 characters');
+      expect(spoken.source).not.toBe('unsent');
+      expect(spoken.body).toContain('What should I call you?');
+      expect(spoken.body).toContain('\n\n');
+    } finally {
+      warn.mockRestore();
     }
   });
 
@@ -574,30 +785,68 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
     vi.stubEnv(FRIEND_VOICE_KEEP_ANSWERING_ENABLED_ENV, 'true');
     const pages: string[] = [];
     const none = draft(ASKS_NONE, { googleLater: true });
-    const { steps, composer } = scripted(none, none, none, none);
+    const { steps, composer } = scripted(none, none, none, none, none);
     const spoken = await speakFriend(composer, turn, {
       ...linkOut,
       page: async (text) => {
         pages.push(text);
       },
     });
-    expect(steps).toEqual(['google', 'schedule', 'schedule', 'schedule']);
+    expect(steps).toEqual(['google', 'schedule', 'schedule', 'schedule', 'schedule']);
     expect(spoken).toMatchObject({ source: 'unsent', body: '' });
     expect(spoken.capture.googleLater).toBe(true);
     expect(pages).toEqual(['onboarding friend voice unsent step=google reason=unusable']);
   });
 
-  it('dark keep-answering: two unusable drafts do not ask for a third', async () => {
+  it('keep-answering off: two unusable drafts, then a passing one, still go out', async () => {
     vi.stubEnv(GOOGLE_DECLINE_KEPT_ENABLED_ENV, 'true');
     vi.stubEnv(FRIEND_VOICE_KEEP_ANSWERING_ENABLED_ENV, 'false');
+    const pages: string[] = [];
     const { steps, composer } = scripted(
       draft(ASKS_NONE, { googleLater: true }),
       draft(ASKS_NONE, { googleLater: true }),
       draft(ASK_ONE, {}),
     );
-    const spoken = await speakFriend(composer, turn, linkOut);
-    expect(steps).toEqual(['google', 'schedule']);
-    expect(spoken.source).toBe('unsent');
+    const spoken = await speakFriend(composer, turn, {
+      ...linkOut,
+      page: async (text) => {
+        pages.push(text);
+      },
+    });
+    expect(steps).toEqual(['google', 'schedule', 'schedule']);
+    expect(spoken).toMatchObject({ source: 'retry', step: 'schedule', body: ASK_ONE });
+    expect(pages).toEqual([]);
+  });
+
+  it('schedule refusals that never pass page #ops, including from preview', async () => {
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.com/services/T000/B000/secret');
+    vi.stubEnv(FRIEND_VOICE_KEEP_ANSWERING_ENABLED_ENV, 'false');
+    const bodies: string[] = [];
+    vi.stubGlobal('fetch', async (_url: unknown, init?: { body?: string }) => {
+      bodies.push(String(init?.body ?? ''));
+      return new Response('ok', { status: 200 });
+    });
+    try {
+      const schedule = blank({
+        step: 'schedule',
+        parentWords: 'no co-parent stuff for now, thanks',
+        parentName: 'Dana',
+        checklist: { ...LIT_CHECKLIST, google: true },
+      });
+      const bad = draft('One.\n\nTwo.\n\nThree.\n\nWhich reminders?', {});
+      const { steps, composer } = scripted(bad, bad, bad);
+      const spoken = await speakFriend(composer, schedule, {
+        page: pageOncePerDay(undefined, 'family-schedule'),
+      });
+      expect(steps).toEqual(['schedule', 'schedule', 'schedule']);
+      expect(spoken).toMatchObject({ source: 'unsent', body: '' });
+      expect(bodies).toHaveLength(1);
+      expect(bodies[0]).toContain('step=schedule');
+      expect(bodies[0]).toContain('reason=unusable');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('lit: after a refused later the retry is written and judged after Google, and the later goes out with it', async () => {
@@ -646,7 +895,7 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
   ])('%s: a no that no draft carried out stands only when lit', async (state, flag) => {
     vi.stubEnv(GOOGLE_DECLINE_KEPT_ENABLED_ENV, flag);
     const no = draft(ASKS_NONE, { connectGoogle: false });
-    const spoken = await speakFriend(scripted(no, no).composer, turn, linkOut);
+    const spoken = await speakFriend(scripted(no, no, no).composer, turn, linkOut);
     expect(spoken.source).toBe('unsent');
     expect(spoken.capture.connectGoogle ?? null).toBe(state === 'lit' ? false : null);
   });
@@ -664,5 +913,47 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
     expect(spoken.source).toBe('unsent');
     expect(spoken.capture.connectGoogle ?? null).toBeNull();
     expect(spoken.capture.googleLater).not.toBe(true);
+  });
+});
+
+describe('lit: a health activity is not repeated', () => {
+  const activities = [
+    { child: 'Maya', activity: 'speech therapy', when: 'Mondays', health: true },
+    { child: 'Maya', activity: 'ballet', when: 'Tuesdays' },
+  ];
+  const turn = blank({
+    step: 'activities',
+    parentWords: 'Maya has speech therapy on Mondays and does ballet on Tuesdays',
+    checklist: { ...LIT_CHECKLIST, activities: false, name: false },
+    children: [{ name: 'Maya', ageMonths: 72 }],
+  });
+
+  beforeEach(() => {
+    lit();
+  });
+
+  it('asks once, and on the last try sends the reply without those words', async () => {
+    const echoed = 'Speech therapy on Mondays. Ballet on Tuesdays. What should I call you?';
+    const seen: string[] = [];
+    const composer = {
+      async compose(input: FriendVoiceInput) {
+        seen.push(input.retry?.problem ?? '');
+        return {
+          reply: echoed,
+          capture: { activities },
+          asks: true,
+          parentQuestion: false,
+          connectorsOffered: [],
+          joinPointer: null,
+          claimsSaved: false,
+        } satisfies FriendComposed;
+      },
+    };
+    const spoken = await speakFriend(composer, turn, { page: async () => undefined });
+    expect(seen[1]).toContain('health');
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body.toLowerCase()).not.toContain('speech');
+    expect(spoken.body).toContain('Ballet');
+    expect(spoken.body).toContain('?');
   });
 });

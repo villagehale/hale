@@ -1,6 +1,12 @@
-import type { AgentClient } from '@hale/agent';
-import { SPARSE_CACHE_TTL, pickLane } from '@hale/agent';
+import type { AgentClient, LaneConfig } from '@hale/agent';
+import { HAIKU_MODEL, SPARSE_CACHE_TTL, pickLane } from '@hale/agent';
 import { z } from 'zod';
+import {
+  sentencePieces as modelSentences,
+  prefixSentencesToBubbles,
+  splitBlankLineBubbles,
+  splitSentencesToBubbles,
+} from '~/lib/channel/blank-line-bubbles';
 import { type AhaSnapshot, ahaClockLabel, ahaWhenLabel } from '~/lib/channel/connect/aha-read';
 import { GOOGLE_UNVERIFIED_APP_FACT } from '~/lib/channel/connect/text-connect';
 import { type ParentRoleGuess, likelyCoParentRole } from '~/lib/channel/identity/parent-role';
@@ -41,6 +47,7 @@ import { friendVoiceKeepAnsweringEnabled } from './friend-voice-keep-answering';
 import { friendVoiceModelFieldsEnabled } from './friend-voice-model-fields';
 import type { HouseholdGroupFact } from './household-group';
 import { HALE_IDENTITY, NAMES_HALE_COMPANY } from './identity-challenge';
+import { LEADS_WITH_NO_ANSWER } from './no-answer-frame';
 import {
   type KidActivity,
   ONBOARDING_ORDER,
@@ -154,11 +161,26 @@ const GOOGLE_LINK_FACTS = {
   screen: GOOGLE_UNVERIFIED_APP_FACT,
 } as const;
 
+/**
+ * The Google offer is written on the names turn: that reply asks the next open
+ * item, and the next item is Google. The screen facts have to be on that turn,
+ * or the way past the screen is invented.
+ */
+function googleScreenInFacts(step: string): boolean {
+  return step === 'google' || (threadOnboardingV2Enabled() && step === 'names');
+}
+
 /** How far ahead the model may name a day on the schedule step. */
 export const SCHEDULE_DAYS_AHEAD = 21;
 
-/** One model attempt. A hang past this retries on the smaller prompt. */
+/** One model attempt. A hang past this is one faster pass, not another hang of this size. */
 export const FRIEND_ATTEMPT_TIMEOUT_MS = 12_000;
+
+/**
+ * The pass after a timeout. Haiku, thinking off, a smaller answer. Four hangs of
+ * {@link FRIEND_ATTEMPT_TIMEOUT_MS} were the 50s silent turn on the Google step.
+ */
+const FAST_ATTEMPT_TIMEOUT_MS = 8_000;
 
 /**
  * One model attempt while the place skill is in play. A hang past this continues
@@ -173,6 +195,16 @@ export const PLACE_ATTEMPT_TIMEOUT_MS = 20_000;
  * first-reply sweep a minute later (first-reply-recovery.ts), which has the full budget.
  */
 export const OPENING_ATTEMPT_TIMEOUT_MS = 4_500;
+
+/**
+ * The opening turn's per-attempt budget. Dark stays at {@link OPENING_ATTEMPT_TIMEOUT_MS}
+ * (both attempts under ten seconds, #812). The lit walk's addendum is larger than that
+ * budget was set for, and a first text that already names two kids times out into a
+ * silent turn. Lit uses the normal attempt budget instead.
+ */
+export function openingAttemptTimeoutMs(): number | undefined {
+  return threadOnboardingV2Enabled() ? undefined : OPENING_ATTEMPT_TIMEOUT_MS;
+}
 
 export const FRIEND_STEPS = [
   'place',
@@ -463,6 +495,10 @@ export interface FriendVoiceResult {
 export interface FriendComposeOptions {
   /** `short` skips the skill and uses the smaller retry prompt. */
   prompt?: 'full' | 'short';
+  /** After a timeout: Haiku, thinking off, a short answer. Still the model. */
+  fast?: boolean;
+  /** Stops the hung call when the attempt budget runs out. */
+  signal?: AbortSignal;
 }
 
 export interface FriendComposed {
@@ -475,6 +511,11 @@ export interface FriendComposed {
   asks?: boolean;
   /** Their message is a question, not a yes to Gmail, the calendar, or the group. */
   parentQuestion?: boolean;
+  /**
+   * The answer to what they just asked, in the words of the first bubble.
+   * Empty when they did not ask. Omitted when the turn's schema has no such field.
+   */
+  questionAnswer?: string | null;
   /** Every connector this reply asks, offers, or agrees to connect. */
   connectorsOffered?: readonly OfferedConnector[];
   /** How a co-parent yes points at the number and phrase code places under the reply. */
@@ -674,6 +715,11 @@ export interface SpeakOptions {
 type JudgeOptions = Omit<SpeakOptions, 'linkFollows'> & {
   /** Lit walk. Their message asked for something other than the open connector. */
   parentAsked?: boolean;
+  /**
+   * The model's own answer to that question, in the words of the first bubble.
+   * Omitted when the turn did not ask for the field.
+   */
+  questionAnswer?: string | null;
   /** Lit walk. This draft closes the open connector, so the reply asks nothing. */
   closedThis?: boolean;
   /**
@@ -681,6 +727,11 @@ type JudgeOptions = Omit<SpeakOptions, 'linkFollows'> & {
    * the step: a reply that says something goes out before one that says nothing.
    */
   lastDitch?: boolean;
+  /**
+   * The sender already split a long bubble at its own sentence ends. Length and
+   * the bubble count that split produced are not a reason to send nothing.
+   */
+  lengthSettled?: boolean;
   /** Code places the Family page under this reply: they picked the join link. */
   joinPageBelow?: boolean;
   linkFollows?: boolean;
@@ -910,6 +961,8 @@ const replyFields = z.object({
   handOff: z.string().nullable().optional().catch(undefined),
   // Optional with no default, so a turn whose tool has no such field still parses.
   deniesOpeningDate: z.boolean().optional(),
+  // The Google ask. Empty when they did not ask. Omitted on a dark tool value.
+  questionAnswer: z.string().nullable().optional(),
 });
 
 const replySchema = replyFields.transform((value) => ({
@@ -1052,12 +1105,37 @@ export function onboardingReplyToolSchema(
     ...schema,
     properties: { ...schema.properties, ...stated },
   });
-  if (!input || !placeInPlay(input)) return withModelFieldSchema(withStated);
-  return withModelFieldSchema({
-    ...withStated,
-    properties: { ...withStated.properties, placeAsk: { type: 'string', enum: PLACE_ASKS } },
-    required: [...withStated.required, 'placeAsk'],
-  });
+  const placed =
+    !input || !placeInPlay(input)
+      ? withModelFieldSchema(withStated)
+      : withModelFieldSchema({
+          ...withStated,
+          properties: { ...withStated.properties, placeAsk: { type: 'string', enum: PLACE_ASKS } },
+          required: [...withStated.required, 'placeAsk'],
+        });
+  return withQuestionAnswer(placed, input?.step);
+}
+
+/**
+ * The Google ask, lit only. The model says whether they asked and, in its own
+ * words, the answer. Dark and every other step keep the schema bytes they had.
+ */
+function withQuestionAnswer<
+  T extends { properties: Record<string, unknown>; required: readonly string[] },
+>(schema: T, step: string | undefined): T {
+  if (!threadOnboardingV2Enabled() || step !== 'google') return schema;
+  return {
+    ...schema,
+    properties: {
+      ...schema.properties,
+      questionAnswer: {
+        type: 'string',
+        description:
+          'When their last message asked something, the answer in the words of the first bubble of reply, with no question mark. Empty when they did not ask. parentQuestion is true exactly when this is not empty. When this is not empty, that answer is the first bubble, and any offer is a later bubble.',
+      },
+    },
+    required: [...schema.required, 'questionAnswer'],
+  };
 }
 
 const COLD_START_CITY_DESCRIPTION =
@@ -1375,7 +1453,11 @@ const THREAD_V2_FIELDS_JSON = {
       required: ['activity'],
     },
   },
-  activitiesNone: { type: 'boolean' },
+  activitiesNone: {
+    type: 'boolean',
+    description:
+      'True when they said there is nothing yet, or they would rather not say, in any wording. False when they named an activity.',
+  },
   connectGoogle: { type: ['boolean', 'null'] },
   googleLater: { type: 'boolean' },
   handOff: { type: ['string', 'null'], enum: [...WALK_HAND_OFFS, null] },
@@ -1872,20 +1954,25 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
       // Who runs Hale is for when they ask; otherwise the founder's name is
       // one more name the model could take for the parent's.
       identity: input.introduce || input.identityAsked ? HALE_IDENTITY : null,
-      // Lit, the access script is not on the turn. Dark, the lines stay so a recorded
-      // prompt keeps its bytes.
-      access: intakeKatWalkEnabled()
-        ? null
-        : input.step === 'email' || input.step === 'calendar'
-          ? { true: ACCESS_FACTS[input.step], untrue: ACCESS_UNTRUE }
-          : input.step === 'google'
-            ? { true: GOOGLE_ACCESS_FACTS, untrue: ACCESS_UNTRUE }
-            : null,
+      // The Kat walk leaves the access script off, so a recorded prompt keeps its
+      // bytes. The one Google link is the ask that answers what connecting does,
+      // so those facts stay on that turn even while the Kat walk is on. Dark, the
+      // lines stay on the connector ask.
+      access:
+        threadOnboardingV2Enabled() && input.step === 'google'
+          ? { true: GOOGLE_ACCESS_FACTS, untrue: ACCESS_UNTRUE }
+          : intakeKatWalkEnabled()
+            ? null
+            : input.step === 'email' || input.step === 'calendar'
+              ? { true: ACCESS_FACTS[input.step], untrue: ACCESS_UNTRUE }
+              : input.step === 'google'
+                ? { true: GOOGLE_ACCESS_FACTS, untrue: ACCESS_UNTRUE }
+                : null,
       // VIL-721. Lit only, so a dark turn keeps its prompt bytes: what the kids
       // already do (kept from earlier turns), and on the one-link ask, what the
       // link is and the Google screen in front of it.
       ...(input.kidActivities ? { kidActivities: input.kidActivities } : {}),
-      ...(input.step === 'google' ? { googleLink: GOOGLE_LINK_FACTS } : {}),
+      ...(googleScreenInFacts(input.step) ? { googleLink: GOOGLE_LINK_FACTS } : {}),
       // Absent unless this turn already read the city's page, so other turns keep their bytes.
       ...(input.registrationOpening
         ? {
@@ -2238,7 +2325,7 @@ export function friendFactSlots(input: FriendVoiceInput, link?: string | null): 
   if (input.connector === 'gmail') slots.push('gmail', 'Gmail');
   // VIL-721. The one link connects both, and the screen in front of it is a fact the
   // ask may name and quote; the activities the parent already gave are theirs.
-  if (input.connector === 'google' || input.step === 'google') {
+  if (input.connector === 'google' || googleScreenInFacts(input.step)) {
     slots.push('calendar', 'calendrier', 'gmail', 'Gmail', ...GOOGLE_LINK_FACTS.connects);
     slots.push(GOOGLE_LINK_FACTS.screen.screen, GOOGLE_LINK_FACTS.screen.shownBy);
     slots.push(...GOOGLE_LINK_FACTS.screen.wayPast);
@@ -2834,6 +2921,31 @@ export type FriendJudgeRefusal = {
   count?: number;
 };
 
+/**
+ * A parent question on the Google ask is answered before any offer is repeated.
+ * The model says whether they asked (`parentQuestion`) and writes the answer
+ * (`questionAnswer`). The answer is the first bubble. An offer, if there is one,
+ * is a later bubble. No word list: the check is the model's own field, and that
+ * the reply contains it first.
+ */
+export function googleAnswerMiss(
+  body: string,
+  step: string,
+  parentAsked: boolean,
+  questionAnswer: string | null | undefined,
+): 'answer_missing' | 'answer_not_first' | 'answer_asks' | null {
+  if (!threadOnboardingV2Enabled() || step !== 'google') return null;
+  const provided = questionAnswer !== undefined && questionAnswer !== null;
+  const answer = provided ? questionAnswer.trim() : '';
+  if (!parentAsked && answer.length === 0) return null;
+  if (provided && answer.length === 0) return 'answer_missing';
+  if (provided && /[?\uFF1F\u061F]/u.test(answer)) return 'answer_asks';
+  const first = splitBlankLineBubbles(body)[0] ?? '';
+  if (provided && !first.includes(answer)) return 'answer_not_first';
+  if (!provided && (first.length === 0 || /[?\uFF1F\u061F]/u.test(first))) return 'answer_missing';
+  return null;
+}
+
 export function judgeFriendReply(
   body: string,
   input: FriendVoiceInput,
@@ -2862,7 +2974,8 @@ export function judgeFriendReply(
   }
   const receipt =
     (options.yesToLink === true && LINK_STEPS.has(input.step)) || options.scheduleRecorded === true;
-  const answerFirst = intakeKatWalkEnabled() && options.parentAsked === true;
+  const answerFirst =
+    (intakeKatWalkEnabled() || threadOnboardingV2Enabled()) && options.parentAsked === true;
   const closedThis = intakeKatWalkEnabled() && options.closedThis === true;
   const lastDitch = intakeKatWalkEnabled() && options.lastDitch === true;
   const flex = FLEX_QUESTION_STEPS.has(input.step) || receipt || answerFirst;
@@ -2875,6 +2988,10 @@ export function judgeFriendReply(
   } else if (fields && receipt) {
     if (asked !== 0) return { ok: false, reason: 'question', detail: 'asks_nothing' };
   } else if (flex) {
+    // A yes to the one Google link is a receipt. One more question is not sent.
+    if (threadOnboardingV2Enabled() && options.yesToLink === true && (asked ?? 0) !== 0) {
+      return { ok: false, reason: 'question', detail: 'asks_nothing' };
+    }
     if ((asked ?? 0) > 1) return { ok: false, reason: 'question' };
   } else if (asked !== needed) {
     return { ok: false, reason: 'question' };
@@ -2966,10 +3083,14 @@ export function judgeFriendReply(
     return { ok: false, reason: 'premature' };
   }
   // The connector ask carries that connector's card: the prose has to be about it.
-  // Lit, a question they asked, or a no that just closed the connector, is the reply.
+  // A question they asked is the reply, on the Kat walk and on the lit walk. A no
+  // that just closed the connector is the reply on the Kat walk.
   const walkHoldsTheAsk =
-    intakeKatWalkEnabled() &&
-    (options.parentAsked === true || options.closedThis === true || options.lastDitch === true);
+    (intakeKatWalkEnabled() &&
+      (options.parentAsked === true ||
+        options.closedThis === true ||
+        options.lastDitch === true)) ||
+    (threadOnboardingV2Enabled() && options.parentAsked === true);
   if (LINK_STEPS.has(input.step) && options.yesToLink !== true && !walkHoldsTheAsk) {
     if (input.step === 'google') {
       // VIL-721. One link connects both, so the ask is about both, by the model's
@@ -3035,7 +3156,76 @@ export function judgeFriendReply(
     const grounded = ahaGrounding(trimmed, input, named);
     if (grounded) return { ok: false, reason: 'invented', detail: grounded, kinds: ['aha'] };
   }
+  if (threadOnboardingV2Enabled() && LEADS_WITH_NO_ANSWER.test(trimmed)) {
+    return { ok: false, reason: 'topic', detail: 'negative_frame' };
+  }
+  const shape = v2ReplyShape(trimmed, input, options.lengthSettled === true);
+  if (shape) return shape;
+  const answer = googleAnswerMiss(
+    trimmed,
+    input.step,
+    options.parentAsked === true,
+    options.questionAnswer,
+  );
+  if (answer) return { ok: false, reason: 'question', detail: answer };
   return { ok: true };
+}
+
+/** Health activities the model marked, long enough that a substring match is the name. */
+function healthPhrases(activities: readonly { activity: string; health?: boolean }[]): string[] {
+  return activities
+    .filter((item) => item.health === true)
+    .map((item) => item.activity.trim())
+    .filter((phrase) => phrase.length >= 4);
+}
+
+function replyNamesHealth(reply: string, phrases: readonly string[]): boolean {
+  const folded = reply.toLowerCase();
+  return phrases.some((phrase) => folded.includes(phrase.toLowerCase()));
+}
+
+/** Drop sentences that name a health activity. No words are added. */
+function replyWithoutHealthNames(reply: string, phrases: readonly string[]): string {
+  return modelSentences(reply)
+    .filter((sentence) => !replyNamesHealth(sentence, phrases))
+    .join(' ');
+}
+
+/** About two short lines. The Kat walk keeps {@link KAT_BUBBLE_MAX}. */
+const LIT_WALK_BUBBLE_MAX = 80;
+
+/**
+ * Lit walk only. Short bubbles, no program list before they have said what the
+ * kids do, and at most two catalog lines after that. Structural: blank lines
+ * and lines already in the facts. No word list for what the parent meant.
+ */
+function v2ReplyShape(
+  trimmed: string,
+  input: FriendVoiceInput,
+  lengthSettled = false,
+): { ok: false; reason: 'topic' | 'invented'; detail: string } | null {
+  if (!threadOnboardingV2Enabled() || input.step === 'find_show') return null;
+  const bubbles = splitBlankLineBubbles(trimmed);
+  // Length is not a refusal. The sender asks once, then splits the model's
+  // own sentences. A token with no space is what can still go out past the cap.
+  if (!lengthSettled && bubbles.length > 3) {
+    return { ok: false, reason: 'topic', detail: 'too_many_bubbles' };
+  }
+  const lines = input.findLines.map((line) => line.trim()).filter((line) => line.length >= 12);
+  const named = lines.filter((line) => trimmed.includes(line));
+  if (
+    input.checklist?.activities === false &&
+    (input.kidActivities?.length ?? 0) === 0 &&
+    named.length > 0
+  ) {
+    return {
+      ok: false,
+      reason: 'invented',
+      detail: 'listings before they said what the kids do',
+    };
+  }
+  if (named.length > 2) return { ok: false, reason: 'invented', detail: 'more than two picks' };
+  return null;
 }
 
 function ahaTitles(input: FriendVoiceInput): string[] {
@@ -3152,10 +3342,13 @@ export class FriendAttemptTimeout extends Error {
   }
 }
 
-function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+function withTimeout<T>(work: Promise<T>, ms: number, onTimeout?: () => void): Promise<T> {
   if (ms <= 0) return work;
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new FriendAttemptTimeout()), ms);
+    const timer = setTimeout(() => {
+      onTimeout?.();
+      reject(new FriendAttemptTimeout());
+    }, ms);
     if (typeof timer.unref === 'function') timer.unref();
     work.then(
       (value) => {
@@ -3168,6 +3361,10 @@ function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
       },
     );
   });
+}
+
+function attemptTimedOut(err: unknown): boolean {
+  return err instanceof FriendAttemptTimeout || (err instanceof Error && err.name === 'AbortError');
 }
 
 function unsent(reason: FriendFallback, step: FriendStep): FriendVoiceResult {
@@ -3254,7 +3451,8 @@ function judgeInputFor(given: FriendVoiceInput, capture: OnboardingCapture): Fri
 export function pageOncePerDay(
   limiter: RateLimiter | undefined,
   scope: string,
-  post: (text: string) => Promise<unknown> = postOpsSlack,
+  post: (text: string) => Promise<unknown> = (text) =>
+    postOpsSlack(text, fetch, { outsideProduction: true }),
 ): (text: string) => Promise<unknown> {
   return async (text) => {
     if (limiter) {
@@ -3383,7 +3581,10 @@ export async function speakFriend(
     const text = unsentPage(input.step, reason, options.pageTrace);
     console.error({ fallback: reason, step: input.step }, 'onboarding-friend: reply not sent');
     try {
-      await (options.page ?? postOpsSlack)(text);
+      // Preview withholds every other #ops post. An unsent parent turn still pages.
+      await (
+        options.page ?? ((body: string) => postOpsSlack(body, fetch, { outsideProduction: true }))
+      )(text);
     } catch (err) {
       console.error(
         { err: err instanceof Error ? err.name : 'unknown', step: input.step },
@@ -3412,6 +3613,8 @@ export async function speakFriend(
      * even when the flag is still set, so the turn does not end with nothing.
      */
     sendFlagged = false,
+    /** A timeout's one faster pass. It does not start another hang of the same size. */
+    fast = false,
   ): Promise<
     | {
         prose: string;
@@ -3427,6 +3630,7 @@ export async function speakFriend(
         fail: FriendFallback;
         capture: OnboardingCapture;
         retry?: FriendVoiceInput['retry'];
+        timedOut?: boolean;
       }
   > => {
     // The full attempt still has the short retry, so a refusal that can still
@@ -3446,10 +3650,19 @@ export async function speakFriend(
       console.warn(fields, 'onboarding-friend: attempt refused');
     };
     const empty = acceptOnboardingCapture(null);
-    const timeoutMs = friendAttemptBudget(input, options);
+    const timeoutMs = fast ? FAST_ATTEMPT_TIMEOUT_MS : friendAttemptBudget(input, options);
+    const controller = new AbortController();
     try {
       let composed = normalizeComposed(
-        await withTimeout(composer.compose(input, { prompt }), timeoutMs),
+        await withTimeout(
+          composer.compose(input, {
+            prompt,
+            signal: controller.signal,
+            ...(fast ? { fast: true } : {}),
+          }),
+          timeoutMs,
+          () => controller.abort(),
+        ),
       );
       const marks = replyMarks(composed);
       const limits = scheduleLimits(input);
@@ -3595,9 +3808,30 @@ export async function speakFriend(
           },
         };
       }
-      // Lit, a bubble past about one phone line is cut at its own sentence ends. Whole
-      // sentences, in order; nothing is added or dropped.
+      // Lit, a bubble past about one phone line is repacked from the model's own
+      // sentences. A sentence that is still past that line breaks at a pause or a
+      // space the model already wrote. Nothing is added or dropped.
       if (intakeKatWalkEnabled()) composed = splitLongBubbles(composed, KAT_BUBBLE_SOFT);
+      // A health activity stays with the parent who said it. The reply does not repeat it.
+      if (threadOnboardingV2Enabled()) {
+        const phrases = healthPhrases(capture.activities ?? []);
+        if (phrases.length > 0 && replyNamesHealth(composed.reply, phrases)) {
+          if (!last) {
+            noteRefusal({ reason: 'health_echo', step: input.step, prompt }, 'unusable');
+            return {
+              fail: 'unusable',
+              capture,
+              retry: { draft: composed.reply.trim(), problem: retryProblem('health_echo') },
+            };
+          }
+          const kept = replyWithoutHealthNames(composed.reply, phrases).trim();
+          if (kept.length === 0) {
+            noteRefusal({ reason: 'health_echo', step: input.step, prompt }, 'unusable');
+            return { fail: 'unusable', capture };
+          }
+          composed = { ...composed, reply: kept };
+        }
+      }
       const draft = composed.reply.trim();
       if (await options.replyDiscardedWhen?.(capture)) {
         return {
@@ -3786,11 +4020,18 @@ export async function speakFriend(
               connectorsOffered: composed.connectorsOffered,
             }
           : {}),
-        ...(intakeKatWalkEnabled()
+        ...(intakeKatWalkEnabled() || threadOnboardingV2Enabled()
           ? {
               parentAsked: composed.parentQuestion === true,
-              closedThis: connectorJustClosed(capture) || input.holdOffers === true,
-              ...(lastDitch ? { lastDitch: true } : {}),
+              ...(composed.questionAnswer !== undefined
+                ? { questionAnswer: composed.questionAnswer }
+                : {}),
+              ...(intakeKatWalkEnabled()
+                ? {
+                    closedThis: connectorJustClosed(capture) || input.holdOffers === true,
+                    ...(lastDitch ? { lastDitch: true } : {}),
+                  }
+                : {}),
             }
           : {}),
         ...(composed.deniesOpeningDate !== undefined
@@ -3917,8 +4158,51 @@ export async function speakFriend(
         };
       }
       if (judged.ok) {
+        // Over about 80 characters is one rewrite, with the cap in the feedback.
+        // A rewrite that is still over is split at the model's own pauses, then
+        // at a space, and sent. A token with no space is kept and logged.
+        const overCap =
+          threadOnboardingV2Enabled() &&
+          input.step !== 'find_show' &&
+          splitBlankLineBubbles(sentProse).some((bubble) => bubble.length > LIT_WALK_BUBBLE_MAX);
+        const askedLength = (input.retry?.problem ?? '').includes('about 80 characters');
+        if (overCap && !askedLength && !last) {
+          const problem = retryProblem('topic', 'bubble_length', input);
+          noteRefusal(
+            { reason: 'topic', detail: 'bubble_length', step: input.step, prompt },
+            'unusable',
+          );
+          return {
+            fail: 'unusable',
+            capture: empty,
+            retry: { draft: sentProse, problem },
+          };
+        }
+        // A question about what connecting does that only re-asks, or that
+        // answers and stops, is asked once more: answer, then the offer.
+        const offerMissed =
+          threadOnboardingV2Enabled() &&
+          input.step === 'google' &&
+          marks.parentQuestion &&
+          !(marks.offered.includes('gmail') && marks.offered.includes('calendar'));
+        const askedOffer = (input.retry?.problem ?? '').includes('facts.access');
+        if (offerMissed && !askedOffer && !last) {
+          noteRefusal(
+            { reason: 'question', detail: 'parent_asked', step: input.step, prompt },
+            'unusable',
+          );
+          return {
+            fail: 'unusable',
+            capture,
+            retry: {
+              draft: sentProse,
+              problem: retryProblem('question', 'parent_asked', input),
+            },
+          };
+        }
+        const proseOut = overCap ? settleLitWalkReply(sentProse).text : sentProse;
         return {
-          prose: sentProse,
+          prose: proseOut,
           bubbles: sentBubbles,
           capture,
           step: judgeInput.step,
@@ -3948,6 +4232,10 @@ export async function speakFriend(
           firstTextFriendReadEnabled() &&
           judged.reason === 'privacy' &&
           (capture.nameDeclined || capture.kidsNamesDeclined);
+        const parentAsked =
+          judgeOptions.parentAsked === true &&
+          (judged.reason === 'question' || judged.reason === 'topic') &&
+          (judged.detail == null || judged.detail === 'asks_nothing');
         return {
           fail: 'unusable' as const,
           capture,
@@ -3955,7 +4243,7 @@ export async function speakFriend(
             draft,
             problem: retryProblem(
               judged.reason,
-              nameDecline ? 'name_declined' : judged.detail,
+              nameDecline ? 'name_declined' : parentAsked ? 'parent_asked' : judged.detail,
               judgeInput,
             ),
           },
@@ -3968,10 +4256,11 @@ export async function speakFriend(
       // lookup is the one that continues without the place.
       if (
         err instanceof FriendAttemptTimeout &&
+        !fast &&
         placeInPlay(input) &&
         options.attemptTimeoutMs == null
       ) {
-        return attempt(prompt, { ...input, placeSkipped: true }, last, sendFlagged);
+        return attempt(prompt, { ...input, placeSkipped: true }, last, sendFlagged, fast);
       }
       noteRefusal(
         {
@@ -3991,7 +4280,7 @@ export async function speakFriend(
         },
         'compose',
       );
-      return { fail: 'model_failed', capture: empty };
+      return { fail: 'model_failed', capture: empty, timedOut: attemptTimedOut(err) };
     }
   };
 
@@ -4002,6 +4291,81 @@ export async function speakFriend(
     await page(reason);
     const result = unsent(reason, input.step);
     return { ...result, capture: factsOnly(withPre(capture)) };
+  };
+
+  // A hang is not three more hangs. One faster Haiku pass still writes the reply.
+  // If that pass also fails, the page is the same empty send as before.
+  const fastReply = async (turn: FriendVoiceInput, prior: OnboardingCapture) => {
+    const fastInput: FriendVoiceInput = {
+      ...turn,
+      retry: turn.retry ?? {
+        draft: '',
+        problem:
+          'The last reply did not come back in time. Write it again in one or two bubbles, each under about 80 characters. Answer what they just said, then the one next thing this step asks.',
+      },
+    };
+    const fast = await attempt('short', fastInput, true, false, true);
+    if ('prose' in fast) {
+      console.info(
+        { recovered: true, step: input.step, lane: 'fast' },
+        'onboarding-friend: fast lane recovered',
+      );
+      return finish(
+        fast.prose,
+        fast.bubbles,
+        'retry',
+        mergeCaptures(prior, fast.capture),
+        fast.step,
+        fast.asks,
+        fast.placeAsk,
+        { asksActivities: fast.asksActivities, wantsLinks: fast.wantsLinks },
+      );
+    }
+    console.info(
+      { step: input.step, fallback: fast.fail, lane: 'fast' },
+      'onboarding-friend: fast lane unsent',
+    );
+    return failed(fast.fail, mergeCaptures(prior, fast.capture));
+  };
+
+  // The refusals ran out. One more draft, and that one has to pass. If it does
+  // not, the turn pages #ops. It does not end with no reply and no page.
+  const recoverOrPage = async (
+    reason: FriendFallback,
+    capture: OnboardingCapture,
+    turn: FriendVoiceInput,
+    priorRetry: FriendVoiceInput['retry'],
+  ) => {
+    if (!threadOnboardingV2Enabled() || reason !== 'unusable') return failed(reason, capture);
+    const told = priorRetry?.problem?.trim() ?? '';
+    const problem = told
+      ? `${told} The last draft was not sent. Write one reply that passes.`
+      : 'The last draft was not sent. Answer what they just said, then the one next thing. Each bubble is about 80 characters. Write one reply that passes.';
+    const againInput: FriendVoiceInput = {
+      ...turn,
+      retry: { draft: priorRetry?.draft ?? '', problem },
+    };
+    const again = await attempt('short', againInput, true);
+    if ('prose' in again) {
+      console.info(
+        { recovered: true, step: input.step, pass: 'final' },
+        'onboarding-friend: retry recovered',
+      );
+      return finish(
+        again.prose,
+        again.bubbles,
+        'retry',
+        mergeCaptures(capture, again.capture),
+        again.step,
+        again.asks,
+        again.placeAsk,
+        { asksActivities: again.asksActivities, wantsLinks: again.wantsLinks },
+      );
+    }
+    if (again.timedOut && options.attemptTimeoutMs == null) {
+      return fastReply(againInput, mergeCaptures(capture, again.capture));
+    }
+    return failed(again.fail, mergeCaptures(capture, again.capture));
   };
 
   const firstPrompt = options.prompt === 'short' ? 'short' : 'full';
@@ -4018,7 +4382,14 @@ export async function speakFriend(
       { asksActivities: first.asksActivities, wantsLinks: first.wantsLinks },
     );
   }
-  if (firstPrompt === 'short') return failed(first.fail, first.capture);
+  // A caller that set the budget (the opening turn, 4.5s twice, under ten seconds)
+  // keeps that ceiling. The faster pass is for a hang at the normal 12s budget.
+  if (first.fail === 'model_failed' && first.timedOut && options.attemptTimeoutMs == null) {
+    return fastReply(input, first.capture);
+  }
+  if (firstPrompt === 'short') {
+    return recoverOrPage(first.fail, first.capture, input, first.retry ?? input.retry ?? null);
+  }
 
   // The parent's message settled the current item (a name, a yes) but the
   // reply was off: the retry writes from where the walk now is, so the model
@@ -4069,7 +4440,17 @@ export async function speakFriend(
       { asksActivities: second.asksActivities, wantsLinks: second.wantsLinks },
     );
   }
-  if (!keepAnswering) return failed(second.fail, mergeCaptures(first.capture, second.capture));
+  if (second.timedOut && options.attemptTimeoutMs == null) {
+    return fastReply(retryInput, mergeCaptures(first.capture, second.capture));
+  }
+  if (!keepAnswering) {
+    return recoverOrPage(
+      second.fail,
+      mergeCaptures(first.capture, second.capture),
+      retryInput,
+      second.retry ?? retryInput.retry ?? null,
+    );
+  }
 
   // VIL-883, lit. Two unusable drafts are not the end of the turn. Up to two more
   // short drafts are asked. The first usable one goes out. If every one is
@@ -4077,6 +4458,7 @@ export async function speakFriend(
   let priorCapture = mergeCaptures(first.capture, second.capture);
   let lastFail = second.fail;
   let lastRetry = second.retry ?? first.retry ?? null;
+  let lastTurn: FriendVoiceInput = retryInput;
   for (let extra = 0; extra < 2; extra += 1) {
     const againInput: FriendVoiceInput = {
       ...retryBase,
@@ -4084,6 +4466,7 @@ export async function speakFriend(
         ? { draft: lastRetry.draft, problem: `${lastRetry.problem}${askNote}` }
         : null,
     };
+    lastTurn = againInput;
     const again = await attempt('short', againInput, extra === 1);
     if ('prose' in again) {
       console.info(
@@ -4105,11 +4488,14 @@ export async function speakFriend(
         { asksActivities: again.asksActivities, wantsLinks: again.wantsLinks },
       );
     }
+    if (again.timedOut && options.attemptTimeoutMs == null) {
+      return fastReply(againInput, mergeCaptures(priorCapture, again.capture));
+    }
     priorCapture = mergeCaptures(priorCapture, again.capture);
     lastFail = again.fail;
     if (again.retry) lastRetry = again.retry;
   }
-  return failed(lastFail, priorCapture);
+  return recoverOrPage(lastFail, priorCapture, lastTurn, lastRetry);
 }
 
 /**
@@ -4232,7 +4618,13 @@ export function katWalkProblem(
   if (composed.tooLong === true) return 'too_long';
   // Their message asked for something, and this reply answers it and also offers to
   // connect. The model's own field says so; the offer waits for a later message.
-  if (composed.parentQuestion === true && (composed.connectorsOffered?.length ?? 0) > 0) {
+  // The lit Google step answers what connecting does and then offers. That reply
+  // sets both fields on purpose. Every other step still keeps the offer for later.
+  if (
+    composed.parentQuestion === true &&
+    (composed.connectorsOffered?.length ?? 0) > 0 &&
+    !(threadOnboardingV2Enabled() && _input.step === 'google')
+  ) {
     return 'connect_with_answer';
   }
   const bubbles = [...composed.reply.split(/\n+/u), ...(composed.groupLeads ?? [])]
@@ -4307,33 +4699,29 @@ function dropClaimSentences(text: string): string {
 }
 
 export function splitAtSentences(text: string, max: number = KAT_BUBBLE_MAX): string {
-  return text
-    .split(/(\n+)/u)
-    .map((part, index) => {
-      if (index % 2 === 1 || part.trim().length <= max) return part;
-      const pieces: string[] = [];
-      let current = '';
-      for (const sentence of sentencesOf(part)) {
-        if (current && `${current} ${sentence}`.length > max) {
-          pieces.push(current);
-          current = sentence;
-        } else {
-          current = current ? `${current} ${sentence}` : sentence;
-        }
-      }
-      if (current) pieces.push(current);
-      return pieces.join('\n\n');
-    })
-    .join('');
+  return splitSentencesToBubbles(text, max);
 }
 
 function splitLongBubbles(composed: FriendComposed, max: number = KAT_BUBBLE_MAX): FriendComposed {
+  const pack = (text: string) => {
+    const lines = text
+      .split(/\n+/u)
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+    const pieces = lines.flatMap((line) => {
+      if (line.length <= max) return [line];
+      const packed = prefixSentencesToBubbles(line, max, 8) ?? line;
+      return packed
+        .split(/\n\n/u)
+        .map((piece) => piece.trim())
+        .filter((piece) => piece.length > 0);
+    });
+    return pieces.join('\n\n');
+  };
   return {
     ...composed,
-    reply: splitAtSentences(composed.reply, max),
-    ...(composed.groupLeads
-      ? { groupLeads: composed.groupLeads.map((lead) => splitAtSentences(lead, max)) }
-      : {}),
+    reply: pack(composed.reply),
+    ...(composed.groupLeads ? { groupLeads: composed.groupLeads.map((lead) => pack(lead)) } : {}),
   };
 }
 
@@ -4345,6 +4733,7 @@ export function retryProblem(
     | 'join'
     | 'other_connector'
     | 'unbacked_save'
+    | 'health_echo'
     | 'unbacked_claim'
     | 'no_group_bubble'
     | 'stop_still_asking'
@@ -4407,17 +4796,46 @@ export function retryProblem(
         : "Under their yes, code puts Hale's number and the phrase on their own lines right below. Set joinPointer to below when the reply points at them, wrong_owner when that number is the other parent's, placeholder when a stand-in sits where they go, hale_starts when Hale starts the group, or missing when the reply does not point at them. Do not write the number or the phrase.";
     case 'other_connector':
       return "The draft offered to connect the connector this step is not (Gmail on the calendar step, the calendar on the Gmail step), but the link under it connects only this step's. Ask about this step's connector only; the other one comes later.";
-    case 'schedule':
-      return 'A scheduleAdd pointed at a line that does not fit that child or is not on the map, so nothing was saved. Use the n of a map line that matches, for a child its ages suit. When no line matches, nothing is saved: do not say it was, and do not confirm a day or time for it.';
-    case 'unbacked_save':
-      return 'It says something was saved, added or set, and nothing was saved this turn. Do not say it was or confirm a day or time for it; say plainly it is not saved.';
+    case 'schedule': {
+      const missed =
+        'A scheduleAdd pointed at a line that does not fit that child or is not on the map, so nothing was saved. Use the n of a map line that matches, for a child its ages suit. When no line matches, nothing was saved: do not say it was. Do not contradict the reminder they asked for, and do not say you only have reminders for local programs or that an existing class cannot have one. Say plainly that this one is not on the calendar from here yet.';
+      return threadOnboardingV2Enabled()
+        ? `${missed} Each bubble about 80 characters. Do not also say you will watch it, remind them, keep an eye on it, keep it in mind, or keep the reminder. Do not say you got it, that it stays between you, or that you will hold or remember it. Do not name a day or a time as if it were saved. Stay on that reminder; do not leave it for the group chat.`
+        : missed;
+    }
+    case 'health_echo':
+      return 'The reply names a health or care activity. Someone else may be reading this thread. Acknowledge it without the name or the kind of care, and name the other activities they said. Write it again.';
+    case 'unbacked_save': {
+      const claim =
+        'It says something was saved, noted, added or set, and nothing was saved this turn. Take that claim out. Keep the acknowledgement of what they already do. Do not take it back by saying you only have reminders for programs from the map, for local programs, or for programs nearby, and do not say an existing class cannot have a reminder. Do not confirm a day or time for a reminder that was not saved.';
+      return threadOnboardingV2Enabled()
+        ? `${claim} Do not say you will watch it, remind them, or keep an eye on it either.`
+        : claim;
+    }
     case 'unbacked_claim':
       return 'It promised something Hale does not do from here (an invite, or a change to how Hale texts). Leave that promise out.';
     case 'question':
+      if (
+        detail === 'parent_asked' ||
+        detail === 'answer_missing' ||
+        detail === 'answer_not_first' ||
+        detail === 'answer_asks'
+      ) {
+        if (threadOnboardingV2Enabled() && input?.step === 'google') {
+          return 'They asked what connecting does. The first bubble answers that in plain words from facts.access: the whole inbox and calendar are shared, Hale keeps only what is about the kids, Hale never sends mail or changes events, and they can disconnect any time. The next bubble is the offer, one question about watching Gmail and the calendar, then the unverified-app heads-up. Each bubble about 80 characters. Set parentQuestion true. questionAnswer is that first bubble, with no question mark. connectorsOffered lists gmail and calendar. Leave connectGoogle empty. Do not answer by only asking the question again. Write it again.';
+        }
+        return "They asked something. The whole reply is one short bubble that answers it, about 80 characters. Set asksCount to 0 and parentQuestion true. Leave connectGoogle empty. connectorsOffered is empty. Do not add the walk's next question. Write it again.";
+      }
       if (detail === 'asks_nothing') {
+        if (threadOnboardingV2Enabled() && input?.step === 'google') {
+          return 'They said yes to the Google link. One bubble, no question mark. Set asks false, connectGoogle true, and connectorsOffered to gmail and calendar. The words "the link" come before "above". Do not ask about reminders or a next step.';
+        }
         return intakeKatWalkEnabled()
           ? "This reply only accepts what they just closed. It has no question at all: not the kids' names, not Gmail, not the calendar, not anything else. Set asksCount to 0."
           : 'This message asks nothing. Set asksCount to 0.';
+      }
+      if (threadOnboardingV2Enabled() && input?.step === 'schedule') {
+        return 'Exactly one question mark in the whole reply. Ask which reminders they want, with the options inside that one question. Do not write a second question. Do not mention a link, Gmail, or above.';
       }
       return input && ZERO_QUESTION_STEPS.has(input.step)
         ? friendVoiceModelFieldsEnabled()
@@ -4440,6 +4858,22 @@ export function retryProblem(
     case 'premature':
       return 'It says the connector is already on. It is not until they tap the link: on a yes, point them to the link above; on the ask, just ask.';
     case 'topic':
+      if (detail === 'parent_asked') {
+        return 'They asked something. Answer it in one short bubble, in the affirmative. Do not turn this into the connect ask. Leave connectGoogle empty and connectorsOffered empty. Write it again.';
+      }
+      if (detail === 'negative_frame') {
+        return 'Say what is true, in the affirmative. Do not say you do not have an answer. Write it again.';
+      }
+      if (detail === 'bubble_length') {
+        const shorter =
+          'A bubble runs past about 80 characters, two short lines on a phone. One thought each, a blank line between bubbles. No trust essay. Write it again.';
+        return threadOnboardingV2Enabled() && input?.step === 'schedule'
+          ? `${shorter} Do not say you will watch it, remind them, keep an eye on it, keep it in mind, or keep the reminder. Do not name a day or a time as if it were saved. Stay on that reminder.`
+          : shorter;
+      }
+      if (detail === 'too_many_bubbles') {
+        return 'Too many bubbles. At most two picks, one line each, and one question. A blank line between bubbles. Write it again.';
+      }
       if (intakeKatWalkEnabled()) {
         return "Leave the walk's next question out. One short question, in their words, about this connector only. Do not describe what is shared or kept.";
       }
@@ -4494,9 +4928,11 @@ export function askInWords(
     case 'activities':
       return 'ask what the kids already do (classes, sports, lessons), as one question';
     case 'google':
-      return intakeKatWalkEnabled()
-        ? 'ask whether they want to connect Gmail and the calendar with the one link, in one short line, in their words'
-        : "ask whether they want to connect Gmail and Google Calendar with the one link (one trust line from facts.access and a word about Google's screen from facts.googleLink first)";
+      return threadOnboardingV2Enabled()
+        ? 'two short bubbles with a blank line between them, each about 80 characters: one question about watching Gmail and the calendar, then the unverified-app screen and the way past it from facts.googleLink. No URL'
+        : intakeKatWalkEnabled()
+          ? 'ask whether they want to connect Gmail and the calendar with the one link, in one short line, in their words'
+          : "ask whether they want to connect Gmail and Google Calendar with the one link (one trust line from facts.access and a word about Google's screen from facts.googleLink first)";
     case 'schedule':
       return 'ask which of the map activities they want reminders for (suggest one per kid first)';
     case 'coparent':
@@ -4618,11 +5054,18 @@ function googleDeclineKept(capture: OnboardingCapture): Partial<OnboardingCaptur
 
 /** Sentences, split after . ! ? or at a line break. Each keeps its punctuation. */
 function sentencesOf(text: string): string[] {
-  // "Village Hale Technologies Inc. made Hale" is one sentence.
-  return text
-    .split(/(?<!\b(?:Inc|Ltd|Co|Corp|Mr|Mrs|Ms|Dr|St|Jr|Sr|vs|e\.g|i\.e)\.)(?<=[.!?])\s+|\n+/u)
-    .map((part) => part.trim())
-    .filter((part) => part.length > 0);
+  return modelSentences(text);
+}
+
+/** What the lit walk sends when a bubble is still past about 80 characters. */
+export function settleLitWalkReply(reply: string): { text: string; settled: boolean } {
+  if (!threadOnboardingV2Enabled()) return { text: reply, settled: false };
+  const over = splitBlankLineBubbles(reply).some((bubble) => bubble.length > LIT_WALK_BUBBLE_MAX);
+  if (!over) return { text: reply, settled: false };
+  // Sentences first, then a pause, then a space. A token with no space stays
+  // whole and is logged. No words are added, and none are dropped.
+  const packed = prefixSentencesToBubbles(reply, LIT_WALK_BUBBLE_MAX, 4);
+  return { text: packed ?? reply, settled: true };
 }
 
 /**
@@ -4798,6 +5241,7 @@ export async function friendVoiceSystem(
   const threadV2 = threadOnboardingV2Enabled()
     ? await loadCronSkill('onboarding-friend-thread-v2')
     : null;
+  const threadV2Text = threadV2?.instructions ?? null;
   // VIL-915. A city is a place only while the city-ages flag is on, so a dark
   // turn keeps today's skill bytes and its cache key. The read is the one for this inbound.
   const coldStartWeek = firstTextCityAgesForInbound()
@@ -4821,14 +5265,15 @@ export async function friendVoiceSystem(
     statedPlace,
     photo,
     modelFields,
-    threadV2,
     coldStartWeek,
     friendRead,
     registration,
   ].flatMap((part) => (part ? [part.instructions] : []));
-  const extras = katWalk
-    ? [...baseExtras.map(withoutAccessScript), katWalk.instructions]
-    : baseExtras;
+  const extras = [
+    ...(katWalk ? baseExtras.map(withoutAccessScript) : baseExtras),
+    ...(katWalk ? [katWalk.instructions] : []),
+    ...(threadV2Text ? [threadV2Text] : []),
+  ];
   const instructions = katWalk ? withoutAccessScript(skill.instructions) : skill.instructions;
   const spoken = instructions === skill.instructions ? skill : { ...skill, instructions };
   const system = [spoken.instructions, ...extras].join('\n\n');
@@ -4973,6 +5418,7 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
     ahaMention: value.ahaMention,
     asks: value.asks,
     parentQuestion: value.parentQuestion,
+    ...(typeof value.questionAnswer === 'string' ? { questionAnswer: value.questionAnswer } : {}),
     connectorsOffered: value.connectorsOffered,
     joinPointer: value.joinPointer,
     claimsSaved: value.claimsSaved,
@@ -5020,9 +5466,13 @@ export function createFriendVoiceComposer(client: AgentClient | null): FriendVoi
       if (!client) throw new Error('onboarding-friend: voice_unavailable');
       const short = options?.prompt === 'short';
       const { skill, extras } = await friendComposePrompt(input, short);
+      // Annotated: a ternary with pickLane widens `model` to string, which is not a lane.
+      const lane: LaneConfig = options?.fast
+        ? { model: HAIKU_MODEL, thinking: 'disabled', effort: 'low' }
+        : pickLane(skill.meta.task);
       const { value } = await forceToolJson({
         client,
-        lane: pickLane(skill.meta.task),
+        lane,
         system: skill.instructions,
         systemExtras: extras,
         cacheTtl: SPARSE_CACHE_TTL,
@@ -5034,8 +5484,9 @@ export function createFriendVoiceComposer(client: AgentClient | null): FriendVoi
             : 'Return the onboarding reply and any facts the parent just gave.',
         inputJsonSchema: await friendReplySchemaForTurn(input),
         schema: replySchema,
-        maxTokens: onboardingReplyMaxTokens(),
+        maxTokens: options?.fast ? 800 : onboardingReplyMaxTokens(),
         transport: llmTransport(),
+        signal: options?.signal,
       });
       return composedFromReply(value);
     },

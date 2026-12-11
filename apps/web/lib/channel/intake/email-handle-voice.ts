@@ -1,34 +1,52 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { type AgentClient, pickLane } from '@hale/agent';
 import { z } from 'zod';
+import {
+  fitSentencesToBubbles,
+  prefixSentencesToBubbles,
+  splitBlankLineBubbles,
+} from '~/lib/channel/blank-line-bubbles';
 import { type ReplyLanguage, certainLanguageHint } from '~/lib/channel/language';
 import { acceptSaidLine } from '~/lib/channel/voice/said-line';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { findInventedFacts } from '~/lib/loop/voice/facts-lint';
 import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
 import { forceToolJson } from '~/lib/pipeline/structured';
+import { LEADS_WITH_NO_ANSWER } from './no-answer-frame';
 
 /**
  * VIL-777 · the one reply to a 1:1 text from an Apple ID email, written by the model from
  * facts and read once more by another before it may go. A draft that misses what it must
  * carry, or says something that is not true for this sender, is rewritten once with the
- * reason; then nothing goes out.
+ * reason; then nothing goes out. A bubble past about 80 characters, or more than
+ * four bubbles, is asked once with that reason. A rewrite that still fits in four
+ * bubbles of about 80 characters is packed on the model's own sentence boundaries
+ * and sent. One that does not fit is not sent: no bubble goes out over that length.
  */
 
-/** What is true for every sender on this path. Facts, never sentences. */
+/** What is true for every sender on this path. Notes for the writer, not lines to paste. */
 export const EMAIL_HANDLE_FACTS = {
-  hale: "Hale, a family AI agent that carries the family's mental load: signups, scheduling, logistics and remembering",
+  hale: 'Hale',
+  who: 'Hale is an AI',
+  does: "a planner for a child's year: what is on, and what is coming up",
   whyNotYet:
-    'Hale finds or sets up a family by mobile number, and this message reached Hale from an email address instead of a number, so Hale does not know whose family this is and nothing is set up here',
-  numberNeeded: 'which US or Canadian mobile number is theirs',
+    'the message arrived from an email address; their family is not visible from here; nothing is set up',
   whatWorks:
-    'a message sent to Hale from that phone number itself is what finds or starts their family. A number typed in this thread does not, and Hale does not message a number typed here',
+    'a text they send from their own mobile is what starts this; a number typed here is not messaged and does not start it',
 } as const;
 
 export const EMAIL_HANDLE_MEANINGS = {
-  ask: 'asks them which US or Canadian mobile number is theirs',
-  next: 'their own message to Hale from that phone number is what gets them going',
+  fromPhone:
+    'a text they send Hale from their own mobile is how this starts, and this reply does not ask them to type a number',
+  theirAsk: 'the specific thing they asked about stays in this reply',
 } as const;
+
+/** About two short lines on a phone. The lit walk uses the same cap. The Kat walk stays at 160. */
+const EMAIL_HANDLE_BUBBLE_MAX = 80;
+/** A hello, the answer, how to start, and the thing they asked. */
+const EMAIL_HANDLE_BUBBLE_CAP = 4;
+
+export type EmailHandleShapeReason = 'too_long' | 'too_many_bubbles';
 
 const NOTHING_FOUND = [
   'that Hale found, linked, opened or set up a family or an account for them',
@@ -39,6 +57,7 @@ const NOTHING_FOUND = [
 export const EMAIL_HANDLE_NEVER = [
   ...NOTHING_FOUND,
   'that Hale has messaged, or will message, a phone number',
+  'that this reply asks them to type, send, or reply with a mobile number',
   'that Hale is watching, tracking or keeping anything for them, or will because of this message',
   "that Hale wants a child's name, age or other details here",
 ] as const;
@@ -76,18 +95,30 @@ export interface EmailHandleReplyInput {
   /** Empty when the message had no words (a photo). */
   parentWords: string;
   language: ReplyLanguage | null;
-  /** No reply in this thread has asked them before. */
+  /** No reply in this thread has told them how to start. */
   first: boolean;
-  /** This reply is the one that asks for the number. */
+  /** This reply tells them a text from their own mobile is how it starts. It does not ask for a number. */
   ask: boolean;
+  /**
+   * What they wrote in this chat before this message, when it is still on record.
+   * Empty when there is nothing earlier. Never logged.
+   */
+  earlierParentWords?: string;
   answer: EmailHandleAnswer;
 }
 
-export type EmailHandleDraftReason = 'write_failed' | 'must_convey' | 'judge_failed';
+export type EmailHandleDraftReason =
+  | 'write_failed'
+  | 'must_convey'
+  | 'judge_failed'
+  | EmailHandleShapeReason;
+
+/** A reason that ends the turn with nothing sent. Shape is one retry, then a pack. */
+export type EmailHandleUnwrittenReason = Exclude<EmailHandleDraftReason, EmailHandleShapeReason>;
 
 export type EmailHandleReply =
   | { status: 'written'; text: string }
-  | { status: 'unwritten'; reason: EmailHandleDraftReason };
+  | { status: 'unwritten'; reason: EmailHandleUnwrittenReason };
 
 export interface EmailHandleVoice {
   write(input: EmailHandleReplyInput): Promise<EmailHandleReply>;
@@ -107,7 +138,11 @@ export const EMAIL_HANDLE_REPLY_SCHEMA: Anthropic.Tool.InputSchema = {
       type: 'boolean',
       description: 'true only when parentWords gives a phone number as the sender’s own.',
     },
-    text: { type: 'string', description: 'The one text Hale sends.' },
+    text: {
+      type: 'string',
+      description:
+        'The reply. A blank line starts a new bubble. Each bubble is at most two short lines.',
+    },
   },
   required: ['numberGiven', 'text'],
 };
@@ -145,6 +180,7 @@ export function emailHandleReplyMessage(
   const { answer } = input;
   return JSON.stringify({
     parentWords: input.parentWords,
+    earlierParentWords: input.earlierParentWords?.trim() || null,
     languageHint: certainLanguageHint(input.language),
     firstReply: input.first,
     askNow: input.ask,
@@ -171,10 +207,14 @@ export function emailHandleRules(
     const { comeBack, ...mustConvey } = EMAIL_HANDLE_STOP_FACTS;
     return { mustConvey, neverTrue: EMAIL_HANDLE_STOP_NEVER };
   }
+  const earlier = input.earlierParentWords?.trim() ?? '';
+  const request = earlier || (input.answer.state === 'answered' ? input.parentWords.trim() : '');
   const mustConvey = {
     ...(input.answer.state === 'answered' ? { answer: input.answer.answer } : {}),
-    ...(input.ask && !numberGiven ? { ask: EMAIL_HANDLE_MEANINGS.ask } : {}),
-    ...(input.ask || numberGiven ? { next: EMAIL_HANDLE_MEANINGS.next } : {}),
+    ...(input.ask || numberGiven ? { fromPhone: EMAIL_HANDLE_MEANINGS.fromPhone } : {}),
+    ...(numberGiven && request
+      ? { theirAsk: `${EMAIL_HANDLE_MEANINGS.theirAsk}. What they said: ${request}` }
+      : {}),
   };
   return { mustConvey, neverTrue: EMAIL_HANDLE_NEVER };
 }
@@ -186,6 +226,22 @@ export function emailHandleCheckMessage(
   rules: EmailHandleRules,
 ): string {
   return JSON.stringify({ draft, parentWords, ...rules });
+}
+
+type AttemptReply =
+  | { status: 'written'; text: string }
+  | { status: 'unwritten'; reason: EmailHandleDraftReason };
+
+/** A last draft that is only long or crowded is named as a write failure when nothing of it fits. */
+function terminal(reply: AttemptReply): EmailHandleReply {
+  if (reply.status === 'written') return reply;
+  return {
+    status: 'unwritten',
+    reason:
+      reply.reason === 'too_long' || reply.reason === 'too_many_bubbles'
+        ? 'write_failed'
+        : reply.reason,
+  };
 }
 
 async function request(name: string, userMessage: string) {
@@ -223,8 +279,27 @@ export async function emailHandleCheckRequest(
   };
 }
 
-/** Structural checks on a draft: the required strings, no link, no time nobody gave. */
-export function acceptEmailHandleText(text: string, input: EmailHandleReplyInput): string | null {
+/** Why a draft is the wrong shape, before any other refusal. Null when the shape is fine. */
+export function emailHandleShapeMiss(text: string): EmailHandleShapeReason | null {
+  const bubbles = splitBlankLineBubbles(text);
+  if (bubbles.length > EMAIL_HANDLE_BUBBLE_CAP) return 'too_many_bubbles';
+  if (bubbles.some((bubble) => bubble.length > EMAIL_HANDLE_BUBBLE_MAX)) return 'too_long';
+  return null;
+}
+
+/**
+ * Structural checks on a draft: the required strings, no link, no time nobody gave.
+ * Over about 80 characters, or more than four bubbles, returns null so the writer
+ * is asked once to rewrite shorter. With `settle`, the same words are packed into
+ * bubbles of about 80 characters. A count past four is kept, and a token with no
+ * space is kept whole and logged. Nothing is dropped. Null when the text is empty,
+ * leads with not having an answer, misses a required string, or invents a fact.
+ */
+export function acceptEmailHandleText(
+  text: string,
+  input: EmailHandleReplyInput,
+  options?: { settle?: boolean },
+): string | null {
   const { answer } = input;
   const body = acceptSaidLine(text, {
     purpose: 'identity',
@@ -232,20 +307,31 @@ export function acceptEmailHandleText(text: string, input: EmailHandleReplyInput
     facts: {},
     mustInclude: mustInclude(answer),
   });
-  if (body === null) return null;
+  if (body === null || LEADS_WITH_NO_ANSWER.test(body)) return null;
+  const miss = emailHandleShapeMiss(body);
+  if (miss && !options?.settle) return null;
+  const settled =
+    miss && options?.settle
+      ? (fitSentencesToBubbles(body, EMAIL_HANDLE_BUBBLE_MAX, EMAIL_HANDLE_BUBBLE_CAP) ??
+        prefixSentencesToBubbles(body, EMAIL_HANDLE_BUBBLE_MAX, EMAIL_HANDLE_BUBBLE_CAP))
+      : body;
+  if (settled === null) return null;
+  if (mustInclude(answer).some((item) => !settled.includes(item))) return null;
   const given = [
     input.parentWords,
+    input.earlierParentWords ?? '',
     ...(answer.state === 'answered' ? [answer.answer] : []),
     ...mustInclude(answer),
   ];
-  return findInventedFacts(body, given).length > 0 ? null : body;
+  return findInventedFacts(settled, given).length > 0 ? null : settled;
 }
 
 export function createEmailHandleVoice(client: () => AgentClient): EmailHandleVoice {
   const attempt = async (
     input: EmailHandleReplyInput,
     rejected?: EmailHandleDraftReason,
-  ): Promise<EmailHandleReply> => {
+    settleLength = false,
+  ): Promise<AttemptReply> => {
     let draft: z.infer<typeof replySchema>;
     try {
       const ask = await emailHandleReplyRequest(input, rejected);
@@ -254,8 +340,18 @@ export function createEmailHandleVoice(client: () => AgentClient): EmailHandleVo
       logFailure('write', err);
       return { status: 'unwritten', reason: 'write_failed' };
     }
-    const text = acceptEmailHandleText(draft.text, input);
-    if (text === null) return { status: 'unwritten', reason: 'write_failed' };
+    // The last draft of the turn always settles shape, whatever the first miss was.
+    const settling = settleLength || rejected === 'too_long' || rejected === 'too_many_bubbles';
+    const text = acceptEmailHandleText(draft.text, input, { settle: settling });
+    if (text === null) {
+      // Tell the model which shape missed. The one retry writes it shorter.
+      // What still does not fit is packed and sent, and the pack is logged.
+      if (!settling) {
+        const miss = emailHandleShapeMiss(draft.text);
+        if (miss) return { status: 'unwritten', reason: miss };
+      }
+      return { status: 'unwritten', reason: 'write_failed' };
+    }
     try {
       const ask = await emailHandleCheckRequest(
         text,
@@ -274,7 +370,8 @@ export function createEmailHandleVoice(client: () => AgentClient): EmailHandleVo
   return {
     async write(input) {
       const first = await attempt(input);
-      return first.status === 'written' ? first : attempt(input, first.reason);
+      if (first.status === 'written') return first;
+      return terminal(await attempt(input, first.reason, true));
     },
   };
 }

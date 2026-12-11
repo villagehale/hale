@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft says to text from their phone to start, with no request for a number and no false claims.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1234,
+  "usage": {
+    "input_tokens": 224,
+    "output_tokens": 50,
+    "cache_read_input_tokens": 1395,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "value": {
+    "intent": "start",
+    "verbatim": "ok I changed my mind, you can text me again",
+    "language": "en",
+    "situation": "none",
+    "who": "unknown",
+    "confirmation": "Got it, Hale is back and will text you again. Text stop anytime if you want me to quit again."
+  },
+  "latencyMs": 1311,
+  "usage": {
+    "input_tokens": 132,
+    "output_tokens": 88,
+    "cache_read_input_tokens": 2410,
+    "cache_creation_input_tokens": 0
+  }
+}

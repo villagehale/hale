@@ -1,0 +1,17 @@
+{
+  "value": {
+    "reply": "Yes, it does. Google shares your whole inbox, work email included.\n\nI only keep and use what's about Maya. I never send mail or change your events, and you can disconnect any time.",
+    "asks": false,
+    "parentQuestion": true,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false
+  },
+  "latencyMs": 1381,
+  "usage": {
+    "input_tokens": 840,
+    "output_tokens": 215,
+    "cache_read_input_tokens": 9566,
+    "cache_creation_input_tokens": 0
+  }
+}

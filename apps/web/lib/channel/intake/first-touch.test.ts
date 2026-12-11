@@ -11,7 +11,6 @@ import type {
   SaidLineInput,
   SaidLineWriter,
 } from '~/lib/channel/voice/said-line';
-import { scriptedSaidLine } from '~/lib/channel/voice/scripted-said-line.fixture';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { FakeRateLimiter } from '~/lib/rate-limit/fake';
@@ -34,6 +33,18 @@ import { EMPTY_ONBOARDING_CAPTURE } from './onboarding-turn';
 import { type FirstTouchPersisted, loadOpenSession } from './session';
 import { runSittingReminderCron } from './sitting-reminder';
 import { type ChannelTransport, FakeTransport, type InboundMessage } from './transport';
+
+/** Records the crisis request and returns one short line the crisis check accepts.
+ * The fact echo is one bubble past the length check, so it is not what this
+ * routing test sends. */
+function shortCrisisLine(calls: SaidLineInput[]): SaidLineWriter {
+  return {
+    async write(input) {
+      calls.push(input);
+      return input.purpose === 'crisis_emergency' ? 'Call 911 now.' : 'Call or text 988, any time.';
+    },
+  };
+}
 
 const KEY = Buffer.alloc(32, 7).toString('base64');
 const PHONE = '+14165551234';
@@ -1017,37 +1028,40 @@ describe('friend voice onboarding', () => {
     const calls: SaidLineInput[] = [];
     const { fake, transport, deps } = harness({ voice: true });
     deps.optOutReader = crisisReader('crisis_emergency', 'en', 'not_breathing', 'child');
-    deps.saidLine = scriptedSaidLine(calls);
+    deps.saidLine = shortCrisisLine(calls);
     const crisis = await handleInboundSms(fake.db, inbound(transport, 'not breathing'), deps);
     expect(crisis).toEqual({ status: 'first_touch', step: 'place_waiting' });
     // The situation and who the reader read reach the writer as closed facts.
-    expect(transport.bodies()).toEqual([
-      [
-        '[crisis_emergency/en]',
-        'emergency: 911',
-        'situation: they just told Hale their child is not breathing or is struggling to breathe, right now',
-        'firstStep: call 911 now and stay on the line; the 911 dispatcher will tell them exactly what to do, including CPR if needed',
-        'replyLanguage: English',
-      ].join('\n'),
-    ]);
-    expect(calls.map((c) => c.purpose)).toEqual(['crisis_emergency']);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.purpose).toBe('crisis_emergency');
+    expect(calls[0]?.language).toBe('en');
+    expect(calls[0]?.facts).toMatchObject({
+      emergency: '911',
+      situation:
+        'they just told Hale their child is not breathing or is struggling to breathe, right now',
+      firstStep:
+        'call 911 now and stay on the line; the 911 dispatcher will tell them exactly what to do, including CPR if needed',
+      replyLanguage: 'English',
+    });
     expect(calls[0]).not.toHaveProperty('parentWords');
+    expect(transport.bodies()).toEqual(['Call 911 now.']);
 
     const mentalCalls: SaidLineInput[] = [];
     const { fake: fake2, transport: transport2, deps: deps2 } = harness({ voice: true });
     deps2.optOutReader = crisisReader('crisis_mental', 'fr');
-    deps2.saidLine = scriptedSaidLine(mentalCalls);
+    deps2.saidLine = shortCrisisLine(mentalCalls);
     const mental = await handleInboundSms(
       fake2.db,
       inbound(transport2, "je n'en peux plus"),
       deps2,
     );
     expect(mental.status).toBe('first_touch');
-    expect(transport2.bodies()).toHaveLength(1);
-    expect(transport2.bodies()[0]?.startsWith('[crisis_mental/fr]\n')).toBe(true);
-    expect(transport2.bodies()[0]).not.toContain('Reader draft');
+    expect(mentalCalls).toHaveLength(1);
+    expect(mentalCalls[0]?.purpose).toBe('crisis_mental');
     expect(mentalCalls[0]?.language).toBe('fr');
     expect(mentalCalls[0]).not.toHaveProperty('parentWords');
+    expect(transport2.bodies()).toEqual(['Call or text 988, any time.']);
+    expect(transport2.bodies()[0]).not.toContain('Reader draft');
 
     // No writer wired: nothing is sent, and the turn still ends (no onboarding ask).
     const { fake: fake3, transport: transport3, deps: deps3 } = harness({ voice: true });
@@ -1093,10 +1107,10 @@ describe('friend voice onboarding', () => {
     deps.optOutReader = {
       read: async () => ({ intent: 'crisis_mental', confirmation: '', language: 'en' }),
     };
-    deps.saidLine = scriptedSaidLine(calls);
+    deps.saidLine = shortCrisisLine(calls);
     await handleInboundSms(fake.db, inbound(transport, 'I cannot go on'), deps);
     expect(calls.map((c) => [c.purpose, c.language])).toEqual([['crisis_mental', 'fr']]);
-    expect(transport.bodies()).toHaveLength(1);
+    expect(transport.bodies()).toEqual(['Call or text 988, any time.']);
   });
 
   it('accepts a US ZIP and still replies when a city name is not a place', async () => {
@@ -2096,9 +2110,17 @@ describe('friend voice onboarding', () => {
     expect(
       heard.every(
         (words) =>
-          words.includes('Toronto M4M') && words.includes('3 and 1') && words.includes('hey'),
+          words.includes('hey') &&
+          words.includes('Toronto M4M') &&
+          words.includes('3 and 1') &&
+          words.includes('Saturday') &&
+          words.includes("what's on") &&
+          words.includes('thanks'),
       ),
     ).toBe(true);
+    expect(transport.bodies().length).toBeGreaterThan(0);
+    const sent = transport.bodies();
+    expect(new Set(sent).size).toBe(sent.length);
     const said = transport.bodies().join('\n');
     expect(said.match(/What city are you in/g) ?? []).toHaveLength(0);
     expect(said.match(/How old are your kids\?/g) ?? []).toHaveLength(0);

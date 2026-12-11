@@ -1,6 +1,8 @@
 import { namesSource } from '@hale/types';
+import { prefixSentencesToBubbles } from '~/lib/channel/blank-line-bubbles';
 import { distinctiveWords, mentionsActivity } from '~/lib/channel/followup/screen';
 import { reachesForTheHealthLine } from '~/lib/channel/off-domain/copy';
+import { hasLinkShape, withoutLinks } from '~/lib/format/link-shape';
 import { CHILD_NAME_GENERIC, resolveChildNameLevel } from '~/lib/loop/prefs';
 import { type RefLink, attachLinks } from './activity-links';
 
@@ -409,4 +411,51 @@ function dropDuplicateOffer(body: string, offer: string): string {
   const haystack = body.trim();
   if (!haystack.toLowerCase().endsWith(needle)) return haystack;
   return haystack.slice(0, haystack.length - needle.length).trim();
+}
+
+/** About one phone line. A bubble past this is broken at the model's own pause. */
+const KAT_REPLY_SOFT = 80;
+
+function isAddressBubble(bubble: string): boolean {
+  const trimmed = bubble.trim();
+  return trimmed.length > 0 && hasLinkShape(trimmed) && withoutLinks(trimmed) === '';
+}
+
+function bubblesOf(packed: string): string[] {
+  return packed
+    .split(/\n\n/u)
+    .map((piece) => piece.trim())
+    .filter((piece) => piece.length > 0);
+}
+
+/** A line past this is still broken, even when the 80-character pack cannot. */
+const KAT_REPLY_CAP = 120;
+
+/**
+ * Kat reply only. A page address stays its own bubble. A bubble past one
+ * phone line is broken where the model already broke it: a sentence, then a
+ * pause, then a space. The same break a sentence past two lines gets. A
+ * piece still past 120 characters is broken again at a space. No words are
+ * added. A comma stays with the piece it was written on.
+ */
+export function settleKatReplyBubbles(bubbles: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const bubble of bubbles) {
+    const trimmed = bubble.trim();
+    if (trimmed.length === 0) continue;
+    if (isAddressBubble(trimmed) || trimmed.length <= KAT_REPLY_SOFT) {
+      out.push(trimmed);
+      continue;
+    }
+    const packed = prefixSentencesToBubbles(trimmed, KAT_REPLY_SOFT, 8) ?? trimmed;
+    for (const piece of bubblesOf(packed)) {
+      if (piece.length <= KAT_REPLY_CAP) {
+        out.push(piece);
+        continue;
+      }
+      const tighter = prefixSentencesToBubbles(piece, KAT_REPLY_CAP, 8) ?? piece;
+      out.push(...bubblesOf(tighter));
+    }
+  }
+  return out;
 }

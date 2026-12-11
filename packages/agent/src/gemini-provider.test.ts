@@ -135,6 +135,47 @@ describe('geminiRequestBody', () => {
     expect(disabled.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'low' });
   });
 
+  it('keeps a parent reply on gemini-4-hydrogen at thinkingLevel low', async () => {
+    const request = {
+      model: 'gemini-4-hydrogen',
+      max_tokens: 100,
+      messages: [{ role: 'user', content: 'x' }],
+      thinking: { type: 'adaptive' },
+      output_config: { effort: 'high' },
+    };
+    const parent = (await geminiRequestBody(request, { taskClass: 'parent_reply' })) as Loose;
+    const other = (await geminiRequestBody(request, {
+      taskClass: 'hard_reasoning_rules',
+    })) as Loose;
+    expect(parent.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'low' });
+    expect(other.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'medium' });
+  });
+
+  it('sends thinkingLevel low when the router serves parent_reply on hydrogen', async () => {
+    const bodies: string[] = [];
+    const client = createRoutedClient({
+      taskClass: 'parent_reply',
+      env: { MODEL_ROUTE_PARENT_REPLY: 'gemini:gemini-4-hydrogen', GEMINI_API_KEY: 'AQ.test' },
+      fetch: (async (_url: string, init?: RequestInit) => {
+        bodies.push(typeof init?.body === 'string' ? init.body : '');
+        return json({
+          candidates: [{ content: { parts: [{ text: 'hi' }] }, finishReason: 'STOP' }],
+        });
+      }) as typeof fetch,
+    });
+    const params = {
+      model: 'claude-sonnet-5-5',
+      max_tokens: 50,
+      thinking: { type: 'adaptive' },
+      output_config: { effort: 'high' },
+      messages: [{ role: 'user' as const, content: 'hello' }],
+    };
+    await client.messages.create(params as Anthropic.MessageCreateParamsNonStreaming);
+    expect(JSON.parse(bodies[0] ?? '{}').generationConfig.thinkingConfig).toEqual({
+      thinkingLevel: 'low',
+    });
+  });
+
   it('carries a JSON schema as responseJsonSchema', async () => {
     const schema = { type: 'object', properties: { kid: { type: 'boolean' } } };
     const body = (await geminiRequestBody({

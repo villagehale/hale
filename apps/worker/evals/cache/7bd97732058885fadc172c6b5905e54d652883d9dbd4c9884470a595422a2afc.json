@@ -1,0 +1,22 @@
+{
+  "value": {
+    "reply": "Nice to meet you, Dana.\n\nWant me to watch your Gmail and calendar for Maya's stuff, like her swim days?\n\nGoogle shows an unverified-app screen. Tap Advanced, then continue.",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "parentName": "Dana",
+    "nameConfirmed": true
+  },
+  "latencyMs": 1669,
+  "usage": {
+    "input_tokens": 966,
+    "output_tokens": 289,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 6241
+  }
+}

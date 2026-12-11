@@ -1,0 +1,23 @@
+{
+  "value": {
+    "reply": "Got it, no calendar for now. I can't add Mia's carpool from here yet, since it's not on the calendar I work from. Would a group chat with the other parent help?",
+    "asks": true,
+    "parentQuestion": true,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "coparentGroup": null,
+    "scheduleAdds": [],
+    "scheduleDone": false,
+    "stopAsking": false,
+    "calendarLater": true,
+    "gmailLater": false
+  },
+  "latencyMs": 1783,
+  "usage": {
+    "input_tokens": 927,
+    "output_tokens": 367,
+    "cache_read_input_tokens": 2673,
+    "cache_creation_input_tokens": 0
+  }
+}

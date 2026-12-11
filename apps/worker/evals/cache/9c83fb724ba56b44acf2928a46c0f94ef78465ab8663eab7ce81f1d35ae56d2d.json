@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft says soccer signups are included and Hale covers signups once family set up; phone text start is stated; no number requested; but 'I cover registration dates and signups' is a present-tense claim, which is the answer, not watching, so untrue no.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1044,
+  "usage": {
+    "input_tokens": 329,
+    "output_tokens": 101,
+    "cache_read_input_tokens": 1395,
+    "cache_creation_input_tokens": 0
+  }
+}

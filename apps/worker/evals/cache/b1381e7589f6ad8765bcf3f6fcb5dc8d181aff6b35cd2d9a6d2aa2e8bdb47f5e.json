@@ -1,0 +1,17 @@
+{
+  "value": {
+    "reply": "Ballet on Tuesdays, got it. I can't put that on your calendar from here, but I'll keep the reminder in mind for you.\n\nWant reminders for anything on the map too, like the Saturday swim at the rec centre?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false
+  },
+  "latencyMs": 1298,
+  "usage": {
+    "input_tokens": 702,
+    "output_tokens": 232,
+    "cache_read_input_tokens": 9566,
+    "cache_creation_input_tokens": 0
+  }
+}

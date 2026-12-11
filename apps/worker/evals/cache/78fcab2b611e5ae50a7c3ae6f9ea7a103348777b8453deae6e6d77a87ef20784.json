@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "Non, c'est pour les enfants, pas pour les adultes.\n\nJe suis Hale, un planificateur pour l'année d'un enfant.\n\nCe message vient d'un email, donc je ne vois pas encore ta famille.\n\nUn texto depuis ton mobile, c'est comme ça que ça commence."
+  },
+  "latencyMs": 1767,
+  "usage": {
+    "input_tokens": 268,
+    "output_tokens": 127,
+    "cache_read_input_tokens": 3572,
+    "cache_creation_input_tokens": 0
+  }
+}

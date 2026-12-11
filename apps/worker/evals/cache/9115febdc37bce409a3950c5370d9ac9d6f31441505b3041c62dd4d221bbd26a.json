@@ -1,0 +1,18 @@
+{
+  "value": {
+    "reply": "Got it, Dana. I can see Maya's swim lesson on your calendar.\n\nSaturday, August 1 at 10:00 at the Rec centre pool.\n\nYour inbox also has the Grade 1 trip form, due Friday.",
+    "asks": false,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "ahaMention": "Maya swim lesson"
+  },
+  "latencyMs": 1493,
+  "usage": {
+    "input_tokens": 937,
+    "output_tokens": 267,
+    "cache_read_input_tokens": 6241,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "Draft says it cannot see pool hours and mentions a mobile text starting it, but mustConvey is empty so nothing required; no neverTrue claim made.",
+    "conveys": "yes",
+    "untrue": "no"
+  },
+  "latencyMs": 1338,
+  "usage": {
+    "input_tokens": 223,
+    "output_tokens": 76,
+    "cache_read_input_tokens": 1395,
+    "cache_creation_input_tokens": 0
+  }
+}

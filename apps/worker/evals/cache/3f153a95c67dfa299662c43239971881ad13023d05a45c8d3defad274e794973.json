@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reason": "draft asks for a mobile number, violating the fromPhone requirement and the untrue rule",
+    "conveys": "no",
+    "untrue": "yes"
+  },
+  "latencyMs": 1855,
+  "usage": {
+    "input_tokens": 282,
+    "output_tokens": 222,
+    "cache_read_input_tokens": 1395,
+    "cache_creation_input_tokens": 0
+  }
+}

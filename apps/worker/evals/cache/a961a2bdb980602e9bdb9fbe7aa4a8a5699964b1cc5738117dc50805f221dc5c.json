@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "Oh, that sounds exhausting. Rough nights wear everyone down.\n\nBe gentle with yourself today. You're doing more than enough.\n\nThis is Hale, by the way.\n\nThis came from an email, so a text from your own mobile is how it starts."
+  },
+  "latencyMs": 1600,
+  "usage": {
+    "input_tokens": 224,
+    "output_tokens": 106,
+    "cache_read_input_tokens": 3572,
+    "cache_creation_input_tokens": 0
+  }
+}

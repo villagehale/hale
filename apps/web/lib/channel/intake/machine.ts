@@ -8,6 +8,7 @@ import { captureServerEvent, captureWebEvent, hashFamilyId } from '~/lib/analyti
 import { connectLinkFamilyEnabled } from '~/lib/auth/connect-link-family';
 import type { ActivityFinder } from '~/lib/channel/activity/lane';
 import { activityPlaceOfPostal } from '~/lib/channel/activity/place';
+import { splitBlankLineBubbles } from '~/lib/channel/blank-line-bubbles';
 import type { AddThemYourselfVoice } from '~/lib/channel/caregiver/add-them-yourself';
 import {
   declineOpenInviteOnStop,
@@ -184,10 +185,10 @@ import {
   type FriendVoiceComposer,
   type FriendVoiceInput,
   type FriendVoiceResult,
-  OPENING_ATTEMPT_TIMEOUT_MS,
   type SpeakOptions,
   connectorJustClosed,
   openEscapedNewlines,
+  openingAttemptTimeoutMs,
   pageOncePerDay,
   speakFriend,
   turnsFromTranscript,
@@ -225,6 +226,8 @@ import {
   recordStopRan,
   releaseHeldMessage,
   releaseStoppedMessage,
+  releaseUncommittedStop,
+  stopAlreadyRan,
 } from './opt-out-hold';
 import {
   type OptOutReadInput,
@@ -795,6 +798,11 @@ async function runIntakeTurn(
       text: inbound.body,
       language: found?.ladderLanguage ?? null,
       region: crisisRegionForSession(found),
+      // A reply to the open Google offer. The reader sees that, so a short no
+      // to the offer is not read as a stop. A wish for no more texts still is.
+      ...(inbound.isGroup !== true && googleOfferAwaiting(found)
+        ? { openAsk: 'google' as const }
+        : {}),
     });
     turnIntent = reading?.intent ?? null;
     read.optOutUnread = reading === null;
@@ -814,7 +822,20 @@ async function runIntakeTurn(
       const known = await resolveVerifiedChannelByPhone(database, phoneE164);
       if (!known) return { status: 'opt_out_reread' };
     }
-    if (reading?.intent === 'stop' || settled === 'kept_for_stop') {
+    // A reply to the open Google offer is not decided here. The onboarding model
+    // says whether it declined that offer or wants no further texts. No word list.
+    // A carrier STOP is the keyword itself, so it is not deferred.
+    const googleOpen =
+      inbound.isGroup !== true && reading?.intent === 'stop' && googleOfferAwaiting(found);
+    const stopRan =
+      googleOpen && optOutHoldUntilStopCommitsEnabled()
+        ? await stopAlreadyRan(database, {
+            phoneHash,
+            providerMessageId: inbound.providerId,
+          })
+        : false;
+    const deferGoogleStop = googleOpen && !stopRan && inbound.providerAnsweredKeyword !== 'stop';
+    if ((reading?.intent === 'stop' || settled === 'kept_for_stop') && !deferGoogleStop) {
       return stopThenReleaseHold(
         database,
         {
@@ -829,6 +850,7 @@ async function runIntakeTurn(
         settled,
       );
     }
+    if (deferGoogleStop && reading?.intent === 'stop') offerStops.set(inbound, reading);
     // A start re-enrols a number that stopped. Not a stopped number with a seat → the
     // turn goes on as ordinary conversation.
     if (reading?.intent === 'start') {
@@ -1124,19 +1146,30 @@ async function forgetUnsentProvider(
     .where(eq(schema.smsIntakeSessions.id, sessionId));
 }
 
-/** Drops lines this turn already sent, so a later bubble does not ask again. */
+/**
+ * Drops lines this turn already sent, so a later bubble does not ask again.
+ * A blank line is a bubble boundary and stays. A single newline stays inside
+ * the bubble.
+ */
 function unseenBubble(sent: Set<string>, bubble: string): string | null {
   const trimmed = bubble.trim();
   if (!trimmed || sent.has(trimmed)) return null;
-  const lines = trimmed
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
-  const fresh = lines.filter((line) => !sent.has(line));
-  if (fresh.length === 0) return null;
-  const text = fresh.join('\n');
+  const kept: string[] = [];
+  for (const part of splitBlankLineBubbles(trimmed)) {
+    const lines = part
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+    const fresh = lines.filter((line) => !sent.has(line));
+    if (fresh.length === 0) continue;
+    const text = fresh.join('\n');
+    sent.add(text);
+    for (const line of fresh) sent.add(line);
+    kept.push(text);
+  }
+  if (kept.length === 0) return null;
+  const text = kept.join('\n\n');
   sent.add(text);
-  for (const line of fresh) sent.add(line);
   return text;
 }
 
@@ -1754,6 +1787,35 @@ async function sendAndRecord(
   next[next.length - 1] = entry;
   ctx.session.transcript = next;
   return { transcript: next, channelMessageId: null };
+}
+
+/**
+ * Lit walk. A blank line is its own iMessage. Flag off, the body stays one send.
+ * The name-ask key rides the last bubble, which is the question.
+ */
+async function sendSpokenBubbles(
+  database: Database,
+  ctx: SendContext,
+  body: string,
+  deps: IntakeDeps,
+  transcript: TranscriptEntry[],
+  templateKey?: string,
+): Promise<{ transcript: TranscriptEntry[]; channelMessageId: string | null }> {
+  const parts = threadOnboardingV2Enabled() ? splitBlankLineBubbles(body) : [body];
+  const bubbles = parts.length > 0 ? parts : [body];
+  let last = { transcript, channelMessageId: null as string | null };
+  for (let index = 0; index < bubbles.length; index += 1) {
+    const piece = bubbles[index] ?? body;
+    last = await sendAndRecord(
+      database,
+      ctx,
+      piece,
+      deps,
+      index === 0 ? transcript : last.transcript,
+      index === bubbles.length - 1 ? templateKey : undefined,
+    );
+  }
+  return last;
 }
 
 /**
@@ -2599,7 +2661,12 @@ async function sendCrisisBody(
   if (!body) return transcript;
   await noteCrisisReplyLeaving(database, inbound.providerId, ctx.now);
   try {
-    const sent = await sendAndRecord(database, ctx, body, deps, transcript);
+    const parts = splitBlankLineBubbles(body);
+    const bubbles = parts.length > 0 ? parts : [body];
+    let sent = { transcript, channelMessageId: null as string | null };
+    for (const piece of bubbles) {
+      sent = await sendAndRecord(database, ctx, piece, deps, sent.transcript);
+    }
     await noteCrisisReplySent(database, inbound.providerId, ctx.now);
     return sent.transcript;
   } catch (err) {
@@ -3038,6 +3105,23 @@ function closedAccessItems(given: FirstTouchGiven | null): OnboardingItem[] {
   return closed;
 }
 
+/**
+ * The one Google offer is out and still unanswered. Structural: the walk's open
+ * access item, not the parent's words. A stop read on that turn waits for the
+ * onboarding model to decide whether it declined that offer or asked Hale to stop.
+ */
+function googleOfferAwaiting(session: IntakeSession | null): boolean {
+  if (!session || !threadOnboardingV2Enabled()) return false;
+  if (session.state === 'stopped' || session.state === 'complete') return false;
+  const given = session.firstTouch?.given ?? null;
+  const progress = session.firstTouch?.coldStart ?? null;
+  if (lastAccessAsk(given, progress) === 'google') return true;
+  return session.firstTouch?.lastAsk === 'google' && !googleAnswered(given);
+}
+
+/** A stop the opt-out reader returned while the Google offer was still open. */
+const offerStops = new WeakMap<Inbound, OptOutReading>();
+
 function lastAccessAsk(
   given: FirstTouchGiven | null,
   progress: Pick<
@@ -3364,7 +3448,7 @@ async function friendOnboardingTurn(
     {
       pageScope: session.id,
       pageTrace: pageTraceFrom(ctx, inbound),
-      ...(opening ? { attemptTimeoutMs: OPENING_ATTEMPT_TIMEOUT_MS } : {}),
+      ...(opening ? { attemptTimeoutMs: openingAttemptTimeoutMs() } : {}),
       // Place and an age provision this turn: the map and the name ask are the
       // reply, written next. This draft is read for its facts only.
       replyDiscardedWhen: async (capture) => {
@@ -3999,7 +4083,7 @@ async function friendColdTurn(
         child.ageMonths == null ? [] : [child.ageMonths],
       ),
       children: friendChildren(session.collected.children),
-      findLines: lines,
+      findLines: threadOnboardingV2Enabled() && !activitiesAnswered(given) ? [] : lines,
       findGroups: groupsFromFindBody(progress.findBody),
       listKind: 'none',
       activity: progress.activity,
@@ -4043,7 +4127,45 @@ async function friendColdTurn(
   );
   const handOff = alreadyRecorded ? null : walkHandOffFrom(spoken.capture, linkIsOut);
   if (handOff) {
+    const pending = offerStops.get(inbound);
+    if (pending) {
+      offerStops.delete(inbound);
+      if (optOutHoldUntilStopCommitsEnabled()) {
+        await releaseUncommittedStop(database, {
+          phoneHash: phoneBlindIndex(args.phoneE164),
+          providerMessageId: inbound.providerId,
+        });
+      }
+    }
     return { status: 'ignored', reason: 'no_open_conversation', walkHandOff: handOff };
+  }
+  const offerStop = offerStops.get(inbound);
+  if (offerStop) {
+    offerStops.delete(inbound);
+    const declinedOffer =
+      spoken.capture.stopAsking !== true &&
+      (spoken.capture.connectGoogle === false || spoken.capture.googleLater === true);
+    if (!declinedOffer) {
+      return stopThenReleaseHold(
+        database,
+        {
+          phoneE164: args.phoneE164,
+          inbound,
+          session,
+          now,
+          providerAnswered: inbound.providerAnsweredKeyword === 'stop',
+          confirmation: stopConfirmationOf(offerStop),
+        },
+        deps,
+        optOutHoldUntilStopCommitsEnabled() ? 'kept_for_stop' : 'ok',
+      );
+    }
+    if (optOutHoldUntilStopCommitsEnabled()) {
+      await releaseUncommittedStop(database, {
+        phoneHash: phoneBlindIndex(args.phoneE164),
+        providerMessageId: inbound.providerId,
+      });
+    }
   }
   if (!alreadyRecorded && (await handedOff())) return { status: 'duplicate' };
   const tookTheLink =
@@ -4321,7 +4443,7 @@ async function friendColdTurn(
       voicedOut = label === 'sent' || label === 'link_unconfirmed' || label === 'link_unsent';
     } else {
       console.info({ reason: gate.reason, ask: 'google' }, 'onboarding-friend: connector held');
-      await sendAndRecord(database, ctx, voiced, deps, recorded.transcript, replyKey);
+      await sendSpokenBubbles(database, ctx, voiced, deps, recorded.transcript, replyKey);
     }
   } else if (pending) {
     const provider = pending;
@@ -4358,9 +4480,10 @@ async function friendColdTurn(
     } else {
       console.info({ reason: gate.reason, ask }, 'onboarding-friend: connector held');
     }
-    if (!carried) await sendAndRecord(database, ctx, voiced, deps, recorded.transcript, replyKey);
+    if (!carried)
+      await sendSpokenBubbles(database, ctx, voiced, deps, recorded.transcript, replyKey);
   } else {
-    await sendAndRecord(database, ctx, voiced, deps, recorded.transcript, replyKey);
+    await sendSpokenBubbles(database, ctx, voiced, deps, recorded.transcript, replyKey);
   }
   // A connector card is its own turn. The next ask rides the receipt or the next text.
   const cardOwed = tookTheLink && wantedCard !== null;
@@ -4916,8 +5039,29 @@ async function provision(
     location?.areaCoarse ||
     null;
   if (cityAges) {
+    // One week find. Lit stores the line for a later turn and does not send it
+    // on the reply that first knows the kids. The other walk delivers it.
     const stored = session.firstTouch?.place;
-    if (stored && location) {
+    if (stored && location && threadOnboardingV2Enabled()) {
+      deps.keepTyping?.();
+      try {
+        const week = await findOneThisWeek({
+          finder: deps.weekFinder ?? null,
+          place: stored as FirstTouchPlace,
+          ageMonths: gathered.children.map((child) => child.ageMonths),
+        });
+        weekLine = week.line;
+        weekUrl = week.url;
+        weekOutcome = week.outcome;
+        weekPick = week.pick;
+      } catch (err) {
+        weekOutcome = 'failed';
+        console.error(
+          { err: err instanceof Error ? err.name : 'unknown' },
+          'intake: week find failed',
+        );
+      }
+    } else if (stored && location) {
       deps.keepTyping?.();
       const given = session.firstTouch?.given ?? null;
       const lead = await runFindLead({
@@ -5133,9 +5277,12 @@ async function provision(
       ...kidActivitiesFor(given, ctx.pipe.isGroup),
       ...registrationVoice(registrationOpening),
     };
-    // Step 4: the map, as two or three bubbles with no question, then the next
+    // Flag off: the map, as two or three bubbles with no question, then the next
     // ask as its own message. Both are written at once so this turn costs one
     // model round-trip, not two; the sends stay in order.
+    // Lit (VIL-957): no program list on this reply. The lines stay on the session
+    // for a later turn, and this reply is not marked owed, so the next text does
+    // not dump the wall.
     const thread = gathered.transcript;
     const step: FriendStep =
       cityAges && weekOutcome === 'empty'
@@ -5152,8 +5299,9 @@ async function provision(
       lines: [...group.lines],
       ...('pages' in group && group.pages ? { pages: [...group.pages] } : {}),
     }));
+    const holdListings = threadOnboardingV2Enabled();
     const [map, spoken] = await Promise.all([
-      (discoveryOn || (cityAges && weekOutcome === 'found')) && !empty
+      !holdListings && (discoveryOn || (cityAges && weekOutcome === 'found')) && !empty
         ? friendSpeak(
             deps,
             { transcript: thread, door: ctx.pipe },
@@ -5173,7 +5321,7 @@ async function provision(
           ...common,
           introduce: !discoveryOn && !cityAges && step === 'names',
           parentWords: inbound.body,
-          findLines,
+          findLines: holdListings ? [] : findLines,
           listKind: 'none',
         }),
         {
@@ -5299,7 +5447,7 @@ async function provision(
   const sent =
     connectorSent || outboundBody.trim().length === 0
       ? { transcript: [] as TranscriptEntry[], channelMessageId: null }
-      : await sendAndRecord(database, ctx, outboundBody, deps, [], outboundKey);
+      : await sendSpokenBubbles(database, ctx, outboundBody, deps, [], outboundKey);
 
   // The find is its own bubble. A year-find with two or more titles, on the
   // Linq thread that just carried it, may ask which to look at first. That
@@ -5601,6 +5749,15 @@ async function handleLadder(
               recorded.transcript,
             );
             recorded.transcript = sent.transcript;
+          } else if (offScript.crisis) {
+            const parts = splitBlankLineBubbles(offScript.body);
+            const bubbles = parts.length > 0 ? parts : [offScript.body];
+            let transcript = recorded.transcript;
+            for (const piece of bubbles) {
+              const sent = await sendAndRecord(database, ctx, piece, deps, transcript);
+              transcript = sent.transcript;
+            }
+            recorded.transcript = transcript;
           } else {
             await sendAndRecord(database, ctx, offScript.body, deps, recorded.transcript);
           }

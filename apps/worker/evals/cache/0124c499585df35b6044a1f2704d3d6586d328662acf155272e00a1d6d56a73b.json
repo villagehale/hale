@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": true,
+    "text": "A calendar isn't visible from this email.\n\nThis thread came from an email, so a text from your own phone is what starts it."
+  },
+  "latencyMs": 1595,
+  "usage": {
+    "input_tokens": 225,
+    "output_tokens": 56,
+    "cache_read_input_tokens": 3572,
+    "cache_creation_input_tokens": 0
+  }
+}

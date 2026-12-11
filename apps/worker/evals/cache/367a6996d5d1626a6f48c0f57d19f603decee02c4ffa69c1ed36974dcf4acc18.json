@@ -1,0 +1,17 @@
+{
+  "value": {
+    "reply": "Got it, the swim one for Maya.\n\nHer old pass expired, so that one's a new sign-up, and I can't put that on your calendar from here.\n\nWant a weekly reminder for the Saturday 10:00 swim?",
+    "asks": true,
+    "parentQuestion": true,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false
+  },
+  "latencyMs": 1402,
+  "usage": {
+    "input_tokens": 708,
+    "output_tokens": 230,
+    "cache_read_input_tokens": 9566,
+    "cache_creation_input_tokens": 0
+  }
+}

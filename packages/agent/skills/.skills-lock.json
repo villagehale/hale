@@ -217,7 +217,7 @@
   },
   "coach-kat-reply.md": {
     "file": "coach-kat-reply.md",
-    "sha256": "750736da10a6df9d5f1cbd12bb507275ba0afffc00b1eb1185ac00dc814829d8"
+    "sha256": "9055bd2d3a6478f920e9ffebea7bed7af7d8f0a4ee907f1f90f3303e9159eb02"
   },
   "coach-live-conditions.md": {
     "file": "coach-live-conditions.md",
@@ -341,11 +341,11 @@
   },
   "email-handle-reply-check.md": {
     "file": "email-handle-reply-check.md",
-    "sha256": "10ef19fbfe336e7719ac378a3f0c493b6131ad95fc2b900ad3fa32a5e2754782"
+    "sha256": "e95456292924793fd1add1dd57d60b6ad94d331347c7429920f8e3be06d6f7e7"
   },
   "email-handle-reply.md": {
     "file": "email-handle-reply.md",
-    "sha256": "179fac5d244b7f7f4bb28fcfa454c6c44764bcdbd2010f78feec2f6834a3601a"
+    "sha256": "09d9b8577870851815c796f6b765af168cd12f7e8eaa86add76d002ee3c1a6b1"
   },
   "evening-request.md": {
     "file": "evening-request.md",
@@ -581,7 +581,7 @@
   },
   "intake-kat-walk.md": {
     "file": "intake-kat-walk.md",
-    "sha256": "61c533dc27cbb799acc718e49057b62a4a5045ec328bd8d0cae5c7751d9d5795"
+    "sha256": "8a1f5af3f9f9dd93e512e0ddcb265d3f1b1b261f0c2142c61174a123e9d093ca"
   },
   "intake-live-ground.md": {
     "file": "intake-live-ground.md",
@@ -685,7 +685,7 @@
   },
   "onboarding-friend-thread-v2.md": {
     "file": "onboarding-friend-thread-v2.md",
-    "sha256": "005b4dcbc7cae2ce24fb2dcd7f4a7509a9d5fd52f6952d1c8a9d0fa111460d64"
+    "sha256": "cb7132ac6698ddd6ee6959997863c2e6e5f6d0663a553d4ddcd46043a2ae59d9"
   },
   "onboarding-friend.md": {
     "file": "onboarding-friend.md",
@@ -705,7 +705,7 @@
   },
   "opt-out-read.md": {
     "file": "opt-out-read.md",
-    "sha256": "7a7a4350c4e133f709774debc8a5cfd261ca0e55bde8580e4ea61c6413d7246d"
+    "sha256": "37076323439efd3a786d3fd0d1b85d4bc20645bfc2ffaf80d8acfbc18ebe075b"
   },
   "parse-village-search.md": {
     "file": "parse-village-search.md",

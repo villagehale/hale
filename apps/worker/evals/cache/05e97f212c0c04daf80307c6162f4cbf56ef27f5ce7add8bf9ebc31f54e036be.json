@@ -1,0 +1,13 @@
+{
+  "value": {
+    "numberGiven": false,
+    "text": "Oh, that sounds exhausting. Nights like that are so hard.\n\nI hope you can catch even a little rest today. You're doing a lot.\n\nThis is Hale, by the way. Your message came from an email,\nso I can't see your family from here yet.\n\nA text from your own mobile is how it starts."
+  },
+  "latencyMs": 1900,
+  "usage": {
+    "input_tokens": 209,
+    "output_tokens": 120,
+    "cache_read_input_tokens": 3572,
+    "cache_creation_input_tokens": 0
+  }
+}

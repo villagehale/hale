@@ -17,6 +17,7 @@ import { FakeRateLimiter } from '~/lib/rate-limit/fake';
 import { type TestDb, createTestDb, seedFamily } from '~/lib/testing/pglite';
 import type { IntakeAnswerInput, IntakeAnswerOutcome } from './answer';
 import { EMAIL_HANDLE_INTAKE_ENV } from './email-handle-flag';
+import { parentTextsBefore } from './email-handle';
 import { planHandleReply, reopenHandle, stopHandle } from './email-handle-store';
 import type { EmailHandleReply, EmailHandleReplyInput } from './email-handle-voice';
 import {
@@ -306,7 +307,7 @@ async function householdRows(): Promise<Record<string, number>> {
 }
 
 describe('a first text from an Apple ID email', () => {
-  it('gets one reply in its own chat that asks for the number, and leaves one hashed row', async () => {
+  it('gets one reply in its own chat, and leaves one hashed row', async () => {
     const door = new Door();
     const before = await householdRows();
 
@@ -339,6 +340,43 @@ describe('a first text from an Apple ID email', () => {
     expect(await householdRows()).toEqual(before);
     expect(door.phone.bodies()).toEqual([]);
     expect(posted).toEqual([]);
+  });
+
+  it('sends each blank-line bubble on its own key', async () => {
+    const door = new Door();
+    door.voice = async () => ({
+      status: 'written',
+      text: 'Yes, this is Hale\n\nI find kids classes and sign them up.\n\nText me from your mobile.',
+    });
+    expect(await door.text('swim lessons for my 4-year-old', { id: 'msg-bubbles' })).toEqual({
+      status: 200,
+      outcome: 'intake',
+    });
+    expect(door.linq.sent).toEqual([
+      { chatId: CHAT, text: 'Yes, this is Hale', sendKey: 'email-handle:msg-bubbles' },
+      {
+        chatId: CHAT,
+        text: 'I find kids classes and sign them up.',
+        sendKey: 'email-handle:msg-bubbles:1',
+      },
+      { chatId: CHAT, text: 'Text me from your mobile.', sendKey: 'email-handle:msg-bubbles:2' },
+    ]);
+  });
+
+  it('keeps earlier parent texts in this chat and drops the current one', () => {
+    expect(
+      parentTextsBefore(
+        [
+          {
+            path: '/preview/inbound',
+            body: { messageId: 'a', text: 'swim lessons for my 4-year-old' },
+          },
+          { path: '/preview/inbound', body: { messageId: 'b', text: '4375550100' } },
+          { path: '/messages', body: { text: 'not a parent text' } },
+        ],
+        'b',
+      ),
+    ).toBe('swim lessons for my 4-year-old');
   });
 
   it('is the one sender that leaves no session: a phone in the same chat opens one', async () => {
