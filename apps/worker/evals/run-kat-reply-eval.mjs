@@ -136,6 +136,59 @@ function katGatewayClients(agent) {
   };
 }
 
+/** GCP Gemini. `GOOGLE_GENERATIVE_AI_API_KEY` is the same key under Google's name. */
+function geminiApiKey(env = process.env) {
+  const named = (env.GEMINI_API_KEY ?? '').trim();
+  if (named) return named;
+  return (env.GOOGLE_GENERATIVE_AI_API_KEY ?? '').trim();
+}
+
+/**
+ * Coach, find-judge, and screen on GCP Gemini when no gateway model is set.
+ * The routed client is built on the first live cache miss, so `--cached-only`
+ * and `--dry` never need a key. The cache tag stays the case tag.
+ */
+function katGeminiClients(agent) {
+  const lazy = (taskClass, routeName, routeValue, stage) => {
+    let client;
+    return () => {
+      if (client) return client;
+      const apiKey = geminiApiKey();
+      if (!apiKey) throw new Error('kat reply eval: GEMINI_API_KEY is not set');
+      client = capSdkClient(
+        wrapEvalAnthropic(
+          agent.createRoutedClient({
+            taskClass,
+            fetch: globalThis.fetch,
+            env: {
+              ...process.env,
+              GEMINI_API_KEY: apiKey,
+              [routeName]: routeValue,
+            },
+          }),
+          { suite: 'kat-reply', stage },
+        ),
+        { rates: priceRates, tag: 'kat-gemini' },
+      );
+      return client;
+    };
+  };
+  return {
+    coach: lazy(
+      'parent_reply',
+      'MODEL_ROUTE_PARENT_REPLY',
+      'gemini:gemini-4-hydrogen',
+      'gemini-reply',
+    ),
+    other: lazy(
+      'background_classify_extract',
+      'MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT',
+      'gemini:gemini-3.8-flash',
+      'gemini-other',
+    ),
+  };
+}
+
 const unregister = register({ tsconfig: join(WEB_ROOT, 'tsconfig.json') });
 const importTs = (rel) => import(pathToFileURL(rel).href);
 
@@ -498,9 +551,10 @@ async function main() {
     process.exit(2);
   }
   const gateway = gatewayModel ? katGatewayClients(agent) : null;
+  const gemini = !gateway && geminiApiKey().length > 0 ? katGeminiClients(agent) : null;
   const cost = makeCost();
-  const getClient = gateway ? gateway.other : lazyAnthropic('kat-reply');
-  const coachClient = gateway ? gateway.coach : getClient;
+  const getClient = gateway ? gateway.other : gemini ? gemini.other : lazyAnthropic('kat-reply');
+  const coachClient = gateway ? gateway.coach : gemini ? gemini.coach : getClient;
   // The judge is direct Gemini Flash, including when a gateway replier is measuring length.
   const judgeEnv = flashJudgeEnv();
   const judgeModel = await readJudgeModel('haiku', judgeEnv);
