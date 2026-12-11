@@ -233,6 +233,7 @@ import {
   type OptOutReadInput,
   type OptOutReader,
   type OptOutReading,
+  declineIsNotAStop,
   isCrisisReading,
   isIdentityReading,
   optOutReadingsAreStored,
@@ -688,10 +689,13 @@ async function readOptOut(
       const known = await readKnownOptOut(database, input);
       if (known) {
         cached = 1;
-        return await readTurnOnce({ read: async () => known }, turn, input);
+        return declineIsNotAStop(
+          input.text,
+          await readTurnOnce({ read: async () => known }, turn, input),
+        );
       }
     }
-    const reading = await readTurnOnce(reader, turn, input);
+    const reading = declineIsNotAStop(input.text, await readTurnOnce(reader, turn, input));
     if (store && reading) await rememberOptOut(database, input, reading);
     return reading;
   } finally {

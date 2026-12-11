@@ -68,11 +68,16 @@ function supportsThinkingLevel(model) {
  * took 30s+). max and xhigh -> high, high -> medium, everything else -> low.
  * xhigh is the high-stakes-judgment lane. It used to fall through to low.
  *
- * A parent reply on gemini-4-hydrogen stays at low even when the lane effort is
- * high. That model at medium holds the first bubble past the find budget.
+ * gemini-4-hydrogen at medium holds the first bubble past the find budget.
+ * Parent replies and intake triage (background_classify_extract) stay at low.
  */
 function thinkingLevelFor(model, params, taskClass) {
-  if (taskClass === 'parent_reply' && model === 'gemini-4-hydrogen') return 'low';
+  if (
+    model === 'gemini-4-hydrogen' &&
+    (taskClass === 'parent_reply' || taskClass === 'background_classify_extract')
+  ) {
+    return 'low';
+  }
   const effort = params.output_config?.effort;
   if (params.thinking?.type === 'disabled' || !params.thinking) return 'low';
   if (effort === 'max' || effort === 'xhigh') return 'high';

@@ -223,6 +223,53 @@ function acceptConfirmation(intent: 'stop' | 'start', text: string): string {
   return '';
 }
 
+/**
+ * A whole-message decline of an offer. Not an opt-out. Explicit stop wording
+ * ("STOP", "unsubscribe", "stop texting me") is not in this set, so a stop
+ * reading of those words is kept.
+ */
+const CONVERSATIONAL_DECLINES = new Set([
+  'no thanks',
+  'no thank you',
+  'not right now',
+  'not now',
+  'nope',
+  'skip',
+  'pass',
+  'ok no thanks',
+]);
+
+/** The text with case, accents, and punctuation folded, so "No thanks!" matches. */
+function foldedDecline(text: string): string {
+  return text
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{M}+/gu, '')
+    .replace(/[^\p{L}\p{N}\s']/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** True when the whole message is a decline of an offer, not an opt-out. */
+export function isConversationalDecline(text: string): boolean {
+  return CONVERSATIONAL_DECLINES.has(foldedDecline(text));
+}
+
+/**
+ * A model stop on a conversational decline is not a stop. The confirmation is
+ * dropped. Any other reading, including an explicit opt-out the model called
+ * stop, is unchanged.
+ */
+export function declineIsNotAStop(
+  text: string,
+  reading: OptOutReading | null,
+): OptOutReading | null {
+  if (!reading || reading.intent !== 'stop') return reading;
+  if (!isConversationalDecline(text)) return reading;
+  return { intent: 'none', confirmation: '', language: reading.language ?? null };
+}
+
 /** Structural checks only: echo must match. Only a stop or a start keeps the reader's
  * text; a crisis reading keeps its routing and drops the text, which is never sent. */
 export function acceptOptOutReading(
@@ -234,28 +281,29 @@ export function acceptOptOutReading(
   // VIL-477: "Hale, leave this group" is its own reading only while Hale can leave
   // (LINQ_GROUP_LEAVE_ENABLED). Dark, it stays the stop it always was, so the dark
   // path is unchanged; lit, it is not a stop and the group turn handles the leave.
+  let reading: OptOutReading;
   if (value.intent === 'leave_group') {
-    return linqGroupLeaveEnabled()
+    reading = linqGroupLeaveEnabled()
       ? { intent: 'leave_group', confirmation: '', language }
       : { intent: 'stop', confirmation: acceptConfirmation('stop', value.confirmation), language };
-  }
-  if (value.intent === 'stop' || value.intent === 'start') {
-    return {
+  } else if (value.intent === 'stop' || value.intent === 'start') {
+    reading = {
       intent: value.intent,
       confirmation: acceptConfirmation(value.intent, value.confirmation),
       language,
     };
-  }
-  if (value.intent === 'crisis_emergency' || value.intent === 'crisis_mental') {
-    return {
+  } else if (value.intent === 'crisis_emergency' || value.intent === 'crisis_mental') {
+    reading = {
       intent: value.intent,
       confirmation: '',
       language,
       situation: crisisSituation(value.situation),
       who: crisisWho(value.who),
     };
+  } else {
+    reading = { intent: value.intent, confirmation: '', language };
   }
-  return { intent: value.intent, confirmation: '', language };
+  return declineIsNotAStop(text, reading);
 }
 
 /**

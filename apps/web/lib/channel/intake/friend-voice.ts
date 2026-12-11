@@ -3364,7 +3364,31 @@ function withTimeout<T>(work: Promise<T>, ms: number, onTimeout?: () => void): P
 }
 
 function attemptTimedOut(err: unknown): boolean {
-  return err instanceof FriendAttemptTimeout || (err instanceof Error && err.name === 'AbortError');
+  if (err instanceof FriendAttemptTimeout) return true;
+  if (!(err instanceof Error)) return false;
+  // The SDK leaves APIUserAbortError.name as "Error". The constructor name is the class.
+  const name = err.name === 'Error' ? err.constructor.name : err.name;
+  return name === 'AbortError' || name === 'APIUserAbortError';
+}
+
+/**
+ * A fresh parent's first text, when the model aborts. One warm line so the
+ * turn is not first_touch_unsent. Later turns still send nothing and page.
+ */
+export function openingTimeoutGreeting(
+  input: Pick<FriendVoiceInput, 'language' | 'address' | 'step'>,
+): string {
+  const french = input.language === 'fr';
+  const place =
+    input.step === 'place' || input.step === 'place_card' || input.step === 'legacy_hello';
+  if (french) {
+    if (!place) return "Oui, c'est Hale.";
+    return input.address === 'vous'
+      ? "Oui, c'est Hale. C'est quoi votre code postal?"
+      : "Oui, c'est Hale. C'est quoi ton code postal?";
+  }
+  if (!place) return 'Hey, yes, this is Hale.';
+  return "Hey, yes, this is Hale. What's your postal code?";
 }
 
 function unsent(reason: FriendFallback, step: FriendStep): FriendVoiceResult {
@@ -3597,6 +3621,10 @@ export async function speakFriend(
     await page('voice_unavailable');
     return unsent('voice_unavailable', input.step);
   }
+
+  // Set when an attempt aborted. The opening turn then sends a greeting instead
+  // of ending with nothing. A later turn still pages and sends nothing.
+  let openingAttemptTimedOut = false;
 
   const cardRides = (step: FriendStep): boolean =>
     typeof options.linkFollows === 'function'
@@ -4250,6 +4278,7 @@ export async function speakFriend(
         };
       }
     } catch (err) {
+      if (attemptTimedOut(err)) openingAttemptTimedOut = true;
       // The place lookup ran out. One more compose answers without it.
       // A caller that set its own budget (the opening turn) is already at that
       // ceiling. Recovering the place would spend it twice. The 20s place
@@ -4287,7 +4316,30 @@ export async function speakFriend(
   // Only the reply that goes out carries its capture. A refused draft's
   // decisions (a no to the co-parent, a schedule add) were never confirmed to
   // the parent; when nothing goes out, only plain facts they gave are kept.
-  const failed = async (reason: FriendFallback, capture: OnboardingCapture) => {
+  const failed = async (
+    reason: FriendFallback,
+    capture: OnboardingCapture,
+  ): Promise<FriendVoiceResult> => {
+    // A fresh first text that timed out or aborted still gets one greeting.
+    // Later turns, and a reply the judge refused, stay unsent.
+    if (reason === 'model_failed' && openingAttemptTimedOut && input.introduce === true) {
+      const prose = openingTimeoutGreeting(input);
+      console.info(
+        { step: input.step, fallback: 'opening_greeting' },
+        'onboarding-friend: opening greeting after model timeout',
+      );
+      return {
+        body: prose,
+        prose,
+        bubbles: [prose],
+        source: 'composed',
+        fallback: null,
+        step: input.step,
+        capture: factsOnly(withPre(acceptOnboardingCapture(null))),
+        asks: prose.includes('?'),
+        placeAsk: null,
+      };
+    }
     await page(reason);
     const result = unsent(reason, input.step);
     return { ...result, capture: factsOnly(withPre(capture)) };
