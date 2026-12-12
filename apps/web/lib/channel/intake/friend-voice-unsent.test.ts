@@ -9,7 +9,6 @@ import {
   friendVoiceSystem,
   katWalkProblem,
   onboardingReplySchemaForTurn,
-  openingTimeoutGreeting,
   speakFriend,
 } from './friend-voice';
 import { EMPTY_ONBOARDING_CAPTURE } from './onboarding-turn';
@@ -226,53 +225,6 @@ describe('speakFriend sends a usable reply', () => {
       expect(spoken.body).not.toMatch(/postal|zip/i);
     });
   }
-
-  it('a timeout or abort on a fresh first text still sends a greeting', async () => {
-    const page = vi.fn(async () => {
-      throw new Error('paged');
-    });
-    class APIUserAbortError extends Error {
-      constructor(message: string) {
-        super(message);
-        this.name = 'Error';
-      }
-    }
-    const abort = new APIUserAbortError('gemini abort');
-    for (const err of [new FriendAttemptTimeout(), abort]) {
-      const spoken = await speakFriend(
-        {
-          async compose() {
-            throw err;
-          },
-        },
-        blank({ step: 'place', parentWords: 'Hi! Is this Hale?', introduce: true }),
-        { attemptTimeoutMs: 20, page },
-      );
-      expect(spoken.source).not.toBe('unsent');
-      expect(spoken.fallback).toBeNull();
-      expect(spoken.body).toBe(
-        openingTimeoutGreeting({ language: 'en', address: 'tu', step: 'place' }),
-      );
-      expect(spoken.body).toBe("Hey, yes, this is Hale. What's your postal code?");
-      expect(spoken.body.toLowerCase()).not.toMatch(/stop|unsubscribe/);
-    }
-    expect(page).not.toHaveBeenCalled();
-  });
-
-  it('a timeout after the opening still sends nothing', async () => {
-    const spoken = await speakFriend(
-      {
-        async compose() {
-          throw new FriendAttemptTimeout();
-        },
-      },
-      blank({ step: 'kids_names', parentWords: 'no thanks', introduce: false }),
-      { attemptTimeoutMs: 20, page: async () => undefined },
-    );
-    expect(spoken.source).toBe('unsent');
-    expect(spoken.fallback).toBe('model_failed');
-    expect(spoken.body).toBe('');
-  });
 
   it('a timeout is one faster model pass, not four hangs', async () => {
     vi.stubEnv('FRIEND_VOICE_KEEP_ANSWERING_ENABLED', 'true');

@@ -1686,7 +1686,7 @@ describe('friend voice onboarding', () => {
     expect((await loadOpenSession(fake.db, PHONE))?.state).toBe('awaiting_place');
   });
 
-  it('bounds the opening turn model budget, and a hang still greets', async () => {
+  it('bounds the opening turn model budget so the sweep can retry within minutes', async () => {
     // The spec ceiling for both opening attempts together, not the production constant.
     const OPENING_BUDGET_CEILING_MS = 10_000;
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -1701,9 +1701,9 @@ describe('friend voice onboarding', () => {
         settled = outcome;
       });
       await vi.advanceTimersByTimeAsync(OPENING_BUDGET_CEILING_MS);
-      expect(settled).toEqual({ status: 'first_touch', step: 'place_asked' });
+      expect(settled).toEqual({ status: 'first_touch_unsent', reason: 'model_failed' });
       await turn;
-      expect(transport.bodies()).toEqual(["Hey, yes, this is Hale. What's your postal code?"]);
+      expect(transport.sent).toHaveLength(0);
     } finally {
       vi.useRealTimers();
     }

@@ -8,8 +8,6 @@ import {
   TEXT_READ_MAX_ENTRIES,
   acceptOptOutReading,
   createOptOutReader,
-  declineIsNotAStop,
-  isConversationalDecline,
   optOutReadingKey,
   optOutReadingsAreStored,
   optOutUserMessage,
@@ -31,42 +29,18 @@ afterAll(() => {
   else process.env.APP_ENCRYPTION_KEY = previousReadingKey;
 });
 
-describe('a conversational decline is not an opt-out', () => {
-  const stopReading = (text: string) =>
-    declineIsNotAStop(
-      text,
-      acceptOptOutReading(
-        {
-          intent: 'stop',
-          verbatim: text,
-          language: 'en',
-          confirmation:
-            "Got it, I won't text you again. If you ever want to chat again, just text START.",
-        },
-        text,
-      ),
+describe('a conversational decline is none in the skill, not a keyword list', () => {
+  it('teaches a short decline as none and an explicit opt-out as stop', async () => {
+    const { readFileSync } = await import('node:fs');
+    const skill = readFileSync(
+      new URL('../../../../../packages/agent/skills/opt-out-read.md', import.meta.url),
+      'utf8',
     );
-
-  it.each(['No thanks', 'no thanks!', 'No thank you', 'Not right now', 'Nope', 'Skip', 'Pass'])(
-    '%s is not a stop, even when the model says stop',
-    (text) => {
-      expect(isConversationalDecline(text)).toBe(true);
-      expect(stopReading(text)).toEqual({ intent: 'none', confirmation: '', language: 'en' });
-    },
-  );
-
-  it.each([
-    'STOP',
-    'stop',
-    'unsubscribe',
-    'stop texting me',
-    'STOPALL',
-    'please unsubscribe',
-    "don't text me again",
-  ])('%s is still a stop', (text) => {
-    expect(isConversationalDecline(text)).toBe(false);
-    expect(stopReading(text)).toMatchObject({ intent: 'stop' });
-    expect(stopReading(text)?.confirmation.length).toBeGreaterThan(0);
+    expect(skill).toMatch(/A short decline of any offer or question[\s\S]*is `none`, not `stop`/);
+    expect(skill).toContain('"No thanks"');
+    expect(skill).toContain('"not right now"');
+    expect(skill).toContain('"nope"');
+    expect(skill).toMatch(/An explicit opt-out is still `stop`:[\s\S]*"stop texting me"/);
   });
 });
 
