@@ -356,6 +356,7 @@ describe('VIL-719 a group text the composer could not write', () => {
   it('policy on: a model client that cannot be built is unwritten too', async () => {
     vi.stubEnv('ASK_POLICY_TIERS_ENABLED', 'true');
     vi.stubEnv('ANTHROPIC_API_KEY', '');
+    vi.stubEnv('GEMINI_API_KEY', '');
     quietLogs();
     const p = ports({ compose: productionGroupPlanReportPorts({} as Database).compose });
     expect(await reportGroupPlan(PLAN, p)).toBe('unwritten');
@@ -366,6 +367,7 @@ describe('VIL-719 a group text the composer could not write', () => {
   it('policy off: the same failure stays a named error and pages no one, as today', async () => {
     vi.stubEnv('ASK_POLICY_TIERS_ENABLED', 'false');
     vi.stubEnv('ANTHROPIC_API_KEY', '');
+    vi.stubEnv('GEMINI_API_KEY', '');
     quietLogs();
     const p = ports({ compose: productionGroupPlanReportPorts({} as Database).compose });
     expect(await reportGroupPlan(PLAN, p)).toBe('errored');

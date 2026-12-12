@@ -121,7 +121,7 @@ describe('checkAnthropicCredit', () => {
     const body = JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body)) as { text: string };
     expect(body.text).toContain('remaining $35.00 (below $40.00)');
     expect(body.text).toContain('spend last 24h: $155.00');
-    expect(body.text).toContain('Switch the Prod ANTHROPIC_API_KEY');
+    expect(body.text).not.toContain('ANTHROPIC_API_KEY');
     expect(body.text.toLowerCase()).not.toContain('sk-ant');
 
     await seedSpend('25.000000', IN_WINDOW);
@@ -198,7 +198,7 @@ describe('checkAnthropicCredit', () => {
     const sevenBody = JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body)) as { text: string };
     expect(sevenBody.text).toContain('expires 2026-12-05T00:00:00.000Z (7-day warning)');
     expect(sevenBody.text).toContain('remaining: $180.00');
-    expect(sevenBody.text).toContain('Switch Prod to a paid ANTHROPIC_API_KEY before expiry');
+    expect(sevenBody.text).not.toContain('ANTHROPIC_API_KEY');
     expect(sevenBody.text.toLowerCase()).not.toContain('sk-ant');
 
     const again = await checkAnthropicCredit(testDb.database, undefined, sevenDay);

@@ -10,6 +10,7 @@ import type {
 import { ageInMonths, deriveStage } from '@hale/types';
 import { and, asc, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import type { AgentRunMetrics } from '../agents/run-metrics.js';
+import { servedCallsThisTurn } from '../analytics/llm-trace.js';
 import { db } from '../db.js';
 import { logger } from '../logger.js';
 import {
@@ -77,6 +78,22 @@ interface RecordAgentRunInput {
   /** Null until the action row exists; set on the drafter run after the action is written. */
   actionId?: string;
   metrics: AgentRunMetrics;
+  /** Who served each call. Absent reads the calls collected on this turn. */
+  servedCalls?: readonly { provider: string; model: string }[];
+}
+
+function servedColumns(input: RecordAgentRunInput): {
+  servedProvider: string | null;
+  servedModel: string | null;
+  servedCalls: { provider: string; model: string }[] | null;
+} {
+  const calls = (input.servedCalls ?? servedCallsThisTurn()).map((call) => ({
+    provider: call.provider,
+    model: call.model,
+  }));
+  const last = calls[calls.length - 1];
+  if (!last) return { servedProvider: null, servedModel: null, servedCalls: null };
+  return { servedProvider: last.provider, servedModel: last.model, servedCalls: calls };
 }
 
 /**
@@ -104,6 +121,7 @@ export async function recordAgentRun(
       promptCacheHit: input.metrics.promptCacheHit,
       costUsd: input.metrics.costUsd.toFixed(6),
       latencyMs: input.metrics.latencyMs,
+      ...servedColumns(input),
       completedAt: new Date(),
       status: 'completed',
     })

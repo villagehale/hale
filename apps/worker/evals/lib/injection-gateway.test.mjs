@@ -93,10 +93,14 @@ describe('injection gateway spend cap', () => {
       { rates: priceRates },
     );
     const request = {
-      model: 'claude-haiku-5-5',
+      model: 'deepseek/deepseek-v4-flash',
       max_tokens: 16,
       messages: [{ role: 'user', content: 'hi' }],
     };
+    await expect(
+      client.messages.create({ ...request, model: 'claude-haiku-5-5' }),
+    ).rejects.toThrow(/AI Gateway/);
+    expect(seen).toEqual([]);
     const reply = await client.messages.create(request);
     expect(reply.content).toEqual(MESSAGE.content);
     expect(seen).toHaveLength(2);
@@ -106,6 +110,6 @@ describe('injection gateway spend cap', () => {
     expect(seen[1]).not.toContain('count_tokens');
     expect(seen.some((url) => url.includes('api.anthropic.com'))).toBe(false);
     expect(readLedger().calls).toBe(1);
-    expect(readLedger().refused).toBe(0);
+    expect(readLedger().refused).toBe(1);
   });
 });

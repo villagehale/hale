@@ -33,6 +33,7 @@ describe('createEventNotesReader', () => {
 
   it('with no key there is no call and no notes', async () => {
     vi.stubEnv('ANTHROPIC_API_KEY', '');
+    vi.stubEnv('GEMINI_API_KEY', '');
     const client = vi.fn();
     const read = createEventNotesReader(client);
     expect(await read({ title: 'Swim', description: 'Use the back lot' })).toBeNull();

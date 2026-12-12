@@ -6,6 +6,7 @@ import { resetCanaryFamilyCacheForTests, setCanaryFamilyLookupForTests } from '.
 import {
   buildGenerationProperties,
   llmFamilyContext,
+  servedCallsThisTurn,
   traceAnthropic,
   withLlmContext,
 } from './llm-trace';
@@ -262,6 +263,26 @@ describe('with a key: one $ai_generation per call, privacy mode by default', () 
       $ai_model: 'gemini-3.8-flash',
       $ai_is_error: true,
       hale_stage: 'claim_read',
+    });
+  });
+
+  it('records the stamped provider on the turn, after the call returns', async () => {
+    const served = Symbol.for('hale.servedRoute');
+    const create = vi.fn(async (_params: unknown) => {
+      const message = {
+        model: 'gemini-4-hydrogen',
+        content: [],
+        usage: { input_tokens: 1, output_tokens: 1 },
+      };
+      Object.defineProperty(message, served, {
+        value: { provider: 'gemini', model: 'gemini-4-hydrogen' },
+      });
+      return message;
+    });
+    const traced = traceAnthropic({ messages: { create } }, { stage: 'coach' }, null);
+    await withLlmContext({ stage: 'coach' }, async () => {
+      await traced.messages.create(params as never);
+      expect(servedCallsThisTurn()).toEqual([{ provider: 'gemini', model: 'gemini-4-hydrogen' }]);
     });
   });
 

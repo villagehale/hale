@@ -1,7 +1,7 @@
 import type Anthropic from '@anthropic-ai/sdk';
 
-/** `LLM_PROVIDER` / `EVAL_LLM_PROVIDER`. Unset means Anthropic. */
-export type LlmProvider = 'anthropic' | 'bedrock';
+/** `LLM_PROVIDER` / `EVAL_LLM_PROVIDER`. Unset and `anthropic` throw `anthropic_retired`. */
+export type LlmProvider = 'bedrock';
 
 /** Runtime reads `LLM_PROVIDER` only. Eval reads `EVAL_LLM_PROVIDER`, then `LLM_PROVIDER`. */
 export type LlmScope = 'runtime' | 'eval';
@@ -39,11 +39,28 @@ export class LlmProviderError extends Error {
   constructor(message: string, code: string);
 }
 
+/** Us geo profile of Opus 4.6. `BEDROCK_FAILOVER_MODEL` in the env overrides it. */
+export const BEDROCK_FAILOVER_MODEL: 'us.anthropic.claude-opus-4-6-v1';
+
+export function resolveBedrockFailoverModel(env?: Record<string, string | undefined>): string;
+
+export function isClaudeModel(model: unknown): boolean;
+
 export const BEDROCK_MODELS: {
+  readonly 'claude-haiku-4-5': BedrockModelRow;
+  readonly 'claude-opus-4-6': BedrockModelRow;
+  readonly 'claude-sonnet-4-6': BedrockModelRow;
+  readonly 'claude-opus-4-5': BedrockModelRow;
   readonly 'claude-haiku-5-5': BedrockModelRow;
   readonly 'claude-sonnet-5-5': BedrockModelRow;
   readonly 'claude-opus-5-5': BedrockModelRow;
 };
+
+/** Drop effort and unsupported thinking. Keep output_config.format. */
+export function shapeBedrockRequest(
+  model: string,
+  params: Record<string, unknown>,
+): Record<string, unknown>;
 
 export function resolveLlmProvider(
   env?: Record<string, string | undefined>,
@@ -84,16 +101,13 @@ export interface RoutedClient {
 }
 
 /**
- * Rewrites Hale model ids on a Bedrock client. `stay` handles a server-side tool
- * Bedrock cannot serve. Token counting stays on this client and estimates when
- * the method is missing. Tests pass a fake client.
+ * Rewrites Hale model ids on a Bedrock client. A server-side tool throws,
+ * because Bedrock cannot serve it. Token counting stays on this client and
+ * estimates when the method is missing. Tests pass a fake client.
  */
 export function attachModelRouting<C extends RoutedClient>(
   client: C,
   ctx: {
     geo: InferenceGeo;
-    /** Send a Hale 5.5 lane to its 4.x stand-in. Runtime failover only. */
-    legacy?: boolean;
-    stay: (reason: 'server_tool', feature?: string) => RoutedClient;
   },
 ): C & { messages: RoutedMessages };

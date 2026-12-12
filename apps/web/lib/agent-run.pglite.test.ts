@@ -35,6 +35,53 @@ const BASE = {
   status: 'completed' as const,
 };
 
+describe('recordAgentRun — served provider', () => {
+  it('stores the last served call and every call on the turn', async () => {
+    const family = await seedFamily(db.database, 'Served Family');
+    const id = await recordAgentRun(db.database, {
+      ...BASE,
+      familyId: family.familyId,
+      modelUsed: 'claude-sonnet-5-5',
+      servedCalls: [
+        { provider: 'gemini', model: 'gemini-4-hydrogen' },
+        { provider: 'bedrock', model: 'claude-haiku-4-5' },
+      ],
+    });
+    const [row] = await db.database
+      .select({
+        modelUsed: schema.agentRuns.modelUsed,
+        servedProvider: schema.agentRuns.servedProvider,
+        servedModel: schema.agentRuns.servedModel,
+        servedCalls: schema.agentRuns.servedCalls,
+      })
+      .from(schema.agentRuns)
+      .where(eq(schema.agentRuns.id, id));
+    expect(row?.modelUsed).toBe('claude-sonnet-5-5');
+    expect(row?.servedProvider).toBe('bedrock');
+    expect(row?.servedModel).toBe('claude-haiku-4-5');
+    expect(row?.servedCalls).toEqual([
+      { provider: 'gemini', model: 'gemini-4-hydrogen' },
+      { provider: 'bedrock', model: 'claude-haiku-4-5' },
+    ]);
+  });
+
+  it('stores NULL when the turn made no model call', async () => {
+    const family = await seedFamily(db.database, 'Unserved Family');
+    const id = await recordAgentRun(db.database, { ...BASE, familyId: family.familyId });
+    const [row] = await db.database
+      .select({
+        servedProvider: schema.agentRuns.servedProvider,
+        servedModel: schema.agentRuns.servedModel,
+        servedCalls: schema.agentRuns.servedCalls,
+      })
+      .from(schema.agentRuns)
+      .where(eq(schema.agentRuns.id, id));
+    expect(row?.servedProvider).toBeNull();
+    expect(row?.servedModel).toBeNull();
+    expect(row?.servedCalls).toBeNull();
+  });
+});
+
 describe('recordAgentRun — prompt-cache tokens', () => {
   it('persists the cache read and write counts it is given', async () => {
     const family = await seedFamily(db.database, 'Cache Family');

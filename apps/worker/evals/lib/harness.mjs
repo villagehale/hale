@@ -24,6 +24,12 @@ import {
   resolveLlmProvider,
 } from '../../../../packages/agent/src/claude-provider.mjs';
 import { geminiModelForJudge } from '../../../../packages/agent/src/gemini-grader.mjs';
+
+// Not a live key. Cached replays still ask modelConfigured(), which skips the
+// replay client when GEMINI_API_KEY is unset ("the lane never called its model").
+if (process.argv.includes('--cached-only')) {
+  process.env.GEMINI_API_KEY ||= 'AQ.cached-only-replay';
+}
 import {
   createRoutedClient,
   resolveTaskFallback,
@@ -165,21 +171,25 @@ export async function readMemoryLimits() {
  */
 export async function readJudgeModel(tier = 'haiku', env = process.env) {
   const route = resolveTaskRoute('eval_grader', env, 'eval');
-  if (route.provider === 'gemini' && route.model) return route.model;
-  if (route.provider !== 'gemini' && route.model && route.source !== 'default') return route.model;
+  // The code default is Gemini for production calls. A cached judge is keyed on
+  // the historical id, so that default must not re-key a replay. An explicit
+  // grader route still replaces it.
+  const explicit = route.source !== 'default';
+  if (explicit && route.provider === 'gemini' && route.model) return route.model;
+  if (explicit && route.provider !== 'gemini' && route.model) return route.model;
   const src = await readFile(MODEL_TS, 'utf8');
   const symbol = graderSymbol(tier, env);
   const m = src.match(new RegExp(`${symbol}\\s*=\\s*'([^']+)'`));
   if (!m) throw new Error(`could not parse ${symbol} from ${MODEL_TS}`);
-  if (route.provider === 'gemini') return geminiModelForJudge(m[1], env);
+  if (explicit && route.provider === 'gemini') return geminiModelForJudge(m[1], env);
   return m[1];
 }
 
 /**
- * The grader env for the suites that Haiku judged: Gemini Flash is their default judge
+ * The grader env for the suites that Haiku judged: gemini-4-hydrogen is their default judge
  * (VIL-952; 95% pass-agreement with the Haiku judge on 86 recorded cases, no false pass).
  * An explicit grader route (MODEL_ROUTE_EVAL_GRADER, MODEL_ROUTES, EVAL_GRADER_PROVIDER,
- * EVAL_LLM_PROVIDER, LLM_PROVIDER) still wins, so a run can put the Claude judge back.
+ * EVAL_LLM_PROVIDER, LLM_PROVIDER) still wins. Direct Anthropic is rejected.
  * Opus-judged suites do not call this: they keep the Claude judge and their cache keys.
  */
 export function flashJudgeEnv(env = process.env) {
@@ -472,8 +482,13 @@ export const DIRECT_ANTHROPIC_PROD_ONLY_ERROR =
 /** Evals, grading and Preview never spend on direct Anthropic; only Prod holds that key. */
 export function assertNotDirectAnthropic(env = process.env, scope = 'eval') {
   if (env.VERCEL_ENV === 'production') return;
-  if (resolveLlmProvider(env, scope) === 'anthropic') {
-    throw new Error(DIRECT_ANTHROPIC_PROD_ONLY_ERROR);
+  try {
+    if (resolveLlmProvider(env, scope) === 'anthropic') {
+      throw new Error(DIRECT_ANTHROPIC_PROD_ONLY_ERROR);
+    }
+  } catch (err) {
+    if (err?.code === 'anthropic_retired') throw new Error(DIRECT_ANTHROPIC_PROD_ONLY_ERROR);
+    throw err;
   }
 }
 

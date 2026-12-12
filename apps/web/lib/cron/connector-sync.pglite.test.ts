@@ -52,6 +52,7 @@ beforeEach(async () => {
   // Belt and braces for a wiring that regresses PAST the early outcomes: the alert would
   // then reach the real classifier. Both make that a loud failure rather than a live call.
   vi.stubEnv('ANTHROPIC_API_KEY', '');
+  vi.stubEnv('GEMINI_API_KEY', '');
   vi.stubGlobal('fetch', () => {
     throw new Error('no network in this test');
   });

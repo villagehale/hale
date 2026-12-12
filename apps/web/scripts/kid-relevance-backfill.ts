@@ -12,7 +12,7 @@
 //   pnpm --filter @hale/web exec tsx scripts/kid-relevance-backfill.ts --revert=<runId>
 //
 // Needs DATABASE_URL. A dry run and an apply also need APP_ENCRYPTION_KEY, and only a dry
-// run needs ANTHROPIC_API_KEY. A dry run changes no tracking state; it does store the
+// run needs GEMINI_API_KEY. A dry run changes no tracking state; it does store the
 // verdicts. An apply asks no model: it acts only on those stored verdicts, and counts an
 // item added or changed since - every item, once a child's age in months has rolled
 // over - as notInDryRun and leaves it alone. Run the dry run first and read the counts.
@@ -54,8 +54,8 @@ if (revertRunId === undefined && !process.env.APP_ENCRYPTION_KEY) {
   console.error('APP_ENCRYPTION_KEY is not set. The verdict cache is keyed on it.');
   process.exit(1);
 }
-if (!apply && revertRunId === undefined && !process.env.ANTHROPIC_API_KEY) {
-  console.error('ANTHROPIC_API_KEY is not set. A dry run asks the kid-relevance judge.');
+if (!apply && revertRunId === undefined && !process.env.GEMINI_API_KEY) {
+  console.error('GEMINI_API_KEY is not set. A dry run asks the kid-relevance judge.');
   process.exit(1);
 }
 

@@ -9,6 +9,8 @@ import {
   hashLlmFamilyId,
   llmContentCaptureEnabled,
   logModelFailure,
+  servedCallsForContext,
+  servedRouteOf,
 } from '@hale/agent';
 import type { PostHog } from 'posthog-node';
 import { observeAnthropicCall } from './anthropic-credit.js';
@@ -41,7 +43,16 @@ const storage = new AsyncLocalStorage<LlmTraceContext>();
 
 /** Run `fn` with a trace context; nested calls inherit and override field by field. */
 export function withLlmContext<T>(ctx: LlmTraceContext, fn: () => T): T {
-  return storage.run({ ...storage.getStore(), ...ctx }, fn);
+  const parent = storage.getStore();
+  const servedCalls = servedCallsForContext(parent, ctx);
+  return storage.run({ ...parent, ...ctx, servedCalls }, fn);
+}
+
+/** The served calls collected for the turn currently on the stack. */
+export function servedCallsThisTurn(): { provider: string; model: string }[] {
+  const calls = storage.getStore()?.servedCalls;
+  if (!calls || calls.length === 0) return [];
+  return calls.map((call) => ({ provider: call.provider, model: call.model }));
 }
 
 /**
@@ -68,6 +79,8 @@ function afterCall(
   request: { model?: string; system?: unknown; messages?: unknown } | null,
 ): void {
   const served = generationRoute(error !== undefined ? error : result, model);
+  const stamped = servedRouteOf(error !== undefined ? error : result);
+  if (stamped) ctx.servedCalls?.push(stamped);
   if (error !== undefined) {
     logModelFailure({ model: served.model, ...(ctx.stage ? { stage: ctx.stage } : {}) }, error);
   }
