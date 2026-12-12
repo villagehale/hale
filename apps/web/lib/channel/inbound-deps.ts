@@ -23,6 +23,7 @@ import { createIntakeAnswerComposer } from '~/lib/channel/intake/answer';
 import { createIntakeExtractor } from '~/lib/channel/intake/extract';
 import { createFriendVoiceComposer } from '~/lib/channel/intake/friend-voice';
 import { readIntakePhoto } from '~/lib/channel/intake/intake-photo';
+import { intakeTriageEnv } from '~/lib/channel/intake/intake-triage-route';
 import { createReplyIntentReader } from '~/lib/channel/intake/intent';
 import {
   intakeReadWatchedPages,
@@ -72,7 +73,13 @@ import { createOpenMeteoWeather } from '~/lib/weather/open-meteo';
 let cachedClient: Anthropic | undefined;
 
 function anthropicClient(): AgentClient {
-  cachedClient ??= budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, { stage: 'triage' });
+  // Stage triage is background_classify_extract. On Preview that default is
+  // gemini-3.8-flash, which aborts a fresh parent's first text. The route env
+  // moves that Gemini pin to gemini-4-hydrogen (thinkingLevel low).
+  cachedClient ??= budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, {
+    stage: 'triage',
+    env: intakeTriageEnv(),
+  });
   return cachedClient;
 }
 

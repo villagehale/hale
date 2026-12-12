@@ -151,6 +151,21 @@ describe('geminiRequestBody', () => {
     expect(other.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'medium' });
   });
 
+  it('keeps intake triage on gemini-4-hydrogen at thinkingLevel low', async () => {
+    const request = {
+      model: 'gemini-4-hydrogen',
+      max_tokens: 100,
+      messages: [{ role: 'user', content: 'Hi! Is this Hale?' }],
+      thinking: { type: 'adaptive' },
+      output_config: { effort: 'high' },
+    };
+    const intake = (await geminiRequestBody(request, {
+      taskClass: 'background_classify_extract',
+    })) as Loose;
+    expect(request.model).not.toBe('gemini-3.8-flash');
+    expect(intake.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'low' });
+  });
+
   it('sends thinkingLevel low when the router serves parent_reply on hydrogen', async () => {
     const bodies: string[] = [];
     const client = createRoutedClient({
