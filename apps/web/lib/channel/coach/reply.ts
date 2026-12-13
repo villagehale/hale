@@ -443,9 +443,9 @@ const KAT_REPLY_CAP = 120;
 /**
  * Kat reply only. A page address stays its own bubble. A bubble past one
  * phone line is broken where the model already broke it: a sentence, then a
- * pause, then a space. The same break a sentence past two lines gets. A
- * piece still past 120 characters is broken again at a space. No words are
- * added. A comma stays with the piece it was written on.
+ * pause. A single sentence with no pause stays whole up to 120 characters.
+ * Past 120 it breaks at a space. No words are added. A comma stays with the
+ * piece it was written on.
  */
 export function settleKatReplyBubbles(bubbles: readonly string[]): string[] {
   const out: string[] = [];
@@ -456,7 +456,7 @@ export function settleKatReplyBubbles(bubbles: readonly string[]): string[] {
       out.push(trimmed);
       continue;
     }
-    const packed = prefixSentencesToBubbles(trimmed, KAT_REPLY_SOFT, 8) ?? trimmed;
+    const packed = prefixSentencesToBubbles(trimmed, KAT_REPLY_SOFT, 8, KAT_REPLY_CAP) ?? trimmed;
     for (const piece of bubblesOf(packed)) {
       if (piece.length <= KAT_REPLY_CAP) {
         out.push(piece);

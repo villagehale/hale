@@ -98,24 +98,28 @@ function clausesUnder(sentence: string, max: number, depth = 0): string[] {
 
 /**
  * A sentence past `max`. A pause the model wrote, when every piece stays at
- * most `max`. Otherwise the last space before `max`, still the model's words.
- * A token with no space stays whole: dropping it, or the sentences after it,
- * is how a turn went silent.
+ * most `max`. A sentence with no such pause stays whole up to `holdTo`
+ * (Kat's cap). Only past `holdTo` does it break at the last space before
+ * `holdTo`. A token with no space stays whole: dropping it, or the sentences
+ * after it, is how a turn went silent.
  */
 function piecesUnder(
   sentence: string,
   max: number,
+  holdTo = max,
 ): { parts: string[]; split: boolean; over: boolean } {
   if (sentence.length <= max) return { parts: [sentence], split: false, over: false };
   const paused = clausesUnder(sentence, max);
   if (paused.length > 0 && paused.every((part) => part.length <= max)) {
     return { parts: paused, split: true, over: false };
   }
+  if (sentence.length <= holdTo) return { parts: [sentence], split: false, over: false };
+  const width = holdTo;
   const parts: string[] = [];
   let rest = sentence.trim();
   let over = false;
-  while (rest.length > max) {
-    let cut = rest.lastIndexOf(' ', max);
+  while (rest.length > width) {
+    let cut = rest.lastIndexOf(' ', width);
     if (cut > 0) {
       const next = rest.slice(cut + 1);
       const gap = next.indexOf(' ');
@@ -142,18 +146,25 @@ function piecesUnder(
 /**
  * The model's own sentences, packed into bubbles of at most `max`, after one
  * shorter rewrite still does not fit. `cap` is the count the rewrite was asked
- * for. Extra bubbles are kept, and a token with no space is kept whole. Nothing
- * is dropped. Null only when the text is empty. A split, an over-long token, or
- * a count past `cap` is logged, with no parent words.
+ * for. `holdTo` defaults to `max`: a sentence with no pause stays whole up to
+ * that length, and breaks at a space only past it. Extra bubbles are kept, and
+ * a token with no space is kept whole. Nothing is dropped. Null only when the
+ * text is empty. A split, an over-long token, or a count past `cap` is logged,
+ * with no parent words.
  */
-export function prefixSentencesToBubbles(text: string, max: number, cap: number): string | null {
+export function prefixSentencesToBubbles(
+  text: string,
+  max: number,
+  cap: number,
+  holdTo = max,
+): string | null {
   const sentences = sentencePieces(text.replace(/\n+/gu, ' '));
   if (sentences.length === 0 || max < 1) return null;
   const pieces: string[] = [];
   let split = false;
   let over = false;
   for (const sentence of sentences) {
-    const piece = piecesUnder(sentence, max);
+    const piece = piecesUnder(sentence, max, holdTo);
     pieces.push(...piece.parts);
     split = split || piece.split;
     over = over || piece.over;

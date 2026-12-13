@@ -1,5 +1,18 @@
 import { type Database, schema } from '@hale/db';
-import { and, asc, desc, eq, gt, gte, inArray, isNull, notExists, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  notExists,
+  sql,
+} from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { type InboundMediaPart, inboundMediaFromStored } from '~/lib/channel/inbound-media';
 import type { ChannelMessageReceivedJob } from '~/lib/channel/inbound-route';
@@ -36,7 +49,10 @@ import {
  *
  *   SETTLE. Poll this text plus every newer, untouched text from the same parent in the
  *   same 1:1 chat until the newest is {@link BURST_QUIET_MS} old, or
- *   {@link BURST_MAX_HOLD_MS} has passed. These are reading-latency settings, never a
+ *   {@link BURST_MAX_HOLD_MS} has passed. A lone text whose Linq delivery has a sibling
+ *   still in intake (another `linq_inbound_events` row for the same sender, with no
+ *   `channel_messages` row yet) waits for that row, up to the same ceiling. A lone text
+ *   with no such sibling returns at once. These are reading-latency settings, never a
  *   send rule.
  *   READ. Two or more texts: the model groups them by ask (burst-reader.ts).
  *   FOLD. Each other text in THIS text's group is claimed (the answer-claims table is the
@@ -340,32 +356,85 @@ async function lastHaleLine(
   return row?.content ?? null;
 }
 
+/**
+ * Another Linq text from this sender is still in intake: its event row landed, and
+ * its `channel_messages` row has not. The phone hash stays in the query. It is not
+ * logged. A text with no Linq row (SMS) has no sibling, so a lone turn waits nothing.
+ */
+async function inFlightLinqSibling(
+  database: Database,
+  anchor: { channelMessageId: string },
+  since: Date,
+): Promise<boolean> {
+  const [message] = await database
+    .select({ providerMessageId: schema.channelMessages.providerMessageId })
+    .from(schema.channelMessages)
+    .where(eq(schema.channelMessages.id, anchor.channelMessageId))
+    .limit(1);
+  const providerMessageId = message?.providerMessageId;
+  if (!providerMessageId) return false;
+  const [anchorEvent] = await database
+    .select({ senderPhoneHash: schema.linqInboundEvents.senderPhoneHash })
+    .from(schema.linqInboundEvents)
+    .where(eq(schema.linqInboundEvents.providerMessageId, providerMessageId))
+    .limit(1);
+  const senderPhoneHash = anchorEvent?.senderPhoneHash;
+  if (!senderPhoneHash) return false;
+  const landed = alias(schema.channelMessages, 'landed_sibling');
+  const [sibling] = await database
+    .select({ id: schema.linqInboundEvents.id })
+    .from(schema.linqInboundEvents)
+    .where(
+      and(
+        eq(schema.linqInboundEvents.senderPhoneHash, senderPhoneHash),
+        gte(schema.linqInboundEvents.createdAt, since),
+        isNotNull(schema.linqInboundEvents.providerMessageId),
+        ne(schema.linqInboundEvents.providerMessageId, providerMessageId),
+        notExists(
+          database
+            .select({ id: landed.id })
+            .from(landed)
+            .where(eq(landed.providerMessageId, schema.linqInboundEvents.providerMessageId)),
+        ),
+      ),
+    )
+    .limit(1);
+  return sibling !== undefined;
+}
+
 async function settle(
   database: Database,
   ports: BurstPorts,
   anchor: { familyId: string; parentUserId: string; channelMessageId: string },
 ): Promise<{ members: readonly BurstMember[]; waitedMs: number }> {
   const startedMs = ports.now().getTime();
-  const first = await pendingBurst(database, anchor, BURST_MAX_MEMBERS);
-  // A lone 1:1 text is already the whole turn. Waiting out the quiet window for a
-  // second text that is not there is the wait the parent feels.
-  if (first.length < 2) return { members: first, waitedMs: 0 };
-  for (let members = first; ; ) {
+  // Fixed at the start. A sliding "last 8s" drops the sibling while we are still
+  // waiting for its row: intake of the first text already used most of that window.
+  const since = new Date(startedMs - BURST_MAX_HOLD_MS);
+  let members = await pendingBurst(database, anchor, BURST_MAX_MEMBERS);
+  for (;;) {
     const nowMs = ports.now().getTime();
     const waitedMs = nowMs - startedMs;
     const newest = members.at(-1);
     if (!newest) return { members, waitedMs };
     const quietMs = nowMs - newest.createdAt.getTime();
-    if (
-      members.length >= BURST_MAX_MEMBERS ||
-      quietMs >= BURST_QUIET_MS ||
-      waitedMs >= BURST_MAX_HOLD_MS
-    ) {
+    const full = members.length >= BURST_MAX_MEMBERS;
+    const ceiling = waitedMs >= BURST_MAX_HOLD_MS;
+    // Ask only when this pass would otherwise close. A quiet wait that is still
+    // collecting texts already in hand does not query on every poll.
+    const holding =
+      (full || ceiling || members.length < 2 || quietMs >= BURST_QUIET_MS) && !full && !ceiling
+        ? await inFlightLinqSibling(database, anchor, since)
+        : false;
+    // A lone text with nothing still in intake is the whole turn. Waiting out the
+    // quiet window for a second text that was never sent is the wait the parent feels.
+    if (members.length < 2 && !holding) return { members, waitedMs };
+    if (full || ceiling || (quietMs >= BURST_QUIET_MS && !holding)) {
       return { members, waitedMs };
     }
-    await ports.sleep(
-      Math.min(BURST_POLL_MS, BURST_QUIET_MS - quietMs, BURST_MAX_HOLD_MS - waitedMs),
-    );
+    const untilQuiet = quietMs >= BURST_QUIET_MS ? BURST_POLL_MS : BURST_QUIET_MS - quietMs;
+    const remaining = BURST_MAX_HOLD_MS - waitedMs;
+    await ports.sleep(Math.min(BURST_POLL_MS, Math.max(0, untilQuiet), Math.max(0, remaining)));
     members = await pendingBurst(database, anchor, BURST_MAX_MEMBERS);
   }
 }

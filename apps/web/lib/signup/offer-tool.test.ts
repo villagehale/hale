@@ -125,6 +125,9 @@ describe('offer_signup tool guards', () => {
     expect(addendum.meta.name).toBe('coach-signup-offer');
     expect(addendum.instructions).toContain(`\`${OFFER_SIGNUP_TOOL}\``);
     expect(addendum.instructions).toContain('`replaced`');
+    expect(addendum.instructions).toContain('activecommunities.com');
+    expect(addendum.instructions).toContain('omit `sessions`');
+    expect(addendum.instructions).toContain('`page_unread`');
   });
 
   it('is the production caller of offerSignupFromFacts', () => {

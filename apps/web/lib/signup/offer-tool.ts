@@ -6,6 +6,11 @@ import { isParentHeld } from '~/lib/channel/intake/opt-out-hold';
 import { declinePrivilegedGroupSeat } from '~/lib/channel/linq/group-members';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import { carriesLink } from '~/lib/format/link-shape';
+import {
+  type ActiveNetActivityFacts,
+  activeNetDetailRef,
+  readActiveNetActivity,
+} from './activenet-detail';
 import { signupProviderHost } from './consent';
 import { authorizedSignupEnabled } from './flag';
 import {
@@ -26,7 +31,6 @@ import {
 import { MAX_PAGE_QUOTE_CHARS, untrustedPageWords } from './terms/page-words';
 import type { ProgramTermsDeps } from './terms/read-page';
 import { offersWithTerms } from './terms/store';
-import type { SignupSession } from './types';
 import { registrationUrlAllowed } from './url';
 
 /**
@@ -82,6 +86,11 @@ export interface SignupOfferToolPorts {
   supersedeReader?: SignupSupersedeReader;
   /** VIL-715 · the page read before the ask. Undefined uses the live fetcher and model. */
   termsDeps?: ProgramTermsDeps;
+  /**
+   * Reads a parent-pasted ActiveNet activity page. Undefined uses the public REST
+   * documents. A failed read is `page_unread`; sessions the model invented are not used.
+   */
+  readActiveNetDetail?: (pageUrl: string) => Promise<ActiveNetActivityFacts | null>;
   /**
    * Handed every offer this turn recorded. The router stamps it as asked once the reply that
    * carries its text went out, so an offer whose text never reached the parent never takes
@@ -183,14 +192,14 @@ export function offerSignupTool(ports: SignupOfferToolPorts): RegisteredTool {
   return defineTool({
     name: OFFER_SIGNUP_TOOL,
     description:
-      "Call when Hale saw a real registration — from an email, a calendar, a flyer, or this chat — and you are offering to try signing a child up. `child` is the child's first name as this family knows them. `activity` is the program's name as the page or the parent gives it. `registrationUrl` must be a page already in this turn (the parent's words, or a link a tool returned). `evidence` is what Hale saw; for chat it must be a quote from the parent's message. `opensAt` is when registration opens, as an ISO 8601 time with its UTC offset, only when the page or message states it; otherwise null. A family can have several sign-up asks open at once: `replaced` lists any earlier ask of this parent that their words this turn dropped for this one, and is empty when every earlier ask stays open. After `recorded`, send the returned `text` as your message. Do not invent a different offer.",
+      "Call when Hale saw a real registration — from an email, a calendar, a flyer, or this chat — and you are offering to try signing a child up. `child` is the child's first name as this family knows them. `activity` is the program's name as the page or the parent gives it. `registrationUrl` must be a page already in this turn (the parent's words, or a link a tool returned). `evidence` is what Hale saw; for chat it must be a quote from the parent's message. `opensAt` is when registration opens, as an ISO 8601 time with its UTC offset, only when the page or message states it; otherwise null. When `registrationUrl` is an ActiveNet activity page the parent pasted (host ending in `.activecommunities.com`, path `/<org>/activity/search/detail/<id>`), omit `sessions` and pass `approvedPriceCents` null: Hale reads the page and fills the program, the sessions, the price, and when registration opens. Do not say you cannot open that link. For any other page, `sessions` are required. A family can have several sign-up asks open at once: `replaced` lists any earlier ask of this parent that their words this turn dropped for this one, and is empty when every earlier ask stays open. After `recorded`, send the returned `text` as your message. Do not invent a different offer.",
     inputSchema: z.object({
       child: z.string().min(1).max(80),
       activity: z.string().min(1).max(120),
       source: z.enum(SIGNUP_OFFER_SOURCES),
       registrationUrl: z.string().min(1).max(2048),
       evidence: z.string().min(1).max(1600),
-      sessions: z.array(sessionSchema).min(1).max(12),
+      sessions: z.array(sessionSchema).max(12).optional(),
       approvedPriceCents: z.number().int().nullable(),
       opensAt: z.string().max(40).nullable().optional(),
     }),
@@ -230,8 +239,9 @@ export function offerSignupTool(ports: SignupOfferToolPorts): RegisteredTool {
       if (input.source === 'chat' && !quotesParent(ports.parentWords, input.evidence)) {
         return { recorded: false as const, reason: 'evidence_not_this_turn' };
       }
-      const sessions = sessionsFromModel(input.sessions as SignupSession[]);
-      if (!sessions) return { recorded: false as const, reason: 'sessions' };
+      const activeNet = activeNetDetailRef(href);
+      let sessions = activeNet ? null : sessionsFromModel(input.sessions ?? []);
+      if (!activeNet && !sessions) return { recorded: false as const, reason: 'sessions' };
 
       const wanted = foldWords(input.child);
       const children = await ports.database
@@ -245,10 +255,46 @@ export function offerSignupTool(ports: SignupOfferToolPorts): RegisteredTool {
         return { recorded: false as const, reason: 'child_missing' };
       }
 
+      let activity = input.activity;
+      let links = ports.linksThisTurn();
+      let approvedPriceCents = input.approvedPriceCents;
+      let opensRaw = input.opensAt ?? null;
+      if (activeNet) {
+        const read = ports.readActiveNetDetail ?? readActiveNetActivity;
+        let facts: ActiveNetActivityFacts | null = null;
+        try {
+          facts = await read(href);
+        } catch (err) {
+          console.warn(
+            {
+              host: activeNet.host,
+              outcome: 'activenet_detail_unread',
+              fault: err instanceof Error ? err.name : 'unknown',
+            },
+            'offer_signup: ActiveNet activity unread',
+          );
+          return { recorded: false as const, reason: 'page_unread' };
+        }
+        if (!facts) {
+          console.warn(
+            { host: activeNet.host, outcome: 'activenet_detail_unread' },
+            'offer_signup: ActiveNet activity unread',
+          );
+          return { recorded: false as const, reason: 'page_unread' };
+        }
+        sessions = sessionsFromModel(facts.sessions);
+        if (!sessions) return { recorded: false as const, reason: 'sessions' };
+        activity = facts.name;
+        approvedPriceCents = facts.priceCents;
+        opensRaw = facts.opensAt;
+        links = [{ title: facts.name, url: href }, ...links];
+      }
+      if (!sessions) return { recorded: false as const, reason: 'sessions' };
+
       const activityLabel = storedActivityLabel({
-        activity: input.activity,
+        activity,
         parentWords: ports.parentWords,
-        links: ports.linksThisTurn(),
+        links,
         registrationUrl: input.registrationUrl,
         href,
       });
@@ -288,7 +334,7 @@ export function offerSignupTool(ports: SignupOfferToolPorts): RegisteredTool {
           parentUserId: ports.parentUserId,
           childId: matches[0].id,
           now: ports.now,
-          planOpensAt: planOpensAtFromModel(input.opensAt ?? null),
+          planOpensAt: planOpensAtFromModel(opensRaw),
           activityLabel,
           supersede,
           facts: {
@@ -296,7 +342,7 @@ export function offerSignupTool(ports: SignupOfferToolPorts): RegisteredTool {
             evidence: input.evidence,
             registrationUrl: href,
             sessions,
-            approvedPriceCents: input.approvedPriceCents,
+            approvedPriceCents,
             language: null,
           },
         },
