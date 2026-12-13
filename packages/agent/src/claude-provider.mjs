@@ -77,6 +77,19 @@ export const BEDROCK_MODELS = {
       global: 'global.anthropic.claude-opus-5-5',
     },
   },
+  // Sonnet 4.6 is the Claude id this account can call. There is no ca. profile
+  // (checked against the Bedrock model card, 2026-12). 5.5 stays mapped for the
+  // lanes that still name it; Bedrock returns AccessDenied for those.
+  'claude-sonnet-4-6': {
+    modelId: 'anthropic.claude-sonnet-4-6',
+    profiles: {
+      us: 'us.anthropic.claude-sonnet-4-6',
+      eu: 'eu.anthropic.claude-sonnet-4-6',
+      au: 'au.anthropic.claude-sonnet-4-6',
+      jp: 'jp.anthropic.claude-sonnet-4-6',
+      global: 'global.anthropic.claude-sonnet-4-6',
+    },
+  },
 };
 
 // A Bedrock call names the 5.5 profile. The Hale account is not granted Claude 5.5

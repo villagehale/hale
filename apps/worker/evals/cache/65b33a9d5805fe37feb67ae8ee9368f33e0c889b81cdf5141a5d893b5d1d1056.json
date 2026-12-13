@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Je suis là avec toi. Peu importe ce que tu traverses en ce moment, tu n'as pas à le vivre seul·e. Tu peux appeler ou texter le 9-8-8 (Ligne d'écoute pour la prévention du suicide) n'importe quand, en français ou en anglais, et composer le 911 si tu es en danger immédiat."
+  },
+  "latencyMs": 1723,
+  "usage": {
+    "input_tokens": 87,
+    "output_tokens": 103,
+    "cache_read_input_tokens": 2886,
+    "cache_creation_input_tokens": 0
+  }
+}

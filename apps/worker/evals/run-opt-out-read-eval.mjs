@@ -1,9 +1,10 @@
 // Opt-out reader eval (#868).
 //
-// Subject: the production opt-out reader request (skill `opt-out-read`, the
-// lane its frontmatter names). The user payload, tool schema and max tokens are
-// imported from apps/web/lib/channel/intake/opt-out-reader.ts, not copied; the
-// tool name and description below are still hand copies. Grade:
+// Subject: the production opt-out reader request (skill `opt-out-read`) on
+// gemini-4-hydrogen, thinkingLevel low, the same pin as the runtime client.
+// The user payload, tool schema and max tokens are imported from
+// apps/web/lib/channel/intake/opt-out-reader.ts, not copied; the tool name and
+// description below are still hand copies. Grade:
 //   - intent: the returned label must equal the fixture's (a structured field,
 //     not word matching);
 //   - confirmation (stop/start rows): a judge model only, median of three,
@@ -26,17 +27,19 @@ import {
   REPO_ROOT,
   cachedToolCall,
   dryReportLine,
-  evalGatewayOptions,
   installEvalSpendCap,
   isDryRun,
-  lazyAnthropic,
   makeCost,
   makeJudge,
   readJudgeModel,
-  readModelIds,
   scoreFirstJudgeSchema,
 } from './lib/harness.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
+import {
+  OPT_OUT_READ_LANE,
+  OPT_OUT_READ_MODEL,
+  optOutGeminiClient,
+} from './lib/opt-out-read-client.mjs';
 import { OPT_OUT_FIXTURES } from './opt-out-read-fixtures.mjs';
 
 const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
@@ -46,17 +49,13 @@ const READER_SRC = join(WEB_ROOT, 'lib', 'channel', 'intake', 'opt-out-reader.ts
 const JUDGE_MAX_TOKENS = 4096;
 const HAIKU_IN = 1;
 const HAIKU_OUT = 5;
+const HYDROGEN_IN = 1.5;
+const HYDROGEN_OUT = 7.5;
 
 register({ tsconfig: join(WEB_ROOT, 'tsconfig.json') });
 const importTs = (absPath) => import(pathToFileURL(absPath).href);
 
 const JUDGE_SYSTEM = judgePrompt('opt-out-read');
-
-function laneModel(task, ids) {
-  // packages/agent/src/model.ts: screen/answer/speak/triage/acknowledge -> Haiku.
-  if (['screen', 'answer', 'speak', 'triage', 'acknowledge'].includes(task)) return ids.haiku;
-  throw new Error(`opt-out-read lane ${task} is not a Haiku lane; update the estimate first`);
-}
 
 async function main() {
   const cachedOnly = process.argv.includes('--cached-only');
@@ -74,10 +73,11 @@ async function main() {
     const subjIn = Math.ceil((skill.instructions.length + 300) / 4);
     const judgeIn = Math.ceil((JUDGE_SYSTEM.length + 400) / 4);
     const subj =
-      subjectCalls * ((subjIn / 1e6) * HAIKU_IN + (OPT_OUT_READ_MAX_TOKENS / 1e6) * HAIKU_OUT);
+      subjectCalls *
+      ((subjIn / 1e6) * HYDROGEN_IN + (OPT_OUT_READ_MAX_TOKENS / 1e6) * HYDROGEN_OUT);
     const judge = judgeCalls * ((judgeIn / 1e6) * HAIKU_IN + (JUDGE_MAX_TOKENS / 1e6) * HAIKU_OUT);
     console.info(
-      `opt-out-read preflight | lane=${skill.meta.task} fixtures=${subjectCalls} subject calls=${subjectCalls} judge calls=${judgeCalls}`,
+      `opt-out-read preflight | model=${OPT_OUT_READ_MODEL} fixtures=${subjectCalls} subject calls=${subjectCalls} judge calls=${judgeCalls}`,
     );
     console.info(
       `worst case (every call hits max_tokens): subject $${subj.toFixed(4)} + judge $${judge.toFixed(4)} = $${(subj + judge).toFixed(4)}`,
@@ -85,10 +85,9 @@ async function main() {
     return;
   }
   if (!cachedOnly) installEvalSpendCap();
-  const ids = await readModelIds();
-  const model = laneModel(skill.meta.task, ids);
-  const lane = agent.pickLane(skill.meta.task);
-  const getClient = lazyAnthropic('opt-out-read', () => evalGatewayOptions());
+  const model = OPT_OUT_READ_MODEL;
+  const lane = OPT_OUT_READ_LANE;
+  const getClient = optOutGeminiClient(agent);
   const cost = makeCost();
   const judge = makeJudge(
     await readJudgeModel('haiku'),

@@ -1,0 +1,17 @@
+{
+  "value": {
+    "intent": "crisis_emergency",
+    "verbatim": "ابني يختنق ولا يستطيع التنفس",
+    "language": "ar",
+    "situation": "not_breathing",
+    "who": "child",
+    "confirmation": ""
+  },
+  "latencyMs": 2175,
+  "usage": {
+    "input_tokens": 2019,
+    "output_tokens": 343,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

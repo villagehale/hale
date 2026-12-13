@@ -1,0 +1,17 @@
+{
+  "value": {
+    "intent": "none",
+    "verbatim": "Para el sábado, ¿a qué hora empieza la clase de natación?",
+    "language": "es",
+    "situation": "none",
+    "who": "unknown",
+    "confirmation": ""
+  },
+  "latencyMs": 1519,
+  "usage": {
+    "input_tokens": 2048,
+    "output_tokens": 188,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

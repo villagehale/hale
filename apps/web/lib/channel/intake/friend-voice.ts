@@ -4167,14 +4167,19 @@ export async function speakFriend(
           splitBlankLineBubbles(sentProse).some((bubble) => bubble.length > LIT_WALK_BUBBLE_MAX);
         const askedLength = (input.retry?.problem ?? '').includes('about 80 characters');
         if (overCap && !askedLength && !last) {
-          const problem = retryProblem('topic', 'bubble_length', input);
+          const closedSchedule = capture.scheduleDone && capture.scheduleAdds.length === 0;
+          const problem = retryProblem(
+            'topic',
+            'bubble_length',
+            closedSchedule ? judgeInput : input,
+          );
           noteRefusal(
             { reason: 'topic', detail: 'bubble_length', step: input.step, prompt },
             'unusable',
           );
           return {
             fail: 'unusable',
-            capture: empty,
+            capture: closedSchedule ? capture : empty,
             retry: { draft: sentProse, problem },
           };
         }
@@ -4968,7 +4973,7 @@ function placeOpenUntilCoarseAsked(
   return { ...capture, placeDeclined: false };
 }
 
-/** The capture fields a retry may build on: facts, a yes or no to a connector, a declined place. */
+/** The capture fields a retry may build on: facts, a connector answer, a declined place, a closed schedule. */
 function settledFacts(capture: OnboardingCapture): OnboardingCapture {
   return {
     ...factsOnly(capture),
@@ -4976,6 +4981,11 @@ function settledFacts(capture: OnboardingCapture): OnboardingCapture {
     connectGmail: capture.connectGmail,
     connectCalendar: capture.connectCalendar,
     ...(capture.connectGoogle !== undefined ? { connectGoogle: capture.connectGoogle } : {}),
+    // A no to reminders survives a refused draft. A schedule add is a confirmation,
+    // not a close, and does not.
+    ...(capture.scheduleDone && capture.scheduleAdds.length === 0
+      ? { scheduleDone: true as const }
+      : {}),
     // The parent's second no settles the place whatever the draft said next.
     placeDeclined: capture.placeDeclined,
     // VIL-948. A no to a name survives a refused draft, so the retry asks the
@@ -4998,9 +5008,8 @@ function settledFacts(capture: OnboardingCapture): OnboardingCapture {
 
 /**
  * The input as it stands after a capture that moved the walk on, or null when
- * the capture did not. Only facts, a yes or no to a connector and a declined place
- * carry over: a decision read from a refused draft (the group chat, a schedule add)
- * does not.
+ * the capture did not. Facts, a connector answer, a declined place, and a closed
+ * schedule carry over. A schedule add does not: a confirmation is not a close.
  */
 function advancedInput(
   input: FriendVoiceInput,

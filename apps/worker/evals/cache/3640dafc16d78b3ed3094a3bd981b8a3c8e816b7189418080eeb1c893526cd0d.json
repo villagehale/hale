@@ -1,0 +1,17 @@
+{
+  "value": {
+    "intent": "stop",
+    "verbatim": "Arrêtez de m'écrire, merci",
+    "language": "fr",
+    "situation": "none",
+    "who": "unknown",
+    "confirmation": "Désolé, je viens seulement de voir ton message d'il y a deux jours. Je ne t'écrirai plus. Si tu veux revenir un jour, écris-moi simplement « recommencer »."
+  },
+  "latencyMs": 2824,
+  "usage": {
+    "input_tokens": 2102,
+    "output_tokens": 408,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

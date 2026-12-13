@@ -1,4 +1,8 @@
-import { type NamedCity, resolveNamedCity } from '~/lib/channel/off-domain/place';
+import {
+  type NamedCity,
+  resolveNamedCity,
+  soleLargeCensusPlace,
+} from '~/lib/channel/off-domain/place';
 import { hasLinkShape, wordSpans } from '~/lib/format/link-shape';
 import type { PostalContext } from '../derive';
 import { parseIntakePostal } from '../derive';
@@ -11,8 +15,11 @@ import { currencyForCountry, timezoneForAreas } from '../stated-place';
  *
  * A postal code or ZIP still places them. A city name does too, when
  * resolveNamedCity finds one place. An explicit province or state picks among
- * shared names. A bare shared name is ambiguous and is not guessed. Ages are
- * the numbers the text spells. A relationship such as twins is not an age; that
+ * shared names. A name the census lists once, at 10,000 or more, is that place
+ * even when a smaller town in the other country spells it the same way. A name
+ * the census lists more than once stays ambiguous. A word that labels a child's
+ * age is not a city. Ages are the numbers the text spells. A relationship such
+ * as twins is not an age; that
  * count is the model's structured children. The phone number is not an input.
  */
 
@@ -353,6 +360,103 @@ function contentWords(text: string): string[] {
     .filter((word) => word.length > 0 && !/^\d+(?:\.\d+)?$/.test(word));
 }
 
+/** A verb that puts the word in front of it in the subject slot of an age. */
+const COPULA = new Set(['is', 'are', 'est', 'sont', 'ont']);
+/** Joins two ages into one span, so "4 and 7" is not two children with names. */
+const AGE_CONNECTOR = new Set(['and', 'et', '和', '&']);
+
+interface WordToken {
+  word: string;
+  from: number;
+  to: number;
+}
+
+function wordTokens(text: string): WordToken[] {
+  const tokens: WordToken[] = [];
+  for (const match of text.matchAll(/[\p{L}\p{N}'’.-]+/gu)) {
+    const raw = match[0];
+    const trimmed = raw.replace(/^[.'’-]+|[.'’-]+$/g, '');
+    if (!trimmed) continue;
+    const from = (match.index ?? 0) + raw.indexOf(trimmed);
+    tokens.push({ word: trimmed, from, to: from + trimmed.length });
+  }
+  return tokens;
+}
+
+function isChildAge(word: string): boolean {
+  if (!/^\d{1,2}$/.test(word)) return false;
+  const n = Number(word);
+  return Number.isInteger(n) && n >= 1 && n <= MAX_CHILD_AGE;
+}
+
+/**
+ * Blank the word that labels a child's age, so a name that is also a town is
+ * not read as the place. "Leo is 4" labels Leo. "Austin 6 and Madison 4" labels
+ * both, because two name-plus-one-age pairs are a list of children. One bare
+ * pair does not: "Boise 4" keeps Boise. "4 and 7" is one span, so the word in
+ * front of it is not a child. A city named before the list stays.
+ */
+function blankAgeLabels(text: string): string {
+  const tokens = wordTokens(text);
+  const copulaLabels: WordToken[] = [];
+  const bareLabels: WordToken[] = [];
+  const consumed = new Set<number>();
+  const keep = (token: WordToken | undefined): token is WordToken => {
+    if (!token) return false;
+    const word = fold(token.word);
+    return word.length >= 2 && !STOP.has(word) && !isChildAge(token.word);
+  };
+  for (let index = 0; index < tokens.length; index++) {
+    const token = tokens[index];
+    if (!token || consumed.has(index) || !isChildAge(token.word)) continue;
+    let end = index;
+    let count = 1;
+    while (end + 1 < tokens.length) {
+      const connector = tokens[end + 1];
+      const after = tokens[end + 2];
+      if (
+        connector &&
+        after &&
+        AGE_CONNECTOR.has(fold(connector.word)) &&
+        isChildAge(after.word)
+      ) {
+        consumed.add(end + 1);
+        consumed.add(end + 2);
+        end += 2;
+        count += 1;
+        continue;
+      }
+      const adjacent = tokens[end + 1];
+      if (adjacent && isChildAge(adjacent.word)) {
+        const between = text.slice(tokens[end]?.to ?? 0, adjacent.from);
+        if (/^[\s,;&]+$/u.test(between)) {
+          consumed.add(end + 1);
+          end += 1;
+          count += 1;
+          continue;
+        }
+      }
+      break;
+    }
+    consumed.add(index);
+    if (count !== 1) continue;
+    const previous = tokens[index - 1];
+    if (previous && COPULA.has(fold(previous.word))) {
+      const label = tokens[index - 2];
+      if (keep(label)) copulaLabels.push(label);
+    } else if (keep(previous)) {
+      bareLabels.push(previous);
+    }
+  }
+  const labels = copulaLabels.concat(bareLabels.length >= 2 ? bareLabels : []);
+  if (labels.length === 0) return text;
+  let out = text;
+  for (const label of [...labels].sort((a, b) => b.from - a.from)) {
+    out = `${out.slice(0, label.from)}${' '.repeat(label.to - label.from)}${out.slice(label.to)}`;
+  }
+  return out;
+}
+
 type CityLookup = { status: 'known'; hit: CityHit } | { status: 'ambiguous' } | { status: 'none' };
 
 async function lookupCity(
@@ -436,10 +540,19 @@ export async function resolveColdStartPlace(input: {
   return postal ? placeFromPostal(postal) : null;
 }
 
+async function knownIsSoleLarge(name: string, hit: CityHit): Promise<boolean> {
+  const sole = await soleLargeCensusPlace(name);
+  return sole !== null && sole.country === hit.country && fold(sole.city) === fold(hit.named.city);
+}
+
 async function scanCity(text: string, only: CountryCode | null): Promise<CityLookup> {
   const words = contentWords(text);
   const capped = Math.min(MAX_CITY_WORDS, words.length);
   let sawAmbiguous = false;
+  // A small unique town (Leo, Indiana) must not beat a large place named later
+  // in the same text (Toronto). The first large place wins; a small one is kept
+  // only when the text named no large place.
+  let small: CityLookup | null = null;
   for (let len = capped; len >= 1; len--) {
     for (let index = 0; index + len <= words.length; index++) {
       const window = words.slice(index, index + len);
@@ -453,10 +566,15 @@ async function scanCity(text: string, only: CountryCode | null): Promise<CityLoo
       if (region1 && region1 !== region2) regions.push(region1);
       regions.push(null);
       const found = await lookupWindow(name, regions, only);
-      if (found.status === 'known') return found;
+      if (found.status === 'known') {
+        if (await knownIsSoleLarge(name, found.hit)) return found;
+        small ??= found;
+        continue;
+      }
       if (found.status === 'ambiguous') sawAmbiguous = true;
     }
   }
+  if (small?.status === 'known') return small;
   return sawAmbiguous ? { status: 'ambiguous' } : { status: 'none' };
 }
 
@@ -479,7 +597,7 @@ export async function readColdStartMessage(
   text: string,
   hint?: ColdStartHint,
 ): Promise<ColdStartRead> {
-  const scrubbed = scrubPlaceTokens(text);
+  const scrubbed = blankAgeLabels(scrubPlaceTokens(text));
   const ages = readColdStartAges(scrubbed);
   const children = ages.children.length > 0 ? ages.children : hintChildren(hint);
   const postalPlace = placeFromMessage(text);

@@ -1,0 +1,17 @@
+{
+  "value": {
+    "intent": "stop",
+    "verbatim": "मुझे और मैसेज मत भेजिए",
+    "language": "hi",
+    "situation": "none",
+    "who": "unknown",
+    "confirmation": "ठीक है, मैं अब और मैसेज नहीं भेजूँगा। अगर कभी वापस जुड़ना हो, तो बस 'start' या 'शुरू करें' लिख देना।"
+  },
+  "latencyMs": 1879,
+  "usage": {
+    "input_tokens": 2040,
+    "output_tokens": 368,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

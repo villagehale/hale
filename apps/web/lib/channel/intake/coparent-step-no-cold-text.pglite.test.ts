@@ -1278,6 +1278,34 @@ describe('the step before it, when the co-parent step is next, flag on', () => {
     expect(texts.map((post) => post.text)).toEqual(sentAs(OFFER));
   });
 
+  it('declining reminders records the decline and finishes the walk without asking again', async () => {
+    const seeded = await atAnEarlierStep('in_thread', { coparentGroup: false });
+    walkReplies = [
+      { reply: 'Want reminders for swim?', scheduleDone: true, asksCount: 1 },
+      { reply: 'Okay.', scheduleDone: true, asksCount: 0 },
+    ];
+
+    const turn = await says('No thanks');
+
+    const retried = calls.find((call) => call.payload.retry);
+    expect(retried?.payload.retry?.problem ?? '').not.toMatch(/reminders|map activities/i);
+    expect(turn.texts.map((text) => text.text ?? '').join('\n')).not.toMatch(/\?/);
+    expect(await loadOpenSession(db.database, PARENT)).toBeNull();
+    const rows = await db.database
+      .select({
+        askKey: schema.optionalAskLedger.askKey,
+        outcome: schema.optionalAskLedger.outcome,
+        sendClass: schema.optionalAskLedger.sendClass,
+      })
+      .from(schema.optionalAskLedger)
+      .where(eq(schema.optionalAskLedger.familyId, seeded.familyId));
+    expect(rows).toContainEqual({
+      askKey: 'schedule',
+      outcome: 'declined',
+      sendClass: 'logistics',
+    });
+  });
+
   it('two items answered at once: the reply asks the co-parent item, with the link', async () => {
     await atAnEarlierStep('in_thread', { connectGoogle: null });
     walkReplies = [{ reply: OFFER, connectGoogle: false, scheduleDone: true }];
@@ -1286,7 +1314,7 @@ describe('the step before it, when the co-parent step is next, flag on', () => {
 
     expect(calls.map((call) => call.payload.missing)).toEqual([
       ['google', 'schedule', 'coparent'],
-      ['google', 'schedule', 'coparent'],
+      ['coparent'],
     ]);
     expect(joinTold()).toEqual(IS_THE_LINK);
     expect(texts.map((post) => post.text)).toEqual(sentAs(OFFER));

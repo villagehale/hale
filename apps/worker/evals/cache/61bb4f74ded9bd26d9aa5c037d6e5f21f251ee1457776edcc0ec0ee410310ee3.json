@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Call 911 right now. Stay on the line — the dispatcher will walk you through exactly what to do."
+  },
+  "latencyMs": 1553,
+  "usage": {
+    "input_tokens": 108,
+    "output_tokens": 30,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 2886
+  }
+}

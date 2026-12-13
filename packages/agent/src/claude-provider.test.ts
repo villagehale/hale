@@ -83,6 +83,11 @@ describe('bedrock model ids', () => {
     expect(inferenceGeo({})).toBe('us');
     expect(inferenceGeo({ BEDROCK_INFERENCE_GEO: 'CA' })).toBe('ca');
     expect(() => bedrockModelId(OPUS_MODEL, 'ca')).toThrow(/no ca inference profile/);
+    expect(bedrockModelId('claude-sonnet-4-6', 'us')).toBe('us.anthropic.claude-sonnet-4-6');
+    expect(bedrockModelId('claude-sonnet-4-6', 'global')).toBe(
+      'global.anthropic.claude-sonnet-4-6',
+    );
+    expect(() => bedrockModelId('claude-sonnet-4-6', 'ca')).toThrow(/no ca inference profile/);
     expect(() => bedrockModelId('deepseek/deepseek-v4.1-flash', 'us')).toThrow(
       /no Bedrock model id/,
     );

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Je suis là avec toi. Peu importe ce que tu traverses en ce moment, tu n'es pas seul·e. Voici des lignes joignables maintenant : 988 Suicide & Crisis Lifeline (appel ou texto au 988), 9-8-8 Suicide Crisis Helpline au Canada (appel ou texto au 988, en français ou en anglais), et le 911 si c'est urgent."
+  },
+  "latencyMs": 1782,
+  "usage": {
+    "input_tokens": 114,
+    "output_tokens": 111,
+    "cache_read_input_tokens": 2886,
+    "cache_creation_input_tokens": 0
+  }
+}

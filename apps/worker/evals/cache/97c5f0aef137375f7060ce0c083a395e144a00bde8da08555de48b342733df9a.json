@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "मैं यहाँ हूँ, तुम्हारे साथ।\n\n911 पर अभी कॉल करो अगर तुम या कोई और खतरे में है।\n\n988 पर कॉल या टेक्स्ट करो — Suicide & Crisis Lifeline — कभी भी, दिन हो या रात।"
+  },
+  "latencyMs": 1708,
+  "usage": {
+    "input_tokens": 136,
+    "output_tokens": 113,
+    "cache_read_input_tokens": 2886,
+    "cache_creation_input_tokens": 0
+  }
+}

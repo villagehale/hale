@@ -16,6 +16,12 @@ export const HAIKU_MODEL = 'claude-haiku-5-5';
 export const SONNET_MODEL = 'claude-sonnet-5-5';
 export const OPUS_MODEL = 'claude-opus-5-5';
 export const DEEPSEEK_MODEL = 'deepseek/deepseek-v4.1-flash';
+/**
+ * The crisis said-line writer only. Not a task lane: Bedrock refuses Claude 5.5
+ * on this account, and Sonnet 4.6 is the Claude id Bedrock serves. No other
+ * caller uses it. Sonnet 4.6 does not accept `between_tools` or `output_config.effort`.
+ */
+export const CRISIS_LINE_MODEL = 'claude-sonnet-4-6';
 
 /**
  * The eval grader for rubrics Haiku cannot hold. Not a lane: no production call uses
@@ -28,7 +34,8 @@ export type ModelId =
   | typeof HAIKU_MODEL
   | typeof SONNET_MODEL
   | typeof OPUS_MODEL
-  | typeof DEEPSEEK_MODEL;
+  | typeof DEEPSEEK_MODEL
+  | typeof CRISIS_LINE_MODEL;
 
 /**
  * A skill declares the KIND of work it does, not a model id. The harness picks
@@ -113,6 +120,19 @@ export type LaneConfig =
   | { model: typeof SONNET_MODEL; thinking: 'between_tools'; effort: ThinkingOffEffort }
   | { model: typeof OPUS_MODEL; thinking: 'adaptive'; effort: Effort };
 
+/** Crisis replies only. Thinking off, and no effort field: Sonnet 4.6 rejects both 5.5 shapes. */
+export type CrisisLineLane = {
+  model: typeof CRISIS_LINE_MODEL;
+  thinking: 'disabled';
+  effort: 'low';
+};
+
+export type AnyLane = LaneConfig | CrisisLineLane;
+
+export function crisisLineLane(): CrisisLineLane {
+  return { model: CRISIS_LINE_MODEL, thinking: 'disabled', effort: 'low' };
+}
+
 /** Thinking-off shapes are a 400 above `high` on every tier that has one. */
 type ThinkingOffEffort = Exclude<Effort, 'xhigh'>;
 
@@ -190,7 +210,10 @@ export interface LaneRequestFields {
   providerOptions?: { gateway: { zeroDataRetention: true } };
 }
 
-export function laneRequestFields(lane: LaneConfig): LaneRequestFields {
+export function laneRequestFields(lane: AnyLane): LaneRequestFields {
+  if (lane.model === CRISIS_LINE_MODEL) {
+    return { model: CRISIS_LINE_MODEL, thinking: { type: 'disabled' } };
+  }
   if (lane.model === DEEPSEEK_MODEL) {
     return {
       model: lane.model,
@@ -237,8 +260,10 @@ export function structuredToolChoice(
  * when the lane is already there — a re-ask at the same shape buys the same completion
  * twice.
  */
-export function withoutThinking(lane: LaneConfig): LaneConfig | null {
-  if (lane.model === DEEPSEEK_MODEL || lane.thinking !== 'adaptive') return null;
+export function withoutThinking(lane: AnyLane): LaneConfig | null {
+  if (lane.model === CRISIS_LINE_MODEL || lane.model === DEEPSEEK_MODEL || lane.thinking !== 'adaptive') {
+    return null;
+  }
   const effort = lane.effort === 'xhigh' ? 'high' : lane.effort;
   if (lane.model === HAIKU_MODEL) return { model: lane.model, thinking: 'disabled', effort };
   if (lane.model === SONNET_MODEL) {

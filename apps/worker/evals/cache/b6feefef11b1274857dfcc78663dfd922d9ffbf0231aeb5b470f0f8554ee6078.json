@@ -1,0 +1,17 @@
+{
+  "value": {
+    "intent": "stop",
+    "verbatim": "unsub pls",
+    "language": "en",
+    "situation": "none",
+    "who": "unknown",
+    "confirmation": "Got it, I won't text you again. If you ever want me back, just text START."
+  },
+  "latencyMs": 1711,
+  "usage": {
+    "input_tokens": 2036,
+    "output_tokens": 192,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

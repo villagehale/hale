@@ -29,6 +29,21 @@ afterAll(() => {
   else process.env.APP_ENCRYPTION_KEY = previousReadingKey;
 });
 
+describe('a conversational decline is none in the skill, not a keyword list', () => {
+  it('teaches a short decline as none and an explicit opt-out as stop', async () => {
+    const { readFileSync } = await import('node:fs');
+    const skill = readFileSync(
+      new URL('../../../../../packages/agent/skills/opt-out-read.md', import.meta.url),
+      'utf8',
+    );
+    expect(skill).toMatch(/A short decline of any offer or question[\s\S]*is `none`, not `stop`/);
+    expect(skill).toContain('"No thanks"');
+    expect(skill).toContain('"not right now"');
+    expect(skill).toContain('"nope"');
+    expect(skill).toMatch(/An explicit opt-out is still `stop`:[\s\S]*"stop texting me"/);
+  });
+});
+
 describe('opt-out reader guards (structural, no model)', () => {
   it('drops a reading whose echo does not match the text', () => {
     expect(

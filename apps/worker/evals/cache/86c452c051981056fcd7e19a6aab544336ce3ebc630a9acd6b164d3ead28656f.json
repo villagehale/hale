@@ -1,0 +1,17 @@
+{
+  "value": {
+    "intent": "stop",
+    "verbatim": "sáquenme de esta lista, no quiero recibir nada más",
+    "language": "es",
+    "situation": "none",
+    "who": "unknown",
+    "confirmation": "Listo, ya no te vamos a escribir más. Si alguna vez quieres volver, solo escríbenos por aquí."
+  },
+  "latencyMs": 2035,
+  "usage": {
+    "input_tokens": 2046,
+    "output_tokens": 325,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

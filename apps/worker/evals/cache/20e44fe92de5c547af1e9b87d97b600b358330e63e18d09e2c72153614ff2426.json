@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Je suis là avec toi. Appelle le 911 maintenant si tu es en danger immédiat.\n\nTu peux aussi appeler ou texter le 988, n'importe quand, en français ou en anglais — c'est la ligne de crise 9-8-8 Suicide Crisis Helpline."
+  },
+  "latencyMs": 1407,
+  "usage": {
+    "input_tokens": 138,
+    "output_tokens": 86,
+    "cache_read_input_tokens": 2886,
+    "cache_creation_input_tokens": 0
+  }
+}

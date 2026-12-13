@@ -478,21 +478,31 @@ export function assertNotDirectAnthropic(env = process.env, scope = 'eval') {
 }
 
 export function evalClaudeClient(options = {}) {
-  // Live re-records go through the gateway only. An empty options object used to
-  // fall through to the direct Anthropic key.
-  if (!options.baseURL && !isDryRun()) {
+  // Live re-records go through Bedrock (EVAL_LLM_PROVIDER=bedrock, no baseURL)
+  // or the gateway (a baseURL). An empty options object used to fall through
+  // to the direct Anthropic key. That path stays closed.
+  const env = options.env ?? process.env;
+  let bedrock = false;
+  if (!options.baseURL) {
+    try {
+      bedrock = resolveLlmProvider(env, 'eval') === 'bedrock';
+    } catch {
+      bedrock = false;
+    }
+  }
+  if (!options.baseURL && !bedrock) {
     throw new Error(
-      'eval: live calls go through the gateway only. Pass evalGatewayOptions(); there is no direct Anthropic client.',
+      'eval: live calls go through Bedrock (EVAL_LLM_PROVIDER=bedrock) or the gateway (evalGatewayOptions()). There is no direct Anthropic client.',
     );
   }
   return createClaudeClient({
-    apiKey: options.apiKey ?? process.env.ANTHROPIC_API_KEY,
+    ...(bedrock ? {} : { apiKey: options.apiKey ?? env.ANTHROPIC_API_KEY }),
     fetch: options.fetch,
     baseURL: options.baseURL,
     timeout: options.timeout,
     maxRetries: options.maxRetries,
     scope: 'eval',
-    ...(options.env ? { env: options.env } : {}),
+    env,
   });
 }
 

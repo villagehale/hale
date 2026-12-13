@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "我在这里陪着你。\n\n如果现在有危险，请拨打 911。\n\n也可以随时拨打或发短信给 988，那是心理危机热线，全天候都有人接听。"
+  },
+  "latencyMs": 1545,
+  "usage": {
+    "input_tokens": 132,
+    "output_tokens": 73,
+    "cache_read_input_tokens": 2886,
+    "cache_creation_input_tokens": 0
+  }
+}

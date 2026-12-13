@@ -23,12 +23,14 @@ import { createIntakeAnswerComposer } from '~/lib/channel/intake/answer';
 import { createIntakeExtractor } from '~/lib/channel/intake/extract';
 import { createFriendVoiceComposer } from '~/lib/channel/intake/friend-voice';
 import { readIntakePhoto } from '~/lib/channel/intake/intake-photo';
+import { intakeTriageEnv } from '~/lib/channel/intake/intake-triage-route';
 import { createReplyIntentReader } from '~/lib/channel/intake/intent';
 import {
   intakeReadWatchedPages,
   intakeRegistrationLookup,
 } from '~/lib/channel/intake/live-registration';
 import type { IntakeDeps } from '~/lib/channel/intake/machine';
+import { optOutReadEnv } from '~/lib/channel/intake/opt-out-read-route';
 import { createOptOutReader, sharedOptOutReader } from '~/lib/channel/intake/opt-out-reader';
 import type { OptOutRecoveryDeps } from '~/lib/channel/intake/opt-out-recovery';
 import { createRadarComposer } from '~/lib/channel/intake/radar';
@@ -72,7 +74,13 @@ import { createOpenMeteoWeather } from '~/lib/weather/open-meteo';
 let cachedClient: Anthropic | undefined;
 
 function anthropicClient(): AgentClient {
-  cachedClient ??= budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, { stage: 'triage' });
+  // Stage triage is background_classify_extract. On Preview that default is
+  // gemini-3.8-flash, which aborts a fresh parent's first text. The route env
+  // moves that Gemini pin to gemini-4-hydrogen (thinkingLevel low).
+  cachedClient ??= budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, {
+    stage: 'triage',
+    env: intakeTriageEnv(),
+  });
   return cachedClient;
 }
 
@@ -359,18 +367,25 @@ export async function enqueueChannelMessageReceived(job: ChannelMessageReceivedJ
  * timeout that short would turn a working writer into a failed one.
  */
 export function optOutRecoveryPorts(database: Database, now: Date): OptOutRecoveryDeps {
-  const client = budgetedAnthropic(OPT_OUT_RECOVERY_CLIENT_OPTIONS, {
-    stage: 'inbound_screen',
-  });
+  // Built on the first read or preflight. Assembling the ports is not a model
+  // call: a missing Gemini key fails that call by name, and the drain still runs.
+  let client: Anthropic | undefined;
+  const readerClient = (): Anthropic => {
+    client ??= budgetedAnthropic(OPT_OUT_RECOVERY_CLIENT_OPTIONS, {
+      stage: 'inbound_screen',
+      env: optOutReadEnv(),
+    });
+    return client;
+  };
   return {
-    reader: createOptOutReader(client),
+    reader: createOptOutReader(readerClient),
     transport: createOutboundTransport(),
     saidLine: createSaidLineWriter(() =>
       budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, { stage: 'spoken_line' }),
     ),
     crisisPager: failurePageCrisisPager(database),
     threadMessage: threadIfParent,
-    preflight: () => providerPreflight(database, 'opt_out_recovery', client, now),
+    preflight: () => providerPreflight(database, 'opt_out_recovery', readerClient(), now),
     now,
   };
 }

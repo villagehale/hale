@@ -509,11 +509,14 @@ async function nameInCountry(
  * A city named without a postal code, in Canada or the US or both.
  *
  * An explicit region wins: London plus Kentucky is London, Kentucky, and London
- * plus Ontario is London, Ontario. A name that exists in both countries, with no
- * region, is `ambiguous` — London, Toronto and Halifax are not guessed as Canada
- * because the US name is shared. A name shared inside the only country that has
- * it, with no region, is `ambiguous` too (Kingston). A name unique in one country
- * and absent from the other is that city (Boise). Nothing is translated.
+ * plus Ontario is London, Ontario. With no region, a name the census lists as
+ * one place of 10,000 or more, in one country and one province or state, is
+ * that place. Toronto is Toronto, Ontario; a smaller Toronto elsewhere does
+ * not make it a question. London and Kingston stay `ambiguous`: the census
+ * lists each more than once. A name the census does not list, shared inside
+ * the only country that has it, is `ambiguous` too. A name unique in one
+ * country and absent from the other is that city (Boise, and Leo, Indiana).
+ * Nothing is translated.
  */
 export async function resolveNamedCity(input: {
   city: string;
@@ -530,6 +533,11 @@ export async function resolveNamedCity(input: {
     const only = hits[0];
     if (hits.length === 1 && only !== undefined) return { status: 'known', ...only };
     return { status: 'unknown', reason: hits.length === 0 ? 'unmapped' : 'ambiguous' };
+  }
+  const large = await soleLargeCensusPlace(input.city);
+  if (large && (input.country === null || input.country === large.country)) {
+    const named = await cityInCountry(large.country, large.city, large.region);
+    if (named) return { status: 'known', country: large.country, named };
   }
   const present: { country: PostalCountry; kind: 'unique' | 'shared' }[] = [];
   for (const country of countries) {
@@ -588,9 +596,15 @@ interface CoarsenIndex {
   byName: Map<string, VillageInstead[]>;
 }
 
+interface LargePlace {
+  city: string;
+  region: string;
+}
+
 interface LargeIndex {
   byNameRegion: Set<string>;
   byName: Map<string, number>;
+  places: Map<string, LargePlace[]>;
 }
 
 interface PlaceLists {
@@ -619,12 +633,44 @@ function indexCoarsen(rows: readonly CoarsenRow[]): CoarsenIndex {
 function indexLarge(rows: readonly LargeRow[]): LargeIndex {
   const byNameRegion = new Set<string>();
   const byName = new Map<string, number>();
+  const places = new Map<string, LargePlace[]>();
   for (const [name, region] of rows) {
     byNameRegion.add(`${folded(name)}\t${folded(region)}`);
     const key = folded(name);
     byName.set(key, (byName.get(key) ?? 0) + 1);
+    const place = { city: name, region };
+    const list = places.get(key);
+    if (list === undefined) places.set(key, [place]);
+    else list.push(place);
   }
-  return { byNameRegion, byName };
+  return { byNameRegion, byName, places };
+}
+
+/**
+ * The one census place of 10,000 or more with this name. One country and one
+ * province or state, or null. London, Kingston, Austin and Madison are null
+ * because the census lists each more than once. Leo is null because the census
+ * does not list it. Toronto and Halifax are the one large place each name has.
+ * The postal tables are not consulted, and nothing is translated.
+ */
+export async function soleLargeCensusPlace(city: string): Promise<{
+  country: PostalCountry;
+  city: string;
+  region: string;
+} | null> {
+  const name = stored(city);
+  if (name === null) return null;
+  const key = folded(name);
+  const lists = await loadCoarsen();
+  const hits: { country: PostalCountry; city: string; region: string }[] = [];
+  for (const country of ['CA', 'US'] as const) {
+    for (const place of lists[country].large.places.get(key) ?? []) {
+      hits.push({ country, city: place.city, region: place.region });
+    }
+  }
+  const only = hits[0];
+  if (hits.length !== 1 || only === undefined) return null;
+  return only;
 }
 
 function loadCoarsen(): Promise<Record<PostalCountry, PlaceLists>> {

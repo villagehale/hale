@@ -1,0 +1,17 @@
+{
+  "value": {
+    "intent": "stop",
+    "verbatim": "Arrêtez de m'écrire s'il vous plaît",
+    "language": "fr",
+    "situation": "none",
+    "who": "unknown",
+    "confirmation": "C'est noté, je ne t'écrirai plus. Si jamais tu veux qu'on reprenne, écris-moi simplement."
+  },
+  "latencyMs": 2101,
+  "usage": {
+    "input_tokens": 2047,
+    "output_tokens": 233,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

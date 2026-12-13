@@ -16,6 +16,7 @@ import {
   EMERGENCY_FIRST_STEP_FACTS,
   acceptSaidLine,
   crisisLineInput,
+  crisisLineRouteEnv,
   deliverCrisisReply,
   emergencySituationFact,
 } from './said-line';
@@ -660,5 +661,15 @@ describe('deliverCrisisReply · facts-only writer, one check, one re-ask', () =>
     expect(bubbles[0]).toBe('Call 911 right now and stay on the line.');
     expect(bubbles.every((bubble) => bubble.length <= 80)).toBe(true);
     expect(outcome.body).toContain('including CPR if needed');
+  });
+});
+
+describe('crisis said-line writer route', () => {
+  it('pins the writer to Bedrock Sonnet 4.6 and does not set a gateway base URL', () => {
+    const env = crisisLineRouteEnv({ GEMINI_API_KEY: 'present', MODEL_ROUTE_PARENT_REPLY: 'gemini:gemini-4-hydrogen' });
+    expect(env.LLM_PROVIDER).toBe('bedrock');
+    expect(env.MODEL_ROUTE_PARENT_REPLY).toBe('bedrock:claude-sonnet-4-6');
+    expect(env).not.toHaveProperty('baseURL');
+    expect(env.GEMINI_API_KEY).toBe('present');
   });
 });

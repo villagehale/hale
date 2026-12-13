@@ -81,7 +81,15 @@ export async function recordOptionalAsk(
 
 export async function declineOptionalAsk(
   database: Database,
-  input: { familyId: string; askKey: string; env?: Record<string, string | undefined> },
+  input: {
+    familyId: string;
+    askKey: string;
+    /** When the ask was never marked sent, a model-read no is still the ledger row. */
+    sendClass?: OptionalAskClass;
+    now?: Date;
+    timeZone?: string;
+    env?: Record<string, string | undefined>;
+  },
 ): Promise<{ updated: true } | { updated: false; skipped: 'flag_off' | 'not_sent' }> {
   if (!coldStartLadderEnabled(input.env)) return { updated: false, skipped: 'flag_off' };
   const [row] = await database
@@ -95,11 +103,34 @@ export async function declineOptionalAsk(
       ),
     )
     .limit(1);
-  if (!row) return { updated: false, skipped: 'not_sent' };
-  await database
-    .update(schema.optionalAskLedger)
-    .set({ outcome: 'declined' })
-    .where(eq(schema.optionalAskLedger.id, row.id));
+  if (row) {
+    await database
+      .update(schema.optionalAskLedger)
+      .set({ outcome: 'declined' })
+      .where(eq(schema.optionalAskLedger.id, row.id));
+    return { updated: true };
+  }
+  if (!input.sendClass || !input.now) return { updated: false, skipped: 'not_sent' };
+  const [already] = await database
+    .select({ id: schema.optionalAskLedger.id })
+    .from(schema.optionalAskLedger)
+    .where(
+      and(
+        eq(schema.optionalAskLedger.familyId, input.familyId),
+        eq(schema.optionalAskLedger.askKey, input.askKey),
+        eq(schema.optionalAskLedger.outcome, 'declined'),
+      ),
+    )
+    .limit(1);
+  if (already) return { updated: true };
+  await database.insert(schema.optionalAskLedger).values({
+    familyId: input.familyId,
+    sendClass: input.sendClass,
+    askKey: input.askKey,
+    outcome: 'declined',
+    localDay: localCalendarDay(input.now, input.timeZone),
+    createdAt: input.now,
+  });
   return { updated: true };
 }
 

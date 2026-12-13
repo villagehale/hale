@@ -20,6 +20,7 @@ import { loadCronSkill } from '~/lib/cron/skill';
 import { optOutReadingIndex } from '~/lib/crypto/blind-index';
 import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
 import { forceToolJson } from '~/lib/pipeline/structured';
+import { optOutReadEnv } from './opt-out-read-route';
 
 /**
  * #868 · the model reads an opt-out from any wording (Barton, 2026-10-11).
@@ -516,7 +517,10 @@ let shared: OptOutReader | null = null;
 
 export function sharedOptOutReader(): OptOutReader {
   shared ??= createOptOutReader(() =>
-    budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, { stage: 'inbound_screen' }),
+    budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, {
+      stage: 'inbound_screen',
+      env: optOutReadEnv(),
+    }),
   );
   return shared;
 }
