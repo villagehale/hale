@@ -27,6 +27,7 @@ import { isCanaryTurn } from '~/lib/channel/canary/config';
 import { canaryProbeHoldsSend } from '~/lib/channel/canary/probe';
 import type { CapabilityNotes, CapabilityNotesOutcome } from '~/lib/channel/capabilities/ledger';
 import { coachBubblesEnabled } from '~/lib/channel/coach/bubbles';
+import type { FindTurnReading } from '~/lib/channel/coach/find-private';
 import { isGmailDraftNoticeUnsent } from '~/lib/channel/coach/gmail-draft-notice';
 import { REPLY_BUBBLE_BREAK, splitReplyBubbles } from '~/lib/channel/coach/reply';
 import {
@@ -2076,7 +2077,24 @@ async function routeChannelMessageInner(
   // Search, the off-domain screen, and the coach are the waits a person would show: the
   // bubble goes up now rather than after the show delay.
   await startTyping();
+  // The find read is a model call. Handlers have already run, so only a turn that
+  // reached the screen starts it, and it runs beside whatever the screen still has
+  // left. The coach awaits this promise.
+  const findAbort = new AbortController();
+  const parentSignal = currentTurnSignal();
+  if (parentSignal) {
+    parentSignal.addEventListener('abort', () => findAbort.abort(), { once: true });
+  }
+  let handedFind = false;
   try {
+    const findTurnReading = deps.coach.prereadFindTurn?.({
+      text: context.body,
+      conversationId,
+      signal: findAbort.signal,
+    });
+    // A turn that leaves before the coach does not await this. A rejection must
+    // not surface as unhandled.
+    findTurnReading?.catch(() => {});
     // A yes to the finder ask, after the flood check so the limiter is counted once.
     // A grounded pick claims the turn. No pick, or a pick that cannot be sent, is a
     // named abstain and the coach may still answer — Hale does not invent a venue.
@@ -2254,9 +2272,12 @@ async function routeChannelMessageInner(
       askLanguage:
         acceptReplyLanguage(verdict.languageRequest) ?? acceptReplyLanguage(verdict.language),
       markCoach: () => mark('coachMs'),
+      ...(findTurnReading ? { findTurnReading } : {}),
     });
+    handedFind = true;
     return coachResult;
   } finally {
+    if (!handedFind) findAbort.abort();
     await stopTyping();
   }
 }
@@ -2904,6 +2925,8 @@ async function runAgentTurn(
     askLanguage: string | null;
     /** Stamp coachMs on this turn's latency log before `done` writes it. */
     markCoach: () => void;
+    /** The find-turn read, started beside the screen. The coach awaits it. */
+    findTurnReading?: Promise<FindTurnReading>;
   },
 ): Promise<RouterResult> {
   const finish = (result: RouterResult) => {
@@ -3656,6 +3679,7 @@ async function composeReconciledReply(
     replyBubbles?: boolean;
     groupKatVoice?: boolean;
     reactions?: boolean;
+    findTurnReading?: Promise<FindTurnReading>;
   },
   view: Promise<ReconcileView>,
 ): Promise<
@@ -3687,6 +3711,7 @@ async function composeReconciledReply(
         ...(args.replyBubbles ? { replyBubbles: true } : {}),
         ...(args.groupKatVoice ? { groupKatVoice: true } : {}),
         ...(args.reactions ? { reactions: true } : {}),
+        ...(args.findTurnReading ? { findTurnReading: args.findTurnReading } : {}),
       },
       rejected,
     );

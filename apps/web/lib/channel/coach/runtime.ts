@@ -33,7 +33,11 @@ import {
   noteCapabilityCorrectionTool,
   noteCapabilityDeclinedTool,
 } from '~/lib/channel/capabilities/tools';
-import { coachRunCostUsd, servedParentReplyModel } from '~/lib/channel/coach/coach-reply-route';
+import {
+  coachReplyRouteEnv,
+  coachRunCostUsd,
+  servedParentReplyModel,
+} from '~/lib/channel/coach/coach-reply-route';
 import { TURN_TIMEOUT } from '~/lib/channel/config';
 import {
   groupPlanDraftPort,
@@ -219,6 +223,7 @@ import { registrationDateHandedToTurn } from './registration-date-handed';
 import {
   type ReplyChild,
   joinReplyBubbles,
+  katReplyBreaks,
   redactTeenNames,
   settleKatReplyBubbles,
   toSmsBubbles,
@@ -501,7 +506,7 @@ export interface ChannelCoachPorts {
   loadCalendarYesGrounding?(familyId: string): Promise<CalendarYesRead>;
   runAgent(args: RunAgentArgs): Promise<RunAgentResult>;
   /**
-   * The fast reply's client: Gemini Flash, failing over to Gateway Haiku. Absent uses
+   * The fast reply's client: Gemini Flash, failing over to Bedrock Opus 4.6. Absent uses
    * {@link createFastReplyClient}. A test injects one so the cutover never builds a
    * client that needs a key.
    */
@@ -683,76 +688,44 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         calendarYesFactForTurn(ports, turn),
         null as CalendarYesFact | null,
       );
-      let loadedSkill: Awaited<ReturnType<ChannelCoachPorts['loadSkill']>>;
-      try {
-        loadedSkill = await ports.loadSkill(turn.parentUserId, turn.familyId);
-      } catch (err) {
-        if (contextReadAborted(err)) throw err;
-        unread.push('loadSkill');
-        console.error({ loader: 'loadSkill', ...contextFault(err) }, 'coach: context read failed');
-        loadedSkill = await loadCronSkill('coach-channel-sms');
-      }
       const loadTimeZone = ports.loadTimeZone;
       const loadForecast = ports.loadForecast;
       const loadRegistrationDistrict = ports.loadRegistrationDistrict;
-      const [
-        transcript,
-        children,
-        registrationWindows,
-        timeZone,
-        forecast,
-        healthPlace,
-        registrationDistrict,
-      ] = await Promise.all([
-        readOr('loadTranscript', () => ports.loadTranscript(turn.conversationId), []),
-        readOr('loadChildren', () => ports.loadChildren(turn.familyId), []),
-        readOr(
-          'loadRegistrationWindows',
-          () => ports.loadRegistrationWindows(turn.familyId, turn.parentUserId, now),
-          [],
-        ),
-        loadTimeZone ? readOr('loadTimeZone', () => loadTimeZone(turn.familyId), null) : null,
-        withinBudget(
-          'forecast',
-          loadForecast ? readOr('loadForecast', () => loadForecast(turn.familyId), []) : [],
-          [] as ForecastDay[],
-        ),
-        // A group reply goes to everyone in it, so the province a health line names is not
-        // said there: a group turn is told the lines for a family Hale cannot place.
-        turn.audience === 'group'
-          ? null
-          : readOr('loadHealthPlace', () => ports.loadHealthPlace(turn.familyId), null),
-        turn.audience === 'group' || !loadRegistrationDistrict
-          ? null
-          : readOr('loadRegistrationDistrict', () => loadRegistrationDistrict(turn.familyId), null),
-      ]);
-      const localDay = localDayContext(timeZone ? familyLocalNow(now, timeZone) : null, forecast);
-      const emailReader = turn.audience !== 'group' ? ports.emailReader : undefined;
+      const loadProviderWatch = ports.loadProviderWatch;
       // VIL-524 / VIL-567. Only a nearby-find turn gets the find addenda. A model reads
       // the parent's words in any language; there is no word list, and a failed read is
-      // not a find. The read is a model call on the SMS hot path, so it runs beside the
-      // family context and the other reads rather than in front of them.
-      const loadProviderWatch = ports.loadProviderWatch;
-      const [providerWatch, emailLit, { findTurn }, familyContext] = await Promise.all([
-        withinBudget(
-          'provider_watch',
-          loadProviderWatch
-            ? readOr('loadProviderWatch', () => loadProviderWatch(turn.familyId, now), [])
-            : [],
-          [] as ProviderWatchContext[],
-        ),
-        withinBudget(
-          'email_connected',
-          emailReader
-            ? readOr(
-                'emailReader.connected',
-                () => emailReader.connected(turn.familyId, turn.parentUserId),
-                false,
-              )
-            : false,
-          false,
-        ),
-        ports.readFindTurn({ text: turn.body, transcript, signal: currentTurnSignal() }),
+      // not a find. The read needs the transcript and nothing else here, so it starts
+      // as soon as that transcript is in, beside the skill and the other reads. The
+      // router may already have started it beside the screen; that promise is the one
+      // this turn awaits.
+      const transcriptRead = readOr(
+        'loadTranscript',
+        () => ports.loadTranscript(turn.conversationId),
+        [],
+      );
+      const skillRead = (async () => {
+        try {
+          return await ports.loadSkill(turn.parentUserId, turn.familyId);
+        } catch (err) {
+          if (contextReadAborted(err)) throw err;
+          unread.push('loadSkill');
+          console.error(
+            { loader: 'loadSkill', ...contextFault(err) },
+            'coach: context read failed',
+          );
+          return loadCronSkill('coach-channel-sms');
+        }
+      })();
+      const findTurnRead =
+        turn.findTurnReading ??
+        transcriptRead.then((transcript) =>
+          ports.readFindTurn({
+            text: turn.body,
+            transcript,
+            signal: currentTurnSignal(),
+          }),
+        );
+      const familyContextRead = transcriptRead.then((transcript) =>
         readOr(
           'loadContext',
           () =>
@@ -778,7 +751,76 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
             ['family'],
           ),
         ),
+      );
+      const emailReader = turn.audience !== 'group' ? ports.emailReader : undefined;
+      const providerWatchRead = withinBudget(
+        'provider_watch',
+        loadProviderWatch
+          ? readOr('loadProviderWatch', () => loadProviderWatch(turn.familyId, now), [])
+          : [],
+        [] as ProviderWatchContext[],
+      );
+      const emailLitRead = withinBudget(
+        'email_connected',
+        emailReader
+          ? readOr(
+              'emailReader.connected',
+              () => emailReader.connected(turn.familyId, turn.parentUserId),
+              false,
+            )
+          : false,
+        false,
+      );
+      const mediaRead = mediaForTurn(turn, ports);
+      const timeZoneRead = loadTimeZone
+        ? readOr('loadTimeZone', () => loadTimeZone(turn.familyId), null)
+        : Promise.resolve(null);
+      const photoFactsRead = Promise.all([mediaRead, timeZoneRead]).then(([media, tz]) =>
+        withLlmContext({ stage: 'coach', ...llmFamilyContext(turn.familyId) }, () =>
+          photoFactsForTurn(turn, ports, media.blocks, now, tz),
+        ),
+      );
+      const [
+        loadedSkill,
+        transcript,
+        children,
+        registrationWindows,
+        timeZone,
+        forecast,
+        healthPlace,
+        registrationDistrict,
+      ] = await Promise.all([
+        skillRead,
+        transcriptRead,
+        readOr('loadChildren', () => ports.loadChildren(turn.familyId), []),
+        readOr(
+          'loadRegistrationWindows',
+          () => ports.loadRegistrationWindows(turn.familyId, turn.parentUserId, now),
+          [],
+        ),
+        timeZoneRead,
+        withinBudget(
+          'forecast',
+          loadForecast ? readOr('loadForecast', () => loadForecast(turn.familyId), []) : [],
+          [] as ForecastDay[],
+        ),
+        // A group reply goes to everyone in it, so the province a health line names is not
+        // said there: a group turn is told the lines for a family Hale cannot place.
+        turn.audience === 'group'
+          ? null
+          : readOr('loadHealthPlace', () => ports.loadHealthPlace(turn.familyId), null),
+        turn.audience === 'group' || !loadRegistrationDistrict
+          ? null
+          : readOr('loadRegistrationDistrict', () => loadRegistrationDistrict(turn.familyId), null),
       ]);
+      const localDay = localDayContext(timeZone ? familyLocalNow(now, timeZone) : null, forecast);
+      const [providerWatch, emailLit, findReading, familyContext] = await Promise.all([
+        providerWatchRead,
+        emailLitRead,
+        findTurnRead,
+        familyContextRead,
+      ]);
+      const { findTurn } = findReading;
       // The 1:1 skill stays byte-identical. The group section is a second file,
       // loaded only when this turn is the family group.
       const cardsLit = turn.audience !== 'group' && (ports.experienceCardsEnabled?.() ?? false);
@@ -988,7 +1030,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
           ? { unread: [...unread, ...(familyContext.unread ?? [])] }
           : {}),
       };
-      const media = await mediaForTurn(turn, ports);
+      const media = await mediaRead;
       if (media.unwatched.length > 0) {
         Object.assign(context, { arrivedMedia: media.unwatched });
       }
@@ -1002,10 +1044,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
       }
       // VIL-413. Facts read off this turn's photo or PDF, only while the flag is lit and
       // the read found some. Absent otherwise, so every other turn keeps its bytes.
-      const photoFacts = await withLlmContext(
-        { stage: 'coach', ...llmFamilyContext(turn.familyId) },
-        () => photoFactsForTurn(turn, ports, media.blocks, now, timeZone),
-      );
+      const photoFacts = await photoFactsRead;
       // VIL-792. Decided for every lit turn that carried a photo or a PDF, read or not: a
       // page nothing was read off must not be a way to draft from what only the model saw.
       const photoKeep =
@@ -1690,15 +1729,13 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               };
               // A lit turn's reply breaks between bubbles and nowhere else. A Gmail draft
               // notice is a receipt to read, so it is one bubble. Kat reply, when it is
-              // lit, breaks a bubble past one phone line where the model already broke
-              // the sentence. A dark turn is the branch below.
+              // lit, keeps each line the model wrote, then breaks a line past one phone
+              // line where the model already paused. A dark turn is the branch below.
               const reply =
                 katReply && !noticeReady
                   ? joinReplyBubbles(
                       settleKatReplyBubbles(
-                        bubblesLit
-                          ? toSmsBubbles(spoken, { ...smsArgs, bubbles: true })
-                          : [toSmsReply(spoken, smsArgs)],
+                        toSmsBubbles(katReplyBreaks(spoken), { ...smsArgs, bubbles: true }),
                       ),
                     )
                   : bubblesLit
@@ -1764,6 +1801,12 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
             }
           },
         ),
+      );
+    },
+    prereadFindTurn({ text, conversationId, signal }) {
+      return ports.loadTranscript(conversationId).then(
+        (transcript) => ports.readFindTurn({ text, transcript, signal }),
+        () => ports.readFindTurn({ text, transcript: [], signal }),
       );
     },
   };
@@ -1851,7 +1894,10 @@ async function appendGroupKatVoice(skill: Skill): Promise<Skill> {
 let defaultClient: Anthropic | undefined;
 
 function anthropicClient(): AgentClient {
-  defaultClient ??= budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, { stage: 'coach' });
+  defaultClient ??= budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, {
+    stage: 'coach',
+    env: coachReplyRouteEnv(),
+  });
   return defaultClient;
 }
 
@@ -1891,39 +1937,44 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
     groupLeaveEnabled: linqGroupLeaveEnabled,
     groupLeaveCheck: (chatId) => groupLeaveEligibility({ chatId, explicitAsk: true }),
     emailReader: productionCoachEmailReader(database),
-    loadSkill: async (parentUserId, familyId) =>
-      augmentCoachSkillForStopWatching(
+    loadSkill: async (parentUserId, familyId) => {
+      const [sms, grant, watches, atOpen] = await Promise.all([
+        loadCronSkill('coach-channel-sms'),
+        familyHasAutonomyGrant(familyId, database),
+        loadParentLiveWatches(database, { familyId, parentUserId }),
+        signupAtOpenEnabled(familyId)
+          ? coachSignupAtOpen(registrationPreflightEnabled(familyId))
+          : null,
+      ]);
+      return augmentCoachSkillForStopWatching(
         augmentCoachSkillForSignupOffer(
           augmentCoachSkillForProviderWatch(
             augmentCoachSkillForAutonomySwitchOff(
-              await augmentCoachSkillForGoogleDrafts(
-                await loadCronSkill('coach-channel-sms'),
-                parentUserId,
-              ),
-              await familyHasAutonomyGrant(familyId, database),
+              await augmentCoachSkillForGoogleDrafts(sms, parentUserId),
+              grant,
             ),
             browserUseWatchEnabled(),
           ),
           signupOfferToolEnabled(familyId),
-          signupAtOpenEnabled(familyId)
-            ? await coachSignupAtOpen(registrationPreflightEnabled(familyId))
-            : null,
+          atOpen,
         ),
-        (await loadParentLiveWatches(database, { familyId, parentUserId })).length > 0,
-      ),
+        watches.length > 0,
+      );
+    },
     loadTranscript: (conversationId) => loadTranscript(conversationId, database),
     loadContext: async (input) => {
-      const context = await loadAgentContext(input, database);
-      const householdGroup = await loadHouseholdGroupFact(database, input.familyId);
       // The join link is one parent's own: a group turn carries nothing of it.
-      const coparentJoin =
+      const [context, householdGroup, coparentJoin] = await Promise.all([
+        loadAgentContext(input, database),
+        loadHouseholdGroupFact(database, input.familyId),
         input.inGroup || !input.readerUserId
           ? undefined
-          : await coparentJoinForCoach(database, {
+          : coparentJoinForCoach(database, {
               familyId: input.familyId,
               parentUserId: input.readerUserId,
               now: new Date(),
-            });
+            }),
+      ]);
       return {
         ...context,
         ...(householdGroup ? { householdGroup } : {}),

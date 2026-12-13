@@ -1769,6 +1769,86 @@ describe('channelCoachRuntime · one best find on a 1:1 (VIL-913)', () => {
     expect(dark.reply).toBe(long);
     expect(dark.reply.length).toBeGreaterThan(160);
   });
+
+  it('keeps each line the model wrote when kat reply is on, and folds them when it is off', async () => {
+    const lines = ['Swim is Saturday at 10.', 'Wellesley pool, drop in.', 'Want me to add it?'];
+    const written = lines.join('\n');
+    try {
+      vi.stubEnv('KAT_REPLY_ENABLED', 'true');
+      const lit = await channelCoachRuntime(ports({ runAgent: answering(written) })).respond(
+        { ...turn('what about swim'), replyBubbles: true },
+        [],
+      );
+      expect(splitReplyBubbles(lit.reply)).toEqual(lines);
+      const sms = await channelCoachRuntime(ports({ runAgent: answering(written) })).respond(
+        turn('what about swim'),
+        [],
+      );
+      expect(sms.reply).toBe(lines.join('\n'));
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    const dark = await channelCoachRuntime(ports({ runAgent: answering(written) })).respond(
+      { ...turn('what about swim'), replyBubbles: true },
+      [],
+    );
+    expect(dark.reply).toBe(lines.join(' '));
+  });
+
+  it('starts the find read without waiting for the skill', async () => {
+    let releaseSkill: () => void = () => {};
+    const skillGate = new Promise<void>((resolve) => {
+      releaseSkill = resolve;
+    });
+    let findStarted = false;
+    const p = ports({
+      loadSkill: () => skillGate.then(() => SKILL),
+      readFindTurn: async () => {
+        findStarted = true;
+        releaseSkill();
+        return { findTurn: false, reason: 'not_find' };
+      },
+      runAgent: answering('Saturday at 10.'),
+    });
+    const pending = channelCoachRuntime(p).respond(turn('swim Saturday'), []);
+    try {
+      const result = await Promise.race([
+        pending,
+        new Promise<never>((_, reject) => {
+          setTimeout(() => reject(new Error('find waited on the skill')), 500);
+        }),
+      ]);
+      expect(findStarted).toBe(true);
+      expect(result.reply).toContain('Saturday');
+    } finally {
+      releaseSkill();
+    }
+  });
+
+  it('uses the find reading the router already started', async () => {
+    let reads = 0;
+    let instructions = '';
+    const p = ports({
+      readFindTurn: async () => {
+        reads += 1;
+        return { findTurn: false, reason: 'not_find' };
+      },
+      runAgent: async (args) => {
+        instructions = [args.skill.instructions, ...(args.systemExtras ?? [])].join('\n');
+        return answering('Saturday at 10.')(args);
+      },
+    });
+    const { reply } = await channelCoachRuntime(p).respond(
+      {
+        ...turn("what's on this weekend"),
+        findTurnReading: Promise.resolve({ findTurn: true }),
+      },
+      [],
+    );
+    expect(reads).toBe(0);
+    expect(reply).toContain('Saturday');
+    expect(instructions).toContain('Keep the finding to yourself');
+  });
 });
 
 describe('channelCoachRuntime · inbound photo facts (VIL-413)', () => {

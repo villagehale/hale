@@ -1,5 +1,6 @@
+import { BEDROCK_FAILOVER_MODEL, resolveTaskFallback, resolveTaskRoute } from '@hale/agent';
 import { describe, expect, it } from 'vitest';
-import { servedParentReplyModel } from './coach-reply-route';
+import { coachReplyRouteEnv, servedParentReplyModel } from './coach-reply-route';
 
 describe('coach parent reply route', () => {
   it('serves gemini-4-hydrogen on Preview whether or not KAT_REPLY_ENABLED is set', () => {
@@ -22,5 +23,34 @@ describe('coach parent reply route', () => {
       }),
     ).toBe('claude-sonnet-4-6');
     expect(servedParentReplyModel({ VERCEL_ENV: 'production' })).toBe('gemini-4-hydrogen');
+  });
+
+  it('fails a hydrogen miss over to Bedrock Opus and leaves the route on hydrogen', () => {
+    const env = coachReplyRouteEnv({ GEMINI_API_KEY: 'AQ.test' });
+    expect(resolveTaskRoute('parent_reply', env)).toMatchObject({
+      provider: 'gemini',
+      model: 'gemini-4-hydrogen',
+    });
+    expect(resolveTaskFallback('parent_reply', env)).toMatchObject({
+      provider: 'bedrock',
+      model: BEDROCK_FAILOVER_MODEL,
+    });
+    expect(servedParentReplyModel(env)).toBe('gemini-4-hydrogen');
+  });
+
+  it('leaves a configured fallback alone', () => {
+    const specific = {
+      GEMINI_API_KEY: 'AQ.test',
+      MODEL_FALLBACK_PARENT_REPLY: 'bedrock:claude-sonnet-4-6',
+    };
+    expect(coachReplyRouteEnv(specific)).toBe(specific);
+    const fromRoutes = {
+      GEMINI_API_KEY: 'AQ.test',
+      MODEL_ROUTES: JSON.stringify({
+        parent_reply: { fallback: 'bedrock:claude-sonnet-4-6' },
+      }),
+    };
+    expect(coachReplyRouteEnv(fromRoutes)).toBe(fromRoutes);
+    expect(resolveTaskFallback('parent_reply', fromRoutes)?.model).toBe('claude-sonnet-4-6');
   });
 });

@@ -145,6 +145,8 @@ export function createFindTurnReader(client: () => AgentClient): FindTurnReader 
         });
         return toFindTurnReading(value);
       } catch (err) {
+        // The router cancels this read when the turn leaves before the coach.
+        if (signal?.aborted) return { findTurn: false, reason: 'model_failed' };
         return readFailed('model_failed', message(err));
       }
     },

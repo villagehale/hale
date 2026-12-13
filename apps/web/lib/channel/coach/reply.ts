@@ -413,6 +413,15 @@ function dropDuplicateOffer(body: string, offer: string): string {
   return haystack.slice(0, haystack.length - needle.length).trim();
 }
 
+/**
+ * Kat reply. A single newline is a bubble the model already wrote. `plainText`
+ * folds every newline into a space, so those lines were leaving as one bubble.
+ * A blank line is already a boundary. A run of newlines stays one boundary.
+ */
+export function katReplyBreaks(raw: string): string {
+  return raw.replace(/\r\n/g, '\n').replace(/\n+/g, '\n\n');
+}
+
 /** About one phone line. A bubble past this is broken at the model's own pause. */
 const KAT_REPLY_SOFT = 80;
 
