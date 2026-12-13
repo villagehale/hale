@@ -44,16 +44,14 @@ export const BEDROCK_FAILOVER_MODEL: 'us.anthropic.claude-opus-4-6-v1';
 
 export function resolveBedrockFailoverModel(env?: Record<string, string | undefined>): string;
 
+export function assertBedrockRoutable(model: string): void;
+
 export function isClaudeModel(model: unknown): boolean;
 
 export const BEDROCK_MODELS: {
   readonly 'claude-haiku-4-5': BedrockModelRow;
   readonly 'claude-opus-4-6': BedrockModelRow;
   readonly 'claude-sonnet-4-6': BedrockModelRow;
-  readonly 'claude-opus-4-5': BedrockModelRow;
-  readonly 'claude-haiku-5-5': BedrockModelRow;
-  readonly 'claude-sonnet-5-5': BedrockModelRow;
-  readonly 'claude-opus-5-5': BedrockModelRow;
 };
 
 /** Drop effort and unsupported thinking. Keep output_config.format. */

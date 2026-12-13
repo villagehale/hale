@@ -1,6 +1,7 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import {
   type AgentClient,
+  assertBedrockRoutable,
   createClaudeClient,
   createRoutedClient,
   resolveTaskRoute,
@@ -239,9 +240,7 @@ export function firstPassEscalationRoute(env: Record<string, string | undefined>
     throw new Error('FIRST_PASS_ESCALATION_ROUTE must be bedrock or gemini');
   }
   if (!model) throw new Error('FIRST_PASS_ESCALATION_ROUTE is missing a model id');
-  if (provider === 'bedrock' && /claude-(haiku|sonnet|opus)-5/.test(model)) {
-    throw new Error('FIRST_PASS_ESCALATION_ROUTE cannot use a Claude 5.5 Bedrock model');
-  }
+  if (provider === 'bedrock') assertBedrockRoutable(model);
   if (provider === 'gemini' && !model.startsWith('gemini-')) {
     throw new Error('FIRST_PASS_ESCALATION_ROUTE gemini model must be a Gemini id');
   }

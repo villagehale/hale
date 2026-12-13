@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   BEDROCK_MODELS,
   LlmProviderError,
+  assertBedrockRoutable,
   attachModelRouting,
   bedrockCredentials,
   bedrockModelId,
@@ -11,6 +12,7 @@ import {
   estimateInputTokens,
   graderSymbol,
   inferenceGeo,
+  resolveBedrockFailoverModel,
   resolveLlmProvider,
   shapeBedrockRequest,
 } from './claude-provider.mjs';
@@ -72,30 +74,43 @@ describe('resolveLlmProvider', () => {
 });
 
 describe('bedrock model ids', () => {
-  it('maps the three Hale tiers onto inference profiles', () => {
+  it('maps Haiku 4.5, Sonnet 4.6, and Opus 4.6 onto inference profiles', () => {
     expect(HAIKU_MODEL).toBe(HAIKU);
     expect(SONNET_MODEL).toBe('claude-sonnet-5-5');
     expect(OPUS_MODEL).toBe('claude-opus-5-5');
-    expect(bedrockModelId(HAIKU_MODEL, 'us')).toBe(BEDROCK_MODELS[HAIKU].profiles.us);
-    expect(bedrockModelId(SONNET_MODEL, 'ca')).toBe('ca.anthropic.claude-sonnet-5-5');
-    expect(bedrockModelId(OPUS_MODEL, 'global')).toBe('global.anthropic.claude-opus-5-5');
-    expect(bedrockModelId('us.anthropic.claude-haiku-5-5', 'ca')).toBe(
-      'us.anthropic.claude-haiku-5-5',
+    expect(bedrockModelId('claude-haiku-4-5', 'us')).toBe(
+      BEDROCK_MODELS['claude-haiku-4-5'].profiles.us,
     );
+    expect(bedrockModelId('claude-sonnet-4-6', 'global')).toBe('global.anthropic.claude-sonnet-4-6');
+    expect(bedrockModelId('claude-opus-4-6', 'eu')).toBe('eu.anthropic.claude-opus-4-6-v1');
+    expect(bedrockModelId('us.anthropic.claude-opus-4-6-v1', 'ca')).toBe(
+      'us.anthropic.claude-opus-4-6-v1',
+    );
+  });
+
+  it('rejects Claude 5.5, Opus 4.5, and any other id', () => {
+    expect(() => bedrockModelId(HAIKU_MODEL, 'us')).toThrow(/Claude 5.5/);
+    expect(() => bedrockModelId('us.anthropic.claude-haiku-5-5', 'us')).toThrow(/Claude 5.5/);
+    expect(() => bedrockModelId('claude-opus-4-5', 'us')).toThrow(/cannot serve claude-opus-4-5/);
+    expect(() => assertBedrockRoutable('global.anthropic.claude-sonnet-5-5')).toThrow(
+      /Claude 5.5/,
+    );
+    expect(() => bedrockModelId('deepseek/deepseek-v4.1-flash', 'us')).toThrow(/cannot serve/);
+    expect(() =>
+      resolveBedrockFailoverModel({ BEDROCK_FAILOVER_MODEL: 'us.anthropic.claude-haiku-5-5' }),
+    ).toThrow(/Claude 5.5/);
   });
 
   it('defaults the geo to us and refuses a profile the model card does not list', () => {
     expect(inferenceGeo({})).toBe('us');
     expect(inferenceGeo({ BEDROCK_INFERENCE_GEO: 'CA' })).toBe('ca');
-    expect(() => bedrockModelId(OPUS_MODEL, 'ca')).toThrow(/no ca inference profile/);
+    expect(() => bedrockModelId('claude-haiku-4-5', 'ca')).toThrow(/no ca inference profile/);
     expect(bedrockModelId('claude-sonnet-4-6', 'us')).toBe('us.anthropic.claude-sonnet-4-6');
+    expect(bedrockModelId('claude-sonnet-4-6', 'eu')).toBe('eu.anthropic.claude-sonnet-4-6');
     expect(bedrockModelId('claude-sonnet-4-6', 'global')).toBe(
       'global.anthropic.claude-sonnet-4-6',
     );
     expect(() => bedrockModelId('claude-sonnet-4-6', 'ca')).toThrow(/no ca inference profile/);
-    expect(() => bedrockModelId('deepseek/deepseek-v4.1-flash', 'us')).toThrow(
-      /no Bedrock model id/,
-    );
     expect(() => inferenceGeo({ BEDROCK_INFERENCE_GEO: 'moon' })).toThrow(LlmProviderError);
   });
 });
@@ -114,8 +129,8 @@ describe('graderSymbol', () => {
   });
 });
 
-describe('bedrock sends the 5.5 profile', () => {
-  it('requests the 5.5 id for runtime and for eval', async () => {
+describe('bedrock refuses Claude 5.5', () => {
+  it('rejects the 5.5 id for runtime and for eval before any request', async () => {
     for (const scope of ['runtime', 'eval'] as const) {
       const urls: string[] = [];
       const client = createClaudeClient({
@@ -128,12 +143,14 @@ describe('bedrock sends the 5.5 profile', () => {
           return new Response('{}', { status: 400 });
         },
       });
-      await client.messages
-        .create({ model: HAIKU, max_tokens: 8, messages: [{ role: 'user', content: 'hi' }] })
-        .catch(() => undefined);
-      const url = decodeURIComponent(urls[0] ?? '');
-      expect(url).toContain('claude-haiku-5-5');
-      expect(url).not.toContain('claude-haiku-4-5');
+      await expect(
+        client.messages.create({
+          model: HAIKU,
+          max_tokens: 8,
+          messages: [{ role: 'user', content: 'hi' }],
+        }),
+      ).rejects.toThrow(/Claude 5.5/);
+      expect(urls).toEqual([]);
     }
   });
 
@@ -228,10 +245,18 @@ describe('attachModelRouting', () => {
     };
     const routed = attachModelRouting(fake, { geo: 'us' });
     expect(routed.timeout).toBe(50);
-    expect(await routed.messages.create({ model: HAIKU, max_tokens: 8, messages: [] })).toEqual({
+    expect(
+      await routed.messages.create({ model: 'claude-haiku-4-5', max_tokens: 8, messages: [] }),
+    ).toEqual({
       via: 'bedrock',
     });
-    expect(seen[0]).toMatchObject({ model: 'us.anthropic.claude-haiku-5-5' });
+    expect(seen[0]).toMatchObject({
+      model: 'us.anthropic.claude-haiku-4-5-20251001-v1:0',
+    });
+    await expect(
+      routed.messages.create({ model: HAIKU, max_tokens: 8, messages: [] }),
+    ).rejects.toThrow(/Claude 5.5/);
+    expect(seen).toHaveLength(1);
     await expect(
       routed.messages.create({
         model: HAIKU,
@@ -242,15 +267,16 @@ describe('attachModelRouting', () => {
     ).rejects.toMatchObject({ status: 400 });
     expect(seen).toHaveLength(1);
     const counted = await routed.messages.countTokens?.({
-      model: HAIKU,
+      model: 'claude-haiku-4-5',
       messages: [{ role: 'user', content: 'hi' }],
     });
     expect(counted).toEqual({
       input_tokens: estimateInputTokens({
-        model: HAIKU,
+        model: 'claude-haiku-4-5',
         messages: [{ role: 'user', content: 'hi' }],
       }),
     });
+    await expect(routed.messages.countTokens?.({ model: HAIKU })).rejects.toThrow(/Claude 5.5/);
   });
 
   it('counts tokens on the same client when that client has the method', async () => {
@@ -265,8 +291,10 @@ describe('attachModelRouting', () => {
       },
     };
     const routed = attachModelRouting(fake, { geo: 'us' });
-    expect(await routed.messages.countTokens?.({ model: HAIKU })).toEqual({ input_tokens: 3 });
-    expect(seen).toEqual([{ model: HAIKU }]);
+    expect(await routed.messages.countTokens?.({ model: 'claude-haiku-4-5' })).toEqual({
+      input_tokens: 3,
+    });
+    expect(seen).toEqual([{ model: 'claude-haiku-4-5' }]);
   });
 
   it('estimates when the same client has no count_tokens route', async () => {
@@ -279,7 +307,7 @@ describe('attachModelRouting', () => {
       },
     };
     const routed = attachModelRouting(fake, { geo: 'us' });
-    const request = { model: HAIKU, messages: [{ role: 'user', content: 'hi' }] };
+    const request = { model: 'claude-haiku-4-5', messages: [{ role: 'user', content: 'hi' }] };
     expect(await routed.messages.countTokens?.(request)).toEqual({
       input_tokens: estimateInputTokens(request),
     });
@@ -367,7 +395,7 @@ describe('createClaudeClient', () => {
     ).rejects.toMatchObject({ status: 400 });
     expect(seen).toEqual([]);
     const countRequest = {
-      model: HAIKU,
+      model: 'claude-haiku-4-5',
       messages: [{ role: 'user' as const, content: 'hi' }],
     };
     const counted = await client.messages.countTokens(countRequest);

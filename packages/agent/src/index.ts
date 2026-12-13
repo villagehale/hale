@@ -18,6 +18,7 @@ export {
   LlmProviderError,
   attachModelRouting,
   BEDROCK_FAILOVER_MODEL,
+  assertBedrockRoutable,
   bedrockModelId,
   shapeBedrockRequest,
   resolveBedrockFailoverModel,

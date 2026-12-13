@@ -6,10 +6,9 @@
 // model rewrite. Prod credentials are BEDROCK_AWS_* because
 // Vercel reserves AWS_*; AWS_* remains the local-dev fallback.
 //
-// Bedrock ids are inference profiles. bedrock-runtime does not take the bare
-// model id for Claude 5.5 outside a single region that is not ours (Opus
-// in-region is eu-west-2 only; Haiku and Sonnet have no in-region id). Checked
-// against the Bedrock model cards on 2026-12-04.
+// Bedrock ids are inference profiles. This account routes Haiku 4.5, Sonnet
+// 4.6, and Opus 4.6. Claude 5.5 returns AccessDenied on account 156189283302,
+// so a 5.5 id is rejected before a request. There is no second attempt.
 //
 // Calls Bedrock cannot serve stay on Anthropic, and say so. They are not
 // silently dropped and not sent to a host that will 400:
@@ -46,10 +45,10 @@ export class LlmProviderError extends Error {
 
 /**
  * Newest Claude this account can invoke: Opus 4.6, us geo profile.
- * Account 156189283302 (us-east-1) returns AccessDenied for every Claude 5.x
- * id, including Haiku 5.5, on the us and global profiles. The invocable ids
- * are Opus 4.6, Opus 4.5, Sonnet 4.6, and Haiku 4.5. There is no second attempt
- * on a 5.x id. BEDROCK_FAILOVER_MODEL overrides this profile.
+ * Account 156189283302 (us-east-1) returns AccessDenied for every Claude 5.5
+ * id. The routable ids are Haiku 4.5, Sonnet 4.6, and Opus 4.6. There is no
+ * second attempt on a 5.5 id. BEDROCK_FAILOVER_MODEL overrides this profile
+ * and must itself be one of those three.
  *
  * Opus 4.6 model card (bedrock-runtime): geo id us.anthropic.claude-opus-4-6-v1.
  * Adaptive thinking and output_config.effort are supported. between_tools is a 400.
@@ -58,9 +57,10 @@ export const BEDROCK_FAILOVER_MODEL = 'us.anthropic.claude-opus-4-6-v1';
 
 export function resolveBedrockFailoverModel(env = process.env) {
   const value = env?.BEDROCK_FAILOVER_MODEL;
-  if (typeof value !== 'string') return BEDROCK_FAILOVER_MODEL;
-  const trimmed = value.trim();
-  return trimmed === '' ? BEDROCK_FAILOVER_MODEL : trimmed;
+  const trimmed = typeof value === 'string' ? value.trim() : '';
+  const model = trimmed === '' ? BEDROCK_FAILOVER_MODEL : trimmed;
+  assertBedrockRoutable(model);
+  return model;
 }
 
 export const BEDROCK_MODELS = {
@@ -85,54 +85,8 @@ export const BEDROCK_MODELS = {
       global: 'global.anthropic.claude-opus-4-6-v1',
     },
   },
-  'claude-sonnet-4-6': {
-    modelId: 'anthropic.claude-sonnet-4-6',
-    profiles: {
-      us: 'us.anthropic.claude-sonnet-4-6',
-      global: 'global.anthropic.claude-sonnet-4-6',
-    },
-  },
-  'claude-opus-4-5': {
-    modelId: 'anthropic.claude-opus-4-5-20251101-v1:0',
-    profiles: {
-      us: 'us.anthropic.claude-opus-4-5-20251101-v1:0',
-      global: 'global.anthropic.claude-opus-4-5-20251101-v1:0',
-    },
-  },
-  'claude-haiku-5-5': {
-    modelId: 'anthropic.claude-haiku-5-5',
-    profiles: {
-      us: 'us.anthropic.claude-haiku-5-5',
-      ca: 'ca.anthropic.claude-haiku-5-5',
-      eu: 'eu.anthropic.claude-haiku-5-5',
-      au: 'au.anthropic.claude-haiku-5-5',
-      jp: 'jp.anthropic.claude-haiku-5-5',
-      global: 'global.anthropic.claude-haiku-5-5',
-    },
-  },
-  'claude-sonnet-5-5': {
-    modelId: 'anthropic.claude-sonnet-5-5',
-    profiles: {
-      us: 'us.anthropic.claude-sonnet-5-5',
-      ca: 'ca.anthropic.claude-sonnet-5-5',
-      eu: 'eu.anthropic.claude-sonnet-5-5',
-      au: 'au.anthropic.claude-sonnet-5-5',
-      global: 'global.anthropic.claude-sonnet-5-5',
-    },
-  },
-  'claude-opus-5-5': {
-    modelId: 'anthropic.claude-opus-5-5',
-    profiles: {
-      us: 'us.anthropic.claude-opus-5-5',
-      eu: 'eu.anthropic.claude-opus-5-5',
-      au: 'au.anthropic.claude-opus-5-5',
-      jp: 'jp.anthropic.claude-opus-5-5',
-      global: 'global.anthropic.claude-opus-5-5',
-    },
-  },
-  // Sonnet 4.6 is the Claude id this account can call. There is no ca. profile
-  // (checked against the Bedrock model card, 2026-12). 5.5 stays mapped for the
-  // lanes that still name it; Bedrock returns AccessDenied for those.
+  // Sonnet 4.6 model card (2026-12): us, eu, au, jp, global. No ca profile.
+  // The crisis said-line writer calls the us profile.
   'claude-sonnet-4-6': {
     modelId: 'anthropic.claude-sonnet-4-6',
     profiles: {
@@ -145,8 +99,8 @@ export const BEDROCK_MODELS = {
   },
 };
 
-// The 5.5 profiles stay so an explicit route still resolves. This account is not
-// granted them, and failover does not try them.
+// Claude 5.5 and Opus 4.5 are not in this map. assertBedrockRoutable rejects
+// them, including a geo profile id, before a request is built.
 
 const GEOS = new Set(['us', 'ca', 'eu', 'au', 'jp', 'global']);
 
@@ -189,10 +143,35 @@ export function inferenceGeo(env = process.env) {
   return raw;
 }
 
+const CLAUDE_55 = /claude-(?:haiku|sonnet|opus)-5(?:-5|\.5)?/;
+
+function routableProfile(model) {
+  for (const row of Object.values(BEDROCK_MODELS)) {
+    if (Object.values(row.profiles).includes(model)) return true;
+  }
+  return false;
+}
+
+/**
+ * Haiku 4.5, Sonnet 4.6, and Opus 4.6, as a short name or a listed geo profile.
+ * Claude 5.5 is named in the error. Any other id, including Opus 4.5, is refused.
+ */
+export function assertBedrockRoutable(model) {
+  if (routableProfile(model) || Object.hasOwn(BEDROCK_MODELS, model)) return;
+  const named = CLAUDE_55.test(String(model ?? ''))
+    ? `Bedrock cannot serve Claude 5.5 (${model})`
+    : `Bedrock cannot serve ${model}`;
+  throw new LlmProviderError(
+    `${named}. This account routes Haiku 4.5, Sonnet 4.6, and Opus 4.6.`,
+    'unsupported_model',
+  );
+}
+
 export function bedrockModelId(model, geo = 'us') {
   if (typeof model !== 'string' || model === '') {
     throw new LlmProviderError('llm_provider: missing model id', 'unknown_model');
   }
+  assertBedrockRoutable(model);
   if (PROFILE_ID.test(model)) return model;
   const row = BEDROCK_MODELS[model];
   if (!row) {
@@ -502,7 +481,15 @@ export function attachModelRouting(client, ctx) {
       }
       const value = Reflect.get(target, prop, receiver);
       if (prop === 'countTokens') {
-        return (params, ...rest) => countTokensOrEstimate(value, target, params, rest);
+        return (params, ...rest) => {
+          try {
+            const requested = typeof params?.model === 'string' ? params.model : '';
+            if (requested) assertBedrockRoutable(requested);
+          } catch (err) {
+            return Promise.reject(err);
+          }
+          return countTokensOrEstimate(value, target, params, rest);
+        };
       }
       return (params, ...rest) => {
         const feature = serverToolFeature(params);
@@ -511,8 +498,14 @@ export function attachModelRouting(client, ctx) {
           if (prop === 'stream') throw err;
           return Promise.reject(err);
         }
-        const requested = typeof params?.model === 'string' ? params.model : '';
-        const model = bedrockModelId(requested, ctx.geo);
+        let model;
+        try {
+          const requested = typeof params?.model === 'string' ? params.model : '';
+          model = bedrockModelId(requested, ctx.geo);
+        } catch (err) {
+          if (prop === 'stream') throw err;
+          return Promise.reject(err);
+        }
         const shaped = shapeBedrockRequest(model, params);
         return value.call(target, { ...shaped, model }, ...rest);
       };

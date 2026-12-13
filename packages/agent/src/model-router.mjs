@@ -53,6 +53,7 @@ import { fileURLToPath } from 'node:url';
 import Anthropic from '@anthropic-ai/sdk';
 import {
   LlmProviderError,
+  assertBedrockRoutable,
   createClaudeClient,
   isClaudeModel,
   resolveBedrockFailoverModel,
@@ -328,6 +329,7 @@ export function parseProviderModel(spec, label) {
       'anthropic_retired',
     );
   }
+  if (provider === 'bedrock' && model) assertBedrockRoutable(model);
   if (model === '') throw new LlmProviderError(`${label} is missing a model id`, 'bad_config');
   return { provider, model };
 }

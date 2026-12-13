@@ -117,7 +117,7 @@ describe('task routes default to Gemini', () => {
   it('lets a per-class env beat the JSON table, and keeps the model id case', () => {
     const env = {
       MODEL_ROUTES: JSON.stringify({
-        parent_reply: { route: 'bedrock:claude-sonnet-5-5', fallback: 'gemini:gemini-3.8-flash' },
+        parent_reply: { route: 'bedrock:claude-sonnet-4-6', fallback: 'gemini:gemini-3.8-flash' },
       }),
       MODEL_ROUTE_PARENT_REPLY: 'gemini:Gemini-Custom',
     };
@@ -258,13 +258,40 @@ describe('task routes default to Gemini', () => {
     expect(
       resolveTaskRoute('parent_reply', {
         ...env,
-        MODEL_ROUTE_PARENT_REPLY: 'bedrock:claude-sonnet-5-5',
+        MODEL_ROUTE_PARENT_REPLY: 'bedrock:claude-sonnet-4-6',
       }),
-    ).toMatchObject({ provider: 'bedrock', source: 'MODEL_ROUTE_PARENT_REPLY' });
+    ).toMatchObject({
+      provider: 'bedrock',
+      model: 'claude-sonnet-4-6',
+      source: 'MODEL_ROUTE_PARENT_REPLY',
+    });
     expect(resolveTaskRoute('parent_reply', { ...env, LLM_PROVIDER: 'bedrock' })).toMatchObject({
       provider: 'bedrock',
       source: 'LLM_PROVIDER',
     });
+  });
+
+  it('rejects a Claude 5.5 Bedrock route, profile, and fallback', () => {
+    expect(() =>
+      resolveTaskRoute('parent_reply', { MODEL_ROUTE_PARENT_REPLY: 'bedrock:claude-sonnet-5-5' }),
+    ).toThrow(/Claude 5.5/);
+    expect(() =>
+      resolveTaskRoute('parent_reply', {
+        MODEL_ROUTE_PARENT_REPLY: 'bedrock:us.anthropic.claude-haiku-5-5',
+      }),
+    ).toThrow(/Claude 5.5/);
+    expect(() =>
+      resolveTaskFallback('background_classify_extract', {
+        MODEL_FALLBACK_BACKGROUND_CLASSIFY_EXTRACT: 'bedrock:claude-opus-4-5',
+      }),
+    ).toThrow(/cannot serve claude-opus-4-5/);
+    expect(() =>
+      resolveTaskRoute('hard_reasoning_rules', {
+        MODEL_ROUTES: JSON.stringify({
+          hard_reasoning_rules: { route: 'bedrock:claude-opus-5-5' },
+        }),
+      }),
+    ).toThrow(/Claude 5.5/);
   });
 
   it('rejects an empty model id', () => {
@@ -1564,7 +1591,7 @@ describe('createRoutedClient', () => {
       maxRetries: 0,
       env: {
         MODEL_ROUTES: JSON.stringify({
-          hard_reasoning_rules: { route: 'bedrock:claude-opus-5-5' },
+          hard_reasoning_rules: { route: 'bedrock:claude-opus-4-6' },
         }),
         GEMINI_API_KEY: 'AQ.test',
         AI_GATEWAY_API_KEY: 'gw-test',

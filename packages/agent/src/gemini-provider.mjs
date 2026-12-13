@@ -27,10 +27,12 @@ import {
 } from './claude-provider.mjs';
 
 /**
- * Newest Flash this key can call, as of 2026-12-10. Parent reply, hard
- * reasoning, and the eval reply judge use gemini-4-hydrogen. The kid-relevance
- * first pass is Jev. Inbound screen, claim read, memory infer, the fast reply,
- * background extract, vision, and the signup agent read this Flash id.
+ * Newest Flash this key can call, as of 2026-12-10. Parent reply and hard
+ * reasoning use gemini-4-hydrogen. Intake triage and the opt-out reader pin
+ * that same model, and thinkingLevel stays low for both. The offline eval
+ * reply judge stays on this Flash id. The kid-relevance first pass is Jev.
+ * Inbound screen, claim read, memory infer, the fast reply, other background
+ * extract, vision, and the signup agent read this Flash id.
  */
 export const GEMINI_FLASH_MODEL = 'gemini-3.8-flash';
 export const DEFAULT_GEMINI_RUNTIME_MODEL = GEMINI_FLASH_MODEL;
