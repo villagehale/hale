@@ -86,16 +86,20 @@ describe('the first-pass path', () => {
 
 describe('runFirstPass request', () => {
   it('sends the skill and the item text, and no body, through Jev', async () => {
-    vi.stubEnv('AI_GATEWAY_API_KEY', 'test-key-no-network');
+    vi.stubEnv('AI_GATEWAY_API_KEY', 'test-no-network');
     const bodies: unknown[] = [];
+    const urls: string[] = [];
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (_url: string, init?: RequestInit) => {
+      vi.fn(async (url: string, init?: RequestInit) => {
+        urls.push(String(url));
         bodies.push(JSON.parse(String(init?.body)));
         return Response.json({
           answers: {
             verdict: { choice: 'adult', probabilities: { adult: 0.91, kid: 0.05, unsure: 0.04 } },
           },
+          providerMetadata: { typesafe: { confidence: 0.91 } },
+          usage: { inputTokens: 8, outputTokens: 4 },
         });
       }),
     );
@@ -114,14 +118,19 @@ describe('runFirstPass request', () => {
       },
     });
     expect(result.kind).toBe('answered');
+    expect(urls[0]).toBe('https://ai-gateway.vercel.sh/v1/evaluate');
+    expect(urls[0]).not.toContain('api.anthropic.com');
     const body = bodies[0] as {
-      model: string;
-      state: KidSkillInput;
-      questions: { verdict: { instructions: string } };
+      model?: string;
+      state?: KidSkillInput;
+      questions?: { verdict?: { instructions?: string } };
     };
     expect(body.model).toBe(JEV_MODEL);
-    expect(body.questions.verdict.instructions).toContain('Which items are about the kids');
-    expect(body.state.items[0]?.text).toBe('Wren platypus practice');
+    expect(body.model).not.toContain('claude');
+    const system = body.questions?.verdict?.instructions ?? '';
+    expect(system).toContain('Which items are about the kids');
+    const state = body.state ?? ({} as KidSkillInput);
+    expect(state.items[0]?.text).toBe('Wren platypus practice');
     const keys: string[] = [];
     const walk = (value: unknown) => {
       if (!value || typeof value !== 'object') return;
@@ -130,8 +139,11 @@ describe('runFirstPass request', () => {
         walk(child);
       }
     };
-    walk(body.state);
+    walk(state);
     expect(keys).not.toEqual(expect.arrayContaining(['body', 'snippet', 'html', 'payload']));
+    if (result.kind === 'answered') {
+      expect(result.models.get('i0')).toBe(JEV_MODEL);
+    }
   });
 });
 

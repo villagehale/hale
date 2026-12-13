@@ -17,8 +17,13 @@ export {
   BEDROCK_MODELS,
   LlmProviderError,
   attachModelRouting,
+  BEDROCK_FAILOVER_MODEL,
+  assertBedrockRoutable,
   bedrockModelId,
+  shapeBedrockRequest,
+  resolveBedrockFailoverModel,
   createClaudeClient,
+  isClaudeModel,
   graderSymbol,
   inferenceGeo,
   resolveLlmProvider,
@@ -42,6 +47,7 @@ export {
   triageEscalation,
 } from './model-router.mjs';
 export type { ProviderModel, TaskRoute } from './model-router.mjs';
+export { GEMINI_FLASH_MODEL } from './gemini-provider.mjs';
 export {
   DEFAULT_GEMINI_MODEL,
   DEFAULT_GEMINI_PRO_MODEL,

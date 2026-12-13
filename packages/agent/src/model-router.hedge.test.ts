@@ -1,12 +1,13 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it } from 'vitest';
 import {
-  GATEWAY_PARENT_REPLY_MODEL,
   createRoutedClient,
   hedgeDelayMs,
   resetProviderCircuits,
   withProviderFailover,
 } from './model-router.mjs';
+
+const FAILOVER = { provider: 'bedrock' as const, model: 'claude-haiku-4-5' };
 
 // List prices, USD per 1M tokens. Gemini 4 Hydrogen and Claude Sonnet 5.5.
 // The drill injects these token counts. It does not call a paid model.
@@ -146,7 +147,7 @@ describe('parent-reply hedge', () => {
     const wrapped = withProviderFailover(primary.client, {
       taskClass: 'parent_reply',
       from: 'gemini',
-      fallback: { provider: 'gateway', model: GATEWAY_PARENT_REPLY_MODEL },
+      fallback: FAILOVER,
       env: { MODEL_HEDGE_ENABLED: 'true', MODEL_HEDGE_MS_PARENT_REPLY: '80' },
       buildFallback: () => fallback.client,
     });
@@ -165,7 +166,7 @@ describe('parent-reply hedge', () => {
     const wrapped = withProviderFailover(primary.client, {
       taskClass: 'parent_reply',
       from: 'gemini',
-      fallback: { provider: 'gateway', model: GATEWAY_PARENT_REPLY_MODEL },
+      fallback: FAILOVER,
       env: { MODEL_HEDGE_ENABLED: 'true', MODEL_HEDGE_MS_PARENT_REPLY: '30' },
       buildFallback: () => fallback.client,
     });
@@ -220,7 +221,7 @@ describe('parent-reply hedge', () => {
       {
         taskClass: 'parent_reply',
         from: 'gemini',
-        fallback: { provider: 'gateway', model: GATEWAY_PARENT_REPLY_MODEL },
+        fallback: FAILOVER,
         env: { MODEL_HEDGE_ENABLED: 'true', MODEL_HEDGE_MS_PARENT_REPLY: '30' },
         buildFallback: () => ({
           messages: {
@@ -269,42 +270,21 @@ describe('parent-reply hedge', () => {
     expect(primaryAbort.aborted).toBe(true);
   });
 
-  it('appends the short-bubble skill only on the gateway sonnet parent reply', async () => {
-    const bodies: Array<{ model?: string; system?: unknown }> = [];
-    const client = createRoutedClient({
-      taskClass: 'parent_reply',
-      maxRetries: 0,
-      env: {
-        MODEL_ROUTE_PARENT_REPLY: `gateway:${GATEWAY_PARENT_REPLY_MODEL}`,
-        AI_GATEWAY_API_KEY: 'gw-test',
-      },
-      fetch: (async (_url: string, init?: { body?: string }) => {
-        bodies.push(JSON.parse(init?.body ?? '{}'));
-        return new Response(
-          JSON.stringify({
-            id: 'msg',
-            type: 'message',
-            role: 'assistant',
-            model: GATEWAY_PARENT_REPLY_MODEL,
-            content: [{ type: 'text', text: 'ok' }],
-            stop_reason: 'end_turn',
-            usage: { input_tokens: 1, output_tokens: 1 },
-          }),
-          { status: 200, headers: { 'content-type': 'application/json' } },
-        );
-      }) as typeof fetch,
-    });
-    await client.messages.create({
-      model: 'claude-sonnet-5-5',
-      max_tokens: 8,
-      system: [{ type: 'text', text: 'Be brief.' }],
-      messages: [{ role: 'user', content: 'hi' }],
-    });
-    const system = JSON.stringify(bodies[0]?.system);
-    expect(bodies[0]?.model).toBe(GATEWAY_PARENT_REPLY_MODEL);
-    expect(system).toContain('Be brief.');
-    expect(system).toContain('Hard formatting limit');
-    expect(system).toContain('80 characters or fewer');
+  it('rejects a gateway Claude parent reply before any request', () => {
+    expect(() =>
+      createRoutedClient({
+        taskClass: 'parent_reply',
+        maxRetries: 0,
+        env: {
+          MODEL_ROUTE_PARENT_REPLY: 'gateway:anthropic/claude-sonnet-5.5',
+          AI_GATEWAY_API_KEY: 'gw-test',
+          GEMINI_API_KEY: 'AQ.test',
+        },
+        fetch: async () => {
+          throw new Error('fetch should not run');
+        },
+      }),
+    ).toThrow(/AI Gateway/);
   });
 });
 
@@ -340,7 +320,7 @@ describe('parent-reply hedge fault drill', () => {
         const wrapped = withProviderFailover(primary.client, {
           taskClass: 'parent_reply',
           from: 'gemini',
-          fallback: { provider: 'gateway', model: GATEWAY_PARENT_REPLY_MODEL },
+          fallback: FAILOVER,
           env: hedge
             ? {
                 MODEL_HEDGE_ENABLED: 'true',

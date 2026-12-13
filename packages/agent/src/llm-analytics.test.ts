@@ -4,6 +4,7 @@ import {
   buildGenerationProperties,
   generationRoute,
   hashLlmFamilyId,
+  servedCallsForContext,
   llmContentCaptureEnabled,
   llmDeployEnv,
   redactLlmPii,
@@ -209,6 +210,30 @@ describe('generationRoute', () => {
       provider: 'gemini',
       model: 'gemini-3.8-flash',
     });
+  });
+});
+
+describe('servedCallsForContext', () => {
+  it('gives each family its own array under one cron context', () => {
+    const cron = { stage: 'memory_infer' as const, servedCalls: [] };
+    const first = servedCallsForContext(cron, { familyId: 'family-a' });
+    first.push({ provider: 'gemini', model: 'gemini-3.8-flash' });
+    const second = servedCallsForContext(cron, { familyId: 'family-b' });
+    expect(first).toEqual([{ provider: 'gemini', model: 'gemini-3.8-flash' }]);
+    expect(second).toEqual([]);
+    expect(cron.servedCalls).toEqual([]);
+  });
+
+  it('keeps one array for nested calls of the same family and trace', () => {
+    const parent = {
+      familyId: 'family-a',
+      traceId: 'run-1',
+      servedCalls: [{ provider: 'gemini', model: 'gemini-3.8-flash' }],
+    };
+    const nested = servedCallsForContext(parent, { stage: 'coach' });
+    nested.push({ provider: 'bedrock', model: 'us.anthropic.claude-opus-4-6-v1' });
+    expect(parent.servedCalls).toHaveLength(2);
+    expect(servedCallsForContext(parent, { familyId: 'family-a', traceId: 'run-2' })).toEqual([]);
   });
 });
 

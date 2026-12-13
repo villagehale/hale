@@ -26,7 +26,16 @@ import {
   fetchWithStreamIdle,
 } from './claude-provider.mjs';
 
-export const DEFAULT_GEMINI_RUNTIME_MODEL = 'gemini-3.8-flash';
+/**
+ * Newest Flash this key can call, as of 2026-12-10. Parent reply and hard
+ * reasoning use gemini-4-hydrogen. Intake triage and the opt-out reader pin
+ * that same model, and thinkingLevel stays low for both. The offline eval
+ * reply judge stays on this Flash id. The kid-relevance first pass is Jev.
+ * Inbound screen, claim read, memory infer, the fast reply, other background
+ * extract, vision, and the signup agent read this Flash id.
+ */
+export const GEMINI_FLASH_MODEL = 'gemini-3.8-flash';
+export const DEFAULT_GEMINI_RUNTIME_MODEL = GEMINI_FLASH_MODEL;
 const API_HOST = 'https://generativelanguage.googleapis.com';
 // Gemini counts thinking inside maxOutputTokens; Claude-sized budgets (400) would be
 // spent thinking. A floor keeps the visible text the call site asked for.
@@ -813,6 +822,8 @@ export function createGeminiClient(options = {}) {
   }
 
   return {
+    timeout,
+    maxRetries,
     messages: {
       create,
       stream,

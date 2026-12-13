@@ -43,3 +43,7 @@ for (const key of Object.keys(process.env)) {
     delete process.env[key];
   }
 }
+
+// Gemini is the default client, and construction throws when the key is absent.
+// This is not a live key. A test that asserts the missing-key error deletes it.
+process.env.GEMINI_API_KEY = 'AQ.test-vitest-placeholder';

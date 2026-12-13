@@ -12,7 +12,6 @@ const envSchema = z.object({
   // while collecting page data, and a Vercel Preview build has no database URL
   // so it cannot reach production. Connecting still goes through requireDatabaseUrl.
   DATABASE_URL: z.preprocess(blankToUndefined, z.string().url().optional()),
-  ANTHROPIC_API_KEY: z.string().min(1).optional(),
   // LLM-generation tracing. Unset = dark. posthog.ts reads process.env directly
   // (same key); listed here so Prod config names the var. Blank is "not set".
   POSTHOG_PROJECT_API_KEY: z.preprocess(blankToUndefined, z.string().min(1).optional()),

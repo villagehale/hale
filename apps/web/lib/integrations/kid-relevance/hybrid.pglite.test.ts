@@ -27,7 +27,7 @@ let db: TestDb;
 const INPUT_KEY = Buffer.alloc(32, 7).toString('base64');
 const NOW = new Date('2026-10-11T15:00:00.000Z');
 const LATER = new Date('2099-01-01T00:00:00.000Z');
-const GATEWAY = 'gateway:anthropic/claude-haiku-5.5';
+const ESCALATION = 'bedrock:claude-haiku-4-5';
 
 let familyId: string;
 let integrationId: string;
@@ -264,11 +264,11 @@ describe('first-pass hybrid judge', () => {
     const rows = await stored();
     expect(rows.find((row) => row.itemKey === 'key-due')).toMatchObject({
       verdict: 'unsure',
-      model: GATEWAY,
+      model: ESCALATION,
     });
     expect(rows.find((row) => row.itemKey === 'key-swim')).toMatchObject({
       verdict: 'kid',
-      model: GATEWAY,
+      model: ESCALATION,
     });
     const adult = jevAlways('adult', 0.9);
     const idle = failingClient();
@@ -339,11 +339,11 @@ describe('first-pass hybrid judge', () => {
     expect(lowJudged[0]).toMatchObject({ verdict: 'adult' });
     expect(haiku.calls).toHaveLength(1);
     const [lowRow] = await stored();
-    expect(lowRow).toMatchObject({ model: GATEWAY, verdict: 'adult' });
+    expect(lowRow).toMatchObject({ model: ESCALATION, verdict: 'adult' });
     const lowSample = (await sampleFirstPassDecisions(db.database, { since: NOW })).find(
       (row) => row.familyId === familyId && row.itemKey === 'key-a',
     );
-    expect(lowSample).toMatchObject({ escalated: true, confidence: 0.25, model: GATEWAY });
+    expect(lowSample).toMatchObject({ escalated: true, confidence: 0.25, model: ESCALATION });
 
     const sureKid = jevAlways('kid', 0.9);
     const sureHaiku = scriptedClient(byText({ music: { verdict: 'kid', childName: 'Wren' } }));

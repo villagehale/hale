@@ -26,7 +26,7 @@ import {
  */
 describe('the anthropic client budgets', () => {
   beforeAll(() => {
-    process.env.ANTHROPIC_API_KEY = 'test-key-not-used-no-request-is-made';
+    process.env.GEMINI_API_KEY = 'AQ.test-not-used-no-request-is-made';
   });
 
   const asClient = (c: unknown) => c as Anthropic;
@@ -148,7 +148,7 @@ describe('budgetedFirstPassEscalation', () => {
     expect(globalHosts).toEqual([]);
   });
 
-  it('refuses a Jev clearance offered to gateway Haiku', async () => {
+  it('refuses a Jev clearance offered to Bedrock', async () => {
     const decision = await clearForProvider(
       { kind: 'google' },
       GOOGLE_CONTENT_PROVIDERS.jev,
@@ -156,62 +156,64 @@ describe('budgetedFirstPassEscalation', () => {
     );
     if (!('cleared' in decision)) throw new Error('expected a Jev clearance');
     expect(() =>
-      budgetedFirstPassEscalation(decision.cleared, GOOGLE_CONTENT_PROVIDERS.anthropic, {
+      budgetedFirstPassEscalation(decision.cleared, GOOGLE_CONTENT_PROVIDERS.bedrock, {
         stage: 'kid_relevance',
       }),
     ).toThrow(ProviderClearanceError);
     expect(globalHosts).toEqual([]);
   });
 
-  it('rejects a direct Anthropic route', async () => {
+  it('rejects a direct Anthropic route and a gateway Claude route', () => {
     vi.stubEnv('FIRST_PASS_ESCALATION_ROUTE', 'anthropic:claude-haiku-5-5');
-    vi.stubEnv('AI_GATEWAY_API_KEY', 'test-key-no-network');
-    expect(() => firstPassEscalationRoute()).toThrow(/gateway or bedrock/);
-    const clearance = await minted();
+    expect(() => firstPassEscalationRoute()).toThrow(/bedrock or gemini/);
+    vi.stubEnv('FIRST_PASS_ESCALATION_ROUTE', 'gateway:anthropic/claude-haiku-5.5');
+    expect(() => firstPassEscalationRoute()).toThrow(/bedrock or gemini/);
+  });
+
+  it('names missing Bedrock credentials and sends nothing', async () => {
+    const clearance = await minted(GOOGLE_CONTENT_PROVIDERS.bedrock);
     expect(() =>
-      budgetedFirstPassEscalation(clearance, GOOGLE_CONTENT_PROVIDERS.anthropic, {
+      budgetedFirstPassEscalation(clearance, GOOGLE_CONTENT_PROVIDERS.bedrock, {
         stage: 'kid_relevance',
       }),
-    ).toThrow(/gateway or bedrock/);
+    ).toThrow(/not set/);
     expect(globalHosts).toEqual([]);
   });
 
-  it('names a missing gateway key and sends nothing', async () => {
-    const clearance = await minted();
-    expect(() =>
-      budgetedFirstPassEscalation(clearance, GOOGLE_CONTENT_PROVIDERS.anthropic, {
-        stage: 'kid_relevance',
-      }),
-    ).toThrow(/AI_GATEWAY_API_KEY is not set/);
-    expect(globalHosts).toEqual([]);
-  });
-
-  it('builds the default gateway Haiku route and sends nothing', async () => {
-    vi.stubEnv('AI_GATEWAY_API_KEY', 'test-key-no-network');
-    expect(firstPassEscalationRoute().spec).toBe('gateway:anthropic/claude-haiku-5.5');
-    const client = budgetedFirstPassEscalation(await minted(), GOOGLE_CONTENT_PROVIDERS.anthropic, {
-      stage: 'kid_relevance',
-    }) as Anthropic;
+  it('builds the default Bedrock Haiku route and sends nothing', async () => {
+    vi.stubEnv('BEDROCK_AWS_REGION', 'us-east-1');
+    vi.stubEnv('BEDROCK_AWS_ACCESS_KEY_ID', 'AKIATEST');
+    vi.stubEnv('BEDROCK_AWS_SECRET_ACCESS_KEY', 'secret');
+    expect(firstPassEscalationRoute().spec).toBe('bedrock:claude-haiku-4-5');
+    const client = budgetedFirstPassEscalation(
+      await minted(GOOGLE_CONTENT_PROVIDERS.bedrock),
+      GOOGLE_CONTENT_PROVIDERS.bedrock,
+      { stage: 'kid_relevance' },
+    ) as Anthropic;
     expect(client.timeout).toBe(FIRST_PASS_HAIKU_BUDGET.timeout);
     expect(client.maxRetries).toBe(0);
     expect(globalHosts).toEqual([]);
   });
 
-  it('accepts a bedrock route and a gateway key carried as VERCEL_KEY', async () => {
-    vi.stubEnv('FIRST_PASS_ESCALATION_ROUTE', 'bedrock:claude-haiku-5-5');
+  it('accepts a Gemini escalation route', async () => {
+    vi.stubEnv('FIRST_PASS_ESCALATION_ROUTE', 'gemini:gemini-3.8-flash');
+    vi.stubEnv('GEMINI_API_KEY', 'AQ.test');
     expect(firstPassEscalationRoute()).toEqual({
-      provider: 'bedrock',
-      model: 'claude-haiku-5-5',
-      spec: 'bedrock:claude-haiku-5-5',
+      provider: 'gemini',
+      model: 'gemini-3.8-flash',
+      spec: 'gemini:gemini-3.8-flash',
     });
-    vi.stubEnv('FIRST_PASS_ESCALATION_ROUTE', '');
-    vi.stubEnv('VERCEL_KEY', 'vercel-test-key');
-    const clearance = await minted();
+    const clearance = await minted(GOOGLE_CONTENT_PROVIDERS.gemini);
     expect(() =>
-      budgetedFirstPassEscalation(clearance, GOOGLE_CONTENT_PROVIDERS.anthropic, {
+      budgetedFirstPassEscalation(clearance, GOOGLE_CONTENT_PROVIDERS.gemini, {
         stage: 'kid_relevance',
       }),
     ).not.toThrow();
     expect(globalHosts).toEqual([]);
+  });
+
+  it('rejects a Claude 5.5 Bedrock model', () => {
+    vi.stubEnv('FIRST_PASS_ESCALATION_ROUTE', 'bedrock:claude-haiku-5-5');
+    expect(() => firstPassEscalationRoute()).toThrow(/Claude 5.5/);
   });
 });

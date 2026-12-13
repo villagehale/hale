@@ -68,6 +68,36 @@ export interface LlmTraceContext {
   familyId?: string;
   /** Set only after the probe-household lookup. Never inferred from prompt text. */
   canary?: boolean;
+  /**
+   * Providers that actually served calls inside this turn, in order. The trace
+   * wrapper appends after routing and failover. Not a PostHog property.
+   */
+  servedCalls?: ServedModelCall[];
+}
+
+export interface ServedModelCall {
+  provider: string;
+  model: string;
+}
+
+/**
+ * One array per turn. A nested call for the same family and trace appends to
+ * the parent's array. A different family, or a different trace, starts clean
+ * so a cron that wraps many families does not stamp one family's calls onto
+ * the next.
+ */
+export function servedCallsForContext(
+  parent: LlmTraceContext | undefined,
+  ctx: LlmTraceContext,
+): ServedModelCall[] {
+  if (
+    parent?.servedCalls &&
+    (!ctx.familyId || parent.familyId === ctx.familyId) &&
+    (!ctx.traceId || parent.traceId === ctx.traceId)
+  ) {
+    return parent.servedCalls;
+  }
+  return ctx.servedCalls ? [...ctx.servedCalls] : [];
 }
 
 export interface Usage {
@@ -171,6 +201,19 @@ function providerForModel(model: string): string {
  * The provider and model that actually ran. A stamp wins. Otherwise the echoed
  * response model, then the model the caller asked for.
  */
+/** The router's stamp, or null when the call never named who served it. */
+export function servedRouteOf(value: unknown): { provider: string; model: string } | null {
+  if (!value || typeof value !== 'object') return null;
+  const served = (value as { [SERVED_ROUTE]?: { provider?: unknown; model?: unknown } })[
+    SERVED_ROUTE
+  ];
+  if (!served || typeof served.provider !== 'string' || typeof served.model !== 'string') {
+    return null;
+  }
+  if (!served.model) return null;
+  return { provider: served.provider, model: served.model };
+}
+
 export function generationRoute(
   value: unknown,
   requestedModel: string,

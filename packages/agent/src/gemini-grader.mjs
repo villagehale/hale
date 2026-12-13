@@ -21,6 +21,8 @@ export const DEFAULT_GEMINI_PRO_MODEL = 'gemini-pro-latest';
 
 /** Live Gemini API ids as of 2026-12-04. A configured id outside this list still sends. */
 export const GEMINI_LIVE_MODELS = Object.freeze([
+  'gemini-4-hydrogen',
+  'gemini-4-neon',
   'gemini-3.8-flash',
   'gemini-3.5-flash',
   'gemini-flash-latest',

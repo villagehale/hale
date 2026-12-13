@@ -169,13 +169,11 @@ export function formatCreditRemainingAlert(input: CreditRemainingAlert): string 
   const days =
     input.daysLeft === null ? 'unknown (no spend in the window)' : input.daysLeft.toFixed(1);
   return [
-    `Hale ops: Anthropic prepaid credit remaining ${remaining} (below ${usd(input.thresholdUsd)}).`,
+    `Hale ops: prepaid credit remaining ${remaining} (below ${usd(input.thresholdUsd)}).`,
     '',
     `spend last 24h: ${spend}`,
     `days left at that rate: ${days}`,
     `start: ${usd(input.startUsd)} at ${input.startAt.toISOString()}`,
-    '',
-    'Switch the Prod ANTHROPIC_API_KEY before parent replies stop.',
   ].join('\n');
 }
 
@@ -190,10 +188,10 @@ export function formatCreditBillingErrorAlert(input: CreditBillingErrorAlert): s
   const status = input.httpStatus === null ? 'no HTTP status' : `HTTP ${input.httpStatus}`;
   const type = input.errorType ?? 'no error type';
   return [
-    `Hale ops: Anthropic returned a credit/billing error (${status}, ${type}).`,
+    `Hale ops: the model provider returned a credit/billing error (${status}, ${type}).`,
     '',
-    'Prepaid credit may be exhausted. Switch the Prod ANTHROPIC_API_KEY.',
-    'Parent replies will fail until it is replaced.',
+    'Prepaid credit may be exhausted.',
+    'Parent replies will fail until the serving account is funded.',
     '',
     'one #ops post per hour.',
   ].join('\n');
@@ -208,11 +206,10 @@ export interface CreditExpiryAlert {
 /** Fixed ops copy. Expiry date, remaining dollars, switch to a paid key. */
 export function formatCreditExpiryAlert(input: CreditExpiryAlert): string {
   return [
-    `Hale ops: Anthropic prepaid credit expires ${input.expiresAt.toISOString()} (${input.daysBefore}-day warning).`,
+    `Hale ops: prepaid credit expires ${input.expiresAt.toISOString()} (${input.daysBefore}-day warning).`,
     '',
     `remaining: ${usd(input.remainingUsd)}`,
     '',
-    'Switch Prod to a paid ANTHROPIC_API_KEY before expiry.',
     'Parent replies will stop when the credit expires.',
   ].join('\n');
 }

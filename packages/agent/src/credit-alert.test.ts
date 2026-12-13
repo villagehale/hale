@@ -150,7 +150,7 @@ describe('formatCreditExpiryAlert', () => {
     });
     expect(text).toContain('expires 2026-12-05T00:00:00.000Z (7-day warning)');
     expect(text).toContain('remaining: $87.40');
-    expect(text).toContain('Switch Prod to a paid ANTHROPIC_API_KEY before expiry');
+    expect(text).not.toContain('ANTHROPIC_API_KEY');
     expect(text.toLowerCase()).not.toContain('sk-ant');
   });
 });
@@ -243,7 +243,7 @@ describe('formatCreditRemainingAlert', () => {
     expect(text).toContain('spend last 24h: $8.40');
     expect(text).toContain('days left at that rate: 3.8');
     expect(text).toContain('start: $200.00 at 2026-11-01T00:00:00.000Z');
-    expect(text).toContain('Switch the Prod ANTHROPIC_API_KEY');
+    expect(text).not.toContain('ANTHROPIC_API_KEY');
     expect(text.toLowerCase()).not.toContain('sk-ant');
   });
 });
@@ -310,7 +310,7 @@ describe('formatCreditBillingErrorAlert', () => {
       errorType: 'invalid_request_error',
     });
     expect(text).toContain('HTTP 400, invalid_request_error');
-    expect(text).toContain('Switch the Prod ANTHROPIC_API_KEY');
+    expect(text).not.toContain('ANTHROPIC_API_KEY');
     expect(text).not.toContain('credit balance');
     expect(text.toLowerCase()).not.toContain('sk-ant');
   });

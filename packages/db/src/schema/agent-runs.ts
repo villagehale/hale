@@ -1,17 +1,18 @@
 import {
-  pgTable,
-  uuid,
-  text,
-  integer,
-  numeric,
   boolean,
-  timestamp,
   index,
+  integer,
+  jsonb,
+  numeric,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
 } from 'drizzle-orm/pg-core';
-import { families } from './families.js';
-import { events } from './events.js';
 import { actions } from './actions.js';
 import { agentNameEnum, agentRunStatusEnum } from './enums.js';
+import { events } from './events.js';
+import { families } from './families.js';
 
 export const agentRuns = pgTable(
   'agent_runs',
@@ -39,6 +40,16 @@ export const agentRuns = pgTable(
     parentRunId: uuid('parent_run_id'),
     /** Langfuse trace id for cross-reference. */
     langfuseTraceId: text('langfuse_trace_id'),
+    /**
+     * Provider that served the last model call on this turn, after routing and
+     * failover. NULL when the turn made no model call. `model_used` stays the
+     * skill's configured id.
+     */
+    servedProvider: text('served_provider'),
+    /** Model id that served the last call. Pair with served_provider. */
+    servedModel: text('served_model'),
+    /** Every served call on the turn, in order. Each entry is {provider, model}. */
+    servedCalls: jsonb('served_calls').$type<{ provider: string; model: string }[] | null>(),
   },
   (table) => ({
     familyCostIdx: index('agent_runs_family_cost_idx').on(

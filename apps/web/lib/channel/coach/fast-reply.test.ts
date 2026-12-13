@@ -9,31 +9,29 @@ import {
 
 const KEYS = {
   GEMINI_API_KEY: 'AQ.test',
-  AI_GATEWAY_API_KEY: 'gw-test',
+  BEDROCK_AWS_REGION: 'us-east-1',
+  BEDROCK_AWS_ACCESS_KEY_ID: 'AKIATEST',
+  BEDROCK_AWS_SECRET_ACCESS_KEY: 'secret',
 };
 
 describe('fast reply client', () => {
-  it('routes the fast reply to Gemini Flash and fails over to Gateway Haiku', () => {
+  it('routes the fast reply to Gemini Flash and fails over to Bedrock Opus 4.6', () => {
     const env = fastReplyRouteEnv(KEYS);
     expect(resolveTaskRoute('parent_reply', env)).toMatchObject({
       provider: 'gemini',
       model: FAST_REPLY_MODEL,
     });
     expect(resolveTaskFallback('parent_reply', env)).toMatchObject({
-      provider: 'gateway',
+      provider: 'bedrock',
       model: FAST_REPLY_FALLBACK_MODEL,
     });
   });
 
-  it('asks Gemini Flash first and Gateway Haiku when Flash returns 503', async () => {
+  it('asks Gemini Flash first and Bedrock Opus 4.6 when Flash returns 503', async () => {
     const hosts: string[] = [];
-    const models: string[] = [];
-    const fetchImpl = (async (url: string | URL | Request, init?: { body?: unknown }) => {
+    const fetchImpl = (async (url: string | URL | Request) => {
       const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
       hosts.push(href);
-      const raw = typeof init?.body === 'string' ? init.body : '{}';
-      const body = JSON.parse(raw) as { model?: string };
-      if (body.model) models.push(body.model);
       return new Response('unavailable', { status: 503 });
     }) as typeof fetch;
     const client = createFastReplyClient({ env: KEYS, fetch: fetchImpl, timeout: 200 });
@@ -50,8 +48,8 @@ describe('fast reply client', () => {
       error.mockRestore();
     }
     expect(hosts[0]).toContain(FAST_REPLY_MODEL);
-    expect(hosts[1]).toContain('ai-gateway.vercel.sh');
-    expect(models).toContain(FAST_REPLY_FALLBACK_MODEL);
-    expect(hosts.some((href) => href.includes('bedrock-runtime'))).toBe(false);
+    expect(hosts[1]).toContain('bedrock');
+    expect(hosts[1]).toContain('claude-opus-4-6-v1');
+    expect(hosts.some((href) => href.includes('ai-gateway.vercel.sh'))).toBe(false);
   });
 });

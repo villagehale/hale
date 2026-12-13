@@ -14,7 +14,7 @@ describe('activity client stage labels', () => {
   // fresh for the mock above to reach it.
   let client: typeof import('./client');
   beforeAll(async () => {
-    process.env.ANTHROPIC_API_KEY = 'test-key-not-used-no-request-is-made';
+    process.env.GEMINI_API_KEY = 'AQ.test-not-used-no-request-is-made';
     vi.resetModules();
     client = await import('./client');
   });

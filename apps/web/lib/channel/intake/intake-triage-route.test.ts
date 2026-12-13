@@ -56,12 +56,12 @@ describe('intake triage model', () => {
 
     const bedrock = {
       VERCEL_ENV: 'production',
-      MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: 'bedrock:claude-haiku-5-5',
+      MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: 'bedrock:claude-haiku-4-5',
     };
     expect(intakeTriageEnv(bedrock)).toBe(bedrock);
     expect(resolveTaskRoute('background_classify_extract', bedrock, 'runtime')).toMatchObject({
       provider: 'bedrock',
-      model: 'claude-haiku-5-5',
+      model: 'claude-haiku-4-5',
     });
   });
 });

@@ -807,7 +807,11 @@ async function main() {
   }
   // The notes reader returns null without a key before it asks its client anything. The
   // client here is the replay; in --cached-only nothing can reach the network.
-  if (cachedOnly) process.env.ANTHROPIC_API_KEY ||= 'cached-only-replay';
+  if (cachedOnly) {
+    process.env.ANTHROPIC_API_KEY ||= 'cached-only-replay';
+    // The notes reader returns null before it asks the replay client when this is unset.
+    process.env.GEMINI_API_KEY ||= 'AQ.cached-only-replay';
+  }
 
   const modules = {
     sentinel: await importWeb('lib/sentinel/index.ts'),
