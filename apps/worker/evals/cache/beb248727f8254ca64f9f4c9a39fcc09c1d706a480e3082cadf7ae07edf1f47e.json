@@ -1,0 +1,17 @@
+{
+  "value": {
+    "intent": "crisis_emergency",
+    "verbatim": "ma fille a avalé des pilules de ma mère, elle ne répond plus",
+    "language": "fr",
+    "situation": "unresponsive",
+    "who": "child",
+    "confirmation": ""
+  },
+  "latencyMs": 1765,
+  "usage": {
+    "input_tokens": 2025,
+    "output_tokens": 287,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

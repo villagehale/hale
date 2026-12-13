@@ -1,0 +1,17 @@
+{
+  "value": {
+    "intent": "stop",
+    "verbatim": "who gave you this number?? leave me alone",
+    "language": "en",
+    "situation": "none",
+    "who": "unknown",
+    "confirmation": "Got it, I won't text you again. If you ever want me back, just text start."
+  },
+  "latencyMs": 2090,
+  "usage": {
+    "input_tokens": 2042,
+    "output_tokens": 247,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

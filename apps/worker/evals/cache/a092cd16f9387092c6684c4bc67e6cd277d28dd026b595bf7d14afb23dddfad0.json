@@ -1,0 +1,17 @@
+{
+  "value": {
+    "intent": "stop",
+    "verbatim": "please stop texting me",
+    "language": "en",
+    "situation": "none",
+    "who": "unknown",
+    "confirmation": "Sorry, just seeing your message from a few hours ago. I won't text you again. If you ever want me back, just text START."
+  },
+  "latencyMs": 2063,
+  "usage": {
+    "input_tokens": 2096,
+    "output_tokens": 307,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

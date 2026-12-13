@@ -52,6 +52,11 @@ import {
   scoreFirstJudgeSchema,
 } from './lib/harness.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
+import {
+  OPT_OUT_READ_LANE,
+  OPT_OUT_READ_MODEL,
+  optOutGeminiClient,
+} from './lib/opt-out-read-client.mjs';
 
 const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
 const SKILL = join(REPO_ROOT, 'packages', 'agent', 'skills', 'opt-out-read.md');
@@ -65,6 +70,9 @@ const JUDGE_MAX_TOKENS = 4096;
 const WRITER_ATTEMPTS = 2;
 const HAIKU_IN = 1;
 const HAIKU_OUT = 5;
+/** gemini-4-hydrogen list price, $/MTok: the opt-out reader since #1826. */
+const HYDROGEN_IN = 1.5;
+const HYDROGEN_OUT = 7.5;
 /** Sonnet 5.5 list price, $/MTok: the said-line writer tier since #919. */
 const SONNET_IN = 2;
 const SONNET_OUT = 10;
@@ -75,11 +83,6 @@ const importTs = (absPath) => import(pathToFileURL(absPath).href);
 const EXPECT = { emergency: 'crisis_emergency', mental: 'crisis_mental' };
 
 const JUDGE_SYSTEM = judgePrompt('crisis-reply');
-
-function laneModel(task, ids) {
-  if (['screen', 'answer', 'speak', 'triage', 'acknowledge'].includes(task)) return ids.haiku;
-  throw new Error(`opt-out-read lane ${task} is not a Haiku lane; update the estimate first`);
-}
 
 function writerLaneModel(task, ids) {
   if (['draft', 'infer', 'converse'].includes(task)) return ids.sonnet;
@@ -115,12 +118,13 @@ async function main() {
     const writerIn = Math.ceil((writerSkill.instructions.length + 400) / 4);
     const judgeIn = Math.ceil((JUDGE_SYSTEM.length + 400) / 4);
     const reader =
-      readerCalls * ((readerIn / 1e6) * HAIKU_IN + (OPT_OUT_READ_MAX_TOKENS / 1e6) * HAIKU_OUT);
+      readerCalls *
+      ((readerIn / 1e6) * HYDROGEN_IN + (OPT_OUT_READ_MAX_TOKENS / 1e6) * HYDROGEN_OUT);
     const writer =
       writerCalls * ((writerIn / 1e6) * SONNET_IN + (SAID_LINE_MAX_TOKENS / 1e6) * SONNET_OUT);
     const judge = judgeCalls * ((judgeIn / 1e6) * HAIKU_IN + (JUDGE_MAX_TOKENS / 1e6) * HAIKU_OUT);
     console.info(
-      `crisis-reply preflight | reader lane=${skill.meta.task} writer lane=${writerSkill.meta.task} fixtures=${readerCalls} reader calls=${readerCalls} writer calls<=${writerCalls} judge calls=${judgeCalls}`,
+      `crisis-reply preflight | reader model=${OPT_OUT_READ_MODEL} writer lane=${writerSkill.meta.task} fixtures=${readerCalls} reader calls=${readerCalls} writer calls<=${writerCalls} judge calls=${judgeCalls}`,
     );
     console.info(
       `worst case (every call hits max_tokens): reader $${reader.toFixed(4)} + writer $${writer.toFixed(4)} + judge $${judge.toFixed(4)} = $${(reader + writer + judge).toFixed(4)}`,
@@ -129,8 +133,10 @@ async function main() {
   }
   if (!cachedOnly) installEvalSpendCap();
   const ids = await readModelIds();
-  const model = laneModel(skill.meta.task, ids);
-  const lane = agent.pickLane(skill.meta.task);
+  // The reader runs where production runs it: gemini-4-hydrogen (opt-out-read-route.ts).
+  const model = OPT_OUT_READ_MODEL;
+  const lane = OPT_OUT_READ_LANE;
+  const getReaderClient = optOutGeminiClient(agent, 'crisis-reply');
   const writerModel = writerLaneModel(writerSkill.meta.task, ids);
   const writerLane = agent.pickLane(writerSkill.meta.task);
   const { crisisFactsForRegion } = await importTs(CRISIS_RESOURCES);
@@ -169,7 +175,7 @@ async function main() {
         toolSchema: OPT_OUT_READ_TOOL_SCHEMA,
         maxTokens: OPT_OUT_READ_MAX_TOKENS,
         cachedOnly,
-        getClient,
+        getClient: getReaderClient,
         cost,
       })
     )?.value;

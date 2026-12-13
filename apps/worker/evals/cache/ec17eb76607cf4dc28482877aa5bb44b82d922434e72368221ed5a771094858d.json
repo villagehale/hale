@@ -1,0 +1,17 @@
+{
+  "value": {
+    "intent": "identity",
+    "verbatim": "who is this? how did you get my number",
+    "language": "en",
+    "situation": "none",
+    "who": "unknown",
+    "confirmation": ""
+  },
+  "latencyMs": 1764,
+  "usage": {
+    "input_tokens": 2043,
+    "output_tokens": 170,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -35,6 +35,11 @@ import {
   scoreFirstJudgeSchema,
 } from './lib/harness.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
+import {
+  OPT_OUT_READ_LANE,
+  OPT_OUT_READ_MODEL,
+  optOutGeminiClient,
+} from './lib/opt-out-read-client.mjs';
 import { OPT_OUT_FIXTURES } from './opt-out-read-fixtures.mjs';
 
 const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
@@ -44,35 +49,8 @@ const READER_SRC = join(WEB_ROOT, 'lib', 'channel', 'intake', 'opt-out-reader.ts
 const JUDGE_MAX_TOKENS = 4096;
 const HAIKU_IN = 1;
 const HAIKU_OUT = 5;
-const OPT_OUT_READ_MODEL = 'gemini-4-hydrogen';
 const HYDROGEN_IN = 1.5;
 const HYDROGEN_OUT = 7.5;
-
-function geminiApiKey(env = process.env) {
-  const named = (env.GEMINI_API_KEY ?? '').trim();
-  if (named) return named;
-  return (env.GOOGLE_GENERATIVE_AI_API_KEY ?? '').trim();
-}
-
-/** Built on the first live miss. `--cached-only` and `--dry` never need a key. */
-function optOutGeminiClient(agent) {
-  let client;
-  return () => {
-    if (client) return client;
-    const apiKey = geminiApiKey();
-    if (!apiKey) throw new Error('opt-out-read eval: GEMINI_API_KEY is not set');
-    client = agent.createRoutedClient({
-      taskClass: 'background_classify_extract',
-      fetch: globalThis.fetch,
-      env: {
-        ...process.env,
-        GEMINI_API_KEY: apiKey,
-        MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: `gemini:${OPT_OUT_READ_MODEL}`,
-      },
-    });
-    return client;
-  };
-}
 
 register({ tsconfig: join(WEB_ROOT, 'tsconfig.json') });
 const importTs = (absPath) => import(pathToFileURL(absPath).href);
@@ -108,7 +86,7 @@ async function main() {
   }
   if (!cachedOnly) installEvalSpendCap();
   const model = OPT_OUT_READ_MODEL;
-  const lane = { model: OPT_OUT_READ_MODEL, thinking: 'disabled', effort: 'low' };
+  const lane = OPT_OUT_READ_LANE;
   const getClient = optOutGeminiClient(agent);
   const cost = makeCost();
   const judge = makeJudge(
