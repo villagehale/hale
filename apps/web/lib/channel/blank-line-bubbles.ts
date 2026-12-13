@@ -99,9 +99,9 @@ function clausesUnder(sentence: string, max: number, depth = 0): string[] {
 /**
  * A sentence past `max`. A pause the model wrote, when every piece stays at
  * most `max`. A sentence with no such pause stays whole up to `holdTo`
- * (Kat's cap). Only past `holdTo` does it break at the last space before
- * `holdTo`. A token with no space stays whole: dropping it, or the sentences
- * after it, is how a turn went silent.
+ * (Kat's cap). Past `holdTo` it breaks at the last space before `max`, the
+ * same short break it always had. A token with no space stays whole: dropping
+ * it, or the sentences after it, is how a turn went silent.
  */
 function piecesUnder(
   sentence: string,
@@ -114,7 +114,7 @@ function piecesUnder(
     return { parts: paused, split: true, over: false };
   }
   if (sentence.length <= holdTo) return { parts: [sentence], split: false, over: false };
-  const width = holdTo;
+  const width = max;
   const parts: string[] = [];
   let rest = sentence.trim();
   let over = false;

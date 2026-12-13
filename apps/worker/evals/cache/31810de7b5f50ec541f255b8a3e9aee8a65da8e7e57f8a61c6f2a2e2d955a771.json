@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_yV0ea4m1LYunxdIPzrez8Qc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Gymnastics Tots 那边已经取消了。\n\nAda 的 Little Kickers 将在 12月1日周二 7:00 开放报名：周六 9:30。你想按什么顺序报哪些时段？如果你自己也用手机或电脑排队，家里就能占两个位置。\nhttps://kickers.example-sport.test/register/little-kickers-sat-0930",
+        "citations": null,
+        "_gemini_signature": "EtMHCtAHAVjVB3v/2JJuBs7kEAzEaSMJt0k+R8NpMvANDAifl2mewIeMHncue9Yc6bSG8i8neMBq2veUiRxlTXjBhI7L31FBvpap14nM59riGrX7itTbNoY+RQFRDLUXH+wMnI7zP0/JmAhyRLVXzVSizGZiphCLoCUt7OHX8ExWcvKHO1lOI2T7OyxFil27IuBeI5XD4b7iyaijx3mY7FPkR3TZPap48tNPcKFiysX6/gkxGCgTdCCqjGuMsNzqMGpNua/SNsz3204N8lYmI4cshAfD23G1yFrTsp2v/u30Z5ZaRUuxstz2DQugVf94UCxZp0HWbxTOK4F3WuC2Xgf1sRz7hbEBoSmjqOnMJhQec3juLCECCSuz22XkzePbSuU6SM46smY1Sb38E/Wrgag08cy2xZaiBW4tE40kmHgmQKJDKILuXOu0Hpu3VLI5Z0DpuBPGdpnD2qAJy0C3JGEHu2AxSZaX1OKk33HIHJv+XHXP+8DtoFvH55d5+CEdKm2coE6W46OwFGpvXgTpJ6ZBoAjpGzG9QzkRVilVqAOhOg4uo06XTq5zmRjSuloHoAOyvSlsrht8Xn334UR4MSW83EF5NNpaV+Cu7+uQJ6Ai4q0A0d6GOWUBqp4e/jUoJMafnAFMI796Kv0ZyLjWDldKNCsdLQrC9croY7cmNB0fBcgoqXB2tKU2xyXEOWrzGNIb2BwvfhmxDuivWfVD3ybSa2l9Wy3IMASSHTDXwMG0OubFZcO2urplD2iHiExkgQM8YUwDbWmCwDijYdQOyYPWU74JQMGsih24ZU/JP+h2OdcWPUQkhYJ4E+OGvpG2y+GRQoLTDh7Lly3NNN6RM9fEY8OPr9GK465RLLK11waJHYX8TCmh9suYo0pjdSLwtRNnafTmrwjeGHpMe2YNEDiCfAOuGAmI5ILHsoNAn/phs8R3aehUK/W7SNZ6x+3Okbg5Qp+YChHygCaCfymVLu2MOmTD1oevWHc9IpOu52r6jzyoMrvXSkhsOLZsRfOgypZiHhGak13M2M9CZF4n5K2GOuKZ/+XGjOoLe4rX1p31qgbRp7pX2ffOy7Gm9vLeXa7llayVX0VgiVIl/SyNPwfwPSSgQZakFLWlvenxVbuh0lMlNy5z14PEUAPWYhI+jgvl0VQzxY5ECkt4dQeteQ0SHFsUORlVsTO+v41WNJDzTf8J1qdAlztBsr3hieudWMfVJ6bZJHt/BK2GbvJ10IAcxphrOJ1SMb3Umrr5o3wYySI0g4l6joaTg+wEKCFpNxWCl5qOgFPZIaQnRF12ua/xR46Wdw=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 3081,
+      "output_tokens": 291,
+      "cache_read_input_tokens": 14818,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -855,6 +855,9 @@ describe('settleKatReplyBubbles', () => {
     const words = bubbles.slice(0, -1);
     expect(words.length).toBeGreaterThan(1);
     expect(words.every((bubble) => bubble.length <= 120)).toBe(true);
+    expect(
+      words.filter((bubble) => bubble.length <= 80).length / words.length,
+    ).toBeGreaterThanOrEqual(0.8);
     expect(words.join(' ')).toBe(LONG);
   });
 
@@ -890,7 +893,7 @@ describe('settleKatReplyBubbles', () => {
     expect(sentence.length).toBeGreaterThan(120);
     const bubbles = settleKatReplyBubbles([sentence]);
     expect(bubbles.length).toBeGreaterThan(1);
-    expect(bubbles.every((bubble) => bubble.length <= 120)).toBe(true);
+    expect(bubbles.every((bubble) => bubble.length <= 80)).toBe(true);
     expect(bubbles.join(' ')).toBe(sentence);
     expect(bubbles.every((bubble) => !bubble.startsWith('so '))).toBe(true);
   });
