@@ -23,6 +23,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { register } from 'tsx/esm/api';
 import { z } from 'zod';
+import { capSdkClient } from '../../web/lib/testing/spend-cap.mjs';
 import { COACH_CAPABILITY_CORRECTION_FIXTURES } from './coach-capability-correction-fixtures.mjs';
 import { coachHelpLines } from './lib/coach-help-lines.mjs';
 import {
@@ -35,11 +36,11 @@ import {
   dryReportLine,
   dryRequestPlanEntry,
   dryStandInText,
+  evalGatewayOptions,
   evalRunTag,
   evalSubjectRequest,
   installEvalSpendCap,
   isDryRun,
-  evalGatewayOptions,
   lazyAnthropic,
   makeCost,
   makeJudge,
@@ -51,7 +52,6 @@ import {
   wrapEvalAnthropic,
 } from './lib/harness.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
-import { capSdkClient } from '../../web/lib/testing/spend-cap.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(HERE, '..', '..', '..');
