@@ -378,6 +378,7 @@ describe('GET /api/cron/drain', () => {
 
   it('asks the pre-flight on its own window before re-reading held texts', async () => {
     vi.stubEnv('ANTHROPIC_API_KEY', 'test-key-not-a-secret');
+    vi.stubEnv('GEMINI_API_KEY', 'test-key-not-a-secret');
     const held = {
       proceed: false,
       abort: {
