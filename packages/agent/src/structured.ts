@@ -4,8 +4,8 @@ import type { AgentClient } from './agent.js';
 import { holdsGarbledText } from './garbled-text.js';
 import type { JsonSchemaNode } from './json-schema.js';
 import {
+  type AnyLane,
   type Effort,
-  type LaneConfig,
   type LaneRequestFields,
   laneRequestFields,
   structuredToolChoice,
@@ -46,7 +46,7 @@ export interface StructuredRequestArgs {
    * The LANE, not a bare model id: effort and thinking mode belong to it, and the
    * thinking-off shape differs per tier (see LaneConfig).
    */
-  lane: LaneConfig;
+  lane: AnyLane;
   system: string;
   /**
    * Skill addendums after the cache breakpoint (per-family / per-turn). Concatenated

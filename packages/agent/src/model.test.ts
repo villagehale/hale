@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   AGENT_TASKS,
   type AgentTask,
+  CRISIS_LINE_MODEL,
   DEEPSEEK_MODEL,
   HAIKU_MODEL,
   JUDGE_MODEL,
   type LaneConfig,
   OPUS_MODEL,
   SONNET_MODEL,
+  crisisLineLane,
   isAgentTask,
   laneRequestFields,
   pickLane,
@@ -55,6 +57,19 @@ describe('pickModel', () => {
 });
 
 describe('laneRequestFields', () => {
+  it('sends the crisis writer as Sonnet 4.6 with thinking off and no effort field', () => {
+    expect(crisisLineLane()).toEqual({
+      model: CRISIS_LINE_MODEL,
+      thinking: 'disabled',
+      effort: 'low',
+    });
+    expect(laneRequestFields(crisisLineLane())).toEqual({
+      model: 'claude-sonnet-4-6',
+      thinking: { type: 'disabled' },
+    });
+    expect(withoutThinking(crisisLineLane())).toBeNull();
+  });
+
   it('disables Gateway reasoning, requires ZDR, and omits Claude effort', () => {
     expect(laneRequestFields({ model: DEEPSEEK_MODEL, thinking: 'disabled' })).toEqual({
       model: DEEPSEEK_MODEL,

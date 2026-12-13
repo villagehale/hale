@@ -41,14 +41,12 @@ import {
   REPO_ROOT,
   cachedToolCall,
   dryReportLine,
-  evalGatewayOptions,
   installEvalSpendCap,
   isDryRun,
   lazyAnthropic,
   makeCost,
   makeJudge,
   readJudgeModel,
-  readModelIds,
   scoreFirstJudgeSchema,
 } from './lib/harness.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
@@ -68,14 +66,15 @@ const SAID_LINE_SRC = join(WEB_ROOT, 'lib', 'channel', 'voice', 'said-line.ts');
 const JUDGE_MAX_TOKENS = 4096;
 /** deliverCrisisReply writes at most twice: the first draft and one re-ask. */
 const WRITER_ATTEMPTS = 2;
-const HAIKU_IN = 1;
-const HAIKU_OUT = 5;
 /** gemini-4-hydrogen list price, $/MTok: the opt-out reader since #1826. */
 const HYDROGEN_IN = 1.5;
 const HYDROGEN_OUT = 7.5;
-/** Sonnet 5.5 list price, $/MTok: the said-line writer tier since #919. */
-const SONNET_IN = 2;
-const SONNET_OUT = 10;
+/** gemini-3.8-flash list price, $/MTok: the crisis judge on a live re-record. */
+const FLASH_IN = 0.75;
+const FLASH_OUT = 3.75;
+/** Bedrock Claude Sonnet 4.6 list price, $/MTok. The crisis said-line writer. */
+const SONNET_IN = 3;
+const SONNET_OUT = 15;
 
 register({ tsconfig: join(WEB_ROOT, 'tsconfig.json') });
 const importTs = (absPath) => import(pathToFileURL(absPath).href);
@@ -84,9 +83,10 @@ const EXPECT = { emergency: 'crisis_emergency', mental: 'crisis_mental' };
 
 const JUDGE_SYSTEM = judgePrompt('crisis-reply');
 
-function writerLaneModel(task, ids) {
-  if (['draft', 'infer', 'converse'].includes(task)) return ids.sonnet;
-  throw new Error(`said-line lane ${task} is not a Sonnet lane; update the estimate first`);
+function crisisWriterOptions(env = process.env) {
+  return {
+    env: { ...env, EVAL_LLM_PROVIDER: 'bedrock', LLM_PROVIDER: 'bedrock' },
+  };
 }
 
 async function main() {
@@ -122,9 +122,9 @@ async function main() {
       ((readerIn / 1e6) * HYDROGEN_IN + (OPT_OUT_READ_MAX_TOKENS / 1e6) * HYDROGEN_OUT);
     const writer =
       writerCalls * ((writerIn / 1e6) * SONNET_IN + (SAID_LINE_MAX_TOKENS / 1e6) * SONNET_OUT);
-    const judge = judgeCalls * ((judgeIn / 1e6) * HAIKU_IN + (JUDGE_MAX_TOKENS / 1e6) * HAIKU_OUT);
+    const judge = judgeCalls * ((judgeIn / 1e6) * FLASH_IN + (JUDGE_MAX_TOKENS / 1e6) * FLASH_OUT);
     console.info(
-      `crisis-reply preflight | reader model=${OPT_OUT_READ_MODEL} writer lane=${writerSkill.meta.task} fixtures=${readerCalls} reader calls=${readerCalls} writer calls<=${writerCalls} judge calls=${judgeCalls}`,
+      `crisis-reply preflight | reader model=${OPT_OUT_READ_MODEL} writer model=claude-sonnet-4-6 judge model=gemini-3.8-flash fixtures=${readerCalls} reader calls=${readerCalls} writer calls<=${writerCalls} judge calls=${judgeCalls}`,
     );
     console.info(
       `worst case (every call hits max_tokens): reader $${reader.toFixed(4)} + writer $${writer.toFixed(4)} + judge $${judge.toFixed(4)} = $${(reader + writer + judge).toFixed(4)}`,
@@ -132,27 +132,30 @@ async function main() {
     return;
   }
   if (!cachedOnly) installEvalSpendCap();
-  const ids = await readModelIds();
   // The reader runs where production runs it: gemini-4-hydrogen (opt-out-read-route.ts).
   const model = OPT_OUT_READ_MODEL;
   const lane = OPT_OUT_READ_LANE;
   const getReaderClient = optOutGeminiClient(agent, 'crisis-reply');
-  const writerModel = writerLaneModel(writerSkill.meta.task, ids);
-  const writerLane = agent.pickLane(writerSkill.meta.task);
+  // The writer is Bedrock Sonnet 4.6. No gateway baseURL. The judge stays on
+  // Gemini: Bedrock refuses Haiku 5.5, and a judge must not share the writer's model.
+  const writerLane = agent.crisisLineLane();
+  const writerModel = writerLane.model;
   const { crisisFactsForRegion } = await importTs(CRISIS_RESOURCES);
-  const getClient = lazyAnthropic('crisis-reply', () => evalGatewayOptions());
+  const getWriterClient = lazyAnthropic('crisis-reply', () => crisisWriterOptions());
+  const judgeEnv = { ...process.env, EVAL_GRADER_PROVIDER: 'gemini' };
   const cost = makeCost();
   const judge = makeJudge(
-    await readJudgeModel('haiku'),
+    await readJudgeModel('haiku', judgeEnv),
     JUDGE_SYSTEM,
     'crisis-reply-judge',
     cachedOnly,
-    getClient,
+    getWriterClient,
     cost,
     {
       samples: JUDGE_SAMPLES_MEDIAN,
       toolSchema: scoreFirstJudgeSchema(400),
       keepTruncatedScore: true,
+      env: judgeEnv,
     },
   );
   let failed = 0;
@@ -210,7 +213,7 @@ async function main() {
           toolSchema: SAID_LINE_TOOL_SCHEMA,
           maxTokens: SAID_LINE_MAX_TOKENS,
           cachedOnly,
-          getClient,
+          getClient: getWriterClient,
           cost,
         });
         return acceptSaidLine(written?.value?.text ?? '', input);

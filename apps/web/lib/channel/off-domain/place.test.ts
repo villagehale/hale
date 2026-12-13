@@ -797,12 +797,27 @@ describe('a named city, for a parent who did not give a postal code', () => {
       city: 'London',
       provinceOrState: 'Ontario',
     });
-    for (const city of ['London', 'Toronto', 'Halifax', 'Kingston']) {
+    for (const city of ['London', 'Kingston', 'Austin', 'Madison']) {
       expect(await resolveNamedCity({ city, region: null, country: null })).toEqual({
         status: 'unknown',
         reason: 'ambiguous',
       });
     }
+    expect(await resolveNamedCity({ city: 'Toronto', region: null, country: null })).toMatchObject({
+      status: 'known',
+      country: 'CA',
+      named: { city: 'Toronto', provinceOrState: 'Ontario' },
+    });
+    expect(await resolveNamedCity({ city: 'Halifax', region: null, country: null })).toMatchObject({
+      status: 'known',
+      country: 'CA',
+      named: { city: 'Halifax', provinceOrState: 'Nova Scotia' },
+    });
+    expect(await resolveNamedCity({ city: 'Leo', region: null, country: null })).toMatchObject({
+      status: 'known',
+      country: 'US',
+      named: { city: 'Leo', provinceOrState: 'Indiana' },
+    });
     expect(await resolveNamedCity({ city: 'Boise', region: null, country: null })).toMatchObject({
       status: 'known',
       country: 'US',

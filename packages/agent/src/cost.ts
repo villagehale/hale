@@ -1,5 +1,12 @@
 import type { AgentUsage } from './agent.js';
-import { DEEPSEEK_MODEL, HAIKU_MODEL, type ModelId, OPUS_MODEL, SONNET_MODEL } from './model.js';
+import {
+  CRISIS_LINE_MODEL,
+  DEEPSEEK_MODEL,
+  HAIKU_MODEL,
+  type ModelId,
+  OPUS_MODEL,
+  SONNET_MODEL,
+} from './model.js';
 
 /**
  * The one place a token becomes a dollar. Both processes price through here —
@@ -37,6 +44,9 @@ const RATES: Record<ModelId, ModelRate> = {
     cacheReadPerMTok: 0.003,
     cacheWritePerMTok: 0.15,
   },
+  // Sonnet 4.6, the crisis said-line writer. $3 / $15 per MTok; cache read
+  // stays the default 0.1x. Not a task-lane rate.
+  [CRISIS_LINE_MODEL]: { inputPerMTok: 3, outputPerMTok: 15 },
 };
 
 /**

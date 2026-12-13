@@ -80,8 +80,12 @@ describe('readColdStartMessage', { timeout: 20_000 }, () => {
     expect(counted.children.map((child) => child.ageMonths)).toEqual([36, 36]);
 
     const toronto = await readColdStartMessage('4 and 7 in Toronto');
-    expect(toronto.place).toBeNull();
-    expect(toronto.placeStatus).toBe('ambiguous');
+    expect(toronto.place).toMatchObject({
+      city: 'Toronto',
+      countryCode: 'CA',
+      province: 'Ontario',
+    });
+    expect(toronto.placeStatus).toBe('known');
     expect(toronto.children.map((child) => child.ageMonths)).toEqual([48, 84]);
 
     const kentucky = await readColdStartMessage('London, Kentucky, 4 and 7');
@@ -102,15 +106,47 @@ describe('readColdStartMessage', { timeout: 20_000 }, () => {
     expect(ontario.placeStatus).toBe('known');
   });
 
-  it('leaves a bare shared name ambiguous', async () => {
-    for (const text of ['London', 'Toronto', 'Halifax', 'Kingston']) {
+  it('leaves a name the census lists more than once ambiguous', async () => {
+    for (const text of ['London', 'Kingston']) {
       const read = await readColdStartMessage(text);
       expect(read.place).toBeNull();
       expect(read.placeStatus).toBe('ambiguous');
     }
+  });
+
+  it('places a name the census lists once, and does not let a child name replace it', async () => {
+    const toronto = await readColdStartMessage('Toronto');
+    expect(toronto.place).toMatchObject({
+      city: 'Toronto',
+      countryCode: 'CA',
+      province: 'Ontario',
+    });
     const halifax = await readColdStartMessage('Halifax, 4 and 7');
-    expect(halifax.place).toBeNull();
+    expect(halifax.place).toMatchObject({
+      city: 'Halifax',
+      countryCode: 'CA',
+      province: 'Nova Scotia',
+    });
     expect(halifax.children.map((child) => child.ageMonths)).toEqual([48, 84]);
+
+    const leo = await readColdStartMessage("We're in Toronto. Two kids, Maya is 7 and Leo is 4");
+    expect(leo.place).toMatchObject({ city: 'Toronto', countryCode: 'CA', province: 'Ontario' });
+    const reversed = await readColdStartMessage('Leo is 4, we are in Toronto');
+    expect(reversed.place).toMatchObject({ city: 'Toronto', countryCode: 'CA' });
+    const towns = await readColdStartMessage(
+      "We're in Toronto, kids are Austin 6 and Madison 4",
+    );
+    expect(towns.place).toMatchObject({ city: 'Toronto', countryCode: 'CA', province: 'Ontario' });
+
+    const onlyLeo = await readColdStartMessage('Leo is 4');
+    expect(onlyLeo.place).toBeNull();
+    expect(onlyLeo.placeStatus).toBe('none');
+    const livesInLeo = await readColdStartMessage("We're in Leo. Maya is 7");
+    expect(livesInLeo.place).toMatchObject({
+      city: 'Leo',
+      countryCode: 'US',
+      province: 'Indiana',
+    });
   });
 
   it('keeps a postal code when no city was named', async () => {
@@ -124,8 +160,12 @@ describe('readColdStartMessage', { timeout: 20_000 }, () => {
     expect(translated.place).toBeNull();
     expect(translated.placeStatus).toBe('none');
     const english = await readColdStartMessage('多伦多，一个4岁一个7岁', { city: 'Toronto' });
-    expect(english.place).toBeNull();
-    expect(english.placeStatus).toBe('ambiguous');
+    expect(english.place).toMatchObject({
+      city: 'Toronto',
+      countryCode: 'CA',
+      province: 'Ontario',
+    });
+    expect(english.placeStatus).toBe('known');
     expect(english.children.map((child) => child.ageMonths)).toEqual([48, 84]);
     const placed = await readColdStartMessage('多伦多，一个4岁一个7岁', {
       city: 'Toronto',

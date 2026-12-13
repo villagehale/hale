@@ -2192,7 +2192,7 @@ describe('friend voice onboarding', () => {
     });
   });
 
-  it('asks which city when the English name is shared, then places the named region', async () => {
+  it('places the English table name when the census lists that city once', async () => {
     vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
     const seen: { town?: string }[] = [];
     const { fake, transport, deps } = harness({
@@ -2222,17 +2222,64 @@ describe('friend voice onboarding', () => {
         throw new Error('radar catalog');
       },
     };
-    let turn = 0;
     deps.friendVoice = {
       async compose(input) {
         const scripted = await scriptedTurn(input);
-        turn += 1;
         scripted.capture.city = 'Toronto';
-        if (turn === 1) {
-          scripted.reply = '哪个多伦多？';
-          scripted.asks = true;
-        } else {
-          scripted.capture.region = 'Ontario';
+        const { capture, ...rest } = scripted;
+        const { parentRole, ...fields } = capture;
+        return {
+          ...rest,
+          capture: {
+            ...fields,
+            parentRole: parentRole?.role ?? null,
+            parentRoleBasis: parentRole?.basis ?? null,
+          },
+        };
+      },
+    };
+    const placed = await handleInboundSms(
+      fake.db,
+      inbound(transport, '多伦多，一个4岁一个7岁'),
+      deps,
+    );
+    expect(placed.status).toBe('provisioned');
+    expect(seen[0]?.town).toMatch(/Toronto/);
+    expect(transport.bodies()).toContain('https://www.torontopubliclibrary.ca/storytime');
+    expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place).toMatchObject({
+      city: 'Toronto',
+      countryCode: 'CA',
+      province: 'Ontario',
+    });
+    expect(fake.rows(schema.families)[0]).toMatchObject({ city: 'Toronto', countryCode: 'CA' });
+  });
+
+  it('persists Toronto when a child is named for a US town, and does not let that name replace it', async () => {
+    vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
+    const { fake, transport, deps } = harness({
+      voice: true,
+      weekFinder: {
+        async find() {
+          return { found: false, reason: 'no_picks' };
+        },
+      },
+    });
+    deps.radar = {
+      async compose() {
+        throw new Error('radar catalog');
+      },
+    };
+    deps.friendVoice = {
+      async compose(input) {
+        const scripted = await scriptedTurn(input);
+        // The model put the child's name in the city field. The place stays Toronto.
+        scripted.capture.city = input.parentWords.includes('Austin') ? 'Austin' : 'Leo';
+        scripted.capture.country = 'US';
+        if (input.parentWords.includes('Austin')) {
+          scripted.capture.children = [
+            { name: 'Austin', ageMonths: 72, agePrecision: 'years' },
+            { name: 'Madison', ageMonths: 48, agePrecision: 'years' },
+          ];
         }
         const { capture, ...rest } = scripted;
         const { parentRole, ...fields } = capture;
@@ -2246,22 +2293,39 @@ describe('friend voice onboarding', () => {
         };
       },
     };
-    const asked = await handleInboundSms(
+    const leo = await handleInboundSms(
       fake.db,
-      inbound(transport, '多伦多，一个4岁一个7岁'),
+      inbound(transport, "We're in Toronto. Two kids, Maya is 7 and Leo is 4"),
       deps,
     );
-    expect(asked.status).toBe('first_touch');
-    expect(seen).toHaveLength(0);
-    expect(transport.bodies().join('\n')).toMatch(/哪个多伦多/);
-    expect(transport.bodies().join('\n')).not.toMatch(/postal code|https?:\/\//i);
-    expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place).toBeNull();
+    expect(leo.status).toBe('provisioned');
+    expect(fake.rows(schema.families)[0]).toMatchObject({
+      city: 'Toronto',
+      countryCode: 'CA',
+      province: 'Ontario',
+    });
 
-    const placed = await handleInboundSms(fake.db, inbound(transport, 'Ontario'), deps);
-    expect(placed.status).toBe('provisioned');
-    expect(seen[0]?.town).toMatch(/Toronto/);
-    expect(transport.bodies()).toContain('https://www.torontopubliclibrary.ca/storytime');
-    expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place?.city).toBe('Toronto');
+    const { fake: austinDb, transport: austinTransport, deps: austinDeps } = harness({
+      voice: true,
+      weekFinder: {
+        async find() {
+          return { found: false, reason: 'no_picks' };
+        },
+      },
+    });
+    austinDeps.radar = deps.radar;
+    austinDeps.friendVoice = deps.friendVoice;
+    const austin = await handleInboundSms(
+      austinDb.db,
+      inbound(austinTransport, "We're in Toronto, kids are Austin 6 and Madison 4"),
+      austinDeps,
+    );
+    expect(austin.status).toBe('provisioned');
+    expect(austinDb.rows(schema.families)[0]).toMatchObject({
+      city: 'Toronto',
+      countryCode: 'CA',
+      province: 'Ontario',
+    });
   });
 });
 

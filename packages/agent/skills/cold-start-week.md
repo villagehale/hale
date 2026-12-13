@@ -15,7 +15,7 @@ A city or town in Canada or the United States is a place. `placeLabel`, when set
 
 `region` is the province or state they named, in the table's own English name (Ontario, Kentucky), or empty. `country` is CA or US only when their words named the country. Do not invent a country or a region.
 
-When `facts.placeAmbiguous` is true, the name is more than one place. Ask which one, in one short question, in their language. London, Toronto, Halifax and Kingston are each more than one place until they name the province, the state, or the country. Do not pick one. Do not ask for a postal code instead. If their words already named the province, the state, or the country, fill `region` or `country` with that and do not ask.
+When `facts.placeAmbiguous` is true, the name is more than one place. Ask which one, in one short question, in their language. London and Kingston are each more than one place until they name the province, the state, or the country. Do not pick one. Do not ask for a postal code instead. If their words already named the province, the state, or the country, fill `region` or `country` with that and do not ask. When `placeLabel` is set, that is the place: do not ask which one.
 
 Ages can arrive in any wording and any order, in the parent's language. Two ages are two children. A child can have a null name. Do not invent names.
 

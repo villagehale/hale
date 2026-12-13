@@ -78,7 +78,7 @@ import {
   LinqSendError,
   refuseGarbledText,
 } from '~/lib/channel/linq/transport';
-import { provinceOfPostal } from '~/lib/channel/off-domain/place';
+import { provinceOfPostal, soleLargeCensusPlace } from '~/lib/channel/off-domain/place';
 import {
   linqRefusedForCertain,
   plainTextWithoutLinks,
@@ -214,6 +214,7 @@ import {
   googleAnswered,
   kidsAreNamed,
   lastTranscriptAt,
+  namesAChild,
   newActivities,
   onboardingMissing,
   storedFromCapture,
@@ -3453,7 +3454,7 @@ async function friendOnboardingTurn(
       // reply, written next. This draft is read for its facts only.
       replyDiscardedWhen: async (capture) => {
         const next = storedFromCapture(prior, capture);
-        next.place = await withStatedPlace(capture, next.place);
+        next.place = await withStatedPlace(capture, next.place, next.collectedChildren);
         next.collectedChildren = fillAgesFromDates(next.collectedChildren, now);
         const kids = withKnownAges(next.collectedChildren, now);
         const settled = settledLocation(next.place ? persistPlace(next.place) : null, {
@@ -3465,7 +3466,7 @@ async function friendOnboardingTurn(
   );
   language = spoken.capture.language ?? language;
   const stored = storedFromCapture(prior, spoken.capture);
-  stored.place = await withStatedPlace(spoken.capture, stored.place);
+  stored.place = await withStatedPlace(spoken.capture, stored.place, stored.collectedChildren);
   stored.collectedChildren = fillAgesFromDates(stored.collectedChildren, now);
   const nextPlace = stored.place ? persistPlace(stored.place) : null;
   const collected: IntakeCollected = {
@@ -4653,34 +4654,67 @@ function persistPlace(place: FirstTouchPlace): NonNullable<FirstTouchPersisted['
   };
 }
 
+function samePlaceName(left: string, right: string): boolean {
+  const fold = (value: string) =>
+    value
+      .normalize('NFD')
+      .replace(/\p{M}+/gu, '')
+      .toLowerCase();
+  return fold(left) === fold(right);
+}
+
+/**
+ * A large place already read from the text (Toronto) is not replaced by a
+ * smaller town the model put in the city field (Leo, Indiana), unless the
+ * parent named the province or state.
+ */
+async function keepLargePlace(
+  place: FirstTouchPlace | null,
+  incoming: FirstTouchPlace,
+  region: string | null | undefined,
+): Promise<FirstTouchPlace> {
+  if (
+    place?.kind === 'city' &&
+    place.city &&
+    place.countryCode &&
+    incoming.city &&
+    !samePlaceName(incoming.city, place.city) &&
+    !region?.trim()
+  ) {
+    const prior = await soleLargeCensusPlace(place.city);
+    const next = await soleLargeCensusPlace(incoming.city);
+    if (prior && prior.country === place.countryCode && !next) return place;
+  }
+  return incoming;
+}
+
 async function withStatedPlace(
   capture: OnboardingCapture,
   place: FirstTouchPlace | null,
+  children: readonly { name: string | null }[],
 ): Promise<FirstTouchPlace | null> {
   const cityAges = firstTextCityAgesForInbound();
+  // A city field that is one of the children's names is the kid, not the town.
+  const city = capture.city && namesAChild(capture.city, children) ? null : capture.city;
+  const stated = {
+    postalCode: capture.postalCode,
+    city,
+    country: capture.country ?? null,
+    region: capture.region ?? null,
+  };
   if (intakeStatedPlaceEnabled()) {
-    const stated = await resolveStatedPlace({
-      postalCode: capture.postalCode,
-      city: capture.city,
-      country: capture.country ?? null,
-      region: capture.region ?? null,
-    });
-    if (stated) return stated;
+    const resolved = await resolveStatedPlace(stated);
+    if (resolved) return keepLargePlace(place, resolved, capture.region);
     if (!cityAges) return place;
   }
   if (!cityAges) return place;
-  const cold = await resolveColdStartPlace({
-    postalCode: capture.postalCode,
-    city: capture.city,
-    country: capture.country ?? null,
-    region: capture.region ?? null,
-  });
+  const cold = await resolveColdStartPlace(stated);
   if (!cold) return place;
   // A code in the same text is precision. It does not replace a city already read.
   if (cold.kind === 'postal' && !cold.city && place?.kind === 'city' && place.city) {
     return { ...place, postalCode: cold.postalCode ?? place.postalCode };
   }
-  return cold;
+  return keepLargePlace(place, cold, capture.region);
 }
 
 function intakeLocationFor(

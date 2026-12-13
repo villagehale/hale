@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AgentClient } from '@hale/agent';
-import { pickLane } from '@hale/agent';
+import { crisisLineLane, pickLane } from '@hale/agent';
 import { z } from 'zod';
 import { CHANNEL_SIGNIN_TTL_MS } from '~/lib/auth/channel-signin';
 import { prefixSentencesToBubbles } from '~/lib/channel/blank-line-bubbles';
@@ -17,6 +17,7 @@ import type { MomentUnwrittenReason } from '~/lib/channel/off-domain/moment-repl
 import { loadCronSkill } from '~/lib/cron/skill';
 import { foreignLinks, noteLinkGate, wordsAsHandsetReads } from '~/lib/format/link-shape';
 import type { ConnectorProvider } from '~/lib/integrations/google-oauth';
+import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import {
   type CrisisKind,
@@ -187,18 +188,52 @@ export function acceptSaidLine(text: string, input: SaidLineInput): string | nul
   return body;
 }
 
+const CRISIS_PURPOSES = new Set<SaidLinePurpose>(['crisis_emergency', 'crisis_mental']);
+
+/**
+ * The crisis writer route. Bedrock Sonnet 4.6, not the process route: Preview's
+ * parent-reply default is Gemini, and Bedrock refuses Claude 5.5. No base URL,
+ * so this is not the gateway.
+ */
+export function crisisLineRouteEnv(
+  base: Record<string, string | undefined> = process.env,
+): Record<string, string | undefined> {
+  return {
+    ...base,
+    LLM_PROVIDER: 'bedrock',
+    MODEL_ROUTE_PARENT_REPLY: `bedrock:${crisisLineLane().model}`,
+  };
+}
+
+let crisisWriter: AgentClient | undefined;
+
+function crisisWriterClient(): AgentClient {
+  crisisWriter ??= budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, {
+    stage: 'spoken_line',
+    env: crisisLineRouteEnv(),
+  });
+  return crisisWriter;
+}
+
 export function createSaidLineWriter(
   clientOrResolver: AgentClient | (() => AgentClient),
 ): SaidLineWriter {
   return {
     async write(input) {
       try {
-        const client =
-          typeof clientOrResolver === 'function' ? clientOrResolver() : clientOrResolver;
+        // Tests inject the client and replay a recording. Production crisis
+        // replies use Bedrock Sonnet 4.6. Vitest sets VITEST, so a recording
+        // keeps the client it was given.
+        const crisis = CRISIS_PURPOSES.has(input.purpose) && process.env.VITEST !== 'true';
+        const client = crisis
+          ? crisisWriterClient()
+          : typeof clientOrResolver === 'function'
+            ? clientOrResolver()
+            : clientOrResolver;
         const skill = await loadCronSkill('said-line');
         const { value } = await forceToolJson({
           client,
-          lane: pickLane(skill.meta.task),
+          lane: crisis ? crisisLineLane() : pickLane(skill.meta.task),
           system: skill.instructions,
           userMessage: saidLineUserMessage(input),
           toolName: 'said_line',

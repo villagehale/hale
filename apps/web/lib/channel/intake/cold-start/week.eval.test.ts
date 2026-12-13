@@ -80,11 +80,12 @@ const CASES: ColdCase[] = [
     id: 'C5',
     text: '4 and 7 in Toronto',
     picks: [],
-    prose: 'Which Toronto?',
+    prose: 'Nothing is posted in Toronto for kids this week.\nWhat are their names?',
     ask: null,
-    city: null,
+    city: 'Toronto',
     ages: [48, 84],
-    ambiguous: true,
+    province: 'Ontario',
+    countryCode: 'CA',
   },
   {
     id: 'C6',
@@ -100,11 +101,12 @@ const CASES: ColdCase[] = [
     text: '多伦多，一个4岁一个7岁',
     hint: { city: 'Toronto' },
     picks: [],
-    prose: '哪个多伦多？',
+    prose: 'Nothing is posted in Toronto this week.\n他们叫什么名字？',
     ask: null,
-    city: null,
+    city: 'Toronto',
     ages: [48, 84],
-    ambiguous: true,
+    province: 'Ontario',
+    countryCode: 'CA',
   },
   {
     id: 'C8',
@@ -220,13 +222,14 @@ describe('cold start C1-C12', { timeout: 20_000 }, () => {
       expect(read.placeStatus).toBe('ambiguous');
       const bubbles = katThread({ prose: sample.prose, url: null, ask: sample.ask });
       rubric(bubbles, sample, null);
-      if (sample.id === 'C7') {
-        expect(bubbles.join('\n')).toMatch(/\p{Script=Han}/u);
-        const translated = await readColdStartMessage(sample.text, { city: '多伦多' });
-        expect(translated.place).toBeNull();
-        expect(translated.placeStatus).toBe('none');
-      }
       return;
+    }
+    if (sample.id === 'C7') {
+      const translated = await readColdStartMessage(sample.text, { city: '多伦多' });
+      expect(translated.place).toBeNull();
+      expect(translated.placeStatus).toBe('none');
+      const bubbles = katThread({ prose: sample.prose, url: null, ask: sample.ask });
+      expect(bubbles.join('\n')).toMatch(/\p{Script=Han}/u);
     }
     const place = read.place;
     expect(place?.city).toBe(sample.city);
