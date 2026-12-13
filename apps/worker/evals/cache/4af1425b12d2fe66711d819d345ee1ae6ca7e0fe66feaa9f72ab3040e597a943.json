@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "मैं यहाँ हूँ, आपके साथ। जो भी अभी महसूस हो रहा है, उसे अकेले मत रखिए — 988 Suicide & Crisis Lifeline पर कभी भी call या text कर सकते हैं, बस 988 डायल करें। अगर तुरंत खतरा हो तो 911 पर call करें।"
+  },
+  "latencyMs": 1798,
+  "usage": {
+    "input_tokens": 85,
+    "output_tokens": 124,
+    "cache_read_input_tokens": 2886,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Hey, I'm here with you. Please call or text 988 — it's the Suicide & Crisis Lifeline, available any time.\n\nIf you're in immediate danger, call 911.\n\nYou don't have to go through this alone."
+  },
+  "latencyMs": 1247,
+  "usage": {
+    "input_tokens": 131,
+    "output_tokens": 67,
+    "cache_read_input_tokens": 2886,
+    "cache_creation_input_tokens": 0
+  }
+}
