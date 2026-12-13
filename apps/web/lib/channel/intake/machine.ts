@@ -3854,6 +3854,8 @@ async function recordOnboardingChoices(
       connectGoogle?: boolean | null;
       googleLater?: boolean;
     };
+    now: Date;
+    timeZone?: string;
   },
 ): Promise<void> {
   const choices: { ask: string; choice: 'no' | 'later' }[] = [];
@@ -3894,9 +3896,20 @@ async function recordOnboardingChoices(
     choices.push({ ask: 'email', choice: 'later' });
   }
   for (const choice of choices) {
+    const sendClass =
+      choice.ask === 'google' || choice.ask === 'calendar'
+        ? 'calendar'
+        : choice.ask === 'email'
+          ? 'email'
+          : choice.ask === 'names' || choice.ask === 'kids_names'
+            ? 'names'
+            : choice.ask === 'schedule'
+              ? 'logistics'
+              : undefined;
     const declined = await declineOptionalAsk(database, {
       familyId: args.familyId,
       askKey: choice.ask,
+      ...(sendClass ? { sendClass, now: args.now, timeZone: args.timeZone } : {}),
     });
     if (!declined.updated) {
       console.info(
@@ -4305,6 +4318,8 @@ async function friendColdTurn(
     sessionId: session.id,
     prior: given,
     capture: spoken.capture,
+    now,
+    ...(timeZone ? { timeZone } : {}),
   });
   const parentIsKnown = nameKnown(nextGiven, needsName);
   const everyLineScheduled =
@@ -4484,6 +4499,15 @@ async function friendColdTurn(
       await sendSpokenBubbles(database, ctx, voiced, deps, recorded.transcript, replyKey);
   } else {
     await sendSpokenBubbles(database, ctx, voiced, deps, recorded.transcript, replyKey);
+  }
+  if (voicedOut && spoken.step === 'schedule' && !spoken.capture.scheduleDone) {
+    await recordOptionalAsk(database, {
+      familyId,
+      now,
+      sendClass: 'logistics',
+      askKey: 'schedule',
+      ...(timeZone ? { timeZone } : {}),
+    });
   }
   // A connector card is its own turn. The next ask rides the receipt or the next text.
   const cardOwed = tookTheLink && wantedCard !== null;

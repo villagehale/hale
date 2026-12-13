@@ -30,6 +30,7 @@ import {
   intakeRegistrationLookup,
 } from '~/lib/channel/intake/live-registration';
 import type { IntakeDeps } from '~/lib/channel/intake/machine';
+import { optOutReadEnv } from '~/lib/channel/intake/opt-out-read-route';
 import { createOptOutReader, sharedOptOutReader } from '~/lib/channel/intake/opt-out-reader';
 import type { OptOutRecoveryDeps } from '~/lib/channel/intake/opt-out-recovery';
 import { createRadarComposer } from '~/lib/channel/intake/radar';
@@ -368,6 +369,7 @@ export async function enqueueChannelMessageReceived(job: ChannelMessageReceivedJ
 export function optOutRecoveryPorts(database: Database, now: Date): OptOutRecoveryDeps {
   const client = budgetedAnthropic(OPT_OUT_RECOVERY_CLIENT_OPTIONS, {
     stage: 'inbound_screen',
+    env: optOutReadEnv(),
   });
   return {
     reader: createOptOutReader(client),

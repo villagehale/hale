@@ -6,9 +6,7 @@ import {
   type RunAgentArgs,
   type RunAgentResult,
   type Skill,
-  agentRunCostUsd,
   pickLane,
-  pickModel,
   runAgent,
   withoutMark,
 } from '@hale/agent';
@@ -35,6 +33,7 @@ import {
   noteCapabilityCorrectionTool,
   noteCapabilityDeclinedTool,
 } from '~/lib/channel/capabilities/tools';
+import { coachRunCostUsd, servedParentReplyModel } from '~/lib/channel/coach/coach-reply-route';
 import { TURN_TIMEOUT } from '~/lib/channel/config';
 import {
   groupPlanDraftPort,
@@ -308,6 +307,8 @@ export interface ChannelRunRecord {
   cacheReadTokens: number;
   cacheWriteTokens: number;
   langfuseTraceId: string | null;
+  /** The model the route served. The converse lane id is not that model. */
+  modelUsed: string;
 }
 
 /**
@@ -1512,7 +1513,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 ? pickLane('answer').model
                 : answeredOnCheapLane
                   ? pickLane('answer').model
-                  : pickModel(skillForTurn.meta.task);
+                  : servedParentReplyModel();
               trace.recordGeneration(`${CHANNEL_AGENT_NAME}-loop`, {
                 model: modelUsed,
                 usage: result.usage,
@@ -1525,11 +1526,12 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 latencyMs: Date.now() - startedAt,
                 promptTokens: result.usage.promptTokens,
                 completionTokens: result.usage.completionTokens,
-                costUsd: agentRunCostUsd(modelUsed, result.usage),
+                costUsd: coachRunCostUsd(modelUsed, result.usage),
                 promptCacheHit: result.usage.cacheReadTokens > 0,
                 cacheReadTokens: result.usage.cacheReadTokens,
                 cacheWriteTokens: result.usage.cacheCreationTokens,
                 langfuseTraceId: trace.traceId,
+                modelUsed,
               });
 
               const failTurn = (message: string, cause?: unknown, untouched = false): never => {
@@ -2162,7 +2164,7 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
       await recordAgentRun(database, {
         familyId: run.familyId,
         agentName: run.agentName,
-        modelUsed: pickModel('converse'),
+        modelUsed: run.modelUsed,
         promptTokens: run.promptTokens,
         completionTokens: run.completionTokens,
         costUsd: run.costUsd,
