@@ -46,7 +46,7 @@ describe('cold start city field', () => {
     const skill = await loadCronSkill('cold-start-week');
     expect(skill.instructions).toMatch(/多伦多 is Toronto/);
     expect(skill.instructions).toMatch(/placeAmbiguous/);
-    expect(skill.instructions).toMatch(/London and Kingston/);
+    expect(skill.instructions).toMatch(/London, Toronto, Halifax and Kingston/);
 
     const facts = (input: FriendVoiceInput) =>
       (friendVoiceContext(input) as { facts: Record<string, unknown> }).facts;

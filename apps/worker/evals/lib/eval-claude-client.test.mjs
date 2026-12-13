@@ -1,16 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { evalClaudeClient } from './harness.mjs';
+import { evalClaudeClient, wrapEvalAnthropic } from './harness.mjs';
+
+/** Construction only. The wrapper is what the trace guard requires; PostHog-off it returns the client. */
+function tracedClient(options) {
+  return wrapEvalAnthropic(evalClaudeClient(options), {
+    suite: 'eval-claude-client',
+    stage: 'unattributed',
+  });
+}
 
 describe('evalClaudeClient', () => {
   it('refuses a live call with no gateway base URL and no Bedrock route', () => {
-    expect(() => evalClaudeClient({ env: { EVAL_LLM_PROVIDER: 'anthropic' } })).toThrow(
+    expect(() => tracedClient({ env: { EVAL_LLM_PROVIDER: 'anthropic' } })).toThrow(
       /no direct Anthropic client/,
     );
-    expect(() => evalClaudeClient({ env: {} })).toThrow(/no direct Anthropic client/);
+    expect(() => tracedClient({ env: {} })).toThrow(/no direct Anthropic client/);
   });
 
   it('builds a Bedrock client when EVAL_LLM_PROVIDER=bedrock and no base URL is set', () => {
-    const client = evalClaudeClient({
+    const client = tracedClient({
       env: {
         EVAL_LLM_PROVIDER: 'bedrock',
         BEDROCK_AWS_REGION: 'us-east-1',
