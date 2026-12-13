@@ -1,6 +1,7 @@
 import type { ActivityPromise } from '~/lib/channel/activity/commitment';
 import type { CapabilityNotes } from '~/lib/channel/capabilities/ledger';
 import type { ExperienceCardIntent } from '~/lib/channel/coach/experience-card-tool';
+import type { FindTurnReading } from '~/lib/channel/coach/find-private';
 import type { ReactionChoice } from '~/lib/channel/coach/reaction-tool';
 import type { InboundMediaPart } from '~/lib/channel/inbound-media';
 import type { PhotoDateOffer, PhotoKeep } from '~/lib/channel/inbound-photo-dates';
@@ -42,6 +43,12 @@ export interface ChannelTurn {
   /** The thread this turn belongs to; the parent's message is already appended. */
   conversationId: string;
   body: string;
+  /**
+   * The find-turn read, already started beside the screen. The coach awaits
+   * this promise. Absent when the runtime is called on its own, and the coach
+   * starts the read once the transcript is in.
+   */
+  findTurnReading?: Promise<FindTurnReading>;
   now: Date;
   /**
    * What Hale is still waiting to hear back about, as the short noun phrases HALE ITSELF
@@ -253,6 +260,16 @@ export interface ChannelCoachRuntime {
    * forever with nothing saying why.
    */
   respond(turn: ChannelTurn, rejectedLastAttempt: readonly string[]): Promise<ChannelTurnResult>;
+  /**
+   * Starts the find-turn read once the deterministic handlers have declined.
+   * The coach awaits the promise from {@link ChannelTurn.findTurnReading} and
+   * does not read again. Absent on a stub or a test coach.
+   */
+  prereadFindTurn?(input: {
+    text: string;
+    conversationId: string;
+    signal?: AbortSignal;
+  }): Promise<FindTurnReading>;
 }
 
 /**

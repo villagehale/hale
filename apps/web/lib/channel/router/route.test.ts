@@ -934,6 +934,83 @@ describe('routing order', () => {
     expect(given).toBe(started[0]);
   });
 
+  it('starts the find read after the handlers and hands the coach that same read', async () => {
+    const order: string[] = [];
+    const reading = Promise.resolve({ findTurn: false as const, reason: 'not_find' as const });
+    const coach = fakeCoach();
+    let seen: Promise<unknown> | undefined;
+    const withFind: ChannelCoachRuntime = {
+      ...coach,
+      prereadFindTurn(input) {
+        order.push(`find:${input.text}`);
+        return reading;
+      },
+      async respond(turn, rejected) {
+        order.push('coach');
+        seen = turn.findTurnReading;
+        return coach.respond(turn, rejected);
+      },
+    };
+    const lane: OffDomainLane = {
+      preread(text) {
+        order.push(`preread:${text}`);
+        return Promise.resolve(screenedAs(IN_DOMAIN));
+      },
+      async consider() {
+        order.push('consider');
+        return IN_DOMAIN;
+      },
+    };
+    const handler = passingHandler('approval');
+    const watched: DeterministicHandler = {
+      ...handler,
+      async handle(db, ctx) {
+        order.push('handler');
+        return handler.handle(db, ctx);
+      },
+    };
+    const h = harness({
+      context: { body: 'anything on saturday' },
+      handlers: [watched],
+      offDomain: lane,
+      coach: withFind,
+    });
+
+    const result = await routeChannelMessage(h.deps, job());
+
+    expect(result.status).toBe('agent_replied');
+    expect(order).toEqual([
+      'preread:anything on saturday',
+      'handler',
+      'find:anything on saturday',
+      'consider',
+      'coach',
+    ]);
+    expect(seen).toBe(reading);
+  });
+
+  it('a turn a handler claims does not start the find read', async () => {
+    let finds = 0;
+    const coach = fakeCoach();
+    const withFind: ChannelCoachRuntime = {
+      ...coach,
+      prereadFindTurn() {
+        finds += 1;
+        return Promise.resolve({ findTurn: false, reason: 'not_find' });
+      },
+    };
+    const h = harness({
+      context: { body: 'done' },
+      handlers: [claimingHandler('health', 'Ok.')],
+      coach: withFind,
+    });
+
+    const result = await routeChannelMessage(h.deps, job());
+
+    expect(result.status).toBe('handled');
+    expect(finds).toBe(0);
+  });
+
   it('a turn a handler claims runs the read but never GATE 4 (E7)', async () => {
     let prereads = 0;
     const lane = fakeLane(IN_DOMAIN);

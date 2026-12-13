@@ -1,7 +1,7 @@
 import { type AgentClient, BEDROCK_FAILOVER_MODEL, GEMINI_FLASH_MODEL } from '@hale/agent';
 import type { TurnOfferLedger } from '~/lib/channel/coach/tools';
 import { TURN_FAST_REPLY_ATTEMPT_MS } from '~/lib/channel/config';
-import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
+import { budgetedAnthropic } from '~/lib/pipeline/client';
 
 /** Gemini Flash. The one Flash id, shared with the other background lanes. */
 export const FAST_REPLY_MODEL = GEMINI_FLASH_MODEL;
@@ -67,27 +67,6 @@ export function createFastReplyClient(options?: {
     {
       timeout: options?.timeout ?? TURN_FAST_REPLY_ATTEMPT_MS,
       maxRetries: 1,
-      ...(options?.fetch ? { fetch: options.fetch } : {}),
-    },
-    { stage: 'coach', env: fastReplyRouteEnv(options?.env) },
-  );
-}
-
-/**
- * A lit Kat 1:1 reply. Same Flash route as the fast reply, with the coach's own
- * timeout: a tool round still has to finish. Hydrogen at thinkingLevel low was
- * 15–20s on this prompt (Preview, Dec 13); the prefill of the coach skill is
- * what that model spends, and Flash is the conversational lane.
- */
-export function createKatReplyClient(options?: {
-  fetch?: typeof fetch;
-  env?: Record<string, string | undefined>;
-  timeout?: number;
-}): AgentClient {
-  return budgetedAnthropic(
-    {
-      timeout: options?.timeout ?? HOT_SMS_CLIENT_OPTIONS.timeout,
-      maxRetries: HOT_SMS_CLIENT_OPTIONS.maxRetries,
       ...(options?.fetch ? { fetch: options.fetch } : {}),
     },
     { stage: 'coach', env: fastReplyRouteEnv(options?.env) },

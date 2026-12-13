@@ -1,7 +1,9 @@
 import {
   type AgentUsage,
+  BEDROCK_FAILOVER_MODEL,
   agentRunCostUsd,
   pickModel,
+  resolveTaskFallback,
   resolveTaskRoute,
   tryEstimateCostUsd,
 } from '@hale/agent';
@@ -12,10 +14,10 @@ import {
  * `KAT_REPLY_ENABLED` loads the Kat addendum on a direct turn. It does not
  * change this function. With no `MODEL_ROUTE_PARENT_REPLY`, `MODEL_ROUTES`
  * parent_reply route, or `LLM_PROVIDER`, `parent_reply` is gemini-4-hydrogen.
- * A lit 1:1 turn does not call that route: production asks the kat reply
- * client (Gemini Flash, thinkingLevel low) and records that model. An
- * explicit route still wins for every other parent reply. With no model on
- * the route, the converse lane id is what the row records.
+ * That class asks Gemini at thinkingLevel low with thought summaries off.
+ * {@link coachReplyRouteEnv} is what the production coach client fails over
+ * with. An explicit route still wins. With no model on the route, the
+ * converse lane id is what the row records.
  */
 export function servedParentReplyModel(
   env: Record<string, string | undefined> = process.env,
@@ -30,6 +32,22 @@ export function servedParentReplyModel(
     );
   }
   return pickModel('converse');
+}
+
+/**
+ * Env for the production coach client. The route stays the process
+ * `parent_reply` route. When nothing has configured a fallback, a miss on
+ * that route fails over to Bedrock Opus 4.6. A fallback already set, including
+ * one in `MODEL_ROUTES`, is left as it is.
+ */
+export function coachReplyRouteEnv(
+  base: Record<string, string | undefined> = process.env,
+): Record<string, string | undefined> {
+  if (resolveTaskFallback('parent_reply', base)) return base;
+  return {
+    ...base,
+    MODEL_FALLBACK_PARENT_REPLY: `bedrock:${BEDROCK_FAILOVER_MODEL}`,
+  };
 }
 
 /**

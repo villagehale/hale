@@ -27,7 +27,6 @@ import type { TranscriptMessage } from '~/lib/coach/conversation';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { linkRef } from './activity-links';
 import { katReplyEnabled } from './bubbles';
-import { FAST_REPLY_MODEL } from './fast-reply';
 import { findReplyNotJudged } from './find-reasoning-judge';
 import { OPTIONAL_CONTEXT_BUDGET_MS } from './optional-read';
 import { coachEmailReader } from './read-email-tool';
@@ -1796,30 +1795,59 @@ describe('channelCoachRuntime · one best find on a 1:1 (VIL-913)', () => {
     expect(dark.reply).toBe(lines.join(' '));
   });
 
-  it('a lit kat reply asks the conversational client and records Flash', async () => {
-    const kat = { id: 'kat' } as never;
-    const slow = { id: 'slow' } as never;
-    const seen: unknown[] = [];
-    const models: string[] = [];
-    const runAgent: ChannelCoachPorts['runAgent'] = async (args) => {
-      seen.push(args.client);
-      return answering('ok')(args);
-    };
-    const recordRun: ChannelCoachPorts['recordRun'] = async (run) => {
-      models.push(run.modelUsed);
-    };
-    const wired = { runAgent, recordRun, client: () => slow, katClient: () => kat };
+  it('starts the find read without waiting for the skill', async () => {
+    let releaseSkill: () => void = () => {};
+    const skillGate = new Promise<void>((resolve) => {
+      releaseSkill = resolve;
+    });
+    let findStarted = false;
+    const p = ports({
+      loadSkill: () => skillGate.then(() => SKILL),
+      readFindTurn: async () => {
+        findStarted = true;
+        releaseSkill();
+        return { findTurn: false, reason: 'not_find' };
+      },
+      runAgent: answering('Saturday at 10.'),
+    });
+    const pending = channelCoachRuntime(p).respond(turn('swim Saturday'), []);
     try {
-      vi.stubEnv('KAT_REPLY_ENABLED', 'true');
-      await channelCoachRuntime(ports(wired)).respond(turn('thanks'), []);
-      await channelCoachRuntime(ports(wired)).respond({ ...turn('thanks'), audience: 'group' }, []);
-      vi.stubEnv('KAT_REPLY_ENABLED', '');
-      await channelCoachRuntime(ports(wired)).respond(turn('thanks'), []);
+      const result = await Promise.race([
+        pending,
+        new Promise<never>((_, reject) => {
+          setTimeout(() => reject(new Error('find waited on the skill')), 500);
+        }),
+      ]);
+      expect(findStarted).toBe(true);
+      expect(result.reply).toContain('Saturday');
     } finally {
-      vi.unstubAllEnvs();
+      releaseSkill();
     }
-    expect(seen).toEqual([kat, slow, slow]);
-    expect(models).toEqual([FAST_REPLY_MODEL, 'gemini-4-hydrogen', 'gemini-4-hydrogen']);
+  });
+
+  it('uses the find reading the router already started', async () => {
+    let reads = 0;
+    let instructions = '';
+    const p = ports({
+      readFindTurn: async () => {
+        reads += 1;
+        return { findTurn: false, reason: 'not_find' };
+      },
+      runAgent: async (args) => {
+        instructions = [args.skill.instructions, ...(args.systemExtras ?? [])].join('\n');
+        return answering('Saturday at 10.')(args);
+      },
+    });
+    const { reply } = await channelCoachRuntime(p).respond(
+      {
+        ...turn("what's on this weekend"),
+        findTurnReading: Promise.resolve({ findTurn: true }),
+      },
+      [],
+    );
+    expect(reads).toBe(0);
+    expect(reply).toContain('Saturday');
+    expect(instructions).toContain('Keep the finding to yourself');
   });
 });
 
