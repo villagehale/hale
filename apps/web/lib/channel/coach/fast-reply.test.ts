@@ -4,6 +4,7 @@ import {
   FAST_REPLY_FALLBACK_MODEL,
   FAST_REPLY_MODEL,
   createFastReplyClient,
+  createKatReplyClient,
   fastReplyRouteEnv,
 } from './fast-reply';
 
@@ -51,5 +52,29 @@ describe('fast reply client', () => {
     expect(hosts[1]).toContain('bedrock');
     expect(hosts[1]).toContain('claude-opus-4-6-v1');
     expect(hosts.some((href) => href.includes('ai-gateway.vercel.sh'))).toBe(false);
+  });
+
+  it('a lit kat reply asks Gemini Flash, not hydrogen', async () => {
+    const hosts: string[] = [];
+    const fetchImpl = (async (url: string | URL | Request) => {
+      const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+      hosts.push(href);
+      return new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: 'ok' }] }, finishReason: 'STOP' }],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    }) as typeof fetch;
+    const client = createKatReplyClient({ env: KEYS, fetch: fetchImpl });
+    await client.messages.create({
+      model: 'claude-sonnet-5-5',
+      max_tokens: 8,
+      messages: [{ role: 'user', content: 'hi' }],
+    });
+    expect(hosts).toHaveLength(1);
+    expect(hosts[0]).toContain(FAST_REPLY_MODEL);
+    expect(hosts[0]).not.toContain('gemini-4-hydrogen');
+    expect(hosts[0]).not.toContain('ai-gateway.vercel.sh');
   });
 });

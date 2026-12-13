@@ -3,6 +3,7 @@ import { smsSegments } from '~/lib/channel/sms-segments';
 import { linkRef } from './activity-links';
 import {
   joinReplyBubbles,
+  katReplyBreaks,
   pageBubbles,
   plainText,
   redactTeenNames,
@@ -858,6 +859,18 @@ describe('settleKatReplyBubbles', () => {
       words.filter((bubble) => bubble.length <= 80).length / words.length,
     ).toBeGreaterThanOrEqual(0.8);
     expect(words.join(' ')).toBe(LONG);
+  });
+
+  it('keeps each single-newline line when kat breaks are opened', () => {
+    const lines = ['Swim is Saturday at 10.', 'Wellesley pool, drop in.', 'Want me to add it?'];
+    const raw = lines.join('\n');
+    expect(lines.join(' ').length).toBeLessThanOrEqual(80);
+    expect(toSmsBubbles(raw, { children: [], now: NOW, bubbles: true })).toEqual([lines.join(' ')]);
+    expect(
+      settleKatReplyBubbles(
+        toSmsBubbles(katReplyBreaks(raw), { children: [], now: NOW, bubbles: true }),
+      ),
+    ).toEqual(lines);
   });
 
   it('leaves a short bubble as the model wrote it', () => {

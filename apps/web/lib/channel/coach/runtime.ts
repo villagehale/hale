@@ -167,7 +167,12 @@ import {
   augmentCoachSkillForExperienceCards,
   shareExperienceCardTool,
 } from './experience-card-tool';
-import { createFastReplyClient, foundThisTurn } from './fast-reply';
+import {
+  FAST_REPLY_MODEL,
+  createFastReplyClient,
+  createKatReplyClient,
+  foundThisTurn,
+} from './fast-reply';
 import {
   type FindTurnReading,
   augmentCoachSkillForFindPrivate,
@@ -219,6 +224,7 @@ import { registrationDateHandedToTurn } from './registration-date-handed';
 import {
   type ReplyChild,
   joinReplyBubbles,
+  katReplyBreaks,
   redactTeenNames,
   settleKatReplyBubbles,
   toSmsBubbles,
@@ -501,11 +507,17 @@ export interface ChannelCoachPorts {
   loadCalendarYesGrounding?(familyId: string): Promise<CalendarYesRead>;
   runAgent(args: RunAgentArgs): Promise<RunAgentResult>;
   /**
-   * The fast reply's client: Gemini Flash, failing over to Gateway Haiku. Absent uses
+   * The fast reply's client: Gemini Flash, failing over to Bedrock Opus 4.6. Absent uses
    * {@link createFastReplyClient}. A test injects one so the cutover never builds a
    * client that needs a key.
    */
   fastClient?: () => AgentClient;
+  /**
+   * A lit Kat 1:1 reply. Gemini Flash at thinkingLevel low, same failover, on the
+   * coach timeout. Absent keeps {@link client}: evals and tests stay on the
+   * recorded parent_reply route.
+   */
+  katClient?: () => AgentClient;
   /**
    * Page #ops the moment the slow path is stopped. Production wires {@link pageOps}.
    * Absent is logged by name and the fast reply still goes (rule #11): a missing page
@@ -1241,6 +1253,8 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               // reply and the send still have to finish.
               const slowSignal =
                 turnSignal && cutover ? AbortSignal.any([turnSignal, cutover.signal]) : turnSignal;
+              const replyClient = () =>
+                katReplyLit && ports.katClient ? ports.katClient() : ports.client();
               const runCoach = (
                 attachments: Anthropic.ContentBlockParam[],
                 coachContext: object,
@@ -1251,7 +1265,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   ...(!degraded && systemExtras ? { systemExtras } : {}),
                   context: degraded ? dropOptionalCoachContext(coachContext) : coachContext,
                   tools,
-                  client: ports.client(),
+                  client: replyClient(),
                   maxSteps: MAX_STEPS,
                   maxTokens: MAX_TOKENS,
                   // VIL-893. The coach's tools, all lit, compile to a grammar over the API's
@@ -1296,7 +1310,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                       skill: { ...skillForAgent, instructions: prefix },
                       context: dropOptionalCoachContext(coachContext),
                       tools,
-                      client: ports.client(),
+                      client: replyClient(),
                       maxSteps: MAX_STEPS,
                       maxTokens: MAX_TOKENS,
                       strictTools: false,
@@ -1513,7 +1527,9 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 ? pickLane('answer').model
                 : answeredOnCheapLane
                   ? pickLane('answer').model
-                  : servedParentReplyModel();
+                  : katReplyLit && ports.katClient
+                    ? FAST_REPLY_MODEL
+                    : servedParentReplyModel();
               trace.recordGeneration(`${CHANNEL_AGENT_NAME}-loop`, {
                 model: modelUsed,
                 usage: result.usage,
@@ -1690,15 +1706,13 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               };
               // A lit turn's reply breaks between bubbles and nowhere else. A Gmail draft
               // notice is a receipt to read, so it is one bubble. Kat reply, when it is
-              // lit, breaks a bubble past one phone line where the model already broke
-              // the sentence. A dark turn is the branch below.
+              // lit, keeps each line the model wrote, then breaks a line past one phone
+              // line where the model already paused. A dark turn is the branch below.
               const reply =
                 katReply && !noticeReady
                   ? joinReplyBubbles(
                       settleKatReplyBubbles(
-                        bubblesLit
-                          ? toSmsBubbles(spoken, { ...smsArgs, bubbles: true })
-                          : [toSmsReply(spoken, smsArgs)],
+                        toSmsBubbles(katReplyBreaks(spoken), { ...smsArgs, bubbles: true }),
                       ),
                     )
                   : bubblesLit
@@ -1855,6 +1869,13 @@ function anthropicClient(): AgentClient {
   return defaultClient;
 }
 
+let katReplyClient: AgentClient | undefined;
+
+function katReplyAnthropic(): AgentClient {
+  katReplyClient ??= createKatReplyClient();
+  return katReplyClient;
+}
+
 /**
  * The production wiring: the one place the runtime meets real tables, the real skill
  * file, and the real reviewer. The draft port is bound to the SAME approval engine the
@@ -1874,6 +1895,7 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
   const findTurnReader = createFindTurnReader(anthropicClient);
   return {
     client: anthropicClient,
+    katClient: katReplyAnthropic,
     onCutover: async ({ channelMessageId }) => {
       await pageOps(database, {
         site: 'coach_turn_deadline',

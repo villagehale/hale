@@ -78,20 +78,25 @@ function supportsThinkingLevel(model) {
  * xhigh is the high-stakes-judgment lane. It used to fall through to low.
  *
  * gemini-4-hydrogen at medium holds the first bubble past the find budget.
- * Parent replies and intake triage (background_classify_extract) stay at low.
+ * Every parent reply stays at low, including Flash: medium on that lane is the
+ * 30s screen read. Intake triage on hydrogen stays at low. Gemini 4 has no
+ * lower legal level (MINIMAL and thinkingBudget both 400).
  */
 function thinkingLevelFor(model, params, taskClass) {
-  if (
-    model === 'gemini-4-hydrogen' &&
-    (taskClass === 'parent_reply' || taskClass === 'background_classify_extract')
-  ) {
-    return 'low';
-  }
+  if (taskClass === 'parent_reply') return 'low';
+  if (model === 'gemini-4-hydrogen' && taskClass === 'background_classify_extract') return 'low';
   const effort = params.output_config?.effort;
   if (params.thinking?.type === 'disabled' || !params.thinking) return 'low';
   if (effort === 'max' || effort === 'xhigh') return 'high';
   if (effort === 'high') return 'medium';
   return 'low';
+}
+
+function thinkingConfigFor(model, params, taskClass) {
+  const thinkingConfig = { thinkingLevel: thinkingLevelFor(model, params, taskClass) };
+  // Thought summaries are not the reply. A parent-reply turn does not wait on them.
+  if (taskClass === 'parent_reply') thinkingConfig.includeThoughts = false;
+  return thinkingConfig;
 }
 
 // ── request: Anthropic -> Gemini ─────────────────────────────────────────────
@@ -296,9 +301,7 @@ export async function geminiRequestBody(params, options = {}) {
     generationConfig.responseJsonSchema = schema;
   }
   if (supportsThinkingLevel(model)) {
-    generationConfig.thinkingConfig = {
-      thinkingLevel: thinkingLevelFor(model, params, options.taskClass),
-    };
+    generationConfig.thinkingConfig = thinkingConfigFor(model, params, options.taskClass);
   }
   body.generationConfig = generationConfig;
   return body;

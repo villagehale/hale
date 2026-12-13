@@ -10,10 +10,12 @@ import {
  * The model a 1:1 coach turn is pinned to.
  *
  * `KAT_REPLY_ENABLED` loads the Kat addendum on a direct turn. It does not
- * choose this model. With no `MODEL_ROUTE_PARENT_REPLY`, `MODEL_ROUTES`
- * parent_reply route, or `LLM_PROVIDER`, `parent_reply` is gemini-4-hydrogen
- * and thinkingLevel is low, on Preview and on Prod. An explicit route wins.
- * With no model on the route, the converse lane id is what the row records.
+ * change this function. With no `MODEL_ROUTE_PARENT_REPLY`, `MODEL_ROUTES`
+ * parent_reply route, or `LLM_PROVIDER`, `parent_reply` is gemini-4-hydrogen.
+ * A lit 1:1 turn does not call that route: production asks the kat reply
+ * client (Gemini Flash, thinkingLevel low) and records that model. An
+ * explicit route still wins for every other parent reply. With no model on
+ * the route, the converse lane id is what the row records.
  */
 export function servedParentReplyModel(
   env: Record<string, string | undefined> = process.env,

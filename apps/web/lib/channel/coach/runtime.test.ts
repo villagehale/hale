@@ -27,6 +27,7 @@ import type { TranscriptMessage } from '~/lib/coach/conversation';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { linkRef } from './activity-links';
 import { katReplyEnabled } from './bubbles';
+import { FAST_REPLY_MODEL } from './fast-reply';
 import { findReplyNotJudged } from './find-reasoning-judge';
 import { OPTIONAL_CONTEXT_BUDGET_MS } from './optional-read';
 import { coachEmailReader } from './read-email-tool';
@@ -1768,6 +1769,57 @@ describe('channelCoachRuntime · one best find on a 1:1 (VIL-913)', () => {
     );
     expect(dark.reply).toBe(long);
     expect(dark.reply.length).toBeGreaterThan(160);
+  });
+
+  it('keeps each line the model wrote when kat reply is on, and folds them when it is off', async () => {
+    const lines = ['Swim is Saturday at 10.', 'Wellesley pool, drop in.', 'Want me to add it?'];
+    const written = lines.join('\n');
+    try {
+      vi.stubEnv('KAT_REPLY_ENABLED', 'true');
+      const lit = await channelCoachRuntime(ports({ runAgent: answering(written) })).respond(
+        { ...turn('what about swim'), replyBubbles: true },
+        [],
+      );
+      expect(splitReplyBubbles(lit.reply)).toEqual(lines);
+      const sms = await channelCoachRuntime(ports({ runAgent: answering(written) })).respond(
+        turn('what about swim'),
+        [],
+      );
+      expect(sms.reply).toBe(lines.join('\n'));
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    const dark = await channelCoachRuntime(ports({ runAgent: answering(written) })).respond(
+      { ...turn('what about swim'), replyBubbles: true },
+      [],
+    );
+    expect(dark.reply).toBe(lines.join(' '));
+  });
+
+  it('a lit kat reply asks the conversational client and records Flash', async () => {
+    const kat = { id: 'kat' } as never;
+    const slow = { id: 'slow' } as never;
+    const seen: unknown[] = [];
+    const models: string[] = [];
+    const runAgent: ChannelCoachPorts['runAgent'] = async (args) => {
+      seen.push(args.client);
+      return answering('ok')(args);
+    };
+    const recordRun: ChannelCoachPorts['recordRun'] = async (run) => {
+      models.push(run.modelUsed);
+    };
+    const wired = { runAgent, recordRun, client: () => slow, katClient: () => kat };
+    try {
+      vi.stubEnv('KAT_REPLY_ENABLED', 'true');
+      await channelCoachRuntime(ports(wired)).respond(turn('thanks'), []);
+      await channelCoachRuntime(ports(wired)).respond({ ...turn('thanks'), audience: 'group' }, []);
+      vi.stubEnv('KAT_REPLY_ENABLED', '');
+      await channelCoachRuntime(ports(wired)).respond(turn('thanks'), []);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(seen).toEqual([kat, slow, slow]);
+    expect(models).toEqual([FAST_REPLY_MODEL, 'gemini-4-hydrogen', 'gemini-4-hydrogen']);
   });
 });
 

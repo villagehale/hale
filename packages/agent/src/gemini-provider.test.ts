@@ -147,8 +147,28 @@ describe('geminiRequestBody', () => {
     const other = (await geminiRequestBody(request, {
       taskClass: 'hard_reasoning_rules',
     })) as Loose;
-    expect(parent.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'low' });
+    expect(parent.generationConfig.thinkingConfig).toEqual({
+      thinkingLevel: 'low',
+      includeThoughts: false,
+    });
     expect(other.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'medium' });
+  });
+
+  it('keeps a parent reply on Flash at thinkingLevel low when effort is high', async () => {
+    const parent = (await geminiRequestBody(
+      {
+        model: 'gemini-3.8-flash',
+        max_tokens: 100,
+        messages: [{ role: 'user', content: 'x' }],
+        thinking: { type: 'adaptive' },
+        output_config: { effort: 'high' },
+      },
+      { taskClass: 'parent_reply' },
+    )) as Loose;
+    expect(parent.generationConfig.thinkingConfig).toEqual({
+      thinkingLevel: 'low',
+      includeThoughts: false,
+    });
   });
 
   it('keeps intake triage on gemini-4-hydrogen at thinkingLevel low', async () => {
@@ -188,6 +208,7 @@ describe('geminiRequestBody', () => {
     await client.messages.create(params as Anthropic.MessageCreateParamsNonStreaming);
     expect(JSON.parse(bodies[0] ?? '{}').generationConfig.thinkingConfig).toEqual({
       thinkingLevel: 'low',
+      includeThoughts: false,
     });
   });
 
