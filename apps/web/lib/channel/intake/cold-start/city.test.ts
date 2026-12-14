@@ -106,6 +106,19 @@ describe('readColdStartMessage', { timeout: 20_000 }, () => {
     expect(ontario.placeStatus).toBe('known');
   });
 
+  it('places Scarborough, North York, and Etobicoke as Toronto', async () => {
+    for (const text of ['Scarborough, 3 years', 'North York, 3 years', 'Etobicoke, 3 years']) {
+      const read = await readColdStartMessage(text);
+      expect(read.placeStatus).toBe('known');
+      expect(read.place).toMatchObject({
+        city: 'Toronto',
+        countryCode: 'CA',
+        province: 'Ontario',
+      });
+      expect(read.children.map((child) => child.ageMonths)).toEqual([36]);
+    }
+  });
+
   it('leaves a name the census lists more than once ambiguous', async () => {
     for (const text of ['London', 'Kingston']) {
       const read = await readColdStartMessage(text);
@@ -133,9 +146,7 @@ describe('readColdStartMessage', { timeout: 20_000 }, () => {
     expect(leo.place).toMatchObject({ city: 'Toronto', countryCode: 'CA', province: 'Ontario' });
     const reversed = await readColdStartMessage('Leo is 4, we are in Toronto');
     expect(reversed.place).toMatchObject({ city: 'Toronto', countryCode: 'CA' });
-    const towns = await readColdStartMessage(
-      "We're in Toronto, kids are Austin 6 and Madison 4",
-    );
+    const towns = await readColdStartMessage("We're in Toronto, kids are Austin 6 and Madison 4");
     expect(towns.place).toMatchObject({ city: 'Toronto', countryCode: 'CA', province: 'Ontario' });
 
     const onlyLeo = await readColdStartMessage('Leo is 4');

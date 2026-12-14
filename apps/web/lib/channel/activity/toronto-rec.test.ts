@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import artFixture from './fixtures/toronto-activenet-art.json';
+import musicFixture from './fixtures/toronto-activenet-music.json';
 import swimFixture from './fixtures/toronto-activenet-swim.json';
 import skateFixture from './fixtures/toronto-dropin-skate.json';
 import { createActivityFinder } from './lane';
@@ -226,6 +228,219 @@ describe('City of Toronto recreation catalogs', () => {
     const found = await finder.find(QUERY);
     expect(calls).toBe(0);
     expect(found).toEqual({ found: false, reason: 'no_picks' });
+  });
+
+  it('reads ActiveNet music for a 3-year-old and keeps each section', async () => {
+    const seen: { keyword: string; dateAfter: string | null; page?: number }[] = [];
+    const client: TorontoRecClient = {
+      async activeNet(input) {
+        seen.push(input);
+        return musicFixture.items as ActiveNetItem[];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'music' },
+      { ageMonths: [36], client, program: 'keyword', keyword: 'music' },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(seen.map((call) => call.keyword)).toEqual(['music']);
+    expect(seen[0]?.page).toBe(1);
+    expect(seen[0]?.dateAfter).toBe(TODAY);
+    const body = JSON.stringify(seen);
+    expect(body).not.toMatch(/nora/i);
+    expect(body).not.toMatch(/min_age/);
+    expect(body).not.toMatch(/\b36\b/);
+    const urls = read.picks.map((pick) => pick.url);
+    expect(urls.some((url) => url?.includes('214024'))).toBe(true);
+    expect(urls.some((url) => url?.includes('202726'))).toBe(true);
+    expect(urls.some((url) => url?.includes('218954'))).toBe(false);
+    const making = read.picks.find((pick) => pick.url?.includes('214024'));
+    expect(making?.name).toBe('Making Music');
+    expect(making?.price).toBe('$63.72');
+    expect(making?.openings).toBe(8);
+    const feeHidden = read.picks.find((pick) => pick.url?.includes('202726'));
+    expect(feeHidden?.price).toBeNull();
+  });
+
+  it('keeps adapted music for a 6-year-old and drops the under-6 section', async () => {
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return musicFixture.items as ActiveNetItem[];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(QUERY, {
+      ageMonths: SIX,
+      client,
+      program: 'keyword',
+      keyword: 'music',
+    });
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks.map((pick) => pick.url)).toEqual([
+      'https://ca.apm.activecommunities.com/toronto/Activity_Search/adapted-making-music/218954?locale=en-US',
+    ]);
+  });
+
+  it('drops a full music section and offers the nearest age when nothing fits', async () => {
+    const items = musicFixture.items as ActiveNetItem[];
+    const full = items.map((item) =>
+      item.id === 214024 || item.id === 202726 ? { ...item, total_open: 0 } : item,
+    );
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return full;
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const dropped = await readTorontoRec(QUERY, {
+      ageMonths: [36],
+      client,
+      program: 'keyword',
+      keyword: 'music',
+    });
+    expect(dropped.status).toBe('picks');
+    if (dropped.status !== 'picks' || !dropped.picks) throw new Error('expected picks');
+    expect(dropped.picks.every((pick) => !pick.url?.includes('214024'))).toBe(true);
+    expect(dropped.picks[0]?.alternative).toBe('nearby_age');
+    expect(dropped.picks[0]?.url).toContain('218954');
+
+    const empty: TorontoRecClient = {
+      async activeNet() {
+        return [];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    expect(
+      await readTorontoRec(QUERY, {
+        ageMonths: [36],
+        client: empty,
+        program: 'keyword',
+        keyword: 'music',
+      }),
+    ).toEqual({ status: 'none' });
+  });
+
+  it('returns Young Artist for a 3-year-old when art is searched with its synonym', async () => {
+    let inflight = 0;
+    let maxInflight = 0;
+    const seen: { keyword: string; dateAfter: string | null; page?: number }[] = [];
+    const client: TorontoRecClient = {
+      async activeNet(input) {
+        inflight += 1;
+        maxInflight = Math.max(maxInflight, inflight);
+        seen.push(input);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        inflight -= 1;
+        if (input.keyword === 'young artist') return artFixture.youngArtist as ActiveNetItem[];
+        if (input.keyword === 'art') return artFixture.art as ActiveNetItem[];
+        return [];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'art' },
+      {
+        ageMonths: [36],
+        client,
+        program: 'keyword',
+        keywords: ['art', 'young artist', 'painting', 'crafts'],
+      },
+    );
+    expect(maxInflight).toBeGreaterThan(1);
+    expect(seen.map((call) => call.keyword).sort()).toEqual(['art', 'painting', 'young artist']);
+    const body = JSON.stringify(seen);
+    expect(body).not.toMatch(/nora/i);
+    expect(body).not.toMatch(/min_age/);
+    expect(body).not.toMatch(/\b36\b/);
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks[0]?.name).toBe('Young Artist');
+    expect(read.picks[0]?.url).toContain('206912');
+    expect(read.picks[0]?.price).toBe('$63.72');
+    expect(read.picks[0]?.openings).toBe(8);
+    expect(read.picks[0]?.alternative).toBeUndefined();
+    expect(read.picks.some((pick) => pick.url?.includes('218951'))).toBe(false);
+  });
+
+  it('sends the model keyword for art, dance, soccer, gymnastics, and camp', async () => {
+    for (const keyword of ['art', 'dance', 'soccer', 'gymnastics', 'camp', 'March break']) {
+      const seen: string[] = [];
+      const client: TorontoRecClient = {
+        async activeNet(input) {
+          seen.push(input.keyword);
+          return [];
+        },
+        async dropIn() {
+          return [];
+        },
+        async location() {
+          return null;
+        },
+      };
+      await readTorontoRec(QUERY, { ageMonths: [36], client, program: 'keyword', keyword });
+      expect(seen).toEqual([keyword]);
+    }
+  });
+
+  it('reads a named catalog from the finder without a second classify', async () => {
+    let calls = 0;
+    const seen: string[] = [];
+    const finder = createActivityFinder(
+      () => {
+        calls += 1;
+        throw new Error('model');
+      },
+      {
+        torontoClient: {
+          async activeNet(input) {
+            seen.push(input.keyword);
+            return musicFixture.items as ActiveNetItem[];
+          },
+          async dropIn() {
+            return [];
+          },
+          async location() {
+            return null;
+          },
+        },
+      },
+    );
+    const found = await finder.find(
+      { ...QUERY, subject: 'music' },
+      { ageMonths: [36], toronto: { catalog: 'keyword', keyword: 'music' } },
+    );
+    expect(calls).toBe(0);
+    expect(seen).toContain('music');
+    expect(found.found).toBe(true);
+    if (found.found) expect(found.picks.some((pick) => pick.url?.includes('214024'))).toBe(true);
   });
 
   it('falls through to web search when the catalog cannot be read', async () => {

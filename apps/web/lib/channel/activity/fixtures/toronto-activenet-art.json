@@ -1,0 +1,32 @@
+{
+  "art": [
+    {
+      "id": 218951,
+      "name": "Adapted Young Artist",
+      "age_description": "Age at least 6 yrs but less than 13 yrs,",
+      "days_of_week": "Mon",
+      "time_range": "5:00 PM - 6:00 PM",
+      "date_range": "January 4, 2027 to March 8, 2027",
+      "date_range_end": "2027-03-08",
+      "detail_url": "https://ca.apm.activecommunities.com/toronto/Activity_Search/adapted-young-artist/218951?locale=en-US",
+      "fee": { "label": "$63.72" },
+      "location": { "label": "Agincourt Cmty Rec Centre" },
+      "total_open": 6
+    }
+  ],
+  "youngArtist": [
+    {
+      "id": 206912,
+      "name": "Young Artist",
+      "age_description": "Age at least 3 yrs but less than 6 yrs,",
+      "days_of_week": "Wed",
+      "time_range": "6:45 PM - 7:15 PM",
+      "date_range": "January 6, 2027 to March 3, 2027",
+      "date_range_end": "2027-03-03",
+      "detail_url": "https://ca.apm.activecommunities.com/toronto/Activity_Search/young-artist/206912?locale=en-US",
+      "fee": { "label": "$63.72" },
+      "location": { "label": "Park Lawn Cmty School" },
+      "total_open": 8
+    }
+  ]
+}

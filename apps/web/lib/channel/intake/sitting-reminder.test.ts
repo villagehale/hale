@@ -680,6 +680,49 @@ describe('runSittingReminderCron', () => {
     expect(fake.rows(schema.smsIntakeSessions)[0]?.sittingReminderSentAt).toEqual(TORONTO_8AM);
   });
 
+  it('nudges a cold-start reply that asked nothing and owes a question', async () => {
+    const fake = makeFakeDb();
+    const transport = new FakeTransport();
+    seedSession(fake, {
+      state: 'awaiting_cold_start',
+      familyId: 'fam-1',
+      lastProviderId: 'SMreply',
+      dataEncrypted: encryptString(
+        JSON.stringify({
+          collected: { children: [], postalCode: 'M5V 2T6' },
+          transcript: [
+            {
+              direction: 'in',
+              body: 'Maya is 4, M5V 2T6',
+              providerId: 'SMprovision',
+              at: FIRST_HELLO_PREVIOUS_EVENING.toISOString(),
+            },
+          ],
+          firstTouch: {
+            ...firstTouchAt(EASTERN_FSA),
+            coldStart: {
+              step: 'names',
+              group: false,
+              findBody: '1. Swim (ages 3-5) - Saturday',
+              activity: 'Swim',
+              day: 'Saturday',
+              nameLineSent: false,
+              signupDateKnown: false,
+              signupAsked: false,
+              calendarAsked: false,
+              emailAsked: false,
+              schoolMentioned: false,
+              askOwed: true,
+            },
+          },
+        }),
+      ),
+    });
+    const result = await runSittingReminderCron(fake.db, voiceDeps(transport), TORONTO_8AM);
+    expect(result.sent).toBe(1);
+    expect(transport.bodies()[0] ?? '').toContain('Which of these looks good?');
+  });
+
   it('does not ask an age the model already stored as answered', async () => {
     const fake = makeFakeDb();
     const transport = new FakeTransport();

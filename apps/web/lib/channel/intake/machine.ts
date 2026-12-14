@@ -6,6 +6,11 @@ import { signupFunnelExtras } from '~/lib/analytics/funnel';
 import { noteMessage } from '~/lib/analytics/product-hooks';
 import { captureServerEvent, captureWebEvent, hashFamilyId } from '~/lib/analytics/server-capture';
 import { connectLinkFamilyEnabled } from '~/lib/auth/connect-link-family';
+import { acceptCatalogKeywords } from '~/lib/channel/activity/catalog-keyword';
+import {
+  defaultActivityPromisePorts,
+  recordActivityPromise,
+} from '~/lib/channel/activity/commitment';
 import type { ActivityFinder } from '~/lib/channel/activity/lane';
 import { activityPlaceOfPostal } from '~/lib/channel/activity/place';
 import { splitBlankLineBubbles } from '~/lib/channel/blank-line-bubbles';
@@ -201,6 +206,7 @@ import type { ReplyIntent, ReplyIntentReader } from './intent';
 import { keepKidActivities } from './kid-activity-facts';
 import { keepKidProfiles } from './kid-profile-facts';
 import { intakeAsksLiveOpening, intakeAsksLiveOpeningFor } from './live-registration';
+import { runNamedFind } from './named-find';
 import { type NumberOrigin, sourceCodeIsQr } from './number-origin';
 import {
   type CoparentGroupMode,
@@ -214,6 +220,7 @@ import {
   googleAnswered,
   kidsAreNamed,
   lastTranscriptAt,
+  mergeCaptures,
   namesAChild,
   newActivities,
   onboardingMissing,
@@ -3930,6 +3937,19 @@ async function recordOnboardingChoices(
 }
 
 /**
+ * Catalog words for this turn. The model sets findAsk and findKeywords. An
+ * answer to the activities question sets activities and may not set findAsk;
+ * those words are the search too. Health stays off the catalog.
+ */
+function keywordsForFind(capture: OnboardingCapture): string[] {
+  return acceptCatalogKeywords([
+    ...(capture.findAsk ? [capture.findAsk] : []),
+    ...(capture.findKeywords ?? []),
+    ...(capture.activities ?? []).flatMap((item) => (item.health ? [] : [item.activity])),
+  ]);
+}
+
+/**
  * VIL-392 / VIL-417. The turn after the activity map. The model reads the
  * message, stores what it extracted, and writes the reply for the first item
  * still missing: the parent's name, Gmail, calendar, the schedule, then the
@@ -4084,60 +4104,64 @@ async function friendColdTurn(
     wanted: given?.coparentGroupMode === 'link' ? null : (given?.coparentGroup ?? null),
     asking: gap === 'coparent',
   });
-  const spoken = await friendSpeak(
+  let owedSubject: string | null = null;
+  let catalogUrls: string[] = [];
+  const coldFields = {
+    parentWords: inbound.body,
+    placeLabel: session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
+    ...(await placeCurrency(session.firstTouch?.place)),
+    ...photo,
+    agesLabel: summarizeChildren(session.collected.children),
+    ageMonths: session.collected.children.flatMap((child) =>
+      child.ageMonths == null ? [] : [child.ageMonths],
+    ),
+    children: friendChildren(session.collected.children),
+    findLines: threadOnboardingV2Enabled() && !activitiesAnswered(given) ? [] : lines,
+    findGroups: groupsFromFindBody(progress.findBody),
+    listKind: 'none' as const,
+    activity: progress.activity,
+    day: progress.day,
+    parentName: given?.parentName ?? null,
+    parentRole: given?.parentRole ?? null,
+    now,
+    timeZone,
+    scheduled: scheduledForModel(given, language),
+    coparentJoin: join,
+    ...coparentFact,
+    ...(coparentLink ? { coparentPage: 'on_pick' as const } : {}),
+    checklist,
+    householdGroup,
+    ...kidActivitiesFor(given, ctx.pipe.isGroup),
+    ...registrationVoice(registrationOpening),
+    ...walkAskFields(given, progress),
+    ...(progress.holdOffers === true ? { holdOffers: true } : {}),
+  };
+  const speakOptions = {
+    // A card rides only the ask for its own connector, and only the first time.
+    linkFollows: (judged: FriendStep) =>
+      progress.holdOffers !== true &&
+      ((judged === 'email' && !progress.emailOffered) ||
+        (judged === 'calendar' && !progress.calendarOffered) ||
+        (judged === 'google' && !progress.googleOffered)),
+    linkAbove:
+      (gap === 'gmail' && progress.emailOffered === true) ||
+      (gap === 'calendar' && progress.calendarOffered === true) ||
+      (gap === 'google' && progress.googleOffered === true),
+    pageScope: familyId,
+    pageTrace: pageTraceFrom(ctx, inbound),
+    // Once this turn's map went, the inbound row is the walk's: the router cannot take it.
+    ...(alreadyRecorded
+      ? {}
+      : {
+          replyDiscardedWhen: (capture: OnboardingCapture) =>
+            walkHandOffFrom(capture, linkIsOut) !== null,
+        }),
+  };
+  let spoken = await friendSpeak(
     deps,
     { transcript: heardTranscript, door: ctx.pipe },
-    friendFields(step, language, friendAddress(ctx), {
-      parentWords: inbound.body,
-      placeLabel: session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
-      ...(await placeCurrency(session.firstTouch?.place)),
-      ...photo,
-      agesLabel: summarizeChildren(session.collected.children),
-      ageMonths: session.collected.children.flatMap((child) =>
-        child.ageMonths == null ? [] : [child.ageMonths],
-      ),
-      children: friendChildren(session.collected.children),
-      findLines: threadOnboardingV2Enabled() && !activitiesAnswered(given) ? [] : lines,
-      findGroups: groupsFromFindBody(progress.findBody),
-      listKind: 'none',
-      activity: progress.activity,
-      day: progress.day,
-      parentName: given?.parentName ?? null,
-      parentRole: given?.parentRole ?? null,
-      now,
-      timeZone,
-      scheduled: scheduledForModel(given, language),
-      coparentJoin: join,
-      ...coparentFact,
-      ...(coparentLink ? { coparentPage: 'on_pick' as const } : {}),
-      checklist,
-      householdGroup,
-      ...kidActivitiesFor(given, ctx.pipe.isGroup),
-      ...registrationVoice(registrationOpening),
-      ...walkAskFields(given, progress),
-      ...(progress.holdOffers === true ? { holdOffers: true } : {}),
-    }),
-    {
-      // A card rides only the ask for its own connector, and only the first time.
-      linkFollows: (judged) =>
-        progress.holdOffers !== true &&
-        ((judged === 'email' && !progress.emailOffered) ||
-          (judged === 'calendar' && !progress.calendarOffered) ||
-          (judged === 'google' && !progress.googleOffered)),
-      linkAbove:
-        (gap === 'gmail' && progress.emailOffered === true) ||
-        (gap === 'calendar' && progress.calendarOffered === true) ||
-        (gap === 'google' && progress.googleOffered === true),
-      pageScope: familyId,
-      pageTrace: pageTraceFrom(ctx, inbound),
-      // Once this turn's map went, the inbound row is the walk's: the router cannot take it.
-      ...(alreadyRecorded
-        ? {}
-        : {
-            replyDiscardedWhen: (capture: OnboardingCapture) =>
-              walkHandOffFrom(capture, linkIsOut) !== null,
-          }),
-    },
+    friendFields(step, language, friendAddress(ctx), coldFields),
+    speakOptions,
   );
   const handOff = alreadyRecorded ? null : walkHandOffFrom(spoken.capture, linkIsOut);
   if (handOff) {
@@ -4182,6 +4206,54 @@ async function friendColdTurn(
     }
   }
   if (!alreadyRecorded && (await handedOff())) return { status: 'duplicate' };
+  const findKeywords = keywordsForFind(spoken.capture);
+  const findAsk = findKeywords[0] ?? null;
+  const findWindow = spoken.capture.findWindow === 'weekend' ? 'weekend' : null;
+  // A yes to the one Google link is that card. The activity is kept, and the
+  // find waits, so this turn still sends the card instead of a second draft.
+  const connectorYes = spoken.capture.connectGoogle === true;
+  if (
+    threadOnboardingV2Enabled() &&
+    spoken.capture.stopAsking !== true &&
+    !connectorYes &&
+    (findAsk || findWindow)
+  ) {
+    const found = await runNamedFind({
+      finder: deps.weekFinder ?? null,
+      town: session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
+      keyword: findAsk,
+      keywords: findKeywords,
+      window: findWindow,
+      ageMonths: session.collected.children.flatMap((child) =>
+        child.ageMonths == null ? [] : [child.ageMonths],
+      ),
+      now,
+      timeZone,
+      householdNames: session.collected.children.flatMap((child) =>
+        child.name ? [child.name] : [],
+      ),
+    });
+    const second = await friendSpeak(
+      deps,
+      { transcript: heardTranscript, door: ctx.pipe },
+      friendFields(step, language, friendAddress(ctx), {
+        ...coldFields,
+        findLines: found.lines,
+        findGroups: [],
+        ...(found.search ? { search: found.search } : {}),
+        ...(found.pending ? { findPending: true } : {}),
+        ...(found.catalogOutside ? { catalogOutside: found.catalogOutside } : {}),
+      }),
+      speakOptions,
+    );
+    spoken = { ...second, capture: mergeCaptures(spoken.capture, second.capture) };
+    if (found.pending && found.subject) owedSubject = found.subject;
+    catalogUrls = found.urls;
+    const searchedHandOff = alreadyRecorded ? null : walkHandOffFrom(spoken.capture, linkIsOut);
+    if (searchedHandOff) {
+      return { status: 'ignored', reason: 'no_open_conversation', walkHandOff: searchedHandOff };
+    }
+  }
   const tookTheLink =
     coparentLink === true &&
     spoken.capture.coparentGroup === true &&
@@ -4359,6 +4431,20 @@ async function friendColdTurn(
   const recorded =
     alreadyRecorded ?? (await recordInbound(database, ctx, inbound, session.transcript));
   let voiced = friendOutbound(spoken);
+  if (voiced && catalogUrls.length > 0) {
+    const extra = catalogUrls.filter((url) => !voiced?.includes(url));
+    if (extra.length > 0) voiced = `${voiced}\n\n${extra.join('\n\n')}`;
+  }
+  const noteAskOwed = (cardPending: boolean) => {
+    const owes =
+      spoken.asks ||
+      owedSubject !== null ||
+      cardPending ||
+      spoken.capture.stopAsking === true ||
+      next == null;
+    if (owes) nextProgress.askOwed = undefined;
+    else nextProgress.askOwed = true;
+  };
   await pursueNewHouseholdGroup(
     database,
     {
@@ -4375,6 +4461,7 @@ async function friendColdTurn(
     },
   );
   if (!voiced) {
+    noteAskOwed(false);
     await saveSession(
       database,
       session,
@@ -4418,6 +4505,18 @@ async function friendColdTurn(
     threadOnboardingV2Enabled() &&
     (wantedCard === 'google' || !googleAnswered(nextGiven));
   let voicedOut = true;
+  let sentMessageId: string | null = null;
+  const deliverSpoken = async () => {
+    const sent = await sendSpokenBubbles(
+      database,
+      ctx,
+      voiced ?? '',
+      deps,
+      recorded.transcript,
+      replyKey,
+    );
+    sentMessageId = sent.channelMessageId;
+  };
   if (pending === 'google') {
     // VIL-721. The one card: this reply, then one link for Gmail and the calendar. The
     // ledger's send class is CHECK-constrained (migration 0145), so the ask rides the
@@ -4459,7 +4558,7 @@ async function friendColdTurn(
       voicedOut = label === 'sent' || label === 'link_unconfirmed' || label === 'link_unsent';
     } else {
       console.info({ reason: gate.reason, ask: 'google' }, 'onboarding-friend: connector held');
-      await sendSpokenBubbles(database, ctx, voiced, deps, recorded.transcript, replyKey);
+      await deliverSpoken();
     }
   } else if (pending) {
     const provider = pending;
@@ -4496,11 +4595,31 @@ async function friendColdTurn(
     } else {
       console.info({ reason: gate.reason, ask }, 'onboarding-friend: connector held');
     }
-    if (!carried)
-      await sendSpokenBubbles(database, ctx, voiced, deps, recorded.transcript, replyKey);
+    if (!carried) await deliverSpoken();
   } else {
-    await sendSpokenBubbles(database, ctx, voiced, deps, recorded.transcript, replyKey);
+    await deliverSpoken();
   }
+  if (owedSubject && voicedOut) {
+    try {
+      await recordActivityPromise(
+        database,
+        {
+          familyId,
+          promise: { subject: owedSubject, childId: null },
+          channelMessageId: sentMessageId,
+          askLanguage: language,
+          now,
+        },
+        defaultActivityPromisePorts(),
+      );
+    } catch (err) {
+      console.error(
+        { err: err instanceof Error ? err.name : 'unknown' },
+        'cold-start find: follow-up not recorded',
+      );
+    }
+  }
+  noteAskOwed(pending != null);
   if (voicedOut && spoken.step === 'schedule' && !spoken.capture.scheduleDone) {
     await recordOptionalAsk(database, {
       familyId,
@@ -5101,24 +5220,10 @@ async function provision(
     // on the reply that first knows the kids. The other walk delivers it.
     const stored = session.firstTouch?.place;
     if (stored && location && threadOnboardingV2Enabled()) {
-      deps.keepTyping?.();
-      try {
-        const week = await findOneThisWeek({
-          finder: deps.weekFinder ?? null,
-          place: stored as FirstTouchPlace,
-          ageMonths: gathered.children.map((child) => child.ageMonths),
-        });
-        weekLine = week.line;
-        weekUrl = week.url;
-        weekOutcome = week.outcome;
-        weekPick = week.pick;
-      } catch (err) {
-        weekOutcome = 'failed';
-        console.error(
-          { err: err instanceof Error ? err.name : 'unknown' },
-          'intake: week find failed',
-        );
-      }
+      // This reply does not speak the week line. Waiting on the search first
+      // held "city, age" for a web lookup the parent never sees, including a
+      // city outside the catalog. The named find runs when they name an activity.
+      weekOutcome = null;
     } else if (stored && location) {
       deps.keepTyping?.();
       const given = session.firstTouch?.given ?? null;
@@ -5383,7 +5488,7 @@ async function provision(
           listKind: 'none',
         }),
         {
-          linkFollows: (judged) =>
+          linkFollows: (judged: FriendStep) =>
             judged === 'email' || judged === 'calendar' || judged === 'google',
           pageScope: familyId,
           pageTrace: pageTraceFrom(ctx, inbound),

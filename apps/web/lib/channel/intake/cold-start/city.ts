@@ -414,12 +414,7 @@ function blankAgeLabels(text: string): string {
     while (end + 1 < tokens.length) {
       const connector = tokens[end + 1];
       const after = tokens[end + 2];
-      if (
-        connector &&
-        after &&
-        AGE_CONNECTOR.has(fold(connector.word)) &&
-        isChildAge(after.word)
-      ) {
+      if (connector && after && AGE_CONNECTOR.has(fold(connector.word)) && isChildAge(after.word)) {
         consumed.add(end + 1);
         consumed.add(end + 2);
         end += 2;
@@ -459,11 +454,29 @@ function blankAgeLabels(text: string): string {
 
 type CityLookup = { status: 'known'; hit: CityHit } | { status: 'ambiguous' } | { status: 'none' };
 
+/**
+ * Former boroughs of the City of Toronto. They are not municipalities in the
+ * postal table, so a bare name was ambiguous or unmapped and the catalog,
+ * which is Toronto, never ran.
+ */
+const TORONTO_DISTRICTS = new Set(['scarborough', 'north york', 'etobicoke']);
+
+function isTorontoDistrict(name: string, region: string | null, only: CountryCode | null): boolean {
+  if (only === 'US') return false;
+  if (!TORONTO_DISTRICTS.has(fold(name))) return false;
+  if (!region) return true;
+  const named = fold(region);
+  return named === 'ontario' || named === 'on' || named === 'canada';
+}
+
 async function lookupCity(
   name: string,
   region: string | null,
   only: CountryCode | null,
 ): Promise<CityLookup> {
+  if (isTorontoDistrict(name, region, only)) {
+    return lookupCity('Toronto', 'Ontario', 'CA');
+  }
   const resolved = await resolveNamedCity({ city: name, region, country: only });
   if (resolved.status === 'known') {
     return { status: 'known', hit: { country: resolved.country, named: resolved.named } };
@@ -567,6 +580,7 @@ async function scanCity(text: string, only: CountryCode | null): Promise<CityLoo
       regions.push(null);
       const found = await lookupWindow(name, regions, only);
       if (found.status === 'known') {
+        if (isTorontoDistrict(name, null, only)) return found;
         if (await knownIsSoleLarge(name, found.hit)) return found;
         small ??= found;
         continue;
