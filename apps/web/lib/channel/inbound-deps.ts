@@ -2,6 +2,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import type { AgentClient } from '@hale/agent';
 import type { Database } from '@hale/db';
 import { type QueueCreateOptions, createQueueWithPolicy } from '@hale/tools-contracts';
+import { createGroundedFinder, writeFindAck } from '~/lib/channel/activity/grounded-find';
 import { createActivityFinder } from '~/lib/channel/activity/lane';
 import { createAddThemYourselfVoice } from '~/lib/channel/caregiver/add-them-yourself';
 import {
@@ -59,6 +60,7 @@ import {
   OPT_OUT_RECOVERY_CLIENT_OPTIONS,
   activityClient,
   budgetedAnthropic,
+  findSearchClient,
 } from '~/lib/pipeline/client';
 import { getQueue } from '~/lib/queue';
 import { PostgresRateLimiter } from '~/lib/rate-limit/postgres';
@@ -150,7 +152,8 @@ export function buildIntakeDeps(
     optOutReader: sharedOptOutReader(),
     saidLine: createSaidLineWriter(client),
     limiter: new PostgresRateLimiter(database),
-    weekFinder: createActivityFinder(activityClient),
+    weekFinder: createGroundedFinder(findSearchClient),
+    findAck: (input) => writeFindAck(findSearchClient, input),
   };
 }
 

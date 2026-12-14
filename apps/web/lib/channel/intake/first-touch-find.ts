@@ -30,9 +30,13 @@ export const WEEK_FIND_BUDGET_MS = 8_000;
 async function timedWeekFind(
   finder: ActivityFinder,
   query: Parameters<ActivityFinder['find']>[0],
+  ageMonths?: readonly number[],
 ): Promise<Awaited<ReturnType<ActivityFinder['find']>>> {
   const started = Date.now();
-  const found = await finder.find(query, { reads: 'parallel' });
+  const found = await finder.find(query, {
+    reads: 'parallel',
+    ...(ageMonths && ageMonths.length > 0 ? { ageMonths } : {}),
+  });
   console.info(
     {
       ms: Date.now() - started,
@@ -245,7 +249,7 @@ export async function findOneThisWeek(input: {
     return none('refused', town);
   }
   try {
-    const found = await timedWeekFind(input.finder, query.query);
+    const found = await timedWeekFind(input.finder, query.query, input.ageMonths);
     if (!found.found) {
       console.info(
         { outcome: found.reason, municipality: input.place.municipality, town },

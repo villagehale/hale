@@ -1,7 +1,6 @@
 import { STAGE_BOUNDARIES_MONTHS, stageFromAgeInMonths } from '@hale/types';
 import { type ActivityQuery, deidentifyActivityQuery } from '~/lib/channel/activity/deidentify';
 import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
-import { TORONTO_DROP_IN_SOURCE } from '~/lib/channel/activity/toronto-rec';
 import { absoluteHttpsUrl } from '~/lib/format/http-url';
 import { withoutLinks } from '~/lib/format/link-shape';
 import { activityRecommendationKey, withSourceUrl } from '~/lib/village/live';
@@ -183,11 +182,7 @@ function webLine(pick: ActivityPick): string {
   const adapted = pick.adapted ? ' (adapted program)' : '';
   const when = pick.when ? ` - ${pick.when}` : '';
   const price = pick.price ? ` - ${pick.price}` : '';
-  const page =
-    pick.sourceName === TORONTO_DROP_IN_SOURCE
-      ? ` - ${TORONTO_DROP_IN_SOURCE}, the city's shared page, not this session's own page`
-      : '';
-  return asciiCopy(withoutLinks(`${pick.name}${adapted} (${age})${when}${price}${page}`));
+  return asciiCopy(withoutLinks(`${pick.name}${adapted} (${age})${when}${price}`));
 }
 
 function civicLine(pick: WeekendPick): string {

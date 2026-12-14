@@ -79,8 +79,9 @@ function supportsThinkingLevel(model) {
  *
  * gemini-4-hydrogen at medium holds the first bubble past the find budget.
  * Every parent reply stays at low, including Flash: medium on that lane is the
- * 30s screen read. Intake triage on hydrogen stays at low. Gemini 4 has no
- * lower legal level (MINIMAL and thinkingBudget both 400).
+ * 30s screen read. Intake triage on hydrogen stays at low.
+ * Find does not use a thinking level. thinkingLevel "minimal" is an HTTP 400
+ * on hydrogen, and the measured setting is thinkingBudget 0.
  */
 function thinkingLevelFor(model, params, taskClass) {
   if (taskClass === 'parent_reply') return 'low';
@@ -93,6 +94,8 @@ function thinkingLevelFor(model, params, taskClass) {
 }
 
 function thinkingConfigFor(model, params, taskClass) {
+  // Budget 0 is the find setting. A thinking level is not sent: "minimal" 400s.
+  if (taskClass === 'find_search') return { thinkingBudget: 0 };
   const thinkingConfig = { thinkingLevel: thinkingLevelFor(model, params, taskClass) };
   // Thought summaries are not the reply. A parent-reply turn does not wait on them.
   if (taskClass === 'parent_reply') thinkingConfig.includeThoughts = false;

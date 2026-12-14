@@ -6,6 +6,7 @@ export const TASK_CLASSES: readonly [
   'browser_signup_agent',
   'eval_grader',
   'triage_relevance',
+  'find_search',
 ];
 
 export interface ProviderModel {

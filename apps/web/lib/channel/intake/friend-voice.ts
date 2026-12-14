@@ -306,11 +306,6 @@ export interface FriendVoiceInput {
    * so a turn without it keeps its prompt bytes. The model asks which one.
    */
   placeAmbiguous?: boolean;
-  /**
-   * The place is outside the City of Toronto catalog. The city name, so the
-   * reply can say what Hale can look up. Absent on every other turn.
-   */
-  catalogOutside?: string | null;
   agesLabel: string | null;
   ageMonths: readonly number[];
   /** Each kid by name and age, so a line's age fit can be matched to the right kid. */
@@ -2020,7 +2015,6 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
       // The town a ZIP is. Absent when this message has no ZIP, so other turns keep their bytes.
       ...(input.zipTown ? { zipTown: input.zipTown } : {}),
       ...(input.placeAmbiguous ? { placeAmbiguous: true } : {}),
-      ...(input.catalogOutside ? { catalogOutside: input.catalogOutside } : {}),
       // Absent unless set, so a turn without it keeps its prompt bytes.
       ...(input.coarseCodeAsked === true ? { coarseCodeAsked: true } : {}),
       agesLabel: input.agesLabel,
@@ -2437,7 +2431,6 @@ export function friendFactSlots(input: FriendVoiceInput, link?: string | null): 
   if (input.activity) slots.push(input.activity);
   if (input.day) slots.push(input.day);
   if (input.parentName) slots.push(input.parentName);
-  if (input.catalogOutside) slots.push(input.catalogOutside, 'Toronto', 'City of Toronto');
   if (input.connector === 'gcal') slots.push('calendar', 'calendrier');
   if (input.connector === 'gmail') slots.push('gmail', 'Gmail');
   // VIL-721. The one link connects both, and the screen in front of it is a fact the
