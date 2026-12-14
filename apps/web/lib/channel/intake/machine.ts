@@ -196,6 +196,7 @@ import {
   type FriendVoiceComposer,
   type FriendVoiceInput,
   type FriendVoiceResult,
+  type OnboardingFindCue,
   type SpeakOptions,
   connectorJustClosed,
   openEscapedNewlines,
@@ -212,7 +213,7 @@ import type { ReplyIntent, ReplyIntentReader } from './intent';
 import { keepKidActivities } from './kid-activity-facts';
 import { keepKidProfiles } from './kid-profile-facts';
 import { intakeAsksLiveOpening, intakeAsksLiveOpeningFor } from './live-registration';
-import { runNamedFind } from './named-find';
+import { runNamedFind, shownFindRows } from './named-find';
 import { type NumberOrigin, sourceCodeIsQr } from './number-origin';
 import {
   type CoparentGroupMode,
@@ -363,6 +364,11 @@ export interface IntakeDeps {
    * leaves it off gets the named fallback inside {@link speakFriend}.
    */
   friendVoice?: FriendVoiceComposer;
+  /**
+   * Whether a cold-start text names an activity to look up. Started beside the
+   * opt-out read. Absent keeps the capture compose, then the listing compose.
+   */
+  findCue?: (parentWords: string) => Promise<OnboardingFindCue | null>;
   /**
    * Reads a photo sent during intake, including HEIC. Absent is named
    * `not_configured` when the flag is on and the turn has an image: the
@@ -834,6 +840,12 @@ async function runIntakeTurnBody(
   // one confirmation; an empty one sends nothing (the revocation still runs).
   let turnIntent: string | null = null;
   if (inbound.body.trim().length > 0) {
+    if (found?.firstTouch?.coldStart && deps.findCue && threadOnboardingV2Enabled()) {
+      findCueFor.set(
+        inbound,
+        deps.findCue(inbound.body).catch(() => null),
+      );
+    }
     const reading = await readOptOut(database, reader, inbound, {
       text: inbound.body,
       language: found?.ladderLanguage ?? null,
@@ -3226,6 +3238,7 @@ function googleOfferAwaiting(session: IntakeSession | null): boolean {
 
 /** A stop the opt-out reader returned while the Google offer was still open. */
 const offerStops = new WeakMap<Inbound, OptOutReading>();
+const findCueFor = new WeakMap<Inbound, Promise<OnboardingFindCue | null>>();
 
 function lastAccessAsk(
   given: FirstTouchGiven | null,
@@ -4269,12 +4282,62 @@ async function friendColdTurn(
             walkHandOffFrom(capture, linkIsOut) !== null,
         }),
   };
-  const drafted = await friendSpeak(
-    deps,
-    { transcript: heardTranscript, door: ctx.pipe },
-    friendFields(step, language, friendAddress(ctx), coldFields),
-    speakOptions,
-  );
+  const cuePromise = findCueFor.get(inbound) ?? null;
+  findCueFor.delete(inbound);
+  const cue =
+    threadOnboardingV2Enabled() && step === 'activities' && cuePromise ? await cuePromise : null;
+  let catalogSearched = false;
+  let drafted: FriendVoiceResult;
+  if (cue && (cue.findKeywords.length > 0 || cue.findWindow === 'weekend')) {
+    const found = await runNamedFind({
+      finder: deps.weekFinder ?? null,
+      town: session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
+      keyword: cue.findAsk,
+      keywords: cue.findKeywords,
+      window: cue.findWindow,
+      ageMonths: session.collected.children.flatMap((child) =>
+        child.ageMonths == null ? [] : [child.ageMonths],
+      ),
+      now,
+      timeZone,
+      householdNames: session.collected.children.flatMap((child) =>
+        child.name ? [child.name] : [],
+      ),
+    });
+    const shown = shownFindRows(found);
+    drafted = await friendSpeak(
+      deps,
+      { transcript: heardTranscript, door: ctx.pipe },
+      friendFields(step, language, friendAddress(ctx), {
+        ...coldFields,
+        findLines: shown.lines,
+        findGroups: [],
+        ...(found.search ? { search: found.search } : {}),
+        ...(found.pending ? { findPending: true } : {}),
+        ...(found.catalogOutside ? { catalogOutside: found.catalogOutside } : {}),
+      }),
+      speakOptions,
+    );
+    if (!drafted.capture.findAsk && cue.findAsk) {
+      drafted = {
+        ...drafted,
+        capture: { ...drafted.capture, findAsk: cue.findAsk, findKeywords: cue.findKeywords },
+      };
+    }
+    if (!drafted.capture.findWindow && cue.findWindow === 'weekend') {
+      drafted = { ...drafted, capture: { ...drafted.capture, findWindow: 'weekend' } };
+    }
+    catalogUrls = shown.urls;
+    if (found.pending && found.subject) owedSubject = found.subject;
+    catalogSearched = true;
+  } else {
+    drafted = await friendSpeak(
+      deps,
+      { transcript: heardTranscript, door: ctx.pipe },
+      friendFields(step, language, friendAddress(ctx), coldFields),
+      speakOptions,
+    );
+  }
   let spoken = await withLinkedActivity(database, drafted, {
     parentWords: inbound.body,
     earlier: [],
@@ -4339,6 +4402,7 @@ async function friendColdTurn(
   // find waits, so this turn still sends the card instead of a second draft.
   const connectorYes = spoken.capture.connectGoogle === true;
   if (
+    !catalogSearched &&
     threadOnboardingV2Enabled() &&
     spoken.capture.stopAsking !== true &&
     !connectorYes &&
@@ -4360,12 +4424,13 @@ async function friendColdTurn(
         child.name ? [child.name] : [],
       ),
     });
+    const shown = shownFindRows(found);
     const second = await friendSpeak(
       deps,
       { transcript: heardTranscript, door: ctx.pipe },
       friendFields(step, language, friendAddress(ctx), {
         ...coldFields,
-        findLines: found.lines,
+        findLines: shown.lines,
         findGroups: [],
         ...(found.search ? { search: found.search } : {}),
         ...(found.pending ? { findPending: true } : {}),
@@ -4378,7 +4443,7 @@ async function friendColdTurn(
     );
     spoken = { ...second, capture: mergeCaptures(spoken.capture, second.capture) };
     if (found.pending && found.subject) owedSubject = found.subject;
-    catalogUrls = found.urls;
+    catalogUrls = shown.urls;
     const searchedHandOff = alreadyRecorded ? null : walkHandOffFrom(spoken.capture, linkIsOut);
     if (searchedHandOff) {
       return { status: 'ignored', reason: 'no_open_conversation', walkHandOff: searchedHandOff };

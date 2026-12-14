@@ -17,6 +17,17 @@ import { dayKeyIn } from '~/lib/plan/spine';
  */
 export const NAMED_FIND_BUDGET_MS = 8_000;
 
+/** The listing names up to two programs. The prompt and the links are those rows. */
+export const SHOWN_FIND_ROWS = 2;
+
+export function shownFindRows<T extends { lines: string[]; urls: string[] }>(found: T): T {
+  return {
+    ...found,
+    lines: found.lines.slice(0, SHOWN_FIND_ROWS),
+    urls: found.urls.slice(0, SHOWN_FIND_ROWS),
+  };
+}
+
 export interface NamedFindResult {
   status: 'picks' | 'empty' | 'pending' | 'unavailable' | 'not_configured' | 'refused' | 'outside';
   lines: string[];

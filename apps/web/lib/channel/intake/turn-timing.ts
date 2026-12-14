@@ -5,13 +5,19 @@ import { AsyncLocalStorage } from 'node:async_hooks';
  * The parent's words and the draft stay out of the line.
  */
 export interface TurnStage {
-  stage: 'model' | 'guard' | 'retry' | 'db.read' | 'db.write' | 'catalog' | 'send';
+  stage: 'model' | 'guard' | 'retry' | 'db.read' | 'db.write' | 'catalog' | 'send' | 'cue';
   ms: number;
   lane?: string;
   model?: string;
   attempt?: number;
   prompt?: 'full' | 'short';
   fast?: boolean;
+  /** Skill plus user message, in characters. The text itself stays out of the line. */
+  promptChars?: number;
+  /** Listing rows on this compose, or nothing when the turn has no find. */
+  lines?: number;
+  /** Catalog words the find cue returned. The words stay out of the line. */
+  keywords?: number;
   outcome?: string;
   verdict?: 'sent' | 'refused' | 'discarded';
   reason?: string;

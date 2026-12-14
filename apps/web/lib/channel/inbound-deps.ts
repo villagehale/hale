@@ -21,7 +21,10 @@ import { createIdentityAskVoice } from '~/lib/channel/identity/ask-voice';
 import type { ChannelMessageReceivedJob } from '~/lib/channel/inbound-route';
 import { createIntakeAnswerComposer } from '~/lib/channel/intake/answer';
 import { createIntakeExtractor } from '~/lib/channel/intake/extract';
-import { createFriendVoiceComposer } from '~/lib/channel/intake/friend-voice';
+import {
+  createFriendVoiceComposer,
+  readOnboardingFindCue,
+} from '~/lib/channel/intake/friend-voice';
 import { readIntakePhoto } from '~/lib/channel/intake/intake-photo';
 import { intakeTriageEnv } from '~/lib/channel/intake/intake-triage-route';
 import { createReplyIntentReader } from '~/lib/channel/intake/intent';
@@ -136,6 +139,7 @@ export function buildIntakeDeps(
       yearFinder: createActivityFinder(activityClient),
     }),
     friendVoice: createFriendVoiceComposer(client),
+    findCue: (parentWords) => readOnboardingFindCue(client, parentWords),
     readIntakePhoto: (input) => readIntakePhoto({ ...input, client }),
     answerComposer: createIntakeAnswerComposer(
       client,

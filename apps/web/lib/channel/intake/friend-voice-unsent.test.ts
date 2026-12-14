@@ -233,13 +233,19 @@ describe('speakFriend sends a usable reply', () => {
     expect(attemptAllowanceMs(FRIEND_ATTEMPT_TIMEOUT_MS, FRIEND_ATTEMPT_TIMEOUT_MS)).toBe(
       FRIEND_ATTEMPT_TIMEOUT_MS,
     );
+    const listing = blank({
+      step: 'activities',
+      parentWords: 'swim lessons',
+      findLines: ['Tot Swim'],
+      search: { ran: true, empty: false },
+    });
     const kept = await speakFriend(
       {
         async compose() {
-          return { reply: 'How old are the kids?' };
+          return { reply: 'Tot Swim is on.\n\nWhich of these works?' };
         },
       },
-      blank({ step: 'ages', parentWords: 'hi' }),
+      listing,
       { page: async () => undefined },
     );
     const pages: string[] = [];
@@ -249,17 +255,82 @@ describe('speakFriend sends a usable reply', () => {
           return { reply: 'What are the kids names? And how old are they?' };
         },
       },
-      blank({ step: 'activities', parentWords: 'swim lessons', findLines: ['Tot Swim'] }),
+      listing,
       {
         page: async (text) => {
           pages.push(text);
         },
-        hedge: true,
         fallbackDraft: kept,
       },
     );
     expect(spoken.body).toBe(kept.body);
+    expect(spoken.body).toContain('Tot Swim');
     expect(spoken.source).not.toBe('unsent');
+    expect(pages).toEqual([]);
+  });
+
+  it('sends a guard-clean reply when every earlier compose fails and nothing is in hand', async () => {
+    const pages: string[] = [];
+    const spoken = await speakFriend(
+      {
+        async compose(_input, options) {
+          if (options?.fast) return { reply: "What are the kids' names?" };
+          if (options?.prompt === 'short') throw new FriendAttemptTimeout();
+          return { reply: 'How old are the kids? And what are their names?' };
+        },
+      },
+      blank({
+        step: 'kids_names',
+        parentWords: "we're also expecting another baby in March",
+      }),
+      {
+        page: async (text) => {
+          pages.push(text);
+        },
+      },
+    );
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body).toMatch(/names/i);
+    expect(spoken.body).not.toMatch(/And what are their names/i);
+    expect(pages).toEqual([]);
+  });
+
+  it('does not send a kept name ask on a listing turn', async () => {
+    const kept = await speakFriend(
+      {
+        async compose() {
+          return { reply: 'Swim lessons, nice!\n\nWhat should I call you?' };
+        },
+      },
+      blank({ step: 'names', parentWords: 'swim lessons' }),
+      { page: async () => undefined },
+    );
+    expect(kept.body).toMatch(/call you/i);
+    const pages: string[] = [];
+    const spoken = await speakFriend(
+      {
+        async compose(_input, options) {
+          if (options?.fast) return { reply: 'Tot Swim is on.\n\nWhich of these works?' };
+          throw new FriendAttemptTimeout();
+        },
+      },
+      blank({
+        step: 'activities',
+        parentWords: 'swim lessons',
+        findLines: ['{"name":"Tot Swim"}'],
+        search: { ran: true, empty: false },
+      }),
+      {
+        page: async (text) => {
+          pages.push(text);
+        },
+        fallbackDraft: kept,
+      },
+    );
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body).toContain('Tot Swim');
+    expect(spoken.body).toMatch(/Which of these works\?/);
+    expect(spoken.body).not.toMatch(/call you/i);
     expect(pages).toEqual([]);
   });
 

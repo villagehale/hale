@@ -28,16 +28,31 @@ import {
 
 /**
  * Intake, background extract, vision, and the signup agent use gemini-4-hydrogen.
- * gemini-3.8-flash aborts a fresh parent's first text. A fallback that still
- * names it is called as hydrogen. The offline eval reply judge stays on its
- * own id in gemini-grader.mjs. The kid-relevance first pass is Jev.
+ * gemini-3.8-flash aborts a fresh parent's first text. A primary route or a
+ * fallback that still names it is called as hydrogen. The offline eval reply
+ * judge stays on its own id in gemini-grader.mjs. The kid-relevance first pass is Jev.
  */
 export const RETIRED_GEMINI_FLASH_MODEL = 'gemini-3.8-flash';
 export const GEMINI_FLASH_MODEL = 'gemini-4-hydrogen';
 
-/** A Gemini fallback that still names the retired Flash id is called as hydrogen. */
+/** Any Gemini call that still names the retired Flash id is called as hydrogen. */
 export function callableGeminiModel(model) {
   return model === RETIRED_GEMINI_FLASH_MODEL ? GEMINI_FLASH_MODEL : model;
+}
+
+const geminiRemapLogged = new Set();
+
+/** Tests start from a process that has not logged a remap yet. */
+export function resetGeminiRemapLogForTests() {
+  geminiRemapLogged.clear();
+}
+
+function noteGeminiRemap(requested, called) {
+  if (requested === called) return;
+  const key = `${requested}\n${called}`;
+  if (geminiRemapLogged.has(key)) return;
+  geminiRemapLogged.add(key);
+  console.info({ event: 'gemini_model_remap', requested, called }, 'gemini model remap');
 }
 export const DEFAULT_GEMINI_RUNTIME_MODEL = GEMINI_FLASH_MODEL;
 const API_HOST = 'https://generativelanguage.googleapis.com';
@@ -626,7 +641,11 @@ export function createGeminiClient(options = {}) {
 
   function modelFor(params) {
     const model = params?.model;
-    return typeof model === 'string' && model.startsWith('gemini-') ? model : defaultModel;
+    const requested =
+      typeof model === 'string' && model.startsWith('gemini-') ? model : defaultModel;
+    const called = callableGeminiModel(requested) ?? requested;
+    noteGeminiRemap(requested, called);
+    return called;
   }
 
   async function post(model, method, body, requestOptions = {}) {

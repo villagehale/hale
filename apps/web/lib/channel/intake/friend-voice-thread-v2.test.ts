@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type Anthropic from '@anthropic-ai/sdk';
+import type { AgentClient } from '@hale/agent';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GOOGLE_UNVERIFIED_APP_FACT } from '~/lib/channel/connect/text-connect';
 import { loadCronSkill } from '~/lib/cron/skill';
@@ -20,6 +21,7 @@ import {
   openingAttemptTimeoutMs,
   pageOncePerDay,
   parseReplyTool,
+  readOnboardingFindCue,
   retryProblem,
   settleLitWalkReply,
   speakFriend,
@@ -97,6 +99,60 @@ function lit() {
   // The in-thread walk rides the friend walk.
   vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
 }
+
+describe('the find cue', () => {
+  function cueClient(input: Record<string, unknown>): AgentClient {
+    const next = async () => ({
+      id: 'msg_test',
+      type: 'message',
+      role: 'assistant',
+      stop_reason: 'end_turn',
+      stop_sequence: null,
+      usage: { input_tokens: 1, output_tokens: 1 },
+      content: [{ type: 'text', text: JSON.stringify(input) }],
+    });
+    return {
+      messages: {
+        create: next,
+        stream: () => ({ finalMessage: next }),
+      },
+    } as unknown as AgentClient;
+  }
+
+  it('returns catalog words, and nothing when the message names no activity', async () => {
+    const swim = await readOnboardingFindCue(
+      cueClient({ findAsk: 'swim', findKeywords: ['swimming'], findWindow: null }),
+      'swim lessons',
+    );
+    expect(swim).toEqual({
+      findAsk: 'swim',
+      findKeywords: ['swim', 'swimming'],
+      findWindow: null,
+    });
+    const baby = await readOnboardingFindCue(
+      cueClient({ findAsk: null, findKeywords: [], findWindow: null }),
+      "we're also expecting another baby in March",
+    );
+    expect(baby).toBeNull();
+  });
+
+  it('returns null when the read does not finish', async () => {
+    expect(await readOnboardingFindCue(null, 'swim lessons')).toBeNull();
+    const broken = {
+      messages: {
+        create: async () => {
+          throw new Error('down');
+        },
+        stream: () => ({
+          finalMessage: async () => {
+            throw new Error('down');
+          },
+        }),
+      },
+    } as unknown as AgentClient;
+    expect(await readOnboardingFindCue(broken, 'swim lessons')).toBeNull();
+  });
+});
 
 describe('the opening attempt budget', () => {
   it('stays at 4.5s while dark, and uses the normal budget once the lit walk is on', () => {
@@ -772,6 +828,36 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
     } finally {
       error.mockRestore();
     }
+  });
+
+  it('lit: a listing bubble that can break at a clause is sent without a second compose', async () => {
+    const first =
+      'Tot Swim is the class I would look at first, and there is still room if you want it for them.';
+    expect(first.length).toBeGreaterThan(80);
+    const reply = `${first}\n\nWhich of these works?`;
+    const seen: FriendVoiceInput[] = [];
+    const composer = {
+      async compose(input: FriendVoiceInput) {
+        seen.push(input);
+        return draft(reply, {});
+      },
+    };
+    const spoken = await speakFriend(
+      composer,
+      blank({
+        step: 'activities',
+        parentWords: 'swim lessons',
+        findLines: ['{"name":"Tot Swim"}'],
+        search: { ran: true, empty: false },
+      }),
+      { page: async () => undefined },
+    );
+    expect(seen).toHaveLength(1);
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body).toContain('Tot Swim');
+    const bubbles = spoken.body.split('\n\n').map((bubble) => bubble.trim());
+    expect(bubbles.length).toBeGreaterThan(1);
+    expect(bubbles.every((bubble) => bubble.length <= 80)).toBe(true);
   });
 
   it('lit: a bubble past about 80 characters is asked once, then its own sentences go out', async () => {
