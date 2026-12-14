@@ -18,10 +18,30 @@ const WEB_ENV = 'NEXT_PUBLIC_POSTHOG_WEB_ENABLED';
 const SESSION = 'cs_live_SeSsIoN123';
 
 const requests: string[] = [];
+// A loaded client keeps its own timers after unmount. The next case must not count
+// that later flags call as this page loading PostHog.
+let recording = false;
+const pendingTimers: Array<() => void> = [];
+let timersArmed = false;
+const nativeSetTimeout = window.setTimeout.bind(window);
+const nativeSetInterval = window.setInterval.bind(window);
+const nativeClearTimeout = window.clearTimeout.bind(window);
+const nativeClearInterval = window.clearInterval.bind(window);
+
+function stopStrayClient(): void {
+  recording = false;
+  timersArmed = false;
+  for (const clear of pendingTimers) clear();
+  pendingTimers.length = 0;
+}
 
 async function bootAt(path: string): Promise<void> {
+  stopStrayClient();
+  await new Promise((resolve) => nativeSetTimeout(resolve, 0));
   window.history.replaceState(null, '', path);
   requests.length = 0;
+  recording = true;
+  timersArmed = true;
   vi.stubEnv(KEY_ENV, 'phc_test_key');
   vi.stubEnv(HOST_ENV, 'https://ph.test');
   vi.stubEnv(WEB_ENV, 'true');
@@ -33,15 +53,34 @@ async function bootAt(path: string): Promise<void> {
   await act(async () => {
     root.render(createElement(PostHogProvider, props, createElement('main', null, 'page')));
   });
-  await new Promise((r) => setTimeout(r, 400));
+  await new Promise((resolve) => nativeSetTimeout(resolve, 400));
   await act(async () => root.unmount());
+  stopStrayClient();
+  const { default: posthog } = await import('posthog-js');
+  if (posthog.__loaded) posthog.opt_out_capturing();
 }
 
 beforeAll(() => {
+  const setTimeoutTracked = ((handler: TimerHandler, timeout?: number, ...args: unknown[]) => {
+    const id = nativeSetTimeout(handler, timeout, ...(args as []));
+    if (timersArmed) pendingTimers.push(() => nativeClearTimeout(id));
+    return id;
+  }) as typeof window.setTimeout;
+  const setIntervalTracked = ((handler: TimerHandler, timeout?: number, ...args: unknown[]) => {
+    const id = nativeSetInterval(handler, timeout, ...(args as []));
+    if (timersArmed) pendingTimers.push(() => nativeClearInterval(id));
+    return id;
+  }) as typeof window.setInterval;
+  window.setTimeout = setTimeoutTracked;
+  window.setInterval = setIntervalTracked;
+  vi.stubGlobal('setTimeout', setTimeoutTracked);
+  vi.stubGlobal('setInterval', setIntervalTracked);
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      requests.push(`${String(input)}\n${typeof init?.body === 'string' ? init.body : ''}`);
+      if (recording) {
+        requests.push(`${String(input)}\n${typeof init?.body === 'string' ? init.body : ''}`);
+      }
       const url = String(input);
       const body =
         url.includes('/flags') || url.includes('/config')
@@ -77,10 +116,11 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  stopStrayClient();
   vi.unstubAllEnvs();
 });
 
-describe('a secret in the URL never reaches PostHog on the marketing site', () => {
+describe.sequential('a secret in the URL never reaches PostHog on the marketing site', () => {
   it('PostHog does not load on the checkout success page with its session id', async () => {
     await bootAt(`/checkout/success?session_id=${SESSION}`);
     expect(requests).toEqual([]);
