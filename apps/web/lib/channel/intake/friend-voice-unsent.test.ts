@@ -226,8 +226,7 @@ describe('speakFriend sends a usable reply', () => {
     });
   }
 
-  it('a hedge sends the short reply without waiting out a hung full compose', async () => {
-    let fullAborted = false;
+  it('a hedge sends the short reply and does not start the full compose', async () => {
     const seen: string[] = [];
     const started = performance.now();
     const spoken = await speakFriend(
@@ -236,14 +235,7 @@ describe('speakFriend sends a usable reply', () => {
           const kind = options?.prompt ?? 'full';
           seen.push(kind);
           if (kind === 'full') {
-            return await new Promise((_resolve, reject) => {
-              const abort = () => {
-                fullAborted = true;
-                reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
-              };
-              if (options?.signal?.aborted) abort();
-              else options?.signal?.addEventListener('abort', abort, { once: true });
-            });
+            return await new Promise(() => {});
           }
           return { reply: "What are the kids' names?" };
         },
@@ -252,32 +244,20 @@ describe('speakFriend sends a usable reply', () => {
       { page: async () => undefined, hedge: true },
     );
     expect(performance.now() - started).toBeLessThan(1_000);
-    expect(fullAborted).toBe(true);
-    expect(seen).toEqual(expect.arrayContaining(['full', 'short']));
+    expect(seen).toEqual(['short']);
     expect(spoken.source).not.toBe('unsent');
     expect(spoken.body).toMatch(/names/i);
   });
 
-  it('a listing hedges, so the find reply does not wait out the full compose', async () => {
-    let fullAborted = false;
+  it('a listing hedges with the short prompt, and a stored map on a later ask does not', async () => {
+    const seen: string[] = [];
+    const compose = async (_input: FriendVoiceInput, options?: { prompt?: 'full' | 'short' }) => {
+      seen.push(options?.prompt ?? 'full');
+      return { reply: "What are the kids' names?" };
+    };
     const started = performance.now();
     const spoken = await speakFriend(
-      {
-        async compose(_input, options) {
-          const kind = options?.prompt ?? 'full';
-          if (kind === 'full') {
-            return await new Promise((_resolve, reject) => {
-              const abort = () => {
-                fullAborted = true;
-                reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
-              };
-              if (options?.signal?.aborted) abort();
-              else options?.signal?.addEventListener('abort', abort, { once: true });
-            });
-          }
-          return { reply: "What are the kids' names?" };
-        },
-      },
+      { compose },
       blank({
         step: 'activities',
         parentWords: 'swim lessons',
@@ -286,54 +266,60 @@ describe('speakFriend sends a usable reply', () => {
       { page: async () => undefined, hedge: true },
     );
     expect(performance.now() - started).toBeLessThan(1_000);
-    expect(fullAborted).toBe(true);
+    expect(seen).toEqual(['short']);
     expect(spoken.body).toMatch(/names/i);
     expect(spoken.source).not.toBe('unsent');
+
+    seen.length = 0;
+    const later = await speakFriend(
+      {
+        async compose(_input, options) {
+          seen.push(options?.prompt ?? 'full');
+          return { reply: 'What should I call you?' };
+        },
+      },
+      blank({
+        step: 'names',
+        parentWords: 'can you add my husband Sam to this too?',
+        findLines: ['Tot Swim'],
+      }),
+      { page: async () => undefined, hedge: true },
+    );
+    expect(seen).toEqual(['full']);
+    expect(later.source).not.toBe('unsent');
   });
 
   it('a hedge does not send a short draft the guard refused', async () => {
     const refused = 'What are the kids names? And how old are they?';
+    const seen: string[] = [];
     const spoken = await speakFriend(
       {
         async compose(input, options) {
           const kind = input.retry ? 'rewrite' : (options?.prompt ?? 'full');
+          seen.push(kind);
+          if (kind === 'full') return await new Promise(() => {});
           if (kind === 'short') return { reply: refused };
-          if (kind === 'rewrite') {
-            return await new Promise((_resolve, reject) => {
-              const abort = () =>
-                reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
-              if (options?.signal?.aborted) abort();
-              else options?.signal?.addEventListener('abort', abort, { once: true });
-            });
-          }
           return { reply: "What are the kids' names?" };
         },
       },
       blank({ step: 'kids_names', parentWords: 'Toronto, 3' }),
       { page: async () => undefined, hedge: true },
     );
+    expect(seen).toEqual(['short', 'rewrite']);
     expect(spoken.body).toMatch(/names/i);
     expect(spoken.body).not.toMatch(/how old/i);
     expect(spoken.source).not.toBe('unsent');
   });
 
-  it('a refused short compose is rewritten without waiting out the full hang', async () => {
+  it('a refused short compose is rewritten without starting the full prompt', async () => {
     const started = performance.now();
-    let fullAborted = false;
+    const seen: string[] = [];
     const spoken = await speakFriend(
       {
         async compose(input, options) {
           const kind = input.retry ? 'rewrite' : (options?.prompt ?? 'full');
-          if (kind === 'full') {
-            return await new Promise((_resolve, reject) => {
-              const abort = () => {
-                fullAborted = true;
-                reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
-              };
-              if (options?.signal?.aborted) abort();
-              else options?.signal?.addEventListener('abort', abort, { once: true });
-            });
-          }
+          seen.push(kind);
+          if (kind === 'full') return await new Promise(() => {});
           if (kind === 'short') return { reply: 'What are the kids names? And how old are they?' };
           return { reply: "What are the kids' names?" };
         },
@@ -342,7 +328,7 @@ describe('speakFriend sends a usable reply', () => {
       { page: async () => undefined, hedge: true },
     );
     expect(performance.now() - started).toBeLessThan(1_000);
-    expect(fullAborted).toBe(true);
+    expect(seen).toEqual(['short', 'rewrite']);
     expect(spoken.body).toMatch(/names/i);
     expect(spoken.body).not.toMatch(/how old/i);
     expect(spoken.source).not.toBe('unsent');

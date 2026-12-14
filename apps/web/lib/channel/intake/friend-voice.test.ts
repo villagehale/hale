@@ -3107,7 +3107,7 @@ describe('VIL-541 model fields', () => {
     });
   });
 
-  it('a listing may ask the open name, and a program bubble is not a numbered list', () => {
+  it('a program bubble is not a numbered list, and a listing does not ask the parent their name', () => {
     vi.stubEnv(FIELD_ENV, 'true');
     const line = '{"name":"Tot Swim"}';
     const listing = blank({
@@ -3116,15 +3116,28 @@ describe('VIL-541 model fields', () => {
       findLines: [line],
       checklist: EMPTY_CHECKLIST,
     });
-    const asked = judgeOpts(
+    const bubbles = judgeOpts(
+      fields({
+        reply: 'Tot Swim is on Saturday. Which of these works?',
+        asksName: false,
+        questionBeforeList: true,
+      }),
+    );
+    expect(judgeFriendReply('Which of these works?', listing, bubbles)).toEqual({ ok: true });
+    expect(
+      judgeFriendReply('Which of these works?', listing, { ...bubbles, asksCount: 2 }),
+    ).toEqual({
+      ok: false,
+      reason: 'question',
+    });
+    const named = judgeOpts(
       fields({
         reply: "Tot Swim is on Saturday. What's your name?",
         asksName: true,
         questionBeforeList: true,
       }),
     );
-    expect(judgeFriendReply("What's your name?", listing, asked)).toEqual({ ok: true });
-    expect(judgeFriendReply("What's your name?", listing, { ...asked, asksCount: 2 })).toEqual({
+    expect(judgeFriendReply("What's your name?", listing, named)).toEqual({
       ok: false,
       reason: 'question',
     });
@@ -3132,7 +3145,7 @@ describe('VIL-541 model fields', () => {
       judgeFriendReply(
         "What's your name?",
         { ...listing, checklist: { ...EMPTY_CHECKLIST, name: true } },
-        asked,
+        named,
       ),
     ).toEqual({ ok: false, reason: 'question' });
     const place = blank({ step: 'place', parentWords: 'hi' });

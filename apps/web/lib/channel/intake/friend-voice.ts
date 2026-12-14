@@ -1710,18 +1710,14 @@ export function friendVoiceContextFreeRefusal(
 }
 
 /**
- * A walk listing names up to two programs, then one next question. That
- * question may be the parent's name while it is still open. The programs are
- * bubbles, not a numbered list, so a question-before-list mark on that one
- * question is not the list check.
+ * A walk listing names up to two programs, then one question about the listing.
+ * The programs are bubbles, not a numbered list, so a question-before-list
+ * mark on that one question is not the list check. Asking the parent's name
+ * is still a refusal: a listing question is about the listing.
  */
 function listingNextQuestion(input: FriendVoiceInput, asked: number | undefined): boolean {
   if (input.findLines.length === 0 || ZERO_QUESTION_STEPS.has(input.step)) return false;
   return asked === 1;
-}
-
-function nameStillOpen(input: FriendVoiceInput): boolean {
-  return input.checklist != null && onboardingMissing(input.checklist).includes('name');
 }
 
 /** Asking what to call the parent. Only the name steps may. */
@@ -3175,12 +3171,7 @@ export function judgeFriendReply(
     if (options.asksName == null) {
       return { ok: false, reason: 'question', detail: 'asks_name_missing' };
     }
-    if (
-      options.asksName &&
-      !NAME_STEPS.has(input.step) &&
-      !lastDitch &&
-      !(listingNextQuestion(input, asked) && nameStillOpen(input))
-    ) {
+    if (options.asksName && !NAME_STEPS.has(input.step) && !lastDitch) {
       return { ok: false, reason: 'question' };
     }
     if (options.speaksAsParent == null) {
@@ -3674,16 +3665,23 @@ function coparentAskNeedsLink(input: FriendVoiceInput): FriendVoiceInput {
 }
 
 /**
- * Ages, kids' names, and a listing. Those are the turns whose full compose
- * hits the attempt budget or comes back refused. The map stays one compose.
+ * Ages, kids' names, and a listing walk. Later asks still carry the map in
+ * `findLines`; that context is not a listing. The map itself stays one compose.
  * An opening turn that set its own budget keeps that ceiling.
  */
+function listingWalk(turn: FriendVoiceInput): boolean {
+  if (turn.step === 'find_show' || turn.findLines.length === 0) return false;
+  // A search this turn is the listing, on whatever ask was open. A stored map
+  // on a later ask (name, Google, schedule, co-parent) is not.
+  if (turn.search?.ran === true) return true;
+  return turn.step === 'activities';
+}
+
 function turnWantsHedge(turn: FriendVoiceInput, options: SpeakOptions): boolean {
   if (options.hedge !== true || options.prompt === 'short' || options.attemptTimeoutMs != null) {
     return false;
   }
-  if (turn.step === 'find_show') return false;
-  return turn.step === 'ages' || turn.step === 'kids_names' || turn.findLines.length > 0;
+  return turn.step === 'ages' || turn.step === 'kids_names' || listingWalk(turn);
 }
 
 export async function speakFriend(
@@ -4638,93 +4636,23 @@ export async function speakFriend(
   };
 
   const firstPrompt = options.prompt === 'short' ? 'short' : 'full';
-  // The short compose runs with the full one. The first guard-clean reply is
-  // sent and the other call is aborted. A refusal is not sent. The 12s budget
-  // is unchanged: a hang still ends, and a timeout still gets one fast pass
-  // when this race is off.
+  // The short prompt goes first. A guard-clean reply is the one that sends,
+  // and the full prompt is not started. A refusal is rewritten by the caller.
+  // The full prompt runs only when the short pass produced nothing to rewrite.
+  // The 12s budget is unchanged.
   const hedgedFirst = async () => {
-    const fullCancel = new AbortController();
-    const shortCancel = new AbortController();
-    const rewriteCancel = new AbortController();
-    const stopOthers = (keep: AbortSignal) => {
-      if (fullCancel.signal !== keep) fullCancel.abort();
-      if (shortCancel.signal !== keep) shortCancel.abort();
-      if (rewriteCancel.signal !== keep) rewriteCancel.abort();
-    };
-    let fullResult: Awaited<ReturnType<typeof attempt>> | null = null;
-    const fullP = attempt(firstPrompt, base, false, false, false, fullCancel.signal).then(
-      (result) => {
-        fullResult = result;
-        return result;
-      },
-    );
-    const shortP = attempt('short', base, false, false, false, shortCancel.signal);
-    const firstDone = await Promise.race([
-      fullP.then((result) => ({ who: 'full' as const, result })),
-      shortP.then((result) => ({ who: 'short' as const, result })),
-    ]);
-    if ('prose' in firstDone.result) {
-      stopOthers(firstDone.who === 'full' ? fullCancel.signal : shortCancel.signal);
-      console.info({ winner: firstDone.who, step: input.step }, 'onboarding-friend: hedge');
-      return firstDone.result;
-    }
-    if (firstDone.who === 'short') {
-      const retry = firstDone.result.retry;
-      const rewriteP = retry
-        ? attempt('short', { ...base, retry }, false, false, false, rewriteCancel.signal)
-        : null;
-      const next = await Promise.race([
-        fullP.then((result) => ({ who: 'full' as const, result })),
-        ...(rewriteP ? [rewriteP.then((result) => ({ who: 'rewrite' as const, result }))] : []),
-      ]);
-      if ('prose' in next.result) {
-        stopOthers(next.who === 'full' ? fullCancel.signal : rewriteCancel.signal);
-        console.info({ winner: next.who, step: input.step }, 'onboarding-friend: hedge');
-        return next.result;
-      }
-      // A failed rewrite does not abandon a full compose that is still running.
-      if (next.who === 'rewrite') {
-        const full = await fullP;
-        if ('prose' in full) {
-          stopOthers(fullCancel.signal);
-          console.info({ winner: 'full', step: input.step }, 'onboarding-friend: hedge');
-          return full;
-        }
-      } else if (rewriteP) {
-        const rewritten = await rewriteP;
-        if ('prose' in rewritten) {
-          stopOthers(rewriteCancel.signal);
-          console.info({ winner: 'rewrite', step: input.step }, 'onboarding-friend: hedge');
-          return rewritten;
-        }
-      }
-      stopOthers(fullCancel.signal);
-      return fullResult ?? next.result;
-    }
-    const short = await shortP;
+    const short = await attempt('short', base, false);
     if ('prose' in short) {
-      stopOthers(shortCancel.signal);
       console.info({ winner: 'short', step: input.step }, 'onboarding-friend: hedge');
       return short;
     }
-    const retry = short.retry ?? firstDone.result.retry;
-    if (retry) {
-      const rewritten = await attempt(
-        'short',
-        { ...base, retry },
-        false,
-        false,
-        false,
-        rewriteCancel.signal,
-      );
-      if ('prose' in rewritten) {
-        stopOthers(rewriteCancel.signal);
-        console.info({ winner: 'rewrite', step: input.step }, 'onboarding-friend: hedge');
-        return rewritten;
-      }
+    if (short.fail === 'unusable') return short;
+    const full = await attempt(firstPrompt, base, false);
+    if ('prose' in full) {
+      console.info({ winner: 'full', step: input.step }, 'onboarding-friend: hedge');
+      return full;
     }
-    stopOthers(fullCancel.signal);
-    return fullResult ?? firstDone.result;
+    return full;
   };
   const first = await (turnWantsHedge(input, options) ? hedgedFirst() : attempt(firstPrompt));
   if ('prose' in first) {
