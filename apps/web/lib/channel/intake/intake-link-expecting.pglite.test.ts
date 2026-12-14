@@ -26,6 +26,10 @@ import { FakeTransport, type InboundMessage } from './transport';
  */
 
 const SOCCER = 'https://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/55821';
+const { OFFER } = vi.hoisted(() => ({
+  OFFER:
+    "Saturday Soccer at Agincourt Cmty Rec Centre is $120. Refunds up to 7 days before the first class. The page says ages 3 to 5. I can sign Leo up and I'll stop at checkout so you can pay.",
+}));
 
 vi.mock('~/lib/signup/activenet-detail', async () => {
   const actual = await vi.importActual<typeof import('~/lib/signup/activenet-detail')>(
@@ -70,9 +74,23 @@ vi.mock('~/lib/signup/plan/writer', async () => {
   return {
     ...actual,
     createPlanReplyWriter: () => ({
-      write: async () =>
-        "Saturday Soccer at Agincourt Cmty Rec Centre is $120. Refunds up to 7 days before the first class. The page says ages 3 to 5. I can sign Leo up and I'll stop at checkout so you can pay.",
+      write: async () => OFFER,
     }),
+  };
+});
+
+vi.mock('~/lib/signup/offer-from-facts', async () => {
+  const actual = await vi.importActual<typeof import('~/lib/signup/offer-from-facts')>(
+    '~/lib/signup/offer-from-facts',
+  );
+  return {
+    ...actual,
+    offerSignupFromFacts: vi.fn(async () => ({
+      ok: true as const,
+      offerId: 'offer-saturday',
+      text: OFFER,
+      replaced: [],
+    })),
   };
 });
 
