@@ -1,7 +1,9 @@
 import { type Database, schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { splitSentencesToBubbles } from '~/lib/channel/blank-line-bubbles';
+import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import { absoluteHttpsUrl } from '~/lib/format/http-url';
+import { hasLinkShape, linkHostname, wordsAsHandsetReads } from '~/lib/format/link-shape';
 import {
   type ActiveNetActivityFacts,
   type ActiveNetTermFacts,
@@ -16,7 +18,6 @@ import {
   createPlanReplyWriter,
   planReplyBody,
 } from '~/lib/signup/plan/writer';
-import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import { foldMessage } from './onboarding-turn';
 
 /**
@@ -32,34 +33,127 @@ export function childrenForProvision<T>(
   return null;
 }
 
-/** https URLs in the text. The split is whitespace, not a language list. */
+function stripLinkTail(value: string): string {
+  return value.replace(/[),.;!?]+$/gu, '');
+}
+
+/** The host the parser reads is the start of the slice, not a name buried after other words. */
+function opensAtStart(slice: string): boolean {
+  const host = linkHostname(slice);
+  if (!host) return false;
+  const bare = slice.replace(/^https?:\/\//iu, '');
+  return bare.toLowerCase().startsWith(host);
+}
+
+/** The link a handset would open inside one word, including a URL glued to the words before it. */
+function linkSlice(word: string): string | null {
+  const cleaned = word.replace(/^[<(["'`“‘]+|[>)\]"'`”’]+$/gu, '');
+  const scheme = /https?:\/\//iu.exec(cleaned);
+  if (scheme) {
+    const slice = stripLinkTail(cleaned.slice(scheme.index));
+    if (opensAtStart(slice)) return slice;
+  }
+  const www = /www\./iu.exec(cleaned);
+  if (www) {
+    const slice = stripLinkTail(cleaned.slice(www.index));
+    if (opensAtStart(slice)) return slice;
+  }
+  if (/^[A-Za-z0-9]/u.test(cleaned) && hasLinkShape(cleaned) && opensAtStart(cleaned)) {
+    return stripLinkTail(cleaned);
+  }
+  for (let i = 0; i < cleaned.length; i += 1) {
+    if (!/[A-Za-z0-9]/u.test(cleaned[i] ?? '')) continue;
+    const slice = stripLinkTail(cleaned.slice(i));
+    if (slice.length < 12 || !hasLinkShape(slice) || !opensAtStart(slice)) continue;
+    return slice;
+  }
+  return null;
+}
+
+function httpsFromSlice(slice: string): string | null {
+  const withScheme = /^https?:\/\//iu.test(slice) ? slice : `https://${slice}`;
+  const https = withScheme.toLowerCase().startsWith('http://')
+    ? `https://${withScheme.slice('http://'.length)}`
+    : withScheme;
+  return absoluteHttpsUrl(https);
+}
+
+/**
+ * https pages in the text. A word is what the handset reads, so a link glued
+ * to the words before it, or written without https://, still counts. Not a
+ * split on spaces, and not a list of words.
+ */
 export function httpsUrlsIn(text: string): string[] {
   const found: string[] = [];
-  for (const token of text.split(/\s+/u)) {
-    const trimmed = token.replace(/^[<(["']+|[>)\]"',.!?]+$/gu, '');
-    const url = absoluteHttpsUrl(trimmed);
+  for (const word of wordsAsHandsetReads(text)) {
+    if (!hasLinkShape(word)) continue;
+    const slice = linkSlice(word);
+    if (!slice) continue;
+    const url = httpsFromSlice(slice);
     if (url && !found.includes(url)) found.push(url);
   }
   return found;
 }
 
+function pickActivityUrl(urls: readonly string[], signupAsk: boolean): string | null {
+  const active = urls.find((url) => activeNetDetailRef(url));
+  if (active) return active;
+  if (signupAsk) return urls[0] ?? null;
+  return null;
+}
+
+function sameHttpsPage(left: string, right: string): boolean {
+  const a = absoluteHttpsUrl(left);
+  const b = absoluteHttpsUrl(right);
+  if (!a || !b) return false;
+  try {
+    const leftUrl = new URL(a);
+    const rightUrl = new URL(b);
+    leftUrl.hash = '';
+    rightUrl.hash = '';
+    return leftUrl.toString() === rightUrl.toString();
+  } catch {
+    return a === b;
+  }
+}
+
 /**
- * The page this intake turn is about. An ActiveNet detail link wins. A signup
- * ask uses the link they sent. Anything else stays on the walk.
+ * A page the model copied, only when it is one of the pages already offered.
+ * A URL the model invented is not a page.
+ */
+function offeredSignupPage(
+  signupPage: string | null | undefined,
+  offered: readonly string[] | undefined,
+): string | null {
+  const raw = signupPage?.trim() ?? '';
+  if (!raw) return null;
+  const page =
+    absoluteHttpsUrl(raw) ?? absoluteHttpsUrl(`https://${raw.replace(/^https?:\/\//iu, '')}`);
+  if (!page) return null;
+  return (offered ?? []).some((item) => sameHttpsPage(item, page)) ? page : null;
+}
+
+/**
+ * The page this intake turn is about. A link in this turn wins. A link from
+ * the same burst counts only when this turn asks to sign up and has no link
+ * of its own. A signup ask with no link uses the page the model copied from
+ * the activities just offered. An older turn's link does not.
  */
 export function intakeActivityUrl(input: {
   parentWords: string;
+  /** The same burst, not older turns. */
   earlier?: readonly string[];
   signupAsk: boolean;
+  signupPage?: string | null;
+  offeredPages?: readonly string[];
 }): string | null {
-  const urls = [
-    ...httpsUrlsIn(input.parentWords),
-    ...(input.earlier ?? []).flatMap((body) => httpsUrlsIn(body)),
-  ];
-  const active = urls.find((url) => activeNetDetailRef(url));
-  if (active) return active;
-  if (input.signupAsk) return urls[0] ?? null;
-  return null;
+  const own = pickActivityUrl(httpsUrlsIn(input.parentWords), input.signupAsk);
+  if (own) return own;
+  if (!input.signupAsk) return null;
+  const burst = (input.earlier ?? []).flatMap((text) => httpsUrlsIn(text));
+  const fromBurst = pickActivityUrl(burst, true);
+  if (fromBurst) return fromBurst;
+  return offeredSignupPage(input.signupPage, input.offeredPages);
 }
 
 export interface IntakeActivityOffer {
@@ -179,6 +273,8 @@ export async function intakeActivityReply(
     parentWords: string;
     earlier?: readonly string[];
     signupAsk: boolean;
+    signupPage?: string | null;
+    offeredPages?: readonly string[];
     childName: string | null;
     language: string | null;
     now: Date;

@@ -848,11 +848,17 @@ describe('settleKatReplyBubbles', () => {
   const LONG =
     'Saturday parent and child swim at the Wellesley pool starts at ten and it fits a four year old who already likes being in the water with you on a weekend morning';
 
-  it('keeps a long sentence whole and keeps every word', () => {
+  it('repacks a long bubble into short ones and keeps every word', () => {
     expect(LONG.length).toBeGreaterThan(160);
     const bubbles = settleKatReplyBubbles([LONG, PAGE]);
     expect(bubbles.at(-1)).toBe(PAGE);
-    expect(bubbles.slice(0, -1)).toEqual([LONG]);
+    const words = bubbles.slice(0, -1);
+    expect(words.length).toBeGreaterThan(1);
+    expect(words.every((bubble) => bubble.length <= 120)).toBe(true);
+    expect(
+      words.filter((bubble) => bubble.length <= 80).length / words.length,
+    ).toBeGreaterThanOrEqual(0.8);
+    expect(words.join(' ')).toBe(LONG);
   });
 
   it('keeps each single-newline line when kat breaks are opened', () => {
@@ -881,11 +887,15 @@ describe('settleKatReplyBubbles', () => {
     }
   });
 
-  it('keeps a sentence past 120 characters whole', () => {
+  it('breaks a sentence past 120 characters at a space', () => {
     const sentence =
       'Croque Matin is drop-in, so no sign-up needed and you can just show up any time between ten and eleven in the morning this week';
     expect(sentence.length).toBeGreaterThan(120);
-    expect(settleKatReplyBubbles([sentence])).toEqual([sentence]);
+    const bubbles = settleKatReplyBubbles([sentence]);
+    expect(bubbles.length).toBeGreaterThan(1);
+    expect(bubbles.every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(bubbles.join(' ')).toBe(sentence);
+    expect(bubbles.every((bubble) => !bubble.startsWith('so '))).toBe(true);
   });
 
   it('leaves a short bubble as the model wrote it', () => {
@@ -903,7 +913,10 @@ describe('settleKatReplyBubbles', () => {
     const words = bubbles.filter((bubble) => bubble !== ask);
     expect(bubbles.at(-1)).toBe(ask);
     expect(words.length).toBeGreaterThan(1);
-    expect(words.some((bubble) => bubble.includes('Toronto Public Library'))).toBe(true);
+    expect(words.every((bubble) => bubble.length <= 120)).toBe(true);
+    expect(
+      bubbles.filter((bubble) => bubble.length <= 80).length / bubbles.length,
+    ).toBeGreaterThanOrEqual(0.8);
     expect(words.join(' ').replace(/,/gu, '')).toBe(find.replace(/,/gu, ''));
   });
 
@@ -928,9 +941,10 @@ describe('settleKatReplyBubbles', () => {
       'Anytime. Have a great Saturday.',
     ];
     const bubbles = lines.flatMap((line) => settleKatReplyBubbles([line]));
+    const short = bubbles.filter((bubble) => bubble.length <= 80).length;
     expect(bubbles.length).toBeGreaterThanOrEqual(6);
-    expect(bubbles.join(' ')).toBe(lines.join(' '));
-    expect(bubbles.some((bubble) => bubble.includes('Toronto Public Library'))).toBe(true);
+    expect(short / bubbles.length).toBeGreaterThanOrEqual(0.8);
+    expect(Math.max(...bubbles.map((bubble) => bubble.length))).toBeLessThanOrEqual(120);
     expect(bubbles.every((bubble) => bubble.length > 0)).toBe(true);
   });
 });

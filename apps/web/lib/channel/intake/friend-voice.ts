@@ -3,7 +3,6 @@ import { HAIKU_MODEL, SPARSE_CACHE_TTL, pickLane } from '@hale/agent';
 import { z } from 'zod';
 import {
   sentencePieces as modelSentences,
-  prefixSentencesToBubbles,
   splitBlankLineBubbles,
   splitSentencesToBubbles,
 } from '~/lib/channel/blank-line-bubbles';
@@ -504,6 +503,8 @@ export interface FriendVoiceResult {
   wantsLinks?: boolean;
   /** Their message asked to sign a child up, or sent an activity link. */
   signupAsk?: boolean;
+  /** The page the model copied for a signup ask that named an activity already offered. */
+  signupPage?: string | null;
   /** This turn's reply is the linked activity, not the walk draft. */
   activityOffer?: boolean;
 }
@@ -567,6 +568,8 @@ export interface FriendComposed {
   wantsLinks?: boolean;
   /** Their message has an activity link or asks to sign a child up. */
   signupAsk?: boolean;
+  /** A page copied from the activities already in front of them. Empty when there is none. */
+  signupPage?: string | null;
   /** The reply says Hale cannot open a link or cannot sign a child up. */
   deniesCapability?: boolean;
   /** VIL-948. The baby has not arrived. */
@@ -995,6 +998,7 @@ const replyFields = z.object({
   asksActivities: z.boolean().optional(),
   wantsLinks: z.boolean().optional(),
   signupAsk: z.boolean().optional(),
+  signupPage: z.string().nullable().optional(),
   deniesCapability: z.boolean().optional(),
   // BCP-47, or null when the model omits it. A sentence is not a tag.
   language: z.string().nullable().optional().default(null).catch(null),
@@ -1453,6 +1457,11 @@ function withLiveTurnSchema<
       type: 'boolean' as const,
       description:
         'True only when reply says you cannot open a link, cannot read a page, or do not sign children up. False otherwise.',
+    },
+    signupPage: {
+      type: 'string' as const,
+      description:
+        'When signupAsk is true and they named an activity already in findGroups, copy that activity page exactly. Empty when they did not ask, or no page is in front of you. Do not invent a URL.',
     },
   };
   for (const [key, spec] of Object.entries(live)) {
@@ -3653,8 +3662,11 @@ export async function speakFriend(
     };
   };
   let signupAskSeen = false;
-  const withSignupAsk = (result: FriendVoiceResult): FriendVoiceResult =>
-    signupAskSeen ? { ...result, signupAsk: true } : result;
+  let signupPageSeen: string | null = null;
+  const withSignupAsk = (result: FriendVoiceResult): FriendVoiceResult => {
+    const next = signupAskSeen ? { ...result, signupAsk: true } : result;
+    return signupPageSeen ? { ...next, signupPage: signupPageSeen } : next;
+  };
   const finish = (
     prose: string,
     bubbles: string[],
@@ -3789,6 +3801,8 @@ export async function speakFriend(
         ),
       );
       if (composed.signupAsk === true) signupAskSeen = true;
+      const signupPage = composed.signupPage?.trim();
+      if (signupPage) signupPageSeen = signupPage;
       const marks = replyMarks(composed);
       const limits = scheduleLimits(input);
       // A message Hale sends on its own (a card, a receipt) answers nothing:
@@ -4866,7 +4880,7 @@ function splitLongBubbles(composed: FriendComposed, max: number = KAT_BUBBLE_MAX
       .filter((line) => line.length > 0);
     const pieces = lines.flatMap((line) => {
       if (line.length <= max) return [line];
-      const packed = prefixSentencesToBubbles(line, max, 8) ?? line;
+      const packed = splitSentencesToBubbles(line, max);
       return packed
         .split(/\n\n/u)
         .map((piece) => piece.trim())
@@ -5231,14 +5245,16 @@ function sentencesOf(text: string): string[] {
   return modelSentences(text);
 }
 
-/** What the lit walk sends when a bubble is still past about 80 characters. */
+/**
+ * What the lit walk sends when a bubble is still past about 80 characters.
+ * Sentence ends only. A sentence stays whole, so a name is not cut. A bubble
+ * of more than one sentence stays within the aim.
+ */
 export function settleLitWalkReply(reply: string): { text: string; settled: boolean } {
   if (!threadOnboardingV2Enabled()) return { text: reply, settled: false };
   const over = splitBlankLineBubbles(reply).some((bubble) => bubble.length > LIT_WALK_BUBBLE_MAX);
   if (!over) return { text: reply, settled: false };
-  // Sentences only. A sentence past the aim stays whole, so a name is not cut.
-  const packed = prefixSentencesToBubbles(reply, LIT_WALK_BUBBLE_MAX, 4);
-  return { text: packed ?? reply, settled: true };
+  return { text: splitSentencesToBubbles(reply, LIT_WALK_BUBBLE_MAX), settled: true };
 }
 
 /**
@@ -5633,6 +5649,7 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
     ...(value.asksActivities !== undefined ? { asksActivities: value.asksActivities } : {}),
     ...(value.wantsLinks !== undefined ? { wantsLinks: value.wantsLinks } : {}),
     ...(value.signupAsk !== undefined ? { signupAsk: value.signupAsk } : {}),
+    ...(value.signupPage !== undefined ? { signupPage: value.signupPage } : {}),
     ...(value.deniesCapability !== undefined ? { deniesCapability: value.deniesCapability } : {}),
   };
 }

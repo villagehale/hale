@@ -123,6 +123,12 @@ import { bodyWithoutTextStartToken } from '~/lib/text-start/grammar';
 import type { TextStartJoinOutcome } from '~/lib/text-start/join';
 import { rememberTextStart } from '~/lib/text-start/store';
 import { recordActivityOffers, withSourceUrl } from '~/lib/village/live';
+import {
+  type IntakeActivityOffer,
+  childrenForProvision,
+  httpsUrlsIn,
+  intakeActivityReply,
+} from './activity-handoff';
 import { groupsFromFindBody, officialPages } from './activity-map';
 import {
   type IntakeAnswerComposer,
@@ -198,12 +204,6 @@ import {
   speakFriend,
   turnsFromTranscript,
 } from './friend-voice';
-import {
-  type IntakeActivityOffer,
-  childrenForProvision,
-  httpsUrlsIn,
-  intakeActivityReply,
-} from './activity-handoff';
 import { householdGroupChat, householdGroupForTurn } from './household-group';
 import { identityChallengeReply } from './identity-challenge';
 import { foldIntakeBurst } from './inbound-burst';
@@ -2521,7 +2521,9 @@ async function withLinkedActivity(
   spoken: FriendVoiceResult,
   input: {
     parentWords: string;
+    /** The same burst, not older turns. The folded burst is already in parentWords. */
     earlier: readonly string[];
+    offeredPages?: readonly string[];
     familyId: string | null;
     parentUserId: string | null;
     language: string | null;
@@ -2535,6 +2537,8 @@ async function withLinkedActivity(
       parentWords: input.parentWords,
       earlier: input.earlier,
       signupAsk: spoken.signupAsk === true,
+      signupPage: spoken.signupPage ?? null,
+      offeredPages: input.offeredPages,
       childName: input.childName,
       language: input.language,
       now: input.now,
@@ -2547,6 +2551,8 @@ async function withLinkedActivity(
   );
   if (!offer) return spoken;
   if ('unsent' in offer) {
+    // A failed read must not replace a reply they would have gotten with silence.
+    if (friendOutbound(spoken)) return spoken;
     return {
       ...spoken,
       source: 'unsent',
@@ -2569,10 +2575,6 @@ function offerAsReply(spoken: FriendVoiceResult, offer: IntakeActivityOffer): Fr
     fallback: null,
     activityOffer: true,
   };
-}
-
-function earlierParentBodies(transcript: readonly { direction: string; body: string }[]): string[] {
-  return transcript.filter((entry) => entry.direction === 'in').map((entry) => entry.body);
 }
 
 /** Why a reply {@link friendOutbound} refused did not go out. A judged draft with no
@@ -3553,7 +3555,8 @@ async function friendOnboardingTurn(
   );
   const spoken = await withLinkedActivity(database, drafted, {
     parentWords: inbound.body,
-    earlier: earlierParentBodies(transcript),
+    earlier: [],
+    offeredPages: officialPages(session.firstTouch?.coldStart?.findBody ?? ''),
     familyId: session.familyId,
     parentUserId: session.userId,
     language: drafted.capture.language ?? language,
@@ -4259,7 +4262,8 @@ async function friendColdTurn(
   );
   let spoken = await withLinkedActivity(database, drafted, {
     parentWords: inbound.body,
-    earlier: earlierParentBodies(heardTranscript),
+    earlier: [],
+    offeredPages: officialPages(progress.findBody),
     familyId,
     parentUserId: userId,
     language: drafted.capture.language ?? language,

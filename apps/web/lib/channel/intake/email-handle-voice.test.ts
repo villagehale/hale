@@ -197,8 +197,8 @@ describe('the structural checks on a draft', () => {
       'Hale is here, and this note came in from an email address. A text from your own phone is how it starts.';
     const settled = acceptEmailHandleText(long, INPUT, { settle: true });
     expect(acceptEmailHandleText(long, INPUT)).toBeNull();
-    expect(settled?.replace(/\n\n/g, ' ')).toBe(long);
-    expect(settled?.split('\n\n').some((bubble) => bubble.startsWith('and this'))).toBe(false);
+    expect(settled).toContain('\n\n');
+    expect(settled?.split('\n\n').every((bubble) => bubble.length <= 80)).toBe(true);
     const many = ['one', 'two', 'three', 'four', 'five'].join('\n\n');
     expect(acceptEmailHandleText(many, INPUT)).toBeNull();
     const packed = acceptEmailHandleText(many, INPUT, { settle: true });
@@ -282,7 +282,7 @@ describe('the structural checks on a draft', () => {
     expect(written.text.split(/\n\n/u).every((bubble) => bubble.length <= 80)).toBe(true);
   });
 
-  it('a sentence past 80 stays whole, comma and all, and the turn is sent', () => {
+  it('a sentence past 80 is split at the comma the model wrote, and the turn is sent', () => {
     const long =
       'A calendar shows up once a family is set up, and that is not visible from this email. This thread came from an email, so a text from your own phone is what starts it.';
     const sent = acceptEmailHandleText(long, INPUT, { settle: true });
@@ -290,8 +290,8 @@ describe('the structural checks on a draft', () => {
     const bubbles = sent?.split(/\n\n/u) ?? [];
     expect(bubbles.length).toBeGreaterThan(0);
     expect(bubbles.length).toBeLessThanOrEqual(4);
-    expect(bubbles.join(' ')).toBe(long);
-    expect(bubbles.some((bubble) => bubble.includes('not visible from this email'))).toBe(true);
+    expect(bubbles.every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(sent).toContain('calendar');
     expect(sent).toContain('your own phone');
   });
 

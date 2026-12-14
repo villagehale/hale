@@ -141,6 +141,77 @@ describe('intake activity handoff', () => {
   it('finds the https link and leaves other schemes', () => {
     expect(httpsUrlsIn(`see ${SOCCER} and javascript:alert(1)`)).toEqual([SOCCER]);
   });
+
+  it('does not hand an older link to a later name', () => {
+    expect(
+      intakeActivityUrl({
+        parentWords: 'Sam',
+        earlier: [`can you sign Leo up ${SOCCER}`],
+        signupAsk: false,
+      }),
+    ).toBeNull();
+  });
+
+  it('uses a link from the same burst when this signup ask has none', () => {
+    expect(
+      intakeActivityUrl({
+        parentWords: 'yes sign him up',
+        earlier: [`can you sign Leo up ${SOCCER}`],
+        signupAsk: true,
+      }),
+    ).toBe(SOCCER);
+  });
+
+  it('reads a link glued to the words in front of it', () => {
+    const glued = `帮我给Leo报这个${SOCCER}`;
+    expect(glued.includes(' ')).toBe(false);
+    expect(httpsUrlsIn(glued)).toEqual([SOCCER]);
+    expect(intakeActivityUrl({ parentWords: glued, signupAsk: true })).toBe(SOCCER);
+  });
+
+  it('reads an ActiveNet link written without https://', () => {
+    const bare = SOCCER.replace(/^https:\/\//u, '');
+    expect(httpsUrlsIn(`sign Leo up ${bare}`)).toEqual([SOCCER]);
+    expect(httpsUrlsIn(`帮我给Leo报这个${bare}`)).toEqual([SOCCER]);
+    expect(intakeActivityUrl({ parentWords: bare, signupAsk: false })).toBe(SOCCER);
+  });
+
+  it('hands a signup ask with no link to the activity just offered', async () => {
+    const read = readers();
+    const write = vi.fn(async () => OFFER);
+    const result = await intakeActivityReply(
+      {
+        parentWords: 'sign Leo up for the Saturday one',
+        signupAsk: true,
+        signupPage: SOCCER,
+        offeredPages: [SOCCER],
+        childName: 'Leo',
+        language: 'en',
+        now: new Date('2026-09-01T15:00:00.000Z'),
+        timeZone: 'America/Toronto',
+        familyId: null,
+        parentUserId: null,
+      },
+      { ...read, write },
+    );
+    expect(result && 'body' in result && result.body.length > 0).toBe(true);
+    if (!result || !('body' in result)) return;
+    expect(read.readActivity).toHaveBeenCalledWith(SOCCER);
+    expect(result.body).toContain('Saturday Soccer');
+    expect(result.body).toContain('Agincourt Cmty Rec Centre');
+    expect(result.bubbles.at(-1)).toBe(SOCCER);
+  });
+
+  it('does not follow a page the model invented', () => {
+    expect(
+      intakeActivityUrl({
+        parentWords: 'sign Leo up for the Saturday one',
+        signupAsk: true,
+        signupPage: 'https://evil.example/saturday',
+        offeredPages: [SOCCER],
+      }),
+    ).toBeNull();
+  });
 });
 
 describe('expecting provision', () => {

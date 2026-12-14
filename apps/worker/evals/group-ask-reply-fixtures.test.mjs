@@ -35,13 +35,18 @@ describe('group reply bar', () => {
     );
   });
 
-  it('wants at least 80% of the bubbles at 80 characters or under', () => {
-    const long = 'y'.repeat(90);
-    expect(groupReplyBarFailures([long, long, long, long, long])).toEqual(
+  it('counts one sentence under 160 toward the aim and still wants 80% when a bubble holds two', () => {
+    const sentence = `${'y'.repeat(89)}.`;
+    expect(sentence.length).toBeGreaterThan(80);
+    expect(sentence.length).toBeLessThanOrEqual(160);
+    expect(groupReplyBarFailures([sentence, sentence, sentence, sentence, sentence])).toEqual([]);
+    const two = `${'y'.repeat(40)}. ${'z'.repeat(40)}.`;
+    expect(two.length).toBeGreaterThan(80);
+    expect(groupReplyBarFailures([two, two, two, two, two])).toEqual(
       expect.arrayContaining([expect.stringMatching(/80%/)]),
     );
-    expect(groupReplyBarFailures([long, 'Short.', 'Also short.', 'And short.', 'Last.'])).toEqual(
-      [],
-    );
+    expect(
+      groupReplyBarFailures([sentence, 'Short.', 'Also short.', 'And short.', 'Last.']),
+    ).toEqual([]);
   });
 });

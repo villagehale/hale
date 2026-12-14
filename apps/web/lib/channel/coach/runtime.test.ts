@@ -1753,7 +1753,11 @@ describe('channelCoachRuntime · one best find on a 1:1 (VIL-913)', () => {
     }
     expect(thread).toHaveLength(12);
     const bubbles = replies.flatMap((reply) => splitReplyBubbles(reply));
-    expect(bubbles).toEqual(parents.map(() => long));
+    expect(bubbles.length).toBeGreaterThanOrEqual(parents.length);
+    expect(bubbles.every((bubble) => bubble.length <= 160)).toBe(true);
+    expect(
+      bubbles.filter((bubble) => bubble.length <= 80).length / bubbles.length,
+    ).toBeGreaterThanOrEqual(0.8);
     for (const reply of replies) {
       expect(reply.replace(/\n/g, ' ').replace(/\s+/g, ' ').trim()).toBe(long);
     }
