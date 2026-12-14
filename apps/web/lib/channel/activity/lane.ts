@@ -216,8 +216,11 @@ export interface ActivityPick {
   civicVenueId?: string;
   /** Spots the catalog still had. Absent when the catalog did not say. */
   openings?: number;
-  /** Set when this row is not an exact age or day match. The find line carries this key. */
-  alternative?: 'nearby_age' | 'other_session';
+  /**
+   * Set when this row is not the activity, age, or day they asked for.
+   * The find line carries this key.
+   */
+  alternative?: 'nearby_age' | 'other_session' | 'other_activity';
 }
 
 /**
@@ -294,6 +297,16 @@ export interface ActivityFindOptions {
     keyword?: string | null;
     /** Up to three catalog words or synonyms. Searched together. */
     keywords?: readonly string[];
+    /**
+     * The model's window, activity, and a Toronto district already stored.
+     * Applied to catalog rows after they come back. Never a scan of the parent's words.
+     */
+    fit?: {
+      from?: string | null;
+      until?: string | null;
+      activity?: string | null;
+      locality?: string | null;
+    };
   };
 }
 
@@ -1186,6 +1199,7 @@ export function createActivityFinder(
             ...(options.toronto.keywords && options.toronto.keywords.length > 0
               ? { keywords: options.toronto.keywords }
               : {}),
+            ...(options.toronto.fit ? { fit: options.toronto.fit } : {}),
             ...(options.signal ? { signal: options.signal } : {}),
             client: deps?.torontoClient,
           });

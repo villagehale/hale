@@ -375,6 +375,60 @@ describe('lit: the judge on the one-link ask', () => {
     expect(settled.text.replace(/\s+/g, ' ').trim()).toBe(venue);
   });
 
+  it('splits a nothing-fits reply at the sentence end', () => {
+    lit();
+    const reply =
+      'Nothing posted fits a 3-year-old. The nearest is Young Artist, and it starts at 6.';
+    const settled = settleLitWalkReply(reply);
+    expect(reply.length).toBeGreaterThan(80);
+    const bubbles = settled.text.split('\n\n');
+    expect(bubbles).toEqual([
+      'Nothing posted fits a 3-year-old.',
+      'The nearest is Young Artist, and it starts at 6.',
+    ]);
+    expect(bubbles.every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(settled.text.includes('3-year-old. The')).toBe(false);
+  });
+
+  it('refuses a name question after a listing and keeps a listing question', () => {
+    lit();
+    const line = JSON.stringify({
+      name: 'Young Artist',
+      when: 'Wednesdays',
+      price: null,
+      alternative: 'nearby_age',
+    });
+    const asked = blank({
+      step: 'names',
+      parentWords: 'any soccer for my 3yo',
+      findLines: [line],
+      search: { ran: true, empty: false },
+    });
+    expect(
+      judgeFriendReply('Young Artist is the nearest. What should I call you?', asked, {
+        listingNext: true,
+      }),
+    ).toMatchObject({ ok: false, reason: 'question', detail: 'listing_next' });
+    expect(
+      judgeFriendReply(
+        'Young Artist is the nearest, and no price is posted. Want another day?',
+        asked,
+        {
+          listingNext: false,
+        },
+      ),
+    ).toMatchObject({ ok: false, reason: 'question', detail: 'listing_next' });
+    expect(
+      judgeFriendReply(
+        'Young Artist is the nearest, and no price is posted. Want another day?',
+        asked,
+        {
+          listingNext: true,
+        },
+      ),
+    ).toEqual({ ok: true });
+  });
+
   it('sends an answer to their question without the connect ask', () => {
     lit();
     const asked = blank({

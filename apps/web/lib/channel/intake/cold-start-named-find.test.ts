@@ -13,7 +13,7 @@ import {
 } from './fakes';
 import type { FriendVoiceInput } from './friend-voice';
 import { type IntakeDeps, handleInboundSms } from './machine';
-import { namedFindLine } from './named-find';
+import { namedFindLine, runNamedFind } from './named-find';
 import { EMPTY_ONBOARDING_CAPTURE, type OnboardingCapture } from './onboarding-turn';
 import { scriptedFriendVoice, withModelFields } from './scripted-friend-voice.fixture';
 import { loadOpenSession } from './session';
@@ -63,7 +63,7 @@ it('hands a find as fields, with no English label for the model to copy', () => 
         source: 'web',
       }),
     ),
-  ).toEqual({ name: 'Adapted Young Artist', alternative: 'other_session' });
+  ).toEqual({ name: 'Adapted Young Artist', price: null, alternative: 'other_session' });
 });
 const MUSIC_URL =
   'https://ca.apm.activecommunities.com/toronto/Activity_Search/making-music/214024?locale=en-US';
@@ -176,8 +176,9 @@ it('searches when the activities answer names an activity and never sets findAsk
   expect(swim[0]?.options?.ageMonths).toContain(36);
   const sent = transport.bodies().slice(before).join('\n');
   expect(sent).toMatch(/Ultra Swim/);
+  expect(sent).toMatch(/No price posted/);
   expect(sent).toMatch(/\?/);
-  expect(sent).not.toBe('What should I call you?');
+  expect(sent).not.toContain('What should I call you?');
 });
 
 it('says what it can look up for a city outside the catalog, without a web search', async () => {
@@ -205,7 +206,121 @@ it('says what it can look up for a city outside the catalog, without a web searc
   expect(sent).not.toContain(BARE_NOTHING);
 });
 
-function harness(finder: ActivityFinder): {
+it('says Toronto is the catalog for Vancouver and does not ask for a postal code', async () => {
+  const calls: { query: ActivityQuery; options?: ActivityFindOptions }[] = [];
+  const seen: FriendVoiceInput[] = [];
+  const finder: ActivityFinder = {
+    async find(query, options) {
+      calls.push({ query, options });
+      return { found: false, reason: 'no_picks' };
+    },
+  };
+  const { fake, transport, deps } = harness(finder, (input) => {
+    seen.push(input);
+  });
+  await handleInboundSms(fake.db, inbound(transport, "we're in vancouver"), {
+    ...deps,
+    now: new Date(NOW),
+  });
+  expect(calls).toHaveLength(0);
+  const turn = seen.find((input) => input.catalogOutside === 'Vancouver');
+  expect(turn?.checklist?.postal).toBe(true);
+  expect(turn?.placeLabel).toBe('Vancouver');
+  const sent = transport.bodies().join('\n');
+  expect(sent).toMatch(/I only cover Toronto right now/);
+  expect(sent).not.toMatch(/postal/i);
+  expect(sent.match(/postal/gi) ?? []).toHaveLength(0);
+});
+
+it('sends one link per listing and does not repeat a shared map link', async () => {
+  const map =
+    'https://www.toronto.ca/explore-enjoy/parks-recreation/program-activities/sports/drop-in-sports-map/';
+  const found = await runNamedFind({
+    finder: {
+      async find() {
+        return {
+          found: true,
+          picks: [
+            {
+              name: 'Leisure Skate',
+              ageFit: 'all ages',
+              when: 'Saturday',
+              price: null,
+              sourceName: 'City of Toronto',
+              source: 'web',
+              url: map,
+            },
+            {
+              name: 'Leisure Skate: Child with Caregiver',
+              ageFit: 'all ages',
+              when: 'Sunday',
+              price: null,
+              sourceName: 'City of Toronto',
+              source: 'web',
+              url: map,
+            },
+          ],
+        };
+      },
+    },
+    town: 'Toronto',
+    keyword: 'skating lessons',
+    keywords: ['skating lessons'],
+    window: null,
+    ageMonths: [36],
+    now: NOW,
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+  expect(found.urls).toEqual([map]);
+  expect(found.lines).toHaveLength(2);
+  expect(found.lines.every((line) => JSON.parse(line).price === null)).toBe(true);
+});
+
+it('answers an activity with one fast capture and one listing reply', async () => {
+  const composes: { fast: boolean; lines: number }[] = [];
+  const finder: ActivityFinder = {
+    async find() {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'Ultra Swim',
+            ageFit: 'Age at least 3 yrs but less than 6 yrs,',
+            when: 'Thursdays 6:00 PM',
+            price: null,
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: 'https://www.toronto.ca/explore-enjoy/recreation/swimming/',
+          },
+        ],
+      };
+    },
+  };
+  const { fake, transport, deps } = harness(finder, undefined, (fast, lines) => {
+    composes.push({ fast, lines });
+  });
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 3');
+  await say('A');
+  composes.length = 0;
+  const started = Date.now();
+  await say('swim');
+  const elapsed = Date.now() - started;
+  expect(composes.map((row) => row.fast)).toEqual([true, false]);
+  expect(composes[0]?.lines).toBe(0);
+  expect(composes[1]?.lines).toBeGreaterThan(0);
+  expect(elapsed).toBeLessThan(500);
+});
+
+function harness(
+  finder: ActivityFinder,
+  onInput?: (input: FriendVoiceInput) => void,
+  onCompose?: (fast: boolean, lines: number) => void,
+): {
   fake: ReturnType<typeof makeFakeDb>;
   transport: FakeTransport;
   deps: IntakeDeps;
@@ -230,7 +345,10 @@ function harness(finder: ActivityFinder): {
     limiter: new FakeRateLimiter(() => NOW.getTime()),
     weekFinder: finder,
     friendVoice: {
-      async compose(input: FriendVoiceInput) {
+      async compose(input: FriendVoiceInput, options) {
+        onInput?.(input);
+        onCompose?.(options?.fast === true, input.findLines.length);
+        if (options?.fast) await new Promise((resolve) => setTimeout(resolve, 20));
         return compose(input);
       },
     },
@@ -250,6 +368,17 @@ function inbound(transport: FakeTransport, body: string): InboundMessage {
 
 async function compose(input: FriendVoiceInput) {
   const words = input.parentWords.trim();
+  if (input.catalogOutside === 'Vancouver') {
+    return withModelFields(input, {
+      reply: 'I only cover Toronto right now.\n\nHow old are the kids?',
+      asks: true,
+      capture: {
+        ...EMPTY_ONBOARDING_CAPTURE,
+        city: 'Vancouver',
+        language: 'en' as const,
+      },
+    });
+  }
   if (words === 'Mississauga, 3') {
     return withModelFields(input, {
       reply: 'Mississauga, and a 3-year-old. What are their names?',
@@ -297,9 +426,12 @@ async function compose(input: FriendVoiceInput) {
         },
       });
     }
+    const line = input.findLines[0];
+    const price = line ? (JSON.parse(line) as { price?: string | null }).price : 'set';
     return withModelFields(input, {
-      reply: 'I found Ultra Swim.\n\nWant that one?',
+      reply: `I found Ultra Swim.${price == null ? ' No price posted.' : ''}\n\nWant that one?`,
       asks: true,
+      listingNext: true,
       capture: {
         ...EMPTY_ONBOARDING_CAPTURE,
         activities: [{ child: 'A', activity: 'swim', when: null }],
@@ -337,6 +469,7 @@ async function compose(input: FriendVoiceInput) {
     return withModelFields(input, {
       reply: 'I found Making Music.\n\nWant that one?',
       asks: true,
+      listingNext: true,
       capture: {
         ...EMPTY_ONBOARDING_CAPTURE,
         findAsk: 'music',

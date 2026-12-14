@@ -155,6 +155,8 @@ export interface FirstTouchPersisted {
     areaCoarse: string;
     postalCode: string | null;
     municipality: string | null;
+    /** Scarborough, North York, or Etobicoke when the parent named that borough. */
+    district?: string | null;
     city: string | null;
     country?: 'Canada' | 'United States';
     countryCode?: 'CA' | 'US';
@@ -721,6 +723,7 @@ function decodeFirstTouchPlace(value: unknown): FirstTouchPersisted['place'] {
     areaCoarse?: unknown;
     postalCode?: unknown;
     municipality?: unknown;
+    district?: unknown;
     city?: unknown;
     country?: unknown;
     countryCode?: unknown;
@@ -738,6 +741,9 @@ function decodeFirstTouchPlace(value: unknown): FirstTouchPersisted['place'] {
     areaCoarse: row.areaCoarse,
     postalCode: typeof row.postalCode === 'string' ? row.postalCode : null,
     municipality: typeof row.municipality === 'string' ? row.municipality : null,
+    ...(typeof row.district === 'string' && row.district.length > 0
+      ? { district: row.district }
+      : {}),
     city: typeof row.city === 'string' ? row.city : null,
     ...(country ? { country } : {}),
     ...(countryCode ? { countryCode } : {}),

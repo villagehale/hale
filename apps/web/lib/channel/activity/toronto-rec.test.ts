@@ -16,6 +16,33 @@ import {
   readTorontoRec,
 } from './toronto-rec';
 
+function row(over: Partial<ActiveNetItem> & Pick<ActiveNetItem, 'id' | 'name'>): ActiveNetItem {
+  return {
+    age_description: '',
+    detail_url: `https://ca.apm.activecommunities.com/toronto/Activity_Search/x/${over.id}`,
+    fee: { label: 'View fee details' },
+    total_open: 4,
+    location: { label: 'Toronto' },
+    date_range_start: '2027-01-08',
+    date_range_end: '2027-03-05',
+    ...over,
+  };
+}
+
+function catalogClient(items: readonly ActiveNetItem[]): TorontoRecClient {
+  return {
+    async activeNet() {
+      return [...items];
+    },
+    async dropIn() {
+      return [];
+    },
+    async location() {
+      return null;
+    },
+  };
+}
+
 const SIX = [72];
 const TODAY = '2026-12-08';
 const QUERY = {
@@ -388,6 +415,222 @@ describe('City of Toronto recreation catalogs', () => {
     expect(read.picks[0]?.openings).toBe(8);
     expect(read.picks[0]?.alternative).toBeUndefined();
     expect(read.picks.some((pick) => pick.url?.includes('218951'))).toBe(false);
+  });
+
+  it('keeps soccer for a 3-year-old in Scarborough and drops multi-sport and advanced', async () => {
+    const client = catalogClient([
+      row({
+        id: 1,
+        name: 'Adapted Multi-Sport',
+        category: 'multi-sport',
+        age_min_year: 13,
+        age_max_year: 30,
+        location: { label: 'York Rec Centre' },
+      }),
+      row({
+        id: 2,
+        name: 'Soccer',
+        category: 'soccer',
+        age_min_year: 3,
+        age_max_year: 6,
+        location: { label: 'Scarborough Cmty Rec Centre' },
+      }),
+      row({
+        id: 3,
+        name: 'Advanced Soccer',
+        category: 'soccer',
+        age_min_year: 6,
+        age_max_year: 9,
+        location: { label: 'Toronto' },
+      }),
+    ]);
+    const read = await readTorontoRec(QUERY, {
+      ageMonths: [36],
+      client,
+      program: 'keyword',
+      keyword: 'soccer',
+      fit: { activity: 'soccer', locality: 'Scarborough', from: null, until: null },
+    });
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks.map((pick) => pick.name)).toEqual(['Soccer']);
+    expect(read.picks[0]?.alternative).toBeUndefined();
+    expect(read.picks[0]?.price).toBeNull();
+  });
+
+  it('drops December CampTO when the window is summer or March break', async () => {
+    const rows = [
+      row({
+        id: 10,
+        name: 'CampTO',
+        category: 'camp',
+        age_min_year: 4,
+        age_max_year: 12,
+        date_range_start: '2026-12-21',
+        date_range_end: '2026-12-31',
+      }),
+      row({
+        id: 11,
+        name: 'Summer Camp',
+        category: 'camp',
+        age_min_year: 4,
+        age_max_year: 12,
+        date_range_start: '2027-07-06',
+        date_range_end: '2027-08-14',
+      }),
+      row({
+        id: 12,
+        name: 'March Break Camp',
+        category: 'camp',
+        age_min_year: 4,
+        age_max_year: 12,
+        date_range_start: '2027-03-15',
+        date_range_end: '2027-03-19',
+      }),
+    ];
+    const summer = await readTorontoRec(QUERY, {
+      ageMonths: [60],
+      client: catalogClient(rows),
+      program: 'keyword',
+      keyword: 'camp',
+      fit: { activity: 'camp', locality: null, from: '2027-07-01', until: '2027-08-31' },
+    });
+    const march = await readTorontoRec(QUERY, {
+      ageMonths: [60],
+      client: catalogClient(rows),
+      program: 'keyword',
+      keyword: 'camp',
+      fit: { activity: 'camp', locality: null, from: '2027-03-01', until: '2027-03-31' },
+    });
+    expect(summer.status === 'picks' && summer.picks?.map((pick) => pick.name)).toEqual([
+      'Summer Camp',
+    ]);
+    expect(march.status === 'picks' && march.picks?.map((pick) => pick.name)).toEqual([
+      'March Break Camp',
+    ]);
+  });
+
+  it('says a 3-year-old misses an advanced class and offers it as the nearest', async () => {
+    const read = await readTorontoRec(QUERY, {
+      ageMonths: [36],
+      client: catalogClient([
+        row({
+          id: 20,
+          name: 'Advanced Swim',
+          category: 'swim',
+          age_min_year: 6,
+          age_max_year: 9,
+          age_description: 'Advanced',
+        }),
+      ]),
+      program: 'keyword',
+      keyword: 'swim lessons',
+      fit: { activity: 'swim', locality: null, from: null, until: null },
+    });
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks?.[0]) throw new Error('expected a nearest row');
+    expect(read.picks[0].name).toBe('Advanced Swim');
+    expect(read.picks[0].alternative).toBe('nearby_age');
+  });
+
+  it('does not present hockey skills as skating lessons', async () => {
+    const both = await readTorontoRec(QUERY, {
+      ageMonths: [36],
+      client: catalogClient([
+        row({
+          id: 30,
+          name: 'Hockey Skills',
+          category: 'hockey',
+          age_min_year: 3,
+          age_max_year: 6,
+        }),
+        row({
+          id: 31,
+          name: 'Learn to Skate',
+          category: 'skating',
+          age_min_year: 3,
+          age_max_year: 6,
+        }),
+      ]),
+      program: 'keyword',
+      keyword: 'skating lessons',
+      fit: { activity: 'skating', locality: null, from: null, until: null },
+    });
+    expect(both.status === 'picks' && both.picks?.map((pick) => pick.name)).toEqual([
+      'Learn to Skate',
+    ]);
+    const onlyHockey = await readTorontoRec(QUERY, {
+      ageMonths: [36],
+      client: catalogClient([
+        row({
+          id: 30,
+          name: 'Hockey Skills',
+          category: 'hockey',
+          age_min_year: 3,
+          age_max_year: 6,
+        }),
+      ]),
+      program: 'keyword',
+      keyword: 'skating lessons',
+      fit: { activity: 'skating', locality: null, from: null, until: null },
+    });
+    expect(onlyHockey.status).toBe('picks');
+    if (onlyHockey.status !== 'picks' || !onlyHockey.picks?.[0])
+      throw new Error('expected nearest');
+    expect(onlyHockey.picks[0].alternative).toBe('other_activity');
+    expect(onlyHockey.picks[0].name).toBe('Hockey Skills');
+  });
+
+  it('reads later keyword pages together once the first page has no exact fit', async () => {
+    const started = new Map<number, number>();
+    const client: TorontoRecClient = {
+      async activeNet(input) {
+        const page = input.page ?? 1;
+        started.set(page, Date.now());
+        await new Promise((resolve) => setTimeout(resolve, 40));
+        if (page === 1) {
+          return Array.from({ length: 20 }, (_, index) =>
+            row({
+              id: index + 1,
+              name: `Older ${index}`,
+              age_min_year: 8,
+              age_max_year: 12,
+            }),
+          );
+        }
+        if (page === 2) {
+          return [
+            row({
+              id: 99,
+              name: 'Toddler Soccer',
+              category: 'soccer',
+              age_min_year: 3,
+              age_max_year: 5,
+            }),
+          ];
+        }
+        return [];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(QUERY, {
+      ageMonths: [36],
+      client,
+      program: 'keyword',
+      keyword: 'soccer',
+      fit: { activity: 'soccer', locality: null, from: null, until: null },
+    });
+    expect(started.has(2)).toBe(true);
+    expect(started.has(3)).toBe(true);
+    const second = started.get(2) ?? 0;
+    const third = started.get(3) ?? 0;
+    expect(Math.abs(second - third)).toBeLessThan(30);
+    expect(read.status === 'picks' && read.picks?.[0]?.name).toBe('Toddler Soccer');
   });
 
   it('sends the model keyword for art, dance, soccer, gymnastics, and camp', async () => {

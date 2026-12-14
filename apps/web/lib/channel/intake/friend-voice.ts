@@ -612,6 +612,11 @@ export interface FriendComposed {
   deniesOpeningDate?: boolean;
   /** True only when this reply says nothing is available for what they asked. */
   saysNothing?: boolean;
+  /**
+   * Lit, after a listing. True when the one question is about that listing:
+   * signing up, more times, or another day. False when it asks a walk item.
+   */
+  listingNext?: boolean;
 }
 
 export type OfferedConnector = 'gmail' | 'calendar';
@@ -775,6 +780,8 @@ type JudgeOptions = Omit<SpeakOptions, 'linkFollows'> & {
   deniesOpeningDate?: boolean;
   /** The model says this reply claims nothing is available. */
   saysNothing?: boolean;
+  /** The one question after a listing is about that listing. */
+  listingNext?: boolean;
 };
 
 const childSchema = z.object({
@@ -1013,7 +1020,11 @@ const replyFields = z.object({
   findAsk: z.string().nullable().optional().catch(undefined),
   findKeywords: z.array(z.string()).optional().catch(undefined),
   findWindow: z.enum(['weekend']).nullable().optional().catch(undefined),
+  findFrom: z.string().nullable().optional().catch(undefined),
+  findUntil: z.string().nullable().optional().catch(undefined),
+  findActivity: z.string().nullable().optional().catch(undefined),
   saysNothing: z.boolean().optional().catch(undefined),
+  listingNext: z.boolean().optional().catch(undefined),
   // Optional with no default, so a turn whose tool has no such field still parses.
   deniesOpeningDate: z.boolean().optional(),
   // The Google ask. Empty when they did not ask. Omitted on a dark tool value.
@@ -1568,6 +1579,25 @@ const THREAD_V2_FIELDS_JSON = {
     type: ['string', 'null'],
     enum: ['weekend', null],
     description: 'weekend when they want this weekend or anything this weekend. Null otherwise.',
+  },
+  findFrom: {
+    type: ['string', 'null'],
+    description:
+      'YYYY-MM-DD, the first day of a season or break they named, such as summer or March break. Null when they named no window.',
+  },
+  findUntil: {
+    type: ['string', 'null'],
+    description: 'YYYY-MM-DD, the last day of that window. Null when they named no window.',
+  },
+  findActivity: {
+    type: ['string', 'null'],
+    description:
+      'The activity they named, for a catalog category. A lesson stays the lesson. Null when they did not name one.',
+  },
+  listingNext: {
+    type: 'boolean',
+    description:
+      'True when the one question is about the listing just given: signing up, more times, or another day. False when it asks their name, a postal code, Google, or any other walk item.',
   },
   saysNothing: {
     type: 'boolean',
@@ -3127,6 +3157,17 @@ export function judgeFriendReply(
   ) {
     return { ok: false, reason: 'question', detail: 'needs_next' };
   }
+  const listing =
+    threadOnboardingV2Enabled() &&
+    input.search?.ran === true &&
+    input.findLines.length > 0 &&
+    input.findPending !== true;
+  if (listing && (options.asksName === true || NAME_ASK.test(trimmed))) {
+    return { ok: false, reason: 'question', detail: 'listing_next' };
+  }
+  if (listing && (asked ?? 0) >= 1 && options.listingNext !== true && !lastDitch) {
+    return { ok: false, reason: 'question', detail: 'listing_next' };
+  }
   if (fields) {
     // A question above a list is the model's field. A mark in the text is not.
     if (options.questionBeforeList == null) {
@@ -3622,6 +3663,20 @@ function scheduleLimits(input: FriendVoiceInput): ScheduleLimits {
   };
 }
 
+/**
+ * This draft named a catalog search and is not the listing reply. The machine
+ * searches and speaks again, so the draft's own retries are wasted time.
+ */
+function draftIsSearchCapture(input: FriendVoiceInput, capture: OnboardingCapture): boolean {
+  if (!threadOnboardingV2Enabled() || input.retry) return false;
+  if (input.findLines.length > 0 || input.search?.ran === true) return false;
+  if (capture.connectGoogle === true || capture.stopAsking === true) return false;
+  if (capture.findAsk || (capture.findKeywords && capture.findKeywords.length > 0)) return true;
+  return (capture.activities ?? []).some(
+    (item) => item.health !== true && item.activity.trim().length > 0,
+  );
+}
+
 /** The co-parent item is one to ask only on a turn that holds the join link it offers. */
 function coparentAskNeedsLink(input: FriendVoiceInput): FriendVoiceInput {
   return input.checklist && coparentStepOffersLink() && input.coparentLink !== true
@@ -3752,6 +3807,11 @@ export async function speakFriend(
     sendFlagged = false,
     /** A timeout's one faster pass. It does not start another hang of the same size. */
     fast = false,
+    /**
+     * Activities step, before the catalog. One fast compose for the fields.
+     * Keywords return immediately. No keywords, and this draft is not sent.
+     */
+    capturePass = false,
   ): Promise<
     | {
         prose: string;
@@ -3839,6 +3899,23 @@ export async function speakFriend(
       if (firstTextFriendReadEnabled() && composed.expecting === true) capture.expecting = true;
       // The model's fields, not the parent's words. An omitted field changes nothing.
       if (input.parentWords.trim().length > 0) capture = applyModelAnswer(capture, composed);
+      const healthNamed =
+        threadOnboardingV2Enabled() &&
+        replyNamesHealth(composed.reply, healthPhrases(capture.activities ?? []));
+      // A search is about to replace this draft. Skip the retries: they were the
+      // 48s tail, and the listing reply is the next compose. A reply that names
+      // health stays on this attempt so those words are taken out before anything
+      // is sent.
+      if (!healthNamed && draftIsSearchCapture(input, capture)) {
+        return {
+          prose: composed.reply.trim() || ' ',
+          bubbles: [],
+          capture,
+          step: input.step,
+          asks: false,
+          placeAsk: null,
+        };
+      }
       if (composed.deniesCapability === true) {
         noteRefusal({ reason: 'denies_capability', step: input.step, prompt }, 'unusable');
         if (!last) {
@@ -3853,6 +3930,7 @@ export async function speakFriend(
         }
         return { fail: 'unusable', capture };
       }
+      if (capturePass && !healthNamed) return { fail: 'unusable', capture };
       const friendRead = firstTextFriendReadEnabled() ? friendReadProblem(input, composed) : null;
       if (friendRead) {
         noteRefusal({ reason: friendRead, step: input.step, prompt }, 'unusable');
@@ -4204,6 +4282,7 @@ export async function speakFriend(
           ? { deniesOpeningDate: composed.deniesOpeningDate }
           : {}),
         ...(composed.saysNothing !== undefined ? { saysNothing: composed.saysNothing } : {}),
+        ...(composed.listingNext !== undefined ? { listingNext: composed.listingNext } : {}),
       };
       // A card is for one connector. The model lists what the reply offers to connect.
       const linkInPlay = judgeOptions.linkFollows === true || Boolean(judgeOptions.link);
@@ -4541,7 +4620,34 @@ export async function speakFriend(
   };
 
   const firstPrompt = options.prompt === 'short' ? 'short' : 'full';
-  const first = await attempt(firstPrompt);
+  // The activities answer used to write a full reply, throw it away, then write
+  // the listing. The first pass is the fast lane and only the fields: same model,
+  // low effort, no retries. The listing reply stays on the normal lane.
+  let capturedFirst: Awaited<ReturnType<typeof attempt>> | null = null;
+  if (
+    threadOnboardingV2Enabled() &&
+    !input.retry &&
+    input.findLines.length === 0 &&
+    input.search?.ran !== true &&
+    input.step === 'activities' &&
+    firstPrompt === 'full'
+  ) {
+    const captured = await attempt('short', input, false, false, true, true);
+    if ('prose' in captured) {
+      return finish(
+        captured.prose,
+        captured.bubbles,
+        'composed',
+        captured.capture,
+        captured.step,
+        captured.asks,
+        captured.placeAsk,
+        {},
+      );
+    }
+    if (captured.retry) capturedFirst = captured;
+  }
+  const first = capturedFirst ?? (await attempt(firstPrompt));
   if ('prose' in first) {
     return finish(
       first.prose,
@@ -5002,7 +5108,10 @@ export function retryProblem(
         return 'They asked something. Answer it from facts.findLines when those lines are there, in one short bubble of about 80 characters, then exactly one question. Set asksCount to 1 and parentQuestion true. Leave connectGoogle empty. connectorsOffered is empty. Do not say nothing unless facts.search ran and facts.search.empty is true. When it is empty, ask which of a nearby age, another part of the city, or another session they want. Write it again.';
       }
       if (detail === 'needs_next') {
-        return 'This reply asks nothing, and a search just ran. End with exactly one question: the listing, a nearby age, another part of the city, or another session. Set asksCount to 1. Write it again.';
+        return 'This reply asks nothing, and a search just ran. End with exactly one question about the listing: offer to sign up, show more times, or check another day. Set listingNext true and asksName false. Set asksCount to 1. Do not ask their name, a postal code, or Google. Write it again.';
+      }
+      if (detail === 'listing_next') {
+        return "This reply follows a listing. The one question is about that listing: offer to sign up, show more times, or check another day. Do not ask their name, a postal code, Google, or any other item of the walk. Set listingNext true and asksName false. When a line's alternative is nearby_age, say that age does not fit and offer it as the nearest. When it is other_activity, say it is a different activity and offer it as the nearest. When price is null, say no price is posted. Write it again.";
       }
       if (detail === 'asks_nothing') {
         if (threadOnboardingV2Enabled() && input?.step === 'google') {
@@ -5193,6 +5302,9 @@ function advancedInput(
   input: FriendVoiceInput,
   capture: OnboardingCapture,
 ): { input: FriendVoiceInput; settled: OnboardingCapture } | null {
+  // A listing reply stays on the listing. Moving the retry to the name step
+  // is how "What should I call you?" got sent after a real class.
+  if (input.findLines.length > 0 && input.search?.ran === true) return null;
   if (!input.checklist || input.step === 'find_show' || input.step === 'connected') return null;
   const settled = settledFacts(capture);
   const judged = judgeInputFor(input, settled);
@@ -5224,6 +5336,9 @@ function factsOnly(capture: OnboardingCapture): OnboardingCapture {
     ...(capture.findAsk ? { findAsk: capture.findAsk } : {}),
     ...(capture.findKeywords ? { findKeywords: capture.findKeywords } : {}),
     ...(capture.findWindow ? { findWindow: capture.findWindow } : {}),
+    ...(capture.findFrom ? { findFrom: capture.findFrom } : {}),
+    ...(capture.findUntil ? { findUntil: capture.findUntil } : {}),
+    ...(capture.findActivity ? { findActivity: capture.findActivity } : {}),
     ...googleDeclineKept(capture),
   };
 }
@@ -5611,6 +5726,9 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
       ...(typeof value.findAsk === 'string' ? { findAsk: value.findAsk } : {}),
       ...(Array.isArray(value.findKeywords) ? { findKeywords: value.findKeywords } : {}),
       ...(value.findWindow === 'weekend' ? { findWindow: 'weekend' as const } : {}),
+      ...(typeof value.findFrom === 'string' ? { findFrom: value.findFrom } : {}),
+      ...(typeof value.findUntil === 'string' ? { findUntil: value.findUntil } : {}),
+      ...(typeof value.findActivity === 'string' ? { findActivity: value.findActivity } : {}),
     },
     ahaMention: value.ahaMention,
     asks: value.asks,
@@ -5648,6 +5766,7 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
       ? { deniesOpeningDate: value.deniesOpeningDate }
       : {}),
     ...(value.saysNothing === true ? { saysNothing: true } : {}),
+    ...(value.listingNext !== undefined ? { listingNext: value.listingNext } : {}),
     ...(value.asksActivities !== undefined ? { asksActivities: value.asksActivities } : {}),
     ...(value.wantsLinks !== undefined ? { wantsLinks: value.wantsLinks } : {}),
     ...(value.signupAsk !== undefined ? { signupAsk: value.signupAsk } : {}),

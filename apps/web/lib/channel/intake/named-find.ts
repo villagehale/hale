@@ -38,18 +38,31 @@ export function namedFindLine(pick: ActivityPick): string {
     name: pick.name,
     ...(age ? { ageFit: age } : {}),
     ...(pick.when ? { when: pick.when } : {}),
-    ...(pick.price ? { price: pick.price } : {}),
+    price: pick.price ?? null,
     ...(typeof pick.openings === 'number' ? { openings: pick.openings } : {}),
     ...(pick.alternative ? { alternative: pick.alternative } : {}),
   });
 }
 
+function uniqueUrls(urls: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const url of urls) {
+    if (seen.has(url)) continue;
+    seen.add(url);
+    out.push(url);
+  }
+  return out;
+}
+
 function fromPicks(picks: readonly ActivityPick[], subject: string | null): NamedFindResult {
   const lines = picks.map(namedFindLine);
-  const urls = picks.flatMap((pick) => {
-    const url = absoluteHttpsUrl(pick.url);
-    return url ? [url] : [];
-  });
+  const urls = uniqueUrls(
+    picks.flatMap((pick) => {
+      const url = absoluteHttpsUrl(pick.url);
+      return url ? [url] : [];
+    }),
+  );
   if (lines.length === 0) {
     return {
       status: 'empty',
@@ -78,6 +91,13 @@ export async function runNamedFind(input: {
   keyword: string | null;
   keywords?: readonly string[] | null;
   window: 'weekend' | null;
+  /** ISO dates and the activity the model named, plus a stored Toronto district. */
+  fit?: {
+    from?: string | null;
+    until?: string | null;
+    activity?: string | null;
+    locality?: string | null;
+  };
   ageMonths: readonly number[];
   now: Date;
   timeZone: string | null;
@@ -151,6 +171,12 @@ export async function runNamedFind(input: {
               catalog: choice.program,
               keyword: choice.keywords[0] ?? null,
               ...(choice.keywords.length > 0 ? { keywords: choice.keywords } : {}),
+              fit: {
+                from: input.fit?.from ?? null,
+                until: input.fit?.until ?? null,
+                activity: input.fit?.activity ?? null,
+                locality: input.fit?.locality ?? null,
+              },
             },
           }
         : {}),

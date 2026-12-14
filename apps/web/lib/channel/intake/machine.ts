@@ -13,6 +13,7 @@ import {
 } from '~/lib/channel/activity/commitment';
 import type { ActivityFinder } from '~/lib/channel/activity/lane';
 import { activityPlaceOfPostal } from '~/lib/channel/activity/place';
+import { isTorontoTown } from '~/lib/channel/activity/toronto-rec';
 import { splitBlankLineBubbles } from '~/lib/channel/blank-line-bubbles';
 import type { AddThemYourselfVoice } from '~/lib/channel/caregiver/add-them-yourself';
 import {
@@ -3463,6 +3464,7 @@ async function friendOnboardingTurn(
           areaCoarse: place.areaCoarse,
           postalCode: place.postalCode,
           municipality: place.municipality as FirstTouchPlace['municipality'],
+          ...(place.district ? { district: place.district } : {}),
           city: place.city,
           ...(place.country ? { country: place.country } : {}),
           ...(place.countryCode ? { countryCode: place.countryCode } : {}),
@@ -3512,6 +3514,7 @@ async function friendOnboardingTurn(
         introduce: opening && !transcriptHasOutbound(transcript),
         parentWords: inbound.body,
         placeLabel: place?.city || place?.areaCoarse || null,
+        ...outsideCatalog(place?.city),
         ...(cold?.placeStatus === 'ambiguous' && !place ? { placeAmbiguous: true } : {}),
         ...(await placeCurrency(place)),
         ...photo,
@@ -3622,6 +3625,35 @@ async function friendOnboardingTurn(
         registrationOpening,
       },
     );
+  }
+  if (
+    !spoken.activityOffer &&
+    cityAges &&
+    settled &&
+    nextPlace &&
+    threadOnboardingV2Enabled() &&
+    !isTorontoTown(nextPlace.city ?? '')
+  ) {
+    const voiced = friendOutbound(spoken);
+    let covered = transcript;
+    if (voiced) {
+      ({ transcript: covered } = await sendAndRecord(database, ctx, voiced, deps, transcript));
+    }
+    await saveSession(
+      database,
+      session,
+      {
+        state: 'awaiting_ages',
+        transcript: covered,
+        collected,
+        lastProviderId: inbound.providerId,
+        ladderLanguage: language,
+        firstTouch: baseTouch,
+      },
+      now,
+    );
+    if (opening) await reportOpening(deps, session, inbound, language);
+    return { status: 'first_touch', step: 'ages_waiting' };
   }
   if (!spoken.activityOffer && cityAges && settled && nextPlace) {
     const stalePlaceAsk = spoken.step === 'place' || spoken.step === 'place_card';
@@ -4206,6 +4238,7 @@ async function friendColdTurn(
   const coldFields = {
     parentWords: inbound.body,
     placeLabel: session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
+    ...outsideCatalog(session.firstTouch?.place?.city),
     ...(await placeCurrency(session.firstTouch?.place)),
     ...photo,
     agesLabel: summarizeChildren(session.collected.children),
@@ -4336,6 +4369,12 @@ async function friendColdTurn(
       keyword: findAsk,
       keywords: findKeywords,
       window: findWindow,
+      fit: {
+        from: spoken.capture.findFrom ?? null,
+        until: spoken.capture.findUntil ?? null,
+        activity: spoken.capture.findActivity ?? null,
+        locality: session.firstTouch?.place?.district ?? null,
+      },
       ageMonths: session.collected.children.flatMap((child) =>
         child.ageMonths == null ? [] : [child.ageMonths],
       ),
@@ -4873,12 +4912,20 @@ async function runColdStartTurn(
   return friendColdTurn(database, args, deps);
 }
 
+function outsideCatalog(city: string | null | undefined): { catalogOutside?: string } {
+  if (!threadOnboardingV2Enabled()) return {};
+  const name = city?.trim() ?? '';
+  if (name === '' || isTorontoTown(name)) return {};
+  return { catalogOutside: name };
+}
+
 function persistPlace(place: FirstTouchPlace): NonNullable<FirstTouchPersisted['place']> {
   return {
     kind: place.kind,
     areaCoarse: place.areaCoarse,
     postalCode: place.postalCode,
     municipality: place.municipality,
+    ...(place.district ? { district: place.district } : {}),
     city: place.city,
     ...(place.country ? { country: place.country } : {}),
     ...(place.countryCode ? { countryCode: place.countryCode } : {}),
@@ -4918,6 +4965,15 @@ async function keepLargePlace(
     const prior = await soleLargeCensusPlace(place.city);
     const next = await soleLargeCensusPlace(incoming.city);
     if (prior && prior.country === place.countryCode && !next) return place;
+  }
+  if (
+    place?.district &&
+    !incoming.district &&
+    incoming.city &&
+    place.city &&
+    samePlaceName(incoming.city, place.city)
+  ) {
+    return { ...incoming, district: place.district };
   }
   return incoming;
 }

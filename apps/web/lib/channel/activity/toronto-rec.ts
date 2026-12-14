@@ -1,6 +1,7 @@
 import { acceptCatalogKeywords } from '~/lib/channel/activity/catalog-keyword';
 import type { ActivityQuery } from '~/lib/channel/activity/deidentify';
 import type { ActivityPick } from '~/lib/channel/activity/lane';
+import { acceptCalendarDate } from '~/lib/channel/intake/calendar-date';
 import { ageGapMonths, fitsHouseholdAges } from '~/lib/channel/intake/pick-fit';
 import { absoluteHttpsUrl } from '~/lib/format/http-url';
 
@@ -49,15 +50,32 @@ export interface ActiveNetItem {
   id?: number;
   name?: string;
   age_description?: string;
+  /** Inclusive lower age, in years, when the catalog sent a number. */
+  age_min_year?: number;
+  age_min_month?: number;
+  /** Upper age. The catalog's "less than" bound: a child who has reached it does not fit. */
+  age_max_year?: number;
+  age_max_month?: number;
   days_of_week?: string;
   time_range?: string;
   date_range?: string;
+  date_range_start?: string;
   date_range_end?: string;
+  /** The catalog's own category, when the list row has one. */
+  category?: string;
   detail_url?: string;
   fee?: { label?: string };
   location?: { label?: string };
   /** Spots still open. 0 is a full section. Absent means the catalog did not say. */
   total_open?: number;
+}
+
+/** The model's window and activity, and a Toronto district already stored. */
+export interface KeywordFit {
+  from: string | null;
+  until: string | null;
+  activity: string | null;
+  locality: string | null;
 }
 
 export interface DropInRecord {
@@ -379,9 +397,9 @@ export function picksFromTorontoCatalog(input: {
 }): ActivityPick[] {
   const today = input.today ?? null;
   const swim = keepLatestSession(input.swim ?? [])
+    .filter((item) => fitsStructuredOrLabel(item, item.age_description ?? '', input.ageMonths))
     .map(swimPick)
-    .filter((pick): pick is ActivityPick => pick !== null)
-    .filter((pick) => fitsAge(pick.ageFit ?? '', input.ageMonths));
+    .filter((pick): pick is ActivityPick => pick !== null);
   const locations = new Map(
     (input.locations ?? []).map((location) => [
       Number(location['Location ID']),
@@ -424,15 +442,102 @@ function weekendDay(raw: string | null | undefined): boolean {
   return days.includes('sat') || days.includes('sun');
 }
 
-function householdGap(ageFit: string, ageMonths: readonly number[] | undefined): number | null {
+interface AgeBounds {
+  min: number;
+  /** Exclusive. A child who has reached this age does not fit. Null when the catalog set no max. */
+  max: number | null;
+}
+
+function monthsOf(
+  years: number | undefined,
+  extra: number | undefined,
+  present: boolean,
+): number | null {
+  if (!present) return null;
+  const months = typeof extra === 'number' && Number.isFinite(extra) ? extra : 0;
+  return (years ?? 0) * 12 + months;
+}
+
+/** The catalog's numeric ages. Null when the row did not send them. */
+function structuredAge(item: ActiveNetItem): AgeBounds | null {
+  const hasMin = typeof item.age_min_year === 'number' && Number.isFinite(item.age_min_year);
+  const hasMax = typeof item.age_max_year === 'number' && Number.isFinite(item.age_max_year);
+  if (!hasMin && !hasMax) return null;
+  return {
+    min: monthsOf(item.age_min_year, item.age_min_month, hasMin) ?? 0,
+    max: monthsOf(item.age_max_year, item.age_max_month, hasMax),
+  };
+}
+
+function boundsGap(bounds: AgeBounds, months: number): number {
+  if (months < bounds.min) return bounds.min - months;
+  if (bounds.max !== null && months >= bounds.max) return Math.max(1, months - (bounds.max - 1));
+  return 0;
+}
+
+/**
+ * Months from this child to the row. 0 is an exact fit. A numeric bound wins
+ * over the label. A label we cannot read, and no numbers, stays an exact fit:
+ * there is no fact to leave the row out on.
+ */
+function rowAgeGap(row: KeywordRow, ageMonths: readonly number[] | undefined): number | null {
   if (!ageMonths || ageMonths.length === 0) return 0;
+  const bounds = structuredAge(row.item);
+  if (bounds) {
+    let best: number | null = null;
+    for (const months of ageMonths) {
+      const gap = boundsGap(bounds, months);
+      if (best === null || gap < best) best = gap;
+    }
+    return best;
+  }
   let best: number | null = null;
   for (const months of ageMonths) {
-    const gap = ageGapMonths(ageFit, months);
+    const gap = ageGapMonths(row.pick.ageFit, months);
     if (gap === null) return 0;
     if (best === null || gap < best) best = gap;
   }
   return best;
+}
+
+function fitsStructuredOrLabel(
+  item: ActiveNetItem,
+  ageFit: string,
+  ageMonths: readonly number[] | undefined,
+): boolean {
+  if (!ageMonths || ageMonths.length === 0) return true;
+  const bounds = structuredAge(item);
+  if (bounds) return ageMonths.some((months) => boundsGap(bounds, months) === 0);
+  return fitsAge(ageFit, ageMonths);
+}
+
+function overlapsWindow(item: ActiveNetItem, fit: KeywordFit): boolean {
+  if (!fit.from && !fit.until) return true;
+  const start = acceptCalendarDate(item.date_range_start) ?? acceptCalendarDate(item.date_range);
+  const end = acceptCalendarDate(item.date_range_end) ?? start;
+  if (!start && !end) return true;
+  const rowStart = start ?? end;
+  const rowEnd = end ?? start;
+  if (!rowStart || !rowEnd) return true;
+  if (fit.until && rowStart > fit.until) return false;
+  if (fit.from && rowEnd < fit.from) return false;
+  return true;
+}
+
+/** Same category, a different one, or no category on the row for the model to judge. */
+function categoryKind(item: ActiveNetItem, activity: string): 'same' | 'other' | 'unknown' {
+  const category = item.category?.trim() ?? '';
+  if (activity === '' || category === '') return 'unknown';
+  return category.toLowerCase() === activity ? 'same' : 'other';
+}
+
+function preferLocal(rows: readonly KeywordRow[], locality: string | null): KeywordRow[] {
+  const needle = locality?.trim().toLowerCase() ?? '';
+  if (needle === '' || rows.length === 0) return [...rows];
+  const local = rows.filter((row) =>
+    (row.item.location?.label ?? '').toLowerCase().includes(needle),
+  );
+  return local.length > 0 ? local : [...rows];
 }
 
 function sortKeyword(picks: readonly ActivityPick[]): ActivityPick[] {
@@ -475,40 +580,59 @@ function keywordRows(items: readonly ActiveNetItem[]): KeywordRow[] {
   return rows;
 }
 
+const NO_FIT: KeywordFit = { from: null, until: null, activity: null, locality: null };
+
 /**
- * Exact age fits first. A weekend ask with only weekday sections keeps those
- * and marks them. When nothing fits, the closest band is the alternative, so
- * a real row is not reported as nothing.
+ * Exact age fits first, and a row whose dates miss the model's window is not
+ * a nearest option. A category the catalog sent has to equal the activity the
+ * model named. When none do, the nearest row is marked a different activity.
+ * A weekend ask with only weekday sections keeps those and marks them. When
+ * nothing fits the age, the closest band is the alternative.
  */
 function chooseKeywordPicks(
   items: readonly ActiveNetItem[],
   ageMonths: readonly number[] | undefined,
   window: 'weekend' | null,
+  fit: KeywordFit = NO_FIT,
 ): ActivityPick[] {
-  const rows = keywordRows(items);
-  const exact = rows.filter((row) => fitsAge(row.pick.ageFit, ageMonths));
+  const dated = keywordRows(items).filter((row) => overlapsWindow(row.item, fit));
+  const activity = fit.activity?.trim().toLowerCase() ?? '';
+  const same = dated.filter((row) => categoryKind(row.item, activity) === 'same');
+  const unknown = dated.filter((row) => categoryKind(row.item, activity) === 'unknown');
+  const other = dated.filter((row) => categoryKind(row.item, activity) === 'other');
+  const pool = same.length > 0 ? same : unknown.length > 0 ? unknown : other;
+  const otherActivity = same.length === 0 && unknown.length === 0 && other.length > 0;
+  const exact = preferLocal(
+    pool.filter((row) => rowAgeGap(row, ageMonths) === 0),
+    fit.locality,
+  );
   const weekend =
     window === 'weekend' ? exact.filter((row) => weekendDay(row.item.days_of_week)) : exact;
   const weekday =
     window === 'weekend' ? exact.filter((row) => !weekendDay(row.item.days_of_week)) : [];
-  if (weekend.length > 0) return sortKeyword(weekend.map((row) => row.pick)).slice(0, MAX_PICKS);
-  if (weekday.length > 0) {
-    return sortKeyword(
-      weekday.map((row) => ({ ...row.pick, alternative: 'other_session' as const })),
+  const asPicks = (rows: readonly KeywordRow[], alternative?: ActivityPick['alternative']) =>
+    sortKeyword(
+      rows.map((row) => ({
+        ...row.pick,
+        ...(otherActivity
+          ? { alternative: 'other_activity' as const }
+          : alternative
+            ? { alternative }
+            : {}),
+      })),
     ).slice(0, MAX_PICKS);
-  }
-  const ranked = rows
-    .map((row) => ({ row, gap: householdGap(row.pick.ageFit, ageMonths) }))
+  if (weekend.length > 0) return asPicks(weekend);
+  if (weekday.length > 0) return asPicks(weekday, 'other_session');
+  const ranked = preferLocal(pool, fit.locality)
+    .map((row) => ({ row, gap: rowAgeGap(row, ageMonths) }))
     .filter(
       (entry): entry is { row: KeywordRow; gap: number } => entry.gap !== null && entry.gap > 0,
     )
     .sort((left, right) => left.gap - right.gap);
   const near = ranked.filter((entry) => entry.gap <= 24);
-  const chosen = (near.length > 0 ? near : ranked.slice(0, 1)).map((entry) => ({
-    ...entry.row.pick,
-    alternative: 'nearby_age' as const,
-  }));
-  return sortKeyword(chosen).slice(0, MAX_PICKS);
+  const chosen = (near.length > 0 ? near : ranked.slice(0, 1)).map((entry) => entry.row);
+  if (chosen.length === 0) return [];
+  return asPicks(chosen, 'nearby_age');
 }
 
 async function readOneKeyword(
@@ -517,24 +641,34 @@ async function readOneKeyword(
   today: string | null,
   ageMonths: readonly number[] | undefined,
   window: 'weekend' | null,
+  fit: KeywordFit,
   signal: AbortSignal | undefined,
 ): Promise<{ items: ActiveNetItem[]; failed: boolean }> {
-  const items: ActiveNetItem[] = [];
-  for (let page = 1; page <= KEYWORD_PAGES; page += 1) {
-    if (signal?.aborted) break;
+  const pull = async (page: number): Promise<ActiveNetItem[] | 'fail'> => {
+    if (signal?.aborted) return [];
     try {
-      const rows = await client.activeNet({ keyword, dateAfter: today, page });
-      items.push(...rows);
-      const exact = chooseKeywordPicks(items, ageMonths, window).filter(
-        (pick) => !pick.alternative,
-      );
-      if (exact.length >= MAX_PICKS || rows.length < KEYWORD_PAGE_SIZE) break;
+      return await client.activeNet({ keyword, dateAfter: today, page });
     } catch (error) {
-      if (signal?.aborted) break;
+      if (signal?.aborted) return [];
       console.error({ reason: 'activenet' }, 'activity lane: toronto official read failed');
       void error;
-      return { items, failed: items.length === 0 };
+      return 'fail';
     }
+  };
+  const first = await pull(1);
+  if (first === 'fail') return { items: [], failed: true };
+  const items = [...first];
+  const exact = chooseKeywordPicks(items, ageMonths, window, fit).filter(
+    (pick) => !pick.alternative,
+  );
+  if (exact.length >= MAX_PICKS || first.length < KEYWORD_PAGE_SIZE) {
+    return { items, failed: false };
+  }
+  // Pages 2 and 3 together: one round trip, not two more waits.
+  const rest = await Promise.all([2, 3].slice(0, KEYWORD_PAGES - 1).map((page) => pull(page)));
+  for (const rows of rest) {
+    if (rows === 'fail') continue;
+    items.push(...rows);
   }
   return { items, failed: false };
 }
@@ -550,15 +684,16 @@ async function readKeywordCatalog(
   today: string | null,
   ageMonths: readonly number[] | undefined,
   window: 'weekend' | null,
+  fit: KeywordFit,
   signal?: AbortSignal,
 ): Promise<TorontoRecRead> {
   const words = acceptCatalogKeywords([...keywords]);
   if (words.length === 0) return { status: 'skip' };
   const parts = await Promise.all(
-    words.map((keyword) => readOneKeyword(client, keyword, today, ageMonths, window, signal)),
+    words.map((keyword) => readOneKeyword(client, keyword, today, ageMonths, window, fit, signal)),
   );
   const items = parts.flatMap((part) => part.items);
-  const picks = chooseKeywordPicks(items, ageMonths, window);
+  const picks = chooseKeywordPicks(items, ageMonths, window, fit);
   if (picks.length > 0) return finish(picks);
   if (parts.some((part) => part.failed) && items.length === 0) {
     return { status: 'unavailable', reason: 'activenet' };
@@ -598,6 +733,8 @@ export async function readTorontoRec(
     keyword?: string;
     /** Up to three synonyms. When set, they are the search. `keyword` is the fallback. */
     keywords?: readonly string[];
+    /** Season, activity category, and a stored Toronto district. */
+    fit?: Partial<KeywordFit>;
     /** Stops every keyword read together. Absent, each fetch keeps its own timeout. */
     signal?: AbortSignal;
   } = {},
@@ -607,6 +744,12 @@ export async function readTorontoRec(
   if (intent === 'none') return { status: 'skip' };
   const client = options.client ?? defaultTorontoRecClient(options.signal);
   const today = todayOf(query);
+  const fit: KeywordFit = {
+    from: options.fit?.from ?? null,
+    until: options.fit?.until ?? null,
+    activity: options.fit?.activity ?? null,
+    locality: options.fit?.locality ?? null,
+  };
   const words = acceptCatalogKeywords(
     options.keywords && options.keywords.length > 0
       ? [...options.keywords]
@@ -614,11 +757,19 @@ export async function readTorontoRec(
   );
   if (intent === 'keyword') {
     if (words.length === 0) return { status: 'skip' };
-    return readKeywordCatalog(client, words, today, options.ageMonths, null, options.signal);
+    return readKeywordCatalog(client, words, today, options.ageMonths, null, fit, options.signal);
   }
   if (intent === 'weekend') {
     if (words.length > 0) {
-      return readKeywordCatalog(client, words, today, options.ageMonths, 'weekend', options.signal);
+      return readKeywordCatalog(
+        client,
+        words,
+        today,
+        options.ageMonths,
+        'weekend',
+        fit,
+        options.signal,
+      );
     }
     return readWeekendDropIn(client, today, options.ageMonths);
   }
@@ -637,9 +788,9 @@ export async function readTorontoRec(
     console.error({ reason: 'drop_in' }, 'activity lane: toronto official read failed');
 
   const swimPicks = keepLatestSession(swimRead.items)
+    .filter((item) => fitsStructuredOrLabel(item, item.age_description ?? '', options.ageMonths))
     .map(swimPick)
-    .filter((pick): pick is ActivityPick => pick !== null)
-    .filter((pick) => fitsAge(pick.ageFit ?? '', options.ageMonths));
+    .filter((pick): pick is ActivityPick => pick !== null);
   const skatePicks = preferCaregiver(skateRead.picks).filter((pick) =>
     fitsAge(pick.ageFit ?? '', options.ageMonths),
   );
