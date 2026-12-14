@@ -1274,36 +1274,39 @@ describe('speakFriend', () => {
     vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
     vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
     vi.stubEnv('FRIEND_VOICE_KEEP_ANSWERING_ENABLED', 'true');
+    const ages = blank({ step: 'ages', parentWords: 'Maya is 4', placeLabel: 'M5V' });
     let stopped = 0;
     const recovered = await speakFriend(
       {
         async compose() {
           stopped += 1;
+          if (stopped >= 3) return { reply: 'How old are your kids?' };
           return { reply: "How old are the kids? I'll note it." };
         },
       },
-      input,
+      ages,
       {
         stopAfterTwo: true,
         page: async () => undefined,
       },
     );
-    expect(stopped).toBeGreaterThanOrEqual(2);
-    expect(recovered.source).not.toBe('unsent');
-    expect(recovered.body.trim().length).toBeGreaterThan(0);
+    expect(stopped).toBeGreaterThanOrEqual(3);
+    expect(recovered).toMatchObject({ source: 'retry', body: 'How old are your kids?' });
+    expect(recovered.body).not.toMatch(/i'll note it/i);
 
     let open = 0;
-    await speakFriend(
+    const silent = await speakFriend(
       {
         async compose() {
           open += 1;
           return { reply: "How old are the kids? I'll note it." };
         },
       },
-      input,
+      ages,
       { page: async () => undefined },
     );
     expect(open).toBeGreaterThan(2);
+    expect(silent).toMatchObject({ source: 'unsent', body: '' });
   });
 
   it('does not page when the retry recovers, and marks the recovery', async () => {
@@ -3090,6 +3093,22 @@ describe('VIL-541 model fields', () => {
     expect(
       judgeFriendReply('想怎么称呼你', email, judgeOpts({ ...composed, asksName: true })),
     ).toEqual({ ok: false, reason: 'question' });
+  });
+
+  it('does not ask the parent name while a listing is in front of them', () => {
+    vi.stubEnv(FIELD_ENV, 'true');
+    const names = blank({
+      step: 'names',
+      parentWords: '3',
+      findLines: ['Saturday soccer at the rec centre'],
+    });
+    expect(
+      judgeFriendReply(
+        'I think I missed your name.',
+        names,
+        judgeOpts(fields({ asksName: true, asksCount: 1 })),
+      ),
+    ).toEqual({ ok: false, reason: 'question', detail: 'name_during_listing' });
   });
 
   it('refuses a question above a list from the field', () => {

@@ -6,6 +6,7 @@ import {
   type InboundRouteOutcome,
   routeInboundText,
 } from '~/lib/channel/inbound-route';
+import { finishBurstText, rememberBurstText } from '~/lib/channel/intake/inbound-burst';
 import { countUncapturedLedgerRows, readCapturedSends } from '~/lib/channel/preview-capture-store';
 import { previewFakeInboundRefusal } from '~/lib/channel/preview-capture-transport';
 import {
@@ -177,6 +178,7 @@ export async function handlePreviewFakeInbound(
   }
 
   const providerId = `preview-inbound-${randomUUID()}`;
+  await rememberBurstText(deps.database, { from, text, providerId });
   if (imessageChatId) {
     // VIL-472 — the fake 1:1 chat's inbound is recorded like a group's, so a tapback or
     // sticker Hale peels onto this message resolves to the fake chat and is captured.
@@ -191,13 +193,18 @@ export async function handlePreviewFakeInbound(
       providerMessageId: null,
     });
   }
-  const routed = await deliverFakeInboundTurn(deps, {
-    from,
-    text,
-    media,
-    imessageChatId,
-    providerId,
-  });
+  let routed: Awaited<ReturnType<typeof deliverFakeInboundTurn>>;
+  try {
+    routed = await deliverFakeInboundTurn(deps, {
+      from,
+      text,
+      media,
+      imessageChatId,
+      providerId,
+    });
+  } finally {
+    await finishBurstText(deps.database, providerId, new Date());
+  }
   deps.log.info(
     { outcome: inboundOutcomeName(routed.outcome), providerId: routed.providerId },
     'preview fake inbound: routed',

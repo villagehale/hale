@@ -82,10 +82,7 @@ export async function runNamedFind(input: {
   now: Date;
   timeZone: string | null;
   householdNames: readonly string[];
-  /** Caps the search. Absent uses {@link NAMED_FIND_BUDGET_MS}. */
-  budgetMs?: number;
 }): Promise<NamedFindResult> {
-  const budgetMs = input.budgetMs ?? NAMED_FIND_BUDGET_MS;
   const town = input.town?.trim() ?? '';
   if (town !== '' && !isTorontoTown(town)) {
     console.info({ outcome: 'outside' }, 'cold-start find: city is outside the catalog');
@@ -140,12 +137,12 @@ export async function runNamedFind(input: {
   }
   const toronto = isTorontoTown(query.query.town);
   const controller = new AbortController();
-  const kill = setTimeout(() => controller.abort(), budgetMs);
+  const kill = setTimeout(() => controller.abort(), NAMED_FIND_BUDGET_MS);
   if (typeof kill.unref === 'function') kill.unref();
   const work = input.finder
     .find(query.query, {
       ageMonths: input.ageMonths,
-      budgetMs,
+      budgetMs: NAMED_FIND_BUDGET_MS,
       signal: controller.signal,
       reads: 'parallel',
       ...(toronto
@@ -163,7 +160,7 @@ export async function runNamedFind(input: {
       (err: unknown) => ({ kind: 'error' as const, err }),
     );
   const timeout = new Promise<{ kind: 'timeout' }>((resolve) => {
-    const timer = setTimeout(() => resolve({ kind: 'timeout' }), budgetMs);
+    const timer = setTimeout(() => resolve({ kind: 'timeout' }), NAMED_FIND_BUDGET_MS);
     if (typeof timer.unref === 'function') timer.unref();
   });
   const raced = await Promise.race([work, timeout]);

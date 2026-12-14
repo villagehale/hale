@@ -862,8 +862,8 @@ function mergeThreadV2(
   const findKeywords = acceptCatalogKeywords([
     ...(next.findAsk ? [next.findAsk] : []),
     ...(next.findKeywords ?? []),
-    ...(prior.findAsk ? [prior.findAsk] : []),
-    ...(prior.findKeywords ?? []),
+    ...(next.findAsk ? [] : prior.findAsk ? [prior.findAsk] : []),
+    ...(next.findAsk ? [] : (prior.findKeywords ?? [])),
   ]);
   return {
     activities,

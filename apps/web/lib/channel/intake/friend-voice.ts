@@ -388,10 +388,14 @@ export interface FriendVoiceInput {
    * `checklist`, so nothing asks for them, and the model sees them as unknown.
    */
   unread?: readonly OnboardingItem[];
-  /** On the retry only: the draft that was not sent and why, so the second try fixes that. */
+  /**
+   * On the retry only: the draft that was not sent, and why, so the next try fixes that.
+   * A capability denial is never the reply.
+   */
   retry?: {
     draft: string;
-    problem: string /** A capability denial. Never the reply. */;
+    /** Why the draft was refused. A capability denial is never the reply. */
+    problem: string;
     unsendable?: boolean;
   } | null;
   /**
@@ -1614,14 +1618,14 @@ const THREAD_V2_FIELDS_JSON = {
   findAsk: {
     type: ['string', 'null'],
     description:
-      'The first catalog keyword when they named an activity or asked you to find one: music, art, dance, soccer, gymnastics, camp, swim, skate. Null when they did not.',
+      'The first catalog keyword, in the English the Toronto catalog uses, when they named an activity or asked you to find one: music, art, dance, soccer, gymnastics, camp, swim, skate. A parent writing in another language still gets that English keyword. Null when they did not.',
   },
   findKeywords: {
     type: 'array',
     items: { type: 'string' },
     maxItems: 3,
     description:
-      'Up to 3 catalog keywords or synonyms for that search. art, young artist, painting. music, making music. No age and no name. Empty when they did not name an activity.',
+      'Up to 3 English catalog keywords or synonyms for that search. art, young artist, painting. music, making music. swim, swimming. No age and no name, and not a translation of what the parent wrote. Empty when they did not name an activity.',
   },
   findWindow: {
     type: ['string', 'null'],
@@ -1631,7 +1635,7 @@ const THREAD_V2_FIELDS_JSON = {
   saysNothing: {
     type: 'boolean',
     description:
-      'True only when this reply says nothing is available, posted, or on for what they asked, in any language. False otherwise. The words are not read.',
+      'True only when this reply says nothing is available, and facts.search ran empty for the English catalog keyword. False when that keyword was not the English word, or a listing is in hand. The words are not read.',
   },
 } as const;
 
@@ -2386,7 +2390,8 @@ function withModelReading(
   if (lastHale?.asked !== true) return capture;
   if (item === 'name') {
     const name = composed.messageOnlyName?.trim() ?? '';
-    if (!name) return capture;
+    // A listing pick ("3") is not the parent's name.
+    if (!name || !/\p{L}/u.test(name)) return capture;
     if (capture.nameDeclined || capture.nameTakenBack) return capture;
     const kids = (input.children ?? []).map((kid) => (kid.name ?? '').toLowerCase());
     if (capture.parentName || kids.includes(name.toLowerCase())) return capture;
@@ -3159,7 +3164,8 @@ export function judgeFriendReply(
   const answerFirst =
     (intakeKatWalkEnabled() || threadOnboardingV2Enabled()) && options.parentAsked === true;
   const closedThis = intakeKatWalkEnabled() && options.closedThis === true;
-  const lastDitch = intakeKatWalkEnabled() && options.lastDitch === true;
+  const lastDitch =
+    (intakeKatWalkEnabled() || threadOnboardingV2Enabled()) && options.lastDitch === true;
   const flex =
     FLEX_QUESTION_STEPS.has(input.step) || receipt || answerFirst || input.findPending === true;
   // Lit, a receipt asks nothing. Code no longer deletes the question, so a
@@ -3196,6 +3202,13 @@ export function judgeFriendReply(
     if (options.questionBeforeList) return { ok: false, reason: 'question' };
     if (options.asksName == null) {
       return { ok: false, reason: 'question', detail: 'asks_name_missing' };
+    }
+    if (
+      options.asksName &&
+      !lastDitch &&
+      (input.findLines.length > 0 || input.step === 'find_show')
+    ) {
+      return { ok: false, reason: 'question', detail: 'name_during_listing' };
     }
     if (options.asksName && !NAME_STEPS.has(input.step) && !lastDitch) {
       return { ok: false, reason: 'question' };
@@ -3923,7 +3936,21 @@ export async function speakFriend(
         };
       }
       // The offer writer replaces this draft. Another compose is a turn they wait through.
-      // A denial is already refused above, so this is only a real signup ask.
+      // A denial is already refused above. A name ask is not the signup.
+      if (composed.signupAsk === true && composed.asksName === true) {
+        noteRefusal(
+          { reason: 'question', detail: 'name_during_listing', step: input.step, prompt },
+          'unusable',
+        );
+        return {
+          fail: 'unusable',
+          capture,
+          retry: {
+            draft: composed.reply.trim(),
+            problem: retryProblem('question', 'name_during_listing', input),
+          },
+        };
+      }
       if (composed.signupAsk === true) {
         const prose = composed.reply.trim();
         return {
@@ -3948,6 +3975,7 @@ export async function speakFriend(
         };
       }
       let lastDitch = false;
+      let cleaned = false;
       // A flag on the draft says the name was refused, the question was asked again,
       // or an expecting parent was asked for an age. An earlier draft goes back.
       // The last draft does not go out when that flag is the whole reply.
@@ -3990,6 +4018,7 @@ export async function speakFriend(
             connectorsOffered: [],
           };
           lastDitch = true;
+          cleaned = true;
         } else if (wordProblem === 'argued_name' && !sendFlagged) {
           const rewritten = await attempt(
             'short',
@@ -4285,7 +4314,9 @@ export async function speakFriend(
                     closedThis: connectorJustClosed(capture) || input.holdOffers === true,
                     ...(lastDitch ? { lastDitch: true } : {}),
                   }
-                : {}),
+                : cleaned
+                  ? { lastDitch: true }
+                  : {}),
             }
           : {}),
         ...(composed.deniesOpeningDate !== undefined
@@ -4585,43 +4616,7 @@ export async function speakFriend(
       { step: input.step, fallback: fast.fail, lane: 'fast' },
       'onboarding-friend: fast lane unsent',
     );
-    const drafted = threadOnboardingV2Enabled()
-      ? sendLastDraft(fast.fail, mergeCaptures(prior, fast.capture), turn.retry ?? null)
-      : null;
-    if (drafted) return drafted;
     return failed(fast.fail, mergeCaptures(prior, fast.capture));
-  };
-
-  // A refused draft is still the model's reply. A capability denial is not sent.
-  // A connector card does not ride a draft the connector judge refused.
-  const sendLastDraft = (
-    reason: FriendFallback,
-    capture: OnboardingCapture,
-    priorRetry: FriendVoiceInput['retry'],
-  ) => {
-    const draft = priorRetry?.draft?.trim() ?? '';
-    if (draft.length === 0 || priorRetry?.unsendable === true || reason === 'model_failed') {
-      return null;
-    }
-    const packed = bubblesWithin(draft, LIT_WALK_BUBBLE_MAX);
-    const bubbles = packed
-      .split(/\n\n/u)
-      .map((part) => part.trim())
-      .filter((part) => part.length > 0);
-    console.info(
-      { recovered: true, step: input.step, pass: 'draft' },
-      'onboarding-friend: retry recovered',
-    );
-    const sent = finish(
-      packed,
-      bubbles.length > 0 ? bubbles : [packed],
-      'retry',
-      factsOnly(capture),
-      input.step,
-      false,
-      null,
-    );
-    return { ...sent, holdLink: true, asks: false, asksActivities: false, wantsLinks: false };
   };
 
   const speakStarted = Date.now();
@@ -4630,28 +4625,19 @@ export async function speakFriend(
     return cap - (Date.now() - speakStarted);
   };
 
-  // The refusals ran out. One more draft, and that one has to pass. If it does
-  // not, the last model draft still goes out. The turn does not end silent.
+  // The refusals ran out. One more compose, and that one has to pass the judge.
+  // A refused draft is not the reply. A capability denial is not sent.
   const recoverOrPage = async (
     reason: FriendFallback,
     capture: OnboardingCapture,
     turn: FriendVoiceInput,
     priorRetry: FriendVoiceInput['retry'],
   ) => {
-    if (!threadOnboardingV2Enabled() || reason !== 'unusable') {
-      if (threadOnboardingV2Enabled()) {
-        const drafted = sendLastDraft(reason, capture, priorRetry);
-        if (drafted) return drafted;
-      }
+    if (!threadOnboardingV2Enabled() || reason !== 'unusable' || priorRetry?.unsendable === true) {
       return failed(reason, capture);
     }
-    if (priorRetry?.unsendable === true) return failed(reason, capture);
     const left = speakLeft();
-    if (left < 2_500) {
-      const drafted = sendLastDraft(reason, capture, priorRetry);
-      if (drafted) return drafted;
-      return failed(reason, capture);
-    }
+    if (left < 2_500) return failed(reason, capture);
     const told = priorRetry?.problem?.trim() ?? '';
     const problem = told
       ? `${told} The last draft was not sent. Write one reply that passes.`
@@ -4680,12 +4666,6 @@ export async function speakFriend(
     if (again.timedOut && options.attemptTimeoutMs == null) {
       return fastReply(againInput, mergeCaptures(capture, again.capture));
     }
-    const drafted = sendLastDraft(
-      again.fail,
-      mergeCaptures(capture, again.capture),
-      again.retry ?? againInput.retry ?? null,
-    );
-    if (drafted) return drafted;
     return failed(again.fail, mergeCaptures(capture, again.capture));
   };
 
@@ -4704,12 +4684,7 @@ export async function speakFriend(
         { asksActivities: first.asksActivities, wantsLinks: first.wantsLinks },
       );
     }
-    const drafted = threadOnboardingV2Enabled()
-      ? sendLastDraft(first.fail, first.capture, first.retry ?? input.retry ?? null)
-      : null;
-    if (drafted) return withSignupAsk(drafted);
-    const result = unsent(first.fail, input.step);
-    return withSignupAsk({ ...result, capture: factsOnly(withPre(first.capture)) });
+    return recoverOrPage(first.fail, first.capture, input, first.retry ?? input.retry ?? null);
   }
   if ('prose' in first) {
     return finish(
@@ -5189,6 +5164,9 @@ export function retryProblem(
     case 'unbacked_claim':
       return 'It promised something Hale does not do from here (an invite, or a change to how Hale texts). Leave that promise out.';
     case 'question':
+      if (detail === 'name_during_listing') {
+        return 'A listing or a signup is in front of them. Do not ask what to call them, and do not treat a number they sent as a missed name. If they asked to sign a child up, set signupAsk true and copy signupPage from the page already in front of you. Otherwise answer the listing. Write the reply again.';
+      }
       if (
         detail === 'parent_asked' ||
         detail === 'answer_missing' ||
@@ -5230,8 +5208,8 @@ export function retryProblem(
     case 'invented':
       if (detail === 'unsearched_nothing' || detail === 'bare_nothing') {
         return detail === 'bare_nothing'
-          ? 'The search came back empty. Do not stop at nothing. Name the nearest alternative in facts.findLines, or ask whether a nearby age, another part of the city, or another session would do. End with exactly one question. Set saysNothing only when facts.search.empty is true. Write it again.'
-          : 'Do not say nothing. Nothing is allowed only when facts.search ran and facts.search.empty is true. When facts.findLines has lines, name up to two and ask one question. Write it again.';
+          ? 'The search came back empty. Do not tell them there is no class. Name the nearest alternative in facts.findLines, or ask whether a nearby age, another part of the city, or another session would do. If the catalog keyword was not the English word the Toronto catalog uses, set findAsk to that English word and set saysNothing false. End with exactly one question. Write it again.'
+          : 'Do not say nothing is available. That is allowed only when facts.search ran for the English catalog keyword and facts.search.empty is true. When facts.findLines has lines, name up to two and ask one question. Write it again.';
       }
       if (detail === 'registration_unposted') {
         return 'The reply claims the page gives no opening date, and the page states one. Set deniesOpeningDate to false and do not claim there is no opening date. Write the reply again.';

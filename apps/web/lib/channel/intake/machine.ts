@@ -215,7 +215,7 @@ import type { ReplyIntent, ReplyIntentReader } from './intent';
 import { keepKidActivities } from './kid-activity-facts';
 import { keepKidProfiles } from './kid-profile-facts';
 import { intakeAsksLiveOpening, intakeAsksLiveOpeningFor } from './live-registration';
-import { NAMED_FIND_BUDGET_MS, runNamedFind } from './named-find';
+import { runNamedFind } from './named-find';
 import { type NumberOrigin, sourceCodeIsQr } from './number-origin';
 import {
   type CoparentGroupMode,
@@ -2672,6 +2672,7 @@ function offerAsReply(spoken: FriendVoiceResult, offer: IntakeActivityOffer): Fr
     activityOffer: true,
     asks: false,
     asksActivities: false,
+    wantsLinks: false,
   };
 }
 
@@ -4477,19 +4478,11 @@ async function friendColdTurn(
   // A yes to the one Google link is that card. The activity is kept, and the
   // find waits, so this turn still sends the card instead of a second draft.
   const connectorYes = spoken.capture.connectGoogle === true;
-  // The find and the follow-up compose sit inside the same turn as the first
-  // draft. A search that starts with less than its own budget left runs past
-  // the turn the parent will wait.
-  const leftBeforeFind = INTAKE_TURN_BUDGET_MS - (Date.now() - turnStarted);
-  const followupReserveMs = 6_000;
-  const findBudgetMs = Math.min(NAMED_FIND_BUDGET_MS, leftBeforeFind - followupReserveMs);
   if (
     threadOnboardingV2Enabled() &&
     spoken.capture.stopAsking !== true &&
     !connectorYes &&
     !spoken.activityOffer &&
-    spoken.capture.expecting !== true &&
-    findBudgetMs >= 2_000 &&
     (findAsk || findWindow)
   ) {
     const found = await runNamedFind({
@@ -4506,34 +4499,21 @@ async function friendColdTurn(
       householdNames: session.collected.children.flatMap((child) =>
         child.name ? [child.name] : [],
       ),
-      budgetMs: findBudgetMs,
     });
-    const left = INTAKE_TURN_BUDGET_MS - (Date.now() - turnStarted);
-    const second =
-      left > 1_500
-        ? await friendSpeak(
-            deps,
-            { transcript: heardTranscript, door: ctx.pipe },
-            friendFields(step, language, friendAddress(ctx), {
-              ...coldFields,
-              findLines: found.lines,
-              findGroups: [],
-              ...(found.search ? { search: found.search } : {}),
-              ...(found.pending ? { findPending: true } : {}),
-              ...(found.catalogOutside ? { catalogOutside: found.catalogOutside } : {}),
-            }),
-            {
-              ...speakOptions,
-              singleAttempt: true,
-              attemptTimeoutMs: Math.min(FRIEND_ATTEMPT_TIMEOUT_MS, left),
-            },
-          )
-        : null;
-    if (second && friendOutbound(second)) {
-      spoken = { ...second, capture: mergeCaptures(spoken.capture, second.capture) };
-    } else if (second) {
-      spoken = { ...spoken, capture: mergeCaptures(spoken.capture, second.capture) };
-    }
+    const second = await friendSpeak(
+      deps,
+      { transcript: heardTranscript, door: ctx.pipe },
+      friendFields(step, language, friendAddress(ctx), {
+        ...coldFields,
+        findLines: found.lines,
+        findGroups: [],
+        ...(found.search ? { search: found.search } : {}),
+        ...(found.pending ? { findPending: true } : {}),
+        ...(found.catalogOutside ? { catalogOutside: found.catalogOutside } : {}),
+      }),
+      speakOptions,
+    );
+    spoken = { ...second, capture: mergeCaptures(spoken.capture, second.capture) };
     if (found.pending && found.subject) owedSubject = found.subject;
     catalogUrls = found.urls;
     const searchedHandOff = alreadyRecorded ? null : walkHandOffFrom(spoken.capture, linkIsOut);

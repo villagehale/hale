@@ -421,13 +421,17 @@ describe('VIL-721 what the walk keeps, on Postgres', () => {
       vi.stubEnv('OPS_SLACK_WEBHOOK_URL', WEBHOOK);
     });
 
-    it('dark, as on main: the model reply goes out, #ops is not paged, and the next reply asks Google again', async () => {
+    it('dark, as on main: nothing goes out, #ops is paged, and the next reply asks Google again', async () => {
       vi.stubEnv('GOOGLE_DECLINE_KEPT_ENABLED', 'false');
       const talk = conversation(db.database, markupThenNoAsk);
       for (const words of UP_TO_GOOGLE) await talk.say(words);
 
-      expect((await talk.say(LATER)).bodies.join('\n')).toContain('No problem, maybe later.');
-      expect(pagesPosted()).toEqual([]);
+      expect((await talk.say(LATER)).bodies).toEqual([]);
+      expect(pagesPosted()[0]).toMatch(
+        /^onboarding friend voice unsent step=google reason=unusable(?: family=[0-9a-f]+)?(?: session=[0-9a-f]+)?$/,
+      );
+      expect(pagesPosted()[0]).toMatch(/family=|session=/);
+      expect(pagesPosted()[0]).not.toMatch(/\+\d/);
 
       const next = await talk.say('nothing on the calendar this week really');
       expect(talk.seen.at(-1)?.step).toBe('google');
@@ -435,13 +439,17 @@ describe('VIL-721 what the walk keeps, on Postgres', () => {
       expect(await audited('onboarding_ask_declined')).toEqual([]);
     });
 
-    it('lit: the model reply goes out, the later is kept, and Google is not asked again', async () => {
+    it('lit: nothing goes out and #ops is paged, the later is kept, and Google is not asked again', async () => {
       vi.stubEnv('GOOGLE_DECLINE_KEPT_ENABLED', 'true');
       const talk = conversation(db.database, markupThenNoAsk);
       for (const words of UP_TO_GOOGLE) await talk.say(words);
 
-      expect((await talk.say(LATER)).bodies.join('\n')).toContain('No problem, maybe later.');
-      expect(pagesPosted()).toEqual([]);
+      expect((await talk.say(LATER)).bodies).toEqual([]);
+      expect(pagesPosted()[0]).toMatch(
+        /^onboarding friend voice unsent step=google reason=unusable(?: family=[0-9a-f]+)?(?: session=[0-9a-f]+)?$/,
+      );
+      expect(pagesPosted()[0]).toMatch(/family=|session=/);
+      expect(pagesPosted()[0]).not.toMatch(/\+\d/);
       expect((await audited('onboarding_ask_declined')).map((row) => row.after)).toEqual([
         { ask: 'google', choice: 'later' },
       ]);

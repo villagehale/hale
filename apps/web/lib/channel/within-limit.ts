@@ -23,6 +23,10 @@ function clausesWithin(sentence: string, max: number, depth = 0): string[] {
         from = at + mark.length;
         continue;
       }
+      if (markJoinsToken(sentence, at, mark)) {
+        from = at + mark.length;
+        continue;
+      }
       const left = sentence.slice(0, at + mark.trimEnd().length).trim();
       const right = sentence.slice(at + mark.length).trim();
       if (/^(?:so|and)\b/iu.test(right)) {
@@ -60,6 +64,31 @@ function isNameWord(word: string): boolean {
   return /^\p{Lu}[\p{L}'’.-]*\p{L}$/u.test(core);
 }
 
+function wordBefore(sentence: string, at: number): string {
+  const head = sentence.slice(0, at).trimEnd();
+  const space = head.lastIndexOf(' ');
+  return space < 0 ? head : head.slice(space + 1);
+}
+
+function wordAfter(sentence: string, at: number): string {
+  const tail = sentence.slice(at).trimStart();
+  const space = tail.search(/\s/u);
+  return space < 0 ? tail : tail.slice(0, space);
+}
+
+/** A hyphen or colon between two capitalized words, or two numbers, is inside the token. */
+function markJoinsToken(sentence: string, at: number, mark: string): boolean {
+  if (mark !== ' - ' && mark !== ' – ' && mark !== ' — ' && mark !== ': ') return false;
+  const before = wordBefore(sentence, at);
+  const after = wordAfter(sentence, at + mark.length);
+  if (isNameWord(before) && isNameWord(after)) return true;
+  return isNumberWord(before) && isNumberWord(after);
+}
+
+function isNameJoin(word: string): boolean {
+  return word === '-' || word === '–' || word === '—' || word === ':';
+}
+
 function isNumberWord(word: string): boolean {
   const core = word.replace(/^[^\p{N}$]+|[^\p{N}%]+$/gu, '');
   if (!/\d/u.test(core)) return false;
@@ -84,14 +113,34 @@ function atomicSpans(text: string): Span[] {
   while (index < words.length) {
     const word = words[index];
     if (!word) break;
-    if (hasLinkShape(word.word) || isNumberWord(word.word)) {
+    if (hasLinkShape(word.word)) {
       spans.push({ start: word.start, end: word.end });
       index += 1;
       continue;
     }
-    if (isNameWord(word.word)) {
+    if (isNameWord(word.word) || isNumberWord(word.word)) {
+      const nameRun = isNameWord(word.word);
       let next = index + 1;
-      while (next < words.length && words[next] && isNameWord(words[next]?.word ?? '')) next += 1;
+      while (next < words.length) {
+        const current = words[next];
+        if (!current) break;
+        const same =
+          (nameRun && isNameWord(current.word)) || (!nameRun && isNumberWord(current.word));
+        if (same) {
+          next += 1;
+          continue;
+        }
+        const followed = words[next + 1];
+        const joined =
+          followed != null &&
+          isNameJoin(current.word) &&
+          ((nameRun && isNameWord(followed.word)) || (!nameRun && isNumberWord(followed.word)));
+        if (joined) {
+          next += 2;
+          continue;
+        }
+        break;
+      }
       if (next - index >= 2) {
         const last = words[next - 1];
         if (last) spans.push({ start: word.start, end: last.end });
@@ -139,10 +188,7 @@ export function wordsWithin(sentence: string, max: number): string[] {
   const left = text.slice(0, cut).trim();
   const right = text.slice(cut).trim();
   if (!left || !right || left === text) return [text];
-  return [
-    ...(left.length <= max ? [left] : wordsWithin(left, max)),
-    ...wordsWithin(right, max),
-  ];
+  return [...(left.length <= max ? [left] : wordsWithin(left, max)), ...wordsWithin(right, max)];
 }
 
 function piecesOf(sentence: string, max: number): string[] {
