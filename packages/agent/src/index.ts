@@ -47,6 +47,7 @@ export {
   triageEscalation,
 } from './model-router.mjs';
 export type { ProviderModel, TaskRoute } from './model-router.mjs';
+export { withLlmCallContext } from './llm-call-log.mjs';
 export {
   DEFAULT_GEMINI_MODEL,
   DEFAULT_GEMINI_PRO_MODEL,

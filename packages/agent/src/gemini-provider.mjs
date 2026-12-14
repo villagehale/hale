@@ -25,6 +25,7 @@ import {
   STREAM_IDLE_TIMEOUT_MS,
   fetchWithStreamIdle,
 } from './claude-provider.mjs';
+import { observeLlmClient } from './llm-call-log.mjs';
 
 /**
  * Gemini called when a route names no model. Every class default is
@@ -686,9 +687,13 @@ export function createGeminiClient(options = {}) {
       throw transportError(err, signal, requestOptions.signal);
     }
     const candidate = payload?.candidates?.[0];
+    const echoed =
+      typeof payload?.modelVersion === 'string' && payload.modelVersion
+        ? payload.modelVersion
+        : model;
     return anthropicMessage(
       {
-        model,
+        model: echoed,
         parts: candidate?.content?.parts ?? [],
         finishReason: candidate?.finishReason,
         grounding: candidate?.groundingMetadata,
@@ -720,6 +725,7 @@ export function createGeminiClient(options = {}) {
       let urlContext;
       let usage;
       let responseId;
+      let echoed = model;
       let blocked = false;
       let blockIndex = -1;
       let textOpen = false;
@@ -743,6 +749,8 @@ export function createGeminiClient(options = {}) {
       };
       const onChunk = (chunk) => {
         responseId ??= chunk.responseId;
+        if (typeof chunk.modelVersion === 'string' && chunk.modelVersion)
+          echoed = chunk.modelVersion;
         if (chunk.usageMetadata) usage = chunk.usageMetadata;
         if (!chunk.candidates && chunk.promptFeedback?.blockReason) blocked = true;
         const candidate = chunk.candidates?.[0];
@@ -822,7 +830,7 @@ export function createGeminiClient(options = {}) {
       }
       closeText();
       const message = await anthropicMessage(
-        { model, parts, finishReason, grounding, urlContext, usage, blocked, responseId },
+        { model: echoed, parts, finishReason, grounding, urlContext, usage, blocked, responseId },
         { fetch: fetchImpl },
       );
       out.push({
@@ -836,22 +844,25 @@ export function createGeminiClient(options = {}) {
     return out;
   }
 
-  return {
-    timeout,
-    maxRetries,
-    messages: {
-      create,
-      stream,
-      countTokens: async (params) => {
-        const raw = JSON.stringify([
-          params?.system ?? '',
-          params?.messages ?? [],
-          params?.tools ?? [],
-        ]);
-        return { input_tokens: Math.max(1, Math.ceil(raw.length / 4)) };
+  return observeLlmClient(
+    {
+      timeout,
+      maxRetries,
+      messages: {
+        create,
+        stream,
+        countTokens: async (params) => {
+          const raw = JSON.stringify([
+            params?.system ?? '',
+            params?.messages ?? [],
+            params?.tools ?? [],
+          ]);
+          return { input_tokens: Math.max(1, Math.ceil(raw.length / 4)) };
+        },
       },
     },
-  };
+    'gemini',
+  );
 }
 
 /** A MessageStream-shaped object: async iterator, on/off, finalMessage, finalText, done. */

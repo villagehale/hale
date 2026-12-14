@@ -15,6 +15,7 @@
 // message so the existing verdict parser is unchanged.
 
 import { LlmProviderError } from './claude-provider.mjs';
+import { observeLlmClient } from './llm-call-log.mjs';
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-4-hydrogen';
 export const DEFAULT_GEMINI_PRO_MODEL = 'gemini-4-neon';
@@ -115,6 +116,10 @@ export function geminiEndpoint(model) {
 }
 
 export function anthropicMessageFromGemini(request, payload) {
+  const echoed =
+    typeof payload?.modelVersion === 'string' && payload.modelVersion
+      ? payload.modelVersion
+      : request.model;
   const candidate = payload?.candidates?.[0];
   const text = (candidate?.content?.parts ?? [])
     .map((part) => (typeof part?.text === 'string' ? part.text : ''))
@@ -138,7 +143,7 @@ export function anthropicMessageFromGemini(request, payload) {
         content: [{ type: 'text', text }],
         stop_reason: 'end_turn',
         usage,
-        model: request.model,
+        model: echoed,
       };
     }
     return {
@@ -148,7 +153,7 @@ export function anthropicMessageFromGemini(request, payload) {
       content: [{ type: 'tool_use', id: 'gemini-score', name: toolName, input }],
       stop_reason: stop,
       usage,
-      model: request.model,
+      model: echoed,
     };
   }
   return {
@@ -158,7 +163,7 @@ export function anthropicMessageFromGemini(request, payload) {
     content: [{ type: 'text', text }],
     stop_reason: stop,
     usage,
-    model: request.model,
+    model: echoed,
   };
 }
 
@@ -192,10 +197,13 @@ export function createGeminiGraderClient(options = {}) {
     }
     return anthropicMessageFromGemini({ ...request, model: sentModel }, payload);
   }
-  return {
-    messages: {
-      create,
-      countTokens: async (request) => estimateTokens(request),
+  return observeLlmClient(
+    {
+      messages: {
+        create,
+        countTokens: async (request) => estimateTokens(request),
+      },
     },
-  };
+    'gemini',
+  );
 }
