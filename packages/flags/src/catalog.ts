@@ -487,6 +487,9 @@ export const FLAGS = [
   // the other parent only when the plan they have goes down. Exact `true` only. Takes effect
   // under BILLING_THREAD_NOTICES_ENABLED. Env-only, like the payment rows.
   exact('plan-change-payer', 'PLAN_CHANGE_PAYER_ENABLED', { envOnly: true }),
+  // Production probe door. Exact `true` only. PostHog must not light an inbound
+  // door on production; a trailing newline stays off.
+  exact('prod-probe-door', 'PROD_PROBE_DOOR_ENABLED', { envOnly: true }),
   exact('proactive-family-decision-cap', 'PROACTIVE_FAMILY_DECISION_CAP_ENABLED'),
   // VIL-763. When a proactive text would mean the same thing as one Hale already
   // sent this parent, the writer sends nothing. Exact `true` only.

@@ -24,6 +24,7 @@ const HELD_OFF_AT_LAUNCH = [
   'STRIPE_BILLING_REVOKE_ENABLED',
   'LINQ_APP_CLIP_PAY_ENABLED',
   'PROACTIVE_SENDS_PAUSED',
+  'PROD_PROBE_DOOR_ENABLED',
 ];
 // Held off by name whether or not the catalog declares it yet, so not asserted in the full output.
 const HELD_OFF_ONCE_DECLARED = ['PROACTIVE_WEEKLY_CAP_ENABLED'];
@@ -295,6 +296,7 @@ describe('--launch-set', () => {
     expect(unset).toEqual([
       'PROACTIVE_SENDS_PAUSED',
       'PROACTIVE_WEEKLY_CAP_ENABLED',
+      'PROD_PROBE_DOOR_ENABLED',
       'NEW_PAYMENT_ENABLED',
     ]);
   });

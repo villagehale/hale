@@ -4,7 +4,7 @@ import type { InboundRouteDeps } from '~/lib/channel/inbound-route';
 import { normalizePhoneE164 } from '~/lib/channels/phone';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
-import { type OpenedLinqInbound, handleLinqInboundRequest, openLinqInbound } from './inbound';
+import { handleLinqInboundRequest, openLinqInbound } from './inbound';
 import {
   linqProviderMessageId,
   linqSenderHandle,
@@ -80,12 +80,46 @@ export async function acknowledgeLinqInbound(
     return json({ outcome: 'malformed' });
   }
 
-  return persistAndEnqueue(deps, opened, parsed, eventId, now);
+  return persistAndEnqueue(deps, opened.rawBody, parsed, eventId, now);
+}
+
+/**
+ * Store one Linq delivery and enqueue its turn. The production webhook and the
+ * production probe both call this, so both write the same `linq_inbound_events`
+ * row the burst fold and the stale-yes read use. The turn runs later, on the
+ * drain. This does not call `routeInboundText`.
+ */
+export async function enqueuePersistedLinqInbound(
+  deps: AcknowledgeLinqDeps,
+  rawBody: string,
+  now: Date,
+): Promise<Response> {
+  let payload: unknown;
+  try {
+    payload = JSON.parse(rawBody);
+  } catch {
+    deps.log.error({ outcome: 'malformed' }, 'linq inbound: deferred event is not JSON');
+    await deps.countOutcome('malformed');
+    return json({ outcome: 'malformed' }, 400);
+  }
+  const parsed = parseLinqWebhook(payload, now);
+  if (!DEFERRED.has(parsed.kind)) {
+    deps.log.error({ outcome: 'not_a_message' }, 'linq inbound: deferred event is not a message');
+    await deps.countOutcome('malformed');
+    return json({ outcome: 'malformed' }, 400);
+  }
+  const eventId = eventIdOf(payload, null);
+  if (!eventId) {
+    deps.log.error({ outcome: 'malformed' }, 'linq inbound: deferred event has no event id');
+    await deps.countOutcome('malformed');
+    return json({ outcome: 'malformed' }, 400);
+  }
+  return persistAndEnqueue(deps, rawBody, parsed, eventId, now);
 }
 
 async function persistAndEnqueue(
   deps: AcknowledgeLinqDeps & GateDeps,
-  opened: OpenedLinqInbound,
+  rawBody: string,
   parsed: LinqParsedWebhook,
   eventId: string,
   now: Date,
@@ -96,7 +130,7 @@ async function persistAndEnqueue(
       eventId,
       providerMessageId: linqProviderMessageId(parsed),
       senderPhoneHash: senderHash(parsed),
-      bodyEncrypted: encryptString(opened.rawBody),
+      bodyEncrypted: encryptString(rawBody),
     })
     .onConflictDoNothing({ target: schema.linqInboundEvents.eventId })
     .returning({
