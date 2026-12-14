@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply puts the answer right up front in a natural, friendly tone. It selects the single best activity that covers both ages (1 to 3), uses the children's known names from `family`, includes the exact day, time, and location from `toolResults`, puts the link in its own bubble, and avoids mentioning soccer, asking for neighborhoods, or re-pitching declined integrations.",
+    "score": 5
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "value": {
+    "reason": "Sending the winter gymnastics follow-up now and dropping the holiday dinner alert because December 2 has already passed.",
+    "hold_until": null,
+    "frequency_direction": null,
+    "drop_item_ids": [
+      "past-dinner"
+    ],
+    "action": "send_now",
+    "item_ids": [
+      "gym"
+    ],
+    "frequency_note": null
+  },
+  "stopReason": "tool_use"
+}

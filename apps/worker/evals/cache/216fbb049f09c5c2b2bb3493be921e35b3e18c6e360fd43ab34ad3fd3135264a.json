@@ -1,0 +1,22 @@
+{
+  "value": {
+    "reason": "Send today's skate reminder, the most recent library storytime alert, and the winter gymnastics followup now, while dropping the past dinner, stale haircut followups, and duplicate storytime alerts.",
+    "drop_item_ids": [
+      "past-dinner",
+      "haircut-a",
+      "haircut-b",
+      "storytime-1",
+      "storytime-2"
+    ],
+    "frequency_direction": null,
+    "hold_until": null,
+    "action": "send_now",
+    "item_ids": [
+      "skate",
+      "storytime-3",
+      "gym"
+    ],
+    "frequency_note": null
+  },
+  "stopReason": "tool_use"
+}
