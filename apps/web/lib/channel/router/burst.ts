@@ -18,6 +18,7 @@ import { type InboundMediaPart, inboundMediaFromStored } from '~/lib/channel/inb
 import type { ChannelMessageReceivedJob } from '~/lib/channel/inbound-route';
 import { resolveNoteConversation } from '~/lib/coach/conversation';
 import { channelSmsNoteKey } from '~/lib/coach/note-key';
+import { decryptString } from '~/lib/crypto/string-cipher';
 import { withoutLiveViewLinks } from '~/lib/signup/browser-use/live-view';
 import type { BurstReading, InboundBurstReader } from './burst-reader';
 import { DeadlineError, withTimeout } from './deadline';
@@ -51,9 +52,11 @@ import {
  *   same 1:1 chat until the newest is {@link BURST_QUIET_MS} old, or
  *   {@link BURST_MAX_HOLD_MS} has passed. A lone text whose Linq delivery has a sibling
  *   still in intake (another `linq_inbound_events` row for the same sender, with no
- *   `channel_messages` row yet) waits for that row, up to the same ceiling. A lone text
- *   with no such sibling returns at once. These are reading-latency settings, never a
- *   send rule.
+ *   `channel_messages` row yet) writes that row from the stored webhook when the body
+ *   can be read, then folds it. Intake of a URL can outlast the hold, and the row used
+ *   to be written only after that read. A sibling whose body cannot be read still waits,
+ *   up to the same ceiling. A lone text with no such sibling returns at once. These are
+ *   reading-latency settings, never a send rule.
  *   READ. Two or more texts: the model groups them by ask (burst-reader.ts).
  *   FOLD. Each other text in THIS text's group is claimed (the answer-claims table is the
  *   arbiter) and gets an `sms_turn_folded` row naming this turn. Its own job then reads
@@ -280,6 +283,12 @@ export async function foldIntoAnchor(
         targetId: memberId,
         after: { into: input.anchorId, read: input.read },
       });
+      // A sibling landed from its webhook was never queued. Marking it handed off
+      // here is what keeps the reconciler from starting a second turn for it.
+      await tx
+        .update(schema.channelMessages)
+        .set({ handedOffAt: new Date() })
+        .where(eq(schema.channelMessages.id, memberId));
       return true;
     });
     if (claimed) won.push(memberId);
@@ -402,12 +411,176 @@ async function inFlightLinqSibling(
   return sibling !== undefined;
 }
 
+/** Text and link parts. A link is the bubble even when rich-link cards are off. */
+function siblingBubble(payload: unknown): { text: string; chatId: string } | null {
+  if (!payload || typeof payload !== 'object') return null;
+  const data = (payload as { data?: unknown }).data;
+  if (!data || typeof data !== 'object') return null;
+  const message = data as { chat?: { id?: unknown; is_group?: unknown }; parts?: unknown };
+  if (message.chat?.is_group === true) return null;
+  const chatId = typeof message.chat?.id === 'string' ? message.chat.id : '';
+  if (!chatId) return null;
+  const parts = Array.isArray(message.parts) ? message.parts : [];
+  const lines: string[] = [];
+  for (const part of parts) {
+    if (!part || typeof part !== 'object') continue;
+    const value = (part as { type?: unknown; value?: unknown }).value;
+    const type = (part as { type?: unknown }).type;
+    if ((type === 'text' || type === 'link') && typeof value === 'string' && value.trim()) {
+      lines.push(value.trim());
+    }
+  }
+  const text = lines.join('\n').trim();
+  if (!text) return null;
+  return { text, chatId };
+}
+
+/**
+ * Write the channel row for a sibling Linq event that is still in intake, from the
+ * webhook stored on that event. The row is what the burst already knows how to fold.
+ * A body that is gone or cannot be read leaves the event in flight: the hold ceiling
+ * is unchanged for that case. Nothing here is logged but the count (rule #1).
+ */
+async function landInFlightLinqSiblings(
+  database: Database,
+  anchorId: string,
+  since: Date,
+): Promise<readonly { channelMessageId: string; providerMessageId: string }[]> {
+  const [anchor] = await database
+    .select({
+      providerMessageId: schema.channelMessages.providerMessageId,
+      familyId: schema.channelMessages.familyId,
+      parentUserId: schema.channelMessages.parentUserId,
+      channel: schema.channelMessages.channel,
+      providerChatId: schema.channelMessages.providerChatId,
+      createdAt: schema.channelMessages.createdAt,
+    })
+    .from(schema.channelMessages)
+    .where(eq(schema.channelMessages.id, anchorId))
+    .limit(1);
+  const providerMessageId = anchor?.providerMessageId;
+  if (!anchor || !providerMessageId) return [];
+  const [anchorEvent] = await database
+    .select({ senderPhoneHash: schema.linqInboundEvents.senderPhoneHash })
+    .from(schema.linqInboundEvents)
+    .where(eq(schema.linqInboundEvents.providerMessageId, providerMessageId))
+    .limit(1);
+  const senderPhoneHash = anchorEvent?.senderPhoneHash;
+  if (!senderPhoneHash) return [];
+  const landed = alias(schema.channelMessages, 'landed_sibling_body');
+  const siblings = await database
+    .select({
+      providerMessageId: schema.linqInboundEvents.providerMessageId,
+      bodyEncrypted: schema.linqInboundEvents.bodyEncrypted,
+      createdAt: schema.linqInboundEvents.createdAt,
+    })
+    .from(schema.linqInboundEvents)
+    .where(
+      and(
+        eq(schema.linqInboundEvents.senderPhoneHash, senderPhoneHash),
+        gte(schema.linqInboundEvents.createdAt, since),
+        isNotNull(schema.linqInboundEvents.providerMessageId),
+        ne(schema.linqInboundEvents.providerMessageId, providerMessageId),
+        notExists(
+          database
+            .select({ id: landed.id })
+            .from(landed)
+            .where(eq(landed.providerMessageId, schema.linqInboundEvents.providerMessageId)),
+        ),
+      ),
+    );
+  const wrote: { channelMessageId: string; providerMessageId: string }[] = [];
+  for (const sibling of siblings) {
+    if (!sibling.bodyEncrypted || !sibling.providerMessageId) continue;
+    let bubble: { text: string; chatId: string } | null = null;
+    try {
+      bubble = siblingBubble(JSON.parse(decryptString(sibling.bodyEncrypted)));
+    } catch {
+      continue;
+    }
+    if (!bubble) continue;
+    if (anchor.providerChatId && bubble.chatId !== anchor.providerChatId) continue;
+    // The event can land while the anchor's own intake is still running, so its
+    // created_at is older than the anchor row. The burst only sees newer rows.
+    const createdAt = new Date(
+      Math.max(sibling.createdAt.getTime(), anchor.createdAt.getTime() + 1),
+    );
+    const rows = await database
+      .insert(schema.channelMessages)
+      .values({
+        familyId: anchor.familyId,
+        parentUserId: anchor.parentUserId,
+        channel: anchor.channel,
+        direction: 'in',
+        category: 'reply',
+        providerMessageId: sibling.providerMessageId,
+        providerChatId: anchor.providerChatId,
+        status: 'delivered',
+        body: bubble.text,
+        inGroup: false,
+        sentAt: sibling.createdAt,
+        createdAt,
+      })
+      .onConflictDoNothing({
+        target: schema.channelMessages.providerMessageId,
+        where: sql`${schema.channelMessages.direction} = 'in' AND ${schema.channelMessages.providerMessageId} IS NOT NULL`,
+      })
+      .returning({ id: schema.channelMessages.id });
+    const id = rows[0]?.id;
+    if (id && sibling.providerMessageId) {
+      wrote.push({ channelMessageId: id, providerMessageId: sibling.providerMessageId });
+    }
+  }
+  return wrote;
+}
+
+/**
+ * A sibling this turn did not fold has to stay its own reply. Drop the row while
+ * its intake is still running, so that intake can record it and queue it. Once
+ * intake has finished, the row is the only copy: it stays unmarked and the
+ * unhanded reconciler queues it.
+ */
+async function releaseUnclaimedLandings(
+  database: Database,
+  landed: readonly { channelMessageId: string; providerMessageId: string }[],
+  won: ReadonlySet<string>,
+): Promise<void> {
+  for (const row of landed) {
+    if (won.has(row.channelMessageId)) continue;
+    const [event] = await database
+      .select({ finishedAt: schema.linqInboundEvents.finishedAt })
+      .from(schema.linqInboundEvents)
+      .where(eq(schema.linqInboundEvents.providerMessageId, row.providerMessageId))
+      .limit(1);
+    if (event?.finishedAt) continue;
+    await database
+      .delete(schema.channelMessages)
+      .where(
+        and(
+          eq(schema.channelMessages.id, row.channelMessageId),
+          isNull(schema.channelMessages.handedOffAt),
+          notExists(
+            database
+              .select({ one: sql`1` })
+              .from(schema.channelTurnAnswerClaims)
+              .where(eq(schema.channelTurnAnswerClaims.channelMessageId, row.channelMessageId)),
+          ),
+        ),
+      );
+  }
+}
+
 async function settle(
   database: Database,
   ports: BurstPorts,
   anchor: { familyId: string; parentUserId: string; channelMessageId: string },
-): Promise<{ members: readonly BurstMember[]; waitedMs: number }> {
+): Promise<{
+  members: readonly BurstMember[];
+  waitedMs: number;
+  landed: readonly { channelMessageId: string; providerMessageId: string }[];
+}> {
   const startedMs = ports.now().getTime();
+  const landed: { channelMessageId: string; providerMessageId: string }[] = [];
   // Fixed at the start. A sliding "last 8s" drops the sibling while we are still
   // waiting for its row: intake of the first text already used most of that window.
   const since = new Date(startedMs - BURST_MAX_HOLD_MS);
@@ -416,7 +589,7 @@ async function settle(
     const nowMs = ports.now().getTime();
     const waitedMs = nowMs - startedMs;
     const newest = members.at(-1);
-    if (!newest) return { members, waitedMs };
+    if (!newest) return { members, waitedMs, landed };
     const quietMs = nowMs - newest.createdAt.getTime();
     const full = members.length >= BURST_MAX_MEMBERS;
     const ceiling = waitedMs >= BURST_MAX_HOLD_MS;
@@ -426,11 +599,23 @@ async function settle(
       (full || ceiling || members.length < 2 || quietMs >= BURST_QUIET_MS) && !full && !ceiling
         ? await inFlightLinqSibling(database, anchor, since)
         : false;
+    if (holding) {
+      const wrote = await landInFlightLinqSiblings(database, anchor.channelMessageId, since);
+      if (wrote.length > 0) {
+        landed.push(...wrote);
+        ports.log.info(
+          { channelMessageId: anchor.channelMessageId, landed: wrote.length },
+          'inbound burst: landed a linq sibling still in intake',
+        );
+        members = await pendingBurst(database, anchor, BURST_MAX_MEMBERS);
+        continue;
+      }
+    }
     // A lone text with nothing still in intake is the whole turn. Waiting out the
     // quiet window for a second text that was never sent is the wait the parent feels.
-    if (members.length < 2 && !holding) return { members, waitedMs };
+    if (members.length < 2 && !holding) return { members, waitedMs, landed };
     if (full || ceiling || (quietMs >= BURST_QUIET_MS && !holding)) {
-      return { members, waitedMs };
+      return { members, waitedMs, landed };
     }
     const untilQuiet = quietMs >= BURST_QUIET_MS ? BURST_POLL_MS : BURST_QUIET_MS - quietMs;
     const remaining = BURST_MAX_HOLD_MS - waitedMs;
@@ -482,9 +667,12 @@ export async function planBurst(
   if (stage === 'deferred') return { kind: 'lone', waitedMs: 0, why: 're_driven' };
   if (!ports.enabled(job.family_id)) return { kind: 'lone', waitedMs: 0, why: 'flag_off' };
 
-  const { members, waitedMs } = await settle(database, ports, anchorRef);
+  const { members, waitedMs, landed } = await settle(database, ports, anchorRef);
   const [anchor] = members;
-  if (!anchor || members.length < 2) return { kind: 'lone', waitedMs, why: 'alone' };
+  if (!anchor || members.length < 2) {
+    await releaseUnclaimedLandings(database, landed, new Set());
+    return { kind: 'lone', waitedMs, why: 'alone' };
+  }
 
   const refs = members.map((_, index) => `m${index + 1}`);
   const reading = await readWithin(ports.reader, {
@@ -512,7 +700,10 @@ export async function planBurst(
   }
   const together = members.filter((_, index) => (group ?? refs).includes(refs[index] ?? ''));
   const others = together.filter((member) => member !== anchor);
-  if (others.length === 0) return { kind: 'lone', waitedMs, why: 'kept_apart' };
+  if (others.length === 0) {
+    await releaseUnclaimedLandings(database, landed, new Set());
+    return { kind: 'lone', waitedMs, why: 'kept_apart' };
+  }
 
   const won = new Set(
     await foldIntoAnchor(database, {
@@ -523,6 +714,7 @@ export async function planBurst(
       read,
     }),
   );
+  await releaseUnclaimedLandings(database, landed, won);
   const folded = [anchor, ...others.filter((member) => won.has(member.channelMessageId))];
   const replyTo = folded.at(-1);
   if (!replyTo || folded.length < 2) return { kind: 'lone', waitedMs, why: 'alone' };

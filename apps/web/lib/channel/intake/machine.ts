@@ -296,6 +296,7 @@ import {
   yieldOwnedTurn,
 } from './turn-claim';
 import type { UnsentPageTrace } from './unsent-page';
+import { urlOnlyBubble } from './url-only';
 import { type WalkHandOff, walkHandOffFrom, walkTurnHandedOff } from './walk-hand-off';
 import { IMPLIED_WATCH_BASIS, recordWatchConsent } from './watch-consent';
 
@@ -673,15 +674,25 @@ async function handleBoundInbound(
 }
 
 /**
- * Milliseconds only. The text this read just saw stays out of the log.
+ * A read that outlives the burst hold lets the first bubble answer alone: the
+ * sibling's channel row is written only after this returns, and the router stops
+ * waiting at 8s. A URL-only bubble is not a stop. Anything else gets three seconds,
+ * under that hold, and a miss is the unread flag a known parent already hands off with.
  *
- * The model reader checks the stored reading first: one primary-key lookup.
- * A hit does not call the model. A miss calls it and stores the reading.
- * Tests replace the shared singleton with a scripted reader; that reader is
- * not stored, because a fake database ignores the hash filter and would serve
- * the previous text's verdict. A late read is not stored: its confirmation
- * may mention when the text arrived.
+ * Milliseconds only in the log. The text this read just saw stays out of it.
  */
+const OPT_OUT_READ_BUDGET_MS = 3_000;
+
+function readWithinBudget(work: Promise<OptOutReading | null>): Promise<OptOutReading | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), OPT_OUT_READ_BUDGET_MS);
+  });
+  return Promise.race([work, timeout]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
+
 async function readOptOut(
   database: Database,
   reader: OptOutReader,
@@ -692,6 +703,9 @@ async function readOptOut(
   const store = optOutReadingsAreStored(reader) && input.late === undefined;
   let cached = 0;
   try {
+    if (urlOnlyBubble(input.text)) {
+      return { intent: 'none', confirmation: '', language: null };
+    }
     if (store) {
       const known = await readKnownOptOut(database, input);
       if (known) {
@@ -699,7 +713,7 @@ async function readOptOut(
         return await readTurnOnce({ read: async () => known }, turn, input);
       }
     }
-    const reading = await readTurnOnce(reader, turn, input);
+    const reading = await readWithinBudget(readTurnOnce(reader, turn, input));
     if (store && reading) await rememberOptOut(database, input, reading);
     return reading;
   } finally {

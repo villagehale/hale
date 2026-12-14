@@ -1141,6 +1141,26 @@ describe('an offer never outlives the occasion it is about (VIL-410)', () => {
     expect(open.map((offer) => offer.title)).toEqual([TITLE]);
   });
 
+  it('stops offering the add once Hale has said something else, and keeps the row', async () => {
+    await seedOffer();
+    const later = new Date(NOW.getTime() + 60_000);
+    await sentOut(later);
+
+    const questions = await defaultOpenQuestionReader().open(db.database, {
+      familyId: family.familyId,
+      parentUserId: family.parentUserId,
+      now: new Date(later.getTime() + 1_000),
+    });
+    expect(questions.filter((question) => question.kind === 'email_alert_add')).toEqual([]);
+
+    const open = await loadOpenEmailAlertOffers(db.database, {
+      familyId: family.familyId,
+      parentUserId: family.parentUserId,
+      now: new Date(later.getTime() + 1_000),
+    });
+    expect(open.map((offer) => offer.title)).toEqual([TITLE]);
+  });
+
   it('answers a named yes after the start with no_open_offer, and places nothing', async () => {
     const offerId = await seedOffer({
       startsAt: new Date(NOW.getTime() - AN_HOUR),

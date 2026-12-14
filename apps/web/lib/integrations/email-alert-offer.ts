@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { type Database, householdFamilyEvent, schema } from '@hale/db';
-import { and, between, desc, eq, gt, isNull, ne, sql } from 'drizzle-orm';
+import { and, between, desc, eq, gt, inArray, isNull, lte, ne, sql } from 'drizzle-orm';
 import { noteTaskCompleted } from '~/lib/analytics/product-hooks';
 import {
   CALENDAR_CLOCK_TOLERANCE_MS,
@@ -9,6 +9,8 @@ import {
   unapprovedCalendarAddIds,
 } from '~/lib/channel/calendar-ask';
 import { calendarDraftApprovalSurfaces } from '~/lib/channel/coach/draft';
+import { withZoneIfAway } from '~/lib/channel/coach/event-clock';
+import { SENT_STATUSES } from '~/lib/channel/ledger';
 import { DEFAULT_TIMEZONE, formatDayHeading } from '~/lib/format/datetime';
 import type { ExtractionKind } from '~/lib/sentinel';
 import { stampBookingEvent } from './booking';
@@ -82,6 +84,8 @@ export interface EmailAlertOfferDraft {
   title: string;
   startsAt: Date;
   location: string | null;
+  /** Set when the email named a zone and the instant was read in it. */
+  eventTimeZone?: string | null;
 }
 
 /**
@@ -126,6 +130,7 @@ export async function recordEmailAlertOffer(
       title: input.draft.title,
       startsAt: input.draft.startsAt,
       location: input.draft.location,
+      eventTimeZone: input.draft.eventTimeZone ?? null,
       channelMessageId: input.channelMessageId,
       expiresAt: new Date(Math.min(input.now.getTime() + EMAIL_ALERT_OFFER_TTL_MS, startsAt)),
     })
@@ -150,6 +155,8 @@ export interface OpenEmailAlertOffer {
   eventId: string | null;
   /** When the offer row was minted, after the alert that carried it was sent. */
   askedAt: Date;
+  /** The zone the instant was read in, or null when it was the family's. */
+  eventTimeZone: string | null;
   /** The outbound row that carried the alert: the router dates the ask by its recorded
    * send (VIL-302, channel/ledger.ts `sendRecordedAt`). */
   askedVia: string;
@@ -198,7 +205,52 @@ export async function loadOpenEmailAlertOffers(
     eventId: row.eventId,
     askedAt: row.createdAt,
     askedVia: row.channelMessageId,
+    eventTimeZone: row.eventTimeZone,
   }));
+}
+
+/**
+ * Offers whose ask is still Hale's last word to this parent.
+ *
+ * The row stays open for the day (the loader above). A later text does not delete it,
+ * so a second ask about the same occasion still finds it and does not ask twice. It
+ * does drop the offer from the question list: a yes after Hale has said something else
+ * is not an answer to this one. The ask message itself is that last word and stays.
+ */
+export async function emailAlertOffersStillAsked(
+  database: Database,
+  input: { familyId: string; parentUserId: string; now: Date },
+  offers: readonly OpenEmailAlertOffer[],
+): Promise<OpenEmailAlertOffer[]> {
+  if (offers.length === 0) return [];
+  const asked = await database
+    .select({
+      id: schema.channelMessages.id,
+      createdAt: schema.channelMessages.createdAt,
+    })
+    .from(schema.channelMessages)
+    .where(inArray(schema.channelMessages.id, [...new Set(offers.map((offer) => offer.askedVia))]));
+  const askedAt = new Map(asked.map((row) => [row.id, row.createdAt]));
+  const [latest] = await database
+    .select({ createdAt: schema.channelMessages.createdAt })
+    .from(schema.channelMessages)
+    .where(
+      and(
+        eq(schema.channelMessages.familyId, input.familyId),
+        eq(schema.channelMessages.parentUserId, input.parentUserId),
+        eq(schema.channelMessages.direction, 'out'),
+        inArray(schema.channelMessages.status, [...SENT_STATUSES]),
+        lte(schema.channelMessages.createdAt, input.now),
+      ),
+    )
+    .orderBy(desc(schema.channelMessages.createdAt))
+    .limit(1);
+  if (!latest) return [...offers];
+  return offers.filter((offer) => {
+    const at = askedAt.get(offer.askedVia);
+    if (!at) return true;
+    return latest.createdAt.getTime() <= at.getTime();
+  });
 }
 
 /**
@@ -291,10 +343,14 @@ export async function handleEmailAlertOfferReply(
   if (!offer) return { status: 'no_open_offer' };
 
   const timeZone = await parentTimeZone(database, input.parentUserId);
+  const clockZone = offer.eventTimeZone ?? timeZone;
+  const clock = when(offer.startsAt, clockZone, input.now);
   const facts: OfferReceiptFacts = {
     happened: input.polarity === 'yes' ? 'added' : 'declined',
     title: offer.title,
-    when: when(offer.startsAt, timeZone, input.now),
+    when: offer.eventTimeZone
+      ? withZoneIfAway(clock, offer.startsAt, offer.eventTimeZone, timeZone)
+      : clock,
     parentReply: input.parentReply,
   };
 

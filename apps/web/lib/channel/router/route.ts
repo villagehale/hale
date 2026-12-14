@@ -165,6 +165,7 @@ import {
 } from '~/lib/channel/reconcile/reconcile';
 import { subtractSpans } from '~/lib/channel/reconcile/sentences';
 import { type FamilyRole, isCaregiverRole } from '~/lib/channel/role-scope';
+import { notAnAnswer } from '~/lib/channel/router/not-an-answer';
 import type { SpotWatchIntent, WatchedSpotArmOutcome } from '~/lib/channel/spots/store';
 import type { StatedStateOutcome } from '~/lib/channel/stated-state';
 import type { CrisisPager, SaidLineWriter } from '~/lib/channel/voice/said-line';
@@ -2684,6 +2685,14 @@ async function readOpenQuestions(
   turn: HandlerContext,
   questions: readonly OpenQuestion[],
 ): Promise<ReplyReading> {
+  // A link, a question, or a new request is not a yes. The reader has said yes to one
+  // at high confidence, and a consequential offer accepts that. The class is logged;
+  // the words are not (rule #1). The offer stays open.
+  const blocked = notAnAnswer(turn.body);
+  if (blocked) {
+    deps.log.info({ notAnAnswer: blocked }, 'router: reply is not an answer to the open question');
+    return { status: 'unresolved', reason: 'no_target' };
+  }
   const calendarQuestions = questionsForCalendarReader(questions);
   return calendarQuestions
     ? deps.calendarOffers.readParent({

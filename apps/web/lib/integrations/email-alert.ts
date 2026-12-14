@@ -88,6 +88,7 @@ import {
   withdrawEmailAlertOffer,
 } from './email-alert-offer';
 import { emailAlertOnceEnabled } from './email-alert-once-flag';
+import { readOccasionClock, venueZoneFrom } from './email-alert-zone';
 import { parentsOwnMail } from './gmail-labels';
 import {
   type GoingCount,
@@ -961,6 +962,16 @@ export async function alertParentForEmail(
     namesTeenChild([input.envelope.subject, input.envelope.snippet], children);
   // The one pure decision the offer row is written from. The writer is told whether it may
   // ask, and the refusals hold its question to this answer.
+  const venueText = [
+    input.envelope.subject,
+    input.envelope.snippet,
+    extraction.event.location,
+    extraction.event.address,
+    extraction.quoteEvidence,
+  ]
+    .filter((part): part is string => typeof part === 'string' && part.trim() !== '')
+    .join('\n');
+  const eventTimeZone = venueZoneFrom(venueText);
   const offer = emailAlertOfferDraft({
     kind,
     event: extraction.event,
@@ -970,6 +981,8 @@ export async function alertParentForEmail(
     booked,
     from: input.envelope.from,
     now,
+    familyZone: input.timeZone,
+    venueText,
   });
 
   // VIL-762 · one visit is told once, across threads, and a real overlap is named.
@@ -1059,6 +1072,7 @@ export async function alertParentForEmail(
     durationMinutes: await matchedDurationMinutes(database, familyId, extraction.matchedEventRef),
     receivedAt,
     timeZone: input.timeZone,
+    ...(eventTimeZone ? { eventTimeZone } : {}),
     now,
   });
   // ABOVE THE GATE: an email the writer will not text about leaves no hold receipt for a
@@ -2272,6 +2286,10 @@ export function emailAlertOfferDraft(input: {
   /** The envelope's From. A Google Calendar notification is not an offer. */
   from: string;
   now: Date;
+  /** The family's zone. With `venueText`, a family-offset ISO is reread in the email's zone. */
+  familyZone?: string;
+  /** Subject, snippet, place, address, and the quote. The zone is read from these, not guessed. */
+  venueText?: string;
 }): EmailAlertOfferDraft | null {
   if (
     input.teenContent ||
@@ -2282,7 +2300,11 @@ export function emailAlertOfferDraft(input: {
     return null;
   }
   const kind = effectiveKind(input.kind, input.booked);
-  const startsAt = instant(OFFERED_TIME[kind](input.event));
+  const raw = OFFERED_TIME[kind](input.event);
+  const clock = input.familyZone
+    ? readOccasionClock(raw, input.familyZone, venueZoneFrom(input.venueText ?? ''))
+    : null;
+  const startsAt = clock?.at ?? instant(raw);
   if (startsAt === null || startsAt.getTime() <= input.now.getTime()) return null;
   const title = sanitizedTitle(input.event.title);
   if (title === '') return null;
@@ -2290,7 +2312,13 @@ export function emailAlertOfferDraft(input: {
   // The EFFECTIVE kind on the row too, so a dark booking is a `new_event` offer in the
   // ledger exactly as it is on the wire — and so a lit one is the thing `stampBookingEvent`
   // can recognise when the parent says yes.
-  return { kind, title, startsAt, location: place };
+  return {
+    kind,
+    title,
+    startsAt,
+    location: place,
+    ...(clock?.zone ? { eventTimeZone: clock.zone } : {}),
+  };
 }
 
 /**

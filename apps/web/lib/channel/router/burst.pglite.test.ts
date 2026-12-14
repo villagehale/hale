@@ -373,6 +373,90 @@ describe('the settle', () => {
     expect(p.sleeps.every((ms) => ms > 0 && ms <= BURST_POLL_MS)).toBe(true);
     expect(reader.calls).toHaveLength(0);
   });
+
+  it('folds a sibling still in intake from the stored webhook, without the hold ceiling', async () => {
+    vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
+    try {
+      const fam = await seedFamily(db.database, 'Linq Webhook Body');
+      const hash = `hash-${randomUUID()}`;
+      const anchorProvider = `prov-anchor-${randomUUID()}`;
+      const urlProvider = `prov-url-${randomUUID()}`;
+      const ask = '能帮leo报名这个吗';
+      const url = 'https://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/207168';
+      const m1 = await text(fam, ask, T0, { providerMessageId: anchorProvider });
+      await linqEvent({ providerMessageId: anchorProvider, senderPhoneHash: hash, atMs: T0 });
+      await db.database.insert(schema.linqInboundEvents).values({
+        eventId: randomUUID(),
+        providerMessageId: urlProvider,
+        senderPhoneHash: hash,
+        createdAt: new Date(T0 + 166),
+        bodyEncrypted: encryptString(
+          JSON.stringify({
+            event_type: 'message.received',
+            data: {
+              chat: { id: CHAT, is_group: false },
+              parts: [{ type: 'text', value: url }],
+            },
+          }),
+        ),
+      });
+      clock = T0 + 5_000;
+      const reader = scriptedReader(foldAll);
+      const p = ports(reader);
+
+      const plan = anchorOf(await planBurst(db.database, p, jobFor(fam, m1), 'fresh'));
+
+      expect(plan.waitedMs).toBeLessThan(BURST_QUIET_MS);
+      expect(p.sleeps).toEqual([]);
+      expect(plan.members.map((member) => member.body)).toEqual([ask, url]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('puts a sibling it kept apart back, while that sibling’s intake can still queue it', async () => {
+    vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
+    try {
+      const fam = await seedFamily(db.database, 'Linq Kept Apart');
+      const hash = `hash-${randomUUID()}`;
+      const anchorProvider = `prov-anchor-${randomUUID()}`;
+      const urlProvider = `prov-url-${randomUUID()}`;
+      const url = 'https://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/207168';
+      const m1 = await text(fam, 'Can you sign Leo up for this?', T0, {
+        providerMessageId: anchorProvider,
+      });
+      await linqEvent({ providerMessageId: anchorProvider, senderPhoneHash: hash, atMs: T0 });
+      await db.database.insert(schema.linqInboundEvents).values({
+        eventId: randomUUID(),
+        providerMessageId: urlProvider,
+        senderPhoneHash: hash,
+        createdAt: new Date(T0 + 166),
+        bodyEncrypted: encryptString(
+          JSON.stringify({
+            event_type: 'message.received',
+            data: {
+              chat: { id: CHAT, is_group: false },
+              parts: [{ type: 'text', value: url }],
+            },
+          }),
+        ),
+      });
+      clock = T0 + 5_000;
+      const reader = scriptedReader(keepApart);
+      const p = ports(reader);
+
+      const plan = await planBurst(db.database, p, jobFor(fam, m1), 'fresh');
+
+      expect(plan).toMatchObject({ kind: 'lone', why: 'kept_apart' });
+      const left = await db.database
+        .select({ id: schema.channelMessages.id })
+        .from(schema.channelMessages)
+        .where(eq(schema.channelMessages.providerMessageId, urlProvider));
+      expect(left).toEqual([]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });
 
 describe('reading and folding', () => {

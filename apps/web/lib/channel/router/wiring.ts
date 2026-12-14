@@ -73,6 +73,7 @@ import {
   PHOTO_DATE_INTEGRATION_ID,
   emailAlertOfferSubject,
   emailAlertOfferSummary,
+  emailAlertOffersStillAsked,
   loadOpenEmailAlertOffers,
 } from '~/lib/integrations/email-alert-offer';
 import { createOfferReceiptWriter } from '~/lib/integrations/offer-receipt';
@@ -1143,7 +1144,11 @@ export function defaultOpenQuestionReader(options?: OpenQuestionReaderOptions): 
       // the same discipline the three offers above keep, and each is dated by the alert
       // that carried it.
       emailAlertOffers: async (database, input) => {
-        const offers = await loadOpenEmailAlertOffers(database, input);
+        const offers = await emailAlertOffersStillAsked(
+          database,
+          input,
+          await loadOpenEmailAlertOffers(database, input),
+        );
         return Promise.all(
           offers.map(async (offer) => ({
             id: offer.id,

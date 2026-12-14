@@ -6193,6 +6193,114 @@ describe('the weekday-care answer', () => {
     expect(h.transport.sent).toEqual([]);
   });
 
+  it('does not take a new request or a link as yes, even when the calendar reader would', async () => {
+    const bodies = [
+      '能帮leo报名这个吗',
+      '能帮leo报名这个吗\nhttps://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/207168',
+    ];
+    for (const body of bodies) {
+      const approved: string[] = [];
+      const spine = {
+        listPending: async () => [
+          { actionId: 'a-1', actionType: 'calendar_add', reviewerApproved: true },
+        ],
+        latestUndoable: async () => null,
+        approve: async (_db: unknown, args: { actionId: string }) => {
+          approved.push(args.actionId);
+          return { ok: true as const };
+        },
+        decline: async () => ({ ok: true as const }),
+        undo: async () => ({ ok: true as const }),
+      };
+      const coach = fakeCoach();
+      let calendarReads = 0;
+      const offer: OpenQuestion = {
+        id: 'offer-1',
+        kind: 'email_alert_add',
+        description:
+          'An offer to put Dolphin Aloha on your week, starting 2026-12-17T15:30:00.000Z',
+        subject: 'putting Dolphin Aloha on your week',
+        answerable: { yes: true, no: true },
+        askedAt: NOW,
+        solicited: true,
+        approvesActionId: 'a-1',
+      };
+      const h = harness({
+        context: { body },
+        coach,
+        handlers: [approvalHandler(spine as never)],
+        questions: fakeQuestions([offer]),
+        calendarOffers: {
+          readParent: async () => {
+            calendarReads += 1;
+            return {
+              status: 'resolved' as const,
+              questionId: 'offer-1',
+              kind: 'email_alert_add' as const,
+              polarity: 'yes' as const,
+              confidence: 'high' as const,
+            };
+          },
+          readCoach: async () => ({ status: 'none' as const, reason: 'no_offer' as const }),
+        },
+      });
+
+      const result = await routeChannelMessage(h.deps, job());
+
+      expect(calendarReads, body).toBe(0);
+      expect(approved, body).toEqual([]);
+      expect(coach.calls, body).toBe(1);
+      expect(result, body).not.toMatchObject({ handler: 'approval' });
+    }
+  });
+
+  it('still approves when 好的 answers the calendar offer', async () => {
+    const approved: string[] = [];
+    const spine = {
+      listPending: async () => [
+        { actionId: 'a-1', actionType: 'calendar_add', reviewerApproved: true },
+      ],
+      latestUndoable: async () => null,
+      approve: async (_db: unknown, args: { actionId: string }) => {
+        approved.push(args.actionId);
+        return { ok: true as const };
+      },
+      decline: async () => ({ ok: true as const }),
+      undo: async () => ({ ok: true as const }),
+    };
+    const h = harness({
+      context: { body: '好的' },
+      handlers: [approvalHandler(spine as never)],
+      questions: fakeQuestions([
+        {
+          id: 'offer-1',
+          kind: 'email_alert_add',
+          description: 'An offer to put Dolphin Aloha on your week',
+          subject: 'putting Dolphin Aloha on your week',
+          answerable: { yes: true, no: true },
+          askedAt: NOW,
+          solicited: true,
+          approvesActionId: 'a-1',
+        },
+      ]),
+      calendarOffers: {
+        readParent: async () => ({
+          status: 'resolved' as const,
+          questionId: 'offer-1',
+          kind: 'email_alert_add' as const,
+          polarity: 'yes' as const,
+          confidence: 'high' as const,
+        }),
+        readCoach: async () => ({ status: 'none' as const, reason: 'no_offer' as const }),
+      },
+    });
+
+    const result = await routeChannelMessage(h.deps, job());
+
+    expect(approved).toEqual(['a-1']);
+    expect(result).toMatchObject({ status: 'resolved', handler: 'approval' });
+  });
+
   it('declines the paired calendar draft when NO answers the coach offer', async () => {
     const declined: string[] = [];
     const spine = {

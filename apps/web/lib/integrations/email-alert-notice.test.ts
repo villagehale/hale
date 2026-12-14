@@ -226,6 +226,24 @@ describe('emailAlertNoticeFacts', () => {
     ).toBe(null);
   });
 
+  it('says 10:30 HST when the email named Hawaii and the model wrote 10:30 Toronto', () => {
+    const told = facts({
+      timeZone: 'America/Toronto',
+      eventTimeZone: 'Pacific/Honolulu',
+      extraction: extraction({
+        event: {
+          title: 'Dolphin Aloha',
+          newTime: '2026-12-17T10:30:00-05:00',
+          location: 'Sea Life Park',
+        },
+      }),
+    });
+    expect(told.email.when).toEqual({
+      date: 'Thursday, December 17, 2026',
+      time: '10:30 AM HST',
+    });
+  });
+
   it('carries matched-ness so a cancellation of a held event is said as one', () => {
     const held = facts({
       kind: 'cancellation',

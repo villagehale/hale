@@ -67,6 +67,12 @@ export const emailAlertOffers = pgTable(
     /** The occasion's start INSTANT, exactly as it will be written to family_events. */
     startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
     location: text('location'),
+    /**
+     * IANA zone the occasion was read in, when the email named one. Null means the
+     * instant was read in the family's zone: every row from before this column, and
+     * every email that named no zone.
+     */
+    eventTimeZone: text('event_time_zone'),
     /** The outbound row that carried the CTA. An offer nobody was told about is not an
      * offer (the MEM-10 send-time discipline), so this is NOT NULL and the row is written
      * after the transport has accepted the text. */
