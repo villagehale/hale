@@ -137,6 +137,21 @@ describe('task routes default to Gemini', () => {
     }
   });
 
+  it('rejects a retired Gemini id on every class default and fallback', () => {
+    const retired = /gemini-[0-3]\b|gemini-[0-3]\.|flash-lite|-latest/;
+    for (const taskClass of TASK_CLASSES) {
+      for (const scope of ['runtime', 'eval'] as const) {
+        const route = resolveTaskRoute(taskClass, {}, scope);
+        expect(route.model ?? '').not.toMatch(retired);
+        const peer = crossProviderPeer(route, null, taskClass, {});
+        expect(peer?.model ?? '').not.toMatch(retired);
+      }
+      expect(resolveTaskFallback(taskClass, {})?.model ?? '').not.toMatch(retired);
+      expect(triageEscalation(0, {}).route?.model ?? '').not.toMatch(retired);
+    }
+    expect(BEDROCK_FAILOVER_MODEL).not.toMatch(retired);
+  });
+
   it('lets a per-class env beat the JSON table, and keeps the model id case', () => {
     const env = {
       MODEL_ROUTES: JSON.stringify({
