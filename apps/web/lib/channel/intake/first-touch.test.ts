@@ -2305,7 +2305,11 @@ describe('friend voice onboarding', () => {
       province: 'Ontario',
     });
 
-    const { fake: austinDb, transport: austinTransport, deps: austinDeps } = harness({
+    const {
+      fake: austinDb,
+      transport: austinTransport,
+      deps: austinDeps,
+    } = harness({
       voice: true,
       weekFinder: {
         async find() {
@@ -2326,6 +2330,55 @@ describe('friend voice onboarding', () => {
       countryCode: 'CA',
       province: 'Ontario',
     });
+  });
+
+  it('asks where they are and does not invent a city or search one', async () => {
+    vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
+    const seen: { town?: string }[] = [];
+    const { fake, transport, deps } = harness({
+      voice: true,
+      weekFinder: {
+        async find(query) {
+          seen.push(query);
+          return { found: false, reason: 'no_picks' };
+        },
+      },
+    });
+    deps.radar = {
+      async compose() {
+        throw new Error('radar catalog');
+      },
+    };
+    let calls = 0;
+    deps.friendVoice = {
+      async compose(input) {
+        calls += 1;
+        const scripted = await scriptedTurn(input);
+        if (calls === 1) {
+          scripted.reply = 'Virginia Beach is great! How old are the kids?';
+          scripted.capture.city = 'Virginia Beach';
+        }
+        const { capture, ...rest } = scripted;
+        const { parentRole, ...fields } = capture;
+        return {
+          ...rest,
+          capture: {
+            ...fields,
+            parentRole: parentRole?.role ?? null,
+            parentRoleBasis: parentRole?.basis ?? null,
+          },
+        };
+      },
+    };
+    const parent = 'Hey, two kids ages 4 and 7';
+    const done = await handleInboundSms(fake.db, inbound(transport, parent), deps);
+    expect(done.status).not.toBe('provisioned');
+    const bodies = transport.bodies().join('\n');
+    expect(bodies).not.toMatch(/Virginia Beach/);
+    expect(bodies).toMatch(/\?/);
+    expect(seen).toEqual([]);
+    expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place ?? null).toBeNull();
+    expect(calls).toBeGreaterThan(1);
   });
 });
 

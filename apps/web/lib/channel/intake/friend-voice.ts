@@ -35,6 +35,7 @@ import { StructuredOutputError, forceToolJson, llmTransport } from '~/lib/pipeli
 import { addDaysToKey, dayKeyIn } from '~/lib/plan/spine';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
 import { ageFitCorrectionEnabled } from './age-fit-correction';
+import { cityTheReplyInvented } from './cold-start/city';
 import { coparentStepOffersLink } from './coparent-step-flag';
 import { coparentJoinFact } from './coparent-ways';
 import {
@@ -3099,6 +3100,15 @@ export function judgeFriendReply(
     (intakeKatWalkEnabled() || threadOnboardingV2Enabled()) && options.parentAsked === true;
   const closedThis = intakeKatWalkEnabled() && options.closedThis === true;
   const lastDitch = intakeKatWalkEnabled() && options.lastDitch === true;
+  // The opening asks the city and the ages in one question. The model counts
+  // two facts and sets asksCount to 2, and the reply was refused. One or two
+  // is that question. Three is a second question.
+  const openingPlace =
+    firstTextCityAgesForInbound() &&
+    input.introduce === true &&
+    !input.placeLabel &&
+    replyAsksCityAndAges(trimmed);
+  const openingCountOk = openingPlace && (asked ?? 0) >= 1 && (asked ?? 0) <= 2;
   const flex =
     FLEX_QUESTION_STEPS.has(input.step) || receipt || answerFirst || input.findPending === true;
   // Lit, a receipt asks nothing. Code no longer deletes the question, so a
@@ -3114,8 +3124,8 @@ export function judgeFriendReply(
     if (threadOnboardingV2Enabled() && options.yesToLink === true && (asked ?? 0) !== 0) {
       return { ok: false, reason: 'question', detail: 'asks_nothing' };
     }
-    if ((asked ?? 0) > 1) return { ok: false, reason: 'question' };
-  } else if (asked !== needed) {
+    if (!openingCountOk && (asked ?? 0) > 1) return { ok: false, reason: 'question' };
+  } else if (!openingCountOk && asked !== needed) {
     return { ok: false, reason: 'question' };
   }
   if (
@@ -3649,7 +3659,16 @@ export async function speakFriend(
       : null;
   const base = pre?.input ?? given;
   const lookedUp = base.zipTown ? null : await zipTownFor(base.parentWords);
-  const input = lookedUp ? { ...base, zipTown: lookedUp } : base;
+  // placeLabel is the only place the base prompt lets the model name. The
+  // town has to be that label, or the first draft says "near you" and the
+  // ZIP check refuses it.
+  const input = lookedUp
+    ? {
+        ...base,
+        zipTown: lookedUp,
+        placeLabel: base.placeLabel?.trim() ? base.placeLabel : lookedUp.city,
+      }
+    : base;
   const withPre = (capture: OnboardingCapture): OnboardingCapture => {
     if (!pre) return capture;
     const merged = mergeCaptures(pre.settled, capture);
@@ -3865,6 +3884,28 @@ export async function speakFriend(
           },
         };
       }
+      if (
+        firstTextCityAgesForInbound() &&
+        (input.introduce === true || input.step === 'place') &&
+        !input.placeLabel &&
+        !input.zipTown?.city
+      ) {
+        const invented = await cityTheReplyInvented(composed.reply, input.parentWords);
+        if (invented) {
+          noteRefusal(
+            { reason: 'invented_city', city: invented, step: input.step, prompt },
+            'unusable',
+          );
+          return {
+            fail: 'unusable',
+            capture: { ...capture, city: null, postalCode: null },
+            retry: {
+              draft: composed.reply.trim(),
+              problem: retryProblem('invented_city', invented, input),
+            },
+          };
+        }
+      }
       let lastDitch = false;
       // A flag on the draft says the name was refused, the question was asked again,
       // or an expecting parent was asked for an age. An earlier draft goes back.
@@ -3977,7 +4018,7 @@ export async function speakFriend(
       // Lit, a bubble past about one phone line is repacked from the model's own
       // sentences. A sentence past that line breaks at a pause, then a word,
       // never inside a name, a URL, or a number. Nothing is added or dropped.
-      if (intakeKatWalkEnabled()) composed = splitLongBubbles(composed, KAT_BUBBLE_SOFT);
+      if (intakeKatWalkEnabled()) composed = splitLongBubbles(composed);
       // A health activity stays with the parent who said it. The reply does not repeat it.
       if (threadOnboardingV2Enabled()) {
         const phrases = healthPhrases(capture.activities ?? []);
@@ -4541,7 +4582,7 @@ export async function speakFriend(
   };
 
   const firstPrompt = options.prompt === 'short' ? 'short' : 'full';
-  const first = await attempt(firstPrompt);
+  const first = await attempt(firstPrompt, input);
   if ('prose' in first) {
     return finish(
       first.prose,
@@ -4578,17 +4619,21 @@ export async function speakFriend(
     first.fail === 'unusable' && !holdAsk ? advancedInput(input, first.capture) : null;
   const retryBase = advanced?.input ?? input;
   const nextStep = judgeInputFor(retryBase, first.capture).step;
-  const askNote = holdAsk
-    ? ''
-    : declinedName
-      ? ` Then ask the next thing the way a friend would, in one short line. If that is email, ask about school and camp email, not a setup step. ${intakeKatWalkEnabled() ? 'Write it plainly, in your own words.' : 'Do not say next, next up, or to start.'} Do not describe what you see, read, or keep.`
-      : heldName
+  const problemText = first.retry?.problem ?? '';
+  const askNote =
+    problemText.includes('Name no city') || problemText.includes('Say that town')
+      ? ''
+      : holdAsk
         ? ''
-        : ZERO_QUESTION_STEPS.has(nextStep) ||
-            FLEX_QUESTION_STEPS.has(nextStep) ||
-            yesToLink(retryBase, first.capture)
-          ? ''
-          : ` This message should ${askInWords(nextStep, retryBase)}.`;
+        : declinedName
+          ? ` Then ask the next thing the way a friend would, in one short line. If that is email, ask about school and camp email, not a setup step. ${intakeKatWalkEnabled() ? 'Write it plainly, in your own words.' : 'Do not say next, next up, or to start.'} Do not describe what you see, read, or keep.`
+          : heldName
+            ? ''
+            : ZERO_QUESTION_STEPS.has(nextStep) ||
+                FLEX_QUESTION_STEPS.has(nextStep) ||
+                yesToLink(retryBase, first.capture)
+              ? ''
+              : ` This message should ${askInWords(nextStep, retryBase)}.`;
   const retryInput = {
     ...retryBase,
     retry: first.retry ? { ...first.retry, problem: `${first.retry.problem}${askNote}` } : null,
@@ -4731,11 +4776,15 @@ export function friendReadProblem(
     return 'reasked';
   }
   if (composed.expecting === true && composed.stillAsksAge === true) return 'expecting_age';
+  // The town has to be in the reply. placeReacted false is not a miss once the
+  // town is named: the retry never told the model to flip that flag, so a
+  // correct reply was refused until the turn went silent. No town on file
+  // means the digits were not a place, and there is nothing to name.
   const town = input.zipTown?.city;
   if (
+    town != null &&
     messageHasUsZip(input.parentWords) &&
-    (composed.placeReacted === false ||
-      (town != null && !foldMessage(composed.reply).includes(foldMessage(town))))
+    !foldMessage(composed.reply).includes(foldMessage(town))
   ) {
     return 'zip_unreacted';
   }
@@ -4785,7 +4834,16 @@ export function katWalkProblem(
   if (!intakeKatWalkEnabled()) return null;
   if (composed.droppedAsk === true) return 'dropped_ask';
   if (composed.privacyScript === true) return 'privacy_script';
-  if (composed.closedAgain === true) return 'closed_again';
+  // The flag alone is not a miss. On a first text nothing is closed, and the
+  // model still sets it, which refused a good hello and composed again.
+  // A real re-ask of a closed connector is draftReopensClosed.
+  if (
+    composed.closedAgain === true &&
+    (composed.asks === true || (composed.connectorsOffered?.length ?? 0) > 0) &&
+    closedAccessOf(_input).length > 0
+  ) {
+    return 'closed_again';
+  }
   if (composed.labelsStep === true) return 'labels_step';
   if (composed.tooLong === true) return 'too_long';
   // Their message asked for something, and this reply answers it and also offers to
@@ -4874,21 +4932,31 @@ export function splitAtSentences(text: string, max: number = KAT_BUBBLE_MAX): st
   return splitSentencesToBubbles(text, max);
 }
 
-function splitLongBubbles(composed: FriendComposed, max: number = KAT_BUBBLE_MAX): FriendComposed {
+function splitLongBubbles(composed: FriendComposed): FriendComposed {
   const pack = (text: string) => {
     const lines = text
       .split(/\n+/u)
       .map((line) => line.trim())
       .filter((line) => line.length > 0);
     const pieces = lines.flatMap((line) => {
-      if (line.length <= max) return [line];
-      const packed = bubblesWithin(line, max);
+      // A sentence that fits in two lines stays whole. Splitting it at 80 left
+      // a tail like "finish." Several sentences still break at their ends so a
+      // line of them stays about one line each. Past two lines, the packer
+      // breaks at a word, which is the long-sentence bar.
+      if (line.length <= KAT_BUBBLE_SOFT) return [line];
+      if (line.length <= KAT_BUBBLE_MAX) return sentencePieces(line);
+      const packed = bubblesWithin(line, KAT_BUBBLE_SOFT);
       return packed
         .split(/\n\n/u)
         .map((piece) => piece.trim())
         .filter((piece) => piece.length > 0);
     });
-    return pieces.join('\n\n');
+    const unique: string[] = [];
+    for (const piece of pieces) {
+      if (unique.at(-1) === piece) continue;
+      unique.push(piece);
+    }
+    return unique.join('\n\n');
   };
   return {
     ...composed,
@@ -4918,6 +4986,7 @@ export function retryProblem(
     | 'denies_capability'
     | 'zip_unreacted'
     | 'postal_opener'
+    | 'invented_city'
     | 'activities_again',
   detail?: string,
   input?: FriendVoiceInput,
@@ -4948,6 +5017,8 @@ export function retryProblem(
     }
     case 'postal_opener':
       return 'The first text is two short bubbles: who you are, then which city and how old the kids are. Do not lead with a postal code or a ZIP. Set placeAsk to none. Write the reply again.';
+    case 'invented_city':
+      return 'They did not name a place. Ask where they are, in your own words, and how old the kids are if you do not know yet. Name no city and no town. Leave city empty. One question, one question mark. Write the reply again.';
     case 'activities_again':
       return 'You already asked what activities, lessons, or sports they do. Do not ask that again. When facts.findLines has lines, name up to two of them, then exactly one question. Do not say nothing unless facts.search ran and facts.search.empty is true. When it is empty, name the nearest alternative in the lines, or ask whether a nearby age, another part of the city, or another session would do. The reply ends with one question. Write the reply again.';
     case 'place_closed':
@@ -5130,6 +5201,9 @@ export function askInWords(
     case 'ages':
       return 'ask how old each kid is';
     case 'place':
+      if (firstTextCityAgesForInbound() && input?.coarseCodeAsked !== true) {
+        return 'ask which city they are in and how old the kids are, as one question with one question mark. Do not ask for a postal code or a ZIP. Name no city.';
+      }
       return input?.coarseCodeAsked === true
         ? 'ask the coarse code, or, when they declined it again, ask `next` instead'
         : 'ask their postal code or ZIP, or, when they just declined it, the coarse code instead, with `placeDeclined` false';

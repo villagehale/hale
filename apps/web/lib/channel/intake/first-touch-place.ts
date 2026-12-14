@@ -82,7 +82,8 @@ export interface FirstTouchPlace {
 
 const POSTAL_IN_TEXT =
   /(?:^|[^A-Za-z0-9])([ABCEGHJKLMNPRSTVXY]\d[A-Za-z])(?:[ -]?(\d[A-Za-z]\d))?(?![A-Za-z0-9])/i;
-const ZIP_IN_TEXT = /(?:^|[^\d])(\d{5})(?:-(\d{4}))?(?!\d)/;
+const ZIP_ONLY = /^(\d{5})(?:-(\d{4}))?[.!?]*$/;
+const PLACE_CUE = /\b(?:zip|zips|postal|postcode|live|lives|living|located|in|from|near|around)\b/i;
 
 /**
  * A postal code or a city the model already pulled out as its own field.
@@ -137,11 +138,29 @@ function fromPostal(postal: PostalContext): FirstTouchPlace {
   };
 }
 
+/**
+ * A US ZIP the parent gave as a place. The whole message, or a ZIP after a
+ * place word ("in", "zip", "near"). A 5-digit run inside a token, a price, or
+ * an order number is not one: treating it as a ZIP names a town they never gave.
+ */
+function offeredUsZip(body: string): string | null {
+  const only = ZIP_ONLY.exec(body.trim());
+  if (only?.[1]) return only[2] ? `${only[1]}-${only[2]}` : only[1];
+  const tokens = /(?:^|[^A-Za-z0-9])(\d{5})(?:-(\d{4}))?(?![A-Za-z0-9])/g;
+  for (const match of body.matchAll(tokens)) {
+    const zip = match[1];
+    if (!zip || match.index === undefined) continue;
+    const before = body.slice(Math.max(0, match.index - 40), match.index);
+    if (!PLACE_CUE.test(before)) continue;
+    return match[2] ? `${zip}-${match[2]}` : zip;
+  }
+  return null;
+}
+
 function postalIn(body: string): PostalContext | null {
-  const zip = ZIP_IN_TEXT.exec(body);
-  if (zip?.[1]) {
-    const token = zip[2] ? `${zip[1]}-${zip[2]}` : zip[1];
-    const parsed = parseIntakePostal(token);
+  const zip = offeredUsZip(body);
+  if (zip) {
+    const parsed = parseIntakePostal(zip);
     if (parsed) return parsed;
   }
   const match = POSTAL_IN_TEXT.exec(body);

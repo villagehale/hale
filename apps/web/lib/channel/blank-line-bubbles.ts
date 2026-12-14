@@ -55,7 +55,8 @@ export function fitSentencesToBubbles(text: string, max: number, cap: number): s
 
 /**
  * A sentence past `max`, broken at a pause the model already wrote (a comma, a
- * semicolon, a colon) so every piece stays at most `max`. "so" and "and" stay
+ * semicolon) so every piece stays at most `max`. A colon is not a pause: the
+ * left piece would end on ":". "so" and "and" stay
  * inside the sentence: splitting there puts the second half of one clause in
  * the next bubble. The sentence itself when no such split exists: the caller
  * then breaks at spaces and keeps every word. A pause split that cannot land
@@ -65,7 +66,7 @@ export function fitSentencesToBubbles(text: string, max: number, cap: number): s
 function clausesUnder(sentence: string, max: number, depth = 0): string[] {
   if (sentence.length <= max) return [sentence];
   if (depth > 8) return [sentence];
-  const marks = [', ', '; ', ': '];
+  const marks = [', ', '; '];
   let best: { left: string; right: string; gap: number } | null = null;
   for (const mark of marks) {
     const word = mark.startsWith(' ');
@@ -120,6 +121,9 @@ function piecesUnder(
   let over = false;
   while (rest.length > width) {
     let cut = rest.lastIndexOf(' ', width);
+    while (cut > 0 && rest.slice(0, cut).trimEnd().endsWith(':')) {
+      cut = rest.lastIndexOf(' ', cut - 1);
+    }
     if (cut > 0) {
       const next = rest.slice(cut + 1);
       const gap = next.indexOf(' ');

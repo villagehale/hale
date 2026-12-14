@@ -144,7 +144,11 @@ import {
   recordStopAgain,
   reenrolOnStart,
 } from './channel-state';
-import { readColdStartMessage, resolveColdStartPlace } from './cold-start/city';
+import {
+  parentTextCanNameAPlace,
+  readColdStartMessage,
+  resolveColdStartPlace,
+} from './cold-start/city';
 import { coldStartLadderEnabled } from './cold-start/flags';
 import { ageCorrectionFact, kidFirstName } from './cold-start/ladder';
 import { declineOptionalAsk, gateOptionalAsk, recordOptionalAsk } from './cold-start/ledger';
@@ -3542,8 +3546,9 @@ async function friendOnboardingTurn(
       // Place and an age provision this turn: the map and the name ask are the
       // reply, written next. This draft is read for its facts only.
       replyDiscardedWhen: async (capture) => {
-        const next = storedFromCapture(prior, capture);
-        next.place = await withStatedPlace(capture, next.place, next.collectedChildren);
+        const stated = withoutInventedPlace(capture, inbound.body, cold);
+        const next = storedFromCapture(prior, stated);
+        next.place = await withStatedPlace(stated, next.place, next.collectedChildren);
         next.collectedChildren = fillAgesFromDates(next.collectedChildren, now);
         const kids = withKnownAges(next.collectedChildren, now);
         const settled = settledLocation(next.place ? persistPlace(next.place) : null, {
@@ -3565,8 +3570,9 @@ async function friendOnboardingTurn(
     childName: drafted.capture.children.find((child) => child.name)?.name ?? null,
   });
   language = spoken.capture.language ?? language;
-  const stored = storedFromCapture(prior, spoken.capture);
-  stored.place = await withStatedPlace(spoken.capture, stored.place, stored.collectedChildren);
+  const statedCapture = withoutInventedPlace(spoken.capture, inbound.body, cold);
+  const stored = storedFromCapture(prior, statedCapture);
+  stored.place = await withStatedPlace(statedCapture, stored.place, stored.collectedChildren);
   stored.collectedChildren = fillAgesFromDates(stored.collectedChildren, now);
   const nextPlace = stored.place ? persistPlace(stored.place) : null;
   const collected: IntakeCollected = {
@@ -4920,6 +4926,21 @@ async function keepLargePlace(
     if (prior && prior.country === place.countryCode && !next) return place;
   }
   return incoming;
+}
+
+/**
+ * A city or postal the model filled in when the parent named no place is not
+ * where they live. A name in another script may be the English table name.
+ */
+function withoutInventedPlace(
+  capture: OnboardingCapture,
+  body: string,
+  cold: Awaited<ReturnType<typeof readColdStartMessage>> | null,
+): OnboardingCapture {
+  if (!firstTextCityAgesForInbound()) return capture;
+  if (parentTextCanNameAPlace(body, cold)) return capture;
+  if (capture.city == null && capture.postalCode == null) return capture;
+  return { ...capture, city: null, postalCode: null };
 }
 
 async function withStatedPlace(

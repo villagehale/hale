@@ -1,5 +1,5 @@
 import { namesSource } from '@hale/types';
-import { prefixSentencesToBubbles } from '~/lib/channel/blank-line-bubbles';
+import { prefixSentencesToBubbles, sentencePieces } from '~/lib/channel/blank-line-bubbles';
 import { distinctiveWords, mentionsActivity } from '~/lib/channel/followup/screen';
 import { reachesForTheHealthLine } from '~/lib/channel/off-domain/copy';
 import { hasLinkShape, withoutLinks } from '~/lib/format/link-shape';
@@ -255,14 +255,40 @@ export function toSmsBubbles(raw: string, args: SmsReplyArgs & { bubbles: boolea
   if (tail === '') return pieces;
   // Nothing but the tail left: the model answered with it and nothing else, so it IS
   // the reply. Joining an empty answer to it would send a leading space.
-  if (pieces.length === 0) return [tail];
+  if (pieces.length === 0) return offerBubbles(tail);
   const tailAt = pieces.length - 1;
   if (isPageBubble(pieces[tailAt] as string, urls)) {
-    pieces.push(tail);
+    pieces.push(...offerBubbles(tail));
     return pieces;
   }
-  pieces[tailAt] = `${pieces[tailAt]} ${tail}`;
+  const host = pieces[tailAt] as string;
+  const combined = `${host} ${tail}`.trim();
+  // One text carries the offer on that same message. Bubbles split a long
+  // offer so it is not four lines on the last bubble.
+  if (!args.bubbles) {
+    pieces[tailAt] = combined;
+    return pieces;
+  }
+  const combinedSentences = sentencePieces(combined);
+  // A short offer stays on the last bubble. More than two sentences, or a
+  // bubble past two lines, is its own bubbles of at most two sentences.
+  if (combinedSentences.length > 2 || combined.length > 160) {
+    pieces.push(...offerBubbles(tail));
+    return pieces;
+  }
+  pieces[tailAt] = combined;
   return pieces;
+}
+
+/** An offer of several sentences, at most two per bubble. */
+function offerBubbles(tail: string): string[] {
+  const sentences = sentencePieces(tail);
+  if (sentences.length <= 2) return [tail];
+  const bubbles: string[] = [];
+  for (let index = 0; index < sentences.length; index += 2) {
+    bubbles.push(sentences.slice(index, index + 2).join(' '));
+  }
+  return bubbles;
 }
 
 /**
@@ -466,5 +492,10 @@ export function settleKatReplyBubbles(bubbles: readonly string[]): string[] {
       out.push(...bubblesOf(tighter));
     }
   }
-  return out;
+  const unique: string[] = [];
+  for (const bubble of out) {
+    if (unique.at(-1) === bubble) continue;
+    unique.push(bubble);
+  }
+  return unique;
 }

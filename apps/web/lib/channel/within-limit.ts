@@ -3,12 +3,13 @@ import { hasLinkShape } from '~/lib/format/link-shape';
 
 /**
  * Sentences first. A sentence past `max` breaks at a pause the model wrote
- * (a comma, a semicolon, a colon, a dash), then at a word. A break never lands
- * inside a name, a URL, or a number. A token with no safe break stays whole.
- * Nothing is added or dropped.
+ * (a comma, a semicolon, a dash), then at a word. A colon stays with the words
+ * after it: a bubble that ends on ":" is a sentence cut in half. A break never
+ * lands inside a name, a URL, or a number. A token with no safe break stays
+ * whole. Nothing is added or dropped.
  */
 
-const CLAUSE_MARKS = [', ', '; ', ': ', ' — ', ' – ', ' - '] as const;
+const CLAUSE_MARKS = [', ', '; ', ' — ', ' – ', ' - '] as const;
 
 function clausesWithin(sentence: string, max: number, depth = 0): string[] {
   if (sentence.length <= max) return [sentence];
@@ -120,10 +121,10 @@ export function wordsWithin(sentence: string, max: number): string[] {
   let cut = -1;
   const limit = Math.min(max, text.length - 1);
   for (let index = limit; index > 0; index -= 1) {
-    if (text[index] === ' ' && !spaceInsideSpan(spans, index)) {
-      cut = index;
-      break;
-    }
+    if (text[index] !== ' ' || spaceInsideSpan(spans, index)) continue;
+    if (text.slice(0, index).trimEnd().endsWith(':')) continue;
+    cut = index;
+    break;
   }
   if (cut <= 0) {
     const lead = spans.find((span) => span.start === 0);
@@ -139,10 +140,7 @@ export function wordsWithin(sentence: string, max: number): string[] {
   const left = text.slice(0, cut).trim();
   const right = text.slice(cut).trim();
   if (!left || !right || left === text) return [text];
-  return [
-    ...(left.length <= max ? [left] : wordsWithin(left, max)),
-    ...wordsWithin(right, max),
-  ];
+  return [...(left.length <= max ? [left] : wordsWithin(left, max)), ...wordsWithin(right, max)];
 }
 
 function piecesOf(sentence: string, max: number): string[] {

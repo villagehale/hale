@@ -700,6 +700,24 @@ describe('toSmsBubbles', () => {
     ).toEqual(['Lights and a market.', PAGE.url]);
   });
 
+  it('does not leave a four-sentence offer as one bubble', () => {
+    const offer =
+      'Want the full plan? I can send the week. It has the times. Reply if you want it.';
+    const bubbles = toSmsBubbles('Swim is Saturday.', {
+      children: [],
+      now: NOW,
+      planOffer: offer,
+      bubbles: true,
+    });
+    expect(bubbles[0]).toBe('Swim is Saturday.');
+    expect(bubbles.slice(1).join(' ')).toBe(offer);
+    for (const bubble of bubbles.slice(1)) {
+      const sentences = bubble.split(/(?<=[.!?])\s+/u).filter((part) => part.length > 0);
+      expect(sentences.length).toBeLessThanOrEqual(2);
+      expect(bubble.length).toBeLessThanOrEqual(160);
+    }
+  });
+
   it('appends the plan offer to the last bubble', () => {
     const raw = 'Try a gradual fade.\n\nStart at bedtime.';
 
@@ -902,6 +920,15 @@ describe('settleKatReplyBubbles', () => {
     expect(settleKatReplyBubbles(['Swim is Saturday at ten.'])).toEqual([
       'Swim is Saturday at ten.',
     ]);
+  });
+
+  it('keeps a colon inside the sentence and drops a repeated bubble', () => {
+    const sentence =
+      'Here is the plan: swim on Friday morning at the pool near you and bring a towel please.';
+    expect(sentence.length).toBeGreaterThan(80);
+    expect(sentence.length).toBeLessThanOrEqual(120);
+    expect(settleKatReplyBubbles([sentence, sentence])).toEqual([sentence]);
+    expect(sentence.endsWith(':')).toBe(false);
   });
 
   it('breaks a one-find reply at the sentences the model wrote', () => {
