@@ -3975,7 +3975,8 @@ export async function speakFriend(
         };
       }
       // Lit, a bubble past about one phone line is repacked from the model's own
-      // sentences. A sentence past that line stays whole. Nothing is added or dropped.
+      // sentences. A sentence past that line breaks at a pause, then a word,
+      // never inside a name, a URL, or a number. Nothing is added or dropped.
       if (intakeKatWalkEnabled()) composed = splitLongBubbles(composed, KAT_BUBBLE_SOFT);
       // A health activity stays with the parent who said it. The reply does not repeat it.
       if (threadOnboardingV2Enabled()) {
@@ -4325,8 +4326,8 @@ export async function speakFriend(
       }
       if (judged.ok) {
         // Over about 80 characters is one rewrite, with the cap in the feedback.
-        // A rewrite that is still over is split at the model's own pauses, then
-        // A sentence past that line stays whole. Nothing is added or dropped.
+        // A rewrite that is still over breaks at a sentence end, then a pause,
+        // then a word, never inside a name, a URL, or a number. Nothing is added or dropped.
         const overCap =
           threadOnboardingV2Enabled() &&
           input.step !== 'find_show' &&
