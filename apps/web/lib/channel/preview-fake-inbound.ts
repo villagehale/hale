@@ -1,7 +1,11 @@
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { type InboundMediaPart, classifyInboundMedia } from '~/lib/channel/inbound-media';
 import { countedInbound, inboundOutcomeName } from '~/lib/channel/inbound-outcome';
-import { type InboundRouteDeps, routeInboundText } from '~/lib/channel/inbound-route';
+import {
+  type InboundRouteDeps,
+  type InboundRouteOutcome,
+  routeInboundText,
+} from '~/lib/channel/inbound-route';
 import { countUncapturedLedgerRows, readCapturedSends } from '~/lib/channel/preview-capture-store';
 import { previewFakeInboundRefusal } from '~/lib/channel/preview-capture-transport';
 import {
@@ -109,6 +113,34 @@ export function previewRouteGate(req: Request, env: Env): Response | null {
 }
 
 /**
+ * The shared fake-door turn: one fictional sender, the same `routeInboundText` the
+ * Linq door runs. Preview and the production probe both call this. The caller has
+ * already checked the sender and chosen SMS or a captured iMessage chat.
+ */
+export async function deliverFakeInboundTurn(
+  deps: InboundRouteDeps,
+  turn: {
+    from: string;
+    text: string;
+    media: InboundMediaPart[] | null;
+    imessageChatId: string | null;
+    providerId: string;
+  },
+): Promise<{ outcome: InboundRouteOutcome; providerId: string }> {
+  const outcome = await routeInboundText(deps, {
+    from: turn.from,
+    ...(turn.imessageChatId
+      ? { transport: 'imessage' as const, chatId: turn.imessageChatId, isGroup: false }
+      : { transport: 'sms' as const }),
+    body: turn.text,
+    providerId: turn.providerId,
+    receivedAt: deps.now?.() ?? new Date(),
+    ...(turn.media ? { media: turn.media } : {}),
+  });
+  return { outcome, providerId: turn.providerId };
+}
+
+/**
  * POST { from, text, media?: [{ url, mime }] }. `text` may be empty when a photo
  * is attached. Answers with the router's outcome and the provider id it used.
  */
@@ -158,24 +190,21 @@ export async function handlePreviewFakeInbound(
       providerMessageId: null,
     });
   }
-  const outcome = await routeInboundText(deps, {
+  const routed = await deliverFakeInboundTurn(deps, {
     from,
-    ...(imessageChatId
-      ? { transport: 'imessage' as const, chatId: imessageChatId, isGroup: false }
-      : { transport: 'sms' as const }),
-    body: text,
+    text,
+    media,
+    imessageChatId,
     providerId,
-    receivedAt: deps.now?.() ?? new Date(),
-    ...(media ? { media } : {}),
   });
   deps.log.info(
-    { outcome: inboundOutcomeName(outcome), providerId },
+    { outcome: inboundOutcomeName(routed.outcome), providerId: routed.providerId },
     'preview fake inbound: routed',
   );
-  await deps.countOutcome(...countedInbound(outcome));
+  await deps.countOutcome(...countedInbound(routed.outcome));
   return json({
-    outcome: inboundOutcomeName(outcome),
-    providerId,
+    outcome: inboundOutcomeName(routed.outcome),
+    providerId: routed.providerId,
     ...(imessageChatId ? { chatId: imessageChatId } : {}),
   });
 }

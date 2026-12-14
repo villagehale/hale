@@ -12,6 +12,11 @@ import {
 } from '~/lib/channel/preview-linq-capture';
 import { proactiveCadence } from '~/lib/channel/proactive/flag';
 import {
+  ProdProbeCaptureRefused,
+  holdProdProbeLinqCall,
+  prodProbeDoorEnabled,
+} from '~/lib/channel/prod-probe-capture';
+import {
   linqApiKey,
   linqFromE164,
   linqVoiceMemosEnabled,
@@ -315,6 +320,22 @@ async function linqRequest(input: {
   // reply to judge. Answer in Linq's shape and do not fetch. The flag off, and
   // any other chat, fetch as before.
   if (linqRequestTargetsCanaryProbe(input)) return heldCanaryProbeResult();
+  // Production probe. Phone sends are already captured at createOutboundTransport.
+  // Chat-addressed alerts and digests for a probe household are held here, and
+  // only while the door is on. A failed capture throws; it does not fetch.
+  if (prodProbeDoorEnabled()) {
+    try {
+      const held = await holdProdProbeLinqCall(input);
+      if (held) {
+        return { ok: true, code: 'ok', permanent: false, retryAfterMs: null, ...held };
+      }
+    } catch (err) {
+      if (err instanceof ProdProbeCaptureRefused) {
+        throw new LinqSendError(`prod_probe_${err.reason}`, 0, true);
+      }
+      throw err;
+    }
+  }
   const apiKey = linqApiKey();
   if (!apiKey) throw new LinqSendError('not_configured', 0, true);
 

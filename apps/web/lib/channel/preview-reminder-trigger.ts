@@ -1,10 +1,8 @@
-import { type Database, schema } from '@hale/db';
-import { and, eq, inArray } from 'drizzle-orm';
+import type { Database } from '@hale/db';
 import { previewCaptureRequested } from '~/lib/channel/preview-capture-transport';
 import { fakeSender, previewRouteGate } from '~/lib/channel/preview-fake-inbound';
-import { isSyntheticProbeNumber } from '~/lib/channels/phone';
+import { familyIsAllSyntheticProbe } from '~/lib/channel/probe-household';
 import { resolveVerifiedChannelByPhone } from '~/lib/channels/sms-consent-core';
-import { decryptString } from '~/lib/crypto/string-cipher';
 import {
   type ChannelSendJob,
   type ReminderRunDeps,
@@ -12,6 +10,8 @@ import {
   defaultReminderRunDeps,
   runReminderCron,
 } from '~/lib/loop/reminders/run';
+
+export { familyIsAllSyntheticProbe };
 
 /**
  * VIL-466 · Preview-only trigger for the reminder cron, scoped to ONE fake family.
@@ -48,32 +48,6 @@ export interface PreviewReminderTriggerDeps {
 
 function json(body: Record<string, unknown>, status = 200): Response {
   return Response.json(body, { status });
-}
-
-/** Every SMS channel of every member of this family is a fictional probe number. */
-export async function familyIsAllSyntheticProbe(
-  database: Database,
-  familyId: string,
-): Promise<boolean> {
-  const members = await database
-    .select({ userId: schema.familyMembers.userId })
-    .from(schema.familyMembers)
-    .where(eq(schema.familyMembers.familyId, familyId));
-  const userIds = [...new Set(members.map((m) => m.userId))];
-  if (userIds.length === 0) return false;
-  const channels = await database
-    .select({ phoneE164Encrypted: schema.parentChannels.phoneE164Encrypted })
-    .from(schema.parentChannels)
-    .where(
-      and(inArray(schema.parentChannels.userId, userIds), eq(schema.parentChannels.kind, 'sms')),
-    );
-  const sameFamily = await database
-    .select({ phoneE164Encrypted: schema.parentChannels.phoneE164Encrypted })
-    .from(schema.parentChannels)
-    .where(eq(schema.parentChannels.familyId, familyId));
-  const all = [...channels, ...sameFamily];
-  if (all.length === 0) return false;
-  return all.every((c) => isSyntheticProbeNumber(decryptString(c.phoneE164Encrypted)));
 }
 
 /** The cron's audience and due rows, narrowed to one family. Everything else is the cron's. */

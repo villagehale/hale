@@ -1,3 +1,4 @@
+import { canaryProbeHoldsSend } from '~/lib/channel/canary/probe';
 import type { ChannelTransport, OutboundMessage } from '~/lib/channel/intake/transport';
 import { linqApiKey, linqFromE164, linqPhoneOutboundConfigured } from '~/lib/channel/linq/config';
 import * as linq from '~/lib/channel/linq/transport';
@@ -10,7 +11,13 @@ import {
   previewCaptureRequested,
 } from '~/lib/channel/preview-capture-transport';
 import { previewGroupCaptureOpen } from '~/lib/channel/preview-linq-capture';
+import {
+  ProdProbeCaptureRefused,
+  captureProdProbeImage,
+  captureProdProbePhone,
+} from '~/lib/channel/prod-probe-capture';
 import type { MessageTransport } from '~/lib/channel/transport-address';
+import { isSyntheticProbeNumber, normalizePhoneE164 } from '~/lib/channels/phone';
 import { type HeldQuestion, endHeldConsentsAt } from '~/lib/integrations/held-reply';
 import { isPreviewDeploy } from '~/lib/preview/family-scope';
 
@@ -65,11 +72,38 @@ export function createOutboundTransport(deps: { fetch?: typeof fetch } = {}): Ch
   const { sendImage } = phone;
   return {
     ...phone,
-    send: (input) => endingHeldConsents(input, () => phone.send(input)),
+    send: (input) => {
+      const captured = captureInsteadOfLinq(input.to);
+      if (captured) {
+        return endingHeldConsents({ ...input, to: captured }, () =>
+          captureProdProbePhone({ ...input, to: captured }),
+        );
+      }
+      return endingHeldConsents(input, () => phone.send(input));
+    },
     ...(sendImage && {
-      sendImage: (input) => endingHeldConsents(input, () => sendImage(input)),
+      sendImage: (input) => {
+        const captured = captureInsteadOfLinq(input.to);
+        if (captured) {
+          return endingHeldConsents({ ...input, to: captured }, () =>
+            captureProdProbeImage({ ...input, to: captured }),
+          );
+        }
+        return endingHeldConsents(input, () => sendImage(input));
+      },
     }),
   };
+}
+
+/**
+ * A fictional +1 437-555 recipient is captured and never handed to Linq, even
+ * when the probe door is off, so a reply already queued cannot fall through.
+ * The coach-path canary keeps its own hold. Anything else is the phone door.
+ */
+function captureInsteadOfLinq(raw: string): string | null {
+  const to = normalizePhoneE164(raw);
+  if (!to || !isSyntheticProbeNumber(to) || canaryProbeHoldsSend({ to })) return null;
+  return to;
 }
 
 /**
@@ -105,6 +139,10 @@ export function readSendRefusal(err: unknown): { code: string; permanent: boolea
   // A capture run refusing a real recipient is permanent: retrying cannot help.
   if (err instanceof PreviewCaptureRefused) {
     return { code: `preview_${err.reason}`, permanent: true };
+  }
+  // A probe capture that cannot be stored is permanent: a retry must not reach Linq.
+  if (err instanceof ProdProbeCaptureRefused) {
+    return { code: `prod_probe_${err.reason}`, permanent: true };
   }
   return null;
 }
