@@ -13,8 +13,9 @@ import {
 import { proactiveCadence } from '~/lib/channel/proactive/flag';
 import {
   ProdProbeCaptureRefused,
+  ProdProbeLookupFailed,
   holdProdProbeLinqCall,
-  prodProbeDoorEnabled,
+  probeCaptureYieldsToVitest,
 } from '~/lib/channel/prod-probe-capture';
 import {
   linqApiKey,
@@ -320,17 +321,20 @@ async function linqRequest(input: {
   // reply to judge. Answer in Linq's shape and do not fetch. The flag off, and
   // any other chat, fetch as before.
   if (linqRequestTargetsCanaryProbe(input)) return heldCanaryProbeResult();
-  // Production probe, only while the door is on. Phone sends to a fictional
-  // number are captured at createOutboundTransport. Chat-addressed alerts and
-  // digests for a probe household are held here. A failed capture throws; it
-  // does not fetch. The door off, this request fetches as before.
-  if (prodProbeDoorEnabled()) {
+  // A probe household's chat is held whether or not the door is on. A lookup
+  // that fails is retried and is not sent, so a real family's reply is not
+  // dropped and a probe household is not handed to Linq. Vitest, with the door
+  // off, still fetches so existing suites can watch the phone door.
+  if (!probeCaptureYieldsToVitest()) {
     try {
       const held = await holdProdProbeLinqCall(input);
       if (held) {
         return { ok: true, code: 'ok', permanent: false, retryAfterMs: null, ...held };
       }
     } catch (err) {
+      if (err instanceof ProdProbeLookupFailed) {
+        throw new LinqSendError('prod_probe_lookup_failed', 0, false);
+      }
       if (err instanceof ProdProbeCaptureRefused) {
         throw new LinqSendError(`prod_probe_${err.reason}`, 0, true);
       }

@@ -14,3 +14,5 @@ CREATE TABLE IF NOT EXISTS "prod_probe_captured_sends" (
 );
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "prod_probe_captured_sends_to_idx" ON "prod_probe_captured_sends" USING btree ("to_e164","captured_at");
+--> statement-breakpoint
+ALTER TABLE "prod_probe_captured_sends" ENABLE ROW LEVEL SECURITY;

@@ -9,10 +9,12 @@ import { isSyntheticProbeNumber, normalizePhoneE164 } from '~/lib/channels/phone
 /**
  * The production capture store for the fictional +1 437-555 range.
  *
- * While the probe door is on, phone sends to that range and chat-addressed
- * partner calls for a probe household are written here and never handed to
- * Linq. A failed write throws. Nothing is fetched. The door off, this module
- * does not intercept a send.
+ * A phone send to that range, and a chat send for a probe household, are
+ * written here and never handed to Linq, whether or not the probe door is on.
+ * A failed write throws. A chat lookup that fails throws too, so the outbound
+ * queue retries instead of sending. Vitest, with the door off, still reaches
+ * the phone door: `VITEST` is unset in production, so that bypass cannot open
+ * there.
  *
  * Privacy (rule #1): logs carry the fictional number and the provider id, never
  * the body and never the door secret.
@@ -21,6 +23,23 @@ import { isSyntheticProbeNumber, normalizePhoneE164 } from '~/lib/channels/phone
 type Env = Readonly<Record<string, string | undefined>>;
 
 const ADDRESS_KEYS = ['to', 'address', 'phone_number', 'phone', 'handle'] as const;
+
+/** The chat's families could not be read. Retry. Do not send. */
+export class ProdProbeLookupFailed extends Error {
+  constructor() {
+    super('prod_probe_lookup_failed');
+    this.name = 'ProdProbeLookupFailed';
+  }
+}
+
+/**
+ * Vitest suites text this number range through the phone door. Production
+ * leaves `VITEST` unset, and a production `NODE_ENV` is not `test`, so the
+ * bypass stays shut there even if one of those variables is set by mistake.
+ */
+export function probeCaptureYieldsToVitest(env: Env = process.env): boolean {
+  return env.VITEST === 'true' && env.NODE_ENV === 'test' && !prodProbeDoorEnabled(env);
+}
 
 export class ProdProbeCaptureRefused extends Error {
   readonly reason: 'recipient_not_synthetic' | 'persist_failed' | 'mixed_recipients';
@@ -201,8 +220,10 @@ function chatIdOf(path: string): string | null {
   }
 }
 
-function textParts(body: unknown): string[] {
-  const out: string[] = [];
+/** Text bubbles, and a media-only bubble so the matrix can see it. An effect has neither. */
+function messageBodies(body: unknown): string[] {
+  const texts: string[] = [];
+  const media: string[] = [];
   const visit = (value: unknown): void => {
     if (Array.isArray(value)) {
       for (const item of value) visit(item);
@@ -211,13 +232,18 @@ function textParts(body: unknown): string[] {
     if (typeof value !== 'object' || value === null) return;
     const record = value as Record<string, unknown>;
     if (record.type === 'text' && typeof record.value === 'string' && record.value.trim()) {
-      out.push(record.value);
+      texts.push(record.value);
+    }
+    if (record.type === 'media') {
+      media.push(
+        typeof record.url === 'string' && record.url ? `[media] ${record.url}` : '[media]',
+      );
     }
     if (record.message) visit(record.message);
     if (record.parts) visit(record.parts);
   };
   visit(body);
-  return out;
+  return texts.length > 0 ? texts : media;
 }
 
 function heldPayload(messageId: string, chatId: string): { status: number; payload: unknown } {
@@ -235,7 +261,7 @@ function heldPayload(messageId: string, chatId: string): { status: number; paylo
 
 async function captureHold(
   recipients: readonly string[],
-  texts: readonly string[],
+  bodies: readonly string[],
   chatId: string | null,
 ): Promise<{ status: number; payload: unknown }> {
   const id =
@@ -245,15 +271,15 @@ async function captureHold(
       .digest('hex')
       .slice(0, 16)}`;
   let messageId = `prod-probe-capture-${randomUUID()}`;
-  if (texts.length === 0 || recipients.length === 0) {
+  if (bodies.length === 0 || recipients.length === 0) {
     console.info(
-      { door: 'prod_probe', captured: texts.length === 0 ? 'effect' : 'no_recipient' },
+      { door: 'prod_probe', captured: bodies.length === 0 ? 'effect' : 'no_recipient' },
       'outbound: prod probe capture, not sent',
     );
     return heldPayload(messageId, id);
   }
   for (const to of recipients) {
-    for (const body of texts) {
+    for (const body of bodies) {
       const captured = await captureProdProbePhone({ to, body });
       messageId = captured.providerMessageId;
     }
@@ -263,9 +289,9 @@ async function captureHold(
 
 /**
  * A Linq-shaped answer for a probe call, or null when this call is not one.
- * Throws when the call names both a fictional number and a real one, or when
- * a known probe bubble cannot be stored. A chat lookup that fails returns
- * null so a database blip does not stop a real family's send.
+ * Throws when the call names both a fictional number and a real one, when a
+ * known probe bubble cannot be stored, or when the chat's families cannot be
+ * read. A lookup failure is retried. It is not sent.
  */
 export async function holdProdProbeLinqCall(
   input: { method: string; path: string; body?: unknown },
@@ -278,7 +304,7 @@ export async function holdProdProbeLinqCall(
     throw new ProdProbeCaptureRefused('mixed_recipients');
   }
   if (synthetic.length > 0) {
-    return captureHold(synthetic, textParts(input.body), chatIdOf(input.path));
+    return captureHold(synthetic, messageBodies(input.body), chatIdOf(input.path));
   }
   const chatId = chatIdOf(input.path);
   if (!chatId) return null;
@@ -286,12 +312,13 @@ export async function holdProdProbeLinqCall(
   try {
     recipients = await syntheticPhonesForProbeChat(await probeDatabase(), chatId, env);
   } catch (err) {
+    if (err instanceof ProdProbeCaptureRefused || err instanceof ProdProbeLookupFailed) throw err;
     console.error(
       { door: 'prod_probe', err: err instanceof Error ? err.name : 'error' },
-      'prod probe: chat lookup failed; continuing',
+      'prod probe: chat lookup failed; retrying, not sent',
     );
-    return null;
+    throw new ProdProbeLookupFailed();
   }
   if (!recipients) return null;
-  return captureHold(recipients, textParts(input.body), chatId);
+  return captureHold(recipients, messageBodies(input.body), chatId);
 }

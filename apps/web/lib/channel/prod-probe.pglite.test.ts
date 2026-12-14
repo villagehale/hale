@@ -14,7 +14,7 @@ import type { IntakeDeps } from '~/lib/channel/intake/machine';
 import { scriptedFriendVoice } from '~/lib/channel/intake/scripted-friend-voice.fixture';
 import { SCRIPTED_STOP_CONFIRMATION } from '~/lib/channel/intake/scripted-opt-out-reader.fixture';
 import { FakeTransport } from '~/lib/channel/intake/transport';
-import { createLinqChat, sendLinqChatMessage } from '~/lib/channel/linq/transport';
+import { createLinqChat, sendLinqChatMessage, sendLinqParts } from '~/lib/channel/linq/transport';
 import { createOutboundTransport } from '~/lib/channel/outbound-transport';
 import { handleProdProbeCapturedRead, handleProdProbeInbound } from '~/lib/channel/prod-probe';
 import {
@@ -247,17 +247,18 @@ describe('prod probe door', () => {
     expect(fetchSpy).toHaveBeenCalled();
   });
 
-  it('with the door off, a fictional number still uses the phone door', async () => {
+  it('with the door off, a fictional number is captured and not sent', async () => {
     vi.stubEnv('PROD_PROBE_DOOR_ENABLED', '');
-    const fetchSpy = vi.fn(async () =>
-      Response.json({
-        chat: { id: 'chat-fake', message: { id: 'msg-fake' } },
-        message: { id: 'msg-fake' },
-      }),
-    );
-    await createOutboundTransport({ fetch: fetchSpy }).send({ to: FAKE, body: 'hello' });
-    expect(fetchSpy).toHaveBeenCalled();
-    expect(await readProdProbeCaptured(db.database, FAKE)).toEqual([]);
+    vi.stubEnv('VITEST', '');
+    const fetchSpy = vi.fn(async () => Response.json({ message: { id: 'msg-fake' } }));
+    const sent = await createOutboundTransport({ fetch: fetchSpy }).send({
+      to: FAKE,
+      body: 'hello',
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(sent.providerMessageId).toMatch(/^prod-probe-capture-/);
+    const rows = await readProdProbeCaptured(db.database, FAKE);
+    expect(rows.map((row) => row.body)).toContain('hello');
   });
 
   it('captures a full round trip through the normal path, with timings', async () => {
@@ -345,5 +346,146 @@ describe('prod probe door', () => {
     });
     expect(realSent.providerMessageId).toBe('msg-real');
     expect(fetchSpy).toHaveBeenCalled();
+  });
+
+  it('holds a probe chat with the door off', async () => {
+    vi.stubEnv('PROD_PROBE_DOOR_ENABLED', '');
+    vi.stubEnv('VITEST', '');
+    const probe = await seedFamily(db.database, 'Door off');
+    await addPhone(probe.familyId, probe.parentUserId, FAKE);
+    await db.database
+      .update(schema.families)
+      .set({ linqGroupChatId: 'chat-door-off' })
+      .where(eq(schema.families.id, probe.familyId));
+    const fetchSpy = vi.fn(async () => {
+      throw new Error('provider');
+    });
+    const sent = await sendLinqChatMessage({
+      chatId: 'chat-door-off',
+      text: 'still held',
+      fetch: fetchSpy as unknown as typeof fetch,
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(sent.providerMessageId).toMatch(/^prod-probe-capture-/);
+    const rows = await readProdProbeCaptured(db.database, FAKE);
+    expect(rows.map((row) => row.body)).toContain('still held');
+  });
+
+  it('a failed chat lookup is retried and not sent', async () => {
+    vi.stubEnv('PROD_PROBE_DOOR_ENABLED', '');
+    vi.stubEnv('VITEST', '');
+    setProdProbeDatabaseForTests({
+      select() {
+        throw new Error('db down');
+      },
+    } as unknown as typeof db.database);
+    const fetchSpy = vi.fn();
+    await expect(
+      sendLinqChatMessage({
+        chatId: 'chat-unknown',
+        text: 'digest',
+        fetch: fetchSpy as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({
+      name: 'LinqSendError',
+      code: 'prod_probe_lookup_failed',
+      permanent: false,
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('holds a chat seated in linq_group_members', async () => {
+    const probe = await seedFamily(db.database, 'Seated');
+    await addPhone(probe.familyId, probe.parentUserId, FAKE);
+    await db.database.insert(schema.linqGroupMembers).values({
+      familyId: probe.familyId,
+      chatId: 'chat-seated',
+      userId: probe.parentUserId,
+      phoneE164Encrypted: encryptString(FAKE),
+      phoneE164Hash: phoneBlindIndex(FAKE),
+      role: 'parent',
+    });
+    const fetchSpy = vi.fn(async () => {
+      throw new Error('provider');
+    });
+    const sent = await sendLinqChatMessage({
+      chatId: 'chat-seated',
+      text: 'from the seat',
+      fetch: fetchSpy as unknown as typeof fetch,
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(sent.providerMessageId).toMatch(/^prod-probe-capture-/);
+    const rows = await readProdProbeCaptured(db.database, FAKE);
+    expect(rows.map((row) => row.body)).toContain('from the seat');
+  });
+
+  it('holds a chat joined in linq_multi_family_joins', async () => {
+    const probe = await seedFamily(db.database, 'Joined');
+    await addPhone(probe.familyId, probe.parentUserId, FAKE);
+    await db.database.insert(schema.linqMultiFamilyJoins).values({
+      chatId: 'chat-joined',
+      familyId: probe.familyId,
+    });
+    const fetchSpy = vi.fn(async () => {
+      throw new Error('provider');
+    });
+    const sent = await sendLinqChatMessage({
+      chatId: 'chat-joined',
+      text: 'from the join',
+      fetch: fetchSpy as unknown as typeof fetch,
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(sent.providerMessageId).toMatch(/^prod-probe-capture-/);
+    const rows = await readProdProbeCaptured(db.database, FAKE);
+    expect(rows.map((row) => row.body)).toContain('from the join');
+  });
+
+  it('holds a chat named by an inbound channel message', async () => {
+    const probe = await seedFamily(db.database, 'Said');
+    await addPhone(probe.familyId, probe.parentUserId, FAKE);
+    await db.database.insert(schema.channelMessages).values({
+      familyId: probe.familyId,
+      parentUserId: probe.parentUserId,
+      channel: 'imessage',
+      direction: 'in',
+      category: 'reply',
+      status: 'delivered',
+      providerMessageId: 'in-chat-said',
+      providerChatId: 'chat-said',
+      sentAt: NOW,
+    });
+    const fetchSpy = vi.fn(async () => {
+      throw new Error('provider');
+    });
+    const sent = await sendLinqChatMessage({
+      chatId: 'chat-said',
+      text: 'from the inbound',
+      fetch: fetchSpy as unknown as typeof fetch,
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(sent.providerMessageId).toMatch(/^prod-probe-capture-/);
+    const rows = await readProdProbeCaptured(db.database, FAKE);
+    expect(rows.map((row) => row.body)).toContain('from the inbound');
+  });
+
+  it('records a media-only chat send', async () => {
+    const probe = await seedFamily(db.database, 'Photo');
+    await addPhone(probe.familyId, probe.parentUserId, FAKE);
+    await db.database
+      .update(schema.families)
+      .set({ linqGroupChatId: 'chat-photo' })
+      .where(eq(schema.families.id, probe.familyId));
+    const fetchSpy = vi.fn(async () => {
+      throw new Error('provider');
+    });
+    const sent = await sendLinqParts({
+      chatId: 'chat-photo',
+      parts: [{ type: 'media', url: 'https://example.com/photo.jpg' }],
+      fetch: fetchSpy as unknown as typeof fetch,
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(sent.providerMessageId).toMatch(/^prod-probe-capture-/);
+    const rows = await readProdProbeCaptured(db.database, FAKE);
+    expect(rows.map((row) => row.body)).toContain('[media] https://example.com/photo.jpg');
   });
 });

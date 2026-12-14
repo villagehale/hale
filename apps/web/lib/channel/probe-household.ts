@@ -1,5 +1,5 @@
 import { type Database, schema } from '@hale/db';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { isSyntheticProbeNumber } from '~/lib/channels/phone';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { decryptString } from '~/lib/crypto/string-cipher';
@@ -107,34 +107,75 @@ export async function familyIdsForPhone(database: Database, phone: string): Prom
 }
 
 /**
- * Synthetic numbers of the family that owns this Linq chat, or null when the
- * chat is not a probe household. A decrypt failure is null: the caller must
- * not treat an unreadable family as fictional.
+ * Families this Linq chat belongs to. The household group id is one source.
+ * A seat, a shared-group join, or an inbound message in the chat is another.
+ * A seat or join that has ended is not this chat's family. An inbound message
+ * stays: the family texted here.
+ */
+async function familyIdsForLinqChat(database: Database, chatId: string): Promise<string[]> {
+  const owned = await database
+    .select({ id: schema.families.id })
+    .from(schema.families)
+    .where(eq(schema.families.linqGroupChatId, chatId));
+  const seated = await database
+    .select({ familyId: schema.linqGroupMembers.familyId })
+    .from(schema.linqGroupMembers)
+    .where(
+      and(eq(schema.linqGroupMembers.chatId, chatId), isNull(schema.linqGroupMembers.removedAt)),
+    );
+  const joined = await database
+    .select({ familyId: schema.linqMultiFamilyJoins.familyId })
+    .from(schema.linqMultiFamilyJoins)
+    .where(
+      and(
+        eq(schema.linqMultiFamilyJoins.chatId, chatId),
+        isNull(schema.linqMultiFamilyJoins.leftAt),
+      ),
+    );
+  const inbound = await database
+    .select({ familyId: schema.channelMessages.familyId })
+    .from(schema.channelMessages)
+    .where(
+      and(
+        eq(schema.channelMessages.providerChatId, chatId),
+        eq(schema.channelMessages.direction, 'in'),
+      ),
+    );
+  return [
+    ...new Set([
+      ...owned.map((row) => row.id),
+      ...seated.map((row) => row.familyId),
+      ...joined.map((row) => row.familyId),
+      ...inbound.map((row) => row.familyId),
+    ]),
+  ];
+}
+
+/**
+ * Synthetic numbers of every probe household on this Linq chat, or null when
+ * none of the resolved families is one. An empty list is a probe household
+ * with no phone yet: the caller still holds the send. A decrypt failure while
+ * reading a household already decided to be a probe throws, so the send is
+ * retried rather than handed to Linq.
  */
 export async function syntheticPhonesForProbeChat(
   database: Database,
   chatId: string,
   env: Env,
 ): Promise<string[] | null> {
-  const rows = await database
-    .select({ id: schema.families.id })
-    .from(schema.families)
-    .where(eq(schema.families.linqGroupChatId, chatId))
-    .limit(1);
-  const familyId = rows[0]?.id;
-  if (!familyId) return null;
-  if ((await probeHouseholdDecision(database, familyId, env)) !== 'allow') return null;
-  const loaded = await loadProbeCiphertexts(database, familyId);
+  const familyIds = await familyIdsForLinqChat(database, chatId);
+  if (familyIds.length === 0) return null;
   const phones: string[] = [];
-  for (const ciphertext of loaded.ciphertexts) {
-    let phone: string;
-    try {
-      phone = decryptString(ciphertext);
-    } catch {
-      return null;
+  let probe = false;
+  for (const familyId of familyIds) {
+    if ((await probeHouseholdDecision(database, familyId, env)) !== 'allow') continue;
+    probe = true;
+    const loaded = await loadProbeCiphertexts(database, familyId);
+    for (const ciphertext of loaded.ciphertexts) {
+      const phone = decryptString(ciphertext);
+      if (isSyntheticProbeNumber(phone)) phones.push(phone);
     }
-    if (!isSyntheticProbeNumber(phone)) return null;
-    phones.push(phone);
   }
+  if (!probe) return null;
   return [...new Set(phones)];
 }
