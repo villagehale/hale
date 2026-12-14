@@ -1761,7 +1761,7 @@ export function friendVoiceContextFreeRefusal(
 
 /** Asking what to call the parent. Only the name steps may. */
 const NAME_ASK =
-  /what (?:should|can|do|shall) i call you|what['’]?s your name|your name\?|comment (?:je )?(?:dois|peux)[- ]?(?:je )?t['’]appeler|ton (?:pr[ée]nom|nom)\s*\?|怎么称呼|你叫什么/u;
+  /what (?:should|can|do|shall) i call you|what['’]?s your name|your name\?|comment (?:je )?(?:dois|peux)[- ]?(?:je )?t['’]appeler|ton (?:pr[ée]nom|nom)\s*\?|怎么称呼|你叫什么/iu;
 const NAME_STEPS = new Set<FriendStep>(['names', 'name_confirm', 'name_reply', 'find_empty']);
 
 /** Steps that end with no question. find_show shows; the name ask is the next bubble. */

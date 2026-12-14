@@ -411,6 +411,11 @@ describe('lit: the judge on the one-link ask', () => {
       }),
     ).toMatchObject({ ok: false, reason: 'question', detail: 'listing_next' });
     expect(
+      judgeFriendReply('Young Artist is the nearest. 我该怎么称呼你？', asked, {
+        listingNext: true,
+      }),
+    ).toMatchObject({ ok: false, reason: 'question', detail: 'listing_next' });
+    expect(
       judgeFriendReply(
         'Young Artist is the nearest, and no price is posted. Want another day?',
         asked,
