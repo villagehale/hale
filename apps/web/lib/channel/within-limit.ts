@@ -4,7 +4,7 @@ import { hasLinkShape } from '~/lib/format/link-shape';
 /**
  * Sentences first. A sentence past `max` breaks at a pause the model wrote
  * (a comma, a semicolon, a colon, a dash), then at a word. A break never lands
- * inside a name, a URL, or a number. A token with no safe break stays whole.
+ * inside a name, a URL, a number, a clock time, or a time range. A token with no safe break stays whole.
  * Nothing is added or dropped.
  */
 
@@ -79,10 +79,56 @@ function wordAfter(sentence: string, at: number): string {
 /** A hyphen or colon between two capitalized words, or two numbers, is inside the token. */
 function markJoinsToken(sentence: string, at: number, mark: string): boolean {
   if (mark !== ' - ' && mark !== ' – ' && mark !== ' — ' && mark !== ': ') return false;
+  if (
+    (mark === ' - ' || mark === ' – ' || mark === ' — ') &&
+    clockBefore(sentence, at) &&
+    clockAfter(sentence, at + mark.length)
+  ) {
+    return true;
+  }
   const before = wordBefore(sentence, at);
   const after = wordAfter(sentence, at + mark.length);
   if (isNameWord(before) && isNameWord(after)) return true;
+  if (isClockWord(before) && isMeridiem(after)) return true;
   return isNumberWord(before) && isNumberWord(after);
+}
+
+/** AM/PM beside a clock. A marker, not a word list. */
+function isMeridiem(word: string): boolean {
+  const letters = [...word]
+    .filter((ch) => (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z'))
+    .join('')
+    .toLowerCase();
+  return letters === 'am' || letters === 'pm';
+}
+
+function digitsOnly(word: string): string {
+  return [...word].filter((ch) => ch >= '0' && ch <= '9').join('');
+}
+
+function isClockWord(word: string): boolean {
+  if (!isNumberWord(word)) return false;
+  const colon = word.indexOf(':');
+  if (colon >= 0) {
+    const hour = digitsOnly(word.slice(0, colon));
+    const minute = digitsOnly(word.slice(colon + 1));
+    return hour.length >= 1 && hour.length <= 2 && minute.length === 2;
+  }
+  const hour = digitsOnly(word);
+  return hour.length >= 1 && hour.length <= 2;
+}
+
+function clockBefore(sentence: string, at: number): boolean {
+  const last = wordBefore(sentence, at);
+  const head = sentence.slice(0, at).trimEnd();
+  const without = head.slice(0, Math.max(0, head.length - last.length)).trimEnd();
+  const prev = without.length > 0 ? wordBefore(without, without.length) : '';
+  if (isClockWord(last)) return true;
+  return isMeridiem(last) && isClockWord(prev);
+}
+
+function clockAfter(sentence: string, at: number): boolean {
+  return isClockWord(wordAfter(sentence, at));
 }
 
 function isNameJoin(word: string): boolean {
@@ -116,6 +162,25 @@ function atomicSpans(text: string): Span[] {
     if (hasLinkShape(word.word)) {
       spans.push({ start: word.start, end: word.end });
       index += 1;
+      continue;
+    }
+    if (isClockWord(word.word)) {
+      let next = index + 1;
+      const firstMeridiem = words[next];
+      if (firstMeridiem && isMeridiem(firstMeridiem.word)) next += 1;
+      while (next < words.length) {
+        const join = words[next];
+        const clock = words[next + 1];
+        if (!join || !clock || !isNameJoin(join.word) || !isClockWord(clock.word)) break;
+        next += 2;
+        const meridiem = words[next];
+        if (meridiem && isMeridiem(meridiem.word)) next += 1;
+      }
+      if (next - index >= 2) {
+        const last = words[next - 1];
+        if (last) spans.push({ start: word.start, end: last.end });
+      }
+      index = next;
       continue;
     }
     if (isNameWord(word.word) || isNumberWord(word.word)) {

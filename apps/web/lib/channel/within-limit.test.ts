@@ -26,4 +26,19 @@ describe('bubblesWithin', () => {
       expect(bubble.startsWith('Soccer')).toBe(false);
     }
   });
+
+  it('does not break inside a clock time or a time range', () => {
+    const range =
+      'Drop-in gym is today from 4:15 PM - 4:45 PM at the community centre for the youngest group this term.';
+    expect(range.length).toBeGreaterThan(80);
+    const bubbles = bubblesWithin(range, 80).split('\n\n');
+    expect(bubbles.join(' ')).toBe(range);
+    expect(bubbles.some((bubble) => bubble.includes('4:15 PM - 4:45 PM'))).toBe(true);
+    for (const bubble of bubbles) {
+      expect(bubble.endsWith('4:15 PM -')).toBe(false);
+      expect(bubble.endsWith('4:15')).toBe(false);
+      expect(bubble.startsWith('PM')).toBe(false);
+      expect(bubble.startsWith('4:45')).toBe(false);
+    }
+  });
 });

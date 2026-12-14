@@ -222,6 +222,8 @@ export interface FirstTouchGiven {
   placeDeclined?: boolean;
   /** VIL-641. True once a reply that asked for the coarse code, after a first no, went out. */
   coarseCodeAsked?: boolean;
+  /** True once a reply that asked for the postal code or ZIP went out, and it is still open. */
+  postalAsked?: boolean;
   /** True once they said later to the calendar. */
   calendarLater?: boolean;
   /** True once they said later to email. */
@@ -501,6 +503,7 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     kidsNamesDeclined?: unknown;
     placeDeclined?: unknown;
     coarseCodeAsked?: unknown;
+    postalAsked?: unknown;
     calendarLater?: unknown;
     gmailLater?: unknown;
     scheduleDone?: unknown;
@@ -532,6 +535,7 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
   const kidsNamesDeclined = row.kidsNamesDeclined === true;
   const placeDeclined = row.placeDeclined === true;
   const coarseCodeAsked = row.coarseCodeAsked === true;
+  const postalAsked = row.postalAsked === true;
   const calendarLater = row.calendarLater === true;
   const gmailLater = row.gmailLater === true;
   const scheduleDone = row.scheduleDone === true;
@@ -564,6 +568,7 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     !kidsNamesDeclined &&
     !placeDeclined &&
     !coarseCodeAsked &&
+    !postalAsked &&
     !calendarLater &&
     !gmailLater &&
     !scheduleDone &&
@@ -591,6 +596,7 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     ...(kidsNamesDeclined ? { kidsNamesDeclined } : {}),
     ...(placeDeclined ? { placeDeclined } : {}),
     ...(coarseCodeAsked ? { coarseCodeAsked } : {}),
+    ...(postalAsked ? { postalAsked } : {}),
     ...(calendarLater ? { calendarLater } : {}),
     ...(gmailLater ? { gmailLater } : {}),
     ...(scheduleDone ? { scheduleDone } : {}),

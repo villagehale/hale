@@ -397,6 +397,12 @@ export interface FriendVoiceInput {
     /** Why the draft was refused. A capability denial is never the reply. */
     problem: string;
     unsendable?: boolean;
+    /**
+     * The guard's reason. Recovery reads this, not the problem text.
+     * Omitted from the prompt so a turn's bytes stay the same.
+     */
+    reason?: FriendJudgeFailure;
+    detail?: string;
   } | null;
   /**
    * The one recovery after every Google draft was refused. The reply answers
@@ -431,6 +437,11 @@ export interface FriendVoiceInput {
    * first no, so a no now is the second one. Absent when it did not.
    */
   coarseCodeAsked?: boolean;
+  /**
+   * An earlier reply already asked for the postal code or ZIP, and it is still
+   * open. The next reply does not ask it again. Absent when it did not.
+   */
+  postalAsked?: boolean;
   /**
    * The place is declined for good. Code refuses a reply that asks for one. Not
    * handed to the model: `checklist` already counts the place as answered.
@@ -1766,20 +1777,6 @@ const NAME_ASK =
   /what (?:should|can|do|shall) i call you|what['’]?s your name|your name\?|comment (?:je )?(?:dois|peux)[- ]?(?:je )?t['’]appeler|ton (?:pr[ée]nom|nom)\s*\?/i;
 const NAME_STEPS = new Set<FriendStep>(['names', 'name_confirm', 'name_reply', 'find_empty']);
 
-/**
- * The activities question already went out, so the walk's next item is the
- * parent's name. Refusing that question here left the turn unsent. A signup
- * and a listing still refuse it on their own checks.
- */
-function activitiesNameIsNext(
-  input: Pick<FriendVoiceInput, 'step' | 'recentTurns' | 'activitiesAsked'>,
-): boolean {
-  return (
-    input.step === 'activities' &&
-    (activitiesAlreadyStored(input.recentTurns) || input.activitiesAsked === true)
-  );
-}
-
 /** Steps that end with no question. find_show shows; the name ask is the next bubble. */
 const ZERO_QUESTION_STEPS = new Set<FriendStep>(['stop_asking', 'connected', 'ack', 'find_show']);
 
@@ -2120,6 +2117,7 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
       ...(input.catalogOutside ? { catalogOutside: input.catalogOutside } : {}),
       // Absent unless set, so a turn without it keeps its prompt bytes.
       ...(input.coarseCodeAsked === true ? { coarseCodeAsked: true } : {}),
+      ...(input.postalAsked === true ? { postalAsked: true } : {}),
       agesLabel: input.agesLabel,
       ageMonths: input.ageMonths,
       children: input.children ?? null,
@@ -2204,7 +2202,15 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
       ...(input.expecting === true ? { expecting: true } : {}),
       ...(input.dueMonth ? { dueMonth: input.dueMonth } : {}),
     },
-    ...(input.retry ? { retry: input.retry } : {}),
+    ...(input.retry
+      ? {
+          retry: {
+            draft: input.retry.draft,
+            problem: input.retry.problem,
+            ...(input.retry.unsendable ? { unsendable: true } : {}),
+          },
+        }
+      : {}),
   };
 }
 
@@ -3206,6 +3212,11 @@ export function judgeFriendReply(
     (intakeKatWalkEnabled() || threadOnboardingV2Enabled()) && options.lastDitch === true;
   const flex =
     FLEX_QUESTION_STEPS.has(input.step) || receipt || answerFirst || input.findPending === true;
+  const listing =
+    !receipt &&
+    !ZERO_QUESTION_STEPS.has(input.step) &&
+    input.findPending !== true &&
+    (input.findLines.length > 0 || groupLines.length > 0);
   // The activities question already went out. A congratulations, or any other
   // line with nothing after it, is not the next step. parentAsked may leave a
   // pure answer alone before that question; it does not after.
@@ -3219,20 +3230,25 @@ export function judgeFriendReply(
   }
   // Lit, a receipt asks nothing. Code no longer deletes the question, so a
   // count of one is a refusal, not a trim. name_reply may still ask one or none.
-  if (lastDitch) {
+  if (lastDitch && !listing) {
     // No count: the draft says something, and a re-ask was already taken out.
+    // A listing still ends with one question about that listing.
   } else if (closedThis) {
     if ((asked ?? 0) !== 0) return { ok: false, reason: 'question', detail: 'asks_nothing' };
   } else if (fields && receipt) {
     if (asked !== 0) return { ok: false, reason: 'question', detail: 'asks_nothing' };
-  } else if (flex) {
+  } else if (flex && !listing) {
     // A yes to the one Google link is a receipt. One more question is not sent.
     if (threadOnboardingV2Enabled() && options.yesToLink === true && (asked ?? 0) !== 0) {
       return { ok: false, reason: 'question', detail: 'asks_nothing' };
     }
     if ((asked ?? 0) > 1) return { ok: false, reason: 'question' };
   } else if (asked !== needed) {
-    return { ok: false, reason: 'question' };
+    return {
+      ok: false,
+      reason: 'question',
+      ...(listing && (asked ?? 0) < 1 ? { detail: 'needs_next' } : {}),
+    };
   }
   if (
     input.search?.ran === true &&
@@ -3252,19 +3268,10 @@ export function judgeFriendReply(
     if (options.asksName == null) {
       return { ok: false, reason: 'question', detail: 'asks_name_missing' };
     }
-    if (
-      options.asksName &&
-      !lastDitch &&
-      (input.findLines.length > 0 || input.step === 'find_show')
-    ) {
+    if (options.asksName && (input.findLines.length > 0 || input.step === 'find_show')) {
       return { ok: false, reason: 'question', detail: 'name_during_listing' };
     }
-    if (
-      options.asksName &&
-      !NAME_STEPS.has(input.step) &&
-      !lastDitch &&
-      !activitiesNameIsNext(input)
-    ) {
+    if (options.asksName && !NAME_STEPS.has(input.step)) {
       return { ok: false, reason: 'question', detail: 'name_ask' };
     }
     if (options.speaksAsParent == null) {
@@ -3275,12 +3282,7 @@ export function judgeFriendReply(
     // The question may sit anywhere in the prose, but never above a list it asks about.
     if (asked === 1 && /[?\uFF1F\u061F][\s\S]*\n\s*\d+\.\s/u.test(trimmed))
       return { ok: false, reason: 'question' };
-    if (
-      NAME_ASK.test(trimmed) &&
-      !NAME_STEPS.has(input.step) &&
-      !lastDitch &&
-      !activitiesNameIsNext(input)
-    ) {
+    if (NAME_ASK.test(trimmed) && !NAME_STEPS.has(input.step)) {
       return { ok: false, reason: 'question', detail: 'name_ask' };
     }
     // Hale is Hale. A reply that answers "Barton" with "I'm Barton" has the roles backwards.
@@ -3893,6 +3895,17 @@ export async function speakFriend(
       ? options.linkFollows(step)
       : options.linkFollows === true;
 
+  // The last slice of this turn stays for one short compose, so a guard-clean
+  // reply can still go out after a refused draft. The caps themselves stay put.
+  const RESERVE_MS = 6_000;
+  const speakStarted = Date.now();
+  const turnBudgetMs = (): number => (options.attemptTimeoutMs ?? FRIEND_ATTEMPT_TIMEOUT_MS) * 2;
+  const speakLeft = (): number => turnBudgetMs() - (Date.now() - speakStarted);
+  const nonFinalRoom = (): number => {
+    const reserve = Math.min(RESERVE_MS, Math.floor(turnBudgetMs() / 3));
+    return turnBudgetMs() - reserve - (Date.now() - speakStarted);
+  };
+
   const attempt = async (
     prompt: 'full' | 'short',
     input: FriendVoiceInput = base,
@@ -3929,6 +3942,16 @@ export async function speakFriend(
     // recover is a warning. The last attempt's refusal is the error, and failed()
     // pages #ops through page() (a log alone pages nobody).
     const terminal = last;
+    const empty = acceptOnboardingCapture(null);
+    const requested =
+      budgetMs ?? (fast ? FAST_ATTEMPT_TIMEOUT_MS : friendAttemptBudget(input, options));
+    // Earlier attempts leave the reserve. The fast pass and a caller-capped
+    // compose may use what is left, and neither cap is wider than it was.
+    const room = fast || budgetMs != null ? speakLeft() : nonFinalRoom();
+    const timeoutMs = Math.max(0, Math.min(requested, room));
+    if (timeoutMs < 1_000) {
+      return { fail: 'model_failed', capture: empty, timedOut: true };
+    }
     const noteRefusal = (fields: Record<string, unknown>, kind: 'unusable' | 'compose'): void => {
       if (terminal) {
         console.error(
@@ -3941,9 +3964,6 @@ export async function speakFriend(
       }
       console.warn(fields, 'onboarding-friend: attempt refused');
     };
-    const empty = acceptOnboardingCapture(null);
-    const timeoutMs =
-      budgetMs ?? (fast ? FAST_ATTEMPT_TIMEOUT_MS : friendAttemptBudget(input, options));
     const controller = new AbortController();
     try {
       let composed = normalizeComposed(
@@ -4046,6 +4066,25 @@ export async function speakFriend(
           retry: {
             draft: composed.reply.trim(),
             problem: retryProblem(friendRead, undefined, input),
+            reason: 'question',
+            detail: friendRead,
+          },
+        };
+      }
+      const postalPending = input.postalAsked === true && marks.placeAsk === 'full';
+      const postalAnswered =
+        input.checklist?.postal === true &&
+        (marks.placeAsk === 'full' || marks.placeAsk === 'coarse');
+      if (postalPending || postalAnswered) {
+        noteRefusal({ reason: 'reasked', step: input.step, prompt }, 'unusable');
+        return {
+          fail: 'unusable',
+          capture,
+          retry: {
+            draft: composed.reply.trim(),
+            problem: retryProblem('reasked', undefined, input),
+            reason: 'question',
+            detail: 'reasked',
           },
         };
       }
@@ -4540,7 +4579,7 @@ export async function speakFriend(
           return {
             fail: 'unusable',
             capture: closedSchedule ? capture : empty,
-            retry: { draft: sentProse, problem },
+            retry: { draft: sentProse, problem, reason: 'topic', detail: 'bubble_length' },
           };
         }
         // A question about what connecting does that only re-asks, or that
@@ -4562,6 +4601,8 @@ export async function speakFriend(
             retry: {
               draft: sentProse,
               problem: retryProblem('question', 'parent_asked', input),
+              reason: 'question',
+              detail: 'parent_asked',
             },
           };
         }
@@ -4622,6 +4663,8 @@ export async function speakFriend(
               nameDecline ? 'name_declined' : parentAsked ? 'parent_asked' : judged.detail,
               judgeInput,
             ),
+            reason: judged.reason,
+            ...(judged.detail ? { detail: judged.detail } : {}),
           },
         };
       }
@@ -4669,9 +4712,11 @@ export async function speakFriend(
     return withSignupAsk({ ...result, capture: factsOnly(withPre(capture)) });
   };
 
-  // A hang is not three more hangs. One faster Haiku pass still writes the reply.
-  // If that pass also fails, the page is the same empty send as before.
+  // A hang is not three more hangs. One faster pass still writes the reply.
+  // It does not page: the caller sends it, or keeps the reserved compose.
   const fastReply = async (turn: FriendVoiceInput, prior: OnboardingCapture) => {
+    const left = speakLeft();
+    if (left < 1_500) return null;
     const fastInput: FriendVoiceInput = {
       ...turn,
       retry: turn.retry ?? {
@@ -4680,38 +4725,106 @@ export async function speakFriend(
           'The last reply did not come back in time. Write it again in one or two bubbles, each under about 80 characters. Answer what they just said, then the one next thing this step asks.',
       },
     };
-    const fast = await attempt('short', fastInput, true, false, true);
-    if ('prose' in fast) {
+    const fast = await attempt(
+      'short',
+      fastInput,
+      true,
+      false,
+      true,
+      Math.min(FAST_ATTEMPT_TIMEOUT_MS, left),
+    );
+    if ('prose' in fast && fast.prose.trim().length > 0) {
       console.info(
         { recovered: true, step: input.step, lane: 'fast' },
         'onboarding-friend: fast lane recovered',
       );
-      return finish(
+      const sent = finish(
         fast.prose,
         fast.bubbles,
         'retry',
-        mergeCaptures(prior, fast.capture),
+        mergeCaptures(turn.plainReply ? factsOnly(prior) : prior, fast.capture),
         fast.step,
         fast.asks,
         fast.placeAsk,
         { asksActivities: fast.asksActivities, wantsLinks: fast.wantsLinks },
       );
+      return turn.plainReply ? { ...sent, holdLink: true } : sent;
     }
     console.info(
-      { step: input.step, fallback: fast.fail, lane: 'fast' },
+      { step: input.step, fallback: 'prose' in fast ? 'empty' : fast.fail, lane: 'fast' },
       'onboarding-friend: fast lane unsent',
     );
-    return failed(fast.fail, mergeCaptures(prior, fast.capture));
+    return null;
   };
 
-  const speakStarted = Date.now();
-  const speakLeft = (): number => {
-    const cap = (options.attemptTimeoutMs ?? FRIEND_ATTEMPT_TIMEOUT_MS) * 2;
-    return cap - (Date.now() - speakStarted);
+  // Started once the first draft has already used real time, so it overlaps the
+  // retry and is finished when that retry is refused. Instant tests never start it.
+  let safety: ReturnType<typeof attempt> | null = null;
+  let safetyPlain = false;
+  const startSafety = (
+    turn: FriendVoiceInput,
+    prior: OnboardingCapture,
+    retry: FriendVoiceInput['retry'],
+  ) => {
+    if (safety || options.singleAttempt || !threadOnboardingV2Enabled()) return;
+    if (retry?.unsendable === true) return;
+    const reserve = Math.min(RESERVE_MS, Math.floor(turnBudgetMs() / 3));
+    if (speakLeft() > turnBudgetMs() - reserve) return;
+    const budget = Math.min(FAST_ATTEMPT_TIMEOUT_MS, speakLeft());
+    if (budget < 1_500) return;
+    safetyPlain = turn.step === 'google' && prior.connectGoogle !== true && retry?.reason != null;
+    const problem = safetyPlain
+      ? 'The last draft was not sent. Do not offer the Google link on this reply. connectorsOffered is empty. Answer what they just said, then one next step. Each bubble is about 80 characters. Write one reply that passes.'
+      : `${retry?.problem ? `${retry.problem} ` : ''}The last draft was not sent. Answer what they just said, then the one next thing. Each bubble is about 80 characters. Write one reply that passes.`;
+    safety = attempt(
+      'short',
+      {
+        ...turn,
+        ...(safetyPlain ? { plainReply: true } : {}),
+        retry: {
+          draft: retry?.draft ?? '',
+          problem,
+          ...(retry?.reason ? { reason: retry.reason } : {}),
+          ...(retry?.detail ? { detail: retry.detail } : {}),
+        },
+      },
+      true,
+      false,
+      true,
+      budget,
+    );
+  };
+  const takeSafety = async (prior: OnboardingCapture): Promise<FriendVoiceResult | null> => {
+    const pending = safety;
+    safety = null;
+    if (!pending) return null;
+    const saved = await pending;
+    if (!('prose' in saved) || saved.prose.trim().length === 0) return null;
+    const sent = finish(
+      saved.prose,
+      saved.bubbles,
+      'retry',
+      mergeCaptures(safetyPlain ? factsOnly(prior) : prior, saved.capture),
+      saved.step,
+      saved.asks,
+      saved.placeAsk,
+      { asksActivities: saved.asksActivities, wantsLinks: saved.wantsLinks },
+    );
+    return safetyPlain ? { ...sent, holdLink: true } : sent;
+  };
+  const dropSafety = () => {
+    const pending = safety;
+    safety = null;
+    if (pending)
+      void pending.then(
+        () => undefined,
+        () => undefined,
+      );
   };
 
   // The refusals ran out. One more compose, and that one has to pass the judge.
   // A refused draft is not the reply. A capability denial is not sent.
+  // The reserved compose still goes out when this one is refused or timed out.
   const recoverOrPage = async (
     reason: FriendFallback,
     capture: OnboardingCapture,
@@ -4719,18 +4832,15 @@ export async function speakFriend(
     priorRetry: FriendVoiceInput['retry'],
   ) => {
     if (!threadOnboardingV2Enabled() || reason !== 'unusable' || priorRetry?.unsendable === true) {
+      dropSafety();
       return failed(reason, capture);
     }
-    const left = speakLeft();
-    if (left < 2_500) return failed(reason, capture);
     const told = priorRetry?.problem?.trim() ?? '';
-    // Every Google draft missed the card (it has to offer both connectors).
-    // This one compose is not that card: an answer, then one next step.
-    const googleCardMissed =
-      turn.step === 'google' &&
-      capture.connectGoogle !== true &&
-      told.includes('List both gmail and calendar');
-    const problem = googleCardMissed
+    // Every refused Google draft, from the guard's reason. The problem text is
+    // the rewrite note, not the switch.
+    const googleRefused =
+      turn.step === 'google' && capture.connectGoogle !== true && priorRetry?.reason != null;
+    const problem = googleRefused
       ? 'The last draft was not sent. Do not offer the Google link on this reply. connectorsOffered is empty. Answer what they just said, then one next step. Each bubble is about 80 characters. Write one reply that passes.'
       : told
         ? `${told} The last draft was not sent. Write one reply that passes.`
@@ -4738,51 +4848,75 @@ export async function speakFriend(
     const againInput: FriendVoiceInput = {
       ...turn,
       ...(capture.expecting === true ? { expecting: true } : {}),
-      ...(googleCardMissed ? { plainReply: true } : {}),
-      retry: { draft: priorRetry?.draft ?? '', problem },
+      ...(googleRefused ? { plainReply: true } : {}),
+      retry: {
+        draft: priorRetry?.draft ?? '',
+        problem,
+        ...(priorRetry?.reason ? { reason: priorRetry.reason } : {}),
+        ...(priorRetry?.detail ? { detail: priorRetry.detail } : {}),
+      },
     };
-    const again = await attempt('short', againInput, true, false, false, left);
-    if ('prose' in again) {
-      console.info(
-        { recovered: true, step: input.step, pass: 'final' },
-        'onboarding-friend: retry recovered',
-      );
+    const left = speakLeft();
+    const sendClean = async (
+      prose: string,
+      bubbles: string[],
+      saved: {
+        capture: OnboardingCapture;
+        step: FriendStep;
+        asks: boolean;
+        placeAsk: PlaceAsk | null;
+        asksActivities?: boolean;
+        wantsLinks?: boolean;
+      },
+      plain: boolean,
+    ) => {
       const sent = finish(
-        again.prose,
-        again.bubbles,
+        prose,
+        bubbles,
         'retry',
-        mergeCaptures(googleCardMissed ? factsOnly(capture) : capture, again.capture),
-        again.step,
-        again.asks,
-        again.placeAsk,
-        { asksActivities: again.asksActivities, wantsLinks: again.wantsLinks },
+        mergeCaptures(plain ? factsOnly(capture) : capture, saved.capture),
+        saved.step,
+        saved.asks,
+        saved.placeAsk,
+        { asksActivities: saved.asksActivities, wantsLinks: saved.wantsLinks },
       );
-      return googleCardMissed ? { ...sent, holdLink: true } : sent;
+      return plain ? { ...sent, holdLink: true } : sent;
+    };
+    let recoveryTimedOut = false;
+    if (left >= 1_000) {
+      const again = await attempt(
+        'short',
+        againInput,
+        true,
+        false,
+        false,
+        Math.min(left, friendAttemptBudget(againInput, options)),
+      );
+      if ('prose' in again && again.prose.trim().length > 0) {
+        dropSafety();
+        console.info(
+          { recovered: true, step: input.step, pass: 'final' },
+          'onboarding-friend: retry recovered',
+        );
+        return sendClean(again.prose, again.bubbles, again, googleRefused);
+      }
+      recoveryTimedOut = !('prose' in again) && again.timedOut === true;
     }
-    if (again.timedOut && options.attemptTimeoutMs == null) {
-      return fastReply(againInput, mergeCaptures(capture, again.capture));
+    const saved = await takeSafety(capture);
+    if (saved) return saved;
+    // A refused recovery is not sent, and it does not start another compose.
+    // A timeout still gets the faster pass, inside the time this turn has left.
+    if (recoveryTimedOut) {
+      const recovered = await fastReply(againInput, capture);
+      if (recovered) return recovered;
     }
-    return failed(again.fail, mergeCaptures(capture, again.capture));
+    return failed(reason, capture);
   };
 
   const firstPrompt = options.prompt === 'short' ? 'short' : 'full';
   const first = await attempt(firstPrompt);
-  if (options.singleAttempt) {
-    if ('prose' in first) {
-      return finish(
-        first.prose,
-        first.bubbles,
-        firstPrompt === 'short' ? 'retry' : 'composed',
-        first.capture,
-        first.step,
-        first.asks,
-        first.placeAsk,
-        { asksActivities: first.asksActivities, wantsLinks: first.wantsLinks },
-      );
-    }
-    return recoverOrPage(first.fail, first.capture, input, first.retry ?? input.retry ?? null);
-  }
   if ('prose' in first) {
+    dropSafety();
     return finish(
       first.prose,
       first.bubbles,
@@ -4794,12 +4928,15 @@ export async function speakFriend(
       { asksActivities: first.asksActivities, wantsLinks: first.wantsLinks },
     );
   }
-  // A caller that set the budget (the opening turn, 4.5s twice, under ten seconds)
-  // keeps that ceiling. The faster pass is for a hang at the normal 12s budget.
-  if (first.fail === 'model_failed' && first.timedOut && options.attemptTimeoutMs == null) {
-    return fastReply(input, first.capture);
+  // A hang takes the faster pass even when the caller set the attempt cap.
+  // That cap is not widened. The pass uses only what this turn has left.
+  if (first.fail === 'model_failed' && first.timedOut) {
+    const recovered = await fastReply(input, first.capture);
+    if (recovered) return recovered;
+    return recoverOrPage(first.fail, first.capture, input, first.retry ?? input.retry ?? null);
   }
-  if (firstPrompt === 'short') {
+  if (!options.singleAttempt) startSafety(input, first.capture, first.retry ?? null);
+  if (options.singleAttempt || firstPrompt === 'short') {
     return recoverOrPage(first.fail, first.capture, input, first.retry ?? input.retry ?? null);
   }
 
@@ -4853,6 +4990,7 @@ export async function speakFriend(
   const keepAnswering = friendVoiceKeepAnsweringEnabled();
   const second = await attempt('short', retryInput, !keepAnswering);
   if ('prose' in second) {
+    dropSafety();
     console.info({ recovered: true, step: input.step }, 'onboarding-friend: retry recovered');
     const capture = mergeCaptures(
       first.capture,
@@ -4870,15 +5008,19 @@ export async function speakFriend(
     );
   }
   if (options.stopAfterTwo) {
-    return recoverOrPage(
-      second.fail,
-      mergeCaptures(first.capture, second.capture),
-      retryInput,
-      second.retry ?? retryInput.retry ?? null,
-    );
+    const prior = mergeCaptures(first.capture, second.capture);
+    const saved = await takeSafety(prior);
+    if (saved) return saved;
+    return recoverOrPage(second.fail, prior, retryInput, second.retry ?? retryInput.retry ?? null);
   }
-  if (second.timedOut && options.attemptTimeoutMs == null) {
-    return fastReply(retryInput, mergeCaptures(first.capture, second.capture));
+  if (second.timedOut) {
+    const prior = mergeCaptures(first.capture, second.capture);
+    const recovered = await fastReply(retryInput, prior);
+    if (recovered) {
+      dropSafety();
+      return recovered;
+    }
+    return recoverOrPage(second.fail, prior, retryInput, second.retry ?? retryInput.retry ?? null);
   }
   if (!keepAnswering) {
     return recoverOrPage(
@@ -4906,6 +5048,7 @@ export async function speakFriend(
     lastTurn = againInput;
     const again = await attempt('short', againInput, extra === 1);
     if ('prose' in again) {
+      dropSafety();
       console.info(
         { recovered: true, step: input.step, extra: extra + 1 },
         'onboarding-friend: retry recovered',
@@ -4925,8 +5068,12 @@ export async function speakFriend(
         { asksActivities: again.asksActivities, wantsLinks: again.wantsLinks },
       );
     }
-    if (again.timedOut && options.attemptTimeoutMs == null) {
-      return fastReply(againInput, mergeCaptures(priorCapture, again.capture));
+    if (again.timedOut) {
+      const recovered = await fastReply(againInput, mergeCaptures(priorCapture, again.capture));
+      if (recovered) {
+        dropSafety();
+        return recovered;
+      }
     }
     priorCapture = mergeCaptures(priorCapture, again.capture);
     lastFail = again.fail;
@@ -5303,7 +5450,7 @@ export function retryProblem(
         return 'They asked something. Answer it from facts.findLines when those lines are there, in one short bubble of about 80 characters, then exactly one question. Set asksCount to 1 and parentQuestion true. Leave connectGoogle empty. connectorsOffered is empty. Do not say nothing unless facts.search ran and facts.search.empty is true. When it is empty, ask which of a nearby age, another part of the city, or another session they want. Write it again.';
       }
       if (detail === 'needs_next') {
-        return 'This reply asks nothing, and a search just ran. End with exactly one question: the listing, a nearby age, another part of the city, or another session. Set asksCount to 1. Write it again.';
+        return 'This reply asks nothing. End with exactly one question about what is in front of them: the listing, a nearby age, another part of the city, or another session. Set asksCount to 1. Write it again.';
       }
       if (detail === 'activities_stall') {
         return 'You already asked what they do. Do not ask that again, and do not ask what to call the parent. Set parentQuestion false. One short acknowledgment of what they just said, then exactly one question mark about the child who is already here. A reply with no question mark is not sent. Do not stop at the congratulations. Write the reply again.';
@@ -5401,7 +5548,7 @@ export function retryProblem(
 
 export function askInWords(
   step: FriendStep | undefined,
-  input?: Pick<FriendVoiceInput, 'coarseCodeAsked'>,
+  input?: Pick<FriendVoiceInput, 'coarseCodeAsked' | 'postalAsked'>,
 ): string {
   switch (step) {
     case 'email':
@@ -5434,9 +5581,11 @@ export function askInWords(
     case 'ages':
       return 'ask how old each kid is';
     case 'place':
-      return input?.coarseCodeAsked === true
-        ? 'ask the coarse code, or, when they declined it again, ask `next` instead'
-        : 'ask their postal code or ZIP, or, when they just declined it, the coarse code instead, with `placeDeclined` false';
+      return input?.postalAsked === true
+        ? 'the postal or ZIP ask is already out. Ask `next` instead and set placeAsk to none'
+        : input?.coarseCodeAsked === true
+          ? 'ask the coarse code, or, when they declined it again, ask `next` instead'
+          : 'ask their postal code or ZIP, or, when they just declined it, the coarse code instead, with `placeDeclined` false';
     default:
       return 'ask the open item';
   }

@@ -821,12 +821,12 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
     expect(pages).toEqual([]);
   });
 
-  it('lit keep-answering: four unusable drafts still send nothing and page once', async () => {
+  it('lit keep-answering: four unusable drafts stay unsent, and a guard-clean reply goes out', async () => {
     vi.stubEnv(GOOGLE_DECLINE_KEPT_ENABLED_ENV, 'true');
     vi.stubEnv(FRIEND_VOICE_KEEP_ANSWERING_ENABLED_ENV, 'true');
     const pages: string[] = [];
     const none = draft(ASKS_NONE, { googleLater: true });
-    const { steps, composer } = scripted(none, none, none, none, none);
+    const { steps, composer } = scripted(none, none, none, none, draft(ASK_ONE, {}));
     const spoken = await speakFriend(composer, turn, {
       ...linkOut,
       page: async (text) => {
@@ -834,9 +834,10 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
       },
     });
     expect(steps).toEqual(['google', 'schedule', 'schedule', 'schedule', 'schedule']);
-    expect(spoken).toMatchObject({ source: 'unsent', body: '' });
-    expect(spoken.capture.googleLater).toBe(true);
-    expect(pages).toEqual(['onboarding friend voice unsent step=google reason=unusable']);
+    expect(spoken).toMatchObject({ source: 'retry', body: ASK_ONE });
+    expect(spoken.body).not.toBe(ASKS_NONE);
+    expect(spoken.body).not.toBe('');
+    expect(pages).toEqual([]);
   });
 
   it('keep-answering off: two unusable drafts, then a passing one, still go out', async () => {

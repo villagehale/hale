@@ -215,7 +215,7 @@ import type { ReplyIntent, ReplyIntentReader } from './intent';
 import { keepKidActivities } from './kid-activity-facts';
 import { keepKidProfiles } from './kid-profile-facts';
 import { intakeAsksLiveOpening, intakeAsksLiveOpeningFor } from './live-registration';
-import { runNamedFind } from './named-find';
+import { NAMED_FIND_BUDGET_MS, runNamedFind } from './named-find';
 import { type NumberOrigin, sourceCodeIsQr } from './number-origin';
 import {
   type CoparentGroupMode,
@@ -3088,7 +3088,11 @@ function givenFromStored(
     dueMonth?: string | null;
     ageGiven?: boolean;
   },
-  extra: { scheduled?: FirstTouchScheduled[]; coarseCodeAsked?: boolean } = {},
+  extra: {
+    scheduled?: FirstTouchScheduled[];
+    coarseCodeAsked?: boolean;
+    postalAsked?: boolean;
+  } = {},
 ): FirstTouchGiven | null {
   const scheduled = [...(prior?.scheduled ?? []), ...(extra.scheduled ?? [])];
   // VIL-721. Kept from earlier turns plus what this message added, by kid and phrase.
@@ -3111,6 +3115,7 @@ function givenFromStored(
     kidsNamesDeclined: prior?.kidsNamesDeclined === true || capture.kidsNamesDeclined,
     placeDeclined: prior?.placeDeclined === true || capture.placeDeclined === true,
     coarseCodeAsked: prior?.coarseCodeAsked === true || extra.coarseCodeAsked === true,
+    ...(prior?.postalAsked === true || extra.postalAsked === true ? { postalAsked: true } : {}),
     calendarLater: prior?.calendarLater === true || capture.calendarLater,
     gmailLater: prior?.gmailLater === true || capture.gmailLater,
     scheduleDone: prior?.scheduleDone === true || capture.scheduleDone,
@@ -3141,6 +3146,7 @@ function givenFromStored(
     !given.kidsNamesDeclined &&
     !given.placeDeclined &&
     !given.coarseCodeAsked &&
+    !given.postalAsked &&
     !given.calendarLater &&
     !given.gmailLater &&
     !given.scheduleDone &&
@@ -3645,6 +3651,7 @@ async function friendOnboardingTurn(
         parentRole: priorGiven?.parentRole ?? null,
         checklist,
         ...(priorGiven?.coarseCodeAsked ? { coarseCodeAsked: true } : {}),
+        ...(priorGiven?.postalAsked ? { postalAsked: true } : {}),
         ...(priorGiven?.placeDeclined ? { placeDeclined: true } : {}),
         ...kidActivitiesFor(priorGiven, ctx.pipe.isGroup),
         ...(priorGiven?.expecting === true ? { expecting: true } : {}),
@@ -3704,6 +3711,7 @@ async function friendOnboardingTurn(
   // Kept only when the reply that asked it is the one going out.
   const given = givenFromStored(priorGiven, stored, spoken.capture, {
     coarseCodeAsked: friendOutbound(spoken) != null && spoken.placeAsk === 'coarse',
+    postalAsked: friendOutbound(spoken) != null && spoken.placeAsk === 'full',
   });
   const children = withKnownAges(collected.children, now);
   const settled = settledLocation(nextPlace, given);
@@ -4365,6 +4373,8 @@ async function friendColdTurn(
     checklist,
     householdGroup,
     ...kidActivitiesFor(given, ctx.pipe.isGroup),
+    ...(given?.coarseCodeAsked ? { coarseCodeAsked: true } : {}),
+    ...(given?.postalAsked ? { postalAsked: true } : {}),
     ...(given?.expecting === true ? { expecting: true } : {}),
     ...(given?.dueMonth ? { dueMonth: given.dueMonth } : {}),
     ...registrationVoice(registrationOpening),
@@ -4478,11 +4488,19 @@ async function friendColdTurn(
   // A yes to the one Google link is that card. The activity is kept, and the
   // find waits, so this turn still sends the card instead of a second draft.
   const connectorYes = spoken.capture.connectGoogle === true;
+  // The find and the follow-up compose sit inside the same turn as the first
+  // draft. A search that starts with less than its own budget left runs past
+  // the turn the parent will wait. Expecting skips the cold search.
+  const leftBeforeFind = INTAKE_TURN_BUDGET_MS - (Date.now() - turnStarted);
+  const followupReserveMs = 6_000;
+  const findBudgetMs = Math.min(NAMED_FIND_BUDGET_MS, leftBeforeFind - followupReserveMs);
   if (
     threadOnboardingV2Enabled() &&
     spoken.capture.stopAsking !== true &&
     !connectorYes &&
     !spoken.activityOffer &&
+    spoken.capture.expecting !== true &&
+    findBudgetMs >= 2_000 &&
     (findAsk || findWindow)
   ) {
     const found = await runNamedFind({
@@ -4499,21 +4517,34 @@ async function friendColdTurn(
       householdNames: session.collected.children.flatMap((child) =>
         child.name ? [child.name] : [],
       ),
+      budgetMs: findBudgetMs,
     });
-    const second = await friendSpeak(
-      deps,
-      { transcript: heardTranscript, door: ctx.pipe },
-      friendFields(step, language, friendAddress(ctx), {
-        ...coldFields,
-        findLines: found.lines,
-        findGroups: [],
-        ...(found.search ? { search: found.search } : {}),
-        ...(found.pending ? { findPending: true } : {}),
-        ...(found.catalogOutside ? { catalogOutside: found.catalogOutside } : {}),
-      }),
-      speakOptions,
-    );
-    spoken = { ...second, capture: mergeCaptures(spoken.capture, second.capture) };
+    const left = INTAKE_TURN_BUDGET_MS - (Date.now() - turnStarted);
+    const second =
+      left >= 3_000
+        ? await friendSpeak(
+            deps,
+            { transcript: heardTranscript, door: ctx.pipe },
+            friendFields(step, language, friendAddress(ctx), {
+              ...coldFields,
+              findLines: found.lines,
+              findGroups: [],
+              ...(found.search ? { search: found.search } : {}),
+              ...(found.pending ? { findPending: true } : {}),
+              ...(found.catalogOutside ? { catalogOutside: found.catalogOutside } : {}),
+            }),
+            {
+              ...speakOptions,
+              singleAttempt: true,
+              attemptTimeoutMs: Math.min(FRIEND_ATTEMPT_TIMEOUT_MS, Math.floor(left / 2)),
+            },
+          )
+        : null;
+    if (second && friendOutbound(second)) {
+      spoken = { ...second, capture: mergeCaptures(spoken.capture, second.capture) };
+    } else if (second) {
+      spoken = { ...spoken, capture: mergeCaptures(spoken.capture, second.capture) };
+    }
     if (found.pending && found.subject) owedSubject = found.subject;
     catalogUrls = found.urls;
     const searchedHandOff = alreadyRecorded ? null : walkHandOffFrom(spoken.capture, linkIsOut);
@@ -4651,6 +4682,8 @@ async function friendColdTurn(
       : { scheduled: [], eventIds: [] };
   const nextGiven = givenFromStored(given, stored, spoken.capture, {
     scheduled: written.scheduled,
+    coarseCodeAsked: friendOutbound(spoken) != null && spoken.placeAsk === 'coarse',
+    postalAsked: friendOutbound(spoken) != null && spoken.placeAsk === 'full',
   });
   await recordOnboardingChoices(database, {
     familyId,
