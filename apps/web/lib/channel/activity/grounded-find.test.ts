@@ -253,6 +253,34 @@ describe('groundedActivityFind', () => {
     expect(JSON.stringify(found)).not.toContain('vertexaisearch');
   });
 
+  it('drops Adapted Ultra Swim for a 3-year-old when the source starts at age 5', async () => {
+    const page = 'https://ca.apm.activecommunities.com/toronto/Activity_Search/ultra-swim-1/200752';
+    const { client } = scripted(
+      message(
+        {
+          picks: [
+            {
+              name: 'Adapted Ultra Swim',
+              age_fit: 'Age at least 5 yrs but less than 17 yrs,',
+              source_name: 'City of Toronto',
+              source_url: `${REDIRECT}/ultra`,
+            },
+          ],
+          reply: 'Adapted Ultra Swim starts at age 5. Want that one?',
+        },
+        [`${REDIRECT}/ultra`],
+      ),
+    );
+    const found = await groundedActivityFind(
+      client,
+      { subject: 'swim lessons', town: 'Toronto', stage: null, window: null },
+      { ageMonths: [36], fetchImpl: fetchImpl({ [`${REDIRECT}/ultra`]: page }) },
+    );
+    expect(found.found).toBe(false);
+    expect(JSON.stringify(found)).not.toContain('Adapted Ultra Swim');
+    expect(JSON.stringify(found)).not.toContain('starts at age 5');
+  });
+
   it('drops the reply when a nearby place is not named in it', async () => {
     const pages = { [`${REDIRECT}/seattle`]: SEATTLE };
     const { client } = scripted(
