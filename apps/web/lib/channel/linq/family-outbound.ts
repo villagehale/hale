@@ -735,7 +735,7 @@ export async function flushGroupDecisionSyncs(
     let dutyUnvoiced = false;
     const replyClient = await resolveReplyClient(input.replyClient);
     for (const row of rows) {
-      const name = speech.name?.trim() || 'parent';
+      const name = speech.name?.trim() || null;
       if (row.decision === 'picked' && row.day && row.time) {
         const line = await groupPickedSyncLine(speech.language, {
           name,
@@ -773,7 +773,9 @@ export async function flushGroupDecisionSyncs(
               {
                 purpose: plan.purpose,
                 questionAllowed: plan.questionAllowed,
-                facts: [name, row.activity, row.kid, row.day, row.time],
+                facts: [name, row.activity, row.kid, row.day, row.time].filter(
+                  (part): part is string => typeof part === 'string' && part.length > 0,
+                ),
               },
             )
           : null;

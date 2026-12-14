@@ -7,18 +7,32 @@ import { speak } from '~/lib/channel/spoken-line';
  * language. A miss holds the send.
  */
 
+function namedFacts(input: { name?: string | null }): Record<string, string> {
+  const { name, ...rest } = input;
+  const facts: Record<string, string> = { ...rest };
+  const who = name?.trim();
+  if (who) facts.name = who;
+  return facts;
+}
+
 export function groupPickedSyncLine(
   language: ReplyLanguage | null,
-  input: { name: string; activity: string; kid: string; day: string; time: string },
+  input: {
+    name?: string | null;
+    activity: string;
+    kid: string;
+    day: string;
+    time: string;
+  },
 ): Promise<string | null> {
-  return speak({ purpose: 'group_picked', language, facts: input });
+  return speak({ purpose: 'group_picked', language, facts: namedFacts(input) });
 }
 
 export function groupPassedSyncLine(
   language: ReplyLanguage | null,
-  input: { name: string; activity: string; kid: string },
+  input: { name?: string | null; activity: string; kid: string },
 ): Promise<string | null> {
-  return speak({ purpose: 'group_passed', language, facts: input });
+  return speak({ purpose: 'group_passed', language, facts: namedFacts(input) });
 }
 
 export function groupWelcome(language: ReplyLanguage | null): Promise<string | null> {

@@ -1,14 +1,20 @@
 import { type Database, schema } from '@hale/db';
 import { and, desc, eq, ne } from 'drizzle-orm';
-import { exactDobToStore, textMentionsBirth } from './exact-birth-date';
+import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
+import { type DobReader, createDobReader } from './dob-reader';
+import { volunteeredBirthDate } from './exact-birth-date';
 
 /**
  * A birth date the parent already said, stored as exact before an offer reads the age.
  *
- * "Leo is 6" stays derived. "Leo was born September 20, 2020" on a later text upgrades
- * that row. An exact row is left alone. The write is the same audit as the date Hale
- * asked for (`child_updated`, append-only).
+ * The reader decides whether a text states this child's full birth date. Code then
+ * checks that the date is real and in the past. An exact row is left alone. The
+ * write is the same audit as the date Hale asked for (`child_updated`, append-only).
  */
+
+function liveDobReader(): DobReader {
+  return createDobReader(() => resolveReplyClient(undefined));
+}
 
 const RECENT_TEXTS = 8;
 
@@ -75,6 +81,31 @@ async function storeExactDob(
   });
 }
 
+/**
+ * The newest text the reader accepts, for a child who is not already exact.
+ * `texts` is newest first. An empty text is not read. No client stores nothing.
+ */
+export async function volunteeredDateForChild(
+  reader: DobReader,
+  child: { name: string | null; dobPrecision: string },
+  texts: readonly string[],
+  now: Date,
+): Promise<string | null> {
+  const name = child.name?.trim();
+  if (child.dobPrecision === 'exact' || !name) return null;
+  for (const text of texts) {
+    const body = text.trim();
+    if (!body) continue;
+    const date = volunteeredBirthDate(
+      await reader.read({ text: body, childFirstName: name }),
+      body,
+      now,
+    );
+    if (date) return date;
+  }
+  return null;
+}
+
 export async function rememberExactDobForChild(
   database: Database,
   input: {
@@ -83,6 +114,7 @@ export async function rememberExactDobForChild(
     child: { id: string; name: string | null; dateOfBirth: string; dobPrecision: string };
     texts: readonly string[];
     now: Date;
+    reader?: DobReader;
   },
 ): Promise<{
   id: string;
@@ -90,7 +122,12 @@ export async function rememberExactDobForChild(
   dateOfBirth: string;
   dobPrecision: string;
 }> {
-  const date = exactDobToStore(input.child, input.texts, input.now);
+  const date = await volunteeredDateForChild(
+    input.reader ?? liveDobReader(),
+    input.child,
+    input.texts,
+    input.now,
+  );
   if (!date) return input.child;
   const wrote = await storeExactDob(database, {
     familyId: input.familyId,
@@ -118,9 +155,15 @@ export async function rememberExactDobForChild(
 /** This turn's words, for every child in the family who is not already exact. */
 export async function rememberVolunteeredBirthDates(
   database: Database,
-  input: { familyId: string; parentUserId: string; text: string; now: Date },
+  input: {
+    familyId: string;
+    parentUserId: string;
+    text: string;
+    now: Date;
+    reader?: DobReader;
+  },
 ): Promise<number> {
-  if (!textMentionsBirth(input.text)) return 0;
+  if (!input.text.trim()) return 0;
   const kids = await database
     .select({
       id: schema.children.id,
@@ -132,9 +175,10 @@ export async function rememberVolunteeredBirthDates(
     .where(
       and(eq(schema.children.familyId, input.familyId), ne(schema.children.dobPrecision, 'exact')),
     );
+  const reader = input.reader ?? liveDobReader();
   let stored = 0;
   for (const kid of kids) {
-    const date = exactDobToStore(kid, [input.text], input.now);
+    const date = await volunteeredDateForChild(reader, kid, [input.text], input.now);
     if (!date) continue;
     const wrote = await storeExactDob(database, {
       familyId: input.familyId,

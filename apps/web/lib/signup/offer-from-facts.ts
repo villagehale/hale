@@ -25,6 +25,7 @@ import {
 } from './plan/writer';
 import { type ReplacedSignupOffer, loadBusy, recordSignupOffer } from './store';
 import { childFor, prepareTermsAsk } from './terms/ask';
+import type { DobReader } from './terms/dob-reader';
 import { registrationPreflightEnabled } from './terms/flag';
 import type { ProgramTermsDeps } from './terms/read-page';
 import { recentInboundBodies, rememberExactDobForChild } from './terms/remember-exact-dob';
@@ -80,6 +81,8 @@ export interface OfferSignupDeps {
   autoHosts?: readonly string[];
   /** VIL-715 · the page read before the ask. Undefined uses the live fetcher and model. */
   terms?: ProgramTermsDeps;
+  /** A volunteered birth date. Undefined uses the signup-dob-read reader. */
+  dobReader?: DobReader;
 }
 
 const KEY = /^[a-z0-9][a-z0-9._:-]{0,79}$/i;
@@ -135,6 +138,7 @@ export async function offerSignupFromFacts(
       child,
       texts: [input.parentWords ?? '', ...history],
       now: input.now,
+      reader: deps.dobReader,
     });
   } catch (err) {
     console.warn(

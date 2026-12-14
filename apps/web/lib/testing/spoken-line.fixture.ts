@@ -94,12 +94,20 @@ function render(
       );
     case 'group_picked':
       return fr(language)
-        ? `Pour info: ${facts.name} a choisi ${facts.activity} pour ${facts.kid}, ${facts.day} a ${facts.time}.`
-        : `Quick sync: ${facts.name} picked ${facts.activity} for ${facts.kid}, ${facts.day} at ${facts.time}.`;
+        ? facts.name
+          ? `Pour info: ${facts.name} a choisi ${facts.activity} pour ${facts.kid}, ${facts.day} a ${facts.time}.`
+          : `Pour info: ${facts.activity} pour ${facts.kid}, ${facts.day} a ${facts.time}.`
+        : facts.name
+          ? `Quick sync: ${facts.name} picked ${facts.activity} for ${facts.kid}, ${facts.day} at ${facts.time}.`
+          : `Quick sync: ${facts.activity} for ${facts.kid}, ${facts.day} at ${facts.time}.`;
     case 'group_passed':
       return fr(language)
-        ? `Pour info: ${facts.name} a laisse tomber ${facts.activity} pour ${facts.kid}.`
-        : `Quick sync: ${facts.name} passed on ${facts.activity} for ${facts.kid}.`;
+        ? facts.name
+          ? `Pour info: ${facts.name} a laisse tomber ${facts.activity} pour ${facts.kid}.`
+          : `Pour info: ${facts.activity} pour ${facts.kid}.`
+        : facts.name
+          ? `Quick sync: ${facts.name} passed on ${facts.activity} for ${facts.kid}.`
+          : `Quick sync: passed on ${facts.activity} for ${facts.kid}.`;
     case 'group_kid_event':
       return fill(
         pick(
