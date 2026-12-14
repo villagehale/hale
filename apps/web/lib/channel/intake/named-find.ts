@@ -37,6 +37,19 @@ export function rawCatalogKeyword(text: string): string | null {
   return accepted === trimmed ? accepted : null;
 }
 
+/**
+ * The whole message, when it is not already one catalog keyword. A capture
+ * that timed out still searches this. It is not split into words.
+ */
+export function rawAskForFind(text: string): string | null {
+  const trimmed = text.replace(/\s+/gu, ' ').trim();
+  if (trimmed.length < 2 || trimmed.length > 80) return null;
+  if (acceptCatalogKeyword(trimmed) === trimmed) return null;
+  if (/\d/u.test(trimmed) || /[?？]/u.test(trimmed)) return null;
+  if (!/^[\p{L}][\p{L}\s'’-]*$/u.test(trimmed)) return null;
+  return trimmed;
+}
+
 export interface NamedFindResult {
   status: 'picks' | 'empty' | 'pending' | 'unavailable' | 'not_configured' | 'refused' | 'outside';
   lines: string[];
@@ -123,6 +136,8 @@ export async function runNamedFind(input: {
   now: Date;
   timeZone: string | null;
   householdNames: readonly string[];
+  /** The parent's message when capture timed out and it is not one catalog keyword. */
+  rawAsk?: string | null;
 }): Promise<NamedFindResult> {
   const town = input.town?.trim() ?? '';
   if (town !== '' && !isTorontoTown(town)) {
@@ -141,7 +156,10 @@ export async function runNamedFind(input: {
     ...(input.keyword ? [input.keyword] : []),
     ...(input.keywords ?? []),
   ]).filter((word) => !namesAPerson(word, input.householdNames));
-  const choice = catalogForKeywords(keywords, input.window);
+  const raw = keywords.length === 0 ? rawAskForFind(input.rawAsk ?? '') : null;
+  const choice = raw
+    ? { program: 'keyword' as const, keywords: [raw] }
+    : catalogForKeywords(keywords, input.window);
   if (!input.finder) {
     console.info({ outcome: 'not_configured' }, 'cold-start find: skipped: not_configured');
     return {

@@ -220,7 +220,7 @@ export interface ActivityPick {
    * Set when this row is not the activity, age, or day they asked for.
    * The find line carries this key.
    */
-  alternative?: 'nearby_age' | 'other_session' | 'other_activity';
+  alternative?: 'nearby_age' | 'other_session' | 'other_activity' | 'other_area';
 }
 
 /**

@@ -213,7 +213,7 @@ import type { ReplyIntent, ReplyIntentReader } from './intent';
 import { keepKidActivities } from './kid-activity-facts';
 import { keepKidProfiles } from './kid-profile-facts';
 import { intakeAsksLiveOpening, intakeAsksLiveOpeningFor } from './live-registration';
-import { rawCatalogKeyword, runNamedFind } from './named-find';
+import { rawAskForFind, rawCatalogKeyword, runNamedFind } from './named-find';
 import { type NumberOrigin, sourceCodeIsQr } from './number-origin';
 import {
   type CoparentGroupMode,
@@ -4300,6 +4300,7 @@ async function friendColdTurn(
     threadOnboardingV2Enabled() && step === 'activities' && coldFields.findLines.length === 0;
   // The whole message, or nothing. The model's fields are the other seed.
   const rawKeyword = activitiesOpen ? rawCatalogKeyword(inbound.body) : null;
+  const rawAsk = activitiesOpen ? rawAskForFind(inbound.body) : null;
   const earlyStarted = Date.now();
   const earlyFind =
     rawKeyword === null
@@ -4420,7 +4421,13 @@ async function friendColdTurn(
   const captureMissed = spoken.source === 'unsent';
   const modelKeywords = keywordsForFind(spoken.capture);
   const findKeywords =
-    modelKeywords.length > 0 ? modelKeywords : captureMissed && rawKeyword ? [rawKeyword] : [];
+    modelKeywords.length > 0
+      ? modelKeywords
+      : captureMissed && rawKeyword
+        ? [rawKeyword]
+        : captureMissed && rawAsk
+          ? [rawAsk]
+          : [];
   const findAsk = findKeywords[0] ?? null;
   const findAsked =
     Boolean(spoken.capture.findAsk) ||
@@ -4481,6 +4488,7 @@ async function friendColdTurn(
             town: session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
             keyword: findAsk,
             keywords: findKeywords,
+            rawAsk: captureMissed && modelKeywords.length === 0 ? rawAsk : null,
             window: findWindow,
             fit: {
               from: modelFit.from,

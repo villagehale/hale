@@ -19,7 +19,7 @@ import {
   type FriendVoiceInput,
 } from './friend-voice';
 import { type IntakeDeps, handleInboundSms } from './machine';
-import { namedFindLine, rawCatalogKeyword, runNamedFind } from './named-find';
+import { namedFindLine, rawAskForFind, rawCatalogKeyword, runNamedFind } from './named-find';
 import { EMPTY_ONBOARDING_CAPTURE, type OnboardingCapture } from './onboarding-turn';
 import { scriptedFriendVoice, withModelFields } from './scripted-friend-voice.fixture';
 import { loadOpenSession } from './session';
@@ -457,6 +457,45 @@ it('seeds the catalog from the whole message, not a word list', () => {
   expect(rawCatalogKeyword('no thanks')).toBe('no thanks');
   expect(rawCatalogKeyword('sign Leo up for the Saturday one')).toBeNull();
   expect(rawCatalogKeyword("I'm looking for music classes")).toBeNull();
+  expect(rawAskForFind("I'm looking for music classes")).toBe("I'm looking for music classes");
+  expect(rawAskForFind('swim')).toBeNull();
+  expect(rawAskForFind('which one?')).toBeNull();
+});
+
+it('searches the raw ask when capture times out on a longer message', async () => {
+  const calls: { keyword?: string | null }[] = [];
+  const finder: ActivityFinder = {
+    async find(_query, options) {
+      calls.push({ keyword: options?.toronto?.keyword });
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'Making Music',
+            ageFit: 'Age at least 3 yrs but less than 6 yrs,',
+            when: 'Thursdays 6:00 PM',
+            price: '$63.72',
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/making-music/214024',
+          },
+        ],
+      };
+    },
+  };
+  const { fake, transport, deps } = harness(finder, undefined, undefined, undefined, true);
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 3');
+  await say('A');
+  const done = await say("I'm looking for music classes");
+  expect(done.status).toBe('first_touch');
+  expect(calls.some((call) => call.keyword === "I'm looking for music classes")).toBe(true);
+  const sent = transport.bodies().join('\n');
+  expect(sent).toMatch(/Making Music/);
+  expect(sent).toMatch(/\?/);
+  expect(sent).not.toMatch(/What should I call you/);
 });
 
 function harness(

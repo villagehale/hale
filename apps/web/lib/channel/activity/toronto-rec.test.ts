@@ -11,6 +11,7 @@ import {
   TORONTO_DROP_IN_PAGE,
   TORONTO_DROP_IN_SOURCE,
   type TorontoRecClient,
+  activeNetSearchPattern,
   isTorontoTown,
   picksFromTorontoCatalog,
   readTorontoRec,
@@ -258,7 +259,13 @@ describe('City of Toronto recreation catalogs', () => {
   });
 
   it('reads ActiveNet music for a 3-year-old and keeps each section', async () => {
-    const seen: { keyword: string; dateAfter: string | null; page?: number }[] = [];
+    const seen: {
+      keyword: string;
+      dateAfter: string | null;
+      dateBefore?: string | null;
+      daysOfWeek?: string | null;
+      page?: number;
+    }[] = [];
     const client: TorontoRecClient = {
       async activeNet(input) {
         seen.push(input);
@@ -373,7 +380,13 @@ describe('City of Toronto recreation catalogs', () => {
   it('returns Young Artist for a 3-year-old when art is searched with its synonym', async () => {
     let inflight = 0;
     let maxInflight = 0;
-    const seen: { keyword: string; dateAfter: string | null; page?: number }[] = [];
+    const seen: {
+      keyword: string;
+      dateAfter: string | null;
+      dateBefore?: string | null;
+      daysOfWeek?: string | null;
+      page?: number;
+    }[] = [];
     const client: TorontoRecClient = {
       async activeNet(input) {
         inflight += 1;
@@ -731,6 +744,246 @@ describe('City of Toronto recreation catalogs', () => {
     expect(seen).toContain('music');
     expect(found.found).toBe(true);
     if (found.found) expect(found.picks.some((pick) => pick.url?.includes('214024'))).toBe(true);
+  });
+
+  it('asks the catalog for the day and the dates, and never for an age', () => {
+    const body = activeNetSearchPattern({
+      keyword: 'soccer',
+      dateAfter: '2027-07-01',
+      dateBefore: '2027-08-31',
+      daysOfWeek: '1000001',
+    });
+    const pattern = body.activity_search_pattern;
+    expect(pattern.days_of_week).toBe('1000001');
+    expect(pattern.date_after).toBe('2027-07-01');
+    expect(pattern.date_before).toBe('2027-08-31');
+    expect(pattern.activity_keyword).toBe('soccer');
+    const encoded = JSON.stringify(body);
+    expect(encoded).not.toMatch(/min_age|age_min|age_max/);
+    expect(encoded).not.toMatch(/\b36\b/);
+  });
+
+  it('drops a different activity when the catalog sent no category', async () => {
+    const read = await readTorontoRec(QUERY, {
+      ageMonths: [36],
+      client: catalogClient([
+        row({
+          id: 1,
+          name: 'Adapted Multi-Sport',
+          age_min_year: 3,
+          age_max_year: 6,
+          location: { label: 'Humberwood Cmty Centre' },
+        }),
+        row({
+          id: 2,
+          name: 'Soccer: Instructional',
+          age_min_year: 3,
+          age_max_year: 6,
+          days_of_week: 'Sat',
+          location: { label: 'Scarborough Village Rec Centre' },
+        }),
+      ]),
+      program: 'keyword',
+      keyword: 'soccer',
+      fit: { activity: null, locality: 'Scarborough', from: null, until: null },
+    });
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks.map((pick) => pick.name)).toEqual(['Soccer: Instructional']);
+    expect(read.picks[0]?.alternative).toBeUndefined();
+  });
+
+  it('does not present hockey skills as skating when the row has no category', async () => {
+    const read = await readTorontoRec(QUERY, {
+      ageMonths: [36],
+      client: catalogClient([
+        row({ id: 1, name: 'Hockey Skills', age_min_year: 3, age_max_year: 6 }),
+        row({ id: 2, name: 'Learn to Skate', age_min_year: 3, age_max_year: 6 }),
+      ]),
+      program: 'keyword',
+      keyword: 'skating lessons',
+    });
+    expect(read.status === 'picks' && read.picks?.map((pick) => pick.name)).toEqual([
+      'Learn to Skate',
+    ]);
+    expect(read.status === 'picks' && read.picks?.[0]?.alternative).toBeUndefined();
+  });
+
+  it('marks a 5-to-16 class in the program name as the wrong age for a 3-year-old', async () => {
+    const read = await readTorontoRec(QUERY, {
+      ageMonths: [36],
+      client: catalogClient([
+        row({
+          id: 1,
+          name: 'Adapted Ultra Swim - Beginner (ages 5-16)',
+          age_description: 'Beginner',
+        }),
+      ]),
+      program: 'keyword',
+      keyword: 'swim lessons',
+      fit: { activity: 'swim', locality: null, from: null, until: null },
+    });
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks?.[0]) throw new Error('expected nearest');
+    expect(read.picks[0].alternative).toBe('nearby_age');
+    expect(read.picks[0].name).toContain('ages 5-16');
+  });
+
+  it('keeps an open maximum of 0 as no maximum', async () => {
+    const read = await readTorontoRec(QUERY, {
+      ageMonths: [36],
+      client: catalogClient([
+        row({ id: 1, name: 'Soccer', age_min_year: 3, age_max_year: 0, category: 'soccer' }),
+      ]),
+      program: 'keyword',
+      keyword: 'soccer',
+      fit: { activity: 'soccer', locality: null, from: null, until: null },
+    });
+    expect(read.status === 'picks' && read.picks?.[0]?.alternative).toBeUndefined();
+    expect(read.status === 'picks' && read.picks?.[0]?.name).toBe('Soccer');
+  });
+
+  it('marks a weekday session when the ask is the weekend, and sends that day mask', async () => {
+    const seen: { daysOfWeek?: string | null; dateBefore?: string | null }[] = [];
+    const client: TorontoRecClient = {
+      async activeNet(input) {
+        seen.push(input);
+        return [
+          row({
+            id: 1,
+            name: 'Soccer',
+            category: 'soccer',
+            age_min_year: 3,
+            age_max_year: 6,
+            days_of_week: 'Mon',
+          }),
+          row({
+            id: 2,
+            name: 'Soccer Saturday',
+            category: 'soccer',
+            age_min_year: 3,
+            age_max_year: 6,
+            days_of_week: 'Sat',
+          }),
+        ];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(QUERY, {
+      ageMonths: [36],
+      client,
+      program: 'weekend',
+      keyword: 'soccer',
+      fit: { activity: 'soccer', locality: null, from: null, until: null },
+    });
+    expect(seen[0]?.daysOfWeek).toBe('1000001');
+    expect(read.status === 'picks' && read.picks?.map((pick) => pick.name)).toEqual([
+      'Soccer Saturday',
+    ]);
+    expect(read.status === 'picks' && read.picks?.[0]?.alternative).toBeUndefined();
+  });
+
+  it('marks soccer in another part of the city when nothing is in the district', async () => {
+    const read = await readTorontoRec(QUERY, {
+      ageMonths: [36],
+      client: catalogClient([
+        row({
+          id: 1,
+          name: 'Soccer',
+          category: 'soccer',
+          age_min_year: 3,
+          age_max_year: 6,
+          location: { label: 'Humberwood Cmty Centre' },
+        }),
+      ]),
+      program: 'keyword',
+      keyword: 'soccer',
+      fit: { activity: 'soccer', locality: 'Scarborough', from: null, until: null },
+    });
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks?.[0]) throw new Error('expected nearest');
+    expect(read.picks[0].name).toBe('Soccer');
+    expect(read.picks[0].alternative).toBe('other_area');
+  });
+
+  it('offers the closest camp when the season window comes back empty', async () => {
+    const client: TorontoRecClient = {
+      async activeNet(input) {
+        if (input.dateBefore) return [];
+        return [
+          row({
+            id: 12,
+            name: 'March Break Camp',
+            category: 'camp',
+            age_min_year: 4,
+            age_max_year: 12,
+            date_range_start: '2027-03-15',
+            date_range_end: '2027-03-19',
+          }),
+        ];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(QUERY, {
+      ageMonths: [60],
+      client,
+      program: 'keyword',
+      keyword: 'camp',
+      fit: { activity: 'camp', locality: null, from: '2027-07-01', until: '2027-08-31' },
+    });
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks?.[0]) throw new Error('expected nearest');
+    expect(read.picks[0].name).toBe('March Break Camp');
+    expect(read.picks[0].alternative).toBe('other_session');
+  });
+
+  it('marks Ultra Swim as the wrong age when it is the only swim row for a 3-year-old', async () => {
+    const read = await readTorontoRec(QUERY, {
+      ageMonths: [36],
+      client: catalogClient([
+        row({
+          id: 1,
+          name: 'Adapted Ultra Swim - Beginner',
+          age_min_year: 5,
+          age_max_year: 17,
+          age_description: 'Age at least 5 yrs but less than 17 yrs,',
+        }),
+      ]),
+      program: 'swim',
+    });
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks?.[0]) throw new Error('expected nearest');
+    expect(read.picks[0].name).toContain('Ultra Swim');
+    expect(read.picks[0].alternative).toBe('nearby_age');
+  });
+
+  it('does not offer a 6-to-8 class as a fit for a 3-year-old', async () => {
+    const read = await readTorontoRec(QUERY, {
+      ageMonths: [36],
+      client: catalogClient([
+        row({
+          id: 1,
+          name: 'Volleyball',
+          category: 'volleyball',
+          age_min_year: 6,
+          age_max_year: 8,
+        }),
+      ]),
+      program: 'keyword',
+      keyword: 'volleyball',
+      fit: { activity: 'volleyball', locality: null, from: null, until: null },
+    });
+    expect(read.status === 'picks' && read.picks?.[0]?.alternative).toBe('nearby_age');
   });
 
   it('falls through to web search when the catalog cannot be read', async () => {

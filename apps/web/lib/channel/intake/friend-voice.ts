@@ -3647,6 +3647,16 @@ function judgeInputFor(given: FriendVoiceInput, capture: OnboardingCapture): Fri
     capture.parentName && !given.parentName ? { ...given, parentName: capture.parentName } : given;
   if (input.step === 'find_show' || input.step === 'connected') return input;
   if (yesToLink(input, capture)) return input;
+  // A listing is judged as the find. Advancing it grades the listing against
+  // the next walk gap, and a draft that names the class is refused.
+  if (
+    input.findAsked === true &&
+    input.findLines.length > 0 &&
+    input.search?.ran === true &&
+    input.findPending !== true
+  ) {
+    return input;
+  }
   if (!input.checklist && !capture.stopAsking) return input;
   const remaining = input.checklist
     ? onboardingMissing(checklistAfter(input.checklist, capture))
@@ -5164,7 +5174,7 @@ export function retryProblem(
         return 'This reply asks nothing, and a search just ran. End with exactly one question about the listing: offer to sign up, show more times, or check another day. Set listingNext true and asksName false. Set asksCount to 1. Do not ask their name, a postal code, or Google. Write it again.';
       }
       if (detail === 'listing_next') {
-        return "This reply follows a listing. The one question is about that listing: offer to sign up, show more times, or check another day. Do not ask their name, a postal code, Google, or any other item of the walk. Set listingNext true and asksName false. When a line's alternative is nearby_age, say that age does not fit and offer it as the nearest. When it is other_activity, say it is a different activity and offer it as the nearest. When price is null, say no price is posted. Write it again.";
+        return "This reply follows a listing. The one question is about that listing: offer to sign up, show more times, or check another day. Do not ask their name, a postal code, Google, or any other item of the walk. Set listingNext true and asksName false. When a line's alternative is nearby_age, say that age does not fit and offer it as the nearest. When it is other_activity, say it is a different activity and offer it as the nearest. When it is other_session, say it is a different day or season and offer it as the nearest. When it is other_area, say it is in a different part of the city and offer it as the nearest. When price is null, say no price is posted. Write it again.";
       }
       if (detail === 'asks_nothing') {
         if (threadOnboardingV2Enabled() && input?.step === 'google') {
