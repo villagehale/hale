@@ -213,7 +213,7 @@ import type { ReplyIntent, ReplyIntentReader } from './intent';
 import { keepKidActivities } from './kid-activity-facts';
 import { keepKidProfiles } from './kid-profile-facts';
 import { intakeAsksLiveOpening, intakeAsksLiveOpeningFor } from './live-registration';
-import { runNamedFind } from './named-find';
+import { runNamedFind, seedFindKeywords } from './named-find';
 import { type NumberOrigin, sourceCodeIsQr } from './number-origin';
 import {
   type CoparentGroupMode,
@@ -4296,6 +4296,64 @@ async function friendColdTurn(
         }),
   };
   const captureStarted = Date.now();
+  const activitiesOpen =
+    threadOnboardingV2Enabled() && step === 'activities' && coldFields.findLines.length === 0;
+  const seed = activitiesOpen ? seedFindKeywords(inbound.body) : [];
+  const seedWindow =
+    activitiesOpen && /\b(saturday|sunday|weekend)\b/i.test(inbound.body)
+      ? ('weekend' as const)
+      : null;
+  const earlyStarted = Date.now();
+  const earlyFind =
+    activitiesOpen && (seed.length > 0 || seedWindow)
+      ? runNamedFind({
+          finder: deps.weekFinder ?? null,
+          town: session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
+          keyword: seed[0] ?? null,
+          keywords: seed,
+          window: seedWindow,
+          fit: {
+            from: null,
+            until: null,
+            activity: null,
+            locality: session.firstTouch?.place?.district ?? null,
+          },
+          ageMonths: session.collected.children.flatMap((child) =>
+            child.ageMonths == null ? [] : [child.ageMonths],
+          ),
+          now,
+          timeZone,
+          householdNames: session.collected.children.flatMap((child) =>
+            child.name ? [child.name] : [],
+          ),
+        })
+      : null;
+  const listingSpeak = (found: Awaited<ReturnType<typeof runNamedFind>>, asked: boolean) =>
+    friendSpeak(
+      deps,
+      { transcript: heardTranscript, door: ctx.pipe },
+      friendFields(step, language, friendAddress(ctx), {
+        ...coldFields,
+        findLines: found.lines,
+        findGroups: [],
+        ...(found.search ? { search: found.search } : {}),
+        ...(found.pending ? { findPending: true } : {}),
+        ...(found.catalogOutside ? { catalogOutside: found.catalogOutside } : {}),
+        ...(asked ? { findAsked: true } : {}),
+      }),
+      { ...speakOptions, listingSend: true },
+    );
+  // The listing starts when the catalog returns, while capture is still in flight.
+  // It is sent only when the capture agrees with the seed, or the capture never returned.
+  let speculativeListingStartedAt = 0;
+  const speculativeListing =
+    earlyFind === null
+      ? null
+      : earlyFind.then((found) => {
+          speculativeListingStartedAt = Date.now();
+          return listingSpeak(found, seed.length > 0);
+        });
+  void speculativeListing?.catch(() => {});
   const drafted = await friendSpeak(
     deps,
     { transcript: heardTranscript, door: ctx.pipe },
@@ -4360,11 +4418,47 @@ async function friendColdTurn(
     }
   }
   if (!alreadyRecorded && (await handedOff())) return { status: 'duplicate' };
-  const findKeywords = keywordsForFind(spoken.capture);
+  const captureMissed = spoken.source === 'unsent';
+  const modelKeywords = keywordsForFind(spoken.capture);
+  const findKeywords = modelKeywords.length > 0 ? modelKeywords : captureMissed ? seed : [];
   const findAsk = findKeywords[0] ?? null;
   const findAsked =
-    Boolean(spoken.capture.findAsk) || (spoken.capture.findKeywords?.length ?? 0) > 0;
-  const findWindow = spoken.capture.findWindow === 'weekend' ? 'weekend' : null;
+    Boolean(spoken.capture.findAsk) ||
+    (spoken.capture.findKeywords?.length ?? 0) > 0 ||
+    (captureMissed && findKeywords.length > 0);
+  const findWindow =
+    spoken.capture.findWindow === 'weekend' || (captureMissed && seedWindow) ? 'weekend' : null;
+  const modelFit = {
+    from: spoken.capture.findFrom ?? null,
+    until: spoken.capture.findUntil ?? null,
+    activity: spoken.capture.findActivity ?? null,
+  };
+  const seedAgrees =
+    !modelFit.from &&
+    !modelFit.until &&
+    !modelFit.activity &&
+    seed.length > 0 &&
+    findKeywords[0]?.toLowerCase() === seed[0]?.toLowerCase() &&
+    (seedWindow === null || spoken.capture.findWindow === 'weekend');
+  const reuseEarly = earlyFind !== null && (captureMissed || seedAgrees);
+  // A capture that timed out with nothing to search still owes a reply.
+  // The normal budget writes it. A find below is that reply instead.
+  let settledCapture = false;
+  if (
+    captureMissed &&
+    !findAsk &&
+    !findWindow &&
+    spoken.capture.stopAsking !== true &&
+    spoken.capture.connectGoogle !== true
+  ) {
+    settledCapture = true;
+    spoken = await friendSpeak(
+      deps,
+      { transcript: heardTranscript, door: ctx.pipe },
+      friendFields(step, language, friendAddress(ctx), coldFields),
+      { ...speakOptions, settleCapture: true },
+    );
+  }
   // A yes to the one Google link is that card. The activity is kept, and the
   // find waits, so this turn still sends the card instead of a second draft.
   const connectorYes = spoken.capture.connectGoogle === true;
@@ -4376,44 +4470,41 @@ async function friendColdTurn(
     (findAsk || findWindow)
   ) {
     const catalogStarted = Date.now();
-    const found = await runNamedFind({
-      finder: deps.weekFinder ?? null,
-      town: session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
-      keyword: findAsk,
-      keywords: findKeywords,
-      window: findWindow,
-      fit: {
-        from: spoken.capture.findFrom ?? null,
-        until: spoken.capture.findUntil ?? null,
-        activity: spoken.capture.findActivity ?? null,
-        locality: session.firstTouch?.place?.district ?? null,
-      },
-      ageMonths: session.collected.children.flatMap((child) =>
-        child.ageMonths == null ? [] : [child.ageMonths],
-      ),
-      now,
-      timeZone,
-      householdNames: session.collected.children.flatMap((child) =>
-        child.name ? [child.name] : [],
-      ),
-    });
-    const catalogMs = Date.now() - catalogStarted;
+    const found =
+      reuseEarly && earlyFind
+        ? await earlyFind
+        : await runNamedFind({
+            finder: deps.weekFinder ?? null,
+            town: session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
+            keyword: findAsk,
+            keywords: findKeywords,
+            window: findWindow,
+            fit: {
+              from: modelFit.from,
+              until: modelFit.until,
+              activity: modelFit.activity,
+              locality: session.firstTouch?.place?.district ?? null,
+            },
+            ageMonths: session.collected.children.flatMap((child) =>
+              child.ageMonths == null ? [] : [child.ageMonths],
+            ),
+            now,
+            timeZone,
+            householdNames: session.collected.children.flatMap((child) =>
+              child.name ? [child.name] : [],
+            ),
+          });
+    const catalogWaitMs = Date.now() - catalogStarted;
+    const catalogMs = reuseEarly ? Date.now() - earlyStarted : catalogWaitMs;
     const listingStarted = Date.now();
-    const second = await friendSpeak(
-      deps,
-      { transcript: heardTranscript, door: ctx.pipe },
-      friendFields(step, language, friendAddress(ctx), {
-        ...coldFields,
-        findLines: found.lines,
-        findGroups: [],
-        ...(found.search ? { search: found.search } : {}),
-        ...(found.pending ? { findPending: true } : {}),
-        ...(found.catalogOutside ? { catalogOutside: found.catalogOutside } : {}),
-        ...(findAsked ? { findAsked: true } : {}),
-      }),
-      { ...speakOptions, listingSend: true },
-    );
-    const listingMs = Date.now() - listingStarted;
+    const second =
+      reuseEarly && speculativeListing
+        ? await speculativeListing
+        : await listingSpeak(found, findAsked);
+    const listingMs =
+      reuseEarly && speculativeListingStartedAt > 0
+        ? Date.now() - speculativeListingStartedAt
+        : Date.now() - listingStarted;
     spoken = { ...second, capture: mergeCaptures(spoken.capture, second.capture) };
     if (found.pending && found.subject) owedSubject = found.subject;
     catalogUrls = found.urls;
@@ -4447,15 +4538,26 @@ async function friendColdTurn(
       {
         captureMs,
         catalogMs,
+        catalogWaitMs,
+        overlapped: reuseEarly,
         listingMs,
         toSendMs: Date.now() - captureStarted,
         sent: listingSent,
+        captureMissed,
       },
       'cold-start find: listing sent',
     );
     if (searchedHandOff) {
       return { status: 'ignored', reason: 'no_open_conversation', walkHandOff: searchedHandOff };
     }
+  }
+  if (!settledCapture && !listingSent && spoken.source === 'unsent' && !friendOutbound(spoken)) {
+    spoken = await friendSpeak(
+      deps,
+      { transcript: heardTranscript, door: ctx.pipe },
+      friendFields(step, language, friendAddress(ctx), coldFields),
+      { ...speakOptions, settleCapture: true },
+    );
   }
   const tookTheLink =
     coparentLink === true &&

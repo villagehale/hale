@@ -21,6 +21,100 @@ import { dayKeyIn } from '~/lib/plan/spine';
  */
 export const NAMED_FIND_BUDGET_MS = 5_000;
 
+/**
+ * Words that are not a catalog search. A lesson phrase is kept whole so
+ * "skating lessons" is not the skate drop-in catalog.
+ */
+const FIND_SEED_SKIP = new Set([
+  'the',
+  'and',
+  'for',
+  'with',
+  'this',
+  'that',
+  'what',
+  'whats',
+  'about',
+  'kids',
+  'kid',
+  'child',
+  'children',
+  'year',
+  'years',
+  'old',
+  'please',
+  'hale',
+  'hey',
+  'can',
+  'you',
+  'your',
+  'our',
+  'any',
+  'some',
+  'just',
+  'like',
+  'love',
+  'into',
+  'from',
+  'they',
+  'them',
+  'she',
+  'her',
+  'his',
+  'who',
+  'how',
+  'are',
+  'was',
+  'does',
+  'doing',
+  'looking',
+  'look',
+  'find',
+  'finding',
+  'want',
+  'wanted',
+  'need',
+  'class',
+  'classes',
+  'program',
+  'programs',
+  'saturday',
+  'sunday',
+  'weekend',
+  'summer',
+  'winter',
+  'spring',
+  'fall',
+  'autumn',
+  'march',
+  'break',
+  'camp',
+  'camps',
+  'near',
+  'nearby',
+  'city',
+  'toronto',
+]);
+
+/**
+ * Catalog words from the parent's message, so the search can start before the
+ * capture model returns. Empty when the message does not name an activity.
+ * A lesson stays one phrase.
+ */
+export function seedFindKeywords(text: string): string[] {
+  const lesson = /\b(\p{L}+)\s+(lessons?)\b/iu.exec(text);
+  if (lesson?.[1] && lesson[2] && !FIND_SEED_SKIP.has(lesson[1].toLowerCase())) {
+    const phrase = acceptCatalogKeywords([`${lesson[1]} ${lesson[2]}`]);
+    if (phrase.length > 0) return phrase;
+  }
+  const tokens = text
+    .replace(/['’]/gu, '')
+    .split(/[^\p{L}]+/u)
+    .map((word) => word.trim())
+    .filter((word) => word.length >= 3 && !FIND_SEED_SKIP.has(word.toLowerCase()));
+  return acceptCatalogKeywords(tokens);
+}
+
 export interface NamedFindResult {
   status: 'picks' | 'empty' | 'pending' | 'unavailable' | 'not_configured' | 'refused' | 'outside';
   lines: string[];

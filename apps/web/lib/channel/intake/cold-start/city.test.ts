@@ -125,21 +125,15 @@ describe('readColdStartMessage', { timeout: 20_000 }, () => {
     }
   });
 
-  it('places a shared census name that is not Toronto as the Canadian city', async () => {
-    const london = await readColdStartMessage('London');
-    expect(london.placeStatus).toBe('known');
-    expect(london.place).toMatchObject({
-      city: 'London',
-      countryCode: 'CA',
-      province: 'Ontario',
-    });
-    const kingston = await readColdStartMessage('Kingston');
-    expect(kingston.placeStatus).toBe('known');
-    expect(kingston.place).toMatchObject({
-      city: 'Kingston',
-      countryCode: 'CA',
-      province: 'Ontario',
-    });
+  it('leaves a name the census lists more than once ambiguous', async () => {
+    for (const text of ['London', 'Kingston']) {
+      const read = await readColdStartMessage(text);
+      expect(read.place).toBeNull();
+      expect(read.placeStatus).toBe('ambiguous');
+    }
+  });
+
+  it('places Vancouver without asking which city', async () => {
     const vancouver = await readColdStartMessage("we're in vancouver");
     expect(vancouver.placeStatus).toBe('known');
     expect(vancouver.place).toMatchObject({

@@ -183,21 +183,10 @@ export const FRIEND_ATTEMPT_TIMEOUT_MS = 12_000;
 const FAST_ATTEMPT_TIMEOUT_MS = 8_000;
 
 /**
- * Find capture. Low effort, thinking off, the normal token cap. The listing
- * that follows stays on the normal lane. One repair if this attempt does not
- * return. A third compose is what pushed a find past 25s.
- */
-export const FIND_CAPTURE_TIMEOUT_MS = 4_000;
-export const FIND_CAPTURE_REPAIR_TIMEOUT_MS = 3_000;
-
-/** The listing the parent reads. One quality compose, then at most one repair. */
-export const LISTING_ATTEMPT_TIMEOUT_MS = 9_000;
-export const LISTING_REPAIR_TIMEOUT_MS = 3_000;
-
-/**
- * The p50 the find path is built for: quick capture, one catalog round, one
- * listing. 2s + 1s + 6s. The worst case is those caps plus the two repairs
- * and the catalog budget, and it stays under {@link FIND_TURN_WORST_TARGET_MS}.
+ * The find turn is built for these stage times when capture and the catalog
+ * read overlap: 2s + 6s of the listing, with the catalog inside the capture.
+ * They are targets, not abort caps. A timeout never ends the turn with nothing
+ * sent. {@link FIND_TURN_WORST_TARGET_MS} is the ceiling for a live turn.
  */
 export const FIND_TURN_P50_STAGES_MS = {
   capture: 2_000,
@@ -547,8 +536,10 @@ export interface FriendComposeOptions {
   /** After a timeout: Haiku, thinking off, a short answer. Still the model. */
   fast?: boolean;
   /**
-   * Find capture. Haiku, thinking off, low effort, the normal token cap.
-   * The listing reply does not use this.
+   * Find capture. Thinking off, low effort, the normal token cap, on the
+   * capture client (gemini-4-hydrogen) when one was given. The listing the
+   * parent reads does not use this. A capture that does not return is not
+   * the end of the turn.
    */
   quick?: boolean;
   /** Stops the hung call when the attempt budget runs out. */
@@ -765,9 +756,15 @@ export interface SpeakOptions {
   attemptTimeoutMs?: number;
   /**
    * A find listing. The first draft is the one the parent waits on. One repair
-   * if the judge will not send it, then the turn stops.
+   * if the judge will not send it. A timeout still gets the faster pass, so
+   * the turn does not end with nothing sent.
    */
   listingSend?: boolean;
+  /**
+   * The activities capture already failed to return. This compose is the reply
+   * the parent is owed, on the normal budget, not another short capture.
+   */
+  settleCapture?: boolean;
   /**
    * The exact title or subject the model chose to mention. Null means the
    * reply adds no specific from the synced data. Code checks the choice; it
@@ -3708,7 +3705,9 @@ function scheduleLimits(input: FriendVoiceInput): ScheduleLimits {
 /** The activities answer, before a listing is in hand. One quick compose reads the find. */
 function preSearchActivities(
   input: Pick<FriendVoiceInput, 'step' | 'retry' | 'findLines' | 'search'>,
+  settleCapture: boolean,
 ): boolean {
+  if (settleCapture) return false;
   if (!threadOnboardingV2Enabled() || input.retry) return false;
   if (input.step !== 'activities') return false;
   if (input.findLines.length > 0 || input.search?.ran === true) return false;
@@ -4670,12 +4669,7 @@ export async function speakFriend(
   };
 
   const firstPrompt = options.prompt === 'short' ? 'short' : 'full';
-  const captureQuick = preSearchActivities(base);
-  const firstBudget = captureQuick
-    ? FIND_CAPTURE_TIMEOUT_MS
-    : options.listingSend
-      ? LISTING_ATTEMPT_TIMEOUT_MS
-      : undefined;
+  const captureQuick = preSearchActivities(base, options.settleCapture === true);
   const first = await attempt(
     firstPrompt,
     base,
@@ -4683,7 +4677,6 @@ export async function speakFriend(
     false,
     false,
     captureQuick,
-    firstBudget,
   );
   if ('prose' in first) {
     return finish(
@@ -4697,41 +4690,17 @@ export async function speakFriend(
       { asksActivities: first.asksActivities, wantsLinks: first.wantsLinks },
     );
   }
-  // The capture did not return. One shorter pass, then stop. A full retry here
-  // is another model call before the catalog, and the find runs out of its budget.
+  // The capture did not return. Do not page and do not spend another attempt
+  // that can end with nothing: the machine searches from the parent's words
+  // and the listing is the reply that gets sent.
   if (captureQuick && first.fail === 'model_failed') {
-    const again = await attempt(
-      'short',
-      input,
-      true,
-      false,
-      false,
-      true,
-      FIND_CAPTURE_REPAIR_TIMEOUT_MS,
-    );
-    if ('prose' in again) {
-      return finish(
-        again.prose,
-        again.bubbles,
-        'retry',
-        mergeCaptures(first.capture, again.capture),
-        again.step,
-        again.asks,
-        again.placeAsk,
-        { asksActivities: again.asksActivities, wantsLinks: again.wantsLinks },
-      );
-    }
-    return failed(again.fail, mergeCaptures(first.capture, again.capture));
+    const result = unsent(first.fail, input.step);
+    return withSignupAsk({ ...result, capture: factsOnly(withPre(first.capture)) });
   }
   // A caller that set the budget (the opening turn, 4.5s twice, under ten seconds)
-  // keeps that ceiling. The faster pass is for a hang at the normal 12s budget.
-  // A listing has its own repair below, and does not add this pass as well.
-  if (
-    first.fail === 'model_failed' &&
-    first.timedOut &&
-    options.attemptTimeoutMs == null &&
-    options.listingSend !== true
-  ) {
+  // keeps that ceiling. The faster pass is for a hang at the normal 12s budget,
+  // including a listing. Stopping here would send the parent nothing.
+  if (first.fail === 'model_failed' && first.timedOut && options.attemptTimeoutMs == null) {
     return fastReply(input, first.capture);
   }
   if (firstPrompt === 'short') {
@@ -4773,10 +4742,6 @@ export async function speakFriend(
     'short',
     retryInput,
     options.listingSend === true ? true : !keepAnswering,
-    false,
-    false,
-    false,
-    options.listingSend ? LISTING_REPAIR_TIMEOUT_MS : undefined,
   );
   if ('prose' in second) {
     console.info({ recovered: true, step: input.step }, 'onboarding-friend: retry recovered');
@@ -4796,6 +4761,9 @@ export async function speakFriend(
     );
   }
   if (options.listingSend) {
+    if (second.timedOut && options.attemptTimeoutMs == null) {
+      return fastReply(retryInput, mergeCaptures(first.capture, second.capture));
+    }
     return failed(second.fail, mergeCaptures(first.capture, second.capture));
   }
   if (second.timedOut && options.attemptTimeoutMs == null) {
@@ -5862,19 +5830,29 @@ export function parseReplyTool(raw: unknown): FriendComposed {
   return composedFromReply(replySchema.parse(raw));
 }
 
-export function createFriendVoiceComposer(client: AgentClient | null): FriendVoiceComposer {
+export function createFriendVoiceComposer(
+  client: AgentClient | null,
+  /**
+   * Find capture only. Production passes a client pinned to gemini-4-hydrogen.
+   * The listing stays on `client`. Absent, capture uses `client` too.
+   */
+  captureClient?: AgentClient | null,
+): FriendVoiceComposer {
   return {
     async compose(input, options) {
-      if (!client) throw new Error('onboarding-friend: voice_unavailable');
+      const active = options?.quick === true && captureClient ? captureClient : client;
+      if (!active) throw new Error('onboarding-friend: voice_unavailable');
       const short = options?.prompt === 'short';
       const { skill, extras } = await friendComposePrompt(input, short);
       // Annotated: a ternary with pickLane widens `model` to string, which is not a lane.
+      // Quick capture is thinking-off. The capture client pins gemini-4-hydrogen
+      // over this lane id. The listing stays on the caller's client.
       const lane: LaneConfig =
         options?.fast === true || options?.quick === true
           ? { model: HAIKU_MODEL, thinking: 'disabled', effort: 'low' }
           : pickLane(skill.meta.task);
       const { value } = await forceToolJson({
-        client,
+        client: active,
         lane,
         system: skill.instructions,
         systemExtras: extras,

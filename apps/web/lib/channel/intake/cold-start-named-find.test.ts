@@ -12,17 +12,14 @@ import {
   makeFakeDb,
 } from './fakes';
 import {
-  FIND_CAPTURE_REPAIR_TIMEOUT_MS,
-  FIND_CAPTURE_TIMEOUT_MS,
   FIND_TURN_P50_STAGES_MS,
   FIND_TURN_P50_TARGET_MS,
   FIND_TURN_WORST_TARGET_MS,
+  FriendAttemptTimeout,
   type FriendVoiceInput,
-  LISTING_ATTEMPT_TIMEOUT_MS,
-  LISTING_REPAIR_TIMEOUT_MS,
 } from './friend-voice';
 import { type IntakeDeps, handleInboundSms } from './machine';
-import { NAMED_FIND_BUDGET_MS, namedFindLine, runNamedFind } from './named-find';
+import { namedFindLine, runNamedFind, seedFindKeywords } from './named-find';
 import { EMPTY_ONBOARDING_CAPTURE, type OnboardingCapture } from './onboarding-turn';
 import { scriptedFriendVoice, withModelFields } from './scripted-friend-voice.fixture';
 import { loadOpenSession } from './session';
@@ -327,18 +324,10 @@ it('answers an activity with one quick capture and one listing reply, and no ret
   expect(elapsed).toBeLessThan(500);
 });
 
-it('keeps a find turn inside the p50 budget when the stages take their budgeted time', async () => {
+it('reads the catalog while capture is still running', async () => {
   const stages = FIND_TURN_P50_STAGES_MS;
-  const worst =
-    FIND_CAPTURE_TIMEOUT_MS +
-    FIND_CAPTURE_REPAIR_TIMEOUT_MS +
-    NAMED_FIND_BUDGET_MS +
-    LISTING_ATTEMPT_TIMEOUT_MS +
-    LISTING_REPAIR_TIMEOUT_MS;
-  expect(stages.capture + stages.catalog + stages.listing).toBeLessThanOrEqual(
-    FIND_TURN_P50_TARGET_MS,
-  );
-  expect(worst).toBeLessThan(FIND_TURN_WORST_TARGET_MS);
+  expect(stages.capture + stages.listing).toBeLessThanOrEqual(FIND_TURN_P50_TARGET_MS);
+  expect(stages.capture + stages.catalog + stages.listing).toBeLessThan(FIND_TURN_WORST_TARGET_MS);
   // The shape that took 14–48s: a capture, three serial page waits, and a listing plus a retry.
   const serialCounterfactual = stages.capture + stages.catalog * 3 + stages.listing * 2;
   const finder: ActivityFinder = {
@@ -385,6 +374,8 @@ it('keeps a find turn inside the p50 budget when the stages take their budgeted 
       | {
           captureMs?: number;
           catalogMs?: number;
+          catalogWaitMs?: number;
+          overlapped?: boolean;
           listingMs?: number;
           toSendMs?: number;
           sent?: boolean;
@@ -397,18 +388,19 @@ it('keeps a find turn inside the p50 budget when the stages take their budgeted 
           'serial full compose, judge retries, serial catalog pages, second full compose',
         stagesMs: stages,
         serialCounterfactualMs: serialCounterfactual,
-        worstCapMs: worst,
+        worstCapMs: FIND_TURN_WORST_TARGET_MS,
         measuredMs: elapsed,
         logged: fields,
       },
       'cold-start find: timing',
     );
     expect(fields?.sent).toBe(true);
+    expect(fields?.overlapped).toBe(true);
     expect(fields?.captureMs).toBeGreaterThanOrEqual(stages.capture - 100);
-    expect(fields?.catalogMs).toBeGreaterThanOrEqual(stages.catalog - 50);
+    expect(fields?.catalogWaitMs).toBeLessThan(stages.catalog);
     expect(fields?.listingMs).toBeGreaterThanOrEqual(stages.listing - 100);
-    expect(fields?.toSendMs).toBeLessThan(FIND_TURN_P50_TARGET_MS + 1_500);
-    expect(elapsed).toBeLessThan(FIND_TURN_P50_TARGET_MS + 1_500);
+    // The listing starts while capture is still running, so the wait is not the sum.
+    expect(fields?.toSendMs).toBeLessThan(stages.capture + stages.listing);
     expect(elapsed).toBeLessThan(serialCounterfactual);
     expect(transport.bodies().filter((body) => body.includes('Ultra Swim'))).toHaveLength(1);
   } finally {
@@ -416,11 +408,60 @@ it('keeps a find turn inside the p50 budget when the stages take their budgeted 
   }
 }, 20_000);
 
+it('sends a reply when every capture attempt times out', async () => {
+  const finder: ActivityFinder = {
+    async find() {
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'Ultra Swim',
+            ageFit: 'Age at least 3 yrs but less than 6 yrs,',
+            when: 'Thursdays 6:00 PM',
+            price: null,
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: 'https://www.toronto.ca/explore-enjoy/recreation/swimming/',
+          },
+        ],
+      };
+    },
+  };
+  let captures = 0;
+  const { fake, transport, deps } = harness(
+    finder,
+    undefined,
+    (quick, lines) => {
+      if (quick && lines === 0) captures += 1;
+    },
+    undefined,
+    true,
+  );
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 3');
+  await say('A');
+  const done = await say('swim');
+  expect(captures).toBeGreaterThan(0);
+  expect(done.status).toBe('first_touch');
+  const sent = transport.bodies().join('\n');
+  expect(sent).toMatch(/Ultra Swim/);
+  expect(sent.trim().length).toBeGreaterThan(0);
+});
+
+it('keeps a lesson phrase as the catalog word', () => {
+  expect(seedFindKeywords('skating lessons')).toEqual(['skating lessons']);
+  expect(seedFindKeywords("I'm looking for music classes")).toEqual(['music']);
+  expect(seedFindKeywords('swim')).toEqual(['swim']);
+});
+
 function harness(
   finder: ActivityFinder,
   onInput?: (input: FriendVoiceInput) => void,
   onCompose?: (quick: boolean, lines: number) => void,
   pace?: (quick: boolean, lines: number) => number,
+  failCapture = false,
 ): {
   fake: ReturnType<typeof makeFakeDb>;
   transport: FakeTransport;
@@ -451,6 +492,9 @@ function harness(
         const quick = options?.quick === true;
         const lines = input.findLines.length;
         onCompose?.(quick, lines);
+        if (failCapture && input.step === 'activities' && lines === 0) {
+          throw new FriendAttemptTimeout();
+        }
         const wait = pace?.(quick, lines) ?? (options?.fast ? 20 : 0);
         if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
         return compose(input);

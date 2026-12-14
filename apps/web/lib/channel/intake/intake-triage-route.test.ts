@@ -1,6 +1,11 @@
 import { createRoutedClient, resolveTaskRoute } from '@hale/agent';
 import { describe, expect, it } from 'vitest';
-import { INTAKE_TRIAGE_MODEL, intakeTriageEnv } from './intake-triage-route';
+import {
+  FIND_CAPTURE_MODEL,
+  INTAKE_TRIAGE_MODEL,
+  findCaptureEnv,
+  intakeTriageEnv,
+} from './intake-triage-route';
 
 describe('intake triage model', () => {
   it('does not call gemini-3.8-flash on Preview, and thinks at low', async () => {
@@ -63,5 +68,19 @@ describe('intake triage model', () => {
       provider: 'bedrock',
       model: 'claude-haiku-4-5',
     });
+  });
+
+  it('pins find capture to gemini-4-hydrogen, not flash and not Claude', () => {
+    const env = findCaptureEnv({
+      GEMINI_API_KEY: 'AQ.test',
+      MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: 'gemini:gemini-3.8-flash',
+    });
+    expect(env.MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT).toBe(`gemini:${FIND_CAPTURE_MODEL}`);
+    expect(FIND_CAPTURE_MODEL).toBe('gemini-4-hydrogen');
+    expect(resolveTaskRoute('background_classify_extract', env, 'runtime')).toMatchObject({
+      provider: 'gemini',
+      model: 'gemini-4-hydrogen',
+    });
+    expect(env.MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT).not.toMatch(/claude|gemini-3\.8-flash/);
   });
 });

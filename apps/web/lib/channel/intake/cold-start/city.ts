@@ -17,10 +17,10 @@ import { currencyForCountry, timezoneForAreas } from '../stated-place';
  * A postal code or ZIP still places them. A city name does too, when
  * resolveNamedCity finds one place. An explicit province or state picks among
  * shared names. A name the census lists once, at 10,000 or more, is that place
- * even when a smaller town in the other country spells it the same way. A name
- * the census lists more than once, and none of those places is Toronto, is the
- * Canadian one so the walk can say Toronto is the only catalog. A word that labels a child's
- * age is not a city. Ages are the numbers the text spells. A relationship such
+ * even when a smaller town in the other country spells it the same way. London
+ * and Kingston stay a question. Another shared name with one large Canadian
+ * place is that place, so the walk can say Toronto is the only catalog. A word
+ * that labels a child's age is not a city. Ages are the numbers the text spells. A relationship such
  * as twins is not an age; that
  * count is the model's structured children. The phone number is not an input.
  */
@@ -481,18 +481,20 @@ function districtLabel(name: string): string | null {
 }
 
 /**
- * A shared census name that is not Toronto is still a city we can name.
- * Vancouver is Vancouver, British Columbia, not a second ask for a postal code.
- * The Canadian place wins when both countries list the name. An explicit region
- * never reaches here: resolveNamedCity already picked it.
+ * London and Kingston stay a question: the census lists each more than once,
+ * and a bare name does not pick one. Another shared name with one large
+ * Canadian place is that place. Vancouver is Vancouver, British Columbia.
+ * An explicit region never reaches here: resolveNamedCity already picked it.
  */
+const ASKS_WHICH_CITY = new Set(['london', 'kingston']);
+
 async function knownSharedCity(name: string, only: CountryCode | null): Promise<CityLookup | null> {
+  if (ASKS_WHICH_CITY.has(fold(name))) return null;
   const hits = await largeCensusPlaces(name);
   const scoped = only ? hits.filter((hit) => hit.country === only) : hits;
-  if (scoped.length === 0) return null;
-  if (scoped.some((hit) => fold(hit.city) === 'toronto')) return null;
-  const preferred = scoped.find((hit) => hit.country === 'CA') ?? scoped[0];
-  if (!preferred) return null;
+  const canadian = scoped.filter((hit) => hit.country === 'CA');
+  const preferred = canadian.length === 1 ? canadian[0] : undefined;
+  if (!preferred || fold(preferred.city) === 'toronto') return null;
   const resolved = await resolveNamedCity({
     city: preferred.city,
     region: preferred.region,
