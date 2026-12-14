@@ -2,6 +2,7 @@ import { acceptCatalogKeywords, catalogForKeywords } from '~/lib/channel/activit
 import { deidentifyActivityQuery, namesAPerson } from '~/lib/channel/activity/deidentify';
 import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
 import { isTorontoTown } from '~/lib/channel/activity/toronto-rec';
+import { absoluteHttpsUrl } from '~/lib/format/http-url';
 import { dayKeyIn } from '~/lib/plan/spine';
 
 /**
@@ -45,9 +46,10 @@ export function namedFindLine(pick: ActivityPick): string {
 
 function fromPicks(picks: readonly ActivityPick[], subject: string | null): NamedFindResult {
   const lines = picks.map(namedFindLine);
-  const urls = picks.flatMap((pick) =>
-    pick.url && /^https:\/\//.test(pick.url) ? [pick.url] : [],
-  );
+  const urls = picks.flatMap((pick) => {
+    const url = absoluteHttpsUrl(pick.url);
+    return url ? [url] : [];
+  });
   if (lines.length === 0) {
     return {
       status: 'empty',
