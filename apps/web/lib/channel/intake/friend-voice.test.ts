@@ -3112,6 +3112,7 @@ describe('VIL-541 model fields', () => {
     expect(judgeFriendReply(named, email, { connectorsOffered: ['gmail'] })).toEqual({
       ok: false,
       reason: 'question',
+      detail: 'name_ask',
     });
     vi.stubEnv(FIELD_ENV, 'true');
     const composed = fields({
@@ -3122,7 +3123,7 @@ describe('VIL-541 model fields', () => {
     expect(judgeFriendReply(named, email, judgeOpts(composed)).ok).toBe(true);
     expect(
       judgeFriendReply('想怎么称呼你', email, judgeOpts({ ...composed, asksName: true })),
-    ).toEqual({ ok: false, reason: 'question' });
+    ).toEqual({ ok: false, reason: 'question', detail: 'name_ask' });
   });
 
   it('does not ask the parent name while a listing is in front of them', () => {
@@ -3680,6 +3681,24 @@ describe('first text friend read (VIL-948)', () => {
       parentAsked: true,
     });
     expect(stuck).toMatchObject({ ok: false, reason: 'question', detail: 'activities_stall' });
+    const opened = friendVoiceContext(
+      blank({
+        ...stall,
+        checklist: {
+          postal: true,
+          kids: true,
+          ages: true,
+          name: false,
+          gmail: false,
+          calendar: false,
+          schedule: true,
+          coparent: true,
+          activities: false,
+          google: false,
+        },
+      }),
+    ) as { next: string | null };
+    expect(opened.next).toBeNull();
     expect(retryProblem('question', 'activities_stall', stall)).toMatch(/Do not ask that again/);
     expect(retryProblem('question', 'activities_stall', stall)).not.toMatch(
       /ask what the kids already do/,

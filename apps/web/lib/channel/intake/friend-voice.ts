@@ -2077,7 +2077,16 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
               ? null
               : alsoOpenAfter(offered ? 'kids' : (itemForStep(input.step) ?? null), missing),
         }
-      : { next: ASKS_NOTHING.has(input.step) ? null : (missing?.[1] ?? null) }),
+      : {
+          // The activities question already went out. `next` would be the parent's
+          // name, and the retry then asks that instead of staying with the child.
+          next:
+            ASKS_NOTHING.has(input.step) ||
+            (input.step === 'activities' &&
+              (activitiesAlreadyStored(input.recentTurns) || input.activitiesAsked === true))
+              ? null
+              : (missing?.[1] ?? null),
+        }),
     facts: {
       placeLabel: input.placeLabel,
       // The town a ZIP is. Absent when this message has no ZIP, so other turns keep their bytes.
@@ -3222,7 +3231,7 @@ export function judgeFriendReply(
       return { ok: false, reason: 'question', detail: 'name_during_listing' };
     }
     if (options.asksName && !NAME_STEPS.has(input.step) && !lastDitch) {
-      return { ok: false, reason: 'question' };
+      return { ok: false, reason: 'question', detail: 'name_ask' };
     }
     if (options.speaksAsParent == null) {
       return { ok: false, reason: 'identity', detail: 'speaks_as_parent_missing' };
@@ -3233,7 +3242,7 @@ export function judgeFriendReply(
     if (asked === 1 && /[?\uFF1F\u061F][\s\S]*\n\s*\d+\.\s/u.test(trimmed))
       return { ok: false, reason: 'question' };
     if (NAME_ASK.test(trimmed) && !NAME_STEPS.has(input.step) && !lastDitch) {
-      return { ok: false, reason: 'question' };
+      return { ok: false, reason: 'question', detail: 'name_ask' };
     }
     // Hale is Hale. A reply that answers "Barton" with "I'm Barton" has the roles backwards.
     if (speaksAsParent(trimmed, input.parentName)) return { ok: false, reason: 'identity' };
@@ -4523,7 +4532,10 @@ export async function speakFriend(
         noteRefusal(
           {
             reason: judged.reason,
-            ...(judged.detail ? { detail: judged.detail } : {}),
+            // A detail may quote the draft. Only the closed set is safe to log.
+            ...(judged.detail === 'activities_stall' || judged.detail === 'name_ask'
+              ? { detail: judged.detail }
+              : {}),
             ...(judged.kinds ? { kinds: judged.kinds } : {}),
             ...(judged.count ? { count: judged.count } : {}),
             step: input.step,
