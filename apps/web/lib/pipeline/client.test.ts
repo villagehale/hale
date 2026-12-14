@@ -196,12 +196,12 @@ describe('budgetedFirstPassEscalation', () => {
   });
 
   it('accepts a Gemini escalation route', async () => {
-    vi.stubEnv('FIRST_PASS_ESCALATION_ROUTE', 'gemini:gemini-3.8-flash');
+    vi.stubEnv('FIRST_PASS_ESCALATION_ROUTE', 'gemini:gemini-4-carbon');
     vi.stubEnv('GEMINI_API_KEY', 'AQ.test');
     expect(firstPassEscalationRoute()).toEqual({
       provider: 'gemini',
-      model: 'gemini-3.8-flash',
-      spec: 'gemini:gemini-3.8-flash',
+      model: 'gemini-4-carbon',
+      spec: 'gemini:gemini-4-carbon',
     });
     const clearance = await minted(GOOGLE_CONTENT_PROVIDERS.gemini);
     expect(() =>

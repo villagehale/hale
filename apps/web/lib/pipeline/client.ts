@@ -47,9 +47,9 @@ export const OPT_OUT_RECOVERY_CLIENT_OPTIONS = { timeout: 12_000, maxRetries: 0 
  * bubble goes out. The flourish is not the reply: 2.5s, no retry, and no
  * failover. A read that does not finish sends the words plain.
  *
- * The class default is gemini-3.8-flash. On Preview that model aborts and the
- * router redoes the call on Bedrock, which is the multi-second gap after
- * compose. Callers pin the read to gemini-4-hydrogen (fast-background-route.ts).
+ * Callers pin the read to gemini-4-hydrogen (fast-background-route.ts) and
+ * turn failover off, so a miss sends the words plain instead of a second
+ * provider call before the first bubble.
  */
 export const LINQ_EFFECT_CLIENT_OPTIONS = { timeout: 2_500, maxRetries: 0 } as const;
 

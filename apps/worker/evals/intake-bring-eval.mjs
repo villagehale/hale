@@ -26,7 +26,7 @@ const REPO_ROOT = join(HERE, '..', '..', '..');
 const WEB_TSCONFIG = join(REPO_ROOT, 'apps', 'web', 'tsconfig.json');
 const VOICE_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'friend-voice.ts');
 const CATALOG_SRC = join(REPO_ROOT, 'packages', 'flags', 'src', 'catalog.ts');
-const MODEL = 'gemini-3.8-flash';
+const MODEL = 'gemini-4-hydrogen';
 
 const INVENTED_GEAR =
   /\b(swimsuits?|towels?|goggles|snacks?|sunscreen|diapers?|water bottles?|flip-?flops)\b/i;

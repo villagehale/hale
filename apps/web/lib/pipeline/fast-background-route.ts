@@ -1,11 +1,10 @@
 /**
  * Hydrogen for a background classify/extract read that sits on a parent's reply.
  *
- * The class default is gemini-3.8-flash. Intake already moved off it: that model
- * aborts, and the router then redoes the call on Bedrock. A reply-path read
- * (the off-domain screen, an iMessage effect, an edit) was paying that redo
- * before the first bubble. This env is the client's own, so a process-wide
- * background route cannot put the read back on flash.
+ * The class default is already gemini-4-hydrogen. This env is the client's own,
+ * so a process-wide background route cannot move a reply-path read (the
+ * off-domain screen, an iMessage effect, an edit) onto a slower model. The
+ * read thinks at thinkingLevel low with summaries off.
  */
 export const FAST_BACKGROUND_PROVIDER = 'gemini';
 export const FAST_BACKGROUND_MODEL = 'gemini-4-hydrogen';

@@ -108,7 +108,7 @@ describe('geminiRequestBody', () => {
   it('maps effort xhigh to thinkingLevel high and leaves the other levels alone', async () => {
     const bodyFor = async (extra: Record<string, unknown>) =>
       (await geminiRequestBody({
-        model: 'gemini-3.8-flash',
+        model: 'gemini-4-hydrogen',
         max_tokens: 100,
         messages: [{ role: 'user', content: 'x' }],
         ...extra,
@@ -154,23 +154,6 @@ describe('geminiRequestBody', () => {
     expect(other.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'medium' });
   });
 
-  it('keeps a parent reply on Flash at thinkingLevel low when effort is high', async () => {
-    const parent = (await geminiRequestBody(
-      {
-        model: 'gemini-3.8-flash',
-        max_tokens: 100,
-        messages: [{ role: 'user', content: 'x' }],
-        thinking: { type: 'adaptive' },
-        output_config: { effort: 'high' },
-      },
-      { taskClass: 'parent_reply' },
-    )) as Loose;
-    expect(parent.generationConfig.thinkingConfig).toEqual({
-      thinkingLevel: 'low',
-      includeThoughts: false,
-    });
-  });
-
   it('keeps intake triage on gemini-4-hydrogen at thinkingLevel low', async () => {
     const request = {
       model: 'gemini-4-hydrogen',
@@ -182,7 +165,6 @@ describe('geminiRequestBody', () => {
     const intake = (await geminiRequestBody(request, {
       taskClass: 'background_classify_extract',
     })) as Loose;
-    expect(request.model).not.toBe('gemini-3.8-flash');
     expect(intake.generationConfig.thinkingConfig).toEqual({
       thinkingLevel: 'low',
       includeThoughts: false,
@@ -218,7 +200,7 @@ describe('geminiRequestBody', () => {
   it('carries a JSON schema as responseJsonSchema', async () => {
     const schema = { type: 'object', properties: { kid: { type: 'boolean' } } };
     const body = (await geminiRequestBody({
-      model: 'gemini-3.8-flash',
+      model: 'gemini-4-hydrogen',
       max_tokens: 100,
       output_config: { format: { type: 'json_schema', schema } },
       messages: [{ role: 'user', content: 'x' }],
@@ -306,7 +288,7 @@ describe('createGeminiClient', () => {
     });
     const client = createGeminiClient({ apiKey: 'k', fetch: impl });
     const message = (await client.messages.create({
-      model: 'gemini-3.8-flash',
+      model: 'gemini-4-hydrogen',
       max_tokens: 100,
       tools: [
         { name: 'web_search', type: 'web_search_20250305' },
@@ -345,7 +327,7 @@ describe('createGeminiClient', () => {
     );
     const client = createGeminiClient({ apiKey: 'k', fetch: impl });
     const stream = client.messages.stream({
-      model: 'gemini-3.8-flash',
+      model: 'gemini-4-hydrogen',
       max_tokens: 50,
       messages: [{ role: 'user', content: 'hi' }],
     }) as AsyncIterable<Loose> & {
@@ -371,7 +353,7 @@ describe('createGeminiClient', () => {
     const client = createGeminiClient({ apiKey: 'k', fetch: impl, maxRetries: 1 });
     await expect(
       client.messages.create({
-        model: 'gemini-3.8-flash',
+        model: 'gemini-4-hydrogen',
         max_tokens: 5,
         messages: [{ role: 'user', content: 'x' }],
       }),
@@ -391,7 +373,7 @@ describe('createGeminiClient', () => {
     });
     const client = createGeminiClient({ apiKey: 'k', fetch: impl });
     const params = {
-      model: 'gemini-3.8-flash',
+      model: 'gemini-4-hydrogen',
       max_tokens: 5,
       messages: [{ role: 'user', content: 'x' }],
     };
@@ -423,7 +405,7 @@ describe('router failover to Gemini', () => {
       env: {
         GEMINI_API_KEY: 'AQ.test',
         MODEL_ROUTE_PARENT_REPLY: 'bedrock:claude-haiku-4-5',
-        MODEL_FALLBACK_PARENT_REPLY: 'gemini:gemini-3.8-flash',
+        MODEL_FALLBACK_PARENT_REPLY: 'gemini:gemini-4-carbon',
         BEDROCK_AWS_REGION: 'us-east-1',
         BEDROCK_AWS_ACCESS_KEY_ID: 'AKIATEST',
         BEDROCK_AWS_SECRET_ACCESS_KEY: 'secret',
@@ -436,7 +418,7 @@ describe('router failover to Gemini', () => {
       messages: [{ role: 'user', content: 'find' }],
     })) as Anthropic.Message;
     expect(message.content.at(-1)).toMatchObject({ type: 'text', text: 'found one' });
-    expect(calls.some((call) => call.url.includes('gemini-3.8-flash:generateContent'))).toBe(true);
+    expect(calls.some((call) => call.url.includes('gemini-4-carbon:generateContent'))).toBe(true);
     expect(bodyOf(calls.find((call) => call.url.includes('generativelanguage'))).tools).toEqual([
       { google_search: {} },
     ]);

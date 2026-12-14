@@ -27,15 +27,11 @@ import {
 } from './claude-provider.mjs';
 
 /**
- * Newest Flash this key can call, as of 2026-12-10. Parent reply and hard
- * reasoning use gemini-4-hydrogen. Intake triage and the opt-out reader pin
- * that same model, and thinkingLevel stays low for both. The offline eval
- * reply judge stays on this Flash id. The kid-relevance first pass is Jev.
- * Inbound screen, claim read, memory infer, the fast reply, other background
- * extract, vision, and the signup agent read this Flash id.
+ * Gemini called when a route names no model. Every class default is
+ * gemini-4-hydrogen, gemini-4-neon, or gemini-4-carbon. The unset fallback
+ * is hydrogen. Jev is a separate client.
  */
-export const GEMINI_FLASH_MODEL = 'gemini-3.8-flash';
-export const DEFAULT_GEMINI_RUNTIME_MODEL = GEMINI_FLASH_MODEL;
+export const DEFAULT_GEMINI_RUNTIME_MODEL = 'gemini-4-hydrogen';
 const API_HOST = 'https://generativelanguage.googleapis.com';
 // Gemini counts thinking inside maxOutputTokens; Claude-sized budgets (400) would be
 // spent thinking. A floor keeps the visible text the call site asked for.
@@ -78,13 +74,25 @@ function supportsThinkingLevel(model) {
  * xhigh is the high-stakes-judgment lane. It used to fall through to low.
  *
  * gemini-4-hydrogen at medium holds the first bubble past the find budget.
- * Every parent reply stays at low, including Flash: medium on that lane is the
- * 30s screen read. Intake triage on hydrogen stays at low. Gemini 4 has no
- * lower legal level (MINIMAL and thinkingBudget both 400).
+ * Parent replies stay at low. So do hydrogen reads on the background classes:
+ * medium on that lane is the long screen read. Gemini 4 rejects thinkingLevel
+ * MINIMAL. thinkingBudget 0 is a legal floor; these calls send thinkingLevel
+ * low and do not send both.
  */
+const HYDROGEN_LOW_CLASSES = new Set([
+  'background_classify_extract',
+  'vision_photos_flyers',
+  'triage_relevance',
+  'browser_signup_agent',
+  'eval_grader',
+]);
+
+function hydrogenLow(model, taskClass) {
+  return model === 'gemini-4-hydrogen' && HYDROGEN_LOW_CLASSES.has(taskClass);
+}
+
 function thinkingLevelFor(model, params, taskClass) {
-  if (taskClass === 'parent_reply') return 'low';
-  if (model === 'gemini-4-hydrogen' && taskClass === 'background_classify_extract') return 'low';
+  if (taskClass === 'parent_reply' || hydrogenLow(model, taskClass)) return 'low';
   const effort = params.output_config?.effort;
   if (params.thinking?.type === 'disabled' || !params.thinking) return 'low';
   if (effort === 'max' || effort === 'xhigh') return 'high';
@@ -95,13 +103,9 @@ function thinkingLevelFor(model, params, taskClass) {
 function thinkingConfigFor(model, params, taskClass) {
   const thinkingConfig = { thinkingLevel: thinkingLevelFor(model, params, taskClass) };
   // Thought summaries are not the reply. A parent-reply turn does not wait on them.
-  // Neither does hydrogen on this class: the screen, intake, and opt-out reads.
-  // Gemini 4 rejects thinkingBudget 0 and MINIMAL (both 400), so summaries off
-  // is the floor.
-  if (
-    taskClass === 'parent_reply' ||
-    (model === 'gemini-4-hydrogen' && taskClass === 'background_classify_extract')
-  ) {
+  // Neither does a hydrogen read on a background class. thinkingLevel MINIMAL
+  // is rejected; low with summaries off is the floor these calls send.
+  if (taskClass === 'parent_reply' || hydrogenLow(model, taskClass)) {
     thinkingConfig.includeThoughts = false;
   }
   return thinkingConfig;

@@ -47,7 +47,6 @@ export {
   triageEscalation,
 } from './model-router.mjs';
 export type { ProviderModel, TaskRoute } from './model-router.mjs';
-export { GEMINI_FLASH_MODEL } from './gemini-provider.mjs';
 export {
   DEFAULT_GEMINI_MODEL,
   DEFAULT_GEMINI_PRO_MODEL,

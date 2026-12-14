@@ -90,16 +90,16 @@ const JEV_ENDPOINT = 'https://ai-gateway.vercel.sh/v1/evaluate';
 const JEV_MODEL = 'typesafe-ai/jev';
 const GATEWAY_ENDPOINT = 'https://ai-gateway.vercel.sh/v1/chat/completions';
 const GATEWAY_MODELS = [
-  'google/gemini-3.8-flash',
-  'google/gemini-3.5-flash-lite',
+  'google/gemini-4-hydrogen',
+  'google/gemini-4-neon',
   'deepseek/deepseek-v4.1-flash',
   'zai/glm-5.3-flash',
   'openai/gpt-5.6-luna',
   'openai/gpt-5.6-luna-fast',
 ];
 const GATEWAY_RATES = {
-  'google/gemini-3.8-flash': { input: 0.75, output: 3.75 },
-  'google/gemini-3.5-flash-lite': { input: 0.3, output: 2.5 },
+  'google/gemini-4-hydrogen': { input: 1.5, output: 7.5 },
+  'google/gemini-4-neon': { input: 3.0, output: 15.0 },
   'deepseek/deepseek-v4.1-flash': { input: 0.15, output: 0.6 },
   'zai/glm-5.3-flash': { input: 0.05, output: 0.2 },
   'openai/gpt-5.6-luna': { input: 0.2, output: 1.2 },

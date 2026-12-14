@@ -4,10 +4,10 @@
 // GEMINI_API_KEY in the x-goog-api-key header. The key is the current AQ.
 // format. This file does not check the prefix. Vertex is not a route.
 //
-// The grader defaults to gemini-3.8-flash (EVAL_GEMINI_MODEL). A Haiku-tier
-// judge stays on that Flash id. A Sonnet or Opus judge uses Pro,
-// gemini-pro-latest (EVAL_GEMINI_PRO_MODEL). An explicit provider:model pin
-// wins over both. Ids are not restricted to the list below.
+// The grader defaults to gemini-4-hydrogen (EVAL_GEMINI_MODEL). A Haiku-tier
+// judge stays on that id. A Sonnet or Opus judge uses gemini-4-neon
+// (EVAL_GEMINI_PRO_MODEL). An explicit provider:model pin wins over both.
+// Ids are not restricted to the list below.
 //
 // The request carries the judge's JSON schema as generationConfig.responseJsonSchema.
 // responseSchema is an OpenAPI subset and 400s on additionalProperties, which
@@ -16,18 +16,14 @@
 
 import { LlmProviderError } from './claude-provider.mjs';
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
-export const DEFAULT_GEMINI_PRO_MODEL = 'gemini-pro-latest';
+export const DEFAULT_GEMINI_MODEL = 'gemini-4-hydrogen';
+export const DEFAULT_GEMINI_PRO_MODEL = 'gemini-4-neon';
 
-/** Live Gemini API ids as of 2026-12-04. A configured id outside this list still sends. */
+/** Gemini models a route may resolve to. A configured id outside this list still sends. */
 export const GEMINI_LIVE_MODELS = Object.freeze([
   'gemini-4-hydrogen',
   'gemini-4-neon',
-  'gemini-3.8-flash',
-  'gemini-3.5-flash',
-  'gemini-flash-latest',
-  'gemini-pro-latest',
-  'gemini-3.1-pro-preview',
+  'gemini-4-carbon',
 ]);
 
 const API_HOST = 'https://generativelanguage.googleapis.com';

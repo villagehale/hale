@@ -336,7 +336,7 @@ describe('coach_find_search_timing on search_village', () => {
     const find = vi.fn<ActivityFinder['find']>(async (_query, options) => {
       options?.observe?.({
         searchWallFired: true,
-        model: 'gemini-3.5-flash',
+        model: 'gemini-4-hydrogen',
         provider: 'gemini',
       });
       clock.advance(8_000);
@@ -356,7 +356,7 @@ describe('coach_find_search_timing on search_village', () => {
         toOfferMs: 3_000,
         earlySearchUsed: false,
         searchWallFired: true,
-        model: 'gemini-3.5-flash',
+        model: 'gemini-4-hydrogen',
         provider: 'gemini',
       },
     ]);
@@ -408,7 +408,7 @@ describe('coach_find_search_timing on search_village', () => {
       if (calls === 2) {
         options?.observe?.({
           searchWallFired: true,
-          model: 'gemini-3.5-flash',
+          model: 'gemini-4-hydrogen',
           provider: 'gemini',
         });
       }
@@ -421,7 +421,7 @@ describe('coach_find_search_timing on search_village', () => {
     expect(find).toHaveBeenCalledTimes(2);
     expect(recorded).toHaveLength(1);
     expect(recorded[0]?.searchWallFired).toBe(true);
-    expect(recorded[0]?.model).toBe('gemini-3.5-flash');
+    expect(recorded[0]?.model).toBe('gemini-4-hydrogen');
     expect(recorded[0]?.searchVillageMs).toBe(4_000);
   });
 

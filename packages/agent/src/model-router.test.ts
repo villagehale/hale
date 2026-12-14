@@ -4,10 +4,10 @@ import { fromUtf8, toUtf8 } from '@smithy/util-utf8';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BEDROCK_FAILOVER_MODEL, createClaudeClient } from './claude-provider.mjs';
 import { DEFAULT_GEMINI_MODEL } from './gemini-grader.mjs';
-import { GEMINI_FLASH_MODEL } from './gemini-provider.mjs';
 import {
   TASK_CLASSES,
   createRoutedClient,
+  crossProviderPeer,
   isFailoverError,
   resetProviderCircuits,
   resolveTaskFallback,
@@ -90,14 +90,16 @@ async function quiet<T>(run: () => Promise<T>) {
   }
 }
 
+const ALLOWED_GEMINI_MODELS = new Set(['gemini-4-hydrogen', 'gemini-4-neon', 'gemini-4-carbon']);
+
 const DEFAULT_MODELS: Record<(typeof TASK_CLASSES)[number], string> = {
   parent_reply: 'gemini-4-hydrogen',
   hard_reasoning_rules: 'gemini-4-hydrogen',
-  background_classify_extract: GEMINI_FLASH_MODEL,
-  vision_photos_flyers: GEMINI_FLASH_MODEL,
-  triage_relevance: 'gemini-3.5-flash-lite',
+  background_classify_extract: 'gemini-4-hydrogen',
+  vision_photos_flyers: 'gemini-4-hydrogen',
+  triage_relevance: 'gemini-4-hydrogen',
   eval_grader: DEFAULT_GEMINI_MODEL,
-  browser_signup_agent: GEMINI_FLASH_MODEL,
+  browser_signup_agent: 'gemini-4-hydrogen',
 };
 
 describe('task routes default to Gemini', () => {
@@ -114,10 +116,31 @@ describe('task routes default to Gemini', () => {
     }
   });
 
+  it('keeps every resolved class default on an allowed Gemini model', () => {
+    for (const taskClass of TASK_CLASSES) {
+      for (const scope of ['runtime', 'eval'] as const) {
+        const route = resolveTaskRoute(taskClass, {}, scope);
+        expect(route.provider).toBe('gemini');
+        expect(ALLOWED_GEMINI_MODELS.has(route.model ?? '')).toBe(true);
+        const peer = crossProviderPeer(route, null, taskClass, {});
+        expect(peer?.provider).toBe('bedrock');
+        expect(peer?.model ?? '').not.toMatch(/gemini-/);
+      }
+      const fromBedrock = crossProviderPeer(
+        { provider: 'bedrock', model: 'claude-haiku-4-5' },
+        null,
+        taskClass,
+        {},
+      );
+      expect(fromBedrock?.provider).toBe('gemini');
+      expect(ALLOWED_GEMINI_MODELS.has(fromBedrock?.model ?? '')).toBe(true);
+    }
+  });
+
   it('lets a per-class env beat the JSON table, and keeps the model id case', () => {
     const env = {
       MODEL_ROUTES: JSON.stringify({
-        parent_reply: { route: 'bedrock:claude-sonnet-4-6', fallback: 'gemini:gemini-3.8-flash' },
+        parent_reply: { route: 'bedrock:claude-sonnet-4-6', fallback: 'gemini:gemini-4-carbon' },
       }),
       MODEL_ROUTE_PARENT_REPLY: 'gemini:Gemini-Custom',
     };
@@ -128,7 +151,7 @@ describe('task routes default to Gemini', () => {
     });
     expect(resolveTaskFallback('parent_reply', env)).toEqual({
       provider: 'gemini',
-      model: 'gemini-3.8-flash',
+      model: 'gemini-4-carbon',
     });
   });
 
@@ -168,7 +191,7 @@ describe('task routes default to Gemini', () => {
     });
     expect(resolveTaskRoute('browser_signup_agent', { VERCEL_ENV: 'production' })).toMatchObject({
       provider: 'gemini',
-      model: GEMINI_FLASH_MODEL,
+      model: 'gemini-4-hydrogen',
     });
   });
 
@@ -214,7 +237,7 @@ describe('task routes default to Gemini', () => {
       }),
     ).toEqual({
       provider: 'gemini',
-      model: GEMINI_FLASH_MODEL,
+      model: 'gemini-4-hydrogen',
       source: 'default',
     });
     expect(
@@ -223,7 +246,7 @@ describe('task routes default to Gemini', () => {
       }),
     ).toEqual({
       provider: 'gemini',
-      model: 'gemini-3.5-flash-lite',
+      model: 'gemini-4-hydrogen',
       source: 'default',
     });
     expect(
@@ -327,7 +350,7 @@ describe('triage_relevance stays unwired', () => {
     const env = {
       MODEL_ROUTES: JSON.stringify({
         triage_relevance: {
-          route: 'gemini:gemini-3.5-flash-lite',
+          route: 'gemini:gemini-4-hydrogen',
           escalate: 'bedrock:claude-haiku-4-5',
           minConfidence: 0.4,
         },
@@ -707,7 +730,7 @@ describe('gemini signatures on failover', () => {
         from: 'gemini',
         fallback: {
           provider,
-          model: provider === 'gemini' ? 'gemini-3.8-flash' : 'claude-haiku-5-5',
+          model: provider === 'gemini' ? 'gemini-4-carbon' : 'claude-haiku-5-5',
         },
         log: () => {},
         buildFallback: () => ({
@@ -781,7 +804,7 @@ describe('gemini signatures on failover', () => {
       model: string;
       messages: typeof params.messages;
     };
-    expect(request.model).toBe('gemini-3.8-flash');
+    expect(request.model).toBe('gemini-4-carbon');
     expect(request.messages).toBe(params.messages);
     expect(request.messages).toContain(assistant);
     expect(assistant.content).toEqual([text, tool]);
@@ -1181,7 +1204,7 @@ describe('createRoutedClient', () => {
         timeout: 1000,
         maxRetries: 0,
         env: {
-          MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: 'gemini:gemini-3.8-flash',
+          MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: 'gemini:gemini-4-carbon',
           GEMINI_API_KEY: 'AQ.test',
           BEDROCK_AWS_REGION: 'us-east-1',
           BEDROCK_AWS_ACCESS_KEY_ID: 'AKIATEST',
@@ -1227,7 +1250,7 @@ describe('createRoutedClient', () => {
       timeout: 1000,
       maxRetries: 0,
       env: {
-        MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: 'gemini:gemini-3.8-flash',
+        MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: 'gemini:gemini-4-carbon',
         GEMINI_API_KEY: 'AQ.test',
         AI_GATEWAY_API_KEY: 'gw-test',
         BEDROCK_AWS_REGION: 'us-east-1',
@@ -1455,7 +1478,7 @@ describe('createRoutedClient', () => {
       timeout: 1000,
       maxRetries: 0,
       env: {
-        MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: 'gemini:gemini-3.8-flash',
+        MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: 'gemini:gemini-4-carbon',
         GEMINI_API_KEY: 'AQ.test',
       },
       fetch: (async (url: string | URL | Request) => {
@@ -1487,7 +1510,7 @@ describe('createRoutedClient', () => {
       timeout: 200,
       maxRetries: 0,
       env: {
-        MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: 'gemini:gemini-3.8-flash',
+        MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: 'gemini:gemini-4-carbon',
         GEMINI_API_KEY: 'AQ.test',
         AI_GATEWAY_API_KEY: 'gw-test',
         BEDROCK_AWS_REGION: 'us-east-1',
@@ -1543,7 +1566,7 @@ describe('createRoutedClient', () => {
         timeout: 1000,
         maxRetries: 1,
         env: {
-          [envKey]: 'gemini:gemini-3.8-flash',
+          [envKey]: 'gemini:gemini-4-carbon',
           GEMINI_API_KEY: 'AQ.test',
           BEDROCK_AWS_REGION: 'us-east-1',
           BEDROCK_AWS_ACCESS_KEY_ID: 'AKIATEST',
@@ -1638,7 +1661,7 @@ describe('createRoutedClient', () => {
       timeout: 200,
       maxRetries: 1,
       env: {
-        MODEL_ROUTE_PARENT_REPLY: 'gemini:gemini-3.8-flash',
+        MODEL_ROUTE_PARENT_REPLY: 'gemini:gemini-4-carbon',
         GEMINI_API_KEY: 'AQ.test',
         BEDROCK_AWS_REGION: 'us-east-1',
         BEDROCK_AWS_ACCESS_KEY_ID: 'AKIATEST',
@@ -1730,11 +1753,11 @@ describe('createRoutedClient', () => {
       messages: [{ role: 'user' as const, content: 'hi' }],
     };
     await client.messages.create(params);
-    env.MODEL_ROUTE_PARENT_REPLY = 'gemini:gemini-3.8-flash';
+    env.MODEL_ROUTE_PARENT_REPLY = 'gemini:gemini-4-carbon';
     await client.messages.create(params);
     expect(seen[0]).toContain('gemini-4-hydrogen');
-    expect(seen[1]).toContain('gemini-3.8-flash');
-    expect(seen[0]).not.toContain('gemini-3.8-flash');
+    expect(seen[1]).toContain('gemini-4-carbon');
+    expect(seen[0]).not.toContain('gemini-4-carbon');
   });
 
   it('reads a fallback env change on the next call', async () => {

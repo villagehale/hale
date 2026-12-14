@@ -24,6 +24,7 @@ import {
   resolveLlmProvider,
 } from '../../../../packages/agent/src/claude-provider.mjs';
 import { geminiModelForJudge } from '../../../../packages/agent/src/gemini-grader.mjs';
+import { recordedReplayKey } from './recorded-replay.mjs';
 
 // Not a live key. Cached replays still ask modelConfigured(), which skips the
 // replay client when GEMINI_API_KEY is unset ("the lane never called its model").
@@ -79,23 +80,15 @@ export const PRICE = {
   'claude-opus-5.5': { input: 4.0, output: 20.0 },
   'claude-opus-5-5': { input: 4.0, output: 20.0 },
   'deepseek/deepseek-v4.1-flash': { input: 0.15, output: 0.6 },
-  'google/gemini-3.5-flash-lite': { input: 0.3, output: 2.5 },
-  'google/gemini-3.8-flash': { input: 0.75, output: 3.75 },
-  // Gemini API paid cards, prompts at or under 200k tokens, read 2026-12-04.
-  // ai.google.dev pricing: Flash $0.75 / $3.75 through 2026-12-31. Pro $2 / $12
-  // is the 3.1 Pro Preview short-prompt card, which gemini-pro-latest tracks.
-  // Over 200k tokens Pro is $4 / $18. gemini-3.5-flash is live and unpriced here.
-  'gemini-3.8-flash': { input: 0.75, output: 3.75 },
-  'gemini-flash-latest': { input: 0.75, output: 3.75 },
-  'gemini-pro-latest': { input: 2.0, output: 12.0 },
-  'gemini-3.1-pro-preview': { input: 2.0, output: 12.0 },
-  // Gemini 4 codenames, AI Gateway list prices read 2026-12-06 (same as the Gemini API
-  // card): carbon and argon are the strongest tier, hydrogen the fast one.
+  // Gemini 4 list prices, AI Gateway and the Gemini API, read 2026-12-06.
+  // Hydrogen is the fast tier. Neon sits between it and carbon.
+  'google/gemini-4-hydrogen': { input: 1.5, output: 7.5 },
+  'google/gemini-4-neon': { input: 3.0, output: 15.0 },
+  'google/gemini-4-carbon': { input: 4.0, output: 20.0 },
   'gemini-4-carbon': { input: 4.0, output: 20.0 },
   'gemini-4-argon': { input: 4.0, output: 20.0 },
   'gemini-4-neon': { input: 3.0, output: 15.0 },
   'gemini-4-hydrogen': { input: 1.5, output: 7.5 },
-  'gemini-3.5-flash-lite': { input: 0.3, output: 2.5 },
   // AI Gateway list prices read 2026-12-06 for the env-only gateway: lane options.
   'deepseek/deepseek-v4-flash': { input: 0.13, output: 0.26 },
   'deepseek/deepseek-v4-pro': { input: 1.32, output: 3.96 },
@@ -186,8 +179,8 @@ export async function readJudgeModel(tier = 'haiku', env = process.env) {
 }
 
 /**
- * The grader env for the suites that Haiku judged: Gemini Flash is their default judge
- * (VIL-952; 95% pass-agreement with the Haiku judge on 86 recorded cases, no false pass).
+ * The grader env for the suites that Haiku judged: gemini-4-hydrogen is their default
+ * judge (VIL-952; 95% pass-agreement with the Haiku judge on 86 recorded cases, no false pass).
  * An explicit grader route (MODEL_ROUTE_EVAL_GRADER, MODEL_ROUTES, EVAL_GRADER_PROVIDER,
  * EVAL_LLM_PROVIDER, LLM_PROVIDER) still wins. Direct Anthropic is rejected.
  * Opus-judged suites do not call this: they keep the Claude judge and their cache keys.
@@ -266,8 +259,14 @@ export function agentCacheMaterial(request, prompt) {
 
 export async function cacheGet(key) {
   const path = join(CACHE_DIR, `${key}.json`);
-  if (!existsSync(path)) return undefined;
-  return JSON.parse(await readFile(path, 'utf8'));
+  if (existsSync(path)) return JSON.parse(await readFile(path, 'utf8'));
+  // A recording made before the subject or judge model id moved. The file is
+  // unchanged; the new key addresses it. A live re-record writes the new key.
+  const previous = recordedReplayKey(key);
+  if (!previous) return undefined;
+  const previousPath = join(CACHE_DIR, `${previous}.json`);
+  if (!existsSync(previousPath)) return undefined;
+  return JSON.parse(await readFile(previousPath, 'utf8'));
 }
 
 export async function cachePut(key, value) {

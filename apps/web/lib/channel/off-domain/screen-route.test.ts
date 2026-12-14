@@ -3,14 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { INBOUND_SCREEN_ROUTE, inboundScreenRouteEnv } from './screen-route';
 
 /**
- * The screen read is pinned. A process-wide background route, including
- * gemini-3.8-flash, does not move it. The parent-reply route is left alone, so
- * a crisis moment on that route stays where it was.
+ * The screen read is pinned. A process-wide background route does not move it.
+ * The parent-reply route is left alone, so a crisis moment on that route stays
+ * where it was.
  */
 describe('inbound screen route', () => {
   it('pins the read to gemini-4-hydrogen and leaves the parent-reply route', () => {
     const env = inboundScreenRouteEnv({
-      MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: 'gemini:gemini-3.8-flash',
+      MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: 'gemini:gemini-4-carbon',
       MODEL_ROUTE_PARENT_REPLY: 'bedrock:claude-sonnet-4-6',
     });
 
@@ -25,7 +25,7 @@ describe('inbound screen route', () => {
       taskClass: 'background_classify_extract',
       env: inboundScreenRouteEnv({
         GEMINI_API_KEY: 'AQ.test-not-used-no-request-is-made',
-        MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: 'gemini:gemini-3.8-flash',
+        MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: 'gemini:gemini-4-carbon',
       }),
       fetch: (async (url: string | URL, init?: RequestInit) => {
         calls.push({
@@ -54,7 +54,6 @@ describe('inbound screen route', () => {
       generationConfig?: { thinkingConfig?: { thinkingLevel?: string; includeThoughts?: boolean } };
     };
     expect(call?.url).toContain('/models/gemini-4-hydrogen:');
-    expect(call?.url).not.toContain('gemini-3.8-flash');
     expect(body.generationConfig?.thinkingConfig).toEqual({
       thinkingLevel: 'low',
       includeThoughts: false,

@@ -1,16 +1,15 @@
 import { createRoutedClient, resolveTaskRoute } from '@hale/agent';
 import { describe, expect, it } from 'vitest';
-import { INTAKE_TRIAGE_MODEL, intakeTriageEnv } from './intake-triage-route';
+import { INTAKE_TRIAGE_MODEL } from './intake-triage-route';
 
 describe('intake triage model', () => {
-  it('does not call gemini-3.8-flash on Preview, and thinks at low', async () => {
-    const env = intakeTriageEnv({
+  it('uses the hydrogen class default and thinks at low', async () => {
+    const env = {
       VERCEL_ENV: 'preview',
       GEMINI_API_KEY: 'AQ.test',
-    });
+    };
     const route = resolveTaskRoute('background_classify_extract', env, 'runtime');
     expect(route).toMatchObject({ provider: 'gemini', model: INTAKE_TRIAGE_MODEL });
-    expect(route.model).not.toBe('gemini-3.8-flash');
 
     const urls: string[] = [];
     const bodies: string[] = [];
@@ -36,7 +35,6 @@ describe('intake triage model', () => {
       output_config: { effort: 'high' },
       messages: [{ role: 'user', content: 'Hi! Is this Hale?' }],
     } as never);
-    expect(urls.some((url) => url.includes('gemini-3.8-flash'))).toBe(false);
     expect(urls.some((url) => url.includes('gemini-4-hydrogen'))).toBe(true);
     expect(JSON.parse(bodies[0] ?? '{}').generationConfig.thinkingConfig).toEqual({
       thinkingLevel: 'low',
@@ -44,22 +42,11 @@ describe('intake triage model', () => {
     });
   });
 
-  it('rewrites an explicit gemini-3.8-flash pin and leaves other providers alone', () => {
-    const pinned = intakeTriageEnv({
-      VERCEL_ENV: 'production',
-      GEMINI_API_KEY: 'AQ.test',
-      MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: 'gemini:gemini-3.8-flash',
-    });
-    expect(pinned.MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT).toBe('gemini:gemini-4-hydrogen');
-    expect(resolveTaskRoute('background_classify_extract', pinned, 'runtime').model).toBe(
-      'gemini-4-hydrogen',
-    );
-
+  it('leaves a Bedrock background route on Bedrock', () => {
     const bedrock = {
       VERCEL_ENV: 'production',
       MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: 'bedrock:claude-haiku-4-5',
     };
-    expect(intakeTriageEnv(bedrock)).toBe(bedrock);
     expect(resolveTaskRoute('background_classify_extract', bedrock, 'runtime')).toMatchObject({
       provider: 'bedrock',
       model: 'claude-haiku-4-5',
