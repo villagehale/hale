@@ -27,6 +27,7 @@ import {
   revertKidRelevanceBackfill,
   runKidRelevanceBackfill,
 } from '../lib/integrations/kid-relevance/backfill';
+import { kidRelevanceJudgeEnv } from '../lib/integrations/kid-relevance/judge-route';
 import { CRON_SWEEP_CLIENT_OPTIONS, budgetedAnthropic } from '../lib/pipeline/client';
 
 /** A script has no route ceiling to stop at; it runs until every item is judged or held. */
@@ -83,7 +84,13 @@ try {
     { now: new Date(), deadline: NO_DEADLINE, runId },
     apply
       ? { apply: true }
-      : { apply: false, client: budgetedAnthropic(CRON_SWEEP_CLIENT_OPTIONS, { stage: 'classify_event' }) },
+      : {
+          apply: false,
+          client: budgetedAnthropic(CRON_SWEEP_CLIENT_OPTIONS, {
+            stage: 'classify_event',
+            env: kidRelevanceJudgeEnv(),
+          }),
+        },
   );
   console.info(JSON.stringify(counts, null, 2));
   if (!apply) {

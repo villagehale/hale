@@ -12,6 +12,7 @@
 import { createDb, schema } from '@hale/db';
 import { and, eq } from 'drizzle-orm';
 import { refreshAccessToken } from '../lib/integrations/google-oauth';
+import { kidRelevanceJudgeEnv } from '../lib/integrations/kid-relevance/judge-route';
 import {
   REJUDGE_DEFAULT_CAP,
   REJUDGE_MAX_CAP,
@@ -132,7 +133,10 @@ try {
     database,
     { since, cap, now, deadline: new Date(now.getTime() + cap * 20_000), familyId },
     {
-      client: budgetedAnthropic({ timeout: 20_000, maxRetries: 0 }, { stage: 'classify_event' }),
+      client: budgetedAnthropic(
+        { timeout: 20_000, maxRetries: 0 },
+        { stage: 'classify_event', env: kidRelevanceJudgeEnv() },
+      ),
       listMessages: async ({ integrationId, since: from, limit, skip }) => {
         const token = await tokenFor(integrationId);
         if (!token) return { failed: true };

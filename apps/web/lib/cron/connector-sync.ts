@@ -48,6 +48,7 @@ import {
 import { type GoingCounts, emptyGoingCounts } from '~/lib/integrations/going';
 import { refreshAccessToken } from '~/lib/integrations/google-oauth';
 import { connectorItemScope } from '~/lib/integrations/kid-relevance/judge';
+import { kidRelevanceJudgeEnv } from '~/lib/integrations/kid-relevance/judge-route';
 import { gmailScreenInput, readGmailScreen } from '~/lib/integrations/kid-relevance/screen-mail';
 import {
   type ActiveConnectorConnection,
@@ -460,7 +461,10 @@ function calendarKidJudge(injected?: AgentClient):
 }
 
 function kidJudgeClient(): AgentClient {
-  kidJudgeAnthropic ??= budgetedAnthropic(KID_JUDGE_CLIENT_OPTIONS, { stage: 'classify_event' });
+  kidJudgeAnthropic ??= budgetedAnthropic(KID_JUDGE_CLIENT_OPTIONS, {
+    stage: 'classify_event',
+    env: kidRelevanceJudgeEnv(),
+  });
   return kidJudgeAnthropic;
 }
 

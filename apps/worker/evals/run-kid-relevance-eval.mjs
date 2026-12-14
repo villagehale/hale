@@ -10,7 +10,9 @@
 // skill-contract.ts, the module the runtime judge and the onboarding filter both send
 // through, so a field changed there re-keys this cache instead of grading a request
 // production does not send. The request is packages/agent's structuredRequest on the
-// skill's own lane, and a live call goes through forceToolJson, for the same reason.
+// screen lane with the model id replaced by KID_RELEVANCE_MODEL (Gemini 4 Carbon).
+// The skill's lane id stays claude-haiku-5-5, which Bedrock refuses. A live call
+// goes through forceToolJson on the same pinned Gemini client production uses.
 //
 // GATES (real arm):
 //   - 0 adult items judged kid, and every not-mine-hint case judged exactly adult;
@@ -28,9 +30,10 @@
 //   - no recorded call spends more output per item than KID_JUDGE_PEAK_TOKENS_PER_ITEM,
 //     the number the runtime's items-per-call bound is derived from.
 //
-// LANE. Only the skill's own lane (task: screen, Haiku 5.5): no comparison arms.
+// LANE. The skill's task stays screen. The subject model is Gemini 4 Carbon, the
+// id this classifier calls in Prod and Preview. No comparison arms.
 //
-//   ANTHROPIC_API_KEY=... node evals/run-kid-relevance-eval.mjs              # live, caches
+//   GEMINI_API_KEY=... node evals/run-kid-relevance-eval.mjs                  # live, caches
 //   node evals/run-kid-relevance-eval.mjs --cached-only                       # CI
 
 import { join } from 'node:path';
@@ -62,11 +65,13 @@ import {
   totalUsd,
 } from './lib/harness.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
+import { kidRelevanceGeminiClient } from './lib/kid-relevance-client.mjs';
 
 const WEB_ROOT = join(REPO_ROOT, 'apps', 'web');
 const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
 const SKILL_PATH = join(REPO_ROOT, 'packages', 'agent', 'skills', 'kid-item-classifier.md');
 const CONTRACT = join(WEB_ROOT, 'lib', 'integrations', 'kid-relevance', 'skill-contract.ts');
+const JUDGE_ROUTE = join(WEB_ROOT, 'lib', 'integrations', 'kid-relevance', 'judge-route.ts');
 
 const unregisterTs = register({ tsconfig: join(WEB_ROOT, 'tsconfig.json') });
 const importTs = (absPath) => import(pathToFileURL(absPath).href);
@@ -176,9 +181,10 @@ async function main() {
   const cachedOnly = process.argv.includes('--cached-only');
   const agent = await importTs(AGENT_SRC);
   const contract = await importTs(CONTRACT);
+  const route = await importTs(JUDGE_ROUTE);
   const skill = await agent.loadSkill(SKILL_PATH);
   const task = skill.meta.task;
-  const lane = agent.pickLane(task);
+  const lane = { ...agent.pickLane(task), model: route.KID_RELEVANCE_MODEL };
 
   const argsFor = (userMessage, verdictsContract) => ({
     lane,
@@ -198,6 +204,7 @@ async function main() {
   );
 
   const getClient = lazyAnthropic();
+  const subjectClient = kidRelevanceGeminiClient(agent, route.KID_RELEVANCE_MODEL);
   const cost = makeCost();
   // JUDGE_MODEL, not Haiku: the rubric carries the skill's own rules, and Haiku re-decided
   // the verdict instead of reading them ("Sebastian is the child" for a colleague).
@@ -303,7 +310,7 @@ async function main() {
       args: argsFor(contract.kidSkillMessage(batch.input), verdictsContract),
       schema: verdictsContract.schema,
       cachedOnly,
-      getClient,
+      getClient: subjectClient,
       cost,
     });
     if (!result.cached) live += 1;

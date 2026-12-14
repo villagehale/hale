@@ -28,7 +28,9 @@ import {
 import { channelSmsNoteKey } from '~/lib/coach/note-key';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
+import { FAMILY_SCREEN_LOOKALIKES } from '~/lib/integrations/kid-relevance/family-screen-fixtures';
 import { connectorItemScope } from '~/lib/integrations/kid-relevance/judge';
+import { gmailScreenInput } from '~/lib/integrations/kid-relevance/screen-mail';
 import {
   KID_VERDICT_TOOL,
   type KidSkillInput,
@@ -328,6 +330,32 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** A scripted judge. The reply is adult; the test reads the text the model was shown. */
+function scriptedAdultJudge(): { client: AgentClient; texts: string[] } {
+  const texts: string[] = [];
+  const respond = async (request: Record<string, unknown>) => {
+    const messages = request.messages as { content: string }[];
+    const input = JSON.parse(messages[0]?.content ?? '{}') as KidSkillInput;
+    for (const item of input.items) texts.push(item.text);
+    return structuredReply(request, KID_VERDICT_TOOL, {
+      verdicts: input.items.map((item) => ({
+        ref: item.ref,
+        reason: 'a fill on the parent brokerage account',
+        verdict: 'adult',
+        proactive: false,
+        childName: null,
+      })),
+    });
+  };
+  const client = {
+    messages: {
+      create: respond,
+      stream: (request: Record<string, unknown>) => ({ finalMessage: () => respond(request) }),
+    },
+  } as unknown as AgentClient;
+  return { client, texts };
+}
+
 describe('the family-scope gate', () => {
   it('does not text, book, or call the sentinel for an adult email', async () => {
     const h = harness({ scope: 'adult' });
@@ -356,6 +384,41 @@ describe('the family-scope gate', () => {
     const h = harness({ scope: 'kid' });
     await expect(alert(h)).resolves.toBe('sent');
     expect(h.classifyCalls).toBe(1);
+  });
+
+  it('judges a brokerage fill from its body and does not text', async () => {
+    const fixture = FAMILY_SCREEN_LOOKALIKES.find((row) => row.id === 'broker-fill');
+    if (!fixture) throw new Error('missing broker-fill fixture');
+    const screen = gmailScreenInput(fixture.body, fixture.sender);
+    const integrationId = await seedIntegration(
+      db.database,
+      family.familyId,
+      family.parentUserId,
+      'gmail',
+    );
+    const judge = scriptedAdultJudge();
+    const h = harness();
+    h.ports.screenFamily = async () =>
+      connectorItemScope(
+        db.database,
+        {
+          familyId: family.familyId,
+          integrationId,
+          source: 'gmail',
+          itemKey: 'broker-fill',
+          title: screen.title,
+          sender: screen.sender,
+          now: NOW,
+          deadline: new Date('2099-01-01T00:00:00.000Z'),
+        },
+        judge.client,
+      );
+    await expect(alert(h)).resolves.toBe('not_about_the_kids');
+    expect(judge.texts).toEqual([expect.stringContaining('40 shares of Ploom')]);
+    expect(judge.texts[0]).not.toContain('Swim class');
+    expect(h.classifyCalls).toBe(0);
+    expect(h.writer.seen).toEqual([]);
+    expect(h.transport.sent).toEqual([]);
   });
 });
 

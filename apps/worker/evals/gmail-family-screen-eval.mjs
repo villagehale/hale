@@ -2,19 +2,22 @@
 //
 // The screening text is the capped plain-text body, the same string production hands
 // the judge. Must-alert fixtures are `kid`. Lookalikes and noise are not. The model
-// is not stubbed. Default spend cap is $5 (HALE_MAX_USD).
+// is Gemini 4 Carbon, the same pin as the kid-relevance eval, and it is not stubbed.
+// Default spend cap is $5 (HALE_MAX_USD).
 //
-//   node evals/gmail-family-screen-eval.mjs
+//   GEMINI_API_KEY=... node evals/gmail-family-screen-eval.mjs
 
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { register } from 'tsx/esm/api';
-import { REPO_ROOT, lazyAnthropic } from './lib/harness.mjs';
+import { REPO_ROOT } from './lib/harness.mjs';
+import { kidRelevanceGeminiClient } from './lib/kid-relevance-client.mjs';
 
 const WEB_ROOT = join(REPO_ROOT, 'apps', 'web');
 const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
 const SKILL_PATH = join(REPO_ROOT, 'packages', 'agent', 'skills', 'kid-item-classifier.md');
 const CONTRACT = join(WEB_ROOT, 'lib', 'integrations', 'kid-relevance', 'skill-contract.ts');
+const JUDGE_ROUTE = join(WEB_ROOT, 'lib', 'integrations', 'kid-relevance', 'judge-route.ts');
 const FIXTURES = join(
   WEB_ROOT,
   'lib',
@@ -38,11 +41,12 @@ async function main() {
   if (!process.env.HALE_MAX_USD) process.env.HALE_MAX_USD = '5';
   const agent = await importTs(AGENT_SRC);
   const contract = await importTs(CONTRACT);
+  const route = await importTs(JUDGE_ROUTE);
   const fixtures = await importTs(FIXTURES);
   const screen = await importTs(SCREEN);
   const skill = await agent.loadSkill(SKILL_PATH);
-  const lane = agent.pickLane(skill.meta.task);
-  const getClient = lazyAnthropic('gmail-family-screen');
+  const lane = { ...agent.pickLane(skill.meta.task), model: route.KID_RELEVANCE_MODEL };
+  const getClient = kidRelevanceGeminiClient(agent, route.KID_RELEVANCE_MODEL);
 
   const items = fixtures.FAMILY_SCREEN_FIXTURES.map((fixture) => ({
     fixture,

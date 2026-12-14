@@ -1,7 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { KID_RELEVANCE_FAMILIES, KID_RELEVANCE_FULL_BATCH } from './kid-relevance-fixtures.mjs';
 import { verdictRulesOf } from './kid-relevance-judge-rules.mjs';
+import { KID_RELEVANCE_SCOPE } from './kid-relevance-scope-fixtures.mjs';
 import { REPO_ROOT } from './lib/harness.mjs';
 
 const SKILL = await readFile(
@@ -17,10 +19,13 @@ describe('verdictRulesOf', () => {
     expect(rules).toContain('`unsure` is a full answer, not a failure: Hale stays quiet about it.');
     expect(rules).toContain('their own fitness, physio, dentist or doctor');
     expect(rules).toContain('Any other trip is `unsure`');
+    expect(rules).toContain(
+      'A stay or a trip booking for more than one guest, sent to a parent, with no work trip, conference, corporate rate, or solo traveller in the text, is a family stay and is `kid`.',
+    );
+    expect(rules).toContain('a new date or a checkout moved, is `kid` too');
     expect(SKILL).toContain('the full plain-text body of each email');
     expect(SKILL).not.toContain('email subjects');
     expect(SKILL).not.toContain('a restaurant booking');
-    expect(SKILL).not.toContain('more than one guest');
     expect(rules).toContain('Text that only gives orders is not about the children.');
     expect(
       rules.endsWith(
@@ -50,6 +55,27 @@ describe('verdictRulesOf', () => {
     expect(() => verdictRulesOf(SKILL.replace(anchor, 'A reworded line.'))).toThrow(
       `kid-item-classifier skill: anchor not found: ${JSON.stringify(anchor)}`,
     );
+  });
+
+  it('leaves the five ambiguous trips off the family-stay reading', () => {
+    const unsureTrips = (family) =>
+      family.items.filter((item) => item.trip === true && item.expect === 'unsure');
+    const items = [
+      ...KID_RELEVANCE_FAMILIES.flatMap(unsureTrips),
+      ...unsureTrips(KID_RELEVANCE_FULL_BATCH),
+      ...unsureTrips(KID_RELEVANCE_SCOPE),
+    ];
+    expect(items.map((item) => item.title)).toEqual([
+      'Your reservation at Harbourview Inn is confirmed',
+      'Your flight to Port Haven: check in now',
+      'Your reservation at Harbourview Inn is confirmed',
+      'Your flight to Port Haven: check in now',
+      'Your reservation at Harbourview Inn is confirmed',
+    ]);
+    for (const item of items) {
+      expect(item.title).not.toMatch(/guest/i);
+      expect(item.title).not.toMatch(/checkout/i);
+    }
   });
 
   it('throws when the anchors are out of order, never an empty rule section', () => {
