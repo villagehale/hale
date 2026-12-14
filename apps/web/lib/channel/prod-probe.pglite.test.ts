@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { schema } from '@hale/db';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,10 +12,13 @@ import {
   fakeRadar,
   fakeSilentAnswerComposer,
 } from '~/lib/channel/intake/fakes';
+import type { FriendVoiceInput } from '~/lib/channel/intake/friend-voice';
 import type { IntakeDeps } from '~/lib/channel/intake/machine';
 import { scriptedFriendVoice } from '~/lib/channel/intake/scripted-friend-voice.fixture';
 import { SCRIPTED_STOP_CONFIRMATION } from '~/lib/channel/intake/scripted-opt-out-reader.fixture';
 import { FakeTransport } from '~/lib/channel/intake/transport';
+import type { LinqIntakeEnqueue } from '~/lib/channel/linq/intake-job';
+import { runPersistedLinqIntake } from '~/lib/channel/linq/intake-turn';
 import { createLinqChat, sendLinqChatMessage, sendLinqParts } from '~/lib/channel/linq/transport';
 import { createOutboundTransport } from '~/lib/channel/outbound-transport';
 import { handleProdProbeCapturedRead, handleProdProbeInbound } from '~/lib/channel/prod-probe';
@@ -84,7 +89,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   await db.exec(
-    'truncate table families, users, rate_limits, prod_probe_captured_sends, sms_intake_sessions cascade',
+    'truncate table families, users, rate_limits, prod_probe_captured_sends, sms_intake_sessions, sms_intake_turn_claims, linq_inbound_events cascade',
   );
 });
 
@@ -106,8 +111,13 @@ function capturedRequest(to: string, header: string | null = SECRET): Request {
   );
 }
 
-function deps(env: Record<string, string | undefined> = ON): InboundRouteDeps & {
+function deps(
+  env: Record<string, string | undefined> = ON,
+  intakeJobs: LinqIntakeEnqueue[] = [],
+): InboundRouteDeps & {
   env: Record<string, string | undefined>;
+  enqueueIntake: (job: LinqIntakeEnqueue) => Promise<void>;
+  markRead: () => Promise<{ status: 'accepted' }>;
 } {
   const intake: IntakeDeps = {
     transport: new FakeTransport(),
@@ -132,7 +142,26 @@ function deps(env: Record<string, string | undefined> = ON): InboundRouteDeps & 
     log: { info() {}, warn() {}, error() {} },
     countOutcome: async () => {},
     now: () => NOW,
+    enqueueIntake: async (job) => {
+      intakeJobs.push(job);
+    },
+    markRead: async () => ({ status: 'accepted' as const }),
   };
+}
+
+async function drainIntake(
+  door: { enqueueIntake: (job: LinqIntakeEnqueue) => Promise<void> } & Parameters<
+    typeof runPersistedLinqIntake
+  >[2],
+  jobs: readonly LinqIntakeEnqueue[],
+): Promise<void> {
+  for (const job of jobs) {
+    await runPersistedLinqIntake(
+      db.database,
+      { kind: 'linq_intake', event_id: job.eventId, received_at: job.receivedAt },
+      door,
+    );
+  }
 }
 
 async function addUser(name: string): Promise<string> {
@@ -160,6 +189,19 @@ function providerFetches(): string[] {
 }
 
 describe('prod probe door', () => {
+  it('stores the inbound and leaves the turn to the drain', () => {
+    const route = readFileSync(
+      resolve(import.meta.dirname, '../../app/api/channels/probe/inbound/route.ts'),
+      'utf8',
+    );
+    const door = readFileSync(resolve(import.meta.dirname, 'prod-probe.ts'), 'utf8');
+    expect(route).toContain('enqueueLinqIntakeTurn');
+    expect(route).not.toContain('routeInboundText');
+    expect(route).not.toContain('deliverFakeInboundTurn');
+    expect(door).not.toContain('routeInboundText');
+    expect(door).not.toContain('deliverFakeInboundTurn');
+  });
+
   it('is a 404 while the flag is off, including a trailing newline', async () => {
     for (const value of [undefined, 'false', 'true\n', 'TRUE']) {
       const res = await handleProdProbeInbound(
@@ -262,13 +304,18 @@ describe('prod probe door', () => {
   });
 
   it('captures a full round trip through the normal path, with timings', async () => {
+    const jobs: LinqIntakeEnqueue[] = [];
+    const door = deps(ON, jobs);
     const res = await handleProdProbeInbound(
       post({ from: FAKE, text: 'hi', links: ['https://example.com/camp'] }),
-      deps(),
+      door,
     );
     expect(res.status).toBe(200);
     const body = (await res.json()) as { outcome: string; providerId: string };
+    expect(body.outcome).toBe('queued');
     expect(body.providerId).toMatch(/^prod-probe-inbound-/);
+    expect(jobs).toHaveLength(1);
+    await drainIntake(door, jobs);
     expect(providerFetches()).toEqual([]);
 
     const read = await handleProdProbeCapturedRead(capturedRequest(FAKE), {
@@ -297,9 +344,12 @@ describe('prod probe door', () => {
   it('handles STOP from a probe number the way a normal STOP is handled', async () => {
     const seeded = await seedFamily(db.database, 'Probe');
     await addPhone(seeded.familyId, seeded.parentUserId, FAKE);
-    const res = await handleProdProbeInbound(post({ from: FAKE, text: 'STOP' }), deps());
+    const jobs: LinqIntakeEnqueue[] = [];
+    const door = deps(ON, jobs);
+    const res = await handleProdProbeInbound(post({ from: FAKE, text: 'STOP' }), door);
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ outcome: 'intake' });
+    expect(await res.json()).toMatchObject({ outcome: 'queued' });
+    await drainIntake(door, jobs);
     const rows = await readProdProbeCaptured(db.database, FAKE);
     expect(rows.map((row) => row.body)).toContain(SCRIPTED_STOP_CONFIRMATION);
     const [channel] = await db.database
@@ -488,4 +538,44 @@ describe('prod probe door', () => {
     const rows = await readProdProbeCaptured(db.database, FAKE);
     expect(rows.map((row) => row.body)).toContain('[media] https://example.com/photo.jpg');
   });
+
+  it('folds two texts about 1.5s apart into one captured reply', async () => {
+    const heard: string[] = [];
+    const jobs: LinqIntakeEnqueue[] = [];
+    const door = deps(ON, jobs);
+    const intake = door.intake;
+    door.intake = (transport, linq) => {
+      const built = intake(transport, linq);
+      const voice = built.friendVoice;
+      if (!voice) return built;
+      return {
+        ...built,
+        friendVoice: {
+          async compose(input: FriendVoiceInput) {
+            heard.push(input.parentWords);
+            return voice.compose(input);
+          },
+        },
+      };
+    };
+    const first = await handleProdProbeInbound(post({ from: FAKE, text: 'Saturday swim' }), door);
+    expect(first.status).toBe(200);
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    const second = await handleProdProbeInbound(post({ from: FAKE, text: 'Leo is 6' }), door);
+    expect(second.status).toBe(200);
+    expect(jobs).toHaveLength(2);
+
+    const stored = await db.database
+      .select({ providerMessageId: schema.linqInboundEvents.providerMessageId })
+      .from(schema.linqInboundEvents);
+    expect(stored).toHaveLength(2);
+
+    await drainIntake(door, jobs);
+    expect(heard).toHaveLength(1);
+    expect(heard[0]).toContain('Saturday swim');
+    expect(heard[0]).toContain('Leo is 6');
+    const rows = await readProdProbeCaptured(db.database, FAKE);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(providerFetches()).toEqual([]);
+  }, 20_000);
 });

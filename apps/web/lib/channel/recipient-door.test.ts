@@ -70,8 +70,6 @@ const PROOF_SOURCES: Record<string, string> = {
   [`${LINQ_BODY}.shared_by`]: 'The person who just shared their location in the chat.',
   [`app/api/channels/preview/inbound/route.ts#POST: ${PREVIEW}`]:
     'The sender of a fake inbound. The route is a 404 outside Preview.',
-  [`app/api/channels/probe/inbound/route.ts#POST: ${PREVIEW}`]:
-    'The sender of a production probe. The route is a 404 unless the probe door is exactly on, and the sender must be a fictional +1437555 number.',
   [`app/api/channels/preview/group-inbound/route.ts#POST: ${PREVIEW}`]:
     'The sender of a fake group inbound. The route is a 404 outside Preview.',
   "literal ''": 'What an inbound with no sender becomes. It is not a number.',
@@ -1195,8 +1193,6 @@ ${INVITE_REPLY}
     },
     finds: [
       'app/api/channels/preview/inbound/route.ts#POST: parameter req (entry POST) .json.().text',
-      'app/api/channels/probe/inbound/route.ts#POST: parameter req (entry POST) .json.().text',
-      "lib/channel/prod-probe.ts#appendLinks: [text.trim(), ...extra].filter((part) => part.length > 0).join('\\n')",
       "lib/channel/intake/inbound-burst.ts#claimFold: parts.join('\\n')",
       "lib/channel/linq/payload.ts#parseLinqWebhook: texts.join('\\n')",
       'lib/channel/linq/poll.ts#lookupLinqPollOption: row.[].optionText',

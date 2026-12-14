@@ -1,31 +1,27 @@
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
-import { countedInbound, inboundOutcomeName } from '~/lib/channel/inbound-outcome';
+import type { InboundMediaPart } from '~/lib/channel/inbound-media';
 import type { InboundRouteDeps } from '~/lib/channel/inbound-route';
 import { sourceCodeFromBody } from '~/lib/channel/intake/copy';
-import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { isJoinCode } from '~/lib/channel/join/code';
 import { loadOpenJoinInvite } from '~/lib/channel/join/invites';
-import { deliverFakeInboundTurn, fakeSender, readMedia } from '~/lib/channel/preview-fake-inbound';
+import { enqueuePersistedLinqInbound } from '~/lib/channel/linq/acknowledge';
+import type { LinqIntakeEnqueue } from '~/lib/channel/linq/intake-job';
+import { LINQ_WEBHOOK_VERSION } from '~/lib/channel/linq/signature';
+import { fakeSender, readMedia } from '~/lib/channel/preview-fake-inbound';
 import {
   type ProbeHouseholdDecision,
   familyIdsForPhone,
   probeHouseholdDecision,
 } from '~/lib/channel/probe-household';
-import {
-  ProdProbeCaptureRefused,
-  captureProdProbeImage,
-  captureProdProbePhone,
-  prodProbeDoorEnabled,
-  readProdProbeCaptured,
-} from '~/lib/channel/prod-probe-capture';
-import { isSyntheticProbeNumber, normalizePhoneE164 } from '~/lib/channels/phone';
+import { prodProbeDoorEnabled, readProdProbeCaptured } from '~/lib/channel/prod-probe-capture';
 import { hasLinkShape } from '~/lib/format/link-shape';
 
 /**
  * Production probe door.
  *
- * A scripted acceptance run POSTs a fictional +1 437-555 number. The text runs
- * the same `routeInboundText` the Linq door runs (intake, burst, coach handoff).
+ * A scripted acceptance run POSTs a fictional +1 437-555 number. The text is
+ * stored as the same `linq_inbound_events` row a Linq webhook writes, and the
+ * turn runs later on that drain. This door does not run the turn itself.
  * Replies are captured and never handed to a provider. The door is a 404 unless
  * `PROD_PROBE_DOOR_ENABLED` is exactly `true`. The secret is compared by digest
  * so a short header cannot throw and the two lengths never leak.
@@ -107,41 +103,6 @@ function appendLinks(text: string, links: string[] | null): string {
   return [text.trim(), ...extra].filter((part) => part.length > 0).join('\n');
 }
 
-/** The turn's transport captures fictional recipients and refuses every other one. */
-function probeOnlyTransport(inner: ChannelTransport): ChannelTransport {
-  return {
-    ...inner,
-    async send(input) {
-      const to = normalizePhoneE164(input.to);
-      if (!to || !isSyntheticProbeNumber(to)) {
-        throw new ProdProbeCaptureRefused('recipient_not_synthetic');
-      }
-      return captureProdProbePhone({ ...input, to });
-    },
-    ...(inner.sendImage
-      ? {
-          async sendImage(input) {
-            const to = normalizePhoneE164(input.to);
-            if (!to || !isSyntheticProbeNumber(to)) {
-              throw new ProdProbeCaptureRefused('recipient_not_synthetic');
-            }
-            return captureProdProbeImage({ ...input, to });
-          },
-        }
-      : {}),
-  };
-}
-
-function withProbeCapture(deps: InboundRouteDeps): InboundRouteDeps {
-  return {
-    ...deps,
-    intake: (transport, linq) => {
-      const built = deps.intake(transport, linq);
-      return { ...built, transport: probeOnlyTransport(built.transport) };
-    },
-  };
-}
-
 async function refuseHousehold(
   database: InboundRouteDeps['database'],
   familyId: string,
@@ -152,14 +113,54 @@ async function refuseHousehold(
 }
 
 /**
- * POST { from, text, media? | attachments?, links? }. SMS only: an iMessage
- * chat would answer through the partner API. Links are accepted only when
- * `hasLinkShape` says they are links, and they are appended so the normal
- * path sees them.
+ * The same webhook a Linq `message.received` is. The chat id is the fictional
+ * number, so a later chat send, mark-read, or typing bubble is held and never
+ * fetched. Two texts from one number share that chat, which is what the burst
+ * fold matches on.
+ */
+function probeLinqBody(input: {
+  from: string;
+  text: string;
+  messageId: string;
+  eventId: string;
+  sentAt: Date;
+  media: InboundMediaPart[] | null;
+}): string {
+  const parts: Record<string, unknown>[] = [];
+  if (input.text.trim()) parts.push({ type: 'text', value: input.text });
+  for (const part of input.media ?? []) {
+    parts.push({ type: 'media', url: part.url, mime_type: part.mime });
+  }
+  return JSON.stringify({
+    api_version: 'v3',
+    webhook_version: LINQ_WEBHOOK_VERSION,
+    event_type: 'message.received',
+    event_id: input.eventId,
+    created_at: input.sentAt.toISOString(),
+    data: {
+      chat: { id: input.from, is_group: false },
+      id: input.messageId,
+      direction: 'inbound',
+      sender_handle: { handle: input.from, is_me: false },
+      parts,
+      sent_at: input.sentAt.toISOString(),
+      service: 'iMessage',
+    },
+  });
+}
+
+/**
+ * POST { from, text, media? | attachments?, links? }. Stores the Linq event
+ * and enqueues the drain. The turn is not run here. Links are accepted only
+ * when `hasLinkShape` says they are links, and they are appended so the
+ * normal path sees them.
  */
 export async function handleProdProbeInbound(
   req: Request,
-  deps: InboundRouteDeps & Gate,
+  deps: InboundRouteDeps &
+    Gate & {
+      enqueueIntake: (job: LinqIntakeEnqueue) => Promise<void>;
+    },
 ): Promise<Response> {
   const env = deps.env ?? process.env;
   const log = probeLog(deps);
@@ -225,25 +226,27 @@ export async function handleProdProbeInbound(
   }
 
   const providerId = `prod-probe-inbound-${randomUUID()}`;
-  try {
-    const routed = await deliverFakeInboundTurn(withProbeCapture(deps), {
-      from,
-      text: body,
-      media,
-      imessageChatId: null,
-      providerId,
-    });
-    const outcome = inboundOutcomeName(routed.outcome);
-    log.info({ route: 'probe_inbound', from, outcome, providerId }, 'prod probe');
-    await deps.countOutcome(...countedInbound(routed.outcome));
-    return json({ outcome, providerId });
-  } catch (err) {
-    log.error(
-      { route: 'probe_inbound', from, err: err instanceof Error ? err.name : 'error' },
-      'prod probe',
-    );
-    throw err;
+  const eventId = `prod-probe-event-${randomUUID()}`;
+  const rawBody = probeLinqBody({
+    from,
+    text: body,
+    messageId: providerId,
+    eventId,
+    sentAt: now,
+    media,
+  });
+  const queued = await enqueuePersistedLinqInbound(
+    { ...deps, enqueueIntake: deps.enqueueIntake },
+    rawBody,
+    now,
+  );
+  if (queued.status !== 200) {
+    log.info({ route: 'probe_inbound', from, status: queued.status }, 'prod probe');
+    return queued;
   }
+  log.info({ route: 'probe_inbound', from, outcome: 'queued', providerId }, 'prod probe');
+  const ack = (await queued.json()) as Record<string, unknown>;
+  return json({ ...ack, providerId });
 }
 
 /** GET ?to=+1437555XXXX — captured bubbles for that fictional number, oldest first. */

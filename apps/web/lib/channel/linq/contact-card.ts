@@ -5,6 +5,7 @@ import {
   setupLinqContactCard,
   shareLinqContactCard,
 } from '~/lib/channel/outbound-transport';
+import { isSyntheticProbeNumber } from '~/lib/channels/phone';
 import { linqFromE164 } from './config';
 import {
   auditRowChatKey,
@@ -157,6 +158,9 @@ export async function shareHaleContactCardOnce(
   }
   const chatId = args.chatId;
   if (!chatId) return { status: 'not_sent', reason: 'not_a_moment' };
+  // A fictional probe chat is not a Linq chat. Setting up Hale's card would
+  // post to the real line, and sharing it would address that chat.
+  if (isSyntheticProbeNumber(chatId)) return { status: 'not_sent', reason: 'not_a_moment' };
 
   // A missing line does not burn the day. There is no card to share.
   if (!linqFromE164()) {
@@ -304,6 +308,13 @@ export async function deliverHaleLinqContactCard(args: {
   familyId: string | null;
   fetch?: typeof fetch;
 }): Promise<HaleContactCardDelivery> {
+  if (isSyntheticProbeNumber(args.chatId)) {
+    return {
+      outcome: { status: 'not_sent', reason: 'not_configured' },
+      holdClaim: true,
+      audit: null,
+    };
+  }
   const from = linqFromE164();
   if (!from) {
     console.warn(

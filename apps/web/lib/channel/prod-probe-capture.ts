@@ -307,6 +307,11 @@ export async function holdProdProbeLinqCall(
     return captureHold(synthetic, messageBodies(input.body), chatIdOf(input.path));
   }
   const chatId = chatIdOf(input.path);
+  // A probe turn's Linq chat id is the fictional number, so a chat send, a
+  // mark-read, and a typing bubble are held with no family lookup and no fetch.
+  if (chatId && isSyntheticProbeNumber(chatId)) {
+    return captureHold([chatId], messageBodies(input.body), chatId);
+  }
   if (!chatId) return null;
   let recipients: string[] | null;
   try {
