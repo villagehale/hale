@@ -21,29 +21,59 @@ describe('group bubbles', () => {
     ]);
   });
 
-  it('keeps a sentence past 160 whole, including a venue name', () => {
+  it('splits a sentence past 160 on a clause, then a word, and drops nothing', () => {
     const sentence = `${'Saturday morning at the park works for the group, '.repeat(4)}if that still helps.`;
     expect(sentence.length).toBeGreaterThan(GROUP_BUBBLE_MAX);
-    const venue = 'Adapted Making Music at Agincourt Cmty Rec Centre, Saturday at 10.';
-    expect(splitGroupBubbles(sentence)).toEqual([sentence]);
-    expect(splitGroupBubbles(venue)).toEqual([venue]);
-    expect(splitGroupBubbles(venue)[0]).toContain('Agincourt Cmty Rec Centre');
+    const bubbles = splitGroupBubbles(sentence);
+    expect(bubbles.length).toBeGreaterThan(1);
+    for (const bubble of bubbles) {
+      if (!bubble.includes(' ')) expect(bubble.length).toBeGreaterThan(GROUP_BUBBLE_MAX);
+      else expect(bubble.length).toBeLessThanOrEqual(GROUP_BUBBLE_MAX);
+    }
+    expect(bubbles.join(' ')).toBe(sentence);
   });
 
-  it('keeps a sentence past the aim whole at a comma', () => {
+  it('does not cut a venue name when a long sentence breaks on words', () => {
+    const sentence = `${'word '.repeat(28)}Agincourt Cmty Rec Centre stays on this one line for the group today.`;
+    expect(sentence.length).toBeGreaterThan(GROUP_BUBBLE_MAX);
+    const bubbles = splitGroupBubbles(sentence);
+    expect(bubbles.length).toBeGreaterThan(1);
+    for (const bubble of bubbles) {
+      if (bubble.includes(' ')) expect(bubble.length).toBeLessThanOrEqual(GROUP_BUBBLE_MAX);
+    }
+    expect(bubbles.some((bubble) => bubble.includes('Agincourt Cmty Rec Centre'))).toBe(true);
+    expect(bubbles.join(' ')).toBe(sentence);
+  });
+
+  it('keeps a short reply split only at a sentence end', () => {
+    const first = 'Nothing in this chat for the weekend yet.';
+    const second = 'Sunday stays open if someone wants it there.';
+    expect(first.length).toBeLessThanOrEqual(GROUP_BUBBLE_AIM);
+    expect(second.length).toBeLessThanOrEqual(GROUP_BUBBLE_AIM);
+    expect(`${first} ${second}`.length).toBeGreaterThan(GROUP_BUBBLE_AIM);
+    expect(splitGroupBubbles(`${first} ${second}`)).toEqual([first, second]);
+  });
+
+  it('breaks a sentence past the aim at a comma and keeps every word', () => {
     const sentence =
       'Sam mentioned they can drive Saturday morning, so that is the only driver this chat has named.';
     expect(sentence.length).toBeGreaterThan(GROUP_BUBBLE_AIM);
     expect(sentence.length).toBeLessThanOrEqual(GROUP_BUBBLE_MAX);
-    expect(splitGroupBubbles(sentence)).toEqual([sentence]);
+    const bubbles = splitGroupBubbles(sentence);
+    expect(bubbles.length).toBeGreaterThan(1);
+    for (const bubble of bubbles) expect(bubble.length).toBeLessThanOrEqual(GROUP_BUBBLE_AIM);
+    expect(bubbles.join(' ')).toBe(sentence);
   });
 
-  it('keeps a sentence past the aim whole when the join is and', () => {
+  it('breaks a sentence past the aim at a coordinating join when there is no comma', () => {
     const sentence =
       'Sam has Saturday morning and the reminder for that drive stays in this chat the night before.';
     expect(sentence.length).toBeGreaterThan(GROUP_BUBBLE_AIM);
     expect(sentence.includes(',')).toBe(false);
-    expect(splitGroupBubbles(sentence)).toEqual([sentence]);
+    const bubbles = splitGroupBubbles(sentence);
+    expect(bubbles.length).toBeGreaterThan(1);
+    for (const bubble of bubbles) expect(bubble.length).toBeLessThanOrEqual(GROUP_BUBBLE_AIM);
+    expect(bubbles.join(' ')).toBe(sentence);
   });
 
   it('leaves a long sentence whole when it has no clause boundary and is under 160', () => {
@@ -75,8 +105,11 @@ describe('group bubbles', () => {
     ];
     for (const replies of cases) {
       const bubbles = replies.flatMap((reply) => splitGroupBubbles(reply));
+      const short = bubbles.filter((bubble) => bubble.length <= GROUP_BUBBLE_AIM).length;
       expect(bubbles.length).toBeGreaterThan(0);
+      expect(short * 5).toBeGreaterThanOrEqual(bubbles.length * 4);
       for (const bubble of bubbles) {
+        expect(bubble.length).toBeLessThanOrEqual(GROUP_BUBBLE_MAX);
         expect((bubble.match(/\?/g) ?? []).length).toBeLessThanOrEqual(1);
       }
       for (const reply of replies) {

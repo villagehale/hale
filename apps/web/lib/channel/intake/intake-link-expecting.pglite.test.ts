@@ -16,6 +16,7 @@ import { findResult } from './golden-conversation-v2.fixture';
 import type { IntakeDeps } from './machine';
 import { EMPTY_ONBOARDING_CAPTURE } from './onboarding-turn';
 import { scriptedOptOutReader } from './scripted-opt-out-reader.fixture';
+import { loadOpenSession } from './session';
 import { FakeTransport, type InboundMessage } from './transport';
 
 /**
@@ -222,5 +223,55 @@ describe('a link and an expecting parent through the intake machine', () => {
     expect(kids).toEqual([]);
     const families = await db.database.select({ id: schema.families.id }).from(schema.families);
     expect(families).toHaveLength(1);
+  });
+
+  it('offers a link sent after the city, the ages, and the name', async () => {
+    vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
+    const talk = conversation(db.database, (input) => {
+      const words = input.parentWords;
+      if (words.includes(SOCCER)) {
+        return {
+          reply: "I can't open links, and I don't do sign-ups.",
+          capture: { ...EMPTY_ONBOARDING_CAPTURE, language: 'en' },
+          signupAsk: true,
+          deniesCapability: true,
+        };
+      }
+      if (/toronto/i.test(words)) {
+        return {
+          reply: 'Toronto, and Leo is four.',
+          capture: {
+            ...EMPTY_ONBOARDING_CAPTURE,
+            language: 'en',
+            city: 'Toronto',
+            children: [{ name: 'Leo', ageMonths: 48, agePrecision: 'years' }],
+          },
+        };
+      }
+      if (/\bSam\b/.test(words)) {
+        return {
+          reply: 'Hi Sam.',
+          capture: { ...EMPTY_ONBOARDING_CAPTURE, language: 'en', parentName: 'Sam' },
+        };
+      }
+      return {
+        reply: 'Okay.',
+        capture: { ...EMPTY_ONBOARDING_CAPTURE, language: 'en' },
+      };
+    });
+    await talk.say('Toronto, Leo is 4 years');
+    await talk.say("I'm Sam");
+    const before = await loadOpenSession(db.database, PHONE);
+    expect(before?.firstTouch?.place?.city).toMatch(/Toronto/i);
+    expect(before?.collected.children.some((child) => child.ageMonths != null)).toBe(true);
+    expect(before?.firstTouch?.given?.parentName).toBe('Sam');
+    const bodies = await talk.say(`sign Leo up ${SOCCER}`);
+    const sent = bodies.join('\n');
+    expect(sent).toContain('Saturday Soccer');
+    expect(sent).toContain('Agincourt Cmty Rec Centre');
+    expect(sent).toContain(SOCCER);
+    expect(sent).not.toMatch(/can't open links|don't do sign-ups/i);
+    const after = await loadOpenSession(db.database, PHONE);
+    expect(after?.firstTouch?.coldStart?.findDelivered).not.toBe(false);
   });
 });

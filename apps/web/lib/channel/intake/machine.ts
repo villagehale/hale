@@ -4118,10 +4118,10 @@ async function friendColdTurn(
     alreadyRecorded = { transcript: sent.transcript, channelMessageId: sent.channelMessageId };
   }
   const heardTranscript = alreadyRecorded?.transcript ?? session.transcript;
-  if (progress.findDelivered === false && httpsUrlsIn(inbound.body).length > 0) {
-    progress = { ...progress, findDelivered: true };
-  }
-  if (progress.findDelivered === false) {
+  // A link on this turn may replace the owed map. The debt stays until that
+  // offer is actually sent.
+  const linkOnThisTurn = httpsUrlsIn(inbound.body).length > 0;
+  if (progress.findDelivered === false && !linkOnThisTurn) {
     const owed = await friendSpeak(
       deps,
       { transcript: heardTranscript, door: ctx.pipe },
@@ -4782,6 +4782,9 @@ async function friendColdTurn(
           inGroup: door.isGroup,
           chatId: door.chatId,
         }));
+  if (spoken.activityOffer && voicedOut && sentMessageId != null) {
+    nextProgress.findDelivered = true;
+  }
   await saveSession(
     database,
     session,

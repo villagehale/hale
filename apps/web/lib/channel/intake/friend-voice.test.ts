@@ -4139,7 +4139,10 @@ describe('kat walk', () => {
       .split(/\n+/u)
       .map((line) => line.trim())
       .filter((line) => line.length > 0);
-    expect(bubbles).toEqual([sentence]);
+    expect(bubbles.every((bubble) => bubble.length <= 160)).toBe(true);
+    expect(
+      bubbles.filter((bubble) => bubble.length <= 80).length / bubbles.length,
+    ).toBeGreaterThanOrEqual(0.8);
   });
 
   it('five quick texts in one turn get one reply and no second copy', async () => {

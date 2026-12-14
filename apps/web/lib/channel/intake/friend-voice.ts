@@ -21,6 +21,7 @@ import { linqGroupOnboardingV2Enabled } from '~/lib/channel/linq/config';
 import { inProactiveQuietHours } from '~/lib/channel/outbound-gate';
 import { claimsNoLedgerCanBack } from '~/lib/channel/reconcile/claims';
 import { DENIES_OPENING_DATE_DESCRIPTION } from '~/lib/channel/spoken-line';
+import { bubblesWithin } from '~/lib/channel/within-limit';
 import {
   loadCronSkill,
   loadOnboardingFriendShortSkill,
@@ -4880,7 +4881,7 @@ function splitLongBubbles(composed: FriendComposed, max: number = KAT_BUBBLE_MAX
       .filter((line) => line.length > 0);
     const pieces = lines.flatMap((line) => {
       if (line.length <= max) return [line];
-      const packed = splitSentencesToBubbles(line, max);
+      const packed = bubblesWithin(line, max);
       return packed
         .split(/\n\n/u)
         .map((piece) => piece.trim())
@@ -5247,14 +5248,14 @@ function sentencesOf(text: string): string[] {
 
 /**
  * What the lit walk sends when a bubble is still past about 80 characters.
- * Sentence ends only. A sentence stays whole, so a name is not cut. A bubble
- * of more than one sentence stays within the aim.
+ * Sentence ends first. A sentence past the limit breaks at a pause, then a
+ * word, never inside a name, a URL, or a number.
  */
 export function settleLitWalkReply(reply: string): { text: string; settled: boolean } {
   if (!threadOnboardingV2Enabled()) return { text: reply, settled: false };
   const over = splitBlankLineBubbles(reply).some((bubble) => bubble.length > LIT_WALK_BUBBLE_MAX);
   if (!over) return { text: reply, settled: false };
-  return { text: splitSentencesToBubbles(reply, LIT_WALK_BUBBLE_MAX), settled: true };
+  return { text: bubblesWithin(reply, LIT_WALK_BUBBLE_MAX), settled: true };
 }
 
 /**
