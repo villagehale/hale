@@ -479,10 +479,6 @@ function quoteOf(raw: string, maxChars: number): string | null {
   return quote && quote.length >= 12 ? quote : null;
 }
 
-function isUrl(raw: string): boolean {
-  return /^\s*https?:\/\//i.test(raw);
-}
-
 function walk(value: unknown, visit: (key: string, value: unknown) => void): void {
   if (Array.isArray(value)) {
     for (const item of value) walk(item, visit);
@@ -505,7 +501,7 @@ function refundQuoteFromDocuments(roots: readonly unknown[]): string | null {
   const scored: string[] = [];
   for (const root of roots) {
     walk(root, (key, value) => {
-      if (typeof value !== 'string' || isUrl(value)) return;
+      if (typeof value !== 'string') return;
       if (POLICY_KEY.test(key)) {
         const quote = quoteOf(value, MAX_PAGE_QUOTE_CHARS);
         if (quote && quote.length > named.length) named = quote;
