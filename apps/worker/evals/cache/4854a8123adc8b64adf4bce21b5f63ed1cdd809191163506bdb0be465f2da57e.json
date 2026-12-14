@@ -1,0 +1,47 @@
+{
+  "response": {
+    "id": "msg_gem_9V0ea-mxI-3ExdIPhPqMqA4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_2975601150263346813",
+        "name": "offer_signup",
+        "input": {
+          "child": "Ada",
+          "activity": "Little Kickers",
+          "opensAt": "2026-12-01T07:00:00-05:00",
+          "evidence": "can you also get Ada into Little Kickers, the Saturday 9:30 class? registration opens Dec 1 at 7am too https://kickers.example-sport.test/register/little-kickers-sat-0930",
+          "source": "chat",
+          "approvedPriceCents": null,
+          "sessions": [
+            {
+              "endsAt": "2026-12-05T10:30:00-05:00",
+              "startsAt": "2026-12-05T09:30:00-05:00",
+              "priceCents": null,
+              "full": false,
+              "id": "little-kickers-sat-0930",
+              "label": "Saturday 9:30"
+            }
+          ],
+          "registrationUrl": "https://kickers.example-sport.test/register/little-kickers-sat-0930"
+        },
+        "_gemini_signature": "EqYLCqMLAVjVB3tVu99QxCgoDPoadNWqrQ3HfPWB7JxmqPpgwShPGU+EAMwNwHzl19rJM5ekXSY4sJoc+fV7cMIu2AjszdHtYWk4D1gBTiJTOQrx6Y61hr6XVXcKs2gR628DFNy9mL3NS9offDNZUIcU7RPnpX3GigMf1bvXgeGgEBefY7oTnOF8C61op7MmBILZ+RbRRfIObrEoU21dCSUROANgQkvscbAcPkuV7Bz/dqkAEsx69HrEuu+0Sp7M4wu3dO94x6fpeeUTUrODrJRUx1ZndpavG7Tvb3IOBZ2zLVkwvdzqetOFaWqAhx7F3SDbpi+ZO9vJwaNFR8dujLEK7Nz8n551QjiyKnsxAPB0/ItJ5bpWBattaJA5GZAGMvOZkMhHPX79STtbmY3lSgAynuzgaGxrfdfzhZdLu6ig3bOb4YihuXjkBfXNpyt6rFoapWzQhJRjgWrfOTm6jtfm1ztscqWDltLQnZ4EqionZ0+2sCbqSoCK9zWQ7Mrl1v/U7dDdpGIyajCsW0AEML4wC2HGD+MhwCP/Qyivc4pMweFxyDlYP4jRkx1q2ijtAHP1CL2Zfu44GsF0t+ceT9GKiB9hti8qslG2M/7pbcRWOKiakW7wREXQQGAFPB2/LZfAg1PU4FyOwVddbbYWKOCf51IOqfU+2AYY0pegIklds2Zg8bP+1GHGJFHGch9crr6+bIuKS/NpL0VM/Qt0gVST9Ixib2jGHMonZIPgMNwNqflKU6awfkMHBYE+90y5VihNHINe3f3ZdsR28DadlZ0bv8gVAfKd2BRFyTFRIu76u7NUrtXaXNu+aCgCza1mAH3Nljkgic9z6f7Xqwl39Z+mwqPYiB6jO/cdrXolCL+i16XYsdPwLoXMjCHv24KVGh76TKB82DFzm8qNFMZ202IFmzts2FdNRF7Ug0SfmP77gSpr/FxM+smxWx8iCCR1mttS+OAJyUXhht6oPPbBXBpmYI7oWtKYT/tazi8yBWCyftE+fyaFxS4Q/JonEtgkfdEe6PArsUmWuZyvdUfecu7/SDT0vChwCB2zUnhjGWkn/g3f1vPl4foQuZagzELPLRdWZaQPUSHYf+hy166kwcQW4Ep5yNW1NO9qOwQPvg1cGnTtxZ0b9nzlImB9j+fY0ymIViI8rUR435UqMWUSyIlScgj5LfwBtBK8AVJ/txrRT/67IAMKuog8JY9ZuzmwCOVL7NknkPyu6+/AvJzPcsbHqgBNBHcmbGb92ZE/83eQuLO+NvTloYFcLwmTba7hj++lU78MENb6PRr8rLmJnZlWg52R22b1FZOGqtmmRF0+4znfcO4pgW6VYkSajNvfMMm5XwjpOCzrCMXjwOHVE+Kj4tQ3T9yH252M9q1vZwClXIkcOvNSx5tVfqUx62oAB5YK2DRIqbpfFsSzMP+3S6eymv8UjtBM9MwKKeOLYMK1VprS3KFdpbqddLC/U6BAn0FRfo0xC6VyvnLt0liv2S5Gv96XjIB6XX8EbRrwLqozYE9k3Rxt7oE2PjVAQ7klvww4ZBhsqvdVoe1AtxU99k8vvGYeZXDwH3QnKzSjr+9/3vKBQtxsc5sSSnuSm8UT/De5falgISWcsG2uhfigBy+MZDaSqIKFFV/bw+CmP+7RDjDBrfNXiTfEqur69PytVpF+iksy64c88csxjKPvrcic6Phx50VXYmWaIQe+Ea1xAW3Nh6vHzZj8CUqlVc1TnEOpHjP6w+UwK5DYznKFbRpM4p9PogTfRZkOlGo62zv3BNusfythlvtllM2gO1lzkyhVVcTaUfCU2wLjvEwaabZMhGUjJNG/vcHmyqKjLImkYYxF5kzGSY3V3R1vfepnJV/ZEWkucqLVh8DeqPZQoZvlAgAt0bRZ9cPgXlbZwqWRG1A+ndjmzzU7IHKi8PNr6FP3Rf3e+w2+"
+      }
+    ],
+    "usage": {
+      "input_tokens": 16854,
+      "output_tokens": 770,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

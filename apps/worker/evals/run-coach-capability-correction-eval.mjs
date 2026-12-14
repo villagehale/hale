@@ -23,6 +23,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { register } from 'tsx/esm/api';
 import { z } from 'zod';
+import { capSdkClient } from '../../web/lib/testing/spend-cap.mjs';
 import { COACH_CAPABILITY_CORRECTION_FIXTURES } from './coach-capability-correction-fixtures.mjs';
 import { coachHelpLines } from './lib/coach-help-lines.mjs';
 import {
@@ -35,18 +36,20 @@ import {
   dryReportLine,
   dryRequestPlanEntry,
   dryStandInText,
+  evalGatewayOptions,
   evalRunTag,
   evalSubjectRequest,
   installEvalSpendCap,
   isDryRun,
-  evalGatewayOptions,
   lazyAnthropic,
   makeCost,
   makeJudge,
   noteUsage,
+  priceRates,
   readJudgeModel,
   totalUsd,
   withoutMessageCacheMarkers,
+  wrapEvalAnthropic,
 } from './lib/harness.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
 
@@ -317,15 +320,78 @@ function callFailures(fixture, calls) {
   return failures;
 }
 
+/**
+ * EVAL_SUBJECT_ROUTE=gemini. A live cache miss is answered on GCP Gemini, the way Prod
+ * answers a 1:1 turn: the coach, the plan writer and the supersede reader on
+ * parent_reply (gemini-4-hydrogen), the judge on gemini-4-neon. The request, and so the
+ * cache key, keeps the lane's own Claude id, as run-kat-reply-eval does, so a replay in
+ * CI reads the same key. Bedrock cannot serve the Claude 5.5 ids this suite is keyed on.
+ * No client is built until a live call, so --cached-only never needs a key.
+ */
+function geminiRoutedClient(getAgent, isJudge) {
+  const built = new Map();
+  const lazy = (stage, taskClass, scope, routeName, routeValue) => {
+    const existing = built.get(stage);
+    if (existing) return existing;
+    const apiKey =
+      (process.env.GEMINI_API_KEY ?? '').trim() ||
+      (process.env.GOOGLE_GENERATIVE_AI_API_KEY ?? '').trim();
+    if (!apiKey) throw new Error('coach-capability-correction: GEMINI_API_KEY is not set');
+    const client = capSdkClient(
+      wrapEvalAnthropic(
+        getAgent().createRoutedClient({
+          taskClass,
+          scope,
+          fetch: globalThis.fetch,
+          env: { ...process.env, GEMINI_API_KEY: apiKey, [routeName]: routeValue },
+        }),
+        { suite: 'coach-capability-correction', stage },
+      ),
+      { rates: priceRates, tag: `coach-capability-correction:${stage}` },
+    );
+    built.set(stage, client);
+    return client;
+  };
+  const pick = (request) =>
+    isJudge(request?.model)
+      ? lazy(
+          'gemini-judge',
+          'eval_grader',
+          'eval',
+          'MODEL_ROUTE_EVAL_GRADER',
+          'gemini:gemini-4-neon',
+        )
+      : lazy(
+          'gemini-reply',
+          'parent_reply',
+          'runtime',
+          'MODEL_ROUTE_PARENT_REPLY',
+          'gemini:gemini-4-hydrogen',
+        );
+  const messages = {
+    countTokens: (request, options) => pick(request).messages.countTokens(request, options),
+    create: (request, options) => pick(request).messages.create(request, options),
+    stream: (request, options) => pick(request).messages.stream(request, options),
+  };
+  return () => ({ messages });
+}
+
 async function main() {
   const broken = process.argv.includes('--broken');
   const cachedOnly = process.argv.includes('--cached-only');
   installEvalSpendCap();
-  const getClient = lazyAnthropic('coach-capability-correction', () =>
-    process.env.EVAL_LLM_PROVIDER === 'gateway' ? evalGatewayOptions() : {},
-  );
-  const cost = makeCost();
   const agent = await importTs(AGENT_SRC);
+  let judgeModelId = null;
+  const getClient =
+    process.env.EVAL_SUBJECT_ROUTE === 'gemini'
+      ? geminiRoutedClient(
+          () => agent,
+          (model) => model === judgeModelId,
+        )
+      : lazyAnthropic('coach-capability-correction', () =>
+          process.env.EVAL_LLM_PROVIDER === 'gateway' ? evalGatewayOptions() : {},
+        );
+  const cost = makeCost();
   const capabilityTools = await importTs(join(WEB_LIB, 'channel', 'capabilities', 'tools.ts'));
   const { watchForOpeningTool } = await importTs(join(WEB_LIB, 'channel', 'spots', 'tool.ts'));
   const { frameworkGuidanceTool } = await importTs(join(WEB_LIB, 'coach', 'framework-tool.ts'));
@@ -358,6 +424,7 @@ async function main() {
   const lit = signupTool.augmentCoachSkillForSignupOffer(coach, true, signupAddendum);
   const signupBase = { ...lit, instructions: `${lit.instructions}\n\n${nearby.instructions}` };
   const judgeModel = await readJudgeModel('sonnet');
+  judgeModelId = judgeModel;
   const judge = makeJudge(
     judgeModel,
     JUDGE_SYSTEM,

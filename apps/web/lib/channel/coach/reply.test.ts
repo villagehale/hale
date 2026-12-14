@@ -854,7 +854,7 @@ describe('settleKatReplyBubbles', () => {
     expect(bubbles.at(-1)).toBe(PAGE);
     const words = bubbles.slice(0, -1);
     expect(words.length).toBeGreaterThan(1);
-    expect(words.every((bubble) => bubble.length <= 160)).toBe(true);
+    expect(words.every((bubble) => bubble.length <= 120)).toBe(true);
     expect(
       words.filter((bubble) => bubble.length <= 80).length / words.length,
     ).toBeGreaterThanOrEqual(0.8);
@@ -871,6 +871,31 @@ describe('settleKatReplyBubbles', () => {
         toSmsBubbles(katReplyBreaks(raw), { children: [], now: NOW, bubbles: true }),
       ),
     ).toEqual(lines);
+  });
+
+  it('keeps one sentence with no pause whole through 120 characters', () => {
+    const sentence =
+      'Croque Matin is drop-in, so no sign-up needed - you can just show up between 10 and 11 AM.';
+    expect(sentence.length).toBeGreaterThan(80);
+    expect(sentence.length).toBeLessThanOrEqual(120);
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    try {
+      expect(settleKatReplyBubbles([sentence])).toEqual([sentence]);
+      expect(info).not.toHaveBeenCalled();
+    } finally {
+      info.mockRestore();
+    }
+  });
+
+  it('breaks a sentence past 120 characters at a space', () => {
+    const sentence =
+      'Croque Matin is drop-in, so no sign-up needed and you can just show up any time between ten and eleven in the morning this week';
+    expect(sentence.length).toBeGreaterThan(120);
+    const bubbles = settleKatReplyBubbles([sentence]);
+    expect(bubbles.length).toBeGreaterThan(1);
+    expect(bubbles.every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(bubbles.join(' ')).toBe(sentence);
+    expect(bubbles.every((bubble) => !bubble.startsWith('so '))).toBe(true);
   });
 
   it('leaves a short bubble as the model wrote it', () => {

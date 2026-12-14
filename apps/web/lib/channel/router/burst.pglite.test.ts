@@ -17,6 +17,7 @@ import { type TestDb, createTestDb, seedFamily } from '~/lib/testing/pglite';
 import {
   BURST_MAX_HOLD_MS,
   BURST_MAX_MEMBERS,
+  BURST_POLL_MS,
   BURST_QUIET_MS,
   type BurstPlan,
   type BurstPorts,
@@ -183,6 +184,19 @@ async function claimRows(memberId: string) {
     .where(eq(schema.channelTurnAnswerClaims.channelMessageId, memberId));
 }
 
+async function linqEvent(input: {
+  providerMessageId: string;
+  senderPhoneHash: string;
+  atMs: number;
+}): Promise<void> {
+  await db.database.insert(schema.linqInboundEvents).values({
+    eventId: randomUUID(),
+    providerMessageId: input.providerMessageId,
+    senderPhoneHash: input.senderPhoneHash,
+    createdAt: new Date(input.atMs),
+  });
+}
+
 function anchorOf(plan: BurstPlan): Extract<BurstPlan, { kind: 'anchor' }> {
   if (plan.kind !== 'anchor') throw new Error(`expected an anchor plan, got ${plan.kind}`);
   return plan;
@@ -271,6 +285,93 @@ describe('the settle', () => {
 
     expect(plan.waitedMs).toBe(BURST_MAX_HOLD_MS);
     expect(plan.members.map((m) => m.channelMessageId)).toEqual([m1, m2]);
+  });
+
+  it('a lone text with no in-flight Linq sibling still waits nothing', async () => {
+    const fam = await seedFamily(db.database, 'Linq Alone');
+    const hash = `hash-${randomUUID()}`;
+    const anchorProvider = `prov-anchor-${randomUUID()}`;
+    const m1 = await text(fam, 'is swim on thursday', T0, { providerMessageId: anchorProvider });
+    await linqEvent({ providerMessageId: anchorProvider, senderPhoneHash: hash, atMs: T0 });
+    await linqEvent({
+      providerMessageId: `prov-other-${randomUUID()}`,
+      senderPhoneHash: `other-${randomUUID()}`,
+      atMs: T0 + 166,
+    });
+    clock = T0 + 5_000;
+    const reader = scriptedReader(foldAll);
+    const p = ports(reader);
+
+    const plan = await planBurst(db.database, p, jobFor(fam, m1), 'fresh');
+
+    expect(plan).toEqual({ kind: 'lone', waitedMs: 0, why: 'alone' });
+    expect(p.sleeps).toEqual([]);
+    expect(reader.calls).toHaveLength(0);
+  });
+
+  it('waits for a sibling Linq text still in intake, then reads both as one turn', async () => {
+    const fam = await seedFamily(db.database, 'Linq Split');
+    const hash = `hash-${randomUUID()}`;
+    const anchorProvider = `prov-anchor-${randomUUID()}`;
+    const urlProvider = `prov-url-${randomUUID()}`;
+    const url = 'https://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/207168';
+    const m1 = await text(fam, 'Can you sign Leo up for this?', T0, {
+      providerMessageId: anchorProvider,
+    });
+    await linqEvent({ providerMessageId: anchorProvider, senderPhoneHash: hash, atMs: T0 });
+    await linqEvent({
+      providerMessageId: urlProvider,
+      senderPhoneHash: hash,
+      atMs: T0 + 166,
+    });
+    clock = T0 + 5_000;
+    const reader = scriptedReader(foldAll);
+    const p = ports(reader, {
+      arrivals: [
+        {
+          at: T0 + 5_000 + BURST_POLL_MS,
+          insert: async () => {
+            await text(fam, url, T0 + 166, { providerMessageId: urlProvider });
+          },
+        },
+      ],
+    });
+
+    const plan = anchorOf(await planBurst(db.database, p, jobFor(fam, m1), 'fresh'));
+
+    expect(plan.waitedMs).toBe(BURST_POLL_MS);
+    expect(plan.waitedMs).toBeLessThanOrEqual(BURST_MAX_HOLD_MS);
+    expect(plan.members.map((member) => member.body)).toEqual([
+      'Can you sign Leo up for this?',
+      url,
+    ]);
+    expect(reader.calls).toHaveLength(1);
+    expect(p.sleeps).toEqual([BURST_POLL_MS]);
+  });
+
+  it('stops at the hold ceiling when the sibling never lands a message row', async () => {
+    const fam = await seedFamily(db.database, 'Linq Held');
+    const hash = `hash-${randomUUID()}`;
+    const anchorProvider = `prov-anchor-${randomUUID()}`;
+    const m1 = await text(fam, 'Can you sign Leo up for this?', T0, {
+      providerMessageId: anchorProvider,
+    });
+    await linqEvent({ providerMessageId: anchorProvider, senderPhoneHash: hash, atMs: T0 });
+    await linqEvent({
+      providerMessageId: `prov-url-${randomUUID()}`,
+      senderPhoneHash: hash,
+      atMs: T0 + 166,
+    });
+    clock = T0 + 5_000;
+    const reader = scriptedReader(foldAll);
+    const p = ports(reader);
+
+    const plan = await planBurst(db.database, p, jobFor(fam, m1), 'fresh');
+
+    expect(plan).toMatchObject({ kind: 'lone', waitedMs: BURST_MAX_HOLD_MS, why: 'alone' });
+    expect(p.sleeps.length).toBeGreaterThan(0);
+    expect(p.sleeps.every((ms) => ms > 0 && ms <= BURST_POLL_MS)).toBe(true);
+    expect(reader.calls).toHaveLength(0);
   });
 });
 
