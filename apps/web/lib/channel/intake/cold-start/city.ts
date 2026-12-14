@@ -1,5 +1,6 @@
 import {
   type NamedCity,
+  largeCensusPlaces,
   resolveNamedCity,
   soleLargeCensusPlace,
 } from '~/lib/channel/off-domain/place';
@@ -16,9 +17,10 @@ import { currencyForCountry, timezoneForAreas } from '../stated-place';
  * A postal code or ZIP still places them. A city name does too, when
  * resolveNamedCity finds one place. An explicit province or state picks among
  * shared names. A name the census lists once, at 10,000 or more, is that place
- * even when a smaller town in the other country spells it the same way. A name
- * the census lists more than once stays ambiguous. A word that labels a child's
- * age is not a city. Ages are the numbers the text spells. A relationship such
+ * even when a smaller town in the other country spells it the same way. London
+ * and Kingston stay a question. Another shared name with one large Canadian
+ * place is that place, so the walk can say Toronto is the only catalog. A word
+ * that labels a child's age is not a city. Ages are the numbers the text spells. A relationship such
  * as twins is not an age; that
  * count is the model's structured children. The phone number is not an input.
  */
@@ -452,7 +454,10 @@ function blankAgeLabels(text: string): string {
   return out;
 }
 
-type CityLookup = { status: 'known'; hit: CityHit } | { status: 'ambiguous' } | { status: 'none' };
+type CityLookup =
+  | { status: 'known'; hit: CityHit; district?: string }
+  | { status: 'ambiguous' }
+  | { status: 'none' };
 
 /**
  * Former boroughs of the City of Toronto. They are not municipalities in the
@@ -469,19 +474,57 @@ function isTorontoDistrict(name: string, region: string | null, only: CountryCod
   return named === 'ontario' || named === 'on' || named === 'canada';
 }
 
+function districtLabel(name: string): string | null {
+  const folded = fold(name);
+  if (!TORONTO_DISTRICTS.has(folded)) return null;
+  return folded.replace(/\p{L}+/gu, (word) => word.charAt(0).toUpperCase() + word.slice(1));
+}
+
+/**
+ * London and Kingston stay a question: the census lists each more than once,
+ * and a bare name does not pick one. Another shared name with one large
+ * Canadian place is that place. Vancouver is Vancouver, British Columbia.
+ * An explicit region never reaches here: resolveNamedCity already picked it.
+ */
+const ASKS_WHICH_CITY = new Set(['london', 'kingston']);
+
+async function knownSharedCity(name: string, only: CountryCode | null): Promise<CityLookup | null> {
+  if (ASKS_WHICH_CITY.has(fold(name))) return null;
+  const hits = await largeCensusPlaces(name);
+  const scoped = only ? hits.filter((hit) => hit.country === only) : hits;
+  const canadian = scoped.filter((hit) => hit.country === 'CA');
+  const preferred = canadian.length === 1 ? canadian[0] : undefined;
+  if (!preferred || fold(preferred.city) === 'toronto') return null;
+  const resolved = await resolveNamedCity({
+    city: preferred.city,
+    region: preferred.region,
+    country: preferred.country,
+  });
+  if (resolved.status !== 'known') return null;
+  return { status: 'known', hit: { country: resolved.country, named: resolved.named } };
+}
+
 async function lookupCity(
   name: string,
   region: string | null,
   only: CountryCode | null,
 ): Promise<CityLookup> {
-  if (isTorontoDistrict(name, region, only)) {
-    return lookupCity('Toronto', 'Ontario', 'CA');
+  const district = districtLabel(name);
+  if (district && isTorontoDistrict(name, region, only)) {
+    const toronto = await lookupCity('Toronto', 'Ontario', 'CA');
+    if (toronto.status !== 'known') return toronto;
+    return { ...toronto, district };
   }
   const resolved = await resolveNamedCity({ city: name, region, country: only });
   if (resolved.status === 'known') {
     return { status: 'known', hit: { country: resolved.country, named: resolved.named } };
   }
-  return resolved.reason === 'ambiguous' ? { status: 'ambiguous' } : { status: 'none' };
+  if (resolved.reason === 'ambiguous') {
+    const shared = await knownSharedCity(name, only);
+    if (shared) return shared;
+    return { status: 'ambiguous' };
+  }
+  return { status: 'none' };
 }
 
 /** An explicit region that is itself ambiguous is kept. A miss falls through. */
@@ -502,13 +545,18 @@ async function lookupWindow(
   return bareAmbiguous ? { status: 'ambiguous' } : { status: 'none' };
 }
 
-function placeFromHit(hit: CityHit, postal: PostalContext | null): FirstTouchPlace {
+function placeFromHit(
+  hit: CityHit,
+  postal: PostalContext | null,
+  district?: string,
+): FirstTouchPlace {
   const sameCountry = postal?.countryCode === hit.country;
   return {
     kind: 'city',
     areaCoarse: hit.named.city,
     postalCode: sameCountry ? (postal?.postalCode ?? postal?.areaCoarse ?? null) : null,
     municipality: null,
+    ...(district ? { district } : {}),
     city: hit.named.city,
     country: hit.country === 'US' ? 'United States' : 'Canada',
     countryCode: hit.country,
@@ -548,7 +596,7 @@ export async function resolveColdStartPlace(input: {
   if (input.country === 'other' && !input.city) return postal ? placeFromPostal(postal) : null;
   if (input.city?.trim()) {
     const found = await lookupCity(input.city.trim(), input.region, only);
-    if (found.status === 'known') return placeFromHit(found.hit, postal);
+    if (found.status === 'known') return placeFromHit(found.hit, postal, found.district);
   }
   return postal ? placeFromPostal(postal) : null;
 }
@@ -622,7 +670,7 @@ export async function readColdStartMessage(
   const fromText = await scanCity(ages.rest, only);
   if (fromText.status === 'known') {
     return {
-      place: placeFromHit(fromText.hit, postal),
+      place: placeFromHit(fromText.hit, postal, fromText.district),
       children,
       postalCode: postal?.postalCode ?? postal?.areaCoarse ?? null,
       placeStatus: 'known',
@@ -640,7 +688,7 @@ export async function readColdStartMessage(
     const hinted = await lookupCity(hint.city.trim(), hint.region ?? null, only);
     if (hinted.status === 'known') {
       return {
-        place: placeFromHit(hinted.hit, null),
+        place: placeFromHit(hinted.hit, null, hinted.district),
         children,
         postalCode: null,
         placeStatus: 'known',

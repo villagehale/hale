@@ -155,6 +155,8 @@ export interface FirstTouchPersisted {
     areaCoarse: string;
     postalCode: string | null;
     municipality: string | null;
+    /** Scarborough, North York, or Etobicoke when the parent named that borough. */
+    district?: string | null;
     city: string | null;
     country?: 'Canada' | 'United States';
     countryCode?: 'CA' | 'US';
@@ -291,6 +293,12 @@ export interface ColdStartProgress {
    * inbound or the morning nudge tries the map again before a later ask.
    */
   findDelivered?: boolean;
+  /**
+   * The last catalog listing on this walk: the lines the model was given and
+   * the page for each, in the same order. A later "that one" uses these when
+   * a new search has nothing.
+   */
+  listed?: { lines: string[]; urls: string[] };
 }
 
 /** How many times this ladder step was asked again after a non-answer. */
@@ -721,6 +729,7 @@ function decodeFirstTouchPlace(value: unknown): FirstTouchPersisted['place'] {
     areaCoarse?: unknown;
     postalCode?: unknown;
     municipality?: unknown;
+    district?: unknown;
     city?: unknown;
     country?: unknown;
     countryCode?: unknown;
@@ -738,6 +747,9 @@ function decodeFirstTouchPlace(value: unknown): FirstTouchPersisted['place'] {
     areaCoarse: row.areaCoarse,
     postalCode: typeof row.postalCode === 'string' ? row.postalCode : null,
     municipality: typeof row.municipality === 'string' ? row.municipality : null,
+    ...(typeof row.district === 'string' && row.district.length > 0
+      ? { district: row.district }
+      : {}),
     city: typeof row.city === 'string' ? row.city : null,
     ...(country ? { country } : {}),
     ...(countryCode ? { countryCode } : {}),

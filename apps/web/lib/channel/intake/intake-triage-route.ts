@@ -13,6 +13,14 @@ const RETIRED_INTAKE_GEMINI_MODEL = 'gemini-3.8-flash';
 export const INTAKE_TRIAGE_MODEL = 'gemini-4-hydrogen';
 
 /**
+ * Find capture, and the listing the parent reads. Hydrogen is the fast Gemini 4
+ * tier. Carbon is the strong one and is slower. Not gemini-3.8-flash, and not
+ * Claude. The listing compose uses this client so it can run while capture is
+ * still in flight.
+ */
+export const FIND_CAPTURE_MODEL = 'gemini-4-hydrogen';
+
+/**
  * Route env for the intake triage client (stage `triage`).
  *
  * A Gemini route that would call {@link RETIRED_INTAKE_GEMINI_MODEL} — the
@@ -37,5 +45,15 @@ export function intakeTriageEnv(
   return {
     ...base,
     MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: `gemini:${INTAKE_TRIAGE_MODEL}`,
+  };
+}
+
+/** Route env for the find-capture client. Always gemini-4-hydrogen, never Claude. */
+export function findCaptureEnv(
+  base: Record<string, string | undefined> = process.env,
+): Record<string, string | undefined> {
+  return {
+    ...base,
+    MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: `gemini:${FIND_CAPTURE_MODEL}`,
   };
 }

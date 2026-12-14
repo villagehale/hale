@@ -13,6 +13,7 @@ import {
 } from '~/lib/channel/activity/commitment';
 import type { ActivityFinder } from '~/lib/channel/activity/lane';
 import { activityPlaceOfPostal } from '~/lib/channel/activity/place';
+import { isTorontoTown } from '~/lib/channel/activity/toronto-rec';
 import { splitBlankLineBubbles } from '~/lib/channel/blank-line-bubbles';
 import type { AddThemYourselfVoice } from '~/lib/channel/caregiver/add-them-yourself';
 import {
@@ -212,7 +213,13 @@ import type { ReplyIntent, ReplyIntentReader } from './intent';
 import { keepKidActivities } from './kid-activity-facts';
 import { keepKidProfiles } from './kid-profile-facts';
 import { intakeAsksLiveOpening, intakeAsksLiveOpeningFor } from './live-registration';
-import { runNamedFind } from './named-find';
+import {
+  catalogTown,
+  rawAskForFind,
+  rawCatalogKeyword,
+  runNamedFind,
+  urlsNamedInListing,
+} from './named-find';
 import { type NumberOrigin, sourceCodeIsQr } from './number-origin';
 import {
   type CoparentGroupMode,
@@ -2515,6 +2522,12 @@ function friendOutbound(spoken: FriendVoiceResult): string | null {
   return spoken.body;
 }
 
+/** Catalog pages the reply did not already name, under the listing. */
+function withCatalogUrls(body: string, urls: readonly string[]): string {
+  const extra = urls.filter((url) => url.length > 0 && !body.includes(url));
+  return extra.length === 0 ? body : `${body}\n\n${extra.join('\n\n')}`;
+}
+
 /** The linked activity replaces the walk draft. A denial of a real feature does not go out. */
 async function withLinkedActivity(
   database: Database,
@@ -3463,6 +3476,7 @@ async function friendOnboardingTurn(
           areaCoarse: place.areaCoarse,
           postalCode: place.postalCode,
           municipality: place.municipality as FirstTouchPlace['municipality'],
+          ...(place.district ? { district: place.district } : {}),
           city: place.city,
           ...(place.country ? { country: place.country } : {}),
           ...(place.countryCode ? { countryCode: place.countryCode } : {}),
@@ -3512,6 +3526,7 @@ async function friendOnboardingTurn(
         introduce: opening && !transcriptHasOutbound(transcript),
         parentWords: inbound.body,
         placeLabel: place?.city || place?.areaCoarse || null,
+        ...outsideCatalog(catalogTown(place)),
         ...(cold?.placeStatus === 'ambiguous' && !place ? { placeAmbiguous: true } : {}),
         ...(await placeCurrency(place)),
         ...photo,
@@ -3622,6 +3637,35 @@ async function friendOnboardingTurn(
         registrationOpening,
       },
     );
+  }
+  if (
+    !spoken.activityOffer &&
+    cityAges &&
+    settled &&
+    nextPlace &&
+    threadOnboardingV2Enabled() &&
+    !isTorontoTown(nextPlace.city ?? '')
+  ) {
+    const voiced = friendOutbound(spoken);
+    let covered = transcript;
+    if (voiced) {
+      ({ transcript: covered } = await sendAndRecord(database, ctx, voiced, deps, transcript));
+    }
+    await saveSession(
+      database,
+      session,
+      {
+        state: 'awaiting_ages',
+        transcript: covered,
+        collected,
+        lastProviderId: inbound.providerId,
+        ladderLanguage: language,
+        firstTouch: baseTouch,
+      },
+      now,
+    );
+    if (opening) await reportOpening(deps, session, inbound, language);
+    return { status: 'first_touch', step: 'ages_waiting' };
   }
   if (!spoken.activityOffer && cityAges && settled && nextPlace) {
     const stalePlaceAsk = spoken.step === 'place' || spoken.step === 'place_card';
@@ -4203,9 +4247,14 @@ async function friendColdTurn(
   });
   let owedSubject: string | null = null;
   let catalogUrls: string[] = [];
+  let listingSent = false;
+  let listingUnsent = false;
+  let keptListing: { lines: string[]; urls: string[] } | null = progress.listed ?? null;
+  let listingChannelMessageId: string | null = null;
   const coldFields = {
     parentWords: inbound.body,
     placeLabel: session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
+    ...outsideCatalog(catalogTown(session.firstTouch?.place)),
     ...(await placeCurrency(session.firstTouch?.place)),
     ...photo,
     agesLabel: summarizeChildren(session.collected.children),
@@ -4254,12 +4303,84 @@ async function friendColdTurn(
             walkHandOffFrom(capture, linkIsOut) !== null,
         }),
   };
+  const captureStarted = Date.now();
+  const activitiesOpen =
+    threadOnboardingV2Enabled() && step === 'activities' && coldFields.findLines.length === 0;
+  // The whole message, or nothing. The model's fields are the other seed.
+  const rawKeyword = activitiesOpen ? rawCatalogKeyword(inbound.body) : null;
+  const rawAsk = activitiesOpen ? rawAskForFind(inbound.body) : null;
+  const earlyStarted = Date.now();
+  const earlyFind =
+    rawKeyword === null
+      ? null
+      : runNamedFind({
+          finder: deps.weekFinder ?? null,
+          town: catalogTown(session.firstTouch?.place),
+          keyword: rawKeyword,
+          keywords: [rawKeyword],
+          window: null,
+          fit: {
+            from: null,
+            until: null,
+            activity: null,
+            locality: session.firstTouch?.place?.district ?? null,
+          },
+          ageMonths: session.collected.children.flatMap((child) =>
+            child.ageMonths == null ? [] : [child.ageMonths],
+          ),
+          now,
+          timeZone,
+          householdNames: session.collected.children.flatMap((child) =>
+            child.name ? [child.name] : [],
+          ),
+        });
+  const listingSpeak = (
+    found: Awaited<ReturnType<typeof runNamedFind>>,
+    asked: boolean,
+    prior?: FriendVoiceResult,
+  ) =>
+    friendSpeak(
+      deps,
+      { transcript: heardTranscript, door: ctx.pipe },
+      friendFields(step, language, friendAddress(ctx), {
+        ...coldFields,
+        findLines: found.lines,
+        findGroups: [],
+        ...(found.search ? { search: found.search } : {}),
+        ...(found.pending ? { findPending: true } : {}),
+        ...(found.catalogOutside ? { catalogOutside: found.catalogOutside } : {}),
+        ...(asked ? { findAsked: true } : {}),
+      }),
+      // A listing send is rows the parent can read. A find with nothing to show
+      // stays the walk, so that turn is not held and paged as a listing.
+      // The capture draft is judged again for this listing. It goes out only
+      // when it names a program and passes the same guards.
+      {
+        ...speakOptions,
+        ...(found.lines.length > 0 ? { listingSend: true } : {}),
+        ...(prior && prior.source !== 'unsent' ? { fallbackDraft: prior } : {}),
+      },
+    );
+  // A listing compose starts only once the catalog has rows. A message that is
+  // not a find, or a search with nothing to read, does not get a second compose.
+  let speculativeListingStartedAt = 0;
+  const speculativeListing =
+    earlyFind === null
+      ? null
+      : earlyFind.then((found) => {
+          if (found.lines.length === 0) return null;
+          speculativeListingStartedAt = Date.now();
+          return listingSpeak(found, true);
+        });
+  void earlyFind?.catch(() => {});
+  void speculativeListing?.catch(() => {});
   const drafted = await friendSpeak(
     deps,
     { transcript: heardTranscript, door: ctx.pipe },
     friendFields(step, language, friendAddress(ctx), coldFields),
     speakOptions,
   );
+  const captureMs = Date.now() - captureStarted;
   let spoken = await withLinkedActivity(database, drafted, {
     parentWords: inbound.body,
     earlier: [],
@@ -4317,9 +4438,57 @@ async function friendColdTurn(
     }
   }
   if (!alreadyRecorded && (await handedOff())) return { status: 'duplicate' };
-  const findKeywords = keywordsForFind(spoken.capture);
+  const captureMissed = spoken.source === 'unsent';
+  const modelKeywords = keywordsForFind(spoken.capture);
+  const findKeywords =
+    modelKeywords.length > 0
+      ? modelKeywords
+      : captureMissed && rawKeyword
+        ? [rawKeyword]
+        : captureMissed && rawAsk
+          ? [rawAsk]
+          : [];
   const findAsk = findKeywords[0] ?? null;
+  const findAsked =
+    Boolean(spoken.capture.findAsk) ||
+    (spoken.capture.findKeywords?.length ?? 0) > 0 ||
+    (captureMissed && findKeywords.length > 0);
   const findWindow = spoken.capture.findWindow === 'weekend' ? 'weekend' : null;
+  const modelFit = {
+    from: spoken.capture.findFrom ?? null,
+    until: spoken.capture.findUntil ?? null,
+    activity: spoken.capture.findActivity ?? null,
+  };
+  // The early read used the whole message and no weekend. Reuse it only when
+  // the model asked for that same phrase and did not add a date or a weekend.
+  const seedAgrees =
+    !modelFit.from &&
+    !modelFit.until &&
+    !modelFit.activity &&
+    rawKeyword !== null &&
+    findKeywords.length === 1 &&
+    findKeywords[0]?.toLowerCase() === rawKeyword.toLowerCase() &&
+    spoken.capture.findWindow !== 'weekend';
+  const reuseEarly = earlyFind !== null && (captureMissed || seedAgrees);
+  // A capture that timed out with nothing to search still owes a reply.
+  // The normal budget writes it. A find below is that reply instead.
+  let settledCapture = false;
+  if (
+    step === 'activities' &&
+    captureMissed &&
+    !findAsk &&
+    !findWindow &&
+    spoken.capture.stopAsking !== true &&
+    spoken.capture.connectGoogle !== true
+  ) {
+    settledCapture = true;
+    spoken = await friendSpeak(
+      deps,
+      { transcript: heardTranscript, door: ctx.pipe },
+      friendFields(step, language, friendAddress(ctx), coldFields),
+      { ...speakOptions, settleCapture: true },
+    );
+  }
   // A yes to the one Google link is that card. The activity is kept, and the
   // find waits, so this turn still sends the card instead of a second draft.
   const connectorYes = spoken.capture.connectGoogle === true;
@@ -4330,41 +4499,141 @@ async function friendColdTurn(
     !spoken.activityOffer &&
     (findAsk || findWindow)
   ) {
-    const found = await runNamedFind({
-      finder: deps.weekFinder ?? null,
-      town: session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
-      keyword: findAsk,
-      keywords: findKeywords,
-      window: findWindow,
-      ageMonths: session.collected.children.flatMap((child) =>
-        child.ageMonths == null ? [] : [child.ageMonths],
-      ),
-      now,
-      timeZone,
-      householdNames: session.collected.children.flatMap((child) =>
-        child.name ? [child.name] : [],
-      ),
-    });
-    const second = await friendSpeak(
-      deps,
-      { transcript: heardTranscript, door: ctx.pipe },
-      friendFields(step, language, friendAddress(ctx), {
-        ...coldFields,
-        findLines: found.lines,
-        findGroups: [],
-        ...(found.search ? { search: found.search } : {}),
-        ...(found.pending ? { findPending: true } : {}),
-        ...(found.catalogOutside ? { catalogOutside: found.catalogOutside } : {}),
-      }),
-      speakOptions,
-    );
+    const catalogStarted = Date.now();
+    const found =
+      reuseEarly && earlyFind
+        ? await earlyFind
+        : await runNamedFind({
+            finder: deps.weekFinder ?? null,
+            town: catalogTown(session.firstTouch?.place),
+            keyword: findAsk,
+            keywords: findKeywords,
+            rawAsk: captureMissed && modelKeywords.length === 0 ? rawAsk : null,
+            window: findWindow,
+            fit: {
+              from: modelFit.from,
+              until: modelFit.until,
+              activity: modelFit.activity,
+              locality: session.firstTouch?.place?.district ?? null,
+            },
+            ageMonths: session.collected.children.flatMap((child) =>
+              child.ageMonths == null ? [] : [child.ageMonths],
+            ),
+            now,
+            timeZone,
+            householdNames: session.collected.children.flatMap((child) =>
+              child.name ? [child.name] : [],
+            ),
+          });
+    const catalogWaitMs = Date.now() - catalogStarted;
+    const catalogMs = reuseEarly ? Date.now() - earlyStarted : catalogWaitMs;
+    const searchedThePhrase =
+      rawAsk !== null &&
+      findKeywords.length > 0 &&
+      findKeywords.every((word) => word.toLowerCase() === rawAsk.toLowerCase());
+    const remembered =
+      found.lines.length === 0 &&
+      searchedThePhrase &&
+      progress.listed &&
+      progress.listed.lines.length > 0
+        ? progress.listed
+        : null;
+    const carried = found.lines.length > 0 ? { lines: found.lines, urls: found.urls } : remembered;
+    const listingFound = remembered
+      ? {
+          ...found,
+          lines: remembered.lines,
+          urls: remembered.urls,
+          status: 'picks' as const,
+          search: { ran: true, empty: false },
+          pending: false,
+        }
+      : found;
+    const earlyListing =
+      reuseEarly && found.lines.length > 0 && speculativeListing ? await speculativeListing : null;
+    const listingStarted = Date.now();
+    // The stored city is already outside. The first reply was written with
+    // that fact. A second compose is the wait on an out-of-area turn.
+    const outsideKnown =
+      listingFound.status === 'outside' &&
+      typeof coldFields.catalogOutside === 'string' &&
+      coldFields.catalogOutside.length > 0;
+    const second = outsideKnown
+      ? spoken
+      : (earlyListing ?? (await listingSpeak(listingFound, findAsked || carried !== null, spoken)));
+    const listingMs =
+      earlyListing && speculativeListingStartedAt > 0
+        ? Date.now() - speculativeListingStartedAt
+        : Date.now() - listingStarted;
     spoken = { ...second, capture: mergeCaptures(spoken.capture, second.capture) };
+    if (spoken.source === 'unsent' && (listingFound.lines.length > 0 || outsideKnown)) {
+      listingUnsent = true;
+    }
     if (found.pending && found.subject) owedSubject = found.subject;
-    catalogUrls = found.urls;
+    keptListing = carried;
+    catalogUrls = urlsNamedInListing(
+      friendOutbound(spoken) ?? '',
+      carried?.lines ?? [],
+      carried?.urls ?? [],
+    );
     const searchedHandOff = alreadyRecorded ? null : walkHandOffFrom(spoken.capture, linkIsOut);
+    if (!searchedHandOff) {
+      const trailer = coparentTrailer(join, spoken.capture.coparentGroupMode);
+      let listingBody = friendOutbound(spoken);
+      if (listingBody) listingBody = withCatalogUrls(listingBody, catalogUrls);
+      if (listingBody && trailer && spoken.capture.coparentGroup === true) {
+        listingBody = `${listingBody}\n${trailer}`;
+      }
+      if (listingBody) {
+        const recordedEarly =
+          alreadyRecorded ?? (await recordInbound(database, ctx, inbound, session.transcript));
+        const sent = await sendSpokenBubbles(
+          database,
+          ctx,
+          listingBody,
+          deps,
+          recordedEarly.transcript,
+        );
+        alreadyRecorded = {
+          transcript: sent.transcript,
+          channelMessageId: recordedEarly.channelMessageId,
+        };
+        listingChannelMessageId = sent.channelMessageId;
+        listingSent = true;
+      }
+    }
+    console.info(
+      {
+        captureMs,
+        catalogMs,
+        catalogWaitMs,
+        overlapped: reuseEarly,
+        listingMs,
+        toSendMs: Date.now() - captureStarted,
+        sent: listingSent,
+        captureMissed,
+      },
+      'cold-start find: listing sent',
+    );
     if (searchedHandOff) {
       return { status: 'ignored', reason: 'no_open_conversation', walkHandOff: searchedHandOff };
     }
+  }
+  if (
+    step === 'activities' &&
+    (findAsk || findWindow) &&
+    !settledCapture &&
+    !listingSent &&
+    spoken.source === 'unsent' &&
+    !friendOutbound(spoken) &&
+    !(keptListing && keptListing.lines.length > 0)
+  ) {
+    spoken = await friendSpeak(
+      deps,
+      { transcript: heardTranscript, door: ctx.pipe },
+      friendFields(step, language, friendAddress(ctx), coldFields),
+      { ...speakOptions, settleCapture: true },
+    );
   }
   const tookTheLink =
     coparentLink === true &&
@@ -4374,7 +4643,7 @@ async function friendColdTurn(
     const recorded =
       alreadyRecorded ?? (await recordInbound(database, ctx, inbound, session.transcript));
     const voiced = friendOutbound(spoken);
-    if (voiced) {
+    if (voiced && !listingSent) {
       const body = tookTheLink ? `${voiced}\n${familyPageUrl()}` : voiced;
       const key = tookTheLink ? COPARENT_STEP_TEMPLATE_KEY : undefined;
       await sendAndRecord(database, ctx, body, deps, recorded.transcript, key);
@@ -4533,6 +4802,7 @@ async function friendColdTurn(
     lastAsk: lastAskAfterTurn(spoken.step, after, progress),
     // Lit. After any no, this reply and the next make no new connect or setup offer.
     holdOffers: heldAfterNo(spoken.capture),
+    ...(keptListing ? { listed: keptListing } : {}),
   };
   // The number door recognises its answer by this key (coparent-invite.ts): a number may
   // answer the ask, or follow the reply that took their pick and closed the walk.
@@ -4543,10 +4813,7 @@ async function friendColdTurn(
   const recorded =
     alreadyRecorded ?? (await recordInbound(database, ctx, inbound, session.transcript));
   let voiced = friendOutbound(spoken);
-  if (voiced && catalogUrls.length > 0) {
-    const extra = catalogUrls.filter((url) => !voiced?.includes(url));
-    if (extra.length > 0) voiced = `${voiced}\n\n${extra.join('\n\n')}`;
-  }
+  if (voiced) voiced = withCatalogUrls(voiced, catalogUrls);
   const noteAskOwed = (cardPending: boolean) => {
     const owes =
       spoken.asks ||
@@ -4574,16 +4841,19 @@ async function friendColdTurn(
   );
   if (!voiced) {
     noteAskOwed(false);
+    const transcript = listingUnsent ? markedLastInbound(recorded.transcript, 'unsent') : undefined;
     await saveSession(
       database,
       session,
       {
         lastProviderId: inbound.providerId,
         collected: { ...session.collected, children: mergedChildren },
+        ...(transcript ? { transcript } : {}),
         firstTouch: { ...withColdStart(session, language, nextProgress), given: nextGiven },
       },
       now,
     );
+    if (listingUnsent) return { status: 'first_touch_unsent', reason: unsentReason(spoken) };
     return { status: 'first_touch', step: 'find_sent' };
   }
   // Flag off: the number and phrase go under a yes. Flag on: the number alone, and
@@ -4617,7 +4887,7 @@ async function friendColdTurn(
     threadOnboardingV2Enabled() &&
     (wantedCard === 'google' || !googleAnswered(nextGiven));
   let voicedOut = true;
-  let sentMessageId: string | null = null;
+  let sentMessageId: string | null = listingChannelMessageId;
   const deliverSpoken = async () => {
     const sent = await sendSpokenBubbles(
       database,
@@ -4629,7 +4899,9 @@ async function friendColdTurn(
     );
     sentMessageId = sent.channelMessageId;
   };
-  if (pending === 'google') {
+  if (listingSent) {
+    voicedOut = true;
+  } else if (pending === 'google') {
     // VIL-721. The one card: this reply, then one link for Gmail and the calendar. The
     // ledger's send class is CHECK-constrained (migration 0145), so the ask rides the
     // existing connector class; its own key keeps its declines and repeats apart.
@@ -4873,12 +5145,20 @@ async function runColdStartTurn(
   return friendColdTurn(database, args, deps);
 }
 
+function outsideCatalog(city: string | null | undefined): { catalogOutside?: string } {
+  if (!threadOnboardingV2Enabled()) return {};
+  const name = city?.trim() ?? '';
+  if (name === '' || isTorontoTown(name)) return {};
+  return { catalogOutside: name };
+}
+
 function persistPlace(place: FirstTouchPlace): NonNullable<FirstTouchPersisted['place']> {
   return {
     kind: place.kind,
     areaCoarse: place.areaCoarse,
     postalCode: place.postalCode,
     municipality: place.municipality,
+    ...(place.district ? { district: place.district } : {}),
     city: place.city,
     ...(place.country ? { country: place.country } : {}),
     ...(place.countryCode ? { countryCode: place.countryCode } : {}),
@@ -4918,6 +5198,15 @@ async function keepLargePlace(
     const prior = await soleLargeCensusPlace(place.city);
     const next = await soleLargeCensusPlace(incoming.city);
     if (prior && prior.country === place.countryCode && !next) return place;
+  }
+  if (
+    place?.district &&
+    !incoming.district &&
+    incoming.city &&
+    place.city &&
+    samePlaceName(incoming.city, place.city)
+  ) {
+    return { ...incoming, district: place.district };
   }
   return incoming;
 }

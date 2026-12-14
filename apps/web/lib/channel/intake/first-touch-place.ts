@@ -70,6 +70,11 @@ export interface FirstTouchPlace {
   postalCode: string | null;
   /** One municipality when the FSA or the city names exactly one. */
   municipality: Municipality | null;
+  /**
+   * A former borough the parent named inside Toronto: Scarborough, North York,
+   * or Etobicoke. The city stays Toronto. Absent for every other place.
+   */
+  district?: string | null;
   city: string | null;
   /** Set when a stated place names the country. Absent on a postal-only read. */
   country?: 'Canada' | 'United States';

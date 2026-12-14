@@ -653,13 +653,16 @@ function indexLarge(rows: readonly LargeRow[]): LargeIndex {
  * does not list it. Toronto and Halifax are the one large place each name has.
  * The postal tables are not consulted, and nothing is translated.
  */
-export async function soleLargeCensusPlace(city: string): Promise<{
-  country: PostalCountry;
-  city: string;
-  region: string;
-} | null> {
+/** Every census place of 10,000 or more with this name, in either country. */
+export async function largeCensusPlaces(city: string): Promise<
+  {
+    country: PostalCountry;
+    city: string;
+    region: string;
+  }[]
+> {
   const name = stored(city);
-  if (name === null) return null;
+  if (name === null) return [];
   const key = folded(name);
   const lists = await loadCoarsen();
   const hits: { country: PostalCountry; city: string; region: string }[] = [];
@@ -668,6 +671,15 @@ export async function soleLargeCensusPlace(city: string): Promise<{
       hits.push({ country, city: place.city, region: place.region });
     }
   }
+  return hits;
+}
+
+export async function soleLargeCensusPlace(city: string): Promise<{
+  country: PostalCountry;
+  city: string;
+  region: string;
+} | null> {
+  const hits = await largeCensusPlaces(city);
   const only = hits[0];
   if (hits.length !== 1 || only === undefined) return null;
   return only;

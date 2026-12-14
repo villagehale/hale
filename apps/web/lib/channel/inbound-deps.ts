@@ -23,7 +23,7 @@ import { createIntakeAnswerComposer } from '~/lib/channel/intake/answer';
 import { createIntakeExtractor } from '~/lib/channel/intake/extract';
 import { createFriendVoiceComposer } from '~/lib/channel/intake/friend-voice';
 import { readIntakePhoto } from '~/lib/channel/intake/intake-photo';
-import { intakeTriageEnv } from '~/lib/channel/intake/intake-triage-route';
+import { findCaptureEnv, intakeTriageEnv } from '~/lib/channel/intake/intake-triage-route';
 import { createReplyIntentReader } from '~/lib/channel/intake/intent';
 import {
   intakeReadWatchedPages,
@@ -72,6 +72,7 @@ import { createOpenMeteoWeather } from '~/lib/weather/open-meteo';
  */
 
 let cachedClient: Anthropic | undefined;
+let cachedCaptureClient: Anthropic | undefined;
 
 function anthropicClient(): AgentClient {
   // Stage triage is background_classify_extract. On Preview that default is
@@ -82,6 +83,15 @@ function anthropicClient(): AgentClient {
     env: intakeTriageEnv(),
   });
   return cachedClient;
+}
+
+/** Find capture. gemini-4-hydrogen, separate from the listing client so the two calls overlap. */
+function findCaptureClient(): AgentClient {
+  cachedCaptureClient ??= budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, {
+    stage: 'intake_extract',
+    env: findCaptureEnv(),
+  });
+  return cachedCaptureClient;
 }
 
 /** M2's deps, built for real. Called only AFTER the signature passes (see inbound.ts),
@@ -135,7 +145,7 @@ export function buildIntakeDeps(
       client,
       yearFinder: createActivityFinder(activityClient),
     }),
-    friendVoice: createFriendVoiceComposer(client),
+    friendVoice: createFriendVoiceComposer(client, findCaptureClient()),
     readIntakePhoto: (input) => readIntakePhoto({ ...input, client }),
     answerComposer: createIntakeAnswerComposer(
       client,

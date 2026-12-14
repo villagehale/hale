@@ -13,7 +13,7 @@ export function splitBlankLineBubbles(text: string): string[] {
 
 /** "Village Hale Technologies Inc. made Hale" stays one sentence. */
 const SENTENCE_BREAK =
-  /(?<!\b(?:Inc|Ltd|Co|Corp|Mr|Mrs|Ms|Dr|St|Jr|Sr|vs|e\.g|i\.e)\.)(?<=[.!?])\s+|\n+/u;
+  /(?<!\b(?:Inc|Ltd|Co|Corp|Mr|Mrs|Ms|Dr|St|Jr|Sr|vs|e\.g|i\.e)\.)(?<=[.!?\uFF1F\u061F])\s+|\n+/u;
 
 export function sentencePieces(text: string): string[] {
   return text

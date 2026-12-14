@@ -375,6 +375,164 @@ describe('lit: the judge on the one-link ask', () => {
     expect(settled.text.replace(/\s+/g, ' ').trim()).toBe(venue);
   });
 
+  it('splits a nothing-fits reply at the sentence end', () => {
+    lit();
+    const reply =
+      'Nothing posted fits a 3-year-old. The nearest is Young Artist, and it starts at 6.';
+    const settled = settleLitWalkReply(reply);
+    expect(reply.length).toBeGreaterThan(80);
+    const bubbles = settled.text.split('\n\n');
+    expect(bubbles).toEqual([
+      'Nothing posted fits a 3-year-old.',
+      'The nearest is Young Artist, and it starts at 6.',
+    ]);
+    expect(bubbles.every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(settled.text.includes('3-year-old. The')).toBe(false);
+  });
+
+  it('refuses a name question after a listing and keeps a listing question', () => {
+    lit();
+    const line = JSON.stringify({
+      name: 'Young Artist',
+      when: 'Wednesdays',
+      price: null,
+      alternative: 'nearby_age',
+    });
+    const asked = blank({
+      step: 'names',
+      parentWords: 'any soccer for my 3yo',
+      findLines: [line],
+      search: { ran: true, empty: false },
+      findAsked: true,
+    });
+    expect(
+      judgeFriendReply('Young Artist is the nearest. What should I call you?', asked, {
+        listingNext: true,
+      }),
+    ).toMatchObject({ ok: false, reason: 'question', detail: 'listing_next' });
+    expect(
+      judgeFriendReply('Young Artist is the nearest. 我该怎么称呼你？', asked, {
+        listingNext: true,
+      }),
+    ).toMatchObject({ ok: false, reason: 'question', detail: 'listing_next' });
+    expect(
+      judgeFriendReply(
+        'Young Artist is the nearest, and no price is posted. Want another day?',
+        asked,
+        {
+          listingNext: false,
+        },
+      ),
+    ).toMatchObject({ ok: false, reason: 'question', detail: 'listing_next' });
+    expect(
+      judgeFriendReply(
+        'Young Artist is the nearest, and no price is posted. Want another day?',
+        asked,
+        {
+          listingNext: true,
+        },
+      ),
+    ).toEqual({ ok: true });
+    const ack = blank({ step: 'activities', parentWords: 'the Saturday one' });
+    expect(
+      judgeFriendReply('I will stop at payment for you to finish. What should I call you?', ack, {
+        signupAcked: true,
+      }),
+    ).toMatchObject({ ok: false, reason: 'question', detail: 'listing_next' });
+  });
+
+  it('sends a guard-clean reply when the listing rewrite fails', async () => {
+    lit();
+    const line = JSON.stringify({
+      name: 'Young Artist',
+      when: 'Wednesdays',
+      price: null,
+      alternative: 'nearby_age',
+    });
+    const asked = blank({
+      step: 'names',
+      parentWords: 'any soccer for my 3yo',
+      findLines: [line],
+      search: { ran: true, empty: false },
+      findAsked: true,
+    });
+    const clean = 'Young Artist is the nearest, and no price is posted. Want another day?';
+    const refused = 'Young Artist is the nearest. What should I call you?';
+    const composed = (reply: string, extra: Partial<FriendComposed>): FriendComposed => ({
+      reply,
+      capture: {},
+      asks: reply.includes('?'),
+      parentQuestion: false,
+      connectorsOffered: [],
+      joinPointer: null,
+      claimsSaved: false,
+      ...extra,
+    });
+    const seen: { prompt?: string; fast?: boolean; listing?: boolean }[] = [];
+    const composer = {
+      async compose(
+        _input: FriendVoiceInput,
+        options?: { prompt?: string; fast?: boolean; listing?: boolean },
+      ) {
+        seen.push({
+          prompt: options?.prompt,
+          fast: options?.fast,
+          listing: options?.listing,
+        });
+        if (options?.fast) {
+          return composed(clean, { listingNext: true, asksName: false, asksCount: 1 });
+        }
+        return composed(refused, { asksName: true, listingNext: false, asksCount: 1 });
+      },
+    };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const pages: string[] = [];
+    try {
+      const spoken = await speakFriend(composer, asked, {
+        listingSend: true,
+        page: async (text) => {
+          pages.push(text);
+        },
+      });
+      expect(seen.map((call) => call.prompt)).toEqual(['full', 'short', 'short']);
+      expect(seen[0]?.listing).toBe(true);
+      expect(seen[1]?.listing).toBeUndefined();
+      expect(seen[2]?.fast).toBe(true);
+      expect(spoken.source).not.toBe('unsent');
+      expect(spoken.bubbles.filter((bubble) => bubble.trim().length > 0).length).toBeGreaterThan(0);
+      expect(spoken.body).toContain('Want another day?');
+      expect(spoken.body).not.toMatch(/What should I call you/);
+      expect(judgeFriendReply(spoken.body, asked, { listingNext: true, asksName: false })).toEqual({
+        ok: true,
+      });
+      expect(pages).toEqual([]);
+    } finally {
+      warn.mockRestore();
+      error.mockRestore();
+    }
+  });
+
+  it('asks a next step when the season window is empty and does not stop', () => {
+    lit();
+    const asked = blank({
+      step: 'activities',
+      parentWords: 'summer camps',
+      findAsked: true,
+      search: { ran: true, empty: true, seasonEmpty: true },
+    });
+    expect(
+      judgeFriendReply('Nothing is listed for summer yet.', asked, {
+        asksCount: 0,
+        asksName: false,
+      }),
+    ).toMatchObject({ ok: false, reason: 'question', detail: 'needs_next' });
+    expect(retryProblem('question', 'needs_next', asked)).toMatch(
+      /Nothing is listed for that season yet/,
+    );
+    expect(retryProblem('question', 'needs_next', asked)).not.toMatch(/different season and offer/);
+  });
+
   it('sends an answer to their question without the connect ask', () => {
     lit();
     const asked = blank({

@@ -1,4 +1,8 @@
-import { acceptCatalogKeywords, acceptCatalogWindow } from '~/lib/channel/activity/catalog-keyword';
+import {
+  acceptCatalogKeyword,
+  acceptCatalogKeywords,
+  acceptCatalogWindow,
+} from '~/lib/channel/activity/catalog-keyword';
 import {
   type ParentRoleGuess,
   acceptParentRole,
@@ -132,6 +136,12 @@ export interface OnboardingCapture {
   findKeywords?: string[];
   /** Lit only. They want this weekend. Absent otherwise. */
   findWindow?: 'weekend';
+  /** Lit only. First civil day of a season or break they named. */
+  findFrom?: string;
+  /** Lit only. Last civil day of that window. */
+  findUntil?: string;
+  /** Lit only. The activity they named, for a catalog category. */
+  findActivity?: string;
   /**
    * The baby has not arrived. The model sets this. Ages are not asked again,
    * and no age is invented.
@@ -695,6 +705,9 @@ function threadV2CaptureFields(row: Record<string, unknown>): Partial<Onboarding
   ]);
   const findAsk = findKeywords[0];
   const findWindow = acceptCatalogWindow(row.findWindow);
+  const findFrom = acceptCalendarDate(row.findFrom);
+  const findUntil = acceptCalendarDate(row.findUntil);
+  const findActivity = acceptCatalogKeyword(row.findActivity);
   return {
     activities,
     activitiesNone: row.activitiesNone === true && activities.length === 0,
@@ -703,6 +716,9 @@ function threadV2CaptureFields(row: Record<string, unknown>): Partial<Onboarding
     handOff: acceptWalkHandOff(row.handOff),
     ...(findAsk ? { findAsk, findKeywords } : {}),
     ...(findWindow ? { findWindow } : {}),
+    ...(findFrom ? { findFrom } : {}),
+    ...(findUntil ? { findUntil } : {}),
+    ...(findActivity ? { findActivity } : {}),
   };
 }
 
@@ -846,7 +862,10 @@ function mergeThreadV2(
     capture.googleLater !== undefined ||
     capture.findAsk !== undefined ||
     capture.findKeywords !== undefined ||
-    capture.findWindow !== undefined;
+    capture.findWindow !== undefined ||
+    capture.findFrom !== undefined ||
+    capture.findUntil !== undefined ||
+    capture.findActivity !== undefined;
   if (!carries(prior) && !carries(next)) return {};
   const priorActivities = prior.activities ?? [];
   const activities = [...priorActivities, ...newActivities(priorActivities, next.activities ?? [])];
@@ -866,6 +885,11 @@ function mergeThreadV2(
     ...(findKeywords[0] ? { findAsk: findKeywords[0], findKeywords } : {}),
     ...(next.findWindow || prior.findWindow
       ? { findWindow: next.findWindow ?? prior.findWindow }
+      : {}),
+    ...(next.findFrom || prior.findFrom ? { findFrom: next.findFrom ?? prior.findFrom } : {}),
+    ...(next.findUntil || prior.findUntil ? { findUntil: next.findUntil ?? prior.findUntil } : {}),
+    ...(next.findActivity || prior.findActivity
+      ? { findActivity: next.findActivity ?? prior.findActivity }
       : {}),
   };
 }

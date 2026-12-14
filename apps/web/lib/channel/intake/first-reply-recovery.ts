@@ -164,10 +164,14 @@ export interface FirstReplyRecoveryRow {
 }
 
 export function firstReplyRecoveryEligible(row: FirstReplyRecoveryRow): boolean {
-  if (!(RECOVERABLE_STATES as readonly string[]).includes(row.state)) return false;
+  const opening = (RECOVERABLE_STATES as readonly string[]).includes(row.state);
+  const cold = row.state === 'awaiting_cold_start';
+  if (!opening && !cold) return false;
   if (row.closedAt !== null) return false;
   if (row.firstReplyRecoveredAt !== null) return false;
-  if (row.familyId !== null) return false;
+  // A provisioned walk is not the opening sweep. Only a cold turn that
+  // marked its text unsent is owed the same follow-up.
+  if (row.familyId !== null && !cold) return false;
   if (!row.lastProviderId) return false;
   return row.owesReply;
 }
@@ -450,8 +454,13 @@ async function loadFirstReplyCandidates(
       and(
         isNull(schema.smsIntakeSessions.closedAt),
         isNull(schema.smsIntakeSessions.firstReplyRecoveredAt),
-        isNull(schema.smsIntakeSessions.familyId),
-        or(...RECOVERABLE_STATES.map((state) => eq(schema.smsIntakeSessions.state, state))),
+        or(
+          and(
+            isNull(schema.smsIntakeSessions.familyId),
+            or(...RECOVERABLE_STATES.map((state) => eq(schema.smsIntakeSessions.state, state))),
+          ),
+          eq(schema.smsIntakeSessions.state, 'awaiting_cold_start'),
+        ),
         isNotNull(schema.smsIntakeSessions.lastProviderId),
         gte(
           schema.smsIntakeSessions.createdAt,

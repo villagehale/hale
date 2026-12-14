@@ -106,14 +106,20 @@ describe('readColdStartMessage', { timeout: 20_000 }, () => {
     expect(ontario.placeStatus).toBe('known');
   });
 
-  it('places Scarborough, North York, and Etobicoke as Toronto', async () => {
-    for (const text of ['Scarborough, 3 years', 'North York, 3 years', 'Etobicoke, 3 years']) {
+  it('places Scarborough, North York, and Etobicoke as Toronto districts', async () => {
+    const expected = [
+      ['Scarborough, 3 years', 'Scarborough'],
+      ['North York, 3 years', 'North York'],
+      ['Etobicoke, 3 years', 'Etobicoke'],
+    ] as const;
+    for (const [text, district] of expected) {
       const read = await readColdStartMessage(text);
       expect(read.placeStatus).toBe('known');
       expect(read.place).toMatchObject({
         city: 'Toronto',
         countryCode: 'CA',
         province: 'Ontario',
+        district,
       });
       expect(read.children.map((child) => child.ageMonths)).toEqual([36]);
     }
@@ -125,6 +131,17 @@ describe('readColdStartMessage', { timeout: 20_000 }, () => {
       expect(read.place).toBeNull();
       expect(read.placeStatus).toBe('ambiguous');
     }
+  });
+
+  it('places Vancouver without asking which city', async () => {
+    const vancouver = await readColdStartMessage("we're in vancouver");
+    expect(vancouver.placeStatus).toBe('known');
+    expect(vancouver.place).toMatchObject({
+      city: 'Vancouver',
+      countryCode: 'CA',
+      province: 'British Columbia',
+    });
+    expect(vancouver.place?.district).toBeUndefined();
   });
 
   it('places a name the census lists once, and does not let a child name replace it', async () => {

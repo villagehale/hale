@@ -216,8 +216,17 @@ export interface ActivityPick {
   civicVenueId?: string;
   /** Spots the catalog still had. Absent when the catalog did not say. */
   openings?: number;
-  /** Set when this row is not an exact age or day match. The find line carries this key. */
-  alternative?: 'nearby_age' | 'other_session';
+  /**
+   * Set when this row is not the activity, age, or day they asked for.
+   * The find line carries this key.
+   */
+  alternative?: 'nearby_age' | 'other_session' | 'other_activity' | 'other_area';
+  /**
+   * Ages in the household this row fits, and ages it does not, in months.
+   * Set only when the row fits some of the children and not others.
+   */
+  fitsMonths?: readonly number[];
+  missesMonths?: readonly number[];
 }
 
 /**
@@ -257,7 +266,13 @@ export const EMPTY_SEARCH_NOTES_CAP = 4_000;
 
 export type ActivityFindResult =
   | { found: true; picks: ActivityPick[] }
-  | { found: false; reason: ActivityFailure; searched?: EmptySearch };
+  | {
+      found: false;
+      reason: ActivityFailure;
+      searched?: EmptySearch;
+      seasonEmpty?: boolean;
+      ageEmpty?: boolean;
+    };
 
 export interface ActivityFindOptions {
   /** Override {@link MAX_SEARCHES} for this call (Max entitlements). */
@@ -294,6 +309,16 @@ export interface ActivityFindOptions {
     keyword?: string | null;
     /** Up to three catalog words or synonyms. Searched together. */
     keywords?: readonly string[];
+    /**
+     * The model's window, activity, and a Toronto district already stored.
+     * Applied to catalog rows after they come back. Never a scan of the parent's words.
+     */
+    fit?: {
+      from?: string | null;
+      until?: string | null;
+      activity?: string | null;
+      locality?: string | null;
+    };
   };
 }
 
@@ -1186,6 +1211,7 @@ export function createActivityFinder(
             ...(options.toronto.keywords && options.toronto.keywords.length > 0
               ? { keywords: options.toronto.keywords }
               : {}),
+            ...(options.toronto.fit ? { fit: options.toronto.fit } : {}),
             ...(options.signal ? { signal: options.signal } : {}),
             client: deps?.torontoClient,
           });
@@ -1193,7 +1219,12 @@ export function createActivityFinder(
             return { found: true, picks: read.picks };
           }
           if (read.status === 'none' || read.status === 'skip') {
-            return { found: false, reason: 'no_picks' };
+            return {
+              found: false,
+              reason: 'no_picks',
+              ...(read.seasonEmpty ? { seasonEmpty: true } : {}),
+              ...(read.ageEmpty ? { ageEmpty: true } : {}),
+            };
           }
           return { found: false, reason: 'ground_failed' };
         }
@@ -1231,7 +1262,14 @@ export function createActivityFinder(
           if (read.status === 'picks' && read.picks && read.picks.length > 0) {
             return { found: true, picks: read.picks };
           }
-          if (read.status === 'none') return { found: false, reason: 'no_picks' };
+          if (read.status === 'none') {
+            return {
+              found: false,
+              reason: 'no_picks',
+              ...(read.seasonEmpty ? { seasonEmpty: true } : {}),
+              ...(read.ageEmpty ? { ageEmpty: true } : {}),
+            };
+          }
           if (read.status === 'unavailable' && (program === 'keyword' || program === 'weekend')) {
             return { found: false, reason: 'ground_failed' };
           }

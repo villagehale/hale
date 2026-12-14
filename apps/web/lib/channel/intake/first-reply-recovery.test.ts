@@ -142,6 +142,24 @@ describe('firstReplyRecoveryEligible', () => {
     expect(firstReplyRecoveryEligible({ ...open, state: 'awaiting_ages' })).toBe(true);
   });
 
+  it('owes a cold-start turn that sent nothing, including one that already has a family', () => {
+    expect(
+      firstReplyRecoveryEligible({
+        ...open,
+        state: 'awaiting_cold_start',
+        familyId: 'fam-1',
+      }),
+    ).toBe(true);
+    expect(
+      firstReplyRecoveryEligible({
+        ...open,
+        state: 'awaiting_cold_start',
+        familyId: 'fam-1',
+        owesReply: false,
+      }),
+    ).toBe(false);
+  });
+
   it('refuses a session whose last text was answered, or is not on the transcript yet', () => {
     expect(firstReplyRecoveryEligible({ ...open, owesReply: false })).toBe(false);
   });
