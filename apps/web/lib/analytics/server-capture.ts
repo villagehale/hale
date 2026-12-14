@@ -354,6 +354,7 @@ const NO_ANSWER = new Set([
   'notice_unsent',
   'claim_read_failed',
   'garbled_text',
+  'parent_text_blocked',
   'ask_order_unmarked',
   'send_unconfirmed',
   'reply_set_incomplete',
@@ -366,6 +367,7 @@ type NoAnswerReason =
   | 'notice_unsent'
   | 'claim_read_failed'
   | 'garbled_text'
+  | 'parent_text_blocked'
   | 'ask_order_unmarked'
   | 'send_unconfirmed'
   | 'reply_set_incomplete'
