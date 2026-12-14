@@ -9,10 +9,10 @@ import { isSyntheticProbeNumber, normalizePhoneE164 } from '~/lib/channels/phone
 /**
  * The production capture store for the fictional +1 437-555 range.
  *
- * Phone sends to that range are written here and never handed to Linq, whether
- * or not the probe door is on, so a reply already in flight cannot fall through
- * when the door is turned off. Chat-addressed partner calls are held only while
- * the door is on. A failed write throws. Nothing is fetched.
+ * While the probe door is on, phone sends to that range and chat-addressed
+ * partner calls for a probe household are written here and never handed to
+ * Linq. A failed write throws. Nothing is fetched. The door off, this module
+ * does not intercept a send.
  *
  * Privacy (rule #1): logs carry the fictional number and the provider id, never
  * the body and never the door secret.

@@ -247,6 +247,19 @@ describe('prod probe door', () => {
     expect(fetchSpy).toHaveBeenCalled();
   });
 
+  it('with the door off, a fictional number still uses the phone door', async () => {
+    vi.stubEnv('PROD_PROBE_DOOR_ENABLED', '');
+    const fetchSpy = vi.fn(async () =>
+      Response.json({
+        chat: { id: 'chat-fake', message: { id: 'msg-fake' } },
+        message: { id: 'msg-fake' },
+      }),
+    );
+    await createOutboundTransport({ fetch: fetchSpy }).send({ to: FAKE, body: 'hello' });
+    expect(fetchSpy).toHaveBeenCalled();
+    expect(await readProdProbeCaptured(db.database, FAKE)).toEqual([]);
+  });
+
   it('captures a full round trip through the normal path, with timings', async () => {
     const res = await handleProdProbeInbound(
       post({ from: FAKE, text: 'hi', links: ['https://example.com/camp'] }),

@@ -9,7 +9,8 @@
 // narrow allowlist is left empty, which means every family.
 //
 // --launch-set forces every default-off catalog flag except promo, payment (all but
-// LAUNCH_PAYMENT_ENV), the proactive pause switch and the weekly proactive cap.
+// LAUNCH_PAYMENT_ENV), the proactive pause switch, the weekly proactive cap, and
+// the production probe door.
 //
 //   node scripts/ci/all-flags-on.mjs
 //   node scripts/ci/all-flags-on.mjs -- pnpm exec turbo run test --env-mode=loose --force
@@ -32,7 +33,12 @@ const RAW_SINCE = /^[A-Z][A-Z0-9_]*_SINCE=\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z
 const LAUNCH_PAYMENT_ENV = new Set(['BROWSER_USE_SIGNUP_PAYMENT_ENABLED']);
 // PROACTIVE_SENDS_PAUSED refuses every proactive send when on, so no launch state has it on.
 // PROACTIVE_WEEKLY_CAP_ENABLED stays off until Barton says go.
-const LAUNCH_HELD_OFF_ENV = new Set(['PROACTIVE_SENDS_PAUSED', 'PROACTIVE_WEEKLY_CAP_ENABLED']);
+// PROD_PROBE_DOOR_ENABLED opens an inbound door. No launch state has it on.
+const LAUNCH_HELD_OFF_ENV = new Set([
+  'PROACTIVE_SENDS_PAUSED',
+  'PROACTIVE_WEEKLY_CAP_ENABLED',
+  'PROD_PROBE_DOOR_ENABLED',
+]);
 
 /**
  * @param {{ type?: string, parser?: string, default?: boolean | string, onVariant?: string }} spec

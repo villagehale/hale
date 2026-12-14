@@ -320,9 +320,10 @@ async function linqRequest(input: {
   // reply to judge. Answer in Linq's shape and do not fetch. The flag off, and
   // any other chat, fetch as before.
   if (linqRequestTargetsCanaryProbe(input)) return heldCanaryProbeResult();
-  // Production probe. Phone sends are already captured at createOutboundTransport.
-  // Chat-addressed alerts and digests for a probe household are held here, and
-  // only while the door is on. A failed capture throws; it does not fetch.
+  // Production probe, only while the door is on. Phone sends to a fictional
+  // number are captured at createOutboundTransport. Chat-addressed alerts and
+  // digests for a probe household are held here. A failed capture throws; it
+  // does not fetch. The door off, this request fetches as before.
   if (prodProbeDoorEnabled()) {
     try {
       const held = await holdProdProbeLinqCall(input);

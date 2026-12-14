@@ -15,6 +15,7 @@ import {
   ProdProbeCaptureRefused,
   captureProdProbeImage,
   captureProdProbePhone,
+  prodProbeDoorEnabled,
 } from '~/lib/channel/prod-probe-capture';
 import type { MessageTransport } from '~/lib/channel/transport-address';
 import { isSyntheticProbeNumber, normalizePhoneE164 } from '~/lib/channels/phone';
@@ -96,11 +97,13 @@ export function createOutboundTransport(deps: { fetch?: typeof fetch } = {}): Ch
 }
 
 /**
- * A fictional +1 437-555 recipient is captured and never handed to Linq, even
- * when the probe door is off, so a reply already queued cannot fall through.
- * The coach-path canary keeps its own hold. Anything else is the phone door.
+ * While the probe door is on, a fictional +1 437-555 recipient is captured and
+ * never handed to Linq. The door off, this range uses the phone door: the
+ * inbound route is closed, and the test suite sends to these numbers to watch
+ * that door. The coach-path canary keeps its own hold.
  */
 function captureInsteadOfLinq(raw: string): string | null {
+  if (!prodProbeDoorEnabled()) return null;
   const to = normalizePhoneE164(raw);
   if (!to || !isSyntheticProbeNumber(to) || canaryProbeHoldsSend({ to })) return null;
   return to;
