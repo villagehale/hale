@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
   type GmailRejudgeGet,
   listGmailIdsForRejudge,
   readGmailRejudgeEnvelope,
 } from './rejudge-gmail';
+import { resetScreenMailPace } from './screen-mail';
 
 /**
  * Gmail list and read for the manual re-judge. The HTTP client is a fake at the
@@ -87,27 +88,34 @@ describe('listGmailIdsForRejudge', () => {
 });
 
 describe('readGmailRejudgeEnvelope', () => {
-  it('reads subject, from and snippet from a metadata get', async () => {
+  beforeEach(() => {
+    resetScreenMailPace();
+  });
+
+  it('reads the screened body from the same full-message get the sweep uses', async () => {
+    const body = 'The cottage note is only in this body.';
     const { get, urls } = fakeGet(() => ({
       status: 200,
       body: {
         snippet: 'bring shoes',
         payload: {
+          mimeType: 'text/plain',
           headers: [
             { name: 'Subject', value: 'Saturday practice' },
             { name: 'From', value: 'coach@example.test' },
           ],
+          body: { data: Buffer.from(body, 'utf8').toString('base64url') },
         },
       },
     }));
 
     await expect(readGmailRejudgeEnvelope(get, TOKEN, 'msg/1')).resolves.toEqual({
-      subject: 'Saturday practice',
-      from: 'coach@example.test',
-      snippet: 'bring shoes',
+      title: body,
+      sender: 'coach@example.test',
     });
     expect(urls[0]).toContain('/messages/msg%2F1');
-    expect(urls[0]).toContain('format=metadata');
+    expect(urls[0]).toContain('format=full');
+    expect(urls[0]).not.toContain('format=metadata');
   });
 
   it('a 404 is missing', async () => {
@@ -115,11 +123,13 @@ describe('readGmailRejudgeEnvelope', () => {
     await expect(readGmailRejudgeEnvelope(get, TOKEN, 'gone')).resolves.toBe('missing');
   });
 
-  it('a 429 is throttled and any other error is failed', async () => {
+  it('a 429 or 403 is throttled and any other error is failed', async () => {
     const throttled = fakeGet(() => ({ status: 429, body: {} }));
     await expect(readGmailRejudgeEnvelope(throttled.get, TOKEN, 'm')).resolves.toBe('throttled');
+    resetScreenMailPace();
     const forbidden = fakeGet(() => ({ status: 403, body: {} }));
     await expect(readGmailRejudgeEnvelope(forbidden.get, TOKEN, 'm')).resolves.toBe('throttled');
+    resetScreenMailPace();
     const failed = fakeGet(() => ({ status: 500, body: {} }));
     await expect(readGmailRejudgeEnvelope(failed.get, TOKEN, 'm')).resolves.toBe('failed');
   });

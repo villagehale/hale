@@ -341,6 +341,8 @@ describe('the family-scope gate', () => {
     const h = harness({ scope: 'unsure' });
     await expect(alert(h)).resolves.toBe('not_about_the_kids');
     expect(h.classifyCalls).toBe(0);
+    expect(h.writer.seen).toEqual([]);
+    expect(h.transport.sent).toEqual([]);
   });
 
   it('retries next sweep when the scope judge does not answer', async () => {

@@ -48,7 +48,7 @@ import {
 import { type GoingCounts, emptyGoingCounts } from '~/lib/integrations/going';
 import { refreshAccessToken } from '~/lib/integrations/google-oauth';
 import { connectorItemScope } from '~/lib/integrations/kid-relevance/judge';
-import { readScreenMailBody, screenMailText } from '~/lib/integrations/kid-relevance/screen-mail';
+import { gmailScreenInput, readGmailScreen } from '~/lib/integrations/kid-relevance/screen-mail';
 import {
   type ActiveConnectorConnection,
   type SweepableConnectorConnection,
@@ -346,16 +346,18 @@ function travelDetectPorts(
     // member — child or parent — whose name belongs there.
     householdNames: () => reader.householdNames(database, familyId),
     timeZone: (parentUserId) => buildOutboundGatePorts(database).parentTimeZone(parentUserId),
-    // The body was already fetched for extraction. The judge reads that text, capped,
-    // not the subject and snippet.
-    screenFamily: (envelope, body) =>
-      judgeGmailScreen(database, {
+    // detect.ts already holds the plain body. gmailScreenInput is the only builder of
+    // the text the judge reads. The sweep reaches that same function through readGmailScreen.
+    screenFamily: (envelope, body) => {
+      const screen = gmailScreenInput(body, envelope.from);
+      return judgeGmailScreen(database, {
         familyId,
         integrationId,
         messageId: envelope.messageId,
-        from: envelope.from,
-        title: screenMailText(body),
-      }),
+        from: screen.sender ?? '',
+        title: screen.title,
+      });
+    },
   };
 }
 
@@ -667,14 +669,14 @@ export function emailAlertPorts(
           title: '',
         });
       }
-      const title = await readScreenMailBody(envelope.messageId, accessToken, googleGetFetch);
-      if (title === 'held') return 'held';
+      const screen = await readGmailScreen(envelope.messageId, accessToken, googleGetFetch);
+      if (screen === 'held') return 'held';
       return judgeGmailScreen(database, {
         familyId,
         integrationId,
         messageId: envelope.messageId,
-        from: envelope.from,
-        title,
+        from: screen.sender ?? '',
+        title: screen.title,
       });
     },
   };

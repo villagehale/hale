@@ -1,5 +1,5 @@
 import type { GoogleFetch } from '~/lib/integrations/sync';
-import { fetchGmailMessageBody } from '~/lib/sentinel/fetch-body';
+import { fetchGmailPlainMessage } from '~/lib/sentinel/fetch-body';
 
 /**
  * Plain text the family screen hands the judge, instead of the subject and snippet.
@@ -97,23 +97,39 @@ export function resetScreenMailPace(): void {
   quietUntil = 0;
 }
 
+export interface GmailScreenInput {
+  /** Capped plain-text body. The only text the judge is handed as the item. */
+  title: string;
+  sender: string | null;
+}
+
 /**
- * One full-message read, then the capped plain text. `held` is a quota pause:
- * the caller retries next sweep and does not judge the snippet.
+ * The only way to build what the judge reads. `plain` is the body
+ * `fetchGmailPlainMessage` returned. Subject and snippet are not an input.
  */
-export async function readScreenMailBody(
+export function gmailScreenInput(plain: string, from: string | null): GmailScreenInput {
+  const sender = from?.trim() ?? '';
+  return { title: screenMailText(plain), sender: sender.length > 0 ? sender : null };
+}
+
+/**
+ * The only Gmail read for that input: one full message, then `gmailScreenInput`.
+ * The sweep and the manual rejudge both call this. `held` is a quota pause:
+ * the caller retries later and does not judge anything else.
+ */
+export async function readGmailScreen(
   messageId: string,
   accessToken: string,
   googleFetch: GoogleFetch,
-): Promise<string | 'held'> {
+): Promise<GmailScreenInput | 'held'> {
   const turn = tail.then(async () => {
     if (Date.now() < quietUntil) return 'held' as const;
     const wait = nextAt - Date.now();
     if (wait > 0) await sleep(wait);
     nextAt = Date.now() + SCREEN_MAIL_GAP_MS;
     try {
-      const raw = await fetchGmailMessageBody(messageId, accessToken, googleFetch);
-      return screenMailText(raw);
+      const message = await fetchGmailPlainMessage(messageId, accessToken, googleFetch);
+      return gmailScreenInput(message.plain, message.from);
     } catch (err) {
       const status = quotaStatus(err);
       if (status !== null) {

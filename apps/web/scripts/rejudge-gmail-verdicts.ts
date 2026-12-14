@@ -1,5 +1,7 @@
 #!/usr/bin/env tsx
 // One-off. Not a cron. Re-judges Gmail that has no kid-relevance verdict since --since.
+// Each message is read with readGmailScreen, the same body the sweep judges. A stored
+// subject or snippet is never the title.
 //
 //   pnpm --filter @hale/web exec tsx scripts/rejudge-gmail-verdicts.ts --since=2026-12-07T15:28:00.000Z
 //   pnpm --filter @hale/web exec tsx scripts/rejudge-gmail-verdicts.ts --since=2026-12-07T15:28:00.000Z --cap=40 --family=<uuid>

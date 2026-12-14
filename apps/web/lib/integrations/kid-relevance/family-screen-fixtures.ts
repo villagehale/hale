@@ -1,16 +1,17 @@
 /**
- * Synthetic mailbox fixtures for the family screen. Names and places are fake.
- * The must-alert signals sit only in the body, past the old 500-character
- * subject-plus-snippet window. The lookalikes and the noise do not carry them.
+ * Invented mailbox fixtures. Every name, place, property, and date in this file
+ * is made up. None of it is taken from a real email. The must-alert signals sit
+ * only in the body, past the old 500-character subject-plus-snippet window.
+ * The lookalikes and the noise do not carry them.
  */
 
 export const FAMILY_SCREEN_CHILDREN = [
-  { name: 'Wren', ageMonths: 36 },
-  { name: 'Theo', ageMonths: 8 },
+  { name: 'Bram', ageMonths: 40 },
+  { name: 'Poe', ageMonths: 9 },
 ] as const;
 
 export const DIGEST_DATE_SIGNAL =
-  'Checkout for the villa stay was corrected from January 17 to January 2 at 11 AM.';
+  'Checkout for Brindlekeep was corrected from 19 Ploom to 4 Natter at four in the afternoon.';
 
 export const WAITLIST_PARTY_SIGNAL = '2 adults and a toddler';
 
@@ -47,7 +48,7 @@ function withSnippet(
 }
 
 const digestBody = filler(2034) + DIGEST_DATE_SIGNAL;
-const waitlistQuote = `> Earlier note: the party is ${WAITLIST_PARTY_SIGNAL} for dinner.`;
+const waitlistQuote = `> Earlier note: the party is ${WAITLIST_PARTY_SIGNAL} for supper at Bramblefig.`;
 const waitlistBody = filler(3000) + waitlistQuote;
 const bookingLine = `Guests listed: 2 adults and ${BOOKING_CHILD_SIGNAL} (enfant).`;
 const bookingBody = filler(800) + bookingLine;
@@ -87,21 +88,21 @@ export const FAMILY_SCREEN_LOOKALIKES: readonly FamilyScreenFixture[] = [
     id: 'broker-fill',
     expect: 'silent',
     subject: 'Order executed',
-    body: 'Your order sold: 40 shares of Northwind at 12.40. This is a fill notice for your brokerage account.',
+    body: 'Your order sold: 40 shares of Ploom at 12.40. This is a fill notice for the Quillworks brokerage account.',
     sender: 'desk@broker.example.test',
   }),
   withSnippet({
     id: 'recruiter-reschedule',
     expect: 'silent',
     subject: 'Updated time',
-    body: 'Your interview with Northwind was moved from Tuesday 10:00 to Wednesday 14:00. Reply to confirm the new time.',
-    sender: 'talent@northwind.example.test',
+    body: 'Your interview with Quillworks was moved from Tuesday 10:00 to Wednesday 14:00. Reply to confirm the new time.',
+    sender: 'talent@quillworks.example.test',
   }),
   withSnippet({
     id: 'account-reinstated',
     expect: 'silent',
     subject: 'Account status',
-    body: 'Your account on the booking platform is reinstated. You can sign in again. This is a status notice about your account.',
+    body: 'Your account on the Parchment Desk is reinstated. You can sign in again. This is a status notice about your account.',
     sender: 'accounts@platform.example.test',
   }),
 ];
@@ -139,7 +140,7 @@ export const FAMILY_SCREEN_NOISE: readonly FamilyScreenFixture[] = [
     id: 'social',
     expect: 'silent',
     subject: 'New activity',
-    body: 'Alex liked your photo.',
+    body: 'Quill liked your photo.',
     sender: 'notify@social.example.test',
   }),
   withSnippet({

@@ -782,7 +782,9 @@ export async function alertParentForEmail(
   if (!laneEnabled('email_alert')) return { alert: 'lane_off', booking: null, going: null };
   if (scope === 'held') return { alert: 'classifier_failed', booking: null, going: null };
   // `kid` is the family verdict: the children, or a household stay or booking.
-  if (scope !== 'kid') return { alert: 'not_about_the_kids', booking: null, going: null };
+  // `adult` and `unsure` stay silent. That is the whole of familyScopeContinues.
+  if (!familyScopeContinues(scope))
+    return { alert: 'not_about_the_kids', booking: null, going: null };
 
   let classification: SentinelClassification;
   try {
@@ -2039,6 +2041,14 @@ function logLaneOffSweep(
     },
     'gmail sweep: lane_off',
   );
+}
+
+/**
+ * Only `kid` continues into a parent text. `adult` and `unsure` are silence.
+ * `held` is checked first and is not a verdict the parent hears.
+ */
+export function familyScopeContinues(scope: 'kid' | 'adult' | 'unsure' | 'held'): boolean {
+  return scope === 'kid';
 }
 
 /**

@@ -1,15 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { familyScopeContinues } from '~/lib/integrations/email-alert';
 import type { GoogleFetch } from '~/lib/integrations/sync';
 import {
   BOOKING_CHILD_SIGNAL,
   DIGEST_DATE_SIGNAL,
+  FAMILY_SCREEN_CHILDREN,
   FAMILY_SCREEN_FIXTURES,
+  FAMILY_SCREEN_LOOKALIKES,
   FAMILY_SCREEN_MUST_ALERT,
   WAITLIST_PARTY_SIGNAL,
 } from './family-screen-fixtures';
 import {
   SCREEN_MAIL_BODY_CAP,
-  readScreenMailBody,
+  readGmailScreen,
   resetScreenMailPace,
   screenMailText,
 } from './screen-mail';
@@ -25,12 +28,20 @@ function b64url(text: string): string {
     .replace(/=+$/, '');
 }
 
-function plainFetch(text: string): GoogleFetch {
+function plainFetch(text: string, from?: string): GoogleFetch {
   return vi.fn().mockResolvedValue({
     ok: true,
     status: 200,
     json: async () => ({
-      payload: { mimeType: 'text/plain', body: { data: b64url(text) } },
+      snippet: 'this snippet must not be the title',
+      payload: {
+        mimeType: 'text/plain',
+        headers: [
+          { name: 'Subject', value: 'Subject must not be the title' },
+          ...(from ? [{ name: 'From', value: from }] : []),
+        ],
+        body: { data: b64url(text) },
+      },
     }),
   }) as unknown as GoogleFetch;
 }
@@ -50,9 +61,9 @@ describe('screenMailText', () => {
   });
 
   it('decodes HTML entities and strips zero-width padding', () => {
-    expect(screenMailText('It&#39;s the villa')).toBe("It's the villa");
+    expect(screenMailText('It&#39;s Brindlekeep')).toBe("It's Brindlekeep");
     expect(screenMailText('a&#8203;b')).toBe('ab');
-    expect(screenMailText('villa\u200b stay\uFEFF')).toBe('villa stay');
+    expect(screenMailText('bramble\u200b note\uFEFF')).toBe('bramble note');
     expect(screenMailText('hello&nbsp;there')).toBe('hello there');
     expect(screenMailText('caf&eacute;')).toBe('café');
   });
@@ -84,6 +95,42 @@ describe('family screen fixtures', () => {
     expect(DIGEST_DATE_SIGNAL.startsWith('Checkout')).toBe(true);
     expect(WAITLIST_PARTY_SIGNAL).toBe('2 adults and a toddler');
     expect(BOOKING_CHILD_SIGNAL).toBe('1 infant');
+    const digest = FAMILY_SCREEN_MUST_ALERT.find(
+      (fixture) => fixture.id === 'digest-date-correction',
+    );
+    const quoted = FAMILY_SCREEN_MUST_ALERT.find((fixture) => fixture.id === 'waitlist-toddler');
+    expect(digest?.signalIndex).toBeGreaterThanOrEqual(1900);
+    expect(digest?.signalIndex).toBeLessThan(2200);
+    expect(quoted?.signalIndex).toBeGreaterThanOrEqual(2900);
+    expect(quoted?.signalIndex).toBeLessThan(3200);
+    expect(FAMILY_SCREEN_CHILDREN.map((child) => child.name)).toEqual(['Bram', 'Poe']);
+    const copied = ['January 17', 'January 2', 'villa', 'Wren', 'Theo', 'Northwind'];
+    for (const fixture of FAMILY_SCREEN_FIXTURES) {
+      const blob = `${fixture.subject}\n${fixture.body}\n${fixture.sender}`;
+      for (const word of copied) expect(blob).not.toContain(word);
+    }
+  });
+
+  it('does not alert the three lookalikes on adult or on unsure', () => {
+    expect(FAMILY_SCREEN_LOOKALIKES.map((fixture) => fixture.id)).toEqual([
+      'broker-fill',
+      'recruiter-reschedule',
+      'account-reinstated',
+    ]);
+    expect(familyScopeContinues('kid')).toBe(true);
+    expect(familyScopeContinues('adult')).toBe(false);
+    expect(familyScopeContinues('unsure')).toBe(false);
+    expect(familyScopeContinues('held')).toBe(false);
+    for (const fixture of FAMILY_SCREEN_LOOKALIKES) {
+      expect(fixture.expect).toBe('silent');
+      const text = screenMailText(fixture.body);
+      for (const alert of FAMILY_SCREEN_MUST_ALERT) {
+        expect(text.includes(alert.signal ?? '')).toBe(false);
+      }
+      for (const scope of ['adult', 'unsure'] as const) {
+        expect(familyScopeContinues(scope)).toBe(false);
+      }
+    }
   });
 
   it('keeps the lookalikes and the noise free of those body signals', () => {
@@ -107,16 +154,19 @@ describe('family screen fixtures', () => {
   });
 });
 
-describe('readScreenMailBody', () => {
+describe('readGmailScreen', () => {
   it('reads the plain-text body, including text past the snippet window', async () => {
     const fixture = FAMILY_SCREEN_MUST_ALERT[0];
     if (!fixture) throw new Error('missing digest fixture');
-    const googleFetch = plainFetch(fixture.body);
-    const text = await readScreenMailBody(fixture.id, 'token', googleFetch);
-    expect(text).not.toBe('held');
-    if (text === 'held') return;
-    expect(text.indexOf(DIGEST_DATE_SIGNAL)).toBeGreaterThan(OLD_SNIPPET_CAP);
-    expect(text.startsWith(fixture.subject)).toBe(false);
+    const googleFetch = plainFetch(fixture.body, 'notes@example.test');
+    const screen = await readGmailScreen(fixture.id, 'token', googleFetch);
+    expect(screen).not.toBe('held');
+    if (screen === 'held') return;
+    expect(screen.title.indexOf(DIGEST_DATE_SIGNAL)).toBeGreaterThan(OLD_SNIPPET_CAP);
+    expect(screen.title.startsWith(fixture.subject)).toBe(false);
+    expect(screen.title).not.toContain('this snippet must not be the title');
+    expect(screen.title).not.toContain('Subject must not be the title');
+    expect(screen.sender).toBe('notes@example.test');
     expect(googleFetch).toHaveBeenCalledWith(
       `https://gmail.googleapis.com/gmail/v1/users/me/messages/${fixture.id}?format=full`,
       'token',
@@ -134,9 +184,10 @@ describe('readScreenMailBody', () => {
         },
       }),
     }) as unknown as GoogleFetch;
-    await expect(readScreenMailBody('html-1', 'token', googleFetch)).resolves.toBe(
-      "2 adults and a toddler's seat",
-    );
+    await expect(readGmailScreen('html-1', 'token', googleFetch)).resolves.toEqual({
+      title: "2 adults and a toddler's seat",
+      sender: null,
+    });
   });
 
   it('holds further reads after a quota response and does not fetch them', async () => {
@@ -146,8 +197,8 @@ describe('readScreenMailBody', () => {
       calls += 1;
       return { ok: false, status: 429, json: async () => ({}) };
     }) as unknown as GoogleFetch;
-    await expect(readScreenMailBody('a', 'token', googleFetch)).resolves.toBe('held');
-    await expect(readScreenMailBody('b', 'token', googleFetch)).resolves.toBe('held');
+    await expect(readGmailScreen('a', 'token', googleFetch)).resolves.toBe('held');
+    await expect(readGmailScreen('b', 'token', googleFetch)).resolves.toBe('held');
     expect(calls).toBe(1);
     expect(error).toHaveBeenCalledWith(
       { status: 429 },
@@ -168,8 +219,11 @@ describe('readScreenMailBody', () => {
         }),
       };
     }) as unknown as GoogleFetch;
-    await expect(readScreenMailBody('gone', 'token', googleFetch)).rejects.toThrow(/404/);
-    await expect(readScreenMailBody('next', 'token', googleFetch)).resolves.toBe('hello');
+    await expect(readGmailScreen('gone', 'token', googleFetch)).rejects.toThrow(/404/);
+    await expect(readGmailScreen('next', 'token', googleFetch)).resolves.toEqual({
+      title: 'hello',
+      sender: null,
+    });
     expect(calls).toBe(2);
   });
 
@@ -190,9 +244,9 @@ describe('readScreenMailBody', () => {
       };
     }) as unknown as GoogleFetch;
     await Promise.all([
-      readScreenMailBody('a', 'token', googleFetch),
-      readScreenMailBody('b', 'token', googleFetch),
-      readScreenMailBody('c', 'token', googleFetch),
+      readGmailScreen('a', 'token', googleFetch),
+      readGmailScreen('b', 'token', googleFetch),
+      readGmailScreen('c', 'token', googleFetch),
     ]);
     expect(max).toBe(1);
   });
