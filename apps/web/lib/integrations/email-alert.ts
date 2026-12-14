@@ -1291,6 +1291,7 @@ export async function alertParentForEmail(
                       title: offer.title,
                       startsAt: offer.startsAt.toISOString(),
                       location: offer.location,
+                      ...(offer.providerHost ? { providerHost: offer.providerHost } : {}),
                     },
               booking:
                 draft === null || !draft.ok
@@ -2548,11 +2549,15 @@ export function emailAlertOfferDraft(input: {
   // The EFFECTIVE kind on the row too, so a dark booking is a `new_event` offer in the
   // ledger exactly as it is on the wire — and so a lit one is the thing `stampBookingEvent`
   // can recognise when the parent says yes.
+  const providerHost = senderHost(input.from);
   return {
     kind,
     title,
     startsAt,
     location: place,
+    // The queued payload's offer object is where a yes reads the domain back. The
+    // offer row has no column for it.
+    ...(providerHost !== '' ? { providerHost } : {}),
     ...(clock?.zone ? { eventTimeZone: clock.zone } : {}),
   };
 }
