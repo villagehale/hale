@@ -4,6 +4,7 @@ import { turnRemainingMs } from '~/lib/channel/router/deadline';
 import { COURSE_PAGE_PATH } from '~/lib/channel/spots/url';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { forceToolJson } from '~/lib/pipeline/structured';
+import { dayKeyIn } from '~/lib/plan/spine';
 import { MAX_PAGE_TEXT_CHARS, stripHtml } from '~/lib/registration/fetch';
 import {
   type RegistrationPageFetch,
@@ -14,8 +15,9 @@ import {
 import {
   BIND_FETCH_TIMEOUT_MS,
   type PrepChild,
-  ageEligibility,
+  ageEligibilityOnDay,
   courseFactsSchema,
+  zonedNaiveInstant,
 } from '~/lib/registration/sequence/prepare';
 import {
   type ActiveNetFetch,
@@ -263,15 +265,25 @@ function activeNetPageStatesFee(html: string): boolean {
   return /(?:\$\s*\d|\b(?:cad|usd)\s*\d|\b\d+\.\d{2}\b)/i.test(stripHtml(html));
 }
 
+function activeNetAgeDay(
+  facts: ActiveNetTermFacts,
+  input: { now: Date; timeZone: string },
+): string | null {
+  if (facts.ageAsOf !== 'start') return dayKeyIn(input.now, input.timeZone);
+  const start = zonedNaiveInstant(facts.ageRule?.StartDateValue, input.timeZone);
+  return start ? dayKeyIn(start, input.timeZone) : null;
+}
+
 function programTermsFromActiveNet(
   facts: ActiveNetTermFacts,
   input: { child: PrepChild; now: Date; timeZone: string },
 ): ProgramTerms {
   const parsed = facts.ageRule ? courseFactsSchema.safeParse(facts.ageRule) : null;
   const course = parsed?.success ? parsed.data : null;
+  const day = activeNetAgeDay(facts, input);
   const fit =
-    course && (course.MinAge != null || course.MaxAge != null)
-      ? ageEligibility(course, input.child, { now: input.now, timeZone: input.timeZone })
+    course && day && (course.MinAge != null || course.MaxAge != null)
+      ? ageEligibilityOnDay(course, input.child, day)
       : 'unknown';
   return {
     read: 'page_text',

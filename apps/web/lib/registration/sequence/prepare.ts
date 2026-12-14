@@ -465,6 +465,42 @@ export function ageEligibility(
   return 'unknown';
 }
 
+/**
+ * The same band on one calendar day.
+ *
+ * ActiveNet publishes a minimum and a maximum, and takes the age on the session's
+ * first day only when its own text says so. It does not publish the Dec 31 check
+ * above, so a child who fits the day ActiveNet named is in the band, and a child
+ * who does not is outside it. A day that is not a real calendar day is unread.
+ */
+export function ageEligibilityOnDay(
+  facts: CourseFacts,
+  child: PrepChild,
+  dayKey: string,
+): AgeEligibility {
+  if (child.dobPrecision !== 'exact') return 'unknown';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dayKey)) return 'unknown';
+  const at = calendarNoon(dayKey);
+  const year = Number(dayKey.slice(0, 4));
+  const month = Number(dayKey.slice(5, 7));
+  const day = Number(dayKey.slice(8, 10));
+  if (at.getFullYear() !== year || at.getMonth() !== month - 1 || at.getDate() !== day) {
+    return 'unknown';
+  }
+
+  const lower = facts.MinAge == null ? null : facts.MinAge * 12 + (facts.MinAgeMonths ?? 0);
+  const upper =
+    facts.MaxAge == null
+      ? null
+      : facts.MaxAge * 12 + (facts.MaxAgeMonths ?? ASSUMED_MAX_AGE_MONTHS_COMPONENT);
+  if (lower === null && upper === null) return 'unknown';
+  const months = ageInMonths(child.dateOfBirth, at);
+  if (Number.isNaN(months)) return 'unknown';
+  return (lower === null || months >= lower) && (upper === null || months <= upper)
+    ? 'in_band'
+    : 'outside_band';
+}
+
 export interface AgeVerdict {
   /** The household's verdict: unanimous or 'unknown'. A family whose children disagree
    * has no sentence to send about the band. */

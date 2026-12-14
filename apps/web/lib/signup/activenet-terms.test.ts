@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { RegistrationPageFetch } from '~/lib/registration/page';
 import type { ActiveNetFetch } from './activenet-detail';
@@ -227,5 +229,94 @@ describe('ActiveNet terms from the public documents', () => {
     expect(restCalls).toBe(0);
     expect(pageReader.read).toHaveBeenCalled();
     expect(terms.rates).toEqual([{ rate: 'flat', cents: 4800 }]);
+  });
+
+  function forChild(dateOfBirth: string) {
+    return { ...input, child: { id: 'c-leo', dateOfBirth, dobPrecision: 'exact' as const } };
+  }
+
+  async function termsFor(dateOfBirth: string, extra: Record<string, unknown> = {}) {
+    const page = localeThen(SHELL);
+    const rest = restFetch(detail({ withdrawal_policy: WITHDRAWAL, ...extra }));
+    return readProgramTerms(forChild(dateOfBirth), {
+      fetchBody: page.fetchBody,
+      reader,
+      activeNetFetch: rest.fetchPage,
+    });
+  }
+
+  it('Leo, born 2020-09-20, fits and the documents state no prerequisite', async () => {
+    const terms = await termsFor('2020-09-20');
+    expect(terms.age.fit).toBe('in_band');
+    expect(terms.age.rule).toMatchObject({ MinAge: 6, MaxAge: 8, MaxAgeMonths: 11 });
+    expect(terms.prerequisite).toEqual({ required: 'no', quote: null });
+    expect(writerTerms(shown(terms)).unread).toEqual([]);
+  });
+
+  it('a child younger than the minimum is outside the band, so the ask does not offer', async () => {
+    const terms = await termsFor('2022-01-01');
+    expect(terms.age.fit).toBe('outside_band');
+    expect(terms.prerequisite.required).toBe('no');
+  });
+
+  it('a child older than the maximum is outside the band, so the ask does not offer', async () => {
+    const terms = await termsFor('2016-01-01');
+    expect(terms.age.fit).toBe('outside_band');
+  });
+
+  it('uses the session start when the documents take the age then, and today otherwise', async () => {
+    const bornJustAfterToday = '2020-12-20';
+    const today = await termsFor(bornJustAfterToday);
+    expect(today.age.fit).toBe('outside_band');
+    const atStart = await termsFor(bornJustAfterToday, {
+      age_description: 'Age at least 6 yrs but less than 9 yrs as of the first class',
+    });
+    expect(atStart.age.fit).toBe('in_band');
+  });
+
+  it('a child who fits today stays in the band when they would be too old by the end of the start year', async () => {
+    const terms = await termsFor('2018-03-01');
+    expect(terms.age.fit).toBe('in_band');
+  });
+
+  it('says the age and the prerequisite could not be confirmed when those fields are missing', async () => {
+    const terms = await termsFor('2020-09-20', {
+      age_min_year: null,
+      age_max_year: null,
+      age_description: null,
+      prerequisite: null,
+    });
+    expect(terms.age.fit).toBe('unknown');
+    expect(terms.age.rule).toBeNull();
+    expect(terms.prerequisite).toEqual({ required: 'unknown', quote: null });
+    expect(writerTerms(shown(terms)).unread).toEqual(['age', 'prerequisite']);
+  });
+});
+
+describe('the offer speaks in the first person', () => {
+  const skill = readFileSync(
+    join(__dirname, '../../../../packages/agent/skills/signup-plan-terms.md'),
+    'utf8',
+  );
+  const offer = skill.slice(skill.indexOf('## At `offer`'), skill.indexOf('## At `clarify`'));
+
+  it('tells Hale to say the fit, the missing prerequisite, and the checkout stop as I', () => {
+    expect(offer).toContain("I'll stop at checkout so you can finish");
+    expect(offer).toContain('fits the ages');
+    expect(offer).toContain('there is no prerequisite');
+    const prohibition = 'Never "Hale will", and never "Hale could not".';
+    expect(offer).toContain(prohibition);
+    expect(offer.replace(prohibition, '')).not.toMatch(/Hale (?:will|could)/);
+  });
+
+  it('says a class that does not fit was not registered, and does not offer a waitlist', () => {
+    const refused = skill.slice(
+      skill.indexOf('## At `refused`'),
+      skill.indexOf('## At `run_finished`'),
+    );
+    expect(refused).toContain('this class does not fit');
+    expect(refused).toContain('you did not register them');
+    expect(refused).toContain('Do not offer to sign them up or to join a waitlist.');
+    expect(refused).not.toMatch(/Hale did not register/);
   });
 });
