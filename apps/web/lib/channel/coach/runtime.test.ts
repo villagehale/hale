@@ -1722,7 +1722,7 @@ describe('channelCoachRuntime · one best find on a 1:1 (VIL-913)', () => {
     expect(seen[0]).toBe(seen[1]);
   });
 
-  it('six turns stay short when kat reply is on, and a dark turn keeps the long line', async () => {
+  it('a one-sentence kat reply stays whole past 160, and a dark turn keeps the long line', async () => {
     const long =
       'Saturday parent and child swim at the Wellesley pool starts at ten and it fits a four year old who already likes being in the water with you on a weekend morning';
     const parents = [
@@ -1752,12 +1752,9 @@ describe('channelCoachRuntime · one best find on a 1:1 (VIL-913)', () => {
       vi.unstubAllEnvs();
     }
     expect(thread).toHaveLength(12);
+    expect(long.length).toBeGreaterThan(160);
     const bubbles = replies.flatMap((reply) => splitReplyBubbles(reply));
-    expect(bubbles.length).toBeGreaterThanOrEqual(parents.length);
-    expect(bubbles.every((bubble) => bubble.length <= 160)).toBe(true);
-    expect(
-      bubbles.filter((bubble) => bubble.length <= 80).length / bubbles.length,
-    ).toBeGreaterThanOrEqual(0.8);
+    expect(bubbles).toEqual(parents.map(() => long));
     for (const reply of replies) {
       expect(reply.replace(/\n/g, ' ').replace(/\s+/g, ' ').trim()).toBe(long);
     }
