@@ -655,3 +655,49 @@ export async function readColdStartMessage(
   }
   return { place: null, children, postalCode: null, placeStatus: 'none' };
 }
+
+/** A place named in a script the English census table does not scan. */
+const NON_LATIN_PLACE =
+  /[\p{Script=Han}\p{Script=Arabic}\p{Script=Cyrillic}\p{Script=Hebrew}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+
+/**
+ * The parent named a place: a city or postal the reader found, an ambiguous
+ * name, or a word in another script (多伦多 is Toronto). Plain English with
+ * none of those did not.
+ */
+export function parentTextCanNameAPlace(body: string, read: ColdStartRead | null): boolean {
+  if (read?.place || read?.placeStatus === 'ambiguous') return true;
+  return NON_LATIN_PLACE.test(body);
+}
+
+function foldPlace(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/\p{M}+/gu, '')
+    .toLowerCase();
+}
+
+/**
+ * A city the reply names that the parent did not. Hale, the product name, is
+ * not a town. A place they named in another script may come back in English.
+ */
+export async function cityTheReplyInvented(
+  reply: string,
+  parentWords: string,
+  allowed: readonly string[] = [],
+): Promise<string | null> {
+  if (NON_LATIN_PLACE.test(parentWords)) return null;
+  const parent = await readColdStartMessage(parentWords);
+  if (parent.place || parent.placeStatus === 'ambiguous') return null;
+  const scrubbed = reply.replace(/\bHale\b/gu, ' ');
+  const found = await readColdStartMessage(scrubbed);
+  const city = found.place?.city?.trim();
+  if (!city || found.placeStatus !== 'known') return null;
+  // A unique small town ("Check", "Hope") is a word in an ordinary reply.
+  // Only a place the census lists once at the large-city bar counts.
+  if (!(await soleLargeCensusPlace(city))) return null;
+  const named = foldPlace(city);
+  if (allowed.some((name) => foldPlace(name) === named)) return null;
+  if (foldPlace(parentWords).includes(named)) return null;
+  return city;
+}

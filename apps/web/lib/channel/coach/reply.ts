@@ -1,5 +1,5 @@
 import { namesSource } from '@hale/types';
-import { prefixSentencesToBubbles } from '~/lib/channel/blank-line-bubbles';
+import { sentencePieces } from '~/lib/channel/blank-line-bubbles';
 import { distinctiveWords, mentionsActivity } from '~/lib/channel/followup/screen';
 import { reachesForTheHealthLine } from '~/lib/channel/off-domain/copy';
 import { hasLinkShape, withoutLinks } from '~/lib/format/link-shape';
@@ -255,14 +255,38 @@ export function toSmsBubbles(raw: string, args: SmsReplyArgs & { bubbles: boolea
   if (tail === '') return pieces;
   // Nothing but the tail left: the model answered with it and nothing else, so it IS
   // the reply. Joining an empty answer to it would send a leading space.
-  if (pieces.length === 0) return [tail];
+  if (pieces.length === 0) return offerBubbles(tail);
   const tailAt = pieces.length - 1;
   if (isPageBubble(pieces[tailAt] as string, urls)) {
-    pieces.push(tail);
+    pieces.push(...offerBubbles(tail));
     return pieces;
   }
-  pieces[tailAt] = `${pieces[tailAt]} ${tail}`;
+  const host = pieces[tailAt] as string;
+  const combined = `${host} ${tail}`.trim();
+  // One text carries the offer on that same message. An offer of more than
+  // two sentences is its own bubbles, at most two sentences each, so it is
+  // not four lines. A one-sentence offer stays on the last bubble.
+  if (!args.bubbles) {
+    pieces[tailAt] = combined;
+    return pieces;
+  }
+  if (sentencePieces(tail).length > 2) {
+    pieces.push(...offerBubbles(tail));
+    return pieces;
+  }
+  pieces[tailAt] = combined;
   return pieces;
+}
+
+/** An offer of several sentences, at most two per bubble. */
+function offerBubbles(tail: string): string[] {
+  const sentences = sentencePieces(tail);
+  if (sentences.length <= 2) return [tail];
+  const bubbles: string[] = [];
+  for (let index = 0; index < sentences.length; index += 2) {
+    bubbles.push(sentences.slice(index, index + 2).join(' '));
+  }
+  return bubbles;
 }
 
 /**
@@ -422,7 +446,7 @@ export function katReplyBreaks(raw: string): string {
   return raw.replace(/\r\n/g, '\n').replace(/\n+/g, '\n\n');
 }
 
-/** About one phone line. A bubble past this is broken at the model's own pause. */
+/** About one phone line. A shorter bubble stays as the model wrote it. */
 const KAT_REPLY_SOFT = 80;
 
 function isAddressBubble(bubble: string): boolean {
@@ -430,41 +454,44 @@ function isAddressBubble(bubble: string): boolean {
   return trimmed.length > 0 && hasLinkShape(trimmed) && withoutLinks(trimmed) === '';
 }
 
-function bubblesOf(packed: string): string[] {
-  return packed
-    .split(/\n\n/u)
-    .map((piece) => piece.trim())
-    .filter((piece) => piece.length > 0);
+/**
+ * One bubble, broken only at sentence ends once it is past one phone line.
+ * A single sentence stays whole, including past two lines, so a comma, a
+ * colon, parentheses, a number, or a date is never where a bubble ends.
+ */
+function katSentences(text: string): string[] {
+  const flat = text.replace(/\n+/gu, ' ').trim();
+  if (flat.length === 0) return [];
+  if (flat.length <= KAT_REPLY_SOFT) return [flat];
+  const sentences = sentencePieces(flat);
+  if (sentences.length <= 1) return [flat];
+  return sentences;
 }
-
-/** A line past this is still broken, even when the 80-character pack cannot. */
-const KAT_REPLY_CAP = 120;
 
 /**
  * Kat reply only. A page address stays its own bubble. A bubble past one
- * phone line is broken where the model already broke it: a sentence, then a
- * pause. A single sentence with no pause stays whole up to 120 characters.
- * Past 120 it breaks at a space, into pieces of one phone line. No words are added. A comma stays with the
- * piece it was written on.
+ * phone line splits only where the model ended a sentence. No words are added.
  */
 export function settleKatReplyBubbles(bubbles: readonly string[]): string[] {
   const out: string[] = [];
   for (const bubble of bubbles) {
     const trimmed = bubble.trim();
     if (trimmed.length === 0) continue;
-    if (isAddressBubble(trimmed) || trimmed.length <= KAT_REPLY_SOFT) {
+    if (isAddressBubble(trimmed)) {
       out.push(trimmed);
       continue;
     }
-    const packed = prefixSentencesToBubbles(trimmed, KAT_REPLY_SOFT, 8, KAT_REPLY_CAP) ?? trimmed;
-    for (const piece of bubblesOf(packed)) {
-      if (piece.length <= KAT_REPLY_CAP) {
-        out.push(piece);
-        continue;
-      }
-      const tighter = prefixSentencesToBubbles(piece, KAT_REPLY_CAP, 8) ?? piece;
-      out.push(...bubblesOf(tighter));
-    }
+    out.push(...katSentences(trimmed));
   }
-  return out;
+  const unique: string[] = [];
+  for (const bubble of out) {
+    if (unique.at(-1) === bubble) continue;
+    unique.push(bubble);
+  }
+  return unique;
+}
+
+/** 您 is the formal you. A Chinese text from Hale is the way a friend texts. */
+export function usesFormalChineseYou(reply: string): boolean {
+  return reply.includes('您');
 }

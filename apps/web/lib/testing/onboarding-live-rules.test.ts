@@ -29,11 +29,7 @@ function clean(): LiveReplay {
       { inbound: 'hi', bubbles: ["Hey, it's Hale. What's your postal code?"], ms: 10 },
       {
         inbound: 'Seb is 1, Mia is 6',
-        bubbles: [
-          'Here is what is on.',
-          `Worth a look.\n${LINES.join('\n')}`,
-          'What should I call you?',
-        ],
+        bubbles: ['Here is what is on.', `Worth a look.\n${LINES.join('\n')}`],
         ms: 30,
       },
       { inbound: 'Barton', bubbles: [`Barton, want me to watch school email?\n${GMAIL}`], ms: 20 },
@@ -70,7 +66,7 @@ describe('liveViolations', () => {
     expect(liveViolations(replay, EXPECT)).toEqual(['unanswered: "hi"']);
   });
 
-  it('reads the map: every line, no question, the name ask on its own', () => {
+  it('reads the map: every line, no question, and no name ask after the listing', () => {
     const replay = clean();
     replay.turns[1] = {
       inbound: 'Seb is 1, Mia is 6',
@@ -80,7 +76,7 @@ describe('liveViolations', () => {
     expect(out).toContain(`map line missing: "${LINES[1]}"`);
     expect(out).toContain('map carries a question mark');
     expect(out).toContain('map asks which one');
-    expect(out).toContain('name not asked as its own message after the map');
+    expect(out).toContain('name asked after a listing');
   });
 
   it("refuses a kid's name stored as the parent's, and a second name ask", () => {

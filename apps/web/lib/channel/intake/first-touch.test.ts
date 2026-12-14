@@ -518,7 +518,7 @@ describe('friend voice onboarding', () => {
     expect(last.match(/\?/g)).toHaveLength(1);
   });
 
-  it('shows the map with no question, asks the name next, then Gmail, calendar, schedule, co-parent', async () => {
+  it('shows the map with no question and does not ask for a name after the listing', async () => {
     vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
     const { fake, transport, deps } = harness({ extractions: [MAYA, EMPTY, EMPTY], voice: true });
     const timed: IntakeDeps = {
@@ -547,32 +547,24 @@ describe('friend voice onboarding', () => {
       timed,
     );
     expect(opened.status).toBe('provisioned');
-    // Step 4: the map, its own bubbles, no question. Step 4b: the name, the next message.
-    const [opener, map, nameAsk] = transport.bodies();
-    expect(opener).not.toContain('?');
+    // The map, its own bubbles, no question. No name ask follows the listing.
+    const bodies = transport.bodies();
+    const map = bodies.find((body) => body.includes('Swim (ages 3-5)')) ?? '';
+    expect(bodies[0]).not.toContain('?');
     expect(map).toContain('Swim (ages 3-5) - Saturdays 10am - $12');
     expect(map).not.toContain('?');
     expect(map).not.toMatch(/which (one|of these)/i);
     expect(map).not.toContain('Reply with the number you want.');
-    expect(nameAsk).toBe('What should I call you?');
-    expect(transport.bodies()).toHaveLength(3);
+    expect(bodies.join('\n')).not.toMatch(/What should I call you/i);
+    expect(bodies.length).toBeGreaterThanOrEqual(2);
 
-    // Step 5: Gmail, its own turn, link in the card.
-    const named = await handleInboundSms(fake.db, inbound(transport, 'Dana'), timed);
-    expect(named.status).toBe('first_touch');
+    // Gmail is the next ask, on this turn, with its link. The name is not asked.
     const gmail = lastCard(transport);
-    expect(gmail).toContain('Dana, want me to watch school and camp email for the dates?');
+    expect(gmail).toContain('Want me to watch school and camp email for the dates?');
     expect(gmail).toContain('/connect?t=');
     expect(gmail).toContain('to=gmail');
     expect(gmail.replace(/https:\/\/\S+/g, '').match(/\?/g)).toHaveLength(1);
-    expect(
-      fake.writes.some(
-        (write) =>
-          write.op === 'insert' &&
-          write.table === schema.auditLog &&
-          write.payload.actionTaken === 'parent_name_captured',
-      ),
-    ).toBe(true);
+    expect(transport.bodies().join('\n')).not.toMatch(/What should I call you/i);
 
     // A yes to Gmail is its own receipt: no calendar link under a Gmail yes.
     await handleInboundSms(fake.db, inbound(transport, 'yes'), timed);
@@ -583,7 +575,7 @@ describe('friend voice onboarding', () => {
     // Step 7: the calendar, only after they answered Gmail.
     await handleInboundSms(fake.db, inbound(transport, 'ok'), timed);
     const calendar = lastCard(transport);
-    expect(calendar).toContain('Dana, want me to check your calendar?');
+    expect(calendar).toContain('Want me to check your calendar?');
     expect(calendar).toContain('to=gcal');
     expect(calendar).not.toMatch(/email/i);
 
@@ -762,12 +754,12 @@ describe('friend voice onboarding', () => {
     );
     expect(done.status).toBe('provisioned');
     const bodies = transport.bodies();
-    expect(bodies).toHaveLength(3);
+    expect(bodies.length).toBeGreaterThanOrEqual(3);
     // The map bubble is the one the model wrote from the line; code numbers nothing.
     expect(bodies[1]).toContain('Swim (ages 3-5) - Saturday');
     expect(bodies[1]).not.toMatch(/^\d+\.\s/m);
     expect(bodies[1]).not.toContain('?');
-    expect(bodies[2]).toBe('What should I call you?');
+    expect(bodies.join('\n')).not.toMatch(/What should I call you/i);
     expect(bodies.join('\n')).not.toMatch(/postal code|how old|which of these/i);
   });
 
@@ -969,20 +961,16 @@ describe('friend voice onboarding', () => {
       },
     };
     await handleInboundSms(fake.db, inbound(transport, 'Maya is 4 and Leo is 1, M5V 2T6'), deps);
-    await handleInboundSms(fake.db, inbound(transport, 'tell me a joke'), deps);
-    const joke = transport.bodies().at(-1) ?? '';
-    expect(joke).toContain("I'm not much of a comic.");
-    expect(joke.trim().endsWith('What should I call you?')).toBe(true);
-
-    await handleInboundSms(fake.db, inbound(transport, 'ok'), deps);
-    const name = transport.bodies().at(-1) ?? '';
-    expect(name).toContain('Got it.');
-    expect(name.trim().endsWith('What should I call you?')).toBe(true);
-
-    await handleInboundSms(fake.db, inbound(transport, 'Dana'), deps);
+    expect(transport.bodies().join('\n')).not.toMatch(/What should I call you/i);
     const gmail = lastCard(transport);
     expect(gmail).toMatch(/email/i);
     expect(gmail).toContain('/connect?t=');
+
+    await handleInboundSms(fake.db, inbound(transport, 'tell me a joke'), deps);
+    const joke = transport.bodies().at(-1) ?? '';
+    expect(joke).toContain("I'm not much of a comic.");
+    expect(joke).toMatch(/email/i);
+    expect(joke).not.toMatch(/What should I call you/i);
 
     await handleInboundSms(fake.db, inbound(transport, 'lol'), deps);
     const stillGmail = transport.bodies().at(-1) ?? '';
@@ -1181,10 +1169,11 @@ describe('friend voice onboarding', () => {
     await handleInboundSms(fake.db, inbound(transport, 'Maya is 4, M5V 2T6'), deps);
     const kids = fake.rows(schema.children);
     expect(kids.map((row) => row.name)).toEqual(['Maya']);
+    expect(transport.bodies().join('\n')).not.toMatch(/What should I call you/i);
+    expect(lastCard(transport)).toContain('Want me to watch school and camp email for the dates?');
     await handleInboundSms(fake.db, inbound(transport, 'Dana'), deps);
-    expect(lastCard(transport)).toContain(
-      'Dana, want me to watch school and camp email for the dates?',
-    );
+    expect(transport.bodies().join('\n')).not.toMatch(/What should I call you/i);
+    expect(transport.bodies().at(-1)).toContain('Dana');
   });
 
   it('stores the soft parent-role guess, and an explicit statement overrides it', async () => {
@@ -1246,9 +1235,9 @@ describe('friend voice onboarding', () => {
     await handleInboundSms(fake.db, inbound(transport, 'Maya is 4, M5V 2T6'), deps);
     const session = await loadOpenSession(fake.db, PHONE);
     expect(session?.firstTouch?.coldStart?.findBody).toContain('Swim (ages 3-5)');
-    expect(session?.firstTouch?.coldStart?.step).toBe('names');
+    expect(session?.firstTouch?.coldStart?.step).not.toBe('names');
     expect(transport.bodies().join('\n')).not.toMatch(/which (one|of these)/i);
-    expect(transport.bodies().at(-1)).toBe('What should I call you?');
+    expect(transport.bodies().join('\n')).not.toMatch(/What should I call you/i);
   });
 
   it('sends nothing when the map opener fails, and retries the map before the next ask', async () => {
@@ -1290,7 +1279,7 @@ describe('friend voice onboarding', () => {
     const sent = transport.bodies().join('\n');
     expect(sent).toContain('Here is what is on near you for their ages.');
     expect(sent).toContain('Swim (ages 3-5)');
-    expect(sent).toContain('What should I call you?');
+    expect(sent).not.toMatch(/What should I call you/i);
     const delivered = await loadOpenSession(fake.db, PHONE);
     expect(delivered?.firstTouch?.coldStart?.findDelivered).not.toBe(false);
   });
@@ -1330,7 +1319,7 @@ describe('friend voice onboarding', () => {
     const other = fake.rows(schema.children).find((row) => row.name === 'Other');
     expect(maya?.dateOfBirth).not.toBe(before);
     expect(other?.dateOfBirth).toBe(otherDob);
-    expect(transport.bodies().at(-1)).toBe('What should I call you?');
+    expect(transport.bodies().join('\n')).not.toMatch(/What should I call you/i);
   });
   it('records a no and a later and does not ask that thing again', async () => {
     vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
@@ -1352,16 +1341,18 @@ describe('friend voice onboarding', () => {
       },
     };
     await handleInboundSms(fake.db, inbound(transport, 'Maya is 4, M5V 2T6'), deps);
+    expect(transport.bodies().join('\n')).not.toMatch(/What should I call you/i);
+    expect(lastCard(transport)).toMatch(/email/i);
     await handleInboundSms(fake.db, inbound(transport, 'no'), deps);
     const declined = await loadOpenSession(fake.db, PHONE);
-    expect(declined?.firstTouch?.given?.nameDeclined).toBe(true);
-    expect(lastCard(transport)).toMatch(/email/i);
-    await handleInboundSms(fake.db, inbound(transport, 'later'), deps);
-    const later = await loadOpenSession(fake.db, PHONE);
-    expect(later?.firstTouch?.given?.gmailLater).toBe(true);
+    expect(declined?.firstTouch?.given?.nameDeclined).not.toBe(true);
+    expect(declined?.firstTouch?.given?.connectGmail).toBe(false);
     expect(lastCard(transport)).toMatch(/calendar/i);
     expect(lastCard(transport)).not.toMatch(/email/i);
-    await handleInboundSms(fake.db, inbound(transport, 'no'), deps);
+    await handleInboundSms(fake.db, inbound(transport, 'later'), deps);
+    const later = await loadOpenSession(fake.db, PHONE);
+    expect(later?.firstTouch?.given?.calendarLater).toBe(true);
+    expect(later?.firstTouch?.given?.gmailLater).not.toBe(true);
     expect(transport.bodies().at(-1)).toBe(
       'Want the first one on your calendar as a weekly reminder?',
     );
@@ -1412,8 +1403,9 @@ describe('friend voice onboarding', () => {
     const before = transport.bodies().length;
     const resumed = await handleInboundSms(fake.db, inbound(transport, 'Dana'), deps);
     expect(resumed).toEqual({ status: 'first_touch', step: 'find_sent' });
-    expect(transport.bodies().length).toBe(before + 2);
-    expect(lastCard(transport)).toContain('Dana, want me to watch school and camp email');
+    expect(transport.bodies().length).toBeGreaterThan(before);
+    expect(transport.bodies().slice(before).join('\n')).not.toMatch(/What should I call you/i);
+    expect(transport.bodies().at(-1)).toContain('Dana');
     expect(fake.rows(schema.users).find((row) => row.name === 'Dana')).toBeDefined();
   });
   it('writes HELP from the model when friend voice is on', async () => {
@@ -1760,7 +1752,7 @@ describe('friend voice onboarding', () => {
     it('nudges a quiet family once, at 08:00 Toronto the next day', async () => {
       const { fake, transport, row } = await provisioned();
       await expect(loadOpenSession(fake.db, PHONE)).resolves.toMatchObject({
-        firstTouch: { coldStart: { step: 'names' } },
+        firstTouch: { coldStart: { step: 'follow', listingSent: true } },
       });
       const before = transport.bodies().length;
 
@@ -2305,7 +2297,11 @@ describe('friend voice onboarding', () => {
       province: 'Ontario',
     });
 
-    const { fake: austinDb, transport: austinTransport, deps: austinDeps } = harness({
+    const {
+      fake: austinDb,
+      transport: austinTransport,
+      deps: austinDeps,
+    } = harness({
       voice: true,
       weekFinder: {
         async find() {
@@ -2326,6 +2322,55 @@ describe('friend voice onboarding', () => {
       countryCode: 'CA',
       province: 'Ontario',
     });
+  });
+
+  it('asks where they are and does not invent a city or search one', async () => {
+    vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
+    const seen: { town?: string }[] = [];
+    const { fake, transport, deps } = harness({
+      voice: true,
+      weekFinder: {
+        async find(query) {
+          seen.push(query);
+          return { found: false, reason: 'no_picks' };
+        },
+      },
+    });
+    deps.radar = {
+      async compose() {
+        throw new Error('radar catalog');
+      },
+    };
+    let calls = 0;
+    deps.friendVoice = {
+      async compose(input) {
+        calls += 1;
+        const scripted = await scriptedTurn(input);
+        if (calls === 1) {
+          scripted.reply = 'Virginia Beach is great! How old are the kids?';
+          scripted.capture.city = 'Virginia Beach';
+        }
+        const { capture, ...rest } = scripted;
+        const { parentRole, ...fields } = capture;
+        return {
+          ...rest,
+          capture: {
+            ...fields,
+            parentRole: parentRole?.role ?? null,
+            parentRoleBasis: parentRole?.basis ?? null,
+          },
+        };
+      },
+    };
+    const parent = 'Hey, two kids ages 4 and 7';
+    const done = await handleInboundSms(fake.db, inbound(transport, parent), deps);
+    expect(done.status).not.toBe('provisioned');
+    const bodies = transport.bodies().join('\n');
+    expect(bodies).not.toMatch(/Virginia Beach/);
+    expect(bodies).toMatch(/\?/);
+    expect(seen).toEqual([]);
+    expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place ?? null).toBeNull();
+    expect(calls).toBeGreaterThan(1);
   });
 });
 

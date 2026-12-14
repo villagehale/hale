@@ -168,9 +168,9 @@ export const EMPTY_ONBOARDING_CAPTURE: OnboardingCapture = {
 
 /**
  * The order Hale walks. Guidance for the model, and the order code uses once
- * fields are stored. The activity map (step 4) is not an item: it is shown
- * between ages and the parent's name and asks nothing. The two wow moments
- * ride the connected receipts, not this list.
+ * fields are stored. The activity map is not an item. Once a listing has gone
+ * out, the parent's name is not asked. The two wow moments ride the connected
+ * receipts, not this list.
  */
 export const ONBOARDING_ORDER = [
   'postal',

@@ -4,7 +4,7 @@ The model lines were recorded 2026-12-10 on Gemini 3.8 Flash. Bubble lengths in 
 
 The system text is the skill files the lit path already loads (`coach-channel-sms`, `coach-live-conditions`, `coach-home-place`, `coach-bubbles`, `coach-kat-reply` for the 1:1; `onboarding-friend` plus `intake-kat-walk` for intake). Search results were handed as facts already returned, so the model was not asked to invent a listing. Bubble lengths below are what the send path keeps: `settleKatReplyBubbles` for the 1:1, and the lit intake pack for the walk.
 
-A bubble past one phone line is broken where the model already broke it: a sentence, then a pause, then a space. The same break a sentence past two lines gets. Nothing is added. The longest piece is at most 120 characters when a space exists to break on.
+A single sentence stays whole up to 160 characters, and stays whole when it is the only sentence even past that. Longer text splits only at sentence ends. A bubble does not end on a comma or a colon, and a split never falls inside parentheses or inside a number or a date. Nothing is added.
 
 ## (a) 1:1, six turns
 
@@ -19,17 +19,15 @@ Facts handed in: calendar not connected, `lookup_week` empty, one search result 
    Hale (15): It fits easily.
    Hale (72): 10:30 leaves plenty of time to wrap up and get home before her 1:00 nap.
 3. Parent: where is it?
-   Hale (31): It's at Toronto Public Library,
-   Hale (52): though the listing doesn't name the specific branch.
+   Hale (84): It's at Toronto Public Library, though the listing doesn't name the specific branch.
 4. Parent: what time does it start?
    Hale (21): It starts at 10:30am.
 5. Parent: can we just show up?
-   Hale (79): The listing doesn't say whether you can just drop in or if you need to register
-   Hale (11): in advance.
+   Hale (91): The listing doesn't say whether you can just drop in or if you need to register in advance.
 6. Parent: thanks, that helps
    Hale (31): Anytime. Have a great Saturday.
 
-Stats: 10 bubbles, 10 at or under 80 (100%), longest 79, none over 120, 6 replies for 6 inbounds.
+Stats: 8 bubbles, 6 at or under 80 (75%), longest 91, none over 160, 6 replies for 6 inbounds.
 
 The nap line infers travel time around a 10:30 start and a 1:00 nap. The place and the drop-in lines stay inside the listing. No second program was named.
 

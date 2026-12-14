@@ -258,6 +258,8 @@ export interface ColdStartProgress {
   day: string | null;
   /** The names line has already been sent. Calendar may ride the next reply. */
   nameLineSent: boolean;
+  /** A listing or a class link has gone out. The parent's name is not asked after it. */
+  listingSent?: boolean;
   /** The picked line says when sign-ups open. Otherwise the offer uses the day. */
   signupDateKnown: boolean;
   signupAsked: boolean;
@@ -680,6 +682,7 @@ function decodeColdStart(value: unknown): ColdStartProgress | null {
     holdOffers?: unknown;
     findDelivered?: unknown;
     askOwed?: unknown;
+    listingSent?: unknown;
   };
   if (
     row.step !== 'pick' &&
@@ -711,6 +714,7 @@ function decodeColdStart(value: unknown): ColdStartProgress | null {
     ...(row.holdOffers === true ? { holdOffers: true } : {}),
     ...(row.findDelivered === false ? { findDelivered: false } : {}),
     ...(row.askOwed === true ? { askOwed: true } : {}),
+    ...(row.listingSent === true ? { listingSent: true } : {}),
   };
 }
 

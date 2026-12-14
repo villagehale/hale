@@ -35,6 +35,7 @@ import { StructuredOutputError, forceToolJson, llmTransport } from '~/lib/pipeli
 import { addDaysToKey, dayKeyIn } from '~/lib/plan/spine';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
 import { ageFitCorrectionEnabled } from './age-fit-correction';
+import { cityTheReplyInvented } from './cold-start/city';
 import { coparentStepOffersLink } from './coparent-step-flag';
 import { coparentJoinFact } from './coparent-ways';
 import {
@@ -1692,7 +1693,7 @@ const NAME_ASK =
   /what (?:should|can|do|shall) i call you|what['’]?s your name|your name\?|comment (?:je )?(?:dois|peux)[- ]?(?:je )?t['’]appeler|ton (?:pr[ée]nom|nom)\s*\?/i;
 const NAME_STEPS = new Set<FriendStep>(['names', 'name_confirm', 'name_reply', 'find_empty']);
 
-/** Steps that end with no question. find_show shows; the name ask is the next bubble. */
+/** Steps that end with no question. find_show shows the programs and asks nothing. */
 const ZERO_QUESTION_STEPS = new Set<FriendStep>(['stop_asking', 'connected', 'ack', 'find_show']);
 
 /** Steps that are not an ask: the walk's next item is not theirs to raise. */
@@ -1936,7 +1937,6 @@ function draftReopensClosed(
 
 /** What the model is handed. No link, no family id, no phone. */
 export function friendVoiceContext(input: FriendVoiceInput): unknown {
-  const offered = offeredKidName(input);
   const checklist = input.checklist ?? null;
   const now = input.now ?? null;
   const today = now ? dayKeyIn(now, familyZone(input)) : null;
@@ -1988,20 +1988,15 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
     ...(intakeKatWalkEnabled() && closed.length > 0 ? { closed } : {}),
     ...(intakeKatWalkEnabled() && input.lastAsk ? { lastAsk: input.lastAsk } : {}),
     ...(intakeKatWalkEnabled() && input.holdOffers === true ? { holdOffers: true } : {}),
-    // A lone name is the kids' name, even while the checklist still has the place first.
     // Lit, `answering` is the thing this step (and Hale's last ask) is about, even when
     // an earlier optional item is still in `missing`. Dark keeps missing[0] so a
-    // recorded prompt keeps its bytes.
+    // recorded prompt keeps its bytes. A one-word message is not filed as a name here.
     answering: ASKS_NOTHING.has(input.step)
       ? null
-      : offered
-        ? 'kids'
-        : intakeKatWalkEnabled()
-          ? (itemForStep(input.step) ?? missing?.[0] ?? null)
-          : (missing?.[0] ?? null),
-    reading: offered
-      ? `parentWords is the child's name (${offered}). Keep it in children. Say it back. Do not ask the city or the ages again.`
-      : readingForModel(input),
+      : intakeKatWalkEnabled()
+        ? (itemForStep(input.step) ?? missing?.[0] ?? null)
+        : (missing?.[0] ?? null),
+    reading: readingForModel(input),
     // Lit, a field named `next` is spoken as "Next up". The same item rides as
     // `alsoOpen`, after `answering`. Dark keeps `next` so a recorded prompt keeps its bytes.
     ...(intakeKatWalkEnabled()
@@ -2012,7 +2007,7 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
             input.holdOffers === true ||
             (input.lastAsk != null && input.lastAsk === itemForStep(input.step))
               ? null
-              : alsoOpenAfter(offered ? 'kids' : (itemForStep(input.step) ?? null), missing),
+              : alsoOpenAfter(itemForStep(input.step) ?? null, missing),
         }
       : { next: ASKS_NOTHING.has(input.step) ? null : (missing?.[1] ?? null) }),
     facts: {
@@ -2107,24 +2102,21 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
 
 const PLAIN_YES =
   /^(?:ok(?:ay)?(?: fine| sure)?|fine|sure(?: thing)?|yes(?: please)?|yeah|yep|yup|go ahead|sounds good|let['’]?s do it|do it|oui|d['’]accord|ok d['’]accord)[.!]*$/i;
-const NOT_A_NAME = /^(?:no|nope|nah|hi|hey|hello)$/i;
 
 /**
- * VIL-948. A whole message that is one name, while the kids' names are still open.
- * "Yes" and a greeting are not names. Dark, and once the kids are named, this is null
- * so the context keeps its bytes.
+ * Hale's previous bubble asked for a name. The step is that ask, and the last
+ * Hale turn is marked as one. A city ask is not this. The model then decides
+ * whether the reply is a name.
  */
-export function offeredKidName(
-  input: Pick<FriendVoiceInput, 'parentWords'> & {
-    checklist?: Pick<OnboardingChecklist, 'kids'> | null;
-  },
-): string | null {
-  if (!firstTextFriendReadEnabled()) return null;
-  if (input.checklist?.kids === true) return null;
-  const trimmed = input.parentWords.trim().replace(/[.!]+$/u, '');
-  if (!/^\p{L}[\p{L}'’-]*$/u.test(trimmed)) return null;
-  if (PLAIN_YES.test(trimmed) || NOT_A_NAME.test(trimmed)) return null;
-  return trimmed;
+export function haleAskedForAName(input: FriendVoiceInput): boolean {
+  const lastHale = [...input.recentTurns].reverse().find((turn) => turn.role === 'hale');
+  if (lastHale?.asked !== true) return false;
+  return (
+    input.step === 'kids_names' ||
+    input.step === 'names' ||
+    input.step === 'name_confirm' ||
+    input.step === 'name_reply'
+  );
 }
 const LONE_NAME = /^\p{Lu}[\p{L}'’-]+(?:\s\p{Lu}[\p{L}'’-]+)?[.!]?$/u;
 const YES_ITEMS = new Set<OnboardingItem>(['gmail', 'calendar', 'coparent']);
@@ -2618,41 +2610,25 @@ export function peelFriendAsk(prose: string): { lead: string; ask: string } {
 }
 
 /**
- * A find bubble the model already kept short stays as written. A longer one is
- * split at the model's own sentence ends into bubbles of about 80 characters
- * and at most two lines. A single sentence past that stays whole, and a bubble
- * that is only a URL stays whole. Nothing is dropped.
+ * A find bubble. An empty frame sends nothing. A line break is a program, so
+ * each line is its own bubble. A line of several sentences breaks only at
+ * those ends. A single sentence stays whole, and a bubble that is only a URL
+ * stays whole. Nothing is dropped.
  */
 export function splitFindShowText(text: string): string[] {
   const trimmed = text.trim();
   if (trimmed.length === 0) return [];
   if (absoluteHttpsUrl(trimmed) === trimmed) return [trimmed];
-  const lineCount = (value: string) => value.split('\n').length;
-  const fits = (value: string) => value.length <= KAT_BUBBLE_SOFT && lineCount(value) <= 2;
-  if (fits(trimmed)) return [trimmed];
   const bubbles: string[] = [];
-  let current = '';
-  const push = () => {
-    if (current) bubbles.push(current);
-    current = '';
-  };
   for (const line of trimmed.split(/\n+/u)) {
     const row = line.trim();
     if (!row) continue;
-    for (const piece of sentencePieces(row)) {
-      if (!current) {
-        current = piece;
-        continue;
-      }
-      const onNextLine = `${current}\n${piece}`;
-      if (!current.includes('\n') && fits(onNextLine)) current = onNextLine;
-      else {
-        push();
-        current = piece;
-      }
+    if (absoluteHttpsUrl(row) === row) {
+      bubbles.push(row);
+      continue;
     }
+    for (const piece of sentencePieces(row)) bubbles.push(piece);
   }
-  push();
   return bubbles;
 }
 
@@ -3099,6 +3075,15 @@ export function judgeFriendReply(
     (intakeKatWalkEnabled() || threadOnboardingV2Enabled()) && options.parentAsked === true;
   const closedThis = intakeKatWalkEnabled() && options.closedThis === true;
   const lastDitch = intakeKatWalkEnabled() && options.lastDitch === true;
+  // The opening asks the city and the ages in one question. The model counts
+  // two facts and sets asksCount to 2, and the reply was refused. One or two
+  // is that question. Three is a second question.
+  const openingPlace =
+    firstTextCityAgesForInbound() &&
+    input.introduce === true &&
+    !input.placeLabel &&
+    replyAsksCityAndAges(trimmed);
+  const openingCountOk = openingPlace && (asked ?? 0) >= 1 && (asked ?? 0) <= 2;
   const flex =
     FLEX_QUESTION_STEPS.has(input.step) || receipt || answerFirst || input.findPending === true;
   // Lit, a receipt asks nothing. Code no longer deletes the question, so a
@@ -3114,8 +3099,8 @@ export function judgeFriendReply(
     if (threadOnboardingV2Enabled() && options.yesToLink === true && (asked ?? 0) !== 0) {
       return { ok: false, reason: 'question', detail: 'asks_nothing' };
     }
-    if ((asked ?? 0) > 1) return { ok: false, reason: 'question' };
-  } else if (asked !== needed) {
+    if (!openingCountOk && (asked ?? 0) > 1) return { ok: false, reason: 'question' };
+  } else if (!openingCountOk && asked !== needed) {
     return { ok: false, reason: 'question' };
   }
   if (
@@ -3649,7 +3634,16 @@ export async function speakFriend(
       : null;
   const base = pre?.input ?? given;
   const lookedUp = base.zipTown ? null : await zipTownFor(base.parentWords);
-  const input = lookedUp ? { ...base, zipTown: lookedUp } : base;
+  // placeLabel is the only place the base prompt lets the model name. The
+  // town has to be that label, or the first draft says "near you" and the
+  // ZIP check refuses it.
+  const input = lookedUp
+    ? {
+        ...base,
+        zipTown: lookedUp,
+        placeLabel: base.placeLabel?.trim() ? base.placeLabel : lookedUp.city,
+      }
+    : base;
   const withPre = (capture: OnboardingCapture): OnboardingCapture => {
     if (!pre) return capture;
     const merged = mergeCaptures(pre.settled, capture);
@@ -3837,8 +3831,14 @@ export async function speakFriend(
         capture = closeAccessOnNo(capture, input, composed);
       }
       if (firstTextFriendReadEnabled() && composed.expecting === true) capture.expecting = true;
-      // The model's fields, not the parent's words. An omitted field changes nothing.
-      if (input.parentWords.trim().length > 0) capture = applyModelAnswer(capture, composed);
+      // The model's name field, and only after Hale asked for a name. An omitted
+      // field changes nothing. A city ask does not store one.
+      if (input.parentWords.trim().length > 0) {
+        capture = applyModelAnswer(
+          capture,
+          haleAskedForAName(input) ? composed : { ...composed, childName: null },
+        );
+      }
       if (composed.deniesCapability === true) {
         noteRefusal({ reason: 'denies_capability', step: input.step, prompt }, 'unusable');
         if (!last) {
@@ -3864,6 +3864,28 @@ export async function speakFriend(
             problem: retryProblem(friendRead, undefined, input),
           },
         };
+      }
+      if (
+        firstTextCityAgesForInbound() &&
+        (input.introduce === true || input.step === 'place') &&
+        !input.placeLabel &&
+        !input.zipTown?.city
+      ) {
+        const invented = await cityTheReplyInvented(composed.reply, input.parentWords);
+        if (invented) {
+          noteRefusal(
+            { reason: 'invented_city', city: invented, step: input.step, prompt },
+            'unusable',
+          );
+          return {
+            fail: 'unusable',
+            capture: { ...capture, city: null, postalCode: null },
+            retry: {
+              draft: composed.reply.trim(),
+              problem: retryProblem('invented_city', invented, input),
+            },
+          };
+        }
       }
       let lastDitch = false;
       // A flag on the draft says the name was refused, the question was asked again,
@@ -3977,7 +3999,7 @@ export async function speakFriend(
       // Lit, a bubble past about one phone line is repacked from the model's own
       // sentences. A sentence past that line breaks at a pause, then a word,
       // never inside a name, a URL, or a number. Nothing is added or dropped.
-      if (intakeKatWalkEnabled()) composed = splitLongBubbles(composed, KAT_BUBBLE_SOFT);
+      if (intakeKatWalkEnabled()) composed = splitLongBubbles(composed);
       // A health activity stays with the parent who said it. The reply does not repeat it.
       if (threadOnboardingV2Enabled()) {
         const phrases = healthPhrases(capture.activities ?? []);
@@ -4541,7 +4563,7 @@ export async function speakFriend(
   };
 
   const firstPrompt = options.prompt === 'short' ? 'short' : 'full';
-  const first = await attempt(firstPrompt);
+  const first = await attempt(firstPrompt, input);
   if ('prose' in first) {
     return finish(
       first.prose,
@@ -4578,17 +4600,21 @@ export async function speakFriend(
     first.fail === 'unusable' && !holdAsk ? advancedInput(input, first.capture) : null;
   const retryBase = advanced?.input ?? input;
   const nextStep = judgeInputFor(retryBase, first.capture).step;
-  const askNote = holdAsk
-    ? ''
-    : declinedName
-      ? ` Then ask the next thing the way a friend would, in one short line. If that is email, ask about school and camp email, not a setup step. ${intakeKatWalkEnabled() ? 'Write it plainly, in your own words.' : 'Do not say next, next up, or to start.'} Do not describe what you see, read, or keep.`
-      : heldName
+  const problemText = first.retry?.problem ?? '';
+  const askNote =
+    problemText.includes('Name no city') || problemText.includes('Say that town')
+      ? ''
+      : holdAsk
         ? ''
-        : ZERO_QUESTION_STEPS.has(nextStep) ||
-            FLEX_QUESTION_STEPS.has(nextStep) ||
-            yesToLink(retryBase, first.capture)
-          ? ''
-          : ` This message should ${askInWords(nextStep, retryBase)}.`;
+        : declinedName
+          ? ` Then ask the next thing the way a friend would, in one short line. If that is email, ask about school and camp email, not a setup step. ${intakeKatWalkEnabled() ? 'Write it plainly, in your own words.' : 'Do not say next, next up, or to start.'} Do not describe what you see, read, or keep.`
+          : heldName
+            ? ''
+            : ZERO_QUESTION_STEPS.has(nextStep) ||
+                FLEX_QUESTION_STEPS.has(nextStep) ||
+                yesToLink(retryBase, first.capture)
+              ? ''
+              : ` This message should ${askInWords(nextStep, retryBase)}.`;
   const retryInput = {
     ...retryBase,
     retry: first.retry ? { ...first.retry, problem: `${first.retry.problem}${askNote}` } : null,
@@ -4704,22 +4730,10 @@ function replyAsksCityAndAges(reply: string): boolean {
   return /\bcity\b|\btown\b/i.test(reply) && /\bhow old\b|\bages?\b/i.test(reply);
 }
 
-function heldOfferedName(composed: FriendComposed, name: string): boolean {
-  const want = foldMessage(name);
-  // The tool capture stays unknown until this shape check. A name that does not
-  // pass it was not kept.
-  const capture = acceptOnboardingCapture(composed.capture);
-  const parent = capture.parentName ? foldMessage(capture.parentName) : '';
-  if (parent === want) return true;
-  return capture.children.some((child) => child.name != null && foldMessage(child.name) === want);
-}
-
 export function friendReadProblem(
   input: FriendVoiceInput,
   composed: FriendComposed,
 ): 'argued_name' | 'reasked' | 'expecting_age' | 'zip_unreacted' | 'postal_opener' | null {
-  const offered = offeredKidName(input);
-  if (offered && !heldOfferedName(composed, offered)) return 'argued_name';
   if (composed.arguedName === true) return 'argued_name';
   const prior = [...input.recentTurns].reverse().find((turn) => turn.role === 'hale');
   if (
@@ -4731,11 +4745,15 @@ export function friendReadProblem(
     return 'reasked';
   }
   if (composed.expecting === true && composed.stillAsksAge === true) return 'expecting_age';
+  // The town has to be in the reply. placeReacted false is not a miss once the
+  // town is named: the retry never told the model to flip that flag, so a
+  // correct reply was refused until the turn went silent. No town on file
+  // means the digits were not a place, and there is nothing to name.
   const town = input.zipTown?.city;
   if (
+    town != null &&
     messageHasUsZip(input.parentWords) &&
-    (composed.placeReacted === false ||
-      (town != null && !foldMessage(composed.reply).includes(foldMessage(town))))
+    !foldMessage(composed.reply).includes(foldMessage(town))
   ) {
     return 'zip_unreacted';
   }
@@ -4785,7 +4803,16 @@ export function katWalkProblem(
   if (!intakeKatWalkEnabled()) return null;
   if (composed.droppedAsk === true) return 'dropped_ask';
   if (composed.privacyScript === true) return 'privacy_script';
-  if (composed.closedAgain === true) return 'closed_again';
+  // The flag alone is not a miss. On a first text nothing is closed, and the
+  // model still sets it, which refused a good hello and composed again.
+  // A real re-ask of a closed connector is draftReopensClosed.
+  if (
+    composed.closedAgain === true &&
+    (composed.asks === true || (composed.connectorsOffered?.length ?? 0) > 0) &&
+    closedAccessOf(_input).length > 0
+  ) {
+    return 'closed_again';
+  }
   if (composed.labelsStep === true) return 'labels_step';
   if (composed.tooLong === true) return 'too_long';
   // Their message asked for something, and this reply answers it and also offers to
@@ -4874,21 +4901,31 @@ export function splitAtSentences(text: string, max: number = KAT_BUBBLE_MAX): st
   return splitSentencesToBubbles(text, max);
 }
 
-function splitLongBubbles(composed: FriendComposed, max: number = KAT_BUBBLE_MAX): FriendComposed {
+function splitLongBubbles(composed: FriendComposed): FriendComposed {
   const pack = (text: string) => {
     const lines = text
       .split(/\n+/u)
       .map((line) => line.trim())
       .filter((line) => line.length > 0);
     const pieces = lines.flatMap((line) => {
-      if (line.length <= max) return [line];
-      const packed = bubblesWithin(line, max);
+      // A sentence that fits in two lines stays whole. Splitting it at 80 left
+      // a tail like "finish." Several sentences still break at their ends so a
+      // line of them stays about one line each. Past two lines, the packer
+      // breaks at a word, which is the long-sentence bar.
+      if (line.length <= KAT_BUBBLE_SOFT) return [line];
+      if (line.length <= KAT_BUBBLE_MAX) return sentencePieces(line);
+      const packed = bubblesWithin(line, KAT_BUBBLE_SOFT);
       return packed
         .split(/\n\n/u)
         .map((piece) => piece.trim())
         .filter((piece) => piece.length > 0);
     });
-    return pieces.join('\n\n');
+    const unique: string[] = [];
+    for (const piece of pieces) {
+      if (unique.at(-1) === piece) continue;
+      unique.push(piece);
+    }
+    return unique.join('\n\n');
   };
   return {
     ...composed,
@@ -4918,6 +4955,7 @@ export function retryProblem(
     | 'denies_capability'
     | 'zip_unreacted'
     | 'postal_opener'
+    | 'invented_city'
     | 'activities_again',
   detail?: string,
   input?: FriendVoiceInput,
@@ -4925,16 +4963,10 @@ export function retryProblem(
   switch (reason) {
     case 'model_fields':
       return 'The reply left out a decision field. Fill asksCount, asksName, speaksAsParent, joinInProse, messageIsYes, messageOnlyName, and questionBeforeList. Write the reply again.';
-    case 'argued_name': {
-      const name = input ? offeredKidName(input) : null;
-      return name
-        ? `Accept the name they gave (${name}), the first time, whatever it is. Put it in children. Say it back. Do not ask the city or the ages again. Never say it is not a name. Write the reply again.`
-        : 'Accept the name they gave, the first time, whatever it is. Never say it is not a name. Write the reply again.';
-    }
+    case 'argued_name':
+      return 'Accept the name they gave, the first time, whatever it is. Never say it is not a name. Write the reply again.';
     case 'reasked':
-      return input && offeredKidName(input)
-        ? 'You asked the city and the ages again after they gave a name. Say the name back and ask one thing you have not asked. Do not ask the city or the ages. Write the reply again.'
-        : 'You acknowledged an answer and asked the same thing again. Move on. Write the reply again.';
+      return 'You acknowledged an answer and asked the same thing again. Move on. Write the reply again.';
     case 'expecting_age':
       return 'They are expecting, and that answers ages. One warm short line in your own words, then one question about what they are looking for: an older sibling, prenatal or new-baby classes, or nothing yet. Do not ask how old the baby is. Do not invent an age or a birth date. Write the reply again.';
     case 'denies_capability':
@@ -4948,6 +4980,8 @@ export function retryProblem(
     }
     case 'postal_opener':
       return 'The first text is two short bubbles: who you are, then which city and how old the kids are. Do not lead with a postal code or a ZIP. Set placeAsk to none. Write the reply again.';
+    case 'invented_city':
+      return 'They did not name a place. Ask where they are, in your own words, and how old the kids are if you do not know yet. Name no city and no town. Leave city empty. One question, one question mark. Write the reply again.';
     case 'activities_again':
       return 'You already asked what activities, lessons, or sports they do. Do not ask that again. When facts.findLines has lines, name up to two of them, then exactly one question. Do not say nothing unless facts.search ran and facts.search.empty is true. When it is empty, name the nearest alternative in the lines, or ask whether a nearby age, another part of the city, or another session would do. The reply ends with one question. Write the reply again.';
     case 'place_closed':
@@ -5130,6 +5164,9 @@ export function askInWords(
     case 'ages':
       return 'ask how old each kid is';
     case 'place':
+      if (firstTextCityAgesForInbound() && input?.coarseCodeAsked !== true) {
+        return 'ask which city they are in and how old the kids are, as one question with one question mark. Do not ask for a postal code or a ZIP. Name no city.';
+      }
       return input?.coarseCodeAsked === true
         ? 'ask the coarse code, or, when they declined it again, ask `next` instead'
         : 'ask their postal code or ZIP, or, when they just declined it, the coarse code instead, with `placeDeclined` false';
@@ -5294,14 +5331,6 @@ export function tidyProse(
   if (about) {
     const other = about === 'gmail' ? /\b(calendars?|calendrier|agenda)\b/i : /\bgmail\b/i;
     sentences = sentences.filter((sentence) => !other.test(sentence));
-  }
-  // The map opener is one framing sentence; the group leads say the rest.
-  // Length is not a reason to drop it.
-  if (input.step === 'find_show') {
-    const opener = sentences.find(
-      (sentence) => !sentence.includes('?') && sentence.split(/\s+/u).length >= 3,
-    );
-    sentences = opener ? [opener] : [];
   }
   // Lit walk. The model's own line breaks are its bubbles; joining them with spaces
   // would turn two short bubbles back into one long one.

@@ -31,7 +31,15 @@ process.env.FIRST_TEXT_FRIEND_READ_ENABLED = 'true';
 const WEB_TSCONFIG = join(REPO_ROOT, 'apps', 'web', 'tsconfig.json');
 const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
 const VOICE_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'friend-voice.ts');
-const PLACE_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'first-touch-place.ts');
+const PLACE_SRC = join(
+  REPO_ROOT,
+  'apps',
+  'web',
+  'lib',
+  'channel',
+  'intake',
+  'first-touch-place.ts',
+);
 
 const PARENT = ['Yes', 'True', "Hasn't come yet", '32712'];
 
@@ -165,11 +173,11 @@ async function main() {
   for (let index = 0; index < PARENT.length; index += 1) {
     const parentWords = PARENT[index];
     const missing = Object.entries(checklist).find(([, known]) => !known)?.[0] ?? 'place';
-    // A one-word name is the kids' name, even while the place is still the first gap.
-    const offered = voice.offeredKidName({ parentWords, checklist });
+    // Code does not treat one word as a name. The model extracts it, and only
+    // after Hale asked for a name.
     const zipTown = await place.zipTownFor(parentWords);
     const input = {
-      step: offered && !checklist.kids ? 'kids_names' : stepFor(missing),
+      step: stepFor(missing),
       language: 'en',
       address: 'you',
       introduce: index === 0,
@@ -207,7 +215,10 @@ async function main() {
     if (problem) {
       const retryInput = {
         ...input,
-        retry: { draft: String(value.reply ?? ''), problem: voice.retryProblem(problem, undefined, input) },
+        retry: {
+          draft: String(value.reply ?? ''),
+          problem: voice.retryProblem(problem, undefined, input),
+        },
       };
       const second = await cachedToolCall({
         tag: `first-text-friend:${index}:retry`,
@@ -304,6 +315,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(err instanceof Error ? err.stack ?? err.message : err);
+  console.error(err instanceof Error ? (err.stack ?? err.message) : err);
   process.exit(1);
 });

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { placeFromMessage } from '../first-touch-place';
-import { readColdStartAges, readColdStartMessage } from './city';
+import {
+  cityTheReplyInvented,
+  parentTextCanNameAPlace,
+  readColdStartAges,
+  readColdStartMessage,
+} from './city';
 
 describe('readColdStartAges', () => {
   it('reads two ages in either order and odd wordings', () => {
@@ -203,5 +208,23 @@ describe('readColdStartMessage', { timeout: 20_000 }, () => {
     );
     expect(read.place).toMatchObject({ city: 'Moncton', countryCode: 'CA' });
     expect(read.children.map((child) => child.ageMonths)).toEqual([36, 72]);
+  });
+});
+
+describe('a reply when no city was given', () => {
+  const parent = 'Hey, two kids ages 4 and 7';
+
+  it('fails when the reply names a city, and passes when it only asks where they are', async () => {
+    const read = await readColdStartMessage(parent);
+    expect(read.place).toBeNull();
+    expect(parentTextCanNameAPlace(parent, read)).toBe(false);
+    expect(
+      await cityTheReplyInvented('Virginia Beach is great! How old are the kids?', parent),
+    ).toBe('Virginia Beach');
+    const ask = "Hey, it's Hale.\n\nWhich city are you in, and how old are the kids?";
+    expect(await cityTheReplyInvented(ask, parent)).toBeNull();
+    expect(await cityTheReplyInvented('I can check what is on this weekend.', parent)).toBeNull();
+    const chinese = await readColdStartMessage('多伦多，一个4岁一个7岁');
+    expect(parentTextCanNameAPlace('多伦多，一个4岁一个7岁', chinese)).toBe(true);
   });
 });
