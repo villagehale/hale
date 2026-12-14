@@ -1,31 +1,38 @@
-import { acceptCatalogKeywords, catalogForKeywords } from '~/lib/channel/activity/catalog-keyword';
+import { acceptCatalogKeywords } from '~/lib/channel/activity/catalog-keyword';
 import { deidentifyActivityQuery, namesAPerson } from '~/lib/channel/activity/deidentify';
+import type { FindAck } from '~/lib/channel/activity/grounded-find';
 import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
-import { isTorontoTown } from '~/lib/channel/activity/toronto-rec';
 import { absoluteHttpsUrl } from '~/lib/format/http-url';
 import { dayKeyIn } from '~/lib/plan/spine';
 
 /**
  * One live search when a parent names an activity during the cold-start walk.
  *
- * The keyword is the model's field. The child's name and age stay off the
- * query: age is applied to the rows after they come back. A finder that is
- * absent is logged and named `not_configured` (rule #11). A search that does
- * not return inside the budget is `pending`: the reply says it is looking,
- * and the caller writes an activity_followup so the look is owed.
+ * The search and a short acknowledgement start together. The acknowledgement
+ * has no search. If the listing is back inside the budget, the acknowledgement
+ * is not sent. If it is not, the acknowledgement goes out, then a still-looking
+ * line, and the listing is sent when the same search lands. The budget is not
+ * widened, and the search is not cancelled to meet it.
+ *
+ * The child's name stays off the query. A finder that is absent is logged and
+ * named `not_configured`.
  */
 export const NAMED_FIND_BUDGET_MS = 8_000;
 
 export interface NamedFindResult {
-  status: 'picks' | 'empty' | 'pending' | 'unavailable' | 'not_configured' | 'refused' | 'outside';
+  status: 'picks' | 'empty' | 'pending' | 'unavailable' | 'not_configured' | 'refused';
   lines: string[];
   urls: string[];
+  /** The grounded reply, when it passed the listing guards. */
+  reply: string | null;
+  /** Sent when the search did not come back and the acknowledgement did. */
+  missed: string | null;
+  /** True once the acknowledgement and the still-looking line were sent. */
+  sentSlow: boolean;
   /** De-identified subject, for the follow-up row. Null when there is nothing safe to store. */
   subject: string | null;
   search: { ran: boolean; empty: boolean; unavailable?: boolean } | null;
   pending: boolean;
-  /** The city, when it is outside the Toronto catalog and no search was run. */
-  catalogOutside: string | null;
 }
 
 /**
@@ -39,12 +46,18 @@ export function namedFindLine(pick: ActivityPick): string {
     ...(age ? { ageFit: age } : {}),
     ...(pick.when ? { when: pick.when } : {}),
     ...(pick.price ? { price: pick.price } : {}),
+    ...(pick.place ? { place: pick.place } : {}),
     ...(typeof pick.openings === 'number' ? { openings: pick.openings } : {}),
     ...(pick.alternative ? { alternative: pick.alternative } : {}),
   });
 }
 
-function fromPicks(picks: readonly ActivityPick[], subject: string | null): NamedFindResult {
+function fromPicks(
+  picks: readonly ActivityPick[],
+  subject: string | null,
+  reply: string | null,
+  sentSlow: boolean,
+): NamedFindResult {
   const lines = picks.map(namedFindLine);
   const urls = picks.flatMap((pick) => {
     const url = absoluteHttpsUrl(pick.url);
@@ -55,20 +68,42 @@ function fromPicks(picks: readonly ActivityPick[], subject: string | null): Name
       status: 'empty',
       lines: [],
       urls: [],
+      reply: null,
+      missed: null,
+      sentSlow,
       subject,
       search: { ran: true, empty: true },
       pending: false,
-      catalogOutside: null,
     };
   }
   return {
     status: 'picks',
     lines,
     urls,
+    reply,
+    missed: null,
+    sentSlow,
     subject,
     search: { ran: true, empty: false },
     pending: false,
-    catalogOutside: null,
+  };
+}
+
+function blank(
+  status: NamedFindResult['status'],
+  extra: Partial<NamedFindResult> = {},
+): NamedFindResult {
+  return {
+    status,
+    lines: [],
+    urls: [],
+    reply: null,
+    missed: null,
+    sentSlow: false,
+    subject: null,
+    search: null,
+    pending: false,
+    ...extra,
   };
 }
 
@@ -82,39 +117,26 @@ export async function runNamedFind(input: {
   now: Date;
   timeZone: string | null;
   householdNames: readonly string[];
+  language?: string | null;
+  /** Test seam. Production uses {@link NAMED_FIND_BUDGET_MS}. */
+  budgetMs?: number;
+  /** Acknowledgement writer. Absent, a slow search waits without a first bubble. */
+  ack?: () => Promise<FindAck | null>;
+  /** Sends one model-written line before the listing, when the search is still out. */
+  onSlow?: (text: string) => Promise<void>;
 }): Promise<NamedFindResult> {
-  const town = input.town?.trim() ?? '';
-  if (town !== '' && !isTorontoTown(town)) {
-    console.info({ outcome: 'outside' }, 'cold-start find: city is outside the catalog');
-    return {
-      status: 'outside',
-      lines: [],
-      urls: [],
-      subject: null,
-      search: null,
-      pending: false,
-      catalogOutside: town,
-    };
-  }
   const keywords = acceptCatalogKeywords([
     ...(input.keyword ? [input.keyword] : []),
     ...(input.keywords ?? []),
   ]).filter((word) => !namesAPerson(word, input.householdNames));
-  const choice = catalogForKeywords(keywords, input.window);
-  if (!input.finder) {
+  const subjectSeed = keywords[0] ?? (input.window === 'weekend' ? 'weekend activities' : '');
+  const finder = input.finder;
+  if (!finder) {
     console.info({ outcome: 'not_configured' }, 'cold-start find: skipped: not_configured');
-    return {
-      status: 'not_configured',
-      lines: [],
-      urls: [],
-      subject: null,
+    return blank('not_configured', {
       search: { ran: false, empty: false, unavailable: true },
-      pending: false,
-      catalogOutside: null,
-    };
+    });
   }
-  const subjectSeed =
-    choice.keywords[0] ?? (choice.program === 'weekend' ? 'weekend drop-in' : choice.program);
   const today = input.timeZone ? dayKeyIn(input.now, input.timeZone) : null;
   const query = deidentifyActivityQuery({
     subject: subjectSeed,
@@ -125,89 +147,86 @@ export async function runNamedFind(input: {
   });
   if (!query.ok) {
     console.info({ outcome: 'refused', reason: query.refusal }, 'cold-start find: query refused');
-    return {
-      status: 'refused',
-      lines: [],
-      urls: [],
-      subject: null,
+    return blank('refused', {
       search: { ran: false, empty: false, unavailable: true },
-      pending: false,
-      catalogOutside: null,
-    };
+    });
   }
-  const toronto = isTorontoTown(query.query.town);
-  const controller = new AbortController();
-  const kill = setTimeout(() => controller.abort(), NAMED_FIND_BUDGET_MS);
-  if (typeof kill.unref === 'function') kill.unref();
-  const work = input.finder
-    .find(query.query, {
-      ageMonths: input.ageMonths,
-      budgetMs: NAMED_FIND_BUDGET_MS,
-      signal: controller.signal,
-      reads: 'parallel',
-      ...(toronto
-        ? {
-            toronto: {
-              catalog: choice.program,
-              keyword: choice.keywords[0] ?? null,
-              ...(choice.keywords.length > 0 ? { keywords: choice.keywords } : {}),
-            },
-          }
-        : {}),
-    })
-    .then(
-      (found) => ({ kind: 'done' as const, found }),
-      (err: unknown) => ({ kind: 'error' as const, err }),
-    );
-  const timeout = new Promise<{ kind: 'timeout' }>((resolve) => {
-    const timer = setTimeout(() => resolve({ kind: 'timeout' }), NAMED_FIND_BUDGET_MS);
-    if (typeof timer.unref === 'function') timer.unref();
+  const options = {
+    ageMonths: input.ageMonths,
+    budgetMs: NAMED_FIND_BUDGET_MS,
+    reads: 'parallel' as const,
+    ...(input.language ? { language: input.language } : {}),
+  };
+  const search = finder.find(query.query, options).then(
+    (found) => ({ kind: 'done' as const, found }),
+    (err: unknown) => ({ kind: 'error' as const, err }),
+  );
+  const ack = (input.ack ? input.ack() : Promise.resolve(null)).then(
+    (value) => value,
+    () => null,
+  );
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const budget = new Promise<'budget'>((resolve) => {
+    timer = setTimeout(() => resolve('budget'), input.budgetMs ?? NAMED_FIND_BUDGET_MS);
+    if (typeof timer === 'object' && 'unref' in timer) timer.unref();
   });
-  const raced = await Promise.race([work, timeout]);
-  clearTimeout(kill);
-  if (raced.kind === 'timeout') {
-    console.info({ outcome: 'pending' }, 'cold-start find: still running');
-    return {
-      status: 'pending',
-      lines: [],
-      urls: [],
-      subject: query.query.subject,
-      search: null,
-      pending: true,
-      catalogOutside: null,
-    };
+  const raced = await Promise.race([
+    search.then((value) => ({ kind: 'search' as const, value })),
+    budget.then((value) => ({ kind: value })),
+  ]);
+  if (timer) clearTimeout(timer);
+
+  if (raced.kind === 'search') return finish(raced.value, query.query.subject, false, null);
+
+  let sentSlow = false;
+  const spoken = await ack;
+  if (spoken && input.onSlow) {
+    try {
+      await input.onSlow(spoken.line);
+      await input.onSlow(spoken.later);
+      sentSlow = true;
+    } catch (err) {
+      console.error(
+        { err: err instanceof Error ? err.name : 'unknown' },
+        'cold-start find: acknowledgement not sent',
+      );
+    }
   }
+  const settled = await search;
+  return finish(settled, query.query.subject, sentSlow, spoken?.missed ?? null);
+}
+
+function finish(
+  raced:
+    | { kind: 'done'; found: Awaited<ReturnType<ActivityFinder['find']>> }
+    | { kind: 'error'; err: unknown },
+  subject: string,
+  sentSlow: boolean,
+  missed: string | null,
+): NamedFindResult {
   if (raced.kind === 'error') {
     console.error(
       { err: raced.err instanceof Error ? raced.err.name : 'unknown' },
       'cold-start find: search failed',
     );
-    return {
-      status: 'unavailable',
-      lines: [],
-      urls: [],
-      subject: query.query.subject,
-      search: null,
-      pending: true,
-      catalogOutside: null,
-    };
+    return blank('unavailable', { subject, sentSlow, missed, pending: !sentSlow });
   }
   const found = raced.found;
+  const replyField = (found as { reply?: unknown }).reply;
+  const reply = typeof replyField === 'string' ? replyField : null;
   if (!found.found) {
-    if (found.reason === 'no_picks') return fromPicks([], query.query.subject);
+    if (found.reason === 'no_picks') return fromPicks([], subject, null, sentSlow);
     console.info({ outcome: found.reason }, 'cold-start find: no listing');
-    return {
-      status: found.reason === 'client_unavailable' ? 'not_configured' : 'unavailable',
-      lines: [],
-      urls: [],
-      subject: query.query.subject,
+    return blank(found.reason === 'client_unavailable' ? 'not_configured' : 'unavailable', {
+      subject,
+      sentSlow,
+      missed,
+      pending: found.reason !== 'client_unavailable' && !sentSlow,
       search:
         found.reason === 'client_unavailable'
           ? { ran: false, empty: false, unavailable: true }
           : null,
-      pending: found.reason !== 'client_unavailable',
-      catalogOutside: null,
-    };
+    });
   }
-  return fromPicks(found.picks, query.query.subject);
+  return fromPicks(found.picks, subject, reply, sentSlow);
 }

@@ -98,6 +98,7 @@ const DEFAULT_MODELS: Record<(typeof TASK_CLASSES)[number], string> = {
   triage_relevance: 'gemini-3.5-flash-lite',
   eval_grader: DEFAULT_GEMINI_MODEL,
   browser_signup_agent: GEMINI_FLASH_MODEL,
+  find_search: 'gemini-4-hydrogen',
 };
 
 describe('task routes default to Gemini', () => {
@@ -1531,6 +1532,7 @@ describe('createRoutedClient', () => {
     ['background_classify_extract', 'MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT', 'claude-haiku-5-5'],
     ['browser_signup_agent', 'MODEL_ROUTE_BROWSER_SIGNUP_AGENT', 'claude-haiku-5-5'],
     ['eval_grader', 'MODEL_ROUTE_EVAL_GRADER', 'claude-opus-5-5'],
+    ['find_search', 'MODEL_ROUTE_FIND_SEARCH', 'gemini-4-hydrogen'],
   ] as const;
 
   it.each(GEMINI_BEDROCK_LANES)(
@@ -1572,8 +1574,11 @@ describe('createRoutedClient', () => {
           messages: [{ role: 'user', content: 'hi' }],
         }),
       )) as unknown as { [key: symbol]: { provider: string; model: string } };
-      expect(hosts[0]).toBe('generativelanguage.googleapis.com');
-      expect(hosts[1]).toContain('bedrock');
+      const geminiCalls = hosts.filter((host) =>
+        host.includes('generativelanguage.googleapis.com'),
+      );
+      expect(geminiCalls).toHaveLength(taskClass === 'find_search' ? 2 : 1);
+      expect(hosts[hosts.length - 1]).toContain('bedrock');
       expect(hosts.some((host) => host.includes('ai-gateway'))).toBe(false);
       expect(message[Symbol.for('hale.servedRoute')]).toMatchObject({
         provider: 'bedrock',
@@ -1581,6 +1586,74 @@ describe('createRoutedClient', () => {
       });
     },
   );
+
+  it('retries one find 503 on Gemini before Bedrock, and refuses carbon', async () => {
+    expect(
+      resolveTaskRoute('find_search', { MODEL_ROUTE_FIND_SEARCH: 'gemini:gemini-4-carbon' }),
+    ).toEqual({
+      provider: 'gemini',
+      model: 'gemini-4-hydrogen',
+      source: 'default',
+    });
+    expect(
+      resolveTaskRoute('find_search', {
+        MODEL_ROUTE_FIND_SEARCH: 'gateway:google/gemini-4-hydrogen',
+      }).provider,
+    ).toBe('gemini');
+    resetProviderCircuits();
+    const hosts: string[] = [];
+    let geminiAttempts = 0;
+    const client = createRoutedClient({
+      taskClass: 'find_search',
+      timeout: 1000,
+      maxRetries: 0,
+      env: {
+        MODEL_ROUTE_FIND_SEARCH: 'gemini:gemini-4-hydrogen',
+        GEMINI_API_KEY: 'AQ.test',
+        BEDROCK_AWS_REGION: 'us-east-1',
+        BEDROCK_AWS_ACCESS_KEY_ID: 'AKIATEST',
+        BEDROCK_AWS_SECRET_ACCESS_KEY: 'secret',
+      },
+      fetch: (async (url: string | URL | Request, init?: RequestInit) => {
+        const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+        hosts.push(new URL(href).host);
+        if (href.includes('generativelanguage.googleapis.com')) {
+          geminiAttempts += 1;
+          if (geminiAttempts === 1) {
+            return new Response(JSON.stringify({ error: { message: 'high demand' } }), {
+              status: 503,
+              headers: { 'content-type': 'application/json' },
+            });
+          }
+          return new Response(
+            JSON.stringify({
+              candidates: [{ content: { parts: [{ text: 'from gemini' }] }, finishReason: 'STOP' }],
+              usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1 },
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          );
+        }
+        const body = typeof init?.body === 'string' ? init.body : '';
+        expect(body).not.toContain('web_search');
+        return new Response(JSON.stringify(MESSAGE), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }) as typeof fetch,
+    });
+    await quiet(() =>
+      client.messages.create({
+        model: 'gemini-4-hydrogen',
+        max_tokens: 8,
+        tools: [{ name: 'web_search', type: 'web_search_20250305', max_uses: 1 }],
+        messages: [{ role: 'user', content: 'hi' }],
+      } as Anthropic.MessageCreateParamsNonStreaming),
+    );
+    expect(hosts).toEqual([
+      'generativelanguage.googleapis.com',
+      'generativelanguage.googleapis.com',
+    ]);
+  });
 
   it('a Bedrock primary still fails over to Gemini, not the Gateway', async () => {
     resetProviderCircuits();

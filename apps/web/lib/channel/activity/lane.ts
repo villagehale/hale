@@ -14,16 +14,8 @@ import { loadCronSkill } from '~/lib/cron/skill';
 import { parentFacingActivityUrl } from '~/lib/format/http-url';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import { REGISTRATION_PLATFORM_HOST_MARKERS } from '~/lib/signup/plan/towns';
-import { acceptCatalogKeywords } from './catalog-keyword';
 import type { ActivityQuery } from './deidentify';
 import { type GroundingEvidence, namesAVenue, readEvidence } from './evidence';
-import {
-  type TorontoProgram,
-  type TorontoRecClient,
-  type TorontoRecRead,
-  isTorontoTown,
-  readTorontoRec,
-} from './toronto-rec';
 
 /**
  * THE WEB-GROUNDED ACTIVITY LANE — what a parent gets when they ask what their child can
@@ -207,6 +199,8 @@ export interface ActivityPick {
   /** The page the pick was read off, when that page is an absolute http(s) URL. */
   url?: string;
   sourceUrl?: string;
+  /** Set when the program is not in the city the parent named. The reply says so. */
+  place?: string | null;
   eventDate?: string;
   /** The catalog names this an adapted program. The map line says so for the model. */
   adapted?: boolean;
@@ -281,20 +275,15 @@ export interface ActivityFindOptions {
    */
   observe?: (observation: ActivitySearchObservation) => void;
   /**
-   * Household ages in months, applied only after a catalog returns. Never copied
-   * onto {@link ActivityQuery} and never sent to web search or ActiveNet.
+   * Household ages in months. The grounded find puts this fit on the search
+   * and drops a program whose stated ages exclude every child. The child's
+   * name is not sent.
    */
   ageMonths?: readonly number[];
-  /**
-   * The model already named the Toronto catalog. Set, the lane reads that
-   * catalog and does not classify again. Absent, the lane classifies as before.
-   */
-  toronto?: {
-    catalog: 'swim' | 'skate' | 'both' | 'keyword' | 'weekend';
-    keyword?: string | null;
-    /** Up to three catalog words or synonyms. Searched together. */
-    keywords?: readonly string[];
-  };
+  /** BCP-47 language of the parent's message, when the turn knows it. */
+  language?: string | null;
+  /** A level they named. Absent means the search prefers entry or beginner. */
+  level?: string | null;
 }
 
 /**
@@ -1077,99 +1066,11 @@ function logActivityFailure(err: unknown, attempt: number): void {
  * retried: the search ran and found nothing, and running it again costs the parent
  * latency to be told the same true thing twice.
  *
- * Toronto swim and skate are read from the city's catalogs when the model sets
- * `toronto_program`. A keyword is any other activity the model names. Other
- * towns, and a program of `none`, stay on web search.
+ * Parent find does not use this finder. It is one grounded Gemini call. This
+ * finder stays for coach, travel, radar, and the activity eval, and it does
+ * not read a city catalog.
  */
-const TORONTO_PROGRAMS = ['swim', 'skate', 'both', 'keyword', 'weekend', 'none'] as const;
-
-const torontoProgramSchema = z.object({
-  toronto_program: z.enum(TORONTO_PROGRAMS),
-  keyword: z.string().nullable().optional().catch(null),
-  keywords: z.array(z.string()).optional().catch(undefined),
-});
-
-const torontoProgramJsonSchema = {
-  type: 'object',
-  additionalProperties: false,
-  properties: {
-    toronto_program: {
-      type: 'string',
-      enum: [...TORONTO_PROGRAMS],
-      description:
-        'swim: swimming or aquatic programs. skate: skating or hockey. both: activities in general, not some other specific sport. keyword: a named activity that is not swim or skate (music, art, dance, soccer, gymnastics, camp). weekend: this weekend. none: not a program, or you are unsure.',
-    },
-    keyword: {
-      type: ['string', 'null'],
-      description:
-        'The first ActiveNet word when toronto_program is keyword, or a sport named with a weekend. One or two words, no age and no name. Null for swim, skate, both, and none. May repeat the first of keywords.',
-    },
-    keywords: {
-      type: 'array',
-      items: { type: 'string' },
-      maxItems: 3,
-      description:
-        'Up to 3 ActiveNet words or synonyms when toronto_program is keyword, or a sport named with a weekend. art, young artist, painting. music, making music. No age and no name. Empty for swim, skate, both, and none.',
-    },
-  },
-  required: ['toronto_program'],
-} as const;
-
-/**
- * The model reads the de-identified subject and names the catalog. The subject
- * is not matched here. A failed read is logged and the lane stays on web search.
- */
-async function classifyTorontoProgram(
-  client: () => AgentClient,
-  query: ActivityQuery,
-): Promise<{ program: TorontoProgram; keywords: string[] }> {
-  let resolved: AgentClient;
-  try {
-    resolved = client();
-  } catch (err) {
-    throw new ActivityUnresolvable('client_unavailable', message(err));
-  }
-  const skill = await loadCronSkill('activity-finder-toronto');
-  const { value } = await forceToolJson({
-    client: resolved,
-    lane: pickLane(skill.meta.task),
-    system: skill.instructions,
-    userMessage: JSON.stringify({
-      subject: query.subject,
-      town: query.town,
-      stage: query.stage,
-      ...(query.window ? { window: query.window } : {}),
-    }),
-    toolName: 'report_toronto_program',
-    toolDescription: 'Which City of Toronto catalog this de-identified subject is asking for.',
-    inputJsonSchema: torontoProgramJsonSchema,
-    schema: torontoProgramSchema,
-    maxTokens: 1024,
-  });
-  const keywords = acceptCatalogKeywords([
-    ...(typeof value.keyword === 'string' ? [value.keyword] : []),
-    ...(value.keywords ?? []),
-  ]);
-  if (value.toronto_program === 'keyword' && keywords.length === 0) {
-    return { program: 'none', keywords: [] };
-  }
-  if (value.toronto_program !== 'keyword' && value.toronto_program !== 'weekend') {
-    return { program: value.toronto_program, keywords: [] };
-  }
-  return { program: value.toronto_program, keywords };
-}
-
-export function createActivityFinder(
-  client: () => AgentClient,
-  deps?: {
-    readToronto?: (
-      query: ActivityQuery,
-      options: { ageMonths?: readonly number[] },
-    ) => Promise<TorontoRecRead>;
-    /** Catalog transport. Absent uses the city's own endpoints. */
-    torontoClient?: TorontoRecClient;
-  },
-): ActivityFinder {
+export function createActivityFinder(client: () => AgentClient): ActivityFinder {
   return {
     async find(query, options) {
       const observation: ActivitySearchObservation = {
@@ -1178,64 +1079,6 @@ export function createActivityFinder(
         provider: null,
       };
       try {
-        if (options?.toronto && isTorontoTown(query.town) && !deps?.readToronto) {
-          const read = await readTorontoRec(query, {
-            ageMonths: options.ageMonths,
-            program: options.toronto.catalog,
-            ...(options.toronto.keyword ? { keyword: options.toronto.keyword } : {}),
-            ...(options.toronto.keywords && options.toronto.keywords.length > 0
-              ? { keywords: options.toronto.keywords }
-              : {}),
-            ...(options.signal ? { signal: options.signal } : {}),
-            client: deps?.torontoClient,
-          });
-          if (read.status === 'picks' && read.picks && read.picks.length > 0) {
-            return { found: true, picks: read.picks };
-          }
-          if (read.status === 'none' || read.status === 'skip') {
-            return { found: false, reason: 'no_picks' };
-          }
-          return { found: false, reason: 'ground_failed' };
-        }
-        if (isTorontoTown(query.town)) {
-          let program: TorontoProgram = 'none';
-          let keywords: string[] = [];
-          if (!deps?.readToronto) {
-            try {
-              const choice = await classifyTorontoProgram(client, query);
-              program = choice.program;
-              keywords = choice.keywords;
-            } catch (err) {
-              if (err instanceof ActivityUnresolvable && err.reason === 'client_unavailable') {
-                return { found: false, reason: 'client_unavailable' };
-              }
-              console.error(
-                { reason: 'toronto_program' },
-                'activity lane: toronto program not read',
-              );
-              program = 'none';
-            }
-          }
-          const read = await (deps?.readToronto ?? readTorontoRec)(query, {
-            ageMonths: options?.ageMonths,
-            ...(deps?.readToronto
-              ? {}
-              : {
-                  program,
-                  ...(keywords[0] ? { keyword: keywords[0] } : {}),
-                  ...(keywords.length > 0 ? { keywords } : {}),
-                  ...(options?.signal ? { signal: options.signal } : {}),
-                  client: deps?.torontoClient,
-                }),
-          });
-          if (read.status === 'picks' && read.picks && read.picks.length > 0) {
-            return { found: true, picks: read.picks };
-          }
-          if (read.status === 'none') return { found: false, reason: 'no_picks' };
-          if (read.status === 'unavailable' && (program === 'keyword' || program === 'weekend')) {
-            return { found: false, reason: 'ground_failed' };
-          }
-        }
         const requested = options?.maxSearches ?? MAX_SEARCHES;
         const budgetMs = options?.budgetMs;
         const maxSearches = inlineSearchUses(budgetMs, requested);

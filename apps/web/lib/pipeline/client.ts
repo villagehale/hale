@@ -131,7 +131,8 @@ export type ModelTaskClass =
   | 'background_classify_extract'
   | 'hard_reasoning_rules'
   | 'vision_photos_flyers'
-  | 'triage_relevance';
+  | 'triage_relevance'
+  | 'find_search';
 
 export function taskClassForStage(stage: HaleStage | undefined): ModelTaskClass {
   return stage && BACKGROUND_STAGES.has(stage) ? 'background_classify_extract' : 'parent_reply';
@@ -289,6 +290,22 @@ export function pipelineClient(): AgentClient {
 export function activityClient(): AgentClient {
   cachedActivity ??= budgetedAnthropic(ACTIVITY_CLIENT_OPTIONS, { stage: 'activity' });
   return cachedActivity;
+}
+
+let cachedFindSearch: Anthropic | undefined;
+
+/**
+ * Parent find. Class `find_search` defaults to gemini-4-hydrogen. Carbon is
+ * refused. One Gemini retry, then Bedrock. Thinking is `thinkingBudget` 0 on
+ * that class. The timeout is the activity client's, not a wider one. Jev is
+ * not this client: that route has no web search.
+ */
+export function findSearchClient(): AgentClient {
+  cachedFindSearch ??= budgetedAnthropic(
+    { ...ACTIVITY_CLIENT_OPTIONS, maxRetries: 1 },
+    { stage: 'activity', taskClass: 'find_search' },
+  );
+  return cachedFindSearch;
 }
 
 /** The same activity-lane budget, labeled `discovery` for the LLM dashboard. Only

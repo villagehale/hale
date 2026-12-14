@@ -87,7 +87,7 @@ it('answers a music ask during the cold start with a listing, never a bare nothi
   const finder: ActivityFinder = {
     async find(query, options) {
       calls.push({ query, options });
-      if (options?.toronto?.keyword === 'music') {
+      if (query.subject === 'music') {
         return {
           found: true,
           picks: [
@@ -131,7 +131,7 @@ it('answers a music ask during the cold start with a listing, never a bare nothi
   const before = transport.bodies().length;
   await say("I'm looking for music classes");
 
-  const music = calls.filter((call) => call.options?.toronto?.keyword === 'music');
+  const music = calls.filter((call) => call.query.subject === 'music');
   expect(music.length).toBeGreaterThan(0);
   expect(music[0]?.options?.ageMonths).toContain(36);
   expect(music[0]?.query.subject).toBe('music');
@@ -171,7 +171,7 @@ it('searches when the activities answer names an activity and never sets findAsk
   await say('A');
   const before = transport.bodies().length;
   await say('swim');
-  const swim = calls.filter((call) => call.options?.toronto?.catalog === 'swim');
+  const swim = calls.filter((call) => call.query.subject === 'swim');
   expect(swim.length).toBeGreaterThan(0);
   expect(swim[0]?.options?.ageMonths).toContain(36);
   const sent = transport.bodies().slice(before).join('\n');
@@ -180,12 +180,25 @@ it('searches when the activities answer names an activity and never sets findAsk
   expect(sent).not.toBe('What should I call you?');
 });
 
-it('says what it can look up for a city outside the catalog, without a web search', async () => {
+it('searches Mississauga instead of refusing because the city is not Toronto', async () => {
   const calls: { query: ActivityQuery; options?: ActivityFindOptions }[] = [];
   const finder: ActivityFinder = {
     async find(query, options) {
       calls.push({ query, options });
-      return { found: false, reason: 'no_picks' };
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'Making Music',
+            ageFit: 'Age at least 3 yrs but less than 6 yrs,',
+            when: 'Thursdays 6:00 PM',
+            price: null,
+            sourceName: 'City of Mississauga',
+            source: 'web',
+            url: 'https://www.mississauga.ca/recreation/making-music',
+          },
+        ],
+      };
     },
   };
   const { fake, transport, deps } = harness(finder);
@@ -197,10 +210,31 @@ it('says what it can look up for a city outside the catalog, without a web searc
   const before = calls.length;
   const beforeBodies = transport.bodies().length;
   await say("I'm looking for music classes");
-  expect(calls.length).toBe(before);
+  expect(calls.length).toBeGreaterThan(before);
+  expect(calls.at(-1)?.query.town).toBe('Mississauga');
+  expect(calls.at(-1)?.query.subject).toBe('music');
   const sent = transport.bodies().slice(beforeBodies).join('\n');
-  expect(sent).toMatch(/Toronto/);
-  expect(sent).toMatch(/Mississauga/);
+  expect(sent).toMatch(/Making Music/);
+  expect(sent).toMatch(/\?/);
+  expect(sent).not.toMatch(/I look up City of Toronto/);
+  expect(sent).not.toContain(BARE_NOTHING);
+});
+
+it('still replies when the search fails', async () => {
+  const finder: ActivityFinder = {
+    async find() {
+      throw new Error('search down');
+    },
+  };
+  const { fake, transport, deps } = harness(finder);
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 3');
+  await say('A');
+  const beforeBodies = transport.bodies().length;
+  await say("I'm looking for music classes");
+  const sent = transport.bodies().slice(beforeBodies).join('\n');
   expect(sent).toMatch(/\?/);
   expect(sent).not.toContain(BARE_NOTHING);
 });
@@ -308,9 +342,9 @@ async function compose(input: FriendVoiceInput) {
     });
   }
   if (/music classes/i.test(words)) {
-    if (input.catalogOutside) {
+    if (input.findPending) {
       return withModelFields(input, {
-        reply: `I look up City of Toronto programs. I don't have ${input.catalogOutside}'s list yet.\n\nWhat else should I look for?`,
+        reply: 'Still looking that up. What else should I try?',
         asks: true,
         capture: {
           ...EMPTY_ONBOARDING_CAPTURE,
