@@ -266,7 +266,7 @@ export const EMPTY_SEARCH_NOTES_CAP = 4_000;
 
 export type ActivityFindResult =
   | { found: true; picks: ActivityPick[] }
-  | { found: false; reason: ActivityFailure; searched?: EmptySearch };
+  | { found: false; reason: ActivityFailure; searched?: EmptySearch; seasonEmpty?: boolean };
 
 export interface ActivityFindOptions {
   /** Override {@link MAX_SEARCHES} for this call (Max entitlements). */
@@ -1213,7 +1213,11 @@ export function createActivityFinder(
             return { found: true, picks: read.picks };
           }
           if (read.status === 'none' || read.status === 'skip') {
-            return { found: false, reason: 'no_picks' };
+            return {
+              found: false,
+              reason: 'no_picks',
+              ...(read.seasonEmpty ? { seasonEmpty: true } : {}),
+            };
           }
           return { found: false, reason: 'ground_failed' };
         }
@@ -1251,7 +1255,13 @@ export function createActivityFinder(
           if (read.status === 'picks' && read.picks && read.picks.length > 0) {
             return { found: true, picks: read.picks };
           }
-          if (read.status === 'none') return { found: false, reason: 'no_picks' };
+          if (read.status === 'none') {
+            return {
+              found: false,
+              reason: 'no_picks',
+              ...(read.seasonEmpty ? { seasonEmpty: true } : {}),
+            };
+          }
           if (read.status === 'unavailable' && (program === 'keyword' || program === 'weekend')) {
             return { found: false, reason: 'ground_failed' };
           }

@@ -56,7 +56,7 @@ export interface NamedFindResult {
   urls: string[];
   /** De-identified subject, for the follow-up row. Null when there is nothing safe to store. */
   subject: string | null;
-  search: { ran: boolean; empty: boolean; unavailable?: boolean } | null;
+  search: { ran: boolean; empty: boolean; unavailable?: boolean; seasonEmpty?: boolean } | null;
   pending: boolean;
   /** The city, when it is outside the Toronto catalog and no search was run. */
   catalogOutside: string | null;
@@ -329,7 +329,13 @@ export async function runNamedFind(input: {
   }
   const found = raced.found;
   if (!found.found) {
-    if (found.reason === 'no_picks') return fromPicks([], query.query.subject);
+    if (found.reason === 'no_picks') {
+      const empty = fromPicks([], query.query.subject);
+      if (found.seasonEmpty && empty.search) {
+        return { ...empty, search: { ...empty.search, seasonEmpty: true } };
+      }
+      return empty;
+    }
     console.info({ outcome: found.reason }, 'cold-start find: no listing');
     return {
       status: found.reason === 'client_unavailable' ? 'not_configured' : 'unavailable',

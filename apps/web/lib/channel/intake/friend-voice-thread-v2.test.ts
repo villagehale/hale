@@ -435,6 +435,26 @@ describe('lit: the judge on the one-link ask', () => {
     ).toEqual({ ok: true });
   });
 
+  it('asks a next step when the season window is empty and does not stop', () => {
+    lit();
+    const asked = blank({
+      step: 'activities',
+      parentWords: 'summer camps',
+      findAsked: true,
+      search: { ran: true, empty: true, seasonEmpty: true },
+    });
+    expect(
+      judgeFriendReply('Nothing is listed for summer yet.', asked, {
+        asksCount: 0,
+        asksName: false,
+      }),
+    ).toMatchObject({ ok: false, reason: 'question', detail: 'needs_next' });
+    expect(retryProblem('question', 'needs_next', asked)).toMatch(
+      /Nothing is listed for that season yet/,
+    );
+    expect(retryProblem('question', 'needs_next', asked)).not.toMatch(/different season and offer/);
+  });
+
   it('sends an answer to their question without the connect ask', () => {
     lit();
     const asked = blank({

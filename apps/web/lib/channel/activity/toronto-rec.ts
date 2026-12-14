@@ -57,6 +57,8 @@ export interface TorontoRecRead {
   picks?: ActivityPick[];
   /** Named when a catalog request failed. Never the subject, a name, or a URL. */
   reason?: string;
+  /** The date window was set and the catalog returned no row in it. */
+  seasonEmpty?: boolean;
 }
 
 export interface ActiveNetItem {
@@ -845,7 +847,7 @@ async function readOneKeyword(
   window: 'weekend' | null,
   fit: KeywordFit,
   signal: AbortSignal | undefined,
-): Promise<{ items: ActiveNetItem[]; failed: boolean; keyword: string }> {
+): Promise<{ items: ActiveNetItem[]; failed: boolean; keyword: string; seasonEmpty?: boolean }> {
   const asked: KeywordFit = { ...fit, activity: fit.activity ?? keyword };
   const constrained = {
     dateAfter: laterIso(today, fit.from),
@@ -897,7 +899,10 @@ async function readOneKeyword(
     }
   }
   // A dated search that comes back empty is that season, not a winter camp offered as summer.
-  if (first.items.length === 0) return { items: [], failed: false, keyword };
+  if (first.items.length === 0) {
+    const seasonEmpty = Boolean(fit.from || fit.until);
+    return { items: [], failed: false, keyword, ...(seasonEmpty ? { seasonEmpty: true } : {}) };
+  }
   const items = [...first.items];
   const exact = chooseKeywordPicks(items, ageMonths, window, asked).filter(
     (pick) => !pick.alternative,
@@ -948,6 +953,9 @@ async function readKeywordCatalog(
   if (picks.length > 0) return finish(picks);
   if (parts.some((part) => part.failed) && items.length === 0) {
     return { status: 'unavailable', reason: 'activenet' };
+  }
+  if (parts.some((part) => part.seasonEmpty) && items.length === 0) {
+    return { status: 'none', seasonEmpty: true };
   }
   return { status: 'none' };
 }
@@ -1014,7 +1022,8 @@ export async function readTorontoRec(
     if (open.failed && open.items.length === 0)
       return { status: 'unavailable', reason: 'activenet' };
     const picks = preferListed(chooseKeywordPicks(open.items, options.ageMonths, 'weekend', fit));
-    return picks.length > 0 ? finish(picks) : { status: 'none' };
+    if (picks.length > 0) return finish(picks);
+    return open.seasonEmpty ? { status: 'none', seasonEmpty: true } : { status: 'none' };
   }
 
   const swimRead =

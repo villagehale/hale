@@ -335,7 +335,7 @@ export interface FriendVoiceInput {
    * This turn already searched. Absent unless a find ran or failed, so other
    * turns keep their prompt bytes. `empty` is a catalog read that fit nobody.
    */
-  search?: { ran: boolean; empty: boolean; unavailable?: boolean };
+  search?: { ran: boolean; empty: boolean; unavailable?: boolean; seasonEmpty?: boolean };
   /**
    * The parent asked for a class. A stored activity on its own is not this.
    * Absent unless this turn's search came from findAsk or findKeywords.
@@ -1759,7 +1759,12 @@ export function friendVoiceContextFreeRefusal(
   return null;
 }
 
-/** Asking what to call the parent. Only the name steps may. */
+/**
+ * Asking what to call the parent. Only the name steps may.
+ * `asksName` is the check in any language. These phrases are the backstop when
+ * the model writes the question and sets that field false. The Chinese stems
+ * are the question that shipped that way.
+ */
 const NAME_ASK =
   /what (?:should|can|do|shall) i call you|what['’]?s your name|your name\?|comment (?:je )?(?:dois|peux)[- ]?(?:je )?t['’]appeler|ton (?:pr[ée]nom|nom)\s*\?|怎么称呼|你叫什么/iu;
 const NAME_STEPS = new Set<FriendStep>(['names', 'name_confirm', 'name_reply', 'find_empty']);
@@ -3187,6 +3192,8 @@ export function judgeFriendReply(
       return { ok: false, reason: 'question', detail: 'asks_nothing' };
     }
     if ((asked ?? 0) > 1) return { ok: false, reason: 'question' };
+  } else if (input.search?.seasonEmpty === true && input.findPending !== true && (asked ?? 0) < 1) {
+    return { ok: false, reason: 'question', detail: 'needs_next' };
   } else if (asked !== needed) {
     return { ok: false, reason: 'question' };
   }
@@ -5177,6 +5184,9 @@ export function retryProblem(
         return 'They asked something. Answer it from facts.findLines when those lines are there, in one short bubble of about 80 characters, then exactly one question. Set asksCount to 1 and parentQuestion true. Leave connectGoogle empty. connectorsOffered is empty. Do not say nothing unless facts.search ran and facts.search.empty is true. When it is empty, ask which of a nearby age, another part of the city, or another session they want. Write it again.';
       }
       if (detail === 'needs_next') {
+        if (input?.search?.seasonEmpty === true) {
+          return 'Nothing is listed for that season yet. Say that, then exactly one question: another season, or a class instead of a camp. Do not name a program from a different season. Set asksCount to 1 and asksName false. Do not ask their name. Write it again.';
+        }
         return 'This reply asks nothing, and a search just ran. End with exactly one question about the listing: offer to sign up, show more times, or check another day. Set listingNext true and asksName false. Set asksCount to 1. Do not ask their name, a postal code, or Google. Write it again.';
       }
       if (detail === 'listing_next') {
@@ -5209,7 +5219,9 @@ export function retryProblem(
     case 'invented':
       if (detail === 'unsearched_nothing' || detail === 'bare_nothing') {
         return detail === 'bare_nothing'
-          ? 'The search came back empty. Do not stop at nothing. Name the nearest alternative in facts.findLines, or ask whether a nearby age, another part of the city, or another session would do. End with exactly one question. Set saysNothing only when facts.search.empty is true. Write it again.'
+          ? input?.search?.seasonEmpty === true
+            ? 'Nothing is listed for that season yet. Say that, then exactly one question: another season, or a class instead of a camp. Do not name a program from a different season. Set saysNothing true. Write it again.'
+            : 'The search came back empty. Do not stop at nothing. Name the nearest alternative in facts.findLines, or ask whether a nearby age, another part of the city, or another session would do. End with exactly one question. Set saysNothing only when facts.search.empty is true. Write it again.'
           : 'Do not say nothing. Nothing is allowed only when facts.search ran and facts.search.empty is true. When facts.findLines has lines, name up to two and ask one question. Write it again.';
       }
       if (detail === 'registration_unposted') {

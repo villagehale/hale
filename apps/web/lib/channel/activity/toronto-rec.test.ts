@@ -940,6 +940,8 @@ describe('City of Toronto recreation catalogs', () => {
       fit: { activity: 'camp', locality: null, from: '2027-07-01', until: '2027-08-31' },
     });
     expect(read.status).toBe('none');
+    expect(read.seasonEmpty).toBe(true);
+    expect(read.picks).toBeUndefined();
   });
 
   it('marks Ultra Swim as the wrong age when it is the only swim row for a 3-year-old', async () => {
