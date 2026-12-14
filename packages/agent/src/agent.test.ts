@@ -9,7 +9,7 @@ import {
   runAgent,
   runAgentStreaming,
 } from './agent.js';
-import { DEEPSEEK_MODEL } from './model.js';
+import { DEEPSEEK_MODEL, PARENT_TEXT_MODEL } from './model.js';
 import type { Skill } from './skill.js';
 import { type AuditEntry, type GuardDeps, defineTool } from './tool.js';
 
@@ -1910,10 +1910,10 @@ describe('lane fields on the wire', () => {
   });
 
   it('sends the phone-call lane with thinking off', async () => {
-    // Haiku 5.5 thinks by default. On `speak` time to first token is the whole
-    // experience, so the lane's explicit `disabled` is load-bearing.
+    // On `speak` time to first token is the whole experience, so the lane's
+    // explicit `disabled` is load-bearing.
     const req = await runWithTask('speak');
-    expect(req.model).toBe('claude-haiku-5-5');
+    expect(req.model).toBe(PARENT_TEXT_MODEL);
     expect(req.thinking).toEqual({ type: 'disabled' });
     expect(req.output_config).toEqual({ effort: 'medium' });
   });

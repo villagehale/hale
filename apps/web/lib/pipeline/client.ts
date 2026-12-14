@@ -1,6 +1,7 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import {
   type AgentClient,
+  PARENT_TEXT_FAILOVER_MODEL,
   assertBedrockRoutable,
   createClaudeClient,
   createRoutedClient,
@@ -189,6 +190,29 @@ export function budgetedAnthropic(
     }) as Anthropic,
     { stage: trace.stage },
   );
+}
+
+/**
+ * Env for parent-facing text. Reads go to `base`, and the parent_reply failover
+ * is Bedrock Haiku 4.5. The primary stays the class default, Gemini 4.
+ */
+export function parentTextRouteEnv(
+  base: Record<string, string | undefined> = process.env,
+): Record<string, string | undefined> {
+  return new Proxy(base, {
+    get(target, prop, receiver) {
+      if (prop === 'MODEL_FALLBACK_PARENT_REPLY') return `bedrock:${PARENT_TEXT_FAILOVER_MODEL}`;
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+}
+
+/** The client `voiceClient` and the kat proactive eval both build. */
+export function parentTextClient(): Anthropic {
+  return budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, {
+    stage: 'voice',
+    env: parentTextRouteEnv(),
+  });
 }
 
 /** A gateway transport (VIL-556): built only for a clearance minted for `provider`,

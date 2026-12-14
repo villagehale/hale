@@ -5,6 +5,7 @@ import {
   HAIKU_MODEL,
   type ModelId,
   OPUS_MODEL,
+  PARENT_TEXT_MODEL,
   SONNET_MODEL,
 } from './model.js';
 
@@ -47,6 +48,9 @@ const RATES: Record<ModelId, ModelRate> = {
   // Sonnet 4.6, the crisis said-line writer. $3 / $15 per MTok; cache read
   // stays the default 0.1x. Not a task-lane rate.
   [CRISIS_LINE_MODEL]: { inputPerMTok: 3, outputPerMTok: 15 },
+  // Gemini 4 Hydrogen, parent-facing speak and screen. $1.50 / $7.50 per MTok
+  // (AI Gateway and the Gemini API list, read 2026-12-06).
+  [PARENT_TEXT_MODEL]: { inputPerMTok: 1.5, outputPerMTok: 7.5 },
 };
 
 /**

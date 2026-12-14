@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import type Anthropic from '@anthropic-ai/sdk';
+import { resolveTaskFallback, resolveTaskRoute } from '@hale/agent';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CRON_SWEEP_CLIENT_OPTIONS,
@@ -7,6 +9,7 @@ import {
   budgetedAiGateway,
   budgetedFirstPassEscalation,
   firstPassEscalationRoute,
+  parentTextRouteEnv,
   pipelineClient,
 } from './client';
 import {
@@ -46,6 +49,31 @@ describe('the anthropic client budgets', () => {
 
   it('hands back the same cached instance', () => {
     expect(pipelineClient()).toBe(pipelineClient());
+  });
+});
+
+describe('parent-facing text route', () => {
+  it('uses Gemini 4 and fails over to Bedrock Haiku 4.5', () => {
+    const env = parentTextRouteEnv({});
+    expect(resolveTaskRoute('parent_reply', env, 'runtime')).toEqual({
+      provider: 'gemini',
+      model: 'gemini-4-hydrogen',
+      source: 'default',
+    });
+    expect(resolveTaskFallback('parent_reply', env)).toEqual({
+      provider: 'bedrock',
+      model: 'claude-haiku-4-5',
+    });
+  });
+
+  it('is the client the voice path and the kat proactive eval build', () => {
+    const voice = readFileSync(new URL('../loop/voice/compose.ts', import.meta.url), 'utf8');
+    const evalSrc = readFileSync(
+      new URL('../../../worker/evals/run-kat-proactive-eval.mjs', import.meta.url),
+      'utf8',
+    );
+    expect(voice).toContain('defaultClient ??= parentTextClient()');
+    expect(evalSrc).toContain('pipeline.parentTextClient()');
   });
 });
 
