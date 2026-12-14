@@ -93,6 +93,7 @@ import {
 } from '~/lib/channel/outbound-transport';
 import { endUnconfirmedParentSend } from '~/lib/channel/parent-send';
 import type { threadProactiveMessage } from '~/lib/channel/thread';
+import { townLabel } from '~/lib/channel/town-label';
 import {
   type CrisisPager,
   type SaidLineWriter,
@@ -4308,7 +4309,7 @@ async function friendColdTurn(
       ? null
       : runNamedFind({
           finder: deps.weekFinder ?? null,
-          town: session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
+          town: catalogTown(session.firstTouch?.place),
           keyword: rawKeyword,
           keywords: [rawKeyword],
           window: null,
@@ -4340,7 +4341,9 @@ async function friendColdTurn(
         ...(found.catalogOutside ? { catalogOutside: found.catalogOutside } : {}),
         ...(asked ? { findAsked: true } : {}),
       }),
-      { ...speakOptions, listingSend: true },
+      // A listing send is rows the parent can read. A find with nothing to show
+      // stays the walk, so that turn is not held and paged as a listing.
+      { ...speakOptions, ...(found.lines.length > 0 ? { listingSend: true } : {}) },
     );
   // A listing compose starts only once the catalog has rows. A message that is
   // not a find, or a search with nothing to read, does not get a second compose.
@@ -4486,7 +4489,7 @@ async function friendColdTurn(
         ? await earlyFind
         : await runNamedFind({
             finder: deps.weekFinder ?? null,
-            town: session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
+            town: catalogTown(session.firstTouch?.place),
             keyword: findAsk,
             keywords: findKeywords,
             rawAsk: captureMissed && modelKeywords.length === 0 ? rawAsk : null,
@@ -4596,29 +4599,15 @@ async function friendColdTurn(
     !settledCapture &&
     !listingSent &&
     spoken.source === 'unsent' &&
-    !friendOutbound(spoken)
+    !friendOutbound(spoken) &&
+    !(keptListing && keptListing.lines.length > 0)
   ) {
-    // A kept listing used to skip this rescue, so a failed rewrite sent nothing.
-    // The lines stay on the retry. A refused draft is not what goes out.
-    const held = keptListing && keptListing.lines.length > 0 ? keptListing : null;
     spoken = await friendSpeak(
       deps,
       { transcript: heardTranscript, door: ctx.pipe },
-      friendFields(step, language, friendAddress(ctx), {
-        ...coldFields,
-        ...(held
-          ? {
-              findLines: held.lines,
-              findAsked: true,
-              search: { ran: true, empty: false },
-            }
-          : {}),
-      }),
-      { ...speakOptions, settleCapture: true, ...(held ? { listingSend: true } : {}) },
+      friendFields(step, language, friendAddress(ctx), coldFields),
+      { ...speakOptions, settleCapture: true },
     );
-    if (held) {
-      catalogUrls = urlsNamedInListing(friendOutbound(spoken) ?? '', held.lines, held.urls);
-    }
   }
   const tookTheLink =
     coparentLink === true &&
@@ -5125,6 +5114,19 @@ async function runColdStartTurn(
     return { status: 'ignored', reason: 'no_open_conversation' };
   }
   return friendColdTurn(database, args, deps);
+}
+
+/**
+ * The city the catalog covers. A postal area such as M5V is not a city, so it
+ * is not read as outside Toronto. The municipality is.
+ */
+function catalogTown(
+  place: { city?: string | null; municipality?: string | null } | null | undefined,
+): string | null {
+  const city = place?.city?.trim();
+  if (city) return city;
+  const municipality = place?.municipality?.trim();
+  return municipality ? townLabel(municipality) : null;
 }
 
 function outsideCatalog(city: string | null | undefined): { catalogOutside?: string } {

@@ -4800,19 +4800,24 @@ export async function speakFriend(
     intakeKatWalkEnabled() &&
     (first.retry?.problem.includes("Leave the walk's next question out") === true ||
       connectorJustClosed(first.capture));
-  // A listing retry stays on the listing. Moving it to the next walk item
-  // is how the name got asked after a class. The rewrite itself still runs,
-  // on the normal client, below.
-  const advanced =
-    options.listingSend === true
-      ? null
-      : first.fail === 'unusable' && !holdAsk
-        ? advancedInput(input, first.capture)
-        : null;
+  // A listing that shows rows stays on the listing. Moving that retry to the
+  // next walk item is how the name got asked after a class. A find with no
+  // rows is still the walk: holding it here paged the Google step as activities.
+  // The rewrite itself still runs, on the normal client, below.
+  const shownListing =
+    options.listingSend === true &&
+    input.findAsked === true &&
+    input.findLines.length > 0 &&
+    input.search?.ran === true;
+  const advanced = shownListing
+    ? null
+    : first.fail === 'unusable' && !holdAsk
+      ? advancedInput(input, first.capture)
+      : null;
   const retryBase = advanced?.input ?? input;
   const nextStep = judgeInputFor(retryBase, first.capture).step;
   const askNote =
-    options.listingSend === true || holdAsk
+    shownListing || holdAsk
       ? ''
       : declinedName
         ? ` Then ask the next thing the way a friend would, in one short line. If that is email, ask about school and camp email, not a setup step. ${intakeKatWalkEnabled() ? 'Write it plainly, in your own words.' : 'Do not say next, next up, or to start.'} Do not describe what you see, read, or keep.`
@@ -4827,12 +4832,8 @@ export async function speakFriend(
     ...retryBase,
     retry: first.retry ? { ...first.retry, problem: `${first.retry.problem}${askNote}` } : null,
   };
-  const keepAnswering = friendVoiceKeepAnsweringEnabled() && options.listingSend !== true;
-  const second = await attempt(
-    'short',
-    retryInput,
-    options.listingSend === true ? true : !keepAnswering,
-  );
+  const keepAnswering = friendVoiceKeepAnsweringEnabled() && !shownListing;
+  const second = await attempt('short', retryInput, shownListing ? true : !keepAnswering);
   if ('prose' in second) {
     console.info({ recovered: true, step: input.step }, 'onboarding-friend: retry recovered');
     const capture = mergeCaptures(
@@ -4850,10 +4851,10 @@ export async function speakFriend(
       { asksActivities: second.asksActivities, wantsLinks: second.wantsLinks },
     );
   }
-  if (options.listingSend) {
-    // A refused draft is never what goes out, and the turn does not end with
-    // no bubbles. The rewrite already failed. One fast pass still has to
-    // clear the guard; if it does, that reply is sent.
+  if (shownListing) {
+    // The rewrite failed. One fast pass still has to clear the guard. If it
+    // does, that reply is sent. A refused draft is not. Another compose after
+    // that pass fails belongs to the shared never-silent path.
     if (options.attemptTimeoutMs == null) {
       return fastReply(retryInput, mergeCaptures(first.capture, second.capture));
     }
