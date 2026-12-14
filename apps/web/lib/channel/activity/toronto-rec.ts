@@ -661,6 +661,7 @@ async function readOneKeyword(
   const exact = chooseKeywordPicks(items, ageMonths, window, fit).filter(
     (pick) => !pick.alternative,
   );
+  // A page that already fits is the listing. Later pages are not on this wait.
   if (exact.length >= MAX_PICKS || first.length < KEYWORD_PAGE_SIZE) {
     return { items, failed: false };
   }

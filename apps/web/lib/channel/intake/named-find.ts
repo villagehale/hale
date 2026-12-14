@@ -14,7 +14,12 @@ import { dayKeyIn } from '~/lib/plan/spine';
  * not return inside the budget is `pending`: the reply says it is looking,
  * and the caller writes an activity_followup so the look is owed.
  */
-export const NAMED_FIND_BUDGET_MS = 8_000;
+/**
+ * One catalog round. A page that already fits ends the read. When it does not,
+ * the next pages are read together. With the find-speak caps this stays inside
+ * the 25s worst.
+ */
+export const NAMED_FIND_BUDGET_MS = 5_000;
 
 export interface NamedFindResult {
   status: 'picks' | 'empty' | 'pending' | 'unavailable' | 'not_configured' | 'refused' | 'outside';

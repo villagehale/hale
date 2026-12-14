@@ -633,6 +633,53 @@ describe('City of Toronto recreation catalogs', () => {
     expect(read.status === 'picks' && read.picks?.[0]?.name).toBe('Toddler Soccer');
   });
 
+  it('does not read later pages once the first page already fits', async () => {
+    let release: (() => void) | undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const started: { page: number; at: number }[] = [];
+    const client: TorontoRecClient = {
+      async activeNet(input) {
+        const page = input.page ?? 1;
+        started.push({ page, at: Date.now() });
+        if (page === 1) {
+          await new Promise((resolve) => setTimeout(resolve, 40));
+          return [
+            row({
+              id: 7,
+              name: 'Toddler Soccer',
+              category: 'soccer',
+              age_min_year: 3,
+              age_max_year: 5,
+            }),
+          ];
+        }
+        await held;
+        return [];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const startedAt = Date.now();
+    const read = await readTorontoRec(QUERY, {
+      ageMonths: [36],
+      client,
+      program: 'keyword',
+      keyword: 'soccer',
+      fit: { activity: 'soccer', locality: null, from: null, until: null },
+    });
+    const elapsed = Date.now() - startedAt;
+    release?.();
+    expect(started.map((entry) => entry.page)).toEqual([1]);
+    expect(elapsed).toBeLessThan(250);
+    expect(read.status === 'picks' && read.picks?.[0]?.name).toBe('Toddler Soccer');
+  }, 2_000);
+
   it('sends the model keyword for art, dance, soccer, gymnastics, and camp', async () => {
     for (const keyword of ['art', 'dance', 'soccer', 'gymnastics', 'camp', 'March break']) {
       const seen: string[] = [];

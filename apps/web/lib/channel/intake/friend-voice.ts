@@ -183,6 +183,32 @@ export const FRIEND_ATTEMPT_TIMEOUT_MS = 12_000;
 const FAST_ATTEMPT_TIMEOUT_MS = 8_000;
 
 /**
+ * Find capture. Low effort, thinking off, the normal token cap. The listing
+ * that follows stays on the normal lane. One repair if this attempt does not
+ * return. A third compose is what pushed a find past 25s.
+ */
+export const FIND_CAPTURE_TIMEOUT_MS = 4_000;
+export const FIND_CAPTURE_REPAIR_TIMEOUT_MS = 3_000;
+
+/** The listing the parent reads. One quality compose, then at most one repair. */
+export const LISTING_ATTEMPT_TIMEOUT_MS = 9_000;
+export const LISTING_REPAIR_TIMEOUT_MS = 3_000;
+
+/**
+ * The p50 the find path is built for: quick capture, one catalog round, one
+ * listing. 2s + 1s + 6s. The worst case is those caps plus the two repairs
+ * and the catalog budget, and it stays under {@link FIND_TURN_WORST_TARGET_MS}.
+ */
+export const FIND_TURN_P50_STAGES_MS = {
+  capture: 2_000,
+  catalog: 1_000,
+  listing: 6_000,
+} as const;
+
+export const FIND_TURN_P50_TARGET_MS = 10_000;
+export const FIND_TURN_WORST_TARGET_MS = 25_000;
+
+/**
  * One model attempt while the place skill is in play. A hang past this continues
  * the turn without the place, so the parent still gets an answer.
  */
@@ -520,6 +546,11 @@ export interface FriendComposeOptions {
   prompt?: 'full' | 'short';
   /** After a timeout: Haiku, thinking off, a short answer. Still the model. */
   fast?: boolean;
+  /**
+   * Find capture. Haiku, thinking off, low effort, the normal token cap.
+   * The listing reply does not use this.
+   */
+  quick?: boolean;
   /** Stops the hung call when the attempt budget runs out. */
   signal?: AbortSignal;
 }
@@ -732,6 +763,11 @@ export interface SpeakOptions {
    * {@link PLACE_ATTEMPT_TIMEOUT_MS} while the place is in play. An explicit value
    * wins, including the opening turn's {@link OPENING_ATTEMPT_TIMEOUT_MS}. */
   attemptTimeoutMs?: number;
+  /**
+   * A find listing. The first draft is the one the parent waits on. One repair
+   * if the judge will not send it, then the turn stops.
+   */
+  listingSend?: boolean;
   /**
    * The exact title or subject the model chose to mention. Null means the
    * reply adds no specific from the synced data. Code checks the choice; it
@@ -3669,6 +3705,16 @@ function scheduleLimits(input: FriendVoiceInput): ScheduleLimits {
   };
 }
 
+/** The activities answer, before a listing is in hand. One quick compose reads the find. */
+function preSearchActivities(
+  input: Pick<FriendVoiceInput, 'step' | 'retry' | 'findLines' | 'search'>,
+): boolean {
+  if (!threadOnboardingV2Enabled() || input.retry) return false;
+  if (input.step !== 'activities') return false;
+  if (input.findLines.length > 0 || input.search?.ran === true) return false;
+  return true;
+}
+
 /**
  * This draft named a catalog search and is not the listing reply. The machine
  * searches and speaks again, so the draft's own retries are wasted time.
@@ -3810,6 +3856,10 @@ export async function speakFriend(
     sendFlagged = false,
     /** A timeout's one faster pass. It does not start another hang of the same size. */
     fast = false,
+    /** Find capture: low effort, the normal token cap. Not the 800-token recovery. */
+    quick = false,
+    /** Overrides the fast and normal budgets when set. */
+    budgetMs?: number,
   ): Promise<
     | {
         prose: string;
@@ -3845,7 +3895,8 @@ export async function speakFriend(
       console.warn(fields, 'onboarding-friend: attempt refused');
     };
     const empty = acceptOnboardingCapture(null);
-    const timeoutMs = fast ? FAST_ATTEMPT_TIMEOUT_MS : friendAttemptBudget(input, options);
+    const timeoutMs =
+      budgetMs ?? (fast ? FAST_ATTEMPT_TIMEOUT_MS : friendAttemptBudget(input, options));
     const controller = new AbortController();
     try {
       let composed = normalizeComposed(
@@ -3854,6 +3905,7 @@ export async function speakFriend(
             prompt,
             signal: controller.signal,
             ...(fast ? { fast: true } : {}),
+            ...(quick ? { quick: true } : {}),
           }),
           timeoutMs,
           () => controller.abort(),
@@ -4618,7 +4670,21 @@ export async function speakFriend(
   };
 
   const firstPrompt = options.prompt === 'short' ? 'short' : 'full';
-  const first = await attempt(firstPrompt);
+  const captureQuick = preSearchActivities(base);
+  const firstBudget = captureQuick
+    ? FIND_CAPTURE_TIMEOUT_MS
+    : options.listingSend
+      ? LISTING_ATTEMPT_TIMEOUT_MS
+      : undefined;
+  const first = await attempt(
+    firstPrompt,
+    base,
+    firstPrompt === 'short',
+    false,
+    false,
+    captureQuick,
+    firstBudget,
+  );
   if ('prose' in first) {
     return finish(
       first.prose,
@@ -4631,9 +4697,41 @@ export async function speakFriend(
       { asksActivities: first.asksActivities, wantsLinks: first.wantsLinks },
     );
   }
+  // The capture did not return. One shorter pass, then stop. A full retry here
+  // is another model call before the catalog, and the find runs out of its budget.
+  if (captureQuick && first.fail === 'model_failed') {
+    const again = await attempt(
+      'short',
+      input,
+      true,
+      false,
+      false,
+      true,
+      FIND_CAPTURE_REPAIR_TIMEOUT_MS,
+    );
+    if ('prose' in again) {
+      return finish(
+        again.prose,
+        again.bubbles,
+        'retry',
+        mergeCaptures(first.capture, again.capture),
+        again.step,
+        again.asks,
+        again.placeAsk,
+        { asksActivities: again.asksActivities, wantsLinks: again.wantsLinks },
+      );
+    }
+    return failed(again.fail, mergeCaptures(first.capture, again.capture));
+  }
   // A caller that set the budget (the opening turn, 4.5s twice, under ten seconds)
   // keeps that ceiling. The faster pass is for a hang at the normal 12s budget.
-  if (first.fail === 'model_failed' && first.timedOut && options.attemptTimeoutMs == null) {
+  // A listing has its own repair below, and does not add this pass as well.
+  if (
+    first.fail === 'model_failed' &&
+    first.timedOut &&
+    options.attemptTimeoutMs == null &&
+    options.listingSend !== true
+  ) {
     return fastReply(input, first.capture);
   }
   if (firstPrompt === 'short') {
@@ -4670,8 +4768,16 @@ export async function speakFriend(
     ...retryBase,
     retry: first.retry ? { ...first.retry, problem: `${first.retry.problem}${askNote}` } : null,
   };
-  const keepAnswering = friendVoiceKeepAnsweringEnabled();
-  const second = await attempt('short', retryInput, !keepAnswering);
+  const keepAnswering = friendVoiceKeepAnsweringEnabled() && options.listingSend !== true;
+  const second = await attempt(
+    'short',
+    retryInput,
+    options.listingSend === true ? true : !keepAnswering,
+    false,
+    false,
+    false,
+    options.listingSend ? LISTING_REPAIR_TIMEOUT_MS : undefined,
+  );
   if ('prose' in second) {
     console.info({ recovered: true, step: input.step }, 'onboarding-friend: retry recovered');
     const capture = mergeCaptures(
@@ -4688,6 +4794,9 @@ export async function speakFriend(
       second.placeAsk,
       { asksActivities: second.asksActivities, wantsLinks: second.wantsLinks },
     );
+  }
+  if (options.listingSend) {
+    return failed(second.fail, mergeCaptures(first.capture, second.capture));
   }
   if (second.timedOut && options.attemptTimeoutMs == null) {
     return fastReply(retryInput, mergeCaptures(first.capture, second.capture));
@@ -5760,9 +5869,10 @@ export function createFriendVoiceComposer(client: AgentClient | null): FriendVoi
       const short = options?.prompt === 'short';
       const { skill, extras } = await friendComposePrompt(input, short);
       // Annotated: a ternary with pickLane widens `model` to string, which is not a lane.
-      const lane: LaneConfig = options?.fast
-        ? { model: HAIKU_MODEL, thinking: 'disabled', effort: 'low' }
-        : pickLane(skill.meta.task);
+      const lane: LaneConfig =
+        options?.fast === true || options?.quick === true
+          ? { model: HAIKU_MODEL, thinking: 'disabled', effort: 'low' }
+          : pickLane(skill.meta.task);
       const { value } = await forceToolJson({
         client,
         lane,

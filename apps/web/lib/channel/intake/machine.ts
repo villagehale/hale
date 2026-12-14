@@ -2516,6 +2516,12 @@ function friendOutbound(spoken: FriendVoiceResult): string | null {
   return spoken.body;
 }
 
+/** Catalog pages the reply did not already name, under the listing. */
+function withCatalogUrls(body: string, urls: readonly string[]): string {
+  const extra = urls.filter((url) => url.length > 0 && !body.includes(url));
+  return extra.length === 0 ? body : `${body}\n\n${extra.join('\n\n')}`;
+}
+
 /** The linked activity replaces the walk draft. A denial of a real feature does not go out. */
 async function withLinkedActivity(
   database: Database,
@@ -4235,6 +4241,8 @@ async function friendColdTurn(
   });
   let owedSubject: string | null = null;
   let catalogUrls: string[] = [];
+  let listingSent = false;
+  let listingChannelMessageId: string | null = null;
   const coldFields = {
     parentWords: inbound.body,
     placeLabel: session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
@@ -4287,12 +4295,14 @@ async function friendColdTurn(
             walkHandOffFrom(capture, linkIsOut) !== null,
         }),
   };
+  const captureStarted = Date.now();
   const drafted = await friendSpeak(
     deps,
     { transcript: heardTranscript, door: ctx.pipe },
     friendFields(step, language, friendAddress(ctx), coldFields),
     speakOptions,
   );
+  const captureMs = Date.now() - captureStarted;
   let spoken = await withLinkedActivity(database, drafted, {
     parentWords: inbound.body,
     earlier: [],
@@ -4365,6 +4375,7 @@ async function friendColdTurn(
     !spoken.activityOffer &&
     (findAsk || findWindow)
   ) {
+    const catalogStarted = Date.now();
     const found = await runNamedFind({
       finder: deps.weekFinder ?? null,
       town: session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
@@ -4386,6 +4397,8 @@ async function friendColdTurn(
         child.name ? [child.name] : [],
       ),
     });
+    const catalogMs = Date.now() - catalogStarted;
+    const listingStarted = Date.now();
     const second = await friendSpeak(
       deps,
       { transcript: heardTranscript, door: ctx.pipe },
@@ -4398,12 +4411,48 @@ async function friendColdTurn(
         ...(found.catalogOutside ? { catalogOutside: found.catalogOutside } : {}),
         ...(findAsked ? { findAsked: true } : {}),
       }),
-      speakOptions,
+      { ...speakOptions, listingSend: true },
     );
+    const listingMs = Date.now() - listingStarted;
     spoken = { ...second, capture: mergeCaptures(spoken.capture, second.capture) };
     if (found.pending && found.subject) owedSubject = found.subject;
     catalogUrls = found.urls;
     const searchedHandOff = alreadyRecorded ? null : walkHandOffFrom(spoken.capture, linkIsOut);
+    if (!searchedHandOff) {
+      const trailer = coparentTrailer(join, spoken.capture.coparentGroupMode);
+      let listingBody = friendOutbound(spoken);
+      if (listingBody) listingBody = withCatalogUrls(listingBody, catalogUrls);
+      if (listingBody && trailer && spoken.capture.coparentGroup === true) {
+        listingBody = `${listingBody}\n${trailer}`;
+      }
+      if (listingBody) {
+        const recordedEarly =
+          alreadyRecorded ?? (await recordInbound(database, ctx, inbound, session.transcript));
+        const sent = await sendSpokenBubbles(
+          database,
+          ctx,
+          listingBody,
+          deps,
+          recordedEarly.transcript,
+        );
+        alreadyRecorded = {
+          transcript: sent.transcript,
+          channelMessageId: recordedEarly.channelMessageId,
+        };
+        listingChannelMessageId = sent.channelMessageId;
+        listingSent = true;
+      }
+    }
+    console.info(
+      {
+        captureMs,
+        catalogMs,
+        listingMs,
+        toSendMs: Date.now() - captureStarted,
+        sent: listingSent,
+      },
+      'cold-start find: listing sent',
+    );
     if (searchedHandOff) {
       return { status: 'ignored', reason: 'no_open_conversation', walkHandOff: searchedHandOff };
     }
@@ -4416,7 +4465,7 @@ async function friendColdTurn(
     const recorded =
       alreadyRecorded ?? (await recordInbound(database, ctx, inbound, session.transcript));
     const voiced = friendOutbound(spoken);
-    if (voiced) {
+    if (voiced && !listingSent) {
       const body = tookTheLink ? `${voiced}\n${familyPageUrl()}` : voiced;
       const key = tookTheLink ? COPARENT_STEP_TEMPLATE_KEY : undefined;
       await sendAndRecord(database, ctx, body, deps, recorded.transcript, key);
@@ -4585,10 +4634,7 @@ async function friendColdTurn(
   const recorded =
     alreadyRecorded ?? (await recordInbound(database, ctx, inbound, session.transcript));
   let voiced = friendOutbound(spoken);
-  if (voiced && catalogUrls.length > 0) {
-    const extra = catalogUrls.filter((url) => !voiced?.includes(url));
-    if (extra.length > 0) voiced = `${voiced}\n\n${extra.join('\n\n')}`;
-  }
+  if (voiced) voiced = withCatalogUrls(voiced, catalogUrls);
   const noteAskOwed = (cardPending: boolean) => {
     const owes =
       spoken.asks ||
@@ -4659,7 +4705,7 @@ async function friendColdTurn(
     threadOnboardingV2Enabled() &&
     (wantedCard === 'google' || !googleAnswered(nextGiven));
   let voicedOut = true;
-  let sentMessageId: string | null = null;
+  let sentMessageId: string | null = listingChannelMessageId;
   const deliverSpoken = async () => {
     const sent = await sendSpokenBubbles(
       database,
@@ -4671,7 +4717,9 @@ async function friendColdTurn(
     );
     sentMessageId = sent.channelMessageId;
   };
-  if (pending === 'google') {
+  if (listingSent) {
+    voicedOut = true;
+  } else if (pending === 'google') {
     // VIL-721. The one card: this reply, then one link for Gmail and the calendar. The
     // ledger's send class is CHECK-constrained (migration 0145), so the ask rides the
     // existing connector class; its own key keeps its declines and repeats apart.

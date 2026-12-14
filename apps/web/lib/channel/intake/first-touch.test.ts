@@ -2126,7 +2126,7 @@ describe('friend voice onboarding', () => {
     expect(said.match(/How old are your kids\?/g) ?? []).toHaveLength(0);
   });
 
-  it('asks which place for a bare shared city and does not search', async () => {
+  it('places a bare London as London, Ontario and searches it once', async () => {
     vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
     const seen: { town?: string }[] = [];
     const { fake, transport, deps } = harness({
@@ -2140,11 +2140,15 @@ describe('friend voice onboarding', () => {
     });
     const done = await handleInboundSms(fake.db, inbound(transport, 'London'), deps);
     expect(done.status).toBe('first_touch');
-    expect(seen).toHaveLength(0);
-    const said = transport.bodies().join('\n');
-    expect(said).toMatch(/Which one\?/);
-    expect(said).not.toMatch(/postal code|Canada|Ontario|Kentucky|United States/i);
-    expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place).toBeNull();
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.town).toBe('London, Canada');
+    expect(transport.bodies()).toEqual(['Nothing posted for this week.', 'How old are your kids?']);
+    expect(transport.bodies().join('\n')).not.toMatch(/Which one\?|postal code/i);
+    expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place).toMatchObject({
+      city: 'London',
+      province: 'Ontario',
+      countryCode: 'CA',
+    });
   });
 
   it('places London once the state is named', async () => {
@@ -2305,7 +2309,11 @@ describe('friend voice onboarding', () => {
       province: 'Ontario',
     });
 
-    const { fake: austinDb, transport: austinTransport, deps: austinDeps } = harness({
+    const {
+      fake: austinDb,
+      transport: austinTransport,
+      deps: austinDeps,
+    } = harness({
       voice: true,
       weekFinder: {
         async find() {
