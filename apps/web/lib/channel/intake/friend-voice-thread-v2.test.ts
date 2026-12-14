@@ -433,6 +433,84 @@ describe('lit: the judge on the one-link ask', () => {
         },
       ),
     ).toEqual({ ok: true });
+    const ack = blank({ step: 'activities', parentWords: 'the Saturday one' });
+    expect(
+      judgeFriendReply('I will stop at payment for you to finish. What should I call you?', ack, {
+        signupAcked: true,
+      }),
+    ).toMatchObject({ ok: false, reason: 'question', detail: 'listing_next' });
+  });
+
+  it('sends a guard-clean reply when the listing rewrite fails', async () => {
+    lit();
+    const line = JSON.stringify({
+      name: 'Young Artist',
+      when: 'Wednesdays',
+      price: null,
+      alternative: 'nearby_age',
+    });
+    const asked = blank({
+      step: 'names',
+      parentWords: 'any soccer for my 3yo',
+      findLines: [line],
+      search: { ran: true, empty: false },
+      findAsked: true,
+    });
+    const clean = 'Young Artist is the nearest, and no price is posted. Want another day?';
+    const refused = 'Young Artist is the nearest. What should I call you?';
+    const composed = (reply: string, extra: Partial<FriendComposed>): FriendComposed => ({
+      reply,
+      capture: {},
+      asks: reply.includes('?'),
+      parentQuestion: false,
+      connectorsOffered: [],
+      joinPointer: null,
+      claimsSaved: false,
+      ...extra,
+    });
+    const seen: { prompt?: string; fast?: boolean; listing?: boolean }[] = [];
+    const composer = {
+      async compose(
+        _input: FriendVoiceInput,
+        options?: { prompt?: string; fast?: boolean; listing?: boolean },
+      ) {
+        seen.push({
+          prompt: options?.prompt,
+          fast: options?.fast,
+          listing: options?.listing,
+        });
+        if (options?.fast) {
+          return composed(clean, { listingNext: true, asksName: false, asksCount: 1 });
+        }
+        return composed(refused, { asksName: true, listingNext: false, asksCount: 1 });
+      },
+    };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const pages: string[] = [];
+    try {
+      const spoken = await speakFriend(composer, asked, {
+        listingSend: true,
+        page: async (text) => {
+          pages.push(text);
+        },
+      });
+      expect(seen.map((call) => call.prompt)).toEqual(['full', 'short', 'short']);
+      expect(seen[0]?.listing).toBe(true);
+      expect(seen[1]?.listing).toBeUndefined();
+      expect(seen[2]?.fast).toBe(true);
+      expect(spoken.source).not.toBe('unsent');
+      expect(spoken.bubbles.filter((bubble) => bubble.trim().length > 0).length).toBeGreaterThan(0);
+      expect(spoken.body).toContain('Want another day?');
+      expect(spoken.body).not.toMatch(/What should I call you/);
+      expect(judgeFriendReply(spoken.body, asked, { listingNext: true, asksName: false })).toEqual({
+        ok: true,
+      });
+      expect(pages).toEqual([]);
+    } finally {
+      warn.mockRestore();
+      error.mockRestore();
+    }
   });
 
   it('asks a next step when the season window is empty and does not stop', () => {

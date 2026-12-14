@@ -4596,15 +4596,29 @@ async function friendColdTurn(
     !settledCapture &&
     !listingSent &&
     spoken.source === 'unsent' &&
-    !friendOutbound(spoken) &&
-    !(keptListing && keptListing.lines.length > 0)
+    !friendOutbound(spoken)
   ) {
+    // A kept listing used to skip this rescue, so a failed rewrite sent nothing.
+    // The lines stay on the retry. A refused draft is not what goes out.
+    const held = keptListing && keptListing.lines.length > 0 ? keptListing : null;
     spoken = await friendSpeak(
       deps,
       { transcript: heardTranscript, door: ctx.pipe },
-      friendFields(step, language, friendAddress(ctx), coldFields),
-      { ...speakOptions, settleCapture: true },
+      friendFields(step, language, friendAddress(ctx), {
+        ...coldFields,
+        ...(held
+          ? {
+              findLines: held.lines,
+              findAsked: true,
+              search: { ran: true, empty: false },
+            }
+          : {}),
+      }),
+      { ...speakOptions, settleCapture: true, ...(held ? { listingSend: true } : {}) },
     );
+    if (held) {
+      catalogUrls = urlsNamedInListing(friendOutbound(spoken) ?? '', held.lines, held.urls);
+    }
   }
   const tookTheLink =
     coparentLink === true &&

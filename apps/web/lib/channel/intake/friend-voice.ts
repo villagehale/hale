@@ -655,7 +655,7 @@ export interface FriendComposed {
    */
   listingNext?: boolean;
   /** The reply is the signup acknowledgement. It does not ask the parent's name. */
-  signupAsk?: boolean;
+  signupAcked?: boolean;
 }
 
 export type OfferedConnector = 'gmail' | 'calendar';
@@ -832,6 +832,8 @@ type JudgeOptions = Omit<SpeakOptions, 'linkFollows'> & {
   saysNothing?: boolean;
   /** The one question after a listing is about that listing. */
   listingNext?: boolean;
+  /** This reply is the signup acknowledgement. A name question on it is refused. */
+  signupAcked?: boolean;
 };
 
 const childSchema = z.object({
@@ -1056,6 +1058,7 @@ const replyFields = z.object({
   asksActivities: z.boolean().optional(),
   wantsLinks: z.boolean().optional(),
   signupAsk: z.boolean().optional(),
+  signupAcked: z.boolean().optional(),
   signupPage: z.string().nullable().optional(),
   deniesCapability: z.boolean().optional(),
   // BCP-47, or null when the model omits it. A sentence is not a tag.
@@ -1530,6 +1533,15 @@ function withLiveTurnSchema<
     if (key in properties) continue;
     properties[key] = spec;
     required.push(key);
+  }
+  // Optional. A missing flag is not an acknowledgement, and a required flag
+  // the model omitted would fail the whole turn.
+  if (!('signupAcked' in properties)) {
+    properties.signupAcked = {
+      type: 'boolean',
+      description:
+        'True only when this reply acknowledges signing a child up and stops at payment for them to finish. That reply does not ask their name. False otherwise.',
+    };
   }
   return { ...schema, properties, required };
 }
@@ -3225,7 +3237,7 @@ export function judgeFriendReply(
     input.findLines.length > 0 &&
     input.findPending !== true;
   if (
-    (listing || options.signupAsk === true) &&
+    (listing || options.signupAcked === true) &&
     (options.asksName === true || NAME_ASK.test(trimmed))
   ) {
     return { ok: false, reason: 'question', detail: 'listing_next' };
@@ -3952,7 +3964,12 @@ export async function speakFriend(
             signal: controller.signal,
             ...(fast ? { fast: true } : {}),
             ...(quick ? { quick: true } : {}),
-            ...(options.listingSend === true ? { listing: true } : {}),
+            // The first listing draft stays on the fast client. A rewrite and a
+            // fast pass use the normal client: an unusable draft still gets that
+            // retry, and the retry is not moved onto the name.
+            ...(options.listingSend === true && prompt === 'full' && !fast
+              ? { listing: true }
+              : {}),
           }),
           timeoutMs,
           () => controller.abort(),
@@ -4380,7 +4397,7 @@ export async function speakFriend(
           : {}),
         ...(composed.saysNothing !== undefined ? { saysNothing: composed.saysNothing } : {}),
         ...(composed.listingNext !== undefined ? { listingNext: composed.listingNext } : {}),
-        ...(composed.signupAsk === true ? { signupAsk: true } : {}),
+        ...(composed.signupAcked === true ? { signupAcked: true } : {}),
       };
       // A card is for one connector. The model lists what the reply offers to connect.
       const linkInPlay = judgeOptions.linkFollows === true || Boolean(judgeOptions.link);
@@ -4783,6 +4800,9 @@ export async function speakFriend(
     intakeKatWalkEnabled() &&
     (first.retry?.problem.includes("Leave the walk's next question out") === true ||
       connectorJustClosed(first.capture));
+  // A listing retry stays on the listing. Moving it to the next walk item
+  // is how the name got asked after a class. The rewrite itself still runs,
+  // on the normal client, below.
   const advanced =
     options.listingSend === true
       ? null
@@ -4831,7 +4851,10 @@ export async function speakFriend(
     );
   }
   if (options.listingSend) {
-    if (second.timedOut && options.attemptTimeoutMs == null) {
+    // A refused draft is never what goes out, and the turn does not end with
+    // no bubbles. The rewrite already failed. One fast pass still has to
+    // clear the guard; if it does, that reply is sent.
+    if (options.attemptTimeoutMs == null) {
       return fastReply(retryInput, mergeCaptures(first.capture, second.capture));
     }
     return failed(second.fail, mergeCaptures(first.capture, second.capture));
@@ -5240,7 +5263,7 @@ export function retryProblem(
         return 'You only cover Toronto right now. Say that, then exactly one question: a heads-up when their city is added, or Toronto programs if they are nearby. Do not ask their name, a postal code, or which city. Set asksCount to 1 and asksName false. Write it again.';
       }
       if (detail === 'listing_next') {
-        return "This reply follows a listing or a signup acknowledgement. The one question is about that listing: offer to sign up, show more times, or check another day. Do not ask their name, a postal code, Google, or any other item of the walk. Set listingNext true and asksName false. When the exact ask has no match, say that in ordinary words in the parent's language, then name the alternative. Do not translate a label. When a line's alternative is nearby_age, do not offer that row. When price is null, say no price is posted. Write it again.";
+        return "This reply follows a listing or a signup acknowledgement. The one question is about that listing: offer to sign up, show more times, or check another day. Do not ask their name, a postal code, Google, or any other item of the walk. Set listingNext true and asksName false. Set signupAcked true when this reply acknowledges the signup. When the exact ask has no match, say that in ordinary words in the parent's language, then name the alternative. Do not translate a label. When a line's alternative is nearby_age, do not offer that row. When price is null, say no price is posted. Write it again.";
       }
       if (detail === 'asks_nothing') {
         if (threadOnboardingV2Enabled() && input?.step === 'google') {
@@ -5905,6 +5928,7 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
     ...(value.asksActivities !== undefined ? { asksActivities: value.asksActivities } : {}),
     ...(value.wantsLinks !== undefined ? { wantsLinks: value.wantsLinks } : {}),
     ...(value.signupAsk !== undefined ? { signupAsk: value.signupAsk } : {}),
+    ...(value.signupAcked === true ? { signupAcked: true } : {}),
     ...(value.signupPage !== undefined ? { signupPage: value.signupPage } : {}),
     ...(value.deniesCapability !== undefined ? { deniesCapability: value.deniesCapability } : {}),
   };
