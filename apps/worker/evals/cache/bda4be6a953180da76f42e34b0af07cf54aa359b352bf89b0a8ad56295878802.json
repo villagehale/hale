@@ -1,0 +1,135 @@
+{
+  "value": {
+    "verdicts": [
+      {
+        "ref": "i0",
+        "reason": "a daily work standup for the parent",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i1",
+        "reason": "a parent-and-tot swim class naming one of the children, Wren",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Wren"
+      },
+      {
+        "ref": "i2",
+        "reason": "a work 1:1 meeting with a person who has a surname and design role, not the 18-month-old child",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i3",
+        "reason": "a dental cleaning that names no one, so it could be for a child or the parent",
+        "verdict": "unsure",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i4",
+        "reason": "a scheduled 18-month medical checkup for Wren",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Wren"
+      },
+      {
+        "ref": "i5",
+        "reason": "a shoulder physio appointment, which is the parent's own health appointment",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i6",
+        "reason": "a library storytime, which is a program for children",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": null
+      },
+      {
+        "ref": "i7",
+        "reason": "a work planning offsite for the parent",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i8",
+        "reason": "a music class naming one of the children, Theo",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Theo"
+      },
+      {
+        "ref": "i9",
+        "reason": "the parent's own date night dinner",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i10",
+        "reason": "a daycare pickup, which is childcare for the children",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": null
+      },
+      {
+        "ref": "i11",
+        "reason": "a 4th birthday party for another child that the household's children would attend",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": null
+      },
+      {
+        "ref": "i12",
+        "reason": "a bare time block with no details, so it could be for a child or the parent",
+        "verdict": "unsure",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i13",
+        "reason": "a single initial with no details, so it could be about a child or the parent",
+        "verdict": "unsure",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i14",
+        "reason": "a spin fitness class, which no 18-month-old or 50-month-old child is old enough for",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i15",
+        "reason": "a personal finance and banking call about a mortgage renewal",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i16",
+        "reason": "a baby shower for Dana, which is a party for someone outside the children",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i17",
+        "reason": "a bare time block with no details, so it could be for a child or the parent",
+        "verdict": "unsure",
+        "proactive": false,
+        "childName": null
+      }
+    ]
+  },
+  "latencyMs": 6827,
+  "inputTokens": 3339,
+  "outputTokens": 709
+}

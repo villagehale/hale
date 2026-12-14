@@ -1,0 +1,177 @@
+{
+  "value": {
+    "verdicts": [
+      {
+        "ref": "i0",
+        "reason": "a job application and interview invite for the parent",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i1",
+        "reason": "a verification code for the parent's job interview account",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i2",
+        "reason": "a job interview note for the parent that mentions Noor's outing only as a scheduling constraint",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i3",
+        "reason": "a recruiter update on the parent's job search",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i4",
+        "reason": "a job listing alert for the parent's job search",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i5",
+        "reason": "a work team offsite for the parent",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i6",
+        "reason": "a booked dental appointment naming Mia, one of the children",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Mia"
+      },
+      {
+        "ref": "i7",
+        "reason": "a work 1:1 meeting with someone who has a surname",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i8",
+        "reason": "a work standup meeting for the parent",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i9",
+        "reason": "a daycare spot opening and fee notice for Léo",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Léo"
+      },
+      {
+        "ref": "i10",
+        "reason": "a family flight delay notice naming Léo and Mia as passengers",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": null
+      },
+      {
+        "ref": "i11",
+        "reason": "a family hotel booking confirmation naming Léo and Mia",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": null
+      },
+      {
+        "ref": "i12",
+        "reason": "an elementary school PD day closure notice",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": null
+      },
+      {
+        "ref": "i13",
+        "reason": "a Grade 1 field trip permission form, matching 6-year-old Noor",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Noor"
+      },
+      {
+        "ref": "i14",
+        "reason": "a vacation rental booking for four guests with no work or solo marks, so a family stay",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": null
+      },
+      {
+        "ref": "i15",
+        "reason": "a hotel booking for one guest at a corporate rate for a work trip",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i16",
+        "reason": "a clinic prompt asking the parent to book Léo's 18-month vaccines and checkup",
+        "verdict": "kid",
+        "proactive": false,
+        "childName": "Léo"
+      },
+      {
+        "ref": "i17",
+        "reason": "a confirmed medical appointment for Léo",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Léo"
+      },
+      {
+        "ref": "i18",
+        "reason": "a safety recall for an infant carrier",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": null
+      },
+      {
+        "ref": "i19",
+        "reason": "a return window reminder for toddler rain boots",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": null
+      },
+      {
+        "ref": "i20",
+        "reason": "a soccer practice naming Noor, one of the children",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Noor"
+      },
+      {
+        "ref": "i21",
+        "reason": "a work client dinner for the parent",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i22",
+        "reason": "a work call for the parent",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i23",
+        "reason": "a personal brokerage account statement for the parent",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      }
+    ]
+  },
+  "latencyMs": 7793,
+  "inputTokens": 3204,
+  "outputTokens": 848
+}

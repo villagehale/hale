@@ -1,0 +1,58 @@
+{
+  "value": {
+    "verdicts": [
+      {
+        "ref": "i0",
+        "reason": "a car service reminder for the parent's vehicle",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i1",
+        "reason": "a playdate invitation naming Wren, one of the children",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Wren"
+      },
+      {
+        "ref": "i2",
+        "reason": "a clinic appointment reminder that names no one, so it could be for one of the children or the parent",
+        "verdict": "unsure",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i3",
+        "reason": "a swim class plan for Wren, one of the children",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Wren"
+      },
+      {
+        "ref": "i4",
+        "reason": "a book club schedule change for the parent, as the children are 18 and 50 months old",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i5",
+        "reason": "a daycare pickup arrangement for Wren, one of the children",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Wren"
+      },
+      {
+        "ref": "i6",
+        "reason": "a bare errands plan that names no one, so it could be for the children or the parent's own errands",
+        "verdict": "unsure",
+        "proactive": false,
+        "childName": null
+      }
+    ]
+  },
+  "latencyMs": 4146,
+  "inputTokens": 3113,
+  "outputTokens": 292
+}
