@@ -388,15 +388,35 @@ function stopReasonFor(finish, hasToolUse, blocked) {
   return 'end_turn';
 }
 
+function usageCount(value) {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
 function usageFrom(meta, searches, fetches) {
-  const cached = meta?.cachedContentTokenCount ?? 0;
-  const prompt = (meta?.promptTokenCount ?? 0) + (meta?.toolUsePromptTokenCount ?? 0);
+  const server = { web_search_requests: searches, web_fetch_requests: fetches };
+  if (!meta || typeof meta !== 'object') {
+    return {
+      input_tokens: null,
+      output_tokens: null,
+      cache_read_input_tokens: null,
+      cache_creation_input_tokens: null,
+      server_tool_use: server,
+    };
+  }
+  const cached = usageCount(meta.cachedContentTokenCount) ?? 0;
+  const prompt = (usageCount(meta.promptTokenCount) ?? 0) + (usageCount(meta.toolUsePromptTokenCount) ?? 0);
+  const candidates = usageCount(meta.candidatesTokenCount) ?? 0;
+  const thoughts = usageCount(meta.thoughtsTokenCount) ?? 0;
+  const promptKnown =
+    usageCount(meta.promptTokenCount) != null || usageCount(meta.toolUsePromptTokenCount) != null;
+  const outputKnown =
+    usageCount(meta.candidatesTokenCount) != null || usageCount(meta.thoughtsTokenCount) != null;
   return {
-    input_tokens: Math.max(0, prompt - cached),
-    output_tokens: (meta?.candidatesTokenCount ?? 0) + (meta?.thoughtsTokenCount ?? 0),
-    cache_read_input_tokens: cached,
+    input_tokens: promptKnown ? Math.max(0, prompt - cached) : null,
+    output_tokens: outputKnown ? candidates + thoughts : null,
+    cache_read_input_tokens: usageCount(meta.cachedContentTokenCount),
     cache_creation_input_tokens: 0,
-    server_tool_use: { web_search_requests: searches, web_fetch_requests: fetches },
+    server_tool_use: server,
   };
 }
 
@@ -862,6 +882,7 @@ export function createGeminiClient(options = {}) {
       },
     },
     'gemini',
+    { lane: taskClass },
   );
 }
 

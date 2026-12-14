@@ -1346,6 +1346,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                       maxTokens: MAX_TOKENS,
                       strictTools: false,
                       lane,
+                      laneTask: 'answer',
                       toolContext: { familyId: turn.familyId, actor: turn.parentUserId },
                       guardDeps,
                       ...(coachBlocks.length > 0 ? { attachments: coachBlocks } : {}),

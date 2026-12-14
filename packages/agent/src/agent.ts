@@ -1,6 +1,7 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import { hasGarbledText } from './garbled-text.js';
+import { withLlmCallContext } from './llm-call-log.mjs';
 import { compileToolSchema } from './json-schema.js';
 import {
   type AgentTask,
@@ -57,6 +58,12 @@ export interface RunAgentArgs {
   client: AgentClient;
   /** Explicit eval/rollout lane. Omitted in normal routing, which uses the skill task. */
   lane?: LaneConfig;
+  /**
+   * Skill task written on the llm_call line. Omitted, the skill's own task is
+   * used. A caller that overrides `lane` (the cheap answer retry) names the
+   * task it actually ran.
+   */
+  laneTask?: AgentTask;
   /** Hard cap on Anthropic round-trips. The loop returns hitMaxSteps:true if reached. */
   maxSteps: number;
   /** Family scope + acting actor, threaded into every guarded tool invocation. */
@@ -713,9 +720,11 @@ export async function runAgent(args: RunAgentArgs): Promise<RunAgentResult> {
     }
     // The non-streaming overload. The argument type is what selects it; the
     // signal rides as a request option and is not part of the recorded body.
-    const sent = args.signal
-      ? args.client.messages.create(body, { signal: args.signal })
-      : args.client.messages.create(body);
+    const sent = withLlmCallContext({ lane: args.laneTask ?? args.skill.meta.task }, () =>
+      args.signal
+        ? args.client.messages.create(body, { signal: args.signal })
+        : args.client.messages.create(body),
+    );
     return sent as Promise<Anthropic.Message>;
   };
   const meter = (usage: Anthropic.Usage) => {
@@ -940,13 +949,15 @@ export async function runAgentStreaming(args: RunAgentStreamingArgs): Promise<Ru
     args.onStep?.(steps);
     let streamed = false;
     const send = async () => {
-      const stream = args.client.messages.stream({
-        ...lane,
-        max_tokens: args.maxTokens ?? DEFAULT_MAX_TOKENS,
-        system,
-        ...(tools.wire().length > 0 && { tools: tools.wire() }),
-        messages: withHistoryBreakpoint(messages),
-      });
+      const stream = withLlmCallContext({ lane: args.laneTask ?? args.skill.meta.task }, () =>
+        args.client.messages.stream({
+          ...lane,
+          max_tokens: args.maxTokens ?? DEFAULT_MAX_TOKENS,
+          system,
+          ...(tools.wire().length > 0 && { tools: tools.wire() }),
+          messages: withHistoryBreakpoint(messages),
+        }),
+      );
       for await (const event of stream) {
         if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
           streamed = true;

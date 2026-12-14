@@ -585,14 +585,16 @@ function bedrockClient(options, env) {
  */
 export function createClaudeClient(options = {}) {
   const env = options.env ?? process.env;
+  const lane = options.taskClass;
   if (options.baseURL) {
     return observeLlmClient(
       guardGatewayClaude(withCountTokensFallback(new Anthropic(anthropicOptions(options)))),
       'gateway',
+      { lane },
     );
   }
   if (resolveLlmProvider(env, options.scope ?? 'runtime') === 'bedrock') {
-    return observeLlmClient(bedrockClient(options, env), 'bedrock');
+    return observeLlmClient(bedrockClient(options, env), 'bedrock', { lane });
   }
   throw new LlmProviderError('direct Anthropic is not a Hale provider', 'anthropic_retired');
 }

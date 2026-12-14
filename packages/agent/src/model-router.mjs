@@ -1743,6 +1743,7 @@ function buildProvider(route, options, env, taskClass) {
       fetch: options.fetch,
       scope: options.scope,
       env,
+      taskClass,
     });
   }
   if (route.provider === 'bedrock') {
@@ -1753,6 +1754,7 @@ function buildProvider(route, options, env, taskClass) {
       fetch: options.fetch,
       scope: options.scope,
       env: { ...env, LLM_PROVIDER: 'bedrock' },
+      taskClass,
     });
   }
   throw new LlmProviderError(

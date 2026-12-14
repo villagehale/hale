@@ -49,33 +49,82 @@ describe('llm_call', () => {
           JSON.stringify({
             modelVersion: 'gemini-4-hydrogen',
             candidates: [{ content: { parts: [{ text: 'ok' }] }, finishReason: 'STOP' }],
-            usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1 },
+            usageMetadata: {
+              promptTokenCount: 1200,
+              cachedContentTokenCount: 800,
+              candidatesTokenCount: 30,
+              thoughtsTokenCount: 5,
+            },
           }),
           { status: 200, headers: { 'content-type': 'application/json' } },
         ),
     });
-    await withLlmCallContext({ stage: 'coach' }, () => client.messages.create(PRIVATE));
+    await withLlmCallContext({ stage: 'coach', lane: 'converse' }, () =>
+      client.messages.create(PRIVATE),
+    );
     const lines = llmLines(info);
     expect(lines).toEqual([
       expect.objectContaining({
         event: 'llm_call',
         stage: 'coach',
+        lane: 'converse',
         provider: 'gemini',
         requested_model: 'gemini-4-neon',
         served_model: 'gemini-4-hydrogen',
+        input_tokens: 400,
+        cached_input_tokens: 800,
+        output_tokens: 35,
         outcome: 'success',
       }),
     ]);
     expect(lines[0]?.latency_ms).toEqual(expect.any(Number));
     expect(Object.keys(lines[0] ?? {}).sort()).toEqual([
+      'cached_input_tokens',
       'event',
+      'input_tokens',
+      'lane',
       'latency_ms',
       'outcome',
+      'output_tokens',
       'provider',
       'requested_model',
       'served_model',
       'stage',
     ]);
+    assertPrivate(info);
+  });
+
+  it('logs null token counts when the provider omits usage, not a length estimate', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const client = createGeminiClient({
+      apiKey: GEMINI_KEY,
+      model: 'gemini-4-hydrogen',
+      taskClass: 'parent_reply',
+      maxRetries: 0,
+      fetch: async () =>
+        new Response(
+          JSON.stringify({
+            modelVersion: 'gemini-4-hydrogen',
+            candidates: [{ content: { parts: [{ text: 'ok' }] }, finishReason: 'STOP' }],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+    });
+    await withLlmCallContext({ stage: 'coach' }, () =>
+      client.messages.create({
+        model: 'gemini-4-hydrogen',
+        max_tokens: 8,
+        messages: [{ role: 'user', content: PHRASE.repeat(200) }],
+      }),
+    );
+    const lines = llmLines(info);
+    expect(lines[0]).toMatchObject({
+      lane: 'parent_reply',
+      input_tokens: null,
+      cached_input_tokens: null,
+      output_tokens: null,
+      outcome: 'success',
+    });
     assertPrivate(info);
   });
 
@@ -100,12 +149,12 @@ describe('llm_call', () => {
             content: [{ type: 'text', text: 'ok' }],
             stop_reason: 'end_turn',
             stop_sequence: null,
-            usage: { input_tokens: 1, output_tokens: 1 },
+            usage: { input_tokens: 90, cache_read_input_tokens: 40, output_tokens: 12 },
           }),
           { status: 200, headers: { 'content-type': 'application/json' } },
         ),
     });
-    await withLlmCallContext({ stage: 'spoken_line' }, () =>
+    await withLlmCallContext({ stage: 'spoken_line', lane: 'speak' }, () =>
       client.messages.create({
         model: 'claude-sonnet-4-6',
         max_tokens: 8,
@@ -117,9 +166,13 @@ describe('llm_call', () => {
       expect.objectContaining({
         event: 'llm_call',
         stage: 'spoken_line',
+        lane: 'speak',
         provider: 'bedrock',
         requested_model: 'claude-sonnet-4-6',
         served_model: 'us.anthropic.claude-sonnet-4-6',
+        input_tokens: 90,
+        cached_input_tokens: 40,
+        output_tokens: 12,
         outcome: 'success',
       }),
     ]);
@@ -157,7 +210,7 @@ describe('llm_call', () => {
             content: [{ type: 'text', text: 'ok' }],
             stop_reason: 'end_turn',
             stop_sequence: null,
-            usage: { input_tokens: 1, output_tokens: 1 },
+            usage: { input_tokens: 700, cache_read_input_tokens: 200, output_tokens: 18 },
           }),
           { status: 200, headers: { 'content-type': 'application/json' } },
         );
@@ -177,11 +230,19 @@ describe('llm_call', () => {
     ]);
     expect(lines[0]).toMatchObject({
       stage: 'coach',
+      lane: 'parent_reply',
       requested_model: 'gemini-4-hydrogen',
+      input_tokens: null,
+      cached_input_tokens: null,
+      output_tokens: null,
     });
     expect(lines[1]).toMatchObject({
       stage: 'coach',
+      lane: 'parent_reply',
       requested_model: BEDROCK_FAILOVER_MODEL,
+      input_tokens: 700,
+      cached_input_tokens: 200,
+      output_tokens: 18,
     });
     assertPrivate(info);
   });

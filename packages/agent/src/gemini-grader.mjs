@@ -205,5 +205,6 @@ export function createGeminiGraderClient(options = {}) {
       },
     },
     'gemini',
+    { lane: 'eval_grader' },
   );
 }
