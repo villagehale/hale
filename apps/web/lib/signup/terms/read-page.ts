@@ -8,9 +8,21 @@ import { MAX_PAGE_TEXT_CHARS, stripHtml } from '~/lib/registration/fetch';
 import {
   type RegistrationPageFetch,
   createRegistrationPageBytesFetch,
+  followRegistrationPageRedirects,
   registrationPageUrl,
 } from '~/lib/registration/page';
-import { BIND_FETCH_TIMEOUT_MS, type PrepChild } from '~/lib/registration/sequence/prepare';
+import {
+  BIND_FETCH_TIMEOUT_MS,
+  type PrepChild,
+  ageEligibility,
+  courseFactsSchema,
+} from '~/lib/registration/sequence/prepare';
+import {
+  type ActiveNetFetch,
+  type ActiveNetTermFacts,
+  activeNetDetailRef,
+  readActiveNetTermFacts,
+} from '../activenet-detail';
 import {
   type ProgramTerms,
   type TermsRates,
@@ -235,10 +247,43 @@ const UNREAD: ProgramTerms = {
 };
 
 export interface ProgramTermsDeps {
-  /** Undefined uses the DNS-pinned fetcher that never follows a redirect. */
+  /**
+   * Undefined uses the DNS-pinned fetcher. It follows a few redirects when the target is
+   * the same host or another `*.activecommunities.com` host.
+   */
   fetchBody?: (url: string) => Promise<RegistrationPageFetch>;
   /** Undefined uses the reply model. */
   preflightReader?: PreflightReader;
+  /** Undefined uses the public ActiveNet fetch. A non-ActiveNet page never calls it. */
+  activeNetFetch?: ActiveNetFetch;
+}
+
+/** A shell's visible text has no fee. The matrix pages print one, and stay on the page read. */
+function activeNetPageStatesFee(html: string): boolean {
+  return /(?:\$\s*\d|\b(?:cad|usd)\s*\d|\b\d+\.\d{2}\b)/i.test(stripHtml(html));
+}
+
+function programTermsFromActiveNet(
+  facts: ActiveNetTermFacts,
+  input: { child: PrepChild; now: Date; timeZone: string },
+): ProgramTerms {
+  const parsed = facts.ageRule ? courseFactsSchema.safeParse(facts.ageRule) : null;
+  const course = parsed?.success ? parsed.data : null;
+  const fit =
+    course && (course.MinAge != null || course.MaxAge != null)
+      ? ageEligibility(course, input.child, { now: input.now, timeZone: input.timeZone })
+      : 'unknown';
+  return {
+    read: 'page_text',
+    program: { courseIds: facts.activityId ? [facts.activityId] : [], name: facts.name },
+    age: { fit, band: facts.ageBand, rule: facts.ageRule },
+    prerequisite: facts.prerequisite,
+    refund: facts.refundQuote === null ? null : { quote: facts.refundQuote },
+    currency: facts.currency,
+    rates: facts.priceCents === null ? [] : [{ rate: 'flat', cents: facts.priceCents }],
+    tax: facts.tax,
+    pageOpensAt: null,
+  };
 }
 
 function courseIdOf(url: string): string | null {
@@ -255,11 +300,27 @@ export async function readProgramTerms(
     timeZone: string;
     residency: SignupTermsShown['residency'];
   },
-  deps: { fetchBody: (url: string) => Promise<RegistrationPageFetch>; reader: PreflightReader },
+  deps: {
+    fetchBody: (url: string) => Promise<RegistrationPageFetch>;
+    reader: PreflightReader;
+    activeNetFetch?: ActiveNetFetch;
+  },
 ): Promise<ProgramTerms> {
   const check = registrationPageUrl(input.registrationUrl);
   if (check.outcome === 'refused') return UNREAD;
-  const fetched = await deps.fetchBody(check.url);
+  const fetched = await followRegistrationPageRedirects(check.url, deps.fetchBody);
+  const html = fetched.outcome === 'fetched' ? fetched.body.toString('utf8') : '';
+  const activeNetShell =
+    activeNetDetailRef(check.url) !== null &&
+    (fetched.outcome !== 'fetched' || !activeNetPageStatesFee(html));
+  if (activeNetShell) {
+    if (fetched.outcome !== 'fetched') {
+      console.info({ outcome: fetched.outcome }, 'signup preflight: page not fetched');
+    }
+    const facts = await readActiveNetTermFacts(check.url, deps.activeNetFetch, html);
+    if (facts) return programTermsFromActiveNet(facts, input);
+    return UNREAD;
+  }
   if (fetched.outcome !== 'fetched') {
     console.info({ outcome: fetched.outcome }, 'signup preflight: page not fetched');
     return UNREAD;
@@ -319,7 +380,7 @@ export function liveProgramTermsDeps(
   client: () => AgentClient | null | Promise<AgentClient | null>,
 ): { fetchBody: (url: string) => Promise<RegistrationPageFetch>; reader: PreflightReader } {
   return {
-    fetchBody: createRegistrationPageBytesFetch(BIND_FETCH_TIMEOUT_MS),
+    fetchBody: createRegistrationPageBytesFetch(BIND_FETCH_TIMEOUT_MS, { followRedirects: true }),
     reader: createPreflightReader(client),
   };
 }

@@ -29,6 +29,16 @@ const DETAIL = {
       first_date: '2027-03-17',
       last_date: '2027-03-31',
       space_status: '7 openings remaining',
+      age_min_year: 6,
+      age_min_month: 0,
+      age_min_week: 0,
+      age_max_year: 9,
+      age_max_month: 0,
+      age_max_week: 0,
+      age_description: 'Age at least 6 yrs but less than 9 yrs',
+      withdrawal_policy:
+        'All withdrawals will have a $14.13 administration fee and will be prorated from the date of the request per person, per activity.',
+      prerequisite: 'not required',
     },
   },
 };
@@ -80,10 +90,13 @@ describe('a pasted ActiveNet link through the coach', () => {
     vi.unstubAllEnvs();
   });
 
-  it('reads the activity and records the offer from the page, not from invented sessions', async () => {
+  it('reads the activity and the offer states the price from the documents', async () => {
+    vi.stubEnv('REGISTRATION_PREFLIGHT_ENABLED', 'true');
+    vi.stubEnv('REGISTRATION_PLAN_RUN_ENABLED', 'true');
     const seeded = await seedFamily(db.database, 'ActiveNet Coach');
-    await seedChild(db.database, seeded.familyId, 'Leo', 96, undefined, NOW);
+    await seedChild(db.database, seeded.familyId, 'Leo', 84, undefined, NOW);
     const { fetchPage, urls } = soccerFetch();
+    const pageUrls: string[] = [];
     const addendum = await loadCronSkill('coach-signup-offer');
     const seen: RunAgentArgs[] = [];
     const ports: ChannelCoachPorts = {
@@ -125,6 +138,52 @@ describe('a pasted ActiveNet link through the coach', () => {
           audience: 'direct',
           linksThisTurn: () => [],
           writer: echoOfferWriter(),
+          planWriter: {
+            write: async (facts) => {
+              const unread = facts.terms?.unread ?? [];
+              if (unread.includes('page')) {
+                return "I couldn't read the page details, including the price, refund policy, age fit, or whether a prerequisite is needed, so I'll stop at checkout for you to finish (and you'd say yes knowing no refund policy was found).";
+              }
+              const cents = facts.terms?.rates?.[0]?.cents;
+              const price = cents === undefined ? '' : `$${(cents / 100).toFixed(2)}`;
+              const session = facts.sessions[0]?.label ?? '';
+              const refund = facts.terms?.refund;
+              const gaps = unread.map((item) => {
+                if (item === 'refund') return 'no refund policy was found';
+                if (item === 'price') return 'the page did not state a price';
+                if (item === 'age') return 'I could not confirm the age fit';
+                if (item === 'prerequisite')
+                  return 'I could not tell whether a prerequisite is needed';
+                return item;
+              });
+              const lines = [
+                `Clinic: Soccer for ${facts.childFirstName ?? 'Leo'} is open now: ${session}. ${price}.`,
+                refund ?? '',
+                ...gaps,
+              ];
+              return lines.filter((line) => line.trim()).join(' ');
+            },
+          },
+          termsDeps: {
+            fetchBody: async (url) => {
+              pageUrls.push(url);
+              if (!url.includes('locale=')) {
+                return { outcome: 'redirected', location: `${PAGE}?locale=en-US` };
+              }
+              return {
+                outcome: 'fetched',
+                body: Buffer.from(
+                  '<html><head><title>Toronto Registration and Booking</title></head></html>',
+                ),
+              };
+            },
+            activeNetFetch: fetchPage,
+            preflightReader: {
+              read: async () => {
+                throw new Error('the shell is not a page read');
+              },
+            },
+          },
           onRecorded: onSignupOffer,
           readActiveNetDetail: (pageUrl) => readActiveNetActivity(pageUrl, fetchPage),
         }),
@@ -186,8 +245,15 @@ describe('a pasted ActiveNet link through the coach', () => {
       true,
     );
     expect(result.signupOffers).toHaveLength(1);
+    const offer = result.signupOffers?.[0];
+    expect(offer?.text).toContain('$22.08');
+    expect(offer?.text).toContain('Wed 4:30-5:30pm, Mar 17-31');
+    expect(offer?.text).toContain('prorated');
+    expect(offer?.text).not.toMatch(/couldn't read the page details/i);
+    expect(pageUrls).toEqual([PAGE, `${PAGE}?locale=en-US`]);
     const rows = await db.database
       .select({
+        id: schema.authorizedSignupOffers.id,
         activityLabel: schema.authorizedSignupOffers.activityLabel,
         sessions: schema.authorizedSignupOffers.sessions,
         approvedPriceCents: schema.authorizedSignupOffers.approvedPriceCents,
@@ -197,13 +263,22 @@ describe('a pasted ActiveNet link through the coach', () => {
       .where(eq(schema.authorizedSignupOffers.familyId, seeded.familyId));
     expect(rows).toHaveLength(1);
     expect(rows[0]?.activityLabel).toBe('Clinic: Soccer');
-    expect(rows[0]?.approvedPriceCents).toBe(2208);
+    expect(rows[0]?.approvedPriceCents).toBeNull();
     expect(rows[0]?.registrationUrl).toBe(PAGE);
     expect(rows[0]?.sessions[0]).toMatchObject({
       label: 'Wed 4:30-5:30pm, Mar 17-31',
       full: false,
-      priceCents: 2208,
+      priceCents: null,
     });
+    const offerId = rows[0]?.id;
+    if (!offerId) throw new Error('offer row missing');
+    const [terms] = await db.database
+      .select({ shown: schema.authorizedSignupTerms.shown })
+      .from(schema.authorizedSignupTerms)
+      .where(eq(schema.authorizedSignupTerms.offerId, offerId));
+    expect(terms?.shown.read).toBe('page_text');
+    expect(terms?.shown.sessions[0]?.rates).toEqual([{ rate: 'flat', cents: 2208 }]);
+    expect(terms?.shown.refund?.quote).toContain('prorated');
   });
 
   it('records nothing when the activity page does not load, even if the model invented sessions', async () => {
