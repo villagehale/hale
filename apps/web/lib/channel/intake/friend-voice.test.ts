@@ -3634,6 +3634,18 @@ describe('first text friend read (VIL-948)', () => {
     ).toBe('expecting_continue');
     expect(
       friendReadProblem(withChild, {
+        ...draft('Congratulations on the baby due in March!'),
+        expecting: true,
+      }),
+    ).toBe('expecting_continue');
+    expect(
+      friendReadProblem(withChild, {
+        ...draft('Congratulations on March. Want me to look at a class for A?'),
+        expecting: true,
+      }),
+    ).toBeNull();
+    expect(
+      friendReadProblem(withChild, {
         ...draft('Do you have a name picked out for the baby?'),
         expecting: true,
         asksUnborn: true,

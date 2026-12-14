@@ -4528,13 +4528,20 @@ export async function speakFriend(
           judgeOptions.parentAsked === true &&
           (judged.reason === 'question' || judged.reason === 'topic') &&
           (judged.detail == null || judged.detail === 'asks_nothing');
+        const bornHere = [...(input.children ?? []), ...capture.children].some(
+          (child) => child.name != null && child.name.trim().length > 0,
+        );
+        const keepGoing =
+          judged.reason === 'question' &&
+          bornHere &&
+          (capture.expecting === true || composed.expecting === true);
         return {
           fail: 'unusable' as const,
           capture,
           retry: {
             draft,
             problem: retryProblem(
-              judged.reason,
+              keepGoing ? 'expecting_continue' : judged.reason,
               nameDecline ? 'name_declined' : parentAsked ? 'parent_asked' : judged.detail,
               judgeInput,
             ),
@@ -4891,6 +4898,14 @@ export function friendReadProblem(
     return born ? 'expecting_continue' : 'expecting_age';
   }
   if (composed.onlyCongrats === true && born) return 'expecting_continue';
+  if (composed.expecting === true && born) {
+    const asked = friendVoiceModelFieldsEnabled()
+      ? composed.asksCount
+      : /[?\uFF1F\u061F]/u.test(composed.reply)
+        ? 1
+        : 0;
+    if ((asked ?? 0) < 1) return 'expecting_continue';
+  }
   const prior = [...input.recentTurns].reverse().find((turn) => turn.role === 'hale');
   if (
     composed.reasked === true ||
