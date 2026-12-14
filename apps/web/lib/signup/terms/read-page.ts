@@ -288,7 +288,11 @@ function programTermsFromActiveNet(
   return {
     read: 'page_text',
     program: { courseIds: facts.activityId ? [facts.activityId] : [], name: facts.name },
-    age: { fit, band: facts.ageBand, rule: facts.ageRule },
+    age: {
+      fit,
+      band: facts.ageBand,
+      rule: facts.ageRule ? { ...facts.ageRule, asOf: facts.ageAsOf } : null,
+    },
     prerequisite: facts.prerequisite,
     refund: facts.refundQuote === null ? null : { quote: facts.refundQuote },
     currency: facts.currency,

@@ -669,7 +669,7 @@
   },
   "offer-receipt.md": {
     "file": "offer-receipt.md",
-    "sha256": "d37d130c73cfce347b741fa8b924471f2c159c37db3e2e7ccc0fc26cda597328"
+    "sha256": "fb0786af3c7916d9c28be903988bb99656ee9fff7b22e9adf9f15dc8de8a5dab"
   },
   "onboarding-friend-model-fields.md": {
     "file": "onboarding-friend-model-fields.md",
@@ -955,13 +955,17 @@
     "file": "signup-plan-terms.md",
     "sha256": "8276d9dcfbb44c7918d2bb2d8874b821632d1a3651d811ce67000cb80d01456e"
   },
+  "signup-plan-this-turn.md": {
+    "file": "signup-plan-this-turn.md",
+    "sha256": "2786aacfc7521d8f91cf236d33a510ece52bc49712e068de1439872295e51459"
+  },
   "signup-preflight-read.md": {
     "file": "signup-preflight-read.md",
     "sha256": "b8d34caece5c02eda0cd42c306179a9fca0f31030863ee9358c4d5d788c96449"
   },
   "signup-provider-email.md": {
     "file": "signup-provider-email.md",
-    "sha256": "a8d6a02ce1c7f9fc619ae9de7e06c1a1f4c729165afcfac6135093d35a890f00"
+    "sha256": "bc77d9fdde4a64720c49ffbddd547ff8c8adb14e611ffa6d0d3261f941f6d5e2"
   },
   "signup-provider-notice.md": {
     "file": "signup-provider-notice.md",

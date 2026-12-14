@@ -2,6 +2,7 @@ import type { SignupTermsAgeRule } from '@hale/db';
 import { z } from 'zod';
 import { readCourseModel } from '~/lib/channel/spots/availability';
 import { SPOT_PORTAL_HOSTS } from '~/lib/channel/spots/url';
+import { dayKeyIn } from '~/lib/plan/spine';
 import { resolveMunicipalities } from '~/lib/registration/match-registration-windows';
 import {
   type AgeEligibility,
@@ -9,10 +10,12 @@ import {
   NON_RESIDENT,
   type PrepChild,
   ageEligibility,
+  ageEligibilityOnDay,
   applicableClock,
   courseClocks,
   courseFactsSchema,
   readCourseFacts,
+  zonedNaiveInstant,
 } from '~/lib/registration/sequence/prepare';
 import { normalizeQuote } from '~/lib/registration/verify-window';
 import { moneyCentsWritten } from './money';
@@ -127,13 +130,28 @@ function ageRule(facts: CourseFacts): SignupTermsAgeRule {
   };
 }
 
-/** The age check at the yes, from the band stored with the ask. */
+/**
+ * The age check at the yes, from the band stored with the ask.
+ *
+ * ActiveNet stores the day it used (`asOf`). The yes uses that same day. A course-model
+ * rule has no `asOf`, and stays on the three-date check the offer used.
+ */
 export function ageFitFromRule(
   rule: SignupTermsAgeRule,
   child: PrepChild,
   ctx: { now: Date; timeZone: string },
 ): AgeEligibility {
-  return ageEligibility(courseFactsSchema.parse(rule), child, ctx);
+  const facts = courseFactsSchema.parse(rule);
+  if (rule.asOf !== 'today' && rule.asOf !== 'start') return ageEligibility(facts, child, ctx);
+  const day =
+    rule.asOf === 'start'
+      ? (() => {
+          const start = zonedNaiveInstant(facts.StartDateValue, ctx.timeZone);
+          return start ? dayKeyIn(start, ctx.timeZone) : null;
+        })()
+      : dayKeyIn(ctx.now, ctx.timeZone);
+  if (!day) return 'unknown';
+  return ageEligibilityOnDay(facts, child, day);
 }
 
 export type CourseTermsRead =

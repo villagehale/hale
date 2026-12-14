@@ -19,6 +19,7 @@ import {
   type PlanReplyTerms,
   type PlanReplyWriter,
   createPlanReplyWriter,
+  latestParentWords,
   planReplyBody,
   withActivityLabel,
 } from './plan/writer';
@@ -26,6 +27,7 @@ import { type ReplacedSignupOffer, loadBusy, recordSignupOffer } from './store';
 import { childFor, prepareTermsAsk } from './terms/ask';
 import { registrationPreflightEnabled } from './terms/flag';
 import type { ProgramTermsDeps } from './terms/read-page';
+import { recentInboundBodies, rememberExactDobForChild } from './terms/remember-exact-dob';
 import type { SignupSession } from './types';
 import { registrationUrlAllowed } from './url';
 
@@ -65,6 +67,8 @@ export interface OfferSignupInput {
   activityLabel?: string | null;
   /** This parent's pending asks their own words this turn replaced (see recordSignupOffer). */
   supersede?: readonly string[];
+  /** This turn's words, when the offer is a reply. The latest words choose the language. */
+  parentWords?: string | null;
 }
 
 export interface OfferSignupDeps {
@@ -120,14 +124,34 @@ export async function offerSignupFromFacts(
     return { ok: false, reason: 'child_missing' };
   }
 
+  let aged = child;
+  let parentWords = latestParentWords([input.parentWords]);
+  try {
+    const history = await recentInboundBodies(database, input.familyId, input.parentUserId);
+    parentWords = latestParentWords([input.parentWords, ...history]);
+    aged = await rememberExactDobForChild(database, {
+      familyId: input.familyId,
+      actorUserId: input.parentUserId,
+      child,
+      texts: [input.parentWords ?? '', ...history],
+      now: input.now,
+    });
+  } catch (err) {
+    console.warn(
+      { reason: err instanceof Error ? err.name : 'unknown' },
+      'signup offer: birth date not stored',
+    );
+  }
+  const request: OfferSignupInput = { ...input, parentWords: parentWords || null };
+
   const host = new URL(allowed.href).hostname;
   const mode = planModeFor(host, deps.autoHosts);
   if (mode !== 'parent' && registrationPreflightEnabled(input.familyId)) {
-    return offerWithTerms(database, input, deps, {
+    return offerWithTerms(database, request, deps, {
       mode,
       host,
       href: allowed.href,
-      child,
+      child: aged,
     });
   }
   const alreadyOpen =
@@ -145,16 +169,16 @@ export async function offerSignupFromFacts(
       : null;
   const text =
     planOpensAt && mode !== 'parent'
-      ? await writePlanOffer(database, input, deps, {
+      ? await writePlanOffer(database, request, deps, {
           mode,
           opensAt: planOpensAt,
-          childName: input.facts.childFirstName ?? child.name,
+          childName: input.facts.childFirstName ?? aged.name,
           registrationUrl: allowed.href,
         })
-      : await writeOffer(input, deps, {
-          childName: child.name,
+      : await writeOffer(request, deps, {
+          childName: aged.name,
           registrationUrl: allowed.href,
-          chosenSessionLabel: await chosenSessionLabel(database, input, child),
+          chosenSessionLabel: await chosenSessionLabel(database, request, aged),
         });
   if (!text) {
     await writeAudit(database, input, null, { step: 'offer', reason: 'unwritten' });
@@ -337,6 +361,7 @@ async function writePlanOffer(
   },
 ): Promise<string | null> {
   const writer = deps.planWriter ?? createPlanReplyWriter(() => resolveReplyClient(undefined));
+  const words = latestParentWords([input.parentWords]);
   const text = await writer.write(
     withActivityLabel(
       {
@@ -355,12 +380,14 @@ async function writePlanOffer(
         question: null,
         refusal: null,
         run: null,
-        language:
-          input.facts.language ??
-          (await readParentLanguage(database, {
-            familyId: input.familyId,
-            parentUserId: input.parentUserId,
-          })),
+        language: words
+          ? null
+          : (input.facts.language ??
+            (await readParentLanguage(database, {
+              familyId: input.familyId,
+              parentUserId: input.parentUserId,
+            }))),
+        parentWords: words || null,
         ...(known.terms ? { terms: known.terms } : {}),
       },
       input.activityLabel,

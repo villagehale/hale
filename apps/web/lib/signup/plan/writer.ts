@@ -97,6 +97,11 @@ export interface PlanReplyFacts {
   refusal: string | null;
   run: PlanRunFacts | null;
   language: string | null;
+  /**
+   * The parent's latest words. When set, the text is written in their language and
+   * `language` is not a stored tag that can override them.
+   */
+  parentWords?: string | null;
   terms?: PlanReplyTerms;
   /** VIL-715 · the labels of the site's options, for a question about them. A page wrote them. */
   siteOptions?: readonly string[];
@@ -129,6 +134,13 @@ export const SIGNUP_PLAN_TERMS_SKILL = 'signup-plan-terms';
 export const SIGNUP_PLAN_HARDENING_SKILL = 'signup-plan-hardening';
 /** Staff-approval wait and its follow-up. Loaded only for those two moments. */
 export const SIGNUP_PENDING_APPROVAL_REPLY_SKILL = 'signup-pending-approval-reply';
+/**
+ * Loaded last, and only for a turn the cached plan-reply and terms recordings do not
+ * send. Those evals build their system from the base skills, so a fixture's request
+ * stays byte-identical. This file is where this turn's language, the yes-or-no offer,
+ * and the first-person stops live.
+ */
+export const SIGNUP_PLAN_THIS_TURN_SKILL = 'signup-plan-this-turn';
 export const SIGNUP_PLAN_REPLY_TOOL = 'signup_plan_reply';
 export const SIGNUP_PLAN_REPLY_TOOL_DESCRIPTION =
   'Write the one text the parent sees about this registration plan.';
@@ -143,6 +155,25 @@ export const SIGNUP_PLAN_REPLY_TOOL_SCHEMA = {
 
 /** Moments where the parent is told about queueing on their own phone as well. */
 const QUEUE_MOMENTS: ReadonlySet<PlanReplyMoment> = new Set(['offer', 'approved']);
+
+/**
+ * The facts flag for an offer that is already open. A single later session is a yes or
+ * no too, but that stays in the skill: putting it on the facts would change the request
+ * the cached terms recordings send.
+ */
+function openNowOffer(facts: PlanReplyFacts): boolean {
+  return facts.moment === 'offer' && facts.terms?.runsNow === true;
+}
+
+/** The latest words that still say something. A link-only text does not choose a language. */
+export function latestParentWords(candidates: readonly (string | null | undefined)[]): string {
+  for (const raw of candidates) {
+    if (!raw) continue;
+    const words = withoutLinks(raw).replace(/\s+/g, ' ').trim();
+    if (words.length > 0) return words.slice(0, 1600);
+  }
+  return '';
+}
 
 const MONEY =
   /(?:\$\s*(\d+)(?:\.(\d{2}))?|(\d+)(?:\.(\d{2}))?\s*\$|(\d+)\s*(?:dollars|cad|usd|加元))/gi;
@@ -373,16 +404,31 @@ function markedSiteOptions(labels: readonly string[]): string[] {
   return labels.flatMap((label) => untrustedPageWords(label, SITE_CHOICE_LABEL_MAX_CHARS) ?? []);
 }
 
+/** An offer that is already open says nothing about a second queue. Every other queue moment still does. */
+function planReplyQueues(facts: PlanReplyFacts): boolean {
+  if (!QUEUE_MOMENTS.has(facts.moment)) return false;
+  return !openNowOffer(facts);
+}
+
 /** The user turn: the facts, and why the last draft could not leave. */
 export function planReplyUserMessage(facts: PlanReplyFacts, violation: string | null): string {
-  const { terms, siteOptions, labelsFromPage: _labelsFromPage, ...rest } = linkFree(facts);
+  const {
+    terms,
+    siteOptions,
+    labelsFromPage: _labelsFromPage,
+    parentWords: rawWords,
+    ...rest
+  } = linkFree(facts);
+  const words = latestParentWords([rawWords]);
   const clean = {
     ...(planReplyUsesTermsSkill(facts) ? markedLabels(rest) : rest),
+    ...(words ? { parentWords: words, language: null } : {}),
     ...(terms ? { terms: markedTerms(terms) } : {}),
     ...(siteOptions ? { untrusted_site_options: markedSiteOptions(siteOptions) } : {}),
   };
+  const asked = openNowOffer(facts) ? { ...clean, signupAsk: 'yes_no' as const } : clean;
   return JSON.stringify({
-    facts: QUEUE_MOMENTS.has(clean.moment) ? { ...clean, alsoQueueing: true } : clean,
+    facts: planReplyQueues(facts) ? { ...asked, alsoQueueing: true } : asked,
     violation,
   });
 }
@@ -404,6 +450,30 @@ export function planReplyUsesPendingSkill(facts: PlanReplyFacts): boolean {
   return facts.moment === 'pending_approval' || facts.moment === 'pending_approval_closed';
 }
 
+const FIRST_PERSON_STOPS: ReadonlySet<string> = new Set([
+  'cart_mismatch',
+  'age_unconfirmed',
+  'site_option',
+  'prior_charge_unknown',
+  'price_unstated',
+  'prerequisite_unconfirmed',
+  'terms_unreadable',
+]);
+
+/**
+ * This turn's words, a yes-or-no offer, an already-open approval, or a first-person stop.
+ * A later multi-session offer, and a staff-approval text, do not: their cached requests
+ * stay the base skills alone.
+ */
+export function planReplyUsesThisTurnSkill(facts: PlanReplyFacts): boolean {
+  if (latestParentWords([facts.parentWords])) return true;
+  if (openNowOffer(facts)) return true;
+  if (facts.moment === 'offer' && facts.sessions.length <= 1) return true;
+  if (facts.moment === 'approved' && facts.terms?.runsNow === true) return true;
+  if (facts.refusal === 'season_cap') return true;
+  return FIRST_PERSON_STOPS.has(facts.run?.detail ?? '');
+}
+
 /** The runtime system prompt: the base skill, then only the addenda this moment needs. */
 export async function planReplySystem(
   baseInstructions: string,
@@ -418,6 +488,9 @@ export async function planReplySystem(
   }
   if (planReplyUsesPendingSkill(facts)) {
     system = `${system}\n\n${(await loadCronSkill(SIGNUP_PENDING_APPROVAL_REPLY_SKILL)).instructions}`;
+  }
+  if (planReplyUsesThisTurnSkill(facts)) {
+    system = `${system}\n\n${(await loadCronSkill(SIGNUP_PLAN_THIS_TURN_SKILL)).instructions}`;
   }
   return system;
 }

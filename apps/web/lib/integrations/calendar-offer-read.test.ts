@@ -50,4 +50,20 @@ describe('receiptLineOk', () => {
   it('rejects a line that drops the rendered instant', () => {
     expect(receiptLineOk('Gymnastics is on your week.', facts)).toBe(false);
   });
+
+  it('accepts the same instant in the language of the latest reply, and refuses 您', () => {
+    expect(receiptLineOk('好的，Gymnastics 已经在你这周了，10月4日上午9:00。', facts)).toBe(true);
+    expect(
+      receiptLineOk('Gymnastics is on your week, Sunday, Oct 4 at 9:00 a.m.', {
+        ...facts,
+        parentReply: 'yes please',
+      }),
+    ).toBe(true);
+    expect(receiptLineOk('已为您将 Gymnastics 添加到本周日程，10月4日上午9:00。', facts)).toBe(
+      false,
+    );
+    expect(
+      receiptLineOk('Gymnastics 放在这周了。', { ...facts, parentReply: 'I meant Thursday' }),
+    ).toBe(false);
+  });
 });

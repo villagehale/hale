@@ -194,6 +194,7 @@ import { signupAskBubbleAnchors } from '~/lib/signup/ask-anchors';
 import type { RecordedSignupOffer } from '~/lib/signup/offer-tool';
 import { AskOrderUnmarked, type SendStamp, askStamp } from '~/lib/signup/store';
 import { registrationPreflightEnabled } from '~/lib/signup/terms/flag';
+import { rememberVolunteeredBirthDates } from '~/lib/signup/terms/remember-exact-dob';
 import { termsAskStamp } from '~/lib/signup/terms/store';
 import type { ApologyFallback, TurnApology } from './apology';
 import { type InboundBurst, mergeBurstContext } from './burst';
@@ -2185,6 +2186,24 @@ async function routeChannelMessageInner(
         },
         'channel router: parent language',
       );
+    }
+    if (turn.body.trim()) {
+      try {
+        const stored = await rememberVolunteeredBirthDates(deps.database, {
+          familyId: turn.familyId,
+          parentUserId: turn.parentUserId,
+          text: turn.body,
+          now: deps.now(),
+        });
+        if (stored > 0) {
+          deps.log.info({ count: stored }, 'channel router: exact birth date stored');
+        }
+      } catch (err) {
+        deps.log.warn(
+          { reason: err instanceof Error ? err.name : 'unknown' },
+          'channel router: birth date not stored',
+        );
+      }
     }
     if (verdict.status === 'unwritten') {
       deps.log.error(

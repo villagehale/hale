@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { RegistrationPageFetch } from '~/lib/registration/page';
 import type { ActiveNetFetch } from './activenet-detail';
 import { writerTerms } from './terms/ask';
-import type { ProgramTerms } from './terms/evaluate';
+import { type ProgramTerms, ageFitFromRule } from './terms/evaluate';
 import type { PreflightReader } from './terms/read-page';
 import { readProgramTerms } from './terms/read-page';
 import type { SignupTermsShown } from './terms/types';
@@ -248,9 +248,19 @@ describe('ActiveNet terms from the public documents', () => {
   it('Leo, born 2020-09-20, fits and the documents state no prerequisite', async () => {
     const terms = await termsFor('2020-09-20');
     expect(terms.age.fit).toBe('in_band');
-    expect(terms.age.rule).toMatchObject({ MinAge: 6, MaxAge: 8, MaxAgeMonths: 11 });
+    expect(terms.age.rule).toMatchObject({
+      MinAge: 6,
+      MaxAge: 8,
+      MaxAgeMonths: 11,
+      asOf: 'today',
+    });
     expect(terms.prerequisite).toEqual({ required: 'no', quote: null });
     expect(writerTerms(shown(terms)).unread).toEqual([]);
+    const ctx = { now: NOW, timeZone: 'America/Toronto' };
+    const leo = { id: 'c-leo', dateOfBirth: '2020-09-20', dobPrecision: 'exact' as const };
+    const rule = terms.age.rule;
+    if (!rule) throw new Error('age rule');
+    expect(ageFitFromRule(rule, leo, ctx)).toBe(terms.age.fit);
   });
 
   it('a child younger than the minimum is outside the band, so the ask does not offer', async () => {
@@ -277,6 +287,13 @@ describe('ActiveNet terms from the public documents', () => {
   it('a child who fits today stays in the band when they would be too old by the end of the start year', async () => {
     const terms = await termsFor('2018-03-01');
     expect(terms.age.fit).toBe('in_band');
+    const ctx = { now: NOW, timeZone: 'America/Toronto' };
+    const child = { id: 'c-old', dateOfBirth: '2018-03-01', dobPrecision: 'exact' as const };
+    const rule = terms.age.rule;
+    if (!rule) throw new Error('age rule');
+    expect(ageFitFromRule(rule, child, ctx)).toBe('in_band');
+    const { asOf: _asOf, ...courseRule } = rule;
+    expect(ageFitFromRule(courseRule, child, ctx)).toBe('unknown');
   });
 
   it('says the age and the prerequisite could not be confirmed when those fields are missing', async () => {
