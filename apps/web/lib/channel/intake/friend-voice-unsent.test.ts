@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   FRIEND_ATTEMPT_TIMEOUT_MS,
   FriendAttemptTimeout,
-  OPENING_ATTEMPT_TIMEOUT_MS,
   type FriendVoiceInput,
   PLACE_ATTEMPT_TIMEOUT_MS,
   attemptAllowanceMs,
@@ -167,7 +166,7 @@ describe('speakFriend sends a usable reply', () => {
         mapInput(),
         { page: async () => undefined },
       );
-      expect(prompts).toEqual(['full', 'short', 'short', 'short']);
+      expect(prompts).toEqual(['full', 'short']);
       expect(spoken).toMatchObject({ source: 'unsent', body: '' });
     });
 
@@ -296,39 +295,6 @@ describe('speakFriend sends a usable reply', () => {
     expect(pages).toEqual([]);
   });
 
-  it.each(['turn', 'place', 'opening'] as const)(
-    'sends a guard-clean reply when every compose is refused (%s) and nothing is kept',
-    async (shape) => {
-      const place = shape === 'place';
-      const clean = place ? 'Which city should I look in?' : "What are the kids' names?";
-      const refused = 'How old are the kids? And what are their names?';
-      const pages: string[] = [];
-      const spoken = await speakFriend(
-        {
-          async compose(input) {
-            const problem = input.retry?.problem ?? '';
-            if (problem.includes('The last draft was not sent')) return { reply: clean };
-            return { reply: refused };
-          },
-        },
-        blank({
-          step: place ? 'place' : 'kids_names',
-          parentWords: "we're also expecting another baby in March",
-        }),
-        {
-          page: async (text) => {
-            pages.push(text);
-          },
-          ...(shape === 'opening' ? { attemptTimeoutMs: OPENING_ATTEMPT_TIMEOUT_MS } : {}),
-        },
-      );
-      expect(spoken.source).not.toBe('unsent');
-      expect(spoken.body).toBe(clean);
-      expect(spoken.body).not.toMatch(/How old/);
-      expect(pages).toEqual([]);
-    },
-  );
-
   it('does not run the fast pass beside the main compose', async () => {
     vi.useFakeTimers();
     try {
@@ -368,6 +334,9 @@ describe('speakFriend sends a usable reply', () => {
         { page: async () => undefined },
       );
       await vi.advanceTimersByTimeAsync(5_000);
+      expect(started).toBe(1);
+      expect(maxInFlight).toBe(1);
+      await vi.advanceTimersByTimeAsync(2_000);
       const result = await spoken;
       expect(maxInFlight).toBe(1);
       expect(result.source).not.toBe('unsent');

@@ -195,11 +195,6 @@ export function attemptAllowanceMs(remainingMs: number, capMs: number): number {
  */
 const FAST_ATTEMPT_TIMEOUT_MS = 8_000;
 /**
- * Left inside the turn budget after the fast pass, so a refused fast draft
- * still has one compose that can pass. It does not raise the turn budget.
- */
-const FINAL_PASS_RESERVE_MS = 4_000;
-/**
  * Same ceiling as the opt-out read. The caller starts it only on the activities
  * step, overlapped with the reads still left before the compose, so other turns
  * do not pay it and it does not widen the 12s compose budget.
@@ -3785,17 +3780,17 @@ export async function speakFriend(
         })
       : null;
   const base = pre?.input ?? given;
-  // One budget for every attempt of this compose. A place hang still has its own
-  // cap, including the one continuation without the place. Nothing else stacks
-  // another full wait. The fast pass runs only after the main compose has
-  // failed or been refused, and the main compose ends early enough that the
-  // fast pass still fits in this budget. The two never run at the same time.
+  // One budget for every attempt of this compose. The main compose gets that
+  // whole budget. A fast pass runs only after it fails or is refused with time
+  // still left, and only then, so the two never run at once. An opening turn
+  // that set its own budget does not take the fast pass: two attempts, then
+  // the first-reply sweep. A place hang still has its own cap, including the
+  // one continuation without the place.
   const budgetMs =
     options.attemptTimeoutMs != null ? options.attemptTimeoutMs * 2 : FRIEND_ATTEMPT_TIMEOUT_MS;
   const turnDeadline = Date.now() + budgetMs;
   const turnRemainingMs = () => turnDeadline - Date.now();
   let fastUsed = false;
-  let finalUsed = false;
   const lookedUp = base.zipTown ? null : await zipTownFor(base.parentWords);
   const input = lookedUp ? { ...base, zipTown: lookedUp } : base;
   const withPre = (capture: OnboardingCapture): OnboardingCapture => {
@@ -3955,30 +3950,11 @@ export async function speakFriend(
     if (input.retry?.problem) noteTurnStage({ stage: 'retry', ms: 0, prompt });
     const empty = acceptOnboardingCapture(null);
     // A fast pass is on the turn clock even during a place hang, so it cannot
-    // add a wait on top of the place cap. The main compose leaves the fast
-    // pass its time; a caller-set budget (the opening turn) leaves its second half.
+    // add a wait on top of the place cap. It gets only the time the main
+    // compose left. The main compose itself gets the whole turn budget.
     const onItsOwnClock = !fast && (placeInPlay(input) || input.placeSkipped === true);
     const cap = fast ? FAST_ATTEMPT_TIMEOUT_MS : friendAttemptBudget(input, options);
-    const timeoutMs = onItsOwnClock
-      ? cap
-      : fast
-        ? attemptAllowanceMs(
-            turnRemainingMs() -
-              (finalUsed
-                ? 0
-                : Math.min(FINAL_PASS_RESERVE_MS, Math.floor(Math.max(0, turnRemainingMs()) / 2))),
-            cap,
-          )
-        : !fastUsed && !placeInPlay(input)
-          ? attemptAllowanceMs(
-              turnDeadline -
-                (options.attemptTimeoutMs != null
-                  ? Math.min(options.attemptTimeoutMs, Math.floor(budgetMs / 2))
-                  : Math.min(FAST_ATTEMPT_TIMEOUT_MS, Math.max(0, budgetMs - 1_000))) -
-                Date.now(),
-              cap,
-            )
-          : attemptAllowanceMs(turnRemainingMs(), cap);
+    const timeoutMs = onItsOwnClock ? cap : attemptAllowanceMs(turnRemainingMs(), cap);
     if (!onItsOwnClock && timeoutMs <= 0) {
       return { fail: 'model_failed', capture: empty, timedOut: true };
     }
@@ -4725,15 +4701,48 @@ export async function speakFriend(
     return judged.ok ? kept : null;
   };
 
-  // The fast pass starts only after the main compose has failed or been refused.
-  // It is not a second budget, and it does not run beside the main compose.
-  // Place turns and a caller-set budget (the opening) get it too. A refused
-  // draft is never the reply. If the fast pass also fails, one more compose
-  // still has to pass; that one uses the time the fast pass left in the budget.
-  const runFast = async (
-    turn: FriendVoiceInput,
-    prior: OnboardingCapture,
-  ): Promise<FriendVoiceResult | { fail: FriendFallback; capture: OnboardingCapture }> => {
+  // Only the reply that goes out carries its capture. A refused draft's
+  // decisions (a no to the co-parent, a schedule add) were never confirmed to
+  // the parent; when nothing goes out, only plain facts they gave are kept.
+  // A kept draft goes out only when it passes this turn's guards. Otherwise
+  // the caller pages #ops and returns unsent, and the intake turn marks the
+  // text so the first-reply sweep answers it. No further compose runs here.
+  const failed = async (reason: FriendFallback, capture: OnboardingCapture) => {
+    const kept = usableKept(options.fallbackDraft);
+    if (kept) {
+      console.info(
+        { step: input.step, fallback: reason },
+        'onboarding-friend: sent the draft already in hand',
+      );
+      return withSignupAsk({
+        ...kept,
+        capture: mergeCaptures(kept.capture, factsOnly(withPre(capture))),
+      });
+    }
+    await page(reason);
+    const result = unsent(reason, input.step);
+    return withSignupAsk({ ...result, capture: factsOnly(withPre(capture)) });
+  };
+
+  // One faster pass, after the main compose has finished, and only when the
+  // turn budget still has time. It does not run beside the main compose, and
+  // an opening turn that set its own budget does not take it. A kept draft
+  // that passes this turn's guards goes out instead. If the pass fails, the
+  // turn is unsent and paged, for the first-reply sweep. A refused draft is
+  // not the reply.
+  const fastReply = async (turn: FriendVoiceInput, prior: OnboardingCapture) => {
+    const kept = usableKept(options.fallbackDraft);
+    if (kept) {
+      console.info(
+        { step: input.step, fallback: 'model_failed' },
+        'onboarding-friend: sent the draft already in hand',
+      );
+      return withSignupAsk({
+        ...kept,
+        capture: mergeCaptures(kept.capture, factsOnly(withPre(prior))),
+      });
+    }
+    if (fastUsed || options.attemptTimeoutMs != null) return failed('model_failed', prior);
     fastUsed = true;
     const fastInput: FriendVoiceInput = {
       ...turn,
@@ -4764,85 +4773,7 @@ export async function speakFriend(
       { step: input.step, fallback: fast.fail, lane: 'fast' },
       'onboarding-friend: fast lane unsent',
     );
-    return { fail: fast.fail, capture: mergeCaptures(prior, fast.capture) };
-  };
-
-  const runFinal = async (
-    turn: FriendVoiceInput,
-    prior: OnboardingCapture,
-  ): Promise<FriendVoiceResult | null> => {
-    finalUsed = true;
-    const told = turn.retry?.problem?.trim() ?? '';
-    const problem = told
-      ? `${told} The last draft was not sent. Write one reply that passes.`
-      : 'The last draft was not sent. Answer what they just said, then the one next thing. Each bubble is about 80 characters. Write one reply that passes.';
-    const again = await attempt(
-      'short',
-      { ...turn, retry: { draft: turn.retry?.draft ?? '', problem } },
-      true,
-    );
-    if (!('prose' in again)) return null;
-    console.info(
-      { recovered: true, step: input.step, pass: 'final' },
-      'onboarding-friend: retry recovered',
-    );
-    return finish(
-      again.prose,
-      again.bubbles,
-      'retry',
-      mergeCaptures(prior, again.capture),
-      again.step,
-      again.asks,
-      again.placeAsk,
-      { asksActivities: again.asksActivities, wantsLinks: again.wantsLinks, guard: again.guard },
-    );
-  };
-
-  // Only the reply that goes out carries its capture. A refused draft's
-  // decisions (a no to the co-parent, a schedule add) were never confirmed to
-  // the parent; when nothing goes out, only plain facts they gave are kept.
-  const failed = async (
-    reason: FriendFallback,
-    capture: OnboardingCapture,
-    fromReserved = false,
-    turn: FriendVoiceInput = input,
-  ) => {
-    let fallback = reason;
-    let held = capture;
-    const kept = usableKept(options.fallbackDraft);
-    if (kept) {
-      console.info(
-        { step: input.step, fallback },
-        'onboarding-friend: sent the draft already in hand',
-      );
-      return withSignupAsk({
-        ...kept,
-        capture: mergeCaptures(kept.capture, factsOnly(withPre(held))),
-      });
-    }
-    if (!fromReserved && !fastUsed) {
-      const saved = await runFast(turn, held);
-      if ('body' in saved) return saved;
-      held = saved.capture;
-      fallback = saved.fail;
-    }
-    if (!finalUsed) {
-      const saved = await runFinal(turn, held);
-      if (saved) return saved;
-    }
-    await page(fallback);
-    const result = unsent(fallback, input.step);
-    return withSignupAsk({ ...result, capture: factsOnly(withPre(held)) });
-  };
-
-  // A hang is not three more hangs. One faster pass still writes the reply,
-  // after the compose that hung has finished. If that pass fails, one more
-  // compose still has to pass before the turn can end with nothing.
-  const fastReply = async (turn: FriendVoiceInput, prior: OnboardingCapture) => {
-    if (fastUsed) return failed('model_failed', prior, true, turn);
-    const saved = await runFast(turn, prior);
-    if ('body' in saved) return saved;
-    return failed(saved.fail, saved.capture, true, turn);
+    return failed(fast.fail, mergeCaptures(prior, fast.capture));
   };
 
   // The refusals ran out. One more draft, and that one has to pass. If it does
@@ -4853,7 +4784,7 @@ export async function speakFriend(
     turn: FriendVoiceInput,
     priorRetry: FriendVoiceInput['retry'],
   ) => {
-    if (!threadOnboardingV2Enabled() || reason !== 'unusable') return failed(reason, capture, false, turn);
+    if (!threadOnboardingV2Enabled() || reason !== 'unusable') return failed(reason, capture);
     const told = priorRetry?.problem?.trim() ?? '';
     const problem = told
       ? `${told} The last draft was not sent. Write one reply that passes.`
@@ -4883,10 +4814,10 @@ export async function speakFriend(
         },
       );
     }
-    if (again.timedOut) {
+    if (again.timedOut && options.attemptTimeoutMs == null) {
       return fastReply(againInput, mergeCaptures(capture, again.capture));
     }
-    return failed(again.fail, mergeCaptures(capture, again.capture), false, againInput);
+    return failed(again.fail, mergeCaptures(capture, again.capture));
   };
 
   {
@@ -4926,9 +4857,10 @@ export async function speakFriend(
         },
       );
     }
-    // A hang goes to the fast pass, including a place hang and an opening turn
-    // that set its own budget. The pass starts after this compose has finished.
-    if (first.fail === 'model_failed' && first.timedOut) {
+    // A hang goes to one fast pass when the turn budget still has time. An
+    // opening turn that set its own budget does not: its two attempts are the
+    // ceiling, and the first-reply sweep owes the text.
+    if (first.fail === 'model_failed' && first.timedOut && options.attemptTimeoutMs == null) {
       return fastReply(input, first.capture);
     }
     if (firstPrompt === 'short') {
@@ -4992,7 +4924,7 @@ export async function speakFriend(
         },
       );
     }
-    if (second.timedOut) {
+    if (second.timedOut && options.attemptTimeoutMs == null) {
       return fastReply(retryInput, mergeCaptures(first.capture, second.capture));
     }
     if (!keepAnswering) {
@@ -5044,7 +4976,7 @@ export async function speakFriend(
           },
         );
       }
-      if (again.timedOut) {
+      if (again.timedOut && options.attemptTimeoutMs == null) {
         return fastReply(againInput, mergeCaptures(priorCapture, again.capture));
       }
       priorCapture = mergeCaptures(priorCapture, again.capture);
