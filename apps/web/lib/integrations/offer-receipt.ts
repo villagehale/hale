@@ -57,7 +57,18 @@ function instantParts(when: string): { day: string; clock: string } | null {
 }
 
 function hasNumber(text: string, value: string): boolean {
-  return new RegExp(`(?<!\\d)${Number(value)}(?!\\d)`).test(text);
+  const needle = String(Number(value));
+  if (!needle || needle === 'NaN') return false;
+  let from = 0;
+  while (from <= text.length - needle.length) {
+    const at = text.indexOf(needle, from);
+    if (at < 0) return false;
+    const before = at === 0 ? '' : text.charAt(at - 1);
+    const after = text.charAt(at + needle.length);
+    if ((before < '0' || before > '9') && (after < '0' || after > '9')) return true;
+    from = at + 1;
+  }
+  return false;
 }
 
 /** The same instant: the English phrase, or that day and clock said in another language. */

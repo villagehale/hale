@@ -157,14 +157,18 @@ function render(
       return fr(language)
         ? `Comment ca s'est passe pour ${facts.activity} ? Une ligne suffit.`
         : `How did ${facts.activity} go? One line is plenty.`;
-    case 'coparent_invite_sent':
+    case 'coparent_invite_sent': {
+      const who = facts.name?.trim() || (fr(language) ? 'cette personne' : 'them');
       return fr(language)
-        ? `C'est parti - j'ai écrit à ${facts.name}. Ils sont dans la famille dès qu'ils disent oui.`
-        : `Sent - I've texted ${facts.name}. They're in as soon as they say yes.`;
-    case 'coparent_invite_dropped':
+        ? `C'est parti - j'ai écrit à ${who}. Ils sont dans la famille dès qu'ils disent oui.`
+        : `Sent - I've texted ${who}. They're in as soon as they say yes.`;
+    }
+    case 'coparent_invite_dropped': {
+      const who = facts.name?.trim() || (fr(language) ? 'cette personne' : 'them');
       return fr(language)
-        ? `D'accord - je n'ai pas écrit à ${facts.name}.`
-        : `Okay - I haven't texted ${facts.name}.`;
+        ? `D'accord - je n'ai pas écrit à ${who}.`
+        : `Okay - I haven't texted ${who}.`;
+    }
     case 'join_welcome':
     case 'coparent_welcome': {
       const who =

@@ -157,7 +157,7 @@ describe('same-activity offer', () => {
       counterpartFamilyIds: [a.familyId],
     });
     if (second.status !== 'mutual') throw new Error('expected a mutual meet');
-    expect(second.reply.language).toBe('fr');
+    expect(second.reply.language).toBe('fr-ca');
     expect(second.reply.text).toContain('Test');
     expect(second.reply.text).not.toContain(a.familyId);
     expect(second.reply.text).not.toContain(b.familyId);

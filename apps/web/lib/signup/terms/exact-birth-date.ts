@@ -1,3 +1,4 @@
+import { holdsName } from '@hale/types';
 import { acceptCalendarDate } from '~/lib/channel/intake/calendar-date';
 
 /**
@@ -89,11 +90,7 @@ export function exactBirthDateIn(text: string, now: Date): string | null {
 function nameIn(text: string, name: string): boolean {
   const trimmed = name.trim();
   if (!trimmed) return false;
-  const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  if (/^[\p{Script=Latin}0-9 .'-]+$/u.test(trimmed)) {
-    return new RegExp(`(?<![A-Za-z])${escaped}(?![A-Za-z])`, 'i').test(text);
-  }
-  return text.toLowerCase().includes(trimmed.toLowerCase());
+  return holdsName(text, trimmed);
 }
 
 /** The date in `text` when it names this child. Someone else's birthday is not theirs. */
