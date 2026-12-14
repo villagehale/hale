@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_5JIfa9rTGcigo_UPoLKYiQ4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "好的，Gymnastics Tots 那个先取消了。\nAda 的 Little Kickers（周六9:30）12月1日早上7:00开放报名。要我到时帮你填好报名表、停在付款页面等你自己点完成吗？你也可以自己在手机或电脑上同时排队，这样家里有两个号。\nhttps://kickers.example-sport.test/register/little-kickers-sat-0930",
+        "citations": null,
+        "_gemini_signature": "ErcICrQIAVjVB3v/Y4rPRHslgg+UgwZzsDco9heLhRml7kJM2/VlD6aEx6WvdS0e6PMXg1eBlfXkrEVzzqYJOeu3DcBxa+tdfC+407QcVzPGGM72nPjQi7Il+whKBnmILZtfZguCD7BQY8a7JK/keEp2sS/pVwdKIp0xzsZEdmY3Sl6Smef27Qwi0LFTzBPcxko7EmwkCDBXHDhfad2xJ93mYlq2aBQq0SFVtbvzb9BRA9PvxPmqFPgSeqMKFzs5+fY8+JAb4v5Yie/c8JgoXG/xD0fgaD6pGHoScPQ4X/o3k6tSlvZzk6Ecvcf2pmfgqe8XRFtK7z6bAtQgY/ex2a3PP2HhPl2FbiGtX2vp4zNhFepUWCMp6DonVr8I7mvqiHPhwY80riws8YOFu8o8yccHrhxT8zdEyqPhDlEEWGOnTnFmvBkloOY0hrOWLBj5ngcJHoy09Mf/Kg5QLlRmTjgSOnA+PIrGbS5qeSzcVxj+uVSmS3L5aPjTdb2EGbFZaQ/GZE8mcU0xVjKgcgV+ROJohLzG3fn2HhomjXhxBCfxUixLDVuCW5hYo3pPxMwNHk4oiK+5vKfCFX8ffB7gpCqEOabkuqDf1qNrCmNEmdqR2WewDwDAV+IxTCFrh95cO71/xLfmMGTMW+LxOFQP4dkmtwDoL8cZ9/aHJWpTwysVlPdHXFbRQrBJy1mf8RLsDch8w+2PhUfM0or4eXXQAcO3j2CjEkJvPbU/zJoHIz+c1MihrJswLY6uGuPMv+bcUyvFcNN9aS6297kgNkAxdmi1Xm/OUOvgYIBCy2+M650gbeybVCzbte73EMpXxJyPTvTuoVZoYtwDVmLocBjPHwKQiCbYUXEnsbDXB64/pifQn/TUUv/gaC8HsXphRO5IHvFSg1Xz/HaBueZENv1ORBdsQl8CjxLi5kGhzm1P3bn43ZaCwkTddKMh24cverC70shqCr+fAX596dJYVlTw5j3+A4tFyWsM/ug++T7aTFhOqrFNFO8vFoCWGmkIguvexyTI57nOYQ1xxb4KZRvEVtQkzT1viFGu5osMFqoydXWjeQ5JiKIazulCgQ9kA/FE++HJRyUkMRS4OXhOAcHigU4QbjcESRnNK6BKtcqZJlVv2jijB9H/h3wZTXblHbqyXSR11xUO8a+jI16KX+Z9kUnZ5csKYaWi4/1yYUUZqw97rFUssAIaCU2ib3yrjEmXSVcoT8Hl/JLHHcF+vFVvcgGNOGaSYpx4MP+zP3oS0xGGz21ke6aF1TvBwKbi1GwlEzpSugtusHrpBjnAYKWQaHgQbsK6bmo5Slu4h/W/sA+Z7CCGRqvQYX/OHJYQyytGZuDahwUXADcASzmQxcMjutcjR6DeA5QEVgPK53rKbiLrXai3pX+4jYhDDVx8Lpsc7+sTPKYhZZJYqCWpiA7Wag5RcidfZFIaoSs="
+      }
+    ],
+    "usage": {
+      "input_tokens": 17905,
+      "output_tokens": 322,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_AJMfa-2DGb3LxdIPn-XesQI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Little Kickers (Saturday 9:30) for Ada opens Tue Dec 1 at 7:00 AM. Want me to sign her up? I'll fill it in when it opens and stop at payment for you to tap. If you also queue on your own phone or computer, you'll hold two places in line.\nhttps://kickers.example-sport.test/register/little-kickers-sat-0930",
+        "citations": null,
+        "_gemini_signature": "ErkGCrYGAVjVB3sx5VT5ls1eJTFIR7NyOSfDsV00ZKCIV/V4AmLfgpHlT5uI9RZUYVHebrOTkbQk2OT0+jIuEvG4uOGZxNH4Je2q8YpbFywN6CA0CBSks5X5sOG2OyNYdiTaSnv/8y+eTg+fdTaV/aRPc9E4EDWoqCPZsd8+I8vnVVPixHB8x4v4jYlG2iGYJsDOjj/503drJLG1T18K4/ksNp84doAi1qTKPPu2IBW6a9uu1vRzRFG+jKjeNGBDZNTzHRkXE0JSlDvs5ag5FlFyHyjJIPGsTt2KYf4S2hyE8obpLP9yvLcC/efwJkSbQlYDwfXYiv75jSsjPElm3bQyBxwiioGTxwTtgvzr6MnVCBznr1u9IY6QzYbjzzNcXU5TMvbREIQk3/eIxh8iH4w9cQkXpSU2HlwgECnvv+kAQUbS3hQMulrloenuIU7YGSBW4MzU048nrB0z6Nk44nI0/W+K+xNO0BwKRIMiNHjV0syZGBq27s8/ZYtY5l4wt+Qoc6h4qf92gFX1s2EFZ0Sa7TMlPZ+iZec4ckt0v/qu0ISJ3l/cg03NL9A+2Qa98G2RI1lGWyeS4AG5ziy9g/of9QNwU8MxqVOxzdvNdY5qc3umNRROo//pJ5xsy3P577J6c25+ZUCYc88OZMaodgqUVhSuARyqBLO2QijBnYEen+UH5Oxq/cb1LD+UrA/Ld7dPKh+IAdKxrUXL5764r31ArT9/AfIDyUyygmviJ+8vii/iTHGkTQZCnZd/AGUswwJlL0FKjrtMMl1NuUVH1qCo/gSu2j6oUFRM+fjj8umJ0yxtwstFOlsr7eFagZU30v11ti9qhCViuTVVorFjC11AC/F+YU4SWzGITTGxmhDRoNHcosZKg03IUmIHU97GdWG8PJVJTzZ0Tmq+tkLB7bhMw6gkzwWLKmyS6NfvSGm4juAkYTgV9Oe8kLQokKgPZN2Hbso6uywOptxbcfDaT+MNyCTwAux7eMHBvq0Q9a2y7H86LxUSOu3k8Al8y++7fLw4YP5RGzCslo1doEtFjORlTMDmbsGR+My7cf4dxqh7QAIbXTy1C/nbP+3NZUWvKMdw+1LpVUYzWbwJ"
+      }
+    ],
+    "usage": {
+      "input_tokens": 17778,
+      "output_tokens": 287,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}
