@@ -4,6 +4,7 @@ import {
   FriendAttemptTimeout,
   type FriendVoiceInput,
   PLACE_ATTEMPT_TIMEOUT_MS,
+  attemptAllowanceMs,
   friendAttemptBudget,
   friendComposePrompt,
   friendVoiceSystem,
@@ -225,6 +226,42 @@ describe('speakFriend sends a usable reply', () => {
       expect(spoken.body).not.toMatch(/postal|zip/i);
     });
   }
+
+  it('shares one attempt budget and sends a guard-clean draft already in hand', async () => {
+    expect(attemptAllowanceMs(0, FRIEND_ATTEMPT_TIMEOUT_MS)).toBe(0);
+    expect(attemptAllowanceMs(3_000, 8_000)).toBe(3_000);
+    expect(attemptAllowanceMs(FRIEND_ATTEMPT_TIMEOUT_MS, FRIEND_ATTEMPT_TIMEOUT_MS)).toBe(
+      FRIEND_ATTEMPT_TIMEOUT_MS,
+    );
+    const kept = await speakFriend(
+      {
+        async compose() {
+          return { reply: 'How old are the kids?' };
+        },
+      },
+      blank({ step: 'ages', parentWords: 'hi' }),
+      { page: async () => undefined },
+    );
+    const pages: string[] = [];
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          return { reply: 'What are the kids names? And how old are they?' };
+        },
+      },
+      blank({ step: 'activities', parentWords: 'swim lessons', findLines: ['Tot Swim'] }),
+      {
+        page: async (text) => {
+          pages.push(text);
+        },
+        hedge: true,
+        fallbackDraft: kept,
+      },
+    );
+    expect(spoken.body).toBe(kept.body);
+    expect(spoken.source).not.toBe('unsent');
+    expect(pages).toEqual([]);
+  });
 
   it('a hedge sends the short reply and does not start the full compose', async () => {
     const seen: string[] = [];

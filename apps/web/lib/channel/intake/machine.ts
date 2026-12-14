@@ -4371,7 +4371,10 @@ async function friendColdTurn(
         ...(found.pending ? { findPending: true } : {}),
         ...(found.catalogOutside ? { catalogOutside: found.catalogOutside } : {}),
       }),
-      speakOptions,
+      {
+        ...speakOptions,
+        ...(spoken.source === 'unsent' ? {} : { fallbackDraft: spoken }),
+      },
     );
     spoken = { ...second, capture: mergeCaptures(spoken.capture, second.capture) };
     if (found.pending && found.subject) owedSubject = found.subject;

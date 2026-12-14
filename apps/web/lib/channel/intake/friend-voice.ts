@@ -48,6 +48,7 @@ import { friendVoiceKeepAnsweringEnabled } from './friend-voice-keep-answering';
 import { friendVoiceModelFieldsEnabled } from './friend-voice-model-fields';
 import type { HouseholdGroupFact } from './household-group';
 import { HALE_IDENTITY, NAMES_HALE_COMPANY } from './identity-challenge';
+import { INTAKE_TRIAGE_MODEL, intakeTriageEnv } from './intake-triage-route';
 import { LEADS_WITH_NO_ANSWER } from './no-answer-frame';
 import {
   type KidActivity,
@@ -177,6 +178,15 @@ export const SCHEDULE_DAYS_AHEAD = 21;
 
 /** One model attempt. A hang past this is one faster pass, not another hang of this size. */
 export const FRIEND_ATTEMPT_TIMEOUT_MS = 12_000;
+
+/**
+ * How long the next compose may run. The turn has one budget, shared by every
+ * attempt. Zero means that budget is spent and the call does not start.
+ */
+export function attemptAllowanceMs(remainingMs: number, capMs: number): number {
+  if (remainingMs <= 0 || capMs <= 0) return 0;
+  return Math.min(capMs, remainingMs);
+}
 
 /**
  * The pass after a timeout. Haiku, thinking off, a smaller answer. Four hangs of
@@ -740,9 +750,16 @@ export interface SpeakOptions {
   /**
    * Start the short compose with the full one. The first guard-clean reply is
    * the one that is sent, and the other call is aborted. Off unless the live
-   * turn asks for it. The attempt budget is unchanged.
+   * turn asks for it. Later attempts share that same budget. They do not each
+   * get another full wait.
    */
   hedge?: boolean;
+  /**
+   * A guard-clean reply from earlier in this parent turn. When this compose
+   * would end with nothing, that reply is what goes out. A refused draft is
+   * never passed here.
+   */
+  fallbackDraft?: FriendVoiceResult;
 }
 
 /** The judge sees the link decision already made for the step it judges. */
@@ -2040,14 +2057,19 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
     ...(intakeKatWalkEnabled()
       ? {
           // A no to the outstanding access ask is this reply; the next item waits.
+          // A listing is this reply. `alsoOpen` would be Google, and the short prompt
+          // would ask for it instead of the programs.
           alsoOpen:
+            listingWalk(input) ||
             ASKS_NOTHING.has(input.step) ||
             input.holdOffers === true ||
             (input.lastAsk != null && input.lastAsk === itemForStep(input.step))
               ? null
               : alsoOpenAfter(offered ? 'kids' : (itemForStep(input.step) ?? null), missing),
         }
-      : { next: ASKS_NOTHING.has(input.step) ? null : (missing?.[1] ?? null) }),
+      : {
+          next: listingWalk(input) || ASKS_NOTHING.has(input.step) ? null : (missing?.[1] ?? null),
+        }),
     facts: {
       placeLabel: input.placeLabel,
       // The town a ZIP is. Absent when this message has no ZIP, so other turns keep their bytes.
@@ -2660,6 +2682,11 @@ export function splitFindShowText(text: string): string[] {
   const trimmed = text.trim();
   if (trimmed.length === 0) return [];
   if (absoluteHttpsUrl(trimmed) === trimmed) return [trimmed];
+  // A model blank line inside a name or before a place bypasses the packer,
+  // because each piece is already short. Reflow it at a real clause, then a word.
+  if (listingBreaksName(trimmed)) {
+    return splitBlankLineBubbles(bubblesWithin(trimmed, KAT_BUBBLE_SOFT));
+  }
   const lineCount = (value: string) => value.split('\n').length;
   const fits = (value: string) => value.length <= KAT_BUBBLE_SOFT && lineCount(value) <= 2;
   if (fits(trimmed)) return [trimmed];
@@ -3598,6 +3625,9 @@ function judgeInputFor(given: FriendVoiceInput, capture: OnboardingCapture): Fri
     capture.parentName && !given.parentName ? { ...given, parentName: capture.parentName } : given;
   if (input.step === 'find_show' || input.step === 'connected') return input;
   if (yesToLink(input, capture)) return input;
+  // A listing is judged as the listing. Advancing to the name or to Google makes
+  // the guard refuse it as the wrong topic, and the retry then asks for that.
+  if (listingWalk(input)) return input;
   if (!input.checklist && !capture.stopAsking) return input;
   const remaining = input.checklist
     ? onboardingMissing(checklistAfter(input.checklist, capture))
@@ -3703,6 +3733,13 @@ export async function speakFriend(
         })
       : null;
   const base = pre?.input ?? given;
+  // One budget for every attempt of this compose. A place hang still has its own
+  // cap, including the one continuation without the place. Nothing else stacks
+  // another full wait, and the fast lane cannot start after the budget is gone.
+  const turnDeadline =
+    Date.now() +
+    (options.attemptTimeoutMs != null ? options.attemptTimeoutMs * 2 : FRIEND_ATTEMPT_TIMEOUT_MS);
+  const turnRemainingMs = () => turnDeadline - Date.now();
   const lookedUp = base.zipTown ? null : await zipTownFor(base.parentWords);
   const input = lookedUp ? { ...base, zipTown: lookedUp } : base;
   const withPre = (capture: OnboardingCapture): OnboardingCapture => {
@@ -3859,7 +3896,12 @@ export async function speakFriend(
     };
     if (input.retry?.problem) noteTurnStage({ stage: 'retry', ms: 0, prompt });
     const empty = acceptOnboardingCapture(null);
-    const timeoutMs = fast ? FAST_ATTEMPT_TIMEOUT_MS : friendAttemptBudget(input, options);
+    const onItsOwnClock = placeInPlay(input) || input.placeSkipped === true;
+    const cap = fast ? FAST_ATTEMPT_TIMEOUT_MS : friendAttemptBudget(input, options);
+    const timeoutMs = onItsOwnClock ? cap : attemptAllowanceMs(turnRemainingMs(), cap);
+    if (!onItsOwnClock && timeoutMs <= 0) {
+      return { fail: 'model_failed', capture: empty, timedOut: true };
+    }
     const controller = new AbortController();
     const stop = () => controller.abort();
     if (cancel?.aborted) stop();
@@ -4458,7 +4500,10 @@ export async function speakFriend(
             },
           };
         }
-        const proseOut = overCap ? settleLitWalkReply(sentProse).text : sentProse;
+        const reflowListing =
+          input.step !== 'find_show' && input.findLines.length > 0 && listingBreaksName(sentProse);
+        const proseOut =
+          overCap || reflowListing ? settleLitWalkReply(sentProse, reflowListing).text : sentProse;
         noteTurnStage({
           stage: 'guard',
           ms: 0,
@@ -4555,6 +4600,17 @@ export async function speakFriend(
   // decisions (a no to the co-parent, a schedule add) were never confirmed to
   // the parent; when nothing goes out, only plain facts they gave are kept.
   const failed = async (reason: FriendFallback, capture: OnboardingCapture) => {
+    const kept = options.fallbackDraft;
+    if (kept && kept.source !== 'unsent' && kept.body.trim().length > 0) {
+      console.info(
+        { step: input.step, fallback: reason },
+        'onboarding-friend: sent the draft already in hand',
+      );
+      return withSignupAsk({
+        ...kept,
+        capture: mergeCaptures(kept.capture, factsOnly(withPre(capture))),
+      });
+    }
     await page(reason);
     const result = unsent(reason, input.step);
     return withSignupAsk({ ...result, capture: factsOnly(withPre(capture)) });
@@ -4691,17 +4747,21 @@ export async function speakFriend(
     first.fail === 'unusable' && !holdAsk ? advancedInput(input, first.capture) : null;
   const retryBase = advanced?.input ?? input;
   const nextStep = judgeInputFor(retryBase, first.capture).step;
-  const askNote = holdAsk
-    ? ''
-    : declinedName
-      ? ` Then ask the next thing the way a friend would, in one short line. If that is email, ask about school and camp email, not a setup step. ${intakeKatWalkEnabled() ? 'Write it plainly, in your own words.' : 'Do not say next, next up, or to start.'} Do not describe what you see, read, or keep.`
-      : heldName
-        ? ''
-        : ZERO_QUESTION_STEPS.has(nextStep) ||
-            FLEX_QUESTION_STEPS.has(nextStep) ||
-            yesToLink(retryBase, first.capture)
+  const listingNote =
+    ' Name up to two programs from facts.findLines, one bubble each, each under about 80 characters, a blank line between bubbles, then one question about the listing. Do not ask what to call the parent. Do not ask to connect Gmail or the calendar. asksName is false. connectorsOffered is empty. asksCount is 1.';
+  const askNote = listingWalk(retryBase)
+    ? listingNote
+    : holdAsk
+      ? ''
+      : declinedName
+        ? ` Then ask the next thing the way a friend would, in one short line. If that is email, ask about school and camp email, not a setup step. ${intakeKatWalkEnabled() ? 'Write it plainly, in your own words.' : 'Do not say next, next up, or to start.'} Do not describe what you see, read, or keep.`
+        : heldName
           ? ''
-          : ` This message should ${askInWords(nextStep, retryBase)}.`;
+          : ZERO_QUESTION_STEPS.has(nextStep) ||
+              FLEX_QUESTION_STEPS.has(nextStep) ||
+              yesToLink(retryBase, first.capture)
+            ? ''
+            : ` This message should ${askInWords(nextStep, retryBase)}.`;
   const retryInput = {
     ...retryBase,
     retry: first.retry ? { ...first.retry, problem: `${first.retry.problem}${askNote}` } : null,
@@ -5154,6 +5214,16 @@ export function retryProblem(
     case 'premature':
       return 'It says the connector is already on. It is not until they tap the link: on a yes, point them to the link above; on the ask, just ask.';
     case 'topic':
+      if (
+        input &&
+        listingWalk(input) &&
+        detail !== 'parent_asked' &&
+        detail !== 'negative_frame' &&
+        detail !== 'bubble_length' &&
+        detail !== 'too_many_bubbles'
+      ) {
+        return 'facts.findLines is set. Name up to two programs, one bubble each, each under about 80 characters, a blank line between bubbles, then one question about the listing. Do not ask what to call the parent. Do not ask to connect Gmail or the calendar. asksName is false. connectorsOffered is empty. asksCount is 1. Write it again.';
+      }
       if (detail === 'parent_asked') {
         return 'They asked something. Answer it in one short bubble, in the affirmative. The reply ends with one question. Do not turn this into the connect ask. Leave connectGoogle empty and connectorsOffered empty. Write it again.';
       }
@@ -5365,11 +5435,26 @@ function sentencesOf(text: string): string[] {
  * Sentence ends first. A sentence past the limit breaks at a pause, then a
  * word, never inside a name, a URL, or a number.
  */
-export function settleLitWalkReply(reply: string): { text: string; settled: boolean } {
+export function settleLitWalkReply(
+  reply: string,
+  reflow = false,
+): { text: string; settled: boolean } {
   if (!threadOnboardingV2Enabled()) return { text: reply, settled: false };
   const over = splitBlankLineBubbles(reply).some((bubble) => bubble.length > LIT_WALK_BUBBLE_MAX);
-  if (!over) return { text: reply, settled: false };
+  if (!over && !reflow) return { text: reply, settled: false };
   return { text: bubblesWithin(reply, LIT_WALK_BUBBLE_MAX), settled: true };
+}
+
+/** A bubble ends inside a program name or between a time and the place after it. */
+function listingBreaksName(reply: string): boolean {
+  const bubbles = splitBlankLineBubbles(reply);
+  for (let index = 0; index < bubbles.length - 1; index += 1) {
+    const left = bubbles[index] ?? '';
+    const right = bubbles[index + 1] ?? '';
+    if (/[-–—]\s*$/u.test(left)) return true;
+    if (/,\s*$/u.test(left) && /^\p{Lu}/u.test(right)) return true;
+  }
+  return false;
 }
 
 /**
@@ -5774,11 +5859,19 @@ export function parseReplyTool(raw: unknown): FriendComposed {
   return composedFromReply(replySchema.parse(raw));
 }
 
-function intakeRoutedModel(): string | undefined {
+/**
+ * The model the intake client actually calls. The client is built with
+ * {@link intakeTriageEnv}, which moves a raw gemini-3.8-flash route to
+ * gemini-4-hydrogen. The lane name is not that model: the client pins the route.
+ */
+export function intakeVoiceModel(): string {
   try {
-    return resolveTaskRoute('background_classify_extract').model ?? undefined;
+    return (
+      resolveTaskRoute('background_classify_extract', intakeTriageEnv()).model ??
+      INTAKE_TRIAGE_MODEL
+    );
   } catch {
-    return undefined;
+    return INTAKE_TRIAGE_MODEL;
   }
 }
 
@@ -5829,7 +5922,7 @@ export function createFriendVoiceComposer(client: AgentClient | null): FriendVoi
           stage: 'model',
           ms: performance.now() - started,
           lane: lane.model,
-          model: intakeRoutedModel(),
+          model: intakeVoiceModel(),
           attempt: attemptNo,
           prompt: short || rewrite ? 'short' : 'full',
           ...(options?.fast ? { fast: true } : {}),

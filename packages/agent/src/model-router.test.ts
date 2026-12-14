@@ -128,8 +128,19 @@ describe('task routes default to Gemini', () => {
     });
     expect(resolveTaskFallback('parent_reply', env)).toEqual({
       provider: 'gemini',
-      model: 'gemini-3.8-flash',
+      model: 'gemini-4-hydrogen',
     });
+  });
+
+  it('never resolves a fallback to the retired Flash model', () => {
+    expect(GEMINI_FLASH_MODEL).toBe('gemini-4-hydrogen');
+    expect(GEMINI_FLASH_MODEL).not.toBe('gemini-3.8-flash');
+    expect(
+      resolveTaskFallback('background_classify_extract', {
+        MODEL_FALLBACK_BACKGROUND_CLASSIFY_EXTRACT: 'gemini:gemini-3.8-flash',
+      }),
+    ).toEqual({ provider: 'gemini', model: 'gemini-4-hydrogen' });
+    expect(resolveTaskRoute('background_classify_extract', {}).model).toBe('gemini-4-hydrogen');
   });
 
   it('reads the grader provider without pinning a model', () => {
@@ -781,7 +792,7 @@ describe('gemini signatures on failover', () => {
       model: string;
       messages: typeof params.messages;
     };
-    expect(request.model).toBe('gemini-3.8-flash');
+    expect(request.model).toBe('gemini-4-hydrogen');
     expect(request.messages).toBe(params.messages);
     expect(request.messages).toContain(assistant);
     expect(assistant.content).toEqual([text, tool]);

@@ -9,9 +9,11 @@ import {
   type FriendVoiceInput,
   OPENING_ATTEMPT_TIMEOUT_MS,
   createFriendVoiceComposer,
+  friendComposePrompt,
   friendFactSlots,
   friendVoiceContext,
   friendVoiceSystem,
+  intakeVoiceModel,
   judgeFriendReply,
   katWalkProblem,
   onboardingReplyToolSchema,
@@ -21,6 +23,7 @@ import {
   retryProblem,
   settleLitWalkReply,
   speakFriend,
+  splitFindShowText,
   stepAfterCapture,
   tidyProse,
   yesToLink,
@@ -373,6 +376,30 @@ describe('lit: the judge on the one-link ask', () => {
     expect(bubbles.every((bubble) => bubble.length <= 80)).toBe(true);
     expect(bubbles.some((bubble) => bubble.includes('Agincourt Cmty Rec Centre'))).toBe(true);
     expect(settled.text.replace(/\s+/g, ' ').trim()).toBe(venue);
+    const named =
+      'Adapted Ultra Swim - Advanced, Sun 9:15 AM at the pool, and there is room for a six-year-old.';
+    expect(named.length).toBeGreaterThan(80);
+    const nameBubbles = settleLitWalkReply(named).text.split('\n\n');
+    expect(nameBubbles.every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(nameBubbles.some((bubble) => bubble.includes('Adapted Ultra Swim - Advanced'))).toBe(
+      true,
+    );
+    expect(nameBubbles.some((bubble) => bubble.endsWith('Swim -'))).toBe(false);
+    const place =
+      'Adapted Ultra Swim runs Wed 4:15-4:45 PM, Agincourt Community Centre, and there is room this month for them.';
+    expect(place.length).toBeGreaterThan(80);
+    const placeBubbles = settleLitWalkReply(place).text.split('\n\n');
+    expect(placeBubbles.every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(placeBubbles.join(' ')).toContain('4:15-4:45 PM, Agincourt');
+    expect(placeBubbles.some((bubble) => bubble.startsWith('Agincourt'))).toBe(false);
+    const broken =
+      'Adapted Ultra Swim -\n\nAdvanced, Sun 9:15 AM at the community pool for a six-year-old this weekend.';
+    const reflowed = settleLitWalkReply(broken, true).text;
+    expect(reflowed).toContain('Adapted Ultra Swim - Advanced');
+    expect(reflowed.split('\n\n').some((bubble) => bubble.endsWith('Swim -'))).toBe(false);
+    const found = splitFindShowText(broken);
+    expect(found.some((bubble) => bubble.includes('Adapted Ultra Swim - Advanced'))).toBe(true);
+    expect(found.some((bubble) => bubble.endsWith('Swim -'))).toBe(false);
   });
 
   it('sends an answer to their question without the connect ask', () => {
@@ -972,5 +999,101 @@ describe('lit: a health activity is not repeated', () => {
     expect(spoken.body.toLowerCase()).not.toContain('speech');
     expect(spoken.body).toContain('Ballet');
     expect(spoken.body).toContain('?');
+  });
+});
+
+describe('a listing walk', () => {
+  const checklist: OnboardingChecklist = {
+    postal: true,
+    kids: true,
+    ages: true,
+    name: true,
+    activities: false,
+    google: false,
+    gmail: false,
+    calendar: false,
+    schedule: false,
+    coparent: false,
+  };
+  const line = '{"name":"Tot Swim"}';
+
+  it('judges the listing on the first try, not as a Gmail ask', async () => {
+    lit();
+    vi.stubEnv(FRIEND_VOICE_MODEL_FIELDS_ENABLED_ENV, 'true');
+    const seen: string[] = [];
+    const spoken = await speakFriend(
+      {
+        async compose(_input, options) {
+          seen.push(options?.prompt ?? 'full');
+          return {
+            reply: 'Tot Swim is on.\n\nWhich of these works?',
+            capture: { activities: [{ child: null, activity: 'swim', when: null }] },
+            asks: true,
+            parentQuestion: false,
+            connectorsOffered: [],
+            joinPointer: null,
+            claimsSaved: false,
+            asksCount: 1,
+            asksName: false,
+            speaksAsParent: false,
+            joinInProse: false,
+            messageIsYes: false,
+            messageOnlyName: null,
+            questionBeforeList: false,
+          };
+        },
+      },
+      blank({
+        step: 'activities',
+        parentWords: 'swim lessons',
+        parentName: 'Sam',
+        checklist,
+        findLines: [line],
+        search: { ran: true, empty: false },
+      }),
+      { page: async () => undefined, hedge: true },
+    );
+    expect(seen).toEqual(['short']);
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body).toContain('Tot Swim');
+    const problem = retryProblem(
+      'topic',
+      undefined,
+      blank({
+        step: 'activities',
+        findLines: [line],
+        search: { ran: true, empty: false },
+      }),
+    );
+    expect(problem).toContain('one question about the listing');
+    expect(problem).not.toMatch(/asks to connect their Gmail/);
+  });
+
+  it('tells the short prompt to stay on the listing', async () => {
+    lit();
+    const listing = blank({
+      step: 'activities',
+      findLines: [line],
+      checklist,
+      search: { ran: true, empty: false },
+    });
+    const built = await friendComposePrompt(listing, true);
+    expect(built.system).toContain("one question about the listing, not the parent's name");
+    expect(built.system).toContain('asksName` is false');
+    const ctx = friendVoiceContext(listing) as { next?: string | null; alsoOpen?: string | null };
+    if ('next' in ctx) expect(ctx.next).toBeNull();
+    if ('alsoOpen' in ctx) expect(ctx.alsoOpen).toBeNull();
+    const open = friendVoiceContext(blank({ step: 'activities', findLines: [], checklist })) as {
+      next?: string | null;
+      alsoOpen?: string | null;
+    };
+    expect(open.next === 'google' || open.alsoOpen === 'google').toBe(true);
+  });
+
+  it('labels the model the intake client calls', () => {
+    expect(intakeVoiceModel()).toBe('gemini-4-hydrogen');
+    vi.stubEnv('MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT', 'gemini:gemini-3.8-flash');
+    expect(intakeVoiceModel()).toBe('gemini-4-hydrogen');
+    expect(intakeVoiceModel()).not.toBe('gemini-3.8-flash');
   });
 });

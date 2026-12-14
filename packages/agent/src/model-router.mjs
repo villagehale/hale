@@ -62,6 +62,7 @@ import { DEFAULT_GEMINI_MODEL, createGeminiGraderClient, geminiModelId } from '.
 import {
   DEFAULT_GEMINI_RUNTIME_MODEL,
   GEMINI_FLASH_MODEL,
+  callableGeminiModel,
   createGeminiClient,
 } from './gemini-provider.mjs';
 
@@ -396,14 +397,21 @@ export function resolveTaskRoute(taskClass, env = process.env, scope = 'runtime'
   return defaultGcpRoute(taskClass);
 }
 
+function withoutRetiredGemini(route) {
+  if (!route || route.provider !== 'gemini') return route;
+  const model = callableGeminiModel(route.model);
+  return model === route.model ? route : { ...route, model };
+}
+
 export function resolveTaskFallback(taskClass, env = process.env) {
   assertClass(taskClass);
   const suffix = taskClass.toUpperCase();
   const specific = read(env, `MODEL_FALLBACK_${suffix}`);
-  if (specific) return parseProviderModel(specific, `MODEL_FALLBACK_${suffix}`);
+  if (specific)
+    return withoutRetiredGemini(parseProviderModel(specific, `MODEL_FALLBACK_${suffix}`));
   const entry = jsonClass(env, taskClass);
   if (typeof entry?.fallback === 'string') {
-    return parseProviderModel(entry.fallback, 'MODEL_ROUTES');
+    return withoutRetiredGemini(parseProviderModel(entry.fallback, 'MODEL_ROUTES'));
   }
   return null;
 }
@@ -1082,7 +1090,8 @@ export function withProviderFailover(primary, options) {
       options.primaryModel ?? params?.model,
     );
   const fallbackParams = (params) => {
-    const model = options.fallback.model ?? options.primaryModel ?? params?.model ?? null;
+    const named = options.fallback.model ?? options.primaryModel ?? params?.model ?? null;
+    const model = options.fallback.provider === 'gemini' ? callableGeminiModel(named) : named;
     const base = paramsForFallback(params, options.fallback.provider);
     const next = base && typeof base === 'object' ? { ...base, model } : { model };
     return prepareParentReply(next, options.taskClass, options.fallback.provider, model);
