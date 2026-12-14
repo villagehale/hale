@@ -214,6 +214,7 @@ function planFacts(input: {
     run: null,
     language: input.language,
     parentWords: input.parentWords,
+    intakeOffer: true,
     activityLabel: input.activity?.name ?? input.terms?.name ?? null,
     ...(venue ? { venue } : {}),
     ...(childAge ? { childAge } : {}),

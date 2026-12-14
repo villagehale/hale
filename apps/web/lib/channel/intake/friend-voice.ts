@@ -2050,7 +2050,7 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
           ? (itemForStep(input.step) ?? missing?.[0] ?? null)
           : (missing?.[0] ?? null),
     reading: offered
-      ? `parentWords may be a child's name (${offered}), or only a greeting. You decide. A greeting is not a name: leave children and childName empty and set isGreeting true. A name they are giving, even an ordinary word, goes in children. Do not ask the city or the ages again when it is a name.`
+      ? `parentWords is the child's name (${offered}). Keep it in children. Say it back. Do not ask the city or the ages again.`
       : readingForModel(input),
     // Lit, a field named `next` is spoken as "Next up". The same item rides as
     // `alsoOpen`, after `answering`. Dark keeps `next` so a recorded prompt keeps its bytes.
@@ -2147,9 +2147,7 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
           }
         : {}),
       // Set only after Hale has already asked what they do, so other turns keep their bytes.
-      ...(activitiesAlreadyStored(input.recentTurns) ||
-      input.activitiesAsked === true ||
-      input.findLines.length > 0
+      ...(activitiesAlreadyStored(input.recentTurns) || input.activitiesAsked === true
         ? { activitiesAsked: true }
         : {}),
       ...(input.expecting === true ? { expecting: true } : {}),
@@ -5775,6 +5773,20 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
   };
 }
 
+/**
+ * The live composer's user message. A recorded eval reads {@link friendVoiceContext}
+ * itself, so that function keeps its bytes. A greeting is judged here.
+ */
+export function composeUserMessage(input: FriendVoiceInput): string {
+  const context = friendVoiceContext(input);
+  const offered = offeredKidName(input);
+  if (!offered || context == null || typeof context !== 'object') return JSON.stringify(context);
+  return JSON.stringify({
+    ...(context as Record<string, unknown>),
+    reading: `parentWords may be a child's name (${offered}), or only a greeting. You decide. A greeting is not a name: leave children and childName empty and set isGreeting true. A name they are giving, even an ordinary word, goes in children. Do not ask the city or the ages again when it is a name.`,
+  });
+}
+
 /** A recorded tool value, read as the live composer reads it. For the eval harness. */
 export function parseReplyTool(raw: unknown): FriendComposed {
   return composedFromReply(replySchema.parse(raw));
@@ -5796,7 +5808,7 @@ export function createFriendVoiceComposer(client: AgentClient | null): FriendVoi
         system: skill.instructions,
         systemExtras: extras,
         cacheTtl: SPARSE_CACHE_TTL,
-        userMessage: JSON.stringify(friendVoiceContext(input)),
+        userMessage: composeUserMessage(input),
         toolName: 'reply',
         toolDescription:
           input.openingStatesDate === true

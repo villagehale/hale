@@ -943,6 +943,10 @@
     "file": "signup-plan-hardening.md",
     "sha256": "8305200e0f8e43a9b123c143b014f9f44a04a1d652ca4bb139f12d5de13ac561"
   },
+  "signup-plan-intake-offer.md": {
+    "file": "signup-plan-intake-offer.md",
+    "sha256": "cca9e25863a8203b7c456468524d2eca158c683365676c7d284dda85f2118b11"
+  },
   "signup-plan-read-terms.md": {
     "file": "signup-plan-read-terms.md",
     "sha256": "0b08905caf37f60aee5bcb91aa76918f661268eb14e08b0ec2072218741a39ff"
@@ -961,7 +965,7 @@
   },
   "signup-plan-this-turn.md": {
     "file": "signup-plan-this-turn.md",
-    "sha256": "446fad1a0b6f82fe88cbd796fff641fa35d0b0d3ca036b38c9148fafb15043a8"
+    "sha256": "06706b3ce00595184e397c48979e23bd9a5a5a3fe6f1cfac34aa86fa2958e4fc"
   },
   "signup-preflight-read.md": {
     "file": "signup-preflight-read.md",

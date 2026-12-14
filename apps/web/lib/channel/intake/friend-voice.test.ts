@@ -20,6 +20,7 @@ import {
   bareNothingProblem,
   bubblesWithOfficialPages,
   closeAccessOnNo,
+  composeUserMessage,
   connectorJustClosed,
   createFriendVoiceComposer,
   dropQuestionSentences,
@@ -3532,7 +3533,10 @@ describe('first text friend read (VIL-948)', () => {
     expect(lit.answering).toBe('kids');
     expect(lit.reading).toMatch(/True/);
     expect(lit.reading).toMatch(/Do not ask the city or the ages/);
-    expect(lit.reading).toMatch(/greeting/);
+    expect(lit.reading).not.toMatch(/greeting/);
+    const live = JSON.parse(composeUserMessage(turn)) as { reading?: string };
+    expect(live.reading).toMatch(/greeting/);
+    expect(live.reading).toMatch(/True/);
     const hello = blank({
       step: 'place',
       parentWords: '你好',

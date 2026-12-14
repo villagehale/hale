@@ -119,6 +119,11 @@ export interface PlanReplyFacts {
    * `months` is the remainder after `years`, not the total.
    */
   childAge?: { years: number; months: number } | null;
+  /**
+   * An intake link offer. Absent on every other plan text, so those requests
+   * keep the system they were recorded with.
+   */
+  intakeOffer?: boolean;
 }
 
 /** Include the class name when one was stored, so the writer can say it. */
@@ -148,6 +153,8 @@ export const SIGNUP_PENDING_APPROVAL_REPLY_SKILL = 'signup-pending-approval-repl
  * and the first-person stops live.
  */
 export const SIGNUP_PLAN_THIS_TURN_SKILL = 'signup-plan-this-turn';
+/** Intake link offers only. Other plan texts do not load it, so their recordings stay. */
+export const SIGNUP_PLAN_INTAKE_OFFER_SKILL = 'signup-plan-intake-offer';
 export const SIGNUP_PLAN_REPLY_TOOL = 'signup_plan_reply';
 export const SIGNUP_PLAN_REPLY_TOOL_DESCRIPTION =
   'Write the one text the parent sees about this registration plan.';
@@ -498,6 +505,9 @@ export async function planReplySystem(
   }
   if (planReplyUsesThisTurnSkill(facts)) {
     system = `${system}\n\n${(await loadCronSkill(SIGNUP_PLAN_THIS_TURN_SKILL)).instructions}`;
+  }
+  if (facts.intakeOffer === true) {
+    system = `${system}\n\n${(await loadCronSkill(SIGNUP_PLAN_INTAKE_OFFER_SKILL)).instructions}`;
   }
   return system;
 }
