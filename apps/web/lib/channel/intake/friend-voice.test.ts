@@ -1326,7 +1326,9 @@ describe('speakFriend', () => {
     const spoken = await speakFriend(
       {
         async compose() {
-          const reply = replies[Math.min(calls, replies.length - 1)] ?? replies[1];
+          const reply =
+            replies[Math.min(calls, replies.length - 1)] ??
+            'I can fill that in and stop at payment.';
           calls += 1;
           return { reply, signupAsk: true };
         },
