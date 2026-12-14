@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_GFcga4S8EpzP0_gPir7qmQo",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"text\":\"Ada 的 Little Kickers（周六 9:30）12月1日早上 7:00 开放报名。要我到点帮你填好报名表、停在付款那一步让你点一下完成吗？你自己也可以用手机或电脑同时排队，这样家里有两个位置。\"}",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 3403,
+      "output_tokens": 727,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}
