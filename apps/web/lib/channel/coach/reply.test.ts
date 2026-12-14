@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { smsSegments } from '~/lib/channel/sms-segments';
+import { loadCronSkill } from '~/lib/cron/skill';
 import { linkRef } from './activity-links';
 import {
   joinReplyBubbles,
@@ -11,6 +12,7 @@ import {
   splitReplyBubbles,
   toSmsBubbles,
   toSmsReply,
+  usesFormalChineseYou,
 } from './reply';
 
 /**
@@ -866,17 +868,10 @@ describe('settleKatReplyBubbles', () => {
   const LONG =
     'Saturday parent and child swim at the Wellesley pool starts at ten and it fits a four year old who already likes being in the water with you on a weekend morning';
 
-  it('repacks a long bubble into short ones and keeps every word', () => {
+  it('keeps one sentence whole past 160 characters and keeps the page its own bubble', () => {
     expect(LONG.length).toBeGreaterThan(160);
     const bubbles = settleKatReplyBubbles([LONG, PAGE]);
-    expect(bubbles.at(-1)).toBe(PAGE);
-    const words = bubbles.slice(0, -1);
-    expect(words.length).toBeGreaterThan(1);
-    expect(words.every((bubble) => bubble.length <= 120)).toBe(true);
-    expect(
-      words.filter((bubble) => bubble.length <= 80).length / words.length,
-    ).toBeGreaterThanOrEqual(0.8);
-    expect(words.join(' ')).toBe(LONG);
+    expect(bubbles).toEqual([LONG, PAGE]);
   });
 
   it('keeps each single-newline line when kat breaks are opened', () => {
@@ -905,15 +900,21 @@ describe('settleKatReplyBubbles', () => {
     }
   });
 
-  it('breaks a sentence past 120 characters at a space', () => {
-    const sentence =
-      'Croque Matin is drop-in, so no sign-up needed and you can just show up any time between ten and eleven in the morning this week';
-    expect(sentence.length).toBeGreaterThan(120);
-    const bubbles = settleKatReplyBubbles([sentence]);
-    expect(bubbles.length).toBeGreaterThan(1);
-    expect(bubbles.every((bubble) => bubble.length <= 80)).toBe(true);
-    expect(bubbles.join(' ')).toBe(sentence);
-    expect(bubbles.every((bubble) => !bubble.startsWith('so '))).toBe(true);
+  it('keeps a sentence through 160 characters, including a place, a price, and a date', () => {
+    const delpark =
+      'Saturday parent and tot swim starts Jan 3 at Delpark Homes Community Centre, for ages 4 and up ($274).';
+    const price =
+      'Register for the Saturday class ($189 if paid by Dec 22). It is at the community centre near the park.';
+    expect(delpark.length).toBeGreaterThan(80);
+    expect(delpark.length).toBeLessThanOrEqual(160);
+    expect(settleKatReplyBubbles([delpark])).toEqual([delpark]);
+    expect(delpark).toContain('at Delpark Homes Community Centre');
+    const bubbles = settleKatReplyBubbles([price]);
+    expect(bubbles[0]).toContain('($189 if paid by Dec 22)');
+    expect(bubbles.some((bubble) => bubble.endsWith('Dec'))).toBe(false);
+    expect(bubbles.some((bubble) => bubble.endsWith(','))).toBe(false);
+    expect(bubbles.some((bubble) => bubble.endsWith(':'))).toBe(false);
+    expect(bubbles.join(' ')).toBe(price);
   });
 
   it('leaves a short bubble as the model wrote it', () => {
@@ -940,11 +941,12 @@ describe('settleKatReplyBubbles', () => {
     const words = bubbles.filter((bubble) => bubble !== ask);
     expect(bubbles.at(-1)).toBe(ask);
     expect(words.length).toBeGreaterThan(1);
-    expect(words.every((bubble) => bubble.length <= 120)).toBe(true);
-    expect(
-      bubbles.filter((bubble) => bubble.length <= 80).length / bubbles.length,
-    ).toBeGreaterThanOrEqual(0.8);
-    expect(words.join(' ').replace(/,/gu, '')).toBe(find.replace(/,/gu, ''));
+    expect(words).toContain(
+      "For the weekend, there's Toddler story time at Toronto Public Library, Saturday Dec 5 at 10:30am.",
+    );
+    expect(words.every((bubble) => bubble.length <= 160)).toBe(true);
+    expect(words.some((bubble) => bubble.endsWith(','))).toBe(false);
+    expect(words.join(' ')).toBe(find);
   });
 
   it('breaks two sentences that together pass one phone line', () => {
@@ -968,10 +970,34 @@ describe('settleKatReplyBubbles', () => {
       'Anytime. Have a great Saturday.',
     ];
     const bubbles = lines.flatMap((line) => settleKatReplyBubbles([line]));
-    const short = bubbles.filter((bubble) => bubble.length <= 80).length;
+    expect(settleKatReplyBubbles([lines[2] as string])).toEqual([lines[2]]);
+    expect(settleKatReplyBubbles([lines[4] as string])).toEqual([lines[4]]);
     expect(bubbles.length).toBeGreaterThanOrEqual(6);
-    expect(short / bubbles.length).toBeGreaterThanOrEqual(0.8);
-    expect(Math.max(...bubbles.map((bubble) => bubble.length))).toBeLessThanOrEqual(120);
+    expect(Math.max(...bubbles.map((bubble) => bubble.length))).toBeLessThanOrEqual(160);
+    expect(bubbles.some((bubble) => bubble.endsWith(','))).toBe(false);
+    expect(bubbles.some((bubble) => bubble.endsWith(':'))).toBe(false);
     expect(bubbles.every((bubble) => bubble.length > 0)).toBe(true);
+  });
+});
+
+describe('casual Chinese', () => {
+  it('fails on 您 in a zh reply', async () => {
+    const coach = await loadCronSkill('coach-channel-sms');
+    const friend = await loadCronSkill('onboarding-friend');
+    expect(coach.instructions).toContain('Chinese is casual, the way a friend texts, never 您.');
+    expect(friend.instructions).toContain('Chinese is casual, the way a friend texts.');
+    expect(friend.instructions).toContain('您');
+    expect(usesFormalChineseYou('您好，这周六有游泳课。')).toBe(true);
+    expect(usesFormalChineseYou('你好，这周六有游泳课。')).toBe(false);
+  });
+
+  it('says a find the way a friend would, and keeps the program name and link exact', async () => {
+    const skill = await loadCronSkill('coach-kat-reply');
+    expect(skill.instructions).toContain(
+      "Say the find the way you'd text a friend: react to what they asked, in the first person where it fits, and name the program in plain words rather than pasting its catalogue title.",
+    );
+    expect(skill.instructions).toContain('real name stays exact');
+    expect(skill.instructions).toContain('its link stays exact');
+    expect(skill.instructions).not.toMatch(/Here's what I found|Want me to grab you a spot/);
   });
 });

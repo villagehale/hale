@@ -1693,7 +1693,7 @@ const NAME_ASK =
   /what (?:should|can|do|shall) i call you|what['’]?s your name|your name\?|comment (?:je )?(?:dois|peux)[- ]?(?:je )?t['’]appeler|ton (?:pr[ée]nom|nom)\s*\?/i;
 const NAME_STEPS = new Set<FriendStep>(['names', 'name_confirm', 'name_reply', 'find_empty']);
 
-/** Steps that end with no question. find_show shows; the name ask is the next bubble. */
+/** Steps that end with no question. find_show shows the programs and asks nothing. */
 const ZERO_QUESTION_STEPS = new Set<FriendStep>(['stop_asking', 'connected', 'ack', 'find_show']);
 
 /** Steps that are not an ask: the walk's next item is not theirs to raise. */
@@ -2111,6 +2111,69 @@ const PLAIN_YES =
 const NOT_A_NAME = /^(?:no|nope|nah|hi|hey|hello)$/i;
 
 /**
+ * Hellos the first text must not file as a child. A token set plus structure:
+ * a listed hello with its last letter held, and a short Han hello whose every
+ * character is a hello character. There is no greeting field on the tool.
+ */
+const GREETING_TOKENS = new Set([
+  'hi',
+  'hey',
+  'hello',
+  'hola',
+  'bonjour',
+  'salut',
+  'ciao',
+  'namaste',
+  '你好',
+  '哈喽',
+  '嗨',
+  '您好',
+]);
+const CJK_HELLO_CHARS = new Set(['你', '好', '哈', '喽', '囉', '嗨', '您', '呀', '啊']);
+
+export function isLoneGreeting(text: string): boolean {
+  const stripped = text
+    .trim()
+    .replace(/^[\s¡¿"'“”「」]+/u, '')
+    .replace(/[\s!?.…,~，。！？、~～]+$/u, '')
+    .trim();
+  if (stripped.length === 0 || /\d/u.test(stripped)) return false;
+  if (elongatedGreeting(stripped.toLowerCase())) return true;
+  const chars = [...stripped];
+  return chars.length <= 4 && chars.every((char) => CJK_HELLO_CHARS.has(char));
+}
+
+function elongatedGreeting(folded: string): boolean {
+  for (const word of GREETING_TOKENS) {
+    if (!folded.startsWith(word)) continue;
+    const rest = folded.slice(word.length);
+    if (rest.length === 0) return true;
+    const last = word[word.length - 1] ?? '';
+    if (last !== '' && rest === last.repeat(rest.length)) return true;
+  }
+  return false;
+}
+
+/**
+ * A greeting the model filed as a name is not one. No greeting classifier
+ * exists on the tool; the words themselves are the check.
+ */
+export function dropGreetingAsName<
+  T extends { childName?: string | null; messageOnlyName?: string | null },
+>(composed: T): T {
+  const childName =
+    composed.childName && isLoneGreeting(composed.childName) ? null : composed.childName;
+  const messageOnlyName =
+    composed.messageOnlyName && isLoneGreeting(composed.messageOnlyName)
+      ? null
+      : composed.messageOnlyName;
+  if (childName === composed.childName && messageOnlyName === composed.messageOnlyName) {
+    return composed;
+  }
+  return { ...composed, childName, messageOnlyName };
+}
+
+/**
  * VIL-948. A whole message that is one name, while the kids' names are still open.
  * "Yes" and a greeting are not names. Dark, and once the kids are named, this is null
  * so the context keeps its bytes.
@@ -2122,9 +2185,10 @@ export function offeredKidName(
 ): string | null {
   if (!firstTextFriendReadEnabled()) return null;
   if (input.checklist?.kids === true) return null;
+  if (isLoneGreeting(input.parentWords)) return null;
   const trimmed = input.parentWords.trim().replace(/[.!]+$/u, '');
   if (!/^\p{L}[\p{L}'’-]*$/u.test(trimmed)) return null;
-  if (PLAIN_YES.test(trimmed) || NOT_A_NAME.test(trimmed)) return null;
+  if (PLAIN_YES.test(trimmed) || NOT_A_NAME.test(trimmed) || isLoneGreeting(trimmed)) return null;
   return trimmed;
 }
 const LONE_NAME = /^\p{Lu}[\p{L}'’-]+(?:\s\p{Lu}[\p{L}'’-]+)?[.!]?$/u;
@@ -2619,41 +2683,25 @@ export function peelFriendAsk(prose: string): { lead: string; ask: string } {
 }
 
 /**
- * A find bubble the model already kept short stays as written. A longer one is
- * split at the model's own sentence ends into bubbles of about 80 characters
- * and at most two lines. A single sentence past that stays whole, and a bubble
- * that is only a URL stays whole. Nothing is dropped.
+ * A find bubble. An empty frame sends nothing. A line break is a program, so
+ * each line is its own bubble. A line of several sentences breaks only at
+ * those ends. A single sentence stays whole, and a bubble that is only a URL
+ * stays whole. Nothing is dropped.
  */
 export function splitFindShowText(text: string): string[] {
   const trimmed = text.trim();
   if (trimmed.length === 0) return [];
   if (absoluteHttpsUrl(trimmed) === trimmed) return [trimmed];
-  const lineCount = (value: string) => value.split('\n').length;
-  const fits = (value: string) => value.length <= KAT_BUBBLE_SOFT && lineCount(value) <= 2;
-  if (fits(trimmed)) return [trimmed];
   const bubbles: string[] = [];
-  let current = '';
-  const push = () => {
-    if (current) bubbles.push(current);
-    current = '';
-  };
   for (const line of trimmed.split(/\n+/u)) {
     const row = line.trim();
     if (!row) continue;
-    for (const piece of sentencePieces(row)) {
-      if (!current) {
-        current = piece;
-        continue;
-      }
-      const onNextLine = `${current}\n${piece}`;
-      if (!current.includes('\n') && fits(onNextLine)) current = onNextLine;
-      else {
-        push();
-        current = piece;
-      }
+    if (absoluteHttpsUrl(row) === row) {
+      bubbles.push(row);
+      continue;
     }
+    for (const piece of sentencePieces(row)) bubbles.push(piece);
   }
-  push();
   return bubbles;
 }
 
@@ -3856,6 +3904,8 @@ export async function speakFriend(
         capture = closeAccessOnNo(capture, input, composed);
       }
       if (firstTextFriendReadEnabled() && composed.expecting === true) capture.expecting = true;
+      // A greeting filed as a name is not one. No greeting field exists to read.
+      composed = dropGreetingAsName(composed);
       // The model's fields, not the parent's words. An omitted field changes nothing.
       if (input.parentWords.trim().length > 0) capture = applyModelAnswer(capture, composed);
       if (composed.deniesCapability === true) {
@@ -5368,14 +5418,6 @@ export function tidyProse(
   if (about) {
     const other = about === 'gmail' ? /\b(calendars?|calendrier|agenda)\b/i : /\bgmail\b/i;
     sentences = sentences.filter((sentence) => !other.test(sentence));
-  }
-  // The map opener is one framing sentence; the group leads say the rest.
-  // Length is not a reason to drop it.
-  if (input.step === 'find_show') {
-    const opener = sentences.find(
-      (sentence) => !sentence.includes('?') && sentence.split(/\s+/u).length >= 3,
-    );
-    sentences = opener ? [opener] : [];
   }
   // Lit walk. The model's own line breaks are its bubbles; joining them with spaces
   // would turn two short bubbles back into one long one.

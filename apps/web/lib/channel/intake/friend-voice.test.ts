@@ -23,11 +23,13 @@ import {
   connectorJustClosed,
   createFriendVoiceComposer,
   dropQuestionSentences,
+  dropGreetingAsName,
   friendReadProblem,
   friendReplySchemaForTurn,
   friendVoiceContext,
   friendVoiceSystem,
   friendWeekAction,
+  isLoneGreeting,
   judgeFriendReply,
   katWalkProblem,
   lastInboundFact,
@@ -101,6 +103,9 @@ describe('friend voice brief', () => {
     vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
     const addendum = (await loadCronSkill('first-text-friend')).instructions;
     expect((await friendVoiceSystem({ step: 'ack' }, false)).system).toBe(`${base}\n\n${addendum}`);
+    expect(addendum).toContain('A lone greeting is not a name');
+    expect(addendum).toContain('ask which city they are in');
+    expect(addendum).toContain('and it is not a greeting');
     vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
   });
 
@@ -673,6 +678,9 @@ describe('onboarding friend fixtures', () => {
     expect(skill.instructions).toContain('A take-back is not a name');
     expect(skill.instructions).toContain('casual shorthand for letting go');
     expect(skill.instructions).toContain('asks what to call them');
+    expect(skill.instructions).toContain('Chinese is casual, the way a friend texts.');
+    expect(skill.instructions).toContain('Leave `reply` empty');
+    expect(skill.instructions).not.toContain('the name ask is the next message');
     expect(skill.instructions).not.toContain("I'll call you");
     expect(skill.instructions).not.toContain("Je t'appelle");
   });
@@ -751,9 +759,15 @@ describe('onboarding friend fixtures', () => {
         const body = fixtureBody(turn);
         expect(body, `${conversation.id} / ${turn.title}`).not.toContain('?');
         const bubbles = body.split('\n\n');
+        const leadLines = (turn.groupLeads ?? []).flatMap((lead) =>
+          lead.split('\n').filter((line) => line.trim().length > 0),
+        );
         expect(bubbles.length).toBeGreaterThanOrEqual(2);
-        expect(bubbles.length).toBeLessThanOrEqual(4);
-        for (const line of turn.input.findLines) expect(body).toContain(line);
+        expect(bubbles.length).toBeLessThanOrEqual(1 + leadLines.length);
+        for (const line of turn.input.findLines) {
+          expect(body).toContain(line);
+          expect(bubbles.filter((bubble) => bubble.includes(line))).toHaveLength(1);
+        }
       }
     }
   });
@@ -1287,6 +1301,15 @@ describe('speakFriend', () => {
       error.mockRestore();
       warn.mockRestore();
     }
+  });
+
+  it('starts a listing on the first program, one bubble each', () => {
+    const programs = '周六亲子游泳，适合4岁。\n周六故事会，适合3到5岁。';
+    expect(splitFindShowText('')).toEqual([]);
+    expect(splitFindShowText(programs)).toEqual(['周六亲子游泳，适合4岁。', '周六故事会，适合3到5岁。']);
+    expect(
+      assembleFindShowBubbles('', [{ category: 'weekend', lines: ['swim', 'stories'] }], [programs]),
+    ).toEqual(['周六亲子游泳，适合4岁。', '周六故事会，适合3到5岁。']);
   });
 
   it('keeps a long find_show opener and a long map, and does not page', async () => {
@@ -3498,6 +3521,52 @@ describe('first text friend read (VIL-948)', () => {
     expect(lit.answering).toBe('kids');
     expect(lit.reading).toMatch(/True/);
     expect(lit.reading).toMatch(/Do not ask the city or the ages/);
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
+  });
+
+  it('does not take a lone greeting as the child, in any language', () => {
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    const greetings = [
+      '你好',
+      '哈喽',
+      '嗨',
+      '您好',
+      'hola',
+      'bonjour',
+      'salut',
+      'ciao',
+      'namaste',
+      'Bonjour!',
+      '¡Hola!',
+      'hiii',
+      'heyyy',
+    ];
+    for (const greeting of greetings) {
+      const turn = blank({
+        step: 'place',
+        parentWords: greeting,
+        checklist: openChecklist,
+        introduce: true,
+      });
+      expect(isLoneGreeting(greeting), greeting).toBe(true);
+      expect(offeredKidName(turn), greeting).toBeNull();
+      const ctx = friendVoiceContext(turn) as { answering: string | null; reading: string | null };
+      expect(ctx.answering, greeting).not.toBe('kids');
+      expect(String(ctx.reading ?? ''), greeting).not.toMatch(/child's name/);
+    }
+    expect(isLoneGreeting('Maya')).toBe(false);
+    expect(isLoneGreeting('明华')).toBe(false);
+    expect(
+      offeredKidName(blank({ step: 'place', parentWords: 'Maya', checklist: openChecklist })),
+    ).toBe('Maya');
+    expect(dropGreetingAsName({ childName: '你好', messageOnlyName: 'bonjour' })).toEqual({
+      childName: null,
+      messageOnlyName: null,
+    });
+    expect(dropGreetingAsName({ childName: 'Maya', messageOnlyName: null })).toEqual({
+      childName: 'Maya',
+      messageOnlyName: null,
+    });
     vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
   });
 

@@ -83,7 +83,25 @@ export interface FirstTouchPlace {
 const POSTAL_IN_TEXT =
   /(?:^|[^A-Za-z0-9])([ABCEGHJKLMNPRSTVXY]\d[A-Za-z])(?:[ -]?(\d[A-Za-z]\d))?(?![A-Za-z0-9])/i;
 const ZIP_ONLY = /^(\d{5})(?:-(\d{4}))?[.!?]*$/;
-const PLACE_CUE = /\b(?:zip|zips|postal|postcode|live|lives|living|located|in|from|near|around)\b/i;
+/**
+ * A ZIP in a sentence counts when one of these is a whole word in the window
+ * before it. Tokens, not a `\b(a|b)\b` regex: that shape is the word-list
+ * allowlist, and it may only shrink.
+ */
+const PLACE_WORDS = new Set([
+  'zip',
+  'zips',
+  'postal',
+  'postcode',
+  'live',
+  'lives',
+  'living',
+  'located',
+  'in',
+  'from',
+  'near',
+  'around',
+]);
 
 /**
  * A postal code or a city the model already pulled out as its own field.
@@ -151,10 +169,17 @@ function offeredUsZip(body: string): string | null {
     const zip = match[1];
     if (!zip || match.index === undefined) continue;
     const before = body.slice(Math.max(0, match.index - 40), match.index);
-    if (!PLACE_CUE.test(before)) continue;
+    if (!windowHasPlaceWord(before)) continue;
     return match[2] ? `${zip}-${match[2]}` : zip;
   }
   return null;
+}
+
+function windowHasPlaceWord(before: string): boolean {
+  for (const token of before.toLowerCase().split(/[^a-z]+/)) {
+    if (PLACE_WORDS.has(token)) return true;
+  }
+  return false;
 }
 
 function postalIn(body: string): PostalContext | null {
