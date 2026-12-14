@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply answers immediately in a friendly tone, picks the single relevant swim listing from the search results with accurate details grounded in toolResults and the family profile (both Mina and Jonah fit the 6 months to 4 age range), and includes the matching page URL in its own bubble as required by the rubric.",
+    "score": 5
+  }
+}
