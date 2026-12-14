@@ -16,6 +16,7 @@ import {
 import { alias } from 'drizzle-orm/pg-core';
 import { type InboundMediaPart, inboundMediaFromStored } from '~/lib/channel/inbound-media';
 import type { ChannelMessageReceivedJob } from '~/lib/channel/inbound-route';
+import { urlOnlyBubble } from '~/lib/channel/intake/url-only';
 import { resolveNoteConversation } from '~/lib/coach/conversation';
 import { channelSmsNoteKey } from '~/lib/coach/note-key';
 import { decryptString } from '~/lib/crypto/string-cipher';
@@ -52,10 +53,11 @@ import {
  *   same 1:1 chat until the newest is {@link BURST_QUIET_MS} old, or
  *   {@link BURST_MAX_HOLD_MS} has passed. A lone text whose Linq delivery has a sibling
  *   still in intake (another `linq_inbound_events` row for the same sender, with no
- *   `channel_messages` row yet) writes that row from the stored webhook when the body
- *   can be read, then folds it. Intake of a URL can outlast the hold, and the row used
- *   to be written only after that read. A sibling whose body cannot be read still waits,
- *   up to the same ceiling. A lone text with no such sibling returns at once. These are
+ *   `channel_messages` row yet) writes that row from the stored webhook only when the
+ *   bubble is one link. A link is not a stop. Anything else stays unread until intake's
+ *   own opt-out read writes the row, or writes nothing because it was a stop. A sibling
+ *   whose body cannot be read, and one whose intake has already finished without a row,
+ *   does not hold the turn. A lone text with no such sibling returns at once. These are
  *   reading-latency settings, never a send rule.
  *   READ. Two or more texts: the model groups them by ask (burst-reader.ts).
  *   FOLD. Each other text in THIS text's group is claimed (the answer-claims table is the
@@ -115,6 +117,11 @@ export interface BurstPorts {
   now(): Date;
   sleep(ms: number): Promise<void>;
   log: Pick<Console, 'info' | 'warn' | 'error'>;
+  /**
+   * Test seam. Runs after a stale "intake has not finished" check and before the
+   * locked delete, so a test can finish intake in that window.
+   */
+  beforeUnclaimedDelete?: () => Promise<void>;
 }
 
 /** The router's seam: one plan per attempt. */
@@ -397,6 +404,7 @@ async function inFlightLinqSibling(
       and(
         eq(schema.linqInboundEvents.senderPhoneHash, senderPhoneHash),
         gte(schema.linqInboundEvents.createdAt, since),
+        isNull(schema.linqInboundEvents.finishedAt),
         isNotNull(schema.linqInboundEvents.providerMessageId),
         ne(schema.linqInboundEvents.providerMessageId, providerMessageId),
         notExists(
@@ -437,9 +445,13 @@ function siblingBubble(payload: unknown): { text: string; chatId: string } | nul
 
 /**
  * Write the channel row for a sibling Linq event that is still in intake, from the
- * webhook stored on that event. The row is what the burst already knows how to fold.
- * A body that is gone or cannot be read leaves the event in flight: the hold ceiling
- * is unchanged for that case. Nothing here is logged but the count (rule #1).
+ * webhook stored on that event, when the bubble is one link.
+ *
+ * A link is not a stop, so the row can be a reply before intake's opt-out read. Any
+ * other bubble is not written here: a STOP writes no channel row, and a reply row
+ * landed first would be folded into this turn or left for the unhanded reconciler.
+ * A body that is gone or cannot be read leaves the event in flight. Nothing here is
+ * logged but the count (rule #1).
  */
 async function landInFlightLinqSiblings(
   database: Database,
@@ -479,6 +491,7 @@ async function landInFlightLinqSiblings(
       and(
         eq(schema.linqInboundEvents.senderPhoneHash, senderPhoneHash),
         gte(schema.linqInboundEvents.createdAt, since),
+        isNull(schema.linqInboundEvents.finishedAt),
         isNotNull(schema.linqInboundEvents.providerMessageId),
         ne(schema.linqInboundEvents.providerMessageId, providerMessageId),
         notExists(
@@ -500,6 +513,7 @@ async function landInFlightLinqSiblings(
     }
     if (!bubble) continue;
     if (anchor.providerChatId && bubble.chatId !== anchor.providerChatId) continue;
+    if (!urlOnlyBubble(bubble.text)) continue;
     // The event can land while the anchor's own intake is still running, so its
     // created_at is older than the anchor row. The burst only sees newer rows.
     const createdAt = new Date(
@@ -535,13 +549,16 @@ async function landInFlightLinqSiblings(
 }
 
 /**
- * A sibling this turn did not fold has to stay its own reply. Drop the row while
- * its intake is still running, so that intake can record it and queue it. Once
- * intake has finished, the row is the only copy: it stays unmarked and the
- * unhanded reconciler queues it.
+ * A sibling this turn did not fold has to stay its own reply. Drop the row only
+ * while its intake is still running and has not already claimed it, so that intake
+ * can record it and queue it. The check and the delete are not one read: intake can
+ * finish in between, return duplicate, and the delete would be the only copy. The
+ * delete re-reads under a row lock and does nothing once intake has finished, queued
+ * the row, or recorded that it received the text.
  */
 async function releaseUnclaimedLandings(
   database: Database,
+  ports: BurstPorts,
   landed: readonly { channelMessageId: string; providerMessageId: string }[],
   won: ReadonlySet<string>,
 ): Promise<void> {
@@ -553,20 +570,46 @@ async function releaseUnclaimedLandings(
       .where(eq(schema.linqInboundEvents.providerMessageId, row.providerMessageId))
       .limit(1);
     if (event?.finishedAt) continue;
-    await database
-      .delete(schema.channelMessages)
-      .where(
-        and(
-          eq(schema.channelMessages.id, row.channelMessageId),
-          isNull(schema.channelMessages.handedOffAt),
-          notExists(
-            database
-              .select({ one: sql`1` })
-              .from(schema.channelTurnAnswerClaims)
-              .where(eq(schema.channelTurnAnswerClaims.channelMessageId, row.channelMessageId)),
+    await ports.beforeUnclaimedDelete?.();
+    await database.transaction(async (tx) => {
+      const [locked] = await tx
+        .select({ handedOffAt: schema.channelMessages.handedOffAt })
+        .from(schema.channelMessages)
+        .where(eq(schema.channelMessages.id, row.channelMessageId))
+        .for('update');
+      if (!locked || locked.handedOffAt) return;
+      const [again] = await tx
+        .select({ finishedAt: schema.linqInboundEvents.finishedAt })
+        .from(schema.linqInboundEvents)
+        .where(eq(schema.linqInboundEvents.providerMessageId, row.providerMessageId))
+        .limit(1);
+      if (again?.finishedAt) return;
+      const [received] = await tx
+        .select({ id: schema.auditLog.id })
+        .from(schema.auditLog)
+        .where(
+          and(
+            eq(schema.auditLog.targetId, row.channelMessageId),
+            eq(schema.auditLog.actionTaken, 'sms_reply_received'),
           ),
-        ),
-      );
+        )
+        .limit(1);
+      if (received) return;
+      const [claim] = await tx
+        .select({ id: schema.channelTurnAnswerClaims.id })
+        .from(schema.channelTurnAnswerClaims)
+        .where(eq(schema.channelTurnAnswerClaims.channelMessageId, row.channelMessageId))
+        .limit(1);
+      if (claim) return;
+      await tx
+        .delete(schema.channelMessages)
+        .where(
+          and(
+            eq(schema.channelMessages.id, row.channelMessageId),
+            isNull(schema.channelMessages.handedOffAt),
+          ),
+        );
+    });
   }
 }
 
@@ -670,7 +713,7 @@ export async function planBurst(
   const { members, waitedMs, landed } = await settle(database, ports, anchorRef);
   const [anchor] = members;
   if (!anchor || members.length < 2) {
-    await releaseUnclaimedLandings(database, landed, new Set());
+    await releaseUnclaimedLandings(database, ports, landed, new Set());
     return { kind: 'lone', waitedMs, why: 'alone' };
   }
 
@@ -701,7 +744,7 @@ export async function planBurst(
   const together = members.filter((_, index) => (group ?? refs).includes(refs[index] ?? ''));
   const others = together.filter((member) => member !== anchor);
   if (others.length === 0) {
-    await releaseUnclaimedLandings(database, landed, new Set());
+    await releaseUnclaimedLandings(database, ports, landed, new Set());
     return { kind: 'lone', waitedMs, why: 'kept_apart' };
   }
 
@@ -714,7 +757,7 @@ export async function planBurst(
       read,
     }),
   );
-  await releaseUnclaimedLandings(database, landed, won);
+  await releaseUnclaimedLandings(database, ports, landed, won);
   const folded = [anchor, ...others.filter((member) => won.has(member.channelMessageId))];
   const replyTo = folded.at(-1);
   if (!replyTo || folded.length < 2) return { kind: 'lone', waitedMs, why: 'alone' };

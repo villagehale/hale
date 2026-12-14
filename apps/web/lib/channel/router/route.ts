@@ -2685,22 +2685,24 @@ async function readOpenQuestions(
   turn: HandlerContext,
   questions: readonly OpenQuestion[],
 ): Promise<ReplyReading> {
-  // A link, a question, or a new request is not a yes. The reader has said yes to one
-  // at high confidence, and a consequential offer accepts that. The class is logged;
-  // the words are not (rule #1). The offer stays open.
+  const calendarQuestions = questionsForCalendarReader(questions);
+  if (!calendarQuestions) return deps.replyResolver.read({ text: turn.body, questions });
+  // A link or a question mark is not a yes to the calendar offer. Whether the words
+  // are a new request is the reader's decision, in any language. The class is logged;
+  // the words are not (rule #1). The offer stays open. Other questions are untouched.
   const blocked = notAnAnswer(turn.body);
   if (blocked) {
-    deps.log.info({ notAnAnswer: blocked }, 'router: reply is not an answer to the open question');
+    deps.log.info(
+      { notAnAnswer: blocked },
+      'router: reply is not an answer to the open calendar offer',
+    );
     return { status: 'unresolved', reason: 'no_target' };
   }
-  const calendarQuestions = questionsForCalendarReader(questions);
-  return calendarQuestions
-    ? deps.calendarOffers.readParent({
-        text: turn.body,
-        questions: calendarQuestions,
-        now: turn.now,
-      })
-    : deps.replyResolver.read({ text: turn.body, questions });
+  return deps.calendarOffers.readParent({
+    text: turn.body,
+    questions: calendarQuestions,
+    now: turn.now,
+  });
 }
 
 /**

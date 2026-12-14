@@ -55,6 +55,8 @@ export interface ExtractedEvent {
   /** The street address, only when the email states one word for word (`sourcedAddress`);
    * else null/absent. Never completed or looked up. */
   address?: string | null;
+  /** IANA zone the email stated for this occasion, or null. An abbreviation is not one. */
+  timeZone?: string | null;
 }
 
 /** A reference to the family_events / week_plans row a correlation matched,

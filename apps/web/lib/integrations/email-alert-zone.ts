@@ -1,67 +1,56 @@
 /**
  * The clock an email named, read in that email's zone.
  *
- * The extractor is told to emit the family's zone. A 10:30 HST class then lands as
- * 10:30 in Toronto, and the notice and the receipt both say 10:30. This rebases the
- * wall clock only when the offset on the ISO is the family's, which is the model
- * following that instruction. An ISO that already carries the venue's offset is left
- * alone. No zone in the email leaves the instant as it was written.
+ * The extractor is told to emit the family's zone. A 10:30 class in another zone then
+ * lands as 10:30 at home, and the notice and the receipt both say 10:30. The zone is
+ * an IANA name the model returned, or the zone of a postal code on the venue's
+ * address. This rebases the wall clock only when the offset on the ISO is the
+ * family's. An ISO that already carries the venue's offset is left alone. No zone
+ * leaves the instant as it was written, and an unshifted instant is not labelled.
  */
 
-const ABBREV: Readonly<Record<string, string>> = {
-  HST: 'Pacific/Honolulu',
-  HDT: 'Pacific/Honolulu',
-  AKST: 'America/Anchorage',
-  AKDT: 'America/Anchorage',
-  PST: 'America/Los_Angeles',
-  PDT: 'America/Los_Angeles',
-  MST: 'America/Denver',
-  MDT: 'America/Denver',
-  CST: 'America/Chicago',
-  CDT: 'America/Chicago',
-  EST: 'America/New_York',
-  EDT: 'America/New_York',
-  AST: 'America/Halifax',
-  ADT: 'America/Halifax',
-  NST: 'America/St_Johns',
-  NDT: 'America/St_Johns',
-};
-
-const PLACE: readonly (readonly [RegExp, string])[] = [
-  [/\bhawaii\b/i, 'Pacific/Honolulu'],
-  [/\bhonolulu\b/i, 'Pacific/Honolulu'],
-  [/\bwaimanalo\b/i, 'Pacific/Honolulu'],
-  [/\bwaikiki\b/i, 'Pacific/Honolulu'],
-  [/\boahu\b/i, 'Pacific/Honolulu'],
-  [/\bmaui\b/i, 'Pacific/Honolulu'],
-  [/\bkauai\b/i, 'Pacific/Honolulu'],
-  [/\bhilo\b/i, 'Pacific/Honolulu'],
-  [/\balaska\b/i, 'America/Anchorage'],
-  [/\banchorage\b/i, 'America/Anchorage'],
-];
+import { timezoneForIntakePostal } from '~/lib/channel/intake/postal-zone';
 
 /**
- * One zone the email named, or null. Two different zones is not a guess. A 2-letter
- * code counts only as an address ("Waimanalo, HI"), and only HI and AK, which are
- * not English words. "estimated" is not EST.
+ * A canonical IANA zone. An abbreviation is not one: the runtime still accepts a
+ * few of those, and they are not the zone the model was asked to name.
  */
-export function venueZoneFrom(text: string): string | null {
-  const zones = new Set<string>();
-  for (const match of text.matchAll(
-    /\b(HST|HDT|AKST|AKDT|PST|PDT|MST|MDT|CST|CDT|EST|EDT|AST|ADT|NST|NDT)\b/gi,
-  )) {
-    const zone = ABBREV[match[1]?.toUpperCase() ?? ''];
-    if (zone) zones.add(zone);
+export function ianaZone(name: string | null | undefined): string | null {
+  const zone = name?.trim() ?? '';
+  if (zone.length === 0 || zone.length > 80 || !zone.includes('/')) return null;
+  try {
+    const canonical = new Intl.DateTimeFormat('en-US', { timeZone: zone }).resolvedOptions()
+      .timeZone;
+    if (!canonical || canonical === 'UTC' || !canonical.includes('/')) return null;
+    return canonical;
+  } catch {
+    return null;
   }
-  for (const [pattern, zone] of PLACE) {
-    if (pattern.test(text)) zones.add(zone);
-  }
-  for (const match of text.matchAll(/,\s*(HI|AK)\b/g)) {
-    zones.add(match[1] === 'HI' ? 'Pacific/Honolulu' : 'America/Anchorage');
-  }
-  if (/\b(?:967\d{2}|968\d{2})\b/.test(text)) zones.add('Pacific/Honolulu');
-  if (zones.size !== 1) return null;
-  return [...zones][0] ?? null;
+}
+
+/**
+ * The zone of a postal code at the end of a street address, or null.
+ *
+ * The code is the one intake already maps. A street number is not at the end of the
+ * line, so it is not read as a code.
+ */
+export function zoneFromAddress(address: string | null | undefined): string | null {
+  const text = address?.trim() ?? '';
+  if (text.length === 0) return null;
+  const zip = /\b(\d{5})(?:-\d{4})?\s*$/.exec(text);
+  if (zip?.[1]) return timezoneForIntakePostal('US', zip[1]);
+  const postal = /\b([A-Za-z]\d[A-Za-z])[ -]?\d[A-Za-z]\d\s*$/.exec(text);
+  const fsa = postal?.[1];
+  if (!fsa) return null;
+  return timezoneForIntakePostal('CA', fsa.toUpperCase());
+}
+
+/** The model's IANA zone when it named one, otherwise the address's postal zone. */
+export function venueZone(input: {
+  named: string | null | undefined;
+  address: string | null | undefined;
+}): string | null {
+  return ianaZone(input.named) ?? zoneFromAddress(input.address);
 }
 
 export interface OccasionClock {

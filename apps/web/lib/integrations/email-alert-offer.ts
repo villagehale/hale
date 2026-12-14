@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { type Database, householdFamilyEvent, schema } from '@hale/db';
-import { and, between, desc, eq, gt, inArray, isNull, lte, ne, sql } from 'drizzle-orm';
+import { and, between, desc, eq, gt, inArray, isNull, lt, lte, ne, sql } from 'drizzle-orm';
 import { noteTaskCompleted } from '~/lib/analytics/product-hooks';
 import {
   CALENDAR_CLOCK_TOLERANCE_MS,
@@ -215,11 +215,14 @@ export async function loadOpenEmailAlertOffers(
  * The row stays open for the day (the loader above). A later text does not delete it,
  * so a second ask about the same occasion still finds it and does not ask twice. It
  * does drop the offer from the question list: a yes after Hale has said something else
- * is not an answer to this one. The ask message itself is that last word and stays.
+ * is not an answer to this one. The same is true when the parent has already said
+ * something else and Hale has not answered it yet. The ask message itself stays.
+ * The message being read now is not that earlier word, and neither is a sibling that
+ * arrived after it.
  */
 export async function emailAlertOffersStillAsked(
   database: Database,
-  input: { familyId: string; parentUserId: string; now: Date },
+  input: { familyId: string; parentUserId: string; now: Date; channelMessageId?: string },
   offers: readonly OpenEmailAlertOffer[],
 ): Promise<OpenEmailAlertOffer[]> {
   if (offers.length === 0) return [];
@@ -245,11 +248,36 @@ export async function emailAlertOffersStillAsked(
     )
     .orderBy(desc(schema.channelMessages.createdAt))
     .limit(1);
-  if (!latest) return [...offers];
-  return offers.filter((offer) => {
+  const stillLastWord = !latest
+    ? [...offers]
+    : offers.filter((offer) => {
+        const at = askedAt.get(offer.askedVia);
+        if (!at) return true;
+        return latest.createdAt.getTime() <= at.getTime();
+      });
+  if (!input.channelMessageId || stillLastWord.length === 0) return stillLastWord;
+  const [current] = await database
+    .select({ createdAt: schema.channelMessages.createdAt })
+    .from(schema.channelMessages)
+    .where(eq(schema.channelMessages.id, input.channelMessageId))
+    .limit(1);
+  if (!current) return stillLastWord;
+  const earlier = await database
+    .select({ createdAt: schema.channelMessages.createdAt })
+    .from(schema.channelMessages)
+    .where(
+      and(
+        eq(schema.channelMessages.familyId, input.familyId),
+        eq(schema.channelMessages.parentUserId, input.parentUserId),
+        eq(schema.channelMessages.direction, 'in'),
+        lt(schema.channelMessages.createdAt, current.createdAt),
+        ne(schema.channelMessages.id, input.channelMessageId),
+      ),
+    );
+  return stillLastWord.filter((offer) => {
     const at = askedAt.get(offer.askedVia);
     if (!at) return true;
-    return latest.createdAt.getTime() <= at.getTime();
+    return !earlier.some((row) => row.createdAt.getTime() > at.getTime());
   });
 }
 

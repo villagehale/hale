@@ -777,7 +777,7 @@ export interface OpenQuestionSources {
    */
   emailAlertOffers(
     database: Database,
-    input: { familyId: string; parentUserId: string; now: Date },
+    input: { familyId: string; parentUserId: string; now: Date; channelMessageId?: string },
   ): Promise<
     ReadonlyArray<{
       id: string;

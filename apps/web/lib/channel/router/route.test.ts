@@ -6193,10 +6193,11 @@ describe('the weekday-care answer', () => {
     expect(h.transport.sent).toEqual([]);
   });
 
-  it('does not take a new request or a link as yes, even when the calendar reader would', async () => {
+  it('does not take a link or a question mark as yes, even when the calendar reader would', async () => {
     const bodies = [
-      '能帮leo报名这个吗',
-      '能帮leo报名这个吗\nhttps://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/207168',
+      'yes?',
+      '好的？',
+      'yes\nhttps://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/207168',
     ];
     for (const body of bodies) {
       const approved: string[] = [];
@@ -6252,6 +6253,145 @@ describe('the weekday-care answer', () => {
       expect(coach.calls, body).toBe(1);
       expect(result, body).not.toMatchObject({ handler: 'approval' });
     }
+  });
+
+  it('approves a real yes the reader accepts, including one that asks Hale to sign someone up', async () => {
+    for (const body of ['yes please sign him up', '帮我报名']) {
+      const approved: string[] = [];
+      const spine = {
+        listPending: async () => [
+          { actionId: 'a-1', actionType: 'calendar_add', reviewerApproved: true },
+        ],
+        latestUndoable: async () => null,
+        approve: async (_db: unknown, args: { actionId: string }) => {
+          approved.push(args.actionId);
+          return { ok: true as const };
+        },
+        decline: async () => ({ ok: true as const }),
+        undo: async () => ({ ok: true as const }),
+      };
+      const h = harness({
+        context: { body },
+        handlers: [approvalHandler(spine as never)],
+        questions: fakeQuestions([
+          {
+            id: 'offer-1',
+            kind: 'email_alert_add',
+            description: 'An offer to put Dolphin Aloha on your week',
+            subject: 'putting Dolphin Aloha on your week',
+            answerable: { yes: true, no: true },
+            askedAt: NOW,
+            solicited: true,
+            approvesActionId: 'a-1',
+          },
+        ]),
+        calendarOffers: {
+          readParent: async () => ({
+            status: 'resolved' as const,
+            questionId: 'offer-1',
+            kind: 'email_alert_add' as const,
+            polarity: 'yes' as const,
+            confidence: 'high' as const,
+          }),
+          readCoach: async () => ({ status: 'none' as const, reason: 'no_offer' as const }),
+        },
+      });
+
+      const result = await routeChannelMessage(h.deps, job());
+
+      expect(approved, body).toEqual(['a-1']);
+      expect(result, body).toMatchObject({ status: 'resolved', handler: 'approval' });
+    }
+  });
+
+  it('does not take a new request as yes when the reader says it is not an answer', async () => {
+    const bodies = [
+      'yes, and also can you sign Leo up',
+      '能帮leo报名这个吗',
+      'Tu peux inscrire Léo à cette activité',
+      'Puedes inscribir a Leo en esta actividad',
+    ];
+    for (const body of bodies) {
+      const approved: string[] = [];
+      const spine = {
+        listPending: async () => [
+          { actionId: 'a-1', actionType: 'calendar_add', reviewerApproved: true },
+        ],
+        latestUndoable: async () => null,
+        approve: async (_db: unknown, args: { actionId: string }) => {
+          approved.push(args.actionId);
+          return { ok: true as const };
+        },
+        decline: async () => ({ ok: true as const }),
+        undo: async () => ({ ok: true as const }),
+      };
+      const coach = fakeCoach();
+      let calendarReads = 0;
+      const h = harness({
+        context: { body },
+        coach,
+        handlers: [approvalHandler(spine as never)],
+        questions: fakeQuestions([
+          {
+            id: 'offer-1',
+            kind: 'email_alert_add',
+            description: 'An offer to put Dolphin Aloha on your week',
+            subject: 'putting Dolphin Aloha on your week',
+            answerable: { yes: true, no: true },
+            askedAt: NOW,
+            solicited: true,
+            approvesActionId: 'a-1',
+          },
+        ]),
+        calendarOffers: {
+          readParent: async () => {
+            calendarReads += 1;
+            return { status: 'unresolved' as const, reason: 'no_target' as const };
+          },
+          readCoach: async () => ({ status: 'none' as const, reason: 'no_offer' as const }),
+        },
+      });
+
+      const result = await routeChannelMessage(h.deps, job());
+
+      expect(calendarReads, body).toBe(1);
+      expect(approved, body).toEqual([]);
+      expect(coach.calls, body).toBe(1);
+      expect(result, body).not.toMatchObject({ handler: 'approval' });
+    }
+  });
+
+  it('still sends a question mark on a non-calendar question to that question’s reader', async () => {
+    const resolver = fakeResolver({ status: 'unresolved', reason: 'no_target' });
+    let calendarReads = 0;
+    const h = harness({
+      context: { body: 'Tuesday?' },
+      handlers: [],
+      questions: fakeQuestions([
+        {
+          id: 'plan-1',
+          kind: 'plan_offer',
+          description: 'Want this week?',
+          subject: 'this week',
+          answerable: { yes: true, no: true },
+          askedAt: NOW,
+          solicited: true,
+        },
+      ]),
+      replyResolver: resolver,
+      calendarOffers: {
+        readParent: async () => {
+          calendarReads += 1;
+          return { status: 'unresolved' as const, reason: 'no_target' as const };
+        },
+        readCoach: async () => ({ status: 'none' as const, reason: 'no_offer' as const }),
+      },
+    });
+
+    await routeChannelMessage(h.deps, job());
+
+    expect(calendarReads).toBe(0);
+    expect(resolver.calls).toBe(1);
   });
 
   it('still approves when 好的 answers the calendar offer', async () => {

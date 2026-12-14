@@ -101,6 +101,25 @@ async function sentAlert(): Promise<string> {
   return row.id;
 }
 
+/** An inbound the parent sent, and Hale has not answered yet. */
+async function sentIn(at: Date): Promise<string> {
+  const [row] = await db.database
+    .insert(schema.channelMessages)
+    .values({
+      familyId: family.familyId,
+      parentUserId: family.parentUserId,
+      channel: 'sms',
+      direction: 'in',
+      category: 'reply',
+      status: 'delivered',
+      sentAt: at,
+      createdAt: at,
+    })
+    .returning({ id: schema.channelMessages.id });
+  if (!row) throw new Error('no ledger row');
+  return row.id;
+}
+
 /** An outbound row Hale actually sent this parent — the receipt a resolution is closed
  * against, or the unrelated text that takes the last word away from it. */
 async function sentOut(at: Date): Promise<string> {
@@ -1159,6 +1178,44 @@ describe('an offer never outlives the occasion it is about (VIL-410)', () => {
       now: new Date(later.getTime() + 1_000),
     });
     expect(open.map((offer) => offer.title)).toEqual([TITLE]);
+  });
+
+  it('does not offer the add when the parent already said something Hale has not answered', async () => {
+    await seedOffer();
+    const earlierAt = new Date(NOW.getTime() + 30_000);
+    const currentAt = new Date(NOW.getTime() + 60_000);
+    await sentIn(earlierAt);
+    const currentId = await sentIn(currentAt);
+    const asked = {
+      familyId: family.familyId,
+      parentUserId: family.parentUserId,
+      now: new Date(currentAt.getTime() + 1_000),
+    };
+
+    const questions = await defaultOpenQuestionReader().open(db.database, {
+      ...asked,
+      channelMessageId: currentId,
+    });
+    expect(questions.filter((question) => question.kind === 'email_alert_add')).toEqual([]);
+
+    const open = await loadOpenEmailAlertOffers(db.database, asked);
+    expect(open.map((offer) => offer.title)).toEqual([TITLE]);
+  });
+
+  it('keeps the offer when the only other inbound arrived after this reply', async () => {
+    await seedOffer();
+    const currentAt = new Date(NOW.getTime() + 30_000);
+    const laterAt = new Date(NOW.getTime() + 60_000);
+    const currentId = await sentIn(currentAt);
+    await sentIn(laterAt);
+
+    const questions = await defaultOpenQuestionReader().open(db.database, {
+      familyId: family.familyId,
+      parentUserId: family.parentUserId,
+      now: new Date(laterAt.getTime() + 1_000),
+      channelMessageId: currentId,
+    });
+    expect(questions.filter((question) => question.kind === 'email_alert_add')).toHaveLength(1);
   });
 
   it('answers a named yes after the start with no_open_offer, and places nothing', async () => {

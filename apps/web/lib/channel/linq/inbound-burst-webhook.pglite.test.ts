@@ -1,4 +1,5 @@
 import { schema } from '@hale/db';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChannelMessageReceivedJob } from '~/lib/channel/inbound-route';
 import {
@@ -151,8 +152,16 @@ function foldAllReader(): InboundBurstReader {
   };
 }
 
-function routerDeps(coachBodies: string[]): ChannelRouterDeps {
-  const now = () => new Date();
+function routerDeps(
+  coachBodies: string[],
+  options: {
+    reader?: InboundBurstReader;
+    now?: () => Date;
+    sleep?: (ms: number) => Promise<void>;
+    beforeUnclaimedDelete?: () => Promise<void>;
+  } = {},
+): ChannelRouterDeps {
+  const now = options.now ?? (() => new Date());
   return {
     database: db.database,
     loadContext: loadInboundContext,
@@ -169,9 +178,10 @@ function routerDeps(coachBodies: string[]): ChannelRouterDeps {
     turns: auditTurnLedger(db.database),
     burst: createInboundBurst(db.database, {
       enabled: () => true,
-      reader: foldAllReader(),
+      reader: options.reader ?? foldAllReader(),
       now,
-      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      sleep: options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
+      beforeUnclaimedDelete: options.beforeUnclaimedDelete,
       log: { info: () => {}, warn: () => {}, error: () => {} },
     }),
     sideTurn: darkSideTurn(),
@@ -216,6 +226,14 @@ function routerDeps(coachBodies: string[]): ChannelRouterDeps {
   };
 }
 
+function keepApartReader(): InboundBurstReader {
+  return {
+    async read(input: BurstReaderInput): Promise<BurstReading> {
+      return { status: 'read', groups: input.messages.map((message) => [message.ref]) };
+    },
+  };
+}
+
 function intakeDeps(optOut: IntakeDeps['optOutReader']): IntakeDeps {
   return {
     transport: new FakeTransport(),
@@ -235,7 +253,7 @@ function intakeDeps(optOut: IntakeDeps['optOutReader']): IntakeDeps {
   };
 }
 
-describe('a Linq burst on the webhook door', () => {
+describe.sequential('a Linq burst on the webhook door', () => {
   it('one reply sees the text and the URL while the URL is still only an event row', async () => {
     const fam = await seedFamily(db.database, 'Webhook Burst');
     await db.database.insert(schema.parentChannels).values({
@@ -387,8 +405,11 @@ describe('a Linq burst on the webhook door', () => {
     const firstJob = conversationJobs[0];
     if (!firstJob) throw new Error('no router job');
     const started = Date.now();
+    const routing = routeChannelMessage(routerDeps(coachBodies), firstJob);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    releaseSlowRead();
     try {
-      const result = await routeChannelMessage(routerDeps(coachBodies), firstJob);
+      const result = await routing;
       expect(Date.now() - started).toBeLessThan(4_000);
       expect(coachBodies).toEqual([`${ASK}\n${sibling}`]);
       expect(result).toMatchObject({ status: 'agent_replied' });
@@ -396,6 +417,301 @@ describe('a Linq burst on the webhook door', () => {
       releaseSlowRead();
     }
     await urlIntake;
+    const siblingJob = conversationJobs[1];
+    if (siblingJob) {
+      const second = await routeChannelMessage(routerDeps(coachBodies), siblingJob);
+      expect(second).toMatchObject({ status: 'folded' });
+    }
+    expect(coachBodies).toEqual([`${ASK}\n${sibling}`]);
+  }, 20_000);
+
+  it('does not route a STOP sibling, folded or left for the reconciler', async () => {
+    const phone = '+14375550149';
+    const fam = await seedFamily(db.database, 'Webhook Stop Sibling');
+    await db.database.insert(schema.parentChannels).values({
+      userId: fam.parentUserId,
+      familyId: fam.familyId,
+      kind: 'sms',
+      phoneE164Encrypted: encryptString(phone),
+      phoneE164Hash: phoneBlindIndex(phone),
+      verifiedAt: new Date(),
+    });
+    const stop = 'arrête';
+    const conversationJobs: ChannelMessageReceivedJob[] = [];
+    const bodyFor = (text: string, at: Date, eventId: string, messageId: string) =>
+      messageBody(eventId, messageId, text, at).replace(PHONE, phone);
+    door.deps = {
+      database: db.database,
+      intake: () =>
+        intakeDeps({
+          async read(input) {
+            if (input.text === ASK) return { intent: 'none', confirmation: '', language: null };
+            return {
+              intent: 'stop',
+              confirmation: 'Done, you will not hear from me again.',
+              language: 'fr',
+            };
+          },
+        }),
+      enqueue: async (job: ChannelMessageReceivedJob) => {
+        conversationJobs.push(job);
+      },
+      log: { info: () => {}, warn: () => {}, error: () => {} },
+      countOutcome: async () => {},
+      now: () => new Date(),
+      markRead: async () => ({ status: 'accepted' as const }),
+    };
+
+    const firstAt = new Date();
+    expect(
+      (
+        await POST(
+          signed(bodyFor(ASK, firstAt, 'evt-ask-stop', 'msg-ask-stop'), 'evt-ask-stop', firstAt),
+        )
+      ).status,
+    ).toBe(200);
+    const askJob = door.intakeJobs[0];
+    if (!askJob) throw new Error('the ask was not queued');
+    await runPersistedLinqIntake(
+      db.database,
+      { kind: 'linq_intake', event_id: askJob.eventId, received_at: askJob.receivedAt },
+      door.deps as never,
+    );
+
+    const secondAt = new Date(firstAt.getTime() + 2_000);
+    expect(
+      (await POST(signed(bodyFor(stop, secondAt, 'evt-stop', 'msg-stop'), 'evt-stop', secondAt)))
+        .status,
+    ).toBe(200);
+    const stopJob = door.intakeJobs[1];
+    if (!stopJob) throw new Error('the stop was not queued');
+    await runPersistedLinqIntake(
+      db.database,
+      { kind: 'linq_intake', event_id: stopJob.eventId, received_at: stopJob.receivedAt },
+      door.deps as never,
+    );
+
+    const coachBodies: string[] = [];
+    const firstJob = conversationJobs[0];
+    if (!firstJob) throw new Error('no router job');
+    const started = Date.now();
+    const result = await routeChannelMessage(routerDeps(coachBodies), firstJob);
+    expect(Date.now() - started).toBeLessThan(4_000);
+    expect(result).toMatchObject({ status: 'unreachable' });
+    expect(coachBodies).toEqual([]);
     expect(conversationJobs).toHaveLength(1);
+    // The stop revoked the channel, so the earlier ask is not texted. The stop
+    // itself was never queued and has no channel row to sweep.
+    const stopped = await db.database
+      .select({ id: schema.channelMessages.id })
+      .from(schema.channelMessages)
+      .where(eq(schema.channelMessages.providerMessageId, 'msg-stop'));
+    expect(stopped).toEqual([]);
+  }, 20_000);
+
+  it('does not answer a STOP sibling whose opt-out read is still in flight', async () => {
+    const phone = '+14375550150';
+    const fam = await seedFamily(db.database, 'Webhook Stop In Flight');
+    await db.database.insert(schema.parentChannels).values({
+      userId: fam.parentUserId,
+      familyId: fam.familyId,
+      kind: 'sms',
+      phoneE164Encrypted: encryptString(phone),
+      phoneE164Hash: phoneBlindIndex(phone),
+      verifiedAt: new Date(),
+    });
+    // Not the word the previous test already read: the opt-out cache answers a
+    // repeated text without calling this reader.
+    const stop = 'arrête tout de suite';
+    let releaseStop: () => void = () => {};
+    const stopRead = new Promise<void>((resolve) => {
+      releaseStop = resolve;
+    });
+    let stopReadStarted = false;
+    const conversationJobs: ChannelMessageReceivedJob[] = [];
+    const bodyFor = (text: string, at: Date, eventId: string, messageId: string) =>
+      messageBody(eventId, messageId, text, at).replace(PHONE, phone);
+    door.deps = {
+      database: db.database,
+      intake: () =>
+        intakeDeps({
+          async read(input) {
+            if (input.text === ASK) return { intent: 'none', confirmation: '', language: null };
+            stopReadStarted = true;
+            await stopRead;
+            return {
+              intent: 'stop',
+              confirmation: 'Done, you will not hear from me again.',
+              language: 'fr',
+            };
+          },
+        }),
+      enqueue: async (job: ChannelMessageReceivedJob) => {
+        conversationJobs.push(job);
+      },
+      log: { info: () => {}, warn: () => {}, error: () => {} },
+      countOutcome: async () => {},
+      now: () => new Date(),
+      markRead: async () => ({ status: 'accepted' as const }),
+    };
+
+    const firstAt = new Date();
+    expect(
+      (
+        await POST(
+          signed(
+            bodyFor(ASK, firstAt, 'evt-ask-stop-hold', 'msg-ask-stop-hold'),
+            'evt-ask-stop-hold',
+            firstAt,
+          ),
+        )
+      ).status,
+    ).toBe(200);
+    const askJob = door.intakeJobs[0];
+    if (!askJob) throw new Error('the ask was not queued');
+    await runPersistedLinqIntake(
+      db.database,
+      { kind: 'linq_intake', event_id: askJob.eventId, received_at: askJob.receivedAt },
+      door.deps as never,
+    );
+    const secondAt = new Date(firstAt.getTime() + 2_000);
+    expect(
+      (
+        await POST(
+          signed(
+            bodyFor(stop, secondAt, 'evt-stop-hold', 'msg-stop-hold'),
+            'evt-stop-hold',
+            secondAt,
+          ),
+        )
+      ).status,
+    ).toBe(200);
+    const stopJob = door.intakeJobs[1];
+    if (!stopJob) throw new Error('the stop was not queued');
+    const stopIntake = runPersistedLinqIntake(
+      db.database,
+      { kind: 'linq_intake', event_id: stopJob.eventId, received_at: stopJob.receivedAt },
+      door.deps as never,
+    );
+    await vi.waitFor(() => expect(stopReadStarted).toBe(true), { timeout: 5_000 });
+
+    let clock = Date.now();
+    const coachBodies: string[] = [];
+    const firstJob = conversationJobs[0];
+    if (!firstJob) throw new Error('no router job');
+    try {
+      const result = await routeChannelMessage(
+        routerDeps(coachBodies, {
+          now: () => new Date(clock),
+          sleep: async (ms) => {
+            clock += ms;
+          },
+        }),
+        firstJob,
+      );
+      expect(coachBodies).toEqual([ASK]);
+      expect(result).toMatchObject({ status: 'agent_replied' });
+    } finally {
+      releaseStop();
+    }
+    await stopIntake;
+    expect(conversationJobs).toHaveLength(1);
+    const stopped = await db.database
+      .select({ id: schema.channelMessages.id })
+      .from(schema.channelMessages)
+      .where(eq(schema.channelMessages.providerMessageId, 'msg-stop-hold'));
+    expect(stopped).toEqual([]);
+  }, 20_000);
+
+  it('keeps a sibling it did not fold, and does not drop it when intake finishes in the release window', async () => {
+    const phone = '+14375550151';
+    const fam = await seedFamily(db.database, 'Webhook Kept Apart');
+    await db.database.insert(schema.parentChannels).values({
+      userId: fam.parentUserId,
+      familyId: fam.familyId,
+      kind: 'sms',
+      phoneE164Encrypted: encryptString(phone),
+      phoneE164Hash: phoneBlindIndex(phone),
+      verifiedAt: new Date(),
+    });
+    const conversationJobs: ChannelMessageReceivedJob[] = [];
+    const bodyFor = (text: string, at: Date, eventId: string, messageId: string) =>
+      messageBody(eventId, messageId, text, at).replace(PHONE, phone);
+    door.deps = {
+      database: db.database,
+      intake: () =>
+        intakeDeps({
+          async read() {
+            return { intent: 'none', confirmation: '', language: null };
+          },
+        }),
+      enqueue: async (job: ChannelMessageReceivedJob) => {
+        conversationJobs.push(job);
+      },
+      log: { info: () => {}, warn: () => {}, error: () => {} },
+      countOutcome: async () => {},
+      now: () => new Date(),
+      markRead: async () => ({ status: 'accepted' as const }),
+    };
+
+    const firstAt = new Date();
+    expect(
+      (
+        await POST(
+          signed(bodyFor(ASK, firstAt, 'evt-ask-apart', 'msg-ask-apart'), 'evt-ask-apart', firstAt),
+        )
+      ).status,
+    ).toBe(200);
+    const askJob = door.intakeJobs[0];
+    if (!askJob) throw new Error('the ask was not queued');
+    await runPersistedLinqIntake(
+      db.database,
+      { kind: 'linq_intake', event_id: askJob.eventId, received_at: askJob.receivedAt },
+      door.deps as never,
+    );
+    const secondAt = new Date(firstAt.getTime() + 2_000);
+    expect(
+      (
+        await POST(
+          signed(
+            bodyFor(URL, secondAt, 'evt-url-apart', 'msg-url-apart'),
+            'evt-url-apart',
+            secondAt,
+          ),
+        )
+      ).status,
+    ).toBe(200);
+    const urlJob = door.intakeJobs[1];
+    if (!urlJob) throw new Error('the link was not queued');
+
+    const coachBodies: string[] = [];
+    const firstJob = conversationJobs[0];
+    if (!firstJob) throw new Error('no router job');
+    const result = await routeChannelMessage(
+      routerDeps(coachBodies, {
+        reader: keepApartReader(),
+        beforeUnclaimedDelete: async () => {
+          await runPersistedLinqIntake(
+            db.database,
+            { kind: 'linq_intake', event_id: urlJob.eventId, received_at: urlJob.receivedAt },
+            door.deps as never,
+          );
+        },
+      }),
+      firstJob,
+    );
+
+    expect(coachBodies).toEqual([ASK]);
+    expect(result).toMatchObject({ status: 'agent_replied' });
+    expect(conversationJobs.map((job) => job.provider_message_id)).toContain('msg-url-apart');
+    const kept = await db.database
+      .select({
+        id: schema.channelMessages.id,
+        handedOffAt: schema.channelMessages.handedOffAt,
+      })
+      .from(schema.channelMessages)
+      .where(eq(schema.channelMessages.providerMessageId, 'msg-url-apart'));
+    expect(kept).toHaveLength(1);
+    expect(kept[0]?.handedOffAt).not.toBeNull();
   }, 20_000);
 });
