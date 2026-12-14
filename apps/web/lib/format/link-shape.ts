@@ -335,6 +335,92 @@ export function linkHostname(word: string): string | null {
   return url.hostname.toLowerCase();
 }
 
+function schemeMarkAt(text: string): number {
+  let from = 0;
+  while (from < text.length) {
+    const at = text.indexOf('://', from);
+    if (at < 0) return -1;
+    let start = at;
+    while (start > 0 && /[a-z\d+.-]/iu.test(text[start - 1] ?? '')) start -= 1;
+    const head = text.slice(start, at).toLowerCase();
+    if (head === 'https' || head === 'http') return start;
+    from = at + 3;
+  }
+  return -1;
+}
+
+/** The host the parser reads is the start of the slice, not a name buried after other words. */
+function hostOpens(slice: string): boolean {
+  const host = linkHostname(slice);
+  if (!host) return false;
+  const bare = slice.replace(LEADING_SCHEME, '');
+  return bare.toLowerCase().startsWith(host);
+}
+
+/**
+ * The link a handset would open inside one word, including one glued to the
+ * words before it. A host written with no scheme still counts.
+ */
+function linkTextInWord(word: string): string | null {
+  const cleaned = word.replace(WORD_TAIL, '');
+  if (!cleaned || !hasLinkShape(cleaned)) return null;
+  const schemeAt = schemeMarkAt(cleaned);
+  if (schemeAt >= 0) {
+    const slice = cleaned.slice(schemeAt).replace(WORD_TAIL, '');
+    if (hostOpens(slice)) return slice;
+  }
+  const www = WWW.exec(cleaned);
+  if (www && www.index !== undefined) {
+    const slice = cleaned.slice(www.index).replace(WORD_TAIL, '');
+    if (hostOpens(slice)) return slice;
+  }
+  if (hostOpens(cleaned)) return cleaned;
+  for (let i = 0; i < cleaned.length; i += 1) {
+    if (!/[\p{L}\p{N}]/u.test(cleaned[i] ?? '')) continue;
+    const slice = cleaned.slice(i).replace(WORD_TAIL, '');
+    if (slice.length < 8 || !hasLinkShape(slice) || !hostOpens(slice)) continue;
+    return slice;
+  }
+  return null;
+}
+
+function asHttpsPage(slice: string): string | null {
+  const scheme = LEADING_SCHEME.exec(slice);
+  let rest = slice;
+  if (scheme) {
+    const head = scheme[0].slice(0, -'://'.length).toLowerCase();
+    if (head !== 'http' && head !== 'https') return null;
+    rest = slice.slice(scheme[0].length);
+  }
+  if (!rest || rest.includes('\\')) return null;
+  const page = `https://${rest}`;
+  try {
+    const url = new URL(page);
+    if (url.username || url.password || url.protocol !== 'https:') return null;
+  } catch (error) {
+    if (error instanceof TypeError) return null;
+    throw error;
+  }
+  return page;
+}
+
+/**
+ * https pages in the text. A word is what the handset reads ({@link wordSpans}),
+ * so a link glued to the words before it, or written with no scheme, still counts.
+ * http is read as https. Any other scheme is not a page.
+ */
+export function httpsPagesIn(text: string): string[] {
+  const found: string[] = [];
+  for (const span of wordSpans(asHandsetReads(text))) {
+    if (!hasLinkShape(span.word)) continue;
+    const slice = linkTextInWord(span.word);
+    if (!slice) continue;
+    const page = asHttpsPage(slice);
+    if (page && !found.includes(page)) found.push(page);
+  }
+  return found;
+}
+
 /**
  * The link-shaped words in a draft, lowercased, that are not exactly a word of one of
  * `allowed` (code's required facts, the slots a parent or a page supplied). Both sides

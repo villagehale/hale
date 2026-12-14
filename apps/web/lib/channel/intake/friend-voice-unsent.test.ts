@@ -509,6 +509,67 @@ describe('names and an expecting parent', () => {
     expect(spoken.capture.dueDate ?? null).toBeNull();
   });
 
+  it('does not send an age question when every draft still asks it', async () => {
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          return {
+            reply: 'How old is the baby?',
+            expecting: true,
+            ageGiven: true,
+            stillAsksAge: true,
+          };
+        },
+      },
+      blank({ step: 'place', parentWords: "Hasn't come yet" }),
+      { page: async () => undefined },
+    );
+    expect(spoken.source).toBe('unsent');
+    expect(spoken.body).toBe('');
+    expect(spoken.capture.expecting).toBe(true);
+    expect(spoken.capture.ageGiven).toBe(true);
+    expect(spoken.capture.children.some((child) => child.dateOfBirth)).toBe(false);
+  });
+
+  it('does not send a reply that says a name is not a name', async () => {
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          return {
+            reply: 'True is not a name.',
+            arguedName: true,
+            nameArgument: 'True is not a name.',
+            childName: 'True',
+          };
+        },
+      },
+      blank({ step: 'kids_names', parentWords: 'True' }),
+      { page: async () => undefined },
+    );
+    expect(spoken.source).toBe('unsent');
+    expect(spoken.body).not.toMatch(/not a name/i);
+    expect(spoken.capture.children.some((child) => child.name === 'True')).toBe(true);
+  });
+
+  it('does not send a denial of signup, and keeps the signup ask', async () => {
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          return {
+            reply: "I can't open links from here, and I don't do sign-ups.",
+            deniesCapability: true,
+            signupAsk: true,
+          };
+        },
+      },
+      blank({ step: 'activities', parentWords: '请给孩子报名' }),
+      { page: async () => undefined },
+    );
+    expect(spoken.source).toBe('unsent');
+    expect(spoken.body).toBe('');
+    expect(spoken.signupAsk).toBe(true);
+  });
+
   it('saves the due date the model returned, and not a birth date', async () => {
     const spoken = await speakFriend(
       {
@@ -563,7 +624,13 @@ describe('names and an expecting parent', () => {
     const live = await friendComposePrompt({ step: 'ages' }, false);
     expect(live.system).toContain('prenatal');
     const liveAck = await friendComposePrompt({ step: 'ack' }, false);
-    expect(liveAck.system).toBe(ack.system);
+    expect(liveAck.system.startsWith(ack.system)).toBe(true);
+    expect(liveAck.system).toContain('signupAsk');
+    const place = await friendVoiceSystem({ step: 'place' }, false);
+    const livePlace = await friendComposePrompt({ step: 'place' }, false);
+    expect(place.system).not.toContain('signupAsk');
+    expect(livePlace.system).toContain('expecting');
+    expect(livePlace.system).toContain('signupAsk');
     const dark = await onboardingReplySchemaForTurn({ step: 'ages' });
     expect(dark.properties).toHaveProperty('dueDate');
     expect(dark.properties).toHaveProperty('childName');
@@ -584,7 +651,8 @@ describe('names and an expecting parent', () => {
     expect(lit.properties).not.toHaveProperty('parentNameMisfiled');
     expect(lit.properties).toHaveProperty('expecting');
     const litPrompt = await friendComposePrompt({ step: 'kids_names', parentWords: 'True' }, false);
-    expect(litPrompt.system).not.toContain('prenatal');
+    expect(litPrompt.system).toContain('expecting');
+    expect(litPrompt.system).toContain('signupAsk');
   });
 });
 

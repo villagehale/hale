@@ -1,9 +1,12 @@
+import { wordsWithin } from '~/lib/channel/within-limit';
+
 /**
  * A group reply is one text of short bubbles. Aim for 80 characters, never
  * over 160, and at most one question in a bubble. Split at a sentence end.
- * A sentence past the aim breaks at a clause: a comma, semicolon, colon, or a
- * coordinating join. A piece past 160 breaks on a word. A single token longer
- * than 160 stays whole. Nothing the model wrote is dropped.
+ * A sentence past the aim breaks at a clause: a comma, semicolon, colon, dash,
+ * or a coordinating join. A piece past 160 breaks on a word, never inside a
+ * name, a URL, or a number. A single token longer than 160 stays whole.
+ * Nothing the model wrote is dropped.
  */
 
 export const GROUP_BUBBLE_AIM = 80;
@@ -73,7 +76,7 @@ function pack(parts: readonly string[]): string[] {
 
 function explode(sentence: string): string[] {
   return breakClauses(sentence).flatMap((part) =>
-    part.length <= GROUP_BUBBLE_MAX ? [part] : splitWords(part),
+    part.length <= GROUP_BUBBLE_MAX ? [part] : wordsWithin(part, GROUP_BUBBLE_MAX),
   );
 }
 
@@ -96,34 +99,12 @@ function breakClauses(sentence: string): string[] {
 }
 
 function clauseCuts(sentence: string): number[] {
-  const boundary = /(?<=[,;:])\s+|\s+(?=(?:and|but|so|or|et|mais|donc|ou)\b)/gi;
+  const boundary =
+    /(?<=[,;:])\s+|(?<=[—–])\s+|(?<= -)\s+|\s+(?=(?:and|but|so|or|et|mais|donc|ou)\b)/giu;
   const cuts = new Set<number>();
   for (const match of sentence.matchAll(boundary)) {
     const at = (match.index ?? 0) + match[0].length;
     if (at > 0 && at < sentence.length) cuts.add(at);
   }
   return [...cuts].sort((a, b) => a - b);
-}
-
-function splitWords(sentence: string): string[] {
-  const words = sentence.split(/\s+/).filter((word) => word.length > 0);
-  const out: string[] = [];
-  let current = '';
-  for (const word of words) {
-    if (word.length > GROUP_BUBBLE_MAX) {
-      if (current) out.push(current);
-      out.push(word);
-      current = '';
-      continue;
-    }
-    const joined = current ? `${current} ${word}` : word;
-    if (current && joined.length > GROUP_BUBBLE_MAX) {
-      out.push(current);
-      current = word;
-    } else {
-      current = joined;
-    }
-  }
-  if (current) out.push(current);
-  return out;
 }

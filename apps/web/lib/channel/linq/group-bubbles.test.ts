@@ -33,6 +33,27 @@ describe('group bubbles', () => {
     expect(bubbles.join(' ')).toBe(sentence);
   });
 
+  it('does not cut a venue name when a long sentence breaks on words', () => {
+    const sentence = `${'word '.repeat(28)}Agincourt Cmty Rec Centre stays on this one line for the group today.`;
+    expect(sentence.length).toBeGreaterThan(GROUP_BUBBLE_MAX);
+    const bubbles = splitGroupBubbles(sentence);
+    expect(bubbles.length).toBeGreaterThan(1);
+    for (const bubble of bubbles) {
+      if (bubble.includes(' ')) expect(bubble.length).toBeLessThanOrEqual(GROUP_BUBBLE_MAX);
+    }
+    expect(bubbles.some((bubble) => bubble.includes('Agincourt Cmty Rec Centre'))).toBe(true);
+    expect(bubbles.join(' ')).toBe(sentence);
+  });
+
+  it('keeps a short reply split only at a sentence end', () => {
+    const first = 'Nothing in this chat for the weekend yet.';
+    const second = 'Sunday stays open if someone wants it there.';
+    expect(first.length).toBeLessThanOrEqual(GROUP_BUBBLE_AIM);
+    expect(second.length).toBeLessThanOrEqual(GROUP_BUBBLE_AIM);
+    expect(`${first} ${second}`.length).toBeGreaterThan(GROUP_BUBBLE_AIM);
+    expect(splitGroupBubbles(`${first} ${second}`)).toEqual([first, second]);
+  });
+
   it('breaks a sentence past the aim at a comma and keeps every word', () => {
     const sentence =
       'Sam mentioned they can drive Saturday morning, so that is the only driver this chat has named.';

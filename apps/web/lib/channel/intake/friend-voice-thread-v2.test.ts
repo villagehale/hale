@@ -358,6 +358,23 @@ describe('lit: the judge on the one-link ask', () => {
     expect(words.text.replace(/\n\n/g, ' ')).toBe(whole);
   });
 
+  it('splits a short reply only at a sentence end and keeps a venue name whole', () => {
+    lit();
+    const first = "I can't start one, and a group doesn't bring them in.";
+    const second = 'Want to send the join link from your Family page?';
+    expect(first.length).toBeLessThanOrEqual(80);
+    expect(second.length).toBeLessThanOrEqual(80);
+    expect(settleLitWalkReply(`${first} ${second}`).text.split('\n\n')).toEqual([first, second]);
+    const venue =
+      'Adapted Making Music is at Agincourt Cmty Rec Centre on Saturday, and the page says it is for ages three to five.';
+    expect(venue.length).toBeGreaterThan(80);
+    const settled = settleLitWalkReply(venue);
+    const bubbles = settled.text.split('\n\n');
+    expect(bubbles.every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(bubbles.some((bubble) => bubble.includes('Agincourt Cmty Rec Centre'))).toBe(true);
+    expect(settled.text.replace(/\s+/g, ' ').trim()).toBe(venue);
+  });
+
   it('sends an answer to their question without the connect ask', () => {
     lit();
     const asked = blank({
