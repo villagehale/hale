@@ -4209,9 +4209,13 @@ async function friendColdTurn(
   const findKeywords = keywordsForFind(spoken.capture);
   const findAsk = findKeywords[0] ?? null;
   const findWindow = spoken.capture.findWindow === 'weekend' ? 'weekend' : null;
+  // A yes to the one Google link is that card. The activity is kept, and the
+  // find waits, so this turn still sends the card instead of a second draft.
+  const connectorYes = spoken.capture.connectGoogle === true;
   if (
     threadOnboardingV2Enabled() &&
     spoken.capture.stopAsking !== true &&
+    !connectorYes &&
     (findAsk || findWindow)
   ) {
     const found = await runNamedFind({
