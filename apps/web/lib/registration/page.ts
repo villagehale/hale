@@ -52,13 +52,15 @@ export type RegistrationUrlRefusal =
   | 'non_public_host'
   | 'url_too_long'
   /** An ordinary-looking link we still refuse: never call it unsafe to a parent. */
-  | 'ambiguous_query_key';
+  | 'ambiguous_query_key'
+  /** A redirect left the host, and the new host is not an ActiveNet host. */
+  | 'disallowed_redirect_host';
 export type RegistrationUrlCheck =
   | { outcome: 'allowed'; url: string }
   | { outcome: 'refused'; reason: RegistrationUrlRefusal };
 export type RegistrationPageFetch =
   | { outcome: 'fetched'; body: Buffer }
-  /** The validated target; never followed. */
+  /** The validated target. This fetch does not follow it. */
   | { outcome: 'redirected'; location: string }
   | { outcome: 'refused'; reason: RegistrationUrlRefusal | 'non_public_address' | 'too_large' }
   /** Transient and Hale-side: retry later; says nothing about the page. */
@@ -98,6 +100,8 @@ const CREDENTIAL_KEYS = new Set([
 const CREDENTIAL_KEY_SUFFIXES = ['token', 'password'];
 const AMBIGUOUS_QUERY_KEYS = new Set(['session', 'code', 'key', 'ticket', 'sid']);
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+/** A locale hop, then one more, then one more. The next redirect is reported, not followed. */
+const MAX_REGISTRATION_REDIRECTS = 3;
 
 /** The base key, then every bracket segment: `user[password]` → `user`, `password`. */
 function urlKeySegments(raw: string): string[] {
@@ -200,6 +204,57 @@ export function registrationPageUrl(raw: string, base?: string): RegistrationUrl
   return { outcome: 'allowed', url: href };
 }
 
+/**
+ * A redirect the registration fetch may follow. The target has already passed
+ * {@link registrationPageUrl}. Same host, or another `*.activecommunities.com` host:
+ * ActiveNet's public pages answer 302 to the same URL with `?locale=` added, and their
+ * assets live on a sibling host. Any other host is refused.
+ */
+export function registrationRedirectAllowed(fromUrl: string, targetUrl: string): boolean {
+  let fromHost: string;
+  let targetHost: string;
+  try {
+    const target = new URL(targetUrl);
+    if (target.protocol !== 'https:' || target.port) return false;
+    fromHost = normalisedHost(new URL(fromUrl));
+    targetHost = normalisedHost(target);
+  } catch {
+    return false;
+  }
+  if (targetHost === fromHost) return true;
+  return targetHost.endsWith('.activecommunities.com');
+}
+
+/**
+ * Follow a few redirects through the same public-https check. A hop onto another host is
+ * followed only when that host is `*.activecommunities.com`. The fetch that reports each hop
+ * still does not follow on its own.
+ */
+export async function followRegistrationPageRedirects(
+  startUrl: string,
+  fetchPage: (url: string) => Promise<RegistrationPageFetch>,
+): Promise<RegistrationPageFetch> {
+  let url = startUrl;
+  for (let hop = 0; hop <= MAX_REGISTRATION_REDIRECTS; hop += 1) {
+    const result = await fetchPage(url);
+    if (result.outcome !== 'redirected') return result;
+    if (hop === MAX_REGISTRATION_REDIRECTS) return result;
+    const target = registrationPageUrl(result.location, url);
+    if (target.outcome !== 'allowed') {
+      return { outcome: 'refused', reason: 'redirect_refused', target: target.reason };
+    }
+    if (!registrationRedirectAllowed(url, target.url)) {
+      return {
+        outcome: 'refused',
+        reason: 'redirect_refused',
+        target: 'disallowed_redirect_host',
+      };
+    }
+    url = target.url;
+  }
+  return { outcome: 'refused', reason: 'redirect_refused', target: 'disallowed_redirect_host' };
+}
+
 const inFlightByHost = new Map<string, number>();
 
 function hostOf(raw: string): string | null {
@@ -211,8 +266,12 @@ function hostOf(raw: string): string | null {
 }
 
 /** Outcome names and the host only: never the path, query, fragment or redirect target. */
-function logged<T extends PublicHttpsFetch>(result: T, host: string | null): T {
-  if (result.outcome === 'fetched') return result;
+function logged<T extends RegistrationPageFetch | PublicHttpsFetch>(
+  result: T,
+  host: string | null,
+  log = true,
+): T {
+  if (!log || result.outcome === 'fetched') return result;
   const fields: Record<string, unknown> = { outcome: result.outcome, host };
   if ('reason' in result) fields.reason = result.reason;
   if ('status' in result) fields.status = result.status;
@@ -236,8 +295,14 @@ export type PublicHttpsFetch =
 
 const PAGE_ACCEPT = 'text/html,application/xhtml+xml';
 
+/**
+ * A page body, bounded by the same host rules. Following is off unless asked. A followed
+ * hop is quiet; only the result we stop on is logged, and the host in that log is the URL
+ * we were asked to fetch.
+ */
 export function createRegistrationPageBytesFetch(
   timeoutMs = PAGE_FETCH_TIMEOUT_MS,
+  options?: { followRedirects?: boolean },
 ): (url: string) => Promise<RegistrationPageFetch> {
   const page: PublicHttpsRequest = {
     method: 'GET',
@@ -246,29 +311,34 @@ export function createRegistrationPageBytesFetch(
     maxBytes: MAX_PAGE_BYTES,
     timeoutMs,
   };
-  const fetchPage = createPublicHttpsFetch(page);
-  return async (raw) => {
+  const follow = options?.followRedirects === true;
+  const fetchPage = createPublicHttpsFetch(page, { log: !follow });
+  const one = async (raw: string): Promise<RegistrationPageFetch> => {
     const fetched = await fetchPage(raw);
     return fetched.outcome === 'fetched' ? { outcome: 'fetched', body: fetched.body } : fetched;
   };
+  if (!follow) return one;
+  return async (raw) => logged(await followRegistrationPageRedirects(raw, one), hostOf(raw));
 }
 
 /** Validate inside socket lookup, not before an unpinned fetch (DNS rebinding).
- * No credentials, redirects, cookies or unbounded response buffering. Never rejects:
- * every outcome is a named value. */
+ * No credentials, cookies or unbounded response buffering. This fetch never follows a
+ * redirect itself. Never rejects: every outcome is a named value. */
 export function createPublicHttpsFetch(
   spec: PublicHttpsRequest,
+  options?: { log?: boolean },
 ): (url: string) => Promise<PublicHttpsFetch> {
+  const log = options?.log !== false;
   return async (raw) => {
     const check = registrationPageUrl(raw);
     if (check.outcome === 'refused') {
-      return logged({ outcome: 'refused', reason: check.reason }, hostOf(raw));
+      return logged({ outcome: 'refused', reason: check.reason }, hostOf(raw), log);
     }
     const url = check.url;
     const host = normalisedHost(new URL(url));
     const inFlight = inFlightByHost.get(host) ?? 0;
     if (inFlight >= MAX_FETCHES_IN_FLIGHT_PER_HOST) {
-      return logged({ outcome: 'busy', reason: 'host_busy' }, host);
+      return logged({ outcome: 'busy', reason: 'host_busy' }, host, log);
     }
     inFlightByHost.set(host, inFlight + 1);
     return new Promise<PublicHttpsFetch>((resolve) => {
@@ -280,7 +350,7 @@ export function createPublicHttpsFetch(
         const remaining = inFlightByHost.get(host)! - 1;
         if (remaining > 0) inFlightByHost.set(host, remaining);
         else inFlightByHost.delete(host);
-        resolve(logged(result, host));
+        resolve(logged(result, host, log));
       };
       const options: RequestOptions & { autoSelectFamily: boolean } = {
         method: spec.method,

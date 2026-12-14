@@ -89,7 +89,11 @@ export async function prepareTermsAsk(
       timeZone: termsTimeZone(input.host, input.parentZone),
       residency,
     },
-    { fetchBody: deps.fetchBody ?? live.fetchBody, reader: deps.preflightReader ?? live.reader },
+    {
+      fetchBody: deps.fetchBody ?? live.fetchBody,
+      reader: deps.preflightReader ?? live.reader,
+      activeNetFetch: deps.activeNetFetch,
+    },
   );
   if (read.age.fit === 'outside_band') return { kind: 'outside_band', ageBand: read.age.band };
 

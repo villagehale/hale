@@ -18,6 +18,7 @@ import {
   type RegistrationPageFetch,
   createPublicHttpsFetch,
   createRegistrationPageBytesFetch,
+  registrationRedirectAllowed,
 } from './page';
 
 const network = vi.hoisted(() => ({ request: vi.fn(), lookup: vi.fn() }));
@@ -477,5 +478,84 @@ describe('outcome logging', () => {
     latest().respond(response(404));
     await missing;
     expect(info).toHaveBeenCalledTimes(1);
+  });
+});
+
+const TORONTO = 'https://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/207168';
+
+async function flushMicrotasks(): Promise<void> {
+  for (let step = 0; step < 8; step += 1) await Promise.resolve();
+}
+
+describe('registration page redirect following', () => {
+  it('allows a same-host hop and another ActiveNet host, and no other host', () => {
+    expect(registrationRedirectAllowed(TORONTO, `${TORONTO}?locale=en-US`)).toBe(true);
+    expect(
+      registrationRedirectAllowed(
+        TORONTO,
+        'https://cdn.apm.activecommunities.com/toronto/activity/search/detail/207168',
+      ),
+    ).toBe(true);
+    expect(registrationRedirectAllowed(TORONTO, 'https://evil.example/phish-canary')).toBe(false);
+    expect(registrationRedirectAllowed(TORONTO, 'https://activecommunities.com/toronto')).toBe(
+      false,
+    );
+    expect(registrationRedirectAllowed(TORONTO, 'https://evilactivecommunities.com/toronto')).toBe(
+      false,
+    );
+    expect(
+      registrationRedirectAllowed(TORONTO, 'http://anc.ca.apm.activecommunities.com/toronto'),
+    ).toBe(false);
+  });
+
+  it('follows the locale redirect and does not log the hop as a failure', async () => {
+    const pending = createRegistrationPageBytesFetch(15_000, { followRedirects: true })(TORONTO);
+    latest().respond(response(302, { location: `${TORONTO}?locale=en-US` }));
+    await flushMicrotasks();
+    expect(network.request).toHaveBeenCalledTimes(2);
+    expect(network.request.mock.calls[1]?.[0]).toBe(`${TORONTO}?locale=en-US`);
+    const res = response();
+    latest().respond(res);
+    res.emit('data', Buffer.from('shell'));
+    res.emit('end');
+    await expect(pending).resolves.toEqual({ outcome: 'fetched', body: Buffer.from('shell') });
+    expect(info).not.toHaveBeenCalled();
+  });
+
+  it('follows a redirect onto another ActiveNet host', async () => {
+    const next = 'https://cdn.apm.activecommunities.com/toronto/activity/search/detail/207168';
+    const pending = createRegistrationPageBytesFetch(15_000, { followRedirects: true })(TORONTO);
+    latest().respond(response(302, { location: next }));
+    await flushMicrotasks();
+    expect(network.request.mock.calls[1]?.[0]).toBe(next);
+    const res = response();
+    latest().respond(res);
+    res.emit('data', Buffer.from('shell'));
+    res.emit('end');
+    await expect(pending).resolves.toEqual({ outcome: 'fetched', body: Buffer.from('shell') });
+  });
+
+  it('refuses a redirect onto a disallowed host and never requests it', async () => {
+    const pending = createRegistrationPageBytesFetch(15_000, { followRedirects: true })(TORONTO);
+    latest().respond(response(302, { location: 'https://evil.example/phish-canary' }));
+    await expect(pending).resolves.toEqual({
+      outcome: 'refused',
+      reason: 'redirect_refused',
+      target: 'disallowed_redirect_host',
+    });
+    expect(network.request).toHaveBeenCalledTimes(1);
+    expect(info).toHaveBeenCalledTimes(1);
+    expect(info).toHaveBeenCalledWith(
+      {
+        outcome: 'refused',
+        reason: 'redirect_refused',
+        target: 'disallowed_redirect_host',
+        host: 'anc.ca.apm.activecommunities.com',
+      },
+      'registration page: not fetched',
+    );
+    const logged = JSON.stringify(info.mock.calls);
+    expect(logged).not.toContain('phish-canary');
+    expect(logged).not.toContain('evil.example');
   });
 });

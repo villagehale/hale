@@ -1,7 +1,11 @@
 import { createPublicFetch } from '~/lib/channel/public-fetch';
 import { zonedNaiveInstant } from '~/lib/registration/sequence/prepare';
 import { providerNoticeZone } from './plan/open-clock';
-import { untrustedPageWords } from './terms/page-words';
+import {
+  MAX_PAGE_QUOTE_CHARS,
+  MAX_PREREQUISITE_QUOTE_CHARS,
+  untrustedPageWords,
+} from './terms/page-words';
 import type { SignupSession } from './types';
 import { registrationUrlAllowed } from './url';
 
@@ -10,10 +14,14 @@ import { registrationUrlAllowed } from './url';
  *
  * The public page `https://<host>/<org>/activity/search/detail/<id>` is an SPA shell.
  * The activity itself is `https://<host>/<org>/rest/activity/detail/<id>?locale=en-US`:
- * name, season, first and last date, spots. That document does not carry the clock or
- * the fee. The same API publishes those beside it, and this read asks for them in the
- * same breath: meeting times and when registration opens, and the price. The hostname
- * has to end in `.activecommunities.com`. Anything else is not fetched.
+ * name, season, first and last date, spots, ages. That document does not carry the clock
+ * or the fee. The same API publishes those beside it, and this read asks for them in the
+ * same breath: meeting times and when registration opens, and the price. A refund or
+ * withdrawal policy and a prerequisite are taken from those documents when a field
+ * states them. The public page is a script shell, so a policy that lives in its
+ * `page_*_header` or `page_*_footer` content is read from there when the documents
+ * state none. The hostname has to end in `.activecommunities.com`. Anything else is
+ * not fetched.
  */
 
 const ACTIVE_NET_SUFFIX = '.activecommunities.com';
@@ -376,4 +384,313 @@ export async function readActiveNetActivity(
     readJson(fetchPage, priceRestUrl(ref), signal),
   ]);
   return factsFrom(ref, detail, dates, price);
+}
+
+/** The band a terms ask can re-check. Weeks are left unread: the ask's rule is years and months. */
+export interface ActiveNetAgeRule {
+  MinAge: number | null;
+  MinAgeMonths: number | null;
+  MaxAge: number | null;
+  MaxAgeMonths: number | null;
+  StartDateValue: string | null;
+}
+
+export interface ActiveNetTermFacts {
+  activityId: string;
+  name: string | null;
+  priceCents: number | null;
+  refundQuote: string | null;
+  ageBand: string | null;
+  ageRule: ActiveNetAgeRule | null;
+  prerequisite: { required: 'yes' | 'no' | 'unknown'; quote: string | null };
+  currency: 'cad' | 'usd' | null;
+  tax: 'included' | 'plus_tax' | 'unknown';
+}
+
+const POLICY_KEY = /refund|withdraw|cancell/i;
+const PREREQ_KEY = /prereq/i;
+const NO_PREREQUISITE = /^(?:none|no|n\/a|not required|no prerequisite|none required)\.?$/i;
+
+function stripTags(raw: string): string {
+  return raw
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<\/(?:p|div|li|h[1-6])>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&quot;/gi, '"')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>');
+}
+
+function wholeYears(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 120) {
+    return null;
+  }
+  return value;
+}
+
+function wholePart(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 52) return 0;
+  return value;
+}
+
+/** `p.m.` stays in its sentence. A following capital starts the next one. */
+function sentences(text: string): string[] {
+  const cleaned = text.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return [];
+  const parts = cleaned.split(/(?<=[.!?])\s+/);
+  const out: string[] = [];
+  let buf = '';
+  for (const part of parts) {
+    buf = buf ? `${buf} ${part}` : part;
+    if (/(?:^|\s)[ap]\.m\.$/i.test(buf)) continue;
+    out.push(buf);
+    buf = '';
+  }
+  if (buf) out.push(buf);
+  return out.map((sentence) => sentence.trim()).filter(Boolean);
+}
+
+/**
+ * A withdrawal or refund sentence. A how-to that only mentions the word, and a
+ * non-resident surcharge, are not the policy.
+ */
+function policyScore(sentence: string): number {
+  const text = sentence.toLowerCase();
+  if (!/\b(refunds?|withdrawals?|withdraw|cancellations?|cancelled|canceled)\b/.test(text)) {
+    return 0;
+  }
+  if (
+    /\bnon-?resident\b/.test(text) &&
+    !/\b(prorat\w*|administration fee|admin fee)\b/.test(text)
+  ) {
+    return 0;
+  }
+  let score = 1;
+  if (/\b(prorat\w*|administration fee|admin fee)\b/.test(text)) score += 2;
+  if (/\b(before the|day before|prior to)\b/.test(text)) score += 1;
+  return score;
+}
+
+function quoteOf(raw: string, maxChars: number): string | null {
+  const quote = untrustedPageWords(stripTags(raw), maxChars);
+  return quote && quote.length >= 12 ? quote : null;
+}
+
+function isUrl(raw: string): boolean {
+  return /^\s*https?:\/\//i.test(raw);
+}
+
+function walk(value: unknown, visit: (key: string, value: unknown) => void): void {
+  if (Array.isArray(value)) {
+    for (const item of value) walk(item, visit);
+    return;
+  }
+  const record = asRecord(value);
+  if (!record) return;
+  for (const [key, inner] of Object.entries(record)) {
+    visit(key, inner);
+    if (inner && typeof inner === 'object') walk(inner, visit);
+  }
+}
+
+function policySentences(raw: string): string[] {
+  return sentences(stripTags(raw)).filter((sentence) => policyScore(sentence) >= 2);
+}
+
+function refundQuoteFromDocuments(roots: readonly unknown[]): string | null {
+  let named = '';
+  const scored: string[] = [];
+  for (const root of roots) {
+    walk(root, (key, value) => {
+      if (typeof value !== 'string' || isUrl(value)) return;
+      if (POLICY_KEY.test(key)) {
+        const quote = quoteOf(value, MAX_PAGE_QUOTE_CHARS);
+        if (quote && quote.length > named.length) named = quote;
+        return;
+      }
+      if (value.length < 40) return;
+      scored.push(...policySentences(value));
+    });
+  }
+  if (named) return named;
+  if (scored.length === 0) return null;
+  return untrustedPageWords(scored.join(' '), MAX_PAGE_QUOTE_CHARS);
+}
+
+/** Policy sentences from the shell's header and footer content, which `stripHtml` never sees. */
+export function refundQuoteFromActiveNetHtml(html: string): string | null {
+  const picked: string[] = [];
+  const fields = /"page_[a-z0-9_]+_(?:header|footer)"\s*:\s*"((?:\\.|[^"\\])*)"/gi;
+  for (const match of html.matchAll(fields)) {
+    const raw = match[1];
+    if (!raw) continue;
+    let text: unknown;
+    try {
+      text = JSON.parse(`"${raw}"`);
+    } catch {
+      continue;
+    }
+    if (typeof text !== 'string' || !text.trim()) continue;
+    picked.push(...policySentences(text));
+  }
+  if (picked.length === 0) return null;
+  return untrustedPageWords(picked.join(' '), MAX_PAGE_QUOTE_CHARS);
+}
+
+function prerequisiteFrom(roots: readonly unknown[]): ActiveNetTermFacts['prerequisite'] {
+  let quote: string | null = null;
+  let saidYes = false;
+  let saidNo = false;
+  const note = (value: string) => {
+    const cleaned = untrustedPageWords(stripTags(value), MAX_PREREQUISITE_QUOTE_CHARS);
+    if (!cleaned) return;
+    if (NO_PREREQUISITE.test(cleaned)) saidNo = true;
+    else if (!quote) quote = cleaned;
+  };
+  for (const root of roots) {
+    walk(root, (key, value) => {
+      if (!PREREQ_KEY.test(key)) return;
+      if (typeof value === 'boolean') {
+        if (value) saidYes = true;
+        else saidNo = true;
+        return;
+      }
+      if (typeof value === 'string') note(value);
+      if (!Array.isArray(value)) return;
+      for (const item of value) {
+        if (typeof item === 'string') note(item);
+      }
+    });
+  }
+  if (quote) return { required: 'yes', quote };
+  if (saidYes && !saidNo) return { required: 'yes', quote: null };
+  if (saidNo && !saidYes) return { required: 'no', quote: null };
+  return { required: 'unknown', quote: null };
+}
+
+function ageFrom(detail: Record<string, unknown>): {
+  band: string | null;
+  rule: ActiveNetAgeRule | null;
+} {
+  const description = typeof detail.age_description === 'string' ? detail.age_description : '';
+  const band = untrustedPageWords(stripTags(description), MAX_PAGE_QUOTE_CHARS);
+  const minWeek = wholePart(detail.age_min_week);
+  const maxWeek = wholePart(detail.age_max_week);
+  const minYear = wholeYears(detail.age_min_year);
+  const maxYear = wholeYears(detail.age_max_year);
+  const first = typeof detail.first_date === 'string' ? detail.first_date : '';
+  if (minWeek > 0 || maxWeek > 0 || (minYear === null && maxYear === null) || !DAY.test(first)) {
+    return { band, rule: null };
+  }
+  const exclusive = /less than/i.test(description);
+  let maxAge: number | null = null;
+  let maxMonths: number | null = null;
+  if (maxYear !== null) {
+    const inclusive = maxYear * 12 + wholePart(detail.age_max_month) - (exclusive ? 1 : 0);
+    if (inclusive < 0) return { band, rule: null };
+    maxAge = Math.floor(inclusive / 12);
+    maxMonths = inclusive % 12;
+  }
+  return {
+    band,
+    rule: {
+      MinAge: minYear,
+      MinAgeMonths: minYear === null ? null : wholePart(detail.age_min_month),
+      MaxAge: maxAge,
+      MaxAgeMonths: maxMonths,
+      StartDateValue: `${first}T00:00`,
+    },
+  };
+}
+
+function currencyOf(estimate: Record<string, unknown> | null): 'cad' | 'usd' | null {
+  if (!estimate) return null;
+  const price = estimate.estimate_price;
+  if (typeof price === 'string') {
+    if (/^(?:ca\$|c\$)/i.test(price.trim()) || /\bcad\b/i.test(price)) return 'cad';
+    if (/^us\$/i.test(price.trim()) || /\busd\b/i.test(price)) return 'usd';
+  }
+  for (const [key, value] of Object.entries(estimate)) {
+    if (!/currency/i.test(key) || typeof value !== 'string' || value.length > 40) continue;
+    if (/^cad$/i.test(value.trim())) return 'cad';
+    if (/^usd$/i.test(value.trim())) return 'usd';
+  }
+  return null;
+}
+
+function taxOf(estimate: Record<string, unknown> | null): ActiveNetTermFacts['tax'] {
+  if (!estimate) return 'unknown';
+  for (const [key, value] of Object.entries(estimate)) {
+    if (!/tax/i.test(key)) continue;
+    if (typeof value === 'boolean' && /included/i.test(key)) return value ? 'included' : 'plus_tax';
+    if (typeof value !== 'string' || value.length > 80) continue;
+    const text = value.toLowerCase();
+    if (/plus tax|tax extra|excluding tax|\+ tax|not included/.test(text)) return 'plus_tax';
+    if (/included|no tax|tax inclusive/.test(text)) return 'included';
+  }
+  return 'unknown';
+}
+
+/**
+ * Price, refund, age and prerequisite from the three public documents and, when the
+ * documents state no refund, from the shell's header and footer. Null when the activity
+ * document itself is missing: a price with no activity is not a program.
+ */
+export function termsFromActiveNetDocuments(input: {
+  activityId: string;
+  detail: unknown;
+  dates: unknown;
+  price: unknown;
+  html?: string;
+}): ActiveNetTermFacts | null {
+  const detail = bodyOf(input.detail, 'detail');
+  if (!detail) return null;
+  const estimate = bodyOf(input.price, 'estimateprice');
+  const roots = [detail, estimate, bodyOf(input.dates, 'meeting_and_registration_dates')];
+  const age = ageFrom(detail);
+  const name = untrustedPageWords(
+    typeof detail.activity_name === 'string' ? detail.activity_name : null,
+    NAME_MAX,
+  );
+  const fromDocuments = refundQuoteFromDocuments(roots);
+  return {
+    activityId: input.activityId,
+    name,
+    priceCents: priceCentsOf(estimate),
+    refundQuote: fromDocuments ?? refundQuoteFromActiveNetHtml(input.html ?? ''),
+    ageBand: age.band,
+    ageRule: age.rule,
+    prerequisite: prerequisiteFrom(roots),
+    currency: currencyOf(estimate),
+    tax: taxOf(estimate),
+  };
+}
+
+/**
+ * The terms documents for a pasted activity page. Null when the URL is not an ActiveNet
+ * detail page, or the activity document did not load. `html` is the shell, when one was fetched.
+ */
+export async function readActiveNetTermFacts(
+  pageUrl: string,
+  fetchPage: ActiveNetFetch = fetchActiveNet,
+  html = '',
+): Promise<ActiveNetTermFacts | null> {
+  const ref = activeNetDetailRef(pageUrl);
+  if (!ref) return null;
+  const signal = AbortSignal.timeout(ACTIVE_NET_DETAIL_TIMEOUT_MS);
+  const [detail, dates, price] = await Promise.all([
+    readJson(fetchPage, activeNetDetailRestUrl(ref), signal),
+    readJson(fetchPage, meetingRestUrl(ref), signal),
+    readJson(fetchPage, priceRestUrl(ref), signal),
+  ]);
+  return termsFromActiveNetDocuments({
+    activityId: ref.activityId,
+    detail,
+    dates,
+    price,
+    html,
+  });
 }
