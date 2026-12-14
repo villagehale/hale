@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { dirname, join, parse } from 'node:path';
+import { join } from 'node:path';
 
 /**
  * Loads system prompts from `apps/worker/prompts/<name>.md`.
@@ -18,25 +18,28 @@ const cache = new Map<string, string>();
 const PROMPTS_REL = join('apps', 'worker', 'prompts');
 
 /**
- * Resolve `<name>.md` under apps/worker/prompts by walking up from cwd.
+ * Resolve `<name>.md` under apps/worker/prompts from a few fixed cwd paths.
  *
- * The server bundle rewrites a path beside this module to the build machine,
- * which is not there at runtime. The traced copy is found from cwd
- * (`outputFileTracingIncludes`). Single source of truth (rule #2).
+ * A path beside this module is rewritten to the build machine when Next
+ * bundles the orchestrator. A walk to the filesystem root makes that compile
+ * trace every directory. The traced copy is shipped by
+ * `outputFileTracingIncludes`. Single source of truth (rule #2).
  */
 function resolvePromptPath(name: string): string {
   const file = `${name}.md`;
-  let dir = process.cwd();
-  const root = parse(dir).root;
-  while (true) {
-    const fromRepo = join(dir, PROMPTS_REL, file);
-    if (existsSync(fromRepo)) return fromRepo;
-    const beside = join(dir, 'prompts', file);
-    if (existsSync(beside)) return beside;
-    if (dir === root) break;
-    dir = dirname(dir);
+  const cwd = process.cwd();
+  const candidates = [
+    join(cwd, PROMPTS_REL, file),
+    join(cwd, 'prompts', file),
+    join(cwd, '..', 'prompts', file),
+    join(cwd, '..', 'worker', 'prompts', file),
+    join(cwd, '..', '..', 'apps', 'worker', 'prompts', file),
+    join(cwd, '..', '..', '..', 'apps', 'worker', 'prompts', file),
+  ];
+  for (const path of candidates) {
+    if (existsSync(path)) return path;
   }
-  throw new Error(`loadPrompt: could not locate prompts/${file} from cwd=${process.cwd()}`);
+  throw new Error(`loadPrompt: could not locate prompts/${file} from cwd=${cwd}`);
 }
 
 export async function loadPrompt(name: string): Promise<string> {

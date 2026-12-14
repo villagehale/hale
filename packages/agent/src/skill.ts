@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { dirname, isAbsolute, join, parse } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { type AgentTask, isAgentTask } from './model.js';
 
 /**
@@ -33,20 +33,24 @@ export interface Skill {
   instructions: string;
 }
 
+// Fixed cwd candidates. A path beside this module is rewritten to the build
+// machine when the file is bundled, and a walk to the filesystem root makes
+// the web compile trace every directory. These are the places the skill files
+// actually live: the repo, this package, and the web app directory.
 function skillsDir(): string {
-  // Walk from cwd. A path beside this module follows the URL the bundler
-  // rewrote to the build machine, and that directory is not on the server.
-  let dir = process.cwd();
-  const root = parse(dir).root;
-  while (true) {
-    const nested = join(dir, 'packages', 'agent', 'skills');
-    if (existsSync(join(nested, 'short-bubble.md'))) return nested;
-    const beside = join(dir, 'skills');
-    if (existsSync(join(beside, 'short-bubble.md'))) return beside;
-    if (dir === root) break;
-    dir = dirname(dir);
+  const cwd = process.cwd();
+  const nested = join('packages', 'agent', 'skills');
+  const candidates = [
+    join(cwd, nested),
+    join(cwd, 'skills'),
+    join(cwd, '..', nested),
+    join(cwd, '..', '..', nested),
+    join(cwd, '..', '..', '..', nested),
+  ];
+  for (const dir of candidates) {
+    if (existsSync(join(dir, 'short-bubble.md'))) return dir;
   }
-  throw new Error(`skills dir not found from cwd=${process.cwd()}`);
+  throw new Error(`skills dir not found from cwd=${cwd}`);
 }
 
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/;
