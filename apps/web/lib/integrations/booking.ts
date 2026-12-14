@@ -811,3 +811,22 @@ function instant(iso: string | null): Date | null {
   const at = new Date(iso);
   return Number.isNaN(at.getTime()) ? null : at;
 }
+
+/**
+ * The Google event id on a family_events row, or null. An id only: the title
+ * stays off the audit (rule #1). This module already reads that table. The
+ * channel layer does not.
+ */
+export async function googleEventIdForFamilyEvent(
+  database: Database,
+  familyId: string,
+  ref: { table: string; id: string } | null,
+): Promise<string | null> {
+  if (ref === null || ref.table !== 'family_events') return null;
+  const [row] = await database
+    .select({ googleEventId: schema.familyEvents.googleEventId })
+    .from(schema.familyEvents)
+    .where(and(eq(schema.familyEvents.id, ref.id), eq(schema.familyEvents.familyId, familyId)))
+    .limit(1);
+  return row?.googleEventId ?? null;
+}

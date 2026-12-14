@@ -98,6 +98,7 @@ import { REGISTRATION_OPENING_KIND } from '~/lib/registration/city/context';
 import { ownCityRegistrationEnabled } from '~/lib/registration/city/flag';
 import { closeBriefedTrip, tripIdFromBriefDedupeKey } from '~/lib/travel/sweep';
 import { applyCandidateAfterSend, payloadOf, releaseEmailAlertReservationsFor } from './after-send';
+import { isAlertGroupKind, shapeKatAlert } from './alert-group';
 import {
   type BatchDropReason,
   combinedSendFits,
@@ -1198,9 +1199,23 @@ function verbatimBubbles(
   items: readonly QueuedItem[],
 ): Array<{ items: QueuedItem[]; message: string }> {
   if (items.length === 0) return [];
-  const message = items.map((item) => item.what).join('\n\n');
-  if (combinedSendFits(message, items.length)) return [{ items: [...items], message }];
-  return items.map((item) => ({ items: [item], message: item.what }));
+  const alerts = items.filter((item) => isAlertGroupKind(item.kind));
+  const rest = items.filter((item) => !isAlertGroupKind(item.kind));
+  const bubbles: Array<{ items: QueuedItem[]; message: string }> = [];
+  const onlyAlert = alerts[0];
+  if (alerts.length === 1 && onlyAlert) {
+    bubbles.push({ items: [onlyAlert], message: onlyAlert.what });
+  } else if (alerts.length > 1) {
+    bubbles.push({
+      items: alerts,
+      message: shapeKatAlert(alerts.map((item) => item.what).join('\n\n')),
+    });
+  }
+  if (rest.length === 0) return bubbles;
+  const message = rest.map((item) => item.what).join('\n\n');
+  if (combinedSendFits(message, rest.length)) bubbles.push({ items: [...rest], message });
+  else for (const item of rest) bubbles.push({ items: [item], message: item.what });
+  return bubbles;
 }
 
 /**

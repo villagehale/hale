@@ -21,8 +21,13 @@ import { TEXT_CHARS } from './tools';
  * for is not dropped on that reading. It waits, and the text stays.
  */
 
-/** One review sends at most this many lines. The rest wait an hour. */
+/**
+ * One review sends at most this many lines that are not email or calendar alerts.
+ * Those fold into one message instead of waiting out a cap. The rest wait an hour.
+ */
 export const PROACTIVE_SEND_ITEM_CAP = 3;
+
+const ALERT_GROUP_KINDS = new Set(['email_alert', 'calendar_alert']);
 
 const CHECK_IN_KINDS = new Set([
   'followup',
@@ -146,7 +151,11 @@ export function shapeProactiveBatch(input: {
 
 /** Parent-requested lines take the seats. What is left goes to the newest of the rest. */
 function capSend(survivors: readonly Parsed[]): { send: Parsed[]; hold: Parsed[] } {
-  const ranked = survivors.slice().sort(byQueued);
+  const alerts = survivors.filter((item) => ALERT_GROUP_KINDS.has(item.line.kind));
+  const ranked = survivors
+    .filter((item) => !ALERT_GROUP_KINDS.has(item.line.kind))
+    .slice()
+    .sort(byQueued);
   const requested = ranked.filter((item) => item.line.parentRequested);
   const rest = ranked.filter((item) => !item.line.parentRequested);
   const roomForRequested = Math.min(requested.length, PROACTIVE_SEND_ITEM_CAP);
@@ -156,7 +165,7 @@ function capSend(survivors: readonly Parsed[]): { send: Parsed[]; hold: Parsed[]
   const sendRest = rest.slice(Math.max(0, rest.length - room));
   const heldRest = rest.slice(0, Math.max(0, rest.length - room));
   return {
-    send: [...sendRequested, ...sendRest].sort(byQueued),
+    send: [...alerts, ...sendRequested, ...sendRest].sort(byQueued),
     hold: [...heldRequested, ...heldRest],
   };
 }

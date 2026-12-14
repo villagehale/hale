@@ -6,6 +6,7 @@ import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { laneEnabled } from '~/lib/channel/lanes';
 import {
   CONSUMED_SEND_STATUSES,
+  COVERED_BY_COMBINED_NOTICE,
   SENT_STATUSES,
   acceptedStatus,
   dedupeActive,
@@ -31,6 +32,14 @@ import {
   releaseEmailAlertReservation,
   reserveEmailAlertOccasion,
 } from '~/lib/channel/proactive/after-send';
+import {
+  ALERT_BURST_MIN,
+  type AlertChangeKind,
+  emailAlertChangeKind,
+  eventToldInAlertGroup,
+  recentAlertGroup,
+  shapeKatAlert,
+} from '~/lib/channel/proactive/alert-group';
 import { proactiveCadence } from '~/lib/channel/proactive/flag';
 import {
   type CadenceLane,
@@ -66,6 +75,7 @@ import {
   canonicalBookingTitle,
   closeCancelledBookings,
   familyHoldsLiveBooking,
+  googleEventIdForFamilyEvent,
   recordActivityBooking,
   senderHost,
 } from './booking';
@@ -644,6 +654,21 @@ function toldBy(status: string): Told {
     : 'occasion_send_failed';
 }
 
+type EmailAlertDelivery =
+  | { kind: 'single' }
+  | { kind: 'lead'; body: string }
+  | { kind: 'covered' }
+  | { kind: 'already_told' }
+  | { kind: 'hold' };
+
+interface StagedEmailAlert {
+  text: string;
+  googleEventId: string | null;
+  change: AlertChangeKind | null;
+  deliver: (mode: EmailAlertDelivery) => Promise<EmailAlertResult>;
+  resolve: (result: EmailAlertResult) => void;
+}
+
 export interface EmailAlertPorts {
   /** The E2 sentinel, injected rather than called: the model call and its on-demand body
    * fetch belong to the wiring, and a Fake here lets the send mechanics be tested without
@@ -691,6 +716,23 @@ export interface EmailAlertPorts {
   timeZone(parentUserId: string): Promise<string>;
   /** A held message read from Gmail again, for its re-offer. `null` when it is gone. */
   rereadEnvelope(messageId: string): Promise<GmailAlertEnvelope | null>;
+  /**
+   * This sweep's occasion keys. The first email owns the key; a repeat is not
+   * written. Unset, the database claim is the only one, which is a sweep that
+   * finishes each email before the next starts.
+   */
+  sweepClaim?(occasionKey: string): boolean;
+  /**
+   * Set by the sweep while it collects texts that would otherwise each send.
+   * The promise resolves once those texts are one message. Unset, this email
+   * sends on its own.
+   */
+  foldSend?(staged: {
+    text: string;
+    googleEventId: string | null;
+    change: AlertChangeKind | null;
+    deliver: (mode: EmailAlertDelivery) => Promise<EmailAlertResult>;
+  }): Promise<EmailAlertResult>;
 }
 
 export interface EmailAlertInput {
@@ -902,13 +944,18 @@ export async function alertParentForEmail(
   );
   // OLDER THAN THE THREAD'S LAST WORD, read late: not texted, and its booking effects below
   // happen as for any email.
+  const sweepDuplicate =
+    told === null && ports.sweepClaim !== undefined && !ports.sweepClaim(occasionKey);
   if (told === 'stale_news') {
     console.info({ familyId }, 'email alert: older than what this thread last told');
   }
-  if (told !== null) {
+  if (sweepDuplicate) {
+    console.info({ familyId }, 'email alert: this sweep already claimed the occasion');
+  }
+  if (told !== null || sweepDuplicate) {
     await closeIfCancelled();
     return {
-      alert: told,
+      alert: told ?? 'already_sent',
       booking:
         extraction.kind === 'booking_confirmation'
           ? await recordQuietBooking(database, {
@@ -1280,185 +1327,330 @@ export async function alertParentForEmail(
   }
   if (reserved) await releaseEmailAlertReservation(database, occasionKey);
 
+  const googleEventId = await googleEventIdForFamilyEvent(
+    database,
+    familyId,
+    extraction.matchedEventRef,
+  );
+  const change = emailAlertChangeKind(kind);
+  const going = counted === null ? null : goingOutcome(counted);
+  // A burst records the booking before the next email starts, so a cancellation
+  // in the same sweep closes the receipt even when the text waits for the window.
+  // A sweep that finishes each email records after the send, as before.
+  let bookedEarly: BookingOutcome | undefined;
+
   // CLAIM FIRST, by the inserts rather than by a read a concurrent sweep can race. The two
   // reads above are the cost guards; these are the correctness ones: the message's key on
   // the alert row, then the occasion's, in one transaction. A sweep that loses the
   // occasion to another message takes its alert row back out.
-  const claimed = await database.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(schema.channelMessages)
-      .values({
+  const deliver = async (asked: EmailAlertDelivery): Promise<EmailAlertResult> => {
+    if (asked.kind === 'hold') return holdEmailForAlertGroup(database, input);
+    const mode: EmailAlertDelivery =
+      asked.kind === 'single' &&
+      change !== null &&
+      googleEventId !== null &&
+      (await eventToldInAlertGroup(database, familyId, googleEventId, now, change))
+        ? { kind: 'already_told' }
+        : asked;
+
+    const covered = mode.kind === 'covered' || mode.kind === 'already_told';
+    const claimed = await database.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(schema.channelMessages)
+        .values({
+          familyId,
+          parentUserId,
+          channel: 'sms',
+          direction: 'out',
+          category: 'email_alert',
+          templateKey: EMAIL_ALERT_TEMPLATE_KEY,
+          dedupeKey,
+          status: acceptedStatus('sms'),
+          sentAt: now,
+          ...(covered ? { errorCode: COVERED_BY_COMBINED_NOTICE } : {}),
+        })
+        .onConflictDoNothing()
+        .returning({ id: schema.channelMessages.id });
+      if (!row) return null;
+      const [occasion] = await tx
+        .insert(schema.emailAlertOccasions)
+        .values({ occasionKey, channelMessageId: row.id, anchorKeys, receivedAt })
+        .onConflictDoNothing()
+        .returning({ occasionKey: schema.emailAlertOccasions.occasionKey });
+      if (!occasion) {
+        await tx.delete(schema.channelMessages).where(eq(schema.channelMessages.id, row.id));
+        return null;
+      }
+      return row;
+    });
+    if (!claimed) return { alert: 'already_sent', booking: null, going: null };
+
+    const wire = mode.kind === 'lead' ? mode.body : notice.text;
+    let providerMessageId: string | null = null;
+    if (!covered) {
+      const to = await ports.resolvePhone(database, parentUserId);
+      if (!to) {
+        // The gate just said this parent has a live channel, so this is a contradiction
+        // between two readers of the same table. Recorded on the claimed row rather than
+        // thrown: the row is already claimed, and leaving it queued forever would read as a
+        // text in flight.
+        await database
+          .update(schema.channelMessages)
+          .set({ status: 'failed', errorCode: 'no_send_target' })
+          .where(eq(schema.channelMessages.id, claimed.id));
+        console.error(
+          { familyId, parentUserId },
+          'email alert: the gate allowed a parent with no sendable number',
+        );
+        return { alert: 'no_send_target', booking: null, going: null };
+      }
+
+      let carried: 'sms' | 'imessage' = 'sms';
+      let chatId: string | null = null;
+      try {
+        const sent = await sendResolvingNewChat(ports.transport, {
+          to,
+          body: withOptOut(wire, verdict.optOut),
+        });
+        providerMessageId = sent.providerMessageId;
+        if (sent.transport === 'imessage') {
+          carried = 'imessage';
+          chatId = sent.chatId ?? null;
+        }
+      } catch (err) {
+        const code = readSendRefusal(err)?.code ?? 'unknown';
+        await database
+          .update(schema.channelMessages)
+          .set(failedSendPatch(code))
+          .where(eq(schema.channelMessages.id, claimed.id));
+        console.error({ familyId, code }, 'email alert: the provider refused the text');
+        return { alert: 'send_failed', booking: null, going: null };
+      }
+
+      await database
+        .update(schema.channelMessages)
+        .set(
+          carried === 'imessage'
+            ? {
+                providerMessageId,
+                channel: 'imessage',
+                providerChatId: chatId,
+                status: acceptedStatus('imessage'),
+              }
+            : { providerMessageId },
+        )
+        .where(eq(schema.channelMessages.id, claimed.id));
+    }
+
+    // AFTER THE SEND, and that order is the rule rather than convenience: an offer nobody
+    // was told about is not an offer, and a row minted for a text the transport refused
+    // would make every bare affirmative in this household ambiguous for a day against a
+    // question that was never asked. A group tells several emails in one message, so only
+    // a single text keeps its own question.
+    if (mode.kind === 'single' && offer !== null) {
+      await recordEmailAlertOffer(database, {
         familyId,
         parentUserId,
-        channel: 'sms',
-        direction: 'out',
-        category: 'email_alert',
-        templateKey: EMAIL_ALERT_TEMPLATE_KEY,
-        dedupeKey,
-        status: acceptedStatus('sms'),
-        sentAt: now,
-      })
-      .onConflictDoNothing()
-      .returning({ id: schema.channelMessages.id });
-    if (!row) return null;
-    const [occasion] = await tx
-      .insert(schema.emailAlertOccasions)
-      .values({ occasionKey, channelMessageId: row.id, anchorKeys, receivedAt })
-      .onConflictDoNothing()
-      .returning({ occasionKey: schema.emailAlertOccasions.occasionKey });
-    if (!occasion) {
-      await tx.delete(schema.channelMessages).where(eq(schema.channelMessages.id, row.id));
-      return null;
+        integrationId,
+        messageId,
+        channelMessageId: claimed.id,
+        draft: offer,
+        now,
+      });
     }
-    return row;
-  });
-  if (!claimed) return { alert: 'already_sent', booking: null, going: null };
 
-  const to = await ports.resolvePhone(database, parentUserId);
-  if (!to) {
-    // The gate just said this parent has a live channel, so this is a contradiction
-    // between two readers of the same table. Recorded on the claimed row rather than
-    // thrown: the row is already claimed, and leaving it queued forever would read as a
-    // text in flight.
-    await database
-      .update(schema.channelMessages)
-      .set({ status: 'failed', errorCode: 'no_send_target' })
-      .where(eq(schema.channelMessages.id, claimed.id));
-    console.error(
-      { familyId, parentUserId },
-      'email alert: the gate allowed a parent with no sendable number',
-    );
-    return { alert: 'no_send_target', booking: null, going: null };
-  }
+    // THE BOOKING, in the same post-send stretch and for the same reason: the evidence is
+    // the provider's receipt, not the parent's reply, so it is written at DETECTION rather
+    // than on the YES — a parent who keeps their own calendar says NO and is still booked.
+    //
+    // IN ITS OWN CATCH, and that is the difference between `record_failed` being a real
+    // outcome and an unreachable one. An uncaught throw here becomes `alert_failed` at the
+    // sweep's boundary and SKIPS the thread and the audit below — leaving a parent's thread
+    // that the coach reads a reply to with nothing above it. The text went out; the row not
+    // landing must not take the two receipts for it down as well.
+    const booking =
+      bookedEarly ??
+      (await recordBooking(database, {
+        familyId,
+        parentUserId,
+        integrationId,
+        messageId,
+        channelMessageId: claimed.id,
+        draft,
+        offered: mode.kind === 'single' && offer !== null,
+        receivedAt,
+        toldIn: { threadId, extraction },
+        timeZone: input.timeZone,
+        now,
+        childId: extraction.event.childRef,
+      }));
+    await passport.afterSend();
 
-  let providerMessageId: string;
-  let carried: 'sms' | 'imessage' = 'sms';
-  let chatId: string | null = null;
-  try {
-    const sent = await sendResolvingNewChat(ports.transport, {
-      to,
-      body: withOptOut(notice.text, verdict.optOut),
+    // The written text. The opt-out line is not appended, so this is also the wire body.
+    // The coach re-reads this row next turn (channel/thread.ts). One group writes one
+    // thread row, on the lead. Beside it are the email's ids and nothing the sender wrote
+    // (VIL-619), replayed as a tool turn so `read_email` can open it, never for a 13+ child.
+    if (!covered) {
+      await ports.threadMessage(database, {
+        familyId,
+        parentUserId,
+        body: wire,
+        source: {
+          kind: 'gmail',
+          eventId: extraction.matchedEventRef?.id ?? null,
+          gmailMessageId: messageId,
+          private: extraction.teenContent || teenAttributed,
+        },
+      });
+    }
+
+    await database.insert(schema.auditLog).values({
+      familyId,
+      actor: 'system',
+      actionTaken: 'email_alert_sent',
+      audience: parentUserId,
+      targetTable: 'channel_messages',
+      targetId: claimed.id,
+      // Enums and flags only. Not the title, not the sender, not the subject: an audit row
+      // a support agent can read is a copy of the email in a table that is never redacted.
+      //
+      // `othersCount` is EXACTLY what the writer was handed, and a bare integer about no
+      // identifiable person is a flag: it is what makes this row able to answer "what could
+      // Hale have told me about other families". `null` whenever nothing was shown - the REASON lives in the
+      // cron counter, because `below_floor` will be the answer ten thousand times and a
+      // column full of it is noise rather than a receipt.
+      //
+      // IT IS THE ONLY ROW THIS DISCLOSURE WRITES. The counted families get none: a row in
+      // their trail saying their booking was counted into a text to another family would tell
+      // them another Hale family is in their child's class - the same disclosure, in reverse,
+      // to a household that was never asked.
+      // `googleEventId` is the calendar's own id, so a calendar change of that event is not
+      // a second text. Absent when this email matched no Google event.
+      after: {
+        kind,
+        teenContent: extraction.teenContent,
+        othersCount: counted?.shown ? counted.others : null,
+        ...(googleEventId === null ? {} : { googleEventId }),
+        ...(change === null ? {} : { change }),
+      },
     });
-    providerMessageId = sent.providerMessageId;
-    if (sent.transport === 'imessage') {
-      carried = 'imessage';
-      chatId = sent.chatId ?? null;
-    }
-  } catch (err) {
-    const code = readSendRefusal(err)?.code ?? 'unknown';
-    await database
-      .update(schema.channelMessages)
-      .set(failedSendPatch(code))
-      .where(eq(schema.channelMessages.id, claimed.id));
-    console.error({ familyId, code }, 'email alert: the provider refused the text');
-    return { alert: 'send_failed', booking: null, going: null };
-  }
 
-  await database
-    .update(schema.channelMessages)
-    .set(
-      carried === 'imessage'
-        ? {
-            providerMessageId,
-            channel: 'imessage',
-            providerChatId: chatId,
-            status: acceptedStatus('imessage'),
-          }
-        : { providerMessageId },
-    )
-    .where(eq(schema.channelMessages.id, claimed.id));
+    return {
+      alert: mode.kind === 'already_told' ? 'already_sent' : 'sent',
+      booking,
+      going,
+    };
+  };
 
-  // AFTER THE SEND, and that order is the rule rather than convenience: an offer nobody
-  // was told about is not an offer, and a row minted for a text the transport refused
-  // would make every bare affirmative in this household ambiguous for a day against a
-  // question that was never asked. The exposure runs the other way too — a throw between
-  // here and the send leaves a CTA with nothing behind it — which is why this sits with
-  // the thread and the audit row, in the stretch the sweep names `alert_failed`.
-  if (offer !== null) {
-    await recordEmailAlertOffer(database, {
+  if (ports.foldSend) {
+    bookedEarly = await recordBooking(database, {
       familyId,
       parentUserId,
       integrationId,
       messageId,
-      channelMessageId: claimed.id,
-      draft: offer,
+      channelMessageId: null,
+      draft,
+      offered: false,
+      receivedAt,
+      toldIn: { threadId, extraction },
+      timeZone: input.timeZone,
       now,
+      childId: extraction.event.childRef,
     });
+    return ports.foldSend({ text: notice.text, googleEventId, change, deliver });
   }
+  return deliver({ kind: 'single' });
+}
 
-  // THE BOOKING, in the same post-send stretch and for the same reason: the evidence is
-  // the provider's receipt, not the parent's reply, so it is written at DETECTION rather
-  // than on the YES — a parent who keeps their own calendar says NO and is still booked.
-  //
-  // IN ITS OWN CATCH, and that is the difference between `record_failed` being a real
-  // outcome and an unreachable one. An uncaught throw here becomes `alert_failed` at the
-  // sweep's boundary and SKIPS the thread and the audit below — leaving a parent's thread
-  // that the coach reads a reply to with nothing above it. The text went out; the row not
-  // landing must not take the two receipts for it down as well.
-  const booking = await recordBooking(database, {
-    familyId,
-    parentUserId,
-    integrationId,
-    messageId,
-    channelMessageId: claimed.id,
-    draft,
-    offered: offer !== null,
-    receivedAt,
-    toldIn: { threadId, extraction },
-    timeZone: input.timeZone,
-    now,
-    childId: extraction.event.childRef,
+/**
+ * This email would be a second alert group inside the window. The cursor has
+ * already moved, so the row is the debt the next sweep re-offers. The dedupe
+ * key stays unset: a key here would block the text this hold exists to send.
+ */
+async function holdEmailForAlertGroup(
+  database: Database,
+  input: EmailAlertInput,
+): Promise<EmailAlertResult> {
+  const { familyId, parentUserId, integrationId, messageId, now } = input;
+  const door = await resolveMessagingDoor(database, parentUserId);
+  const [receipt] = await database
+    .insert(schema.channelMessages)
+    .values({
+      familyId,
+      parentUserId,
+      channel: door.channel,
+      direction: 'out',
+      category: 'email_alert',
+      templateKey: EMAIL_ALERT_TEMPLATE_KEY,
+      dedupeKey: null,
+      status: 'suppressed_cap',
+    })
+    .returning({ id: schema.channelMessages.id });
+  if (!receipt) {
+    console.error({ familyId }, 'email alert: group hold receipt was not written');
+    return { alert: 'alert_failed', booking: null, going: null };
+  }
+  await database.transaction(async (tx) => {
+    const [hold] = await tx
+      .insert(schema.emailAlertHolds)
+      .values({ channelMessageId: receipt.id, integrationId, messageId, heldAt: now })
+      .onConflictDoNothing()
+      .returning({ id: schema.emailAlertHolds.id });
+    if (hold) {
+      await tx.insert(schema.auditLog).values({
+        familyId,
+        actor: 'system',
+        actionTaken: 'email_alert_held',
+        audience: parentUserId,
+        targetTable: 'email_alert_holds',
+        targetId: hold.id,
+        after: { reason: 'alert_group' },
+      });
+    }
   });
-  await passport.afterSend();
+  console.info({ familyId }, 'email alert: held for the open alert group');
+  return { alert: 'hold_waiting', booking: null, going: null };
+}
 
-  // The written text. The opt-out line is not appended, so this is also the wire body.
-  // The coach re-reads this row next turn (channel/thread.ts). Beside it are the email's
-  // ids and nothing the sender wrote (VIL-619), replayed as a tool turn so `read_email`
-  // can open it, never for a 13+ child.
-  await ports.threadMessage(database, {
-    familyId,
-    parentUserId,
-    body: notice.text,
-    source: {
-      kind: 'gmail',
-      eventId: extraction.matchedEventRef?.id ?? null,
-      gmailMessageId: messageId,
-      private: extraction.teenContent || teenAttributed,
-    },
-  });
-
-  await database.insert(schema.auditLog).values({
-    familyId,
-    actor: 'system',
-    actionTaken: 'email_alert_sent',
-    audience: parentUserId,
-    targetTable: 'channel_messages',
-    targetId: claimed.id,
-    // Enums and flags only. Not the title, not the sender, not the subject: an audit row
-    // a support agent can read is a copy of the email in a table that is never redacted.
-    //
-    // `othersCount` is EXACTLY what the writer was handed, and a bare integer about no
-    // identifiable person is a flag: it is what makes this row able to answer "what could
-    // Hale have told me about other families". `null` whenever nothing was shown - the REASON lives in the
-    // cron counter, because `below_floor` will be the answer ten thousand times and a
-    // column full of it is noise rather than a receipt.
-    //
-    // IT IS THE ONLY ROW THIS DISCLOSURE WRITES. The counted families get none: a row in
-    // their trail saying their booking was counted into a text to another family would tell
-    // them another Hale family is in their child's class - the same disclosure, in reverse,
-    // to a household that was never asked.
-    after: {
-      kind,
-      teenContent: extraction.teenContent,
-      othersCount: counted?.shown ? counted.others : null,
-    },
-  });
-
-  return {
-    alert: 'sent',
-    booking,
-    going: counted === null ? null : goingOutcome(counted),
-  };
+/** One transport send for every email this sweep was about to text on its own. */
+async function flushStagedEmailAlerts(
+  database: Database,
+  familyId: string,
+  now: Date,
+  staged: readonly StagedEmailAlert[],
+): Promise<void> {
+  const fresh: StagedEmailAlert[] = [];
+  for (const item of staged) {
+    if (
+      item.change !== null &&
+      item.googleEventId !== null &&
+      (await eventToldInAlertGroup(database, familyId, item.googleEventId, now, item.change))
+    ) {
+      item.resolve(await item.deliver({ kind: 'already_told' }));
+    } else {
+      fresh.push(item);
+    }
+  }
+  const only = fresh[0];
+  if (fresh.length === 0 || only === undefined) return;
+  // A pair stays two texts. The window holds a second burst, not a later one.
+  if (fresh.length < ALERT_BURST_MIN) {
+    for (const item of fresh) item.resolve(await item.deliver({ kind: 'single' }));
+    return;
+  }
+  if (await recentAlertGroup(database, familyId, now)) {
+    for (const item of fresh) item.resolve(await item.deliver({ kind: 'hold' }));
+    return;
+  }
+  console.info({ familyId, count: fresh.length }, 'email alert: one group for the sweep');
+  const body = shapeKatAlert(fresh.map((item) => item.text).join('\n\n'));
+  const leadResult = await only.deliver({ kind: 'lead', body });
+  only.resolve(leadResult);
+  if (leadResult.alert !== 'sent') {
+    for (const item of fresh.slice(1)) item.resolve(await item.deliver({ kind: 'hold' }));
+    return;
+  }
+  for (const item of fresh.slice(1)) item.resolve(await item.deliver({ kind: 'covered' }));
 }
 
 const NOT_SENT: Record<Extract<EmailAlertNotice, { send: false }>['why'], EmailAlertOutcome> = {
@@ -2080,7 +2272,31 @@ export async function alertParentForGmailSweep(
   }
 
   const timeZone = await ports.timeZone(parentUserId);
-  const alertFor = (envelope: GmailAlertEnvelope & { receivedAt: string }) =>
+  // Debts before new news: a held alert is already late. Texts that would each
+  // send are collected and flushed as one message. A direct call, with no
+  // foldSend, still sends its one text.
+  const pending: StagedEmailAlert[] = [];
+  let notifyStaged = (): void => {};
+  const sweepOccasions = new Set<string>();
+  // Three or more envelopes can be one message. Fewer finish one at a time, so
+  // the occasion claim and the booking row exist before the next email starts.
+  const burst = holds.length + considered.length >= ALERT_BURST_MIN;
+  const folding: EmailAlertPorts = burst
+    ? {
+        ...ports,
+        sweepClaim: (key) => {
+          if (sweepOccasions.has(key)) return false;
+          sweepOccasions.add(key);
+          return true;
+        },
+        foldSend: (staged) =>
+          new Promise((resolve) => {
+            pending.push({ ...staged, resolve });
+            notifyStaged();
+          }),
+      }
+    : ports;
+  const alertFolded = (envelope: GmailAlertEnvelope & { receivedAt: string }) =>
     alertParentForEmail(
       database,
       {
@@ -2099,15 +2315,40 @@ export async function alertParentForGmailSweep(
         timeZone,
         now: input.now,
       },
-      ports,
+      folding,
     );
-  // Debts before new news: a held alert is already late.
+  const stageOrFinish = async <T>(run: Promise<T>): Promise<{ done: T } | { staged: true }> => {
+    let staged: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      staged = resolve;
+    });
+    const previous = notifyStaged;
+    notifyStaged = () => {
+      previous();
+      staged();
+    };
+    try {
+      return await Promise.race([
+        run.then((done) => ({ done })),
+        gate.then(() => ({ staged: true as const })),
+      ]);
+    } finally {
+      notifyStaged = previous;
+    }
+  };
+  const slots: Array<Promise<EmailAlertResult>> = [];
   for (const hold of holds) {
-    outcomes.push(await reofferHold(database, hold, input, parentUserId, ports, alertFor));
+    const run = reofferHold(database, hold, input, parentUserId, folding, alertFolded);
+    const step = await stageOrFinish(run);
+    slots.push('done' in step ? Promise.resolve(step.done) : run);
   }
   for (const envelope of considered) {
-    outcomes.push(await alertFor(envelope));
+    const run = alertFolded(envelope);
+    const step = await stageOrFinish(run);
+    slots.push('done' in step ? Promise.resolve(step.done) : run);
   }
+  await flushStagedEmailAlerts(database, input.familyId, input.now, pending);
+  for (const slot of slots) outcomes.push(await slot);
   logSweepOutcomes(input, outcomes);
   return outcomes;
 }
@@ -2201,7 +2442,7 @@ async function reofferHold(
   if (envelope === null) return close('hold_gone');
   if (envelope.receivedAt === undefined) return close('no_received_at');
   const result = await alertFor({ ...envelope, receivedAt: envelope.receivedAt });
-  if (result.alert === 'gate_refused:quiet_hours') return result;
+  if (result.alert === 'gate_refused:quiet_hours' || result.alert === 'hold_waiting') return result;
   await closeOnly(result.alert);
   return result;
 }

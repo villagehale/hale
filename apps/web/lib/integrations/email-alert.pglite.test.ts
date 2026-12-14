@@ -100,6 +100,7 @@ afterAll(async () => {
  * the first read as `already_sent`. */
 let INTEGRATION: string;
 const NOW = new Date('2026-09-17T15:00:00.000Z');
+/** One alert group per minute. A second message at the same instant is held; past the window it sends. */
 const PHONE = '+14165551234';
 const CHILD_ID = '00000000-0000-4000-8000-0000000000c1';
 

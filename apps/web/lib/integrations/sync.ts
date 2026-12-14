@@ -17,6 +17,7 @@ import { parentsOwnMail } from './gmail-labels';
 import type { ConnectorProvider } from './google-oauth';
 import type { ActiveConnectorConnection } from './store';
 import { type ConnectorErrorCode, ConnectorSyncError, classifyConnectorError } from './sync-error';
+import { withInProcessSyncLock } from './sync-lock';
 import type { OAuthTokens } from './token-vault';
 
 export { BOOKED_BACKFILL_BUDGET_MS, BOOKED_BACKFILL_MAX_PER_SWEEP };
@@ -104,6 +105,22 @@ export interface SyncDeps {
   backfillBudgetMs?: number;
   /** Injectable clock for that budget. Defaults to `Date.now`. */
   backfillNow?: () => number;
+  /**
+   * The cursor as stored now. Read after this sync has the connection to itself,
+   * so a push and a poll that both loaded the old historyId do not both alert it.
+   * Null skips this tick. The in-memory cursor is not used in its place.
+   */
+  loadCursor?: (id: string) => Promise<Record<string, unknown> | null>;
+  /**
+   * Cross-process lock for this connection. The in-process queue always runs.
+   * Absent, two processes can still both read the old cursor; the caller names
+   * that by not passing one (rule #11). Null means the lock was not reserved
+   * and this tick did not sync.
+   */
+  withSyncLock?: (
+    id: string,
+    task: () => Promise<SyncConnectionResult>,
+  ) => Promise<SyncConnectionResult | null>;
 }
 
 /** One connection's Gmail envelopes, as the alert path needs them. The access token is
@@ -238,7 +255,45 @@ interface ProviderResult {
  * per-provider fetch+map, redacts, enqueues every item, then advances the cursor.
  * Any failure → markError, no cursor advance.
  */
-export async function syncConnection(
+function skippedSync(): SyncConnectionResult {
+  return {
+    emailAlerts: [],
+    calendarAlerts: [],
+    calendarDroppedNoId: 0,
+    travelDetections: [],
+    gmailCursor: null,
+  };
+}
+
+export function syncConnection(
+  connection: ActiveConnectorConnection,
+  deps: SyncDeps,
+): Promise<SyncConnectionResult> {
+  return withInProcessSyncLock(connection.id, async () => {
+    const turn = async (): Promise<SyncConnectionResult> => {
+      if (!deps.loadCursor) return syncConnectionBody(connection, deps);
+      const loaded = await deps.loadCursor(connection.id);
+      if (loaded === null) {
+        console.error(
+          { integrationId: connection.id },
+          'connector sync: skipped this tick because the reloaded cursor was empty',
+        );
+        return skippedSync();
+      }
+      return syncConnectionBody({ ...connection, providerMetadata: loaded }, deps);
+    };
+    if (!deps.withSyncLock) return turn();
+    const ran = await deps.withSyncLock(connection.id, turn);
+    if (ran !== null) return ran;
+    console.error(
+      { integrationId: connection.id },
+      'connector sync: skipped this tick because the lock was not reserved',
+    );
+    return skippedSync();
+  });
+}
+
+async function syncConnectionBody(
   connection: ActiveConnectorConnection,
   deps: SyncDeps,
 ): Promise<SyncConnectionResult> {

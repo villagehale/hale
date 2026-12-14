@@ -771,6 +771,85 @@ describe('syncConnection — Gmail', () => {
     expect(cap.cursor).toEqual({ historyId: '9100' });
   });
 
+  it('a webhook and a cron sync of the same history alert that mail once', async () => {
+    let meta: Record<string, unknown> = { historyId: '9002' };
+    const fetchImpl: GoogleFetch = async (url) => {
+      if (url.includes('startHistoryId=9100')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ history: [], historyId: '9100' }),
+        };
+      }
+      if (url.includes('/messages/m2')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            id: 'm2',
+            snippet: 'hello',
+            payload: { headers: [{ name: 'Subject', value: 'Hi' }] },
+          }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          history: [{ messagesAdded: [{ message: { id: 'm2' } }] }],
+          historyId: '9100',
+        }),
+      };
+    };
+    const { deps, cap } = stubDeps({
+      googleFetch: fetchImpl,
+      saveCursor: async (_id, next) => {
+        meta = next;
+        cap.cursor = next;
+      },
+      loadCursor: async () => meta,
+    });
+    await Promise.all([
+      syncConnection(connection('gmail', { historyId: '9002' }), deps),
+      syncConnection(connection('gmail', { historyId: '9002' }), deps),
+    ]);
+    expect(
+      cap.alerted.flatMap((batch) => batch.envelopes.map((envelope) => envelope.messageId)),
+    ).toEqual(['m2']);
+  });
+
+  it('does not sync the stale cursor when the reload is empty', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { deps, cap } = stubDeps({ loadCursor: async () => null });
+      const result = await syncConnection(connection('gmail', { historyId: '9002' }), deps);
+      expect(result.emailAlerts).toEqual([]);
+      expect(result.gmailCursor).toBeNull();
+      expect(cap.alerted).toEqual([]);
+      expect(cap.errored).toBe(false);
+      expect(cap.cursor).toBeUndefined();
+      expect(logged).toHaveBeenCalled();
+    } finally {
+      logged.mockRestore();
+    }
+  });
+
+  it('skips the tick when the cross-process lock is not reserved', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { deps, cap } = stubDeps({ withSyncLock: async () => null });
+      const result = await syncConnection(connection('gmail', { historyId: '9002' }), deps);
+      expect(result.emailAlerts).toEqual([]);
+      expect(result.gmailCursor).toBeNull();
+      expect(cap.alerted).toEqual([]);
+      expect(cap.errored).toBe(false);
+      expect(cap.cursor).toBeUndefined();
+      expect(logged).toHaveBeenCalled();
+    } finally {
+      logged.mockRestore();
+    }
+  });
+
   it('a messages.get 404 skips that message and keeps the connection healthy', async () => {
     // Deleted or trashed between history.list and the fetch. One missing id used to
     // park the whole mailbox on google_404; the rest of the batch is still real mail.

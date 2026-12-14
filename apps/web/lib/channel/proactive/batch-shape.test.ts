@@ -278,6 +278,7 @@ describe('shapeProactiveBatch', () => {
     const items = ['alpha', 'beta', 'gamma', 'delta'].map((id, index) =>
       line({
         id,
+        kind: 'nudge',
         what: `${id} club is Thursday at the hall.`,
         queuedAt: new Date(Date.UTC(2026, 11, 7, 14, index)).toISOString(),
         parentRequested: id === 'alpha',
@@ -289,10 +290,23 @@ describe('shapeProactiveBatch', () => {
     expect(result.drop).toEqual([]);
   });
 
+  it('folds current email alerts into the send instead of holding them for the cap', () => {
+    const items = ['swim', 'skate', 'piano', 'soccer'].map((id, index) =>
+      line({
+        id,
+        what: `I saw the ${id} note.`,
+        queuedAt: new Date(Date.UTC(2026, 11, 7, 14, index)).toISOString(),
+      }),
+    );
+    expect(shaped(items).send.map((item) => item.id)).toEqual(['swim', 'skate', 'piano', 'soccer']);
+    expect(shaped(items).hold).toEqual([]);
+  });
+
   it('holds the oldest lines once a send is past the cap', () => {
     const items = ['alpha', 'beta', 'gamma', 'delta'].map((id, index) =>
       line({
         id,
+        kind: 'nudge',
         what: `${id} club is Thursday at the hall.`,
         queuedAt: new Date(Date.UTC(2026, 11, 7, 14, index)).toISOString(),
       }),
