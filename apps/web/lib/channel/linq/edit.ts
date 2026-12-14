@@ -193,8 +193,18 @@ let shared: LinqEditDecider | null = null;
 
 export function sharedLinqEditDecider(): LinqEditDecider {
   shared ??= createLinqEditDecider(async () => {
-    const { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } = await import('~/lib/pipeline/client');
-    return budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, { stage: 'reply_intent' });
+    const { LINQ_EFFECT_CLIENT_OPTIONS, budgetedAnthropic } = await import('~/lib/pipeline/client');
+    const { fastBackgroundRouteEnv } = await import('~/lib/pipeline/fast-background-route');
+    // Same bound as the effect read. An edit is the same reply-intent class, and
+    // it runs in the same gap: after the words exist, before they go out. The
+    // hot-path 30s client was redoing a failed flash call on Bedrock inside that
+    // gap. A read that does not finish leaves the follow-up to go out as its own
+    // text, which is what a failed edit already did.
+    return budgetedAnthropic(LINQ_EFFECT_CLIENT_OPTIONS, {
+      stage: 'reply_intent',
+      env: fastBackgroundRouteEnv(),
+      failover: false,
+    });
   });
   return shared;
 }

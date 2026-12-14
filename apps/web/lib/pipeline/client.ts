@@ -42,12 +42,16 @@ export const CLAIM_READ_CLIENT_OPTIONS = { timeout: 7_000, maxRetries: 0 } as co
 export const OPT_OUT_RECOVERY_CLIENT_OPTIONS = { timeout: 12_000, maxRetries: 0 } as const;
 
 /**
- * Options for the iMessage effect read (VIL-473): a call made after the reply is written
- * and before it goes out, for a flourish the reply does not need. One request gets 12s
- * and no retry, so a slow read cannot eat the turn; a read that runs out sends the reply
- * plain.
+ * Options for a reply-intent read (the iMessage effect, and an edit of the
+ * previous bubble). Both run after the reply is written and before the first
+ * bubble goes out. The flourish is not the reply: 2.5s, no retry, and no
+ * failover. A read that does not finish sends the words plain.
+ *
+ * The class default is gemini-3.8-flash. On Preview that model aborts and the
+ * router redoes the call on Bedrock, which is the multi-second gap after
+ * compose. Callers pin the read to gemini-4-hydrogen (fast-background-route.ts).
  */
-export const LINQ_EFFECT_CLIENT_OPTIONS = { timeout: 12_000, maxRetries: 0 } as const;
+export const LINQ_EFFECT_CLIENT_OPTIONS = { timeout: 2_500, maxRetries: 0 } as const;
 
 /**
  * Options for the activity lane's WEB-GROUNDED call — the one model request on the SMS

@@ -434,58 +434,102 @@ describe('the per-drain expiry sweep', () => {
     ]);
   });
 
-  it('a turn_timeout deferral retries on the short backoff and stops at the cap', async () => {
+  it('a turn_timeout deferral is claimed again in the same drain and stops at the cap', async () => {
     const [parent] = PARENTS as [string];
     const id = await sendTurn(parent);
+    const calls: number[] = [];
     const channelMessage = vi.fn(async () => {
+      calls.push(Date.now());
       const deferred = new Error('channel router: turn deferred (turn_timeout)');
       deferred.name = 'TurnDeferred';
       (deferred as Error & { reason: string }).reason = 'turn_timeout';
       throw deferred;
     });
-    const waits: number[] = [];
-    await makeDue();
-    let state = '';
-    for (let attempt = 0; attempt < 6; attempt++) {
-      await drainHotQueues(drainDeps(channelMessage), { queues: [QUEUE] });
-      const res = await db.client.query<{
-        state: string;
-        retry_limit: number;
-        retry_delay: string;
-        retry_backoff: boolean;
-        wait_s: number | null;
-      }>(
-        `select state::text as state,
-                retry_limit,
-                retry_delay::text as retry_delay,
-                retry_backoff,
-                extract(epoch from (start_after - now()))::float as wait_s
-         from pgboss.job where id = $1`,
-        [id],
-      );
-      const row = res.rows[0];
-      if (!row) throw new Error('deadline job missing');
-      state = row.state;
-      if (state !== 'retry') break;
-      expect(row.retry_limit).toBe(TURN_CUTOVER_RETRY.retryLimit);
-      expect(Number(row.retry_delay)).toBe(TURN_CUTOVER_RETRY.retryDelay);
-      expect(row.retry_backoff).toBe(true);
-      waits.push(row.wait_s ?? Number.NaN);
-      await makeDue();
-    }
-    expect(state).toBe('failed');
+    const started = Date.now();
+    await drainHotQueues(drainDeps(channelMessage), { queues: [QUEUE] });
     expect(channelMessage).toHaveBeenCalledTimes(TURN_CUTOVER_RETRY.retryLimit + 1);
-    expect(waits).toHaveLength(TURN_CUTOVER_RETRY.retryLimit);
-    const delay = TURN_CUTOVER_RETRY.retryDelay;
-    waits.forEach((wait, n) => {
-      expect(wait).toBeGreaterThanOrEqual(delay * 2 ** n - 1);
-      expect(wait).toBeLessThan(delay * 2 ** (n + 1) + 1);
-    });
+    expect(Date.now() - started).toBeLessThan(2_000);
+    for (let i = 1; i < calls.length; i++) {
+      expect(calls[i]! - calls[i - 1]!).toBeLessThan(1_000);
+    }
+    const res = await db.client.query<{
+      state: string;
+      retry_limit: number;
+      retry_delay: string;
+      retry_backoff: boolean;
+    }>(
+      `select state::text as state,
+              retry_limit,
+              retry_delay::text as retry_delay,
+              retry_backoff
+       from pgboss.job where id = $1`,
+      [id],
+    );
+    const row = res.rows[0];
+    expect(row?.state).toBe('failed');
+    expect(row?.retry_limit).toBe(TURN_CUTOVER_RETRY.retryLimit);
+    expect(Number(row?.retry_delay)).toBe(0);
+    expect(row?.retry_backoff).toBe(false);
     const dead = await db.client.query<{ n: number }>(
       'select count(*)::int as n from pgboss.job where name = $1',
       [CHANNEL_MESSAGE_RECEIVED_DLQ],
     );
     expect(dead.rows[0]?.n).toBe(1);
+  });
+
+  /**
+   * A parent who sends three texts while the first turn is still running. The
+   * kick that arrives for the later texts gives up (the key is already held,
+   * and the race window does not cover a turn that has been running). The
+   * drain that holds the key claims each next text when the previous turn
+   * ends, within a second, one at a time.
+   */
+  it('claims three rapid texts from one parent within a second of each turn ending', async () => {
+    const [parent] = PARENTS as [string];
+    const first = await sendTurn(parent);
+    const seen: string[] = [];
+    const startedAt: number[] = [];
+    const finishedAt: number[] = [];
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const channelMessage = vi.fn(async (job: { channel_message_id: string }) => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      startedAt.push(Date.now());
+      seen.push(job.channel_message_id);
+      if (seen.length === 1) {
+        await sendTurn(parent);
+        await sendTurn(parent);
+        await makeDue();
+        await db.client.query(
+          "update pgboss.job set started_on = now() - interval '10 seconds' where id = $1",
+          [first],
+        );
+        const kickedAt = Date.now();
+        const kicked = await drainHotQueues(drainDeps(channelMessage), { queues: [QUEUE] });
+        expect(Date.now() - kickedAt).toBeLessThan(2_000);
+        expect(kicked.processed).toBe(0);
+      }
+      inFlight -= 1;
+      finishedAt.push(Date.now());
+    });
+
+    const summary = await drainHotQueues(drainDeps(channelMessage), { queues: [QUEUE] });
+
+    expect(seen).toHaveLength(3);
+    expect(maxInFlight).toBe(1);
+    expect(summary.processed).toBe(3);
+    expect(startedAt[1]! - finishedAt[0]!).toBeLessThan(1_000);
+    expect(startedAt[2]! - finishedAt[1]!).toBeLessThan(1_000);
+    const rows = await db.client.query<{ state: string }>(
+      "select state::text as state from pgboss.job where singleton_key = $1",
+      [channelSmsNoteKey(parent)],
+    );
+    expect(rows.rows.map((row) => row.state).sort()).toEqual([
+      'completed',
+      'completed',
+      'completed',
+    ]);
   });
 });
 

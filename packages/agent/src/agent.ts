@@ -103,6 +103,12 @@ export interface RunAgentArgs {
    * malformed call — about a second, against thirty of silence.
    */
   strictTools?: boolean;
+  /**
+   * The model's own sentence, before a find_activities page read. Called only
+   * when that sentence is the reply (every tool on the step only registers)
+   * and only for find_activities. The caller sends it or declines.
+   */
+  onTextBeforeTools?: (text: string) => Promise<void>;
 }
 
 export interface AgentUsage {
@@ -850,6 +856,17 @@ export async function runAgent(args: RunAgentArgs): Promise<RunAgentResult> {
     }
 
     const said = textFrom(response.content);
+    // A class-link find reads pages inside the tool. The sentence beside the
+    // call is the reply (registersOnly, below). Send it before the pages.
+    if (
+      said !== null &&
+      said.trim() !== '' &&
+      args.onTextBeforeTools &&
+      toolUses.some((block) => block.name === 'find_activities') &&
+      toolUses.every((block) => toolByName.get(block.name)?.registersOnly)
+    ) {
+      await args.onTextBeforeTools(said);
+    }
     const { allOk } = await handleToolUses(args, toolByName, messages, response.content, toolUses);
 
     // THE FINISHED ANSWER, KEPT. A turn whose every call was a `registersOnly` tool has

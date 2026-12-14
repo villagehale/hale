@@ -95,7 +95,15 @@ function thinkingLevelFor(model, params, taskClass) {
 function thinkingConfigFor(model, params, taskClass) {
   const thinkingConfig = { thinkingLevel: thinkingLevelFor(model, params, taskClass) };
   // Thought summaries are not the reply. A parent-reply turn does not wait on them.
-  if (taskClass === 'parent_reply') thinkingConfig.includeThoughts = false;
+  // Neither does hydrogen on this class: the screen, intake, and opt-out reads.
+  // Gemini 4 rejects thinkingBudget 0 and MINIMAL (both 400), so summaries off
+  // is the floor.
+  if (
+    taskClass === 'parent_reply' ||
+    (model === 'gemini-4-hydrogen' && taskClass === 'background_classify_extract')
+  ) {
+    thinkingConfig.includeThoughts = false;
+  }
   return thinkingConfig;
 }
 

@@ -22,6 +22,7 @@ import { SCHOOL_BREAK_ENABLED_ENV } from '~/lib/care/school-break/flag';
 import type { ActivityPromise } from '~/lib/channel/activity/commitment';
 import { type FindReplyGate, findReplyNotJudged } from '~/lib/channel/coach/find-reasoning-judge';
 import { type ChannelCoachPorts, channelCoachRuntime } from '~/lib/channel/coach/runtime';
+import { OFF_DOMAIN_TIMEOUT } from '~/lib/channel/config';
 import { createConsentAskWriter } from '~/lib/channel/consent-ask';
 import type { ChannelMessageReceivedJob } from '~/lib/channel/inbound-route';
 import {
@@ -1117,7 +1118,9 @@ describe('routing order', () => {
  *   it first could spend a model call deciding whether consent is on-topic.
  *   BEHIND flood control, because a parent who is already being held does not need a
  *   second opinion about what they asked.
- *   AHEAD of the coach, which is the entire point.
+ *   BESIDE the coach. The send waits for the screen; an off-domain or crisis
+ *   verdict discards the draft and the lane answers, as it did when the screen
+ *   ran first.
  */
 describe('VIL-333 identity challenge', () => {
   it('sends the model-written disclosure and does not wake the coach or the off-domain screen', async () => {
@@ -1274,8 +1277,9 @@ describe('the off-domain lane', () => {
     vi.unstubAllEnvs();
   });
 
-  // Boundary v3: the general lane ANSWERS. What the router owes it is unchanged — one
-  // send, threaded, ledgered, audited, and no coach woken.
+  // Boundary v3: the general lane ANSWERS. What the router owes the parent is
+  // unchanged — one send, the lane's, threaded, ledgered, and audited. The coach
+  // may draft beside the screen. That draft is not sent.
   const ANSWERED: OffDomainVerdict = {
     status: 'deflected',
     lane: 'off_domain_general',
@@ -1712,17 +1716,216 @@ describe('the off-domain lane', () => {
     expect(sent[0]?.replySource ?? null).toBeNull();
   });
 
-  it('answers an off-domain text without ever waking the coach', async () => {
+  it('answers an off-domain text with the lane reply and does not send the coach draft', async () => {
     const lane = fakeLane(ANSWERED);
-    const coach = fakeCoach();
+    const coach = fakeCoach('coach draft the parent must not get');
     const h = harness({ context: { body: "how's the weather" }, offDomain: lane, coach });
 
     const result = await routeChannelMessage(h.deps, job());
 
     expect(result.status).toBe('deflected');
     expect(result.lane).toBe('off_domain_general');
-    expect(coach.calls).toBe(0);
+    expect(coach.calls).toBe(1);
     expect(h.transport.bodies()).toEqual([ANSWERED.reply]);
+  });
+
+  describe('the screen runs beside the coach and only the send waits', () => {
+    const CRISIS: OffDomainVerdict = {
+      status: 'deflected',
+      lane: 'safety_critical',
+      category: 'mental-health',
+      reply: 'If you are in immediate danger, call emergency services.',
+      replySource: 'composed',
+      medicalSource: null,
+      signal: 'recorded',
+      pendingAsk: null,
+      crisisReply: true,
+      safetyReply: true,
+    };
+    const DRAFT = 'normal draft the parent must not get';
+
+    function heldScreen(verdict: OffDomainVerdict): {
+      lane: OffDomainLane;
+      release: () => void;
+    } {
+      let release: (value: OffDomainVerdict) => void = () => {};
+      const pending = new Promise<OffDomainVerdict>((resolve) => {
+        release = () => resolve(verdict);
+      });
+      const lane: OffDomainLane = {
+        async consider() {
+          return pending;
+        },
+      };
+      return { lane, release: () => release(verdict) };
+    }
+
+    it('sends a normal reply once, after the screen and the coach have both finished', async () => {
+      const screen = heldScreen(IN_DOMAIN);
+      const coach = fakeCoach('coach says hi');
+      const h = harness({ offDomain: screen.lane, coach });
+
+      const pending = routeChannelMessage(h.deps, job());
+      await vi.waitFor(() => expect(coach.calls).toBe(1));
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(h.transport.bodies()).toEqual([]);
+
+      screen.release();
+      const result = await pending;
+
+      expect(result.status).toBe('agent_replied');
+      expect(h.transport.bodies()).toEqual(['coach says hi']);
+      expect(h.logs).toContainEqual([
+        expect.objectContaining({
+          screenProvider: 'gemini',
+          screenModel: 'gemini-4-hydrogen',
+          screenCallMs: expect.any(Number),
+          coachProvider: 'gemini',
+          coachModel: 'gemini-4-hydrogen',
+          coachCallMs: expect.any(Number),
+          composedMs: expect.any(Number),
+        }),
+        'channel router: routed',
+      ]);
+    });
+
+    it('never sends the coach draft when the screen reads a crisis', async () => {
+      const screen = heldScreen(CRISIS);
+      const coach = fakeCoach(DRAFT);
+      const h = harness({ offDomain: screen.lane, coach });
+
+      const pending = routeChannelMessage(h.deps, job());
+      await vi.waitFor(() => expect(coach.calls).toBe(1));
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(h.transport.bodies()).toEqual([]);
+
+      screen.release();
+      const result = await pending;
+
+      expect(result.status).toBe('deflected');
+      expect(result.lane).toBe('safety_critical');
+      expect(h.transport.bodies()).toEqual([CRISIS.reply]);
+    });
+
+    it('sends the model sentence once, before the find returns', async () => {
+      const line = 'Their page lists a Tuesday class.';
+      const order: string[] = [];
+      let during = -1;
+      const held: { h: ReturnType<typeof harness> | null } = { h: null };
+      const coach: ChannelCoachRuntime = {
+        async respond(turn) {
+          order.push('before');
+          await turn.deliverLeading?.(line);
+          during = held.h?.transport.bodies().length ?? -1;
+          order.push('sent');
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          order.push('find');
+          return { reply: line, planOffer: null, activityPromise: null, spotWatch: null };
+        },
+      };
+      const h = harness({ coach });
+      held.h = h;
+
+      const result = await routeChannelMessage(h.deps, job());
+
+      expect(result.status).toBe('agent_replied');
+      expect(order).toEqual(['before', 'sent', 'find']);
+      expect(during).toBe(1);
+      expect(h.transport.bodies()).toEqual([line]);
+      expect(h.turns.answered).toHaveLength(1);
+    });
+
+    it('does not send a sentence that asserts a row before the reply is reconciled', async () => {
+      const line = "I'll text you when registration opens.";
+      let during = -1;
+      const held: { h: ReturnType<typeof harness> | null } = { h: null };
+      const coach: ChannelCoachRuntime = {
+        async respond(turn) {
+          await turn.deliverLeading?.(line);
+          during = held.h?.transport.bodies().length ?? -1;
+          return { reply: line, planOffer: null, activityPromise: null, spotWatch: null };
+        },
+      };
+      const h = harness({ coach });
+      held.h = h;
+
+      await routeChannelMessage(h.deps, job());
+
+      // The claim gate refuses this sentence with no watch behind it, so it
+      // never goes out. The check is that the early path did not send it either.
+      expect(during).toBe(0);
+      expect(h.transport.bodies()).toEqual([]);
+    });
+
+    it('does not send the model sentence when the screen reads a crisis', async () => {
+      const screen = heldScreen(CRISIS);
+      const line = 'Their page lists a Tuesday class.';
+      const coach: ChannelCoachRuntime & { calls: number } = {
+        calls: 0,
+        async respond(turn) {
+          coach.calls += 1;
+          await turn.deliverLeading?.(line);
+          return { reply: line, planOffer: null, activityPromise: null, spotWatch: null };
+        },
+      };
+      const h = harness({ offDomain: screen.lane, coach });
+
+      const pending = routeChannelMessage(h.deps, job());
+      await vi.waitFor(() => expect(coach.calls).toBe(1));
+      expect(h.transport.bodies()).toEqual([]);
+      screen.release();
+      const result = await pending;
+
+      expect(result.status).toBe('deflected');
+      expect(h.transport.bodies()).toEqual([CRISIS.reply]);
+    });
+
+    it('sends the lane reply for an off-domain text and drops the coach draft', async () => {
+      const screen = heldScreen(ANSWERED);
+      const coach = fakeCoach(DRAFT);
+      const h = harness({ context: { body: "how's the weather" }, offDomain: screen.lane, coach });
+
+      const pending = routeChannelMessage(h.deps, job());
+      await vi.waitFor(() => expect(coach.calls).toBe(1));
+      screen.release();
+      const result = await pending;
+
+      expect(result.status).toBe('deflected');
+      expect(result.lane).toBe('off_domain_general');
+      expect(h.transport.bodies()).toEqual([ANSWERED.reply]);
+    });
+
+    it('fails open when the screen times out, and the coach reply is sent once', async () => {
+      const coach = fakeCoach('coach says hi');
+      const lane: OffDomainLane = {
+        async consider() {
+          throw new DeadlineError(OFF_DOMAIN_TIMEOUT);
+        },
+      };
+      const h = harness({ offDomain: lane, coach });
+
+      const result = await routeChannelMessage(h.deps, job());
+
+      expect(result.status).toBe('agent_replied');
+      expect(h.transport.bodies()).toEqual(['coach says hi']);
+      expect(h.logs).toContainEqual([
+        expect.objectContaining({ outcome: OFF_DOMAIN_TIMEOUT }),
+        'channel router: off-domain screen timed out',
+      ]);
+    });
+
+    it('sends nothing and fails the turn when the screen errors', async () => {
+      const coach = fakeCoach(DRAFT);
+      const lane: OffDomainLane = {
+        async consider() {
+          throw new Error('screen_down');
+        },
+      };
+      const h = harness({ offDomain: lane, coach });
+
+      await expect(routeChannelMessage(h.deps, job())).rejects.toThrow('screen_down');
+      expect(h.transport.bodies()).toEqual([]);
+    });
   });
 
   it('hands an in-domain text straight on to the coach', async () => {

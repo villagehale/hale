@@ -40,6 +40,7 @@ describe('intake triage model', () => {
     expect(urls.some((url) => url.includes('gemini-4-hydrogen'))).toBe(true);
     expect(JSON.parse(bodies[0] ?? '{}').generationConfig.thinkingConfig).toEqual({
       thinkingLevel: 'low',
+      includeThoughts: false,
     });
   });
 

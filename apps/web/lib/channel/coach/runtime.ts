@@ -1301,6 +1301,12 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   guardDeps,
                   ...(attachments.length > 0 ? { attachments } : {}),
                   ...(slowSignal ? { signal: slowSignal } : {}),
+                  ...(turn.deliverLeading
+                    ? {
+                        onTextBeforeTools: (text: string) =>
+                          turn.deliverLeading?.(text) ?? Promise.resolve(),
+                      }
+                    : {}),
                 });
               let coachBlocks = media.blocks;
               let coachContext: object = turnContext;
@@ -1344,6 +1350,12 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                       guardDeps,
                       ...(coachBlocks.length > 0 ? { attachments: coachBlocks } : {}),
                       signal,
+                      ...(turn.deliverLeading
+                        ? {
+                            onTextBeforeTools: (text: string) =>
+                              turn.deliverLeading?.(text) ?? Promise.resolve(),
+                          }
+                        : {}),
                     });
                     answeredOnCheapLane = true;
                     if (next.answer !== null || attempt === 1) return next;

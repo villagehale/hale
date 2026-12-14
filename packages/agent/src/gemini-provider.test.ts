@@ -183,7 +183,10 @@ describe('geminiRequestBody', () => {
       taskClass: 'background_classify_extract',
     })) as Loose;
     expect(request.model).not.toBe('gemini-3.8-flash');
-    expect(intake.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'low' });
+    expect(intake.generationConfig.thinkingConfig).toEqual({
+      thinkingLevel: 'low',
+      includeThoughts: false,
+    });
   });
 
   it('sends thinkingLevel low when the router serves parent_reply on hydrogen', async () => {

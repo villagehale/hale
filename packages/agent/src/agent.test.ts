@@ -795,6 +795,53 @@ describe('runAgent keeps the answer written beside a registering tool call', () 
     expect(result.truncated).toBe(false);
   });
 
+  it('sends the sentence beside find_activities before the tool runs', async () => {
+    const order: string[] = [];
+    const findSkill: Skill = {
+      ...skill,
+      meta: { ...skill.meta, tools: ['find_activities'] },
+    };
+    const finder = defineTool({
+      name: 'find_activities',
+      description: 'Look up a class page.',
+      monetary: false,
+      touchesChildContent: false,
+      registersOnly: true,
+      inputSchema: z.object({ subject: z.string() }),
+      handler: async () => {
+        order.push('find');
+        return { promised: true };
+      },
+    });
+    const client = fakeClient([
+      textAndToolUseMessage(
+        'Their page lists a Tuesday class.',
+        'tu-1',
+        'find_activities',
+        { subject: 'tuesday class' },
+        usage(100, 40),
+      ),
+    ]);
+    const { deps } = guardDeps();
+
+    const result = await runAgent({
+      skill: findSkill,
+      context: {},
+      tools: [finder],
+      client,
+      maxSteps: 3,
+      toolContext: { familyId: 'fam-1', actor: 'agent-run-1' },
+      guardDeps: deps,
+      onTextBeforeTools: async () => {
+        order.push('bubble');
+      },
+    });
+
+    expect(order).toEqual(['bubble', 'find']);
+    expect(result.answer).toBe('Their page lists a Tuesday class.');
+    expect(result.steps).toBe(1);
+  });
+
   it('takes another turn when the registering tool REFUSED, so the fix reaches the parent', async () => {
     const client = fakeClient([
       textAndToolUseMessage(

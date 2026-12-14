@@ -6,6 +6,7 @@ import type { ActivityQuery } from './deidentify';
 import {
   type ActivitySearchObservation,
   MAX_SEARCHES,
+  PAGE_READ_CAP_MS,
   SEARCH_WALL_MS,
   composeUserMessage,
   createActivityFinder,
@@ -942,6 +943,56 @@ describe('a turn budget caps the live search (VIL-936)', () => {
     expect(streams).toBe(1);
     expect(turn.signal.aborted).toBe(false);
   });
+
+  it('cuts a venue page read at the page cap and does not open a second round', async () => {
+    quiet();
+    let streams = 0;
+    const seen: { tools?: unknown }[] = [];
+    const finder = createActivityFinder(
+      () =>
+        ({
+          messages: {
+            stream(req: { tools?: unknown }, opts?: { signal?: AbortSignal }) {
+              streams += 1;
+              seen.push({ tools: req.tools });
+              return {
+                finalMessage: () =>
+                  new Promise((_resolve, reject) => {
+                    const signal = opts?.signal;
+                    const abort = () => {
+                      const err = new Error('aborted');
+                      err.name = 'APIUserAbortError';
+                      reject(err);
+                    };
+                    if (!signal) {
+                      reject(new Error('no signal'));
+                      return;
+                    }
+                    if (signal.aborted) abort();
+                    else signal.addEventListener('abort', abort, { once: true });
+                  }),
+              };
+            },
+            async create() {
+              throw new Error('compose should not run');
+            },
+          },
+        }) as unknown as AgentClient,
+    );
+    const started = Date.now();
+    expect(
+      await finder.find(
+        { ...QUERY, subject: 'Halton Hills Gymnastics' },
+        { reads: 'parallel', budgetMs: 60_000 },
+      ),
+    ).toEqual({ found: false, reason: 'over_budget' });
+    const elapsed = Date.now() - started;
+    expect(elapsed).toBeGreaterThanOrEqual(PAGE_READ_CAP_MS - 500);
+    expect(elapsed).toBeLessThan(PAGE_READ_CAP_MS + 2_000);
+    expect(streams).toBe(2);
+    expect(JSON.stringify(seen[0]?.tools)).toContain('web_fetch_20260209');
+    expect(JSON.stringify(seen[0]?.tools)).toContain('"max_uses":1');
+  }, 15_000);
 });
 
 describe('parallel search reads', () => {

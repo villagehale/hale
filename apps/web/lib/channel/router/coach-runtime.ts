@@ -87,6 +87,12 @@ export interface ChannelTurn {
    * turn; absent when the runtime is called on its own.
    */
   inboundChannelMessageId?: string | null;
+  /**
+   * Sends this turn's own sentence before a find opens pages. Set by the
+   * router. Absent, the sentence waits with the rest of the reply. Never
+   * copied into the model context.
+   */
+  deliverLeading?: (text: string) => Promise<void>;
   /** VIL-477 — the Linq group this turn is in; absent/null on a 1:1 or SMS turn. */
   groupChatId?: string | null;
   /**

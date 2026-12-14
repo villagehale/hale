@@ -11,6 +11,7 @@ import { assertTurnLive } from '~/lib/channel/router/deadline';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { formatSnapshotLocalNow } from '~/lib/format/datetime';
 import { LINQ_EFFECT_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
+import { fastBackgroundRouteEnv } from '~/lib/pipeline/fast-background-route';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import { linqEffectsEnabled, oneLinqKeyPerMessage } from './config';
 import {
@@ -263,7 +264,11 @@ let shared: LinqEffectDecider | null = null;
 
 export function sharedLinqEffectDecider(): LinqEffectDecider {
   shared ??= createLinqEffectDecider(() =>
-    budgetedAnthropic(LINQ_EFFECT_CLIENT_OPTIONS, { stage: 'reply_intent' }),
+    budgetedAnthropic(LINQ_EFFECT_CLIENT_OPTIONS, {
+      stage: 'reply_intent',
+      env: fastBackgroundRouteEnv(),
+      failover: false,
+    }),
   );
   return shared;
 }
