@@ -1755,6 +1755,20 @@ const NAME_ASK =
   /what (?:should|can|do|shall) i call you|what['’]?s your name|your name\?|comment (?:je )?(?:dois|peux)[- ]?(?:je )?t['’]appeler|ton (?:pr[ée]nom|nom)\s*\?/i;
 const NAME_STEPS = new Set<FriendStep>(['names', 'name_confirm', 'name_reply', 'find_empty']);
 
+/**
+ * The activities question already went out, so the walk's next item is the
+ * parent's name. Refusing that question here left the turn unsent. A signup
+ * and a listing still refuse it on their own checks.
+ */
+function activitiesNameIsNext(
+  input: Pick<FriendVoiceInput, 'step' | 'recentTurns' | 'activitiesAsked'>,
+): boolean {
+  return (
+    input.step === 'activities' &&
+    (activitiesAlreadyStored(input.recentTurns) || input.activitiesAsked === true)
+  );
+}
+
 /** Steps that end with no question. find_show shows; the name ask is the next bubble. */
 const ZERO_QUESTION_STEPS = new Set<FriendStep>(['stop_asking', 'connected', 'ack', 'find_show']);
 
@@ -3230,7 +3244,12 @@ export function judgeFriendReply(
     ) {
       return { ok: false, reason: 'question', detail: 'name_during_listing' };
     }
-    if (options.asksName && !NAME_STEPS.has(input.step) && !lastDitch) {
+    if (
+      options.asksName &&
+      !NAME_STEPS.has(input.step) &&
+      !lastDitch &&
+      !activitiesNameIsNext(input)
+    ) {
       return { ok: false, reason: 'question', detail: 'name_ask' };
     }
     if (options.speaksAsParent == null) {
@@ -3241,7 +3260,12 @@ export function judgeFriendReply(
     // The question may sit anywhere in the prose, but never above a list it asks about.
     if (asked === 1 && /[?\uFF1F\u061F][\s\S]*\n\s*\d+\.\s/u.test(trimmed))
       return { ok: false, reason: 'question' };
-    if (NAME_ASK.test(trimmed) && !NAME_STEPS.has(input.step) && !lastDitch) {
+    if (
+      NAME_ASK.test(trimmed) &&
+      !NAME_STEPS.has(input.step) &&
+      !lastDitch &&
+      !activitiesNameIsNext(input)
+    ) {
       return { ok: false, reason: 'question', detail: 'name_ask' };
     }
     // Hale is Hale. A reply that answers "Barton" with "I'm Barton" has the roles backwards.

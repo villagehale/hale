@@ -3708,10 +3708,15 @@ describe('first text friend read (VIL-948)', () => {
         parentAsked: true,
       }).ok,
     ).toBe(true);
+    expect(judgeFriendReply('Congrats on March. What should I call you?', stall).ok).toBe(true);
     const early = blank({
       step: 'activities',
       parentWords: 'what can you do?',
       recentTurns: [],
+    });
+    expect(judgeFriendReply('What should I call you?', early)).toMatchObject({
+      ok: false,
+      detail: 'name_ask',
     });
     expect(judgeFriendReply('I can look up classes.', early, { parentAsked: true }).ok).toBe(true);
 
