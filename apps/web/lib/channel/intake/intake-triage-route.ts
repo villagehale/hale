@@ -1,4 +1,4 @@
-import { resolveTaskRoute } from '@hale/agent';
+import { type BEDROCK_MODELS, resolveTaskRoute } from '@hale/agent';
 
 /**
  * The Preview background default. It aborts on a fresh parent's first text
@@ -37,5 +37,36 @@ export function intakeTriageEnv(
   return {
     ...base,
     MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: `gemini:${INTAKE_TRIAGE_MODEL}`,
+  };
+}
+
+/**
+ * Bedrock model for the intake friend composer when Gemini returns a cap
+ * error (HTTP 429, RESOURCE_EXHAUSTED). Opus does not finish in the time the
+ * turn has left, and Bedrock rejects Claude 5.5. Haiku 4.5 is the fast model
+ * this account can invoke. The shared triage client keeps its own failover.
+ */
+const INTAKE_FRIEND_BEDROCK_MODEL = 'claude-haiku-4-5' satisfies keyof typeof BEDROCK_MODELS;
+
+/**
+ * Route env for the friend composer only. A Gemini primary fails a 429 over
+ * to {@link INTAKE_FRIEND_BEDROCK_MODEL} inside the same call, so the short
+ * retry spends the leftover turn budget on a reply. A non-Gemini primary is
+ * left alone. This does not set `process.env`.
+ */
+export function intakeFriendRouteEnv(
+  base: Record<string, string | undefined> = process.env,
+): Record<string, string | undefined> {
+  const env = intakeTriageEnv(base);
+  let provider: string;
+  try {
+    provider = resolveTaskRoute('background_classify_extract', env, 'runtime').provider;
+  } catch {
+    return env;
+  }
+  if (provider !== 'gemini') return env;
+  return {
+    ...env,
+    MODEL_FALLBACK_BACKGROUND_CLASSIFY_EXTRACT: `bedrock:${INTAKE_FRIEND_BEDROCK_MODEL}`,
   };
 }

@@ -26,7 +26,7 @@ import {
   readOnboardingFindCue,
 } from '~/lib/channel/intake/friend-voice';
 import { readIntakePhoto } from '~/lib/channel/intake/intake-photo';
-import { intakeTriageEnv } from '~/lib/channel/intake/intake-triage-route';
+import { intakeFriendRouteEnv, intakeTriageEnv } from '~/lib/channel/intake/intake-triage-route';
 import { createReplyIntentReader } from '~/lib/channel/intake/intent';
 import {
   intakeReadWatchedPages,
@@ -75,6 +75,7 @@ import { createOpenMeteoWeather } from '~/lib/weather/open-meteo';
  */
 
 let cachedClient: Anthropic | undefined;
+let cachedFriendClient: Anthropic | undefined;
 
 function anthropicClient(): AgentClient {
   // Stage triage is background_classify_extract. On Preview that default is
@@ -85,6 +86,17 @@ function anthropicClient(): AgentClient {
     env: intakeTriageEnv(),
   });
   return cachedClient;
+}
+
+function friendVoiceClient(): AgentClient {
+  // Same stage, so the task class stays background_classify_extract. A Gemini
+  // 429 fails over to Bedrock Haiku 4.5 inside the call. The triage client
+  // above keeps the shared failover.
+  cachedFriendClient ??= budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, {
+    stage: 'triage',
+    env: intakeFriendRouteEnv(),
+  });
+  return cachedFriendClient;
 }
 
 /** M2's deps, built for real. Called only AFTER the signature passes (see inbound.ts),
@@ -138,7 +150,7 @@ export function buildIntakeDeps(
       client,
       yearFinder: createActivityFinder(activityClient),
     }),
-    friendVoice: createFriendVoiceComposer(client),
+    friendVoice: createFriendVoiceComposer(friendVoiceClient()),
     findCue: (parentWords) => readOnboardingFindCue(client, parentWords),
     readIntakePhoto: (input) => readIntakePhoto({ ...input, client }),
     answerComposer: createIntakeAnswerComposer(

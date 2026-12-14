@@ -213,7 +213,7 @@ import type { ReplyIntent, ReplyIntentReader } from './intent';
 import { keepKidActivities } from './kid-activity-facts';
 import { keepKidProfiles } from './kid-profile-facts';
 import { intakeAsksLiveOpening, intakeAsksLiveOpeningFor } from './live-registration';
-import { runNamedFind, shownFindRows } from './named-find';
+import { appendCatalogLinks, runNamedFind, shownFindRows } from './named-find';
 import { type NumberOrigin, sourceCodeIsQr } from './number-origin';
 import {
   type CoparentGroupMode,
@@ -4624,8 +4624,7 @@ async function friendColdTurn(
     alreadyRecorded ?? (await recordInbound(database, ctx, inbound, session.transcript));
   let voiced = friendOutbound(spoken);
   if (voiced && catalogUrls.length > 0) {
-    const extra = catalogUrls.filter((url) => !voiced?.includes(url));
-    if (extra.length > 0) voiced = `${voiced}\n\n${extra.join('\n\n')}`;
+    voiced = appendCatalogLinks(voiced, catalogUrls);
   }
   const noteAskOwed = (cardPending: boolean) => {
     const owes =

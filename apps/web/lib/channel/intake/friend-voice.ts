@@ -1760,7 +1760,55 @@ function listingNextQuestion(input: FriendVoiceInput, asked: number | undefined)
 /** Asking what to call the parent. Only the name steps may. */
 const NAME_ASK =
   /what (?:should|can|do|shall) i call you|what['’]?s your name|your name\?|comment (?:je )?(?:dois|peux)[- ]?(?:je )?t['’]appeler|ton (?:pr[ée]nom|nom)\s*\?/i;
-const NAME_STEPS = new Set<FriendStep>(['names', 'name_confirm', 'name_reply', 'find_empty']);
+/**
+ * The parent-name steps may ask. An empty find may too, except an out-of-area
+ * listing, which is about the place. A name ask anywhere else is refused.
+ */
+function nameAskBanned(input: FriendVoiceInput): boolean {
+  if (input.step === 'names' || input.step === 'name_confirm' || input.step === 'name_reply') {
+    return false;
+  }
+  if (input.step === 'find_empty' && !input.catalogOutside) return false;
+  return true;
+}
+
+function foldedWhole(value: string): string {
+  return foldMessage(value.replace(/[.!?。！？…]+$/gu, ''));
+}
+
+/**
+ * A new child whose name is the entire parent message is not a child name,
+ * unless this step is asking for one. A name already on the turn stays.
+ */
+function withoutWholeMessageChild(
+  input: FriendVoiceInput,
+  capture: OnboardingCapture,
+): { capture: OnboardingCapture; dropped: boolean } {
+  if (input.step === 'kids_names' || input.step === 'ages' || input.step === 'nudge_ages') {
+    return { capture, dropped: false };
+  }
+  const message = foldedWhole(input.parentWords);
+  if (!message) return { capture, dropped: false };
+  const known = new Set(
+    (input.children ?? [])
+      .map((child) => foldedWhole(child.name ?? ''))
+      .filter((name) => name.length > 0),
+  );
+  const filed = (name: string | null): boolean => {
+    const folded = foldedWhole(name ?? '');
+    return folded.length > 0 && folded === message && !known.has(folded);
+  };
+  if (!capture.children.some((child) => filed(child.name))) {
+    return { capture, dropped: false };
+  }
+  return {
+    dropped: true,
+    capture: {
+      ...capture,
+      children: capture.children.filter((child) => !filed(child.name)),
+    },
+  };
+}
 
 /** Steps that end with no question. find_show shows; the name ask is the next bubble. */
 const ZERO_QUESTION_STEPS = new Set<FriendStep>(['stop_asking', 'connected', 'ack', 'find_show']);
@@ -3218,8 +3266,16 @@ export function judgeFriendReply(
     if (options.asksName == null) {
       return { ok: false, reason: 'question', detail: 'asks_name_missing' };
     }
-    if (options.asksName && !NAME_STEPS.has(input.step) && !lastDitch) {
-      return { ok: false, reason: 'question' };
+    if (
+      (options.asksName || (Boolean(input.catalogOutside) && NAME_ASK.test(trimmed))) &&
+      nameAskBanned(input) &&
+      !lastDitch
+    ) {
+      return {
+        ok: false,
+        reason: 'question',
+        ...(input.catalogOutside ? { detail: 'catalog_outside' } : {}),
+      };
     }
     if (options.speaksAsParent == null) {
       return { ok: false, reason: 'identity', detail: 'speaks_as_parent_missing' };
@@ -3229,8 +3285,12 @@ export function judgeFriendReply(
     // The question may sit anywhere in the prose, but never above a list it asks about.
     if (asked === 1 && /[?\uFF1F\u061F][\s\S]*\n\s*\d+\.\s/u.test(trimmed))
       return { ok: false, reason: 'question' };
-    if (NAME_ASK.test(trimmed) && !NAME_STEPS.has(input.step) && !lastDitch) {
-      return { ok: false, reason: 'question' };
+    if (NAME_ASK.test(trimmed) && nameAskBanned(input) && !lastDitch) {
+      return {
+        ok: false,
+        reason: 'question',
+        ...(input.catalogOutside ? { detail: 'catalog_outside' } : {}),
+      };
     }
     // Hale is Hale. A reply that answers "Barton" with "I'm Barton" has the roles backwards.
     if (speaksAsParent(trimmed, input.parentName)) return { ok: false, reason: 'identity' };
@@ -4012,6 +4072,22 @@ export async function speakFriend(
       if (firstTextFriendReadEnabled() && composed.expecting === true) capture.expecting = true;
       // The model's fields, not the parent's words. An omitted field changes nothing.
       if (input.parentWords.trim().length > 0) capture = applyModelAnswer(capture, composed);
+      const wholeMessage = withoutWholeMessageChild(input, capture);
+      capture = wholeMessage.capture;
+      if (wholeMessage.dropped) {
+        noteRefusal({ reason: 'child_name', step: input.step, prompt }, 'unusable');
+        if (!last) {
+          return {
+            fail: 'unusable',
+            capture,
+            retry: {
+              draft: composed.reply.trim(),
+              problem: retryProblem('child_name', undefined, input),
+            },
+          };
+        }
+        return { fail: 'unusable', capture };
+      }
       if (composed.deniesCapability === true) {
         noteRefusal({ reason: 'denies_capability', step: input.step, prompt }, 'unusable');
         if (!last) {
@@ -4660,6 +4736,7 @@ export async function speakFriend(
       noteRefusal(
         {
           err: err instanceof Error ? err.name : 'unknown',
+          leftMs: turnRemainingMs(),
           ...(err instanceof StructuredOutputError
             ? { outcome: err.outcome, stopReason: err.stopReason }
             : {}),
@@ -5229,6 +5306,7 @@ export function retryProblem(
     | 'place_closed'
     | 'model_fields'
     | 'argued_name'
+    | 'child_name'
     | 'reasked'
     | KatWalkProblem
     | 'expecting_age'
@@ -5306,7 +5384,12 @@ export function retryProblem(
     }
     case 'unbacked_claim':
       return 'It promised something Hale does not do from here (an invite, or a change to how Hale texts). Leave that promise out.';
+    case 'child_name':
+      return 'The whole message was filed as a new child name, and this step is not the child-name ask. Do not store it. Do not say a child name was written down. Answer what they said, then the one next thing.';
     case 'question':
+      if (detail === 'catalog_outside') {
+        return 'This place is outside the City of Toronto catalog. Say that, in one or two short bubbles. Do not ask what to call the parent on this turn. asksName is false. Write it again.';
+      }
       if (
         detail === 'parent_asked' ||
         detail === 'answer_missing' ||
@@ -5589,14 +5672,15 @@ export function settleLitWalkReply(
   return { text: bubblesWithin(reply, LIT_WALK_BUBBLE_MAX), settled: true };
 }
 
-/** A bubble ends inside a program name or between a time and the place after it. */
-function listingBreaksName(reply: string): boolean {
+/** A bubble ends inside a program name, mid-sentence, or between a time and the place after it. */
+export function listingBreaksName(reply: string): boolean {
   const bubbles = splitBlankLineBubbles(reply);
   for (let index = 0; index < bubbles.length - 1; index += 1) {
     const left = bubbles[index] ?? '';
     const right = bubbles[index + 1] ?? '';
     if (/[-–—]\s*$/u.test(left)) return true;
     if (/,\s*$/u.test(left) && /^\p{Lu}/u.test(right)) return true;
+    if (/^\p{Ll}/u.test(right.trim())) return true;
   }
   return false;
 }

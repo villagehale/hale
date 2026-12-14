@@ -29,6 +29,7 @@ import {
   friendVoiceSystem,
   friendWeekAction,
   judgeFriendReply,
+  listingBreaksName,
   katWalkProblem,
   lastInboundFact,
   nameAskVoiceInput,
@@ -825,6 +826,89 @@ describe('friend-voice judge', () => {
     expect(judgeFriendReply('Nothing age-fit nearby yet. What should I call you?', empty)).toEqual({
       ok: true,
     });
+    expect(
+      judgeFriendReply('Nothing age-fit nearby yet. What should I call you?', {
+        ...empty,
+        catalogOutside: 'Mississauga',
+      }),
+    ).toEqual({ ok: false, reason: 'question', detail: 'catalog_outside' });
+  });
+
+  it('does not split a listing sentence before its last word', () => {
+    const split =
+      'Mississauga is outside the catalog, so here is what I can look up for swim\n\nlessons.';
+    expect(listingBreaksName(split)).toBe(true);
+    expect(listingBreaksName('Looking nearby for swim lessons.\n\nWant one of these?')).toBe(false);
+  });
+
+  it('does not send a name ask on an out-of-area listing', async () => {
+    const drafts = [
+      'Mississauga is outside the catalog. What should I call you?',
+      'Mississauga is outside the City of Toronto catalog. Want a nearby swim class?',
+    ];
+    const seen: string[] = [];
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          const reply = drafts[seen.length] ?? '';
+          seen.push(reply);
+          return { reply, asks: true, asksName: seen.length === 1 };
+        },
+      },
+      blank({
+        step: 'find_empty',
+        parentWords: 'swim lessons',
+        catalogOutside: 'Mississauga',
+      }),
+      { page: async () => undefined },
+    );
+    expect(seen).toHaveLength(2);
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body).not.toMatch(/call you/i);
+    expect(spoken.body).toMatch(/nearby swim class/);
+  });
+
+  it('does not file a whole-message greeting as a child name', async () => {
+    const drafts = [
+      {
+        reply: '记下了，孩子的名字叫你好',
+        childName: '你好',
+      },
+      { reply: '你好！我是Hale，你住在哪个邮编？' },
+    ];
+    const seen: string[] = [];
+    const spoken = await speakFriend(
+      {
+        async compose(input) {
+          seen.push(input.retry?.problem ?? '');
+          const draft = drafts[seen.length - 1];
+          if (!draft) throw new Error('no draft left');
+          return draft;
+        },
+      },
+      blank({ step: 'place', parentWords: '你好', language: 'zh' }),
+      { page: async () => undefined },
+    );
+    expect(seen).toHaveLength(2);
+    expect(seen[1]).toMatch(/Do not store it/);
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body).toBe('你好！我是Hale，你住在哪个邮编？');
+    expect(spoken.body).not.toContain('记下了');
+    expect(spoken.capture.children).toEqual([]);
+  });
+
+  it('keeps a one-token name when the step is asking for the child name', async () => {
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          return { reply: 'How old are they?', childName: '你好' };
+        },
+      },
+      blank({ step: 'kids_names', parentWords: '你好', language: 'zh' }),
+      { page: async () => undefined },
+    );
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.capture.children.map((child) => child.name)).toEqual(['你好']);
   });
 
   it('requires the link when the ask says this link', () => {

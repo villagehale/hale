@@ -166,6 +166,12 @@ function spaceBeforeListedName(text: string, cut: number, spans: readonly Span[]
   return /,\s*$/u.test(text.slice(0, cut));
 }
 
+/** The cut would leave a single word as its own bubble ("swim" | "lessons."). */
+function oneWordTail(text: string, cut: number): boolean {
+  const right = text.slice(cut + 1).trim();
+  return right.length > 0 && !/\s/u.test(right);
+}
+
 /**
  * Break `sentence` on spaces so each piece is at most `max`, except a name,
  * URL, number, or other token that has no safe cut, which stays whole.
@@ -176,6 +182,7 @@ export function wordsWithin(sentence: string, max: number): string[] {
   if (text.length <= max) return [text];
   const spans = atomicSpans(text);
   let cut = -1;
+  let onlyTail = -1;
   const limit = Math.min(max, text.length - 1);
   for (let index = limit; index > 0; index -= 1) {
     if (
@@ -183,10 +190,15 @@ export function wordsWithin(sentence: string, max: number): string[] {
       !spaceInsideSpan(spans, index) &&
       !spaceBeforeListedName(text, index, spans)
     ) {
+      if (oneWordTail(text, index)) {
+        if (onlyTail < 0) onlyTail = index;
+        continue;
+      }
       cut = index;
       break;
     }
   }
+  if (cut <= 0) cut = onlyTail;
   if (cut <= 0) {
     const lead = spans.find((span) => span.start === 0);
     if (lead && lead.end < text.length) {
