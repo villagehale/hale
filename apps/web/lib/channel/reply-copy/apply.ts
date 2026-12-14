@@ -26,6 +26,8 @@ export interface ReplyLayerDeps {
   audience: 'direct' | 'group';
   surface: ReplyCopySurface;
   skill?: Skill;
+  /** The parent's latest words. The model writes in their language when this is set. */
+  parentWords?: string;
 }
 
 export async function replyProse(
@@ -57,6 +59,7 @@ export async function replyProse(
     sealedValues: input.sealedValues,
     questionAllowed: input.questionAllowed ?? (input.fallback ?? '').includes('?'),
     purpose: input.purpose,
+    parentWords: deps.parentWords,
     skill: deps.skill,
   });
   if (result.source !== 'model' || result.text.length === 0) return null;

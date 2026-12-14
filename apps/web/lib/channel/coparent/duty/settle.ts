@@ -1,10 +1,11 @@
 import type { AgentClient } from '@hale/agent';
 import { type Database, schema } from '@hale/db';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
+import type { ReplyLanguage } from '~/lib/channel/language';
 import { queueGroupActivityDecision } from '~/lib/channel/linq/family-outbound';
 import { dutyAssigneeIds } from '~/lib/channel/linq/group-members';
 import { loadRememberedLogistics } from '~/lib/channel/linq/logistics-poll';
-import { readParentCopyLanguage } from '~/lib/channel/parent-language';
+import { readParentLanguage } from '~/lib/channel/parent-language';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import { acknowledgeDutyWrite } from './ack';
 import { DUTY_OPEN_FACT_KEY } from './asks';
@@ -43,7 +44,7 @@ export async function settleDutyMemory(
     surface: 'group' | 'reply';
     subjectKey?: string | null;
     timeZone?: string;
-    language?: 'en' | 'fr';
+    language?: ReplyLanguage;
     extract?: DutyExtractor;
     fetch?: typeof fetch;
     replyClient?: AgentClient | null;
@@ -389,8 +390,8 @@ export async function dutySettleLanguage(
   database: Database,
   familyId: string,
   actorUserId: string,
-): Promise<'en' | 'fr'> {
-  return readParentCopyLanguage(database, { familyId, parentUserId: actorUserId });
+): Promise<ReplyLanguage> {
+  return readParentLanguage(database, { familyId, parentUserId: actorUserId });
 }
 
 async function household(
@@ -402,7 +403,7 @@ async function household(
   childNames: string[];
   parentCount: number;
   timeZone: string;
-  language: 'en' | 'fr';
+  language: ReplyLanguage;
   speakerName: string | null;
 }> {
   const parentIds = await dutyAssigneeIds(database, familyId);

@@ -1,5 +1,6 @@
 import type { AgentClient } from '@hale/agent';
 import type { Database } from '@hale/db';
+import { readParentLanguage } from '~/lib/channel/parent-language';
 import {
   type ClaimEnforcer,
   defaultClaimEnforcer,
@@ -126,7 +127,11 @@ export async function foldPassportIntoOutbound(args: {
     const line = await composePassportLine(client, {
       job: applied.acknowledgment ? 'acknowledge' : 'confirm',
       acknowledgment: applied.acknowledgment,
-      language: 'en',
+      language: await readParentLanguage(args.database, {
+        familyId: args.familyId,
+        parentUserId: args.parentUserId,
+      }),
+      parentWords: args.inboundBody,
       childName: child?.name ?? null,
       activity: unasked?.activity ?? null,
       seasonLabel: unasked

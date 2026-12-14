@@ -1,5 +1,6 @@
 import { type Database, schema } from '@hale/db';
 import { and, eq, inArray } from 'drizzle-orm';
+import { readParentLanguage } from '~/lib/channel/parent-language';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import { composePassportLine } from './copy';
 import { interestPassportEnabled } from './flag';
@@ -61,7 +62,10 @@ export async function attachPassportToEmailAlert(
       const line = await composePassportLine(await resolveReplyClient(undefined), {
         job: 'confirm',
         acknowledgment: null,
-        language: 'en',
+        language: await readParentLanguage(database, {
+          familyId: input.familyId,
+          parentUserId: input.parentUserId,
+        }),
         childName: child?.name ?? null,
         activity: decision.draft.activity,
         seasonLabel: progressLabel({

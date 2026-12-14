@@ -448,6 +448,22 @@ function render(
           };
       return table[move as keyof typeof table] ?? table.register_open;
     }
+    case 'same_activity_offer':
+      return facts.activity
+        ? `Another family nearby is looking at the same ${facts.activity}.`
+        : undefined;
+    case 'same_activity_waiting':
+      return 'Asked. Nothing to do for now.';
+    case 'same_activity_confirmation':
+      return facts.firstName
+        ? fr(language)
+          ? `Vous etes tous les deux partants. L'autre parent s'appelle ${facts.firstName}.`
+          : `You're both up for it. The other parent is ${facts.firstName}.`
+        : undefined;
+    case 'partnership_booked':
+      return `Signed up for ${facts.session} with ${facts.provider}. Confirmation ${facts.ref}.`;
+    case 'partnership_failed':
+      return `Could not finish ${facts.session} with ${facts.provider}. ${facts.link}`;
     case 'memory_group_sync':
       return fr(language)
         ? facts.change === 'correct'

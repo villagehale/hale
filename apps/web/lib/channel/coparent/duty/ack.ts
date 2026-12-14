@@ -2,6 +2,7 @@ import type { AgentClient } from '@hale/agent';
 import { type Database, schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { SEND_RETRIES_EXHAUSTED } from '~/lib/channel/config';
+import type { ReplyLanguage } from '~/lib/channel/language';
 import {
   type GroupHoldReason,
   chatFloorAllows,
@@ -95,7 +96,7 @@ export async function acknowledgeDutyWrite(input: {
   timeZone: string;
   inboundChatId: string | null;
   inboundMessageId: string | null;
-  language: 'en' | 'fr';
+  language: ReplyLanguage;
   name: string | null;
   kid: string | null;
   event: string | null;

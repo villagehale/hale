@@ -1,5 +1,6 @@
 import { pickLane } from '@hale/agent';
 import { z } from 'zod';
+import { type ReplyLanguage, acceptReplyLanguage, copyLanguage } from '~/lib/channel/language';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { voiceClient } from '~/lib/loop/voice/compose';
 import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic, modelConfigured } from '~/lib/pipeline/client';
@@ -32,7 +33,9 @@ export type GroupExperienceVoiceSkip =
 export interface GroupExperienceLineInput {
   skill: typeof GROUP_EXPERIENCE_VOICE_SKILL;
   kind: GroupExperienceVoiceKind;
-  language: 'en' | 'fr';
+  language: ReplyLanguage;
+  /** The parent's latest words, when this line answers one. They choose the language. */
+  parentWords?: string;
   audience: 'group' | 'one_to_one';
   questions: 0 | 1;
   facts: Record<string, unknown>;
@@ -104,10 +107,17 @@ export function productionGroupExperienceComposer(): GroupExperienceComposer | u
     async compose(input, options) {
       const skill = await loadCronSkill(GROUP_EXPERIENCE_VOICE_SKILL);
       const client = voiceClient() ?? budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, { stage: 'group' });
+      const words = input.parentWords?.trim() ?? '';
+      const tag = acceptReplyLanguage(input.language);
+      const mirror = words
+        ? "\n\nparentWords are the parent's latest words. Write this line in that language. The language field does not choose it. Never use 您."
+        : tag && copyLanguage(tag) === null
+          ? `\n\nWrite in ${tag}. That tag is the language. It is not a request to write in English.`
+          : '';
       const result = await forceToolJson({
         client,
         lane: pickLane(skill.meta.task),
-        system: skill.instructions,
+        system: `${skill.instructions}${mirror}`,
         userMessage: JSON.stringify({ ...input, retry: options?.prompt === 'short' }),
         toolName: 'send_group_experience_line',
         toolDescription: 'The one message Hale sends, or a decision to stay quiet.',

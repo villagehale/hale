@@ -6,6 +6,7 @@ import { familySendKey, unscopedSendKey } from '~/lib/channel/family-send-key';
 import { coldStartLadderEnabled } from '~/lib/channel/intake/cold-start/flags';
 import { gateOptionalAsk, recordOptionalAsk } from '~/lib/channel/intake/cold-start/ledger';
 import { asciiSpaces } from '~/lib/channel/intake/radar-decide';
+import { type ReplyLanguage, acceptReplyLanguage, copyLanguage } from '~/lib/channel/language';
 import {
   type FamilyOutboundTarget,
   familyOutboundTarget,
@@ -28,7 +29,7 @@ import {
   sendLinqChatMessage,
   sendResolvingNewChat,
 } from '~/lib/channel/outbound-transport';
-import { readParentCopyLanguage } from '~/lib/channel/parent-language';
+import { readParentLanguage } from '~/lib/channel/parent-language';
 import { handOffProactive, isFamilySendQueued } from '~/lib/channel/proactive/queue';
 import { replyProse } from '~/lib/channel/reply-copy/apply';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
@@ -354,7 +355,7 @@ interface Household {
   childFirstNames: string[];
   teenNames: string[];
   timeZone: string;
-  language: 'en' | 'fr';
+  language: ReplyLanguage;
   chatId: string | null;
 }
 
@@ -429,7 +430,7 @@ async function loadHousehold(database: Database, familyId: string, now: Date): P
     teenNames,
     timeZone,
     language: primary
-      ? await readParentCopyLanguage(database, { familyId, parentUserId: primary })
+      ? await readParentLanguage(database, { familyId, parentUserId: primary })
       : 'en',
     chatId: family?.linqGroupChatId ?? null,
   };
@@ -454,7 +455,7 @@ function yesNames(
 function spokenOwnerName(
   state: DutyState | null,
   parentNames: Readonly<Record<string, string>>,
-  language: 'en' | 'fr',
+  language: ReplyLanguage,
 ): string | null {
   if (!state || state.status !== 'confirmed' || !state.owner) return null;
   if (state.owner.kind === 'named') {
@@ -465,8 +466,14 @@ function spokenOwnerName(
   if (state.owner.kind === 'parent') return parentNames[state.owner.userId] ?? null;
   if (state.owner.kind === 'both_parents') {
     const names = yesNames(state, parentNames);
-    const join = language === 'fr' ? 'et' : 'and';
-    if (names.length >= 2 && names[0] && names[1]) return `${names[0]} ${join} ${names[1]}`;
+    if (names.length < 2 || !names[0] || !names[1]) return null;
+    const copy = copyLanguage(language);
+    if (copy === 'fr') return `${names[0]} et ${names[1]}`;
+    if (copy === 'en' || !acceptReplyLanguage(language)) return `${names[0]} and ${names[1]}`;
+    return new Intl.ListFormat(language, { type: 'conjunction', style: 'long' }).format([
+      names[0],
+      names[1],
+    ]);
   }
   return null;
 }
@@ -483,7 +490,7 @@ function occasionFor(input: {
   childFirstNames: readonly string[];
   parentNames: Readonly<Record<string, string>>;
   soloCalendarName: string | null;
-  language: 'en' | 'fr';
+  language: ReplyLanguage;
   reasked: boolean;
   venue: DutyOccasion['venue'];
   childId?: string | null;
@@ -774,7 +781,7 @@ export type FamilyDutyView =
       plan: CadencePlan;
       chatId: string | null;
       parentUserId: string;
-      language: 'en' | 'fr';
+      language: ReplyLanguage;
       timeZone: string;
       open: OpenDutyQuestion | null;
       render: DutyRenderInput;
@@ -847,7 +854,7 @@ export async function planFamilyDutyAsks(
 export interface DutyRenderInput {
   now: Date;
   timeZone: string;
-  language: 'en' | 'fr';
+  language: ReplyLanguage;
   occasions: readonly DutyOccasion[];
   parentIds: readonly string[];
   parentNames: Readonly<Record<string, string>>;
@@ -987,7 +994,7 @@ async function voiceDuty(
   database: Database,
   input: {
     familyId: string;
-    language: 'en' | 'fr';
+    language: ReplyLanguage;
     plan: DutyLinePlan;
     facts: readonly string[];
     replyClient?: AgentClient | null;

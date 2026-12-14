@@ -583,6 +583,9 @@ describe('the addendum for this turn', () => {
     const skill = await loadCronSkill(SIGNUP_PLAN_THIS_TURN_SKILL);
     expect(skill.instructions).toContain('whether they want you to sign the child up');
     expect(skill.instructions).toContain("I'll fill it in and stop at payment");
+    expect(skill.instructions).toContain('in `assisted` and in `auto`');
+    expect(skill.instructions).not.toContain('sign them up now');
+    expect(skill.instructions).toContain('You do not pay.');
     expect(skill.instructions).toContain('never 您');
     expect(skill.instructions).toContain("I've used this season's sign-ups");
     expect(skill.instructions).toContain("I couldn't confirm the age fit");

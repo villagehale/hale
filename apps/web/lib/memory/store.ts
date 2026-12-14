@@ -9,9 +9,9 @@ import {
 } from '@hale/worker/fact-sources';
 import { type FactReader, audiencePredicate, newestPerIdentity } from '@hale/worker/memory-context';
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { type ReplyLanguage, acceptReplyLanguage, copyLanguage } from '~/lib/channel/language';
+import { type ReplyLanguage, acceptReplyLanguage } from '~/lib/channel/language';
 import { linqGroupCoparentEnabled } from '~/lib/channel/linq/config';
-import { replyFrame, replyProse } from '~/lib/channel/reply-copy/apply';
+import { replyProse } from '~/lib/channel/reply-copy/apply';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import { promptKind, readDisposition } from './classify-write';
 import { type FactHeard, closeFacts, writeFact } from './facts';
@@ -29,13 +29,8 @@ import {
   familyMemoryKindsEnabled,
   includeInRecommendations,
   isLastingFactKey,
-  memoryKindCopy,
-  memoryRecallParts,
   memoryTextOverlaps,
-  paginateMemoryRecall,
   parseMemoryParentIntent,
-  renderMemoryCorrected,
-  renderMemoryForgotten,
   toFamilyMemoryExportFact,
 } from './kinds';
 import { ONBOARDING_ACTIVITY_WRITER, isReceiptKey } from './lexicon';
@@ -450,6 +445,25 @@ function displayFactValue(value: unknown): string | null {
   return null;
 }
 
+/** Facts for the recall reply. The model writes them. A receipt never appears. */
+function recallModelFacts(items: readonly MemoryRecallItem[]): string[] {
+  const facts: string[] = [];
+  for (const item of items) {
+    if (item.source === 'receipt') continue;
+    const key = item.key.trim();
+    const value = item.value.replace(/\s+/g, ' ').trim();
+    if (!key || !value) continue;
+    const seen = item.seenIn;
+    const where = !seen
+      ? item.source
+      : seen.kind === 'email'
+        ? `email from ${seen.from} on ${seen.on}`
+        : `calendar ${seen.title} on ${seen.on}`;
+    facts.push(`${key}: ${value} (${item.kind}, ${where})`);
+  }
+  return facts;
+}
+
 function recallSeenIn(
   label: FactSourceLabel,
   language: ReplyLanguage,
@@ -542,7 +556,7 @@ export async function handleParentMemory(
   const inbound = await inboundOrigin(database, input.inboundChannelMessageId);
   const origin = inbound.chatId;
   const language = door.language;
-  const templates = copyLanguage(language);
+  const parentWords = input.body.trim();
 
   const layer = {
     client: await resolveReplyClient(input.replyClient),
@@ -551,6 +565,7 @@ export async function handleParentMemory(
     language: language ?? 'en',
     audience: 'direct' as const,
     surface: 'memory' as const,
+    ...(parentWords.length > 0 ? { parentWords } : {}),
   };
 
   const reader: FactReader = inbound.oneToOne ? { adult: input.parentUserId } : 'every_adult';
@@ -574,31 +589,12 @@ export async function handleParentMemory(
     const items = recallItems(facts, sources, language ?? 'en', timeZone);
     let reply: string | null = null;
     try {
-      const parts = templates ? memoryRecallParts(templates, items) : null;
-      let body: string | null;
-      if (!parts) {
-        body = await replyProse(layer, {
-          fallback: '',
-          facts: items.map((item) => {
-            const seen = item.seenIn;
-            if (!seen) return `${item.key}: ${item.value}`;
-            const where =
-              seen.kind === 'email' ? `email from ${seen.from}` : `calendar: ${seen.title}`;
-            return `${item.key}: ${item.value} (seen in ${where}, ${seen.on})`;
-          }),
-        });
-      } else if (parts.empty) {
-        body = await replyProse(layer, { fallback: parts.empty, facts: [] });
-      } else {
-        const frame = await replyFrame(layer, {
-          header: parts.header,
-          footer: parts.footer,
-          facts: parts.lines,
-        });
-        body = frame
-          ? paginateMemoryRecall(frame.header, parts.lines, frame.footer).join('\n\n')
-          : null;
-      }
+      const lines = recallModelFacts(items);
+      const body = await replyProse(layer, {
+        purpose: lines.length === 0 ? 'memory_recall_empty' : 'memory_recall',
+        questionAllowed: lines.length > 0,
+        facts: lines,
+      });
       reply = body ? gatedReply(body, env) : null;
     } catch {
       reply = null;
@@ -622,12 +618,16 @@ export async function handleParentMemory(
       needle: intent.needle,
     });
     const refusedOnly = forgotten.forgotten === 0 && forgotten.refused > 0;
-    const lockedForget = templates
-      ? forgotten.forgotten > 0
-        ? renderMemoryForgotten(templates, forgotten.keys)
-        : memoryKindCopy(templates, refusedOnly ? 'refused' : 'nothing')
-      : '';
-    const body = await replyProse(layer, { fallback: lockedForget, facts: forgotten.keys });
+    const body = await replyProse(layer, {
+      purpose:
+        forgotten.forgotten > 0
+          ? 'memory_forget'
+          : refusedOnly
+            ? 'memory_forget_refused'
+            : 'memory_forget_nothing',
+      questionAllowed: false,
+      facts: forgotten.keys,
+    });
     const groupSync =
       forgotten.forgotten > 0
         ? await syncMemoryDecisionToGroup(database, {
@@ -675,13 +675,9 @@ export async function handleParentMemory(
         sendGroup: input.sendGroup,
       })
     : { synced: false, skipped: 'nothing_to_sync' };
-  const lockedCorrect = templates
-    ? corrected.corrected
-      ? renderMemoryCorrected(templates, intent.factKey ?? '', intent.value ?? '')
-      : memoryKindCopy(templates, 'refused')
-    : '';
   const correctedBody = await replyProse(layer, {
-    fallback: lockedCorrect,
+    purpose: corrected.corrected ? 'memory_correct' : 'memory_correct_refused',
+    questionAllowed: false,
     facts: [intent.factKey ?? '', intent.value ?? ''],
   });
   return {

@@ -540,15 +540,13 @@ async function continueAfterReceipt(
   }
 }
 
-/** The connecting parent's stored language, as English or French. A null store falls
- * back to the family language. Only an exact `fr` is French, as before. */
+/** The connecting parent's stored language. A null store falls back to the family language. */
 async function familyReceiptLanguage(
   database: Database,
   familyId: string,
   parentUserId: string,
 ): Promise<ReplyLanguage> {
-  const stored = await readParentLanguage(database, { familyId, parentUserId });
-  return stored === 'fr' ? 'fr' : 'en';
+  return readParentLanguage(database, { familyId, parentUserId });
 }
 
 /** The receipt's own door, as a transport the connector card can ride. */

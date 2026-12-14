@@ -813,7 +813,7 @@
   },
   "reply-copy.md": {
     "file": "reply-copy.md",
-    "sha256": "a02bf37293acf9f11d2fc829ae62c417ec10fadb2c65fda5585e15b02f7a7b88"
+    "sha256": "65a079c7f2e28917844d74e025ac1fe818150df3470211814e2497f0374fd4b2"
   },
   "reply-intent.md": {
     "file": "reply-intent.md",
@@ -957,7 +957,7 @@
   },
   "signup-plan-this-turn.md": {
     "file": "signup-plan-this-turn.md",
-    "sha256": "2786aacfc7521d8f91cf236d33a510ece52bc49712e068de1439872295e51459"
+    "sha256": "06706b3ce00595184e397c48979e23bd9a5a5a3fe6f1cfac34aa86fa2958e4fc"
   },
   "signup-preflight-read.md": {
     "file": "signup-preflight-read.md",
@@ -986,6 +986,10 @@
   "signup-walkthrough.md": {
     "file": "signup-walkthrough.md",
     "sha256": "253659161f4b1823f0983eaecd4e66d728df33dc118a813a836bdd561df53bc9"
+  },
+  "spoken-line-this-turn.md": {
+    "file": "spoken-line-this-turn.md",
+    "sha256": "aa301f5f94cfb33738559759482a447a4f8fa2fbb7d54bf2908b95371fffbaf8"
   },
   "spoken-line.md": {
     "file": "spoken-line.md",

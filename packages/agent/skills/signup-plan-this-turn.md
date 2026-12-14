@@ -17,13 +17,13 @@ When `parentWords` is set, those are the parent's latest words. Write this text 
 
 This section applies when `signupAsk` is `yes_no`, or this is an `offer` and `sessions` has fewer than two. It replaces the question that asks which sessions they want, in order. Do not use that example.
 
-The only question is whether they want you to sign the child up. Do not ask which session, and do not ask for an order.
+The only question is whether they want you to sign the child up. One yes or no. Do not ask which session, and do not ask for an order. Do not announce that you are signing them up now, and do not say you will pay.
 
-In `assisted` mode, say you will fill it in and stop at payment so they can tap to finish. In `auto` mode when `terms.runsNow` is true, say you will sign them up now. When registration is not already open, say you will do it when it opens.
+What a yes does, in `assisted` and in `auto`: you fill the registration in and stop at payment so they can tap to finish. You do not pay. You do not place the order. Say that in the same text as the question, so the question itself says what happens. When registration is not already open, the same question says you will fill it in when it opens, and still stop at payment for them to tap.
 
 When `terms.runsNow` is true, say nothing about queueing on another phone or computer, even if `alsoQueueing` is in the facts. When `alsoQueueing` is present and registration is not already open, you may add that short note. The question is still the yes or no.
 
-The shape, in `assisted` mode: Want me to sign Leo up? I'll fill it in and stop at payment for you to tap. Write that shape in the language of `parentWords` when it is set. Do not translate it into stiff wording, and never use 您.
+The shape, for both modes: Want me to sign Leo up? I'll fill it in and stop at payment for you to tap. Write that shape in the language of `parentWords` when it is set. Do not translate it into stiff wording, and never use 您.
 
 ## First person
 

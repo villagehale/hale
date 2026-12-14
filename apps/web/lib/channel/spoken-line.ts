@@ -68,6 +68,12 @@ export interface SpokenLineRequest {
   addendum?: SpokenLineAddendum;
   /** Refuse a draft that names an opt-out keyword on a line with no addendum (VIL-706). */
   refuseOptOutKeyword?: boolean;
+  /**
+   * The parent's latest words. Present only when this turn has some. The user message
+   * then nulls `language` and names these words, and the writer appends
+   * spoken-line-this-turn. Absent, the user message is the bytes the cached evals send.
+   */
+  parentWords?: string;
 }
 
 /**
@@ -182,13 +188,31 @@ function requestVerbatim(request: SpokenLineRequest): readonly string[] {
     : [...(request.verbatim ?? []), request.slot];
 }
 
+const PARENT_WORDS_MAX = 1600;
+
+/**
+ * Words that choose this line's language. A rec-morning line already carries them
+ * on `facts.parentWords`. Empty when this request is one the cached evals send.
+ */
+export function spokenLineParentWords(request: SpokenLineRequest): string {
+  const direct = request.parentWords?.trim() ?? '';
+  if (direct.length > 0) return direct.slice(0, PARENT_WORDS_MAX);
+  if (request.purpose === 'rec_morning') {
+    const fromFacts = request.facts?.parentWords?.trim() ?? '';
+    if (fromFacts.length > 0) return fromFacts.slice(0, PARENT_WORDS_MAX);
+  }
+  return '';
+}
+
 /** The user turn for this request. The eval replays exactly these bytes. */
 export function spokenLineUserMessage(request: SpokenLineRequest): string {
+  const words = spokenLineParentWords(request);
   return JSON.stringify({
     purpose: request.purpose,
-    language: request.language,
+    language: words.length > 0 ? null : request.language,
     facts: request.facts ?? {},
     verbatim: requestVerbatim(request),
+    ...(words.length > 0 ? { parentWords: words } : {}),
   });
 }
 
@@ -227,6 +251,9 @@ export function createSpokenLineWriter(
       try {
         skill = await loadCronSkill('spoken-line');
         extras = request.addendum ? [(await loadCronSkill(request.addendum)).instructions] : [];
+        if (spokenLineParentWords(request).length > 0) {
+          extras.push((await loadCronSkill('spoken-line-this-turn')).instructions);
+        }
       } catch (err) {
         console.error(
           { purpose: request.purpose, err: err instanceof Error ? err.name : 'unknown' },

@@ -16,19 +16,22 @@ import { handleParentMemory } from './store';
 const NOW = new Date('2026-10-09T15:00:00.000Z');
 const ARRIVED = new Date('2026-10-03T14:00:00.000Z');
 const ON = { FAMILY_MEMORY_KINDS_ENABLED: 'true' };
-const OPENING = 'Here is what I have.';
-const CLOSING = 'Wrong or old?';
+const MODEL_REPLY = 'noted.';
+let lastCreate: ReturnType<typeof vi.fn> | null = null;
 
 function frameClient(): AgentClient {
-  return {
-    messages: {
-      create: vi.fn(async () => ({
-        content: [{ type: 'text', text: JSON.stringify({ opening: OPENING, closing: CLOSING }) }],
-        usage: { input_tokens: 12, output_tokens: 8 },
-        stop_reason: 'end_turn',
-      })),
-    },
-  } as unknown as AgentClient;
+  const create = vi.fn(async () => ({
+    content: [{ type: 'text', text: JSON.stringify({ text: MODEL_REPLY }) }],
+    usage: { input_tokens: 12, output_tokens: 8 },
+    stop_reason: 'end_turn',
+  }));
+  lastCreate = create;
+  return { messages: { create } } as unknown as AgentClient;
+}
+
+/** What the model was handed on the last recall. The parent sees the model's words, not this. */
+function asked(): string {
+  return JSON.stringify(lastCreate?.mock.calls ?? []);
 }
 
 describe('VIL-429 · a connector fact says where Hale saw it', () => {
@@ -163,16 +166,14 @@ describe('VIL-429 · a connector fact says where Hale saw it', () => {
   it('names the sender and the day for the parent whose mailbox it was', async () => {
     const { familyId, parentUserId } = await mailFamily();
     const reply = await recall(familyId, parentUserId);
-    const lines = (reply ?? '').split('\n');
-    expect(lines[0]).toBe(OPENING);
-    expect(lines.at(-1)).toBe(CLOSING);
-    expect(lines.slice(1, -1).sort()).toEqual([
-      '- soccer_day: I think Thursdays (from the Northside Rec email on Oct 3)',
-      '- swimming: I think saturday (for now)',
-    ]);
-    expect(reply).not.toContain('SUBJECT_LINE_NEVER_SHOWN');
-    expect(reply).not.toContain('BODY_NEVER_SHOWN');
-    expect(reply).not.toContain('programs@');
+    expect(reply).toBe(MODEL_REPLY);
+    const facts = asked();
+    expect(facts).toContain('soccer_day');
+    expect(facts).toContain('email from Northside Rec on Oct 3');
+    expect(facts).toContain('swimming');
+    expect(facts).not.toContain('SUBJECT_LINE_NEVER_SHOWN');
+    expect(facts).not.toContain('BODY_NEVER_SHOWN');
+    expect(facts).not.toContain('programs@');
   });
 
   it('never lists a Gmail fact without its source', async () => {
@@ -181,30 +182,32 @@ describe('VIL-429 · a connector fact says where Hale saw it', () => {
     const blank = await seedEvent(familyId, 'gmail', { subject: 'no sender' });
     await seedInferred(familyId, 'pool_day', 'Mondays', blank);
     const reply = await recall(familyId, parentUserId);
-    expect(reply).toContain('soccer_day');
-    for (const line of (reply ?? '').split('\n').filter((l) => l.startsWith('- '))) {
-      if (line.includes('soccer_day') || line.includes('pool_day')) {
-        expect(line).toMatch(/from the .+ email on /);
-      }
-    }
-    expect(reply).not.toContain('pool_day');
+    expect(reply).toBe(MODEL_REPLY);
+    const facts = asked();
+    expect(facts).toContain('soccer_day');
+    expect(facts).toContain('email from Northside Rec');
+    expect(facts).not.toContain('pool_day');
   });
 
   it("leaves a Gmail fact out for a co-parent, because the mailbox is the other adult's", async () => {
     const { familyId } = await mailFamily();
     const coParent = await seedCoParent(familyId);
     const reply = await recall(familyId, coParent);
-    expect(reply).toContain('- swimming: I think saturday (for now)');
-    expect(reply).not.toContain('soccer_day');
-    expect(reply).not.toContain('Northside');
+    expect(reply).toBe(MODEL_REPLY);
+    const facts = asked();
+    expect(facts).toContain('swimming');
+    expect(facts).not.toContain('soccer_day');
+    expect(facts).not.toContain('Northside');
   });
 
   it('leaves out a fact whose email Hale no longer holds', async () => {
     const { familyId, parentUserId, mail } = await mailFamily();
     await db.database.delete(schema.events).where(eq(schema.events.id, mail));
     const reply = await recall(familyId, parentUserId);
-    expect(reply).toContain('swimming');
-    expect(reply).not.toContain('soccer_day');
+    expect(reply).toBe(MODEL_REPLY);
+    const facts = asked();
+    expect(facts).toContain('swimming');
+    expect(facts).not.toContain('soccer_day');
   });
 
   async function calendarFamily() {
@@ -220,23 +223,24 @@ describe('VIL-429 · a connector fact says where Hale saw it', () => {
     return { ...seeded, coParent, event };
   }
 
-  const CALENDAR_LINE =
-    '- soccer_day: I think Thursdays (from Soccer practice on your calendar, Oct 2)';
-
   it('names a calendar event by title and day for the parent whose calendar it is', async () => {
     const { familyId, parentUserId } = await calendarFamily();
     const reply = await recall(familyId, parentUserId);
-    expect(reply).toContain(CALENDAR_LINE);
-    expect(reply).not.toContain('DESCRIPTION_NEVER_SHOWN');
+    expect(reply).toBe(MODEL_REPLY);
+    const facts = asked();
+    expect(facts).toContain('calendar Soccer practice on Oct 2');
+    expect(facts).not.toContain('DESCRIPTION_NEVER_SHOWN');
   });
 
   it("leaves a calendar fact out for a co-parent, because the calendar is the other adult's", async () => {
     const { familyId, parentUserId, coParent, event } = await calendarFamily();
     await seedInferred(familyId, 'swimming', 'saturday');
     const reply = await recall(familyId, coParent);
-    expect(reply).toContain('- swimming: I think saturday (for now)');
-    expect(reply).not.toContain('soccer_day');
-    expect(reply).not.toContain('Soccer practice');
+    expect(reply).toBe(MODEL_REPLY);
+    const facts = asked();
+    expect(facts).toContain('swimming');
+    expect(facts).not.toContain('soccer_day');
+    expect(facts).not.toContain('Soccer practice');
 
     const read = (readerUserId: string) =>
       loadFactSources(db.database, {
@@ -281,23 +285,24 @@ describe('VIL-429 · a connector fact says where Hale saw it', () => {
       inGroup: true,
       chatId: 'chat-not-the-household-group',
     });
-    expect(groupOfFamilies).toContain('swimming');
-    expect(groupOfFamilies).not.toContain('soccer_day');
-    expect(groupOfFamilies).not.toContain('Northside');
+    expect(groupOfFamilies).toBe(MODEL_REPLY);
+    expect(asked()).toContain('swimming');
+    expect(asked()).not.toContain('soccer_day');
+    expect(asked()).not.toContain('Northside');
 
     for (const door of [{ inGroup: null, chatId: null }, null]) {
       const reply = await recall(familyId, parentUserId, door);
-      expect(reply).toContain('swimming');
-      expect(reply).not.toContain('soccer_day');
+      expect(reply).toBe(MODEL_REPLY);
+      expect(asked()).toContain('swimming');
+      expect(asked()).not.toContain('soccer_day');
     }
 
     const direct = await recall(familyId, parentUserId, {
       inGroup: false,
       chatId: 'chat-not-the-household-group',
     });
-    expect(direct).toContain(
-      '- soccer_day: I think Thursdays (from the Northside Rec email on Oct 3)',
-    );
+    expect(direct).toBe(MODEL_REPLY);
+    expect(asked()).toContain('email from Northside Rec on Oct 3');
   });
 
   it('withholds a source in the group thread, from a teen item, and from no reader', async () => {

@@ -6,6 +6,7 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { f14EnabledFor } from '~/lib/channel/f14';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
+import type { ReplyLanguage } from '~/lib/channel/language';
 import { acceptedStatus, dedupeActive } from '~/lib/channel/ledger';
 import {
   type FamilyOutboundTarget,
@@ -747,7 +748,7 @@ async function oneAttempt(
     refusalNote?: string;
     now: Date;
     timeZone: string;
-    language: 'en' | 'fr';
+    language: ReplyLanguage;
   },
 ): Promise<PreparedBody> {
   const skill = await loadCronSkill('workstream-followup');
@@ -802,7 +803,7 @@ export async function composeWorkstreamFollowup(input: {
   nextStep: string | null;
   now?: Date;
   timeZone?: string;
-  language?: 'en' | 'fr';
+  language?: ReplyLanguage;
 }): Promise<WorkstreamComposeResult> {
   const attempt = {
     client: input.client,
@@ -1175,14 +1176,17 @@ export function followupBackoffUntil(attempt: number, now: Date): Date {
 async function followupSpeech(
   database: Database,
   familyId: string,
-): Promise<{ timeZone: string; language: 'en' | 'fr' }> {
+): Promise<{ timeZone: string; language: ReplyLanguage }> {
   const [family] = await database
     .select({ primaryLanguage: schema.families.primaryLanguage })
     .from(schema.families)
     .where(eq(schema.families.id, familyId))
     .limit(1);
   const [parent] = await database
-    .select({ timezone: schema.users.timezone })
+    .select({
+      timezone: schema.users.timezone,
+      proactiveLanguage: schema.users.proactiveLanguage,
+    })
     .from(schema.familyMembers)
     .innerJoin(schema.users, eq(schema.users.id, schema.familyMembers.userId))
     .where(
@@ -1194,7 +1198,7 @@ async function followupSpeech(
     .limit(1);
   return {
     timeZone: parent?.timezone || DEFAULT_TIMEZONE,
-    language: workstreamLanguage(family?.primaryLanguage),
+    language: workstreamLanguage(parent?.proactiveLanguage ?? family?.primaryLanguage),
   };
 }
 

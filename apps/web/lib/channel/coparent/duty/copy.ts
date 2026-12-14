@@ -1,3 +1,9 @@
+import {
+  type ReplyLanguage,
+  acceptReplyLanguage,
+  copyLanguage,
+  localeFor,
+} from '~/lib/channel/language';
 import { dutyKidVerdict } from './scope';
 
 /**
@@ -22,7 +28,7 @@ export type DutyCopyId =
   | 'silent_parent'
   | 'split_duty';
 
-export type DutyCopyLanguage = 'en' | 'fr';
+export type DutyCopyLanguage = ReplyLanguage;
 
 /** Values substituted into a locked template. Empty and missing both refuse. */
 export interface DutyCopyParams {
@@ -139,8 +145,11 @@ export function formatDutyKids(
     if (first && !firsts.includes(first)) firsts.push(first);
   }
   if (firsts.length < 2) return null;
-  const tail = language === 'fr' ? 'ou les deux' : 'or both';
-  return `${firsts.join(', ')}, ${tail}`;
+  const listed = firsts.join(', ');
+  const copy = copyLanguage(language);
+  if (copy === 'fr') return `${listed}, ou les deux`;
+  if (copy === 'en' || !acceptReplyLanguage(language)) return `${listed}, or both`;
+  return `${listed}; both`;
 }
 
 /**
@@ -161,7 +170,20 @@ export function dutyWeekdayName(date: Date, timeZone: string, language: DutyCopy
   const short = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short' }).format(date);
   const index = SHORT_DAYS.indexOf(short);
   if (index < 0) throw new DutyCopyError('day');
-  const label = language === 'fr' ? FR_DAYS[index] : EN_DAYS[index];
+  const copy = copyLanguage(language);
+  if (copy === 'fr') {
+    const label = FR_DAYS[index];
+    if (!label) throw new DutyCopyError('day');
+    return label;
+  }
+  if (copy === 'en' || !acceptReplyLanguage(language)) {
+    const label = EN_DAYS[index];
+    if (!label) throw new DutyCopyError('day');
+    return label;
+  }
+  const label = new Intl.DateTimeFormat(localeFor(language), { timeZone, weekday: 'long' }).format(
+    date,
+  );
   if (!label) throw new DutyCopyError('day');
   return label;
 }
@@ -178,10 +200,18 @@ export function dutyClockLabel(date: Date, timeZone: string, language: DutyCopyL
   const minute = (parts.find((part) => part.type === 'minute')?.value ?? '00').padStart(2, '0');
   if (!Number.isFinite(hour)) throw new DutyCopyError('time');
   if (hour === 24) hour = 0;
-  if (language === 'fr') return `${String(hour).padStart(2, '0')}:${minute}`;
-  const suffix = hour < 12 ? 'am' : 'pm';
-  const h12 = hour % 12 === 0 ? 12 : hour % 12;
-  return `${h12}:${minute}${suffix}`;
+  const copy = copyLanguage(language);
+  if (copy === 'fr') return `${String(hour).padStart(2, '0')}:${minute}`;
+  if (copy === 'en' || !acceptReplyLanguage(language)) {
+    const suffix = hour < 12 ? 'am' : 'pm';
+    const h12 = hour % 12 === 0 ? 12 : hour % 12;
+    return `${h12}:${minute}${suffix}`;
+  }
+  return new Intl.DateTimeFormat(localeFor(language), {
+    timeZone,
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(date);
 }
 
 /**

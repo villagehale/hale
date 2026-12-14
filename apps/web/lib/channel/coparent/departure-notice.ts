@@ -2,7 +2,7 @@ import { type Database, schema } from '@hale/db';
 import { and, eq } from 'drizzle-orm';
 import { f14EnabledFor } from '~/lib/channel/f14';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
-import { type ReplyLanguage, copyLanguage } from '~/lib/channel/language';
+import type { ReplyLanguage } from '~/lib/channel/language';
 import { acceptedStatus, dedupeActive } from '~/lib/channel/ledger';
 import {
   deliverFamilyOutbound,
@@ -121,20 +121,15 @@ export async function stayingParent(database: Database, familyId: string): Promi
 }
 
 /**
- * Which language the sentence goes out in: the recipient's one proactive language
- * (VIL-572, `readParentLanguage`), as English or French.
- *
- * `replyLanguage` cannot serve here: it reads the message in front of it, and the parent
- * being told wrote nothing this turn. It fails toward English — the house default, and
- * the cheaper error (language.ts).
+ * Which language the sentence goes out in: the recipient's stored language
+ * (VIL-572, `readParentLanguage`). The parent being told wrote nothing this turn.
  */
 async function parentLanguage(
   database: Database,
   familyId: string,
   userId: string,
 ): Promise<ReplyLanguage> {
-  const language = await readParentLanguage(database, { familyId, parentUserId: userId });
-  return copyLanguage(language) === 'fr' ? 'fr' : 'en';
+  return readParentLanguage(database, { familyId, parentUserId: userId });
 }
 
 export async function tellStayingParent(

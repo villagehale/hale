@@ -5,7 +5,6 @@ import { startCoParentInvite } from '~/lib/channel/caregiver/invites';
 import type { ConsentAskWriter } from '~/lib/channel/consent-ask';
 import { f14EnabledFor } from '~/lib/channel/f14';
 import type { CoparentGroupMode } from '~/lib/channel/intake/onboarding-turn';
-import { type ReplyLanguage, copyLanguage } from '~/lib/channel/language';
 import { familySpeechLanguage } from '~/lib/channel/linq/family-outbound';
 import { resolveSendablePhone } from '~/lib/channels/sms-consent-core';
 import { decryptString } from '~/lib/crypto/string-cipher';
@@ -159,7 +158,7 @@ async function startInviteForUnconfirmed(
     parsed: {
       ok: true,
       role: 'co_parent',
-      name: named.name ?? inviteeLabel(language),
+      name: named.name?.trim() ?? '',
       phoneE164: named.phoneE164,
     },
     language,
@@ -169,10 +168,6 @@ async function startInviteForUnconfirmed(
   if (started.status === 'refused') return { status: 'invite_refused', reason: started.reason };
   if (started.status !== 'started') return { status: 'invite_refused', reason: 'ask_unwritten' };
   return { status: 'invite_started', reply: started.reply };
-}
-
-function inviteeLabel(language: ReplyLanguage | null): string {
-  return copyLanguage(language) === 'fr' ? 'cette personne' : 'them';
 }
 
 async function inviterName(database: Database, userId: string): Promise<string | null> {

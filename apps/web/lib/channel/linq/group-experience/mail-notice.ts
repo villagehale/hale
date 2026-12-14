@@ -1,5 +1,6 @@
 import { type Database, householdFamilyEvent, schema } from '@hale/db';
 import { and, eq } from 'drizzle-orm';
+import { readParentLanguage } from '~/lib/channel/parent-language';
 import type { SourceChange } from '~/lib/loop/reminders/change';
 import { isPrivateEvent } from '~/lib/loop/templates/reminder/core';
 import { groupMailNoticeEnabled } from '../config';
@@ -59,7 +60,10 @@ export async function postMailNoticeToHouseholdGroup(
     {
       skill: 'group-experience-voice',
       kind: 'mail_notice',
-      language: 'en',
+      language: await readParentLanguage(database, {
+        familyId: input.familyId,
+        parentUserId,
+      }),
       audience: 'group',
       questions: 0,
       facts: {
