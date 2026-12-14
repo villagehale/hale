@@ -8,11 +8,31 @@ import { LINE_CHARS } from './tools';
  * One proactive alert group per family in this window.
  *
  * The 2026-12-07 send put every queued line on the phone at once. A sweep that
- * texts each email, and a second sync of the same range, do that again. Alerts
- * that are ready together go out as one Kat-style message. Another group waits
- * out this window.
+ * texts each email, and a second sync of the same range, do that again. Three
+ * or more alerts that would each text go out as one Kat-style message. A pair
+ * stays two texts: two threads, or a receipt and the cancellation after it.
+ * The window holds a second group of that size. A later alert that would have
+ * gone out on its own does not wait.
  */
 export const ALERT_GROUP_WINDOW_MS = 60_000;
+
+/** How many owed texts in one sweep become one message, and what the window holds. */
+export const ALERT_BURST_MIN = 3;
+
+/** Cancellation is different news from a move. Same Google event, both get told. */
+export type AlertChangeKind = 'cancellation' | 'move';
+
+export function emailAlertChangeKind(kind: string): AlertChangeKind | null {
+  if (kind === 'cancellation') return 'cancellation';
+  if (kind === 'reschedule') return 'move';
+  return null;
+}
+
+export function calendarAlertChangeKind(status: string, moved: boolean): AlertChangeKind | null {
+  if (status === 'cancelled') return 'cancellation';
+  if (moved) return 'move';
+  return null;
+}
 
 export const ALERT_GROUP_KINDS = ['email_alert', 'calendar_alert'] as const;
 
@@ -53,29 +73,15 @@ export async function recentAlertGroup(
 }
 
 /**
- * The Google event id on a family_events row, or null. An id only: the title
- * stays off the audit (rule #1).
+ * True when an email or calendar alert in this window already told this Google
+ * event's cancellation, or already told its move. The other kind stays owed.
  */
-export async function googleEventIdForFamilyEvent(
-  database: Database,
-  familyId: string,
-  ref: { table: string; id: string } | null,
-): Promise<string | null> {
-  if (ref === null || ref.table !== 'family_events') return null;
-  const [row] = await database
-    .select({ googleEventId: schema.familyEvents.googleEventId })
-    .from(schema.familyEvents)
-    .where(and(eq(schema.familyEvents.id, ref.id), eq(schema.familyEvents.familyId, familyId)))
-    .limit(1);
-  return row?.googleEventId ?? null;
-}
-
-/** True when an email or calendar alert in this window already named this Google event. */
 export async function eventToldInAlertGroup(
   database: Database,
   familyId: string,
   googleEventId: string,
   now: Date,
+  kind: AlertChangeKind,
 ): Promise<boolean> {
   const since = new Date(now.getTime() - ALERT_GROUP_WINDOW_MS);
   const rows = await database
@@ -91,6 +97,7 @@ export async function eventToldInAlertGroup(
   return rows.some((row) => {
     const after = row.after;
     if (after === null || typeof after !== 'object') return false;
-    return (after as { googleEventId?: unknown }).googleEventId === googleEventId;
+    const record = after as { googleEventId?: unknown; change?: unknown };
+    return record.googleEventId === googleEventId && record.change === kind;
   });
 }

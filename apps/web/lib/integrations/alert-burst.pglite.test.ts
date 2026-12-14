@@ -87,18 +87,22 @@ function sentence(title: string): string {
   return `I saw the ${title} note.`;
 }
 
-function classification(title: string, eventId: string | null): SentinelClassification {
+function classification(
+  title: string,
+  eventId: string | null,
+  kind: 'cancellation' | 'reschedule' = 'cancellation',
+): SentinelClassification {
   return {
     status: 'classified',
     familyId: family.familyId,
     messageId: title,
     extraction: {
-      kind: 'cancellation',
+      kind,
       event: {
         title,
         childRef: null,
         originalTime: '2026-09-19T14:00:00.000Z',
-        newTime: null,
+        newTime: kind === 'reschedule' ? '2026-09-20T14:00:00.000Z' : null,
         location: null,
       },
       sourceConfidence: 0.9,
@@ -114,6 +118,7 @@ function classification(title: string, eventId: string | null): SentinelClassifi
 function emailPorts(
   transport: FakeTransport,
   classify: EmailAlertPorts['classify'],
+  reread: EmailAlertPorts['rereadEnvelope'] = async () => null,
 ): EmailAlertPorts {
   const writer = scriptedNoticeWriter({
     children: [],
@@ -130,7 +135,7 @@ function emailPorts(
     transport,
     threadMessage: async () => 'conv-1',
     timeZone: async () => 'America/Toronto',
-    rereadEnvelope: async () => null,
+    rereadEnvelope: reread,
   };
 }
 
@@ -160,7 +165,13 @@ async function emailSweep(
   transport: FakeTransport,
   eventId: string | null,
   items: GmailAlertEnvelope[] = envelopes(),
+  options?: {
+    now?: Date;
+    kind?: 'cancellation' | 'reschedule';
+    reread?: EmailAlertPorts['rereadEnvelope'];
+  },
 ): Promise<readonly EmailAlertResult[]> {
+  const kind = options?.kind ?? 'cancellation';
   return alertParentForGmailSweep(
     db.database,
     {
@@ -169,9 +180,13 @@ async function emailSweep(
       integrationId,
       seeding: false,
       envelopes: items,
-      now: NOW,
+      now: options?.now ?? NOW,
     },
-    emailPorts(transport, async (envelope) => classification(envelope.subject, eventId)),
+    emailPorts(
+      transport,
+      async (envelope) => classification(envelope.subject, eventId, kind),
+      options?.reread,
+    ),
   );
 }
 
@@ -313,5 +328,91 @@ describe('one alert group per sweep', () => {
     expect(calendar).toEqual(['sent']);
     expect(emailed.map((result) => result.alert)).toEqual(['already_sent']);
     expect(transport.sent).toHaveLength(1);
+  });
+
+  it('tells an email reschedule and a later calendar cancellation of the same event', async () => {
+    const childId = await seedChild(db.database, family.familyId, 'Leo', 60, undefined, NOW);
+    const eventId = await rememberSwim(childId);
+    const transport = new FakeTransport();
+
+    const emailed = await emailSweep(
+      transport,
+      eventId,
+      [
+        {
+          messageId: 'm-moved',
+          threadId: 't-moved',
+          labelIds: ['INBOX'],
+          subject: 'swim',
+          from: 'Pool <hello@pool.example>',
+          snippet: 'swim moved',
+          receivedAt: '2026-09-17T14:00:00.000Z',
+        },
+      ],
+      { kind: 'reschedule' },
+    );
+    const calendar = await cancelSwim(transport);
+
+    expect(emailed.map((result) => result.alert)).toEqual(['sent']);
+    expect(calendar).toEqual(['sent']);
+    expect(transport.sent).toHaveLength(2);
+  });
+
+  it('tells a calendar cancellation and a later email reschedule of the same event', async () => {
+    const childId = await seedChild(db.database, family.familyId, 'Leo', 60, undefined, NOW);
+    const eventId = await rememberSwim(childId);
+    const transport = new FakeTransport();
+
+    const calendar = await cancelSwim(transport);
+    const emailed = await emailSweep(
+      transport,
+      eventId,
+      [
+        {
+          messageId: 'm-moved',
+          threadId: 't-moved',
+          labelIds: ['INBOX'],
+          subject: 'swim',
+          from: 'Pool <hello@pool.example>',
+          snippet: 'swim moved',
+          receivedAt: '2026-09-17T14:00:00.000Z',
+        },
+      ],
+      { kind: 'reschedule' },
+    );
+
+    expect(calendar).toEqual(['sent']);
+    expect(emailed.map((result) => result.alert)).toEqual(['sent']);
+    expect(transport.sent).toHaveLength(2);
+  });
+
+  it('sends a held burst after the window', async () => {
+    const transport = new FakeTransport();
+    const first = await emailSweep(transport, null);
+    expect(first.map((result) => result.alert)).toEqual(TITLES.map(() => 'sent'));
+    expect(transport.sent).toHaveLength(1);
+
+    const secondItems = TITLES.map((title, index) => ({
+      messageId: `m2-${title}`,
+      threadId: `t2-${title}`,
+      labelIds: ['INBOX'],
+      subject: `${title} later`,
+      from: 'Studio <hello@studio.example>',
+      snippet: `${title} is off`,
+      receivedAt: `2026-09-17T${String(index + 8).padStart(2, '0')}:30:00.000Z`,
+    }));
+    const held = await emailSweep(transport, null, secondItems);
+    expect(held.map((result) => result.alert)).toEqual(secondItems.map(() => 'hold_waiting'));
+    expect(transport.sent).toHaveLength(1);
+
+    const byId = new Map(secondItems.map((item) => [item.messageId, item]));
+    const after = await emailSweep(transport, null, [], {
+      now: new Date(NOW.getTime() + 61_000),
+      reread: async (messageId) => byId.get(messageId) ?? null,
+    });
+    expect(after.map((result) => result.alert)).toEqual(secondItems.map(() => 'sent'));
+    expect(transport.sent).toHaveLength(2);
+    const body = transport.sent[1]?.body ?? '';
+    for (const title of TITLES) expect(body).toContain(sentence(`${title} later`));
   });
 });

@@ -21,6 +21,8 @@ import {
 } from '~/lib/channel/outbound-transport';
 import { readParentLanguage } from '~/lib/channel/parent-language';
 import {
+  ALERT_BURST_MIN,
+  calendarAlertChangeKind,
   eventToldInAlertGroup,
   recentAlertGroup,
   shapeKatAlert,
@@ -1023,6 +1025,7 @@ async function coverCalendarOffer(
       instances: offer.group.length,
       moved: lead.previous !== null,
       googleEventId: lead.change.eventId,
+      ...calendarChangeAudit(lead),
     },
   });
   return 'sent';
@@ -1045,8 +1048,19 @@ async function sendKidOffers(
   const cadence = proactiveCadence();
   const telling: Offer[] = [];
   for (const offer of offers) {
-    const eventId = offer.group[0]?.change.eventId;
-    if (eventId !== undefined && (await eventToldInAlertGroup(database, familyId, eventId, now))) {
+    const lead = offer.group[0];
+    const eventId = lead?.change.eventId;
+    const change =
+      lead === undefined
+        ? null
+        : calendarAlertChangeKind(lead.change.status, lead.previous !== null);
+    // Same event and same kind was already told. A different kind stays in the
+    // sweep: settling it already_sent would drop the snapshot and never retry.
+    if (
+      eventId !== undefined &&
+      change !== null &&
+      (await eventToldInAlertGroup(database, familyId, eventId, now, change))
+    ) {
       settle(offer, 'already_sent', writes, now);
       continue;
     }
@@ -1059,7 +1073,7 @@ async function sendKidOffers(
   }
   const first = sendNow[0];
   if (first === undefined) return;
-  if (await recentAlertGroup(database, familyId, now)) {
+  if (sendNow.length >= ALERT_BURST_MIN && (await recentAlertGroup(database, familyId, now))) {
     for (const offer of sendNow) settle(offer, 'alert_group_waiting', writes, now);
     return;
   }
@@ -1294,10 +1308,18 @@ async function sendOffer(
       instances: offer.group.length,
       moved: lead.previous !== null,
       googleEventId: lead.change.eventId,
+      ...calendarChangeAudit(lead),
     },
   });
 
   return 'sent';
+}
+
+function calendarChangeAudit(
+  lead: Placed,
+): { change: 'cancellation' | 'move' } | Record<string, never> {
+  const change = calendarAlertChangeKind(lead.change.status, lead.previous !== null);
+  return change === null ? {} : { change };
 }
 
 /**

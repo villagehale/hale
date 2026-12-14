@@ -33,8 +33,10 @@ import {
   reserveEmailAlertOccasion,
 } from '~/lib/channel/proactive/after-send';
 import {
+  ALERT_BURST_MIN,
+  type AlertChangeKind,
+  emailAlertChangeKind,
   eventToldInAlertGroup,
-  googleEventIdForFamilyEvent,
   recentAlertGroup,
   shapeKatAlert,
 } from '~/lib/channel/proactive/alert-group';
@@ -73,6 +75,7 @@ import {
   canonicalBookingTitle,
   closeCancelledBookings,
   familyHoldsLiveBooking,
+  googleEventIdForFamilyEvent,
   recordActivityBooking,
   senderHost,
 } from './booking';
@@ -661,6 +664,7 @@ type EmailAlertDelivery =
 interface StagedEmailAlert {
   text: string;
   googleEventId: string | null;
+  change: AlertChangeKind | null;
   deliver: (mode: EmailAlertDelivery) => Promise<EmailAlertResult>;
   resolve: (result: EmailAlertResult) => void;
 }
@@ -713,6 +717,12 @@ export interface EmailAlertPorts {
   /** A held message read from Gmail again, for its re-offer. `null` when it is gone. */
   rereadEnvelope(messageId: string): Promise<GmailAlertEnvelope | null>;
   /**
+   * This sweep's occasion keys. The first email owns the key; a repeat is not
+   * written. Unset, the database claim is the only one, which is a sweep that
+   * finishes each email before the next starts.
+   */
+  sweepClaim?(occasionKey: string): boolean;
+  /**
    * Set by the sweep while it collects texts that would otherwise each send.
    * The promise resolves once those texts are one message. Unset, this email
    * sends on its own.
@@ -720,6 +730,7 @@ export interface EmailAlertPorts {
   foldSend?(staged: {
     text: string;
     googleEventId: string | null;
+    change: AlertChangeKind | null;
     deliver: (mode: EmailAlertDelivery) => Promise<EmailAlertResult>;
   }): Promise<EmailAlertResult>;
 }
@@ -933,13 +944,18 @@ export async function alertParentForEmail(
   );
   // OLDER THAN THE THREAD'S LAST WORD, read late: not texted, and its booking effects below
   // happen as for any email.
+  const sweepDuplicate =
+    told === null && ports.sweepClaim !== undefined && !ports.sweepClaim(occasionKey);
   if (told === 'stale_news') {
     console.info({ familyId }, 'email alert: older than what this thread last told');
   }
-  if (told !== null) {
+  if (sweepDuplicate) {
+    console.info({ familyId }, 'email alert: this sweep already claimed the occasion');
+  }
+  if (told !== null || sweepDuplicate) {
     await closeIfCancelled();
     return {
-      alert: told,
+      alert: told ?? 'already_sent',
       booking:
         extraction.kind === 'booking_confirmation'
           ? await recordQuietBooking(database, {
@@ -1316,7 +1332,12 @@ export async function alertParentForEmail(
     familyId,
     extraction.matchedEventRef,
   );
+  const change = emailAlertChangeKind(kind);
   const going = counted === null ? null : goingOutcome(counted);
+  // A burst records the booking before the next email starts, so a cancellation
+  // in the same sweep closes the receipt even when the text waits for the window.
+  // A sweep that finishes each email records after the send, as before.
+  let bookedEarly: BookingOutcome | undefined;
 
   // CLAIM FIRST, by the inserts rather than by a read a concurrent sweep can race. The two
   // reads above are the cost guards; these are the correctness ones: the message's key on
@@ -1326,17 +1347,11 @@ export async function alertParentForEmail(
     if (asked.kind === 'hold') return holdEmailForAlertGroup(database, input);
     const mode: EmailAlertDelivery =
       asked.kind === 'single' &&
+      change !== null &&
       googleEventId !== null &&
-      (await eventToldInAlertGroup(database, familyId, googleEventId, now))
+      (await eventToldInAlertGroup(database, familyId, googleEventId, now, change))
         ? { kind: 'already_told' }
         : asked;
-    if (
-      asked.kind === 'single' &&
-      mode.kind === 'single' &&
-      (await recentAlertGroup(database, familyId, now))
-    ) {
-      return holdEmailForAlertGroup(database, input);
-    }
 
     const covered = mode.kind === 'covered' || mode.kind === 'already_told';
     const claimed = await database.transaction(async (tx) => {
@@ -1453,20 +1468,22 @@ export async function alertParentForEmail(
     // sweep's boundary and SKIPS the thread and the audit below — leaving a parent's thread
     // that the coach reads a reply to with nothing above it. The text went out; the row not
     // landing must not take the two receipts for it down as well.
-    const booking = await recordBooking(database, {
-      familyId,
-      parentUserId,
-      integrationId,
-      messageId,
-      channelMessageId: claimed.id,
-      draft,
-      offered: mode.kind === 'single' && offer !== null,
-      receivedAt,
-      toldIn: { threadId, extraction },
-      timeZone: input.timeZone,
-      now,
-      childId: extraction.event.childRef,
-    });
+    const booking =
+      bookedEarly ??
+      (await recordBooking(database, {
+        familyId,
+        parentUserId,
+        integrationId,
+        messageId,
+        channelMessageId: claimed.id,
+        draft,
+        offered: mode.kind === 'single' && offer !== null,
+        receivedAt,
+        toldIn: { threadId, extraction },
+        timeZone: input.timeZone,
+        now,
+        childId: extraction.event.childRef,
+      }));
     await passport.afterSend();
 
     // The written text. The opt-out line is not appended, so this is also the wire body.
@@ -1514,6 +1531,7 @@ export async function alertParentForEmail(
         teenContent: extraction.teenContent,
         othersCount: counted?.shown ? counted.others : null,
         ...(googleEventId === null ? {} : { googleEventId }),
+        ...(change === null ? {} : { change }),
       },
     });
 
@@ -1525,7 +1543,21 @@ export async function alertParentForEmail(
   };
 
   if (ports.foldSend) {
-    return ports.foldSend({ text: notice.text, googleEventId, deliver });
+    bookedEarly = await recordBooking(database, {
+      familyId,
+      parentUserId,
+      integrationId,
+      messageId,
+      channelMessageId: null,
+      draft,
+      offered: false,
+      receivedAt,
+      toldIn: { threadId, extraction },
+      timeZone: input.timeZone,
+      now,
+      childId: extraction.event.childRef,
+    });
+    return ports.foldSend({ text: notice.text, googleEventId, change, deliver });
   }
   return deliver({ kind: 'single' });
 }
@@ -1590,8 +1622,9 @@ async function flushStagedEmailAlerts(
   const fresh: StagedEmailAlert[] = [];
   for (const item of staged) {
     if (
+      item.change !== null &&
       item.googleEventId !== null &&
-      (await eventToldInAlertGroup(database, familyId, item.googleEventId, now))
+      (await eventToldInAlertGroup(database, familyId, item.googleEventId, now, item.change))
     ) {
       item.resolve(await item.deliver({ kind: 'already_told' }));
     } else {
@@ -1600,8 +1633,9 @@ async function flushStagedEmailAlerts(
   }
   const only = fresh[0];
   if (fresh.length === 0 || only === undefined) return;
-  if (fresh.length === 1) {
-    only.resolve(await only.deliver({ kind: 'single' }));
+  // A pair stays two texts. The window holds a second burst, not a later one.
+  if (fresh.length < ALERT_BURST_MIN) {
+    for (const item of fresh) item.resolve(await item.deliver({ kind: 'single' }));
     return;
   }
   if (await recentAlertGroup(database, familyId, now)) {
@@ -2243,14 +2277,25 @@ export async function alertParentForGmailSweep(
   // foldSend, still sends its one text.
   const pending: StagedEmailAlert[] = [];
   let notifyStaged = (): void => {};
-  const folding: EmailAlertPorts = {
-    ...ports,
-    foldSend: (staged) =>
-      new Promise((resolve) => {
-        pending.push({ ...staged, resolve });
-        notifyStaged();
-      }),
-  };
+  const sweepOccasions = new Set<string>();
+  // Three or more envelopes can be one message. Fewer finish one at a time, so
+  // the occasion claim and the booking row exist before the next email starts.
+  const burst = holds.length + considered.length >= ALERT_BURST_MIN;
+  const folding: EmailAlertPorts = burst
+    ? {
+        ...ports,
+        sweepClaim: (key) => {
+          if (sweepOccasions.has(key)) return false;
+          sweepOccasions.add(key);
+          return true;
+        },
+        foldSend: (staged) =>
+          new Promise((resolve) => {
+            pending.push({ ...staged, resolve });
+            notifyStaged();
+          }),
+      }
+    : ports;
   const alertFolded = (envelope: GmailAlertEnvelope & { receivedAt: string }) =>
     alertParentForEmail(
       database,

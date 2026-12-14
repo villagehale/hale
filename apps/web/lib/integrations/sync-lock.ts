@@ -45,34 +45,39 @@ export function withInProcessSyncLock<T>(id: string, task: () => Promise<T>): Pr
     () => undefined,
   );
   tails.set(id, settled);
+  void settled.finally(() => {
+    if (tails.get(id) === settled) tails.delete(id);
+  });
   return next;
 }
 
 /**
  * Holds a session advisory lock for the whole sync when the driver can reserve
- * a connection. Otherwise runs `task` and names that the cross-process lock
- * was unavailable (rule #11). The caller still holds the in-process queue.
+ * a connection. A driver with no `reserve` (the test fake) still runs `task`:
+ * the caller holds the in-process queue, and names that the cross-process lock
+ * is unavailable (rule #11). When `reserve` exists and the lock is not taken,
+ * this returns null and does not run the sync.
  */
 export async function withConnectorDbLock<T>(
   database: Database,
   integrationId: string,
   task: () => Promise<T>,
-): Promise<T> {
+): Promise<T | null> {
   const client = reservable(database);
   if (!client) {
     console.info({ integrationId }, 'connector sync: cross-process lock unavailable');
     return task();
   }
   const key = `connector-sync:${integrationId}`;
-  let held: ReservedSql | null = null;
+  let held: ReservedSql;
   try {
     held = await client.reserve();
   } catch (err) {
     console.error(
       { integrationId, err: err instanceof Error ? err.name : 'unknown' },
-      'connector sync: cross-process lock unavailable',
+      'connector sync: cross-process lock was not reserved',
     );
-    return task();
+    return null;
   }
   let locked = false;
   try {
@@ -90,28 +95,38 @@ export async function withConnectorDbLock<T>(
       } catch (err) {
         console.error(
           { integrationId, err: err instanceof Error ? err.name : 'unknown' },
-          'connector sync: cross-process lock unavailable',
+          'connector sync: cross-process lock was not reserved',
         );
-        return task();
+        return null;
       }
       await sleep(LOCK_POLL_MS);
     }
     if (!locked) {
-      console.error({ integrationId }, 'connector sync: cross-process lock timed out');
-      throw new Error('connector sync lock timed out');
+      console.error({ integrationId }, 'connector sync: cross-process lock was not reserved');
+      return null;
     }
     return await task();
   } finally {
-    if (locked && held) {
-      try {
-        await held.unsafe('select pg_advisory_unlock(hashtext($1)::bigint)', [key]);
-      } catch (err) {
-        console.error(
-          { integrationId, err: err instanceof Error ? err.name : 'unknown' },
-          'connector sync: cross-process lock release failed',
-        );
+    if (locked) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          await held.unsafe('select pg_advisory_unlock(hashtext($1)::bigint)', [key]);
+          break;
+        } catch (err) {
+          console.error(
+            { integrationId, err: err instanceof Error ? err.name : 'unknown' },
+            'connector sync: cross-process lock release failed',
+          );
+        }
       }
     }
-    held.release();
+    try {
+      held.release();
+    } catch (err) {
+      console.error(
+        { integrationId, err: err instanceof Error ? err.name : 'unknown' },
+        'connector sync: reserved connection release failed',
+      );
+    }
   }
 }

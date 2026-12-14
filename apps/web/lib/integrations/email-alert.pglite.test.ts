@@ -101,7 +101,6 @@ afterAll(async () => {
 let INTEGRATION: string;
 const NOW = new Date('2026-09-17T15:00:00.000Z');
 /** One alert group per minute. A second message at the same instant is held; past the window it sends. */
-const AFTER_ALERT_WINDOW = new Date(NOW.getTime() + 61_000);
 const PHONE = '+14165551234';
 const CHILD_ID = '00000000-0000-4000-8000-0000000000c1';
 
@@ -510,13 +509,8 @@ describe('alertParentForEmail', () => {
     // Kills the mutation that drops the WHERE clause from the dedupe read (a fake DB
     // cannot fail this one — it returns whatever rows it holds).
     await expect(alert(harness())).resolves.toBe('sent');
-    // Same instant: a different message is not a second text. Past the window it still sends,
-    // which is what kills a dedupe read that dropped its WHERE clause.
-    await expect(alert(harness(), 'm2')).resolves.toBe('hold_waiting');
-    await expect(alertPair(harness(), 'm2', { now: AFTER_ALERT_WINDOW })).resolves.toMatchObject({
-      alert: 'sent',
-    });
-    await expect(ledgerRows()).resolves.toHaveLength(3);
+    await expect(alert(harness(), 'm2')).resolves.toBe('sent');
+    await expect(ledgerRows()).resolves.toHaveLength(2);
   });
 
   it('a newsletter is triaged out: no gate call, no ledger claim, and the key stays free', async () => {
@@ -1392,9 +1386,7 @@ describe('the going count in the alert path', () => {
     // receipts for one session. Reading 2 at 09:00 and 3 at 14:00 would tell this family
     // that exactly one household registered in between.
     const second = harness({ classification: receipt() });
-    await expect(
-      alertPair(second, 'm2', { envelope: RECEIPT, now: AFTER_ALERT_WINDOW }),
-    ).resolves.toMatchObject({
+    await expect(alertPair(second, 'm2', { envelope: RECEIPT })).resolves.toMatchObject({
       going: 'repeat_receipt',
     });
     expect(second.writer.seen[0]?.otherHaleFamiliesGoing).toBeNull();
@@ -1425,7 +1417,6 @@ describe('the going count in the alert path', () => {
     });
     await expect(
       alertPair(second, 'm2', {
-        now: AFTER_ALERT_WINDOW,
         envelope: {
           ...RECEIPT,
           subject: 'Payment receipt — Swim Level 2',
@@ -1457,9 +1448,7 @@ describe('the going count in the alert path', () => {
     // ...and now with the flag in its `vercel env add` failure shape.
     vi.stubEnv(GOING_COUNT_ENABLED_ENV, 'true\n');
     const dark = harness({ classification: receipt() });
-    const { sql, out } = await statementsDuring(() =>
-      alertPair(dark, 'm2', { envelope: RECEIPT, now: AFTER_ALERT_WINDOW }),
-    );
+    const { sql, out } = await statementsDuring(() => alertPair(dark, 'm2', { envelope: RECEIPT }));
     expect(out.going).toBe('going_dark');
     expect(sql.some((text) => text.includes(COUNT_QUERY))).toBe(false);
     expect(dark.writer.seen[0]?.otherHaleFamiliesGoing).toBeNull();

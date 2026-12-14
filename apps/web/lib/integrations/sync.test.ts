@@ -818,6 +818,38 @@ describe('syncConnection — Gmail', () => {
     ).toEqual(['m2']);
   });
 
+  it('does not sync the stale cursor when the reload is empty', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { deps, cap } = stubDeps({ loadCursor: async () => null });
+      const result = await syncConnection(connection('gmail', { historyId: '9002' }), deps);
+      expect(result.emailAlerts).toEqual([]);
+      expect(result.gmailCursor).toBeNull();
+      expect(cap.alerted).toEqual([]);
+      expect(cap.errored).toBe(false);
+      expect(cap.cursor).toBeUndefined();
+      expect(logged).toHaveBeenCalled();
+    } finally {
+      logged.mockRestore();
+    }
+  });
+
+  it('skips the tick when the cross-process lock is not reserved', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { deps, cap } = stubDeps({ withSyncLock: async () => null });
+      const result = await syncConnection(connection('gmail', { historyId: '9002' }), deps);
+      expect(result.emailAlerts).toEqual([]);
+      expect(result.gmailCursor).toBeNull();
+      expect(cap.alerted).toEqual([]);
+      expect(cap.errored).toBe(false);
+      expect(cap.cursor).toBeUndefined();
+      expect(logged).toHaveBeenCalled();
+    } finally {
+      logged.mockRestore();
+    }
+  });
+
   it('a messages.get 404 skips that message and keeps the connection healthy', async () => {
     // Deleted or trashed between history.list and the fetch. One missing id used to
     // park the whole mailbox on google_404; the rest of the batch is still real mail.
