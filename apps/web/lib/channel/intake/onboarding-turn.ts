@@ -5,7 +5,7 @@ import {
   preferParentRole,
 } from '~/lib/channel/identity/parent-role';
 import { type ReplyLanguage, acceptReplyLanguage } from '~/lib/channel/language';
-import { acceptCalendarDate } from './calendar-date';
+import { acceptCalendarDate, acceptYearMonth } from './calendar-date';
 import type { ExtractedChild } from './extract';
 import { type FirstTouchPlace, placeFromGivenFields } from './first-touch-place';
 import { type IntakeSession, placeSettled } from './session';
@@ -139,6 +139,8 @@ export interface OnboardingCapture {
   expecting?: boolean;
   /** Civil due date when the model named a day. Not written as a birth date. */
   dueDate?: string | null;
+  /** YYYY-MM when the model named a due month and no day. Not a child and not a birth date. */
+  dueMonth?: string | null;
   /** The model says this message answered ages, even with no number. */
   ageGiven?: boolean;
 }
@@ -666,11 +668,13 @@ export function acceptOnboardingCapture(
 /** The model's name, due date, and ages answer. Shape only: a bad day is dropped. */
 function modelAnswerFields(row: Record<string, unknown>): Partial<OnboardingCapture> {
   const dueDate = acceptCalendarDate(row.dueDate);
-  const expecting = row.expecting === true || Boolean(dueDate);
+  const dueMonth = dueDate ? null : acceptYearMonth(row.dueMonth);
+  const expecting = row.expecting === true || Boolean(dueDate) || Boolean(dueMonth);
   const ageGiven = row.ageGiven === true;
   return {
     ...(expecting ? { expecting: true } : {}),
     ...(dueDate ? { dueDate } : {}),
+    ...(dueMonth ? { dueMonth } : {}),
     ...(ageGiven ? { ageGiven: true } : {}),
   };
 }
@@ -734,11 +738,15 @@ export function storedChecklist(
   const calendarIn = connected === 'gcal' || connected === 'google';
   return {
     postal: placeSettled(session.firstTouch),
-    kids: given?.kidsNamesDeclined === true || kidsAreNamed(children),
+    kids:
+      (children.length === 0 && (given?.expecting === true || Boolean(given?.dueMonth))) ||
+      given?.kidsNamesDeclined === true ||
+      kidsAreNamed(children),
     ages:
       agesAreComplete(children) ||
       given?.expecting === true ||
       Boolean(given?.dueDate) ||
+      Boolean(given?.dueMonth) ||
       given?.ageGiven === true ||
       children.some((child) => Boolean(child.dueDate)),
     name: nameStored || Boolean(given?.parentName) || given?.nameDeclined === true,
@@ -830,6 +838,7 @@ export function mergeCaptures(
     ...mergeThreadV2(prior, next),
     ...(prior.expecting === true || next.expecting === true ? { expecting: true } : {}),
     ...(next.dueDate || prior.dueDate ? { dueDate: next.dueDate ?? prior.dueDate } : {}),
+    ...(next.dueMonth || prior.dueMonth ? { dueMonth: next.dueMonth ?? prior.dueMonth } : {}),
     ...(prior.ageGiven === true || next.ageGiven === true ? { ageGiven: true } : {}),
   };
 }
@@ -853,8 +862,8 @@ function mergeThreadV2(
   const findKeywords = acceptCatalogKeywords([
     ...(next.findAsk ? [next.findAsk] : []),
     ...(next.findKeywords ?? []),
-    ...(prior.findAsk ? [prior.findAsk] : []),
-    ...(prior.findKeywords ?? []),
+    ...(next.findAsk ? [] : prior.findAsk ? [prior.findAsk] : []),
+    ...(next.findAsk ? [] : (prior.findKeywords ?? [])),
   ]);
   return {
     activities,

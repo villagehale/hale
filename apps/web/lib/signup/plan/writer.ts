@@ -69,7 +69,7 @@ export interface PlanReplyTerms {
   residency: SignupTermsShown['residency'];
   tax: SignupTermsShown['sessions'][number]['tax'];
   refund: string | null;
-  ageFit: SignupTermsShown['age']['fit'];
+  ageFit: SignupTermsShown['age']['fit'] | 'outside_band';
   ageBand: string | null;
   prerequisite: SignupTermsShown['prerequisite'];
   priorChargeUnknown: boolean;
@@ -112,6 +112,18 @@ export interface PlanReplyFacts {
    * Session labels are sometimes only a day and time; this is the name a reply can use.
    */
   activityLabel?: string | null;
+  /** The place the page named. Absent when it named none, so the text does not say "at" with nothing after it. */
+  venue?: string | null;
+  /**
+   * The child's age, already computed. The date of birth is not here.
+   * `months` is the remainder after `years`, not the total.
+   */
+  childAge?: { years: number; months: number } | null;
+  /**
+   * An intake link offer. Absent on every other plan text, so those requests
+   * keep the system they were recorded with.
+   */
+  intakeOffer?: boolean;
 }
 
 /** Include the class name when one was stored, so the writer can say it. */
@@ -141,6 +153,8 @@ export const SIGNUP_PENDING_APPROVAL_REPLY_SKILL = 'signup-pending-approval-repl
  * and the first-person stops live.
  */
 export const SIGNUP_PLAN_THIS_TURN_SKILL = 'signup-plan-this-turn';
+/** Intake link offers only. Other plan texts do not load it, so their recordings stay. */
+export const SIGNUP_PLAN_INTAKE_OFFER_SKILL = 'signup-plan-intake-offer';
 export const SIGNUP_PLAN_REPLY_TOOL = 'signup_plan_reply';
 export const SIGNUP_PLAN_REPLY_TOOL_DESCRIPTION =
   'Write the one text the parent sees about this registration plan.';
@@ -491,6 +505,9 @@ export async function planReplySystem(
   }
   if (planReplyUsesThisTurnSkill(facts)) {
     system = `${system}\n\n${(await loadCronSkill(SIGNUP_PLAN_THIS_TURN_SKILL)).instructions}`;
+  }
+  if (facts.intakeOffer === true) {
+    system = `${system}\n\n${(await loadCronSkill(SIGNUP_PLAN_INTAKE_OFFER_SKILL)).instructions}`;
   }
   return system;
 }

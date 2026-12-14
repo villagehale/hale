@@ -26,6 +26,7 @@ export interface ScriptedTurn {
   capture: WireCapture;
   groupLeads?: string[];
   asks?: boolean;
+  asksActivities?: boolean;
   connectorsOffered?: OfferedConnector[];
   joinPointer?: 'below' | 'wrong_owner' | 'placeholder' | 'hale_starts' | 'missing' | null;
 }
@@ -143,7 +144,14 @@ export function v2Turn(input: FriendVoiceInput): ScriptedTurn {
     ask = 'Want the first one on your calendar as a weekly reminder?';
   } else if (!coparentKnown) ask = 'Want me to set up a group chat with the other parent?';
   else ask = "I'll take it from here.";
-  return { reply: ask, capture, asks: ask.includes('?'), connectorsOffered };
+  const askingActivities = !activitiesKnown && postalKnown && kidsKnown && agesKnown;
+  return {
+    reply: ask,
+    capture,
+    asks: ask.includes('?'),
+    connectorsOffered,
+    ...(askingActivities ? { asksActivities: true } : {}),
+  };
 }
 
 export function findResult() {

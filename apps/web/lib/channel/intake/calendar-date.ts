@@ -34,3 +34,27 @@ export function acceptCalendarDate(value: unknown): string | null {
   }
   return `${match[1]}-${match[2]}-${match[3]}`;
 }
+
+const YEAR_MONTH = /^(\d{4})-(\d{2})$/;
+
+/**
+ * A due month with no day, YYYY-MM. Not a birth date and not a child row.
+ * Null when the month is not a real month.
+ */
+export function acceptYearMonth(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const match = YEAR_MONTH.exec(value.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  if (month < 1 || month > 12) return null;
+  const probe = new Date(Date.UTC(year, month - 1, 1, 12));
+  if (
+    Number.isNaN(probe.getTime()) ||
+    probe.getUTCFullYear() !== year ||
+    probe.getUTCMonth() !== month - 1
+  ) {
+    return null;
+  }
+  return `${match[1]}-${match[2]}`;
+}

@@ -5,7 +5,7 @@ import { type ReplyLanguage, acceptReplyLanguage } from '~/lib/channel/language'
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { SealedBlobRejected, decryptString, encryptString } from '~/lib/crypto/string-cipher';
 import { haleContactCardDay } from '../linq/contact-card';
-import { acceptCalendarDate } from './calendar-date';
+import { acceptCalendarDate, acceptYearMonth } from './calendar-date';
 import type { IntakeCollected } from './extract';
 import type { KidActivity } from './onboarding-turn';
 
@@ -222,6 +222,8 @@ export interface FirstTouchGiven {
   placeDeclined?: boolean;
   /** VIL-641. True once a reply that asked for the coarse code, after a first no, went out. */
   coarseCodeAsked?: boolean;
+  /** True once a reply that asked for the postal code or ZIP went out, and it is still open. */
+  postalAsked?: boolean;
   /** True once they said later to the calendar. */
   calendarLater?: boolean;
   /** True once they said later to email. */
@@ -246,6 +248,8 @@ export interface FirstTouchGiven {
   expecting?: boolean;
   /** Civil due date YYYY-MM-DD when the model named a day. Not a birth date. */
   dueDate?: string;
+  /** YYYY-MM when the model named a due month and no day. Not a birth date. */
+  dueMonth?: string;
   /** The model says ages were answered, even with no number. */
   ageGiven?: boolean;
 }
@@ -499,6 +503,7 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     kidsNamesDeclined?: unknown;
     placeDeclined?: unknown;
     coarseCodeAsked?: unknown;
+    postalAsked?: unknown;
     calendarLater?: unknown;
     gmailLater?: unknown;
     scheduleDone?: unknown;
@@ -511,6 +516,7 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     googleLater?: unknown;
     expecting?: unknown;
     dueDate?: unknown;
+    dueMonth?: unknown;
     ageGiven?: unknown;
   };
   const parentName =
@@ -529,6 +535,7 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
   const kidsNamesDeclined = row.kidsNamesDeclined === true;
   const placeDeclined = row.placeDeclined === true;
   const coarseCodeAsked = row.coarseCodeAsked === true;
+  const postalAsked = row.postalAsked === true;
   const calendarLater = row.calendarLater === true;
   const gmailLater = row.gmailLater === true;
   const scheduleDone = row.scheduleDone === true;
@@ -549,6 +556,7 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
   const googleLater = row.googleLater === true;
   const expecting = row.expecting === true;
   const dueDate = acceptCalendarDate(row.dueDate);
+  const dueMonth = dueDate ? null : acceptYearMonth(row.dueMonth);
   const ageGiven = row.ageGiven === true;
   if (
     !parentName &&
@@ -560,6 +568,7 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     !kidsNamesDeclined &&
     !placeDeclined &&
     !coarseCodeAsked &&
+    !postalAsked &&
     !calendarLater &&
     !gmailLater &&
     !scheduleDone &&
@@ -572,6 +581,7 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     !googleLater &&
     !expecting &&
     !dueDate &&
+    !dueMonth &&
     !ageGiven
   ) {
     return null;
@@ -586,6 +596,7 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     ...(kidsNamesDeclined ? { kidsNamesDeclined } : {}),
     ...(placeDeclined ? { placeDeclined } : {}),
     ...(coarseCodeAsked ? { coarseCodeAsked } : {}),
+    ...(postalAsked ? { postalAsked } : {}),
     ...(calendarLater ? { calendarLater } : {}),
     ...(gmailLater ? { gmailLater } : {}),
     ...(scheduleDone ? { scheduleDone } : {}),
@@ -598,6 +609,7 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     ...(googleLater ? { googleLater } : {}),
     ...(expecting ? { expecting } : {}),
     ...(dueDate ? { dueDate } : {}),
+    ...(dueMonth ? { dueMonth } : {}),
     ...(ageGiven ? { ageGiven } : {}),
   };
 }

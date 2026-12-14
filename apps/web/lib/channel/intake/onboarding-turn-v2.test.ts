@@ -266,6 +266,20 @@ describe('the small readers', () => {
     ).toEqual([{ child: 'Leo', activity: 'swim lessons', when: null }]);
   });
 
+  it('an unborn baby is not a child to name, and the due month is not a birth date', () => {
+    const expecting = session({ expecting: true, dueMonth: '2026-03' });
+    expecting.collected = { children: [], postalCode: null };
+    const list = storedChecklist(expecting, null, false);
+    expect(list.kids).toBe(true);
+    expect(list.ages).toBe(true);
+    const kept = mergeCaptures(
+      { ...acceptOnboardingCapture(null), expecting: true },
+      acceptOnboardingCapture({ dueMonth: '2026-03' }),
+    );
+    expect(kept.dueMonth).toBe('2026-03');
+    expect(kept.children).toEqual([]);
+  });
+
   it('activitiesAnswered and googleAnswered read what the session holds', () => {
     expect(activitiesAnswered(null)).toBe(false);
     expect(activitiesAnswered({ activitiesNone: true })).toBe(true);

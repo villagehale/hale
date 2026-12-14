@@ -20,6 +20,7 @@ import {
   bareNothingProblem,
   bubblesWithOfficialPages,
   closeAccessOnNo,
+  composeUserMessage,
   connectorJustClosed,
   createFriendVoiceComposer,
   dropQuestionSentences,
@@ -111,6 +112,7 @@ describe('friend voice brief', () => {
     expect(activitiesAlreadyStored([{ role: 'hale', body: asked }])).toBe(false);
     expect(activitiesAskProblem({ asksActivities: true }, prior)).toBe('activities_again');
     expect(activitiesAskProblem({ asksActivities: true }, [])).toBeNull();
+    expect(activitiesAskProblem({ asksActivities: true }, [], true)).toBe('activities_again');
     expect(activitiesAskProblem({}, prior)).toBeNull();
     expect(retryProblem('activities_again')).toMatch(/Do not ask that again/);
     expect(retryProblem('activities_again')).toMatch(/ends with one question/);
@@ -1248,6 +1250,95 @@ describe('speakFriend', () => {
     expect(prompts).toEqual(['full', 'short']);
     expect(retried).toMatchObject({ source: 'retry', body: 'How old are your kids?' });
     expect(retried.body).not.toMatch(/i'll note it/i);
+  });
+
+  it('writes a signup ask once, and still replies when both drafts are refused', async () => {
+    const input = blank({
+      step: 'activities',
+      parentWords: 'sign Leo up',
+      placeLabel: 'Toronto',
+    });
+    let signupCalls = 0;
+    const signed = await speakFriend(
+      {
+        async compose() {
+          signupCalls += 1;
+          return { reply: 'I can fill that in and stop at payment.', signupAsk: true };
+        },
+      },
+      input,
+    );
+    expect(signupCalls).toBe(1);
+    expect(signed).toMatchObject({ asks: false });
+
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+    vi.stubEnv('FRIEND_VOICE_KEEP_ANSWERING_ENABLED', 'true');
+    const ages = blank({ step: 'ages', parentWords: 'Maya is 4', placeLabel: 'M5V' });
+    let stopped = 0;
+    const recovered = await speakFriend(
+      {
+        async compose() {
+          stopped += 1;
+          if (stopped >= 3) return { reply: 'How old are your kids?' };
+          return { reply: "How old are the kids? I'll note it." };
+        },
+      },
+      ages,
+      {
+        stopAfterTwo: true,
+        page: async () => undefined,
+      },
+    );
+    expect(stopped).toBeGreaterThanOrEqual(3);
+    expect(recovered).toMatchObject({ source: 'retry', body: 'How old are your kids?' });
+    expect(recovered.body).not.toMatch(/i'll note it/i);
+
+    let open = 0;
+    const silent = await speakFriend(
+      {
+        async compose() {
+          open += 1;
+          return { reply: "How old are the kids? I'll note it." };
+        },
+      },
+      ages,
+      { page: async () => undefined },
+    );
+    expect(open).toBeGreaterThan(2);
+    expect(silent).toMatchObject({ source: 'unsent', body: '' });
+  });
+
+  it('does not send a parent-name ask inside a signup reply', async () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+    const input = blank({
+      step: 'names',
+      parentWords: 'sign Leo up for the Saturday one',
+      placeLabel: 'Toronto',
+      findLines: ['Clinic: Soccer, Wednesdays at the Pan Am Centre'],
+    });
+    const replies = [
+      'Got it, Leo. I can fill that in and stop at payment. What should I call you?',
+      'I can fill that in and stop at payment.',
+    ];
+    let calls = 0;
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          const reply =
+            replies[Math.min(calls, replies.length - 1)] ??
+            'I can fill that in and stop at payment.';
+          calls += 1;
+          return { reply, signupAsk: true };
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(calls).toBe(2);
+    expect(spoken.body).toBe('I can fill that in and stop at payment.');
+    expect(spoken.body).not.toMatch(/call you/i);
   });
 
   it('does not page when the retry recovers, and marks the recovery', async () => {
@@ -2682,6 +2773,45 @@ describe('a declined place, closed in code', () => {
     expect(facts(secondNo).coarseCodeAsked).toBe(true);
     expect(facts({ ...secondNo, coarseCodeAsked: false })).not.toHaveProperty('coarseCodeAsked');
     expect(facts(blank({ step: 'place' }))).not.toHaveProperty('coarseCodeAsked');
+    expect(facts({ ...secondNo, postalAsked: true }).postalAsked).toBe(true);
+    expect(facts(blank({ step: 'place' }))).not.toHaveProperty('postalAsked');
+  });
+
+  it('does not ask the postal code again once that ask is pending or answered', async () => {
+    const { composer, seen } = sequenced([
+      draft({
+        reply: "What's your postal code?",
+        placeAsk: 'full',
+        asks: true,
+      }),
+      draft({
+        reply: 'No problem. What are the kids called?',
+        placeAsk: 'none',
+        asks: true,
+      }),
+    ]);
+    const pending = blank({
+      step: 'place',
+      parentWords: 'Vancouver',
+      postalAsked: true,
+      checklist: {
+        postal: false,
+        kids: false,
+        ages: false,
+        name: false,
+        gmail: false,
+        calendar: false,
+        schedule: false,
+        coparent: false,
+        activities: false,
+        google: false,
+      },
+    });
+    const sent = await speakFriend(composer, pending, { page: async () => undefined });
+    expect(seen.length).toBeGreaterThan(1);
+    expect(sent.source).not.toBe('unsent');
+    expect(sent.body).toBe('No problem. What are the kids called?');
+    expect(sent.body).not.toContain('postal');
   });
 
   it('asks for placeAsk and appends the place skill only while the place is in play', async () => {
@@ -3023,6 +3153,7 @@ describe('VIL-541 model fields', () => {
     expect(judgeFriendReply(named, email, { connectorsOffered: ['gmail'] })).toEqual({
       ok: false,
       reason: 'question',
+      detail: 'name_ask',
     });
     vi.stubEnv(FIELD_ENV, 'true');
     const composed = fields({
@@ -3033,7 +3164,23 @@ describe('VIL-541 model fields', () => {
     expect(judgeFriendReply(named, email, judgeOpts(composed)).ok).toBe(true);
     expect(
       judgeFriendReply('想怎么称呼你', email, judgeOpts({ ...composed, asksName: true })),
-    ).toEqual({ ok: false, reason: 'question' });
+    ).toEqual({ ok: false, reason: 'question', detail: 'name_ask' });
+  });
+
+  it('does not ask the parent name while a listing is in front of them', () => {
+    vi.stubEnv(FIELD_ENV, 'true');
+    const names = blank({
+      step: 'names',
+      parentWords: '3',
+      findLines: ['Saturday soccer at the rec centre'],
+    });
+    expect(
+      judgeFriendReply(
+        'I think I missed your name.',
+        names,
+        judgeOpts(fields({ asksName: true, asksCount: 1 })),
+      ),
+    ).toEqual({ ok: false, reason: 'question', detail: 'name_during_listing' });
   });
 
   it('refuses a question above a list from the field', () => {
@@ -3480,7 +3627,184 @@ describe('first text friend read (VIL-948)', () => {
     expect(lit.answering).toBe('kids');
     expect(lit.reading).toMatch(/True/);
     expect(lit.reading).toMatch(/Do not ask the city or the ages/);
+    expect(lit.reading).not.toMatch(/greeting/);
+    const live = JSON.parse(composeUserMessage(turn)) as { reading?: string };
+    expect(live.reading).toMatch(/greeting/);
+    expect(live.reading).toMatch(/True/);
+    const hello = blank({
+      step: 'place',
+      parentWords: '你好',
+      checklist: openChecklist,
+      recentTurns: [{ role: 'hale', body: 'Which city are you in, and how old are the kids?' }],
+    });
+    expect(offeredKidName(hello)).toBe('你好');
+    expect(friendReadProblem(hello, { ...draft('收到。'), isGreeting: true })).not.toBe(
+      'argued_name',
+    );
+    expect(friendReadProblem(hello, draft('孩子的名字是你好。'))).toBe('argued_name');
     vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
+  });
+
+  it('does not treat an unborn baby as a child, and does not stop at congratulations', () => {
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    const expecting = blank({
+      step: 'ages',
+      parentWords: "Toronto, we're expecting in March",
+      checklist: openChecklist,
+    });
+    expect(
+      friendReadProblem(expecting, {
+        ...draft('Do you have a name picked out yet?'),
+        expecting: true,
+        asksUnborn: true,
+      }),
+    ).toBe('expecting_age');
+    expect(retryProblem('expecting_age')).toMatch(/prenatal or newborn/);
+    expect(retryProblem('expecting_age')).toMatch(/name/);
+    const withChild = blank({
+      step: 'activities',
+      parentWords: "we're also expecting another baby in March",
+      checklist: { ...openChecklist, kids: true, ages: true },
+      children: [{ name: 'A', ageMonths: 36 }],
+    });
+    expect(
+      friendReadProblem(withChild, {
+        ...draft('Congrats on the baby due in March!'),
+        expecting: true,
+        onlyCongrats: true,
+      }),
+    ).toBe('expecting_continue');
+    expect(
+      friendReadProblem(withChild, {
+        ...draft('Congratulations on the baby due in March!'),
+        expecting: true,
+      }),
+    ).toBe('expecting_continue');
+    expect(
+      friendReadProblem(withChild, {
+        ...draft('Congratulations on March. Want me to look at a class for A?'),
+        expecting: true,
+      }),
+    ).toBeNull();
+    expect(
+      friendReadProblem(withChild, {
+        ...draft('Do you have a name picked out for the baby?'),
+        expecting: true,
+        asksUnborn: true,
+      }),
+    ).toBe('expecting_continue');
+    expect(retryProblem('expecting_continue')).toMatch(/already here/);
+    expect(
+      friendReadProblem(
+        { ...withChild, expecting: true },
+        draft('Congratulations on the baby due in March!'),
+      ),
+    ).toBe('expecting_continue');
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
+  });
+
+  it('does not send a congratulations once the activities question already went out', async () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+    const stall = blank({
+      step: 'activities',
+      parentWords: "we're also expecting another baby in March",
+      children: [{ name: 'A', ageMonths: 36 }],
+      recentTurns: [
+        {
+          role: 'hale',
+          body: 'What activities or classes is A doing right now?',
+          asksActivities: true,
+        },
+      ],
+    });
+    const stuck = judgeFriendReply('Congrats on the baby coming in March!', stall, {
+      parentAsked: true,
+    });
+    expect(stuck).toMatchObject({ ok: false, reason: 'question', detail: 'activities_stall' });
+    const opened = friendVoiceContext(
+      blank({
+        ...stall,
+        checklist: {
+          postal: true,
+          kids: true,
+          ages: true,
+          name: false,
+          gmail: false,
+          calendar: false,
+          schedule: true,
+          coparent: true,
+          activities: false,
+          google: false,
+        },
+      }),
+    ) as { next: string | null };
+    expect(opened.next).toBeNull();
+    expect(retryProblem('question', 'activities_stall', stall)).toMatch(/Do not ask that again/);
+    expect(retryProblem('question', 'activities_stall', stall)).not.toMatch(
+      /ask what the kids already do/,
+    );
+    expect(
+      judgeFriendReply('Congrats on March. Want me to look at a class for A?', stall, {
+        parentAsked: true,
+      }).ok,
+    ).toBe(true);
+    expect(judgeFriendReply('Congrats on March. What should I call you?', stall)).toMatchObject({
+      ok: false,
+      detail: 'name_ask',
+    });
+    const early = blank({
+      step: 'activities',
+      parentWords: 'what can you do?',
+      recentTurns: [],
+    });
+    expect(judgeFriendReply('What should I call you?', early)).toMatchObject({
+      ok: false,
+      detail: 'name_ask',
+    });
+    expect(judgeFriendReply('I can look up classes.', early, { parentAsked: true }).ok).toBe(true);
+
+    const seen: FriendVoiceInput[] = [];
+    let calls = 0;
+    const sent = await speakFriend(
+      {
+        async compose(turn) {
+          seen.push(turn);
+          calls += 1;
+          if (calls === 1) return { reply: 'Congrats on the baby coming in March!' };
+          return { reply: 'Congrats on March. Want me to look at a class for A?' };
+        },
+      },
+      stall,
+      { page: async () => undefined },
+    );
+    expect(calls).toBe(2);
+    expect(seen[1]?.retry?.problem).toMatch(/Do not ask that again/);
+    expect(seen[1]?.retry?.problem).not.toMatch(/ask what the kids already do/);
+    expect(sent.body).toBe('Congrats on March. Want me to look at a class for A?');
+    expect(sent.source).toBe('retry');
+  });
+
+  it('a listing turn still ends with one question', () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+    const listed = blank({
+      step: 'ages',
+      parentWords: 'dance',
+      findLines: ['Dance at the community centre, ages 4 to 6'],
+    });
+    expect(
+      judgeFriendReply('Dance is on Tuesdays at the community centre.', listed, {
+        lastDitch: true,
+        parentAsked: true,
+      }),
+    ).toMatchObject({ ok: false, reason: 'question', detail: 'needs_next' });
+    expect(
+      judgeFriendReply('Dance is at the community centre. Want that one?', listed, {
+        lastDitch: true,
+        parentAsked: true,
+      }).ok,
+    ).toBe(true);
   });
 
   it('sends a dropped name back, and a city-and-ages repeat, and a ZIP that names only the country', () => {

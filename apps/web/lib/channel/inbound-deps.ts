@@ -72,6 +72,7 @@ import { createOpenMeteoWeather } from '~/lib/weather/open-meteo';
  */
 
 let cachedClient: Anthropic | undefined;
+let cachedFriendClient: Anthropic | undefined;
 
 function anthropicClient(): AgentClient {
   // Stage triage is background_classify_extract. On Preview that default is
@@ -82,6 +83,12 @@ function anthropicClient(): AgentClient {
     env: intakeTriageEnv(),
   });
   return cachedClient;
+}
+
+/** Parent replies. Thoughts stay off, which the triage client does not. */
+function friendReplyClient(): AgentClient {
+  cachedFriendClient ??= budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, { stage: 'onboarding' });
+  return cachedFriendClient;
 }
 
 /** M2's deps, built for real. Called only AFTER the signature passes (see inbound.ts),
@@ -135,7 +142,7 @@ export function buildIntakeDeps(
       client,
       yearFinder: createActivityFinder(activityClient),
     }),
-    friendVoice: createFriendVoiceComposer(client),
+    friendVoice: createFriendVoiceComposer(friendReplyClient()),
     readIntakePhoto: (input) => readIntakePhoto({ ...input, client }),
     answerComposer: createIntakeAnswerComposer(
       client,

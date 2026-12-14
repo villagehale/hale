@@ -4,7 +4,7 @@ import { hasLinkShape } from '~/lib/format/link-shape';
 /**
  * Sentences first. A sentence past `max` breaks at a pause the model wrote
  * (a comma, a semicolon, a colon, a dash), then at a word. A break never lands
- * inside a name, a URL, or a number. A token with no safe break stays whole.
+ * inside a name, a URL, a number, a clock time, or a time range. A token with no safe break stays whole.
  * Nothing is added or dropped.
  */
 
@@ -20,6 +20,10 @@ function clausesWithin(sentence: string, max: number, depth = 0): string[] {
       const at = sentence.indexOf(mark, from);
       if (at < 0) break;
       if (mark === ', ' && commaInsideNumber(sentence, at)) {
+        from = at + mark.length;
+        continue;
+      }
+      if (markJoinsToken(sentence, at, mark)) {
         from = at + mark.length;
         continue;
       }
@@ -60,6 +64,77 @@ function isNameWord(word: string): boolean {
   return /^\p{Lu}[\p{L}'’.-]*\p{L}$/u.test(core);
 }
 
+function wordBefore(sentence: string, at: number): string {
+  const head = sentence.slice(0, at).trimEnd();
+  const space = head.lastIndexOf(' ');
+  return space < 0 ? head : head.slice(space + 1);
+}
+
+function wordAfter(sentence: string, at: number): string {
+  const tail = sentence.slice(at).trimStart();
+  const space = tail.search(/\s/u);
+  return space < 0 ? tail : tail.slice(0, space);
+}
+
+/** A hyphen or colon between two capitalized words, or two numbers, is inside the token. */
+function markJoinsToken(sentence: string, at: number, mark: string): boolean {
+  if (mark !== ' - ' && mark !== ' – ' && mark !== ' — ' && mark !== ': ') return false;
+  if (
+    (mark === ' - ' || mark === ' – ' || mark === ' — ') &&
+    clockBefore(sentence, at) &&
+    clockAfter(sentence, at + mark.length)
+  ) {
+    return true;
+  }
+  const before = wordBefore(sentence, at);
+  const after = wordAfter(sentence, at + mark.length);
+  if (isNameWord(before) && isNameWord(after)) return true;
+  if (isClockWord(before) && isMeridiem(after)) return true;
+  return isNumberWord(before) && isNumberWord(after);
+}
+
+/** AM/PM beside a clock. A marker, not a word list. */
+function isMeridiem(word: string): boolean {
+  const letters = [...word]
+    .filter((ch) => (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z'))
+    .join('')
+    .toLowerCase();
+  return letters === 'am' || letters === 'pm';
+}
+
+function digitsOnly(word: string): string {
+  return [...word].filter((ch) => ch >= '0' && ch <= '9').join('');
+}
+
+function isClockWord(word: string): boolean {
+  if (!isNumberWord(word)) return false;
+  const colon = word.indexOf(':');
+  if (colon >= 0) {
+    const hour = digitsOnly(word.slice(0, colon));
+    const minute = digitsOnly(word.slice(colon + 1));
+    return hour.length >= 1 && hour.length <= 2 && minute.length === 2;
+  }
+  const hour = digitsOnly(word);
+  return hour.length >= 1 && hour.length <= 2;
+}
+
+function clockBefore(sentence: string, at: number): boolean {
+  const last = wordBefore(sentence, at);
+  const head = sentence.slice(0, at).trimEnd();
+  const without = head.slice(0, Math.max(0, head.length - last.length)).trimEnd();
+  const prev = without.length > 0 ? wordBefore(without, without.length) : '';
+  if (isClockWord(last)) return true;
+  return isMeridiem(last) && isClockWord(prev);
+}
+
+function clockAfter(sentence: string, at: number): boolean {
+  return isClockWord(wordAfter(sentence, at));
+}
+
+function isNameJoin(word: string): boolean {
+  return word === '-' || word === '–' || word === '—' || word === ':';
+}
+
 function isNumberWord(word: string): boolean {
   const core = word.replace(/^[^\p{N}$]+|[^\p{N}%]+$/gu, '');
   if (!/\d/u.test(core)) return false;
@@ -84,14 +159,53 @@ function atomicSpans(text: string): Span[] {
   while (index < words.length) {
     const word = words[index];
     if (!word) break;
-    if (hasLinkShape(word.word) || isNumberWord(word.word)) {
+    if (hasLinkShape(word.word)) {
       spans.push({ start: word.start, end: word.end });
       index += 1;
       continue;
     }
-    if (isNameWord(word.word)) {
+    if (isClockWord(word.word)) {
       let next = index + 1;
-      while (next < words.length && words[next] && isNameWord(words[next]?.word ?? '')) next += 1;
+      const firstMeridiem = words[next];
+      if (firstMeridiem && isMeridiem(firstMeridiem.word)) next += 1;
+      while (next < words.length) {
+        const join = words[next];
+        const clock = words[next + 1];
+        if (!join || !clock || !isNameJoin(join.word) || !isClockWord(clock.word)) break;
+        next += 2;
+        const meridiem = words[next];
+        if (meridiem && isMeridiem(meridiem.word)) next += 1;
+      }
+      if (next - index >= 2) {
+        const last = words[next - 1];
+        if (last) spans.push({ start: word.start, end: last.end });
+      }
+      index = next;
+      continue;
+    }
+    if (isNameWord(word.word) || isNumberWord(word.word)) {
+      const nameRun = isNameWord(word.word);
+      let next = index + 1;
+      while (next < words.length) {
+        const current = words[next];
+        if (!current) break;
+        const same =
+          (nameRun && isNameWord(current.word)) || (!nameRun && isNumberWord(current.word));
+        if (same) {
+          next += 1;
+          continue;
+        }
+        const followed = words[next + 1];
+        const joined =
+          followed != null &&
+          isNameJoin(current.word) &&
+          ((nameRun && isNameWord(followed.word)) || (!nameRun && isNumberWord(followed.word)));
+        if (joined) {
+          next += 2;
+          continue;
+        }
+        break;
+      }
       if (next - index >= 2) {
         const last = words[next - 1];
         if (last) spans.push({ start: word.start, end: last.end });
@@ -139,10 +253,7 @@ export function wordsWithin(sentence: string, max: number): string[] {
   const left = text.slice(0, cut).trim();
   const right = text.slice(cut).trim();
   if (!left || !right || left === text) return [text];
-  return [
-    ...(left.length <= max ? [left] : wordsWithin(left, max)),
-    ...wordsWithin(right, max),
-  ];
+  return [...(left.length <= max ? [left] : wordsWithin(left, max)), ...wordsWithin(right, max)];
 }
 
 function piecesOf(sentence: string, max: number): string[] {

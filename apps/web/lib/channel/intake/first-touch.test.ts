@@ -1686,6 +1686,36 @@ describe('friend voice onboarding', () => {
     expect((await loadOpenSession(fake.db, PHONE))?.state).toBe('awaiting_place');
   });
 
+  it('queues a turn for retry when the recovery, the reserved compose, and the fast pass are refused', async () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+    const refused = 'One.\n\nTwo.\n\nThree.\n\nWhich reminders?';
+    const { fake, transport, deps } = harness({ voice: true });
+    let calls = 0;
+    const outcome = await handleInboundSms(fake.db, inbound(transport, 'hi'), {
+      ...deps,
+      friendVoice: {
+        async compose() {
+          calls += 1;
+          return {
+            reply: refused,
+            asks: true,
+            parentQuestion: false,
+            connectorsOffered: [],
+            joinPointer: null,
+            claimsSaved: false,
+          };
+        },
+      },
+    });
+    expect(calls).toBeGreaterThanOrEqual(4);
+    expect(outcome).toEqual({ status: 'first_touch_unsent', reason: 'unusable' });
+    expect(transport.bodies().join('\n')).not.toContain(refused);
+    expect(transport.bodies().join('\n')).not.toContain('Which reminders');
+    const session = await loadOpenSession(fake.db, PHONE);
+    expect(session?.transcript.at(-1)).toMatchObject({ direction: 'in', unsent: true });
+  });
+
   it('bounds the opening turn model budget so the sweep can retry within minutes', async () => {
     // The spec ceiling for both opening attempts together, not the production constant.
     const OPENING_BUDGET_CEILING_MS = 10_000;

@@ -589,7 +589,7 @@
   },
   "intake-live-turn.md": {
     "file": "intake-live-turn.md",
-    "sha256": "6c9699abf702993d7143046f2c9aa79e9e56e89aa2ef3f5143713290496a22bf"
+    "sha256": "75dd6280127d0d2133531c8bce96155a23eec6fef134d4689817e1982e34815c"
   },
   "intake-official-ground.md": {
     "file": "intake-official-ground.md",
@@ -697,7 +697,7 @@
   },
   "onboarding-names-expecting.md": {
     "file": "onboarding-names-expecting.md",
-    "sha256": "14f6115104c336f2f28ece7e375aebe453ad926f0bdc10a95614f4afe28f26f2"
+    "sha256": "11d1610d7c466e8d586d42ba5fe752eda55679e70ac70d67f9f72f59adc48f4b"
   },
   "onboarding-registration-opening.md": {
     "file": "onboarding-registration-opening.md",
@@ -942,6 +942,10 @@
   "signup-plan-hardening.md": {
     "file": "signup-plan-hardening.md",
     "sha256": "8305200e0f8e43a9b123c143b014f9f44a04a1d652ca4bb139f12d5de13ac561"
+  },
+  "signup-plan-intake-offer.md": {
+    "file": "signup-plan-intake-offer.md",
+    "sha256": "8d438e2d1ae1374e12aaeb2852c25bc97c7e66759daa84ae9ac3c303b2b563d1"
   },
   "signup-plan-read-terms.md": {
     "file": "signup-plan-read-terms.md",

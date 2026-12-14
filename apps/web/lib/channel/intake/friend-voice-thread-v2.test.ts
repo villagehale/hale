@@ -433,6 +433,26 @@ describe('lit: the judge on the one-link ask', () => {
     expect(retryProblem('topic', 'parent_asked')).toContain('connect ask');
   });
 
+  it('a plain Google recovery passes with no connector, and a one-connector draft is still refused', () => {
+    lit();
+    const dana = blank({ step: 'google', parentWords: 'Dana', parentName: 'Dana' });
+    const plain = 'Got it, Dana.\n\nWhat should I look for next?';
+    expect(judgeFriendReply(plain, dana, { plainReply: true, offered: [] })).toEqual({ ok: true });
+    expect(judgeFriendReply(plain, dana, { plainReply: true, offered: ['gmail'] })).toMatchObject({
+      ok: false,
+      reason: 'topic',
+    });
+    expect(judgeFriendReply(plain, dana, { offered: [] })).toMatchObject({
+      ok: false,
+      reason: 'topic',
+    });
+    expect(
+      judgeFriendReply('Want me to watch Gmail and the calendar?', dana, {
+        offered: [...BOTH],
+      }),
+    ).toEqual({ ok: true });
+  });
+
   it('refuses a yes that still asks, and the retry asks nothing', () => {
     lit();
     const yes = blank({ step: 'google', parentWords: 'yes please', parentName: 'Dana' });
@@ -637,16 +657,18 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
   function scripted(...drafts: FriendComposed[]) {
     const steps: string[] = [];
     const checklists: (OnboardingChecklist | undefined)[] = [];
+    const plain: boolean[] = [];
     const composer = {
       async compose(input: FriendVoiceInput) {
         steps.push(input.step);
         checklists.push(input.checklist);
+        plain.push(input.plainReply === true);
         const next = drafts.shift();
         if (!next) throw new Error('no draft left');
         return next;
       },
     };
-    return { steps, checklists, composer };
+    return { steps, checklists, plain, composer };
   }
 
   /** The real composer, answered by the given tool inputs in turn. */
@@ -680,7 +702,7 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
     ['dark', 'false'],
     ['lit', 'true'],
   ])(
-    '%s: markup, then a retry that asks nothing: nothing goes out and #ops is paged once',
+    '%s: markup, then a retry that asks nothing, then a fast pass that asks once',
     async (state, flag) => {
       vi.stubEnv(GOOGLE_DECLINE_KEPT_ENABLED_ENV, flag);
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -698,6 +720,14 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
           { ...fields, parentQuestion: MARKUP },
           { ...fields, parentQuestion: false },
           { ...fields, parentQuestion: false },
+          {
+            reply: ASK_ONE,
+            asks: true,
+            connectorsOffered: [],
+            joinPointer: null,
+            claimsSaved: false,
+            parentQuestion: false,
+          },
         );
         const pages: string[] = [];
         const spoken = await speakFriend(composer, turn, {
@@ -706,9 +736,11 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
             pages.push(text);
           },
         });
-        expect(sent).toHaveLength(3);
-        expect(spoken).toMatchObject({ source: 'unsent', body: '' });
-        expect(pages).toEqual(['onboarding friend voice unsent step=google reason=unusable']);
+        expect(sent).toHaveLength(4);
+        expect(spoken).toMatchObject({ source: 'retry', body: ASK_ONE });
+        expect(spoken.body).not.toBe(ASKS_NONE);
+        expect(spoken.body).not.toContain(MARKUP);
+        expect(pages).toEqual([]);
         expect(warn.mock.calls).toContainEqual([
           expect.objectContaining({ outcome: 'tool_markup', step: 'google', prompt: 'full' }),
           'onboarding-friend: attempt refused',
@@ -726,21 +758,23 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
     },
   );
 
-  it('dark: after a refused later the retry is written from the Google step and held to it', async () => {
+  it('dark: a refused one-connector draft stays unsent, and the plain recovery goes out with no card', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      const { steps, composer } = scripted(
+      const { steps, plain, composer } = scripted(
         draft(ASKS_NONE, { googleLater: true }),
         draft(ASK_ONE, {}),
         draft(ASK_ONE, {}),
       );
       const spoken = await speakFriend(composer, turn, linkOut);
       expect(steps).toEqual(['google', 'google', 'google']);
+      expect(plain).toEqual([false, false, true]);
       expect(error.mock.calls).toContainEqual([
         { reason: 'topic', step: 'google', judgedAs: 'google', prompt: 'short' },
         'onboarding-friend: unusable reply',
       ]);
-      expect(spoken.source).toBe('unsent');
+      expect(spoken).toMatchObject({ source: 'retry', holdLink: true, body: ASK_ONE });
+      expect(spoken.body).not.toContain('maybe later');
       expect(spoken.capture.googleLater).not.toBe(true);
     } finally {
       error.mockRestore();
@@ -797,12 +831,12 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
     expect(pages).toEqual([]);
   });
 
-  it('lit keep-answering: four unusable drafts still send nothing and page once', async () => {
+  it('lit keep-answering: four unusable drafts stay unsent, and a guard-clean reply goes out', async () => {
     vi.stubEnv(GOOGLE_DECLINE_KEPT_ENABLED_ENV, 'true');
     vi.stubEnv(FRIEND_VOICE_KEEP_ANSWERING_ENABLED_ENV, 'true');
     const pages: string[] = [];
     const none = draft(ASKS_NONE, { googleLater: true });
-    const { steps, composer } = scripted(none, none, none, none, none);
+    const { steps, composer } = scripted(none, none, none, none, draft(ASK_ONE, {}));
     const spoken = await speakFriend(composer, turn, {
       ...linkOut,
       page: async (text) => {
@@ -810,9 +844,10 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
       },
     });
     expect(steps).toEqual(['google', 'schedule', 'schedule', 'schedule', 'schedule']);
-    expect(spoken).toMatchObject({ source: 'unsent', body: '' });
-    expect(spoken.capture.googleLater).toBe(true);
-    expect(pages).toEqual(['onboarding friend voice unsent step=google reason=unusable']);
+    expect(spoken).toMatchObject({ source: 'retry', body: ASK_ONE });
+    expect(spoken.body).not.toBe(ASKS_NONE);
+    expect(spoken.body).not.toBe('');
+    expect(pages).toEqual([]);
   });
 
   it('keep-answering off: two unusable drafts, then a passing one, still go out', async () => {
@@ -835,7 +870,7 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
     expect(pages).toEqual([]);
   });
 
-  it('schedule refusals that never pass page #ops, including from preview', async () => {
+  it('schedule refusals, then a fast pass that asks once, go out', async () => {
     vi.stubEnv('VERCEL_ENV', 'preview');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.com/services/T000/B000/secret');
     vi.stubEnv(FRIEND_VOICE_KEEP_ANSWERING_ENABLED_ENV, 'false');
@@ -852,18 +887,41 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
         checklist: { ...LIT_CHECKLIST, google: true },
       });
       const bad = draft('One.\n\nTwo.\n\nThree.\n\nWhich reminders?', {});
-      const { steps, composer } = scripted(bad, bad, bad);
+      const again = 'Which reminders do you want?';
+      const { steps, composer } = scripted(bad, bad, bad, draft(again, {}));
       const spoken = await speakFriend(composer, schedule, {
         page: pageOncePerDay(undefined, 'family-schedule'),
       });
-      expect(steps).toEqual(['schedule', 'schedule', 'schedule']);
-      expect(spoken).toMatchObject({ source: 'unsent', body: '' });
-      expect(bodies).toHaveLength(1);
-      expect(bodies[0]).toContain('step=schedule');
-      expect(bodies[0]).toContain('reason=unusable');
+      expect(steps).toEqual(['schedule', 'schedule', 'schedule', 'schedule']);
+      expect(spoken).toMatchObject({ source: 'retry', body: again });
+      expect(spoken.body).not.toContain('One.');
+      expect(bodies).toEqual([]);
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('a refused recovery, a missing reserved compose, and a refused fast pass queue the turn', async () => {
+    vi.stubEnv(FRIEND_VOICE_KEEP_ANSWERING_ENABLED_ENV, 'false');
+    const refused = 'One.\n\nTwo.\n\nThree.\n\nWhich reminders?';
+    const schedule = blank({
+      step: 'schedule',
+      parentWords: 'no co-parent stuff for now, thanks',
+      parentName: 'Dana',
+      checklist: { ...LIT_CHECKLIST, google: true },
+    });
+    const bad = draft(refused, {});
+    const pages: string[] = [];
+    const { steps, composer } = scripted(bad, bad, bad, bad);
+    const spoken = await speakFriend(composer, schedule, {
+      page: async (text) => {
+        pages.push(text);
+      },
+    });
+    expect(steps).toEqual(['schedule', 'schedule', 'schedule', 'schedule']);
+    expect(spoken).toMatchObject({ source: 'unsent', body: '' });
+    expect(spoken.body).not.toContain(refused);
+    expect(pages).toEqual(['onboarding friend voice unsent step=schedule reason=unusable']);
   });
 
   it('lit: after a refused later the retry is written and judged after Google, and the later goes out with it', async () => {
@@ -930,6 +988,85 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
     expect(spoken.source).toBe('unsent');
     expect(spoken.capture.connectGoogle ?? null).toBeNull();
     expect(spoken.capture.googleLater).not.toBe(true);
+  });
+});
+
+describe('lit: a known age and a listing already sent', () => {
+  const LINE = 'Guardian Swim at the pool (ages 6-8) - Saturdays 9:00';
+  const SWIM = 'https://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/207168';
+
+  beforeEach(() => {
+    lit();
+  });
+
+  it('does not ask an age that is already known, and the retry still asks one question', async () => {
+    const turn = blank({
+      step: 'activities',
+      parentWords: 'he swims on Saturdays',
+      checklist: { ...LIT_CHECKLIST, activities: false, ages: true, name: false },
+      ageMonths: [72],
+      children: [{ name: 'Leo', ageMonths: 72 }],
+    });
+    const again = 'Saturday swim, got it. Want me to look that up?';
+    const problems: string[] = [];
+    const reply = (text: string, stillAsksAge = false): FriendComposed => ({
+      reply: text,
+      capture: {},
+      asks: text.includes('?'),
+      parentQuestion: false,
+      connectorsOffered: [],
+      joinPointer: null,
+      claimsSaved: false,
+      stillAsksAge,
+    });
+    const composer = {
+      async compose(input: FriendVoiceInput) {
+        problems.push(input.retry?.problem ?? '');
+        return input.retry ? reply(again) : reply('How old is Leo?', true);
+      },
+    };
+    const spoken = await speakFriend(composer, turn, { page: async () => undefined });
+    expect(problems[1]).toContain('already known');
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body).toBe(again);
+    expect(spoken.body).toContain('?');
+    expect(spoken.body.toLowerCase()).not.toContain('how old');
+  });
+
+  it('does not send a listing the parent already has, and still asks one question', async () => {
+    const turn = blank({
+      step: 'schedule',
+      parentWords: 'the saturday one',
+      parentName: 'Dana',
+      checklist: { ...LIT_CHECKLIST, google: true },
+      findLines: [LINE],
+      findGroups: [{ category: 'swimming', lines: [LINE], pages: [SWIM] }],
+      recentTurns: [{ role: 'hale', body: LINE }],
+      ageMonths: [72],
+      children: [{ name: 'Leo', ageMonths: 72 }],
+    });
+    const again = 'Want that Saturday swim on the calendar as a reminder?';
+    const drafts = [`${LINE}\n\nWant this one?`, again];
+    const composer = {
+      async compose() {
+        const reply = drafts.shift();
+        if (!reply) throw new Error('no draft left');
+        return {
+          reply,
+          capture: {},
+          asks: reply.includes('?'),
+          parentQuestion: false,
+          connectorsOffered: [],
+          joinPointer: null,
+          claimsSaved: false,
+        } satisfies FriendComposed;
+      },
+    };
+    const spoken = await speakFriend(composer, turn, { page: async () => undefined });
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body).toBe(again);
+    expect(spoken.body).not.toContain(LINE);
+    expect(spoken.body).toContain('?');
   });
 });
 

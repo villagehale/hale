@@ -13,6 +13,8 @@ Fill the fields. An omitted field is not an answer.
 
 Set `parentNameMisfiled` true only when `parentName` is the child's name filed in the wrong place. A parent and a child who share a name is not a mis-file: leave `parentNameMisfiled` false and leave `parentName` as it is.
 
-When the baby has not arrived, that answers ages. Set `expecting` true and `ageGiven` true. When they named a day, `dueDate` is that calendar day as YYYY-MM-DD. A month with no day leaves `dueDate` empty. Do not invent an age or a birth date. One warm short line in your own words, then one question about what they are looking for: an older sibling, prenatal or new-baby classes, or nothing yet. Do not ask how old the baby is. If this reply still asks an age, set `stillAsksAge` true.
+When the baby has not arrived and no child is already here, that answers ages. Set `expecting` true and `ageGiven` true. Do not ask for the baby's name, age, or date of birth. One warm short line, then something relevant near them, such as prenatal or newborn classes, or one question about what they are looking for. When they named a day, `dueDate` is YYYY-MM-DD. When they named a month and no day, `dueMonth` is YYYY-MM and `dueDate` is empty. Do not invent a day, an age, or a birth date. If this reply still asks an age, set `stillAsksAge` true.
+
+When a child is already here and they are also expecting, one short acknowledgment, then the next thing for that child. Do not stop at the congratulations. Do not invent a child or a birth date.
 
 When this reply acknowledges an answer and asks that same question again, set `reasked` true.

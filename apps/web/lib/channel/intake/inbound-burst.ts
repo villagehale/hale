@@ -2,15 +2,22 @@
  * A burst is one turn.
  *
  * Each Linq text is its own job. This reads the unfinished ones for the same
- * phone. One text is the turn and is not held. Two or more that are still
- * arriving wait until a second of quiet, never longer than a few seconds.
- * The turn speaks once, with every body whose claim it won.
+ * phone. One text is the turn and is not held. A preview text with no link
+ * holds for the burst window, so a link that arrives in that window is this
+ * turn and the reply is the offer. Two or more that are still arriving wait
+ * until a second of quiet, never longer than a few seconds. The turn speaks
+ * once, with every body whose claim it won.
  */
 
 import { type Database, schema } from '@hale/db';
 import { and, eq, isNull } from 'drizzle-orm';
+import { finishLinqIntakeEvent } from '~/lib/channel/linq/intake-event';
 import { parseLinqWebhook } from '~/lib/channel/linq/payload';
-import { decryptString } from '~/lib/crypto/string-cipher';
+import { LINQ_WEBHOOK_VERSION } from '~/lib/channel/linq/signature';
+import { normalizePhoneE164 } from '~/lib/channels/phone';
+import { phoneBlindIndex } from '~/lib/crypto/blind-index';
+import { decryptString, encryptString } from '~/lib/crypto/string-cipher';
+import { httpsPagesIn } from '~/lib/format/link-shape';
 import { claimIntakeTurn } from './turn-claim';
 
 const QUIET_MS = 1_000;
@@ -93,9 +100,31 @@ export async function foldIntakeBurst(
   const started = performance.now();
   let rows = await pendingTexts(database, phoneHash);
   if (!rows || rows.length === 0) return [];
-  // One text is the turn. Waiting a second on it makes every reply late, and a
+  // One text is the turn. Waiting on it makes every reply late, and a
   // conversation of several texts then blows a short test. A burst is two or
-  // more that are still arriving.
+  // more that are still arriving. A preview text with no link holds until a
+  // link lands or the burst window ends, so the link is read before the reply.
+  // A Linq job already sees both rows when they landed before it started.
+  if (
+    rows.length === 1 &&
+    inbound.providerId.startsWith('preview-inbound-') &&
+    httpsPagesIn(rows[0]?.text ?? '').length === 0
+  ) {
+    const holdStart = performance.now();
+    const oldest = rows[0]?.createdAt ?? Date.now();
+    const already = Math.max(0, Date.now() - oldest);
+    const ceiling = Math.max(0, MAX_HOLD_MS - already);
+    while (performance.now() - holdStart < ceiling) {
+      const joined = rows.map((row) => row.text).join('\n');
+      if (rows.length >= 2 || httpsPagesIn(joined).length > 0) break;
+      const wait = Math.min(POLL_MS, ceiling - (performance.now() - holdStart));
+      if (wait <= 0) break;
+      await sleep(wait);
+      const again = await pendingTexts(database, phoneHash);
+      if (!again || again.length === 0) break;
+      rows = again;
+    }
+  }
   if (rows.length >= 2) {
     // The hold is real time. A test that freezes Date.now() would otherwise
     // spin here, because the newest row never becomes a second old.
@@ -140,4 +169,58 @@ async function claimFold(
   if (parts.length > 0) inbound.body = parts.join('\n');
   console.info({ folded: parts.length, claimed: claimed.length, waitedMs }, 'intake: burst fold');
   return claimed;
+}
+
+/**
+ * Preview has no Linq webhook. The row lets a text and the link after it fold
+ * into one turn. A failure is logged and the turn still runs (rule #11).
+ */
+export async function rememberBurstText(
+  database: Database,
+  input: { from: string; text: string; providerId: string },
+): Promise<void> {
+  try {
+    const phone = normalizePhoneE164(input.from) ?? input.from;
+    const phoneHash = phoneBlindIndex(phone);
+    const payload = {
+      webhook_version: LINQ_WEBHOOK_VERSION,
+      event_type: 'message.received',
+      data: {
+        id: input.providerId,
+        direction: 'inbound',
+        sender_handle: { handle: phone, is_me: false },
+        chat: { id: `preview-${phoneHash.slice(0, 16)}`, is_group: false },
+        parts: [{ type: 'text', value: input.text }],
+        sent_at: new Date().toISOString(),
+      },
+    };
+    await database
+      .insert(schema.linqInboundEvents)
+      .values({
+        eventId: input.providerId,
+        providerMessageId: input.providerId,
+        senderPhoneHash: phoneHash,
+        bodyEncrypted: encryptString(JSON.stringify(payload)),
+      })
+      .onConflictDoNothing({ target: schema.linqInboundEvents.eventId });
+  } catch (err) {
+    console.error(
+      { err: err instanceof Error ? err.name : 'unknown' },
+      'intake: burst text not stored',
+    );
+  }
+}
+
+/** Clears the preview burst row once the turn has the text. */
+export async function finishBurstText(
+  database: Database,
+  providerId: string,
+  at: Date,
+): Promise<void> {
+  await finishLinqIntakeEvent(database, providerId, at).catch((err: unknown) => {
+    console.error(
+      { err: err instanceof Error ? err.name : 'unknown' },
+      'intake: burst text not finished',
+    );
+  });
 }

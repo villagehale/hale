@@ -388,8 +388,28 @@ export interface FriendVoiceInput {
    * `checklist`, so nothing asks for them, and the model sees them as unknown.
    */
   unread?: readonly OnboardingItem[];
-  /** On the retry only: the draft that was not sent and why, so the second try fixes that. */
-  retry?: { draft: string; problem: string } | null;
+  /**
+   * On the retry only: the draft that was not sent, and why, so the next try fixes that.
+   * A capability denial is never the reply.
+   */
+  retry?: {
+    draft: string;
+    /** Why the draft was refused. A capability denial is never the reply. */
+    problem: string;
+    unsendable?: boolean;
+    /**
+     * The guard's reason. Recovery reads this, not the problem text.
+     * Omitted from the prompt so a turn's bytes stay the same.
+     */
+    reason?: FriendJudgeFailure;
+    detail?: string;
+  } | null;
+  /**
+   * The one recovery after every Google draft was refused. The reply answers
+   * the parent and gives one next step. connectorsOffered stays empty, and the
+   * Google card does not ride it. Absent on every other turn.
+   */
+  plainReply?: boolean;
   /**
    * CAD or USD for the place already stored. Absent when the place is unknown
    * or INTAKE_STATED_PLACE_ENABLED is off, so a turn without it keeps its bytes.
@@ -417,6 +437,11 @@ export interface FriendVoiceInput {
    * first no, so a no now is the second one. Absent when it did not.
    */
   coarseCodeAsked?: boolean;
+  /**
+   * An earlier reply already asked for the postal code or ZIP, and it is still
+   * open. The next reply does not ask it again. Absent when it did not.
+   */
+  postalAsked?: boolean;
   /**
    * The place is declined for good. Code refuses a reply that asks for one. Not
    * handed to the model: `checklist` already counts the place as answered.
@@ -468,6 +493,10 @@ export interface FriendVoiceInput {
    * Absent means it has not, so a turn that was never asked keeps its bytes.
    */
   activitiesAsked?: boolean;
+  /** The baby has not arrived. Absent when they have not said so, so other turns keep their bytes. */
+  expecting?: boolean;
+  /** YYYY-MM when they named a due month and no day. Not a birth date. */
+  dueMonth?: string | null;
 }
 
 /**
@@ -508,6 +537,11 @@ export interface FriendVoiceResult {
   signupPage?: string | null;
   /** This turn's reply is the linked activity, not the walk draft. */
   activityOffer?: boolean;
+  /**
+   * This reply passed the judge and is not the connector ask. The Google card
+   * does not ride it.
+   */
+  holdLink?: boolean;
 }
 
 export interface FriendComposeOptions {
@@ -573,6 +607,14 @@ export interface FriendComposed {
   signupPage?: string | null;
   /** The reply says Hale cannot open a link or cannot sign a child up. */
   deniesCapability?: boolean;
+  /** Their message is only a greeting, which the model judged. Not a name. */
+  isGreeting?: boolean;
+  /** This reply asks for a name, an age, or a birth date for a baby that has not arrived. */
+  asksUnborn?: boolean;
+  /** A child is already here and this reply is only the congratulations. */
+  onlyCongrats?: boolean;
+  /** YYYY-MM when they named a due month and no day. Not a birth date. */
+  dueMonth?: string | null;
   /** VIL-948. The baby has not arrived. */
   expecting?: boolean;
   /** VIL-948. The reply asks how old a child or the baby is. */
@@ -723,6 +765,16 @@ export interface SpeakOptions {
    * wins, including the opening turn's {@link OPENING_ATTEMPT_TIMEOUT_MS}. */
   attemptTimeoutMs?: number;
   /**
+   * One compose, then stop. A link turn's draft is replaced by the offer, so a
+   * retry would spend another model call the parent never reads.
+   */
+  singleAttempt?: boolean;
+  /**
+   * The full draft and one short retry are the whole turn. A third compose
+   * is what pushed an intake turn past the time a parent will wait.
+   */
+  stopAfterTwo?: boolean;
+  /**
    * The exact title or subject the model chose to mention. Null means the
    * reply adds no specific from the synced data. Code checks the choice; it
    * does not pick one.
@@ -753,6 +805,11 @@ type JudgeOptions = Omit<SpeakOptions, 'linkFollows'> & {
    * the step: a reply that says something goes out before one that says nothing.
    */
   lastDitch?: boolean;
+  /**
+   * The one recovery after every Google draft was refused. The card does not
+   * follow. A connector in connectorsOffered is still refused.
+   */
+  plainReply?: boolean;
   /**
    * The sender already split a long bubble at its own sentence ends. Length and
    * the bubble count that split produced are not a reason to send nothing.
@@ -863,9 +920,12 @@ export function activitiesAlreadyStored(turns: readonly FriendTurn[]): boolean {
 export function activitiesAskProblem(
   draft: { asksActivities?: boolean },
   turns: readonly FriendTurn[],
+  /** A listing or a stored activity already answered the question. */
+  covered = false,
 ): 'activities_again' | null {
   if (draft.asksActivities !== true) return null;
-  return activitiesAlreadyStored(turns) ? 'activities_again' : null;
+  if (covered || activitiesAlreadyStored(turns)) return 'activities_again';
+  return null;
 }
 
 /**
@@ -1001,6 +1061,11 @@ const replyFields = z.object({
   signupAsk: z.boolean().optional(),
   signupPage: z.string().nullable().optional(),
   deniesCapability: z.boolean().optional(),
+  // Live only. Optional with no default, so a recorded tool value still parses.
+  isGreeting: z.boolean().optional(),
+  asksUnborn: z.boolean().optional(),
+  onlyCongrats: z.boolean().optional(),
+  dueMonth: z.string().nullable().optional(),
   // BCP-47, or null when the model omits it. A sentence is not a tag.
   language: z.string().nullable().optional().default(null).catch(null),
   // VIL-721. Optional with no default, so a dark tool value parses to what it did
@@ -1464,6 +1529,26 @@ function withLiveTurnSchema<
       description:
         'When signupAsk is true and they named an activity already in findGroups, copy that activity page exactly. Empty when they did not ask, or no page is in front of you. Do not invent a URL.',
     },
+    isGreeting: {
+      type: 'boolean' as const,
+      description:
+        'True when their message is only a greeting. A greeting is not a name. False when they offered a name, even an ordinary word.',
+    },
+    asksUnborn: {
+      type: 'boolean' as const,
+      description:
+        'True only when this reply asks for a name, an age, or a birth date for a baby that has not arrived. False otherwise.',
+    },
+    onlyCongrats: {
+      type: 'boolean' as const,
+      description:
+        'True only when a child is already here and this reply is only the congratulations, with nothing for that child. False otherwise.',
+    },
+    dueMonth: {
+      type: 'string' as const,
+      description:
+        'YYYY-MM when they named the due month and no day. Empty when they named a day or no month. Not a birth date.',
+    },
   };
   for (const [key, spec] of Object.entries(live)) {
     if (key in properties) continue;
@@ -1555,14 +1640,14 @@ const THREAD_V2_FIELDS_JSON = {
   findAsk: {
     type: ['string', 'null'],
     description:
-      'The first catalog keyword when they named an activity or asked you to find one: music, art, dance, soccer, gymnastics, camp, swim, skate. Null when they did not.',
+      'The first catalog keyword, in the English the Toronto catalog uses, when they named an activity or asked you to find one: music, art, dance, soccer, gymnastics, camp, swim, skate. A parent writing in another language still gets that English keyword. Null when they did not.',
   },
   findKeywords: {
     type: 'array',
     items: { type: 'string' },
     maxItems: 3,
     description:
-      'Up to 3 catalog keywords or synonyms for that search. art, young artist, painting. music, making music. No age and no name. Empty when they did not name an activity.',
+      'Up to 3 English catalog keywords or synonyms for that search. art, young artist, painting. music, making music. swim, swimming. No age and no name, and not a translation of what the parent wrote. Empty when they did not name an activity.',
   },
   findWindow: {
     type: ['string', 'null'],
@@ -1572,7 +1657,7 @@ const THREAD_V2_FIELDS_JSON = {
   saysNothing: {
     type: 'boolean',
     description:
-      'True only when this reply says nothing is available, posted, or on for what they asked, in any language. False otherwise. The words are not read.',
+      'True only when this reply says nothing is available, and facts.search ran empty for the English catalog keyword. False when that keyword was not the English word, or a listing is in hand. The words are not read.',
   },
 } as const;
 
@@ -2014,7 +2099,16 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
               ? null
               : alsoOpenAfter(offered ? 'kids' : (itemForStep(input.step) ?? null), missing),
         }
-      : { next: ASKS_NOTHING.has(input.step) ? null : (missing?.[1] ?? null) }),
+      : {
+          // The activities question already went out. `next` would be the parent's
+          // name, and the retry then asks that instead of staying with the child.
+          next:
+            ASKS_NOTHING.has(input.step) ||
+            (input.step === 'activities' &&
+              (activitiesAlreadyStored(input.recentTurns) || input.activitiesAsked === true))
+              ? null
+              : (missing?.[1] ?? null),
+        }),
     facts: {
       placeLabel: input.placeLabel,
       // The town a ZIP is. Absent when this message has no ZIP, so other turns keep their bytes.
@@ -2023,6 +2117,7 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
       ...(input.catalogOutside ? { catalogOutside: input.catalogOutside } : {}),
       // Absent unless set, so a turn without it keeps its prompt bytes.
       ...(input.coarseCodeAsked === true ? { coarseCodeAsked: true } : {}),
+      ...(input.postalAsked === true ? { postalAsked: true } : {}),
       agesLabel: input.agesLabel,
       ageMonths: input.ageMonths,
       children: input.children ?? null,
@@ -2075,20 +2170,24 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
       // so those facts stay on that turn even while the Kat walk is on. Dark, the
       // lines stay on the connector ask.
       access:
-        threadOnboardingV2Enabled() && input.step === 'google'
-          ? { true: GOOGLE_ACCESS_FACTS, untrue: ACCESS_UNTRUE }
-          : intakeKatWalkEnabled()
-            ? null
-            : input.step === 'email' || input.step === 'calendar'
-              ? { true: ACCESS_FACTS[input.step], untrue: ACCESS_UNTRUE }
-              : input.step === 'google'
-                ? { true: GOOGLE_ACCESS_FACTS, untrue: ACCESS_UNTRUE }
-                : null,
+        input.plainReply === true
+          ? null
+          : threadOnboardingV2Enabled() && input.step === 'google'
+            ? { true: GOOGLE_ACCESS_FACTS, untrue: ACCESS_UNTRUE }
+            : intakeKatWalkEnabled()
+              ? null
+              : input.step === 'email' || input.step === 'calendar'
+                ? { true: ACCESS_FACTS[input.step], untrue: ACCESS_UNTRUE }
+                : input.step === 'google'
+                  ? { true: GOOGLE_ACCESS_FACTS, untrue: ACCESS_UNTRUE }
+                  : null,
       // VIL-721. Lit only, so a dark turn keeps its prompt bytes: what the kids
       // already do (kept from earlier turns), and on the one-link ask, what the
       // link is and the Google screen in front of it.
       ...(input.kidActivities ? { kidActivities: input.kidActivities } : {}),
-      ...(googleScreenInFacts(input.step) ? { googleLink: GOOGLE_LINK_FACTS } : {}),
+      ...(googleScreenInFacts(input.step) && input.plainReply !== true
+        ? { googleLink: GOOGLE_LINK_FACTS }
+        : {}),
       // Absent unless this turn already read the city's page, so other turns keep their bytes.
       ...(input.registrationOpening
         ? {
@@ -2100,8 +2199,18 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
       ...(activitiesAlreadyStored(input.recentTurns) || input.activitiesAsked === true
         ? { activitiesAsked: true }
         : {}),
+      ...(input.expecting === true ? { expecting: true } : {}),
+      ...(input.dueMonth ? { dueMonth: input.dueMonth } : {}),
     },
-    ...(input.retry ? { retry: input.retry } : {}),
+    ...(input.retry
+      ? {
+          retry: {
+            draft: input.retry.draft,
+            problem: input.retry.problem,
+            ...(input.retry.unsendable ? { unsendable: true } : {}),
+          },
+        }
+      : {}),
   };
 }
 
@@ -2325,7 +2434,8 @@ function withModelReading(
   if (lastHale?.asked !== true) return capture;
   if (item === 'name') {
     const name = composed.messageOnlyName?.trim() ?? '';
-    if (!name) return capture;
+    // A listing pick ("3") is not the parent's name.
+    if (!name || !/\p{L}/u.test(name)) return capture;
     if (capture.nameDeclined || capture.nameTakenBack) return capture;
     const kids = (input.children ?? []).map((kid) => (kid.name ?? '').toLowerCase());
     if (capture.parentName || kids.includes(name.toLowerCase())) return capture;
@@ -3098,25 +3208,49 @@ export function judgeFriendReply(
   const answerFirst =
     (intakeKatWalkEnabled() || threadOnboardingV2Enabled()) && options.parentAsked === true;
   const closedThis = intakeKatWalkEnabled() && options.closedThis === true;
-  const lastDitch = intakeKatWalkEnabled() && options.lastDitch === true;
+  const lastDitch =
+    (intakeKatWalkEnabled() || threadOnboardingV2Enabled()) && options.lastDitch === true;
   const flex =
     FLEX_QUESTION_STEPS.has(input.step) || receipt || answerFirst || input.findPending === true;
+  // The lines this reply is showing. A stored map's groups stay on later steps
+  // and are not this reply's listing. find_show is a zero-question step.
+  const listing =
+    !receipt &&
+    !ZERO_QUESTION_STEPS.has(input.step) &&
+    input.findPending !== true &&
+    input.findLines.length > 0;
+  // The activities question already went out. A congratulations, or any other
+  // line with nothing after it, is not the next step. parentAsked may leave a
+  // pure answer alone before that question; it does not after.
+  if (
+    !lastDitch &&
+    input.step === 'activities' &&
+    (asked ?? 0) < 1 &&
+    (activitiesAlreadyStored(input.recentTurns) || input.activitiesAsked === true)
+  ) {
+    return { ok: false, reason: 'question', detail: 'activities_stall' };
+  }
   // Lit, a receipt asks nothing. Code no longer deletes the question, so a
   // count of one is a refusal, not a trim. name_reply may still ask one or none.
-  if (lastDitch) {
+  if (lastDitch && !listing) {
     // No count: the draft says something, and a re-ask was already taken out.
+    // A listing still ends with one question about that listing.
   } else if (closedThis) {
     if ((asked ?? 0) !== 0) return { ok: false, reason: 'question', detail: 'asks_nothing' };
   } else if (fields && receipt) {
     if (asked !== 0) return { ok: false, reason: 'question', detail: 'asks_nothing' };
-  } else if (flex) {
+  } else if (flex && !listing) {
     // A yes to the one Google link is a receipt. One more question is not sent.
     if (threadOnboardingV2Enabled() && options.yesToLink === true && (asked ?? 0) !== 0) {
       return { ok: false, reason: 'question', detail: 'asks_nothing' };
     }
     if ((asked ?? 0) > 1) return { ok: false, reason: 'question' };
   } else if (asked !== needed) {
-    return { ok: false, reason: 'question' };
+    return {
+      ok: false,
+      reason: 'question',
+      ...(listing && (asked ?? 0) < 1 ? { detail: 'needs_next' } : {}),
+    };
   }
   if (
     input.search?.ran === true &&
@@ -3136,8 +3270,11 @@ export function judgeFriendReply(
     if (options.asksName == null) {
       return { ok: false, reason: 'question', detail: 'asks_name_missing' };
     }
-    if (options.asksName && !NAME_STEPS.has(input.step) && !lastDitch) {
-      return { ok: false, reason: 'question' };
+    if (options.asksName && (input.findLines.length > 0 || input.step === 'find_show')) {
+      return { ok: false, reason: 'question', detail: 'name_during_listing' };
+    }
+    if (options.asksName && !NAME_STEPS.has(input.step)) {
+      return { ok: false, reason: 'question', detail: 'name_ask' };
     }
     if (options.speaksAsParent == null) {
       return { ok: false, reason: 'identity', detail: 'speaks_as_parent_missing' };
@@ -3147,8 +3284,8 @@ export function judgeFriendReply(
     // The question may sit anywhere in the prose, but never above a list it asks about.
     if (asked === 1 && /[?\uFF1F\u061F][\s\S]*\n\s*\d+\.\s/u.test(trimmed))
       return { ok: false, reason: 'question' };
-    if (NAME_ASK.test(trimmed) && !NAME_STEPS.has(input.step) && !lastDitch) {
-      return { ok: false, reason: 'question' };
+    if (NAME_ASK.test(trimmed) && !NAME_STEPS.has(input.step)) {
+      return { ok: false, reason: 'question', detail: 'name_ask' };
     }
     // Hale is Hale. A reply that answers "Barton" with "I'm Barton" has the roles backwards.
     if (speaksAsParent(trimmed, input.parentName)) return { ok: false, reason: 'identity' };
@@ -3222,20 +3359,40 @@ export function judgeFriendReply(
         options.closedThis === true ||
         options.lastDitch === true)) ||
     (threadOnboardingV2Enabled() && options.parentAsked === true);
+  // The one recovery after every Google draft was refused. The card does not
+  // follow. A connector in the list is still refused: that draft is not sent.
+  if (input.step === 'google' && options.plainReply === true && options.yesToLink !== true) {
+    const offered = options.connectorsOffered ?? options.offered ?? [];
+    if (offered.includes('gmail') || offered.includes('calendar')) {
+      return { ok: false, reason: 'topic' };
+    }
+  }
+  // A last-ditch rewrite does not attach the one link for a draft about one connector.
+  if (
+    input.step === 'google' &&
+    options.yesToLink !== true &&
+    options.lastDitch === true &&
+    options.plainReply !== true
+  ) {
+    const offered = options.connectorsOffered ?? [];
+    if (!offered.includes('gmail') || !offered.includes('calendar')) {
+      return { ok: false, reason: 'topic' };
+    }
+  }
   if (LINK_STEPS.has(input.step) && options.yesToLink !== true && !walkHoldsTheAsk) {
-    if (input.step === 'google') {
+    if (input.step === 'google' && options.plainReply !== true) {
       // VIL-721. One link connects both, so the ask is about both, by the model's
       // own field (no word match on the reply or on the parent's words).
       const offered = options.connectorsOffered ?? options.offered ?? [];
       if (!offered.includes('gmail') || !offered.includes('calendar')) {
         return { ok: false, reason: 'topic' };
       }
-    } else if (friendVoiceModelFieldsEnabled()) {
+    } else if (input.step !== 'google' && friendVoiceModelFieldsEnabled()) {
       const wanted = input.step === 'email' ? 'gmail' : 'calendar';
       if (!options.connectorsOffered?.includes(wanted)) {
         return { ok: false, reason: 'topic' };
       }
-    } else {
+    } else if (input.step !== 'google') {
       const topic =
         input.step === 'email'
           ? /\b(gmail|inbox|e-?mails?|mail|courriels?)\b/i
@@ -3356,6 +3513,13 @@ function v2ReplyShape(
     };
   }
   if (named.length > 2) return { ok: false, reason: 'invented', detail: 'more than two picks' };
+  const prior = input.recentTurns.filter((turn) => turn.role === 'hale').map((turn) => turn.body);
+  const already = [...input.findLines, ...(input.findGroups ?? []).flatMap((group) => group.lines)]
+    .map((line) => line.trim())
+    .filter((line) => line.length >= 12 && prior.some((body) => body.includes(line)));
+  if (already.some((line) => trimmed.includes(line))) {
+    return { ok: false, reason: 'topic', detail: 'listing_already_sent' };
+  }
   return null;
 }
 
@@ -3740,6 +3904,26 @@ export async function speakFriend(
       ? options.linkFollows(step)
       : options.linkFollows === true;
 
+  // The last slice of this turn stays for one short compose, so a guard-clean
+  // reply can still go out after a refused draft. The caps themselves stay put.
+  const RESERVE_MS = 6_000;
+  const speakStarted = Date.now();
+  // Armed timeouts, so a hang still spends its budget when the clock does not move.
+  let spentMs = 0;
+  const turnBudgetMs = (): number => (options.attemptTimeoutMs ?? FRIEND_ATTEMPT_TIMEOUT_MS) * 2;
+  const speakLeft = (): number => {
+    const wall = turnBudgetMs() - Math.max(0, Date.now() - speakStarted);
+    return Math.max(0, Math.min(wall, turnBudgetMs() - spentMs));
+  };
+  const nonFinalRoom = (): number => {
+    const reserve = Math.min(RESERVE_MS, Math.floor(turnBudgetMs() / 3));
+    return Math.max(0, speakLeft() - reserve);
+  };
+  const chargeAttempt = (startedAt: number, timedOut: boolean, timeoutMs: number) => {
+    const wall = Math.max(0, Date.now() - startedAt);
+    spentMs += timedOut ? Math.max(wall, timeoutMs) : wall;
+  };
+
   const attempt = async (
     prompt: 'full' | 'short',
     input: FriendVoiceInput = base,
@@ -3752,6 +3936,8 @@ export async function speakFriend(
     sendFlagged = false,
     /** A timeout's one faster pass. It does not start another hang of the same size. */
     fast = false,
+    /** Caps this attempt. Absent uses the attempt budget. */
+    budgetMs?: number,
   ): Promise<
     | {
         prose: string;
@@ -3774,6 +3960,16 @@ export async function speakFriend(
     // recover is a warning. The last attempt's refusal is the error, and failed()
     // pages #ops through page() (a log alone pages nobody).
     const terminal = last;
+    const empty = acceptOnboardingCapture(null);
+    const requested =
+      budgetMs ?? (fast ? FAST_ATTEMPT_TIMEOUT_MS : friendAttemptBudget(input, options));
+    // Earlier attempts leave the reserve. The fast pass and a caller-capped
+    // compose may use what is left, and neither cap is wider than it was.
+    const room = fast || budgetMs != null ? speakLeft() : nonFinalRoom();
+    const timeoutMs = Math.max(0, Math.min(requested, room));
+    if (timeoutMs < 1_000) {
+      return { fail: 'model_failed', capture: empty, timedOut: true };
+    }
     const noteRefusal = (fields: Record<string, unknown>, kind: 'unusable' | 'compose'): void => {
       if (terminal) {
         console.error(
@@ -3786,9 +3982,15 @@ export async function speakFriend(
       }
       console.warn(fields, 'onboarding-friend: attempt refused');
     };
-    const empty = acceptOnboardingCapture(null);
-    const timeoutMs = fast ? FAST_ATTEMPT_TIMEOUT_MS : friendAttemptBudget(input, options);
     const controller = new AbortController();
+    const attemptStarted = Date.now();
+    let charged = false;
+    let timerFired = false;
+    const chargeOnce = (timedOut: boolean) => {
+      if (charged) return;
+      charged = true;
+      chargeAttempt(attemptStarted, timedOut, timeoutMs);
+    };
     try {
       let composed = normalizeComposed(
         await withTimeout(
@@ -3798,9 +4000,13 @@ export async function speakFriend(
             ...(fast ? { fast: true } : {}),
           }),
           timeoutMs,
-          () => controller.abort(),
+          () => {
+            timerFired = true;
+            controller.abort();
+          },
         ),
       );
+      chargeOnce(false);
       if (composed.signupAsk === true) signupAskSeen = true;
       const signupPage = composed.signupPage?.trim();
       if (signupPage) signupPageSeen = signupPage;
@@ -3841,17 +4047,45 @@ export async function speakFriend(
       if (input.parentWords.trim().length > 0) capture = applyModelAnswer(capture, composed);
       if (composed.deniesCapability === true) {
         noteRefusal({ reason: 'denies_capability', step: input.step, prompt }, 'unusable');
-        if (!last) {
-          return {
-            fail: 'unusable',
-            capture,
-            retry: {
-              draft: composed.reply.trim(),
-              problem: retryProblem('denies_capability', undefined, input),
-            },
-          };
-        }
-        return { fail: 'unusable', capture };
+        return {
+          fail: 'unusable',
+          capture,
+          retry: {
+            draft: composed.reply.trim(),
+            problem: retryProblem('denies_capability', undefined, input),
+            unsendable: true,
+          },
+        };
+      }
+      // The offer writer replaces this draft. Another compose is a turn they wait through.
+      // A denial is already refused above. A name ask is not the signup.
+      if (
+        composed.signupAsk === true &&
+        (composed.asksName === true || NAME_ASK.test(composed.reply))
+      ) {
+        noteRefusal(
+          { reason: 'question', detail: 'name_during_listing', step: input.step, prompt },
+          'unusable',
+        );
+        return {
+          fail: 'unusable',
+          capture,
+          retry: {
+            draft: composed.reply.trim(),
+            problem: retryProblem('question', 'name_during_listing', input),
+          },
+        };
+      }
+      if (composed.signupAsk === true) {
+        const prose = composed.reply.trim();
+        return {
+          prose,
+          bubbles: prose.length > 0 ? [prose] : [],
+          capture,
+          step: input.step,
+          asks: false,
+          placeAsk: marks.placeAsk,
+        };
       }
       const friendRead = firstTextFriendReadEnabled() ? friendReadProblem(input, composed) : null;
       if (friendRead) {
@@ -3862,14 +4096,61 @@ export async function speakFriend(
           retry: {
             draft: composed.reply.trim(),
             problem: retryProblem(friendRead, undefined, input),
+            reason: 'question',
+            detail: friendRead,
+          },
+        };
+      }
+      const postalPending = input.postalAsked === true && marks.placeAsk === 'full';
+      const postalAnswered =
+        input.checklist?.postal === true &&
+        (marks.placeAsk === 'full' || marks.placeAsk === 'coarse');
+      const ageKnown =
+        input.checklist?.ages === true ||
+        input.ageMonths.some((months) => months != null) ||
+        (input.children ?? []).some((child) => child.ageMonths != null) ||
+        capture.children.some((child) => child.ageMonths != null);
+      if (ageKnown && composed.stillAsksAge === true) {
+        noteRefusal(
+          { reason: 'reasked', detail: 'known_age', step: input.step, prompt },
+          'unusable',
+        );
+        return {
+          fail: 'unusable',
+          capture,
+          retry: {
+            draft: composed.reply.trim(),
+            problem: retryProblem('reasked', 'known_age', input),
+            reason: 'question',
+            detail: 'reasked',
+          },
+        };
+      }
+      if (postalPending || postalAnswered) {
+        noteRefusal({ reason: 'reasked', step: input.step, prompt }, 'unusable');
+        return {
+          fail: 'unusable',
+          capture,
+          retry: {
+            draft: composed.reply.trim(),
+            problem: retryProblem('reasked', undefined, input),
+            reason: 'question',
+            detail: 'reasked',
           },
         };
       }
       let lastDitch = false;
+      let cleaned = false;
       // A flag on the draft says the name was refused, the question was asked again,
       // or an expecting parent was asked for an age. An earlier draft goes back.
       // The last draft does not go out when that flag is the whole reply.
-      const activitiesAgain = activitiesAskProblem(composed, input.recentTurns);
+      const activitiesAgain = activitiesAskProblem(
+        composed,
+        input.recentTurns,
+        input.findLines.length > 0 ||
+          input.activitiesAsked === true ||
+          (input.kidActivities?.length ?? 0) > 0,
+      );
       const wordProblem = activitiesAgain
         ? activitiesAgain
         : input.parentWords.trim().length > 0
@@ -3902,6 +4183,7 @@ export async function speakFriend(
             connectorsOffered: [],
           };
           lastDitch = true;
+          cleaned = true;
         } else if (wordProblem === 'argued_name' && !sendFlagged) {
           const rewritten = await attempt(
             'short',
@@ -4171,7 +4453,7 @@ export async function speakFriend(
       const { linkFollows: _linkFollows, ...rest } = options;
       const judgeOptions = {
         ...rest,
-        linkFollows: cardRides(judgeInput.step),
+        linkFollows: input.plainReply === true ? false : cardRides(judgeInput.step),
         joinPageBelow: pageBelow,
         ahaMention: composed.ahaMention ?? null,
         yesToLink: yesToLink(input, capture),
@@ -4195,9 +4477,10 @@ export async function speakFriend(
               ...(intakeKatWalkEnabled()
                 ? {
                     closedThis: connectorJustClosed(capture) || input.holdOffers === true,
-                    ...(lastDitch ? { lastDitch: true } : {}),
                   }
                 : {}),
+              ...((intakeKatWalkEnabled() ? lastDitch : cleaned) ? { lastDitch: true } : {}),
+              ...(input.plainReply === true ? { plainReply: true } : {}),
             }
           : {}),
         ...(composed.deniesOpeningDate !== undefined
@@ -4347,7 +4630,7 @@ export async function speakFriend(
           return {
             fail: 'unusable',
             capture: closedSchedule ? capture : empty,
-            retry: { draft: sentProse, problem },
+            retry: { draft: sentProse, problem, reason: 'topic', detail: 'bubble_length' },
           };
         }
         // A question about what connecting does that only re-asks, or that
@@ -4369,6 +4652,8 @@ export async function speakFriend(
             retry: {
               draft: sentProse,
               problem: retryProblem('question', 'parent_asked', input),
+              reason: 'question',
+              detail: 'parent_asked',
             },
           };
         }
@@ -4392,6 +4677,10 @@ export async function speakFriend(
         noteRefusal(
           {
             reason: judged.reason,
+            // A detail may quote the draft. Only the closed set is safe to log.
+            ...(judged.detail === 'activities_stall' || judged.detail === 'name_ask'
+              ? { detail: judged.detail }
+              : {}),
             ...(judged.kinds ? { kinds: judged.kinds } : {}),
             ...(judged.count ? { count: judged.count } : {}),
             step: input.step,
@@ -4408,20 +4697,30 @@ export async function speakFriend(
           judgeOptions.parentAsked === true &&
           (judged.reason === 'question' || judged.reason === 'topic') &&
           (judged.detail == null || judged.detail === 'asks_nothing');
+        const bornHere = [...(input.children ?? []), ...capture.children].some(
+          (child) => child.name != null && child.name.trim().length > 0,
+        );
+        const keepGoing =
+          judged.reason === 'question' &&
+          bornHere &&
+          (capture.expecting === true || composed.expecting === true);
         return {
           fail: 'unusable' as const,
           capture,
           retry: {
             draft,
             problem: retryProblem(
-              judged.reason,
+              keepGoing ? 'expecting_continue' : judged.reason,
               nameDecline ? 'name_declined' : parentAsked ? 'parent_asked' : judged.detail,
               judgeInput,
             ),
+            reason: judged.reason,
+            ...(judged.detail ? { detail: judged.detail } : {}),
           },
         };
       }
     } catch (err) {
+      chargeOnce(timerFired);
       // The place lookup ran out. One more compose answers without it.
       // A caller that set its own budget (the opening turn) is already at that
       // ceiling. Recovering the place would spend it twice. The 20s place
@@ -4465,9 +4764,11 @@ export async function speakFriend(
     return withSignupAsk({ ...result, capture: factsOnly(withPre(capture)) });
   };
 
-  // A hang is not three more hangs. One faster Haiku pass still writes the reply.
-  // If that pass also fails, the page is the same empty send as before.
+  // A hang is not three more hangs. One faster pass still writes the reply.
+  // It does not page: the caller sends it, or keeps the reserved compose.
   const fastReply = async (turn: FriendVoiceInput, prior: OnboardingCapture) => {
+    const left = speakLeft();
+    if (left < 1_500) return null;
     const fastInput: FriendVoiceInput = {
       ...turn,
       retry: turn.retry ?? {
@@ -4476,73 +4777,196 @@ export async function speakFriend(
           'The last reply did not come back in time. Write it again in one or two bubbles, each under about 80 characters. Answer what they just said, then the one next thing this step asks.',
       },
     };
-    const fast = await attempt('short', fastInput, true, false, true);
-    if ('prose' in fast) {
+    const fast = await attempt(
+      'short',
+      fastInput,
+      true,
+      false,
+      true,
+      Math.min(FAST_ATTEMPT_TIMEOUT_MS, left),
+    );
+    if ('prose' in fast && fast.prose.trim().length > 0) {
       console.info(
         { recovered: true, step: input.step, lane: 'fast' },
         'onboarding-friend: fast lane recovered',
       );
-      return finish(
+      const sent = finish(
         fast.prose,
         fast.bubbles,
         'retry',
-        mergeCaptures(prior, fast.capture),
+        mergeCaptures(turn.plainReply ? factsOnly(prior) : prior, fast.capture),
         fast.step,
         fast.asks,
         fast.placeAsk,
         { asksActivities: fast.asksActivities, wantsLinks: fast.wantsLinks },
       );
+      return turn.plainReply ? { ...sent, holdLink: true } : sent;
     }
     console.info(
-      { step: input.step, fallback: fast.fail, lane: 'fast' },
+      { step: input.step, fallback: 'prose' in fast ? 'empty' : fast.fail, lane: 'fast' },
       'onboarding-friend: fast lane unsent',
     );
-    return failed(fast.fail, mergeCaptures(prior, fast.capture));
+    return null;
   };
 
-  // The refusals ran out. One more draft, and that one has to pass. If it does
-  // not, the turn pages #ops. It does not end with no reply and no page.
+  // Started once the first draft has already used real time, so it overlaps the
+  // retry and is finished when that retry is refused. Instant tests never start it.
+  let safety: ReturnType<typeof attempt> | null = null;
+  let safetyPlain = false;
+  const startSafety = (
+    turn: FriendVoiceInput,
+    prior: OnboardingCapture,
+    retry: FriendVoiceInput['retry'],
+  ) => {
+    if (safety || options.singleAttempt || !threadOnboardingV2Enabled()) return;
+    if (retry?.unsendable === true) return;
+    const reserve = Math.min(RESERVE_MS, Math.floor(turnBudgetMs() / 3));
+    if (speakLeft() > turnBudgetMs() - reserve) return;
+    const budget = Math.min(FAST_ATTEMPT_TIMEOUT_MS, speakLeft());
+    if (budget < 1_500) return;
+    safetyPlain = turn.step === 'google' && prior.connectGoogle !== true && retry?.reason != null;
+    const problem = safetyPlain
+      ? 'The last draft was not sent. Do not offer the Google link on this reply. connectorsOffered is empty. Answer what they just said, then one next step. Each bubble is about 80 characters. Write one reply that passes.'
+      : `${retry?.problem ? `${retry.problem} ` : ''}The last draft was not sent. Answer what they just said, then the one next thing. Each bubble is about 80 characters. Write one reply that passes.`;
+    safety = attempt(
+      'short',
+      {
+        ...turn,
+        ...(safetyPlain ? { plainReply: true } : {}),
+        retry: {
+          draft: retry?.draft ?? '',
+          problem,
+          ...(retry?.reason ? { reason: retry.reason } : {}),
+          ...(retry?.detail ? { detail: retry.detail } : {}),
+        },
+      },
+      true,
+      false,
+      true,
+      budget,
+    );
+  };
+  const takeSafety = async (prior: OnboardingCapture): Promise<FriendVoiceResult | null> => {
+    const pending = safety;
+    safety = null;
+    if (!pending) return null;
+    const saved = await pending;
+    if (!('prose' in saved) || saved.prose.trim().length === 0) return null;
+    const sent = finish(
+      saved.prose,
+      saved.bubbles,
+      'retry',
+      mergeCaptures(safetyPlain ? factsOnly(prior) : prior, saved.capture),
+      saved.step,
+      saved.asks,
+      saved.placeAsk,
+      { asksActivities: saved.asksActivities, wantsLinks: saved.wantsLinks },
+    );
+    return safetyPlain ? { ...sent, holdLink: true } : sent;
+  };
+  const dropSafety = () => {
+    const pending = safety;
+    safety = null;
+    if (pending)
+      void pending.then(
+        () => undefined,
+        () => undefined,
+      );
+  };
+
+  // The refusals ran out. One more compose, and that one has to pass the judge.
+  // A refused draft is not the reply. A capability denial is not sent.
+  // The reserved compose still goes out when this one is refused or timed out.
   const recoverOrPage = async (
     reason: FriendFallback,
     capture: OnboardingCapture,
     turn: FriendVoiceInput,
     priorRetry: FriendVoiceInput['retry'],
   ) => {
-    if (!threadOnboardingV2Enabled() || reason !== 'unusable') return failed(reason, capture);
+    if (!threadOnboardingV2Enabled() || reason !== 'unusable' || priorRetry?.unsendable === true) {
+      dropSafety();
+      return failed(reason, capture);
+    }
     const told = priorRetry?.problem?.trim() ?? '';
-    const problem = told
-      ? `${told} The last draft was not sent. Write one reply that passes.`
-      : 'The last draft was not sent. Answer what they just said, then the one next thing. Each bubble is about 80 characters. Write one reply that passes.';
+    // Every refused Google draft, from the guard's reason. The problem text is
+    // the rewrite note, not the switch.
+    const googleRefused =
+      turn.step === 'google' && capture.connectGoogle !== true && priorRetry?.reason != null;
+    const problem = googleRefused
+      ? 'The last draft was not sent. Do not offer the Google link on this reply. connectorsOffered is empty. Answer what they just said, then one next step. Each bubble is about 80 characters. Write one reply that passes.'
+      : told
+        ? `${told} The last draft was not sent. Write one reply that passes.`
+        : 'The last draft was not sent. Answer what they just said, then the one next thing. Each bubble is about 80 characters. Write one reply that passes.';
     const againInput: FriendVoiceInput = {
       ...turn,
-      retry: { draft: priorRetry?.draft ?? '', problem },
+      ...(capture.expecting === true ? { expecting: true } : {}),
+      ...(googleRefused ? { plainReply: true } : {}),
+      retry: {
+        draft: priorRetry?.draft ?? '',
+        problem,
+        ...(priorRetry?.reason ? { reason: priorRetry.reason } : {}),
+        ...(priorRetry?.detail ? { detail: priorRetry.detail } : {}),
+      },
     };
-    const again = await attempt('short', againInput, true);
-    if ('prose' in again) {
-      console.info(
-        { recovered: true, step: input.step, pass: 'final' },
-        'onboarding-friend: retry recovered',
-      );
-      return finish(
-        again.prose,
-        again.bubbles,
+    const left = speakLeft();
+    const sendClean = async (
+      prose: string,
+      bubbles: string[],
+      saved: {
+        capture: OnboardingCapture;
+        step: FriendStep;
+        asks: boolean;
+        placeAsk: PlaceAsk | null;
+        asksActivities?: boolean;
+        wantsLinks?: boolean;
+      },
+      plain: boolean,
+    ) => {
+      const sent = finish(
+        prose,
+        bubbles,
         'retry',
-        mergeCaptures(capture, again.capture),
-        again.step,
-        again.asks,
-        again.placeAsk,
-        { asksActivities: again.asksActivities, wantsLinks: again.wantsLinks },
+        mergeCaptures(plain ? factsOnly(capture) : capture, saved.capture),
+        saved.step,
+        saved.asks,
+        saved.placeAsk,
+        { asksActivities: saved.asksActivities, wantsLinks: saved.wantsLinks },
       );
+      return plain ? { ...sent, holdLink: true } : sent;
+    };
+    if (left >= 1_000) {
+      const again = await attempt(
+        'short',
+        againInput,
+        true,
+        false,
+        false,
+        Math.min(left, friendAttemptBudget(againInput, options)),
+      );
+      if ('prose' in again && again.prose.trim().length > 0) {
+        dropSafety();
+        console.info(
+          { recovered: true, step: input.step, pass: 'final' },
+          'onboarding-friend: retry recovered',
+        );
+        return sendClean(again.prose, again.bubbles, again, googleRefused);
+      }
     }
-    if (again.timedOut && options.attemptTimeoutMs == null) {
-      return fastReply(againInput, mergeCaptures(capture, again.capture));
-    }
-    return failed(again.fail, mergeCaptures(capture, again.capture));
+    const saved = await takeSafety(capture);
+    if (saved) return saved;
+    // A refusal is the same as a timeout: one faster pass, and only a reply
+    // that passes the judge goes out. The reserved compose was missing or
+    // refused. Nothing clean hands off through failed(), the same #ops page
+    // and unsent marker the first-reply sweep already retries.
+    const recovered = await fastReply(againInput, capture);
+    if (recovered) return recovered;
+    return failed(reason, capture);
   };
 
   const firstPrompt = options.prompt === 'short' ? 'short' : 'full';
   const first = await attempt(firstPrompt);
   if ('prose' in first) {
+    dropSafety();
     return finish(
       first.prose,
       first.bubbles,
@@ -4554,12 +4978,15 @@ export async function speakFriend(
       { asksActivities: first.asksActivities, wantsLinks: first.wantsLinks },
     );
   }
-  // A caller that set the budget (the opening turn, 4.5s twice, under ten seconds)
-  // keeps that ceiling. The faster pass is for a hang at the normal 12s budget.
-  if (first.fail === 'model_failed' && first.timedOut && options.attemptTimeoutMs == null) {
-    return fastReply(input, first.capture);
+  // A hang takes the faster pass even when the caller set the attempt cap.
+  // That cap is not widened. The pass uses only what this turn has left.
+  if (first.fail === 'model_failed' && first.timedOut) {
+    const recovered = await fastReply(input, first.capture);
+    if (recovered) return recovered;
+    return recoverOrPage(first.fail, first.capture, input, first.retry ?? input.retry ?? null);
   }
-  if (firstPrompt === 'short') {
+  if (!options.singleAttempt) startSafety(input, first.capture, first.retry ?? null);
+  if (options.singleAttempt || firstPrompt === 'short') {
     return recoverOrPage(first.fail, first.capture, input, first.retry ?? input.retry ?? null);
   }
 
@@ -4578,24 +5005,42 @@ export async function speakFriend(
     first.fail === 'unusable' && !holdAsk ? advancedInput(input, first.capture) : null;
   const retryBase = advanced?.input ?? input;
   const nextStep = judgeInputFor(retryBase, first.capture).step;
+  // The activities question already went out. Asking it again fights the skill,
+  // and the model answers with a congratulations and nothing after it.
+  const activitiesOpen =
+    nextStep === 'activities' &&
+    (activitiesAlreadyStored(retryBase.recentTurns) || retryBase.activitiesAsked === true);
+  const alreadyMoving =
+    first.retry?.problem.startsWith('You already asked what they do') === true ||
+    first.retry?.problem.startsWith('A child is already here') === true;
+  const genericActivitiesAsk =
+    first.retry?.problem.includes('ask what the kids already do') === true;
   const askNote = holdAsk
     ? ''
     : declinedName
       ? ` Then ask the next thing the way a friend would, in one short line. If that is email, ask about school and camp email, not a setup step. ${intakeKatWalkEnabled() ? 'Write it plainly, in your own words.' : 'Do not say next, next up, or to start.'} Do not describe what you see, read, or keep.`
-      : heldName
+      : heldName || alreadyMoving || activitiesOpen
         ? ''
         : ZERO_QUESTION_STEPS.has(nextStep) ||
             FLEX_QUESTION_STEPS.has(nextStep) ||
             yesToLink(retryBase, first.capture)
           ? ''
           : ` This message should ${askInWords(nextStep, retryBase)}.`;
+  const retryProblemText =
+    activitiesOpen && genericActivitiesAsk && !alreadyMoving
+      ? 'You already asked what they do. Do not ask that again, and do not ask what to call the parent. Set parentQuestion false. One short acknowledgment of what they just said, then exactly one question mark about the child who is already here. A reply with no question mark is not sent. Do not stop at the congratulations. Write the reply again.'
+      : first.retry
+        ? `${first.retry.problem}${askNote}`
+        : '';
   const retryInput = {
     ...retryBase,
-    retry: first.retry ? { ...first.retry, problem: `${first.retry.problem}${askNote}` } : null,
+    ...(first.capture.expecting === true ? { expecting: true } : {}),
+    retry: first.retry ? { ...first.retry, problem: retryProblemText } : null,
   };
   const keepAnswering = friendVoiceKeepAnsweringEnabled();
   const second = await attempt('short', retryInput, !keepAnswering);
   if ('prose' in second) {
+    dropSafety();
     console.info({ recovered: true, step: input.step }, 'onboarding-friend: retry recovered');
     const capture = mergeCaptures(
       first.capture,
@@ -4612,8 +5057,20 @@ export async function speakFriend(
       { asksActivities: second.asksActivities, wantsLinks: second.wantsLinks },
     );
   }
-  if (second.timedOut && options.attemptTimeoutMs == null) {
-    return fastReply(retryInput, mergeCaptures(first.capture, second.capture));
+  if (options.stopAfterTwo) {
+    const prior = mergeCaptures(first.capture, second.capture);
+    const saved = await takeSafety(prior);
+    if (saved) return saved;
+    return recoverOrPage(second.fail, prior, retryInput, second.retry ?? retryInput.retry ?? null);
+  }
+  if (second.timedOut) {
+    const prior = mergeCaptures(first.capture, second.capture);
+    const recovered = await fastReply(retryInput, prior);
+    if (recovered) {
+      dropSafety();
+      return recovered;
+    }
+    return recoverOrPage(second.fail, prior, retryInput, second.retry ?? retryInput.retry ?? null);
   }
   if (!keepAnswering) {
     return recoverOrPage(
@@ -4641,6 +5098,7 @@ export async function speakFriend(
     lastTurn = againInput;
     const again = await attempt('short', againInput, extra === 1);
     if ('prose' in again) {
+      dropSafety();
       console.info(
         { recovered: true, step: input.step, extra: extra + 1 },
         'onboarding-friend: retry recovered',
@@ -4660,8 +5118,12 @@ export async function speakFriend(
         { asksActivities: again.asksActivities, wantsLinks: again.wantsLinks },
       );
     }
-    if (again.timedOut && options.attemptTimeoutMs == null) {
-      return fastReply(againInput, mergeCaptures(priorCapture, again.capture));
+    if (again.timedOut) {
+      const recovered = await fastReply(againInput, mergeCaptures(priorCapture, again.capture));
+      if (recovered) {
+        dropSafety();
+        return recovered;
+      }
     }
     priorCapture = mergeCaptures(priorCapture, again.capture);
     lastFail = again.fail;
@@ -4717,10 +5179,38 @@ function heldOfferedName(composed: FriendComposed, name: string): boolean {
 export function friendReadProblem(
   input: FriendVoiceInput,
   composed: FriendComposed,
-): 'argued_name' | 'reasked' | 'expecting_age' | 'zip_unreacted' | 'postal_opener' | null {
+):
+  | 'argued_name'
+  | 'reasked'
+  | 'expecting_age'
+  | 'expecting_continue'
+  | 'zip_unreacted'
+  | 'postal_opener'
+  | null {
   const offered = offeredKidName(input);
-  if (offered && !heldOfferedName(composed, offered)) return 'argued_name';
+  if (offered && composed.isGreeting !== true && !heldOfferedName(composed, offered)) {
+    return 'argued_name';
+  }
   if (composed.arguedName === true) return 'argued_name';
+  const born = [
+    ...(input.children ?? []),
+    ...acceptOnboardingCapture(composed.capture).children,
+  ].some((child) => child.name != null && child.name.trim().length > 0);
+  if (composed.expecting === true && composed.asksUnborn === true) {
+    return born ? 'expecting_continue' : 'expecting_age';
+  }
+  if (composed.onlyCongrats === true && born) return 'expecting_continue';
+  // The retry already knows they are expecting, even when this draft forgot the field.
+  const expectingTurn =
+    composed.expecting === true || (input.expecting === true && input.step === 'activities');
+  if (expectingTurn && born) {
+    const asked = friendVoiceModelFieldsEnabled()
+      ? composed.asksCount
+      : /[?\uFF1F\u061F]/u.test(composed.reply)
+        ? 1
+        : 0;
+    if ((asked ?? 0) < 1) return 'expecting_continue';
+  }
   const prior = [...input.recentTurns].reverse().find((turn) => turn.role === 'hale');
   if (
     composed.reasked === true ||
@@ -4730,7 +5220,9 @@ export function friendReadProblem(
   ) {
     return 'reasked';
   }
-  if (composed.expecting === true && composed.stillAsksAge === true) return 'expecting_age';
+  if (composed.expecting === true && composed.stillAsksAge === true) {
+    return born ? 'expecting_continue' : 'expecting_age';
+  }
   const town = input.zipTown?.city;
   if (
     messageHasUsZip(input.parentWords) &&
@@ -4915,6 +5407,7 @@ export function retryProblem(
     | 'reasked'
     | KatWalkProblem
     | 'expecting_age'
+    | 'expecting_continue'
     | 'denies_capability'
     | 'zip_unreacted'
     | 'postal_opener'
@@ -4932,11 +5425,16 @@ export function retryProblem(
         : 'Accept the name they gave, the first time, whatever it is. Never say it is not a name. Write the reply again.';
     }
     case 'reasked':
+      if (detail === 'known_age') {
+        return 'Their age is already known. Do not ask how old they are. Answer what they just said, then one question that is not the age. Write the reply again.';
+      }
       return input && offeredKidName(input)
         ? 'You asked the city and the ages again after they gave a name. Say the name back and ask one thing you have not asked. Do not ask the city or the ages. Write the reply again.'
         : 'You acknowledged an answer and asked the same thing again. Move on. Write the reply again.';
     case 'expecting_age':
-      return 'They are expecting, and that answers ages. One warm short line in your own words, then one question about what they are looking for: an older sibling, prenatal or new-baby classes, or nothing yet. Do not ask how old the baby is. Do not invent an age or a birth date. Write the reply again.';
+      return "They are expecting, and no child is here yet. That answers ages. Do not ask the baby's name, age, or birth date, and do not invent one. One warm short line, then prenatal or newborn classes near them, or one question about what they are looking for. Write the reply again.";
+    case 'expecting_continue':
+      return "A child is already here, and they are also expecting. One short acknowledgment, then keep helping with the child who is here. Offer something for the baby when it fits. Do not ask for the baby's name, age, or birth date, and do not stop at the congratulations. Do not invent a child or a birth date. Write the reply again.";
     case 'denies_capability':
       return 'You can open an activity link and you can offer to sign a child up, stopping at payment. Do not say you cannot. Write the reply again.';
     case 'zip_unreacted': {
@@ -4990,6 +5488,9 @@ export function retryProblem(
     case 'unbacked_claim':
       return 'It promised something Hale does not do from here (an invite, or a change to how Hale texts). Leave that promise out.';
     case 'question':
+      if (detail === 'name_during_listing') {
+        return 'A listing or a signup is in front of them. Do not ask what to call them, and do not treat a number they sent as a missed name. If they asked to sign a child up, set signupAsk true and copy signupPage from the page already in front of you. Otherwise answer the listing. Write the reply again.';
+      }
       if (
         detail === 'parent_asked' ||
         detail === 'answer_missing' ||
@@ -5002,7 +5503,10 @@ export function retryProblem(
         return 'They asked something. Answer it from facts.findLines when those lines are there, in one short bubble of about 80 characters, then exactly one question. Set asksCount to 1 and parentQuestion true. Leave connectGoogle empty. connectorsOffered is empty. Do not say nothing unless facts.search ran and facts.search.empty is true. When it is empty, ask which of a nearby age, another part of the city, or another session they want. Write it again.';
       }
       if (detail === 'needs_next') {
-        return 'This reply asks nothing, and a search just ran. End with exactly one question: the listing, a nearby age, another part of the city, or another session. Set asksCount to 1. Write it again.';
+        return 'This reply asks nothing. End with exactly one question about what is in front of them: the listing, a nearby age, another part of the city, or another session. Set asksCount to 1. Write it again.';
+      }
+      if (detail === 'activities_stall') {
+        return 'You already asked what they do. Do not ask that again, and do not ask what to call the parent. Set parentQuestion false. One short acknowledgment of what they just said, then exactly one question mark about the child who is already here. A reply with no question mark is not sent. Do not stop at the congratulations. Write the reply again.';
       }
       if (detail === 'asks_nothing') {
         if (threadOnboardingV2Enabled() && input?.step === 'google') {
@@ -5031,8 +5535,8 @@ export function retryProblem(
     case 'invented':
       if (detail === 'unsearched_nothing' || detail === 'bare_nothing') {
         return detail === 'bare_nothing'
-          ? 'The search came back empty. Do not stop at nothing. Name the nearest alternative in facts.findLines, or ask whether a nearby age, another part of the city, or another session would do. End with exactly one question. Set saysNothing only when facts.search.empty is true. Write it again.'
-          : 'Do not say nothing. Nothing is allowed only when facts.search ran and facts.search.empty is true. When facts.findLines has lines, name up to two and ask one question. Write it again.';
+          ? 'The search came back empty. Do not tell them there is no class. Name the nearest alternative in facts.findLines, or ask whether a nearby age, another part of the city, or another session would do. If the catalog keyword was not the English word the Toronto catalog uses, set findAsk to that English word and set saysNothing false. End with exactly one question. Write it again.'
+          : 'Do not say nothing is available. That is allowed only when facts.search ran for the English catalog keyword and facts.search.empty is true. When facts.findLines has lines, name up to two and ask one question. Write it again.';
       }
       if (detail === 'registration_unposted') {
         return 'The reply claims the page gives no opening date, and the page states one. Set deniesOpeningDate to false and do not claim there is no opening date. Write the reply again.';
@@ -5041,6 +5545,9 @@ export function retryProblem(
     case 'premature':
       return 'It says the connector is already on. It is not until they tap the link: on a yes, point them to the link above; on the ask, just ask.';
     case 'topic':
+      if (detail === 'listing_already_sent') {
+        return 'They already have that listing. Do not send it again. Answer what they just said, then exactly one question. Write the reply again.';
+      }
       if (detail === 'parent_asked') {
         return 'They asked something. Answer it in one short bubble, in the affirmative. The reply ends with one question. Do not turn this into the connect ask. Leave connectGoogle empty and connectorsOffered empty. Write it again.';
       }
@@ -5097,7 +5604,7 @@ export function retryProblem(
 
 export function askInWords(
   step: FriendStep | undefined,
-  input?: Pick<FriendVoiceInput, 'coarseCodeAsked'>,
+  input?: Pick<FriendVoiceInput, 'coarseCodeAsked' | 'postalAsked'>,
 ): string {
   switch (step) {
     case 'email':
@@ -5130,9 +5637,11 @@ export function askInWords(
     case 'ages':
       return 'ask how old each kid is';
     case 'place':
-      return input?.coarseCodeAsked === true
-        ? 'ask the coarse code, or, when they declined it again, ask `next` instead'
-        : 'ask their postal code or ZIP, or, when they just declined it, the coarse code instead, with `placeDeclined` false';
+      return input?.postalAsked === true
+        ? 'the postal or ZIP ask is already out. Ask `next` instead and set placeAsk to none'
+        : input?.coarseCodeAsked === true
+          ? 'ask the coarse code, or, when they declined it again, ask `next` instead'
+          : 'ask their postal code or ZIP, or, when they just declined it, the coarse code instead, with `placeDeclined` false';
     default:
       return 'ask the open item';
   }
@@ -5219,6 +5728,7 @@ function factsOnly(capture: OnboardingCapture): OnboardingCapture {
     // VIL-721. What the kids do is a fact the parent stated, kept like their names.
     ...(capture.expecting === true ? { expecting: true } : {}),
     ...(capture.dueDate ? { dueDate: capture.dueDate } : {}),
+    ...(capture.dueMonth ? { dueMonth: capture.dueMonth } : {}),
     ...(capture.ageGiven === true ? { ageGiven: true } : {}),
     ...(capture.activities !== undefined ? { activities: capture.activities } : {}),
     ...(capture.findAsk ? { findAsk: capture.findAsk } : {}),
@@ -5653,7 +6163,25 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
     ...(value.signupAsk !== undefined ? { signupAsk: value.signupAsk } : {}),
     ...(value.signupPage !== undefined ? { signupPage: value.signupPage } : {}),
     ...(value.deniesCapability !== undefined ? { deniesCapability: value.deniesCapability } : {}),
+    ...(value.isGreeting !== undefined ? { isGreeting: value.isGreeting } : {}),
+    ...(value.asksUnborn !== undefined ? { asksUnborn: value.asksUnborn } : {}),
+    ...(value.onlyCongrats !== undefined ? { onlyCongrats: value.onlyCongrats } : {}),
+    ...(value.dueMonth !== undefined ? { dueMonth: value.dueMonth } : {}),
   };
+}
+
+/**
+ * The live composer's user message. A recorded eval reads {@link friendVoiceContext}
+ * itself, so that function keeps its bytes. A greeting is judged here.
+ */
+export function composeUserMessage(input: FriendVoiceInput): string {
+  const context = friendVoiceContext(input);
+  const offered = offeredKidName(input);
+  if (!offered || context == null || typeof context !== 'object') return JSON.stringify(context);
+  return JSON.stringify({
+    ...(context as Record<string, unknown>),
+    reading: `parentWords may be a child's name (${offered}), or only a greeting. You decide. A greeting is not a name: leave children and childName empty and set isGreeting true. A name they are giving, even an ordinary word, goes in children. Do not ask the city or the ages again when it is a name.`,
+  });
 }
 
 /** A recorded tool value, read as the live composer reads it. For the eval harness. */
@@ -5677,7 +6205,7 @@ export function createFriendVoiceComposer(client: AgentClient | null): FriendVoi
         system: skill.instructions,
         systemExtras: extras,
         cacheTtl: SPARSE_CACHE_TTL,
-        userMessage: JSON.stringify(friendVoiceContext(input)),
+        userMessage: composeUserMessage(input),
         toolName: 'reply',
         toolDescription:
           input.openingStatesDate === true
