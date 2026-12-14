@@ -857,21 +857,18 @@ export function activitiesAskProblem(
 }
 
 /**
- * "Nothing for …" is a claim that the catalog was read. It is allowed only
- * after a real empty search for that keyword this turn, and the reply still
- * asks one question. A listing in hand makes the claim false either way.
- * "Nothing yet" is an activities acknowledgement and is not this claim.
+ * `saysNothing` is the model's claim that this reply says nothing is available,
+ * in any language. The reply's words are not read. The claim is allowed only
+ * after a real empty search this turn, and the reply still asks one question.
+ * A listing in hand makes the claim false either way.
  */
-const CATALOG_NOTHING = /\bnothing\s+for\b|\bnothing\b(?:\s+\w+){0,5}\s+right now\b/i;
-
 export function bareNothingProblem(
   body: string,
   input: Pick<FriendVoiceInput, 'findLines' | 'search' | 'findPending'>,
   saysNothing: boolean,
 ): 'unsearched_nothing' | 'bare_nothing' | null {
   if (input.findPending === true) return null;
-  const claim = saysNothing || CATALOG_NOTHING.test(body);
-  if (!claim) return null;
+  if (!saysNothing) return null;
   if (input.findLines.length > 0) return 'unsearched_nothing';
   const search = input.search;
   if (!search?.ran || search.empty !== true) return 'unsearched_nothing';
@@ -1524,7 +1521,7 @@ const THREAD_V2_FIELDS_JSON = {
   saysNothing: {
     type: 'boolean',
     description:
-      'True only when this reply says nothing is available, posted, or on for what they asked. False otherwise.',
+      'True only when this reply says nothing is available, posted, or on for what they asked, in any language. False otherwise. The words are not read.',
   },
 } as const;
 

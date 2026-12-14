@@ -13,6 +13,7 @@ import {
 } from './fakes';
 import type { FriendVoiceInput } from './friend-voice';
 import { type IntakeDeps, handleInboundSms } from './machine';
+import { namedFindLine } from './named-find';
 import { EMPTY_ONBOARDING_CAPTURE, type OnboardingCapture } from './onboarding-turn';
 import { scriptedFriendVoice, withModelFields } from './scripted-friend-voice.fixture';
 import { loadOpenSession } from './session';
@@ -29,6 +30,41 @@ const PHONE = '+14165550123';
 const NOW = new Date('2026-12-14T04:04:00.000Z');
 const EMPTY: IntakeCollected = { children: [], postalCode: null };
 const BARE_NOTHING = 'Nothing for music classes in Toronto right now.';
+
+it('hands a find as fields, with no English label for the model to copy', () => {
+  const nearby = namedFindLine({
+    name: 'Young Artist',
+    ageFit: 'Age at least 3 yrs but less than 6 yrs',
+    when: 'Wednesdays 6:45 PM, Park Lawn',
+    price: '$63.72',
+    openings: 8,
+    alternative: 'nearby_age',
+    sourceName: 'City of Toronto',
+    source: 'web',
+  });
+  expect(JSON.parse(nearby)).toEqual({
+    name: 'Young Artist',
+    ageFit: 'Age at least 3 yrs but less than 6 yrs',
+    when: 'Wednesdays 6:45 PM, Park Lawn',
+    price: '$63.72',
+    openings: 8,
+    alternative: 'nearby_age',
+  });
+  expect(nearby).not.toMatch(/Nearby age|Other session|spots open/);
+  expect(
+    JSON.parse(
+      namedFindLine({
+        name: 'Adapted Young Artist',
+        ageFit: '   ',
+        when: null,
+        price: null,
+        alternative: 'other_session',
+        sourceName: 'City of Toronto',
+        source: 'web',
+      }),
+    ),
+  ).toEqual({ name: 'Adapted Young Artist', alternative: 'other_session' });
+});
 const MUSIC_URL =
   'https://ca.apm.activecommunities.com/toronto/Activity_Search/making-music/214024?locale=en-US';
 

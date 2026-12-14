@@ -216,7 +216,7 @@ export interface ActivityPick {
   civicVenueId?: string;
   /** Spots the catalog still had. Absent when the catalog did not say. */
   openings?: number;
-  /** Set when this row is not an exact age or day match. The line says which. */
+  /** Set when this row is not an exact age or day match. The find line carries this key. */
   alternative?: 'nearby_age' | 'other_session';
 }
 

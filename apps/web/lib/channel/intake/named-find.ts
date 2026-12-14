@@ -28,20 +28,20 @@ export interface NamedFindResult {
   catalogOutside: string | null;
 }
 
+/**
+ * Fields, not a sentence. The model writes the reply in the parent's language
+ * and does not copy an English label out of the line.
+ */
 export function namedFindLine(pick: ActivityPick): string {
-  const tag =
-    pick.alternative === 'nearby_age'
-      ? 'Nearby age: '
-      : pick.alternative === 'other_session'
-        ? 'Other session: '
-        : '';
-  const age = pick.ageFit.trim() ? ` (${pick.ageFit.trim()})` : '';
-  const bits = [
-    pick.when,
-    pick.price,
-    typeof pick.openings === 'number' ? `${pick.openings} spots open` : null,
-  ].filter((bit): bit is string => Boolean(bit));
-  return `${tag}${pick.name}${age}${bits.length > 0 ? ` — ${bits.join(', ')}` : ''}`;
+  const age = pick.ageFit.trim();
+  return JSON.stringify({
+    name: pick.name,
+    ...(age ? { ageFit: age } : {}),
+    ...(pick.when ? { when: pick.when } : {}),
+    ...(pick.price ? { price: pick.price } : {}),
+    ...(typeof pick.openings === 'number' ? { openings: pick.openings } : {}),
+    ...(pick.alternative ? { alternative: pick.alternative } : {}),
+  });
 }
 
 function fromPicks(picks: readonly ActivityPick[], subject: string | null): NamedFindResult {

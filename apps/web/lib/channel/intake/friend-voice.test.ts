@@ -121,18 +121,23 @@ describe('friend voice brief', () => {
     expect(askedAgain).not.toMatch(/asksCount to 0|Do not add the walk/);
     const bare = 'Nothing for music classes in Toronto right now.';
     const music = blank({ step: 'activities', parentWords: "I'm looking for music classes" });
-    expect(bareNothingProblem(bare, music, false)).toBe('unsearched_nothing');
-    expect(bareNothingProblem(bare, { ...music, search: { ran: true, empty: true } }, false)).toBe(
+    expect(bareNothingProblem(bare, music, false)).toBeNull();
+    expect(bareNothingProblem('目前还没有找到周末的音乐课', music, false)).toBeNull();
+    expect(bareNothingProblem(bare, music, true)).toBe('unsearched_nothing');
+    expect(bareNothingProblem('目前还没有找到周末的音乐课', music, true)).toBe(
+      'unsearched_nothing',
+    );
+    expect(bareNothingProblem(bare, { ...music, search: { ran: true, empty: true } }, true)).toBe(
       'bare_nothing',
     );
     expect(
       bareNothingProblem(
         `${bare}\nWant a nearby age?`,
         { ...music, search: { ran: true, empty: true } },
-        false,
+        true,
       ),
     ).toBeNull();
-    expect(bareNothingProblem(bare, { ...music, findLines: ['Making Music'] }, false)).toBe(
+    expect(bareNothingProblem(bare, { ...music, findLines: ['Making Music'] }, true)).toBe(
       'unsearched_nothing',
     );
     expect(bareNothingProblem('Nothing yet, what should I call you?', music, false)).toBeNull();
