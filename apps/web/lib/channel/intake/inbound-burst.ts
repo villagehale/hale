@@ -16,7 +16,7 @@ import { LINQ_WEBHOOK_VERSION } from '~/lib/channel/linq/signature';
 import { normalizePhoneE164 } from '~/lib/channels/phone';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { decryptString, encryptString } from '~/lib/crypto/string-cipher';
-import { httpsUrlsIn } from '~/lib/format/link-shape';
+import { httpsPagesIn } from '~/lib/format/link-shape';
 import { claimIntakeTurn } from './turn-claim';
 
 const QUIET_MS = 1_000;
@@ -107,7 +107,7 @@ export async function foldIntakeBurst(
   if (
     rows.length === 1 &&
     inbound.providerId.startsWith('preview-inbound-') &&
-    httpsUrlsIn(rows[0]?.text ?? '').length === 0
+    httpsPagesIn(rows[0]?.text ?? '').length === 0
   ) {
     await sleep(POLL_MS);
     const again = await pendingTexts(database, phoneHash);

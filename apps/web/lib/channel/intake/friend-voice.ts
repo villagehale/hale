@@ -4312,11 +4312,9 @@ export async function speakFriend(
               ...(intakeKatWalkEnabled()
                 ? {
                     closedThis: connectorJustClosed(capture) || input.holdOffers === true,
-                    ...(lastDitch ? { lastDitch: true } : {}),
                   }
-                : cleaned
-                  ? { lastDitch: true }
-                  : {}),
+                : {}),
+              ...((intakeKatWalkEnabled() ? lastDitch : cleaned) ? { lastDitch: true } : {}),
             }
           : {}),
         ...(composed.deniesOpeningDate !== undefined
