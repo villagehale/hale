@@ -293,6 +293,12 @@ export interface ColdStartProgress {
    * inbound or the morning nudge tries the map again before a later ask.
    */
   findDelivered?: boolean;
+  /**
+   * The last catalog listing on this walk: the lines the model was given and
+   * the page for each, in the same order. A later "that one" uses these when
+   * a new search has nothing.
+   */
+  listed?: { lines: string[]; urls: string[] };
 }
 
 /** How many times this ladder step was asked again after a non-answer. */

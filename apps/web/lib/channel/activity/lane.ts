@@ -221,6 +221,12 @@ export interface ActivityPick {
    * The find line carries this key.
    */
   alternative?: 'nearby_age' | 'other_session' | 'other_activity' | 'other_area';
+  /**
+   * Ages in the household this row fits, and ages it does not, in months.
+   * Set only when the row fits some of the children and not others.
+   */
+  fitsMonths?: readonly number[];
+  missesMonths?: readonly number[];
 }
 
 /**

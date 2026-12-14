@@ -75,7 +75,77 @@ export function namedFindLine(pick: ActivityPick): string {
     price: pick.price ?? null,
     ...(typeof pick.openings === 'number' ? { openings: pick.openings } : {}),
     ...(pick.alternative ? { alternative: pick.alternative } : {}),
+    ...(pick.fitsMonths && pick.fitsMonths.length > 0 ? { fitsMonths: [...pick.fitsMonths] } : {}),
+    ...(pick.missesMonths && pick.missesMonths.length > 0
+      ? { missesMonths: [...pick.missesMonths] }
+      : {}),
   });
+}
+
+function listingWords(value: string): string[] {
+  return value
+    .toLowerCase()
+    .split(/[^a-z0-9]+/u)
+    .filter((word) => word.length > 0);
+}
+
+/** The catalog's own words, in order, are in the reply. */
+function phraseIn(body: string, phrase: string): boolean {
+  const wanted = listingWords(phrase);
+  if (wanted.length === 0) return false;
+  const hay = listingWords(body);
+  let at = 0;
+  for (const word of wanted) {
+    const found = hay.indexOf(word, at);
+    if (found < 0) return false;
+    at = found + 1;
+  }
+  return true;
+}
+
+function lineRecord(line: string): { name?: string; when?: string } | null {
+  try {
+    const parsed = JSON.parse(line) as { name?: unknown; when?: unknown };
+    if (!parsed || typeof parsed !== 'object') return null;
+    return {
+      ...(typeof parsed.name === 'string' ? { name: parsed.name } : {}),
+      ...(typeof parsed.when === 'string' ? { when: parsed.when } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The pages for the programs the reply named. A link whose program is not in
+ * the reply does not go out. When the reply also names a section's when, only
+ * that section's page goes out.
+ */
+export function urlsNamedInListing(
+  body: string,
+  lines: readonly string[],
+  urls: readonly string[],
+): string[] {
+  const named = lines.flatMap((line, index) => {
+    const url = urls[index] ?? '';
+    const record = lineRecord(line);
+    if (!url || !record?.name || !phraseIn(body, record.name)) return [];
+    return [{ url, when: record.when ?? '' }];
+  });
+  if (named.length === 0) return [];
+  const placed = named.filter((entry) =>
+    entry.when
+      .split(',')
+      .map((part) => part.trim())
+      .filter((part) => part.length > 0)
+      .some((part) => {
+        const words = listingWords(part);
+        if (words.length === 0) return false;
+        return phraseIn(body, words.slice(0, 2).join(' '));
+      }),
+  );
+  const chosen = placed.length > 0 ? placed : named;
+  return uniqueUrls(chosen.map((entry) => entry.url));
 }
 
 function uniqueUrls(urls: readonly string[]): string[] {

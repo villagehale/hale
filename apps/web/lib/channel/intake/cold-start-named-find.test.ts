@@ -19,7 +19,13 @@ import {
   type FriendVoiceInput,
 } from './friend-voice';
 import { type IntakeDeps, handleInboundSms } from './machine';
-import { namedFindLine, rawAskForFind, rawCatalogKeyword, runNamedFind } from './named-find';
+import {
+  namedFindLine,
+  rawAskForFind,
+  rawCatalogKeyword,
+  runNamedFind,
+  urlsNamedInListing,
+} from './named-find';
 import { EMPTY_ONBOARDING_CAPTURE, type OnboardingCapture } from './onboarding-turn';
 import { scriptedFriendVoice, withModelFields } from './scripted-friend-voice.fixture';
 import { loadOpenSession } from './session';
@@ -283,6 +289,44 @@ it('sends one link per listing and does not repeat a shared map link', async () 
   expect(found.urls).toEqual([map]);
   expect(found.lines).toHaveLength(2);
   expect(found.lines.every((line) => JSON.parse(line).price === null)).toBe(true);
+});
+
+it('keeps only the link for the program and section the reply names', () => {
+  const house = namedFindLine({
+    name: 'Soccer: House League',
+    ageFit: '4 to 6',
+    when: 'Saturdays 9:00 AM, Regent Park Community Centre',
+    price: '$80',
+    sourceName: 'City of Toronto',
+    source: 'web',
+    url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/soccer-house-league/207141',
+  });
+  const clinic = namedFindLine({
+    name: 'Soccer: Clinic',
+    ageFit: '4 to 6',
+    when: 'Mondays 4:00 PM, Regent Park Community Centre',
+    price: '$40',
+    sourceName: 'City of Toronto',
+    source: 'web',
+    url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/clinic-soccer/207168',
+  });
+  const camp = namedFindLine({
+    name: 'CampTO Plus: Soccer',
+    ageFit: '4 to 6',
+    when: 'Saturdays 9:00 AM, Regent Park Community Centre',
+    price: '$120',
+    sourceName: 'City of Toronto',
+    source: 'web',
+    url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/campto-plus-soccer/214160',
+  });
+  const urls = [
+    'https://ca.apm.activecommunities.com/toronto/Activity_Search/soccer-house-league/207141',
+    'https://ca.apm.activecommunities.com/toronto/Activity_Search/clinic-soccer/207168',
+    'https://ca.apm.activecommunities.com/toronto/Activity_Search/campto-plus-soccer/214160',
+  ];
+  const body =
+    'Soccer: House League, Saturdays, Regent Park, $80.\n\nWant me to pull up the sign-up page?';
+  expect(urlsNamedInListing(body, [house, clinic, camp], urls)).toEqual([urls[0]]);
 });
 
 it('answers an activity with one quick capture and one listing reply, and no retry', async () => {

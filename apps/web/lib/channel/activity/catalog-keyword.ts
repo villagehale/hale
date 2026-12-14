@@ -36,13 +36,13 @@ export function acceptCatalogWindow(value: unknown): 'weekend' | null {
 }
 
 /**
- * Swim and skate stay on the catalogs they already use. Any other word is an
- * ActiveNet keyword. This reads the model's field, not the parent's message.
+ * Swim stays on the catalog it already uses. Skating is an ActiveNet keyword:
+ * a lesson is a registered class, and the drop-in map is not that class. This
+ * reads the model's field, not the parent's message.
  */
-function catalogKind(word: string): 'swim' | 'skate' | 'keyword' {
+function catalogKind(word: string): 'swim' | 'keyword' {
   const lower = word.toLowerCase();
   if (lower === 'swim' || lower === 'swimming') return 'swim';
-  if (lower === 'skate' || lower === 'skating' || lower === 'hockey') return 'skate';
   return 'keyword';
 }
 
@@ -58,8 +58,8 @@ export function catalogForKeyword(
 }
 
 /**
- * Swim and skate stay on the catalogs they already use when every word is that
- * catalog. Any other word is an ActiveNet keyword, and the search reads all of
+ * Swim stays on the catalog it already uses when every word is swim. Any other
+ * word, including skating, is an ActiveNet keyword, and the search reads all of
  * them. This reads the model's fields, not the parent's message.
  */
 export function catalogForKeywords(
@@ -75,7 +75,6 @@ export function catalogForKeywords(
   }
   const kinds = words.map(catalogKind);
   if (kinds.every((kind) => kind === 'swim')) return { program: 'swim', keywords: [] };
-  if (kinds.every((kind) => kind === 'skate')) return { program: 'skate', keywords: [] };
   const search = words.filter((word) => catalogKind(word) === 'keyword');
   if (window === 'weekend') return { program: 'weekend', keywords: search };
   return { program: 'keyword', keywords: search };

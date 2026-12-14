@@ -213,7 +213,7 @@ import type { ReplyIntent, ReplyIntentReader } from './intent';
 import { keepKidActivities } from './kid-activity-facts';
 import { keepKidProfiles } from './kid-profile-facts';
 import { intakeAsksLiveOpening, intakeAsksLiveOpeningFor } from './live-registration';
-import { rawAskForFind, rawCatalogKeyword, runNamedFind } from './named-find';
+import { rawAskForFind, rawCatalogKeyword, runNamedFind, urlsNamedInListing } from './named-find';
 import { type NumberOrigin, sourceCodeIsQr } from './number-origin';
 import {
   type CoparentGroupMode,
@@ -4242,6 +4242,7 @@ async function friendColdTurn(
   let owedSubject: string | null = null;
   let catalogUrls: string[] = [];
   let listingSent = false;
+  let keptListing: { lines: string[]; urls: string[] } | null = progress.listed ?? null;
   let listingChannelMessageId: string | null = null;
   const coldFields = {
     parentWords: inbound.body,
@@ -4507,16 +4508,45 @@ async function friendColdTurn(
           });
     const catalogWaitMs = Date.now() - catalogStarted;
     const catalogMs = reuseEarly ? Date.now() - earlyStarted : catalogWaitMs;
-    const earlyListing = reuseEarly && speculativeListing ? await speculativeListing : null;
+    const searchedThePhrase =
+      rawAsk !== null &&
+      findKeywords.length > 0 &&
+      findKeywords.every((word) => word.toLowerCase() === rawAsk.toLowerCase());
+    const remembered =
+      found.lines.length === 0 &&
+      searchedThePhrase &&
+      progress.listed &&
+      progress.listed.lines.length > 0
+        ? progress.listed
+        : null;
+    const carried = found.lines.length > 0 ? { lines: found.lines, urls: found.urls } : remembered;
+    const listingFound = remembered
+      ? {
+          ...found,
+          lines: remembered.lines,
+          urls: remembered.urls,
+          status: 'picks' as const,
+          search: { ran: true, empty: false },
+          pending: false,
+        }
+      : found;
+    const earlyListing =
+      reuseEarly && found.lines.length > 0 && speculativeListing ? await speculativeListing : null;
     const listingStarted = Date.now();
-    const second = earlyListing ?? (await listingSpeak(found, findAsked));
+    const second =
+      earlyListing ?? (await listingSpeak(listingFound, findAsked || carried !== null));
     const listingMs =
       earlyListing && speculativeListingStartedAt > 0
         ? Date.now() - speculativeListingStartedAt
         : Date.now() - listingStarted;
     spoken = { ...second, capture: mergeCaptures(spoken.capture, second.capture) };
     if (found.pending && found.subject) owedSubject = found.subject;
-    catalogUrls = found.urls;
+    keptListing = carried;
+    catalogUrls = urlsNamedInListing(
+      friendOutbound(spoken) ?? '',
+      carried?.lines ?? [],
+      carried?.urls ?? [],
+    );
     const searchedHandOff = alreadyRecorded ? null : walkHandOffFrom(spoken.capture, linkIsOut);
     if (!searchedHandOff) {
       const trailer = coparentTrailer(join, spoken.capture.coparentGroupMode);
@@ -4566,7 +4596,8 @@ async function friendColdTurn(
     !settledCapture &&
     !listingSent &&
     spoken.source === 'unsent' &&
-    !friendOutbound(spoken)
+    !friendOutbound(spoken) &&
+    !(keptListing && keptListing.lines.length > 0)
   ) {
     spoken = await friendSpeak(
       deps,
@@ -4742,6 +4773,7 @@ async function friendColdTurn(
     lastAsk: lastAskAfterTurn(spoken.step, after, progress),
     // Lit. After any no, this reply and the next make no new connect or setup offer.
     holdOffers: heldAfterNo(spoken.capture),
+    ...(keptListing ? { listed: keptListing } : {}),
   };
   // The number door recognises its answer by this key (coparent-invite.ts): a number may
   // answer the ask, or follow the reply that took their pick and closed the walk.
