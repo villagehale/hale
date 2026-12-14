@@ -1,8 +1,9 @@
 import type { GoogleFetch } from '~/lib/integrations/sync';
 
 /**
- * On-demand Gmail body fetch — the ONLY place this pipeline reads a full email
- * body. Built against E1's `GoogleFetch` seam (apps/web/lib/integrations/sync.ts)
+ * On-demand Gmail body fetch — the only place this pipeline reads a full email
+ * body. Callers are the sentinel and the family screen, which reads it before the
+ * scope judgment. Built against E1's `GoogleFetch` seam (apps/web/lib/integrations/sync.ts)
  * so it shares the same mockable shape as the read-only connector sync; this
  * function does not touch a token store or cursor, it just re-fetches one
  * message by id with a caller-supplied access token.

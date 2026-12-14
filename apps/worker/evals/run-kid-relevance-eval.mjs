@@ -1,6 +1,6 @@
 // VIL-226 / VIL-403 · the kid-relevance judge — the eval for the kid-item-classifier skill.
 //
-// SUBJECT: whether the skill reads a batch of calendar events, email subjects and group
+// SUBJECT: whether the skill reads a batch of calendar events, email bodies and group
 // messages and says, per item, `kid`, `adult` or `unsure`. Nothing downstream re-checks a
 // verdict: a `kid` item is mirrored, reminded about and texted about, and anything else
 // is silence. So this is the gate (rule #8: the quality claim is an eval, never a mock).

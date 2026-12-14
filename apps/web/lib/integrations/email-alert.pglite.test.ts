@@ -844,7 +844,9 @@ describe('the email_alert lane', () => {
           integrationId,
           source: 'gmail',
           itemKey: envelope.messageId,
-          title: [envelope.subject, envelope.snippet].filter(Boolean).join(' ').slice(0, 500),
+          // Production fetches the plain-text body in connector-sync. This double
+          // only needs some title so the scripted client can answer.
+          title: 'Saturday practice bring shoes',
           sender: envelope.from,
           now: NOW,
           deadline: new Date('2099-01-01T00:00:00.000Z'),

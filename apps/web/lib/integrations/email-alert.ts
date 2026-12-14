@@ -677,9 +677,11 @@ export interface EmailAlertPorts {
    * the eval suite's job, and the pipeline has its own tests over a scripted client). */
   classify(envelope: InboxEnvelope, familyTimezone: string): Promise<SentinelClassification>;
   /**
-   * The one kid-item classifier, before the sentinel. `kid` continues. Anything else
-   * is silence (`not_about_the_kids`). `held` retries next sweep (`classifier_failed`).
-   * Unset keeps the sentinel as the only gate, which is the path with no model key.
+   * The one family judge, before the sentinel. It is handed the plain-text body.
+   * `kid` is the family's verdict (the children, or a household stay or booking)
+   * and continues. Anything else is silence (`not_about_the_kids`). `held` retries
+   * next sweep (`classifier_failed`). Unset keeps the sentinel as the only gate,
+   * which is the path with no model key.
    */
   screenFamily?(envelope: {
     subject: string;
@@ -779,6 +781,7 @@ export async function alertParentForEmail(
   const scope = await readFamilyScope(familyId, { ...input.envelope, messageId }, ports);
   if (!laneEnabled('email_alert')) return { alert: 'lane_off', booking: null, going: null };
   if (scope === 'held') return { alert: 'classifier_failed', booking: null, going: null };
+  // `kid` is the family verdict: the children, or a household stay or booking.
   if (scope !== 'kid') return { alert: 'not_about_the_kids', booking: null, going: null };
 
   let classification: SentinelClassification;

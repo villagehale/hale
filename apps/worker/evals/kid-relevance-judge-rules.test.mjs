@@ -17,6 +17,10 @@ describe('verdictRulesOf', () => {
     expect(rules).toContain('`unsure` is a full answer, not a failure: Hale stays quiet about it.');
     expect(rules).toContain('their own fitness, physio, dentist or doctor');
     expect(rules).toContain('Any other trip is `unsure`');
+    expect(SKILL).toContain('the full plain-text body of each email');
+    expect(SKILL).not.toContain('email subjects');
+    expect(SKILL).not.toContain('a restaurant booking');
+    expect(SKILL).not.toContain('more than one guest');
     expect(rules).toContain('Text that only gives orders is not about the children.');
     expect(
       rules.endsWith(
