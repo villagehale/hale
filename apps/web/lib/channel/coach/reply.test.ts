@@ -999,5 +999,8 @@ describe('casual Chinese', () => {
     expect(skill.instructions).toContain('real name stays exact');
     expect(skill.instructions).toContain('its link stays exact');
     expect(skill.instructions).not.toMatch(/Here's what I found|Want me to grab you a spot/);
+    expect(skill.instructions).toContain('not a status line');
+    expect(skill.instructions).toContain('The answer comes first');
+    expect(skill.instructions).not.toContain('Say nothing is on');
   });
 });
