@@ -51,7 +51,9 @@ function scripted(input: FriendVoiceInput): FriendComposed {
       { name: 'Mia', ageMonths: 72, agePrecision: 'years' },
     ];
   }
-  if (input.step === 'names' && /^Barton$/.test(words)) capture.parentName = 'Barton';
+  // A message that is only the parent's name. The listing closes the name ask,
+  // so this turn is no longer the names step, and the model still files it.
+  if (/^Barton$/.test(words)) capture.parentName = 'Barton';
   if (input.step === 'email' && /^(ok fine|yes|sure)$/i.test(words)) capture.connectGmail = true;
   if (input.step === 'calendar' && /^(ok|yes|sure)$/i.test(words)) capture.connectCalendar = true;
   if (input.step === 'schedule' && /Mia's swim on weekly/.test(words)) {

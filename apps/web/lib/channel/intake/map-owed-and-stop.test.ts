@@ -276,9 +276,10 @@ describe('a map with a garbled bubble sends none of it', () => {
 describe('Devin #982 finding 2: stopAsking paired with a question', () => {
   async function atCalendarAsk() {
     const h = harness();
+    // The listing closes the name, so this turn is the Gmail card. "no" declines
+    // Gmail, and the calendar card is what just went out.
     await handleInboundSms(h.fake.db, inbound(h.transport, 'Ada is 4, H0H 0H0'), h.deps);
     await handleInboundSms(h.fake.db, inbound(h.transport, 'no'), h.deps);
-    await handleInboundSms(h.fake.db, inbound(h.transport, 'later'), h.deps);
     // The calendar card is its prose, then its link once as its own text (VIL-573).
     expect(h.transport.bodies().at(-2)).toMatch(/calendar/i);
     expect(h.transport.bodies().at(-1)).toMatch(/^https:\/\/\S+\/connect\?t=\S+$/);
