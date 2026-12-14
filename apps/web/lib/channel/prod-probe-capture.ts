@@ -5,12 +5,14 @@ import { asc, eq } from 'drizzle-orm';
 import type { OutboundMessage } from '~/lib/channel/intake/transport';
 import { syntheticPhonesForProbeChat } from '~/lib/channel/probe-household';
 import { isSyntheticProbeNumber, normalizePhoneE164 } from '~/lib/channels/phone';
+import { decryptString } from '~/lib/crypto/string-cipher';
 
 /**
  * The production capture store for the fictional +1 437-555 range.
  *
- * A phone send to that range, and a chat send for a probe household, are
- * written here and never handed to Linq, whether or not the probe door is on.
+ * A phone send to that range, a chat send for a probe household, and a
+ * partner call addressed by a `prod-probe-` message id are written here and
+ * never handed to Linq, whether or not the probe door is on.
  * A failed write throws. A chat lookup that fails throws too, so the outbound
  * queue retries instead of sending. Vitest, with the door off, still reaches
  * the phone door: `VITEST` is unset in production, so that bypass cannot open
@@ -209,6 +211,135 @@ function addressedPhones(body: unknown, path: string): string[] {
   return [...into];
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** The first `/messages/{id}` segment, when that id belongs to a probe turn. */
+function probeMessageIdOf(path: string): string | null {
+  const bare = path.split('?')[0] ?? '';
+  if (!bare.startsWith('/messages/')) return null;
+  const segment = bare.slice('/messages/'.length).split('/')[0];
+  if (!segment) return null;
+  let id = segment;
+  try {
+    id = decodeURIComponent(segment);
+  } catch {
+    id = segment;
+  }
+  return id.startsWith('prod-probe-') ? id : null;
+}
+
+function tapbackLabel(body: unknown): string | null {
+  if (!isRecord(body) || typeof body.type !== 'string' || !body.type.trim()) return null;
+  return `[tapback ${body.type.trim()}]`;
+}
+
+function editLabel(body: unknown): string | null {
+  if (!isRecord(body) || typeof body.text !== 'string' || body.text.length === 0) return null;
+  return `[edit] ${body.text}`;
+}
+
+/** A tapback or an edit, as one captured line. Other message-id calls stay held with no row. */
+function probeMessageLabel(method: string, path: string, body: unknown): string | null {
+  const bare = path.split('?')[0] ?? '';
+  if (method === 'POST' && bare.endsWith('/reactions')) return tapbackLabel(body);
+  if (method === 'PATCH' && /^\/messages\/[^/]+$/.test(bare)) return editLabel(body);
+  return null;
+}
+
+function syntheticSenderFromWebhook(raw: string): string | null {
+  let payload: unknown;
+  try {
+    payload = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!isRecord(payload) || !isRecord(payload.data)) return null;
+  const handle = payload.data.sender_handle;
+  const fromHandle = isRecord(handle) && typeof handle.handle === 'string' ? handle.handle : null;
+  const phone = fromHandle ? normalizePhoneE164(fromHandle) : null;
+  if (phone && isSyntheticProbeNumber(phone)) return phone;
+  const chat = payload.data.chat;
+  const chatId = isRecord(chat) && typeof chat.id === 'string' ? chat.id : null;
+  const chatPhone = chatId ? normalizePhoneE164(chatId) : null;
+  return chatPhone && isSyntheticProbeNumber(chatPhone) ? chatPhone : null;
+}
+
+/**
+ * Who a probe message id was for. An edit names a captured send. A tapback
+ * names the inbound event, or the chat id stored on the channel row once the
+ * event body has been cleared. An unreadable body is not a phone.
+ */
+async function phonesForProbeMessage(messageId: string): Promise<string[]> {
+  const database = await probeDatabase();
+  const captured = await database
+    .select({ toE164: schema.prodProbeCapturedSends.toE164 })
+    .from(schema.prodProbeCapturedSends)
+    .where(eq(schema.prodProbeCapturedSends.providerMessageId, messageId));
+  const fromCapture = [
+    ...new Set(captured.map((row) => row.toE164).filter((phone) => isSyntheticProbeNumber(phone))),
+  ];
+  if (fromCapture.length > 0) return fromCapture;
+
+  const events = await database
+    .select({ bodyEncrypted: schema.linqInboundEvents.bodyEncrypted })
+    .from(schema.linqInboundEvents)
+    .where(eq(schema.linqInboundEvents.providerMessageId, messageId));
+  for (const event of events) {
+    if (!event.bodyEncrypted) continue;
+    try {
+      const phone = syntheticSenderFromWebhook(decryptString(event.bodyEncrypted));
+      if (phone) return [phone];
+    } catch {
+      // The ciphertext did not open. A later row may still name the number.
+    }
+  }
+
+  const messages = await database
+    .select({ chatId: schema.channelMessages.providerChatId })
+    .from(schema.channelMessages)
+    .where(eq(schema.channelMessages.providerMessageId, messageId));
+  return [
+    ...new Set(
+      messages
+        .map((row) => row.chatId)
+        .filter((chatId): chatId is string => !!chatId && isSyntheticProbeNumber(chatId)),
+    ),
+  ];
+}
+
+async function holdProbeMessage(
+  input: { method: string; path: string; body?: unknown },
+  messageId: string,
+): Promise<{ status: number; payload: unknown }> {
+  const label = probeMessageLabel(input.method, input.path, input.body);
+  let recipients: string[];
+  try {
+    recipients = label ? await phonesForProbeMessage(messageId) : [];
+  } catch (err) {
+    if (err instanceof ProdProbeCaptureRefused || err instanceof ProdProbeLookupFailed) throw err;
+    console.error(
+      { door: 'prod_probe', err: err instanceof Error ? err.name : 'error' },
+      'prod probe: message lookup failed; retrying, not sent',
+    );
+    throw new ProdProbeLookupFailed();
+  }
+  if (label && recipients.length > 0) {
+    for (const to of recipients) {
+      await captureProdProbePhone({ to, body: label });
+    }
+  } else {
+    console.info(
+      { door: 'prod_probe', captured: label ? 'no_recipient' : 'effect' },
+      'outbound: prod probe capture, not sent',
+    );
+  }
+  // The same message id Linq would have kept, so a tapback counts as sent and
+  // an edit does not look like a new bubble.
+  return heldPayload(messageId, messageId);
+}
+
 function chatIdOf(path: string): string | null {
   if (!path.startsWith('/chats/')) return null;
   const segment = path.slice('/chats/'.length).split(/[/?]/)[0];
@@ -312,6 +443,11 @@ export async function holdProdProbeLinqCall(
   if (chatId && isSyntheticProbeNumber(chatId)) {
     return captureHold([chatId], messageBodies(input.body), chatId);
   }
+  // A tapback or an edit names the message, not a phone or a chat. Those ids
+  // are ours (`prod-probe-inbound-`, `prod-probe-capture-`). Hold the call and
+  // answer in Linq's shape so the router does not treat it as unsent.
+  const probeMessageId = probeMessageIdOf(input.path);
+  if (probeMessageId) return holdProbeMessage(input, probeMessageId);
   if (!chatId) return null;
   let recipients: string[] | null;
   try {

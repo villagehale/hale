@@ -19,7 +19,13 @@ import { SCRIPTED_STOP_CONFIRMATION } from '~/lib/channel/intake/scripted-opt-ou
 import { FakeTransport } from '~/lib/channel/intake/transport';
 import type { LinqIntakeEnqueue } from '~/lib/channel/linq/intake-job';
 import { runPersistedLinqIntake } from '~/lib/channel/linq/intake-turn';
-import { createLinqChat, sendLinqChatMessage, sendLinqParts } from '~/lib/channel/linq/transport';
+import {
+  createLinqChat,
+  editLinqMessage,
+  reactToLinqMessage,
+  sendLinqChatMessage,
+  sendLinqParts,
+} from '~/lib/channel/linq/transport';
 import { createOutboundTransport } from '~/lib/channel/outbound-transport';
 import { handleProdProbeCapturedRead, handleProdProbeInbound } from '~/lib/channel/prod-probe';
 import {
@@ -345,7 +351,7 @@ describe('prod probe door', () => {
     const seeded = await seedFamily(db.database, 'Probe');
     await addPhone(seeded.familyId, seeded.parentUserId, FAKE);
     const jobs: LinqIntakeEnqueue[] = [];
-    const door = deps(ON, jobs);
+    const door = deps({ ...ON, PROD_PROBE_FAMILIES: seeded.familyId }, jobs);
     const res = await handleProdProbeInbound(post({ from: FAKE, text: 'STOP' }), door);
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ outcome: 'queued' });
@@ -578,4 +584,63 @@ describe('prod probe door', () => {
     expect(rows.length).toBeGreaterThan(0);
     expect(providerFetches()).toEqual([]);
   }, 20_000);
+
+  it('accepts a listed fictional family and refuses one that is not listed', async () => {
+    const seeded = await seedFamily(db.database, 'Listed');
+    await addPhone(seeded.familyId, seeded.parentUserId, FAKE);
+    const refused = await handleProdProbeInbound(post({ from: FAKE, text: 'hi' }), deps(ON));
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toEqual({ error: 'family_not_probe' });
+
+    const allowed = await handleProdProbeInbound(
+      post({ from: FAKE, text: 'hi' }),
+      deps({ ...ON, PROD_PROBE_FAMILIES: seeded.familyId }),
+    );
+    expect(allowed.status).toBe(200);
+    expect(await allowed.json()).toMatchObject({ outcome: 'queued' });
+    expect(providerFetches()).toEqual([]);
+  });
+
+  it('holds a tapback and an edit addressed by a probe message id, and records them', async () => {
+    const inboundRes = await handleProdProbeInbound(post({ from: FAKE, text: 'thanks' }), deps(ON));
+    expect(inboundRes.status).toBe(200);
+    const inbound = (await inboundRes.json()) as { providerId: string };
+    const fetchSpy = vi.fn(async () => {
+      throw new Error('provider');
+    });
+    const reacted = await reactToLinqMessage({
+      messageId: inbound.providerId,
+      operation: 'add',
+      type: 'love',
+      fetch: fetchSpy as unknown as typeof fetch,
+    });
+    expect(reacted).toEqual({ accepted: true });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    const tapbacks = await readProdProbeCaptured(db.database, FAKE);
+    expect(tapbacks.map((row) => row.body)).toContain('[tapback love]');
+
+    const sent = await createOutboundTransport({
+      fetch: fetchSpy as unknown as typeof fetch,
+    }).send({ to: FAKE, body: 'swim at 4' });
+    const edited = await editLinqMessage({
+      messageId: sent.providerMessageId,
+      text: 'swim at 5',
+      fetch: fetchSpy as unknown as typeof fetch,
+    });
+    expect(edited.providerMessageId).toBe(sent.providerMessageId);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    const rows = await readProdProbeCaptured(db.database, FAKE);
+    expect(rows.map((row) => row.body)).toContain('[edit] swim at 5');
+
+    await expect(
+      reactToLinqMessage({
+        messageId: 'msg-real',
+        operation: 'add',
+        type: 'like',
+        fetch: fetchSpy as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({ name: 'LinqSendError' });
+    expect(fetchSpy).toHaveBeenCalled();
+    expect(providerFetches()).toEqual([]);
+  });
 });

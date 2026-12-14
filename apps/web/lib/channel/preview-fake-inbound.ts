@@ -114,8 +114,9 @@ export function previewRouteGate(req: Request, env: Env): Response | null {
 
 /**
  * The shared fake-door turn: one fictional sender, the same `routeInboundText` the
- * Linq door runs. Preview and the production probe both call this. The caller has
- * already checked the sender and chosen SMS or a captured iMessage chat.
+ * Linq door runs. Preview calls this. The production probe does not: it stores
+ * the inbound event and the drain runs the turn. The caller has already checked
+ * the sender and chosen SMS or a captured iMessage chat.
  */
 export async function deliverFakeInboundTurn(
   deps: InboundRouteDeps,

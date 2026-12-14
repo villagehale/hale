@@ -12,6 +12,7 @@ import {
   type ProbeHouseholdDecision,
   familyIdsForPhone,
   probeHouseholdDecision,
+  prodProbeFamilyIds,
 } from '~/lib/channel/probe-household';
 import { prodProbeDoorEnabled, readProdProbeCaptured } from '~/lib/channel/prod-probe-capture';
 import { hasLinkShape } from '~/lib/format/link-shape';
@@ -26,8 +27,9 @@ import { hasLinkShape } from '~/lib/format/link-shape';
  * `PROD_PROBE_DOOR_ENABLED` is exactly `true`. The secret is compared by digest
  * so a short header cannot throw and the two lengths never leak.
  *
- * The household must be all fictional numbers, or listed in `PROD_PROBE_FAMILIES`
- * with no real number. A listed family that has a real phone is refused.
+ * A family is accepted only when it is listed in `PROD_PROBE_FAMILIES` and
+ * every phone on it is fictional. A listed family that has a real phone is
+ * refused. A fictional number that is not on a family yet may still enter.
  */
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -109,7 +111,11 @@ async function refuseHousehold(
   env: Env,
 ): Promise<ProbeHouseholdDecision | null> {
   const decision = await probeHouseholdDecision(database, familyId, env);
-  return decision === 'allow' ? null : decision;
+  if (decision !== 'allow') return decision;
+  // Listing is a hard limit on the door. An all-fictional family that is not
+  // named here is not accepted, even though a chat send to it stays held.
+  if (!prodProbeFamilyIds(env).has(familyId.trim().toLowerCase())) return 'not_probe';
+  return null;
 }
 
 /**

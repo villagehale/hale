@@ -7,9 +7,11 @@ import { decryptString } from '~/lib/crypto/string-cipher';
 /**
  * Which households a production probe may touch.
  *
- * A family is safe when every phone on it is in the fictional +1 437-555 range.
- * `PROD_PROBE_FAMILIES` can name a family that has no phone yet. A family that
- * has any real number is never safe, even when it is listed (rule #1).
+ * A family is safe for a chat hold when every phone on it is in the fictional
+ * +1 437-555 range. `PROD_PROBE_FAMILIES` can name a family that has no phone
+ * yet. A family that has any real number is never safe, even when it is listed
+ * (rule #1). The inbound door is stricter: a family is accepted only when it
+ * is listed there as well.
  */
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -75,9 +77,10 @@ export async function familyIsAllSyntheticProbe(
 export type ProbeHouseholdDecision = 'allow' | 'real_number' | 'not_probe';
 
 /**
- * Whether this family may be probed. Any real or unreadable number refuses,
- * including a family named in `PROD_PROBE_FAMILIES`. An all-fictional family
- * is allowed without being listed. A listed family with no phone is allowed.
+ * Whether this family is a probe household for a chat hold. Any real or
+ * unreadable number refuses, including a family named in `PROD_PROBE_FAMILIES`.
+ * An all-fictional family is held without being listed. A listed family with
+ * no phone is held. The inbound door also requires the family to be listed.
  */
 export async function probeHouseholdDecision(
   database: Database,
