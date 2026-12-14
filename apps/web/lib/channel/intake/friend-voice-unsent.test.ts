@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   FRIEND_ATTEMPT_TIMEOUT_MS,
   FriendAttemptTimeout,
+  OPENING_ATTEMPT_TIMEOUT_MS,
   type FriendVoiceInput,
   PLACE_ATTEMPT_TIMEOUT_MS,
   attemptAllowanceMs,
@@ -166,7 +167,7 @@ describe('speakFriend sends a usable reply', () => {
         mapInput(),
         { page: async () => undefined },
       );
-      expect(prompts).toEqual(['full', 'short']);
+      expect(prompts).toEqual(['full', 'short', 'short', 'short']);
       expect(spoken).toMatchObject({ source: 'unsent', body: '' });
     });
 
@@ -293,6 +294,88 @@ describe('speakFriend sends a usable reply', () => {
     expect(spoken.body).toMatch(/names/i);
     expect(spoken.body).not.toMatch(/And what are their names/i);
     expect(pages).toEqual([]);
+  });
+
+  it.each(['turn', 'place', 'opening'] as const)(
+    'sends a guard-clean reply when every compose is refused (%s) and nothing is kept',
+    async (shape) => {
+      const place = shape === 'place';
+      const clean = place ? 'Which city should I look in?' : "What are the kids' names?";
+      const refused = 'How old are the kids? And what are their names?';
+      const pages: string[] = [];
+      const spoken = await speakFriend(
+        {
+          async compose(input) {
+            const problem = input.retry?.problem ?? '';
+            if (problem.includes('The last draft was not sent')) return { reply: clean };
+            return { reply: refused };
+          },
+        },
+        blank({
+          step: place ? 'place' : 'kids_names',
+          parentWords: "we're also expecting another baby in March",
+        }),
+        {
+          page: async (text) => {
+            pages.push(text);
+          },
+          ...(shape === 'opening' ? { attemptTimeoutMs: OPENING_ATTEMPT_TIMEOUT_MS } : {}),
+        },
+      );
+      expect(spoken.source).not.toBe('unsent');
+      expect(spoken.body).toBe(clean);
+      expect(spoken.body).not.toMatch(/How old/);
+      expect(pages).toEqual([]);
+    },
+  );
+
+  it('does not run the fast pass beside the main compose', async () => {
+    vi.useFakeTimers();
+    try {
+      let inFlight = 0;
+      let maxInFlight = 0;
+      let started = 0;
+      const spoken = speakFriend(
+        {
+          async compose(_input, options) {
+            started += 1;
+            const first = started === 1;
+            inFlight += 1;
+            maxInFlight = Math.max(maxInFlight, inFlight);
+            try {
+              if (first) {
+                await new Promise<void>((resolve, reject) => {
+                  const timer = setTimeout(resolve, 6_000);
+                  const abort = () => {
+                    clearTimeout(timer);
+                    reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+                  };
+                  if (options?.signal?.aborted) {
+                    abort();
+                    return;
+                  }
+                  options?.signal?.addEventListener('abort', abort, { once: true });
+                });
+              }
+            } finally {
+              inFlight -= 1;
+            }
+            if (options?.fast || !first) return { reply: "What are the kids' names?" };
+            return { reply: 'How old are the kids? And what are their names?' };
+          },
+        },
+        blank({ step: 'kids_names', parentWords: 'hi' }),
+        { page: async () => undefined },
+      );
+      await vi.advanceTimersByTimeAsync(5_000);
+      const result = await spoken;
+      expect(maxInFlight).toBe(1);
+      expect(result.source).not.toBe('unsent');
+      expect(result.body).toMatch(/names/i);
+      expect(result.body).not.toMatch(/How old/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('does not send a kept name ask on a listing turn', async () => {

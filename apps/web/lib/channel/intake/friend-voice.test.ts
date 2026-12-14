@@ -429,7 +429,7 @@ describe('the open name ask, as the name-capture reader hands it to the model', 
           message === 'onboarding-friend: attempt refused' ||
           message === 'onboarding-friend: unusable reply',
       );
-      expect(logged).toHaveLength(2);
+      expect(logged).toHaveLength(4);
       for (const [fields] of logged) {
         expect(fields).toMatchObject({
           reason: 'invented',
@@ -1422,7 +1422,7 @@ describe('speakFriend', () => {
         reply: OPENER,
         groupLeads: [borrowed, STORY_BUBBLE],
       }));
-      expect(prompts).toEqual(['full', 'short']);
+      expect(prompts).toEqual(['full', 'short', 'short', 'short']);
       expect(spoken).toMatchObject({ source: 'unsent', body: '', bubbles: [] });
     });
 
@@ -1440,7 +1440,7 @@ describe('speakFriend', () => {
 
     it('sends nothing at all when neither attempt writes a group bubble', async () => {
       const { spoken, prompts } = await speakWith(() => ({ reply: OPENER, groupLeads: null }));
-      expect(prompts).toEqual(['full', 'short']);
+      expect(prompts).toEqual(['full', 'short', 'short', 'short']);
       expect(spoken).toMatchObject({ source: 'unsent', body: '', bubbles: [] });
     });
 
@@ -2751,9 +2751,14 @@ describe('a declined place, closed in code', () => {
         placeDeclined: true,
         placeAsk: 'full',
       });
-      const { composer, seen } = sequenced([asking, { ...asking, capture: {} }]);
+      const { composer, seen } = sequenced([
+        asking,
+        { ...asking, capture: {} },
+        { ...asking, capture: {} },
+        { ...asking, capture: {} },
+      ]);
       const sent = await speakFriend(composer, secondNo, { page: async () => undefined });
-      expect(seen).toHaveLength(2);
+      expect(seen).toHaveLength(4);
       expect(sent.source).toBe('unsent');
     } finally {
       info.mockRestore();

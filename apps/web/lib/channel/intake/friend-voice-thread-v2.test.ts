@@ -781,6 +781,8 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
           { ...fields, parentQuestion: MARKUP },
           { ...fields, parentQuestion: false },
           { ...fields, parentQuestion: false },
+          { ...fields, parentQuestion: false },
+          { ...fields, parentQuestion: false },
         );
         const pages: string[] = [];
         const spoken = await speakFriend(composer, turn, {
@@ -789,7 +791,7 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
             pages.push(text);
           },
         });
-        expect(sent).toHaveLength(3);
+        expect(sent).toHaveLength(5);
         expect(spoken).toMatchObject({ source: 'unsent', body: '' });
         expect(pages).toEqual(['onboarding friend voice unsent step=google reason=unusable']);
         expect(warn.mock.calls).toContainEqual([
@@ -816,9 +818,11 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
         draft(ASKS_NONE, { googleLater: true }),
         draft(ASK_ONE, {}),
         draft(ASK_ONE, {}),
+        draft(ASK_ONE, {}),
+        draft(ASK_ONE, {}),
       );
       const spoken = await speakFriend(composer, turn, linkOut);
-      expect(steps).toEqual(['google', 'google', 'google']);
+      expect(steps).toEqual(['google', 'google', 'google', 'google', 'google']);
       expect(error.mock.calls).toContainEqual([
         { reason: 'topic', step: 'google', judgedAs: 'google', prompt: 'short' },
         'onboarding-friend: unusable reply',
@@ -915,14 +919,22 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
     vi.stubEnv(FRIEND_VOICE_KEEP_ANSWERING_ENABLED_ENV, 'true');
     const pages: string[] = [];
     const none = draft(ASKS_NONE, { googleLater: true });
-    const { steps, composer } = scripted(none, none, none, none, none);
+    const { steps, composer } = scripted(none, none, none, none, none, none, none);
     const spoken = await speakFriend(composer, turn, {
       ...linkOut,
       page: async (text) => {
         pages.push(text);
       },
     });
-    expect(steps).toEqual(['google', 'schedule', 'schedule', 'schedule', 'schedule']);
+    expect(steps).toEqual([
+      'google',
+      'schedule',
+      'schedule',
+      'schedule',
+      'schedule',
+      'schedule',
+      'schedule',
+    ]);
     expect(spoken).toMatchObject({ source: 'unsent', body: '' });
     expect(spoken.capture.googleLater).toBe(true);
     expect(pages).toEqual(['onboarding friend voice unsent step=google reason=unusable']);
@@ -965,11 +977,11 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
         checklist: { ...LIT_CHECKLIST, google: true },
       });
       const bad = draft('One.\n\nTwo.\n\nThree.\n\nWhich reminders?', {});
-      const { steps, composer } = scripted(bad, bad, bad);
+      const { steps, composer } = scripted(bad, bad, bad, bad, bad);
       const spoken = await speakFriend(composer, schedule, {
         page: pageOncePerDay(undefined, 'family-schedule'),
       });
-      expect(steps).toEqual(['schedule', 'schedule', 'schedule']);
+      expect(steps).toEqual(['schedule', 'schedule', 'schedule', 'schedule', 'schedule']);
       expect(spoken).toMatchObject({ source: 'unsent', body: '' });
       expect(bodies).toHaveLength(1);
       expect(bodies[0]).toContain('step=schedule');

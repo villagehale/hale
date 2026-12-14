@@ -840,12 +840,6 @@ async function runIntakeTurnBody(
   // one confirmation; an empty one sends nothing (the revocation still runs).
   let turnIntent: string | null = null;
   if (inbound.body.trim().length > 0) {
-    if (found?.firstTouch?.coldStart && deps.findCue && threadOnboardingV2Enabled()) {
-      findCueFor.set(
-        inbound,
-        deps.findCue(inbound.body).catch(() => null),
-      );
-    }
     const reading = await readOptOut(database, reader, inbound, {
       text: inbound.body,
       language: found?.ladderLanguage ?? null,
@@ -3238,7 +3232,6 @@ function googleOfferAwaiting(session: IntakeSession | null): boolean {
 
 /** A stop the opt-out reader returned while the Google offer was still open. */
 const offerStops = new WeakMap<Inbound, OptOutReading>();
-const findCueFor = new WeakMap<Inbound, Promise<OnboardingFindCue | null>>();
 
 function lastAccessAsk(
   given: FirstTouchGiven | null,
@@ -4221,6 +4214,13 @@ async function friendColdTurn(
   };
   const gap = onboardingMissing(checklist)[0];
   const step = friendStepForGap(gap, false);
+  // The cue is a model call. It runs only when this turn is the activities
+  // step, overlapped with the reads still left before the compose. Other
+  // cold-start turns do not pay it.
+  const activityCue =
+    step === 'activities' && deps.findCue && threadOnboardingV2Enabled()
+      ? deps.findCue(inbound.body).catch(() => null)
+      : null;
   const join =
     coparentLink === null && (gap === 'schedule' || gap === 'coparent')
       ? coparentJoinFor(ctx, language)
@@ -4282,10 +4282,7 @@ async function friendColdTurn(
             walkHandOffFrom(capture, linkIsOut) !== null,
         }),
   };
-  const cuePromise = findCueFor.get(inbound) ?? null;
-  findCueFor.delete(inbound);
-  const cue =
-    threadOnboardingV2Enabled() && step === 'activities' && cuePromise ? await cuePromise : null;
+  const cue = activityCue ? await activityCue : null;
   let catalogSearched = false;
   let drafted: FriendVoiceResult;
   if (cue && (cue.findKeywords.length > 0 || cue.findWindow === 'weekend')) {
