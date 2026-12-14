@@ -3212,11 +3212,13 @@ export function judgeFriendReply(
     (intakeKatWalkEnabled() || threadOnboardingV2Enabled()) && options.lastDitch === true;
   const flex =
     FLEX_QUESTION_STEPS.has(input.step) || receipt || answerFirst || input.findPending === true;
+  // The lines this reply is showing. A stored map's groups stay on later steps
+  // and are not this reply's listing. find_show is a zero-question step.
   const listing =
     !receipt &&
     !ZERO_QUESTION_STEPS.has(input.step) &&
     input.findPending !== true &&
-    (input.findLines.length > 0 || groupLines.length > 0);
+    input.findLines.length > 0;
   // The activities question already went out. A congratulations, or any other
   // line with nothing after it, is not the next step. parentAsked may leave a
   // pure answer alone before that question; it does not after.
@@ -3899,11 +3901,20 @@ export async function speakFriend(
   // reply can still go out after a refused draft. The caps themselves stay put.
   const RESERVE_MS = 6_000;
   const speakStarted = Date.now();
+  // Armed timeouts, so a hang still spends its budget when the clock does not move.
+  let spentMs = 0;
   const turnBudgetMs = (): number => (options.attemptTimeoutMs ?? FRIEND_ATTEMPT_TIMEOUT_MS) * 2;
-  const speakLeft = (): number => turnBudgetMs() - (Date.now() - speakStarted);
+  const speakLeft = (): number => {
+    const wall = turnBudgetMs() - Math.max(0, Date.now() - speakStarted);
+    return Math.max(0, Math.min(wall, turnBudgetMs() - spentMs));
+  };
   const nonFinalRoom = (): number => {
     const reserve = Math.min(RESERVE_MS, Math.floor(turnBudgetMs() / 3));
-    return turnBudgetMs() - reserve - (Date.now() - speakStarted);
+    return Math.max(0, speakLeft() - reserve);
+  };
+  const chargeAttempt = (startedAt: number, timedOut: boolean, timeoutMs: number) => {
+    const wall = Math.max(0, Date.now() - startedAt);
+    spentMs += timedOut ? Math.max(wall, timeoutMs) : wall;
   };
 
   const attempt = async (
@@ -3965,6 +3976,14 @@ export async function speakFriend(
       console.warn(fields, 'onboarding-friend: attempt refused');
     };
     const controller = new AbortController();
+    const attemptStarted = Date.now();
+    let charged = false;
+    let timerFired = false;
+    const chargeOnce = (timedOut: boolean) => {
+      if (charged) return;
+      charged = true;
+      chargeAttempt(attemptStarted, timedOut, timeoutMs);
+    };
     try {
       let composed = normalizeComposed(
         await withTimeout(
@@ -3974,9 +3993,13 @@ export async function speakFriend(
             ...(fast ? { fast: true } : {}),
           }),
           timeoutMs,
-          () => controller.abort(),
+          () => {
+            timerFired = true;
+            controller.abort();
+          },
         ),
       );
+      chargeOnce(false);
       if (composed.signupAsk === true) signupAskSeen = true;
       const signupPage = composed.signupPage?.trim();
       if (signupPage) signupPageSeen = signupPage;
@@ -4669,6 +4692,7 @@ export async function speakFriend(
         };
       }
     } catch (err) {
+      chargeOnce(timerFired);
       // The place lookup ran out. One more compose answers without it.
       // A caller that set its own budget (the opening turn) is already at that
       // ceiling. Recovering the place would spend it twice. The 20s place
