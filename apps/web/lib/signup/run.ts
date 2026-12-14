@@ -91,7 +91,6 @@ import { providerAccountCreateEnabled, providerCredentialsEnabled } from './cred
 import { readCredentialsForRun } from './credentials/store';
 import { deliverSignupBubbles } from './deliver-bubbles';
 import { type ReportDoor, chooseReportDoor } from './door';
-import { paymentHandoffEnabled } from './payment-handoff/flag';
 import { signupVerifiedConfirmationEnabled } from './flag';
 import { authorizedSignupEnabled } from './flag';
 import { type RushSignal, rushOpensAt } from './forms/rush';
@@ -108,6 +107,7 @@ import {
 } from './outcome-reply';
 import { type InfoPackSlot, signupInfoPack } from './pack';
 import { namesFacts } from './parent-quote';
+import { paymentHandoffEnabled } from './payment-handoff/flag';
 import {
   type PlanTurnDeps,
   childFirstName,
@@ -275,7 +275,7 @@ export interface SignupRunResult {
    */
   browserUse?: BrowserUseHandoff;
   /** The turn was claimed and nothing was sent because no acceptable reply was written. */
-  unsent?: 'reply_unwritten' | 'signup_start_unbacked';
+  unsent?: 'reply_unwritten';
   /**
    * Browser Use path: Hale could not tell whether the yes came 1:1 or in a group, so the
    * reply carried only the public registration link (no pack, no live view).
@@ -623,6 +623,7 @@ async function sayStarting(
     childFirstName: string | null;
     activityLabel: string | null;
     session: SignupSession;
+    runId: string;
   },
 ): Promise<void> {
   const writer = deps.approvalAsk;
@@ -656,6 +657,7 @@ async function sayStarting(
     waitlist: false,
     acceptsSiteTerms: true,
     chosenSessionLabel: facts.session.label,
+    runId: facts.runId,
   });
   if (!draft) {
     console.info(
@@ -671,8 +673,12 @@ async function sayStarting(
     );
     return;
   }
+  const runId = facts.runId.trim();
+  const bubbles = draft.bubbles.map((bubble, index) =>
+    index === draft.bubbles.length - 1 && !bubble.includes(runId) ? `${bubble} ${runId}` : bubble,
+  );
   try {
-    await deps.announce(draft.bubbles);
+    await deps.announce(bubbles);
   } catch (err) {
     console.info(
       { reason: 'starting_unsent', detail: err instanceof Error ? err.name : 'unknown' },
@@ -1421,7 +1427,6 @@ async function runOneShotAsk(
 
   let page: SignupPage | null = null;
   const filled: string[] = [];
-  let saidStarting = false;
   try {
     page = await browser.open(allowed.href);
     const origin = new URL(allowed.href).origin;
@@ -1490,15 +1495,6 @@ async function runOneShotAsk(
           link: offer.registrationUrl,
           prefilled: filled,
           host,
-        });
-      }
-      const seatsOpen = inspection.fills.some((fill) => fill.slot === 'session') || sessionSelected;
-      if (!saidStarting && seatsOpen) {
-        saidStarting = true;
-        await sayStarting(deps, {
-          childFirstName: identity.childFirstName,
-          activityLabel: offer.activityLabel,
-          session,
         });
       }
       for (const fill of inspection.fills) {
@@ -1943,11 +1939,13 @@ async function runBrowserUseBranch(
         );
       }
     }
-    if (seatCleared(handoff) && handoff.detail !== 'price_change') {
+    const runId = handoff.runId?.trim() ?? '';
+    if (seatCleared(handoff) && handoff.detail !== 'price_change' && runId.length > 0) {
       await sayStarting(deps, {
         childFirstName: ctx.identity.childFirstName,
         activityLabel: ctx.activityLabel,
         session: ctx.session,
+        runId,
       });
     }
     if (reasked && reportedPrice != null) {

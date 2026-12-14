@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { hasGarbledText } from '@hale/agent';
 import { linqRequestTargetsCanaryProbe } from '~/lib/channel/canary/probe';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
+import { PARENT_TEXT_BLOCKED, parentTextBlock } from '~/lib/channel/parent-text-send-gate';
 import { previewCaptureRequested } from '~/lib/channel/preview-capture-transport';
 import {
   type GroupCaptureSink,
@@ -512,7 +513,10 @@ function assertParts(parts: readonly LinqOutboundPart[]): void {
     if (part.type === 'text' && (part.value.length === 0 || part.value.length > TEXT_MAX)) {
       throw new LinqSendError('invalid_parts', 400, true);
     }
-    if (part.type === 'text') refuseGarbledText(part.value);
+    if (part.type === 'text') {
+      refuseGarbledText(part.value);
+      if (parentTextBlock(part.value)) throw new LinqSendError(PARENT_TEXT_BLOCKED, 0, true);
+    }
     if (part.type === 'text' && part.decorations) {
       assertDecorations(part.value, part.decorations);
     }

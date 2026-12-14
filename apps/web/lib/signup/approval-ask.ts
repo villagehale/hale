@@ -46,6 +46,8 @@ export interface SignupApprovalAskFacts {
   acceptsSiteTerms?: boolean;
   /** The one session Hale will register. Their yes covers it. */
   chosenSessionLabel?: string | null;
+  /** Set only after a Browser Use run exists. The starting message carries it. */
+  runId?: string | null;
 }
 
 export interface SignupApprovalAskDraft {
@@ -189,6 +191,7 @@ export function signupApprovalAskUserMessage(
       payer: 'parent',
       ...(facts.acceptsSiteTerms ? { acceptsSiteTerms: true } : {}),
       ...(facts.chosenSessionLabel ? { chosenSessionLabel: facts.chosenSessionLabel } : {}),
+      ...(facts.runId?.trim() ? { runId: facts.runId.trim() } : {}),
     },
     violation,
   });

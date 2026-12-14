@@ -12,8 +12,6 @@ import {
   untrustedPageWords,
 } from '~/lib/signup/terms/page-words';
 import type { CartDifference, SignupTermsHold, SignupTermsShown } from '~/lib/signup/terms/types';
-import { claimsSignupStarted } from '../start-claim';
-
 /**
  * VIL-558 · EVERY TEXT ABOUT A REGISTRATION PLAN.
  *
@@ -333,9 +331,6 @@ export function planReplyViolations(text: string, facts?: PlanReplyFacts): strin
         out.push('a bubble is longer than 80 characters');
       }
     }
-  }
-  if (claimsSignupStarted(tidy) && !facts?.signupRunId?.trim()) {
-    out.push('signup described as started and no run id exists');
   }
   return out;
 }

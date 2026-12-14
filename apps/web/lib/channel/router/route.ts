@@ -130,6 +130,7 @@ import {
   textDedupeKey,
 } from '~/lib/channel/outbound-transport';
 import { observeParentLanguage } from '~/lib/channel/parent-language';
+import { PARENT_TEXT_BLOCKED, parentTextBlock } from '~/lib/channel/parent-text-send-gate';
 import type { PlanOffer } from '~/lib/channel/plan/offer';
 import type {
   ClaimEnforceFailure,
@@ -192,7 +193,6 @@ import { foldPassportIntoOutbound } from '~/lib/passport/fold';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
 import { signupAskBubbleAnchors } from '~/lib/signup/ask-anchors';
 import type { RecordedSignupOffer } from '~/lib/signup/offer-tool';
-import { loadSignupRunId, signupStartMaySend } from '~/lib/signup/start-claim';
 import { AskOrderUnmarked, type SendStamp, askStamp } from '~/lib/signup/store';
 import { registrationPreflightEnabled } from '~/lib/signup/terms/flag';
 import { rememberVolunteeredBirthDates } from '~/lib/signup/terms/remember-exact-dob';
@@ -3781,17 +3781,7 @@ async function composeReconciledReply(
     enforced = enforcing ? await readCoachAttempt(deps, args.turn, await view, result) : null;
     const readerReasons = enforced?.judged.replyReasons ?? [];
     const listingsDenied = (result.findsHanded ?? 0) > 0 && deniesFoundListings(result.reply);
-    // Hard rule #11: a start claim leaves only after a run id exists. The model gets one
-    // rewrite. The last claim is not sent.
-    const startAllowed = await signupStartMaySend(result.reply, () =>
-      loadSignupRunId(deps.database, args.turn.familyId),
-    );
-    if (
-      verdict.refused.length === 0 &&
-      readerReasons.length === 0 &&
-      !listingsDenied &&
-      startAllowed
-    ) {
+    if (verdict.refused.length === 0 && readerReasons.length === 0 && !listingsDenied) {
       return {
         ...(await withoutRefusedExtras(deps, args.turn.familyId, result, enforced)),
         mints: enforced
@@ -3811,7 +3801,6 @@ async function composeReconciledReply(
         ...reconcileViolations(verdict),
         ...violationsFor(readerReasons),
         ...(listingsDenied ? [LISTINGS_IN_HAND] : []),
-        ...(startAllowed ? [] : ['a signup was described as started and no run id exists']),
       ]),
     ];
     if (listingsDenied) {
@@ -3836,20 +3825,6 @@ async function composeReconciledReply(
   // Asked twice, claimed it twice. `result` and `verdict` are both set — the loop runs at
   // least once and only leaves early on the clean path. A listings denial is not a
   // sentence the cut can remove, so it does not go out.
-  if (
-    result !== null &&
-    !(await signupStartMaySend(result.reply, () =>
-      loadSignupRunId(deps.database, args.turn.familyId),
-    ))
-  ) {
-    throw new ChannelTurnFailed(
-      'channel router: a signup was claimed started and no run id exists',
-      {
-        draftedActionIds: [],
-        untouched: false,
-      },
-    );
-  }
   if (result !== null && (result.findsHanded ?? 0) > 0 && deniesFoundListings(result.reply)) {
     throw new Error(
       'channel router: finds were in hand and the reply said the listings could not be pulled',
@@ -4133,12 +4108,15 @@ async function disposeOfFailedTurn(
   // failure. Nothing stands in for it — no apology, no drafts receipt — and nothing is
   // deferred, since a re-drive would rerun the coach and repeat its tool writes. The turn
   // is claimed (the caller) and the failure is recorded by name.
-  if (err instanceof LinqSendError && err.code === GARBLED_TEXT) {
+  if (
+    err instanceof LinqSendError &&
+    (err.code === GARBLED_TEXT || err.code === PARENT_TEXT_BLOCKED)
+  ) {
     return {
       outcome: 'agent_failed',
       reply: null,
-      reason: GARBLED_TEXT,
-      log: { garbledText: true },
+      reason: err.code,
+      log: err.code === GARBLED_TEXT ? { garbledText: true } : { parentTextBlocked: true },
     };
   }
 
@@ -4633,6 +4611,7 @@ async function sendStamped(
     unclear?: LinqUnclearEffect;
   },
 ): Promise<StampedSend> {
+  if (parentTextBlock(args.body)) throw new LinqSendError(PARENT_TEXT_BLOCKED, 0, true);
   const { unclear } = args;
   const sendKey = unclear?.sendKey ?? args.sendKey;
   const keep = args.stamp ? await args.stamp() : null;
@@ -4947,7 +4926,10 @@ async function sendReplySet(
   assertTurnLive();
   // VIL-683 · every bubble is checked before any goes, a voice memo or an effect included,
   // so a garbled bubble refuses the whole answer as a failure before the first send.
-  for (const body of args.bodies) refuseGarbledText(body);
+  for (const body of args.bodies) {
+    refuseGarbledText(body);
+    if (parentTextBlock(body)) throw new LinqSendError(PARENT_TEXT_BLOCKED, 0, true);
+  }
   if (args.beforeSend) await args.beforeSend();
   const plain = args.stamps?.some((stamp) => stamp !== undefined) === true;
   const keys = args.bodies.map((_body, index) => textDedupeKey(args.setKey, index));

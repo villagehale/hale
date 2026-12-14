@@ -91,6 +91,7 @@ import {
   sendResolvingNewChat,
 } from '~/lib/channel/outbound-transport';
 import { endUnconfirmedParentSend } from '~/lib/channel/parent-send';
+import { PARENT_TEXT_BLOCKED, parentTextBlock } from '~/lib/channel/parent-text-send-gate';
 import type { threadProactiveMessage } from '~/lib/channel/thread';
 import {
   type CrisisPager,
@@ -119,6 +120,8 @@ import {
 import { optOutGuestRemindersOnStop } from '~/lib/party/store';
 import { RATE_LIMITS } from '~/lib/rate-limit/config';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
+import { loadLiveAsks } from '~/lib/signup/asks';
+import { authorizedSignupEnabled } from '~/lib/signup/flag';
 import { bodyWithoutTextStartToken } from '~/lib/text-start/grammar';
 import type { TextStartJoinOutcome } from '~/lib/text-start/join';
 import { rememberTextStart } from '~/lib/text-start/store';
@@ -261,7 +264,7 @@ import { readKnownOptOut, rememberOptOut } from './opt-out-store';
 import { optOutHoldUntilStopCommitsEnabled } from './opt-out-turn-flags';
 import { withIntakePhoneLock } from './phone-lock';
 import { bindFirstTextInbound, firstTextCityAgesForInbound } from './plan-v2-turn';
-import { type ProvisionChild, provisionFromIntake } from './provision';
+import { type ProvisionChild, openFamilyOnFirstText, provisionFromIntake } from './provision';
 import { INTAKE_RADAR_WEEKEND_PICK_TEMPLATE_KEY, type RadarComposer } from './radar';
 import { FIRST_FIND_BEAT, FIRST_FIND_DUE_HOURS } from './radar-voice';
 import { registrationLinesAlreadySent } from './registration-bubbles';
@@ -666,8 +669,16 @@ async function handleBoundInbound(
     // VIL-683 · the send seam refused a garbled reply its writer had already drafted
     // twice. Nothing went out and nothing stands in for it; the turn ends here by name
     // rather than as a webhook failure. sendAndRecord put it on the family's audit trail.
-    if (!isGarbledRefusal(err)) throw err;
-    console.warn({ code: GARBLED_TEXT }, 'intake: a garbled reply was refused - nothing sent');
+    if (
+      !isGarbledRefusal(err) &&
+      !(err instanceof LinqSendError && err.code === PARENT_TEXT_BLOCKED)
+    ) {
+      throw err;
+    }
+    console.warn(
+      { code: err instanceof LinqSendError ? err.code : GARBLED_TEXT },
+      'intake: a reply was refused - nothing sent',
+    );
     return { status: 'reply_garbled' };
   }
   // The hand-off carries a failed opt-out read with the text itself, so the router's guard
@@ -1074,6 +1085,29 @@ async function runIntakeTurn(
     );
   }
 
+  // VIL-332: createSession commits before send. A leftover awaiting_details
+  // row with no outbound is not details — it is a first-hello that never
+  // left. handleDetails would extract / HELP / provision and skip greeting().
+  if (session.state === 'awaiting_details' && !transcriptHasOutbound(session.transcript)) {
+    return claimedTurn(database, inbound, now, () =>
+      deliverFirstHelloReporting(
+        database,
+        { session, phoneE164, inbound, now },
+        deps,
+        session.sourceCode,
+      ),
+    );
+  }
+
+  if (
+    session.familyId &&
+    session.userId &&
+    !carrierKeyword(inbound.body) &&
+    (await signupAskIsLive(database, session.familyId, session.userId, now))
+  ) {
+    return { status: 'ignored', reason: 'no_open_conversation' };
+  }
+
   if (session.state === 'awaiting_watch_reply' || session.state === 'awaiting_clarify') {
     return claimedTurn(database, inbound, now, () =>
       handleWatchReply(database, { session, phoneE164, inbound, now }, deps),
@@ -1095,20 +1129,6 @@ async function runIntakeTurn(
   if (session.state === 'awaiting_ladder') {
     return claimedTurn(database, inbound, now, () =>
       handleLadder(database, { session, phoneE164, inbound, now }, deps),
-    );
-  }
-
-  // VIL-332: createSession commits before send. A leftover awaiting_details
-  // row with no outbound is not details — it is a first-hello that never
-  // left. handleDetails would extract / HELP / provision and skip greeting().
-  if (session.state === 'awaiting_details' && !transcriptHasOutbound(session.transcript)) {
-    return claimedTurn(database, inbound, now, () =>
-      deliverFirstHelloReporting(
-        database,
-        { session, phoneE164, inbound, now },
-        deps,
-        session.sourceCode,
-      ),
     );
   }
 
@@ -1556,7 +1576,10 @@ async function sendMapBubbles(
   // VIL-683 · every bubble is checked before the first goes: a garbled one leaves the whole
   // map owed, so the parent never has the bubbles before it.
   try {
-    for (const bubble of toSend) refuseGarbledText(bubble);
+    for (const bubble of toSend) {
+      if (parentTextBlock(bubble)) throw new LinqSendError(PARENT_TEXT_BLOCKED, 0, true);
+      refuseGarbledText(bubble);
+    }
   } catch (err) {
     if (!isGarbledRefusal(err)) throw err;
     if (ctx.session.familyId) {
@@ -1692,6 +1715,14 @@ async function sendAndRecord(
   templateKey?: string,
 ): Promise<{ transcript: TranscriptEntry[]; channelMessageId: string | null }> {
   const opened = openEscapedNewlines(body);
+  const blocked = parentTextBlock(opened);
+  if (blocked) {
+    console.warn(
+      { code: PARENT_TEXT_BLOCKED, block: blocked },
+      'intake: parent text refused — not sent',
+    );
+    throw new LinqSendError(PARENT_TEXT_BLOCKED, 0, true);
+  }
   if (opened.trim().length === 0) {
     console.error({ reason: 'empty_outbound' }, 'intake: outbound not sent');
     return { transcript, channelMessageId: null };
@@ -1959,7 +1990,16 @@ async function recordInbound(
       entry,
       ctx.now,
     );
-    return { transcript, channelMessageId: id };
+    // The ledger row is the send. The session transcript still carries the inbound so
+    // the funnel can count the texts that happened before provisioning finished.
+    const next = transcript.some(
+      (item) => item.direction === 'in' && item.providerId === inbound.providerId,
+    )
+      ? transcript
+      : [...transcript, entry];
+    ctx.session.transcript = next;
+    await saveSession(database, ctx.session, { transcript: next }, ctx.now);
+    return { transcript: next, channelMessageId: id };
   }
   if (
     transcript.some((item) => item.direction === 'in' && item.providerId === inbound.providerId)
@@ -2423,13 +2463,61 @@ async function deliverFirstHelloReporting(
   }
 }
 
+function carrierKeyword(body: string): boolean {
+  const word = body.trim().toLowerCase();
+  return (
+    word === 'stop' ||
+    word === 'start' ||
+    word === 'help' ||
+    word === 'arret' ||
+    word === 'arrêt' ||
+    word === 'aide' ||
+    word === 'unsubscribe'
+  );
+}
+
+/** A stamped signup ask is the handler's turn, including a yes still inside intake. */
+async function signupAskIsLive(
+  database: Database,
+  familyId: string,
+  parentUserId: string,
+  now: Date,
+): Promise<boolean> {
+  if (!authorizedSignupEnabled(familyId)) return false;
+  const asks = await loadLiveAsks(database, {
+    familyId,
+    parentUserId,
+    now,
+    openQuestions: [],
+  });
+  return asks.length > 0;
+}
+
+async function ensureIntakeFamily(
+  database: Database,
+  session: IntakeSession,
+  phoneE164: string,
+  now: Date,
+): Promise<IntakeSession> {
+  if (session.familyId && session.userId) return session;
+  const opened = await openFamilyOnFirstText(database, {
+    phoneE164,
+    sourceCode: session.sourceCode,
+  });
+  session.familyId = opened.familyId;
+  session.userId = opened.userId;
+  await saveSession(database, session, { familyId: opened.familyId, userId: opened.userId }, now);
+  return session;
+}
+
 async function deliverFirstHello(
   database: Database,
   args: { session: IntakeSession; phoneE164: string; inbound: Inbound; now: Date },
   deps: IntakeDeps,
   _sourceCode: string | null,
 ): Promise<IntakeOutcome> {
-  return friendOnboardingTurn(database, args, deps, true);
+  const session = await ensureIntakeFamily(database, args.session, args.phoneE164, args.now);
+  return friendOnboardingTurn(database, { ...args, session }, deps, true);
 }
 
 /**
@@ -5254,40 +5342,33 @@ async function provision(
   const children = discoveryOn
     ? gathered.children.map((child) => ({ ...child, name: kidFirstName(child.name) }))
     : gathered.children;
-  let familyId: string;
-  let userId: string;
-  if (session.familyId && session.userId) {
-    familyId = session.familyId;
-    userId = session.userId;
-  } else {
-    const provisioned = await provisionFromIntake(database, {
-      phoneE164,
-      phoneHash: session.phoneHash,
-      children,
-      location,
-      sourceCode: session.sourceCode,
-      firstMessage: firstInbound?.body ?? inbound.body,
-      transcript: gathered.transcript,
-      now,
-      language,
-      linqContactCardClaim: session.linqContactCardClaim,
-    });
-    familyId = provisioned.familyId;
-    userId = provisioned.userId;
-    // VIL-532: the channel row commits inside provisionFromIntake. Link the
-    // session before radar / voice, which can throw, so a retry does not insert
-    // a second SMS channel and does not leave the family unlinked.
-    await saveSession(
-      database,
-      session,
-      {
-        collected: gathered.collected,
-        familyId,
-        userId,
-      },
-      now,
-    );
-  }
+  const household = await provisionFromIntake(database, {
+    phoneE164,
+    phoneHash: session.phoneHash,
+    children,
+    location,
+    sourceCode: session.sourceCode,
+    firstMessage: firstInbound?.body ?? inbound.body,
+    transcript: gathered.transcript,
+    now,
+    language,
+    linqContactCardClaim: session.linqContactCardClaim,
+  });
+  const familyId = household.familyId;
+  const userId = household.userId;
+  // VIL-532: the channel row commits inside provisionFromIntake. Link the
+  // session before radar / voice, which can throw, so a retry does not insert
+  // a second SMS channel and does not leave the family unlinked.
+  await saveSession(
+    database,
+    session,
+    {
+      collected: gathered.collected,
+      familyId,
+      userId,
+    },
+    now,
+  );
 
   const locationRequest = session.firstTouch?.locationRequest;
   if (locationRequest) {

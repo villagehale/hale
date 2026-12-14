@@ -207,3 +207,51 @@ describe('an intake class link, then a connect card, then yes', () => {
     if (offer && 'body' in offer) expect(offer.offerId).toBeUndefined();
   });
 });
+
+const ENROLL = 'https://anc.ca.apm.activecommunities.com/toronto/activity/search/enroll/208717';
+
+describe('an enroll link', () => {
+  it('stores the offer on the family without reading the page', async () => {
+    const seeded = await seedFamily(db.database);
+    await seedChild(db.database, seeded.familyId, 'Leo', 84, undefined, NOW);
+    const readActivity = vi.fn(async () => {
+      throw new Error('page read');
+    });
+    const offer = await intakeActivityReply(
+      {
+        parentWords: `swim for Leo ${ENROLL}`,
+        signupAsk: true,
+        childName: 'Leo',
+        language: 'en',
+        now: NOW,
+        timeZone: 'America/Toronto',
+        familyId: seeded.familyId,
+        parentUserId: seeded.parentUserId,
+        database: db.database,
+      },
+      {
+        readActivity,
+        readTerms: async () => {
+          throw new Error('page read');
+        },
+        offerWriter: {
+          write: async (facts) =>
+            `${facts.childFirstName} — ${facts.sessions[0]?.label}. I'll fill it in and stop at payment. ${facts.registrationUrl}`,
+        },
+      },
+    );
+    expect(readActivity).not.toHaveBeenCalled();
+    if (!offer || !('offerId' in offer) || !offer.offerId) {
+      throw new Error('enroll link: no offer stored');
+    }
+    const [row] = await db.database
+      .select({
+        familyId: schema.authorizedSignupOffers.familyId,
+        registrationUrl: schema.authorizedSignupOffers.registrationUrl,
+      })
+      .from(schema.authorizedSignupOffers)
+      .where(eq(schema.authorizedSignupOffers.familyId, seeded.familyId));
+    expect(row?.familyId).toBe(seeded.familyId);
+    expect(row?.registrationUrl).toBe(ENROLL);
+  });
+});

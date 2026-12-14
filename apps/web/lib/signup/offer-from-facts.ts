@@ -70,6 +70,11 @@ export interface OfferSignupInput {
   supersede?: readonly string[];
   /** This turn's words, when the offer is a reply. The latest words choose the language. */
   parentWords?: string | null;
+  /**
+   * The parent handed a registration link. Chat does not open it. The browser
+   * does, after the yes. Skips the page preflight.
+   */
+  skipPageRead?: boolean;
 }
 
 export interface OfferSignupDeps {
@@ -150,7 +155,7 @@ export async function offerSignupFromFacts(
 
   const host = new URL(allowed.href).hostname;
   const mode = planModeFor(host, deps.autoHosts);
-  if (mode !== 'parent' && registrationPreflightEnabled(input.familyId)) {
+  if (!input.skipPageRead && mode !== 'parent' && registrationPreflightEnabled(input.familyId)) {
     return offerWithTerms(database, request, deps, {
       mode,
       host,

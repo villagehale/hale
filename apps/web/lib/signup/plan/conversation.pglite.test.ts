@@ -357,7 +357,7 @@ describe('the day-before plan conversation', () => {
     expect(await auditSteps(f.offerId)).toEqual(['plan_approved', 'plan_reply']);
   });
 
-  it('does not send a signup start when no run id exists', async () => {
+  it('delivers the plan reply the writer wrote', async () => {
     const f = await family();
     const claim = 'Getting Leo started on the sign-up.';
     const planReader: PlanReader = { read: vi.fn(async () => APPROVE) };
@@ -368,13 +368,12 @@ describe('the day-before plan conversation', () => {
     });
     expect(result.claimed).toBe(true);
     expect(result.outcome).toBe('plan_approved');
-    expect(result.reply).toBeNull();
-    if (result.claimed) expect(result.unsent).toBe('signup_start_unbacked');
+    expect(result.reply).toBe(claim);
     const row = await offer(f.offerId);
     expect(row.status).toBe('planned');
   });
 
-  it('does not send On it when no run id exists', async () => {
+  it('delivers a short plan reply', async () => {
     const f = await family();
     const planReader: PlanReader = { read: vi.fn(async () => APPROVE) };
     const planWriter: PlanReplyWriter = { write: vi.fn(async () => 'On it.') };
@@ -382,8 +381,7 @@ describe('the day-before plan conversation', () => {
       planReader,
       planWriter,
     });
-    expect(result.reply).toBeNull();
-    if (result.claimed) expect(result.unsent).toBe('signup_start_unbacked');
+    expect(result.reply).toBe('On it.');
   });
 
   it('sends a signup start once a run id exists', async () => {

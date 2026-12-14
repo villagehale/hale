@@ -901,7 +901,7 @@ describe('authorized signup runner', () => {
     expect(moments).not.toContain('starting');
   });
 
-  it('says it is filling the form only after the seat check passes', async () => {
+  it('does not announce a start on the in-page form, which has no browser run', async () => {
     const seeded = await familyWithOffer({ ageMonths: 36 });
     const order: string[] = [];
     let submitted = false;
@@ -956,10 +956,9 @@ describe('authorized signup runner', () => {
       },
     );
     expect(result.outcome).toBe('completed');
-    expect(start).toEqual({ chosenSessionLabel: 'Tue 4:30', acceptsSiteTerms: true });
-    expect(order.indexOf('snapshot')).toBeLessThan(order.indexOf('announce'));
-    expect(order.indexOf('announce')).toBeLessThan(order.indexOf('select'));
-    expect(order.indexOf('announce')).toBeLessThan(order.indexOf('fill'));
+    expect(start).toBeNull();
+    expect(order).not.toContain('write-start');
+    expect(order).not.toContain('announce');
   });
 
   it('re-asks at the new page price and anchors that ask', async () => {
@@ -3403,6 +3402,32 @@ describe('authorized signup runner', () => {
           approvalAsk: {
             write: async (facts) => {
               order.push(facts.moment);
+              expect(facts.runId).toBe('run-fixture');
+              return { bubbles: ["I'm filling in the form for Ada now."], attachLink: false };
+            },
+          },
+          announce: async (bubbles) => {
+            order.push('announce');
+            expect(bubbles.join('\n')).toContain('run-fixture');
+          },
+        });
+        expect(result.outcome).toBe('reached_checkout');
+        expect(order).toEqual(['run', 'starting', 'announce']);
+      });
+
+      it('does not announce a start when Browser Use returns no run id', async () => {
+        const seeded = await familyWithOffer({ ageMonths: 36, url: ACTIVENET });
+        await withProviderSession(seeded);
+        const order: string[] = [];
+        const run = vi.fn(async () => {
+          order.push('run');
+          return { ...CHECKOUT, runId: null };
+        });
+        await runAuthorizedSignup(db.database, await yes(seeded), {
+          browserUseSignup: { run },
+          approvalAsk: {
+            write: async (facts) => {
+              order.push(facts.moment);
               return { bubbles: ["I'm filling in the form for Ada now."], attachLink: false };
             },
           },
@@ -3410,8 +3435,7 @@ describe('authorized signup runner', () => {
             order.push('announce');
           },
         });
-        expect(result.outcome).toBe('reached_checkout');
-        expect(order).toEqual(['run', 'starting', 'announce']);
+        expect(order).toEqual(['run']);
       });
     });
   });

@@ -120,24 +120,6 @@ describe('the plan reply gate', () => {
     );
   });
 
-  it('refuses a start claim unless a run id is already on the facts', () => {
-    expect(planReplyViolations('Getting Leo started on the sign-up.', FACTS)).toContain(
-      'signup described as started and no run id exists',
-    );
-    expect(planReplyViolations('On it.', FACTS)).toContain(
-      'signup described as started and no run id exists',
-    );
-    expect(
-      planReplyViolations("I'll fill it in and stop at payment for you to tap.", FACTS),
-    ).not.toContain('signup described as started and no run id exists');
-    expect(
-      planReplyViolations('Getting Leo started on the sign-up.', {
-        ...FACTS,
-        signupRunId: 'run-1',
-      }),
-    ).not.toContain('signup described as started and no run id exists');
-  });
-
   it('tells the model not to ask for a yes when the family cannot start a signup', async () => {
     const facts: PlanReplyFacts = {
       ...FACTS,

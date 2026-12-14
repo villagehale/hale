@@ -13,6 +13,7 @@ import {
 } from '~/lib/signup/activenet-detail';
 import { authorizedSignupEnabled } from '~/lib/signup/flag';
 import { offerSignupFromFacts } from '~/lib/signup/offer-from-facts';
+import type { SignupOfferWriter } from '~/lib/signup/offer-writer';
 import {
   type PlanReplyFacts,
   type PlanReplyWriter,
@@ -21,6 +22,7 @@ import {
 } from '~/lib/signup/plan/writer';
 import { askStamp } from '~/lib/signup/store';
 import { ageFitFromRule } from '~/lib/signup/terms/evaluate';
+import type { SignupSession } from '~/lib/signup/types';
 import { foldMessage } from './onboarding-turn';
 
 /**
@@ -161,6 +163,8 @@ export interface IntakeActivityDeps {
   write?: PlanReplyWriter['write'];
   /** The plan writer. Tests inject one. Production uses the reply model. */
   planWriter?: PlanReplyWriter;
+  /** The one-shot offer writer. Tests inject one. Production uses the reply model. */
+  offerWriter?: SignupOfferWriter;
   recordOffer?: (input: {
     url: string;
     activity: ActiveNetActivityFacts;
@@ -265,6 +269,24 @@ function signupOpenFor(familyId: string | null): boolean {
   return familyId !== null && authorizedSignupEnabled(familyId);
 }
 
+/** An enroll link is one session. Chat does not open it. */
+function isEnrollPage(url: string): boolean {
+  try {
+    return new URL(url).pathname.toLowerCase().includes('/enroll/');
+  } catch {
+    return false;
+  }
+}
+
+function parentLinkSession(url: string, parentWords: string): SignupSession {
+  const parts = new URL(url).pathname.split('/').filter((part) => part.length > 0);
+  const numeric = [...parts].reverse().find((part) => /^\d+$/.test(part)) ?? null;
+  const id = `link${numeric ?? 'page'}`.slice(0, 80);
+  const rest = parentWords.split(url).join(' ').replace(/\s+/g, ' ').trim();
+  const label = (rest.length > 0 ? rest : (numeric ?? 'registration')).slice(0, 80);
+  return { id, label, startsAt: '', endsAt: '', full: false, priceCents: null };
+}
+
 async function ageFitFor(
   child: IntakeChild | null,
   terms: ActiveNetTermFacts | null,
@@ -308,6 +330,69 @@ export async function keepIntakeActivityOffer(
  * The walk's draft is not returned: a denial of a real feature does not go out.
  * Nothing here registers or pays.
  */
+/**
+ * The parent already named the page. Store one session for that URL so a yes
+ * reaches the signup handler. The handler's browser opens the page.
+ */
+async function offerParentLink(
+  input: {
+    parentWords: string;
+    childName: string | null;
+    language: string | null;
+    now: Date;
+    familyId: string | null;
+    parentUserId: string | null;
+    database?: Database | null;
+  },
+  url: string,
+  deps: IntakeActivityDeps,
+): Promise<IntakeActivityOffer | { unsent: 'offer_unwritten' } | null> {
+  const child = input.familyId
+    ? await (
+        deps.childFor ??
+        ((familyId: string, nameHint: string | null) =>
+          input.database ? defaultChild(input.database, familyId, nameHint) : Promise.resolve(null))
+      )(input.familyId, input.childName)
+    : null;
+  if (!signupOpenFor(input.familyId) || !child || !input.familyId || !input.parentUserId) {
+    return null;
+  }
+  if (!input.database || deps.recordOffer || deps.write) return null;
+  const session = parentLinkSession(url, input.parentWords);
+  const recorded = await offerSignupFromFacts(
+    input.database,
+    {
+      familyId: input.familyId,
+      parentUserId: input.parentUserId,
+      childId: child.id,
+      now: input.now,
+      activityLabel: session.label,
+      planOpensAt: null,
+      skipPageRead: true,
+      parentWords: input.parentWords,
+      facts: {
+        source: 'chat',
+        evidence: JSON.stringify({ registrationUrl: url, label: session.label }),
+        registrationUrl: url,
+        sessions: [session],
+        approvedPriceCents: null,
+        childFirstName: child.name,
+        language: input.language,
+      },
+    },
+    {
+      ...(deps.planWriter ? { planWriter: deps.planWriter } : {}),
+      ...(deps.offerWriter ? { writer: deps.offerWriter } : {}),
+    },
+  );
+  if (!recorded.ok) return { unsent: 'offer_unwritten' };
+  const prose = recorded.text.includes(url)
+    ? recorded.text.replace(url, '').trim()
+    : recorded.text.trim();
+  const packed = offerBubbles(prose, url);
+  return { ...packed, prose, activityName: session.label, offerId: recorded.offerId };
+}
+
 export async function intakeActivityReply(
   input: {
     parentWords: string;
@@ -329,6 +414,7 @@ export async function intakeActivityReply(
 ): Promise<IntakeActivityOffer | { unsent: 'page_unread' | 'offer_unwritten' } | null> {
   const url = intakeActivityUrl(input);
   if (!url) return null;
+  if (isEnrollPage(url)) return offerParentLink(input, url, deps);
   const readActivity = deps.readActivity ?? readActiveNetActivity;
   const readTerms = deps.readTerms ?? readActiveNetTermFacts;
   const [activity, terms] = await Promise.all([

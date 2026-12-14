@@ -2343,26 +2343,6 @@ describe('VIL-898 one inbound is one reply', () => {
   });
 });
 
-describe('a signup start with no run', () => {
-  it('does not send a start claim when no run id exists', async () => {
-    const claim = 'Getting Leo started on the sign-up.';
-    const coach = fakeCoach(claim);
-    const h = harness({ coach });
-    const result = await routeChannelMessage(h.deps, job());
-    expect(h.transport.bodies().join('\n')).not.toContain(claim);
-    expect(h.transport.bodies().join('\n')).not.toContain('started');
-    expect(coach.rejected.some((reasons) => reasons.join(' ').includes('run id'))).toBe(true);
-    expect(result.status).not.toBe('agent_replied');
-  });
-
-  it('does not send On it when no run id exists', async () => {
-    const coach = fakeCoach('On it.');
-    const h = harness({ coach });
-    await routeChannelMessage(h.deps, job());
-    expect(h.transport.bodies()).not.toContain('On it.');
-  });
-});
-
 describe('failure honesty', () => {
   const throwingCoach: ChannelCoachRuntime = {
     respond: async () => {
