@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { AgentClient } from '@hale/agent';
 import { schema } from '@hale/db';
 import { eq, inArray } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -27,6 +28,11 @@ import {
 import { channelSmsNoteKey } from '~/lib/coach/note-key';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
+import { connectorItemScope } from '~/lib/integrations/kid-relevance/judge';
+import {
+  KID_VERDICT_TOOL,
+  type KidSkillInput,
+} from '~/lib/integrations/kid-relevance/skill-contract';
 import * as passportCopy from '~/lib/passport/copy';
 import type {
   ExtractedEvent,
@@ -48,6 +54,7 @@ import {
   seedFamily,
   seedIntegration,
 } from '~/lib/testing/pglite';
+import { structuredReply } from '~/lib/testing/structured-reply';
 import {
   EMAIL_ALERT_HOLD_MAX_HOURS,
   EMAIL_ALERT_TEMPLATE_KEY,
@@ -793,6 +800,93 @@ describe('the email_alert lane', () => {
     expect(h.transport.sent).toEqual([]);
     await expect(ledgerRows()).resolves.toEqual([]);
     await expect(offerRows()).resolves.toEqual([]);
+  });
+
+  it('a lane-off sweep still writes verdicts and sends nothing', async () => {
+    vi.stubEnv('EMAIL_ALERT_ENABLED', undefined);
+    const integrationId = await seedIntegration(
+      db.database,
+      family.familyId,
+      family.parentUserId,
+      'gmail',
+    );
+    const calls: KidSkillInput[] = [];
+    const respond = async (request: Record<string, unknown>) => {
+      const messages = request.messages as { content: string }[];
+      const input = JSON.parse(messages[0]?.content ?? '{}') as KidSkillInput;
+      calls.push(input);
+      return structuredReply(
+        request,
+        KID_VERDICT_TOOL,
+        {
+          verdicts: input.items.map((item) => ({
+            ref: item.ref,
+            reason: 'about the children',
+            verdict: 'kid',
+            childName: null,
+          })),
+        },
+        { input_tokens: 1, output_tokens: 1 },
+      );
+    };
+    const client = {
+      messages: {
+        create: respond,
+        stream: (request: Record<string, unknown>) => ({ finalMessage: () => respond(request) }),
+      },
+    } as unknown as AgentClient;
+    const h = harness();
+    h.ports.screenFamily = (envelope) =>
+      connectorItemScope(
+        db.database,
+        {
+          familyId: family.familyId,
+          integrationId,
+          source: 'gmail',
+          itemKey: envelope.messageId,
+          title: [envelope.subject, envelope.snippet].filter(Boolean).join(' ').slice(0, 500),
+          sender: envelope.from,
+          now: NOW,
+          deadline: new Date('2099-01-01T00:00:00.000Z'),
+        },
+        client,
+      );
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+
+    const outcomes = await alertParentForGmailSweep(
+      db.database,
+      sweepInput({ integrationId }),
+      h.ports,
+    );
+
+    expect(outcomes).toEqual([
+      { alert: 'lane_off', booking: null, going: null },
+      { alert: 'lane_off', booking: null, going: null },
+    ]);
+    expect(h.transport.sent).toEqual([]);
+    expect(h.classifyCalls).toBe(0);
+    expect(calls).toHaveLength(2);
+    const verdicts = await db.database
+      .select({
+        itemKey: schema.kidRelevanceVerdicts.itemKey,
+        verdict: schema.kidRelevanceVerdicts.verdict,
+      })
+      .from(schema.kidRelevanceVerdicts)
+      .where(eq(schema.kidRelevanceVerdicts.familyId, family.familyId));
+    expect(verdicts.map((row) => row.itemKey).sort()).toEqual(['m1', 'm2']);
+    expect(verdicts.every((row) => row.verdict === 'kid')).toBe(true);
+    expect(info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        familyId: family.familyId,
+        integrationId,
+        envelopes: 2,
+        judged: 2,
+        held: 0,
+        sent: 0,
+      }),
+      'gmail sweep: lane_off',
+    );
+    await expect(ledgerRows()).resolves.toEqual([]);
   });
 
   it('alertParentForGmailSweep: the backfill pass is held by its caller (backfillBookedMail), not per envelope here', async () => {
