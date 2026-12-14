@@ -24,7 +24,6 @@ import {
   resolveLlmProvider,
 } from '../../../../packages/agent/src/claude-provider.mjs';
 import { geminiModelForJudge } from '../../../../packages/agent/src/gemini-grader.mjs';
-import { recordedReplayKey } from './recorded-replay.mjs';
 
 // Not a live key. Cached replays still ask modelConfigured(), which skips the
 // replay client when GEMINI_API_KEY is unset ("the lane never called its model").
@@ -259,14 +258,8 @@ export function agentCacheMaterial(request, prompt) {
 
 export async function cacheGet(key) {
   const path = join(CACHE_DIR, `${key}.json`);
-  if (existsSync(path)) return JSON.parse(await readFile(path, 'utf8'));
-  // A recording made before the subject or judge model id moved. The file is
-  // unchanged; the new key addresses it. A live re-record writes the new key.
-  const previous = recordedReplayKey(key);
-  if (!previous) return undefined;
-  const previousPath = join(CACHE_DIR, `${previous}.json`);
-  if (!existsSync(previousPath)) return undefined;
-  return JSON.parse(await readFile(previousPath, 'utf8'));
+  if (!existsSync(path)) return undefined;
+  return JSON.parse(await readFile(path, 'utf8'));
 }
 
 export async function cachePut(key, value) {
