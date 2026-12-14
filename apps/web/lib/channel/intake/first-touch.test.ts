@@ -1429,7 +1429,7 @@ describe('friend voice onboarding', () => {
     expect(body.trim().endsWith('?')).toBe(true);
   });
 
-  it('retries once, then sends nothing and pages #ops when the model cannot write the turn', async () => {
+  it('tries the rescue write too, then sends nothing and pages #ops when the model cannot write', async () => {
     vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.example/ops');
     const pages: string[] = [];
@@ -1454,7 +1454,8 @@ describe('friend voice onboarding', () => {
       };
       const outcome = await handleInboundSms(fake.db, inbound(transport, 'M5V 2T6'), broken);
       expect(outcome).toEqual({ status: 'first_touch_unsent', reason: 'model_failed' });
-      expect(attempts).toBe(2);
+      // Two writes, then the rescue. It throws too, so nothing is sent.
+      expect(attempts).toBe(3);
       expect(transport.bodies()).toEqual([]);
       expect(pages).toHaveLength(1);
       expect(pages[0]).toContain('onboarding friend voice unsent');
