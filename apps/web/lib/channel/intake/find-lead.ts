@@ -61,7 +61,8 @@ function hasQuestion(bubbles: readonly string[]): boolean {
  */
 export async function runFindLead<T>(input: {
   find: Promise<T>;
-  known: () => Promise<readonly string[]>;
+  /** `after_listing` means these bubbles follow a listing, so the ask is not the name. */
+  known: (when?: 'after_listing') => Promise<readonly string[]>;
   hasLine: (value: T) => boolean;
   isEmpty: (value: T) => boolean;
   composeResults: (value: T) => Promise<readonly string[]>;
@@ -121,7 +122,7 @@ export async function runFindLead<T>(input: {
     let bubbles = ready.bubbles;
     if (bubbles.length === 0) return false;
     if (ready.kind === 'results' && !knownSent && !hasQuestion(bubbles)) {
-      const ask = clean(await input.known());
+      const ask = clean(await input.known('after_listing'));
       if (ask.length > 0) bubbles = [...bubbles, ...ask];
     }
     await input.deliver(bubbles);

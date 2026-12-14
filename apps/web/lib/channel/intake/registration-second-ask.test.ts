@@ -119,6 +119,8 @@ describe('a second registration ask does not restate the opening', () => {
     const saved = await loadOpenSession(fake.db, PHONE);
     const marked = saved?.transcript.filter((entry) => entry.registration === true) ?? [];
     expect(marked.map((entry) => entry.body)).toEqual([DATE, PAGE]);
+    const linkAt = transport.bodies().findIndex((body) => body.includes(PAGE));
+    expect(transport.bodies().slice(linkAt).join('\n')).not.toMatch(/What should I call you/i);
 
     const before = transport.bodies().length;
     await say(deps, fake, transport, ASK);
@@ -139,6 +141,8 @@ describe('a second registration ask does not restate the opening', () => {
     const saved = await loadOpenSession(fake.db, PHONE);
     const marked = saved?.transcript.filter((entry) => entry.registration === true) ?? [];
     expect(marked.map((entry) => entry.body)).toEqual([DATE, PAGE]);
+    const linkAt = transport.bodies().findIndex((body) => body.includes(PAGE));
+    expect(transport.bodies().slice(linkAt).join('\n')).not.toMatch(/What should I call you/i);
 
     const before = transport.bodies().length;
     await say(deps, fake, transport, ASK);

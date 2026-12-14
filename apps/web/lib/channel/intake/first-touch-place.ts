@@ -83,25 +83,6 @@ export interface FirstTouchPlace {
 const POSTAL_IN_TEXT =
   /(?:^|[^A-Za-z0-9])([ABCEGHJKLMNPRSTVXY]\d[A-Za-z])(?:[ -]?(\d[A-Za-z]\d))?(?![A-Za-z0-9])/i;
 const ZIP_ONLY = /^(\d{5})(?:-(\d{4}))?[.!?]*$/;
-/**
- * A ZIP in a sentence counts when one of these is a whole word in the window
- * before it. Tokens, not a `\b(a|b)\b` regex: that shape is the word-list
- * allowlist, and it may only shrink.
- */
-const PLACE_WORDS = new Set([
-  'zip',
-  'zips',
-  'postal',
-  'postcode',
-  'live',
-  'lives',
-  'living',
-  'located',
-  'in',
-  'from',
-  'near',
-  'around',
-]);
 
 /**
  * A postal code or a city the model already pulled out as its own field.
@@ -157,29 +138,13 @@ function fromPostal(postal: PostalContext): FirstTouchPlace {
 }
 
 /**
- * A US ZIP the parent gave as a place. The whole message, or a ZIP after a
- * place word ("in", "zip", "near"). A 5-digit run inside a token, a price, or
- * an order number is not one: treating it as a ZIP names a town they never gave.
+ * A US ZIP the parent gave as the whole message. A 5-digit run inside a
+ * sentence is not one: treating it as a ZIP names a town they never gave.
  */
 function offeredUsZip(body: string): string | null {
   const only = ZIP_ONLY.exec(body.trim());
-  if (only?.[1]) return only[2] ? `${only[1]}-${only[2]}` : only[1];
-  const tokens = /(?:^|[^A-Za-z0-9])(\d{5})(?:-(\d{4}))?(?![A-Za-z0-9])/g;
-  for (const match of body.matchAll(tokens)) {
-    const zip = match[1];
-    if (!zip || match.index === undefined) continue;
-    const before = body.slice(Math.max(0, match.index - 40), match.index);
-    if (!windowHasPlaceWord(before)) continue;
-    return match[2] ? `${zip}-${match[2]}` : zip;
-  }
-  return null;
-}
-
-function windowHasPlaceWord(before: string): boolean {
-  for (const token of before.toLowerCase().split(/[^a-z]+/)) {
-    if (PLACE_WORDS.has(token)) return true;
-  }
-  return false;
+  if (!only?.[1]) return null;
+  return only[2] ? `${only[1]}-${only[2]}` : only[1];
 }
 
 function postalIn(body: string): PostalContext | null {

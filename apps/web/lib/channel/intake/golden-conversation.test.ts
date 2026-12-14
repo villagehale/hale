@@ -440,26 +440,23 @@ describe('golden onboarding conversation', () => {
     expect(ages.bodies.join('\n')).not.toMatch(/Swim/);
     assertTypingUntilSend(ages.marks);
 
-    // Step 4: the map in its own bubbles with no question, then the name ask on its own.
+    // The map in its own bubbles with no question. No name ask follows the listing.
     const shown = await talk.say("she's 4");
     expect(shown.bodies.length).toBeGreaterThanOrEqual(2);
-    const nameAsk = shown.bodies.at(-1) ?? '';
-    const map = shown.bodies.slice(0, -1).join('\n');
-    expect(map).toContain('Swim at the rec centre');
-    expect(map).not.toContain('?');
-    expect(map).not.toMatch(/which (one|of these)/i);
-    expect(nameAsk).toMatch(/What should I call you\?$/);
-    expect(nameAsk).not.toContain('Swim');
+    const programs = shown.bodies.filter((body) => body.includes('Swim at the rec centre'));
+    expect(programs.length).toBeGreaterThan(0);
+    expect(programs.join('\n')).not.toContain('?');
+    expect(programs.join('\n')).not.toMatch(/which (one|of these)/i);
+    expect(shown.bodies.join('\n')).not.toMatch(/What should I call you/i);
+    expect(shown.bodies.join('\n')).toMatch(/email for the dates/);
     assertTypingUntilSend(shown.marks);
 
     // Step 5: Gmail, its own turn, the link in the card.
     const parent = await talk.say('Dana');
-    const gmail = parent.bodies.join('\n');
-    expect(gmail.replace(/\nhttps:\/\/\S+/g, '')).toMatch(
-      /Dana, want me to watch school and camp email for the dates\?$/,
-    );
+    const gmail = shown.bodies.join('\n');
     expect(gmail).toMatch(/https:\/\//);
     expect(gmail).toContain('to=gmail');
+    expect(parent.bodies.join('\n')).not.toMatch(/What should I call you/i);
     assertTypingUntilSend(parent.marks);
 
     // A yes to Gmail gets the receipt for the yes: no question, no second
@@ -642,11 +639,11 @@ describe('golden onboarding conversation', () => {
   it('takes two items from one message, shows the map, and asks the next missing one', async () => {
     const talk = conversation();
     const first = await talk.say('M5V 2T6, Maya is 4');
-    const map = first.bodies.slice(0, -1).join('\n');
-    const ask = first.bodies.at(-1) ?? '';
-    expect(map).toContain('Swim at the rec centre');
-    expect(map).not.toContain('?');
-    expect(ask).toMatch(/What should I call you\?$/);
+    const programs = first.bodies.filter((body) => body.includes('Swim at the rec centre'));
+    expect(programs.length).toBeGreaterThan(0);
+    expect(programs.join('\n')).not.toContain('?');
+    expect(first.bodies.join('\n')).toMatch(/email for the dates/);
+    expect(first.bodies.join('\n')).not.toMatch(/What should I call you/i);
     expect(first.bodies.join('\n')).not.toMatch(/How old/);
     expect(first.bodies.join('\n')).not.toMatch(/postal code\?$/);
     expect(first.bodies.join('\n')).not.toMatch(/which (one|of these)/i);
@@ -688,7 +685,7 @@ describe('golden onboarding conversation', () => {
     await talk.say("she's 4");
     const name = await talk.say('is this private?');
     expect(name.bodies.join('\n')).toContain('I only keep what you send');
-    expect(name.bodies.join('\n')).toMatch(/What should I call you\?$/);
+    expect(name.bodies.join('\n')).not.toMatch(/What should I call you/i);
 
     await talk.say('Dana');
     const email = await talk.say('what is the weather?');
@@ -764,9 +761,10 @@ describe('golden onboarding conversation', () => {
     expect(stopAt).toBeGreaterThan(searchAt);
     expect(turn.marks.slice(searchAt + 1, stopAt)).toContain('typing-start');
     assertTypingUntilSend(turn.marks);
-    expect(turn.bodies.slice(0, -1).join('\n')).toContain('Swim at the rec centre');
-    expect(turn.bodies.slice(0, -1).join('\n')).not.toContain('?');
-    expect(turn.bodies.at(-1)).toMatch(/What should I call you\?$/);
+    const programs = turn.bodies.filter((body) => body.includes('Swim at the rec centre'));
+    expect(programs.join('\n')).toContain('Swim at the rec centre');
+    expect(programs.join('\n')).not.toContain('?');
+    expect(turn.bodies.join('\n')).not.toMatch(/What should I call you/i);
   });
 
   it('does not hold the first reply for a slow card setup', async () => {

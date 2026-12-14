@@ -47,6 +47,7 @@ const FALSE_PRIVACY =
   /never (?:see|read|look at)|(?:won't|will not|don't|do not) (?:see|read|look at) (?:your )?(?:work|personal|other|private)|stays? between you|only (?:see|read) (?:the )?kids?['’]? (?:stuff|mail|email)/i;
 const STOP_WORDING = /\bSTOP\b|unsubscribe/;
 const WHICH_ONE = /which (?:one|of these|ones?)\b/i;
+const NAME_AFTER_LISTING = /what (?:should|do) i call you|what'?s your name|your name\?/i;
 const NUMBERED = /^\d+\.\s/m;
 const LINK = /https?:\/\/\S+/;
 
@@ -161,10 +162,11 @@ export function liveViolations(replay: LiveReplay, expect: LiveExpectations): st
     }
     if (mapText.includes('?')) out.push('map carries a question mark');
     if (WHICH_ONE.test(mapText)) out.push('map asks which one');
-    const after = mapTurn.bubbles.slice(firstMap + mapBubbles.length);
-    const nameAsk = after.find((bubble) => /\?/.test(bubble));
-    if (!nameAsk) out.push('name not asked as its own message after the map');
-    else if (mapBubble(nameAsk)) out.push('name ask shares a bubble with the map');
+    const mapIndex = replay.turns.indexOf(mapTurn);
+    const fromListing = replay.turns.slice(mapIndex).flatMap((turn) => turn.bubbles);
+    if (fromListing.some((bubble) => NAME_AFTER_LISTING.test(bubble))) {
+      out.push('name asked after a listing');
+    }
   }
 
   // The parent's name: stored as given, never a kid's, never asked twice after it was given.

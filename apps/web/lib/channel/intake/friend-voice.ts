@@ -1937,7 +1937,6 @@ function draftReopensClosed(
 
 /** What the model is handed. No link, no family id, no phone. */
 export function friendVoiceContext(input: FriendVoiceInput): unknown {
-  const offered = offeredKidName(input);
   const checklist = input.checklist ?? null;
   const now = input.now ?? null;
   const today = now ? dayKeyIn(now, familyZone(input)) : null;
@@ -1989,20 +1988,15 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
     ...(intakeKatWalkEnabled() && closed.length > 0 ? { closed } : {}),
     ...(intakeKatWalkEnabled() && input.lastAsk ? { lastAsk: input.lastAsk } : {}),
     ...(intakeKatWalkEnabled() && input.holdOffers === true ? { holdOffers: true } : {}),
-    // A lone name is the kids' name, even while the checklist still has the place first.
     // Lit, `answering` is the thing this step (and Hale's last ask) is about, even when
     // an earlier optional item is still in `missing`. Dark keeps missing[0] so a
-    // recorded prompt keeps its bytes.
+    // recorded prompt keeps its bytes. A one-word message is not filed as a name here.
     answering: ASKS_NOTHING.has(input.step)
       ? null
-      : offered
-        ? 'kids'
-        : intakeKatWalkEnabled()
-          ? (itemForStep(input.step) ?? missing?.[0] ?? null)
-          : (missing?.[0] ?? null),
-    reading: offered
-      ? `parentWords is the child's name (${offered}). Keep it in children. Say it back. Do not ask the city or the ages again.`
-      : readingForModel(input),
+      : intakeKatWalkEnabled()
+        ? (itemForStep(input.step) ?? missing?.[0] ?? null)
+        : (missing?.[0] ?? null),
+    reading: readingForModel(input),
     // Lit, a field named `next` is spoken as "Next up". The same item rides as
     // `alsoOpen`, after `answering`. Dark keeps `next` so a recorded prompt keeps its bytes.
     ...(intakeKatWalkEnabled()
@@ -2013,7 +2007,7 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
             input.holdOffers === true ||
             (input.lastAsk != null && input.lastAsk === itemForStep(input.step))
               ? null
-              : alsoOpenAfter(offered ? 'kids' : (itemForStep(input.step) ?? null), missing),
+              : alsoOpenAfter(itemForStep(input.step) ?? null, missing),
         }
       : { next: ASKS_NOTHING.has(input.step) ? null : (missing?.[1] ?? null) }),
     facts: {
@@ -2108,88 +2102,21 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
 
 const PLAIN_YES =
   /^(?:ok(?:ay)?(?: fine| sure)?|fine|sure(?: thing)?|yes(?: please)?|yeah|yep|yup|go ahead|sounds good|let['’]?s do it|do it|oui|d['’]accord|ok d['’]accord)[.!]*$/i;
-const NOT_A_NAME = /^(?:no|nope|nah|hi|hey|hello)$/i;
 
 /**
- * Hellos the first text must not file as a child. A token set plus structure:
- * a listed hello with its last letter held, and a short Han hello whose every
- * character is a hello character. There is no greeting field on the tool.
+ * Hale's previous bubble asked for a name. The step is that ask, and the last
+ * Hale turn is marked as one. A city ask is not this. The model then decides
+ * whether the reply is a name.
  */
-const GREETING_TOKENS = new Set([
-  'hi',
-  'hey',
-  'hello',
-  'hola',
-  'bonjour',
-  'salut',
-  'ciao',
-  'namaste',
-  '你好',
-  '哈喽',
-  '嗨',
-  '您好',
-]);
-const CJK_HELLO_CHARS = new Set(['你', '好', '哈', '喽', '囉', '嗨', '您', '呀', '啊']);
-
-export function isLoneGreeting(text: string): boolean {
-  const stripped = text
-    .trim()
-    .replace(/^[\s¡¿"'“”「」]+/u, '')
-    .replace(/[\s!?.…,~，。！？、~～]+$/u, '')
-    .trim();
-  if (stripped.length === 0 || /\d/u.test(stripped)) return false;
-  if (elongatedGreeting(stripped.toLowerCase())) return true;
-  const chars = [...stripped];
-  return chars.length <= 4 && chars.every((char) => CJK_HELLO_CHARS.has(char));
-}
-
-function elongatedGreeting(folded: string): boolean {
-  for (const word of GREETING_TOKENS) {
-    if (!folded.startsWith(word)) continue;
-    const rest = folded.slice(word.length);
-    if (rest.length === 0) return true;
-    const last = word[word.length - 1] ?? '';
-    if (last !== '' && rest === last.repeat(rest.length)) return true;
-  }
-  return false;
-}
-
-/**
- * A greeting the model filed as a name is not one. No greeting classifier
- * exists on the tool; the words themselves are the check.
- */
-export function dropGreetingAsName<
-  T extends { childName?: string | null; messageOnlyName?: string | null },
->(composed: T): T {
-  const childName =
-    composed.childName && isLoneGreeting(composed.childName) ? null : composed.childName;
-  const messageOnlyName =
-    composed.messageOnlyName && isLoneGreeting(composed.messageOnlyName)
-      ? null
-      : composed.messageOnlyName;
-  if (childName === composed.childName && messageOnlyName === composed.messageOnlyName) {
-    return composed;
-  }
-  return { ...composed, childName, messageOnlyName };
-}
-
-/**
- * VIL-948. A whole message that is one name, while the kids' names are still open.
- * "Yes" and a greeting are not names. Dark, and once the kids are named, this is null
- * so the context keeps its bytes.
- */
-export function offeredKidName(
-  input: Pick<FriendVoiceInput, 'parentWords'> & {
-    checklist?: Pick<OnboardingChecklist, 'kids'> | null;
-  },
-): string | null {
-  if (!firstTextFriendReadEnabled()) return null;
-  if (input.checklist?.kids === true) return null;
-  if (isLoneGreeting(input.parentWords)) return null;
-  const trimmed = input.parentWords.trim().replace(/[.!]+$/u, '');
-  if (!/^\p{L}[\p{L}'’-]*$/u.test(trimmed)) return null;
-  if (PLAIN_YES.test(trimmed) || NOT_A_NAME.test(trimmed) || isLoneGreeting(trimmed)) return null;
-  return trimmed;
+export function haleAskedForAName(input: FriendVoiceInput): boolean {
+  const lastHale = [...input.recentTurns].reverse().find((turn) => turn.role === 'hale');
+  if (lastHale?.asked !== true) return false;
+  return (
+    input.step === 'kids_names' ||
+    input.step === 'names' ||
+    input.step === 'name_confirm' ||
+    input.step === 'name_reply'
+  );
 }
 const LONE_NAME = /^\p{Lu}[\p{L}'’-]+(?:\s\p{Lu}[\p{L}'’-]+)?[.!]?$/u;
 const YES_ITEMS = new Set<OnboardingItem>(['gmail', 'calendar', 'coparent']);
@@ -3904,10 +3831,14 @@ export async function speakFriend(
         capture = closeAccessOnNo(capture, input, composed);
       }
       if (firstTextFriendReadEnabled() && composed.expecting === true) capture.expecting = true;
-      // A greeting filed as a name is not one. No greeting field exists to read.
-      composed = dropGreetingAsName(composed);
-      // The model's fields, not the parent's words. An omitted field changes nothing.
-      if (input.parentWords.trim().length > 0) capture = applyModelAnswer(capture, composed);
+      // The model's name field, and only after Hale asked for a name. An omitted
+      // field changes nothing. A city ask does not store one.
+      if (input.parentWords.trim().length > 0) {
+        capture = applyModelAnswer(
+          capture,
+          haleAskedForAName(input) ? composed : { ...composed, childName: null },
+        );
+      }
       if (composed.deniesCapability === true) {
         noteRefusal({ reason: 'denies_capability', step: input.step, prompt }, 'unusable');
         if (!last) {
@@ -4799,22 +4730,10 @@ function replyAsksCityAndAges(reply: string): boolean {
   return /\bcity\b|\btown\b/i.test(reply) && /\bhow old\b|\bages?\b/i.test(reply);
 }
 
-function heldOfferedName(composed: FriendComposed, name: string): boolean {
-  const want = foldMessage(name);
-  // The tool capture stays unknown until this shape check. A name that does not
-  // pass it was not kept.
-  const capture = acceptOnboardingCapture(composed.capture);
-  const parent = capture.parentName ? foldMessage(capture.parentName) : '';
-  if (parent === want) return true;
-  return capture.children.some((child) => child.name != null && foldMessage(child.name) === want);
-}
-
 export function friendReadProblem(
   input: FriendVoiceInput,
   composed: FriendComposed,
 ): 'argued_name' | 'reasked' | 'expecting_age' | 'zip_unreacted' | 'postal_opener' | null {
-  const offered = offeredKidName(input);
-  if (offered && !heldOfferedName(composed, offered)) return 'argued_name';
   if (composed.arguedName === true) return 'argued_name';
   const prior = [...input.recentTurns].reverse().find((turn) => turn.role === 'hale');
   if (
@@ -5044,16 +4963,10 @@ export function retryProblem(
   switch (reason) {
     case 'model_fields':
       return 'The reply left out a decision field. Fill asksCount, asksName, speaksAsParent, joinInProse, messageIsYes, messageOnlyName, and questionBeforeList. Write the reply again.';
-    case 'argued_name': {
-      const name = input ? offeredKidName(input) : null;
-      return name
-        ? `Accept the name they gave (${name}), the first time, whatever it is. Put it in children. Say it back. Do not ask the city or the ages again. Never say it is not a name. Write the reply again.`
-        : 'Accept the name they gave, the first time, whatever it is. Never say it is not a name. Write the reply again.';
-    }
+    case 'argued_name':
+      return 'Accept the name they gave, the first time, whatever it is. Never say it is not a name. Write the reply again.';
     case 'reasked':
-      return input && offeredKidName(input)
-        ? 'You asked the city and the ages again after they gave a name. Say the name back and ask one thing you have not asked. Do not ask the city or the ages. Write the reply again.'
-        : 'You acknowledged an answer and asked the same thing again. Move on. Write the reply again.';
+      return 'You acknowledged an answer and asked the same thing again. Move on. Write the reply again.';
     case 'expecting_age':
       return 'They are expecting, and that answers ages. One warm short line in your own words, then one question about what they are looking for: an older sibling, prenatal or new-baby classes, or nothing yet. Do not ask how old the baby is. Do not invent an age or a birth date. Write the reply again.';
     case 'denies_capability':

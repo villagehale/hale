@@ -23,18 +23,15 @@ import {
   connectorJustClosed,
   createFriendVoiceComposer,
   dropQuestionSentences,
-  dropGreetingAsName,
   friendReadProblem,
   friendReplySchemaForTurn,
   friendVoiceContext,
   friendVoiceSystem,
   friendWeekAction,
-  isLoneGreeting,
   judgeFriendReply,
   katWalkProblem,
   lastInboundFact,
   nameAskVoiceInput,
-  offeredKidName,
   onboardingReplyMaxTokens,
   onboardingReplySchemaForTurn,
   onboardingReplyToolSchema,
@@ -1306,9 +1303,16 @@ describe('speakFriend', () => {
   it('starts a listing on the first program, one bubble each', () => {
     const programs = '周六亲子游泳，适合4岁。\n周六故事会，适合3到5岁。';
     expect(splitFindShowText('')).toEqual([]);
-    expect(splitFindShowText(programs)).toEqual(['周六亲子游泳，适合4岁。', '周六故事会，适合3到5岁。']);
+    expect(splitFindShowText(programs)).toEqual([
+      '周六亲子游泳，适合4岁。',
+      '周六故事会，适合3到5岁。',
+    ]);
     expect(
-      assembleFindShowBubbles('', [{ category: 'weekend', lines: ['swim', 'stories'] }], [programs]),
+      assembleFindShowBubbles(
+        '',
+        [{ category: 'weekend', lines: ['swim', 'stories'] }],
+        [programs],
+      ),
     ).toEqual(['周六亲子游泳，适合4岁。', '周六故事会，适合3到5岁。']);
   });
 
@@ -3498,7 +3502,7 @@ describe('first text friend read (VIL-948)', () => {
     };
   }
 
-  it('treats a lone name as the child, and a dark turn does not', () => {
+  it('does not file a one-word reply as the child when the previous bubble asked the city', async () => {
     const turn = blank({
       step: 'place',
       parentWords: 'True',
@@ -3507,24 +3511,32 @@ describe('first text friend read (VIL-948)', () => {
         {
           role: 'hale',
           body: 'Which city are you in, and how old are the kids?',
+          asked: true,
         },
       ],
     });
     const dark = friendVoiceContext(turn) as { answering: string | null; reading: string | null };
-    expect(offeredKidName(turn)).toBeNull();
     expect(dark.answering).toBe('postal');
     expect(dark.reading).toBeNull();
 
     vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
     const lit = friendVoiceContext(turn) as { answering: string | null; reading: string | null };
-    expect(offeredKidName(turn)).toBe('True');
-    expect(lit.answering).toBe('kids');
-    expect(lit.reading).toMatch(/True/);
-    expect(lit.reading).toMatch(/Do not ask the city or the ages/);
+    expect(lit.answering).not.toBe('kids');
+    expect(String(lit.reading ?? '')).not.toMatch(/child's name/);
+    const filed = await speakFriend(
+      {
+        async compose() {
+          return { reply: 'True.', asks: false, capture: {}, childName: 'True' };
+        },
+      },
+      turn,
+      { page: async () => undefined },
+    );
+    expect(filed.capture.children.map((child) => child.name)).not.toContain('True');
     vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
   });
 
-  it('does not take a lone greeting as the child, in any language', () => {
+  it('stores a name only when the previous bubble asked and the model extracted one', async () => {
     vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
     const greetings = [
       '你好',
@@ -3542,31 +3554,80 @@ describe('first text friend read (VIL-948)', () => {
       'heyyy',
     ];
     for (const greeting of greetings) {
-      const turn = blank({
+      const city = blank({
         step: 'place',
         parentWords: greeting,
         checklist: openChecklist,
         introduce: true,
+        recentTurns: [
+          {
+            role: 'hale',
+            body: 'Which city are you in, and how old are the kids?',
+            asked: true,
+          },
+        ],
       });
-      expect(isLoneGreeting(greeting), greeting).toBe(true);
-      expect(offeredKidName(turn), greeting).toBeNull();
-      const ctx = friendVoiceContext(turn) as { answering: string | null; reading: string | null };
+      const ctx = friendVoiceContext(city) as { answering: string | null; reading: string | null };
       expect(ctx.answering, greeting).not.toBe('kids');
       expect(String(ctx.reading ?? ''), greeting).not.toMatch(/child's name/);
+      const unspoken = await speakFriend(
+        {
+          async compose() {
+            return { reply: 'Hey.', asks: false, capture: {}, childName: greeting };
+          },
+        },
+        city,
+        { page: async () => undefined },
+      );
+      expect(
+        unspoken.capture.children.map((child) => child.name),
+        greeting,
+      ).not.toContain(greeting);
     }
-    expect(isLoneGreeting('Maya')).toBe(false);
-    expect(isLoneGreeting('明华')).toBe(false);
-    expect(
-      offeredKidName(blank({ step: 'place', parentWords: 'Maya', checklist: openChecklist })),
-    ).toBe('Maya');
-    expect(dropGreetingAsName({ childName: '你好', messageOnlyName: 'bonjour' })).toEqual({
-      childName: null,
-      messageOnlyName: null,
+
+    const asked = blank({
+      step: 'kids_names',
+      parentWords: 'Maya',
+      checklist: openChecklist,
+      recentTurns: [{ role: 'hale', body: "What are your kids' names?", asked: true }],
     });
-    expect(dropGreetingAsName({ childName: 'Maya', messageOnlyName: null })).toEqual({
-      childName: 'Maya',
-      messageOnlyName: null,
+    const kept = await speakFriend(
+      {
+        async compose() {
+          return { reply: 'Maya.', asks: false, capture: {}, childName: 'Maya' };
+        },
+      },
+      asked,
+      { page: async () => undefined },
+    );
+    expect(kept.capture.children.some((child) => child.name === 'Maya')).toBe(true);
+
+    const hello = blank({
+      step: 'kids_names',
+      parentWords: '你好',
+      checklist: openChecklist,
+      recentTurns: [{ role: 'hale', body: "What are your kids' names?", asked: true }],
     });
+    const modelSaidNo = await speakFriend(
+      {
+        async compose() {
+          return { reply: 'Hey.', asks: false, capture: {}, childName: null };
+        },
+      },
+      hello,
+      { page: async () => undefined },
+    );
+    expect(modelSaidNo.capture.children).toEqual([]);
+    const modelSaidYes = await speakFriend(
+      {
+        async compose() {
+          return { reply: '你好.', asks: false, capture: {}, childName: '你好' };
+        },
+      },
+      hello,
+      { page: async () => undefined },
+    );
+    expect(modelSaidYes.capture.children.some((child) => child.name === '你好')).toBe(true);
     vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
   });
 
@@ -3579,7 +3640,7 @@ describe('first text friend read (VIL-948)', () => {
       recentTurns: [{ role: 'hale', body: 'Which city are you in, and how old are the kids?' }],
     });
     expect(friendReadProblem(asked, draft('How old are your kids, and what city?'))).toBe(
-      'argued_name',
+      'reasked',
     );
     expect(
       friendReadProblem(

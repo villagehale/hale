@@ -164,6 +164,7 @@ import { coparentAnswered, coparentLinkAtStep, coparentStepMoot } from './copare
 import {
   COPARENT_STEP_TEMPLATE_KEY,
   INTAKE_COPARENT_ASK_TEMPLATE_KEY,
+  INTAKE_GMAIL_CARD_TEMPLATE_KEY,
   type IntakeGap,
   sourceCodeFromBody,
   venueForCode,
@@ -2603,6 +2604,15 @@ function linesOfFind(message: string): string[] {
     .map((line) => line.replace(/^\d+\.\s+/, ''));
 }
 
+/** A listing or a class link is already in the thread. Held lines that were never sent are not. */
+function listingAlreadySent(transcript: readonly TranscriptEntry[], findBody: string): boolean {
+  if (registrationAlreadySent(transcript) != null) return true;
+  const lines = linesOfFind(findBody).filter((line) => line.length > 0);
+  return lines.some((line) =>
+    transcript.some((entry) => entry.direction === 'out' && entry.body.includes(line)),
+  );
+}
+
 function friendAddress(ctx: SendContext): 'tu' | 'vous' {
   return ctx.pipe.isGroup ? 'vous' : 'tu';
 }
@@ -3063,14 +3073,14 @@ function givenFromStored(
 /** What the walk holds before this message, but for the co-parent step. */
 function coldTurnChecklist(
   session: IntakeSession,
-  args: { needsName: boolean; lineCount: number; inGroup: boolean },
+  args: { needsName: boolean; lineCount: number; inGroup: boolean; listingSent?: boolean },
 ): Omit<OnboardingChecklist, 'coparent'> {
   const given = session.firstTouch?.given ?? null;
   return {
     postal: placeSettled(session.firstTouch),
     kids: kidsKnown(session.collected.children, given),
     ages: agesKnown(session.collected.children, given),
-    name: nameKnown(given, args.needsName),
+    name: nameKnown(given, args.needsName) || args.listingSent === true,
     gmail: gmailAnswered(given),
     calendar: calendarAnswered(given),
     schedule: scheduleKnown(given, args.lineCount),
@@ -3103,6 +3113,7 @@ async function groupClosedTheWalk(
       needsName: await parentNeedsName(database, userId),
       lineCount: linesOfFind(progress.findBody).length,
       inGroup: false,
+      listingSent: listingAlreadySent(session.transcript, progress.findBody),
     }),
     coparent: true,
   });
@@ -3314,16 +3325,26 @@ async function deliverColdStartWeek(
       ({ transcript } = await sendAndRecord(database, ctx, text, deps, transcript));
     }
   };
-  const known = async (): Promise<string[]> => {
-    if (!args.stalePlaceAsk) return args.voiced ? [args.voiced] : [];
+  const known = async (when?: 'after_listing'): Promise<string[]> => {
+    // A listing or a class link is already out. The name is not the ask that follows it.
+    const nameClosed = when === 'after_listing' || args.registrationOpening != null;
+    if (!nameClosed && !args.stalePlaceAsk) return args.voiced ? [args.voiced] : [];
+    const checklist: OnboardingChecklist = nameClosed
+      ? { ...args.checklist, name: true }
+      : { ...args.checklist, postal: true, kids: true, ages: false };
     const ages = await friendSpeak(
       deps,
       { transcript, door: ctx.pipe },
-      friendFields('ages', args.language, friendAddress(ctx), {
-        ...common,
-        checklist: { ...args.checklist, postal: true, kids: true, ages: false },
-        listKind: 'none',
-      }),
+      friendFields(
+        friendStepForGap(onboardingMissing(checklist)[0], false),
+        args.language,
+        friendAddress(ctx),
+        {
+          ...common,
+          checklist,
+          listKind: 'none',
+        },
+      ),
       { pageScope: ctx.session.id, pageTrace: pageTraceFrom(ctx, args.inbound) },
     );
     const text = friendOutbound(ages);
@@ -3444,14 +3465,15 @@ async function friendOnboardingTurn(
   const photo = await intakePhotoExtra(deps, inbound, place?.timezone ?? null);
   // Pre-family: the map, the schedule and the co-parent ask come after provisioning.
   // The city-ages path already has the place, so the one ask is ages, not the kids' names.
-  const checklist: OnboardingChecklist = {
+  const nameAlready = Boolean(priorGiven?.parentName) || priorGiven?.nameDeclined === true;
+  let checklist: OnboardingChecklist = {
     postal: placeSettled({ place, given: priorGiven }),
     kids:
       cityAges && place != null && !agesKnown(knownChildren, priorGiven)
         ? true
         : kidsKnown(knownChildren, priorGiven),
     ages: agesKnown(knownChildren, priorGiven),
-    name: Boolean(priorGiven?.parentName) || priorGiven?.nameDeclined === true,
+    name: nameAlready,
     gmail: gmailAnswered(priorGiven),
     calendar: calendarAnswered(priorGiven),
     schedule: false,
@@ -3505,6 +3527,8 @@ async function friendOnboardingTurn(
       ));
     }
   }
+  // The class link already went out. The name is not asked after it.
+  if (registrationOpening) checklist = { ...checklist, name: true };
   const drafted = await friendSpeak(
     deps,
     { transcript, door: ctx.pipe },
@@ -3543,8 +3567,9 @@ async function friendOnboardingTurn(
       pageScope: session.id,
       pageTrace: pageTraceFrom(ctx, inbound),
       ...(opening ? { attemptTimeoutMs: openingAttemptTimeoutMs() } : {}),
-      // Place and an age provision this turn: the map and the name ask are the
-      // reply, written next. This draft is read for its facts only.
+      // Place and an age provision this turn: the map is the reply, written
+      // next. A listing is not followed by a name ask. This draft is read for
+      // its facts only.
       replyDiscardedWhen: async (capture) => {
         const stated = withoutInventedPlace(capture, inbound.body, cold);
         const next = storedFromCapture(prior, stated);
@@ -4052,8 +4077,9 @@ function keywordsForFind(capture: OnboardingCapture): string[] {
 /**
  * VIL-392 / VIL-417. The turn after the activity map. The model reads the
  * message, stores what it extracted, and writes the reply for the first item
- * still missing: the parent's name, Gmail, calendar, the schedule, then the
- * co-parent. A yes to Gmail or calendar sends that card and nothing else in
+ * still missing: Gmail, calendar, the schedule, then the co-parent. The
+ * parent's name is not asked once a listing has gone out. A yes to Gmail or
+ * calendar sends that card and nothing else in
  * the same turn; the next ask waits for the receipt or the parent's next text.
  */
 async function friendColdTurn(
@@ -4183,17 +4209,21 @@ async function friendColdTurn(
       return { status: 'first_touch_unsent', reason: 'unusable' };
     }
     alreadyRecorded = recordedMap;
-    progress = { ...progress, findDelivered: true };
+    progress = { ...progress, findDelivered: true, listingSent: true };
   }
   const lines = linesOfFind(progress.findBody);
   const needsName = await parentNeedsName(database, userId);
   const given = session.firstTouch?.given ?? null;
   const coparentMoot = await coparentStepMoot(database, familyId, coparentLink);
+  const listingSent =
+    progress.listingSent === true ||
+    listingAlreadySent(alreadyRecorded?.transcript ?? session.transcript, progress.findBody);
   const checklist: OnboardingChecklist = {
     ...coldTurnChecklist(session, {
       needsName,
       lineCount: lines.length,
       inGroup: ctx.pipe.isGroup,
+      listingSent,
     }),
     coparent: coparentAnswered(given) || coparentMoot,
   };
@@ -4512,7 +4542,7 @@ async function friendColdTurn(
     now,
     ...(timeZone ? { timeZone } : {}),
   });
-  const parentIsKnown = nameKnown(nextGiven, needsName);
+  const parentIsKnown = nameKnown(nextGiven, needsName) || listingSent;
   const everyLineScheduled =
     lines.length > 0 &&
     lines.every((_line, index) =>
@@ -5182,9 +5212,8 @@ async function shareFreshLinqContactCard(
 }
 
 /**
- * The beats that used to wait for "cool". Same turn, in order: the year find
- * (already sent, its own bubble), then the name ask. French skips the English
- * name and sends the calendar card instead.
+ * The beats that used to wait for "cool". The year find is already sent.
+ * The name is not asked after that listing. The ladder moves on to Gmail.
  *
  * The Linq card is not a bubble. It shares after an outbound, once per
  * Toronto day per chat. This ladder calls the share again only so a released
@@ -5210,27 +5239,44 @@ async function sendPostYearFindLadder(
     now: args.now,
     inbound: args.inbound,
   });
+  // The year find already went out. The next ask is Gmail, not the name.
   const pipe = messagingPipe(args.inbound);
-  const asked = await askParentCallName(database, {
-    familyId: args.familyId,
-    parentUserId: args.parentUserId,
-    language: args.language,
-    send: args.send,
-    friend: {
-      deps,
-      transcript: [],
+  const spoken = await friendSpeak(
+    deps,
+    { transcript: [], door: pipe },
+    friendFields('email', args.language, pipe.isGroup ? 'vous' : 'tu', {
       parentWords: args.inbound.body,
-      address: pipe.isGroup ? 'vous' : 'tu',
-      door: pipe,
+      checklist: {
+        postal: true,
+        kids: true,
+        ages: true,
+        name: true,
+        gmail: false,
+        calendar: false,
+        schedule: true,
+        coparent: false,
+      },
+    }),
+    {
       pageTrace: {
         familyId: args.familyId,
         phoneE164: args.phoneE164,
         providerMessageId: args.inbound.providerId,
       },
     },
-  });
-  // No voice, no fixed line: the ask is skipped and the ladder moves on.
-  return asked ? 'name_reply' : 'gmail';
+  );
+  const voiced = friendOutbound(spoken);
+  if (!voiced) return 'gmail';
+  try {
+    await args.send(voiced, INTAKE_GMAIL_CARD_TEMPLATE_KEY);
+  } catch (err) {
+    console.error(
+      { familyId: args.familyId, err: err instanceof Error ? err.constructor.name : 'unknown' },
+      'intake: gmail ask after a listing failed',
+    );
+    return 'gmail';
+  }
+  return 'calendar';
 }
 
 async function provision(
@@ -5375,13 +5421,13 @@ async function provision(
         deferFastPath: true,
         hasLine: (week) => week.outcome === 'found' && Boolean(week.line),
         isEmpty: (week) => week.outcome === 'empty',
-        known: async () => {
+        known: async (when?: 'after_listing') => {
           const nameKnown = Boolean(given?.parentName) || given?.nameDeclined === true;
           const checklist: OnboardingChecklist = {
             postal: true,
             kids: kidsKnown(gathered.collected.children, given),
             ages: true,
-            name: nameKnown,
+            name: nameKnown || when === 'after_listing' || gathered.registrationOpening != null,
             gmail: gmailAnswered(given),
             calendar: calendarAnswered(given),
             schedule: false,
@@ -5431,10 +5477,26 @@ async function provision(
           return bubbles;
         },
         composeEmpty: async () => {
+          // A class link already went out. Say the week is empty without asking the name.
+          const emptyStep: FriendStep = gathered.registrationOpening
+            ? friendStepForGap(
+                onboardingMissing({
+                  postal: true,
+                  kids: true,
+                  ages: true,
+                  name: true,
+                  gmail: false,
+                  calendar: false,
+                  schedule: false,
+                  coparent: false,
+                })[0],
+                false,
+              )
+            : 'find_empty';
           const shown = await friendSpeak(
             deps,
             { transcript: gathered.transcript, door: ctx.pipe },
-            friendFields('find_empty', language, friendAddress(ctx), {
+            friendFields(emptyStep, language, friendAddress(ctx), {
               placeLabel,
               agesLabel: summarizeChildren(gathered.collected.children),
               ageMonths: children.map((child) => child.ageMonths),
@@ -5442,6 +5504,21 @@ async function provision(
               parentWords: inbound.body,
               findLines: [],
               listKind: 'none',
+              ...(gathered.registrationOpening
+                ? {
+                    checklist: {
+                      postal: true,
+                      kids: true,
+                      ages: true,
+                      name: true,
+                      gmail: false,
+                      calendar: false,
+                      schedule: false,
+                      coparent: false,
+                      ...threadV2Known(given, ctx.pipe.isGroup),
+                    },
+                  }
+                : {}),
             }),
             { pageScope: familyId, pageTrace: pageTraceFrom(ctx, inbound) },
           );
@@ -5487,6 +5564,7 @@ async function provision(
   // VIL-721. The one Google card reached the parent with its link (or already had).
   let googleCardOut = false;
   let mapOwed: 'unsent' | 'send_failed' | null = null;
+  let listingClosedTheName = false;
   {
     const given = session.firstTouch?.given ?? null;
     if (given?.parentName) {
@@ -5526,7 +5604,7 @@ async function provision(
       familyId,
       linkCanGo: ctx.pipe.channel === 'imessage',
     });
-    const checklist: OnboardingChecklist = {
+    const heldFacts: OnboardingChecklist = {
       postal: true,
       kids: kidsKnown(gathered.collected.children, given),
       ages: true,
@@ -5537,7 +5615,6 @@ async function provision(
       coparent: false,
       ...threadV2Known(given, ctx.pipe.isGroup),
     };
-    const gap = onboardingMissing(checklist)[0];
     let registrationOpening = gathered.registrationOpening;
     if (registrationOpening === undefined) {
       registrationOpening = await intakeRegistrationOpening(deps, {
@@ -5562,6 +5639,18 @@ async function provision(
         registrationSent = true;
       }
     }
+    // A listing or a class link closes the name ask. It is asked only before
+    // any listing, or not at all. Thread v2 holds the list, so the name can
+    // still be asked before that list goes out.
+    const holdListings = threadOnboardingV2Enabled();
+    const willShowListing =
+      !holdListings && (discoveryOn || (cityAges && weekOutcome === 'found')) && !empty;
+    listingClosedTheName = !nameKnown && (willShowListing || registrationOpening != null);
+    const checklist: OnboardingChecklist = {
+      ...heldFacts,
+      name: nameKnown || listingClosedTheName,
+    };
+    const gap = onboardingMissing(checklist)[0];
     const common = {
       placeLabel,
       agesLabel: summarizeChildren(gathered.collected.children),
@@ -5576,15 +5665,16 @@ async function provision(
       ...kidActivitiesFor(given, ctx.pipe.isGroup),
       ...registrationVoice(registrationOpening),
     };
-    // Flag off: the map, as two or three bubbles with no question, then the next
-    // ask as its own message. Both are written at once so this turn costs one
-    // model round-trip, not two; the sends stay in order.
+    // The map, as its own bubbles with no question, then the next ask as its
+    // own message. The next ask is not the parent's name once a listing went
+    // out. Both are written at once so this turn costs one model round-trip.
     // Lit (VIL-957): no program list on this reply. The lines stay on the session
     // for a later turn, and this reply is not marked owed, so the next text does
     // not dump the wall.
     const thread = gathered.transcript;
-    const step: FriendStep =
-      cityAges && weekOutcome === 'empty'
+    const step: FriendStep = listingClosedTheName
+      ? friendStepForGap(gap, false)
+      : cityAges && weekOutcome === 'empty'
         ? 'find_empty'
         : gap === 'name' && empty && discoveryOn && radar
           ? 'find_empty'
@@ -5598,7 +5688,6 @@ async function provision(
       lines: [...group.lines],
       ...('pages' in group && group.pages ? { pages: [...group.pages] } : {}),
     }));
-    const holdListings = threadOnboardingV2Enabled();
     const [map, spoken] = await Promise.all([
       !holdListings && (discoveryOn || (cityAges && weekOutcome === 'found')) && !empty
         ? friendSpeak(
@@ -5660,7 +5749,13 @@ async function provision(
     if (discoveryOn && (step === 'find_empty' || step === 'names')) {
       outboundKey = PARENT_NAME_ASK_TEMPLATE_KEY;
     }
-    if (!discoveryOn && !cityAges) outboundKey = PARENT_NAME_ASK_TEMPLATE_KEY;
+    if (
+      !discoveryOn &&
+      !cityAges &&
+      (step === 'names' || step === 'name_reply' || step === 'find_empty')
+    ) {
+      outboundKey = PARENT_NAME_ASK_TEMPLATE_KEY;
+    }
     const cardStep = spoken.step;
     if (cardStep === 'google' && outboundBody) {
       // VIL-721. The one card: the ask, then one link for Gmail and the calendar.
@@ -5715,7 +5810,8 @@ async function provision(
         findBody,
         activity: null,
         day: null,
-        nameLineSent: cityAges ? false : !mapUnsent,
+        nameLineSent: listingClosedTheName || cityAges ? false : !mapUnsent,
+        ...(listingClosedTheName && !mapUnsent ? { listingSent: true } : {}),
         ...(mapUnsent ? { findDelivered: false } : {}),
         signupDateKnown: false,
         signupAsked: false,
@@ -5767,7 +5863,9 @@ async function provision(
       now,
       inbound,
     });
-    ladderNext = 'name_reply';
+    // The name was not asked after the listing, so the next inbound is not a
+    // name reply. Calendar is the step after the Gmail ask this turn sent.
+    ladderNext = listingClosedTheName ? 'calendar' : 'name_reply';
   }
 
   // The find is the watch. There is no separate yes. The parent's own kids-and-postal
@@ -6015,7 +6113,8 @@ async function handleLadder(
 
   // A question right after the find is answered first; the model decides whether
   // the parent's words are a question (offScriptReply returns null when not).
-  const openOffScript = step === 'turtle' || step === 'name_reply';
+  // Calendar is that step when a listing or a class link already closed the name.
+  const openOffScript = step === 'turtle' || step === 'name_reply' || step === 'calendar';
   if (openOffScript) {
     const offScript = await offScriptReply(
       {
