@@ -92,6 +92,24 @@ export function fitsHouseholdAges(
   return children.some((child) => childFitsBand(child, band));
 }
 
+/**
+ * Months from this age to the nearest edge of the band. 0 when the child fits.
+ * Null when the label cannot be read. An exclusive max that the child has
+ * reached is at least one month past, so "less than 6" is not a fit at 6.
+ */
+export function ageGapMonths(ageFit: string | null | undefined, ageMonths: number): number | null {
+  const band = readableBand(ageFit ?? null);
+  if (!band) return null;
+  if (band.minMonths !== null && ageMonths < band.minMonths) return band.minMonths - ageMonths;
+  if (band.maxMonths !== null && band.maxExclusive && ageMonths >= band.maxMonths) {
+    return Math.max(1, ageMonths - band.maxMonths);
+  }
+  if (band.maxMonths !== null && !band.maxExclusive && ageMonths > band.maxMonths) {
+    return ageMonths - band.maxMonths;
+  }
+  return 0;
+}
+
 /** The city's exclusive upper age, in words the model can say. Null when the max is inclusive or unread. */
 export function exclusiveAgeNote(ageFit: string | null | undefined): string | null {
   const band = readableBand(ageFit ?? null);

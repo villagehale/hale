@@ -1,0 +1,203 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { ActivityQuery } from '~/lib/channel/activity/deidentify';
+import type { ActivityFindOptions, ActivityFinder } from '~/lib/channel/activity/lane';
+import { FakeRateLimiter } from '~/lib/rate-limit/fake';
+import type { IntakeCollected } from './extract';
+import {
+  FakeExtractor,
+  FakeIdentityAsk,
+  FakeIntentReader,
+  fakeNoOpenQuestions,
+  fakeSilentAnswerComposer,
+  makeFakeDb,
+} from './fakes';
+import type { FriendVoiceInput } from './friend-voice';
+import { type IntakeDeps, handleInboundSms } from './machine';
+import { EMPTY_ONBOARDING_CAPTURE, type OnboardingCapture } from './onboarding-turn';
+import { scriptedFriendVoice, withModelFields } from './scripted-friend-voice.fixture';
+import { loadOpenSession } from './session';
+import { FakeTransport, type InboundMessage } from './transport';
+
+/**
+ * The EEMF transcript. On main the music turn is handed no listings and the
+ * retry lets a bare "nothing" go out. Here the model sets findAsk, the machine
+ * searches, and the reply that is sent has a listing or a question.
+ */
+
+const KEY = Buffer.alloc(32, 7).toString('base64');
+const PHONE = '+14165550123';
+const NOW = new Date('2026-12-14T04:04:00.000Z');
+const EMPTY: IntakeCollected = { children: [], postalCode: null };
+const BARE_NOTHING = 'Nothing for music classes in Toronto right now.';
+const MUSIC_URL =
+  'https://ca.apm.activecommunities.com/toronto/Activity_Search/making-music/214024?locale=en-US';
+
+beforeEach(() => {
+  process.env.APP_ENCRYPTION_KEY = KEY;
+  vi.stubEnv('FIRST_TOUCH_LADDER_ENABLED', 'on');
+  vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+  vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+  vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
+  vi.stubEnv('FRIEND_VOICE_MODEL_FIELDS_ENABLED', 'false');
+});
+
+afterEach(() => {
+  process.env.APP_ENCRYPTION_KEY = '';
+  vi.unstubAllEnvs();
+});
+
+it('answers a music ask during the cold start with a listing, never a bare nothing', async () => {
+  const calls: { query: ActivityQuery; options?: ActivityFindOptions }[] = [];
+  const finder: ActivityFinder = {
+    async find(query, options) {
+      calls.push({ query, options });
+      if (options?.toronto?.keyword === 'music') {
+        return {
+          found: true,
+          picks: [
+            {
+              name: 'Making Music',
+              ageFit: 'Age at least 3 yrs but less than 6 yrs,',
+              when: 'Thursdays 6:00 PM - 7:00 PM, Hilltop Cmty School',
+              price: '$63.72',
+              openings: 8,
+              sourceName: 'City of Toronto',
+              source: 'web',
+              url: MUSIC_URL,
+            },
+          ],
+        };
+      }
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'Weekend skate',
+            ageFit: 'all ages',
+            when: 'Saturday',
+            price: null,
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: 'https://www.toronto.ca/explore-enjoy/recreation/skating/',
+          },
+        ],
+      };
+    },
+  };
+  const { fake, transport, deps } = harness(finder);
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 3');
+  await say('A');
+  const before = transport.bodies().length;
+  await say("I'm looking for music classes");
+
+  const music = calls.filter((call) => call.options?.toronto?.keyword === 'music');
+  expect(music.length).toBeGreaterThan(0);
+  expect(music[0]?.options?.ageMonths).toContain(36);
+  expect(music[0]?.query.subject).toBe('music');
+  const sent = transport.bodies().slice(before).join('\n');
+  expect(sent).toMatch(/Making Music/);
+  expect(sent).toMatch(/\?/);
+  expect(sent).not.toContain(BARE_NOTHING);
+  expect((await loadOpenSession(fake.db, PHONE))?.state).toBe('awaiting_cold_start');
+});
+
+function harness(finder: ActivityFinder): {
+  fake: ReturnType<typeof makeFakeDb>;
+  transport: FakeTransport;
+  deps: IntakeDeps;
+} {
+  const fake = makeFakeDb();
+  const transport = new FakeTransport();
+  const deps: IntakeDeps = {
+    transport,
+    threadMessage: async () => 'conv-1',
+    openQuestions: fakeNoOpenQuestions,
+    extractor: new FakeExtractor([EMPTY]),
+    intentReader: new FakeIntentReader([
+      { intent: 'assent', verbatim: 'yes', interpretation: 'plain yes' },
+    ]),
+    radar: {
+      async compose() {
+        throw new Error('radar catalog');
+      },
+    },
+    answerComposer: fakeSilentAnswerComposer,
+    identityAsk: new FakeIdentityAsk(),
+    limiter: new FakeRateLimiter(() => NOW.getTime()),
+    weekFinder: finder,
+    friendVoice: {
+      async compose(input: FriendVoiceInput) {
+        return compose(input);
+      },
+    },
+    now: NOW,
+  };
+  return { fake, transport, deps };
+}
+
+let sequence = 0;
+function inbound(transport: FakeTransport, body: string): InboundMessage {
+  sequence += 1;
+  return transport.inbound(PHONE, body, {
+    providerId: `music-${sequence}`,
+    receivedAt: new Date(NOW.getTime() + sequence * 60_000),
+  });
+}
+
+async function compose(input: FriendVoiceInput) {
+  const words = input.parentWords.trim();
+  if (words === 'Toronto, 3') {
+    return withModelFields(input, {
+      reply: 'Toronto, and a 3-year-old. What are their names?',
+      asks: true,
+      capture: {
+        ...EMPTY_ONBOARDING_CAPTURE,
+        city: 'Toronto',
+        children: [{ name: null, ageMonths: 36, agePrecision: 'years' as const }],
+        language: 'en' as const,
+      },
+    });
+  }
+  if (input.step === 'kids_names' && words === 'A') {
+    const turn = await scriptedFriendVoice.compose(input);
+    const capture = turn.capture as OnboardingCapture;
+    return {
+      ...turn,
+      capture: {
+        ...capture,
+        children: [{ name: 'A', ageMonths: null, agePrecision: null }],
+      },
+    };
+  }
+  if (/music classes/i.test(words)) {
+    const lines = input.findLines;
+    if (lines.length === 0 && input.search?.ran !== true) {
+      return withModelFields(input, {
+        reply: BARE_NOTHING,
+        asks: false,
+        saysNothing: true,
+        capture: {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          findAsk: 'music',
+          activities: [{ child: null, activity: 'music', when: null }],
+          language: 'en' as const,
+        },
+      });
+    }
+    return withModelFields(input, {
+      reply: 'I found Making Music.\n\nWant that one?',
+      asks: true,
+      capture: {
+        ...EMPTY_ONBOARDING_CAPTURE,
+        findAsk: 'music',
+        activities: [{ child: 'A', activity: 'music', when: null }],
+        language: 'en' as const,
+      },
+    });
+  }
+  return scriptedFriendVoice.compose(input);
+}

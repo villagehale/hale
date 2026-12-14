@@ -14,6 +14,7 @@ import { loadCronSkill } from '~/lib/cron/skill';
 import { parentFacingActivityUrl } from '~/lib/format/http-url';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import { REGISTRATION_PLATFORM_HOST_MARKERS } from '~/lib/signup/plan/towns';
+import { acceptCatalogKeyword } from './catalog-keyword';
 import type { ActivityQuery } from './deidentify';
 import { type GroundingEvidence, namesAVenue, readEvidence } from './evidence';
 import {
@@ -213,6 +214,10 @@ export interface ActivityPick {
   access?: 'drop_in' | 'register_at_venue' | null;
   placeId?: string;
   civicVenueId?: string;
+  /** Spots the catalog still had. Absent when the catalog did not say. */
+  openings?: number;
+  /** Set when this row is not an exact age or day match. The line says which. */
+  alternative?: 'nearby_age' | 'other_session';
 }
 
 /**
@@ -280,6 +285,14 @@ export interface ActivityFindOptions {
    * onto {@link ActivityQuery} and never sent to web search or ActiveNet.
    */
   ageMonths?: readonly number[];
+  /**
+   * The model already named the Toronto catalog. Set, the lane reads that
+   * catalog and does not classify again. Absent, the lane classifies as before.
+   */
+  toronto?: {
+    catalog: 'swim' | 'skate' | 'both' | 'keyword' | 'weekend';
+    keyword?: string | null;
+  };
 }
 
 /**
@@ -1063,12 +1076,14 @@ function logActivityFailure(err: unknown, attempt: number): void {
  * latency to be told the same true thing twice.
  *
  * Toronto swim and skate are read from the city's catalogs when the model sets
- * `toronto_program`. Other towns, and a program of `none`, stay on web search.
+ * `toronto_program`. A keyword is any other activity the model names. Other
+ * towns, and a program of `none`, stay on web search.
  */
-const TORONTO_PROGRAMS = ['swim', 'skate', 'both', 'none'] as const;
+const TORONTO_PROGRAMS = ['swim', 'skate', 'both', 'keyword', 'weekend', 'none'] as const;
 
 const torontoProgramSchema = z.object({
   toronto_program: z.enum(TORONTO_PROGRAMS),
+  keyword: z.string().nullable().optional().catch(null),
 });
 
 const torontoProgramJsonSchema = {
@@ -1079,7 +1094,12 @@ const torontoProgramJsonSchema = {
       type: 'string',
       enum: [...TORONTO_PROGRAMS],
       description:
-        'swim: swimming or aquatic programs. skate: skating or hockey. both: activities in general, not some other specific sport. none: a different activity, or you are unsure.',
+        'swim: swimming or aquatic programs. skate: skating or hockey. both: activities in general, not some other specific sport. keyword: a named activity that is not swim or skate (music, art, dance, soccer, gymnastics, camp). weekend: this weekend. none: not a program, or you are unsure.',
+    },
+    keyword: {
+      type: ['string', 'null'],
+      description:
+        'The ActiveNet word when toronto_program is keyword, or a sport named with a weekend. One or two words, no age and no name. Null for swim, skate, both, and none.',
     },
   },
   required: ['toronto_program'],
@@ -1092,7 +1112,7 @@ const torontoProgramJsonSchema = {
 async function classifyTorontoProgram(
   client: () => AgentClient,
   query: ActivityQuery,
-): Promise<TorontoProgram> {
+): Promise<{ program: TorontoProgram; keyword: string | null }> {
   let resolved: AgentClient;
   try {
     resolved = client();
@@ -1116,7 +1136,9 @@ async function classifyTorontoProgram(
     schema: torontoProgramSchema,
     maxTokens: 1024,
   });
-  return value.toronto_program;
+  const keyword = acceptCatalogKeyword(value.keyword);
+  if (value.toronto_program === 'keyword' && !keyword) return { program: 'none', keyword: null };
+  return { program: value.toronto_program, keyword };
 }
 
 export function createActivityFinder(
@@ -1138,11 +1160,29 @@ export function createActivityFinder(
         provider: null,
       };
       try {
+        if (options?.toronto && isTorontoTown(query.town) && !deps?.readToronto) {
+          const read = await readTorontoRec(query, {
+            ageMonths: options.ageMonths,
+            program: options.toronto.catalog,
+            ...(options.toronto.keyword ? { keyword: options.toronto.keyword } : {}),
+            client: deps?.torontoClient,
+          });
+          if (read.status === 'picks' && read.picks && read.picks.length > 0) {
+            return { found: true, picks: read.picks };
+          }
+          if (read.status === 'none' || read.status === 'skip') {
+            return { found: false, reason: 'no_picks' };
+          }
+          return { found: false, reason: 'ground_failed' };
+        }
         if (isTorontoTown(query.town)) {
           let program: TorontoProgram = 'none';
+          let keyword: string | null = null;
           if (!deps?.readToronto) {
             try {
-              program = await classifyTorontoProgram(client, query);
+              const choice = await classifyTorontoProgram(client, query);
+              program = choice.program;
+              keyword = choice.keyword;
             } catch (err) {
               if (err instanceof ActivityUnresolvable && err.reason === 'client_unavailable') {
                 return { found: false, reason: 'client_unavailable' };
@@ -1156,12 +1196,21 @@ export function createActivityFinder(
           }
           const read = await (deps?.readToronto ?? readTorontoRec)(query, {
             ageMonths: options?.ageMonths,
-            ...(deps?.readToronto ? {} : { program, client: deps?.torontoClient }),
+            ...(deps?.readToronto
+              ? {}
+              : {
+                  program,
+                  ...(keyword ? { keyword } : {}),
+                  client: deps?.torontoClient,
+                }),
           });
           if (read.status === 'picks' && read.picks && read.picks.length > 0) {
             return { found: true, picks: read.picks };
           }
           if (read.status === 'none') return { found: false, reason: 'no_picks' };
+          if (read.status === 'unavailable' && (program === 'keyword' || program === 'weekend')) {
+            return { found: false, reason: 'ground_failed' };
+          }
         }
         const requested = options?.maxSearches ?? MAX_SEARCHES;
         const budgetMs = options?.budgetMs;

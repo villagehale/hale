@@ -1,3 +1,4 @@
+import { acceptCatalogKeyword, acceptCatalogWindow } from '~/lib/channel/activity/catalog-keyword';
 import {
   type ParentRoleGuess,
   acceptParentRole,
@@ -125,6 +126,10 @@ export interface OnboardingCapture {
   googleLater?: boolean;
   /** VIL-721, lit only. This text is not an answer to the walk: see walk-hand-off.ts. */
   handOff?: WalkHandOff | null;
+  /** Lit only. The catalog word when they asked for a class. Absent when they did not. */
+  findAsk?: string;
+  /** Lit only. They want this weekend. Absent otherwise. */
+  findWindow?: 'weekend';
   /**
    * The baby has not arrived. The model sets this. Ages are not asked again,
    * and no age is invented.
@@ -682,12 +687,16 @@ function threadV2CaptureFields(row: Record<string, unknown>): Partial<Onboarding
       return accepted ? [accepted] : [];
     }),
   );
+  const findAsk = acceptCatalogKeyword(row.findAsk);
+  const findWindow = acceptCatalogWindow(row.findWindow);
   return {
     activities,
     activitiesNone: row.activitiesNone === true && activities.length === 0,
     connectGoogle: acceptBool(row.connectGoogle),
     googleLater: row.googleLater === true,
     handOff: acceptWalkHandOff(row.handOff),
+    ...(findAsk ? { findAsk } : {}),
+    ...(findWindow ? { findWindow } : {}),
   };
 }
 
@@ -828,7 +837,9 @@ function mergeThreadV2(
     capture.activities !== undefined ||
     capture.activitiesNone !== undefined ||
     capture.connectGoogle !== undefined ||
-    capture.googleLater !== undefined;
+    capture.googleLater !== undefined ||
+    capture.findAsk !== undefined ||
+    capture.findWindow !== undefined;
   if (!carries(prior) && !carries(next)) return {};
   const priorActivities = prior.activities ?? [];
   const activities = [...priorActivities, ...newActivities(priorActivities, next.activities ?? [])];
@@ -839,6 +850,10 @@ function mergeThreadV2(
     connectGoogle: next.connectGoogle ?? prior.connectGoogle ?? null,
     handOff: next.handOff ?? null,
     googleLater: next.googleLater === true || prior.googleLater === true,
+    ...(next.findAsk || prior.findAsk ? { findAsk: next.findAsk ?? prior.findAsk } : {}),
+    ...(next.findWindow || prior.findWindow
+      ? { findWindow: next.findWindow ?? prior.findWindow }
+      : {}),
   };
 }
 

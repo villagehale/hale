@@ -1,0 +1,43 @@
+{
+  "items": [
+    {
+      "id": 214024,
+      "name": "Making Music",
+      "age_description": "Age at least 3 yrs but less than 6 yrs,",
+      "days_of_week": "Thu",
+      "time_range": "6:00 PM - 7:00 PM",
+      "date_range": "January 7, 2027 to March 4, 2027",
+      "date_range_end": "2027-03-04",
+      "detail_url": "https://ca.apm.activecommunities.com/toronto/Activity_Search/making-music/214024?locale=en-US",
+      "fee": { "label": "$63.72" },
+      "location": { "label": "Hilltop Cmty School" },
+      "total_open": 8
+    },
+    {
+      "id": 202726,
+      "name": "Making Music",
+      "age_description": "Age at least 3 yrs but less than 6 yrs,",
+      "days_of_week": "Mon",
+      "time_range": "9:30 AM - 10:30 AM",
+      "date_range": "January 4, 2027 to March 8, 2027",
+      "date_range_end": "2027-03-08",
+      "detail_url": "https://ca.apm.activecommunities.com/toronto/Activity_Search/making-music/202726?locale=en-US",
+      "fee": { "label": "View fee details" },
+      "location": { "label": "Stephen Leacock Cmty Rec Centre" },
+      "total_open": 8
+    },
+    {
+      "id": 218954,
+      "name": "Adapted Making Music",
+      "age_description": "Age at least 6 yrs but less than 13 yrs,",
+      "days_of_week": "Mon",
+      "time_range": "6:15 PM - 7:00 PM",
+      "date_range": "January 4, 2027 to March 8, 2027",
+      "date_range_end": "2027-03-08",
+      "detail_url": "https://ca.apm.activecommunities.com/toronto/Activity_Search/adapted-making-music/218954?locale=en-US",
+      "fee": { "label": "$63.72" },
+      "location": { "label": "Agincourt Cmty Rec Centre" },
+      "total_open": 6
+    }
+  ]
+}

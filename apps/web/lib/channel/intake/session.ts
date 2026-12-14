@@ -268,6 +268,11 @@ export interface ColdStartProgress {
   calendarOffered?: boolean;
   /** The email link has already gone out. */
   emailOffered?: boolean;
+  /**
+   * The last cold-start reply asked nothing and owed nothing. The morning
+   * nudge still goes out. Absent once a turn asks or owes a follow-up.
+   */
+  askOwed?: boolean;
   /** VIL-721. The one Google link (Gmail and Calendar together) has already gone out. */
   googleOffered?: boolean;
   /**
@@ -674,6 +679,7 @@ function decodeColdStart(value: unknown): ColdStartProgress | null {
     lastAsk?: unknown;
     holdOffers?: unknown;
     findDelivered?: unknown;
+    askOwed?: unknown;
   };
   if (
     row.step !== 'pick' &&
@@ -704,6 +710,7 @@ function decodeColdStart(value: unknown): ColdStartProgress | null {
       : {}),
     ...(row.holdOffers === true ? { holdOffers: true } : {}),
     ...(row.findDelivered === false ? { findDelivered: false } : {}),
+    ...(row.askOwed === true ? { askOwed: true } : {}),
   };
 }
 

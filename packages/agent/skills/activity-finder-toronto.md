@@ -11,9 +11,11 @@ You never see the child, the family, or the parent's message. You are given a de
 
 Set `toronto_program` from what the subject is asking for:
 
-- `swim` when it is swimming or another aquatic program.
-- `skate` when it is skating or hockey.
-- `both` when it is activities, programs, lessons, or recreation in general, and it is not asking for some other specific sport.
-- `none` when it names a different activity, when it is weekday care that is not a swim or skate program, or when you are unsure.
+- `swim` when it is swimming or another aquatic program. Leave `keyword` null.
+- `skate` when it is skating or hockey. Leave `keyword` null.
+- `both` when it is activities, programs, lessons, or recreation in general, and it is not asking for some other specific sport. Leave `keyword` null.
+- `weekend` when they want this weekend. Leave `keyword` null, or set `keyword` when they also named a sport.
+- `keyword` when it names a specific activity that is not swim or skate: music, art, dance, soccer, gymnastics, camp, March break. Set `keyword` to one or two catalog words. No age and no name.
+- `none` when you are unsure, or when it is weekday care that is not a program. Leave `keyword` null.
 
 Do not invent a program the subject is not asking about.

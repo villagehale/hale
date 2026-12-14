@@ -463,7 +463,10 @@ async function firstTouchNudgeBody(
   const cold = session?.firstTouch?.coldStart ?? null;
   // Null keeps the claim: there is no find to nudge about, or they already answered it.
   // Empty releases it so a missed model reply can retry the next morning.
-  if (state === 'awaiting_cold_start' && (!session || !cold || repliedSinceFind(session))) {
+  if (
+    state === 'awaiting_cold_start' &&
+    (!session || !cold || (repliedSinceFind(session) && cold.askOwed !== true))
+  ) {
     return null;
   }
   const mapOwed = state === 'awaiting_cold_start' && cold?.findDelivered === false;

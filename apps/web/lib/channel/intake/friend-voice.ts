@@ -311,6 +311,13 @@ export interface FriendVoiceInput {
   /** Each kid by name and age, so a line's age fit can be matched to the right kid. */
   children?: readonly FriendChild[];
   findLines: readonly string[];
+  /**
+   * This turn already searched. Absent unless a find ran or failed, so other
+   * turns keep their prompt bytes. `empty` is a catalog read that fit nobody.
+   */
+  search?: { ran: boolean; empty: boolean; unavailable?: boolean };
+  /** The search is still owed. The reply says so and does not claim a result. */
+  findPending?: boolean;
   /** year = the kids' year header. week = numbered lines only. */
   listKind: FriendListKind;
   /** The map's groups, on find_show. Lines here are the same as findLines, grouped. */
@@ -586,6 +593,8 @@ export interface FriendComposed {
    * date was handed. Omitted means the model did not say.
    */
   deniesOpeningDate?: boolean;
+  /** True only when this reply says nothing is available for what they asked. */
+  saysNothing?: boolean;
 }
 
 export type OfferedConnector = 'gmail' | 'calendar';
@@ -747,6 +756,8 @@ type JudgeOptions = Omit<SpeakOptions, 'linkFollows'> & {
   offered?: readonly OfferedConnector[];
   /** The reply claims the page gives no opening date. The model says so. */
   deniesOpeningDate?: boolean;
+  /** The model says this reply claims nothing is available. */
+  saysNothing?: boolean;
 };
 
 const childSchema = z.object({
@@ -838,6 +849,29 @@ export function activitiesAskProblem(
 ): 'activities_again' | null {
   if (draft.asksActivities !== true) return null;
   return activitiesAlreadyStored(turns) ? 'activities_again' : null;
+}
+
+/**
+ * "Nothing for …" is a claim that the catalog was read. It is allowed only
+ * after a real empty search for that keyword this turn, and the reply still
+ * asks one question. A listing in hand makes the claim false either way.
+ * "Nothing yet" is an activities acknowledgement and is not this claim.
+ */
+const CATALOG_NOTHING = /\bnothing\s+for\b|\bnothing\b(?:\s+\w+){0,5}\s+right now\b/i;
+
+export function bareNothingProblem(
+  body: string,
+  input: Pick<FriendVoiceInput, 'findLines' | 'search' | 'findPending'>,
+  saysNothing: boolean,
+): 'unsearched_nothing' | 'bare_nothing' | null {
+  if (input.findPending === true) return null;
+  const claim = saysNothing || CATALOG_NOTHING.test(body);
+  if (!claim) return null;
+  if (input.findLines.length > 0) return 'unsearched_nothing';
+  const search = input.search;
+  if (!search?.ran || search.empty !== true) return 'unsearched_nothing';
+  if (!/[?\uFF1F\u061F]/u.test(body)) return 'bare_nothing';
+  return null;
 }
 
 /** Each official page as its own bubble, after the model's words, when the model asked for the links. */
@@ -959,6 +993,9 @@ const replyFields = z.object({
   connectGoogle: z.boolean().nullable().optional().catch(undefined),
   googleLater: z.boolean().optional().catch(undefined),
   handOff: z.string().nullable().optional().catch(undefined),
+  findAsk: z.string().nullable().optional().catch(undefined),
+  findWindow: z.enum(['weekend']).nullable().optional().catch(undefined),
+  saysNothing: z.boolean().optional().catch(undefined),
   // Optional with no default, so a turn whose tool has no such field still parses.
   deniesOpeningDate: z.boolean().optional(),
   // The Google ask. Empty when they did not ask. Omitted on a dark tool value.
@@ -1461,6 +1498,21 @@ const THREAD_V2_FIELDS_JSON = {
   connectGoogle: { type: ['boolean', 'null'] },
   googleLater: { type: 'boolean' },
   handOff: { type: ['string', 'null'], enum: [...WALK_HAND_OFFS, null] },
+  findAsk: {
+    type: ['string', 'null'],
+    description:
+      'A short catalog keyword when they asked you to find a class, lesson, sport, camp, or program: music, art, dance, soccer, gymnastics, camp, swim, skate, or the words they used, at most four words. Null when they did not ask you to find something.',
+  },
+  findWindow: {
+    type: ['string', 'null'],
+    enum: ['weekend', null],
+    description: 'weekend when they want this weekend or anything this weekend. Null otherwise.',
+  },
+  saysNothing: {
+    type: 'boolean',
+    description:
+      'True only when this reply says nothing is available, posted, or on for what they asked. False otherwise.',
+  },
 } as const;
 
 /**
@@ -1913,6 +1965,8 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
       ageMonths: input.ageMonths,
       children: input.children ?? null,
       findLines: numbered,
+      ...(input.search ? { search: input.search } : {}),
+      ...(input.findPending === true ? { findPending: true } : {}),
       findGroups: groups,
       activity: input.activity,
       day: input.day,
@@ -2953,6 +3007,10 @@ export function judgeFriendReply(
 ): { ok: true } | FriendJudgeRefusal {
   const trimmed = body.trim();
   if (trimmed.length === 0) return { ok: false, reason: 'empty' };
+  const nothing = bareNothingProblem(trimmed, input, options.saysNothing === true);
+  if (nothing) {
+    return { ok: false, reason: 'invented', detail: nothing, kinds: [nothing] };
+  }
   // VIL-943. A printed date was handed, and the model says this reply claims
   // the page gives no opening date. The words are not scanned.
   if (input.openingStatesDate === true && options.deniesOpeningDate === true) {
@@ -2978,7 +3036,8 @@ export function judgeFriendReply(
     (intakeKatWalkEnabled() || threadOnboardingV2Enabled()) && options.parentAsked === true;
   const closedThis = intakeKatWalkEnabled() && options.closedThis === true;
   const lastDitch = intakeKatWalkEnabled() && options.lastDitch === true;
-  const flex = FLEX_QUESTION_STEPS.has(input.step) || receipt || answerFirst;
+  const flex =
+    FLEX_QUESTION_STEPS.has(input.step) || receipt || answerFirst || input.findPending === true;
   // Lit, a receipt asks nothing. Code no longer deletes the question, so a
   // count of one is a refusal, not a trim. name_reply may still ask one or none.
   if (lastDitch) {
@@ -2995,6 +3054,15 @@ export function judgeFriendReply(
     if ((asked ?? 0) > 1) return { ok: false, reason: 'question' };
   } else if (asked !== needed) {
     return { ok: false, reason: 'question' };
+  }
+  if (
+    input.search?.ran === true &&
+    input.findPending !== true &&
+    !lastDitch &&
+    !receipt &&
+    (asked ?? 0) < 1
+  ) {
+    return { ok: false, reason: 'question', detail: 'needs_next' };
   }
   if (fields) {
     // A question above a list is the model's field. A mark in the text is not.
@@ -4037,6 +4105,7 @@ export async function speakFriend(
         ...(composed.deniesOpeningDate !== undefined
           ? { deniesOpeningDate: composed.deniesOpeningDate }
           : {}),
+        ...(composed.saysNothing !== undefined ? { saysNothing: composed.saysNothing } : {}),
       };
       // A card is for one connector. The model lists what the reply offers to connect.
       const linkInPlay = judgeOptions.linkFollows === true || Boolean(judgeOptions.link);
@@ -4779,7 +4848,7 @@ export function retryProblem(
     case 'postal_opener':
       return 'The first text is two short bubbles: who you are, then which city and how old the kids are. Do not lead with a postal code or a ZIP. Set placeAsk to none. Write the reply again.';
     case 'activities_again':
-      return 'You already asked what activities, lessons, or sports they do. Do not ask that again. Answer what they just asked. Write the reply again.';
+      return 'You already asked what activities, lessons, or sports they do. Do not ask that again. When facts.findLines has lines, name up to two of them, then exactly one question. Do not say nothing unless facts.search ran and facts.search.empty is true. When it is empty, name the nearest alternative in the lines, or ask whether a nearby age, another part of the city, or another session would do. The reply ends with one question. Write the reply again.';
     case 'place_closed':
       return 'They turned the place down twice, so it is settled, and the draft asked for it again. Accept the no and ask `next`, with no code, ZIP or town in it.';
     case 'no_group_bubble':
@@ -4829,7 +4898,10 @@ export function retryProblem(
         if (threadOnboardingV2Enabled() && input?.step === 'google') {
           return 'They asked what connecting does. The first bubble answers that in plain words from facts.access: the whole inbox and calendar are shared, Hale keeps only what is about the kids, Hale never sends mail or changes events, and they can disconnect any time. The next bubble is the offer, one question about watching Gmail and the calendar, then the unverified-app heads-up. Each bubble about 80 characters. Set parentQuestion true. questionAnswer is that first bubble, with no question mark. connectorsOffered lists gmail and calendar. Leave connectGoogle empty. Do not answer by only asking the question again. Write it again.';
         }
-        return "They asked something. The whole reply is one short bubble that answers it, about 80 characters. Set asksCount to 0 and parentQuestion true. Leave connectGoogle empty. connectorsOffered is empty. Do not add the walk's next question. Write it again.";
+        return 'They asked something. Answer it from facts.findLines when those lines are there, in one short bubble of about 80 characters, then exactly one question. Set asksCount to 1 and parentQuestion true. Leave connectGoogle empty. connectorsOffered is empty. Do not say nothing unless facts.search ran and facts.search.empty is true. When it is empty, ask which of a nearby age, another part of the city, or another session they want. Write it again.';
+      }
+      if (detail === 'needs_next') {
+        return 'This reply asks nothing, and a search just ran. End with exactly one question: the listing, a nearby age, another part of the city, or another session. Set asksCount to 1. Write it again.';
       }
       if (detail === 'asks_nothing') {
         if (threadOnboardingV2Enabled() && input?.step === 'google') {
@@ -4856,6 +4928,11 @@ export function retryProblem(
       }
       return 'It made a privacy claim that is not true. Google shares the whole inbox or calendar with Hale; Hale keeps and uses only what is about the kids. Do not say Hale only reads, only sees, or never sees some of it.';
     case 'invented':
+      if (detail === 'unsearched_nothing' || detail === 'bare_nothing') {
+        return detail === 'bare_nothing'
+          ? 'The search came back empty. Do not stop at nothing. Name the nearest alternative in facts.findLines, or ask whether a nearby age, another part of the city, or another session would do. End with exactly one question. Set saysNothing only when facts.search.empty is true. Write it again.'
+          : 'Do not say nothing. Nothing is allowed only when facts.search ran and facts.search.empty is true. When facts.findLines has lines, name up to two and ask one question. Write it again.';
+      }
       if (detail === 'registration_unposted') {
         return 'The reply claims the page gives no opening date, and the page states one. Set deniesOpeningDate to false and do not claim there is no opening date. Write the reply again.';
       }
@@ -4864,7 +4941,7 @@ export function retryProblem(
       return 'It says the connector is already on. It is not until they tap the link: on a yes, point them to the link above; on the ask, just ask.';
     case 'topic':
       if (detail === 'parent_asked') {
-        return 'They asked something. Answer it in one short bubble, in the affirmative. Do not turn this into the connect ask. Leave connectGoogle empty and connectorsOffered empty. Write it again.';
+        return 'They asked something. Answer it in one short bubble, in the affirmative. The reply ends with one question. Do not turn this into the connect ask. Leave connectGoogle empty and connectorsOffered empty. Write it again.';
       }
       if (detail === 'negative_frame') {
         return 'Say what is true, in the affirmative. Do not say you do not have an answer. Write it again.';
@@ -5043,6 +5120,8 @@ function factsOnly(capture: OnboardingCapture): OnboardingCapture {
     ...(capture.dueDate ? { dueDate: capture.dueDate } : {}),
     ...(capture.ageGiven === true ? { ageGiven: true } : {}),
     ...(capture.activities !== undefined ? { activities: capture.activities } : {}),
+    ...(capture.findAsk ? { findAsk: capture.findAsk } : {}),
+    ...(capture.findWindow ? { findWindow: capture.findWindow } : {}),
     ...googleDeclineKept(capture),
   };
 }
@@ -5423,6 +5502,8 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
       ...(value.connectGoogle !== undefined ? { connectGoogle: value.connectGoogle } : {}),
       ...(value.googleLater !== undefined ? { googleLater: value.googleLater } : {}),
       ...(value.handOff !== undefined ? { handOff: value.handOff } : {}),
+      ...(typeof value.findAsk === 'string' ? { findAsk: value.findAsk } : {}),
+      ...(value.findWindow === 'weekend' ? { findWindow: 'weekend' as const } : {}),
     },
     ahaMention: value.ahaMention,
     asks: value.asks,
@@ -5459,6 +5540,7 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
     ...(value.deniesOpeningDate !== undefined
       ? { deniesOpeningDate: value.deniesOpeningDate }
       : {}),
+    ...(value.saysNothing === true ? { saysNothing: true } : {}),
     ...(value.asksActivities !== undefined ? { asksActivities: value.asksActivities } : {}),
     ...(value.wantsLinks !== undefined ? { wantsLinks: value.wantsLinks } : {}),
   };

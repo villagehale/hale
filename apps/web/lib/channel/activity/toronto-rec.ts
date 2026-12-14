@@ -1,6 +1,6 @@
 import type { ActivityQuery } from '~/lib/channel/activity/deidentify';
 import type { ActivityPick } from '~/lib/channel/activity/lane';
-import { fitsHouseholdAges } from '~/lib/channel/intake/pick-fit';
+import { ageGapMonths, fitsHouseholdAges } from '~/lib/channel/intake/pick-fit';
 import { absoluteHttpsUrl } from '~/lib/format/http-url';
 
 /**
@@ -31,6 +31,9 @@ const SWIM_KEYWORDS = ['Ultra Swim', 'Guardian Swim'] as const;
 const SKATE_TITLES = ['Leisure Skate: Child with Caregiver', 'Leisure Skate'] as const;
 const MAX_PICKS = 3;
 const FETCH_MS = 8_000;
+/** ActiveNet ignores a larger page, so a keyword read walks a few pages of 20. */
+const KEYWORD_PAGE_SIZE = 20;
+const KEYWORD_PAGES = 3;
 
 export type TorontoRecStatus = 'skip' | 'picks' | 'none' | 'unavailable';
 
@@ -52,6 +55,8 @@ export interface ActiveNetItem {
   detail_url?: string;
   fee?: { label?: string };
   location?: { label?: string };
+  /** Spots still open. 0 is a full section. Absent means the catalog did not say. */
+  total_open?: number;
 }
 
 export interface DropInRecord {
@@ -75,7 +80,12 @@ export interface DropInLocation {
 
 /** What the lane asks the catalogs. Tests record the body and assert the child is absent. */
 export interface TorontoRecClient {
-  activeNet(input: { keyword: string; dateAfter: string | null }): Promise<ActiveNetItem[]>;
+  activeNet(input: {
+    keyword: string;
+    dateAfter: string | null;
+    /** Page of the keyword read. Swim omits it and stays on page 1. */
+    page?: number;
+  }): Promise<ActiveNetItem[]>;
   dropIn(courseTitle: string): Promise<DropInRecord[]>;
   location(id: number): Promise<DropInLocation | null>;
 }
@@ -84,8 +94,12 @@ export function isTorontoTown(town: string): boolean {
   return /\btoronto\b/i.test(town);
 }
 
-/** Which catalog the lane's model asked for. `none` stays on web search. */
-export type TorontoProgram = 'swim' | 'skate' | 'both' | 'none';
+/**
+ * Which catalog the lane's model asked for. `keyword` is an ActiveNet word the
+ * model chose (music, art, dance, soccer, gymnastics, camp). `none` stays on
+ * web search. Swim and skate keep the catalogs they already use.
+ */
+export type TorontoProgram = 'swim' | 'skate' | 'both' | 'keyword' | 'weekend' | 'none';
 
 const ACTIVE_NET_ORIGIN = 'https://anc.ca.apm.activecommunities.com';
 
@@ -394,6 +408,160 @@ function finish(picks: readonly ActivityPick[]): TorontoRecRead {
   return { status: 'picks', picks: [...kept] };
 }
 
+function catalogPrice(label: string | undefined): string | null {
+  const text = label?.trim() ?? '';
+  if (text === '' || /^view fee/i.test(text)) return null;
+  return text;
+}
+
+function hasSpots(item: ActiveNetItem): boolean {
+  return item.total_open !== 0;
+}
+
+function weekendDay(raw: string | null | undefined): boolean {
+  const days = (raw ?? '').toLowerCase();
+  return days.includes('sat') || days.includes('sun');
+}
+
+function householdGap(ageFit: string, ageMonths: readonly number[] | undefined): number | null {
+  if (!ageMonths || ageMonths.length === 0) return 0;
+  let best: number | null = null;
+  for (const months of ageMonths) {
+    const gap = ageGapMonths(ageFit, months);
+    if (gap === null) return 0;
+    if (best === null || gap < best) best = gap;
+  }
+  return best;
+}
+
+function sortKeyword(picks: readonly ActivityPick[]): ActivityPick[] {
+  return [...picks].sort((left, right) => {
+    const leftAdapted = left.adapted ? 1 : 0;
+    const rightAdapted = right.adapted ? 1 : 0;
+    if (leftAdapted !== rightAdapted) return leftAdapted - rightAdapted;
+    return left.name.localeCompare(right.name);
+  });
+}
+
+interface KeywordRow {
+  item: ActiveNetItem;
+  pick: ActivityPick;
+}
+
+function keywordRows(items: readonly ActiveNetItem[]): KeywordRow[] {
+  const seen = new Set<number>();
+  const rows: KeywordRow[] = [];
+  for (const item of items) {
+    if (!hasSpots(item)) continue;
+    if (typeof item.id === 'number') {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+    }
+    const pick = swimPick(item);
+    if (!pick) continue;
+    const price = catalogPrice(item.fee?.label);
+    const openings =
+      typeof item.total_open === 'number' && item.total_open > 0 ? item.total_open : undefined;
+    rows.push({
+      item,
+      pick: {
+        ...pick,
+        price,
+        ...(openings !== undefined ? { openings } : {}),
+      },
+    });
+  }
+  return rows;
+}
+
+/**
+ * Exact age fits first. A weekend ask with only weekday sections keeps those
+ * and marks them. When nothing fits, the closest band is the alternative, so
+ * a real row is not reported as nothing.
+ */
+function chooseKeywordPicks(
+  items: readonly ActiveNetItem[],
+  ageMonths: readonly number[] | undefined,
+  window: 'weekend' | null,
+): ActivityPick[] {
+  const rows = keywordRows(items);
+  const exact = rows.filter((row) => fitsAge(row.pick.ageFit, ageMonths));
+  const weekend =
+    window === 'weekend' ? exact.filter((row) => weekendDay(row.item.days_of_week)) : exact;
+  const weekday =
+    window === 'weekend' ? exact.filter((row) => !weekendDay(row.item.days_of_week)) : [];
+  if (weekend.length > 0) return sortKeyword(weekend.map((row) => row.pick)).slice(0, MAX_PICKS);
+  if (weekday.length > 0) {
+    return sortKeyword(
+      weekday.map((row) => ({ ...row.pick, alternative: 'other_session' as const })),
+    ).slice(0, MAX_PICKS);
+  }
+  const ranked = rows
+    .map((row) => ({ row, gap: householdGap(row.pick.ageFit, ageMonths) }))
+    .filter(
+      (entry): entry is { row: KeywordRow; gap: number } => entry.gap !== null && entry.gap > 0,
+    )
+    .sort((left, right) => left.gap - right.gap);
+  const near = ranked.filter((entry) => entry.gap <= 24);
+  const chosen = (near.length > 0 ? near : ranked.slice(0, 1)).map((entry) => ({
+    ...entry.row.pick,
+    alternative: 'nearby_age' as const,
+  }));
+  return sortKeyword(chosen).slice(0, MAX_PICKS);
+}
+
+async function readKeywordCatalog(
+  client: TorontoRecClient,
+  keyword: string,
+  today: string | null,
+  ageMonths: readonly number[] | undefined,
+  window: 'weekend' | null,
+): Promise<TorontoRecRead> {
+  const items: ActiveNetItem[] = [];
+  let failed = false;
+  for (let page = 1; page <= KEYWORD_PAGES; page += 1) {
+    try {
+      const rows = await client.activeNet({ keyword, dateAfter: today, page });
+      items.push(...rows);
+      const exact = chooseKeywordPicks(items, ageMonths, window).filter(
+        (pick) => !pick.alternative,
+      );
+      if (exact.length >= MAX_PICKS || rows.length < KEYWORD_PAGE_SIZE) break;
+    } catch (error) {
+      console.error({ reason: 'activenet' }, 'activity lane: toronto official read failed');
+      void error;
+      failed = items.length === 0;
+      break;
+    }
+  }
+  const picks = chooseKeywordPicks(items, ageMonths, window);
+  if (picks.length > 0) return finish(picks);
+  if (failed) return { status: 'unavailable', reason: 'activenet' };
+  if (items.length > 0) return { status: 'none' };
+  return { status: 'none' };
+}
+
+async function readWeekendDropIn(
+  client: TorontoRecClient,
+  today: string | null,
+  ageMonths: readonly number[] | undefined,
+): Promise<TorontoRecRead> {
+  const skateRead = await readSkate(client, today);
+  if (skateRead.failed) {
+    console.error({ reason: 'drop_in' }, 'activity lane: toronto official read failed');
+  }
+  const fitted = preferCaregiver(skateRead.picks).filter((pick) => fitsAge(pick.ageFit, ageMonths));
+  const weekend = fitted.filter((pick) => /saturday|sunday/i.test(pick.when ?? ''));
+  const weekday = fitted.filter((pick) => !/saturday|sunday/i.test(pick.when ?? ''));
+  if (weekend.length > 0) return finish(weekend);
+  if (weekday.length > 0) {
+    return finish(weekday.map((pick) => ({ ...pick, alternative: 'other_session' as const })));
+  }
+  if (skateRead.hadRows) return { status: 'none' };
+  if (skateRead.failed) return { status: 'unavailable', reason: 'drop_in' };
+  return { status: 'skip' };
+}
+
 export async function readTorontoRec(
   query: ActivityQuery,
   options: {
@@ -401,6 +569,8 @@ export async function readTorontoRec(
     client?: TorontoRecClient;
     /** The lane model's field. Absent or `none` does not read a catalog. */
     program?: TorontoProgram;
+    /** ActiveNet word for `keyword` and `weekend`. Never a child's name or age. */
+    keyword?: string;
   } = {},
 ): Promise<TorontoRecRead> {
   if (!isTorontoTown(query.town)) return { status: 'skip' };
@@ -408,6 +578,17 @@ export async function readTorontoRec(
   if (intent === 'none') return { status: 'skip' };
   const client = options.client ?? defaultTorontoRecClient();
   const today = todayOf(query);
+  if (intent === 'keyword') {
+    const keyword = options.keyword?.trim() ?? '';
+    if (keyword === '') return { status: 'skip' };
+    return readKeywordCatalog(client, keyword, today, options.ageMonths, null);
+  }
+  if (intent === 'weekend') {
+    const keyword = options.keyword?.trim() ?? '';
+    if (keyword !== '')
+      return readKeywordCatalog(client, keyword, today, options.ageMonths, 'weekend');
+    return readWeekendDropIn(client, today, options.ageMonths);
+  }
 
   const swimRead =
     intent === 'swim' || intent === 'both'
@@ -455,7 +636,7 @@ export async function readTorontoRec(
 
 function defaultTorontoRecClient(): TorontoRecClient {
   return {
-    activeNet: async ({ keyword, dateAfter }) => {
+    activeNet: async ({ keyword, dateAfter, page: pageNumber }) => {
       const body = {
         activity_search_pattern: {
           activity_keyword: keyword,
@@ -471,8 +652,8 @@ function defaultTorontoRecClient(): TorontoRecClient {
         activity_transfer_pattern: {},
       };
       const page = {
-        page_number: 1,
-        total_records_per_page: 20,
+        page_number: pageNumber ?? 1,
+        total_records_per_page: KEYWORD_PAGE_SIZE,
         order_by: 'Name',
         order_option: 'ASC',
       };

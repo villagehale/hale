@@ -17,6 +17,7 @@ import {
   activitiesAskProblem,
   assembleFindShowBubbles,
   assembleFriendBody,
+  bareNothingProblem,
   bubblesWithOfficialPages,
   closeAccessOnNo,
   connectorJustClosed,
@@ -112,6 +113,30 @@ describe('friend voice brief', () => {
     expect(activitiesAskProblem({ asksActivities: true }, [])).toBeNull();
     expect(activitiesAskProblem({}, prior)).toBeNull();
     expect(retryProblem('activities_again')).toMatch(/Do not ask that again/);
+    expect(retryProblem('activities_again')).toMatch(/ends with one question/);
+    expect(retryProblem('activities_again')).not.toMatch(/asksCount to 0|Do not add the walk/);
+    const askedAgain = retryProblem('question', 'parent_asked');
+    expect(askedAgain).toContain('one short bubble');
+    expect(askedAgain).toMatch(/exactly one question/);
+    expect(askedAgain).not.toMatch(/asksCount to 0|Do not add the walk/);
+    const bare = 'Nothing for music classes in Toronto right now.';
+    const music = blank({ step: 'activities', parentWords: "I'm looking for music classes" });
+    expect(bareNothingProblem(bare, music, false)).toBe('unsearched_nothing');
+    expect(bareNothingProblem(bare, { ...music, search: { ran: true, empty: true } }, false)).toBe(
+      'bare_nothing',
+    );
+    expect(
+      bareNothingProblem(
+        `${bare}\nWant a nearby age?`,
+        { ...music, search: { ran: true, empty: true } },
+        false,
+      ),
+    ).toBeNull();
+    expect(bareNothingProblem(bare, { ...music, findLines: ['Making Music'] }, false)).toBe(
+      'unsearched_nothing',
+    );
+    expect(bareNothingProblem('Nothing yet, what should I call you?', music, false)).toBeNull();
+    expect(bareNothingProblem(bare, { ...music, findPending: true }, true)).toBeNull();
     expect(openEscapedNewlines('One\\n\\nTwo')).toBe('One\n\nTwo');
     expect(
       bubblesWithOfficialPages(
