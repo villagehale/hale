@@ -73,7 +73,7 @@ export interface PreviewReleaseSyntheticResult {
   freeNumbers: string[];
 }
 
-function json(body: Record<string, unknown>, status = 200): Response {
+function json(body: object, status = 200): Response {
   return Response.json(body, { status });
 }
 

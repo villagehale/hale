@@ -170,7 +170,23 @@ async function seedChannel(
   });
 }
 
-async function seedWorld(): Promise<Record<string, string>> {
+interface SeededIds {
+  old: string;
+  exact: string;
+  justOld: string;
+  message: string;
+  channel: string;
+  run: string;
+  canary: string;
+  blockEnd: string;
+  fixtureA: string;
+  fixtureB: string;
+  line200: string;
+  real: string;
+  mixedReserved: string;
+}
+
+async function seedWorld(): Promise<SeededIds> {
   return {
     old: await seedFamily('+14375550000', OLD),
     exact: await seedFamily('+14375550001', EXACT),
