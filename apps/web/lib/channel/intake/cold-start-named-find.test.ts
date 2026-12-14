@@ -277,7 +277,7 @@ it('sends one link per listing and does not repeat a shared map link', async () 
   expect(found.lines.every((line) => JSON.parse(line).price === null)).toBe(true);
 });
 
-it('answers an activity with one fast capture and one listing reply', async () => {
+it('answers an activity with one capture and one listing reply, and no retry', async () => {
   const composes: { fast: boolean; lines: number }[] = [];
   const finder: ActivityFinder = {
     async find() {
@@ -310,7 +310,7 @@ it('answers an activity with one fast capture and one listing reply', async () =
   const started = Date.now();
   await say('swim');
   const elapsed = Date.now() - started;
-  expect(composes.map((row) => row.fast)).toEqual([true, false]);
+  expect(composes.map((row) => row.fast)).toEqual([false, false]);
   expect(composes[0]?.lines).toBe(0);
   expect(composes[1]?.lines).toBeGreaterThan(0);
   expect(elapsed).toBeLessThan(500);

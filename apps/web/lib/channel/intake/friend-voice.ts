@@ -3810,11 +3810,6 @@ export async function speakFriend(
     sendFlagged = false,
     /** A timeout's one faster pass. It does not start another hang of the same size. */
     fast = false,
-    /**
-     * Activities step, before the catalog. One fast compose for the fields.
-     * Keywords return immediately. No keywords, and this draft is not sent.
-     */
-    capturePass = false,
   ): Promise<
     | {
         prose: string;
@@ -3905,10 +3900,11 @@ export async function speakFriend(
       const healthNamed =
         threadOnboardingV2Enabled() &&
         replyNamesHealth(composed.reply, healthPhrases(capture.activities ?? []));
-      // A search is about to replace this draft. Skip the retries: they were the
+      // A find is about to replace this draft. Skip the retries: they were the
       // 48s tail, and the listing reply is the next compose. A reply that names
       // health stays on this attempt so those words are taken out before anything
-      // is sent.
+      // is sent. A stored activity with no find keyword is the walk, and it is
+      // judged here.
       if (!healthNamed && draftIsSearchCapture(input, capture)) {
         return {
           prose: composed.reply.trim() || ' ',
@@ -3933,7 +3929,6 @@ export async function speakFriend(
         }
         return { fail: 'unusable', capture };
       }
-      if (capturePass && !healthNamed) return { fail: 'unusable', capture };
       const friendRead = firstTextFriendReadEnabled() ? friendReadProblem(input, composed) : null;
       if (friendRead) {
         noteRefusal({ reason: friendRead, step: input.step, prompt }, 'unusable');
@@ -4623,34 +4618,7 @@ export async function speakFriend(
   };
 
   const firstPrompt = options.prompt === 'short' ? 'short' : 'full';
-  // The activities answer used to write a full reply, throw it away, then write
-  // the listing. The first pass is the fast lane and only the fields: same model,
-  // low effort, no retries. The listing reply stays on the normal lane.
-  let capturedFirst: Awaited<ReturnType<typeof attempt>> | null = null;
-  if (
-    threadOnboardingV2Enabled() &&
-    !input.retry &&
-    input.findLines.length === 0 &&
-    input.search?.ran !== true &&
-    input.step === 'activities' &&
-    firstPrompt === 'full'
-  ) {
-    const captured = await attempt('short', input, false, false, true, true);
-    if ('prose' in captured) {
-      return finish(
-        captured.prose,
-        captured.bubbles,
-        'composed',
-        captured.capture,
-        captured.step,
-        captured.asks,
-        captured.placeAsk,
-        {},
-      );
-    }
-    if (captured.retry) capturedFirst = captured;
-  }
-  const first = capturedFirst ?? (await attempt(firstPrompt));
+  const first = await attempt(firstPrompt);
   if ('prose' in first) {
     return finish(
       first.prose,
