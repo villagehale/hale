@@ -128,6 +128,8 @@ import {
   childrenForProvision,
   httpsUrlsIn,
   intakeActivityReply,
+  keepIntakeActivityOffer,
+  rememberedActivityUrl,
 } from './activity-handoff';
 import { groupsFromFindBody, officialPages } from './activity-map';
 import {
@@ -233,6 +235,7 @@ import {
   storedFromCapture,
   threadV2Checklist,
 } from './onboarding-turn';
+import { readOptOutWithinBudget } from './opt-out-budget';
 import {
   isHeldStop,
   markStopPending,
@@ -682,22 +685,12 @@ async function handleBoundInbound(
 /**
  * A read that outlives the burst hold lets the first bubble answer alone: the
  * sibling's channel row is written only after this returns, and the router stops
- * waiting at 8s. A URL-only bubble is not a stop. Anything else gets three seconds,
- * under that hold, and a miss is the unread flag a known parent already hands off with.
+ * waiting at 8s. A URL-only bubble is not a stop. Anything else gets the budget in
+ * opt-out-budget.ts, under that hold, and a miss is the unread flag a known parent
+ * already hands off with.
  *
  * Milliseconds only in the log. The text this read just saw stays out of it.
  */
-const OPT_OUT_READ_BUDGET_MS = 3_000;
-
-function readWithinBudget(work: Promise<OptOutReading | null>): Promise<OptOutReading | null> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), OPT_OUT_READ_BUDGET_MS);
-  });
-  return Promise.race([work, timeout]).finally(() => {
-    if (timer) clearTimeout(timer);
-  });
-}
 
 async function readOptOut(
   database: Database,
@@ -719,7 +712,7 @@ async function readOptOut(
         return await readTurnOnce({ read: async () => known }, turn, input);
       }
     }
-    const reading = await readWithinBudget(readTurnOnce(reader, turn, input));
+    const reading = await readOptOutWithinBudget(readTurnOnce(reader, turn, input));
     if (store && reading) await rememberOptOut(database, input, reading);
     return reading;
   } finally {
@@ -2523,6 +2516,8 @@ async function withLinkedActivity(
     parentWords: string;
     /** The same burst, not older turns. The folded burst is already in parentWords. */
     earlier: readonly string[];
+    /** An ActiveNet activity page from an earlier inbound, when this turn asks to sign up. */
+    remembered: string | null;
     offeredPages?: readonly string[];
     familyId: string | null;
     parentUserId: string | null;
@@ -2536,6 +2531,7 @@ async function withLinkedActivity(
     {
       parentWords: input.parentWords,
       earlier: input.earlier,
+      remembered: input.remembered,
       signupAsk: spoken.signupAsk === true,
       signupPage: spoken.signupPage ?? null,
       offeredPages: input.offeredPages,
@@ -2574,6 +2570,7 @@ function offerAsReply(spoken: FriendVoiceResult, offer: IntakeActivityOffer): Fr
     source: spoken.source === 'unsent' ? 'composed' : spoken.source,
     fallback: null,
     activityOffer: true,
+    ...(offer.offerId ? { offerId: offer.offerId } : {}),
   };
 }
 
@@ -3556,6 +3553,9 @@ async function friendOnboardingTurn(
   const spoken = await withLinkedActivity(database, drafted, {
     parentWords: inbound.body,
     earlier: [],
+    remembered: rememberedActivityUrl(
+      transcript.filter((entry) => entry.direction === 'in').map((entry) => entry.body),
+    ),
     offeredPages: officialPages(session.firstTouch?.coldStart?.findBody ?? ''),
     familyId: session.familyId,
     parentUserId: session.userId,
@@ -4263,6 +4263,9 @@ async function friendColdTurn(
   let spoken = await withLinkedActivity(database, drafted, {
     parentWords: inbound.body,
     earlier: [],
+    remembered: rememberedActivityUrl(
+      heardTranscript.filter((entry) => entry.direction === 'in').map((entry) => entry.body),
+    ),
     offeredPages: officialPages(progress.findBody),
     familyId,
     parentUserId: userId,
@@ -4629,7 +4632,11 @@ async function friendColdTurn(
     );
     sentMessageId = sent.channelMessageId;
   };
-  if (pending === 'google') {
+  // The signup offer is the reply a later yes binds. A connector card on this turn would
+  // replace that text, so the offer goes out here and is stamped below.
+  if (spoken.activityOffer) {
+    await deliverSpoken();
+  } else if (pending === 'google') {
     // VIL-721. The one card: this reply, then one link for Gmail and the calendar. The
     // ledger's send class is CHECK-constrained (migration 0145), so the ask rides the
     // existing connector class; its own key keeps its declines and repeats apart.
@@ -4711,6 +4718,12 @@ async function friendColdTurn(
   } else {
     await deliverSpoken();
   }
+  await keepIntakeActivityOffer(database, {
+    familyId,
+    parentUserId: userId,
+    offerId: spoken.offerId ?? null,
+    channelMessageId: sentMessageId,
+  });
   if (owedSubject && voicedOut) {
     try {
       await recordActivityPromise(

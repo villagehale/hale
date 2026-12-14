@@ -18,6 +18,7 @@ import { namesFacts } from '../parent-quote';
 import type { SignupRunInput, SignupRunResult } from '../run';
 import { claimSignupHelpAttempt, releaseSignupHelpAttempt } from '../signup-help-season';
 import { type SiteChoice, siteChoiceSchema } from '../site-choices';
+import { loadSignupRunId, signupStartMaySend } from '../start-claim';
 import { askStamp, loadSignupIdentity, markOffer, recordSignupOffer } from '../store';
 import {
   boundPriceCents,
@@ -1203,6 +1204,10 @@ async function reply(
   const writer = deps.planWriter ?? createPlanReplyWriter(() => resolveReplyClient(undefined));
   const text = await writer.write(extra.namesNothing ? factsNamingNothing(facts) : facts);
   const outcome = OUTCOME[moment];
+  // Hard rule #11: a start is claimed only after the run row exists.
+  const startUnbacked =
+    text !== null &&
+    !(await signupStartMaySend(text, () => loadSignupRunId(database, input.familyId)));
   await writePlanAudit(database, {
     familyId: input.familyId,
     actor: input.parentUserId,
@@ -1211,7 +1216,7 @@ async function reply(
       step: 'plan_reply',
       moment,
       refusal: extra.refusal ?? null,
-      replied: text !== null,
+      replied: text !== null && !startUnbacked,
       boundBy: extra.boundBy ?? null,
     },
   });
@@ -1248,6 +1253,16 @@ async function reply(
   const body = extra.providerEmail
     ? providerEmailAskBody(text, extra.providerEmail)
     : planReplyBody(text, link);
+  if (startUnbacked) {
+    console.warn({ outcome }, 'signup plans: start claimed with no run');
+    return {
+      claimed: true,
+      outcome,
+      reply: null,
+      deliverOnThread: false,
+      unsent: 'signup_start_unbacked',
+    };
+  }
   const base = moment === 'offer' ? termsAskStamp(database, asked) : askStamp(database, asked);
   return {
     claimed: true,

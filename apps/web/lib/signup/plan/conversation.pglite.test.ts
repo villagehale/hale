@@ -357,6 +357,65 @@ describe('the day-before plan conversation', () => {
     expect(await auditSteps(f.offerId)).toEqual(['plan_approved', 'plan_reply']);
   });
 
+  it('does not send a signup start when no run id exists', async () => {
+    const f = await family();
+    const claim = 'Getting Leo started on the sign-up.';
+    const planReader: PlanReader = { read: vi.fn(async () => APPROVE) };
+    const planWriter: PlanReplyWriter = { write: vi.fn(async () => claim) };
+    const result = await runAuthorizedSignup(db.database, await turn(f, 'yes please'), {
+      planReader,
+      planWriter,
+    });
+    expect(result.claimed).toBe(true);
+    expect(result.outcome).toBe('plan_approved');
+    expect(result.reply).toBeNull();
+    if (result.claimed) expect(result.unsent).toBe('signup_start_unbacked');
+    const row = await offer(f.offerId);
+    expect(row.status).toBe('planned');
+  });
+
+  it('does not send On it when no run id exists', async () => {
+    const f = await family();
+    const planReader: PlanReader = { read: vi.fn(async () => APPROVE) };
+    const planWriter: PlanReplyWriter = { write: vi.fn(async () => 'On it.') };
+    const result = await runAuthorizedSignup(db.database, await turn(f, 'yes please'), {
+      planReader,
+      planWriter,
+    });
+    expect(result.reply).toBeNull();
+    if (result.claimed) expect(result.unsent).toBe('signup_start_unbacked');
+  });
+
+  it('sends a signup start once a run id exists', async () => {
+    const f = await family();
+    await db.database
+      .update(schema.authorizedSignupOffers)
+      .set({
+        planResume: { phase: 'signup', runId: 'run-1', sessionId: null, browserId: null },
+      })
+      .where(eq(schema.authorizedSignupOffers.id, f.offerId));
+    const claim = 'Getting Leo started on the sign-up.';
+    const planReader: PlanReader = { read: vi.fn(async () => APPROVE) };
+    const planWriter: PlanReplyWriter = { write: vi.fn(async () => claim) };
+    const result = await runAuthorizedSignup(db.database, await turn(f, 'yes please'), {
+      planReader,
+      planWriter,
+    });
+    expect(result.reply).toBe(claim);
+  });
+
+  it('sends a future fill-in that does not claim a run has started', async () => {
+    const f = await family();
+    const text = "I'll fill it in and stop at payment for you to tap.";
+    const planReader: PlanReader = { read: vi.fn(async () => APPROVE) };
+    const planWriter: PlanReplyWriter = { write: vi.fn(async () => text) };
+    const result = await runAuthorizedSignup(db.database, await turn(f, 'yes please'), {
+      planReader,
+      planWriter,
+    });
+    expect(result.reply).toBe(text);
+  });
+
   it('asks once for the real date of birth when Hale only has a derived one', async () => {
     const f = await family();
     await db.database

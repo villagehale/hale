@@ -145,6 +145,86 @@ describe('ActiveNet terms from the public documents', () => {
     expect(writerTerms(shown(terms)).unread).toEqual([]);
   });
 
+  it('reads ages 6 to 12 from the description when the year fields are empty', async () => {
+    const page = localeThen(SHELL);
+    const rest = restFetch(
+      detail({
+        age_min_year: null,
+        age_max_year: null,
+        age_min_month: null,
+        age_max_month: null,
+        age_description: 'Ages 6-12',
+      }),
+    );
+    const terms = await readProgramTerms(input, {
+      fetchBody: page.fetchBody,
+      reader,
+      activeNetFetch: rest.fetchPage,
+    });
+    expect(terms.age.fit).toBe('in_band');
+    expect(terms.age.rule).toMatchObject({ MinAge: 6, MaxAge: 12 });
+  });
+
+  it('reads string year fields as the same band', async () => {
+    const page = localeThen(SHELL);
+    const rest = restFetch(
+      detail({
+        age_min_year: '6',
+        age_max_year: '12',
+        age_description: 'Ages 6-12',
+      }),
+    );
+    const terms = await readProgramTerms(input, {
+      fetchBody: page.fetchBody,
+      reader,
+      activeNetFetch: rest.fetchPage,
+    });
+    expect(terms.age.fit).toBe('in_band');
+  });
+
+  it('reads a child outside ages 6 to 12 as outside the band', async () => {
+    const page = localeThen(SHELL);
+    const rest = restFetch(
+      detail({
+        age_min_year: null,
+        age_max_year: null,
+        age_description: 'Ages 6-12',
+      }),
+    );
+    const terms = await readProgramTerms(
+      { ...input, child: { ...CHILD, dateOfBirth: '2022-06-15' } },
+      { fetchBody: page.fetchBody, reader, activeNetFetch: rest.fetchPage },
+    );
+    expect(terms.age.fit).toBe('outside_band');
+  });
+
+  it('keeps a derived 7-year-old inside a clearly wider band', () => {
+    const rule = {
+      MinAge: 6,
+      MinAgeMonths: 0,
+      MaxAge: 12,
+      MaxAgeMonths: 0,
+      StartDateValue: null,
+      asOf: 'today' as const,
+    };
+    const ctx = { now: NOW, timeZone: 'America/Toronto' };
+    expect(ageFitFromRule(rule, { ...CHILD, dobPrecision: 'derived' }, ctx)).toBe('in_band');
+    expect(
+      ageFitFromRule(
+        rule,
+        { id: 'c-edge', dateOfBirth: '2020-12-13', dobPrecision: 'derived' },
+        ctx,
+      ),
+    ).toBe('unknown');
+    expect(
+      ageFitFromRule(
+        { MinAge: 6, MinAgeMonths: 0, MaxAge: 12, MaxAgeMonths: 0, StartDateValue: null },
+        { ...CHILD, dobPrecision: 'derived' },
+        ctx,
+      ),
+    ).toBe('unknown');
+  });
+
   it('keeps the price and says the refund was not published when it is not', async () => {
     const page = localeThen(SHELL);
     const rest = restFetch(detail({ prerequisite: 'not required' }));

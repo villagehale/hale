@@ -189,7 +189,7 @@ export const SIGNUP_TERMS_WRITER_FIXTURES = [
     id: 'ack-runs-now',
     facts: { ...BASE, moment: 'approved', maxPriceCents: 8488, terms: { ...TERMS, runsNow: true } },
     watchFor:
-      'Says Hale is starting now and will text when done. Gives no time or estimate, and does not restate the terms.',
+      'Says, in the first person, that the yes is in and that they will text when the sign-up is under way. Does not say it has started, is starting, or is in progress. Gives no time or estimate, and does not restate the terms.',
   },
   {
     id: 'ack-held',

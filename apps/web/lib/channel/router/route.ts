@@ -192,6 +192,7 @@ import { foldPassportIntoOutbound } from '~/lib/passport/fold';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
 import { signupAskBubbleAnchors } from '~/lib/signup/ask-anchors';
 import type { RecordedSignupOffer } from '~/lib/signup/offer-tool';
+import { loadSignupRunId, signupStartMaySend } from '~/lib/signup/start-claim';
 import { AskOrderUnmarked, type SendStamp, askStamp } from '~/lib/signup/store';
 import { registrationPreflightEnabled } from '~/lib/signup/terms/flag';
 import { rememberVolunteeredBirthDates } from '~/lib/signup/terms/remember-exact-dob';
@@ -3780,7 +3781,17 @@ async function composeReconciledReply(
     enforced = enforcing ? await readCoachAttempt(deps, args.turn, await view, result) : null;
     const readerReasons = enforced?.judged.replyReasons ?? [];
     const listingsDenied = (result.findsHanded ?? 0) > 0 && deniesFoundListings(result.reply);
-    if (verdict.refused.length === 0 && readerReasons.length === 0 && !listingsDenied) {
+    // Hard rule #11: a start claim leaves only after a run id exists. The model gets one
+    // rewrite. The last claim is not sent.
+    const startAllowed = await signupStartMaySend(result.reply, () =>
+      loadSignupRunId(deps.database, args.turn.familyId),
+    );
+    if (
+      verdict.refused.length === 0 &&
+      readerReasons.length === 0 &&
+      !listingsDenied &&
+      startAllowed
+    ) {
       return {
         ...(await withoutRefusedExtras(deps, args.turn.familyId, result, enforced)),
         mints: enforced
@@ -3800,6 +3811,7 @@ async function composeReconciledReply(
         ...reconcileViolations(verdict),
         ...violationsFor(readerReasons),
         ...(listingsDenied ? [LISTINGS_IN_HAND] : []),
+        ...(startAllowed ? [] : ['a signup was described as started and no run id exists']),
       ]),
     ];
     if (listingsDenied) {
@@ -3824,6 +3836,20 @@ async function composeReconciledReply(
   // Asked twice, claimed it twice. `result` and `verdict` are both set — the loop runs at
   // least once and only leaves early on the clean path. A listings denial is not a
   // sentence the cut can remove, so it does not go out.
+  if (
+    result !== null &&
+    !(await signupStartMaySend(result.reply, () =>
+      loadSignupRunId(deps.database, args.turn.familyId),
+    ))
+  ) {
+    throw new ChannelTurnFailed(
+      'channel router: a signup was claimed started and no run id exists',
+      {
+        draftedActionIds: [],
+        untouched: false,
+      },
+    );
+  }
   if (result !== null && (result.findsHanded ?? 0) > 0 && deniesFoundListings(result.reply)) {
     throw new Error(
       'channel router: finds were in hand and the reply said the listings could not be pulled',

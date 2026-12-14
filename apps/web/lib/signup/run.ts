@@ -275,7 +275,7 @@ export interface SignupRunResult {
    */
   browserUse?: BrowserUseHandoff;
   /** The turn was claimed and nothing was sent because no acceptable reply was written. */
-  unsent?: 'reply_unwritten';
+  unsent?: 'reply_unwritten' | 'signup_start_unbacked';
   /**
    * Browser Use path: Hale could not tell whether the yes came 1:1 or in a group, so the
    * reply carried only the public registration link (no pack, no live view).

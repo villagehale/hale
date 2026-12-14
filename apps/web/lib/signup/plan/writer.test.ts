@@ -99,6 +99,81 @@ describe('the plan reply gate', () => {
     expect(planReplyViolations('It opens at 7:00 a.m. Which day first?', FACTS)).toEqual([]);
   });
 
+  it('allows a clock the session start states and refuses one it does not', () => {
+    const facts: PlanReplyFacts = {
+      ...FACTS,
+      sessions: [
+        {
+          label: 'Soccer clinic',
+          startsAt: '2027-03-17T16:30:00',
+          endsAt: '2027-03-17T17:30:00',
+          priceCents: null,
+        },
+      ],
+    };
+    expect(planReplyViolations('Leo’s class is at 4:30pm.', facts)).toEqual([]);
+    expect(planReplyViolations('Leo’s class is at 5:00pm.', facts)).toContain(
+      'invented figure: a time that is not in the facts',
+    );
+    expect(planReplyViolations('Leo’s class is at 4:30.', facts)).toContain(
+      'invented figure: a time that is not in the facts',
+    );
+  });
+
+  it('refuses a start claim unless a run id is already on the facts', () => {
+    expect(planReplyViolations('Getting Leo started on the sign-up.', FACTS)).toContain(
+      'signup described as started and no run id exists',
+    );
+    expect(planReplyViolations('On it.', FACTS)).toContain(
+      'signup described as started and no run id exists',
+    );
+    expect(
+      planReplyViolations("I'll fill it in and stop at payment for you to tap.", FACTS),
+    ).not.toContain('signup described as started and no run id exists');
+    expect(
+      planReplyViolations('Getting Leo started on the sign-up.', {
+        ...FACTS,
+        signupRunId: 'run-1',
+      }),
+    ).not.toContain('signup described as started and no run id exists');
+  });
+
+  it('tells the model not to ask for a yes when the family cannot start a signup', async () => {
+    const facts: PlanReplyFacts = {
+      ...FACTS,
+      signupLater: true,
+      sessions: [
+        {
+          label: 'Soccer',
+          startsAt: '2027-03-17T16:30:00',
+          endsAt: '2027-03-17T17:30:00',
+          priceCents: null,
+        },
+      ],
+      terms: {
+        free: false,
+        rates: [],
+        residency: 'unknown',
+        tax: 'unknown',
+        refund: null,
+        ageFit: 'in_band',
+        ageBand: 'Ages 6-12',
+        prerequisite: { required: 'unknown', quote: null },
+        priorChargeUnknown: false,
+        unread: [],
+        hold: null,
+        runsNow: true,
+      },
+    };
+    const system = await planReplySystem('base', facts);
+    expect(system).toContain('Do not ask whether they want you to sign the child up');
+    expect(system).not.toContain('The only question is whether they want you to sign');
+    const message = JSON.parse(planReplyUserMessage(facts, null)) as {
+      facts: { signupAsk?: string };
+    };
+    expect(message.facts.signupAsk).toBeUndefined();
+  });
+
   it('allows a fee that is in the bound listing facts', () => {
     const withFee: PlanReplyFacts = {
       ...FACTS,

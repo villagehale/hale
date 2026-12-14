@@ -171,7 +171,7 @@ function routerDeps(
     coach: {
       async respond(turn: ChannelTurn) {
         coachBodies.push(turn.body);
-        return { reply: 'On it.', planOffer: null, activityPromise: null, spotWatch: null };
+        return { reply: 'Got it.', planOffer: null, activityPromise: null, spotWatch: null };
       },
     },
     smokeAlarm: auditSmokeAlarmClaim(db.database),

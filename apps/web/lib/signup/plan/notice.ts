@@ -214,6 +214,7 @@ export function createPlanNotifier(
             familyId: notice.familyId,
             parentUserId: notice.parentUserId,
           }),
+          ...(notice.runId ? { signupRunId: notice.runId } : {}),
           ...(terms ? { terms } : {}),
           // A run can end before it read the row: the labels are still a page's.
           ...(!terms &&

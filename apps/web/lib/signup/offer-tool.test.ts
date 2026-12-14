@@ -128,6 +128,9 @@ describe('offer_signup tool guards', () => {
     expect(addendum.instructions).toContain('activecommunities.com');
     expect(addendum.instructions).toContain('omit `sessions`');
     expect(addendum.instructions).toContain('`page_unread`');
+    expect(addendum.instructions).toContain('activity/enroll/');
+    expect(addendum.instructions).toContain('`opt_out_unread`');
+    expect(addendum.instructions).toContain('Do not say the page did not load');
   });
 
   it('is the production caller of offerSignupFromFacts', () => {

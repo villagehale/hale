@@ -90,6 +90,17 @@ describe('activeNetDetailRef', () => {
     );
   });
 
+  it('reads an enroll link as the same activity', () => {
+    const enroll = `https://${HOST}/toronto/activity/enroll/207168`;
+    const ref = activeNetDetailRef(enroll);
+    expect(ref).toMatchObject({ host: HOST, org: 'toronto', activityId: '207168' });
+    expect(ref && activeNetDetailRestUrl(ref)).toBe(
+      `https://${HOST}/toronto/rest/activity/detail/207168?locale=en-US`,
+    );
+    const detail = activeNetDetailRef(PAGE);
+    expect(ref && detail && ref.activityId).toBe(detail?.activityId);
+  });
+
   it('lowercases the host and the org', () => {
     expect(
       activeNetDetailRef(

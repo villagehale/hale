@@ -265,7 +265,11 @@
   },
   "coach-signup-offer.md": {
     "file": "coach-signup-offer.md",
-    "sha256": "fbd09a76bd17bd1441a34b73500cca08ef9eec999bb8d6b75d98877434656476"
+    "sha256": "e78dcc1a2ec39b390e81c91a4ceba0405a091f637cad180a04efeb3fad019d40"
+  },
+  "coach-signup-soon.md": {
+    "file": "coach-signup-soon.md",
+    "sha256": "b73cd037c5f4de2a8e4aa64c618812dcede70c413bb584b295e0eafd88b7c713"
   },
   "coach-signup-terms.md": {
     "file": "coach-signup-terms.md",
@@ -943,6 +947,10 @@
     "file": "signup-plan-hardening.md",
     "sha256": "8305200e0f8e43a9b123c143b014f9f44a04a1d652ca4bb139f12d5de13ac561"
   },
+  "signup-plan-later.md": {
+    "file": "signup-plan-later.md",
+    "sha256": "2c547587012a81c4fdbe6991688df99460dd395ffb5d6160bfe853367ef0710c"
+  },
   "signup-plan-read-terms.md": {
     "file": "signup-plan-read-terms.md",
     "sha256": "0b08905caf37f60aee5bcb91aa76918f661268eb14e08b0ec2072218741a39ff"
@@ -957,7 +965,7 @@
   },
   "signup-plan-terms.md": {
     "file": "signup-plan-terms.md",
-    "sha256": "8276d9dcfbb44c7918d2bb2d8874b821632d1a3651d811ce67000cb80d01456e"
+    "sha256": "76fc6e9b5a2dcf41e7817cdf13c6fba60bd4cce6000c1eb10ca5a3be3139af89"
   },
   "signup-plan-this-turn.md": {
     "file": "signup-plan-this-turn.md",

@@ -12,6 +12,7 @@ import {
   untrustedPageWords,
 } from '~/lib/signup/terms/page-words';
 import type { CartDifference, SignupTermsHold, SignupTermsShown } from '~/lib/signup/terms/types';
+import { claimsSignupStarted } from '../start-claim';
 
 /**
  * VIL-558 · EVERY TEXT ABOUT A REGISTRATION PLAN.
@@ -69,7 +70,7 @@ export interface PlanReplyTerms {
   residency: SignupTermsShown['residency'];
   tax: SignupTermsShown['sessions'][number]['tax'];
   refund: string | null;
-  ageFit: SignupTermsShown['age']['fit'];
+  ageFit: SignupTermsShown['age']['fit'] | 'outside_band';
   ageBand: string | null;
   prerequisite: SignupTermsShown['prerequisite'];
   priorChargeUnknown: boolean;
@@ -108,6 +109,13 @@ export interface PlanReplyFacts {
   /** VIL-715 · this offer has a terms row, so a page wrote its session labels. */
   labelsFromPage?: boolean;
   /**
+   * The family cannot start a sign-up yet. The reply may say help is coming.
+   * It does not ask for a yes.
+   */
+  signupLater?: boolean;
+  /** Set only when a run row with this id already exists. A start claim needs it. */
+  signupRunId?: string | null;
+  /**
    * The class or program name, when Hale has one (the offer's activity label).
    * Session labels are sometimes only a day and time; this is the name a reply can use.
    */
@@ -141,6 +149,8 @@ export const SIGNUP_PENDING_APPROVAL_REPLY_SKILL = 'signup-pending-approval-repl
  * and the first-person stops live.
  */
 export const SIGNUP_PLAN_THIS_TURN_SKILL = 'signup-plan-this-turn';
+/** Loaded when this family cannot start a sign-up yet. It wins over the yes-or-no offer. */
+export const SIGNUP_PLAN_LATER_SKILL = 'signup-plan-later';
 export const SIGNUP_PLAN_REPLY_TOOL = 'signup_plan_reply';
 export const SIGNUP_PLAN_REPLY_TOOL_DESCRIPTION =
   'Write the one text the parent sees about this registration plan.';
@@ -162,6 +172,7 @@ const QUEUE_MOMENTS: ReadonlySet<PlanReplyMoment> = new Set(['offer', 'approved'
  * the cached terms recordings send.
  */
 function openNowOffer(facts: PlanReplyFacts): boolean {
+  if (facts.signupLater) return false;
   return facts.moment === 'offer' && facts.terms?.runsNow === true;
 }
 
@@ -244,6 +255,19 @@ export function clocksIn(text: string): number[] {
   return out;
 }
 
+/** The clock in an ISO local time (`...T16:30:00`), not a scan of the whole string. */
+function isoClockMinutes(value: string | null | undefined): number[] {
+  if (!value) return [];
+  const found: number[] = [];
+  for (const match of value.matchAll(/T(\d{2}):(\d{2})(?::\d{2})?/g)) {
+    const hour = Number(match[1]);
+    const minute = Number(match[2]);
+    if (hour > 23 || minute > 59) continue;
+    found.push(hour * 60 + minute);
+  }
+  return found;
+}
+
 function knownClocks(facts: PlanReplyFacts): Set<number> {
   const blobs = [
     facts.opensAt.local,
@@ -253,6 +277,10 @@ function knownClocks(facts: PlanReplyFacts): Set<number> {
   const known = new Set<number>();
   for (const blob of blobs) {
     for (const value of clocksIn(blob)) known.add(value);
+  }
+  for (const session of facts.sessions) {
+    for (const value of isoClockMinutes(session.startsAt)) known.add(value);
+    for (const value of isoClockMinutes(session.endsAt)) known.add(value);
   }
   return known;
 }
@@ -305,6 +333,9 @@ export function planReplyViolations(text: string, facts?: PlanReplyFacts): strin
         out.push('a bubble is longer than 80 characters');
       }
     }
+  }
+  if (claimsSignupStarted(tidy) && !facts?.signupRunId?.trim()) {
+    out.push('signup described as started and no run id exists');
   }
   return out;
 }
@@ -417,6 +448,7 @@ export function planReplyUserMessage(facts: PlanReplyFacts, violation: string | 
     siteOptions,
     labelsFromPage: _labelsFromPage,
     parentWords: rawWords,
+    signupRunId: _signupRunId,
     ...rest
   } = linkFree(facts);
   const words = latestParentWords([rawWords]);
@@ -466,6 +498,7 @@ const FIRST_PERSON_STOPS: ReadonlySet<string> = new Set([
  * stay the base skills alone.
  */
 export function planReplyUsesThisTurnSkill(facts: PlanReplyFacts): boolean {
+  if (facts.signupLater) return false;
   if (latestParentWords([facts.parentWords])) return true;
   if (openNowOffer(facts)) return true;
   if (facts.moment === 'offer' && facts.sessions.length <= 1) return true;
@@ -491,6 +524,9 @@ export async function planReplySystem(
   }
   if (planReplyUsesThisTurnSkill(facts)) {
     system = `${system}\n\n${(await loadCronSkill(SIGNUP_PLAN_THIS_TURN_SKILL)).instructions}`;
+  }
+  if (facts.signupLater) {
+    system = `${system}\n\n${(await loadCronSkill(SIGNUP_PLAN_LATER_SKILL)).instructions}`;
   }
   return system;
 }
