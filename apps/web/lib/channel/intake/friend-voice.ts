@@ -3168,6 +3168,17 @@ export function judgeFriendReply(
     (intakeKatWalkEnabled() || threadOnboardingV2Enabled()) && options.lastDitch === true;
   const flex =
     FLEX_QUESTION_STEPS.has(input.step) || receipt || answerFirst || input.findPending === true;
+  // The activities question already went out. A congratulations, or any other
+  // line with nothing after it, is not the next step. parentAsked may leave a
+  // pure answer alone before that question; it does not after.
+  if (
+    !lastDitch &&
+    input.step === 'activities' &&
+    (asked ?? 0) < 1 &&
+    (activitiesAlreadyStored(input.recentTurns) || input.activitiesAsked === true)
+  ) {
+    return { ok: false, reason: 'question', detail: 'activities_stall' };
+  }
   // Lit, a receipt asks nothing. Code no longer deletes the question, so a
   // count of one is a refusal, not a trim. name_reply may still ask one or none.
   if (lastDitch) {
@@ -3184,17 +3195,6 @@ export function judgeFriendReply(
     if ((asked ?? 0) > 1) return { ok: false, reason: 'question' };
   } else if (asked !== needed) {
     return { ok: false, reason: 'question' };
-  }
-  // The activities question already went out. A congratulations, or any other
-  // line with nothing after it, is not the next step. parentAsked may leave a
-  // pure answer alone before that question; it does not after.
-  if (
-    !lastDitch &&
-    input.step === 'activities' &&
-    (asked ?? 0) < 1 &&
-    (activitiesAlreadyStored(input.recentTurns) || input.activitiesAsked === true)
-  ) {
-    return { ok: false, reason: 'question', detail: 'activities_stall' };
   }
   if (
     input.search?.ran === true &&
@@ -4523,6 +4523,7 @@ export async function speakFriend(
         noteRefusal(
           {
             reason: judged.reason,
+            ...(judged.detail ? { detail: judged.detail } : {}),
             ...(judged.kinds ? { kinds: judged.kinds } : {}),
             ...(judged.count ? { count: judged.count } : {}),
             step: input.step,
@@ -4765,7 +4766,7 @@ export async function speakFriend(
           : ` This message should ${askInWords(nextStep, retryBase)}.`;
   const retryProblemText =
     activitiesOpen && genericActivitiesAsk && !alreadyMoving
-      ? 'You already asked what they do. Do not ask that again. One short line on what they just said, then exactly one question that keeps going with the child who is here. Do not stop at the congratulations. Write the reply again.'
+      ? 'You already asked what they do. Do not ask that again, and do not ask what to call the parent. Set parentQuestion false. One short acknowledgment of what they just said, then exactly one question mark about the child who is already here. A reply with no question mark is not sent. Do not stop at the congratulations. Write the reply again.'
       : first.retry
         ? `${first.retry.problem}${askNote}`
         : '';
@@ -5230,7 +5231,7 @@ export function retryProblem(
         return 'This reply asks nothing, and a search just ran. End with exactly one question: the listing, a nearby age, another part of the city, or another session. Set asksCount to 1. Write it again.';
       }
       if (detail === 'activities_stall') {
-        return 'You already asked what they do. Do not ask that again. One short line on what they just said, then exactly one question that keeps going with the child who is here. Do not stop at the congratulations. Write the reply again.';
+        return 'You already asked what they do. Do not ask that again, and do not ask what to call the parent. Set parentQuestion false. One short acknowledgment of what they just said, then exactly one question mark about the child who is already here. A reply with no question mark is not sent. Do not stop at the congratulations. Write the reply again.';
       }
       if (detail === 'asks_nothing') {
         if (threadOnboardingV2Enabled() && input?.step === 'google') {
