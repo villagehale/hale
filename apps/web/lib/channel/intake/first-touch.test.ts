@@ -27,7 +27,11 @@ import {
   makeFakeDb,
 } from './fakes';
 import { runFirstReplyRecoveryCron } from './first-reply-recovery';
-import type { FriendVoiceComposer, FriendVoiceInput } from './friend-voice';
+import {
+  type FriendVoiceComposer,
+  type FriendVoiceInput,
+  OPENING_ATTEMPT_TIMEOUT_MS,
+} from './friend-voice';
 import { type IntakeDeps, handleInboundSms } from './machine';
 import { EMPTY_ONBOARDING_CAPTURE } from './onboarding-turn';
 import { type FirstTouchPersisted, loadOpenSession } from './session';
@@ -1425,7 +1429,7 @@ describe('friend voice onboarding', () => {
     expect(body.trim().endsWith('?')).toBe(true);
   });
 
-  it('retries once, then sends nothing and pages #ops when the model cannot write the turn', async () => {
+  it('tries the rescue write too, then sends nothing and pages #ops when the model cannot write', async () => {
     vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.example/ops');
     const pages: string[] = [];
@@ -1450,7 +1454,8 @@ describe('friend voice onboarding', () => {
       };
       const outcome = await handleInboundSms(fake.db, inbound(transport, 'M5V 2T6'), broken);
       expect(outcome).toEqual({ status: 'first_touch_unsent', reason: 'model_failed' });
-      expect(attempts).toBe(2);
+      // Two writes, then the rescue. It throws too, so nothing is sent.
+      expect(attempts).toBe(3);
       expect(transport.bodies()).toEqual([]);
       expect(pages).toHaveLength(1);
       expect(pages[0]).toContain('onboarding friend voice unsent');
@@ -1687,8 +1692,9 @@ describe('friend voice onboarding', () => {
   });
 
   it('bounds the opening turn model budget so the sweep can retry within minutes', async () => {
-    // The spec ceiling for both opening attempts together, not the production constant.
-    const OPENING_BUDGET_CEILING_MS = 10_000;
+    // Two opening writes and the rescue, each at the opening budget. A hang
+    // through all three still ends inside the two-minute sweep.
+    const hungForMs = OPENING_ATTEMPT_TIMEOUT_MS * 3;
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       const { fake, transport, deps } = harness({ voice: true });
@@ -1700,7 +1706,7 @@ describe('friend voice onboarding', () => {
       const turn = handleInboundSms(fake.db, inbound(transport, 'hi'), hung).then((outcome) => {
         settled = outcome;
       });
-      await vi.advanceTimersByTimeAsync(OPENING_BUDGET_CEILING_MS);
+      await vi.advanceTimersByTimeAsync(hungForMs);
       expect(settled).toEqual({ status: 'first_touch_unsent', reason: 'model_failed' });
       await turn;
       expect(transport.sent).toHaveLength(0);
@@ -2305,7 +2311,11 @@ describe('friend voice onboarding', () => {
       province: 'Ontario',
     });
 
-    const { fake: austinDb, transport: austinTransport, deps: austinDeps } = harness({
+    const {
+      fake: austinDb,
+      transport: austinTransport,
+      deps: austinDeps,
+    } = harness({
       voice: true,
       weekFinder: {
         async find() {

@@ -150,11 +150,15 @@ describe('a crisis with no reply pages #ops through the default pager', () => {
     await handleInboundSms(db.database, inbound, turn);
 
     expect(recorded.misses).toEqual([]);
-    // The reply goes out as short bubbles. Together they are the crisis line.
+    // The reply goes out. The 988 sentence stays whole, so it is the one bubble past 80.
+    // too_long is that length check, after the line, number, link, and script checks.
     const bodies = transport.bodies();
     expect(bodies.length).toBeGreaterThan(0);
-    for (const body of bodies) expect(body.length).toBeLessThanOrEqual(80);
-    expect(crisisReplyViolation('mental', bodies.join('\n\n'), 'fr')).toBeNull();
+    const long = bodies.filter((body) => body.length > 80);
+    expect(long).toHaveLength(1);
+    expect(long[0]).toContain('988,');
+    expect(long[0]?.endsWith('988,')).toBe(false);
+    expect(crisisReplyViolation('mental', bodies.join('\n\n'), 'fr')).toBe('too_long');
     expect(bodies.join('\n')).toContain('988');
     expect(posted).toEqual([]);
     expect(await crisisReplyState(db.database, inbound.providerId, NOW)).toBe('answered');

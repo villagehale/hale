@@ -1,3 +1,4 @@
+import { resetProviderCircuits } from '@hale/agent';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   CRISIS_SITUATIONS,
@@ -16,6 +17,7 @@ import {
   CRISIS_VIOLATION_FACT,
   EMERGENCY_FIRST_STEP_FACTS,
   acceptSaidLine,
+  createSaidLineWriter,
   crisisLineInput,
   crisisLineRouteEnv,
   deliverCrisisReply,
@@ -663,9 +665,103 @@ describe('deliverCrisisReply · facts-only writer, one check, one re-ask', () =>
     expect(bubbles.every((bubble) => bubble.length <= 80)).toBe(true);
     expect(outcome.body).toContain('including CPR if needed');
   });
+
+  it('keeps the 988 sentence whole instead of cutting at the comma', async () => {
+    const { crisisLine } = crisisFactsForRegion('CA', 'mental');
+    const sentence = `Please reach out to the ${crisisLine.replace(': ', ' — ')}.`;
+    expect(sentence).toContain('call or text 988, any time');
+    expect(sentence.length).toBeGreaterThan(80);
+    const { writer, calls } = scriptedWriter(sentence, sentence);
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    try {
+      const outcome = await deliverCrisisReply({
+        kind: 'mental',
+        language: 'en',
+        region: 'CA',
+        situation: null,
+        who: null,
+        where: 'intake crisis',
+        ...onTurn(),
+        writer,
+      });
+      expect(outcome.status).toBe('sent');
+      if (outcome.status !== 'sent') return;
+      expect(outcome.attempts).toBe(2);
+      expect(calls[1]?.facts.previousTextNotSent).toBe(CRISIS_VIOLATION_FACT.too_long);
+      const bubbles = outcome.body.split(/\n\n/u);
+      expect(bubbles).toEqual([sentence]);
+      expect(bubbles.some((bubble) => /988,$/u.test(bubble.trim()))).toBe(false);
+      expect(outcome.body).toContain('call or text 988, any time');
+    } finally {
+      info.mockRestore();
+    }
+  });
 });
 
 describe('crisis said-line writer route', () => {
+  it('logs the bedrock model that wrote the crisis reply, with no phone and no draft', async () => {
+    resetProviderCircuits();
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const phone = '+14165550199';
+    const draft = 'Call or text 988, any time.';
+    const fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          id: 'msg_crisis_route',
+          type: 'message',
+          role: 'assistant',
+          model: 'us.anthropic.claude-sonnet-4-6',
+          stop_reason: 'end_turn',
+          stop_sequence: null,
+          content: [{ type: 'text', text: JSON.stringify({ text: draft }) }],
+          usage: { input_tokens: 1, output_tokens: 1 },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      )) as typeof globalThis.fetch;
+    const client = budgetedAnthropic(
+      { ...HOT_SMS_CLIENT_OPTIONS, fetch },
+      {
+        stage: 'spoken_line',
+        env: crisisLineRouteEnv({
+          GEMINI_API_KEY: 'AQ.test',
+          BEDROCK_AWS_REGION: 'us-east-1',
+          BEDROCK_AWS_ACCESS_KEY_ID: 'AKIATEST',
+          BEDROCK_AWS_SECRET_ACCESS_KEY: 'secret',
+        }),
+      },
+    );
+    try {
+      const outcome = await deliverCrisisReply({
+        kind: 'mental',
+        language: 'en',
+        region: 'US',
+        situation: null,
+        who: null,
+        where: 'intake crisis',
+        ...onTurn(),
+        writer: createSaidLineWriter(client),
+      });
+      expect(outcome.status).toBe('sent');
+      const routes = info.mock.calls.filter(
+        (call) =>
+          call[0] != null &&
+          typeof call[0] === 'object' &&
+          (call[0] as { event?: string }).event === 'crisis_route',
+      );
+      expect(routes).toHaveLength(1);
+      expect(routes[0]?.[0]).toMatchObject({
+        event: 'crisis_route',
+        route: expect.stringMatching(/^bedrock\/.*claude-sonnet-4-6/),
+      });
+      const line = JSON.stringify(routes[0]);
+      expect(line).not.toContain(phone);
+      expect(line).not.toContain('988');
+      expect(line).not.toContain(draft);
+    } finally {
+      info.mockRestore();
+    }
+  });
+
   it('pins the writer to Bedrock Sonnet 4.6 and does not set a gateway base URL', () => {
     const env = crisisLineRouteEnv({
       GEMINI_API_KEY: 'present',

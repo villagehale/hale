@@ -1219,6 +1219,163 @@ describe('createRoutedClient', () => {
     }
   });
 
+  const FAST_HAIKU = {
+    model: 'claude-haiku-5-5',
+    max_tokens: 32,
+    messages: [{ role: 'user' as const, content: 'fast' }],
+    thinking: { type: 'disabled' as const },
+    output_config: { effort: 'low' as const },
+  };
+
+  function bedrockEnv(extra: Record<string, string> = {}) {
+    return {
+      MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: 'gemini:gemini-4-hydrogen',
+      GEMINI_API_KEY: 'AQ.test',
+      BEDROCK_AWS_REGION: 'us-east-1',
+      BEDROCK_AWS_ACCESS_KEY_ID: 'AKIATEST',
+      BEDROCK_AWS_SECRET_ACCESS_KEY: 'secret',
+      MODEL_CIRCUIT_FAILURES: '1000000',
+      ...extra,
+    };
+  }
+
+  it('keeps a fast Haiku lane on Bedrock Haiku when the primary attempt aborts', async () => {
+    resetProviderCircuits();
+    const urls: string[] = [];
+    const primary = new AbortController();
+    const fallback = new AbortController();
+    const client = createRoutedClient({
+      taskClass: 'background_classify_extract',
+      timeout: 5_000,
+      maxRetries: 0,
+      env: bedrockEnv(),
+      fetch: (async (url: string | URL | Request, init?: { signal?: AbortSignal }) => {
+        const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+        urls.push(href);
+        const abort = () => {
+          const err = new Error('aborted');
+          err.name = 'AbortError';
+          return Promise.reject(err);
+        };
+        if (init?.signal?.aborted) return abort();
+        if (href.includes('generativelanguage.googleapis.com')) {
+          await new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener(
+              'abort',
+              () => {
+                const err = new Error('aborted');
+                err.name = 'AbortError';
+                reject(err);
+              },
+              { once: true },
+            );
+          });
+        }
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(resolve, 40);
+          const onAbort = () => {
+            clearTimeout(timer);
+            const err = new Error('aborted');
+            err.name = 'AbortError';
+            reject(err);
+          };
+          if (init?.signal?.aborted) onAbort();
+          else init?.signal?.addEventListener('abort', onAbort, { once: true });
+        });
+        return new Response(JSON.stringify(MESSAGE), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }) as typeof fetch,
+    });
+    const abortTimer = setTimeout(() => primary.abort(), 30);
+    const message = (await quiet(() =>
+      client.messages.create(
+        FAST_HAIKU as Anthropic.MessageCreateParamsNonStreaming,
+        { signal: primary.signal, fallbackSignal: fallback.signal } as Anthropic.RequestOptions,
+      ),
+    )) as unknown as { [key: symbol]: { provider: string; model: string } };
+    clearTimeout(abortTimer);
+    expect(urls[0]).toContain('generativelanguage.googleapis.com');
+    expect(urls[1]).toContain('us.anthropic.claude-haiku-4-5');
+    expect(urls.some((url) => url.includes('claude-opus-4-6'))).toBe(false);
+    expect(fallback.signal.aborted).toBe(false);
+    expect(message[Symbol.for('hale.servedRoute')]).toMatchObject({
+      provider: 'bedrock',
+      model: 'claude-haiku-4-5',
+    });
+  });
+
+  it('still fails a speak-lane Haiku call over to the Opus peer', async () => {
+    resetProviderCircuits();
+    const urls: string[] = [];
+    const client = createRoutedClient({
+      taskClass: 'background_classify_extract',
+      timeout: 1_000,
+      maxRetries: 0,
+      env: bedrockEnv(),
+      fetch: (async (url: string | URL | Request) => {
+        const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+        urls.push(href);
+        if (href.includes('generativelanguage.googleapis.com')) {
+          return new Response(JSON.stringify({ error: { message: 'schema' } }), {
+            status: 400,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        return new Response(JSON.stringify(MESSAGE), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }) as typeof fetch,
+    });
+    const message = (await quiet(() =>
+      client.messages.create({
+        ...FAST_HAIKU,
+        output_config: { effort: 'medium' },
+      } as Anthropic.MessageCreateParamsNonStreaming),
+    )) as unknown as { [key: symbol]: { provider: string; model: string } };
+    expect(urls[1]).toContain(BEDROCK_FAILOVER_MODEL);
+    expect(urls.some((url) => url.includes('claude-haiku-4-5'))).toBe(false);
+    expect(message[Symbol.for('hale.servedRoute')]).toMatchObject({
+      provider: 'bedrock',
+      model: BEDROCK_FAILOVER_MODEL,
+    });
+  });
+
+  it('leaves an explicit non-Opus fallback in place on the fast lane', async () => {
+    resetProviderCircuits();
+    const urls: string[] = [];
+    const client = createRoutedClient({
+      taskClass: 'background_classify_extract',
+      timeout: 1_000,
+      maxRetries: 0,
+      env: bedrockEnv({
+        MODEL_FALLBACK_BACKGROUND_CLASSIFY_EXTRACT: 'bedrock:claude-sonnet-4-6',
+      }),
+      fetch: (async (url: string | URL | Request) => {
+        const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+        urls.push(href);
+        if (href.includes('generativelanguage.googleapis.com')) {
+          return new Response(JSON.stringify({ error: { message: 'schema' } }), {
+            status: 400,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        return new Response(JSON.stringify(MESSAGE), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }) as typeof fetch,
+    });
+    await quiet(() =>
+      client.messages.create(FAST_HAIKU as Anthropic.MessageCreateParamsNonStreaming),
+    );
+    expect(urls[1]).toContain('claude-sonnet-4-6');
+    expect(urls.some((url) => url.includes('claude-haiku-4-5'))).toBe(false);
+    expect(urls.some((url) => url.includes('claude-opus-4-6'))).toBe(false);
+  });
+
   it('keeps the Gemini error when Bedrock refuses the model', async () => {
     resetProviderCircuits();
     const hosts: string[] = [];

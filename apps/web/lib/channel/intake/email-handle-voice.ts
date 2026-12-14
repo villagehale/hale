@@ -290,9 +290,9 @@ export function emailHandleShapeMiss(text: string): EmailHandleShapeReason | nul
 /**
  * Structural checks on a draft: the required strings, no link, no time nobody gave.
  * Over about 80 characters, or more than four bubbles, returns null so the writer
- * is asked once to rewrite shorter. With `settle`, the same words are packed into
- * bubbles of about 80 characters. A count past four is kept, and a token with no
- * space is kept whole and logged. Nothing is dropped. Null when the text is empty,
+ * is asked once to rewrite shorter. With `settle`, sentences are packed into
+ * bubbles of about 80 characters. A sentence stays whole even past that, a
+ * count past four is kept, and both are logged. Nothing is dropped. Null when the text is empty,
  * leads with not having an answer, misses a required string, or invents a fact.
  */
 export function acceptEmailHandleText(

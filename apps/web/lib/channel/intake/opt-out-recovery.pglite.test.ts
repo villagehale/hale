@@ -709,7 +709,14 @@ describe('recoverHeldOptOutReads', () => {
     // One-to-one, to the number the text came from, never into the family group.
     expect(transport.sent[0]?.to).toBe(PHONE_A);
     expect(Object.keys(transport.sent[0] ?? {}).sort()).toEqual(['body', 'to']);
-    expect(crisisReplyViolation('mental', transport.sent[0]?.body ?? '', 'fr')).toBeNull();
+    // The 988 sentence stays whole, so the reply is sent and the length check names it.
+    const sent = transport.sent[0]?.body ?? '';
+    const sentBubbles = sent.split(/\n\n/u).filter((bubble) => bubble.trim().length > 0);
+    const sentLong = sentBubbles.filter((bubble) => bubble.length > 80);
+    expect(sentLong).toHaveLength(1);
+    expect(sentLong[0]).toContain('988,');
+    expect(sentLong[0]?.endsWith('988,')).toBe(false);
+    expect(crisisReplyViolation('mental', sent, 'fr')).toBe('too_long');
     expect(await heldRow('pm-h')).toBeNull();
     expect(posted).toEqual([]);
     expect(await channelRevoked(a.parentUserId)).toBe(false);
@@ -1667,7 +1674,13 @@ describe('recoverHeldOptOutReads', () => {
     expect(Object.keys(transport.sent[0] ?? {}).sort()).toEqual(['body', 'to']);
     const body = transport.sent[0]?.body ?? '';
     // The recorded reply names both 988 lines: no place is known, so neither is guessed.
-    expect(crisisReplyViolation('mental', body, 'fr')).toBeNull();
+    // The 988 sentence stays whole, so the reply is sent and the length check names it.
+    const bubbles = body.split(/\n\n/u).filter((bubble) => bubble.trim().length > 0);
+    const long = bubbles.filter((bubble) => bubble.length > 80);
+    expect(long).toHaveLength(1);
+    expect(long[0]).toContain('988,');
+    expect(long[0]?.endsWith('988,')).toBe(false);
+    expect(crisisReplyViolation('mental', body, 'fr')).toBe('too_long');
     expect(body).toContain('988');
     expect(await heldRow('pm-crisis')).toBeNull();
     expect(posted).toEqual([]);

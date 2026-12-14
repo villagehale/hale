@@ -914,9 +914,9 @@ describe('settleKatReplyBubbles', () => {
     expect(bubbles.at(-1)).toBe(ask);
     expect(words.length).toBeGreaterThan(1);
     expect(words.every((bubble) => bubble.length <= 120)).toBe(true);
-    expect(
-      bubbles.filter((bubble) => bubble.length <= 80).length / bubbles.length,
-    ).toBeGreaterThanOrEqual(0.8);
+    expect(words).toContain(
+      "For the weekend, there's Toddler story time at Toronto Public Library, Saturday Dec 5 at 10:30am.",
+    );
     expect(words.join(' ').replace(/,/gu, '')).toBe(find.replace(/,/gu, ''));
   });
 
@@ -941,10 +941,11 @@ describe('settleKatReplyBubbles', () => {
       'Anytime. Have a great Saturday.',
     ];
     const bubbles = lines.flatMap((line) => settleKatReplyBubbles([line]));
-    const short = bubbles.filter((bubble) => bubble.length <= 80).length;
     expect(bubbles.length).toBeGreaterThanOrEqual(6);
-    expect(short / bubbles.length).toBeGreaterThanOrEqual(0.8);
     expect(Math.max(...bubbles.map((bubble) => bubble.length))).toBeLessThanOrEqual(120);
     expect(bubbles.every((bubble) => bubble.length > 0)).toBe(true);
+    expect(bubbles).toContain(
+      "It's at Toronto Public Library, though the listing doesn't name the specific branch.",
+    );
   });
 });
