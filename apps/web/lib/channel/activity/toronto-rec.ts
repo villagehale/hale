@@ -697,10 +697,12 @@ function localitySplit(
   return { rows: [...rows], areaMiss: false };
 }
 
-/** The catalog writes a level after " - " or ": ". "Learn To Skate - Beginner". */
+/** The catalog writes a level after " - " or ":". "Learn To Skate - Beginner". "Challenge Swim: Bronze". */
+const LEVEL_SPLIT = /\s+-\s+|:\s+/u;
+
 function catalogLevel(name: string): string | null {
   const parts = name
-    .split(/\s+[-:]\s+/u)
+    .split(LEVEL_SPLIT)
     .map((part) => part.trim())
     .filter((part) => part.length > 0);
   if (parts.length < 2) return null;
@@ -708,16 +710,28 @@ function catalogLevel(name: string): string | null {
 }
 
 function programStem(name: string): string {
-  const parts = name.split(/\s+[-:]\s+/u);
+  const parts = name.split(LEVEL_SPLIT);
   return (parts[0] ?? name).trim().toLowerCase();
 }
 
 /** Catalog level labels that are the first step. Not a reading of the parent's words. */
 const ENTRY_LEVELS = new Set(['beginner', 'entry']);
 
+/** Catalog level labels past the first step. A program type such as "House League" is not one. */
+const HIGHER_LEVELS = new Set([
+  'bronze',
+  'silver',
+  'gold',
+  'platinum',
+  'advanced',
+  'intermediate',
+  'experienced',
+]);
+
 /**
  * When the model's activity did not name a level, keep the catalog's entry
- * level of that program. A program with no entry row is left as it is.
+ * level. A higher level of another program is not the offer while an entry
+ * row is on the page. A page with no entry row is left as it is.
  */
 function preferEntry(rows: readonly KeywordRow[], asked: string): KeywordRow[] {
   const tokens = asked
@@ -747,7 +761,26 @@ function preferEntry(rows: readonly KeywordRow[], asked: string): KeywordRow[] {
     });
     kept.push(...(entry.length > 0 ? entry : list));
   }
-  return kept;
+  // No level was named. An entry row of any program wins over a higher
+  // level of a different program. "Challenge Swim: Bronze" is not the
+  // offer when a beginner row is on the page.
+  const askedForLevel = kept.some((row) => {
+    const level = catalogLevel(row.pick.name);
+    return level !== null && tokens.includes(level.toLowerCase());
+  });
+  if (askedForLevel) return kept;
+  const hasEntry = kept.some((row) => {
+    const level = catalogLevel(row.pick.name);
+    return level !== null && ENTRY_LEVELS.has(level.toLowerCase());
+  });
+  if (!hasEntry) return kept;
+  return kept.filter((row) => {
+    const level = catalogLevel(row.pick.name);
+    if (!level) return true;
+    const label = level.toLowerCase();
+    if (ENTRY_LEVELS.has(label)) return true;
+    return !HIGHER_LEVELS.has(label);
+  });
 }
 
 function preferEntryPicks(picks: readonly ActivityPick[], asked: string): ActivityPick[] {

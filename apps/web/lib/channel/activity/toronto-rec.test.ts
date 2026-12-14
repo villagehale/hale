@@ -1179,6 +1179,34 @@ describe('City of Toronto recreation catalogs', () => {
     expect(read.status === 'picks' && read.picks?.[0]?.name).toBe('Dance Basics');
   });
 
+  it('prefers an entry row over a higher level of another program', async () => {
+    const read = await readTorontoRec(QUERY, {
+      ageMonths: [60],
+      client: catalogClient([
+        row({
+          id: 1,
+          name: 'Challenge Swim: Bronze',
+          category: 'swim',
+          age_min_year: 4,
+          age_max_year: 12,
+        }),
+        row({
+          id: 2,
+          name: 'Parent and Tot - Beginner',
+          category: 'swim',
+          age_min_year: 3,
+          age_max_year: 6,
+        }),
+      ]),
+      program: 'keyword',
+      keyword: 'swim',
+      fit: { activity: 'swim', locality: null, from: null, until: null },
+    });
+    expect(read.status === 'picks' && read.picks?.map((pick) => pick.name)).toEqual([
+      'Parent and Tot - Beginner',
+    ]);
+  });
+
   it('keeps the entry level when the ask did not name one', async () => {
     const read = await readTorontoRec(QUERY, {
       ageMonths: [36],

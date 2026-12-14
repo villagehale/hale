@@ -6,6 +6,7 @@ import {
 import { deidentifyActivityQuery, namesAPerson } from '~/lib/channel/activity/deidentify';
 import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
 import { isTorontoTown } from '~/lib/channel/activity/toronto-rec';
+import { townLabel } from '~/lib/channel/town-label';
 import { absoluteHttpsUrl } from '~/lib/format/http-url';
 import { dayKeyIn } from '~/lib/plan/spine';
 
@@ -24,6 +25,31 @@ import { dayKeyIn } from '~/lib/plan/spine';
  * the 25s worst.
  */
 export const NAMED_FIND_BUDGET_MS = 5_000;
+
+/**
+ * The city the catalog covers. A postal area such as M5V is not a city, so it
+ * is not read as outside Toronto. The municipality is. A postal that maps to
+ * no covered municipality is outside, the way a named city outside Toronto is.
+ */
+export function catalogTown(
+  place:
+    | {
+        city?: string | null;
+        municipality?: string | null;
+        kind?: string | null;
+        areaCoarse?: string | null;
+      }
+    | null
+    | undefined,
+): string | null {
+  const city = place?.city?.trim();
+  if (city) return city;
+  const municipality = place?.municipality?.trim();
+  if (municipality) return townLabel(municipality);
+  if (place?.kind !== 'postal') return null;
+  const area = place.areaCoarse?.trim();
+  return area && area.length > 0 ? area : 'outside';
+}
 
 /**
  * The parent's message, when the whole message is already one catalog keyword.
@@ -98,18 +124,23 @@ function listingWords(value: string): string[] {
     .filter((word) => word.length > 0);
 }
 
-/** The catalog's own words, in order, are in the reply. */
-function phraseIn(body: string, phrase: string): boolean {
+/**
+ * The catalog phrase, as its own run of words. Scattered words from two
+ * different options are not a third option.
+ */
+function phraseAt(body: string, phrase: string): number {
   const wanted = listingWords(phrase);
-  if (wanted.length === 0) return false;
+  if (wanted.length === 0) return -1;
   const hay = listingWords(body);
-  let at = 0;
-  for (const word of wanted) {
-    const found = hay.indexOf(word, at);
-    if (found < 0) return false;
-    at = found + 1;
+  for (let start = 0; start <= hay.length - wanted.length; start += 1) {
+    if (wanted.every((word, index) => hay[start + index] === word)) return start;
   }
-  return true;
+  return -1;
+}
+
+/** The catalog's own words, in order and together, are in the reply. */
+function phraseIn(body: string, phrase: string): boolean {
+  return phraseAt(body, phrase) >= 0;
 }
 
 function lineRecord(line: string): { name?: string; when?: string } | null {
@@ -126,16 +157,7 @@ function lineRecord(line: string): { name?: string; when?: string } | null {
 }
 
 function tokenAt(body: string, phrase: string): number {
-  const wanted = listingWords(phrase);
-  if (wanted.length === 0) return -1;
-  const hay = listingWords(body);
-  let at = 0;
-  for (const word of wanted) {
-    const found = hay.indexOf(word, at);
-    if (found < 0) return -1;
-    at = found + 1;
-  }
-  return at - wanted.length;
+  return phraseAt(body, phrase);
 }
 
 /** A longer catalog name that also appears is the option. The shorter one is not a second option. */

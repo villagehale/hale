@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ActivityQuery } from '~/lib/channel/activity/deidentify';
 import type { ActivityFindOptions, ActivityFinder } from '~/lib/channel/activity/lane';
+import { isTorontoTown } from '~/lib/channel/activity/toronto-rec';
 import { FakeRateLimiter } from '~/lib/rate-limit/fake';
 import type { IntakeCollected } from './extract';
 import {
@@ -20,6 +21,7 @@ import {
 } from './friend-voice';
 import { type IntakeDeps, handleInboundSms } from './machine';
 import {
+  catalogTown,
   namedFindLine,
   rawAskForFind,
   rawCatalogKeyword,
@@ -289,6 +291,98 @@ it('sends one link per listing and does not repeat a shared map link', async () 
   expect(found.urls).toEqual([map]);
   expect(found.lines).toHaveLength(2);
   expect(found.lines.every((line) => JSON.parse(line).price === null)).toBe(true);
+});
+
+it('sends one link per named option, in the order the reply names them', () => {
+  const drawing = namedFindLine({
+    name: 'Drawing Studio',
+    ageFit: '4 to 6',
+    when: 'Tuesdays 4:00 PM, Fairbank',
+    price: '$40',
+    sourceName: 'City of Toronto',
+    source: 'web',
+    url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/drawing-studio/1',
+  });
+  const painting = namedFindLine({
+    name: 'Painting Lab',
+    ageFit: '4 to 6',
+    when: 'Thursdays 4:00 PM, Fairbank',
+    price: '$40',
+    sourceName: 'City of Toronto',
+    source: 'web',
+    url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/painting-lab/2',
+  });
+  const scattered = namedFindLine({
+    name: 'Kids Studio',
+    ageFit: '4 to 6',
+    when: 'Tuesdays 5:00 PM, Fairbank',
+    price: '$40',
+    sourceName: 'City of Toronto',
+    source: 'web',
+    url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/kids-studio/3',
+  });
+  const urls = [
+    'https://ca.apm.activecommunities.com/toronto/Activity_Search/drawing-studio/1',
+    'https://ca.apm.activecommunities.com/toronto/Activity_Search/painting-lab/2',
+    'https://ca.apm.activecommunities.com/toronto/Activity_Search/kids-studio/3',
+  ];
+  const body =
+    'Painting Lab on Thursdays.\n\nDrawing Studio is the other one for kids.\n\nWant the Thursday page?';
+  expect(urlsNamedInListing(body, [drawing, painting, scattered], urls)).toEqual([
+    urls[1],
+    urls[0],
+  ]);
+});
+
+it('a postal with no covered municipality is outside the catalog', async () => {
+  const calls: string[] = [];
+  const finder: ActivityFinder = {
+    async find() {
+      calls.push('find');
+      return { found: false, reason: 'no_picks' };
+    },
+  };
+  const ottawa = catalogTown({
+    kind: 'postal',
+    city: null,
+    municipality: null,
+    areaCoarse: 'K1A',
+  });
+  expect(ottawa).toBe('K1A');
+  expect(isTorontoTown(ottawa ?? '')).toBe(false);
+  const outside = await runNamedFind({
+    finder,
+    town: ottawa,
+    keyword: 'swim',
+    window: null,
+    ageMonths: [60],
+    now: NOW,
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+  expect(outside.status).toBe('outside');
+  expect(calls).toEqual([]);
+
+  const toronto = catalogTown({
+    kind: 'postal',
+    city: null,
+    municipality: 'toronto',
+    areaCoarse: 'M5V',
+  });
+  expect(toronto).toBe('Toronto');
+  expect(isTorontoTown(toronto ?? '')).toBe(true);
+  const inside = await runNamedFind({
+    finder,
+    town: toronto,
+    keyword: 'swim',
+    window: null,
+    ageMonths: [60],
+    now: NOW,
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+  expect(inside.status).not.toBe('outside');
+  expect(calls.length).toBeGreaterThan(0);
 });
 
 it('keeps only the link for the program and section the reply names', () => {

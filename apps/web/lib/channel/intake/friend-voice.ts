@@ -508,6 +508,19 @@ export interface LastInboundFact {
   yesterday: boolean | null;
 }
 
+/** Marks the model set on a draft, so a later pass can judge that draft again. */
+export interface FriendGuardMarks {
+  asksCount?: number;
+  asksName?: boolean;
+  speaksAsParent?: boolean;
+  questionBeforeList?: boolean;
+  connectorsOffered?: readonly ('gmail' | 'calendar')[];
+  parentQuestion?: boolean;
+  saysNothing?: boolean;
+  listingNext?: boolean;
+  signupAcked?: boolean;
+}
+
 export interface FriendVoiceResult {
   body: string;
   prose: string;
@@ -534,6 +547,8 @@ export interface FriendVoiceResult {
   signupPage?: string | null;
   /** This turn's reply is the linked activity, not the walk draft. */
   activityOffer?: boolean;
+  /** Marks from the draft that passed, so a later turn can judge it again. */
+  guard?: FriendGuardMarks;
 }
 
 export interface FriendComposeOptions {
@@ -772,6 +787,12 @@ export interface SpeakOptions {
    * the turn does not end with nothing sent.
    */
   listingSend?: boolean;
+  /**
+   * A reply from earlier in this parent turn. It is judged again for this
+   * turn, including a listing's program and question, and sent only when it
+   * passes. A refused draft is not a reply.
+   */
+  fallbackDraft?: FriendVoiceResult;
   /**
    * The activities capture already failed to return. This compose is the reply
    * the parent is owed, on the normal budget, not another short capture.
@@ -3838,7 +3859,7 @@ export async function speakFriend(
     step: FriendStep,
     asks: boolean,
     placeAsk: PlaceAsk | null,
-    marks?: { asksActivities?: boolean; wantsLinks?: boolean },
+    marks?: { asksActivities?: boolean; wantsLinks?: boolean; guard?: FriendGuardMarks },
   ): FriendVoiceResult => {
     const capture = withPre(turnCapture);
     const sent = bubblesWithOfficialPages(
@@ -3863,6 +3884,7 @@ export async function speakFriend(
       placeAsk,
       ...(marks?.asksActivities ? { asksActivities: true } : {}),
       ...(marks?.wantsLinks ? { wantsLinks: true } : {}),
+      ...(marks?.guard ? { guard: marks.guard } : {}),
     });
   };
 
@@ -3928,6 +3950,7 @@ export async function speakFriend(
         placeAsk: PlaceAsk | null;
         asksActivities?: boolean;
         wantsLinks?: boolean;
+        guard?: FriendGuardMarks;
       }
     | {
         fail: FriendFallback;
@@ -4189,6 +4212,10 @@ export async function speakFriend(
           }
           composed = { ...composed, reply: kept };
         }
+      }
+      if (options.listingSend === true) {
+        const capped = keepTwoListingBubbles(composed.reply);
+        if (capped !== composed.reply) composed = { ...composed, reply: capped };
       }
       const draft = composed.reply.trim();
       if (await options.replyDiscardedWhen?.(capture)) {
@@ -4594,6 +4621,17 @@ export async function speakFriend(
             ? { asksActivities: true }
             : {}),
           ...(composed.wantsLinks === true ? { wantsLinks: true } : {}),
+          guard: {
+            asksCount: composed.asksCount,
+            asksName: composed.asksName === true,
+            speaksAsParent: composed.speaksAsParent === true,
+            questionBeforeList: composed.questionBeforeList,
+            connectorsOffered: composed.connectorsOffered,
+            parentQuestion: composed.parentQuestion === true,
+            ...(composed.saysNothing !== undefined ? { saysNothing: composed.saysNothing } : {}),
+            ...(composed.listingNext === true ? { listingNext: true } : {}),
+            ...(composed.signupAcked === true ? { signupAcked: true } : {}),
+          },
         };
       }
       return reject(judged);
@@ -4666,18 +4704,67 @@ export async function speakFriend(
     }
   };
 
+  // A kept draft is usable only when it passes this turn's guards. A listing
+  // also has to name a program from the rows we are showing. A refused draft
+  // is not a reply.
+  const usableKept = (kept: FriendVoiceResult | undefined): FriendVoiceResult | null => {
+    if (!kept || kept.source === 'unsent' || kept.body.trim().length === 0) return null;
+    if (listingWalk(input) && !namesAShownProgram(kept.body, input.findLines)) return null;
+    const judged = judgeFriendReply(kept.body, judgeInputFor(input, kept.capture), {
+      asksCount: kept.guard?.asksCount,
+      asksName: kept.guard?.asksName,
+      speaksAsParent: kept.guard?.speaksAsParent,
+      questionBeforeList: kept.guard?.questionBeforeList,
+      connectorsOffered: kept.guard?.connectorsOffered,
+      ...(kept.guard?.parentQuestion !== undefined
+        ? { parentAsked: kept.guard.parentQuestion }
+        : {}),
+      ...(kept.guard?.saysNothing !== undefined ? { saysNothing: kept.guard.saysNothing } : {}),
+      ...(kept.guard?.listingNext === true ? { listingNext: true } : {}),
+      ...(kept.guard?.signupAcked === true ? { signupAcked: true } : {}),
+    });
+    return judged.ok ? kept : null;
+  };
+
   // Only the reply that goes out carries its capture. A refused draft's
   // decisions (a no to the co-parent, a schedule add) were never confirmed to
   // the parent; when nothing goes out, only plain facts they gave are kept.
+  // A kept draft goes out only when it passes this turn's guards. Otherwise
+  // the caller pages #ops and returns unsent, and the intake turn marks the
+  // text so the first-reply sweep answers it. No further compose runs here.
   const failed = async (reason: FriendFallback, capture: OnboardingCapture) => {
+    const kept = usableKept(options.fallbackDraft);
+    if (kept) {
+      console.info(
+        { step: input.step, fallback: reason },
+        'onboarding-friend: sent the draft already in hand',
+      );
+      return withSignupAsk({
+        ...kept,
+        capture: mergeCaptures(kept.capture, factsOnly(withPre(capture))),
+      });
+    }
     await page(reason);
     const result = unsent(reason, input.step);
     return withSignupAsk({ ...result, capture: factsOnly(withPre(capture)) });
   };
 
-  // A hang is not three more hangs. One faster Haiku pass still writes the reply.
-  // If that pass also fails, the page is the same empty send as before.
+  // One faster pass, after the main compose has finished, and only when the
+  // turn budget still has time. A kept draft that passes this turn's guards
+  // goes out instead. If the pass fails, the turn is unsent and paged, for
+  // the first-reply sweep. A refused draft is not the reply.
   const fastReply = async (turn: FriendVoiceInput, prior: OnboardingCapture) => {
+    const kept = usableKept(options.fallbackDraft);
+    if (kept) {
+      console.info(
+        { step: input.step, fallback: 'model_failed' },
+        'onboarding-friend: sent the draft already in hand',
+      );
+      return withSignupAsk({
+        ...kept,
+        capture: mergeCaptures(kept.capture, factsOnly(withPre(prior))),
+      });
+    }
     const fastInput: FriendVoiceInput = {
       ...turn,
       retry: turn.retry ?? {
@@ -4700,7 +4787,7 @@ export async function speakFriend(
         fast.step,
         fast.asks,
         fast.placeAsk,
-        { asksActivities: fast.asksActivities, wantsLinks: fast.wantsLinks },
+        { asksActivities: fast.asksActivities, wantsLinks: fast.wantsLinks, guard: fast.guard },
       );
     }
     console.info(
@@ -4741,7 +4828,7 @@ export async function speakFriend(
         again.step,
         again.asks,
         again.placeAsk,
-        { asksActivities: again.asksActivities, wantsLinks: again.wantsLinks },
+        { asksActivities: again.asksActivities, wantsLinks: again.wantsLinks, guard: again.guard },
       );
     }
     if (again.timedOut && options.attemptTimeoutMs == null) {
@@ -4769,7 +4856,7 @@ export async function speakFriend(
       first.step,
       first.asks,
       first.placeAsk,
-      { asksActivities: first.asksActivities, wantsLinks: first.wantsLinks },
+      { asksActivities: first.asksActivities, wantsLinks: first.wantsLinks, guard: first.guard },
     );
   }
   // The capture did not return. Do not page and do not spend another attempt
@@ -4848,7 +4935,7 @@ export async function speakFriend(
       second.step,
       second.asks,
       second.placeAsk,
-      { asksActivities: second.asksActivities, wantsLinks: second.wantsLinks },
+      { asksActivities: second.asksActivities, wantsLinks: second.wantsLinks, guard: second.guard },
     );
   }
   if (shownListing) {
@@ -4905,7 +4992,7 @@ export async function speakFriend(
         again.step,
         again.asks,
         again.placeAsk,
-        { asksActivities: again.asksActivities, wantsLinks: again.wantsLinks },
+        { asksActivities: again.asksActivities, wantsLinks: again.wantsLinks, guard: again.guard },
       );
     }
     if (again.timedOut && options.attemptTimeoutMs == null) {
@@ -5148,6 +5235,50 @@ function splitLongBubbles(composed: FriendComposed, max: number = KAT_BUBBLE_MAX
 }
 
 /** What the retry is told about the draft that was not sent. Plain words for the model. */
+/** A listing reply is at most two program bubbles and the one question. */
+function keepTwoListingBubbles(reply: string): string {
+  const bubbles = splitBlankLineBubbles(reply);
+  if (bubbles.length <= 3) return reply;
+  return [...bubbles.slice(0, 2), bubbles[bubbles.length - 1]].join('\n\n');
+}
+
+/**
+ * A search this turn is the listing, on whatever ask was open. A stored map
+ * on a later ask is not. The map itself stays one compose.
+ */
+function listingWalk(turn: FriendVoiceInput): boolean {
+  if (turn.step === 'find_show' || turn.findLines.length === 0) return false;
+  if (turn.search?.ran === true) return true;
+  return turn.step === 'activities';
+}
+
+/** A program name from a find row we wrote. The reply has to say that name. */
+function programNames(lines: readonly string[]): string[] {
+  const names: string[] = [];
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('{')) {
+      try {
+        const parsed = JSON.parse(trimmed) as { name?: unknown };
+        if (typeof parsed.name === 'string' && parsed.name.trim().length > 0) {
+          names.push(parsed.name.trim());
+        }
+      } catch {
+        // A row that is not JSON has no program name to require.
+      }
+      continue;
+    }
+    if (trimmed.length > 0) names.push(trimmed);
+  }
+  return names;
+}
+
+function namesAShownProgram(reply: string, lines: readonly string[]): boolean {
+  const names = programNames(lines);
+  if (names.length === 0) return true;
+  return names.some((name) => reply.includes(name));
+}
+
 export function retryProblem(
   reason:
     | FriendJudgeFailure
@@ -5307,6 +5438,16 @@ export function retryProblem(
     case 'premature':
       return 'It says the connector is already on. It is not until they tap the link: on a yes, point them to the link above; on the ask, just ask.';
     case 'topic':
+      if (
+        input &&
+        listingWalk(input) &&
+        detail !== 'parent_asked' &&
+        detail !== 'negative_frame' &&
+        detail !== 'bubble_length' &&
+        detail !== 'too_many_bubbles'
+      ) {
+        return 'facts.findLines is set. Name up to two programs, one bubble each, each under about 80 characters, a blank line between bubbles, then one question about the listing. Do not ask what to call the parent. Do not ask to connect Gmail or the calendar. asksName is false. connectorsOffered is empty. asksCount is 1. Write it again.';
+      }
       if (detail === 'parent_asked') {
         return 'They asked something. Answer it in one short bubble, in the affirmative. The reply ends with one question. Do not turn this into the connect ask. Leave connectGoogle empty and connectorsOffered empty. Write it again.';
       }

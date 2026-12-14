@@ -93,7 +93,6 @@ import {
 } from '~/lib/channel/outbound-transport';
 import { endUnconfirmedParentSend } from '~/lib/channel/parent-send';
 import type { threadProactiveMessage } from '~/lib/channel/thread';
-import { townLabel } from '~/lib/channel/town-label';
 import {
   type CrisisPager,
   type SaidLineWriter,
@@ -214,7 +213,13 @@ import type { ReplyIntent, ReplyIntentReader } from './intent';
 import { keepKidActivities } from './kid-activity-facts';
 import { keepKidProfiles } from './kid-profile-facts';
 import { intakeAsksLiveOpening, intakeAsksLiveOpeningFor } from './live-registration';
-import { rawAskForFind, rawCatalogKeyword, runNamedFind, urlsNamedInListing } from './named-find';
+import {
+  catalogTown,
+  rawAskForFind,
+  rawCatalogKeyword,
+  runNamedFind,
+  urlsNamedInListing,
+} from './named-find';
 import { type NumberOrigin, sourceCodeIsQr } from './number-origin';
 import {
   type CoparentGroupMode,
@@ -3521,7 +3526,7 @@ async function friendOnboardingTurn(
         introduce: opening && !transcriptHasOutbound(transcript),
         parentWords: inbound.body,
         placeLabel: place?.city || place?.areaCoarse || null,
-        ...outsideCatalog(place?.city),
+        ...outsideCatalog(catalogTown(place)),
         ...(cold?.placeStatus === 'ambiguous' && !place ? { placeAmbiguous: true } : {}),
         ...(await placeCurrency(place)),
         ...photo,
@@ -4243,12 +4248,13 @@ async function friendColdTurn(
   let owedSubject: string | null = null;
   let catalogUrls: string[] = [];
   let listingSent = false;
+  let listingUnsent = false;
   let keptListing: { lines: string[]; urls: string[] } | null = progress.listed ?? null;
   let listingChannelMessageId: string | null = null;
   const coldFields = {
     parentWords: inbound.body,
     placeLabel: session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
-    ...outsideCatalog(session.firstTouch?.place?.city),
+    ...outsideCatalog(catalogTown(session.firstTouch?.place)),
     ...(await placeCurrency(session.firstTouch?.place)),
     ...photo,
     agesLabel: summarizeChildren(session.collected.children),
@@ -4328,7 +4334,11 @@ async function friendColdTurn(
             child.name ? [child.name] : [],
           ),
         });
-  const listingSpeak = (found: Awaited<ReturnType<typeof runNamedFind>>, asked: boolean) =>
+  const listingSpeak = (
+    found: Awaited<ReturnType<typeof runNamedFind>>,
+    asked: boolean,
+    prior?: FriendVoiceResult,
+  ) =>
     friendSpeak(
       deps,
       { transcript: heardTranscript, door: ctx.pipe },
@@ -4343,7 +4353,13 @@ async function friendColdTurn(
       }),
       // A listing send is rows the parent can read. A find with nothing to show
       // stays the walk, so that turn is not held and paged as a listing.
-      { ...speakOptions, ...(found.lines.length > 0 ? { listingSend: true } : {}) },
+      // The capture draft is judged again for this listing. It goes out only
+      // when it names a program and passes the same guards.
+      {
+        ...speakOptions,
+        ...(found.lines.length > 0 ? { listingSend: true } : {}),
+        ...(prior && prior.source !== 'unsent' ? { fallbackDraft: prior } : {}),
+      },
     );
   // A listing compose starts only once the catalog has rows. A message that is
   // not a find, or a search with nothing to read, does not get a second compose.
@@ -4536,13 +4552,23 @@ async function friendColdTurn(
     const earlyListing =
       reuseEarly && found.lines.length > 0 && speculativeListing ? await speculativeListing : null;
     const listingStarted = Date.now();
-    const second =
-      earlyListing ?? (await listingSpeak(listingFound, findAsked || carried !== null));
+    // The stored city is already outside. The first reply was written with
+    // that fact. A second compose is the wait on an out-of-area turn.
+    const outsideKnown =
+      listingFound.status === 'outside' &&
+      typeof coldFields.catalogOutside === 'string' &&
+      coldFields.catalogOutside.length > 0;
+    const second = outsideKnown
+      ? spoken
+      : (earlyListing ?? (await listingSpeak(listingFound, findAsked || carried !== null, spoken)));
     const listingMs =
       earlyListing && speculativeListingStartedAt > 0
         ? Date.now() - speculativeListingStartedAt
         : Date.now() - listingStarted;
     spoken = { ...second, capture: mergeCaptures(spoken.capture, second.capture) };
+    if (spoken.source === 'unsent' && (listingFound.lines.length > 0 || outsideKnown)) {
+      listingUnsent = true;
+    }
     if (found.pending && found.subject) owedSubject = found.subject;
     keptListing = carried;
     catalogUrls = urlsNamedInListing(
@@ -4815,16 +4841,19 @@ async function friendColdTurn(
   );
   if (!voiced) {
     noteAskOwed(false);
+    const transcript = listingUnsent ? markedLastInbound(recorded.transcript, 'unsent') : undefined;
     await saveSession(
       database,
       session,
       {
         lastProviderId: inbound.providerId,
         collected: { ...session.collected, children: mergedChildren },
+        ...(transcript ? { transcript } : {}),
         firstTouch: { ...withColdStart(session, language, nextProgress), given: nextGiven },
       },
       now,
     );
+    if (listingUnsent) return { status: 'first_touch_unsent', reason: unsentReason(spoken) };
     return { status: 'first_touch', step: 'find_sent' };
   }
   // Flag off: the number and phrase go under a yes. Flag on: the number alone, and
@@ -5114,19 +5143,6 @@ async function runColdStartTurn(
     return { status: 'ignored', reason: 'no_open_conversation' };
   }
   return friendColdTurn(database, args, deps);
-}
-
-/**
- * The city the catalog covers. A postal area such as M5V is not a city, so it
- * is not read as outside Toronto. The municipality is.
- */
-function catalogTown(
-  place: { city?: string | null; municipality?: string | null } | null | undefined,
-): string | null {
-  const city = place?.city?.trim();
-  if (city) return city;
-  const municipality = place?.municipality?.trim();
-  return municipality ? townLabel(municipality) : null;
 }
 
 function outsideCatalog(city: string | null | undefined): { catalogOutside?: string } {
