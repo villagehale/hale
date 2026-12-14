@@ -31,8 +31,11 @@ import {
  *
  * Grounding links arrive as vertexaisearch redirect URLs. Each one is
  * resolved with a single redirect:'manual' request. The Location header is
- * the page. The page itself is not loaded. A link that does not resolve is
- * dropped. A different page on a resolved source's domain is kept.
+ * the page. The page itself is not loaded. A listing link is sent only when
+ * it is that resolved source URL. A trailing slash or a fragment does not
+ * make it a different page. Any other path is dropped, including another
+ * page on the same host. A redirect the model cites is mapped to the
+ * source's resolved URL. Nothing is guessed.
  */
 
 /** The only thinking setting for find. A thinking level is not sent. */
@@ -179,8 +182,11 @@ export function isGroundingRedirect(raw: string | null | undefined): boolean {
   }
 }
 
-/** A page a parent can open. A grounding redirect is not one. */
-export function groundedLinkKey(raw: string | null | undefined): string | null {
+/**
+ * The page a listing may send. Trailing slashes and fragments are ignored.
+ * The host, path, and query stay. A grounding redirect is not a page.
+ */
+export function groundingPageKey(raw: string | null | undefined): string | null {
   if (isGroundingRedirect(raw)) return null;
   const https = absoluteHttpsUrl(raw);
   if (!https) return null;
@@ -188,28 +194,12 @@ export function groundedLinkKey(raw: string | null | undefined): string | null {
   if (!page || !hasLinkShape(page)) return null;
   try {
     const url = new URL(page);
-    const host = url.hostname.toLowerCase().replace(/^www\./, '');
-    const path = url.pathname.replace(/\/+$/, '') || '/';
-    return `${host}${path}`;
+    url.hash = '';
+    if (url.pathname.length > 1) url.pathname = url.pathname.replace(/\/+$/, '');
+    return url.href;
   } catch {
     return null;
   }
-}
-
-function hostOf(raw: string): string | null {
-  try {
-    return new URL(raw).hostname.toLowerCase().replace(/^www\./, '');
-  } catch {
-    return null;
-  }
-}
-
-/** The same site, including a different page and a subdomain of that site. */
-export function sameSourceDomain(page: string, source: string): boolean {
-  const left = hostOf(page);
-  const right = hostOf(source);
-  if (!left || !right) return false;
-  return left === right || left.endsWith(`.${right}`) || right.endsWith(`.${left}`);
 }
 
 /**
@@ -224,7 +214,7 @@ export async function resolveGroundingUrl(
 ): Promise<string | null> {
   const start = absoluteHttpsUrl(raw);
   if (!start) return null;
-  if (!isGroundingRedirect(start)) return groundedLinkKey(start) ? start : null;
+  if (!isGroundingRedirect(start)) return groundingPageKey(start) ? start : null;
   let response: Response;
   try {
     response = await fetchImpl(start, {
@@ -246,7 +236,7 @@ export async function resolveGroundingUrl(
   }
   if (isGroundingRedirect(target)) return null;
   const page = absoluteHttpsUrl(target);
-  if (!page || !groundedLinkKey(page)) return null;
+  if (!page || !groundingPageKey(page)) return null;
   return page;
 }
 
@@ -422,7 +412,12 @@ export async function groundedActivityFind(
   const fetchImpl = options?.fetchImpl ?? globalThis.fetch;
   const resolvedUrls = await resolveAll(cited, fetchImpl);
   const sources = [...resolvedUrls.values()].filter((url): url is string => url !== null);
-  if (sources.length === 0) {
+  const sourceByPage = new Map<string, string>();
+  for (const source of sources) {
+    const key = groundingPageKey(source);
+    if (key && !sourceByPage.has(key)) sourceByPage.set(key, source);
+  }
+  if (sourceByPage.size === 0) {
     console.info({ outcome: 'not_grounded' }, 'grounded find: citations did not resolve');
     return none('not_grounded');
   }
@@ -452,12 +447,14 @@ export async function groundedActivityFind(
     const name = row.name?.trim() ?? '';
     const ageFit = row.age_fit?.trim() ?? '';
     const sourceName = row.source_name?.trim() ?? '';
-    const url = row.source_url ? pickUrls.get(row.source_url) : null;
+    const resolved = row.source_url ? pickUrls.get(row.source_url) : null;
+    const page = resolved ? groundingPageKey(resolved) : null;
+    const url = page ? sourceByPage.get(page) : undefined;
     if (!name || !ageFit || !sourceName || !url) {
       dropped += 1;
       continue;
     }
-    if (isGroundingRedirect(url) || !sources.some((source) => sameSourceDomain(url, source))) {
+    if (isGroundingRedirect(url)) {
       dropped += 1;
       continue;
     }
@@ -496,8 +493,10 @@ export async function groundedActivityFind(
       : picks.filter((pick) => pick.entry !== false);
   const kept = preferred
     .filter((pick, index, all) => {
-      const key = groundedLinkKey(pick.url);
-      return key !== null && all.findIndex((other) => groundedLinkKey(other.url) === key) === index;
+      const key = groundingPageKey(pick.url);
+      return (
+        key !== null && all.findIndex((other) => groundingPageKey(other.url) === key) === index
+      );
     })
     .slice(0, MAX_PICKS)
     .map(({ entry: _entry, ...pick }) => pick);

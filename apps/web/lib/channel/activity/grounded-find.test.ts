@@ -8,8 +8,8 @@ import {
   groundedActivityFind,
   groundedFindUserMessage,
   listingReplyOk,
+  groundingPageKey,
   resolveGroundingUrl,
-  sameSourceDomain,
 } from './grounded-find';
 
 const REDIRECT = 'https://vertexaisearch.cloud.google.com/grounding-api-redirect';
@@ -111,13 +111,11 @@ describe('grounding redirects', () => {
     expect(await resolveGroundingUrl(SEATTLE, fetch)).toBe(SEATTLE);
   });
 
-  it('matches a source domain, including another page, and not a lookalike host', () => {
-    expect(sameSourceDomain(BEGINNER, SEATTLE)).toBe(true);
-    expect(sameSourceDomain('https://parks.seattle.gov/swim', 'https://seattle.gov/')).toBe(true);
-    expect(sameSourceDomain('https://evilseattle.gov/swim', 'https://seattle.gov/swim')).toBe(
-      false,
-    );
-    expect(sameSourceDomain(EVIL, SEATTLE)).toBe(false);
+  it('treats a trailing slash and a fragment as the same page, and another path as a different one', () => {
+    expect(groundingPageKey(`${SEATTLE}/`)).toBe(groundingPageKey(SEATTLE));
+    expect(groundingPageKey(`${SEATTLE}#times`)).toBe(groundingPageKey(SEATTLE));
+    expect(groundingPageKey(BEGINNER)).not.toBe(groundingPageKey(SEATTLE));
+    expect(groundingPageKey('https://evilseattle.gov/swim')).not.toBe(groundingPageKey(SEATTLE));
   });
 });
 
@@ -183,7 +181,7 @@ describe('groundedActivityFind', () => {
               entry: true,
             },
           ],
-          reply: 'Seattle Swim and Beginner Swim are on. Want one of those?',
+          reply: 'Seattle Swim is on. Want that one?',
         },
         [`${REDIRECT}/seattle`, `${REDIRECT}/wiki`, `${REDIRECT}/dead`],
       ),
@@ -211,11 +209,48 @@ describe('groundedActivityFind', () => {
     expect(JSON.stringify(user)).not.toContain('Pip');
     expect(found.found).toBe(true);
     if (!found.found) return;
-    expect(found.picks.map((pick) => pick.name)).toEqual(['Seattle Swim', 'Beginner Swim']);
-    expect(found.picks.map((pick) => pick.url)).toEqual([SEATTLE, BEGINNER]);
+    expect(found.picks.map((pick) => pick.name)).toEqual(['Seattle Swim']);
+    expect(found.picks.map((pick) => pick.url)).toEqual([SEATTLE]);
     expect(JSON.stringify(found)).not.toContain('vertexaisearch');
     expect(JSON.stringify(found)).not.toContain('grounding-api-redirect');
-    expect(found.reply).toMatch(/Want one of those\?/);
+    expect(found.reply).toMatch(/Want that one\?/);
+  });
+
+  it('drops an unseen path on a source domain and maps a cited redirect to the source URL', async () => {
+    const guessed = 'https://www.seattle.gov/parks/swim/guessed';
+    const pages = {
+      [`${REDIRECT}/seattle`]: SEATTLE,
+      [`${REDIRECT}/slash`]: `${SEATTLE}/`,
+    };
+    const { client } = scripted(
+      message(
+        {
+          picks: [
+            {
+              name: 'Seattle Swim',
+              age_fit: 'ages 3 to 5',
+              source_name: 'Seattle Parks',
+              source_url: `${REDIRECT}/slash`,
+            },
+            {
+              name: 'Guessed Swim',
+              age_fit: 'ages 3 to 5',
+              source_name: 'Seattle Parks',
+              source_url: guessed,
+            },
+          ],
+          reply: 'Seattle Swim is on. Want that one?',
+        },
+        [`${REDIRECT}/seattle`],
+      ),
+    );
+    const found = await groundedActivityFind(client, QUERY, { fetchImpl: fetchImpl(pages) });
+    expect(found.found).toBe(true);
+    if (!found.found) return;
+    expect(found.picks.map((pick) => pick.name)).toEqual(['Seattle Swim']);
+    expect(found.picks.map((pick) => pick.url)).toEqual([SEATTLE]);
+    expect(JSON.stringify(found)).not.toContain('guessed');
+    expect(JSON.stringify(found)).not.toContain('vertexaisearch');
   });
 
   it('drops the reply when a nearby place is not named in it', async () => {

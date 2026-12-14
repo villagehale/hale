@@ -9,15 +9,19 @@ import { dayKeyIn } from '~/lib/plan/spine';
  * One live search when a parent names an activity during the cold-start walk.
  *
  * The search and a short acknowledgement start together. The acknowledgement
- * has no search. If the listing is back inside the budget, the acknowledgement
- * is not sent. If it is not, the acknowledgement goes out, then a still-looking
- * line, and the listing is sent when the same search lands. The budget is not
- * widened, and the search is not cancelled to meet it.
+ * has no search. If the listing is back before {@link NAMED_FIND_ACK_MS}, the
+ * acknowledgement is not sent. If it is not, the acknowledgement goes out,
+ * then a still-looking line, and the listing is sent when the same search
+ * lands. That wait is only when the first bubble goes out. The search itself
+ * keeps {@link NAMED_FIND_BUDGET_MS}, and it is not cancelled.
  *
  * The child's name stays off the query. A finder that is absent is logged and
  * named `not_configured`.
  */
 export const NAMED_FIND_BUDGET_MS = 8_000;
+
+/** When the first bubble goes out if the listing is still running. The search is not stopped. */
+export const NAMED_FIND_ACK_MS = 4_500;
 
 export interface NamedFindResult {
   status: 'picks' | 'empty' | 'pending' | 'unavailable' | 'not_configured' | 'refused';
@@ -118,7 +122,7 @@ export async function runNamedFind(input: {
   timeZone: string | null;
   householdNames: readonly string[];
   language?: string | null;
-  /** Test seam. Production uses {@link NAMED_FIND_BUDGET_MS}. */
+  /** Test seam for the first bubble. Production uses {@link NAMED_FIND_ACK_MS}. */
   budgetMs?: number;
   /** Acknowledgement writer. Absent, a slow search waits without a first bubble. */
   ack?: () => Promise<FindAck | null>;
@@ -167,7 +171,7 @@ export async function runNamedFind(input: {
   );
   let timer: ReturnType<typeof setTimeout> | undefined;
   const budget = new Promise<'budget'>((resolve) => {
-    timer = setTimeout(() => resolve('budget'), input.budgetMs ?? NAMED_FIND_BUDGET_MS);
+    timer = setTimeout(() => resolve('budget'), input.budgetMs ?? NAMED_FIND_ACK_MS);
     if (typeof timer === 'object' && 'unref' in timer) timer.unref();
   });
   const raced = await Promise.race([

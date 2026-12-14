@@ -1,7 +1,11 @@
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import type { ActivityQuery } from '~/lib/channel/activity/deidentify';
 import type { ActivityFinder } from '~/lib/channel/activity/lane';
-import { runNamedFind } from './named-find';
+import { NAMED_FIND_ACK_MS, NAMED_FIND_BUDGET_MS, runNamedFind } from './named-find';
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const CITIES = [
   'Toronto',
@@ -93,6 +97,64 @@ it('refuses a keyword that names the child and does not search', async () => {
   });
   expect(called).toBe(false);
   expect(result.status).toBe('refused');
+});
+
+it('sends the acknowledgement at 4.5s when the listing is not ready, and leaves the search budget at 8s', async () => {
+  expect(NAMED_FIND_ACK_MS).toBeLessThanOrEqual(4_500);
+  expect(NAMED_FIND_BUDGET_MS).toBe(8_000);
+  vi.useFakeTimers();
+  let seenBudget: number | undefined;
+  let resolveSearch: (value: Awaited<ReturnType<ActivityFinder['find']>>) => void = () => {};
+  const search = new Promise<Awaited<ReturnType<ActivityFinder['find']>>>((resolve) => {
+    resolveSearch = resolve;
+  });
+  const sent: string[] = [];
+  const pending = runNamedFind({
+    finder: {
+      find: (_query, options) => {
+        seenBudget = options?.budgetMs;
+        return search;
+      },
+    },
+    town: 'Seattle',
+    keyword: 'swim',
+    window: null,
+    ageMonths: [36],
+    now: NOW,
+    timeZone: 'America/Vancouver',
+    householdNames: [],
+    ack: async () => ({
+      line: 'Looking up swim in Seattle.',
+      later: 'Still looking, and I will send what I find.',
+      missed: 'That look did not come back. What else should I try?',
+    }),
+    onSlow: async (text) => {
+      sent.push(text);
+    },
+  });
+  await vi.advanceTimersByTimeAsync(4_499);
+  expect(sent).toEqual([]);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(sent).toEqual([
+    'Looking up swim in Seattle.',
+    'Still looking, and I will send what I find.',
+  ]);
+  expect(seenBudget).toBe(NAMED_FIND_BUDGET_MS);
+  resolveSearch({
+    found: true,
+    picks: [
+      {
+        name: 'Seattle Swim',
+        ageFit: '3 to 5 years',
+        sourceName: 'Seattle Parks',
+        source: 'web',
+        url: 'https://www.seattle.gov/parks/swim',
+      },
+    ],
+  } as Awaited<ReturnType<ActivityFinder['find']>>);
+  const result = await pending;
+  expect(result.sentSlow).toBe(true);
+  expect(result.status).toBe('picks');
 });
 
 it('skips the acknowledgement when the listing is back inside the budget', async () => {
