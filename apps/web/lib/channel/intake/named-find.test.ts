@@ -146,6 +146,8 @@ it('sends the acknowledgement at 4.5s when the listing is not ready, and leaves 
       {
         name: 'Seattle Swim',
         ageFit: '3 to 5 years',
+        when: null,
+        price: null,
         sourceName: 'Seattle Parks',
         source: 'web',
         url: 'https://www.seattle.gov/parks/swim',
@@ -169,6 +171,8 @@ it('skips the acknowledgement when the listing is back inside the budget', async
             {
               name: 'Seattle Swim',
               ageFit: '3 to 5 years',
+              when: null,
+              price: null,
               sourceName: 'Seattle Parks',
               source: 'web',
               url: 'https://www.seattle.gov/parks/swim',
@@ -236,6 +240,8 @@ it('sends the acknowledgement and the still-looking line, then the same search',
       {
         name: 'Seattle Swim',
         ageFit: '3 to 5 years',
+        when: null,
+        price: null,
         sourceName: 'Seattle Parks',
         source: 'web',
         url: 'https://www.seattle.gov/parks/swim',

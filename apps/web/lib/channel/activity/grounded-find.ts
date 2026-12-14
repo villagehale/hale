@@ -6,6 +6,7 @@ import { absoluteHttpsUrl, parentFacingActivityUrl } from '~/lib/format/http-url
 import { hasLinkShape } from '~/lib/format/link-shape';
 import type { ActivityQuery } from './deidentify';
 import {
+  type ActivityFailure,
   type ActivityFindOptions,
   type ActivityFindResult,
   type ActivityFinder,
@@ -243,7 +244,7 @@ export async function resolveGroundingUrl(
 async function resolveAll(
   urls: readonly string[],
   fetchImpl: typeof fetch,
-): Promise<Map<string, string>> {
+): Promise<Map<string, string | null>> {
   const unique = [...new Set(urls.filter((url) => url.trim() !== ''))];
   const pairs = await Promise.all(
     unique.map(async (url) => [url, await resolveGroundingUrl(url, fetchImpl)] as const),
@@ -352,8 +353,11 @@ export async function groundedActivityFind(
   query: ActivityQuery,
   options?: ActivityFindOptions & { fetchImpl?: typeof fetch },
 ): Promise<GroundedFindResult> {
-  const none = (reason: ActivityFindResult extends { found: false; reason: infer R } ? R : never) =>
-    ({ found: false, reason, reply: null }) as GroundedFindResult;
+  const none = (reason: ActivityFailure): GroundedFindResult => ({
+    found: false,
+    reason,
+    reply: null,
+  });
   let resolved: AgentClient;
   try {
     resolved = client();

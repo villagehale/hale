@@ -91,7 +91,7 @@ describe('find search config', () => {
 describe('grounding redirects', () => {
   it('reads one Location header and does not load the page', async () => {
     const calls: string[] = [];
-    const fetch = (async (input: RequestInfo | URL) => {
+    const redirectFetch = (async (input: RequestInfo | URL) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
       calls.push(url);
       if (url.endsWith('/dead')) throw new Error('timeout');
@@ -103,10 +103,10 @@ describe('grounding redirects', () => {
       }
       return new Response(null, { status: 302, headers: { location: SEATTLE } });
     }) as typeof fetch;
-    expect(await resolveGroundingUrl(`${REDIRECT}/ok`, fetch)).toBe(SEATTLE);
+    expect(await resolveGroundingUrl(`${REDIRECT}/ok`, redirectFetch)).toBe(SEATTLE);
     expect(calls).toEqual([`${REDIRECT}/ok`]);
-    expect(await resolveGroundingUrl(`${REDIRECT}/dead`, fetch)).toBeNull();
-    expect(await resolveGroundingUrl(`${REDIRECT}/again`, fetch)).toBeNull();
+    expect(await resolveGroundingUrl(`${REDIRECT}/dead`, redirectFetch)).toBeNull();
+    expect(await resolveGroundingUrl(`${REDIRECT}/again`, redirectFetch)).toBeNull();
     expect(calls).not.toContain(SEATTLE);
     expect(await resolveGroundingUrl(SEATTLE, fetch)).toBe(SEATTLE);
   });
