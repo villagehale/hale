@@ -17,6 +17,7 @@ import { parentsOwnMail } from './gmail-labels';
 import type { ConnectorProvider } from './google-oauth';
 import type { ActiveConnectorConnection } from './store';
 import { type ConnectorErrorCode, ConnectorSyncError, classifyConnectorError } from './sync-error';
+import { withInProcessSyncLock } from './sync-lock';
 import type { OAuthTokens } from './token-vault';
 
 export { BOOKED_BACKFILL_BUDGET_MS, BOOKED_BACKFILL_MAX_PER_SWEEP };
@@ -104,6 +105,21 @@ export interface SyncDeps {
   backfillBudgetMs?: number;
   /** Injectable clock for that budget. Defaults to `Date.now`. */
   backfillNow?: () => number;
+  /**
+   * The cursor as stored now. Read after this sync has the connection to itself,
+   * so a push and a poll that both loaded the old historyId do not both alert it.
+   * Null keeps the cursor on the connection object.
+   */
+  loadCursor?: (id: string) => Promise<Record<string, unknown> | null>;
+  /**
+   * Cross-process lock for this connection. The in-process queue always runs.
+   * Absent, two processes can still both read the old cursor; the caller names
+   * that by not passing one (rule #11).
+   */
+  withSyncLock?: (
+    id: string,
+    task: () => Promise<SyncConnectionResult>,
+  ) => Promise<SyncConnectionResult>;
 }
 
 /** One connection's Gmail envelopes, as the alert path needs them. The access token is
@@ -238,7 +254,21 @@ interface ProviderResult {
  * per-provider fetch+map, redacts, enqueues every item, then advances the cursor.
  * Any failure → markError, no cursor advance.
  */
-export async function syncConnection(
+export function syncConnection(
+  connection: ActiveConnectorConnection,
+  deps: SyncDeps,
+): Promise<SyncConnectionResult> {
+  return withInProcessSyncLock(connection.id, () => {
+    const turn = async (): Promise<SyncConnectionResult> => {
+      const loaded = deps.loadCursor ? await deps.loadCursor(connection.id) : null;
+      const current = loaded ? { ...connection, providerMetadata: loaded } : connection;
+      return syncConnectionBody(current, deps);
+    };
+    return deps.withSyncLock ? deps.withSyncLock(connection.id, turn) : turn();
+  });
+}
+
+async function syncConnectionBody(
   connection: ActiveConnectorConnection,
   deps: SyncDeps,
 ): Promise<SyncConnectionResult> {

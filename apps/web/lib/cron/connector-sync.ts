@@ -51,6 +51,7 @@ import { connectorItemScope } from '~/lib/integrations/kid-relevance/judge';
 import {
   type ActiveConnectorConnection,
   type SweepableConnectorConnection,
+  getSweepableConnectorConnection,
   listActiveConnectorConnections,
   markConnectionError,
   saveConnectionCursor,
@@ -66,6 +67,7 @@ import {
   readGmailAlertEnvelope,
   syncConnection,
 } from '~/lib/integrations/sync';
+import { withConnectorDbLock } from '~/lib/integrations/sync-lock';
 import { decryptTokens } from '~/lib/integrations/token-vault';
 import { budgetedAnthropic, modelConfigured, pipelineClient } from '~/lib/pipeline/client';
 import {
@@ -246,6 +248,11 @@ export function connectorSyncDeps(
     detectTravelBookings: (batch) => detectTravelSweep(database, batch),
     mirrorCalendarWindow: (batch) =>
       mirrorCalendarWindow(database, batch, readNotes, kidJudgeDeadline),
+    loadCursor: async (id) => {
+      const row = await getSweepableConnectorConnection(database, id);
+      return row?.providerMetadata ?? null;
+    },
+    withSyncLock: (id, task) => withConnectorDbLock(database, id, task),
   };
   return {
     listConnections: () => listActiveConnectorConnections(database),

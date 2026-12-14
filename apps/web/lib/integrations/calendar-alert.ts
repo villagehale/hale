@@ -4,7 +4,7 @@ import { f14EnabledFor } from '~/lib/channel/f14';
 import { asciiCopy, asciiSpaces } from '~/lib/channel/intake/radar-decide';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { laneEnabled } from '~/lib/channel/lanes';
-import { acceptedStatus, dedupeActive } from '~/lib/channel/ledger';
+import { COVERED_BY_COMBINED_NOTICE, acceptedStatus, dedupeActive } from '~/lib/channel/ledger';
 import { familyOutboundTarget } from '~/lib/channel/linq/family-outbound';
 import { formatDay, formatTime } from '~/lib/channel/linq/household-calendar';
 import { withOptOut } from '~/lib/channel/opt-out';
@@ -20,6 +20,12 @@ import {
   sendResolvingNewChat,
 } from '~/lib/channel/outbound-transport';
 import { readParentLanguage } from '~/lib/channel/parent-language';
+import {
+  eventToldInAlertGroup,
+  recentAlertGroup,
+  shapeKatAlert,
+} from '~/lib/channel/proactive/alert-group';
+import { proactiveCadence } from '~/lib/channel/proactive/flag';
 import {
   type CadenceLane,
   handOffProactive,
@@ -133,6 +139,8 @@ export interface CalendarChange {
 export const CALENDAR_ALERT_OUTCOMES = [
   'sent',
   'already_sent',
+  /** A second alert group inside the short window. Owed again once that window passes. */
+  'alert_group_waiting',
   /** VIL-612 · live cadence queued the composed notice for the hourly decider. */
   'queued',
   'dark',
@@ -248,6 +256,7 @@ export const CALENDAR_KID_NOTICE_TEMPLATE_KEY = 'connector:calendar_kid_notice';
 const HELD_OUTCOMES = new Set<CalendarAlertOutcome>([
   'gate_refused:quiet_hours',
   'gate_refused:sends_paused',
+  'alert_group_waiting',
 ]);
 
 /**
@@ -523,10 +532,7 @@ async function kidNoticeSweep(
       (a, b) => a.startMs - b.startMs,
     ),
   ];
-  for (const offer of offers) {
-    const outcome = await sendOffer(database, input, parentUserId, offer, ports);
-    settle(offer, outcome, writes, now);
-  }
+  await sendKidOffers(database, input, parentUserId, offers, ports, writes);
 
   await writeSnapshots(database, integrationId, writes, now);
   const { syncPassportFromCalendarChanges } = await import('~/lib/passport/ingest');
@@ -978,16 +984,151 @@ async function expireStaleDebts(
   return stale.map(() => 'pending_expired');
 }
 
+/** Claims a kid change a group text already covered, without a second send. */
+async function coverCalendarOffer(
+  database: Database,
+  input: CalendarAlertInput,
+  parentUserId: string,
+  offer: Offer,
+  lead: Placed,
+): Promise<CalendarAlertOutcome> {
+  const { familyId, now } = input;
+  if (await dedupeActive(offer.dedupeKey, database)) return 'already_sent';
+  const [claimed] = await database
+    .insert(schema.channelMessages)
+    .values({
+      familyId,
+      parentUserId,
+      channel: 'sms',
+      direction: 'out',
+      category: 'calendar_alert',
+      templateKey: offer.templateKey,
+      dedupeKey: offer.dedupeKey,
+      status: acceptedStatus('sms'),
+      sentAt: now,
+      errorCode: COVERED_BY_COMBINED_NOTICE,
+    })
+    .onConflictDoNothing()
+    .returning({ id: schema.channelMessages.id });
+  if (!claimed) return 'already_sent';
+  await database.insert(schema.auditLog).values({
+    familyId,
+    actor: 'system',
+    actionTaken: 'calendar_alert_sent',
+    targetTable: 'channel_messages',
+    targetId: claimed.id,
+    after: {
+      status: lead.change.status,
+      allDay: lead.span.allDay,
+      instances: offer.group.length,
+      moved: lead.previous !== null,
+      googleEventId: lead.change.eventId,
+    },
+  });
+  return 'sent';
+}
+
+/**
+ * Several kid changes that would each text go out as one message. One change
+ * stays on the single-text path, so its sentence is the one the writer wrote.
+ * A change already told by an email in this window is not texted again.
+ */
+async function sendKidOffers(
+  database: Database,
+  input: CalendarAlertInput,
+  parentUserId: string,
+  offers: readonly Offer[],
+  ports: CalendarAlertPorts,
+  writes: Map<string, SnapshotWrite>,
+): Promise<void> {
+  const { familyId, now } = input;
+  const cadence = proactiveCadence();
+  const telling: Offer[] = [];
+  for (const offer of offers) {
+    const eventId = offer.group[0]?.change.eventId;
+    if (eventId !== undefined && (await eventToldInAlertGroup(database, familyId, eventId, now))) {
+      settle(offer, 'already_sent', writes, now);
+      continue;
+    }
+    telling.push(offer);
+  }
+  const sendNow = telling.filter((offer) => cadence === 'off' || offer.lane === 'immediate');
+  for (const offer of telling) {
+    if (sendNow.includes(offer)) continue;
+    settle(offer, await sendOffer(database, input, parentUserId, offer, ports), writes, now);
+  }
+  const first = sendNow[0];
+  if (first === undefined) return;
+  if (await recentAlertGroup(database, familyId, now)) {
+    for (const offer of sendNow) settle(offer, 'alert_group_waiting', writes, now);
+    return;
+  }
+  if (sendNow.length === 1) {
+    settle(first, await sendOffer(database, input, parentUserId, first, ports), writes, now);
+    return;
+  }
+  const written: Array<{ offer: Offer; text: string }> = [];
+  for (const offer of sendNow) {
+    const text = await offer.write();
+    if (text === null) {
+      settle(offer, 'notice_unwritten', writes, now);
+      continue;
+    }
+    written.push({ offer, text });
+  }
+  const lead = written[0];
+  if (lead === undefined) return;
+  if (written.length === 1) {
+    settle(
+      lead.offer,
+      await sendOffer(
+        database,
+        input,
+        parentUserId,
+        { ...lead.offer, write: async () => lead.text },
+        ports,
+      ),
+      writes,
+      now,
+    );
+    return;
+  }
+  const body = shapeKatAlert(written.map((item) => item.text).join('\n\n'));
+  const outcome = await sendOffer(
+    database,
+    input,
+    parentUserId,
+    { ...lead.offer, write: async () => body },
+    ports,
+  );
+  settle(lead.offer, outcome, writes, now);
+  if (outcome !== 'sent') {
+    // The group did not go out. Texting each remaining change on its own is the burst.
+    for (const rest of written.slice(1)) settle(rest.offer, 'alert_group_waiting', writes, now);
+    return;
+  }
+  for (const rest of written.slice(1)) {
+    settle(
+      rest.offer,
+      await sendOffer(database, input, parentUserId, rest.offer, ports, 'cover'),
+      writes,
+      now,
+    );
+  }
+}
+
 async function sendOffer(
   database: Database,
   input: CalendarAlertInput,
   parentUserId: string,
   offer: Offer,
   ports: CalendarAlertPorts,
+  mode: 'send' | 'cover' = 'send',
 ): Promise<CalendarAlertOutcome> {
   const { familyId, now } = input;
   const lead = offer.group[0];
   if (lead === undefined) throw new Error('sendOffer: an offer with no instances');
+  if (mode === 'cover') return coverCalendarOffer(database, input, parentUserId, offer, lead);
   if (await dedupeActive(offer.dedupeKey, database)) return 'already_sent';
   // Before the gate and the writer: a tick that already queued this change must not
   // compose it again.
@@ -1152,6 +1293,7 @@ async function sendOffer(
       allDay: lead.span.allDay,
       instances: offer.group.length,
       moved: lead.previous !== null,
+      googleEventId: lead.change.eventId,
     },
   });
 

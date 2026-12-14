@@ -405,7 +405,7 @@ describe('the 2026-12-07 backlog burst', () => {
     });
   });
 
-  it('sends two current storytimes as two bubbles', async () => {
+  it('sends two current storytimes as one message', async () => {
     const gellert =
       'Heads up, your Google Calendar reminder this morning says Family Storytime is today at 10 AM at the Gellert Centre.';
     const branch =
@@ -431,13 +431,12 @@ describe('the 2026-12-07 backlog burst', () => {
     await runProactiveReview(db.database, h.deps, BURST_REVIEW);
 
     expect(h.written).toEqual([]);
-    expect(h.transport.bodies()).toEqual([gellert, branch]);
-    for (const body of h.transport.bodies()) {
-      expect(body.match(/Heads up, your Google Calendar/g)).toHaveLength(1);
-    }
+    expect(h.transport.bodies()).toEqual([`${gellert}\n\n${branch}`]);
+    const paragraphs = h.transport.bodies()[0]?.split(/\n\n/u) ?? [];
+    expect(paragraphs).toEqual([gellert, branch]);
   });
 
-  it('holds the oldest current line once a send is past three', async () => {
+  it('folds four current email alerts into one message', async () => {
     const lines: SeedLine[] = ['Alpha', 'Beta', 'Gamma', 'Delta'].map((name, index) => ({
       key: `email_alert:current:${name.toLowerCase()}`,
       kind: 'email_alert' as const,
@@ -451,17 +450,9 @@ describe('the 2026-12-07 backlog burst', () => {
     await runProactiveReview(db.database, h.deps, BURST_REVIEW);
 
     expect(h.written).toEqual([]);
-    expect(h.transport.bodies()).toEqual([
-      lines
-        .slice(1)
-        .map((line) => line.what)
-        .join('\n\n'),
-    ]);
+    expect(h.transport.bodies()).toEqual([lines.map((line) => line.what).join('\n\n')]);
     const after = await rows();
-    expect(after.find((row) => row.dedupeKey === 'email_alert:current:alpha')).toMatchObject({
-      status: 'held',
-      reason: 'batch_cap',
-    });
+    expect(after.every((row) => row.status !== 'held')).toBe(true);
   });
 });
 

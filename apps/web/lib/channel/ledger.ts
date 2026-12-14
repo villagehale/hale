@@ -159,9 +159,8 @@ export async function sendRecordedAt(
 
 /**
  * Historical marker on a channel_messages row whose dedupe key was claimed
- * because a combined notice already covered it. New sends do not write this:
- * a covered key is an audit row, not a second queued text. Counts of real
- * sends still exclude any row that already carries it.
+ * because one alert group already covered it. A covered key is not a second
+ * text. Counts of real sends exclude any row that carries it.
  */
 export const COVERED_BY_COMBINED_NOTICE = 'covered_by_combined_notice';
 
