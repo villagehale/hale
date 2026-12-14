@@ -180,8 +180,8 @@ describe('one teen-name matcher', () => {
     ],
     'apps/web/lib/channel/followup/voice.ts': [1, 'the place the parent asked about'],
     'apps/web/lib/channel/intake/friend-voice.ts': [
-      4,
-      "checks of Hale's own draft: the parent's name, an activity's title, a day",
+      5,
+      "checks of Hale's own draft: the parent's name, including it's / this is / c'est, an activity's title, a day",
     ],
     'apps/web/lib/channel/linq/kid-event.ts': [
       1,
