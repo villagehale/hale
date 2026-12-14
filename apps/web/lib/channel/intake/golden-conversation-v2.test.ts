@@ -183,19 +183,19 @@ describe('VIL-721 in-thread onboarding, flag on', () => {
     expect(next.bodies.join('\n')).toMatch(/What should I call you\?$/);
   });
 
-  it('sends the model reply without the Google link when every draft offers only one connector', async () => {
+  it('sends nothing and no Google card when every draft offers only one connector', async () => {
     vi.stubEnv('FRIEND_VOICE_KEEP_ANSWERING_ENABLED', 'false');
     const talk = conversation((input) => {
       const turn = v2Turn(input);
       // A draft about Gmail alone cannot ride the one link. The recovery compose
-      // runs, and if it is refused too the model's words still go out, with no card.
+      // runs. A draft that is still refused does not go out, and no card rides it.
       return input.step === 'google' ? { ...turn, connectorsOffered: ['gmail'] } : turn;
     });
     for (const words of ['hi', 'M5V 2T6', 'Maya', "she's 4", 'she swims on Saturdays']) {
       await talk.say(words);
     }
     const google = await talk.say('Dana');
-    expect(google.bodies.join('\n').trim().length).toBeGreaterThan(0);
+    expect(google.bodies.join('\n').trim().length).toBe(0);
     expect(linksIn(talk.transport.bodies())).toEqual([]);
     expect(talk.seen.filter((input) => input.step === 'google').length).toBeGreaterThanOrEqual(2);
   });
