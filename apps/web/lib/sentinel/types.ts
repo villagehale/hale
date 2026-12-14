@@ -55,7 +55,7 @@ export interface ExtractedEvent {
   /** The street address, only when the email states one word for word (`sourcedAddress`);
    * else null/absent. Never completed or looked up. */
   address?: string | null;
-  /** IANA zone the email stated for this occasion, or null. An abbreviation is not one. */
+  /** IANA zone a caller already resolved for this occasion. Extraction leaves it unset. */
   timeZone?: string | null;
 }
 

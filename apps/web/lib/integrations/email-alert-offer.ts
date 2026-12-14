@@ -216,9 +216,10 @@ export async function loadOpenEmailAlertOffers(
  * so a second ask about the same occasion still finds it and does not ask twice. It
  * does drop the offer from the question list: a yes after Hale has said something else
  * is not an answer to this one. The same is true when the parent has already said
- * something else and Hale has not answered it yet. The ask message itself stays.
- * The message being read now is not that earlier word, and neither is a sibling that
- * arrived after it.
+ * something else and Hale has not answered it yet. A turn that already decided this
+ * offer stays listed until its receipt goes out, so that receipt can still be written.
+ * The ask message itself stays. The message being read now is not that earlier word,
+ * and neither is a sibling that arrived after it.
  */
 export async function emailAlertOffersStillAsked(
   database: Database,
@@ -274,10 +275,46 @@ export async function emailAlertOffersStillAsked(
         ne(schema.channelMessages.id, input.channelMessageId),
       ),
     );
-  return stillLastWord.filter((offer) => {
+  const kept: OpenEmailAlertOffer[] = [];
+  for (const offer of stillLastWord) {
     const at = askedAt.get(offer.askedVia);
-    if (!at) return true;
-    return !earlier.some((row) => row.createdAt.getTime() > at.getTime());
+    const interrupted =
+      at !== undefined && earlier.some((row) => row.createdAt.getTime() > at.getTime());
+    if (!interrupted || (await offerReceiptStillOwed(database, input.familyId, offer))) {
+      kept.push(offer);
+    }
+  }
+  return kept;
+}
+
+/**
+ * The parent already answered, and the receipt has not closed the row.
+ *
+ * A later text still has to be able to send that receipt. It is not a new consent:
+ * the handler refuses a yes once the decline or the placed event is on record.
+ */
+async function offerReceiptStillOwed(
+  database: Database,
+  familyId: string,
+  offer: OpenEmailAlertOffer,
+): Promise<boolean> {
+  if (offer.eventId) return true;
+  const [photo] = await database
+    .select({ id: schema.auditLog.id })
+    .from(schema.auditLog)
+    .where(
+      and(
+        eq(schema.auditLog.familyId, familyId),
+        eq(schema.auditLog.actionTaken, 'photo_date_declined'),
+        sql`${schema.auditLog.after} ->> 'offer' = ${offer.id}`,
+      ),
+    )
+    .limit(1);
+  if (photo) return true;
+  return parentDeclinedCalendarAdd(database, {
+    familyId,
+    title: offer.title,
+    startsAt: offer.startsAt,
   });
 }
 
