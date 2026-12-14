@@ -38,7 +38,6 @@ const DETAIL = {
       age_description: 'Age at least 6 yrs but less than 9 yrs',
       withdrawal_policy:
         'All withdrawals will have a $14.13 administration fee and will be prorated from the date of the request per person, per activity.',
-      prerequisite: 'not required',
     },
   },
 };
@@ -94,7 +93,11 @@ describe('a pasted ActiveNet link through the coach', () => {
     vi.stubEnv('REGISTRATION_PREFLIGHT_ENABLED', 'true');
     vi.stubEnv('REGISTRATION_PLAN_RUN_ENABLED', 'true');
     const seeded = await seedFamily(db.database, 'ActiveNet Coach');
-    await seedChild(db.database, seeded.familyId, 'Leo', 84, undefined, NOW);
+    const childId = await seedChild(db.database, seeded.familyId, 'Leo', 84, undefined, NOW);
+    await db.database
+      .update(schema.children)
+      .set({ dateOfBirth: '2020-09-20' })
+      .where(eq(schema.children.id, childId));
     const { fetchPage, urls } = soccerFetch();
     const pageUrls: string[] = [];
     const addendum = await loadCronSkill('coach-signup-offer');
@@ -142,24 +145,35 @@ describe('a pasted ActiveNet link through the coach', () => {
             write: async (facts) => {
               const unread = facts.terms?.unread ?? [];
               if (unread.includes('page')) {
-                return "I couldn't read the page details, including the price, refund policy, age fit, or whether a prerequisite is needed, so I'll stop at checkout for you to finish (and you'd say yes knowing no refund policy was found).";
+                return "I couldn't read the page details, including the price, refund policy, age fit, or whether a prerequisite is needed, so I'll stop at checkout so you can finish.";
               }
+              const name = facts.childFirstName ?? 'Leo';
               const cents = facts.terms?.rates?.[0]?.cents;
               const price = cents === undefined ? '' : `$${(cents / 100).toFixed(2)}`;
               const session = facts.sessions[0]?.label ?? '';
-              const refund = facts.terms?.refund;
-              const gaps = unread.map((item) => {
-                if (item === 'refund') return 'no refund policy was found';
-                if (item === 'price') return 'the page did not state a price';
-                if (item === 'age') return 'I could not confirm the age fit';
-                if (item === 'prerequisite')
-                  return 'I could not tell whether a prerequisite is needed';
-                return item;
-              });
+              const refund = facts.terms?.refund
+                ? 'Withdrawals are prorated from the date you ask, less a fee.'
+                : '';
+              const age =
+                facts.terms?.ageFit === 'in_band'
+                  ? `${name} fits the ages.`
+                  : unread.includes('age')
+                    ? "I couldn't confirm the age fit, so I'll stop at checkout so you can finish."
+                    : '';
+              const required = facts.terms?.prerequisite.required;
+              const prerequisite =
+                required === 'no'
+                  ? "There's no prerequisite."
+                  : required === 'yes'
+                    ? "This class needs something first, so I'll stop at checkout so you can finish."
+                    : unread.includes('prerequisite')
+                      ? "I couldn't confirm whether a prerequisite is needed, so I'll stop at checkout so you can finish."
+                      : '';
               const lines = [
-                `Clinic: Soccer for ${facts.childFirstName ?? 'Leo'} is open now: ${session}. ${price}.`,
-                refund ?? '',
-                ...gaps,
+                `Clinic: Soccer for ${name} is open now: ${session}. ${price}.`,
+                refund,
+                age,
+                prerequisite,
               ];
               return lines.filter((line) => line.trim()).join(' ');
             },
@@ -249,7 +263,10 @@ describe('a pasted ActiveNet link through the coach', () => {
     expect(offer?.text).toContain('$22.08');
     expect(offer?.text).toContain('Wed 4:30-5:30pm, Mar 17-31');
     expect(offer?.text).toContain('prorated');
+    expect(offer?.text).toContain('Leo fits the ages.');
+    expect(offer?.text).toContain("There's no prerequisite.");
     expect(offer?.text).not.toMatch(/couldn't read the page details/i);
+    expect(offer?.text).not.toMatch(/Hale (?:will|could)/);
     expect(pageUrls).toEqual([PAGE, `${PAGE}?locale=en-US`]);
     const rows = await db.database
       .select({
@@ -277,9 +294,78 @@ describe('a pasted ActiveNet link through the coach', () => {
       .from(schema.authorizedSignupTerms)
       .where(eq(schema.authorizedSignupTerms.offerId, offerId));
     expect(terms?.shown.read).toBe('page_text');
+    expect(terms?.shown.age.fit).toBe('in_band');
+    expect(terms?.shown.prerequisite).toEqual({ required: 'no', quote: null });
     expect(terms?.shown.sessions[0]?.rates).toEqual([{ rate: 'flat', cents: 2208 }]);
     expect(terms?.shown.refund?.quote).toContain('prorated');
   });
+
+  it.each([
+    ['2022-01-01', 'ActiveNet Too Young'],
+    ['2016-01-01', 'ActiveNet Too Old'],
+  ])(
+    'does not offer a signup when the child born %s is outside the ages',
+    async (dateOfBirth, family) => {
+      vi.stubEnv('REGISTRATION_PREFLIGHT_ENABLED', 'true');
+      vi.stubEnv('REGISTRATION_PLAN_RUN_ENABLED', 'true');
+      const seeded = await seedFamily(db.database, family);
+      const childId = await seedChild(db.database, seeded.familyId, 'Leo', 48, undefined, NOW);
+      await db.database
+        .update(schema.children)
+        .set({ dateOfBirth })
+        .where(eq(schema.children.id, childId));
+      const { fetchPage } = soccerFetch();
+      const result = (await invokeTool(
+        offerSignupTool({
+          database: db.database,
+          familyId: seeded.familyId,
+          parentUserId: seeded.parentUserId,
+          now: NOW,
+          parentWords: ASKS,
+          optOutUnread: false,
+          audience: 'direct',
+          linksThisTurn: () => [],
+          writer: echoOfferWriter(),
+          planWriter: {
+            write: async () => {
+              throw new Error('an age that does not fit is not an offer');
+            },
+          },
+          termsDeps: {
+            fetchBody: async () => ({
+              outcome: 'fetched',
+              body: Buffer.from('<html><head><title>Toronto</title></head></html>'),
+            }),
+            activeNetFetch: fetchPage,
+            preflightReader: {
+              read: async () => {
+                throw new Error('the shell is not a page read');
+              },
+            },
+          },
+          onRecorded: () => {},
+          readActiveNetDetail: (pageUrl) => readActiveNetActivity(pageUrl, fetchPage),
+        }),
+        {
+          child: 'Leo',
+          activity: 'this',
+          source: 'chat',
+          registrationUrl: PAGE,
+          evidence: 'Can you sign Leo up for this?',
+          approvedPriceCents: null,
+        },
+        { familyId: seeded.familyId, actor: seeded.parentUserId },
+        { writeAudit: async () => {} },
+      )) as { recorded: boolean; reason?: string };
+
+      expect(result).toMatchObject({ recorded: false, reason: 'age_outside_band' });
+      const rows = await db.database
+        .select({ id: schema.authorizedSignupOffers.id })
+        .from(schema.authorizedSignupOffers)
+        .where(eq(schema.authorizedSignupOffers.familyId, seeded.familyId));
+      expect(rows).toEqual([]);
+    },
+  );
 
   it('records nothing when the activity page does not load, even if the model invented sessions', async () => {
     const seeded = await seedFamily(db.database, 'ActiveNet Unread');

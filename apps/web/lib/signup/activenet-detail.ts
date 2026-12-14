@@ -17,8 +17,9 @@ import { registrationUrlAllowed } from './url';
  * name, season, first and last date, spots, ages. That document does not carry the clock
  * or the fee. The same API publishes those beside it, and this read asks for them in the
  * same breath: meeting times and when registration opens, and the price. A refund or
- * withdrawal policy and a prerequisite are taken from those documents when a field
- * states them. The public page is a script shell, so a policy that lives in its
+ * withdrawal policy and a prerequisite are taken from those documents. A document
+ * that names no prerequisite has none. A prerequisite field that is there but cannot
+ * be read stays unconfirmed. The public page is a script shell, so a policy that lives in its
  * `page_*_header` or `page_*_footer` content is read from there when the documents
  * state none. The hostname has to end in `.activecommunities.com`. Anything else is
  * not fetched.
@@ -402,6 +403,8 @@ export interface ActiveNetTermFacts {
   refundQuote: string | null;
   ageBand: string | null;
   ageRule: ActiveNetAgeRule | null;
+  /** `start` when the documents take the age on the session's first day. Otherwise today. */
+  ageAsOf: 'start' | 'today';
   prerequisite: { required: 'yes' | 'no' | 'unknown'; quote: string | null };
   currency: 'cad' | 'usd' | null;
   tax: 'included' | 'plus_tax' | 'unknown';
@@ -410,6 +413,9 @@ export interface ActiveNetTermFacts {
 const POLICY_KEY = /refund|withdraw|cancell/i;
 const PREREQ_KEY = /prereq/i;
 const NO_PREREQUISITE = /^(?:none|no|n\/a|not required|no prerequisite|none required)\.?$/i;
+/** The documents take the age on the first day only when they say so. */
+const AGE_AT_START =
+  /\b(?:as of|at|on) the (?:activity |program |session )?(?:start(?: date)?|first (?:class|day|session)|activity date)\b/i;
 
 function stripTags(raw: string): string {
   return raw
@@ -540,9 +546,13 @@ function prerequisiteFrom(roots: readonly unknown[]): ActiveNetTermFacts['prereq
   let quote: string | null = null;
   let saidYes = false;
   let saidNo = false;
+  let unreadable = false;
   const note = (value: string) => {
     const cleaned = untrustedPageWords(stripTags(value), MAX_PREREQUISITE_QUOTE_CHARS);
-    if (!cleaned) return;
+    if (!cleaned) {
+      if (value.trim()) unreadable = true;
+      return;
+    }
     if (NO_PREREQUISITE.test(cleaned)) saidNo = true;
     else if (!quote) quote = cleaned;
   };
@@ -554,39 +564,83 @@ function prerequisiteFrom(roots: readonly unknown[]): ActiveNetTermFacts['prereq
         else saidNo = true;
         return;
       }
-      if (typeof value === 'string') note(value);
-      if (!Array.isArray(value)) return;
-      for (const item of value) {
-        if (typeof item === 'string') note(item);
+      if (typeof value === 'string') {
+        if (!value.trim()) unreadable = true;
+        else note(value);
+        return;
       }
+      if (value == null) {
+        unreadable = true;
+        return;
+      }
+      if (!Array.isArray(value)) {
+        unreadable = true;
+        return;
+      }
+      if (value.length === 0) {
+        saidNo = true;
+        return;
+      }
+      let noted = false;
+      for (const item of value) {
+        if (typeof item !== 'string') continue;
+        note(item);
+        noted = true;
+      }
+      if (!noted) unreadable = true;
     });
   }
   if (quote) return { required: 'yes', quote };
   if (saidYes && !saidNo) return { required: 'yes', quote: null };
   if (saidNo && !saidYes) return { required: 'no', quote: null };
-  return { required: 'unknown', quote: null };
+  // A loaded activity that publishes no prerequisite has none. A field that is
+  // present but cannot be read is the case that stays unconfirmed.
+  if (unreadable) return { required: 'unknown', quote: null };
+  return { required: 'no', quote: null };
+}
+
+function ageTakenAtStart(detail: Record<string, unknown>, firstDate: string): boolean {
+  const description = typeof detail.age_description === 'string' ? detail.age_description : '';
+  if (AGE_AT_START.test(description)) return true;
+  let atStart = false;
+  walk(detail, (key, value) => {
+    if (atStart || !/age/i.test(key) || key === 'age_description') return;
+    if (typeof value === 'boolean' && /start|first/i.test(key) && value) atStart = true;
+    if (typeof value !== 'string' || value.length > 160) return;
+    if (AGE_AT_START.test(value)) atStart = true;
+    if (DAY.test(value.trim()) && value.trim() === firstDate) atStart = true;
+  });
+  return atStart;
 }
 
 function ageFrom(detail: Record<string, unknown>): {
   band: string | null;
   rule: ActiveNetAgeRule | null;
+  asOf: ActiveNetTermFacts['ageAsOf'];
 } {
   const description = typeof detail.age_description === 'string' ? detail.age_description : '';
   const band = untrustedPageWords(stripTags(description), MAX_PAGE_QUOTE_CHARS);
+  const first = typeof detail.first_date === 'string' ? detail.first_date : '';
+  const asOf: ActiveNetTermFacts['ageAsOf'] = ageTakenAtStart(detail, first) ? 'start' : 'today';
   const minWeek = wholePart(detail.age_min_week);
   const maxWeek = wholePart(detail.age_max_week);
   const minYear = wholeYears(detail.age_min_year);
   const maxYear = wholeYears(detail.age_max_year);
-  const first = typeof detail.first_date === 'string' ? detail.first_date : '';
-  if (minWeek > 0 || maxWeek > 0 || (minYear === null && maxYear === null) || !DAY.test(first)) {
-    return { band, rule: null };
+  const start = DAY.test(first) ? `${first}T00:00` : null;
+  if (
+    minWeek > 0 ||
+    maxWeek > 0 ||
+    (minYear === null && maxYear === null) ||
+    (asOf === 'start' && !start)
+  ) {
+    return { band, rule: null, asOf };
   }
   const exclusive = /less than/i.test(description);
   let maxAge: number | null = null;
   let maxMonths: number | null = null;
   if (maxYear !== null) {
     const inclusive = maxYear * 12 + wholePart(detail.age_max_month) - (exclusive ? 1 : 0);
-    if (inclusive < 0) return { band, rule: null };
+    if (inclusive < 0) return { band, rule: null, asOf };
     maxAge = Math.floor(inclusive / 12);
     maxMonths = inclusive % 12;
   }
@@ -597,8 +651,9 @@ function ageFrom(detail: Record<string, unknown>): {
       MinAgeMonths: minYear === null ? null : wholePart(detail.age_min_month),
       MaxAge: maxAge,
       MaxAgeMonths: maxMonths,
-      StartDateValue: `${first}T00:00`,
+      StartDateValue: start,
     },
+    asOf,
   };
 }
 
@@ -659,6 +714,7 @@ export function termsFromActiveNetDocuments(input: {
     refundQuote: fromDocuments ?? refundQuoteFromActiveNetHtml(input.html ?? ''),
     ageBand: age.band,
     ageRule: age.rule,
+    ageAsOf: age.asOf,
     prerequisite: prerequisiteFrom(roots),
     currency: currencyOf(estimate),
     tax: taxOf(estimate),
