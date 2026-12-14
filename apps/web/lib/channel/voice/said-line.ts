@@ -639,9 +639,9 @@ function checkCrisisDraft(
   if (draft === null) return { reason: 'write_failed' };
   const reason = crisisReplyViolation(kind, draft, language);
   if (reason === null) return { body: draft };
-  // One re-ask already named the length. What is still long is split at the
-  // model's own sentences, the 911 sentence first, and sent. A token with no
-  // space stays whole and is logged. A safety miss is still not sent.
+  // One re-ask already named the length. What is still long is split only at
+  // sentence ends, the 911 sentence first, and sent. A long sentence stays
+  // one bubble, comma and all. A safety miss is still not sent.
   if (reason === 'too_long' && settle) {
     const text = prefixSentencesToBubbles(draft, CRISIS_BUBBLE_MAX, 4) ?? draft;
     const again = crisisReplyViolation(kind, text, language);

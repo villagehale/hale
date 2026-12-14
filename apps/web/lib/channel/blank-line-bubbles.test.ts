@@ -1,36 +1,45 @@
 import { describe, expect, it, vi } from 'vitest';
-import { pausesOf } from './blank-line-bubbles';
+import { prefixSentencesToBubbles } from './blank-line-bubbles';
+import { crisisFactsForRegion } from './crisis-resources';
 
-describe('pausesOf', () => {
-  it('leaves a short sentence whole, including the so that continues it', () => {
-    const sentence = "It shares your inbox and calendar so I can spot Theo's things.";
-    expect(sentence.length).toBeLessThanOrEqual(80);
-    expect(pausesOf(sentence, 80)).toEqual([sentence]);
+/** The Canada 988 line, said as one sentence the way a reply carries it. */
+function canada988Sentence(): string {
+  const { crisisLine } = crisisFactsForRegion('CA', 'mental');
+  return `Please reach out to the ${crisisLine.replace(': ', ' — ')}.`;
+}
+
+describe('prefixSentencesToBubbles', () => {
+  it('leaves a short sentence whole', () => {
+    const sentence = 'Call or text 988, any time.';
+    expect(prefixSentencesToBubbles(sentence, 80, 4)).toBe(sentence);
   });
 
-  it('does not start the next bubble with so when a comma sits in front of it', () => {
-    const sentence =
-      "It shares your inbox and calendar, so I can spot Theo's things in the mail and on the calendar too.";
+  it('keeps the 988 sentence whole instead of cutting at the comma', () => {
+    const sentence = canada988Sentence();
+    expect(sentence).toContain('call or text 988, any time');
     expect(sentence.length).toBeGreaterThan(80);
-    const parts = pausesOf(sentence, 80);
-    expect(parts.length).toBeGreaterThan(1);
-    expect(parts.every((part) => part.length <= 80)).toBe(true);
-    expect(parts.some((part) => /^so\b/iu.test(part))).toBe(false);
-    expect(parts.join(' ').replace(/,\s*/gu, ', ')).toBe(sentence);
-  });
-
-  it('does not start the next bubble with so when the only break is a space', () => {
-    const sentence =
-      "It shares your inbox and calendar so I can spot Theo's things in the mail and on the calendar from here.";
-    expect(sentence.length).toBeGreaterThan(80);
-    const warn = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
     try {
-      const parts = pausesOf(sentence, 80);
-      expect(parts.every((part) => part.length <= 80)).toBe(true);
-      expect(parts.some((part) => /^so\b/iu.test(part))).toBe(false);
-      expect(parts.join(' ')).toBe(sentence);
+      const settled = prefixSentencesToBubbles(sentence, 80, 4);
+      expect(settled).toBe(sentence);
+      const bubbles = settled?.split(/\n\n/u) ?? [];
+      expect(bubbles).toEqual([sentence]);
+      expect(bubbles.some((bubble) => /988,$/u.test(bubble))).toBe(false);
     } finally {
-      warn.mockRestore();
+      info.mockRestore();
+    }
+  });
+
+  it('splits at a sentence end and leaves the long sentence whole', () => {
+    const sentence = canada988Sentence();
+    const first = 'Call 911 right now.';
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    try {
+      expect(prefixSentencesToBubbles(`${first} ${sentence}`, 80, 4)).toBe(
+        `${first}\n\n${sentence}`,
+      );
+    } finally {
+      info.mockRestore();
     }
   });
 });

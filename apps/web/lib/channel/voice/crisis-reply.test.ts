@@ -665,6 +665,37 @@ describe('deliverCrisisReply · facts-only writer, one check, one re-ask', () =>
     expect(bubbles.every((bubble) => bubble.length <= 80)).toBe(true);
     expect(outcome.body).toContain('including CPR if needed');
   });
+
+  it('keeps the 988 sentence whole instead of cutting at the comma', async () => {
+    const { crisisLine } = crisisFactsForRegion('CA', 'mental');
+    const sentence = `Please reach out to the ${crisisLine.replace(': ', ' — ')}.`;
+    expect(sentence).toContain('call or text 988, any time');
+    expect(sentence.length).toBeGreaterThan(80);
+    const { writer, calls } = scriptedWriter(sentence, sentence);
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    try {
+      const outcome = await deliverCrisisReply({
+        kind: 'mental',
+        language: 'en',
+        region: 'CA',
+        situation: null,
+        who: null,
+        where: 'intake crisis',
+        ...onTurn(),
+        writer,
+      });
+      expect(outcome.status).toBe('sent');
+      if (outcome.status !== 'sent') return;
+      expect(outcome.attempts).toBe(2);
+      expect(calls[1]?.facts.previousTextNotSent).toBe(CRISIS_VIOLATION_FACT.too_long);
+      const bubbles = outcome.body.split(/\n\n/u);
+      expect(bubbles).toEqual([sentence]);
+      expect(bubbles.some((bubble) => /988,$/u.test(bubble.trim()))).toBe(false);
+      expect(outcome.body).toContain('call or text 988, any time');
+    } finally {
+      info.mockRestore();
+    }
+  });
 });
 
 describe('crisis said-line writer route', () => {
