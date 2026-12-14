@@ -1,6 +1,7 @@
 import type { AgentClient, LaneConfig } from '@hale/agent';
-import { HAIKU_MODEL, SPARSE_CACHE_TTL, pickLane } from '@hale/agent';
+import { HAIKU_MODEL, SPARSE_CACHE_TTL, pickLane, resolveTaskRoute } from '@hale/agent';
 import { z } from 'zod';
+import { acceptCatalogKeywords } from '~/lib/channel/activity/catalog-keyword';
 import {
   sentencePieces as modelSentences,
   splitBlankLineBubbles,
@@ -24,6 +25,7 @@ import { DENIES_OPENING_DATE_DESCRIPTION } from '~/lib/channel/spoken-line';
 import { bubblesWithin } from '~/lib/channel/within-limit';
 import {
   loadCronSkill,
+  loadOnboardingFriendRewriteSkill,
   loadOnboardingFriendShortSkill,
   loadOnboardingFriendSkill,
 } from '~/lib/cron/skill';
@@ -47,6 +49,7 @@ import { friendVoiceKeepAnsweringEnabled } from './friend-voice-keep-answering';
 import { friendVoiceModelFieldsEnabled } from './friend-voice-model-fields';
 import type { HouseholdGroupFact } from './household-group';
 import { HALE_IDENTITY, NAMES_HALE_COMPANY } from './identity-challenge';
+import { INTAKE_TRIAGE_MODEL, intakeTriageEnv } from './intake-triage-route';
 import { LEADS_WITH_NO_ANSWER } from './no-answer-frame';
 import {
   type KidActivity,
@@ -69,6 +72,7 @@ import { applyModelAnswer, draftAnswerProblem, namesExpectingSkillInPlay } from 
 import { firstTextCityAgesForInbound } from './plan-v2-turn';
 import { intakeStatedPlaceEnabled } from './stated-place';
 import { googleDeclineKeptEnabled, threadOnboardingV2Enabled } from './thread-onboarding-v2';
+import { nextModelAttempt, noteTurnStage } from './turn-timing';
 import { type UnsentPageTrace, intakePageTraffic, unsentPageText } from './unsent-page';
 import { WALK_HAND_OFFS } from './walk-hand-off';
 
@@ -177,10 +181,25 @@ export const SCHEDULE_DAYS_AHEAD = 21;
 export const FRIEND_ATTEMPT_TIMEOUT_MS = 12_000;
 
 /**
+ * How long the next compose may run. The turn has one budget, shared by every
+ * attempt. Zero means that budget is spent and the call does not start.
+ */
+export function attemptAllowanceMs(remainingMs: number, capMs: number): number {
+  if (remainingMs <= 0 || capMs <= 0) return 0;
+  return Math.min(capMs, remainingMs);
+}
+
+/**
  * The pass after a timeout. Haiku, thinking off, a smaller answer. Four hangs of
  * {@link FRIEND_ATTEMPT_TIMEOUT_MS} were the 50s silent turn on the Google step.
  */
 const FAST_ATTEMPT_TIMEOUT_MS = 8_000;
+/**
+ * Same ceiling as the opt-out read. The caller starts it only on the activities
+ * step, overlapped with the reads still left before the compose, so other turns
+ * do not pay it and it does not widen the 12s compose budget.
+ */
+const FIND_CUE_BUDGET_MS = 3_000;
 
 /**
  * One model attempt while the place skill is in play. A hang past this continues
@@ -482,6 +501,17 @@ export interface LastInboundFact {
   yesterday: boolean | null;
 }
 
+/** Marks the model set on the reply that went out, so a later turn can judge that draft again. */
+export interface FriendGuardMarks {
+  asksCount?: number;
+  asksName?: boolean;
+  speaksAsParent?: boolean;
+  questionBeforeList?: boolean;
+  connectorsOffered?: readonly ('gmail' | 'calendar')[];
+  parentQuestion?: boolean;
+  saysNothing?: boolean;
+}
+
 export interface FriendVoiceResult {
   body: string;
   prose: string;
@@ -508,6 +538,8 @@ export interface FriendVoiceResult {
   signupPage?: string | null;
   /** This turn's reply is the linked activity, not the walk draft. */
   activityOffer?: boolean;
+  /** The model's own marks on this reply. A kept draft is judged with these, not guessed. */
+  guard?: FriendGuardMarks;
 }
 
 export interface FriendComposeOptions {
@@ -735,6 +767,19 @@ export interface SpeakOptions {
   yesToLink?: boolean;
   /** This reply records schedule adds: a plain confirmation needs no question. */
   scheduleRecorded?: boolean;
+  /**
+   * Start the short compose with the full one. The first guard-clean reply is
+   * the one that is sent, and the other call is aborted. Off unless the live
+   * turn asks for it. Later attempts share that same budget. They do not each
+   * get another full wait.
+   */
+  hedge?: boolean;
+  /**
+   * A reply from earlier in this parent turn. It is judged again for this
+   * turn, including a listing's program and question, and sent only when it
+   * passes. A refused draft is not a reply.
+   */
+  fallbackDraft?: FriendVoiceResult;
 }
 
 /** The judge sees the link decision already made for the step it judges. */
@@ -861,10 +906,24 @@ export function activitiesAlreadyStored(turns: readonly FriendTurn[]): boolean {
 }
 
 export function activitiesAskProblem(
-  draft: { asksActivities?: boolean },
+  draft: {
+    asksActivities?: boolean;
+    capture?: { findAsk?: string; findKeywords?: readonly string[]; findWindow?: 'weekend' };
+  },
   turns: readonly FriendTurn[],
+  input?: Pick<FriendVoiceInput, 'findLines' | 'search'>,
 ): 'activities_again' | null {
   if (draft.asksActivities !== true) return null;
+  // A find is not the activities question again. The flag is the model's, and
+  // a listing or a search the parent just asked for sets it on a reply that
+  // names what it found.
+  const find =
+    (input?.findLines.length ?? 0) > 0 ||
+    input?.search?.ran === true ||
+    (draft.capture?.findAsk != null && draft.capture.findAsk.length > 0) ||
+    (draft.capture?.findKeywords?.length ?? 0) > 0 ||
+    draft.capture?.findWindow === 'weekend';
+  if (find) return null;
   return activitiesAlreadyStored(turns) ? 'activities_again' : null;
 }
 
@@ -1687,10 +1746,69 @@ export function friendVoiceContextFreeRefusal(
   return null;
 }
 
+/**
+ * A walk listing names up to two programs, then one question about the listing.
+ * The programs are bubbles, not a numbered list, so a question-before-list
+ * mark on that one question is not the list check. Asking the parent's name
+ * is still a refusal: a listing question is about the listing.
+ */
+function listingNextQuestion(input: FriendVoiceInput, asked: number | undefined): boolean {
+  if (input.findLines.length === 0 || ZERO_QUESTION_STEPS.has(input.step)) return false;
+  return asked === 1;
+}
+
 /** Asking what to call the parent. Only the name steps may. */
 const NAME_ASK =
   /what (?:should|can|do|shall) i call you|what['’]?s your name|your name\?|comment (?:je )?(?:dois|peux)[- ]?(?:je )?t['’]appeler|ton (?:pr[ée]nom|nom)\s*\?/i;
-const NAME_STEPS = new Set<FriendStep>(['names', 'name_confirm', 'name_reply', 'find_empty']);
+/**
+ * The parent-name steps may ask. An empty find may too, except an out-of-area
+ * listing, which is about the place. A name ask anywhere else is refused.
+ */
+function nameAskBanned(input: FriendVoiceInput): boolean {
+  if (input.step === 'names' || input.step === 'name_confirm' || input.step === 'name_reply') {
+    return false;
+  }
+  if (input.step === 'find_empty' && !input.catalogOutside) return false;
+  return true;
+}
+
+function foldedWhole(value: string): string {
+  return foldMessage(value.replace(/[.!?。！？…]+$/gu, ''));
+}
+
+/**
+ * A new child whose name is the entire parent message is not a child name,
+ * unless this step is asking for one. A name already on the turn stays.
+ */
+function withoutWholeMessageChild(
+  input: FriendVoiceInput,
+  capture: OnboardingCapture,
+): { capture: OnboardingCapture; dropped: boolean } {
+  if (input.step === 'kids_names' || input.step === 'ages' || input.step === 'nudge_ages') {
+    return { capture, dropped: false };
+  }
+  const message = foldedWhole(input.parentWords);
+  if (!message) return { capture, dropped: false };
+  const known = new Set(
+    (input.children ?? [])
+      .map((child) => foldedWhole(child.name ?? ''))
+      .filter((name) => name.length > 0),
+  );
+  const filed = (name: string | null): boolean => {
+    const folded = foldedWhole(name ?? '');
+    return folded.length > 0 && folded === message && !known.has(folded);
+  };
+  if (!capture.children.some((child) => filed(child.name))) {
+    return { capture, dropped: false };
+  }
+  return {
+    dropped: true,
+    capture: {
+      ...capture,
+      children: capture.children.filter((child) => !filed(child.name)),
+    },
+  };
+}
 
 /** Steps that end with no question. find_show shows; the name ask is the next bubble. */
 const ZERO_QUESTION_STEPS = new Set<FriendStep>(['stop_asking', 'connected', 'ack', 'find_show']);
@@ -2007,14 +2125,19 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
     ...(intakeKatWalkEnabled()
       ? {
           // A no to the outstanding access ask is this reply; the next item waits.
+          // A listing is this reply. `alsoOpen` would be Google, and the short prompt
+          // would ask for it instead of the programs.
           alsoOpen:
+            listingWalk(input) ||
             ASKS_NOTHING.has(input.step) ||
             input.holdOffers === true ||
             (input.lastAsk != null && input.lastAsk === itemForStep(input.step))
               ? null
               : alsoOpenAfter(offered ? 'kids' : (itemForStep(input.step) ?? null), missing),
         }
-      : { next: ASKS_NOTHING.has(input.step) ? null : (missing?.[1] ?? null) }),
+      : {
+          next: listingWalk(input) || ASKS_NOTHING.has(input.step) ? null : (missing?.[1] ?? null),
+        }),
     facts: {
       placeLabel: input.placeLabel,
       // The town a ZIP is. Absent when this message has no ZIP, so other turns keep their bytes.
@@ -2627,6 +2750,11 @@ export function splitFindShowText(text: string): string[] {
   const trimmed = text.trim();
   if (trimmed.length === 0) return [];
   if (absoluteHttpsUrl(trimmed) === trimmed) return [trimmed];
+  // A model blank line inside a name or before a place bypasses the packer,
+  // because each piece is already short. Reflow it at a real clause, then a word.
+  if (listingBreaksName(trimmed)) {
+    return splitBlankLineBubbles(bubblesWithin(trimmed, KAT_BUBBLE_SOFT));
+  }
   const lineCount = (value: string) => value.split('\n').length;
   const fits = (value: string) => value.length <= KAT_BUBBLE_SOFT && lineCount(value) <= 2;
   if (fits(trimmed)) return [trimmed];
@@ -3132,12 +3260,22 @@ export function judgeFriendReply(
     if (options.questionBeforeList == null) {
       return { ok: false, reason: 'question', detail: 'question_before_list_missing' };
     }
-    if (options.questionBeforeList) return { ok: false, reason: 'question' };
+    if (options.questionBeforeList && !listingNextQuestion(input, asked)) {
+      return { ok: false, reason: 'question' };
+    }
     if (options.asksName == null) {
       return { ok: false, reason: 'question', detail: 'asks_name_missing' };
     }
-    if (options.asksName && !NAME_STEPS.has(input.step) && !lastDitch) {
-      return { ok: false, reason: 'question' };
+    if (
+      (options.asksName || (Boolean(input.catalogOutside) && NAME_ASK.test(trimmed))) &&
+      nameAskBanned(input) &&
+      !lastDitch
+    ) {
+      return {
+        ok: false,
+        reason: 'question',
+        ...(input.catalogOutside ? { detail: 'catalog_outside' } : {}),
+      };
     }
     if (options.speaksAsParent == null) {
       return { ok: false, reason: 'identity', detail: 'speaks_as_parent_missing' };
@@ -3147,8 +3285,12 @@ export function judgeFriendReply(
     // The question may sit anywhere in the prose, but never above a list it asks about.
     if (asked === 1 && /[?\uFF1F\u061F][\s\S]*\n\s*\d+\.\s/u.test(trimmed))
       return { ok: false, reason: 'question' };
-    if (NAME_ASK.test(trimmed) && !NAME_STEPS.has(input.step) && !lastDitch) {
-      return { ok: false, reason: 'question' };
+    if (NAME_ASK.test(trimmed) && nameAskBanned(input) && !lastDitch) {
+      return {
+        ok: false,
+        reason: 'question',
+        ...(input.catalogOutside ? { detail: 'catalog_outside' } : {}),
+      };
     }
     // Hale is Hale. A reply that answers "Barton" with "I'm Barton" has the roles backwards.
     if (speaksAsParent(trimmed, input.parentName)) return { ok: false, reason: 'identity' };
@@ -3563,6 +3705,9 @@ function judgeInputFor(given: FriendVoiceInput, capture: OnboardingCapture): Fri
     capture.parentName && !given.parentName ? { ...given, parentName: capture.parentName } : given;
   if (input.step === 'find_show' || input.step === 'connected') return input;
   if (yesToLink(input, capture)) return input;
+  // A listing is judged as the listing. Advancing to the name or to Google makes
+  // the guard refuse it as the wrong topic, and the retry then asks for that.
+  if (listingWalk(input)) return input;
   if (!input.checklist && !capture.stopAsking) return input;
   const remaining = input.checklist
     ? onboardingMissing(checklistAfter(input.checklist, capture))
@@ -3629,6 +3774,53 @@ function coparentAskNeedsLink(input: FriendVoiceInput): FriendVoiceInput {
     : input;
 }
 
+/**
+ * Ages, kids' names, and a listing walk. Later asks still carry the map in
+ * `findLines`; that context is not a listing. The map itself stays one compose.
+ * An opening turn that set its own budget keeps that ceiling.
+ */
+function listingWalk(turn: FriendVoiceInput): boolean {
+  if (turn.step === 'find_show' || turn.findLines.length === 0) return false;
+  // A search this turn is the listing, on whatever ask was open. A stored map
+  // on a later ask (name, Google, schedule, co-parent) is not.
+  if (turn.search?.ran === true) return true;
+  return turn.step === 'activities';
+}
+
+/** A program name from a find row we wrote. The reply has to say that name. */
+function programNames(lines: readonly string[]): string[] {
+  const names: string[] = [];
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('{')) {
+      try {
+        const parsed = JSON.parse(trimmed) as { name?: unknown };
+        if (typeof parsed.name === 'string' && parsed.name.trim().length > 0) {
+          names.push(parsed.name.trim());
+        }
+      } catch {
+        // A row that is not JSON has no program name to require.
+      }
+      continue;
+    }
+    if (trimmed.length > 0) names.push(trimmed);
+  }
+  return names;
+}
+
+function namesAShownProgram(reply: string, lines: readonly string[]): boolean {
+  const names = programNames(lines);
+  if (names.length === 0) return true;
+  return names.some((name) => reply.includes(name));
+}
+
+function turnWantsHedge(turn: FriendVoiceInput, options: SpeakOptions): boolean {
+  if (options.hedge !== true || options.prompt === 'short' || options.attemptTimeoutMs != null) {
+    return false;
+  }
+  return turn.step === 'ages' || turn.step === 'kids_names' || listingWalk(turn);
+}
+
 export async function speakFriend(
   composer: FriendVoiceComposer | undefined,
   turn: FriendVoiceInput,
@@ -3648,6 +3840,17 @@ export async function speakFriend(
         })
       : null;
   const base = pre?.input ?? given;
+  // One budget for every attempt of this compose. The main compose gets that
+  // whole budget. A fast pass runs only after it fails or is refused with time
+  // still left, and only then, so the two never run at once. An opening turn
+  // that set its own budget does not take the fast pass: two attempts, then
+  // the first-reply sweep. A place hang still has its own cap, including the
+  // one continuation without the place.
+  const budgetMs =
+    options.attemptTimeoutMs != null ? options.attemptTimeoutMs * 2 : FRIEND_ATTEMPT_TIMEOUT_MS;
+  const turnDeadline = Date.now() + budgetMs;
+  const turnRemainingMs = () => turnDeadline - Date.now();
+  let fastUsed = false;
   const lookedUp = base.zipTown ? null : await zipTownFor(base.parentWords);
   const input = lookedUp ? { ...base, zipTown: lookedUp } : base;
   const withPre = (capture: OnboardingCapture): OnboardingCapture => {
@@ -3676,7 +3879,7 @@ export async function speakFriend(
     step: FriendStep,
     asks: boolean,
     placeAsk: PlaceAsk | null,
-    marks?: { asksActivities?: boolean; wantsLinks?: boolean },
+    marks?: { asksActivities?: boolean; wantsLinks?: boolean; guard?: FriendGuardMarks },
   ): FriendVoiceResult => {
     const capture = withPre(turnCapture);
     const sent = bubblesWithOfficialPages(
@@ -3701,6 +3904,7 @@ export async function speakFriend(
       placeAsk,
       ...(marks?.asksActivities ? { asksActivities: true } : {}),
       ...(marks?.wantsLinks ? { wantsLinks: true } : {}),
+      ...(marks?.guard ? { guard: marks.guard } : {}),
     });
   };
 
@@ -3752,6 +3956,8 @@ export async function speakFriend(
     sendFlagged = false,
     /** A timeout's one faster pass. It does not start another hang of the same size. */
     fast = false,
+    /** Aborts this attempt when a parallel one already has a guard-clean reply. */
+    cancel?: AbortSignal,
   ): Promise<
     | {
         prose: string;
@@ -3762,6 +3968,7 @@ export async function speakFriend(
         placeAsk: PlaceAsk | null;
         asksActivities?: boolean;
         wantsLinks?: boolean;
+        guard?: FriendGuardMarks;
       }
     | {
         fail: FriendFallback;
@@ -3775,6 +3982,20 @@ export async function speakFriend(
     // pages #ops through page() (a log alone pages nobody).
     const terminal = last;
     const noteRefusal = (fields: Record<string, unknown>, kind: 'unusable' | 'compose'): void => {
+      const reason =
+        typeof fields.reason === 'string'
+          ? fields.reason
+          : typeof fields.err === 'string'
+            ? fields.err
+            : 'unknown';
+      noteTurnStage({
+        stage: 'guard',
+        ms: 0,
+        verdict: 'refused',
+        reason,
+        ...(typeof fields.judgedAs === 'string' ? { judgedAs: fields.judgedAs } : {}),
+        ...(fields.prompt === 'full' || fields.prompt === 'short' ? { prompt: fields.prompt } : {}),
+      });
       if (terminal) {
         console.error(
           fields,
@@ -3786,9 +4007,21 @@ export async function speakFriend(
       }
       console.warn(fields, 'onboarding-friend: attempt refused');
     };
+    if (input.retry?.problem) noteTurnStage({ stage: 'retry', ms: 0, prompt });
     const empty = acceptOnboardingCapture(null);
-    const timeoutMs = fast ? FAST_ATTEMPT_TIMEOUT_MS : friendAttemptBudget(input, options);
+    // A fast pass is on the turn clock even during a place hang, so it cannot
+    // add a wait on top of the place cap. It gets only the time the main
+    // compose left. The main compose itself gets the whole turn budget.
+    const onItsOwnClock = !fast && (placeInPlay(input) || input.placeSkipped === true);
+    const cap = fast ? FAST_ATTEMPT_TIMEOUT_MS : friendAttemptBudget(input, options);
+    const timeoutMs = onItsOwnClock ? cap : attemptAllowanceMs(turnRemainingMs(), cap);
+    if (!onItsOwnClock && timeoutMs <= 0) {
+      return { fail: 'model_failed', capture: empty, timedOut: true };
+    }
     const controller = new AbortController();
+    const stop = () => controller.abort();
+    if (cancel?.aborted) stop();
+    else cancel?.addEventListener('abort', stop);
     try {
       let composed = normalizeComposed(
         await withTimeout(
@@ -3839,6 +4072,22 @@ export async function speakFriend(
       if (firstTextFriendReadEnabled() && composed.expecting === true) capture.expecting = true;
       // The model's fields, not the parent's words. An omitted field changes nothing.
       if (input.parentWords.trim().length > 0) capture = applyModelAnswer(capture, composed);
+      const wholeMessage = withoutWholeMessageChild(input, capture);
+      capture = wholeMessage.capture;
+      if (wholeMessage.dropped) {
+        noteRefusal({ reason: 'child_name', step: input.step, prompt }, 'unusable');
+        if (!last) {
+          return {
+            fail: 'unusable',
+            capture,
+            retry: {
+              draft: composed.reply.trim(),
+              problem: retryProblem('child_name', undefined, input),
+            },
+          };
+        }
+        return { fail: 'unusable', capture };
+      }
       if (composed.deniesCapability === true) {
         noteRefusal({ reason: 'denies_capability', step: input.step, prompt }, 'unusable');
         if (!last) {
@@ -3869,7 +4118,11 @@ export async function speakFriend(
       // A flag on the draft says the name was refused, the question was asked again,
       // or an expecting parent was asked for an age. An earlier draft goes back.
       // The last draft does not go out when that flag is the whole reply.
-      const activitiesAgain = activitiesAskProblem(composed, input.recentTurns);
+      const activitiesAgain = activitiesAskProblem(
+        { asksActivities: composed.asksActivities, capture },
+        input.recentTurns,
+        input,
+      );
       const wordProblem = activitiesAgain
         ? activitiesAgain
         : input.parentWords.trim().length > 0
@@ -4000,6 +4253,13 @@ export async function speakFriend(
       }
       const draft = composed.reply.trim();
       if (await options.replyDiscardedWhen?.(capture)) {
+        noteTurnStage({
+          stage: 'guard',
+          ms: 0,
+          verdict: 'discarded',
+          prompt,
+          judgedAs: input.step,
+        });
         return {
           prose: '',
           bubbles: [],
@@ -4325,6 +4585,27 @@ export async function speakFriend(
         };
       }
       if (judged.ok) {
+        // A listing bubble that can break at a clause, then a word, never inside a
+        // name, a URL, or a number, is sent that way. The length check still
+        // holds: a bubble that stays over about 80, or a split into more than
+        // three, is one rewrite. Nothing is added or dropped.
+        if (
+          threadOnboardingV2Enabled() &&
+          listingWalk(input) &&
+          (listingBreaksName(sentProse) ||
+            splitBlankLineBubbles(sentProse).some((bubble) => bubble.length > LIT_WALK_BUBBLE_MAX))
+        ) {
+          const settled = settleLitWalkReply(sentProse, true);
+          const packed = splitBlankLineBubbles(settled.text);
+          if (
+            packed.length > 0 &&
+            packed.length <= 3 &&
+            packed.every((bubble) => bubble.length <= LIT_WALK_BUBBLE_MAX)
+          ) {
+            sentProse = settled.text;
+            sentBubbles = packed;
+          }
+        }
         // Over about 80 characters is one rewrite, with the cap in the feedback.
         // A rewrite that is still over breaks at a sentence end, then a pause,
         // then a word, never inside a name, a URL, or a number. Nothing is added or dropped.
@@ -4372,7 +4653,16 @@ export async function speakFriend(
             },
           };
         }
-        const proseOut = overCap ? settleLitWalkReply(sentProse).text : sentProse;
+        const reflowListing = listingWalk(input) && listingBreaksName(sentProse);
+        const proseOut =
+          overCap || reflowListing ? settleLitWalkReply(sentProse, reflowListing).text : sentProse;
+        noteTurnStage({
+          stage: 'guard',
+          ms: 0,
+          verdict: 'sent',
+          prompt,
+          judgedAs: judgeInput.step,
+        });
         return {
           prose: proseOut,
           bubbles: sentBubbles,
@@ -4384,6 +4674,15 @@ export async function speakFriend(
             ? { asksActivities: true }
             : {}),
           ...(composed.wantsLinks === true ? { wantsLinks: true } : {}),
+          guard: {
+            asksCount: composed.asksCount,
+            asksName: composed.asksName,
+            speaksAsParent: composed.speaksAsParent,
+            questionBeforeList: composed.questionBeforeList,
+            connectorsOffered: marks.offered,
+            parentQuestion: marks.parentQuestion,
+            saysNothing: composed.saysNothing,
+          },
         };
       }
       return reject(judged);
@@ -4432,11 +4731,12 @@ export async function speakFriend(
         placeInPlay(input) &&
         options.attemptTimeoutMs == null
       ) {
-        return attempt(prompt, { ...input, placeSkipped: true }, last, sendFlagged, fast);
+        return attempt(prompt, { ...input, placeSkipped: true }, last, sendFlagged, fast, cancel);
       }
       noteRefusal(
         {
           err: err instanceof Error ? err.name : 'unknown',
+          leftMs: turnRemainingMs(),
           ...(err instanceof StructuredOutputError
             ? { outcome: err.outcome, stopReason: err.stopReason }
             : {}),
@@ -4453,21 +4753,74 @@ export async function speakFriend(
         'compose',
       );
       return { fail: 'model_failed', capture: empty, timedOut: attemptTimedOut(err) };
+    } finally {
+      cancel?.removeEventListener('abort', stop);
     }
+  };
+
+  // A kept draft is usable only when it passes this turn's guards. A listing
+  // also has to name a program from the rows we are showing. A refused draft
+  // is not a reply.
+  const usableKept = (kept: FriendVoiceResult | undefined): FriendVoiceResult | null => {
+    if (!kept || kept.source === 'unsent' || kept.body.trim().length === 0) return null;
+    if (listingWalk(input) && !namesAShownProgram(kept.body, input.findLines)) return null;
+    const judged = judgeFriendReply(kept.body, judgeInputFor(input, kept.capture), {
+      asksCount: kept.guard?.asksCount,
+      asksName: kept.guard?.asksName,
+      speaksAsParent: kept.guard?.speaksAsParent,
+      questionBeforeList: kept.guard?.questionBeforeList,
+      connectorsOffered: kept.guard?.connectorsOffered,
+      ...(kept.guard?.parentQuestion !== undefined
+        ? { parentAsked: kept.guard.parentQuestion }
+        : {}),
+      ...(kept.guard?.saysNothing !== undefined ? { saysNothing: kept.guard.saysNothing } : {}),
+    });
+    return judged.ok ? kept : null;
   };
 
   // Only the reply that goes out carries its capture. A refused draft's
   // decisions (a no to the co-parent, a schedule add) were never confirmed to
   // the parent; when nothing goes out, only plain facts they gave are kept.
+  // A kept draft goes out only when it passes this turn's guards. Otherwise
+  // the caller pages #ops and returns unsent, and the intake turn marks the
+  // text so the first-reply sweep answers it. No further compose runs here.
   const failed = async (reason: FriendFallback, capture: OnboardingCapture) => {
+    const kept = usableKept(options.fallbackDraft);
+    if (kept) {
+      console.info(
+        { step: input.step, fallback: reason },
+        'onboarding-friend: sent the draft already in hand',
+      );
+      return withSignupAsk({
+        ...kept,
+        capture: mergeCaptures(kept.capture, factsOnly(withPre(capture))),
+      });
+    }
     await page(reason);
     const result = unsent(reason, input.step);
     return withSignupAsk({ ...result, capture: factsOnly(withPre(capture)) });
   };
 
-  // A hang is not three more hangs. One faster Haiku pass still writes the reply.
-  // If that pass also fails, the page is the same empty send as before.
+  // One faster pass, after the main compose has finished, and only when the
+  // turn budget still has time. It does not run beside the main compose, and
+  // an opening turn that set its own budget does not take it. A kept draft
+  // that passes this turn's guards goes out instead. If the pass fails, the
+  // turn is unsent and paged, for the first-reply sweep. A refused draft is
+  // not the reply.
   const fastReply = async (turn: FriendVoiceInput, prior: OnboardingCapture) => {
+    const kept = usableKept(options.fallbackDraft);
+    if (kept) {
+      console.info(
+        { step: input.step, fallback: 'model_failed' },
+        'onboarding-friend: sent the draft already in hand',
+      );
+      return withSignupAsk({
+        ...kept,
+        capture: mergeCaptures(kept.capture, factsOnly(withPre(prior))),
+      });
+    }
+    if (fastUsed || options.attemptTimeoutMs != null) return failed('model_failed', prior);
+    fastUsed = true;
     const fastInput: FriendVoiceInput = {
       ...turn,
       retry: turn.retry ?? {
@@ -4490,7 +4843,7 @@ export async function speakFriend(
         fast.step,
         fast.asks,
         fast.placeAsk,
-        { asksActivities: fast.asksActivities, wantsLinks: fast.wantsLinks },
+        { asksActivities: fast.asksActivities, wantsLinks: fast.wantsLinks, guard: fast.guard },
       );
     }
     console.info(
@@ -4531,7 +4884,11 @@ export async function speakFriend(
         again.step,
         again.asks,
         again.placeAsk,
-        { asksActivities: again.asksActivities, wantsLinks: again.wantsLinks },
+        {
+          asksActivities: again.asksActivities,
+          wantsLinks: again.wantsLinks,
+          guard: again.guard,
+        },
       );
     }
     if (again.timedOut && options.attemptTimeoutMs == null) {
@@ -4540,134 +4897,171 @@ export async function speakFriend(
     return failed(again.fail, mergeCaptures(capture, again.capture));
   };
 
-  const firstPrompt = options.prompt === 'short' ? 'short' : 'full';
-  const first = await attempt(firstPrompt);
-  if ('prose' in first) {
-    return finish(
-      first.prose,
-      first.bubbles,
-      firstPrompt === 'short' ? 'retry' : 'composed',
-      first.capture,
-      first.step,
-      first.asks,
-      first.placeAsk,
-      { asksActivities: first.asksActivities, wantsLinks: first.wantsLinks },
-    );
-  }
-  // A caller that set the budget (the opening turn, 4.5s twice, under ten seconds)
-  // keeps that ceiling. The faster pass is for a hang at the normal 12s budget.
-  if (first.fail === 'model_failed' && first.timedOut && options.attemptTimeoutMs == null) {
-    return fastReply(input, first.capture);
-  }
-  if (firstPrompt === 'short') {
-    return recoverOrPage(first.fail, first.capture, input, first.retry ?? input.retry ?? null);
-  }
-
-  // The parent's message settled the current item (a name, a yes) but the
-  // reply was off: the retry writes from where the walk now is, so the model
-  // is not left asking for what it was just told.
-  const declinedName = first.retry?.problem.startsWith('They would rather not share a name.');
-  const heldName = first.retry?.problem.includes('Do not ask the city or the ages');
-  // A closed connector stays the step for the retry, so the rewrite accepts the no
-  // instead of being pointed at the next connect.
-  const holdAsk =
-    intakeKatWalkEnabled() &&
-    (first.retry?.problem.includes("Leave the walk's next question out") === true ||
-      connectorJustClosed(first.capture));
-  const advanced =
-    first.fail === 'unusable' && !holdAsk ? advancedInput(input, first.capture) : null;
-  const retryBase = advanced?.input ?? input;
-  const nextStep = judgeInputFor(retryBase, first.capture).step;
-  const askNote = holdAsk
-    ? ''
-    : declinedName
-      ? ` Then ask the next thing the way a friend would, in one short line. If that is email, ask about school and camp email, not a setup step. ${intakeKatWalkEnabled() ? 'Write it plainly, in your own words.' : 'Do not say next, next up, or to start.'} Do not describe what you see, read, or keep.`
-      : heldName
-        ? ''
-        : ZERO_QUESTION_STEPS.has(nextStep) ||
-            FLEX_QUESTION_STEPS.has(nextStep) ||
-            yesToLink(retryBase, first.capture)
-          ? ''
-          : ` This message should ${askInWords(nextStep, retryBase)}.`;
-  const retryInput = {
-    ...retryBase,
-    retry: first.retry ? { ...first.retry, problem: `${first.retry.problem}${askNote}` } : null,
-  };
-  const keepAnswering = friendVoiceKeepAnsweringEnabled();
-  const second = await attempt('short', retryInput, !keepAnswering);
-  if ('prose' in second) {
-    console.info({ recovered: true, step: input.step }, 'onboarding-friend: retry recovered');
-    const capture = mergeCaptures(
-      first.capture,
-      advanced ? mergeCaptures(advanced.settled, second.capture) : second.capture,
-    );
-    return finish(
-      second.prose,
-      second.bubbles,
-      'retry',
-      capture,
-      second.step,
-      second.asks,
-      second.placeAsk,
-      { asksActivities: second.asksActivities, wantsLinks: second.wantsLinks },
-    );
-  }
-  if (second.timedOut && options.attemptTimeoutMs == null) {
-    return fastReply(retryInput, mergeCaptures(first.capture, second.capture));
-  }
-  if (!keepAnswering) {
-    return recoverOrPage(
-      second.fail,
-      mergeCaptures(first.capture, second.capture),
-      retryInput,
-      second.retry ?? retryInput.retry ?? null,
-    );
-  }
-
-  // VIL-883, lit. Two unusable drafts are not the end of the turn. Up to two more
-  // short drafts are asked. The first usable one goes out. If every one is
-  // unusable, the page and the empty send are the same as the one retry.
-  let priorCapture = mergeCaptures(first.capture, second.capture);
-  let lastFail = second.fail;
-  let lastRetry = second.retry ?? first.retry ?? null;
-  let lastTurn: FriendVoiceInput = retryInput;
-  for (let extra = 0; extra < 2; extra += 1) {
-    const againInput: FriendVoiceInput = {
-      ...retryBase,
-      retry: lastRetry
-        ? { draft: lastRetry.draft, problem: `${lastRetry.problem}${askNote}` }
-        : null,
+  {
+    const firstPrompt = options.prompt === 'short' ? 'short' : 'full';
+    // The short prompt goes first. A guard-clean reply is the one that sends,
+    // and the full prompt is not started. A refusal is rewritten by the caller.
+    // The full prompt runs only when the short pass produced nothing to rewrite.
+    // The 12s budget is unchanged.
+    const hedgedFirst = async () => {
+      const short = await attempt('short', base, false);
+      if ('prose' in short) {
+        console.info({ winner: 'short', step: input.step }, 'onboarding-friend: hedge');
+        return short;
+      }
+      if (short.fail === 'unusable') return short;
+      const full = await attempt(firstPrompt, base, false);
+      if ('prose' in full) {
+        console.info({ winner: 'full', step: input.step }, 'onboarding-friend: hedge');
+        return full;
+      }
+      return full;
     };
-    lastTurn = againInput;
-    const again = await attempt('short', againInput, extra === 1);
-    if ('prose' in again) {
-      console.info(
-        { recovered: true, step: input.step, extra: extra + 1 },
-        'onboarding-friend: retry recovered',
+    const first = await (turnWantsHedge(input, options) ? hedgedFirst() : attempt(firstPrompt));
+    if ('prose' in first) {
+      return finish(
+        first.prose,
+        first.bubbles,
+        firstPrompt === 'short' ? 'retry' : 'composed',
+        first.capture,
+        first.step,
+        first.asks,
+        first.placeAsk,
+        {
+          asksActivities: first.asksActivities,
+          wantsLinks: first.wantsLinks,
+          guard: first.guard,
+        },
       );
+    }
+    // A hang goes to one fast pass when the turn budget still has time. An
+    // opening turn that set its own budget does not: its two attempts are the
+    // ceiling, and the first-reply sweep owes the text.
+    if (first.fail === 'model_failed' && first.timedOut && options.attemptTimeoutMs == null) {
+      return fastReply(input, first.capture);
+    }
+    if (firstPrompt === 'short') {
+      return recoverOrPage(first.fail, first.capture, input, first.retry ?? input.retry ?? null);
+    }
+
+    // The parent's message settled the current item (a name, a yes) but the
+    // reply was off: the retry writes from where the walk now is, so the model
+    // is not left asking for what it was just told.
+    const declinedName = first.retry?.problem.startsWith('They would rather not share a name.');
+    const heldName = first.retry?.problem.includes('Do not ask the city or the ages');
+    // A closed connector stays the step for the retry, so the rewrite accepts the no
+    // instead of being pointed at the next connect.
+    const holdAsk =
+      intakeKatWalkEnabled() &&
+      (first.retry?.problem.includes("Leave the walk's next question out") === true ||
+        connectorJustClosed(first.capture));
+    const advanced =
+      first.fail === 'unusable' && !holdAsk ? advancedInput(input, first.capture) : null;
+    const retryBase = advanced?.input ?? input;
+    const nextStep = judgeInputFor(retryBase, first.capture).step;
+    const listingNote =
+      ' Name up to two programs from facts.findLines, one bubble each, each under about 80 characters, a blank line between bubbles, then one question about the listing. Do not ask what to call the parent. Do not ask to connect Gmail or the calendar. asksName is false. connectorsOffered is empty. asksCount is 1.';
+    const askNote = listingWalk(retryBase)
+      ? listingNote
+      : holdAsk
+        ? ''
+        : declinedName
+          ? ` Then ask the next thing the way a friend would, in one short line. If that is email, ask about school and camp email, not a setup step. ${intakeKatWalkEnabled() ? 'Write it plainly, in your own words.' : 'Do not say next, next up, or to start.'} Do not describe what you see, read, or keep.`
+          : heldName
+            ? ''
+            : ZERO_QUESTION_STEPS.has(nextStep) ||
+                FLEX_QUESTION_STEPS.has(nextStep) ||
+                yesToLink(retryBase, first.capture)
+              ? ''
+              : ` This message should ${askInWords(nextStep, retryBase)}.`;
+    const retryInput = {
+      ...retryBase,
+      retry: first.retry ? { ...first.retry, problem: `${first.retry.problem}${askNote}` } : null,
+    };
+    const keepAnswering = friendVoiceKeepAnsweringEnabled();
+    const second = await attempt('short', retryInput, !keepAnswering);
+    if ('prose' in second) {
+      console.info({ recovered: true, step: input.step }, 'onboarding-friend: retry recovered');
       const capture = mergeCaptures(
-        priorCapture,
-        advanced ? mergeCaptures(advanced.settled, again.capture) : again.capture,
+        first.capture,
+        advanced ? mergeCaptures(advanced.settled, second.capture) : second.capture,
       );
       return finish(
-        again.prose,
-        again.bubbles,
+        second.prose,
+        second.bubbles,
         'retry',
         capture,
-        again.step,
-        again.asks,
-        again.placeAsk,
-        { asksActivities: again.asksActivities, wantsLinks: again.wantsLinks },
+        second.step,
+        second.asks,
+        second.placeAsk,
+        {
+          asksActivities: second.asksActivities,
+          wantsLinks: second.wantsLinks,
+          guard: second.guard,
+        },
       );
     }
-    if (again.timedOut && options.attemptTimeoutMs == null) {
-      return fastReply(againInput, mergeCaptures(priorCapture, again.capture));
+    if (second.timedOut && options.attemptTimeoutMs == null) {
+      return fastReply(retryInput, mergeCaptures(first.capture, second.capture));
     }
-    priorCapture = mergeCaptures(priorCapture, again.capture);
-    lastFail = again.fail;
-    if (again.retry) lastRetry = again.retry;
+    if (!keepAnswering) {
+      return recoverOrPage(
+        second.fail,
+        mergeCaptures(first.capture, second.capture),
+        retryInput,
+        second.retry ?? retryInput.retry ?? null,
+      );
+    }
+
+    // VIL-883, lit. Two unusable drafts are not the end of the turn. Up to two more
+    // short drafts are asked. The first usable one goes out. If every one is
+    // unusable, the page and the empty send are the same as the one retry.
+    let priorCapture = mergeCaptures(first.capture, second.capture);
+    let lastFail = second.fail;
+    let lastRetry = second.retry ?? first.retry ?? null;
+    let lastTurn: FriendVoiceInput = retryInput;
+    for (let extra = 0; extra < 2; extra += 1) {
+      const againInput: FriendVoiceInput = {
+        ...retryBase,
+        retry: lastRetry
+          ? { draft: lastRetry.draft, problem: `${lastRetry.problem}${askNote}` }
+          : null,
+      };
+      lastTurn = againInput;
+      const again = await attempt('short', againInput, extra === 1);
+      if ('prose' in again) {
+        console.info(
+          { recovered: true, step: input.step, extra: extra + 1 },
+          'onboarding-friend: retry recovered',
+        );
+        const capture = mergeCaptures(
+          priorCapture,
+          advanced ? mergeCaptures(advanced.settled, again.capture) : again.capture,
+        );
+        return finish(
+          again.prose,
+          again.bubbles,
+          'retry',
+          capture,
+          again.step,
+          again.asks,
+          again.placeAsk,
+          {
+            asksActivities: again.asksActivities,
+            wantsLinks: again.wantsLinks,
+            guard: again.guard,
+          },
+        );
+      }
+      if (again.timedOut && options.attemptTimeoutMs == null) {
+        return fastReply(againInput, mergeCaptures(priorCapture, again.capture));
+      }
+      priorCapture = mergeCaptures(priorCapture, again.capture);
+      lastFail = again.fail;
+      if (again.retry) lastRetry = again.retry;
+    }
+    return recoverOrPage(lastFail, priorCapture, lastTurn, lastRetry);
   }
-  return recoverOrPage(lastFail, priorCapture, lastTurn, lastRetry);
 }
 
 /**
@@ -4912,6 +5306,7 @@ export function retryProblem(
     | 'place_closed'
     | 'model_fields'
     | 'argued_name'
+    | 'child_name'
     | 'reasked'
     | KatWalkProblem
     | 'expecting_age'
@@ -4989,7 +5384,12 @@ export function retryProblem(
     }
     case 'unbacked_claim':
       return 'It promised something Hale does not do from here (an invite, or a change to how Hale texts). Leave that promise out.';
+    case 'child_name':
+      return 'The whole message was filed as a new child name, and this step is not the child-name ask. Do not store it. Do not say a child name was written down. Answer what they said, then the one next thing.';
     case 'question':
+      if (detail === 'catalog_outside') {
+        return 'This place is outside the City of Toronto catalog. Say that, in one or two short bubbles. Do not ask what to call the parent on this turn. asksName is false. Write it again.';
+      }
       if (
         detail === 'parent_asked' ||
         detail === 'answer_missing' ||
@@ -5041,6 +5441,16 @@ export function retryProblem(
     case 'premature':
       return 'It says the connector is already on. It is not until they tap the link: on a yes, point them to the link above; on the ask, just ask.';
     case 'topic':
+      if (
+        input &&
+        listingWalk(input) &&
+        detail !== 'parent_asked' &&
+        detail !== 'negative_frame' &&
+        detail !== 'bubble_length' &&
+        detail !== 'too_many_bubbles'
+      ) {
+        return 'facts.findLines is set. Name up to two programs, one bubble each, each under about 80 characters, a blank line between bubbles, then one question about the listing. Do not ask what to call the parent. Do not ask to connect Gmail or the calendar. asksName is false. connectorsOffered is empty. asksCount is 1. Write it again.';
+      }
       if (detail === 'parent_asked') {
         return 'They asked something. Answer it in one short bubble, in the affirmative. The reply ends with one question. Do not turn this into the connect ask. Leave connectGoogle empty and connectorsOffered empty. Write it again.';
       }
@@ -5252,11 +5662,27 @@ function sentencesOf(text: string): string[] {
  * Sentence ends first. A sentence past the limit breaks at a pause, then a
  * word, never inside a name, a URL, or a number.
  */
-export function settleLitWalkReply(reply: string): { text: string; settled: boolean } {
+export function settleLitWalkReply(
+  reply: string,
+  reflow = false,
+): { text: string; settled: boolean } {
   if (!threadOnboardingV2Enabled()) return { text: reply, settled: false };
   const over = splitBlankLineBubbles(reply).some((bubble) => bubble.length > LIT_WALK_BUBBLE_MAX);
-  if (!over) return { text: reply, settled: false };
+  if (!over && !reflow) return { text: reply, settled: false };
   return { text: bubblesWithin(reply, LIT_WALK_BUBBLE_MAX), settled: true };
+}
+
+/** A bubble ends inside a program name, mid-sentence, or between a time and the place after it. */
+export function listingBreaksName(reply: string): boolean {
+  const bubbles = splitBlankLineBubbles(reply);
+  for (let index = 0; index < bubbles.length - 1; index += 1) {
+    const left = bubbles[index] ?? '';
+    const right = bubbles[index + 1] ?? '';
+    if (/[-–—]\s*$/u.test(left)) return true;
+    if (/,\s*$/u.test(left) && /^\p{Lu}/u.test(right)) return true;
+    if (/^\p{Ll}/u.test(right.trim())) return true;
+  }
+  return false;
 }
 
 /**
@@ -5661,35 +6087,162 @@ export function parseReplyTool(raw: unknown): FriendComposed {
   return composedFromReply(replySchema.parse(raw));
 }
 
+/**
+ * The model the intake client actually calls. The client is built with
+ * {@link intakeTriageEnv}, which moves a raw gemini-3.8-flash route to
+ * gemini-4-hydrogen. The lane name is not that model: the client pins the route.
+ */
+export function intakeVoiceModel(): string {
+  try {
+    return (
+      resolveTaskRoute('background_classify_extract', intakeTriageEnv()).model ??
+      INTAKE_TRIAGE_MODEL
+    );
+  } catch {
+    return INTAKE_TRIAGE_MODEL;
+  }
+}
+
+const findCueSchema = z.object({
+  findAsk: z.string().nullable(),
+  findKeywords: z.array(z.string()).max(3),
+  findWindow: z.union([z.literal('weekend'), z.null()]),
+});
+
+const FIND_CUE_JSON_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    findAsk: { type: ['string', 'null'] },
+    findKeywords: { type: 'array', items: { type: 'string' }, maxItems: 3 },
+    findWindow: { anyOf: [{ type: 'string', enum: ['weekend'] }, { type: 'null' }] },
+  },
+  required: ['findAsk', 'findKeywords', 'findWindow'],
+} as const;
+
+export interface OnboardingFindCue {
+  findAsk: string | null;
+  findKeywords: string[];
+  findWindow: 'weekend' | null;
+}
+
+/**
+ * Whether this activities-step text names an activity to look up. The caller
+ * runs it only on that step. Null when the text does not name one, or when the
+ * read does not finish inside its budget. The parent's words stay out of the log.
+ */
+export async function readOnboardingFindCue(
+  client: AgentClient | null,
+  parentWords: string,
+): Promise<OnboardingFindCue | null> {
+  if (!client || parentWords.trim().length === 0) return null;
+  const started = performance.now();
+  let outcome = 'none';
+  let keywords = 0;
+  let promptChars = 0;
+  try {
+    const skill = await loadCronSkill('onboarding-find-cue');
+    const userMessage = JSON.stringify({ parentWords });
+    promptChars = skill.instructions.length + userMessage.length;
+    const lane: LaneConfig = { model: HAIKU_MODEL, thinking: 'disabled', effort: 'low' };
+    const { value } = await forceToolJson({
+      client,
+      lane,
+      system: skill.instructions,
+      userMessage,
+      toolName: 'find_cue',
+      toolDescription: 'Whether this message names an activity to look up.',
+      inputJsonSchema: FIND_CUE_JSON_SCHEMA,
+      schema: findCueSchema,
+      maxTokens: 200,
+      transport: llmTransport(),
+      signal: AbortSignal.timeout(FIND_CUE_BUDGET_MS),
+    });
+    const accepted = acceptCatalogKeywords([
+      ...(value.findAsk ? [value.findAsk] : []),
+      ...value.findKeywords,
+    ]);
+    keywords = accepted.length;
+    const window = value.findWindow === 'weekend' ? 'weekend' : null;
+    if (accepted.length === 0 && window == null) return null;
+    outcome = accepted.length > 0 ? 'keywords' : 'window';
+    return { findAsk: accepted[0] ?? null, findKeywords: accepted, findWindow: window };
+  } catch {
+    outcome = 'error';
+    return null;
+  } finally {
+    noteTurnStage({
+      stage: 'cue',
+      ms: performance.now() - started,
+      model: intakeVoiceModel(),
+      promptChars,
+      keywords,
+      outcome,
+    });
+  }
+}
+
 export function createFriendVoiceComposer(client: AgentClient | null): FriendVoiceComposer {
   return {
     async compose(input, options) {
       if (!client) throw new Error('onboarding-friend: voice_unavailable');
+      const rewrite =
+        input.retry?.problem && input.retry.problem.trim().length > 0
+          ? await loadOnboardingFriendRewriteSkill()
+          : null;
       const short = options?.prompt === 'short';
-      const { skill, extras } = await friendComposePrompt(input, short);
+      const { skill, extras } = rewrite
+        ? { skill: rewrite, extras: [] as string[] }
+        : await friendComposePrompt(input, short);
       // Annotated: a ternary with pickLane widens `model` to string, which is not a lane.
       const lane: LaneConfig = options?.fast
         ? { model: HAIKU_MODEL, thinking: 'disabled', effort: 'low' }
         : pickLane(skill.meta.task);
-      const { value } = await forceToolJson({
-        client,
-        lane,
-        system: skill.instructions,
-        systemExtras: extras,
-        cacheTtl: SPARSE_CACHE_TTL,
-        userMessage: JSON.stringify(friendVoiceContext(input)),
-        toolName: 'reply',
-        toolDescription:
-          input.openingStatesDate === true
-            ? 'Return the onboarding reply and any facts the parent just gave. deniesOpeningDate is true only when the reply claims the page gives no opening date.'
-            : 'Return the onboarding reply and any facts the parent just gave.',
-        inputJsonSchema: await friendReplySchemaForTurn(input),
-        schema: replySchema,
-        maxTokens: options?.fast ? 800 : onboardingReplyMaxTokens(),
-        transport: llmTransport(),
-        signal: options?.signal,
-      });
-      return composedFromReply(value);
+      const attemptNo = nextModelAttempt();
+      const started = performance.now();
+      const userMessage = JSON.stringify(friendVoiceContext(input));
+      const promptChars =
+        skill.instructions.length +
+        extras.reduce((sum, extra) => sum + extra.length, 0) +
+        userMessage.length;
+      let outcome = 'ok';
+      try {
+        const { value } = await forceToolJson({
+          client,
+          lane,
+          system: skill.instructions,
+          systemExtras: extras,
+          cacheTtl: SPARSE_CACHE_TTL,
+          userMessage,
+          toolName: 'reply',
+          toolDescription:
+            input.openingStatesDate === true
+              ? 'Return the onboarding reply and any facts the parent just gave. deniesOpeningDate is true only when the reply claims the page gives no opening date.'
+              : 'Return the onboarding reply and any facts the parent just gave.',
+          inputJsonSchema: await friendReplySchemaForTurn(input),
+          schema: replySchema,
+          maxTokens: options?.fast ? 800 : onboardingReplyMaxTokens(),
+          transport: llmTransport(),
+          signal: options?.signal,
+        });
+        return composedFromReply(value);
+      } catch (err) {
+        outcome = err instanceof Error ? err.name : 'error';
+        throw err;
+      } finally {
+        noteTurnStage({
+          stage: 'model',
+          ms: performance.now() - started,
+          lane: lane.model,
+          model: intakeVoiceModel(),
+          attempt: attemptNo,
+          prompt: short || rewrite ? 'short' : 'full',
+          promptChars,
+          lines: input.findLines.length,
+          ...(options?.fast ? { fast: true } : {}),
+          outcome,
+        });
+      }
     },
   };
 }

@@ -13,6 +13,7 @@ const CLAUSE_MARKS = [', ', '; ', ': ', ' — ', ' – ', ' - '] as const;
 function clausesWithin(sentence: string, max: number, depth = 0): string[] {
   if (sentence.length <= max) return [sentence];
   if (depth > 8) return [sentence];
+  const spans = atomicSpans(sentence);
   let best: { left: string; right: string; gap: number } | null = null;
   for (const mark of CLAUSE_MARKS) {
     let from = 0;
@@ -20,6 +21,11 @@ function clausesWithin(sentence: string, max: number, depth = 0): string[] {
       const at = sentence.indexOf(mark, from);
       if (at < 0) break;
       if (mark === ', ' && commaInsideNumber(sentence, at)) {
+        from = at + mark.length;
+        continue;
+      }
+      // A dash or comma inside a program name, a time, or a place is not a clause.
+      if (markBreaksAtomic(spans, at, mark)) {
         from = at + mark.length;
         continue;
       }
@@ -63,7 +69,19 @@ function isNameWord(word: string): boolean {
 function isNumberWord(word: string): boolean {
   const core = word.replace(/^[^\p{N}$]+|[^\p{N}%]+$/gu, '');
   if (!/\d/u.test(core)) return false;
-  return /^\$?\d[\d,.:]*\d?%?$/u.test(core) || /^\d+(?:[-–]\d+)+$/u.test(core);
+  return (
+    /^\$?\d[\d,.:]*\d?%?$/u.test(core) ||
+    /^\d+(?:[-–]\d+)+$/u.test(core) ||
+    /^\d{1,2}:\d{2}(?:[-–]\d{1,2}:\d{2})?$/u.test(core)
+  );
+}
+
+function isMeridiem(word: string): boolean {
+  return /^(?:AM|PM)$/iu.test(coreLetters(word));
+}
+
+function isDashToken(word: string): boolean {
+  return /^[-–—]$/u.test(word);
 }
 
 interface Span {
@@ -85,13 +103,38 @@ function atomicSpans(text: string): Span[] {
     const word = words[index];
     if (!word) break;
     if (hasLinkShape(word.word) || isNumberWord(word.word)) {
-      spans.push({ start: word.start, end: word.end });
-      index += 1;
+      let end = word.end;
+      let consumed = index + 1;
+      const next = words[index + 1];
+      if (next && isMeridiem(next.word) && text.slice(word.end, next.start).trim() === '') {
+        end = next.end;
+        consumed = index + 2;
+      }
+      spans.push({ start: word.start, end });
+      index = consumed;
       continue;
     }
     if (isNameWord(word.word)) {
       let next = index + 1;
-      while (next < words.length && words[next] && isNameWord(words[next]?.word ?? '')) next += 1;
+      while (next < words.length) {
+        const prev = words[next - 1];
+        const current = words[next];
+        if (!prev || !current) break;
+        if (isDashToken(current.word)) {
+          const after = words[next + 1];
+          if (after && isNameWord(after.word)) {
+            next += 2;
+            continue;
+          }
+          break;
+        }
+        const gap = text.slice(prev.end, current.start);
+        if (isNameWord(current.word) && (gap.trim() === '' || /^[ \t]*[-–—][ \t]*$/u.test(gap))) {
+          next += 1;
+          continue;
+        }
+        break;
+      }
       if (next - index >= 2) {
         const last = words[next - 1];
         if (last) spans.push({ start: word.start, end: last.end });
@@ -108,6 +151,27 @@ function spaceInsideSpan(spans: readonly Span[], at: number): boolean {
   return spans.some((span) => at > span.start && at < span.end);
 }
 
+/** A clause mark that lands inside a name, a URL, a time, or just before a place name. */
+function markBreaksAtomic(spans: readonly Span[], at: number, mark: string): boolean {
+  const end = at + mark.length;
+  if (spans.some((span) => at < span.end && end > span.start)) return true;
+  if (!mark.startsWith(',')) return false;
+  return spans.some((span) => span.start === end);
+}
+
+/** The space before a place name that the previous bubble would leave behind a comma. */
+function spaceBeforeListedName(text: string, cut: number, spans: readonly Span[]): boolean {
+  if (text[cut] !== ' ') return false;
+  if (!spans.some((span) => span.start === cut + 1)) return false;
+  return /,\s*$/u.test(text.slice(0, cut));
+}
+
+/** The cut would leave a single word as its own bubble ("swim" | "lessons."). */
+function oneWordTail(text: string, cut: number): boolean {
+  const right = text.slice(cut + 1).trim();
+  return right.length > 0 && !/\s/u.test(right);
+}
+
 /**
  * Break `sentence` on spaces so each piece is at most `max`, except a name,
  * URL, number, or other token that has no safe cut, which stays whole.
@@ -118,13 +182,23 @@ export function wordsWithin(sentence: string, max: number): string[] {
   if (text.length <= max) return [text];
   const spans = atomicSpans(text);
   let cut = -1;
+  let onlyTail = -1;
   const limit = Math.min(max, text.length - 1);
   for (let index = limit; index > 0; index -= 1) {
-    if (text[index] === ' ' && !spaceInsideSpan(spans, index)) {
+    if (
+      text[index] === ' ' &&
+      !spaceInsideSpan(spans, index) &&
+      !spaceBeforeListedName(text, index, spans)
+    ) {
+      if (oneWordTail(text, index)) {
+        if (onlyTail < 0) onlyTail = index;
+        continue;
+      }
       cut = index;
       break;
     }
   }
+  if (cut <= 0) cut = onlyTail;
   if (cut <= 0) {
     const lead = spans.find((span) => span.start === 0);
     if (lead && lead.end < text.length) {
@@ -139,10 +213,7 @@ export function wordsWithin(sentence: string, max: number): string[] {
   const left = text.slice(0, cut).trim();
   const right = text.slice(cut).trim();
   if (!left || !right || left === text) return [text];
-  return [
-    ...(left.length <= max ? [left] : wordsWithin(left, max)),
-    ...wordsWithin(right, max),
-  ];
+  return [...(left.length <= max ? [left] : wordsWithin(left, max)), ...wordsWithin(right, max)];
 }
 
 function piecesOf(sentence: string, max: number): string[] {

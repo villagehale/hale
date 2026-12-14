@@ -1,10 +1,10 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { EventStreamCodec } from '@smithy/eventstream-codec';
 import { fromUtf8, toUtf8 } from '@smithy/util-utf8';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BEDROCK_FAILOVER_MODEL, createClaudeClient } from './claude-provider.mjs';
 import { DEFAULT_GEMINI_MODEL } from './gemini-grader.mjs';
-import { GEMINI_FLASH_MODEL } from './gemini-provider.mjs';
+import { GEMINI_FLASH_MODEL, resetGeminiRemapLogForTests } from './gemini-provider.mjs';
 import {
   TASK_CLASSES,
   createRoutedClient,
@@ -128,8 +128,19 @@ describe('task routes default to Gemini', () => {
     });
     expect(resolveTaskFallback('parent_reply', env)).toEqual({
       provider: 'gemini',
-      model: 'gemini-3.8-flash',
+      model: 'gemini-4-hydrogen',
     });
+  });
+
+  it('never resolves a fallback to the retired Flash model', () => {
+    expect(GEMINI_FLASH_MODEL).toBe('gemini-4-hydrogen');
+    expect(GEMINI_FLASH_MODEL).not.toBe('gemini-3.8-flash');
+    expect(
+      resolveTaskFallback('background_classify_extract', {
+        MODEL_FALLBACK_BACKGROUND_CLASSIFY_EXTRACT: 'gemini:gemini-3.8-flash',
+      }),
+    ).toEqual({ provider: 'gemini', model: 'gemini-4-hydrogen' });
+    expect(resolveTaskRoute('background_classify_extract', {}).model).toBe('gemini-4-hydrogen');
   });
 
   it('reads the grader provider without pinning a model', () => {
@@ -781,7 +792,7 @@ describe('gemini signatures on failover', () => {
       model: string;
       messages: typeof params.messages;
     };
-    expect(request.model).toBe('gemini-3.8-flash');
+    expect(request.model).toBe('gemini-4-hydrogen');
     expect(request.messages).toBe(params.messages);
     expect(request.messages).toContain(assistant);
     expect(assistant.content).toEqual([text, tool]);
@@ -1730,11 +1741,70 @@ describe('createRoutedClient', () => {
       messages: [{ role: 'user' as const, content: 'hi' }],
     };
     await client.messages.create(params);
-    env.MODEL_ROUTE_PARENT_REPLY = 'gemini:gemini-3.8-flash';
+    env.MODEL_ROUTE_PARENT_REPLY = 'gemini:gemini-4-neon';
     await client.messages.create(params);
     expect(seen[0]).toContain('gemini-4-hydrogen');
-    expect(seen[1]).toContain('gemini-3.8-flash');
+    expect(seen[1]).toContain('gemini-4-neon');
     expect(seen[0]).not.toContain('gemini-3.8-flash');
+    expect(seen[1]).not.toContain('gemini-3.8-flash');
+  });
+
+  it('calls a primary gemini-3.8-flash pin as gemini-4-hydrogen and logs both ids once', async () => {
+    resetGeminiRemapLogForTests();
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const env: Record<string, string> = {
+      GEMINI_API_KEY: 'AQ.test',
+      MODEL_ROUTE_PARENT_REPLY: 'gemini:gemini-3.8-flash',
+    };
+    const seen: string[] = [];
+    const client = createRoutedClient({
+      taskClass: 'parent_reply',
+      timeout: 1000,
+      maxRetries: 0,
+      env,
+      fetch: async (input: string | URL | Request) => {
+        const url =
+          typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        seen.push(url);
+        return new Response(
+          JSON.stringify({
+            candidates: [{ content: { parts: [{ text: 'ok' }] }, finishReason: 'STOP' }],
+            usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1 },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      },
+    });
+    const params = {
+      model: 'claude-haiku-5-5',
+      max_tokens: 8,
+      messages: [{ role: 'user' as const, content: 'hi' }],
+    };
+    try {
+      await client.messages.create(params);
+      await client.messages.create(params);
+      expect(seen[0]).toContain('gemini-4-hydrogen');
+      expect(seen[0]).not.toContain('gemini-3.8-flash');
+      expect(seen[1]).not.toContain('gemini-3.8-flash');
+      const remaps = info.mock.calls
+        .map((call) => call[0])
+        .filter(
+          (line) =>
+            line != null &&
+            typeof line === 'object' &&
+            'event' in line &&
+            line.event === 'gemini_model_remap',
+        );
+      expect(remaps).toEqual([
+        {
+          event: 'gemini_model_remap',
+          requested: 'gemini-3.8-flash',
+          called: 'gemini-4-hydrogen',
+        },
+      ]);
+    } finally {
+      info.mockRestore();
+    }
   });
 
   it('reads a fallback env change on the next call', async () => {

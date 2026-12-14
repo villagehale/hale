@@ -4,6 +4,7 @@ import {
   FriendAttemptTimeout,
   type FriendVoiceInput,
   PLACE_ATTEMPT_TIMEOUT_MS,
+  attemptAllowanceMs,
   friendAttemptBudget,
   friendComposePrompt,
   friendVoiceSystem,
@@ -225,6 +226,290 @@ describe('speakFriend sends a usable reply', () => {
       expect(spoken.body).not.toMatch(/postal|zip/i);
     });
   }
+
+  it('shares one attempt budget and sends a guard-clean draft already in hand', async () => {
+    expect(attemptAllowanceMs(0, FRIEND_ATTEMPT_TIMEOUT_MS)).toBe(0);
+    expect(attemptAllowanceMs(3_000, 8_000)).toBe(3_000);
+    expect(attemptAllowanceMs(FRIEND_ATTEMPT_TIMEOUT_MS, FRIEND_ATTEMPT_TIMEOUT_MS)).toBe(
+      FRIEND_ATTEMPT_TIMEOUT_MS,
+    );
+    const listing = blank({
+      step: 'activities',
+      parentWords: 'swim lessons',
+      findLines: ['Tot Swim'],
+      search: { ran: true, empty: false },
+    });
+    const kept = await speakFriend(
+      {
+        async compose() {
+          return { reply: 'Tot Swim is on.\n\nWhich of these works?' };
+        },
+      },
+      listing,
+      { page: async () => undefined },
+    );
+    const pages: string[] = [];
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          return { reply: 'What are the kids names? And how old are they?' };
+        },
+      },
+      listing,
+      {
+        page: async (text) => {
+          pages.push(text);
+        },
+        fallbackDraft: kept,
+      },
+    );
+    expect(spoken.body).toBe(kept.body);
+    expect(spoken.body).toContain('Tot Swim');
+    expect(spoken.source).not.toBe('unsent');
+    expect(pages).toEqual([]);
+  });
+
+  it('sends a guard-clean reply when every earlier compose fails and nothing is in hand', async () => {
+    const pages: string[] = [];
+    const spoken = await speakFriend(
+      {
+        async compose(_input, options) {
+          if (options?.fast) return { reply: "What are the kids' names?" };
+          if (options?.prompt === 'short') throw new FriendAttemptTimeout();
+          return { reply: 'How old are the kids? And what are their names?' };
+        },
+      },
+      blank({
+        step: 'kids_names',
+        parentWords: "we're also expecting another baby in March",
+      }),
+      {
+        page: async (text) => {
+          pages.push(text);
+        },
+      },
+    );
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body).toMatch(/names/i);
+    expect(spoken.body).not.toMatch(/And what are their names/i);
+    expect(pages).toEqual([]);
+  });
+
+  it('does not run the fast pass beside the main compose', async () => {
+    vi.useFakeTimers();
+    try {
+      let inFlight = 0;
+      let maxInFlight = 0;
+      let started = 0;
+      const spoken = speakFriend(
+        {
+          async compose(_input, options) {
+            started += 1;
+            const first = started === 1;
+            inFlight += 1;
+            maxInFlight = Math.max(maxInFlight, inFlight);
+            try {
+              if (first) {
+                await new Promise<void>((resolve, reject) => {
+                  const timer = setTimeout(resolve, 6_000);
+                  const abort = () => {
+                    clearTimeout(timer);
+                    reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+                  };
+                  if (options?.signal?.aborted) {
+                    abort();
+                    return;
+                  }
+                  options?.signal?.addEventListener('abort', abort, { once: true });
+                });
+              }
+            } finally {
+              inFlight -= 1;
+            }
+            if (options?.fast || !first) return { reply: "What are the kids' names?" };
+            return { reply: 'How old are the kids? And what are their names?' };
+          },
+        },
+        blank({ step: 'kids_names', parentWords: 'hi' }),
+        { page: async () => undefined },
+      );
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(started).toBe(1);
+      expect(maxInFlight).toBe(1);
+      await vi.advanceTimersByTimeAsync(2_000);
+      const result = await spoken;
+      expect(maxInFlight).toBe(1);
+      expect(result.source).not.toBe('unsent');
+      expect(result.body).toMatch(/names/i);
+      expect(result.body).not.toMatch(/How old/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not send a kept name ask on a listing turn', async () => {
+    const kept = await speakFriend(
+      {
+        async compose() {
+          return { reply: 'Swim lessons, nice!\n\nWhat should I call you?' };
+        },
+      },
+      blank({ step: 'names', parentWords: 'swim lessons' }),
+      { page: async () => undefined },
+    );
+    expect(kept.body).toMatch(/call you/i);
+    const pages: string[] = [];
+    const spoken = await speakFriend(
+      {
+        async compose(_input, options) {
+          if (options?.fast) return { reply: 'Tot Swim is on.\n\nWhich of these works?' };
+          throw new FriendAttemptTimeout();
+        },
+      },
+      blank({
+        step: 'activities',
+        parentWords: 'swim lessons',
+        findLines: ['{"name":"Tot Swim"}'],
+        search: { ran: true, empty: false },
+      }),
+      {
+        page: async (text) => {
+          pages.push(text);
+        },
+        fallbackDraft: kept,
+      },
+    );
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body).toContain('Tot Swim');
+    expect(spoken.body).toMatch(/Which of these works\?/);
+    expect(spoken.body).not.toMatch(/call you/i);
+    expect(pages).toEqual([]);
+  });
+
+  it('a hedge sends the short reply and does not start the full compose', async () => {
+    const seen: string[] = [];
+    const started = performance.now();
+    const spoken = await speakFriend(
+      {
+        async compose(_input, options) {
+          const kind = options?.prompt ?? 'full';
+          seen.push(kind);
+          if (kind === 'full') {
+            return await new Promise(() => {});
+          }
+          return { reply: "What are the kids' names?" };
+        },
+      },
+      blank({ step: 'kids_names', parentWords: 'Toronto, 3' }),
+      { page: async () => undefined, hedge: true },
+    );
+    expect(performance.now() - started).toBeLessThan(1_000);
+    expect(seen).toEqual(['short']);
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body).toMatch(/names/i);
+  });
+
+  it('a listing hedges with the short prompt, and a stored map on a later ask does not', async () => {
+    const seen: string[] = [];
+    const compose = async (_input: FriendVoiceInput, options?: { prompt?: 'full' | 'short' }) => {
+      seen.push(options?.prompt ?? 'full');
+      return { reply: "What are the kids' names?" };
+    };
+    const started = performance.now();
+    const spoken = await speakFriend(
+      { compose },
+      blank({
+        step: 'activities',
+        parentWords: 'swim lessons',
+        findLines: ['Tot Swim'],
+      }),
+      { page: async () => undefined, hedge: true },
+    );
+    expect(performance.now() - started).toBeLessThan(1_000);
+    expect(seen).toEqual(['short']);
+    expect(spoken.body).toMatch(/names/i);
+    expect(spoken.source).not.toBe('unsent');
+
+    seen.length = 0;
+    const later = await speakFriend(
+      {
+        async compose(_input, options) {
+          seen.push(options?.prompt ?? 'full');
+          return { reply: 'What should I call you?' };
+        },
+      },
+      blank({
+        step: 'names',
+        parentWords: 'can you add my husband Sam to this too?',
+        findLines: ['Tot Swim'],
+      }),
+      { page: async () => undefined, hedge: true },
+    );
+    expect(seen).toEqual(['full']);
+    expect(later.source).not.toBe('unsent');
+  });
+
+  it('a hedge does not send a short draft the guard refused', async () => {
+    const refused = 'What are the kids names? And how old are they?';
+    const seen: string[] = [];
+    const spoken = await speakFriend(
+      {
+        async compose(input, options) {
+          const kind = input.retry ? 'rewrite' : (options?.prompt ?? 'full');
+          seen.push(kind);
+          if (kind === 'full') return await new Promise(() => {});
+          if (kind === 'short') return { reply: refused };
+          return { reply: "What are the kids' names?" };
+        },
+      },
+      blank({ step: 'kids_names', parentWords: 'Toronto, 3' }),
+      { page: async () => undefined, hedge: true },
+    );
+    expect(seen).toEqual(['short', 'rewrite']);
+    expect(spoken.body).toMatch(/names/i);
+    expect(spoken.body).not.toMatch(/how old/i);
+    expect(spoken.source).not.toBe('unsent');
+  });
+
+  it('a refused short compose is rewritten without starting the full prompt', async () => {
+    const started = performance.now();
+    const seen: string[] = [];
+    const spoken = await speakFriend(
+      {
+        async compose(input, options) {
+          const kind = input.retry ? 'rewrite' : (options?.prompt ?? 'full');
+          seen.push(kind);
+          if (kind === 'full') return await new Promise(() => {});
+          if (kind === 'short') return { reply: 'What are the kids names? And how old are they?' };
+          return { reply: "What are the kids' names?" };
+        },
+      },
+      blank({ step: 'ages', parentWords: 'Toronto, 3' }),
+      { page: async () => undefined, hedge: true },
+    );
+    expect(performance.now() - started).toBeLessThan(1_000);
+    expect(seen).toEqual(['short', 'rewrite']);
+    expect(spoken.body).toMatch(/names/i);
+    expect(spoken.body).not.toMatch(/how old/i);
+    expect(spoken.source).not.toBe('unsent');
+  });
+
+  it('does not hedge a step that is not an intake age or a listing', async () => {
+    const seen: string[] = [];
+    const spoken = await speakFriend(
+      {
+        async compose(_input, options) {
+          seen.push(options?.prompt ?? 'full');
+          return { reply: 'Got it.' };
+        },
+      },
+      blank({ step: 'ack', parentWords: 'thanks' }),
+      { page: async () => undefined, hedge: true },
+    );
+    expect(seen).toEqual(['full']);
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body).toMatch(/Got it/);
+  });
 
   it('a timeout is one faster model pass, not four hangs', async () => {
     vi.stubEnv('FRIEND_VOICE_KEEP_ANSWERING_ENABLED', 'true');

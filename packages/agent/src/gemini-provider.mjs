@@ -27,14 +27,33 @@ import {
 } from './claude-provider.mjs';
 
 /**
- * Newest Flash this key can call, as of 2026-12-10. Parent reply and hard
- * reasoning use gemini-4-hydrogen. Intake triage and the opt-out reader pin
- * that same model, and thinkingLevel stays low for both. The offline eval
- * reply judge stays on this Flash id. The kid-relevance first pass is Jev.
- * Inbound screen, claim read, memory infer, the fast reply, other background
- * extract, vision, and the signup agent read this Flash id.
+ * Intake, background extract, vision, and the signup agent use gemini-4-hydrogen.
+ * gemini-3.8-flash aborts a fresh parent's first text. A primary route or a
+ * fallback that still names it is called as hydrogen. The offline eval reply
+ * judge stays on its own id in gemini-grader.mjs. The kid-relevance first pass is Jev.
  */
-export const GEMINI_FLASH_MODEL = 'gemini-3.8-flash';
+export const RETIRED_GEMINI_FLASH_MODEL = 'gemini-3.8-flash';
+export const GEMINI_FLASH_MODEL = 'gemini-4-hydrogen';
+
+/** Any Gemini call that still names the retired Flash id is called as hydrogen. */
+export function callableGeminiModel(model) {
+  return model === RETIRED_GEMINI_FLASH_MODEL ? GEMINI_FLASH_MODEL : model;
+}
+
+const geminiRemapLogged = new Set();
+
+/** Tests start from a process that has not logged a remap yet. */
+export function resetGeminiRemapLogForTests() {
+  geminiRemapLogged.clear();
+}
+
+function noteGeminiRemap(requested, called) {
+  if (requested === called) return;
+  const key = `${requested}\n${called}`;
+  if (geminiRemapLogged.has(key)) return;
+  geminiRemapLogged.add(key);
+  console.info({ event: 'gemini_model_remap', requested, called }, 'gemini model remap');
+}
 export const DEFAULT_GEMINI_RUNTIME_MODEL = GEMINI_FLASH_MODEL;
 const API_HOST = 'https://generativelanguage.googleapis.com';
 // Gemini counts thinking inside maxOutputTokens; Claude-sized budgets (400) would be
@@ -622,7 +641,11 @@ export function createGeminiClient(options = {}) {
 
   function modelFor(params) {
     const model = params?.model;
-    return typeof model === 'string' && model.startsWith('gemini-') ? model : defaultModel;
+    const requested =
+      typeof model === 'string' && model.startsWith('gemini-') ? model : defaultModel;
+    const called = callableGeminiModel(requested) ?? requested;
+    noteGeminiRemap(requested, called);
+    return called;
   }
 
   async function post(model, method, body, requestOptions = {}) {

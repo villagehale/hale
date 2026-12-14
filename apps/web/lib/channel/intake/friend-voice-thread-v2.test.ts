@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type Anthropic from '@anthropic-ai/sdk';
+import type { AgentClient } from '@hale/agent';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GOOGLE_UNVERIFIED_APP_FACT } from '~/lib/channel/connect/text-connect';
 import { loadCronSkill } from '~/lib/cron/skill';
@@ -9,18 +10,22 @@ import {
   type FriendVoiceInput,
   OPENING_ATTEMPT_TIMEOUT_MS,
   createFriendVoiceComposer,
+  friendComposePrompt,
   friendFactSlots,
   friendVoiceContext,
   friendVoiceSystem,
+  intakeVoiceModel,
   judgeFriendReply,
   katWalkProblem,
   onboardingReplyToolSchema,
   openingAttemptTimeoutMs,
   pageOncePerDay,
   parseReplyTool,
+  readOnboardingFindCue,
   retryProblem,
   settleLitWalkReply,
   speakFriend,
+  splitFindShowText,
   stepAfterCapture,
   tidyProse,
   yesToLink,
@@ -94,6 +99,60 @@ function lit() {
   // The in-thread walk rides the friend walk.
   vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
 }
+
+describe('the find cue', () => {
+  function cueClient(input: Record<string, unknown>): AgentClient {
+    const next = async () => ({
+      id: 'msg_test',
+      type: 'message',
+      role: 'assistant',
+      stop_reason: 'end_turn',
+      stop_sequence: null,
+      usage: { input_tokens: 1, output_tokens: 1 },
+      content: [{ type: 'text', text: JSON.stringify(input) }],
+    });
+    return {
+      messages: {
+        create: next,
+        stream: () => ({ finalMessage: next }),
+      },
+    } as unknown as AgentClient;
+  }
+
+  it('returns catalog words, and nothing when the message names no activity', async () => {
+    const swim = await readOnboardingFindCue(
+      cueClient({ findAsk: 'swim', findKeywords: ['swimming'], findWindow: null }),
+      'swim lessons',
+    );
+    expect(swim).toEqual({
+      findAsk: 'swim',
+      findKeywords: ['swim', 'swimming'],
+      findWindow: null,
+    });
+    const baby = await readOnboardingFindCue(
+      cueClient({ findAsk: null, findKeywords: [], findWindow: null }),
+      "we're also expecting another baby in March",
+    );
+    expect(baby).toBeNull();
+  });
+
+  it('returns null when the read does not finish', async () => {
+    expect(await readOnboardingFindCue(null, 'swim lessons')).toBeNull();
+    const broken = {
+      messages: {
+        create: async () => {
+          throw new Error('down');
+        },
+        stream: () => ({
+          finalMessage: async () => {
+            throw new Error('down');
+          },
+        }),
+      },
+    } as unknown as AgentClient;
+    expect(await readOnboardingFindCue(broken, 'swim lessons')).toBeNull();
+  });
+});
 
 describe('the opening attempt budget', () => {
   it('stays at 4.5s while dark, and uses the normal budget once the lit walk is on', () => {
@@ -373,6 +432,30 @@ describe('lit: the judge on the one-link ask', () => {
     expect(bubbles.every((bubble) => bubble.length <= 80)).toBe(true);
     expect(bubbles.some((bubble) => bubble.includes('Agincourt Cmty Rec Centre'))).toBe(true);
     expect(settled.text.replace(/\s+/g, ' ').trim()).toBe(venue);
+    const named =
+      'Adapted Ultra Swim - Advanced, Sun 9:15 AM at the pool, and there is room for a six-year-old.';
+    expect(named.length).toBeGreaterThan(80);
+    const nameBubbles = settleLitWalkReply(named).text.split('\n\n');
+    expect(nameBubbles.every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(nameBubbles.some((bubble) => bubble.includes('Adapted Ultra Swim - Advanced'))).toBe(
+      true,
+    );
+    expect(nameBubbles.some((bubble) => bubble.endsWith('Swim -'))).toBe(false);
+    const place =
+      'Adapted Ultra Swim runs Wed 4:15-4:45 PM, Agincourt Community Centre, and there is room this month for them.';
+    expect(place.length).toBeGreaterThan(80);
+    const placeBubbles = settleLitWalkReply(place).text.split('\n\n');
+    expect(placeBubbles.every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(placeBubbles.join(' ')).toContain('4:15-4:45 PM, Agincourt');
+    expect(placeBubbles.some((bubble) => bubble.startsWith('Agincourt'))).toBe(false);
+    const broken =
+      'Adapted Ultra Swim -\n\nAdvanced, Sun 9:15 AM at the community pool for a six-year-old this weekend.';
+    const reflowed = settleLitWalkReply(broken, true).text;
+    expect(reflowed).toContain('Adapted Ultra Swim - Advanced');
+    expect(reflowed.split('\n\n').some((bubble) => bubble.endsWith('Swim -'))).toBe(false);
+    const found = splitFindShowText(broken);
+    expect(found.some((bubble) => bubble.includes('Adapted Ultra Swim - Advanced'))).toBe(true);
+    expect(found.some((bubble) => bubble.endsWith('Swim -'))).toBe(false);
   });
 
   it('sends an answer to their question without the connect ask', () => {
@@ -733,6 +816,7 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
         draft(ASKS_NONE, { googleLater: true }),
         draft(ASK_ONE, {}),
         draft(ASK_ONE, {}),
+        draft(ASK_ONE, {}),
       );
       const spoken = await speakFriend(composer, turn, linkOut);
       expect(steps).toEqual(['google', 'google', 'google']);
@@ -745,6 +829,36 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
     } finally {
       error.mockRestore();
     }
+  });
+
+  it('lit: a listing bubble that can break at a clause is sent without a second compose', async () => {
+    const first =
+      'Tot Swim is the class I would look at first, and there is still room if you want it for them.';
+    expect(first.length).toBeGreaterThan(80);
+    const reply = `${first}\n\nWhich of these works?`;
+    const seen: FriendVoiceInput[] = [];
+    const composer = {
+      async compose(input: FriendVoiceInput) {
+        seen.push(input);
+        return draft(reply, {});
+      },
+    };
+    const spoken = await speakFriend(
+      composer,
+      blank({
+        step: 'activities',
+        parentWords: 'swim lessons',
+        findLines: ['{"name":"Tot Swim"}'],
+        search: { ran: true, empty: false },
+      }),
+      { page: async () => undefined },
+    );
+    expect(seen).toHaveLength(1);
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body).toContain('Tot Swim');
+    const bubbles = spoken.body.split('\n\n').map((bubble) => bubble.trim());
+    expect(bubbles.length).toBeGreaterThan(1);
+    expect(bubbles.every((bubble) => bubble.length <= 80)).toBe(true);
   });
 
   it('lit: a bubble past about 80 characters is asked once, then its own sentences go out', async () => {
@@ -972,5 +1086,101 @@ describe('lit: a health activity is not repeated', () => {
     expect(spoken.body.toLowerCase()).not.toContain('speech');
     expect(spoken.body).toContain('Ballet');
     expect(spoken.body).toContain('?');
+  });
+});
+
+describe('a listing walk', () => {
+  const checklist: OnboardingChecklist = {
+    postal: true,
+    kids: true,
+    ages: true,
+    name: true,
+    activities: false,
+    google: false,
+    gmail: false,
+    calendar: false,
+    schedule: false,
+    coparent: false,
+  };
+  const line = '{"name":"Tot Swim"}';
+
+  it('judges the listing on the first try, not as a Gmail ask', async () => {
+    lit();
+    vi.stubEnv(FRIEND_VOICE_MODEL_FIELDS_ENABLED_ENV, 'true');
+    const seen: string[] = [];
+    const spoken = await speakFriend(
+      {
+        async compose(_input, options) {
+          seen.push(options?.prompt ?? 'full');
+          return {
+            reply: 'Tot Swim is on.\n\nWhich of these works?',
+            capture: { activities: [{ child: null, activity: 'swim', when: null }] },
+            asks: true,
+            parentQuestion: false,
+            connectorsOffered: [],
+            joinPointer: null,
+            claimsSaved: false,
+            asksCount: 1,
+            asksName: false,
+            speaksAsParent: false,
+            joinInProse: false,
+            messageIsYes: false,
+            messageOnlyName: null,
+            questionBeforeList: false,
+          };
+        },
+      },
+      blank({
+        step: 'activities',
+        parentWords: 'swim lessons',
+        parentName: 'Sam',
+        checklist,
+        findLines: [line],
+        search: { ran: true, empty: false },
+      }),
+      { page: async () => undefined, hedge: true },
+    );
+    expect(seen).toEqual(['short']);
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body).toContain('Tot Swim');
+    const problem = retryProblem(
+      'topic',
+      undefined,
+      blank({
+        step: 'activities',
+        findLines: [line],
+        search: { ran: true, empty: false },
+      }),
+    );
+    expect(problem).toContain('one question about the listing');
+    expect(problem).not.toMatch(/asks to connect their Gmail/);
+  });
+
+  it('tells the short prompt to stay on the listing', async () => {
+    lit();
+    const listing = blank({
+      step: 'activities',
+      findLines: [line],
+      checklist,
+      search: { ran: true, empty: false },
+    });
+    const built = await friendComposePrompt(listing, true);
+    expect(built.system).toContain("one question about the listing, not the parent's name");
+    expect(built.system).toContain('asksName` is false');
+    const ctx = friendVoiceContext(listing) as { next?: string | null; alsoOpen?: string | null };
+    if ('next' in ctx) expect(ctx.next).toBeNull();
+    if ('alsoOpen' in ctx) expect(ctx.alsoOpen).toBeNull();
+    const open = friendVoiceContext(blank({ step: 'activities', findLines: [], checklist })) as {
+      next?: string | null;
+      alsoOpen?: string | null;
+    };
+    expect(open.next === 'google' || open.alsoOpen === 'google').toBe(true);
+  });
+
+  it('labels the model the intake client calls', () => {
+    expect(intakeVoiceModel()).toBe('gemini-4-hydrogen');
+    vi.stubEnv('MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT', 'gemini:gemini-3.8-flash');
+    expect(intakeVoiceModel()).toBe('gemini-4-hydrogen');
+    expect(intakeVoiceModel()).not.toBe('gemini-3.8-flash');
   });
 });

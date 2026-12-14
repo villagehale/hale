@@ -2,6 +2,7 @@ import { acceptCatalogKeywords, catalogForKeywords } from '~/lib/channel/activit
 import { deidentifyActivityQuery, namesAPerson } from '~/lib/channel/activity/deidentify';
 import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
 import { isTorontoTown } from '~/lib/channel/activity/toronto-rec';
+import { noteTurnStage } from '~/lib/channel/intake/turn-timing';
 import { absoluteHttpsUrl } from '~/lib/format/http-url';
 import { dayKeyIn } from '~/lib/plan/spine';
 
@@ -15,6 +16,35 @@ import { dayKeyIn } from '~/lib/plan/spine';
  * and the caller writes an activity_followup so the look is owed.
  */
 export const NAMED_FIND_BUDGET_MS = 8_000;
+
+/** The listing names up to two programs. The prompt and the links are those rows. */
+export const SHOWN_FIND_ROWS = 2;
+
+export function uniqueShownUrls(urls: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const unique: string[] = [];
+  for (const url of urls) {
+    if (seen.has(url)) continue;
+    seen.add(url);
+    unique.push(url);
+  }
+  return unique;
+}
+
+export function shownFindRows<T extends { lines: string[]; urls: string[] }>(found: T): T {
+  return {
+    ...found,
+    lines: found.lines.slice(0, SHOWN_FIND_ROWS),
+    urls: uniqueShownUrls(found.urls).slice(0, SHOWN_FIND_ROWS),
+  };
+}
+
+/** The links under a reply. The same URL is one link, and a URL already in the reply is not added. */
+export function appendCatalogLinks(voiced: string, urls: readonly string[]): string {
+  const extra = uniqueShownUrls(urls).filter((url) => !voiced.includes(url));
+  if (extra.length === 0) return voiced;
+  return `${voiced}\n\n${extra.join('\n\n')}`;
+}
 
 export interface NamedFindResult {
   status: 'picks' | 'empty' | 'pending' | 'unavailable' | 'not_configured' | 'refused' | 'outside';
@@ -72,7 +102,20 @@ function fromPicks(picks: readonly ActivityPick[], subject: string | null): Name
   };
 }
 
-export async function runNamedFind(input: {
+export async function runNamedFind(
+  input: Parameters<typeof runNamedFindSearch>[0],
+): Promise<NamedFindResult> {
+  const started = performance.now();
+  const result = await runNamedFindSearch(input);
+  noteTurnStage({
+    stage: 'catalog',
+    ms: performance.now() - started,
+    outcome: result.status,
+  });
+  return result;
+}
+
+async function runNamedFindSearch(input: {
   finder: ActivityFinder | null;
   town: string | null;
   keyword: string | null;

@@ -196,6 +196,7 @@ import {
   type FriendVoiceComposer,
   type FriendVoiceInput,
   type FriendVoiceResult,
+  type OnboardingFindCue,
   type SpeakOptions,
   connectorJustClosed,
   openEscapedNewlines,
@@ -212,7 +213,7 @@ import type { ReplyIntent, ReplyIntentReader } from './intent';
 import { keepKidActivities } from './kid-activity-facts';
 import { keepKidProfiles } from './kid-profile-facts';
 import { intakeAsksLiveOpening, intakeAsksLiveOpeningFor } from './live-registration';
-import { runNamedFind } from './named-find';
+import { appendCatalogLinks, runNamedFind, shownFindRows } from './named-find';
 import { type NumberOrigin, sourceCodeIsQr } from './number-origin';
 import {
   type CoparentGroupMode,
@@ -301,6 +302,7 @@ import {
   releaseOwnedTurn,
   yieldOwnedTurn,
 } from './turn-claim';
+import { timeSend, watchDatabase, withTurnTiming } from './turn-timing';
 import type { UnsentPageTrace } from './unsent-page';
 import { urlOnlyBubble } from './url-only';
 import { type WalkHandOff, walkHandOffFrom, walkTurnHandedOff } from './walk-hand-off';
@@ -362,6 +364,11 @@ export interface IntakeDeps {
    * leaves it off gets the named fallback inside {@link speakFriend}.
    */
   friendVoice?: FriendVoiceComposer;
+  /**
+   * Whether a cold-start text names an activity to look up. Started beside the
+   * opt-out read. Absent keeps the capture compose, then the listing compose.
+   */
+  findCue?: (parentWords: string) => Promise<OnboardingFindCue | null>;
   /**
    * Reads a photo sent during intake, including HEIC. Absent is named
    * `not_configured` when the flag is on and the turn has an image: the
@@ -733,6 +740,17 @@ async function readOptOut(
 }
 
 async function runIntakeTurn(
+  database: Database,
+  inbound: Inbound,
+  deps: IntakeDeps,
+  read: { optOutUnread: boolean },
+): Promise<IntakeOutcome> {
+  return withTurnTiming('intake', () =>
+    runIntakeTurnBody(watchDatabase(database), inbound, deps, read),
+  );
+}
+
+async function runIntakeTurnBody(
   database: Database,
   inbound: Inbound,
   deps: IntakeDeps,
@@ -1736,13 +1754,15 @@ async function sendAndRecord(
   }
   let sent: Awaited<ReturnType<typeof sendResolvingNewChat>>;
   try {
-    sent = await sendResolvingNewChat(deps.transport, {
-      to: ctx.phoneE164,
-      body: text,
-      sendKey,
-      keyAlways: true,
-      keyMayBeTaken: true,
-    });
+    sent = await timeSend(() =>
+      sendResolvingNewChat(deps.transport, {
+        to: ctx.phoneE164,
+        body: text,
+        sendKey,
+        keyAlways: true,
+        keyMayBeTaken: true,
+      }),
+    );
   } catch (err) {
     if (isGarbledRefusal(err) && ctx.session.familyId) {
       await recordGarbledRefusal(database, { familyId: ctx.session.familyId, surface: 'intake' });
@@ -2485,6 +2505,7 @@ async function friendSpeak(
     { ...input, identityAsked, recentTurns: turnsFromTranscript(sayableHere(heard)) },
     {
       ...speak,
+      hedge: speak.hedge ?? true,
       ...(pageScope ? { page: pageOncePerDay(deps.limiter, pageScope) } : {}),
       ...(pageTrace ? { pageTrace } : {}),
     },
@@ -4193,6 +4214,13 @@ async function friendColdTurn(
   };
   const gap = onboardingMissing(checklist)[0];
   const step = friendStepForGap(gap, false);
+  // The cue is a model call. It runs only when this turn is the activities
+  // step, overlapped with the reads still left before the compose. Other
+  // cold-start turns do not pay it.
+  const activityCue =
+    step === 'activities' && deps.findCue && threadOnboardingV2Enabled()
+      ? deps.findCue(inbound.body).catch(() => null)
+      : null;
   const join =
     coparentLink === null && (gap === 'schedule' || gap === 'coparent')
       ? coparentJoinFor(ctx, language)
@@ -4254,12 +4282,59 @@ async function friendColdTurn(
             walkHandOffFrom(capture, linkIsOut) !== null,
         }),
   };
-  const drafted = await friendSpeak(
-    deps,
-    { transcript: heardTranscript, door: ctx.pipe },
-    friendFields(step, language, friendAddress(ctx), coldFields),
-    speakOptions,
-  );
+  const cue = activityCue ? await activityCue : null;
+  let catalogSearched = false;
+  let drafted: FriendVoiceResult;
+  if (cue && (cue.findKeywords.length > 0 || cue.findWindow === 'weekend')) {
+    const found = await runNamedFind({
+      finder: deps.weekFinder ?? null,
+      town: session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
+      keyword: cue.findAsk,
+      keywords: cue.findKeywords,
+      window: cue.findWindow,
+      ageMonths: session.collected.children.flatMap((child) =>
+        child.ageMonths == null ? [] : [child.ageMonths],
+      ),
+      now,
+      timeZone,
+      householdNames: session.collected.children.flatMap((child) =>
+        child.name ? [child.name] : [],
+      ),
+    });
+    const shown = shownFindRows(found);
+    drafted = await friendSpeak(
+      deps,
+      { transcript: heardTranscript, door: ctx.pipe },
+      friendFields(step, language, friendAddress(ctx), {
+        ...coldFields,
+        findLines: shown.lines,
+        findGroups: [],
+        ...(found.search ? { search: found.search } : {}),
+        ...(found.pending ? { findPending: true } : {}),
+        ...(found.catalogOutside ? { catalogOutside: found.catalogOutside } : {}),
+      }),
+      speakOptions,
+    );
+    if (!drafted.capture.findAsk && cue.findAsk) {
+      drafted = {
+        ...drafted,
+        capture: { ...drafted.capture, findAsk: cue.findAsk, findKeywords: cue.findKeywords },
+      };
+    }
+    if (!drafted.capture.findWindow && cue.findWindow === 'weekend') {
+      drafted = { ...drafted, capture: { ...drafted.capture, findWindow: 'weekend' } };
+    }
+    catalogUrls = shown.urls;
+    if (found.pending && found.subject) owedSubject = found.subject;
+    catalogSearched = true;
+  } else {
+    drafted = await friendSpeak(
+      deps,
+      { transcript: heardTranscript, door: ctx.pipe },
+      friendFields(step, language, friendAddress(ctx), coldFields),
+      speakOptions,
+    );
+  }
   let spoken = await withLinkedActivity(database, drafted, {
     parentWords: inbound.body,
     earlier: [],
@@ -4324,6 +4399,7 @@ async function friendColdTurn(
   // find waits, so this turn still sends the card instead of a second draft.
   const connectorYes = spoken.capture.connectGoogle === true;
   if (
+    !catalogSearched &&
     threadOnboardingV2Enabled() &&
     spoken.capture.stopAsking !== true &&
     !connectorYes &&
@@ -4345,22 +4421,26 @@ async function friendColdTurn(
         child.name ? [child.name] : [],
       ),
     });
+    const shown = shownFindRows(found);
     const second = await friendSpeak(
       deps,
       { transcript: heardTranscript, door: ctx.pipe },
       friendFields(step, language, friendAddress(ctx), {
         ...coldFields,
-        findLines: found.lines,
+        findLines: shown.lines,
         findGroups: [],
         ...(found.search ? { search: found.search } : {}),
         ...(found.pending ? { findPending: true } : {}),
         ...(found.catalogOutside ? { catalogOutside: found.catalogOutside } : {}),
       }),
-      speakOptions,
+      {
+        ...speakOptions,
+        ...(spoken.source === 'unsent' ? {} : { fallbackDraft: spoken }),
+      },
     );
     spoken = { ...second, capture: mergeCaptures(spoken.capture, second.capture) };
     if (found.pending && found.subject) owedSubject = found.subject;
-    catalogUrls = found.urls;
+    catalogUrls = shown.urls;
     const searchedHandOff = alreadyRecorded ? null : walkHandOffFrom(spoken.capture, linkIsOut);
     if (searchedHandOff) {
       return { status: 'ignored', reason: 'no_open_conversation', walkHandOff: searchedHandOff };
@@ -4544,8 +4624,7 @@ async function friendColdTurn(
     alreadyRecorded ?? (await recordInbound(database, ctx, inbound, session.transcript));
   let voiced = friendOutbound(spoken);
   if (voiced && catalogUrls.length > 0) {
-    const extra = catalogUrls.filter((url) => !voiced?.includes(url));
-    if (extra.length > 0) voiced = `${voiced}\n\n${extra.join('\n\n')}`;
+    voiced = appendCatalogLinks(voiced, catalogUrls);
   }
   const noteAskOwed = (cardPending: boolean) => {
     const owes =
@@ -6600,12 +6679,14 @@ async function restartFromReader(
   }
   let sent: Awaited<ReturnType<typeof sendResolvingNewChat>>;
   try {
-    sent = await sendResolvingNewChat(deps.transport, {
-      to: phoneE164,
-      body,
-      sendKey: `start:${providerId}`,
-      keyAlways: true,
-    });
+    sent = await timeSend(() =>
+      sendResolvingNewChat(deps.transport, {
+        to: phoneE164,
+        body,
+        sendKey: `start:${providerId}`,
+        keyAlways: true,
+      }),
+    );
   } catch (error) {
     // VIL-683 · the send seam refused a garbled confirmation: no provider refused anything,
     // the words never went. Re-enrolled, nothing sent, as for a withheld one.
@@ -6720,11 +6801,13 @@ export async function handleStop(
   if (body.trim().length === 0) return { status: 'stopped', ack: 'voice_unsent' };
 
   try {
-    const sent = await sendResolvingNewChat(deps.transport, {
-      to: phoneE164,
-      body,
-      ...(oneLinqKeyPerMessage() ? { sendKey: `intake-stop:${inbound.providerId}` } : {}),
-    });
+    const sent = await timeSend(() =>
+      sendResolvingNewChat(deps.transport, {
+        to: phoneE164,
+        body,
+        ...(oneLinqKeyPerMessage() ? { sendKey: `intake-stop:${inbound.providerId}` } : {}),
+      }),
+    );
     // The ack is the last outbound this family will get, and it must be on the record
     // like every other (rule #6). Only when an OWNER exists: a guest's or invitee's
     // STOP has no family row to ledger against (channel_messages.family_id NOT NULL),

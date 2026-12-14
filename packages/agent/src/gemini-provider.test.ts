@@ -433,7 +433,8 @@ describe('router failover to Gemini', () => {
       messages: [{ role: 'user', content: 'find' }],
     })) as Anthropic.Message;
     expect(message.content.at(-1)).toMatchObject({ type: 'text', text: 'found one' });
-    expect(calls.some((call) => call.url.includes('gemini-3.8-flash:generateContent'))).toBe(true);
+    expect(calls.some((call) => call.url.includes('gemini-3.8-flash:generateContent'))).toBe(false);
+    expect(calls.some((call) => call.url.includes('gemini-4-hydrogen:generateContent'))).toBe(true);
     expect(bodyOf(calls.find((call) => call.url.includes('generativelanguage'))).tools).toEqual([
       { google_search: {} },
     ]);

@@ -1425,6 +1425,46 @@ describe('friend voice onboarding', () => {
     expect(body.trim().endsWith('?')).toBe(true);
   });
 
+  it('queues a turn for the sweep when every compose is refused and nothing clean comes back', async () => {
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.example/ops');
+    const pages: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        pages.push(String(init?.body ?? ''));
+        return new Response(null, { status: 200 });
+      }),
+    );
+    const refused = 'How old are the kids? And what are their names?';
+    try {
+      let attempts = 0;
+      const { fake, transport, deps } = harness({ voice: true });
+      const alwaysRefused: IntakeDeps = {
+        ...deps,
+        friendVoice: {
+          async compose() {
+            attempts += 1;
+            return { reply: refused };
+          },
+        },
+      };
+      const outcome = await handleInboundSms(fake.db, inbound(transport, 'hi'), alwaysRefused);
+      expect(outcome).toEqual({ status: 'first_touch_unsent', reason: 'unusable' });
+      expect(attempts).toBe(2);
+      expect(transport.bodies()).toEqual([]);
+      expect(transport.bodies().join('\n')).not.toContain(refused);
+      expect(pages).toHaveLength(1);
+      expect(pages[0]).toContain('onboarding friend voice unsent');
+      expect(pages[0]).toContain('reason=unusable');
+      const session = await loadOpenSession(fake.db, PHONE);
+      expect(session?.state).toBe('awaiting_details');
+      expect(session?.transcript.at(-1)).toMatchObject({ direction: 'in', unsent: true });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('retries once, then sends nothing and pages #ops when the model cannot write the turn', async () => {
     vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.example/ops');

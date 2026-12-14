@@ -1200,7 +1200,7 @@ ${INVITE_REPLY}
       'lib/channel/linq/transport.ts#linqRequest: global globalThis .fetch.().json.().features.[].properties.locality',
     ].map(
       (source) =>
-        `unproven number: lib/channel/intake/machine.ts#runIntakeTurn.reply send <- ${source}`,
+        `unproven number: lib/channel/intake/machine.ts#runIntakeTurnBody.reply send <- ${source}`,
     ),
   },
   'a send whose name is worked out': {
