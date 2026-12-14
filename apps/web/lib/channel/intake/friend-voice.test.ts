@@ -1309,6 +1309,36 @@ describe('speakFriend', () => {
     expect(silent).toMatchObject({ source: 'unsent', body: '' });
   });
 
+  it('does not send a parent-name ask inside a signup reply', async () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+    const input = blank({
+      step: 'names',
+      parentWords: 'sign Leo up for the Saturday one',
+      placeLabel: 'Toronto',
+      findLines: ['Clinic: Soccer, Wednesdays at the Pan Am Centre'],
+    });
+    const replies = [
+      'Got it, Leo. I can fill that in and stop at payment. What should I call you?',
+      'I can fill that in and stop at payment.',
+    ];
+    let calls = 0;
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          const reply = replies[Math.min(calls, replies.length - 1)] ?? replies[1];
+          calls += 1;
+          return { reply, signupAsk: true };
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(calls).toBe(2);
+    expect(spoken.body).toBe('I can fill that in and stop at payment.');
+    expect(spoken.body).not.toMatch(/call you/i);
+  });
+
   it('does not page when the retry recovers, and marks the recovery', async () => {
     const pages: string[] = [];
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});

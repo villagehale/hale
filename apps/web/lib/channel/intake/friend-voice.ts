@@ -3937,7 +3937,10 @@ export async function speakFriend(
       }
       // The offer writer replaces this draft. Another compose is a turn they wait through.
       // A denial is already refused above. A name ask is not the signup.
-      if (composed.signupAsk === true && composed.asksName === true) {
+      if (
+        composed.signupAsk === true &&
+        (composed.asksName === true || NAME_ASK.test(composed.reply))
+      ) {
         noteRefusal(
           { reason: 'question', detail: 'name_during_listing', step: input.step, prompt },
           'unusable',
