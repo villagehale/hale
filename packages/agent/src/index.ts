@@ -41,6 +41,7 @@ export {
   TASK_CLASSES,
   createRoutedClient,
   isFailoverError,
+  resetProviderCircuits,
   openAiCompatibleTarget,
   resolveTaskFallback,
   resolveTaskRoute,

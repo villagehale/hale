@@ -84,6 +84,11 @@ export interface ForceToolJsonArgs<TSchema extends z.ZodTypeAny> extends Structu
    * as the SDK REQUEST OPTION, never in the body, so no recorded request moves.
    */
   signal?: AbortSignal;
+  /**
+   * Aborts the fallback leg only. The router strips it before the SDK. Set when
+   * the primary leg has its own shorter budget and the fallback may keep writing.
+   */
+  fallbackSignal?: AbortSignal;
 }
 
 export interface ForceToolJsonResult<TValue> {
@@ -172,12 +177,22 @@ function sender(
   client: AgentClient,
   transport: 'create' | 'stream' | undefined,
   signal: AbortSignal | undefined,
+  fallbackSignal: AbortSignal | undefined,
 ): Send {
   // The widened body is the wire request; see StructuredRequest.
   const wire = (request: StructuredRequest) =>
     request as unknown as Anthropic.MessageCreateParamsNonStreaming;
   // Only a caller that passed a signal sends a second argument: every other call is unchanged.
-  const options: [] | [{ signal: AbortSignal }] = signal ? [{ signal }] : [];
+  // fallbackSignal is a router option. The cast keeps it off the SDK's request type.
+  const options: [] | [{ signal: AbortSignal }] =
+    signal || fallbackSignal
+      ? [
+          {
+            ...(signal ? { signal } : {}),
+            ...(fallbackSignal ? { fallbackSignal } : {}),
+          } as { signal: AbortSignal },
+        ]
+      : [];
   return transport === 'stream'
     ? (request) => client.messages.stream(wire(request), ...options).finalMessage()
     : (request) => client.messages.create(wire(request), ...options);
@@ -341,7 +356,7 @@ export async function forceToolJson<TSchema extends z.ZodTypeAny>(
   args: ForceToolJsonArgs<TSchema>,
 ): Promise<ForceToolJsonResult<z.infer<TSchema>>> {
   const request = structuredRequest(args);
-  const send = sender(args.client, args.transport, args.signal);
+  const send = sender(args.client, args.transport, args.signal, args.fallbackSignal);
   let response = await send(request);
   let usage = response.usage;
 

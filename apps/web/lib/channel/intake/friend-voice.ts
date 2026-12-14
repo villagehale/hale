@@ -1,3 +1,4 @@
+import Anthropic from '@anthropic-ai/sdk';
 import type { AgentClient, LaneConfig } from '@hale/agent';
 import { HAIKU_MODEL, SPARSE_CACHE_TTL, pickLane } from '@hale/agent';
 import { z } from 'zod';
@@ -6,6 +7,7 @@ import {
   splitBlankLineBubbles,
   splitSentencesToBubbles,
 } from '~/lib/channel/blank-line-bubbles';
+import { TURN_DEADLINE_MS } from '~/lib/channel/config';
 import { type AhaSnapshot, ahaClockLabel, ahaWhenLabel } from '~/lib/channel/connect/aha-read';
 import { GOOGLE_UNVERIFIED_APP_FACT } from '~/lib/channel/connect/text-connect';
 import { type ParentRoleGuess, likelyCoParentRole } from '~/lib/channel/identity/parent-role';
@@ -20,6 +22,7 @@ import {
 import { linqGroupOnboardingV2Enabled } from '~/lib/channel/linq/config';
 import { inProactiveQuietHours } from '~/lib/channel/outbound-gate';
 import { claimsNoLedgerCanBack } from '~/lib/channel/reconcile/claims';
+import { turnRemainingMs } from '~/lib/channel/router/deadline';
 import { DENIES_OPENING_DATE_DESCRIPTION } from '~/lib/channel/spoken-line';
 import { bubblesWithin } from '~/lib/channel/within-limit';
 import {
@@ -179,6 +182,8 @@ export const FRIEND_ATTEMPT_TIMEOUT_MS = 12_000;
 /**
  * The pass after a timeout. Haiku, thinking off, a smaller answer. Four hangs of
  * {@link FRIEND_ATTEMPT_TIMEOUT_MS} were the 50s silent turn on the Google step.
+ * This still bounds the primary leg. A fallback that is already writing keeps
+ * the rest of the turn.
  */
 const FAST_ATTEMPT_TIMEOUT_MS = 8_000;
 
@@ -515,8 +520,13 @@ export interface FriendComposeOptions {
   prompt?: 'full' | 'short';
   /** After a timeout: Haiku, thinking off, a short answer. Still the model. */
   fast?: boolean;
-  /** Stops the hung call when the attempt budget runs out. */
+  /** Stops the primary leg when its attempt budget runs out. */
   signal?: AbortSignal;
+  /**
+   * Stops the fallback leg. Set when the primary already has its own budget
+   * and the fallback may use the rest of the turn.
+   */
+  fallbackSignal?: AbortSignal;
 }
 
 export interface FriendComposed {
@@ -636,6 +646,17 @@ function placeInPlay(
     input.coarseCodeAsked === true ||
     input.placeDeclined === true
   );
+}
+
+/**
+ * Time left in this turn. Inside the router's turn clock that remaining time
+ * is what is left. A Linq intake turn is not inside one, so the same {@link TURN_DEADLINE_MS}
+ * runs from when this reply started.
+ */
+function turnBudgetLeftMs(startedAt: number): number {
+  const remaining = turnRemainingMs();
+  if (remaining !== undefined) return Math.max(0, remaining);
+  return Math.max(0, TURN_DEADLINE_MS - (Date.now() - startedAt));
 }
 
 /** The budget for one compose. An explicit timeout wins, including the opening turn. */
@@ -3494,8 +3515,14 @@ function withTimeout<T>(work: Promise<T>, ms: number, onTimeout?: () => void): P
   });
 }
 
-function attemptTimedOut(err: unknown): boolean {
-  return err instanceof FriendAttemptTimeout || (err instanceof Error && err.name === 'AbortError');
+function attemptTimedOut(err: unknown, depth = 0): boolean {
+  if (depth > 4) return false;
+  if (err instanceof FriendAttemptTimeout || err instanceof Anthropic.APIUserAbortError)
+    return true;
+  if (!(err instanceof Error)) return false;
+  if (err.name === 'AbortError' || err.name === 'APIUserAbortError') return true;
+  const cause = (err as { cause?: unknown }).cause;
+  return cause != null && cause !== err && attemptTimedOut(cause, depth + 1);
 }
 
 function unsent(reason: FriendFallback, step: FriendStep): FriendVoiceResult {
@@ -3634,6 +3661,7 @@ export async function speakFriend(
   turn: FriendVoiceInput,
   options: SpeakOptions = {},
 ): Promise<FriendVoiceResult> {
+  const startedAt = Date.now();
   const given = coparentAskNeedsLink(turn);
   // A lone name after the name ask is read by code: the reply is written from
   // the step after it, so the model greets them and moves on instead of asking again.
@@ -3787,18 +3815,43 @@ export async function speakFriend(
       console.warn(fields, 'onboarding-friend: attempt refused');
     };
     const empty = acceptOnboardingCapture(null);
-    const timeoutMs = fast ? FAST_ATTEMPT_TIMEOUT_MS : friendAttemptBudget(input, options);
-    const controller = new AbortController();
+    const primaryMs = fast ? FAST_ATTEMPT_TIMEOUT_MS : friendAttemptBudget(input, options);
+    // An explicit budget (the opening turn) stays the ceiling for the whole
+    // attempt. Otherwise the primary leg stops at primaryMs and the fallback
+    // keeps whatever is left of the turn.
+    const extendFallback = options.attemptTimeoutMs == null;
+    const turnLeft = extendFallback ? turnBudgetLeftMs(startedAt) : primaryMs;
+    if (turnLeft <= 0) {
+      return { fail: 'model_failed', capture: empty, timedOut: true };
+    }
+    const primary = new AbortController();
+    const turnControl = extendFallback ? new AbortController() : null;
+    const arm = (ms: number, fn: () => void) => {
+      const timer = setTimeout(fn, ms);
+      if (typeof timer.unref === 'function') timer.unref();
+      return timer;
+    };
+    const primaryTimer = arm(Math.min(primaryMs, turnLeft), () => primary.abort());
+    const turnTimer = turnControl
+      ? arm(turnLeft, () => {
+          turnControl.abort();
+          primary.abort();
+        })
+      : null;
     try {
       let composed = normalizeComposed(
         await withTimeout(
           composer.compose(input, {
             prompt,
-            signal: controller.signal,
+            signal: primary.signal,
+            ...(turnControl ? { fallbackSignal: turnControl.signal } : {}),
             ...(fast ? { fast: true } : {}),
           }),
-          timeoutMs,
-          () => controller.abort(),
+          turnLeft,
+          () => {
+            primary.abort();
+            turnControl?.abort();
+          },
         ),
       );
       if (composed.signupAsk === true) signupAskSeen = true;
@@ -4453,20 +4506,75 @@ export async function speakFriend(
         'compose',
       );
       return { fail: 'model_failed', capture: empty, timedOut: attemptTimedOut(err) };
+    } finally {
+      clearTimeout(primaryTimer);
+      if (turnTimer) clearTimeout(turnTimer);
     }
   };
 
   // Only the reply that goes out carries its capture. A refused draft's
   // decisions (a no to the co-parent, a schedule add) were never confirmed to
   // the parent; when nothing goes out, only plain facts they gave are kept.
-  const failed = async (reason: FriendFallback, capture: OnboardingCapture) => {
-    await page(reason);
-    const result = unsent(reason, input.step);
-    return withSignupAsk({ ...result, capture: factsOnly(withPre(capture)) });
+  let rescueUsed = false;
+  const failed = async (reason: FriendFallback, prior: OnboardingCapture) => {
+    let why = reason;
+    let kept = prior;
+    // The compose attempts are done. One more model write, on the fast lane,
+    // uses whatever provider is still up and the time left in the turn. A
+    // fixed line is not a reply. If that write fails too, the page is the
+    // empty send.
+    if (
+      !rescueUsed &&
+      why === 'model_failed' &&
+      options.attemptTimeoutMs == null &&
+      turnBudgetLeftMs(startedAt) > 0
+    ) {
+      rescueUsed = true;
+      const rescue = await attempt(
+        'short',
+        {
+          ...input,
+          retry: {
+            draft: '',
+            problem:
+              'No reply was sent. Write it again in one or two bubbles, each under about 80 characters. Answer what they just said, then the one next thing this step asks.',
+          },
+        },
+        true,
+        false,
+        true,
+      );
+      if ('prose' in rescue) {
+        console.info(
+          { recovered: true, step: input.step, lane: 'rescue' },
+          'onboarding-friend: fallback wrote the reply',
+        );
+        return finish(
+          rescue.prose,
+          rescue.bubbles,
+          'retry',
+          mergeCaptures(prior, rescue.capture),
+          rescue.step,
+          rescue.asks,
+          rescue.placeAsk,
+          { asksActivities: rescue.asksActivities, wantsLinks: rescue.wantsLinks },
+        );
+      }
+      console.error(
+        { step: input.step, fallback: rescue.fail },
+        'onboarding-friend: no provider could write the reply',
+      );
+      why = rescue.fail;
+      kept = mergeCaptures(prior, rescue.capture);
+    }
+    await page(why);
+    const result = unsent(why, input.step);
+    return withSignupAsk({ ...result, capture: factsOnly(withPre(kept)) });
   };
 
   // A hang is not three more hangs. One faster Haiku pass still writes the reply.
-  // If that pass also fails, the page is the same empty send as before.
+  // If that pass also fails, failed() asks once more. If that write fails too,
+  // the page is the empty send. Nothing here is a fixed line for the parent.
   const fastReply = async (turn: FriendVoiceInput, prior: OnboardingCapture) => {
     const fastInput: FriendVoiceInput = {
       ...turn,
@@ -5688,6 +5796,7 @@ export function createFriendVoiceComposer(client: AgentClient | null): FriendVoi
         maxTokens: options?.fast ? 800 : onboardingReplyMaxTokens(),
         transport: llmTransport(),
         signal: options?.signal,
+        fallbackSignal: options?.fallbackSignal,
       });
       return composedFromReply(value);
     },
