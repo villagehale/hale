@@ -2985,17 +2985,27 @@ function replyAddressesByOtherName(reply: string, input: FriendVoiceInput): bool
   return false;
 }
 
-/** "I'm Barton" from Hale, when Barton is the parent. */
-function speaksAsParent(text: string, parentName: string | null | undefined): boolean {
+/**
+ * "I'm Barton" from Hale, when Barton is the parent. "It's Sam" after they just
+ * said Sam is that name said back, not Hale speaking as them. "Barton's calendar"
+ * still talks about them.
+ */
+function speaksAsParent(
+  text: string,
+  parentName: string | null | undefined,
+  parentWords?: string | null,
+): boolean {
   const name = parentName?.trim() ?? '';
   if (name.length < 2) return false;
-  const pattern = new RegExp(
-    `\\b(?:i['’]?m|i am|this is|it['’]?s|je suis|c['’]est)\\s+${escapeRegExp(name)}\\b`,
-    'iu',
-  );
-  // "Barton's calendar" to Barton: Hale talks to the parent, not about them.
-  const aboutThem = new RegExp(`\\b${escapeRegExp(name)}['’]s\\b`, 'iu');
-  return pattern.test(text) || aboutThem.test(text);
+  const escaped = escapeRegExp(name);
+  const claimsToBe = new RegExp(`\\b(?:i['’]?m|i am|je suis)\\s+${escaped}\\b`, 'iu');
+  if (claimsToBe.test(text)) return true;
+  const aboutThem = new RegExp(`\\b${escaped}['’]s\\b`, 'iu');
+  if (aboutThem.test(text)) return true;
+  const words = parentWords?.trim() ?? '';
+  if (words.length > 0 && foldMessage(words) === foldMessage(name)) return false;
+  const introducesAs = new RegExp(`\\b(?:this is|it['’]?s|c['’]est)\\s+${escaped}\\b`, 'iu');
+  return introducesAs.test(text);
 }
 
 export type FriendJudgeFailure =
@@ -3172,7 +3182,9 @@ export function judgeFriendReply(
       return { ok: false, reason: 'question' };
     }
     // Hale is Hale. A reply that answers "Barton" with "I'm Barton" has the roles backwards.
-    if (speaksAsParent(trimmed, input.parentName)) return { ok: false, reason: 'identity' };
+    if (speaksAsParent(trimmed, input.parentName, input.parentWords)) {
+      return { ok: false, reason: 'identity' };
+    }
   }
   if (replyAddressesByOtherName(trimmed, input)) {
     return { ok: false, reason: 'identity', detail: 'unknown_name', kinds: ['unknown_name'] };
@@ -3656,13 +3668,24 @@ function coparentAskNeedsLink(input: FriendVoiceInput): FriendVoiceInput {
     : input;
 }
 
+/**
+ * A lone name on the open name ask is the name they want, not a question about
+ * who Hale is. The company disclosure stays for a real "who is this".
+ */
+function withoutIdentityAsk(input: FriendVoiceInput): FriendVoiceInput {
+  if (input.identityAsked !== true) return input;
+  if (answeringItem(input) !== 'name') return input;
+  if (!LONE_NAME.test(input.parentWords.trim())) return input;
+  return { ...input, identityAsked: false };
+}
+
 export async function speakFriend(
   composer: FriendVoiceComposer | undefined,
   turn: FriendVoiceInput,
   options: SpeakOptions = {},
 ): Promise<FriendVoiceResult> {
   const startedAt = Date.now();
-  const given = coparentAskNeedsLink(turn);
+  const given = withoutIdentityAsk(coparentAskNeedsLink(turn));
   // A lone name after the name ask is read by code: the reply is written from
   // the step after it, so the model greets them and moves on instead of asking again.
   // Lit, a lone name is the model's field, read after it writes. Code does not
@@ -4516,24 +4539,25 @@ export async function speakFriend(
   // decisions (a no to the co-parent, a schedule add) were never confirmed to
   // the parent; when nothing goes out, only plain facts they gave are kept.
   let rescueUsed = false;
-  const failed = async (reason: FriendFallback, prior: OnboardingCapture) => {
+  const failed = async (
+    reason: FriendFallback,
+    prior: OnboardingCapture,
+    from: FriendVoiceInput = input,
+  ) => {
     let why = reason;
     let kept = prior;
-    // The compose attempts are done. One more model write, on the fast lane,
-    // uses whatever provider is still up and the time left in the turn. A
-    // fixed line is not a reply. If that write fails too, the page is the
-    // empty send.
-    if (
-      !rescueUsed &&
-      why === 'model_failed' &&
-      options.attemptTimeoutMs == null &&
-      turnBudgetLeftMs(startedAt) > 0
-    ) {
+    // The compose attempts are done and nothing would go out. One more model
+    // write, on the fast lane, from the step the walk has reached, uses
+    // whatever provider is still up and the time left in the turn. A refusal
+    // and a provider failure both get it. A fixed line is not a reply. If that
+    // write fails too, the page is the empty send. A caller that set its own
+    // attempt budget (the opening turn) keeps it.
+    if (!rescueUsed && options.attemptTimeoutMs == null && turnBudgetLeftMs(startedAt) > 0) {
       rescueUsed = true;
       const rescue = await attempt(
         'short',
         {
-          ...input,
+          ...from,
           retry: {
             draft: '',
             problem:
@@ -4546,7 +4570,7 @@ export async function speakFriend(
       );
       if ('prose' in rescue) {
         console.info(
-          { recovered: true, step: input.step, lane: 'rescue' },
+          { recovered: true, step: from.step, lane: 'rescue' },
           'onboarding-friend: fallback wrote the reply',
         );
         return finish(
@@ -4561,8 +4585,10 @@ export async function speakFriend(
         );
       }
       console.error(
-        { step: input.step, fallback: rescue.fail },
-        'onboarding-friend: no provider could write the reply',
+        { step: from.step, fallback: rescue.fail },
+        rescue.fail === 'model_failed'
+          ? 'onboarding-friend: no provider could write the reply'
+          : 'onboarding-friend: rescue unsent',
       );
       why = rescue.fail;
       kept = mergeCaptures(prior, rescue.capture);
@@ -4605,7 +4631,7 @@ export async function speakFriend(
       { step: input.step, fallback: fast.fail, lane: 'fast' },
       'onboarding-friend: fast lane unsent',
     );
-    return failed(fast.fail, mergeCaptures(prior, fast.capture));
+    return failed(fast.fail, mergeCaptures(prior, fast.capture), turn);
   };
 
   // The refusals ran out. One more draft, and that one has to pass. If it does
@@ -4616,7 +4642,7 @@ export async function speakFriend(
     turn: FriendVoiceInput,
     priorRetry: FriendVoiceInput['retry'],
   ) => {
-    if (!threadOnboardingV2Enabled() || reason !== 'unusable') return failed(reason, capture);
+    if (!threadOnboardingV2Enabled() || reason !== 'unusable') return failed(reason, capture, turn);
     const told = priorRetry?.problem?.trim() ?? '';
     const problem = told
       ? `${told} The last draft was not sent. Write one reply that passes.`
@@ -4645,7 +4671,7 @@ export async function speakFriend(
     if (again.timedOut && options.attemptTimeoutMs == null) {
       return fastReply(againInput, mergeCaptures(capture, again.capture));
     }
-    return failed(again.fail, mergeCaptures(capture, again.capture));
+    return failed(again.fail, mergeCaptures(capture, again.capture), againInput);
   };
 
   const firstPrompt = options.prompt === 'short' ? 'short' : 'full';
@@ -5183,7 +5209,7 @@ export function retryProblem(
         ? 'They asked about price: say in a clause that villagehale.com has the details, including price. Never say it is free or quote a price.'
         : detail === 'unknown_name'
           ? 'unknown_name'
-          : 'You are Hale; talk to the parent, never about them by name, and never call yourself by their name. When they asked who this is, name the company from facts.identity.';
+          : 'You are Hale. Do not call yourself by their name. Greeting them by the name they gave is fine. When they asked who this is, name the company from facts.identity.';
     case 'dropped_ask':
       return "Leave the walk's next question out. They asked for something and this reply does not answer it. Answer that. Do not ask to connect anything in this reply.";
     case 'privacy_script':

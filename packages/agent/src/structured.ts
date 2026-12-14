@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import type { AgentClient } from './agent.js';
 import { holdsGarbledText } from './garbled-text.js';
 import type { JsonSchemaNode } from './json-schema.js';
+import { servedRouteOf } from './llm-analytics.js';
 import {
   type AnyLane,
   type Effort,
@@ -95,6 +96,8 @@ export interface ForceToolJsonResult<TValue> {
   value: TValue;
   /** Summed over the re-ask when there was one: both calls are billed. */
   usage: Anthropic.Usage;
+  /** The provider and model that wrote the answer. Null when the call never named one. */
+  route: { provider: string; model: string } | null;
 }
 
 export type StructuredOutcome =
@@ -432,7 +435,7 @@ export async function forceToolJson<TSchema extends z.ZodTypeAny>(
     }
   }
 
-  return { value, usage };
+  return { value, usage, route: servedRouteOf(response) };
 }
 
 /** Markup refusals so far in this process, per stage. */

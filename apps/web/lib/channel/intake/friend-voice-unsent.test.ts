@@ -165,7 +165,7 @@ describe('speakFriend sends a usable reply', () => {
         mapInput(),
         { page: async () => undefined },
       );
-      expect(prompts).toEqual(['full', 'short']);
+      expect(prompts).toEqual(['full', 'short', 'short']);
       expect(spoken).toMatchObject({ source: 'unsent', body: '' });
     });
 

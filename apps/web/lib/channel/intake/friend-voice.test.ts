@@ -414,7 +414,7 @@ describe('the open name ask, as the name-capture reader hands it to the model', 
           message === 'onboarding-friend: attempt refused' ||
           message === 'onboarding-friend: unusable reply',
       );
-      expect(logged).toHaveLength(2);
+      expect(logged).toHaveLength(3);
       for (const [fields] of logged) {
         expect(fields).toMatchObject({
           reason: 'invented',
@@ -1407,7 +1407,7 @@ describe('speakFriend', () => {
         reply: OPENER,
         groupLeads: [borrowed, STORY_BUBBLE],
       }));
-      expect(prompts).toEqual(['full', 'short']);
+      expect(prompts).toEqual(['full', 'short', 'short']);
       expect(spoken).toMatchObject({ source: 'unsent', body: '', bubbles: [] });
     });
 
@@ -1425,7 +1425,7 @@ describe('speakFriend', () => {
 
     it('sends nothing at all when neither attempt writes a group bubble', async () => {
       const { spoken, prompts } = await speakWith(() => ({ reply: OPENER, groupLeads: null }));
-      expect(prompts).toEqual(['full', 'short']);
+      expect(prompts).toEqual(['full', 'short', 'short']);
       expect(spoken).toMatchObject({ source: 'unsent', body: '', bubbles: [] });
     });
 
@@ -2736,9 +2736,9 @@ describe('a declined place, closed in code', () => {
         placeDeclined: true,
         placeAsk: 'full',
       });
-      const { composer, seen } = sequenced([asking, { ...asking, capture: {} }]);
+      const { composer, seen } = sequenced([asking, { ...asking, capture: {} }, asking]);
       const sent = await speakFriend(composer, secondNo, { page: async () => undefined });
-      expect(seen).toHaveLength(2);
+      expect(seen).toHaveLength(3);
       expect(sent.source).toBe('unsent');
     } finally {
       info.mockRestore();
@@ -3072,6 +3072,32 @@ describe('VIL-541 model fields', () => {
       reason: 'invented',
       detail: 'gmail on calendar wow',
       kinds: ['other_connector'],
+    });
+  });
+
+  it('reads a name they just gave back as their name, and still refuses Hale claiming to be them', () => {
+    const named = blank({ step: 'place', parentWords: 'Sam', parentName: 'Sam' });
+    const ask = "What's your postal code?";
+    expect(judgeFriendReply(`It's Sam. ${ask}`, named)).toEqual({ ok: true });
+    expect(judgeFriendReply(`This is Sam. ${ask}`, named)).toEqual({ ok: true });
+    expect(judgeFriendReply(`C'est Sam. ${ask}`, named)).toEqual({ ok: true });
+    expect(judgeFriendReply(`I'm Sam. ${ask}`, named)).toEqual({ ok: false, reason: 'identity' });
+    expect(judgeFriendReply(`Je suis Sam. ${ask}`, named)).toEqual({
+      ok: false,
+      reason: 'identity',
+    });
+    expect(judgeFriendReply(`Sam's calendar is open. ${ask}`, named)).toEqual({
+      ok: false,
+      reason: 'identity',
+    });
+    const stranger = blank({ step: 'place', parentWords: 'hi', parentName: 'Sam' });
+    expect(judgeFriendReply(`It's Sam. ${ask}`, stranger)).toEqual({
+      ok: false,
+      reason: 'identity',
+    });
+    expect(judgeFriendReply(`This is Sam. ${ask}`, stranger)).toEqual({
+      ok: false,
+      reason: 'identity',
     });
   });
 
