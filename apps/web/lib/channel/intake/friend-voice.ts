@@ -3513,6 +3513,13 @@ function v2ReplyShape(
     };
   }
   if (named.length > 2) return { ok: false, reason: 'invented', detail: 'more than two picks' };
+  const prior = input.recentTurns.filter((turn) => turn.role === 'hale').map((turn) => turn.body);
+  const already = [...input.findLines, ...(input.findGroups ?? []).flatMap((group) => group.lines)]
+    .map((line) => line.trim())
+    .filter((line) => line.length >= 12 && prior.some((body) => body.includes(line)));
+  if (already.some((line) => trimmed.includes(line))) {
+    return { ok: false, reason: 'topic', detail: 'listing_already_sent' };
+  }
   return null;
 }
 
@@ -4098,6 +4105,27 @@ export async function speakFriend(
       const postalAnswered =
         input.checklist?.postal === true &&
         (marks.placeAsk === 'full' || marks.placeAsk === 'coarse');
+      const ageKnown =
+        input.checklist?.ages === true ||
+        input.ageMonths.some((months) => months != null) ||
+        (input.children ?? []).some((child) => child.ageMonths != null) ||
+        capture.children.some((child) => child.ageMonths != null);
+      if (ageKnown && composed.stillAsksAge === true) {
+        noteRefusal(
+          { reason: 'reasked', detail: 'known_age', step: input.step, prompt },
+          'unusable',
+        );
+        return {
+          fail: 'unusable',
+          capture,
+          retry: {
+            draft: composed.reply.trim(),
+            problem: retryProblem('reasked', 'known_age', input),
+            reason: 'question',
+            detail: 'reasked',
+          },
+        };
+      }
       if (postalPending || postalAnswered) {
         noteRefusal({ reason: 'reasked', step: input.step, prompt }, 'unusable');
         return {
@@ -4906,7 +4934,6 @@ export async function speakFriend(
       );
       return plain ? { ...sent, holdLink: true } : sent;
     };
-    let recoveryTimedOut = false;
     if (left >= 1_000) {
       const again = await attempt(
         'short',
@@ -4924,16 +4951,15 @@ export async function speakFriend(
         );
         return sendClean(again.prose, again.bubbles, again, googleRefused);
       }
-      recoveryTimedOut = !('prose' in again) && again.timedOut === true;
     }
     const saved = await takeSafety(capture);
     if (saved) return saved;
-    // A refused recovery is not sent, and it does not start another compose.
-    // A timeout still gets the faster pass, inside the time this turn has left.
-    if (recoveryTimedOut) {
-      const recovered = await fastReply(againInput, capture);
-      if (recovered) return recovered;
-    }
+    // A refusal is the same as a timeout: one faster pass, and only a reply
+    // that passes the judge goes out. The reserved compose was missing or
+    // refused. Nothing clean hands off through failed(), the same #ops page
+    // and unsent marker the first-reply sweep already retries.
+    const recovered = await fastReply(againInput, capture);
+    if (recovered) return recovered;
     return failed(reason, capture);
   };
 
@@ -5399,6 +5425,9 @@ export function retryProblem(
         : 'Accept the name they gave, the first time, whatever it is. Never say it is not a name. Write the reply again.';
     }
     case 'reasked':
+      if (detail === 'known_age') {
+        return 'Their age is already known. Do not ask how old they are. Answer what they just said, then one question that is not the age. Write the reply again.';
+      }
       return input && offeredKidName(input)
         ? 'You asked the city and the ages again after they gave a name. Say the name back and ask one thing you have not asked. Do not ask the city or the ages. Write the reply again.'
         : 'You acknowledged an answer and asked the same thing again. Move on. Write the reply again.';
@@ -5516,6 +5545,9 @@ export function retryProblem(
     case 'premature':
       return 'It says the connector is already on. It is not until they tap the link: on a yes, point them to the link above; on the ask, just ask.';
     case 'topic':
+      if (detail === 'listing_already_sent') {
+        return 'They already have that listing. Do not send it again. Answer what they just said, then exactly one question. Write the reply again.';
+      }
       if (detail === 'parent_asked') {
         return 'They asked something. Answer it in one short bubble, in the affirmative. The reply ends with one question. Do not turn this into the connect ask. Leave connectGoogle empty and connectorsOffered empty. Write it again.';
       }

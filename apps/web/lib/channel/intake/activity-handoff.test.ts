@@ -8,6 +8,7 @@ import {
   httpsUrlsIn,
   intakeActivityReply,
   intakeActivityUrl,
+  pickedListingPage,
   spokenChildAge,
 } from './activity-handoff';
 
@@ -361,6 +362,67 @@ describe('intake activity handoff', () => {
     );
     expect(result && 'body' in result && result.body).toContain('tap.');
     expect(result && 'bubbles' in result && result.bubbles.join(' ')).toContain(tail);
+  });
+
+  it('a signup ask that names one listing is that offer, without a copied page', async () => {
+    const swim = 'https://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/207168';
+    const listings = [
+      {
+        lines: ['Guardian Swim at the pool (ages 6-8) - Saturdays 9:00'],
+        pages: [swim],
+      },
+      {
+        lines: ['Story time at the library - Tuesdays 10:30'],
+        pages: [SOCCER],
+      },
+    ];
+    expect(pickedListingPage('the Saturday one', listings)).toBe(swim);
+    expect(
+      pickedListingPage('the Saturday one', [
+        listings[0] ?? { lines: [], pages: [] },
+        {
+          lines: ['Lane swim Saturdays at the other pool'],
+          pages: [SOCCER],
+        },
+      ]),
+    ).toBeNull();
+    expect(
+      intakeActivityUrl({
+        parentWords: 'the Saturday one',
+        signupAsk: true,
+        offeredPages: [swim, SOCCER],
+        listings,
+      }),
+    ).toBe(swim);
+    const write = vi.fn(async () => OFFER);
+    const result = await intakeActivityReply(
+      {
+        parentWords: 'sign Leo up for the Saturday one',
+        signupAsk: true,
+        childName: 'Leo',
+        language: 'en',
+        now: new Date('2026-09-01T15:00:00.000Z'),
+        timeZone: 'America/Toronto',
+        familyId: null,
+        parentUserId: null,
+        offeredPages: [swim, SOCCER],
+        listings,
+      },
+      {
+        readActivity: async () => ({ ...ACTIVITY, name: 'Guardian Swim' }),
+        readTerms: async () => TERMS,
+        write,
+      },
+    );
+    expect(write).toHaveBeenCalled();
+    expect(result && 'body' in result).toBe(true);
+    if (!result || !('body' in result)) return;
+    expect(result.body).toContain('$120');
+    expect(result.body).toContain('Refunds up to 7 days');
+    expect(result.body).toContain('3 to 5');
+    expect(result.body).toContain('I can sign Leo up');
+    expect(result.bubbles.at(-1)).toBe(swim);
+    expect(result.body).not.toBe('I can help get Leo started.');
   });
 
   it('does not follow a page the model invented', () => {

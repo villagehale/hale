@@ -3,9 +3,10 @@
  *
  * Each Linq text is its own job. This reads the unfinished ones for the same
  * phone. One text is the turn and is not held. A preview text with no link
- * peeks once, so a link in the same burst is this turn. Two or more that are
- * still arriving wait until a second of quiet, never longer than a few seconds.
- * The turn speaks once, with every body whose claim it won.
+ * holds for the burst window, so a link that arrives in that window is this
+ * turn and the reply is the offer. Two or more that are still arriving wait
+ * until a second of quiet, never longer than a few seconds. The turn speaks
+ * once, with every body whose claim it won.
  */
 
 import { type Database, schema } from '@hale/db';
@@ -99,19 +100,30 @@ export async function foldIntakeBurst(
   const started = performance.now();
   let rows = await pendingTexts(database, phoneHash);
   if (!rows || rows.length === 0) return [];
-  // One text is the turn. Waiting a second on it makes every reply late, and a
+  // One text is the turn. Waiting on it makes every reply late, and a
   // conversation of several texts then blows a short test. A burst is two or
-  // more that are still arriving. A preview text with no link peeks once, so a
-  // link posted in the same burst is this turn and the reply is the offer.
+  // more that are still arriving. A preview text with no link holds until a
+  // link lands or the burst window ends, so the link is read before the reply.
   // A Linq job already sees both rows when they landed before it started.
   if (
     rows.length === 1 &&
     inbound.providerId.startsWith('preview-inbound-') &&
     httpsPagesIn(rows[0]?.text ?? '').length === 0
   ) {
-    await sleep(POLL_MS);
-    const again = await pendingTexts(database, phoneHash);
-    if (again && again.length > 0) rows = again;
+    const holdStart = performance.now();
+    const oldest = rows[0]?.createdAt ?? Date.now();
+    const already = Math.max(0, Date.now() - oldest);
+    const ceiling = Math.max(0, MAX_HOLD_MS - already);
+    while (performance.now() - holdStart < ceiling) {
+      const joined = rows.map((row) => row.text).join('\n');
+      if (rows.length >= 2 || httpsPagesIn(joined).length > 0) break;
+      const wait = Math.min(POLL_MS, ceiling - (performance.now() - holdStart));
+      if (wait <= 0) break;
+      await sleep(wait);
+      const again = await pendingTexts(database, phoneHash);
+      if (!again || again.length === 0) break;
+      rows = again;
+    }
   }
   if (rows.length >= 2) {
     // The hold is real time. A test that freezes Date.now() would otherwise

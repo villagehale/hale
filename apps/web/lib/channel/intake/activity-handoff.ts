@@ -86,11 +86,54 @@ function offeredSignupPage(
   return (offered ?? []).some((item) => sameHttpsPage(item, page)) ? page : null;
 }
 
+/** A listing line and the official page beside it. */
+export interface ListingPage {
+  lines: readonly string[];
+  pages?: readonly string[];
+}
+
+function listingWords(text: string): string[] {
+  return text
+    .normalize('NFD')
+    .replace(/\p{M}+/gu, '')
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length >= 4);
+}
+
+function wordsOverlap(parent: string, line: string): boolean {
+  const left = listingWords(parent);
+  const right = listingWords(line);
+  return left.some((word) =>
+    right.some((other) => word.startsWith(other) || other.startsWith(word)),
+  );
+}
+
+/**
+ * The one listing the parent's words name. Two matches are not a pick.
+ * The words are the listing's own, not a list of what a signup sounds like.
+ */
+export function pickedListingPage(
+  parentWords: string,
+  listings: readonly ListingPage[] | undefined,
+): string | null {
+  const hits: string[] = [];
+  for (const group of listings ?? []) {
+    group.lines.forEach((line, index) => {
+      const page = absoluteHttpsUrl(group.pages?.[index]);
+      if (!page || !wordsOverlap(parentWords, line)) return;
+      if (!hits.includes(page)) hits.push(page);
+    });
+  }
+  return hits.length === 1 ? (hits[0] ?? null) : null;
+}
+
 /**
  * The page this intake turn is about. A link in this turn wins. A link from
  * the same burst counts only when this turn asks to sign up and has no link
  * of its own. A signup ask with no link uses the page the model copied from
- * the activities just offered. An older turn's link does not.
+ * the activities just offered, or the one listing their words name. An older
+ * turn's link does not.
  */
 export function intakeActivityUrl(input: {
   parentWords: string;
@@ -99,6 +142,7 @@ export function intakeActivityUrl(input: {
   signupAsk: boolean;
   signupPage?: string | null;
   offeredPages?: readonly string[];
+  listings?: readonly ListingPage[];
 }): string | null {
   const own = pickActivityUrl(httpsUrlsIn(input.parentWords), input.signupAsk);
   if (own) return own;
@@ -106,7 +150,14 @@ export function intakeActivityUrl(input: {
   const burst = (input.earlier ?? []).flatMap((text) => httpsUrlsIn(text));
   const fromBurst = pickActivityUrl(burst, true);
   if (fromBurst) return fromBurst;
-  return offeredSignupPage(input.signupPage, input.offeredPages);
+  const copied = offeredSignupPage(input.signupPage, input.offeredPages);
+  if (copied) return copied;
+  const picked = pickedListingPage(input.parentWords, input.listings);
+  if (!picked) return null;
+  return (input.offeredPages ?? []).length === 0 ||
+    (input.offeredPages ?? []).some((page) => sameHttpsPage(page, picked))
+    ? picked
+    : null;
 }
 
 export interface IntakeActivityOffer {
@@ -316,6 +367,7 @@ export async function intakeActivityReply(
     signupAsk: boolean;
     signupPage?: string | null;
     offeredPages?: readonly string[];
+    listings?: readonly ListingPage[];
     childName: string | null;
     language: string | null;
     now: Date;

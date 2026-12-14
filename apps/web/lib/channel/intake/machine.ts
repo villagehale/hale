@@ -126,10 +126,13 @@ import { rememberTextStart } from '~/lib/text-start/store';
 import { recordActivityOffers, withSourceUrl } from '~/lib/village/live';
 import {
   type IntakeActivityOffer,
+  type ListingPage,
+  OFFER_WRITE_TIMEOUT_MS,
   childrenForProvision,
   httpsUrlsIn,
   intakeActivityReply,
   intakeActivityUrl,
+  pickedListingPage,
 } from './activity-handoff';
 import { groupsFromFindBody, officialPages } from './activity-map';
 import {
@@ -2547,6 +2550,7 @@ function startLinkedOffer(
     parentWords: string;
     earlier: readonly string[];
     offeredPages?: readonly string[];
+    listings?: readonly ListingPage[];
     familyId: string | null;
     parentUserId: string | null;
     language: string | null;
@@ -2556,11 +2560,14 @@ function startLinkedOffer(
     knownAge: { months: number; precision: 'years' | 'months' } | null;
   },
 ): Promise<Awaited<ReturnType<typeof intakeActivityReply>>> | null {
+  const picked = pickedListingPage(input.parentWords, input.listings);
+  if (picked) primeActiveNetRead(picked);
   const url = intakeActivityUrl({
     parentWords: input.parentWords,
     earlier: input.earlier,
     signupAsk: false,
     offeredPages: input.offeredPages,
+    listings: input.listings,
   });
   if (!url) return null;
   primeActiveNetRead(url);
@@ -2606,6 +2613,7 @@ async function withLinkedActivity(
     /** The same burst, not older turns. The folded burst is already in parentWords. */
     earlier: readonly string[];
     offeredPages?: readonly string[];
+    listings?: readonly ListingPage[];
     familyId: string | null;
     parentUserId: string | null;
     language: string | null;
@@ -2620,7 +2628,22 @@ async function withLinkedActivity(
   },
 ): Promise<FriendVoiceResult> {
   const pending = input.started;
-  if (!pending && input.budgetMs != null && input.budgetMs <= 0) return spoken;
+  const signupPage =
+    spoken.signupAsk === true
+      ? intakeActivityUrl({
+          parentWords: input.parentWords,
+          earlier: input.earlier,
+          signupAsk: true,
+          signupPage: spoken.signupPage ?? null,
+          offeredPages: input.offeredPages,
+          listings: input.listings,
+        })
+      : null;
+  if (!pending && input.budgetMs != null && input.budgetMs <= 0 && !signupPage) return spoken;
+  const budgetMs =
+    signupPage && (input.budgetMs == null || input.budgetMs < OFFER_WRITE_TIMEOUT_MS)
+      ? OFFER_WRITE_TIMEOUT_MS
+      : input.budgetMs;
   const work =
     pending ??
     intakeActivityReply(
@@ -2630,6 +2653,7 @@ async function withLinkedActivity(
         signupAsk: spoken.signupAsk === true,
         signupPage: spoken.signupPage ?? null,
         offeredPages: input.offeredPages,
+        listings: input.listings,
         childName: input.childName,
         language: input.language,
         now: input.now,
@@ -2642,9 +2666,9 @@ async function withLinkedActivity(
       {},
     );
   const offer =
-    pending && input.budgetMs != null && input.budgetMs <= 0
+    pending && input.budgetMs != null && input.budgetMs <= 0 && !signupPage
       ? await Promise.race([work, Promise.resolve(null)])
-      : await offerWithinBudget(work, input.budgetMs);
+      : await offerWithinBudget(work, budgetMs);
   if (!offer) return spoken;
   if ('unsent' in offer) {
     // A failed read must not replace a reply they would have gotten with silence.
@@ -2696,6 +2720,18 @@ function linesOfFind(message: string): string[] {
     .map((line) => line.trim())
     .filter((line) => /^\d+\.\s+/.test(line))
     .map((line) => line.replace(/^\d+\.\s+/, ''));
+}
+
+/** Lines already in an outbound the parent has. Showing them again is a resend. */
+function linesNotYetSent(
+  lines: readonly string[],
+  transcript: readonly { direction: 'in' | 'out'; body: string }[],
+): string[] {
+  const sent = transcript.filter((entry) => entry.direction === 'out').map((entry) => entry.body);
+  return lines.filter((line) => {
+    const text = line.trim();
+    return text.length < 12 || !sent.some((body) => body.includes(text));
+  });
 }
 
 function friendAddress(ctx: SendContext): 'tu' | 'vous' {
@@ -3619,6 +3655,7 @@ async function friendOnboardingTurn(
     parentWords: inbound.body,
     earlier: [],
     offeredPages: officialPages(session.firstTouch?.coldStart?.findBody ?? ''),
+    listings: groupsFromFindBody(session.firstTouch?.coldStart?.findBody ?? ''),
     familyId: session.familyId,
     parentUserId: session.userId,
     language,
@@ -3689,6 +3726,7 @@ async function friendOnboardingTurn(
     parentWords: inbound.body,
     earlier: [],
     offeredPages: officialPages(session.firstTouch?.coldStart?.findBody ?? ''),
+    listings: groupsFromFindBody(session.firstTouch?.coldStart?.findBody ?? ''),
     familyId: session.familyId,
     parentUserId: session.userId,
     language: drafted.capture.language ?? language,
@@ -4261,7 +4299,7 @@ async function friendColdTurn(
     );
     alreadyRecorded = { transcript: sent.transcript, channelMessageId: sent.channelMessageId };
   }
-  const heardTranscript = alreadyRecorded?.transcript ?? session.transcript;
+  let heardTranscript = alreadyRecorded?.transcript ?? session.transcript;
   // A link on this turn may replace the owed map. The debt stays until that
   // offer is actually sent.
   const linkOnThisTurn = httpsUrlsIn(inbound.body).length > 0;
@@ -4322,6 +4360,15 @@ async function friendColdTurn(
     }
     alreadyRecorded = recordedMap;
     progress = { ...progress, findDelivered: true };
+    heardTranscript = [
+      ...heardTranscript,
+      ...bubbles.map((body) => ({
+        direction: 'out' as const,
+        body,
+        providerId: null,
+        at: now.toISOString(),
+      })),
+    ];
   }
   const lines = linesOfFind(progress.findBody);
   const needsName = await parentNeedsName(database, userId);
@@ -4357,7 +4404,10 @@ async function friendColdTurn(
       child.ageMonths == null ? [] : [child.ageMonths],
     ),
     children: friendChildren(session.collected.children),
-    findLines: threadOnboardingV2Enabled() && !activitiesAnswered(given) ? [] : lines,
+    findLines:
+      threadOnboardingV2Enabled() && !activitiesAnswered(given)
+        ? []
+        : linesNotYetSent(lines, heardTranscript),
     findGroups: groupsFromFindBody(progress.findBody),
     listKind: 'none' as const,
     activity: progress.activity,
@@ -4406,10 +4456,12 @@ async function friendColdTurn(
   };
   const turnStarted = Date.now();
   const coldChild = session.collected.children.find((child) => child.name)?.name ?? null;
+  const coldListings = groupsFromFindBody(progress.findBody);
   const startedCold = startLinkedOffer(database, {
     parentWords: inbound.body,
     earlier: [],
     offeredPages: officialPages(progress.findBody),
+    listings: coldListings,
     familyId,
     parentUserId: userId,
     language,
@@ -4429,6 +4481,7 @@ async function friendColdTurn(
     parentWords: inbound.body,
     earlier: [],
     offeredPages: officialPages(progress.findBody),
+    listings: coldListings,
     familyId,
     parentUserId: userId,
     language: drafted.capture.language ?? language,
@@ -4527,7 +4580,7 @@ async function friendColdTurn(
             { transcript: heardTranscript, door: ctx.pipe },
             friendFields(step, language, friendAddress(ctx), {
               ...coldFields,
-              findLines: found.lines,
+              findLines: linesNotYetSent(found.lines, heardTranscript),
               findGroups: [],
               ...(found.search ? { search: found.search } : {}),
               ...(found.pending ? { findPending: true } : {}),
@@ -4944,7 +4997,7 @@ async function friendColdTurn(
       )
     : [];
   const heard = threadForNext(
-    session.transcript,
+    heardTranscript,
     inbound.body,
     inbound.receivedAt.toISOString(),
     voicedOut ? voiced : null,
