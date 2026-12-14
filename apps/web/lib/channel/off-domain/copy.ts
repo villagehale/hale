@@ -119,6 +119,7 @@ export async function referralReply(
     const line = await speak({
       purpose: 'provider_access',
       language,
+      parentWords: body,
       facts: { body, verified_paths: 'none' },
       verbatim: [],
     });
@@ -132,6 +133,7 @@ export async function referralReply(
   return speak({
     purpose: 'provider_access',
     language,
+    parentWords: body,
     facts: { body, verified_paths: 'ontario' },
     verbatim,
   });

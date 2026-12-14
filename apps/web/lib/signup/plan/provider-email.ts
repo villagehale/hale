@@ -38,6 +38,8 @@ export interface ProviderEmailFacts {
   /** The message the parent approved, including the address on its own line. */
   shown: string;
   language: string | null;
+  /** The parent's latest words. When set, the email is written in that language. */
+  parentWords?: string | null;
   /** What the page wrote. The gate uses it. It is not shown to the model. */
   pageWritten: readonly string[];
 }
@@ -233,11 +235,13 @@ export function providerEmailUserMessage(
   facts: ProviderEmailFacts,
   violation: string | null,
 ): string {
+  const words = facts.parentWords?.trim() ?? '';
   return JSON.stringify({
     facts: {
       askedStart: facts.askedStart,
       shown: facts.shown,
-      language: facts.language,
+      language: words ? null : facts.language,
+      ...(words ? { parentWords: words.slice(0, 1600) } : {}),
     },
     violation,
   });

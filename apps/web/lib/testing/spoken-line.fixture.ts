@@ -94,12 +94,20 @@ function render(
       );
     case 'group_picked':
       return fr(language)
-        ? `Pour info: ${facts.name} a choisi ${facts.activity} pour ${facts.kid}, ${facts.day} a ${facts.time}.`
-        : `Quick sync: ${facts.name} picked ${facts.activity} for ${facts.kid}, ${facts.day} at ${facts.time}.`;
+        ? facts.name
+          ? `Pour info: ${facts.name} a choisi ${facts.activity} pour ${facts.kid}, ${facts.day} a ${facts.time}.`
+          : `Pour info: ${facts.activity} pour ${facts.kid}, ${facts.day} a ${facts.time}.`
+        : facts.name
+          ? `Quick sync: ${facts.name} picked ${facts.activity} for ${facts.kid}, ${facts.day} at ${facts.time}.`
+          : `Quick sync: ${facts.activity} for ${facts.kid}, ${facts.day} at ${facts.time}.`;
     case 'group_passed':
       return fr(language)
-        ? `Pour info: ${facts.name} a laisse tomber ${facts.activity} pour ${facts.kid}.`
-        : `Quick sync: ${facts.name} passed on ${facts.activity} for ${facts.kid}.`;
+        ? facts.name
+          ? `Pour info: ${facts.name} a laisse tomber ${facts.activity} pour ${facts.kid}.`
+          : `Pour info: ${facts.activity} pour ${facts.kid}.`
+        : facts.name
+          ? `Quick sync: ${facts.name} passed on ${facts.activity} for ${facts.kid}.`
+          : `Quick sync: passed on ${facts.activity} for ${facts.kid}.`;
     case 'group_kid_event':
       return fill(
         pick(
@@ -157,14 +165,18 @@ function render(
       return fr(language)
         ? `Comment ca s'est passe pour ${facts.activity} ? Une ligne suffit.`
         : `How did ${facts.activity} go? One line is plenty.`;
-    case 'coparent_invite_sent':
+    case 'coparent_invite_sent': {
+      const who = facts.name?.trim() || (fr(language) ? 'cette personne' : 'them');
       return fr(language)
-        ? `C'est parti - j'ai écrit à ${facts.name}. Ils sont dans la famille dès qu'ils disent oui.`
-        : `Sent - I've texted ${facts.name}. They're in as soon as they say yes.`;
-    case 'coparent_invite_dropped':
+        ? `C'est parti - j'ai écrit à ${who}. Ils sont dans la famille dès qu'ils disent oui.`
+        : `Sent - I've texted ${who}. They're in as soon as they say yes.`;
+    }
+    case 'coparent_invite_dropped': {
+      const who = facts.name?.trim() || (fr(language) ? 'cette personne' : 'them');
       return fr(language)
-        ? `D'accord - je n'ai pas écrit à ${facts.name}.`
-        : `Okay - I haven't texted ${facts.name}.`;
+        ? `D'accord - je n'ai pas écrit à ${who}.`
+        : `Okay - I haven't texted ${who}.`;
+    }
     case 'join_welcome':
     case 'coparent_welcome': {
       const who =
@@ -448,6 +460,22 @@ function render(
           };
       return table[move as keyof typeof table] ?? table.register_open;
     }
+    case 'same_activity_offer':
+      return facts.activity
+        ? `Another family nearby is looking at the same ${facts.activity}.`
+        : undefined;
+    case 'same_activity_waiting':
+      return 'Asked. Nothing to do for now.';
+    case 'same_activity_confirmation':
+      return facts.firstName
+        ? fr(language)
+          ? `Vous etes tous les deux partants. L'autre parent s'appelle ${facts.firstName}.`
+          : `You're both up for it. The other parent is ${facts.firstName}.`
+        : undefined;
+    case 'partnership_booked':
+      return `Signed up for ${facts.session} with ${facts.provider}. Confirmation ${facts.ref}.`;
+    case 'partnership_failed':
+      return `Could not finish ${facts.session} with ${facts.provider}. ${facts.link}`;
     case 'memory_group_sync':
       return fr(language)
         ? facts.change === 'correct'

@@ -8,7 +8,7 @@ import { pageBubbles } from '~/lib/channel/coach/reply';
 import { dutySyncLine, dutyTitleMayBeSpoken } from '~/lib/channel/coparent/duty/sync-line';
 import { isGarbledRefusal, recordGarbledRefusal } from '~/lib/channel/garbled-refusal';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
-import { type ReplyLanguage, acceptReplyLanguage, copyLanguage } from '~/lib/channel/language';
+import { type ReplyLanguage, acceptReplyLanguage } from '~/lib/channel/language';
 import { acceptedStatus } from '~/lib/channel/ledger';
 import {
   configuredOutboundChannel,
@@ -735,8 +735,7 @@ export async function flushGroupDecisionSyncs(
     let dutyUnvoiced = false;
     const replyClient = await resolveReplyClient(input.replyClient);
     for (const row of rows) {
-      const name =
-        speech.name ?? (copyLanguage(speech.language) === 'fr' ? 'Un parent' : 'A parent');
+      const name = speech.name?.trim() || null;
       if (row.decision === 'picked' && row.day && row.time) {
         const line = await groupPickedSyncLine(speech.language, {
           name,
@@ -754,34 +753,32 @@ export async function flushGroupDecisionSyncs(
         });
         if (line) lines.push(line);
       } else if (row.decision === 'duty' && row.day && row.time) {
-        const copy = copyLanguage(speech.language);
-        const plan = copy
-          ? dutySyncLine(copy, {
-              name: speech.name,
-              activity: row.activity,
-              kid: row.kid,
-              day: row.day,
-              time: row.time,
-            })
+        const plan = dutySyncLine({
+          name: speech.name,
+          activity: row.activity,
+          kid: row.kid,
+          day: row.day,
+          time: row.time,
+        });
+        const voiced = plan
+          ? await replyProse(
+              {
+                client: replyClient,
+                database,
+                familyId,
+                language: speech.language ?? 'en',
+                audience: 'group',
+                surface: 'duty',
+              },
+              {
+                purpose: plan.purpose,
+                questionAllowed: plan.questionAllowed,
+                facts: [name, row.activity, row.kid, row.day, row.time].filter(
+                  (part): part is string => typeof part === 'string' && part.length > 0,
+                ),
+              },
+            )
           : null;
-        const voiced =
-          plan && copy
-            ? await replyProse(
-                {
-                  client: replyClient,
-                  database,
-                  familyId,
-                  language: copy,
-                  audience: 'group',
-                  surface: 'duty',
-                },
-                {
-                  purpose: plan.purpose,
-                  questionAllowed: plan.questionAllowed,
-                  facts: [name, row.activity, row.kid, row.day, row.time],
-                },
-              )
-            : null;
         if (!voiced || voiced.includes('\n')) {
           dutyUnvoiced = true;
           break;

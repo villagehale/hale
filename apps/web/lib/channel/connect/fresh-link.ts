@@ -371,13 +371,11 @@ async function familyGroupChatId(database: Database, familyId: string): Promise<
   return row?.linqGroupChatId ?? null;
 }
 
-/** The parent's stored language, as English or French. A null store falls back to the
- * family language. Only an exact `fr` is French, as before. */
+/** The parent's stored language. A null store falls back to the family language. */
 async function parentLinkLanguage(
   database: Database,
   familyId: string,
   parentUserId: string,
 ): Promise<ReplyLanguage> {
-  const stored = await readParentLanguage(database, { familyId, parentUserId });
-  return stored === 'fr' ? 'fr' : 'en';
+  return readParentLanguage(database, { familyId, parentUserId });
 }

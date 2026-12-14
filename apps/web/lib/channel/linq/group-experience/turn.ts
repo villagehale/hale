@@ -1,5 +1,6 @@
 import { type Database, schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
+import type { ReplyLanguage } from '~/lib/channel/language';
 import {
   groupLinkCardsEnabled,
   groupPollsEnabled,
@@ -57,7 +58,7 @@ export interface GroupExperienceTurnInput {
   senderName: string | null;
   senderFamilyId: string | null;
   text: string;
-  language: 'en' | 'fr';
+  language: ReplyLanguage;
   now: Date;
 }
 
@@ -137,6 +138,7 @@ async function speak(
       skill: 'group-experience-voice',
       kind,
       language: input.language,
+      ...(input.text.trim() ? { parentWords: input.text.trim().slice(0, 1600) } : {}),
       audience,
       questions,
       facts,

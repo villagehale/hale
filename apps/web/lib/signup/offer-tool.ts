@@ -345,6 +345,7 @@ export function offerSignupTool(ports: SignupOfferToolPorts): RegisteredTool {
             approvedPriceCents,
             language: null,
           },
+          parentWords: ports.parentWords,
         },
         { writer: ports.writer, planWriter: ports.planWriter, terms: ports.termsDeps },
       );

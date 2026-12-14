@@ -28,6 +28,11 @@ export interface SignupTermsAgeRule {
   MaxAge: number | null;
   MaxAgeMonths: number | null;
   StartDateValue: string | null;
+  /**
+   * ActiveNet only. `today` or `start` is the one day the offer used. Absent on a
+   * course-model rule, which keeps the three-date check.
+   */
+  asOf?: 'start' | 'today';
 }
 
 export interface SignupTermsShownSession {

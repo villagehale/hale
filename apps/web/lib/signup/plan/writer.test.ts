@@ -4,14 +4,19 @@ import { loadCronSkill } from '~/lib/cron/skill';
 import {
   type PlanReplyFacts,
   type PlanRunFacts,
+  SIGNUP_PENDING_APPROVAL_REPLY_SKILL,
   SIGNUP_PLAN_HARDENING_SKILL,
   SIGNUP_PLAN_REPLY_SKILL,
+  SIGNUP_PLAN_THIS_TURN_SKILL,
   createPlanReplyWriter,
+  latestParentWords,
   planReplyBody,
+  planReplySystem,
   planReplyText,
   planReplyUserMessage,
   planReplyUsesHardeningSkill,
   planReplyUsesTermsSkill,
+  planReplyUsesThisTurnSkill,
   planReplyViolations,
 } from './writer';
 
@@ -156,13 +161,101 @@ describe('the plan reply gate', () => {
     );
   });
 
-  it('asks for the two-places note on the offer and the approval only', () => {
-    const offer = JSON.parse(planReplyUserMessage(FACTS, null));
+  it('asks for the two-places note on a later multi-session offer and the approval only', () => {
+    const sessions = [
+      {
+        label: 'Sat 9:00',
+        startsAt: '2027-01-09T14:00:00.000Z',
+        endsAt: '2027-01-09T14:45:00.000Z',
+        priceCents: null,
+      },
+      {
+        label: 'Sun 10:00',
+        startsAt: '2027-01-10T15:00:00.000Z',
+        endsAt: '2027-01-10T15:45:00.000Z',
+        priceCents: null,
+      },
+    ];
+    const offer = JSON.parse(planReplyUserMessage({ ...FACTS, sessions }, null));
     const approved = JSON.parse(planReplyUserMessage({ ...FACTS, moment: 'approved' }, null));
     const finished = JSON.parse(planReplyUserMessage({ ...FACTS, moment: 'run_finished' }, null));
     expect(offer.facts.alsoQueueing).toBe(true);
+    expect(offer.facts.signupAsk).toBeUndefined();
     expect(approved.facts.alsoQueueing).toBe(true);
     expect(finished.facts.alsoQueueing).toBeUndefined();
+  });
+
+  it('keeps a single later session on the cached request, and marks an open registration as a yes or no', () => {
+    const one = JSON.parse(planReplyUserMessage(FACTS, null));
+    expect(one.facts.signupAsk).toBeUndefined();
+    expect(one.facts.alsoQueueing).toBe(true);
+    expect(planReplyUsesThisTurnSkill(FACTS)).toBe(true);
+    const later = JSON.parse(
+      planReplyUserMessage(
+        {
+          ...FACTS,
+          sessions: [{ label: 'Wed 4:30', startsAt: 'a', endsAt: 'b', priceCents: 2208 }],
+        },
+        null,
+      ),
+    );
+    expect(later.facts.signupAsk).toBeUndefined();
+    expect(later.facts.alsoQueueing).toBe(true);
+    const open = JSON.parse(
+      planReplyUserMessage(
+        {
+          ...FACTS,
+          sessions: [
+            { label: 'Wed 4:30', startsAt: 'a', endsAt: 'b', priceCents: 2208 },
+            { label: 'Sat 10:00', startsAt: 'c', endsAt: 'd', priceCents: 2208 },
+          ],
+          terms: {
+            free: false,
+            rates: [{ rate: 'flat', cents: 2208 }],
+            residency: 'unknown',
+            tax: 'included',
+            refund: null,
+            ageFit: 'in_band',
+            ageBand: 'at least 6 and less than 9',
+            prerequisite: { required: 'no', quote: null },
+            priorChargeUnknown: false,
+            unread: [],
+            runsNow: true,
+          },
+        },
+        null,
+      ),
+    );
+    expect(open.facts.signupAsk).toBe('yes_no');
+    expect(open.facts.alsoQueueing).toBeUndefined();
+    expect(open.facts.terms.runsNow).toBe(true);
+  });
+
+  it('follows the latest words on an offer, a confirmation, and a refusal', () => {
+    for (const moment of ['offer', 'approved', 'refused'] as const) {
+      const chinese = JSON.parse(
+        planReplyUserMessage(
+          { ...FACTS, moment, language: 'en', parentWords: '我想给Leo报名' },
+          null,
+        ),
+      );
+      expect(chinese.facts.language).toBeNull();
+      expect(chinese.facts.parentWords).toBe('我想给Leo报名');
+      const english = JSON.parse(
+        planReplyUserMessage(
+          { ...FACTS, moment, language: 'zh', parentWords: 'Yes, sign Leo up' },
+          null,
+        ),
+      );
+      expect(english.facts.language).toBeNull();
+      expect(english.facts.parentWords).toBe('Yes, sign Leo up');
+    }
+    const stored = JSON.parse(planReplyUserMessage({ ...FACTS, language: 'fr' }, null));
+    expect(stored.facts.language).toBe('fr');
+    expect(stored.facts.parentWords).toBeUndefined();
+    expect(latestParentWords(['https://register.example-rec.test/a', '我想给Leo报名'])).toBe(
+      '我想给Leo报名',
+    );
   });
 
   it('hands the writer the class name when one was stored, and omits it when none was', () => {
@@ -444,7 +537,7 @@ describe('the addendum for a run stopped off the payee (VIL-825)', () => {
     expect(skill.instructions).toContain('`payee_mismatch`');
   });
 
-  it('goes to the model after the reply skill on that detail, and the system of any other is the reply skill alone', async () => {
+  it('goes to the model after the reply skill on that detail, and a first-person stop brings its own addendum', async () => {
     vi.stubEnv('HALE_LLM_NO_STREAM', '1');
     const systems: string[] = [];
     const client = {
@@ -467,11 +560,64 @@ describe('the addendum for a run stopped off the payee (VIL-825)', () => {
     const writer = createPlanReplyWriter(() => client);
     const reply = (await loadCronSkill(SIGNUP_PLAN_REPLY_SKILL)).instructions;
     const addendum = (await loadCronSkill(SIGNUP_PLAN_HARDENING_SKILL)).instructions;
+    const turn = (await loadCronSkill(SIGNUP_PLAN_THIS_TURN_SKILL)).instructions;
     expect(await writer.write(finished('payee_mismatch'))).toBe(
       'Hale stopped. You can register at the link.',
     );
+    await writer.write(finished('security_code'));
     await writer.write(finished('cart_mismatch'));
-    expect(systems).toEqual([`${reply}\n\n${addendum}`, reply]);
+    expect(systems).toEqual([`${reply}\n\n${addendum}`, reply, `${reply}\n\n${turn}`]);
     vi.unstubAllEnvs();
+  });
+});
+
+describe('the addendum for this turn', () => {
+  const session = {
+    label: 'Sat 9:00',
+    startsAt: '2027-01-09T14:00:00.000Z',
+    endsAt: '2027-01-09T14:45:00.000Z',
+    priceCents: null,
+  };
+
+  it('teaches the yes or no, the latest language, and the first person', async () => {
+    const skill = await loadCronSkill(SIGNUP_PLAN_THIS_TURN_SKILL);
+    expect(skill.instructions).toContain('whether they want you to sign the child up');
+    expect(skill.instructions).toContain("I'll fill it in and stop at payment");
+    expect(skill.instructions).toContain('in `assisted` and in `auto`');
+    expect(skill.instructions).not.toContain('sign them up now');
+    expect(skill.instructions).toContain('You do not pay.');
+    expect(skill.instructions).toContain('never 您');
+    expect(skill.instructions).toContain("I've used this season's sign-ups");
+    expect(skill.instructions).toContain("I couldn't confirm the age fit");
+    expect(skill.instructions).toContain("I couldn't find the price");
+    expect(skill.instructions).toContain('Never "Hale has used"');
+  });
+
+  it('stays off the requests the cached recordings send', async () => {
+    const reply = (await loadCronSkill(SIGNUP_PLAN_REPLY_SKILL)).instructions;
+    const turn = (await loadCronSkill(SIGNUP_PLAN_THIS_TURN_SKILL)).instructions;
+    const pending = (await loadCronSkill(SIGNUP_PENDING_APPROVAL_REPLY_SKILL)).instructions;
+    const rank: PlanReplyFacts = {
+      ...FACTS,
+      sessions: [session, { ...session, label: 'Sun 10:00' }],
+    };
+    expect(planReplyUsesThisTurnSkill(rank)).toBe(false);
+    expect(await planReplySystem(reply, rank)).toBe(reply);
+    const waiting: PlanReplyFacts = {
+      ...FACTS,
+      moment: 'pending_approval',
+      sessions: [session],
+    };
+    expect(planReplyUsesThisTurnSkill(waiting)).toBe(false);
+    expect(await planReplySystem(reply, waiting)).toBe(`${reply}\n\n${pending}`);
+    const words: PlanReplyFacts = { ...rank, parentWords: '我想给Leo报名' };
+    expect(planReplyUsesThisTurnSkill(words)).toBe(true);
+    expect(await planReplySystem(reply, words)).toBe(`${reply}\n\n${turn}`);
+    const season: PlanReplyFacts = {
+      ...rank,
+      moment: 'refused',
+      refusal: 'season_cap',
+    };
+    expect(await planReplySystem(reply, season)).toBe(`${reply}\n\n${turn}`);
   });
 });

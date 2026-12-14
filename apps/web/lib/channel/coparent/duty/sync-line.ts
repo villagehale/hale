@@ -1,10 +1,4 @@
-import {
-  type DutyCopyLanguage,
-  type DutyLinePlan,
-  dutyOwnerEcho,
-  dutyTitleMayBeSpoken,
-  spokenFirstName,
-} from './copy';
+import { type DutyLinePlan, dutyOwnerEcho, dutyTitleMayBeSpoken, spokenFirstName } from './copy';
 
 export { dutyTitleMayBeSpoken };
 import { coparentDutyMemoryEnabled } from './flag';
@@ -14,15 +8,18 @@ import { coparentDutyMemoryEnabled } from './flag';
  * off, copy may not leave, or the activity is not a kid event. A refused
  * activity is not included in the return value.
  */
-export function dutySyncLine(
-  language: DutyCopyLanguage,
-  input: { name: string | null; activity: string; kid: string; day: string; time: string },
-): DutyLinePlan | null {
+export function dutySyncLine(input: {
+  name: string | null;
+  activity: string;
+  kid: string;
+  day: string;
+  time: string;
+}): DutyLinePlan | null {
   if (!coparentDutyMemoryEnabled()) return null;
   if (!dutyTitleMayBeSpoken(input.activity)) return null;
   const name = spokenFirstName(input.name);
   if (!name) return null;
-  return dutyOwnerEcho(language, {
+  return dutyOwnerEcho('en', {
     name,
     kid: input.kid,
     event: input.activity,

@@ -39,7 +39,7 @@ import {
   latestCoparentGroupMode,
   latestCoparentGroupWish,
 } from '~/lib/channel/intake/session';
-import { type ReplyLanguage, copyLanguage } from '~/lib/channel/language';
+import type { ReplyLanguage } from '~/lib/channel/language';
 import { SENT_STATUSES, acceptedStatus } from '~/lib/channel/ledger';
 import { familySpeechLanguage } from '~/lib/channel/linq/family-outbound';
 import { resolveMessagingDoor } from '~/lib/channel/messaging-door';
@@ -111,10 +111,9 @@ export async function mayAnswerCoParentAsk(
   return carriesPhoneNumber(input.body) && (await openCoParentAsk(database, input)) !== null;
 }
 
-/** Slot fill for the locked sent-ack when the parent did not name them. */
-function inviteeLabel(name: string | null, language: ReplyLanguage | null): string {
-  if (name) return name;
-  return copyLanguage(language) === 'fr' ? 'cette personne' : 'them';
+/** The name the parent gave. Empty when they did not: the model says "them" in their language. */
+function inviteeLabel(name: string | null, _language: ReplyLanguage | null): string {
+  return name?.trim() ?? '';
 }
 
 export interface CoParentNumberDeps {

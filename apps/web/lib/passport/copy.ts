@@ -1,5 +1,6 @@
 import { type AgentClient, pickLane } from '@hale/agent';
 import { z } from 'zod';
+import { type ReplyLanguage, acceptReplyLanguage, copyLanguage } from '~/lib/channel/language';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { hasLinkShape, noteLinkGate } from '~/lib/format/link-shape';
 import { forceToolJson } from '~/lib/pipeline/structured';
@@ -58,7 +59,9 @@ const DID_FOR_THEM = /\b(booked|enrolled|registered)\s+(you|your|them|her|him)\b
 export interface PassportLineFacts {
   job: 'confirm' | 'acknowledge';
   acknowledgment: 'confirm' | 'remove' | 'reassign' | 'declare' | null;
-  language: 'en' | 'fr';
+  language: ReplyLanguage;
+  /** The parent's latest words, when this line answers one. They choose the language. */
+  parentWords?: string;
   childName: string | null;
   activity: string | null;
   seasonLabel: string | null;
@@ -118,10 +121,17 @@ export async function composePassportLine(
   let note = '';
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
+      const words = facts.parentWords?.trim() ?? '';
+      const tag = acceptReplyLanguage(facts.language);
+      const mirror = words
+        ? "\n\nparentWords are the parent's latest words. Write in that language. The language field does not choose it. Never use 您."
+        : tag && copyLanguage(tag) === null
+          ? `\n\nWrite in ${tag}. That tag is the language.`
+          : '';
       const { value } = await forceToolJson({
         client,
         lane: pickLane('draft'),
-        system: skill.instructions,
+        system: `${skill.instructions}${mirror}`,
         userMessage: JSON.stringify({ ...facts, violation: note || null }),
         toolName: LINE_TOOL,
         toolDescription: 'One interest-passport line, and the suggested activity if any.',

@@ -2,13 +2,7 @@ import { schema } from '@hale/db';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type TestDb, createTestDb, seedFamily } from '~/lib/testing/pglite';
-import {
-  SAME_ACTIVITY_CONFIRMATION_EN,
-  SAME_ACTIVITY_CONFIRMATION_FR,
-  SAME_ACTIVITY_OFFER_EN,
-  SAME_ACTIVITY_WAITING_EN,
-  deliverSameActivityReply,
-} from './copy';
+import { deliverSameActivityReply } from './copy';
 import { SAME_ACTIVITY_MEET_ENABLED_ENV } from './flag';
 import { answerSameActivity, prepareSameActivityOffer } from './offer';
 
@@ -112,7 +106,7 @@ describe('same-activity offer', () => {
     if (prepared.status !== 'not_opted_in') throw new Error('expected not_opted_in');
     expect(prepared).not.toHaveProperty('counterpartFamilyIds');
     expect(JSON.stringify(prepared)).not.toContain(opted.familyId);
-    expect(prepared.reply.text).toBe(SAME_ACTIVITY_OFFER_EN.replace('{activity}', 'swim'));
+    expect(prepared.reply.text).toContain('swim');
     expect(prepared.reply.text).not.toContain('Test');
     expect(prepared.reply.text).not.toContain('pool.example');
     expect(prepared.reply.text).not.toContain('saturday');
@@ -142,7 +136,7 @@ describe('same-activity offer', () => {
     });
     expect(first).toMatchObject({ status: 'waiting', recorded: 'created' });
     if (first.status !== 'waiting') throw new Error('expected waiting');
-    expect(first.reply.text).toBe(SAME_ACTIVITY_WAITING_EN);
+    expect(first.reply.text).toBe('Asked. Nothing to do for now.');
     expect(first.reply.text).not.toContain('Sam');
     expect(first).not.toHaveProperty('counterpartFamilyIds');
     expect(JSON.stringify(first)).not.toContain(b.familyId);
@@ -163,8 +157,8 @@ describe('same-activity offer', () => {
       counterpartFamilyIds: [a.familyId],
     });
     if (second.status !== 'mutual') throw new Error('expected a mutual meet');
-    expect(second.reply.language).toBe('fr');
-    expect(second.reply.text).toBe(SAME_ACTIVITY_CONFIRMATION_FR.replace('{firstName}', 'Test'));
+    expect(second.reply.language).toBe('fr-ca');
+    expect(second.reply.text).toContain('Test');
     expect(second.reply.text).not.toContain(a.familyId);
     expect(second.reply.text).not.toContain(b.familyId);
     expect(second.reply.text).not.toContain('Sam');
@@ -185,7 +179,7 @@ describe('same-activity offer', () => {
       counterpartFamilyIds: [b.familyId],
     });
     if (back.status !== 'mutual') throw new Error('expected the pair');
-    expect(back.reply.text).toBe(SAME_ACTIVITY_CONFIRMATION_EN.replace('{firstName}', 'Sam'));
+    expect(back.reply.text).toContain('Sam');
     expect(JSON.stringify(back)).not.toContain(bookedOnly.familyId);
 
     const again = await answerSameActivity(db.database, {
@@ -282,7 +276,7 @@ describe('same-activity offer', () => {
     });
     expect(remaining).toEqual(expect.objectContaining({ status: 'waiting' }));
     if (remaining.status !== 'waiting') throw new Error('expected waiting');
-    expect(remaining.reply.text).toBe(SAME_ACTIVITY_WAITING_EN);
+    expect(remaining.reply.text).toBe('Asked. Nothing to do for now.');
     expect(remaining.reply.text).not.toContain('Test');
     expect(remaining).not.toHaveProperty('counterpartFamilyIds');
     expect(JSON.stringify(remaining)).not.toContain(a.familyId);

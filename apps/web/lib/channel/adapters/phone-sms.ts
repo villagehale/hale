@@ -85,15 +85,12 @@ export function createSmsChannel(deps: SmsChannelDeps): Channel {
         if (target.channel === 'group') {
           const database = deps.database ?? ({} as Database);
           const speech = await familySpeech(database, target.familyId, userId);
-          const key = copyLanguage(speech.language);
-          if (!key) {
-            console.error(
-              { familyId: target.familyId },
-              'sms adapter: no group line for this language - nothing sent',
-            );
-            return { status: 'skipped', reason: 'disabled' };
-          }
-          const body = key === 'fr' ? groupBothReaderFrench(rendered.text) : rendered.text;
+          // French group lines the model wrote in tu are folded to vous. Any other
+          // language, including one with no en/fr tag, goes out as the model wrote it.
+          const body =
+            copyLanguage(speech.language) === 'fr'
+              ? groupBothReaderFrench(rendered.text)
+              : rendered.text;
           const delivered = await deliverFamilyOutbound(database, {
             familyId: target.familyId,
             body,

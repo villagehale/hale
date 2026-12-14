@@ -669,7 +669,7 @@
   },
   "offer-receipt.md": {
     "file": "offer-receipt.md",
-    "sha256": "d37d130c73cfce347b741fa8b924471f2c159c37db3e2e7ccc0fc26cda597328"
+    "sha256": "fb0786af3c7916d9c28be903988bb99656ee9fff7b22e9adf9f15dc8de8a5dab"
   },
   "onboarding-friend-model-fields.md": {
     "file": "onboarding-friend-model-fields.md",
@@ -813,7 +813,7 @@
   },
   "reply-copy.md": {
     "file": "reply-copy.md",
-    "sha256": "a02bf37293acf9f11d2fc829ae62c417ec10fadb2c65fda5585e15b02f7a7b88"
+    "sha256": "65a079c7f2e28917844d74e025ac1fe818150df3470211814e2497f0374fd4b2"
   },
   "reply-intent.md": {
     "file": "reply-intent.md",
@@ -897,7 +897,7 @@
   },
   "signup-dob-read.md": {
     "file": "signup-dob-read.md",
-    "sha256": "79a6a0205fed1fa9dad84918d0164e56456765ea4d9ddcc42e6c95954ea86146"
+    "sha256": "158a320c6b7649d1d110f8ed231baf22356ffe6e8fed0b4efbd48c3fad3f20a7"
   },
   "signup-field-ask.md": {
     "file": "signup-field-ask.md",
@@ -955,13 +955,17 @@
     "file": "signup-plan-terms.md",
     "sha256": "8276d9dcfbb44c7918d2bb2d8874b821632d1a3651d811ce67000cb80d01456e"
   },
+  "signup-plan-this-turn.md": {
+    "file": "signup-plan-this-turn.md",
+    "sha256": "06706b3ce00595184e397c48979e23bd9a5a5a3fe6f1cfac34aa86fa2958e4fc"
+  },
   "signup-preflight-read.md": {
     "file": "signup-preflight-read.md",
     "sha256": "b8d34caece5c02eda0cd42c306179a9fca0f31030863ee9358c4d5d788c96449"
   },
   "signup-provider-email.md": {
     "file": "signup-provider-email.md",
-    "sha256": "a8d6a02ce1c7f9fc619ae9de7e06c1a1f4c729165afcfac6135093d35a890f00"
+    "sha256": "bc77d9fdde4a64720c49ffbddd547ff8c8adb14e611ffa6d0d3261f941f6d5e2"
   },
   "signup-provider-notice.md": {
     "file": "signup-provider-notice.md",
@@ -982,6 +986,10 @@
   "signup-walkthrough.md": {
     "file": "signup-walkthrough.md",
     "sha256": "253659161f4b1823f0983eaecd4e66d728df33dc118a813a836bdd561df53bc9"
+  },
+  "spoken-line-this-turn.md": {
+    "file": "spoken-line-this-turn.md",
+    "sha256": "aa301f5f94cfb33738559759482a447a4f8fa2fbb7d54bf2908b95371fffbaf8"
   },
   "spoken-line.md": {
     "file": "spoken-line.md",

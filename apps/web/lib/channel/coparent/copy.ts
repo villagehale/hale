@@ -87,12 +87,17 @@ function speakDoor(request: SpokenLineRequest): Promise<string | null> {
   return speak(joinDoorModelCopyEnabled() ? { ...request, refuseOptOutKeyword: true } : request);
 }
 
-/** Said to the parent once the invite is on its way. */
+/** Said to the parent once the invite is on its way. No name: the model says "them". */
 export function coParentInviteSentAck(
   name: string,
   language: ReplyLanguage | null,
 ): Promise<string | null> {
-  return speakDoor({ purpose: 'coparent_invite_sent', language, facts: { name } });
+  const who = name.trim();
+  return speakDoor({
+    purpose: 'coparent_invite_sent',
+    language,
+    ...(who ? { facts: { name: who } } : {}),
+  });
 }
 
 /** Said to the parent when they answer the scope question with a no. */

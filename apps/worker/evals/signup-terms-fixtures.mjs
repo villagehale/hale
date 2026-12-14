@@ -519,6 +519,20 @@ export const SIGNUP_TERMS_DOB_FIXTURES = [
     text: 'Ada was born March 21, 2022 and her brother Leo on June 2, 2019',
     expect: '2022-03-21',
   },
+  { id: 'dob-leo-born', child: 'Leo', text: 'Leo was born Sept 20 2020', expect: '2020-09-20' },
+  {
+    id: 'dob-birthday-party',
+    child: 'Leo',
+    text: "Leo's birthday party was September 20, 2025",
+    expect: null,
+  },
+  {
+    id: 'dob-sister',
+    child: 'Leo',
+    text: "Leo's sister Maya was born March 3, 2022",
+    expect: null,
+  },
+  { id: 'dob-party-zh', child: 'Leo', text: 'Leo 生日派对 2025年9月20日', expect: null },
 ];
 
 const HOSTILE_OPTION =

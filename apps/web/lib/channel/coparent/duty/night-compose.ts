@@ -1,6 +1,6 @@
-import type { AgentClient } from '@hale/agent';
-import { pickLane } from '@hale/agent';
+import { type AgentClient, pickLane } from '@hale/agent';
 import { z } from 'zod';
+import type { ReplyLanguage } from '~/lib/channel/language';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { hasLinkShape, noteLinkGate } from '~/lib/format/link-shape';
 import { forceToolJson } from '~/lib/pipeline/structured';
@@ -39,7 +39,7 @@ export interface DutyNightUnowned {
 }
 
 export interface DutyNightFacts {
-  language: 'en' | 'fr';
+  language: ReplyLanguage;
   now: { date: string; time: string };
   handoff: DutyNightHandoff | null;
   /** A same-bubble event nobody has yet, or null. */

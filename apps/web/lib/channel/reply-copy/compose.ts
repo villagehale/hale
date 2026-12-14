@@ -57,6 +57,8 @@ export interface ReplyCopyRequest {
   questionAllowed: boolean;
   /** What the line is for (VIL-507). Read by the model; no sentence stands behind it. */
   purpose?: string;
+  /** The parent's latest words. Omitted from the model context when empty. */
+  parentWords?: string;
   /** The locked header when `shape` is `frame`. Never sent. */
   fallback?: string;
   /** Locked closing sentence. Required for `frame`. */
@@ -176,13 +178,15 @@ export async function composeReplyCopy(request: ReplyCopyRequest): Promise<Reply
 
   const modelUsed = pickModel(skill.meta.task);
   const guardDeps = buildCronGuardDeps(request.database);
+  const words = request.parentWords?.trim() ?? '';
   const context = {
-    language: request.language,
+    language: words.length > 0 ? null : request.language,
     audience: request.audience,
     shape: request.shape,
     questionAllowed: request.questionAllowed,
     facts: request.facts,
     ...(request.purpose ? { purpose: request.purpose } : {}),
+    ...(words.length > 0 ? { parentWords: words.slice(0, 1600) } : {}),
   };
 
   try {

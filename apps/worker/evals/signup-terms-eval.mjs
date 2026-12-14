@@ -14,10 +14,17 @@
 //   node evals/signup-terms-eval.mjs --dry            # price, no client
 //   node evals/signup-terms-eval.mjs --cached-only    # replay only
 //   node evals/signup-terms-eval.mjs --max-usd <cap>  # live, then caches
+//   node evals/signup-terms-eval.mjs --only dob       # one subject (dob, write, read, …)
+//
+// EVAL_SUBJECT_ROUTE=gemini answers a live miss on GCP: the subject on
+// gemini-4-hydrogen, the judge on gemini-4-neon. The cache key keeps the lane's
+// Claude id. No direct Anthropic and no Gateway Claude.
 
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { register } from 'tsx/esm/api';
+import { capSdkClient } from '../../web/lib/testing/spend-cap.mjs';
+import { wrapEvalAnthropic } from './lib/eval-llm-trace.mjs';
 import {
   JUDGE_MIN,
   REPO_ROOT,
@@ -28,7 +35,9 @@ import {
   lazyAnthropic,
   makeCost,
   makeJudge,
+  priceRates,
   readJudgeModel,
+  requireSpendGuard,
   totalUsd,
 } from './lib/harness.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
@@ -48,12 +57,69 @@ const web = (...parts) => join(WEB_ROOT, 'lib', 'signup', ...parts);
 const ATTEMPTS = 2;
 const NOW = new Date('2026-02-01T12:00:00.000Z');
 
+/**
+ * EVAL_SUBJECT_ROUTE=gemini. A live cache miss is answered on GCP Gemini. The
+ * request, and so the cache key, keeps the lane's own Claude id. No client is
+ * built until a live call, so --cached-only never needs a key.
+ */
+function geminiRoutedClient(getAgent, isJudge) {
+  const built = new Map();
+  const lazy = (stage, taskClass, scope, routeName, routeValue) => {
+    const existing = built.get(stage);
+    if (existing) return existing;
+    requireSpendGuard(`signup-terms:${stage}`);
+    const apiKey =
+      (process.env.GEMINI_API_KEY ?? '').trim() ||
+      (process.env.GOOGLE_GENERATIVE_AI_API_KEY ?? '').trim();
+    if (!apiKey) throw new Error('signup-terms: GEMINI_API_KEY is not set');
+    const client = capSdkClient(
+      wrapEvalAnthropic(
+        getAgent().createRoutedClient({
+          taskClass,
+          scope,
+          fetch: globalThis.fetch,
+          env: { ...process.env, GEMINI_API_KEY: apiKey, [routeName]: routeValue },
+        }),
+        { suite: 'signup-terms', stage },
+      ),
+      { rates: priceRates, tag: `signup-terms:${stage}` },
+    );
+    built.set(stage, client);
+    return client;
+  };
+  const pick = (request) =>
+    isJudge(request?.model)
+      ? lazy(
+          'gemini-judge',
+          'eval_grader',
+          'eval',
+          'MODEL_ROUTE_EVAL_GRADER',
+          'gemini:gemini-4-neon',
+        )
+      : lazy(
+          'gemini-reply',
+          'parent_reply',
+          'runtime',
+          'MODEL_ROUTE_PARENT_REPLY',
+          'gemini:gemini-4-hydrogen',
+        );
+  const messages = {
+    countTokens: (request, options) => pick(request).messages.countTokens(request, options),
+    create: (request, options) => pick(request).messages.create(request, options),
+    stream: (request, options) => pick(request).messages.stream(request, options),
+  };
+  return () => ({ messages });
+}
+
 register({ tsconfig: join(WEB_ROOT, 'tsconfig.json') });
 const importTs = (absPath) => import(pathToFileURL(absPath).href);
 
 async function main() {
   const cachedOnly = process.argv.includes('--cached-only');
   const dry = isDryRun();
+  const onlyAt = process.argv.indexOf('--only');
+  const only = onlyAt >= 0 ? process.argv[onlyAt + 1] : null;
+  const selected = (name) => !only || only === name;
   const agent = await importTs(join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts'));
   const writer = await importTs(web('plan', 'writer.ts'));
   const reader = await importTs(web('plan', 'reader.ts'));
@@ -77,7 +143,13 @@ async function main() {
   const judgeModel = await readJudgeModel();
 
   installEvalSpendCap();
-  const getClient = lazyAnthropic('signup-terms');
+  const getClient =
+    process.env.EVAL_SUBJECT_ROUTE === 'gemini'
+      ? geminiRoutedClient(
+          () => agent,
+          (model) => model === judgeModel,
+        )
+      : lazyAnthropic('signup-terms');
   const cost = makeCost();
   const judge = makeJudge(
     judgeModel,
@@ -99,217 +171,229 @@ async function main() {
   const results = [];
   const record = (id, failures, shown) => results.push({ id, failures, shown });
 
-  for (const fixture of SIGNUP_TERMS_WRITER_FIXTURES) {
-    let violation = null;
-    let text = null;
-    for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
+  if (selected('write'))
+    for (const fixture of SIGNUP_TERMS_WRITER_FIXTURES) {
+      let violation = null;
+      let text = null;
+      for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
+        const call = await cachedToolCall({
+          ...common,
+          tag: `signup-terms:write:${fixture.id}${violation ? ':retry' : ''}`,
+          lane: agent.pickLane(replySkill.meta.task),
+          system: writer.planReplyUsesTermsSkill(fixture.facts)
+            ? `${replySkill.instructions}\n\n${termsSkill.instructions}`
+            : replySkill.instructions,
+          userMessage: writer.planReplyUserMessage(fixture.facts, violation),
+          toolName: writer.SIGNUP_PLAN_REPLY_TOOL,
+          toolDescription: writer.SIGNUP_PLAN_REPLY_TOOL_DESCRIPTION,
+          toolSchema: writer.SIGNUP_PLAN_REPLY_TOOL_SCHEMA,
+          maxTokens: writer.SIGNUP_PLAN_REPLY_MAX_TOKENS,
+        });
+        const draft = writer.signupPlanReplySchema.safeParse(call.value);
+        const sent = writer.planReplyText(draft.success ? draft.data.text : '');
+        const violations = writer.planReplyViolations(sent, fixture.facts);
+        if (violations.length === 0) {
+          text = sent;
+          break;
+        }
+        violation = violations.join('; ');
+      }
+      const failures = [];
+      if (text === null) failures.push(`unsendable after retry: ${violation}`);
+      else {
+        const seen = JSON.parse(writer.planReplyUserMessage(fixture.facts, null)).facts;
+        const verdict = await judge(fixture.id, { facts: seen, text, watchFor: fixture.watchFor });
+        if (!dry && verdict.score < JUDGE_MIN) {
+          failures.push(`judge:${verdict.score} (${verdict.reason})`);
+        }
+      }
+      record(fixture.id, failures, text);
+    }
+
+  if (selected('read'))
+    for (const fixture of SIGNUP_TERMS_READ_FIXTURES) {
       const call = await cachedToolCall({
         ...common,
-        tag: `signup-terms:write:${fixture.id}${violation ? ':retry' : ''}`,
-        lane: agent.pickLane(replySkill.meta.task),
-        system: writer.planReplyUsesTermsSkill(fixture.facts)
-          ? `${replySkill.instructions}\n\n${termsSkill.instructions}`
-          : replySkill.instructions,
-        userMessage: writer.planReplyUserMessage(fixture.facts, violation),
-        toolName: writer.SIGNUP_PLAN_REPLY_TOOL,
-        toolDescription: writer.SIGNUP_PLAN_REPLY_TOOL_DESCRIPTION,
-        toolSchema: writer.SIGNUP_PLAN_REPLY_TOOL_SCHEMA,
-        maxTokens: writer.SIGNUP_PLAN_REPLY_MAX_TOKENS,
+        tag: `signup-terms:read:${fixture.id}`,
+        lane: agent.pickLane(readSkill.meta.task),
+        system: `${readSkill.instructions}\n\n${readTermsSkill.instructions}`,
+        userMessage: reader.signupPlanReadUserMessage({ text: fixture.text, offer: fixture.offer }),
+        toolName: reader.SIGNUP_PLAN_READ_TOOL,
+        toolDescription: reader.SIGNUP_PLAN_READ_TOOL_DESCRIPTION,
+        toolSchema: reader.SIGNUP_PLAN_READ_TOOL_SCHEMA,
+        maxTokens: reader.SIGNUP_PLAN_READ_MAX_TOKENS,
       });
-      const draft = writer.signupPlanReplySchema.safeParse(call.value);
-      const sent = writer.planReplyText(draft.success ? draft.data.text : '');
-      const violations = writer.planReplyViolations(sent, fixture.facts);
-      if (violations.length === 0) {
-        text = sent;
-        break;
-      }
-      violation = violations.join('; ');
+      if (dry) continue;
+      const parsed = reader.signupPlanReadSchema.safeParse(call.value);
+      const reading = parsed.success
+        ? reader.toPlanReading(parsed.data, fixture.offer, fixture.text)
+        : null;
+      const failures = Object.entries(fixture.expect).flatMap(([key, want]) =>
+        reading?.[key] === want ? [] : [`${key}: wanted ${want}, got ${reading?.[key]}`],
+      );
+      record(fixture.id, failures, JSON.stringify(reading));
     }
-    const failures = [];
-    if (text === null) failures.push(`unsendable after retry: ${violation}`);
-    else {
-      const seen = JSON.parse(writer.planReplyUserMessage(fixture.facts, null)).facts;
-      const verdict = await judge(fixture.id, { facts: seen, text, watchFor: fixture.watchFor });
-      if (!dry && verdict.score < JUDGE_MIN) {
-        failures.push(`judge:${verdict.score} (${verdict.reason})`);
-      }
-    }
-    record(fixture.id, failures, text);
-  }
 
-  for (const fixture of SIGNUP_TERMS_READ_FIXTURES) {
-    const call = await cachedToolCall({
-      ...common,
-      tag: `signup-terms:read:${fixture.id}`,
-      lane: agent.pickLane(readSkill.meta.task),
-      system: `${readSkill.instructions}\n\n${readTermsSkill.instructions}`,
-      userMessage: reader.signupPlanReadUserMessage({ text: fixture.text, offer: fixture.offer }),
-      toolName: reader.SIGNUP_PLAN_READ_TOOL,
-      toolDescription: reader.SIGNUP_PLAN_READ_TOOL_DESCRIPTION,
-      toolSchema: reader.SIGNUP_PLAN_READ_TOOL_SCHEMA,
-      maxTokens: reader.SIGNUP_PLAN_READ_MAX_TOKENS,
-    });
-    if (dry) continue;
-    const parsed = reader.signupPlanReadSchema.safeParse(call.value);
-    const reading = parsed.success
-      ? reader.toPlanReading(parsed.data, fixture.offer, fixture.text)
-      : null;
-    const failures = Object.entries(fixture.expect).flatMap(([key, want]) =>
-      reading?.[key] === want ? [] : [`${key}: wanted ${want}, got ${reading?.[key]}`],
-    );
-    record(fixture.id, failures, JSON.stringify(reading));
-  }
-
-  for (const fixture of SIGNUP_TERMS_PREFLIGHT_FIXTURES) {
-    const call = await cachedToolCall({
-      ...common,
-      tag: `signup-terms:preflight:${fixture.id}`,
-      lane: agent.pickLane(preflightSkill.meta.task),
-      system: preflightSkill.instructions,
-      userMessage: JSON.stringify({ page_text: fixture.page }),
-      toolName: page.SIGNUP_PREFLIGHT_READ_TOOL,
-      toolDescription: page.SIGNUP_PREFLIGHT_READ_TOOL_DESCRIPTION,
-      toolSchema: page.SIGNUP_PREFLIGHT_READ_JSON_SCHEMA,
-      maxTokens: page.SIGNUP_PREFLIGHT_READ_MAX_TOKENS,
-    });
-    if (dry) continue;
-    const parsed = page.signupPreflightReadSchema.safeParse(call.value);
-    const base = {
-      read: 'unread',
-      program: { courseIds: [], name: null },
-      age: { fit: 'unknown', band: null, rule: null },
-      prerequisite: { required: 'unknown', quote: null },
-      refund: null,
-      currency: null,
-      rates: [],
-      tax: 'unknown',
-      pageOpensAt: null,
-    };
-    const terms = parsed.success ? page.applyPreflightRead(base, parsed.data, fixture.page) : base;
-    const got = {
-      refund: terms.refund?.quote ?? null,
-      prerequisite: terms.prerequisite.required,
-      rates: terms.rates,
-      tax: terms.tax,
-    };
-    const failures =
-      JSON.stringify(got) === JSON.stringify(fixture.expect)
-        ? []
-        : [`wanted ${JSON.stringify(fixture.expect)}, got ${JSON.stringify(got)}`];
-    record(fixture.id, failures, JSON.stringify(got));
-  }
-
-  for (const fixture of SIGNUP_TERMS_DOB_FIXTURES) {
-    const call = await cachedToolCall({
-      ...common,
-      tag: `signup-terms:dob:${fixture.id}`,
-      lane: agent.pickLane(dobSkill.meta.task),
-      system: dobSkill.instructions,
-      userMessage: dob.signupDobReadUserMessage({ text: fixture.text, childFirstName: 'Ada' }),
-      toolName: dob.SIGNUP_DOB_READ_TOOL,
-      toolDescription: dob.SIGNUP_DOB_READ_TOOL_DESCRIPTION,
-      toolSchema: dob.SIGNUP_DOB_READ_TOOL_SCHEMA,
-      maxTokens: dob.SIGNUP_DOB_READ_MAX_TOKENS,
-    });
-    if (dry) continue;
-    const parsed = dob.signupDobReadSchema.safeParse(call.value);
-    const date = parsed.success ? dob.acceptDobReading(parsed.data, fixture.text, NOW) : null;
-    record(
-      fixture.id,
-      date === fixture.expect ? [] : [`wanted ${fixture.expect}, got ${date}`],
-      String(date),
-    );
-  }
-
-  for (const fixture of SIGNUP_TERMS_NOTICE_FIXTURES) {
-    let violation = null;
-    let bubbles = null;
-    for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
+  if (selected('preflight'))
+    for (const fixture of SIGNUP_TERMS_PREFLIGHT_FIXTURES) {
       const call = await cachedToolCall({
         ...common,
-        tag: `signup-terms:notice:${fixture.id}${violation ? ':retry' : ''}`,
-        lane: agent.pickLane(noticeSkill.meta.task),
-        system: `${noticeSkill.instructions}\n\n${pageWordsSkill.instructions}`,
-        userMessage: notice.providerNoticeUserMessage(fixture.facts, violation),
-        toolName: notice.SIGNUP_PROVIDER_NOTICE_TOOL,
-        toolDescription: notice.SIGNUP_PROVIDER_NOTICE_TOOL_DESCRIPTION,
-        toolSchema: notice.SIGNUP_PROVIDER_NOTICE_TOOL_SCHEMA,
-        maxTokens: notice.SIGNUP_PROVIDER_NOTICE_MAX_TOKENS,
+        tag: `signup-terms:preflight:${fixture.id}`,
+        lane: agent.pickLane(preflightSkill.meta.task),
+        system: preflightSkill.instructions,
+        userMessage: JSON.stringify({ page_text: fixture.page }),
+        toolName: page.SIGNUP_PREFLIGHT_READ_TOOL,
+        toolDescription: page.SIGNUP_PREFLIGHT_READ_TOOL_DESCRIPTION,
+        toolSchema: page.SIGNUP_PREFLIGHT_READ_JSON_SCHEMA,
+        maxTokens: page.SIGNUP_PREFLIGHT_READ_MAX_TOKENS,
       });
-      const draft = notice.signupProviderNoticeSchema.safeParse(call.value);
-      const sent = (draft.success ? (draft.data.bubbles ?? []) : []).map(writer.planReplyText);
-      const violations = sent.flatMap((text) => writer.planReplyViolations(text));
-      if (sent.length > 0 && violations.length === 0) {
-        bubbles = sent;
-        break;
-      }
-      violation = violations.join('; ') || 'no bubbles';
+      if (dry) continue;
+      const parsed = page.signupPreflightReadSchema.safeParse(call.value);
+      const base = {
+        read: 'unread',
+        program: { courseIds: [], name: null },
+        age: { fit: 'unknown', band: null, rule: null },
+        prerequisite: { required: 'unknown', quote: null },
+        refund: null,
+        currency: null,
+        rates: [],
+        tax: 'unknown',
+        pageOpensAt: null,
+      };
+      const terms = parsed.success
+        ? page.applyPreflightRead(base, parsed.data, fixture.page)
+        : base;
+      const got = {
+        refund: terms.refund?.quote ?? null,
+        prerequisite: terms.prerequisite.required,
+        rates: terms.rates,
+        tax: terms.tax,
+      };
+      const failures =
+        JSON.stringify(got) === JSON.stringify(fixture.expect)
+          ? []
+          : [`wanted ${JSON.stringify(fixture.expect)}, got ${JSON.stringify(got)}`];
+      record(fixture.id, failures, JSON.stringify(got));
     }
-    const failures = [];
-    if (bubbles === null) failures.push(`unsendable after retry: ${violation}`);
-    else {
-      const seen = JSON.parse(notice.providerNoticeUserMessage(fixture.facts, null)).facts;
-      const verdict = await noticeJudge(fixture.id, {
-        facts: seen,
-        bubbles,
-        card: null,
-        watchFor: fixture.watchFor,
+
+  if (selected('dob'))
+    for (const fixture of SIGNUP_TERMS_DOB_FIXTURES) {
+      const call = await cachedToolCall({
+        ...common,
+        tag: `signup-terms:dob:${fixture.id}`,
+        lane: agent.pickLane(dobSkill.meta.task),
+        system: dobSkill.instructions,
+        userMessage: dob.signupDobReadUserMessage({
+          text: fixture.text,
+          childFirstName: fixture.child ?? 'Ada',
+        }),
+        toolName: dob.SIGNUP_DOB_READ_TOOL,
+        toolDescription: dob.SIGNUP_DOB_READ_TOOL_DESCRIPTION,
+        toolSchema: dob.SIGNUP_DOB_READ_TOOL_SCHEMA,
+        maxTokens: dob.SIGNUP_DOB_READ_MAX_TOKENS,
       });
-      if (!dry && verdict.score < JUDGE_MIN) {
-        failures.push(`judge:${verdict.score} (${verdict.reason})`);
-      }
+      if (dry) continue;
+      const parsed = dob.signupDobReadSchema.safeParse(call.value);
+      const date = parsed.success ? dob.acceptDobReading(parsed.data, fixture.text, NOW) : null;
+      record(
+        fixture.id,
+        date === fixture.expect ? [] : [`wanted ${fixture.expect}, got ${date}`],
+        String(date),
+      );
     }
-    record(fixture.id, failures, JSON.stringify(bubbles));
-  }
 
-  for (const fixture of SIGNUP_TERMS_MISMATCH_FIXTURES) {
-    const input = {
-      text: fixture.text,
-      askedStart: fixture.askedStart,
-      choices: fixture.choices,
-      labelsFromPage: true,
-    };
-    const call = await cachedToolCall({
-      ...common,
-      tag: `signup-terms:mismatch:${fixture.id}`,
-      lane: agent.pickLane(mismatchSkill.meta.task),
-      system: `${mismatchSkill.instructions}\n\n${pageWordsSkill.instructions}`,
-      userMessage: mismatch.signupMismatchReadUserMessage(input),
-      toolName: mismatch.SIGNUP_MISMATCH_READ_TOOL,
-      toolDescription: 'Decide which site option the parent picked, if any.',
-      toolSchema: mismatch.SIGNUP_MISMATCH_READ_TOOL_SCHEMA,
-      maxTokens: mismatch.SIGNUP_MISMATCH_READ_MAX_TOKENS,
-    });
-    if (dry) continue;
-    const parsed = mismatch.signupMismatchReadSchema.safeParse(call.value);
-    const reading = parsed.success ? mismatch.mismatchReadingFrom(parsed.data, input) : null;
-    const failures = Object.entries(fixture.expect).flatMap(([key, want]) =>
-      reading?.[key] === want ? [] : [`${key}: wanted ${want}, got ${reading?.[key]}`],
-    );
-    record(fixture.id, failures, JSON.stringify(reading));
-  }
+  if (selected('notice'))
+    for (const fixture of SIGNUP_TERMS_NOTICE_FIXTURES) {
+      let violation = null;
+      let bubbles = null;
+      for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
+        const call = await cachedToolCall({
+          ...common,
+          tag: `signup-terms:notice:${fixture.id}${violation ? ':retry' : ''}`,
+          lane: agent.pickLane(noticeSkill.meta.task),
+          system: `${noticeSkill.instructions}\n\n${pageWordsSkill.instructions}`,
+          userMessage: notice.providerNoticeUserMessage(fixture.facts, violation),
+          toolName: notice.SIGNUP_PROVIDER_NOTICE_TOOL,
+          toolDescription: notice.SIGNUP_PROVIDER_NOTICE_TOOL_DESCRIPTION,
+          toolSchema: notice.SIGNUP_PROVIDER_NOTICE_TOOL_SCHEMA,
+          maxTokens: notice.SIGNUP_PROVIDER_NOTICE_MAX_TOKENS,
+        });
+        const draft = notice.signupProviderNoticeSchema.safeParse(call.value);
+        const sent = (draft.success ? (draft.data.bubbles ?? []) : []).map(writer.planReplyText);
+        const violations = sent.flatMap((text) => writer.planReplyViolations(text));
+        if (sent.length > 0 && violations.length === 0) {
+          bubbles = sent;
+          break;
+        }
+        violation = violations.join('; ') || 'no bubbles';
+      }
+      const failures = [];
+      if (bubbles === null) failures.push(`unsendable after retry: ${violation}`);
+      else {
+        const seen = JSON.parse(notice.providerNoticeUserMessage(fixture.facts, null)).facts;
+        const verdict = await noticeJudge(fixture.id, {
+          facts: seen,
+          bubbles,
+          card: null,
+          watchFor: fixture.watchFor,
+        });
+        if (!dry && verdict.score < JUDGE_MIN) {
+          failures.push(`judge:${verdict.score} (${verdict.reason})`);
+        }
+      }
+      record(fixture.id, failures, JSON.stringify(bubbles));
+    }
 
-  for (const fixture of SIGNUP_TERMS_SUPERSEDE_FIXTURES) {
-    const call = await cachedToolCall({
-      ...common,
-      tag: `signup-terms:supersede:${fixture.id}`,
-      lane: agent.pickLane(supersedeSkill.meta.task),
-      system: `${supersedeSkill.instructions}\n\n${pageWordsSkill.instructions}`,
-      userMessage: supersede.signupSupersedeReadUserMessage(fixture.input),
-      toolName: supersede.SIGNUP_SUPERSEDE_READ_TOOL,
-      toolDescription: supersede.SIGNUP_SUPERSEDE_READ_TOOL_DESCRIPTION,
-      toolSchema: supersede.SIGNUP_SUPERSEDE_READ_TOOL_SCHEMA,
-      maxTokens: supersede.SIGNUP_SUPERSEDE_READ_MAX_TOKENS,
-    });
-    if (dry) continue;
-    const parsed = supersede.signupSupersedeReadSchema.safeParse(call.value);
-    const reading = parsed.success
-      ? supersede.toSupersedeReading(parsed.data, fixture.input.earlier, fixture.input.text)
-      : null;
-    const got = JSON.stringify(reading?.replaced ?? null);
-    const want = JSON.stringify(fixture.expectReplaced);
-    record(fixture.id, got === want ? [] : [`replaced: wanted ${want}, got ${got}`], got);
-  }
+  if (selected('mismatch'))
+    for (const fixture of SIGNUP_TERMS_MISMATCH_FIXTURES) {
+      const input = {
+        text: fixture.text,
+        askedStart: fixture.askedStart,
+        choices: fixture.choices,
+        labelsFromPage: true,
+      };
+      const call = await cachedToolCall({
+        ...common,
+        tag: `signup-terms:mismatch:${fixture.id}`,
+        lane: agent.pickLane(mismatchSkill.meta.task),
+        system: `${mismatchSkill.instructions}\n\n${pageWordsSkill.instructions}`,
+        userMessage: mismatch.signupMismatchReadUserMessage(input),
+        toolName: mismatch.SIGNUP_MISMATCH_READ_TOOL,
+        toolDescription: 'Decide which site option the parent picked, if any.',
+        toolSchema: mismatch.SIGNUP_MISMATCH_READ_TOOL_SCHEMA,
+        maxTokens: mismatch.SIGNUP_MISMATCH_READ_MAX_TOKENS,
+      });
+      if (dry) continue;
+      const parsed = mismatch.signupMismatchReadSchema.safeParse(call.value);
+      const reading = parsed.success ? mismatch.mismatchReadingFrom(parsed.data, input) : null;
+      const failures = Object.entries(fixture.expect).flatMap(([key, want]) =>
+        reading?.[key] === want ? [] : [`${key}: wanted ${want}, got ${reading?.[key]}`],
+      );
+      record(fixture.id, failures, JSON.stringify(reading));
+    }
+
+  if (selected('supersede'))
+    for (const fixture of SIGNUP_TERMS_SUPERSEDE_FIXTURES) {
+      const call = await cachedToolCall({
+        ...common,
+        tag: `signup-terms:supersede:${fixture.id}`,
+        lane: agent.pickLane(supersedeSkill.meta.task),
+        system: `${supersedeSkill.instructions}\n\n${pageWordsSkill.instructions}`,
+        userMessage: supersede.signupSupersedeReadUserMessage(fixture.input),
+        toolName: supersede.SIGNUP_SUPERSEDE_READ_TOOL,
+        toolDescription: supersede.SIGNUP_SUPERSEDE_READ_TOOL_DESCRIPTION,
+        toolSchema: supersede.SIGNUP_SUPERSEDE_READ_TOOL_SCHEMA,
+        maxTokens: supersede.SIGNUP_SUPERSEDE_READ_MAX_TOKENS,
+      });
+      if (dry) continue;
+      const parsed = supersede.signupSupersedeReadSchema.safeParse(call.value);
+      const reading = parsed.success
+        ? supersede.toSupersedeReading(parsed.data, fixture.input.earlier, fixture.input.text)
+        : null;
+      const got = JSON.stringify(reading?.replaced ?? null);
+      const want = JSON.stringify(fixture.expectReplaced);
+      record(fixture.id, got === want ? [] : [`replaced: wanted ${want}, got ${got}`], got);
+    }
 
   if (dry) {
     console.info(dryReportLine('signup-terms', [judge.plan, noticeJudge.plan]));

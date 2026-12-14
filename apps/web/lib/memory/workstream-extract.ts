@@ -4,6 +4,7 @@ import { type Database, householdFamilyEvent, schema } from '@hale/db';
 import { ageInMonths, deriveStage } from '@hale/types';
 import { and, desc, eq, gt, lt } from 'drizzle-orm';
 import { z } from 'zod';
+import type { ReplyLanguage } from '~/lib/channel/language';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { DEFAULT_TIMEZONE } from '~/lib/format/datetime';
 import { budgetedAnthropic, modelConfigured } from '~/lib/pipeline/client';
@@ -141,7 +142,7 @@ interface ExtractEvent {
 
 interface ExtractContext {
   timeZone: string;
-  language: 'en' | 'fr';
+  language: ReplyLanguage;
   children: ExtractChild[];
   events: ExtractEvent[];
 }
@@ -227,7 +228,10 @@ async function loadExtractContext(
     .where(eq(schema.families.id, familyId))
     .limit(1);
   const [parent] = await database
-    .select({ timezone: schema.users.timezone })
+    .select({
+      timezone: schema.users.timezone,
+      proactiveLanguage: schema.users.proactiveLanguage,
+    })
     .from(schema.familyMembers)
     .innerJoin(schema.users, eq(schema.users.id, schema.familyMembers.userId))
     .where(
@@ -266,7 +270,7 @@ async function loadExtractContext(
     .limit(EVENT_LIMIT);
   return {
     timeZone: parent?.timezone || DEFAULT_TIMEZONE,
-    language: workstreamLanguage(family?.primaryLanguage),
+    language: workstreamLanguage(parent?.proactiveLanguage ?? family?.primaryLanguage),
     children,
     events,
   };
@@ -275,7 +279,7 @@ async function loadExtractContext(
 export function renderWorkstreamExtractInput(input: {
   now: Date;
   timeZone: string;
-  language: 'en' | 'fr';
+  language: ReplyLanguage;
   children: readonly { id: string; name: string | null; ageMonths: number }[];
   events: readonly { id: string; title: string; startsAt: string }[];
   parentText: string;

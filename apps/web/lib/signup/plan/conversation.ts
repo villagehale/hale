@@ -83,6 +83,7 @@ import {
   type PlanReplyTerms,
   type PlanReplyWriter,
   createPlanReplyWriter,
+  latestParentWords,
   planReplyBody,
   withActivityLabel,
 } from './writer';
@@ -944,13 +945,17 @@ async function emailProvider(
       boundBy,
     },
   });
+  const words = latestParentWords([input.body]);
   const facts: ProviderEmailFacts = {
     askedStart,
     shown: ask.shown,
-    language: await readParentLanguage(database, {
-      familyId: input.familyId,
-      parentUserId: input.parentUserId,
-    }),
+    language: words
+      ? null
+      : await readParentLanguage(database, {
+          familyId: input.familyId,
+          parentUserId: input.parentUserId,
+        }),
+    parentWords: words || null,
     pageWritten: pageWrittenOn(parsed),
   };
   const writer =
@@ -1152,6 +1157,10 @@ async function reply(
   const choices = extra.choiceIds
     ? extra.choiceIds.flatMap((id) => plan.sessions.filter((s) => s.id === id))
     : plan.sessions;
+  const words = latestParentWords([input.body]);
+  // A text others may read carries no child, class, time, or price, and not this turn's
+  // words either: those can name them. It keeps the stored language.
+  const shareWords = words.length > 0 && extra.namesNothing !== true;
   const facts: PlanReplyFacts = withActivityLabel(
     {
       moment,
@@ -1178,10 +1187,13 @@ async function reply(
       question: extra.question ?? null,
       refusal: extra.refusal ?? null,
       run: null,
-      language: await readParentLanguage(database, {
-        familyId: input.familyId,
-        parentUserId: input.parentUserId,
-      }),
+      language: shareWords
+        ? null
+        : await readParentLanguage(database, {
+            familyId: input.familyId,
+            parentUserId: input.parentUserId,
+          }),
+      ...(shareWords ? { parentWords: words } : {}),
       ...(extra.terms ? { terms: extra.terms } : {}),
       ...(extra.siteOptions ? { siteOptions: extra.siteOptions } : {}),
       ...((await offerHasTerms(database, input, plan)) ? { labelsFromPage: true } : {}),

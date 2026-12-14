@@ -76,6 +76,7 @@ describe('duty lines — VIL-507 absolute zero fixed copy', () => {
     ).toBe('Monday swim: Sam; Tuesday piano: unassigned');
     expect(formatDutyKids(['Maya', 'Leo'], 'en')).toBe('Maya, Leo, or both');
     expect(formatDutyKids(['Maya', 'Leo'], 'fr')).toBe('Maya, Leo, ou les deux');
+    expect(formatDutyKids(['Maya', 'Leo'], 'zh')).toBe('Maya, Leo; both');
     expect(formatDutyKids(['Maya'], 'en')).toBeNull();
     expect(spokenFirstName('Sam Rivera')).toBe('Sam');
     expect(spokenFirstName('+14165550100')).toBeNull();

@@ -1,5 +1,5 @@
 import type { Database } from '@hale/db';
-import { type ReplyLanguage, copyLanguage } from '~/lib/channel/language';
+import { type ReplyLanguage, acceptReplyLanguage } from '~/lib/channel/language';
 import { readParentLanguage } from '~/lib/channel/parent-language';
 import type { SameActivityChoice } from './choice';
 import {
@@ -31,13 +31,13 @@ async function languageFor(
   database: Database,
   input: { familyId: string; language?: ReplyLanguage; parentUserId?: string },
 ): Promise<ReplyLanguage> {
-  if (input.language === 'en' || input.language === 'fr') return input.language;
+  const given = acceptReplyLanguage(input.language);
+  if (given) return given;
   if (!input.parentUserId) return 'en';
-  const stored = await readParentLanguage(database, {
+  return readParentLanguage(database, {
     familyId: input.familyId,
     parentUserId: input.parentUserId,
   });
-  return copyLanguage(stored) === 'fr' ? 'fr' : 'en';
 }
 
 /**
@@ -74,7 +74,7 @@ export async function prepareSameActivityOffer(
   if (!own) {
     return {
       status: 'not_opted_in',
-      reply: renderSameActivityReply('not_opted_in', { language, activity: input.activity }),
+      reply: await renderSameActivityReply('not_opted_in', { language, activity: input.activity }),
     };
   }
 
@@ -97,7 +97,7 @@ export async function prepareSameActivityOffer(
       status: 'mutual',
       kind: match.kind,
       counterpartFamilyIds: match.counterpartFamilyIds,
-      reply: renderSameActivityReply('mutual', {
+      reply: await renderSameActivityReply('mutual', {
         language,
         firstName: sameActivityFirstName(rawName) ?? undefined,
       }),
@@ -108,12 +108,12 @@ export async function prepareSameActivityOffer(
       status: 'mutual',
       kind: match.kind,
       counterpartFamilyIds: match.counterpartFamilyIds,
-      reply: renderSameActivityReply('mutual', { language }),
+      reply: await renderSameActivityReply('mutual', { language }),
     };
   }
   return {
     status: 'waiting',
-    reply: renderSameActivityReply('waiting', { language }),
+    reply: await renderSameActivityReply('waiting', { language }),
   };
 }
 
@@ -183,7 +183,7 @@ export async function answerSameActivity(
     });
     return {
       status: 'unread',
-      reply: renderSameActivityReply('unread', { language, activity: input.activity }),
+      reply: await renderSameActivityReply('unread', { language, activity: input.activity }),
     };
   }
 

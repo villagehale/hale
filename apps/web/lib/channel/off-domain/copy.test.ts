@@ -175,6 +175,7 @@ describe('the provider paths are Ontario-only', () => {
         {
           purpose: 'provider_access',
           language: 'en',
+          parentWords: ask,
           facts: { body: ask, verified_paths: 'none' },
           verbatim: [],
         },
@@ -189,6 +190,7 @@ describe('the provider paths are Ontario-only', () => {
       {
         purpose: 'provider_access',
         language: 'en',
+        parentWords: 'we need a pediatrician',
         facts: { body: 'we need a pediatrician', verified_paths: 'ontario' },
         verbatim: ['811'],
       },

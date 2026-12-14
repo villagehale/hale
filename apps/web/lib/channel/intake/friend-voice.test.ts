@@ -310,6 +310,11 @@ describe('friend voice brief', () => {
     ) as Record<string, unknown>;
     expect(answering.languageHint).toBeNull();
     expect(answering).not.toHaveProperty('address');
+    const chinese = friendVoiceContext(
+      blank({ step: 'coparent', ...stored, parentWords: '我想给Leo报名' }),
+    ) as Record<string, unknown>;
+    expect(chinese.languageHint).toBeNull();
+    expect(chinese).not.toHaveProperty('address');
 
     const own = friendVoiceContext(
       blank({ step: 'connected', ...stored, parentWords: '' }),

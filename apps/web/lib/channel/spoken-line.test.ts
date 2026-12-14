@@ -1,7 +1,12 @@
 import type { AgentClient } from '@hale/agent';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { OpsPage } from '~/lib/monitoring/failure-page';
-import { acceptSpokenLine, acceptSpokenRequest, createSpokenLineWriter } from './spoken-line';
+import {
+  acceptSpokenLine,
+  acceptSpokenRequest,
+  createSpokenLineWriter,
+  spokenLineUserMessage,
+} from './spoken-line';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -236,4 +241,29 @@ describe('the spoken-line writer: what an addendum changes in the request', () =
       verbatim: ['[[link]]'],
     });
   }, 30_000);
+
+  it('keeps a request with no parent words on the cached bytes, and follows words when they are set', () => {
+    const plain = {
+      purpose: 'how_it_went',
+      language: 'fr',
+      facts: { activity: 'swim' },
+    };
+    expect(spokenLineUserMessage(plain)).toBe(
+      JSON.stringify({
+        purpose: 'how_it_went',
+        language: 'fr',
+        facts: { activity: 'swim' },
+        verbatim: [],
+      }),
+    );
+    const mirrored = spokenLineUserMessage({
+      ...plain,
+      facts: { activity: 'swim', parentWords: '我想给Leo报名' },
+      purpose: 'rec_morning',
+    });
+    expect(JSON.parse(mirrored)).toMatchObject({
+      language: null,
+      parentWords: '我想给Leo报名',
+    });
+  });
 });

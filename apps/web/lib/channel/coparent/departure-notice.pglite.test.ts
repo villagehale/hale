@@ -409,7 +409,7 @@ describe('telling the parent who stayed', () => {
       .select({ after: schema.auditLog.after })
       .from(schema.auditLog)
       .where(eq(schema.auditLog.actionTaken, 'co_parent_departure_notice_sent'));
-    expect(audit?.after).toEqual({ language: 'fr' });
+    expect(audit?.after).toEqual({ language: 'fr-ca' });
   });
 
   /**

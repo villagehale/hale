@@ -31,7 +31,7 @@ import {
 import { readWindows as readRegistrationWindows } from '~/lib/channel/intake/radar';
 import { type RadarChild, upcomingWeekend } from '~/lib/channel/intake/radar-decide';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
-import { copyLanguage } from '~/lib/channel/language';
+import type { ReplyLanguage } from '~/lib/channel/language';
 import { acceptedStatus, dedupeActive } from '~/lib/channel/ledger';
 import {
   type FamilyOutboundTarget,
@@ -337,7 +337,9 @@ export interface NudgeRunDeps {
    * kind (VIL-417). Null means it could not be written: nothing is sent and the
    * composer has already paged #ops.
    */
-  composeNameAsk(input: { ask: ParentCallNameAsk; language: 'en' | 'fr' }): Promise<string | null>;
+  composeNameAsk(input: { ask: ParentCallNameAsk; language: ReplyLanguage }): Promise<
+    string | null
+  >;
   /**
    * How-it-went lines the weekly group bubble absorbs. Absent means none.
    * Those lines are not also sent as their own bubble.
@@ -1304,11 +1306,9 @@ async function nameAskLanguage(
   database: Database,
   familyId: string,
   parentUserId: string,
-): Promise<'en' | 'fr'> {
+): Promise<ReplyLanguage> {
   if (typeof database.select !== 'function') return 'en';
-  return copyLanguage(await readParentLanguage(database, { familyId, parentUserId })) === 'fr'
-    ? 'fr'
-    : 'en';
+  return readParentLanguage(database, { familyId, parentUserId });
 }
 
 /** How many times this undated ask could not be written since `since`, whatever the

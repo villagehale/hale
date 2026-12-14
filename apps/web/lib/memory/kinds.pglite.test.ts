@@ -438,8 +438,7 @@ describe('family memory kinds', () => {
       sourcedAt: NOW,
       signalCount: 0,
     });
-    const opening = 'Here is what I have for your family.';
-    const closing = 'Wrong or old?';
+    const client = scriptedReply({ text: 'Here is what I have.' });
     const result = await handleParentMemory(db.database, {
       familyId,
       parentUserId,
@@ -447,19 +446,17 @@ describe('family memory kinds', () => {
       now: NOW,
       inboundChannelMessageId: null,
       env: LOCKED,
-      replyClient: scriptedReply({ opening, closing }),
+      replyClient: client,
     });
-    expect(result.reply).toBe(
-      [
-        opening,
-        '- swimming: I think saturday (for now)',
-        '- district: midtown (lasting, you told me)',
-        closing,
-      ].join('\n'),
+    expect(result.reply).toBe('Here is what I have.');
+    const handed = JSON.stringify(
+      (client.messages.create as unknown as ReturnType<typeof vi.fn>).mock.calls,
     );
-    expect(result.reply).not.toContain('SECRET_TEEN');
-    expect(result.reply).not.toContain('Noa');
-    expect(result.reply).not.toContain('health_checkpoint');
+    expect(handed).toContain('swimming');
+    expect(handed).toContain('district');
+    expect(handed).not.toContain('SECRET_TEEN');
+    expect(handed).not.toContain('Noa');
+    expect(handed).not.toContain('health_checkpoint');
     expect(result.reply).not.toMatch(/reply stop|unsubscribe/i);
   });
 
