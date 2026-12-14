@@ -399,6 +399,12 @@ export interface FriendVoiceInput {
     unsendable?: boolean;
   } | null;
   /**
+   * The one recovery after every Google draft was refused. The reply answers
+   * the parent and gives one next step. connectorsOffered stays empty, and the
+   * Google card does not ride it. Absent on every other turn.
+   */
+  plainReply?: boolean;
+  /**
    * CAD or USD for the place already stored. Absent when the place is unknown
    * or INTAKE_STATED_PLACE_ENABLED is off, so a turn without it keeps its bytes.
    */
@@ -521,8 +527,8 @@ export interface FriendVoiceResult {
   /** This turn's reply is the linked activity, not the walk draft. */
   activityOffer?: boolean;
   /**
-   * The draft was refused, and the reply is the model's last words so the turn
-   * is not silent. A connector card does not ride it.
+   * This reply passed the judge and is not the connector ask. The Google card
+   * does not ride it.
    */
   holdLink?: boolean;
 }
@@ -788,6 +794,11 @@ type JudgeOptions = Omit<SpeakOptions, 'linkFollows'> & {
    * the step: a reply that says something goes out before one that says nothing.
    */
   lastDitch?: boolean;
+  /**
+   * The one recovery after every Google draft was refused. The card does not
+   * follow. A connector in connectorsOffered is still refused.
+   */
+  plainReply?: boolean;
   /**
    * The sender already split a long bubble at its own sentence ends. Length and
    * the bubble count that split produced are not a reason to send nothing.
@@ -2161,20 +2172,24 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
       // so those facts stay on that turn even while the Kat walk is on. Dark, the
       // lines stay on the connector ask.
       access:
-        threadOnboardingV2Enabled() && input.step === 'google'
-          ? { true: GOOGLE_ACCESS_FACTS, untrue: ACCESS_UNTRUE }
-          : intakeKatWalkEnabled()
-            ? null
-            : input.step === 'email' || input.step === 'calendar'
-              ? { true: ACCESS_FACTS[input.step], untrue: ACCESS_UNTRUE }
-              : input.step === 'google'
-                ? { true: GOOGLE_ACCESS_FACTS, untrue: ACCESS_UNTRUE }
-                : null,
+        input.plainReply === true
+          ? null
+          : threadOnboardingV2Enabled() && input.step === 'google'
+            ? { true: GOOGLE_ACCESS_FACTS, untrue: ACCESS_UNTRUE }
+            : intakeKatWalkEnabled()
+              ? null
+              : input.step === 'email' || input.step === 'calendar'
+                ? { true: ACCESS_FACTS[input.step], untrue: ACCESS_UNTRUE }
+                : input.step === 'google'
+                  ? { true: GOOGLE_ACCESS_FACTS, untrue: ACCESS_UNTRUE }
+                  : null,
       // VIL-721. Lit only, so a dark turn keeps its prompt bytes: what the kids
       // already do (kept from earlier turns), and on the one-link ask, what the
       // link is and the Google screen in front of it.
       ...(input.kidActivities ? { kidActivities: input.kidActivities } : {}),
-      ...(googleScreenInFacts(input.step) ? { googleLink: GOOGLE_LINK_FACTS } : {}),
+      ...(googleScreenInFacts(input.step) && input.plainReply !== true
+        ? { googleLink: GOOGLE_LINK_FACTS }
+        : {}),
       // Absent unless this turn already read the city's page, so other turns keep their bytes.
       ...(input.registrationOpening
         ? {
@@ -3340,27 +3355,40 @@ export function judgeFriendReply(
         options.closedThis === true ||
         options.lastDitch === true)) ||
     (threadOnboardingV2Enabled() && options.parentAsked === true);
+  // The one recovery after every Google draft was refused. The card does not
+  // follow. A connector in the list is still refused: that draft is not sent.
+  if (input.step === 'google' && options.plainReply === true && options.yesToLink !== true) {
+    const offered = options.connectorsOffered ?? options.offered ?? [];
+    if (offered.includes('gmail') || offered.includes('calendar')) {
+      return { ok: false, reason: 'topic' };
+    }
+  }
   // A last-ditch rewrite does not attach the one link for a draft about one connector.
-  if (input.step === 'google' && options.yesToLink !== true && options.lastDitch === true) {
+  if (
+    input.step === 'google' &&
+    options.yesToLink !== true &&
+    options.lastDitch === true &&
+    options.plainReply !== true
+  ) {
     const offered = options.connectorsOffered ?? [];
     if (!offered.includes('gmail') || !offered.includes('calendar')) {
       return { ok: false, reason: 'topic' };
     }
   }
   if (LINK_STEPS.has(input.step) && options.yesToLink !== true && !walkHoldsTheAsk) {
-    if (input.step === 'google') {
+    if (input.step === 'google' && options.plainReply !== true) {
       // VIL-721. One link connects both, so the ask is about both, by the model's
       // own field (no word match on the reply or on the parent's words).
       const offered = options.connectorsOffered ?? options.offered ?? [];
       if (!offered.includes('gmail') || !offered.includes('calendar')) {
         return { ok: false, reason: 'topic' };
       }
-    } else if (friendVoiceModelFieldsEnabled()) {
+    } else if (input.step !== 'google' && friendVoiceModelFieldsEnabled()) {
       const wanted = input.step === 'email' ? 'gmail' : 'calendar';
       if (!options.connectorsOffered?.includes(wanted)) {
         return { ok: false, reason: 'topic' };
       }
-    } else {
+    } else if (input.step !== 'google') {
       const topic =
         input.step === 'email'
           ? /\b(gmail|inbox|e-?mails?|mail|courriels?)\b/i
@@ -4335,7 +4363,7 @@ export async function speakFriend(
       const { linkFollows: _linkFollows, ...rest } = options;
       const judgeOptions = {
         ...rest,
-        linkFollows: cardRides(judgeInput.step),
+        linkFollows: input.plainReply === true ? false : cardRides(judgeInput.step),
         joinPageBelow: pageBelow,
         ahaMention: composed.ahaMention ?? null,
         yesToLink: yesToLink(input, capture),
@@ -4362,6 +4390,7 @@ export async function speakFriend(
                   }
                 : {}),
               ...((intakeKatWalkEnabled() ? lastDitch : cleaned) ? { lastDitch: true } : {}),
+              ...(input.plainReply === true ? { plainReply: true } : {}),
             }
           : {}),
         ...(composed.deniesOpeningDate !== undefined
@@ -4695,12 +4724,21 @@ export async function speakFriend(
     const left = speakLeft();
     if (left < 2_500) return failed(reason, capture);
     const told = priorRetry?.problem?.trim() ?? '';
-    const problem = told
-      ? `${told} The last draft was not sent. Write one reply that passes.`
-      : 'The last draft was not sent. Answer what they just said, then the one next thing. Each bubble is about 80 characters. Write one reply that passes.';
+    // Every Google draft missed the card (it has to offer both connectors).
+    // This one compose is not that card: an answer, then one next step.
+    const googleCardMissed =
+      turn.step === 'google' &&
+      capture.connectGoogle !== true &&
+      told.includes('List both gmail and calendar');
+    const problem = googleCardMissed
+      ? 'The last draft was not sent. Do not offer the Google link on this reply. connectorsOffered is empty. Answer what they just said, then one next step. Each bubble is about 80 characters. Write one reply that passes.'
+      : told
+        ? `${told} The last draft was not sent. Write one reply that passes.`
+        : 'The last draft was not sent. Answer what they just said, then the one next thing. Each bubble is about 80 characters. Write one reply that passes.';
     const againInput: FriendVoiceInput = {
       ...turn,
       ...(capture.expecting === true ? { expecting: true } : {}),
+      ...(googleCardMissed ? { plainReply: true } : {}),
       retry: { draft: priorRetry?.draft ?? '', problem },
     };
     const again = await attempt('short', againInput, true, false, false, left);
@@ -4709,16 +4747,17 @@ export async function speakFriend(
         { recovered: true, step: input.step, pass: 'final' },
         'onboarding-friend: retry recovered',
       );
-      return finish(
+      const sent = finish(
         again.prose,
         again.bubbles,
         'retry',
-        mergeCaptures(capture, again.capture),
+        mergeCaptures(googleCardMissed ? factsOnly(capture) : capture, again.capture),
         again.step,
         again.asks,
         again.placeAsk,
         { asksActivities: again.asksActivities, wantsLinks: again.wantsLinks },
       );
+      return googleCardMissed ? { ...sent, holdLink: true } : sent;
     }
     if (again.timedOut && options.attemptTimeoutMs == null) {
       return fastReply(againInput, mergeCaptures(capture, again.capture));

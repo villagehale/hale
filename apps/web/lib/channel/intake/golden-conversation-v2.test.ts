@@ -183,21 +183,33 @@ describe('VIL-721 in-thread onboarding, flag on', () => {
     expect(next.bodies.join('\n')).toMatch(/What should I call you\?$/);
   });
 
-  it('sends nothing and no Google card when every draft offers only one connector', async () => {
+  it('sends a guard-clean reply and no Google card when every draft offers only one connector', async () => {
     vi.stubEnv('FRIEND_VOICE_KEEP_ANSWERING_ENABLED', 'false');
+    const refused = 'Want me to watch your Gmail and calendar for the kids\u2019 stuff?';
+    const plain = 'Got it, Dana.\n\nWhat should I look for next?';
     const talk = conversation((input) => {
       const turn = v2Turn(input);
-      // A draft about Gmail alone cannot ride the one link. The recovery compose
-      // runs. A draft that is still refused does not go out, and no card rides it.
-      return input.step === 'google' ? { ...turn, connectorsOffered: ['gmail'] } : turn;
+      // A draft about Gmail alone cannot ride the one link. The one recovery
+      // compose is not that card: a reply that passes the judge, with no link.
+      if (input.step !== 'google') return turn;
+      if (input.plainReply === true) {
+        return { ...turn, reply: plain, asks: true, connectorsOffered: [] };
+      }
+      return { ...turn, connectorsOffered: ['gmail'] };
     });
     for (const words of ['hi', 'M5V 2T6', 'Maya', "she's 4", 'she swims on Saturdays']) {
       await talk.say(words);
     }
     const google = await talk.say('Dana');
-    expect(google.bodies.join('\n').trim().length).toBe(0);
+    const sent = google.bodies.join('\n');
+    expect(sent).toContain('Got it, Dana.');
+    expect(sent).toContain('What should I look for next?');
+    expect(sent).not.toContain(refused);
+    expect(sent).not.toContain('unverified');
     expect(linksIn(talk.transport.bodies())).toEqual([]);
-    expect(talk.seen.filter((input) => input.step === 'google').length).toBeGreaterThanOrEqual(2);
+    expect(talk.seen.some((input) => input.step === 'google' && input.plainReply === true)).toBe(
+      true,
+    );
   });
 
   it('hands the model the unverified-app screen as a fact, never as a sentence', async () => {

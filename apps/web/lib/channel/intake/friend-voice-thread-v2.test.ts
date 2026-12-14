@@ -433,6 +433,26 @@ describe('lit: the judge on the one-link ask', () => {
     expect(retryProblem('topic', 'parent_asked')).toContain('connect ask');
   });
 
+  it('a plain Google recovery passes with no connector, and a one-connector draft is still refused', () => {
+    lit();
+    const dana = blank({ step: 'google', parentWords: 'Dana', parentName: 'Dana' });
+    const plain = 'Got it, Dana.\n\nWhat should I look for next?';
+    expect(judgeFriendReply(plain, dana, { plainReply: true, offered: [] })).toEqual({ ok: true });
+    expect(judgeFriendReply(plain, dana, { plainReply: true, offered: ['gmail'] })).toMatchObject({
+      ok: false,
+      reason: 'topic',
+    });
+    expect(judgeFriendReply(plain, dana, { offered: [] })).toMatchObject({
+      ok: false,
+      reason: 'topic',
+    });
+    expect(
+      judgeFriendReply('Want me to watch Gmail and the calendar?', dana, {
+        offered: [...BOTH],
+      }),
+    ).toEqual({ ok: true });
+  });
+
   it('refuses a yes that still asks, and the retry asks nothing', () => {
     lit();
     const yes = blank({ step: 'google', parentWords: 'yes please', parentName: 'Dana' });
@@ -637,16 +657,18 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
   function scripted(...drafts: FriendComposed[]) {
     const steps: string[] = [];
     const checklists: (OnboardingChecklist | undefined)[] = [];
+    const plain: boolean[] = [];
     const composer = {
       async compose(input: FriendVoiceInput) {
         steps.push(input.step);
         checklists.push(input.checklist);
+        plain.push(input.plainReply === true);
         const next = drafts.shift();
         if (!next) throw new Error('no draft left');
         return next;
       },
     };
-    return { steps, checklists, composer };
+    return { steps, checklists, plain, composer };
   }
 
   /** The real composer, answered by the given tool inputs in turn. */
@@ -726,21 +748,23 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
     },
   );
 
-  it('dark: after a refused later the retry is written from the Google step and held to it', async () => {
+  it('dark: a refused one-connector draft stays unsent, and the plain recovery goes out with no card', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      const { steps, composer } = scripted(
+      const { steps, plain, composer } = scripted(
         draft(ASKS_NONE, { googleLater: true }),
         draft(ASK_ONE, {}),
         draft(ASK_ONE, {}),
       );
       const spoken = await speakFriend(composer, turn, linkOut);
       expect(steps).toEqual(['google', 'google', 'google']);
+      expect(plain).toEqual([false, false, true]);
       expect(error.mock.calls).toContainEqual([
         { reason: 'topic', step: 'google', judgedAs: 'google', prompt: 'short' },
         'onboarding-friend: unusable reply',
       ]);
-      expect(spoken.source).toBe('unsent');
+      expect(spoken).toMatchObject({ source: 'retry', holdLink: true, body: ASK_ONE });
+      expect(spoken.body).not.toContain('maybe later');
       expect(spoken.capture.googleLater).not.toBe(true);
     } finally {
       error.mockRestore();
