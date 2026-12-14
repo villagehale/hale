@@ -169,6 +169,54 @@ async function seedOffer(
   return row.id;
 }
 
+/** A booking row. `channelMessageId` defaults to null: the quiet path writes one
+ * with no text of its own. */
+async function seedBooking(
+  over: Partial<typeof schema.activityBookings.$inferInsert> & {
+    integrationId: string;
+    messageId: string;
+  },
+): Promise<void> {
+  await db.database.insert(schema.activityBookings).values({
+    familyId: family.familyId,
+    parentUserId: family.parentUserId,
+    providerHost: 'recreation.brookfield.example.ca',
+    title: TITLE,
+    firstSessionAt: STARTS_AT,
+    channelMessageId: null,
+    ...over,
+  });
+}
+
+/** The queued alert's payload, as a sent candidate still holds it. `offer` and
+ * `booking` are only the fields this suite's stamp reads. */
+async function seedQueuedOffer(
+  integrationId: string,
+  messageId: string,
+  emailAlert: { offer: Record<string, unknown> | null; booking: Record<string, unknown> | null },
+): Promise<void> {
+  await db.database.insert(schema.proactiveCandidates).values({
+    familyId: family.familyId,
+    parentUserId: family.parentUserId,
+    kind: 'email_alert',
+    category: 'email_alert',
+    templateKey: 'connector:email_alert',
+    what: '',
+    why: 'email_alert',
+    dedupeKey: `email_alert:${randomUUID()}`,
+    status: 'sent',
+    payload: {
+      auditVerb: 'email_alert_sent',
+      emailAlert: {
+        integrationId,
+        messageId,
+        offer: emailAlert.offer,
+        booking: emailAlert.booking,
+      },
+    },
+  });
+}
+
 /** One inbound turn, with the open-question list the router would have read. Defaults to
  * the SHIPPED reader over this family's real rows. */
 async function turn(
@@ -345,6 +393,283 @@ describe('a YES puts the occasion on the family week', () => {
       .where(eq(schema.activityBookings.familyId, family.familyId));
     expect(placed?.id).toBeDefined();
     expect(booking?.eventId).toBe(placed?.id);
+  });
+
+  it('stamps the same-message booking and leaves a second class row alone', async () => {
+    // The (connection, message) stamp runs first. A second live row of the class
+    // does not turn a hit into the ambiguous class lookup.
+    const integrationId = randomUUID();
+    const messageId = randomUUID();
+    const offerId = await seedOffer({
+      integrationId,
+      messageId,
+      kind: 'booking_confirmation',
+    });
+    await seedBooking({ integrationId, messageId });
+    const otherMessageId = randomUUID();
+    await seedBooking({ integrationId, messageId: otherMessageId });
+
+    await expect(reply('yes', { resolved: reading(offerId, 'yes') })).resolves.toMatchObject({
+      claimed: true,
+      outcome: 'added',
+    });
+
+    const [placed] = await events();
+    const rows = await db.database
+      .select({
+        messageId: schema.activityBookings.messageId,
+        eventId: schema.activityBookings.eventId,
+      })
+      .from(schema.activityBookings)
+      .where(eq(schema.activityBookings.familyId, family.familyId));
+    expect(rows.find((row) => row.messageId === messageId)?.eventId).toBe(placed?.id);
+    expect(rows.find((row) => row.messageId === otherMessageId)?.eventId).toBeNull();
+  });
+
+  it('stamps the live class when a later email holds the booking', async () => {
+    // The offer keeps the queued message id. The booking was written by the later
+    // email, under that email's id, while the alert sat queued (already_sent, quiet
+    // path). Same class: the sender's domain, the canonical title, the UTC date.
+    // A weekday abbreviation and a clock half an hour off are still that class.
+    // A cancelled copy, and another family's copy, are not.
+    const logged = vi.spyOn(console, 'error');
+    const integrationId = randomUUID();
+    const offerMessageId = randomUUID();
+    const bookingMessageId = randomUUID();
+    const offerId = await seedOffer({
+      integrationId,
+      messageId: offerMessageId,
+      kind: 'booking_confirmation',
+      title: 'Tadpole Swim Tuesday',
+    });
+    await seedBooking({
+      integrationId,
+      messageId: bookingMessageId,
+      providerHost: 'Recreation.Brookfield.Example.ca',
+      title: 'Tadpole Swim (Tues)',
+      firstSessionAt: new Date(STARTS_AT.getTime() + 30 * 60 * 1000),
+    });
+    await seedBooking({
+      integrationId,
+      messageId: randomUUID(),
+      title: 'Tadpole Swim Tuesday',
+      cancelledAt: NOW,
+    });
+    const other = await seedFamily(db.database, 'Other Family');
+    await db.database.insert(schema.activityBookings).values({
+      familyId: other.familyId,
+      parentUserId: other.parentUserId,
+      integrationId,
+      messageId: randomUUID(),
+      providerHost: 'recreation.brookfield.example.ca',
+      title: 'Tadpole Swim Tuesday',
+      firstSessionAt: STARTS_AT,
+    });
+
+    await expect(reply('yes', { resolved: reading(offerId, 'yes') })).resolves.toMatchObject({
+      claimed: true,
+      outcome: 'added',
+    });
+
+    const [placed] = await events();
+    const [booking] = await db.database
+      .select()
+      .from(schema.activityBookings)
+      .where(eq(schema.activityBookings.messageId, bookingMessageId));
+    expect(placed?.id).toBeDefined();
+    expect(booking?.eventId).toBe(placed?.id);
+    const cancelled = await db.database
+      .select({ eventId: schema.activityBookings.eventId })
+      .from(schema.activityBookings)
+      .where(
+        and(
+          eq(schema.activityBookings.familyId, family.familyId),
+          eq(schema.activityBookings.cancelledAt, NOW),
+        ),
+      );
+    expect(cancelled).toHaveLength(1);
+    expect(cancelled[0]?.eventId).toBeNull();
+    const [theirs] = await db.database
+      .select({ eventId: schema.activityBookings.eventId })
+      .from(schema.activityBookings)
+      .where(eq(schema.activityBookings.familyId, other.familyId));
+    expect(theirs?.eventId).toBeNull();
+    await expect(reply('yes', { resolved: reading(offerId, 'yes') })).resolves.toMatchObject({
+      claimed: true,
+      outcome: 'added',
+    });
+    await expect(events()).resolves.toHaveLength(1);
+    expect(logged).not.toHaveBeenCalled();
+  });
+
+  it('does not stamp when two live rows share the class', async () => {
+    // Two rows, one class. Guessing which one the follow-up should ask about is the
+    // inconsistency the log names. Neither event id moves.
+    const logged = vi.spyOn(console, 'error');
+    const integrationId = randomUUID();
+    const offerId = await seedOffer({
+      integrationId,
+      messageId: randomUUID(),
+      kind: 'booking_confirmation',
+      title: 'Tadpole Swim Tuesday',
+    });
+    await seedBooking({
+      integrationId,
+      messageId: randomUUID(),
+      title: 'Tadpole Swim (Tues)',
+    });
+    await seedBooking({
+      integrationId,
+      messageId: randomUUID(),
+      title: 'Tadpole Swim Tuesday',
+      firstSessionAt: new Date(STARTS_AT.getTime() + 5 * 60 * 1000),
+    });
+
+    await expect(reply('yes', { resolved: reading(offerId, 'yes') })).resolves.toMatchObject({
+      claimed: true,
+      outcome: 'added',
+    });
+
+    await expect(events()).resolves.toHaveLength(1);
+    const rows = await db.database
+      .select({ eventId: schema.activityBookings.eventId })
+      .from(schema.activityBookings)
+      .where(eq(schema.activityBookings.familyId, family.familyId));
+    expect(rows).toHaveLength(2);
+    expect(rows.every((row) => row.eventId === null)).toBe(true);
+    expect(logged).toHaveBeenCalledWith(
+      expect.objectContaining({ familyId: family.familyId }),
+      expect.stringContaining('no booking row to stamp'),
+    );
+  });
+
+  it('does not stamp the only live booking when the class date differs', async () => {
+    // One row is not the class. The UTC date is part of the key, so the next day
+    // stays unstamped and the log still fires.
+    const logged = vi.spyOn(console, 'error');
+    const integrationId = randomUUID();
+    const offerId = await seedOffer({
+      integrationId,
+      messageId: randomUUID(),
+      kind: 'booking_confirmation',
+    });
+    await seedBooking({
+      integrationId,
+      messageId: randomUUID(),
+      firstSessionAt: new Date('2026-09-20T13:00:00.000Z'),
+    });
+
+    await expect(reply('yes', { resolved: reading(offerId, 'yes') })).resolves.toMatchObject({
+      claimed: true,
+      outcome: 'added',
+    });
+
+    const rows = await db.database
+      .select({ eventId: schema.activityBookings.eventId })
+      .from(schema.activityBookings)
+      .where(eq(schema.activityBookings.familyId, family.familyId));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.eventId).toBeNull();
+    expect(logged).toHaveBeenCalledWith(
+      expect.objectContaining({ familyId: family.familyId }),
+      expect.stringContaining('no booking row to stamp'),
+    );
+  });
+
+  it('stamps the provider the queued offer names, and not another class that day', async () => {
+    // The offer payload carries the sender domain. A second provider's class with
+    // the same title and date is not this one.
+    const logged = vi.spyOn(console, 'error');
+    const integrationId = randomUUID();
+    const messageId = randomUUID();
+    const offerId = await seedOffer({
+      integrationId,
+      messageId,
+      kind: 'booking_confirmation',
+      title: 'Tadpole Swim Tuesday',
+    });
+    const named = randomUUID();
+    await seedQueuedOffer(integrationId, messageId, {
+      offer: { providerHost: 'SeaLife.Example' },
+      booking: null,
+    });
+    await seedBooking({
+      integrationId,
+      messageId: named,
+      providerHost: 'sealife.example',
+      title: 'Tadpole Swim (Tues)',
+    });
+    await seedBooking({
+      integrationId,
+      messageId: randomUUID(),
+      providerHost: 'pool.example',
+      title: 'Tadpole Swim Tuesday',
+    });
+
+    await expect(reply('yes', { resolved: reading(offerId, 'yes') })).resolves.toMatchObject({
+      claimed: true,
+      outcome: 'added',
+    });
+
+    const [placed] = await events();
+    const rows = await db.database
+      .select({
+        messageId: schema.activityBookings.messageId,
+        eventId: schema.activityBookings.eventId,
+      })
+      .from(schema.activityBookings)
+      .where(eq(schema.activityBookings.familyId, family.familyId));
+    expect(rows).toEqual(
+      expect.arrayContaining([expect.objectContaining({ messageId: named, eventId: placed?.id })]),
+    );
+    expect(rows.find((row) => row.messageId !== named)?.eventId).toBeNull();
+    expect(logged).not.toHaveBeenCalled();
+  });
+
+  it('derives the provider from the booking draft when the offer payload has no host', async () => {
+    // Payloads queued before the offer carried a domain still have it on the
+    // booking draft. That is the host the class key uses.
+    const integrationId = randomUUID();
+    const messageId = randomUUID();
+    const offerId = await seedOffer({
+      integrationId,
+      messageId,
+      kind: 'booking_confirmation',
+      title: 'Tadpole Swim Tuesday',
+    });
+    const named = randomUUID();
+    await seedQueuedOffer(integrationId, messageId, {
+      offer: { kind: 'booking_confirmation', title: 'Tadpole Swim Tuesday' },
+      booking: { providerHost: 'sealife.example' },
+    });
+    await seedBooking({
+      integrationId,
+      messageId: named,
+      providerHost: 'sealife.example',
+      title: 'Tadpole Swim Tuesday',
+    });
+    await seedBooking({
+      integrationId,
+      messageId: randomUUID(),
+      providerHost: 'pool.example',
+      title: 'Tadpole Swim Tuesday',
+    });
+
+    await expect(reply('yes', { resolved: reading(offerId, 'yes') })).resolves.toMatchObject({
+      claimed: true,
+      outcome: 'added',
+    });
+
+    const [placed] = await events();
+    const rows = await db.database
+      .select({
+        messageId: schema.activityBookings.messageId,
+        eventId: schema.activityBookings.eventId,
+      })
+      .from(schema.activityBookings)
+      .where(eq(schema.activityBookings.familyId, family.familyId));
+    expect(rows.find((row) => row.messageId === named)?.eventId).toBe(placed?.id);
+    expect(rows.find((row) => row.messageId !== named)?.eventId).toBeNull();
   });
 
   it('leaves the booking alive with a NULL event when the parent says no', async () => {

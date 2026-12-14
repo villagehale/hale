@@ -26,6 +26,8 @@ export interface CandidateAfterSend {
       title: string;
       startsAt: string;
       location: string | null;
+      /** The sender's bare domain. Absent on payloads queued before the offer carried it. */
+      providerHost?: string;
     } | null;
     booking: {
       providerHost: string;

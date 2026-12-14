@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { type Database, householdFamilyEvent, schema } from '@hale/db';
-import { and, between, desc, eq, gt, inArray, isNull, lt, lte, ne, sql } from 'drizzle-orm';
+import { and, between, desc, eq, gt, inArray, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 import { noteTaskCompleted } from '~/lib/analytics/product-hooks';
 import {
   CALENDAR_CLOCK_TOLERANCE_MS,
@@ -13,7 +13,7 @@ import { withZoneIfAway } from '~/lib/channel/coach/event-clock';
 import { SENT_STATUSES } from '~/lib/channel/ledger';
 import { DEFAULT_TIMEZONE, formatDayHeading } from '~/lib/format/datetime';
 import type { ExtractionKind } from '~/lib/sentinel';
-import { stampBookingEvent } from './booking';
+import { bookingDedupeKey, stampBookingEvent } from './booking';
 import type { OfferReceiptFacts } from './offer-receipt';
 
 /**
@@ -86,6 +86,12 @@ export interface EmailAlertOfferDraft {
   location: string | null;
   /** Set when the email named a zone and the instant was read in it. */
   eventTimeZone?: string | null;
+  /**
+   * The sender's bare domain. Not a column on `email_alert_offers` — adding one would
+   * be a migration — so the queued payload carries it and a yes reads it back from
+   * there. Absent when the address had no domain.
+   */
+  providerHost?: string;
 }
 
 /**
@@ -750,23 +756,146 @@ async function stampOfferedBooking(
 ): Promise<void> {
   // THE BOOKING THIS EMAIL ALSO WROTE, now on the calendar. Two rows from one email, so
   // the (connection, message) pair addresses both and no third id crosses the router.
+  // That lookup is unchanged. It misses when the booking was written by a LATER email
+  // in the thread: the alert was queued, the later email was `already_sent`, and the
+  // quiet path recorded the booking under the later message id while this offer kept
+  // the queued one. `recordActivityBooking` does not move the id onto the second email.
   //
   // `no_booking` is the ORDINARY answer for the other five kinds and for a booking the
-  // flag was dark for — nothing to stamp. For a `booking_confirmation` offer it is an
-  // inconsistency: the same post-send stretch wrote both rows, so the booking should be
-  // there. Logged rather than swallowed, and never thrown: the parent's event is already
-  // placed and the receipt is already owed (rule #11).
+  // flag was dark for — nothing to stamp, and nothing to log. For a `booking_confirmation`
+  // the class may still be one live row. None, or more than one, is the inconsistency:
+  // logged rather than swallowed, and never thrown. The parent's event is already placed
+  // and the receipt is already owed (rule #11).
   const stamped = await stampBookingEvent(database, {
     integrationId: offer.integrationId,
     messageId: offer.messageId,
     eventId: input.eventId,
   });
-  if (stamped === 'no_booking' && offer.kind === 'booking_confirmation') {
-    console.error(
-      { familyId: input.familyId, offerId: offer.id },
-      'email alert offer: a booking offer was placed with no booking row to stamp - the follow-up ask will not happen',
+  if (stamped === 'stamped' || offer.kind !== 'booking_confirmation') return;
+  if ((await stampLiveClassBooking(database, offer, input)) === 'stamped') return;
+  console.error(
+    { familyId: input.familyId, offerId: offer.id },
+    'email alert offer: a booking offer was placed with no booking row to stamp - the follow-up ask will not happen',
+  );
+}
+
+/**
+ * The family's single live booking of this class, stamped with the placed event.
+ *
+ * THE CLASS KEY is {@link bookingDedupeKey}: sender domain, canonical title, and the
+ * UTC date of the first session. The title and the date come from the offer. The domain
+ * comes from the queued payload when it still has one — `offer.providerHost`, or the
+ * booking draft's host on payloads queued before the offer carried it. With no payload
+ * the domain is the one on the booking row, and a second provider with the same title
+ * and date is a second match.
+ *
+ * LIVE means `cancelled_at` is null. A row that already points at some other event is a
+ * match we do not overwrite. Exactly one live match with no event, or with this event
+ * already, is stamped. Zero or several leave the caller to log.
+ */
+async function stampLiveClassBooking(
+  database: Database,
+  offer: OpenEmailAlertOffer,
+  input: { familyId: string; eventId: string },
+): Promise<'stamped' | 'no_booking'> {
+  const knownHost = await offeredClassHost(database, offer, input.familyId);
+  const rows = await database
+    .select({
+      id: schema.activityBookings.id,
+      providerHost: schema.activityBookings.providerHost,
+      title: schema.activityBookings.title,
+      firstSessionAt: schema.activityBookings.firstSessionAt,
+      eventId: schema.activityBookings.eventId,
+    })
+    .from(schema.activityBookings)
+    .where(
+      and(
+        eq(schema.activityBookings.familyId, input.familyId),
+        isNull(schema.activityBookings.cancelledAt),
+      ),
     );
-  }
+  const matches = rows.filter((row) => sameClass(row, offer, knownHost));
+  const only = matches.length === 1 ? matches[0] : null;
+  if (!only) return 'no_booking';
+  if (only.eventId !== null && only.eventId !== input.eventId) return 'no_booking';
+  const stamped = await database
+    .update(schema.activityBookings)
+    .set({ eventId: input.eventId })
+    .where(
+      and(
+        eq(schema.activityBookings.id, only.id),
+        eq(schema.activityBookings.familyId, input.familyId),
+        isNull(schema.activityBookings.cancelledAt),
+        or(
+          isNull(schema.activityBookings.eventId),
+          eq(schema.activityBookings.eventId, input.eventId),
+        ),
+      ),
+    )
+    .returning({ id: schema.activityBookings.id });
+  return stamped.length === 1 ? 'stamped' : 'no_booking';
+}
+
+function sameClass(
+  row: { providerHost: string; title: string; firstSessionAt: Date },
+  offer: { title: string; startsAt: Date },
+  knownHost: string | null,
+): boolean {
+  const wanted = bookingDedupeKey({
+    providerHost: knownHost ?? row.providerHost,
+    title: offer.title,
+    firstSessionAt: offer.startsAt,
+  });
+  if (wanted === null) return false;
+  return (
+    bookingDedupeKey({
+      providerHost: row.providerHost,
+      title: row.title,
+      firstSessionAt: row.firstSessionAt,
+    }) === wanted
+  );
+}
+
+/** The sender domain stored with the queued alert, or null when this offer has none. */
+async function offeredClassHost(
+  database: Database,
+  offer: { integrationId: string; messageId: string },
+  familyId: string,
+): Promise<string | null> {
+  const rows = await database
+    .select({ payload: schema.proactiveCandidates.payload })
+    .from(schema.proactiveCandidates)
+    .where(
+      and(
+        eq(schema.proactiveCandidates.familyId, familyId),
+        sql`${schema.proactiveCandidates.payload}->'emailAlert'->>'messageId' = ${offer.messageId}`,
+        sql`${schema.proactiveCandidates.payload}->'emailAlert'->>'integrationId' = ${offer.integrationId}`,
+      ),
+    );
+  const hosts = new Set(
+    rows
+      .map((row) => classHostFromPayload(row.payload))
+      .filter((host): host is string => host !== null),
+  );
+  if (hosts.size !== 1) return null;
+  return [...hosts][0] ?? null;
+}
+
+function classHostFromPayload(payload: unknown): string | null {
+  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) return null;
+  if (!('emailAlert' in payload)) return null;
+  const alert = payload.emailAlert;
+  if (alert === null || typeof alert !== 'object' || Array.isArray(alert)) return null;
+  const offerHost = 'offer' in alert ? readProviderHost(alert.offer) : null;
+  if (offerHost !== null) return offerHost;
+  return 'booking' in alert ? readProviderHost(alert.booking) : null;
+}
+
+function readProviderHost(value: unknown): string | null {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
+  if (!('providerHost' in value) || typeof value.providerHost !== 'string') return null;
+  const host = value.providerHost.trim().toLowerCase();
+  return host === '' ? null : host;
 }
 
 /**
