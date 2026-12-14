@@ -301,6 +301,7 @@ import {
   releaseOwnedTurn,
   yieldOwnedTurn,
 } from './turn-claim';
+import { timeSend, watchDatabase, withTurnTiming } from './turn-timing';
 import type { UnsentPageTrace } from './unsent-page';
 import { urlOnlyBubble } from './url-only';
 import { type WalkHandOff, walkHandOffFrom, walkTurnHandedOff } from './walk-hand-off';
@@ -733,6 +734,17 @@ async function readOptOut(
 }
 
 async function runIntakeTurn(
+  database: Database,
+  inbound: Inbound,
+  deps: IntakeDeps,
+  read: { optOutUnread: boolean },
+): Promise<IntakeOutcome> {
+  return withTurnTiming('intake', () =>
+    runIntakeTurnBody(watchDatabase(database), inbound, deps, read),
+  );
+}
+
+async function runIntakeTurnBody(
   database: Database,
   inbound: Inbound,
   deps: IntakeDeps,
@@ -1736,13 +1748,15 @@ async function sendAndRecord(
   }
   let sent: Awaited<ReturnType<typeof sendResolvingNewChat>>;
   try {
-    sent = await sendResolvingNewChat(deps.transport, {
-      to: ctx.phoneE164,
-      body: text,
-      sendKey,
-      keyAlways: true,
-      keyMayBeTaken: true,
-    });
+    sent = await timeSend(() =>
+      sendResolvingNewChat(deps.transport, {
+        to: ctx.phoneE164,
+        body: text,
+        sendKey,
+        keyAlways: true,
+        keyMayBeTaken: true,
+      }),
+    );
   } catch (err) {
     if (isGarbledRefusal(err) && ctx.session.familyId) {
       await recordGarbledRefusal(database, { familyId: ctx.session.familyId, surface: 'intake' });
@@ -2485,6 +2499,7 @@ async function friendSpeak(
     { ...input, identityAsked, recentTurns: turnsFromTranscript(sayableHere(heard)) },
     {
       ...speak,
+      hedge: speak.hedge ?? true,
       ...(pageScope ? { page: pageOncePerDay(deps.limiter, pageScope) } : {}),
       ...(pageTrace ? { pageTrace } : {}),
     },
@@ -6600,12 +6615,14 @@ async function restartFromReader(
   }
   let sent: Awaited<ReturnType<typeof sendResolvingNewChat>>;
   try {
-    sent = await sendResolvingNewChat(deps.transport, {
-      to: phoneE164,
-      body,
-      sendKey: `start:${providerId}`,
-      keyAlways: true,
-    });
+    sent = await timeSend(() =>
+      sendResolvingNewChat(deps.transport, {
+        to: phoneE164,
+        body,
+        sendKey: `start:${providerId}`,
+        keyAlways: true,
+      }),
+    );
   } catch (error) {
     // VIL-683 · the send seam refused a garbled confirmation: no provider refused anything,
     // the words never went. Re-enrolled, nothing sent, as for a withheld one.
@@ -6720,11 +6737,13 @@ export async function handleStop(
   if (body.trim().length === 0) return { status: 'stopped', ack: 'voice_unsent' };
 
   try {
-    const sent = await sendResolvingNewChat(deps.transport, {
-      to: phoneE164,
-      body,
-      ...(oneLinqKeyPerMessage() ? { sendKey: `intake-stop:${inbound.providerId}` } : {}),
-    });
+    const sent = await timeSend(() =>
+      sendResolvingNewChat(deps.transport, {
+        to: phoneE164,
+        body,
+        ...(oneLinqKeyPerMessage() ? { sendKey: `intake-stop:${inbound.providerId}` } : {}),
+      }),
+    );
     // The ack is the last outbound this family will get, and it must be on the record
     // like every other (rule #6). Only when an OWNER exists: a guest's or invitee's
     // STOP has no family row to ledger against (channel_messages.family_id NOT NULL),

@@ -61,6 +61,11 @@ export function loadOnboardingFriendShortSkill(): Promise<Skill> {
   return loadCronSkill('onboarding-friend-short');
 }
 
+/** The retry after a draft was not sent. Fixes that draft. Not a new long compose. */
+export function loadOnboardingFriendRewriteSkill(): Promise<Skill> {
+  return loadCronSkill('onboarding-friend-rewrite');
+}
+
 /** Which calendar and mail items are about the kids, before a wow moment is written. */
 export function loadKidItemClassifierSkill(): Promise<Skill> {
   return loadCronSkill('kid-item-classifier');

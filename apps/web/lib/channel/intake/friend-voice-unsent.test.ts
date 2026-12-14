@@ -226,6 +226,145 @@ describe('speakFriend sends a usable reply', () => {
     });
   }
 
+  it('a hedge sends the short reply without waiting out a hung full compose', async () => {
+    let fullAborted = false;
+    const seen: string[] = [];
+    const started = performance.now();
+    const spoken = await speakFriend(
+      {
+        async compose(_input, options) {
+          const kind = options?.prompt ?? 'full';
+          seen.push(kind);
+          if (kind === 'full') {
+            return await new Promise((_resolve, reject) => {
+              const abort = () => {
+                fullAborted = true;
+                reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+              };
+              if (options?.signal?.aborted) abort();
+              else options?.signal?.addEventListener('abort', abort, { once: true });
+            });
+          }
+          return { reply: "What are the kids' names?" };
+        },
+      },
+      blank({ step: 'kids_names', parentWords: 'Toronto, 3' }),
+      { page: async () => undefined, hedge: true },
+    );
+    expect(performance.now() - started).toBeLessThan(1_000);
+    expect(fullAborted).toBe(true);
+    expect(seen).toEqual(expect.arrayContaining(['full', 'short']));
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body).toMatch(/names/i);
+  });
+
+  it('a listing hedges, so the find reply does not wait out the full compose', async () => {
+    let fullAborted = false;
+    const started = performance.now();
+    const spoken = await speakFriend(
+      {
+        async compose(_input, options) {
+          const kind = options?.prompt ?? 'full';
+          if (kind === 'full') {
+            return await new Promise((_resolve, reject) => {
+              const abort = () => {
+                fullAborted = true;
+                reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+              };
+              if (options?.signal?.aborted) abort();
+              else options?.signal?.addEventListener('abort', abort, { once: true });
+            });
+          }
+          return { reply: "What are the kids' names?" };
+        },
+      },
+      blank({
+        step: 'activities',
+        parentWords: 'swim lessons',
+        findLines: ['Tot Swim'],
+      }),
+      { page: async () => undefined, hedge: true },
+    );
+    expect(performance.now() - started).toBeLessThan(1_000);
+    expect(fullAborted).toBe(true);
+    expect(spoken.body).toMatch(/names/i);
+    expect(spoken.source).not.toBe('unsent');
+  });
+
+  it('a hedge does not send a short draft the guard refused', async () => {
+    const refused = 'What are the kids names? And how old are they?';
+    const spoken = await speakFriend(
+      {
+        async compose(input, options) {
+          const kind = input.retry ? 'rewrite' : (options?.prompt ?? 'full');
+          if (kind === 'short') return { reply: refused };
+          if (kind === 'rewrite') {
+            return await new Promise((_resolve, reject) => {
+              const abort = () =>
+                reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+              if (options?.signal?.aborted) abort();
+              else options?.signal?.addEventListener('abort', abort, { once: true });
+            });
+          }
+          return { reply: "What are the kids' names?" };
+        },
+      },
+      blank({ step: 'kids_names', parentWords: 'Toronto, 3' }),
+      { page: async () => undefined, hedge: true },
+    );
+    expect(spoken.body).toMatch(/names/i);
+    expect(spoken.body).not.toMatch(/how old/i);
+    expect(spoken.source).not.toBe('unsent');
+  });
+
+  it('a refused short compose is rewritten without waiting out the full hang', async () => {
+    const started = performance.now();
+    let fullAborted = false;
+    const spoken = await speakFriend(
+      {
+        async compose(input, options) {
+          const kind = input.retry ? 'rewrite' : (options?.prompt ?? 'full');
+          if (kind === 'full') {
+            return await new Promise((_resolve, reject) => {
+              const abort = () => {
+                fullAborted = true;
+                reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+              };
+              if (options?.signal?.aborted) abort();
+              else options?.signal?.addEventListener('abort', abort, { once: true });
+            });
+          }
+          if (kind === 'short') return { reply: 'What are the kids names? And how old are they?' };
+          return { reply: "What are the kids' names?" };
+        },
+      },
+      blank({ step: 'ages', parentWords: 'Toronto, 3' }),
+      { page: async () => undefined, hedge: true },
+    );
+    expect(performance.now() - started).toBeLessThan(1_000);
+    expect(fullAborted).toBe(true);
+    expect(spoken.body).toMatch(/names/i);
+    expect(spoken.body).not.toMatch(/how old/i);
+    expect(spoken.source).not.toBe('unsent');
+  });
+
+  it('does not hedge a step that is not an intake age or a listing', async () => {
+    const seen: string[] = [];
+    const spoken = await speakFriend(
+      {
+        async compose(_input, options) {
+          seen.push(options?.prompt ?? 'full');
+          return { reply: 'Got it.' };
+        },
+      },
+      blank({ step: 'ack', parentWords: 'thanks' }),
+      { page: async () => undefined, hedge: true },
+    );
+    expect(seen).toEqual(['full']);
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body).toMatch(/Got it/);
+  });
+
   it('a timeout is one faster model pass, not four hangs', async () => {
     vi.stubEnv('FRIEND_VOICE_KEEP_ANSWERING_ENABLED', 'true');
     const seen: string[] = [];

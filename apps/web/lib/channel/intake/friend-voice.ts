@@ -1,5 +1,5 @@
 import type { AgentClient, LaneConfig } from '@hale/agent';
-import { HAIKU_MODEL, SPARSE_CACHE_TTL, pickLane } from '@hale/agent';
+import { HAIKU_MODEL, SPARSE_CACHE_TTL, pickLane, resolveTaskRoute } from '@hale/agent';
 import { z } from 'zod';
 import {
   sentencePieces as modelSentences,
@@ -24,6 +24,7 @@ import { DENIES_OPENING_DATE_DESCRIPTION } from '~/lib/channel/spoken-line';
 import { bubblesWithin } from '~/lib/channel/within-limit';
 import {
   loadCronSkill,
+  loadOnboardingFriendRewriteSkill,
   loadOnboardingFriendShortSkill,
   loadOnboardingFriendSkill,
 } from '~/lib/cron/skill';
@@ -69,6 +70,7 @@ import { applyModelAnswer, draftAnswerProblem, namesExpectingSkillInPlay } from 
 import { firstTextCityAgesForInbound } from './plan-v2-turn';
 import { intakeStatedPlaceEnabled } from './stated-place';
 import { googleDeclineKeptEnabled, threadOnboardingV2Enabled } from './thread-onboarding-v2';
+import { nextModelAttempt, noteTurnStage } from './turn-timing';
 import { type UnsentPageTrace, intakePageTraffic, unsentPageText } from './unsent-page';
 import { WALK_HAND_OFFS } from './walk-hand-off';
 
@@ -735,6 +737,12 @@ export interface SpeakOptions {
   yesToLink?: boolean;
   /** This reply records schedule adds: a plain confirmation needs no question. */
   scheduleRecorded?: boolean;
+  /**
+   * Start the short compose with the full one. The first guard-clean reply is
+   * the one that is sent, and the other call is aborted. Off unless the live
+   * turn asks for it. The attempt budget is unchanged.
+   */
+  hedge?: boolean;
 }
 
 /** The judge sees the link decision already made for the step it judges. */
@@ -861,10 +869,24 @@ export function activitiesAlreadyStored(turns: readonly FriendTurn[]): boolean {
 }
 
 export function activitiesAskProblem(
-  draft: { asksActivities?: boolean },
+  draft: {
+    asksActivities?: boolean;
+    capture?: { findAsk?: string; findKeywords?: readonly string[]; findWindow?: 'weekend' };
+  },
   turns: readonly FriendTurn[],
+  input?: Pick<FriendVoiceInput, 'findLines' | 'search'>,
 ): 'activities_again' | null {
   if (draft.asksActivities !== true) return null;
+  // A find is not the activities question again. The flag is the model's, and
+  // a listing or a search the parent just asked for sets it on a reply that
+  // names what it found.
+  const find =
+    (input?.findLines.length ?? 0) > 0 ||
+    input?.search?.ran === true ||
+    (draft.capture?.findAsk != null && draft.capture.findAsk.length > 0) ||
+    (draft.capture?.findKeywords?.length ?? 0) > 0 ||
+    draft.capture?.findWindow === 'weekend';
+  if (find) return null;
   return activitiesAlreadyStored(turns) ? 'activities_again' : null;
 }
 
@@ -1685,6 +1707,21 @@ export function friendVoiceContextFreeRefusal(
   if (COMPLIANCE.test(text)) return 'compliance';
   if (REGISTRATION_CLAIM.test(text)) return 'registration_claim';
   return null;
+}
+
+/**
+ * A walk listing names up to two programs, then one next question. That
+ * question may be the parent's name while it is still open. The programs are
+ * bubbles, not a numbered list, so a question-before-list mark on that one
+ * question is not the list check.
+ */
+function listingNextQuestion(input: FriendVoiceInput, asked: number | undefined): boolean {
+  if (input.findLines.length === 0 || ZERO_QUESTION_STEPS.has(input.step)) return false;
+  return asked === 1;
+}
+
+function nameStillOpen(input: FriendVoiceInput): boolean {
+  return input.checklist != null && onboardingMissing(input.checklist).includes('name');
 }
 
 /** Asking what to call the parent. Only the name steps may. */
@@ -3132,11 +3169,18 @@ export function judgeFriendReply(
     if (options.questionBeforeList == null) {
       return { ok: false, reason: 'question', detail: 'question_before_list_missing' };
     }
-    if (options.questionBeforeList) return { ok: false, reason: 'question' };
+    if (options.questionBeforeList && !listingNextQuestion(input, asked)) {
+      return { ok: false, reason: 'question' };
+    }
     if (options.asksName == null) {
       return { ok: false, reason: 'question', detail: 'asks_name_missing' };
     }
-    if (options.asksName && !NAME_STEPS.has(input.step) && !lastDitch) {
+    if (
+      options.asksName &&
+      !NAME_STEPS.has(input.step) &&
+      !lastDitch &&
+      !(listingNextQuestion(input, asked) && nameStillOpen(input))
+    ) {
       return { ok: false, reason: 'question' };
     }
     if (options.speaksAsParent == null) {
@@ -3629,6 +3673,19 @@ function coparentAskNeedsLink(input: FriendVoiceInput): FriendVoiceInput {
     : input;
 }
 
+/**
+ * Ages, kids' names, and a listing. Those are the turns whose full compose
+ * hits the attempt budget or comes back refused. The map stays one compose.
+ * An opening turn that set its own budget keeps that ceiling.
+ */
+function turnWantsHedge(turn: FriendVoiceInput, options: SpeakOptions): boolean {
+  if (options.hedge !== true || options.prompt === 'short' || options.attemptTimeoutMs != null) {
+    return false;
+  }
+  if (turn.step === 'find_show') return false;
+  return turn.step === 'ages' || turn.step === 'kids_names' || turn.findLines.length > 0;
+}
+
 export async function speakFriend(
   composer: FriendVoiceComposer | undefined,
   turn: FriendVoiceInput,
@@ -3752,6 +3809,8 @@ export async function speakFriend(
     sendFlagged = false,
     /** A timeout's one faster pass. It does not start another hang of the same size. */
     fast = false,
+    /** Aborts this attempt when a parallel one already has a guard-clean reply. */
+    cancel?: AbortSignal,
   ): Promise<
     | {
         prose: string;
@@ -3775,6 +3834,20 @@ export async function speakFriend(
     // pages #ops through page() (a log alone pages nobody).
     const terminal = last;
     const noteRefusal = (fields: Record<string, unknown>, kind: 'unusable' | 'compose'): void => {
+      const reason =
+        typeof fields.reason === 'string'
+          ? fields.reason
+          : typeof fields.err === 'string'
+            ? fields.err
+            : 'unknown';
+      noteTurnStage({
+        stage: 'guard',
+        ms: 0,
+        verdict: 'refused',
+        reason,
+        ...(typeof fields.judgedAs === 'string' ? { judgedAs: fields.judgedAs } : {}),
+        ...(fields.prompt === 'full' || fields.prompt === 'short' ? { prompt: fields.prompt } : {}),
+      });
       if (terminal) {
         console.error(
           fields,
@@ -3786,9 +3859,13 @@ export async function speakFriend(
       }
       console.warn(fields, 'onboarding-friend: attempt refused');
     };
+    if (input.retry?.problem) noteTurnStage({ stage: 'retry', ms: 0, prompt });
     const empty = acceptOnboardingCapture(null);
     const timeoutMs = fast ? FAST_ATTEMPT_TIMEOUT_MS : friendAttemptBudget(input, options);
     const controller = new AbortController();
+    const stop = () => controller.abort();
+    if (cancel?.aborted) stop();
+    else cancel?.addEventListener('abort', stop);
     try {
       let composed = normalizeComposed(
         await withTimeout(
@@ -3869,7 +3946,11 @@ export async function speakFriend(
       // A flag on the draft says the name was refused, the question was asked again,
       // or an expecting parent was asked for an age. An earlier draft goes back.
       // The last draft does not go out when that flag is the whole reply.
-      const activitiesAgain = activitiesAskProblem(composed, input.recentTurns);
+      const activitiesAgain = activitiesAskProblem(
+        { asksActivities: composed.asksActivities, capture },
+        input.recentTurns,
+        input,
+      );
       const wordProblem = activitiesAgain
         ? activitiesAgain
         : input.parentWords.trim().length > 0
@@ -4000,6 +4081,13 @@ export async function speakFriend(
       }
       const draft = composed.reply.trim();
       if (await options.replyDiscardedWhen?.(capture)) {
+        noteTurnStage({
+          stage: 'guard',
+          ms: 0,
+          verdict: 'discarded',
+          prompt,
+          judgedAs: input.step,
+        });
         return {
           prose: '',
           bubbles: [],
@@ -4373,6 +4461,13 @@ export async function speakFriend(
           };
         }
         const proseOut = overCap ? settleLitWalkReply(sentProse).text : sentProse;
+        noteTurnStage({
+          stage: 'guard',
+          ms: 0,
+          verdict: 'sent',
+          prompt,
+          judgedAs: judgeInput.step,
+        });
         return {
           prose: proseOut,
           bubbles: sentBubbles,
@@ -4432,7 +4527,7 @@ export async function speakFriend(
         placeInPlay(input) &&
         options.attemptTimeoutMs == null
       ) {
-        return attempt(prompt, { ...input, placeSkipped: true }, last, sendFlagged, fast);
+        return attempt(prompt, { ...input, placeSkipped: true }, last, sendFlagged, fast, cancel);
       }
       noteRefusal(
         {
@@ -4453,6 +4548,8 @@ export async function speakFriend(
         'compose',
       );
       return { fail: 'model_failed', capture: empty, timedOut: attemptTimedOut(err) };
+    } finally {
+      cancel?.removeEventListener('abort', stop);
     }
   };
 
@@ -4541,7 +4638,95 @@ export async function speakFriend(
   };
 
   const firstPrompt = options.prompt === 'short' ? 'short' : 'full';
-  const first = await attempt(firstPrompt);
+  // The short compose runs with the full one. The first guard-clean reply is
+  // sent and the other call is aborted. A refusal is not sent. The 12s budget
+  // is unchanged: a hang still ends, and a timeout still gets one fast pass
+  // when this race is off.
+  const hedgedFirst = async () => {
+    const fullCancel = new AbortController();
+    const shortCancel = new AbortController();
+    const rewriteCancel = new AbortController();
+    const stopOthers = (keep: AbortSignal) => {
+      if (fullCancel.signal !== keep) fullCancel.abort();
+      if (shortCancel.signal !== keep) shortCancel.abort();
+      if (rewriteCancel.signal !== keep) rewriteCancel.abort();
+    };
+    let fullResult: Awaited<ReturnType<typeof attempt>> | null = null;
+    const fullP = attempt(firstPrompt, base, false, false, false, fullCancel.signal).then(
+      (result) => {
+        fullResult = result;
+        return result;
+      },
+    );
+    const shortP = attempt('short', base, false, false, false, shortCancel.signal);
+    const firstDone = await Promise.race([
+      fullP.then((result) => ({ who: 'full' as const, result })),
+      shortP.then((result) => ({ who: 'short' as const, result })),
+    ]);
+    if ('prose' in firstDone.result) {
+      stopOthers(firstDone.who === 'full' ? fullCancel.signal : shortCancel.signal);
+      console.info({ winner: firstDone.who, step: input.step }, 'onboarding-friend: hedge');
+      return firstDone.result;
+    }
+    if (firstDone.who === 'short') {
+      const retry = firstDone.result.retry;
+      const rewriteP = retry
+        ? attempt('short', { ...base, retry }, false, false, false, rewriteCancel.signal)
+        : null;
+      const next = await Promise.race([
+        fullP.then((result) => ({ who: 'full' as const, result })),
+        ...(rewriteP ? [rewriteP.then((result) => ({ who: 'rewrite' as const, result }))] : []),
+      ]);
+      if ('prose' in next.result) {
+        stopOthers(next.who === 'full' ? fullCancel.signal : rewriteCancel.signal);
+        console.info({ winner: next.who, step: input.step }, 'onboarding-friend: hedge');
+        return next.result;
+      }
+      // A failed rewrite does not abandon a full compose that is still running.
+      if (next.who === 'rewrite') {
+        const full = await fullP;
+        if ('prose' in full) {
+          stopOthers(fullCancel.signal);
+          console.info({ winner: 'full', step: input.step }, 'onboarding-friend: hedge');
+          return full;
+        }
+      } else if (rewriteP) {
+        const rewritten = await rewriteP;
+        if ('prose' in rewritten) {
+          stopOthers(rewriteCancel.signal);
+          console.info({ winner: 'rewrite', step: input.step }, 'onboarding-friend: hedge');
+          return rewritten;
+        }
+      }
+      stopOthers(fullCancel.signal);
+      return fullResult ?? next.result;
+    }
+    const short = await shortP;
+    if ('prose' in short) {
+      stopOthers(shortCancel.signal);
+      console.info({ winner: 'short', step: input.step }, 'onboarding-friend: hedge');
+      return short;
+    }
+    const retry = short.retry ?? firstDone.result.retry;
+    if (retry) {
+      const rewritten = await attempt(
+        'short',
+        { ...base, retry },
+        false,
+        false,
+        false,
+        rewriteCancel.signal,
+      );
+      if ('prose' in rewritten) {
+        stopOthers(rewriteCancel.signal);
+        console.info({ winner: 'rewrite', step: input.step }, 'onboarding-friend: hedge');
+        return rewritten;
+      }
+    }
+    stopOthers(fullCancel.signal);
+    return fullResult ?? firstDone.result;
+  };
+  const first = await (turnWantsHedge(input, options) ? hedgedFirst() : attempt(firstPrompt));
   if ('prose' in first) {
     return finish(
       first.prose,
@@ -5661,35 +5846,68 @@ export function parseReplyTool(raw: unknown): FriendComposed {
   return composedFromReply(replySchema.parse(raw));
 }
 
+function intakeRoutedModel(): string | undefined {
+  try {
+    return resolveTaskRoute('background_classify_extract').model ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function createFriendVoiceComposer(client: AgentClient | null): FriendVoiceComposer {
   return {
     async compose(input, options) {
       if (!client) throw new Error('onboarding-friend: voice_unavailable');
+      const rewrite =
+        input.retry?.problem && input.retry.problem.trim().length > 0
+          ? await loadOnboardingFriendRewriteSkill()
+          : null;
       const short = options?.prompt === 'short';
-      const { skill, extras } = await friendComposePrompt(input, short);
+      const { skill, extras } = rewrite
+        ? { skill: rewrite, extras: [] as string[] }
+        : await friendComposePrompt(input, short);
       // Annotated: a ternary with pickLane widens `model` to string, which is not a lane.
       const lane: LaneConfig = options?.fast
         ? { model: HAIKU_MODEL, thinking: 'disabled', effort: 'low' }
         : pickLane(skill.meta.task);
-      const { value } = await forceToolJson({
-        client,
-        lane,
-        system: skill.instructions,
-        systemExtras: extras,
-        cacheTtl: SPARSE_CACHE_TTL,
-        userMessage: JSON.stringify(friendVoiceContext(input)),
-        toolName: 'reply',
-        toolDescription:
-          input.openingStatesDate === true
-            ? 'Return the onboarding reply and any facts the parent just gave. deniesOpeningDate is true only when the reply claims the page gives no opening date.'
-            : 'Return the onboarding reply and any facts the parent just gave.',
-        inputJsonSchema: await friendReplySchemaForTurn(input),
-        schema: replySchema,
-        maxTokens: options?.fast ? 800 : onboardingReplyMaxTokens(),
-        transport: llmTransport(),
-        signal: options?.signal,
-      });
-      return composedFromReply(value);
+      const attemptNo = nextModelAttempt();
+      const started = performance.now();
+      let outcome = 'ok';
+      try {
+        const { value } = await forceToolJson({
+          client,
+          lane,
+          system: skill.instructions,
+          systemExtras: extras,
+          cacheTtl: SPARSE_CACHE_TTL,
+          userMessage: JSON.stringify(friendVoiceContext(input)),
+          toolName: 'reply',
+          toolDescription:
+            input.openingStatesDate === true
+              ? 'Return the onboarding reply and any facts the parent just gave. deniesOpeningDate is true only when the reply claims the page gives no opening date.'
+              : 'Return the onboarding reply and any facts the parent just gave.',
+          inputJsonSchema: await friendReplySchemaForTurn(input),
+          schema: replySchema,
+          maxTokens: options?.fast ? 800 : onboardingReplyMaxTokens(),
+          transport: llmTransport(),
+          signal: options?.signal,
+        });
+        return composedFromReply(value);
+      } catch (err) {
+        outcome = err instanceof Error ? err.name : 'error';
+        throw err;
+      } finally {
+        noteTurnStage({
+          stage: 'model',
+          ms: performance.now() - started,
+          lane: lane.model,
+          model: intakeRoutedModel(),
+          attempt: attemptNo,
+          prompt: short || rewrite ? 'short' : 'full',
+          ...(options?.fast ? { fast: true } : {}),
+          outcome,
+        });
+      }
     },
   };
 }

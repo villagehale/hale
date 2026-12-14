@@ -683,13 +683,17 @@
     "file": "onboarding-friend-place.md",
     "sha256": "75792b8151d9da5d31d755f76d6b495089a61410af6de2956be52e29bae3850b"
   },
+  "onboarding-friend-rewrite.md": {
+    "file": "onboarding-friend-rewrite.md",
+    "sha256": "99b80589a5aa2c22bb1330f33b673ca5d0904797de94cc0eff08930b63a6cb9e"
+  },
   "onboarding-friend-short.md": {
     "file": "onboarding-friend-short.md",
     "sha256": "0e308f7892235faaaf657c01ec399f02af1fed98bb567aed15b0bc683dcd165c"
   },
   "onboarding-friend-thread-v2.md": {
     "file": "onboarding-friend-thread-v2.md",
-    "sha256": "0cfc5c2dac222b4f942444b1e8979be8ef3baeb5cdb5a44c1e3338e85de8b18c"
+    "sha256": "35ed25f729501ebb06fcfbfd218f49331f8be23c5d54e8b7df933deb926b4741"
   },
   "onboarding-friend.md": {
     "file": "onboarding-friend.md",

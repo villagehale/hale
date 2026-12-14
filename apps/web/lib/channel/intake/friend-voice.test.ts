@@ -48,7 +48,7 @@ import {
 } from './friend-voice';
 import { FRIEND_CONVERSATIONS, fixtureBody } from './friend-voice-fixtures';
 import { FRIEND_VOICE_MODEL_FIELDS_ENABLED_ENV } from './friend-voice-model-fields';
-import { acceptOnboardingCapture } from './onboarding-turn';
+import { EMPTY_CHECKLIST, acceptOnboardingCapture } from './onboarding-turn';
 
 const EASTERN = 'America/Toronto';
 
@@ -112,6 +112,21 @@ describe('friend voice brief', () => {
     expect(activitiesAskProblem({ asksActivities: true }, prior)).toBe('activities_again');
     expect(activitiesAskProblem({ asksActivities: true }, [])).toBeNull();
     expect(activitiesAskProblem({}, prior)).toBeNull();
+    expect(
+      activitiesAskProblem(
+        { asksActivities: true, capture: { findAsk: 'swim', findKeywords: ['swim'] } },
+        prior,
+      ),
+    ).toBeNull();
+    expect(
+      activitiesAskProblem({ asksActivities: true, capture: { findWindow: 'weekend' } }, prior),
+    ).toBeNull();
+    expect(
+      activitiesAskProblem({ asksActivities: true }, prior, {
+        findLines: ['{"name":"Tot Swim"}'],
+        search: { ran: true, empty: false },
+      }),
+    ).toBeNull();
     expect(retryProblem('activities_again')).toMatch(/Do not ask that again/);
     expect(retryProblem('activities_again')).toMatch(/ends with one question/);
     expect(retryProblem('activities_again')).not.toMatch(/asksCount to 0|Do not add the walk/);
@@ -2861,6 +2876,51 @@ describe('a declined place, closed in code', () => {
       (await composerReplying({ ...fields, placeAsk: 'town' }).compose(secondNo)).placeAsk,
     ).toBeNull();
   });
+
+  it('a retry loads the rewrite skill instead of the long compose', async () => {
+    const base = (
+      JSON.parse(
+        readFileSync(join(__dirname, '__recordings__', 'place-decline-truncated.json'), 'utf8'),
+      ) as { response: Anthropic.Message }
+    ).response;
+    const response = {
+      ...base,
+      stop_reason: 'tool_use',
+      content: [
+        {
+          type: 'tool_use',
+          id: 'toolu_test',
+          name: 'reply',
+          input: { reply: 'What are your kids called?', asks: true, parentQuestion: false },
+        },
+      ],
+    } as Anthropic.Message;
+    let system = '';
+    const take = (params: { system?: unknown }) => {
+      system = JSON.stringify(params.system ?? '');
+      return response;
+    };
+    const composer = createFriendVoiceComposer({
+      messages: {
+        create: async (params: { system?: unknown }) => take(params),
+        stream: (params: { system?: unknown }) => ({ finalMessage: async () => take(params) }),
+      },
+    } as never);
+    await composer.compose(
+      blank({
+        step: 'ages',
+        parentWords: 'Toronto, 3',
+        retry: { draft: 'Hi', problem: 'Ask one question.' },
+      }),
+    );
+    expect(system).toContain('Rewrite the draft');
+    expect(system).not.toContain('You sound like a friend who is good at this');
+    expect(system).not.toContain('# Onboarding friend, retry');
+    system = '';
+    await composer.compose(blank({ step: 'ages', parentWords: 'Toronto, 3' }));
+    expect(system).toContain('You sound like a friend who is good at this');
+    expect(system).not.toContain('Rewrite the draft');
+  });
 });
 
 describe('VIL-541 model fields', () => {
@@ -3045,6 +3105,47 @@ describe('VIL-541 model fields', () => {
       ok: false,
       reason: 'question',
     });
+  });
+
+  it('a listing may ask the open name, and a program bubble is not a numbered list', () => {
+    vi.stubEnv(FIELD_ENV, 'true');
+    const line = '{"name":"Tot Swim"}';
+    const listing = blank({
+      step: 'activities',
+      parentWords: 'swim lessons',
+      findLines: [line],
+      checklist: EMPTY_CHECKLIST,
+    });
+    const asked = judgeOpts(
+      fields({
+        reply: "Tot Swim is on Saturday. What's your name?",
+        asksName: true,
+        questionBeforeList: true,
+      }),
+    );
+    expect(judgeFriendReply("What's your name?", listing, asked)).toEqual({ ok: true });
+    expect(judgeFriendReply("What's your name?", listing, { ...asked, asksCount: 2 })).toEqual({
+      ok: false,
+      reason: 'question',
+    });
+    expect(
+      judgeFriendReply(
+        "What's your name?",
+        { ...listing, checklist: { ...EMPTY_CHECKLIST, name: true } },
+        asked,
+      ),
+    ).toEqual({ ok: false, reason: 'question' });
+    const place = blank({ step: 'place', parentWords: 'hi' });
+    expect(
+      judgeFriendReply('Which one?', place, judgeOpts(fields({ questionBeforeList: true }))),
+    ).toEqual({ ok: false, reason: 'question' });
+    expect(
+      judgeFriendReply(
+        "What's your name?",
+        listing,
+        judgeOpts(fields({ asksCount: 0, asks: false, asksName: false })),
+      ).ok,
+    ).toBe(false);
   });
 
   it('decides the connector from connectorsOffered, including a wow line that never says the word', () => {

@@ -2,6 +2,7 @@ import { acceptCatalogKeywords, catalogForKeywords } from '~/lib/channel/activit
 import { deidentifyActivityQuery, namesAPerson } from '~/lib/channel/activity/deidentify';
 import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
 import { isTorontoTown } from '~/lib/channel/activity/toronto-rec';
+import { noteTurnStage } from '~/lib/channel/intake/turn-timing';
 import { absoluteHttpsUrl } from '~/lib/format/http-url';
 import { dayKeyIn } from '~/lib/plan/spine';
 
@@ -72,7 +73,20 @@ function fromPicks(picks: readonly ActivityPick[], subject: string | null): Name
   };
 }
 
-export async function runNamedFind(input: {
+export async function runNamedFind(
+  input: Parameters<typeof runNamedFindSearch>[0],
+): Promise<NamedFindResult> {
+  const started = performance.now();
+  const result = await runNamedFindSearch(input);
+  noteTurnStage({
+    stage: 'catalog',
+    ms: performance.now() - started,
+    outcome: result.status,
+  });
+  return result;
+}
+
+async function runNamedFindSearch(input: {
   finder: ActivityFinder | null;
   town: string | null;
   keyword: string | null;
