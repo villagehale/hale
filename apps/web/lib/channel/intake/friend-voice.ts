@@ -537,11 +537,15 @@ export interface FriendComposeOptions {
   fast?: boolean;
   /**
    * Find capture. Thinking off, low effort, the normal token cap, on the
-   * capture client (gemini-4-hydrogen) when one was given. The listing the
-   * parent reads does not use this. A capture that does not return is not
-   * the end of the turn.
+   * capture client (gemini-4-hydrogen) when one was given. A capture that
+   * does not return is not the end of the turn.
    */
   quick?: boolean;
+  /**
+   * The listing the parent reads. Same hydrogen client and thinking-off lane
+   * as capture, so the two calls can overlap. Not gemini-3.8-flash, not Claude.
+   */
+  listing?: boolean;
   /** Stops the hung call when the attempt budget runs out. */
   signal?: AbortSignal;
 }
@@ -3905,6 +3909,7 @@ export async function speakFriend(
             signal: controller.signal,
             ...(fast ? { fast: true } : {}),
             ...(quick ? { quick: true } : {}),
+            ...(options.listingSend === true ? { listing: true } : {}),
           }),
           timeoutMs,
           () => controller.abort(),
@@ -5840,15 +5845,17 @@ export function createFriendVoiceComposer(
 ): FriendVoiceComposer {
   return {
     async compose(input, options) {
-      const active = options?.quick === true && captureClient ? captureClient : client;
+      const onCaptureClient =
+        (options?.quick === true || options?.listing === true) && captureClient != null;
+      const active = onCaptureClient ? captureClient : client;
       if (!active) throw new Error('onboarding-friend: voice_unavailable');
       const short = options?.prompt === 'short';
       const { skill, extras } = await friendComposePrompt(input, short);
       // Annotated: a ternary with pickLane widens `model` to string, which is not a lane.
-      // Quick capture is thinking-off. The capture client pins gemini-4-hydrogen
-      // over this lane id. The listing stays on the caller's client.
+      // Capture and the listing are thinking-off. The capture client pins
+      // gemini-4-hydrogen over this lane id. LaneConfig cannot name that model.
       const lane: LaneConfig =
-        options?.fast === true || options?.quick === true
+        options?.fast === true || options?.quick === true || options?.listing === true
           ? { model: HAIKU_MODEL, thinking: 'disabled', effort: 'low' }
           : pickLane(skill.meta.task);
       const { value } = await forceToolJson({

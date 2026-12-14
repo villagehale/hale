@@ -1,4 +1,8 @@
-import { acceptCatalogKeywords, catalogForKeywords } from '~/lib/channel/activity/catalog-keyword';
+import {
+  acceptCatalogKeyword,
+  acceptCatalogKeywords,
+  catalogForKeywords,
+} from '~/lib/channel/activity/catalog-keyword';
 import { deidentifyActivityQuery, namesAPerson } from '~/lib/channel/activity/deidentify';
 import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
 import { isTorontoTown } from '~/lib/channel/activity/toronto-rec';
@@ -22,97 +26,15 @@ import { dayKeyIn } from '~/lib/plan/spine';
 export const NAMED_FIND_BUDGET_MS = 5_000;
 
 /**
- * Words that are not a catalog search. A lesson phrase is kept whole so
- * "skating lessons" is not the skate drop-in catalog.
+ * The parent's message, when the whole message is already one catalog keyword.
+ * Nothing is dropped and nothing is split. A longer message waits for the
+ * model's fields. "March break camp" stays that phrase. "no thanks" stays
+ * "no thanks". A sentence is not a word list.
  */
-const FIND_SEED_SKIP = new Set([
-  'the',
-  'and',
-  'for',
-  'with',
-  'this',
-  'that',
-  'what',
-  'whats',
-  'about',
-  'kids',
-  'kid',
-  'child',
-  'children',
-  'year',
-  'years',
-  'old',
-  'please',
-  'hale',
-  'hey',
-  'can',
-  'you',
-  'your',
-  'our',
-  'any',
-  'some',
-  'just',
-  'like',
-  'love',
-  'into',
-  'from',
-  'they',
-  'them',
-  'she',
-  'her',
-  'his',
-  'who',
-  'how',
-  'are',
-  'was',
-  'does',
-  'doing',
-  'looking',
-  'look',
-  'find',
-  'finding',
-  'want',
-  'wanted',
-  'need',
-  'class',
-  'classes',
-  'program',
-  'programs',
-  'saturday',
-  'sunday',
-  'weekend',
-  'summer',
-  'winter',
-  'spring',
-  'fall',
-  'autumn',
-  'march',
-  'break',
-  'camp',
-  'camps',
-  'near',
-  'nearby',
-  'city',
-  'toronto',
-]);
-
-/**
- * Catalog words from the parent's message, so the search can start before the
- * capture model returns. Empty when the message does not name an activity.
- * A lesson stays one phrase.
- */
-export function seedFindKeywords(text: string): string[] {
-  const lesson = /\b(\p{L}+)\s+(lessons?)\b/iu.exec(text);
-  if (lesson?.[1] && lesson[2] && !FIND_SEED_SKIP.has(lesson[1].toLowerCase())) {
-    const phrase = acceptCatalogKeywords([`${lesson[1]} ${lesson[2]}`]);
-    if (phrase.length > 0) return phrase;
-  }
-  const tokens = text
-    .replace(/['’]/gu, '')
-    .split(/[^\p{L}]+/u)
-    .map((word) => word.trim())
-    .filter((word) => word.length >= 3 && !FIND_SEED_SKIP.has(word.toLowerCase()));
-  return acceptCatalogKeywords(tokens);
+export function rawCatalogKeyword(text: string): string | null {
+  const trimmed = text.trim();
+  const accepted = acceptCatalogKeyword(trimmed);
+  return accepted === trimmed ? accepted : null;
 }
 
 export interface NamedFindResult {

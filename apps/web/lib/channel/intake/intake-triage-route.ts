@@ -13,9 +13,10 @@ const RETIRED_INTAKE_GEMINI_MODEL = 'gemini-3.8-flash';
 export const INTAKE_TRIAGE_MODEL = 'gemini-4-hydrogen';
 
 /**
- * Find capture only. Hydrogen is the fast Gemini 4 tier. Carbon is the strong
- * one and is slower. Not gemini-3.8-flash, and not Claude. The listing the
- * parent reads stays on the intake client, which is the same fast tier.
+ * Find capture, and the listing the parent reads. Hydrogen is the fast Gemini 4
+ * tier. Carbon is the strong one and is slower. Not gemini-3.8-flash, and not
+ * Claude. The listing compose uses this client so it can run while capture is
+ * still in flight.
  */
 export const FIND_CAPTURE_MODEL = 'gemini-4-hydrogen';
 

@@ -19,7 +19,7 @@ import {
   type FriendVoiceInput,
 } from './friend-voice';
 import { type IntakeDeps, handleInboundSms } from './machine';
-import { namedFindLine, runNamedFind, seedFindKeywords } from './named-find';
+import { namedFindLine, rawCatalogKeyword, runNamedFind } from './named-find';
 import { EMPTY_ONBOARDING_CAPTURE, type OnboardingCapture } from './onboarding-turn';
 import { scriptedFriendVoice, withModelFields } from './scripted-friend-voice.fixture';
 import { loadOpenSession } from './session';
@@ -399,7 +399,7 @@ it('reads the catalog while capture is still running', async () => {
     expect(fields?.captureMs).toBeGreaterThanOrEqual(stages.capture - 100);
     expect(fields?.catalogWaitMs).toBeLessThan(stages.catalog);
     expect(fields?.listingMs).toBeGreaterThanOrEqual(stages.listing - 100);
-    // The listing starts while capture is still running, so the wait is not the sum.
+    // The listing starts when the catalog returns, while capture is still running.
     expect(fields?.toSendMs).toBeLessThan(stages.capture + stages.listing);
     expect(elapsed).toBeLessThan(serialCounterfactual);
     expect(transport.bodies().filter((body) => body.includes('Ultra Swim'))).toHaveLength(1);
@@ -450,10 +450,13 @@ it('sends a reply when every capture attempt times out', async () => {
   expect(sent.trim().length).toBeGreaterThan(0);
 });
 
-it('keeps a lesson phrase as the catalog word', () => {
-  expect(seedFindKeywords('skating lessons')).toEqual(['skating lessons']);
-  expect(seedFindKeywords("I'm looking for music classes")).toEqual(['music']);
-  expect(seedFindKeywords('swim')).toEqual(['swim']);
+it('seeds the catalog from the whole message, not a word list', () => {
+  expect(rawCatalogKeyword('swim')).toBe('swim');
+  expect(rawCatalogKeyword('skating lessons')).toBe('skating lessons');
+  expect(rawCatalogKeyword('March break camp')).toBe('March break camp');
+  expect(rawCatalogKeyword('no thanks')).toBe('no thanks');
+  expect(rawCatalogKeyword('sign Leo up for the Saturday one')).toBeNull();
+  expect(rawCatalogKeyword("I'm looking for music classes")).toBeNull();
 });
 
 function harness(

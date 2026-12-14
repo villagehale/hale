@@ -213,7 +213,7 @@ import type { ReplyIntent, ReplyIntentReader } from './intent';
 import { keepKidActivities } from './kid-activity-facts';
 import { keepKidProfiles } from './kid-profile-facts';
 import { intakeAsksLiveOpening, intakeAsksLiveOpeningFor } from './live-registration';
-import { runNamedFind, seedFindKeywords } from './named-find';
+import { rawCatalogKeyword, runNamedFind } from './named-find';
 import { type NumberOrigin, sourceCodeIsQr } from './number-origin';
 import {
   type CoparentGroupMode,
@@ -4298,20 +4298,18 @@ async function friendColdTurn(
   const captureStarted = Date.now();
   const activitiesOpen =
     threadOnboardingV2Enabled() && step === 'activities' && coldFields.findLines.length === 0;
-  const seed = activitiesOpen ? seedFindKeywords(inbound.body) : [];
-  const seedWindow =
-    activitiesOpen && /\b(saturday|sunday|weekend)\b/i.test(inbound.body)
-      ? ('weekend' as const)
-      : null;
+  // The whole message, or nothing. The model's fields are the other seed.
+  const rawKeyword = activitiesOpen ? rawCatalogKeyword(inbound.body) : null;
   const earlyStarted = Date.now();
   const earlyFind =
-    activitiesOpen && (seed.length > 0 || seedWindow)
-      ? runNamedFind({
+    rawKeyword === null
+      ? null
+      : runNamedFind({
           finder: deps.weekFinder ?? null,
           town: session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
-          keyword: seed[0] ?? null,
-          keywords: seed,
-          window: seedWindow,
+          keyword: rawKeyword,
+          keywords: [rawKeyword],
+          window: null,
           fit: {
             from: null,
             until: null,
@@ -4326,8 +4324,7 @@ async function friendColdTurn(
           householdNames: session.collected.children.flatMap((child) =>
             child.name ? [child.name] : [],
           ),
-        })
-      : null;
+        });
   const listingSpeak = (found: Awaited<ReturnType<typeof runNamedFind>>, asked: boolean) =>
     friendSpeak(
       deps,
@@ -4343,16 +4340,18 @@ async function friendColdTurn(
       }),
       { ...speakOptions, listingSend: true },
     );
-  // The listing starts when the catalog returns, while capture is still in flight.
-  // It is sent only when the capture agrees with the seed, or the capture never returned.
+  // A listing compose starts only once the catalog has rows. A message that is
+  // not a find, or a search with nothing to read, does not get a second compose.
   let speculativeListingStartedAt = 0;
   const speculativeListing =
     earlyFind === null
       ? null
       : earlyFind.then((found) => {
+          if (found.lines.length === 0) return null;
           speculativeListingStartedAt = Date.now();
-          return listingSpeak(found, seed.length > 0);
+          return listingSpeak(found, true);
         });
+  void earlyFind?.catch(() => {});
   void speculativeListing?.catch(() => {});
   const drafted = await friendSpeak(
     deps,
@@ -4420,31 +4419,35 @@ async function friendColdTurn(
   if (!alreadyRecorded && (await handedOff())) return { status: 'duplicate' };
   const captureMissed = spoken.source === 'unsent';
   const modelKeywords = keywordsForFind(spoken.capture);
-  const findKeywords = modelKeywords.length > 0 ? modelKeywords : captureMissed ? seed : [];
+  const findKeywords =
+    modelKeywords.length > 0 ? modelKeywords : captureMissed && rawKeyword ? [rawKeyword] : [];
   const findAsk = findKeywords[0] ?? null;
   const findAsked =
     Boolean(spoken.capture.findAsk) ||
     (spoken.capture.findKeywords?.length ?? 0) > 0 ||
     (captureMissed && findKeywords.length > 0);
-  const findWindow =
-    spoken.capture.findWindow === 'weekend' || (captureMissed && seedWindow) ? 'weekend' : null;
+  const findWindow = spoken.capture.findWindow === 'weekend' ? 'weekend' : null;
   const modelFit = {
     from: spoken.capture.findFrom ?? null,
     until: spoken.capture.findUntil ?? null,
     activity: spoken.capture.findActivity ?? null,
   };
+  // The early read used the whole message and no weekend. Reuse it only when
+  // the model asked for that same phrase and did not add a date or a weekend.
   const seedAgrees =
     !modelFit.from &&
     !modelFit.until &&
     !modelFit.activity &&
-    seed.length > 0 &&
-    findKeywords[0]?.toLowerCase() === seed[0]?.toLowerCase() &&
-    (seedWindow === null || spoken.capture.findWindow === 'weekend');
+    rawKeyword !== null &&
+    findKeywords.length === 1 &&
+    findKeywords[0]?.toLowerCase() === rawKeyword.toLowerCase() &&
+    spoken.capture.findWindow !== 'weekend';
   const reuseEarly = earlyFind !== null && (captureMissed || seedAgrees);
   // A capture that timed out with nothing to search still owes a reply.
   // The normal budget writes it. A find below is that reply instead.
   let settledCapture = false;
   if (
+    step === 'activities' &&
     captureMissed &&
     !findAsk &&
     !findWindow &&
@@ -4496,13 +4499,11 @@ async function friendColdTurn(
           });
     const catalogWaitMs = Date.now() - catalogStarted;
     const catalogMs = reuseEarly ? Date.now() - earlyStarted : catalogWaitMs;
+    const earlyListing = reuseEarly && speculativeListing ? await speculativeListing : null;
     const listingStarted = Date.now();
-    const second =
-      reuseEarly && speculativeListing
-        ? await speculativeListing
-        : await listingSpeak(found, findAsked);
+    const second = earlyListing ?? (await listingSpeak(found, findAsked));
     const listingMs =
-      reuseEarly && speculativeListingStartedAt > 0
+      earlyListing && speculativeListingStartedAt > 0
         ? Date.now() - speculativeListingStartedAt
         : Date.now() - listingStarted;
     spoken = { ...second, capture: mergeCaptures(spoken.capture, second.capture) };
@@ -4551,7 +4552,14 @@ async function friendColdTurn(
       return { status: 'ignored', reason: 'no_open_conversation', walkHandOff: searchedHandOff };
     }
   }
-  if (!settledCapture && !listingSent && spoken.source === 'unsent' && !friendOutbound(spoken)) {
+  if (
+    step === 'activities' &&
+    (findAsk || findWindow) &&
+    !settledCapture &&
+    !listingSent &&
+    spoken.source === 'unsent' &&
+    !friendOutbound(spoken)
+  ) {
     spoken = await friendSpeak(
       deps,
       { transcript: heardTranscript, door: ctx.pipe },
