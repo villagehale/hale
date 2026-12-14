@@ -327,6 +327,43 @@ it('keeps only the link for the program and section the reply names', () => {
   const body =
     'Soccer: House League, Saturdays, Regent Park, $80.\n\nWant me to pull up the sign-up page?';
   expect(urlsNamedInListing(body, [house, clinic, camp], urls)).toEqual([urls[0]]);
+  const saturday = namedFindLine({
+    name: 'Learn To Skate - Beginner',
+    ageFit: '3 to 6',
+    when: 'Saturdays 9:00 AM, Earlscourt',
+    price: '$20',
+    sourceName: 'City of Toronto',
+    source: 'web',
+    url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/learn-to-skate-beginner/1',
+  });
+  const sunday = namedFindLine({
+    name: 'Learn To Skate - Beginner',
+    ageFit: '3 to 6',
+    when: 'Sundays 9:00 AM, Earlscourt',
+    price: '$20',
+    sourceName: 'City of Toronto',
+    source: 'web',
+    url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/learn-to-skate-beginner/2',
+  });
+  const monday = namedFindLine({
+    name: 'Learn To Skate - Beginner',
+    ageFit: '3 to 6',
+    when: 'Mondays 9:00 AM, Earlscourt',
+    price: '$20',
+    sourceName: 'City of Toronto',
+    source: 'web',
+    url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/learn-to-skate-beginner/3',
+  });
+  const skateUrls = [
+    'https://ca.apm.activecommunities.com/toronto/Activity_Search/learn-to-skate-beginner/1',
+    'https://ca.apm.activecommunities.com/toronto/Activity_Search/learn-to-skate-beginner/2',
+    'https://ca.apm.activecommunities.com/toronto/Activity_Search/learn-to-skate-beginner/3',
+  ];
+  const two = 'Learn To Skate - Beginner is on Saturdays and Sundays.\n\nWant the Saturday page?';
+  expect(urlsNamedInListing(two, [saturday, sunday, monday], skateUrls)).toEqual([
+    skateUrls[0],
+    skateUrls[1],
+  ]);
 });
 
 it('answers an activity with one quick capture and one listing reply, and no retry', async () => {
@@ -503,7 +540,8 @@ it('seeds the catalog from the whole message, not a word list', () => {
   expect(rawCatalogKeyword("I'm looking for music classes")).toBeNull();
   expect(rawAskForFind("I'm looking for music classes")).toBe("I'm looking for music classes");
   expect(rawAskForFind('swim')).toBeNull();
-  expect(rawAskForFind('which one?')).toBeNull();
+  expect(rawAskForFind('which one?')).toBe('which one?');
+  expect(rawAskForFind('x'.repeat(81))).toBeNull();
 });
 
 it('searches the raw ask when capture times out on a longer message', async () => {

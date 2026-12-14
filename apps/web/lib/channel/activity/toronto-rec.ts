@@ -59,6 +59,8 @@ export interface TorontoRecRead {
   reason?: string;
   /** The date window was set and the catalog returned no row in it. */
   seasonEmpty?: boolean;
+  /** Rows came back, and every age the catalog states excludes this child. */
+  ageEmpty?: boolean;
 }
 
 export interface ActiveNetItem {
@@ -695,6 +697,83 @@ function localitySplit(
   return { rows: [...rows], areaMiss: false };
 }
 
+/** The catalog writes a level after " - " or ": ". "Learn To Skate - Beginner". */
+function catalogLevel(name: string): string | null {
+  const parts = name
+    .split(/\s+[-:]\s+/u)
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+  if (parts.length < 2) return null;
+  return parts[parts.length - 1] ?? null;
+}
+
+function programStem(name: string): string {
+  const parts = name.split(/\s+[-:]\s+/u);
+  return (parts[0] ?? name).trim().toLowerCase();
+}
+
+/** Catalog level labels that are the first step. Not a reading of the parent's words. */
+const ENTRY_LEVELS = new Set(['beginner', 'entry']);
+
+/**
+ * When the model's activity did not name a level, keep the catalog's entry
+ * level of that program. A program with no entry row is left as it is.
+ */
+function preferEntry(rows: readonly KeywordRow[], asked: string): KeywordRow[] {
+  const tokens = asked
+    .toLowerCase()
+    .split(/[^a-z0-9]+/u)
+    .filter((token) => token.length > 1);
+  const groups = new Map<string, KeywordRow[]>();
+  for (const row of rows) {
+    const stem = programStem(row.pick.name);
+    const list = groups.get(stem);
+    if (list) list.push(row);
+    else groups.set(stem, [row]);
+  }
+  const kept: KeywordRow[] = [];
+  for (const list of groups.values()) {
+    const named = list.filter((row) => {
+      const level = catalogLevel(row.pick.name);
+      return level !== null && tokens.includes(level.toLowerCase());
+    });
+    if (named.length > 0) {
+      kept.push(...named);
+      continue;
+    }
+    const entry = list.filter((row) => {
+      const level = catalogLevel(row.pick.name);
+      return level !== null && ENTRY_LEVELS.has(level.toLowerCase());
+    });
+    kept.push(...(entry.length > 0 ? entry : list));
+  }
+  return kept;
+}
+
+function preferEntryPicks(picks: readonly ActivityPick[], asked: string): ActivityPick[] {
+  const wrapped: KeywordRow[] = picks.map((pick) => ({
+    item: { name: pick.name },
+    pick,
+  }));
+  const kept = new Set(preferEntry(wrapped, asked).map((row) => row.pick));
+  return picks.filter((pick) => kept.has(pick));
+}
+
+/** True when every pick is a higher catalog level the ask did not name. */
+function picksNeedAnotherPage(picks: readonly ActivityPick[], asked: string): boolean {
+  if (picks.length === 0) return false;
+  const tokens = asked
+    .toLowerCase()
+    .split(/[^a-z0-9]+/u)
+    .filter((token) => token.length > 1);
+  return picks.every((pick) => {
+    const level = catalogLevel(pick.name);
+    if (!level) return false;
+    if (tokens.includes(level.toLowerCase())) return false;
+    return !ENTRY_LEVELS.has(level.toLowerCase());
+  });
+}
+
 function sortKeyword(picks: readonly ActivityPick[]): ActivityPick[] {
   return [...picks].sort((left, right) => {
     const leftAdapted = left.adapted ? 1 : 0;
@@ -741,9 +820,9 @@ const NO_FIT: KeywordFit = { from: null, until: null, activity: null, locality: 
  * Exact age, activity, day, and area first. A category the catalog sent, or
  * the program name when it sent none, has to be the activity. When the date
  * window matches nothing, the closest real row is a different session. A
- * weekend ask with only weekday sections is that too. When nothing fits the
- * age, the closest band is the alternative. A district with no row is a
- * different part of the city, not a local match.
+ * weekend ask with only weekday sections is that too. A row whose age range
+ * excludes the child is not offered. A district with no row is a different
+ * part of the city, not a local match.
  */
 function chooseKeywordPicks(
   items: readonly ActiveNetItem[],
@@ -783,18 +862,9 @@ function chooseKeywordPicks(
             : {}),
       })),
     ).slice(0, MAX_PICKS);
-  if (weekend.length > 0) return asPicks(weekend, placeMark);
-  if (weekday.length > 0) return asPicks(weekday, 'other_session');
-  const ranked = localitySplit(pool, fit.locality)
-    .rows.map((row) => ({ row, gap: rowAgeGap(row, ageMonths) }))
-    .filter(
-      (entry): entry is { row: KeywordRow; gap: number } => entry.gap !== null && entry.gap > 0,
-    )
-    .sort((left, right) => left.gap - right.gap);
-  const near = ranked.filter((entry) => entry.gap <= 24);
-  const chosen = (near.length > 0 ? near : ranked.slice(0, 1)).map((entry) => entry.row);
-  if (chosen.length === 0) return [];
-  return asPicks(chosen, 'nearby_age');
+  if (weekend.length > 0) return asPicks(preferEntry(weekend, activity), placeMark);
+  if (weekday.length > 0) return asPicks(preferEntry(weekday, activity), 'other_session');
+  return [];
 }
 
 function laterIso(left: string | null, right: string | null): string | null {
@@ -907,8 +977,13 @@ async function readOneKeyword(
   const exact = chooseKeywordPicks(items, ageMonths, window, asked).filter(
     (pick) => !pick.alternative,
   );
-  // A page that already fits is the listing. Later pages are not on this wait.
-  if (exact.length >= MAX_PICKS || first.items.length < KEYWORD_PAGE_SIZE) {
+  // A page of entry-level fits is the listing. A higher level is not, while a
+  // later page may still hold the entry class. A short page has no later page.
+  const askedLevel = asked.activity ?? keyword;
+  if (
+    first.items.length < KEYWORD_PAGE_SIZE ||
+    (exact.length >= MAX_PICKS && !picksNeedAnotherPage(exact, askedLevel))
+  ) {
     return { items, failed: false, keyword };
   }
   // The rest of the pages together: one round trip, not one wait per page.
@@ -957,7 +1032,25 @@ async function readKeywordCatalog(
   if (parts.some((part) => part.seasonEmpty) && items.length === 0) {
     return { status: 'none', seasonEmpty: true };
   }
+  if (ageExcludes(items, ageMonths)) return { status: 'none', ageEmpty: true };
   return { status: 'none' };
+}
+
+/** A catalog row states an age, and none of those ages include this child. */
+function ageExcludes(
+  items: readonly ActiveNetItem[],
+  ageMonths: readonly number[] | undefined,
+): boolean {
+  if (!ageMonths || ageMonths.length === 0) return false;
+  const rows = keywordRows(items);
+  if (rows.length === 0) return false;
+  let excluded = false;
+  for (const row of rows) {
+    const gap = rowAgeGap(row, ageMonths);
+    if (gap === 0) return false;
+    if (gap !== null && gap > 0) excluded = true;
+  }
+  return excluded;
 }
 
 export async function readTorontoRec(
@@ -1023,7 +1116,9 @@ export async function readTorontoRec(
       return { status: 'unavailable', reason: 'activenet' };
     const picks = preferListed(chooseKeywordPicks(open.items, options.ageMonths, 'weekend', fit));
     if (picks.length > 0) return finish(picks);
-    return open.seasonEmpty ? { status: 'none', seasonEmpty: true } : { status: 'none' };
+    if (open.seasonEmpty) return { status: 'none', seasonEmpty: true };
+    if (ageExcludes(open.items, options.ageMonths)) return { status: 'none', ageEmpty: true };
+    return { status: 'none' };
   }
 
   const swimRead =
@@ -1049,20 +1144,16 @@ export async function readTorontoRec(
     fitsAge(pick.ageFit ?? '', options.ageMonths),
   );
 
-  const picks =
+  const picked =
     intent === 'swim'
       ? swimPicks
       : intent === 'skate'
         ? skatePicks
         : [...swimPicks.slice(0, 2), ...skatePicks.slice(0, 1)];
+  const picks = preferEntryPicks(picked, fit.activity ?? '');
   if (picks.length > 0) return finish(picks);
-  // Nothing this age. The closest catalog row is marked, not offered as a fit.
-  if ((intent === 'swim' || intent === 'both') && swimRead.items.length > 0) {
-    const nearest = chooseKeywordPicks(swimRead.items, options.ageMonths, null, {
-      ...fit,
-      activity: fit.activity ?? 'swim',
-    });
-    if (nearest.length > 0) return finish(nearest);
+  if ((intent === 'swim' || intent === 'both') && ageExcludes(swimRead.items, options.ageMonths)) {
+    return { status: 'none', ageEmpty: true };
   }
 
   const asked = [

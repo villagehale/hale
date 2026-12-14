@@ -335,7 +335,13 @@ export interface FriendVoiceInput {
    * This turn already searched. Absent unless a find ran or failed, so other
    * turns keep their prompt bytes. `empty` is a catalog read that fit nobody.
    */
-  search?: { ran: boolean; empty: boolean; unavailable?: boolean; seasonEmpty?: boolean };
+  search?: {
+    ran: boolean;
+    empty: boolean;
+    unavailable?: boolean;
+    seasonEmpty?: boolean;
+    ageEmpty?: boolean;
+  };
   /**
    * The parent asked for a class. A stored activity on its own is not this.
    * Absent unless this turn's search came from findAsk or findKeywords.
@@ -648,6 +654,8 @@ export interface FriendComposed {
    * signing up, more times, or another day. False when it asks a walk item.
    */
   listingNext?: boolean;
+  /** The reply is the signup acknowledgement. It does not ask the parent's name. */
+  signupAsk?: boolean;
 }
 
 export type OfferedConnector = 'gmail' | 'calendar';
@@ -3192,7 +3200,11 @@ export function judgeFriendReply(
       return { ok: false, reason: 'question', detail: 'asks_nothing' };
     }
     if ((asked ?? 0) > 1) return { ok: false, reason: 'question' };
-  } else if (input.search?.seasonEmpty === true && input.findPending !== true && (asked ?? 0) < 1) {
+  } else if (
+    (input.search?.seasonEmpty === true || input.search?.ageEmpty === true) &&
+    input.findPending !== true &&
+    (asked ?? 0) < 1
+  ) {
     return { ok: false, reason: 'question', detail: 'needs_next' };
   } else if (asked !== needed) {
     return { ok: false, reason: 'question' };
@@ -3212,8 +3224,18 @@ export function judgeFriendReply(
     input.search?.ran === true &&
     input.findLines.length > 0 &&
     input.findPending !== true;
-  if (listing && (options.asksName === true || NAME_ASK.test(trimmed))) {
+  if (
+    (listing || options.signupAsk === true) &&
+    (options.asksName === true || NAME_ASK.test(trimmed))
+  ) {
     return { ok: false, reason: 'question', detail: 'listing_next' };
+  }
+  if (
+    threadOnboardingV2Enabled() &&
+    input.catalogOutside &&
+    (options.asksName === true || NAME_ASK.test(trimmed))
+  ) {
+    return { ok: false, reason: 'question', detail: 'coverage_next' };
   }
   if (listing && (asked ?? 0) >= 1 && options.listingNext !== true && !lastDitch) {
     return { ok: false, reason: 'question', detail: 'listing_next' };
@@ -4358,6 +4380,7 @@ export async function speakFriend(
           : {}),
         ...(composed.saysNothing !== undefined ? { saysNothing: composed.saysNothing } : {}),
         ...(composed.listingNext !== undefined ? { listingNext: composed.listingNext } : {}),
+        ...(composed.signupAsk === true ? { signupAsk: true } : {}),
       };
       // A card is for one connector. The model lists what the reply offers to connect.
       const linkInPlay = judgeOptions.linkFollows === true || Boolean(judgeOptions.link);
@@ -4444,6 +4467,22 @@ export async function speakFriend(
       // is only a question keeps its words. Every other check still holds.
       if (
         !judged.ok &&
+        options.listingSend === true &&
+        judged.reason === 'question' &&
+        judged.detail === 'listing_next' &&
+        !NAME_ASK.test(prose) &&
+        judgeOptions.asksName !== true
+      ) {
+        const kept = judgeFriendReply(assembled.judgedText, judgeInput, {
+          ...judgeOptions,
+          listingNext: true,
+        });
+        if (kept.ok) judged = kept;
+      }
+      // A listing keeps its question. Dropping it is how a listing went out with none.
+      if (
+        !judged.ok &&
+        options.listingSend !== true &&
         intakeKatWalkEnabled() &&
         prompt === 'short' &&
         last &&
@@ -4745,20 +4784,25 @@ export async function speakFriend(
     (first.retry?.problem.includes("Leave the walk's next question out") === true ||
       connectorJustClosed(first.capture));
   const advanced =
-    first.fail === 'unusable' && !holdAsk ? advancedInput(input, first.capture) : null;
+    options.listingSend === true
+      ? null
+      : first.fail === 'unusable' && !holdAsk
+        ? advancedInput(input, first.capture)
+        : null;
   const retryBase = advanced?.input ?? input;
   const nextStep = judgeInputFor(retryBase, first.capture).step;
-  const askNote = holdAsk
-    ? ''
-    : declinedName
-      ? ` Then ask the next thing the way a friend would, in one short line. If that is email, ask about school and camp email, not a setup step. ${intakeKatWalkEnabled() ? 'Write it plainly, in your own words.' : 'Do not say next, next up, or to start.'} Do not describe what you see, read, or keep.`
-      : heldName
-        ? ''
-        : ZERO_QUESTION_STEPS.has(nextStep) ||
-            FLEX_QUESTION_STEPS.has(nextStep) ||
-            yesToLink(retryBase, first.capture)
+  const askNote =
+    options.listingSend === true || holdAsk
+      ? ''
+      : declinedName
+        ? ` Then ask the next thing the way a friend would, in one short line. If that is email, ask about school and camp email, not a setup step. ${intakeKatWalkEnabled() ? 'Write it plainly, in your own words.' : 'Do not say next, next up, or to start.'} Do not describe what you see, read, or keep.`
+        : heldName
           ? ''
-          : ` This message should ${askInWords(nextStep, retryBase)}.`;
+          : ZERO_QUESTION_STEPS.has(nextStep) ||
+              FLEX_QUESTION_STEPS.has(nextStep) ||
+              yesToLink(retryBase, first.capture)
+            ? ''
+            : ` This message should ${askInWords(nextStep, retryBase)}.`;
   const retryInput = {
     ...retryBase,
     retry: first.retry ? { ...first.retry, problem: `${first.retry.problem}${askNote}` } : null,
@@ -5131,7 +5175,7 @@ export function retryProblem(
     case 'postal_opener':
       return 'The first text is two short bubbles: who you are, then which city and how old the kids are. Do not lead with a postal code or a ZIP. Set placeAsk to none. Write the reply again.';
     case 'activities_again':
-      return 'You already asked what activities, lessons, or sports they do. Do not ask that again. When facts.findLines has lines, name up to two of them, then exactly one question. Do not say nothing unless facts.search ran and facts.search.empty is true. When it is empty, name the nearest alternative in the lines, or ask whether a nearby age, another part of the city, or another session would do. The reply ends with one question. Write the reply again.';
+      return 'You already asked what activities, lessons, or sports they do. Do not ask that again. When facts.findLines has lines, name up to two of them, then exactly one question. Do not say nothing unless facts.search ran and facts.search.empty is true. When it is empty, say so in ordinary words and ask whether another part of the city or another session would do. Do not offer a row outside the age. The reply ends with one question. Write the reply again.';
     case 'place_closed':
       return 'They turned the place down twice, so it is settled, and the draft asked for it again. Accept the no and ask `next`, with no code, ZIP or town in it.';
     case 'no_group_bubble':
@@ -5184,13 +5228,19 @@ export function retryProblem(
         return 'They asked something. Answer it from facts.findLines when those lines are there, in one short bubble of about 80 characters, then exactly one question. Set asksCount to 1 and parentQuestion true. Leave connectGoogle empty. connectorsOffered is empty. Do not say nothing unless facts.search ran and facts.search.empty is true. When it is empty, ask which of a nearby age, another part of the city, or another session they want. Write it again.';
       }
       if (detail === 'needs_next') {
+        if (input?.search?.ageEmpty === true) {
+          return 'Nothing is listed for that age yet. Say that, then exactly one question: another activity, another time, or a heads-up when a spot opens. Do not name a program outside that age. Set asksCount to 1 and asksName false. Do not ask their name. Write it again.';
+        }
         if (input?.search?.seasonEmpty === true) {
           return 'Nothing is listed for that season yet. Say that, then exactly one question: another season, or a class instead of a camp. Do not name a program from a different season. Set asksCount to 1 and asksName false. Do not ask their name. Write it again.';
         }
         return 'This reply asks nothing, and a search just ran. End with exactly one question about the listing: offer to sign up, show more times, or check another day. Set listingNext true and asksName false. Set asksCount to 1. Do not ask their name, a postal code, or Google. Write it again.';
       }
+      if (detail === 'coverage_next') {
+        return 'You only cover Toronto right now. Say that, then exactly one question: a heads-up when their city is added, or Toronto programs if they are nearby. Do not ask their name, a postal code, or which city. Set asksCount to 1 and asksName false. Write it again.';
+      }
       if (detail === 'listing_next') {
-        return "This reply follows a listing. The one question is about that listing: offer to sign up, show more times, or check another day. Do not ask their name, a postal code, Google, or any other item of the walk. Set listingNext true and asksName false. When a line's alternative is nearby_age, say that age does not fit and offer it as the nearest. When it is other_activity, say it is a different activity and offer it as the nearest. When it is other_session, say it is a different day or season and offer it as the nearest. When it is other_area, say it is in a different part of the city and offer it as the nearest. When price is null, say no price is posted. Write it again.";
+        return "This reply follows a listing or a signup acknowledgement. The one question is about that listing: offer to sign up, show more times, or check another day. Do not ask their name, a postal code, Google, or any other item of the walk. Set listingNext true and asksName false. When the exact ask has no match, say that in ordinary words in the parent's language, then name the alternative. Do not translate a label. When a line's alternative is nearby_age, do not offer that row. When price is null, say no price is posted. Write it again.";
       }
       if (detail === 'asks_nothing') {
         if (threadOnboardingV2Enabled() && input?.step === 'google') {
@@ -5219,9 +5269,11 @@ export function retryProblem(
     case 'invented':
       if (detail === 'unsearched_nothing' || detail === 'bare_nothing') {
         return detail === 'bare_nothing'
-          ? input?.search?.seasonEmpty === true
-            ? 'Nothing is listed for that season yet. Say that, then exactly one question: another season, or a class instead of a camp. Do not name a program from a different season. Set saysNothing true. Write it again.'
-            : 'The search came back empty. Do not stop at nothing. Name the nearest alternative in facts.findLines, or ask whether a nearby age, another part of the city, or another session would do. End with exactly one question. Set saysNothing only when facts.search.empty is true. Write it again.'
+          ? input?.search?.ageEmpty === true
+            ? 'Nothing is listed for that age yet. Say that, then exactly one question: another activity, another time, or a heads-up when a spot opens. Do not name a program outside that age. Set saysNothing true. Write it again.'
+            : input?.search?.seasonEmpty === true
+              ? 'Nothing is listed for that season yet. Say that, then exactly one question: another season, or a class instead of a camp. Do not name a program from a different season. Set saysNothing true. Write it again.'
+              : 'The search came back empty. Do not stop at nothing. Name the alternative in facts.findLines in ordinary words, or ask whether another part of the city or another session would do. End with exactly one question. Set saysNothing only when facts.search.empty is true. Write it again.'
           : 'Do not say nothing. Nothing is allowed only when facts.search ran and facts.search.empty is true. When facts.findLines has lines, name up to two and ask one question. Write it again.';
       }
       if (detail === 'registration_unposted') {

@@ -41,12 +41,15 @@ export function rawCatalogKeyword(text: string): string | null {
  * The whole message, when it is not already one catalog keyword. A capture
  * that timed out still searches this. It is not split into words.
  */
+/**
+ * The whole message, when capture timed out and it is not already one catalog
+ * keyword. The model's find fields are the intent when capture returns. This
+ * only bounds the size. It does not decide from letters, digits, or punctuation.
+ */
 export function rawAskForFind(text: string): string | null {
   const trimmed = text.replace(/\s+/gu, ' ').trim();
   if (trimmed.length < 2 || trimmed.length > 80) return null;
   if (acceptCatalogKeyword(trimmed) === trimmed) return null;
-  if (/\d/u.test(trimmed) || /[?？]/u.test(trimmed)) return null;
-  if (!/^[\p{L}][\p{L}\s'’-]*$/u.test(trimmed)) return null;
   return trimmed;
 }
 
@@ -56,7 +59,13 @@ export interface NamedFindResult {
   urls: string[];
   /** De-identified subject, for the follow-up row. Null when there is nothing safe to store. */
   subject: string | null;
-  search: { ran: boolean; empty: boolean; unavailable?: boolean; seasonEmpty?: boolean } | null;
+  search: {
+    ran: boolean;
+    empty: boolean;
+    unavailable?: boolean;
+    seasonEmpty?: boolean;
+    ageEmpty?: boolean;
+  } | null;
   pending: boolean;
   /** The city, when it is outside the Toronto catalog and no search was run. */
   catalogOutside: string | null;
@@ -116,10 +125,41 @@ function lineRecord(line: string): { name?: string; when?: string } | null {
   }
 }
 
+function tokenAt(body: string, phrase: string): number {
+  const wanted = listingWords(phrase);
+  if (wanted.length === 0) return -1;
+  const hay = listingWords(body);
+  let at = 0;
+  for (const word of wanted) {
+    const found = hay.indexOf(word, at);
+    if (found < 0) return -1;
+    at = found + 1;
+  }
+  return at - wanted.length;
+}
+
+/** A longer catalog name that also appears is the option. The shorter one is not a second option. */
+function coveredByLonger(name: string, others: readonly { name: string }[], body: string): boolean {
+  const words = listingWords(name);
+  return others.some((other) => {
+    const longer = listingWords(other.name);
+    if (longer.length <= words.length) return false;
+    if (tokenAt(body, other.name) < 0) return false;
+    let at = 0;
+    for (const word of words) {
+      const found = longer.indexOf(word, at);
+      if (found < 0) return false;
+      at = found + 1;
+    }
+    return true;
+  });
+}
+
 /**
- * The pages for the programs the reply named. A link whose program is not in
- * the reply does not go out. When the reply also names a section's when, only
- * that section's page goes out.
+ * One page per option the reply named, in the order it named them. A section
+ * whose program is not in the reply does not go out. Extra sections of a
+ * program the reply named once do not go out, unless the reply also names
+ * that section's day or time.
  */
 export function urlsNamedInListing(
   body: string,
@@ -130,21 +170,43 @@ export function urlsNamedInListing(
     const url = urls[index] ?? '';
     const record = lineRecord(line);
     if (!url || !record?.name || !phraseIn(body, record.name)) return [];
-    return [{ url, when: record.when ?? '' }];
+    return [{ url, name: record.name, when: record.when ?? '', at: tokenAt(body, record.name) }];
   });
-  if (named.length === 0) return [];
-  const placed = named.filter((entry) =>
-    entry.when
-      .split(',')
-      .map((part) => part.trim())
-      .filter((part) => part.length > 0)
-      .some((part) => {
-        const words = listingWords(part);
-        if (words.length === 0) return false;
-        return phraseIn(body, words.slice(0, 2).join(' '));
-      }),
-  );
-  const chosen = placed.length > 0 ? placed : named;
+  const options = named.filter((entry) => !coveredByLonger(entry.name, named, body));
+  if (options.length === 0) return [];
+  const byName = new Map<string, typeof options>();
+  for (const entry of options) {
+    const key = entry.name.toLowerCase();
+    const list = byName.get(key);
+    if (list) list.push(entry);
+    else byName.set(key, [entry]);
+  }
+  const chosen: { url: string; at: number }[] = [];
+  for (const group of byName.values()) {
+    const timed = group.filter((entry) => {
+      const clocks = listingWords(entry.when).filter((word) => /^\d+$/u.test(word));
+      return clocks.some((clock) => listingWords(body).includes(clock));
+    });
+    const dated =
+      timed.length > 0
+        ? timed
+        : group.filter((entry) => {
+            const day = listingWords(entry.when)[0] ?? '';
+            return day.length > 0 && listingWords(body).includes(day);
+          });
+    const byDay = new Map<string, (typeof group)[number]>();
+    for (const entry of dated) {
+      const day = listingWords(entry.when)[0] ?? entry.url;
+      if (!byDay.has(day)) byDay.set(day, entry);
+    }
+    const rows = byDay.size > 0 ? [...byDay.values()] : group.slice(0, 1);
+    for (const row of rows) {
+      const day = listingWords(row.when)[0] ?? '';
+      const at = day.length > 0 ? tokenAt(body, day) : row.at;
+      chosen.push({ url: row.url, at: at >= 0 ? at : row.at });
+    }
+  }
+  chosen.sort((left, right) => left.at - right.at);
   return uniqueUrls(chosen.map((entry) => entry.url));
 }
 
@@ -331,8 +393,15 @@ export async function runNamedFind(input: {
   if (!found.found) {
     if (found.reason === 'no_picks') {
       const empty = fromPicks([], query.query.subject);
-      if (found.seasonEmpty && empty.search) {
-        return { ...empty, search: { ...empty.search, seasonEmpty: true } };
+      if (empty.search && (found.seasonEmpty || found.ageEmpty)) {
+        return {
+          ...empty,
+          search: {
+            ...empty.search,
+            ...(found.seasonEmpty ? { seasonEmpty: true } : {}),
+            ...(found.ageEmpty ? { ageEmpty: true } : {}),
+          },
+        };
       }
       return empty;
     }

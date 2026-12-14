@@ -323,11 +323,8 @@ describe('City of Toronto recreation catalogs', () => {
       program: 'keyword',
       keyword: 'music',
     });
-    expect(read.status).toBe('picks');
-    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
-    expect(read.picks.every((pick) => !pick.url?.includes('218954'))).toBe(true);
-    expect(read.picks[0]?.alternative).toBe('nearby_age');
-    expect(read.picks[0]?.name).toBe('Making Music');
+    expect(read.status).toBe('none');
+    expect(read.picks).toBeUndefined();
   });
 
   it('drops a full music section and offers the nearest age when nothing fits', async () => {
@@ -521,7 +518,7 @@ describe('City of Toronto recreation catalogs', () => {
     ]);
   });
 
-  it('says a 3-year-old misses an advanced class and offers it as the nearest', async () => {
+  it('does not offer an advanced class whose age excludes a 3-year-old', async () => {
     const read = await readTorontoRec(QUERY, {
       ageMonths: [36],
       client: catalogClient([
@@ -538,10 +535,9 @@ describe('City of Toronto recreation catalogs', () => {
       keyword: 'swim lessons',
       fit: { activity: 'swim', locality: null, from: null, until: null },
     });
-    expect(read.status).toBe('picks');
-    if (read.status !== 'picks' || !read.picks?.[0]) throw new Error('expected a nearest row');
-    expect(read.picks[0].name).toBe('Advanced Swim');
-    expect(read.picks[0].alternative).toBe('nearby_age');
+    expect(read.status).toBe('none');
+    expect(read.ageEmpty).toBe(true);
+    expect(read.picks).toBeUndefined();
   });
 
   it('does not present hockey skills as skating lessons', async () => {
@@ -821,10 +817,9 @@ describe('City of Toronto recreation catalogs', () => {
       keyword: 'swim lessons',
       fit: { activity: 'swim', locality: null, from: null, until: null },
     });
-    expect(read.status).toBe('picks');
-    if (read.status !== 'picks' || !read.picks?.[0]) throw new Error('expected nearest');
-    expect(read.picks[0].alternative).toBe('nearby_age');
-    expect(read.picks[0].name).toContain('ages 5-16');
+    expect(read.status).toBe('none');
+    expect(read.ageEmpty).toBe(true);
+    expect(read.picks).toBeUndefined();
   });
 
   it('keeps an open maximum of 0 as no maximum', async () => {
@@ -958,10 +953,9 @@ describe('City of Toronto recreation catalogs', () => {
       ]),
       program: 'swim',
     });
-    expect(read.status).toBe('picks');
-    if (read.status !== 'picks' || !read.picks?.[0]) throw new Error('expected nearest');
-    expect(read.picks[0].name).toContain('Ultra Swim');
-    expect(read.picks[0].alternative).toBe('nearby_age');
+    expect(read.status).toBe('none');
+    expect(read.ageEmpty).toBe(true);
+    expect(read.picks).toBeUndefined();
   });
 
   it('does not offer a 6-to-8 class as a fit for a 3-year-old', async () => {
@@ -980,7 +974,9 @@ describe('City of Toronto recreation catalogs', () => {
       keyword: 'volleyball',
       fit: { activity: 'volleyball', locality: null, from: null, until: null },
     });
-    expect(read.status === 'picks' && read.picks?.[0]?.alternative).toBe('nearby_age');
+    expect(read.status).toBe('none');
+    expect(read.ageEmpty).toBe(true);
+    expect(read.picks).toBeUndefined();
   });
 
   it('does not offer an adapted swim when the ask is not adapted', async () => {
@@ -1181,6 +1177,32 @@ describe('City of Toronto recreation catalogs', () => {
     expect(seen.some((call) => call.categoryIds?.includes('47'))).toBe(true);
     expect(seen.some((call) => call.categoryIds?.includes('82'))).toBe(false);
     expect(read.status === 'picks' && read.picks?.[0]?.name).toBe('Dance Basics');
+  });
+
+  it('keeps the entry level when the ask did not name one', async () => {
+    const read = await readTorontoRec(QUERY, {
+      ageMonths: [36],
+      client: catalogClient([
+        row({
+          id: 1,
+          name: 'Learn To Skate - Advanced',
+          age_min_year: 3,
+          age_max_year: 6,
+        }),
+        row({
+          id: 2,
+          name: 'Learn To Skate - Beginner',
+          age_min_year: 3,
+          age_max_year: 6,
+        }),
+      ]),
+      program: 'keyword',
+      keyword: 'skate',
+      fit: { activity: 'skate', locality: null, from: null, until: null },
+    });
+    expect(read.status === 'picks' && read.picks?.map((pick) => pick.name)).toEqual([
+      'Learn To Skate - Beginner',
+    ]);
   });
 
   it('sends skating to the class catalog', () => {
