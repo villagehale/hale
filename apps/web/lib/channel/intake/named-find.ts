@@ -1,5 +1,5 @@
-import { acceptCatalogKeyword, catalogForKeyword } from '~/lib/channel/activity/catalog-keyword';
-import { deidentifyActivityQuery } from '~/lib/channel/activity/deidentify';
+import { acceptCatalogKeywords, catalogForKeywords } from '~/lib/channel/activity/catalog-keyword';
+import { deidentifyActivityQuery, namesAPerson } from '~/lib/channel/activity/deidentify';
 import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
 import { isTorontoTown } from '~/lib/channel/activity/toronto-rec';
 import { dayKeyIn } from '~/lib/plan/spine';
@@ -16,13 +16,15 @@ import { dayKeyIn } from '~/lib/plan/spine';
 export const NAMED_FIND_BUDGET_MS = 8_000;
 
 export interface NamedFindResult {
-  status: 'picks' | 'empty' | 'pending' | 'unavailable' | 'not_configured' | 'refused';
+  status: 'picks' | 'empty' | 'pending' | 'unavailable' | 'not_configured' | 'refused' | 'outside';
   lines: string[];
   urls: string[];
   /** De-identified subject, for the follow-up row. Null when there is nothing safe to store. */
   subject: string | null;
   search: { ran: boolean; empty: boolean; unavailable?: boolean } | null;
   pending: boolean;
+  /** The city, when it is outside the Toronto catalog and no search was run. */
+  catalogOutside: string | null;
 }
 
 export function namedFindLine(pick: ActivityPick): string {
@@ -54,6 +56,7 @@ function fromPicks(picks: readonly ActivityPick[], subject: string | null): Name
       subject,
       search: { ran: true, empty: true },
       pending: false,
+      catalogOutside: null,
     };
   }
   return {
@@ -63,6 +66,7 @@ function fromPicks(picks: readonly ActivityPick[], subject: string | null): Name
     subject,
     search: { ran: true, empty: false },
     pending: false,
+    catalogOutside: null,
   };
 }
 
@@ -70,14 +74,31 @@ export async function runNamedFind(input: {
   finder: ActivityFinder | null;
   town: string | null;
   keyword: string | null;
+  keywords?: readonly string[] | null;
   window: 'weekend' | null;
   ageMonths: readonly number[];
   now: Date;
   timeZone: string | null;
   householdNames: readonly string[];
 }): Promise<NamedFindResult> {
-  const keyword = acceptCatalogKeyword(input.keyword);
-  const choice = catalogForKeyword(keyword, input.window);
+  const town = input.town?.trim() ?? '';
+  if (town !== '' && !isTorontoTown(town)) {
+    console.info({ outcome: 'outside' }, 'cold-start find: city is outside the catalog');
+    return {
+      status: 'outside',
+      lines: [],
+      urls: [],
+      subject: null,
+      search: null,
+      pending: false,
+      catalogOutside: town,
+    };
+  }
+  const keywords = acceptCatalogKeywords([
+    ...(input.keyword ? [input.keyword] : []),
+    ...(input.keywords ?? []),
+  ]).filter((word) => !namesAPerson(word, input.householdNames));
+  const choice = catalogForKeywords(keywords, input.window);
   if (!input.finder) {
     console.info({ outcome: 'not_configured' }, 'cold-start find: skipped: not_configured');
     return {
@@ -87,10 +108,11 @@ export async function runNamedFind(input: {
       subject: null,
       search: { ran: false, empty: false, unavailable: true },
       pending: false,
+      catalogOutside: null,
     };
   }
   const subjectSeed =
-    choice.keyword ?? (choice.program === 'weekend' ? 'weekend drop-in' : choice.program);
+    choice.keywords[0] ?? (choice.program === 'weekend' ? 'weekend drop-in' : choice.program);
   const today = input.timeZone ? dayKeyIn(input.now, input.timeZone) : null;
   const query = deidentifyActivityQuery({
     subject: subjectSeed,
@@ -108,6 +130,7 @@ export async function runNamedFind(input: {
       subject: null,
       search: { ran: false, empty: false, unavailable: true },
       pending: false,
+      catalogOutside: null,
     };
   }
   const toronto = isTorontoTown(query.query.town);
@@ -120,7 +143,15 @@ export async function runNamedFind(input: {
       budgetMs: NAMED_FIND_BUDGET_MS,
       signal: controller.signal,
       reads: 'parallel',
-      ...(toronto ? { toronto: { catalog: choice.program, keyword: choice.keyword } } : {}),
+      ...(toronto
+        ? {
+            toronto: {
+              catalog: choice.program,
+              keyword: choice.keywords[0] ?? null,
+              ...(choice.keywords.length > 0 ? { keywords: choice.keywords } : {}),
+            },
+          }
+        : {}),
     })
     .then(
       (found) => ({ kind: 'done' as const, found }),
@@ -141,6 +172,7 @@ export async function runNamedFind(input: {
       subject: query.query.subject,
       search: null,
       pending: true,
+      catalogOutside: null,
     };
   }
   if (raced.kind === 'error') {
@@ -155,6 +187,7 @@ export async function runNamedFind(input: {
       subject: query.query.subject,
       search: null,
       pending: true,
+      catalogOutside: null,
     };
   }
   const found = raced.found;
@@ -171,6 +204,7 @@ export async function runNamedFind(input: {
           ? { ran: false, empty: false, unavailable: true }
           : null,
       pending: found.reason !== 'client_unavailable',
+      catalogOutside: null,
     };
   }
   return fromPicks(found.picks, query.query.subject);

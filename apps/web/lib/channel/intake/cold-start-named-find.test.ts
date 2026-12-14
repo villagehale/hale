@@ -90,6 +90,7 @@ it('answers a music ask during the cold start with a listing, never a bare nothi
 
   await say('Hey Hale (via eemf)');
   await say('Toronto, 3');
+  expect(calls).toHaveLength(0);
   await say('A');
   const before = transport.bodies().length;
   await say("I'm looking for music classes");
@@ -103,6 +104,69 @@ it('answers a music ask during the cold start with a listing, never a bare nothi
   expect(sent).toMatch(/\?/);
   expect(sent).not.toContain(BARE_NOTHING);
   expect((await loadOpenSession(fake.db, PHONE))?.state).toBe('awaiting_cold_start');
+});
+
+it('searches when the activities answer names an activity and never sets findAsk', async () => {
+  const calls: { query: ActivityQuery; options?: ActivityFindOptions }[] = [];
+  const finder: ActivityFinder = {
+    async find(query, options) {
+      calls.push({ query, options });
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'Ultra Swim',
+            ageFit: 'Age at least 3 yrs but less than 6 yrs,',
+            when: 'Thursdays 6:00 PM',
+            price: null,
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: 'https://www.toronto.ca/explore-enjoy/recreation/swimming/',
+          },
+        ],
+      };
+    },
+  };
+  const { fake, transport, deps } = harness(finder);
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 3');
+  await say('A');
+  const before = transport.bodies().length;
+  await say('swim');
+  const swim = calls.filter((call) => call.options?.toronto?.catalog === 'swim');
+  expect(swim.length).toBeGreaterThan(0);
+  expect(swim[0]?.options?.ageMonths).toContain(36);
+  const sent = transport.bodies().slice(before).join('\n');
+  expect(sent).toMatch(/Ultra Swim/);
+  expect(sent).toMatch(/\?/);
+  expect(sent).not.toBe('What should I call you?');
+});
+
+it('says what it can look up for a city outside the catalog, without a web search', async () => {
+  const calls: { query: ActivityQuery; options?: ActivityFindOptions }[] = [];
+  const finder: ActivityFinder = {
+    async find(query, options) {
+      calls.push({ query, options });
+      return { found: false, reason: 'no_picks' };
+    },
+  };
+  const { fake, transport, deps } = harness(finder);
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+  await say('Hey Hale (via eemf)');
+  await say('Mississauga, 3');
+  await say('A');
+  const before = calls.length;
+  const beforeBodies = transport.bodies().length;
+  await say("I'm looking for music classes");
+  expect(calls.length).toBe(before);
+  const sent = transport.bodies().slice(beforeBodies).join('\n');
+  expect(sent).toMatch(/Toronto/);
+  expect(sent).toMatch(/Mississauga/);
+  expect(sent).toMatch(/\?/);
+  expect(sent).not.toContain(BARE_NOTHING);
 });
 
 function harness(finder: ActivityFinder): {
@@ -150,6 +214,18 @@ function inbound(transport: FakeTransport, body: string): InboundMessage {
 
 async function compose(input: FriendVoiceInput) {
   const words = input.parentWords.trim();
+  if (words === 'Mississauga, 3') {
+    return withModelFields(input, {
+      reply: 'Mississauga, and a 3-year-old. What are their names?',
+      asks: true,
+      capture: {
+        ...EMPTY_ONBOARDING_CAPTURE,
+        city: 'Mississauga',
+        children: [{ name: null, ageMonths: 36, agePrecision: 'years' as const }],
+        language: 'en' as const,
+      },
+    });
+  }
   if (words === 'Toronto, 3') {
     return withModelFields(input, {
       reply: 'Toronto, and a 3-year-old. What are their names?',
@@ -173,7 +249,41 @@ async function compose(input: FriendVoiceInput) {
       },
     };
   }
+  if (words === 'swim') {
+    if (input.findLines.length === 0 && input.search?.ran !== true) {
+      return withModelFields(input, {
+        reply: 'What should I call you?',
+        asks: true,
+        capture: {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          activities: [{ child: 'A', activity: 'swim', when: null }],
+          language: 'en' as const,
+        },
+      });
+    }
+    return withModelFields(input, {
+      reply: 'I found Ultra Swim.\n\nWant that one?',
+      asks: true,
+      capture: {
+        ...EMPTY_ONBOARDING_CAPTURE,
+        activities: [{ child: 'A', activity: 'swim', when: null }],
+        language: 'en' as const,
+      },
+    });
+  }
   if (/music classes/i.test(words)) {
+    if (input.catalogOutside) {
+      return withModelFields(input, {
+        reply: `I look up City of Toronto programs. I don't have ${input.catalogOutside}'s list yet.\n\nWhat else should I look for?`,
+        asks: true,
+        capture: {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          findAsk: 'music',
+          activities: [{ child: 'A', activity: 'music', when: null }],
+          language: 'en' as const,
+        },
+      });
+    }
     const lines = input.findLines;
     if (lines.length === 0 && input.search?.ran !== true) {
       return withModelFields(input, {

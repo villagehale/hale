@@ -306,6 +306,11 @@ export interface FriendVoiceInput {
    * so a turn without it keeps its prompt bytes. The model asks which one.
    */
   placeAmbiguous?: boolean;
+  /**
+   * The place is outside the City of Toronto catalog. The city name, so the
+   * reply can say what Hale can look up. Absent on every other turn.
+   */
+  catalogOutside?: string | null;
   agesLabel: string | null;
   ageMonths: readonly number[];
   /** Each kid by name and age, so a line's age fit can be matched to the right kid. */
@@ -994,6 +999,7 @@ const replyFields = z.object({
   googleLater: z.boolean().optional().catch(undefined),
   handOff: z.string().nullable().optional().catch(undefined),
   findAsk: z.string().nullable().optional().catch(undefined),
+  findKeywords: z.array(z.string()).optional().catch(undefined),
   findWindow: z.enum(['weekend']).nullable().optional().catch(undefined),
   saysNothing: z.boolean().optional().catch(undefined),
   // Optional with no default, so a turn whose tool has no such field still parses.
@@ -1501,7 +1507,14 @@ const THREAD_V2_FIELDS_JSON = {
   findAsk: {
     type: ['string', 'null'],
     description:
-      'A short catalog keyword when they asked you to find a class, lesson, sport, camp, or program: music, art, dance, soccer, gymnastics, camp, swim, skate, or the words they used, at most four words. Null when they did not ask you to find something.',
+      'The first catalog keyword when they named an activity or asked you to find one: music, art, dance, soccer, gymnastics, camp, swim, skate. Null when they did not.',
+  },
+  findKeywords: {
+    type: 'array',
+    items: { type: 'string' },
+    maxItems: 3,
+    description:
+      'Up to 3 catalog keywords or synonyms for that search. art, young artist, painting. music, making music. No age and no name. Empty when they did not name an activity.',
   },
   findWindow: {
     type: ['string', 'null'],
@@ -1959,6 +1972,7 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
       // The town a ZIP is. Absent when this message has no ZIP, so other turns keep their bytes.
       ...(input.zipTown ? { zipTown: input.zipTown } : {}),
       ...(input.placeAmbiguous ? { placeAmbiguous: true } : {}),
+      ...(input.catalogOutside ? { catalogOutside: input.catalogOutside } : {}),
       // Absent unless set, so a turn without it keeps its prompt bytes.
       ...(input.coarseCodeAsked === true ? { coarseCodeAsked: true } : {}),
       agesLabel: input.agesLabel,
@@ -2375,6 +2389,7 @@ export function friendFactSlots(input: FriendVoiceInput, link?: string | null): 
   if (input.activity) slots.push(input.activity);
   if (input.day) slots.push(input.day);
   if (input.parentName) slots.push(input.parentName);
+  if (input.catalogOutside) slots.push(input.catalogOutside, 'Toronto', 'City of Toronto');
   if (input.connector === 'gcal') slots.push('calendar', 'calendrier');
   if (input.connector === 'gmail') slots.push('gmail', 'Gmail');
   // VIL-721. The one link connects both, and the screen in front of it is a fact the
@@ -5121,6 +5136,7 @@ function factsOnly(capture: OnboardingCapture): OnboardingCapture {
     ...(capture.ageGiven === true ? { ageGiven: true } : {}),
     ...(capture.activities !== undefined ? { activities: capture.activities } : {}),
     ...(capture.findAsk ? { findAsk: capture.findAsk } : {}),
+    ...(capture.findKeywords ? { findKeywords: capture.findKeywords } : {}),
     ...(capture.findWindow ? { findWindow: capture.findWindow } : {}),
     ...googleDeclineKept(capture),
   };
@@ -5503,6 +5519,7 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
       ...(value.googleLater !== undefined ? { googleLater: value.googleLater } : {}),
       ...(value.handOff !== undefined ? { handOff: value.handOff } : {}),
       ...(typeof value.findAsk === 'string' ? { findAsk: value.findAsk } : {}),
+      ...(Array.isArray(value.findKeywords) ? { findKeywords: value.findKeywords } : {}),
       ...(value.findWindow === 'weekend' ? { findWindow: 'weekend' as const } : {}),
     },
     ahaMention: value.ahaMention,

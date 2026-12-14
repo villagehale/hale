@@ -14,7 +14,7 @@ import { loadCronSkill } from '~/lib/cron/skill';
 import { parentFacingActivityUrl } from '~/lib/format/http-url';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import { REGISTRATION_PLATFORM_HOST_MARKERS } from '~/lib/signup/plan/towns';
-import { acceptCatalogKeyword } from './catalog-keyword';
+import { acceptCatalogKeywords } from './catalog-keyword';
 import type { ActivityQuery } from './deidentify';
 import { type GroundingEvidence, namesAVenue, readEvidence } from './evidence';
 import {
@@ -292,6 +292,8 @@ export interface ActivityFindOptions {
   toronto?: {
     catalog: 'swim' | 'skate' | 'both' | 'keyword' | 'weekend';
     keyword?: string | null;
+    /** Up to three catalog words or synonyms. Searched together. */
+    keywords?: readonly string[];
   };
 }
 
@@ -1084,6 +1086,7 @@ const TORONTO_PROGRAMS = ['swim', 'skate', 'both', 'keyword', 'weekend', 'none']
 const torontoProgramSchema = z.object({
   toronto_program: z.enum(TORONTO_PROGRAMS),
   keyword: z.string().nullable().optional().catch(null),
+  keywords: z.array(z.string()).optional().catch(undefined),
 });
 
 const torontoProgramJsonSchema = {
@@ -1099,7 +1102,14 @@ const torontoProgramJsonSchema = {
     keyword: {
       type: ['string', 'null'],
       description:
-        'The ActiveNet word when toronto_program is keyword, or a sport named with a weekend. One or two words, no age and no name. Null for swim, skate, both, and none.',
+        'The first ActiveNet word when toronto_program is keyword, or a sport named with a weekend. One or two words, no age and no name. Null for swim, skate, both, and none. May repeat the first of keywords.',
+    },
+    keywords: {
+      type: 'array',
+      items: { type: 'string' },
+      maxItems: 3,
+      description:
+        'Up to 3 ActiveNet words or synonyms when toronto_program is keyword, or a sport named with a weekend. art, young artist, painting. music, making music. No age and no name. Empty for swim, skate, both, and none.',
     },
   },
   required: ['toronto_program'],
@@ -1112,7 +1122,7 @@ const torontoProgramJsonSchema = {
 async function classifyTorontoProgram(
   client: () => AgentClient,
   query: ActivityQuery,
-): Promise<{ program: TorontoProgram; keyword: string | null }> {
+): Promise<{ program: TorontoProgram; keywords: string[] }> {
   let resolved: AgentClient;
   try {
     resolved = client();
@@ -1136,9 +1146,17 @@ async function classifyTorontoProgram(
     schema: torontoProgramSchema,
     maxTokens: 1024,
   });
-  const keyword = acceptCatalogKeyword(value.keyword);
-  if (value.toronto_program === 'keyword' && !keyword) return { program: 'none', keyword: null };
-  return { program: value.toronto_program, keyword };
+  const keywords = acceptCatalogKeywords([
+    ...(typeof value.keyword === 'string' ? [value.keyword] : []),
+    ...(value.keywords ?? []),
+  ]);
+  if (value.toronto_program === 'keyword' && keywords.length === 0) {
+    return { program: 'none', keywords: [] };
+  }
+  if (value.toronto_program !== 'keyword' && value.toronto_program !== 'weekend') {
+    return { program: value.toronto_program, keywords: [] };
+  }
+  return { program: value.toronto_program, keywords };
 }
 
 export function createActivityFinder(
@@ -1165,6 +1183,10 @@ export function createActivityFinder(
             ageMonths: options.ageMonths,
             program: options.toronto.catalog,
             ...(options.toronto.keyword ? { keyword: options.toronto.keyword } : {}),
+            ...(options.toronto.keywords && options.toronto.keywords.length > 0
+              ? { keywords: options.toronto.keywords }
+              : {}),
+            ...(options.signal ? { signal: options.signal } : {}),
             client: deps?.torontoClient,
           });
           if (read.status === 'picks' && read.picks && read.picks.length > 0) {
@@ -1177,12 +1199,12 @@ export function createActivityFinder(
         }
         if (isTorontoTown(query.town)) {
           let program: TorontoProgram = 'none';
-          let keyword: string | null = null;
+          let keywords: string[] = [];
           if (!deps?.readToronto) {
             try {
               const choice = await classifyTorontoProgram(client, query);
               program = choice.program;
-              keyword = choice.keyword;
+              keywords = choice.keywords;
             } catch (err) {
               if (err instanceof ActivityUnresolvable && err.reason === 'client_unavailable') {
                 return { found: false, reason: 'client_unavailable' };
@@ -1200,7 +1222,9 @@ export function createActivityFinder(
               ? {}
               : {
                   program,
-                  ...(keyword ? { keyword } : {}),
+                  ...(keywords[0] ? { keyword: keywords[0] } : {}),
+                  ...(keywords.length > 0 ? { keywords } : {}),
+                  ...(options?.signal ? { signal: options.signal } : {}),
                   client: deps?.torontoClient,
                 }),
           });

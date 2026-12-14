@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import artFixture from './fixtures/toronto-activenet-art.json';
 import musicFixture from './fixtures/toronto-activenet-music.json';
 import swimFixture from './fixtures/toronto-activenet-swim.json';
 import skateFixture from './fixtures/toronto-dropin-skate.json';
@@ -340,6 +341,53 @@ describe('City of Toronto recreation catalogs', () => {
         keyword: 'music',
       }),
     ).toEqual({ status: 'none' });
+  });
+
+  it('returns Young Artist for a 3-year-old when art is searched with its synonym', async () => {
+    let inflight = 0;
+    let maxInflight = 0;
+    const seen: { keyword: string; dateAfter: string | null; page?: number }[] = [];
+    const client: TorontoRecClient = {
+      async activeNet(input) {
+        inflight += 1;
+        maxInflight = Math.max(maxInflight, inflight);
+        seen.push(input);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        inflight -= 1;
+        if (input.keyword === 'young artist') return artFixture.youngArtist as ActiveNetItem[];
+        if (input.keyword === 'art') return artFixture.art as ActiveNetItem[];
+        return [];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'art' },
+      {
+        ageMonths: [36],
+        client,
+        program: 'keyword',
+        keywords: ['art', 'young artist', 'painting', 'crafts'],
+      },
+    );
+    expect(maxInflight).toBeGreaterThan(1);
+    expect(seen.map((call) => call.keyword).sort()).toEqual(['art', 'painting', 'young artist']);
+    const body = JSON.stringify(seen);
+    expect(body).not.toMatch(/nora/i);
+    expect(body).not.toMatch(/min_age/);
+    expect(body).not.toMatch(/\b36\b/);
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks[0]?.name).toBe('Young Artist');
+    expect(read.picks[0]?.url).toContain('206912');
+    expect(read.picks[0]?.price).toBe('$63.72');
+    expect(read.picks[0]?.openings).toBe(8);
+    expect(read.picks[0]?.alternative).toBeUndefined();
+    expect(read.picks.some((pick) => pick.url?.includes('218951'))).toBe(false);
   });
 
   it('sends the model keyword for art, dance, soccer, gymnastics, and camp', async () => {

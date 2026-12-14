@@ -1,3 +1,4 @@
+import { acceptCatalogKeywords } from '~/lib/channel/activity/catalog-keyword';
 import type { ActivityQuery } from '~/lib/channel/activity/deidentify';
 import type { ActivityPick } from '~/lib/channel/activity/lane';
 import { ageGapMonths, fitsHouseholdAges } from '~/lib/channel/intake/pick-fit';
@@ -510,16 +511,17 @@ function chooseKeywordPicks(
   return sortKeyword(chosen).slice(0, MAX_PICKS);
 }
 
-async function readKeywordCatalog(
+async function readOneKeyword(
   client: TorontoRecClient,
   keyword: string,
   today: string | null,
   ageMonths: readonly number[] | undefined,
   window: 'weekend' | null,
-): Promise<TorontoRecRead> {
+  signal: AbortSignal | undefined,
+): Promise<{ items: ActiveNetItem[]; failed: boolean }> {
   const items: ActiveNetItem[] = [];
-  let failed = false;
   for (let page = 1; page <= KEYWORD_PAGES; page += 1) {
+    if (signal?.aborted) break;
     try {
       const rows = await client.activeNet({ keyword, dateAfter: today, page });
       items.push(...rows);
@@ -528,16 +530,39 @@ async function readKeywordCatalog(
       );
       if (exact.length >= MAX_PICKS || rows.length < KEYWORD_PAGE_SIZE) break;
     } catch (error) {
+      if (signal?.aborted) break;
       console.error({ reason: 'activenet' }, 'activity lane: toronto official read failed');
       void error;
-      failed = items.length === 0;
-      break;
+      return { items, failed: items.length === 0 };
     }
   }
+  return { items, failed: false };
+}
+
+/**
+ * One ActiveNet word per search, run together under the caller's signal.
+ * Rows are merged and deduped, then exact age fits are chosen once, so a
+ * synonym that fits the child beats a nearer page that does not.
+ */
+async function readKeywordCatalog(
+  client: TorontoRecClient,
+  keywords: readonly string[],
+  today: string | null,
+  ageMonths: readonly number[] | undefined,
+  window: 'weekend' | null,
+  signal?: AbortSignal,
+): Promise<TorontoRecRead> {
+  const words = acceptCatalogKeywords([...keywords]);
+  if (words.length === 0) return { status: 'skip' };
+  const parts = await Promise.all(
+    words.map((keyword) => readOneKeyword(client, keyword, today, ageMonths, window, signal)),
+  );
+  const items = parts.flatMap((part) => part.items);
   const picks = chooseKeywordPicks(items, ageMonths, window);
   if (picks.length > 0) return finish(picks);
-  if (failed) return { status: 'unavailable', reason: 'activenet' };
-  if (items.length > 0) return { status: 'none' };
+  if (parts.some((part) => part.failed) && items.length === 0) {
+    return { status: 'unavailable', reason: 'activenet' };
+  }
   return { status: 'none' };
 }
 
@@ -571,22 +596,30 @@ export async function readTorontoRec(
     program?: TorontoProgram;
     /** ActiveNet word for `keyword` and `weekend`. Never a child's name or age. */
     keyword?: string;
+    /** Up to three synonyms. When set, they are the search. `keyword` is the fallback. */
+    keywords?: readonly string[];
+    /** Stops every keyword read together. Absent, each fetch keeps its own timeout. */
+    signal?: AbortSignal;
   } = {},
 ): Promise<TorontoRecRead> {
   if (!isTorontoTown(query.town)) return { status: 'skip' };
   const intent = options.program ?? 'none';
   if (intent === 'none') return { status: 'skip' };
-  const client = options.client ?? defaultTorontoRecClient();
+  const client = options.client ?? defaultTorontoRecClient(options.signal);
   const today = todayOf(query);
+  const words = acceptCatalogKeywords(
+    options.keywords && options.keywords.length > 0
+      ? [...options.keywords]
+      : (options.keyword ?? ''),
+  );
   if (intent === 'keyword') {
-    const keyword = options.keyword?.trim() ?? '';
-    if (keyword === '') return { status: 'skip' };
-    return readKeywordCatalog(client, keyword, today, options.ageMonths, null);
+    if (words.length === 0) return { status: 'skip' };
+    return readKeywordCatalog(client, words, today, options.ageMonths, null, options.signal);
   }
   if (intent === 'weekend') {
-    const keyword = options.keyword?.trim() ?? '';
-    if (keyword !== '')
-      return readKeywordCatalog(client, keyword, today, options.ageMonths, 'weekend');
+    if (words.length > 0) {
+      return readKeywordCatalog(client, words, today, options.ageMonths, 'weekend', options.signal);
+    }
     return readWeekendDropIn(client, today, options.ageMonths);
   }
 
@@ -634,7 +667,7 @@ export async function readTorontoRec(
   return { status: 'skip' };
 }
 
-function defaultTorontoRecClient(): TorontoRecClient {
+function defaultTorontoRecClient(signal?: AbortSignal): TorontoRecClient {
   return {
     activeNet: async ({ keyword, dateAfter, page: pageNumber }) => {
       const body = {
@@ -664,6 +697,7 @@ function defaultTorontoRecClient(): TorontoRecClient {
           page_info: JSON.stringify(page),
         },
         body: JSON.stringify(body),
+        ...(signal ? { signal } : {}),
       });
       const items = (payload as { body?: { activity_items?: ActiveNetItem[] } }).body
         ?.activity_items;
@@ -691,9 +725,10 @@ function defaultTorontoRecClient(): TorontoRecClient {
 }
 
 async function readJson(url: string, init?: RequestInit): Promise<unknown> {
+  const timeout = AbortSignal.timeout(FETCH_MS);
   const response = await fetch(url, {
     ...init,
-    signal: AbortSignal.timeout(FETCH_MS),
+    signal: init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
     headers: {
       Accept: 'application/json',
       ...(init?.headers ?? {}),

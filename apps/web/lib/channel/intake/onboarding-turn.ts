@@ -1,4 +1,4 @@
-import { acceptCatalogKeyword, acceptCatalogWindow } from '~/lib/channel/activity/catalog-keyword';
+import { acceptCatalogKeywords, acceptCatalogWindow } from '~/lib/channel/activity/catalog-keyword';
 import {
   type ParentRoleGuess,
   acceptParentRole,
@@ -128,6 +128,8 @@ export interface OnboardingCapture {
   handOff?: WalkHandOff | null;
   /** Lit only. The catalog word when they asked for a class. Absent when they did not. */
   findAsk?: string;
+  /** Lit only. Up to three catalog words or synonyms for that search. */
+  findKeywords?: string[];
   /** Lit only. They want this weekend. Absent otherwise. */
   findWindow?: 'weekend';
   /**
@@ -687,7 +689,11 @@ function threadV2CaptureFields(row: Record<string, unknown>): Partial<Onboarding
       return accepted ? [accepted] : [];
     }),
   );
-  const findAsk = acceptCatalogKeyword(row.findAsk);
+  const findKeywords = acceptCatalogKeywords([
+    ...(typeof row.findAsk === 'string' ? [row.findAsk] : []),
+    ...(Array.isArray(row.findKeywords) ? row.findKeywords : []),
+  ]);
+  const findAsk = findKeywords[0];
   const findWindow = acceptCatalogWindow(row.findWindow);
   return {
     activities,
@@ -695,7 +701,7 @@ function threadV2CaptureFields(row: Record<string, unknown>): Partial<Onboarding
     connectGoogle: acceptBool(row.connectGoogle),
     googleLater: row.googleLater === true,
     handOff: acceptWalkHandOff(row.handOff),
-    ...(findAsk ? { findAsk } : {}),
+    ...(findAsk ? { findAsk, findKeywords } : {}),
     ...(findWindow ? { findWindow } : {}),
   };
 }
@@ -839,10 +845,17 @@ function mergeThreadV2(
     capture.connectGoogle !== undefined ||
     capture.googleLater !== undefined ||
     capture.findAsk !== undefined ||
+    capture.findKeywords !== undefined ||
     capture.findWindow !== undefined;
   if (!carries(prior) && !carries(next)) return {};
   const priorActivities = prior.activities ?? [];
   const activities = [...priorActivities, ...newActivities(priorActivities, next.activities ?? [])];
+  const findKeywords = acceptCatalogKeywords([
+    ...(next.findAsk ? [next.findAsk] : []),
+    ...(next.findKeywords ?? []),
+    ...(prior.findAsk ? [prior.findAsk] : []),
+    ...(prior.findKeywords ?? []),
+  ]);
   return {
     activities,
     activitiesNone:
@@ -850,7 +863,7 @@ function mergeThreadV2(
     connectGoogle: next.connectGoogle ?? prior.connectGoogle ?? null,
     handOff: next.handOff ?? null,
     googleLater: next.googleLater === true || prior.googleLater === true,
-    ...(next.findAsk || prior.findAsk ? { findAsk: next.findAsk ?? prior.findAsk } : {}),
+    ...(findKeywords[0] ? { findAsk: findKeywords[0], findKeywords } : {}),
     ...(next.findWindow || prior.findWindow
       ? { findWindow: next.findWindow ?? prior.findWindow }
       : {}),

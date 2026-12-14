@@ -6,6 +6,7 @@ import { signupFunnelExtras } from '~/lib/analytics/funnel';
 import { noteMessage } from '~/lib/analytics/product-hooks';
 import { captureServerEvent, captureWebEvent, hashFamilyId } from '~/lib/analytics/server-capture';
 import { connectLinkFamilyEnabled } from '~/lib/auth/connect-link-family';
+import { acceptCatalogKeywords } from '~/lib/channel/activity/catalog-keyword';
 import {
   defaultActivityPromisePorts,
   recordActivityPromise,
@@ -3936,6 +3937,19 @@ async function recordOnboardingChoices(
 }
 
 /**
+ * Catalog words for this turn. The model sets findAsk and findKeywords. An
+ * answer to the activities question sets activities and may not set findAsk;
+ * those words are the search too. Health stays off the catalog.
+ */
+function keywordsForFind(capture: OnboardingCapture): string[] {
+  return acceptCatalogKeywords([
+    ...(capture.findAsk ? [capture.findAsk] : []),
+    ...(capture.findKeywords ?? []),
+    ...(capture.activities ?? []).flatMap((item) => (item.health ? [] : [item.activity])),
+  ]);
+}
+
+/**
  * VIL-392 / VIL-417. The turn after the activity map. The model reads the
  * message, stores what it extracted, and writes the reply for the first item
  * still missing: the parent's name, Gmail, calendar, the schedule, then the
@@ -4192,7 +4206,8 @@ async function friendColdTurn(
     }
   }
   if (!alreadyRecorded && (await handedOff())) return { status: 'duplicate' };
-  const findAsk = spoken.capture.findAsk ?? null;
+  const findKeywords = keywordsForFind(spoken.capture);
+  const findAsk = findKeywords[0] ?? null;
   const findWindow = spoken.capture.findWindow === 'weekend' ? 'weekend' : null;
   if (
     threadOnboardingV2Enabled() &&
@@ -4203,6 +4218,7 @@ async function friendColdTurn(
       finder: deps.weekFinder ?? null,
       town: session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
       keyword: findAsk,
+      keywords: findKeywords,
       window: findWindow,
       ageMonths: session.collected.children.flatMap((child) =>
         child.ageMonths == null ? [] : [child.ageMonths],
@@ -4222,6 +4238,7 @@ async function friendColdTurn(
         findGroups: [],
         ...(found.search ? { search: found.search } : {}),
         ...(found.pending ? { findPending: true } : {}),
+        ...(found.catalogOutside ? { catalogOutside: found.catalogOutside } : {}),
       }),
       speakOptions,
     );
@@ -5199,24 +5216,10 @@ async function provision(
     // on the reply that first knows the kids. The other walk delivers it.
     const stored = session.firstTouch?.place;
     if (stored && location && threadOnboardingV2Enabled()) {
-      deps.keepTyping?.();
-      try {
-        const week = await findOneThisWeek({
-          finder: deps.weekFinder ?? null,
-          place: stored as FirstTouchPlace,
-          ageMonths: gathered.children.map((child) => child.ageMonths),
-        });
-        weekLine = week.line;
-        weekUrl = week.url;
-        weekOutcome = week.outcome;
-        weekPick = week.pick;
-      } catch (err) {
-        weekOutcome = 'failed';
-        console.error(
-          { err: err instanceof Error ? err.name : 'unknown' },
-          'intake: week find failed',
-        );
-      }
+      // This reply does not speak the week line. Waiting on the search first
+      // held "city, age" for a web lookup the parent never sees, including a
+      // city outside the catalog. The named find runs when they name an activity.
+      weekOutcome = null;
     } else if (stored && location) {
       deps.keepTyping?.();
       const given = session.firstTouch?.given ?? null;
