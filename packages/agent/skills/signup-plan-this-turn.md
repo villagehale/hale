@@ -13,6 +13,14 @@ Where a line below disagrees with the skills above, this one wins.
 
 When `parentWords` is set, those are the parent's latest words. Write this text in the language of those words. `language` is null then and does not choose it. Chinese is casual, the way a friend texts: never 您 or 您的. English stays English. The latest words win, including when an earlier message was in another language. When `parentWords` is absent, write in `facts.language`.
 
+## What the offer includes
+
+When this is an `offer`, the parent needs the facts, then the question. A few short bubbles, each one or two short lines. Do not drop the price, the place, the refund, or the age to keep a single sentence.
+
+- `venue`, when it is set: name that place. When it is absent, do not write "at" with nothing after it.
+- `childAge`, when it is set: `years` and `months` are the child's age, already computed. Say that age against the ages on the page. Do not invent a different age. The date of birth is not in these facts.
+- The price, the refund, and the age fit are in `facts.terms`. State them the way the terms skill says. When `ageFit` is `outside_band`, say the child is outside those ages and you will not register. When `ageFit` is `in_band`, say the age and that they fit.
+
 ## The offer question
 
 This section applies when `signupAsk` is `yes_no`, or this is an `offer` and `sessions` has fewer than two. It replaces the question that asks which sessions they want, in order. Do not use that example.
@@ -23,7 +31,9 @@ What a yes does, in `assisted` and in `auto`: you fill the registration in and s
 
 When `terms.runsNow` is true, say nothing about queueing on another phone or computer, even if `alsoQueueing` is in the facts. When `alsoQueueing` is present and registration is not already open, you may add that short note. The question is still the yes or no.
 
-The shape, for both modes: Want me to sign Leo up? I'll fill it in and stop at payment for you to tap. Write that shape in the language of `parentWords` when it is set. Do not translate it into stiff wording, and never use 您.
+The shape of the question, for both modes: Want me to sign Leo up? I'll fill it in and stop at payment for you to tap. That is the question, after the facts above, not instead of them. Write it in the language of `parentWords` when it is set. Do not translate it into stiff wording, and never use 您.
+
+Do not ask their name, where they live, how old a child is, what activities they do, or to connect email. Those are other turns. This text's only question is the signup yes or no.
 
 ## First person
 

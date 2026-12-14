@@ -69,7 +69,7 @@ export interface PlanReplyTerms {
   residency: SignupTermsShown['residency'];
   tax: SignupTermsShown['sessions'][number]['tax'];
   refund: string | null;
-  ageFit: SignupTermsShown['age']['fit'];
+  ageFit: SignupTermsShown['age']['fit'] | 'outside_band';
   ageBand: string | null;
   prerequisite: SignupTermsShown['prerequisite'];
   priorChargeUnknown: boolean;
@@ -112,6 +112,13 @@ export interface PlanReplyFacts {
    * Session labels are sometimes only a day and time; this is the name a reply can use.
    */
   activityLabel?: string | null;
+  /** The place the page named. Absent when it named none, so the text does not say "at" with nothing after it. */
+  venue?: string | null;
+  /**
+   * The child's age, already computed. The date of birth is not here.
+   * `months` is the remainder after `years`, not the total.
+   */
+  childAge?: { years: number; months: number } | null;
 }
 
 /** Include the class name when one was stored, so the writer can say it. */

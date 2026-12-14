@@ -5,7 +5,7 @@ import { type ReplyLanguage, acceptReplyLanguage } from '~/lib/channel/language'
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { SealedBlobRejected, decryptString, encryptString } from '~/lib/crypto/string-cipher';
 import { haleContactCardDay } from '../linq/contact-card';
-import { acceptCalendarDate } from './calendar-date';
+import { acceptCalendarDate, acceptYearMonth } from './calendar-date';
 import type { IntakeCollected } from './extract';
 import type { KidActivity } from './onboarding-turn';
 
@@ -246,6 +246,8 @@ export interface FirstTouchGiven {
   expecting?: boolean;
   /** Civil due date YYYY-MM-DD when the model named a day. Not a birth date. */
   dueDate?: string;
+  /** YYYY-MM when the model named a due month and no day. Not a birth date. */
+  dueMonth?: string;
   /** The model says ages were answered, even with no number. */
   ageGiven?: boolean;
 }
@@ -511,6 +513,7 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     googleLater?: unknown;
     expecting?: unknown;
     dueDate?: unknown;
+    dueMonth?: unknown;
     ageGiven?: unknown;
   };
   const parentName =
@@ -549,6 +552,7 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
   const googleLater = row.googleLater === true;
   const expecting = row.expecting === true;
   const dueDate = acceptCalendarDate(row.dueDate);
+  const dueMonth = dueDate ? null : acceptYearMonth(row.dueMonth);
   const ageGiven = row.ageGiven === true;
   if (
     !parentName &&
@@ -572,6 +576,7 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     !googleLater &&
     !expecting &&
     !dueDate &&
+    !dueMonth &&
     !ageGiven
   ) {
     return null;
@@ -598,6 +603,7 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     ...(googleLater ? { googleLater } : {}),
     ...(expecting ? { expecting } : {}),
     ...(dueDate ? { dueDate } : {}),
+    ...(dueMonth ? { dueMonth } : {}),
     ...(ageGiven ? { ageGiven } : {}),
   };
 }

@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { acceptCalendarDate } from './calendar-date';
+import { acceptCalendarDate, acceptYearMonth } from './calendar-date';
 
 const MODULE = fileURLToPath(new URL('./calendar-date.ts', import.meta.url));
 
@@ -68,4 +68,14 @@ describe('acceptCalendarDate', () => {
       expect(acceptInTz('2016-05-01T00:00:00.000Z', tz)).toBe('2016-05-01');
     },
   );
+});
+
+describe('acceptYearMonth', () => {
+  it('keeps a due month and rejects a day or a month that is not real', () => {
+    expect(acceptYearMonth('2026-03')).toBe('2026-03');
+    expect(acceptYearMonth('2026-03-01')).toBeNull();
+    expect(acceptYearMonth('2026-13')).toBeNull();
+    expect(acceptYearMonth('March')).toBeNull();
+    expect(acceptYearMonth(null)).toBeNull();
+  });
 });

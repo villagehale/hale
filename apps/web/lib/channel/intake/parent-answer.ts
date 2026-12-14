@@ -1,4 +1,4 @@
-import { acceptCalendarDate } from './calendar-date';
+import { acceptCalendarDate, acceptYearMonth } from './calendar-date';
 import type { FriendStep } from './friend-voice';
 import { type OnboardingCapture, foldMessage } from './onboarding-turn';
 
@@ -35,6 +35,8 @@ export interface ModelAnswerFields {
   expecting?: boolean;
   /** YYYY-MM-DD. Checked as a civil day. Never written as a birth date. */
   dueDate?: string | null;
+  /** YYYY-MM when they named a month and no day. Never a child row. */
+  dueMonth?: string | null;
   ageGiven?: boolean;
   /**
    * The model says `parentName` holds the child's name because it was filed
@@ -68,7 +70,8 @@ export function applyModelAnswer(
     }
   }
   const dueDate = acceptCalendarDate(fields.dueDate);
-  const expecting = fields.expecting === true || Boolean(dueDate);
+  const dueMonth = dueDate ? null : acceptYearMonth(fields.dueMonth);
+  const expecting = fields.expecting === true || Boolean(dueDate) || Boolean(dueMonth);
   const ageGiven = fields.ageGiven === true;
   if (!expecting && !ageGiven) return next;
   const children = next.children.map((child) => ({ ...child }));
@@ -87,6 +90,7 @@ export function applyModelAnswer(
     children,
     ...(expecting ? { expecting: true } : {}),
     ...(dueDate ? { dueDate } : {}),
+    ...(dueMonth ? { dueMonth } : {}),
     ...(ageGiven ? { ageGiven: true } : {}),
   };
 }

@@ -128,6 +128,7 @@ describe('readActiveNetActivity', () => {
     expect(facts).toEqual({
       name: 'Clinic: Soccer',
       priceCents: 2208,
+      venue: null,
       opensAt: zonedNaiveInstant('2026-12-09T07:00:00', 'America/Toronto')?.toISOString(),
       sessions: [
         {
@@ -140,6 +141,17 @@ describe('readActiveNetActivity', () => {
         },
       ],
     });
+  });
+
+  it('uses the center name when the location line is empty', async () => {
+    const detail = structuredClone(DETAIL);
+    const row = detail.body.detail as unknown as Record<string, unknown>;
+    row.location_description = '';
+    row.centers = [{ name: 'Toronto Pan Am Sports Centre', address1: '875 Morningside Ave' }];
+    const { fetchPage } = scripted({ detail, dates: DATES, price: PRICE });
+    const facts = await readActiveNetActivity(PAGE, fetchPage);
+    expect(facts?.venue).toBe('Toronto Pan Am Sports Centre');
+    expect(facts?.venue).not.toContain('Morningside');
   });
 
   it('keeps the dated activity when the clock and the fee do not load', async () => {

@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ActiveNetActivityFacts, ActiveNetTermFacts } from '~/lib/signup/activenet-detail';
+import type { PlanReplyFacts } from '~/lib/signup/plan/writer';
 import {
   childrenForProvision,
   httpsUrlsIn,
   intakeActivityReply,
   intakeActivityUrl,
+  spokenChildAge,
 } from './activity-handoff';
 
 const SOCCER = 'https://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/55821';
@@ -200,6 +202,56 @@ describe('intake activity handoff', () => {
     expect(result.body).toContain('Saturday Soccer');
     expect(result.body).toContain('Agincourt Cmty Rec Centre');
     expect(result.bubbles.at(-1)).toBe(SOCCER);
+  });
+
+  it('tells the writer the place, the refund, the computed age, and the parent words', async () => {
+    const write = vi.fn(async (_facts: PlanReplyFacts) => '周六的足球，我填到付款那一步停下。');
+    const now = new Date('2026-12-14T15:00:00.000Z');
+    const result = await intakeActivityReply(
+      {
+        parentWords: '帮我给Leo报这个',
+        signupAsk: true,
+        signupPage: SOCCER,
+        offeredPages: [SOCCER],
+        childName: 'Leo',
+        language: 'en',
+        now,
+        timeZone: 'America/Toronto',
+        familyId: 'family-1',
+        parentUserId: 'parent-1',
+      },
+      {
+        readActivity: async () => ({ ...ACTIVITY, venue: 'Toronto Pan Am Sports Centre' }),
+        readTerms: async () => ({
+          ...TERMS,
+          ageRule: {
+            MinAge: 3,
+            MinAgeMonths: 0,
+            MaxAge: 5,
+            MaxAgeMonths: 0,
+            StartDateValue: null,
+          },
+          ageAsOf: 'today',
+        }),
+        write,
+        childFor: async () => ({ id: 'child-leo', name: 'Leo' }),
+        childBirth: async () => ({
+          dateOfBirth: '2020-09-20',
+          dobPrecision: 'exact',
+        }),
+      },
+    );
+    expect(result && 'body' in result && result.body).toContain(SOCCER);
+    const facts = write.mock.calls[0]?.[0];
+    if (!facts) throw new Error('writer was not called');
+    expect(facts.venue).toBe('Toronto Pan Am Sports Centre');
+    expect(facts.parentWords).toContain('帮我给Leo报这个');
+    expect(facts.terms?.refund).toContain('Refunds');
+    expect(facts.terms?.ageBand).toBe('3 to 5 years');
+    expect(spokenChildAge('2020-09-20', now)).toEqual({ years: 6, months: 2 });
+    expect(facts.childAge).toEqual({ years: 6, months: 2 });
+    expect(facts.terms?.ageFit).toBe('outside_band');
+    expect(JSON.stringify(facts)).not.toContain('2020-09-20');
   });
 
   it('does not follow a page the model invented', () => {

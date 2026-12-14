@@ -119,6 +119,7 @@ import {
 import { optOutGuestRemindersOnStop } from '~/lib/party/store';
 import { RATE_LIMITS } from '~/lib/rate-limit/config';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
+import { primeActiveNetRead } from '~/lib/signup/activenet-detail';
 import { bodyWithoutTextStartToken } from '~/lib/text-start/grammar';
 import type { TextStartJoinOutcome } from '~/lib/text-start/join';
 import { rememberTextStart } from '~/lib/text-start/store';
@@ -128,6 +129,7 @@ import {
   childrenForProvision,
   httpsUrlsIn,
   intakeActivityReply,
+  intakeActivityUrl,
 } from './activity-handoff';
 import { groupsFromFindBody, officialPages } from './activity-map';
 import {
@@ -190,6 +192,7 @@ import {
   placeFromVenue,
 } from './first-touch-place';
 import {
+  FRIEND_ATTEMPT_TIMEOUT_MS,
   type FriendChild,
   type FriendFallback,
   type FriendStep,
@@ -2516,6 +2519,37 @@ function friendOutbound(spoken: FriendVoiceResult): string | null {
 }
 
 /** The linked activity replaces the walk draft. A denial of a real feature does not go out. */
+/** A cold intake turn, the compose and the offer together, stays under the time a parent will wait. */
+const INTAKE_TURN_BUDGET_MS = FRIEND_ATTEMPT_TIMEOUT_MS * 2;
+
+function offerWithinBudget<T>(
+  work: Promise<T | null>,
+  budgetMs: number | undefined,
+): Promise<T | null> {
+  if (budgetMs == null) return work;
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      console.error({ reason: 'offer_turn_budget' }, 'intake: offer not written');
+      resolve(null);
+    }, budgetMs);
+    if (typeof timer.unref === 'function') timer.unref();
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err: unknown) => {
+        clearTimeout(timer);
+        console.error(
+          { err: err instanceof Error ? err.name : 'unknown' },
+          'intake: offer not written',
+        );
+        resolve(null);
+      },
+    );
+  });
+}
+
 async function withLinkedActivity(
   database: Database,
   spoken: FriendVoiceResult,
@@ -2530,24 +2564,30 @@ async function withLinkedActivity(
     now: Date;
     timeZone: string | null;
     childName: string | null;
+    /** Milliseconds left in this turn. Past that, the draft already written is the reply. */
+    budgetMs?: number;
   },
 ): Promise<FriendVoiceResult> {
-  const offer = await intakeActivityReply(
-    {
-      parentWords: input.parentWords,
-      earlier: input.earlier,
-      signupAsk: spoken.signupAsk === true,
-      signupPage: spoken.signupPage ?? null,
-      offeredPages: input.offeredPages,
-      childName: input.childName,
-      language: input.language,
-      now: input.now,
-      timeZone: input.timeZone,
-      familyId: input.familyId,
-      parentUserId: input.parentUserId,
-      database,
-    },
-    {},
+  if (input.budgetMs != null && input.budgetMs <= 0) return spoken;
+  const offer = await offerWithinBudget(
+    intakeActivityReply(
+      {
+        parentWords: input.parentWords,
+        earlier: input.earlier,
+        signupAsk: spoken.signupAsk === true,
+        signupPage: spoken.signupPage ?? null,
+        offeredPages: input.offeredPages,
+        childName: input.childName,
+        language: input.language,
+        now: input.now,
+        timeZone: input.timeZone,
+        familyId: input.familyId,
+        parentUserId: input.parentUserId,
+        database,
+      },
+      {},
+    ),
+    input.budgetMs,
   );
   if (!offer) return spoken;
   if ('unsent' in offer) {
@@ -2574,6 +2614,8 @@ function offerAsReply(spoken: FriendVoiceResult, offer: IntakeActivityOffer): Fr
     source: spoken.source === 'unsent' ? 'composed' : spoken.source,
     fallback: null,
     activityOffer: true,
+    asks: false,
+    asksActivities: false,
   };
 }
 
@@ -2986,6 +3028,7 @@ function givenFromStored(
     googleLater?: boolean;
     expecting?: boolean;
     dueDate?: string | null;
+    dueMonth?: string | null;
     ageGiven?: boolean;
   },
   extra: { scheduled?: FirstTouchScheduled[]; coarseCodeAsked?: boolean } = {},
@@ -3026,6 +3069,9 @@ function givenFromStored(
     ...(prior?.dueDate || capture.dueDate
       ? { dueDate: capture.dueDate ?? prior?.dueDate ?? undefined }
       : {}),
+    ...(prior?.dueMonth || capture.dueMonth
+      ? { dueMonth: capture.dueMonth ?? prior?.dueMonth ?? undefined }
+      : {}),
     ...(prior?.ageGiven === true || capture.ageGiven === true ? { ageGiven: true } : {}),
   };
   if (
@@ -3049,6 +3095,7 @@ function givenFromStored(
     !googleLater &&
     given.expecting !== true &&
     !given.dueDate &&
+    !given.dueMonth &&
     given.ageGiven !== true
   ) {
     return null;
@@ -3176,6 +3223,8 @@ function kidsKnown(
   children: readonly { name: string | null }[],
   given: FirstTouchGiven | null,
 ): boolean {
+  // An unborn baby is not a child whose name, age, or birth date we collect.
+  if (children.length === 0 && (given?.expecting === true || Boolean(given?.dueMonth))) return true;
   return given?.kidsNamesDeclined === true || kidsAreNamed(children);
 }
 
@@ -3501,6 +3550,12 @@ async function friendOnboardingTurn(
       ));
     }
   }
+  const turnStarted = Date.now();
+  const linkedEarly = intakeActivityUrl({
+    parentWords: inbound.body,
+    signupAsk: false,
+  });
+  if (linkedEarly) primeActiveNetRead(linkedEarly);
   const drafted = await friendSpeak(
     deps,
     { transcript, door: ctx.pipe },
@@ -3526,6 +3581,8 @@ async function friendOnboardingTurn(
         ...(priorGiven?.coarseCodeAsked ? { coarseCodeAsked: true } : {}),
         ...(priorGiven?.placeDeclined ? { placeDeclined: true } : {}),
         ...kidActivitiesFor(priorGiven, ctx.pipe.isGroup),
+        ...(priorGiven?.expecting === true ? { expecting: true } : {}),
+        ...(priorGiven?.dueMonth ? { dueMonth: priorGiven.dueMonth } : {}),
         ...registrationVoice(registrationOpening),
         ...walkAskFields(priorGiven, {
           lastAsk: session.firstTouch?.lastAsk ?? session.firstTouch?.coldStart?.lastAsk,
@@ -3538,7 +3595,9 @@ async function friendOnboardingTurn(
     {
       pageScope: session.id,
       pageTrace: pageTraceFrom(ctx, inbound),
-      ...(opening ? { attemptTimeoutMs: openingAttemptTimeoutMs() } : {}),
+      attemptTimeoutMs: openingAttemptTimeoutMs() ?? FRIEND_ATTEMPT_TIMEOUT_MS,
+      stopAfterTwo: true,
+      ...(linkedEarly ? { singleAttempt: true } : {}),
       // Place and an age provision this turn: the map and the name ask are the
       // reply, written next. This draft is read for its facts only.
       replyDiscardedWhen: async (capture) => {
@@ -3563,6 +3622,7 @@ async function friendOnboardingTurn(
     now,
     timeZone: null,
     childName: drafted.capture.children.find((child) => child.name)?.name ?? null,
+    budgetMs: INTAKE_TURN_BUDGET_MS - (Date.now() - turnStarted),
   });
   language = spoken.capture.language ?? language;
   const stored = storedFromCapture(prior, spoken.capture);
@@ -4229,6 +4289,8 @@ async function friendColdTurn(
     checklist,
     householdGroup,
     ...kidActivitiesFor(given, ctx.pipe.isGroup),
+    ...(given?.expecting === true ? { expecting: true } : {}),
+    ...(given?.dueMonth ? { dueMonth: given.dueMonth } : {}),
     ...registrationVoice(registrationOpening),
     ...walkAskFields(given, progress),
     ...(progress.holdOffers === true ? { holdOffers: true } : {}),
@@ -4246,6 +4308,8 @@ async function friendColdTurn(
       (gap === 'google' && progress.googleOffered === true),
     pageScope: familyId,
     pageTrace: pageTraceFrom(ctx, inbound),
+    attemptTimeoutMs: FRIEND_ATTEMPT_TIMEOUT_MS,
+    stopAfterTwo: true,
     // Once this turn's map went, the inbound row is the walk's: the router cannot take it.
     ...(alreadyRecorded
       ? {}
@@ -4254,11 +4318,18 @@ async function friendColdTurn(
             walkHandOffFrom(capture, linkIsOut) !== null,
         }),
   };
+  const turnStarted = Date.now();
+  const linkedNow = intakeActivityUrl({
+    parentWords: inbound.body,
+    signupAsk: false,
+    offeredPages: officialPages(progress.findBody),
+  });
+  if (linkedNow) primeActiveNetRead(linkedNow);
   const drafted = await friendSpeak(
     deps,
     { transcript: heardTranscript, door: ctx.pipe },
     friendFields(step, language, friendAddress(ctx), coldFields),
-    speakOptions,
+    { ...speakOptions, ...(linkedNow ? { singleAttempt: true } : {}) },
   );
   let spoken = await withLinkedActivity(database, drafted, {
     parentWords: inbound.body,
@@ -4273,6 +4344,7 @@ async function friendColdTurn(
       drafted.capture.children.find((child) => child.name)?.name ??
       session.collected.children.find((child) => child.name)?.name ??
       null,
+    budgetMs: INTAKE_TURN_BUDGET_MS - (Date.now() - turnStarted),
   });
   const handOff = alreadyRecorded ? null : walkHandOffFrom(spoken.capture, linkIsOut);
   if (handOff) {
@@ -4328,6 +4400,8 @@ async function friendColdTurn(
     spoken.capture.stopAsking !== true &&
     !connectorYes &&
     !spoken.activityOffer &&
+    spoken.capture.expecting !== true &&
+    Date.now() - turnStarted < INTAKE_TURN_BUDGET_MS &&
     (findAsk || findWindow)
   ) {
     const found = await runNamedFind({

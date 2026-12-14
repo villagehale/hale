@@ -75,6 +75,11 @@ export interface ActiveNetActivityFacts {
   priceCents: number | null;
   /** ISO 8601 with its offset, or null when the page stated no open. */
   opensAt: string | null;
+  /**
+   * The place a parent can picture. The center's name when the page's
+   * location line is empty. Never the street. Null when the page names none.
+   */
+  venue?: string | null;
 }
 
 export type ActiveNetFetch = (url: string, init: { signal: AbortSignal }) => Promise<Response>;
@@ -364,7 +369,32 @@ function factsFrom(
   const span = spanSession(ref.activityId, detail, full, priceCents, zone);
   const sessions = fromPatterns.length > 0 ? fromPatterns : span ? [span] : [];
   if (sessions.length === 0) return null;
-  return { name, sessions, priceCents, opensAt: opensAtOf(meeting, zone) };
+  return {
+    name,
+    sessions,
+    priceCents,
+    opensAt: opensAtOf(meeting, zone),
+    venue: venueFrom(detail),
+  };
+}
+
+/** A blank location line is not a place. The center's name is. The street is not. */
+function venueFrom(detail: Record<string, unknown>): string | null {
+  const described = untrustedPageWords(
+    typeof detail.location_description === 'string' ? detail.location_description : null,
+    NAME_MAX,
+  );
+  if (described) return described;
+  if (!Array.isArray(detail.centers)) return null;
+  for (const row of detail.centers) {
+    const center = asRecord(row);
+    const name = untrustedPageWords(
+      typeof center?.name === 'string' ? center.name : null,
+      NAME_MAX,
+    );
+    if (name) return name;
+  }
+  return null;
 }
 
 /**
@@ -372,19 +402,84 @@ function factsFrom(
  * page, or the activity document did not load. A missing clock or fee still returns
  * the activity when the detail document named it and dated it.
  */
+interface ActiveNetDocuments {
+  detail: unknown;
+  dates: unknown;
+  price: unknown;
+  html: string;
+}
+
+async function readText(
+  fetchPage: ActiveNetFetch,
+  url: string,
+  signal: AbortSignal,
+): Promise<string> {
+  try {
+    const response = await fetchPage(url, { signal });
+    if (!response.ok) return '';
+    return await response.text();
+  } catch {
+    return '';
+  }
+}
+
+async function fetchDocuments(
+  ref: ActiveNetDetailRef,
+  fetchPage: ActiveNetFetch,
+  withHtml: boolean,
+): Promise<ActiveNetDocuments> {
+  const signal = AbortSignal.timeout(ACTIVE_NET_DETAIL_TIMEOUT_MS);
+  const [detail, dates, price, html] = await Promise.all([
+    readJson(fetchPage, activeNetDetailRestUrl(ref), signal),
+    readJson(fetchPage, meetingRestUrl(ref), signal),
+    readJson(fetchPage, priceRestUrl(ref), signal),
+    withHtml ? readText(fetchPage, ref.pageUrl, signal) : Promise.resolve(''),
+  ]);
+  return { detail, dates, price, html };
+}
+
+/**
+ * One read per page for the live fetcher, kept for the rest of this turn.
+ * Activity and terms ask for the same three documents; the second caller waits
+ * on the first, and the shell rides along so a refund in the header is not a
+ * second round trip. A read that finished during the reply is not fetched again.
+ */
+const DOCUMENT_HOLD_MS = 30_000;
+const heldDocuments = new Map<string, { at: number; docs: Promise<ActiveNetDocuments> }>();
+
+function documentsFor(
+  pageUrl: string,
+  fetchPage: ActiveNetFetch,
+  withHtml: boolean,
+): Promise<ActiveNetDocuments | null> {
+  const ref = activeNetDetailRef(pageUrl);
+  if (!ref) return Promise.resolve(null);
+  if (fetchPage !== fetchActiveNet) return fetchDocuments(ref, fetchPage, withHtml);
+  const now = Date.now();
+  const held = heldDocuments.get(ref.pageUrl);
+  if (held && now - held.at < DOCUMENT_HOLD_MS) return held.docs;
+  const started = fetchDocuments(ref, fetchPage, true).then((docs) => {
+    if (docs.detail == null) heldDocuments.delete(ref.pageUrl);
+    return docs;
+  });
+  heldDocuments.set(ref.pageUrl, { at: now, docs: started });
+  return started;
+}
+
+/** Starts the page read. A later activity or terms read joins this one. */
+export function primeActiveNetRead(pageUrl: string): void {
+  void documentsFor(pageUrl, fetchActiveNet, true).catch(() => undefined);
+}
+
 export async function readActiveNetActivity(
   pageUrl: string,
   fetchPage: ActiveNetFetch = fetchActiveNet,
 ): Promise<ActiveNetActivityFacts | null> {
   const ref = activeNetDetailRef(pageUrl);
   if (!ref) return null;
-  const signal = AbortSignal.timeout(ACTIVE_NET_DETAIL_TIMEOUT_MS);
-  const [detail, dates, price] = await Promise.all([
-    readJson(fetchPage, activeNetDetailRestUrl(ref), signal),
-    readJson(fetchPage, meetingRestUrl(ref), signal),
-    readJson(fetchPage, priceRestUrl(ref), signal),
-  ]);
-  return factsFrom(ref, detail, dates, price);
+  const docs = await documentsFor(pageUrl, fetchPage, false);
+  if (!docs) return null;
+  return factsFrom(ref, docs.detail, docs.dates, docs.price);
 }
 
 /** The band a terms ask can re-check. Weeks are left unread: the ask's rule is years and months. */
@@ -732,17 +827,16 @@ export async function readActiveNetTermFacts(
 ): Promise<ActiveNetTermFacts | null> {
   const ref = activeNetDetailRef(pageUrl);
   if (!ref) return null;
-  const signal = AbortSignal.timeout(ACTIVE_NET_DETAIL_TIMEOUT_MS);
-  const [detail, dates, price] = await Promise.all([
-    readJson(fetchPage, activeNetDetailRestUrl(ref), signal),
-    readJson(fetchPage, meetingRestUrl(ref), signal),
-    readJson(fetchPage, priceRestUrl(ref), signal),
-  ]);
+  const docs =
+    html.length > 0
+      ? await documentsFor(pageUrl, fetchPage, false)
+      : await documentsFor(pageUrl, fetchPage, true);
+  if (!docs) return null;
   return termsFromActiveNetDocuments({
     activityId: ref.activityId,
-    detail,
-    dates,
-    price,
-    html,
+    detail: docs.detail,
+    dates: docs.dates,
+    price: docs.price,
+    html: html.length > 0 ? html : docs.html,
   });
 }

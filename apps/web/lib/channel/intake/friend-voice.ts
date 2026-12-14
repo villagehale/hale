@@ -468,6 +468,10 @@ export interface FriendVoiceInput {
    * Absent means it has not, so a turn that was never asked keeps its bytes.
    */
   activitiesAsked?: boolean;
+  /** The baby has not arrived. Absent when they have not said so, so other turns keep their bytes. */
+  expecting?: boolean;
+  /** YYYY-MM when they named a due month and no day. Not a birth date. */
+  dueMonth?: string | null;
 }
 
 /**
@@ -573,6 +577,14 @@ export interface FriendComposed {
   signupPage?: string | null;
   /** The reply says Hale cannot open a link or cannot sign a child up. */
   deniesCapability?: boolean;
+  /** Their message is only a greeting, which the model judged. Not a name. */
+  isGreeting?: boolean;
+  /** This reply asks for a name, an age, or a birth date for a baby that has not arrived. */
+  asksUnborn?: boolean;
+  /** A child is already here and this reply is only the congratulations. */
+  onlyCongrats?: boolean;
+  /** YYYY-MM when they named a due month and no day. Not a birth date. */
+  dueMonth?: string | null;
   /** VIL-948. The baby has not arrived. */
   expecting?: boolean;
   /** VIL-948. The reply asks how old a child or the baby is. */
@@ -723,6 +735,16 @@ export interface SpeakOptions {
    * wins, including the opening turn's {@link OPENING_ATTEMPT_TIMEOUT_MS}. */
   attemptTimeoutMs?: number;
   /**
+   * One compose, then stop. A link turn's draft is replaced by the offer, so a
+   * retry would spend another model call the parent never reads.
+   */
+  singleAttempt?: boolean;
+  /**
+   * The full draft and one short retry are the whole turn. A third compose
+   * is what pushed an intake turn past the time a parent will wait.
+   */
+  stopAfterTwo?: boolean;
+  /**
    * The exact title or subject the model chose to mention. Null means the
    * reply adds no specific from the synced data. Code checks the choice; it
    * does not pick one.
@@ -863,9 +885,12 @@ export function activitiesAlreadyStored(turns: readonly FriendTurn[]): boolean {
 export function activitiesAskProblem(
   draft: { asksActivities?: boolean },
   turns: readonly FriendTurn[],
+  /** A listing or a stored activity already answered the question. */
+  covered = false,
 ): 'activities_again' | null {
   if (draft.asksActivities !== true) return null;
-  return activitiesAlreadyStored(turns) ? 'activities_again' : null;
+  if (covered || activitiesAlreadyStored(turns)) return 'activities_again';
+  return null;
 }
 
 /**
@@ -1001,6 +1026,11 @@ const replyFields = z.object({
   signupAsk: z.boolean().optional(),
   signupPage: z.string().nullable().optional(),
   deniesCapability: z.boolean().optional(),
+  // Live only. Optional with no default, so a recorded tool value still parses.
+  isGreeting: z.boolean().optional(),
+  asksUnborn: z.boolean().optional(),
+  onlyCongrats: z.boolean().optional(),
+  dueMonth: z.string().nullable().optional(),
   // BCP-47, or null when the model omits it. A sentence is not a tag.
   language: z.string().nullable().optional().default(null).catch(null),
   // VIL-721. Optional with no default, so a dark tool value parses to what it did
@@ -1463,6 +1493,26 @@ function withLiveTurnSchema<
       type: 'string' as const,
       description:
         'When signupAsk is true and they named an activity already in findGroups, copy that activity page exactly. Empty when they did not ask, or no page is in front of you. Do not invent a URL.',
+    },
+    isGreeting: {
+      type: 'boolean' as const,
+      description:
+        'True when their message is only a greeting. A greeting is not a name. False when they offered a name, even an ordinary word.',
+    },
+    asksUnborn: {
+      type: 'boolean' as const,
+      description:
+        'True only when this reply asks for a name, an age, or a birth date for a baby that has not arrived. False otherwise.',
+    },
+    onlyCongrats: {
+      type: 'boolean' as const,
+      description:
+        'True only when a child is already here and this reply is only the congratulations, with nothing for that child. False otherwise.',
+    },
+    dueMonth: {
+      type: 'string' as const,
+      description:
+        'YYYY-MM when they named the due month and no day. Empty when they named a day or no month. Not a birth date.',
     },
   };
   for (const [key, spec] of Object.entries(live)) {
@@ -2000,7 +2050,7 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
           ? (itemForStep(input.step) ?? missing?.[0] ?? null)
           : (missing?.[0] ?? null),
     reading: offered
-      ? `parentWords is the child's name (${offered}). Keep it in children. Say it back. Do not ask the city or the ages again.`
+      ? `parentWords may be a child's name (${offered}), or only a greeting. You decide. A greeting is not a name: leave children and childName empty and set isGreeting true. A name they are giving, even an ordinary word, goes in children. Do not ask the city or the ages again when it is a name.`
       : readingForModel(input),
     // Lit, a field named `next` is spoken as "Next up". The same item rides as
     // `alsoOpen`, after `answering`. Dark keeps `next` so a recorded prompt keeps its bytes.
@@ -2097,9 +2147,13 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
           }
         : {}),
       // Set only after Hale has already asked what they do, so other turns keep their bytes.
-      ...(activitiesAlreadyStored(input.recentTurns) || input.activitiesAsked === true
+      ...(activitiesAlreadyStored(input.recentTurns) ||
+      input.activitiesAsked === true ||
+      input.findLines.length > 0
         ? { activitiesAsked: true }
         : {}),
+      ...(input.expecting === true ? { expecting: true } : {}),
+      ...(input.dueMonth ? { dueMonth: input.dueMonth } : {}),
     },
     ...(input.retry ? { retry: input.retry } : {}),
   };
@@ -3853,6 +3907,19 @@ export async function speakFriend(
         }
         return { fail: 'unusable', capture };
       }
+      // The offer writer replaces this draft. Another compose is a turn they wait through.
+      // A denial is already refused above, so this is only a real signup ask.
+      if (composed.signupAsk === true) {
+        const prose = composed.reply.trim();
+        return {
+          prose,
+          bubbles: prose.length > 0 ? [prose] : [],
+          capture,
+          step: input.step,
+          asks: false,
+          placeAsk: marks.placeAsk,
+        };
+      }
       const friendRead = firstTextFriendReadEnabled() ? friendReadProblem(input, composed) : null;
       if (friendRead) {
         noteRefusal({ reason: friendRead, step: input.step, prompt }, 'unusable');
@@ -3869,7 +3936,13 @@ export async function speakFriend(
       // A flag on the draft says the name was refused, the question was asked again,
       // or an expecting parent was asked for an age. An earlier draft goes back.
       // The last draft does not go out when that flag is the whole reply.
-      const activitiesAgain = activitiesAskProblem(composed, input.recentTurns);
+      const activitiesAgain = activitiesAskProblem(
+        composed,
+        input.recentTurns,
+        input.findLines.length > 0 ||
+          input.activitiesAsked === true ||
+          (input.kidActivities?.length ?? 0) > 0,
+      );
       const wordProblem = activitiesAgain
         ? activitiesAgain
         : input.parentWords.trim().length > 0
@@ -4542,6 +4615,22 @@ export async function speakFriend(
 
   const firstPrompt = options.prompt === 'short' ? 'short' : 'full';
   const first = await attempt(firstPrompt);
+  if (options.singleAttempt) {
+    if ('prose' in first) {
+      return finish(
+        first.prose,
+        first.bubbles,
+        firstPrompt === 'short' ? 'retry' : 'composed',
+        first.capture,
+        first.step,
+        first.asks,
+        first.placeAsk,
+        { asksActivities: first.asksActivities, wantsLinks: first.wantsLinks },
+      );
+    }
+    const result = unsent(first.fail, input.step);
+    return withSignupAsk({ ...result, capture: factsOnly(withPre(first.capture)) });
+  }
   if ('prose' in first) {
     return finish(
       first.prose,
@@ -4611,6 +4700,9 @@ export async function speakFriend(
       second.placeAsk,
       { asksActivities: second.asksActivities, wantsLinks: second.wantsLinks },
     );
+  }
+  if (options.stopAfterTwo) {
+    return failed(second.fail, mergeCaptures(first.capture, second.capture));
   }
   if (second.timedOut && options.attemptTimeoutMs == null) {
     return fastReply(retryInput, mergeCaptures(first.capture, second.capture));
@@ -4717,10 +4809,27 @@ function heldOfferedName(composed: FriendComposed, name: string): boolean {
 export function friendReadProblem(
   input: FriendVoiceInput,
   composed: FriendComposed,
-): 'argued_name' | 'reasked' | 'expecting_age' | 'zip_unreacted' | 'postal_opener' | null {
+):
+  | 'argued_name'
+  | 'reasked'
+  | 'expecting_age'
+  | 'expecting_continue'
+  | 'zip_unreacted'
+  | 'postal_opener'
+  | null {
   const offered = offeredKidName(input);
-  if (offered && !heldOfferedName(composed, offered)) return 'argued_name';
+  if (offered && composed.isGreeting !== true && !heldOfferedName(composed, offered)) {
+    return 'argued_name';
+  }
   if (composed.arguedName === true) return 'argued_name';
+  const born = [
+    ...(input.children ?? []),
+    ...acceptOnboardingCapture(composed.capture).children,
+  ].some((child) => child.name != null && child.name.trim().length > 0);
+  if (composed.expecting === true && composed.asksUnborn === true) {
+    return born ? 'expecting_continue' : 'expecting_age';
+  }
+  if (composed.onlyCongrats === true && born) return 'expecting_continue';
   const prior = [...input.recentTurns].reverse().find((turn) => turn.role === 'hale');
   if (
     composed.reasked === true ||
@@ -4730,7 +4839,9 @@ export function friendReadProblem(
   ) {
     return 'reasked';
   }
-  if (composed.expecting === true && composed.stillAsksAge === true) return 'expecting_age';
+  if (composed.expecting === true && composed.stillAsksAge === true) {
+    return born ? 'expecting_continue' : 'expecting_age';
+  }
   const town = input.zipTown?.city;
   if (
     messageHasUsZip(input.parentWords) &&
@@ -4915,6 +5026,7 @@ export function retryProblem(
     | 'reasked'
     | KatWalkProblem
     | 'expecting_age'
+    | 'expecting_continue'
     | 'denies_capability'
     | 'zip_unreacted'
     | 'postal_opener'
@@ -4936,7 +5048,9 @@ export function retryProblem(
         ? 'You asked the city and the ages again after they gave a name. Say the name back and ask one thing you have not asked. Do not ask the city or the ages. Write the reply again.'
         : 'You acknowledged an answer and asked the same thing again. Move on. Write the reply again.';
     case 'expecting_age':
-      return 'They are expecting, and that answers ages. One warm short line in your own words, then one question about what they are looking for: an older sibling, prenatal or new-baby classes, or nothing yet. Do not ask how old the baby is. Do not invent an age or a birth date. Write the reply again.';
+      return "They are expecting, and no child is here yet. That answers ages. Do not ask the baby's name, age, or birth date, and do not invent one. One warm short line, then prenatal or newborn classes near them, or one question about what they are looking for. Write the reply again.";
+    case 'expecting_continue':
+      return "A child is already here, and they are also expecting. One short acknowledgment, then keep helping with the child who is here. Offer something for the baby when it fits. Do not ask for the baby's name, age, or birth date, and do not stop at the congratulations. Do not invent a child or a birth date. Write the reply again.";
     case 'denies_capability':
       return 'You can open an activity link and you can offer to sign a child up, stopping at payment. Do not say you cannot. Write the reply again.';
     case 'zip_unreacted': {
@@ -5219,6 +5333,7 @@ function factsOnly(capture: OnboardingCapture): OnboardingCapture {
     // VIL-721. What the kids do is a fact the parent stated, kept like their names.
     ...(capture.expecting === true ? { expecting: true } : {}),
     ...(capture.dueDate ? { dueDate: capture.dueDate } : {}),
+    ...(capture.dueMonth ? { dueMonth: capture.dueMonth } : {}),
     ...(capture.ageGiven === true ? { ageGiven: true } : {}),
     ...(capture.activities !== undefined ? { activities: capture.activities } : {}),
     ...(capture.findAsk ? { findAsk: capture.findAsk } : {}),
@@ -5653,6 +5768,10 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
     ...(value.signupAsk !== undefined ? { signupAsk: value.signupAsk } : {}),
     ...(value.signupPage !== undefined ? { signupPage: value.signupPage } : {}),
     ...(value.deniesCapability !== undefined ? { deniesCapability: value.deniesCapability } : {}),
+    ...(value.isGreeting !== undefined ? { isGreeting: value.isGreeting } : {}),
+    ...(value.asksUnborn !== undefined ? { asksUnborn: value.asksUnborn } : {}),
+    ...(value.onlyCongrats !== undefined ? { onlyCongrats: value.onlyCongrats } : {}),
+    ...(value.dueMonth !== undefined ? { dueMonth: value.dueMonth } : {}),
   };
 }
 

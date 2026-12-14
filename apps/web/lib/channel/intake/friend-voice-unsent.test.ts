@@ -304,6 +304,18 @@ describe('names and an expecting parent', () => {
     const invented = applyModelAnswer(empty, { expecting: true, dueDate: '2026-02-31' });
     expect(invented.expecting).toBe(true);
     expect(invented.dueDate).toBeUndefined();
+    const month = applyModelAnswer(EMPTY_ONBOARDING_CAPTURE, {
+      expecting: true,
+      dueMonth: '2026-03',
+    });
+    expect(month.expecting).toBe(true);
+    expect(month.dueMonth).toBe('2026-03');
+    expect(month.dueDate).toBeUndefined();
+    expect(month.children).toEqual([]);
+    expect(month.children.some((child) => child.dateOfBirth)).toBe(false);
+    expect(
+      applyModelAnswer(EMPTY_ONBOARDING_CAPTURE, { dueMonth: '2026-13' }).dueMonth,
+    ).toBeUndefined();
     expect(applyModelAnswer(empty, {}).expecting).toBeUndefined();
     expect(draftAnswerProblem({ arguedName: true })).toBe('argued_name');
     expect(draftAnswerProblem({ reasked: true })).toBe('reasked');

@@ -111,6 +111,7 @@ describe('friend voice brief', () => {
     expect(activitiesAlreadyStored([{ role: 'hale', body: asked }])).toBe(false);
     expect(activitiesAskProblem({ asksActivities: true }, prior)).toBe('activities_again');
     expect(activitiesAskProblem({ asksActivities: true }, [])).toBeNull();
+    expect(activitiesAskProblem({ asksActivities: true }, [], true)).toBe('activities_again');
     expect(activitiesAskProblem({}, prior)).toBeNull();
     expect(retryProblem('activities_again')).toMatch(/Do not ask that again/);
     expect(retryProblem('activities_again')).toMatch(/ends with one question/);
@@ -1248,6 +1249,57 @@ describe('speakFriend', () => {
     expect(prompts).toEqual(['full', 'short']);
     expect(retried).toMatchObject({ source: 'retry', body: 'How old are your kids?' });
     expect(retried.body).not.toMatch(/i'll note it/i);
+  });
+
+  it('writes a signup ask once, and stops an intake turn after two unusable drafts', async () => {
+    const input = blank({
+      step: 'activities',
+      parentWords: 'sign Leo up',
+      placeLabel: 'Toronto',
+    });
+    let signupCalls = 0;
+    const signed = await speakFriend(
+      {
+        async compose() {
+          signupCalls += 1;
+          return { reply: 'I can fill that in and stop at payment.', signupAsk: true };
+        },
+      },
+      input,
+    );
+    expect(signupCalls).toBe(1);
+    expect(signed).toMatchObject({ asks: false });
+
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('FRIEND_VOICE_KEEP_ANSWERING_ENABLED', 'true');
+    let stopped = 0;
+    await speakFriend(
+      {
+        async compose() {
+          stopped += 1;
+          return { reply: "How old are the kids? I'll note it." };
+        },
+      },
+      input,
+      {
+        stopAfterTwo: true,
+        page: async () => undefined,
+      },
+    );
+    expect(stopped).toBe(2);
+
+    let open = 0;
+    await speakFriend(
+      {
+        async compose() {
+          open += 1;
+          return { reply: "How old are the kids? I'll note it." };
+        },
+      },
+      input,
+      { page: async () => undefined },
+    );
+    expect(open).toBeGreaterThan(2);
   });
 
   it('does not page when the retry recovers, and marks the recovery', async () => {
@@ -3480,6 +3532,58 @@ describe('first text friend read (VIL-948)', () => {
     expect(lit.answering).toBe('kids');
     expect(lit.reading).toMatch(/True/);
     expect(lit.reading).toMatch(/Do not ask the city or the ages/);
+    expect(lit.reading).toMatch(/greeting/);
+    const hello = blank({
+      step: 'place',
+      parentWords: '你好',
+      checklist: openChecklist,
+      recentTurns: [{ role: 'hale', body: 'Which city are you in, and how old are the kids?' }],
+    });
+    expect(offeredKidName(hello)).toBe('你好');
+    expect(friendReadProblem(hello, { ...draft('收到。'), isGreeting: true })).not.toBe(
+      'argued_name',
+    );
+    expect(friendReadProblem(hello, draft('孩子的名字是你好。'))).toBe('argued_name');
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
+  });
+
+  it('does not treat an unborn baby as a child, and does not stop at congratulations', () => {
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    const expecting = blank({
+      step: 'ages',
+      parentWords: "Toronto, we're expecting in March",
+      checklist: openChecklist,
+    });
+    expect(
+      friendReadProblem(expecting, {
+        ...draft('Do you have a name picked out yet?'),
+        expecting: true,
+        asksUnborn: true,
+      }),
+    ).toBe('expecting_age');
+    expect(retryProblem('expecting_age')).toMatch(/prenatal or newborn/);
+    expect(retryProblem('expecting_age')).toMatch(/name/);
+    const withChild = blank({
+      step: 'activities',
+      parentWords: "we're also expecting another baby in March",
+      checklist: { ...openChecklist, kids: true, ages: true },
+      children: [{ name: 'A', ageMonths: 36 }],
+    });
+    expect(
+      friendReadProblem(withChild, {
+        ...draft('Congrats on the baby due in March!'),
+        expecting: true,
+        onlyCongrats: true,
+      }),
+    ).toBe('expecting_continue');
+    expect(
+      friendReadProblem(withChild, {
+        ...draft('Do you have a name picked out for the baby?'),
+        expecting: true,
+        asksUnborn: true,
+      }),
+    ).toBe('expecting_continue');
+    expect(retryProblem('expecting_continue')).toMatch(/already here/);
     vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
   });
 
