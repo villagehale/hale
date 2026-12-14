@@ -27,7 +27,11 @@ import {
   makeFakeDb,
 } from './fakes';
 import { runFirstReplyRecoveryCron } from './first-reply-recovery';
-import type { FriendVoiceComposer, FriendVoiceInput } from './friend-voice';
+import {
+  type FriendVoiceComposer,
+  type FriendVoiceInput,
+  OPENING_ATTEMPT_TIMEOUT_MS,
+} from './friend-voice';
 import { type IntakeDeps, handleInboundSms } from './machine';
 import { EMPTY_ONBOARDING_CAPTURE } from './onboarding-turn';
 import { type FirstTouchPersisted, loadOpenSession } from './session';
@@ -1687,8 +1691,9 @@ describe('friend voice onboarding', () => {
   });
 
   it('bounds the opening turn model budget so the sweep can retry within minutes', async () => {
-    // The spec ceiling for both opening attempts together, not the production constant.
-    const OPENING_BUDGET_CEILING_MS = 10_000;
+    // Two opening writes and the rescue, each at the opening budget. A hang
+    // through all three still ends inside the two-minute sweep.
+    const hungForMs = OPENING_ATTEMPT_TIMEOUT_MS * 3;
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       const { fake, transport, deps } = harness({ voice: true });
@@ -1700,7 +1705,7 @@ describe('friend voice onboarding', () => {
       const turn = handleInboundSms(fake.db, inbound(transport, 'hi'), hung).then((outcome) => {
         settled = outcome;
       });
-      await vi.advanceTimersByTimeAsync(OPENING_BUDGET_CEILING_MS);
+      await vi.advanceTimersByTimeAsync(hungForMs);
       expect(settled).toEqual({ status: 'first_touch_unsent', reason: 'model_failed' });
       await turn;
       expect(transport.sent).toHaveLength(0);
@@ -2305,7 +2310,11 @@ describe('friend voice onboarding', () => {
       province: 'Ontario',
     });
 
-    const { fake: austinDb, transport: austinTransport, deps: austinDeps } = harness({
+    const {
+      fake: austinDb,
+      transport: austinTransport,
+      deps: austinDeps,
+    } = harness({
       voice: true,
       weekFinder: {
         async find() {

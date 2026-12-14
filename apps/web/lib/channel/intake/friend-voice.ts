@@ -86,9 +86,11 @@ import { WALK_HAND_OFFS } from './walk-hand-off';
  * smaller prompt that still names the step
  * (packages/agent/skills/onboarding-friend-short.md). A first attempt that
  * the retry recovers is not a page: the recovery is logged. If the retry
- * also fails, nothing goes out: the miss is logged, #ops is paged, and the
- * next inbound or the morning nudge tries again. While
- * FRIEND_VOICE_KEEP_ANSWERING_ENABLED is exactly true, two more short drafts
+ * also fails, one more model write still runs, including when the turn set
+ * its own attempt budget. If that write fails too, nothing goes out: the miss
+ * is logged, #ops is paged, and the next inbound or the morning nudge tries
+ * again. While FRIEND_VOICE_KEEP_ANSWERING_ENABLED is exactly true, two more
+ * short drafts
  * are asked first, and the first usable one goes out. That includes the map: the
  * model writes each group bubble from that group's lines, a group it cannot
  * write is not sent, and code never numbers or joins the lines itself.
@@ -194,10 +196,9 @@ const FAST_ATTEMPT_TIMEOUT_MS = 8_000;
 export const PLACE_ATTEMPT_TIMEOUT_MS = 20_000;
 
 /**
- * One model attempt on a new parent's opening turn. Both attempts together stay under
- * ten seconds, so a parent texting Hale for the first time is not left holding the
- * phone for two full attempts; a turn that still sends nothing is owed its reply by the
- * first-reply sweep a minute later (first-reply-recovery.ts), which has the full budget.
+ * One model attempt on a new parent's opening turn. The two writes and the
+ * rescue after a silent turn each use this budget. The first-reply sweep
+ * (first-reply-recovery.ts) answers later when that rescue also sends nothing.
  */
 export const OPENING_ATTEMPT_TIMEOUT_MS = 4_500;
 
@@ -3838,10 +3839,15 @@ export async function speakFriend(
       console.warn(fields, 'onboarding-friend: attempt refused');
     };
     const empty = acceptOnboardingCapture(null);
-    const primaryMs = fast ? FAST_ATTEMPT_TIMEOUT_MS : friendAttemptBudget(input, options);
-    // An explicit budget (the opening turn) stays the ceiling for the whole
-    // attempt. Otherwise the primary leg stops at primaryMs and the fallback
-    // keeps whatever is left of the turn.
+    // A fast pass uses the shorter fast budget. An explicit budget, including
+    // the opening turn and its rescue, stays the ceiling instead.
+    const primaryMs =
+      fast && options.attemptTimeoutMs == null
+        ? FAST_ATTEMPT_TIMEOUT_MS
+        : friendAttemptBudget(input, options);
+    // An explicit budget stays the ceiling for the whole attempt, including
+    // the fallback. Otherwise the primary leg stops at primaryMs and the
+    // fallback keeps whatever is left of the turn.
     const extendFallback = options.attemptTimeoutMs == null;
     const turnLeft = extendFallback ? turnBudgetLeftMs(startedAt) : primaryMs;
     if (turnLeft <= 0) {
@@ -4549,10 +4555,10 @@ export async function speakFriend(
     // The compose attempts are done and nothing would go out. One more model
     // write, on the fast lane, from the step the walk has reached, uses
     // whatever provider is still up and the time left in the turn. A refusal
-    // and a provider failure both get it. A fixed line is not a reply. If that
-    // write fails too, the page is the empty send. A caller that set its own
-    // attempt budget (the opening turn) keeps it.
-    if (!rescueUsed && options.attemptTimeoutMs == null && turnBudgetLeftMs(startedAt) > 0) {
+    // and a provider failure both get it, including a turn that set its own
+    // attempt budget. That budget still caps this write. A fixed line is not
+    // a reply. If this write fails too, the page is the empty send.
+    if (!rescueUsed && turnBudgetLeftMs(startedAt) > 0) {
       rescueUsed = true;
       const rescue = await attempt(
         'short',
