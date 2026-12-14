@@ -11,10 +11,6 @@
     "file": "activity-finder-events.md",
     "sha256": "ed21d26ed46009fa0c26ee1a6fc4e868f046781e02a76f55e4216d9e8edd7a3e"
   },
-  "activity-finder-toronto.md": {
-    "file": "activity-finder-toronto.md",
-    "sha256": "e6b782dd392b426c60b476511a82b5ba74b044dd7f7025bd9cc20fe1c878501a"
-  },
   "activity-finder.md": {
     "file": "activity-finder.md",
     "sha256": "fb5903ad7e966cf619a770981cc7072882a288f129dc247bde8fcdc5d8419c88"
@@ -383,6 +379,14 @@
     "file": "extract-workstream.md",
     "sha256": "22739e47888873130a72601a02c22a67a8a180426c8bdfef4c1152b6a9108361"
   },
+  "find-ack.md": {
+    "file": "find-ack.md",
+    "sha256": "3e17ff1b4861274463caee22e62fb7a77b2f0a8e641d5d1633087affe249b404"
+  },
+  "find-grounded.md": {
+    "file": "find-grounded.md",
+    "sha256": "376cfb5d190683c1db1d05fb11f0f49f2a0146534641045a017aaa3e5a5696d8"
+  },
   "find-reasoning-judge.md": {
     "file": "find-reasoning-judge.md",
     "sha256": "f302597195bd54cfab276bb5650cf16e5f31a455559329e1858fce169386308b"
@@ -689,7 +693,7 @@
   },
   "onboarding-friend-thread-v2.md": {
     "file": "onboarding-friend-thread-v2.md",
-    "sha256": "0cfc5c2dac222b4f942444b1e8979be8ef3baeb5cdb5a44c1e3338e85de8b18c"
+    "sha256": "f305ae50e0799a64b350a2f875a20e821556dcca842fb21e4654d6f4d6a7eaba"
   },
   "onboarding-friend.md": {
     "file": "onboarding-friend.md",

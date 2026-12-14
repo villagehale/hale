@@ -135,6 +135,20 @@ describe('geminiRequestBody', () => {
     expect(disabled.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'low' });
   });
 
+  it('sends find search with thinkingBudget 0 and never thinkingLevel minimal', async () => {
+    const request = {
+      model: 'gemini-4-hydrogen',
+      max_tokens: 100,
+      messages: [{ role: 'user', content: 'x' }],
+      thinking: { type: 'adaptive', level: 'minimal' },
+      output_config: { effort: 'high' },
+    };
+    const body = (await geminiRequestBody(request, { taskClass: 'find_search' })) as Loose;
+    expect(body.generationConfig.thinkingConfig).toEqual({ thinkingBudget: 0 });
+    expect(body.generationConfig.thinkingConfig.thinkingLevel).toBeUndefined();
+    expect(JSON.stringify(body.generationConfig)).not.toContain('minimal');
+  });
+
   it('keeps a parent reply on gemini-4-hydrogen at thinkingLevel low', async () => {
     const request = {
       model: 'gemini-4-hydrogen',

@@ -45,7 +45,9 @@
 //
 // triage_relevance and browser_signup_agent are slots. Nothing in the product
 // calls them yet. Browser Use stays its own client. A TypeSafe Jev client is
-// not built here.
+// not built here. find_search is the parent find: Gemini grounding, hydrogen
+// unless MODEL_ROUTE_FIND_SEARCH names another Gemini id. Jev has no web
+// search, so it is not a find provider.
 
 import Anthropic from '@anthropic-ai/sdk';
 import {
@@ -71,6 +73,7 @@ export const TASK_CLASSES = Object.freeze([
   'browser_signup_agent',
   'eval_grader',
   'triage_relevance',
+  'find_search',
 ]);
 
 const PROVIDERS = new Set(['anthropic', 'bedrock', 'gemini', 'gateway', 'openai']);
@@ -91,6 +94,7 @@ const DEFAULT_GCP_MODELS = Object.freeze({
   triage_relevance: 'gemini-3.5-flash-lite',
   eval_grader: DEFAULT_GEMINI_MODEL,
   browser_signup_agent: GEMINI_FLASH_MODEL,
+  find_search: 'gemini-4-hydrogen',
 });
 
 // These names are not routes. A value here does not move the class.
@@ -363,33 +367,48 @@ function routeFromSpec(spec, label) {
  * then EVAL_GRADER_PROVIDER for the grader, then LLM_PROVIDER, then the Gemini
  * default for that class. The default does not read an env value.
  */
+function findSearchRoute(route, taskClass) {
+  if (taskClass !== 'find_search') return route;
+  const model = typeof route.model === 'string' ? route.model : '';
+  // Carbon measured 26s median. Jev and a non-Gemini primary have no web search.
+  if (route.provider === 'gemini' && !/carbon/i.test(model)) return route;
+  console.error(
+    { outcome: 'find_route_refused', provider: route.provider },
+    'find_search stays on gemini-4-hydrogen',
+  );
+  return defaultGcpRoute(taskClass);
+}
+
 export function resolveTaskRoute(taskClass, env = process.env, scope = 'runtime') {
   assertClass(taskClass);
   assertModelRouteEnv(env);
   const suffix = taskClass.toUpperCase();
   const name = `MODEL_ROUTE_${suffix}`;
-  if (!RETIRED_MODEL_ROUTE_VARS.has(name)) {
-    const specific = read(env, name);
-    if (specific) return routeFromSpec(specific, name);
-  }
-  const entry = jsonClass(env, taskClass);
-  if (typeof entry?.route === 'string') return routeFromSpec(entry.route, 'MODEL_ROUTES');
-  if (taskClass === 'eval_grader') {
-    const grader = read(env, 'EVAL_GRADER_PROVIDER');
-    if (grader) {
-      const parsed = parseProviderModel(grader, 'EVAL_GRADER_PROVIDER');
-      return { ...parsed, source: 'EVAL_GRADER_PROVIDER' };
+  let route;
+  if (!RETIRED_MODEL_ROUTE_VARS.has(name) && read(env, name)) {
+    route = routeFromSpec(read(env, name), name);
+  } else {
+    const entry = jsonClass(env, taskClass);
+    if (typeof entry?.route === 'string') route = routeFromSpec(entry.route, 'MODEL_ROUTES');
+    else if (taskClass === 'eval_grader' && read(env, 'EVAL_GRADER_PROVIDER')) {
+      route = {
+        ...parseProviderModel(read(env, 'EVAL_GRADER_PROVIDER'), 'EVAL_GRADER_PROVIDER'),
+        source: 'EVAL_GRADER_PROVIDER',
+      };
+    } else if (
+      taskClass === 'eval_grader' &&
+      scope === 'eval' &&
+      read(env, 'EVAL_LLM_PROVIDER') &&
+      read(env, 'EVAL_LLM_PROVIDER').toLowerCase() !== 'gemini'
+    ) {
+      route = routeFromSpec(read(env, 'EVAL_LLM_PROVIDER'), 'EVAL_LLM_PROVIDER');
+    } else if (read(env, 'LLM_PROVIDER')) {
+      route = routeFromSpec(read(env, 'LLM_PROVIDER'), 'LLM_PROVIDER');
+    } else {
+      route = defaultGcpRoute(taskClass);
     }
-    if (scope === 'eval') {
-      const over = read(env, 'EVAL_LLM_PROVIDER');
-      if (over && over.toLowerCase() !== 'gemini') {
-        return routeFromSpec(over, 'EVAL_LLM_PROVIDER');
-      }
-    }
   }
-  const global = read(env, 'LLM_PROVIDER');
-  if (global) return routeFromSpec(global, 'LLM_PROVIDER');
-  return defaultGcpRoute(taskClass);
+  return findSearchRoute(route, taskClass);
 }
 
 export function resolveTaskFallback(taskClass, env = process.env) {
@@ -598,6 +617,16 @@ function serverTool(params) {
     }
   }
   return null;
+}
+
+function dropServerTools(params) {
+  if (!params || typeof params !== 'object' || !Array.isArray(params.tools)) return params;
+  const tools = params.tools.filter((tool) => {
+    const type = tool?.type;
+    if (typeof type !== 'string') return true;
+    return !SERVER_TOOL_PREFIXES.some((prefix) => type.startsWith(prefix));
+  });
+  return { ...params, tools };
 }
 
 function pinModel(client, model) {
@@ -1028,6 +1057,9 @@ export function withProviderFailover(primary, options) {
     return fallbackClient;
   };
   const fallbackBlocked = (params) => {
+    // Find still fails over. The fallback request drops the search tool, which
+    // Bedrock cannot run. A reply with no grounding is not sent as listings.
+    if (options.taskClass === 'find_search') return null;
     const feature = serverTool(params);
     // Gemini serves web_search / web_fetch through grounding and url_context.
     // Gateway is the Anthropic Messages API. It serves the same server tools.
@@ -1079,7 +1111,11 @@ export function withProviderFailover(primary, options) {
     );
   const fallbackParams = (params) => {
     const model = options.fallback.model ?? options.primaryModel ?? params?.model ?? null;
-    const base = paramsForFallback(params, options.fallback.provider);
+    const carried =
+      options.taskClass === 'find_search' && options.fallback.provider !== 'gemini'
+        ? dropServerTools(params)
+        : params;
+    const base = paramsForFallback(carried, options.fallback.provider);
     const next = base && typeof base === 'object' ? { ...base, model } : { model };
     return prepareParentReply(next, options.taskClass, options.fallback.provider, model);
   };
@@ -1806,7 +1842,10 @@ export function createRoutedClient(options = {}) {
         : failoverRoute(route, fallback, params?.model, taskClass, env);
     // The second attempt is the other provider. Leaving the caller's retry on
     // the primary spends another full timeout on the provider that just failed.
-    const primary = clientFor(route, chosen ? { ...options, maxRetries: 0 } : options);
+    // Find is the exception: one Gemini retry for a fast 503, then Bedrock.
+    // The timeout on each attempt is unchanged.
+    const primaryRetries = taskClass === 'find_search' ? 1 : 0;
+    const primary = clientFor(route, chosen ? { ...options, maxRetries: primaryRetries } : options);
     const model = route.model ?? params?.model ?? null;
     if (!chosen) {
       const outgoing = prepareParentReply(params, taskClass, route.provider, model);

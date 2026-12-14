@@ -11,6 +11,7 @@ import {
   defaultActivityPromisePorts,
   recordActivityPromise,
 } from '~/lib/channel/activity/commitment';
+import type { FindAck } from '~/lib/channel/activity/grounded-find';
 import type { ActivityFinder } from '~/lib/channel/activity/lane';
 import { activityPlaceOfPostal } from '~/lib/channel/activity/place';
 import { splitBlankLineBubbles } from '~/lib/channel/blank-line-bubbles';
@@ -421,6 +422,16 @@ export interface IntakeDeps {
    * `not_configured` and the locked empty line goes out — never a guess.
    */
   weekFinder?: ActivityFinder | null;
+  /**
+   * The no-search acknowledgement for a slow find. Production writes it with
+   * the find client. Absent, the search still runs and the listing is the reply.
+   */
+  findAck?: (input: {
+    activity: string | null;
+    town: string | null;
+    language: string | null;
+    ageMonths: readonly number[];
+  }) => Promise<FindAck | null>;
   /**
    * Clear the iMessage typing bubble before a reply goes out. The inbound door
    * arms it. Absent on SMS and on a test that never armed one: there is no
@@ -4330,35 +4341,83 @@ async function friendColdTurn(
     !spoken.activityOffer &&
     (findAsk || findWindow)
   ) {
+    const town = session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null;
+    const ageMonths = session.collected.children.flatMap((child) =>
+      child.ageMonths == null ? [] : [child.ageMonths],
+    );
+    let liveTranscript = heardTranscript;
     const found = await runNamedFind({
       finder: deps.weekFinder ?? null,
-      town: session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
+      town,
       keyword: findAsk,
       keywords: findKeywords,
       window: findWindow,
-      ageMonths: session.collected.children.flatMap((child) =>
-        child.ageMonths == null ? [] : [child.ageMonths],
-      ),
+      ageMonths,
       now,
       timeZone,
       householdNames: session.collected.children.flatMap((child) =>
         child.name ? [child.name] : [],
       ),
+      language,
+      ...(deps.findAck
+        ? {
+            ack: () =>
+              deps.findAck?.({
+                activity: findAsk,
+                town,
+                language,
+                ageMonths,
+              }) ?? Promise.resolve(null),
+          }
+        : {}),
+      onSlow: async (text) => {
+        if (!alreadyRecorded) {
+          alreadyRecorded = await recordInbound(database, ctx, inbound, session.transcript);
+          liveTranscript = alreadyRecorded.transcript;
+        }
+        const sent = await sendAndRecord(database, ctx, text, deps, liveTranscript);
+        liveTranscript = sent.transcript;
+        if (alreadyRecorded) alreadyRecorded.transcript = liveTranscript;
+      },
     });
-    const second = await friendSpeak(
-      deps,
-      { transcript: heardTranscript, door: ctx.pipe },
-      friendFields(step, language, friendAddress(ctx), {
-        ...coldFields,
-        findLines: found.lines,
-        findGroups: [],
-        ...(found.search ? { search: found.search } : {}),
-        ...(found.pending ? { findPending: true } : {}),
-        ...(found.catalogOutside ? { catalogOutside: found.catalogOutside } : {}),
-      }),
-      speakOptions,
-    );
-    spoken = { ...second, capture: mergeCaptures(spoken.capture, second.capture) };
+    if (found.reply) {
+      spoken = {
+        ...spoken,
+        body: found.reply,
+        prose: found.reply,
+        bubbles: found.reply
+          .split(/\n\n+/)
+          .map((bubble) => bubble.trim())
+          .filter((bubble) => bubble.length > 0),
+        asks: true,
+        source: 'composed',
+        fallback: null,
+      };
+    } else if (found.sentSlow && found.missed) {
+      spoken = {
+        ...spoken,
+        body: found.missed,
+        prose: found.missed,
+        bubbles: [found.missed],
+        asks: true,
+        source: 'composed',
+        fallback: null,
+      };
+    } else {
+      const second = await friendSpeak(
+        deps,
+        { transcript: liveTranscript, door: ctx.pipe },
+        friendFields(step, language, friendAddress(ctx), {
+          ...coldFields,
+          findLines: found.lines,
+          findGroups: [],
+          ...(found.search ? { search: found.search } : {}),
+          ...(found.pending ? { findPending: true } : {}),
+        }),
+        speakOptions,
+      );
+      spoken = { ...second, capture: mergeCaptures(spoken.capture, second.capture) };
+    }
     if (found.pending && found.subject) owedSubject = found.subject;
     catalogUrls = found.urls;
     const searchedHandOff = alreadyRecorded ? null : walkHandOffFrom(spoken.capture, linkIsOut);
