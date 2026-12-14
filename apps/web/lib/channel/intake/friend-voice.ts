@@ -3185,6 +3185,17 @@ export function judgeFriendReply(
   } else if (asked !== needed) {
     return { ok: false, reason: 'question' };
   }
+  // The activities question already went out. A congratulations, or any other
+  // line with nothing after it, is not the next step. parentAsked may leave a
+  // pure answer alone before that question; it does not after.
+  if (
+    !lastDitch &&
+    input.step === 'activities' &&
+    (asked ?? 0) < 1 &&
+    (activitiesAlreadyStored(input.recentTurns) || input.activitiesAsked === true)
+  ) {
+    return { ok: false, reason: 'question', detail: 'activities_stall' };
+  }
   if (
     input.search?.ran === true &&
     input.findPending !== true &&
@@ -4652,6 +4663,7 @@ export async function speakFriend(
       : 'The last draft was not sent. Answer what they just said, then the one next thing. Each bubble is about 80 characters. Write one reply that passes.';
     const againInput: FriendVoiceInput = {
       ...turn,
+      ...(capture.expecting === true ? { expecting: true } : {}),
       retry: { draft: priorRetry?.draft ?? '', problem },
     };
     const again = await attempt('short', againInput, true, false, false, left);
@@ -4730,20 +4742,37 @@ export async function speakFriend(
     first.fail === 'unusable' && !holdAsk ? advancedInput(input, first.capture) : null;
   const retryBase = advanced?.input ?? input;
   const nextStep = judgeInputFor(retryBase, first.capture).step;
+  // The activities question already went out. Asking it again fights the skill,
+  // and the model answers with a congratulations and nothing after it.
+  const activitiesOpen =
+    nextStep === 'activities' &&
+    (activitiesAlreadyStored(retryBase.recentTurns) || retryBase.activitiesAsked === true);
+  const alreadyMoving =
+    first.retry?.problem.startsWith('You already asked what they do') === true ||
+    first.retry?.problem.startsWith('A child is already here') === true;
+  const genericActivitiesAsk =
+    first.retry?.problem.includes('ask what the kids already do') === true;
   const askNote = holdAsk
     ? ''
     : declinedName
       ? ` Then ask the next thing the way a friend would, in one short line. If that is email, ask about school and camp email, not a setup step. ${intakeKatWalkEnabled() ? 'Write it plainly, in your own words.' : 'Do not say next, next up, or to start.'} Do not describe what you see, read, or keep.`
-      : heldName
+      : heldName || alreadyMoving || activitiesOpen
         ? ''
         : ZERO_QUESTION_STEPS.has(nextStep) ||
             FLEX_QUESTION_STEPS.has(nextStep) ||
             yesToLink(retryBase, first.capture)
           ? ''
           : ` This message should ${askInWords(nextStep, retryBase)}.`;
+  const retryProblemText =
+    activitiesOpen && genericActivitiesAsk && !alreadyMoving
+      ? 'You already asked what they do. Do not ask that again. One short line on what they just said, then exactly one question that keeps going with the child who is here. Do not stop at the congratulations. Write the reply again.'
+      : first.retry
+        ? `${first.retry.problem}${askNote}`
+        : '';
   const retryInput = {
     ...retryBase,
-    retry: first.retry ? { ...first.retry, problem: `${first.retry.problem}${askNote}` } : null,
+    ...(first.capture.expecting === true ? { expecting: true } : {}),
+    retry: first.retry ? { ...first.retry, problem: retryProblemText } : null,
   };
   const keepAnswering = friendVoiceKeepAnsweringEnabled();
   const second = await attempt('short', retryInput, !keepAnswering);
@@ -4898,7 +4927,10 @@ export function friendReadProblem(
     return born ? 'expecting_continue' : 'expecting_age';
   }
   if (composed.onlyCongrats === true && born) return 'expecting_continue';
-  if (composed.expecting === true && born) {
+  // The retry already knows they are expecting, even when this draft forgot the field.
+  const expectingTurn =
+    composed.expecting === true || (input.expecting === true && input.step === 'activities');
+  if (expectingTurn && born) {
     const asked = friendVoiceModelFieldsEnabled()
       ? composed.asksCount
       : /[?\uFF1F\u061F]/u.test(composed.reply)
@@ -5196,6 +5228,9 @@ export function retryProblem(
       }
       if (detail === 'needs_next') {
         return 'This reply asks nothing, and a search just ran. End with exactly one question: the listing, a nearby age, another part of the city, or another session. Set asksCount to 1. Write it again.';
+      }
+      if (detail === 'activities_stall') {
+        return 'You already asked what they do. Do not ask that again. One short line on what they just said, then exactly one question that keeps going with the child who is here. Do not stop at the congratulations. Write the reply again.';
       }
       if (detail === 'asks_nothing') {
         if (threadOnboardingV2Enabled() && input?.step === 'google') {

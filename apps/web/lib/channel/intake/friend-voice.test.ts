@@ -3652,7 +3652,69 @@ describe('first text friend read (VIL-948)', () => {
       }),
     ).toBe('expecting_continue');
     expect(retryProblem('expecting_continue')).toMatch(/already here/);
+    expect(
+      friendReadProblem(
+        { ...withChild, expecting: true },
+        draft('Congratulations on the baby due in March!'),
+      ),
+    ).toBe('expecting_continue');
     vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
+  });
+
+  it('does not send a congratulations once the activities question already went out', async () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
+    const stall = blank({
+      step: 'activities',
+      parentWords: "we're also expecting another baby in March",
+      children: [{ name: 'A', ageMonths: 36 }],
+      recentTurns: [
+        {
+          role: 'hale',
+          body: 'What activities or classes is A doing right now?',
+          asksActivities: true,
+        },
+      ],
+    });
+    const stuck = judgeFriendReply('Congrats on the baby coming in March!', stall, {
+      parentAsked: true,
+    });
+    expect(stuck).toMatchObject({ ok: false, reason: 'question', detail: 'activities_stall' });
+    expect(retryProblem('question', 'activities_stall', stall)).toMatch(/Do not ask that again/);
+    expect(retryProblem('question', 'activities_stall', stall)).not.toMatch(
+      /ask what the kids already do/,
+    );
+    expect(
+      judgeFriendReply('Congrats on March. Want me to look at a class for A?', stall, {
+        parentAsked: true,
+      }).ok,
+    ).toBe(true);
+    const early = blank({
+      step: 'activities',
+      parentWords: 'what can you do?',
+      recentTurns: [],
+    });
+    expect(judgeFriendReply('I can look up classes.', early, { parentAsked: true }).ok).toBe(true);
+
+    const seen: FriendVoiceInput[] = [];
+    let calls = 0;
+    const sent = await speakFriend(
+      {
+        async compose(turn) {
+          seen.push(turn);
+          calls += 1;
+          if (calls === 1) return { reply: 'Congrats on the baby coming in March!' };
+          return { reply: 'Congrats on March. Want me to look at a class for A?' };
+        },
+      },
+      stall,
+      { page: async () => undefined },
+    );
+    expect(calls).toBe(2);
+    expect(seen[1]?.retry?.problem).toMatch(/Do not ask that again/);
+    expect(seen[1]?.retry?.problem).not.toMatch(/ask what the kids already do/);
+    expect(sent.body).toBe('Congrats on March. Want me to look at a class for A?');
+    expect(sent.source).toBe('retry');
   });
 
   it('sends a dropped name back, and a city-and-ages repeat, and a ZIP that names only the country', () => {
