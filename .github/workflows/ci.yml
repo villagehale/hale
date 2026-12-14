@@ -197,6 +197,18 @@ jobs:
           unset DOCS_ONLY
           pnpm --filter @hale/agent skills:check
 
+      - name: Bundled prompt paths
+        if: ${{ needs.changes.outputs.site_only != 'true' }}
+        env:
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+        run: |
+          if [ "$DOCS_ONLY" = "true" ]; then
+            echo "docs/ci lane: bundled prompt paths skipped"
+            exit 0
+          fi
+          unset DOCS_ONLY
+          node scripts/ci/bundled-prompt-fs.mjs
+
       - name: Build
         if: ${{ needs.changes.outputs.site_only != 'true' }}
         env:

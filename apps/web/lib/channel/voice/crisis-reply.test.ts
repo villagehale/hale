@@ -4,6 +4,7 @@ import {
   CRISIS_WHO,
   crisisFactsForRegion,
 } from '~/lib/channel/crisis-resources';
+import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
 import type {
   CrisisPageOutcome,
   CrisisPager,
@@ -666,10 +667,58 @@ describe('deliverCrisisReply · facts-only writer, one check, one re-ask', () =>
 
 describe('crisis said-line writer route', () => {
   it('pins the writer to Bedrock Sonnet 4.6 and does not set a gateway base URL', () => {
-    const env = crisisLineRouteEnv({ GEMINI_API_KEY: 'present', MODEL_ROUTE_PARENT_REPLY: 'gemini:gemini-4-hydrogen' });
+    const env = crisisLineRouteEnv({
+      GEMINI_API_KEY: 'present',
+      MODEL_ROUTE_PARENT_REPLY: 'gemini:gemini-4-hydrogen',
+    });
     expect(env.LLM_PROVIDER).toBe('bedrock');
     expect(env.MODEL_ROUTE_PARENT_REPLY).toBe('bedrock:claude-sonnet-4-6');
     expect(env).not.toHaveProperty('baseURL');
     expect(env.GEMINI_API_KEY).toBe('present');
+  });
+
+  it('builds the crisis prompt without the build-machine skill path', async () => {
+    const bodies: string[] = [];
+    const client = budgetedAnthropic(
+      {
+        ...HOT_SMS_CLIENT_OPTIONS,
+        fetch: (async (input: string | URL | Request, init?: { body?: unknown }) => {
+          const href =
+            typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+          expect(href).not.toContain('/vercel/build');
+          bodies.push(typeof init?.body === 'string' ? init.body : '');
+          return new Response(
+            JSON.stringify({
+              id: 'msg_crisis',
+              type: 'message',
+              role: 'assistant',
+              stop_reason: 'end_turn',
+              stop_sequence: null,
+              content: [{ type: 'text', text: 'Call 911 now.' }],
+              usage: { input_tokens: 1, output_tokens: 1 },
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          );
+        }) as typeof fetch,
+      },
+      {
+        stage: 'spoken_line',
+        env: crisisLineRouteEnv({
+          GEMINI_API_KEY: 'AQ.test',
+          BEDROCK_AWS_REGION: 'us-east-1',
+          BEDROCK_AWS_ACCESS_KEY_ID: 'AKIATEST',
+          BEDROCK_AWS_SECRET_ACCESS_KEY: 'secret',
+        }),
+      },
+    );
+    const message = await client.messages.create({
+      model: 'claude-sonnet-4-6',
+      max_tokens: 32,
+      system: 'Be brief.',
+      messages: [{ role: 'user', content: 'hi' }],
+    });
+    expect(message.content[0]).toMatchObject({ type: 'text', text: 'Call 911 now.' });
+    expect(bodies[0]).toContain('Hard formatting limit');
+    expect(bodies.join('\n')).not.toContain('/vercel/build');
   });
 });

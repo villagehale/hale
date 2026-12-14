@@ -47,9 +47,6 @@
 // calls them yet. Browser Use stays its own client. A TypeSafe Jev client is
 // not built here.
 
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import Anthropic from '@anthropic-ai/sdk';
 import {
   LlmProviderError,
@@ -64,6 +61,7 @@ import {
   GEMINI_FLASH_MODEL,
   createGeminiClient,
 } from './gemini-provider.mjs';
+import { SHORT_BUBBLE_SKILL } from './short-bubble-skill.mjs';
 
 export const TASK_CLASSES = Object.freeze([
   'parent_reply',
@@ -110,18 +108,16 @@ function defaultGcpRoute(taskClass) {
   };
 }
 
-// hard rule #2: the reminder is the skill file, loaded by name. Not a prompt
-// pasted into this source, and not a sentence a parent is shown.
-let shortBubbleText;
+// hard rule #2: the reminder is the skill file. short-bubble-skill.mjs is that
+// file loaded at build time. A runtime read beside this module follows
+// import.meta.url, which the server bundle rewrites to the build machine, so
+// the file is missed at /var/task.
 function shortBubbleReminder() {
-  if (shortBubbleText === undefined) {
-    const path = join(dirname(fileURLToPath(import.meta.url)), '..', 'skills', 'short-bubble.md');
-    shortBubbleText = readFileSync(path, 'utf8').trim();
-    if (shortBubbleText === '') {
-      throw new LlmProviderError('short-bubble skill is empty', 'bad_config');
-    }
+  const text = SHORT_BUBBLE_SKILL.trim();
+  if (text === '') {
+    throw new LlmProviderError('short-bubble skill is empty', 'bad_config');
   }
-  return shortBubbleText;
+  return text;
 }
 
 function systemHasReminder(system, reminder) {

@@ -1,12 +1,12 @@
-import { type AgentClient, BEDROCK_FAILOVER_MODEL, GEMINI_FLASH_MODEL } from '@hale/agent';
+import { type AgentClient, BEDROCK_FAILOVER_MODEL } from '@hale/agent';
 import type { TurnOfferLedger } from '~/lib/channel/coach/tools';
 import { TURN_FAST_REPLY_ATTEMPT_MS } from '~/lib/channel/config';
 import { budgetedAnthropic } from '~/lib/pipeline/client';
 
-/** Gemini Flash. The one Flash id, shared with the other background lanes. */
-export const FAST_REPLY_MODEL = GEMINI_FLASH_MODEL;
+/** The parent_reply model. A flash pin is not this lane. */
+export const FAST_REPLY_MODEL = 'gemini-4-hydrogen';
 
-/** Bedrock failover when Flash does not answer. The us profile of Opus 4.6. */
+/** Bedrock backup. The us profile of Opus 4.6. */
 export const FAST_REPLY_FALLBACK_MODEL = BEDROCK_FAILOVER_MODEL;
 
 /**
@@ -35,8 +35,8 @@ export function foundThisTurn(ledger: TurnOfferLedger): FoundThisTurn[] | undefi
   return rows.length > 0 ? rows : undefined;
 }
 
-/** The route this client pins, closed over the caller's env so a process-wide
- * `MODEL_ROUTE_PARENT_REPLY` cannot point the fast reply somewhere else. */
+/** The parent_reply route, closed over the caller's env so a process-wide
+ * pin cannot point this lane at another model. Bedrock stays the backup. */
 export function fastReplyRouteEnv(
   base: Record<string, string | undefined> = process.env,
 ): Record<string, string | undefined> {
@@ -48,7 +48,7 @@ export function fastReplyRouteEnv(
 }
 
 /**
- * Gemini Flash, failing over to Bedrock Opus 4.6 through the model router.
+ * Gemini on the parent_reply route, failing over to Bedrock Opus 4.6.
  *
  * The client is `budgetedAnthropic` (audit P1-7): the attempt timeout is a budget
  * the door requires, not an SDK default. That timeout is what makes the failover

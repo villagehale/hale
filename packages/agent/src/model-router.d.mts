@@ -47,6 +47,13 @@ export function openAiCompatibleTarget(env?: Record<string, string | undefined>)
 
 export function isFailoverError(err: unknown): boolean;
 
+export function prepareParentReply<T extends { system?: unknown }>(
+  params: T,
+  taskClass: string,
+  provider: string,
+  model: string,
+): T;
+
 /** Test hook. Production state lives for the process. */
 export function resetProviderCircuits(): void;
 

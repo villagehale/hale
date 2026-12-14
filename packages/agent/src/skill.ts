@@ -1,7 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { dirname, isAbsolute, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { dirname, isAbsolute, join, parse } from 'node:path';
 import { type AgentTask, isAgentTask } from './model.js';
 
 /**
@@ -35,9 +34,19 @@ export interface Skill {
 }
 
 function skillsDir(): string {
-  const here = dirname(fileURLToPath(import.meta.url));
-  // From .../src/skill.ts → .../skills (sibling of src/)
-  return join(here, '..', 'skills');
+  // Walk from cwd. A path beside this module follows the URL the bundler
+  // rewrote to the build machine, and that directory is not on the server.
+  let dir = process.cwd();
+  const root = parse(dir).root;
+  while (true) {
+    const nested = join(dir, 'packages', 'agent', 'skills');
+    if (existsSync(join(nested, 'short-bubble.md'))) return nested;
+    const beside = join(dir, 'skills');
+    if (existsSync(join(beside, 'short-bubble.md'))) return beside;
+    if (dir === root) break;
+    dir = dirname(dir);
+  }
+  throw new Error(`skills dir not found from cwd=${process.cwd()}`);
 }
 
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/;

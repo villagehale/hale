@@ -15,7 +15,7 @@ const KEYS = {
 };
 
 describe('fast reply client', () => {
-  it('routes the fast reply to Gemini Flash and fails over to Bedrock Opus 4.6', () => {
+  it('routes the fast reply to the parent_reply model and fails over to Bedrock Opus 4.6', () => {
     const env = fastReplyRouteEnv(KEYS);
     expect(resolveTaskRoute('parent_reply', env)).toMatchObject({
       provider: 'gemini',
@@ -25,9 +25,20 @@ describe('fast reply client', () => {
       provider: 'bedrock',
       model: FAST_REPLY_FALLBACK_MODEL,
     });
+    expect(FAST_REPLY_MODEL).toBe('gemini-4-hydrogen');
+    expect(env.MODEL_ROUTE_PARENT_REPLY).not.toContain('gemini-3.8-flash');
   });
 
-  it('asks Gemini Flash first and Bedrock Opus 4.6 when Flash returns 503', async () => {
+  it('replaces a banned flash pin with the parent_reply model', () => {
+    const env = fastReplyRouteEnv({
+      ...KEYS,
+      MODEL_ROUTE_PARENT_REPLY: 'gemini:gemini-3.8-flash',
+    });
+    expect(resolveTaskRoute('parent_reply', env).model).toBe('gemini-4-hydrogen');
+    expect(env.MODEL_FALLBACK_PARENT_REPLY).toContain(FAST_REPLY_FALLBACK_MODEL);
+  });
+
+  it('asks the parent_reply model first and Bedrock Opus 4.6 when it returns 503', async () => {
     const hosts: string[] = [];
     const fetchImpl = (async (url: string | URL | Request) => {
       const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
@@ -47,7 +58,8 @@ describe('fast reply client', () => {
     } finally {
       error.mockRestore();
     }
-    expect(hosts[0]).toContain(FAST_REPLY_MODEL);
+    expect(hosts[0]).toContain('gemini-4-hydrogen');
+    expect(hosts[0]).not.toContain('gemini-3.8-flash');
     expect(hosts[1]).toContain('bedrock');
     expect(hosts[1]).toContain('claude-opus-4-6-v1');
     expect(hosts.some((href) => href.includes('ai-gateway.vercel.sh'))).toBe(false);
