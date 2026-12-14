@@ -488,6 +488,8 @@ async function handOffToConversation(
       const resumed = await resumeUnreadHold(deps, inbound, owner, phoneE164);
       if (resumed) return resumed;
     }
+    const adopted = await adoptUnhandedLanding(deps, inbound, owner, phoneE164, optOutUnread);
+    if (adopted) return adopted;
     return 'duplicate';
   }
 
@@ -543,6 +545,81 @@ async function resumeUnreadHold(
   return queueRecordedInbound(deps, inbound, owner, updated.id, phoneE164, false);
 }
 
+/**
+ * A row the burst wrote before intake ran. Intake's insert loses the unique index and
+ * would otherwise answer duplicate and drop the text. Queue that row, unless this
+ * delivery already recorded it or another turn already claimed it.
+ *
+ * The receipt is written before the enqueue, under the row lock, so a delete that
+ * lost the race against this function cannot remove the only copy.
+ */
+async function adoptUnhandedLanding(
+  deps: InboundRouteDeps,
+  inbound: InboundMessage,
+  owner: { familyId: string; userId: string },
+  phoneE164: string,
+  optOutUnread: boolean,
+): Promise<InboundRouteOutcome | null> {
+  const adoptedId = await deps.database.transaction(async (tx) => {
+    const rows = await tx
+      .select({
+        id: schema.channelMessages.id,
+        familyId: schema.channelMessages.familyId,
+        parentUserId: schema.channelMessages.parentUserId,
+        handedOffAt: schema.channelMessages.handedOffAt,
+        category: schema.channelMessages.category,
+        direction: schema.channelMessages.direction,
+        providerMessageId: schema.channelMessages.providerMessageId,
+      })
+      .from(schema.channelMessages)
+      .where(
+        and(
+          eq(schema.channelMessages.providerMessageId, inbound.providerId),
+          eq(schema.channelMessages.direction, 'in'),
+        ),
+      )
+      .for('update');
+    const existing = rows.find(
+      (row) => row.providerMessageId === inbound.providerId && row.direction === 'in',
+    );
+    if (
+      !existing ||
+      existing.handedOffAt ||
+      existing.category !== 'reply' ||
+      existing.familyId !== owner.familyId ||
+      existing.parentUserId !== owner.userId
+    ) {
+      return null;
+    }
+    const [received] = await tx
+      .select({ id: schema.auditLog.id })
+      .from(schema.auditLog)
+      .where(
+        and(
+          eq(schema.auditLog.targetId, existing.id),
+          eq(schema.auditLog.actionTaken, 'sms_reply_received'),
+        ),
+      )
+      .limit(1);
+    if (received) return null;
+    const claims = await tx
+      .select({ id: schema.channelTurnAnswerClaims.id })
+      .from(schema.channelTurnAnswerClaims)
+      .where(eq(schema.channelTurnAnswerClaims.channelMessageId, existing.id));
+    if (claims.some((claim) => claim.id)) return null;
+    await tx.insert(schema.auditLog).values({
+      familyId: owner.familyId,
+      actor: owner.userId,
+      actionTaken: 'sms_reply_received',
+      targetTable: 'channel_messages',
+      targetId: existing.id,
+    });
+    return existing.id;
+  });
+  if (!adoptedId) return null;
+  return queueRecordedInbound(deps, inbound, owner, adoptedId, phoneE164, optOutUnread);
+}
+
 async function queueRecordedInbound(
   deps: InboundRouteDeps,
   inbound: InboundMessage,
@@ -551,13 +628,25 @@ async function queueRecordedInbound(
   phoneE164: string,
   optOutUnread: boolean,
 ): Promise<InboundRouteOutcome> {
-  await deps.database.insert(schema.auditLog).values({
-    familyId: owner.familyId,
-    actor: owner.userId,
-    actionTaken: 'sms_reply_received',
-    targetTable: 'channel_messages',
-    targetId: channelMessageId,
-  });
+  const [received] = await deps.database
+    .select({ id: schema.auditLog.id })
+    .from(schema.auditLog)
+    .where(
+      and(
+        eq(schema.auditLog.targetId, channelMessageId),
+        eq(schema.auditLog.actionTaken, 'sms_reply_received'),
+      ),
+    )
+    .limit(1);
+  if (!received) {
+    await deps.database.insert(schema.auditLog).values({
+      familyId: owner.familyId,
+      actor: owner.userId,
+      actionTaken: 'sms_reply_received',
+      targetTable: 'channel_messages',
+      targetId: channelMessageId,
+    });
+  }
   noteMessage({
     direction: 'in',
     familyId: owner.familyId,

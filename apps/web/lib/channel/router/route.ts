@@ -165,6 +165,7 @@ import {
 } from '~/lib/channel/reconcile/reconcile';
 import { subtractSpans } from '~/lib/channel/reconcile/sentences';
 import { type FamilyRole, isCaregiverRole } from '~/lib/channel/role-scope';
+import { notAnAnswer } from '~/lib/channel/router/not-an-answer';
 import type { SpotWatchIntent, WatchedSpotArmOutcome } from '~/lib/channel/spots/store';
 import type { StatedStateOutcome } from '~/lib/channel/stated-state';
 import type { CrisisPager, SaidLineWriter } from '~/lib/channel/voice/said-line';
@@ -2685,13 +2686,23 @@ async function readOpenQuestions(
   questions: readonly OpenQuestion[],
 ): Promise<ReplyReading> {
   const calendarQuestions = questionsForCalendarReader(questions);
-  return calendarQuestions
-    ? deps.calendarOffers.readParent({
-        text: turn.body,
-        questions: calendarQuestions,
-        now: turn.now,
-      })
-    : deps.replyResolver.read({ text: turn.body, questions });
+  if (!calendarQuestions) return deps.replyResolver.read({ text: turn.body, questions });
+  // A link or a question mark is not a yes to the calendar offer. Whether the words
+  // are a new request is the reader's decision, in any language. The class is logged;
+  // the words are not (rule #1). The offer stays open. Other questions are untouched.
+  const blocked = notAnAnswer(turn.body);
+  if (blocked) {
+    deps.log.info(
+      { notAnAnswer: blocked },
+      'router: reply is not an answer to the open calendar offer',
+    );
+    return { status: 'unresolved', reason: 'no_target' };
+  }
+  return deps.calendarOffers.readParent({
+    text: turn.body,
+    questions: calendarQuestions,
+    now: turn.now,
+  });
 }
 
 /**

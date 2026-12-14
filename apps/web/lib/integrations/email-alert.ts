@@ -88,6 +88,7 @@ import {
   withdrawEmailAlertOffer,
 } from './email-alert-offer';
 import { emailAlertOnceEnabled } from './email-alert-once-flag';
+import { readOccasionClock, venueZone } from './email-alert-zone';
 import { parentsOwnMail } from './gmail-labels';
 import {
   type GoingCount,
@@ -970,6 +971,11 @@ export async function alertParentForEmail(
     booked,
     from: input.envelope.from,
     now,
+    familyZone: input.timeZone,
+    venueZone: venueZone({
+      named: extraction.event.timeZone,
+      address: extraction.event.address,
+    }),
   });
 
   // VIL-762 · one visit is told once, across threads, and a real overlap is named.
@@ -1059,6 +1065,9 @@ export async function alertParentForEmail(
     durationMinutes: await matchedDurationMinutes(database, familyId, extraction.matchedEventRef),
     receivedAt,
     timeZone: input.timeZone,
+    // The zone the clock was actually read in. A named zone that did not move the
+    // instant is not a label on an unshifted time.
+    ...(offer?.eventTimeZone ? { eventTimeZone: offer.eventTimeZone } : {}),
     now,
   });
   // ABOVE THE GATE: an email the writer will not text about leaves no hold receipt for a
@@ -2272,6 +2281,10 @@ export function emailAlertOfferDraft(input: {
   /** The envelope's From. A Google Calendar notification is not an offer. */
   from: string;
   now: Date;
+  /** The family's zone. With `venueZone`, a family-offset ISO is reread in that zone. */
+  familyZone?: string;
+  /** IANA zone the occasion was stated in, or the address's postal zone. Null leaves the instant. */
+  venueZone?: string | null;
 }): EmailAlertOfferDraft | null {
   if (
     input.teenContent ||
@@ -2282,7 +2295,11 @@ export function emailAlertOfferDraft(input: {
     return null;
   }
   const kind = effectiveKind(input.kind, input.booked);
-  const startsAt = instant(OFFERED_TIME[kind](input.event));
+  const raw = OFFERED_TIME[kind](input.event);
+  const clock = input.familyZone
+    ? readOccasionClock(raw, input.familyZone, input.venueZone ?? null)
+    : null;
+  const startsAt = clock?.at ?? instant(raw);
   if (startsAt === null || startsAt.getTime() <= input.now.getTime()) return null;
   const title = sanitizedTitle(input.event.title);
   if (title === '') return null;
@@ -2290,7 +2307,13 @@ export function emailAlertOfferDraft(input: {
   // The EFFECTIVE kind on the row too, so a dark booking is a `new_event` offer in the
   // ledger exactly as it is on the wire — and so a lit one is the thing `stampBookingEvent`
   // can recognise when the parent says yes.
-  return { kind, title, startsAt, location: place };
+  return {
+    kind,
+    title,
+    startsAt,
+    location: place,
+    ...(clock?.zone ? { eventTimeZone: clock.zone } : {}),
+  };
 }
 
 /**

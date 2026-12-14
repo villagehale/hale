@@ -10,11 +10,13 @@ import { isEnabled } from '@hale/flags';
 import { senderLabel } from '@hale/worker/sender-label';
 import { z } from 'zod';
 import { withLlmContext } from '~/lib/analytics/llm-trace';
+import { withZoneIfAway } from '~/lib/channel/coach/event-clock';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { hasLinkShape, noteLinkGate } from '~/lib/format/link-shape';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import type { ExtractionKind, FamilyChildRef, SentinelClassification } from '~/lib/sentinel';
 import { stripEmailOnlyNoticeTokens } from './email-alert-notice-tokens';
+import { readOccasionClock } from './email-alert-zone';
 
 export { senderLabel } from '@hale/worker/sender-label';
 
@@ -123,13 +125,6 @@ export type EmailAlertNotice =
   | { send: true; text: string }
   | { send: false; why: 'not_about_the_kids' | 'unclear' | 'unwritten' };
 
-function moment(iso: string | null, timeZone: string): NoticeMoment | null {
-  if (iso === null) return null;
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return null;
-  return momentOf(at, timeZone);
-}
-
 function momentOf(at: Date, timeZone: string): NoticeMoment {
   const date = new Intl.DateTimeFormat('en-US', {
     weekday: 'long',
@@ -171,10 +166,23 @@ export function emailAlertNoticeFacts(input: {
   /** Gmail's own arrival time for the message (`internalDate`). */
   receivedAt: Date;
   timeZone: string;
+  /**
+   * The zone the occasion was read in, when the email named one. Omitted, the
+   * family's zone is the clock, and the facts JSON is unchanged.
+   */
+  eventTimeZone?: string;
   now: Date;
 }): EmailAlertNoticeFacts {
   const { extraction, timeZone } = input;
   const hidden = extraction.teenContent;
+  const eventMoment = (iso: string | null): NoticeMoment | null => {
+    const clock = readOccasionClock(iso, timeZone, input.eventTimeZone ?? null);
+    if (!clock) return null;
+    const rendered = momentOf(clock.at, input.eventTimeZone ?? timeZone);
+    if (!input.eventTimeZone || input.eventTimeZone === timeZone) return rendered;
+    const time = withZoneIfAway(rendered.time, clock.at, input.eventTimeZone, timeZone);
+    return time === rendered.time ? rendered : { ...rendered, time };
+  };
   const named = input.children.find((child) => child.id === extraction.event.childRef);
   return {
     now: momentOf(input.now, timeZone),
@@ -196,8 +204,8 @@ export function emailAlertNoticeFacts(input: {
       kind: input.kind,
       title: extraction.event.title.trim(),
       namedChild: hidden ? null : (named?.name?.trim() ?? null),
-      was: hidden ? null : moment(extraction.event.originalTime, timeZone),
-      when: hidden ? null : moment(extraction.event.newTime, timeZone),
+      was: hidden ? null : eventMoment(extraction.event.originalTime),
+      when: hidden ? null : eventMoment(extraction.event.newTime),
       durationMinutes: hidden ? null : input.durationMinutes,
       location: hidden ? null : extraction.event.location?.trim() || null,
     },

@@ -1,4 +1,4 @@
-import { chromium, type Browser, type Page } from '@playwright/test';
+import { type Browser, type Page, chromium } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   type ReceiptKeep,
@@ -179,12 +179,22 @@ async function capture(html: string, keep: ReceiptKeep = KEEP) {
 }
 
 async function unmasked(html: string): Promise<Buffer> {
-  const page = await rendered(html);
-  try {
-    return await page.screenshot({ type: 'png', animations: 'disabled' });
-  } finally {
-    await page.context().close();
+  // Chromium sometimes answers Page.captureScreenshot with "Unable to capture
+  // screenshot" after the fonts have loaded. A new page is a different target.
+  let last: unknown;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const page = await rendered(html);
+    try {
+      return await page.screenshot({ type: 'png', animations: 'disabled' });
+    } catch (err) {
+      last = err;
+      const message = err instanceof Error ? err.message : '';
+      if (!message.includes('Unable to capture screenshot') || attempt === 2) throw err;
+    } finally {
+      await page.context().close();
+    }
   }
+  throw last;
 }
 
 describe('the masked receipt', () => {
