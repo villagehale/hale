@@ -502,6 +502,10 @@ export interface FriendVoiceResult {
   asksActivities?: boolean;
   /** The model set `wantsLinks`: code sends each official page as its own bubble. */
   wantsLinks?: boolean;
+  /** Their message asked to sign a child up, or sent an activity link. */
+  signupAsk?: boolean;
+  /** This turn's reply is the linked activity, not the walk draft. */
+  activityOffer?: boolean;
 }
 
 export interface FriendComposeOptions {
@@ -561,6 +565,10 @@ export interface FriendComposed {
   asksActivities?: boolean;
   /** True only when their message asks to be sent the links, the pages, or the listings. */
   wantsLinks?: boolean;
+  /** Their message has an activity link or asks to sign a child up. */
+  signupAsk?: boolean;
+  /** The reply says Hale cannot open a link or cannot sign a child up. */
+  deniesCapability?: boolean;
   /** VIL-948. The baby has not arrived. */
   expecting?: boolean;
   /** VIL-948. The reply asks how old a child or the baby is. */
@@ -986,6 +994,8 @@ const replyFields = z.object({
   // that never had them parses to what it did. An omitted field is not a miss.
   asksActivities: z.boolean().optional(),
   wantsLinks: z.boolean().optional(),
+  signupAsk: z.boolean().optional(),
+  deniesCapability: z.boolean().optional(),
   // BCP-47, or null when the model omits it. A sentence is not a tag.
   language: z.string().nullable().optional().default(null).catch(null),
   // VIL-721. Optional with no default, so a dark tool value parses to what it did
@@ -1419,7 +1429,38 @@ export async function onboardingReplySchemaForTurn(
 export async function friendReplySchemaForTurn(
   input?: Parameters<typeof onboardingReplySchemaForTurn>[0],
 ): Promise<ReturnType<typeof onboardingReplyToolSchema>> {
-  return withLinkAskSchema(await onboardingReplySchemaForTurn(input));
+  return withLiveTurnSchema(withLinkAskSchema(await onboardingReplySchemaForTurn(input)));
+}
+
+/**
+ * The live tool only. Recorded evals hash {@link onboardingReplySchemaForTurn},
+ * so these fields stay off that schema. A turn that is not names or ages still
+ * has to report a name, an expecting parent, and a signup ask.
+ */
+function withLiveTurnSchema<
+  T extends { properties: Record<string, unknown>; required: readonly string[] },
+>(schema: T): T {
+  const properties = { ...schema.properties };
+  const required = [...schema.required];
+  const live = {
+    ...ANSWER_JSON,
+    signupAsk: {
+      type: 'boolean' as const,
+      description:
+        'True when their message has an activity or registration link, or asks you to sign a child up, in any wording. False otherwise.',
+    },
+    deniesCapability: {
+      type: 'boolean' as const,
+      description:
+        'True only when reply says you cannot open a link, cannot read a page, or do not sign children up. False otherwise.',
+    },
+  };
+  for (const [key, spec] of Object.entries(live)) {
+    if (key in properties) continue;
+    properties[key] = spec;
+    required.push(key);
+  }
+  return { ...schema, properties, required };
 }
 
 /** About two short lines on a phone. A longer bubble is sent back while the walk is lit. */
@@ -3611,6 +3652,9 @@ export async function speakFriend(
       nameTakenBack: capture.nameTakenBack,
     };
   };
+  let signupAskSeen = false;
+  const withSignupAsk = (result: FriendVoiceResult): FriendVoiceResult =>
+    signupAskSeen ? { ...result, signupAsk: true } : result;
   const finish = (
     prose: string,
     bubbles: string[],
@@ -3632,7 +3676,7 @@ export async function speakFriend(
         ? sent.join('\n\n')
         : assembleFriendBody(sent[0] ?? prose, input, options.link, options.trailer);
     const outbound = input.step === 'find_show' ? sent : [body, ...sent.slice(1)];
-    return {
+    return withSignupAsk({
       body: input.step === 'find_show' ? body : (outbound[0] ?? body),
       prose: prose.trim(),
       bubbles: outbound.map((bubble) => openEscapedNewlines(bubble)),
@@ -3644,7 +3688,7 @@ export async function speakFriend(
       placeAsk,
       ...(marks?.asksActivities ? { asksActivities: true } : {}),
       ...(marks?.wantsLinks ? { wantsLinks: true } : {}),
-    };
+    });
   };
 
   const page = async (reason: FriendFallback): Promise<void> => {
@@ -3744,6 +3788,7 @@ export async function speakFriend(
           () => controller.abort(),
         ),
       );
+      if (composed.signupAsk === true) signupAskSeen = true;
       const marks = replyMarks(composed);
       const limits = scheduleLimits(input);
       // A message Hale sends on its own (a card, a receipt) answers nothing:
@@ -3779,6 +3824,20 @@ export async function speakFriend(
       if (firstTextFriendReadEnabled() && composed.expecting === true) capture.expecting = true;
       // The model's fields, not the parent's words. An omitted field changes nothing.
       if (input.parentWords.trim().length > 0) capture = applyModelAnswer(capture, composed);
+      if (composed.deniesCapability === true) {
+        noteRefusal({ reason: 'denies_capability', step: input.step, prompt }, 'unusable');
+        if (!last) {
+          return {
+            fail: 'unusable',
+            capture,
+            retry: {
+              draft: composed.reply.trim(),
+              problem: retryProblem('denies_capability', undefined, input),
+            },
+          };
+        }
+        return { fail: 'unusable', capture };
+      }
       const friendRead = firstTextFriendReadEnabled() ? friendReadProblem(input, composed) : null;
       if (friendRead) {
         noteRefusal({ reason: friendRead, step: input.step, prompt }, 'unusable');
@@ -3794,7 +3853,7 @@ export async function speakFriend(
       let lastDitch = false;
       // A flag on the draft says the name was refused, the question was asked again,
       // or an expecting parent was asked for an age. An earlier draft goes back.
-      // The last draft still goes out, the way a closed topic's last try does.
+      // The last draft does not go out when that flag is the whole reply.
       const activitiesAgain = activitiesAskProblem(composed, input.recentTurns);
       const wordProblem = activitiesAgain
         ? activitiesAgain
@@ -3829,7 +3888,6 @@ export async function speakFriend(
           };
           lastDitch = true;
         } else if (wordProblem === 'argued_name' && !sendFlagged) {
-          // The refusal is the whole reply. One rewrite, then that text goes out.
           const rewritten = await attempt(
             'short',
             {
@@ -3843,7 +3901,20 @@ export async function speakFriend(
             true,
           );
           if ('prose' in rewritten) return rewritten;
-          lastDitch = true;
+          noteRefusal({ reason: wordProblem, step: input.step, prompt }, 'unusable');
+          return { fail: 'unusable', capture };
+        } else if ((wordProblem === 'reasked' || wordProblem === 'expecting_age') && !sendFlagged) {
+          noteRefusal({ reason: wordProblem, step: input.step, prompt }, 'unusable');
+          return { fail: 'unusable', capture };
+        } else if (
+          wordProblem === 'argued_name' &&
+          sendFlagged &&
+          composed.nameArgument != null &&
+          composed.nameArgument.trim().length > 0 &&
+          composed.reply.trim() === composed.nameArgument.trim()
+        ) {
+          noteRefusal({ reason: wordProblem, step: input.step, prompt }, 'unusable');
+          return { fail: 'unusable', capture };
         } else {
           lastDitch = true;
         }
@@ -3889,8 +3960,7 @@ export async function speakFriend(
         };
       }
       // Lit, a bubble past about one phone line is repacked from the model's own
-      // sentences. A sentence that is still past that line breaks at a pause or a
-      // space the model already wrote. Nothing is added or dropped.
+      // sentences. A sentence past that line stays whole. Nothing is added or dropped.
       if (intakeKatWalkEnabled()) composed = splitLongBubbles(composed, KAT_BUBBLE_SOFT);
       // A health activity stays with the parent who said it. The reply does not repeat it.
       if (threadOnboardingV2Enabled()) {
@@ -4241,7 +4311,7 @@ export async function speakFriend(
       if (judged.ok) {
         // Over about 80 characters is one rewrite, with the cap in the feedback.
         // A rewrite that is still over is split at the model's own pauses, then
-        // at a space, and sent. A token with no space is kept and logged.
+        // A sentence past that line stays whole. Nothing is added or dropped.
         const overCap =
           threadOnboardingV2Enabled() &&
           input.step !== 'find_show' &&
@@ -4376,7 +4446,7 @@ export async function speakFriend(
   const failed = async (reason: FriendFallback, capture: OnboardingCapture) => {
     await page(reason);
     const result = unsent(reason, input.step);
-    return { ...result, capture: factsOnly(withPre(capture)) };
+    return withSignupAsk({ ...result, capture: factsOnly(withPre(capture)) });
   };
 
   // A hang is not three more hangs. One faster Haiku pass still writes the reply.
@@ -4829,6 +4899,7 @@ export function retryProblem(
     | 'reasked'
     | KatWalkProblem
     | 'expecting_age'
+    | 'denies_capability'
     | 'zip_unreacted'
     | 'postal_opener'
     | 'activities_again',
@@ -4850,6 +4921,8 @@ export function retryProblem(
         : 'You acknowledged an answer and asked the same thing again. Move on. Write the reply again.';
     case 'expecting_age':
       return 'They are expecting, and that answers ages. One warm short line in your own words, then one question about what they are looking for: an older sibling, prenatal or new-baby classes, or nothing yet. Do not ask how old the baby is. Do not invent an age or a birth date. Write the reply again.';
+    case 'denies_capability':
+      return 'You can open an activity link and you can offer to sign a child up, stopping at payment. Do not say you cannot. Write the reply again.';
     case 'zip_unreacted': {
       const town = input?.zipTown;
       const where = town ? `${town.city}${town.region ? `, ${town.region}` : ''}` : null;
@@ -5163,8 +5236,7 @@ export function settleLitWalkReply(reply: string): { text: string; settled: bool
   if (!threadOnboardingV2Enabled()) return { text: reply, settled: false };
   const over = splitBlankLineBubbles(reply).some((bubble) => bubble.length > LIT_WALK_BUBBLE_MAX);
   if (!over) return { text: reply, settled: false };
-  // Sentences first, then a pause, then a space. A token with no space stays
-  // whole and is logged. No words are added, and none are dropped.
+  // Sentences only. A sentence past the aim stays whole, so a name is not cut.
   const packed = prefixSentencesToBubbles(reply, LIT_WALK_BUBBLE_MAX, 4);
   return { text: packed ?? reply, settled: true };
 }
@@ -5390,9 +5462,12 @@ export async function friendComposePrompt(
   short: boolean,
 ) {
   const built = await friendVoiceSystem(input, short);
-  if (firstTextFriendReadEnabled() || !namesExpectingSkillInPlay(input)) return built;
-  const names = await loadCronSkill('onboarding-names-expecting');
-  const extras = [...built.extras, names.instructions];
+  const extras = [...built.extras];
+  if (!firstTextFriendReadEnabled() && namesExpectingSkillInPlay(input)) {
+    extras.push((await loadCronSkill('onboarding-names-expecting')).instructions);
+  }
+  // Live only. A recorded system prompt is friendVoiceSystem and stays byte-identical.
+  extras.push((await loadCronSkill('intake-live-turn')).instructions);
   return { ...built, extras, system: [built.skill.instructions, ...extras].join('\n\n') };
 }
 
@@ -5557,6 +5632,8 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
     ...(value.saysNothing === true ? { saysNothing: true } : {}),
     ...(value.asksActivities !== undefined ? { asksActivities: value.asksActivities } : {}),
     ...(value.wantsLinks !== undefined ? { wantsLinks: value.wantsLinks } : {}),
+    ...(value.signupAsk !== undefined ? { signupAsk: value.signupAsk } : {}),
+    ...(value.deniesCapability !== undefined ? { deniesCapability: value.deniesCapability } : {}),
   };
 }
 

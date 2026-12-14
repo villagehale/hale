@@ -198,6 +198,12 @@ import {
   speakFriend,
   turnsFromTranscript,
 } from './friend-voice';
+import {
+  type IntakeActivityOffer,
+  childrenForProvision,
+  httpsUrlsIn,
+  intakeActivityReply,
+} from './activity-handoff';
 import { householdGroupChat, householdGroupForTurn } from './household-group';
 import { identityChallengeReply } from './identity-challenge';
 import { foldIntakeBurst } from './inbound-burst';
@@ -2509,6 +2515,66 @@ function friendOutbound(spoken: FriendVoiceResult): string | null {
   return spoken.body;
 }
 
+/** The linked activity replaces the walk draft. A denial of a real feature does not go out. */
+async function withLinkedActivity(
+  database: Database,
+  spoken: FriendVoiceResult,
+  input: {
+    parentWords: string;
+    earlier: readonly string[];
+    familyId: string | null;
+    parentUserId: string | null;
+    language: string | null;
+    now: Date;
+    timeZone: string | null;
+    childName: string | null;
+  },
+): Promise<FriendVoiceResult> {
+  const offer = await intakeActivityReply(
+    {
+      parentWords: input.parentWords,
+      earlier: input.earlier,
+      signupAsk: spoken.signupAsk === true,
+      childName: input.childName,
+      language: input.language,
+      now: input.now,
+      timeZone: input.timeZone,
+      familyId: input.familyId,
+      parentUserId: input.parentUserId,
+      database,
+    },
+    {},
+  );
+  if (!offer) return spoken;
+  if ('unsent' in offer) {
+    return {
+      ...spoken,
+      source: 'unsent',
+      body: '',
+      prose: '',
+      bubbles: [],
+      fallback: spoken.fallback ?? 'unusable',
+    };
+  }
+  return offerAsReply(spoken, offer);
+}
+
+function offerAsReply(spoken: FriendVoiceResult, offer: IntakeActivityOffer): FriendVoiceResult {
+  return {
+    ...spoken,
+    body: offer.body,
+    prose: offer.prose,
+    bubbles: offer.bubbles,
+    source: spoken.source === 'unsent' ? 'composed' : spoken.source,
+    fallback: null,
+    activityOffer: true,
+  };
+}
+
+function earlierParentBodies(transcript: readonly { direction: string; body: string }[]): string[] {
+  return transcript.filter((entry) => entry.direction === 'in').map((entry) => entry.body);
+}
+
 /** Why a reply {@link friendOutbound} refused did not go out. A judged draft with no
  * words left carries no fallback of its own, and is the unusable case. */
 function unsentReason(spoken: FriendVoiceResult): FriendFallback {
@@ -3433,7 +3499,7 @@ async function friendOnboardingTurn(
       ));
     }
   }
-  const spoken = await friendSpeak(
+  const drafted = await friendSpeak(
     deps,
     { transcript, door: ctx.pipe },
     friendFields(
@@ -3485,6 +3551,16 @@ async function friendOnboardingTurn(
       },
     },
   );
+  const spoken = await withLinkedActivity(database, drafted, {
+    parentWords: inbound.body,
+    earlier: earlierParentBodies(transcript),
+    familyId: session.familyId,
+    parentUserId: session.userId,
+    language: drafted.capture.language ?? language,
+    now,
+    timeZone: null,
+    childName: drafted.capture.children.find((child) => child.name)?.name ?? null,
+  });
   language = spoken.capture.language ?? language;
   const stored = storedFromCapture(prior, spoken.capture);
   stored.place = await withStatedPlace(spoken.capture, stored.place, stored.collectedChildren);
@@ -3523,7 +3599,8 @@ async function friendOnboardingTurn(
     clarify: session.firstTouch?.clarify ?? null,
     ...(afterAsk ? { lastAsk: afterAsk } : {}),
   };
-  if (children && children.length > 0 && settled) {
+  const provisionKids = childrenForProvision(children, agesKnown(collected.children, given));
+  if (!spoken.activityOffer && provisionKids && settled) {
     if (opening) await reportOpening(deps, session, inbound, language);
     return provision(
       database,
@@ -3536,14 +3613,14 @@ async function friendOnboardingTurn(
       deps,
       {
         collected,
-        children,
+        children: provisionKids,
         location: settled.location,
         transcript,
         registrationOpening,
       },
     );
   }
-  if (cityAges && settled && nextPlace) {
+  if (!spoken.activityOffer && cityAges && settled && nextPlace) {
     const stalePlaceAsk = spoken.step === 'place' || spoken.step === 'place_card';
     const preview = await deliverColdStartWeek(database, ctx, deps, {
       transcript,
@@ -4038,6 +4115,9 @@ async function friendColdTurn(
     alreadyRecorded = { transcript: sent.transcript, channelMessageId: sent.channelMessageId };
   }
   const heardTranscript = alreadyRecorded?.transcript ?? session.transcript;
+  if (progress.findDelivered === false && httpsUrlsIn(inbound.body).length > 0) {
+    progress = { ...progress, findDelivered: true };
+  }
   if (progress.findDelivered === false) {
     const owed = await friendSpeak(
       deps,
@@ -4171,12 +4251,25 @@ async function friendColdTurn(
             walkHandOffFrom(capture, linkIsOut) !== null,
         }),
   };
-  let spoken = await friendSpeak(
+  const drafted = await friendSpeak(
     deps,
     { transcript: heardTranscript, door: ctx.pipe },
     friendFields(step, language, friendAddress(ctx), coldFields),
     speakOptions,
   );
+  let spoken = await withLinkedActivity(database, drafted, {
+    parentWords: inbound.body,
+    earlier: earlierParentBodies(heardTranscript),
+    familyId,
+    parentUserId: userId,
+    language: drafted.capture.language ?? language,
+    now,
+    timeZone: timeZone ?? null,
+    childName:
+      drafted.capture.children.find((child) => child.name)?.name ??
+      session.collected.children.find((child) => child.name)?.name ??
+      null,
+  });
   const handOff = alreadyRecorded ? null : walkHandOffFrom(spoken.capture, linkIsOut);
   if (handOff) {
     const pending = offerStops.get(inbound);
@@ -4230,6 +4323,7 @@ async function friendColdTurn(
     threadOnboardingV2Enabled() &&
     spoken.capture.stopAsking !== true &&
     !connectorYes &&
+    !spoken.activityOffer &&
     (findAsk || findWindow)
   ) {
     const found = await runNamedFind({

@@ -21,38 +21,29 @@ describe('group bubbles', () => {
     ]);
   });
 
-  it('splits a sentence past 160 on a clause, then a word, and drops nothing', () => {
+  it('keeps a sentence past 160 whole, including a venue name', () => {
     const sentence = `${'Saturday morning at the park works for the group, '.repeat(4)}if that still helps.`;
     expect(sentence.length).toBeGreaterThan(GROUP_BUBBLE_MAX);
-    const bubbles = splitGroupBubbles(sentence);
-    expect(bubbles.length).toBeGreaterThan(1);
-    for (const bubble of bubbles) {
-      if (!bubble.includes(' ')) expect(bubble.length).toBeGreaterThan(GROUP_BUBBLE_MAX);
-      else expect(bubble.length).toBeLessThanOrEqual(GROUP_BUBBLE_MAX);
-    }
-    expect(bubbles.join(' ')).toBe(sentence);
+    const venue = 'Adapted Making Music at Agincourt Cmty Rec Centre, Saturday at 10.';
+    expect(splitGroupBubbles(sentence)).toEqual([sentence]);
+    expect(splitGroupBubbles(venue)).toEqual([venue]);
+    expect(splitGroupBubbles(venue)[0]).toContain('Agincourt Cmty Rec Centre');
   });
 
-  it('breaks a sentence past the aim at a comma and keeps every word', () => {
+  it('keeps a sentence past the aim whole at a comma', () => {
     const sentence =
       'Sam mentioned they can drive Saturday morning, so that is the only driver this chat has named.';
     expect(sentence.length).toBeGreaterThan(GROUP_BUBBLE_AIM);
     expect(sentence.length).toBeLessThanOrEqual(GROUP_BUBBLE_MAX);
-    const bubbles = splitGroupBubbles(sentence);
-    expect(bubbles.length).toBeGreaterThan(1);
-    for (const bubble of bubbles) expect(bubble.length).toBeLessThanOrEqual(GROUP_BUBBLE_AIM);
-    expect(bubbles.join(' ')).toBe(sentence);
+    expect(splitGroupBubbles(sentence)).toEqual([sentence]);
   });
 
-  it('breaks a sentence past the aim at a coordinating join when there is no comma', () => {
+  it('keeps a sentence past the aim whole when the join is and', () => {
     const sentence =
       'Sam has Saturday morning and the reminder for that drive stays in this chat the night before.';
     expect(sentence.length).toBeGreaterThan(GROUP_BUBBLE_AIM);
     expect(sentence.includes(',')).toBe(false);
-    const bubbles = splitGroupBubbles(sentence);
-    expect(bubbles.length).toBeGreaterThan(1);
-    for (const bubble of bubbles) expect(bubble.length).toBeLessThanOrEqual(GROUP_BUBBLE_AIM);
-    expect(bubbles.join(' ')).toBe(sentence);
+    expect(splitGroupBubbles(sentence)).toEqual([sentence]);
   });
 
   it('leaves a long sentence whole when it has no clause boundary and is under 160', () => {
@@ -84,11 +75,8 @@ describe('group bubbles', () => {
     ];
     for (const replies of cases) {
       const bubbles = replies.flatMap((reply) => splitGroupBubbles(reply));
-      const short = bubbles.filter((bubble) => bubble.length <= GROUP_BUBBLE_AIM).length;
       expect(bubbles.length).toBeGreaterThan(0);
-      expect(short * 5).toBeGreaterThanOrEqual(bubbles.length * 4);
       for (const bubble of bubbles) {
-        expect(bubble.length).toBeLessThanOrEqual(GROUP_BUBBLE_MAX);
         expect((bubble.match(/\?/g) ?? []).length).toBeLessThanOrEqual(1);
       }
       for (const reply of replies) {

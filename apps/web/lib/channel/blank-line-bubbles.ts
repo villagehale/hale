@@ -54,103 +54,33 @@ export function fitSentencesToBubbles(text: string, max: number, cap: number): s
 }
 
 /**
- * A sentence past `max`, broken at a pause the model already wrote (a comma, a
- * semicolon, a colon) so every piece stays at most `max`. "so" and "and" stay
- * inside the sentence: splitting there puts the second half of one clause in
- * the next bubble. The sentence itself when no such split exists: the caller
- * then breaks at spaces and keeps every word. A pause split that cannot land
- * under `max` is not used, because dropping the leftover piece is how a turn
- * lost its words.
- */
-function clausesUnder(sentence: string, max: number, depth = 0): string[] {
-  if (sentence.length <= max) return [sentence];
-  if (depth > 8) return [sentence];
-  const marks = [', ', '; ', ': '];
-  let best: { left: string; right: string; gap: number } | null = null;
-  for (const mark of marks) {
-    const word = mark.startsWith(' ');
-    let from = 0;
-    while (from < sentence.length) {
-      const at = sentence.indexOf(mark, from);
-      if (at < 0) break;
-      const left = sentence.slice(0, word ? at : at + 1).trim();
-      const right = sentence.slice(at + (word ? 1 : mark.length)).trim();
-      // ", so" is one clause. A break there is the second bubble starting with "so".
-      if (/^(?:so|and)\b/iu.test(right)) {
-        from = at + mark.length;
-        continue;
-      }
-      if (left.length > 0 && right.length > 0) {
-        const gap = Math.abs(left.length - right.length);
-        if (!best || gap < best.gap) best = { left, right, gap };
-      }
-      from = at + mark.length;
-    }
-  }
-  if (!best) return [sentence];
-  const parts = [
-    ...clausesUnder(best.left, max, depth + 1),
-    ...clausesUnder(best.right, max, depth + 1),
-  ];
-  if (parts.some((part) => part.length > max)) return [sentence];
-  return parts;
-}
-
-/**
- * A sentence past `max`. A pause the model wrote, when every piece stays at
- * most `max`. A sentence with no such pause stays whole up to `holdTo`
- * (Kat's cap). Past `holdTo` it breaks at the last space before `max`, the
- * same short break it always had. A token with no space stays whole: dropping
- * it, or the sentences after it, is how a turn went silent.
+ * A sentence stays whole. A comma, a colon, or a space would cut a name
+ * ("Agincourt Cmty Rec Centre") or the middle of the sentence.
  */
 function piecesUnder(
   sentence: string,
   max: number,
   holdTo = max,
 ): { parts: string[]; split: boolean; over: boolean } {
-  if (sentence.length <= max) return { parts: [sentence], split: false, over: false };
-  const paused = clausesUnder(sentence, max);
-  if (paused.length > 0 && paused.every((part) => part.length <= max)) {
-    return { parts: paused, split: true, over: false };
+  const text = sentence.trim();
+  if (text.length === 0) return { parts: [], split: false, over: false };
+  if (text.length <= max) return { parts: [text], split: false, over: false };
+  const over = text.length > holdTo;
+  if (over) {
+    console.info(
+      { event: 'bubbles_kept', bubbles: 1, cap: 1, split: false, over: true },
+      'bubble settle kept the draft',
+    );
   }
-  if (sentence.length <= holdTo) return { parts: [sentence], split: false, over: false };
-  const width = max;
-  const parts: string[] = [];
-  let rest = sentence.trim();
-  let over = false;
-  while (rest.length > width) {
-    let cut = rest.lastIndexOf(' ', width);
-    if (cut > 0) {
-      const next = rest.slice(cut + 1);
-      const gap = next.indexOf(' ');
-      const word = (gap < 0 ? next : next.slice(0, gap)).toLowerCase();
-      // Same clause. An earlier space keeps "so" and "and" with the words before them.
-      if ((word === 'so' || word === 'and') && rest.lastIndexOf(' ', cut - 1) > 0) {
-        cut = rest.lastIndexOf(' ', cut - 1);
-      }
-    }
-    if (cut <= 0) {
-      parts.push(rest);
-      over = true;
-      rest = '';
-      break;
-    }
-    const piece = rest.slice(0, cut).trim();
-    if (piece.length > 0) parts.push(piece);
-    rest = rest.slice(cut + 1).trim();
-  }
-  if (rest.length > 0) parts.push(rest);
-  return { parts, split: true, over };
+  return { parts: [text], split: false, over };
 }
 
 /**
  * The model's own sentences, packed into bubbles of at most `max`, after one
  * shorter rewrite still does not fit. `cap` is the count the rewrite was asked
- * for. `holdTo` defaults to `max`: a sentence with no pause stays whole up to
- * that length, and breaks at a space only past it. Extra bubbles are kept, and
- * a token with no space is kept whole. Nothing is dropped. Null only when the
- * text is empty. A split, an over-long token, or a count past `cap` is logged,
- * with no parent words.
+ * for. A sentence stays whole past `max` and past `holdTo`. Extra bubbles are
+ * kept. Nothing is dropped. Null only when the text is empty. An over-long
+ * sentence or a count past `cap` is logged, with no parent words.
  */
 export function prefixSentencesToBubbles(
   text: string,
@@ -197,29 +127,17 @@ export function prefixSentencesToBubbles(
   return bubbles.join('\n\n');
 }
 
-/**
- * A sentence past `max`, broken at a pause the model already wrote, when both
- * sides stay at most `max`. The sentence itself when it has no such pause.
- * No words are added.
- */
+/** A sentence stays whole, including one past `max`. No words are added or cut. */
 export function pausesOf(sentence: string, max: number): string[] {
-  if (sentence.length <= max) return [sentence];
-  const paused = clausesUnder(sentence, max);
-  if (paused.length > 0 && paused.every((part) => part.length <= max)) return paused;
-  const pieces = piecesUnder(sentence, max);
-  if (pieces.split || pieces.over) {
+  const text = sentence.trim();
+  if (text.length === 0) return [];
+  if (text.length > max) {
     console.info(
-      {
-        event: 'bubbles_kept',
-        bubbles: pieces.parts.length,
-        cap: 1,
-        split: pieces.split,
-        over: pieces.over,
-      },
+      { event: 'bubbles_kept', bubbles: 1, cap: 1, split: false, over: true },
       'bubble settle kept the draft',
     );
   }
-  return pieces.parts;
+  return [text];
 }
 
 /**
