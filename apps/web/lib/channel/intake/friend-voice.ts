@@ -4807,30 +4807,32 @@ export async function speakFriend(
     fromReserved = false,
     turn: FriendVoiceInput = input,
   ) => {
+    let fallback = reason;
+    let held = capture;
     const kept = usableKept(options.fallbackDraft);
     if (kept) {
       console.info(
-        { step: input.step, fallback: reason },
+        { step: input.step, fallback },
         'onboarding-friend: sent the draft already in hand',
       );
       return withSignupAsk({
         ...kept,
-        capture: mergeCaptures(kept.capture, factsOnly(withPre(capture))),
+        capture: mergeCaptures(kept.capture, factsOnly(withPre(held))),
       });
     }
     if (!fromReserved && !fastUsed) {
-      const saved = await runFast(turn, capture);
+      const saved = await runFast(turn, held);
       if ('body' in saved) return saved;
-      capture = saved.capture;
-      reason = saved.fail;
+      held = saved.capture;
+      fallback = saved.fail;
     }
     if (!finalUsed) {
-      const saved = await runFinal(turn, capture);
+      const saved = await runFinal(turn, held);
       if (saved) return saved;
     }
-    await page(reason);
-    const result = unsent(reason, input.step);
-    return withSignupAsk({ ...result, capture: factsOnly(withPre(capture)) });
+    await page(fallback);
+    const result = unsent(fallback, input.step);
+    return withSignupAsk({ ...result, capture: factsOnly(withPre(held)) });
   };
 
   // A hang is not three more hangs. One faster pass still writes the reply,
