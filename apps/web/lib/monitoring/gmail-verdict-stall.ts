@@ -1,4 +1,5 @@
 import { type Database, schema } from '@hale/db';
+import { getFlag, parseEnvBoolean } from '@hale/flags';
 import { and, eq, gt, sql } from 'drizzle-orm';
 
 /**
@@ -7,8 +8,9 @@ import { and, eq, gt, sql } from 'drizzle-orm';
  * A family with an active Gmail connection is paged when Gmail events have arrived
  * since that family's last Gmail verdict and the oldest of those is more than six
  * hours old. A family with no new mail is quiet, including one that rarely gets mail.
- * In production, `EMAIL_ALERT_ENABLED` not exactly `true` is paged on its own: that
- * is the switch that held every verdict during the December outage.
+ * In production, the email-alert env not exactly `true` is paged on its own: that
+ * is the switch that held every verdict during the December outage. The read is
+ * the catalog parser (`parseEnvBoolean`), so `true\n` still pages.
  *
  * Each pages once, and pages once when it clears. The claim is a rate_limits row
  * (count 1 = Slack accepted, a unix stamp = in progress). A refused post drops the
@@ -282,7 +284,7 @@ export async function pageGmailVerdictStalls(
   // Outside production the lane is not paged and a standing claim is left for the
   // production sweep, so a preview run cannot post or clear it.
   if (process.env.VERCEL_ENV === 'production') {
-    if (process.env.EMAIL_ALERT_ENABLED !== 'true') {
+    if (!parseEnvBoolean(getFlag('email-alert'), process.env)) {
       await postOnce(
         database,
         post,

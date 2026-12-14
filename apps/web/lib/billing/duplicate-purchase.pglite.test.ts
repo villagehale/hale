@@ -125,6 +125,9 @@ beforeEach(async () => {
     APP_ENCRYPTION_KEY: Buffer.alloc(32, 9).toString('base64'),
     CRON_SECRET: 'cron_fixture',
     VERCEL_ENV: 'production',
+    // The failure-page cron pages a production email lane that is not exactly
+    // `true`. This suite asserts its own pages, so the lane stays on.
+    EMAIL_ALERT_ENABLED: 'true',
     OPS_SLACK_WEBHOOK_URL: 'https://slack.example.test/hook',
     STRIPE_SECRET_KEY: 'sk_test_fake',
     STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
