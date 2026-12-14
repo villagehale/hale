@@ -321,6 +321,11 @@ export interface FriendVoiceInput {
    * turns keep their prompt bytes. `empty` is a catalog read that fit nobody.
    */
   search?: { ran: boolean; empty: boolean; unavailable?: boolean };
+  /**
+   * The parent asked for a class. A stored activity on its own is not this.
+   * Absent unless this turn's search came from findAsk or findKeywords.
+   */
+  findAsked?: boolean;
   /** The search is still owed. The reply says so and does not claim a result. */
   findPending?: boolean;
   /** year = the kids' year header. week = numbered lines only. */
@@ -3159,6 +3164,7 @@ export function judgeFriendReply(
   }
   const listing =
     threadOnboardingV2Enabled() &&
+    input.findAsked === true &&
     input.search?.ran === true &&
     input.findLines.length > 0 &&
     input.findPending !== true;
@@ -3671,10 +3677,7 @@ function draftIsSearchCapture(input: FriendVoiceInput, capture: OnboardingCaptur
   if (!threadOnboardingV2Enabled() || input.retry) return false;
   if (input.findLines.length > 0 || input.search?.ran === true) return false;
   if (capture.connectGoogle === true || capture.stopAsking === true) return false;
-  if (capture.findAsk || (capture.findKeywords && capture.findKeywords.length > 0)) return true;
-  return (capture.activities ?? []).some(
-    (item) => item.health !== true && item.activity.trim().length > 0,
-  );
+  return Boolean(capture.findAsk) || (capture.findKeywords?.length ?? 0) > 0;
 }
 
 /** The co-parent item is one to ask only on a turn that holds the join link it offers. */
@@ -3912,8 +3915,8 @@ export async function speakFriend(
           bubbles: [],
           capture,
           step: input.step,
-          asks: false,
-          placeAsk: null,
+          asks: marks.asks,
+          placeAsk: marks.placeAsk,
         };
       }
       if (composed.deniesCapability === true) {
@@ -5304,7 +5307,9 @@ function advancedInput(
 ): { input: FriendVoiceInput; settled: OnboardingCapture } | null {
   // A listing reply stays on the listing. Moving the retry to the name step
   // is how "What should I call you?" got sent after a real class.
-  if (input.findLines.length > 0 && input.search?.ran === true) return null;
+  if (input.findAsked === true && input.findLines.length > 0 && input.search?.ran === true) {
+    return null;
+  }
   if (!input.checklist || input.step === 'find_show' || input.step === 'connected') return null;
   const settled = settledFacts(capture);
   const judged = judgeInputFor(input, settled);

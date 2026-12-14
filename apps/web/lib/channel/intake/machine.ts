@@ -4352,6 +4352,8 @@ async function friendColdTurn(
   if (!alreadyRecorded && (await handedOff())) return { status: 'duplicate' };
   const findKeywords = keywordsForFind(spoken.capture);
   const findAsk = findKeywords[0] ?? null;
+  const findAsked =
+    Boolean(spoken.capture.findAsk) || (spoken.capture.findKeywords?.length ?? 0) > 0;
   const findWindow = spoken.capture.findWindow === 'weekend' ? 'weekend' : null;
   // A yes to the one Google link is that card. The activity is kept, and the
   // find waits, so this turn still sends the card instead of a second draft.
@@ -4394,6 +4396,7 @@ async function friendColdTurn(
         ...(found.search ? { search: found.search } : {}),
         ...(found.pending ? { findPending: true } : {}),
         ...(found.catalogOutside ? { catalogOutside: found.catalogOutside } : {}),
+        ...(findAsked ? { findAsked: true } : {}),
       }),
       speakOptions,
     );

@@ -421,6 +421,8 @@ async function compose(input: FriendVoiceInput) {
         asks: true,
         capture: {
           ...EMPTY_ONBOARDING_CAPTURE,
+          findAsk: 'swim',
+          findKeywords: ['swim'],
           activities: [{ child: 'A', activity: 'swim', when: null }],
           language: 'en' as const,
         },

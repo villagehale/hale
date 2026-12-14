@@ -403,6 +403,7 @@ describe('lit: the judge on the one-link ask', () => {
       parentWords: 'any soccer for my 3yo',
       findLines: [line],
       search: { ran: true, empty: false },
+      findAsked: true,
     });
     expect(
       judgeFriendReply('Young Artist is the nearest. What should I call you?', asked, {
