@@ -26,7 +26,9 @@ import type { SignupTermsShown } from '~/lib/signup/terms/types';
 import { foldMessage } from './onboarding-turn';
 
 /** One offer write. A hang past this is an unwritten offer, not a silent wait. */
-export const OFFER_WRITE_TIMEOUT_MS = 8_000;
+/** The offer write runs beside the walk draft. Eight seconds dropped a finished
+ * hydrogen draft and the turn then asked the walk question instead of the offer. */
+export const OFFER_WRITE_TIMEOUT_MS = 16_000;
 
 /**
  * Aged children provision as themselves. An expecting parent has answered ages
