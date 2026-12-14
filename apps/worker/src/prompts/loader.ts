@@ -1,7 +1,6 @@
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
-import { dirname, join, parse } from 'node:path';
+import { join } from 'node:path';
 
 /**
  * Loads system prompts from `apps/worker/prompts/<name>.md`.
@@ -19,32 +18,28 @@ const cache = new Map<string, string>();
 const PROMPTS_REL = join('apps', 'worker', 'prompts');
 
 /**
- * Resolve `<name>.md` under apps/worker/prompts.
+ * Resolve `<name>.md` under apps/worker/prompts from a few fixed cwd paths.
  *
- * Fast path (the worker process): the prompts dir is a sibling of `src/`,
- * reachable relative to this module. Bundled path (apps/web imports the
- * orchestrator and Next re-bundles this source, so `import.meta.url` no longer
- * points at apps/worker): walk up from cwd + the module dir testing
- * `<dir>/apps/worker/prompts/<name>.md`. The file is shipped into the Vercel
- * function bundle via next.config.ts `outputFileTracingIncludes`. Single source
- * of truth either way (rule #2) — we never write a copy.
+ * A path beside this module is rewritten to the build machine when Next
+ * bundles the orchestrator. A walk to the filesystem root makes that compile
+ * trace every directory. The traced copy is shipped by
+ * `outputFileTracingIncludes`. Single source of truth (rule #2).
  */
 function resolvePromptPath(name: string): string {
-  const sibling = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'prompts', `${name}.md`);
-  if (existsSync(sibling)) return sibling;
-
-  const anchors = [process.cwd(), dirname(fileURLToPath(import.meta.url))];
-  for (const anchor of anchors) {
-    let dir = anchor;
-    const root = parse(dir).root;
-    while (true) {
-      const candidate = join(dir, PROMPTS_REL, `${name}.md`);
-      if (existsSync(candidate)) return candidate;
-      if (dir === root) break;
-      dir = dirname(dir);
-    }
+  const file = `${name}.md`;
+  const cwd = process.cwd();
+  const candidates = [
+    join(cwd, PROMPTS_REL, file),
+    join(cwd, 'prompts', file),
+    join(cwd, '..', 'prompts', file),
+    join(cwd, '..', 'worker', 'prompts', file),
+    join(cwd, '..', '..', 'apps', 'worker', 'prompts', file),
+    join(cwd, '..', '..', '..', 'apps', 'worker', 'prompts', file),
+  ];
+  for (const path of candidates) {
+    if (existsSync(path)) return path;
   }
-  return sibling;
+  throw new Error(`loadPrompt: could not locate prompts/${file} from cwd=${cwd}`);
 }
 
 export async function loadPrompt(name: string): Promise<string> {
