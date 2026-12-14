@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ActiveNetActivityFacts, ActiveNetTermFacts } from '~/lib/signup/activenet-detail';
 import type { PlanReplyFacts } from '~/lib/signup/plan/writer';
 import {
+  type IntakeActivityDeps,
+  ageFitForKnownAge,
   childrenForProvision,
   httpsUrlsIn,
   intakeActivityReply,
@@ -252,6 +254,113 @@ describe('intake activity handoff', () => {
     expect(facts.childAge).toEqual({ years: 6, months: 2 });
     expect(facts.terms?.ageFit).toBe('outside_band');
     expect(JSON.stringify(facts)).not.toContain('2020-09-20');
+  });
+
+  it('uses a known age of 6 against 6 to under 9, and does not save an offer outside the band', async () => {
+    const underNine = {
+      MinAge: 6,
+      MinAgeMonths: 0,
+      MaxAge: 8,
+      MaxAgeMonths: 11,
+      StartDateValue: null,
+    };
+    expect(ageFitForKnownAge(underNine, { months: 72, precision: 'years' })).toBe('in_band');
+    expect(ageFitForKnownAge(underNine, { months: 108, precision: 'years' })).toBe('outside_band');
+    const write = vi.fn(async (_facts: PlanReplyFacts) => OFFER);
+    const storeOffer = vi.fn<NonNullable<IntakeActivityDeps['storeOffer']>>(async () => ({
+      ok: true,
+    }));
+    const database = {} as never;
+    const saved = await intakeActivityReply(
+      {
+        parentWords: `sign him up ${SOCCER}`,
+        signupAsk: true,
+        childName: null,
+        language: 'en',
+        now: new Date('2026-12-14T15:00:00.000Z'),
+        timeZone: 'America/Toronto',
+        familyId: 'family-1',
+        parentUserId: 'parent-1',
+        database,
+        knownAge: { months: 72, precision: 'years' },
+      },
+      {
+        readActivity: async () => ACTIVITY,
+        readTerms: async () => ({
+          ...TERMS,
+          ageBand: 'at least 6 but less than 9',
+          ageRule: underNine,
+        }),
+        write,
+        childFor: async () => ({ id: 'child-1', name: null }),
+        childBirth: async () => null,
+        storeOffer,
+      },
+    );
+    expect(saved && 'body' in saved && saved.body).toContain(SOCCER);
+    const facts = write.mock.calls[0]?.[0];
+    expect(facts?.childAge).toEqual({ years: 6, months: 0 });
+    expect(facts?.terms?.ageFit).toBe('in_band');
+    expect(facts?.terms?.hold).toBeNull();
+    expect(storeOffer).toHaveBeenCalled();
+    const stored = storeOffer.mock.calls[0]?.[0];
+    expect(stored?.terms?.shown?.age?.fit).toBe('in_band');
+    expect(stored?.terms?.shown?.refund?.quote).toContain('Refunds');
+    expect(JSON.stringify(facts)).not.toContain('dateOfBirth');
+
+    storeOffer.mockClear();
+    const outside = await intakeActivityReply(
+      {
+        parentWords: `sign him up ${SOCCER}`,
+        signupAsk: true,
+        childName: 'Leo',
+        language: 'en',
+        now: new Date('2026-12-14T15:00:00.000Z'),
+        timeZone: 'America/Toronto',
+        familyId: 'family-1',
+        parentUserId: 'parent-1',
+        database,
+        knownAge: { months: 108, precision: 'years' },
+      },
+      {
+        readActivity: async () => ACTIVITY,
+        readTerms: async () => ({
+          ...TERMS,
+          ageBand: 'at least 6 but less than 9',
+          ageRule: underNine,
+        }),
+        write: async () => OFFER,
+        childFor: async () => ({ id: 'child-leo', name: 'Leo' }),
+        childBirth: async () => null,
+        storeOffer,
+      },
+    );
+    expect(outside && 'body' in outside && outside.body.length).toBeGreaterThan(0);
+    expect(storeOffer).not.toHaveBeenCalled();
+  });
+
+  it('keeps the end of a long offer', async () => {
+    const tail = 'so I will stop at checkout for you to tap.';
+    const prose = `${'Saturday soccer at the centre is one hundred twenty dollars. '.repeat(6)}${tail}`;
+    const result = await intakeActivityReply(
+      {
+        parentWords: `sign Leo up ${SOCCER}`,
+        signupAsk: true,
+        childName: 'Leo',
+        language: 'en',
+        now: new Date('2026-09-01T15:00:00.000Z'),
+        timeZone: 'America/Toronto',
+        familyId: null,
+        parentUserId: null,
+      },
+      {
+        readActivity: async () => ACTIVITY,
+        readTerms: async () => TERMS,
+        write: async () => prose,
+      },
+    );
+    expect(result && 'body' in result && result.body).toContain('tap.');
+    expect(result && 'bubbles' in result && result.bubbles.join(' ')).toContain(tail);
   });
 
   it('does not follow a page the model invented', () => {

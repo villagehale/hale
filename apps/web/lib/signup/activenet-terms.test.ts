@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { RegistrationPageFetch } from '~/lib/registration/page';
-import type { ActiveNetFetch } from './activenet-detail';
+import { type ActiveNetFetch, readActiveNetTermFacts } from './activenet-detail';
 import { writerTerms } from './terms/ask';
 import { type ProgramTerms, ageFitFromRule } from './terms/evaluate';
 import type { PreflightReader } from './terms/read-page';
@@ -181,6 +181,49 @@ describe('ActiveNet terms from the public documents', () => {
     expect(terms.refund?.quote).toBe(WITHDRAWAL);
     expect(terms.refund?.quote).not.toContain('CANARY');
     expect(rest.urls.every((url) => url.includes(HOST))).toBe(true);
+  });
+
+  it('follows one locale redirect and reads the real 207168 header refund', async () => {
+    const html = readFileSync(join(__dirname, 'fixtures/activenet-207168-header.html'), 'utf8');
+    const urls: string[] = [];
+    const fetchPage: ActiveNetFetch = async (url) => {
+      urls.push(url);
+      if (url.includes('/estimateprice/')) return jsonResponse(PRICE);
+      if (url.includes('/meetingandregistrationdates/')) return jsonResponse({ body: {} });
+      if (url.includes('/rest/activity/detail/')) {
+        return jsonResponse(detail({ prerequisite: 'not required' }));
+      }
+      if (!url.includes('locale=')) {
+        return new Response(null, { status: 302, headers: { location: LOCALE } });
+      }
+      return new Response(html, { status: 200 });
+    };
+    const terms = await readActiveNetTermFacts(PAGE, fetchPage);
+    expect(urls).toContain(PAGE);
+    expect(urls).toContain(LOCALE);
+    expect(terms?.refundQuote).toContain('$14.13');
+    expect(terms?.refundQuote).toContain('administration fee');
+    expect(terms?.refundQuote).toContain('prorated');
+    expect(terms?.refundQuote).not.toContain('non-resident');
+  });
+
+  it('does not follow a shell redirect onto another host', async () => {
+    const urls: string[] = [];
+    const fetchPage: ActiveNetFetch = async (url) => {
+      urls.push(url);
+      if (url.includes('/estimateprice/')) return jsonResponse(PRICE);
+      if (url.includes('/meetingandregistrationdates/')) return jsonResponse({ body: {} });
+      if (url.includes('/rest/activity/detail/')) {
+        return jsonResponse(detail({ prerequisite: 'not required' }));
+      }
+      return new Response(null, {
+        status: 302,
+        headers: { location: 'https://evil.example/phish-canary' },
+      });
+    };
+    const terms = await readActiveNetTermFacts(PAGE, fetchPage);
+    expect(urls.every((url) => url.includes(HOST))).toBe(true);
+    expect(terms?.refundQuote ?? null).toBeNull();
   });
 
   it('reads the withdrawal policy from the shell when the documents do not state one', async () => {

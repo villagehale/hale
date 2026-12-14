@@ -2518,7 +2518,55 @@ function friendOutbound(spoken: FriendVoiceResult): string | null {
   return spoken.body;
 }
 
-/** The linked activity replaces the walk draft. A denial of a real feature does not go out. */
+function knownAgeFor(
+  children: readonly {
+    name: string | null;
+    ageMonths: number | null;
+    agePrecision?: 'years' | 'months' | null;
+  }[],
+  childName: string | null,
+): { months: number; precision: 'years' | 'months' } | null {
+  const named =
+    childName == null
+      ? null
+      : children.find(
+          (child) =>
+            child.name != null &&
+            child.name.trim().toLowerCase() === childName.trim().toLowerCase(),
+        );
+  const child = named ?? (children.length === 1 ? children[0] : null);
+  if (!child || child.ageMonths == null) return null;
+  const precision = child.agePrecision === 'months' ? 'months' : 'years';
+  return { months: child.ageMonths, precision };
+}
+
+/** The page read starts now, beside the walk draft, when this turn already has a link. */
+function startLinkedOffer(
+  database: Database,
+  input: {
+    parentWords: string;
+    earlier: readonly string[];
+    offeredPages?: readonly string[];
+    familyId: string | null;
+    parentUserId: string | null;
+    language: string | null;
+    now: Date;
+    timeZone: string | null;
+    childName: string | null;
+    knownAge: { months: number; precision: 'years' | 'months' } | null;
+  },
+): Promise<Awaited<ReturnType<typeof intakeActivityReply>>> | null {
+  const url = intakeActivityUrl({
+    parentWords: input.parentWords,
+    earlier: input.earlier,
+    signupAsk: false,
+    offeredPages: input.offeredPages,
+  });
+  if (!url) return null;
+  primeActiveNetRead(url);
+  return intakeActivityReply({ ...input, signupAsk: false, database }, {});
+}
+
 /** A cold intake turn, the compose and the offer together, stays under the time a parent will wait. */
 const INTAKE_TURN_BUDGET_MS = FRIEND_ATTEMPT_TIMEOUT_MS * 2;
 
@@ -2564,12 +2612,17 @@ async function withLinkedActivity(
     now: Date;
     timeZone: string | null;
     childName: string | null;
+    knownAge?: { months: number; precision: 'years' | 'months' } | null;
     /** Milliseconds left in this turn. Past that, the draft already written is the reply. */
     budgetMs?: number;
+    /** Started before the walk draft, so the parent waits for the slower of the two. */
+    started?: Promise<Awaited<ReturnType<typeof intakeActivityReply>>> | null;
   },
 ): Promise<FriendVoiceResult> {
-  if (input.budgetMs != null && input.budgetMs <= 0) return spoken;
-  const offer = await offerWithinBudget(
+  const pending = input.started;
+  if (!pending && input.budgetMs != null && input.budgetMs <= 0) return spoken;
+  const work =
+    pending ??
     intakeActivityReply(
       {
         parentWords: input.parentWords,
@@ -2584,11 +2637,14 @@ async function withLinkedActivity(
         familyId: input.familyId,
         parentUserId: input.parentUserId,
         database,
+        knownAge: input.knownAge ?? null,
       },
       {},
-    ),
-    input.budgetMs,
-  );
+    );
+  const offer =
+    pending && input.budgetMs != null && input.budgetMs <= 0
+      ? await Promise.race([work, Promise.resolve(null)])
+      : await offerWithinBudget(work, input.budgetMs);
   if (!offer) return spoken;
   if ('unsent' in offer) {
     // A failed read must not replace a reply they would have gotten with silence.
@@ -3551,11 +3607,20 @@ async function friendOnboardingTurn(
     }
   }
   const turnStarted = Date.now();
-  const linkedEarly = intakeActivityUrl({
+  const earlyChild = knownChildren.find((child) => child.name)?.name ?? null;
+  const startedEarly = startLinkedOffer(database, {
     parentWords: inbound.body,
-    signupAsk: false,
+    earlier: [],
+    offeredPages: officialPages(session.firstTouch?.coldStart?.findBody ?? ''),
+    familyId: session.familyId,
+    parentUserId: session.userId,
+    language,
+    now,
+    timeZone: null,
+    childName: earlyChild,
+    knownAge: knownAgeFor(knownChildren, earlyChild),
   });
-  if (linkedEarly) primeActiveNetRead(linkedEarly);
+  const linkedEarly = startedEarly != null;
   const drafted = await friendSpeak(
     deps,
     { transcript, door: ctx.pipe },
@@ -3621,8 +3686,10 @@ async function friendOnboardingTurn(
     language: drafted.capture.language ?? language,
     now,
     timeZone: null,
-    childName: drafted.capture.children.find((child) => child.name)?.name ?? null,
+    childName: drafted.capture.children.find((child) => child.name)?.name ?? earlyChild,
+    knownAge: knownAgeFor(knownChildren, earlyChild),
     budgetMs: INTAKE_TURN_BUDGET_MS - (Date.now() - turnStarted),
+    started: startedEarly,
   });
   language = spoken.capture.language ?? language;
   const stored = storedFromCapture(prior, spoken.capture);
@@ -3760,6 +3827,14 @@ async function friendOnboardingTurn(
       : [voiced];
   for (const bubble of openerBubbles.length > 0 ? openerBubbles : [voiced]) {
     ({ transcript } = await sendAndRecord(database, ctx, bubble, deps, transcript));
+  }
+  if (spoken.asksActivities === true) {
+    const index = transcript.findLastIndex((entry) => entry.direction === 'out');
+    const entry = index >= 0 ? transcript[index] : undefined;
+    if (entry && entry.asksActivities !== true) {
+      transcript = transcript.slice();
+      transcript[index] = { ...entry, asksActivities: true };
+    }
   }
   const waitingAges = settled != null;
   const clarifyKey = waitingAges ? 'ages' : 'place';
@@ -4319,12 +4394,20 @@ async function friendColdTurn(
         }),
   };
   const turnStarted = Date.now();
-  const linkedNow = intakeActivityUrl({
+  const coldChild = session.collected.children.find((child) => child.name)?.name ?? null;
+  const startedCold = startLinkedOffer(database, {
     parentWords: inbound.body,
-    signupAsk: false,
+    earlier: [],
     offeredPages: officialPages(progress.findBody),
+    familyId,
+    parentUserId: userId,
+    language,
+    now,
+    timeZone: timeZone ?? null,
+    childName: coldChild,
+    knownAge: knownAgeFor(session.collected.children, coldChild),
   });
-  if (linkedNow) primeActiveNetRead(linkedNow);
+  const linkedNow = startedCold != null;
   const drafted = await friendSpeak(
     deps,
     { transcript: heardTranscript, door: ctx.pipe },
@@ -4340,11 +4423,10 @@ async function friendColdTurn(
     language: drafted.capture.language ?? language,
     now,
     timeZone: timeZone ?? null,
-    childName:
-      drafted.capture.children.find((child) => child.name)?.name ??
-      session.collected.children.find((child) => child.name)?.name ??
-      null,
+    childName: drafted.capture.children.find((child) => child.name)?.name ?? coldChild,
+    knownAge: knownAgeFor(session.collected.children, coldChild),
     budgetMs: INTAKE_TURN_BUDGET_MS - (Date.now() - turnStarted),
+    started: startedCold,
   });
   const handOff = alreadyRecorded ? null : walkHandOffFrom(spoken.capture, linkIsOut);
   if (handOff) {
@@ -4401,7 +4483,7 @@ async function friendColdTurn(
     !connectorYes &&
     !spoken.activityOffer &&
     spoken.capture.expecting !== true &&
-    Date.now() - turnStarted < INTAKE_TURN_BUDGET_MS &&
+    Date.now() - turnStarted < INTAKE_TURN_BUDGET_MS - 1_500 &&
     (findAsk || findWindow)
   ) {
     const found = await runNamedFind({
@@ -4419,20 +4501,32 @@ async function friendColdTurn(
         child.name ? [child.name] : [],
       ),
     });
-    const second = await friendSpeak(
-      deps,
-      { transcript: heardTranscript, door: ctx.pipe },
-      friendFields(step, language, friendAddress(ctx), {
-        ...coldFields,
-        findLines: found.lines,
-        findGroups: [],
-        ...(found.search ? { search: found.search } : {}),
-        ...(found.pending ? { findPending: true } : {}),
-        ...(found.catalogOutside ? { catalogOutside: found.catalogOutside } : {}),
-      }),
-      speakOptions,
-    );
-    spoken = { ...second, capture: mergeCaptures(spoken.capture, second.capture) };
+    const left = INTAKE_TURN_BUDGET_MS - (Date.now() - turnStarted);
+    const second =
+      left > 1_500
+        ? await friendSpeak(
+            deps,
+            { transcript: heardTranscript, door: ctx.pipe },
+            friendFields(step, language, friendAddress(ctx), {
+              ...coldFields,
+              findLines: found.lines,
+              findGroups: [],
+              ...(found.search ? { search: found.search } : {}),
+              ...(found.pending ? { findPending: true } : {}),
+              ...(found.catalogOutside ? { catalogOutside: found.catalogOutside } : {}),
+            }),
+            {
+              ...speakOptions,
+              singleAttempt: true,
+              attemptTimeoutMs: Math.min(FRIEND_ATTEMPT_TIMEOUT_MS, left),
+            },
+          )
+        : null;
+    if (second && friendOutbound(second)) {
+      spoken = { ...second, capture: mergeCaptures(spoken.capture, second.capture) };
+    } else if (second) {
+      spoken = { ...spoken, capture: mergeCaptures(spoken.capture, second.capture) };
+    }
     if (found.pending && found.subject) owedSubject = found.subject;
     catalogUrls = found.urls;
     const searchedHandOff = alreadyRecorded ? null : walkHandOffFrom(spoken.capture, linkIsOut);
@@ -4680,7 +4774,7 @@ async function friendColdTurn(
         : spoken.step === 'google' && next === 'google' && !progress.googleOffered
           ? 'google'
           : null;
-  const wantedCard = pendingConnector(nextGiven, progress) ?? askCard;
+  const wantedCard = spoken.holdLink ? null : (pendingConnector(nextGiven, progress) ?? askCard);
   // The one link never goes into a group. The reply still does, and the card waits for
   // this parent's own thread. A card also waits for a reply with no page under it: it
   // carries the words alone.
@@ -5528,6 +5622,7 @@ async function provision(
   const findLines = cityAges ? (weekLine ? [weekLine] : []) : linesOfFind(findBody);
   let outboundBody = findBody;
   let outboundAsked = false;
+  let outboundAsksActivities = false;
   let outboundKey: string | undefined = radar?.weekendPickOffered
     ? INTAKE_RADAR_WEEKEND_PICK_TEMPLATE_KEY
     : undefined;
@@ -5710,6 +5805,7 @@ async function provision(
     outboundBody = unseenBubble(sentBodies, outboundBody) ?? '';
     if (!connectorSent && outboundBody.trim().length === 0) askUnsent = unsentReason(spoken);
     outboundAsked = !mapUnsent && spoken.asks;
+    outboundAsksActivities = !mapUnsent && spoken.asksActivities === true;
     if (discoveryOn && (step === 'find_empty' || step === 'names')) {
       outboundKey = PARENT_NAME_ASK_TEMPLATE_KEY;
     }
@@ -5905,6 +6001,7 @@ async function provision(
           providerId: null,
           at: now.toISOString(),
           ...(outboundAsked ? { asked: true } : {}),
+          ...(outboundAsksActivities ? { asksActivities: true } : {}),
         },
       ],
       state: discoveryOn || cityAges ? 'awaiting_cold_start' : 'awaiting_ladder',

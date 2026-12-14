@@ -389,7 +389,11 @@ export interface FriendVoiceInput {
    */
   unread?: readonly OnboardingItem[];
   /** On the retry only: the draft that was not sent and why, so the second try fixes that. */
-  retry?: { draft: string; problem: string } | null;
+  retry?: {
+    draft: string;
+    problem: string /** A capability denial. Never the reply. */;
+    unsendable?: boolean;
+  } | null;
   /**
    * CAD or USD for the place already stored. Absent when the place is unknown
    * or INTAKE_STATED_PLACE_ENABLED is off, so a turn without it keeps its bytes.
@@ -512,6 +516,11 @@ export interface FriendVoiceResult {
   signupPage?: string | null;
   /** This turn's reply is the linked activity, not the walk draft. */
   activityOffer?: boolean;
+  /**
+   * The draft was refused, and the reply is the model's last words so the turn
+   * is not silent. A connector card does not ride it.
+   */
+  holdLink?: boolean;
 }
 
 export interface FriendComposeOptions {
@@ -3274,6 +3283,13 @@ export function judgeFriendReply(
         options.closedThis === true ||
         options.lastDitch === true)) ||
     (threadOnboardingV2Enabled() && options.parentAsked === true);
+  // A last-ditch rewrite does not attach the one link for a draft about one connector.
+  if (input.step === 'google' && options.yesToLink !== true && options.lastDitch === true) {
+    const offered = options.connectorsOffered ?? [];
+    if (!offered.includes('gmail') || !offered.includes('calendar')) {
+      return { ok: false, reason: 'topic' };
+    }
+  }
   if (LINK_STEPS.has(input.step) && options.yesToLink !== true && !walkHoldsTheAsk) {
     if (input.step === 'google') {
       // VIL-721. One link connects both, so the ask is about both, by the model's
@@ -3804,6 +3820,8 @@ export async function speakFriend(
     sendFlagged = false,
     /** A timeout's one faster pass. It does not start another hang of the same size. */
     fast = false,
+    /** Caps this attempt. Absent uses the attempt budget. */
+    budgetMs?: number,
   ): Promise<
     | {
         prose: string;
@@ -3839,7 +3857,8 @@ export async function speakFriend(
       console.warn(fields, 'onboarding-friend: attempt refused');
     };
     const empty = acceptOnboardingCapture(null);
-    const timeoutMs = fast ? FAST_ATTEMPT_TIMEOUT_MS : friendAttemptBudget(input, options);
+    const timeoutMs =
+      budgetMs ?? (fast ? FAST_ATTEMPT_TIMEOUT_MS : friendAttemptBudget(input, options));
     const controller = new AbortController();
     try {
       let composed = normalizeComposed(
@@ -3893,17 +3912,15 @@ export async function speakFriend(
       if (input.parentWords.trim().length > 0) capture = applyModelAnswer(capture, composed);
       if (composed.deniesCapability === true) {
         noteRefusal({ reason: 'denies_capability', step: input.step, prompt }, 'unusable');
-        if (!last) {
-          return {
-            fail: 'unusable',
-            capture,
-            retry: {
-              draft: composed.reply.trim(),
-              problem: retryProblem('denies_capability', undefined, input),
-            },
-          };
-        }
-        return { fail: 'unusable', capture };
+        return {
+          fail: 'unusable',
+          capture,
+          retry: {
+            draft: composed.reply.trim(),
+            problem: retryProblem('denies_capability', undefined, input),
+            unsendable: true,
+          },
+        };
       }
       // The offer writer replaces this draft. Another compose is a turn they wait through.
       // A denial is already refused above, so this is only a real signup ask.
@@ -4568,18 +4585,73 @@ export async function speakFriend(
       { step: input.step, fallback: fast.fail, lane: 'fast' },
       'onboarding-friend: fast lane unsent',
     );
+    const drafted = threadOnboardingV2Enabled()
+      ? sendLastDraft(fast.fail, mergeCaptures(prior, fast.capture), turn.retry ?? null)
+      : null;
+    if (drafted) return drafted;
     return failed(fast.fail, mergeCaptures(prior, fast.capture));
   };
 
+  // A refused draft is still the model's reply. A capability denial is not sent.
+  // A connector card does not ride a draft the connector judge refused.
+  const sendLastDraft = (
+    reason: FriendFallback,
+    capture: OnboardingCapture,
+    priorRetry: FriendVoiceInput['retry'],
+  ) => {
+    const draft = priorRetry?.draft?.trim() ?? '';
+    if (draft.length === 0 || priorRetry?.unsendable === true || reason === 'model_failed') {
+      return null;
+    }
+    const packed = bubblesWithin(draft, LIT_WALK_BUBBLE_MAX);
+    const bubbles = packed
+      .split(/\n\n/u)
+      .map((part) => part.trim())
+      .filter((part) => part.length > 0);
+    console.info(
+      { recovered: true, step: input.step, pass: 'draft' },
+      'onboarding-friend: retry recovered',
+    );
+    const sent = finish(
+      packed,
+      bubbles.length > 0 ? bubbles : [packed],
+      'retry',
+      factsOnly(capture),
+      input.step,
+      false,
+      null,
+    );
+    return { ...sent, holdLink: true, asks: false, asksActivities: false, wantsLinks: false };
+  };
+
+  const speakStarted = Date.now();
+  const speakLeft = (): number => {
+    const cap = (options.attemptTimeoutMs ?? FRIEND_ATTEMPT_TIMEOUT_MS) * 2;
+    return cap - (Date.now() - speakStarted);
+  };
+
   // The refusals ran out. One more draft, and that one has to pass. If it does
-  // not, the turn pages #ops. It does not end with no reply and no page.
+  // not, the last model draft still goes out. The turn does not end silent.
   const recoverOrPage = async (
     reason: FriendFallback,
     capture: OnboardingCapture,
     turn: FriendVoiceInput,
     priorRetry: FriendVoiceInput['retry'],
   ) => {
-    if (!threadOnboardingV2Enabled() || reason !== 'unusable') return failed(reason, capture);
+    if (!threadOnboardingV2Enabled() || reason !== 'unusable') {
+      if (threadOnboardingV2Enabled()) {
+        const drafted = sendLastDraft(reason, capture, priorRetry);
+        if (drafted) return drafted;
+      }
+      return failed(reason, capture);
+    }
+    if (priorRetry?.unsendable === true) return failed(reason, capture);
+    const left = speakLeft();
+    if (left < 2_500) {
+      const drafted = sendLastDraft(reason, capture, priorRetry);
+      if (drafted) return drafted;
+      return failed(reason, capture);
+    }
     const told = priorRetry?.problem?.trim() ?? '';
     const problem = told
       ? `${told} The last draft was not sent. Write one reply that passes.`
@@ -4588,7 +4660,7 @@ export async function speakFriend(
       ...turn,
       retry: { draft: priorRetry?.draft ?? '', problem },
     };
-    const again = await attempt('short', againInput, true);
+    const again = await attempt('short', againInput, true, false, false, left);
     if ('prose' in again) {
       console.info(
         { recovered: true, step: input.step, pass: 'final' },
@@ -4608,6 +4680,12 @@ export async function speakFriend(
     if (again.timedOut && options.attemptTimeoutMs == null) {
       return fastReply(againInput, mergeCaptures(capture, again.capture));
     }
+    const drafted = sendLastDraft(
+      again.fail,
+      mergeCaptures(capture, again.capture),
+      again.retry ?? againInput.retry ?? null,
+    );
+    if (drafted) return drafted;
     return failed(again.fail, mergeCaptures(capture, again.capture));
   };
 
@@ -4626,6 +4704,10 @@ export async function speakFriend(
         { asksActivities: first.asksActivities, wantsLinks: first.wantsLinks },
       );
     }
+    const drafted = threadOnboardingV2Enabled()
+      ? sendLastDraft(first.fail, first.capture, first.retry ?? input.retry ?? null)
+      : null;
+    if (drafted) return withSignupAsk(drafted);
     const result = unsent(first.fail, input.step);
     return withSignupAsk({ ...result, capture: factsOnly(withPre(first.capture)) });
   }
@@ -4700,7 +4782,12 @@ export async function speakFriend(
     );
   }
   if (options.stopAfterTwo) {
-    return failed(second.fail, mergeCaptures(first.capture, second.capture));
+    return recoverOrPage(
+      second.fail,
+      mergeCaptures(first.capture, second.capture),
+      retryInput,
+      second.retry ?? retryInput.retry ?? null,
+    );
   }
   if (second.timedOut && options.attemptTimeoutMs == null) {
     return fastReply(retryInput, mergeCaptures(first.capture, second.capture));

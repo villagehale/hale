@@ -1252,7 +1252,7 @@ describe('speakFriend', () => {
     expect(retried.body).not.toMatch(/i'll note it/i);
   });
 
-  it('writes a signup ask once, and stops an intake turn after two unusable drafts', async () => {
+  it('writes a signup ask once, and still replies when both drafts are refused', async () => {
     const input = blank({
       step: 'activities',
       parentWords: 'sign Leo up',
@@ -1272,9 +1272,10 @@ describe('speakFriend', () => {
     expect(signed).toMatchObject({ asks: false });
 
     vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('COLD_START_LADDER_ENABLED', 'true');
     vi.stubEnv('FRIEND_VOICE_KEEP_ANSWERING_ENABLED', 'true');
     let stopped = 0;
-    await speakFriend(
+    const recovered = await speakFriend(
       {
         async compose() {
           stopped += 1;
@@ -1287,7 +1288,9 @@ describe('speakFriend', () => {
         page: async () => undefined,
       },
     );
-    expect(stopped).toBe(2);
+    expect(stopped).toBeGreaterThanOrEqual(2);
+    expect(recovered.source).not.toBe('unsent');
+    expect(recovered.body.trim().length).toBeGreaterThan(0);
 
     let open = 0;
     await speakFriend(

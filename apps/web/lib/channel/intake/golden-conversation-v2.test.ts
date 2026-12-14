@@ -166,6 +166,8 @@ describe('VIL-721 in-thread onboarding, flag on', () => {
       await talk.say(words);
     }
     await talk.say('Dana');
+    const swims = talk.seen.find((input) => input.parentWords === 'she swims on Saturdays');
+    expect(swims?.recentTurns.some((turn) => turn.asksActivities === true)).toBe(true);
     const next = talk.seen.find((input) => input.parentWords === 'Dana');
     expect(next).toBeDefined();
     expect(next?.kidActivities).toEqual([
@@ -181,22 +183,21 @@ describe('VIL-721 in-thread onboarding, flag on', () => {
     expect(next.bodies.join('\n')).toMatch(/What should I call you\?$/);
   });
 
-  it('sends nothing on the Google ask when every draft offers only one connector', async () => {
+  it('sends the model reply without the Google link when every draft offers only one connector', async () => {
     vi.stubEnv('FRIEND_VOICE_KEEP_ANSWERING_ENABLED', 'false');
     const talk = conversation((input) => {
       const turn = v2Turn(input);
-      // A draft about Gmail alone cannot ride the one link. The full draft and the
-      // short retry are refused. The turn stops there, so a parent is not waiting
-      // on a third compose.
+      // A draft about Gmail alone cannot ride the one link. The recovery compose
+      // runs, and if it is refused too the model's words still go out, with no card.
       return input.step === 'google' ? { ...turn, connectorsOffered: ['gmail'] } : turn;
     });
     for (const words of ['hi', 'M5V 2T6', 'Maya', "she's 4", 'she swims on Saturdays']) {
       await talk.say(words);
     }
     const google = await talk.say('Dana');
-    expect(google.bodies).toEqual([]);
+    expect(google.bodies.join('\n').trim().length).toBeGreaterThan(0);
     expect(linksIn(talk.transport.bodies())).toEqual([]);
-    expect(talk.seen.filter((input) => input.step === 'google')).toHaveLength(2);
+    expect(talk.seen.filter((input) => input.step === 'google').length).toBeGreaterThanOrEqual(2);
   });
 
   it('hands the model the unverified-app screen as a fact, never as a sentence', async () => {

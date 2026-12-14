@@ -587,11 +587,10 @@ describe('lit, with the model-fields reading: a yes to the one link', () => {
 });
 
 /**
- * VIL-883 · "not right now, maybe later" to the one Google link. The full draft carried
- * call markup and was refused where it is read; the short retry read the later and was
- * judged as the schedule ask the later moves the walk to, and refused for its question
- * count. Nothing went out and #ops was paged, but the later went with the refused draft,
- * so the next replies were held to asking Google again.
+ * VIL-883 · "not right now, maybe later" to the one Google link. A refused draft still
+ * goes out, so the turn is not silent and #ops is not paged for it. The later or the no
+ * is kept only when that flag is on. A draft that claims the account is already connected
+ * does not go out, and its yes is not kept.
  */
 describe('lit: a no or a later to the one Google link (VIL-883)', () => {
   const ASK_ONE = 'No problem. Want the first one on your calendar as a weekly reminder?';
@@ -680,7 +679,7 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
     ['dark', 'false'],
     ['lit', 'true'],
   ])(
-    '%s: markup, then a retry that asks nothing: nothing goes out and #ops is paged once',
+    '%s: markup, then a retry that asks nothing: the model reply goes out and #ops is not paged',
     async (state, flag) => {
       vi.stubEnv(GOOGLE_DECLINE_KEPT_ENABLED_ENV, flag);
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -707,8 +706,8 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
           },
         });
         expect(sent).toHaveLength(3);
-        expect(spoken).toMatchObject({ source: 'unsent', body: '' });
-        expect(pages).toEqual(['onboarding friend voice unsent step=google reason=unusable']);
+        expect(spoken).toMatchObject({ source: 'retry', body: ASKS_NONE });
+        expect(pages).toEqual([]);
         expect(warn.mock.calls).toContainEqual([
           expect.objectContaining({ outcome: 'tool_markup', step: 'google', prompt: 'full' }),
           'onboarding-friend: attempt refused',
@@ -740,7 +739,7 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
         { reason: 'topic', step: 'google', judgedAs: 'google', prompt: 'short' },
         'onboarding-friend: unusable reply',
       ]);
-      expect(spoken.source).toBe('unsent');
+      expect(spoken).toMatchObject({ source: 'retry', body: ASK_ONE, holdLink: true });
       expect(spoken.capture.googleLater).not.toBe(true);
     } finally {
       error.mockRestore();
@@ -797,7 +796,7 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
     expect(pages).toEqual([]);
   });
 
-  it('lit keep-answering: four unusable drafts still send nothing and page once', async () => {
+  it('lit keep-answering: four unusable drafts still send the last model reply and do not page', async () => {
     vi.stubEnv(GOOGLE_DECLINE_KEPT_ENABLED_ENV, 'true');
     vi.stubEnv(FRIEND_VOICE_KEEP_ANSWERING_ENABLED_ENV, 'true');
     const pages: string[] = [];
@@ -810,9 +809,9 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
       },
     });
     expect(steps).toEqual(['google', 'schedule', 'schedule', 'schedule', 'schedule']);
-    expect(spoken).toMatchObject({ source: 'unsent', body: '' });
+    expect(spoken).toMatchObject({ source: 'retry', body: ASKS_NONE });
     expect(spoken.capture.googleLater).toBe(true);
-    expect(pages).toEqual(['onboarding friend voice unsent step=google reason=unusable']);
+    expect(pages).toEqual([]);
   });
 
   it('keep-answering off: two unusable drafts, then a passing one, still go out', async () => {
@@ -835,7 +834,7 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
     expect(pages).toEqual([]);
   });
 
-  it('schedule refusals that never pass page #ops, including from preview', async () => {
+  it('schedule refusals that never pass still send the model reply, including from preview', async () => {
     vi.stubEnv('VERCEL_ENV', 'preview');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.com/services/T000/B000/secret');
     vi.stubEnv(FRIEND_VOICE_KEEP_ANSWERING_ENABLED_ENV, 'false');
@@ -857,10 +856,11 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
         page: pageOncePerDay(undefined, 'family-schedule'),
       });
       expect(steps).toEqual(['schedule', 'schedule', 'schedule']);
-      expect(spoken).toMatchObject({ source: 'unsent', body: '' });
-      expect(bodies).toHaveLength(1);
-      expect(bodies[0]).toContain('step=schedule');
-      expect(bodies[0]).toContain('reason=unusable');
+      expect(spoken).toMatchObject({
+        source: 'retry',
+        body: 'One. Two. Three. Which reminders?',
+      });
+      expect(bodies).toEqual([]);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -913,7 +913,7 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
     vi.stubEnv(GOOGLE_DECLINE_KEPT_ENABLED_ENV, flag);
     const no = draft(ASKS_NONE, { connectGoogle: false });
     const spoken = await speakFriend(scripted(no, no, no).composer, turn, linkOut);
-    expect(spoken.source).toBe('unsent');
+    expect(spoken).toMatchObject({ source: 'retry', body: ASKS_NONE });
     expect(spoken.capture.connectGoogle ?? null).toBe(state === 'lit' ? false : null);
   });
 

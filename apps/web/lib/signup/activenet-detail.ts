@@ -1,4 +1,5 @@
 import { createPublicFetch } from '~/lib/channel/public-fetch';
+import { registrationRedirectAllowed } from '~/lib/registration/page';
 import { zonedNaiveInstant } from '~/lib/registration/sequence/prepare';
 import { providerNoticeZone } from './plan/open-clock';
 import {
@@ -416,8 +417,22 @@ async function readText(
 ): Promise<string> {
   try {
     const response = await fetchPage(url, { signal });
-    if (!response.ok) return '';
-    return await response.text();
+    if (response.ok) return await response.text();
+    // The public page answers 302 to the same URL with ?locale= added. One hop,
+    // and only a host the registration fetch already allows.
+    if (response.status < 300 || response.status >= 400) return '';
+    const location = response.headers.get('location');
+    if (!location) return '';
+    let target: string;
+    try {
+      target = new URL(location, url).href;
+    } catch {
+      return '';
+    }
+    if (!registrationRedirectAllowed(url, target)) return '';
+    const next = await fetchPage(target, { signal });
+    if (!next.ok) return '';
+    return await next.text();
   } catch {
     return '';
   }
