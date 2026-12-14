@@ -216,7 +216,8 @@ export const EMAIL_ALERT_OUTCOMES = [
   /** A claimed Linq group. Mailbox subjects, senders, and bodies stay off the
    * group and off SMS. Kid dates, when they exist, use the kid-event notice. */
   'group_privacy',
-  /** EMAIL_ALERT_ENABLED is not `true`: no classifier call, no text, no offer. */
+  /** EMAIL_ALERT_ENABLED is not `true`: the kid verdict is still written. No classifier
+   * call, no text, no offer. */
   'lane_off',
   /** SENT label: the parent's own outgoing mail. No classifier call, no text. */
   'own_mail',
@@ -757,7 +758,6 @@ export async function alertParentForEmail(
 ): Promise<EmailAlertResult> {
   const { familyId, parentUserId, integrationId, messageId, now } = input;
   if (!f14EnabledFor(familyId)) return { alert: 'dark', booking: null, going: null };
-  if (!laneEnabled('email_alert')) return { alert: 'lane_off', booking: null, going: null };
 
   const dedupeKey = emailAlertDedupeKey(integrationId, messageId);
   // Read BEFORE the classifier, not only via the claim below: a re-fired sweep over a
@@ -774,25 +774,10 @@ export async function alertParentForEmail(
   const threadId = input.threadId;
   if (threadId === undefined) return { alert: 'no_thread_id', booking: null, going: null };
 
-  if (!ports.screenFamily) {
-    console.info({ familyId }, 'email alert: no kid judge, not surfaced');
-    return { alert: 'classifier_failed', booking: null, going: null };
-  }
-  let scope: 'kid' | 'adult' | 'unsure' | 'held';
-  try {
-    scope = await ports.screenFamily({
-      subject: input.envelope.subject,
-      from: input.envelope.from,
-      snippet: input.envelope.snippet,
-      messageId,
-    });
-  } catch (err) {
-    console.error(
-      { familyId, err: err instanceof Error ? err.constructor.name : 'unknown' },
-      'email alert: the family scope could not be read - no text, and the key is unspent',
-    );
-    return { alert: 'classifier_failed', booking: null, going: null };
-  }
+  // The kid verdict is written even while the lane is off. The lane holds the parent
+  // text (and everything after this that would compose one), not the judge.
+  const scope = await readFamilyScope(familyId, { ...input.envelope, messageId }, ports);
+  if (!laneEnabled('email_alert')) return { alert: 'lane_off', booking: null, going: null };
   if (scope === 'held') return { alert: 'classifier_failed', booking: null, going: null };
   if (scope !== 'kid') return { alert: 'not_about_the_kids', booking: null, going: null };
 
@@ -2033,6 +2018,71 @@ function sweepSkip(result: EmailAlertResult): string | null {
   return result.alert;
 }
 
+/** One line for a lane-off sweep: how many envelopes were judged, and that nothing was
+ * sent. No subject, snippet, or message id (rule #1). */
+function logLaneOffSweep(
+  input: GmailSweepAlertInput,
+  counts: { envelopes: number; judged: number; held: number; sent: number },
+): void {
+  console.info(
+    {
+      familyId: input.familyId,
+      integrationId: input.integrationId,
+      envelopes: counts.envelopes,
+      judged: counts.judged,
+      held: counts.held,
+      sent: counts.sent,
+    },
+    'gmail sweep: lane_off',
+  );
+}
+
+/**
+ * The kid-relevance judge, shared by the live alert and a lane-off sweep. `held` means
+ * nothing was written: no port, or the judge threw. The caller stays quiet either way.
+ */
+async function readFamilyScope(
+  familyId: string,
+  envelope: { subject: string; from: string; snippet: string; messageId: string },
+  ports: EmailAlertPorts,
+): Promise<'kid' | 'adult' | 'unsure' | 'held'> {
+  if (!ports.screenFamily) {
+    console.info({ familyId }, 'email alert: no kid judge, not surfaced');
+    return 'held';
+  }
+  try {
+    return await ports.screenFamily({
+      subject: envelope.subject,
+      from: envelope.from,
+      snippet: envelope.snippet,
+      messageId: envelope.messageId,
+    });
+  } catch (err) {
+    console.error(
+      { familyId, err: err instanceof Error ? err.constructor.name : 'unknown' },
+      'email alert: the family scope could not be read - no text, and the key is unspent',
+    );
+    return 'held';
+  }
+}
+
+/** Lane off: write a verdict for every envelope this sweep was handed, and send nothing. */
+async function judgeLaneOffSweep(
+  input: GmailSweepAlertInput,
+  ports: EmailAlertPorts,
+): Promise<{ outcomes: EmailAlertResult[]; judged: number; held: number }> {
+  let judged = 0;
+  let held = 0;
+  const outcomes: EmailAlertResult[] = [];
+  for (const envelope of input.envelopes) {
+    const scope = await readFamilyScope(input.familyId, envelope, ports);
+    if (scope === 'held') held += 1;
+    else judged += 1;
+    outcomes.push({ alert: 'lane_off', booking: null, going: null });
+  }
+  return { outcomes, judged, held };
+}
+
 /** One structured line per envelope. No subject, snippet, or message id — those are
  * the mail (rule #1). A sweep that skipped everything is still readable here. Seeding
  * runs are the 25 messages already in the mailbox and are not logged. */
@@ -2239,13 +2289,18 @@ export async function alertParentForGmailSweep(
   }
 
   // Below the backfill pass on purpose: that pass never texts, and it is held under this
-  // lane by backfillBookedMail (sync.ts), where its page cursor lives.
+  // lane by backfillBookedMail (sync.ts), where its page cursor lives. The kid verdict
+  // is not part of that hold: it is written here, and the parent text waits for the lane.
   if (!laneEnabled('email_alert')) {
-    const outcomes = envelopes.map(
-      (): EmailAlertResult => ({ alert: 'lane_off', booking: null, going: null }),
-    );
-    logSweepOutcomes(input, outcomes);
-    return outcomes;
+    const counted = await judgeLaneOffSweep(input, ports);
+    logLaneOffSweep(input, {
+      envelopes: counted.outcomes.length,
+      judged: counted.judged,
+      held: counted.held,
+      sent: 0,
+    });
+    logSweepOutcomes(input, counted.outcomes);
+    return counted.outcomes;
   }
 
   // Nothing from a mailbox reaches the group, and a family whose home channel

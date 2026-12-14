@@ -183,9 +183,12 @@ export interface SyncConnectionResult {
 
 /**
  * THE EMAIL ALERT'S WATERMARK, beside the ingest's `historyId`. While EMAIL_ALERT_ENABLED
- * is off every live envelope is answered `lane_off`, and the ingest cursor still advances
- * past it — so without a second watermark that mail is dropped, not held. `alertHistoryId`
- * is where the alert pass last read to; it exists only while held mail remains.
+ * is off the live pass still writes the Gmail kid-relevance verdict and answers `lane_off`
+ * for the parent text. The ingest cursor still advances past that mail — so without a
+ * second watermark the TEXT is dropped, not held. `alertHistoryId` is where the alert
+ * pass last read to; it exists only while held mail remains. When the lane is back on,
+ * the release hands that held mail to the alert pass, which judges any message that
+ * still has no verdict (a stored one is reused) and then may text.
  * `alertPendingIds` are held ids already read from that history and not yet handed over —
  * the backfill's saved-cursor pattern, so a bound on one run cannot skip a message.
  *

@@ -33,6 +33,11 @@ import type {
 } from '~/lib/channel/voice/said-line';
 import { decryptString, encryptString } from '~/lib/crypto/string-cipher';
 import { spendMonth } from '~/lib/memory/period';
+import {
+  EMAIL_ALERT_LANE_ROUTE,
+  GMAIL_VERDICT_STALL_ROUTE,
+  pageGmailVerdictStalls,
+} from '~/lib/monitoring/gmail-verdict-stall';
 import { type OpsPageOutcome, postOpsSlack } from '~/lib/monitoring/ops-slack';
 import {
   INCIDENT_FAILURES,
@@ -676,6 +681,10 @@ export interface FailurePageResult {
   crisisUnanswered: FailurePageCounts;
   optOutHolds: FailurePageCounts;
   erasureGoogle: FailurePageCounts;
+  /** Gmail events sitting past six hours with no verdict since the family's last one. */
+  gmailVerdictStalls: FailurePageCounts;
+  /** Production, and EMAIL_ALERT_ENABLED is not exactly `true`. */
+  emailAlertLane: FailurePageCounts;
   /** Present only when an ERASURE_BILLING_PAGE_ROUTE page was owed. */
   erasureBilling?: FailurePageCounts;
 }
@@ -1162,6 +1171,18 @@ async function releaseStaleClaims(database: Database, now: Date): Promise<void> 
     .where(
       and(
         eq(schema.rateLimits.route, OPS_PAGE_ROUTE),
+        gt(schema.rateLimits.count, ALERTED_COUNT),
+        lt(schema.rateLimits.count, staleBefore),
+      ),
+    );
+  // A Gmail verdict stall, or the email-alert lane, is only the "already paged" mark.
+  // A crashed poster is deleted and the next sweep inserts again.
+  await database
+    .delete(schema.rateLimits)
+    .where(
+      and(
+        inArray(schema.rateLimits.route, [GMAIL_VERDICT_STALL_ROUTE, EMAIL_ALERT_LANE_ROUTE]),
+        eq(schema.rateLimits.windowStart, CLAIM_EPOCH),
         gt(schema.rateLimits.count, ALERTED_COUNT),
         lt(schema.rateLimits.count, staleBefore),
       ),
@@ -1948,6 +1969,8 @@ export async function pageFailureAlerts(
     crisisUnanswered: emptyCounts(),
     optOutHolds: emptyCounts(),
     erasureGoogle: emptyCounts(),
+    gmailVerdictStalls: emptyCounts(),
+    emailAlertLane: emptyCounts(),
   };
   try {
     await releaseStaleClaims(database, now);
@@ -2009,6 +2032,15 @@ export async function pageFailureAlerts(
     await pageErasureGoogle(database, post, now, result.erasureGoogle);
   } catch (err) {
     console.error('failure page: erasure google sweep threw', {
+      err: err instanceof Error ? err.name : 'unknown',
+    });
+  }
+  try {
+    const stalls = await pageGmailVerdictStalls(database, post, now);
+    result.gmailVerdictStalls = stalls.stalls;
+    result.emailAlertLane = stalls.lane;
+  } catch (err) {
+    console.error('failure page: gmail verdict stall sweep threw', {
       err: err instanceof Error ? err.name : 'unknown',
     });
   }

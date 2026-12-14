@@ -33,6 +33,10 @@ export const maxDuration = 30;
  * webhook that refused, leaves the claim unalerted and the next tick posts it.
  * One failure posts once (failure-page.ts).
  *
+ * It also pages a Gmail kid-verdict stall: mail has arrived since the family's last
+ * Gmail verdict and the oldest is more than six hours old, and, in production, when
+ * EMAIL_ALERT_ENABLED is not exactly `true`. Once per stall, once on recovery.
+ *
  * It also settles the parent texts whose process died mid-send and that no run retried
  * within a day (parent-send.ts), so each of them ends in a page, and pages the dropped
  * billing texts whose own page never left (notices/owed-page.ts). Last, because it waits for

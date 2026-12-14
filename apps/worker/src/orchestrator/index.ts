@@ -425,9 +425,14 @@ export async function runOrchestrator(
       fresh.teenContent ||
       (knownChild !== undefined && stageFromAgeInMonths(knownChild.ageInMonths) === 'teenager');
     const storedPayload = withGmailMessageId(job, fresh.payload);
+    const gmailMessageId = job.payload.id;
     const { eventId, duplicate } = await recordEvent({
       familyId,
       source: job.source,
+      sourceExternalId:
+        job.source === 'gmail' && typeof gmailMessageId === 'string' && gmailMessageId.length > 0
+          ? gmailMessageId
+          : undefined,
       eventType: fresh.eventType,
       payload: storedPayload,
       classifierConfidence: fresh.confidence.score,
