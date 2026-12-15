@@ -901,7 +901,7 @@ describe('authorized signup runner', () => {
     expect(moments).not.toContain('starting');
   });
 
-  it('says it is filling the form only after the seat check passes', async () => {
+  it('does not announce a start on the in-page form, which has no run id', async () => {
     const seeded = await familyWithOffer({ ageMonths: 36 });
     const order: string[] = [];
     let submitted = false;
@@ -956,10 +956,9 @@ describe('authorized signup runner', () => {
       },
     );
     expect(result.outcome).toBe('completed');
-    expect(start).toEqual({ chosenSessionLabel: 'Tue 4:30', acceptsSiteTerms: true });
-    expect(order.indexOf('snapshot')).toBeLessThan(order.indexOf('announce'));
-    expect(order.indexOf('announce')).toBeLessThan(order.indexOf('select'));
-    expect(order.indexOf('announce')).toBeLessThan(order.indexOf('fill'));
+    // The in-page form has no Browser Use run id, so it never announces a start.
+    expect(start).toBeNull();
+    expect(order).not.toContain('announce');
   });
 
   it('re-asks at the new page price and anchors that ask', async () => {

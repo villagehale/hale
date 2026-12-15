@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { hasGarbledText } from '@hale/agent';
 import { linqRequestTargetsCanaryProbe } from '~/lib/channel/canary/probe';
+import { gateParentText } from '~/lib/channel/parent-text-send-gate';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { previewCaptureRequested } from '~/lib/channel/preview-capture-transport';
 import {
@@ -537,6 +538,13 @@ export async function sendLinqParts(input: {
   sendKey?: string;
   fetch?: typeof fetch;
 }): Promise<{ providerMessageId: string }> {
+  // Send gate: a blocked parent text is replaced by the safe fallback, never dropped.
+  const gatedParts = input.parts.map((part) => {
+    if (part.type !== 'text') return part;
+    const value = gateParentText(part.value);
+    return value === part.value ? part : { type: 'text' as const, value };
+  });
+  input = { ...input, parts: gatedParts };
   assertParts(input.parts);
   if (input.replyTo && !input.replyTo.messageId) {
     throw new LinqSendError('invalid_parts', 400, true);
@@ -768,6 +776,7 @@ export async function editLinqMessage(input: {
   ) {
     throw new LinqSendError('invalid_edit', 400, true);
   }
+  input = { ...input, text: gateParentText(input.text) };
   refuseGarbledText(input.text);
   const result = await linqRequest({
     method: 'PATCH',

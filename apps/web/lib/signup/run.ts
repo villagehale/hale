@@ -1,3 +1,4 @@
+import { withSignupRunSend } from '~/lib/channel/parent-text-send-gate';
 import { type Database, schema } from '@hale/db';
 import type { PlanTier } from '@hale/types';
 import { and, eq } from 'drizzle-orm';
@@ -624,6 +625,7 @@ async function sayStarting(
     activityLabel: string | null;
     session: SignupSession;
   },
+  runId: string | null,
 ): Promise<void> {
   const writer = deps.approvalAsk;
   if (!writer) return;
@@ -672,7 +674,8 @@ async function sayStarting(
     return;
   }
   try {
-    await deps.announce(draft.bubbles);
+    // Marked as the signup handler's progress send; the send gate replaces it if no run id backs it.
+    await withSignupRunSend(runId, () => deps.announce!(draft.bubbles));
   } catch (err) {
     console.info(
       { reason: 'starting_unsent', detail: err instanceof Error ? err.name : 'unknown' },
@@ -1421,7 +1424,6 @@ async function runOneShotAsk(
 
   let page: SignupPage | null = null;
   const filled: string[] = [];
-  let saidStarting = false;
   try {
     page = await browser.open(allowed.href);
     const origin = new URL(allowed.href).origin;
@@ -1490,15 +1492,6 @@ async function runOneShotAsk(
           link: offer.registrationUrl,
           prefilled: filled,
           host,
-        });
-      }
-      const seatsOpen = inspection.fills.some((fill) => fill.slot === 'session') || sessionSelected;
-      if (!saidStarting && seatsOpen) {
-        saidStarting = true;
-        await sayStarting(deps, {
-          childFirstName: identity.childFirstName,
-          activityLabel: offer.activityLabel,
-          session,
         });
       }
       for (const fill of inspection.fills) {
@@ -1943,12 +1936,17 @@ async function runBrowserUseBranch(
         );
       }
     }
-    if (seatCleared(handoff) && handoff.detail !== 'price_change') {
-      await sayStarting(deps, {
-        childFirstName: ctx.identity.childFirstName,
-        activityLabel: ctx.activityLabel,
-        session: ctx.session,
-      });
+    const runId = handoff.runId?.trim() ?? '';
+    if (seatCleared(handoff) && handoff.detail !== 'price_change' && runId.length > 0) {
+      await sayStarting(
+        deps,
+        {
+          childFirstName: ctx.identity.childFirstName,
+          activityLabel: ctx.activityLabel,
+          session: ctx.session,
+        },
+        runId,
+      );
     }
     if (reasked && reportedPrice != null) {
       const sent = await sendPriceReask(database, input, deps, ctx.door, {
