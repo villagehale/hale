@@ -1,6 +1,7 @@
 import { stageFromAgeInMonths } from '@hale/types';
 import { type ActivityQuery, deidentifyActivityQuery } from '~/lib/channel/activity/deidentify';
 import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
+import { presentLabel } from '~/lib/channel/activity/present-label';
 import { withoutLinks } from '~/lib/format/link-shape';
 import { fitsHouseholdAges, onlyDatedBefore } from './pick-fit';
 import { type RadarChild, type WeekendPick, asciiCopy } from './radar-decide';
@@ -69,7 +70,8 @@ interface YearOpenHit {
 }
 
 function civicLine(pick: WeekendPick): string {
-  const where = pick.candidateRef.venueName ? ` at ${pick.candidateRef.venueName}` : '';
+  const venue = presentLabel(pick.candidateRef.venueName);
+  const where = venue ? ` at ${venue}` : '';
   const who = pick.kidNames.length > 0 ? ` for ${pick.kidNames.join(' and ')}` : '';
   const why = pick.whyFacts.length > 0 ? ` (${pick.whyFacts.join(', ')})` : '';
   const day = pick.day.charAt(0).toUpperCase() + pick.day.slice(1);
@@ -77,9 +79,13 @@ function civicLine(pick: WeekendPick): string {
 }
 
 function webLine(pick: ActivityPick): string {
-  const when = pick.when ? ` - ${pick.when}` : '';
-  const price = pick.price ? ` - ${pick.price}` : '';
-  return asciiCopy(withoutLinks(`${pick.name} (${pick.ageFit})${when}${price}`));
+  const age = presentLabel(pick.ageFit);
+  const who = age ? ` (${age})` : '';
+  const whenLabel = presentLabel(pick.when);
+  const when = whenLabel ? ` - ${whenLabel}` : '';
+  const priceLabel = presentLabel(pick.price);
+  const price = priceLabel ? ` - ${priceLabel}` : '';
+  return asciiCopy(withoutLinks(`${pick.name}${who}${when}${price}`));
 }
 
 function civicHit(pick: WeekendPick): YearOpenHit {

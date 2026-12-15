@@ -1,6 +1,7 @@
 import { STAGE_BOUNDARIES_MONTHS, stageFromAgeInMonths } from '@hale/types';
 import { type ActivityQuery, deidentifyActivityQuery } from '~/lib/channel/activity/deidentify';
 import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
+import { presentLabel } from '~/lib/channel/activity/present-label';
 import { TORONTO_DROP_IN_SOURCE } from '~/lib/channel/activity/toronto-rec';
 import { absoluteHttpsUrl } from '~/lib/format/http-url';
 import { withoutLinks } from '~/lib/format/link-shape';
@@ -179,19 +180,24 @@ function pagesFor(picks: readonly ActivityPick[]): string[] | undefined {
 
 function webLine(pick: ActivityPick): string {
   const note = exclusiveAgeNote(pick.ageFit);
-  const age = note ? `${pick.ageFit}; ${note}` : pick.ageFit;
+  const ageText = presentLabel(pick.ageFit);
+  const age = ageText && note ? `${ageText}; ${note}` : ageText;
+  const who = age ? ` (${age})` : '';
   const adapted = pick.adapted ? ' (adapted program)' : '';
-  const when = pick.when ? ` - ${pick.when}` : '';
-  const price = pick.price ? ` - ${pick.price}` : '';
+  const whenLabel = presentLabel(pick.when);
+  const when = whenLabel ? ` - ${whenLabel}` : '';
+  const priceLabel = presentLabel(pick.price);
+  const price = priceLabel ? ` - ${priceLabel}` : '';
   const page =
     pick.sourceName === TORONTO_DROP_IN_SOURCE
       ? ` - ${TORONTO_DROP_IN_SOURCE}, the city's shared page, not this session's own page`
       : '';
-  return asciiCopy(withoutLinks(`${pick.name}${adapted} (${age})${when}${price}${page}`));
+  return asciiCopy(withoutLinks(`${pick.name}${adapted}${who}${when}${price}${page}`));
 }
 
 function civicLine(pick: WeekendPick): string {
-  const where = pick.candidateRef.venueName ? ` at ${pick.candidateRef.venueName}` : '';
+  const venue = presentLabel(pick.candidateRef.venueName);
+  const where = venue ? ` at ${venue}` : '';
   const day = pick.day.charAt(0).toUpperCase() + pick.day.slice(1);
   return asciiCopy(withoutLinks(`${day}: ${pick.candidateRef.title}${where}`));
 }

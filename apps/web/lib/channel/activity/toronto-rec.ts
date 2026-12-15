@@ -1,6 +1,7 @@
 import { acceptCatalogKeywords } from '~/lib/channel/activity/catalog-keyword';
 import type { ActivityQuery } from '~/lib/channel/activity/deidentify';
 import type { ActivityPick } from '~/lib/channel/activity/lane';
+import { presentLabel } from '~/lib/channel/activity/present-label';
 import { ageGapMonths, fitsHouseholdAges } from '~/lib/channel/intake/pick-fit';
 import { absoluteHttpsUrl } from '~/lib/format/http-url';
 
@@ -298,7 +299,7 @@ function skatePick(group: SkateGroup, locationName: string | null): ActivityPick
     group.end.split(':')[1],
   );
   if (!clocks) return null;
-  const place = locationName?.trim() || null;
+  const place = presentLabel(locationName);
   const span = group.first === group.last ? group.first : `${group.first} to ${group.last}`;
   return {
     name: place ? `${group.title} at ${place}` : group.title,
