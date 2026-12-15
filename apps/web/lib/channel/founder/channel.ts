@@ -37,6 +37,40 @@ const CHANNEL_KIND = 'sms';
  * (rule #11) rather than treating an absent founder as a failed send.
  */
 export async function resolveFounderChannel(database: Database): Promise<FounderChannel | null> {
+  // The founder's family, when configured: his verified SMS row there is his channel even
+  // when his user row carries no email the address lookup could match.
+  const founderFamilyId = process.env.FOUNDER_ALERT_FAMILY_ID?.trim();
+  if (
+    founderFamilyId &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(founderFamilyId)
+  ) {
+    const [row] = await database
+      .select({
+        userId: schema.parentChannels.userId,
+        familyId: schema.parentChannels.familyId,
+        phoneE164Encrypted: schema.parentChannels.phoneE164Encrypted,
+        verifiedAt: schema.parentChannels.verifiedAt,
+        revokedAt: schema.parentChannels.revokedAt,
+      })
+      .from(schema.parentChannels)
+      .where(
+        and(
+          eq(schema.parentChannels.familyId, founderFamilyId),
+          eq(schema.parentChannels.kind, CHANNEL_KIND),
+          isNotNull(schema.parentChannels.verifiedAt),
+          isNull(schema.parentChannels.revokedAt),
+        ),
+      )
+      .limit(1);
+    if (row?.verifiedAt && row.revokedAt === null) {
+      return {
+        userId: row.userId,
+        familyId: row.familyId,
+        phoneE164: decryptString(row.phoneE164Encrypted),
+      };
+    }
+  }
+
   const address = founderAddress();
   if (!address) return null;
 
