@@ -185,7 +185,7 @@
   },
   "coach-channel-sms.md": {
     "file": "coach-channel-sms.md",
-    "sha256": "674a7a90eeee3e4f77dc05b7c4e260c803838c0621588acd746f92fa23f692b1"
+    "sha256": "4707dfc217873121f2586c0a616142aa7b93daceaef4e3bf33884aaea05342d2"
   },
   "coach-fact-source.md": {
     "file": "coach-fact-source.md",
@@ -213,7 +213,7 @@
   },
   "coach-kat-reply.md": {
     "file": "coach-kat-reply.md",
-    "sha256": "9055bd2d3a6478f920e9ffebea7bed7af7d8f0a4ee907f1f90f3303e9159eb02"
+    "sha256": "225478e6c10bf569bb2954e9ed9a20919671b7b1ecd828284aecab80d4fefcae"
   },
   "coach-live-conditions.md": {
     "file": "coach-live-conditions.md",
@@ -393,7 +393,7 @@
   },
   "first-text-friend.md": {
     "file": "first-text-friend.md",
-    "sha256": "c9eccce64d4272d80b6b554b9551357a495bfed077b1c635a362afce41b09510"
+    "sha256": "90a6dfb0e0adede03dbd53272c0801eda4799369051d7386acdd5f592aa7c929"
   },
   "flood-line.md": {
     "file": "flood-line.md",
@@ -585,7 +585,7 @@
   },
   "intake-kat-walk.md": {
     "file": "intake-kat-walk.md",
-    "sha256": "8a1f5af3f9f9dd93e512e0ddcb265d3f1b1b261f0c2142c61174a123e9d093ca"
+    "sha256": "fb2e965e7d7b4b7b2854b97f59b75573600e910da1f2b5aa08402d64a1c88110"
   },
   "intake-live-ground.md": {
     "file": "intake-live-ground.md",
@@ -681,7 +681,7 @@
   },
   "onboarding-friend-model-fields.md": {
     "file": "onboarding-friend-model-fields.md",
-    "sha256": "8cbaaa9ea797321c5102abe753c6296be7defad741c17928d00e6d1aa4a954ca"
+    "sha256": "442b8a07bb48b32eeb9100687eacd8b723f7e883ad35c2a25442bc215616f5e5"
   },
   "onboarding-friend-place.md": {
     "file": "onboarding-friend-place.md",
@@ -689,7 +689,7 @@
   },
   "onboarding-friend-short.md": {
     "file": "onboarding-friend-short.md",
-    "sha256": "0e308f7892235faaaf657c01ec399f02af1fed98bb567aed15b0bc683dcd165c"
+    "sha256": "c08290bc88944ca6ae401ce48201c51498cf2f57bbe79974107970fc7e755c90"
   },
   "onboarding-friend-thread-v2.md": {
     "file": "onboarding-friend-thread-v2.md",
@@ -697,7 +697,7 @@
   },
   "onboarding-friend.md": {
     "file": "onboarding-friend.md",
-    "sha256": "71061a434f3640c9f1963f4ea2766468fd3dc25304314b0d797cd6e727f6e5dd"
+    "sha256": "944a50ff72369698155094acd1dc3ae0e0c27d2ac48f09cdf5e723b018117680"
   },
   "onboarding-names-expecting.md": {
     "file": "onboarding-names-expecting.md",

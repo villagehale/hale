@@ -211,7 +211,7 @@ describe('VIL-721 in-thread onboarding, flag on', () => {
 });
 
 describe('VIL-721 in-thread onboarding, flag off', () => {
-  it("keeps today's walk: the name after the map, then Gmail with its own link", async () => {
+  it("keeps today's walk: the map, then Gmail, and no name ask after the listing", async () => {
     const talk = conversation((input) => {
       const turn = v2Turn(input);
       if (input.step !== 'email') return turn;
@@ -224,11 +224,13 @@ describe('VIL-721 in-thread onboarding, flag off', () => {
     });
     for (const words of ['hi', 'M5V 2T6', 'Maya']) await talk.say(words);
     const shown = await talk.say("she's 4");
-    expect(shown.bodies.at(-1)).toMatch(/What should I call you\?$/);
+    expect(shown.bodies.join('\n')).toContain('Swim');
+    expect(shown.bodies.join('\n')).not.toMatch(/What should I call you/i);
+    expect(linksIn(shown.bodies)).toHaveLength(1);
+    expect(linksIn(shown.bodies)[0]).toContain('to=gmail');
     expect(talk.seen.some((input) => input.step === 'activities')).toBe(false);
     const gmail = await talk.say('Dana');
-    expect(linksIn(gmail.bodies)).toHaveLength(1);
-    expect(linksIn(gmail.bodies)[0]).toContain('to=gmail');
+    expect(gmail.bodies.join('\n')).not.toMatch(/What should I call you/i);
     expect(talk.transport.bodies().join('\n')).not.toContain('to=google');
     // Dark, no turn carries the v2 checklist items or the kept activities.
     expect(talk.seen.every((input) => input.kidActivities === undefined)).toBe(true);

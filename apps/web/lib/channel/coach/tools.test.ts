@@ -169,6 +169,15 @@ function harness(
 }
 
 describe('lookup_week', () => {
+  it('hands an empty week as events with nothing in them, not a status line', async () => {
+    const h = harness([]);
+    const tool = h.tools.find((entry) => entry.name === 'lookup_week');
+    expect(tool?.description).toContain('not a status line');
+    expect(tool?.description).toContain('The answer they asked for comes first');
+    const result = (await h.call('lookup_week', {})) as { events: unknown[] };
+    expect(result.events).toEqual([]);
+  });
+
   it('returns the week summary plus every resolvable event, family-local', async () => {
     const h = harness([
       scheduleEvent(),

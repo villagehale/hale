@@ -451,20 +451,25 @@ function stubTools(
       async (input) => {
         record('lookup_week', input);
         await sleep(WEEK_READ_MS);
+        const days = fixture.week ?? [
+          {
+            date: '2026-12-02',
+            items: [
+              {
+                title: 'EarlyON festival dinner',
+                when: '5 to 7pm',
+                where: 'Acton, 15 Wright Ave',
+              },
+            ],
+          },
+        ];
+        const items = days.reduce((count, day) => count + (day.items?.length ?? 0), 0);
+        // An empty hold is the same fact production hands the writer (`events` with
+        // nothing in them). The skill says that fact is not a status line.
         return returned('lookup_week', {
           ...(fixture.stub?.calendarSync ? { calendarSync: fixture.stub.calendarSync } : {}),
-          days: fixture.week ?? [
-            {
-              date: '2026-12-02',
-              items: [
-                {
-                  title: 'EarlyON festival dinner',
-                  when: '5 to 7pm',
-                  where: 'Acton, 15 Wright Ave',
-                },
-              ],
-            },
-          ],
+          days,
+          ...(items === 0 ? { events: [] } : {}),
         });
       },
       true,

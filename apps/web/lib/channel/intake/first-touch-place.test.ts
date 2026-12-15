@@ -17,11 +17,7 @@ describe('placeFromMessage', () => {
   });
 
   it('reads a US ZIP and does not treat a city name as a place', () => {
-    expect(placeFromMessage('we are in 10001')).toMatchObject({
-      kind: 'postal',
-      areaCoarse: '100',
-      postalCode: '10001',
-    });
+    expect(placeFromMessage('we are in 10001')).toBeNull();
     expect(placeFromMessage('90210')).toMatchObject({
       kind: 'postal',
       postalCode: '90210',
@@ -31,6 +27,14 @@ describe('placeFromMessage', () => {
     expect(placeFromMessage('Chicago')).toBeNull();
     expect(placeFromMessage('north york please')).toBeNull();
     expect(placeFromMessage('SW1A 1AA')).toBeNull();
+  });
+
+  it('does not read a stray 5-digit run as a ZIP', () => {
+    expect(placeFromMessage('order 23451')).toBeNull();
+    expect(placeFromMessage('the class costs 12345')).toBeNull();
+    expect(placeFromMessage("Hey Hale, what's going on? (via t_ab23456cde)")).toBeNull();
+    expect(placeFromMessage('we are in 10001')).toBeNull();
+    expect(placeFromMessage('90210')).toMatchObject({ postalCode: '90210' });
   });
 });
 

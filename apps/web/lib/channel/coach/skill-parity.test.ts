@@ -4,6 +4,7 @@ import { watchForOpeningTool } from '~/lib/channel/spots/tool';
 import { searchVillageTool } from '~/lib/coach/tools';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { plainText, toSmsReply } from './reply';
+import { skillForRegisteredTools } from './skill-tools';
 import { buildChannelCoachTools } from './tools';
 
 /**
@@ -60,6 +61,15 @@ describe('coach-channel-sms tools ↔ skill allowlist (live path)', () => {
     const built = new Set(registered());
 
     expect(skill.meta.tools.filter((name) => !built.has(name))).toEqual([]);
+  });
+
+  it('a run that registers no tools lists none, including lookup_week', async () => {
+    const skill = await loadCronSkill('coach-channel-sms');
+    expect(skill.meta.tools).toContain('lookup_week');
+    expect(skillForRegisteredTools(skill, []).meta.tools).toEqual([]);
+    expect(skillForRegisteredTools(skill, [{ name: 'search_village' }]).meta.tools).toEqual([
+      'search_village',
+    ]);
   });
 
   it('routes the channel turn through the converse tier, like the app’s Ask', async () => {

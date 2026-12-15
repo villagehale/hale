@@ -50,6 +50,20 @@ describe('attachLinks', () => {
     });
   });
 
+  it('keeps the exact program name and link when the words around them change', () => {
+    const name = 'Parent and tot swim';
+    const reply = `That Saturday hour is the one I'd text you about: ${name} [${linkRef(PAGE)}] if you want it.`;
+    const out = attachLinks(reply, links);
+    expect(out.body).toContain(name);
+    expect(out.urls).toEqual([PAGE]);
+    expect(out.body).not.toContain(PAGE);
+    const renamed = reply.replace(name, 'Tiny swimmers');
+    expect(renamed).not.toContain(name);
+    expect(attachLinks(renamed, links).body).not.toContain(name);
+    const dropped = reply.replace(` [${linkRef(PAGE)}]`, '');
+    expect(attachLinks(dropped, links).urls).toEqual([]);
+  });
+
   it('leaves the word ref in the prose', () => {
     expect(attachLinks('The ref is at the field at 4.', links).body).toBe(
       'The ref is at the field at 4.',

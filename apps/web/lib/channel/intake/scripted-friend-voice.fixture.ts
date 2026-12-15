@@ -184,9 +184,9 @@ function scriptedReply(input: FriendVoiceInput, cityAges: boolean): ScriptedRepl
   }
   if (input.step === 'nudge_find') {
     return {
-      reply: 'Still here if one of those looks good. What should I call you?',
+      reply: 'Still here if one of those looks good.',
       capture,
-      asksName: true,
+      asksName: false,
     };
   }
   // A yes to the connector just asked: the receipt for the yes, nothing more.

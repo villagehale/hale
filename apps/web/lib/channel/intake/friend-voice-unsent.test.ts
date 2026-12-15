@@ -48,6 +48,11 @@ function blank(over: Partial<FriendVoiceInput> & Pick<FriendVoiceInput, 'step'>)
   };
 }
 
+/** Hale's previous bubble asked for the kids' names. A name is stored only then. */
+const ASKED_FOR_NAMES = [
+  { role: 'hale' as const, body: "What are your kids' names?", asked: true },
+];
+
 const NAMES = {
   postal: true,
   kids: false,
@@ -361,7 +366,12 @@ describe('names and an expecting parent', () => {
           };
         },
       },
-      blank({ step: 'kids_names', parentWords: 'True', checklist: NAMES }),
+      blank({
+        step: 'kids_names',
+        parentWords: 'True',
+        checklist: NAMES,
+        recentTurns: ASKED_FOR_NAMES,
+      }),
       { page: async () => undefined },
     );
     expect(spoken.source).toBe('retry');
@@ -458,6 +468,7 @@ describe('names and an expecting parent', () => {
         parentWords: 'Sam',
         parentName: 'Sam',
         checklist: NAMES,
+        recentTurns: ASKED_FOR_NAMES,
       }),
     );
     expect(spoken.source).not.toBe('unsent');
@@ -476,7 +487,12 @@ describe('names and an expecting parent', () => {
           };
         },
       },
-      blank({ step: 'ages', parentWords: 'My kid first name is true', checklist: AGES }),
+      blank({
+        step: 'kids_names',
+        parentWords: 'My kid first name is true',
+        checklist: NAMES,
+        recentTurns: ASKED_FOR_NAMES,
+      }),
       { page: async () => undefined },
     );
     expect(spoken.source).not.toBe('unsent');
@@ -571,7 +587,7 @@ describe('names and an expecting parent', () => {
           };
         },
       },
-      blank({ step: 'kids_names', parentWords: 'True' }),
+      blank({ step: 'kids_names', parentWords: 'True', recentTurns: ASKED_FOR_NAMES }),
       { page: async () => undefined },
     );
     expect(spoken.source).toBe('unsent');

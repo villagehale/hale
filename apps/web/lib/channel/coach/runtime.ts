@@ -229,6 +229,7 @@ import {
   toSmsBubbles,
   toSmsReply,
 } from './reply';
+import { skillForRegisteredTools } from './skill-tools';
 import {
   type TurnOfferLedger,
   buildChannelCoachTools,
@@ -1506,7 +1507,9 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   const client = ports.fastClient ? ports.fastClient() : createFastReplyClient();
                   return await ports.runAgent({
                     // The same composed skill the slow path was given. No new parent copy.
-                    skill: skillForAgent,
+                    // This path registers no tools. A skill that still lists lookup_week
+                    // throws before the model runs, and the parent gets no reply.
+                    skill: skillForRegisteredTools(skillForAgent, []),
                     ...(systemExtras ? { systemExtras } : {}),
                     context: {
                       ...dropOptionalCoachContext(coachContext),

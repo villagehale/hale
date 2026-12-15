@@ -82,7 +82,7 @@ export interface FirstTouchPlace {
 
 const POSTAL_IN_TEXT =
   /(?:^|[^A-Za-z0-9])([ABCEGHJKLMNPRSTVXY]\d[A-Za-z])(?:[ -]?(\d[A-Za-z]\d))?(?![A-Za-z0-9])/i;
-const ZIP_IN_TEXT = /(?:^|[^\d])(\d{5})(?:-(\d{4}))?(?!\d)/;
+const ZIP_ONLY = /^(\d{5})(?:-(\d{4}))?[.!?]*$/;
 
 /**
  * A postal code or a city the model already pulled out as its own field.
@@ -137,11 +137,20 @@ function fromPostal(postal: PostalContext): FirstTouchPlace {
   };
 }
 
+/**
+ * A US ZIP the parent gave as the whole message. A 5-digit run inside a
+ * sentence is not one: treating it as a ZIP names a town they never gave.
+ */
+function offeredUsZip(body: string): string | null {
+  const only = ZIP_ONLY.exec(body.trim());
+  if (!only?.[1]) return null;
+  return only[2] ? `${only[1]}-${only[2]}` : only[1];
+}
+
 function postalIn(body: string): PostalContext | null {
-  const zip = ZIP_IN_TEXT.exec(body);
-  if (zip?.[1]) {
-    const token = zip[2] ? `${zip[1]}-${zip[2]}` : zip[1];
-    const parsed = parseIntakePostal(token);
+  const zip = offeredUsZip(body);
+  if (zip) {
+    const parsed = parseIntakePostal(zip);
     if (parsed) return parsed;
   }
   const match = POSTAL_IN_TEXT.exec(body);

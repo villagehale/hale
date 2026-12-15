@@ -56,9 +56,10 @@ export function fitSentencesToBubbles(text: string, max: number, cap: number): s
 /**
  * A sentence. It stays whole, including one past `max`: a comma, a semicolon,
  * or a colon is not a break. `holdTo` above `max` is the only wider bound.
- * Past that, the sentence breaks at the last space before `max`. "so" and
- * "and" stay with the words before them. A token with no space stays whole:
- * dropping it, or the sentences after it, is how a turn went silent.
+ * Past that, the sentence breaks at the last space before `max`, and that
+ * space is not one that would end the piece on a colon. "so" and "and" stay
+ * with the words before them. A token with no space stays whole: dropping it,
+ * or the sentences after it, is how a turn went silent.
  */
 function piecesUnder(
   sentence: string,
@@ -75,6 +76,9 @@ function piecesUnder(
   let over = false;
   while (rest.length > width) {
     let cut = rest.lastIndexOf(' ', width);
+    while (cut > 0 && rest.slice(0, cut).trimEnd().endsWith(':')) {
+      cut = rest.lastIndexOf(' ', cut - 1);
+    }
     if (cut > 0) {
       const next = rest.slice(cut + 1);
       const gap = next.indexOf(' ');
