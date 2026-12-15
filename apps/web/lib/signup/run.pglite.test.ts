@@ -33,7 +33,6 @@ import {
   STRIPE_PUBLISHABLE_KEY_ENV,
 } from './link/client';
 import { storeLinkWallet } from './link/vault';
-import type { SignupOutcomeFacts } from './outcome-reply';
 import { signupInfoPack } from './pack';
 import type { ConnectorBookingResult } from './providers';
 import {
@@ -47,7 +46,7 @@ import {
   loadSignupIdentity,
   recordSignupOffer,
 } from './store';
-import { echoOutcomeWriter, renderEcho, stubConsentReader } from './test-models';
+import { echoOutcomeWriter, stubConsentReader } from './test-models';
 import type { PageSnapshot, SignupBrowser, SignupPage } from './types';
 
 // The consent read and the reply are model calls. Tests stand in for both (no live calls).
@@ -2841,12 +2840,9 @@ describe('authorized signup runner', () => {
               link: REC,
               linkIs: 'registration_page',
               holdMinutes: null,
-              pack: await seededPack(seeded),
             });
-            expect(outcomeWriter.facts[0]?.pack).toContainEqual({
-              slot: 'child_first_name',
-              value: 'Ada',
-            });
+            // The parent's own details are never texted back to them.
+            expect(outcomeWriter.facts[0]?.pack ?? []).toEqual([]);
           } else {
             // Never started: fixed words, the registration link and the step left.
             expect(outcomeWriter.facts).toHaveLength(0);
@@ -2885,10 +2881,8 @@ describe('authorized signup runner', () => {
           linkIs: 'registration_page',
           rush: { signal: 'waiting_room', opensAt: '7:00 AM' },
         });
-        expect(outcomeWriter.facts[0]?.pack).toContainEqual({
-          slot: 'child_first_name',
-          value: 'Ada',
-        });
+        // The parent's own details are never texted back to them.
+        expect(outcomeWriter.facts[0]?.pack ?? []).toEqual([]);
         expect(result.deliverOnThread).toBe(true);
       });
 

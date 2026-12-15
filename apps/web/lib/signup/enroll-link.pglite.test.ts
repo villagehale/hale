@@ -131,10 +131,13 @@ describe('an ActiveNet enroll link', () => {
     );
 
     expect(fetchPage).not.toHaveBeenCalled();
-    expect(run).toHaveBeenCalledTimes(1);
-    expect(announced.join('\n')).toContain('run-toronto');
+    // The enroll link is the request, not a yes: no run starts, and the parent gets the ask.
+    expect(run).not.toHaveBeenCalled();
     expect(result.claimed).toBe(true);
-    expect(announced.join('\n')).not.toMatch(/detail page|class name/i);
+    expect([result.reply ?? '', ...(result.replies ?? []), ...announced].join('\n')).not.toMatch(
+      /detail page|class name/i,
+    );
+    expect(result.reply ?? '').not.toBe('');
   });
 
   it('starts Browser Use from the first text, query string included', async () => {
@@ -195,9 +198,11 @@ describe('an ActiveNet enroll link', () => {
     };
     const outcome = await handleInboundSms(db.database, transport.inbound(phone, body), deps);
     expect(outcome).toEqual({ status: 'first_touch', step: 'find_sent' });
-    expect(run).toHaveBeenCalledTimes(1);
+    // The enroll link is the request, not a yes: no run starts, and the parent gets the ask.
+    expect(run).not.toHaveBeenCalled();
     const sent = transport.bodies().join('\n');
-    expect(sent).toContain('run-toronto');
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent).not.toContain('run-toronto');
     expect(sent).not.toMatch(/can(?:not|'t|’t)\s+sign/i);
   });
 });
