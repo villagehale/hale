@@ -34,6 +34,7 @@ import type { OtpSender } from '~/lib/channels/otp-sender';
 import { maskPhoneE164, normalizePhoneE164 } from '~/lib/channels/phone';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { decryptString, encryptString } from '~/lib/crypto/string-cipher';
+import { alertNewFamily } from '~/lib/monitoring/new-family-alert';
 import { familyIdFromStripeEvent } from '~/lib/webhooks/stripe-billing';
 import { checkoutProofHashFromMetadata, checkoutProofMatches } from './checkout-proof';
 
@@ -1034,6 +1035,13 @@ export async function verifyPricingCheckoutCode(
       familyId: outcome.bind.familyId,
       tier: outcome.bind.tier,
       duplicate: outcome.status === 'already_subscribed',
+    });
+  }
+  if (outcome.bind?.signup) {
+    alertNewFamily(database, {
+      familyId: outcome.bind.familyId,
+      sourceCode: null,
+      now: new Date(),
     });
   }
   if (outcome.bind) {

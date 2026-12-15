@@ -14,6 +14,7 @@ import {
 } from '~/lib/channels/sms-consent-core';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { decryptString } from '~/lib/crypto/string-cipher';
+import { alertNewFamily } from '~/lib/monitoring/new-family-alert';
 import { familyAlreadySubscribed } from './already-subscribed.js';
 
 /**
@@ -298,6 +299,9 @@ export async function verifyPromoJoinCode(
 
   const family = await ensurePendingFamily(database, { userId: user.id, externalAuthId, now });
   if (!family) return refuse('no_identity');
+  if (family.created) {
+    alertNewFamily(database, { familyId: family.familyId, sourceCode: null, now });
+  }
   await database.insert(schema.auditLog).values({
     familyId: family.familyId,
     actor: user.id,

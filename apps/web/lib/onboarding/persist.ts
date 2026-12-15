@@ -8,6 +8,7 @@ import { lockAccount } from '~/lib/account-lock';
 import { authConfigured } from '~/lib/auth-config';
 import { db as defaultDb } from '~/lib/db';
 import { type AuthIdentity, ensureUserRow, resolveFamilyForUser } from '~/lib/family';
+import { alertNewFamily } from '~/lib/monitoring/new-family-alert';
 import { type ChildInput, buildChildInserts, unionStages, validateChild } from './children';
 import { assignFoundingNumber } from './founding';
 
@@ -83,6 +84,7 @@ export async function saveOnboardingChildren(
   // Post-commit on purpose: the badge is a decoration and must never fail (or
   // hold) onboarding. See assignFoundingNumber for the race posture.
   await assignFoundingNumber(database, familyId);
+  alertNewFamily(database, { familyId, sourceCode: null, now: new Date() });
   return { status: 'saved', familyId, childCount: validated.length, stages };
 }
 

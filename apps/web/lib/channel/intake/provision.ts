@@ -11,6 +11,7 @@ import { resolveReferrerFamilyId } from '~/lib/channel/referral/attribution';
 import { maskPhoneE164 } from '~/lib/channels/phone';
 import { POLICY_VERSION } from '~/lib/consent';
 import { encryptString } from '~/lib/crypto/string-cipher';
+import { alertNewFamily } from '~/lib/monitoring/new-family-alert';
 import { type TimezoneSource, zoneForNewFamily } from '../family-tz';
 import { acceptCalendarDate } from './calendar-date';
 import { deriveDateOfBirth, intakeFamilyName } from './derive';
@@ -260,6 +261,7 @@ export async function provisionFromIntake(
     phone: phoneE164,
   });
 
+  let createdNow = false;
   const result = await database.transaction(async (rawTx) => {
     const tx = rawTx as unknown as Database;
     const userId = await ensureIntakeUser(tx, externalAuthId, location?.timezone ?? null, resolved);
@@ -517,8 +519,18 @@ export async function provisionFromIntake(
         : []),
     ]);
 
+    createdNow = !reusedFamily;
     return { familyId, userId, channelId };
   });
   noteFamilySignedUp({ familyId: result.familyId });
+  // NHOE-158: tell Barton about a family this call created. Best-effort, off the reply path.
+  if (createdNow) {
+    alertNewFamily(database, {
+      familyId: result.familyId,
+      phoneE164,
+      sourceCode: input.sourceCode,
+      now,
+    });
+  }
   return result;
 }
