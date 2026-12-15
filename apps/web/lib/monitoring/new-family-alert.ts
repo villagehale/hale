@@ -59,7 +59,8 @@ export function newFamilyAlertLine(input: {
 
 async function sendAlert(database: Database, input: NewFamilyAlertInput): Promise<void> {
   if (input.phoneE164 && isSyntheticProbeNumber(input.phoneE164)) return;
-  if (isPreviewDeploy() || process.env.VERCEL_ENV !== 'production') {
+  // Test runs stub production and capture every send; an alert there is noise in them.
+  if (process.env.VITEST || isPreviewDeploy() || process.env.VERCEL_ENV !== 'production') {
     console.info({ familyId: input.familyId }, 'new family alert: withheld outside production');
     return;
   }

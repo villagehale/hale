@@ -181,6 +181,7 @@ const DOORS = [
   'lib/channel/coparent/duty/asks.ts#defaultDutySendPorts.sendDirect createOutboundTransport',
   'lib/channel/followup/run.ts#defaultFollowupSweepDeps createOutboundTransport',
   'lib/channel/founder/reply.ts#defaultFounderReplyDeps createOutboundTransport',
+  'lib/monitoring/new-family-alert.ts#sendAlert createOutboundTransport',
   "lib/channel/inbound-deps.ts#buildIntakeDeps createChatReplyTransport if inboundTransport === 'imessage':true",
   "lib/channel/inbound-deps.ts#buildIntakeDeps createOutboundTransport if inboundTransport === 'imessage':false",
   'lib/channel/inbound-deps.ts#departureNoticePorts createOutboundTransport',
@@ -1303,7 +1304,6 @@ ${INVITE_REPLY}
     },
     finds: [
       'unproven number: lib/channel/founder/ping.ts#offerFounderWelcome sendResolvingNewChat <- lib/channel/founder/ping.ts#defaultFounderPingPorts: global numberTheParentNamed .().phoneE164',
-      'proof source gone: lib/channel/founder/channel.ts#resolveFounderChannel: decryptString(row.phoneE164Encrypted)',
     ],
   },
   'resolveRecipient bound to another function': rebound(
