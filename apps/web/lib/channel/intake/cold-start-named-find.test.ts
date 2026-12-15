@@ -180,6 +180,55 @@ it('searches when the activities answer names an activity and never sets findAsk
   expect(sent).not.toBe('What should I call you?');
 });
 
+it('keeps a listing off the name step, and the answer off Gmail', async () => {
+  const steps: FriendVoiceInput['step'][] = [];
+  const finder: ActivityFinder = {
+    async find() {
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'Making Music',
+            ageFit: 'Age at least 3 yrs but less than 6 yrs,',
+            when: 'Thursdays 6:00 PM',
+            price: '$63.72',
+            openings: 8,
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: MUSIC_URL,
+          },
+        ],
+      };
+    },
+  };
+  const { fake, transport, deps } = harness(finder, steps);
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 3');
+  await say('A');
+  const listed = await say("I'm looking for music classes");
+  expect(listed.status).not.toBe('first_touch_unsent');
+  expect(steps.at(-1)).toBe('activities');
+  expect(steps).not.toContain('names');
+  expect(steps).not.toContain('google');
+  const after = transport.bodies().slice(-4).join('\n');
+  expect(after).toMatch(/Making Music/);
+  expect(after).not.toMatch(/What should I call you/);
+  const mark = transport.bodies().length;
+  steps.length = 0;
+  const answer = await say('more times');
+  expect(answer.status).not.toBe('first_touch_unsent');
+  expect(steps.at(-1)).toBe('activities');
+  expect(steps).not.toContain('names');
+  expect(steps).not.toContain('google');
+  expect(steps).not.toContain('email');
+  const followed = transport.bodies().slice(mark).join('\n');
+  expect(followed).not.toMatch(/What should I call you/);
+  expect(followed).not.toMatch(/Gmail|calendar/i);
+  expect(followed).toMatch(/more times|sign up/i);
+});
+
 it('searches Mississauga instead of refusing because the city is not Toronto', async () => {
   const calls: { query: ActivityQuery; options?: ActivityFindOptions }[] = [];
   const finder: ActivityFinder = {
@@ -239,7 +288,10 @@ it('still replies when the search fails', async () => {
   expect(sent).not.toContain(BARE_NOTHING);
 });
 
-function harness(finder: ActivityFinder): {
+function harness(
+  finder: ActivityFinder,
+  listingSteps?: FriendVoiceInput['step'][],
+): {
   fake: ReturnType<typeof makeFakeDb>;
   transport: FakeTransport;
   deps: IntakeDeps;
@@ -265,6 +317,7 @@ function harness(finder: ActivityFinder): {
     weekFinder: finder,
     friendVoice: {
       async compose(input: FriendVoiceInput) {
+        if (listingSteps && input.findLines.length > 0) listingSteps.push(input.step);
         return compose(input);
       },
     },

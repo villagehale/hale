@@ -30,35 +30,4 @@ describe('evalClaudeClient', () => {
     expect(String(client.baseURL)).toContain('bedrock-runtime.us-east-1.amazonaws.com');
     expect(String(client.baseURL)).not.toContain('ai-gateway.vercel.sh');
   });
-
-  it('sends a Gemini model id to Gemini', async () => {
-    const urls = [];
-    const fetch = async (url) => {
-      urls.push(String(url));
-      return new Response(
-        JSON.stringify({
-          candidates: [{ content: { parts: [{ text: 'ok' }] }, finishReason: 'STOP' }],
-        }),
-        { status: 200, headers: { 'content-type': 'application/json' } },
-      );
-    };
-    const client = tracedClient({
-      env: {
-        EVAL_LLM_PROVIDER: 'bedrock',
-        BEDROCK_AWS_REGION: 'us-east-1',
-        BEDROCK_AWS_ACCESS_KEY_ID: 'test-access-key',
-        BEDROCK_AWS_SECRET_ACCESS_KEY: 'test-secret-key',
-        GEMINI_API_KEY: 'AQ.test',
-      },
-      fetch,
-    });
-    await client.messages.create({
-      model: 'gemini-4-hydrogen',
-      max_tokens: 8,
-      messages: [{ role: 'user', content: 'hi' }],
-    });
-    expect(urls).toHaveLength(1);
-    expect(urls[0]).toContain('generativelanguage.googleapis.com');
-    expect(urls[0]).not.toContain('bedrock');
-  });
 });

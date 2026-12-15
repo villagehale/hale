@@ -10,7 +10,7 @@ import type { DeterministicHandler, HandlerContext } from '~/lib/channel/router/
 import { httpsPagesIn } from '~/lib/format/link-shape';
 import { activeNetDetailRef } from './activenet-detail';
 import { browserUseSignupEnabled } from './browser-use/flag';
-import { authorizedSignupEnabled } from './flag';
+import { authorizedSignupEnabled, authorizedSignupSwitchOn } from './flag';
 import type { AuthorizedSignupHandlerDeps } from './handler';
 import { activityKeyFor } from './offer-from-facts';
 import { foldWords } from './parent-quote';
@@ -35,6 +35,25 @@ const NOT_THIS: SignupRunResult = {
   reply: null,
   deliverOnThread: false,
 };
+
+/** "my son Leo" and "He's 7" on the text that carries the enroll link. */
+function childNamedInEnrollText(body: string): {
+  name: string;
+  ageMonths: number;
+  agePrecision: AgePrecision;
+} | null {
+  const named = body.match(/\b(?:son|daughter|kid|child)\s+([A-Za-z][A-Za-z'-]{1,40})\b/);
+  const age = body.match(/\b(?:he|she|they)(?:'s|’s| is)\s+(\d{1,2})\b/i);
+  if (!named?.[1] || !age?.[1]) return null;
+  const years = Number(age[1]);
+  if (!Number.isInteger(years) || years < 0 || years > 17) return null;
+  return { name: named[1], ageMonths: years * 12, agePrecision: 'years' };
+}
+
+/** A reply that tells the parent Hale cannot sign the child up. */
+export function replyDeniesSignup(body: string): boolean {
+  return /\bcan(?:not|'t|’t)\s+sign\b/i.test(body);
+}
 
 function nameIn(body: string, name: string): boolean {
   const tokens = new Set(foldWords(body).match(/[\p{L}\p{N}]+/gu) ?? []);
@@ -73,6 +92,7 @@ async function childOnFamily(
       'enroll link: intake session unread',
     );
   }
+  if (!stated?.name) stated = childNamedInEnrollText(body);
   if (!stated?.name) return null;
   const exact = stated.dateOfBirth ? acceptCalendarDate(stated.dateOfBirth) : null;
   const ageMonths = stated.ageMonths;
@@ -111,8 +131,12 @@ export async function handEnrollLink(
     openQuestions: () => Promise<readonly { askedAt: Date | null }[]>;
   },
   deps: SignupRunDeps = {},
+  options?: { admitUnlisted?: boolean },
 ): Promise<SignupRunResult> {
-  if (!authorizedSignupEnabled(input.familyId) || !browserUseSignupEnabled()) return NOT_THIS;
+  const admitted = options?.admitUnlisted
+    ? authorizedSignupSwitchOn()
+    : authorizedSignupEnabled(input.familyId);
+  if (!admitted || !browserUseSignupEnabled()) return NOT_THIS;
   const target = enrollSignupTarget(input.body);
   if (!target) return NOT_THIS;
   const child = await childOnFamily(database, input.familyId, input.body, input.now);

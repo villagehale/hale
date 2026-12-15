@@ -11,7 +11,7 @@ import type { Database } from '@hale/db';
 import { isEnabled } from '@hale/flags';
 import { type RecordAgentRunInput, recordAgentRun } from '~/lib/agent-run';
 import { buildCronGuardDeps } from '~/lib/cron/guards';
-import { modelConfigured, parentTextClient } from '~/lib/pipeline/client';
+import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic, modelConfigured } from '~/lib/pipeline/client';
 import { type AgentTraceName, traceAgentRun } from '~/lib/telemetry/langfuse';
 import { findInventedFacts } from './facts-lint';
 
@@ -71,8 +71,7 @@ export function voiceClient(): AgentClient | null {
   if (!modelConfigured() || !isEnabled('voice')) return null;
   // Callers span crons AND the intake radar inside an inbound text turn — the
   // tightest host governs, so this is the SMS-lane budget (audit P1-7).
-  // Same client the kat proactive eval builds: Gemini 4, Bedrock Haiku 4.5 on failover.
-  defaultClient ??= parentTextClient();
+  defaultClient ??= budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, { stage: 'voice' });
   return defaultClient;
 }
 

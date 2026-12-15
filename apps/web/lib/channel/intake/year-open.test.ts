@@ -158,6 +158,32 @@ describe('collectYearOpenLines', () => {
     for (const line of opened.lines) expect(hasLinkShape(line), line).toBe(false);
   });
 
+  it('omits a venue or an age that has no letter or digit', async () => {
+    const find = vi.fn(async () => ({
+      found: true as const,
+      picks: [webPick('Parent and tot swim', '()')],
+    }));
+    const opened = await collectYearOpenLines({
+      civic: [
+        {
+          ...pick('Story time'),
+          candidateRef: { id: 's', title: 'Story time', venueName: '.' },
+        },
+      ],
+      children: [SEB],
+      town: FIXTURE_CITY,
+      finder: { find },
+      familyId: 'fam',
+      today: TODAY,
+    });
+    const lines = opened.lines.join('\n');
+    expect(lines).toContain('Parent and tot swim');
+    expect(lines).toContain('Story time');
+    expect(lines).not.toMatch(/\(\)/);
+    expect(lines).not.toMatch(/at \./);
+    expect(lines).not.toContain(' at ');
+  });
+
   it('names a missing search instead of inventing a registration date', async () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});
     const opened = await collectYearOpenLines({

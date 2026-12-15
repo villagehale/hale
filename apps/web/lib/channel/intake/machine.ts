@@ -122,7 +122,13 @@ import { optOutGuestRemindersOnStop } from '~/lib/party/store';
 import { RATE_LIMITS } from '~/lib/rate-limit/config';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
 import { loadLiveAsks } from '~/lib/signup/asks';
-import { authorizedSignupEnabled } from '~/lib/signup/flag';
+import { browserUseSignupEnabled } from '~/lib/signup/browser-use/flag';
+import {
+  enrollSignupTarget,
+  handEnrollLink,
+  replyDeniesSignup,
+} from '~/lib/signup/enroll-link';
+import { authorizedSignupEnabled, authorizedSignupSwitchOn } from '~/lib/signup/flag';
 import { bodyWithoutTextStartToken } from '~/lib/text-start/grammar';
 import type { TextStartJoinOutcome } from '~/lib/text-start/join';
 import { rememberTextStart } from '~/lib/text-start/store';
@@ -374,6 +380,10 @@ export interface IntakeDeps {
    * leaves it off gets the named fallback inside {@link speakFriend}.
    */
   friendVoice?: FriendVoiceComposer;
+  /** Browser Use for an enroll link on the intake path. Absent uses the env runner. */
+  browserUseSignup?: import('~/lib/signup/run').SignupRunDeps['browserUseSignup'];
+  /** Writes the start line that carries the run id. */
+  signupApprovalAsk?: import('~/lib/signup/run').SignupRunDeps['approvalAsk'];
   /**
    * Reads a photo sent during intake, including HEIC. Absent is named
    * `not_configured` when the flag is on and the turn has an image: the
@@ -1755,6 +1765,17 @@ async function sendAndRecord(
   const sendKey = intakeBubbleSendKey(ctx.providerId, index);
   const remembered = storedOutbound(transcript, ctx.providerId, index);
   const text = remembered ?? composed;
+  // The enroll handler owns this turn. A sentence that says Hale cannot sign
+  // the child up does not go out while that handler is on.
+  if (
+    remembered === null &&
+    replyDeniesSignup(text) &&
+    browserUseSignupEnabled() &&
+    authorizedSignupSwitchOn()
+  ) {
+    console.info({ familyId: ctx.session.familyId }, 'intake: signup denial not sent');
+    return { transcript, channelMessageId: null };
+  }
   // The family exists from the first text, and onboarding still reads this
   // transcript. A send that only lands on channel_messages looks, to the next
   // intake turn, like Hale never spoke.
@@ -2942,6 +2963,22 @@ function threadForNext(
   ];
 }
 
+/** A listing's question is about the listing. The name and the connectors wait. */
+function stepBesideListing(step: FriendStep, lineCount: number): FriendStep {
+  if (
+    lineCount > 0 &&
+    (step === 'names' ||
+      step === 'name_confirm' ||
+      step === 'name_reply' ||
+      step === 'email' ||
+      step === 'calendar' ||
+      step === 'google')
+  ) {
+    return 'activities';
+  }
+  return step;
+}
+
 function friendStepForGap(gap: OnboardingItem | undefined, card: boolean): FriendStep {
   switch (gap) {
     case 'kids':
@@ -3508,6 +3545,52 @@ async function deliverColdStartWeek(
  * in the text is a place too. Otherwise code does not read the message to
  * decide which fact arrived.
  */
+/**
+ * An enroll link on the intake path, including the first text, before friend
+ * voice can refuse it. The family row already exists. A brand-new id is not on
+ * the proof-family list, so the opening text is admitted by the global switch.
+ */
+async function claimEnrollOnIntakeTurn(
+  database: Database,
+  ctx: SendContext,
+  inbound: Inbound,
+  transcript: TranscriptEntry[],
+  deps: IntakeDeps,
+  now: Date,
+  opening: boolean,
+): Promise<boolean> {
+  const familyId = ctx.session.familyId;
+  const parentUserId = ctx.session.userId;
+  if (!familyId || !parentUserId) return false;
+  if (!browserUseSignupEnabled() || !enrollSignupTarget(inbound.body)) return false;
+  const listed = authorizedSignupEnabled(familyId);
+  if (!listed && !(opening && authorizedSignupSwitchOn())) return false;
+  let live = transcript;
+  const result = await handEnrollLink(
+    database,
+    {
+      familyId,
+      parentUserId,
+      body: inbound.body,
+      now,
+      inboundChannelMessageId: null,
+      openQuestions: async () => [],
+    },
+    {
+      ...(deps.browserUseSignup !== undefined ? { browserUseSignup: deps.browserUseSignup } : {}),
+      ...(deps.signupApprovalAsk ? { approvalAsk: deps.signupApprovalAsk } : {}),
+      announce: async (bubbles) => {
+        for (const bubble of bubbles) {
+          const sent = await sendAndRecord(database, ctx, bubble, deps, live);
+          live = sent.transcript;
+        }
+      },
+    },
+    { admitUnlisted: !listed },
+  );
+  return result.claimed;
+}
+
 async function friendOnboardingTurn(
   database: Database,
   args: { session: IntakeSession; phoneE164: string; inbound: Inbound; now: Date },
@@ -3543,6 +3626,12 @@ async function friendOnboardingTurn(
       status: 'first_touch',
       step: session.state === 'awaiting_ages' ? 'ages_waiting' : 'place_waiting',
     };
+  }
+
+  if (
+    await claimEnrollOnIntakeTurn(database, ctx, inbound, transcript, deps, now, opening)
+  ) {
+    return { status: 'first_touch', step: 'find_sent' };
   }
 
   let place = session.firstTouch?.place ?? null;
@@ -4332,7 +4421,14 @@ async function friendColdTurn(
     }),
     coparent: coparentAnswered(given) || coparentMoot,
   };
-  const gap = onboardingMissing(checklist)[0];
+  const rawGap = onboardingMissing(checklist)[0];
+  // The turn after a listing stays on that listing. Asking the name here is what
+  // opens the Gmail pitch on the answer.
+  const heldListing = (progress.listingLines ?? []).filter((line) => line.trim().length > 0);
+  const holdingListing =
+    heldListing.length > 0 &&
+    (rawGap === 'name' || rawGap === 'gmail' || rawGap === 'calendar' || rawGap === 'google');
+  const gap = holdingListing ? 'activities' : rawGap;
   const step = friendStepForGap(gap, false);
   const join =
     coparentLink === null && (gap === 'schedule' || gap === 'coparent')
@@ -4354,7 +4450,12 @@ async function friendColdTurn(
       child.ageMonths == null ? [] : [child.ageMonths],
     ),
     children: friendChildren(session.collected.children),
-    findLines: threadOnboardingV2Enabled() && !activitiesAnswered(given) ? [] : lines,
+    findLines: holdingListing
+      ? heldListing
+      : threadOnboardingV2Enabled() && !activitiesAnswered(given)
+        ? []
+        : lines,
+    ...(holdingListing ? { listing: true } : {}),
     findGroups: groupsFromFindBody(progress.findBody),
     listKind: 'none' as const,
     activity: progress.activity,
@@ -4461,6 +4562,7 @@ async function friendColdTurn(
     }
   }
   if (!alreadyRecorded && (await handedOff())) return { status: 'duplicate' };
+  let keptListing = holdingListing ? undefined : progress.listingLines;
   const findKeywords = keywordsForFind(spoken.capture);
   const findAsk = findKeywords[0] ?? null;
   const findWindow = spoken.capture.findWindow === 'weekend' ? 'weekend' : null;
@@ -4526,6 +4628,7 @@ async function friendColdTurn(
         source: 'composed',
         fallback: null,
       };
+      keptListing = found.lines.length > 0 ? found.lines.slice(0, 8) : keptListing;
     } else if (found.sentSlow && found.missed) {
       spoken = {
         ...spoken,
@@ -4540,15 +4643,17 @@ async function friendColdTurn(
       const second = await friendSpeak(
         deps,
         { transcript: liveTranscript, door: ctx.pipe },
-        friendFields(step, language, friendAddress(ctx), {
+        friendFields(stepBesideListing(step, found.lines.length), language, friendAddress(ctx), {
           ...coldFields,
           findLines: found.lines,
           findGroups: [],
+          ...(found.lines.length > 0 ? { listing: true } : {}),
           ...(found.search ? { search: found.search } : {}),
           ...(found.pending ? { findPending: true } : {}),
         }),
         speakOptions,
       );
+      keptListing = found.lines.length > 0 ? found.lines.slice(0, 8) : keptListing;
       spoken = { ...second, capture: mergeCaptures(spoken.capture, second.capture) };
     }
     if (found.pending && found.subject) owedSubject = found.subject;
@@ -4725,6 +4830,9 @@ async function friendColdTurn(
     lastAsk: lastAskAfterTurn(spoken.step, after, progress),
     // Lit. After any no, this reply and the next make no new connect or setup offer.
     holdOffers: heldAfterNo(spoken.capture),
+    ...(keptListing && keptListing.length > 0
+      ? { listingLines: keptListing }
+      : { listingLines: undefined }),
   };
   // The number door recognises its answer by this key (coparent-invite.ts): a number may
   // answer the ask, or follow the reply that took their pick and closed the walk.

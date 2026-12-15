@@ -227,6 +227,10 @@ function scriptedReply(input: FriendVoiceInput, cityAges: boolean): ScriptedRepl
     ask = "What are your kids' names?";
   } else if (!agesKnown) {
     ask = 'How old are your kids?';
+  } else if (input.listing === true && input.findLines.length > 0) {
+    ask = speakingFrench
+      ? "Je regarde d'autres horaires, ou je t'aide à inscrire?"
+      : 'Want me to check more times, or help sign up?';
   } else if (!nameKnown) {
     ask = 'What should I call you?';
   } else if (!gmailKnown) {

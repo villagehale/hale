@@ -408,7 +408,10 @@ describe('the open name ask, as the name-capture reader hands it to the model', 
         nameAskVoiceInput('undo', 'en', null),
         { page: async () => {} },
       );
-      expect(spoken.source).toBe('unsent');
+      // The invented sentence stays out. The question that does not carry it still goes.
+      expect(spoken.source).toBe('retry');
+      expect(spoken.body).not.toMatch(/thursday|swim/i);
+      expect(spoken.body).toMatch(/\?/);
       // Positive control: the judge matched the draft's words, and only the retry was told.
       expect(problems.join(' ')).toContain('thursday,swim');
       const logged = [...warn.mock.calls, ...error.mock.calls].filter(
@@ -416,7 +419,8 @@ describe('the open name ask, as the name-capture reader hands it to the model', 
           message === 'onboarding-friend: attempt refused' ||
           message === 'onboarding-friend: unusable reply',
       );
-      expect(logged).toHaveLength(3);
+      expect(logged).toHaveLength(1);
+      expect(logged[0]?.[1]).toBe('onboarding-friend: attempt refused');
       for (const [fields] of logged) {
         expect(fields).toMatchObject({
           reason: 'invented',

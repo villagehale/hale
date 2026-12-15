@@ -1,5 +1,16 @@
 import { schema } from '@hale/db';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  FakeExtractor,
+  FakeIdentityAsk,
+  FakeIntentReader,
+  fakeNoOpenQuestions,
+  fakeSilentAnswerComposer,
+} from '~/lib/channel/intake/fakes';
+import { type IntakeDeps, handleInboundSms } from '~/lib/channel/intake/machine';
+import { openFamilyOnFirstText } from '~/lib/channel/intake/provision';
+import { FakeTransport } from '~/lib/channel/intake/transport';
+import { FakeRateLimiter } from '~/lib/rate-limit/fake';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
 import { storeProviderSession } from './browser-use/vault';
 import { handEnrollLink } from './enroll-link';
@@ -123,5 +134,61 @@ describe('an ActiveNet enroll link', () => {
     expect(announced.join('\n')).toContain('run-toronto');
     expect(result.claimed).toBe(true);
     expect(announced.join('\n')).not.toMatch(/detail page|class name/i);
+  });
+
+  it('starts Browser Use from the first text, query string included', async () => {
+    const phone = '+14165550199';
+    const opened = await openFamilyOnFirstText(db.database, { phoneE164: phone, sourceCode: null });
+    vi.stubEnv('AUTHORIZED_SIGNUP_FAMILIES', '00000000-0000-4000-8000-000000000099');
+    const stored = await storeProviderSession(db.database, {
+      familyId: opened.familyId,
+      parentUserId: opened.userId,
+      providerHost: 'anc.ca.apm.activecommunities.com',
+      storageState: {
+        cookies: [{ name: 'JSESSIONID', value: 'c', domain: '.activecommunities.com' }],
+      },
+      capturedAt: new Date(NOW.getTime() - 60 * 60 * 1000),
+    });
+    expect(stored.ok).toBe(true);
+    const body = `Hi! Can you sign my son Leo up for this? He's 7. ${TORONTO}`;
+    const transport = new FakeTransport();
+    const run = vi.fn(async () => CHECKOUT);
+    const deps: IntakeDeps = {
+      transport,
+      threadMessage: async () => 'conv-1',
+      openQuestions: fakeNoOpenQuestions,
+      extractor: new FakeExtractor([{ children: [], postalCode: null }]),
+      intentReader: new FakeIntentReader([
+        { intent: 'assent', verbatim: 'yes', interpretation: 'plain yes' },
+      ]),
+      radar: {
+        async compose() {
+          throw new Error('the enroll link never reaches the radar');
+        },
+      },
+      answerComposer: fakeSilentAnswerComposer,
+      identityAsk: new FakeIdentityAsk(),
+      limiter: new FakeRateLimiter(() => NOW.getTime()),
+      now: NOW,
+      optOutReader: { read: async () => ({ intent: 'none', confirmation: '', language: 'en' }) },
+      friendVoice: {
+        async compose() {
+          throw new Error('friend voice must not refuse this enroll link');
+        },
+      },
+      browserUseSignup: { run },
+      approvalAsk: {
+        write: async (facts) => ({
+          bubbles: [`Signing Leo up. ${facts.runId}`],
+          attachLink: false,
+        }),
+      },
+    };
+    const outcome = await handleInboundSms(db.database, transport.inbound(phone, body), deps);
+    expect(outcome).toEqual({ status: 'first_touch', step: 'find_sent' });
+    expect(run).toHaveBeenCalledTimes(1);
+    const sent = transport.bodies().join('\n');
+    expect(sent).toContain('run-toronto');
+    expect(sent).not.toMatch(/can(?:not|'t|’t)\s+sign/i);
   });
 });

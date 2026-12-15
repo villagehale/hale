@@ -10,9 +10,9 @@ Base: `origin/main` `0993a0ee653bc28fc33309da8cc2d844c583f1bc`
 | --- | --- | --- |
 | #1921 | `cursor/grounded-find-4e57` | `140705a72baa3f5f58afe7dacece97bd2f2ed06f` |
 | #1923 | `cursor/onboarding-failover-reply-bf70` | `3cc5482ac0683b2d381df7b1bee41b35522566cf` |
-| #1924 | `cursor/sms-turn-latency-7805` | `622ad4dab568afe808de49f199d7ff70439dc526` |
+| #1924 | `cursor/sms-turn-latency-7805` | `4fe01fdd6be470f1f2136da62e5ada147a0e7e54` |
 | #1925 | `cursor/first-text-validators-550b` | `cf4605c46a899a73d5e67ff1af0c6b2d19ffebd8` |
-| #1927 | `cursor/signup-p0-blockers-78dd` | `8e9d7ec48e34b858dda4a6871d4db0dc9b5b83ad` |
+| #1927 | `cursor/signup-p0-blockers-78dd` | `9d26973ff7fa5bb751b98bbd97373e6640d11a66` |
 | Gemini prompt caching | skipped | No open PR and no current branch for Gemini `cachedContents`. Older `cursor/prompt-cache-*` branches were left out. |
 
 ## Conflicts
@@ -90,3 +90,13 @@ Base: `origin/main` `0993a0ee653bc28fc33309da8cc2d844c583f1bc`
 `apps/web/lib/channel/intake/first-touch.test.ts`
 
 - The contact-card log names the opened family. The crisis page names that family and its parent. Both used to expect null, which was the world before the family existed. The share still has to post, and a timeout still has to stay `unreachable`.
+
+## #1924 `4fe01fdd` and the Toronto first text
+
+`4fe01fdd` is a descendant of `622ad4da`. Re-merged on top.
+
+- `apps/web/lib/channel/activity/toronto-rec.ts` was deleted by #1921. #1924 only applied `presentLabel` there. Kept the file deleted. `presentLabel` still omits an empty venue or age on the listing line in `activity-map.ts`.
+- Listing stays on the listing (`stepBesideListing`, `listingLines`) and a grounded find reply still goes out as written (`found.reply` / `found.missed`). Both kept. `catalogOutside` was not kept: the grounded finder searches the city the parent named.
+- Friend skill: a listing question is about the listing, and a `place` field still says the program is not in their city.
+
+Toronto. The first inbound has no `parent_channels` row, so it stays in intake (`deliverFirstHello` → friend voice) and `enroll_link` on the router never sees it. The new family id is also absent from `AUTHORIZED_SIGNUP_FAMILIES`, and the family has no child row, so `handEnrollLink` would return not claimed even if called. The query string is already accepted by `activeNetDetailRef`. The opening text now claims the enroll link after the family row exists, reads "Leo" and "He's 7" from the text, and is admitted by the global signup switch. A sentence matching "can't sign … up" is not sent while that handler is on.

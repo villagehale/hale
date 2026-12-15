@@ -8,17 +8,13 @@
  */
 
 /**
- * `speak` and `screen` are parent-facing text: Gemini 4, with Bedrock
- * `claude-haiku-4-5` as the failover on the voice client. Those lanes do not
- * name a Claude 5.5 id. The other lanes still name their 5.5 tier.
+ * Every lane runs on the Claude 5.5 generation (founder directive 2026-10-11: no
+ * exceptions, no fallback to an older model). The ids are tier names, not version
+ * names, so the next generation is again one edit here.
  */
 export const HAIKU_MODEL = 'claude-haiku-5-5';
 export const SONNET_MODEL = 'claude-sonnet-5-5';
 export const OPUS_MODEL = 'claude-opus-5-5';
-/** Parent-facing speak and screen. The voice client fails over to {@link PARENT_TEXT_FAILOVER_MODEL}. */
-export const PARENT_TEXT_MODEL = 'gemini-4-hydrogen';
-/** Bedrock model when Gemini cannot write parent-facing text. Routable on account 156189283302. */
-export const PARENT_TEXT_FAILOVER_MODEL = 'claude-haiku-4-5';
 export const DEEPSEEK_MODEL = 'deepseek/deepseek-v4.1-flash';
 /**
  * The crisis said-line writer only. Not a task lane: Bedrock refuses Claude 5.5
@@ -39,8 +35,7 @@ export type ModelId =
   | typeof SONNET_MODEL
   | typeof OPUS_MODEL
   | typeof DEEPSEEK_MODEL
-  | typeof CRISIS_LINE_MODEL
-  | typeof PARENT_TEXT_MODEL;
+  | typeof CRISIS_LINE_MODEL;
 
 /**
  * A skill declares the KIND of work it does, not a model id. The harness picks
@@ -53,11 +48,11 @@ export type ModelId =
  *    stage that must discard >95% of inbox noise before any body is fetched.
  *    `acknowledge` writes ONE warm sentence around facts that are already decided and
  *    lint-checked afterwards, so the tier buys warmth, not judgment — and it sits on
- *    the inbound-SMS hot path, where latency is a parent watching three dots.)
- *    `screen` and `speak` are parent-facing text on Gemini 4. `screen` also decides
- *    only WHICH fixed line answers an inbound text and never a word of it; a wrong
- *    screen falls through to the coach. `speak` is one turn of a live phone call,
- *    thinking off, about forty words.
+ *    the inbound-SMS hot path, where latency is a parent watching three dots.
+ *    `screen` decides only WHICH fixed line answers an inbound text and never a word of
+ *    it — the stage exists to cost a fraction of the coach turn it replaces, so anything
+ *    dearer than Haiku defeats its whole reason for being. Its error case falls through
+ *    to the coach, so a wrong screen costs a deflection, never an answer.
  *    `answer` writes one brief reply on that same hot path, with no tools of its own,
  *    so it is held to the same cost and latency shape. Behind that same screen it answers
  *    a question about the WORLD with no family context, and its error case falls back to
@@ -65,6 +60,10 @@ export type ModelId =
  *    question about the FAMILY from the facts it is handed, an age already in years and
  *    months. There a wrong word is a wrong fact about a child, so that eval checks the
  *    fact exactly, and every error case hands the text back to the full turn.
+ *    `speak` is one turn of a live PHONE CALL: the parent is holding the line, so time
+ *    to first token is the whole experience and a tier that thinks for two seconds is
+ *    worse at this job than one that starts talking. It calls no tools and writes about
+ *    forty words, which is the shape Haiku is best at)
  *  - classify / review / extract → Sonnet  (classify and extract both carry
  *    teen_content — a rule-#1 safety call, gated on teenAccuracy in the model matrix)
  *  - converse / draft / infer / discover → Sonnet
@@ -117,8 +116,6 @@ export type LaneConfig =
   | { model: typeof DEEPSEEK_MODEL; thinking: 'disabled' }
   | { model: typeof HAIKU_MODEL; thinking: 'adaptive'; effort: Effort }
   | { model: typeof HAIKU_MODEL; thinking: 'disabled'; effort: ThinkingOffEffort }
-  | { model: typeof PARENT_TEXT_MODEL; thinking: 'adaptive'; effort: Effort }
-  | { model: typeof PARENT_TEXT_MODEL; thinking: 'disabled'; effort: ThinkingOffEffort }
   | { model: typeof SONNET_MODEL; thinking: 'adaptive'; effort: Effort }
   | { model: typeof SONNET_MODEL; thinking: 'between_tools'; effort: ThinkingOffEffort }
   | { model: typeof OPUS_MODEL; thinking: 'adaptive'; effort: Effort };
@@ -168,19 +165,17 @@ const TASK_LANE: Record<AgentTask, LaneConfig> = {
   // plan's p95 at 34 s (Barton, 2026-10-11).
   plan: { model: OPUS_MODEL, thinking: 'adaptive', effort: 'high' },
 
-  // Parent-facing text. Gemini 4 writes it. The voice client fails over to
-  // Bedrock Haiku 4.5. The phone call keeps thinking off.
-  screen: { model: PARENT_TEXT_MODEL, thinking: 'adaptive', effort: 'medium' },
-  speak: { model: PARENT_TEXT_MODEL, thinking: 'disabled', effort: 'medium' },
-
   // Haiku lanes. Effort is Haiku 5.5's lever: with thinking off, the acknowledge and
   // answer lanes failed evals that adaptive at `medium` passes (re-record 2026-10-11), and
   // forceToolJson re-asks thinking-off any structured turn that spends its budget
-  // thinking. `low` where the answer is a bool.
+  // thinking. `low` where the answer is a bool. The phone call keeps thinking off: a
+  // parent holding the line hears time-to-first-token, and it writes about forty words.
   'simple-lookup': { model: HAIKU_MODEL, thinking: 'adaptive', effort: 'low' },
   triage: { model: HAIKU_MODEL, thinking: 'adaptive', effort: 'low' },
+  screen: { model: HAIKU_MODEL, thinking: 'adaptive', effort: 'medium' },
   acknowledge: { model: HAIKU_MODEL, thinking: 'adaptive', effort: 'medium' },
   answer: { model: HAIKU_MODEL, thinking: 'adaptive', effort: 'medium' },
+  speak: { model: HAIKU_MODEL, thinking: 'disabled', effort: 'medium' },
 };
 
 /** The set of valid task names — used by the skill loader to validate frontmatter. */
@@ -235,11 +230,10 @@ export function laneRequestFields(lane: AnyLane): LaneRequestFields {
 
 /**
  * Whether the model accepts a forced `tool_choice` (`tool` / `any`). Sonnet 5.5 and
- * Opus 5.5 return a 400 for both. Haiku 5.5 accepts them, and Gemini maps `tool`
- * onto a forced function call.
+ * Opus 5.5 return a 400 for both; Haiku 5.5 accepts them.
  */
 export function acceptsForcedToolChoice(model: ModelId): boolean {
-  return model === HAIKU_MODEL || model === PARENT_TEXT_MODEL;
+  return model === HAIKU_MODEL;
 }
 
 /**
@@ -275,9 +269,7 @@ export function withoutThinking(lane: AnyLane): LaneConfig | null {
     return null;
   }
   const effort = lane.effort === 'xhigh' ? 'high' : lane.effort;
-  if (lane.model === HAIKU_MODEL || lane.model === PARENT_TEXT_MODEL) {
-    return { model: lane.model, thinking: 'disabled', effort };
-  }
+  if (lane.model === HAIKU_MODEL) return { model: lane.model, thinking: 'disabled', effort };
   if (lane.model === SONNET_MODEL) {
     return { model: lane.model, thinking: 'between_tools', effort };
   }

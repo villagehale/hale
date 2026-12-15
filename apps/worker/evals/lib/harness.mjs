@@ -24,7 +24,6 @@ import {
   resolveLlmProvider,
 } from '../../../../packages/agent/src/claude-provider.mjs';
 import { geminiModelForJudge } from '../../../../packages/agent/src/gemini-grader.mjs';
-import { createGeminiClient } from '../../../../packages/agent/src/gemini-provider.mjs';
 
 // Not a live key. Cached replays still ask modelConfigured(), which skips the
 // replay client when GEMINI_API_KEY is unset ("the lane never called its model").
@@ -485,44 +484,6 @@ export function assertNotDirectAnthropic(env = process.env, scope = 'eval') {
   }
 }
 
-/**
- * A Gemini model id is parent-facing text. Send it to Gemini with the
- * parent-reply thinking shape. Claude ids stay on the Bedrock client.
- */
-function serveGeminiModels(client, options) {
-  const env = options.env ?? process.env;
-  let gemini;
-  const messages = new Proxy(client.messages, {
-    get(target, prop, receiver) {
-      if (prop !== 'create' && prop !== 'stream') return Reflect.get(target, prop, receiver);
-      const value = Reflect.get(target, prop, receiver);
-      return (params, ...rest) => {
-        const model = params?.model;
-        if (typeof model !== 'string' || !model.startsWith('gemini-')) {
-          return value.call(target, params, ...rest);
-        }
-        gemini ??= createGeminiClient({
-          apiKey: options.apiKey ?? env.GEMINI_API_KEY,
-          fetch: options.fetch ?? globalThis.fetch,
-          timeout: options.timeout,
-          maxRetries: options.maxRetries,
-          env,
-          taskClass: 'parent_reply',
-        });
-        const method = gemini.messages[prop];
-        return method.call(gemini.messages, params, ...rest);
-      };
-    },
-  });
-  return new Proxy(client, {
-    get(target, prop, receiver) {
-      if (prop === 'messages') return messages;
-      const value = Reflect.get(target, prop, receiver);
-      return typeof value === 'function' ? value.bind(target) : value;
-    },
-  });
-}
-
 export function evalClaudeClient(options = {}) {
   // Live re-records go through Bedrock (EVAL_LLM_PROVIDER=bedrock, no baseURL)
   // or the gateway (a baseURL). An empty options object used to fall through
@@ -541,18 +502,15 @@ export function evalClaudeClient(options = {}) {
       'eval: live calls go through Bedrock (EVAL_LLM_PROVIDER=bedrock) or the gateway (evalGatewayOptions()). There is no direct Anthropic client.',
     );
   }
-  return serveGeminiModels(
-    createClaudeClient({
-      ...(bedrock ? {} : { apiKey: options.apiKey ?? env.ANTHROPIC_API_KEY }),
-      fetch: options.fetch,
-      baseURL: options.baseURL,
-      timeout: options.timeout,
-      maxRetries: options.maxRetries,
-      scope: 'eval',
-      env,
-    }),
-    { ...options, env },
-  );
+  return createClaudeClient({
+    ...(bedrock ? {} : { apiKey: options.apiKey ?? env.ANTHROPIC_API_KEY }),
+    fetch: options.fetch,
+    baseURL: options.baseURL,
+    timeout: options.timeout,
+    maxRetries: options.maxRetries,
+    scope: 'eval',
+    env,
+  });
 }
 
 export const GATEWAY_MESSAGES_BASE_URL = 'https://ai-gateway.vercel.sh';

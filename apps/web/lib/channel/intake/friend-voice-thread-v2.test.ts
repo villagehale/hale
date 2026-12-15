@@ -8,7 +8,9 @@ import {
   type FriendComposed,
   type FriendVoiceInput,
   OPENING_ATTEMPT_TIMEOUT_MS,
+  OPENING_LIT_ATTEMPT_TIMEOUT_MS,
   createFriendVoiceComposer,
+  friendComposePrompt,
   friendFactSlots,
   friendVoiceContext,
   friendVoiceSystem,
@@ -96,10 +98,27 @@ function lit() {
 }
 
 describe('the opening attempt budget', () => {
-  it('stays at 4.5s while dark, and uses the normal budget once the lit walk is on', () => {
+  it('stays at 4.5s while dark, and caps the lit opening under the place budget', () => {
     expect(openingAttemptTimeoutMs()).toBe(OPENING_ATTEMPT_TIMEOUT_MS);
     lit();
-    expect(openingAttemptTimeoutMs()).toBeUndefined();
+    expect(openingAttemptTimeoutMs()).toBe(OPENING_LIT_ATTEMPT_TIMEOUT_MS);
+    expect(OPENING_LIT_ATTEMPT_TIMEOUT_MS).toBeLessThan(20_000);
+  });
+
+  it('the first text does not carry the later walk', async () => {
+    lit();
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    const opening = await friendComposePrompt(
+      blank({ step: 'place_card', introduce: true, parentWords: 'hi' }),
+      false,
+    );
+    const later = await friendComposePrompt(
+      blank({ step: 'place_card', introduce: false, parentWords: 'hi' }),
+      false,
+    );
+    expect(later.system.length - opening.system.length).toBeGreaterThan(8_000);
+    expect(opening.system).not.toContain('One link connects Gmail');
+    expect(later.system).toContain('One link connects Gmail');
   });
 });
 

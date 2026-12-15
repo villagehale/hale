@@ -54,7 +54,7 @@ describe('#868 opt-out reader: one retry, then null', () => {
       thinking?: string;
       effort?: string;
     };
-    expect(lane.model).toBe('gemini-4-hydrogen');
+    expect(lane.model).toBe('claude-haiku-5-5');
     expect(lane.thinking).toBe('disabled');
     expect(lane.effort).toBe('low');
   });

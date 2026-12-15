@@ -15,7 +15,6 @@ import {
   triageEscalation,
   withProviderFailover,
 } from './model-router.mjs';
-import { PARENT_TEXT_FAILOVER_MODEL, PARENT_TEXT_MODEL, pickLane } from './model.js';
 
 beforeEach(() => {
   resetProviderCircuits();
@@ -139,9 +138,8 @@ describe('task routes default to Gemini', () => {
     }
   });
 
-  it('rejects a retired model id on every class default, fallback, and parent-text lane', () => {
-    const retired =
-      /gemini-[0-3]\b|gemini-[0-3]\.|flash-lite|-latest|claude-haiku-5-5|claude-sonnet-5-5|claude-opus-5-5/;
+  it('rejects a retired Gemini id on every class default and fallback', () => {
+    const retired = /gemini-[0-3]\b|gemini-[0-3]\.|flash-lite|-latest/;
     for (const taskClass of TASK_CLASSES) {
       for (const scope of ['runtime', 'eval'] as const) {
         const route = resolveTaskRoute(taskClass, {}, scope);
@@ -153,17 +151,6 @@ describe('task routes default to Gemini', () => {
       expect(triageEscalation(0, {}).route?.model ?? '').not.toMatch(retired);
     }
     expect(BEDROCK_FAILOVER_MODEL).not.toMatch(retired);
-    expect(pickLane('speak').model).toBe(PARENT_TEXT_MODEL);
-    expect(pickLane('screen').model).toBe(PARENT_TEXT_MODEL);
-    expect(pickLane('speak').model).not.toMatch(retired);
-    expect(pickLane('screen').model).not.toMatch(retired);
-    expect(PARENT_TEXT_FAILOVER_MODEL).toBe('claude-haiku-4-5');
-    expect(PARENT_TEXT_FAILOVER_MODEL).not.toMatch(retired);
-    expect(
-      resolveTaskFallback('parent_reply', {
-        MODEL_FALLBACK_PARENT_REPLY: `bedrock:${PARENT_TEXT_FAILOVER_MODEL}`,
-      }),
-    ).toEqual({ provider: 'bedrock', model: PARENT_TEXT_FAILOVER_MODEL });
   });
 
   it('lets a per-class env beat the JSON table, and keeps the model id case', () => {

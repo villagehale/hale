@@ -23,6 +23,7 @@ import type { ChannelMessageReceivedJob } from '~/lib/channel/inbound-route';
 import { createIntakeAnswerComposer } from '~/lib/channel/intake/answer';
 import { createIntakeExtractor } from '~/lib/channel/intake/extract';
 import { createFriendVoiceComposer } from '~/lib/channel/intake/friend-voice';
+import { createSignupApprovalAskWriter } from '~/lib/signup/approval-ask';
 import { readIntakePhoto } from '~/lib/channel/intake/intake-photo';
 import { createReplyIntentReader } from '~/lib/channel/intake/intent';
 import {
@@ -135,6 +136,7 @@ export function buildIntakeDeps(
       yearFinder: createActivityFinder(activityClient),
     }),
     friendVoice: createFriendVoiceComposer(client),
+    signupApprovalAsk: createSignupApprovalAskWriter(() => client),
     readIntakePhoto: (input) => readIntakePhoto({ ...input, client }),
     answerComposer: createIntakeAnswerComposer(
       client,
