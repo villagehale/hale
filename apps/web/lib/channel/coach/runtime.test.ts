@@ -192,6 +192,38 @@ describe('channelCoachRuntime', () => {
     expect(armed.call?.signal?.aborted).toBe(false);
   });
 
+  it('a cutover fast reply answers even though the skill lists lookup_week (Prod canary 22:09 HST)', async () => {
+    const skill: Skill = {
+      ...SKILL,
+      meta: { ...SKILL.meta, tools: ['lookup_week'] },
+    };
+    // Mirror runAgent's own check: every tool the skill lists must be provided.
+    const checking: ChannelCoachPorts['runAgent'] = async (args) => {
+      const provided = new Set(args.tools.map((tool) => tool.name));
+      for (const name of args.skill.meta.tools) {
+        if (!provided.has(name)) {
+          throw new Error(
+            `runAgent: skill '${args.skill.meta.name}' lists tool '${name}' not present in the provided tools`,
+          );
+        }
+      }
+      if (args.maxSteps !== 1) await new Promise((resolve) => setTimeout(resolve, 1_500));
+      return answering('Saturday swim is at 9.')(args);
+    };
+    const p = ports({
+      loadSkill: async () => skill,
+      buildTools: () => [{ name: 'lookup_week' }] as unknown as RegisteredTool[],
+      fastClient: () => ({ messages: {} }) as never,
+      runAgent: checking,
+    });
+
+    const { reply } = await runTurn(turnDeadlineSignal(5_000, 300), () =>
+      channelCoachRuntime(p).respond(turn(), []),
+    );
+
+    expect(reply).toBe('Saturday swim is at 9.');
+  });
+
   it('passes the turn signal into the find-turn read', async () => {
     const signal = AbortSignal.timeout(90_000);
     let seen: AbortSignal | undefined;

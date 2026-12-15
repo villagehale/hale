@@ -1493,7 +1493,9 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   const client = ports.fastClient ? ports.fastClient() : createFastReplyClient();
                   return await ports.runAgent({
                     // The same composed skill the slow path was given. No new parent copy.
-                    skill: skillForAgent,
+                    // The fast reply runs with no tools, so its skill lists none either:
+                    // runAgent throws on a listed tool that was not provided (lookup_week).
+                    skill: { ...skillForAgent, meta: { ...skillForAgent.meta, tools: [] } },
                     ...(systemExtras ? { systemExtras } : {}),
                     context: {
                       ...dropOptionalCoachContext(coachContext),
