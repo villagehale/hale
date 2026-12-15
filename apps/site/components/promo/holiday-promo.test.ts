@@ -171,7 +171,7 @@ for (const { phase, currency } of CASES) {
             ]),
           ),
         );
-        expect(promoOnly).toContain('Signs them up with your ok.');
+        expect(promoOnly).not.toContain('Signs them up with your ok.');
         expect(promoOnly).not.toContain('Starting Dec 1, signs them up with your ok.');
         expect(promoOnly.replaceAll(ONE_LINER, '')).not.toMatch(/\bcamps?\b/i);
         expect(body).not.toMatch(/signs your kid up|sign-ups done for you/i);

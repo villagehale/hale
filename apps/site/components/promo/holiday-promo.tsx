@@ -562,8 +562,7 @@ export function PromoFaqItems({
         {refund.after}
       </FaqItem>
       <FaqItem id="what-does-hale-do" question={tx(locale, 'What does Hale do?')}>
-        {tx(locale, ONE_LINER)} {tx(locale, 'Signs them up with your ok.')}{' '}
-        {tx(locale, 'No app to download.')}
+        {tx(locale, ONE_LINER)} {tx(locale, 'No app to download.')}
       </FaqItem>
       <FaqItem id="why-this-currency" question={tx(locale, 'Why do I see this currency?')}>
         {tx(

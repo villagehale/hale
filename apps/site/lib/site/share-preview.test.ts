@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { describe, expect, it } from 'vitest';
 import { SITE_URL } from '~/lib/app-url';
 import { homeMetadata } from '~/lib/site/home-meta';
-import { H1, HERO_SHARE, ONE_LINER } from '~/lib/site/narrative';
+import { H1, H1_BRUSH, H1_LEAD, HERO_SHARE, ONE_LINER } from '~/lib/site/narrative';
 import { notFoundMetadata } from '~/lib/site/not-found-copy';
 import { HOME_SLOGAN, answerShareUrl, shareCardUrl } from '~/lib/site/share-cards';
 
@@ -140,7 +140,7 @@ describe('share previews', () => {
     const homeImage = home.openGraph?.images;
     const homeAlt = Array.isArray(homeImage) ? homeImage[0] : homeImage;
     expect(homeAlt && typeof homeAlt === 'object' && 'alt' in homeAlt ? homeAlt.alt : '').toBe(
-      `Hale. ${H1}`,
+      `Hale. ${H1_LEAD} ${H1_BRUSH}`,
     );
     expect(HOME_SLOGAN.en.plain).toBe('From “we should” to “we’re in.”');
 

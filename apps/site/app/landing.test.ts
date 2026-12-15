@@ -53,7 +53,9 @@ describe('landing — the redesign hero', () => {
     expect(html).toContain('Hale signs your kids up.');
     expect(html).toContain('h1-name');
     expect(html).toContain('You just say yes.');
-    expect(html).toContain('Swim, skating, camps, and city rec \u2014 handled over text.');
+    expect(html).toContain(
+      'Swim, skating, camps, and city rec across the US and Canada \u2014 handled over text.',
+    );
     expect(html).not.toContain('Signs your kids up for classes');
     expect(html).not.toContain('Near you.');
     expect(html).not.toContain('Tonight.');

@@ -22,7 +22,8 @@ export const HERO_SHARE =
   'Hale finds swim, skating, art and camp spots that fit. You say yes, Hale fills in the registration and puts it on your calendar. You just tap to pay.';
 
 /** The line under the homepage H1. */
-export const HERO_SUB = 'Swim, skating, camps, and city rec \u2014 handled over text.';
+export const HERO_SUB =
+  'Swim, skating, camps, and city rec across the US and Canada \u2014 handled over text.';
 
 export const ONE_LINER = `Hale is an AI family agent. ${HERO_SHARE}`;
 

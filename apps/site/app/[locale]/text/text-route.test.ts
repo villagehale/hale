@@ -120,19 +120,19 @@ describe('/text (unlisted entry surface)', () => {
       }),
     );
     expect(en).toContain(
-      'Hey, it&#x27;s Hale. I find what&#x27;s on for kids near you. What&#x27;s your postal code? I&#x27;ll show you what&#x27;s on this week.',
+      'Hey, it&#x27;s Hale. I find classes for your kids and can sign them up. Where are you?',
     );
     expect(en).not.toContain(LOCKED_PREVIEW_EN);
-    expect(zh).toContain('嘿，我是 Hale。我帮你找附近孩子能参加的。');
+    expect(zh).toContain('嘿，我是 Hale。我帮你找孩子的课程，也能帮他们报名。你在哪？');
     expect(zh).not.toContain(LOCKED_PREVIEW_EN);
     expect(zh).not.toContain('已报名');
     expect(fr).toContain(
-      'Salut, c’est Hale. Je trouve ce qui se passe pour les enfants près de chez toi.',
+      'Salut, c’est Hale. Je trouve des cours pour tes enfants et je peux les inscrire. Tu es où?',
     );
     vi.unstubAllEnvs();
   });
 
-  it('when the ladder flag is exactly on, the preview is the postal-code first message', async () => {
+  it('when the ladder flag is exactly on, the preview is the classes reply', async () => {
     vi.stubEnv('NEXT_PUBLIC_HALE_SMS_NUMBER', '+16475551234');
     vi.stubEnv('FIRST_TOUCH_LADDER_ENABLED', 'on');
     const html = renderToStaticMarkup(
@@ -143,7 +143,7 @@ describe('/text (unlisted entry surface)', () => {
     );
     expect(html).toContain('Hey Hale, what&#x27;s going on?');
     expect(html).toContain(
-      'Hey, it&#x27;s Hale. I find what&#x27;s on for kids near you. What&#x27;s your postal code? I&#x27;ll show you what&#x27;s on this week.',
+      'Hey, it&#x27;s Hale. I find classes for your kids and can sign them up. Where are you?',
     );
     expect(html).not.toContain(LOCKED_PREVIEW_EN);
     vi.unstubAllEnvs();
