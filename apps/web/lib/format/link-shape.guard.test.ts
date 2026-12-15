@@ -56,6 +56,8 @@ const NOT_A_GATE: Readonly<Record<string, number>> = {
   'channel/router/handlers.ts': 1,
   // The Browser Use live-view credential, redacted wherever it is written.
   'signup/browser-use/live-view.ts': 1,
+  // Masks a URL inside a Browser Use error detail before it is logged. Not a parent-text gate.
+  'signup/browser-use/client.ts': 1,
   // A test helper that reads a recorded bubble.
   'testing/onboarding-live-rules.ts': 1,
 };
