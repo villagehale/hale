@@ -98,7 +98,7 @@ describe('compactTranscript (MEM-4)', () => {
 
   it('does not file a mailbox snippet as Hale or the parent', () => {
     const snippet = 'POOL-SNIPPET-XYZ';
-    const long = [{ role: 'tool' as const, content: snippet }, ...thread(30)];
+    const long = [...thread(4), { role: 'tool' as const, content: snippet }, ...thread(6)];
     const summary = _internal.compactTranscript(long).transcriptSummary ?? '';
     expect(summary).toContain(`External: "${snippet}"`);
     expect(summary).not.toContain(`Hale: "${snippet}"`);
@@ -106,7 +106,7 @@ describe('compactTranscript (MEM-4)', () => {
   });
 
   it("names how many turns were dropped and carries the parent's earlier asks", () => {
-    const long = [turn('user', 'we switched Ella to the 2pm nap'), ...thread(30)];
+    const long = [...thread(4), turn('user', 'we switched Ella to the 2pm nap'), ...thread(6)];
     const out = _internal.compactTranscript(long);
     const summary = out.transcriptSummary;
     if (!summary) throw new Error('expected a digest for an over-budget thread');
@@ -125,8 +125,9 @@ describe('compactTranscript (MEM-4)', () => {
     // used to keep the parent's side ONLY, so the answer was unrecoverable by
     // construction — 52 of the founder thread's 63 assistant turns left no trace.
     const long = [
+      ...thread(4),
       turn('assistant', 'Remy swims Thursday at 4:30 at the Rec Centre.'),
-      ...thread(28),
+      ...thread(6),
     ];
     const summary = _internal.compactTranscript(long).transcriptSummary;
     if (!summary) throw new Error('expected a digest for an over-budget thread');
@@ -136,9 +137,10 @@ describe('compactTranscript (MEM-4)', () => {
 
   it('says who spoke each excerpt, so an answer is never read back as an ask', () => {
     const long = [
+      ...thread(4),
       turn('user', 'when is swimming'),
       turn('assistant', 'Thursday at 4:30.'),
-      ...thread(28),
+      ...thread(6),
     ];
     const summary = _internal.compactTranscript(long).transcriptSummary;
     if (!summary) throw new Error('expected a digest for an over-budget thread');
@@ -151,11 +153,24 @@ describe('compactTranscript (MEM-4)', () => {
     expect(summary).not.toMatch(/Hale's own earlier replies are not included/i);
   });
 
-  it('keeps twenty whole exchanges verbatim — a texting week, not an afternoon', () => {
-    // Prod, 2026-08-22: the founder's SMS thread is 117 messages. A 20-message window
-    // is under two days of it, so "what did you say about the gym" fell out of the
-    // verbatim slice while the parent still had the text on their phone.
-    expect(_internal.TRANSCRIPT_VERBATIM_TURNS).toBeGreaterThanOrEqual(40);
+  it('keeps the last ten turns verbatim and digests the rest', () => {
+    expect(_internal.TRANSCRIPT_VERBATIM_TURNS).toBe(10);
+  });
+
+  it('a long thread costs fewer input tokens at ten turns plus a summary than at forty', () => {
+    const bulky = Array.from({ length: 80 }, (_, i) =>
+      turn(i % 2 === 0 ? 'user' : 'assistant', `turn ${i} ${'word '.repeat(40)}`),
+    );
+    const beforeChars = bulky.slice(-40).reduce((sum, message) => sum + message.content.length, 0);
+    const out = _internal.compactTranscript(bulky);
+    const afterChars =
+      out.transcript.reduce((sum, message) => sum + message.content.length, 0) +
+      (out.transcriptSummary?.length ?? 0);
+    const beforeTokens = Math.ceil(beforeChars / 4);
+    const afterTokens = Math.ceil(afterChars / 4);
+    expect(out.transcript).toHaveLength(10);
+    expect(out.transcriptSummary).toMatch(/earlier turns/);
+    expect(afterTokens).toBeLessThan(beforeTokens);
   });
 
   it('bounds the digest itself — it does not grow with the thread', () => {

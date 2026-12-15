@@ -1,5 +1,5 @@
 import { namesSource } from '@hale/types';
-import { prefixSentencesToBubbles } from '~/lib/channel/blank-line-bubbles';
+import { sentencePieces } from '~/lib/channel/blank-line-bubbles';
 import { distinctiveWords, mentionsActivity } from '~/lib/channel/followup/screen';
 import { reachesForTheHealthLine } from '~/lib/channel/off-domain/copy';
 import { hasLinkShape, withoutLinks } from '~/lib/format/link-shape';
@@ -64,6 +64,11 @@ export interface SmsReplyArgs {
    * answer to make room for it.
    */
   referral?: string;
+  /**
+   * The subscribe line plus the family's checkout or join URL, already gated by
+   * `share_subscribe_link`, or absent when the turn shared nothing.
+   */
+  subscribe?: string;
   /**
    * Pages for the finds this turn's tools returned, by ref. A page is appended only when
    * the reply cites its ref; the model never writes a URL (activity-links.ts).
@@ -215,7 +220,7 @@ export function toSmsBubbles(raw: string, args: SmsReplyArgs & { bubbles: boolea
   // A plan offer or a referral drops the nearby count. An activity URL does not:
   // the count is about that find, and the URL is that find's page, so both go out.
   const protectedTail = redactTeenNames(
-    [args.planOffer, args.referral]
+    [args.planOffer, args.referral, args.subscribe]
       .map((part) => part?.trim() ?? '')
       .filter((part) => part !== '')
       .join(' '),
@@ -430,41 +435,36 @@ function isAddressBubble(bubble: string): boolean {
   return trimmed.length > 0 && hasLinkShape(trimmed) && withoutLinks(trimmed) === '';
 }
 
-function bubblesOf(packed: string): string[] {
-  return packed
-    .split(/\n\n/u)
-    .map((piece) => piece.trim())
-    .filter((piece) => piece.length > 0);
-}
-
-/** A line past this is still broken, even when the 80-character pack cannot. */
-const KAT_REPLY_CAP = 120;
-
 /**
- * Kat reply only. A page address stays its own bubble. A bubble past one
- * phone line is broken where the model already broke it: a sentence, then a
- * pause. A single sentence with no pause stays whole up to 120 characters.
- * Past 120 it breaks at a space, into pieces of one phone line. No words are added. A comma stays with the
- * piece it was written on.
+ * Kat reply only. A page address stays its own bubble. Short sentences pack
+ * onto one phone line. A sentence is never cut, including one past 120
+ * characters. No words are added.
  */
 export function settleKatReplyBubbles(bubbles: readonly string[]): string[] {
   const out: string[] = [];
   for (const bubble of bubbles) {
     const trimmed = bubble.trim();
     if (trimmed.length === 0) continue;
-    if (isAddressBubble(trimmed) || trimmed.length <= KAT_REPLY_SOFT) {
+    if (isAddressBubble(trimmed)) {
       out.push(trimmed);
       continue;
     }
-    const packed = prefixSentencesToBubbles(trimmed, KAT_REPLY_SOFT, 8, KAT_REPLY_CAP) ?? trimmed;
-    for (const piece of bubblesOf(packed)) {
-      if (piece.length <= KAT_REPLY_CAP) {
-        out.push(piece);
-        continue;
-      }
-      const tighter = prefixSentencesToBubbles(piece, KAT_REPLY_CAP, 8) ?? piece;
-      out.push(...bubblesOf(tighter));
+    const sentences = sentencePieces(trimmed.replace(/\s+/gu, ' '));
+    if (sentences.length === 0) {
+      out.push(trimmed);
+      continue;
     }
+    let current = '';
+    for (const sentence of sentences) {
+      const next = current ? `${current} ${sentence}` : sentence;
+      if (current && next.length > KAT_REPLY_SOFT) {
+        out.push(current);
+        current = sentence;
+      } else {
+        current = next;
+      }
+    }
+    if (current) out.push(current);
   }
   return out;
 }

@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { InboundMediaKind } from '~/lib/channel/inbound-media';
 import { peelLinqSticker } from '~/lib/channel/outbound-transport';
 import { loadCronSkill } from '~/lib/cron/skill';
-import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
+import { LINQ_STICKER_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import { isOneEmoji } from './one-emoji';
 import { LinqSendError } from './transport';
@@ -123,7 +123,7 @@ let shared: LinqStickerDecider | null = null;
 
 export function sharedLinqStickerDecider(): LinqStickerDecider {
   shared ??= createLinqStickerDecider(() =>
-    budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, { stage: 'group' }),
+    budgetedAnthropic(LINQ_STICKER_CLIENT_OPTIONS, { stage: 'group' }),
   );
   return shared;
 }

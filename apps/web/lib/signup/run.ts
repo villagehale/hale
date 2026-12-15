@@ -12,6 +12,7 @@ import { isUuid } from '~/lib/channel/mid-activity/claim';
 import { createOutboundTransport } from '~/lib/channel/outbound-transport';
 import { readParentLanguage } from '~/lib/channel/parent-language';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
+import { holdTurnForTail } from '~/lib/channel/router/deadline';
 import type { Asked } from '~/lib/channel/router/open-questions';
 import { pageOps } from '~/lib/monitoring/failure-page';
 import type { RegistrationPageFetch } from '~/lib/registration/page';
@@ -1812,6 +1813,10 @@ async function runBrowserUseBranch(
     signInResume?: boolean;
   },
 ): Promise<BrowserUseBranchResult> {
+  // The yes may arrive with the coach deadline already close. Creating the run
+  // and saying it started has this much room past that deadline.
+  holdTurnForTail(45_000);
+  let saidStart = false;
   const readCost = browserUseSessionCostReader(deps.readSessionCost);
   let allowanceHeld = false;
   // A throw that does not say which session it had created may have started one:
@@ -1937,7 +1942,13 @@ async function runBrowserUseBranch(
       }
     }
     const runId = handoff.runId?.trim() ?? '';
-    if (seatCleared(handoff) && handoff.detail !== 'price_change' && runId.length > 0) {
+    if (
+      !saidStart &&
+      seatCleared(handoff) &&
+      handoff.detail !== 'price_change' &&
+      runId.length > 0
+    ) {
+      saidStart = true;
       await sayStarting(
         deps,
         {
@@ -2101,6 +2112,19 @@ async function runBrowserUseBranch(
       session: ctx.session,
       approvedPriceCents: ctx.approvedPriceCents,
       payment: null,
+      onRunCreated: async (startedRunId) => {
+        if (saidStart) return;
+        saidStart = true;
+        await sayStarting(
+          deps,
+          {
+            childFirstName: ctx.identity.childFirstName,
+            activityLabel: ctx.activityLabel,
+            session: ctx.session,
+          },
+          startedRunId,
+        );
+      },
       providerSession: stored
         ? {
             storageState: stored.storageState,

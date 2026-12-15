@@ -96,6 +96,8 @@ type Outputs = {
     | number;
   /** What the browser says of its captcha solver. Off when not given. */
   solveCaptchas?: boolean | null;
+  /** A page the browser reports while the run is still going. */
+  pageUrl?: string;
 };
 
 /** `runningUntil`: a run reports `running` until the clock reaches that time (a long queue). */
@@ -147,7 +149,11 @@ function fakeFetch(
           {
             id: 1,
             type: 'browser.ready',
-            data: { live_view_url: LIVE, browser_session_id: 'browser-1' },
+            data: {
+              live_view_url: LIVE,
+              browser_session_id: 'browser-1',
+              ...(outputs.pageUrl ? { page_url: outputs.pageUrl } : {}),
+            },
           },
         ],
         nextAfter: null,
@@ -858,6 +864,25 @@ describe('the final total, read before the saved card is charged', () => {
     expect(skills(log)).toEqual(PLAN_AND_REVIEW);
     expect(checkpoints.map((c) => c.phase)).not.toContain('paying');
     expect(browserStops(log).map((r) => r.path)).toEqual(['/browsers/browser-1']);
+  });
+
+  it('with payment off, a checkout page stops the run before the deadline', async () => {
+    const far = NOW.getTime() + 60 * 60_000;
+    const { deps, log } = setup(
+      { plan: CHECKOUT, payment: PAID, pageUrl: 'https://register.example-rec.test/checkout' },
+      { 'run-1': far },
+    );
+    const started = deps.now().getTime();
+    const { input } = plan({ paymentEnabled: false });
+    const result = await runBrowserUsePlanSignup(input, deps);
+
+    expect(result).toMatchObject({
+      outcome: 'needs_human',
+      detail: 'payment_off',
+      checkoutUrl: 'https://register.example-rec.test/checkout',
+    });
+    expect(log.some((row) => row.method === 'POST' && row.path.endsWith('/cancel'))).toBe(true);
+    expect(deps.now().getTime() - started).toBeLessThan(60_000);
   });
 
   it('with the payment kill switch off the plan stops at checkout: payment_off, no review, never paying', async () => {

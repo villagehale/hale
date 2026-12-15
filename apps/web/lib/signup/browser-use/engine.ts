@@ -179,6 +179,8 @@ export interface BrowserUseSignupInput {
   approvedPriceCents: number | null;
   /** The parent's own Link wallet. Null keeps the run at checkout: the parent pays. */
   payment: SignupPaymentWallet | null;
+  /** Called the moment Browser Use has a run id, before the run is waited on. */
+  onRunCreated?: (runId: string) => void | Promise<void>;
   providerSession: { storageState: ProviderStorageState; browserUseProfileId: string | null };
   /**
    * The loaded capture is still this parent's. Called after the empty profile
@@ -506,16 +508,43 @@ export class BrowserUseEngineThrew extends Error {
   }
 }
 
+/**
+ * A waiver or checkout page on the registration host. Payment-off runs stop
+ * here instead of polling until the deadline.
+ */
+export function browserUseHandoffPage(
+  event: { data?: Record<string, unknown> | null },
+  registrationUrl: string,
+): { url: string; kind: 'checkout' | 'waiver' } | null {
+  const data = event.data;
+  if (!data) return null;
+  const raw = [data.url, data.page_url, data.checkout_url].find((value) => typeof value === 'string');
+  if (typeof raw !== 'string') return null;
+  const url = sameProviderHttpsUrl(raw, registrationUrl);
+  if (!url) return null;
+  let path = '';
+  try {
+    path = new URL(url).pathname.toLowerCase();
+  } catch {
+    return null;
+  }
+  if (path.includes('waiver')) return { url, kind: 'waiver' };
+  if (path.includes('checkout')) return { url, kind: 'checkout' };
+  return null;
+}
+
 export async function waitForRun(
   deps: BrowserUseEngineDeps,
   runId: string,
   tracker: BrowserTracker = { browserId: null },
+  hooks?: Parameters<typeof waitForRunUntil>[4],
 ): Promise<RunWait> {
   const waited = await waitForRunUntil(
     deps,
     runId,
     deps.now().getTime() + RUN_DEADLINE_MS,
     tracker,
+    hooks,
   );
   if (waited.kind === 'timeout') await deps.api.cancelRun(runId).catch(() => undefined);
   return waited;
@@ -1092,8 +1121,30 @@ async function driveSignup(
     sessionId = run.sessionId;
     tracker.runId = run.id;
     tracker.sessionId = run.sessionId || null;
+    await input.onRunCreated?.(run.id);
 
-    const waited = await waitForRun(deps, run.id, tracker);
+    const handoff: { page: { url: string; kind: 'checkout' | 'waiver' } | null } = { page: null };
+    const waited = await waitForRun(deps, run.id, tracker, {
+      onEvent: (event) => {
+        if (handoff.page || input.payment) return;
+        handoff.page = browserUseHandoffPage(event, input.registrationUrl);
+      },
+      halt: () => handoff.page !== null,
+    });
+    const page = handoff.page;
+    if (page) {
+      await deps.api.cancelRun(run.id).catch(() => undefined);
+      return {
+        ...failure(
+          page.kind === 'waiver' ? 'needs_human' : 'reached_checkout',
+          page.kind === 'waiver' ? 'waiver' : 'none',
+          { runId, sessionId },
+        ),
+        liveViewUrl: waited.liveViewUrl,
+        checkoutUrl: page.url,
+        holdExpiresAt: new Date(deps.now().getTime() + DEFAULT_CART_HOLD_MINUTES * 60_000),
+      };
+    }
     if (waited.kind === 'timeout') return failure('error', 'timeout', { runId, sessionId });
     const summary = await deps.api.getRun(run.id);
     ids = { runId, sessionId: summary.sessionId || sessionId, costUsd: summary.totalCostUsd };

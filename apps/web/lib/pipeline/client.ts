@@ -43,11 +43,17 @@ export const OPT_OUT_RECOVERY_CLIENT_OPTIONS = { timeout: 12_000, maxRetries: 0 
 
 /**
  * Options for the iMessage effect read (VIL-473): a call made after the reply is written
- * and before it goes out, for a flourish the reply does not need. One request gets 12s
- * and no retry, so a slow read cannot eat the turn; a read that runs out sends the reply
- * plain.
+ * and before it goes out, for a flourish the reply does not need. One request gets 2s
+ * and no retry, so a slow read cannot hold the first bubble; a read that runs out sends
+ * the reply plain.
  */
-export const LINQ_EFFECT_CLIENT_OPTIONS = { timeout: 12_000, maxRetries: 0 } as const;
+export const LINQ_EFFECT_CLIENT_OPTIONS = { timeout: 2_000, maxRetries: 0 } as const;
+
+/**
+ * The sticker read sits in front of the first bubble, same as the effect. Two
+ * seconds, no retry: a slow read sends the reply plain.
+ */
+export const LINQ_STICKER_CLIENT_OPTIONS = { timeout: 2_000, maxRetries: 0 } as const;
 
 /**
  * Options for the activity lane's WEB-GROUNDED call — the one model request on the SMS
@@ -181,6 +187,7 @@ export function budgetedAnthropic(
       scope: 'runtime',
       ...(trace.env ? { env: trace.env } : {}),
       ...(trace.failover === false ? { failover: false } : {}),
+      ...(trace.stage === 'coach' ? { contextCache: true } : {}),
     }) as Anthropic,
     { stage: trace.stage },
   );

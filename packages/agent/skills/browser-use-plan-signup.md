@@ -19,7 +19,7 @@ The facts for this plan are in the JSON block at the end, under "This registrati
 4. When registration is open, go through `choices` in rank order. For each, find the session whose dates and times match `starts_at` and `ends_at`; match the dates and times, not just the name. Take the first one that has a spot. If a choice is full, move to the next. If more than one session matches a choice, skip that choice.
 5. Enroll the child named in `child`. If the account already lists the child as a participant, pick them. Otherwise add them using only the fields given. Fill only fields you have a value for in the facts, exactly as given.
 6. If the cart or checkout shows the provider's own participation waiver or terms box and `waiver_accepted_by_parent` is true, tick it. If it is false, do not tick it and do not ask again. If the page will not continue without it, stop with `needs_human` and detail `waiver`.
-7. Go to checkout and stop on the page that asks for payment. Do not choose a payment method. Read the cart total and its currency. Note whether the page offers a card already saved on this account, and whether using it would ask for a security code.
+7. Go to checkout and stop on the page that asks for payment. Do not choose a payment method. Read the cart total and its currency. Note whether the page offers a card already saved on this account, and whether using it would ask for a security code. The moment the page is a waiver or a checkout, stop and return. Do not wait on that page.
 
 ## Hard limits
 

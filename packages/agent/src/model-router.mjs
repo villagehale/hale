@@ -1,10 +1,12 @@
 // One config-driven route per task class. The code default is Gemini for every
 // class, including production, so an unset MODEL_ROUTE_* cannot fall through to
 // the Anthropic API. An empty or whitespace MODEL_ROUTE_* throws bad_config at
-// client build. It does not fall back. A Gemini primary fails over to
-// BEDROCK_FAILOVER_MODEL (the us profile of Opus 4.6, env-overridable) on a
+// client build. It does not fall back. A Gemini primary fails over on a
 // timeout, a 5xx, a 400, or a credit/quota error, even when
-// MODEL_FALLBACK_<CLASS> is unset. A Bedrock 429 or ThrottlingException waits
+// MODEL_FALLBACK_<CLASS> is unset. parent_reply's peer is Haiku 4.5, capped
+// at PARENT_REPLY_FAILOVER_TIMEOUT_MS. Every other class uses
+// BEDROCK_FAILOVER_MODEL (the us profile of Opus 4.6, env-overridable). A
+// Bedrock 429 or ThrottlingException waits
 // through two short jittered retries inside the turn budget, then the same
 // lane's Gemini model is called again. Any other 4xx is logged and thrown.
 // The turn does not become an empty reply. A Bedrock primary still fails
@@ -581,10 +583,19 @@ function fallbackUnavailable(err) {
  * The other provider. A Gemini lane's peer is the Bedrock failover model. A
  * Bedrock primary still peers with that class's Gemini model.
  */
+/** Parent replies fail over to Haiku 4.5. Other classes stay on the Opus failover. */
+export const PARENT_REPLY_FAILOVER_MODEL = 'us.anthropic.claude-haiku-4-5-20251001-v1:0';
+/** Cap on that Haiku call so Gemini's 8s attempt plus this stays under 15s. */
+export const PARENT_REPLY_FAILOVER_TIMEOUT_MS = 6_000;
+
 export function crossProviderPeer(route, _callerModel, taskClass, env = process.env) {
   if (!route) return null;
   if (route.provider === 'gemini') {
-    return { provider: 'bedrock', model: resolveBedrockFailoverModel(env) };
+    const model =
+      taskClass === 'parent_reply'
+        ? PARENT_REPLY_FAILOVER_MODEL
+        : resolveBedrockFailoverModel(env);
+    return { provider: 'bedrock', model };
   }
   if (route.provider === 'bedrock') {
     return {
@@ -1772,6 +1783,7 @@ function buildProvider(route, options, env, taskClass) {
         streamIdleTimeout: options.streamIdleTimeout,
         maxRetries: options.maxRetries,
         fetch: options.fetch,
+        contextCache: options.contextCache === true,
       });
     }
     return createGeminiGraderClient({
@@ -1880,8 +1892,19 @@ export function createRoutedClient(options = {}) {
       sleep: options.sleep,
       timeout: options.timeout,
       random: options.random,
-      buildFallback: () =>
-        clientFor(chosen, chosen.provider === 'bedrock' ? { ...options, maxRetries: 0 } : options),
+      buildFallback: () => {
+        if (chosen.provider !== 'bedrock') return clientFor(chosen, options);
+        const asked = typeof options.timeout === 'number' ? options.timeout : undefined;
+        const timeout =
+          taskClass === 'parent_reply'
+            ? Math.min(asked ?? PARENT_REPLY_FAILOVER_TIMEOUT_MS, PARENT_REPLY_FAILOVER_TIMEOUT_MS)
+            : asked;
+        return clientFor(chosen, {
+          ...options,
+          maxRetries: 0,
+          ...(timeout !== undefined ? { timeout } : {}),
+        });
+      },
     }).messages[method](params, ...rest);
   };
   const messages = new Proxy(root.messages, {

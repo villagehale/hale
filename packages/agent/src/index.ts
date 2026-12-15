@@ -38,6 +38,7 @@ export type {
   RoutedMessages,
 } from './claude-provider.mjs';
 export {
+  PARENT_REPLY_FAILOVER_MODEL,
   TASK_CLASSES,
   createRoutedClient,
   isFailoverError,

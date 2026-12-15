@@ -36,6 +36,7 @@ import {
   structuredOutput,
   sumCost,
   taskWithFacts,
+  browserUseHandoffPage,
   waitForRunUntil,
   withAnswerFormat,
   withControl,
@@ -716,7 +717,32 @@ async function drivePlan(
       });
     }
 
-    const waited = await waitForRunUntil(deps, runId, input.waitUntil.getTime(), tracker);
+    const handoff: { page: { url: string; kind: 'checkout' | 'waiver' } | null } = { page: null };
+    const waited = await waitForRunUntil(deps, runId, input.waitUntil.getTime(), tracker, {
+      onEvent: (event) => {
+        if (handoff.page || input.paymentEnabled) return;
+        handoff.page = browserUseHandoffPage(event, input.registrationUrl);
+      },
+      halt: () => handoff.page !== null,
+    });
+    const page = handoff.page;
+    if (page) {
+      await deps.api.cancelRun(runId).catch(() => undefined);
+      return planResult(
+        {
+          ...failure('needs_human', page.kind === 'waiver' ? 'waiver' : 'none', {
+            runId,
+            sessionId: tracker.sessionId ?? null,
+          }),
+          liveViewUrl: waited.liveViewUrl,
+          checkoutUrl: page.url,
+          holdExpiresAt: new Date(deps.now().getTime() + DEFAULT_CART_HOLD_MINUTES * 60_000),
+        },
+        'needs_human',
+        page.kind === 'waiver' ? 'waiver' : 'payment_off',
+        null,
+      );
+    }
     if (waited.kind === 'timeout') {
       return {
         outcome: 'checkpointed',

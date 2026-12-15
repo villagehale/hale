@@ -28,6 +28,7 @@ import {
   readPromoPreviewCookie,
   signPromoPreviewCookie,
 } from '~/lib/billing/promo-preview';
+import { settingsFoundingHref } from '~/lib/billing/founding-href';
 import { haleTextsNumber } from '~/lib/channel/connect/hale-texts-href';
 import { MARKETING_OG_IMAGE } from '~/lib/legal-links';
 
@@ -56,18 +57,6 @@ type FoundingSearch = Record<string, string | string[] | undefined>;
 
 interface PageProps {
   searchParams: Promise<FoundingSearch>;
-}
-
-/** Signed-in checkout, keeping attribution and a Stripe cancel. Never the preview secret. */
-export function settingsFoundingHref(search: FoundingSearch): string {
-  const qs = new URLSearchParams();
-  for (const [key, raw] of Object.entries(search)) {
-    if (key === 'preview') continue;
-    const value = (Array.isArray(raw) ? raw[0] : raw)?.trim();
-    if (value) qs.set(key, value);
-  }
-  const encoded = qs.toString();
-  return encoded ? `/settings/founding?${encoded}` : '/settings/founding';
 }
 
 /**

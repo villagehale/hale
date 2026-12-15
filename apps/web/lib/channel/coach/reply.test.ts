@@ -848,17 +848,10 @@ describe('settleKatReplyBubbles', () => {
   const LONG =
     'Saturday parent and child swim at the Wellesley pool starts at ten and it fits a four year old who already likes being in the water with you on a weekend morning';
 
-  it('repacks a long bubble into short ones and keeps every word', () => {
+  it('keeps one long sentence in a single bubble, page included', () => {
     expect(LONG.length).toBeGreaterThan(160);
     const bubbles = settleKatReplyBubbles([LONG, PAGE]);
-    expect(bubbles.at(-1)).toBe(PAGE);
-    const words = bubbles.slice(0, -1);
-    expect(words.length).toBeGreaterThan(1);
-    expect(words.every((bubble) => bubble.length <= 120)).toBe(true);
-    expect(
-      words.filter((bubble) => bubble.length <= 80).length / words.length,
-    ).toBeGreaterThanOrEqual(0.8);
-    expect(words.join(' ')).toBe(LONG);
+    expect(bubbles).toEqual([LONG, PAGE]);
   });
 
   it('keeps each single-newline line when kat breaks are opened', () => {
@@ -887,15 +880,21 @@ describe('settleKatReplyBubbles', () => {
     }
   });
 
-  it('breaks a sentence past 120 characters at a space', () => {
+  it('does not cut a sentence past 120 characters', () => {
     const sentence =
       'Croque Matin is drop-in, so no sign-up needed and you can just show up any time between ten and eleven in the morning this week';
     expect(sentence.length).toBeGreaterThan(120);
+    expect(settleKatReplyBubbles([sentence])).toEqual([sentence]);
+  });
+
+  it('keeps a session sentence whole across what used to be a bubble cut', () => {
+    const sentence = 'Saturday swim is at Centennial on Dec 19, 4:00 to 5:00 PM.';
     const bubbles = settleKatReplyBubbles([sentence]);
-    expect(bubbles.length).toBeGreaterThan(1);
-    expect(bubbles.every((bubble) => bubble.length <= 80)).toBe(true);
-    expect(bubbles.join(' ')).toBe(sentence);
-    expect(bubbles.every((bubble) => !bubble.startsWith('so '))).toBe(true);
+    expect(bubbles.some((bubble) => bubble.includes('at') && !bubble.includes('Centennial'))).toBe(
+      false,
+    );
+    expect(bubbles.join(' ')).toContain('Dec 19, 4:00 to 5:00 PM');
+    expect(bubbles.filter((bubble) => bubble === 'PM' || bubble === 'PM.')).toEqual([]);
   });
 
   it('leaves a short bubble as the model wrote it', () => {
@@ -913,10 +912,6 @@ describe('settleKatReplyBubbles', () => {
     const words = bubbles.filter((bubble) => bubble !== ask);
     expect(bubbles.at(-1)).toBe(ask);
     expect(words.length).toBeGreaterThan(1);
-    expect(words.every((bubble) => bubble.length <= 120)).toBe(true);
-    expect(
-      bubbles.filter((bubble) => bubble.length <= 80).length / bubbles.length,
-    ).toBeGreaterThanOrEqual(0.8);
     expect(words.join(' ').replace(/,/gu, '')).toBe(find.replace(/,/gu, ''));
   });
 
@@ -941,10 +936,8 @@ describe('settleKatReplyBubbles', () => {
       'Anytime. Have a great Saturday.',
     ];
     const bubbles = lines.flatMap((line) => settleKatReplyBubbles([line]));
-    const short = bubbles.filter((bubble) => bubble.length <= 80).length;
     expect(bubbles.length).toBeGreaterThanOrEqual(6);
-    expect(short / bubbles.length).toBeGreaterThanOrEqual(0.8);
-    expect(Math.max(...bubbles.map((bubble) => bubble.length))).toBeLessThanOrEqual(120);
+    expect(bubbles.join(' ')).toContain('Toddler story time');
     expect(bubbles.every((bubble) => bubble.length > 0)).toBe(true);
   });
 });
