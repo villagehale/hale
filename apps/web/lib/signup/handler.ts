@@ -8,6 +8,7 @@ import type {
 import { loadLiveAsks } from './asks';
 import { AUTHORIZED_SIGNUP_TEMPLATE_KEY } from './copy';
 import { authorizedSignupEnabled } from './flag';
+import { reopenSignInAskOnYes } from './reopen-sign-in-ask';
 import type { GroupSignupDelivery } from './report';
 import {
   type SignupRunDeps,
@@ -69,6 +70,12 @@ export function authorizedSignupHandler(
     // which ask is the newest does not matter here.
     async detects(database, ctx) {
       if (!authorizedSignupEnabled(ctx.familyId)) return false;
+      await reopenSignInAskOnYes(database, {
+        familyId: ctx.familyId,
+        parentUserId: ctx.parentUserId,
+        body: ctx.body,
+        now: ctx.now,
+      });
       const asks = await loadLiveAsks(database, {
         familyId: ctx.familyId,
         parentUserId: ctx.parentUserId,

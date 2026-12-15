@@ -1,4 +1,5 @@
 import { cannotStartReply } from '~/lib/signup/cannot-start-reply';
+import { reopenSignInAskOnYes } from '~/lib/signup/reopen-sign-in-ask';
 import { type Database, schema } from '@hale/db';
 import { ageInMonths } from '@hale/types';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
@@ -1132,7 +1133,13 @@ async function runIntakeTurn(
     session.familyId &&
     session.userId &&
     !carrierKeyword(inbound.body) &&
-    (await signupAskIsLive(database, session.familyId, session.userId, now))
+    ((await reopenSignInAskOnYes(database, {
+      familyId: session.familyId,
+      parentUserId: session.userId,
+      body: inbound.body,
+      now,
+    })) !== null ||
+      (await signupAskIsLive(database, session.familyId, session.userId, now)))
   ) {
     return { status: 'ignored', reason: 'no_open_conversation' };
   }
