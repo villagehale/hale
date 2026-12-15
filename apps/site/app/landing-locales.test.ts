@@ -37,7 +37,9 @@ describe('every locale renders the redesign', () => {
   it('opens on the approved H1 in each language', () => {
     expect(rd(HTML.en)).toContain('class="h1-lead ');
     expect(rd(HTML.en)).toContain('Hale signs your kids up.');
-    expect(rd(HTML.en)).toContain('Swim, skating, camps, and city rec \u2014 handled over text.');
+    expect(rd(HTML.en)).toContain(
+      'Swim, skating, camps, and city rec across the US and Canada \u2014 handled over text.',
+    );
     expect(rd(HTML.en)).toContain('h1-name');
     expect(rd(HTML.en)).toContain('You just say yes.');
     expect(rd(HTML.en)).not.toContain('Signs your kids up for classes');
@@ -58,7 +60,7 @@ describe('every locale renders the redesign', () => {
     expect(rd(HTML.fr)).not.toContain('From \u201cwe should\u201d');
     expect(rd(HTML.zh)).toContain('Hale 帮孩子报名。');
     expect(rd(HTML.zh)).toContain('你只要说可以。');
-    expect(rd(HTML.zh)).toContain('游泳、滑冰、营和市政活动，一条消息就办好。');
+    expect(rd(HTML.zh)).toContain('游泳、滑冰、营和市政活动，美国和加拿大都能办，一条消息就办好。');
     expect(rd(HTML.zh)).not.toContain('会给孩子报名的 AI 家庭智能体。');
     expect(rd(HTML.zh)).not.toContain('就在附近。');
     expect(rd(HTML.zh)).not.toContain('今晚。');

@@ -136,7 +136,7 @@ export function RedesignHome({
       <ul className="loop glass-ring" aria-label={t("What Hale does")}>
         <li>
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="8.75" cy="8.75" r="5.25" /><path d="m12.75 12.75 4 4" /></svg>
-          <b>{t("Knows the family")}</b><small>{t("Their ages, week")}</small>
+          <b>{t("Knows the family")}</b><small>{t("Their ages and week")}</small>
         </li>
         <li>
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M1.75 10S4.75 4.5 10 4.5 18.25 10 18.25 10 15.25 15.5 10 15.5 1.75 10 1.75 10Z" /><circle cx="10" cy="10" r="2.5" /></svg>

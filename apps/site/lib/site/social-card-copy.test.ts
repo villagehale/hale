@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { H1 } from '~/lib/site/narrative';
+import { H1_BRUSH, H1_LEAD } from '~/lib/site/narrative';
 import { socialCardCopy } from './social-card-copy';
 
 /**
@@ -11,8 +11,9 @@ import { socialCardCopy } from './social-card-copy';
 describe('homepage share card copy', () => {
   it('uses the Style D headline', () => {
     const copy = socialCardCopy();
-    expect(copy.headline).toBe(H1);
-    expect(copy.alt).toBe(`Hale. ${H1}`);
+    const hero = `${H1_LEAD} ${H1_BRUSH}`;
+    expect(copy.headline).toBe(hero);
+    expect(copy.alt).toBe(`Hale. ${hero}`);
     const blob = `${copy.headline} ${copy.subline} ${copy.alt}`;
     expect(blob).not.toContain('assistant');
     expect(blob).not.toContain('planner');
