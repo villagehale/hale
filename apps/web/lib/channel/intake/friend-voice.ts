@@ -197,13 +197,20 @@ export const PLACE_ATTEMPT_TIMEOUT_MS = 20_000;
 export const OPENING_ATTEMPT_TIMEOUT_MS = 4_500;
 
 /**
+ * Lit opening. The full walk is too big for the 4.5s dark budget, and the 20s place
+ * budget is what left the first bubble at 64s. Twelve seconds lets a typical first
+ * compose finish. The short recovery sends if it expires, so the worst opening is
+ * this plus {@link FAST_ATTEMPT_TIMEOUT_MS}, under 25s.
+ */
+export const OPENING_LIT_ATTEMPT_TIMEOUT_MS = 12_000;
+
+/**
  * The opening turn's per-attempt budget. Dark stays at {@link OPENING_ATTEMPT_TIMEOUT_MS}
- * (both attempts under ten seconds, #812). The lit walk's addendum is larger than that
- * budget was set for, and a first text that already names two kids times out into a
- * silent turn. Lit uses the normal attempt budget instead.
+ * (both attempts under ten seconds, #812). Lit is {@link OPENING_LIT_ATTEMPT_TIMEOUT_MS}:
+ * long enough for the opening prompt, and no longer the 20s place budget.
  */
 export function openingAttemptTimeoutMs(): number | undefined {
-  return threadOnboardingV2Enabled() ? undefined : OPENING_ATTEMPT_TIMEOUT_MS;
+  return threadOnboardingV2Enabled() ? OPENING_LIT_ATTEMPT_TIMEOUT_MS : OPENING_ATTEMPT_TIMEOUT_MS;
 }
 
 export const FRIEND_STEPS = [
@@ -5432,17 +5439,23 @@ export async function friendVoiceSystem(
     | 'placeDeclined'
     | 'photo'
     | 'registrationOpening'
-  > & { parentWords?: string; placeLabel?: string | null },
+  > & { parentWords?: string; placeLabel?: string | null; introduce?: boolean },
   short: boolean,
 ) {
   const skill = short ? await loadOnboardingFriendShortSkill() : await loadOnboardingFriendSkill();
+  // The first text asks the city and the ages. The walk, the co-parent addendum, and
+  // the kat addendum are what made that prompt ~50k characters and the first bubble
+  // 12–64s. They ride every later turn.
+  const opening = input.introduce === true;
   // `coparent-ways` replaces what both skills say of the co-parent item, and a parent may
-  // raise the other parent on any turn, so neither goes without it.
-  const choice = coparentStepOffersLink()
-    ? await loadCronSkill('coparent-ways')
-    : linqGroupOnboardingV2Enabled() && input.step === 'coparent'
-      ? await loadCronSkill('group-onboarding-voice')
-      : null;
+  // raise the other parent on any turn, so neither goes without it. Not the opening.
+  const choice = opening
+    ? null
+    : coparentStepOffersLink()
+      ? await loadCronSkill('coparent-ways')
+      : linqGroupOnboardingV2Enabled() && input.step === 'coparent'
+        ? await loadCronSkill('group-onboarding-voice')
+        : null;
   const group = input.householdGroup ? await loadCronSkill('household-group') : null;
   const place = placeInPlay(input) ? await loadCronSkill('onboarding-friend-place') : null;
   // VIL-568: the age-fit correction addendum rides only when the flag is on, so
@@ -5459,9 +5472,10 @@ export async function friendVoiceSystem(
     : null;
   // VIL-721: the in-thread walk (activities, one Google link) rides only when its flag
   // is on, so a dark turn (and its eval cache key) keeps today's skill bytes.
-  const threadV2 = threadOnboardingV2Enabled()
-    ? await loadCronSkill('onboarding-friend-thread-v2')
-    : null;
+  const threadV2 =
+    opening || !threadOnboardingV2Enabled()
+      ? null
+      : await loadCronSkill('onboarding-friend-thread-v2');
   const threadV2Text = threadV2?.instructions ?? null;
   // VIL-915. A city is a place only while the city-ages flag is on, so a dark
   // turn keeps today's skill bytes and its cache key. The read is the one for this inbound.
@@ -5477,7 +5491,8 @@ export async function friendVoiceSystem(
     ? await loadCronSkill('onboarding-registration-opening')
     : null;
   // The walk is off: today's skill bytes, so a dark turn keeps its cache key.
-  const katWalk = intakeKatWalkEnabled() ? await loadCronSkill('intake-kat-walk') : null;
+  const katWalk =
+    opening || !intakeKatWalkEnabled() ? null : await loadCronSkill('intake-kat-walk');
   const baseExtras = [
     choice,
     group,
