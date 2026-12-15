@@ -139,6 +139,7 @@ import {
   askStamp,
   browserUseSessionCostReader,
   loadBusy,
+  loadLastAsked,
   loadPendingOfferForFamily,
   loadSignupIdentity,
   markOffer,
@@ -2131,7 +2132,14 @@ async function runBrowserUseBranch(
       ),
     )
     .limit(1);
-  if (requestCarriesEnrollLink || askedRow?.lastAskedSeq == null) {
+  // Only a yes to this offer's own ask counts: the last sign-up ask Hale sent this parent
+  // must be this offer's. A newer ask on another offer means the yes answered that one.
+  const lastAsked = await loadLastAsked(database, {
+    familyId: input.familyId,
+    parentUserId: input.parentUserId,
+  });
+  const yesToThisOffersAsk = lastAsked.status === 'asked' && lastAsked.offerId === ctx.offerId;
+  if (requestCarriesEnrollLink || askedRow?.lastAskedSeq == null || !yesToThisOffersAsk) {
     console.info(
       {
         offerId: ctx.offerId,
@@ -2752,14 +2760,6 @@ async function yesThread(database: Database, input: SignupRunInput): Promise<Yes
   if (!row) return 'unresolved';
   if (row.inGroup !== null) return row.inGroup ? 'group' : 'private';
   return row.channel === 'sms' ? 'private' : 'unresolved';
-}
-
-/** Outcomes where the parent fills the provider's form next, so the pack helps. */
-function parentFillsForm(handoff: BrowserUseHandoff): boolean {
-  if (handoff.outcome === 'needs_human') return handoff.detail !== 'unconfirmed';
-  return (
-    handoff.outcome === 'needs_login' || handoff.outcome === 'rush' || handoff.outcome === 'error'
-  );
 }
 
 /**
