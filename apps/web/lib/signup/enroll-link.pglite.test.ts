@@ -193,3 +193,67 @@ describe('an ActiveNet enroll link', () => {
     expect(sent).not.toMatch(/can(?:not|'t|’t)\s+sign/i);
   });
 });
+
+describe('an ActiveNet enroll link on the first text with no saved login', () => {
+  let db: TestDb;
+
+  beforeAll(async () => {
+    db = await createTestDb();
+  });
+  afterAll(async () => {
+    await db.close();
+  });
+  beforeEach(() => {
+    vi.stubEnv('AUTHORIZED_SIGNUP_ENABLED', 'on');
+    vi.stubEnv('BROWSER_USE_SIGNUP_ENABLED', 'true');
+    vi.stubEnv('REGISTRATION_PLAN_RUN_ENABLED', 'true');
+    vi.stubEnv('REGISTRATION_PREFLIGHT_ENABLED', 'true');
+    vi.stubEnv('MAX_ENTITLEMENTS_ENABLED', '');
+    vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('sends the login reply the signup run hands back, instead of going silent', async () => {
+    const phone = '+14165550198';
+    const opened = await openFamilyOnFirstText(db.database, { phoneE164: phone, sourceCode: null });
+    vi.stubEnv('AUTHORIZED_SIGNUP_FAMILIES', opened.familyId);
+    const body = `Hi! Can you sign my son Leo up for this? He's 7. ${TORONTO}`;
+    const transport = new FakeTransport();
+    const run = vi.fn(async () => CHECKOUT);
+    const loginLine = 'To sign Leo up I need you to sign in to your ActiveNet account first.';
+    const deps: IntakeDeps = {
+      transport,
+      threadMessage: async () => 'conv-1',
+      openQuestions: fakeNoOpenQuestions,
+      extractor: new FakeExtractor([{ children: [], postalCode: null }]),
+      intentReader: new FakeIntentReader([
+        { intent: 'assent', verbatim: 'yes', interpretation: 'plain yes' },
+      ]),
+      radar: {
+        async compose() {
+          throw new Error('the enroll link never reaches the radar');
+        },
+      },
+      answerComposer: fakeSilentAnswerComposer,
+      identityAsk: new FakeIdentityAsk(),
+      limiter: new FakeRateLimiter(() => NOW.getTime()),
+      now: NOW,
+      optOutReader: { read: async () => ({ intent: 'none', confirmation: '', language: 'en' }) },
+      friendVoice: {
+        async compose() {
+          throw new Error('friend voice must not refuse this enroll link');
+        },
+      },
+      browserUseSignup: { run },
+      signupOutcomeWriter: { write: async () => loginLine },
+    };
+    const outcome = await handleInboundSms(db.database, transport.inbound(phone, body), deps);
+    expect(outcome).toEqual({ status: 'first_touch', step: 'find_sent' });
+    // No saved ActiveNet session: Browser Use is not started, and the parent hears why.
+    expect(run).not.toHaveBeenCalled();
+    const sent = transport.bodies().join('\n');
+    expect(sent).toContain(loginLine);
+  });
+});

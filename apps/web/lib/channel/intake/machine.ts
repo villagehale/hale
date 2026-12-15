@@ -3591,6 +3591,18 @@ async function claimEnrollOnIntakeTurn(
       },
     },
   );
+  // needs_login and the other thread replies come back in `reply`/`replies` for the
+  // caller to send (the router handler does). Intake has no caller after it, so it
+  // sends them here; otherwise the first text that stops at the login gets silence.
+  if (result.claimed && result.deliverOnThread) {
+    const bubbles = (result.replies ?? (result.reply ? [result.reply] : []))
+      .map((bubble) => bubble.trim())
+      .filter((bubble) => bubble.length > 0);
+    for (const bubble of bubbles) {
+      const sent = await sendAndRecord(database, ctx, bubble, deps, live);
+      live = sent.transcript;
+    }
+  }
   return result.claimed;
 }
 
