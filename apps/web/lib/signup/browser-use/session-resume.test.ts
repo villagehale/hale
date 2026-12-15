@@ -43,8 +43,7 @@ describe('resumeSessionRun', () => {
         body: {
           task: 'carry on',
           outputSchema: SCHEMA,
-          model: 'gpt-6-luna',
-          modelParams: { reasoning: { effort: 'high' } },
+          model: 'deepseek-v4.1-flash',
           sessionId: 'sess-1',
           keepAlive: 900,
           agentmail: false,

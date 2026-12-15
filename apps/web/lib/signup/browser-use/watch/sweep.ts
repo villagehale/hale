@@ -48,9 +48,8 @@ export const WATCH_RUN_DEADLINE_MS = 2 * 60 * 1000;
 export const WATCH_SWEEP_START_BUDGET_MS = 150 * 1000;
 export const WATCH_POLL_INTERVAL_MS = 3000;
 export const WATCH_SKILL = 'browser-use-watch';
-/** Status and confirmation reads: Luna on medium (Sloane's audit, item 3). */
-export const WATCH_MODEL = 'gpt-6-luna';
-export const WATCH_MODEL_PARAMS = { reasoning: { effort: 'medium' } } as const;
+/** Status and confirmation reads: DeepSeek V4.1 Flash only, no modelParams. */
+export const WATCH_MODEL = 'deepseek-v4.1-flash';
 /**
  * V4 `keepAlive` seconds. 120 is the API default; 14400 is the hard cap, not
  * the default. A watch read has no parent hand-off, so it sends the default
@@ -255,7 +254,6 @@ async function runTarget(
       outputSchema: BROWSER_USE_WATCH_OUTPUT_SCHEMA,
       workspaceId: workspace.workspaceId,
       model: WATCH_MODEL,
-      modelParams: { ...WATCH_MODEL_PARAMS },
       maxCostUsd: WATCH_RUN_MAX_COST_USD,
       keepAlive: WATCH_KEEP_ALIVE_SECONDS,
       agentmail: false,
