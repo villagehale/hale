@@ -139,7 +139,7 @@ describe('an ActiveNet enroll link', () => {
   it('starts Browser Use from the first text, query string included', async () => {
     const phone = '+14165550199';
     const opened = await openFamilyOnFirstText(db.database, { phoneE164: phone, sourceCode: null });
-    vi.stubEnv('AUTHORIZED_SIGNUP_FAMILIES', '00000000-0000-4000-8000-000000000099');
+    vi.stubEnv('AUTHORIZED_SIGNUP_FAMILIES', opened.familyId);
     const stored = await storeProviderSession(db.database, {
       familyId: opened.familyId,
       parentUserId: opened.userId,

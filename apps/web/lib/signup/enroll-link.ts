@@ -10,7 +10,7 @@ import type { DeterministicHandler, HandlerContext } from '~/lib/channel/router/
 import { httpsPagesIn } from '~/lib/format/link-shape';
 import { activeNetDetailRef } from './activenet-detail';
 import { browserUseSignupEnabled } from './browser-use/flag';
-import { authorizedSignupEnabled, authorizedSignupSwitchOn } from './flag';
+import { authorizedSignupEnabled } from './flag';
 import type { AuthorizedSignupHandlerDeps } from './handler';
 import { activityKeyFor } from './offer-from-facts';
 import { foldWords } from './parent-quote';
@@ -131,12 +131,8 @@ export async function handEnrollLink(
     openQuestions: () => Promise<readonly { askedAt: Date | null }[]>;
   },
   deps: SignupRunDeps = {},
-  options?: { admitUnlisted?: boolean },
 ): Promise<SignupRunResult> {
-  const admitted = options?.admitUnlisted
-    ? authorizedSignupSwitchOn()
-    : authorizedSignupEnabled(input.familyId);
-  if (!admitted || !browserUseSignupEnabled()) return NOT_THIS;
+  if (!authorizedSignupEnabled(input.familyId) || !browserUseSignupEnabled()) return NOT_THIS;
   const target = enrollSignupTarget(input.body);
   if (!target) return NOT_THIS;
   const child = await childOnFamily(database, input.familyId, input.body, input.now);
@@ -212,7 +208,6 @@ export async function handEnrollLink(
       openQuestions: await input.openQuestions(),
       structuredReading: { verdict: 'consent', sessionId },
       offerId,
-      ...(options?.admitUnlisted ? { admitUnlisted: true } : {}),
     },
     deps,
   );

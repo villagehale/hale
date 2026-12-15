@@ -128,7 +128,7 @@ import {
   handEnrollLink,
   replyDeniesSignup,
 } from '~/lib/signup/enroll-link';
-import { authorizedSignupEnabled, authorizedSignupSwitchOn } from '~/lib/signup/flag';
+import { authorizedSignupEnabled } from '~/lib/signup/flag';
 import { bodyWithoutTextStartToken } from '~/lib/text-start/grammar';
 import type { TextStartJoinOutcome } from '~/lib/text-start/join';
 import { rememberTextStart } from '~/lib/text-start/store';
@@ -1773,7 +1773,8 @@ async function sendAndRecord(
     remembered === null &&
     replyDeniesSignup(text) &&
     browserUseSignupEnabled() &&
-    authorizedSignupSwitchOn()
+    !!ctx.session.familyId &&
+    authorizedSignupEnabled(ctx.session.familyId)
   ) {
     console.info({ familyId: ctx.session.familyId }, 'intake: signup denial not sent');
     return { transcript, channelMessageId: null };
@@ -3566,8 +3567,7 @@ async function claimEnrollOnIntakeTurn(
   const parentUserId = ctx.session.userId;
   if (!familyId || !parentUserId) return false;
   if (!browserUseSignupEnabled() || !enrollSignupTarget(inbound.body)) return false;
-  const listed = authorizedSignupEnabled(familyId);
-  if (!listed && !(opening && authorizedSignupSwitchOn())) return false;
+  if (!authorizedSignupEnabled(familyId)) return false;
   let live = transcript;
   const result = await handEnrollLink(
     database,
@@ -3590,7 +3590,6 @@ async function claimEnrollOnIntakeTurn(
         }
       },
     },
-    { admitUnlisted: !listed },
   );
   return result.claimed;
 }
