@@ -74,9 +74,9 @@ import { createOpenMeteoWeather } from '~/lib/weather/open-meteo';
 let cachedClient: Anthropic | undefined;
 
 function anthropicClient(): AgentClient {
-  // Stage triage is background_classify_extract. On Preview that default is
-  // gemini-3.8-flash, which aborts a fresh parent's first text. The route env
-  // moves that Gemini pin to gemini-4-hydrogen (thinkingLevel low).
+  // Stage triage is background_classify_extract. The class default is
+  // gemini-4-hydrogen (thinkingLevel low). The route env still moves a stale
+  // retired-Flash pin to it.
   cachedClient ??= budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, {
     stage: 'triage',
     env: intakeTriageEnv(),

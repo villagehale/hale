@@ -27,15 +27,29 @@ import {
 } from './claude-provider.mjs';
 
 /**
- * Newest Flash this key can call, as of 2026-12-10. Parent reply and hard
- * reasoning use gemini-4-hydrogen. Intake triage and the opt-out reader pin
- * that same model, and thinkingLevel stays low for both. The offline eval
- * reply judge stays on this Flash id. The kid-relevance first pass is Jev.
- * Inbound screen, claim read, memory infer, the fast reply, other background
- * extract, vision, and the signup agent read this Flash id.
+ * Gemini called when a route names no model. Gemini 4 is the only family Hale
+ * calls: hydrogen is the cheapest Gemini 4 tier ($1.50 / $7.50 per MTok against
+ * $3 / $15 for neon and $4 / $20 for carbon), so every class defaults to it. The
+ * kid-relevance first pass is Jev, which is a separate client.
  */
-export const GEMINI_FLASH_MODEL = 'gemini-3.8-flash';
-export const DEFAULT_GEMINI_RUNTIME_MODEL = GEMINI_FLASH_MODEL;
+export const DEFAULT_GEMINI_RUNTIME_MODEL = 'gemini-4-hydrogen';
+
+/**
+ * Pre-Gemini-4 ids. A route env, a fallback pin or a caller that still names one
+ * is served by the default instead, so a stale pin in an environment cannot bring
+ * a retired model back.
+ */
+export const RETIRED_GEMINI_MODELS = Object.freeze([
+  'gemini-3.8-flash',
+  'gemini-3.5-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-flash-latest',
+]);
+
+/** The id to call for a requested Gemini id: the same id, or the default when it is retired. */
+export function liveGeminiModel(model) {
+  return RETIRED_GEMINI_MODELS.includes(model) ? DEFAULT_GEMINI_RUNTIME_MODEL : model;
+}
 const API_HOST = 'https://generativelanguage.googleapis.com';
 // Gemini counts thinking inside maxOutputTokens; Claude-sized budgets (400) would be
 // spent thinking. A floor keeps the visible text the call site asked for.
@@ -78,13 +92,20 @@ function supportsThinkingLevel(model) {
  * xhigh is the high-stakes-judgment lane. It used to fall through to low.
  *
  * gemini-4-hydrogen at medium holds the first bubble past the find budget.
- * Every parent reply stays at low, including Flash: medium on that lane is the
- * 30s screen read. Intake triage on hydrogen stays at low. Gemini 4 has no
+ * Every parent reply stays at low: medium on that lane is the 30s screen read.
+ * Hydrogen reads on the background classes stay at low too. Gemini 4 has no
  * lower legal level (MINIMAL and thinkingBudget both 400).
  */
+const HYDROGEN_LOW_CLASSES = new Set([
+  'background_classify_extract',
+  'vision_photos_flyers',
+  'triage_relevance',
+  'browser_signup_agent',
+]);
+
 function thinkingLevelFor(model, params, taskClass) {
   if (taskClass === 'parent_reply') return 'low';
-  if (model === 'gemini-4-hydrogen' && taskClass === 'background_classify_extract') return 'low';
+  if (model === 'gemini-4-hydrogen' && HYDROGEN_LOW_CLASSES.has(taskClass)) return 'low';
   const effort = params.output_config?.effort;
   if (params.thinking?.type === 'disabled' || !params.thinking) return 'low';
   if (effort === 'max' || effort === 'xhigh') return 'high';
@@ -615,14 +636,14 @@ export function createGeminiClient(options = {}) {
   const apiKey = options.apiKey ?? geminiRuntimeAuth(env);
   const streamIdleTimeout = options.streamIdleTimeout ?? STREAM_IDLE_TIMEOUT_MS;
   const fetchImpl = fetchWithStreamIdle(options.fetch ?? globalThis.fetch, streamIdleTimeout);
-  const defaultModel = options.model ?? DEFAULT_GEMINI_RUNTIME_MODEL;
+  const defaultModel = liveGeminiModel(options.model ?? DEFAULT_GEMINI_RUNTIME_MODEL);
   const taskClass = options.taskClass;
   const timeout = options.timeout ?? 60_000;
   const maxRetries = options.maxRetries ?? 1;
 
   function modelFor(params) {
     const model = params?.model;
-    return typeof model === 'string' && model.startsWith('gemini-') ? model : defaultModel;
+    return typeof model === 'string' && model.startsWith('gemini-') ? liveGeminiModel(model) : defaultModel;
   }
 
   async function post(model, method, body, requestOptions = {}) {
