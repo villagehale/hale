@@ -346,12 +346,13 @@ export function offerSignupTool(ports: SignupOfferToolPorts): RegisteredTool {
       // offer that stopped at the login) reuses that offer. Its class name stands, and
       // the parent's own message is never stored or written as the class name.
       const offers = schema.authorizedSignupOffers;
-      const [earlierLink] = await ports.database
+      const [earlierRow] = await ports.database
         .select({
           id: offers.id,
           status: offers.status,
           activityLabel: offers.activityLabel,
           sessions: offers.sessions,
+          authorizedSessionId: offers.authorizedSessionId,
         })
         .from(offers)
         .where(
@@ -364,6 +365,12 @@ export function offerSignupTool(ports: SignupOfferToolPorts): RegisteredTool {
         )
         .orderBy(desc(offers.createdAt))
         .limit(1);
+      // A handed-back offer with no authorized session is one the parent declined (a decline
+      // never carries a session). It stays closed: this turn asks fresh instead of reopening it.
+      const earlierLink =
+        earlierRow && !(earlierRow.status === 'handed_back' && earlierRow.authorizedSessionId === null)
+          ? earlierRow
+          : undefined;
       if (earlierLink) {
         const kept = earlierLink.activityLabel?.trim() || null;
         activityLabel = kept && !sameWords(kept, ports.parentWords) ? kept : null;

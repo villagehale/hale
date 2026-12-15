@@ -7,6 +7,7 @@ import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
 import { type RecordedSignupOffer, offerSignupTool } from './offer-tool';
+import { signupOfferViolations } from './offer-writer';
 import {
   type SignupSupersedeReader,
   type SupersedeReadInput,
@@ -739,5 +740,105 @@ describe('a follow-up about an enroll link this parent already sent', () => {
     expect(writer.facts).toHaveLength(1);
     expect(writer.facts[0]?.evidence).toBe('Gymnastics - Beginner');
     expect(writer.facts[0]?.evidence).not.toContain(words);
+  });
+
+  it('goes out with no class name when the enroll offer has none: the link identifies the class', async () => {
+    const seeded = await seedFamily(db.database);
+    const childId = await seedChild(db.database, seeded.familyId, 'Leo', 84, undefined, NOW);
+    const [enroll] = await db.database
+      .insert(schema.authorizedSignupOffers)
+      .values({
+        familyId: seeded.familyId,
+        childId,
+        parentUserId: seeded.parentUserId,
+        activityKey: 'reg-nolabel',
+        activityLabel: null,
+        providerHost: 'anc.ca.apm.activecommunities.com',
+        registrationUrl: ENROLL,
+        sessions: [
+          { id: '208717', label: '208717', startsAt: '', endsAt: '', full: false, priceCents: null },
+        ],
+        approvedPriceCents: null,
+        status: 'handed_back',
+        authorizedSessionId: '208717',
+      })
+      .returning({ id: schema.authorizedSignupOffers.id });
+    if (!enroll) throw new Error('no enroll offer');
+    const words = 'So can you sign Leo up for the class I sent?';
+    const writer = echoOfferWriter();
+    const recorded: RecordedSignupOffer[] = [];
+    const tool = offerSignupTool({
+      database: db.database,
+      familyId: seeded.familyId,
+      parentUserId: seeded.parentUserId,
+      now: NOW,
+      parentWords: `${words} ${ENROLL}`,
+      optOutUnread: false,
+      audience: 'direct',
+      linksThisTurn: () => [],
+      writer,
+      onRecorded: (offer) => recorded.push(offer),
+    });
+    const result = (await invokeTool(
+      tool,
+      { child: 'Leo', activity: words, source: 'chat', registrationUrl: ENROLL, evidence: words, approvedPriceCents: null },
+      { familyId: seeded.familyId, actor: seeded.parentUserId },
+      { writeAudit: async () => {} },
+    )) as { recorded: boolean; offerId?: string };
+    expect(result.recorded).toBe(true);
+    expect(result.offerId).toBe(enroll.id);
+    expect(recorded).toHaveLength(1);
+    expect(writer.facts[0]?.evidence).toBe(ENROLL);
+    // The writer's own gate does not block it: no class name, no parent message as the class.
+    expect(
+      signupOfferViolations(`Want me to try signing Leo up? ${ENROLL}`, writer.facts[0] as never),
+    ).toEqual([]);
+  });
+
+  it('does not reopen an offer the parent declined', async () => {
+    const seeded = await seedFamily(db.database);
+    const childId = await seedChild(db.database, seeded.familyId, 'Leo', 84, undefined, NOW);
+    const [declined] = await db.database
+      .insert(schema.authorizedSignupOffers)
+      .values({
+        familyId: seeded.familyId,
+        childId,
+        parentUserId: seeded.parentUserId,
+        activityKey: 'reg-declined',
+        activityLabel: 'Gymnastics - Beginner',
+        providerHost: 'anc.ca.apm.activecommunities.com',
+        registrationUrl: ENROLL,
+        sessions: [
+          { id: '208717', label: '208717', startsAt: '', endsAt: '', full: false, priceCents: null },
+        ],
+        approvedPriceCents: null,
+        status: 'handed_back',
+        authorizedSessionId: null,
+      })
+      .returning({ id: schema.authorizedSignupOffers.id });
+    if (!declined) throw new Error('no offer');
+    const tool = offerSignupTool({
+      database: db.database,
+      familyId: seeded.familyId,
+      parentUserId: seeded.parentUserId,
+      now: NOW,
+      parentWords: `Actually, let's do Gymnastics - Beginner after all ${ENROLL}`,
+      optOutUnread: false,
+      audience: 'direct',
+      linksThisTurn: () => [ENROLL] as never,
+      writer: echoOfferWriter(),
+      onRecorded: () => {},
+    });
+    await invokeTool(
+      tool,
+      { child: 'Leo', activity: 'Gymnastics - Beginner', source: 'chat', registrationUrl: ENROLL, evidence: 'Gymnastics - Beginner', approvedPriceCents: null },
+      { familyId: seeded.familyId, actor: seeded.parentUserId },
+      { writeAudit: async () => {} },
+    );
+    const [row] = await db.database
+      .select({ status: schema.authorizedSignupOffers.status })
+      .from(schema.authorizedSignupOffers)
+      .where(eq(schema.authorizedSignupOffers.id, declined.id));
+    expect(row?.status).toBe('handed_back');
   });
 });
