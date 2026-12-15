@@ -150,8 +150,16 @@ async function compose(mods, fixture, client) {
       return outcome.status === 'composed' ? { texts: [outcome.body], facts: input } : null;
     }
     case 'email_alert': {
+      const noticeFixture = EMAIL_ALERT_NOTICE_FIXTURES.find(
+        (entry) => entry.id === input.fixtureId,
+      );
       const facts = emailAlertFacts(mods.email, input.fixtureId);
-      const notice = await mods.email.composeEmailAlertNotice(client, facts, FAMILY);
+      const notice = await mods.email.composeEmailAlertNotice(
+        client,
+        facts,
+        FAMILY,
+        noticeFixture?.body ?? null,
+      );
       return notice.send ? { texts: [notice.text], facts } : null;
     }
     case 'workstream': {

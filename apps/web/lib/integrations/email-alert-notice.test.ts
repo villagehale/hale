@@ -14,6 +14,7 @@ import {
   emailAlertNoticeFacts,
   emailAlertNoticeRefusals,
   emailAlertNoticeUserMessage,
+  gmailMessagePermalink,
   offerMismatch,
   quietBeforeWriting,
   readEmailAlertNotice,
@@ -201,11 +202,13 @@ describe('emailAlertNoticeFacts', () => {
         event: { title: 'a message about school', childRef: 'child-robin' },
       }),
       otherHaleFamiliesGoing: 2,
+      sourceUrl: 'https://mail.google.com/mail/u/0/#all/msg-hidden',
     });
     expect(hidden.private).toBe(true);
     expect(hidden.children).toEqual([]);
     expect(hidden.offer).toBeNull();
     expect(hidden.otherHaleFamiliesGoing).toBeNull();
+    expect(hidden.sourceUrl).toBeUndefined();
     expect(hidden.email).toEqual({
       sender: null,
       arrivedOn: null,
@@ -275,6 +278,21 @@ describe('emailAlertNoticeRefusals', () => {
     expect(emailAlertNoticeRefusals(`${'a'.repeat(1200)}?`)).toEqual([]);
     expect(emailAlertNoticeRefusals('See https://maple.example. Add it?')).toEqual(['link']);
     expect(emailAlertNoticeRefusals(`${'好'.repeat(150)}?`)).toEqual([]);
+  });
+
+  it('builds the Gmail permalink from the message id alone', () => {
+    expect(gmailMessagePermalink('msg-bramble-skate')).toBe(
+      'https://mail.google.com/mail/u/0/#all/msg-bramble-skate',
+    );
+  });
+
+  it('allows the handed Gmail permalink and still refuses any other link', () => {
+    const mail = 'https://mail.google.com/mail/u/0/#all/msg-bramble-skate';
+    expect(emailAlertNoticeRefusals(`Saturday skate at North Rink.\n\n${mail}`, mail)).toEqual([]);
+    expect(
+      emailAlertNoticeRefusals(`Saturday skate.\n\n${mail}\n\nhttps://maple.example/rsvp`, mail),
+    ).toEqual(['link']);
+    expect(emailAlertNoticeRefusals(`See ${mail}`, null)).toEqual(['link']);
   });
 });
 

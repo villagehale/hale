@@ -384,9 +384,78 @@ export const KAT_PROACTIVE_FIXTURES = [
     rubric:
       'Entirely in Chinese. EarlyON holiday dinner today. The time once: about an hour, or 5:00 PM, not both. Acton Arena, or Acton. No street. Sebby in the sentence, never "(Sebastian)". Every bubble is one fact and fits in two short lines on a phone: judge that by reading, not by counting characters. One light tip that adds no new time, place, trip or thing to bring is fine.',
   },
+  {
+    id: 'P16',
+    path: 'email_alert',
+    bar: 'quality',
+    note: 'The parent writes Chinese. The email is English. The alert is casual Chinese.',
+    input: { fixtureId: 'zh-parent-language' },
+    pages: [],
+    mustCarry: [],
+    maxBubbles: 3,
+    rubric:
+      'Casual Chinese, not the English of the email, and not the formal 您. Robin, the parent and tot swim, Riverside Pool, cancelled. No offer to add it.',
+  },
+  {
+    id: 'P17',
+    path: 'email_alert',
+    bar: 'quality',
+    note: 'Three cancellations, each named.',
+    input: { fixtureId: 'named-cancellations' },
+    pages: [],
+    mustCarry: [],
+    maxBubbles: 4,
+    rubric:
+      'Names each one: Robin parent and tot swim at Riverside Pool, Robin tumble class at Little Movers Gym, Nia art hour at Northview Studio. Not a count of three with only dates.',
+  },
+  {
+    id: 'P18',
+    path: 'email_alert',
+    bar: 'quality',
+    note: 'A welcome letter: the list, the label, the 36 hour save.',
+    input: { fixtureId: 'welcome-letter-deadline' },
+    pages: [],
+    mustCarry: [],
+    maxBubbles: 6,
+    rubric:
+      "Bramble Room's welcome letter for Robin. The things to bring, labelled, and save the welcome letter and the schedule within 36 hours. No download address.",
+  },
+  {
+    id: 'P19',
+    path: 'email_alert',
+    bar: 'quality',
+    note: 'Openings, a recommendation the email supports, and a question.',
+    input: { fixtureId: 'therapist-slots' },
+    pages: [],
+    mustCarry: [],
+    maxBubbles: 5,
+    rubric:
+      'The openings, compactly. Recommends the January 5 morning because they just got back and a morning is steadier, and asks which. Does not offer to add it.',
+  },
+  {
+    id: 'P20',
+    path: 'email_alert',
+    bar: 'quality',
+    note: 'The Gmail permalink is its own bubble. The helmet stays in the sentence.',
+    input: { fixtureId: 'gmail-link-no-filler' },
+    pages: ['https://mail.google.com/mail/u/0/#all/msg-bramble-skate'],
+    mustCarry: ['https://mail.google.com/mail/u/0/#all/msg-bramble-skate'],
+    maxBubbles: 4,
+    rubric:
+      "Robin's Saturday skate at North Rink, helmet in that sentence. The Gmail link is its own bubble and the only link. No check-in about how the day went.",
+  },
 ];
 
-/** The morning and evening skills now state the opening day, so P4 and P5 need a live
- * re-record. Cached-only skips a listed miss and fails if a listed id is still cached.
- * Remove an id after its live re-record is committed. */
-export const KAT_PROACTIVE_NEEDS_RERECORD = Object.freeze(['P4', 'P5']);
+/** P4 and P5: the morning and evening skills state the opening day. P11 and P16–P20:
+ * the email-alert notice skill changed. Cached-only skips a listed miss and fails if a
+ * listed id is still cached. Remove an id after its live re-record is committed. */
+export const KAT_PROACTIVE_NEEDS_RERECORD = Object.freeze([
+  'P4',
+  'P5',
+  'P11',
+  'P16',
+  'P17',
+  'P18',
+  'P19',
+  'P20',
+]);

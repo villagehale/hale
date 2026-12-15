@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { type Database, householdFamilyEvent, schema } from '@hale/db';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { splitBlankLineBubbles } from '~/lib/channel/blank-line-bubbles';
 import { f14EnabledFor } from '~/lib/channel/f14';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { laneEnabled } from '~/lib/channel/lanes';
@@ -90,6 +91,7 @@ import {
   type EmailAlertNotice,
   type EmailAlertNoticeFacts,
   emailAlertNoticeFacts,
+  gmailMessagePermalink,
   quietBeforeWriting,
 } from './email-alert-notice';
 import {
@@ -1080,6 +1082,9 @@ export async function alertParentForEmail(
     if (judged.outcome === 'clash') clashes = judged.clashes;
   }
 
+  // The parent's own message. A private email stays facts-only, so the link is not handed.
+  const sourceUrl =
+    extraction.teenContent || teenAttributed ? null : gmailMessagePermalink(messageId);
   const facts = emailAlertNoticeFacts({
     from: input.envelope.from,
     subject: input.envelope.subject,
@@ -1105,6 +1110,7 @@ export async function alertParentForEmail(
     // The zone the clock was actually read in. A named zone that did not move the
     // instant is not a label on an unshifted time.
     ...(offer?.eventTimeZone ? { eventTimeZone: offer.eventTimeZone } : {}),
+    sourceUrl,
     now,
   });
   // ABOVE THE GATE: an email the writer will not text about leaves no hold receipt for a
@@ -1261,7 +1267,7 @@ export async function alertParentForEmail(
           templateKey: EMAIL_ALERT_TEMPLATE_KEY,
           what: notice.text,
           why: 'email_alert',
-          sourceUrl: null,
+          sourceUrl,
           worthlessAfter: eventAt ?? emailNewsWorthlessAfter(receivedAt, input.timeZone),
           parentRequested: false,
           dedupeKey,
@@ -1398,24 +1404,38 @@ export async function alertParentForEmail(
 
       let carried: 'sms' | 'imessage' = 'sms';
       let chatId: string | null = null;
-      try {
-        const sent = await sendResolvingNewChat(ports.transport, {
-          to,
-          body: withOptOut(wire, verdict.optOut),
-        });
-        providerMessageId = sent.providerMessageId;
-        if (sent.transport === 'imessage') {
-          carried = 'imessage';
-          chatId = sent.chatId ?? null;
+      // A blank line is a bubble the model already wrote. One paragraph stays one send.
+      const bubbles = splitBlankLineBubbles(wire);
+      const outgoing = bubbles.length > 0 ? bubbles : [wire];
+      for (let index = 0; index < outgoing.length; index += 1) {
+        try {
+          const sent = await sendResolvingNewChat(ports.transport, {
+            to,
+            body: withOptOut(outgoing[index] as string, verdict.optOut),
+          });
+          if (index === 0) {
+            providerMessageId = sent.providerMessageId;
+            if (sent.transport === 'imessage') {
+              carried = 'imessage';
+              chatId = sent.chatId ?? null;
+            }
+          }
+        } catch (err) {
+          if (index > 0) {
+            console.warn(
+              { familyId, bubble: index, err: err instanceof Error ? err.name : 'unknown' },
+              'email alert: a later bubble did not go',
+            );
+            break;
+          }
+          const code = readSendRefusal(err)?.code ?? 'unknown';
+          await database
+            .update(schema.channelMessages)
+            .set(failedSendPatch(code))
+            .where(eq(schema.channelMessages.id, claimed.id));
+          console.error({ familyId, code }, 'email alert: the provider refused the text');
+          return { alert: 'send_failed', booking: null, going: null };
         }
-      } catch (err) {
-        const code = readSendRefusal(err)?.code ?? 'unknown';
-        await database
-          .update(schema.channelMessages)
-          .set(failedSendPatch(code))
-          .where(eq(schema.channelMessages.id, claimed.id));
-        console.error({ familyId, code }, 'email alert: the provider refused the text');
-        return { alert: 'send_failed', booking: null, going: null };
       }
 
       await database

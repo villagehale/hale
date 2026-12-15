@@ -12,7 +12,7 @@ import { z } from 'zod';
 import { withLlmContext } from '~/lib/analytics/llm-trace';
 import { withZoneIfAway } from '~/lib/channel/coach/event-clock';
 import { loadCronSkill } from '~/lib/cron/skill';
-import { hasLinkShape, noteLinkGate } from '~/lib/format/link-shape';
+import { hasLinkBeyond, hasLinkShape, noteLinkGate } from '~/lib/format/link-shape';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import type { ExtractionKind, FamilyChildRef, SentinelClassification } from '~/lib/sentinel';
 import { stripEmailOnlyNoticeTokens } from './email-alert-notice-tokens';
@@ -96,6 +96,11 @@ export interface EmailAlertNoticeFacts {
   /** Notices already sent to this parent in this same 1:1, newest first. Context only. */
   recentNotices: string[];
   /**
+   * This message in the parent's own Gmail. Absent when Hale did not hand one,
+   * including a private email, so a facts object without it stays the same shape.
+   */
+  sourceUrl?: string;
+  /**
    * VIL-762 · set only when the appointment read found a clash. Absent otherwise,
    * so a flag-off notice is the same facts object as before.
    */
@@ -155,7 +160,7 @@ export function emailAlertNoticeFacts(input: {
   fromParentsOwnCalendar: boolean;
   offer: NoticeOffer | null;
   otherHaleFamiliesGoing: number | null;
-  /** The family's reply language (`families.primary_language`), any tag. */
+  /** The language this parent uses with Hale (`readParentLanguage`), not the email's. */
   language: string;
   /** The occasion's length when its source has an end (the matched calendar row). */
   durationMinutes: number | null;
@@ -171,6 +176,8 @@ export function emailAlertNoticeFacts(input: {
    * family's zone is the clock, and the facts JSON is unchanged.
    */
   eventTimeZone?: string;
+  /** Gmail permalink for this message. Omitted from the facts when absent or private. */
+  sourceUrl?: string | null;
   now: Date;
 }): EmailAlertNoticeFacts {
   const { extraction, timeZone } = input;
@@ -219,7 +226,13 @@ export function emailAlertNoticeFacts(input: {
     ...(input.clashes !== undefined && input.clashes.length > 0
       ? { clashes: input.clashes.map((clash) => ({ ...clash })) }
       : {}),
+    ...(hidden || !input.sourceUrl ? {} : { sourceUrl: input.sourceUrl }),
   };
+}
+
+/** This message in the parent's own Gmail. The id is Gmail's, not a fact from the body. */
+export function gmailMessagePermalink(messageId: string): string {
+  return `https://mail.google.com/mail/u/0/#all/${encodeURIComponent(messageId)}`;
 }
 
 /** The family's wall-clock moment for an instant. Shared with the appointment read. */
@@ -267,15 +280,18 @@ export function emailAlertNoticeUserMessage(
 }
 
 /**
- * Structural refusals only, never wording or length: empty, or a link. Whether the text
- * asks to add it is the model's own structured `asks_to_add`, held to the offer row in
- * {@link readEmailAlertNotice} — a question with no row behind it makes every bare YES in
- * the household ambiguous (#649), and an offer row with no ask is a CTA nobody saw.
+ * Structural refusals only, never wording or length: empty, or a link other than the
+ * permalink the facts handed. Whether the text asks to add it is the model's own
+ * structured `asks_to_add`, held to the offer row in {@link readEmailAlertNotice} — a
+ * question with no row behind it makes every bare YES in the household ambiguous (#649),
+ * and an offer row with no ask is a CTA nobody saw.
  */
-export function emailAlertNoticeRefusals(text: string): string[] {
+export function emailAlertNoticeRefusals(text: string, sourceUrl?: string | null): string[] {
   const body = text.trim();
   if (body === '') return ['empty'];
-  if (hasLinkShape(body)) {
+  const handed = sourceUrl && sourceUrl.trim() !== '' ? [sourceUrl.trim()] : [];
+  const linked = handed.length > 0 ? hasLinkBeyond(body, handed) : hasLinkShape(body);
+  if (linked) {
     noteLinkGate('email-alert', 'redraft');
     return ['link'];
   }
@@ -329,7 +345,10 @@ export function readEmailAlertNotice(
   if (body != null && body !== '') {
     text = stripEmailOnlyNoticeTokens(text, JSON.stringify(facts));
   }
-  const refusals = [...emailAlertNoticeRefusals(text), ...offerMismatch(answer.asks_to_add, facts)];
+  const refusals = [
+    ...emailAlertNoticeRefusals(text, facts.sourceUrl),
+    ...offerMismatch(answer.asks_to_add, facts),
+  ];
   if (refusals.length > 0) return { refused: refusals };
   return { notice: { send: true, text } };
 }
