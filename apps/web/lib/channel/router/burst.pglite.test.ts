@@ -414,7 +414,7 @@ describe('the settle', () => {
     }
   });
 
-  it('puts a sibling it kept apart back, while that sibling’s intake can still queue it', async () => {
+  it('answers a landed link with the ask, even when the reader keeps them apart', async () => {
     vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
     try {
       const fam = await seedFamily(db.database, 'Linq Kept Apart');
@@ -445,14 +445,17 @@ describe('the settle', () => {
       const reader = scriptedReader(keepApart);
       const p = ports(reader);
 
-      const plan = await planBurst(db.database, p, jobFor(fam, m1), 'fresh');
+      const plan = anchorOf(await planBurst(db.database, p, jobFor(fam, m1), 'fresh'));
 
-      expect(plan).toMatchObject({ kind: 'lone', why: 'kept_apart' });
+      expect(plan.members.map((member) => member.body)).toEqual([
+        'Can you sign Leo up for this?',
+        url,
+      ]);
       const left = await db.database
         .select({ id: schema.channelMessages.id })
         .from(schema.channelMessages)
         .where(eq(schema.channelMessages.providerMessageId, urlProvider));
-      expect(left).toEqual([]);
+      expect(left).toHaveLength(1);
     } finally {
       vi.unstubAllEnvs();
     }
@@ -501,42 +504,48 @@ describe('reading and folding', () => {
     expect(await ledger.stageOf({ familyId: fam.familyId, channelMessageId: m1 })).toBe('fresh');
   });
 
-  it('leaves texts the reader keeps apart alone: no fold rows, each its own turn', async () => {
+  it('answers both texts in one turn when the reader keeps them apart', async () => {
     const fam = await seedFamily(db.database, 'Two Asks');
     const m1 = await text(fam, 'is swim still on thursday?', T0);
     const m2 = await text(fam, 'can you find a saturday art class', T0 + 600);
     clock = T0 + 4_000;
-
-    const plan = await planBurst(
-      db.database,
-      ports(scriptedReader(keepApart)),
-      jobFor(fam, m1),
-      'fresh',
-    );
-
-    expect(plan).toEqual({ kind: 'lone', waitedMs: 0, why: 'kept_apart' });
-    expect(await claimRows(m2)).toEqual([]);
-    expect(await foldRows(m2)).toEqual([]);
-    const ledger = auditTurnLedger(db.database);
-    expect(await ledger.stageOf({ familyId: fam.familyId, channelMessageId: m2 })).toBe('fresh');
-  });
-
-  it('folds only the anchor’s own group; the rest wait for their own job', async () => {
-    const fam = await seedFamily(db.database, 'Three');
-    const m1 = await text(fam, 'find piano for Ada', T0);
-    const m2 = await text(fam, 'is swim on thursday', T0 + 400);
-    const m3 = await text(fam, 'make that guitar not piano', T0 + 800);
-    clock = T0 + 4_000;
-    const reader = scriptedReader(() => ({ status: 'read', groups: [['m1', 'm3'], ['m2']] }));
+    const reader = scriptedReader(keepApart);
 
     const plan = anchorOf(await planBurst(db.database, ports(reader), jobFor(fam, m1), 'fresh'));
 
-    expect(plan.members.map((m) => m.channelMessageId)).toEqual([m1, m3]);
+    expect(plan.members.map((m) => m.channelMessageId)).toEqual([m1, m2]);
+    expect(plan.members.map((m) => m.body)).toEqual([
+      'is swim still on thursday?',
+      'can you find a saturday art class',
+    ]);
+    expect(reader.calls).toHaveLength(1);
+    const ledger = auditTurnLedger(db.database);
+    expect(await ledger.stageOf({ familyId: fam.familyId, channelMessageId: m2 })).toBe('folded');
+    expect(await ledger.stageOf({ familyId: fam.familyId, channelMessageId: m1 })).toBe('fresh');
+  });
+
+  it('answers a three-text burst in one turn, in the order sent, with nothing skipped', async () => {
+    const fam = await seedFamily(db.database, 'Three Together');
+    const m1 = await text(fam, 'is swim still on thursday?', T0);
+    const m2 = await text(fam, 'what should I budget', T0 + 400);
+    const m3 = await text(fam, 'and can you find a saturday art class', T0 + 800);
+    clock = T0 + 4_000;
+    const reader = scriptedReader(() => ({ status: 'read', groups: [['m1'], ['m2'], ['m3']] }));
+
+    const plan = anchorOf(await planBurst(db.database, ports(reader), jobFor(fam, m1), 'fresh'));
+
+    expect(reader.calls).toHaveLength(1);
+    expect(plan.members.map((m) => m.channelMessageId)).toEqual([m1, m2, m3]);
+    expect(plan.members.map((m) => m.body)).toEqual([
+      'is swim still on thursday?',
+      'what should I budget',
+      'and can you find a saturday art class',
+    ]);
     expect(plan.replyTo.channelMessageId).toBe(m3);
-    expect(await foldRows(m2)).toEqual([]);
-    // m2's own job re-reads itself plus newer untouched texts: m3 is folded, so it is alone.
-    const second = await planBurst(db.database, ports(reader), jobFor(fam, m2), 'fresh');
-    expect(second).toEqual({ kind: 'lone', waitedMs: 0, why: 'alone' });
+    const ledger = auditTurnLedger(db.database);
+    expect(await ledger.stageOf({ familyId: fam.familyId, channelMessageId: m2 })).toBe('folded');
+    expect(await ledger.stageOf({ familyId: fam.familyId, channelMessageId: m3 })).toBe('folded');
+    expect(await ledger.stageOf({ familyId: fam.familyId, channelMessageId: m1 })).toBe('fresh');
   });
 
   it('reads everything as one turn when the reader cannot answer, and names why', async () => {
@@ -836,6 +845,7 @@ describe('a re-driven anchor', () => {
     await planBurst(db.database, ports(reader), jobFor(fam, m1), 'fresh');
 
     expect(await foldedMemberIds(db.database, { familyId: fam.familyId, anchorId: m1 })).toEqual([
+      m2,
       m3,
     ]);
     expect(await foldedMemberIds(db.database, { familyId: fam.familyId, anchorId: m2 })).toEqual(

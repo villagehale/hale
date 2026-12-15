@@ -37,10 +37,9 @@ import {
  * BACK-TO-BACK TEXTS ARE ONE TURN (phase 1: settle, read, fold).
  *
  * A parent who types "$600 budget for a fall program", then "$900", gets one answer
- * threaded under the $900, not a $600 answer followed by a correction. Two unrelated asks
- * still get two answers, each under its own text. Nothing is dropped: a text is either
- * read into this turn or left for its own job, which runs next under the same per-parent
- * key.
+ * threaded under the $900, not a $600 answer followed by a correction. A burst that
+ * settles is one turn, in the order the texts were sent, including when the asks
+ * are unrelated. Nothing in the burst is left for a later job.
  *
  * Everything happens at the top of the FIRST attempt of the turn that holds the parent's
  * key, before any gate reads a word. The merged words then go through every gate — the
@@ -59,11 +58,11 @@ import {
  *   whose body cannot be read, and one whose intake has already finished without a row,
  *   does not hold the turn. A lone text with no such sibling returns at once. These are
  *   reading-latency settings, never a send rule.
- *   READ. Two or more texts: the model groups them by ask (burst-reader.ts).
- *   FOLD. Each other text in THIS text's group is claimed (the answer-claims table is the
+ *   READ. Two or more texts: the reader still runs (burst-reader.ts). Its groups do not
+ *   drop a text out of the turn.
+ *   FOLD. Every other text in the burst is claimed (the answer-claims table is the
  *   arbiter) and gets an `sms_turn_folded` row naming this turn. Its own job then reads
- *   `folded` at GATE 0 and stops. Texts in other groups are untouched; their own jobs
- *   come next and run this same plan over themselves.
+ *   `folded` at GATE 0 and stops. The parent's words go out in one answer, in send order.
  *
  * Group chats are out of phase 1: each sender has their own key, and other families read
  * the group.
@@ -726,22 +725,22 @@ export async function planBurst(
     })),
     previousHaleLine: await lastHaleLine(database, anchorRef),
   });
-  const group =
-    reading.status === 'read' ? reading.groups.find((g) => g.includes(refs[0] ?? '')) : undefined;
-  const read: BurstReadOutcome = group ? 'read' : 'reader_unavailable';
-  if (!group) {
+  const read: BurstReadOutcome = reading.status === 'read' ? 'read' : 'reader_unavailable';
+  if (reading.status !== 'read') {
     ports.log.warn(
       {
         channelMessageId: job.channel_message_id,
         familyId: job.family_id,
         outcome: 'reader_unavailable',
-        reason: reading.status === 'unavailable' ? reading.reason : 'anchor_ungrouped',
+        reason: reading.reason,
         burstSize: members.length,
       },
       'inbound burst: reader could not group the texts, reading them as one turn',
     );
   }
-  const together = members.filter((_, index) => (group ?? refs).includes(refs[index] ?? ''));
+  // Every text that settled is answered here, in the order it was sent. A reader
+  // that splits the burst does not leave a text for a later turn.
+  const together = members;
   const others = together.filter((member) => member !== anchor);
   if (others.length === 0) {
     await releaseUnclaimedLandings(database, ports, landed, new Set());

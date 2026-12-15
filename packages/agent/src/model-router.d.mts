@@ -18,8 +18,9 @@ export interface TaskRoute extends ProviderModel {
 }
 
 /** Parent-reply Bedrock peer. Other classes stay on the Opus failover. */
-export const PARENT_REPLY_FAILOVER_MODEL: 'us.anthropic.claude-haiku-4-5-20251001-v1:0';
-export const PARENT_REPLY_FAILOVER_TIMEOUT_MS: 6000;
+export const PARENT_REPLY_FAILOVER_MODEL: 'us.anthropic.claude-sonnet-4-6';
+export const PARENT_REPLY_FAILOVER_TIMEOUT_MS: 25000;
+export const PARENT_REPLY_FAILOVER_THINKING_TOKENS: 2048;
 
 export function parseProviderModel(spec: string, label: string): ProviderModel;
 

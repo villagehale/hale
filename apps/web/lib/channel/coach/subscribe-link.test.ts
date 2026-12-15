@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { settingsFoundingHref } from '~/lib/billing/founding-href';
+import { joinHref } from '~/lib/billing/founding-href';
 import { foreignLinks } from '~/lib/format/link-shape';
-import {
-  shareSubscribeLinkTool,
-  subscribeBlock,
-  subscribeLineViolations,
-} from './subscribe-link';
+import { shareSubscribeLinkTool, subscribeBlock, subscribeLineViolations } from './subscribe-link';
 
 const FAMILY = '3f2504e0-4f89-11d3-9a0c-0305e82c3301';
 const NOW = new Date('2026-12-15T18:00:00.000Z');
@@ -29,7 +25,8 @@ describe('share_subscribe_link', () => {
     await expect(tool.handler({ line }, { toolUseId: 't' } as never)).resolves.toEqual({
       shared: true,
     });
-    expect(shares).toEqual([{ line, link: `${ORIGIN}${settingsFoundingHref({})}` }]);
+    expect(shares).toEqual([{ line, link: `${ORIGIN}${joinHref()}` }]);
+    expect(new URL(shares[0]!.link).host).toBe('app.villagehale.com');
     const sent = subscribeBlock(shares[0]!);
     expect(foreignLinks(sent, { handed: [shares[0]!.link], words: [], email: null })).toEqual([]);
     expect(sent).not.toMatch(/don'?t have a link/i);

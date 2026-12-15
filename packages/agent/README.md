@@ -2,7 +2,8 @@
 
 `src/model-router.mjs` chooses the provider for a task class. With no
 `MODEL_ROUTE_*`, `MODEL_FALLBACK_*`, `MODEL_ROUTES`, or `LLM_PROVIDER`, every
-class goes to Gemini. A Gemini failure fails over to Bedrock Haiku 4.5.
+class goes to Gemini. A Gemini failure on parent_reply fails over to Bedrock
+Sonnet 4.6. Other classes fail over to Bedrock Opus 4.6.
 Direct Anthropic and a Claude model on the AI Gateway are rejected.
 `messages.stream` returns its stream object on the same turn.
 

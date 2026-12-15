@@ -247,6 +247,7 @@ import {
   SIDE_TURN_LAPSED,
   type SideTurnPorts,
   type SideTurnWatch,
+  sendAfterEarlier,
   watchSideTurns,
 } from './side-turn';
 import { type SmokeAlarmClaim, classifyTurnFailure, considerSmokeAlarm } from './smoke-alarm';
@@ -1018,7 +1019,16 @@ export async function routeChannelMessage(
   const queries = turnQuerySignal(signal);
   const trailed: Promise<unknown>[] = [];
   const turnDeps = detachWorkstream(deps, trailed);
-  const wait: TurnWait = { end: async () => undefined, side: null };
+  let releaseEarlier = () => {};
+  const earlierOutbound = new Promise<void>((resolve) => {
+    releaseEarlier = resolve;
+  });
+  const wait: TurnWait = {
+    end: async () => undefined,
+    side: null,
+    earlierOutbound,
+    releaseEarlier,
+  };
   // Flipped at the transport call, not when the reply is composed. A failure before
   // that call has not texted anyone. A failure after it must not run the coach again.
   const handoff: TurnHandoff = { happened: false, settle: null };
@@ -1091,10 +1101,14 @@ export async function routeChannelMessage(
     throw new TurnDeferred('turn_timeout', err);
   } finally {
     // Every exit, the deadline's included: no typing bubble left up after the turn is over.
-    await wait.end();
-    // A side turn still in flight ends before this job frees the parent's key, so its text
-    // cannot start its own turn meanwhile.
-    await wait.side?.stop();
+    try {
+      await wait.end();
+    } finally {
+      // Release before stop, so a side send that is waiting can finish, and stop can
+      // observe it. A later turn does not send before this one has finished.
+      wait.releaseEarlier();
+      await wait.side?.stop();
+    }
     // done() already logged and deleted. A timeout or a defer never reaches it,
     // and that was the turn whose stages were missing.
     logUnfinishedStages(deps, job);
@@ -1131,6 +1145,9 @@ function stageFields(
 interface TurnWait {
   end: () => Promise<void>;
   side: SideTurnWatch | null;
+  /** Resolves when this turn's own outbound is finished. */
+  earlierOutbound: Promise<void>;
+  releaseEarlier: () => void;
 }
 
 /** A reply this attempt has handed to the transport, and how the outer catch closes it. */
@@ -1218,11 +1235,16 @@ async function routeChannelMessageInner(
   );
   // From here a text that lands behind this turn may be answered beside it (side-turn.ts).
   // A side reply closes no open question, and keeps the one its own answer leaves.
-  wait.side = watchSideTurns(deps, job, burst, ({ pendingAsk, ...reply }) =>
-    sendReply(deps, {
-      ...reply,
-      openAsks: pendingAsk === null ? 'untouched' : { keeps: pendingAsk },
-    }).then((sent) => sent.channelMessageId),
+  wait.side = watchSideTurns(
+    deps,
+    job,
+    burst,
+    sendAfterEarlier(wait.earlierOutbound, ({ pendingAsk, ...reply }) =>
+      sendReply(deps, {
+        ...reply,
+        openAsks: pendingAsk === null ? 'untouched' : { keeps: pendingAsk },
+      }).then((sent) => sent.channelMessageId),
+    ),
   );
 
   const loaded = await deps.loadContext(deps.database, job);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { foreignLinks, hasLinkBeyond } from '~/lib/format/link-shape';
-import { joinHref, settingsFoundingHref } from './founding-href';
+import { joinHref } from './founding-href';
 import { PAID_PLANS_OPEN_ON, subscribeFact, subscribeOffer } from './subscribe-link';
 
 const FAMILY = '3f2504e0-4f89-11d3-9a0c-0305e82c3301';
@@ -13,7 +13,7 @@ const LIVE = {
 };
 
 describe('subscribeOffer', () => {
-  it('hands the founding checkout from the existing path builder when the promo flags are on', () => {
+  it('hands the join page on the app host when the promo flags are on', () => {
     const offer = subscribeOffer({
       familyId: FAMILY,
       now: NOW,
@@ -22,13 +22,14 @@ describe('subscribeOffer', () => {
     });
     expect(offer).toEqual({
       kind: 'link',
-      url: `${ORIGIN}${settingsFoundingHref({})}`,
+      url: `${ORIGIN}${joinHref()}`,
     });
     if (offer.kind !== 'link') return;
     const line = `Here is the link to start a paid plan. ${offer.url}`;
     expect(foreignLinks(line, { handed: [offer.url], words: [], email: null })).toEqual([]);
     expect(hasLinkBeyond(line, [offer.url])).toBe(false);
-    expect(offer.url).not.toContain('/join');
+    expect(new URL(offer.url).host).toBe('app.villagehale.com');
+    expect(new URL(offer.url).pathname).toBe('/join');
   });
 
   it('uses the join page only when founding checkout is closed and new-visitor checkout is open', () => {

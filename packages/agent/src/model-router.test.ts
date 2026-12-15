@@ -6,8 +6,10 @@ import { BEDROCK_FAILOVER_MODEL, createClaudeClient } from './claude-provider.mj
 import { DEFAULT_GEMINI_MODEL } from './gemini-grader.mjs';
 import { DEFAULT_GEMINI_RUNTIME_MODEL } from './gemini-provider.mjs';
 import {
-  TASK_CLASSES,
   PARENT_REPLY_FAILOVER_MODEL,
+  PARENT_REPLY_FAILOVER_THINKING_TOKENS,
+  PARENT_REPLY_FAILOVER_TIMEOUT_MS,
+  TASK_CLASSES,
   createRoutedClient,
   isFailoverError,
   resetProviderCircuits,
@@ -1430,7 +1432,18 @@ describe('createRoutedClient', () => {
     expect(system).toContain('Be brief.');
     expect(system).toContain('Hard formatting limit');
     expect(system).toContain('80 characters or fewer');
-    expect(bodies[0]?.body.thinking).toEqual({ type: 'disabled' });
+    const shaped = bodies[0]?.body as {
+      thinking?: unknown;
+      output_config?: { effort?: string; format?: unknown };
+      max_tokens?: number;
+    };
+    expect(shaped.thinking).toEqual({ type: 'adaptive' });
+    expect(shaped.output_config?.effort).toBe('low');
+    expect(shaped.output_config?.format).toEqual({
+      type: 'json_schema',
+      schema: { type: 'object' },
+    });
+    expect(shaped.max_tokens).toBe(8 + PARENT_REPLY_FAILOVER_THINKING_TOKENS);
     const logged = logs.map((line) => JSON.parse(line));
     expect(logged).toEqual(
       expect.arrayContaining([
@@ -1530,7 +1543,7 @@ describe('createRoutedClient', () => {
   ] as const;
 
   it.each(GEMINI_BEDROCK_LANES)(
-    '%s caller %s fails over to Bedrock Haiku 4.5',
+    '%s caller %s fails over to its Bedrock peer',
     async (taskClass, envKey, callerModel) => {
       resetProviderCircuits();
       const hosts: string[] = [];
@@ -1773,13 +1786,13 @@ describe('createRoutedClient', () => {
     env.MODEL_FALLBACK_PARENT_REPLY = 'bedrock:claude-opus-4-6';
     await client.messages.create(params);
     const bedrock = seen.filter((url) => url.includes('bedrock'));
-    expect(bedrock[0]).toContain('us.anthropic.claude-haiku-4-5-20251001-v1:0');
+    expect(bedrock[0]).toContain('us.anthropic.claude-sonnet-4-6');
     expect(bedrock[0]).not.toContain('claude-opus-4-6');
     expect(bedrock[1]).toContain('us.anthropic.claude-opus-4-6-v1');
     expect(bedrock[1]).not.toContain('claude-haiku-4-5');
   });
 
-  it('a parent reply that outruns Gemini fails over to Haiku inside 15s', async () => {
+  it('a parent reply that outruns Gemini fails over to Sonnet 4.6', async () => {
     resetProviderCircuits();
     const env: Record<string, string> = {
       GEMINI_API_KEY: 'AQ.test',
@@ -1816,17 +1829,16 @@ describe('createRoutedClient', () => {
         });
       },
     });
-    const started = Date.now();
     await client.messages.create({
       model: 'claude-haiku-5-5',
       max_tokens: 8,
       messages: [{ role: 'user' as const, content: 'hi' }],
     });
-    const elapsed = Date.now() - started;
     const bedrock = seen.filter((url) => url.includes('bedrock'));
-    expect(bedrock[0]).toContain('claude-haiku-4-5');
+    expect(bedrock[0]).toContain('claude-sonnet-4-6');
     expect(bedrock[0]).not.toContain('claude-opus-4-6');
-    expect(elapsed).toBeLessThan(15_000);
+    expect(bedrock[0]).not.toContain('claude-haiku-4-5');
+    expect(PARENT_REPLY_FAILOVER_TIMEOUT_MS).toBe(25_000);
   });
 
   function geminiSse(text: string) {

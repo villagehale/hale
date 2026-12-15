@@ -15,7 +15,7 @@ const KEYS = {
 };
 
 describe('fast reply client', () => {
-  it('routes the fast reply to the parent_reply model and fails over to Bedrock Haiku 4.5', () => {
+  it('routes the fast reply to the parent_reply model and fails over to Bedrock Sonnet 4.6', () => {
     const env = fastReplyRouteEnv(KEYS);
     expect(resolveTaskRoute('parent_reply', env)).toMatchObject({
       provider: 'gemini',
@@ -38,7 +38,7 @@ describe('fast reply client', () => {
     expect(env.MODEL_FALLBACK_PARENT_REPLY).toContain(FAST_REPLY_FALLBACK_MODEL);
   });
 
-  it('asks the parent_reply model first and Bedrock Haiku 4.5 when it returns 503', async () => {
+  it('asks the parent_reply model first and Bedrock Sonnet 4.6 when it returns 503', async () => {
     const hosts: string[] = [];
     const fetchImpl = (async (url: string | URL | Request) => {
       const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
@@ -61,7 +61,7 @@ describe('fast reply client', () => {
     expect(hosts[0]).toContain('gemini-4-hydrogen');
     expect(hosts[0]).not.toContain('gemini-3.8-flash');
     expect(hosts[1]).toContain('bedrock');
-    expect(hosts[1]).toContain('claude-haiku-4-5');
+    expect(hosts[1]).toContain('claude-sonnet-4-6');
     expect(hosts[1]).not.toContain('claude-opus-4-6');
     expect(hosts.some((href) => href.includes('ai-gateway.vercel.sh'))).toBe(false);
   });

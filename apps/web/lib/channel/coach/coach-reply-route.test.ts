@@ -25,7 +25,7 @@ describe('coach parent reply route', () => {
     expect(servedParentReplyModel({ VERCEL_ENV: 'production' })).toBe('gemini-4-hydrogen');
   });
 
-  it('fails a hydrogen miss over to Bedrock Haiku 4.5 and leaves the route on hydrogen', () => {
+  it('fails a hydrogen miss over to Bedrock Sonnet 4.6 and leaves the route on hydrogen', () => {
     const env = coachReplyRouteEnv({ GEMINI_API_KEY: 'AQ.test' });
     expect(resolveTaskRoute('parent_reply', env)).toMatchObject({
       provider: 'gemini',

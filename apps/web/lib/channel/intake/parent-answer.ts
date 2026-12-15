@@ -20,11 +20,15 @@ export type ParentAnswerProblem = 'argued_name' | 'reasked' | 'expecting_age';
 export function draftAnswerProblem(draft: {
   arguedName?: boolean;
   reasked?: boolean;
+  /** They asked something this step was not asking, and the reply answers it. */
+  parentQuestion?: boolean;
   expecting?: boolean;
   stillAsksAge?: boolean;
 }): ParentAnswerProblem | null {
   if (draft.arguedName === true) return 'argued_name';
-  if (draft.reasked === true) return 'reasked';
+  // An answer plus the one still-open ask is not a bare repeat. The flag alone
+  // is, when they did not ask a side question.
+  if (draft.reasked === true && draft.parentQuestion !== true) return 'reasked';
   if (draft.expecting === true && draft.stillAsksAge === true) return 'expecting_age';
   return null;
 }

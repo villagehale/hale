@@ -49,7 +49,7 @@ export function shareSubscribeLinkTool(input: {
   return defineTool({
     name: 'share_subscribe_link',
     description:
-      "When a parent asks to subscribe, upgrade, or pay for Hale. `line` is your own sentence, with no URL. When checkout is live the real link is added after your message. When it is not, the result is paidPlansOpen and you say paid plans open on that date, plainly and warmly. Never say you do not have a link, and never write a URL.",
+      'When a parent asks to subscribe, upgrade, or pay for Hale, or asks if it is free, what it costs, or about plans. Answer from `plans` first, in your own words. `line` is your own sentence, with no URL. When checkout is live the real link is added after your message. When it is not, the result is paidPlansOpen and you say paid plans open on that date, plainly and warmly. Never say you do not have a link, and never write a URL.',
     inputSchema: z.object({ line: z.string().min(1) }),
     inputExamples: [{ line: 'Here is the link to start a paid plan.' }],
     monetary: false,

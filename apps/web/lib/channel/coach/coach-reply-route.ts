@@ -37,7 +37,7 @@ export function servedParentReplyModel(
 /**
  * Env for the production coach client. The route stays the process
  * `parent_reply` route. When nothing has configured a fallback, a miss on
- * that route fails over to Bedrock Haiku 4.5. A fallback already set, including
+ * that route fails over to Bedrock Sonnet 4.6. A fallback already set, including
  * one in `MODEL_ROUTES`, is left as it is.
  */
 export function coachReplyRouteEnv(

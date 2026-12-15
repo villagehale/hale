@@ -3,8 +3,9 @@
 // the Anthropic API. An empty or whitespace MODEL_ROUTE_* throws bad_config at
 // client build. It does not fall back. A Gemini primary fails over on a
 // timeout, a 5xx, a 400, or a credit/quota error, even when
-// MODEL_FALLBACK_<CLASS> is unset. parent_reply's peer is Haiku 4.5, capped
-// at PARENT_REPLY_FAILOVER_TIMEOUT_MS. Every other class uses
+// MODEL_FALLBACK_<CLASS> is unset. parent_reply's peer is Sonnet 4.6, with
+// modest adaptive thinking, capped at PARENT_REPLY_FAILOVER_TIMEOUT_MS. Every
+// other class uses
 // BEDROCK_FAILOVER_MODEL (the us profile of Opus 4.6, env-overridable). A
 // Bedrock 429 or ThrottlingException waits
 // through two short jittered retries inside the turn budget, then the same
@@ -142,11 +143,31 @@ export function withShortBubbleReminder(params) {
   return params;
 }
 
+/**
+ * Sonnet 4.6 keeps adaptive thinking. Low effort and a little token headroom
+ * is the modest budget: Bedrock 4.6 has no budget_tokens field.
+ */
+function modestSonnetReply(params, model) {
+  if (typeof model !== 'string' || !model.includes('claude-sonnet-4-6')) return params;
+  const output =
+    params.output_config && typeof params.output_config === 'object'
+      ? { ...params.output_config }
+      : {};
+  output.effort = 'low';
+  const asked = typeof params.max_tokens === 'number' ? params.max_tokens : 0;
+  return {
+    ...params,
+    thinking: { type: 'adaptive' },
+    output_config: output,
+    max_tokens: asked + PARENT_REPLY_FAILOVER_THINKING_TOKENS,
+  };
+}
+
 export function prepareParentReply(params, taskClass, provider, model) {
   if (taskClass !== 'parent_reply') return params;
   if (provider !== 'bedrock') return params;
   if (typeof model !== 'string' || model.trim() === '') return params;
-  return withShortBubbleReminder(params);
+  return modestSonnetReply(withShortBubbleReminder(params), model);
 }
 
 /**
@@ -583,18 +604,21 @@ function fallbackUnavailable(err) {
  * The other provider. A Gemini lane's peer is the Bedrock failover model. A
  * Bedrock primary still peers with that class's Gemini model.
  */
-/** Parent replies fail over to Haiku 4.5. Other classes stay on the Opus failover. */
-export const PARENT_REPLY_FAILOVER_MODEL = 'us.anthropic.claude-haiku-4-5-20251001-v1:0';
-/** Cap on that Haiku call so Gemini's 8s attempt plus this stays under 15s. */
-export const PARENT_REPLY_FAILOVER_TIMEOUT_MS = 6_000;
+/** Parent replies fail over to Sonnet 4.6. Other classes stay on the Opus failover. */
+export const PARENT_REPLY_FAILOVER_MODEL = 'us.anthropic.claude-sonnet-4-6';
+/**
+ * Cap on that Sonnet call. A caller may ask for less. A real reply is worth
+ * the wait; this is not a latency gate.
+ */
+export const PARENT_REPLY_FAILOVER_TIMEOUT_MS = 25_000;
+/** Headroom so modest adaptive thinking is not the whole reply. */
+export const PARENT_REPLY_FAILOVER_THINKING_TOKENS = 2048;
 
 export function crossProviderPeer(route, _callerModel, taskClass, env = process.env) {
   if (!route) return null;
   if (route.provider === 'gemini') {
     const model =
-      taskClass === 'parent_reply'
-        ? PARENT_REPLY_FAILOVER_MODEL
-        : resolveBedrockFailoverModel(env);
+      taskClass === 'parent_reply' ? PARENT_REPLY_FAILOVER_MODEL : resolveBedrockFailoverModel(env);
     return { provider: 'bedrock', model };
   }
   if (route.provider === 'bedrock') {

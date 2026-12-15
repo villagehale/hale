@@ -19,6 +19,8 @@ import { familyHasAutonomyGrant, revokeAutonomyForKind } from '@hale/worker/memo
 import { eq } from 'drizzle-orm';
 import { recordAgentRun } from '~/lib/agent-run';
 import { llmFamilyContext, withLlmContext } from '~/lib/analytics/llm-trace';
+import { planFacts } from '~/lib/billing/plan-facts';
+import { subscribeFact } from '~/lib/billing/subscribe-link';
 import type { ActivityPromise } from '~/lib/channel/activity/commitment';
 import { createActivityFinder } from '~/lib/channel/activity/lane';
 import { bindActivityReader, productionActivityFamilyReader } from '~/lib/channel/activity/reader';
@@ -92,8 +94,6 @@ import { buildOutboundGatePorts } from '~/lib/channel/outbound-gate';
 import type { PlanOffer } from '~/lib/channel/plan/offer';
 import { resolveRecMorningWhere } from '~/lib/channel/rec-morning/match';
 import { type ReferralShare, referralBlock } from '~/lib/channel/referral/share';
-import { subscribeFact } from '~/lib/billing/subscribe-link';
-import { type SubscribeShare, subscribeBlock } from './subscribe-link';
 import {
   type ChannelCoachRuntime,
   type ChannelTurn,
@@ -231,6 +231,7 @@ import {
   toSmsBubbles,
   toSmsReply,
 } from './reply';
+import { type SubscribeShare, subscribeBlock } from './subscribe-link';
 import {
   type TurnOfferLedger,
   buildChannelCoachTools,
@@ -510,7 +511,7 @@ export interface ChannelCoachPorts {
   loadCalendarYesGrounding?(familyId: string): Promise<CalendarYesRead>;
   runAgent(args: RunAgentArgs): Promise<RunAgentResult>;
   /**
-   * The fast reply's client: Gemini, failing over to Bedrock Haiku 4.5. Absent uses
+   * The fast reply's client: Gemini, failing over to Bedrock Sonnet 4.6. Absent uses
    * {@link createFastReplyClient}. A test injects one so the cutover never builds a
    * client that needs a key.
    */
@@ -1016,6 +1017,12 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         ...(turn.audience === 'group'
           ? {}
           : { subscribe: subscribeFact({ familyId: turn.familyId, now }) }),
+        // What Free, Plus, and Max are. No URL: share_subscribe_link adds it.
+        plans: planFacts({
+          now,
+          country: familyContext.location.country,
+          familyId: turn.familyId,
+        }),
         // The hand-verified municipal open dates this family must act on, soonest
         // first, each saying whether Hale's ladder is already on it. Empty for a family
         // outside the covered set — and then the skill has nothing to claim.

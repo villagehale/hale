@@ -1,11 +1,32 @@
 import { appBaseUrl } from '~/lib/cron/email-compliance';
+import { joinHref } from './founding-href';
 import { familyMayUseFoundingCheckout, newVisitorFoundingAllowed } from './promo-access';
-import { joinHref, settingsFoundingHref } from './founding-href';
+
+const APP_HOST = 'app.villagehale.com';
+
+/**
+ * The host a parent can open. villagehale.com/join is a 404; the app host
+ * serves /join. A host that is already the app is left as it is.
+ */
+export function subscribeAppOrigin(origin: string): string {
+  const trimmed = origin.replace(/\/$/, '');
+  try {
+    const url = new URL(trimmed);
+    if (url.hostname === 'villagehale.com' || url.hostname === 'www.villagehale.com') {
+      url.hostname = APP_HOST;
+      url.protocol = 'https:';
+      return url.origin;
+    }
+    return url.origin;
+  } catch {
+    return trimmed;
+  }
+}
 
 /**
  * When a parent asks to subscribe, upgrade, or pay. The URL is the live
- * founding checkout or the join page, built from those path helpers and the
- * app origin. A closed promo has no URL: paid plans open on this date.
+ * join page on the app host. The page redirects a signed-in family to
+ * checkout. A closed promo has no URL: paid plans open on this date.
  */
 export const PAID_PLANS_OPEN_ON = '2027-01-01';
 
@@ -24,9 +45,8 @@ export function subscribeOffer(input: {
   const founding = familyMayUseFoundingCheckout(input.familyId, input.now, env);
   const visitor = newVisitorFoundingAllowed(input.now, null, env);
   if (!founding && !visitor) return { kind: 'opens', on: PAID_PLANS_OPEN_ON };
-  const origin = (input.origin ?? appBaseUrl()).replace(/\/$/, '');
-  const path = founding ? settingsFoundingHref({}) : joinHref();
-  return { kind: 'link', url: `${origin}${path}` };
+  const origin = subscribeAppOrigin(input.origin ?? appBaseUrl());
+  return { kind: 'link', url: `${origin}${joinHref()}` };
 }
 
 /** What the coach sees. The URL stays out of the prompt; the tool appends it. */
