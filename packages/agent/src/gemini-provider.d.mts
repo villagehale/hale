@@ -1,3 +1,4 @@
+export declare const GEMINI_ATTEMPT_CAP_MS: 8000;
 export declare const DEFAULT_GEMINI_RUNTIME_MODEL: string;
 export declare const RETIRED_GEMINI_MODELS: readonly string[];
 export declare function liveGeminiModel(model: string): string;
