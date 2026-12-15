@@ -29,8 +29,11 @@ export const TERMINAL_RUN_STATUSES: readonly BrowserUseRunStatus[] = [
   'cancelled',
 ];
 
-/** V4 model ids Hale pins. The API default is also Luna, but Hale never relies on it. */
-export type BrowserUseModel = 'gpt-6-luna';
+/**
+ * V4 model ids Hale pins. Signup and check use Browser Use's hosted Claude
+ * Sonnet. Watch stays on Luna. Hale does not call Anthropic.
+ */
+export type BrowserUseModel = 'claude-sonnet-5' | 'gpt-6-luna';
 
 /**
  * Provider-native params forwarded unchanged. For Luna the path is

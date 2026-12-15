@@ -473,6 +473,7 @@ export function makeFakeDb(): FakeDb {
     table === schema.auditLog ||
     table === schema.children ||
     table === schema.familyMembers ||
+    table === schema.families ||
     table === schema.smsIntakeTurnClaims ||
     table === schema.consentRecords ||
     table === schema.textStartTokens ||
@@ -607,7 +608,7 @@ export function makeFakeDb(): FakeDb {
     // predicate leaves the rows. The sweep is also proven against real DDL.
     delete: (table: unknown) => ({
       where: (expr: unknown) => {
-        if (table === schema.smsIntakeTurnClaims) {
+        if (table === schema.smsIntakeTurnClaims || table === schema.familyMembers) {
           const stored = store.get(table) ?? [];
           const kept: Record<string, unknown>[] = [];
           for (const row of stored) {

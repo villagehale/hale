@@ -43,7 +43,7 @@ describe('resumeSessionRun', () => {
         body: {
           task: 'carry on',
           outputSchema: SCHEMA,
-          model: 'gpt-6-luna',
+          model: 'claude-sonnet-5',
           modelParams: { reasoning: { effort: 'high' } },
           sessionId: 'sess-1',
           keepAlive: 900,

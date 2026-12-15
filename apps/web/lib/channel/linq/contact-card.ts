@@ -190,7 +190,17 @@ export async function shareHaleContactCardOnce(
       ),
     )
     .limit(1);
-  if (!channel) return { status: 'not_sent', reason: 'already_shared' };
+  // The first text opens the family before a channel exists. The card still goes
+  // out on that hello. The session holds the claim until provisioning stamps the
+  // channel. already_shared here would skip the share.
+  if (!channel) {
+    const delivered = await deliverHaleLinqContactCard({
+      chatId,
+      familyId: args.familyId,
+      fetch: args.fetch,
+    });
+    return delivered.outcome;
+  }
 
   const audits = await database
     .select({

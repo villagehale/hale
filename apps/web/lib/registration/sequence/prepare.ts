@@ -5,6 +5,7 @@ import { type BookMe4Model, fragment, readCourseModel } from '~/lib/channel/spot
 import { sanitizeSpotUrl } from '~/lib/channel/spots/url';
 import { hasLinkShape, noteLinkGate } from '~/lib/format/link-shape';
 import { dayKeyIn, zonedLocalInstant } from '~/lib/plan/spine';
+import { AGE_TOLERANCE_MONTHS } from '~/lib/registration/match-registration-windows';
 
 /**
  * VIL-338 · what a bound course page says, and which single truthful sentence the
@@ -478,7 +479,6 @@ export function ageEligibilityOnDay(
   child: PrepChild,
   dayKey: string,
 ): AgeEligibility {
-  if (child.dobPrecision !== 'exact') return 'unknown';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dayKey)) return 'unknown';
   const at = calendarNoon(dayKey);
   const year = Number(dayKey.slice(0, 4));
@@ -496,9 +496,22 @@ export function ageEligibilityOnDay(
   if (lower === null && upper === null) return 'unknown';
   const months = ageInMonths(child.dateOfBirth, at);
   if (Number.isNaN(months)) return 'unknown';
-  return (lower === null || months >= lower) && (upper === null || months <= upper)
-    ? 'in_band'
-    : 'outside_band';
+  const fits = (age: number) =>
+    (lower === null || age >= lower) && (upper === null || age <= upper);
+  if (child.dobPrecision === 'exact') return fits(months) ? 'in_band' : 'outside_band';
+  // A derived date is a guess. The whole six-month window has to sit inside the band,
+  // or the whole window has to sit outside it. A window that crosses an edge stays unread.
+  // The three-date check in ageEligibility stays exact-only.
+  if (child.dobPrecision !== 'derived') return 'unknown';
+  const younger = months - AGE_TOLERANCE_MONTHS;
+  const older = months + AGE_TOLERANCE_MONTHS;
+  if (fits(younger) && fits(older)) return 'in_band';
+  const below = (age: number) => lower !== null && age < lower;
+  const above = (age: number) => upper !== null && age > upper;
+  if ((below(younger) && below(older)) || (above(younger) && above(older))) {
+    return 'outside_band';
+  }
+  return 'unknown';
 }
 
 export interface AgeVerdict {

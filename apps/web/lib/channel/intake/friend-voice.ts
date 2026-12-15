@@ -508,6 +508,8 @@ export interface FriendVoiceResult {
   signupPage?: string | null;
   /** This turn's reply is the linked activity, not the walk draft. */
   activityOffer?: boolean;
+  /** The signup offer this reply recorded, stamped once its text is sent. */
+  offerId?: string;
 }
 
 export interface FriendComposeOptions {

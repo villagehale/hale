@@ -528,12 +528,12 @@ function costRoutes(): Record<string, Route | Route[]> {
 }
 
 describe('browser use run settings, browser stop and session cost', () => {
-  it('pins Luna on high reasoning and runs without the residential proxy by default', async () => {
+  it('pins hosted Sonnet on high reasoning and runs without the residential proxy by default', async () => {
     const { deps, requests } = setup({ ...happyRoutes(), ...costRoutes() });
     await runBrowserUseSignup(input(), deps);
     const run = requests.find((r) => r.method === 'POST' && r.path === '/api/v4/runs');
     expect(run?.body).toMatchObject({
-      model: 'gpt-6-luna',
+      model: 'claude-sonnet-5',
       modelParams: { reasoning: { effort: 'high' } },
       browserSettings: { proxyCountryCode: null },
     });

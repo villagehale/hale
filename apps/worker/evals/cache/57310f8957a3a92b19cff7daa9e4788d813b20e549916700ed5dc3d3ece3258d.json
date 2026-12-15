@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem_HFcga7rQJeDAxdIP-uiMqAw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Gymnastics Tots 那边已经取消了。\n\nAda 的 Little Kickers（周六 9:30）12月1日早上 7:00 开放报名。要我到点帮你填好报名表、停在付款那一步让你点一下完成吗？你自己也可以用手机或电脑同时排队，这样家里有两个位置。\nhttps://kickers.example-sport.test/register/little-kickers-sat-0930",
+        "citations": null,
+        "_gemini_signature": "EtYICtMIAVjVB3u3NYCaY7NOudMR4B+SP22VcsfocChf3zVA+kYmWLawOObUkqWgoegserfSI4KvjbJHzVqRo8iZbU5TG0LhOWQNzCYyMZtStlPyWcTNrDLVzczNV9/6Ig7v6llgBFiDheAGITtYM9fBfKA6bWl7oa3UUaWQuoCLrPHYesYBdVvtNQm/go0cgOssPyCCBkI9B5bbB+mIgU1yxm+nG398rUc/Vfa3JfCvy2HK+0GsrXkmvUOFECEwMKMPTHC04TBqxrwGlw65cRwqEaHu/wfgStHB2jRP0bo1bK/SYWw1IefRRiWleLH6pW3QMP8KWmUkjyEVZWCN4g6/SEu94dztBSn0FQfEIFP4Li+q3lnf/L/SDnXn3G2yVicgfRq/mWu4lIAJnNYpbuBC7WeVfO0EAgJJbTtMwS5mSw0RLjOPbdOY9G/Xx+HZNXS2u/onaJnbcQsSqnOpFemVyJRJm5hmaX8Wg8gCFz5bDDcK+MQ4odWAf7rX5vI6K2+ewYXJcD9Tem+ZafsX0cgUe4FiUu8ce66mqz4jPWvaMa5szOAV4ntkPhm+iZARtbA27leDshwdi/KWC+WBbS54QR7MI4jQ5Ty63tcyEN5n3PAp7xgw7SuckIs7ix20QqnAzbZ8lUQCqBoOJgPXFh6b8A10/DT3SNqAlbdqihbronBw/wF41Ejf7Xd60xjXCcdZZ1QeE136SEVGM3fbRvTEKKCQLd5YA1ULLRBxjsRbwHLNPxAW3cH4HsphgFOFrcEX+7t0JBNfIMH+LgrzfWLr3B0sgdVl8XLBz5ykwwytHZXQy14cJOMDoaWYZD2qLWY1E3NE1QmNKoMjkkTRA+S/3eQmJ7VWexrJRlOo4+fD3T+bArejtKOgBSt/u9qU3dkLyfDgGXgXe/rrQAKKpepc5JB9oSiu1CVcUmW61URgbtxgstgL/pmFpReRjTxt3mVntiMKNrKxcRNaSY0QssDilcd4STQs+FfKuIDC1rfXGR3TSj6D/8327qhKq+n42B7KeugF/xc74d1Qa/MDgOgBWfBPuAvBlUMxb/bU+nBcsX7VzSQVTZJJ3r+8DAn/sF6j9VX4dFLQ4qXynmUFdsZQ7Ytkbadb6FeeTx2w6dGXg2M6Z/7xgZF3705fiCaGBq45frebv1NKiLPnlpLCcXBa69Zbm00PqhSRcNwJB/LUh1hnCjMxoWpwnm4Tame/rAqAETE4MrCgLkJZQ8c13rhmDQcYE3j/Cp3zlq7k3B51w6Wmqo2Nl38ypQqkErOqDCUxCb0ZL3kL38sXiOzb+79sBUwU0To4J4MB8jGqkUXChC/E2XSVQhHEEkHZNbDq6OY547yxBQd02Ft8MkVPvauHqE8Gacs68KyEudkt2oHCSAgBuyHLtQnWzCYL58KrrwW9+UTjVaD7V865EEWDFBgXNHe9ToSdQpJcM9+TUAURD4ItuGwIPRH8TXNc0lmEWrN4r2Lw32y7"
+      }
+    ],
+    "usage": {
+      "input_tokens": 3449,
+      "output_tokens": 358,
+      "cache_read_input_tokens": 14567,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

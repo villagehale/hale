@@ -329,11 +329,13 @@ describe('cold-start discovery session', () => {
     const imessage = { transport: 'imessage' as const, chatId: 'chat-1' };
     await handleInboundSms(fake.db, inbound(transport, 'hi', imessage), deps);
     expect(shareCalls(fetchMock)).toHaveLength(1);
+    const opened = await loadOpenSession(fake.db, PHONE);
     expect(info).toHaveBeenCalledWith(
-      { familyId: null, outcome: 'shared' },
+      { familyId: opened?.familyId, outcome: 'shared' },
       'linq contact card: shared',
     );
-    expect((await loadOpenSession(fake.db, PHONE))?.linqContactCardClaim?.outcome).toBe('shared');
+    expect(opened?.familyId).toEqual(expect.any(String));
+    expect(opened?.linqContactCardClaim?.outcome).toBe('shared');
 
     await handleInboundSms(fake.db, inbound(transport, 'M5V 2T6', imessage), deps);
     await handleInboundSms(fake.db, inbound(transport, 'Maya is 4, Leo is 1', imessage), deps);
@@ -1082,7 +1084,8 @@ describe('friend voice onboarding', () => {
     // with an onboarding ask.
     const crisisSession = await loadOpenSession(fake3.db, PHONE);
     expect(crisisSession?.transcript.at(-1)).toMatchObject({ direction: 'in', crisis: true });
-    // Before any family exists the page still goes out, keyed on this inbound.
+    // The first text opened the family. The page still goes out, keyed on that family.
+    expect(crisisSession?.familyId).toEqual(expect.any(String));
     expect(alerts).toEqual([
       {
         kind: 'emergency',
@@ -1090,8 +1093,8 @@ describe('friend voice onboarding', () => {
         reason: 'no_writer',
         writes: 0,
         inboundId: fire.providerId,
-        familyId: null,
-        parentUserId: null,
+        familyId: crisisSession?.familyId,
+        parentUserId: crisisSession?.userId,
         // The language the reader read, kept with the claim for a later reply.
         language: 'en',
         situation: null,
@@ -2305,7 +2308,11 @@ describe('friend voice onboarding', () => {
       province: 'Ontario',
     });
 
-    const { fake: austinDb, transport: austinTransport, deps: austinDeps } = harness({
+    const {
+      fake: austinDb,
+      transport: austinTransport,
+      deps: austinDeps,
+    } = harness({
       voice: true,
       weekFinder: {
         async find() {

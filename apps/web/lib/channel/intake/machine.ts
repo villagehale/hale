@@ -91,6 +91,7 @@ import {
   sendResolvingNewChat,
 } from '~/lib/channel/outbound-transport';
 import { endUnconfirmedParentSend } from '~/lib/channel/parent-send';
+import { PARENT_TEXT_BLOCKED, parentTextBlock } from '~/lib/channel/parent-text-send-gate';
 import type { threadProactiveMessage } from '~/lib/channel/thread';
 import {
   type CrisisPager,
@@ -119,6 +120,8 @@ import {
 import { optOutGuestRemindersOnStop } from '~/lib/party/store';
 import { RATE_LIMITS } from '~/lib/rate-limit/config';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
+import { loadLiveAsks } from '~/lib/signup/asks';
+import { authorizedSignupEnabled } from '~/lib/signup/flag';
 import { bodyWithoutTextStartToken } from '~/lib/text-start/grammar';
 import type { TextStartJoinOutcome } from '~/lib/text-start/join';
 import { rememberTextStart } from '~/lib/text-start/store';
@@ -128,6 +131,8 @@ import {
   childrenForProvision,
   httpsUrlsIn,
   intakeActivityReply,
+  keepIntakeActivityOffer,
+  rememberedActivityUrl,
 } from './activity-handoff';
 import { groupsFromFindBody, officialPages } from './activity-map';
 import {
@@ -233,6 +238,7 @@ import {
   storedFromCapture,
   threadV2Checklist,
 } from './onboarding-turn';
+import { readOptOutWithinBudget } from './opt-out-budget';
 import {
   isHeldStop,
   markStopPending,
@@ -258,7 +264,7 @@ import { readKnownOptOut, rememberOptOut } from './opt-out-store';
 import { optOutHoldUntilStopCommitsEnabled } from './opt-out-turn-flags';
 import { withIntakePhoneLock } from './phone-lock';
 import { bindFirstTextInbound, firstTextCityAgesForInbound } from './plan-v2-turn';
-import { type ProvisionChild, provisionFromIntake } from './provision';
+import { type ProvisionChild, openFamilyOnFirstText, provisionFromIntake } from './provision';
 import { INTAKE_RADAR_WEEKEND_PICK_TEMPLATE_KEY, type RadarComposer } from './radar';
 import { FIRST_FIND_BEAT, FIRST_FIND_DUE_HOURS } from './radar-voice';
 import { registrationLinesAlreadySent } from './registration-bubbles';
@@ -663,8 +669,16 @@ async function handleBoundInbound(
     // VIL-683 · the send seam refused a garbled reply its writer had already drafted
     // twice. Nothing went out and nothing stands in for it; the turn ends here by name
     // rather than as a webhook failure. sendAndRecord put it on the family's audit trail.
-    if (!isGarbledRefusal(err)) throw err;
-    console.warn({ code: GARBLED_TEXT }, 'intake: a garbled reply was refused - nothing sent');
+    if (
+      !isGarbledRefusal(err) &&
+      !(err instanceof LinqSendError && err.code === PARENT_TEXT_BLOCKED)
+    ) {
+      throw err;
+    }
+    console.warn(
+      { code: err instanceof LinqSendError ? err.code : GARBLED_TEXT },
+      'intake: a reply was refused - nothing sent',
+    );
     return { status: 'reply_garbled' };
   }
   // The hand-off carries a failed opt-out read with the text itself, so the router's guard
@@ -682,22 +696,12 @@ async function handleBoundInbound(
 /**
  * A read that outlives the burst hold lets the first bubble answer alone: the
  * sibling's channel row is written only after this returns, and the router stops
- * waiting at 8s. A URL-only bubble is not a stop. Anything else gets three seconds,
- * under that hold, and a miss is the unread flag a known parent already hands off with.
+ * waiting at 8s. A URL-only bubble is not a stop. Anything else gets the budget in
+ * opt-out-budget.ts, under that hold, and a miss is the unread flag a known parent
+ * already hands off with.
  *
  * Milliseconds only in the log. The text this read just saw stays out of it.
  */
-const OPT_OUT_READ_BUDGET_MS = 3_000;
-
-function readWithinBudget(work: Promise<OptOutReading | null>): Promise<OptOutReading | null> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), OPT_OUT_READ_BUDGET_MS);
-  });
-  return Promise.race([work, timeout]).finally(() => {
-    if (timer) clearTimeout(timer);
-  });
-}
 
 async function readOptOut(
   database: Database,
@@ -719,7 +723,7 @@ async function readOptOut(
         return await readTurnOnce({ read: async () => known }, turn, input);
       }
     }
-    const reading = await readWithinBudget(readTurnOnce(reader, turn, input));
+    const reading = await readOptOutWithinBudget(readTurnOnce(reader, turn, input));
     if (store && reading) await rememberOptOut(database, input, reading);
     return reading;
   } finally {
@@ -1081,6 +1085,29 @@ async function runIntakeTurn(
     );
   }
 
+  // VIL-332: createSession commits before send. A leftover awaiting_details
+  // row with no outbound is not details — it is a first-hello that never
+  // left. handleDetails would extract / HELP / provision and skip greeting().
+  if (session.state === 'awaiting_details' && !transcriptHasOutbound(session.transcript)) {
+    return claimedTurn(database, inbound, now, () =>
+      deliverFirstHelloReporting(
+        database,
+        { session, phoneE164, inbound, now },
+        deps,
+        session.sourceCode,
+      ),
+    );
+  }
+
+  if (
+    session.familyId &&
+    session.userId &&
+    !carrierKeyword(inbound.body) &&
+    (await signupAskIsLive(database, session.familyId, session.userId, now))
+  ) {
+    return { status: 'ignored', reason: 'no_open_conversation' };
+  }
+
   if (session.state === 'awaiting_watch_reply' || session.state === 'awaiting_clarify') {
     return claimedTurn(database, inbound, now, () =>
       handleWatchReply(database, { session, phoneE164, inbound, now }, deps),
@@ -1102,20 +1129,6 @@ async function runIntakeTurn(
   if (session.state === 'awaiting_ladder') {
     return claimedTurn(database, inbound, now, () =>
       handleLadder(database, { session, phoneE164, inbound, now }, deps),
-    );
-  }
-
-  // VIL-332: createSession commits before send. A leftover awaiting_details
-  // row with no outbound is not details — it is a first-hello that never
-  // left. handleDetails would extract / HELP / provision and skip greeting().
-  if (session.state === 'awaiting_details' && !transcriptHasOutbound(session.transcript)) {
-    return claimedTurn(database, inbound, now, () =>
-      deliverFirstHelloReporting(
-        database,
-        { session, phoneE164, inbound, now },
-        deps,
-        session.sourceCode,
-      ),
     );
   }
 
@@ -1563,7 +1576,10 @@ async function sendMapBubbles(
   // VIL-683 · every bubble is checked before the first goes: a garbled one leaves the whole
   // map owed, so the parent never has the bubbles before it.
   try {
-    for (const bubble of toSend) refuseGarbledText(bubble);
+    for (const bubble of toSend) {
+      if (parentTextBlock(bubble)) throw new LinqSendError(PARENT_TEXT_BLOCKED, 0, true);
+      refuseGarbledText(bubble);
+    }
   } catch (err) {
     if (!isGarbledRefusal(err)) throw err;
     if (ctx.session.familyId) {
@@ -1699,6 +1715,14 @@ async function sendAndRecord(
   templateKey?: string,
 ): Promise<{ transcript: TranscriptEntry[]; channelMessageId: string | null }> {
   const opened = openEscapedNewlines(body);
+  const blocked = parentTextBlock(opened);
+  if (blocked) {
+    console.warn(
+      { code: PARENT_TEXT_BLOCKED, block: blocked },
+      'intake: parent text refused — not sent',
+    );
+    throw new LinqSendError(PARENT_TEXT_BLOCKED, 0, true);
+  }
   if (opened.trim().length === 0) {
     console.error({ reason: 'empty_outbound' }, 'intake: outbound not sent');
     return { transcript, channelMessageId: null };
@@ -1715,9 +1739,11 @@ async function sendAndRecord(
   const sendKey = intakeBubbleSendKey(ctx.providerId, index);
   const remembered = storedOutbound(transcript, ctx.providerId, index);
   const text = remembered ?? composed;
-  const preFamily = !(ctx.session.familyId && ctx.session.userId);
+  // The family exists from the first text, and onboarding still reads this
+  // transcript. A send that only lands on channel_messages looks, to the next
+  // intake turn, like Hale never spoke.
   const pending: TranscriptEntry[] =
-    preFamily && remembered === null
+    remembered === null
       ? [
           ...transcript,
           {
@@ -1730,7 +1756,7 @@ async function sendAndRecord(
           },
         ]
       : transcript;
-  if (preFamily && remembered === null) {
+  if (remembered === null) {
     ctx.session.transcript = pending;
     await saveSession(database, ctx.session, { transcript: pending }, ctx.now);
   }
@@ -1808,7 +1834,11 @@ async function sendAndRecord(
       parentUserId: ctx.session.userId,
       body: threaded,
     });
-    return { transcript: pending, channelMessageId: id };
+    if (remembered !== null) return { transcript: pending, channelMessageId: id };
+    const sentTranscript = [...pending];
+    sentTranscript[sentTranscript.length - 1] = entry;
+    ctx.session.transcript = sentTranscript;
+    return { transcript: sentTranscript, channelMessageId: id };
   }
   if (remembered !== null) return { transcript: pending, channelMessageId: null };
   const next = [...pending];
@@ -1966,7 +1996,16 @@ async function recordInbound(
       entry,
       ctx.now,
     );
-    return { transcript, channelMessageId: id };
+    // The ledger row is the send. The session transcript still carries the inbound so
+    // the funnel can count the texts that happened before provisioning finished.
+    const next = transcript.some(
+      (item) => item.direction === 'in' && item.providerId === inbound.providerId,
+    )
+      ? transcript
+      : [...transcript, entry];
+    ctx.session.transcript = next;
+    await saveSession(database, ctx.session, { transcript: next }, ctx.now);
+    return { transcript: next, channelMessageId: id };
   }
   if (
     transcript.some((item) => item.direction === 'in' && item.providerId === inbound.providerId)
@@ -2430,13 +2469,61 @@ async function deliverFirstHelloReporting(
   }
 }
 
+function carrierKeyword(body: string): boolean {
+  const word = body.trim().toLowerCase();
+  return (
+    word === 'stop' ||
+    word === 'start' ||
+    word === 'help' ||
+    word === 'arret' ||
+    word === 'arrêt' ||
+    word === 'aide' ||
+    word === 'unsubscribe'
+  );
+}
+
+/** A stamped signup ask is the handler's turn, including a yes still inside intake. */
+async function signupAskIsLive(
+  database: Database,
+  familyId: string,
+  parentUserId: string,
+  now: Date,
+): Promise<boolean> {
+  if (!authorizedSignupEnabled(familyId)) return false;
+  const asks = await loadLiveAsks(database, {
+    familyId,
+    parentUserId,
+    now,
+    openQuestions: [],
+  });
+  return asks.length > 0;
+}
+
+async function ensureIntakeFamily(
+  database: Database,
+  session: IntakeSession,
+  phoneE164: string,
+  now: Date,
+): Promise<IntakeSession> {
+  if (session.familyId && session.userId) return session;
+  const opened = await openFamilyOnFirstText(database, {
+    phoneE164,
+    sourceCode: session.sourceCode,
+  });
+  session.familyId = opened.familyId;
+  session.userId = opened.userId;
+  await saveSession(database, session, { familyId: opened.familyId, userId: opened.userId }, now);
+  return session;
+}
+
 async function deliverFirstHello(
   database: Database,
   args: { session: IntakeSession; phoneE164: string; inbound: Inbound; now: Date },
   deps: IntakeDeps,
   _sourceCode: string | null,
 ): Promise<IntakeOutcome> {
-  return friendOnboardingTurn(database, args, deps, true);
+  const session = await ensureIntakeFamily(database, args.session, args.phoneE164, args.now);
+  return friendOnboardingTurn(database, { ...args, session }, deps, true);
 }
 
 /**
@@ -2523,6 +2610,8 @@ async function withLinkedActivity(
     parentWords: string;
     /** The same burst, not older turns. The folded burst is already in parentWords. */
     earlier: readonly string[];
+    /** An ActiveNet activity page from an earlier inbound, when this turn asks to sign up. */
+    remembered: string | null;
     offeredPages?: readonly string[];
     familyId: string | null;
     parentUserId: string | null;
@@ -2536,6 +2625,7 @@ async function withLinkedActivity(
     {
       parentWords: input.parentWords,
       earlier: input.earlier,
+      remembered: input.remembered,
       signupAsk: spoken.signupAsk === true,
       signupPage: spoken.signupPage ?? null,
       offeredPages: input.offeredPages,
@@ -2574,6 +2664,7 @@ function offerAsReply(spoken: FriendVoiceResult, offer: IntakeActivityOffer): Fr
     source: spoken.source === 'unsent' ? 'composed' : spoken.source,
     fallback: null,
     activityOffer: true,
+    ...(offer.offerId ? { offerId: offer.offerId } : {}),
   };
 }
 
@@ -3556,6 +3647,9 @@ async function friendOnboardingTurn(
   const spoken = await withLinkedActivity(database, drafted, {
     parentWords: inbound.body,
     earlier: [],
+    remembered: rememberedActivityUrl(
+      transcript.filter((entry) => entry.direction === 'in').map((entry) => entry.body),
+    ),
     offeredPages: officialPages(session.firstTouch?.coldStart?.findBody ?? ''),
     familyId: session.familyId,
     parentUserId: session.userId,
@@ -4263,6 +4357,9 @@ async function friendColdTurn(
   let spoken = await withLinkedActivity(database, drafted, {
     parentWords: inbound.body,
     earlier: [],
+    remembered: rememberedActivityUrl(
+      heardTranscript.filter((entry) => entry.direction === 'in').map((entry) => entry.body),
+    ),
     offeredPages: officialPages(progress.findBody),
     familyId,
     parentUserId: userId,
@@ -4629,7 +4726,11 @@ async function friendColdTurn(
     );
     sentMessageId = sent.channelMessageId;
   };
-  if (pending === 'google') {
+  // The signup offer is the reply a later yes binds. A connector card on this turn would
+  // replace that text, so the offer goes out here and is stamped below.
+  if (spoken.activityOffer) {
+    await deliverSpoken();
+  } else if (pending === 'google') {
     // VIL-721. The one card: this reply, then one link for Gmail and the calendar. The
     // ledger's send class is CHECK-constrained (migration 0145), so the ask rides the
     // existing connector class; its own key keeps its declines and repeats apart.
@@ -4711,6 +4812,12 @@ async function friendColdTurn(
   } else {
     await deliverSpoken();
   }
+  await keepIntakeActivityOffer(database, {
+    familyId,
+    parentUserId: userId,
+    offerId: spoken.offerId ?? null,
+    channelMessageId: sentMessageId,
+  });
   if (owedSubject && voicedOut) {
     try {
       await recordActivityPromise(
@@ -5241,40 +5348,33 @@ async function provision(
   const children = discoveryOn
     ? gathered.children.map((child) => ({ ...child, name: kidFirstName(child.name) }))
     : gathered.children;
-  let familyId: string;
-  let userId: string;
-  if (session.familyId && session.userId) {
-    familyId = session.familyId;
-    userId = session.userId;
-  } else {
-    const provisioned = await provisionFromIntake(database, {
-      phoneE164,
-      phoneHash: session.phoneHash,
-      children,
-      location,
-      sourceCode: session.sourceCode,
-      firstMessage: firstInbound?.body ?? inbound.body,
-      transcript: gathered.transcript,
-      now,
-      language,
-      linqContactCardClaim: session.linqContactCardClaim,
-    });
-    familyId = provisioned.familyId;
-    userId = provisioned.userId;
-    // VIL-532: the channel row commits inside provisionFromIntake. Link the
-    // session before radar / voice, which can throw, so a retry does not insert
-    // a second SMS channel and does not leave the family unlinked.
-    await saveSession(
-      database,
-      session,
-      {
-        collected: gathered.collected,
-        familyId,
-        userId,
-      },
-      now,
-    );
-  }
+  const household = await provisionFromIntake(database, {
+    phoneE164,
+    phoneHash: session.phoneHash,
+    children,
+    location,
+    sourceCode: session.sourceCode,
+    firstMessage: firstInbound?.body ?? inbound.body,
+    transcript: gathered.transcript,
+    now,
+    language,
+    linqContactCardClaim: session.linqContactCardClaim,
+  });
+  const familyId = household.familyId;
+  const userId = household.userId;
+  // VIL-532: the channel row commits inside provisionFromIntake. Link the
+  // session before radar / voice, which can throw, so a retry does not insert
+  // a second SMS channel and does not leave the family unlinked.
+  await saveSession(
+    database,
+    session,
+    {
+      collected: gathered.collected,
+      familyId,
+      userId,
+    },
+    now,
+  );
 
   const locationRequest = session.firstTouch?.locationRequest;
   if (locationRequest) {

@@ -3,6 +3,7 @@ import type { ChannelTransport, OutboundMessage } from '~/lib/channel/intake/tra
 import { linqApiKey, linqFromE164, linqPhoneOutboundConfigured } from '~/lib/channel/linq/config';
 import * as linq from '~/lib/channel/linq/transport';
 import { LinqSendError, createLinqPhoneTransport } from '~/lib/channel/linq/transport';
+import { PARENT_TEXT_BLOCKED, parentTextBlock } from '~/lib/channel/parent-text-send-gate';
 import { persistCapturedSend } from '~/lib/channel/preview-capture-store';
 import {
   PreviewCaptureRefused,
@@ -315,7 +316,18 @@ export async function sendTexts<R = ResolvedOutbound>(input: {
     throw new Error('sendTexts: every text must be non-empty');
   }
   try {
-    for (const text of texts) linq.refuseGarbledText(text);
+    for (const text of texts) {
+      linq.refuseGarbledText(text);
+      if (parentTextBlock(text)) {
+        return {
+          status: 'failed',
+          failedAt: 0,
+          error: new LinqSendError(PARENT_TEXT_BLOCKED, 0, true),
+          sent: [],
+          alreadySent: [],
+        };
+      }
+    }
   } catch (error) {
     return { status: 'failed', failedAt: 0, error, sent: [], alreadySent: [] };
   }

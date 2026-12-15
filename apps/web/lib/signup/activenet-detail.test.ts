@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { zonedNaiveInstant } from '~/lib/registration/sequence/prepare';
 import {
   type ActiveNetFetch,
@@ -88,6 +88,34 @@ describe('activeNetDetailRef', () => {
     expect(activeNetDetailRestUrl(ref)).toBe(
       `https://${HOST}/toronto/rest/activity/detail/207168?locale=en-US`,
     );
+  });
+
+  it('reads the Toronto enroll link as the activity, and does not fetch it', async () => {
+    const toronto =
+      'https://anc.ca.apm.activecommunities.com/toronto/activity/search/enroll/208717?wishlist_id=0&locale=en-US';
+    const ref = activeNetDetailRef(toronto);
+    expect(ref).toMatchObject({
+      host: HOST,
+      org: 'toronto',
+      activityId: '208717',
+      enroll: true,
+    });
+    const fetchPage = vi.fn(async () => {
+      throw new Error('fetched');
+    });
+    await expect(readActiveNetActivity(toronto, fetchPage)).resolves.toBeNull();
+    expect(fetchPage).not.toHaveBeenCalled();
+  });
+
+  it('reads an enroll link as the same activity', () => {
+    const enroll = `https://${HOST}/toronto/activity/enroll/207168`;
+    const ref = activeNetDetailRef(enroll);
+    expect(ref).toMatchObject({ host: HOST, org: 'toronto', activityId: '207168' });
+    expect(ref && activeNetDetailRestUrl(ref)).toBe(
+      `https://${HOST}/toronto/rest/activity/detail/207168?locale=en-US`,
+    );
+    const detail = activeNetDetailRef(PAGE);
+    expect(ref && detail && ref.activityId).toBe(detail?.activityId);
   });
 
   it('lowercases the host and the org', () => {

@@ -155,6 +155,9 @@ export type TurnFailureReason =
   /** VIL-683 · the send seam refused the reply as garbled after the writer was asked once
    * more. Nothing was texted; the turn is claimed. */
   | 'garbled_text'
+  /** The send seam refused the reply: raw JSON, or a Google connect link inside the text.
+   * Nothing was texted; the turn is claimed. */
+  | 'parent_text_blocked'
   /** Linq's answer did not prove the reply stayed home. Nothing else is texted, and the
    * turn is claimed so the coach does not run again and write an apology on top. */
   | 'send_unconfirmed';
