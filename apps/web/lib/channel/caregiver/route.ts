@@ -24,6 +24,7 @@ import {
 } from '~/lib/channel/door-line';
 import { f14EnabledFor } from '~/lib/channel/f14';
 import { coparentLinkOpen } from '~/lib/channel/intake/coparent-ways';
+import { dialableOrUnaddressed } from '~/lib/channel/intake/imessage-email';
 import type { ChannelTransport, InboundMessage } from '~/lib/channel/intake/transport';
 import { looksLikeJoinRequest } from '~/lib/channel/join/parse';
 import { type JoinOutcome, handleJoinRequest } from '~/lib/channel/join/route';
@@ -513,7 +514,7 @@ export async function handleLapsedInviteReply(
     now,
   });
   await reply(database, deps, {
-    to: args.phoneE164,
+    to: dialableOrUnaddressed(inbound.from),
     body: await coParentInviteExpired(await familySpeechLanguage(database, invite.familyId)),
     familyId: invite.familyId,
     parentUserId: invite.invitedByUserId,
@@ -558,7 +559,7 @@ async function handleCaregiverInviteReply(
       role: invite.role,
     });
     await reply(database, deps, {
-      to: args.phoneE164,
+      to: dialableOrUnaddressed(inbound.from),
       body: welcome.sent ? welcome.body : null,
       familyId: invite.familyId,
       parentUserId: caregiverUserId,
@@ -572,7 +573,7 @@ async function handleCaregiverInviteReply(
     await declineInvite(database, { invite, by: 'caregiver', now });
     const decline = await doorLine(database, invite.familyId, 'caregiver_decline_ack');
     await reply(database, deps, {
-      to: args.phoneE164,
+      to: dialableOrUnaddressed(inbound.from),
       body: decline.sent ? decline.body : null,
       familyId: invite.familyId,
       parentUserId: invite.invitedByUserId,
@@ -585,7 +586,7 @@ async function handleCaregiverInviteReply(
   const nudge = await writeConsentAsk(deps.ask, { kind: 'caregiver_nudge' });
   if (!nudge) return { status: 'caregiver_reply_unreadable' };
   await reply(database, deps, {
-    to: args.phoneE164,
+    to: dialableOrUnaddressed(inbound.from),
     body: nudge,
     familyId: invite.familyId,
     parentUserId: invite.invitedByUserId,
@@ -654,7 +655,7 @@ async function handleCoParentInviteReply(
     // seated the other person.
     if (seated.outcome === 'seat_taken') {
       await reply(database, deps, {
-        to: args.phoneE164,
+        to: dialableOrUnaddressed(inbound.from),
         body: await coParentSeatTakenLate(language),
         familyId: invite.familyId,
         parentUserId: invite.invitedByUserId,
@@ -664,7 +665,7 @@ async function handleCoParentInviteReply(
       return { status: 'co_parent_seat_taken' };
     }
     await reply(database, deps, {
-      to: args.phoneE164,
+      to: dialableOrUnaddressed(inbound.from),
       body: await coParentWelcome(inviter.name, language),
       familyId: invite.familyId,
       parentUserId: seated.coParentUserId,
@@ -710,7 +711,7 @@ async function handleCoParentInviteReply(
   if (answer === 'no') {
     await declineInvite(database, { invite, by: 'caregiver', now });
     await reply(database, deps, {
-      to: args.phoneE164,
+      to: dialableOrUnaddressed(inbound.from),
       body: await coParentDeclineAck(language),
       familyId: invite.familyId,
       parentUserId: invite.invitedByUserId,
@@ -723,7 +724,7 @@ async function handleCoParentInviteReply(
   const nudge = await writeConsentAsk(deps.ask, { kind: 'coparent_nudge', language });
   if (!nudge) return { status: 'co_parent_reply_unreadable' };
   await reply(database, deps, {
-    to: args.phoneE164,
+    to: dialableOrUnaddressed(inbound.from),
     body: nudge,
     familyId: invite.familyId,
     parentUserId: invite.invitedByUserId,
@@ -776,7 +777,7 @@ export async function handleKnownNumberInbound(
       parentName: (await primaryParentName(database, owner.familyId)) ?? '',
     });
     await reply(database, deps, {
-      to: args.phoneE164,
+      to: dialableOrUnaddressed(inbound.from),
       body: scoped.sent ? scoped.body : null,
       familyId: owner.familyId,
       parentUserId: owner.userId,
@@ -891,6 +892,7 @@ async function sendCoParentInvite(
       database,
       {
         ...args,
+        parentPhoneE164: dialableOrUnaddressed(inbound.from),
         reason: 'dark',
         body: redirect.sent ? redirect.body : null,
         lineHeld: lineHeld(redirect),
@@ -910,6 +912,7 @@ async function sendCoParentInvite(
       database,
       {
         ...args,
+        parentPhoneE164: dialableOrUnaddressed(inbound.from),
         reason: 'referrer_unnamed',
         body: unnamed,
         lineHeld: unnamed ? null : 'unwritten',
@@ -942,7 +945,7 @@ async function sendCoParentInvite(
     now,
   });
   await replyToParent(database, deps, {
-    to: args.parentPhoneE164,
+    to: dialableOrUnaddressed(inbound.from),
     body: await coParentInviteSentAck(pending.displayName, language),
     familyId: owner.familyId,
     parentUserId: owner.userId,
@@ -953,7 +956,7 @@ async function sendCoParentInvite(
     await openHouseholdLinqGroup(database, {
       familyId: owner.familyId,
       parentUserId: owner.userId,
-      parentPhoneE164: args.parentPhoneE164,
+      parentPhoneE164: dialableOrUnaddressed(inbound.from),
       coParentPhoneE164: pending.phoneE164,
       now,
     });
@@ -1035,7 +1038,7 @@ async function dropCoParentInvite(
   });
   await declineInvite(database, { invite: pending, by: 'parent', now });
   await replyToParent(database, deps, {
-    to: args.parentPhoneE164,
+    to: dialableOrUnaddressed(inbound.from),
     body: await coParentInviteDroppedAck(pending.displayName, language),
     familyId: owner.familyId,
     parentUserId: owner.userId,
@@ -1089,7 +1092,7 @@ async function sendInvite(
     name: pending.displayName,
   });
   await replyToParent(database, deps, {
-    to: args.parentPhoneE164,
+    to: dialableOrUnaddressed(inbound.from),
     body: ack.sent ? ack.body : null,
     familyId: owner.familyId,
     parentUserId: owner.userId,
@@ -1125,7 +1128,7 @@ async function dropInvite(
     name: pending.displayName,
   });
   await replyToParent(database, deps, {
-    to: args.parentPhoneE164,
+    to: dialableOrUnaddressed(inbound.from),
     body: dropped.sent ? dropped.body : null,
     familyId: owner.familyId,
     parentUserId: owner.userId,
@@ -1171,7 +1174,7 @@ async function startFromCommand(
 
   const answer = async <O>(body: string | null, outcome: O): Promise<O> => {
     await replyToParent(database, deps, {
-      to: args.parentPhoneE164,
+      to: dialableOrUnaddressed(inbound.from),
       body,
       familyId: owner.familyId,
       parentUserId: owner.userId,

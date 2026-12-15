@@ -2,6 +2,7 @@ import { type Database, schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { coParentSeatTakenLate } from '~/lib/channel/coparent/copy';
 import { type DoorLineHold, composeDoorLine, lineHeld } from '~/lib/channel/door-line';
+import { dialableOrUnaddressed } from '~/lib/channel/intake/imessage-email';
 import type { ChannelTransport, InboundMessage } from '~/lib/channel/intake/transport';
 import { acceptedStatus } from '~/lib/channel/ledger';
 import { familySpeechLanguage } from '~/lib/channel/linq/family-outbound';
@@ -284,7 +285,7 @@ export async function handleJoinRequest(
     now,
   });
   await sendThreaded(database, deps, {
-    to: args.phoneE164,
+    to: dialableOrUnaddressed(inbound.from),
     body: forward.body.replace(JOIN_LINK_SLOT, () => joinLink(code)),
     threadBody: forward.body.replace(JOIN_LINK_SLOT, JOIN_LINK_IN_THREAD),
     familyId: owner.familyId,
@@ -337,7 +338,10 @@ async function tellRedeemerTheSeatIsGone(
     );
     return { status: 'join_seat_taken', familyId: invite.familyId };
   }
-  const { providerMessageId } = await deps.transport.send({ to: args.phoneE164, body });
+  const { providerMessageId } = await deps.transport.send({
+    to: dialableOrUnaddressed(inbound.from),
+    body,
+  });
   await record(database, {
     familyId: invite.familyId,
     parentUserId: invite.invitedByUserId,
@@ -414,7 +418,7 @@ export async function handleJoinArrival(
   });
   if (welcome.sent) {
     await sendThreaded(database, deps, {
-      to: args.phoneE164,
+      to: dialableOrUnaddressed(inbound.from),
       body: welcome.body,
       familyId: invite.familyId,
       parentUserId: coParentUserId,
