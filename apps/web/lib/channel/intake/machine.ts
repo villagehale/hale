@@ -1,5 +1,3 @@
-import { cannotStartReply } from '~/lib/signup/cannot-start-reply';
-import { reopenSignInAskOnYes } from '~/lib/signup/reopen-sign-in-ask';
 import { type Database, schema } from '@hale/db';
 import { ageInMonths } from '@hale/types';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
@@ -125,12 +123,10 @@ import { RATE_LIMITS } from '~/lib/rate-limit/config';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
 import { loadLiveAsks } from '~/lib/signup/asks';
 import { browserUseSignupEnabled } from '~/lib/signup/browser-use/flag';
-import {
-  enrollSignupTarget,
-  handEnrollLink,
-  replyDeniesSignup,
-} from '~/lib/signup/enroll-link';
+import { cannotStartReply } from '~/lib/signup/cannot-start-reply';
+import { enrollSignupTarget, handEnrollLink, replyDeniesSignup } from '~/lib/signup/enroll-link';
 import { authorizedSignupEnabled } from '~/lib/signup/flag';
+import { reopenSignInAskOnYes } from '~/lib/signup/reopen-sign-in-ask';
 import { bodyWithoutTextStartToken } from '~/lib/text-start/grammar';
 import type { TextStartJoinOutcome } from '~/lib/text-start/join';
 import { rememberTextStart } from '~/lib/text-start/store';
@@ -3633,9 +3629,34 @@ async function claimEnrollOnIntakeTurn(
     const bubbles = (result.replies ?? (result.reply ? [result.reply] : []))
       .map((bubble) => bubble.trim())
       .filter((bubble) => bubble.length > 0);
+    // The signup run hands back the stamp that records its reply as this offer's ask, and
+    // the router applies it when it sends. Intake sends these bubbles itself, so it applies
+    // the stamp here too; otherwise the sign-in step ("reply yes") is no ask, and the
+    // parent's later bare yes is refused as signup_unnamed.
+    let keepAsk: Awaited<ReturnType<NonNullable<typeof result.stamp>>> | null = null;
+    try {
+      keepAsk = result.stamp ? await result.stamp() : null;
+    } catch (err) {
+      console.warn(
+        { error: err instanceof Error ? err.name : 'unknown' },
+        'intake: signup ask stamp not started',
+      );
+    }
+    let lastSentId: string | null = null;
     for (const bubble of bubbles) {
       const sent = await sendAndRecord(database, ctx, bubble, deps, live);
       live = sent.transcript;
+      if (sent.channelMessageId) lastSentId = sent.channelMessageId;
+    }
+    if (keepAsk && lastSentId) {
+      try {
+        await keepAsk(lastSentId);
+      } catch (err) {
+        console.warn(
+          { error: err instanceof Error ? err.name : 'unknown' },
+          'intake: signup ask stamp not kept',
+        );
+      }
     }
   }
   return result.claimed;

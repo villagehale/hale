@@ -74,6 +74,7 @@ import {
   providerSessionStill,
   recordBrowserUseProfile,
 } from './browser-use/vault';
+import { type CannotStartStep, cannotStartReply } from './cannot-start-reply';
 import { bookingConnectors } from './connectors/registry';
 import { connectorBookingSlots } from './connectors/slots';
 import {
@@ -98,7 +99,6 @@ import { type RushSignal, rushOpensAt } from './forms/rush';
 import { collapseSignupFact } from './handoff';
 import { inspectRegistrationPage } from './inspect';
 import { LINK_SPEND_CEILING_CENTS } from './link/client';
-import { type CannotStartStep, cannotStartReply } from './cannot-start-reply';
 import { mintFreshLoginLink } from './login-link/store';
 import {
   type SignupHelpSeasonFacts,
@@ -1295,7 +1295,22 @@ async function runOneShotAsk(
         seasonCap: season ? cap : null,
         seasonKey: season?.key ?? '',
         resetsOn: season?.resetsOn ?? '',
-        paymentForcedOff: onAutoPath,
+        // An enroll link is not the auto-registration path, but with payment off a saved
+        // login is how this parent signs in: the same paymentForcedOff branch the parked
+        // browser uses reads it. Without a saved login the saved-session check still
+        // stops at needs_login and the sign-in step goes out.
+        paymentForcedOff:
+          onAutoPath ||
+          (pageIsEnroll &&
+            !browserUseSignupPaymentEnabled(input.familyId) &&
+            (
+              await readCredentialsForRun(database, {
+                familyId: input.familyId,
+                parentUserId: input.parentUserId,
+                providerHost,
+                now: input.now,
+              }).catch(() => ({ status: 'absent' as const }))
+            ).status === 'ready'),
         creatingAccount,
       });
       if (result.skipped === 'season_cap') {
@@ -2735,40 +2750,42 @@ async function replyFor(
       : fixed
         ? fixed.join('\n\n')
         : await writer.write({
-          outcome: facts.outcome,
-          reason: facts.reason,
-          confirmed: checked.confirmed,
-          sessionLabel: facts.sessionLabel ? collapseSignupFact(facts.sessionLabel) : null,
-          link: facts.link,
-          linkIs: facts.linkIs ?? (facts.link ? 'registration_page' : null),
-          holdMinutes: facts.holdMinutes ?? null,
-          audience: door.kind === 'group' || facts.inGroup === true ? 'group' : 'direct',
-          prefilled: facts.prefilled,
-          ...(facts.pack
-            ? {
-                pack: facts.pack.map((item) => ({
-                  slot: item.slot,
-                  value: collapseSignupFact(item.value),
-                })),
-              }
-            : {}),
-          rush: facts.rush
-            ? {
-                signal: facts.rush.signal,
-                opensAt: facts.rush.opensAt,
-                prefillSlots: facts.rush.prefill.map((item) => item.slot),
-              }
-            : null,
-          question: facts.question ?? null,
-          language: await readParentLanguage(database, {
-            familyId: input.familyId,
-            parentUserId: input.parentUserId,
-          }),
-          ...(signupHelpSeason ? { signupHelpSeason } : {}),
-          ...(facts.shownPriceCents != null ? { shownPriceCents: facts.shownPriceCents } : {}),
-          ...(facts.priceUnread ? { priceUnread: true } : {}),
-          ...(input.approvedByFirstName ? { approvedByFirstName: input.approvedByFirstName } : {}),
-        });
+            outcome: facts.outcome,
+            reason: facts.reason,
+            confirmed: checked.confirmed,
+            sessionLabel: facts.sessionLabel ? collapseSignupFact(facts.sessionLabel) : null,
+            link: facts.link,
+            linkIs: facts.linkIs ?? (facts.link ? 'registration_page' : null),
+            holdMinutes: facts.holdMinutes ?? null,
+            audience: door.kind === 'group' || facts.inGroup === true ? 'group' : 'direct',
+            prefilled: facts.prefilled,
+            ...(facts.pack
+              ? {
+                  pack: facts.pack.map((item) => ({
+                    slot: item.slot,
+                    value: collapseSignupFact(item.value),
+                  })),
+                }
+              : {}),
+            rush: facts.rush
+              ? {
+                  signal: facts.rush.signal,
+                  opensAt: facts.rush.opensAt,
+                  prefillSlots: facts.rush.prefill.map((item) => item.slot),
+                }
+              : null,
+            question: facts.question ?? null,
+            language: await readParentLanguage(database, {
+              familyId: input.familyId,
+              parentUserId: input.parentUserId,
+            }),
+            ...(signupHelpSeason ? { signupHelpSeason } : {}),
+            ...(facts.shownPriceCents != null ? { shownPriceCents: facts.shownPriceCents } : {}),
+            ...(facts.priceUnread ? { priceUnread: true } : {}),
+            ...(input.approvedByFirstName
+              ? { approvedByFirstName: input.approvedByFirstName }
+              : {}),
+          });
   await writeAudit(database, input, facts.offerId, {
     step: 'report',
     outcome: facts.outcome,
