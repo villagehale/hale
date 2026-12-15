@@ -228,8 +228,10 @@ export async function steerNotedCoparentOneToOne(
   if (!linqGroupCoparentEnabled()) return { type: 'none' };
   const senderPhone = normalizePhoneE164(message.senderHandle);
   if (!senderPhone) return { type: 'none' };
-  if ((await optOutIntentOf(message.text)) !== null) return { type: 'none' };
+  // A verified parent is never steered, so check that first: the opt-out read is a model
+  // call with no budget of its own, and every 1:1 from a known parent used to wait on it.
   if (await resolveVerifiedChannelByPhone(database, senderPhone)) return { type: 'none' };
+  if ((await optOutIntentOf(message.text)) !== null) return { type: 'none' };
   const noted = await notedInviteForPhone(database, senderPhone, ports.now);
   if (!noted) return { type: 'none' };
   const language = await familySpeechLanguage(database, noted.familyId);
