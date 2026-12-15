@@ -11,16 +11,16 @@ import {
   withSignupRunSend,
 } from './parent-text-send-gate';
 
-const googleLink = () => connectLinkPrefix() + 't=abc&to=' + GOOGLE_BUNDLE_LINK;
+const googleLink = () => `${connectLinkPrefix()}t=abc&to=${GOOGLE_BUNDLE_LINK}`;
 
 describe('parent text send gate', () => {
   it("blocks Hale's Google connect link inside a text and as its own bubble", () => {
-    expect(parentTextBlock('Connect here: ' + googleLink())).toBe('google_connect');
+    expect(parentTextBlock(`Connect here: ${googleLink()}`)).toBe('google_connect');
     expect(gateParentText(googleLink())).toBe(GOOGLE_CONNECT_FALLBACK);
   });
 
   it('blocks the raw Google consent endpoint', () => {
-    expect(parentTextBlock('Sign in: ' + GOOGLE_AUTH_ENDPOINT + '?client_id=hale')).toBe(
+    expect(parentTextBlock(`Sign in: ${GOOGLE_AUTH_ENDPOINT}?client_id=hale`)).toBe(
       'google_connect',
     );
   });
@@ -57,6 +57,45 @@ describe('parent text send gate', () => {
 
   it('does not leak a mark outside its send', async () => {
     await withSignupAskSend(async () => undefined);
-    expect(parentTextBlock('I have the page open.')).toBeNull();
+    expect(parentTextBlock('See you Saturday.')).toBeNull();
+  });
+
+  describe('signup claim phrases (Sloane-approved exception)', () => {
+    const toronto = 'I have the page open and ready to go';
+
+    it('replaces the Toronto wording when no signup run id backs it', () => {
+      expect(parentTextBlock(toronto)).toBe('signup_progress');
+      expect(gateParentText(toronto)).toBe(SIGNUP_PROGRESS_FALLBACK);
+    });
+
+    it('lets the Toronto wording through when a signup run id backs it', async () => {
+      expect(await withSignupRunSend('run_123', async () => gateParentText(toronto))).toBe(toronto);
+    });
+
+    it('replaces claims that a sign-up is underway, signing up, or done', () => {
+      for (const text of [
+        'Your sign-up is underway.',
+        "I'm signing Leo up for the swim class now.",
+        'The sign-up is complete.',
+        "You're all signed up for Saturday.",
+      ]) {
+        expect(gateParentText(text), text).toBe(SIGNUP_PROGRESS_FALLBACK);
+      }
+    });
+
+    it('replaces a signup claim inside a signup-ask reply even when marked', async () => {
+      expect(await withSignupAskSend(async () => parentTextBlock('Signing up now.'))).toBe(
+        'signup_progress',
+      );
+    });
+
+    it('lets ordinary replies that do not claim signup progress through', () => {
+      for (const text of [
+        'Want me to send you the registration page?',
+        'Swim lessons are open for registration on Monday.',
+      ]) {
+        expect(gateParentText(text), text).toBe(text);
+      }
+    });
   });
 });

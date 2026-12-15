@@ -79,22 +79,22 @@ export function createPreviewCaptureTransport(
   return {
     async send(input) {
       // Send gate: a blocked parent text is replaced by the safe fallback, never dropped.
-      input = { ...input, body: gateParentText(input.body) };
+      const gated = { ...input, body: gateParentText(input.body) };
       // Only the fictional +1 437-555 fake-family range is captured. Any other
       // recipient is refused before it is recorded, so no real parent's words
       // are ever stored in plaintext by a proof run.
-      if (!isSyntheticProbeNumber(input.to)) {
+      if (!isSyntheticProbeNumber(gated.to)) {
         throw new PreviewCaptureRefused('recipient_not_synthetic');
       }
       counter += 1;
       const send: CapturedSend = {
-        ...input,
+        ...gated,
         capturedAt: new Date().toISOString(),
         providerMessageId: `preview-capture-${Date.now()}-${counter}`,
       };
       captured.push(send);
       await sink(send);
-      console.info({ to: input.to, captured: true }, 'outbound: preview capture, not sent');
+      console.info({ to: gated.to, captured: true }, 'outbound: preview capture, not sent');
       return { providerMessageId: send.providerMessageId };
     },
     // VIL-715: a proof run records that an image went, its size and its hash, never the bytes.

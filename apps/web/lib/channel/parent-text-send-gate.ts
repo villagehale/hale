@@ -63,9 +63,33 @@ function haleGoogleConnectSpan(body: string): { start: number; end: number } | n
   return null;
 }
 
+/**
+ * Sloane-approved exception to the no-phrase-list rule: a text that claims the
+ * registration page is open, a sign-up is underway or signing up, or a sign-up is
+ * done, is blocked unless the send is the signup handler's and carries a run id.
+ */
+const SIGNUP_CLAIM_PATTERNS: readonly RegExp[] = [
+  /\bpage\b[^.?!\n]{0,40}\bopen\b/i,
+  /\bopen\b[^.?!\n]{0,20}\bpage\b/i,
+  /\bsign(?:ing)?[\s-]?up\b[^.?!\n]{0,30}\b(?:underway|in progress|started|going)\b/i,
+  /\b(?:underway|started|starting)\b[^.?!\n]{0,30}\bsign(?:ing)?[\s-]?up\b/i,
+  /\b(?:i'?m|i am|we'?re|we are|hale is)\s+(?:now\s+)?signing\b/i,
+  /\bsigning\s+(?:you|them|him|her|\w+)\s+up\b/i,
+  /\bsigning[\s-]?up\b(?!\s*\?)/i,
+  /\bsign[\s-]?up\b[^.?!\n]{0,30}\b(?:done|complete|completed|finished|confirmed|went through)\b/i,
+  /\b(?:done|completed|finished)\b[^.?!\n]{0,20}\bsign(?:ing)?[\s-]?up\b/i,
+  /\b(?:you'?re|you are|they'?re|they are|\w+ is|\w+'s)\s+(?:all\s+)?(?:signed up|registered)\b/i,
+];
+
+export function claimsSignupProgress(body: string): boolean {
+  return SIGNUP_CLAIM_PATTERNS.some((pattern) => pattern.test(body));
+}
+
 export function parentTextBlock(body: string): ParentTextBlock | null {
   if (body.includes(GOOGLE_AUTH_ENDPOINT) || haleGoogleConnectSpan(body)) return 'google_connect';
   const mark = marks.getStore();
+  const backedByRun = mark?.kind === 'signup_progress' && Boolean(mark.runId);
+  if (!backedByRun && claimsSignupProgress(body)) return 'signup_progress';
   if (!mark) return null;
   if (mark.kind === 'signup_progress' && !mark.runId) return 'signup_progress';
   if (mark.kind === 'signup_ask') return 'signup_ask';

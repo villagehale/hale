@@ -544,29 +544,29 @@ export async function sendLinqParts(input: {
     const value = gateParentText(part.value);
     return value === part.value ? part : { type: 'text' as const, value };
   });
-  input = { ...input, parts: gatedParts };
-  assertParts(input.parts);
-  if (input.replyTo && !input.replyTo.messageId) {
+  const gated = { ...input, parts: gatedParts };
+  assertParts(gated.parts);
+  if (gated.replyTo && !gated.replyTo.messageId) {
     throw new LinqSendError('invalid_parts', 400, true);
   }
-  const message: Record<string, unknown> = { parts: input.parts.map(wirePart) };
-  if (input.replyTo) {
+  const message: Record<string, unknown> = { parts: gated.parts.map(wirePart) };
+  if (gated.replyTo) {
     message.reply_to = {
-      message_id: input.replyTo.messageId,
-      ...(input.replyTo.partIndex !== undefined ? { part_index: input.replyTo.partIndex } : {}),
+      message_id: gated.replyTo.messageId,
+      ...(gated.replyTo.partIndex !== undefined ? { part_index: gated.replyTo.partIndex } : {}),
     };
   }
-  if (input.effect) {
-    message.effect = { type: input.effect.type, name: input.effect.name };
+  if (gated.effect) {
+    message.effect = { type: gated.effect.type, name: gated.effect.name };
   }
   const armed = cadenceArmed();
-  message.idempotency_key = linqSendKey(input.sendKey);
+  message.idempotency_key = linqSendKey(gated.sendKey);
   const send = () =>
     linqRequest({
       method: 'POST',
-      path: `/chats/${encodeURIComponent(input.chatId)}/messages`,
+      path: `/chats/${encodeURIComponent(gated.chatId)}/messages`,
       body: { message },
-      fetch: input.fetch,
+      fetch: gated.fetch,
     });
   let result = await send();
   // One in-call retry of a rate limit, with the same key, when Linq's wait is short.
@@ -585,7 +585,7 @@ export async function sendLinqParts(input: {
   }
   const providerMessageId = readLinqMessageId(result.payload);
   if (!providerMessageId) throw new LinqSendError('missing_message_id', result.status, false);
-  noteGroupReplySent(input.chatId, providerMessageId);
+  noteGroupReplySent(gated.chatId, providerMessageId);
   return { providerMessageId };
 }
 
@@ -776,19 +776,19 @@ export async function editLinqMessage(input: {
   ) {
     throw new LinqSendError('invalid_edit', 400, true);
   }
-  input = { ...input, text: gateParentText(input.text) };
-  refuseGarbledText(input.text);
+  const gated = { ...input, text: gateParentText(input.text) };
+  refuseGarbledText(gated.text);
   const result = await linqRequest({
     method: 'PATCH',
-    path: `/messages/${encodeURIComponent(input.messageId)}`,
-    body: { text: input.text, part_index: partIndex },
-    fetch: input.fetch,
+    path: `/messages/${encodeURIComponent(gated.messageId)}`,
+    body: { text: gated.text, part_index: partIndex },
+    fetch: gated.fetch,
   });
   if (!result.ok) {
     throw new LinqSendError(result.code, result.status, result.permanent, result.retryAfterMs);
   }
   const providerMessageId = readLinqMessageId(result.payload) ?? topLevelId(result.payload);
-  return { providerMessageId: providerMessageId ?? input.messageId };
+  return { providerMessageId: providerMessageId ?? gated.messageId };
 }
 
 function topLevelId(payload: unknown): string | null {
