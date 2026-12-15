@@ -4,6 +4,7 @@ import {
   FriendAttemptTimeout,
   type FriendVoiceInput,
   PLACE_ATTEMPT_TIMEOUT_MS,
+  createFriendVoiceComposer,
   friendAttemptBudget,
   friendComposePrompt,
   friendVoiceSystem,
@@ -225,6 +226,65 @@ describe('speakFriend sends a usable reply', () => {
       expect(spoken.body).not.toMatch(/postal|zip/i);
     });
   }
+
+  it('a timeout recovery sends the short skill, not the full walk', async () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    vi.stubEnv('FRIEND_VOICE_MODEL_FIELDS_ENABLED', 'true');
+    const systems: string[] = [];
+    const capture = async (request: { system?: unknown }) => {
+      const system = request.system;
+      const text = Array.isArray(system)
+        ? system
+            .map((block) =>
+              block && typeof block === 'object' && 'text' in block
+                ? String((block as { text?: string }).text ?? '')
+                : '',
+            )
+            .join('\n')
+        : typeof system === 'string'
+          ? system
+          : '';
+      systems.push(text);
+      throw new Error('stop after the prompt');
+    };
+    const client = {
+      messages: {
+        create: capture,
+        stream: (request: { system?: unknown }) => ({ finalMessage: () => capture(request) }),
+      },
+    };
+    const composer = createFriendVoiceComposer(client as never);
+    await expect(
+      composer.compose(blank({ step: 'place_card', parentWords: 'hi' }), {
+        fast: true,
+        prompt: 'short',
+      }),
+    ).rejects.toThrow(/stop after the prompt/);
+    const full = await friendComposePrompt(blank({ step: 'place_card', parentWords: 'hi' }), false);
+    const sent = systems[0] ?? '';
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.length).toBeLessThan(full.system.length / 2);
+    expect(sent).not.toContain('One link connects Gmail');
+  });
+
+  it('sends the rest of a last short draft after an invented sentence', async () => {
+    const prompts: string[] = [];
+    const spoken = await speakFriend(
+      {
+        async compose(_input, options) {
+          prompts.push(options?.prompt ?? 'full');
+          return { reply: 'Lessons run $40 a class. What are the kids called?' };
+        },
+      },
+      blank({ step: 'kids_names', parentWords: 'hi', checklist: NAMES }),
+      { page: async () => undefined },
+    );
+    expect(prompts).toEqual(['full', 'short']);
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body).not.toMatch(/\$40/);
+    expect(spoken.body).toMatch(/kids/i);
+  });
 
   it('a timeout is one faster model pass, not four hangs', async () => {
     vi.stubEnv('FRIEND_VOICE_KEEP_ANSWERING_ENABLED', 'true');
