@@ -5432,7 +5432,6 @@ export async function friendVoiceSystem(
   const threadV2 = threadOnboardingV2Enabled()
     ? await loadCronSkill('onboarding-friend-thread-v2')
     : null;
-  const threadV2Text = threadV2?.instructions ?? null;
   // VIL-915. A city is a place only while the city-ages flag is on, so a dark
   // turn keeps today's skill bytes and its cache key. The read is the one for this inbound.
   const coldStartWeek = firstTextCityAgesForInbound()
@@ -5448,23 +5447,30 @@ export async function friendVoiceSystem(
     : null;
   // The walk is off: today's skill bytes, so a dark turn keeps its cache key.
   const katWalk = intakeKatWalkEnabled() ? await loadCronSkill('intake-kat-walk') : null;
+  // Gemini 4 caches only an identical request prefix, and only from 4,096 tokens.
+  // Addenda that depend on the turn (the household group, the place, a photo, a
+  // registration opening, the step's co-parent voice) therefore ride AFTER the
+  // addenda that depend only on flags, so every turn of a deployment shares the
+  // longest possible prefix. The same parts are sent; only their order changes.
+  const stepChoice = choice !== null && !coparentStepOffersLink();
   const baseExtras = [
-    choice,
-    group,
-    place,
+    stepChoice ? null : choice,
     ageFit,
     statedPlace,
-    photo,
     modelFields,
     coldStartWeek,
     friendRead,
+    katWalk,
+    threadV2,
+    stepChoice ? choice : null,
+    group,
+    place,
+    photo,
     registration,
   ].flatMap((part) => (part ? [part.instructions] : []));
-  const extras = [
-    ...(katWalk ? baseExtras.map(withoutAccessScript) : baseExtras),
-    ...(katWalk ? [katWalk.instructions] : []),
-    ...(threadV2Text ? [threadV2Text] : []),
-  ];
+  const extras = katWalk
+    ? baseExtras.map((text) => (text === katWalk.instructions ? text : withoutAccessScript(text)))
+    : baseExtras;
   const instructions = katWalk ? withoutAccessScript(skill.instructions) : skill.instructions;
   const spoken = instructions === skill.instructions ? skill : { ...skill, instructions };
   const system = [spoken.instructions, ...extras].join('\n\n');
@@ -5485,8 +5491,15 @@ export async function friendComposePrompt(
     extras.push((await loadCronSkill('onboarding-names-expecting')).instructions);
   }
   // Live only. A recorded system prompt is friendVoiceSystem and stays byte-identical.
-  extras.push((await loadCronSkill('intake-live-turn')).instructions);
-  return { ...built, extras, system: [built.skill.instructions, ...extras].join('\n\n') };
+  // intake-live-turn rides on every live turn, so it goes straight after the skill,
+  // ahead of the flag and turn addenda, to lengthen the shared cache prefix.
+  const liveTurn = (await loadCronSkill('intake-live-turn')).instructions;
+  const ordered = [intakeKatWalkEnabled() ? withoutAccessScript(liveTurn) : liveTurn, ...extras];
+  return {
+    ...built,
+    extras: ordered,
+    system: [built.skill.instructions, ...ordered].join('\n\n'),
+  };
 }
 
 /**

@@ -1,6 +1,11 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it } from 'vitest';
-import { createGeminiClient, geminiRequestBody } from './gemini-provider.mjs';
+import {
+  RETIRED_GEMINI_MODELS,
+  createGeminiClient,
+  geminiRequestBody,
+  liveGeminiModel,
+} from './gemini-provider.mjs';
 import { createRoutedClient, resetProviderCircuits } from './model-router.mjs';
 
 // biome-ignore lint/suspicious/noExplicitAny: assertions read loose provider JSON
@@ -108,7 +113,7 @@ describe('geminiRequestBody', () => {
   it('maps effort xhigh to thinkingLevel high and leaves the other levels alone', async () => {
     const bodyFor = async (extra: Record<string, unknown>) =>
       (await geminiRequestBody({
-        model: 'gemini-3.8-flash',
+        model: 'gemini-4-hydrogen',
         max_tokens: 100,
         messages: [{ role: 'user', content: 'x' }],
         ...extra,
@@ -157,7 +162,7 @@ describe('geminiRequestBody', () => {
   it('keeps a parent reply on Flash at thinkingLevel low when effort is high', async () => {
     const parent = (await geminiRequestBody(
       {
-        model: 'gemini-3.8-flash',
+        model: 'gemini-4-hydrogen',
         max_tokens: 100,
         messages: [{ role: 'user', content: 'x' }],
         thinking: { type: 'adaptive' },
@@ -215,7 +220,7 @@ describe('geminiRequestBody', () => {
   it('carries a JSON schema as responseJsonSchema', async () => {
     const schema = { type: 'object', properties: { kid: { type: 'boolean' } } };
     const body = (await geminiRequestBody({
-      model: 'gemini-3.8-flash',
+      model: 'gemini-4-hydrogen',
       max_tokens: 100,
       output_config: { format: { type: 'json_schema', schema } },
       messages: [{ role: 'user', content: 'x' }],
@@ -303,7 +308,7 @@ describe('createGeminiClient', () => {
     });
     const client = createGeminiClient({ apiKey: 'k', fetch: impl });
     const message = (await client.messages.create({
-      model: 'gemini-3.8-flash',
+      model: 'gemini-4-hydrogen',
       max_tokens: 100,
       tools: [
         { name: 'web_search', type: 'web_search_20250305' },
@@ -342,7 +347,7 @@ describe('createGeminiClient', () => {
     );
     const client = createGeminiClient({ apiKey: 'k', fetch: impl });
     const stream = client.messages.stream({
-      model: 'gemini-3.8-flash',
+      model: 'gemini-4-hydrogen',
       max_tokens: 50,
       messages: [{ role: 'user', content: 'hi' }],
     }) as AsyncIterable<Loose> & {
@@ -368,7 +373,7 @@ describe('createGeminiClient', () => {
     const client = createGeminiClient({ apiKey: 'k', fetch: impl, maxRetries: 1 });
     await expect(
       client.messages.create({
-        model: 'gemini-3.8-flash',
+        model: 'gemini-4-hydrogen',
         max_tokens: 5,
         messages: [{ role: 'user', content: 'x' }],
       }),
@@ -388,7 +393,7 @@ describe('createGeminiClient', () => {
     });
     const client = createGeminiClient({ apiKey: 'k', fetch: impl });
     const params = {
-      model: 'gemini-3.8-flash',
+      model: 'gemini-4-hydrogen',
       max_tokens: 5,
       messages: [{ role: 'user', content: 'x' }],
     };
@@ -420,7 +425,7 @@ describe('router failover to Gemini', () => {
       env: {
         GEMINI_API_KEY: 'AQ.test',
         MODEL_ROUTE_PARENT_REPLY: 'bedrock:claude-haiku-4-5',
-        MODEL_FALLBACK_PARENT_REPLY: 'gemini:gemini-3.8-flash',
+        MODEL_FALLBACK_PARENT_REPLY: 'gemini:gemini-4-hydrogen',
         BEDROCK_AWS_REGION: 'us-east-1',
         BEDROCK_AWS_ACCESS_KEY_ID: 'AKIATEST',
         BEDROCK_AWS_SECRET_ACCESS_KEY: 'secret',
@@ -433,9 +438,49 @@ describe('router failover to Gemini', () => {
       messages: [{ role: 'user', content: 'find' }],
     })) as Anthropic.Message;
     expect(message.content.at(-1)).toMatchObject({ type: 'text', text: 'found one' });
-    expect(calls.some((call) => call.url.includes('gemini-3.8-flash:generateContent'))).toBe(true);
+    expect(calls.some((call) => call.url.includes('gemini-4-hydrogen:generateContent'))).toBe(true);
     expect(bodyOf(calls.find((call) => call.url.includes('generativelanguage'))).tools).toEqual([
       { google_search: {} },
     ]);
+  });
+});
+
+describe('retired Gemini ids', () => {
+  it('serves every retired id on gemini-4-hydrogen and leaves Gemini 4 ids alone', () => {
+    for (const id of RETIRED_GEMINI_MODELS) expect(liveGeminiModel(id)).toBe('gemini-4-hydrogen');
+    expect(liveGeminiModel('gemini-4-neon')).toBe('gemini-4-neon');
+    expect(liveGeminiModel('gemini-4-carbon')).toBe('gemini-4-carbon');
+  });
+
+  it('never calls a retired id, whether the route or the request names it', async () => {
+    const urls: string[] = [];
+    const fetchImpl = (async (input: string | URL | { url: string }) => {
+      urls.push(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+      return json({
+        candidates: [{ content: { parts: [{ text: 'ok' }] }, finishReason: 'STOP' }],
+        usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1 },
+      });
+    }) as typeof fetch;
+    const pinned = createGeminiClient({
+      apiKey: 'k',
+      model: 'gemini-3.8-flash',
+      fetch: fetchImpl,
+    });
+    await pinned.messages.create({
+      model: 'claude-haiku-5-5',
+      max_tokens: 8,
+      messages: [{ role: 'user', content: 'hi' }],
+    });
+    const asked = createGeminiClient({ apiKey: 'k', fetch: fetchImpl });
+    await asked.messages.create({
+      model: 'gemini-3.5-flash-lite',
+      max_tokens: 8,
+      messages: [{ role: 'user', content: 'hi' }],
+    });
+    expect(urls).toHaveLength(2);
+    for (const url of urls) {
+      expect(url).toContain('gemini-4-hydrogen:generateContent');
+      expect(url).not.toMatch(/flash/);
+    }
   });
 });

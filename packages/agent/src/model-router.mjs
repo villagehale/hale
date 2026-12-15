@@ -58,8 +58,8 @@ import {
 import { DEFAULT_GEMINI_MODEL, createGeminiGraderClient, geminiModelId } from './gemini-grader.mjs';
 import {
   DEFAULT_GEMINI_RUNTIME_MODEL,
-  GEMINI_FLASH_MODEL,
   createGeminiClient,
+  liveGeminiModel,
 } from './gemini-provider.mjs';
 import { SHORT_BUBBLE_SKILL } from './short-bubble-skill.mjs';
 
@@ -86,11 +86,11 @@ const SERVER_TOOL_PREFIXES = ['web_search_', 'web_fetch_', 'code_execution_', 't
 const DEFAULT_GCP_MODELS = Object.freeze({
   parent_reply: 'gemini-4-hydrogen',
   hard_reasoning_rules: 'gemini-4-hydrogen',
-  background_classify_extract: GEMINI_FLASH_MODEL,
-  vision_photos_flyers: GEMINI_FLASH_MODEL,
-  triage_relevance: 'gemini-3.5-flash-lite',
+  background_classify_extract: DEFAULT_GEMINI_RUNTIME_MODEL,
+  vision_photos_flyers: DEFAULT_GEMINI_RUNTIME_MODEL,
+  triage_relevance: DEFAULT_GEMINI_RUNTIME_MODEL,
   eval_grader: DEFAULT_GEMINI_MODEL,
-  browser_signup_agent: GEMINI_FLASH_MODEL,
+  browser_signup_agent: DEFAULT_GEMINI_RUNTIME_MODEL,
 });
 
 // These names are not routes. A value here does not move the class.
@@ -1726,7 +1726,7 @@ function buildProvider(route, options, env, taskClass) {
     }
     return createGeminiGraderClient({
       env,
-      model: route.model ?? geminiModelId(env),
+      model: liveGeminiModel(route.model ?? geminiModelId(env)),
       fetch: options.fetch,
     });
   }
