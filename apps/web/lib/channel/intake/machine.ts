@@ -2826,6 +2826,22 @@ function threadForNext(
   ];
 }
 
+/** A listing's question is about the listing. The name and the connectors wait. */
+function stepBesideListing(step: FriendStep, lineCount: number): FriendStep {
+  if (
+    lineCount > 0 &&
+    (step === 'names' ||
+      step === 'name_confirm' ||
+      step === 'name_reply' ||
+      step === 'email' ||
+      step === 'calendar' ||
+      step === 'google')
+  ) {
+    return 'activities';
+  }
+  return step;
+}
+
 function friendStepForGap(gap: OnboardingItem | undefined, card: boolean): FriendStep {
   switch (gap) {
     case 'kids':
@@ -4191,7 +4207,14 @@ async function friendColdTurn(
     }),
     coparent: coparentAnswered(given) || coparentMoot,
   };
-  const gap = onboardingMissing(checklist)[0];
+  const rawGap = onboardingMissing(checklist)[0];
+  // The turn after a listing stays on that listing. Asking the name here is what
+  // opens the Gmail pitch on the answer.
+  const heldListing = (progress.listingLines ?? []).filter((line) => line.trim().length > 0);
+  const holdingListing =
+    heldListing.length > 0 &&
+    (rawGap === 'name' || rawGap === 'gmail' || rawGap === 'calendar' || rawGap === 'google');
+  const gap = holdingListing ? 'activities' : rawGap;
   const step = friendStepForGap(gap, false);
   const join =
     coparentLink === null && (gap === 'schedule' || gap === 'coparent')
@@ -4213,7 +4236,12 @@ async function friendColdTurn(
       child.ageMonths == null ? [] : [child.ageMonths],
     ),
     children: friendChildren(session.collected.children),
-    findLines: threadOnboardingV2Enabled() && !activitiesAnswered(given) ? [] : lines,
+    findLines: holdingListing
+      ? heldListing
+      : threadOnboardingV2Enabled() && !activitiesAnswered(given)
+        ? []
+        : lines,
+    ...(holdingListing ? { listing: true } : {}),
     findGroups: groupsFromFindBody(progress.findBody),
     listKind: 'none' as const,
     activity: progress.activity,
@@ -4317,6 +4345,7 @@ async function friendColdTurn(
     }
   }
   if (!alreadyRecorded && (await handedOff())) return { status: 'duplicate' };
+  let keptListing = holdingListing ? undefined : progress.listingLines;
   const findKeywords = keywordsForFind(spoken.capture);
   const findAsk = findKeywords[0] ?? null;
   const findWindow = spoken.capture.findWindow === 'weekend' ? 'weekend' : null;
@@ -4348,16 +4377,18 @@ async function friendColdTurn(
     const second = await friendSpeak(
       deps,
       { transcript: heardTranscript, door: ctx.pipe },
-      friendFields(step, language, friendAddress(ctx), {
+      friendFields(stepBesideListing(step, found.lines.length), language, friendAddress(ctx), {
         ...coldFields,
         findLines: found.lines,
         findGroups: [],
+        ...(found.lines.length > 0 ? { listing: true } : {}),
         ...(found.search ? { search: found.search } : {}),
         ...(found.pending ? { findPending: true } : {}),
         ...(found.catalogOutside ? { catalogOutside: found.catalogOutside } : {}),
       }),
       speakOptions,
     );
+    keptListing = found.lines.length > 0 ? found.lines.slice(0, 8) : keptListing;
     spoken = { ...second, capture: mergeCaptures(spoken.capture, second.capture) };
     if (found.pending && found.subject) owedSubject = found.subject;
     catalogUrls = found.urls;
@@ -4533,6 +4564,9 @@ async function friendColdTurn(
     lastAsk: lastAskAfterTurn(spoken.step, after, progress),
     // Lit. After any no, this reply and the next make no new connect or setup offer.
     holdOffers: heldAfterNo(spoken.capture),
+    ...(keptListing && keptListing.length > 0
+      ? { listingLines: keptListing }
+      : { listingLines: undefined }),
   };
   // The number door recognises its answer by this key (coparent-invite.ts): a number may
   // answer the ask, or follow the reply that took their pick and closed the walk.

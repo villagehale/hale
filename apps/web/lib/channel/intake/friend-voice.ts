@@ -317,6 +317,11 @@ export interface FriendVoiceInput {
   children?: readonly FriendChild[];
   findLines: readonly string[];
   /**
+   * This reply is about a listing just shown. The one question stays on that
+   * listing. Absent on every other turn, so those prompts keep their bytes.
+   */
+  listing?: boolean;
+  /**
    * This turn already searched. Absent unless a find ran or failed, so other
    * turns keep their prompt bytes. `empty` is a catalog read that fit nobody.
    */
@@ -2027,6 +2032,7 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
       ageMonths: input.ageMonths,
       children: input.children ?? null,
       findLines: numbered,
+      ...(input.listing === true ? { listing: true } : {}),
       ...(input.search ? { search: input.search } : {}),
       ...(input.findPending === true ? { findPending: true } : {}),
       findGroups: groups,
@@ -4973,7 +4979,7 @@ export function retryProblem(
     case 'postal_opener':
       return 'The first text is two short bubbles: who you are, then which city and how old the kids are. Do not lead with a postal code or a ZIP. Set placeAsk to none. Write the reply again.';
     case 'activities_again':
-      return 'You already asked what activities, lessons, or sports they do. Do not ask that again. When facts.findLines has lines, name up to two of them, then exactly one question. Do not say nothing unless facts.search ran and facts.search.empty is true. When it is empty, name the nearest alternative in the lines, or ask whether a nearby age, another part of the city, or another session would do. The reply ends with one question. Write the reply again.';
+      return 'You already asked what activities, lessons, or sports they do. Do not ask that again. When facts.findLines has lines, name up to two of them, then exactly one question about that listing: signing up, more times, or another day. Do not ask their name. Do not offer Gmail or the calendar. Do not say nothing unless facts.search ran and facts.search.empty is true. When it is empty, name the nearest alternative in the lines, or ask whether a nearby age, another part of the city, or another session would do. The reply ends with one question. Write the reply again.';
     case 'place_closed':
       return 'They turned the place down twice, so it is settled, and the draft asked for it again. Accept the no and ask `next`, with no code, ZIP or town in it.';
     case 'no_group_bubble':
