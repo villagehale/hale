@@ -2,7 +2,7 @@
   "id": "6f1c2d1e-0d4b-4c39-9a3e-2b1f7f0b9a11",
   "task": "(redacted in fixture)",
   "title": "Register for swim",
-  "model": "gpt-6-luna",
+  "model": "deepseek-v4.1-flash",
   "contextLimit": 400000,
   "status": "completed",
   "result": "Stopped on the checkout page.",

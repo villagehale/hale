@@ -30,6 +30,7 @@ import type { SignupIdentity } from '../types';
 import {
   type BrowserUseApi,
   BrowserUseApiError,
+  type BrowserUseModel,
   type BrowserUseRunEvent,
   type BrowserUseRunRequest,
   type BrowserUseRunStatus,
@@ -85,18 +86,22 @@ const SOLVER_READ_TRIES = 3;
 /** How long a queued confirmation message may wait to dispatch. */
 export const QUEUE_DISPATCH_DEADLINE_MS = 60 * 1000;
 
-type PinnedModel = Pick<BrowserUseRunRequest, 'model' | 'modelParams'>;
+type PinnedModel = Pick<BrowserUseRunRequest, 'model'>;
 
-/** Signup and payment act on a real cart: Luna on high reasoning. */
+/**
+ * Signup and check share this id: Browser Use's hosted DeepSeek V4.1 Flash only
+ * (Barton's temporary launch exception, 2026-12-15). No modelParams are sent.
+ */
+export const SIGNUP_CHECK_MODEL = 'deepseek-v4.1-flash' as const satisfies BrowserUseModel;
+
+/** Signup and payment act on a real cart. */
 export const ACTION_MODEL: PinnedModel = {
-  model: 'gpt-6-luna',
-  modelParams: { reasoning: { effort: 'high' } },
+  model: SIGNUP_CHECK_MODEL,
 };
 
-/** Read-only checks (confirmation, status): Luna on medium reasoning. */
+/** Read-only checks (confirmation, status): the same model. */
 export const CHECK_MODEL: PinnedModel = {
-  model: 'gpt-6-luna',
-  modelParams: { reasoning: { effort: 'medium' } },
+  model: SIGNUP_CHECK_MODEL,
 };
 
 export const SIGNUP_SKILL = 'browser-use-signup';
