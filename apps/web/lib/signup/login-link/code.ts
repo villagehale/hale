@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { appBaseUrl } from '~/lib/cron/email-compliance';
+import { previewConnectOrigin } from '~/lib/integrations/google-oauth';
 
 /** ~10 URL-safe base62 characters, CSPRNG, unbiased. */
 export const LOGIN_CODE_LENGTH = 10;
@@ -22,9 +23,13 @@ export function hashLoginCode(code: string): string {
   return createHash('sha256').update(code, 'utf8').digest('hex');
 }
 
-/** Public parent URL on the existing app host. Never a login subdomain. */
+/**
+ * Public parent URL on the existing app host. Never a login subdomain. On a Preview
+ * fake-door deploy the host is the deploy's own, the same rule as the connect link.
+ */
 export function loginLinkUrl(code: string): string {
-  return `${appBaseUrl().replace(/\/$/, '')}/l/${encodeURIComponent(code)}`;
+  const origin = previewConnectOrigin() ?? appBaseUrl();
+  return `${origin.replace(/\/$/, '')}/l/${encodeURIComponent(code)}`;
 }
 
 export function loginLinkExpiresAt(now: Date): Date {

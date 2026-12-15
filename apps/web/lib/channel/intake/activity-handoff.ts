@@ -279,7 +279,11 @@ function parentLinkSession(url: string, parentWords: string): SignupSession {
   const numeric = [...parts].reverse().find((part) => /^\d+$/.test(part)) ?? null;
   const id = `link${numeric ?? 'page'}`.slice(0, 80);
   const rest = parentWords.split(url).join(' ').replace(/\s+/g, ' ').trim();
-  const label = (rest.length > 0 ? rest : (numeric ?? 'registration')).slice(0, 80);
+  // A follow-up with no link ("So can you sign Leo up for the class I sent?") leaves the
+  // whole sentence here. The offer writer refuses a class named by the parent's own
+  // sentence, so the session is then named by its activity id, as the enroll link names it.
+  const sentence = rest.split(' ').filter(Boolean).length >= 4;
+  const label = (rest.length > 0 && !sentence ? rest : (numeric ?? 'registration')).slice(0, 80);
   return { id, label, startsAt: '', endsAt: '', full: false, priceCents: null };
 }
 
@@ -355,6 +359,7 @@ async function offerParentLink(
   }
   if (!input.database || deps.recordOffer || deps.write) return null;
   const session = parentLinkSession(url, input.parentWords);
+  const activityId = activeNetDetailRef(url)?.activityId ?? null;
   const recorded = await offerSignupFromFacts(
     input.database,
     {
@@ -362,7 +367,7 @@ async function offerParentLink(
       parentUserId: input.parentUserId,
       childId: child.id,
       now: input.now,
-      activityLabel: session.label,
+      activityLabel: session.label === activityId ? null : session.label,
       planOpensAt: null,
       skipPageRead: true,
       parentWords: input.parentWords,
