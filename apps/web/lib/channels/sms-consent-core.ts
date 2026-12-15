@@ -537,9 +537,12 @@ export async function resolveSendablePhone(
   // Defense in depth, the shape resolveVerifiedChannelByPhone already keeps: re-check
   // the two columns that make the row sendable rather than trusting the predicate.
   if (!active?.verifiedAt || active.revokedAt !== null) return null;
-  // A 1:1 iMessage email is stored as the parent key. It is not a number a
-  // carrier can text; a later SMS sender must not be handed it.
-  return normalizePhoneE164(decryptString(active.phoneE164Encrypted));
+  const phone = decryptString(active.phoneE164Encrypted);
+  // A 1:1 iMessage Apple ID is stored in this column as the parent key. It is
+  // not a number. A stored number is returned as stored: families already on
+  // the channel are not re-checked against the NANP shape.
+  if (phone.includes('@')) return null;
+  return phone;
 }
 
 /**
