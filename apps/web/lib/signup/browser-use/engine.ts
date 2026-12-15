@@ -30,6 +30,7 @@ import type { SignupIdentity } from '../types';
 import {
   type BrowserUseApi,
   BrowserUseApiError,
+  type BrowserUseModel,
   type BrowserUseRunEvent,
   type BrowserUseRunRequest,
   type BrowserUseRunStatus,
