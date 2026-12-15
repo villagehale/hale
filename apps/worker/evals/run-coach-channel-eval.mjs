@@ -252,6 +252,15 @@ const EXPERIENCE_CARD_TOOL_SRC = join(
  * — or call a page full — on friendlier terms than the tool that ships. The TOOL itself
  * cannot be imported; it pulls the activity lane's de-identifier behind the alias.
  */
+const SUBSCRIBE_TOOL_SRC = join(
+  REPO_ROOT,
+  'apps',
+  'web',
+  'lib',
+  'channel',
+  'coach',
+  'subscribe-link.ts',
+);
 const SPOTS_URL_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'spots', 'url.ts');
 const SPOTS_READ_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'spots', 'availability.ts');
 const SPOTS_FIXTURES = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'spots', 'fixtures');
@@ -652,6 +661,8 @@ function toSmsReply(raw, children, planOffer, referral, nearby, activityLinks) {
  * A hand copy is how "lantern craft" dropped the Fanous page in the eval while the
  * product check was supposed to be the same function.
  */
+/** The real share_subscribe_link, loaded in main. The skill lists it, so every turn registers it. */
+let shareSubscribeLinkTool = null;
 let attachLinks = (text) => ({ body: text, urls: [] });
 let linkRef = (url) => url;
 /** VIL-501. Same function production's toSmsReply runs. Identity until activity-links loads. */
@@ -1216,6 +1227,15 @@ function buildFixtureTools(
     promiseActivityFollowup,
     offerFullPlan,
     shareReferralLink,
+    // The skill lists it, so the live set registers it. Same tool production
+    // builds: the description and schema are what the model reads.
+    shareSubscribeLinkTool({
+      familyId: 'fixture-family',
+      now: NOW,
+      onShare: (share) => {
+        record('share_subscribe_link', { line: share.line });
+      },
+    }),
     watchForOpening,
     lookupConditions,
   ];
@@ -2113,6 +2133,7 @@ async function main() {
   ({ attachLinks, linkRef } = await importTs(
     join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'coach', 'activity-links.ts'),
   ));
+  ({ shareSubscribeLinkTool } = await importTs(SUBSCRIBE_TOOL_SRC));
   const { frameworkGuidanceTool } = await importTs(FRAMEWORK_TOOL_SRC);
   const { turnOffAutonomyTool, augmentCoachSkillForAutonomySwitchOff } =
     await importTs(AUTONOMY_SWITCH_OFF_SRC);

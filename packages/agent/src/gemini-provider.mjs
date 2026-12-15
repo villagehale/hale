@@ -646,10 +646,8 @@ function staticCacheKey(model, body) {
 function applyStaticCache(model, body) {
   const name = staticCaches.get(staticCacheKey(model, body));
   if (!name || !body.systemInstruction) return body;
-  const next = { ...body, cachedContent: name };
-  delete next.systemInstruction;
-  delete next.tools;
-  return next;
+  const { systemInstruction: _system, tools: _tools, ...rest } = body;
+  return { ...rest, cachedContent: name };
 }
 
 function rememberStaticCache(model, body, fetchImpl, apiKey) {

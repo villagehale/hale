@@ -238,10 +238,56 @@ export function withoutCacheTtl(payload) {
   );
 }
 
+const REPLAY_IGNORED_FIELDS = new Set([
+  'cachedContent',
+  'contextCache',
+  'cachedContentTokenCount',
+]);
+
+/**
+ * Gemini context-cache ids and the flags that request them. They change the
+ * bill and the wire body, not the question, so a cached-only replay must hash
+ * the same key with or without them.
+ */
+export function withoutCachingFields(value) {
+  if (Array.isArray(value)) {
+    let changed = false;
+    const next = value.map((item) => {
+      const stripped = withoutCachingFields(item);
+      if (stripped !== item) changed = true;
+      return stripped;
+    });
+    return changed ? next : value;
+  }
+  if (!value || typeof value !== 'object') return value;
+  let changed = false;
+  const out = {};
+  for (const [key, item] of Object.entries(value)) {
+    if (REPLAY_IGNORED_FIELDS.has(key)) {
+      changed = true;
+      continue;
+    }
+    const stripped = withoutCachingFields(item);
+    if (stripped !== item) changed = true;
+    out[key] = stripped;
+  }
+  return changed ? out : value;
+}
+
+function replayPayload(payload) {
+  const text = withoutCacheTtl(typeof payload === 'string' ? payload : JSON.stringify(payload));
+  if (!text.includes('cachedContent') && !text.includes('"contextCache"')) return text;
+  try {
+    const parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== 'object') return text;
+    return JSON.stringify(withoutCachingFields(parsed));
+  } catch {
+    return text;
+  }
+}
+
 export function cacheKey(tag, payload) {
-  return createHash('sha256')
-    .update(`${tag}\n${withoutCacheTtl(payload)}`)
-    .digest('hex');
+  return createHash('sha256').update(`${tag}\n${replayPayload(payload)}`).digest('hex');
 }
 
 /**
@@ -252,16 +298,18 @@ export function cacheKey(tag, payload) {
  * when the tone does, and the old recording replays.
  */
 export function agentCacheMaterial(request, prompt) {
-  return JSON.stringify({
-    model: request.model,
-    system: request.system,
-    tools: request.tools,
-    messages: withoutMessageCacheMarkers(request.messages),
-    max_tokens: request.max_tokens,
-    thinking: request.thinking,
-    output_config: request.output_config,
-    prompt,
-  });
+  return JSON.stringify(
+    withoutCachingFields({
+      model: request.model,
+      system: request.system,
+      tools: request.tools,
+      messages: withoutMessageCacheMarkers(request.messages),
+      max_tokens: request.max_tokens,
+      thinking: request.thinking,
+      output_config: request.output_config,
+      prompt,
+    }),
+  );
 }
 
 export async function cacheGet(key) {

@@ -14,6 +14,27 @@ describe('withoutMessageCacheMarkers (VIL-430)', () => {
     expect(withoutMessageCacheMarkers(plain)[2]).toBe(plain[2]);
   });
 
+  it('a Gemini cachedContent id does not move the replay key', () => {
+    const request = {
+      model: 'gemini-4-hydrogen',
+      system: [{ type: 'text', text: 'Be brief.' }],
+      tools: [{ name: 'lane' }],
+      messages: [{ role: 'user', content: 'can we move swim to thursday' }],
+      max_tokens: 128,
+      thinking: { type: 'disabled' },
+    };
+    const cached = {
+      ...request,
+      cachedContent: 'cachedContents/coach-abc',
+      contextCache: true,
+      system: [{ ...request.system[0], cachedContentTokenCount: 40 }],
+    };
+    const tag = 'inbound-lane:move-swim';
+    expect(cacheKey(tag, agentCacheMaterial(cached, 'screen'))).toBe(
+      cacheKey(tag, agentCacheMaterial(request, 'screen')),
+    );
+  });
+
   it('a prompt change moves the agent key even when the system block has no text', () => {
     const request = {
       model: 'claude-sonnet-5-5',
