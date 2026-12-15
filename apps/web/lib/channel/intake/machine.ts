@@ -1739,9 +1739,11 @@ async function sendAndRecord(
   const sendKey = intakeBubbleSendKey(ctx.providerId, index);
   const remembered = storedOutbound(transcript, ctx.providerId, index);
   const text = remembered ?? composed;
-  const preFamily = !(ctx.session.familyId && ctx.session.userId);
+  // The family exists from the first text, and onboarding still reads this
+  // transcript. A send that only lands on channel_messages looks, to the next
+  // intake turn, like Hale never spoke.
   const pending: TranscriptEntry[] =
-    preFamily && remembered === null
+    remembered === null
       ? [
           ...transcript,
           {
@@ -1754,7 +1756,7 @@ async function sendAndRecord(
           },
         ]
       : transcript;
-  if (preFamily && remembered === null) {
+  if (remembered === null) {
     ctx.session.transcript = pending;
     await saveSession(database, ctx.session, { transcript: pending }, ctx.now);
   }
@@ -1832,7 +1834,11 @@ async function sendAndRecord(
       parentUserId: ctx.session.userId,
       body: threaded,
     });
-    return { transcript: pending, channelMessageId: id };
+    if (remembered !== null) return { transcript: pending, channelMessageId: id };
+    const sentTranscript = [...pending];
+    sentTranscript[sentTranscript.length - 1] = entry;
+    ctx.session.transcript = sentTranscript;
+    return { transcript: sentTranscript, channelMessageId: id };
   }
   if (remembered !== null) return { transcript: pending, channelMessageId: null };
   const next = [...pending];
