@@ -282,15 +282,14 @@ describe('the structural checks on a draft', () => {
     expect(written.text.split(/\n\n/u).every((bubble) => bubble.length <= 80)).toBe(true);
   });
 
-  it('a sentence past 80 is split at the comma the model wrote, and the turn is sent', () => {
-    const long =
-      'A calendar shows up once a family is set up, and that is not visible from this email. This thread came from an email, so a text from your own phone is what starts it.';
-    const sent = acceptEmailHandleText(long, INPUT, { settle: true });
-    expect(sent).not.toBeNull();
-    const bubbles = sent?.split(/\n\n/u) ?? [];
-    expect(bubbles.length).toBeGreaterThan(0);
-    expect(bubbles.length).toBeLessThanOrEqual(4);
-    expect(bubbles.every((bubble) => bubble.length <= 80)).toBe(true);
+  it('a sentence past 80 stays whole, comma and all, and the turn is sent', () => {
+    const first =
+      'A calendar shows up once a family is set up, and that is not visible from this email.';
+    const second =
+      'This thread came from an email, so a text from your own phone is what starts it.';
+    expect(first.length).toBeGreaterThan(80);
+    const sent = acceptEmailHandleText(`${first} ${second}`, INPUT, { settle: true });
+    expect(sent).toBe(`${first}\n\n${second}`);
     expect(sent).toContain('calendar');
     expect(sent).toContain('your own phone');
   });

@@ -3,6 +3,7 @@ import {
   FRIEND_ATTEMPT_TIMEOUT_MS,
   FriendAttemptTimeout,
   type FriendVoiceInput,
+  OPENING_ATTEMPT_TIMEOUT_MS,
   PLACE_ATTEMPT_TIMEOUT_MS,
   friendAttemptBudget,
   friendComposePrompt,
@@ -165,7 +166,7 @@ describe('speakFriend sends a usable reply', () => {
         mapInput(),
         { page: async () => undefined },
       );
-      expect(prompts).toEqual(['full', 'short']);
+      expect(prompts).toEqual(['full', 'short', 'short']);
       expect(spoken).toMatchObject({ source: 'unsent', body: '' });
     });
 
@@ -225,6 +226,33 @@ describe('speakFriend sends a usable reply', () => {
       expect(spoken.body).not.toMatch(/postal|zip/i);
     });
   }
+
+  it('sends a reply when both opening attempts time out', async () => {
+    expect(OPENING_ATTEMPT_TIMEOUT_MS).toBe(4_500);
+    const seen: string[] = [];
+    const pages: string[] = [];
+    const spoken = await speakFriend(
+      {
+        async compose(_input, options) {
+          seen.push(options?.fast ? 'fast' : (options?.prompt ?? 'full'));
+          if (!options?.fast) throw new FriendAttemptTimeout();
+          return { reply: "Hey, it's Hale. What's your postal code?" };
+        },
+      },
+      blank({ step: 'place', parentWords: 'hi', introduce: true }),
+      {
+        page: async (text) => {
+          pages.push(text);
+        },
+        attemptTimeoutMs: OPENING_ATTEMPT_TIMEOUT_MS,
+      },
+    );
+    expect(seen).toEqual(['full', 'short', 'fast']);
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.bubbles.length).toBeGreaterThan(0);
+    expect(spoken.body).toMatch(/postal code/i);
+    expect(pages).toEqual([]);
+  });
 
   it('a timeout is one faster model pass, not four hangs', async () => {
     vi.stubEnv('FRIEND_VOICE_KEEP_ANSWERING_ENABLED', 'true');

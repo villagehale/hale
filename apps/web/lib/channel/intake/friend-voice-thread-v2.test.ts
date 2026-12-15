@@ -698,6 +698,7 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
           { ...fields, parentQuestion: MARKUP },
           { ...fields, parentQuestion: false },
           { ...fields, parentQuestion: false },
+          { ...fields, parentQuestion: false },
         );
         const pages: string[] = [];
         const spoken = await speakFriend(composer, turn, {
@@ -706,7 +707,7 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
             pages.push(text);
           },
         });
-        expect(sent).toHaveLength(3);
+        expect(sent).toHaveLength(4);
         expect(spoken).toMatchObject({ source: 'unsent', body: '' });
         expect(pages).toEqual(['onboarding friend voice unsent step=google reason=unusable']);
         expect(warn.mock.calls).toContainEqual([
@@ -733,9 +734,10 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
         draft(ASKS_NONE, { googleLater: true }),
         draft(ASK_ONE, {}),
         draft(ASK_ONE, {}),
+        draft(ASK_ONE, {}),
       );
       const spoken = await speakFriend(composer, turn, linkOut);
-      expect(steps).toEqual(['google', 'google', 'google']);
+      expect(steps).toEqual(['google', 'google', 'google', 'google']);
       expect(error.mock.calls).toContainEqual([
         { reason: 'topic', step: 'google', judgedAs: 'google', prompt: 'short' },
         'onboarding-friend: unusable reply',
@@ -802,14 +804,14 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
     vi.stubEnv(FRIEND_VOICE_KEEP_ANSWERING_ENABLED_ENV, 'true');
     const pages: string[] = [];
     const none = draft(ASKS_NONE, { googleLater: true });
-    const { steps, composer } = scripted(none, none, none, none, none);
+    const { steps, composer } = scripted(none, none, none, none, none, none);
     const spoken = await speakFriend(composer, turn, {
       ...linkOut,
       page: async (text) => {
         pages.push(text);
       },
     });
-    expect(steps).toEqual(['google', 'schedule', 'schedule', 'schedule', 'schedule']);
+    expect(steps).toEqual(['google', 'schedule', 'schedule', 'schedule', 'schedule', 'schedule']);
     expect(spoken).toMatchObject({ source: 'unsent', body: '' });
     expect(spoken.capture.googleLater).toBe(true);
     expect(pages).toEqual(['onboarding friend voice unsent step=google reason=unusable']);
@@ -852,11 +854,11 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
         checklist: { ...LIT_CHECKLIST, google: true },
       });
       const bad = draft('One.\n\nTwo.\n\nThree.\n\nWhich reminders?', {});
-      const { steps, composer } = scripted(bad, bad, bad);
+      const { steps, composer } = scripted(bad, bad, bad, bad);
       const spoken = await speakFriend(composer, schedule, {
         page: pageOncePerDay(undefined, 'family-schedule'),
       });
-      expect(steps).toEqual(['schedule', 'schedule', 'schedule']);
+      expect(steps).toEqual(['schedule', 'schedule', 'schedule', 'schedule']);
       expect(spoken).toMatchObject({ source: 'unsent', body: '' });
       expect(bodies).toHaveLength(1);
       expect(bodies[0]).toContain('step=schedule');
@@ -912,7 +914,7 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
   ])('%s: a no that no draft carried out stands only when lit', async (state, flag) => {
     vi.stubEnv(GOOGLE_DECLINE_KEPT_ENABLED_ENV, flag);
     const no = draft(ASKS_NONE, { connectGoogle: false });
-    const spoken = await speakFriend(scripted(no, no, no).composer, turn, linkOut);
+    const spoken = await speakFriend(scripted(no, no, no, no).composer, turn, linkOut);
     expect(spoken.source).toBe('unsent');
     expect(spoken.capture.connectGoogle ?? null).toBe(state === 'lit' ? false : null);
   });
@@ -923,13 +925,107 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
       connectGoogle: true,
     });
     const spoken = await speakFriend(
-      scripted(premature, premature).composer,
+      scripted(premature, premature, premature, premature).composer,
       { ...turn, parentWords: 'yes' },
       linkOut,
     );
     expect(spoken.source).toBe('unsent');
     expect(spoken.capture.connectGoogle ?? null).toBeNull();
     expect(spoken.capture.googleLater).not.toBe(true);
+  });
+});
+
+describe('lit: a lone name answer still sends a bubble', () => {
+  const GREETING = "It's Sam.\n\nWant me to watch Gmail and the calendar?";
+  const CLAIM = "I'm Sam. Want me to watch Gmail and the calendar?";
+  const names = blank({
+    step: 'names',
+    parentWords: 'Sam',
+    identityAsked: true,
+    parentName: null,
+    checklist: { ...LIT_CHECKLIST, name: false, google: false },
+    recentTurns: [{ role: 'hale', body: 'What should I call you?' }],
+  });
+
+  function draft(reply: string): FriendComposed {
+    return {
+      reply,
+      capture: { parentName: 'Sam' },
+      asks: reply.includes('?'),
+      parentQuestion: false,
+      connectorsOffered: ['gmail', 'calendar'],
+      joinPointer: null,
+      claimsSaved: false,
+    };
+  }
+
+  beforeEach(() => {
+    lit();
+  });
+
+  it('sends the name back and asks for Google, even when the turn was marked identity', async () => {
+    const pages: string[] = [];
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          return draft(GREETING);
+        },
+      },
+      names,
+      {
+        page: async (text) => {
+          pages.push(text);
+        },
+      },
+    );
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.bubbles.length).toBeGreaterThan(0);
+    expect(spoken.body).toContain('Sam');
+    expect(spoken.body).toContain('Gmail');
+    expect(pages).toEqual([]);
+  });
+
+  it('sends a bubble after scripted identity refusals of the name answer', async () => {
+    const pages: string[] = [];
+    const replies = [CLAIM, CLAIM, CLAIM, GREETING];
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    try {
+      const spoken = await speakFriend(
+        {
+          async compose() {
+            const reply = replies.shift();
+            if (!reply) throw new Error('no draft left');
+            return draft(reply);
+          },
+        },
+        names,
+        {
+          page: async (text) => {
+            pages.push(text);
+          },
+        },
+      );
+      expect(spoken.source).not.toBe('unsent');
+      expect(spoken.bubbles.length).toBeGreaterThan(0);
+      expect(spoken.body).toBe(GREETING);
+      expect(spoken.body).not.toContain("I'm Sam");
+      expect(pages).toEqual([]);
+      expect(replies).toEqual([]);
+      expect(warn.mock.calls).toContainEqual([
+        { reason: 'identity', step: 'names', judgedAs: 'google', prompt: 'full' },
+        'onboarding-friend: attempt refused',
+      ]);
+      expect(info.mock.calls).toContainEqual([
+        { recovered: true, step: 'google', lane: 'rescue' },
+        'onboarding-friend: fallback wrote the reply',
+      ]);
+    } finally {
+      warn.mockRestore();
+      error.mockRestore();
+      info.mockRestore();
+    }
   });
 });
 

@@ -186,7 +186,8 @@ describe('VIL-721 in-thread onboarding, flag on', () => {
     const talk = conversation((input) => {
       const turn = v2Turn(input);
       // A draft about Gmail alone cannot ride the one link. The first two drafts
-      // are refused, and the recovery draft is refused the same way.
+      // are refused, the recovery draft is refused the same way, and the rescue
+      // compose is one more refused draft. Nothing is sent.
       return input.step === 'google' ? { ...turn, connectorsOffered: ['gmail'] } : turn;
     });
     for (const words of ['hi', 'M5V 2T6', 'Maya', "she's 4", 'she swims on Saturdays']) {
@@ -195,7 +196,7 @@ describe('VIL-721 in-thread onboarding, flag on', () => {
     const google = await talk.say('Dana');
     expect(google.bodies).toEqual([]);
     expect(linksIn(talk.transport.bodies())).toEqual([]);
-    expect(talk.seen.filter((input) => input.step === 'google')).toHaveLength(3);
+    expect(talk.seen.filter((input) => input.step === 'google')).toHaveLength(4);
   });
 
   it('hands the model the unverified-app screen as a fact, never as a sentence', async () => {

@@ -289,7 +289,10 @@ export type CrisisViolation =
   | 'wrong_script'
   | 'too_long';
 
-/** About two short lines. A crisis bubble past this is asked again, then split. */
+/**
+ * About two short lines. A crisis bubble past this is asked again, then split
+ * only at a sentence end.
+ */
 export const CRISIS_BUBBLE_MAX = 80;
 
 function crisisBubbles(text: string): string[] {

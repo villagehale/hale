@@ -1,3 +1,4 @@
+import Anthropic from '@anthropic-ai/sdk';
 import type { AgentClient, LaneConfig } from '@hale/agent';
 import { HAIKU_MODEL, SPARSE_CACHE_TTL, pickLane } from '@hale/agent';
 import { z } from 'zod';
@@ -6,6 +7,7 @@ import {
   splitBlankLineBubbles,
   splitSentencesToBubbles,
 } from '~/lib/channel/blank-line-bubbles';
+import { TURN_DEADLINE_MS } from '~/lib/channel/config';
 import { type AhaSnapshot, ahaClockLabel, ahaWhenLabel } from '~/lib/channel/connect/aha-read';
 import { GOOGLE_UNVERIFIED_APP_FACT } from '~/lib/channel/connect/text-connect';
 import { type ParentRoleGuess, likelyCoParentRole } from '~/lib/channel/identity/parent-role';
@@ -20,6 +22,7 @@ import {
 import { linqGroupOnboardingV2Enabled } from '~/lib/channel/linq/config';
 import { inProactiveQuietHours } from '~/lib/channel/outbound-gate';
 import { claimsNoLedgerCanBack } from '~/lib/channel/reconcile/claims';
+import { turnRemainingMs } from '~/lib/channel/router/deadline';
 import { DENIES_OPENING_DATE_DESCRIPTION } from '~/lib/channel/spoken-line';
 import { bubblesWithin } from '~/lib/channel/within-limit';
 import {
@@ -83,9 +86,11 @@ import { WALK_HAND_OFFS } from './walk-hand-off';
  * smaller prompt that still names the step
  * (packages/agent/skills/onboarding-friend-short.md). A first attempt that
  * the retry recovers is not a page: the recovery is logged. If the retry
- * also fails, nothing goes out: the miss is logged, #ops is paged, and the
- * next inbound or the morning nudge tries again. While
- * FRIEND_VOICE_KEEP_ANSWERING_ENABLED is exactly true, two more short drafts
+ * also fails, one more model write still runs, including when the turn set
+ * its own attempt budget. If that write fails too, nothing goes out: the miss
+ * is logged, #ops is paged, and the next inbound or the morning nudge tries
+ * again. While FRIEND_VOICE_KEEP_ANSWERING_ENABLED is exactly true, two more
+ * short drafts
  * are asked first, and the first usable one goes out. That includes the map: the
  * model writes each group bubble from that group's lines, a group it cannot
  * write is not sent, and code never numbers or joins the lines itself.
@@ -179,6 +184,8 @@ export const FRIEND_ATTEMPT_TIMEOUT_MS = 12_000;
 /**
  * The pass after a timeout. Haiku, thinking off, a smaller answer. Four hangs of
  * {@link FRIEND_ATTEMPT_TIMEOUT_MS} were the 50s silent turn on the Google step.
+ * This still bounds the primary leg. A fallback that is already writing keeps
+ * the rest of the turn.
  */
 const FAST_ATTEMPT_TIMEOUT_MS = 8_000;
 
@@ -189,10 +196,9 @@ const FAST_ATTEMPT_TIMEOUT_MS = 8_000;
 export const PLACE_ATTEMPT_TIMEOUT_MS = 20_000;
 
 /**
- * One model attempt on a new parent's opening turn. Both attempts together stay under
- * ten seconds, so a parent texting Hale for the first time is not left holding the
- * phone for two full attempts; a turn that still sends nothing is owed its reply by the
- * first-reply sweep a minute later (first-reply-recovery.ts), which has the full budget.
+ * One model attempt on a new parent's opening turn. The two writes and the
+ * rescue after a silent turn each use this budget. The first-reply sweep
+ * (first-reply-recovery.ts) answers later when that rescue also sends nothing.
  */
 export const OPENING_ATTEMPT_TIMEOUT_MS = 4_500;
 
@@ -510,8 +516,13 @@ export interface FriendComposeOptions {
   prompt?: 'full' | 'short';
   /** After a timeout: Haiku, thinking off, a short answer. Still the model. */
   fast?: boolean;
-  /** Stops the hung call when the attempt budget runs out. */
+  /** Stops the primary leg when its attempt budget runs out. */
   signal?: AbortSignal;
+  /**
+   * Stops the fallback leg. Set when the primary already has its own budget
+   * and the fallback may use the rest of the turn.
+   */
+  fallbackSignal?: AbortSignal;
 }
 
 export interface FriendComposed {
@@ -631,6 +642,17 @@ function placeInPlay(
     input.coarseCodeAsked === true ||
     input.placeDeclined === true
   );
+}
+
+/**
+ * Time left in this turn. Inside the router's turn clock that remaining time
+ * is what is left. A Linq intake turn is not inside one, so the same {@link TURN_DEADLINE_MS}
+ * runs from when this reply started.
+ */
+function turnBudgetLeftMs(startedAt: number): number {
+  const remaining = turnRemainingMs();
+  if (remaining !== undefined) return Math.max(0, remaining);
+  return Math.max(0, TURN_DEADLINE_MS - (Date.now() - startedAt));
 }
 
 /** The budget for one compose. An explicit timeout wins, including the opening turn. */
@@ -2957,17 +2979,27 @@ function replyAddressesByOtherName(reply: string, input: FriendVoiceInput): bool
   return false;
 }
 
-/** "I'm Barton" from Hale, when Barton is the parent. */
-function speaksAsParent(text: string, parentName: string | null | undefined): boolean {
+/**
+ * "I'm Barton" from Hale, when Barton is the parent. "It's Sam" after they just
+ * said Sam is that name said back, not Hale speaking as them. "Barton's calendar"
+ * still talks about them.
+ */
+function speaksAsParent(
+  text: string,
+  parentName: string | null | undefined,
+  parentWords?: string | null,
+): boolean {
   const name = parentName?.trim() ?? '';
   if (name.length < 2) return false;
-  const pattern = new RegExp(
-    `\\b(?:i['’]?m|i am|this is|it['’]?s|je suis|c['’]est)\\s+${escapeRegExp(name)}\\b`,
-    'iu',
-  );
-  // "Barton's calendar" to Barton: Hale talks to the parent, not about them.
-  const aboutThem = new RegExp(`\\b${escapeRegExp(name)}['’]s\\b`, 'iu');
-  return pattern.test(text) || aboutThem.test(text);
+  const escaped = escapeRegExp(name);
+  const claimsToBe = new RegExp(`\\b(?:i['’]?m|i am|je suis)\\s+${escaped}\\b`, 'iu');
+  if (claimsToBe.test(text)) return true;
+  const aboutThem = new RegExp(`\\b${escaped}['’]s\\b`, 'iu');
+  if (aboutThem.test(text)) return true;
+  const words = parentWords?.trim() ?? '';
+  if (words.length > 0 && foldMessage(words) === foldMessage(name)) return false;
+  const introducesAs = new RegExp(`\\b(?:this is|it['’]?s|c['’]est)\\s+${escaped}\\b`, 'iu');
+  return introducesAs.test(text);
 }
 
 export type FriendJudgeFailure =
@@ -3144,7 +3176,9 @@ export function judgeFriendReply(
       return { ok: false, reason: 'question' };
     }
     // Hale is Hale. A reply that answers "Barton" with "I'm Barton" has the roles backwards.
-    if (speaksAsParent(trimmed, input.parentName)) return { ok: false, reason: 'identity' };
+    if (speaksAsParent(trimmed, input.parentName, input.parentWords)) {
+      return { ok: false, reason: 'identity' };
+    }
   }
   if (replyAddressesByOtherName(trimmed, input)) {
     return { ok: false, reason: 'identity', detail: 'unknown_name', kinds: ['unknown_name'] };
@@ -3487,8 +3521,14 @@ function withTimeout<T>(work: Promise<T>, ms: number, onTimeout?: () => void): P
   });
 }
 
-function attemptTimedOut(err: unknown): boolean {
-  return err instanceof FriendAttemptTimeout || (err instanceof Error && err.name === 'AbortError');
+function attemptTimedOut(err: unknown, depth = 0): boolean {
+  if (depth > 4) return false;
+  if (err instanceof FriendAttemptTimeout || err instanceof Anthropic.APIUserAbortError)
+    return true;
+  if (!(err instanceof Error)) return false;
+  if (err.name === 'AbortError' || err.name === 'APIUserAbortError') return true;
+  const cause = (err as { cause?: unknown }).cause;
+  return cause != null && cause !== err && attemptTimedOut(cause, depth + 1);
 }
 
 function unsent(reason: FriendFallback, step: FriendStep): FriendVoiceResult {
@@ -3622,12 +3662,24 @@ function coparentAskNeedsLink(input: FriendVoiceInput): FriendVoiceInput {
     : input;
 }
 
+/**
+ * A lone name on the open name ask is the name they want, not a question about
+ * who Hale is. The company disclosure stays for a real "who is this".
+ */
+function withoutIdentityAsk(input: FriendVoiceInput): FriendVoiceInput {
+  if (input.identityAsked !== true) return input;
+  if (answeringItem(input) !== 'name') return input;
+  if (!LONE_NAME.test(input.parentWords.trim())) return input;
+  return { ...input, identityAsked: false };
+}
+
 export async function speakFriend(
   composer: FriendVoiceComposer | undefined,
   turn: FriendVoiceInput,
   options: SpeakOptions = {},
 ): Promise<FriendVoiceResult> {
-  const given = coparentAskNeedsLink(turn);
+  const startedAt = Date.now();
+  const given = withoutIdentityAsk(coparentAskNeedsLink(turn));
   // A lone name after the name ask is read by code: the reply is written from
   // the step after it, so the model greets them and moves on instead of asking again.
   // Lit, a lone name is the model's field, read after it writes. Code does not
@@ -3780,18 +3832,48 @@ export async function speakFriend(
       console.warn(fields, 'onboarding-friend: attempt refused');
     };
     const empty = acceptOnboardingCapture(null);
-    const timeoutMs = fast ? FAST_ATTEMPT_TIMEOUT_MS : friendAttemptBudget(input, options);
-    const controller = new AbortController();
+    // A fast pass uses the shorter fast budget. An explicit budget, including
+    // the opening turn and its rescue, stays the ceiling instead.
+    const primaryMs =
+      fast && options.attemptTimeoutMs == null
+        ? FAST_ATTEMPT_TIMEOUT_MS
+        : friendAttemptBudget(input, options);
+    // An explicit budget stays the ceiling for the whole attempt, including
+    // the fallback. Otherwise the primary leg stops at primaryMs and the
+    // fallback keeps whatever is left of the turn.
+    const extendFallback = options.attemptTimeoutMs == null;
+    const turnLeft = extendFallback ? turnBudgetLeftMs(startedAt) : primaryMs;
+    if (turnLeft <= 0) {
+      return { fail: 'model_failed', capture: empty, timedOut: true };
+    }
+    const primary = new AbortController();
+    const turnControl = extendFallback ? new AbortController() : null;
+    const arm = (ms: number, fn: () => void) => {
+      const timer = setTimeout(fn, ms);
+      if (typeof timer.unref === 'function') timer.unref();
+      return timer;
+    };
+    const primaryTimer = arm(Math.min(primaryMs, turnLeft), () => primary.abort());
+    const turnTimer = turnControl
+      ? arm(turnLeft, () => {
+          turnControl.abort();
+          primary.abort();
+        })
+      : null;
     try {
       let composed = normalizeComposed(
         await withTimeout(
           composer.compose(input, {
             prompt,
-            signal: controller.signal,
+            signal: primary.signal,
+            ...(turnControl ? { fallbackSignal: turnControl.signal } : {}),
             ...(fast ? { fast: true } : {}),
           }),
-          timeoutMs,
-          () => controller.abort(),
+          turnLeft,
+          () => {
+            primary.abort();
+            turnControl?.abort();
+          },
         ),
       );
       if (composed.signupAsk === true) signupAskSeen = true;
@@ -4446,20 +4528,78 @@ export async function speakFriend(
         'compose',
       );
       return { fail: 'model_failed', capture: empty, timedOut: attemptTimedOut(err) };
+    } finally {
+      clearTimeout(primaryTimer);
+      if (turnTimer) clearTimeout(turnTimer);
     }
   };
 
   // Only the reply that goes out carries its capture. A refused draft's
   // decisions (a no to the co-parent, a schedule add) were never confirmed to
   // the parent; when nothing goes out, only plain facts they gave are kept.
-  const failed = async (reason: FriendFallback, capture: OnboardingCapture) => {
-    await page(reason);
-    const result = unsent(reason, input.step);
-    return withSignupAsk({ ...result, capture: factsOnly(withPre(capture)) });
+  let rescueUsed = false;
+  const failed = async (
+    reason: FriendFallback,
+    prior: OnboardingCapture,
+    from: FriendVoiceInput = input,
+  ) => {
+    let why = reason;
+    let kept = prior;
+    // The compose attempts are done and nothing would go out. One more model
+    // write, on the fast lane, from the step the walk has reached, uses
+    // whatever provider is still up and the time left in the turn. A refusal
+    // and a provider failure both get it, including a turn that set its own
+    // attempt budget. That budget still caps this write. A fixed line is not
+    // a reply. If this write fails too, the page is the empty send.
+    if (!rescueUsed && turnBudgetLeftMs(startedAt) > 0) {
+      rescueUsed = true;
+      const rescue = await attempt(
+        'short',
+        {
+          ...from,
+          retry: {
+            draft: '',
+            problem:
+              'No reply was sent. Write it again in one or two bubbles, each under about 80 characters. Answer what they just said, then the one next thing this step asks.',
+          },
+        },
+        true,
+        false,
+        true,
+      );
+      if ('prose' in rescue) {
+        console.info(
+          { recovered: true, step: from.step, lane: 'rescue' },
+          'onboarding-friend: fallback wrote the reply',
+        );
+        return finish(
+          rescue.prose,
+          rescue.bubbles,
+          'retry',
+          mergeCaptures(prior, rescue.capture),
+          rescue.step,
+          rescue.asks,
+          rescue.placeAsk,
+          { asksActivities: rescue.asksActivities, wantsLinks: rescue.wantsLinks },
+        );
+      }
+      console.error(
+        { step: from.step, fallback: rescue.fail },
+        rescue.fail === 'model_failed'
+          ? 'onboarding-friend: no provider could write the reply'
+          : 'onboarding-friend: rescue unsent',
+      );
+      why = rescue.fail;
+      kept = mergeCaptures(prior, rescue.capture);
+    }
+    await page(why);
+    const result = unsent(why, input.step);
+    return withSignupAsk({ ...result, capture: factsOnly(withPre(kept)) });
   };
 
   // A hang is not three more hangs. One faster Haiku pass still writes the reply.
-  // If that pass also fails, the page is the same empty send as before.
+  // If that pass also fails, failed() asks once more. If that write fails too,
+  // the page is the empty send. Nothing here is a fixed line for the parent.
   const fastReply = async (turn: FriendVoiceInput, prior: OnboardingCapture) => {
     const fastInput: FriendVoiceInput = {
       ...turn,
@@ -4490,7 +4630,7 @@ export async function speakFriend(
       { step: input.step, fallback: fast.fail, lane: 'fast' },
       'onboarding-friend: fast lane unsent',
     );
-    return failed(fast.fail, mergeCaptures(prior, fast.capture));
+    return failed(fast.fail, mergeCaptures(prior, fast.capture), turn);
   };
 
   // The refusals ran out. One more draft, and that one has to pass. If it does
@@ -4501,7 +4641,7 @@ export async function speakFriend(
     turn: FriendVoiceInput,
     priorRetry: FriendVoiceInput['retry'],
   ) => {
-    if (!threadOnboardingV2Enabled() || reason !== 'unusable') return failed(reason, capture);
+    if (!threadOnboardingV2Enabled() || reason !== 'unusable') return failed(reason, capture, turn);
     const told = priorRetry?.problem?.trim() ?? '';
     const problem = told
       ? `${told} The last draft was not sent. Write one reply that passes.`
@@ -4530,7 +4670,7 @@ export async function speakFriend(
     if (again.timedOut && options.attemptTimeoutMs == null) {
       return fastReply(againInput, mergeCaptures(capture, again.capture));
     }
-    return failed(again.fail, mergeCaptures(capture, again.capture));
+    return failed(again.fail, mergeCaptures(capture, again.capture), againInput);
   };
 
   const firstPrompt = options.prompt === 'short' ? 'short' : 'full';
@@ -5068,7 +5208,7 @@ export function retryProblem(
         ? 'They asked about price: say in a clause that villagehale.com has the details, including price. Never say it is free or quote a price.'
         : detail === 'unknown_name'
           ? 'unknown_name'
-          : 'You are Hale; talk to the parent, never about them by name, and never call yourself by their name. When they asked who this is, name the company from facts.identity.';
+          : 'You are Hale. Do not call yourself by their name. Greeting them by the name they gave is fine. When they asked who this is, name the company from facts.identity.';
     case 'dropped_ask':
       return "Leave the walk's next question out. They asked for something and this reply does not answer it. Answer that. Do not ask to connect anything in this reply.";
     case 'privacy_script':
@@ -5681,6 +5821,7 @@ export function createFriendVoiceComposer(client: AgentClient | null): FriendVoi
         maxTokens: options?.fast ? 800 : onboardingReplyMaxTokens(),
         transport: llmTransport(),
         signal: options?.signal,
+        fallbackSignal: options?.fallbackSignal,
       });
       return composedFromReply(value);
     },

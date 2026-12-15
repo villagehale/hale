@@ -20,9 +20,9 @@ import type { ConnectorProvider } from '~/lib/integrations/google-oauth';
 import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import {
+  CRISIS_BUBBLE_MAX,
   type CrisisKind,
   type CrisisViolation,
-  CRISIS_BUBBLE_MAX,
   crisisReplyViolation,
   replyLocale,
 } from './crisis-check';
@@ -118,6 +118,11 @@ export function linkSlot(name: string): string {
 
 export interface SaidLineWriter {
   write(input: SaidLineInput): Promise<string | null>;
+  /**
+   * The same write, plus the provider and model that produced it. Crisis turns
+   * log that route once, for the reply that is sent.
+   */
+  writeRouted?(input: SaidLineInput): Promise<{ text: string; route: string | null } | null>;
 }
 
 /** Worst-case output for one line. Crisis and identity are two or three sentences;
@@ -215,69 +220,97 @@ function crisisWriterClient(): AgentClient {
   return crisisWriter;
 }
 
+type SaidLineWrite = { text: string; route: string | null };
+
+type RoutedSaidLineWriter = SaidLineWriter & {
+  writeRouted(input: SaidLineInput): Promise<SaidLineWrite | null>;
+};
+
+function routedWriter(writer: SaidLineWriter): RoutedSaidLineWriter | null {
+  const maybe = writer as Partial<RoutedSaidLineWriter>;
+  return typeof maybe.writeRouted === 'function' ? (writer as RoutedSaidLineWriter) : null;
+}
+
+/** Provider and model that wrote the crisis reply that goes out. No draft, no phone. */
+function noteCrisisRoute(route: string | null): void {
+  if (!route) return;
+  console.info({ event: 'crisis_route', route }, 'crisis reply route');
+}
+
 export function createSaidLineWriter(
   clientOrResolver: AgentClient | (() => AgentClient),
 ): SaidLineWriter {
-  return {
-    async write(input) {
-      try {
-        // Tests inject the client and replay a recording. Production crisis
-        // replies use Bedrock Sonnet 4.6. Vitest sets VITEST, so a recording
-        // keeps the client it was given.
-        const crisis = CRISIS_PURPOSES.has(input.purpose) && process.env.VITEST !== 'true';
-        const client = crisis
-          ? crisisWriterClient()
-          : typeof clientOrResolver === 'function'
-            ? clientOrResolver()
-            : clientOrResolver;
-        const skill = await loadCronSkill('said-line');
-        const { value } = await forceToolJson({
-          client,
-          lane: crisis ? crisisLineLane() : pickLane(skill.meta.task),
-          system: skill.instructions,
-          userMessage: saidLineUserMessage(input),
-          toolName: 'said_line',
-          toolDescription: 'Return the one text Hale sends.',
-          inputJsonSchema: outputJsonSchema,
-          schema: outputSchema,
-          maxTokens: SAID_LINE_MAX_TOKENS,
-        });
-        const accepted = acceptSaidLine(value.text, input);
-        if (accepted === null) {
-          console.error({ purpose: input.purpose }, 'said line: unusable write - nothing sent');
-          return null;
-        }
-        // VIL-530 (Sloane): when meanings are required, a judge reads the outbound
-        // text. A miss or a judge that does not run sends nothing. The text that
-        // passed is returned as written, or not at all. It is never rewritten.
-        const required = conveyFacts(input);
-        if (required === null) {
-          console.error(
-            { purpose: input.purpose },
-            'said line: mustConvey fact missing - nothing sent',
-          );
-          return null;
-        }
-        if (required.length === 0) return accepted;
-        const gate = await judgeSaidLineConvey(() => client, accepted, required);
-        if (gate.verdict !== 'send') {
-          console.error(
-            {
-              purpose: input.purpose,
-              reason: gate.verdict === 'omit' ? 'must_convey' : gate.reason,
-            },
-            'said line: required meaning not conveyed - nothing sent',
-          );
-          return null;
-        }
-        return accepted;
-      } catch (err) {
+  const compose = async (input: SaidLineInput): Promise<SaidLineWrite | null> => {
+    try {
+      // Tests inject the client and replay a recording. Production crisis
+      // replies use Bedrock Sonnet 4.6. Vitest sets VITEST, so a recording
+      // keeps the client it was given.
+      const crisis = CRISIS_PURPOSES.has(input.purpose) && process.env.VITEST !== 'true';
+      const client = crisis
+        ? crisisWriterClient()
+        : typeof clientOrResolver === 'function'
+          ? clientOrResolver()
+          : clientOrResolver;
+      const skill = await loadCronSkill('said-line');
+      const { value, route } = await forceToolJson({
+        client,
+        lane: crisis ? crisisLineLane() : pickLane(skill.meta.task),
+        system: skill.instructions,
+        userMessage: saidLineUserMessage(input),
+        toolName: 'said_line',
+        toolDescription: 'Return the one text Hale sends.',
+        inputJsonSchema: outputJsonSchema,
+        schema: outputSchema,
+        maxTokens: SAID_LINE_MAX_TOKENS,
+      });
+      const accepted = acceptSaidLine(value.text, input);
+      if (accepted === null) {
+        console.error({ purpose: input.purpose }, 'said line: unusable write - nothing sent');
+        return null;
+      }
+      // VIL-530 (Sloane): when meanings are required, a judge reads the outbound
+      // text. A miss or a judge that does not run sends nothing. The text that
+      // passed is returned as written, or not at all. It is never rewritten.
+      const required = conveyFacts(input);
+      if (required === null) {
         console.error(
-          { purpose: input.purpose, err: err instanceof Error ? err.name : 'unknown' },
-          'said line: write failed - nothing sent',
+          { purpose: input.purpose },
+          'said line: mustConvey fact missing - nothing sent',
         );
         return null;
       }
+      const served =
+        route && route.provider.length > 0 && route.model.length > 0
+          ? `${route.provider}/${route.model}`
+          : null;
+      if (required.length === 0) return { text: accepted, route: served };
+      const gate = await judgeSaidLineConvey(() => client, accepted, required);
+      if (gate.verdict !== 'send') {
+        console.error(
+          {
+            purpose: input.purpose,
+            reason: gate.verdict === 'omit' ? 'must_convey' : gate.reason,
+          },
+          'said line: required meaning not conveyed - nothing sent',
+        );
+        return null;
+      }
+      return { text: accepted, route: served };
+    } catch (err) {
+      console.error(
+        { purpose: input.purpose, err: err instanceof Error ? err.name : 'unknown' },
+        'said line: write failed - nothing sent',
+      );
+      return null;
+    }
+  };
+  return {
+    async write(input) {
+      const wrote = await compose(input);
+      return wrote?.text ?? null;
+    },
+    async writeRouted(input) {
+      return compose(input);
     },
   };
 }
@@ -560,20 +593,28 @@ export async function deliverCrisisReply(input: {
     });
     return { status: 'unanswered', reason, page };
   }
-  const first = checkCrisisDraft(
-    kind,
-    await writer.write(crisisLineInput(kind, region, language, situation, who)),
-    language,
-    false,
+  const routed = routedWriter(writer);
+  const pull = async (line: SaidLineInput) => {
+    if (routed) {
+      const wrote = await routed.writeRouted(line);
+      return { text: wrote?.text ?? null, route: wrote?.route ?? null };
+    }
+    return { text: await writer.write(line), route: null };
+  };
+  const firstWrote = await pull(crisisLineInput(kind, region, language, situation, who));
+  const first = checkCrisisDraft(kind, firstWrote.text, language, false);
+  if ('body' in first) {
+    noteCrisisRoute(firstWrote.route);
+    return { status: 'sent', body: first.body, attempts: 1 };
+  }
+  const secondWrote = await pull(
+    crisisLineInput(kind, region, language, situation, who, first.reason),
   );
-  if ('body' in first) return { status: 'sent', body: first.body, attempts: 1 };
-  const second = checkCrisisDraft(
-    kind,
-    await writer.write(crisisLineInput(kind, region, language, situation, who, first.reason)),
-    language,
-    true,
-  );
-  if ('body' in second) return { status: 'sent', body: second.body, attempts: 2 };
+  const second = checkCrisisDraft(kind, secondWrote.text, language, true);
+  if ('body' in second) {
+    noteCrisisRoute(secondWrote.route);
+    return { status: 'sent', body: second.body, attempts: 2 };
+  }
   const page = await logCrisisUnanswered(pager, {
     kind,
     where,
@@ -598,12 +639,11 @@ function checkCrisisDraft(
   if (draft === null) return { reason: 'write_failed' };
   const reason = crisisReplyViolation(kind, draft, language);
   if (reason === null) return { body: draft };
-  // One re-ask already named the length. What is still long is split at the
-  // model's own sentences, the 911 sentence first, and sent. A token with no
-  // space stays whole and is logged. A safety miss is still not sent.
+  // One re-ask already named the length. What is still long is split only at
+  // sentence ends, the 911 sentence first, and sent. A long sentence stays
+  // one bubble, comma and all. A safety miss is still not sent.
   if (reason === 'too_long' && settle) {
-    const text =
-      prefixSentencesToBubbles(draft, CRISIS_BUBBLE_MAX, 4) ?? draft;
+    const text = prefixSentencesToBubbles(draft, CRISIS_BUBBLE_MAX, 4) ?? draft;
     const again = crisisReplyViolation(kind, text, language);
     if (again === null || again === 'too_long') {
       if (again === 'too_long') {
