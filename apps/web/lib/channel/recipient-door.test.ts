@@ -74,8 +74,6 @@ const PROOF_SOURCES: Record<string, string> = {
     'The sender of a fake group inbound. The route is a 404 outside Preview.',
   "literal ''": 'What an inbound with no sender becomes. It is not a number.',
   "literal 'unaddressed'": 'What a chat-addressed receipt puts in `to`. It is not a number.',
-  'lib/channel/intake/session.ts#loadOpenSession: decryptString(row.phoneEncrypted)':
-    'The intake session of the number that texted. Written only by SESSION_WRITERS.',
   'lib/channel/intake/first-reply-recovery.ts#runFirstReplyRecoveryCron: decryptString(row.phoneEncrypted)':
     'An intake session of a number that texted, after a read of the hold and the stop.',
   'lib/channel/intake/sitting-reminder.ts#runSittingReminderCron: decryptString(row.phoneEncrypted)':
@@ -347,19 +345,29 @@ const INVITE_OF_THE_TEXTER =
   'lib/channel/caregiver/invites.ts#loadOpenInviteByPhone: throughExpiry(database, row, now) .phoneE164';
 
 /**
+ * A 1:1 iMessage Apple ID, stored as the parent key. It is not a phone, so it is
+ * not a proof that a send may dial it. Writers below may store it; a send may not.
+ */
+const EMAIL_PARENT_KEY =
+  'lib/channel/intake/imessage-email.ts#canonicalImessageEmail: trimmed.toLowerCase()';
+
+/**
  * `verified` is used as "has texted Hale", and an intake session as "this number texted", so
  * these are the only places that may write either. What an insert stores as the number is
  * traced like a recipient; `from` names the one source a writer may add to PROOF_SOURCES.
  */
-const WRITERS: Record<string, { why: string; from?: string }> = {
+const WRITERS: Record<string, { why: string; from?: string; also?: readonly string[] }> = {
   'lib/channel/intake/provision.ts#provisionFromIntake insert parentChannels': {
     why: 'The first text of a new family.',
+    also: [EMAIL_PARENT_KEY],
   },
   'lib/channel/intake/channel-state.ts#reenrolOnStart insert parentChannels': {
     why: 'A number that stopped texts Hale to start again.',
+    also: [EMAIL_PARENT_KEY],
   },
   'lib/channel/join/invites.ts#redeemJoinInvite insert parentChannels': {
     why: 'A person texts a join code from their own number.',
+    also: [EMAIL_PARENT_KEY],
   },
   'lib/channel/linq/group-coparent.ts#seatAppearingCoparent insert parentChannels': {
     why: 'A second parent texts in the family group.',
@@ -402,6 +410,7 @@ const WRITERS: Record<string, { why: string; from?: string }> = {
   },
   'lib/channel/intake/session.ts#claimIntakeSession insert smsIntakeSessions': {
     why: 'The one writer of an intake session: the number that just texted.',
+    also: [EMAIL_PARENT_KEY],
   },
   'lib/channel/intake/session.ts#saveSession update smsIntakeSessions': { why: 'State.' },
   'lib/channel/linq/intake-turn.ts#reopenUnsentTurn update smsIntakeSessions': {
@@ -729,7 +738,11 @@ function findings(s: Scan): string[] {
     places.add(place);
     if (!known) return true;
     if (source === undefined) return false;
-    return !(source === known.from || (source in PROOF_SOURCES && !known.from));
+    return !(
+      source === known.from ||
+      known.also?.includes(source) ||
+      (source in PROOF_SOURCES && !known.from)
+    );
   });
   const wires = new Set(s.pairs.map((pair) => pair.wire));
   return [
@@ -1187,7 +1200,7 @@ ${INVITE_REPLY}
     edits: {
       'apps/web/lib/channel/intake/machine.ts': [
         [
-          'reply: (body) => deps.transport.send({ to: phoneE164, body }),',
+          'reply: (body) => deps.transport.send({ to: dialableOrUnaddressed(inbound.from), body }),',
           'reply: (body) => deps.transport.send({ to: inbound.body, body }),',
         ],
       ],

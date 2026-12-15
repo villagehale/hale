@@ -3,6 +3,8 @@
  * It is not the Resend email channel, and it is not a phone.
  */
 
+import { normalizePhoneE164 } from '~/lib/channels/phone';
+
 export function canonicalImessageEmail(handle: string): string | null {
   const trimmed = handle.trim();
   if (trimmed.length === 0 || trimmed.length > 320 || /\s/.test(trimmed)) return null;
@@ -20,4 +22,13 @@ export function imessageEmailParentKey(inbound: {
 }): string | null {
   if (inbound.transport !== 'imessage' || inbound.isGroup !== false || !inbound.chatId) return null;
   return canonicalImessageEmail(inbound.from);
+}
+
+/**
+ * A phone a send may dial, or the chat-addressed receipt token. Pass the
+ * inbound sender. The stored parent key is not a number, and an email must
+ * not be handed to a phone transport.
+ */
+export function dialableOrUnaddressed(from: string): string {
+  return normalizePhoneE164(from) ?? 'unaddressed';
 }

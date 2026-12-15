@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
-import { schema } from '@hale/db';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { type Database, schema } from '@hale/db';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActivityQuery } from '~/lib/channel/activity/deidentify';
 import type { ActivityFindOptions, ActivityFinder } from '~/lib/channel/activity/lane';
 import type { InboundRouteDeps } from '~/lib/channel/inbound-route';
@@ -23,10 +23,18 @@ import {
   scriptedFriendVoice,
   withModelFields,
 } from '~/lib/channel/intake/scripted-friend-voice.fixture';
+import {
+  SCRIPTED_START_CONFIRMATION,
+  SCRIPTED_STOP_CONFIRMATION,
+} from '~/lib/channel/intake/scripted-opt-out-reader.fixture';
 import { loadOpenSession } from '~/lib/channel/intake/session';
 import { FakeTransport } from '~/lib/channel/intake/transport';
+import type { CrisisUnanswered } from '~/lib/channel/voice/said-line';
+import { resolveSendablePhone } from '~/lib/channels/sms-consent-core';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
+import { decryptString } from '~/lib/crypto/string-cipher';
 import { FakeRateLimiter } from '~/lib/rate-limit/fake';
+import { type TestDb, createTestDb } from '~/lib/testing/pglite';
 import { handleLinqInboundRequest } from './inbound';
 
 /**
@@ -54,7 +62,7 @@ function sign(body: string): string {
   return `v1,${mac}`;
 }
 
-function messageBody(text: string, messageId: string): string {
+function messageBody(text: string, messageId: string, sentAt: Date = NOW): string {
   return JSON.stringify({
     api_version: 'v3',
     webhook_version: '2026-02-03',
@@ -68,7 +76,7 @@ function messageBody(text: string, messageId: string): string {
       sender_handle: { handle: EMAIL, is_me: false },
       from_handle: { handle: EMAIL, is_me: false },
       parts: [{ type: 'text', value: text }],
-      sent_at: NOW.toISOString(),
+      sent_at: sentAt.toISOString(),
       service: 'iMessage',
     },
   });
@@ -87,7 +95,12 @@ function request(body: string): Request {
   });
 }
 
-function harness(finder?: ActivityFinder): {
+function harness(options?: {
+  finder?: ActivityFinder;
+  intake?: Partial<IntakeDeps>;
+  database?: Database;
+  now?: () => Date;
+}): {
   fake: ReturnType<typeof makeFakeDb>;
   transport: FakeTransport;
   deps: InboundRouteDeps;
@@ -96,7 +109,8 @@ function harness(finder?: ActivityFinder): {
   const fake = makeFakeDb();
   const transport = new FakeTransport();
   const calls: { query: ActivityQuery; options?: ActivityFindOptions }[] = [];
-  const weekFinder: ActivityFinder = finder ?? {
+  const now = options?.now ?? (() => NOW);
+  const weekFinder: ActivityFinder = options?.finder ?? {
     async find(query, options) {
       calls.push({ query, options });
       return {
@@ -129,21 +143,22 @@ function harness(finder?: ActivityFinder): {
     },
     openQuestions: fakeNoOpenQuestions,
     identityAsk: new FakeIdentityAsk(),
-    limiter: new FakeRateLimiter(() => NOW.getTime()),
+    limiter: new FakeRateLimiter(() => now().getTime()),
     weekFinder,
-    now: NOW,
+    ...(options?.now ? {} : { now: NOW }),
+    ...options?.intake,
   };
   return {
     fake,
     transport,
     calls,
     deps: {
-      database: fake.db,
+      database: options?.database ?? fake.db,
       intake: () => intake,
       enqueue: async () => {},
       log: { info: () => {}, warn: () => {}, error: () => {} },
       countOutcome: async () => {},
-      now: () => NOW,
+      now,
       markRead: async () => ({ status: 'accepted' }),
     } as InboundRouteDeps,
   };
@@ -261,4 +276,125 @@ describe('an iMessage from an Apple ID email', () => {
       expect.objectContaining({ phoneE164Hash: phoneBlindIndex(EMAIL_KEY) }),
     ]);
   });
+
+  it('sends a 911 text the crisis reply and does not keep onboarding', async () => {
+    const pages: CrisisUnanswered[] = [];
+    const { transport, deps } = harness({ intake: crisisIntake(pages, true) });
+
+    const res = await handleLinqInboundRequest(request(messageBody('911', 'msg-911')), deps);
+
+    expect(res.status).toBe(200);
+    expect(transport.bodies()).toEqual(['Call 911 now.']);
+    expect(transport.bodies().join('\n')).not.toMatch(REFUSAL);
+    expect(pages).toEqual([]);
+    expect(transport.sent.map((message) => message.to)).toEqual(['unaddressed']);
+  });
+
+  it('pages when a 911 text has no sendable reply, and sends nothing', async () => {
+    const pages: CrisisUnanswered[] = [];
+    const { transport, deps } = harness({ intake: crisisIntake(pages, false) });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const res = await handleLinqInboundRequest(request(messageBody('911', 'msg-911-page')), deps);
+
+    expect(res.status).toBe(200);
+    expect(transport.sent).toEqual([]);
+    expect(
+      pages.map((page) => ({ kind: page.kind, where: page.where, reason: page.reason })),
+    ).toEqual([{ kind: 'emergency', where: 'intake crisis', reason: 'no_writer' }]);
+  });
 });
+
+describe('the email key is not a phone number', () => {
+  let db: TestDb;
+
+  beforeAll(async () => {
+    db = await createTestDb();
+  });
+
+  afterAll(async () => {
+    await db.close();
+  });
+
+  it('is stored on the family, revoked by stop, and never dialed', async () => {
+    const clock = { at: new Date(NOW) };
+    const fetches: { url: string; body: string }[] = [];
+    const realFetch = globalThis.fetch;
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      fetches.push({ url, body: typeof init?.body === 'string' ? init.body : '' });
+      return realFetch(input, init);
+    });
+    try {
+      const { transport, deps } = harness({ database: db.database, now: () => clock.at });
+      const say = async (text: string, id: string, sentAt?: Date) => {
+        const res = await handleLinqInboundRequest(request(messageBody(text, id, sentAt)), deps);
+        expect(res.status).toBe(200);
+        return res.json() as Promise<{ outcome: string }>;
+      };
+
+      await say(PREFILL, 'row-hello');
+      await say('Toronto, 3', 'row-place');
+      await say('A', 'row-name');
+
+      const families = await db.database.select().from(schema.families);
+      expect(families).toHaveLength(1);
+      const channels = await db.database.select().from(schema.parentChannels);
+      expect(channels).toHaveLength(1);
+      const channel = channels[0];
+      expect(channel?.phoneE164Hash).toBe(phoneBlindIndex(EMAIL_KEY));
+      expect(decryptString(channel?.phoneE164Encrypted ?? '')).toBe(EMAIL_KEY);
+      expect(await resolveSendablePhone(db.database, channel?.userId ?? '')).toBeNull();
+
+      const beforeStop = transport.sent.length;
+      await say('stop', 'row-stop');
+      expect(transport.sent.slice(beforeStop).map((message) => message.body)).toEqual([
+        SCRIPTED_STOP_CONFIRMATION,
+      ]);
+      const revoked = await db.database.select().from(schema.parentChannels);
+      expect(revoked).toHaveLength(1);
+      expect(revoked[0]?.revokedAt).not.toBeNull();
+
+      const beforeQuiet = transport.sent.length;
+      await say('hello again', 'row-after-stop');
+      expect(transport.sent.slice(beforeQuiet)).toEqual([]);
+
+      clock.at = new Date(NOW.getTime() + 60_000);
+      const beforeStart = transport.sent.length;
+      await say('start', 'row-start', clock.at);
+      expect(transport.sent.slice(beforeStart).map((message) => message.body)).toEqual([
+        SCRIPTED_START_CONFIRMATION,
+      ]);
+      const after = await db.database.select().from(schema.parentChannels);
+      expect(after.filter((row) => row.revokedAt == null)).toHaveLength(1);
+      expect(after.filter((row) => row.revokedAt != null)).toHaveLength(1);
+      for (const row of after) expect(decryptString(row.phoneE164Encrypted)).toBe(EMAIL_KEY);
+      expect(await resolveSendablePhone(db.database, after[0]?.userId ?? '')).toBeNull();
+
+      expect(transport.sent.length).toBeGreaterThan(0);
+      for (const message of transport.sent) expect(message.to).toBe('unaddressed');
+      for (const call of fetches) {
+        expect(call.url.toLowerCase()).not.toContain('twilio');
+        expect(call.body.toLowerCase()).not.toContain(EMAIL_KEY);
+      }
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  }, 60_000);
+});
+
+function crisisIntake(pages: CrisisUnanswered[], writer: boolean): Partial<IntakeDeps> {
+  return {
+    optOutReader: {
+      read: async () => ({ intent: 'crisis_emergency', confirmation: '', language: 'en' }),
+    },
+    ...(writer ? { saidLine: { write: async () => 'Call 911 now.' } } : {}),
+    crisisPager: {
+      record: async () => {},
+      page: async (alert) => {
+        pages.push(alert);
+        return 'paged';
+      },
+    },
+  };
+}

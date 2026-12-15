@@ -175,7 +175,7 @@ import {
 } from './derive';
 import type { EmailHandleOutcome, EmailHandlePorts } from './email-handle';
 import { emailHandleIntakeEnabled } from './email-handle-flag';
-import { imessageEmailParentKey } from './imessage-email';
+import { dialableOrUnaddressed, imessageEmailParentKey } from './imessage-email';
 import type { ExtractedChild, IntakeCollected, IntakeExtractor } from './extract';
 import { FIND_LEAD_BUDGET_MS, type FindLeadClock, runFindLead } from './find-lead';
 import { findOneThisWeek } from './first-touch-find';
@@ -922,7 +922,7 @@ async function runIntakeTurn(
           database,
           {
             participantIds: owed,
-            reply: (body) => deps.transport.send({ to: phoneE164, body }),
+            reply: (body) => deps.transport.send({ to: dialableOrUnaddressed(inbound.from), body }),
             now,
           },
           { writer: sharedSecretSantaLineWriter() },
@@ -1455,6 +1455,8 @@ async function joinFromTag(
 interface SendContext {
   session: IntakeSession;
   phoneE164: string;
+  /** A phone, or the chat receipt token. Never an Apple ID email. */
+  dial: string;
   now: Date;
   /** This inbound's provider id, and how many bubbles this turn has already sent.
    * The Linq key is `intake:<id>:<bubble>`, so a retry is the same bubble. */
@@ -1498,6 +1500,7 @@ function sendContext(args: {
   return {
     session: args.session,
     phoneE164: args.phoneE164,
+    dial: dialableOrUnaddressed(args.inbound.from),
     now: args.now,
     providerId: args.inbound.providerId,
     bubble: 0,
@@ -1744,7 +1747,7 @@ async function sendAndRecord(
   let sent: Awaited<ReturnType<typeof sendResolvingNewChat>>;
   try {
     sent = await sendResolvingNewChat(deps.transport, {
-      to: ctx.phoneE164,
+      to: ctx.dial,
       body: text,
       sendKey,
       keyAlways: true,
@@ -1783,7 +1786,7 @@ async function sendAndRecord(
     if (lifted) {
       const link = await sendLinkOnce({
         transport: deps.transport,
-        to: ctx.phoneE164,
+        to: ctx.dial,
         channel,
         chatId,
         url: lifted.url,
@@ -4576,7 +4579,7 @@ async function friendColdTurn(
       mode: spoken.capture.coparentGroupMode,
       familyId,
       parentUserId: userId,
-      parentPhoneE164: session.phoneE164,
+      parentPhoneE164: dialableOrUnaddressed(inbound.from),
       now,
       inboundBody: inbound.body,
       ask: deps.consentAsk,
@@ -4662,7 +4665,7 @@ async function friendColdTurn(
         {
           familyId,
           parentUserId: userId,
-          phoneE164: session.phoneE164,
+          phoneE164: dialableOrUnaddressed(inbound.from),
           now,
           ridesReply: true,
           inGroup: ctx.pipe.isGroup,
@@ -4705,7 +4708,7 @@ async function friendColdTurn(
         {
           familyId,
           parentUserId: userId,
-          phoneE164: session.phoneE164,
+          phoneE164: dialableOrUnaddressed(inbound.from),
           language,
           now,
           ridesReply: true,
@@ -5665,7 +5668,7 @@ async function provision(
         {
           familyId,
           parentUserId: userId,
-          phoneE164,
+          phoneE164: dialableOrUnaddressed(inbound.from),
           now,
           ridesReply: true,
           inGroup: ctx.pipe.isGroup,
@@ -5687,7 +5690,7 @@ async function provision(
         {
           familyId,
           parentUserId: userId,
-          phoneE164,
+          phoneE164: dialableOrUnaddressed(inbound.from),
           language,
           now,
           ridesReply: true,
@@ -6294,7 +6297,7 @@ async function sendLadderFriendCard(
     {
       familyId: args.familyId,
       parentUserId: args.parentUserId,
-      phoneE164: args.phoneE164,
+      phoneE164: dialableOrUnaddressed(args.inbound.from),
       language: args.language,
       now: args.now,
       ridesReply: true,
@@ -6618,7 +6621,7 @@ async function restartFromReader(
   let sent: Awaited<ReturnType<typeof sendResolvingNewChat>>;
   try {
     sent = await sendResolvingNewChat(deps.transport, {
-      to: phoneE164,
+      to: dialableOrUnaddressed(inbound.from),
       body,
       sendKey: `start:${providerId}`,
       keyAlways: true,
@@ -6741,7 +6744,7 @@ export async function handleStop(
 
   try {
     const sent = await sendResolvingNewChat(deps.transport, {
-      to: phoneE164,
+      to: dialableOrUnaddressed(inbound.from),
       body,
       ...(oneLinqKeyPerMessage() ? { sendKey: `intake-stop:${inbound.providerId}` } : {}),
     });
