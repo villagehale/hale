@@ -1,3 +1,4 @@
+import { withSignupAskSend } from '~/lib/channel/parent-text-send-gate';
 import { type Database, schema } from '@hale/db';
 import { ageInMonths } from '@hale/types';
 import { and, asc, eq, sql } from 'drizzle-orm';
@@ -3698,9 +3699,15 @@ async function friendOnboardingTurn(
           .map((line) => line.trim())
           .filter((line) => line.length > 0)
       : [voiced];
-  for (const bubble of openerBubbles.length > 0 ? openerBubbles : [voiced]) {
-    ({ transcript } = await sendAndRecord(database, ctx, bubble, deps, transcript));
-  }
+  const sendOpener = async () => {
+    for (const bubble of openerBubbles.length > 0 ? openerBubbles : [voiced]) {
+      ({ transcript } = await sendAndRecord(database, ctx, bubble, deps, transcript));
+    }
+  };
+  // A reply the model flagged as a signup ask, with no registration offer sent, is
+  // marked so the send gate replaces a progress claim no signup run backs.
+  if (spoken.signupAsk === true && !spoken.activityOffer) await withSignupAskSend(sendOpener);
+  else await sendOpener();
   const waitingAges = settled != null;
   const clarifyKey = waitingAges ? 'ages' : 'place';
   const priorCount = session.firstTouch?.clarify?.[clarifyKey] ?? 0;
@@ -4618,7 +4625,7 @@ async function friendColdTurn(
     (wantedCard === 'google' || !googleAnswered(nextGiven));
   let voicedOut = true;
   let sentMessageId: string | null = null;
-  const deliverSpoken = async () => {
+  const deliverSpokenNow = async () => {
     const sent = await sendSpokenBubbles(
       database,
       ctx,
@@ -4628,6 +4635,10 @@ async function friendColdTurn(
       replyKey,
     );
     sentMessageId = sent.channelMessageId;
+  };
+  const deliverSpoken = async () => {
+    if (spoken.signupAsk === true && !spoken.activityOffer) await withSignupAskSend(deliverSpokenNow);
+    else await deliverSpokenNow();
   };
   if (pending === 'google') {
     // VIL-721. The one card: this reply, then one link for Gmail and the calendar. The
