@@ -240,7 +240,20 @@ export function offerSignupTool(ports: SignupOfferToolPorts): RegisteredTool {
         return { recorded: false as const, reason: 'evidence_not_this_turn' };
       }
       const activeNet = activeNetDetailRef(href);
-      let sessions = activeNet ? null : sessionsFromModel(input.sessions ?? []);
+      let sessions = activeNet?.enroll
+        ? sessionsFromModel([
+            {
+              id: activeNet.activityId,
+              label: activeNet.activityId,
+              startsAt: '',
+              endsAt: '',
+              full: false,
+              priceCents: null,
+            },
+          ])
+        : activeNet
+          ? null
+          : sessionsFromModel(input.sessions ?? []);
       if (!activeNet && !sessions) return { recorded: false as const, reason: 'sessions' };
 
       const wanted = foldWords(input.child);
@@ -259,7 +272,7 @@ export function offerSignupTool(ports: SignupOfferToolPorts): RegisteredTool {
       let links = ports.linksThisTurn();
       let approvedPriceCents = input.approvedPriceCents;
       let opensRaw = input.opensAt ?? null;
-      if (activeNet) {
+      if (activeNet && !activeNet.enroll) {
         const read = ports.readActiveNetDetail ?? readActiveNetActivity;
         let facts: ActiveNetActivityFacts | null = null;
         try {
@@ -346,6 +359,7 @@ export function offerSignupTool(ports: SignupOfferToolPorts): RegisteredTool {
             language: null,
           },
           parentWords: ports.parentWords,
+          ...(activeNet?.enroll ? { skipPageRead: true } : {}),
         },
         { writer: ports.writer, planWriter: ports.planWriter, terms: ports.termsDeps },
       );

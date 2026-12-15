@@ -91,6 +91,7 @@ import { defaultSequenceReplyDeps } from '~/lib/registration/sequence/reply';
 import { recordRegistrationWatch } from '~/lib/registration/watch';
 import { createSignupApprovalAskWriter } from '~/lib/signup/approval-ask';
 import { withoutLiveViewLinks } from '~/lib/signup/browser-use/live-view';
+import { enrollLinkHandler } from '~/lib/signup/enroll-link';
 import { authorizedSignupHandler } from '~/lib/signup/handler';
 import { discoverabilityAsked } from '~/lib/village/intros/consent';
 import { defaultVillageIntroReplyDeps } from '~/lib/village/intros/reply';
@@ -532,6 +533,9 @@ export function defaultHandlers(ports: DefaultHandlerPorts = {}): DeterministicH
     planReplyHandler(defaultPlanReplyDeps()),
     // A reply to a pending sign-up offer, read by the consent model (no word list). Placed before the
     // registration reader, which also claims messages it cannot read.
+    enrollLinkHandler({
+      approvalAsk: createSignupApprovalAskWriter(screenClient),
+    }),
     authorizedSignupHandler({
       approvalAsk: createSignupApprovalAskWriter(screenClient),
     }),

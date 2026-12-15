@@ -27,9 +27,12 @@ import { registrationUrlAllowed } from './url';
  */
 
 const ACTIVE_NET_SUFFIX = '.activecommunities.com';
-/** The detail page, and the enroll link a parent copies from Enroll Now. Same activity id. */
+/**
+ * The detail page, and the enroll link a parent copies from Enroll Now. Same activity id.
+ * `/<org>/activity/search/enroll/<id>` is the link on Enroll Now. It is the same id.
+ */
 const DETAIL_PATH =
-  /^\/([A-Za-z0-9][A-Za-z0-9_-]{0,63})\/activity\/(?:search\/detail|enroll)\/(\d{1,12})\/?$/;
+  /^\/([A-Za-z0-9][A-Za-z0-9_-]{0,63})\/activity\/(?:search\/detail|search\/enroll|enroll)\/(\d{1,12})\/?$/;
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const CLOCK = /^(\d{2}):(\d{2})/;
 const NAME_MAX = 80;
@@ -70,6 +73,8 @@ export interface ActiveNetDetailRef {
   activityId: string;
   /** The page the parent pasted, not the REST document. */
   pageUrl: string;
+  /** An enroll link. Chat does not open it. The browser does. */
+  enroll: boolean;
 }
 
 export interface ActiveNetActivityFacts {
@@ -110,7 +115,8 @@ export function activeNetDetailRef(raw: string): ActiveNetDetailRef | null {
   const org = match?.[1]?.toLowerCase();
   const activityId = match?.[2];
   if (!org || !activityId) return null;
-  return { host, org, activityId, pageUrl: allowed.href };
+  const enroll = url.pathname.split('/').some((segment) => segment.toLowerCase() === 'enroll');
+  return { host, org, activityId, pageUrl: allowed.href, enroll };
 }
 
 export function activeNetDetailRestUrl(ref: ActiveNetDetailRef): string {
@@ -380,7 +386,8 @@ export async function readActiveNetActivity(
   fetchPage: ActiveNetFetch = fetchActiveNet,
 ): Promise<ActiveNetActivityFacts | null> {
   const ref = activeNetDetailRef(pageUrl);
-  if (!ref) return null;
+  // An enroll link is the signup target. Chat does not fetch or parse it.
+  if (!ref || ref.enroll) return null;
   const signal = AbortSignal.timeout(ACTIVE_NET_DETAIL_TIMEOUT_MS);
   const [detail, dates, price] = await Promise.all([
     readJson(fetchPage, activeNetDetailRestUrl(ref), signal),
@@ -756,7 +763,8 @@ export async function readActiveNetTermFacts(
   html = '',
 ): Promise<ActiveNetTermFacts | null> {
   const ref = activeNetDetailRef(pageUrl);
-  if (!ref) return null;
+  // An enroll link is the signup target. Chat does not fetch or parse it.
+  if (!ref || ref.enroll) return null;
   const signal = AbortSignal.timeout(ACTIVE_NET_DETAIL_TIMEOUT_MS);
   const [detail, dates, price] = await Promise.all([
     readJson(fetchPage, activeNetDetailRestUrl(ref), signal),
