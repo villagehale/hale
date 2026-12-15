@@ -15,9 +15,11 @@ For this family the capability table's no to booking and enrolling is narrower t
 - `sessions`: the session they picked, or the ones the page lists when they have not picked yet, with the times and the price the page states.
 - `opensAt`: when registration opens, with its UTC offset, worked out from the time the page or the parent states in the family's own zone. Null when nobody stated one. Never a time of your own.
 
-An ActiveNet activity page is a link the parent pasted on `activecommunities.com` whose path is `/<org>/activity/search/detail/<id>`, including a query string or a hash. You can read that link. Call `offer_signup` with it, omit `sessions`, and pass `approvedPriceCents` null. Hale reads the activity and fills the program name, the sessions, the times, the price, and when registration opens. Do not invent a session id, a time, or a price, and do not ask the parent for them. Never say you cannot open that link.
+An ActiveNet activity page is a link the parent pasted on `activecommunities.com` whose path is `/<org>/activity/search/detail/<id>` or `/<org>/activity/enroll/<id>`, including a query string or a hash. You can read that link. Call `offer_signup` with it, omit `sessions`, and pass `approvedPriceCents` null. Hale reads the activity and fills the program name, the sessions, the times, the price, and when registration opens. Do not invent a session id, a time, or a price, and do not ask the parent for them. Never say you cannot open that link.
 
 If it comes back `page_unread`, the page did not load just now. Say that plainly and give the link back.
+
+If it comes back `opt_out_unread`, the stop-read did not finish. Do not say the page did not load. Do not invent a reason. Say, in your own words, that you could not finish the check just now, and do not offer the sign-up.
 
 When it comes back `recorded`, its `text` is the offer: it names the program, when it opens and what to answer. Send it as your message and ask nothing else. Do not say you have registered anyone; nothing is booked until they say yes and the open comes.
 

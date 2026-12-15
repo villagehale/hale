@@ -21,15 +21,16 @@ import {
   credentialSecretBindings,
 } from '../credentials/bindings';
 import { providerAccountCreateEnabled } from '../credentials/flag';
-import { withPaymentHandoffBrowser } from '../payment-handoff/flag';
 import { LINK_SPEND_CEILING_CENTS, LinkApiError, type LinkCard } from '../link/client';
 import type { SignupPaymentWallet } from '../link/wallet';
+import { withPaymentHandoffBrowser } from '../payment-handoff/flag';
 import type { SiteChoice, SiteFees } from '../site-choices';
 import { takeoverLinkEnabled } from '../takeover/flag';
 import type { SignupIdentity } from '../types';
 import {
   type BrowserUseApi,
   BrowserUseApiError,
+  type BrowserUseModel,
   type BrowserUseRunEvent,
   type BrowserUseRunRequest,
   type BrowserUseRunStatus,
@@ -87,15 +88,18 @@ export const QUEUE_DISPATCH_DEADLINE_MS = 60 * 1000;
 
 type PinnedModel = Pick<BrowserUseRunRequest, 'model' | 'modelParams'>;
 
-/** Signup and payment act on a real cart: Luna on high reasoning. */
+/** Signup and check share this id. Browser Use hosts it. Hale does not call Anthropic. */
+export const SIGNUP_CHECK_MODEL = 'claude-sonnet-5' as const satisfies BrowserUseModel;
+
+/** Signup and payment act on a real cart: Sonnet on high reasoning. */
 export const ACTION_MODEL: PinnedModel = {
-  model: 'gpt-6-luna',
+  model: SIGNUP_CHECK_MODEL,
   modelParams: { reasoning: { effort: 'high' } },
 };
 
-/** Read-only checks (confirmation, status): Luna on medium reasoning. */
+/** Read-only checks (confirmation, status): the same model on medium reasoning. */
 export const CHECK_MODEL: PinnedModel = {
-  model: 'gpt-6-luna',
+  model: SIGNUP_CHECK_MODEL,
   modelParams: { reasoning: { effort: 'medium' } },
 };
 
@@ -459,7 +463,19 @@ export async function withControl(
 }
 
 export function taskWithFacts(skillBody: string, facts: Record<string, unknown>): string {
-  return `${skillBody.trim()}\n\n## This registration\n\n\`\`\`json\n${JSON.stringify(facts, null, 2)}\n\`\`\`\n`;
+  const session = facts.session;
+  const times =
+    session !== null && typeof session === 'object'
+      ? (session as { starts_at?: unknown; ends_at?: unknown })
+      : null;
+  const pageIsTheSession =
+    times !== null &&
+    (typeof times.starts_at !== 'string' || times.starts_at.trim().length === 0) &&
+    (typeof times.ends_at !== 'string' || times.ends_at.trim().length === 0);
+  const note = pageIsTheSession
+    ? '\n\nWhen session.starts_at and session.ends_at are empty, registration_url is the one session the parent asked for. Open that page, enroll the child named in the facts, and stop at checkout.\n'
+    : '';
+  return `${skillBody.trim()}${note}\n\n## This registration\n\n\`\`\`json\n${JSON.stringify(facts, null, 2)}\n\`\`\`\n`;
 }
 
 type RunWait =

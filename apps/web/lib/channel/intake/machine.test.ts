@@ -262,18 +262,35 @@ describe('intake · happy path', () => {
  * downstream consumer re-derives the age OUT of the stored date.
  */
 describe("intake · the handoff into the parent's own thread", () => {
-  it('threads nothing before the family exists, because there is no thread to write to', async () => {
-    // Not a silent skip — a structural one. `conversations` is family-scoped, and a
-    // number that has only said "hi" has no family row yet. The pre-account transcript
-    // lives encrypted on the intake session, and provisioning replays it into
-    // channel_messages; what the coach needs is everything from the radar on, which the
-    // test above pins.
+  it('a brand-new number has a family id before the first reply is composed', async () => {
+    const { fake, transport, deps } = harness({});
+    let familyIdAtCompose: string | null = null;
+    const voice = deps.friendVoice;
+    if (!voice) throw new Error('harness: friend voice missing');
+    deps.friendVoice = {
+      compose: async (input, options) => {
+        familyIdAtCompose = (fake.rows(schema.families)[0]?.id as string | undefined) ?? null;
+        return voice.compose(input, options);
+      },
+    };
+    await text(fake, transport, deps, 'hi');
+    expect(familyIdAtCompose).toEqual(expect.any(String));
+    expect(inserts(fake, schema.children)).toHaveLength(0);
+  });
+
+  it('threads the first hello on the family the text just opened', async () => {
     const { fake, transport, deps, threaded } = harness({});
 
     await text(fake, transport, deps, 'hi');
 
     expect(transport.bodies()).toHaveLength(1);
-    expect(threaded).toEqual([]);
+    expect(threaded).toEqual([
+      {
+        familyId: fake.rows(schema.families)[0]?.id,
+        parentUserId: fake.rows(schema.users)[0]?.id,
+        body: transport.bodies()[0],
+      },
+    ]);
   });
 });
 
@@ -349,7 +366,7 @@ describe('intake · a bare FSA', () => {
     const result = await text(fake, transport, deps, 'Maya is 4, Leo is 1, we are over in l3r');
 
     expect(result.status).toBe('provisioned');
-    expect(inserts(fake, schema.families)[0]).toMatchObject({
+    expect(fake.rows(schema.families)[0]).toMatchObject({
       country: 'Canada',
       postalCode: null,
       areaCoarse: 'L3R',
@@ -394,7 +411,7 @@ describe('intake · a first-text details prefill is extracted', () => {
 
     const kids = inserts(fake, schema.children);
     expect(kids.map((k) => k.name)).toEqual(['Maya', 'Theo']);
-    expect(inserts(fake, schema.families)[0]).toMatchObject({
+    expect(fake.rows(schema.families)[0]).toMatchObject({
       country: 'Canada',
       postalCode: null,
       areaCoarse: 'L3R',
@@ -410,7 +427,8 @@ describe('intake · CASL keywords', () => {
 
     expect(result).toEqual({ status: 'stopped', ack: 'sent' });
     expect(transport.bodies().at(-1)).toBe(SCRIPTED_STOP_CONFIRMATION);
-    expect(inserts(fake, schema.families)).toHaveLength(0);
+    expect(fake.rows(schema.families)).toHaveLength(1);
+    expect(inserts(fake, schema.children)).toHaveLength(0);
   });
 
   it('STOP after provisioning revokes the channel and appends a consent withdrawal', async () => {

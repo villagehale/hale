@@ -65,6 +65,7 @@ import {
   photoFactSignupLinks,
   photoFactWatchLinks,
 } from '~/lib/channel/inbound-photo-facts';
+import { activityLinksInTranscript } from '~/lib/channel/intake/activity-handoff';
 import {
   ageFitCorrectionEnabled,
   appendAgeFitCorrectionSkill,
@@ -149,6 +150,7 @@ import { browserUseWatchEnabled } from '~/lib/signup/browser-use/watch/flag';
 import { augmentCoachSkillForProviderWatch } from '~/lib/signup/browser-use/watch/tools';
 import {
   type RecordedSignupOffer,
+  augmentCoachSkillForSignupLater,
   augmentCoachSkillForSignupOffer,
   signupAtOpenEnabled,
   signupOfferToolEnabled,
@@ -1099,8 +1101,10 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
             : photoFacts,
         });
       }
+      const carriedActivityLinks = activityLinksInTranscript(transcript);
       const turnForTools = {
         ...turn,
+        ...(carriedActivityLinks.length > 0 ? { carriedActivityLinks } : {}),
         ...(photoFacts ? { photoFacts } : {}),
         ...(photoKeep ? { photoKeep } : {}),
       };
@@ -1954,27 +1958,32 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
     groupLeaveCheck: (chatId) => groupLeaveEligibility({ chatId, explicitAsk: true }),
     emailReader: productionCoachEmailReader(database),
     loadSkill: async (parentUserId, familyId) => {
-      const [sms, grant, watches, atOpen] = await Promise.all([
+      const offerOn = signupOfferToolEnabled(familyId);
+      const [sms, grant, watches, atOpen, soon] = await Promise.all([
         loadCronSkill('coach-channel-sms'),
         familyHasAutonomyGrant(familyId, database),
         loadParentLiveWatches(database, { familyId, parentUserId }),
         signupAtOpenEnabled(familyId)
           ? coachSignupAtOpen(registrationPreflightEnabled(familyId))
           : null,
+        offerOn ? null : loadCronSkill('coach-signup-soon'),
       ]);
-      return augmentCoachSkillForStopWatching(
-        augmentCoachSkillForSignupOffer(
-          augmentCoachSkillForProviderWatch(
-            augmentCoachSkillForAutonomySwitchOff(
-              await augmentCoachSkillForGoogleDrafts(sms, parentUserId),
-              grant,
+      return augmentCoachSkillForSignupLater(
+        augmentCoachSkillForStopWatching(
+          augmentCoachSkillForSignupOffer(
+            augmentCoachSkillForProviderWatch(
+              augmentCoachSkillForAutonomySwitchOff(
+                await augmentCoachSkillForGoogleDrafts(sms, parentUserId),
+                grant,
+              ),
+              browserUseWatchEnabled(),
             ),
-            browserUseWatchEnabled(),
+            offerOn,
+            atOpen,
           ),
-          signupOfferToolEnabled(familyId),
-          atOpen,
+          watches.length > 0,
         ),
-        watches.length > 0,
+        soon,
       );
     },
     loadTranscript: (conversationId) => loadTranscript(conversationId, database),
@@ -2218,6 +2227,7 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
               linksThisTurn: () => [
                 ...searchLinks(),
                 ...photoFactSignupLinks(turn.photoFacts, turn.body),
+                ...(turn.carriedActivityLinks ?? []).map((url) => ({ title: '', url })),
               ],
               onRecorded: onSignupOffer,
             }

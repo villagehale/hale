@@ -135,6 +135,7 @@ import {
   textDedupeKey,
 } from '~/lib/channel/outbound-transport';
 import { observeParentLanguage } from '~/lib/channel/parent-language';
+import { PARENT_TEXT_BLOCKED, parentTextBlock } from '~/lib/channel/parent-text-send-gate';
 import type { PlanOffer } from '~/lib/channel/plan/offer';
 import type {
   ClaimEnforceFailure,
@@ -4342,12 +4343,15 @@ async function disposeOfFailedTurn(
   // failure. Nothing stands in for it — no apology, no drafts receipt — and nothing is
   // deferred, since a re-drive would rerun the coach and repeat its tool writes. The turn
   // is claimed (the caller) and the failure is recorded by name.
-  if (err instanceof LinqSendError && err.code === GARBLED_TEXT) {
+  if (
+    err instanceof LinqSendError &&
+    (err.code === GARBLED_TEXT || err.code === PARENT_TEXT_BLOCKED)
+  ) {
     return {
       outcome: 'agent_failed',
       reply: null,
-      reason: GARBLED_TEXT,
-      log: { garbledText: true },
+      reason: err.code,
+      log: err.code === GARBLED_TEXT ? { garbledText: true } : { parentTextBlocked: true },
     };
   }
 
@@ -4842,6 +4846,7 @@ async function sendStamped(
     unclear?: LinqUnclearEffect;
   },
 ): Promise<StampedSend> {
+  if (parentTextBlock(args.body)) throw new LinqSendError(PARENT_TEXT_BLOCKED, 0, true);
   const { unclear } = args;
   const sendKey = unclear?.sendKey ?? args.sendKey;
   const keep = args.stamp ? await args.stamp() : null;
@@ -5156,7 +5161,10 @@ async function sendReplySet(
   assertTurnLive();
   // VIL-683 · every bubble is checked before any goes, a voice memo or an effect included,
   // so a garbled bubble refuses the whole answer as a failure before the first send.
-  for (const body of args.bodies) refuseGarbledText(body);
+  for (const body of args.bodies) {
+    refuseGarbledText(body);
+    if (parentTextBlock(body)) throw new LinqSendError(PARENT_TEXT_BLOCKED, 0, true);
+  }
   if (args.beforeSend) await args.beforeSend();
   const plain = args.stamps?.some((stamp) => stamp !== undefined) === true;
   const keys = args.bodies.map((_body, index) => textDedupeKey(args.setKey, index));

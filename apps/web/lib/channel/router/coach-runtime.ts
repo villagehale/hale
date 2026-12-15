@@ -77,6 +77,11 @@ export interface ChannelTurn {
    */
   audience: 'direct' | 'group';
   /**
+   * ActiveNet activity pages from earlier messages in this thread. The signup offer
+   * may use them when this turn does not repeat the link.
+   */
+  carriedActivityLinks?: readonly string[];
+  /**
    * Linq parts on this turn. The runtime fetches an image into a content block
    * and names a video or a file in the context so the model writes the reply.
    * Absent on a text-only turn.

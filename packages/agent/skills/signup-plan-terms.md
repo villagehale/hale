@@ -49,7 +49,7 @@ When it is about the site's options, `facts.untrusted_site_options` lists them: 
 
 ## At `approved`
 
-- `runsNow` true: Hale is starting now and will text when it is done. Give no time and no estimate.
+- `runsNow` true: the yes is in. Do not say the sign-up has started, is starting, or is in progress. There is no run yet. You will text when it is under way. Give no time and no estimate.
 - `hold` set: Hale will go as far as checkout and stop there for them to finish.
 - Do not restate the terms.
 

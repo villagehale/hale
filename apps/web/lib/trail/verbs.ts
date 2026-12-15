@@ -167,6 +167,9 @@ export const AUDIT_VERBS = [
   'sms_canary_coach_reply',
   'sms_intake_inbound',
   'sms_intake_outbound',
+  // The first inbound text opens the family row before any reply. Children,
+  // place, and the texting channel are attached later.
+  'intake_family_opened',
   'first_touch_location_requested',
   // Written only after a cold-start pull reply actually left: the parent asked
   // to get set up (place or ages) or asked what Hale can do. A placeholder
@@ -893,6 +896,10 @@ const VERBS: Record<AuditVerb, Verb> = {
   },
   sms_intake_inbound: { sentence: 'you texted Hale while getting set up', family: 'note' },
   sms_intake_outbound: { sentence: 'Hale texted you while getting set up', family: 'note' },
+  intake_family_opened: {
+    sentence: 'Hale opened your family when you first texted',
+    family: 'note',
+  },
   first_touch_location_requested: {
     sentence: 'Hale recorded the place ask from your first text',
     family: 'note',

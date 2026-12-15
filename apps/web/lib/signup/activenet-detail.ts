@@ -1,3 +1,4 @@
+import { parseAgeRange } from '~/lib/channel/intake/radar-decide';
 import { createPublicFetch } from '~/lib/channel/public-fetch';
 import { zonedNaiveInstant } from '~/lib/registration/sequence/prepare';
 import { providerNoticeZone } from './plan/open-clock';
@@ -26,7 +27,9 @@ import { registrationUrlAllowed } from './url';
  */
 
 const ACTIVE_NET_SUFFIX = '.activecommunities.com';
-const DETAIL_PATH = /^\/([A-Za-z0-9][A-Za-z0-9_-]{0,63})\/activity\/search\/detail\/(\d{1,12})\/?$/;
+/** The detail page, and the enroll link a parent copies from Enroll Now. Same activity id. */
+const DETAIL_PATH =
+  /^\/([A-Za-z0-9][A-Za-z0-9_-]{0,63})\/activity\/(?:search\/detail|enroll)\/(\d{1,12})\/?$/;
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const CLOCK = /^(\d{2}):(\d{2})/;
 const NAME_MAX = 80;
@@ -90,7 +93,7 @@ function bodyOf(payload: unknown, key: string): Record<string, unknown> | null {
   return asRecord(asRecord(asRecord(payload)?.body)?.[key]);
 }
 
-/** The pasted page, or null when it is not an ActiveNet activity detail URL. */
+/** The pasted page, or null when it is not an ActiveNet activity detail or enroll URL. */
 export function activeNetDetailRef(raw: string): ActiveNetDetailRef | null {
   const allowed = registrationUrlAllowed(raw);
   if (!allowed.ok) return null;
@@ -431,10 +434,14 @@ function stripTags(raw: string): string {
 }
 
 function wholeYears(value: unknown): number | null {
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 120) {
-    return null;
-  }
-  return value;
+  const parsed =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string' && /^\d{1,3}$/.test(value.trim())
+        ? Number(value.trim())
+        : null;
+  if (parsed === null || !Number.isInteger(parsed) || parsed < 0 || parsed > 120) return null;
+  return parsed;
 }
 
 function wholePart(value: unknown): number {
@@ -613,6 +620,26 @@ function ageTakenAtStart(detail: Record<string, unknown>, firstDate: string): bo
   return atStart;
 }
 
+/** Years written only in the description ("Ages 6-12", "at least 6 yrs but less than 13 yrs"). */
+function ruleFromAgeDescription(
+  description: string,
+  start: string | null,
+): ActiveNetAgeRule | null {
+  const band = parseAgeRange(description);
+  if (!band || (band.minMonths === null && band.maxMonths === null)) return null;
+  const maxMonths =
+    band.maxMonths === null ? null : band.maxExclusive ? band.maxMonths - 1 : band.maxMonths;
+  if (maxMonths !== null && maxMonths < 0) return null;
+  const minMonths = band.minMonths;
+  return {
+    MinAge: minMonths === null ? null : Math.floor(minMonths / 12),
+    MinAgeMonths: minMonths === null ? null : minMonths % 12,
+    MaxAge: maxMonths === null ? null : Math.floor(maxMonths / 12),
+    MaxAgeMonths: maxMonths === null ? null : maxMonths % 12,
+    StartDateValue: start,
+  };
+}
+
 function ageFrom(detail: Record<string, unknown>): {
   band: string | null;
   rule: ActiveNetAgeRule | null;
@@ -627,13 +654,11 @@ function ageFrom(detail: Record<string, unknown>): {
   const minYear = wholeYears(detail.age_min_year);
   const maxYear = wholeYears(detail.age_max_year);
   const start = DAY.test(first) ? `${first}T00:00` : null;
-  if (
-    minWeek > 0 ||
-    maxWeek > 0 ||
-    (minYear === null && maxYear === null) ||
-    (asOf === 'start' && !start)
-  ) {
+  if (minWeek > 0 || maxWeek > 0 || (asOf === 'start' && !start)) {
     return { band, rule: null, asOf };
+  }
+  if (minYear === null && maxYear === null) {
+    return { band, rule: ruleFromAgeDescription(description, start), asOf };
   }
   const exclusive = /less than/i.test(description);
   let maxAge: number | null = null;

@@ -10,6 +10,7 @@ import { linqChatAuditKey } from '~/lib/channel/linq/family-audit';
 import { resolveReferrerFamilyId } from '~/lib/channel/referral/attribution';
 import { maskPhoneE164 } from '~/lib/channels/phone';
 import { POLICY_VERSION } from '~/lib/consent';
+import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { type TimezoneSource, zoneForNewFamily } from '../family-tz';
 import { acceptCalendarDate } from './calendar-date';
@@ -225,6 +226,57 @@ function childRowFromProvision(
   };
 }
 
+/**
+ * The household row for a number's first inbound, before any reply or offer.
+ *
+ * Children, the channel, and the CASL row still wait for provisioning: this
+ * turn may not know a child or a place yet, and a crash must not store child
+ * data without that consent. The later provision attaches to this family
+ * instead of inserting a second one. No city is written.
+ */
+export async function openFamilyOnFirstText(
+  database: Database,
+  input: { phoneE164: string; sourceCode: string | null },
+): Promise<{ familyId: string; userId: string }> {
+  const phoneHash = phoneBlindIndex(input.phoneE164);
+  const externalAuthId = `sms:${phoneHash}`;
+  const resolved = await zoneForNewFamily({ place: null, phone: input.phoneE164 });
+  const lifetimeFamilyComp =
+    input.sourceCode !== null && LIFETIME_FAMILY_SOURCE_CODES.has(input.sourceCode);
+
+  return database.transaction(async (rawTx) => {
+    const tx = rawTx as unknown as Database;
+    const userId = await ensureIntakeUser(tx, externalAuthId, null, resolved);
+    const [membership] = await tx
+      .select({ familyId: schema.familyMembers.familyId })
+      .from(schema.familyMembers)
+      .where(eq(schema.familyMembers.userId, userId))
+      .limit(1);
+    if (membership?.familyId) return { familyId: membership.familyId, userId };
+
+    const [family] = await tx
+      .insert(schema.families)
+      .values({
+        displayName: intakeFamilyName([]),
+        onboardingStage: 'sms_intake',
+        primaryLanguage: 'en',
+        ...(lifetimeFamilyComp ? { planTier: 'family' as const } : {}),
+      })
+      .returning({ id: schema.families.id });
+    const familyId = family?.id;
+    if (!familyId) throw new Error('openFamilyOnFirstText: families insert returned no row');
+    await tx.insert(schema.familyMembers).values({ familyId, userId, role: 'primary_parent' });
+    await tx.insert(schema.auditLog).values({
+      familyId,
+      actor: userId,
+      actionTaken: 'intake_family_opened',
+      targetTable: 'families',
+      targetId: familyId,
+    });
+    return { familyId, userId };
+  });
+}
+
 export async function provisionFromIntake(
   database: Database,
   input: ProvisionInput,
@@ -398,7 +450,19 @@ export async function provisionFromIntake(
     // of the statuses the funnel scoreboard counts as having reached the parent, so a
     // carrier filtering every greeting read as a carrier delivering every greeting. Late
     // receipts still land: 'queued' is overwritable by sent/delivered/failed alike.
+    const ledgers = await tx
+      .select({ providerMessageId: schema.channelMessages.providerMessageId })
+      .from(schema.channelMessages)
+      .where(eq(schema.channelMessages.familyId, familyId));
+    const alreadyLedged = new Set(
+      ledgers
+        .map((row) => row.providerMessageId)
+        .filter((id): id is string => typeof id === 'string' && id.length > 0),
+    );
     for (const entry of input.transcript) {
+      // The first text already opened the family, so its inbound is on the ledger.
+      // Replaying it would violate the provider-id unique index and roll the kids back.
+      if (entry.providerId && alreadyLedged.has(entry.providerId)) continue;
       await tx.insert(schema.channelMessages).values({
         familyId,
         parentUserId: userId,

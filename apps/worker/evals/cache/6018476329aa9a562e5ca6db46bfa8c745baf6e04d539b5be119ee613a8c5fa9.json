@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_gem__1Yga-a5M-3hytMPiIXY4QE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Gymnastics Tots (Saturday 10:15) for Ada opens Tue Dec 1 at 7:00 AM. Want me to sign Ada up? I'll fill it in when it opens and stop at payment for you to tap. If you also queue on your own phone or computer, we hold two places in line.\nhttps://gym.example-rec.test/register/gymnastics-tots-sat-1015",
+        "citations": null,
+        "_gemini_signature": "EqcDCqQDAVjVB3vxVn/d1D/8h5f454NchjxS7kggZceVN5RjS05Q1vixKJNJ0+qXAYx++L5mGmZNw0Jgn6dJ5Pkp9+4kaQqU2sgPT5fN6oUHQy8zgvYxjfgLB1uBsoQSsvdQ9YX54TeIZbZJQDQyGbeEZPeeaTt3/9/GSK4fVBemeASgfMVbyTVkSNc3/Bvdn4gRuK2/I0oNGS7JwEXyJFOI9nlqk90GLlEFnx8y4fJKCReJwFQN4d0NPLb0wHu0GFs/sXq9qddPvViD7YBxon4h655zNK+pE+VGiA3laZFXPP02D8Yik642x/AkcW0hmRSitbLg6l58xfv3sUVGGzNBT79cx+D1qlzCELhSqgzG8LCxmuPS7+ByqK3myS6zvORX/hXWc/ZRMcLSFiRvoq7wGAdGBvmCJHwYoN+IdXQ5XISk2dizlp3/Ky4PHtmCbIcmmb4oXfwMbGp2prSIRc0ITmzzshyaA7kG8NcibDh8MB8kqxydQQEOGrQv6nPsUFJ8exrhkqbj3v3FMJRmJmUUZcQ/GCKxrlutrdUgbTqrtdPFeTxXXsF8"
+      }
+    ],
+    "usage": {
+      "input_tokens": 3298,
+      "output_tokens": 166,
+      "cache_read_input_tokens": 14567,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

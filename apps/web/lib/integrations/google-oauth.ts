@@ -68,7 +68,8 @@ export function requestedConnectorScopes(
   return [...base, GMAIL_COMPOSE_SCOPE];
 }
 
-const GOOGLE_AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
+/** Google's consent screen. A parent text never carries this URL. */
+export const GOOGLE_AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
 
 /** WHICH Google project this connector grant belongs to. */

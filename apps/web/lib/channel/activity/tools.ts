@@ -18,6 +18,7 @@ import {
 import { currentTurnSignal, turnRemainingMs } from '~/lib/channel/router/deadline';
 import { optionalArea } from '~/lib/coach/optional-area';
 import { EXAMPLE_CHILD_ID } from '~/lib/coach/tools';
+import { registrationUrlAllowed } from '~/lib/signup/url';
 import type { ActivityPromise } from './commitment';
 import { deidentifyActivityQuery, deidentifyActivitySubject, refusalSentence } from './deidentify';
 import type { ActivityFinder, ActivityPick } from './lane';
@@ -161,6 +162,16 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
     // on a parent's behalf (rule #1/#5). A household-wide search names nobody and passes.
     touchesChildContent: true,
     handler: async (input, ctx) => {
+      const parentLink = registrationUrlAllowed(input.subject.trim());
+      if (parentLink.ok) {
+        return {
+          found: false as const,
+          reason: 'parent_link' as const,
+          registrationUrl: parentLink.href,
+          classRead: false,
+          next: 'Confirm the program they named and ask whether to sign them up. Do not open the page. The signup handler opens it after they say yes.',
+        };
+      }
       const limits = entitlementsForFamily(args.planTier ?? 'plus', undefined, ctx.familyId);
       // The per-turn ceiling, refused as a sentence the model reads mid-turn rather than
       // as a silent empty result: a model that has looked twice and wants a third go is

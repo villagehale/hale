@@ -11,13 +11,18 @@ import {
   readActiveNetActivity,
   readActiveNetTermFacts,
 } from '~/lib/signup/activenet-detail';
+import { authorizedSignupEnabled } from '~/lib/signup/flag';
 import { offerSignupFromFacts } from '~/lib/signup/offer-from-facts';
+import type { SignupOfferWriter } from '~/lib/signup/offer-writer';
 import {
   type PlanReplyFacts,
   type PlanReplyWriter,
   createPlanReplyWriter,
   planReplyBody,
 } from '~/lib/signup/plan/writer';
+import { askStamp } from '~/lib/signup/store';
+import { ageFitFromRule } from '~/lib/signup/terms/evaluate';
+import type { SignupSession } from '~/lib/signup/types';
 import { foldMessage } from './onboarding-turn';
 
 /**
@@ -81,13 +86,15 @@ function offeredSignupPage(
 /**
  * The page this intake turn is about. A link in this turn wins. A link from
  * the same burst counts only when this turn asks to sign up and has no link
- * of its own. A signup ask with no link uses the page the model copied from
- * the activities just offered. An older turn's link does not.
+ * of its own. A signup ask with no link of its own uses an earlier ActiveNet
+ * activity page, then the page the model copied from the activities just offered.
  */
 export function intakeActivityUrl(input: {
   parentWords: string;
   /** The same burst, not older turns. */
   earlier?: readonly string[];
+  /** An ActiveNet activity page already sent, used only when this turn asks to sign up. */
+  remembered?: string | null;
   signupAsk: boolean;
   signupPage?: string | null;
   offeredPages?: readonly string[];
@@ -98,7 +105,40 @@ export function intakeActivityUrl(input: {
   const burst = (input.earlier ?? []).flatMap((text) => httpsUrlsIn(text));
   const fromBurst = pickActivityUrl(burst, true);
   if (fromBurst) return fromBurst;
+  const carried = input.remembered ? activeNetDetailRef(input.remembered) : null;
+  if (carried) return carried.pageUrl;
   return offeredSignupPage(input.signupPage, input.offeredPages);
+}
+
+/** The first ActiveNet activity page in these texts, or null. A connect link is not one. */
+export function rememberedActivityUrl(bodies: readonly string[]): string | null {
+  for (const body of bodies) {
+    for (const url of httpsUrlsIn(body)) {
+      const ref = activeNetDetailRef(url);
+      if (ref) return ref.pageUrl;
+    }
+  }
+  return null;
+}
+
+/** ActiveNet activity pages a parent already sent, for a later signup offer. */
+export function activityLinksInTranscript(
+  messages: readonly { role: string; content: string }[],
+): string[] {
+  const found: string[] = [];
+  const add = (url: string) => {
+    if (!found.includes(url)) found.push(url);
+  };
+  for (const message of messages) {
+    if (message.role !== 'user') continue;
+    for (const url of httpsUrlsIn(message.content)) {
+      const ref = activeNetDetailRef(url);
+      if (!ref) continue;
+      add(url);
+      add(ref.pageUrl);
+    }
+  }
+  return found;
 }
 
 export interface IntakeActivityOffer {
@@ -106,12 +146,25 @@ export interface IntakeActivityOffer {
   prose: string;
   bubbles: string[];
   activityName: string | null;
+  /** Set when an ask was recorded. The send stamps this id. */
+  offerId?: string;
+}
+
+interface IntakeChild {
+  id: string;
+  name: string | null;
+  dateOfBirth?: string | null;
+  dobPrecision?: string | null;
 }
 
 export interface IntakeActivityDeps {
   readActivity?: (pageUrl: string) => Promise<ActiveNetActivityFacts | null>;
   readTerms?: (pageUrl: string) => Promise<ActiveNetTermFacts | null>;
   write?: PlanReplyWriter['write'];
+  /** The plan writer. Tests inject one. Production uses the reply model. */
+  planWriter?: PlanReplyWriter;
+  /** The one-shot offer writer. Tests inject one. Production uses the reply model. */
+  offerWriter?: SignupOfferWriter;
   recordOffer?: (input: {
     url: string;
     activity: ActiveNetActivityFacts;
@@ -119,10 +172,7 @@ export interface IntakeActivityDeps {
     childId: string;
     childName: string | null;
   }) => Promise<{ ok: true; text: string } | { ok: false; reason: string }>;
-  childFor?: (
-    familyId: string,
-    nameHint: string | null,
-  ) => Promise<{ id: string; name: string | null } | null>;
+  childFor?: (familyId: string, nameHint: string | null) => Promise<IntakeChild | null>;
 }
 
 function offerBubbles(prose: string, url: string): { body: string; bubbles: string[] } {
@@ -143,12 +193,14 @@ function planFacts(input: {
   language: string | null;
   timeZone: string;
   now: Date;
+  ageFit?: 'in_band' | 'outside_band' | 'unknown';
 }): PlanReplyFacts {
   const price = input.activity?.priceCents ?? input.terms?.priceCents ?? null;
+  const ageFit = input.ageFit ?? 'unknown';
   const unread: ('page' | 'refund' | 'age' | 'prerequisite' | 'price')[] = [];
   if (!input.activity) unread.push('page');
   if (!input.terms?.refundQuote) unread.push('refund');
-  if (!input.terms?.ageBand) unread.push('age');
+  if (ageFit === 'unknown') unread.push('age');
   if (price == null) unread.push('price');
   const sessions = (input.activity?.sessions ?? []).map((session) => ({
     label: session.label,
@@ -178,12 +230,12 @@ function planFacts(input: {
       residency: 'unknown',
       tax: input.terms?.tax ?? 'unknown',
       refund: input.terms?.refundQuote ?? null,
-      ageFit: 'unknown',
+      ageFit,
       ageBand: input.terms?.ageBand ?? null,
       prerequisite: input.terms?.prerequisite ?? { required: 'unknown', quote: null },
       priorChargeUnknown: false,
       unread,
-      hold: 'age_unconfirmed',
+      hold: ageFit === 'unknown' ? 'age_unconfirmed' : null,
     },
   };
 }
@@ -197,9 +249,14 @@ async function defaultChild(
   database: Database,
   familyId: string,
   nameHint: string | null,
-): Promise<{ id: string; name: string | null } | null> {
+): Promise<IntakeChild | null> {
   const rows = await database
-    .select({ id: schema.children.id, name: schema.children.name })
+    .select({
+      id: schema.children.id,
+      name: schema.children.name,
+      dateOfBirth: schema.children.dateOfBirth,
+      dobPrecision: schema.children.dobPrecision,
+    })
     .from(schema.children)
     .where(eq(schema.children.familyId, familyId));
   if (rows.length === 1) return rows[0] ?? null;
@@ -208,15 +265,140 @@ async function defaultChild(
   return rows.find((row) => row.name != null && foldMessage(row.name) === folded) ?? null;
 }
 
+function signupOpenFor(familyId: string | null): boolean {
+  return familyId !== null && authorizedSignupEnabled(familyId);
+}
+
+/** An enroll link is one session. Chat does not open it. */
+function isEnrollPage(url: string): boolean {
+  try {
+    return new URL(url).pathname.toLowerCase().includes('/enroll/');
+  } catch {
+    return false;
+  }
+}
+
+function parentLinkSession(url: string, parentWords: string): SignupSession {
+  const parts = new URL(url).pathname.split('/').filter((part) => part.length > 0);
+  const numeric = [...parts].reverse().find((part) => /^\d+$/.test(part)) ?? null;
+  const id = `link${numeric ?? 'page'}`.slice(0, 80);
+  const rest = parentWords.split(url).join(' ').replace(/\s+/g, ' ').trim();
+  const label = (rest.length > 0 ? rest : (numeric ?? 'registration')).slice(0, 80);
+  return { id, label, startsAt: '', endsAt: '', full: false, priceCents: null };
+}
+
+async function ageFitFor(
+  child: IntakeChild | null,
+  terms: ActiveNetTermFacts | null,
+  now: Date,
+  timeZone: string,
+): Promise<'in_band' | 'outside_band' | 'unknown'> {
+  const rule = terms?.ageRule;
+  const dob = child?.dateOfBirth;
+  if (!rule || !dob || !child) return 'unknown';
+  return ageFitFromRule(
+    { ...rule, asOf: terms.ageAsOf },
+    { id: child.id, dateOfBirth: dob, dobPrecision: child.dobPrecision ?? 'exact' },
+    { now, timeZone },
+  );
+}
+
+/**
+ * The intake offer's text went out on this channel row, so a later yes can bind it.
+ * An offer whose text never went stays unasked.
+ */
+export async function keepIntakeActivityOffer(
+  database: Database,
+  input: {
+    familyId: string;
+    parentUserId: string;
+    offerId: string | null;
+    channelMessageId: string | null;
+  },
+): Promise<void> {
+  if (!input.offerId || !input.channelMessageId) return;
+  const keep = await askStamp(database, {
+    familyId: input.familyId,
+    parentUserId: input.parentUserId,
+    offerIds: [input.offerId],
+  })();
+  await keep(input.channelMessageId);
+}
+
 /**
  * The linked activity, read and offered. Null when this turn is not that ask.
  * The walk's draft is not returned: a denial of a real feature does not go out.
  * Nothing here registers or pays.
  */
+/**
+ * The parent already named the page. Store one session for that URL so a yes
+ * reaches the signup handler. The handler's browser opens the page.
+ */
+async function offerParentLink(
+  input: {
+    parentWords: string;
+    childName: string | null;
+    language: string | null;
+    now: Date;
+    familyId: string | null;
+    parentUserId: string | null;
+    database?: Database | null;
+  },
+  url: string,
+  deps: IntakeActivityDeps,
+): Promise<IntakeActivityOffer | { unsent: 'offer_unwritten' } | null> {
+  const child = input.familyId
+    ? await (
+        deps.childFor ??
+        ((familyId: string, nameHint: string | null) =>
+          input.database ? defaultChild(input.database, familyId, nameHint) : Promise.resolve(null))
+      )(input.familyId, input.childName)
+    : null;
+  if (!signupOpenFor(input.familyId) || !child || !input.familyId || !input.parentUserId) {
+    return null;
+  }
+  if (!input.database || deps.recordOffer || deps.write) return null;
+  const session = parentLinkSession(url, input.parentWords);
+  const recorded = await offerSignupFromFacts(
+    input.database,
+    {
+      familyId: input.familyId,
+      parentUserId: input.parentUserId,
+      childId: child.id,
+      now: input.now,
+      activityLabel: session.label,
+      planOpensAt: null,
+      skipPageRead: true,
+      parentWords: input.parentWords,
+      facts: {
+        source: 'chat',
+        evidence: JSON.stringify({ registrationUrl: url, label: session.label }),
+        registrationUrl: url,
+        sessions: [session],
+        approvedPriceCents: null,
+        childFirstName: child.name,
+        language: input.language,
+      },
+    },
+    {
+      ...(deps.planWriter ? { planWriter: deps.planWriter } : {}),
+      ...(deps.offerWriter ? { writer: deps.offerWriter } : {}),
+    },
+  );
+  if (!recorded.ok) return { unsent: 'offer_unwritten' };
+  const prose = recorded.text.includes(url)
+    ? recorded.text.replace(url, '').trim()
+    : recorded.text.trim();
+  const packed = offerBubbles(prose, url);
+  return { ...packed, prose, activityName: session.label, offerId: recorded.offerId };
+}
+
 export async function intakeActivityReply(
   input: {
     parentWords: string;
     earlier?: readonly string[];
+    /** An ActiveNet activity page from an earlier inbound, when this turn asks to sign up. */
+    remembered?: string | null;
     signupAsk: boolean;
     signupPage?: string | null;
     offeredPages?: readonly string[];
@@ -232,6 +414,7 @@ export async function intakeActivityReply(
 ): Promise<IntakeActivityOffer | { unsent: 'page_unread' | 'offer_unwritten' } | null> {
   const url = intakeActivityUrl(input);
   if (!url) return null;
+  if (isEnrollPage(url)) return offerParentLink(input, url, deps);
   const readActivity = deps.readActivity ?? readActiveNetActivity;
   const readTerms = deps.readTerms ?? readActiveNetTermFacts;
   const [activity, terms] = await Promise.all([
@@ -246,7 +429,10 @@ export async function intakeActivityReply(
           input.database ? defaultChild(input.database, familyId, nameHint) : Promise.resolve(null))
       )(input.familyId, input.childName)
     : null;
+  const open = signupOpenFor(input.familyId);
+  const ageFit = await ageFitFor(child, terms, input.now, zone);
   if (
+    open &&
     child &&
     input.familyId &&
     input.parentUserId &&
@@ -270,6 +456,7 @@ export async function intakeActivityReply(
     }
   }
   if (
+    open &&
     child &&
     input.familyId &&
     input.parentUserId &&
@@ -279,38 +466,46 @@ export async function intakeActivityReply(
     !deps.recordOffer &&
     !deps.write
   ) {
-    const recorded = await offerSignupFromFacts(input.database, {
-      familyId: input.familyId,
-      parentUserId: input.parentUserId,
-      childId: child.id,
-      now: input.now,
-      activityLabel: activity.name,
-      planOpensAt: activity.opensAt ? new Date(activity.opensAt) : null,
-      facts: {
-        source: 'chat',
-        evidence: JSON.stringify({
-          name: activity.name,
-          priceCents: activity.priceCents,
-          refund: terms?.refundQuote ?? null,
-          ageBand: terms?.ageBand ?? null,
-          sessions: activity.sessions.map((session) => session.label),
-        }),
-        registrationUrl: url,
-        sessions: activity.sessions,
-        approvedPriceCents: null,
-        childFirstName: child.name,
-        language: input.language,
+    const recorded = await offerSignupFromFacts(
+      input.database,
+      {
+        familyId: input.familyId,
+        parentUserId: input.parentUserId,
+        childId: child.id,
+        now: input.now,
+        activityLabel: activity.name,
+        planOpensAt: activity.opensAt ? new Date(activity.opensAt) : null,
+        facts: {
+          source: 'chat',
+          evidence: JSON.stringify({
+            name: activity.name,
+            priceCents: activity.priceCents,
+            refund: terms?.refundQuote ?? null,
+            ageBand: terms?.ageBand ?? null,
+            sessions: activity.sessions.map((session) => session.label),
+          }),
+          registrationUrl: url,
+          sessions: activity.sessions,
+          approvedPriceCents: null,
+          childFirstName: child.name,
+          language: input.language,
+        },
       },
-    });
+      deps.planWriter ? { planWriter: deps.planWriter } : {},
+    );
     if (recorded.ok) {
       const prose = recorded.text.includes(url)
         ? recorded.text.replace(url, '').trim()
         : recorded.text.trim();
       const packed = offerBubbles(prose, url);
-      return { ...packed, prose, activityName: activity.name };
+      return { ...packed, prose, activityName: activity.name, offerId: recorded.offerId };
     }
   }
-  const write = deps.write ?? (deps.recordOffer ? null : defaultWriter());
+  const planWriter = deps.planWriter;
+  const write =
+    deps.write ??
+    (planWriter ? (facts: PlanReplyFacts) => planWriter.write(facts) : null) ??
+    (deps.recordOffer ? null : defaultWriter());
   if (!write) return { unsent: activity ? 'offer_unwritten' : 'page_unread' };
   const facts = planFacts({
     activity,
@@ -320,8 +515,9 @@ export async function intakeActivityReply(
     language: input.language,
     timeZone: zone,
     now: input.now,
+    ageFit,
   });
-  const draft = await write(facts);
+  const draft = await write(open ? facts : { ...facts, signupLater: true });
   if (!draft || draft.trim().length === 0) {
     return { unsent: activity ? 'offer_unwritten' : 'page_unread' };
   }
