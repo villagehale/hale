@@ -1258,7 +1258,7 @@ describe('createRoutedClient', () => {
     expect(hosts.some((host) => host.includes('ai-gateway'))).toBe(false);
   });
 
-  it('returns the Gemini reply when Bedrock stays throttled', async () => {
+  it('does not return to a Gemini that failed when Bedrock stays throttled', async () => {
     resetProviderCircuits();
     const sleeps: number[] = [];
     let gemini = 0;
@@ -1306,27 +1306,21 @@ describe('createRoutedClient', () => {
         );
       }) as typeof fetch,
     });
-    const message = (await quiet(() =>
-      client.messages.create({
-        model: 'claude-sonnet-5-5',
-        max_tokens: 8,
-        messages: [{ role: 'user', content: 'hi' }],
-      }),
-    )) as unknown as {
-      content: Array<{ text?: string }>;
-      [key: symbol]: { provider: string; model: string };
-    };
-    expect(message.content[0]?.text).toBe('from-gemini');
-    expect(message[Symbol.for('hale.servedRoute')]).toMatchObject({
-      provider: 'gemini',
-      model: 'gemini-4-hydrogen',
-    });
-    expect(gemini).toBe(2);
-    expect(bedrock).toBe(3);
-    expect(sleeps).toEqual([80, 80]);
+    await expect(
+      quiet(() =>
+        client.messages.create({
+          model: 'claude-sonnet-5-5',
+          max_tokens: 8,
+          messages: [{ role: 'user', content: 'hi' }],
+        }),
+      ),
+    ).rejects.toMatchObject({ status: 429 });
+    expect(gemini).toBe(1);
+    expect(bedrock).toBe(4);
+    expect(sleeps).toEqual([80, 80, 250]);
   });
 
-  it('skips the Bedrock backoff when it would pass the turn deadline, and still asks Gemini', async () => {
+  it('skips the Bedrock backoff when it would pass the turn deadline, and does not go back to the Gemini that failed', async () => {
     resetProviderCircuits();
     let bedrock = 0;
     let gemini = 0;
@@ -1370,16 +1364,17 @@ describe('createRoutedClient', () => {
         });
       }) as typeof fetch,
     });
-    const message = (await quiet(() =>
-      client.messages.create({
-        model: 'claude-sonnet-5-5',
-        max_tokens: 8,
-        messages: [{ role: 'user', content: 'hi' }],
-      }),
-    )) as { content: Array<{ text?: string }> };
-    expect(message.content[0]?.text).toBe('still-here');
+    await expect(
+      quiet(() =>
+        client.messages.create({
+          model: 'claude-sonnet-5-5',
+          max_tokens: 8,
+          messages: [{ role: 'user', content: 'hi' }],
+        }),
+      ),
+    ).rejects.toMatchObject({ status: 429 });
     expect(bedrock).toBe(1);
-    expect(gemini).toBe(2);
+    expect(gemini).toBe(1);
   });
 
   it('appends short-bubble.md on the Bedrock parent-reply failover and logs a 400', async () => {

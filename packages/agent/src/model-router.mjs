@@ -191,6 +191,20 @@ function throttleWaitMs(random) {
   );
 }
 
+// After Bedrock is throttled or fails and Gemini already failed this call (or its
+// circuit is open), the call is not sent back to Gemini. One short Bedrock retry with
+// jitter, capped at 1.5s, then the call fails so the lane's own default can answer.
+const BEDROCK_LAST_RETRY_MAX_MS = 1500;
+const BEDROCK_LAST_RETRY_MIN_MS = 250;
+function lastRetryWaitMs(random) {
+  const roll = typeof random === 'function' ? Number(random()) : Math.random();
+  const unit = Number.isFinite(roll) ? Math.min(1, Math.max(0, roll)) : Math.random();
+  return (
+    BEDROCK_LAST_RETRY_MIN_MS +
+    Math.floor(unit * (BEDROCK_LAST_RETRY_MAX_MS - BEDROCK_LAST_RETRY_MIN_MS))
+  );
+}
+
 function defaultSleep(ms, signal) {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
@@ -677,6 +691,14 @@ function logCircuit(options, from, to, failures, cooldownMs) {
   });
 }
 
+function primaryCircuitOpen(options) {
+  if (options.from !== 'gemini') return false;
+  const settings = circuitSettings(circuitEnv(options));
+  const row = circuitRow(options.taskClass, options.from);
+  if (row.state !== 'open') return false;
+  return circuitClock(options)() - row.openedAt < settings.cooldownMs;
+}
+
 /** Closed and half-open call the primary. Open, inside the cooldown, does not. */
 function beginPrimary(options) {
   const settings = circuitSettings(circuitEnv(options));
@@ -1111,6 +1133,9 @@ export function withProviderFailover(primary, options) {
         return stampServedRoute(outcome.result, options.fallback.provider, fallbackModelOf(params));
       }
       if (options.from === 'gemini' && isBedrockThrottle(outcome.err)) {
+        if (cause || primaryCircuitOpen(options)) {
+          return bedrockLastRetry(params, rest, outcome.err, cause);
+        }
         return geminiAfterThrottle(params, rest, outcome.err);
       }
       return finishFallbackError(outcome.err, params, cause);
@@ -1194,6 +1219,27 @@ export function withProviderFailover(primary, options) {
       }
       throw stampServedRoute(err, options.from, primaryModelOf(params));
     }
+  }
+  async function bedrockLastRetry(params, rest, firstThrottleErr, cause) {
+    let throttleErr = firstThrottleErr;
+    const wait = lastRetryWaitMs(options.random);
+    const budget =
+      typeof options.timeout === 'number' && options.timeout > 0 ? options.timeout : 5000;
+    if (wait <= Math.min(budget, BEDROCK_LAST_RETRY_MAX_MS)) {
+      await sleep(wait, callerSignal(rest));
+      logThrottle(throttleErr, { retry: 'bedrock_last' });
+      try {
+        const result = await bedrockCreate(params, rest);
+        return stampServedRoute(result, options.fallback.provider, fallbackModelOf(params));
+      } catch (err) {
+        if (isAbortError(err)) {
+          throw stampServedRoute(err, options.fallback.provider, fallbackModelOf(params));
+        }
+        throttleErr = err;
+      }
+    }
+    logThrottle(throttleErr, { retry: 'none', skipped: 'gemini_already_failed' });
+    return finishFallbackError(throttleErr, params, cause ?? throttleErr);
   }
   async function bedrockCreateWithBackoff(params, rest, priorErr) {
     let lastErr = priorErr ?? null;
@@ -1340,6 +1386,9 @@ export function withProviderFailover(primary, options) {
       if (more.ok) {
         return stampServedRoute(more.result, options.fallback.provider, fallbackModelOf(params));
       }
+      if (isFailoverError(primaryOutcome.err) || primaryCircuitOpen(options)) {
+        return bedrockLastRetry(params, rest, more.err ?? fallbackOutcome.err, primaryOutcome.err);
+      }
       return geminiAfterThrottle(params, rest, more.err ?? fallbackOutcome.err);
     }
     if (
@@ -1461,7 +1510,8 @@ export function withProviderFailover(primary, options) {
       !saw &&
       options.fallback.provider === 'bedrock' &&
       options.from === 'gemini' &&
-      isBedrockThrottle(lastErr)
+      isBedrockThrottle(lastErr) &&
+      !(cause || primaryCircuitOpen(options))
     ) {
       await retryGeminiStream(facade, params, rest, lastErr);
       return;
