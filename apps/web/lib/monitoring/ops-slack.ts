@@ -62,7 +62,7 @@ export function opsSlackMissing(): string[] {
 export async function postOpsSlack(
   text: string,
   fetchImpl: typeof fetch = fetch,
-  options?: { outsideProduction?: boolean },
+  options?: { outsideProduction?: boolean; channel?: string },
 ): Promise<OpsPageOutcome> {
   // An unsent parent turn pages even from Preview. Every other alert stays withheld.
   if (opsPostWithheld() && options?.outsideProduction !== true) {
@@ -87,7 +87,7 @@ export async function postOpsSlack(
     const response = await fetchImpl(webhookUrl, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ text, channel: opsSlackChannel() }),
+      body: JSON.stringify({ text, channel: options?.channel || opsSlackChannel() }),
       signal: AbortSignal.timeout(SLACK_TIMEOUT_MS),
     });
     if (!response.ok) {
