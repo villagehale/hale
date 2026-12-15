@@ -86,21 +86,22 @@ const SOLVER_READ_TRIES = 3;
 /** How long a queued confirmation message may wait to dispatch. */
 export const QUEUE_DISPATCH_DEADLINE_MS = 60 * 1000;
 
-type PinnedModel = Pick<BrowserUseRunRequest, 'model' | 'modelParams'>;
+type PinnedModel = Pick<BrowserUseRunRequest, 'model'>;
 
-/** Signup and check share this id. Browser Use hosts it. Hale does not call Anthropic. */
-export const SIGNUP_CHECK_MODEL = 'claude-sonnet-5' as const satisfies BrowserUseModel;
+/**
+ * Signup and check share this id: Browser Use's hosted DeepSeek V4.1 Flash only
+ * (Barton's temporary launch exception, 2026-12-15). No modelParams are sent.
+ */
+export const SIGNUP_CHECK_MODEL = 'deepseek-v4.1-flash' as const satisfies BrowserUseModel;
 
-/** Signup and payment act on a real cart: Sonnet on high reasoning. */
+/** Signup and payment act on a real cart. */
 export const ACTION_MODEL: PinnedModel = {
   model: SIGNUP_CHECK_MODEL,
-  modelParams: { reasoning: { effort: 'high' } },
 };
 
-/** Read-only checks (confirmation, status): the same model on medium reasoning. */
+/** Read-only checks (confirmation, status): the same model. */
 export const CHECK_MODEL: PinnedModel = {
   model: SIGNUP_CHECK_MODEL,
-  modelParams: { reasoning: { effort: 'medium' } },
 };
 
 export const SIGNUP_SKILL = 'browser-use-signup';

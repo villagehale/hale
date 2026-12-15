@@ -30,24 +30,19 @@ export const TERMINAL_RUN_STATUSES: readonly BrowserUseRunStatus[] = [
 ];
 
 /**
- * V4 model ids Hale pins. Signup and check use Browser Use's hosted Claude
- * Sonnet. Watch stays on Luna. Hale does not call Anthropic.
+ * V4 model id Hale pins. Every Browser Use run (signup, payment, checkout review,
+ * checks, session resume, watch, dry run, assisted) uses only Browser Use's hosted
+ * DeepSeek V4.1 Flash, a temporary launch exception Barton approved on 2026-12-15.
+ * No Sonnet or OpenAI model, and no fallback model.
  */
-export type BrowserUseModel = 'claude-sonnet-5' | 'gpt-6-luna';
-
-/**
- * Provider-native params forwarded unchanged. For Luna the path is
- * `reasoning.effort`: none, low, medium, high, xhigh or max.
- */
-export interface BrowserUseModelParams {
-  reasoning: { effort: 'none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' };
-}
+export type BrowserUseModel = 'deepseek-v4.1-flash';
 
 export interface BrowserUseRunRequest {
   task: string;
   outputSchema: Record<string, unknown>;
   model: BrowserUseModel;
-  modelParams: BrowserUseModelParams;
+  /** Not sent: DeepSeek runs on the model's default parameters. */
+  modelParams?: Record<string, unknown>;
   sessionId?: string;
   /**
    * `proxyCountryCode: null` runs without Browser Use's residential proxy; the
@@ -181,9 +176,61 @@ export class BrowserUseApiError extends Error {
   constructor(
     readonly status: number,
     readonly path: string,
+    /** Browser Use's own `detail`, redacted and cut to ~500 chars. Never a key or a body echo. */
+    readonly detail: string | null = null,
   ) {
     super(`browser use ${path} answered ${status}`);
     this.name = 'BrowserUseApiError';
+  }
+}
+
+const DETAIL_MAX_CHARS = 500;
+
+/**
+ * Keeps only Browser Use's `detail` (or `message`/`error`), and from a validation
+ * list only `loc`, `msg` and `type`, so an echoed request body (task text,
+ * secretBindings) never reaches a log. URLs, emails, phone-like digit runs and
+ * key-shaped tokens are masked.
+ */
+export function browserUseErrorDetail(body: string): string | null {
+  let text = body;
+  try {
+    const parsed: unknown = JSON.parse(body);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      const obj = parsed as Record<string, unknown>;
+      const detail = obj.detail ?? obj.message ?? obj.error;
+      if (detail === undefined) return null;
+      if (Array.isArray(detail)) {
+        text = JSON.stringify(
+          detail.map((item) => {
+            if (!item || typeof item !== 'object') return item;
+            const { loc, msg, type } = item as Record<string, unknown>;
+            return { loc, msg, type };
+          }),
+        );
+      } else {
+        text = typeof detail === 'string' ? detail : JSON.stringify(detail);
+      }
+    }
+  } catch {
+    // Not JSON: keep the raw text, masked below.
+  }
+  text = text
+    .replace(/https?:\/\/\S+/gi, '[url]')
+    .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[email]')
+    .replace(/\+?\d[\d\s().-]{6,}\d/g, '[number]')
+    .replace(/\b(?:bu_|sk-|pk_|Bearer\s+)[A-Za-z0-9._-]+/g, '[secret]')
+    .replace(/\b[A-Za-z0-9_-]{32,}\b/g, '[token]')
+    .trim();
+  if (!text) return null;
+  return text.length > DETAIL_MAX_CHARS ? `${text.slice(0, DETAIL_MAX_CHARS)}…` : text;
+}
+
+export async function readErrorDetail(response: Response): Promise<string | null> {
+  try {
+    return browserUseErrorDetail(await response.text());
+  } catch {
+    return null;
   }
 }
 
@@ -271,7 +318,13 @@ export function browserUseApi(options: {
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-    if (!response.ok) throw new BrowserUseApiError(response.status, path.split('?')[0] ?? path);
+    if (!response.ok) {
+      throw new BrowserUseApiError(
+        response.status,
+        path.split('?')[0] ?? path,
+        await readErrorDetail(response),
+      );
+    }
     if (response.status === 204) return undefined as T;
     const text = await response.text();
     return (text ? JSON.parse(text) : undefined) as T;
@@ -334,7 +387,18 @@ export function browserUseApi(options: {
       await call('PATCH', `/browsers/${id(browserId)}`, { action: 'stop' });
     },
     async createRun(input) {
-      const run = await call<{ id: string; sessionId: string }>('POST', '/runs', input);
+      let run: { id: string; sessionId: string };
+      try {
+        run = await call<{ id: string; sessionId: string }>('POST', '/runs', input);
+      } catch (error) {
+        if (error instanceof BrowserUseApiError) {
+          console.error(
+            { path: error.path, status: error.status, detail: error.detail, model: input.model },
+            'browser use: createRun failed',
+          );
+        }
+        throw error;
+      }
       return { id: run.id, sessionId: run.sessionId };
     },
     async getRunStatus(runId) {
