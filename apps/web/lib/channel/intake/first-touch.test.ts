@@ -1076,9 +1076,9 @@ describe('friend voice onboarding', () => {
     // with an onboarding ask.
     const crisisSession = await loadOpenSession(fake3.db, PHONE);
     expect(crisisSession?.transcript.at(-1)).toMatchObject({ direction: 'in', crisis: true });
+    // The first text opened the family. The page still goes out, keyed on that family.
     expect(crisisSession?.familyId).toEqual(expect.any(String));
     expect(crisisSession?.userId).toEqual(expect.any(String));
-    // The first text opens the family before the reply, so the page names that family.
     expect(alerts).toEqual([
       {
         kind: 'emergency',

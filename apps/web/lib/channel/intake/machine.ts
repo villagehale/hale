@@ -1755,9 +1755,11 @@ async function sendAndRecord(
   const sendKey = intakeBubbleSendKey(ctx.providerId, index);
   const remembered = storedOutbound(transcript, ctx.providerId, index);
   const text = remembered ?? composed;
-  const preFamily = !(ctx.session.familyId && ctx.session.userId);
+  // The family exists from the first text, and onboarding still reads this
+  // transcript. A send that only lands on channel_messages looks, to the next
+  // intake turn, like Hale never spoke.
   const pending: TranscriptEntry[] =
-    preFamily && remembered === null
+    remembered === null
       ? [
           ...transcript,
           {
@@ -1770,7 +1772,7 @@ async function sendAndRecord(
           },
         ]
       : transcript;
-  if (preFamily && remembered === null) {
+  if (remembered === null) {
     ctx.session.transcript = pending;
     await saveSession(database, ctx.session, { transcript: pending }, ctx.now);
   }
@@ -1848,18 +1850,11 @@ async function sendAndRecord(
       parentUserId: ctx.session.userId,
       body: threaded,
     });
-    // Before parent_channels exists, the session transcript is what the next
-    // intake turn reads, including whether Hale has already introduced herself.
-    // Opening the family before the reply must not drop that outbound. Once the
-    // channel row exists, the ledger is the send and the session transcript stays
-    // the pre-provision thread.
-    const parentChannel = await openParentChannel(
-      database,
-      ctx.session.familyId,
-      ctx.session.userId,
-    );
-    const next = parentChannel !== undefined || remembered !== null ? pending : [...pending, entry];
-    return { transcript: next, channelMessageId: id };
+    if (remembered !== null) return { transcript: pending, channelMessageId: id };
+    const sentTranscript = [...pending];
+    sentTranscript[sentTranscript.length - 1] = entry;
+    ctx.session.transcript = sentTranscript;
+    return { transcript: sentTranscript, channelMessageId: id };
   }
   if (remembered !== null) return { transcript: pending, channelMessageId: null };
   const next = [...pending];
@@ -2017,12 +2012,8 @@ async function recordInbound(
       entry,
       ctx.now,
     );
-    // Once parent_channels exists, a later reply stays on the ledger. The session's
-    // last inbound stays the text that provisioned them, so last_provider_id can
-    // move past it. Before that row, the transcript still carries the inbound so
-    // the funnel can count the texts that happened before provisioning finished.
-    const channel = await openParentChannel(database, ctx.session.familyId, ctx.session.userId);
-    if (channel) return { transcript, channelMessageId: id };
+    // The ledger row is the send. The session transcript still carries the inbound
+    // so the walk can see the texts, including after the family row exists.
     const next = transcript.some(
       (item) => item.direction === 'in' && item.providerId === inbound.providerId,
     )

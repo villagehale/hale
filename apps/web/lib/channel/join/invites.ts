@@ -35,6 +35,51 @@ import { joinTokenHash, mintJoinCode } from './code';
  * acceptance both make: the redemption ARRIVED from the number we are about to text.
  */
 
+/**
+ * A first text opens a family before any reply. A partner who says hello, then
+ * texts the link, would otherwise keep that empty intake seat and the household
+ * they joined. Drop the empty seat. A family that already has a child, another
+ * member, or a stage past intake stays.
+ */
+async function releaseEmptyIntakeSeat(
+  tx: Database,
+  userId: string,
+  joinedFamilyId: string,
+): Promise<void> {
+  const seats = await tx
+    .select({ familyId: schema.familyMembers.familyId, role: schema.familyMembers.role })
+    .from(schema.familyMembers)
+    .where(eq(schema.familyMembers.userId, userId));
+  for (const seat of seats) {
+    if (seat.familyId === joinedFamilyId || seat.role !== 'primary_parent') continue;
+    const [family] = await tx
+      .select({ onboardingStage: schema.families.onboardingStage })
+      .from(schema.families)
+      .where(eq(schema.families.id, seat.familyId))
+      .limit(1);
+    if (family?.onboardingStage !== 'sms_intake') continue;
+    const members = await tx
+      .select({ userId: schema.familyMembers.userId })
+      .from(schema.familyMembers)
+      .where(eq(schema.familyMembers.familyId, seat.familyId));
+    if (members.length !== 1 || members[0]?.userId !== userId) continue;
+    const kids = await tx
+      .select({ id: schema.children.id })
+      .from(schema.children)
+      .where(eq(schema.children.familyId, seat.familyId))
+      .limit(1);
+    if (kids.length > 0) continue;
+    await tx
+      .delete(schema.familyMembers)
+      .where(
+        and(
+          eq(schema.familyMembers.familyId, seat.familyId),
+          eq(schema.familyMembers.userId, userId),
+        ),
+      );
+  }
+}
+
 /** How long a forwarded link stays good. Long enough to sit unread in a busy thread
  * over a weekend, short enough that a link in an old text is not a live key. */
 export const JOIN_LINK_TTL_DAYS = 7;
@@ -404,6 +449,9 @@ export async function redeemJoinInvite(
         target: [schema.familyMembers.familyId, schema.familyMembers.userId],
         set: { role: invite.role, invitedByUserId: invite.invitedByUserId },
       });
+    // A hello before the link opened an empty intake family on this number. They
+    // belong to the household they just joined, not to both.
+    await releaseEmptyIntakeSeat(tx, coParentUserId, invite.familyId);
 
     // Who spent it — the attribution, not the claim. It cannot ride on the burn above
     // because the seat that answers "who" does not exist until the claim is won.

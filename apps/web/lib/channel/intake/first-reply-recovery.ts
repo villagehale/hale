@@ -56,14 +56,15 @@ import { placeZone } from './sitting-reminder';
 /**
  * VIL-332 — one first reply for a new parent whose first text got none.
  *
- * The invariant, owned by code: an open pre-family session is owed one reply when
- * {@link transcriptOwesReply} says so, whatever state the turn left it in: the opening
+ * The invariant, owned by code: an open session is owed one reply when
+ * {@link transcriptOwesReply} says so, whatever state the turn left it in. The first
+ * text opens the family before that reply, so a family id is not proof Hale spoke. The opening
  * text that heard nothing (no outbound anywhere, unchanged since VIL-332), and a text
  * mid-onboarding whose turn sent nothing and marked it `unsent` (`first_touch_unsent`).
  * Mid-onboarding the follow-up is opt-in: an unmarked text is never owed. A text that
  * took the crisis path is never owed an onboarding ask (`TranscriptEntry.crisis`). The
- * transcript is the record (pre-family outbound has no channel_messages row to occupy —
- * family_id is NOT NULL there), so it is what this sweep reads.
+ * transcript is the record of whether Hale spoke. The family row exists from the
+ * first text, before a channel message does, so it is what this sweep reads.
  * `first_reply_recovered_at` is this sweep's claim and nothing else, and only
  * {@link claimFirstReplyRecovery} writes it.
  *
@@ -167,8 +168,6 @@ export function firstReplyRecoveryEligible(row: FirstReplyRecoveryRow): boolean 
   if (!(RECOVERABLE_STATES as readonly string[]).includes(row.state)) return false;
   if (row.closedAt !== null) return false;
   if (row.firstReplyRecoveredAt !== null) return false;
-  // The first text opens the family before the reply. A family row is not a
-  // provisioned channel, so it does not by itself mean the opening was sent.
   if (!row.lastProviderId) return false;
   return row.owesReply;
 }

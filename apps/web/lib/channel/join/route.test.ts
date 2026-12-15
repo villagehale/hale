@@ -22,8 +22,8 @@ import { FakeRateLimiter } from '~/lib/rate-limit/fake';
 import { askWriter } from '~/lib/testing/consent-double';
 import { scriptedSpokenLineWriter } from '~/lib/testing/spoken-line.fixture';
 import { joinTokenHash } from './code';
-import { JOIN_LINK_IN_THREAD } from './route';
 import { JOIN_LINK_TTL_MS } from './invites';
+import { JOIN_LINK_IN_THREAD } from './route';
 
 /**
  * The forwardable co-parent join link, driven end to end through the ONE inbound entry
@@ -598,10 +598,17 @@ describe('a live link outranks whatever conversation is already open', () => {
       supersededInviteId: null,
     });
     // Seated in the household that already exists, not asked for their children's ages.
+    // The hello opened an empty intake family so a later offer would have an id.
+    // The link drops that seat. They are a member of the household they joined.
     expect(
       inserts(h.fake, schema.familyMembers).filter((r) => r.role === 'co_parent'),
     ).toHaveLength(1);
-    expect(inserts(h.fake, schema.families)).toHaveLength(1);
+    expect(inserts(h.fake, schema.families)).toHaveLength(2);
+    expect(
+      h.fake
+        .rows(schema.familyMembers)
+        .filter((row) => row.familyId !== familyId || row.role !== 'primary_parent'),
+    ).toEqual([expect.objectContaining({ familyId, role: 'co_parent' })]);
     // The conversation the link interrupted is CLOSED, or it shadows their next text
     // exactly as it shadowed this one.
     expect(session?.closedAt).toEqual(NOW);

@@ -1319,7 +1319,7 @@ describe('the shipped order', () => {
     expect(offList).toEqual(['authorized_signup']);
   });
 
-  it('is village_intro, approval, connector_link, connector_disconnect, founder_welcome, co_parent_assent, co_parent_number, weekday_care, empty_saturday, daycare_followup, health, email_alert_add, coach_plan, authorized_signup, family_memory_kinds, registration, registration_already_in, registration_remind, rec_morning, parent_call_name, name_capture, evening_check_in, inbound_canary', () => {
+  it('is village_intro, approval, connector_link, connector_disconnect, founder_welcome, co_parent_assent, co_parent_number, weekday_care, empty_saturday, daycare_followup, health, email_alert_add, coach_plan, enroll_link, authorized_signup, family_memory_kinds, registration, registration_already_in, registration_remind, rec_morning, parent_call_name, name_capture, evening_check_in, inbound_canary', () => {
     expect(names).toEqual([
       'village_intro',
       'approval',
@@ -1369,6 +1369,9 @@ describe('the shipped order', () => {
       // more than three texts of advice, less than filing a health checkpoint as handled.
       'email_alert_add',
       'coach_plan',
+      // An ActiveNet enroll URL, from the path. Ahead of the consent handler so
+      // the coach never asks for the page, the day, or the price.
+      'enroll_link',
       // Explicit signup sentence only. Ahead of registration so that reader
       // cannot swallow "sign us up", and it never claims a bare yes.
       'authorized_signup',

@@ -441,13 +441,15 @@ async function recordSittingReminderOutbound(
 }
 
 /**
- * After provisioning, a parent's reply is ledgered on channel_messages rather than the
- * transcript, and moves last_provider_id past the transcript's last inbound — the text
- * that provisioned them.
+ * A reply after the find. The ledger moves last_provider_id past the transcript's
+ * last inbound when that reply was not stored on the session. The first text now
+ * opens the family, so the reply is on the transcript too: the walk has left the
+ * name step.
  */
 function repliedSinceFind(session: IntakeSession): boolean {
   const lastInbound = [...session.transcript].reverse().find((entry) => entry.direction === 'in');
-  return (lastInbound?.providerId ?? null) !== session.lastProviderId;
+  if ((lastInbound?.providerId ?? null) !== session.lastProviderId) return true;
+  return session.firstTouch?.coldStart?.step === 'follow';
 }
 
 async function firstTouchNudgeBody(
