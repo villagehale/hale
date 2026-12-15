@@ -4383,34 +4383,47 @@ export async function speakFriend(
           }
         }
       }
-      // Lit, the last draft of the turn. A count or topic miss (a name asked again after a
-      // skip, no ask where the next step wants one) costs the parent the whole reply. Its
-      // question sentences come out and the rest is judged without the count. A draft that
-      // is only a question keeps its words. Every other check still holds.
-      if (
+      // The last short draft. A count or topic miss, an invented sentence, or a
+      // registration claim used to drop the whole reply, so the parent got nothing.
+      // The failing sentences come out and the rest is judged again. A draft that
+      // is only a question keeps its words. A draft that is only an invention or
+      // a claim does not: there is nothing left that can be sent. find_show is
+      // not this path; a group bubble is all or nothing.
+      const salvageLast =
         !judged.ok &&
-        intakeKatWalkEnabled() &&
         prompt === 'short' &&
         last &&
-        (judged.reason === 'question' || judged.reason === 'topic') &&
-        input.step !== 'find_show'
-      ) {
-        const stripped = dropQuestionSentences(prose);
-        const text = stripped.trim().length > 0 ? stripped : prose;
-        const again = bubblesFor(text);
-        if (again) {
-          const lenient = judgeFriendReply(again.judgedText, judgeInput, {
-            ...judgeOptions,
-            lastDitch: true,
-            asksCount: 0,
-            connectorsOffered: [],
-            asksName: false,
-          });
-          if (lenient.ok) {
-            judged = lenient;
-            sentProse = text;
-            sentBubbles = again.bubbles;
-            sentText = again.judgedText;
+        input.step !== 'find_show' &&
+        (judged.reason === 'invented' ||
+          judged.reason === 'registration_claim' ||
+          (intakeKatWalkEnabled() && (judged.reason === 'question' || judged.reason === 'topic')));
+      if (salvageLast && !judged.ok) {
+        let text =
+          judged.reason === 'invented' && judged.detail
+            ? dropSentencesCarrying(dropClaimSentences(prose), judged.detail)
+            : dropClaimSentences(prose);
+        if (judged.reason === 'question' || judged.reason === 'topic') {
+          const stripped = dropQuestionSentences(text);
+          text = stripped.trim().length > 0 ? stripped : prose;
+        }
+        const kept = text.trim();
+        const questionOrTopic = judged.reason === 'question' || judged.reason === 'topic';
+        if (kept.length > 0 && (questionOrTopic || kept !== prose.trim())) {
+          const again = bubblesFor(kept);
+          if (again) {
+            const lenient = judgeFriendReply(again.judgedText, judgeInput, {
+              ...judgeOptions,
+              lastDitch: true,
+              asksCount: 0,
+              connectorsOffered: [],
+              asksName: false,
+            });
+            if (lenient.ok) {
+              judged = lenient;
+              sentProse = kept;
+              sentBubbles = again.bubbles;
+              sentText = again.judgedText;
+            }
           }
         }
       }
@@ -4521,17 +4534,16 @@ export async function speakFriend(
         };
       }
     } catch (err) {
-      // The place lookup ran out. One more compose answers without it.
-      // A caller that set its own budget (the opening turn) is already at that
-      // ceiling. Recovering the place would spend it twice. The 20s place
-      // lookup is the one that continues without the place.
+      // The place lookup ran out. The recovery is the short skill, not a second
+      // copy of the full walk: that second copy is what left the opening text
+      // with nothing sent. The place stays out of this pass.
       if (
         err instanceof FriendAttemptTimeout &&
         !fast &&
         placeInPlay(input) &&
         options.attemptTimeoutMs == null
       ) {
-        return attempt(prompt, { ...input, placeSkipped: true }, last, sendFlagged, fast);
+        return attempt('short', { ...input, placeSkipped: true }, true, false, true);
       }
       noteRefusal(
         {
@@ -5029,6 +5041,18 @@ function flaggedDraftRemainder(
 function dropClaimSentences(text: string): string {
   return sentencesOf(text)
     .filter((sentence) => !REGISTRATION_CLAIM.test(sentence))
+    .join(' ');
+}
+
+/** Drops a sentence that carries a span the invented-fact check already named. */
+function dropSentencesCarrying(text: string, detail: string): string {
+  const needles = detail
+    .split(',')
+    .map((part) => part.trim())
+    .filter((part) => part.length >= 3);
+  if (needles.length === 0) return text;
+  return sentencesOf(text)
+    .filter((sentence) => !needles.some((needle) => sentence.includes(needle)))
     .join(' ');
 }
 
@@ -5829,8 +5853,14 @@ export function createFriendVoiceComposer(client: AgentClient | null): FriendVoi
   return {
     async compose(input, options) {
       if (!client) throw new Error('onboarding-friend: voice_unavailable');
-      const short = options?.prompt === 'short';
-      const { skill, extras } = await friendComposePrompt(input, short);
+      const fast = options?.fast === true;
+      const short = fast || options?.prompt === 'short';
+      // A timeout recovery that resends the full walk (the skill plus every
+      // lit addendum) is the same hang again, and the text goes out unsent.
+      // The short skill is the whole system for that pass.
+      const { skill, extras } = fast
+        ? { skill: await loadOnboardingFriendShortSkill(), extras: [] as string[] }
+        : await friendComposePrompt(input, short);
       // Annotated: a ternary with pickLane widens `model` to string, which is not a lane.
       const lane: LaneConfig = options?.fast
         ? { model: HAIKU_MODEL, thinking: 'disabled', effort: 'low' }
