@@ -1,6 +1,6 @@
 import { type Database, schema } from '@hale/db';
 import type { PlanTier } from '@hale/types';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { noteRegistrationRunFailed, noteTaskCompleted } from '~/lib/analytics/product-hooks';
 import { entitlementsForFamily } from '~/lib/billing/max-entitlements';
 import { parentSeasonClock } from '~/lib/channel/family-tz';
@@ -74,6 +74,7 @@ import {
   providerSessionStill,
   recordBrowserUseProfile,
 } from './browser-use/vault';
+import { type CannotStartStep, cannotStartReply } from './cannot-start-reply';
 import { bookingConnectors } from './connectors/registry';
 import { connectorBookingSlots } from './connectors/slots';
 import {
@@ -92,13 +93,13 @@ import { providerAccountCreateEnabled, providerCredentialsEnabled } from './cred
 import { readCredentialsForRun } from './credentials/store';
 import { deliverSignupBubbles } from './deliver-bubbles';
 import { type ReportDoor, chooseReportDoor } from './door';
+import { enrollSignupTarget } from './enroll-link';
 import { signupVerifiedConfirmationEnabled } from './flag';
 import { authorizedSignupEnabled } from './flag';
 import { type RushSignal, rushOpensAt } from './forms/rush';
 import { collapseSignupFact } from './handoff';
 import { inspectRegistrationPage } from './inspect';
 import { LINK_SPEND_CEILING_CENTS } from './link/client';
-import { type CannotStartStep, cannotStartReply } from './cannot-start-reply';
 import { mintFreshLoginLink } from './login-link/store';
 import {
   type SignupHelpSeasonFacts,
@@ -138,6 +139,7 @@ import {
   askStamp,
   browserUseSessionCostReader,
   loadBusy,
+  loadLastAsked,
   loadPendingOfferForFamily,
   loadSignupIdentity,
   markOffer,
@@ -1295,7 +1297,22 @@ async function runOneShotAsk(
         seasonCap: season ? cap : null,
         seasonKey: season?.key ?? '',
         resetsOn: season?.resetsOn ?? '',
-        paymentForcedOff: onAutoPath,
+        // An enroll link is not the auto-registration path, but with payment off a saved
+        // login is how this parent signs in: the same paymentForcedOff branch the parked
+        // browser uses reads it. Without a saved login the saved-session check still
+        // stops at needs_login and the sign-in step goes out.
+        paymentForcedOff:
+          onAutoPath ||
+          (pageIsEnroll &&
+            !browserUseSignupPaymentEnabled(input.familyId) &&
+            (
+              await readCredentialsForRun(database, {
+                familyId: input.familyId,
+                parentUserId: input.parentUserId,
+                providerHost,
+                now: input.now,
+              }).catch(() => ({ status: 'absent' as const }))
+            ).status === 'ready'),
         creatingAccount,
       });
       if (result.skipped === 'season_cap') {
@@ -2100,6 +2117,121 @@ async function runBrowserUseBranch(
     seasonClaimed = true;
   }
 
+  // HARD RULE: no Browser Use run starts unless the parent said yes to this exact offer.
+  // A text that carries the enroll link is the request itself, and an offer no text of
+  // Hale's has asked about yet has had no yes. Either way the parent gets the ask, and
+  // the saved login is only used once they answer it.
+  const requestCarriesEnrollLink = enrollSignupTarget(input.body) !== null;
+  const [askedRow] = await database
+    .select({ lastAskedSeq: schema.authorizedSignupOffers.lastAskedSeq })
+    .from(schema.authorizedSignupOffers)
+    .where(
+      and(
+        eq(schema.authorizedSignupOffers.id, ctx.offerId),
+        eq(schema.authorizedSignupOffers.familyId, input.familyId),
+      ),
+    )
+    .limit(1);
+  // Only a yes to this offer's own ask counts: the last sign-up ask Hale sent this parent
+  // must be this offer's. A newer ask on another offer means the yes answered that one.
+  const lastAsked = await loadLastAsked(database, {
+    familyId: input.familyId,
+    parentUserId: input.parentUserId,
+  });
+  const yesToThisOffersAsk = lastAsked.status === 'asked' && lastAsked.offerId === ctx.offerId;
+  if (requestCarriesEnrollLink || askedRow?.lastAskedSeq == null || !yesToThisOffersAsk) {
+    console.info(
+      {
+        offerId: ctx.offerId,
+        enrollLink: requestCarriesEnrollLink,
+        asked: askedRow?.lastAskedSeq != null,
+      },
+      'authorized signup: no yes to this offer yet, not starting Browser Use',
+    );
+    const loginKnown =
+      sessionRead.status === 'ready' ||
+      (providerCredentialsEnabled() &&
+        (
+          await readCredentialsForRun(database, {
+            familyId: input.familyId,
+            parentUserId: input.parentUserId,
+            providerHost: ctx.providerHost,
+            now: input.now,
+          }).catch(() => ({ status: 'absent' as const }))
+        ).status === 'ready');
+    if (!loginKnown) {
+      return done(browserUseAbsent('needs_login', 'no_provider_session'));
+    }
+    await database
+      .update(schema.authorizedSignupOffers)
+      .set({
+        status: 'pending',
+        authorizingMessageId: null,
+        authorizingParentUserId: null,
+        updatedAt: input.now,
+      })
+      .where(
+        and(
+          eq(schema.authorizedSignupOffers.id, ctx.offerId),
+          eq(schema.authorizedSignupOffers.familyId, input.familyId),
+          inArray(schema.authorizedSignupOffers.status, ['pending', 'submitting']),
+        ),
+      );
+    const askLabel = parentSessionLabel(ctx.session.label, ctx.session.id, ctx.activityLabel);
+    const askWriter = deps.approvalAsk;
+    const draft = askWriter
+      ? await askWriter
+          .write({
+            moment: 'ask',
+            childFirstName: ctx.identity.childFirstName,
+            activityLabel: ctx.activityLabel ?? (askLabel === 'this class' ? null : askLabel),
+            sessions: [
+              {
+                label: askLabel,
+                startsAt: ctx.session.startsAt,
+                endsAt: ctx.session.endsAt,
+                priceCents: ctx.session.priceCents,
+                full: ctx.session.full,
+              },
+            ],
+            shownPriceCents: ctx.session.priceCents,
+            registrationUrl: ctx.href,
+            language: await readParentLanguage(database, {
+              familyId: input.familyId,
+              parentUserId: input.parentUserId,
+            }),
+            waitlist: false,
+            chosenSessionLabel: askLabel,
+          })
+          .catch(() => null)
+      : null;
+    if (draft && draft.bubbles.length > 0) {
+      const stamp = askStamp(database, {
+        familyId: input.familyId,
+        parentUserId: input.parentUserId,
+        offerIds: [ctx.offerId],
+      });
+      return {
+        claimed: true,
+        outcome: 'awaiting_yes',
+        reply: draft.bubbles.join('\n\n'),
+        replies: draft.bubbles,
+        deliverOnThread: true,
+        stamp,
+      };
+    }
+    return replyFor(database, input, deps, ctx.door, {
+      offerId: ctx.offerId,
+      outcome: 'clarify',
+      reason: null,
+      link: '',
+      prefilled: [],
+      host: ctx.host,
+      askAgain: true,
+      question: SIGNUP_ASK_BACK_QUESTION,
+    });
+  }
+
   const runOnce = (emailCode?: string) =>
     runner.run({
       familyId: input.familyId,
@@ -2466,6 +2598,22 @@ async function finish(
   }
 }
 
+/**
+ * The class as the parent should hear it: the class title when one is known, never the
+ * provider's class id. With no title, "this class".
+ */
+function parentSessionLabel(
+  label: string | null | undefined,
+  sessionId: string,
+  activityLabel: string | null | undefined,
+): string {
+  const title = activityLabel?.trim() ?? '';
+  if (title && title !== sessionId && !/^\d+$/.test(title)) return title;
+  const text = label?.trim() ?? '';
+  if (text && text !== sessionId && !/^\d+$/.test(text)) return text;
+  return 'this class';
+}
+
 function labelFor(offer: { sessions: { id: string; label: string }[] }, sessionId: string): string {
   return offer.sessions.find((item) => item.id === sessionId)?.label ?? '';
 }
@@ -2614,14 +2762,6 @@ async function yesThread(database: Database, input: SignupRunInput): Promise<Yes
   return row.channel === 'sms' ? 'private' : 'unresolved';
 }
 
-/** Outcomes where the parent fills the provider's form next, so the pack helps. */
-function parentFillsForm(handoff: BrowserUseHandoff): boolean {
-  if (handoff.outcome === 'needs_human') return handoff.detail !== 'unconfirmed';
-  return (
-    handoff.outcome === 'needs_login' || handoff.outcome === 'rush' || handoff.outcome === 'error'
-  );
-}
-
 /**
  * The live view only after a 1:1 yes, so the parent can finish the filled page.
  * Nothing after a confirmed booking. A payment stop with no live view uses the
@@ -2652,7 +2792,8 @@ function browserUseReplyFacts(
     href: string;
     host: string | null;
     identity: SignupIdentity;
-    session: { label: string };
+    session: { id: string; label: string };
+    activityLabel: string | null;
   },
   privately: boolean,
   rush: RushHandoff | null,
@@ -2667,10 +2808,8 @@ function browserUseReplyFacts(
     linkIs === 'live_browser' && handoff.holdExpiresAt
       ? Math.max(0, Math.floor((handoff.holdExpiresAt.getTime() - Date.now()) / 60_000))
       : null;
-  const pack =
-    privately && linkIs === 'registration_page' && parentFillsForm(handoff)
-      ? signupInfoPack(ctx.identity)
-      : [];
+  // The parent's own details are never texted back to them.
+  const pack: InfoPackSlot[] = [];
   return {
     offerId: ctx.offerId,
     outcome: handoff.outcome,
@@ -2682,7 +2821,7 @@ function browserUseReplyFacts(
     inGroup: !privately,
     prefilled: [],
     host: ctx.host,
-    sessionLabel: ctx.session.label,
+    sessionLabel: parentSessionLabel(ctx.session.label, ctx.session.id, ctx.activityLabel),
     rush,
     ...(confirmed ? { confirmation: { kind: 'confirmation_number' as const } } : {}),
   };
@@ -2735,40 +2874,42 @@ async function replyFor(
       : fixed
         ? fixed.join('\n\n')
         : await writer.write({
-          outcome: facts.outcome,
-          reason: facts.reason,
-          confirmed: checked.confirmed,
-          sessionLabel: facts.sessionLabel ? collapseSignupFact(facts.sessionLabel) : null,
-          link: facts.link,
-          linkIs: facts.linkIs ?? (facts.link ? 'registration_page' : null),
-          holdMinutes: facts.holdMinutes ?? null,
-          audience: door.kind === 'group' || facts.inGroup === true ? 'group' : 'direct',
-          prefilled: facts.prefilled,
-          ...(facts.pack
-            ? {
-                pack: facts.pack.map((item) => ({
-                  slot: item.slot,
-                  value: collapseSignupFact(item.value),
-                })),
-              }
-            : {}),
-          rush: facts.rush
-            ? {
-                signal: facts.rush.signal,
-                opensAt: facts.rush.opensAt,
-                prefillSlots: facts.rush.prefill.map((item) => item.slot),
-              }
-            : null,
-          question: facts.question ?? null,
-          language: await readParentLanguage(database, {
-            familyId: input.familyId,
-            parentUserId: input.parentUserId,
-          }),
-          ...(signupHelpSeason ? { signupHelpSeason } : {}),
-          ...(facts.shownPriceCents != null ? { shownPriceCents: facts.shownPriceCents } : {}),
-          ...(facts.priceUnread ? { priceUnread: true } : {}),
-          ...(input.approvedByFirstName ? { approvedByFirstName: input.approvedByFirstName } : {}),
-        });
+            outcome: facts.outcome,
+            reason: facts.reason,
+            confirmed: checked.confirmed,
+            sessionLabel: facts.sessionLabel ? collapseSignupFact(facts.sessionLabel) : null,
+            link: facts.link,
+            linkIs: facts.linkIs ?? (facts.link ? 'registration_page' : null),
+            holdMinutes: facts.holdMinutes ?? null,
+            audience: door.kind === 'group' || facts.inGroup === true ? 'group' : 'direct',
+            prefilled: facts.prefilled,
+            ...(facts.pack
+              ? {
+                  pack: facts.pack.map((item) => ({
+                    slot: item.slot,
+                    value: collapseSignupFact(item.value),
+                  })),
+                }
+              : {}),
+            rush: facts.rush
+              ? {
+                  signal: facts.rush.signal,
+                  opensAt: facts.rush.opensAt,
+                  prefillSlots: facts.rush.prefill.map((item) => item.slot),
+                }
+              : null,
+            question: facts.question ?? null,
+            language: await readParentLanguage(database, {
+              familyId: input.familyId,
+              parentUserId: input.parentUserId,
+            }),
+            ...(signupHelpSeason ? { signupHelpSeason } : {}),
+            ...(facts.shownPriceCents != null ? { shownPriceCents: facts.shownPriceCents } : {}),
+            ...(facts.priceUnread ? { priceUnread: true } : {}),
+            ...(input.approvedByFirstName
+              ? { approvedByFirstName: input.approvedByFirstName }
+              : {}),
+          });
   await writeAudit(database, input, facts.offerId, {
     step: 'report',
     outcome: facts.outcome,

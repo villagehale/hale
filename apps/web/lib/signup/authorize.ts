@@ -50,6 +50,11 @@ export function authorizeSignup(input: {
 }
 
 function pickUnstated(offer: SignupOffer, busy: readonly BusyInterval[]): AuthorizationDecision {
+  // One session on the offer: a yes that names no session can only mean that one, even
+  // when its times were never read (an enroll link stores none).
+  if (offer.sessions.length === 1 && offer.sessions[0]) {
+    return acceptSession(offer, offer.sessions[0]);
+  }
   const open = offer.sessions.filter((session) => !session.full);
   if (open.length === 0) return { ok: false, reason: 'session_full' };
   const fitting = open.filter((session) => fitsCalendar(session, busy));

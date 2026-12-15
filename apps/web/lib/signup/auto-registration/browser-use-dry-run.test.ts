@@ -989,8 +989,7 @@ describe('solver switch', () => {
     await on.createRun({
       task: 'dry',
       outputSchema: {},
-      model: 'gpt-6-luna',
-      modelParams: { reasoning: { effort: 'high' } },
+      model: 'deepseek-v4.1-flash',
       agentmail: false,
       maxCostUsd: 5,
     });
@@ -1010,8 +1009,7 @@ describe('solver switch', () => {
     await signup.createRun({
       task: 'signup',
       outputSchema: {},
-      model: 'gpt-6-luna',
-      modelParams: { reasoning: { effort: 'high' } },
+      model: 'deepseek-v4.1-flash',
       browserSettings: { profileId: 'profile-1', record: false, proxyCountryCode: null },
       agentmail: false,
       maxCostUsd: 3,

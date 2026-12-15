@@ -41,8 +41,7 @@ describe('browser use watch api', () => {
       task: 't',
       outputSchema: {},
       workspaceId: 'ws-1',
-      model: 'gpt-6-luna',
-      modelParams: { reasoning: { effort: 'medium' } },
+      model: 'deepseek-v4.1-flash',
       maxCostUsd: 0.1,
       keepAlive: 120,
       agentmail: false,
@@ -54,8 +53,7 @@ describe('browser use watch api', () => {
     expect((run?.init.headers as Record<string, string>)['X-Browser-Use-API-Key']).toBe('test-key');
     expect(JSON.parse(String(run?.init.body))).toMatchObject({
       workspaceId: 'ws-1',
-      model: 'gpt-6-luna',
-      modelParams: { reasoning: { effort: 'medium' } },
+      model: 'deepseek-v4.1-flash',
       keepAlive: 120,
       browserSettings: { proxyCountryCode: null, record: false },
       agentmail: false,

@@ -177,8 +177,7 @@ describe('browser use watch sweep', () => {
     const createRun = fake.requests.find((r) => r.path === '/runs');
     expect(createRun?.body).toMatchObject({
       workspaceId: 'ws-1',
-      model: 'gpt-6-luna',
-      modelParams: { reasoning: { effort: 'medium' } },
+      model: 'deepseek-v4.1-flash',
       maxCostUsd: WATCH_RUN_MAX_COST_USD,
       keepAlive: WATCH_KEEP_ALIVE_SECONDS,
       agentmail: false,

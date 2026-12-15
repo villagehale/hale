@@ -4,6 +4,7 @@ import {
   BrowserUseApiError,
   type BrowserUseRunStatus,
   type FetchLike,
+  readErrorDetail,
 } from '../client';
 
 /**
@@ -17,7 +18,6 @@ export interface WatchRunRequest {
   outputSchema: Record<string, unknown>;
   workspaceId: string;
   model: string;
-  modelParams: Record<string, unknown>;
   maxCostUsd: number;
   /** V4 seconds, 120–14400. The API default is 120; Hale sends it explicitly. */
   keepAlive: number;
@@ -61,7 +61,13 @@ export function browserUseWatchApi(options: {
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-    if (!response.ok) throw new BrowserUseApiError(response.status, path.split('?')[0] ?? path);
+    if (!response.ok) {
+      throw new BrowserUseApiError(
+        response.status,
+        path.split('?')[0] ?? path,
+        await readErrorDetail(response),
+      );
+    }
     if (response.status === 204) return undefined as T;
     const text = await response.text();
     return (text ? JSON.parse(text) : undefined) as T;
@@ -73,7 +79,18 @@ export function browserUseWatchApi(options: {
       return { id: workspace.id };
     },
     async createRun(input) {
-      const run = await call<{ id: string; sessionId: string }>('POST', '/runs', input);
+      let run: { id: string; sessionId: string };
+      try {
+        run = await call<{ id: string; sessionId: string }>('POST', '/runs', input);
+      } catch (error) {
+        if (error instanceof BrowserUseApiError) {
+          console.error(
+            { path: error.path, status: error.status, detail: error.detail, model: input.model },
+            'browser use: watch createRun failed',
+          );
+        }
+        throw error;
+      }
       return { id: run.id, sessionId: run.sessionId };
     },
     async getRunStatus(runId) {
