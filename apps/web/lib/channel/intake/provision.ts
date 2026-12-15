@@ -236,7 +236,7 @@ function childRowFromProvision(
  */
 export async function openFamilyOnFirstText(
   database: Database,
-  input: { phoneE164: string; sourceCode: string | null },
+  input: { phoneE164: string; sourceCode: string | null; firstMessage?: string },
 ): Promise<{ familyId: string; userId: string }> {
   const phoneHash = phoneBlindIndex(input.phoneE164);
   const externalAuthId = `sms:${phoneHash}`;
@@ -273,6 +273,38 @@ export async function openFamilyOnFirstText(
       targetTable: 'families',
       targetId: familyId,
     });
+    // The channel is what lets a later text reach the conversation router (the hand-off
+    // gate and the reply route both read it). A sign-up yes while intake is still open
+    // is handed there, so the channel is written with the family. Same basis as
+    // provisioning: the parent started the contact by texting Hale. Provisioning later
+    // finds this row and does not write a second one.
+    if (!(await existingActiveSmsChannel(tx, { userId, phoneHash }))) {
+      const [consent] = await tx
+        .insert(schema.consentRecords)
+        .values({
+          userId,
+          familyId,
+          consentType: 'sms_service_messages',
+          granted: true,
+          consentScope: INTAKE_CONSENT_SCOPE,
+          policyVersion: POLICY_VERSION,
+          evidence: {
+            ...(input.firstMessage !== undefined ? { verbatimReply: input.firstMessage } : {}),
+            interpretation: 'parent originated contact by texting Hale',
+            sourceCode: input.sourceCode,
+          },
+        })
+        .returning({ id: schema.consentRecords.id });
+      await tx.insert(schema.parentChannels).values({
+        userId,
+        familyId,
+        kind: CHANNEL_KIND,
+        phoneE164Encrypted: encryptString(input.phoneE164),
+        phoneE164Hash: phoneHash,
+        verifiedAt: new Date(),
+        consentRecordId: consent?.id ?? null,
+      });
+    }
     return { familyId, userId };
   });
 }
@@ -319,7 +351,23 @@ export async function provisionFromIntake(
     // VIL-532: a prior turn already wrote the channel and committed, then threw
     // before the session was linked. Retrying must not insert a second SMS row.
     const existing = await existingActiveSmsChannel(tx, { userId, phoneHash });
-    if (existing) return existing;
+    // The first text now writes the channel with the family, before provisioning. Only a
+    // channel whose family was already provisioned is the VIL-532 retry.
+    let earlyChannel: ProvisionResult | null = null;
+    if (existing) {
+      const [provisioned] = await tx
+        .select({ id: schema.auditLog.id })
+        .from(schema.auditLog)
+        .where(
+          and(
+            eq(schema.auditLog.familyId, existing.familyId),
+            eq(schema.auditLog.actionTaken, 'sms_intake_provisioned'),
+          ),
+        )
+        .limit(1);
+      if (provisioned) return existing;
+      earlyChannel = existing;
+    }
 
     // Ads new-visitor checkout creates the users+family rows before any channel.
     // The first inbound must attach here rather than mint a second household.
@@ -407,21 +455,25 @@ export async function provisionFromIntake(
       throw new Error('provisionFromIntake: consent insert returned no row');
     }
 
-    const [channel] = await tx
-      .insert(schema.parentChannels)
-      .values({
-        userId,
-        familyId,
-        kind: CHANNEL_KIND,
-        phoneE164Encrypted: encryptString(phoneE164),
-        phoneE164Hash: phoneHash,
-        verifiedAt: now,
-        consentRecordId: consentId,
-        ...(input.linqContactCardClaim && linqContactCardClaimHeld(input.linqContactCardClaim)
-          ? { linqContactCardSharedAt: new Date(input.linqContactCardClaim.at) }
-          : {}),
-      })
-      .returning({ id: schema.parentChannels.id });
+    // The channel the first text wrote already carries this number's consent row.
+    const [channel] =
+      earlyChannel && earlyChannel.familyId === familyId
+        ? [{ id: earlyChannel.channelId }]
+        : await tx
+            .insert(schema.parentChannels)
+            .values({
+              userId,
+              familyId,
+              kind: CHANNEL_KIND,
+              phoneE164Encrypted: encryptString(phoneE164),
+              phoneE164Hash: phoneHash,
+              verifiedAt: now,
+              consentRecordId: consentId,
+              ...(input.linqContactCardClaim && linqContactCardClaimHeld(input.linqContactCardClaim)
+                ? { linqContactCardSharedAt: new Date(input.linqContactCardClaim.at) }
+                : {}),
+            })
+            .returning({ id: schema.parentChannels.id });
     const channelId = channel?.id;
     if (!channelId) {
       throw new Error('provisionFromIntake: parent_channels insert returned no row');

@@ -12,8 +12,6 @@ import type { IntakeDeps } from '~/lib/channel/intake/machine';
 import { openFamilyOnFirstText } from '~/lib/channel/intake/provision';
 import { createSession, saveSession } from '~/lib/channel/intake/session';
 import { FakeTransport } from '~/lib/channel/intake/transport';
-import { phoneBlindIndex } from '~/lib/crypto/blind-index';
-import { encryptString } from '~/lib/crypto/string-cipher';
 import { FakeRateLimiter } from '~/lib/rate-limit/fake';
 import { recordSignupOffer } from '~/lib/signup/store';
 import { type TestDb, createTestDb, seedChild } from '~/lib/testing/pglite';
@@ -27,7 +25,7 @@ const NOW = new Date('2026-12-15T04:17:38.000Z');
 const TORONTO =
   'https://anc.ca.apm.activecommunities.com/toronto/activity/search/enroll/208717?wishlist_id=0&locale=en-US';
 
-/** A first text opened the family; intake is still open and no channel row exists yet. */
+/** A first text opened the family; intake is still open. */
 async function firstTextFamily(database: Database, phone: string) {
   const opened = await openFamilyOnFirstText(database, { phoneE164: phone, sourceCode: null });
   const session = await createSession(database, {
@@ -107,15 +105,22 @@ describe('a yes to a signup ask while intake is still open', () => {
     };
   }
 
-  it('hands the yes to C1 for the family the first text opened, before its channel exists', async () => {
+  it('hands the yes to C1 for the family the first text opened, with the channel the first text recorded', async () => {
     const phone = '+14165550197';
     const opened = await firstTextFamily(db.database, phone);
     vi.stubEnv('AUTHORIZED_SIGNUP_FAMILIES', opened.familyId);
     const channels = await db.database
-      .select({ id: schema.parentChannels.id })
+      .select({
+        id: schema.parentChannels.id,
+        verifiedAt: schema.parentChannels.verifiedAt,
+        revokedAt: schema.parentChannels.revokedAt,
+      })
       .from(schema.parentChannels)
       .where(eq(schema.parentChannels.familyId, opened.familyId));
-    expect(channels).toHaveLength(0);
+    // The first text records this number as the family's verified channel owner.
+    expect(channels).toHaveLength(1);
+    expect(channels[0]?.verifiedAt).not.toBeNull();
+    expect(channels[0]?.revokedAt).toBeNull();
 
     const transport = new FakeTransport();
     const jobs: ChannelMessageReceivedJob[] = [];
@@ -129,19 +134,14 @@ describe('a yes to a signup ask while intake is still open', () => {
     expect(jobs[0]?.parent_user_id).toBe(opened.userId);
   });
 
-  it('still drops a number whose channel was revoked', async () => {
+  it('still drops the yes after STOP revoked the channel the first text recorded', async () => {
     const phone = '+14165550196';
     const opened = await firstTextFamily(db.database, phone);
     vi.stubEnv('AUTHORIZED_SIGNUP_FAMILIES', opened.familyId);
-    await db.database.insert(schema.parentChannels).values({
-      userId: opened.userId,
-      familyId: opened.familyId,
-      kind: 'sms',
-      phoneE164Encrypted: encryptString(phone),
-      phoneE164Hash: phoneBlindIndex(phone),
-      verifiedAt: NOW,
-      revokedAt: NOW,
-    });
+    await db.database
+      .update(schema.parentChannels)
+      .set({ revokedAt: NOW })
+      .where(eq(schema.parentChannels.familyId, opened.familyId));
     const transport = new FakeTransport();
     const jobs: ChannelMessageReceivedJob[] = [];
     const outcome = await routeInboundText(
@@ -150,5 +150,37 @@ describe('a yes to a signup ask while intake is still open', () => {
     );
     expect(outcome).not.toBe('handed_off');
     expect(jobs).toHaveLength(0);
+  });
+
+  it('writes the channel consent on the same basis provisioning uses', async () => {
+    const phone = '+14165550195';
+    const opened = await openFamilyOnFirstText(db.database, {
+      phoneE164: phone,
+      sourceCode: null,
+      firstMessage: 'Hi! Can you sign my son Leo up for this?',
+    });
+    const [channel] = await db.database
+      .select({ consentRecordId: schema.parentChannels.consentRecordId })
+      .from(schema.parentChannels)
+      .where(eq(schema.parentChannels.familyId, opened.familyId));
+    expect(channel?.consentRecordId).toBeTruthy();
+    const [consent] = await db.database
+      .select({
+        consentType: schema.consentRecords.consentType,
+        consentScope: schema.consentRecords.consentScope,
+        granted: schema.consentRecords.granted,
+        evidence: schema.consentRecords.evidence,
+      })
+      .from(schema.consentRecords)
+      .where(eq(schema.consentRecords.familyId, opened.familyId));
+    expect(consent).toMatchObject({
+      consentType: 'sms_service_messages',
+      consentScope: 'sms_intake_origination',
+      granted: true,
+      evidence: {
+        verbatimReply: 'Hi! Can you sign my son Leo up for this?',
+        interpretation: 'parent originated contact by texting Hale',
+      },
+    });
   });
 });

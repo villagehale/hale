@@ -354,6 +354,9 @@ const WRITERS: Record<string, { why: string; from?: string }> = {
   'lib/channel/intake/provision.ts#provisionFromIntake insert parentChannels': {
     why: 'The first text of a new family.',
   },
+  'lib/channel/intake/provision.ts#openFamilyOnFirstText insert parentChannels': {
+    why: 'The first text of a new family, which opens the family row before provisioning.',
+  },
   'lib/channel/intake/channel-state.ts#reenrolOnStart insert parentChannels': {
     why: 'A number that stopped texts Hale to start again.',
   },

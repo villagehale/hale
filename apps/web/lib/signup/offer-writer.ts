@@ -33,6 +33,10 @@ export interface SignupOfferFacts {
   acceptsSiteTerms?: boolean;
   /** The session Hale will register. Their yes covers this one. */
   chosenSessionLabel?: string | null;
+  /** The class name stored on the offer, when Hale has one. */
+  activityLabel?: string | null;
+  /** The parent's message this turn, verbatim. */
+  parentWords?: string | null;
 }
 
 export interface SignupOfferWriter {
@@ -48,6 +52,37 @@ export const SIGNUP_OFFER_TOOL_SCHEMA = {
   properties: { text: { type: 'string' } },
   required: ['text'],
 } as const;
+
+/**
+ * A signup offer whose class name is the parent's own message, or whose text quotes that
+ * whole message as the class, does not go out. Compared as the same words (case, spacing
+ * and punctuation aside); nothing here reads meaning.
+ */
+export function offerNamesParentMessage(
+  text: string,
+  activityLabel: string | null | undefined,
+  parentWords: string | null | undefined,
+): string[] {
+  const words = (value: string) =>
+    value
+      .normalize('NFKC')
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim();
+  const parent = words(parentWords ?? '');
+  if (!parent) return [];
+  const label = words(activityLabel ?? '');
+  // A parent who names the class by its own short name is not the failure: the failure
+  // is a whole sentence of the parent's standing in for the class.
+  if (label && label === parent && parent.split(' ').length >= 4) {
+    return ['class name is the parent\'s own message'];
+  }
+  const body = ` ${words(text)} `;
+  if (body.includes(` ${parent} `) && parent.split(' ').length >= 4) {
+    return ['offer repeats the parent\'s own message as the class'];
+  }
+  return [];
+}
 
 /** Why a draft cannot leave. Empty means it can. */
 export function signupOfferViolations(text: string, facts: SignupOfferFacts): string[] {
@@ -65,6 +100,7 @@ export function signupOfferViolations(text: string, facts: SignupOfferFacts): st
   if (facts.chosenSessionLabel && !tidy.includes(facts.chosenSessionLabel)) {
     out.push('missing the session Hale chose');
   }
+  out.push(...offerNamesParentMessage(tidy, facts.activityLabel, facts.parentWords));
   return out;
 }
 

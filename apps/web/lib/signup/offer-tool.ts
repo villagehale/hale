@@ -1,6 +1,6 @@
 import { type RegisteredTool, type Skill, defineTool } from '@hale/agent';
 import { type Database, schema } from '@hale/db';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { isParentHeld } from '~/lib/channel/intake/opt-out-hold';
 import { declinePrivilegedGroupSeat } from '~/lib/channel/linq/group-members';
@@ -18,7 +18,7 @@ import {
   offerSignupFromFacts,
   sessionsFromModel,
 } from './offer-from-facts';
-import { SIGNUP_OFFER_SOURCES, type SignupOfferWriter } from './offer-writer';
+import { SIGNUP_OFFER_SOURCES, type SignupOfferWriter, createSignupOfferWriter } from './offer-writer';
 import { foldWords, quotesParent, quotesParentWords } from './parent-quote';
 import { registrationPlanRunEnabled } from './plan/flag';
 import { untrustedActivityLabel } from './plan/reader';
@@ -120,6 +120,37 @@ export function urlSeenThisTurn(
   if (carriesLink(parentWords, allowed.href)) return allowed.href;
   if (links.some((link) => link.url === allowed.href || link.url === raw)) return allowed.href;
   return null;
+}
+
+/** Same words once spacing, case and punctuation are set aside. Equality, not meaning. */
+function sameWords(a: string, b: string): boolean {
+  const tidy = (value: string) => foldWords(value).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const left = tidy(a);
+  return left.length > 0 && left === tidy(b);
+}
+
+async function writeReusedOffer(
+  ports: SignupOfferToolPorts,
+  input: {
+    activityLabel: string | null;
+    registrationUrl: string;
+    sessions: readonly { label: string }[];
+    childFirstName: string | null;
+  },
+): Promise<string | null> {
+  const w = ports.writer ?? createSignupOfferWriter(() => resolveReplyClient(undefined));
+  // Evidence is the class name when the earlier offer has one, else the link itself:
+  // never the parent's message.
+  return w.write({
+    source: 'chat',
+    evidence: input.activityLabel ?? input.registrationUrl,
+    registrationUrl: input.registrationUrl,
+    sessions: input.sessions as never,
+    approvedPriceCents: null,
+    childFirstName: input.childFirstName,
+    language: null,
+    acceptsSiteTerms: true,
+  });
 }
 
 /**
@@ -304,13 +335,61 @@ export function offerSignupTool(ports: SignupOfferToolPorts): RegisteredTool {
       }
       if (!sessions) return { recorded: false as const, reason: 'sessions' };
 
-      const activityLabel = storedActivityLabel({
+      let activityLabel = storedActivityLabel({
         activity,
         parentWords: ports.parentWords,
         links,
         registrationUrl: input.registrationUrl,
         href,
       });
+      // A later turn about a link this parent already sent (the enroll link opened an
+      // offer that stopped at the login) reuses that offer. Its class name stands, and
+      // the parent's own message is never stored or written as the class name.
+      const offers = schema.authorizedSignupOffers;
+      const [earlierLink] = await ports.database
+        .select({
+          id: offers.id,
+          status: offers.status,
+          activityLabel: offers.activityLabel,
+          sessions: offers.sessions,
+        })
+        .from(offers)
+        .where(
+          and(
+            eq(offers.familyId, ports.familyId),
+            eq(offers.parentUserId, ports.parentUserId),
+            eq(offers.registrationUrl, href),
+            inArray(offers.status, ['pending', 'handed_back']),
+          ),
+        )
+        .orderBy(desc(offers.createdAt))
+        .limit(1);
+      if (earlierLink) {
+        const kept = earlierLink.activityLabel?.trim() || null;
+        activityLabel = kept && !sameWords(kept, ports.parentWords) ? kept : null;
+        if (earlierLink.sessions.length > 0) sessions = earlierLink.sessions;
+        if (earlierLink.status === 'handed_back') {
+          await ports.database
+            .update(offers)
+            .set({ status: 'pending', activityLabel, updatedAt: ports.now })
+            .where(and(eq(offers.id, earlierLink.id), eq(offers.status, 'handed_back')));
+        }
+        const text = await writeReusedOffer(ports, {
+          activityLabel,
+          registrationUrl: href,
+          sessions,
+          childFirstName: matches[0]?.name ?? null,
+        });
+        if (!text) return { recorded: false as const, reason: 'unwritten' };
+        ports.onRecorded({ offerId: earlierLink.id, text });
+        return {
+          recorded: true as const,
+          offerId: earlierLink.id,
+          text,
+          replaced: [],
+        };
+      }
+      if (activityLabel && sameWords(activityLabel, ports.parentWords)) activityLabel = null;
       const earlier = await ownPendingAsks(ports.database, {
         familyId: ports.familyId,
         parentUserId: ports.parentUserId,

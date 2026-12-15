@@ -1,5 +1,5 @@
 import { type Database, schema } from '@hale/db';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { mediaKindOf } from '~/lib/analytics/product';
 import { noteMessage } from '~/lib/analytics/product-hooks';
 import { isCanaryInbound } from '~/lib/channel/canary/config';
@@ -21,7 +21,6 @@ import { isParentRole } from '~/lib/channel/role-scope';
 import type { MessageTransport } from '~/lib/channel/transport-address';
 import { normalizePhoneE164 } from '~/lib/channels/phone';
 import { resolveVerifiedChannelByPhone } from '~/lib/channels/sms-consent-core';
-import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 
 /**
  * The shared inbound router: one authenticated text, the intake machine, then C1.
@@ -394,45 +393,6 @@ function keywordOutcome(
  * Nothing re-drives it inside the request: a retry arriving seconds later cannot tell a
  * dead attempt from one still in flight, and the reconciler can, because it uses age.
  */
-/**
- * The household the first text opened, before provisioning writes its channel.
- *
- * The first text creates the family row, but `parent_channels` (and its CASL row) wait
- * for provisioning. A live sign-up ask hands the parent's yes to C1 while intake is
- * still open, and the verified-channel gate then dropped it as `no_channel_owner`.
- * Only when this number has NO channel row at all (never enrolled, never revoked) and
- * its open intake session already holds a family does that family stand in as owner.
- * A revoked or unverified row still fails closed, so STOP keeps its guarantee.
- */
-async function intakeFamilyAwaitingChannel(
-  database: Database,
-  phoneE164: string,
-): Promise<{ familyId: string; userId: string } | null> {
-  const phoneHash = phoneBlindIndex(phoneE164);
-  const [channel] = await database
-    .select({ id: schema.parentChannels.id })
-    .from(schema.parentChannels)
-    .where(eq(schema.parentChannels.phoneE164Hash, phoneHash))
-    .limit(1);
-  if (channel) return null;
-  const [session] = await database
-    .select({
-      familyId: schema.smsIntakeSessions.familyId,
-      userId: schema.smsIntakeSessions.userId,
-      state: schema.smsIntakeSessions.state,
-    })
-    .from(schema.smsIntakeSessions)
-    .where(
-      and(
-        eq(schema.smsIntakeSessions.phoneHash, phoneHash),
-        isNull(schema.smsIntakeSessions.closedAt),
-      ),
-    )
-    .limit(1);
-  if (!session?.familyId || !session.userId || session.state === 'stopped') return null;
-  return { familyId: session.familyId, userId: session.userId };
-}
-
 async function handOffToConversation(
   deps: InboundRouteDeps,
   inbound: InboundMessage,
@@ -442,9 +402,7 @@ async function handOffToConversation(
   const phoneE164 = normalizePhoneE164(inbound.from);
   if (!phoneE164) return 'invalid_number';
 
-  const owner =
-    (await resolveVerifiedChannelByPhone(deps.database, phoneE164)) ??
-    (await intakeFamilyAwaitingChannel(deps.database, phoneE164));
+  const owner = await resolveVerifiedChannelByPhone(deps.database, phoneE164);
   if (!owner) return ignoredFor('no_channel_owner');
 
   const members = await deps.database

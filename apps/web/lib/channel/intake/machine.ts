@@ -1,3 +1,4 @@
+import { cannotStartReply } from '~/lib/signup/cannot-start-reply';
 import { type Database, schema } from '@hale/db';
 import { ageInMonths } from '@hale/types';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
@@ -2544,11 +2545,13 @@ async function ensureIntakeFamily(
   session: IntakeSession,
   phoneE164: string,
   now: Date,
+  firstMessage?: string,
 ): Promise<IntakeSession> {
   if (session.familyId && session.userId) return session;
   const opened = await openFamilyOnFirstText(database, {
     phoneE164,
     sourceCode: session.sourceCode,
+    ...(firstMessage !== undefined ? { firstMessage } : {}),
   });
   session.familyId = opened.familyId;
   session.userId = opened.userId;
@@ -2562,7 +2565,13 @@ async function deliverFirstHello(
   deps: IntakeDeps,
   _sourceCode: string | null,
 ): Promise<IntakeOutcome> {
-  const session = await ensureIntakeFamily(database, args.session, args.phoneE164, args.now);
+  const session = await ensureIntakeFamily(
+    database,
+    args.session,
+    args.phoneE164,
+    args.now,
+    args.inbound.body,
+  );
   return friendOnboardingTurn(database, { ...args, session }, deps, true);
 }
 
@@ -3566,8 +3575,27 @@ async function claimEnrollOnIntakeTurn(
   const familyId = ctx.session.familyId;
   const parentUserId = ctx.session.userId;
   if (!familyId || !parentUserId) return false;
-  if (!browserUseSignupEnabled() || !enrollSignupTarget(inbound.body)) return false;
-  if (!authorizedSignupEnabled(familyId)) return false;
+  const enrollTarget = enrollSignupTarget(inbound.body);
+  if (!enrollTarget) return false;
+  if (!browserUseSignupEnabled() || !authorizedSignupEnabled(familyId)) {
+    // Signup can't start for this family (switch off or allowlist closed). Still answer:
+    // the registration link and the step left, never silence and never "I can't".
+    const bubbles = await cannotStartReply(database, {
+      familyId,
+      parentUserId,
+      offerId: null,
+      providerHost: null,
+      registrationUrl: enrollTarget.href,
+      step: 'register_yourself',
+      now,
+    });
+    let closedLive = transcript;
+    for (const bubble of bubbles) {
+      const sent = await sendAndRecord(database, ctx, bubble, deps, closedLive);
+      closedLive = sent.transcript;
+    }
+    return true;
+  }
   let live = transcript;
   const result = await handEnrollLink(
     database,

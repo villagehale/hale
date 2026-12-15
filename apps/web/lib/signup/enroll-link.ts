@@ -1,3 +1,4 @@
+import { cannotStartReply } from './cannot-start-reply';
 import { type Database, schema } from '@hale/db';
 import { and, eq, inArray } from 'drizzle-orm';
 import { acceptCalendarDate } from '~/lib/channel/intake/calendar-date';
@@ -218,10 +219,25 @@ export function enrollLinkHandler(deps: AuthorizedSignupHandlerDeps = {}): Deter
   return {
     name: 'enroll_link',
     async detects(_database, ctx) {
-      if (!authorizedSignupEnabled(ctx.familyId) || !browserUseSignupEnabled()) return false;
+      // Claimed even when signup is closed for this family, so the parent still gets the
+      // registration link and the step left instead of a coach reply.
       return enrollSignupTarget(ctx.body) !== null;
     },
     async handle(database: Database, ctx: HandlerContext) {
+      if (!authorizedSignupEnabled(ctx.familyId) || !browserUseSignupEnabled()) {
+        const target = enrollSignupTarget(ctx.body);
+        if (!target) return { claimed: false };
+        const replies = await cannotStartReply(database, {
+          familyId: ctx.familyId,
+          parentUserId: ctx.parentUserId,
+          offerId: null,
+          providerHost: null,
+          registrationUrl: target.href,
+          step: 'register_yourself',
+          now: ctx.now,
+        });
+        return { claimed: true, outcome: 'signup_closed', reply: replies.join('\n\n'), replies };
+      }
       const result = await handEnrollLink(
         database,
         {

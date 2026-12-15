@@ -2482,24 +2482,17 @@ describe('authorized signup runner', () => {
         expect(pack).toContainEqual({ slot: 'child_first_name', value: 'Ada' });
         expect(result.withheld).toBeUndefined();
         expect(unresolvedLines()).toEqual([]);
-        expect(outcomeWriter.facts).toHaveLength(1);
-        expect(outcomeWriter.facts[0]).toMatchObject({
-          outcome: 'needs_login',
-          reason: 'no_provider_session',
-          confirmed: false,
-          link: REC,
-          linkIs: 'registration_page',
-          audience: 'direct',
-          holdMinutes: null,
-          sessionLabel: 'Tue 4:30',
-          pack,
-        });
+        // No saved login: fixed words, the registration link and the sign-in step left.
+        expect(pack.length).toBeGreaterThan(0);
+        expect(outcomeWriter.facts).toHaveLength(0);
         expect(result).toMatchObject({
           claimed: true,
           outcome: 'needs_login',
           deliverOnThread: true,
         });
-        expect(result.reply).toBe(renderEcho(outcomeWriter.facts[0] as SignupOutcomeFacts));
+        expect(result.reply).toContain(REC);
+        expect(result.reply).toMatch(/sign in to your account/);
+        expect(result.reply).not.toMatch(/can(?:'|’)t|cannot/i);
         expect(result.browserUse?.detail).toBe('no_provider_session');
         expect(run).not.toHaveBeenCalled();
       });
@@ -2529,7 +2522,7 @@ describe('authorized signup runner', () => {
           { browserUseSignup: { run }, outcomeWriter },
         );
         expect(direct).toMatchObject({ claimed: true, outcome: 'needs_login' });
-        expect(outcomeWriter.facts[0]?.pack).toEqual(await seededPack(seeded));
+        expect(direct.reply).toContain(REC);
       });
 
       it('a yes in a thread it cannot identify answers no ask: unknown id, or no group bit on iMessage', async () => {
@@ -2552,10 +2545,7 @@ describe('authorized signup runner', () => {
           browserUseSignup: { run: vi.fn(async () => CHECKOUT) },
           outcomeWriter,
         });
-        expect(outcomeWriter.facts[0]?.pack).toContainEqual({
-          slot: 'child_first_name',
-          value: 'Ada',
-        });
+        expect(outcomeWriter.facts).toHaveLength(0);
       });
 
       it('a yes from an iMessage chat it cannot place answers no ask, and nothing runs', async () => {
@@ -2616,8 +2606,7 @@ describe('authorized signup runner', () => {
           browserUseSignup: { run: vi.fn(async () => CHECKOUT) },
           outcomeWriter: openWriter,
         });
-        expect(openWriter.facts).toHaveLength(1);
-        expect(openWriter.facts[0]?.pack).toEqual(await seededPack(open.seeded));
+        expect(openWriter.facts).toHaveLength(0);
       });
 
       it('an unplaced yes writes no browser_use audit row; a 1:1 yes writes one naming nothing withheld', async () => {
@@ -2694,7 +2683,7 @@ describe('authorized signup runner', () => {
           expect(result).toMatchObject({ claimed: false, outcome: 'asks_held_for_private' });
           expect(outcomeWriter.facts).toEqual([]);
         }
-        // Positive control: this family's own 1:1 inbound yes carries the details.
+        // Positive control: this family's own 1:1 inbound yes is answered.
         const seeded = await familyWithOffer({ ageMonths: 36, url: REC });
         const outcomeWriter = echoOutcomeWriter();
         const result = await runAuthorizedSignup(
@@ -2702,7 +2691,7 @@ describe('authorized signup runner', () => {
           await yes(seeded, await inboundYes(seeded, false)),
           { browserUseSignup: { run: vi.fn(async () => CHECKOUT) }, outcomeWriter },
         );
-        expect(outcomeWriter.facts[0]?.pack).toEqual(await seededPack(seeded));
+        expect(result.reply).toContain(REC);
         expect(result.withheld).toBeUndefined();
       });
 
@@ -2843,20 +2832,28 @@ describe('authorized signup runner', () => {
             await yes(seeded, await inboundYes(seeded, false)),
             { ...item.deps, outcomeWriter },
           );
-          expect(outcomeWriter.facts).toHaveLength(1);
-          expect(outcomeWriter.facts[0]).toMatchObject({
-            outcome: 'error',
-            reason: item.detail,
-            confirmed: false,
-            link: REC,
-            linkIs: 'registration_page',
-            holdMinutes: null,
-            pack: await seededPack(seeded),
-          });
-          expect(outcomeWriter.facts[0]?.pack).toContainEqual({
-            slot: 'child_first_name',
-            value: 'Ada',
-          });
+          if (item.detail === 'engine_threw') {
+            expect(outcomeWriter.facts).toHaveLength(1);
+            expect(outcomeWriter.facts[0]).toMatchObject({
+              outcome: 'error',
+              reason: item.detail,
+              confirmed: false,
+              link: REC,
+              linkIs: 'registration_page',
+              holdMinutes: null,
+              pack: await seededPack(seeded),
+            });
+            expect(outcomeWriter.facts[0]?.pack).toContainEqual({
+              slot: 'child_first_name',
+              value: 'Ada',
+            });
+          } else {
+            // Never started: fixed words, the registration link and the step left.
+            expect(outcomeWriter.facts).toHaveLength(0);
+            expect(result.reply).toContain(REC);
+            expect(result.reply).toMatch(/complete the registration yourself/);
+            expect(result.reply).not.toMatch(/can(?:'|’)t|cannot/i);
+          }
           expect(result).toMatchObject({ outcome: 'error', deliverOnThread: true });
           expect(result.browserUse?.detail).toBe(item.detail);
         }
@@ -2998,26 +2995,26 @@ describe('authorized signup runner', () => {
               outcomeWriter: { write: async () => null },
             },
           );
+          // No saved login is answered in fixed words, so a writer that returns nothing
+          // no longer leaves the parent silent.
           expect(result).toMatchObject({
             claimed: true,
             outcome: 'needs_login',
-            reply: null,
-            deliverOnThread: false,
-            unsent: 'reply_unwritten',
+            deliverOnThread: true,
           });
+          expect(result.reply).toContain(REC);
+          expect(result.unsent).toBeUndefined();
           const named = warn.mock.calls.filter(
             (call) => call[1] === 'authorized signup: outcome reply unwritten',
           );
-          expect(named).toEqual([
-            [{ outcome: 'needs_login' }, 'authorized signup: outcome reply unwritten'],
-          ]);
+          expect(named).toEqual([]);
           const logged = JSON.stringify(named);
           expect(logged).not.toContain(seeded.familyId);
           expect(logged).not.toContain('example-rec');
           expect(logged).not.toContain('Ada');
           expect(await reportAudit(seeded.familyId)).toMatchObject({
             outcome: 'needs_login',
-            replied: false,
+            replied: true,
           });
 
           // Positive control: a written reply is not named unsent, and the audit says replied.
@@ -3062,12 +3059,10 @@ describe('authorized signup runner', () => {
         );
         expect(verdict.claimed).toBe(true);
         if (!verdict.claimed) return;
-        expect(outcomeWriter.facts[0]).toMatchObject({
-          outcome: 'error',
-          reason: 'not_configured',
-        });
+        expect(outcomeWriter.facts).toHaveLength(0);
         expect(verdict.outcome).toBe('error');
-        expect(verdict.reply).toBe(renderEcho(outcomeWriter.facts[0] as SignupOutcomeFacts));
+        expect(verdict.reply).toContain(REC);
+        expect(verdict.reply).toMatch(/complete the registration yourself/);
 
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         try {
@@ -3076,11 +3071,8 @@ describe('authorized signup runner', () => {
           const unwritten = await authorizedSignupHandler({
             outcomeWriter: { write: async () => null },
           }).handle(db.database, turn(silent, await inboundYes(silent, false)));
-          expect(unwritten).toMatchObject({
-            claimed: true,
-            outcome: 'reply_unwritten',
-            reply: null,
-          });
+          expect(unwritten).toMatchObject({ claimed: true, outcome: 'error' });
+          if (unwritten.claimed) expect(unwritten.reply).toContain(REC);
         } finally {
           warn.mockRestore();
         }
@@ -3099,7 +3091,7 @@ describe('authorized signup runner', () => {
             .set({ primaryLanguage: family })
             .where(eq(schema.families.id, seeded.familyId));
           const outcomeWriter = echoOutcomeWriter();
-          await runAuthorizedSignup(
+          const result = await runAuthorizedSignup(
             db.database,
             await yes(seeded, await inboundYes(seeded, false)),
             {
@@ -3107,10 +3099,11 @@ describe('authorized signup runner', () => {
               outcomeWriter,
             },
           );
-          return outcomeWriter.facts[0]?.language;
+          // No saved login: the fixed words follow the same language choice.
+          return /connectez-vous/.test(result.reply ?? '') ? 'fr' : 'en';
         };
         expect(await languageFor('fr', 'en')).toBe('fr');
-        expect(await languageFor('en-CA', 'fr')).toBe('en-ca');
+        expect(await languageFor('en-CA', 'fr')).toBe('en');
         expect(await languageFor(null, 'fr')).toBe('fr');
       });
     });
@@ -3246,7 +3239,7 @@ describe('authorized signup runner', () => {
         return offer?.id as string;
       };
 
-      it("a run the month has no room for is handed back in the model's words, and #ops hears once", async () => {
+      it('a run the month has no room for is handed back with the link and the step left, and #ops hears once', async () => {
         // A one-shot run holds 5: 96 leaves it no room.
         await spentThisMonth('96');
         const run = vi.fn(async () => CHECKOUT);
@@ -3259,16 +3252,10 @@ describe('authorized signup runner', () => {
             outcomeWriter,
           });
           expect(result.browserUse?.detail).toBe('spend_reserve_reached');
-          expect(outcomeWriter.facts).toHaveLength(1);
-          expect(outcomeWriter.facts[0]).toMatchObject({
-            outcome: 'error',
-            reason: 'spend_reserve_reached',
-            link: ACTIVENET,
-          });
-          expect(result).toMatchObject({
-            outcome: 'error',
-            reply: renderEcho(outcomeWriter.facts[0] as SignupOutcomeFacts),
-          });
+          expect(outcomeWriter.facts).toHaveLength(0);
+          expect(result).toMatchObject({ outcome: 'error' });
+          expect(result.reply).toContain(ACTIVENET);
+          expect(result.reply).toMatch(/complete the registration yourself/);
         }
         expect(run).not.toHaveBeenCalled();
         expect(posted).toEqual(['Hale: ops page. site registration_spend_month_full. count 96.']);
@@ -3278,7 +3265,7 @@ describe('authorized signup runner', () => {
         ['lit', 'true'],
         ['off', ''],
       ])(
-        'a hand-back at the cap the model could not write sends nothing; %s, #ops hears whose',
+        'a hand-back at the cap is sent in fixed words even when the model writes nothing; %s, #ops hears whose',
         async (_name, flag) => {
           vi.stubEnv(REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV, flag);
           const seeded = await familyWithOffer({ ageMonths: 36, url: ACTIVENET });
@@ -3289,44 +3276,39 @@ describe('authorized signup runner', () => {
             browserUseSignup: { run: vi.fn(async () => CHECKOUT) },
             outcomeWriter: { write: async () => null },
           });
-          expect(result).toMatchObject({ reply: null, unsent: 'reply_unwritten' });
+          expect(result.reply).toContain(ACTIVENET);
+          expect(result.unsent).toBeUndefined();
           expect(result.browserUse?.detail).toBe('spend_reserve_reached');
-          const unwritten = `Hale: ops page. site registration_text_unwritten. moment reply. ref ${await offerOf(seeded.familyId)}.`;
-          expect(posted.filter((text) => text.includes('registration_text_unwritten'))).toEqual([
-            unwritten,
-          ]);
+          expect(posted.filter((text) => text.includes('registration_text_unwritten'))).toEqual([]);
         },
       );
 
-      it('positive control: an unwritten reply pages #ops, cap flag or not', async () => {
+      it('an engine that is not configured still answers with the link and the step left', async () => {
         const seeded = await familyWithOffer({ ageMonths: 36, url: ACTIVENET });
         await withProviderSession(seeded);
         const result = await runAuthorizedSignup(db.database, await yes(seeded), {
           browserUseSignup: null,
           outcomeWriter: { write: async () => null },
         });
-        expect(result).toMatchObject({ reply: null, unsent: 'reply_unwritten' });
+        // Engine not configured: fixed words go out, so nothing is unwritten.
+        expect(result.reply).toContain(ACTIVENET);
+        expect(result.unsent).toBeUndefined();
         expect(result.browserUse?.detail).toBe('not_configured');
-        expect(posted).toEqual([
-          `Hale: ops page. site registration_text_unwritten. moment reply. ref ${await offerOf(seeded.familyId)}.`,
-        ]);
+        expect(posted.filter((text) => text.includes('registration_text_unwritten'))).toEqual([]);
       });
 
-      it('an unwritten ending sends nothing and tells #ops, with no fixed apology', async () => {
+      it('an ending the engine could not start sends the link and the step left, with no fixed apology', async () => {
         const seeded = await familyWithOffer({ ageMonths: 36, url: ACTIVENET });
         await withProviderSession(seeded);
         const result = await runAuthorizedSignup(db.database, await yes(seeded), {
           browserUseSignup: null,
           outcomeWriter: { write: async () => null },
         });
-        expect(result).toMatchObject({
-          reply: null,
-          unsent: 'reply_unwritten',
-          deliverOnThread: false,
-        });
-        expect(posted).toEqual([
-          `Hale: ops page. site registration_text_unwritten. moment reply. ref ${await offerOf(seeded.familyId)}.`,
-        ]);
+        expect(result.reply).toContain(ACTIVENET);
+        expect(result.reply).toMatch(/complete the registration yourself/);
+        expect(result.reply).not.toMatch(/sorry/i);
+        expect(result).toMatchObject({ deliverOnThread: true });
+        expect(posted.filter((text) => text.includes('registration_text_unwritten'))).toEqual([]);
       });
 
       it('a live view handed to the parent holds its allowance with its session, read later', async () => {

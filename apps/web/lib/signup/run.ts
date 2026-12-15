@@ -98,6 +98,7 @@ import { type RushSignal, rushOpensAt } from './forms/rush';
 import { collapseSignupFact } from './handoff';
 import { inspectRegistrationPage } from './inspect';
 import { LINK_SPEND_CEILING_CENTS } from './link/client';
+import { type CannotStartStep, cannotStartReply } from './cannot-start-reply';
 import { mintFreshLoginLink } from './login-link/store';
 import {
   type SignupHelpSeasonFacts,
@@ -2706,10 +2707,34 @@ async function replyFor(
   const writer = deps.outcomeWriter ?? defaultOutcomeWriter();
   const signupHelpSeason = facts.signupHelpSeason ?? deps.signupHelpSeason;
   // A held turn sends nothing, so the pack and the live view never go to the model.
+  // A sign-up that never started (no saved login, engine not configured, spend reserve)
+  // is answered in fixed words: the registration link and the step left. The outcome
+  // model wrote "I can't complete sign-ups on this site yet" here.
+  const notStartedStep: CannotStartStep | null =
+    facts.outcome === 'needs_login' && facts.reason === 'no_provider_session'
+      ? 'sign_in'
+      : facts.outcome === 'error' &&
+          (facts.reason === 'not_configured' || facts.reason === 'spend_reserve_reached')
+        ? 'register_yourself'
+        : null;
+  const fixed =
+    notStartedStep && door.kind !== 'held' && facts.link
+      ? await cannotStartReply(database, {
+          familyId: input.familyId,
+          parentUserId: input.parentUserId,
+          offerId: facts.offerId,
+          providerHost: facts.host,
+          registrationUrl: facts.link,
+          step: notStartedStep,
+          now: input.now,
+        })
+      : null;
   const line: string | null =
     door.kind === 'held'
       ? null
-      : await writer.write({
+      : fixed
+        ? fixed.join('\n\n')
+        : await writer.write({
           outcome: facts.outcome,
           reason: facts.reason,
           confirmed: checked.confirmed,

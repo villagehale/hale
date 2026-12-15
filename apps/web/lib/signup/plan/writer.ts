@@ -1,3 +1,4 @@
+import { offerNamesParentMessage } from '../offer-writer';
 import { type AgentClient, hasGarbledText, pickLane } from '@hale/agent';
 import { z } from 'zod';
 import { loadCronSkill } from '~/lib/cron/skill';
@@ -318,6 +319,9 @@ export function planReplyViolations(text: string, facts?: PlanReplyFacts): strin
     const allowedClocks = knownClocks(facts);
     if (clocksIn(tidy).some((mins) => !allowedClocks.has(mins))) {
       out.push('invented figure: a time that is not in the facts');
+    }
+    if (facts.moment === 'offer') {
+      out.push(...offerNamesParentMessage(tidy, facts.activityLabel, facts.parentWords));
     }
     if (facts.moment === 'pending_approval' || facts.moment === 'pending_approval_closed') {
       const bubbles = tidy

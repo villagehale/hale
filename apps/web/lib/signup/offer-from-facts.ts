@@ -347,6 +347,8 @@ async function writeOffer(
     language: input.facts.language,
     acceptsSiteTerms: true,
     ...(known.chosenSessionLabel ? { chosenSessionLabel: known.chosenSessionLabel } : {}),
+    activityLabel: input.activityLabel ?? null,
+    parentWords: input.parentWords ?? null,
   };
   return writer.write(facts);
 }

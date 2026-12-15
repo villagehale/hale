@@ -4,6 +4,7 @@ import {
   type SignupOfferFacts,
   createSignupOfferWriter,
   signupOfferUserMessage,
+  offerNamesParentMessage,
   signupOfferViolations,
 } from './offer-writer';
 
@@ -87,5 +88,33 @@ describe('signup offer writer', () => {
     expect(packed).toContain('"source":"email"');
     expect(packed).toContain(URL);
     expect(packed).toContain('Tue 4:30');
+  });
+});
+
+describe('an offer that names the class with the parent\'s own message', () => {
+  it('is refused when the stored class name is the parent\'s message', () => {
+    const words = 'So can you sign Leo up for the class I sent?';
+    expect(
+      offerNamesParentMessage(`Want me to try signing Leo up for ${words}?`, words, words),
+    ).toContain("class name is the parent's own message");
+  });
+  it('is refused when the text repeats the parent\'s whole message', () => {
+    const words = 'So can you sign Leo up for the class I sent?';
+    expect(
+      offerNamesParentMessage(
+        `Would you like me to try signing Leo up for "${words}" at ,`,
+        null,
+        words,
+      ),
+    ).toContain("offer repeats the parent's own message as the class");
+  });
+  it('lets a class the parent named by its own name through', () => {
+    expect(
+      offerNamesParentMessage(
+        'Want me to try signing Leo up for Gymnastics - Beginner?',
+        'Gymnastics - Beginner',
+        'Gymnastics - Beginner',
+      ),
+    ).toEqual([]);
   });
 });
