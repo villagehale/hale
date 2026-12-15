@@ -8,8 +8,6 @@ import {
   JUDGE_MODEL,
   type LaneConfig,
   OPUS_MODEL,
-  PARENT_TEXT_FAILOVER_MODEL,
-  PARENT_TEXT_MODEL,
   SONNET_MODEL,
   crisisLineLane,
   isAgentTask,
@@ -34,9 +32,9 @@ describe('pickModel', () => {
     ['triage', 'claude-haiku-5-5'],
     ['extract', 'claude-sonnet-5-5'],
     ['acknowledge', 'claude-haiku-5-5'],
-    ['screen', 'gemini-4-hydrogen'],
+    ['screen', 'claude-haiku-5-5'],
     ['answer', 'claude-haiku-5-5'],
-    ['speak', 'gemini-4-hydrogen'],
+    ['speak', 'claude-haiku-5-5'],
   ])('maps %s → %s', (task, expected) => {
     expect(pickModel(task)).toBe(expected);
   });
@@ -49,12 +47,8 @@ describe('pickModel', () => {
     expect(DEEPSEEK_MODEL).toBe('deepseek/deepseek-v4.1-flash');
   });
 
-  it('runs speak and screen on Gemini 4, and the other lanes on the 5.5 generation', () => {
-    expect(pickModel('speak')).toBe(PARENT_TEXT_MODEL);
-    expect(pickModel('screen')).toBe(PARENT_TEXT_MODEL);
-    expect(PARENT_TEXT_FAILOVER_MODEL).toBe('claude-haiku-4-5');
-    const rest = AGENT_TASKS.filter((task) => task !== 'speak' && task !== 'screen');
-    expect(rest.filter((task) => !pickModel(task).endsWith('-5-5'))).toEqual([]);
+  it('runs every lane on the 5.5 generation', () => {
+    expect(AGENT_TASKS.filter((t) => !pickModel(t).endsWith('-5-5'))).toEqual([]);
   });
 
   it('throws on an unknown task', () => {
@@ -87,6 +81,7 @@ describe('laneRequestFields', () => {
   it.each<[AgentTask, string]>([
     ['simple-lookup', 'low'],
     ['triage', 'low'],
+    ['screen', 'medium'],
     ['acknowledge', 'medium'],
     ['answer', 'medium'],
   ])('sends the %s Haiku lane adaptive at %s effort', (task, effort) => {
@@ -101,22 +96,9 @@ describe('laneRequestFields', () => {
 
   it('keeps thinking off on the phone-call lane, where time to first token is the call', () => {
     expect(laneRequestFields(pickLane('speak'))).toEqual({
-      model: PARENT_TEXT_MODEL,
+      model: 'claude-haiku-5-5',
       thinking: { type: 'disabled' },
       output_config: { effort: 'medium' },
-    });
-  });
-
-  it('sends the screen lane on Gemini 4, still thinking', () => {
-    expect(laneRequestFields(pickLane('screen'))).toEqual({
-      model: PARENT_TEXT_MODEL,
-      thinking: { type: 'adaptive' },
-      output_config: { effort: 'medium' },
-    });
-    expect(withoutThinking(pickLane('screen'))).toEqual({
-      model: PARENT_TEXT_MODEL,
-      thinking: 'disabled',
-      effort: 'medium',
     });
   });
 
@@ -147,9 +129,7 @@ describe('laneRequestFields', () => {
     // Sonnet 5.5, and either thinking-off shape is a 400 above `high`.
     for (const task of AGENT_TASKS) {
       const { model, thinking, output_config } = laneRequestFields(pickLane(task));
-      if (thinking?.type === 'disabled') {
-        expect(model === HAIKU_MODEL || model === PARENT_TEXT_MODEL).toBe(true);
-      }
+      if (thinking?.type === 'disabled') expect(model).toBe(HAIKU_MODEL);
       if (thinking?.type === 'between_tools') expect(model).toBe(SONNET_MODEL);
       if (thinking?.type !== 'adaptive') expect(output_config?.effort).not.toBe('xhigh');
     }
@@ -165,7 +145,6 @@ describe('laneRequestFields', () => {
 describe('structuredToolChoice', () => {
   it('forces the tool only where the model accepts it', () => {
     expect(structuredToolChoice(HAIKU_MODEL, 'x')).toEqual({ type: 'tool', name: 'x' });
-    expect(structuredToolChoice(PARENT_TEXT_MODEL, 'x')).toEqual({ type: 'tool', name: 'x' });
     expect(structuredToolChoice(SONNET_MODEL, 'x')).toEqual({
       type: 'auto',
       disable_parallel_tool_use: true,

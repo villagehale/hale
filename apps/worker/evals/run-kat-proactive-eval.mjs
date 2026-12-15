@@ -199,13 +199,13 @@ async function main() {
     workstream: await importTs('memory', 'workstream-followup.ts'),
   };
   const cost = makeCost();
-  // Judges stay on the eval client. The subject is the production parent-text
-  // router (`voiceClient` builds the same client), so a lane id cannot be sent
-  // to a plain Bedrock client.
+  // Judges stay on the eval client. The subject is the production voice client
+  // (stage `voice` is parent_reply). The router replaces the lane id, so a
+  // Claude 5.5 id is not what the provider receives.
   const pipeline = await importTs('pipeline', 'client.ts');
   let subject;
   const getSubject = () => {
-    subject ??= pipeline.parentTextClient();
+    subject ??= pipeline.budgetedAnthropic(pipeline.HOT_SMS_CLIENT_OPTIONS, { stage: 'voice' });
     return subject;
   };
   const getClient = lazyAnthropic('kat-proactive');

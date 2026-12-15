@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { agentRunCostUsd, estimateCostUsd, tryEstimateCostUsd } from './cost.js';
-import {
-  CRISIS_LINE_MODEL,
-  DEEPSEEK_MODEL,
-  HAIKU_MODEL,
-  OPUS_MODEL,
-  PARENT_TEXT_MODEL,
-  SONNET_MODEL,
-} from './model.js';
+import { CRISIS_LINE_MODEL, DEEPSEEK_MODEL, HAIKU_MODEL, OPUS_MODEL, SONNET_MODEL } from './model.js';
 
 /**
  * Expected values are derived from the published per-MTok rates
@@ -40,8 +33,6 @@ describe('estimateCostUsd', () => {
     expect(estimateCostUsd(DEEPSEEK_MODEL, million)).toBeCloseTo(0.75, 6);
     // Sonnet 4.6, the crisis writer: $3 in / $15 out. 50K in + 1M out = 0.15 + 15.
     expect(estimateCostUsd(CRISIS_LINE_MODEL, short)).toBeCloseTo(15.15, 6);
-    // Gemini 4 Hydrogen: $1.50 in / $7.50 out. 50K in + 1M out = 0.075 + 7.5.
-    expect(estimateCostUsd(PARENT_TEXT_MODEL, short)).toBeCloseTo(7.575, 6);
   });
 
   it('moves a Haiku 5.5 call to the long-prompt card above 100K prompt tokens', () => {

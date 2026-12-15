@@ -2,7 +2,6 @@ import {
   type AgentClient,
   HAIKU_MODEL,
   type LaneConfig,
-  PARENT_TEXT_MODEL,
   SPARSE_CACHE_TTL,
   pickLane,
 } from '@hale/agent';
@@ -233,7 +232,7 @@ export function acceptSpokenRequest(text: string, request: SpokenLineRequest): s
 }
 
 export function smallerLane(lane: LaneConfig): LaneConfig {
-  if (lane.model === HAIKU_MODEL || lane.model === PARENT_TEXT_MODEL) {
+  if (lane.model === HAIKU_MODEL) {
     return lane.thinking === 'disabled'
       ? lane
       : { ...lane, thinking: 'disabled', effort: 'medium' };
