@@ -79,7 +79,7 @@ describe('grader calibration', () => {
         userMessage: 'the reply',
         rubric: 'Score warmth. 4 means it held the line.',
         schema,
-        model: 'gemini-3.8-flash',
+        model: 'gemini-4-hydrogen',
       }),
     );
     const cases = await casesFromJudgeCache(dir);
@@ -88,12 +88,12 @@ describe('grader calibration', () => {
       score: 4,
       userMessage: 'the reply',
       rubric: 'Score warmth. 4 means it held the line.',
-      model: 'gemini-3.8-flash',
+      model: 'gemini-4-hydrogen',
     });
     expect(cases[0].schema).toEqual(schema);
     const request = liveJudgeRequest(cases[0]);
     expect(request.system).toContain('Score warmth.');
-    expect(request.model).toBe('gemini-3.8-flash');
+    expect(request.model).toBe('gemini-4-hydrogen');
     expect(request.messages).toEqual([{ role: 'user', content: 'the reply' }]);
     expect(request.tools[0].input_schema).toEqual(schema);
     expect(request.tool_choice).toEqual({ type: 'tool', name: 'score' });

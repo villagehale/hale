@@ -48,6 +48,7 @@ import type { LoopMessage } from '~/lib/channel/types';
 import { POLICY_VERSION } from '~/lib/consent';
 import {
   bindInboundQueue,
+  countDueWithFreeKey,
   inboundRaceIds,
   inboundRaceStillOpen,
   retuneJobRetry,
@@ -190,6 +191,12 @@ export interface DrainBoss {
    * on an empty fetch the way it always has.
    */
   inboundRace?(queue: string, holding?: readonly string[]): Promise<string[]>;
+  /**
+   * Due jobs on this queue whose singleton key is free. Absent on the test
+   * boss. The production drain uses it after a turn releases its key, so a
+   * fetch that came back empty while a text is waiting is tried again.
+   */
+  dueInbound?(queue: string): Promise<number>;
 }
 
 export interface DrainHandlers {
@@ -780,7 +787,9 @@ function sleep(ms: number): Promise<void> {
  * the peer had not written yet. Stay until that job is claimable or the peer
  * has finished it. Null when there is nothing to wait for, so an empty queue
  * is still one fetch. A turn another drain has been running for longer than
- * the race window is not this wait: the minute cron owns it.
+ * the race window is not this wait. The drain that holds the key claims the
+ * next text when that turn ends, so this kick does not sit on a connection
+ * until then. The minute cron remains the floor under a claim that failed.
  */
 async function waitForInboundPeer(
   deps: DrainDeps,
@@ -818,6 +827,57 @@ async function waitForInboundPeer(
   return [];
 }
 
+/** How many times, after a turn releases its key, this run tries to claim the
+ * next due text. A connection that died during the model call, or a fetch that
+ * missed a row that is already due, must not leave that text for the minute
+ * cron. The gap is the same poll the peer wait uses. */
+const RELEASED_CLAIM_ATTEMPTS = 5;
+const RELEASED_CLAIM_GAP_MS = 200;
+const RELEASED_CLAIM_BUDGET_MS = 1_000;
+
+/**
+ * The fetch after a finished inbound turn came back empty, or threw. If a due
+ * text is waiting on a free key, try again until it is claimed or a second has
+ * passed. An empty queue is one count and a return: a quiet tick does not sit
+ * here.
+ */
+async function claimAfterRelease(
+  deps: DrainDeps,
+  queue: string,
+  batchSize: number,
+): Promise<Array<{ id: string; data: unknown }>> {
+  const started = Date.now();
+  let lastErr: unknown;
+  for (let attempt = 1; attempt <= RELEASED_CLAIM_ATTEMPTS; attempt += 1) {
+    try {
+      const jobs = await deps.boss.fetch<unknown>(queue, { batchSize });
+      if (jobs.length > 0) {
+        deps.log.info(
+          { queue, claimed: jobs.length, waitMs: Date.now() - started },
+          'drain: claimed the next text after this turn',
+        );
+        return jobs;
+      }
+      const due = deps.boss.dueInbound ? await deps.boss.dueInbound(queue) : 0;
+      if (due === 0) return [];
+    } catch (err) {
+      lastErr = err;
+    }
+    if (attempt === RELEASED_CLAIM_ATTEMPTS || Date.now() - started >= RELEASED_CLAIM_BUDGET_MS) {
+      break;
+    }
+    await sleep(RELEASED_CLAIM_GAP_MS);
+  }
+  deps.log.error(
+    {
+      queue,
+      ...(lastErr instanceof Error ? { err: lastErr.name } : { reason: 'still_due' }),
+    },
+    'drain: could not claim the next text after this turn',
+  );
+  return [];
+}
+
 async function drainQueue(
   deps: DrainDeps,
   queue: string,
@@ -830,16 +890,42 @@ async function drainQueue(
   batchSize: number = BATCH_SIZE,
   waitForPeer = false,
 ): Promise<void> {
+  // Set once this run has finished an inbound job, success or failure. The
+  // key is free, and a text that arrived during the turn is claimable now.
+  let releasedInbound = false;
   while (deps.now() < deadlineMs) {
-    let jobs = await retryIdempotentDb(() => deps.boss.fetch<unknown>(queue, { batchSize }));
+    let jobs: Array<{ id: string; data: unknown }> = [];
+    let fetchFailed = false;
+    try {
+      jobs = await retryIdempotentDb(() => deps.boss.fetch<unknown>(queue, { batchSize }));
+    } catch (err) {
+      // The first fetch of a run still throws, so a kicked run retries the
+      // way it always has. A fetch after a turn we already finished must not
+      // abandon the next text.
+      if (!releasedInbound) throw err;
+      fetchFailed = true;
+    }
     if (jobs.length === 0) {
-      if (!waitForPeer || summary.processed > 0) return;
-      const claimed = await waitForInboundPeer(deps, queue, deadlineMs, batchSize);
-      if (!claimed || claimed.length === 0) return;
-      jobs = claimed;
+      if (releasedInbound) {
+        if (!fetchFailed) {
+          const due = deps.boss.dueInbound ? await deps.boss.dueInbound(queue) : 0;
+          if (due === 0) return;
+        }
+        jobs = await claimAfterRelease(deps, queue, batchSize);
+        if (jobs.length === 0) return;
+      } else if (!waitForPeer || summary.processed > 0) {
+        return;
+      } else {
+        const claimed = await waitForInboundPeer(deps, queue, deadlineMs, batchSize);
+        if (!claimed || claimed.length === 0) return;
+        jobs = claimed;
+      }
     }
 
-    for (const job of jobs) await settleJob(deps, queue, process, job, summary);
+    for (const job of jobs) {
+      await settleJob(deps, queue, process, job, summary);
+      if (queue === CHANNEL_MESSAGE_RECEIVED_QUEUE) releasedInbound = true;
+    }
   }
 }
 
@@ -1137,6 +1223,8 @@ export function drainBossFrom(boss: PgBoss): DrainBoss {
       holding
         ? inboundRaceStillOpen(boss.getDb(), queueSchema(), holding)
         : inboundRaceIds(boss.getDb(), queueSchema(), queue, runningDeploymentId()),
+    dueInbound: (queue) =>
+      countDueWithFreeKey(boss.getDb(), queueSchema(), queue, runningDeploymentId()),
   };
 }
 

@@ -10,11 +10,11 @@ import {
   readJudgeModel,
 } from './harness.mjs';
 
-describe('the Flash judge default for the Haiku-judged suites', () => {
-  it('puts Flash in as the judge when no grader route is set', async () => {
+describe('the hydrogen judge default for the Haiku-judged suites', () => {
+  it('puts hydrogen in as the judge when no grader route is set', async () => {
     const env = flashJudgeEnv({});
     expect(env.EVAL_GRADER_PROVIDER).toBe('gemini');
-    expect(await readJudgeModel('haiku', env)).toBe('gemini-3.8-flash');
+    expect(await readJudgeModel('haiku', env)).toBe('gemini-4-hydrogen');
   });
 
   it('rejects a direct Anthropic grader route and keeps an explicit Bedrock route', async () => {
@@ -32,16 +32,16 @@ describe('the grader route', () => {
     expect(await readJudgeModel('sonnet', {})).toBe('claude-opus-5-5');
   });
 
-  it('uses Flash for a Haiku grader and Pro for the heavy judge', async () => {
+  it('uses hydrogen for a Haiku grader and neon for the heavy judge', async () => {
     const env = { EVAL_GRADER_PROVIDER: 'gemini' };
-    expect(await readJudgeModel('haiku', env)).toBe('gemini-3.8-flash');
-    expect(await readJudgeModel('sonnet', env)).toBe('gemini-pro-latest');
+    expect(await readJudgeModel('haiku', env)).toBe('gemini-4-hydrogen');
+    expect(await readJudgeModel('sonnet', env)).toBe('gemini-4-neon');
+    expect(await readJudgeModel('haiku', { ...env, EVAL_GEMINI_MODEL: 'gemini-4-neon' })).toBe(
+      'gemini-4-neon',
+    );
     expect(
-      await readJudgeModel('haiku', { ...env, EVAL_GEMINI_MODEL: 'gemini-flash-latest' }),
-    ).toBe('gemini-flash-latest');
-    expect(
-      await readJudgeModel('sonnet', { ...env, EVAL_GEMINI_PRO_MODEL: 'gemini-3.1-pro-preview' }),
-    ).toBe('gemini-3.1-pro-preview');
+      await readJudgeModel('sonnet', { ...env, EVAL_GEMINI_PRO_MODEL: 'gemini-4-carbon' }),
+    ).toBe('gemini-4-carbon');
   });
 
   it('grades through the Gemini API and leaves the suite client unused', async () => {
@@ -87,7 +87,7 @@ describe('the grader route', () => {
     );
     const key = cacheKey(
       `${prefix}:judge:case`,
-      `gemini-3.8-flash\n${system}\n${JSON.stringify(payload)}\nprompt:${salt}`,
+      `gemini-4-hydrogen\n${system}\n${JSON.stringify(payload)}\nprompt:${salt}`,
     );
     try {
       await expect(judge('case', payload)).resolves.toMatchObject({

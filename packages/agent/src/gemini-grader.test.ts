@@ -24,22 +24,22 @@ const SCHEMA = {
 const KEY = 'AQ.test-key';
 
 describe('gemini grader defaults', () => {
-  it('uses Flash for the grader and Pro for a heavy judge', () => {
+  it('uses hydrogen for the grader and neon for a heavy judge', () => {
     expect(GEMINI_LIVE_MODELS).toContain(DEFAULT_GEMINI_MODEL);
     expect(GEMINI_LIVE_MODELS).toContain(DEFAULT_GEMINI_PRO_MODEL);
-    expect(geminiModelId({})).toBe('gemini-3.8-flash');
-    expect(geminiProModelId({})).toBe('gemini-pro-latest');
-    expect(geminiModelForJudge('claude-haiku-5-5', {})).toBe('gemini-3.8-flash');
-    expect(geminiModelForJudge('claude-opus-5-5', {})).toBe('gemini-pro-latest');
+    expect(geminiModelId({})).toBe('gemini-4-hydrogen');
+    expect(geminiProModelId({})).toBe('gemini-4-neon');
+    expect(geminiModelForJudge('claude-haiku-5-5', {})).toBe('gemini-4-hydrogen');
+    expect(geminiModelForJudge('claude-opus-5-5', {})).toBe('gemini-4-neon');
     expect(geminiModelForJudge('claude-opus-5-5', { EVAL_GRADER_MODEL: 'haiku' })).toBe(
-      'gemini-3.8-flash',
+      'gemini-4-hydrogen',
     );
-    expect(geminiModelForJudge('claude-haiku-5-5', { EVAL_GEMINI_MODEL: 'gemini-3.5-flash' })).toBe(
-      'gemini-3.5-flash',
+    expect(geminiModelForJudge('claude-haiku-5-5', { EVAL_GEMINI_MODEL: 'gemini-4-neon' })).toBe(
+      'gemini-4-neon',
     );
     expect(
-      geminiModelForJudge('claude-opus-5-5', { EVAL_GEMINI_PRO_MODEL: 'gemini-3.1-pro-preview' }),
-    ).toBe('gemini-3.1-pro-preview');
+      geminiModelForJudge('claude-opus-5-5', { EVAL_GEMINI_PRO_MODEL: 'gemini-4-carbon' }),
+    ).toBe('gemini-4-carbon');
   });
 
   it('accepts an AQ. key and does not require an AIza prefix', () => {
@@ -78,7 +78,7 @@ describe('gemini API client', () => {
       },
     });
     const request = {
-      model: 'gemini-3.8-flash',
+      model: 'gemini-4-hydrogen',
       max_tokens: 64,
       system: 'score it',
       messages: [{ role: 'user', content: 'case' }],
@@ -87,7 +87,7 @@ describe('gemini API client', () => {
     const message = await client.messages.create(request);
     expect(seen).toHaveLength(1);
     expect(seen[0]?.url).toBe(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent',
     );
     expect(seen[0]?.url).not.toContain('aiplatform.googleapis.com');
     expect(seen[0]?.key).toBe(KEY);
@@ -115,7 +115,7 @@ describe('gemini API client', () => {
         ),
     });
     const message = await client.messages.create({
-      model: 'gemini-pro-latest',
+      model: 'gemini-4-neon',
       max_tokens: 8,
       messages: [{ role: 'user', content: 'case' }],
       output_config: { format: { schema: SCHEMA } },

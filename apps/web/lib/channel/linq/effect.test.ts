@@ -209,12 +209,21 @@ describe('VIL-473 Linq message effects', () => {
     expect(await createLinqEffectDecider(CLIENT).decide(READ)).toEqual({ failed: 'model_failed' });
   });
 
-  it('reads on a bounded client: 12 seconds and no retry, so a slow read cannot eat the turn', async () => {
+  it('reads on hydrogen, with a short budget and no Bedrock redo', async () => {
     budgets.length = 0;
     vi.mocked(forceToolJson).mockResolvedValueOnce({ value: { effect: null } } as never);
     await sharedLinqEffectDecider().decide(READ);
     expect(budgets).toEqual([
-      { budget: { timeout: 12_000, maxRetries: 0 }, trace: { stage: 'reply_intent' } },
+      {
+        budget: { timeout: 2_500, maxRetries: 0 },
+        trace: {
+          stage: 'reply_intent',
+          failover: false,
+          env: expect.objectContaining({
+            MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: 'gemini:gemini-4-hydrogen',
+          }),
+        },
+      },
     ]);
   });
 

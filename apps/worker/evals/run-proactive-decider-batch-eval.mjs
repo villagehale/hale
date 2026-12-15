@@ -36,7 +36,7 @@ const SKILLS = join(REPO_ROOT, 'packages', 'agent', 'skills');
 const PROACTIVE = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'proactive');
 const TOOLS_SRC = join(PROACTIVE, 'tools.ts');
 const DATETIME_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'format', 'datetime.ts');
-const MODEL = 'gemini-3.8-flash';
+const MODEL = 'gemini-4-hydrogen';
 const DEFAULT_CAP_USD = 5;
 
 export function gradeBatch(fixture, decision) {

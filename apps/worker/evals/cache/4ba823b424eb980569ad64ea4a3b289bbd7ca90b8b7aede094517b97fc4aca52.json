@@ -1,0 +1,17 @@
+{
+  "value": {
+    "action": "send_now",
+    "frequency_note": null,
+    "frequency_direction": null,
+    "drop_item_ids": [
+      "storytime-1",
+      "storytime-2"
+    ],
+    "hold_until": null,
+    "item_ids": [
+      "storytime-3"
+    ],
+    "reason": "Send the most recent library Baby Rhyme Time email alert now and drop the two earlier duplicate reminders."
+  },
+  "stopReason": "tool_use"
+}

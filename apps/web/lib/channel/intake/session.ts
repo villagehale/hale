@@ -286,6 +286,12 @@ export interface ColdStartProgress {
    */
   holdOffers?: boolean;
   /**
+   * Lines from the listing just sent. The next reply stays on that listing,
+   * so it does not ask the name or pitch a connector. Absent once that reply
+   * has gone out.
+   */
+  listingLines?: readonly string[];
+  /**
    * The activity map reached the parent. Absent on older sessions, which did
    * send it. False means both openers failed and nothing was sent, so the next
    * inbound or the morning nudge tries the map again before a later ask.
@@ -680,6 +686,7 @@ function decodeColdStart(value: unknown): ColdStartProgress | null {
     holdOffers?: unknown;
     findDelivered?: unknown;
     askOwed?: unknown;
+    listingLines?: unknown;
   };
   if (
     row.step !== 'pick' &&
@@ -711,7 +718,16 @@ function decodeColdStart(value: unknown): ColdStartProgress | null {
     ...(row.holdOffers === true ? { holdOffers: true } : {}),
     ...(row.findDelivered === false ? { findDelivered: false } : {}),
     ...(row.askOwed === true ? { askOwed: true } : {}),
+    ...decodeListingLines(row.listingLines),
   };
+}
+
+function decodeListingLines(value: unknown): { listingLines: string[] } | Record<string, never> {
+  if (!Array.isArray(value)) return {};
+  const lines = value
+    .filter((line): line is string => typeof line === 'string' && line.trim().length > 0)
+    .slice(0, 8);
+  return lines.length > 0 ? { listingLines: lines } : {};
 }
 
 function decodeFirstTouchPlace(value: unknown): FirstTouchPersisted['place'] {

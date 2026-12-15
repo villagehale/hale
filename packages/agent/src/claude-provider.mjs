@@ -32,6 +32,7 @@
 
 import { AnthropicBedrock } from '@anthropic-ai/bedrock-sdk';
 import Anthropic from '@anthropic-ai/sdk';
+import { observeLlmClient } from './llm-call-log.mjs';
 
 const noted = new Set();
 
@@ -584,11 +585,16 @@ function bedrockClient(options, env) {
  */
 export function createClaudeClient(options = {}) {
   const env = options.env ?? process.env;
+  const lane = options.taskClass;
   if (options.baseURL) {
-    return guardGatewayClaude(withCountTokensFallback(new Anthropic(anthropicOptions(options))));
+    return observeLlmClient(
+      guardGatewayClaude(withCountTokensFallback(new Anthropic(anthropicOptions(options)))),
+      'gateway',
+      { lane },
+    );
   }
   if (resolveLlmProvider(env, options.scope ?? 'runtime') === 'bedrock') {
-    return bedrockClient(options, env);
+    return observeLlmClient(bedrockClient(options, env), 'bedrock', { lane });
   }
   throw new LlmProviderError('direct Anthropic is not a Hale provider', 'anthropic_retired');
 }

@@ -1,6 +1,7 @@
 import { MAX_QUERY_FIELD_CHARS, deidentifyActivityQuery } from '~/lib/channel/activity/deidentify';
 import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
 import { activityPlaceOf, activityPlaceOfPostal } from '~/lib/channel/activity/place';
+import { presentLabel } from '~/lib/channel/activity/present-label';
 import { absoluteHttpsUrl } from '~/lib/format/http-url';
 import type { FirstTouchPlace } from './first-touch-place';
 import { asciiCopy } from './radar-decide';
@@ -128,10 +129,15 @@ export function renderWeekFind(lines: readonly string[]): string | null {
 }
 
 function pickLine(pick: ActivityPick): string {
-  if (!pick.name.trim() || !pick.ageFit.trim()) return '';
-  const when = pick.when ? ` - ${pick.when}` : '';
-  const price = pick.price ? ` - ${pick.price}` : '';
-  return asciiCopy(`${pick.name} (${pick.ageFit})${when}${price}`);
+  const name = presentLabel(pick.name);
+  if (!name) return '';
+  const age = presentLabel(pick.ageFit);
+  const who = age ? ` (${age})` : '';
+  const whenLabel = presentLabel(pick.when);
+  const when = whenLabel ? ` - ${whenLabel}` : '';
+  const priceLabel = presentLabel(pick.price);
+  const price = priceLabel ? ` - ${priceLabel}` : '';
+  return asciiCopy(`${name}${who}${when}${price}`);
 }
 
 export interface WeekPick {

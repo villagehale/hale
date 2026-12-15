@@ -199,6 +199,15 @@ async function main() {
     workstream: await importTs('memory', 'workstream-followup.ts'),
   };
   const cost = makeCost();
+  // Judges stay on the eval client. The subject is the production voice client
+  // (stage `voice` is parent_reply). The router replaces the lane id, so a
+  // Claude 5.5 id is not what the provider receives.
+  const pipeline = await importTs('pipeline', 'client.ts');
+  let subject;
+  const getSubject = () => {
+    subject ??= pipeline.budgetedAnthropic(pipeline.HOT_SMS_CLIENT_OPTIONS, { stage: 'voice' });
+    return subject;
+  };
   const getClient = lazyAnthropic('kat-proactive');
   const judgeEnv = flashJudgeEnv();
   const judge = makeJudge(
@@ -227,7 +236,7 @@ async function main() {
   const runCase = async (fixture, draw) => {
     const tag = `kat-proactive:${fixture.id}${draw > 1 ? `:d${draw}` : ''}`;
     const responses = [];
-    const inner = cachedAgentClient(tag, cachedOnly, getClient, cost, { onMiss: 'throw' });
+    const inner = cachedAgentClient(tag, cachedOnly, getSubject, cost, { onMiss: 'throw' });
     // The composers catch a model error and return a fallback or nothing. The miss
     // still has to count: a swallowed cache miss is not a cached answer.
     let missed = false;

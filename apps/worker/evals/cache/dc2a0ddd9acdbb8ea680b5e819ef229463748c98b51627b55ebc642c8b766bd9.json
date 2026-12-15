@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply puts the answer right up front in a natural, friendly tone. Every fact is strictly grounded in the tool result and known family context (Jonah is 3, Mina is 1). It meets every rubric point: it explicitly notes that nothing starts this week, clarifies plainly that the January preschool swim option is ages 2 to 4 so it fits Jonah and leaves Mina out, includes the proper link, and closes with a helpful, conversational next step offering to keep an eye out for Mina.",
+    "score": 5
+  }
+}

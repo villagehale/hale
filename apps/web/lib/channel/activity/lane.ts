@@ -304,6 +304,14 @@ export interface ActivityFindOptions {
  */
 export const SEARCH_WALL_MS = 15_000;
 
+/**
+ * A leg that opens pages is cut here. A class link was reading up to three
+ * pages inside one model call, each 7–27s, and a second round did it again.
+ * The search request is unchanged. The stream is aborted, and the turn answers
+ * from whatever the leg already had.
+ */
+export const PAGE_READ_CAP_MS = 8_000;
+
 /** What one `find` did. The search does not wait on whoever reads this. */
 export interface ActivitySearchObservation {
   /** True once a parallel search was still running at {@link SEARCH_WALL_MS}. */
@@ -827,6 +835,7 @@ async function runActivityOnce(
     searches: number,
     fetches: number,
     userMessage: string,
+    pageCap?: AbortSignal,
   ): Promise<GroundingEvidence> => {
     // STREAMED. A non-streamed `messages.create` on this web_search turn dies at the
     // 50s client timeout (ACTIVITY_CLIENT_OPTIONS): the deep lane measured the same
@@ -843,9 +852,10 @@ async function runActivityOnce(
       tools: groundTools(query, readPages, searches, fetches),
       messages: [{ role: 'user' as const, content: userMessage }],
     };
+    const streamSignal = combineSignals(signal, pageCap);
     try {
-      const research = await (signal
-        ? resolved.messages.stream(groundRequest, { signal })
+      const research = await (streamSignal
+        ? resolved.messages.stream(groundRequest, { signal: streamSignal })
         : resolved.messages.stream(groundRequest)
       ).finalMessage();
       noteServed(observation, research, groundRequest.model);
@@ -855,6 +865,11 @@ async function runActivityOnce(
     } catch (err) {
       noteServed(observation, err, groundRequest.model);
       if (stoppedForBudget(budgetSignal, turnSignal)) {
+        throw new ActivityUnresolvable('over_budget');
+      }
+      // The page cap fired and the turn is still alive. Same outcome as the
+      // search budget: the coach writes from what it has.
+      if (pageCap?.aborted === true && turnSignal?.aborted !== true) {
         throw new ActivityUnresolvable('over_budget');
       }
       throw new ActivityUnresolvable('ground_failed', message(err));
@@ -876,36 +891,28 @@ async function runActivityOnce(
           observation.searchWallFired = true;
         })
       : () => {};
+    const readLeg = async (
+      searches: number,
+      fetches: number,
+      userMessage: string,
+    ): Promise<GroundLeg> => {
+      const at = Date.now();
+      const pageCap = fetches > 0 ? AbortSignal.timeout(PAGE_READ_CAP_MS) : undefined;
+      try {
+        const evidence = await streamGround(readPages, searches, fetches, userMessage, pageCap);
+        return { ms: Date.now() - at, evidence };
+      } catch (error) {
+        return { ms: Date.now() - at, error };
+      }
+    };
     try {
       const legs: GroundLeg[] = parallel
         ? await Promise.all(
-            Array.from({ length: count }, async (_, index) => {
-              const at = Date.now();
-              try {
-                const evidence = await streamGround(
-                  readPages,
-                  1,
-                  fetchesForLeg,
-                  legUserMessage(query, index, count),
-                );
-                return { ms: Date.now() - at, evidence };
-              } catch (error) {
-                return { ms: Date.now() - at, error };
-              }
-            }),
+            Array.from({ length: count }, (_, index) =>
+              readLeg(1, fetchesForLeg, legUserMessage(query, index, count)),
+            ),
           )
-        : [
-            await (async () => {
-              const at = Date.now();
-              const evidence = await streamGround(
-                readPages,
-                maxSearches,
-                maxFetches,
-                groundUserMessage(query),
-              );
-              return { ms: Date.now() - at, evidence };
-            })(),
-          ];
+        : [await readLeg(maxSearches, maxFetches, groundUserMessage(query))];
       logSearchReads(
         legs.map((leg) => leg.ms),
         Date.now() - started,
@@ -1240,7 +1247,10 @@ export function createActivityFinder(
         const budgetMs = options?.budgetMs;
         const maxSearches = inlineSearchUses(budgetMs, requested);
         const maxFetches = inlineFetchUses(budgetMs);
-        const allowReadPass = budgetMs === undefined || budgetMs >= INLINE_SEARCH_MS * 2;
+        // A second page-read round needs 75s. A live SMS budget is about 50s, and
+        // that second round was the compose that ran past 50s. No budget (the
+        // eval corpus) still reads pages once when the snippets come back empty.
+        const allowReadPass = budgetMs === undefined || budgetMs >= INLINE_SEARCH_MS * 3;
         const budgetSignal = budgetMs === undefined ? undefined : AbortSignal.timeout(budgetMs);
         const signal = combineSignals(options?.signal, budgetSignal);
         for (let attempt = 1; attempt <= 2; attempt += 1) {

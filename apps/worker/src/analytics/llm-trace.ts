@@ -11,6 +11,7 @@ import {
   logModelFailure,
   servedCallsForContext,
   servedRouteOf,
+  withLlmCallContext,
 } from '@hale/agent';
 import type { PostHog } from 'posthog-node';
 import { observeAnthropicCall } from './anthropic-credit.js';
@@ -45,7 +46,8 @@ const storage = new AsyncLocalStorage<LlmTraceContext>();
 export function withLlmContext<T>(ctx: LlmTraceContext, fn: () => T): T {
   const parent = storage.getStore();
   const servedCalls = servedCallsForContext(parent, ctx);
-  return storage.run({ ...parent, ...ctx, servedCalls }, fn);
+  const merged = { ...parent, ...ctx, servedCalls };
+  return withLlmCallContext({ stage: merged.stage }, () => storage.run(merged, fn));
 }
 
 /** The served calls collected for the turn currently on the stack. */
@@ -152,7 +154,7 @@ interface MessagesLike {
  * Wrap an Anthropic client's `messages.create` / `messages.stream` with the failure log,
  * LLM-analytics tracing and the prepaid-credit spend observer. Without
  * POSTHOG_PROJECT_API_KEY, and with ANTHROPIC_CREDIT_ALERT_ENABLED not exactly `true`,
- * only the failure log is left.
+ * the failure log is left, and the provider still writes one `llm_call` line.
  */
 export function traceAnthropic<C extends { messages: MessagesLike }>(
   client: C,
@@ -171,16 +173,18 @@ export function traceAnthropic<C extends { messages: MessagesLike }>(
           ...rest: unknown[]
         ) => {
           const ctx = ctxNow();
-          const started = Date.now();
-          const model = params?.model ?? 'unknown';
-          const out = (value as (...a: unknown[]) => unknown).call(target, params, ...rest);
-          if (out && typeof (out as Promise<unknown>).then === 'function') {
-            (out as Promise<unknown>).then(
-              (res) => afterCall(posthog, ctx, model, started, res as never, undefined, params),
-              (err) => afterCall(posthog, ctx, model, started, null, err, params),
-            );
-          }
-          return out;
+          return withLlmCallContext({ stage: ctx.stage }, () => {
+            const started = Date.now();
+            const model = params?.model ?? 'unknown';
+            const out = (value as (...a: unknown[]) => unknown).call(target, params, ...rest);
+            if (out && typeof (out as Promise<unknown>).then === 'function') {
+              (out as Promise<unknown>).then(
+                (res) => afterCall(posthog, ctx, model, started, res as never, undefined, params),
+                (err) => afterCall(posthog, ctx, model, started, null, err, params),
+              );
+            }
+            return out;
+          });
         };
       }
       if (prop === 'stream' && typeof value === 'function') {
@@ -189,18 +193,24 @@ export function traceAnthropic<C extends { messages: MessagesLike }>(
           ...rest: unknown[]
         ) => {
           const ctx = ctxNow();
-          const started = Date.now();
-          const model = params?.model ?? 'unknown';
-          const stream = (value as (...a: unknown[]) => unknown).call(target, params, ...rest) as {
-            finalMessage?: () => Promise<unknown>;
-          };
-          if (stream && typeof stream.finalMessage === 'function') {
-            stream.finalMessage().then(
-              (res) => afterCall(posthog, ctx, model, started, res as never, undefined, params),
-              (err) => afterCall(posthog, ctx, model, started, null, err, params),
-            );
-          }
-          return stream;
+          return withLlmCallContext({ stage: ctx.stage }, () => {
+            const started = Date.now();
+            const model = params?.model ?? 'unknown';
+            const stream = (value as (...a: unknown[]) => unknown).call(
+              target,
+              params,
+              ...rest,
+            ) as {
+              finalMessage?: () => Promise<unknown>;
+            };
+            if (stream && typeof stream.finalMessage === 'function') {
+              stream.finalMessage().then(
+                (res) => afterCall(posthog, ctx, model, started, res as never, undefined, params),
+                (err) => afterCall(posthog, ctx, model, started, null, err, params),
+              );
+            }
+            return stream;
+          });
         };
       }
       return value;

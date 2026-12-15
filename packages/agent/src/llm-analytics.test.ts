@@ -4,12 +4,12 @@ import {
   buildGenerationProperties,
   generationRoute,
   hashLlmFamilyId,
-  servedCallsForContext,
   llmContentCaptureEnabled,
   llmDeployEnv,
   redactLlmPii,
   serializeAiInput,
   serializeAiOutput,
+  servedCallsForContext,
 } from './llm-analytics.js';
 import { SONNET_MODEL } from './model.js';
 
@@ -189,11 +189,11 @@ describe('generationRoute', () => {
   it('names the stamped provider, not the lane id the caller asked for', () => {
     const error = new Error('timeout');
     Object.defineProperty(error, served, {
-      value: { provider: 'gemini', model: 'gemini-3.8-flash' },
+      value: { provider: 'gemini', model: 'gemini-4-hydrogen' },
     });
     expect(generationRoute(error, 'claude-haiku-5-5')).toEqual({
       provider: 'gemini',
-      model: 'gemini-3.8-flash',
+      model: 'gemini-4-hydrogen',
     });
     const props = buildGenerationProperties({
       ctx: { stage: 'claim_read' },
@@ -202,13 +202,13 @@ describe('generationRoute', () => {
       error,
     });
     expect(props.$ai_provider).toBe('gemini');
-    expect(props.$ai_model).toBe('gemini-3.8-flash');
+    expect(props.$ai_model).toBe('gemini-4-hydrogen');
   });
 
   it('reads a Gemini model id off a successful message with no stamp', () => {
-    expect(generationRoute({ model: 'gemini-3.8-flash' }, 'claude-haiku-5-5')).toEqual({
+    expect(generationRoute({ model: 'gemini-4-hydrogen' }, 'claude-haiku-5-5')).toEqual({
       provider: 'gemini',
-      model: 'gemini-3.8-flash',
+      model: 'gemini-4-hydrogen',
     });
   });
 });
@@ -217,9 +217,9 @@ describe('servedCallsForContext', () => {
   it('gives each family its own array under one cron context', () => {
     const cron = { stage: 'memory_infer' as const, servedCalls: [] };
     const first = servedCallsForContext(cron, { familyId: 'family-a' });
-    first.push({ provider: 'gemini', model: 'gemini-3.8-flash' });
+    first.push({ provider: 'gemini', model: 'gemini-4-hydrogen' });
     const second = servedCallsForContext(cron, { familyId: 'family-b' });
-    expect(first).toEqual([{ provider: 'gemini', model: 'gemini-3.8-flash' }]);
+    expect(first).toEqual([{ provider: 'gemini', model: 'gemini-4-hydrogen' }]);
     expect(second).toEqual([]);
     expect(cron.servedCalls).toEqual([]);
   });
@@ -228,7 +228,7 @@ describe('servedCallsForContext', () => {
     const parent = {
       familyId: 'family-a',
       traceId: 'run-1',
-      servedCalls: [{ provider: 'gemini', model: 'gemini-3.8-flash' }],
+      servedCalls: [{ provider: 'gemini', model: 'gemini-4-hydrogen' }],
     };
     const nested = servedCallsForContext(parent, { stage: 'coach' });
     nested.push({ provider: 'bedrock', model: 'us.anthropic.claude-opus-4-6-v1' });

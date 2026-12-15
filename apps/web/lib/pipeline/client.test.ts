@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type Anthropic from '@anthropic-ai/sdk';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -46,6 +47,19 @@ describe('the anthropic client budgets', () => {
 
   it('hands back the same cached instance', () => {
     expect(pipelineClient()).toBe(pipelineClient());
+  });
+
+  it('the voice path and the kat proactive subject use the production voice client', () => {
+    const voice = readFileSync(new URL('../loop/voice/compose.ts', import.meta.url), 'utf8');
+    const evalSrc = readFileSync(
+      new URL('../../../worker/evals/run-kat-proactive-eval.mjs', import.meta.url),
+      'utf8',
+    );
+    expect(voice).toContain("budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, { stage: 'voice' })");
+    expect(evalSrc).toContain(
+      "pipeline.budgetedAnthropic(pipeline.HOT_SMS_CLIENT_OPTIONS, { stage: 'voice' })",
+    );
+    expect(evalSrc).toContain('cachedAgentClient(tag, cachedOnly, getSubject, cost');
   });
 });
 
@@ -196,12 +210,12 @@ describe('budgetedFirstPassEscalation', () => {
   });
 
   it('accepts a Gemini escalation route', async () => {
-    vi.stubEnv('FIRST_PASS_ESCALATION_ROUTE', 'gemini:gemini-3.8-flash');
+    vi.stubEnv('FIRST_PASS_ESCALATION_ROUTE', 'gemini:gemini-4-carbon');
     vi.stubEnv('GEMINI_API_KEY', 'AQ.test');
     expect(firstPassEscalationRoute()).toEqual({
       provider: 'gemini',
-      model: 'gemini-3.8-flash',
-      spec: 'gemini:gemini-3.8-flash',
+      model: 'gemini-4-carbon',
+      spec: 'gemini:gemini-4-carbon',
     });
     const clearance = await minted(GOOGLE_CONTENT_PROVIDERS.gemini);
     expect(() =>

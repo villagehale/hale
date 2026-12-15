@@ -197,13 +197,20 @@ export const PLACE_ATTEMPT_TIMEOUT_MS = 20_000;
 export const OPENING_ATTEMPT_TIMEOUT_MS = 4_500;
 
 /**
+ * Lit opening. The full walk is too big for the 4.5s dark budget, and the 20s place
+ * budget is what left the first bubble at 64s. Twelve seconds lets a typical first
+ * compose finish. The short recovery sends if it expires, so the worst opening is
+ * this plus {@link FAST_ATTEMPT_TIMEOUT_MS}, under 25s.
+ */
+export const OPENING_LIT_ATTEMPT_TIMEOUT_MS = 12_000;
+
+/**
  * The opening turn's per-attempt budget. Dark stays at {@link OPENING_ATTEMPT_TIMEOUT_MS}
- * (both attempts under ten seconds, #812). The lit walk's addendum is larger than that
- * budget was set for, and a first text that already names two kids times out into a
- * silent turn. Lit uses the normal attempt budget instead.
+ * (both attempts under ten seconds, #812). Lit is {@link OPENING_LIT_ATTEMPT_TIMEOUT_MS}:
+ * long enough for the opening prompt, and no longer the 20s place budget.
  */
 export function openingAttemptTimeoutMs(): number | undefined {
-  return threadOnboardingV2Enabled() ? undefined : OPENING_ATTEMPT_TIMEOUT_MS;
+  return threadOnboardingV2Enabled() ? OPENING_LIT_ATTEMPT_TIMEOUT_MS : OPENING_ATTEMPT_TIMEOUT_MS;
 }
 
 export const FRIEND_STEPS = [
@@ -316,6 +323,11 @@ export interface FriendVoiceInput {
   /** Each kid by name and age, so a line's age fit can be matched to the right kid. */
   children?: readonly FriendChild[];
   findLines: readonly string[];
+  /**
+   * This reply is about a listing just shown. The one question stays on that
+   * listing. Absent on every other turn, so those prompts keep their bytes.
+   */
+  listing?: boolean;
   /**
    * This turn already searched. Absent unless a find ran or failed, so other
    * turns keep their prompt bytes. `empty` is a catalog read that fit nobody.
@@ -2027,6 +2039,7 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
       ageMonths: input.ageMonths,
       children: input.children ?? null,
       findLines: numbered,
+      ...(input.listing === true ? { listing: true } : {}),
       ...(input.search ? { search: input.search } : {}),
       ...(input.findPending === true ? { findPending: true } : {}),
       findGroups: groups,
@@ -4284,34 +4297,47 @@ export async function speakFriend(
           }
         }
       }
-      // Lit, the last draft of the turn. A count or topic miss (a name asked again after a
-      // skip, no ask where the next step wants one) costs the parent the whole reply. Its
-      // question sentences come out and the rest is judged without the count. A draft that
-      // is only a question keeps its words. Every other check still holds.
-      if (
+      // The last short draft. A count or topic miss, an invented sentence, or a
+      // registration claim used to drop the whole reply, so the parent got nothing.
+      // The failing sentences come out and the rest is judged again. A draft that
+      // is only a question keeps its words. A draft that is only an invention or
+      // a claim does not: there is nothing left that can be sent. find_show is
+      // not this path; a group bubble is all or nothing.
+      const salvageLast =
         !judged.ok &&
-        intakeKatWalkEnabled() &&
         prompt === 'short' &&
         last &&
-        (judged.reason === 'question' || judged.reason === 'topic') &&
-        input.step !== 'find_show'
-      ) {
-        const stripped = dropQuestionSentences(prose);
-        const text = stripped.trim().length > 0 ? stripped : prose;
-        const again = bubblesFor(text);
-        if (again) {
-          const lenient = judgeFriendReply(again.judgedText, judgeInput, {
-            ...judgeOptions,
-            lastDitch: true,
-            asksCount: 0,
-            connectorsOffered: [],
-            asksName: false,
-          });
-          if (lenient.ok) {
-            judged = lenient;
-            sentProse = text;
-            sentBubbles = again.bubbles;
-            sentText = again.judgedText;
+        input.step !== 'find_show' &&
+        (judged.reason === 'invented' ||
+          judged.reason === 'registration_claim' ||
+          (intakeKatWalkEnabled() && (judged.reason === 'question' || judged.reason === 'topic')));
+      if (salvageLast && !judged.ok) {
+        let text =
+          judged.reason === 'invented' && judged.detail
+            ? dropSentencesCarrying(dropClaimSentences(prose), judged.detail)
+            : dropClaimSentences(prose);
+        if (judged.reason === 'question' || judged.reason === 'topic') {
+          const stripped = dropQuestionSentences(text);
+          text = stripped.trim().length > 0 ? stripped : prose;
+        }
+        const kept = text.trim();
+        const questionOrTopic = judged.reason === 'question' || judged.reason === 'topic';
+        if (kept.length > 0 && (questionOrTopic || kept !== prose.trim())) {
+          const again = bubblesFor(kept);
+          if (again) {
+            const lenient = judgeFriendReply(again.judgedText, judgeInput, {
+              ...judgeOptions,
+              lastDitch: true,
+              asksCount: 0,
+              connectorsOffered: [],
+              asksName: false,
+            });
+            if (lenient.ok) {
+              judged = lenient;
+              sentProse = kept;
+              sentBubbles = again.bubbles;
+              sentText = again.judgedText;
+            }
           }
         }
       }
@@ -4422,17 +4448,16 @@ export async function speakFriend(
         };
       }
     } catch (err) {
-      // The place lookup ran out. One more compose answers without it.
-      // A caller that set its own budget (the opening turn) is already at that
-      // ceiling. Recovering the place would spend it twice. The 20s place
-      // lookup is the one that continues without the place.
+      // The place lookup ran out. The recovery is the short skill, not a second
+      // copy of the full walk: that second copy is what left the opening text
+      // with nothing sent. The place stays out of this pass.
       if (
         err instanceof FriendAttemptTimeout &&
         !fast &&
         placeInPlay(input) &&
         options.attemptTimeoutMs == null
       ) {
-        return attempt(prompt, { ...input, placeSkipped: true }, last, sendFlagged, fast);
+        return attempt('short', { ...input, placeSkipped: true }, true, false, true);
       }
       noteRefusal(
         {
@@ -4870,6 +4895,18 @@ function dropClaimSentences(text: string): string {
     .join(' ');
 }
 
+/** Drops a sentence that carries a span the invented-fact check already named. */
+function dropSentencesCarrying(text: string, detail: string): string {
+  const needles = detail
+    .split(',')
+    .map((part) => part.trim())
+    .filter((part) => part.length >= 3);
+  if (needles.length === 0) return text;
+  return sentencesOf(text)
+    .filter((sentence) => !needles.some((needle) => sentence.includes(needle)))
+    .join(' ');
+}
+
 export function splitAtSentences(text: string, max: number = KAT_BUBBLE_MAX): string {
   return splitSentencesToBubbles(text, max);
 }
@@ -4949,7 +4986,7 @@ export function retryProblem(
     case 'postal_opener':
       return 'The first text is two short bubbles: who you are, then which city and how old the kids are. Do not lead with a postal code or a ZIP. Set placeAsk to none. Write the reply again.';
     case 'activities_again':
-      return 'You already asked what activities, lessons, or sports they do. Do not ask that again. When facts.findLines has lines, name up to two of them, then exactly one question. Do not say nothing unless facts.search ran and facts.search.empty is true. When it is empty, name the nearest alternative in the lines, or ask whether a nearby age, another part of the city, or another session would do. The reply ends with one question. Write the reply again.';
+      return 'You already asked what activities, lessons, or sports they do. Do not ask that again. When facts.findLines has lines, name up to two of them, then exactly one question about that listing: signing up, more times, or another day. Do not ask their name. Do not offer Gmail or the calendar. Do not say nothing unless facts.search ran and facts.search.empty is true. When it is empty, name the nearest alternative in the lines, or ask whether a nearby age, another part of the city, or another session would do. The reply ends with one question. Write the reply again.';
     case 'place_closed':
       return 'They turned the place down twice, so it is settled, and the draft asked for it again. Accept the no and ask `next`, with no code, ZIP or town in it.';
     case 'no_group_bubble':
@@ -5402,17 +5439,23 @@ export async function friendVoiceSystem(
     | 'placeDeclined'
     | 'photo'
     | 'registrationOpening'
-  > & { parentWords?: string; placeLabel?: string | null },
+  > & { parentWords?: string; placeLabel?: string | null; introduce?: boolean },
   short: boolean,
 ) {
   const skill = short ? await loadOnboardingFriendShortSkill() : await loadOnboardingFriendSkill();
+  // The first text asks the city and the ages. The walk, the co-parent addendum, and
+  // the kat addendum are what made that prompt ~50k characters and the first bubble
+  // 12–64s. They ride every later turn.
+  const opening = input.introduce === true;
   // `coparent-ways` replaces what both skills say of the co-parent item, and a parent may
-  // raise the other parent on any turn, so neither goes without it.
-  const choice = coparentStepOffersLink()
-    ? await loadCronSkill('coparent-ways')
-    : linqGroupOnboardingV2Enabled() && input.step === 'coparent'
-      ? await loadCronSkill('group-onboarding-voice')
-      : null;
+  // raise the other parent on any turn, so neither goes without it. Not the opening.
+  const choice = opening
+    ? null
+    : coparentStepOffersLink()
+      ? await loadCronSkill('coparent-ways')
+      : linqGroupOnboardingV2Enabled() && input.step === 'coparent'
+        ? await loadCronSkill('group-onboarding-voice')
+        : null;
   const group = input.householdGroup ? await loadCronSkill('household-group') : null;
   const place = placeInPlay(input) ? await loadCronSkill('onboarding-friend-place') : null;
   // VIL-568: the age-fit correction addendum rides only when the flag is on, so
@@ -5429,9 +5472,10 @@ export async function friendVoiceSystem(
     : null;
   // VIL-721: the in-thread walk (activities, one Google link) rides only when its flag
   // is on, so a dark turn (and its eval cache key) keeps today's skill bytes.
-  const threadV2 = threadOnboardingV2Enabled()
-    ? await loadCronSkill('onboarding-friend-thread-v2')
-    : null;
+  const threadV2 =
+    opening || !threadOnboardingV2Enabled()
+      ? null
+      : await loadCronSkill('onboarding-friend-thread-v2');
   const threadV2Text = threadV2?.instructions ?? null;
   // VIL-915. A city is a place only while the city-ages flag is on, so a dark
   // turn keeps today's skill bytes and its cache key. The read is the one for this inbound.
@@ -5447,7 +5491,8 @@ export async function friendVoiceSystem(
     ? await loadCronSkill('onboarding-registration-opening')
     : null;
   // The walk is off: today's skill bytes, so a dark turn keeps its cache key.
-  const katWalk = intakeKatWalkEnabled() ? await loadCronSkill('intake-kat-walk') : null;
+  const katWalk =
+    opening || !intakeKatWalkEnabled() ? null : await loadCronSkill('intake-kat-walk');
   const baseExtras = [
     choice,
     group,
@@ -5665,8 +5710,14 @@ export function createFriendVoiceComposer(client: AgentClient | null): FriendVoi
   return {
     async compose(input, options) {
       if (!client) throw new Error('onboarding-friend: voice_unavailable');
-      const short = options?.prompt === 'short';
-      const { skill, extras } = await friendComposePrompt(input, short);
+      const fast = options?.fast === true;
+      const short = fast || options?.prompt === 'short';
+      // A timeout recovery that resends the full walk (the skill plus every
+      // lit addendum) is the same hang again, and the text goes out unsent.
+      // The short skill is the whole system for that pass.
+      const { skill, extras } = fast
+        ? { skill: await loadOnboardingFriendShortSkill(), extras: [] as string[] }
+        : await friendComposePrompt(input, short);
       // Annotated: a ternary with pickLane widens `model` to string, which is not a lane.
       const lane: LaneConfig = options?.fast
         ? { model: HAIKU_MODEL, thinking: 'disabled', effort: 'low' }

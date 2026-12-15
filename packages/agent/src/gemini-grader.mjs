@@ -4,10 +4,10 @@
 // GEMINI_API_KEY in the x-goog-api-key header. The key is the current AQ.
 // format. This file does not check the prefix. Vertex is not a route.
 //
-// The grader defaults to gemini-3.8-flash (EVAL_GEMINI_MODEL). A Haiku-tier
-// judge stays on that Flash id. A Sonnet or Opus judge uses Pro,
-// gemini-pro-latest (EVAL_GEMINI_PRO_MODEL). An explicit provider:model pin
-// wins over both. Ids are not restricted to the list below.
+// The grader defaults to gemini-4-hydrogen (EVAL_GEMINI_MODEL). A Haiku-tier
+// judge stays on that id. A Sonnet or Opus judge uses gemini-4-neon
+// (EVAL_GEMINI_PRO_MODEL). An explicit provider:model pin wins over both.
+// Ids are not restricted to the list below.
 //
 // The request carries the judge's JSON schema as generationConfig.responseJsonSchema.
 // responseSchema is an OpenAPI subset and 400s on additionalProperties, which
@@ -15,19 +15,16 @@
 // message so the existing verdict parser is unchanged.
 
 import { LlmProviderError } from './claude-provider.mjs';
+import { observeLlmClient } from './llm-call-log.mjs';
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
-export const DEFAULT_GEMINI_PRO_MODEL = 'gemini-pro-latest';
+export const DEFAULT_GEMINI_MODEL = 'gemini-4-hydrogen';
+export const DEFAULT_GEMINI_PRO_MODEL = 'gemini-4-neon';
 
-/** Live Gemini API ids as of 2026-12-04. A configured id outside this list still sends. */
+/** Gemini models a route may resolve to. A configured id outside this list still sends. */
 export const GEMINI_LIVE_MODELS = Object.freeze([
   'gemini-4-hydrogen',
   'gemini-4-neon',
-  'gemini-3.8-flash',
-  'gemini-3.5-flash',
-  'gemini-flash-latest',
-  'gemini-pro-latest',
-  'gemini-3.1-pro-preview',
+  'gemini-4-carbon',
 ]);
 
 const API_HOST = 'https://generativelanguage.googleapis.com';
@@ -119,6 +116,10 @@ export function geminiEndpoint(model) {
 }
 
 export function anthropicMessageFromGemini(request, payload) {
+  const echoed =
+    typeof payload?.modelVersion === 'string' && payload.modelVersion
+      ? payload.modelVersion
+      : request.model;
   const candidate = payload?.candidates?.[0];
   const text = (candidate?.content?.parts ?? [])
     .map((part) => (typeof part?.text === 'string' ? part.text : ''))
@@ -142,7 +143,7 @@ export function anthropicMessageFromGemini(request, payload) {
         content: [{ type: 'text', text }],
         stop_reason: 'end_turn',
         usage,
-        model: request.model,
+        model: echoed,
       };
     }
     return {
@@ -152,7 +153,7 @@ export function anthropicMessageFromGemini(request, payload) {
       content: [{ type: 'tool_use', id: 'gemini-score', name: toolName, input }],
       stop_reason: stop,
       usage,
-      model: request.model,
+      model: echoed,
     };
   }
   return {
@@ -162,7 +163,7 @@ export function anthropicMessageFromGemini(request, payload) {
     content: [{ type: 'text', text }],
     stop_reason: stop,
     usage,
-    model: request.model,
+    model: echoed,
   };
 }
 
@@ -196,10 +197,14 @@ export function createGeminiGraderClient(options = {}) {
     }
     return anthropicMessageFromGemini({ ...request, model: sentModel }, payload);
   }
-  return {
-    messages: {
-      create,
-      countTokens: async (request) => estimateTokens(request),
+  return observeLlmClient(
+    {
+      messages: {
+        create,
+        countTokens: async (request) => estimateTokens(request),
+      },
     },
-  };
+    'gemini',
+    { lane: 'eval_grader' },
+  );
 }

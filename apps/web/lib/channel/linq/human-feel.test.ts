@@ -20,7 +20,8 @@ describe('iMessage human-feel wiring', () => {
     expect(source).toContain('beforeSend: stopTyping');
     const startAt = source.indexOf("signalImessageTyping(route, 'start'");
     const searchAt = source.indexOf('deps.searchWeekdays');
-    const coachAt = source.indexOf('await runAgentTurn');
+    // The coach is started here and awaited later, beside the off-domain screen.
+    const coachAt = source.indexOf('const coachPromise = runAgentTurn(deps, coachArgs)');
     expect(startAt).toBeGreaterThan(-1);
     expect(startAt).toBeLessThan(searchAt);
     expect(startAt).toBeLessThan(coachAt);

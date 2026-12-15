@@ -243,6 +243,40 @@ export async function inboundRaceStillOpen(
   return rows.map((row) => String(row.id));
 }
 
+/**
+ * Due inbound jobs whose singleton key is free. The drain that just finished a
+ * turn reads this when its next fetch comes back empty: a text that arrived
+ * during the turn is due, and a fetch that missed it must be tried again
+ * rather than left for the minute cron.
+ */
+export async function countDueWithFreeKey(
+  db: QueueSql,
+  schema: string,
+  queue: string,
+  deploymentId: string = runningDeploymentId(),
+): Promise<number> {
+  const safe = assertQueueSchema(schema);
+  const { rows } = await db.executeSql(
+    `SELECT count(*)::int AS n
+     FROM ${safe}.job j
+     WHERE j.name = $1
+       AND j.state < 'active'
+       AND j.start_after <= now()
+       AND NOT EXISTS (
+         SELECT 1
+         FROM ${safe}.job active
+         WHERE active.name = j.name
+           AND active.state = 'active'
+           AND COALESCE(active.singleton_key, '') = COALESCE(j.singleton_key, '')
+       )
+       AND ${visibleToDeployment('$2')}`,
+    [queue, deploymentId],
+  );
+  const n = rows[0]?.n;
+  const parsed = typeof n === 'number' ? n : Number(n ?? 0);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
 /** Inbound jobs pg-boss would fail or retry on the next `expire()`. */
 export async function countExpiredActive(
   db: QueueSql,

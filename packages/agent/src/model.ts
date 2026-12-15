@@ -261,7 +261,11 @@ export function structuredToolChoice(
  * twice.
  */
 export function withoutThinking(lane: AnyLane): LaneConfig | null {
-  if (lane.model === CRISIS_LINE_MODEL || lane.model === DEEPSEEK_MODEL || lane.thinking !== 'adaptive') {
+  if (
+    lane.model === CRISIS_LINE_MODEL ||
+    lane.model === DEEPSEEK_MODEL ||
+    lane.thinking !== 'adaptive'
+  ) {
     return null;
   }
   const effort = lane.effort === 'xhigh' ? 'high' : lane.effort;

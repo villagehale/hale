@@ -1,0 +1,15 @@
+{
+  "value": {
+    "reason": "Both haircut follow-ups are nearly two weeks old and duplicate each other, so their moment has passed.",
+    "hold_until": null,
+    "item_ids": [],
+    "frequency_note": null,
+    "action": "drop",
+    "frequency_direction": null,
+    "drop_item_ids": [
+      "haircut-a",
+      "haircut-b"
+    ]
+  },
+  "stopReason": "tool_use"
+}

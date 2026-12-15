@@ -226,7 +226,7 @@ async function quiet<T>(run: () => Promise<T>): Promise<T> {
 }
 
 const ENV = {
-  MODEL_ROUTE_PARENT_REPLY: 'gemini:gemini-3.8-flash',
+  MODEL_ROUTE_PARENT_REPLY: 'gemini:gemini-4-hydrogen',
   GEMINI_API_KEY: 'AQ.test',
   BEDROCK_AWS_REGION: 'us-east-1',
   BEDROCK_AWS_ACCESS_KEY_ID: 'AKIATEST',
