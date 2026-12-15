@@ -269,13 +269,9 @@ function signupOpenFor(familyId: string | null): boolean {
   return familyId !== null && authorizedSignupEnabled(familyId);
 }
 
-/** An enroll link is one session. Chat does not open it. */
+/** An enroll link is one session. Chat does not open it. The harness names the path. */
 function isEnrollPage(url: string): boolean {
-  try {
-    return new URL(url).pathname.toLowerCase().includes('/enroll/');
-  } catch {
-    return false;
-  }
+  return activeNetDetailRef(url)?.enroll === true;
 }
 
 function parentLinkSession(url: string, parentWords: string): SignupSession {

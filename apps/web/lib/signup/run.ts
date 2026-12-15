@@ -14,6 +14,7 @@ import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import type { Asked } from '~/lib/channel/router/open-questions';
 import { pageOps } from '~/lib/monitoring/failure-page';
 import type { RegistrationPageFetch } from '~/lib/registration/page';
+import { activeNetDetailRef } from './activenet-detail';
 import { shownPriceDecision, soleOpenSessionIndex } from './approval';
 import type { SignupApprovalAskWriter } from './approval-ask';
 import {
@@ -852,6 +853,8 @@ async function runOneShotAsk(
     (picked
       ? { verdict: 'consent', sessionId: picked.id }
       : await readSignupConsent(database, input, offer, reader));
+  const directed =
+    input.structuredReading?.verdict === 'consent' && input.structuredReading.sessionId !== null;
   // Unreadable (no model, model failure) is not consent and does not claim the message.
   if (!reading) return stoppedTurn('signup_unread', { offerId: offer.id, status: 'pending' });
   if (reading.verdict === 'unrelated') return 'unrelated';
@@ -868,7 +871,7 @@ async function runOneShotAsk(
     return stoppedTurn('signup_unnamed', { offerId: offer.id, status: 'pending' });
   }
   const structured =
-    input.askSurface === 'tapback' || input.askSurface === 'poll' || picked !== null;
+    input.askSurface === 'tapback' || input.askSurface === 'poll' || picked !== null || directed;
   if (reading.verdict === 'unclear' && !place.newest && !named && !structured) return 'unrelated';
   // Named in whole words while only an open question outranks it: the words bind it.
   const binds = structured || place.newest || (place.laneNewest && named);
@@ -927,12 +930,15 @@ async function runOneShotAsk(
     });
   }
 
+  // An enroll link is one session. Chat does not read it, and preflight must not hand it back.
+  const pageIsEnroll = activeNetDetailRef(offer.registrationUrl)?.enroll === true;
   // VIL-715: with pre-flight on nothing runs inside a text turn, and an ask carried no terms
   // to bind. An ask that has terms is never a one-shot either, after the flag goes off too.
   // It goes back with the link, and a new ask is the way to try again.
   if (
-    registrationPreflightEnabled(input.familyId) ||
-    (await someOfferHasTerms(database, { familyId: input.familyId, offerIds: [offer.id] }))
+    !pageIsEnroll &&
+    (registrationPreflightEnabled(input.familyId) ||
+      (await someOfferHasTerms(database, { familyId: input.familyId, offerIds: [offer.id] })))
   ) {
     await markFromPending(database, input, offer.id, null);
     const handedBack = await replyFor(database, input, reportDeps, door, {
@@ -1116,20 +1122,22 @@ async function runOneShotAsk(
     connector: route.kind === 'connector' ? route.connector.id : null,
     host,
   });
-  const auto = await oneShotAutoRegistration({
-    env: process.env,
-    database,
-    familyId: input.familyId,
-    parentUserId: input.parentUserId,
-    offerId: offer.id,
-    url: allowed.href,
-    childFirstName: identity.childFirstName,
-    sessionLabel: labelFor(offer, decision.sessionId) || null,
-    ...(deps.fetchRegistrationPage ? { fetchPage: deps.fetchRegistrationPage } : {}),
-    ...(deps.walkthroughWrite ? { write: deps.walkthroughWrite } : {}),
-    audit: (after) => writeAudit(database, input, offer.id, after),
-    finish: () => finish(database, input, offer.id, 'handed_back'),
-  });
+  const auto = pageIsEnroll
+    ? { action: 'continue' as const }
+    : await oneShotAutoRegistration({
+        env: process.env,
+        database,
+        familyId: input.familyId,
+        parentUserId: input.parentUserId,
+        offerId: offer.id,
+        url: allowed.href,
+        childFirstName: identity.childFirstName,
+        sessionLabel: labelFor(offer, decision.sessionId) || null,
+        ...(deps.fetchRegistrationPage ? { fetchPage: deps.fetchRegistrationPage } : {}),
+        ...(deps.walkthroughWrite ? { write: deps.walkthroughWrite } : {}),
+        audit: (after) => writeAudit(database, input, offer.id, after),
+        finish: () => finish(database, input, offer.id, 'handed_back'),
+      });
   if (auto.action === 'done') return auto.result;
   const onAutoPath = auto.action === 'fill';
   const hardened = browserUseSignupHardeningEnabled();
