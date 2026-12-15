@@ -50,6 +50,8 @@ export const RETIRED_GEMINI_MODELS = Object.freeze([
 export function liveGeminiModel(model) {
   return RETIRED_GEMINI_MODELS.includes(model) ? DEFAULT_GEMINI_RUNTIME_MODEL : model;
 }
+/** Longest one Gemini attempt may run before it counts as timed out and fails over. */
+export const GEMINI_ATTEMPT_CAP_MS = 8_000;
 const API_HOST = 'https://generativelanguage.googleapis.com';
 // Gemini counts thinking inside maxOutputTokens; Claude-sized budgets (400) would be
 // spent thinking. A floor keeps the visible text the call site asked for.
@@ -638,6 +640,10 @@ export function createGeminiClient(options = {}) {
   const fetchImpl = fetchWithStreamIdle(options.fetch ?? globalThis.fetch, streamIdleTimeout);
   const defaultModel = liveGeminiModel(options.model ?? DEFAULT_GEMINI_RUNTIME_MODEL);
   const taskClass = options.taskClass;
+  // A hung Gemini attempt used to hold a parent's turn for the caller's full
+  // 30s before the Bedrock fallback ran. Cap the attempt so failover starts
+  // sooner. A caller that asks for less keeps its own, shorter budget. The
+  // half-open circuit probe is this same call, so it is capped too.
   const timeout = options.timeout ?? 60_000;
   const maxRetries = options.maxRetries ?? 1;
 
@@ -653,7 +659,7 @@ export function createGeminiClient(options = {}) {
     while (true) {
       const signal = combineSignals(
         requestOptions.signal,
-        AbortSignal.timeout(requestOptions.timeout ?? timeout),
+        AbortSignal.timeout(Math.min(requestOptions.timeout ?? timeout, GEMINI_ATTEMPT_CAP_MS)),
       );
       let response;
       try {

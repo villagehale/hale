@@ -1,8 +1,9 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   RETIRED_GEMINI_MODELS,
   createGeminiClient,
+  GEMINI_ATTEMPT_CAP_MS,
   geminiRequestBody,
   liveGeminiModel,
 } from './gemini-provider.mjs';
@@ -482,5 +483,30 @@ describe('retired Gemini ids', () => {
       expect(url).toContain('gemini-4-hydrogen:generateContent');
       expect(url).not.toMatch(/flash/);
     }
+  });
+});
+
+describe('Gemini attempt cap', () => {
+  it('gives one Gemini attempt at most 8s, and less when the caller asks for less', async () => {
+    expect(GEMINI_ATTEMPT_CAP_MS).toBe(8_000);
+    const seen: number[] = [];
+    const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+    const spy = vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms: number) => {
+      seen.push(ms);
+      return realTimeout(ms);
+    });
+    const fetchImpl = (async () =>
+      json({
+        candidates: [{ content: { parts: [{ text: 'ok' }] }, finishReason: 'STOP' }],
+        usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1 },
+      })) as typeof fetch;
+    const params = { model: 'claude-haiku-5-5', max_tokens: 8, messages: [{ role: 'user' as const, content: 'hi' }] };
+    try {
+      await createGeminiClient({ apiKey: 'k', timeout: 30_000, fetch: fetchImpl }).messages.create(params);
+      await createGeminiClient({ apiKey: 'k', timeout: 5_000, fetch: fetchImpl }).messages.create(params);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(seen).toEqual([8_000, 5_000]);
   });
 });
