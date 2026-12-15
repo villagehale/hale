@@ -18,6 +18,8 @@ const ALLOWED: Readonly<Record<string, number>> = {
   'apps/web/lib/channel/coparent/duty/parse.ts': 2,
   'apps/web/lib/channel/intake/cold-start/ladder.ts': 1,
   'apps/web/lib/channel/intake/friend-voice.ts': 6,
+  // Sloane approved the send gate's signup-progress phrase check as an exception (VIL-961).
+  'apps/web/lib/channel/parent-text-send-gate.ts': 2,
   'apps/web/lib/channel/rec-morning/match.ts': 1,
   'apps/web/lib/channel/reconcile/claims.ts': 2,
   'apps/web/lib/channel/referral/share.ts': 1,
