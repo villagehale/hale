@@ -528,15 +528,15 @@ function costRoutes(): Record<string, Route | Route[]> {
 }
 
 describe('browser use run settings, browser stop and session cost', () => {
-  it('pins Luna on high reasoning and runs without the residential proxy by default', async () => {
+  it('pins hosted DeepSeek V4.1 Flash with no modelParams and runs without the residential proxy by default', async () => {
     const { deps, requests } = setup({ ...happyRoutes(), ...costRoutes() });
     await runBrowserUseSignup(input(), deps);
     const run = requests.find((r) => r.method === 'POST' && r.path === '/api/v4/runs');
     expect(run?.body).toMatchObject({
-      model: 'gpt-6-luna',
-      modelParams: { reasoning: { effort: 'high' } },
+      model: 'deepseek-v4.1-flash',
       browserSettings: { proxyCountryCode: null },
     });
+    expect(run?.body).not.toHaveProperty('modelParams');
     const seed = requests.find((r) => r.method === 'POST' && r.path === '/api/v4/browsers');
     expect(seed?.body).toMatchObject({ proxyCountryCode: null });
   });
