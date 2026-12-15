@@ -212,6 +212,7 @@ export async function handEnrollLink(
       openQuestions: await input.openQuestions(),
       structuredReading: { verdict: 'consent', sessionId },
       offerId,
+      ...(options?.admitUnlisted ? { admitUnlisted: true } : {}),
     },
     deps,
   );

@@ -384,6 +384,8 @@ export interface IntakeDeps {
   browserUseSignup?: import('~/lib/signup/run').SignupRunDeps['browserUseSignup'];
   /** Writes the start line that carries the run id. */
   signupApprovalAsk?: import('~/lib/signup/run').SignupRunDeps['approvalAsk'];
+  /** Writes the line after Browser Use returns. Tests inject one. */
+  signupOutcomeWriter?: import('~/lib/signup/run').SignupRunDeps['outcomeWriter'];
   /**
    * Reads a photo sent during intake, including HEIC. Absent is named
    * `not_configured` when the flag is on and the turn has an image: the
@@ -3558,6 +3560,7 @@ async function claimEnrollOnIntakeTurn(
   deps: IntakeDeps,
   now: Date,
   opening: boolean,
+  inboundChannelMessageId: string | null,
 ): Promise<boolean> {
   const familyId = ctx.session.familyId;
   const parentUserId = ctx.session.userId;
@@ -3573,12 +3576,13 @@ async function claimEnrollOnIntakeTurn(
       parentUserId,
       body: inbound.body,
       now,
-      inboundChannelMessageId: null,
+      inboundChannelMessageId,
       openQuestions: async () => [],
     },
     {
       ...(deps.browserUseSignup !== undefined ? { browserUseSignup: deps.browserUseSignup } : {}),
       ...(deps.signupApprovalAsk ? { approvalAsk: deps.signupApprovalAsk } : {}),
+      ...(deps.signupOutcomeWriter ? { outcomeWriter: deps.signupOutcomeWriter } : {}),
       announce: async (bubbles) => {
         for (const bubble of bubbles) {
           const sent = await sendAndRecord(database, ctx, bubble, deps, live);
@@ -3629,7 +3633,16 @@ async function friendOnboardingTurn(
   }
 
   if (
-    await claimEnrollOnIntakeTurn(database, ctx, inbound, transcript, deps, now, opening)
+    await claimEnrollOnIntakeTurn(
+      database,
+      ctx,
+      inbound,
+      transcript,
+      deps,
+      now,
+      opening,
+      recorded.channelMessageId,
+    )
   ) {
     return { status: 'first_touch', step: 'find_sent' };
   }

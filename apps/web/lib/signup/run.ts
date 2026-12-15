@@ -93,7 +93,7 @@ import { readCredentialsForRun } from './credentials/store';
 import { deliverSignupBubbles } from './deliver-bubbles';
 import { type ReportDoor, chooseReportDoor } from './door';
 import { signupVerifiedConfirmationEnabled } from './flag';
-import { authorizedSignupEnabled } from './flag';
+import { authorizedSignupEnabled, authorizedSignupSwitchOn } from './flag';
 import { type RushSignal, rushOpensAt } from './forms/rush';
 import { collapseSignupFact } from './handoff';
 import { inspectRegistrationPage } from './inspect';
@@ -189,6 +189,11 @@ export interface SignupRunInput {
    * Absent on a typed turn: the router sends that reply.
    */
   replyTo?: { chatId: string; messageId: string; isGroup: boolean };
+  /**
+   * The family row was just opened by this text, so it cannot be on the proof
+   * list yet. The global switch admits it. Later turns still use the list.
+   */
+  admitUnlisted?: boolean;
 }
 
 export interface SignupRunDeps {
@@ -328,7 +333,10 @@ export async function runAuthorizedSignup(
   input: SignupRunInput,
   deps: SignupRunDeps = {},
 ): Promise<SignupRunResult> {
-  if (!authorizedSignupEnabled(input.familyId)) return { ...UNCLAIMED, outcome: 'flag_off' };
+  const admitted = input.admitUnlisted
+    ? authorizedSignupSwitchOn()
+    : authorizedSignupEnabled(input.familyId);
+  if (!admitted) return { ...UNCLAIMED, outcome: 'flag_off' };
   const planDeps: PlanTurnDeps = {
     planReader: deps.planReader,
     takeBackReader: deps.takeBackReader,

@@ -177,12 +177,13 @@ describe('an ActiveNet enroll link', () => {
         },
       },
       browserUseSignup: { run },
-      approvalAsk: {
+      signupApprovalAsk: {
         write: async (facts) => ({
           bubbles: [`Signing Leo up. ${facts.runId}`],
           attachLink: false,
         }),
       },
+      signupOutcomeWriter: { write: async () => 'At checkout.' },
     };
     const outcome = await handleInboundSms(db.database, transport.inbound(phone, body), deps);
     expect(outcome).toEqual({ status: 'first_touch', step: 'find_sent' });
