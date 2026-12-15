@@ -292,17 +292,6 @@ describe('handleLinqInboundRequest', () => {
         { outcome: 'ignored_outbound' },
       ],
       [
-        'an Apple ID sender',
-        () =>
-          texted((data) =>
-            Object.assign(data, {
-              sender_handle: { handle: 'parent@example.com', is_me: false },
-            }),
-          ),
-        ['ignored', 'email_handle'],
-        { outcome: 'ignored' },
-      ],
-      [
         'a sender that is not a US or Canada number',
         () =>
           texted((data) =>

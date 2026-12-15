@@ -100,7 +100,7 @@ import {
   deliverCrisisReply,
 } from '~/lib/channel/voice/said-line';
 import { normalizePhoneE164 } from '~/lib/channels/phone';
-import { resolveVerifiedChannelByPhone, revokeSmsChannel } from '~/lib/channels/sms-consent-core';
+import { resolveVerifiedChannelByHash, revokeSmsChannel } from '~/lib/channels/sms-consent-core';
 import { recordCommitment } from '~/lib/commitments/ledger';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { absoluteHttpsUrl } from '~/lib/format/http-url';
@@ -173,12 +173,9 @@ import {
   parseIntakePostal,
   summarizeChildren,
 } from './derive';
-import {
-  type EmailHandleOutcome,
-  type EmailHandlePorts,
-  handleEmailHandleTurn,
-} from './email-handle';
+import type { EmailHandleOutcome, EmailHandlePorts } from './email-handle';
 import { emailHandleIntakeEnabled } from './email-handle-flag';
+import { imessageEmailParentKey } from './imessage-email';
 import type { ExtractedChild, IntakeCollected, IntakeExtractor } from './extract';
 import { FIND_LEAD_BUDGET_MS, type FindLeadClock, runFindLead } from './find-lead';
 import { findOneThisWeek } from './first-touch-find';
@@ -742,8 +739,9 @@ async function runIntakeTurn(
   const now = deps.now ?? inbound.receivedAt;
 
   // 1. A number we cannot canonicalize is a number we cannot hash, look up, or text
-  // back. Dropping it is the only honest option — there is nobody to answer.
-  const phoneE164 = normalizePhoneE164(inbound.from);
+  // back. A 1:1 iMessage from an Apple ID email is a parent: the address is the key.
+  // Anything else that is not a phone is dropped — there is nobody to answer.
+  const phoneE164 = normalizePhoneE164(inbound.from) ?? imessageEmailParentKey(inbound);
   if (!phoneE164) return senderWithNoPhone(database, inbound, deps);
   const phoneHash = phoneBlindIndex(phoneE164);
   if (inbound.isGroup !== true) await takeHeldReply(database, inbound);
@@ -848,7 +846,7 @@ async function runIntakeTurn(
     // text again (VIL-830). A known parent still gets this turn: the hand-off
     // carries the unread flag, and that is the record the plan door reads (VIL-931).
     if (settled === 'unstored' && found == null) {
-      const known = await resolveVerifiedChannelByPhone(database, phoneE164);
+      const known = await resolveVerifiedChannelByHash(database, phoneHash);
       if (!known) return { status: 'opt_out_reread' };
     }
     // A reply to the open Google offer is not decided here. The onboarding model
@@ -938,7 +936,7 @@ async function runIntakeTurn(
   // opt-out read cleanly called ordinary, and only a clear yes or no to the question still
   // standing in this very thread. Anything else goes on as the turn it always was.
   if (connectLinkFamilyEnabled() && inbound.isGroup !== true && turnIntent === 'none') {
-    const owner = await resolveVerifiedChannelByPhone(database, phoneE164);
+    const owner = await resolveVerifiedChannelByHash(database, phoneHash);
     const answer = owner
       ? await readHeldConnectAnswer(
           database,
@@ -1020,7 +1018,7 @@ async function runIntakeTurn(
       return joinDoorModelCopyEnabled() ? claimedTurn(database, inbound, now, answer) : answer();
     }
 
-    const existing = await resolveVerifiedChannelByPhone(database, phoneE164);
+    const existing = await resolveVerifiedChannelByHash(database, phoneHash);
     if (existing) {
       // A yes above seated this number, so its resend arrives here rather than at the invite.
       // So does the resend of a word about Google, once 5d has acted on it.
@@ -1126,27 +1124,27 @@ async function runIntakeTurn(
 }
 
 /**
- * A sender Hale cannot key on a phone. VIL-777: with its flag on, an Apple ID email in a
- * chat Linq itself called a 1:1 is answered in that chat, on a path that knows no phone.
+ * A sender that is not a phone and not a 1:1 iMessage email. Groups, SMS, WhatsApp,
+ * and a chat Linq did not call a 1:1 stay ignored. Resend inbound never reaches here.
  */
 async function senderWithNoPhone(
-  database: Database,
+  _database: Database,
   inbound: Inbound,
-  deps: IntakeDeps,
+  _deps: IntakeDeps,
 ): Promise<IntakeOutcome> {
   const reason = senderNotAPhone(inbound.from);
   const { chatId, isGroup, transport } = inbound;
   if (
-    reason !== 'email_handle' ||
-    transport !== 'imessage' ||
-    !chatId ||
-    isGroup === true ||
-    !emailHandleIntakeEnabled()
+    reason === 'email_handle' &&
+    transport === 'imessage' &&
+    chatId &&
+    isGroup !== true &&
+    isGroup !== false &&
+    emailHandleIntakeEnabled()
   ) {
-    return { status: 'ignored', reason };
+    return { status: 'ignored', reason: 'email_handle_chat_unknown' };
   }
-  if (isGroup !== false) return { status: 'ignored', reason: 'email_handle_chat_unknown' };
-  return handleEmailHandleTurn(database, { ...inbound, chatId }, deps);
+  return { status: 'ignored', reason };
 }
 
 /**
@@ -1210,7 +1208,9 @@ async function claimedTurn(
 ): Promise<IntakeOutcome> {
   let phoneHash: string | null = null;
   try {
-    phoneHash = phoneBlindIndex(normalizePhoneE164(inbound.from) ?? inbound.from);
+    phoneHash = phoneBlindIndex(
+      normalizePhoneE164(inbound.from) ?? imessageEmailParentKey(inbound) ?? inbound.from,
+    );
   } catch (err) {
     console.error(
       { err: err instanceof Error ? err.name : 'unknown' },
@@ -1374,7 +1374,7 @@ async function clearStampedProvider(
   inbound: Inbound,
   now: Date,
 ): Promise<void> {
-  const phone = normalizePhoneE164(inbound.from);
+  const phone = normalizePhoneE164(inbound.from) ?? imessageEmailParentKey(inbound);
   if (!phone) return;
   const session = await loadOpenSession(database, phone);
   if (!session || session.lastProviderId !== inbound.providerId) return;
@@ -1417,7 +1417,13 @@ async function joinFromTag(
   // transaction. They keep the known-number path they have always had. A number that
   // pressed STOP has no active channel, so their own text — which is what a forwarded
   // link makes them send — is an origination like any other, exactly as START is.
-  if (await resolveVerifiedChannelByPhone(database, args.phoneE164)) return null;
+  if (
+    await resolveVerifiedChannelByHash(
+      database,
+      phoneBlindIndex(normalizePhoneE164(args.phoneE164) ?? args.phoneE164),
+    )
+  )
+    return null;
 
   const joined = await handleJoinArrival(
     database,
@@ -6699,7 +6705,10 @@ export async function handleStop(
   let owner: RevokedChannelOwner | null =
     session?.familyId && session.userId
       ? { userId: session.userId, familyId: session.familyId }
-      : await resolveVerifiedChannelByPhone(database, phoneE164);
+      : await resolveVerifiedChannelByHash(
+          database,
+          phoneBlindIndex(normalizePhoneE164(phoneE164) ?? phoneE164),
+        );
   const revoked = owner
     ? await revokeSmsChannel(database, { userId: owner.userId, familyId: owner.familyId }, { now })
     : null;
