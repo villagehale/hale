@@ -167,7 +167,8 @@ export function firstReplyRecoveryEligible(row: FirstReplyRecoveryRow): boolean 
   if (!(RECOVERABLE_STATES as readonly string[]).includes(row.state)) return false;
   if (row.closedAt !== null) return false;
   if (row.firstReplyRecoveredAt !== null) return false;
-  if (row.familyId !== null) return false;
+  // The first text opens the family before the reply. A family row is not a
+  // provisioned channel, so it does not by itself mean the opening was sent.
   if (!row.lastProviderId) return false;
   return row.owesReply;
 }
@@ -450,7 +451,6 @@ async function loadFirstReplyCandidates(
       and(
         isNull(schema.smsIntakeSessions.closedAt),
         isNull(schema.smsIntakeSessions.firstReplyRecoveredAt),
-        isNull(schema.smsIntakeSessions.familyId),
         or(...RECOVERABLE_STATES.map((state) => eq(schema.smsIntakeSessions.state, state))),
         isNotNull(schema.smsIntakeSessions.lastProviderId),
         gte(

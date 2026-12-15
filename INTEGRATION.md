@@ -10,10 +10,10 @@ Base: `origin/main` `0993a0ee653bc28fc33309da8cc2d844c583f1bc`
 | --- | --- | --- |
 | #1921 | `cursor/grounded-find-4e57` | `140705a72baa3f5f58afe7dacece97bd2f2ed06f` |
 | #1923 | `cursor/onboarding-failover-reply-bf70` | `3cc5482ac0683b2d381df7b1bee41b35522566cf` |
-| #1924 | `cursor/sms-turn-latency-7805` | `0b6959990b2a800da1673d16d2ef9ce53d7656ae` |
+| #1924 | `cursor/sms-turn-latency-7805` | `622ad4dab568afe808de49f199d7ff70439dc526` |
 | #1925 | `cursor/first-text-validators-550b` | `cf4605c46a899a73d5e67ff1af0c6b2d19ffebd8` |
-| #1927 | `cursor/signup-p0-blockers-78dd` | `a573d3a44abf1654a03d77204329d376c2855a8c` |
-| Gemini prompt caching | skipped | No open PR from a `cursor/` branch about Gemini `cachedContents` or prompt caching. |
+| #1927 | `cursor/signup-p0-blockers-78dd` | `8e9d7ec48e34b858dda4a6871d4db0dc9b5b83ad` |
+| Gemini prompt caching | skipped | No open PR and no current branch for Gemini `cachedContents`. Older `cursor/prompt-cache-*` branches were left out. |
 
 ## Conflicts
 
@@ -37,6 +37,12 @@ Base: `origin/main` `0993a0ee653bc28fc33309da8cc2d844c583f1bc`
 - #1924: wrap the send in `withLlmCallContext` when a task lane is set.
 - Kept both.
 
+`apps/web/lib/channel/intake/friend-voice-unsent.test.ts` (re-merge of #1924 `622ad4dab`)
+
+- The integration branch already had `sends a reply when both opening attempts time out`.
+- #1924 added `a timeout recovery sends the short skill, not the full walk` and `sends the rest of a last short draft after an invented sentence`.
+- Kept all three. `friend-voice.ts` auto-merged.
+
 `apps/web/lib/channel/coach/reply.test.ts` one-find and six-turn cases
 
 - Combined the assertions. Kat settle follows #1925. Those fixtures still fit #1923's 120-character cap, so that cap stayed beside #1925's exact-sentence checks.
@@ -52,4 +58,35 @@ Base: `origin/main` `0993a0ee653bc28fc33309da8cc2d844c583f1bc`
 
 ## Combo fixes
 
-None yet.
+`apps/web/lib/channel/intake/friend-voice-failover.test.ts` (`triageEnv`)
+
+- #1923 calls `intakeTriageEnv` so the failover test's triage client is not left on the retired Gemini id.
+- #1924 deleted `intakeTriageEnv`. The class default is already `gemini-4-hydrogen`, and the function only rewrote that retired id.
+- The test already pins `MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT` to `gemini:gemini-4-hydrogen`, which is what the helper returned for that input. The helper call is gone. The env object is passed through. #1923's test needs this once #1924 lands: import the deleted helper and the file does not typecheck.
+
+`apps/web/lib/channel/coach/runtime.test.ts` (`prices the cache-read and cache-write tiers into the recorded cost`)
+
+- #1924 serves parent replies on `gemini-4-hydrogen`, which is priced at $1.50 / $7.50 per MTok. Cache read is 0.1x input and cache write is 1.25x input.
+- The test still expected the Sonnet 5.5 figure `0.0043903` (`200*2 + 1024*2.5 + 5303*0.1 + 90*10`). The same expectation is on #1924 itself.
+- Kept the assertion that both cache tiers are billed. The expected number is the hydrogen bill for that fixture, `0.00369045` (`200*1.5 + 1024*1.875 + 5303*0.15 + 90*7.5`). #1924 needs this same expectation update.
+
+`apps/web/lib/channel/intake/machine.ts` `sendAndRecord` and `recordInbound`
+
+- #1927 opens the family before the reply, so every intake send takes the post-family branch.
+- That branch wrote the channel message and returned the transcript without the outbound. The next turn then treated the hello as unsent and introduced Hale again. `recordInbound` also appended later replies onto that transcript, so a reply after the find shared `last_provider_id` with the transcript's last inbound and the sitting nudge treated it as unanswered.
+- Before `parent_channels` exists, the session transcript keeps the inbound and the outbound. The walk can see that Hale already spoke. Once that row exists, the ledger is the send and the session transcript stays the pre-provision thread, so `last_provider_id` can move past it. #1927 needs the pre-channel transcript to keep the outbound.
+
+`apps/web/lib/channel/intake/machine.ts` `shareLinqCardAfterFirstOutbound`
+
+- #1927 opens the family before `parent_channels` exists. `shareHaleContactCardOnce` returns `already_shared` when that row is missing, and the machine stamped the claim `shared` without posting the card. A setup timeout was recorded as shared.
+- No channel yet uses `deliverHaleLinqContactCard` with the opened family id, so the card is posted and a timeout stays `unreachable`. A family that already has a channel still uses `shareHaleContactCardOnce`. #1927 needs this branch.
+
+`apps/web/lib/channel/intake/first-reply-recovery.ts` `firstReplyRecoveryEligible` and `loadFirstReplyCandidates`
+
+- The sweep refused any session with a family id, and the candidate query required `family_id` null. That used to mean the family was already provisioned.
+- #1927 writes the family on the first text, including when the opening sent nothing. The sweep then never answered that text.
+- A family row is not a provisioned channel. Eligibility is the recoverable state plus a text that still owes a reply. #1927 needs the sweep to keep those rows.
+
+`apps/web/lib/channel/intake/first-touch.test.ts`
+
+- The contact-card log names the opened family. The crisis page names that family and its parent. Both used to expect null, which was the world before the family existed. The share still has to post, and a timeout still has to stay `unreachable`.

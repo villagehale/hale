@@ -9,7 +9,6 @@ import {
   createFriendVoiceComposer,
   speakFriend,
 } from './friend-voice';
-import { intakeTriageEnv } from './intake-triage-route';
 
 /**
  * Gemini 400 then a slow Bedrock write. The 12s/8s attempt budgets stay.
@@ -54,14 +53,14 @@ function blank(over: Partial<FriendVoiceInput> & Pick<FriendVoiceInput, 'step'>)
 }
 
 function triageEnv(): Record<string, string | undefined> {
-  return intakeTriageEnv({
+  return {
     GEMINI_API_KEY: 'AQ.test',
     MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: 'gemini:gemini-4-hydrogen',
     BEDROCK_AWS_REGION: 'us-east-1',
     BEDROCK_AWS_ACCESS_KEY_ID: 'AKIATEST',
     BEDROCK_AWS_SECRET_ACCESS_KEY: 'secret',
     MODEL_CIRCUIT_FAILURES: '1000000',
-  });
+  };
 }
 
 function hrefOf(input: string | URL | Request): string {

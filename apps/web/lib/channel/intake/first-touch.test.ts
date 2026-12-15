@@ -332,12 +332,14 @@ describe('cold-start discovery session', () => {
     const { fake, transport, deps } = harness({ extractions: [EMPTY, EMPTY, MAYA, EMPTY, EMPTY] });
     const imessage = { transport: 'imessage' as const, chatId: 'chat-1' };
     await handleInboundSms(fake.db, inbound(transport, 'hi', imessage), deps);
+    const opened = await loadOpenSession(fake.db, PHONE);
     expect(shareCalls(fetchMock)).toHaveLength(1);
+    expect(opened?.familyId).toEqual(expect.any(String));
     expect(info).toHaveBeenCalledWith(
-      { familyId: null, outcome: 'shared' },
+      { familyId: opened?.familyId, outcome: 'shared' },
       'linq contact card: shared',
     );
-    expect((await loadOpenSession(fake.db, PHONE))?.linqContactCardClaim?.outcome).toBe('shared');
+    expect(opened?.linqContactCardClaim?.outcome).toBe('shared');
 
     await handleInboundSms(fake.db, inbound(transport, 'M5V 2T6', imessage), deps);
     await handleInboundSms(fake.db, inbound(transport, 'Maya is 4, Leo is 1', imessage), deps);
@@ -1074,7 +1076,9 @@ describe('friend voice onboarding', () => {
     // with an onboarding ask.
     const crisisSession = await loadOpenSession(fake3.db, PHONE);
     expect(crisisSession?.transcript.at(-1)).toMatchObject({ direction: 'in', crisis: true });
-    // Before any family exists the page still goes out, keyed on this inbound.
+    expect(crisisSession?.familyId).toEqual(expect.any(String));
+    expect(crisisSession?.userId).toEqual(expect.any(String));
+    // The first text opens the family before the reply, so the page names that family.
     expect(alerts).toEqual([
       {
         kind: 'emergency',
@@ -1082,8 +1086,8 @@ describe('friend voice onboarding', () => {
         reason: 'no_writer',
         writes: 0,
         inboundId: fire.providerId,
-        familyId: null,
-        parentUserId: null,
+        familyId: crisisSession?.familyId,
+        parentUserId: crisisSession?.userId,
         // The language the reader read, kept with the claim for a later reply.
         language: 'en',
         situation: null,

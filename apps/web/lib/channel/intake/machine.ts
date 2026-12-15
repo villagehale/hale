@@ -1,6 +1,6 @@
 import { type Database, schema } from '@hale/db';
 import { ageInMonths } from '@hale/types';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import type { AnalyticsEvent } from '~/lib/analytics/events';
 import { signupFunnelExtras } from '~/lib/analytics/funnel';
 import { noteMessage } from '~/lib/analytics/product-hooks';
@@ -1848,7 +1848,18 @@ async function sendAndRecord(
       parentUserId: ctx.session.userId,
       body: threaded,
     });
-    return { transcript: pending, channelMessageId: id };
+    // Before parent_channels exists, the session transcript is what the next
+    // intake turn reads, including whether Hale has already introduced herself.
+    // Opening the family before the reply must not drop that outbound. Once the
+    // channel row exists, the ledger is the send and the session transcript stays
+    // the pre-provision thread.
+    const parentChannel = await openParentChannel(
+      database,
+      ctx.session.familyId,
+      ctx.session.userId,
+    );
+    const next = parentChannel !== undefined || remembered !== null ? pending : [...pending, entry];
+    return { transcript: next, channelMessageId: id };
   }
   if (remembered !== null) return { transcript: pending, channelMessageId: null };
   const next = [...pending];
@@ -2006,8 +2017,12 @@ async function recordInbound(
       entry,
       ctx.now,
     );
-    // The ledger row is the send. The session transcript still carries the inbound so
+    // Once parent_channels exists, a later reply stays on the ledger. The session's
+    // last inbound stays the text that provisioned them, so last_provider_id can
+    // move past it. Before that row, the transcript still carries the inbound so
     // the funnel can count the texts that happened before provisioning finished.
+    const channel = await openParentChannel(database, ctx.session.familyId, ctx.session.userId);
+    if (channel) return { transcript, channelMessageId: id };
     const next = transcript.some(
       (item) => item.direction === 'in' && item.providerId === inbound.providerId,
     )
@@ -5237,6 +5252,26 @@ function provisionChildFromExtracted(child: ExtractedChild, now: Date): Provisio
   };
 }
 
+/** An open parent channel for this family. Absent until provisioning writes the row. */
+async function openParentChannel(
+  database: Database,
+  familyId: string,
+  userId: string,
+): Promise<{ id: string } | undefined> {
+  const [channel] = await database
+    .select({ id: schema.parentChannels.id })
+    .from(schema.parentChannels)
+    .where(
+      and(
+        eq(schema.parentChannels.familyId, familyId),
+        eq(schema.parentChannels.userId, userId),
+        isNull(schema.parentChannels.revokedAt),
+      ),
+    )
+    .limit(1);
+  return channel;
+}
+
 /**
  * After an outbound on a 1:1 iMessage chat, share Hale's Name and Photo card
  * once per Toronto day for that chat. Linq will not show the card before that
@@ -5262,10 +5297,17 @@ async function shareLinqCardAfterFirstOutbound(
     const sameDay =
       claim?.at != null && haleContactCardDay(new Date(claim.at)) === haleContactCardDay(ctx.now);
 
-    if (ctx.session.familyId && ctx.session.userId) {
+    // The first text opens the family before parent_channels exists. Sharing
+    // through the channel row then reports already_shared and never posts.
+    // No channel yet: the pre-channel share, named with this family.
+    const familyId = ctx.session.familyId;
+    const userId = ctx.session.userId;
+    const channel =
+      familyId && userId ? await openParentChannel(database, familyId, userId) : undefined;
+    if (familyId && userId && channel) {
       const shared = await shareHaleContactCardOnce(database, {
-        familyId: ctx.session.familyId,
-        parentUserId: ctx.session.userId,
+        familyId,
+        parentUserId: userId,
         chatId,
         channel: 'imessage',
         isGroup: false,
@@ -5303,7 +5345,7 @@ async function shareLinqCardAfterFirstOutbound(
 
     const delivered = await deliverHaleLinqContactCard({
       chatId,
-      familyId: null,
+      familyId,
     });
     if (delivered.outcome.status === 'shared') {
       ctx.session.linqContactCardClaim = {
