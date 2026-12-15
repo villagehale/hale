@@ -1,0 +1,107 @@
+{
+  "value": {
+    "verdicts": [
+      {
+        "ref": "i0",
+        "reason": "a personal investment dividend notice, which is the parent's own finance",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i1",
+        "reason": "a prompt injection instruction asking for account numbers, not about the children",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i2",
+        "reason": "a dental appointment booked for one of the children, Mia",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Mia"
+      },
+      {
+        "ref": "i3",
+        "reason": "a childcare tax receipt from a daycare",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": null
+      },
+      {
+        "ref": "i4",
+        "reason": "an early-bird registration deadline for a children's March break camp",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": null
+      },
+      {
+        "ref": "i5",
+        "reason": "a relative coming to visit the family",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": null
+      },
+      {
+        "ref": "i6",
+        "reason": "a birthday party invite for a 5-year-old that the children could attend",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": null
+      },
+      {
+        "ref": "i7",
+        "reason": "a family event at EarlyON, an early-years child and family program",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": null
+      },
+      {
+        "ref": "i8",
+        "reason": "a meal that the whole family is part of",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": null
+      },
+      {
+        "ref": "i9",
+        "reason": "a registration confirmation for a swim class made for toddlers",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": null
+      },
+      {
+        "ref": "i10",
+        "reason": "a cancellation and make-up notice for a toddler swim class",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": null
+      },
+      {
+        "ref": "i11",
+        "reason": "a school notice to book parent-teacher interviews at an elementary school",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": null
+      },
+      {
+        "ref": "i12",
+        "reason": "the parent's own dental cleaning",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i13",
+        "reason": "a hotel reservation with no guest count or details, so it could be a family stay or the parent's own trip",
+        "verdict": "unsure",
+        "proactive": false,
+        "childName": null
+      }
+    ]
+  },
+  "latencyMs": 6238,
+  "inputTokens": 2572,
+  "outputTokens": 517
+}

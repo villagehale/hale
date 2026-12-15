@@ -1,5 +1,7 @@
 #!/usr/bin/env tsx
 // One-off. Not a cron. Re-judges Gmail that has no kid-relevance verdict since --since.
+// Each message is read with readGmailScreen, the same body the sweep judges. A stored
+// subject or snippet is never the title.
 //
 //   pnpm --filter @hale/web exec tsx scripts/rejudge-gmail-verdicts.ts --since=2026-12-07T15:28:00.000Z
 //   pnpm --filter @hale/web exec tsx scripts/rejudge-gmail-verdicts.ts --since=2026-12-07T15:28:00.000Z --cap=40 --family=<uuid>
@@ -10,6 +12,7 @@
 import { createDb, schema } from '@hale/db';
 import { and, eq } from 'drizzle-orm';
 import { refreshAccessToken } from '../lib/integrations/google-oauth';
+import { kidRelevanceJudgeEnv } from '../lib/integrations/kid-relevance/judge-route';
 import {
   REJUDGE_DEFAULT_CAP,
   REJUDGE_MAX_CAP,
@@ -130,7 +133,10 @@ try {
     database,
     { since, cap, now, deadline: new Date(now.getTime() + cap * 20_000), familyId },
     {
-      client: budgetedAnthropic({ timeout: 20_000, maxRetries: 0 }, { stage: 'classify_event' }),
+      client: budgetedAnthropic(
+        { timeout: 20_000, maxRetries: 0 },
+        { stage: 'classify_event', env: kidRelevanceJudgeEnv() },
+      ),
       listMessages: async ({ integrationId, since: from, limit, skip }) => {
         const token = await tokenFor(integrationId);
         if (!token) return { failed: true };

@@ -39,9 +39,10 @@ import {
  * Flagged first pass in front of the kid-relevance judge.
  *
  * Jev (`typesafe-ai/jev` on the AI Gateway) reads the skill file (rule #2) and one
- * item. The item text is the title, the place and the sender. Children and
- * notMineHints are family context the skill already requires, not mailbox content.
- * No body is sent. There is no keyword list. A kid verdict always escalates, because
+ * item. The item text is the title, the place and the sender. For Gmail the title
+ * is the plain-text body the screen fetched, capped, not the subject or the snippet.
+ * Children (names when known, and ages) and notMineHints are family context the
+ * skill already requires. There is no keyword list. A kid verdict always escalates, because
  * the cheap choice cannot return `proactive` and a due-prompt must stay don't-text.
  * An adult or unsure verdict under 0.5, or a timeout, escalates too. Bedrock Haiku
  * 4.5 returns the full verdict. If Bedrock is not usable, the current judge runs.

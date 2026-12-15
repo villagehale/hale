@@ -1,0 +1,23 @@
+{
+  "value": {
+    "verdicts": [
+      {
+        "ref": "i0",
+        "reason": "a flight for a regional sales conference booked through a corporate travel desk, so it is the parent's work trip",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i1",
+        "reason": "a lodge booking for a family room naming both children, Wren and Theo",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": null
+      }
+    ]
+  },
+  "latencyMs": 2667,
+  "inputTokens": 2404,
+  "outputTokens": 100
+}

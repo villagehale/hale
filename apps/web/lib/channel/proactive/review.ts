@@ -26,6 +26,7 @@ import {
   type WeekdayCareContext,
   loadWeekdayCareContext,
 } from '~/lib/care/weekday';
+import { splitBlankLineBubbles } from '~/lib/channel/blank-line-bubbles';
 import { recordCheckInAsk } from '~/lib/channel/checkin/cadence';
 import {
   type FamilyTextRecipient,
@@ -1910,14 +1911,20 @@ async function sendChosen(
       summary.held += 1;
       continue;
     }
+    const body = withOptOut(copy.message, copy.optOutFull ? 'full' : 'short');
+    // One email alert: the notice model's blank lines are the bubbles. A group of
+    // alerts stays the one note shapeKatAlert already made. Other kinds stay one body.
+    const only = copy.items.length === 1 ? copy.items[0] : undefined;
+    const modelBubbles = only?.kind === 'email_alert' ? splitBlankLineBubbles(body) : [];
     const delivered = await deliverFamilyOutbound(database, {
       familyId,
-      body: withOptOut(copy.message, copy.optOutFull ? 'full' : 'short'),
+      body,
       to,
       legacy: deps.transport,
       target: copy.target,
       fetch: deps.fetch,
       now,
+      ...(modelBubbles.length >= 2 ? { bubbles: modelBubbles } : {}),
       pages: copy.items.flatMap((item) => (item.sourceUrl ? [item.sourceUrl] : [])),
     });
     if (delivered.status !== 'sent') {

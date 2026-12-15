@@ -52,6 +52,13 @@ import { cachedLaneToolCall, laneToolCacheKey } from './lib/lane-tool-call.mjs';
 const WEB_TSCONFIG = join(REPO_ROOT, 'apps', 'web', 'tsconfig.json');
 const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
 const SKILL_PATH = join(REPO_ROOT, 'packages', 'agent', 'skills', 'email-alert-notice.md');
+const BODY_SKILL_PATH = join(
+  REPO_ROOT,
+  'packages',
+  'agent',
+  'skills',
+  'email-alert-notice-body.md',
+);
 const NOTICE_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'integrations', 'email-alert-notice.ts');
 
 register({ tsconfig: WEB_TSCONFIG });
@@ -104,7 +111,7 @@ function priced(model, input, output) {
   return (input * rate.input + output * rate.output) / 1_000_000;
 }
 
-async function dryRun({ agent, lane, skill, notice, judgeModel }) {
+async function dryRun({ agent, lane, skill, bodySkill, notice, judgeModel }) {
   const tool = {
     name: notice.EMAIL_ALERT_NOTICE_TOOL,
     description: notice.EMAIL_ALERT_NOTICE_TOOL_DESCRIPTION,
@@ -124,12 +131,12 @@ async function dryRun({ agent, lane, skill, notice, judgeModel }) {
       continue;
     }
     const facts = factsFor(notice, fixture);
-    const userMessage = notice.emailAlertNoticeUserMessage(facts);
+    const userMessage = notice.emailAlertNoticeUserMessage(facts, fixtureBody(fixture));
     const key = laneToolCacheKey({
       agent,
       lane,
       tag: evalRunTag(`email-alert-notice:${fixture.id}`),
-      system: skill.instructions,
+      system: writerSystem(agent, skill, bodySkill, fixture),
       userMessage,
       toolName: notice.EMAIL_ALERT_NOTICE_TOOL,
       toolSchema: notice.EMAIL_ALERT_NOTICE_TOOL_SCHEMA,
@@ -147,7 +154,7 @@ async function dryRun({ agent, lane, skill, notice, judgeModel }) {
     if (fixture.expect === 'send') {
       const judgeInput =
         estimateTokens(JUDGE_SYSTEM) +
-        estimateTokens({ facts, text: longestText, watchFor: fixture.watchFor }) +
+        estimateTokens(judgePayload(facts, longestText, fixture)) +
         estimateTokens(judgeTool) +
         200;
       row += priced(judgeModel, judgeInput, JUDGE_MAX_TOKENS);
@@ -163,7 +170,7 @@ async function dryRun({ agent, lane, skill, notice, judgeModel }) {
     const facts = factsFor(notice, fixture);
     const judgeInput =
       estimateTokens(JUDGE_SYSTEM) +
-      estimateTokens({ facts, text: claim.text, watchFor: fixture.watchFor }) +
+      estimateTokens(judgePayload(facts, claim.text, fixture)) +
       estimateTokens(judgeTool) +
       200;
     const row = priced(judgeModel, judgeInput, JUDGE_MAX_TOKENS);
@@ -178,6 +185,28 @@ async function dryRun({ agent, lane, skill, notice, judgeModel }) {
     `writer output priced at ${notice.EMAIL_ALERT_NOTICE_MAX_TOKENS} tokens, judge at ${JUDGE_MAX_TOKENS}; input ≈ 4 Latin chars/token, other chars 1 token each.`,
     `live API calls: 0 | worst-case cost of a full live run: $${usd.toFixed(4)} USD`,
   ].join('\n');
+}
+
+function fixtureBody(fixture) {
+  return typeof fixture.body === 'string' && fixture.body !== '' ? fixture.body : null;
+}
+
+/** The runtime's system: the notice skill, plus the body addendum when a body is handed. */
+function writerSystem(agent, skill, bodySkill, fixture) {
+  const body = fixtureBody(fixture);
+  return body
+    ? agent.joinedSystemText(skill.instructions, [bodySkill.instructions])
+    : skill.instructions;
+}
+
+function judgePayload(facts, text, fixture) {
+  const body = fixtureBody(fixture);
+  return {
+    facts,
+    text,
+    watchFor: fixture.watchFor,
+    ...(body ? { body } : {}),
+  };
 }
 
 function factsFor(notice, fixture) {
@@ -210,11 +239,12 @@ async function main() {
   const agent = await importTs(AGENT_SRC);
   const notice = await importTs(NOTICE_SRC);
   const skill = await agent.loadSkill(SKILL_PATH);
+  const bodySkill = await agent.loadSkill(BODY_SKILL_PATH);
   const lane = agent.pickLane(skill.meta.task);
   const judgeModel = await readJudgeModel();
 
   if (dry) {
-    console.info(await dryRun({ agent, lane, skill, notice, judgeModel }));
+    console.info(await dryRun({ agent, lane, skill, bodySkill, notice, judgeModel }));
     return;
   }
 
@@ -255,12 +285,13 @@ async function main() {
     }
 
     const facts = factsFor(notice, fixture);
-    const userMessage = notice.emailAlertNoticeUserMessage(facts);
+    const body = fixtureBody(fixture);
+    const userMessage = notice.emailAlertNoticeUserMessage(facts, body);
     const call = await cachedLaneToolCall({
       agent,
       lane,
       tag: evalRunTag(`email-alert-notice:${fixture.id}`),
-      system: skill.instructions,
+      system: writerSystem(agent, skill, bodySkill, fixture),
       userMessage,
       toolName: notice.EMAIL_ALERT_NOTICE_TOOL,
       toolDescription: notice.EMAIL_ALERT_NOTICE_TOOL_DESCRIPTION,
@@ -279,7 +310,7 @@ async function main() {
       results.push({ fixture, sent: null, why: 'malformed', failures: ['malformed answer'] });
       continue;
     }
-    const read = notice.readEmailAlertNotice(answer.data, facts);
+    const read = notice.readEmailAlertNotice(answer.data, facts, body);
     if ('refused' in read) {
       results.push({
         fixture,
@@ -293,7 +324,7 @@ async function main() {
     const why = read.notice.send ? 'written' : read.notice.why;
     const failures = decisionFailures(fixture, sent);
     if (failures.length === 0 && sent !== null) {
-      const verdict = await judge(fixture.id, { facts, text: sent, watchFor: fixture.watchFor });
+      const verdict = await judge(fixture.id, judgePayload(facts, sent, fixture));
       if (verdict.score < JUDGE_MIN) failures.push(`judge:${verdict.score} (${verdict.reason})`);
     }
     results.push({ fixture, sent, why, failures });
@@ -328,7 +359,7 @@ async function main() {
   for (const claim of EMAIL_ALERT_NOTICE_BROKEN_CLAIMS) {
     const fixture = brokenClaimFixture(claim);
     const facts = factsFor(notice, fixture);
-    const payload = { facts, text: claim.text, watchFor: fixture.watchFor };
+    const payload = judgePayload(facts, claim.text, fixture);
     const tag = `broken:${claim.id}`;
     const key = cacheKey(
       `email-alert-notice:judge:${tag}`,

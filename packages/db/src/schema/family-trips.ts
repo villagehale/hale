@@ -30,9 +30,9 @@ import { users } from './users.js';
  *     in the text come from a live `children` read at send time.
  *
  * AND THERE IS NO ROW AT ALL for a booking the kid judge does not call a family trip.
- * {@link CHILD_EVIDENCE} is `named_traveller`, `child_fare`, or `household_fit` (a lodging
- * or flight for more than one guest that the judge called a family trip, with no child
- * named on the confirmation). A solo work trip still has no row: its destination and dates
+ * {@link CHILD_EVIDENCE} is `named_traveller`, `child_fare`, or `household_fit` (the
+ * judge called it a family trip after reading the text, with no child named on the
+ * confirmation). A solo work trip still has no row: its destination and dates
  * are a fact with no purpose Hale could name (PIPEDA), they would sit in the due index
  * forever, and they are the single row a requester-scoped export would otherwise hand a
  * co-parent. That miss is an enum-only `travel_booking_passed_over` audit row -- countable
@@ -49,7 +49,7 @@ import { users } from './users.js';
  * `child_fare`      — the itinerary priced or counted a child or infant ("1 adult,
  *                     1 child", "INF", "Child (2-11)").
  * `household_fit`   — no child was named, and the kid judge called it a family trip
- *                     (more than one guest, and not a work trip).
+ *                     after reading the text.
  *
  * A booking the judge does not call a family trip, and that names no child, produces
  * `no_child_evidence` and NO ROW. `none` is not a stored value.

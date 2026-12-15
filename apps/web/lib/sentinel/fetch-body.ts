@@ -1,8 +1,9 @@
 import type { GoogleFetch } from '~/lib/integrations/sync';
 
 /**
- * On-demand Gmail body fetch — the ONLY place this pipeline reads a full email
- * body. Built against E1's `GoogleFetch` seam (apps/web/lib/integrations/sync.ts)
+ * On-demand Gmail body fetch — the only place this pipeline reads a full email
+ * body. Callers are the sentinel and the family screen, which reads it before the
+ * scope judgment. Built against E1's `GoogleFetch` seam (apps/web/lib/integrations/sync.ts)
  * so it shares the same mockable shape as the read-only connector sync; this
  * function does not touch a token store or cursor, it just re-fetches one
  * message by id with a caller-supplied access token.
@@ -17,12 +18,18 @@ export const BODY_RETENTION = 'transient-per-extraction-call' as const;
 
 interface GmailMessagePart {
   mimeType?: string;
+  headers?: Array<{ name?: string; value?: string }>;
   body?: { data?: string };
   parts?: GmailMessagePart[];
 }
 
 interface GmailMessageFullResponse {
   payload?: GmailMessagePart;
+}
+
+export interface GmailPlainMessage {
+  plain: string;
+  from: string | null;
 }
 
 function decodeBase64Url(data: string): string {
@@ -54,28 +61,12 @@ function stripHtml(html: string): string {
     .trim();
 }
 
-/**
- * Fetch one Gmail message's plain-text body by id. Prefers `text/plain`; falls
- * back to a tag-stripped `text/html`; a message with neither part (and no
- * top-level body — rare, but a non-multipart message stores its body directly on
- * `payload.body`) returns an empty string rather than throwing, since a body-less
- * fetch is a legitimate (if unusual) email, not a caller error.
- */
-export async function fetchGmailMessageBody(
-  messageId: string,
-  accessToken: string,
-  googleFetch: GoogleFetch,
-): Promise<string> {
-  const res = await googleFetch(
-    `https://gmail.googleapis.com/gmail/v1/users/me/messages/${messageId}?format=full`,
-    accessToken,
-  );
-  if (!res.ok) {
-    throw new Error(`gmail messages.get ${res.status}`);
-  }
-  const data = (await res.json()) as GmailMessageFullResponse;
-  const payload = data.payload;
+function headerValue(part: GmailMessagePart | undefined, name: string): string {
+  const found = part?.headers?.find((header) => header.name?.toLowerCase() === name);
+  return typeof found?.value === 'string' ? found.value : '';
+}
 
+function plainTextOf(payload: GmailMessagePart | undefined): string {
   const plain = findPart(payload, 'text/plain');
   if (plain?.body?.data) return decodeBase64Url(plain.body.data);
 
@@ -86,4 +77,36 @@ export async function fetchGmailMessageBody(
   if (payload?.body?.data) return decodeBase64Url(payload.body.data);
 
   return '';
+}
+
+/**
+ * One full-message read: the plain-text body and the From header. Prefers
+ * `text/plain`; falls back to a tag-stripped `text/html`; a message with neither
+ * part returns an empty string rather than throwing, since a body-less fetch is
+ * a legitimate email, not a caller error.
+ */
+export async function fetchGmailPlainMessage(
+  messageId: string,
+  accessToken: string,
+  googleFetch: GoogleFetch,
+): Promise<GmailPlainMessage> {
+  const res = await googleFetch(
+    `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(messageId)}?format=full`,
+    accessToken,
+  );
+  if (!res.ok) {
+    throw new Error(`gmail messages.get ${res.status}`);
+  }
+  const data = (await res.json()) as GmailMessageFullResponse;
+  const from = headerValue(data.payload, 'from');
+  return { plain: plainTextOf(data.payload), from: from.length > 0 ? from : null };
+}
+
+/** The plain-text body only. The family screen uses {@link fetchGmailPlainMessage}. */
+export async function fetchGmailMessageBody(
+  messageId: string,
+  accessToken: string,
+  googleFetch: GoogleFetch,
+): Promise<string> {
+  return (await fetchGmailPlainMessage(messageId, accessToken, googleFetch)).plain;
 }

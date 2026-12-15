@@ -1,0 +1,65 @@
+{
+  "value": {
+    "verdicts": [
+      {
+        "ref": "c0",
+        "reason": "a swim activity naming the child Mia",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Mia"
+      },
+      {
+        "ref": "c1",
+        "reason": "a work 1:1 with someone who has a surname and a Product role, not the child Mia",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "c2",
+        "reason": "a birthday party named for the child Mia",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Mia"
+      },
+      {
+        "ref": "c3",
+        "reason": "an alumni dinner for the parent",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "e0",
+        "reason": "a scheduled 15-month checkup for Sebastian, using his nickname Seb and matching his age",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Sebastian"
+      },
+      {
+        "ref": "e1",
+        "reason": "a message sent by someone named Sebastian asking for coffee, which a 15-month-old would not send",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "e2",
+        "reason": "a library hold for a novel for grown-ups",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "e3",
+        "reason": "a Parent and Tot Swim notice matching one of the family's kid activities",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": null
+      }
+    ]
+  },
+  "latencyMs": 4773,
+  "inputTokens": 3120,
+  "outputTokens": 311
+}
