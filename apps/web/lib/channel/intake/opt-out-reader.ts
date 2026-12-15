@@ -1,5 +1,11 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
-import { type AgentClient, HAIKU_MODEL, type LaneConfig, pickLane } from '@hale/agent';
+import {
+  type AgentClient,
+  HAIKU_MODEL,
+  type LaneConfig,
+  PARENT_TEXT_MODEL,
+  pickLane,
+} from '@hale/agent';
 import { z } from 'zod';
 import {
   CRISIS_SITUATIONS,
@@ -283,8 +289,8 @@ export function createOptOutReader(
     // in 1937ms. Thinking off is the budget a classification can finish inside.
     const lane = pickLane(skill.meta.task);
     const lookup: LaneConfig =
-      lane.model === HAIKU_MODEL
-        ? { model: HAIKU_MODEL, thinking: 'disabled', effort: 'low' }
+      lane.model === HAIKU_MODEL || lane.model === PARENT_TEXT_MODEL
+        ? { model: lane.model, thinking: 'disabled', effort: 'low' }
         : lane;
     const { value } = await forceToolJson({
       client,

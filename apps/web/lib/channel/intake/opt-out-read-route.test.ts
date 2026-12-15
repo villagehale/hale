@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { OPT_OUT_READ_MODEL, optOutReadEnv } from './opt-out-read-route';
 
 describe('opt-out reader model', () => {
-  it('calls gemini-4-hydrogen at thinkingLevel low, not Haiku or gemini-3.8-flash', async () => {
+  it('calls gemini-4-hydrogen at thinkingLevel low', async () => {
     const env = optOutReadEnv({
       VERCEL_ENV: 'preview',
       GEMINI_API_KEY: 'AQ.test',
@@ -52,10 +52,10 @@ describe('opt-out reader model', () => {
       messages: [{ role: 'user', content: 'No thanks' }],
     } as never);
     expect(urls.some((url) => url.includes('claude-haiku'))).toBe(false);
-    expect(urls.some((url) => url.includes('gemini-3.8-flash'))).toBe(false);
     expect(urls.some((url) => url.includes('gemini-4-hydrogen'))).toBe(true);
     expect(JSON.parse(bodies[0] ?? '{}').generationConfig.thinkingConfig).toEqual({
       thinkingLevel: 'low',
+      includeThoughts: false,
     });
   });
 

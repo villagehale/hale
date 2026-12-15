@@ -80,8 +80,9 @@ export const CHANNEL_MESSAGE_RECEIVED_POLICY = 'singleton';
  * createQueue + updateQueue are run as a pair for exactly that reason.
  *
  * A `turn_timeout` is not this window. The drain retunes that job to
- * {@link TURN_CUTOVER_RETRY} before it fails, so a deadline miss retries within a few
- * minutes and then stops. Every other deferral keeps the long window below.
+ * {@link TURN_CUTOVER_RETRY} before it fails, so a deadline miss is due again
+ * immediately and the same drain claims it. Every other deferral keeps the
+ * long window below.
  */
 export const CHANNEL_MESSAGE_RECEIVED_RETRY = {
   retryLimit: 8,
@@ -92,16 +93,17 @@ export const CHANNEL_MESSAGE_RECEIVED_RETRY = {
 /**
  * How a turn that missed its deadline is re-driven.
  *
- * pg-boss draws each wait uniformly from `[delay·2^n, delay·2^(n+1))` seconds, where
- * `n` is the retry count already spent. With delay 20 that is about 20–40s, then
- * 40–80s, then 80–160s. `retryLimit` 3 is three re-drives after the first attempt, so
- * the parent is answered or the job dead-letters inside a few minutes. The queue's own
- * {@link CHANNEL_MESSAGE_RECEIVED_RETRY} stays the long window for every other deferral.
+ * Delay 0, no backoff. pg-boss then sets `start_after` to now, and the drain
+ * that just failed the job claims it on the next fetch. A 20s backoff left the
+ * retry for the minute cron (measured 32–117s after the deadline). `retryLimit`
+ * 3 is three re-drives after the first attempt; past that the job dead-letters.
+ * The queue's own {@link CHANNEL_MESSAGE_RECEIVED_RETRY} stays the long window
+ * for every other deferral.
  */
 export const TURN_CUTOVER_RETRY = {
   retryLimit: 3,
-  retryDelay: 20,
-  retryBackoff: true,
+  retryDelay: 0,
+  retryBackoff: false,
 } as const;
 
 /**

@@ -31,6 +31,13 @@ export function resolveTaskFallback(
   env?: Record<string, string | undefined>,
 ): ProviderModel | null;
 
+export function crossProviderPeer(
+  route: ProviderModel | null,
+  callerModel: string | null,
+  taskClass: string,
+  env?: Record<string, string | undefined>,
+): ProviderModel | null;
+
 export function triageEscalation(
   confidence: number | null | undefined,
   env?: Record<string, string | undefined>,

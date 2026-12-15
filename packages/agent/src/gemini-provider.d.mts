@@ -1,6 +1,5 @@
-/** Newest Flash-tier id. Change this one assignment to move every Flash lane. */
-export declare const GEMINI_FLASH_MODEL: 'gemini-3.8-flash';
-export declare const DEFAULT_GEMINI_RUNTIME_MODEL: string;
+/** Gemini used when a route names no model. */
+export declare const DEFAULT_GEMINI_RUNTIME_MODEL: 'gemini-4-hydrogen';
 export declare function geminiRuntimeAuth(env?: Record<string, string | undefined>): string;
 export declare function geminiRequestBody(
   params: Record<string, unknown>,

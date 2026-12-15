@@ -1126,6 +1126,105 @@ describe('channel.message.received', () => {
     expect(maxInFlight).toBe(1);
   });
 
+  /**
+   * Three texts from one parent, the second and third queued while the first
+   * turn is still running. Each next text is claimed when the previous turn
+   * ends, still one at a time, and not by waiting for the minute cron.
+   */
+  it('claims three rapid texts from one parent as each turn ends', async () => {
+    const queued = [
+      {
+        id: 'i1',
+        data: {
+          ...inbound('SM1'),
+          channel_message_id: '33333333-3333-4333-8333-333333333331',
+        },
+      },
+      {
+        id: 'i2',
+        data: {
+          ...inbound('SM2'),
+          channel_message_id: '33333333-3333-4333-8333-333333333332',
+        },
+      },
+      {
+        id: 'i3',
+        data: {
+          ...inbound('SM3'),
+          channel_message_id: '33333333-3333-4333-8333-333333333333',
+        },
+      },
+    ];
+    const waiting = [queued[0]];
+    const { boss } = makeFakeBoss({ [INBOUND]: [] });
+    (boss.fetch as ReturnType<typeof vi.fn>).mockImplementation(async (name: string) => {
+      if (name !== INBOUND) return [];
+      const next = waiting.shift();
+      return next ? [next] : [];
+    });
+    const seen: string[] = [];
+    const startedAt: number[] = [];
+    const finishedAt: number[] = [];
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const deps = makeDeps(boss, {
+      channelMessage: vi.fn(async (job: { provider_message_id: string }) => {
+        inFlight += 1;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        startedAt.push(Date.now());
+        seen.push(job.provider_message_id);
+        if (seen.length === 1) {
+          const second = queued[1];
+          const third = queued[2];
+          if (second) waiting.push(second);
+          if (third) waiting.push(third);
+        }
+        await new Promise((resolve) => setImmediate(resolve));
+        inFlight -= 1;
+        finishedAt.push(Date.now());
+      }),
+    });
+
+    const summary = await drainHotQueues(deps, { queues: INBOUND_TURN_QUEUES });
+
+    expect(seen).toEqual(['SM1', 'SM2', 'SM3']);
+    expect(maxInFlight).toBe(1);
+    expect(summary.processed).toBe(3);
+    expect(startedAt[1]! - finishedAt[0]!).toBeLessThan(1_000);
+    expect(startedAt[2]! - finishedAt[1]!).toBeLessThan(1_000);
+  });
+
+  it('claims the next text when the fetch after a turn loses its connection', async () => {
+    const queued = [
+      { id: 'i1', data: inbound('SM1') },
+      { id: 'i2', data: inbound('SM2') },
+    ];
+    const { boss } = makeFakeBoss({ [INBOUND]: [] });
+    let fetches = 0;
+    (boss.fetch as ReturnType<typeof vi.fn>).mockImplementation(async (name: string) => {
+      if (name !== INBOUND) return [];
+      fetches += 1;
+      if (fetches === 2) throw new Error('Connection terminated unexpectedly');
+      const next = queued.shift();
+      return next ? [next] : [];
+    });
+    const seen: string[] = [];
+    const deps = makeDeps(boss, {
+      channelMessage: vi.fn(async (job: { provider_message_id: string }) => {
+        seen.push(job.provider_message_id);
+      }),
+    });
+
+    const summary = await drainHotQueues(deps, { queues: INBOUND_TURN_QUEUES });
+
+    expect(seen).toEqual(['SM1', 'SM2']);
+    expect(summary.processed).toBe(2);
+    expect(deps.log.info).toHaveBeenCalledWith(
+      expect.objectContaining({ queue: INBOUND, claimed: 1 }),
+      'drain: claimed the next text after this turn',
+    );
+  });
+
   it('DROPS a schema-invalid inbound payload (never reaches the router)', async () => {
     const { boss, completed } = makeFakeBoss({
       [INBOUND]: [{ id: 'bad', data: { ...inbound('SM1'), family_id: 'not-a-uuid' } }],

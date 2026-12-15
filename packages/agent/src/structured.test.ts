@@ -2,7 +2,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import type { AgentClient } from './agent.js';
-import { HAIKU_MODEL, OPUS_MODEL, SONNET_MODEL, pickLane } from './model.js';
+import { OPUS_MODEL, PARENT_TEXT_MODEL, SONNET_MODEL, pickLane } from './model.js';
 import { cachedSystem } from './prompt-cache.js';
 import {
   StructuredOutputError,
@@ -116,7 +116,7 @@ describe('structuredRequest — the shape each 5.5 tier accepts', () => {
   };
 
   it.each([
-    ['screen', HAIKU_MODEL, { type: 'adaptive' }, 'medium'],
+    ['screen', PARENT_TEXT_MODEL, { type: 'adaptive' }, 'medium'],
     ['classify', SONNET_MODEL, { type: 'adaptive' }, 'high'],
     ['high-stakes-judgment', OPUS_MODEL, { type: 'adaptive' }, 'xhigh'],
   ] as const)(
@@ -133,7 +133,7 @@ describe('structuredRequest — the shape each 5.5 tier accepts', () => {
     },
   );
 
-  it('sends a schema the grammar cannot compile as a plain tool: forced on Haiku', () => {
+  it('sends a schema the grammar cannot compile as a plain tool: forced on the screen lane', () => {
     const req = structuredRequest({
       ...base,
       inputJsonSchema: OPEN_SCHEMA,
@@ -915,7 +915,7 @@ describe('forceToolJson — an optional abort signal rides as a request option (
     await args(client, { signal: new AbortController().signal });
     const body = create.mock.calls[0]?.[0] as unknown as Record<string, unknown>;
     expect(Object.keys(body)).not.toContain('signal');
-    expect(body.model).toBe(HAIKU_MODEL);
+    expect(body.model).toBe(PARENT_TEXT_MODEL);
     expect(body.max_tokens).toBe(20);
   });
 });

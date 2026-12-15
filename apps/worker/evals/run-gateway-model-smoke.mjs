@@ -4,8 +4,8 @@ import { installEvalSpendCap, spendCappedFetch } from './lib/harness.mjs';
 
 const ENDPOINT = 'https://ai-gateway.vercel.sh/v1/chat/completions';
 const MODELS = [
-  'google/gemini-3.5-flash-lite',
-  'google/gemini-3.8-flash',
+  'google/gemini-4-hydrogen',
+  'google/gemini-4-neon',
   'deepseek/deepseek-v4.1-flash',
   'zai/glm-5.3-flash',
   'openai/gpt-5.4-nano',

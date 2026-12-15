@@ -235,7 +235,7 @@ describe('the request', () => {
       Record<string, unknown>,
       { signal: AbortSignal },
     ];
-    expect(body.model).toBe('claude-haiku-5-5');
+    expect(body.model).toBe('gemini-4-hydrogen');
     expect(body.thinking).toEqual({ type: 'adaptive' });
     expect(options.signal).toBeInstanceOf(AbortSignal);
   });

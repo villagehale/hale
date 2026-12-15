@@ -844,10 +844,11 @@ export function recordUnmetIntent(database: Database) {
 }
 
 /**
- * The production lane. Every model stage — the screen, the general answer, and the
- * medical composer — shares ONE client resolver: they are calls on the same turn, and a
- * screen that could reach Anthropic while a composer could not is not a state worth being
- * able to represent.
+ * The production lane. The general answer, the medical composer, and the moment
+ * writer share `client`. A crisis moment is one of those writes and stays on that
+ * client. The screen read may take its own resolver (`screenClient`): it only
+ * classifies, and the router discards a coach draft when this read says the turn
+ * is not the coach's. Omit it and the read uses `client`, as before.
  *
  * It used to take a `pendingApprovals` reader as well, bound to the approvals query so
  * the count in the deflect could never disagree with the list a "YES 1" would hit. The
@@ -857,9 +858,10 @@ export function recordUnmetIntent(database: Database) {
 export function productionOffDomainLane(
   database: Database,
   client: () => AgentClient,
+  screenClient: () => AgentClient = client,
 ): OffDomainLane {
   return crisisMarkingLane(database, {
-    screen: createInboundLaneScreen(client),
+    screen: createInboundLaneScreen(screenClient),
     answer: createGeneralAnswer(client),
     today: async (familyId) => localDate(new Date(), await readFamilyTimezone(database, familyId)),
     place: (familyId) => readFamilyPlace(database, familyId),

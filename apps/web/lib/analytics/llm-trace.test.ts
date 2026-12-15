@@ -246,7 +246,7 @@ describe('with a key: one $ai_generation per call, privacy mode by default', () 
     const served = Symbol.for('hale.servedRoute');
     const failure = Object.assign(new Error('timeout'), { name: 'APIConnectionTimeoutError' });
     Object.defineProperty(failure, served, {
-      value: { provider: 'gemini', model: 'gemini-3.8-flash' },
+      value: { provider: 'gemini', model: 'gemini-4-hydrogen' },
     });
     const create = vi.fn(async (_params: unknown) => {
       throw failure;
@@ -260,7 +260,7 @@ describe('with a key: one $ai_generation per call, privacy mode by default', () 
     const sent = ph.capture.mock.calls[0]?.[0] as { properties: Record<string, unknown> };
     expect(sent.properties).toMatchObject({
       $ai_provider: 'gemini',
-      $ai_model: 'gemini-3.8-flash',
+      $ai_model: 'gemini-4-hydrogen',
       $ai_is_error: true,
       hale_stage: 'claim_read',
     });

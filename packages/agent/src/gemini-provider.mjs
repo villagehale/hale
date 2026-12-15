@@ -25,17 +25,14 @@ import {
   STREAM_IDLE_TIMEOUT_MS,
   fetchWithStreamIdle,
 } from './claude-provider.mjs';
+import { observeLlmClient } from './llm-call-log.mjs';
 
 /**
- * Newest Flash this key can call, as of 2026-12-10. Parent reply and hard
- * reasoning use gemini-4-hydrogen. Intake triage and the opt-out reader pin
- * that same model, and thinkingLevel stays low for both. The offline eval
- * reply judge stays on this Flash id. The kid-relevance first pass is Jev.
- * Inbound screen, claim read, memory infer, the fast reply, other background
- * extract, vision, and the signup agent read this Flash id.
+ * Gemini called when a route names no model. Every class default is
+ * gemini-4-hydrogen, gemini-4-neon, or gemini-4-carbon. The unset fallback
+ * is hydrogen. Jev is a separate client.
  */
-export const GEMINI_FLASH_MODEL = 'gemini-3.8-flash';
-export const DEFAULT_GEMINI_RUNTIME_MODEL = GEMINI_FLASH_MODEL;
+export const DEFAULT_GEMINI_RUNTIME_MODEL = 'gemini-4-hydrogen';
 const API_HOST = 'https://generativelanguage.googleapis.com';
 // Gemini counts thinking inside maxOutputTokens; Claude-sized budgets (400) would be
 // spent thinking. A floor keeps the visible text the call site asked for.
@@ -78,14 +75,26 @@ function supportsThinkingLevel(model) {
  * xhigh is the high-stakes-judgment lane. It used to fall through to low.
  *
  * gemini-4-hydrogen at medium holds the first bubble past the find budget.
- * Every parent reply stays at low, including Flash: medium on that lane is the
- * 30s screen read. Intake triage on hydrogen stays at low.
- * Find does not use a thinking level. thinkingLevel "minimal" is an HTTP 400
- * on hydrogen, and the measured setting is thinkingBudget 0.
+ * Parent replies stay at low, including Flash. So do hydrogen reads on the
+ * background classes: medium on that lane is the long screen read. Gemini 4
+ * rejects thinkingLevel MINIMAL. thinkingBudget 0 is a legal floor and is the
+ * find setting; those calls do not also send a thinking level. Other calls
+ * send thinkingLevel low and do not send both.
  */
+const HYDROGEN_LOW_CLASSES = new Set([
+  'background_classify_extract',
+  'vision_photos_flyers',
+  'triage_relevance',
+  'browser_signup_agent',
+  'eval_grader',
+]);
+
+function hydrogenLow(model, taskClass) {
+  return model === 'gemini-4-hydrogen' && HYDROGEN_LOW_CLASSES.has(taskClass);
+}
+
 function thinkingLevelFor(model, params, taskClass) {
-  if (taskClass === 'parent_reply') return 'low';
-  if (model === 'gemini-4-hydrogen' && taskClass === 'background_classify_extract') return 'low';
+  if (taskClass === 'parent_reply' || hydrogenLow(model, taskClass)) return 'low';
   const effort = params.output_config?.effort;
   if (params.thinking?.type === 'disabled' || !params.thinking) return 'low';
   if (effort === 'max' || effort === 'xhigh') return 'high';
@@ -98,7 +107,11 @@ function thinkingConfigFor(model, params, taskClass) {
   if (taskClass === 'find_search') return { thinkingBudget: 0 };
   const thinkingConfig = { thinkingLevel: thinkingLevelFor(model, params, taskClass) };
   // Thought summaries are not the reply. A parent-reply turn does not wait on them.
-  if (taskClass === 'parent_reply') thinkingConfig.includeThoughts = false;
+  // Neither does a hydrogen read on a background class. thinkingLevel MINIMAL
+  // is rejected; low with summaries off is the floor these calls send.
+  if (taskClass === 'parent_reply' || hydrogenLow(model, taskClass)) {
+    thinkingConfig.includeThoughts = false;
+  }
   return thinkingConfig;
 }
 
@@ -378,15 +391,35 @@ function stopReasonFor(finish, hasToolUse, blocked) {
   return 'end_turn';
 }
 
+function usageCount(value) {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
 function usageFrom(meta, searches, fetches) {
-  const cached = meta?.cachedContentTokenCount ?? 0;
-  const prompt = (meta?.promptTokenCount ?? 0) + (meta?.toolUsePromptTokenCount ?? 0);
+  const server = { web_search_requests: searches, web_fetch_requests: fetches };
+  if (!meta || typeof meta !== 'object') {
+    return {
+      input_tokens: null,
+      output_tokens: null,
+      cache_read_input_tokens: null,
+      cache_creation_input_tokens: null,
+      server_tool_use: server,
+    };
+  }
+  const cached = usageCount(meta.cachedContentTokenCount) ?? 0;
+  const prompt = (usageCount(meta.promptTokenCount) ?? 0) + (usageCount(meta.toolUsePromptTokenCount) ?? 0);
+  const candidates = usageCount(meta.candidatesTokenCount) ?? 0;
+  const thoughts = usageCount(meta.thoughtsTokenCount) ?? 0;
+  const promptKnown =
+    usageCount(meta.promptTokenCount) != null || usageCount(meta.toolUsePromptTokenCount) != null;
+  const outputKnown =
+    usageCount(meta.candidatesTokenCount) != null || usageCount(meta.thoughtsTokenCount) != null;
   return {
-    input_tokens: Math.max(0, prompt - cached),
-    output_tokens: (meta?.candidatesTokenCount ?? 0) + (meta?.thoughtsTokenCount ?? 0),
-    cache_read_input_tokens: cached,
+    input_tokens: promptKnown ? Math.max(0, prompt - cached) : null,
+    output_tokens: outputKnown ? candidates + thoughts : null,
+    cache_read_input_tokens: usageCount(meta.cachedContentTokenCount),
     cache_creation_input_tokens: 0,
-    server_tool_use: { web_search_requests: searches, web_fetch_requests: fetches },
+    server_tool_use: server,
   };
 }
 
@@ -677,9 +710,13 @@ export function createGeminiClient(options = {}) {
       throw transportError(err, signal, requestOptions.signal);
     }
     const candidate = payload?.candidates?.[0];
+    const echoed =
+      typeof payload?.modelVersion === 'string' && payload.modelVersion
+        ? payload.modelVersion
+        : model;
     return anthropicMessage(
       {
-        model,
+        model: echoed,
         parts: candidate?.content?.parts ?? [],
         finishReason: candidate?.finishReason,
         grounding: candidate?.groundingMetadata,
@@ -711,6 +748,7 @@ export function createGeminiClient(options = {}) {
       let urlContext;
       let usage;
       let responseId;
+      let echoed = model;
       let blocked = false;
       let blockIndex = -1;
       let textOpen = false;
@@ -734,6 +772,8 @@ export function createGeminiClient(options = {}) {
       };
       const onChunk = (chunk) => {
         responseId ??= chunk.responseId;
+        if (typeof chunk.modelVersion === 'string' && chunk.modelVersion)
+          echoed = chunk.modelVersion;
         if (chunk.usageMetadata) usage = chunk.usageMetadata;
         if (!chunk.candidates && chunk.promptFeedback?.blockReason) blocked = true;
         const candidate = chunk.candidates?.[0];
@@ -813,7 +853,7 @@ export function createGeminiClient(options = {}) {
       }
       closeText();
       const message = await anthropicMessage(
-        { model, parts, finishReason, grounding, urlContext, usage, blocked, responseId },
+        { model: echoed, parts, finishReason, grounding, urlContext, usage, blocked, responseId },
         { fetch: fetchImpl },
       );
       out.push({
@@ -827,22 +867,26 @@ export function createGeminiClient(options = {}) {
     return out;
   }
 
-  return {
-    timeout,
-    maxRetries,
-    messages: {
-      create,
-      stream,
-      countTokens: async (params) => {
-        const raw = JSON.stringify([
-          params?.system ?? '',
-          params?.messages ?? [],
-          params?.tools ?? [],
-        ]);
-        return { input_tokens: Math.max(1, Math.ceil(raw.length / 4)) };
+  return observeLlmClient(
+    {
+      timeout,
+      maxRetries,
+      messages: {
+        create,
+        stream,
+        countTokens: async (params) => {
+          const raw = JSON.stringify([
+            params?.system ?? '',
+            params?.messages ?? [],
+            params?.tools ?? [],
+          ]);
+          return { input_tokens: Math.max(1, Math.ceil(raw.length / 4)) };
+        },
       },
     },
-  };
+    'gemini',
+    { lane: taskClass },
+  );
 }
 
 /** A MessageStream-shaped object: async iterator, on/off, finalMessage, finalText, done. */

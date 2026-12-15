@@ -386,7 +386,5 @@ export const KAT_PROACTIVE_FIXTURES = [
   },
 ];
 
-/** The morning and evening skills now state the opening day, so P4 and P5 need a live
- * re-record. Cached-only skips a listed miss and fails if a listed id is still cached.
- * Remove an id after its live re-record is committed. */
-export const KAT_PROACTIVE_NEEDS_RERECORD = Object.freeze(['P4', 'P5']);
+/** No case is exempt. A cached-only miss fails until a live hydrogen recording is committed. */
+export const KAT_PROACTIVE_NEEDS_RERECORD = Object.freeze([]);

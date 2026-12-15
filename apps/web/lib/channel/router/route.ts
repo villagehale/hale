@@ -1,3 +1,4 @@
+import { resolveTaskRoute } from '@hale/agent';
 import { type Database, type UnmetIntentLane, schema, withQueryAbort } from '@hale/db';
 import type { DeepResearchPayload } from '@hale/tools-contracts';
 import { waitUntil } from '@vercel/functions';
@@ -122,6 +123,10 @@ import {
   settlePendingAsks,
 } from '~/lib/channel/off-domain/lane';
 import type { MedicalReplySource } from '~/lib/channel/off-domain/medical';
+import {
+  INBOUND_SCREEN_MODEL,
+  INBOUND_SCREEN_PROVIDER,
+} from '~/lib/channel/off-domain/screen-route';
 import {
   HELD_CONSENT_UNENDED,
   linqRefusedForCertain,
@@ -911,6 +916,18 @@ export class TurnDeferred extends Error {
   }
 }
 
+/**
+ * The screen finished this turn, or it failed the way it does today. The coach
+ * draft is not sent, and the failure path must not apologize or defer over the
+ * screen's own handling.
+ */
+class DraftDiscarded extends Error {
+  constructor() {
+    super('channel router: drafted reply discarded');
+    this.name = 'DraftDiscarded';
+  }
+}
+
 export type RouterStatus =
   /** The ledger row named by the job is gone — nothing to route. */
   | 'unknown_message'
@@ -1122,8 +1139,13 @@ function stageFields(
     handlerMs: stages.handlerMs,
     screenMs: stages.screenMs,
     screenCallMs: stages.screenCallMs,
+    screenProvider: stages.screenProvider,
+    screenModel: stages.screenModel,
     coachMs: stages.coachMs,
+    composedMs: stages.composedMs,
     coachCallMs: stages.coachCallMs,
+    coachProvider: stages.coachProvider,
+    coachModel: stages.coachModel,
   };
 }
 
@@ -1139,19 +1161,104 @@ interface TurnHandoff {
   settle: ((err: unknown) => Promise<RouterResult>) | null;
 }
 
+type RouteStageTimingKey =
+  | 'burstMs'
+  | 'resolverMs'
+  | 'handlerMs'
+  | 'screenMs'
+  | 'screenCallMs'
+  | 'coachMs'
+  | 'composedMs'
+  | 'coachCallMs';
+
 type RouteStageMs = {
   t0: number;
-  burstMs?: number;
-  resolverMs?: number;
-  handlerMs?: number;
-  screenMs?: number;
-  /** The screen call itself, not the offset from the start of the turn. */
-  screenCallMs?: number;
-  coachMs?: number;
-  /** The coach call itself, including a call that then defers. */
-  coachCallMs?: number;
-};
+  /** The screen read's configured provider and model, beside screenCallMs. */
+  screenProvider?: string;
+  screenModel?: string;
+  /** The coach reply's configured provider and model, beside coachCallMs. */
+  coachProvider?: string;
+  coachModel?: string;
+} & Partial<Record<RouteStageTimingKey, number>>;
 const routeStageMs = new Map<string, RouteStageMs>();
+
+type ScreenVerdict = Awaited<ReturnType<OffDomainLane['consider']>>;
+
+function openGate<T>(): {
+  promise: Promise<T>;
+  settle: (value: T) => void;
+  fail: (err: unknown) => void;
+} {
+  let settled = false;
+  let settle!: (value: T) => void;
+  let fail!: (err: unknown) => void;
+  const promise = new Promise<T>((resolve, reject) => {
+    settle = (value) => {
+      if (settled) return;
+      settled = true;
+      resolve(value);
+    };
+    fail = (err) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    };
+  });
+  return { promise, settle, fail };
+}
+
+/** The screen read's pin, and the coach reply's configured route. Names and
+ * models only: the env object that carries keys is never logged. */
+function noteCoachRoute(stages: RouteStageMs): void {
+  try {
+    const route = resolveTaskRoute('parent_reply', process.env, 'runtime');
+    stages.coachProvider = route.provider;
+    stages.coachModel = route.model ?? 'unset';
+  } catch (err) {
+    stages.coachProvider = 'unset';
+    stages.coachModel = 'unset';
+    console.error(
+      { err: err instanceof Error ? err.name : 'unknown' },
+      'channel router: coach route unreadable',
+    );
+  }
+}
+
+/**
+ * The screen, including the timeout that fails open to the coach. Any other
+ * error is the same failure as before: the caller discards the draft and
+ * rethrows it.
+ */
+async function readScreenVerdict(
+  deps: ChannelRouterDeps,
+  job: ChannelMessageReceivedJob,
+  input: Parameters<OffDomainLane['consider']>[0],
+  stages: RouteStageMs,
+  markScreen: () => void,
+): Promise<ScreenVerdict> {
+  stages.screenProvider = INBOUND_SCREEN_PROVIDER;
+  stages.screenModel = INBOUND_SCREEN_MODEL;
+  const screenStarted = deps.now().getTime();
+  try {
+    const verdict = await withTimeout(
+      deps.offDomain.consider(input),
+      OFF_DOMAIN_BUDGET_MS,
+      OFF_DOMAIN_TIMEOUT,
+    );
+    markScreen();
+    return verdict;
+  } catch (err) {
+    if (!isCallTimeout(err)) throw err;
+    deps.log.warn(
+      { familyId: job.family_id, outcome: OFF_DOMAIN_TIMEOUT },
+      'channel router: off-domain screen timed out',
+    );
+    await noteUnanswered(deps, job, OFF_DOMAIN_TIMEOUT);
+    return { status: 'in_domain', fallback: null };
+  } finally {
+    stages.screenCallMs = deps.now().getTime() - screenStarted;
+  }
+}
 
 async function routeChannelMessageInner(
   deps: ChannelRouterDeps,
@@ -1162,7 +1269,7 @@ async function routeChannelMessageInner(
   const now = deps.now();
   const stages: RouteStageMs = { t0: now.getTime() };
   routeStageMs.set(job.channel_message_id, stages);
-  const mark = (key: Exclude<keyof RouteStageMs, 't0'>) => {
+  const mark = (key: RouteStageTimingKey) => {
     stages[key] = deps.now().getTime() - stages.t0;
   };
 
@@ -1279,7 +1386,11 @@ async function routeChannelMessageInner(
     outboundAttempted = false;
     handoff.happened = false;
   };
+  // A sentence sent before a page read is not the turn's claim. The claim lands
+  // once, with the reply the parent actually got.
+  let suppressClaim = false;
   const claimAnswer = async (reached: 'parent_reached' | 'nothing_sent' = 'parent_reached') => {
+    if (suppressClaim) return;
     answered = true;
     const claim = await deps.turns.recordAnswered({
       familyId: job.family_id,
@@ -2124,140 +2235,50 @@ async function routeChannelMessageInner(
     }
 
     // GATE 4 — the family's week, or the world. The screen reads the LEDGER body (the same
-    // words the handlers just declined), stamps its verdict on that same row, and either
-    // answers it briefly or hands over one of the two fixed doors — so an off-domain turn
-    // costs the screen and the lane's own calls and no coach turn at all. An in-domain
-    // verdict, including every fail-open one, falls through untouched.
-    let verdict: Awaited<ReturnType<OffDomainLane['consider']>>;
-    const screenStarted = deps.now().getTime();
-    try {
-      verdict = await withTimeout(
-        deps.offDomain.consider({
-          ...(screenRead ? { reading: screenRead } : {}),
-          familyId: job.family_id,
-          parentUserId: job.parent_user_id,
-          channelMessageId: job.channel_message_id,
-          text: context.body,
-          now,
-          // The route is this text's own ledger row (wiring.ts): its channel, and the chat
-          // on the one channel that has chats. The group bit is the door's own, and absent
-          // when the job does not say.
-          thread: {
-            channel: route.channel,
-            providerChatId: route.channel === 'imessage' ? route.chatId : null,
-            inGroup: job.in_group,
-          },
-        }),
-        OFF_DOMAIN_BUDGET_MS,
-        OFF_DOMAIN_TIMEOUT,
-      );
-      mark('screenMs');
-    } catch (err) {
-      if (!isCallTimeout(err)) throw err;
-      deps.log.warn(
-        { familyId: job.family_id, outcome: OFF_DOMAIN_TIMEOUT },
-        'channel router: off-domain screen timed out',
-      );
-      await noteUnanswered(deps, job, OFF_DOMAIN_TIMEOUT);
-      verdict = { status: 'in_domain', fallback: null };
-    } finally {
-      stages.screenCallMs = deps.now().getTime() - screenStarted;
-    }
-    // The screen already read the parent's words. This turn is answered in the language
-    // it came in; the tags only feed the one language Hale writes to this parent in
-    // unprompted, which moves on an explicit ask or a run of texts, never on one
-    // (parent-language.ts). Both doors count. A timeout verdict has no tag.
-    if (
-      verdict.status !== 'unwritten' &&
-      (typeof verdict.language === 'string' || typeof verdict.languageRequest === 'string')
-    ) {
-      const observed = await observeParentLanguage(deps.database, {
-        familyId: turn.familyId,
-        parentUserId: turn.parentUserId,
-        seen: verdict.language ?? null,
-        requested: verdict.languageRequest ?? null,
-      });
-      deps.log.info(
-        {
-          familyId: job.family_id,
-          outcome: observed.status,
-          ...(observed.status === 'not_written' ? { reason: observed.reason } : {}),
-          ...(observed.status === 'switched' ? { why: observed.why } : {}),
+    // words the handlers just declined) BESIDE the coach. Only the send waits. An
+    // off-domain or crisis verdict discards the draft and this block does what it did
+    // before: the lane's reply, or an unwritten moment. A timeout still fails open to
+    // the coach. Any other screen error discards the draft and throws.
+    const gate = openGate<ScreenVerdict>();
+    const screenPromise = readScreenVerdict(
+      deps,
+      job,
+      {
+        ...(screenRead ? { reading: screenRead } : {}),
+        familyId: job.family_id,
+        parentUserId: job.parent_user_id,
+        channelMessageId: job.channel_message_id,
+        text: context.body,
+        now,
+        // The route is this text's own ledger row (wiring.ts): its channel, and the chat
+        // on the one channel that has chats. The group bit is the door's own, and absent
+        // when the job does not say.
+        thread: {
+          channel: route.channel,
+          providerChatId: route.channel === 'imessage' ? route.chatId : null,
+          inGroup: job.in_group,
         },
-        'channel router: parent language',
-      );
-    }
-    if (turn.body.trim()) {
-      try {
-        const stored = await rememberVolunteeredBirthDates(deps.database, {
-          familyId: turn.familyId,
-          parentUserId: turn.parentUserId,
-          text: turn.body,
-          now: deps.now(),
-        });
-        if (stored > 0) {
-          deps.log.info({ count: stored }, 'channel router: exact birth date stored');
-        }
-      } catch (err) {
-        deps.log.warn(
-          { reason: err instanceof Error ? err.name : 'unknown' },
-          'channel router: birth date not stored',
-        );
-      }
-    }
-    if (verdict.status === 'unwritten') {
-      deps.log.error(
-        { familyId: job.family_id, moment: verdict.moment, reason: verdict.reason },
-        'channel router: moment reply unwritten',
-      );
-      // A crisis nobody could answer reaches a human now, not on the re-drive.
-      await pageUnwrittenCrisis(deps, job, verdict, 'router moment');
-      try {
-        await deps.turns.recordDeferred({
-          familyId: job.family_id,
-          parentUserId: job.parent_user_id,
-          channelMessageId: job.channel_message_id,
-          reason: 'moment_unwritten',
-        });
-      } catch (ledgerErr) {
-        deps.log.error(
-          { code: ledgerErr instanceof Error ? ledgerErr.name : 'unknown' },
-          'channel router: could not record the unwritten moment',
-        );
-      }
-      throw new TurnDeferred('moment_unwritten', new Error(`moment_unwritten:${verdict.moment}`));
-    }
-    if (verdict.status === 'deflected') {
-      await answer(
-        verdict.reply,
-        verdict.medicalSource,
-        verdict.replySource,
-        null,
-        undefined,
-        verdict.pendingAsk,
-        // A crisis counts as answered once the transport accepted its reply, never before,
-        // so a held copy whose reply never left is still answered late (VIL-602).
-        verdict.crisisReply
-          ? () => noteCrisisReplySent(deps.database, job.provider_message_id, deps.now())
-          : undefined,
-        null,
-        false,
-        verdict.safetyReply === true,
-      );
-      return done(deps, job, {
-        status: 'deflected',
-        handler: null,
-        conversationId,
-        lane: verdict.lane,
-      });
-    }
-
-    // await, not a bare return: a returned promise would run this finally before
-    // the coach finished, and the bubble would drop at the start of the think.
-    const coachResult = await runAgentTurn(deps, {
+      },
+      stages,
+      () => mark('screenMs'),
+    );
+    noteCoachRoute(stages);
+    const leading: { body: string | null; sent: SentAnswer | null } = {
+      body: null,
+      sent: null,
+    };
+    const coachArgs = {
       job,
       turn,
-      answer: (bubbles, threadSource, how) =>
+      answer: (
+        bubbles: readonly string[],
+        threadSource: schema.MessageSource | null,
+        how?: {
+          voiceMemo?: true;
+          stamps?: readonly (SendStamp | undefined)[];
+          reaction?: ReactionPlan;
+        },
+      ) =>
         bubbles.length > 1
           ? answerBubbles(bubbles, threadSource, how?.voiceMemo === true, how?.stamps)
           : answer(
@@ -2283,19 +2304,185 @@ async function routeChannelMessageInner(
       // silence-plus-an-apology would read as Hale ignoring a decision the parent made.
       questions: natural.questions,
       unplacedAnswer: natural.status === 'unplaced' ? natural.answer : null,
-      audience: inGroup ? 'group' : 'direct',
+      audience: (inGroup ? 'group' : 'direct') as 'group' | 'direct',
       replyBubbles: bubblesLit,
-      ...(groupKatVoice ? { groupKatVoice: true } : {}),
+      ...(groupKatVoice ? { groupKatVoice: true as const } : {}),
       reactions: !inGroup && reactionsLitFor(route, job),
       cardRoute: inGroup ? null : route,
       groupChatId: inGroup && route.channel === 'imessage' ? route.chatId : null,
-      askLanguage:
-        acceptReplyLanguage(verdict.languageRequest) ?? acceptReplyLanguage(verdict.language),
+      askLanguage: null as string | null,
+      gateSend: async () => {
+        const screened = await gate.promise;
+        return screened.status === 'in_domain';
+      },
+      // The model's own sentence, sent before find_activities opens pages.
+      // A sentence that asserts a ledger row waits for the claim gate. A
+      // screen that is not in-domain throws, and nothing here is sent.
+      leading,
+      deliverLeading: async (text: string) => {
+        if (leading.body !== null) return;
+        if (extractStateClaims(text).length > 0) return;
+        if (extractStateClaims(text, { registrationDateHanded: false }).length > 0) return;
+        if ((await gate.promise).status !== 'in_domain') throw new DraftDiscarded();
+        suppressClaim = true;
+        try {
+          leading.sent = await answer(text);
+          leading.body = text;
+        } finally {
+          suppressClaim = false;
+        }
+      },
       markCoach: () => mark('coachMs'),
       ...(findTurnReading ? { findTurnReading } : {}),
-    });
+    };
+    const coachPromise = runAgentTurn(deps, coachArgs);
+    // Attached before the first await, so a screen failure cannot leave this rejection
+    // unhandled while the caller rethrows it.
+    const coachSettled = coachPromise.then(
+      (result) => ({ ok: true as const, result }),
+      (err: unknown) => ({ ok: false as const, err }),
+    );
+    const discardDraft = async () => {
+      const outcome = await coachSettled;
+      if (outcome.ok) {
+        deps.log.error(
+          { outcome: 'draft_not_discarded' },
+          'channel router: a screened-out turn still sent the coach draft',
+        );
+        return;
+      }
+      if (outcome.err instanceof DraftDiscarded) return;
+      deps.log.info(
+        { err: outcome.err instanceof Error ? outcome.err.name : 'unknown' },
+        'channel router: discarded draft ended without a send',
+      );
+    };
+    let verdict: ScreenVerdict;
+    try {
+      verdict = await screenPromise;
+    } catch (err) {
+      gate.fail(err);
+      await coachSettled;
+      throw err;
+    }
+    // The screen already read the parent's words. This turn is answered in the language
+    // it came in; the tags only feed the one language Hale writes to this parent in
+    // unprompted, which moves on an explicit ask or a run of texts, never on one
+    // (parent-language.ts). Both doors count. A timeout verdict has no tag.
+    if (
+      verdict.status !== 'unwritten' &&
+      (typeof verdict.language === 'string' || typeof verdict.languageRequest === 'string')
+    ) {
+      try {
+        const observed = await observeParentLanguage(deps.database, {
+          familyId: turn.familyId,
+          parentUserId: turn.parentUserId,
+          seen: verdict.language ?? null,
+          requested: verdict.languageRequest ?? null,
+        });
+        deps.log.info(
+          {
+            familyId: job.family_id,
+            outcome: observed.status,
+            ...(observed.status === 'not_written' ? { reason: observed.reason } : {}),
+            ...(observed.status === 'switched' ? { why: observed.why } : {}),
+          },
+          'channel router: parent language',
+        );
+      } catch (err) {
+        gate.fail(err);
+        await coachSettled;
+        throw err;
+      }
+    }
+    if (turn.body.trim()) {
+      try {
+        const stored = await rememberVolunteeredBirthDates(deps.database, {
+          familyId: turn.familyId,
+          parentUserId: turn.parentUserId,
+          text: turn.body,
+          now: deps.now(),
+        });
+        if (stored > 0) {
+          deps.log.info({ count: stored }, 'channel router: exact birth date stored');
+        }
+      } catch (err) {
+        deps.log.warn(
+          { reason: err instanceof Error ? err.name : 'unknown' },
+          'channel router: birth date not stored',
+        );
+      }
+    }
+    if (verdict.status === 'unwritten') {
+      // Open the gate before the page, so the coach drops its draft instead of
+      // waiting out the page, and a throw below cannot leave it waiting.
+      gate.settle(verdict);
+      try {
+        deps.log.error(
+          { familyId: job.family_id, moment: verdict.moment, reason: verdict.reason },
+          'channel router: moment reply unwritten',
+        );
+        // A crisis nobody could answer reaches a human now, not on the re-drive.
+        await pageUnwrittenCrisis(deps, job, verdict, 'router moment');
+        try {
+          await deps.turns.recordDeferred({
+            familyId: job.family_id,
+            parentUserId: job.parent_user_id,
+            channelMessageId: job.channel_message_id,
+            reason: 'moment_unwritten',
+          });
+        } catch (ledgerErr) {
+          deps.log.error(
+            { code: ledgerErr instanceof Error ? ledgerErr.name : 'unknown' },
+            'channel router: could not record the unwritten moment',
+          );
+        }
+      } finally {
+        await discardDraft();
+      }
+      throw new TurnDeferred('moment_unwritten', new Error(`moment_unwritten:${verdict.moment}`));
+    }
+    if (verdict.status === 'deflected') {
+      gate.settle(verdict);
+      try {
+        await answer(
+          verdict.reply,
+          verdict.medicalSource,
+          verdict.replySource,
+          null,
+          undefined,
+          verdict.pendingAsk,
+          // A crisis counts as answered once the transport accepted its reply, never before,
+          // so a held copy whose reply never left is still answered late (VIL-602).
+          verdict.crisisReply
+            ? () => noteCrisisReplySent(deps.database, job.provider_message_id, deps.now())
+            : undefined,
+          null,
+          false,
+          verdict.safetyReply === true,
+        );
+      } finally {
+        await discardDraft();
+      }
+      return done(deps, job, {
+        status: 'deflected',
+        handler: null,
+        conversationId,
+        lane: verdict.lane,
+      });
+    }
+
+    // The language is known before the send. The coach may already be waiting on
+    // the gate, so this is set before the gate opens.
+    coachArgs.askLanguage =
+      acceptReplyLanguage(verdict.languageRequest) ?? acceptReplyLanguage(verdict.language);
+    gate.settle(verdict);
+    // await, not a bare return: a returned promise would run this finally before
+    // the coach finished, and the bubble would drop at the start of the think.
+    const settled = await coachSettled;
+    if (!settled.ok) throw settled.err;
     handedFind = true;
-    return coachResult;
+    return settled.result;
   } finally {
     if (!handedFind) findAbort.abort();
     await stopTyping();
@@ -2951,12 +3138,26 @@ async function runAgentTurn(
     /** VIL-477 — the Linq group this turn is in, or null on a 1:1 / SMS turn. */
     groupChatId?: string | null;
     /** The language the parent explicitly asked for in this text, else the tag the screen
-     * read off it, else null. An activity promise this turn makes is recorded with it. */
+     * read off it, else null. An activity promise this turn makes is recorded with it.
+     * The screen may still be reading when this turn starts, so the caller sets it
+     * before the send gate opens. */
     askLanguage: string | null;
+    /**
+     * Resolves once the off-domain screen has a verdict. False discards this draft:
+     * the screen's own handling sends. A rejection is the screen failing as it does
+     * today, and this turn must not send, apologize, or defer.
+     */
+    gateSend?: () => Promise<boolean>;
     /** Stamp coachMs on this turn's latency log before `done` writes it. */
     markCoach: () => void;
     /** The find-turn read, started beside the screen. The coach awaits it. */
     findTurnReading?: Promise<FindTurnReading>;
+    /**
+     * Sends the model's sentence before a find opens pages. The same object
+     * records what went out, so the reply is not sent a second time.
+     */
+    leading?: { body: string | null; sent: SentAnswer | null };
+    deliverLeading?: (text: string) => Promise<void>;
   },
 ): Promise<RouterResult> {
   const finish = (result: RouterResult) => {
@@ -2995,10 +3196,21 @@ async function runAgentTurn(
       const coachStages = routeStageMs.get(args.job.channel_message_id);
       if (!coachStages) return;
       coachStages.coachCallMs = deps.now().getTime() - coachStarted;
+      // Cumulative from the turn's start, the instant compose returned. The
+      // send and anything between it and this line (the screen gate, an effect
+      // read) sit after this mark.
+      coachStages.composedMs = deps.now().getTime() - coachStages.t0;
       if (coachStages.coachMs === undefined) {
         coachStages.coachMs = deps.now().getTime() - coachStages.t0;
       }
     });
+    // The draft exists. Nothing is sent until the screen has said this turn is
+    // the coach's. A discard throws before the empty-reply claim too, so a fast
+    // empty coach cannot claim a crisis turn.
+    if (args.gateSend) {
+      const allowed = await args.gateSend();
+      if (!allowed) throw new DraftDiscarded();
+    }
     // VIL-616: a reply written after reading an email may repeat the sender's words, so
     // its thread row says so and the nightly memory writer leaves it out.
     // VIL-792: so may a reply about a page, or one written while the ask about it stands,
@@ -3029,6 +3241,12 @@ async function runAgentTurn(
         lane: null,
       });
     }
+    const echoed =
+      args.leading?.sent !== null &&
+      args.leading?.sent !== undefined &&
+      args.leading.body !== null &&
+      reply.trim() === args.leading.body.trim();
+    if (echoed) await args.claimSilent?.('parent_reached');
     const card = experienceCardDelivery(reply, experienceCard ?? null, args.cardRoute ?? null);
     const text = card ? card.text : reply;
     // A line break is a bubble boundary only on a turn lit for bubbles. Anywhere else it
@@ -3132,24 +3350,27 @@ async function runAgentTurn(
     };
     // A card turn stays text: the card rides beside the words (VIL-495 Design lock).
     const stamps = signupStamps(deps, args.turn, signupOffers ?? [], bubbles);
-    const sent = await args
-      .answer(bubbles, threadSource, {
-        ...(voiceMemo === true && !card ? { voiceMemo: true as const } : {}),
-        ...(stamps.some((stamp) => stamp !== undefined) ? { stamps } : {}),
-        ...(reaction && reaction.kind !== 'none' ? { reaction } : {}),
-      })
-      .catch(async (err: unknown) => {
-        if (err instanceof ReplySetIncomplete) {
-          if (err.lastSentId !== null) await keepWhatTheAnswerOwes(err.lastSentId);
-          else if (activityPromise || spotWatch || mints.length > 0) {
-            deps.log.error(
-              { outcome: 'owed_rows_unwritten', reason: 'no_ledger_row' },
-              'channel router: the answer stopped partway with no bubble on record - what it owes is not written',
-            );
-          }
-        }
-        throw err;
-      });
+    const alreadySent = echoed ? (args.leading?.sent ?? null) : null;
+    const sent = alreadySent
+      ? alreadySent
+      : await args
+          .answer(bubbles, threadSource, {
+            ...(voiceMemo === true && !card ? { voiceMemo: true as const } : {}),
+            ...(stamps.some((stamp) => stamp !== undefined) ? { stamps } : {}),
+            ...(reaction && reaction.kind !== 'none' ? { reaction } : {}),
+          })
+          .catch(async (err: unknown) => {
+            if (err instanceof ReplySetIncomplete) {
+              if (err.lastSentId !== null) await keepWhatTheAnswerOwes(err.lastSentId);
+              else if (activityPromise || spotWatch || mints.length > 0) {
+                deps.log.error(
+                  { outcome: 'owed_rows_unwritten', reason: 'no_ledger_row' },
+                  'channel router: the answer stopped partway with no bubble on record - what it owes is not written',
+                );
+              }
+            }
+            throw err;
+          });
     const { channelMessageId } = sent;
     // WHAT THE PARENT GOT: the reply, or nothing when a tapback or another moment stood in
     // for its words. The offer read and the workstream below read this, never the reply.
@@ -3325,6 +3546,18 @@ async function runAgentTurn(
       lane: null,
     });
   } catch (err) {
+    // A discarded draft, or a screen that failed, never apologizes or defers.
+    // The caller sends the screen's reply, or rethrows the screen's error.
+    if (args.gateSend) {
+      if (err instanceof DraftDiscarded) throw err;
+      try {
+        const allowed = await args.gateSend();
+        if (!allowed) throw new DraftDiscarded();
+      } catch (gateErr) {
+        if (gateErr instanceof DraftDiscarded) throw gateErr;
+        throw gateErr;
+      }
+    }
     // VIL-680: the tapback was the whole answer and landed, and its ledger row did not.
     // It answered, so nothing more is sent; the turn is claimed so a redelivery never
     // asks the coach again.
@@ -3710,6 +3943,7 @@ async function composeReconciledReply(
     groupKatVoice?: boolean;
     reactions?: boolean;
     findTurnReading?: Promise<FindTurnReading>;
+    deliverLeading?: (text: string) => Promise<void>;
   },
   view: Promise<ReconcileView>,
 ): Promise<
@@ -3742,6 +3976,7 @@ async function composeReconciledReply(
         ...(args.groupKatVoice ? { groupKatVoice: true } : {}),
         ...(args.reactions ? { reactions: true } : {}),
         ...(args.findTurnReading ? { findTurnReading: args.findTurnReading } : {}),
+        ...(args.deliverLeading ? { deliverLeading: args.deliverLeading } : {}),
       },
       rejected,
     );

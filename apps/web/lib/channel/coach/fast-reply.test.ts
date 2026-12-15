@@ -26,13 +26,13 @@ describe('fast reply client', () => {
       model: FAST_REPLY_FALLBACK_MODEL,
     });
     expect(FAST_REPLY_MODEL).toBe('gemini-4-hydrogen');
-    expect(env.MODEL_ROUTE_PARENT_REPLY).not.toContain('gemini-3.8-flash');
+    expect(env.MODEL_ROUTE_PARENT_REPLY).toBe(`gemini:${FAST_REPLY_MODEL}`);
   });
 
-  it('replaces a banned flash pin with the parent_reply model', () => {
+  it('replaces a process parent_reply pin with the fast-reply model', () => {
     const env = fastReplyRouteEnv({
       ...KEYS,
-      MODEL_ROUTE_PARENT_REPLY: 'gemini:gemini-3.8-flash',
+      MODEL_ROUTE_PARENT_REPLY: 'gemini:gemini-4-carbon',
     });
     expect(resolveTaskRoute('parent_reply', env).model).toBe('gemini-4-hydrogen');
     expect(env.MODEL_FALLBACK_PARENT_REPLY).toContain(FAST_REPLY_FALLBACK_MODEL);
@@ -59,7 +59,6 @@ describe('fast reply client', () => {
       error.mockRestore();
     }
     expect(hosts[0]).toContain('gemini-4-hydrogen');
-    expect(hosts[0]).not.toContain('gemini-3.8-flash');
     expect(hosts[1]).toContain('bedrock');
     expect(hosts[1]).toContain('claude-opus-4-6-v1');
     expect(hosts.some((href) => href.includes('ai-gateway.vercel.sh'))).toBe(false);

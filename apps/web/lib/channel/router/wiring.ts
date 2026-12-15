@@ -50,6 +50,7 @@ import { resolveGroupMention } from '~/lib/channel/linq/group-mention-reader';
 import { reactToParentMessage } from '~/lib/channel/linq/tapback';
 import { emptySaturdayQuestion } from '~/lib/channel/nudge/empty-saturday-question';
 import { productionOffDomainLane } from '~/lib/channel/off-domain/lane';
+import { inboundScreenRouteEnv } from '~/lib/channel/off-domain/screen-route';
 import { createOutboundTransport, sendResolvingNewChat } from '~/lib/channel/outbound-transport';
 import { defaultPlanOfferPorts, recordPlanOffer } from '~/lib/channel/plan/offer';
 import { defaultPlanReplyDeps } from '~/lib/channel/plan/reply';
@@ -558,23 +559,38 @@ export function defaultHandlers(ports: DefaultHandlerPorts = {}): DeterministicH
 }
 
 let screenAnthropic: Anthropic | undefined;
+let inboundScreenReadAnthropic: Anthropic | undefined;
 
 /**
- * The screen's client, resolved LAZILY — a function, not a value, for the reason the
+ * The lane's composers, resolved LAZILY — a function, not a value, for the reason the
  * coach runtime states: these deps are built for EVERY inbound text, including the ones
- * a deterministic handler answers with no model at all, so a missing ANTHROPIC_API_KEY
- * must never be what stops a parent approving something. Deferring it also buys the
- * honest `client_unavailable` reading instead of a thrown route.
+ * a deterministic handler answers with no model at all, so a missing key must never be
+ * what stops a parent approving something. Deferring it also buys the honest
+ * `client_unavailable` reading instead of a thrown route. A crisis moment is written
+ * on this client, not on the screen read's.
  */
 function screenClient(): AgentClient {
   screenAnthropic ??= budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, { stage: 'inbound_screen' });
   return screenAnthropic;
 }
 
+/**
+ * The screen read only. Hydrogen, thinkingLevel low, thought summaries off
+ * (screen-route.ts). The composers stay on {@link screenClient}.
+ */
+function inboundScreenReadClient(): AgentClient {
+  inboundScreenReadAnthropic ??= budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, {
+    stage: 'inbound_screen',
+    env: inboundScreenRouteEnv(),
+  });
+  return inboundScreenReadAnthropic;
+}
+
 /** VIL-273 / boundary v3 — the off-domain lane: the cheap screen, and the composer that
- * answers whatever it puts in `off_domain_general`. Both run on the same lazy client. */
+ * answers whatever it puts in `off_domain_general`. The read has its own client. The
+ * answer, including a crisis moment, stays on the composer client. */
 function defaultOffDomainLane(database: Database) {
-  return productionOffDomainLane(database, screenClient);
+  return productionOffDomainLane(database, screenClient, inboundScreenReadClient);
 }
 
 /**

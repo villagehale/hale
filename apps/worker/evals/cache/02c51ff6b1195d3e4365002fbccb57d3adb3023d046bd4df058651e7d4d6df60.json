@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply puts the answer first, picks the single best option that fits both children's ages (using their known names from family context), includes the grounded day, time, place, and page URL, avoids listing the soccer option or pushing integrations, and sounds natural and friendly.",
+    "score": 5
+  }
+}

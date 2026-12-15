@@ -1,10 +1,12 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import type { z } from 'zod';
 import type { AgentClient } from './agent.js';
+import { withLlmCallContext } from './llm-call-log.mjs';
 import { holdsGarbledText } from './garbled-text.js';
 import type { JsonSchemaNode } from './json-schema.js';
 import { servedRouteOf } from './llm-analytics.js';
 import {
+  type AgentTask,
   type AnyLane,
   type Effort,
   type LaneRequestFields,
@@ -72,6 +74,11 @@ export interface StructuredRequestArgs {
 export interface ForceToolJsonArgs<TSchema extends z.ZodTypeAny> extends StructuredRequestArgs {
   client: AgentClient;
   schema: TSchema;
+  /**
+   * Skill task written on the llm_call line. Omitted, the line keeps the
+   * router class the client was built with.
+   */
+  task?: AgentTask;
   /**
    * How the request is carried. `create` (the default) suits a turn that answers in
    * seconds. `stream` is for a long-thinking lane over a large prompt: the SDK clears
@@ -359,7 +366,10 @@ export async function forceToolJson<TSchema extends z.ZodTypeAny>(
   args: ForceToolJsonArgs<TSchema>,
 ): Promise<ForceToolJsonResult<z.infer<TSchema>>> {
   const request = structuredRequest(args);
-  const send = sender(args.client, args.transport, args.signal, args.fallbackSignal);
+  const rawSend = sender(args.client, args.transport, args.signal, args.fallbackSignal);
+  const send: Send = args.task
+    ? (request) => withLlmCallContext({ lane: args.task }, () => rawSend(request))
+    : rawSend;
   let response = await send(request);
   let usage = response.usage;
 

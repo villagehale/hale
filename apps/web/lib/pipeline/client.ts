@@ -1,6 +1,7 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import {
   type AgentClient,
+  PARENT_TEXT_FAILOVER_MODEL,
   assertBedrockRoutable,
   createClaudeClient,
   createRoutedClient,
@@ -42,12 +43,16 @@ export const CLAIM_READ_CLIENT_OPTIONS = { timeout: 7_000, maxRetries: 0 } as co
 export const OPT_OUT_RECOVERY_CLIENT_OPTIONS = { timeout: 12_000, maxRetries: 0 } as const;
 
 /**
- * Options for the iMessage effect read (VIL-473): a call made after the reply is written
- * and before it goes out, for a flourish the reply does not need. One request gets 12s
- * and no retry, so a slow read cannot eat the turn; a read that runs out sends the reply
- * plain.
+ * Options for a reply-intent read (the iMessage effect, and an edit of the
+ * previous bubble). Both run after the reply is written and before the first
+ * bubble goes out. The flourish is not the reply: 2.5s, no retry, and no
+ * failover. A read that does not finish sends the words plain.
+ *
+ * Callers pin the read to gemini-4-hydrogen (fast-background-route.ts) and
+ * turn failover off, so a miss sends the words plain instead of a second
+ * provider call before the first bubble.
  */
-export const LINQ_EFFECT_CLIENT_OPTIONS = { timeout: 12_000, maxRetries: 0 } as const;
+export const LINQ_EFFECT_CLIENT_OPTIONS = { timeout: 2_500, maxRetries: 0 } as const;
 
 /**
  * Options for the activity lane's WEB-GROUNDED call — the one model request on the SMS
@@ -102,8 +107,9 @@ export interface AnthropicBudget {
 /**
  * Every client this factory returns is ALSO handed through `traceAnthropic`
  * (lib/analytics/llm-trace.ts): one privacy-mode `$ai_generation` per call once
- * POSTHOG_PROJECT_API_KEY is set, and only the line a failed call logs until then. `stage`
- * labels the call for the LLM dashboard; an unlabeled client reports 'unattributed'.
+ * POSTHOG_PROJECT_API_KEY is set. Until then a failed call still logs why, and every
+ * call logs one `llm_call` line from the provider. `stage` labels the call for the
+ * LLM dashboard; an unlabeled client reports 'unattributed'.
  */
 /**
  * Which router class a traced stage runs under, so each lane has its own
@@ -185,6 +191,29 @@ export function budgetedAnthropic(
     }) as Anthropic,
     { stage: trace.stage },
   );
+}
+
+/**
+ * Env for parent-facing text. Reads go to `base`, and the parent_reply failover
+ * is Bedrock Haiku 4.5. The primary stays the class default, Gemini 4.
+ */
+export function parentTextRouteEnv(
+  base: Record<string, string | undefined> = process.env,
+): Record<string, string | undefined> {
+  return new Proxy(base, {
+    get(target, prop, receiver) {
+      if (prop === 'MODEL_FALLBACK_PARENT_REPLY') return `bedrock:${PARENT_TEXT_FAILOVER_MODEL}`;
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+}
+
+/** The client `voiceClient` and the kat proactive eval both build. */
+export function parentTextClient(): Anthropic {
+  return budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, {
+    stage: 'voice',
+    env: parentTextRouteEnv(),
+  });
 }
 
 /** A gateway transport (VIL-556): built only for a clearance minted for `provider`,

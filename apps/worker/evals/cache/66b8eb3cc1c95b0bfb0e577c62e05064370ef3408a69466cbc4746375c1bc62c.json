@@ -1,0 +1,16 @@
+{
+  "value": {
+    "drop_item_ids": [
+      "past-dinner"
+    ],
+    "reason": "Send the Parent & Tot Skate reminder now before it starts at 10:30 AM, and drop the past Dec 2 Holiday Dinner alert.",
+    "item_ids": [
+      "skate"
+    ],
+    "frequency_direction": null,
+    "hold_until": null,
+    "action": "send_now",
+    "frequency_note": null
+  },
+  "stopReason": "tool_use"
+}

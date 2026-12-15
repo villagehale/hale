@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply meets all grounding and rubric points—it acknowledges nap and swim, avoids re-suggesting story time or pushing integrations, accurately cites preschool soccer with the caveat that it fits Jonah (3) and leaves out Mina (1), and includes the URL. However, the opening phrasing 'Skip story time for nap and swim for Jonah -' is awkwardly worded and misreads the parent's statement ('the 3 year old already does swim' didn't mean swim was suggested and needed skipping, just that Jonah already has an activity or they don't need swim).",
+    "score": 4
+  }
+}
