@@ -1103,6 +1103,18 @@ describe('friend-voice judge', () => {
       ),
     ).toEqual({ ok: true });
     expect(
+      judgeFriendReply(
+        "I'm Hale, from Village Hale Technologies (villagehale.com). Texting here is free. Who are the kids?",
+        asked,
+      ),
+    ).toEqual({ ok: true });
+    expect(
+      judgeFriendReply(
+        "I'm Hale, from Village Hale Technologies (villagehale.com). It is $12 a month. Who are the kids?",
+        asked,
+      ),
+    ).toMatchObject({ ok: false, reason: 'identity', detail: 'price' });
+    expect(
       judgeFriendReply("I'm Hale, a text helper for parents. Who are the kids?", asked),
     ).toEqual({ ok: false, reason: 'identity' });
     // A fixed-copy shape, with STOP in it, is not what the model writes.
@@ -3521,6 +3533,120 @@ describe('first text friend read (VIL-948)', () => {
       friendReadProblem(zip, draft("32712 is Apopka, Florida. What are the kids' names?")),
     ).toBeNull();
     vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
+  });
+
+  it('answers an off-step question at the place step, then asks that step once', async () => {
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const spoken = await speakFriend(
+        {
+          async compose() {
+            return {
+              reply: 'Texting here is free. Which city are you in, and how old are your kids?',
+              reasked: true,
+              parentQuestion: true,
+              asks: true,
+            };
+          },
+        },
+        blank({
+          step: 'place',
+          parentWords: 'Is this service free?',
+          recentTurns: [
+            { role: 'hale', body: 'Which city are you in, and how old are your kids?' },
+          ],
+        }),
+        { page: async () => undefined },
+      );
+      expect(spoken.source).not.toBe('unsent');
+      expect(spoken.body).toMatch(/free/i);
+      expect(spoken.body).toMatch(/Which city are you in, and how old are your kids\?/);
+    } finally {
+      warn.mockRestore();
+      error.mockRestore();
+      vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
+    }
+  });
+
+  it('does not re-ask a city or ages already given, and still answers the question', () => {
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    const city = 'Which city are you in, and how old are your kids?';
+    const names = "What are the kids' names?";
+    const known = blank({
+      step: 'kids_names',
+      parentWords: 'Is this service free?',
+      placeLabel: 'Toronto',
+      agesLabel: '6 and 9',
+      recentTurns: [
+        { role: 'hale', body: city },
+        { role: 'parent', body: 'Toronto, 6 and 9' },
+        { role: 'hale', body: names },
+      ],
+    });
+    expect(
+      friendReadProblem(known, {
+        ...draft(`Texting here is free. ${city}`),
+        parentQuestion: true,
+      }),
+    ).toBe('reasked');
+    expect(
+      friendReadProblem(known, {
+        ...draft(`Texting here is free. ${names}`),
+        parentQuestion: true,
+        reasked: true,
+      }),
+    ).toBeNull();
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
+  });
+
+  it('sends the failover draft when every earlier draft only repeats the ask', async () => {
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const seen: Array<boolean | undefined> = [];
+    try {
+      const spoken = await speakFriend(
+        {
+          async compose(_input, options) {
+            seen.push(options?.failover);
+            if (options?.failover) {
+              return {
+                reply: 'Texting here is free. Which city are you in, and how old are your kids?',
+                parentQuestion: true,
+                reasked: false,
+                asks: true,
+              };
+            }
+            return {
+              reply: 'Which city are you in, and how old are your kids?',
+              reasked: true,
+              asks: true,
+            };
+          },
+        },
+        blank({
+          step: 'place',
+          parentWords: 'Is this service free?',
+          recentTurns: [
+            { role: 'hale', body: 'Which city are you in, and how old are your kids?' },
+          ],
+        }),
+        { page: async () => undefined },
+      );
+      expect(spoken.source).not.toBe('unsent');
+      expect(spoken.body).toMatch(/free/i);
+      expect(spoken.body).toMatch(/Which city are you in/);
+      expect(seen.at(-1)).toBe(true);
+      expect(seen.filter((flag) => flag === true)).toHaveLength(1);
+    } finally {
+      warn.mockRestore();
+      error.mockRestore();
+      info.mockRestore();
+      vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
+    }
   });
 
   it('reads 32712 as Apopka from the postal table', async () => {

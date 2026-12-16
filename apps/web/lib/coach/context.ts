@@ -50,14 +50,11 @@ const RELEVANT_FACT_LIMIT = 30;
 /**
  * Newest turns of the thread the agent sees verbatim; everything older compacts.
  *
- * Forty, i.e. twenty exchanges, because the unit a parent thinks in is "this week's
- * texting", not "this afternoon's". At twenty the founder's own 117-message thread
- * kept under two days: a bare-noun follow-up about a gym Hale had named on Tuesday
- * resolved against nothing on Thursday, while the text was still on their phone
- * (2026-08-22 forensics). The cost is input tokens on a lane whose budget is steps
- * and output, not input — see the token note on {@link compactTranscript}.
+ * Ten, plus the digest of what is older. A coach call that carried forty turns
+ * was a large part of a 30–40s parent reply. The digest still names the dropped
+ * turns (see {@link compactTranscript}).
  */
-const TRANSCRIPT_VERBATIM_TURNS = 40;
+const TRANSCRIPT_VERBATIM_TURNS = 10;
 /** How much of one compacted turn survives as an excerpt, in characters. */
 const COMPACTED_EXCERPT_CHARS = 120;
 /** Ceiling on the excerpt list inside the digest, in characters (~400 tokens). */

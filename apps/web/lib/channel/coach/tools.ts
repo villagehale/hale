@@ -20,6 +20,7 @@ import {
 } from '~/lib/channel/mid-activity/said-tool';
 import { type PlanOffer, offerFullPlanTool } from '~/lib/channel/plan/offer';
 import { type ReferralShare, shareReferralLinkTool } from '~/lib/channel/referral/share';
+import { type SubscribeShare, shareSubscribeLinkTool } from './subscribe-link';
 import { type SpotReleasePorts, stopWatchingTool } from '~/lib/channel/spots/stop-tool';
 import type { SpotWatchIntent } from '~/lib/channel/spots/store';
 import { type SpotWatchPorts, watchForOpeningTool } from '~/lib/channel/spots/tool';
@@ -275,6 +276,11 @@ export interface ChannelCoachToolArgs {
    * there is no path that promises a parent a link nobody collected (rule #11).
    */
   onShare?: (share: ReferralShare) => void;
+  /**
+   * Told when the turn hands the parent their checkout or join link. The runtime appends
+   * the URL from the billing link builder. Absent, the verb is not registered (rule #11).
+   */
+  onSubscribe?: (share: SubscribeShare) => void;
   /**
    * Told when the turn PROMISES to come back about an activity search. Same shape and
    * same reason as `onOffer`: the ledger row is minted against the outbound message,
@@ -889,6 +895,15 @@ export function buildChannelCoachTools(args: ChannelCoachToolArgs): RegisteredTo
   // and the same reason: a share the runtime is not collecting is a parent told to
   // forward a message with no link in it.
   if (args.onShare) tools.push(shareReferralLinkTool(familyId, args.onShare));
+  if (args.onSubscribe) {
+    tools.push(
+      shareSubscribeLinkTool({
+        familyId,
+        now: args.now,
+        onShare: args.onSubscribe,
+      }),
+    );
+  }
   // The watch verb, on the same registration rule and for the sharpest version of the
   // reason: an "I'm watching that page" whose intent nobody collects is a parent who has
   // been told Hale is polling a portal for them when nothing is (rule #11). The dark

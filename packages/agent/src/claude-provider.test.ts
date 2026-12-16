@@ -18,7 +18,7 @@ import {
 } from './claude-provider.mjs';
 import { HAIKU_MODEL, OPUS_MODEL, SONNET_MODEL } from './model.js';
 
-const HAIKU = 'claude-haiku-5-5';
+const RETIRED_HAIKU = 'claude-haiku-5-5';
 const MESSAGE = {
   id: 'msg_test',
   type: 'message',
@@ -75,9 +75,9 @@ describe('resolveLlmProvider', () => {
 
 describe('bedrock model ids', () => {
   it('maps Haiku 4.5, Sonnet 4.6, and Opus 4.6 onto inference profiles', () => {
-    expect(HAIKU_MODEL).toBe(HAIKU);
-    expect(SONNET_MODEL).toBe('claude-sonnet-5-5');
-    expect(OPUS_MODEL).toBe('claude-opus-5-5');
+    expect(HAIKU_MODEL).toBe('claude-haiku-4-5');
+    expect(SONNET_MODEL).toBe('claude-sonnet-4-6');
+    expect(OPUS_MODEL).toBe('claude-opus-4-6');
     expect(bedrockModelId('claude-haiku-4-5', 'us')).toBe(
       BEDROCK_MODELS['claude-haiku-4-5'].profiles.us,
     );
@@ -89,7 +89,8 @@ describe('bedrock model ids', () => {
   });
 
   it('rejects Claude 5.5, Opus 4.5, and any other id', () => {
-    expect(() => bedrockModelId(HAIKU_MODEL, 'us')).toThrow(/Claude 5.5/);
+    expect(bedrockModelId(HAIKU_MODEL, 'us')).toBe(BEDROCK_MODELS['claude-haiku-4-5'].profiles.us);
+    expect(() => bedrockModelId(RETIRED_HAIKU, 'us')).toThrow(/Claude 5.5/);
     expect(() => bedrockModelId('us.anthropic.claude-haiku-5-5', 'us')).toThrow(/Claude 5.5/);
     expect(() => bedrockModelId('claude-opus-4-5', 'us')).toThrow(/cannot serve claude-opus-4-5/);
     expect(() => assertBedrockRoutable('global.anthropic.claude-sonnet-5-5')).toThrow(
@@ -145,7 +146,7 @@ describe('bedrock refuses Claude 5.5', () => {
       });
       await expect(
         client.messages.create({
-          model: HAIKU,
+          model: RETIRED_HAIKU,
           max_tokens: 8,
           messages: [{ role: 'user', content: 'hi' }],
         }),
@@ -221,6 +222,18 @@ describe('shapeBedrockRequest', () => {
     });
   });
 
+  it('maps xhigh effort to high on Opus 4.6', () => {
+    const shaped = shapeBedrockRequest('us.anthropic.claude-opus-4-6-v1', {
+      thinking: { type: 'adaptive' },
+      output_config: { effort: 'xhigh', format: { type: 'json_schema', schema: { type: 'object' } } },
+    }) as { thinking: unknown; output_config: unknown };
+    expect(shaped.thinking).toEqual({ type: 'adaptive' });
+    expect(shaped.output_config).toEqual({
+      effort: 'high',
+      format: { type: 'json_schema', schema: { type: 'object' } },
+    });
+  });
+
   it('maps between_tools to disabled on Opus 4.6 and keeps effort', () => {
     const shaped = shapeBedrockRequest('us.anthropic.claude-opus-4-6-v1', {
       thinking: { type: 'between_tools' },
@@ -254,12 +267,12 @@ describe('attachModelRouting', () => {
       model: 'us.anthropic.claude-haiku-4-5-20251001-v1:0',
     });
     await expect(
-      routed.messages.create({ model: HAIKU, max_tokens: 8, messages: [] }),
+      routed.messages.create({ model: RETIRED_HAIKU, max_tokens: 8, messages: [] }),
     ).rejects.toThrow(/Claude 5.5/);
     expect(seen).toHaveLength(1);
     await expect(
       routed.messages.create({
-        model: HAIKU,
+        model: RETIRED_HAIKU,
         max_tokens: 8,
         messages: [],
         tools: [{ name: 'web_search', type: 'web_search_20250305' }],
@@ -276,7 +289,9 @@ describe('attachModelRouting', () => {
         messages: [{ role: 'user', content: 'hi' }],
       }),
     });
-    await expect(routed.messages.countTokens?.({ model: HAIKU })).rejects.toThrow(/Claude 5.5/);
+    await expect(routed.messages.countTokens?.({ model: RETIRED_HAIKU })).rejects.toThrow(
+      /Claude 5.5/,
+    );
   });
 
   it('counts tokens on the same client when that client has the method', async () => {
@@ -387,7 +402,7 @@ describe('createClaudeClient', () => {
     expect(seen).toEqual([]);
     await expect(
       client.messages.create({
-        model: HAIKU,
+        model: RETIRED_HAIKU,
         max_tokens: 8,
         messages: [{ role: 'user', content: 'hi' }],
         tools: [{ name: 'web_fetch', type: 'web_fetch_20260209', max_uses: 1 }] as never,
@@ -495,7 +510,7 @@ describe('createClaudeClient', () => {
     });
     await expect(
       client.messages.create({
-        model: HAIKU,
+        model: RETIRED_HAIKU,
         max_tokens: 8,
         messages: [{ role: 'user', content: 'hi' }],
         tools: [{ name: 'web_search', type: 'web_search_20250305' }],

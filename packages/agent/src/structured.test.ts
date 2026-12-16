@@ -105,7 +105,7 @@ function callOpen(client: AgentClient, task: Parameters<typeof pickLane>[0] = 'd
   });
 }
 
-describe('structuredRequest — the shape each 5.5 tier accepts', () => {
+describe('structuredRequest — the shape each Bedrock tier accepts', () => {
   const base = {
     system: 'sys',
     userMessage: 'msg',
@@ -116,16 +116,16 @@ describe('structuredRequest — the shape each 5.5 tier accepts', () => {
   };
 
   it.each([
-    ['screen', HAIKU_MODEL, { type: 'adaptive' }, 'medium'],
+    ['screen', HAIKU_MODEL, { type: 'disabled' }, undefined],
     ['classify', SONNET_MODEL, { type: 'adaptive' }, 'high'],
-    ['high-stakes-judgment', OPUS_MODEL, { type: 'adaptive' }, 'xhigh'],
+    ['high-stakes-judgment', OPUS_MODEL, { type: 'adaptive' }, 'high'],
   ] as const)(
     'asks the %s lane (%s) for a JSON output, with no tool to escape into',
     (task, model, thinking, effort) => {
       const req = structuredRequest({ ...base, lane: pickLane(task) });
       expect(req).toMatchObject({ model, thinking });
       expect(req.output_config).toEqual({
-        effort,
+        ...(effort ? { effort } : {}),
         format: { type: 'json_schema', schema: strictToolSchema(JSON_SCHEMA) },
       });
       expect(req).not.toHaveProperty('tools');
@@ -141,7 +141,8 @@ describe('structuredRequest — the shape each 5.5 tier accepts', () => {
     });
     expect(req.tools).toEqual([{ name: TOOL, description: 'desc', input_schema: OPEN_SCHEMA }]);
     expect(req.tool_choice).toEqual({ type: 'tool', name: TOOL });
-    expect(req.output_config).toEqual({ effort: 'medium' });
+    // Haiku 4.5 400s on effort, and an open schema has no JSON grammar to send.
+    expect(req.output_config).toBeUndefined();
   });
 
   it('and auto with one call on the tiers that reject a forced tool_choice', () => {
@@ -484,7 +485,7 @@ describe('forceToolJson — every failure is reported as itself', () => {
       ([req]) => req as unknown as Record<string, unknown>,
     );
     expect(first?.thinking).toEqual({ type: 'adaptive' });
-    expect(second?.thinking).toEqual({ type: 'between_tools' });
+    expect(second?.thinking).toEqual({ type: 'disabled' });
     expect(second?.max_tokens).toBe(first?.max_tokens);
     expect(second?.messages).toEqual(first?.messages);
     expect(result.value).toEqual({ found: true, confidence: 0.9 });

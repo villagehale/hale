@@ -16,7 +16,9 @@
 //   With built-in and client tools together, Gemini needs
 //   toolConfig.includeServerSideToolInvocations; its toolCall/toolResponse parts are
 //   kept on the blocks so the next step replays them with their thought signatures.
-// Ignored: cache_control (Gemini has no per-block breakpoints), metadata.
+// cache_control is not a Gemini breakpoint. When contextCache is on, a successful
+// generateContent stores system+tools as cachedContents and the next call sends
+// cachedContent instead. The first request is still generateContent.
 // Nothing here writes a parent-facing line.
 
 import Anthropic from '@anthropic-ai/sdk';
@@ -61,7 +63,8 @@ const MIN_OUTPUT_TOKENS = 4096;
 const THINKING_HEADROOM_TOKENS = 12288;
 const RESOLVE_TIMEOUT_MS = 3000;
 const PAGE_TIMEOUT_MS = 6000;
-const PAGE_TEXT_LIMIT = 60_000;
+/** A page extract handed back to the coach. Matches the tool-result ceiling. */
+export const PAGE_TEXT_LIMIT = 8_000;
 const DUMMY_SIGNATURE = 'skip_thought_signature_validator';
 const GEMINI_PART = '_gemini_part';
 const GEMINI_SIGNATURE = '_gemini_signature';
@@ -633,6 +636,49 @@ function combineSignals(...signals) {
   return AbortSignal.any(live);
 }
 
+const staticCaches = new Map();
+const staticCachePending = new Set();
+
+function staticCacheKey(model, body) {
+  return `${model}\n${JSON.stringify(body.systemInstruction ?? null)}\n${JSON.stringify(body.tools ?? null)}`;
+}
+
+function applyStaticCache(model, body) {
+  const name = staticCaches.get(staticCacheKey(model, body));
+  if (!name || !body.systemInstruction) return body;
+  const { systemInstruction: _system, tools: _tools, ...rest } = body;
+  return { ...rest, cachedContent: name };
+}
+
+function rememberStaticCache(model, body, fetchImpl, apiKey) {
+  if (!body?.systemInstruction || !apiKey) return;
+  const key = staticCacheKey(model, body);
+  if (staticCaches.has(key) || staticCachePending.has(key)) return;
+  const pending = fetchImpl(`${API_HOST}/v1beta/cachedContents`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+    body: JSON.stringify({
+      model: `models/${model}`,
+      systemInstruction: body.systemInstruction,
+      ...(body.tools ? { tools: body.tools } : {}),
+      ttl: '3600s',
+    }),
+  })
+    .then(async (response) => {
+      if (!response?.ok) return;
+      const payload = await response.json().catch(() => null);
+      if (payload && typeof payload.name === 'string') staticCaches.set(key, payload.name);
+    })
+    .catch(() => undefined)
+    .finally(() => staticCachePending.delete(pending));
+  staticCachePending.add(pending);
+}
+
+/** Waits for cache creates started by a coach call. Tests use this; production does not. */
+export function flushGeminiStaticCache() {
+  return Promise.all([...staticCachePending]).then(() => undefined);
+}
+
 export function createGeminiClient(options = {}) {
   const env = options.env ?? process.env;
   const apiKey = options.apiKey ?? geminiRuntimeAuth(env);
@@ -690,8 +736,22 @@ export function createGeminiClient(options = {}) {
 
   async function create(params, requestOptions = {}) {
     const model = modelFor(params);
-    const body = await geminiRequestBody({ ...params, model }, { fetch: fetchImpl, taskClass });
-    const { response, signal } = await post(model, 'generateContent', body, requestOptions);
+    const built = await geminiRequestBody({ ...params, model }, { fetch: fetchImpl, taskClass });
+    const useCache = options.contextCache === true;
+    let body = useCache ? applyStaticCache(model, built) : built;
+    let response;
+    let signal;
+    try {
+      ({ response, signal } = await post(model, 'generateContent', body, requestOptions));
+    } catch (err) {
+      if (!body.cachedContent) throw err;
+      staticCaches.delete(staticCacheKey(model, built));
+      body = built;
+      ({ response, signal } = await post(model, 'generateContent', body, requestOptions));
+    }
+    if (useCache && !body.cachedContent) {
+      rememberStaticCache(model, built, fetchImpl, apiKey);
+    }
     let payload;
     try {
       payload = await response.json();
@@ -723,12 +783,29 @@ export function createGeminiClient(options = {}) {
     out.controller = controller;
     out.abort = () => controller.abort();
     (async () => {
-      const body = await geminiRequestBody({ ...params, model }, { fetch: fetchImpl, taskClass });
+      const built = await geminiRequestBody({ ...params, model }, { fetch: fetchImpl, taskClass });
+      const useCache = options.contextCache === true;
+      let body = useCache ? applyStaticCache(model, built) : built;
       const caller = combineSignals(requestOptions.signal, controller.signal);
-      const { response, signal } = await post(model, 'streamGenerateContent?alt=sse', body, {
-        ...requestOptions,
-        signal: caller,
-      });
+      let response;
+      let signal;
+      try {
+        ({ response, signal } = await post(model, 'streamGenerateContent?alt=sse', body, {
+          ...requestOptions,
+          signal: caller,
+        }));
+      } catch (err) {
+        if (!body.cachedContent) throw err;
+        staticCaches.delete(staticCacheKey(model, built));
+        body = built;
+        ({ response, signal } = await post(model, 'streamGenerateContent?alt=sse', body, {
+          ...requestOptions,
+          signal: caller,
+        }));
+      }
+      if (useCache && !body.cachedContent) {
+        rememberStaticCache(model, built, fetchImpl, apiKey);
+      }
       const parts = [];
       let finishReason;
       let grounding;

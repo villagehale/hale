@@ -83,6 +83,7 @@ const COACH_PATHS: ReadonlyArray<{ row: string; paths: readonly CoachPath[] }> =
   },
   { row: 'routine health admin', paths: [{ tool: 'lookup_week' }] },
   { row: 'telling a friend', paths: [{ tool: 'share_referral_link' }] },
+  { row: 'subscribing to Hale', paths: [{ tool: 'share_subscribe_link' }] },
   // The one capability with neither a verb nor a clause. `save_memory` is deliberately
   // absent from this surface (see tools.ts), so what the parent said before reaches the
   // model as context or not at all.
@@ -139,6 +140,7 @@ describe('capability table ↔ the coach that has to honour it', () => {
       },
       onOffer: () => {},
       onShare: () => {},
+      onSubscribe: () => {},
       onPromise: () => {},
       onWatch: () => {},
       now: new Date(),

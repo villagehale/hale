@@ -214,7 +214,7 @@ describe('VIL-473 Linq message effects', () => {
     vi.mocked(forceToolJson).mockResolvedValueOnce({ value: { effect: null } } as never);
     await sharedLinqEffectDecider().decide(READ);
     expect(budgets).toEqual([
-      { budget: { timeout: 12_000, maxRetries: 0 }, trace: { stage: 'reply_intent' } },
+      { budget: { timeout: 2_000, maxRetries: 0 }, trace: { stage: 'reply_intent' } },
     ]);
   });
 

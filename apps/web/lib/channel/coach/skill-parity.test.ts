@@ -43,6 +43,9 @@ describe('coach-channel-sms tools ↔ skill allowlist (live path)', () => {
       },
       onOffer: () => {},
       onShare: () => {},
+      // Production always passes this (channelCoachRuntime → buildTools). The
+      // skill names share_subscribe_link, so the live set has to register it.
+      onSubscribe: () => {},
       onPromise: () => {},
       onWatch: () => {},
       now: new Date(),

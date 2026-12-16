@@ -19,7 +19,7 @@
 // does not fall through to direct Anthropic.
 // The Messages body otherwise goes through unchanged, including thinking,
 // output_config, cache_control, and tool_use. Prompt caching (5 minute and 1
-// hour) is supported on Haiku 5.5, Sonnet 5.5, and Opus 5.5. Files API,
+// hour) is supported on Haiku 4.5, Sonnet 4.6, and Opus 4.6. Files API,
 // Message Batches, and beta-only endpoints are unused; do not point them at
 // Bedrock.
 //
@@ -465,10 +465,16 @@ export function shapeBedrockRequest(model, params) {
     }
   }
   const output = params.output_config;
-  if (output && typeof output === 'object' && Object.hasOwn(output, 'effort') && !caps.effort) {
-    const { effort: _effort, ...rest } = output;
-    next.output_config = Object.keys(rest).length === 0 ? undefined : rest;
-    changed = true;
+  if (output && typeof output === 'object' && Object.hasOwn(output, 'effort')) {
+    if (!caps.effort) {
+      const { effort: _effort, ...rest } = output;
+      next.output_config = Object.keys(rest).length === 0 ? undefined : rest;
+      changed = true;
+    } else if (output.effort === 'xhigh') {
+      // Sonnet 4.6 and Opus 4.6 accept low, medium, high, or max. xhigh is a 400.
+      next.output_config = { ...output, effort: 'high' };
+      changed = true;
+    }
   }
   return changed ? next : params;
 }

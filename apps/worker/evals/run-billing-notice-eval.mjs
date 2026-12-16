@@ -24,7 +24,9 @@ const COMPOSE_SRC = join(WEB, 'lib', 'billing', 'notices', 'compose.ts');
 const DRAFT_FOR_PRICING = "You're on Plus through November 21, 2027. ".repeat(6);
 const JUDGE_INPUT_TOKENS = 1500;
 const JUDGE_MAX_OUTPUT = 400;
-const COST_CEILING_USD = 1;
+// Haiku 4.5 ($1/$5) and Opus 4.6 ($5/$25) put a full recording at $1.30
+// worst case (priced 2026-12-16). The $1 ceiling was the Haiku 5.5 card.
+const COST_CEILING_USD = 1.5;
 const NOW = new Date('2026-11-23T18:00:00Z');
 const TIME_ZONE = 'America/Toronto';
 const FAMILY = 'eval';

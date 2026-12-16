@@ -1,4 +1,4 @@
-export const DEFAULT_GEMINI_MODEL: 'gemini-3.8-flash';
+export const DEFAULT_GEMINI_MODEL: 'gemini-4-neon';
 export const DEFAULT_GEMINI_PRO_MODEL: 'gemini-pro-latest';
 export const GEMINI_LIVE_MODELS: readonly string[];
 

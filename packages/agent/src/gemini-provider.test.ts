@@ -3,9 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   RETIRED_GEMINI_MODELS,
   createGeminiClient,
+  flushGeminiStaticCache,
   GEMINI_ATTEMPT_CAP_MS,
   geminiRequestBody,
   liveGeminiModel,
+  PAGE_TEXT_LIMIT,
 } from './gemini-provider.mjs';
 import { createRoutedClient, resetProviderCircuits } from './model-router.mjs';
 
@@ -508,5 +510,41 @@ describe('Gemini attempt cap', () => {
       spy.mockRestore();
     }
     expect(seen).toEqual([8_000, 5_000]);
+  });
+});
+
+describe('coach prompt bounds', () => {
+  it('keeps a page extract at 8k characters', () => {
+    expect(PAGE_TEXT_LIMIT).toBe(8_000);
+  });
+
+  it('caches the static system after the first generateContent', async () => {
+    const { calls, impl } = fakeFetch((call) => {
+      if (call.url.includes('cachedContents')) return json({ name: 'cachedContents/coach' });
+      return json({
+        candidates: [{ content: { parts: [{ text: 'ok' }] }, finishReason: 'STOP' }],
+        usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1 },
+      });
+    });
+    const client = createGeminiClient({
+      apiKey: 'k',
+      fetch: impl,
+      contextCache: true,
+      maxRetries: 0,
+    });
+    const params = {
+      model: 'gemini-4-hydrogen',
+      max_tokens: 8,
+      system: 'Be brief.',
+      messages: [{ role: 'user' as const, content: 'hi' }],
+    };
+    await client.messages.create(params);
+    expect(calls[0]?.url).toContain(':generateContent');
+    expect(calls[0]?.url).not.toContain('cachedContents');
+    await flushGeminiStaticCache();
+    await client.messages.create(params);
+    const second = bodyOf(calls.at(-1));
+    expect(second.cachedContent).toBe('cachedContents/coach');
+    expect(second.systemInstruction).toBeUndefined();
   });
 });

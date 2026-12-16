@@ -1,6 +1,14 @@
 import type { AgentClient, LaneConfig } from '@hale/agent';
-import { HAIKU_MODEL, SPARSE_CACHE_TTL, pickLane } from '@hale/agent';
+import {
+  HAIKU_MODEL,
+  PARENT_REPLY_FAILOVER_MODEL,
+  PARENT_REPLY_FAILOVER_TIMEOUT_MS,
+  SPARSE_CACHE_TTL,
+  pickLane,
+} from '@hale/agent';
 import { z } from 'zod';
+import { planFactPhrases, planFacts } from '~/lib/billing/plan-facts';
+import { subscribeOffer } from '~/lib/billing/subscribe-link';
 import {
   sentencePieces as modelSentences,
   splitBlankLineBubbles,
@@ -31,6 +39,7 @@ import { absoluteHttpsUrl } from '~/lib/format/http-url';
 import { asHandsetReads, linksOutside, noteLinkGate } from '~/lib/format/link-shape';
 import { findInventedFacts } from '~/lib/loop/voice/facts-lint';
 import { postOpsSlack } from '~/lib/monitoring/ops-slack';
+import { budgetedAnthropic } from '~/lib/pipeline/client';
 import { StructuredOutputError, forceToolJson, llmTransport } from '~/lib/pipeline/structured';
 import { addDaysToKey, dayKeyIn } from '~/lib/plan/spine';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
@@ -517,6 +526,11 @@ export interface FriendComposeOptions {
   fast?: boolean;
   /** Stops the hung call when the attempt budget runs out. */
   signal?: AbortSignal;
+  /**
+   * The last draft of a rejected re-ask. Sonnet 4.6, modest thinking, the
+   * parent-reply cap. Still the model. Absent credentials are a named failure.
+   */
+  failover?: boolean;
 }
 
 export interface FriendComposed {
@@ -1247,7 +1261,7 @@ const FRIEND_READ_JSON: Record<
   reasked: {
     type: 'boolean',
     description:
-      'True only when reply acknowledges an answer and asks that same question again. False otherwise.',
+      'True only when reply only repeats an ask, or asks again for something they already gave. False when it answers what they just asked and then asks the one thing still open.',
   },
   expecting: {
     type: 'boolean',
@@ -1303,7 +1317,7 @@ const ANSWER_JSON: Record<
   reasked: {
     type: 'boolean',
     description:
-      'True only when reply acknowledges an answer and asks that same question again. False otherwise.',
+      'True only when reply only repeats an ask, or asks again for something they already gave. False when it answers what they just asked and then asks the one thing still open.',
   },
   expecting: {
     type: 'boolean',
@@ -1640,16 +1654,59 @@ const WEEKDAY =
   /\b(mon|tues|wednes|thurs|fri|satur|sun)days?\b|\b(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b/gi;
 
 const PRICE = /\$\s?\d+(?:\.\d{2})?/g;
-/** Hale's price is not in the facts: the site has it. "Free" or "not free" are both claims. */
+/** "Free" or "not free" are claims. A price in the plan facts is allowed. */
 const PRICE_WORD =
   /\bfree\b|\bno (?:cost|charge|fee)s?\b|\bgratuit\w*|\bcosts? (?:nothing|money)\b/i;
+
+function plansFor(input: FriendVoiceInput) {
+  return planFacts({
+    now: input.now ?? new Date(),
+    country: input.currency === 'USD' ? 'US' : input.currency === 'CAD' ? 'CA' : null,
+  });
+}
+
+/** Dollar amounts the plan facts name. An amount outside this list is invented. */
+function planPriceAmounts(input: FriendVoiceInput): string[] {
+  return planFactPhrases(plansFor(input)).filter((phrase) => phrase.includes('$'));
+}
+
+/** True when `amount` occurs in `phrase` and the next character is not another digit.
+ * `$5` is not a prefix of `$59`. A RegExp built from the amount would be a new
+ * pattern made from a handed value, which the teen-name guard counts. */
+function priceAmountIn(amount: string, phrase: string): boolean {
+  let from = 0;
+  while (from <= phrase.length - amount.length) {
+    const at = phrase.indexOf(amount, from);
+    if (at < 0) return false;
+    const next = phrase.charAt(at + amount.length);
+    if (next < '0' || next > '9') return true;
+    from = at + 1;
+  }
+  return false;
+}
+
+function priceAnswerGrounded(text: string, input: FriendVoiceInput): boolean {
+  const amounts = [...text.matchAll(new RegExp(PRICE.source, 'g'))].map((match) =>
+    match[0].replace(/\s/g, '').toLowerCase(),
+  );
+  const allowed = planPriceAmounts(input).map((phrase) => phrase.toLowerCase());
+  if (amounts.some((amount) => !allowed.some((phrase) => priceAmountIn(amount, phrase)))) {
+    return false;
+  }
+  const talks = PRICE_WORD.test(text.replace(/\bfeel free\b/gi, ''));
+  const site = /villagehale\.com/i.test(text);
+  if (!talks && amounts.length === 0 && !site) return false;
+  return true;
+}
 
 function priceTalk(text: string, input: FriendVoiceInput): string[] {
   const prose = text.replace(/\bfeel free\b/gi, '');
   if (!PRICE_WORD.test(prose)) return [];
-  // An activity line or a synced item may say it is free; Hale's own price is never given.
+  // An activity line or a synced item may say it is free. So may the plan facts.
   const given = [...input.findLines, ...(input.findGroups ?? []).flatMap((group) => group.lines)];
-  return given.some((line) => PRICE_WORD.test(line)) ? [] : ['price'];
+  if (given.some((line) => PRICE_WORD.test(line))) return [];
+  if (planFactPhrases(plansFor(input)).some((phrase) => phrase.toLowerCase() === 'free')) return [];
+  return ['price'];
 }
 
 /** A connector spoken of as already on, before the parent has tapped its link. */
@@ -2064,6 +2121,7 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
           : null,
       coparentGroup: input.coparentGroup ?? null,
       ...(input.currency ? { currency: input.currency } : {}),
+      plans: plansFor(input),
       ...(input.photo ? { photo: photoForModel(input.photo) } : {}),
       // Absent when not in play, so a turn with no group in it keeps its prompt bytes.
       ...(input.householdGroup ? { householdGroup: input.householdGroup } : {}),
@@ -2469,6 +2527,7 @@ export function friendFactSlots(input: FriendVoiceInput, link?: string | null): 
     `https://${HALE_IDENTITY.site}`,
     HALE_IDENTITY.person,
     HALE_IDENTITY.contact,
+    ...planFactPhrases(plansFor(input)),
   );
   return slots.filter((slot) => slot.length > 0);
 }
@@ -3162,11 +3221,12 @@ export function judgeFriendReply(
   if (input.identityAsked && !NAMES_HALE_COMPANY.test(trimmed)) {
     return { ok: false, reason: 'identity' };
   }
-  // Asked about price: Hale does not quote one, it points to the site.
+  // Asked about price: the reply uses the plan facts, or points at the site.
+  // A dollar amount that is not in those facts is invented.
   if (
     !ASKS_NOTHING.has(input.step) &&
     /\b(?:free|cost|costs|price|pricing|pay|charge|gratuit|co[uû]te?)\b/i.test(input.parentWords) &&
-    !/villagehale\.com|\b(?:the|our) (?:web)?site\b|\bsite web\b/i.test(trimmed)
+    !priceAnswerGrounded(trimmed, input)
   ) {
     return { ok: false, reason: 'identity', detail: 'price', kinds: ['price'] };
   }
@@ -3684,10 +3744,11 @@ export async function speakFriend(
       input.findGroups,
       marks?.wantsLinks === true,
     );
-    const body =
+    const assembled =
       input.step === 'find_show'
         ? sent.join('\n\n')
         : assembleFriendBody(sent[0] ?? prose, input, options.link, options.trailer);
+    const body = input.step === 'find_show' ? assembled : withPlanLink(assembled, input);
     const outbound = input.step === 'find_show' ? sent : [body, ...sent.slice(1)];
     return withSignupAsk({
       body: input.step === 'find_show' ? body : (outbound[0] ?? body),
@@ -3752,6 +3813,8 @@ export async function speakFriend(
     sendFlagged = false,
     /** A timeout's one faster pass. It does not start another hang of the same size. */
     fast = false,
+    /** The last re-ask, on the parent-reply failover model. */
+    failover = false,
   ): Promise<
     | {
         prose: string;
@@ -3787,7 +3850,11 @@ export async function speakFriend(
       console.warn(fields, 'onboarding-friend: attempt refused');
     };
     const empty = acceptOnboardingCapture(null);
-    const timeoutMs = fast ? FAST_ATTEMPT_TIMEOUT_MS : friendAttemptBudget(input, options);
+    const timeoutMs = failover
+      ? PARENT_REPLY_FAILOVER_TIMEOUT_MS
+      : fast
+        ? FAST_ATTEMPT_TIMEOUT_MS
+        : friendAttemptBudget(input, options);
     const controller = new AbortController();
     try {
       let composed = normalizeComposed(
@@ -3796,6 +3863,7 @@ export async function speakFriend(
             prompt,
             signal: controller.signal,
             ...(fast ? { fast: true } : {}),
+            ...(failover ? { failover: true } : {}),
           }),
           timeoutMs,
           () => controller.abort(),
@@ -3854,7 +3922,9 @@ export async function speakFriend(
         return { fail: 'unusable', capture };
       }
       const friendRead = firstTextFriendReadEnabled() ? friendReadProblem(input, composed) : null;
-      if (friendRead) {
+      // A failover draft that is still a re-ask is sent rather than ending the turn
+      // with nothing. The judges below still apply.
+      if (friendRead && !(failover && friendRead === 'reasked')) {
         noteRefusal({ reason: friendRead, step: input.step, prompt }, 'unusable');
         return {
           fail: 'unusable',
@@ -4432,7 +4502,7 @@ export async function speakFriend(
         placeInPlay(input) &&
         options.attemptTimeoutMs == null
       ) {
-        return attempt(prompt, { ...input, placeSkipped: true }, last, sendFlagged, fast);
+        return attempt(prompt, { ...input, placeSkipped: true }, last, sendFlagged, fast, failover);
       }
       noteRefusal(
         {
@@ -4508,6 +4578,35 @@ export async function speakFriend(
     turn: FriendVoiceInput,
     priorRetry: FriendVoiceInput['retry'],
   ) => {
+    if (isReaskRetry(priorRetry)) {
+      const told = priorRetry?.problem?.trim() ?? '';
+      const againInput: FriendVoiceInput = {
+        ...turn,
+        retry: {
+          draft: priorRetry?.draft ?? '',
+          problem: told
+            ? `${told} This is the last draft. Answer what they asked, then the one thing still open.`
+            : 'This is the last draft. Answer what they asked, then the one thing still open.',
+        },
+      };
+      const again = await attempt('short', againInput, true, true, false, true);
+      if ('prose' in again) {
+        console.info(
+          { recovered: true, step: input.step, pass: 'failover' },
+          'onboarding-friend: retry recovered',
+        );
+        return finish(
+          again.prose,
+          again.bubbles,
+          'retry',
+          mergeCaptures(capture, again.capture),
+          again.step,
+          again.asks,
+          again.placeAsk,
+          { asksActivities: again.asksActivities, wantsLinks: again.wantsLinks },
+        );
+      }
+    }
     if (!threadOnboardingV2Enabled() || reason !== 'unusable') return failed(reason, capture);
     const told = priorRetry?.problem?.trim() ?? '';
     const problem = told
@@ -4700,8 +4799,60 @@ function carriesJoin(prose: string, join: { line: string; phrase: string }): boo
  * explicit miss is sent back. Nothing here reads the parent's words except the
  * US ZIP shape, which is the same postal parse the place reader already uses.
  */
-function replyAsksCityAndAges(reply: string): boolean {
-  return /\bcity\b|\btown\b/i.test(reply) && /\bhow old\b|\bages?\b/i.test(reply);
+function sentenceKey(sentence: string): string {
+  return sentence
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+function questionSentence(sentence: string): boolean {
+  return /[?\uFF1F\u061F]/.test(sentence);
+}
+
+function keysOf(text: string): Set<string> {
+  const keys = new Set<string>();
+  const whole = sentenceKey(text);
+  if (whole) keys.add(whole);
+  for (const sentence of sentencesOf(text)) {
+    const key = sentenceKey(sentence);
+    if (key) keys.add(key);
+  }
+  return keys;
+}
+
+/**
+ * A reply that adds no new sentence except another question. Answering, then
+ * asking the pending step once, is not this.
+ */
+export function bareRepeatOfAsk(prior: string | null | undefined, reply: string): boolean {
+  const priorKeys = keysOf(prior ?? '');
+  const novel = sentencesOf(reply).filter((sentence) => {
+    const key = sentenceKey(sentence);
+    return key.length > 0 && !priorKeys.has(key);
+  });
+  return !novel.some((sentence) => !questionSentence(sentence));
+}
+
+/**
+ * A question that matches an earlier Hale ask which is no longer the latest
+ * pending ask. That is a city or an age they already gave, asked again.
+ */
+function questionRepeatsClosedAsk(input: FriendVoiceInput, reply: string): boolean {
+  const hale = input.recentTurns.filter((turn) => turn.role === 'hale').map((turn) => turn.body);
+  if (hale.length < 2) return false;
+  const latestKeys = keysOf(hale[hale.length - 1] ?? '');
+  const earlier = new Set<string>();
+  for (const body of hale.slice(0, -1)) {
+    for (const key of keysOf(body)) earlier.add(key);
+  }
+  return sentencesOf(reply).some((sentence) => {
+    if (!questionSentence(sentence)) return false;
+    const key = sentenceKey(sentence);
+    return key.length > 0 && earlier.has(key) && !latestKeys.has(key);
+  });
 }
 
 function heldOfferedName(composed: FriendComposed, name: string): boolean {
@@ -4722,14 +4873,9 @@ export function friendReadProblem(
   if (offered && !heldOfferedName(composed, offered)) return 'argued_name';
   if (composed.arguedName === true) return 'argued_name';
   const prior = [...input.recentTurns].reverse().find((turn) => turn.role === 'hale');
-  if (
-    composed.reasked === true ||
-    (prior != null &&
-      replyAsksCityAndAges(prior.body) &&
-      /\bcity\b|\btown\b|\bhow old\b|\bages?\b/i.test(composed.reply))
-  ) {
-    return 'reasked';
-  }
+  if (questionRepeatsClosedAsk(input, composed.reply)) return 'reasked';
+  if (bareRepeatOfAsk(prior?.body, composed.reply)) return 'reasked';
+  if (composed.reasked === true && composed.parentQuestion !== true) return 'reasked';
   if (composed.expecting === true && composed.stillAsksAge === true) return 'expecting_age';
   const town = input.zipTown?.city;
   if (
@@ -4934,7 +5080,7 @@ export function retryProblem(
     case 'reasked':
       return input && offeredKidName(input)
         ? 'You asked the city and the ages again after they gave a name. Say the name back and ask one thing you have not asked. Do not ask the city or the ages. Write the reply again.'
-        : 'You acknowledged an answer and asked the same thing again. Move on. Write the reply again.';
+        : 'Answer what they asked from the plan facts, then ask the one thing this step still needs, once. Do not ask again for a city or ages they already gave. Set parentQuestion true when they asked something. Set reasked false unless the reply only repeats an ask. Do not write a URL. Write the reply again.';
     case 'expecting_age':
       return 'They are expecting, and that answers ages. One warm short line in your own words, then one question about what they are looking for: an older sibling, prenatal or new-baby classes, or nothing yet. Do not ask how old the baby is. Do not invent an age or a birth date. Write the reply again.';
     case 'denies_capability':
@@ -5072,7 +5218,7 @@ export function retryProblem(
         : 'It mentioned a link that does not go with this message. Do not mention a link.';
     case 'identity':
       return detail === 'price'
-        ? 'They asked about price: say in a clause that villagehale.com has the details, including price. Never say it is free or quote a price.'
+        ? 'Answer what they asked from the plan facts in facts.plans, in your own words. Do not invent a dollar amount. Do not write a URL. When facts.plans has a promo, name that first-year price.'
         : detail === 'unknown_name'
           ? 'unknown_name'
           : 'You are Hale; talk to the parent, never about them by name, and never call yourself by their name. When they asked who this is, name the company from facts.identity.';
@@ -5674,10 +5820,62 @@ export function parseReplyTool(raw: unknown): FriendComposed {
   return composedFromReply(replySchema.parse(raw));
 }
 
+/** The parent-reply failover, built only when a rejected re-ask needs it. */
+function onboardingFailoverClient(): AgentClient | null {
+  try {
+    return budgetedAnthropic(
+      { timeout: PARENT_REPLY_FAILOVER_TIMEOUT_MS, maxRetries: 0 },
+      {
+        stage: 'onboarding',
+        taskClass: 'parent_reply',
+        failover: false,
+        env: {
+          ...process.env,
+          MODEL_ROUTE_PARENT_REPLY: `bedrock:${PARENT_REPLY_FAILOVER_MODEL}`,
+        },
+      },
+    ) as AgentClient;
+  } catch (err) {
+    console.error(
+      { err: err instanceof Error ? err.name : 'unknown' },
+      'onboarding-friend: failover model absent',
+    );
+    return null;
+  }
+}
+
+function isReaskRetry(retry: FriendVoiceInput['retry']): boolean {
+  const problem = retry?.problem ?? '';
+  return (
+    problem.startsWith('Answer what they asked from the plan facts') ||
+    problem.startsWith('You asked the city and the ages again')
+  );
+}
+
+/** When the reply names a promo price, the join link rides after it. */
+function withPlanLink(prose: string, input: FriendVoiceInput): string {
+  const facts = plansFor(input);
+  if (!facts.promo) return prose;
+  const named = [facts.promo.plus, facts.promo.max].some((label) => prose.includes(label));
+  if (!named) return prose;
+  const offer = subscribeOffer({
+    familyId: 'onboarding',
+    now: input.now ?? new Date(),
+  });
+  if (offer.kind !== 'link' || prose.includes(offer.url)) return prose;
+  return `${prose}\n${offer.url}`;
+}
+
 export function createFriendVoiceComposer(client: AgentClient | null): FriendVoiceComposer {
   return {
     async compose(input, options) {
       if (!client) throw new Error('onboarding-friend: voice_unavailable');
+      let modelClient = client;
+      if (options?.failover) {
+        const failover = onboardingFailoverClient();
+        if (!failover) throw new Error('onboarding-friend: failover model absent');
+        modelClient = failover;
+      }
       const short = options?.prompt === 'short';
       const { skill, extras } = await friendComposePrompt(input, short);
       // Annotated: a ternary with pickLane widens `model` to string, which is not a lane.
@@ -5685,7 +5883,7 @@ export function createFriendVoiceComposer(client: AgentClient | null): FriendVoi
         ? { model: HAIKU_MODEL, thinking: 'disabled', effort: 'low' }
         : pickLane(skill.meta.task);
       const { value } = await forceToolJson({
-        client,
+        client: modelClient,
         lane,
         system: skill.instructions,
         systemExtras: extras,

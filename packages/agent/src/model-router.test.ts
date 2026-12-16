@@ -6,6 +6,9 @@ import { BEDROCK_FAILOVER_MODEL, createClaudeClient } from './claude-provider.mj
 import { DEFAULT_GEMINI_MODEL } from './gemini-grader.mjs';
 import { DEFAULT_GEMINI_RUNTIME_MODEL } from './gemini-provider.mjs';
 import {
+  PARENT_REPLY_FAILOVER_MODEL,
+  PARENT_REPLY_FAILOVER_THINKING_TOKENS,
+  PARENT_REPLY_FAILOVER_TIMEOUT_MS,
   TASK_CLASSES,
   createRoutedClient,
   isFailoverError,
@@ -1425,11 +1428,22 @@ describe('createRoutedClient', () => {
       ),
     ).rejects.toMatchObject({ status: 400 });
     const system = JSON.stringify(bodies[0]?.body.system);
-    expect(bodies[0]?.href).toContain(BEDROCK_FAILOVER_MODEL);
+    expect(bodies[0]?.href).toContain(PARENT_REPLY_FAILOVER_MODEL);
     expect(system).toContain('Be brief.');
     expect(system).toContain('Hard formatting limit');
     expect(system).toContain('80 characters or fewer');
-    expect(bodies[0]?.body.thinking).toEqual({ type: 'adaptive' });
+    const shaped = bodies[0]?.body as {
+      thinking?: unknown;
+      output_config?: { effort?: string; format?: unknown };
+      max_tokens?: number;
+    };
+    expect(shaped.thinking).toEqual({ type: 'adaptive' });
+    expect(shaped.output_config?.effort).toBe('low');
+    expect(shaped.output_config?.format).toEqual({
+      type: 'json_schema',
+      schema: { type: 'object' },
+    });
+    expect(shaped.max_tokens).toBe(8 + PARENT_REPLY_FAILOVER_THINKING_TOKENS);
     const logged = logs.map((line) => JSON.parse(line));
     expect(logged).toEqual(
       expect.arrayContaining([
@@ -1529,7 +1543,7 @@ describe('createRoutedClient', () => {
   ] as const;
 
   it.each(GEMINI_BEDROCK_LANES)(
-    '%s caller %s fails over to Bedrock Haiku 4.5',
+    '%s caller %s fails over to its Bedrock peer',
     async (taskClass, envKey, callerModel) => {
       resetProviderCircuits();
       const hosts: string[] = [];
@@ -1572,7 +1586,7 @@ describe('createRoutedClient', () => {
       expect(hosts.some((host) => host.includes('ai-gateway'))).toBe(false);
       expect(message[Symbol.for('hale.servedRoute')]).toMatchObject({
         provider: 'bedrock',
-        model: BEDROCK_FAILOVER_MODEL,
+        model: taskClass === 'parent_reply' ? PARENT_REPLY_FAILOVER_MODEL : BEDROCK_FAILOVER_MODEL,
       });
     },
   );
@@ -1676,7 +1690,7 @@ describe('createRoutedClient', () => {
     expect(final.content).toEqual([{ type: 'text', text: 'from bedrock' }]);
     expect(
       (final as unknown as { [key: symbol]: { provider: string } })[Symbol.for('hale.servedRoute')],
-    ).toMatchObject({ provider: 'bedrock', model: BEDROCK_FAILOVER_MODEL });
+    ).toMatchObject({ provider: 'bedrock', model: PARENT_REPLY_FAILOVER_MODEL });
   });
 
   it('names the OpenAI-compatible slot and does not call it', () => {
@@ -1769,13 +1783,62 @@ describe('createRoutedClient', () => {
       messages: [{ role: 'user' as const, content: 'hi' }],
     };
     await client.messages.create(params);
-    env.MODEL_FALLBACK_PARENT_REPLY = 'bedrock:claude-haiku-4-5';
+    env.MODEL_FALLBACK_PARENT_REPLY = 'bedrock:claude-opus-4-6';
     await client.messages.create(params);
     const bedrock = seen.filter((url) => url.includes('bedrock'));
-    expect(bedrock[0]).toContain('us.anthropic.claude-opus-4-6-v1');
+    expect(bedrock[0]).toContain('us.anthropic.claude-sonnet-4-6');
+    expect(bedrock[0]).not.toContain('claude-opus-4-6');
+    expect(bedrock[1]).toContain('us.anthropic.claude-opus-4-6-v1');
+    expect(bedrock[1]).not.toContain('claude-haiku-4-5');
+  });
+
+  it('a parent reply that outruns Gemini fails over to Sonnet 4.6', async () => {
+    resetProviderCircuits();
+    const env: Record<string, string> = {
+      GEMINI_API_KEY: 'AQ.test',
+      BEDROCK_AWS_REGION: 'us-east-1',
+      BEDROCK_AWS_ACCESS_KEY_ID: 'AKIATEST',
+      BEDROCK_AWS_SECRET_ACCESS_KEY: 'secret',
+      MODEL_CIRCUIT_FAILURES: '10',
+    };
+    const seen: string[] = [];
+    const client = createRoutedClient({
+      taskClass: 'parent_reply',
+      timeout: 200,
+      maxRetries: 0,
+      env,
+      fetch: async (input: string | URL | Request, init?: RequestInit) => {
+        const url =
+          typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        seen.push(decodeURIComponent(url));
+        if (url.includes('generativelanguage.googleapis.com')) {
+          const signal = input instanceof Request ? input.signal : init?.signal;
+          await new Promise((_resolve, reject) => {
+            if (signal?.aborted) {
+              reject(new DOMException('aborted', 'AbortError'));
+              return;
+            }
+            signal?.addEventListener('abort', () =>
+              reject(new DOMException('aborted', 'AbortError')),
+            );
+          });
+        }
+        return new Response(JSON.stringify(MESSAGE), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      },
+    });
+    await client.messages.create({
+      model: 'claude-haiku-5-5',
+      max_tokens: 8,
+      messages: [{ role: 'user' as const, content: 'hi' }],
+    });
+    const bedrock = seen.filter((url) => url.includes('bedrock'));
+    expect(bedrock[0]).toContain('claude-sonnet-4-6');
+    expect(bedrock[0]).not.toContain('claude-opus-4-6');
     expect(bedrock[0]).not.toContain('claude-haiku-4-5');
-    expect(bedrock[1]).toContain('us.anthropic.claude-haiku-4-5-20251001-v1:0');
-    expect(bedrock[1]).not.toContain('claude-opus-4-6');
+    expect(PARENT_REPLY_FAILOVER_TIMEOUT_MS).toBe(25_000);
   });
 
   function geminiSse(text: string) {
