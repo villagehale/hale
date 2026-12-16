@@ -235,8 +235,10 @@ describe('the request', () => {
       Record<string, unknown>,
       { signal: AbortSignal },
     ];
-    expect(body.model).toBe('claude-haiku-5-5');
-    expect(body.thinking).toEqual({ type: 'adaptive' });
+    expect(body.model).toBe('claude-haiku-4-5');
+    expect(body.thinking).toEqual({ type: 'disabled' });
+    expect(body.output_config).toHaveProperty('format');
+    expect(body.output_config).not.toHaveProperty('effort');
     expect(options.signal).toBeInstanceOf(AbortSignal);
   });
 });
@@ -463,12 +465,12 @@ describe('every failure is named', () => {
     });
   });
 
-  it('a read with no pace keeps adaptive thinking (control)', async () => {
+  it('a read with no pace sends thinking disabled: Haiku 4.5 rejects adaptive', async () => {
     const { client, create } = fakeClient(CLEAN);
     const out = await reader(client).read(input());
     expect(out.status).toBe('read');
     expect((create.mock.calls[0]?.[0] as { thinking: unknown }).thinking).toEqual({
-      type: 'adaptive',
+      type: 'disabled',
     });
   });
 

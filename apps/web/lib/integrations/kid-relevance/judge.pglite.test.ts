@@ -410,7 +410,7 @@ describe('judgeKidRelevance', () => {
     expect(row?.childId).toBe(children[1]?.id);
   });
 
-  it('asks on the Haiku 5.5 lane', async () => {
+  it('asks on the Haiku lane', async () => {
     const { client, calls } = scriptedClient(byText({ Swim: { verdict: 'kid' } }));
     await judge(client, [item('a', 'Swim')]);
     expect(calls[0]?.request.model).toBe(HAIKU_MODEL);
@@ -489,7 +489,7 @@ describe('judgeKidRelevance', () => {
     );
     const judged = await judge(client, [item('a', 'Swim')]);
     expect(calls).toHaveLength(2);
-    expect(calls[0]?.request.thinking).toEqual({ type: 'adaptive' });
+    expect(calls[0]?.request.thinking).toEqual({ type: 'disabled' });
     expect(calls[1]?.request.thinking).toEqual({ type: 'disabled' });
     expect(judged).toEqual([{ ref: 'a', verdict: 'held', why: 'judge_failed' }]);
     expect(await storedVerdicts()).toEqual([]);

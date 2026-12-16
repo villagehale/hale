@@ -62,6 +62,7 @@ export const PRICE = {
   'claude-haiku-5-5': { input: 0.1, output: 0.5 },
   'claude-haiku-4-5': { input: 1.0, output: 5.0 },
   'claude-sonnet-4-6': { input: 3.0, output: 15.0 },
+  'claude-opus-4-6': { input: 5.0, output: 25.0 },
   'claude-sonnet-5': { input: 3.0, output: 15.0 },
   'claude-sonnet-5.5': { input: 2.0, output: 10.0 },
   'claude-sonnet-5-5': { input: 2.0, output: 10.0 },

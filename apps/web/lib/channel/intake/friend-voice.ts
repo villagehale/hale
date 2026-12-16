@@ -1670,14 +1670,29 @@ function planPriceAmounts(input: FriendVoiceInput): string[] {
   return planFactPhrases(plansFor(input)).filter((phrase) => phrase.includes('$'));
 }
 
+/** True when `amount` occurs in `phrase` and the next character is not another digit.
+ * `$5` is not a prefix of `$59`. A RegExp built from the amount would be a new
+ * pattern made from a handed value, which the teen-name guard counts. */
+function priceAmountIn(amount: string, phrase: string): boolean {
+  let from = 0;
+  while (from <= phrase.length - amount.length) {
+    const at = phrase.indexOf(amount, from);
+    if (at < 0) return false;
+    const next = phrase.charAt(at + amount.length);
+    if (next < '0' || next > '9') return true;
+    from = at + 1;
+  }
+  return false;
+}
+
 function priceAnswerGrounded(text: string, input: FriendVoiceInput): boolean {
   const amounts = [...text.matchAll(new RegExp(PRICE.source, 'g'))].map((match) =>
     match[0].replace(/\s/g, '').toLowerCase(),
   );
   const allowed = planPriceAmounts(input).map((phrase) => phrase.toLowerCase());
-  const named = (amount: string, phrase: string) =>
-    new RegExp(`${amount.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\d)`).test(phrase);
-  if (amounts.some((amount) => !allowed.some((phrase) => named(amount, phrase)))) return false;
+  if (amounts.some((amount) => !allowed.some((phrase) => priceAmountIn(amount, phrase)))) {
+    return false;
+  }
   const talks = PRICE_WORD.test(text.replace(/\bfeel free\b/gi, ''));
   const site = /villagehale\.com/i.test(text);
   if (!talks && amounts.length === 0 && !site) return false;
@@ -5811,6 +5826,7 @@ function onboardingFailoverClient(): AgentClient | null {
     return budgetedAnthropic(
       { timeout: PARENT_REPLY_FAILOVER_TIMEOUT_MS, maxRetries: 0 },
       {
+        stage: 'onboarding',
         taskClass: 'parent_reply',
         failover: false,
         env: {

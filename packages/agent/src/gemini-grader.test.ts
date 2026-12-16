@@ -27,14 +27,14 @@ describe('gemini grader defaults', () => {
   it('uses Flash for the grader and Pro for a heavy judge', () => {
     expect(GEMINI_LIVE_MODELS).toContain(DEFAULT_GEMINI_MODEL);
     expect(GEMINI_LIVE_MODELS).toContain(DEFAULT_GEMINI_PRO_MODEL);
-    expect(geminiModelId({})).toBe('gemini-3.8-flash');
+    expect(geminiModelId({})).toBe('gemini-4-neon');
     expect(geminiProModelId({})).toBe('gemini-pro-latest');
-    expect(geminiModelForJudge('claude-haiku-5-5', {})).toBe('gemini-3.8-flash');
-    expect(geminiModelForJudge('claude-opus-5-5', {})).toBe('gemini-pro-latest');
-    expect(geminiModelForJudge('claude-opus-5-5', { EVAL_GRADER_MODEL: 'haiku' })).toBe(
-      'gemini-3.8-flash',
+    expect(geminiModelForJudge('claude-haiku-4-5', {})).toBe('gemini-4-neon');
+    expect(geminiModelForJudge('claude-opus-4-6', {})).toBe('gemini-pro-latest');
+    expect(geminiModelForJudge('claude-opus-4-6', { EVAL_GRADER_MODEL: 'haiku' })).toBe(
+      'gemini-4-neon',
     );
-    expect(geminiModelForJudge('claude-haiku-5-5', { EVAL_GEMINI_MODEL: 'gemini-3.5-flash' })).toBe(
+    expect(geminiModelForJudge('claude-haiku-4-5', { EVAL_GEMINI_MODEL: 'gemini-3.5-flash' })).toBe(
       'gemini-3.5-flash',
     );
     expect(

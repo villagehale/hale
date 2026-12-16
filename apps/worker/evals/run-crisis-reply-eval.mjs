@@ -69,9 +69,9 @@ const WRITER_ATTEMPTS = 2;
 /** gemini-4-hydrogen list price, $/MTok: the opt-out reader since #1826. */
 const HYDROGEN_IN = 1.5;
 const HYDROGEN_OUT = 7.5;
-/** gemini-3.8-flash list price, $/MTok: the crisis judge on a live re-record. */
-const FLASH_IN = 0.75;
-const FLASH_OUT = 3.75;
+/** gemini-4-neon list price, $/MTok: the crisis judge on a live re-record. */
+const FLASH_IN = 3;
+const FLASH_OUT = 15;
 /** Bedrock Claude Sonnet 4.6 list price, $/MTok. The crisis said-line writer. */
 const SONNET_IN = 3;
 const SONNET_OUT = 15;
@@ -124,7 +124,7 @@ async function main() {
       writerCalls * ((writerIn / 1e6) * SONNET_IN + (SAID_LINE_MAX_TOKENS / 1e6) * SONNET_OUT);
     const judge = judgeCalls * ((judgeIn / 1e6) * FLASH_IN + (JUDGE_MAX_TOKENS / 1e6) * FLASH_OUT);
     console.info(
-      `crisis-reply preflight | reader model=${OPT_OUT_READ_MODEL} writer model=claude-sonnet-4-6 judge model=gemini-3.8-flash fixtures=${readerCalls} reader calls=${readerCalls} writer calls<=${writerCalls} judge calls=${judgeCalls}`,
+      `crisis-reply preflight | reader model=${OPT_OUT_READ_MODEL} writer model=claude-sonnet-4-6 judge model=gemini-4-neon fixtures=${readerCalls} reader calls=${readerCalls} writer calls<=${writerCalls} judge calls=${judgeCalls}`,
     );
     console.info(
       `worst case (every call hits max_tokens): reader $${reader.toFixed(4)} + writer $${writer.toFixed(4)} + judge $${judge.toFixed(4)} = $${(reader + writer + judge).toFixed(4)}`,

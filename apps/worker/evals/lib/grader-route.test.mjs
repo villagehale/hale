@@ -14,7 +14,7 @@ describe('the Flash judge default for the Haiku-judged suites', () => {
   it('puts Flash in as the judge when no grader route is set', async () => {
     const env = flashJudgeEnv({});
     expect(env.EVAL_GRADER_PROVIDER).toBe('gemini');
-    expect(await readJudgeModel('haiku', env)).toBe('gemini-3.8-flash');
+    expect(await readJudgeModel('haiku', env)).toBe('gemini-4-neon');
   });
 
   it('rejects a direct Anthropic grader route and keeps an explicit Bedrock route', async () => {
@@ -22,19 +22,19 @@ describe('the Flash judge default for the Haiku-judged suites', () => {
     expect(() => flashJudgeEnv({ MODEL_ROUTE_EVAL_GRADER: 'anthropic' })).toThrow(/Anthropic/);
     const bedrock = { LLM_PROVIDER: 'bedrock' };
     expect(flashJudgeEnv(bedrock)).toBe(bedrock);
-    expect(await readJudgeModel('haiku', {})).toBe('claude-haiku-5-5');
+    expect(await readJudgeModel('haiku', {})).toBe('claude-haiku-4-5');
   });
 });
 
 describe('the grader route', () => {
   it('keeps the Claude judge when no grader provider is set', async () => {
-    expect(await readJudgeModel('haiku', {})).toBe('claude-haiku-5-5');
-    expect(await readJudgeModel('sonnet', {})).toBe('claude-opus-5-5');
+    expect(await readJudgeModel('haiku', {})).toBe('claude-haiku-4-5');
+    expect(await readJudgeModel('sonnet', {})).toBe('claude-opus-4-6');
   });
 
   it('uses Flash for a Haiku grader and Pro for the heavy judge', async () => {
     const env = { EVAL_GRADER_PROVIDER: 'gemini' };
-    expect(await readJudgeModel('haiku', env)).toBe('gemini-3.8-flash');
+    expect(await readJudgeModel('haiku', env)).toBe('gemini-4-neon');
     expect(await readJudgeModel('sonnet', env)).toBe('gemini-pro-latest');
     expect(
       await readJudgeModel('haiku', { ...env, EVAL_GEMINI_MODEL: 'gemini-flash-latest' }),
@@ -87,7 +87,7 @@ describe('the grader route', () => {
     );
     const key = cacheKey(
       `${prefix}:judge:case`,
-      `gemini-3.8-flash\n${system}\n${JSON.stringify(payload)}\nprompt:${salt}`,
+      `gemini-4-neon\n${system}\n${JSON.stringify(payload)}\nprompt:${salt}`,
     );
     try {
       await expect(judge('case', payload)).resolves.toMatchObject({

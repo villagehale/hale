@@ -1084,9 +1084,10 @@ describe('channelCoachRuntime', () => {
    * token; pricing promptTokens + completionTokens alone books thousands of billed
    * tokens at $0 and understates the loop-health $/family the founder reads.
    *
-   * Derived from the published Sonnet 5.5 rates ($2/MTok in, $10/MTok out, $0.10/MTok
-   * cache read), not from output: 200*2 + 1024*2.5 + 5303*0.1 + 90*10 = 4390.3 →
-   * $0.0043903.
+   * Derived from the published Sonnet 4.6 rates ($3/MTok in, $15/MTok out, $0.30/MTok
+   * cache read), not from output: 200*3 + 1024*3.75 + 5303*0.30 + 90*15 = 7380.9 →
+   * $0.0073809. The served parent-reply id is Gemini, which has no card, so the
+   * row keeps the converse estimate.
    */
   it('prices the cache-read and cache-write tiers into the recorded cost', async () => {
     const p = ports({
@@ -1107,7 +1108,7 @@ describe('channelCoachRuntime', () => {
 
     await channelCoachRuntime(p).respond(turn(), []);
 
-    expect(p.recorded[0]?.costUsd).toBeCloseTo(0.0043903, 9);
+    expect(p.recorded[0]?.costUsd).toBeCloseTo(0.0073809, 9);
   });
 
   /** The per-turn draft cap lives in a closure inside the tool set, so a tool set
