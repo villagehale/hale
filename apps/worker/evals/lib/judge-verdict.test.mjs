@@ -1,6 +1,8 @@
 import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { HAIKU_MODEL, SONNET_MODEL } from '@hale/agent';
 import { describe, expect, it } from 'vitest';
+
 import {
   CACHE_DIR,
   cacheKey,
@@ -218,7 +220,7 @@ describe('score-first judge schema', () => {
  * draw, or a quiet second ask.
  */
 describe('a capped judge stops the run on a verdict that hits the cap', () => {
-  it.each(['claude-sonnet-5-5', 'claude-haiku-5-5'])(
+  it.each([SONNET_MODEL, HAIKU_MODEL])(
     '%s: throws JudgeTruncatedError, one call, nothing cached',
     async (model) => {
       const { JudgeTruncatedError } = await import('./harness.mjs');
