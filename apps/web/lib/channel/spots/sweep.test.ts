@@ -10,6 +10,7 @@ import type {
   ClassAvailabilityTarget,
 } from '~/lib/registration/class-availability';
 import { type TestDb, createTestDb, seedFamily } from '~/lib/testing/pglite';
+import type { ActiveNetSpotReading } from './activenet';
 import type { SpotOpenFacts } from './copy';
 import { recordSpotWatchPromise } from './promise';
 import {
@@ -130,6 +131,10 @@ interface Harness {
   pageReadings: Map<string, ClassAvailabilityReading>;
   /** Every target the sweep asked the model reader about, in order. */
   pageTargets: ClassAvailabilityTarget[];
+  /** What the ActiveNet REST reader returns, per stored page url. */
+  activeNetReadings: Map<string, ActiveNetSpotReading>;
+  /** Every ActiveNet url the sweep asked the REST reader about, in order. */
+  activeNetTargets: string[];
 }
 
 /** A stand-in written text that says what the facts say. */
@@ -156,6 +161,8 @@ function harness(overrides: Partial<Pick<Harness, 'randomValue' | 'msPerFetch'>>
     language: 'en',
     pageReadings: new Map(),
     pageTargets: [],
+    activeNetReadings: new Map(),
+    activeNetTargets: [],
     ...overrides,
     deps: undefined as unknown as WatchedSpotsSweepDeps,
   };
@@ -192,6 +199,12 @@ function harness(overrides: Partial<Pick<Harness, 'randomValue' | 'msPerFetch'>>
       state.pageTargets.push(target);
       const reading = state.pageReadings.get(target.sourceUrl);
       if (reading === undefined) throw new Error('no page reading wired');
+      return reading;
+    },
+    readActiveNetSpot: async (url) => {
+      state.activeNetTargets.push(url);
+      const reading = state.activeNetReadings.get(url);
+      if (reading === undefined) throw new Error(`no ActiveNet reading wired for ${url}`);
       return reading;
     },
     claimSlot: claimWatchedSpotsSlot,
@@ -248,6 +261,7 @@ interface SeedOptions {
   now?: Date;
   sessionAnchor?: string | null;
   pageDigest?: string | null;
+  handPromised?: boolean;
 }
 
 /** One live watch and the open promise it is owed against. Written directly rather than
@@ -279,6 +293,7 @@ async function seedWatch(
       expiresAt,
       sessionAnchor: options.sessionAnchor ?? null,
       pageDigest: options.pageDigest ?? null,
+      handPromised: options.handPromised ?? false,
       createdFrom: 'CM-ack',
     })
     .returning({ id: schema.watchedSpots.id });
@@ -1830,5 +1845,109 @@ describe('runWatchedSpotsSweep — a page outside the registry, read by the mode
     expect(summary.skipped.anyPageOff).toBe(1);
     expect(test.pageTargets).toEqual([]);
     expect(test.sent).toEqual([]);
+  });
+});
+
+const ACTIVE_NET_URL =
+  'https://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/213285';
+
+function activeNetRead(
+  overrides: Partial<Extract<ActiveNetSpotReading, { spotsLeft: number }>> = {},
+): ActiveNetSpotReading {
+  return {
+    state: 'full',
+    waitlistRoom: true,
+    spotsLeft: 0,
+    schedule: '2027-01-10',
+    ...overrides,
+  };
+}
+
+describe('runWatchedSpotsSweep — an ActiveNet activity, read from REST', () => {
+  it('texts once when the REST reading turns open, without the HTML reader or the model', async () => {
+    vi.stubEnv('ANY_PAGE_SPOT_WATCH_ENABLED', 'false');
+    const family = await seedFamily(db.database);
+    const test = harness();
+    test.activeNetReadings.set(
+      ACTIVE_NET_URL,
+      activeNetRead({ state: 'open', waitlistRoom: false, spotsLeft: 2 }),
+    );
+    await seedWatch(db.database, family, { sourceUrl: ACTIVE_NET_URL, lastState: 'full' });
+
+    const summary = await runWatchedSpotsSweep(db.database, test.deps, MIDDAY);
+
+    expect(summary.sent).toBe(1);
+    expect(test.fetched).toEqual([]);
+    expect(test.pageTargets).toEqual([]);
+    expect(test.activeNetTargets).toEqual([ACTIVE_NET_URL]);
+    expect(test.written[0]).toMatchObject({
+      kind: 'seat_opened',
+      spotsLeft: 2,
+      label: 'Milliken swim',
+    });
+  });
+
+  it('counts an unreadable REST document and does not treat it as a full class', async () => {
+    const family = await seedFamily(db.database);
+    const test = harness();
+    test.activeNetReadings.set(ACTIVE_NET_URL, { state: 'unreadable', reason: 'fetch_failed' });
+    const spotId = await seedWatch(db.database, family, {
+      sourceUrl: ACTIVE_NET_URL,
+      lastState: 'full',
+    });
+
+    const summary = await runWatchedSpotsSweep(db.database, test.deps, MIDDAY);
+
+    expect(summary.unreadable).toBe(1);
+    expect(summary.sent).toBe(0);
+    expect((await readWatch(spotId)).lastState).toBe('full');
+    expect((await readWatch(spotId)).consecutiveFailures).toBe(1);
+  });
+});
+
+describe('runWatchedSpotsSweep — a hand-promised VIP watch', () => {
+  it('sweeps and sends without proactive_watch consent when the row is marked hand-promised', async () => {
+    const family = await seedFamily(db.database);
+    const test = harness();
+    test.pages.set(SOURCE_URL, OPEN_PAGE);
+    test.gate.consented = false;
+    await seedWatch(db.database, family, { lastState: 'full', handPromised: true });
+
+    const summary = await runWatchedSpotsSweep(db.database, test.deps, MIDDAY);
+
+    expect(summary.sent).toBe(1);
+    expect(summary.released.consent_withdrawn).toBe(0);
+    expect(test.fetched).toEqual([SOURCE_URL]);
+  });
+
+  it('still releases an ordinary watch that lacks proactive_watch consent, without fetching', async () => {
+    const family = await seedFamily(db.database);
+    const test = harness();
+    test.pages.set(SOURCE_URL, OPEN_PAGE);
+    test.gate.consented = false;
+    const spotId = await seedWatch(db.database, family, { lastState: 'full' });
+
+    const summary = await runWatchedSpotsSweep(db.database, test.deps, MIDDAY);
+
+    expect(summary.released.consent_withdrawn).toBe(1);
+    expect(test.fetched).toEqual([]);
+    expect(test.sent).toEqual([]);
+    expect((await readWatch(spotId)).releasedReason).toBe('consent_withdrawn');
+  });
+
+  it('never bypasses STOP, even for a hand-promised VIP watch', async () => {
+    const family = await seedFamily(db.database);
+    const test = harness();
+    test.pages.set(SOURCE_URL, OPEN_PAGE);
+    test.gate.enrolled = false;
+    test.gate.consented = false;
+    const spotId = await seedWatch(db.database, family, { lastState: 'full', handPromised: true });
+
+    const summary = await runWatchedSpotsSweep(db.database, test.deps, MIDDAY);
+
+    expect(summary.released.parent_stopped).toBe(1);
+    expect(test.fetched).toEqual([]);
+    expect(test.sent).toEqual([]);
+    expect((await readWatch(spotId)).releasedReason).toBe('parent_stopped');
   });
 });

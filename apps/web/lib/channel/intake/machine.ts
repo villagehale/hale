@@ -1,9 +1,9 @@
-import { withSignupAskSend } from '~/lib/channel/parent-text-send-gate';
 import { type Database, schema } from '@hale/db';
 import { ageInMonths } from '@hale/types';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import type { AnalyticsEvent } from '~/lib/analytics/events';
 import { signupFunnelExtras } from '~/lib/analytics/funnel';
+import { withLlmContext } from '~/lib/analytics/llm-trace';
 import { noteMessage } from '~/lib/analytics/product-hooks';
 import { captureServerEvent, captureWebEvent, hashFamilyId } from '~/lib/analytics/server-capture';
 import { connectLinkFamilyEnabled } from '~/lib/auth/connect-link-family';
@@ -92,6 +92,7 @@ import {
   sendResolvingNewChat,
 } from '~/lib/channel/outbound-transport';
 import { endUnconfirmedParentSend } from '~/lib/channel/parent-send';
+import { withSignupAskSend } from '~/lib/channel/parent-text-send-gate';
 import type { threadProactiveMessage } from '~/lib/channel/thread';
 import {
   type CrisisPager,
@@ -175,7 +176,6 @@ import {
 } from './derive';
 import type { EmailHandleOutcome, EmailHandlePorts } from './email-handle';
 import { emailHandleIntakeEnabled } from './email-handle-flag';
-import { dialableOrUnaddressed, imessageEmailParentKey } from './imessage-email';
 import type { ExtractedChild, IntakeCollected, IntakeExtractor } from './extract';
 import { FIND_LEAD_BUDGET_MS, type FindLeadClock, runFindLead } from './find-lead';
 import { findOneThisWeek } from './first-touch-find';
@@ -204,6 +204,7 @@ import {
 } from './friend-voice';
 import { householdGroupChat, householdGroupForTurn } from './household-group';
 import { identityChallengeReply } from './identity-challenge';
+import { dialableOrUnaddressed, imessageEmailParentKey } from './imessage-email';
 import { foldIntakeBurst } from './inbound-burst';
 import { intakePhotoReadEnabled } from './intake-photo';
 import type { ReplyIntent, ReplyIntentReader } from './intent';
@@ -299,6 +300,7 @@ import {
   releaseOwnedTurn,
   yieldOwnedTurn,
 } from './turn-claim';
+import { recordOnboardingTurnServe } from './turn-serve';
 import type { UnsentPageTrace } from './unsent-page';
 import { urlOnlyBubble } from './url-only';
 import { type WalkHandOff, walkHandOffFrom, walkTurnHandedOff } from './walk-hand-off';
@@ -645,7 +647,13 @@ export async function handleInboundSms(
   inbound: Inbound,
   deps: IntakeDeps,
 ): Promise<IntakeOutcome> {
-  return bindFirstTextInbound(() => handleBoundInbound(database, inbound, deps));
+  return withLlmContext({ stage: 'onboarding' }, async () => {
+    try {
+      return await bindFirstTextInbound(() => handleBoundInbound(database, inbound, deps));
+    } finally {
+      await recordOnboardingTurnServe(database, inbound.providerId);
+    }
+  });
 }
 
 async function handleBoundInbound(
@@ -4646,7 +4654,8 @@ async function friendColdTurn(
     sentMessageId = sent.channelMessageId;
   };
   const deliverSpoken = async () => {
-    if (spoken.signupAsk === true && !spoken.activityOffer) await withSignupAskSend(deliverSpokenNow);
+    if (spoken.signupAsk === true && !spoken.activityOffer)
+      await withSignupAskSend(deliverSpokenNow);
     else await deliverSpokenNow();
   };
   if (pending === 'google') {

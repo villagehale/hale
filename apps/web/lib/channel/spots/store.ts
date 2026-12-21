@@ -146,6 +146,8 @@ export interface LiveWatchedSpot {
   expiresAt: Date;
   sessionAnchor: string | null;
   pageDigest: string | null;
+  /** True only for a watch marked as hand-promised VIP. */
+  handPromised: boolean;
 }
 
 const LIVE_SPOT_COLUMNS = {
@@ -165,6 +167,7 @@ const LIVE_SPOT_COLUMNS = {
   expiresAt: schema.watchedSpots.expiresAt,
   sessionAnchor: schema.watchedSpots.sessionAnchor,
   pageDigest: schema.watchedSpots.pageDigest,
+  handPromised: schema.watchedSpots.handPromised,
 };
 
 /**

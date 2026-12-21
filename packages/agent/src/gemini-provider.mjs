@@ -50,8 +50,52 @@ export const RETIRED_GEMINI_MODELS = Object.freeze([
 export function liveGeminiModel(model) {
   return RETIRED_GEMINI_MODELS.includes(model) ? DEFAULT_GEMINI_RUNTIME_MODEL : model;
 }
-/** Longest one Gemini attempt may run before it counts as timed out and fails over. */
-export const GEMINI_ATTEMPT_CAP_MS = 8_000;
+/**
+ * Optional clamp on one Gemini attempt. Unset, the attempt uses the caller's
+ * own budget (the reply lane is 30s). `GEMINI_ATTEMPT_CAP_MS_<CLASS>` wins over
+ * `GEMINI_ATTEMPT_CAP_MS`. A missing or non-positive value is no clamp.
+ */
+export function geminiAttemptCapMs(env = process.env, taskClass = '') {
+  const suffix =
+    typeof taskClass === 'string' && taskClass.trim() !== ''
+      ? `_${taskClass.trim().toUpperCase()}`
+      : '';
+  const raw =
+    (suffix && read(env, `GEMINI_ATTEMPT_CAP_MS${suffix}`)) || read(env, 'GEMINI_ATTEMPT_CAP_MS');
+  if (!raw) return null;
+  const ms = Number(raw);
+  return Number.isFinite(ms) && ms > 0 ? ms : null;
+}
+
+/** The timeout one Gemini attempt actually runs under. */
+export function geminiAttemptTimeoutMs(callerTimeout, env = process.env, taskClass = '') {
+  const budget =
+    typeof callerTimeout === 'number' && Number.isFinite(callerTimeout) && callerTimeout > 0
+      ? callerTimeout
+      : 60_000;
+  const cap = geminiAttemptCapMs(env, taskClass);
+  return cap == null ? budget : Math.min(budget, cap);
+}
+
+/**
+ * A caller abort this close to the attempt budget is that budget running out,
+ * not a turn that ended early. The lane timer can fire on the same millisecond.
+ */
+const GEMINI_CAP_BOUNDARY_MS = 250;
+const GEMINI_RETRY_BACKOFF_MS = 400;
+
+/**
+ * Sleep before the one Gemini retry. Prod waits 400ms. Vitest sets `VITEST`
+ * and `NODE_ENV=test`; a suite that cannot reach Gemini would otherwise spend
+ * that wait on every failed call and blow the 5s test timeout. The retry
+ * itself still runs. The budget gate still uses the Prod 400ms, so a short
+ * caller timeout still fails over instead of retrying.
+ */
+export function geminiRetrySleepMs(env = process.env) {
+  if (env?.VITEST === 'true' || env?.NODE_ENV === 'test') return 0;
+  return GEMINI_RETRY_BACKOFF_MS;
+}
+
 const API_HOST = 'https://generativelanguage.googleapis.com';
 // Gemini counts thinking inside maxOutputTokens; Claude-sized budgets (400) would be
 // spent thinking. A floor keeps the visible text the call site asked for.
@@ -592,19 +636,54 @@ function apiError(status, payload, headers) {
   return Anthropic.APIError.generate(status, body, `${status} ${JSON.stringify(body)}`, headers);
 }
 
-function transportError(err, signal, caller) {
-  // The turn deadline is itself an AbortSignal.timeout. That abort ends the
-  // turn; it is not a reason to spend the other provider. The call budget is a
-  // different signal, so a caller that has aborted wins over a TimeoutError name.
-  if (caller?.aborted) return new Anthropic.APIUserAbortError();
-  if (signal?.aborted || err?.name === 'AbortError') {
-    if (err?.name === 'TimeoutError' || signal?.reason?.name === 'TimeoutError') {
-      return new Anthropic.APIConnectionTimeoutError();
+function atGeminiCap(cap) {
+  if (!cap) return false;
+  if (cap.signal?.aborted) return true;
+  const elapsed = Date.now() - cap.startedAt;
+  return elapsed + GEMINI_CAP_BOUNDARY_MS >= cap.capMs;
+}
+
+function stampTimeoutReason(err, reason) {
+  if (err && typeof err === 'object' && reason) {
+    try {
+      err.timeoutReason = reason;
+    } catch {
+      // A frozen error still surfaces. The reason is only for the log.
     }
-    return new Anthropic.APIUserAbortError();
   }
-  if (err?.name === 'TimeoutError') return new Anthropic.APIConnectionTimeoutError();
+  return err;
+}
+
+function transportError(err, signal, caller, cap) {
+  // The turn deadline is itself an AbortSignal.timeout. An abort well before
+  // this attempt budget ends the turn and is not a reason to spend the other
+  // provider. An abort on the budget, including the lane timer that fires at
+  // the same moment, is the attempt running out.
+  const atCap = atGeminiCap(cap);
+  if (caller?.aborted && !atCap) {
+    return stampTimeoutReason(new Anthropic.APIUserAbortError(), 'caller_abort');
+  }
+  const timedOut =
+    atCap ||
+    err?.name === 'TimeoutError' ||
+    signal?.reason?.name === 'TimeoutError' ||
+    cap?.signal?.reason?.name === 'TimeoutError';
+  if (signal?.aborted || err?.name === 'AbortError' || err?.name === 'TimeoutError') {
+    return timedOut
+      ? stampTimeoutReason(new Anthropic.APIConnectionTimeoutError(), 'attempt_timeout')
+      : stampTimeoutReason(new Anthropic.APIUserAbortError(), 'caller_abort');
+  }
+  if (err?.name === 'TimeoutError') {
+    return stampTimeoutReason(new Anthropic.APIConnectionTimeoutError(), 'attempt_timeout');
+  }
   return new Anthropic.APIConnectionError({ cause: err });
+}
+
+function retryableTransport(mapped) {
+  if (mapped instanceof Anthropic.APIUserAbortError) return false;
+  // A timeout already spent the attempt budget. Fail over; do not wait again.
+  if (mapped instanceof Anthropic.APIConnectionTimeoutError) return false;
+  return mapped instanceof Anthropic.APIConnectionError;
 }
 
 function retryable(status) {
@@ -640,27 +719,47 @@ export function createGeminiClient(options = {}) {
   const fetchImpl = fetchWithStreamIdle(options.fetch ?? globalThis.fetch, streamIdleTimeout);
   const defaultModel = liveGeminiModel(options.model ?? DEFAULT_GEMINI_RUNTIME_MODEL);
   const taskClass = options.taskClass;
-  // A hung Gemini attempt used to hold a parent's turn for the caller's full
-  // 30s before the Bedrock fallback ran. Cap the attempt so failover starts
-  // sooner. A caller that asks for less keeps its own, shorter budget. The
-  // half-open circuit probe is this same call, so it is capped too.
+  // The attempt uses the caller's budget. An env clamp is optional and off by
+  // default, so a healthy 25–30s reply is not cut at 8s. The half-open circuit
+  // probe is this same call, so it uses the same budget.
   const timeout = options.timeout ?? 60_000;
   const maxRetries = options.maxRetries ?? 1;
 
   function modelFor(params) {
     const model = params?.model;
-    return typeof model === 'string' && model.startsWith('gemini-') ? liveGeminiModel(model) : defaultModel;
+    return typeof model === 'string' && model.startsWith('gemini-')
+      ? liveGeminiModel(model)
+      : defaultModel;
   }
 
   async function post(model, method, body, requestOptions = {}) {
     const retries = requestOptions.maxRetries ?? maxRetries;
     const url = `${API_HOST}/v1beta/models/${encodeURIComponent(model)}:${method}`;
+    const callStarted = Date.now();
+    const budgetMs = requestOptions.timeout ?? timeout;
+    const backoffMs = (nextAttempt) => GEMINI_RETRY_BACKOFF_MS * 2 ** (nextAttempt - 1);
+    const sleepMs = geminiRetrySleepMs();
+    const remainingMs = () => budgetMs - (Date.now() - callStarted);
+    const canRetry = (attempt) =>
+      attempt < retries &&
+      !requestOptions.signal?.aborted &&
+      remainingMs() > backoffMs(attempt + 1);
     let attempt = 0;
     while (true) {
-      const signal = combineSignals(
-        requestOptions.signal,
-        AbortSignal.timeout(Math.min(requestOptions.timeout ?? timeout, GEMINI_ATTEMPT_CAP_MS)),
-      );
+      if (requestOptions.signal?.aborted) {
+        throw stampTimeoutReason(new Anthropic.APIUserAbortError(), 'caller_abort');
+      }
+      const startedAt = Date.now();
+      const left = remainingMs();
+      if (left <= 0) {
+        throw stampTimeoutReason(new Anthropic.APIConnectionTimeoutError(), 'attempt_timeout');
+      }
+      // Each attempt, including a retry, stays inside what is left of the
+      // caller's budget. A 30s reply lane is not given a second full 30s.
+      const capMs = geminiAttemptTimeoutMs(left, env, taskClass);
+      const capSignal = AbortSignal.timeout(capMs);
+      const cap = { signal: capSignal, startedAt, capMs };
+      const signal = combineSignals(requestOptions.signal, capSignal);
       let response;
       try {
         response = await fetchImpl(url, {
@@ -670,18 +769,19 @@ export function createGeminiClient(options = {}) {
           signal,
         });
       } catch (err) {
-        const mapped = transportError(err, signal, requestOptions.signal);
-        if (attempt < retries && !(mapped instanceof Anthropic.APIUserAbortError)) {
+        const mapped = transportError(err, signal, requestOptions.signal, cap);
+        if (canRetry(attempt) && retryableTransport(mapped)) {
           attempt += 1;
+          await new Promise((resolve) => setTimeout(resolve, sleepMs));
           continue;
         }
         throw mapped;
       }
-      if (response.ok) return { response, signal };
+      if (response.ok) return { response, signal, cap };
       const payload = await response.json().catch(() => ({}));
-      if (attempt < retries && retryable(response.status)) {
+      if (canRetry(attempt) && retryable(response.status)) {
         attempt += 1;
-        await new Promise((resolve) => setTimeout(resolve, 400 * 2 ** (attempt - 1)));
+        await new Promise((resolve) => setTimeout(resolve, sleepMs));
         continue;
       }
       throw apiError(response.status, payload, response.headers);
@@ -691,14 +791,14 @@ export function createGeminiClient(options = {}) {
   async function create(params, requestOptions = {}) {
     const model = modelFor(params);
     const body = await geminiRequestBody({ ...params, model }, { fetch: fetchImpl, taskClass });
-    const { response, signal } = await post(model, 'generateContent', body, requestOptions);
+    const { response, signal, cap } = await post(model, 'generateContent', body, requestOptions);
     let payload;
     try {
       payload = await response.json();
     } catch (err) {
       // Headers can arrive before the JSON body. A stall there rejects json(),
       // and that rejection is not a timeout until it is mapped.
-      throw transportError(err, signal, requestOptions.signal);
+      throw transportError(err, signal, requestOptions.signal, cap);
     }
     const candidate = payload?.candidates?.[0];
     return anthropicMessage(
@@ -725,7 +825,7 @@ export function createGeminiClient(options = {}) {
     (async () => {
       const body = await geminiRequestBody({ ...params, model }, { fetch: fetchImpl, taskClass });
       const caller = combineSignals(requestOptions.signal, controller.signal);
-      const { response, signal } = await post(model, 'streamGenerateContent?alt=sse', body, {
+      const { response, signal, cap } = await post(model, 'streamGenerateContent?alt=sse', body, {
         ...requestOptions,
         signal: caller,
       });
@@ -833,7 +933,7 @@ export function createGeminiClient(options = {}) {
         // reader.read rejects on the call abort and on the stream idle timeout.
         // Neither is an APIError until transportError maps it, so a stall would
         // otherwise die here and never fail over.
-        throw transportError(err, signal, caller);
+        throw transportError(err, signal, caller, cap);
       }
       closeText();
       const message = await anthropicMessage(

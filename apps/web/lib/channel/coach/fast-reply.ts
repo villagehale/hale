@@ -1,4 +1,4 @@
-import { type AgentClient, BEDROCK_FAILOVER_MODEL } from '@hale/agent';
+import { type AgentClient, resolveBedrockFailoverModel } from '@hale/agent';
 import type { TurnOfferLedger } from '~/lib/channel/coach/tools';
 import { TURN_FAST_REPLY_ATTEMPT_MS } from '~/lib/channel/config';
 import { budgetedAnthropic } from '~/lib/pipeline/client';
@@ -6,8 +6,12 @@ import { budgetedAnthropic } from '~/lib/pipeline/client';
 /** The parent_reply model. A flash pin is not this lane. */
 export const FAST_REPLY_MODEL = 'gemini-4-hydrogen';
 
-/** Bedrock backup. The us profile of Opus 4.6. */
-export const FAST_REPLY_FALLBACK_MODEL = BEDROCK_FAILOVER_MODEL;
+/** Bedrock backup. `BEDROCK_FAILOVER_MODEL` wins; otherwise the us profile of Opus 4.6. */
+export function fastReplyFallbackModel(
+  env: Record<string, string | undefined> = process.env,
+): string {
+  return resolveBedrockFailoverModel(env);
+}
 
 /**
  * What this turn has already found, as facts the fast reply can hand over. No sentence:
@@ -43,20 +47,20 @@ export function fastReplyRouteEnv(
   return {
     ...base,
     MODEL_ROUTE_PARENT_REPLY: `gemini:${FAST_REPLY_MODEL}`,
-    MODEL_FALLBACK_PARENT_REPLY: `bedrock:${FAST_REPLY_FALLBACK_MODEL}`,
+    MODEL_FALLBACK_PARENT_REPLY: `bedrock:${fastReplyFallbackModel(base)}`,
   };
 }
 
 /**
- * Gemini on the parent_reply route, failing over to Bedrock Opus 4.6.
+ * Gemini on the parent_reply route, failing over to {@link fastReplyFallbackModel}.
  *
  * The client is `budgetedAnthropic` (audit P1-7): the attempt timeout is a budget
  * the door requires, not an SDK default. That timeout is what makes the failover
  * happen: a turn abort is not a failover error, and the Gemini client's own default
  * would spend the rest of the 90s on the first provider. Each attempt is short
- * enough that both fit in the fast-reply budget. `maxRetries` 1 is the other
- * provider, not a second wait on the first (the router zeroes the primary's
- * retries when a fallback exists).
+ * enough that both fit in the fast-reply budget. Gemini retries one transient
+ * error when the remaining budget can hold the backoff; a timeout still fails
+ * over to Bedrock.
  */
 export function createFastReplyClient(options?: {
   fetch?: typeof fetch;

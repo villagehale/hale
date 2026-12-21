@@ -28,7 +28,8 @@ export const TEXT_START_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
 const SOURCE_PART = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SOURCE_MAX = 48;
 const TOKEN_PART = new RegExp(`^t_[${TEXT_START_ALPHABET}]{10}$`);
-const VIA_SUFFIX = /\s*\(via\s+([^)]+)\)\s*$/i;
+/** `(via <code>)` at the end of any line. A tag in the middle of a line does not match. */
+const VIA_SUFFIX = /[ \t]*\(via\s+([^)]+)\)[ \t]*\r?$/im;
 
 export function isTextStartPrefill(value: string): boolean {
   return (TEXT_START_PREFILLS as readonly string[]).includes(value);

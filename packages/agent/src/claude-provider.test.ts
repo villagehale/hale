@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  BEDROCK_FAILOVER_MODEL,
   BEDROCK_MODELS,
   LlmProviderError,
   assertBedrockRoutable,
@@ -81,7 +82,9 @@ describe('bedrock model ids', () => {
     expect(bedrockModelId('claude-haiku-4-5', 'us')).toBe(
       BEDROCK_MODELS['claude-haiku-4-5'].profiles.us,
     );
-    expect(bedrockModelId('claude-sonnet-4-6', 'global')).toBe('global.anthropic.claude-sonnet-4-6');
+    expect(bedrockModelId('claude-sonnet-4-6', 'global')).toBe(
+      'global.anthropic.claude-sonnet-4-6',
+    );
     expect(bedrockModelId('claude-opus-4-6', 'eu')).toBe('eu.anthropic.claude-opus-4-6-v1');
     expect(bedrockModelId('us.anthropic.claude-opus-4-6-v1', 'ca')).toBe(
       'us.anthropic.claude-opus-4-6-v1',
@@ -92,13 +95,21 @@ describe('bedrock model ids', () => {
     expect(() => bedrockModelId(HAIKU_MODEL, 'us')).toThrow(/Claude 5.5/);
     expect(() => bedrockModelId('us.anthropic.claude-haiku-5-5', 'us')).toThrow(/Claude 5.5/);
     expect(() => bedrockModelId('claude-opus-4-5', 'us')).toThrow(/cannot serve claude-opus-4-5/);
-    expect(() => assertBedrockRoutable('global.anthropic.claude-sonnet-5-5')).toThrow(
-      /Claude 5.5/,
-    );
+    expect(() => assertBedrockRoutable('global.anthropic.claude-sonnet-5-5')).toThrow(/Claude 5.5/);
     expect(() => bedrockModelId('deepseek/deepseek-v4.1-flash', 'us')).toThrow(/cannot serve/);
     expect(() =>
       resolveBedrockFailoverModel({ BEDROCK_FAILOVER_MODEL: 'us.anthropic.claude-haiku-5-5' }),
     ).toThrow(/Claude 5.5/);
+  });
+
+  it('honors BEDROCK_FAILOVER_MODEL when the override is a routable profile', () => {
+    expect(
+      resolveBedrockFailoverModel({ BEDROCK_FAILOVER_MODEL: 'us.anthropic.claude-sonnet-4-6' }),
+    ).toBe('us.anthropic.claude-sonnet-4-6');
+    expect(resolveBedrockFailoverModel({})).toBe(BEDROCK_FAILOVER_MODEL);
+    expect(resolveBedrockFailoverModel({ BEDROCK_FAILOVER_MODEL: '  ' })).toBe(
+      BEDROCK_FAILOVER_MODEL,
+    );
   });
 
   it('defaults the geo to us and refuses a profile the model card does not list', () => {

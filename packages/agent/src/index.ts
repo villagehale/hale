@@ -38,16 +38,24 @@ export type {
   RoutedMessages,
 } from './claude-provider.mjs';
 export {
+  BEDROCK_FAILOVER_TIMEOUT_MS,
   TASK_CLASSES,
   createRoutedClient,
   isFailoverError,
   openAiCompatibleTarget,
+  resetProviderCircuits,
   resolveTaskFallback,
   resolveTaskRoute,
   triageEscalation,
 } from './model-router.mjs';
 export type { ProviderModel, TaskRoute } from './model-router.mjs';
-export { RETIRED_GEMINI_MODELS, liveGeminiModel } from './gemini-provider.mjs';
+export {
+  geminiAttemptCapMs,
+  geminiAttemptTimeoutMs,
+  geminiRetrySleepMs,
+  RETIRED_GEMINI_MODELS,
+  liveGeminiModel,
+} from './gemini-provider.mjs';
 export {
   DEFAULT_GEMINI_MODEL,
   DEFAULT_GEMINI_PRO_MODEL,

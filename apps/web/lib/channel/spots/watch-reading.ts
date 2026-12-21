@@ -1,4 +1,5 @@
 import type { ClassAvailabilityReading } from '~/lib/registration/class-availability';
+import type { ActiveNetSpotReading } from './activenet';
 import type { SpotReading, SpotState, SpotTransitionKind } from './availability';
 import { type SpotOpenFacts, spotOpenFacts } from './copy';
 
@@ -52,6 +53,32 @@ export const PAGE_SOURCE = 'the class page';
 export function fromPageReading(
   reading: Extract<ClassAvailabilityReading, { status: 'read' }>,
 ): StateReading {
+  return {
+    state: reading.state,
+    waitlistRoom: reading.waitlistRoom,
+    facts: (kind, label, language): SpotOpenFactsResult => {
+      if (kind === 'seat_opened' && reading.state !== 'open') {
+        return { ok: false, reasons: ['no_seat'] };
+      }
+      if (kind === 'waitlist_reopened' && !reading.waitlistRoom) {
+        return { ok: false, reasons: ['unbacked_waitlist'] };
+      }
+      const facts: SpotOpenFacts = {
+        kind,
+        source: PAGE_SOURCE,
+        label,
+        spotsLeft: kind === 'seat_opened' ? reading.spotsLeft : null,
+        schedule: reading.schedule,
+        language,
+      };
+      return { ok: true, facts };
+    },
+  };
+}
+
+/** Facts off an ActiveNet REST document, already classified by the reader. */
+export function fromActiveNetReading(reading: ActiveNetSpotReading): WatchReading {
+  if (reading.state === 'unreadable' || reading.state === 'not_registrable') return reading;
   return {
     state: reading.state,
     waitlistRoom: reading.waitlistRoom,

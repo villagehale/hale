@@ -1,4 +1,9 @@
-import { BEDROCK_FAILOVER_MODEL, resolveTaskFallback, resolveTaskRoute } from '@hale/agent';
+import {
+  BEDROCK_FAILOVER_MODEL,
+  resolveBedrockFailoverModel,
+  resolveTaskFallback,
+  resolveTaskRoute,
+} from '@hale/agent';
 import { describe, expect, it } from 'vitest';
 import { coachReplyRouteEnv, servedParentReplyModel } from './coach-reply-route';
 
@@ -36,6 +41,20 @@ describe('coach parent reply route', () => {
       model: BEDROCK_FAILOVER_MODEL,
     });
     expect(servedParentReplyModel(env)).toBe('gemini-4-hydrogen');
+  });
+
+  it('honors BEDROCK_FAILOVER_MODEL on the coach fallback', () => {
+    const sonnet = 'us.anthropic.claude-sonnet-4-6';
+    const env = coachReplyRouteEnv({
+      GEMINI_API_KEY: 'AQ.test',
+      BEDROCK_FAILOVER_MODEL: sonnet,
+    });
+    expect(resolveBedrockFailoverModel(env)).toBe(sonnet);
+    expect(resolveTaskFallback('parent_reply', env)).toMatchObject({
+      provider: 'bedrock',
+      model: sonnet,
+    });
+    expect(env.MODEL_FALLBACK_PARENT_REPLY).toBe(`bedrock:${sonnet}`);
   });
 
   it('leaves a configured fallback alone', () => {
