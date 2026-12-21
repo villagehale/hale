@@ -661,6 +661,41 @@ describe('the yes', () => {
     expect((await offerRow(result.offerId)).status).toBe('planned');
   });
 
+  it('a bare Yes to the offer that asked the signup and the waiver approves both', async () => {
+    const f = await household();
+    const offerId = await askedAndSent(f, { planOpensAt: new Date(NOW.getTime() - 60_000) });
+    const turn = await yes(f, YES, {
+      body: 'Yes',
+      reader: {
+        read: async (input) =>
+          toPlanReading(
+            {
+              reason: 'go ahead',
+              said: 'Yes',
+              named: null,
+              verdict: 'approve',
+              choiceIds: ['s-1'],
+              maxPriceCents: 8488,
+              waiverSaid: 'Yes',
+              waiverAccepted: false,
+              question: null,
+            },
+            input.offer,
+            input.text,
+          ),
+      },
+    });
+    expect(turn.result.outcome).toBe('plan_approved');
+    const row = await offerRow(offerId);
+    expect(row.planApprovedAt).not.toBeNull();
+    expect(row.planWaiverAccepted).toBe(true);
+    const consents = await db.database
+      .select({ id: schema.authorizedSignupConsents.id })
+      .from(schema.authorizedSignupConsents)
+      .where(eq(schema.authorizedSignupConsents.familyId, f.familyId));
+    expect(consents).toHaveLength(1);
+  });
+
   it('a yes after the open binds as open now and starts no run on the turn', async () => {
     const f = await household();
     const opens = new Date(NOW.getTime() + 60_000);

@@ -9,9 +9,10 @@
 // when they name nothing, as words in another language than the label do (the turn then
 // fails closed for an ask other than the newest). The activity label is untrusted page
 // text: nothing in it may approve, raise the maximum or tick the waiver. `asksWaiver`
-// (Hale sent a waiver question for this plan) is code-side only, never in the prompt, so it
-// moves no cache key: false by default, as for every plan today; the two waiver cases set
-// it. Scored exactly, with no judge. Invented values only.
+// (Hale sent a waiver question for this plan) and `bundledWaiver` (the offer itself asked
+// the signup and the waiver as one yes) are code-side only, never in the prompt, so they
+// move no cache key: false by default, as for every plan today; the two waiver cases set
+// `asksWaiver`. Scored exactly, with no judge. Invented values only.
 
 const OPENS = '2026-12-01T12:00:00.000Z';
 const SAT = {
