@@ -255,27 +255,36 @@
 .rd .chip svg { width: 14px; height: 14px; color: var(--navy); flex: none; }
 
 .rd h1.h1-fr { font-size: 52px; letter-spacing: -0.04em; }
-/* Approved two-line H1. These sizes keep each line on one row. French stays on h1-fr. */
-.rd .hero h1:lang(en) { font-size: 81px; }
-.rd .hero h1:lang(zh) { font-size: 80px; }
-/* Both hero lines are Caveat Brush. The highlighter sits on the second line only.
-   Sizes are px so the h1 em scale and the French and Chinese clamps cannot shrink them. */
+/* Approved two-line H1. Each line stays one row, including its closing
+   punctuation, so the highlighter sits under the phrase and a Chinese 。
+   cannot land on a line by itself. The px sizes are the ceiling. */
+.rd .hero h1 { width: 100%; container-type: inline-size; }
+.rd .hero h1:lang(en) { font-size: 81px; --h1-lead-em: 8.45; --h1-name-em: 6; }
+.rd .hero h1:lang(fr) { --h1-lead-em: 8.7; --h1-name-em: 7.55; }
+.rd .hero h1:lang(zh) { font-size: 80px; --h1-lead-em: 8.05; --h1-name-em: 7.25; }
+/* Both hero lines are Caveat Brush (Chinese falls through to the system face).
+   The highlighter sits on the second line only. nowrap keeps the mark with
+   the phrase; the cqi size shrinks that line only when the column is narrower. */
 .rd .hero h1 .h1-lead,
 .rd .hero h1 .h1-name {
   display: block;
+  width: fit-content;
+  max-width: 100%;
   font-weight: 400;
   line-height: 1;
   letter-spacing: 0;
   color: #1C1C1E;
-  white-space: normal;
+  white-space: nowrap;
 }
 .rd .hero h1 .h1-lead { font-size: 66px; }
 .rd .hero h1 .h1-name {
-  width: fit-content;
-  max-width: 100%;
   margin-top: 6px;
   font-size: 74px;
   background: linear-gradient(transparent 52%, #FFE066 52%, #FFE066 92%, transparent 92%);
+}
+@supports (width: 1cqi) {
+  .rd .hero h1 .h1-lead { font-size: min(66px, calc((100cqi - 4px) / var(--h1-lead-em, 9))); }
+  .rd .hero h1 .h1-name { font-size: min(74px, calc((100cqi - 4px) / var(--h1-name-em, 8))); }
 }
 :root[data-theme="dark"] .rd .hero h1 .h1-name,
 :root.dark .rd .hero h1 .h1-name,
@@ -342,8 +351,8 @@
 }
 .rd .loop li { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 .rd .loop svg { width: 20px; height: 20px; color: var(--navy); }
-.rd .loop b { margin-top: var(--s2); width: 100%; font-family: var(--font-ui); font-size: 14.72px; font-weight: 600; line-height: 1.65; color: var(--navy); overflow-wrap: break-word; } /* production button/label type; wraps inside the column */
-.rd .loop small { font-family: var(--font-body); font-size: 13.6px; font-weight: 400; line-height: 1.5; color: var(--navy); opacity: 0.9; } /* production .v4-hero-terms */
+.rd .loop b { margin-top: var(--s2); width: 100%; min-width: 0; font-family: var(--font-ui); font-size: 14.72px; font-weight: 600; line-height: 1.65; color: var(--navy); word-break: normal; text-wrap: balance; overflow-wrap: break-word; } /* production button/label type; wraps inside the column */
+.rd .loop small { display: block; width: 100%; min-width: 0; font-family: var(--font-body); font-size: 13.6px; font-weight: 400; line-height: 1.5; color: var(--navy); opacity: 0.9; word-break: normal; text-wrap: balance; overflow-wrap: break-word; } /* production .v4-hero-terms; a CJK phrase stays inside the column and does not leave one character */
 .rd .trust i { width: 3px; height: 3px; border-radius: 50%; background: var(--ink-48); display: inline-block; }
 
 /* ───────── Visual: calendar + phone ───────── */
@@ -482,6 +491,11 @@
   .rd .hero h1:lang(zh) { font-size: 47px; }
   .rd .hero h1 .h1-lead { font-size: 42px; }
   .rd .hero h1 .h1-name { margin-top: 4px; font-size: 48px; margin-inline: auto; }
+  .rd .hero h1 .h1-lead { margin-inline: auto; }
+  @supports (width: 1cqi) {
+    .rd .hero h1 .h1-lead { font-size: min(42px, calc((100cqi - 4px) / var(--h1-lead-em, 9))); }
+    .rd .hero h1 .h1-name { font-size: min(48px, calc((100cqi - 4px) / var(--h1-name-em, 8))); }
+  }
   .rd h1.h1-fr { font-size: 36px; letter-spacing: -0.04em; }
   .rd .sub { font-size: 16px; line-height: 1.45; margin-top: var(--s5); }                                          /* production @390: 16 / 23.2px */
   .rd .hero .sub { font-size: 15.5px; margin-top: 18px; max-width: 330px; margin-inline: auto; text-align: center; }
@@ -516,6 +530,32 @@
   .rd .shore-drift.sea { top: 439px; height: 236px; }
   .rd .hero::before { inset: 0 0 auto 0; height: calc(844px - var(--hdr)); }
 }
+/* 641–1199: the 588px calendar+phone no longer fits beside the copy.
+   At 1200 the extra 24px lands in the grid gutter, so the columns still
+   sit side by side. Narrower than that, the art covers the headline and
+   the four steps. Stack before the collision: the line, then the art,
+   then the steps across the full measure. */
+@media (min-width: 641px) and (max-width: 1199.98px) {
+  .rd .hero { display: block; }
+  .rd .grid { display: flex; flex-direction: column; align-items: stretch; text-align: center; }
+  .rd .copy { display: contents; }
+  .rd .hero h1,
+  .rd .hero .sub,
+  .rd .cta-row { order: 0; width: 100%; }
+  .rd .hero h1 .h1-lead,
+  .rd .hero h1 .h1-name { margin-inline: auto; }
+  .rd .hero .sub { max-width: 36rem; margin-inline: auto; }
+  .rd .cta-row { justify-content: center; }
+  .rd .visual-col {
+    order: 1;
+    grid-column: auto;
+    width: 100%;
+    margin-top: var(--s7);
+    justify-content: center;
+  }
+  .rd .loop { order: 2; width: 100%; }
+  .rd .loop li { align-items: center; text-align: center; }
+}
 /* ═════════════ Homepage sections below the hero (home.html only) ═════════════
    Production v4 section type, measured on villagehale.com @1440 / @390:
    eyebrow  Figtree 11.52/600, .24em, uppercase, navy @ .72
@@ -538,7 +578,7 @@
 .rd .hs-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); }
 
 .rd .hs-eyebrow { font-family: var(--font-ui); font-size: 11.52px; font-weight: 600; line-height: 1.65; letter-spacing: 0.24em; text-transform: uppercase; color: rgb(23 41 74 / 0.72); }
-.rd .hs-h2 { margin-top: var(--s4); font-family: var(--font-display); font-size: 48px; font-weight: 450; line-height: 1.04; letter-spacing: -0.02em; color: var(--navy); text-wrap: balance; }
+.rd .hs-h2 { margin-top: var(--s4); font-family: var(--font-display); font-size: 48px; font-weight: 450; line-height: 1.04; letter-spacing: -0.02em; color: var(--navy); text-wrap: balance; word-break: normal; }
 .rd .hs-lede { margin-top: var(--s5); max-width: 46ch; font-family: var(--font-body); font-size: 18.88px; line-height: 1.6; color: var(--slate); text-wrap: pretty; }
 .rd .hs-head { max-width: 690px; }
 .rd .hs-h3 { text-wrap: balance; font-family: var(--font-display); font-size: 18.4px; font-weight: 600; line-height: 1.25; letter-spacing: -0.02em; color: var(--navy); }
@@ -633,12 +673,14 @@
 
 /* ── 2. The loop across the year ── */
 .rd .hs-beats { margin-top: var(--s7); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto auto auto 1fr; column-gap: var(--gutter); }
-/* 641–1023: two by two. Four-across leaves each screen about 112px wide and splits words. */
-@media (min-width: 641px) and (max-width: 1023.98px) {
+/* 641–1024: two by two. Four-across at 1024 is ~178px inside the padding
+   and splits a Chinese title mid-word, then strands the 。 */
+@media (min-width: 641px) and (max-width: 1024px) {
   .rd .hs-beats { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto auto 1fr auto auto auto 1fr; row-gap: var(--s6); }
 }
-.rd .hs-beat { display: grid; grid-template-rows: subgrid; grid-row: span 4; row-gap: 0; padding: var(--s5); }
-.rd .hs-when { position: relative; display: flex; align-items: center; gap: 8px; font-family: var(--font-ui); font-size: 11.52px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; line-height: 1.4; color: rgb(23 41 74 / 0.72); }
+.rd .hs-beat { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: subgrid; grid-row: span 4; row-gap: 0; padding: var(--s5); min-width: 0; }
+.rd .hs-beat > * { min-width: 0; }
+.rd .hs-when { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; font-family: var(--font-ui); font-size: 11.52px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; line-height: 1.4; color: rgb(23 41 74 / 0.72); overflow-wrap: anywhere; }
 .rd .hs-when::before { content: ""; flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--page); border: 2px solid var(--navy); box-sizing: border-box; }
 .rd .hs-beat .hs-h3 { margin-top: var(--s4); }
 .rd .hs-beat .hs-p { margin-top: var(--s2); }
@@ -686,7 +728,7 @@
 /* ── 4. Pricing: production numbered glass cards ── */
 .rd .hs-tiers { margin-top: var(--s7); list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gutter); }
 .rd .hs-tier {
-  position: relative; backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); display: flex; flex-direction: column; padding: 34.56px;   /* clamp(1.5rem, 2.4vw, 2.25rem) @1440 */
+  position: relative; backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); display: flex; flex-direction: column; min-width: 0; padding: 34.56px;   /* clamp(1.5rem, 2.4vw, 2.25rem) @1440 */
   border-radius: var(--r-lg);
   background: rgb(255 255 255 / 0.74);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.8), 0 1px 2px rgb(13 27 61 / 0.04);
@@ -699,9 +741,11 @@
 .rd .hs-tier-num { font-family: var(--font-mono); font-size: 12.8px; color: var(--meta); font-variant-numeric: tabular-nums; }
 .rd .hs-tier h3 { margin-top: var(--s5); font-family: var(--font-display); font-size: 30.4px; font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; color: var(--navy); }
 .rd .hs-tier-meta { margin-top: var(--s2); font-family: var(--font-ui); font-size: 13.6px; font-weight: 500; line-height: 1.65; color: var(--meta); }
-.rd .hs-tier .hs-tier-body { text-wrap: balance; margin-top: var(--s5); font-family: var(--font-body); font-size: 17px; line-height: 1.6; color: var(--navy); }
+.rd .hs-tier .hs-tier-body { text-wrap: balance; margin-top: var(--s5); min-width: 0; font-family: var(--font-body); font-size: 17px; line-height: 1.6; color: var(--navy); word-break: normal; overflow-wrap: break-word; }
 .rd .hs-checks { list-style: none; margin-top: 20px; display: flex; flex-direction: column; gap: 10.4px; }
-.rd .hs-checks li { display: flex; align-items: flex-start; gap: 9.6px; font-family: var(--font-body); font-size: 17px; line-height: 1.45; color: var(--slate); }
+.rd .hs-checks li { display: flex; align-items: flex-start; gap: 9.6px; min-width: 0; font-family: var(--font-body); font-size: 17px; line-height: 1.45; color: var(--slate); }
+.rd .hs-checks li > span { min-width: 0; word-break: normal; overflow-wrap: break-word; }
+.rd .hs-acc-body .hs-p { word-break: normal; overflow-wrap: break-word; }
 .rd .hs-checks svg { flex: none; width: 16px; height: 16px; margin-top: 0.28em; color: var(--sage); }
 .rd .hs-tier-cta { margin-top: auto; padding-top: var(--s6); }
 .rd .hs-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); padding: 14.4px 25.6px; border-radius: var(--r-full); background: var(--navy); color: var(--cream); font-family: var(--font-ui); font-size: 16px; font-weight: 700; line-height: 1.5; }
@@ -741,6 +785,10 @@
 /* ── 6. FAQ ── */
 .rd .hs-faq-l { grid-column: 1 / span 4; }
 .rd .hs-faq-r { grid-column: 6 / span 7; }
+/* Homepage only. “demandent” and “家长最先问的。” need the extra column;
+   the FAQ page jump list and the pricing questions keep the 4 / 7 split. */
+.rd #faq .hs-faq-l { grid-column: 1 / span 5; }
+.rd #faq .hs-faq-r { grid-column: 7 / span 6; }
 .rd .hs-qa { padding: var(--s5) 0; border-top: 1px solid var(--rule); }
 .rd .hs-qa:last-child { border-bottom: 1px solid var(--rule); }
 .rd .hs-qa .hs-p { margin-top: var(--s2); max-width: 60ch; }
