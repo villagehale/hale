@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text accurately states the outcome (updated), uses the exact event details provided (Swim lesson, Sun Nov 8 at 9:00 AM, Y on Main), correctly includes no link since connectLink is null, is in English, uses first person, is concise and warm in tone. It appropriately conveys the calendar update without inventing prior times or unnecessary details.",
+    "score": 5
+  }
+}

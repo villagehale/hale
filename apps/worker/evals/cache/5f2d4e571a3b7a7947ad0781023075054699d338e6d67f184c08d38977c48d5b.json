@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "I tried to add your swim lesson on Sat, Nov 7 at 10:00 AM at Y on Main to your calendar, but it didn't go through this time. I still have it though, so we can try again."
+  },
+  "latencyMs": 835,
+  "usage": {
+    "input_tokens": 734,
+    "output_tokens": 58,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

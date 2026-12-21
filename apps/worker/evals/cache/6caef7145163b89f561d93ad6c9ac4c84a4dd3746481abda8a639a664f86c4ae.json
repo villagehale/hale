@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_bdrk_j7eqbgseloofntx5tph2wvlfmat6g3hot6lvtv5wkdwr5txi2pba",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent is asking about toddler gymnastics near them (Toronto) this winter. Let me search search_village first, then find_activities if needed.",
+        "signature": "EvICCnwIJBABGAIqQHSR2jl97WawR6jRqK1VqcgYvG9QwhA2tLAPvQeHIARB6JrL2IfwPEE8ePuXcVZG6EyAdqXl9/XL09BySougxncyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAcvdpdkGEgwJoeVZSFHzxcSx7KoaDKUlHydNxHFobiw3RCIwoHSmPMe2DJirb8CXORjBTRO7YLWK84AkS/GMpn7vhr1AcwsiLxH+05Qa8qgHJvVyKqMBGDkbZPnwcArJGdI0//aNnUHHPbiHiwzTaXs0so6KOBdzeH0Me3XxZeUS9x3Zoz4MkEV2+eGKP6+JszYfWHeOhBctQ0ctKYM1XbAtJmVqWPs/kk1fBwh5vdoO3CGqZ0rdqA7HB7n60NslU7YGACFsuAWERoGF3VL2DI6rhTs0R8gFBZkaDn+NV5sUCd+biEn1Gv+r6NS2YV4vtx/JUFwlQS9NOhgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01899GeQBofpqQsTctCZaHMS",
+        "name": "search_village",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 2144,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 17923,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 84,
+      "output_tokens_details": {
+        "thinking_tokens": 45
+      },
+      "service_tier": "standard"
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_bdrk_2an3sllyr3jtkswwqkfhijg6tuc6kf5wxfthdnhnrs6wbogb46ja",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Went through the winter listings and nothing's up yet — winter sessions may not be posted. I'll check again tomorrow and text you what's opened."
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 147,
+      "cache_read_input_tokens": 20297,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 147,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 34,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard"
+    }
+  }
+}

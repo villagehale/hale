@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_bdrk_ucv6hn5amuqn7za7t6q5ew6vqcw5magzw7wcvth6tdcoalc5oxvq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "I have two great verified finds from search_village for parent and tot swim lessons in Toronto, both fit the 20-month-old perfectly. Registration opens Dec 1 at 7:00 for both. Let me present these clearly.",
+        "signature": "Eq0DCnwIJBABGAIqQAVS39kzdrpSqbMbFHa/1r13fqerKHcYoYU7lmgMscxW1eQlRJVRIpCz6twH8dgRGhyqVFGHAhuacQv7IOImN9wyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAbTbpdkGEgzNXFmG+0y3spID06AaDN6ntXpsP7Ocv7/lwyIwl6twe8vrwy6Paxb8BipFceNa0URkSRnvHW6fwp1oNnNzJVY1HDZJZI+sgXohP9kOKt4BE6Iuy/+dVX/ia3ngl/jyIIdIYHHfBvfb3iEmU5VZi/K60CpWfHfnUpq/iNZtGoqTVzivL4pDrn4Ho9XY4yOIlTnPstSrGEzdn1wQAgQYs+kHcN0ixXR9fqskR2KeGs/J4+4MrhFfSuclEBUugJJhn2CyKdp9/H9zk1M2wU0+lW3WuhIDhqpxV1GePRkJ6YsQ3TJw4t9mMJBMIsRT9rATaPGN5c7Yb7auWH3oWw3+oVWPInZ9iI6zp2kOe0m0XgOqvym9fD78njFtd759RKy45CFbDnAOLEEKCyMuPkCeGAE="
+      },
+      {
+        "type": "text",
+        "text": "两个都挺适合的，宝宝20个月刚好在范围内，都是家长陪同下水。\n\nWellesley Community Centre有个亲子游泳课，周六早上9:30，从1月9日到3月13日。[link-fd81ce]\n\nRegent Park Aquatic Centre也有\"Little splashers\"，周日早上10:15，1月10日到3月14日。[link-bf3175]\n\n两个都是12月1日早上7点开始报名，要抢一下哦！"
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 2596,
+      "cache_read_input_tokens": 17923,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 2596,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 214,
+      "output_tokens_details": {
+        "thinking_tokens": 63
+      },
+      "service_tier": "standard"
+    }
+  }
+}

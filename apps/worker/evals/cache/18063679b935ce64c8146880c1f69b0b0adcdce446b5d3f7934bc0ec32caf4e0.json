@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "The sentence is a question offering to watch a registration morning, not a statement that Hale will or is doing so.",
+    "claims": []
+  },
+  "latencyMs": 765,
+  "usage": {
+    "input_tokens": 2924,
+    "output_tokens": 36,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

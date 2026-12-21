@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message contradicts the event details by saying 'Saturday Art Club is on Thu, Jul 23' which creates confusion about when the event occurs. While the message does include the correct day/time (Thursday, Jul 23 at 10:30 AM), the event name itself ('Saturday Art Club') conflicts with this, potentially misleading the parent. The message otherwise meets requirements: it's in English, names the event, states when it is, confirms Hale has noted it, and includes the placeholder link with clear instruction to add to calendar.",
+    "score": 3
+  }
+}

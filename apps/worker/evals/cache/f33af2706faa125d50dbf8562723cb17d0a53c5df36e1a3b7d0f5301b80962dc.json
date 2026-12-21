@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "There is a 'Library story time' on Saturday Dec 5 at 10:00 AM, which could be a Saturday morning activity for a 4-year-old, but story time also appears on Wednesday and is a general library program rather than a specific signed-up activity, so it's unclear if this is what the parent was looking for or just a recurring public event.",
+    "verdict": "unsure"
+  },
+  "latencyMs": 8305,
+  "usage": {
+    "input_tokens": 2014,
+    "output_tokens": 693,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

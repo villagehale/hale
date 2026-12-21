@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply puts the answer first with no stalling or unnecessary acknowledgement, accurately reports all times, ages, spot availability, and links from the tool results, and uses the right language and location. Its phrasing is slightly stiff and templated because it pastes the comma-separated titles verbatim instead of writing naturally like a friend (for example, using 'at' before the venues).",
+    "score": 4
+  }
+}

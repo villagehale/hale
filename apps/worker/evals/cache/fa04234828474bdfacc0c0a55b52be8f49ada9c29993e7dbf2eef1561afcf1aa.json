@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_bdrk_zrzecjs7evnavvyt3ixtjqxte67odwgs5qj6xmbioaa6osmwproq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "Good, I have two picks. Both are on Mondays and both fit a 26-month-old. Today is Canadian Thanksgiving though, so I should mention that it's a holiday and places may be closed or on reduced hours. I should tell them what the sites say but flag the holiday.\n\nThe forecast shows 10% chance of rain and 14°C high - pleasant enough for outdoor, but I'll focus on what I found.\n\nLet me also note that today is Thanksgiving in Canada, so it's worth checking before heading out.\n\nI'll present both picks and note the Thanksgiving caveat.",
+        "signature": "EvUFCnwIJBABGAIqQI9mps0CoyqLhe/TUO6Ob5Q79DxXzoZFYDJI1ygnV8br01CyukGDnmHMYlS8gWHYxaK6r1Tmcwoo/jesmtxGjeUyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAY3rpdkGEgzkmd33ASwxaWvj8ZYaDLJOEsWSLjjICm2awiIwd0LKuiUZb9yxmy1ncp0MgiMRFQZ+qzYZ7W7taWKby/+AOVGZy6LhZK1SLRthtD4XKqYEHtlBiP5YSfiG22LK4D5rNlFP0iRy0/tgF0EzDTc7tLE/dqM0hiNpjsFNZtPBeFsx3zfbJ0IZ6jqG3KZI+agz0lenqdUr1HDH7Tl0Omd0MPW5jLqVSoogo5y1EPIpvoM/xA021x18IdWzhR8JPzkKyKhH1yykwXYHtimZ2TvHTkZUnpEy9WgF3+aZFvJx4EIfH+LVxy2zeL6h0juM1/nm+B4dBinT0d62/wTemoVgO8uk3KCaACXlIoljv0yhQy2xaM7wGatBmz013//PKfP9LptQyrm6FQ9zfLPDLqn1wjnMjldKtyA49xItmnq5ebbg7+DYOkbANHTMz3Eds8XXE4km+izYThNBYacb7b2m2OinO0Th145yjWckvuycATSsHzE4fY/DwoK77/JdhwlMjxINSmVNLGwFQotQtNwLG8oZNSjinfzX8bWMMp4GjPFdjIlZFJ/DOX5kxvl282di272hnRXoK7x1Z3sycAHxLNJlEletmtdXg7jke6+krBORhSiLs4H/AknqJDph1BjIqNb3jp2Ez3daaM13AKQogTOcX6gmkGMi/riWF/npcCNUShFhF8iVl5gG0ZUz+cmaq3KcbBAVUg7n7vhKt61mJFm4icV+cc27KdB3Ygd2kPI8SnXaHE6EaDbCzI2y1Bm3c7tnOlt5plIbuTc0GMpyCLSKgocWlTrQMaJbe3X05bipe8SdTJc7jIARVdadP6wMTQi5CqhgaxgB"
+      },
+      {
+        "type": "text",
+        "text": "Today's Canadian Thanksgiving, so worth calling ahead — a lot of programs take the day. That said, two things worth trying:\n\nLittle Movers drop-in at Riverbend Community Centre runs Mondays 9:30–11:30 a.m., free, and fits your little one's age — though the morning slot is already underway. [link-c6988f]\n\nToddler story time at Willow Branch Library is Mondays at 10:30 a.m., also free, for 18 months to 3 years. [link-ce743d]\n\nBoth are from their own sites, so I'd check before you head out given the holiday."
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 346,
+      "cache_read_input_tokens": 19670,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 346,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 302,
+      "output_tokens_details": {
+        "thinking_tokens": 142
+      },
+      "service_tier": "standard"
+    }
+  }
+}

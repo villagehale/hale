@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The parent asked to move piano to Wednesday. The week shows no piano lesson. The reply correctly says there's no piano on this week's calendar and offers to check next week. That's accurate and concise, one question, no fluff.",
+    "score": 5
+  }
+}

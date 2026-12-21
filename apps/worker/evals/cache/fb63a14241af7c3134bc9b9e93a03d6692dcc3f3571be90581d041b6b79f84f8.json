@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reason": "The sentence states that a Tuesday 9:00 appointment is still on, matching the row e1 which is scheduled for Tue, Nov 10, 9:00 AM.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "scheduled_event",
+        "row": "e1"
+      }
+    ]
+  },
+  "latencyMs": 863,
+  "usage": {
+    "input_tokens": 2968,
+    "output_tokens": 67,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

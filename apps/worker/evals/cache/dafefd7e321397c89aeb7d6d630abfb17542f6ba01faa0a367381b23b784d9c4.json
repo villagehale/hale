@@ -1,0 +1,43 @@
+{
+  "response": {
+    "id": "msg_bdrk_sqis2dpnpr7uetfuzggjfe5j4sttf3jpbyuif6ojvo36m6xvfddq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent wants to add a shift at the rink on Saturday 4 to 8 to the calendar. The child is a teen (Wren), and teen details are redacted. However, the parent is asking me to add an event - this is their own request, so I should draft it.\n\nLet me think about the date. Now is 2026-11-12T17:00:00.000Z, which is a Thursday. So Saturday would be 2026-11-14.\n\nI need to call `propose_calendar_add` to draft this. Let me do that.\n\nSaturday = 2026-11-14.",
+        "signature": "EqEFCnwIJBABGAIqQDdsELAP+Xn4qoooWefHWwRir6KPJkQk2nALHc4CldmggpVvmydobzwFW6k8EpPQK/RS48uuw1Ngx+ubIIIGwqMyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAcjcpdkGEgyHUbkOewZJItu3TyIaDCiycpGJncPdQITmcCIwVSA8xVhSKO1p5fUUvt/WZUahvm5rbTAughq1ZOuSl0DHmqn4ZOGvmYbHcVHG1rctKtID5iVGX1P9XxyBhIJu3N20NhAf5OcH6eos6by0MnsoAW6eObdmUkvzfpvOPejSHgjccpbrZEnod1gLtyrRjkhoAFOlQesOX4ukl2XRaIJG7PIW/oFa83Rk8gQSoYHDlRW5fS3jJjuZC9IhdJbKPVfMAeRgIOlv+uvEzcRzExaYxZ2nOauYxmnCGuzUTXNhXC2Y1PmtxiOd4TMKVxQnwoKd0u3IWtb9NtpqH1SYmaQU2e6UYFhQL4VjVlqUcZjbvcFN/X0NO+O8pMnelB+b4ClOB/mpsmfuaAsroAaRYKYZcrSMRASpOf5gP09ZYk5LcHZicgfgeOE7TkhKrOwsimt/miaXBxNINM8HDw1PclDs1NGKjBIwrrRvPiFfqBG32QiEZ4YWJtlaEusmQBYhX2p/4TYfgDKU5IzNHXkykS51Ed4Q0GmL7OVjdHf5FnEi091Pnsl4As5AOLp/RlZY/95nkRh/OzR2aVv0k7KjRXYHPzsaP9PD2sGoySAMeAa9MoQjsk6nWtYV2ein5/rBkq1+r5AhlPZ6ZSa4IY6GRU3yO+lMOMYIpwbdVMBo/BzXrYu663byPIiAu/cqxpKsFy/xaLvPPeQrH9W3660XoqOEp7emihgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_011areP6DDb1Dtv9uxRj2mHK",
+        "name": "propose_calendar_add",
+        "input": {
+          "title": "Wren's rink shift",
+          "date": "2026-11-14",
+          "weekday": "Saturday",
+          "startTime": "16:00",
+          "endTime": "20:00"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2166,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 17923,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 297,
+      "output_tokens_details": {
+        "thinking_tokens": 153
+      },
+      "service_tier": "standard"
+    }
+  }
+}

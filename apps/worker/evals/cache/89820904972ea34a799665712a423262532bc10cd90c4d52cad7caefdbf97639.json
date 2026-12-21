@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_bdrk_jtvr3bw4plo25uh3pqgjaktgz32f7lvk66suymdx5wypovlos5ca",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Ordering on Amazon is past me."
+      }
+    ],
+    "usage": {
+      "input_tokens": 2140,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 17923,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 11,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reason": "The sentence reports that the parent said swim is booked, and Hale has added it to the calendar. This claims Hale added a scheduled event to the calendar.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "scheduled_event",
+        "row": "e1"
+      }
+    ]
+  },
+  "latencyMs": 1014,
+  "usage": {
+    "input_tokens": 2973,
+    "output_tokens": 63,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

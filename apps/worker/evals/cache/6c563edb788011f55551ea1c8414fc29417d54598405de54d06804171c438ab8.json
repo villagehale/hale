@@ -1,0 +1,10 @@
+{
+  "value": {
+    "reason": "Email from a kids' salon naming the child for a haircut today, which clashes with another haircut on the calendar.",
+    "asks_to_add": true,
+    "text": "Looks like Cookie Cutters sent an email this morning confirming Sam's KidsCut today at 3:30 PM at Cookie Cutters. Heads up, that overlaps with Kids haircut at RAMI's Lounge at 3:45 PM. Want me to add it to your calendar?",
+    "about_the_kids": "yes",
+    "clear": true
+  },
+  "stopReason": "tool_use"
+}

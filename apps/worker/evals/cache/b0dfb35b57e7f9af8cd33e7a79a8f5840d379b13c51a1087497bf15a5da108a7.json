@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_qWQpa7nRO72eo_UPlJzlkA8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "EarlyON festival dinner is tonight from 5 to 7pm in Acton.",
+        "citations": null,
+        "_gemini_signature": "EsIHCr8HAVjVB3u7n33ar5UKh+jZFJZL0dfqWgpxuY+iOCcV6NI0pvq/dsBvqh7H2c4K3LesKKD50SWC3gFhRg+yAZaNhiLePv5Io3mcoxkM68eklZJVpWOkUwkV07QGf3FiQHpzT8kI/lSubrVnb48VN/vF+E+TyJVwg8dwB5yml26rtqQR7NyjjmxecoTNiToGBmgWfBVjuYEtxd/I46PfyXzDggPoDV1yhqYlOtNIB/XhR6DrbCYkiF4Z9JZzSAGr3P3HfxMcMPzd4VY+pADBJKOM1BvfVdPvjLJ0D6fO1Bgo30yYh66np/3+RvrD6y5EYb04LywZD6GdqiojfurbOiSKRmbiWvCVzraNezjfcIcJGpbXz9EdeLtN+DEj6v8yoXbpxgVKmbtwBKLk+ejEYefgVZw2jriXw8IICiQcq/gRVQbfU0PPGYTDLeJHt+MuWIBmkt/57vSlgTLhRDNUHI84a3mDXFwpr5XvIDx/svXwYlKPj8+9lTp5dXgKPJDL9KK2QtTyb7F8gsGjw1Tyc9YXsvfz+NlzN/MeWDw8Y9o6oR73ArFDuTHQUQraPbzhqcgVjGXow6WWC7UwmRQ5tL/QnVljXwFYrXXflT+L8PCg1Jn4j/4KhFgX9sadi0FMXwNlxCBwzuBOmzZgQJtbBzDV9oevvWAOLuW7+zYTCUv3JhV56M66yps/yMiKJDMxA1j4WkLpnZ/AcQSSLgEODlqGo0bj1z6b71nT2RKt6IRR4KzkeFZJYBcM8y/l9OkMoSzkEFzqNNVVASypWcuwy3zXzi8pWkVVkSlUahSWd0mX4PG6EMhFBfdxF3DuT9m5/PlMi+6JMsGqtkjwblKDbLaK8qwAhMVdDqCRlmPbxNeVsA+VPlSs5XCt4Fe7wjPzrmMhfXQhjVtV97DuLpvLIpQYaLP1d7XZBTsgtgBH9Uy+d4Uh9fy/CZ/E+URr3RSVAeJg4YsPIlcwEACFfncu0g1hfzDxEYB0lY406NMaPBnI7Vo2jMOwOdMEsx97DNHlQ4mSGSZZKzjubRYXGEXqVa3rONCOqtSa/38ztcae4knPoODg/6Z2bCmD11hw+3dp/QVN9jUbBoX2bcAWTXTYgkDQeMhFq7kN52fVcxcIiUtCi5DNxLzaVl2jddfwLn7fr3W/WWrD0NMSJ6BBlZTUUtC0VYlq5VTuUBJuuL5N27dtSsM0MBobxnV/GTqgWa5E706GirKDVEAA1Y3x5/1gMbYk2h0JKfUlSgDIMtQ4WxvlJLdS7DOodhhFaUu0FkfZUms="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2069,
+      "output_tokens": 247,
+      "cache_read_input_tokens": 16851,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3554
+}

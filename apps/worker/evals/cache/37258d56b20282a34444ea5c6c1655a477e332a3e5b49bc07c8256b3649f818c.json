@@ -1,0 +1,41 @@
+{
+  "response": {
+    "id": "msg_bdrk_lknnxsiko4xv7ic42bf7bmodytvttuwelke5ig3czm4344ym5isq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "Nothing on the radar and nothing on the week. The forecast shows 90% rain and 6°C, so very much an indoor day. I should call `find_activities` for indoor toddler activities in Ottawa today.",
+        "signature": "Ep4DCnwIJBABGAIqQH4HYy8WV5kdXf3Zl6kD6VYOcCwa3VADhM+Xyk7u7radoWFK0K2t8BXViCEnOrCuHox7Ci0KE3WojPHP/KpMhcgyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAfDrpdkGEgzU00Qmg9nd1OXEq3saDKTwRGwvtSsa3ETo3CIwYajjPpiU0+otmCd5l288sTD92mAvJMjFGKoX8PcCwokLmuuE/Ir9ntU/HUnLX3UPKs8B8GCNbbykHmIfZ5A2Amc5IVSz1li0BgQnZRSfi5vdAbTVM4TruFbfsdOXAV4LUOJFU7XLBuMzucd4mpkDZuHSNodJPc4sytZNZuvC6imxE09y0dNO6E6aFv0RiLGq6A3PppX3eI5QbJip0+B3BiIiMcK83341hCPEtVi9H8/bJBsUDr3T30nyWVc84fLFqwwV7kuVgtmT9zt9J68r/NlhWZ7PDLDfB6iXe8krruR+w//MCPS/u9foj4sqli6ZttWaZ404yziCulAFKB3PD34hGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_011QuhZzM23uGdfVLehUaEGW",
+        "name": "find_activities",
+        "input": {
+          "subject": "indoor toddler activities Saturday",
+          "childId": "child-toddler",
+          "area": "Ottawa"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 2721,
+      "cache_read_input_tokens": 16836,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 2721,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 162,
+      "output_tokens_details": {
+        "thinking_tokens": 60
+      },
+      "service_tier": "standard"
+    }
+  }
+}

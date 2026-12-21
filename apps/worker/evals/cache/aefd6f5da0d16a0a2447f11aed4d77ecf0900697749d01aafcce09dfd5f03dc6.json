@@ -1,0 +1,24 @@
+{
+  "value": {
+    "reason": "The sentence promises to text the parent when Maple Bend swim registration opens (a registration_watch claim) and to keep looking for art classes (an activity_followup claim with no specific row).",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "registration_watch",
+        "row": "q1"
+      },
+      {
+        "sentence": 0,
+        "kind": "activity_followup",
+        "row": "none"
+      }
+    ]
+  },
+  "latencyMs": 928,
+  "usage": {
+    "input_tokens": 2982,
+    "output_tokens": 84,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

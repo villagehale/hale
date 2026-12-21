@@ -1,0 +1,44 @@
+{
+  "response": {
+    "id": "msg_bdrk_mgch4lyqmce4ytt3ognojpqezfxz3lphwbabfhfmvmgxgqabipha",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "Both searches came back with no picks. I should try one more time with a slightly different subject, maybe more general.",
+        "signature": "EtkCCnwIJBABGAIqQHhIweNHhTqpa1iMlXbf1dRpEhNI6Fuo+RjJtzF12GlZfmxF5SrtGlvSAwoFlFc50d9QhHgj7n07w5SvDtMkESYyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAc/dpdkGEgwyDyVCncEjs8Ipzl4aDDrxhcX3Za+W+HoFLyIwQSBQVHnev4vJMX14eG8D7Vn18L2L6iPJkyko0erlZeTTC97vmcGyZXgylNtTdqT8KooBlFERCZDpCZvIPAdvU/BN8nNwGzpGIBFPhxqJk2MaE91ufHWdUm4xxmRbbSnaEk6xQBJmzRzZ9wak1tSvYv/jNtLGVW4nWab3NqubHOFfqZE9aPBsnZKxOCVWPo9NW9jz8omPyYO4s7ACbOx+r8P4KY8p1A+3QxsZoKHL3QGLW4ARUtTcoNWWZeWbGAE="
+      },
+      {
+        "type": "text",
+        "text": "Went through the winter listings and couldn't pull up anything for toddler gymnastics in Toronto right now - nothing's surfaced yet that fits."
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01YKWapkpSAMXntvPBaJHXpj",
+        "name": "promise_activity_followup",
+        "input": {
+          "subject": "toddler gymnastics Toronto winter",
+          "childId": "child-toddler"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 151,
+      "cache_read_input_tokens": 20297,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 151,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 155,
+      "output_tokens_details": {
+        "thinking_tokens": 36
+      },
+      "service_tier": "standard"
+    }
+  }
+}

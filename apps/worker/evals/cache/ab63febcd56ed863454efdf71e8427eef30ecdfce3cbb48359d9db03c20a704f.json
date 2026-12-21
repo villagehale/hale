@@ -1,0 +1,40 @@
+{
+  "response": {
+    "id": "msg_bdrk_iscemtkrm6mkoapi7hat4zilmwkvn233fc5mqz7phd3dok6mgw6a",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "I have:\n1. Thursday swim - evt-swim-thu, Swim lesson, Thu 5:15pm, East pool\n2. For Saturday indoors - Central Library story time at Bloor/Gladstone branch, Sat, Aug 8\n\nAlso, the family already has soccer practice on Sat 10:00am at Cedarvale Park - that's an outdoor event. Central Library story time is a good indoor option for Saturday.\n\nRiverdale Farm is outdoor and on Sunday, so not relevant here.\n\nLet me draft the cancel for Thursday swim, then mention the Saturday indoor find. I should also note that the family already has soccer on Saturday morning - but wait, the story time and soccer could potentially conflict. Story time is only listed as Sat, Aug 8, with no start time, so I'll mention it alongside the soccer practice already on the calendar. Next I'll draft the Thursday swim cancellation, since that one needs their approval, and then state the Saturday indoor option.\n\nThe weather for Saturday looks sunny, with no chance of rain and a high around 29°C, which is nice, but the family asked for indoor options, so I'll stick with those. Next I'll draft the cancellation for Thursday's swim lesson.\n\n",
+        "signature": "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"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01UZms11gHrVigpTDbTJeGZ7",
+        "name": "propose_calendar_cancel",
+        "input": {
+          "eventId": "evt-swim-thu"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 1462,
+      "cache_read_input_tokens": 20379,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1462,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 435,
+      "output_tokens_details": {
+        "thinking_tokens": 372
+      },
+      "service_tier": "standard"
+    }
+  },
+  "latencyMs": 6144
+}

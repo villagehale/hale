@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_WWcpa__DG9vnytMPu5rkuAU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Georgetown library is open today 9:30am to 8:30pm, regular hours with no holiday closure listed. [link-f398cd]",
+        "citations": null,
+        "_gemini_signature": "Es4JCssJAVjVB3vz0D9sAXuIwif2JKu8Kf+1lVcaz9q/BEJRMrpisFeY/nyIC439lbH8d6OvlcdRo2V5++AaNI9dVl8D42jEaLVpEZr0k6hY6QQuz1lquce6Tc6ts6KmrHF+RlPAFSBzYfL4Li81468WFWpL6bFvkjrOM3dK16PrhkTR0PUAGVs46WQXYzFQWsu8Hodgo100qg6aH5G4rmvCBtE+Xk+LXnc6yWckhCp9M8MWdoE7dTg44RV6TYK30tBhateoPoyIf+b9AzzaXvprGKxHu1X1Lc4Ay3okRdi4FMw2B5x1blk9loGvEeIRAH5xSUXvewHWEOj6/lhhqHNvkKcF7qwnuBYUv/kUhZHQzQYCRJ/6MNZAj57+dipWS/2n4/6v99bYCi6fF6GPeMBvP3+T/HJuNMKf/DBA09HRC8UiE5Ehx1MByXYLLb3LwTeuJWu6Ftpl2/8D8pIRSCPQTHr2H8tEdkRpl1JSxY5+EcCLrNeZ5ck0ToQRBIGCIaUSh5b9idoqgmv4o7eFfJmav40I4kUO7JmM9Hiu0t1nbFAynzKWP4U117RwoLhuqppNZNTmjEuKlD9SNbipNBVZmYpe7TpI1Z7J09no//s/h8RRrRnblN7MRjHluKFZ5td+59TwO3Q5w/CwxHqMIdBBl1NI1a4zzI1dzLabuNp7sEa1Dm2H1vT8z6bTbNR/LwzzUTguRm5zx5Z1Uhfs8QynNrBflnuUx78o5LstpuEu8aE56aUAxt6/jXymEyXuA2Jt3+KLys+3kLLqPNdB7kWrSiyIzsydqR2XxwYRDJfTvsSY4ngHjwKAfQ3oJUbHiDeLoAobz4KfV6KbtVrq1pEXg4MU7eJmPAHzTX6EdfnRGFSE1tCPB0v/vrq+pJTkGwjG6ggXwPbm0ZxHfEWaG/cXvVMjm88rwxaRmtPhDNe0CKdSomCOh376ryAo5HhAsboltmMKKmh70Yrwbevxb2+vHEQrDYmmbMtNqzxWFDGlkGUEAol8EwccWMTpBsjUfu48K2Hfblirjb4jKCh4LFyrHYHpZp6Vk4D+zlZFnPQSGoTsxAt0vRc3XRFgJiZZCQKgTQQIrxsG0I+xiA3O5v3JufvF5X1nIMNiW76pTmfHfejDtmOzsP48nIF6QwF9AeWtMxryxMdSQS4Qqpk5yEPHZlRPFYjuHug6artIBajhYDmyzgofxuQR+iRsagHT1F9CHhdOD+1SBBnhymOrNsNWBinjBUUkxIM3bi1BunNuMUu2By9/gXYQBu57V5olRmXitx8AKWOLLQPRHvs9obIkNZytdm7xY8NIfHDhxSyK5Kt56p8QOoahR8E5ijRZj7mBQX2TP4Sj3usHirHHti8OJeAPBZPr6YhSObWLen+rg78iW/CPOAOk9XtXlu/V7IK80NyqKvABPfnY+/uy7vZmSRT9qDpXHXwTEnYF2m1rJ23vO6cYbbSYORv/yc1cYy80kSIwpzITAofz+WUJvtbfkvO8IqgJK9AkJFMZa295ASWb95DjYbYVSLkF/5j7qHc27jwawE61tB/WaHYpw+ejytFeCMLj6+jUbB300mQme2QJMhT9oM0R+xqW/SFlsqX/lFdC3UI1VG2l8oAZCVsLoKLLvx14ohMxV7eicoyX"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2050,
+      "output_tokens": 314,
+      "cache_read_input_tokens": 16996,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2912
+}

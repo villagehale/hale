@@ -1,0 +1,36 @@
+{
+  "response": {
+    "id": "msg_bdrk_4hyesfjrmvj76s6dsef7pt2o4jj7kvtm4hx24gsyz35onfttv6ha",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01HM4iXhsdUTz4cWvG9efwLj",
+        "name": "offer_full_plan",
+        "input": {
+          "topic": "sleep",
+          "childId": "child-toddler",
+          "offer": "Want me to send the full night-by-night plan?"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 1033,
+      "cache_read_input_tokens": 16903,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1033,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 106,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard"
+    }
+  }
+}

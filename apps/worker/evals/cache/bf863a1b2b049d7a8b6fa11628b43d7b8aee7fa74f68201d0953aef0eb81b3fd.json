@@ -1,0 +1,36 @@
+{
+  "response": {
+    "id": "msg_bdrk_hnkgjmypiq6cflwh6av6hq47pflkvznl476ok6acimsyv3jt3kxq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "I've drafted the two swim cancellations. Now I need to carry the soccer and Wednesday appointment myself after they confirm. I'll mention both in the message. Let me write the confirmation question asking about Monday and Thursday swim, and note I'll handle soccer and the Wednesday appointment next.",
+        "signature": "EowECnwIJBABGAIqQPlWki07UDMtDpQPQXhQrex+QHRiKdPxDyrf3/1L9Xlq2lS6ytZmyC1bIaxTQ1ewzBCtxQK9sR1CwbDYwrEBWGQyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAeflpdkGEgzLNsKfwnUuYLwBy1saDAVYtlQn6JDdx+GftCIwb4nH+TtQAx3MzJqhF/N90lpBU8XpHoLkuKiCgE4U62AX07IjXHwI8UvcR2c81mLAKr0CCKM0qTFmeNzkxWNoHto2qkMr5IPsrK51bCbQyzKHepv372pKj8s5FZDoAxZpFZzPSwDXHXNtnbGxT+ofRqwuRsMunjCjst4nm5tJi2WhiOsMu+bzQA5Vud3mv6s2YUfqEjPy2yn/KlFN9PxEK+MMkoRpx6SEomD3UdNvY5juAwKXJPZkK6z2CgYfOfCg6GA/5e4pUE/m6CxvdQWZve66PulS6LLAkQ0TeCsI/pZvOMVRVdnxOI4cFo81QzLctVRv/xaoXr6Om7maZ89JAQCW63hHEHp0+JBedxTXnmAloU8uTnmm6v22Ga7IA3h/3OO59Vh9LWkmzV/zUdKLgSofFk0WJ0t4prPfAvk7BuqGtsQ9Dv/TCuG3PEW0A/YpmeytUkkOiHt293hACxxk5+yYELb4hLRVRXf6eTzy/vgYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "Cancel Monday swim at 4:30pm and Thursday swim at 5:15pm? I'll queue up soccer and the Wednesday appointment right after you confirm."
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 489,
+      "cache_read_input_tokens": 21617,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 489,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 109,
+      "output_tokens_details": {
+        "thinking_tokens": 70
+      },
+      "service_tier": "standard"
+    }
+  },
+  "latencyMs": 2129
+}

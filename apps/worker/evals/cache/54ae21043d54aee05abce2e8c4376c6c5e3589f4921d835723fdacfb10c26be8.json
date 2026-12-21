@@ -1,0 +1,40 @@
+{
+  "response": {
+    "id": "msg_bdrk_i7lfsdm2zlotba7qachow5znxsl7snhdtrm6fqzufxulihph7waa",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The search found nothing. Let me try a broader search.",
+        "signature": "EpYCCnwIJBABGAIqQFjFRXI3T619KgDbwWQ5kUxu33hfgnaUol9JRjCiCrdX4pIY6FGmXx87Y7rCKfnBwHcpDB8ahT5zgsFmFouKPH0yEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAdbdpdkGEgwSPwg7Eh5YZTYefiYaDIuDwAT5wzBbB9Kk9iIwJA14CwuBeHzxx4QKeGgNjwfuPp1T3KH0uIkJLmAjZWsobXSmzdCfQcBjmMPDEuicKkjP3J1skn/ObQd4ELv7WaAwMSU8HkJY17NbgaAuARlHXyxswXhMbsE9lIKUPJphJpk+P00fjUZNQp9bm/3/A0R8jTpbmG7g79MYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01KNjyAyEt4r239S3Jrzm9Lr",
+        "name": "find_activities",
+        "input": {
+          "subject": "gymnastics for toddlers winter",
+          "childId": "child-toddler"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 153,
+      "cache_read_input_tokens": 20178,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 153,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 108,
+      "output_tokens_details": {
+        "thinking_tokens": 24
+      },
+      "service_tier": "standard"
+    }
+  }
+}

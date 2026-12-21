@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_bdrk_u4gvfi3lym3vn2k66tds5p2hojpphug6zorff5y6rdzkufawxxsa",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "No events on the family's calendar this week. I have two great Saturday finds from search_village, both on Nov 14. Let me present them in a friendly, casual way with separate bubbles.\n\nThe child is 3 years old (38 months), preschool stage. Both activities fit:\n- Story time and songs: ages 2-5, fits at 3 years old\n- Family open gym: ages 1-6, fits at 3 years old\n\nThe parent wrote in Spanish, so I should reply in Spanish.\n\nNo calendar items for Saturday. Let me present both picks as separate bubbles.",
+        "signature": "EtcFCnwIJBABGAIqQOzPJ4OY1VZLIn4AQeYBGUpqnuk/KC9MQDZLOUG3/yQYEpFayq7qeaIiNE8fa4+SBaiNsR/62XW9L1IUo/qhTtIyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAaHcpdkGEgySfqeXQBmnwnquCMEaDMKanIl8n9lw+1SE4iIwc5XJoHOQ2nJCicyP202hojZg8P1Q8xfzMgtAEgn5g/Pj/Em8mCK7YjdQlfbaJdp8KogE+g7ohViHL8UWhywU51tUmkP8a080zw2Vu7oPxMbIOeC5C9Dh2WSMRQh2GuGZv38HbxBjt6rIdtD7ImkLBV94zASo7CtjQkoXufQmVK5ojUdXVLLLvxawaBdleRTWcYQfpbEj8aZfdrMeo9gkX0MGAwzw07fvuWcgi/WdlbLvKeqZAN56G+P/t0vCOCf6pMdEut/XuqpJ/CpS0w5e8LGmi3itiqmeBccrJfyzWCgJVNMsmgS8+DD9TnTbjrRJ29CaZl0lll3eJwi7mF/Y5Ss39a9CJYqRKnzN1BthKeO+MJ15hdvu7CD1Y3PkofeDPq0HONjQ4ictDyAZIZdu+2fh2VVgxezcBxFfgepk2K5Tk2DmnTazG4+u5uCtpKWXNs7Grc6OkzZhrKkgA27a7uD0zpFXyUpqzSp2pWPXfuH7Gmf67jeP1i9lpejYNTfrg7pq7DZMTnVnNocgeHrrZfDw0FWjkg49U3kpv0PeQBDRGyPO/4qRCoD6oJ0LeTI278o6OPWX3VAio/XhRL/QnEtO/MThBkdKnnjt9KMJ8BsM+J7QlLLrmbrrvvKYbA7g352hfBnJkODWydAUWyfiw6I4mLnIHsgxY13IoKPcNuhQ2t2g+AiAlg6uCmXcxobbzxewE5xVP/zdrlJqVfhslfC2bZRNFJ3VupeIpUR3U6G2danfHbMK/k1ZMxgB"
+      },
+      {
+        "type": "text",
+        "text": "Este sábado en la mañana hay \"Story time and songs\" en la Riverdale Library a las 10:30, gratis, para niños de 2 a 5 años. [link-46ae38]\n\nY por la tarde, \"Family open gym\" en el Pape Recreation Centre de 1:00 a 3:00 pm, $4 por niño, para edades de 1 a 6. Buen plan para gastar energía adentro. [link-23b281]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 2554,
+      "cache_read_input_tokens": 17923,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 2554,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 275,
+      "output_tokens_details": {
+        "thinking_tokens": 147
+      },
+      "service_tier": "standard"
+    }
+  }
+}

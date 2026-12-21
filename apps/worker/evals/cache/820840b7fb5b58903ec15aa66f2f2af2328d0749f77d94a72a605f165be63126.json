@@ -1,0 +1,39 @@
+{
+  "response": {
+    "id": "msg_bdrk_thmvaaln45v7lzpqgwcyikfrcdnwhhilr3f3uz2dk6vsy4y7xn2a",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent is asking me to sign their child up for Saturday morning swim lessons at the Y. This is a \"sign_up\" capability - booking, enrolling, holding a spot - which is something Hale cannot do. I need to call `note_capability_declined` first, then write the reply.\n\nThe adjacent can is: I can watch the class page for a spot, or watch the registration morning.\n\nLet me think about what to say. I should:\n1. Call `note_capability_declined` with capability \"sign_up\"\n2. Write the reply saying I can't sign up for them, but I can watch for a spot opening\n\nThe reply should mention the adjacent can - I can watch the class page for a spot opening. I'll ask the parent for the link to the class page, and keep the reply short and friendly.\n\n",
+        "signature": "ErgHCnwIJBABGAIqQOUVplTs6B1W1Su3tM/B5D7q5F6WMSFp5YMIIlZ1gXNutRGrC926D8AmVCwjnrQCxEYLU8hNV32xBWBpBegBV3syEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAfPfpdkGEgy22cdqdPc+JFCibwwaDO2vd4MyHTihy9oijiIwbyxJ1UQ0/tokzExvPgcD/xPyEEicQbyl5V2qzQQ9mI86ntlFjXCn5IAjcXi1MY3YKukFTrfKV2U+lGptK/RQ87XXDvOgs87jZVQLz3H5BNj6IJ3iCfFup3tvRP2fO9TguycIV9cOdmI3oyeqdyg5HNRb/TTTcnigX8PnBPL81BtQu3luuI/g6m001X/WA+Zjb+Ty3xdq/vMPvcM4rTo1WaO9M01A6RuOQMJWRR+ZPyROBK77zZe6r8kLuklWaKq4OKJ8feM1BXrGgqOi9axOmfA2JwvjhpdlTHIGsKFyR08rEShIfmOQOiyX+M5pcLaZ+oYFXmx8XQFV+rf35LteBF+0YoK9lwzOzzpAEPdCz1VUru42OyEwUx9AwOT805FeJApfZKJmVvBK7vIrpAP523VZUCFJlmr0SqIXIn/Zk0fvsb+wdNBTzibqQw9sXULpBJVp78pjly7ggjApJ10B5ik5NSL2XSUGVZdFBGs0M5i6BXqqZiLFdk+CEoTxL9LHOnb+D1qZTJktwob73sFo8DBRZcGKqXnQmV0pAccPRTXgOEpyh6Tx4LnViGpox0nkCAmPD/XV3O3Rbml1Mm40L1m7Gv/899f1YcsIHGCohtWE8k/8Im7PD91H5O1SLxOA1nzYM3kg+JpRkxaFjqkSMASrEZQMYM4mdrR6abpqKVfZVIcgvUasxPAmNe4jRcTADc9CsjGdG3//E00rVD2luV/0/TaIwIhukPEut60aQwSOGJXacGS+nLdojarjx5iLO7OytmBmXBf9w5nz5sdMOu/v3mmRoOQeIycpUGUNh37SjPUZt8IfL7N2E2W4ZLy98Qc6BmOL+4CnJpfDIjN03llsJtqU6UVuqEvu9iHlugU7Bmqok2YrCu0nPiaj/AkPrKRgpPpw3qcvBcliMIhPxsO17SO/0uJnZHh27j38gBVGtWqkN9StGJbD1YYhthWeb5lE/l9bfXDAkPf2YB1cwa7Jx/5nQ8iZ5JFq198rKTQ7SIaMJ/IT9ytEF+sIvrfNT+2iHm6O7ZiO5M/M9vc54zhvNlRtr+OfdGt7tBgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_013qcExhyCNjDA3p1BijVww1",
+        "name": "note_capability_declined",
+        "input": {
+          "capability": "sign_up"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 544,
+      "cache_creation_input_tokens": 16879,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 16879
+      },
+      "output_tokens": 252,
+      "output_tokens_details": {
+        "thinking_tokens": 192
+      },
+      "service_tier": "standard"
+    }
+  }
+}

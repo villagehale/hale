@@ -1,0 +1,15 @@
+{
+  "value": {
+    "target": "ambiguous",
+    "polarity": "yes",
+    "confidence": "high",
+    "reason": "The parent said 'yes' but there are two open offers. The first offer (id 1f7b3d92...) starts at 2026-10-01T20:15:00.000Z, which is before 'now' (2026-10-02T15:00:00.000Z), so that occasion has already started and cannot receive a yes. The second offer (id 8c4e1a70...) starts at 2026-10-04T13:00:00.000Z, which is in the future. The bare 'yes' is a clear affirmative answer, but since one offer has already started and the other has not, this is ambiguous - the parent likely means yes to the future offer, but the bare agreement names neither explicitly."
+  },
+  "latencyMs": 1669,
+  "usage": {
+    "input_tokens": 1023,
+    "output_tokens": 195,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

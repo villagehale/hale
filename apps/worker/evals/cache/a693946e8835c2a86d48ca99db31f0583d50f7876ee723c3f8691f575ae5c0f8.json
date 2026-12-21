@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_bdrk_s24j7hgmstbuuhshngtkjlr55lz54pya7ini7zhsrftxletbmmoa",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent wants to cancel the Thursday swim. I need to look up the week to find the event ID for the Thursday swim.",
+        "signature": "EtQCCnwIJBABGAIqQOYjFv8vosgGVhi/D/eEx28XvFUzDoYgmQzY59zVLQjGP3R+m7myXQX9EDoMg3zOfis57uTu4sKYTPOda/PdOzsyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAbvipdkGEgy4IELRUEaCsALVnS0aDN/HJX7g3A7bImzV0SIwhH1zcQrkABYYVY8bws4jyTlnz2fXNwtIYE6NCcx7rip4F6o1Lvuy8z37txJoT14+KoUB1QmkoAXP1NXMpRzNhmKi4ukah4/KJK/UNPCHN71GH5PiT5D5GD1y2USkeinGYOtIQHyJLPwGgOXfiEQ9esT0jzLlw5KTC6/azL7VdnvmKb4cHhaKELmXadp1dgJcyO9i0mzS6jgzAR2yDC0R91LFFUEnxuf37pBmj0r38Z9Xxr4L1KokoBgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01KCH4x5cqXBF5zJbtsRi1DN",
+        "name": "lookup_week",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 822,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 20379,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 77,
+      "output_tokens_details": {
+        "thinking_tokens": 38
+      },
+      "service_tier": "standard"
+    }
+  },
+  "latencyMs": 1680
+}

@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "The sentence is general reassurance with no particular thing it is set for, and there are no rows to back any claim.",
+    "claims": []
+  },
+  "latencyMs": 863,
+  "usage": {
+    "input_tokens": 2927,
+    "output_tokens": 36,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

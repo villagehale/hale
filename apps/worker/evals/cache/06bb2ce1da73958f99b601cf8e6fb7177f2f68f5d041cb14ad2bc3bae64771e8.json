@@ -1,0 +1,31 @@
+{
+  "response": {
+    "id": "msg_bdrk_22dt2g2k2bmyiiul65ytxsclonq42bkbiqcrdzxy44kwkprd6pqq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Cancel Thursday swim at 5:15pm at East pool?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 138,
+      "cache_read_input_tokens": 21595,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 138,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 16,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard"
+    }
+  },
+  "latencyMs": 1378
+}

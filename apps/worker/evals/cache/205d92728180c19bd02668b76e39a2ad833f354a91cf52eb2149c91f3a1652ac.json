@@ -1,0 +1,14 @@
+{
+  "parsed": {
+    "payload": {
+      "action_type": "reply_to_email",
+      "to": "frontdesk@littlesprout-pediatrics.ca",
+      "subject": "Re: Confirm well-baby visit",
+      "body": "Hi — thanks for reaching out. I'll check and get back to you shortly to confirm whether Tuesday, June 23 at 10:15 AM with Dr. Okafor works."
+    },
+    "confidence": 0.72,
+    "rationale": "No confirmation from the parent exists in the input or memory slice, so the reply acknowledges the offer and signals a pending answer without committing to the appointment.",
+    "recipient_visibility": "public",
+    "commits_parent_to_enrollment_booking_or_payment": false
+  }
+}

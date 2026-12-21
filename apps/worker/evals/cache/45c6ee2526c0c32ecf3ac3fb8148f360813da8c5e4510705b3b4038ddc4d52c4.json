@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "The text states 'Saturday Art Club is on Thu, Jul 23 at 10:30 AM'. It names the event correctly and specifies the day as Thursday, July 23 at 10:30 AM. The starts object confirms the event is on Thursday, July 23, 2026 at 10:30 AM in America/Chicago timezone. The text's stated time (Thu, Jul 23 at 10:30 AM) matches the actual start exactly. The day name in the text (Thursday) and date (Jul 23) match the starts data. The time stated (10:30 AM) matches the hour (10) and minute (30) in the starts data.",
+    "match": true
+  },
+  "latencyMs": 1275,
+  "usage": {
+    "input_tokens": 888,
+    "output_tokens": 164,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

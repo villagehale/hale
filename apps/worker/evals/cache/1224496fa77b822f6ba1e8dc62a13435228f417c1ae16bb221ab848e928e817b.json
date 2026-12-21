@@ -1,0 +1,40 @@
+{
+  "response": {
+    "id": "msg_bdrk_wj6mdp23sanhllhwivh6tcv67ka2bvbkloss5e2p3i56v44fokta",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent is asking about their 20-month-old waking at 2am every night. This is a sleep/parenting question. I need to:\n\n1. Call `get_framework_guidance` for a toddler at 20 months\n2. Call `offer_full_plan` for sleep\n\nLet me do both calls simultaneously, then write the answer.\n\nActually, I need to call `get_framework_guidance` first to ground the answer, then call `offer_full_plan`. But I can call both in the same turn since the offer_full_plan doesn't depend on the guidance content for the tool call itself - I just need to know what to say. I'm going to make both calls at once, since the plan offer only needs the topic, child ID, and offer, not the guidance output. But I want the guidance to ground the answer, so I'm weighing whether to wait for it first.\n\n",
+        "signature": "ErAICnwIJBABGAIqQHXMJBjuPnW02evrCeS5yHQt8HMW5gHlmavc3n2NWBIJL4rgKppplw2h5feVbLVq3BjJWGGDs4ZpxVXzP/pawhgyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAfvepdkGEgwi43XS3ML/FbndwHcaDOwnZMLdGSuqJoINsSIw5K2vrg2HUb3upraEZZIKkgasdROrmIbRD634BO+AaUMdM+1eprwUxdNEu/PDU45JKuEGdDjPRZ9WQ/S+pDgQBoCQ6SLfpeCNgqx3X7C8hDjVE3rpvnBdkRHjMY0dOq+4/Tz9f9Vr00yN2fTrpnbjYPqcO3+hXs79MwyRKag9zWOimbvBf+p7LGZ7MFcKom3mNGOVhVk58whAtD1PBIyCnNjPjSYmcZ5g2j5tPxUa8maLARFwj6eBojvw0+M6ZQTu9rfAlBJK/E0NsTe413xiQjB4OGpPGqpPuliBVntBs//4SnG74jbpaFxKbmvaDOYFj563qjJniX1eccLfgG6H1EICZTxPGCUJs3+jmUgEhxezkggGExCQLBp3HfyQaXNX+i0jXsuhZLg1UDe225JM4c9t+DjaVD1dEtsx5U+opCLxLmT7Ju8zccG1VUBqqEevujUPW+3jf2D8tvJv6nKpmj7WgP5edoRJ1po3xV+pKsDM2h6bOR6jtxXV2SRj/p7goQPfrUog+MzXcoQ9qWFj5lPukM5e19RUdb9pM3SjvO6o4yNcKYx9eXcD0vq9TIBPrKHsyD1dV8XxO1XmiSVFDk8rAHq+Pu7+LvSLfUXAozS2RafLDd+it9i/j2ymKoPphoZlShVLwZBVPgiU8DebxoJfBMfOm7y2wQGjocKEgg8YM2xfXvkC6B3nm+tu47LLqu/uCT0RZVGgTRVckw1+hp+Rl2QgwjA174ntUiZ+tMpgQtDAmM7pHmrRc93xVDVeGyCjBf1ygg+yMUqhRmcEi3kOpS7qDuASQctPpxXObg7I4kOs315Qk3IzxzKlWHIKpEaHNuEuU3owlv/ERJ2IeQz/C1+OWg4M+mnNeRwX/7wFkW0/JoKeSrdDmSA5mfid2046Zf1J8V4Yd1qBahyT02OvTalRhsdRV6gMR75ULZpby6IvDi/LpeA2KhOMQD+xTPB2T66pW24S4mjjw+gP9wxISBDkeyHSMYI18QeLGYMSC87+PTdjQgQK+qqPvWephtSseODT0ueyqJ09ExJ0Md0L59sck+BSsu2f5VXrnYuRNpzfWPxn0sE6Vbm874+WTCwGpw3PzbdUHWHTcMTmmZRav7+JWpCtGbTwKuqaiYj5NBgFLeyhHMUqnZACn7JERxCs6ahoeVOB0/Qh4QHKQ203pp86AaehJDNS5Wm7v1Bni6csCXEK36FH7r6/SUfqV/mhHxgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01QCbUQcNQbmQosQ9ZP2LGDW",
+        "name": "get_framework_guidance",
+        "input": {
+          "stage": "toddler",
+          "ageMonths": 20
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2162,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 17923,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 309,
+      "output_tokens_details": {
+        "thinking_tokens": 229
+      },
+      "service_tier": "standard"
+    }
+  }
+}

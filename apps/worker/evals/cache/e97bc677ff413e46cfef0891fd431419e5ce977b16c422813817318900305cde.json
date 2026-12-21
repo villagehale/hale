@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reason": "The sentence claims Hale is watching a specific class (the Saturday swim class the parent asked about) and will notify them when a spot opens.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "spot_watch",
+        "row": "g1"
+      }
+    ]
+  },
+  "latencyMs": 773,
+  "usage": {
+    "input_tokens": 2982,
+    "output_tokens": 57,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

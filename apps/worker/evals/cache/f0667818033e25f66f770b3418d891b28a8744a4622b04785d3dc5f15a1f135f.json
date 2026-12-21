@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "The text states the event 'Pottery for kids' is on Saturday, August 1st at 9:00 AM. This matches the starts data exactly: Saturday, August 1, 2026 at 9:00 (hour 9, minute 0). The text names the event, provides the correct day and weekday, and states the correct time with both hour and minute.",
+    "match": true
+  },
+  "latencyMs": 941,
+  "usage": {
+    "input_tokens": 915,
+    "output_tokens": 96,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

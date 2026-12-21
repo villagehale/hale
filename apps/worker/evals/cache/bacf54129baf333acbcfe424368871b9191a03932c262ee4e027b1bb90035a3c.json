@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_zmUpa43tOaOi0_gP1o3IoA8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"off_domain_general\",\"category\":\"weather\",\"reason\":\"Standalone weather query with no mention of family plans\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "ErwBCrkBAVjVB3svprQ2eu6k9bFFkbQLaYzj1vUW6T2b57EfFVgI1E771Gg8EZYabscqIHLZliP03DNJFjPWcbVdEEJvJx7TAGNsblqrh3VF5vSnr67VayqeAIbX4It+84VNBcVqb6jdhB9aBoan7b43iPs1ddaIuM5IPzEqyb+mmy+Id+Vvq3AKvTFp0ARfptSmEqp40N7p2hKJ4xYWZQggS7bPRfwiK5/401PjBqonN8dqeeQuqU2eG3alBWM="
+      }
+    ],
+    "usage": {
+      "input_tokens": 4184,
+      "output_tokens": 48,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 4208
+}

@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "The text states the event is on Thursday, July 23 at 10:30 (10 h 30). The start is Thursday, July 23 at 10:30 AM. The text names the event as 'Cours de natation' (Swim class), which matches the summary. The day, date, and time all match the stated start.",
+    "match": true
+  },
+  "latencyMs": 922,
+  "usage": {
+    "input_tokens": 888,
+    "output_tokens": 91,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

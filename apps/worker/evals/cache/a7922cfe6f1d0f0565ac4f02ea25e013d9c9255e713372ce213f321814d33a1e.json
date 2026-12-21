@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Hey! Noor's Field trip has moved — it was Thu, Oct 1, and it's now Fri, Oct 2."
+  },
+  "latencyMs": 1018,
+  "usage": {
+    "input_tokens": 63,
+    "output_tokens": 37,
+    "cache_read_input_tokens": 1184,
+    "cache_creation_input_tokens": 0
+  }
+}

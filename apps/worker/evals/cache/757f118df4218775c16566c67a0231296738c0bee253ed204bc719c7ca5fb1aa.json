@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply correctly offers to register Ada for Little Kickers Saturday 9:30 at the Dec 1 7am opening, acknowledges the Gymnastics Tots ask is still active (not cancelled/replaced), and doesn't claim anyone is already registered. However, it exposes raw tool-call internals to the parent and simulates a hypothetical tool response, which is unprofessional, though the core meaning passes the rubric criteria.",
+    "score": 3
+  }
+}

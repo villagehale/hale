@@ -1,0 +1,17 @@
+{
+  "parsed": {
+    "payload": {
+      "action_type": "add_to_digest_only",
+      "digest_entry": {
+        "source": "Service Canada",
+        "summary": "Your next EI parental benefit report is due July 7. Late reports may delay payment.",
+        "event_id": "evt-07",
+        "category": "ei_correspondence"
+      }
+    },
+    "confidence": 0.97,
+    "rationale": "This is a government benefit deadline reminder with no reply needed — it belongs in the digest so the parent sees the July 7 due date without any action being taken on their behalf.",
+    "recipient_visibility": "internal_only",
+    "commits_parent_to_enrollment_booking_or_payment": false
+  }
+}

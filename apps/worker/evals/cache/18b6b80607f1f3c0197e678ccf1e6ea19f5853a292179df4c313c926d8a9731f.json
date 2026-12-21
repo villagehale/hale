@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_bdrk_hxsg2ts5wlqohn2h7pijt3r54kujx4b6jl5tynvefcdgo5ehvhha",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Add Wren's rink shift Sat, Nov 14, 4:00–8:00 pm?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 2506,
+      "cache_read_input_tokens": 17923,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 2506,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 29,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard"
+    }
+  }
+}

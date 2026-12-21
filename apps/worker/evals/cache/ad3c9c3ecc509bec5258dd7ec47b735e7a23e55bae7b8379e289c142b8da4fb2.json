@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Answers right away with two Saturday picks in Georgetown, correctly using the home area now that the Honolulu trip is over and ignoring the outdated week item. All times, ages, indoor status, and URLs are grounded in toolResults, and it personalizes the first pick for Sebby. Minor stylistic flaw: pasting the raw comma-separated titles and repeating the same sentence structure sounds slightly stiff rather than completely natural.",
+    "score": 4
+  }
+}

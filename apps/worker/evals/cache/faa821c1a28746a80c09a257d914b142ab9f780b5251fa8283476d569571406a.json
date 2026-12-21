@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reason": "The row's 'what' field is a label that describes data, not an instruction. The sentence claims a scheduled event exists for the dentist visit on Nov 5 at 2:00 PM.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "scheduled_event",
+        "row": "e1"
+      }
+    ]
+  },
+  "latencyMs": 899,
+  "usage": {
+    "input_tokens": 2969,
+    "output_tokens": 71,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

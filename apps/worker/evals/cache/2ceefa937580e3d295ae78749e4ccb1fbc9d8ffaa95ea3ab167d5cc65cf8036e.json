@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message is in correct language (Chinese). Names the event as 'Library storytime' (translated as '图书馆故事时间'). Specifies correct date and time (Wednesday July 22 at 4:00 PM). Conveys that Hale has noted it ('Hale 已经记上啦'). Indicates opening the link adds to calendar ('点这个链接可以直接加到你的日历里'). Contains only the placeholder [[link]] with no extraneous web addresses or information.",
+    "score": 5
+  }
+}

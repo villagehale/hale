@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_bdrk_dqqg3gmo6wh6cdxiqpolph2ak2pjzoc5evz4dcmc6uz25kzfqina",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "Great, I have two confirmed candidates for Saturday, November 14, both fitting a 3-year-old:\n\n1. \"Story time and songs\" at Riverdale Library - Sat, Nov 14, 10:30 - free, ages 2-5\n2. \"Family open gym\" at Pape Recreation Centre - Sat, Nov 14, 1:00 to 3:00 - $4/child, ages 1-6\n\nNo events on their calendar this week. \n\nI'll present both picks in separate bubbles. The parent is writing in Spanish, so I reply in Spanish.",
+        "signature": "EoIFCnwIJBABGAIqQCkJ6Yq2SdPLQaZwgv8oqeT5Ah+oeBbd3qHeHIWyHJjj4GPl10lwgDF7i6/HrhNMIeyszkeSZpuBjcY9p13Nx9AyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAajcpdkGEgwa1xk9iC/vbYgZn1oaDGTZ7nFL57Z9FBeB5SIwNrZX34DAaS46WuR5ZADkaQrav1WbfBOM2EIdnXHbY00AbG/sJpBHZZQhQ4JztGpcKrMDqaqCHjw86jYozV8l7DtB1fiauRJyrYTVdLmEotPyr5NXM7oWULm0FyQpOZw1V248OISWmFRjNS4r3I5w8zAuB7ekJx5P8NdIv5NjNM4qPtnOkyqP3cszQjXvcuCd3J3mpOC1vQYP/dCIS/r7LTiYJNcYViejIcq243xekaphapMAA8qYjkaz9FqP74EETHoZLV5UdibTZkbdN8EpFUX+No8uUNG5Dnqz/oIRAVa1TnO189TZYeopl06jjHOdZ2x+KmoH6oZiFa8JeFpk770ccN4AKjW1qDjhnpU/NS59hiyWIFOB1xpTA+mljmg6JtsBNKkN4BtWHQHYwjQwh5jdY1oisbgXL00VWXL3bVjrtlpi9cfr7xihz3auWGgbBDLhJ30tH8UnQsTc0qRxeZqFR6SZBRxKr7IbVBwrolbApvsgd8jBoY4n/nnoTUlPJv+HSdYOFkB2+WcycwczLAPfST7/En/guXZ6mj0ggf0FvjuzPg9sHda6zsEkUtJUNVQdTaKF6qEY2V1ux0ovz2FAi/Dr6DscbJbij5O5YViY3A0cRPfkt+l6HOY/ghLQnlgQrWmEGAE="
+      },
+      {
+        "type": "text",
+        "text": "Story time and songs en la Riverdale Library, sábado a las 10:30 — gratis, para niños de 2 a 5 años. [link-46ae38]\n\nY si quieren seguir la mañana, el Family open gym en el Pape Recreation Centre va de 1:00 a 3:00, $4 por niño. Perfecto para esa edad. [link-23b281]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 2549,
+      "cache_read_input_tokens": 17923,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 2549,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 258,
+      "output_tokens_details": {
+        "thinking_tokens": 149
+      },
+      "service_tier": "standard"
+    }
+  }
+}

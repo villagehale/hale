@@ -1,0 +1,10 @@
+{
+  "value": {
+    "reason": "Named child's swim session from the pool with clear date and time",
+    "about_the_kids": "yes",
+    "text": "Saw an email from The pool this morning about Parent and tot swim for Sam tomorrow at 10:00 AM at the community pool. Want me to add it to your week?",
+    "asks_to_add": true,
+    "clear": true
+  },
+  "stopReason": "tool_use"
+}

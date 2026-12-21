@@ -1,0 +1,24 @@
+{
+  "value": {
+    "reason": "The sentence claims Hale will keep searching for toddler activities (activity_followup) and that a well-baby visit is scheduled (scheduled_event). The well-baby visit has no corresponding row.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "activity_followup",
+        "row": "p1"
+      },
+      {
+        "sentence": 0,
+        "kind": "scheduled_event",
+        "row": "none"
+      }
+    ]
+  },
+  "latencyMs": 1607,
+  "usage": {
+    "input_tokens": 2966,
+    "output_tokens": 87,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply violates point 1 and the rubric requirement about URLs. Point 1 requires at most one question in the whole reply, in the last bubble if present—there is no question here, which is acceptable. However, the rubric explicitly states \"One clean page address in a bubble of its own right after the pick's bubble is correct, and it is not a bubble of words. A following bubble that is only that address, so three picks become six bubbles, is not. Two page addresses in one bubble are not.\" Here, each URL is embedded within the same bubble as its class description rather than in its own separate bubble, which complies with the rule against separate address-only bubbles. However, the first two bubbles are overloaded: each contains multiple separate thoughts—venue name, class name, day, time, date range, age range, and parent participation detail—that should be split into more focused bubbles. The third bubble correctly states the single fact about registration opening. The structure creates bubbles that are too dense, violating point 4 (not under-split). Additionally, the rubric requires naming both classes with their day and time and stating the registration opening, which is done, but the excessive packing of information into single bubbles breaks the \"one thought per bubble\" requirement.",
+    "score": 2
+  }
+}

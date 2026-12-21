@@ -1,0 +1,43 @@
+{
+  "response": {
+    "id": "msg_bdrk_aaodsvdjjsgt26tzm7sspjwfdj2fjyksjbxdcdlcjkvmtgax7gsq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent is asking what there is to do this Saturday with their 3-year-old daughter in Toronto. Let me call `search_village` and `lookup_week` simultaneously since they're asking about a specific day (Saturday).\n\nToday is Thursday, November 12, 2026. This Saturday would be November 14, 2026.\n\nLet me call both `search_village` and `lookup_week` at the same time.",
+        "signature": "Es0ECnwIJBABGAIqQN0DnVM1mvjQ5X+LzNVIa639/BH/snLldK2ji+4TTiPl9R1vrmwbeT3T/MnYEi90rPDE0MSFKXTgdNdLk7n1tisyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAabcpdkGEgyCpL5WKUnhRT+OOQ4aDOsCv3hCVrtxjO/7/iIwrmGMRQf89nR0vXWeoROXjpxnGpBQajoLsij9JlUyZgpUFyOuV9erRPPV/P4u9uyOKv4Cud1ZAmteZ0O96lAUWlffrGf8n8hLZL0HuJmYtOCOHgp1W7EEvIi9IT8WdD6aATT1vGDOQNyCE7eKgUrcbplQORLYbQCQDuwayiXUbFtgEjf63aHXAMGIgiShTx8CN+beJoLN9jPfNYtYAk2GN1wCqwrxV9nGcAOjNBUjK4jXkptbOYjhNRb20ybeVFJxn8dnCX/nyCSg0RiRmz1hEBevZue006J3JX6SWJYcrh2VA4D7R184MgEI2g1o2B49xnMrlTtH5zfimOjlaqYVzQ20V1kitDFURctHadGM3RRGoqAqmAFZG9Bhkgv6XyS0/Avf8LTAgKDV938ZKMOKWd5Y5rSke17VacjiP1GKwKthld5kEqPFc2ucWjZ/PIaGeHBW8eYDZKGTYqCEZtch/LB7AzNti6nqjy7abBAb4/fcFPzyjiYZ2huuta3lZcXgUu84Ero25xdJWgXfRmPidRaNn2vxdQrBzfYITMsLbWTCCrRLvloY+2FpBU8sapAQmBgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_011pdwBCuWQkPKYWHampwMx5",
+        "name": "search_village",
+        "input": {}
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01DWuCihzXEBqGM6TUNjdCLB",
+        "name": "lookup_week",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 2164,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 17923,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 165,
+      "output_tokens_details": {
+        "thinking_tokens": 107
+      },
+      "service_tier": "standard"
+    }
+  }
+}

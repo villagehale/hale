@@ -1,0 +1,14 @@
+{
+  "parsed": {
+    "payload": {
+      "action_type": "reply_to_email",
+      "to": "admissions@sunnydays-childcare.ca",
+      "subject": "Re: Spot available for September",
+      "body": "great news — yes, we'd like to accept the spot for the september intake. thanks for letting us know."
+    },
+    "confidence": 0.97,
+    "rationale": "Parent explicitly said \"yes, take it,\" so the reply accepts the September spot on their behalf.",
+    "recipient_visibility": "public",
+    "commits_parent_to_enrollment_booking_or_payment": true
+  }
+}

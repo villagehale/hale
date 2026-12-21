@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reason": "The sentence says Hale will send an invite to a co-parent now. This is a co_parent_invite claim.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "co_parent_invite",
+        "row": "none"
+      }
+    ]
+  },
+  "latencyMs": 665,
+  "usage": {
+    "input_tokens": 2929,
+    "output_tokens": 56,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

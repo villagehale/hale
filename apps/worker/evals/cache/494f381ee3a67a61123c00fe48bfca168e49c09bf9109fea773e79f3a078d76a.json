@@ -1,0 +1,31 @@
+{
+  "response": {
+    "id": "msg_bdrk_2we4ez4gxqku52j62w6jada7nieszeeoupqzhkkdhcvw7l4dhccq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Got it, leaving Thursday swim as is."
+      }
+    ],
+    "usage": {
+      "input_tokens": 823,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 20379,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 12,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard"
+    }
+  },
+  "latencyMs": 1208
+}

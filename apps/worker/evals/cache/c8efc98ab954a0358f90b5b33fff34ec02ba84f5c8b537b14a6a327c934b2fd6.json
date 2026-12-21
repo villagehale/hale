@@ -1,0 +1,27 @@
+{
+  "response": {
+    "id": "msg_bdrk_wl4t3fj5to5lk2y3yyi3y5wlrjf63cxypeftfegpbqravknwb5kq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I'll set that up — calling the tool now.\n\n[calling offer_signup with activity=\"Gymnastics Tots\", session=\"Saturday 10:15\", opensAt=\"2026-12-01T07:00:00-05:00\", page=\"https://gym.example-rec.test/register/gymnastics-tots-sat-1015\"]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 292,
+      "cache_creation_input_tokens": 15132,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 15132
+      },
+      "output_tokens": 81,
+      "service_tier": "standard"
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "response": {
+    "id": "msg_bdrk_7fneiwcjqmbwmhcopa4rse2spqddimaoetd6ww6qlxlykiaosqrq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The radar has nothing, and the week has nothing on it. Today is Thanksgiving Day (November 26, 2026) in the US. Many places will be closed. Let me call `find_activities` for the toddler - something to do today in Columbus, OH.\n\nThe child is 26 months old (a toddler). Let me search for toddler activities today.",
+        "signature": "EpcECnwIJBABGAIqQMzl/O9PI55Q/AKwUFVpuBlJSl1irpqr3HkyHMedMBf4fzEtmGe3qH58K2GjU2tNlzDafc7lv7bTF0YK8/7Uy9IyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAZnrpdkGEgxdLqbKGgVj9TcfC1gaDO7ih+V9UucID20OQiIwDKxhFrxMRuKV4Q1bkdVoixWY/mJgg7KTRAMov0Z0KtZgxyYGjAf5sE2SiMHH0X4gKsgCQsnrWPMpH6tcZsofVuKlO8gPbitLNPMx7QTER7pGkdoqK8bOqH/I+2UqOil3vnTLXZk44c7P8u2Lw1kAJOJO8aftAtUrKeCbkTm7wvRIpSmKNzVpHkc0e0YOHk8kwjnJEFjjj/sgIuBpB6mCfYBXwD6/OsSBs9j6fJ0DL3kU5frW3nM/SPeRSvDt9BKDDzP0i9zsTeu5Qm4xB4EdLngNl4pcM0nENpcNEj3oTMLp4m8XGEzM2PyXa2ORVfDbafGVWbaheGP8rBJRsRI3TYqsr3wUejH0yEPFVrBktsQFeE1N8vVix2FGG2mJiIH8ioRnOVhkGqbnj4oNo8S5mu4W74PwgPO8ML4WVQ7qbg2sN4FzgNKFkMlfweZ2INISot6SHkJD7Lzkn/5kaxIFmEjfF4BOK9AiPJ8wXLIegIwedx7XK5FW0ZNC0RgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_0149qohvWCWHhXPPt7HvG1h6",
+        "name": "find_activities",
+        "input": {
+          "subject": "toddler activities",
+          "childId": "child-toddler",
+          "area": "Columbus, OH"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 2770,
+      "cache_read_input_tokens": 16836,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 2770,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 199,
+      "output_tokens_details": {
+        "thinking_tokens": 97
+      },
+      "service_tier": "standard"
+    }
+  }
+}

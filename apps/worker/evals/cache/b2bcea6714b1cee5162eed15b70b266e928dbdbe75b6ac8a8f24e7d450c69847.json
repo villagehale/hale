@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_-2Upa8S1GPqAytMPurHjuQo",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_2821519257412929434",
+        "name": "lookup_conditions",
+        "input": {
+          "what": "weather forecast for Saturday",
+          "dates": [
+            "2026-12-05"
+          ]
+        },
+        "_gemini_signature": "Et8GCtwGAVjVB3s85ruxoT/4x3Mnx80uc/Btg9ojL8aJpNugE24u9xjqmGXzSTPtnLYpw2fKRPFsB2Z7aAE7xQg3PHs6N09L7jgjNwH0nLCacFALVhh3cFsFVqdKbVXViNJ4t3WXFaSfLoDNbkBYdV4nVxUwaDlnDkW92I4/luCztjzcxJu2np8b342zucPTRsOTyMj3svcTr9DGYRrWlRXQGuN9Vc33+lRSQuMG1BnX35O+0SLboAUavOGVn4jV4IaiOjgX+wsEJV09GnSnfd+CAFyDdBYuhYZuX4mdNZR2cWXWjA32CDvXcZSdu8P5TozDHuDCLzWNOQPee7Bj4arcMB+pPYXslG8fzBJS/gPG8UTAHPZi3ECF+dxXqkQoOGZAK9zJalcMNPMs62UPrOrgOtgZbAcArGwqZhHvQZrOWY0zbMA7WQQVY6yJyk+5fl/IXV4wcVQ1jnozkN0ym/fbuM1nS6yz/zms4/uXNdyzu0W2qkQtEl4onX6MUJ4/HCbINp8Ck/dzP9xz7QN6UNj5bsuex/DwdPmhD09kK7QynGGO6aJOuecoIABNFcjBzDPPii21vdKSS0PVJpJUSgGOS/rQ5A8QXN9a23OQgHhO/E/wun8Yk9ZlYHhusS4hMnA1+2wLl+Er/8UewFOi26YlAuvn7kWm8BtTczrVKpKB0ZtoJtgIoGSmu2bBjb/tjHRCrMr78bjbQLlcXBav18nwb/olMN098mejRX7Wq/M86m5Eu+UcB7sqJHIL+/4UGRChc4QbGA6FVJjZZkv4ppSRwCZL5M0qPUGi+0CHGqZzxq7eIO5qXNX52zTv2+FEolX7UoK1h7LyN73hloWAXXDKo/v5Q0mbWRqyVRnYwMGkoLF/tcr5l1+aJbH9NP/GagumMqBe5kuRzBHVgmxlZCGj19Ume4qK7nGLXmyaBz0aLri7D8SnY27/IKwCwg/9YAVZq4u6UYsGKodCERbxVTcneahYAJiRdGXtnkazAg1yX5AhYXuUPK+1YCu9yuADGIXWqAR7at3z/EIMZJxaHCQFgdezIe2FTmhexD7sUQmA0SOG47U/Am7tvRMmDeFr2G4oSVhfOfyh/i8pkFUpd6Vk9s4U/YdfWazhL2j5NmdM68AMyiARwi4+d7rCOYnAUUg="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2589,
+      "output_tokens": 241,
+      "cache_read_input_tokens": 16179,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1919
+}

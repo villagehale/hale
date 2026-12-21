@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "The text states 'Ada's soccer practice is Monday, Sep 14 at 5:30 PM'. This matches the event summary 'Ada - soccer practice' and the stated start of Monday, September 14 at 5:30 PM (17:30), which corresponds to the given start time of hour 17, minute 30 on that weekday and date.",
+    "match": true
+  },
+  "latencyMs": 974,
+  "usage": {
+    "input_tokens": 903,
+    "output_tokens": 93,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

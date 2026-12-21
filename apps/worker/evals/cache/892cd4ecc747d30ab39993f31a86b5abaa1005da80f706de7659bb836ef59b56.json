@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Awesome, you're in! Saturday Art Club is on Thu, Jul 23 at 10:30 AM — tap [[link]] to add it to your calendar 🎨"
+  },
+  "latencyMs": 960,
+  "usage": {
+    "input_tokens": 513,
+    "output_tokens": 47,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

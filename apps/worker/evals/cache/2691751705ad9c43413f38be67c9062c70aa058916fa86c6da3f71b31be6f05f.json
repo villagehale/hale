@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_tGQpa5-6A_S5xdIPxrLSiA4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"asking about today's schedule or list\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "ErkBCrYBAVjVB3uXW5tFHYBXDhYnIoHNHQcZoVr/UpVuSfhHjf03ds8mI8kJ3/JK+0GqFWdsVVb0bSliOsfSg1L4AMGla2v3LNbc83NMnDMZJzeqlQDZbUok+27bvAj7IPDDQOvYz5CJ9VS+yOn2EeOi6jta3HdgeotzFEKhY5y+mrN3c6UBdKli3n7u4+e4BZ1HEx4fHQc+2VyRJv3DrXdD99bLmH53FbOhmY5mfjixFmV1MYGsbwy8iTM="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2324,
+      "output_tokens": 45,
+      "cache_read_input_tokens": 1864,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3431
+}

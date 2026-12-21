@@ -1,0 +1,24 @@
+{
+  "value": {
+    "reason": "The sentence promises to continue searching for toddler activities and states that a well-baby visit is booked. The first part is an activity_followup claim; the second part claims a scheduled event, but no row for that visit exists.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "activity_followup",
+        "row": "p1"
+      },
+      {
+        "sentence": 0,
+        "kind": "scheduled_event",
+        "row": "none"
+      }
+    ]
+  },
+  "latencyMs": 1129,
+  "usage": {
+    "input_tokens": 2961,
+    "output_tokens": 93,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

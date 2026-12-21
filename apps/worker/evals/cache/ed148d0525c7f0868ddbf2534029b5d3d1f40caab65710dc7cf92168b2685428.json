@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reason": "The sentence reports that Riverford Recreation now shows spots available for a specific class. This is a spot watch update about the class page showing availability.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "spot_watch",
+        "row": "g1"
+      }
+    ]
+  },
+  "latencyMs": 917,
+  "usage": {
+    "input_tokens": 2992,
+    "output_tokens": 57,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

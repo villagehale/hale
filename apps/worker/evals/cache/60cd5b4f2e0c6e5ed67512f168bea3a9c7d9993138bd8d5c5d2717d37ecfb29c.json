@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reason": "The sentence promises to send a text before a registration season opens. This is a registration_watch claim, not about the spot_watch row g1 which is for a different program.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "registration_watch",
+        "row": "none"
+      }
+    ]
+  },
+  "latencyMs": 967,
+  "usage": {
+    "input_tokens": 2964,
+    "output_tokens": 64,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

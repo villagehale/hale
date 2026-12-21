@@ -1,0 +1,16 @@
+{
+  "value": {
+    "offer": false,
+    "title": "",
+    "startsAt": "",
+    "location": "",
+    "reason": "The occasion has already started. October 1, 2026 at 4:15 p.m. EDT (America/Toronto) is before the current instant of October 2, 2026 at 3:00 p.m. UTC (15:00 UTC)."
+  },
+  "latencyMs": 1030,
+  "usage": {
+    "input_tokens": 930,
+    "output_tokens": 84,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

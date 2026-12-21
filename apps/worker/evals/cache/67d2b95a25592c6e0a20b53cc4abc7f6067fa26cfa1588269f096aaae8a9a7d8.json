@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "The text states the event 'Library storytime' is cancelled on Wed, Jul 22 at 10:30 AM. This matches the event's summary, day (Wednesday, July 22), hour (10), and minute (30) in the specified timezone. A cancellation still confirms the original start time of the event.",
+    "match": true
+  },
+  "latencyMs": 973,
+  "usage": {
+    "input_tokens": 899,
+    "output_tokens": 81,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

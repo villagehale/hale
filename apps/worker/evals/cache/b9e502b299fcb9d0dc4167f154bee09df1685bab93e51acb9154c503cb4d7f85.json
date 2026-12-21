@@ -1,0 +1,29 @@
+{
+  "value": {
+    "reason": "The sentence claims one scheduled event (the well-baby visit), one activity followup (continuing to look for toddler activities), and one registration watch (opening Tuesday). Only the toddler activities followup has a matching row.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "scheduled_event",
+        "row": "none"
+      },
+      {
+        "sentence": 0,
+        "kind": "activity_followup",
+        "row": "p1"
+      },
+      {
+        "sentence": 0,
+        "kind": "registration_watch",
+        "row": "none"
+      }
+    ]
+  },
+  "latencyMs": 985,
+  "usage": {
+    "input_tokens": 2966,
+    "output_tokens": 106,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

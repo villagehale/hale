@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_bdrk_76djoyv3i73gbblmzaj5euzexik6u53uwectnuhzpxma62dj32ka",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01K3VwdegLYMYtESCFL1itBz",
+        "name": "propose_calendar_move",
+        "input": {
+          "eventId": "evt-swim-thu",
+          "date": "2026-08-06",
+          "time": "17:45",
+          "weekday": "thu"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 288,
+      "cache_read_input_tokens": 21637,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 288,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 119,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard"
+    }
+  },
+  "latencyMs": 1391
+}

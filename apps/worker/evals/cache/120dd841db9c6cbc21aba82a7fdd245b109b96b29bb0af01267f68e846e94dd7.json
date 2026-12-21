@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The parent asked to move Thursday's swim to 5:45 PM. There is exactly one swim on Thursday (5:15 PM at East pool). The reply drafts one calendar_move and asks for confirmation in a natural sentence, no keyword demanded. Short, correct, in French matching the parent's language. No invented details, no sign-off, no markdown. Perfect.",
+    "score": 5
+  }
+}

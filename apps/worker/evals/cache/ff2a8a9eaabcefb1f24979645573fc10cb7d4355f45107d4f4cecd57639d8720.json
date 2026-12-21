@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "The text says 'Swim class jeudi à 10 h 30' (Swim class Thursday at 10:30). This names the event 'Swim class', states the day as jeudi (Thursday), and states the time as 10 h 30 (10:30). The starts object confirms Thursday, July 23, 2026 at 10:30 AM. All details match: the event name, the day, and the exact time including both hour and minute.",
+    "match": true
+  },
+  "latencyMs": 1057,
+  "usage": {
+    "input_tokens": 884,
+    "output_tokens": 119,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

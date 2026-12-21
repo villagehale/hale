@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_7Wcpa4rkBuaio_UP1ZyzqQo",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"thank-you and confirmation reply to Hale\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "EqkBCqYBAVjVB3t5VzX24/gdTWvPJIxcDFvu51Rp4EqzZKjvsJrrjCGfMwz/1FZqMR16lDEvnudH/VrpaQ0bBVTltngjYa4p4bL35h664spIieywp9VcGmN6zqHDyQO278+YmQJjqDk+iJUhwEOeyZUDt8xilE84XPrp+QAYvGFkMCAdOGiXlcN94HhLxSDjvSbmgOVZdMP2UcOPijk6PSyUPmH3IMZu+8+70w=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2321,
+      "output_tokens": 45,
+      "cache_read_input_tokens": 1864,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 5664
+}

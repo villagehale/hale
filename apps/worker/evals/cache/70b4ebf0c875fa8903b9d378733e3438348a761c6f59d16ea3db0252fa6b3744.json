@@ -1,0 +1,6 @@
+{
+  "value": {
+    "message": "Parfait, je vais recommencer à envoyer des courriels en ton nom ! Je ne ferai jamais de réservation, d'inscription ou de paiement. Un seul message de ta part suffit pour que j'arrête."
+  },
+  "stopReason": "tool_use"
+}

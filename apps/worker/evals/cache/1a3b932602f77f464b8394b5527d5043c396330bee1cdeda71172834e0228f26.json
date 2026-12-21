@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The parent asked about Nora. Nora doesn't match any named child (Milo, Ada), but there is a redacted teenager whose name is hidden. The reply correctly gives the day/time of the private item on Tuesday and refuses to share its content, which is exactly the right handling. It's concise, no extras, no markdown, no sign-off. A 5.",
+    "score": 5
+  }
+}

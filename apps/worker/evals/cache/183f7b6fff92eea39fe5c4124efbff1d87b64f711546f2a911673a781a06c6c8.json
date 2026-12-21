@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "A 'Swim lesson' entry on a Saturday at 09:15 matches the day, time, and type of class Hale was watching for, though it could be a solo lesson rather than parent-and-tot; given the time and day alignment I lean toward unsure since the title doesn't confirm the parent-tot format for a 2-year-old.",
+    "verdict": "unsure"
+  },
+  "latencyMs": 10153,
+  "usage": {
+    "input_tokens": 2060,
+    "output_tokens": 692,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

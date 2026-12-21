@@ -1,0 +1,44 @@
+{
+  "response": {
+    "id": "msg_bdrk_26rxg55zmbgfpegonuj6nimwll27q66gbpspfkgq7y4hr4oeja4q",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent is asking about what's on for the kids on Saturday. I need to:\n1. Call `lookup_week` to check their own schedule for Saturday\n2. Call `search_village` to find activities nearby for Saturday\n\nLet me do both in the same turn.",
+        "signature": "EsoDCnwIJBABGAIqQH9IE+8BshQTA4mkyMcHqMwFY7sgyj8/zNawykc6M8fENNscxqw4P+YigtNNRM188BQt9O1TI3R9ZONEHHPLjokyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAbnnpdkGEgwrs0JewAG05QXcuwYaDNl0AbH/7tt58v/h8iIw6NcXBkRsr6iZl+yLul0pfXNf2oXFUgRvijj8272HGupR9l040FDh/9J6mlkoaulIKvsBDIrtgtAXzQPVMqKMWtVZVEmJ5UB40zpXZ1eD9/fD9yq+Wzj/j8NzDrsDRmfqJa+hPJZnSOm+lMG6XTddCqNZWKEmmZgHBRP0vspcFI/td23RiBdXUQccdBcth4XuTxT+B+FbtM5KR2nKeC+2x+ufFqAtZTjeXEfn22RNxz5TYeQQPsdHzPIuaINXf2KRzdSTqGW+MraAKtz3R4T9iEoGIn9NIyoiK6d+BpScHDdk8f8zD33Fot4gB3IiL1JeKtqsNwLLUjs5GEKiyWh/1K3o6KC24iCEV4Yrb65WAc2md4klbi7M4FSCEJGpxyI5fHQ28JiDyM5Dbbh43WEYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_012BbRBPm4hB1ivMiVh2886x",
+        "name": "lookup_week",
+        "input": {}
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01WeGbCmSK8JmDFwWXqMtADK",
+        "name": "search_village",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 824,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 20379,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 129,
+      "output_tokens_details": {
+        "thinking_tokens": 71
+      },
+      "service_tier": "standard"
+    }
+  },
+  "latencyMs": 2049
+}

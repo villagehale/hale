@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_bdrk_4tx4uniy266icocnmhk3wluit2wguc4r2rirlklh75ymk4hlg35q",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_017u25e1cpA85tuApkCXKeoW",
+        "name": "propose_calendar_move",
+        "input": {
+          "eventId": "evt-soccer-sat",
+          "date": "2026-08-08",
+          "time": "11:00",
+          "weekday": "sat"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 161,
+      "cache_read_input_tokens": 21902,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 161,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 119,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard"
+    }
+  },
+  "latencyMs": 1380
+}

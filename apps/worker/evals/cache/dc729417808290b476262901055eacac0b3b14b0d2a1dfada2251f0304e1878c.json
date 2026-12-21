@@ -1,0 +1,15 @@
+{
+  "parsed": {
+    "payload": {
+      "action_type": "add_to_digest_only",
+      "digest_entry": {
+        "type": "calendar_conflict_detected",
+        "summary": "Noah's 6-month checkup (Tue Jun 23, 10:15 AM) overlaps your work meeting at 10:00 AM. You may want to reschedule one of them."
+      }
+    },
+    "confidence": 0.95,
+    "rationale": "This is a conflict detection notice with no action to take on the parent's behalf — it belongs in the digest so they can decide how to resolve the overlap themselves.",
+    "recipient_visibility": "internal_only",
+    "commits_parent_to_enrollment_booking_or_payment": false
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_62Qpa4ydC8SEytMP_qDDQQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"weather asked as part of a park plan for the child\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "EqoBCqcBAVjVB3t4xRALJX0WoxU5fiIfHYqYVwyI5EER+95Nbzcz7WVG/918BLADwqhgzMxdtnE54gNs/Ch305Y7GvyWJ1v4Ha+6R4KMqQk4xT6lkyv3gcCUQCRWd1G9R4bttJ/ZZbS66kn8R57UgqathtdX8Uh2XPU8PkHlK2JjWHjTtlZLFc58UEGXslwkoyplApqwUipVAFz+PUy7Jru+h/mB5l64bwv3d6M="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2332,
+      "output_tokens": 48,
+      "cache_read_input_tokens": 1864,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3017
+}

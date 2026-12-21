@@ -1,0 +1,31 @@
+{
+  "response": {
+    "id": "msg_bdrk_mzd6y2hb4z65b6sbddxnttjdbwmuoqq3yc2nssxeb77xp6uarjsq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Move swim lesson from Thu 5:15pm to Fri 5:15pm?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 155,
+      "cache_read_input_tokens": 21896,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 155,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 22,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard"
+    }
+  },
+  "latencyMs": 1145
+}

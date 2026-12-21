@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply breaks point 3 by inventing a fact not given: a swimming class at 4:30 on Sunday. The facts show only the toddler music circle; no swimming class or other event appears in the village results or weekRead calendar. The first bubble correctly answers the question in Chinese with the event name, time, venue, and address. The second bubble introduces invented information and also awkwardly references \"both\" (\"两个都\") when only one activity was asked for and found. This violates both the invention rule (point 5) and the accuracy requirement in the rubric.",
+    "score": 1
+  }
+}

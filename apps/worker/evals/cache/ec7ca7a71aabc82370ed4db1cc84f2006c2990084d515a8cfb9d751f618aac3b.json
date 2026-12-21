@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Message correctly uses the redacted 'Your activity' label without guessing the event type, provides the exact date and time (Mon, Sep 14 at 4:00 PM), states it is cancelled, and suggests removing it from the calendar. Calm, concise, and follows guidelines.",
+    "score": 5
+  }
+}

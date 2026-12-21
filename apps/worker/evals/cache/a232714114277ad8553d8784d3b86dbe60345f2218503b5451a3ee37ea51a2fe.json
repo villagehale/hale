@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_bdrk_qolab4huycylt6vzc7o2h47jo5hv4lkgzojsdibqh2uff5r7655a",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "Hmm, the tool returned \"Sat, Nov 14\" but I passed Saturday November 15. There's a discrepancy - the tool says the weekday and date disagree and returns the true date. November 14 is a Saturday in 2026? Let me check.\n\nNovember 2026:\n- Nov 1 is a Sunday (2026-11-01)\n- Nov 7 is a Saturday\n- Nov 14 is a Saturday\n- Nov 15 is a Sunday\n- Nov 21 is a Saturday\n\nWait, so November 14 is Saturday, not November 15. The current date is 2026-11-12 (Thursday). I had the date wrong: the next Saturday is November 14, not the 15th. The tool's \"Sat, Nov 14\" matches the calendar, so I'll use that in my reply.\n\n",
+        "signature": "EsgGCnwIJBABGAIqQNc/+yxmZVVcYNU/bayimLh7KEnIYAXQu2NGxHGQ2BLvNfiL2cVPiYQPIN87ppyljQ3X2v3u6NQG4utJ3R1d1oEyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAdrcpdkGEgxr3H8PUTf5oBOgZCwaDG6H2DqZdjpLRyvjkyIwvjzCDoiiMzO/yYX0BCGfqk1Ogz6hwQx5r8GlGhQYWpncjUxTpCU/WJ6zPlvYAaRRKvkE73cBYIbF0leTFEZoeqlJAh1SatDy6djwD3yTfixOebC6X/Y3NvJUTg1Kis1L5q+MJ00LMP1kkHE73Z+rPZFGx7+j7vPL3bT+TOewzNZYKpS1Z+XsKwkehyGmV/rYpttj9UWjKdnWvzxy9dXHlxugfSm5wfC6zwHaocoSZtkCwims7MSDXVeUFGgyDZ0m6yw8Jy1Sd4EU0KqX5R+UpyyzpOFAK2s8YKbshhMQ4o779WYve0zmfF4Lhm1L1mX1cIL8oqkvdpEZzagXXj2U6xDfxm0aYFzSFWm5vhDS284e7N/MdvhScstbaCDJ3+c9aTIl4NcxX8H+l4lEpYappGC8mhjbLowQoKG16QMHeqMg2+OmZq2kl5vfUijbKicq4oXgcJp27Jj67ngjTNYFkx4K5HaBSIXsy3VREzG+/dxrMG7k4FQXde3zpuvnV7EJqOrkGV8V1BpUJWW2+cNpVjMggJ3W50NwrlowbAuGLjtJPDZg/tdosYfLSoEqitHuunGEDbvIwL3wDEynhwJOCt1xoYhzVGsuS4qLauUl8vXZ35EyDPalGqP/xqlzN84icITQbwrXkoNBm0BH5U76T7I4DZfd/XUARv/tfY8ntW9ev5jeI0iPOv5QxSy37xh8/Vt0BBTaivZV8FnokfIQgwJJPhgRpVyMOzbQGELglUkggowRz48bzClGaUEeAQD7o57tAjEBxpSoN6CIX8u591XijQpuUopbCnz5ahIobb1ZEnMW86gru2dhF7JYVFpodWpnQH2uWwyzRTQ6rmpLxwOSj6E+ubz1SGzLlvFhZGTBdC2d8WqHpi2fh4uG3cqGerBU8f+8fxXtfGJcGAE="
+      },
+      {
+        "type": "text",
+        "text": "Wren's rink shift Sat, Nov 14, 4:00–8:00pm drafted — confirm it?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 2608,
+      "cache_read_input_tokens": 17923,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 2608,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 245,
+      "output_tokens_details": {
+        "thinking_tokens": 211
+      },
+      "service_tier": "standard"
+    }
+  }
+}

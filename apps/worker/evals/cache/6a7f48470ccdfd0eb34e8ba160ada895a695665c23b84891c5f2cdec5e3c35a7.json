@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_bdrk_gzqvow7q3c452zs7pt335q34u6yp2vvflpzmhgfaw77vnfm2nogq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Went through the fall/winter listings and nothing's up yet for toddler gymnastics in Toronto — a lot of programs post their winter sessions in late November. I'll go back through it and text you when something opens up."
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 156,
+      "cache_read_input_tokens": 20462,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 156,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 51,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard"
+    }
+  }
+}

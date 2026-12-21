@@ -1,0 +1,36 @@
+{
+  "response": {
+    "id": "msg_bdrk_2yfsurywfd6llw3i2gip72f2ayybzzn2afjqnohdcfkykhfoc56q",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "There's no piano event on the week. I should tell the parent that I don't see piano on this week. I should offer to check next week.",
+        "signature": "EuQCCnwIJBABGAIqQOb64+z5Gv//HEwBOJ+yvQoA0IxiPjcC3awqJZe7GqJphdw13jMHs7wUywWwLhAVnEr7JtZ0qToDiF8YwE60ioYyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAfnipdkGEgz4/B5R3QLggwgLbnoaDFHWtSSiGV7k0wmF1iIwnSnbrf4b5MVNzzAbF3E/CzdpygTZpdZq+jXdvxb+ON5Dd5uVKlhSri1i1YpaIPxmKpUB8iKEOphzcoWme0cgdun/02gCwhrCuBs301qHtcFtxSDoHGFeuOPga4I8NfFHRMG8UZlxa7k7CTaDELOlvfURf/DaZpdWBwCEihIfw/Pq2UpkW79N56NjmFWedBABR8+taoeIDizolMfjDBk+qmYZ8D4jq5KX1HFtmTNKBWwLdBklvI+yWy4yV4kySrFwbXhfzwuVk8gYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "No piano on this week's calendar. Want me to check next week?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 1217,
+      "cache_read_input_tokens": 20379,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1217,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 65,
+      "output_tokens_details": {
+        "thinking_tokens": 44
+      },
+      "service_tier": "standard"
+    }
+  },
+  "latencyMs": 2078
+}

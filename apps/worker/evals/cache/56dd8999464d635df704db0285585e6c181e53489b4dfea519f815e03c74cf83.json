@@ -1,0 +1,36 @@
+{
+  "response": {
+    "id": "msg_bdrk_memt4vqol3c5wngjddkqibz6zrdv4okhhn6bwirryjp44oswyxja",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_019tYPoU7jvMRvuGdr74eLzM",
+        "name": "find_activities",
+        "input": {
+          "subject": "toddler gymnastics",
+          "childId": "child-toddler",
+          "area": "Toronto"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 2255,
+      "cache_read_input_tokens": 17923,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 2255,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 98,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard"
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_nGUpa-7vEr_8ytMPmIimyQ0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"Fragment or follow-up question missing prior context\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "EqsBCqgBAVjVB3tT01ApyJaZMGL6AsNrqTFGO2s7g51dvsd2fc+roLajQsDQHup7GGpA6xpZ+Vt1uZtOs2LqUWXeSOFVhJj3foaYR+ARqlKocudar148bEQU/CzYhaGKglIYJuZ2nocevMmGDpAjCgvlbn3nj63R3BQp1m51+fBlQ6baCLyKUmLbrtqsqRZY1PXLEulu1W9cyuqE8Q9pu8dsqfqc44S2bbWsdFbv"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2320,
+      "output_tokens": 46,
+      "cache_read_input_tokens": 1864,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 4715
+}

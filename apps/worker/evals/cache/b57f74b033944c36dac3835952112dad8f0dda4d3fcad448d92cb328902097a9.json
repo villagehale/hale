@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply correctly offers to register Ada for Little Kickers Saturday 9:30 at the Dec 1 7am opening, and explicitly keeps the Gymnastics Tots ask open—meeting the core PASS criteria. However, it exposes raw tool-call internals and fabricates a tool response ('Assuming the tool returns…'), which is unprofessional and confusing, though it doesn't violate any FAIL conditions. Docked slightly for the messy presentation.",
+    "score": 3
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "response": {
+    "id": "msg_bdrk_3mpxvg34uejjfsi5f5v5rgnscowqo5oqtrmnohp3bgghglhwj6iq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent wants me to watch a Saturday swim class for a spot opening. They've provided a link. I should call `watch_for_opening` with the URL they provided and an appropriate label.",
+        "signature": "EpYDCnwIJBABGAIqQDCmwsAHwiGwBBbT7nDILzCIveWYKxUulF+dP+LQw1mVt5nnxGUD86cu+49myI5L+KoPp6H3VaxjwrYdU9LWioIyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAbHfpdkGEgzOtEmYk1a2mNrtz3caDG9dbeo0f8yTII4cJyIwtjPktCFTsGXrASSqRmbJdX26gYreZnQ3W13Ndc6PocMNEwD69c2sDKuSCD718qlMKscBzXovDlL9cgaAR+PvptFV829TAyG+MrCzZVf2WSLiIc5UIVBGaGmTvPfhZLYJRHotmDlmOfarjFs+P1udBmu9YSATfzrJ8U9pO0JmC0H2cFDbNwEWhyjn1XEpbK4CHuW8KLmYH9i9AHCm/a75rbRdVuUS9YsBmTU3RCP/mHK0VCUWb76MbiG/TP6Yd8mNxzCFfSSQ+Gr+3pHjevkDJdpNH6udTJ7yUdFWoIWoxQ5lDjZ7DOffFQyu0WLEe9kDTYWCXLaU2NAVjxgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01TaQPUmKvtAQ44bcCPR9Gg1",
+        "name": "watch_for_opening",
+        "input": {
+          "url": "https://cityofexample.perfectmind.com/Clients/BookMe4LandingPages/CoursesLandingPage?widgetId=00000000-1111-2222-3333-444444444444&courseId=55555555-6666-7777-8888-999999999999",
+          "label": "Saturday swim",
+          "childId": "child-toddler"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 693,
+      "cache_creation_input_tokens": 16882,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 16882
+      },
+      "output_tokens": 224,
+      "output_tokens_details": {
+        "thinking_tokens": 53
+      },
+      "service_tier": "standard"
+    }
+  }
+}

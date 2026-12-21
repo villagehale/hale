@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Hey! Just a heads up — Leo's swim lesson on Sat, Sep 19 (10:00–10:45) has been cancelled."
+  },
+  "latencyMs": 1040,
+  "usage": {
+    "input_tokens": 66,
+    "output_tokens": 39,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 1184
+  }
+}

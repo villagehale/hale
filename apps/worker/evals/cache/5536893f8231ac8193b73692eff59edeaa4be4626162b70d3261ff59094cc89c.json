@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reason": "The sentence promises to continue searching for swim classes and report back with findings. This matches the pending activity_followup row for swim classes.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "activity_followup",
+        "row": "p1"
+      }
+    ]
+  },
+  "latencyMs": 832,
+  "usage": {
+    "input_tokens": 2954,
+    "output_tokens": 56,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

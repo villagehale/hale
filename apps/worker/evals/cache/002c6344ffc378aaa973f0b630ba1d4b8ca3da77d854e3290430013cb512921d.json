@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reason": "Hale promises to send a text to the parent 15 minutes before the Maple Bend swim registration opens. This is a send_done claim about notifying the parent before the registration season opens.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "send_done",
+        "row": "q1"
+      }
+    ]
+  },
+  "latencyMs": 918,
+  "usage": {
+    "input_tokens": 2977,
+    "output_tokens": 70,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

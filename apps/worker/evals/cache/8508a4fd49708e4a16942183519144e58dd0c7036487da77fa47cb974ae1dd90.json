@@ -1,0 +1,41 @@
+{
+  "response": {
+    "id": "msg_bdrk_a25riztzld6h7yjoznmn7pjo5dnm6ifm5fdtf3wjxijy5lxudqya",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The radar has nothing, and the week has nothing on it. I need to call `find_activities` since the radar came up empty. Today is Canadian Thanksgiving (second Monday of October), so many places will be closed or on holiday hours. I should note that in my reply.\n\nLet me search for toddler activities in Ottawa today.",
+        "signature": "EpsECnwIJBABGAIqQA6iF9nRs0OGsDu+QQ2Z1K7zAkOEdCquin2gyGQ8CjAIeedf+URB28DrTFw8w61xx2B3MlbO4NTMQ7igZFLhOgwyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAYfrpdkGEgwKkMmBDjJwZGQqr7YaDOIYbuagwVcTMolO5SIwsSSd9FGWE+x9hUK9zB4Hf56Mp1ksvEB0ROVwtfYkYQE60bBGAy+I6ZZpZm4qW9JmKswCE1r/Fxyh0C7XeapiE/I5ZpwXq2+hqrJaZnbgS6yd8c6p3pdAOSg5L9FRGqE4Asiy1vObsN0hhtZXX5KjxEWb3c+Y+qPiWvB5WOT9u24JkKiBxH8mpk/wk6Oz/OPgcX7p9hy5Sp2juiZWtNvo2dR+eVNxvQsScdMdsOfSQLYFfeaO/KJVrx0MmBE0x1+7C5I3UqCGCLXAmprvEcNDIfQR7XC/Vy8MvOfJSauzCpOy542tqeLtNIJTK3TEB2ymeAO6B94qTblVHHjz4s0e9Ljw4MniwA5CMDjZGRzXqn+w7yXBJ5S48iUYY5xadnfC4Ym9ksq5i7ULey6xRjTu94O/dExlqyc6XCzcL1Xz5wYlE/HcgzhJlHRp2cefYrjeaok6Rz8PO5tn8TGTlWAyvj5re6EIRRwZ3gI1tPb8RM5xHRHdyp+7CkSLtCiX71AYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01T24oV2NoDehL5j2Z9uWBfD",
+        "name": "find_activities",
+        "input": {
+          "subject": "toddler drop-in play",
+          "childId": "child-toddler",
+          "area": "Ottawa"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 2834,
+      "cache_read_input_tokens": 16836,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 2834,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 187,
+      "output_tokens_details": {
+        "thinking_tokens": 84
+      },
+      "service_tier": "standard"
+    }
+  }
+}

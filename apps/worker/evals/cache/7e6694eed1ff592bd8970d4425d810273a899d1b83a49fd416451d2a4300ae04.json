@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reason": "The sentence promises to return with art classes. This is activity_followup - Hale is committing to come back with finds or details it is still looking for.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "activity_followup",
+        "row": "none"
+      }
+    ]
+  },
+  "latencyMs": 900,
+  "usage": {
+    "input_tokens": 2958,
+    "output_tokens": 62,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

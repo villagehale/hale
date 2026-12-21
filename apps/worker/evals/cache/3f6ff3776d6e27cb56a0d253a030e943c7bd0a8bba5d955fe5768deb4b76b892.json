@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_yGYpa5L1KuyuwbUPnYO4wQk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"searching for toddler swim classes and checking availability\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "ErwBCrkBAVjVB3uzwOJo/cNUMbcicLLYrr18fkq9SlUH7PoAaAAM4qo1Rnslj94VGjP34fRrresCXHAUBFvAYBK2XWVn20qH8NUPzl4af3raSTtPqkuSRSIo4Q3fZvuDpkCO8LTnaWoF60bnihx/2Mj/5pe99KYqnVaX4PH70h8iRBSCMHR9+Xuh8yo+0pPiVCEAfB5iOSZACc0dN96+f4LXXD3DxLxQpJDUmKdbOAWEpq25Cw0ZKtdZa7hINhc="
+      }
+    ],
+    "usage": {
+      "input_tokens": 4199,
+      "output_tokens": 45,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2929
+}

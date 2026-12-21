@@ -1,0 +1,36 @@
+{
+  "response": {
+    "id": "msg_bdrk_vsirq7uo7twwzo7gibj2r7yqnlkcfpwiulbppjs6ubtjshkb73lq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "Let me check what's on Saturday:\n\nFrom `lookup_week`: Soccer practice on Sat 10:00am at Cedarvale Park.\n\nFrom `search_village`: Central Library story time at Bloor/Gladstone branch, Sat, Aug 8 - free indoor drop-in.\n\nThe forecast for Saturday is 0% precipitation and 29°C high - a beautiful day, great for outdoor.\n\nSoccer practice is on the calendar already. The story time is a checked find I can offer.\n\nThe teenager's details are redacted, so I should be careful - I don't know if any of the events belong to the teenager. The events on the calendar don't name children, so I should speak of them as the household's.\nSoccer practice is on the household calendar, so I'll mention it. The story time says all ages are welcome, though it's probably aimed at younger kids, and the children are 5 and 8. Saturday's forecast is a warm 29°C with no rain, so outdoor plans look good.\n\nI'm weighing whether to push the story time, since Ada is 8 and Milo is 5. The listing says all ages are welcome, so I'll mention it and leave the fit open.\n\n",
+        "signature": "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"
+      },
+      {
+        "type": "text",
+        "text": "You've already got soccer practice at Cedarvale Park at 10am Saturday, and the forecast looks great for it - 29°C, no rain at all.\n\nAfter that, Central Library story time is on at the Bloor/Gladstone branch, free drop-in, all ages. [link-c9bfa2]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 1395,
+      "cache_read_input_tokens": 20379,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1395,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 542,
+      "output_tokens_details": {
+        "thinking_tokens": 462
+      },
+      "service_tier": "standard"
+    }
+  },
+  "latencyMs": 7552
+}

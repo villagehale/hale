@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_UWUpa8m8IaOi0_gP1o3IoA8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"finding weekend activity for child\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "EroBCrcBAVjVB3si2SmP2+V12+J3IHgO0bW0zh33rpKJYM+DWXY3N7EUaUBJMso2AvaMMXBxBA2U7eHbpBxzVPFM3L8hbxWCWKgKEha7EDQ9dAOvqpyB0uHKaseVPPOdpufrAE6MR/jc3VdMxJ+RbSJKW3l63vivwf4TtTwIej0iGi/xWV04LuCzobW50F44OsS9MccUO+Esc7rmwYvotAKF2pr1kg13s/ZPNhM7kQFc02OzX2HDALdT+NQC"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2327,
+      "output_tokens": 42,
+      "cache_read_input_tokens": 1864,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3744
+}

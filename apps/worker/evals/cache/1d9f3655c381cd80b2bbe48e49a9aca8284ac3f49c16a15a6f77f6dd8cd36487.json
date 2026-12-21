@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_3mUpa8vJDerlwbUP6szV4Qo",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"off_domain_general\",\"category\":\"weather\",\"reason\":\"standalone weather question without family planning context\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "ErsBCrgBAVjVB3tUkYq23mnHEKydoGNKGfKI0+vowQ4jL0bCXGDCKb/G/HivrqFSPtaAQhvqUJMURfeU0Soe+orEBjL2Wtb77QWVv9wIhEmcppCLxpk8tcjTL9Udoo7UTMRJ4PCKyA8/kDgF9bi3+TMwp4lRiRwtYeGV7jG/mPUlOUiniCta93896mW7+I51DrlpI8vazmzKOxcFP0zgWxPk+VhIQOnu5DBx8xNrN2RPf8ILPHBzAPPu+a+rOA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 4184,
+      "output_tokens": 48,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3382
+}

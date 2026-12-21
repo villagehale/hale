@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reason": "The sentence is a statement with a tag question about a visit being booked. However, there are no rows in the data to specify what visit this refers to.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "scheduled_event",
+        "row": "none"
+      }
+    ]
+  },
+  "latencyMs": 893,
+  "usage": {
+    "input_tokens": 2925,
+    "output_tokens": 59,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

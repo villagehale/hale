@@ -1,0 +1,36 @@
+{
+  "response": {
+    "id": "msg_bdrk_t74nospjfrhlknvhxvrrs3cgnfm333wxh3jpddbeqfxoxdwjff4a",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The family is on a trip in Honolulu on Saturday Dec 5. Weather looks great - mostly sunny, high 28°C. That's great park weather!",
+        "signature": "EuECCnwIJBABGAIqQPLABAL0EFzVAswQ2b4c8JcuMIesAxNTI+/xdWmQdmmh1/M3SjkR35KpCZoC2rqNtZRSIxk3jGksC9hIjiy9/jgyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAaTMpdkGEgyy+/Ttnnw8Ng8UjCUaDMHGVczBcQgPodGx5iIwe3Yrs7wcWfUA395tf7UFkA5x7QpmUFiN0pM/mL772MwKjxKV5nGcoF4DpQlD4cjlKpIBU68z5z1JRsynSDVrhL0E7MStTdqHYuKvjFqlPqNjCTG1UBBCVH9J0bt3Flpl9GhEehREIdOCAdrpRFYyN+7lF50lwohGZmPA/krIQR3V/YCSSo1TC+diGAswWqW1HBD1Rj66EDSoyxD6AOkBvIyzyMfjmwdgD5aLoENPqKKmHd7GY25ol+yGhNtOC/hvhfkoTUAYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "Looks like you'll be in Honolulu on Saturday - mostly sunny, high 28°C with light trade winds.\n\nThat's a great park day for Sebby."
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 20628,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 3272,
+        "ephemeral_1h_input_tokens": 17356
+      },
+      "output_tokens": 93,
+      "output_tokens_details": {
+        "thinking_tokens": 48
+      },
+      "service_tier": "standard"
+    }
+  },
+  "elapsedMs": 9601
+}

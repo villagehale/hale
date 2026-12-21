@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reason": "The sentence promises to watch a registration morning and will notify the parent before it goes live. This is a registration_watch claim about the Riverford winter registration morning the parent asked about. There is no row for that registration morning in the data, only a spot_watch row for a different thing (a swim class).",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "registration_watch",
+        "row": "none"
+      }
+    ]
+  },
+  "latencyMs": 1202,
+  "usage": {
+    "input_tokens": 2981,
+    "output_tokens": 91,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reason": "Sentence 0 states that a swim lesson is booked for Saturday, matching the scheduled event in the rows. Sentence 1 is advice, not a claim.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "scheduled_event",
+        "row": "e1"
+      }
+    ]
+  },
+  "latencyMs": 755,
+  "usage": {
+    "input_tokens": 2993,
+    "output_tokens": 63,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

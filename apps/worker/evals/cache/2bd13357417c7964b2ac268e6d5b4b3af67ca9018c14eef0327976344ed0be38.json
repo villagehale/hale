@@ -1,0 +1,14 @@
+{
+  "parsed": {
+    "payload": {
+      "action_type": "reply_to_email",
+      "to": "grandma.rivera@gmail.com",
+      "subject": "Re: Any new pictures?",
+      "body": "Hi Grandma! So good to hear from you. I'll get some recent photos together and send them your way soon — the baby has been changing so fast lately."
+    },
+    "confidence": 0.72,
+    "rationale": "Grandma is asking for photos, but no photos or explicit parent approval to share them are present in the input, so the reply warmly acknowledges her request and promises to gather and send photos without committing to specific images, timing, or any enrollment/booking/payment.",
+    "recipient_visibility": "public",
+    "commits_parent_to_enrollment_booking_or_payment": false
+  }
+}

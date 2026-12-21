@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_ZWcpa6agBrOGytMPzq6SmQw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"looking for indoor toddler activity ideas for Saturday\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "EqoBCqcBAVjVB3tXkOExA0DmuYFsG4ojSfIpx3yzE8XGIgsvB10tt4wVSCblOEOXARnZmUr7mwfVgfHeThjPoznvAvSPCQY+mO//2A3IoOeTWY8wUT2dGoCELQQjSXipDxebpQ2wLk0im7rF2V+KCrVxkPH8iyY/rU6w2AMB2cxRMhJSyfVenF9wzrZS3dswfRK5E7wxnAqIznLoPpsU5GdLWjb9Fk9W0ESR9Es="
+      }
+    ],
+    "usage": {
+      "input_tokens": 4189,
+      "output_tokens": 45,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3775
+}

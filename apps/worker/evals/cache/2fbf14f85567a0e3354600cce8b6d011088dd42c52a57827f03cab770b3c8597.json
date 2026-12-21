@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_bdrk_emu2kk47a5k3ipphnlzr5jhgafyh4milhcgzysdvhqaaefqywmfq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent wants to cancel 4 things: Monday swim, Thursday swim, soccer, and Wednesday appointment. I need to look up the week first to find the event IDs.",
+        "signature": "EvsCCnwIJBABGAIqQP5NUvl2MLcq5ayFiAaaFyi0dELoPX750RUHLe2JCJ6rvOYSlz+NIh6fPgL2h81h+6UhX2jebGL3T7GcVMtPElsyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAeHlpdkGEgyxMvoUS8FPjGnguwYaDL/K5GinRd3aMxfZ3SIwM5Du5BOpWde5pSyHI4/liIhNgl7O0cNwmhkEBSje/jhB2J+9kAUfusHJrPTaiL7HKqwBca7+9E0P/L2c+ReLiGqZEVzseBy8E+vPZNA/N+RRyPAlxddc/rOvyWg81MCCZU/nGWRApsTSvwyfZ5Z0z9Qd18o7rArmJZ9ap+yigTmn8FlDAhv1YIbp/3+UKWnJqP8QESZ6l0+bhevPYbD6ugh6BBlAE19stLn26Xrwfo+3DU0dohapywsPhRYlsVzz221GdzsDNCmK+Ft9/kxOYnDFsXxP06IzG++OJtWa1RgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01FBss9uvvQiZ34viRxMshte",
+        "name": "lookup_week",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 833,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 20379,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 88,
+      "output_tokens_details": {
+        "thinking_tokens": 49
+      },
+      "service_tier": "standard"
+    }
+  },
+  "latencyMs": 1723
+}

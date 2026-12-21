@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_8WYpa6XGFaDS0_gPxa-WoAU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_4727616567858397662",
+        "name": "search_village",
+        "input": {
+          "window": "weekday evenings",
+          "query": "toddler swim classes"
+        },
+        "_gemini_signature": "EuEECt4EAVjVB3tZqtpb2EPEcCRVFYsaNrfEv7kM/cNdpfZiTufi/ku/K53TMQ5JN/XIbhQ5wDe2CQGd+8gTNmeEHeKvdpjKbyHY2ou6GofFqY0tyvueAcHT9xh1lPWpqRk920shN4AICu3BJG7TxfjGbrFYVKTL57JjG87VZmhVgXS5O1voxZNB55hUJ3cqxX/b48zvgX0tDKVYqUARGVGPwO5XSe29o8qyhcBoYWDRkenqkt0S3bSLTFDOpV63T7zVB8Lhl/Qz9KpPZcRvHu3bzZVFRYBb611NDkw4/Vx22nH7Wk3BZeMjlD85yFCCJAsZSNBcJjGprYUJjKAIadW4ubRy8B2/mox7dOv0CGiJmy70tVX8ikE94GveGJOXzJgRTrNHH6JegP3+YgMJYhL0ZxWqoMka9G8Oi8gXybLF5fBNV8xZAbbTS4DeyZ+nfpSxmvv9sFjWVcnuxVKuKaBNRRV6FHKTrYLQMfFe30dDh/pojNBZ4Xl7p7pFFdpVVeGPxT1W77Z5282c6TWiQORRgNEjA2bI5Iadp4OEbWewS1TVQy0VG5ymLBCW1edNlGwemq+Hq2Tc/JeN+rgsENDWWhysd66Np8ZJs6vVc8UyaGrTpDCLGSJuHZCJ2zEuVKBBwuFE0r+5u/5696QclIe/4Ek6vUUU8BLRxdWQdQJjAVVVOFp9SOljKvWjpeGSORKvPK+bg6+OOejNA+FOB2G6NMSsu58fNlqbaxU6BQH+t8hZ0xsw9gXDscN6dge4U3tiJ1HSDva4JQN4ujCsUk0PttOXP/M5yJqbbQ5bI9bkwenm"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2591,
+      "output_tokens": 161,
+      "cache_read_input_tokens": 16747,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1942
+}

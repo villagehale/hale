@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_bdrk_bjwcbx2rqwqcoqmdipjh647jqocvec75ijruvyo6j3myeki6hrfa",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "I have two good picks for today, both free and fitting a 26-month-old. Let me hand these over.\n\n1. Little Movers drop-in - Mondays 9:30 to 11:30 a.m., free, Riverbend Community Centre\n2. Toddler story time - Mondays 10:30 a.m., free, Willow Branch Library\n\nThe current time is 10:07 a.m. - so Little Movers has already started (9:30) but is still running until 11:30, and story time at 10:30 is coming up soon. The weather looks mild, with only a 10% chance of rain and a high around 14°C, so either option works. Both events are still open for today.\n\n",
+        "signature": "EoUGCnwIJBABGAIqQIKXb4zhY4mFSi9LDYfQG9cKIe9PO/7C0mpazHY0PNJ1Y6oqamyB6pGEGsCCz9LJPJurJf9NjXMl3b0f/6LnyhIyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAbDrpdkGEgxlJSAyZ1+QU6lvK5UaDARBGwOKAx4p5XYTRyIwPUI6tEgruPpEaDQSzmW4YvxpLW/SN36hj55sHIIEb7hDMx4WNUClHF/ZHtRPotGEKrYEjm1WaL4ZDecjTX+/XeKC99sWgG4SILJtHtTk/WbyqdRkJJgl4wYl/0jQu9OWNoyE7QH/LFcsFoft09VdjlXgMjeae8KkCBgrIVm5DOJsXPfwbgWO5fYFamtCNSO9+lv9irzKBf+UoGABp6JpVjLRw3spyRnbm1Y0S/4f1V44PwrGE6ja2YP30BEUMlB8e89+QqUOLe2tAIlWh3zdo1rDm1yezisYDwxCw1bj5VAQ54BaQN3bJFLka5vc3/KNdMzvCHTgdhkIsAUVOKW52qsx/QcPkmc7kF973eYvLZxD4FD4htGVy8DQgvJoPumudFPoPKwpJvHWOBr+GvsK8fpWiqiqoac9Ed9TT/dQhD4YV8EZ8pIa2p0py1qGY3eIPA4EaT7UGbPwVWTS6dKEgNl8FevU5yovHhuI/uXGUJYKVuzoPmPehnhjXI/1VFPM9EkfxLrPoSJqcZnMz4fo09uO375s/XgQY3CcickmOMuaZqBJOX+sDArPfL2BGG4yTxiWUb4MCLyzrLi8A8cJnzMXol7iY3RopOQcf7C/mUSu+pOpYunTiSeHcdKX5CtG0b25ih29MxAxj0YvwUp974vVZnAPN0uVXPpthDhcfY1NHPZxSIjVyV1Som5eJzLTcv/BZK0/dPcQbSPj/XhMvsHpTDig8PL2SOlbrOn4d2jzrNmLwtkESc4MRDEmAH8nEmsY1zzMCbvL9HeumxhYAMOFRr0AC47XVBn0xvIyGX8yC1iwtCxIlnkYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "Little Movers drop-in is on right now until 11:30 at Riverbend Community Centre — free, ages 1 to 4, per their program page. [link-c6988f]\n\nIf you'd rather something lower-key, Toddler story time starts at 10:30 at Willow Branch Library, also free for 18 months to 3 years, per their events page. [link-ce743d]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 319,
+      "cache_read_input_tokens": 19453,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 319,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 301,
+      "output_tokens_details": {
+        "thinking_tokens": 192
+      },
+      "service_tier": "standard"
+    }
+  }
+}

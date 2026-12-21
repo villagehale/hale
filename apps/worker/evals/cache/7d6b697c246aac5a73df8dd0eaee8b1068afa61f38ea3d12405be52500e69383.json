@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Imcpa_r4D-yuwbUPnYO4wQk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "The Georgetown library is open today from 9:30am to 8:30pm, regular hours with no holiday closure listed. [link-f398cd]",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2106,
+      "output_tokens": 536,
+      "cache_read_input_tokens": 16935,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3965
+}

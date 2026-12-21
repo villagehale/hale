@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply is a single bubble containing only a question, which violates point 3 (one thought per bubble, in a warm, brief, friend register) and point 1 (the question should be in the last bubble, implying multiple bubbles for context before it). The rubric specifies that the move was already drafted and the reply should confirm it across multiple bubbles, with the confirmation question only at the end. Additionally, the time given (10:00) does not match the fact that the swim lesson was at 15:00 UTC (10:00 Toronto time on Saturday); moving to Sunday at the same hour would be 10:00 Toronto time on Sunday, which is correct, but the reply should warm-up with context before asking for confirmation. The structure is too compressed into one bubble.",
+    "score": 2
+  }
+}

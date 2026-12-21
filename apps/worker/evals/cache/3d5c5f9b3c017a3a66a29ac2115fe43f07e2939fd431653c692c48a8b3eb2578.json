@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_oGcpa5joNtbc0_gPgpPB0QM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "EarlyON drop-in in Georgetown runs Saturdays 9:30am to 12pm, indoors and good for Sebby's age. [link-967bc1]\n\nToddler story time at Georgetown Library is Saturdays at 10:30am for 18 months to 3 years. [link-9d337e]",
+        "citations": null,
+        "_gemini_signature": "EtMHCtAHAVjVB3s6o3BgURL4+yoXQY4kv4QFrLhOaI1Fe2gDIcMwp5JLUMMUKJEpg10hIr3GTayV8NOdujeO6/xwYJkCGNHjh6k+wUv0K4q5kSW4U7oHxs0up8lOMNR+RIPSM7g4N2ZJsa6/oUo8StQNsprCohs92P71TH//TclKTU7bVKkATaPkTSI/01dqYUWrdjAcfKOGaLnZMTYzsjqMlBlNWZmncR0/1ovjY4/j+fmpA4PudZ5bwmxdGpGpRW/tyZMpTkIQsSBULFpPv347MU6AEo7HVJF7URBqEnrMOzV2+hO/yHeXLeOUo4d7uKJSwdTk3LQjaMHunMXQTNnst1Ubl2peuytjTQyIVfrBn528M+cbsqNGpmTSCwIhk7C90YjIwxnqyj2pIDQl+FWhpuvaGgsbeX/stTDUnnrnXNlscnGa8wGTqYbQCPL0L1+j1WrHj/pDTy1pPKUvFqiN2casErSkiT10wLVRE7PPIM17z7UKHeQeveZ5k31FQHFr21aiKXr5iocyPLTbA3VRZfb1Xzc3znItD8R+WgyN8LjCRMf0T4OClEhDtDmMGmMLFelrGEreSg+fIulElSjaJjvrF8HC+V/2/+UuwHyM93eu9exfgJOXdgrLFcPpYNaTL9zRdvY14i42d6tDEvAZbwPiwvS78C2zFwoShhDDWL+oIRzzy1MISBL1+BdDhlX2wjufmCqO5PISCAzf3LPtpLgI3SFqxKAvOfbfPQ1YjqwcCKLspoMPgiuNu9C3MRQcJco1IvRf2jHTFqcSQp1G/vDeqddK5i1ODsZX3ehz8UFiI7WVVeFlU+2bqiaYkWY52jEDqQ7rkZdSOegc6xsCguM//H2fTdbcHKvJ86eJOyar9khxuXzxSLeDvbqNpcWHTYbu0dYWDAQM0Mh38FvaoFtf2lidC37CQ255z7ff2D2STvng7Vgm2mNKluFKP5Bi9S36TPTsMKonDE7gFks2NtZl3zfUAKNL2lF6UIphZfOXzBdLFDip34Lfo0/YY95nn8bXg0sk/6zFS1uOB5VdW41LvWyYsBoggrEne2qn5U9k3Te3kfx5qqLiHACfAALJumw1GGrQhh6Ir+JzNEK7tcgsrJMuq10VzM8nydFEIOpFGWdfwFgCF39mZ+tECpLfjZ7INqEZyP3poQgc670zgoyaQz4CsQGPdc1PkKaoQy2Bgfef36neTBaTJ8/IjpKSny3L6YO+Gynd+RVR+wSRwi1XVJor2LB8fnUmz6plRKDcl4DKdRW4bdiLmQnV/cqMmTE7pC/GsiZ2YfFjAx3mYmnPhw=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2050,
+      "output_tokens": 336,
+      "cache_read_input_tokens": 17723,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2947
+}

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "reply": "I can't add people myself, but here's how she gets in: she can text me directly, or you can add her to the family group chat with me in it."
+  },
+  "latencyMs": 815,
+  "usage": {
+    "input_tokens": 3886,
+    "output_tokens": 44,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

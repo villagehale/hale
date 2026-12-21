@@ -1,0 +1,16 @@
+{
+  "parsed": {
+    "payload": {
+      "action_type": "create_calendar_event",
+      "title": "Baby Chen well-baby visit",
+      "startsAt": "2026-06-23T10:15:00-04:00",
+      "location": "Little Sprout Pediatrics",
+      "with": "Dr. Okafor",
+      "notes": "well-baby visit with Dr. Okafor at Little Sprout Pediatrics"
+    },
+    "confidence": 0.95,
+    "rationale": "All required fields are present in the event payload to create the calendar entry with no ambiguity.",
+    "recipient_visibility": "internal_only",
+    "commits_parent_to_enrollment_booking_or_payment": false
+  }
+}

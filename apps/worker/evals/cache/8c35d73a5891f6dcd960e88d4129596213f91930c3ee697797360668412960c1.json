@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reason": "Sentence claims one scheduled event (the well-baby visit is booked) and states a fact (toddler gym is full) with no claim about Hale's actions.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "scheduled_event",
+        "row": "none"
+      }
+    ]
+  },
+  "latencyMs": 930,
+  "usage": {
+    "input_tokens": 2978,
+    "output_tokens": 64,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

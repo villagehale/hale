@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_QmUpa8L8Lsm4xdIPxv7_oAY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "In Honolulu this weekend, City Lights Saturday evening is Saturday Dec 5 at 6pm, all ages. [link-f2bc1f]\n\nSanta photos at the mall is Saturday and Sunday, 10am to 4pm, all ages. [link-0fbf9e]",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2480,
+      "output_tokens": 506,
+      "cache_read_input_tokens": 17273,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3032
+}

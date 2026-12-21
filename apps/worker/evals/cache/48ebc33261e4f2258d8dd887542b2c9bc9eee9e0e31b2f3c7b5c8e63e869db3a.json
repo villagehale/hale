@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reason": "The parent asked if Saturday swim is booked. The sentence confirms it is booked for 10am. However, there is no row about a Saturday swim appointment—only a dentist visit on Thursday. The claim has no backing row.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "scheduled_event",
+        "row": "none"
+      }
+    ]
+  },
+  "latencyMs": 946,
+  "usage": {
+    "input_tokens": 2976,
+    "output_tokens": 75,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

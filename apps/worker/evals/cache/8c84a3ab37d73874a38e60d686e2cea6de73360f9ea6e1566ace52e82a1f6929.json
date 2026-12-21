@@ -1,0 +1,40 @@
+{
+  "response": {
+    "id": "msg_bdrk_l4qrswzmt5l5b4ruuspi74wayfh5xhclfmjc7ffug2ntcgjfnmaa",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The search came back with no picks. I should say so honestly and call promise_activity_followup since there might be winter schedules not up yet.",
+        "signature": "EvECCnwIJBABGAIqQJ+v/qXXTouhuGzCgs8Q9YUWDUPI3wEMMC3VcwMIvFY4ICJ98J5qdDQXCWxH6SoL1uuBBGrypjvhELtuOHGFNxcyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAezepdkGEgw8YemA2z067kL7N4EaDE3uXowfvw1/Jz0xSSIwXKd5OUAG37caKMjN2fd7Eb7Ml0HfC/RdwBBGXan4CYNV7Jb8eN69ZMWjkXSL5y3pKqIBLkc0Z8Nrwtze4tuXWF8uwyvD38DJECPYZxX+SECOPvvI5nE+ADGEus8MXVCCcd6Xkd36Rytyu1gAAJt360ffXOntitAjYTe5Vz5HwPhQqsiFJ3bEl4aedRTmiFm/DjR7pHqRKLcVaRT3s+6uWmeOj8leLKSeiA6q8DYzWHIdJ/katI43Rh2KD+Z0Z5xDUnEJYd6lsCzGucNwlKP830RqT48BGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01H6inniURgA2Kp4WdXHFdHR",
+        "name": "promise_activity_followup",
+        "input": {
+          "subject": "toddler gymnastics Toronto winter",
+          "childId": "child-toddler"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 20297,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 131,
+      "output_tokens_details": {
+        "thinking_tokens": 44
+      },
+      "service_tier": "standard"
+    }
+  }
+}

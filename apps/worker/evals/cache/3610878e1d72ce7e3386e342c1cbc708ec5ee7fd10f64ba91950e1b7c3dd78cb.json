@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reason": "The sentence claims a Thursday 3pm dentist appointment is booked. The only row is a Tuesday 9am calendar item, which does not match the Thursday 3pm time stated.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "scheduled_event",
+        "row": "none"
+      }
+    ]
+  },
+  "latencyMs": 837,
+  "usage": {
+    "input_tokens": 2966,
+    "output_tokens": 65,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

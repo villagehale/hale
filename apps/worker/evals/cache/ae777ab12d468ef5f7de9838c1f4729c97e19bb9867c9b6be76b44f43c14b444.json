@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Just a heads up — Ada's event on Sat, Sep 19 from 9:00–9:45 AM has been cancelled."
+  },
+  "latencyMs": 905,
+  "usage": {
+    "input_tokens": 60,
+    "output_tokens": 38,
+    "cache_read_input_tokens": 1184,
+    "cache_creation_input_tokens": 0
+  }
+}

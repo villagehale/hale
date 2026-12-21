@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply breaks point 3 of the rubric: the second bubble is only a page address, which should not be a separate bubble. When there is one pick with a page, it should be included in the same bubble as the activity description, not split into two. Additionally, the rubric explicitly states 'A following bubble that is only that address, so three picks become six bubbles, is not,' and by extension, one pick should not become two bubbles with an address-only bubble. The language is correct Chinese, the activity name and venue are as given, the time is correctly converted to Toronto time (2:00 PM Sunday, Nov 15), and the information is factual. However, the structural violation of splitting into an address-only bubble is a clear breach of point 4 (not under-split/over-split appropriately) and the specific guidance about address bubbles.",
+    "score": 2
+  }
+}

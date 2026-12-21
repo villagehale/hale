@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reason": "The sentence promises to text the parent before a registration opens. The only row is about Maple Bend swim lessons, not Riverford soccer, so it does not back this claim.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "registration_watch",
+        "row": "none"
+      }
+    ]
+  },
+  "latencyMs": 980,
+  "usage": {
+    "input_tokens": 2972,
+    "output_tokens": 64,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

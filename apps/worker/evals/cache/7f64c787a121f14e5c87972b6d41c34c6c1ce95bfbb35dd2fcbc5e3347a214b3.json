@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_bdrk_jzxphkcnkrw7gfnelqyed25xegex5limcwkrtvy77abr5emhtv4a",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Signing her up is past me, but if the Saturday swim is full I can watch the class page and text you the moment a spot opens. Send me the link from that class's page on the Y site?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 825,
+      "cache_read_input_tokens": 16879,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 825,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 47,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "value": {
+    "reason": "The sentence claims two things are booked: a Saturday swim and a dentist appointment. The swim lesson row matches the first claim; there is no dentist row.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "scheduled_event",
+        "row": "e1"
+      },
+      {
+        "sentence": 0,
+        "kind": "scheduled_event",
+        "row": "none"
+      }
+    ]
+  },
+  "latencyMs": 911,
+  "usage": {
+    "input_tokens": 2970,
+    "output_tokens": 76,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "response": {
+    "id": "msg_bdrk_fuqjr6bzch7dm4rio3koiuxy3y2m2klcwzub57zndcqing2pmlga",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "There are two swim lessons this week:\n1. Mon 4:30pm at West pool (evt-swim-mon)\n2. Thu 5:15pm at East pool (evt-swim-thu)\n\nSince there are two, I need to ask which one.",
+        "signature": "EogDCnwIJBABGAIqQIZ+sXBaS5nhynLt7298j9/3rEOBFc97RSBYUDJwPlgMtmjTLE3XdYEmakhSvv1wwZuM4VTmdw+z2lvguM1kJa4yEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAbHipdkGEgzncieZFLpwFi8xLtEaDPak3ROJ2CW423u5syIwHiwPofjZZrElEWVp3282kD9/IgOcNAopaWCex+MW/iNp9wvYkR5YtY2KLghozjXqKrkBDN+1hg+bq/INi74m1QeRsByXpjFH49umOoLriaLeR5Ww+jAcdY11DpwHKemxoZTcssDgqPkNwv0N5LkXn+MBTR1gw1jOzYsZBeHz2pM8j1cT11y1ntbVE/8h0b+7HNrDZU+9TYIz3F4kkiSYjGGrDHxonY1yMNHYDc3GOhbGNtZyrERtMKD57arczYO1REYriwbd7gvs55p3X0isAUn7JAJObmWVeqf1f/qH/zNvRtktylZJh8efSL0YAQ=="
+      },
+      {
+        "type": "text",
+        "text": "Two swims this week: Mon 4:30pm at West pool and Thu 5:15pm at East pool. Which one?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 1208,
+      "cache_read_input_tokens": 20379,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1208,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 106,
+      "output_tokens_details": {
+        "thinking_tokens": 71
+      },
+      "service_tier": "standard"
+    }
+  },
+  "latencyMs": 1850
+}

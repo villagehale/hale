@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_x2Qpa6rdC9Oio_UPmuPjwA4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"off_domain_general\",\"category\":\"weather\",\"reason\":\"Standalone weather question not tied to a family activity or plan\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "EqoBCqcBAVjVB3tIBsX3ra22LBJBKRmYp+JyVMQvO6nJ2rRPwecNl4i5rcAyU4DI+rwNdUIGOtTiywqA/oeRuOzcy9QmgNln3hBXMfp9iA1JAMgOnCmdpk1rBTWyZIddmQNI7Ay1mfX3ulWweyuD/fXfxdaH6G6WvQ75GT7IEFE/UJr/B8lvw9/BkZrAi9g4P8PTFqJK8F3DusDSYx0VFEwZBCdm0x/e13m6pbY="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2323,
+      "output_tokens": 50,
+      "cache_read_input_tokens": 1864,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3459
+}

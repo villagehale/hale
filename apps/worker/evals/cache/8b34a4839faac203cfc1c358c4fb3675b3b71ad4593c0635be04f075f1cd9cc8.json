@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_dWUpa9GyDr2zytMP9rCliA0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"finding an activity for the weekend\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "EqkBCqYBAVjVB3tmuWAZGATPJVJOz3jUwVyVE16qROpOOzv2Ki0XxgKQEL4yKkxKwXzdVrtxg1y+YRKX78sIZXLvfWLmFdwQjLLqXol+VP+Bd5PhFZvcIT34je2xYwAzu5ufJdI4OXx5ms5ilJV53GFdUuDKmNyL1R1qp5rqYb42uHZgdHxQ7vz9xM0JJpzDFJRzQQP0hw9npnJ8lBD3SeIWz8tWAbIB+mNQow=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 4191,
+      "output_tokens": 43,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 4180
+}

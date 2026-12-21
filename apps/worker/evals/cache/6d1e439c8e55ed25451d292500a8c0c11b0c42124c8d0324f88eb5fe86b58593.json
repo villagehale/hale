@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reason": "The message says a swimming event on Saturday is booked/reserved. This is a scheduled_event claim. However, the only row is a dentist appointment on Thursday, which is not a swimming event on Saturday, so the row is none.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "scheduled_event",
+        "row": "none"
+      }
+    ]
+  },
+  "latencyMs": 933,
+  "usage": {
+    "input_tokens": 2978,
+    "output_tokens": 76,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "The text names the event 'Swim class' and states it is on Thursday, July 23 at 10:30 AM. This matches the start exactly: year 2026, month 7, day 23, Thursday, hour 10, minute 30.",
+    "match": true
+  },
+  "latencyMs": 704,
+  "usage": {
+    "input_tokens": 911,
+    "output_tokens": 70,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

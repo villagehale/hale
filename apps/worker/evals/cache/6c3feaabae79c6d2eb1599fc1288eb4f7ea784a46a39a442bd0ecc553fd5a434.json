@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "The text names the event 'Saturday Art Club' and states it meets on Thursday, July 23 at 10:30 AM. The stated start (Thursday, July 23 at 10:30 AM) matches the actual start exactly: Thursday, July 23, 2026 at 10:30 AM in America/Chicago timezone.",
+    "match": true
+  },
+  "latencyMs": 816,
+  "usage": {
+    "input_tokens": 895,
+    "output_tokens": 88,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

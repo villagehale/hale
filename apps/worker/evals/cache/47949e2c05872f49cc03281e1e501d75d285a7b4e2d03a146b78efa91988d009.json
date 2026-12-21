@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "No calendar entry matches parent and tot swim lessons; the three entries are a dentist appointment, library story time, and a daycare closure.",
+    "verdict": "not_held"
+  },
+  "latencyMs": 1073,
+  "usage": {
+    "input_tokens": 998,
+    "output_tokens": 42,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reason": "The sentence promises Hale will watch Riverford's winter registration and alert the parent before it opens. This matches the mintable registration_watch row for that program.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "registration_watch",
+        "row": "w1"
+      }
+    ]
+  },
+  "latencyMs": 901,
+  "usage": {
+    "input_tokens": 2970,
+    "output_tokens": 62,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

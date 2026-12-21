@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_bdrk_vndzgf6kibjoonhl5st6kiziholupvhnfh4ub25nzccjr6r3hfpq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent wants to cancel swim. Let me look up the week to find the swim event(s).",
+        "signature": "ErICCnwIJBABGAIqQH14prOG+2VeunJAfkiAe+QM2Wgz1iwiAhDmxeEMgjB6UChDOUy2DL3skiH/J6/NHa13pdNDbi1afYT66fmuzj4yEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAbDipdkGEgyP5bVmgj7XX8N8AcwaDMZhScyJBGij2eAVcCIwZTZeEoWixtITthwcRLmtlck04WTJt6GUmK7O/gEqYo9QIpe9MTfhPHxeu8tLcJzaKmTsG8bSUWKgJk3CeLuPEOT9PrByzS4iEIBpAn/Gcos6FrFB7gq/l5W/KLTaytm9ZsCkQsGB7wVJ9lD9KV3X7LIE34GUf4q0bNrC9MZYtc0qA50hEtJQIPEh9P1yUZgZamSUQyOjGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_017DS8y39gHzjp78qxhYCqk5",
+        "name": "lookup_week",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 819,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 20379,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 72,
+      "output_tokens_details": {
+        "thinking_tokens": 34
+      },
+      "service_tier": "standard"
+    }
+  },
+  "latencyMs": 1541
+}

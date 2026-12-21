@@ -1,0 +1,12 @@
+{
+  "value": {
+    "reply": "Je n'ajoute pas les gens moi-même. Dis-lui simplement de m'écrire."
+  },
+  "latencyMs": 703,
+  "usage": {
+    "input_tokens": 3884,
+    "output_tokens": 35,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

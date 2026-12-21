@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply breaks point 3 of the main rubric by including a lead-in bubble (\"两个都挺合适的，宝宝20个月正好在范围内。\") that introduces what follows rather than delivering content itself. This violates the instruction that the first bubble should already be the first item or answer, not a heading. Additionally, the rubric explicitly requires that program names be \"named as given\" - the first class should be called \"Parent and tot swim\" not described generically. The two URL bubbles also violate the rubric's specification that \"One clean page address in a bubble of its own right after the pick's bubble is correct... A following bubble that is only that address... is not\" - including URLs as standalone bubbles creates unnecessary splitting. While the Chinese language requirement is met and both classes are mentioned with their details, the structural issues with the lead-in and URL handling are significant violations.",
+    "score": 2
+  }
+}

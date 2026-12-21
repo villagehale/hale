@@ -1,0 +1,15 @@
+{
+  "value": {
+    "first": "This is the Ferber method - graduated check-ins. It's one of the best-studied sleep methods there is, and it works because the skill he needs at 3am is the same one he learns at bedtime: falling asleep without you. Pick a consistent bedtime between 6:30-8:00. Same 20-30 minute wind-down every night - bath, book, bed. Put him down drowsy but awake, say goodnight, and leave.",
+    "second": "When he cries, wait before going back. Night 1: 3 min, then 5, then 10 for every check after. Night 2: 5/10/12. Night 3: 10/12/15. Checks are 1-2 min - lights off, calm voice, no pickup, no feed. When he wakes at 3am, restart that night's sequence from the first interval. Nights 2-3 will likely be worse before it breaks - that's the old pattern dying, not the method failing.",
+    "third": "Nights 4-7, keep stretching the waits - by night 5-6 most kids are falling asleep in minutes. If he vomits from crying, clean up calmly and resume. If you can't do the waiting, the chair method is the gentler version. One thing worth a doctor: snoring, gasping, or pauses in breathing during sleep - no behavioural method fixes that. I'll check in Thursday.",
+    "checkInDays": 3
+  },
+  "latencyMs": 32267,
+  "usage": {
+    "input_tokens": 10088,
+    "output_tokens": 2882,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

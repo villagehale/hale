@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_-mcpa7OtEfaeytMPvLyRCA",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"asking about today's schedule or to-do list\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "EqoBCqcBAVjVB3t3PiF3AcTiNaWg5SZsH449VaRst0+KFJBKJxhbsctqb/YslKygL7epKYsuXvQO2sf7978swYjl/sGrev+gElaYMTT76nI2HEK0QWUm28DMjcYFZMUPmSNmekz+tutqHaptyiBymLdDF6DvYZuRtbOwKQ8PXftrEXBNCYDYocw5kyKKwyuHIPHCNTNeUTHZQTWGbo1k7+0gPq8bU3k4Ut8JDUc="
+      }
+    ],
+    "usage": {
+      "input_tokens": 4188,
+      "output_tokens": 48,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3280
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_s2Upa5fQGc_nytMPzeX4qA8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "You've got EarlyON festival dinner at 5pm in Acton.",
+        "citations": null,
+        "_gemini_signature": "EvQJCvEJAVjVB3sXYg7tCX6/aX0B3+4cTufp2WmbaEsAR/LpUMu9+CfDj+AxbjeE1gaKaJAgcQkkvMleUmju+keoW1qjNaxhb8Awc99QNAPcUyRc+OKXGNvLgyvW6cVREKiXo+Kgup+Max5NFFJAuuIaTFuSsakbju8pIF1JFjJvPZGxZigFjiTNvoNE0A5CCIjBMH7lLRQ5wCNCOge2qm2WrncHQvH1GBBl/EmWyTbPHQfOSQ5IWObccxNqwvpkEvZsmkiIyDxd9tZZYvIwU88Oq4AsLIFic+qtwf+yMlLeRHP6SNTBWfOgYA8W/iWQir8R6WpteNYBOKgyNs3+1/OJeSH6BVxvSouWa5H/29gs+CNRpUL2SCxGsF/mHddWrvs77eX/jKMXjEikysurEiVN107ipQkrE2veTW9Bm7fts0nPJGot0RjXktuYi2+Z+L1+3MG1lCFEEVW0klf7KIy8YDfrNKa6C3CarQXd5Ru0sHBXzv+/0JuB9LDcGBU1OttXIQQ5j7ztjIcQ4zfiFsBK+EPgNqoqV37gp6nfW5gS7Dh9loNpMhAWTOat3mbaTfbmCY3M62Fev0VL4PYjX4Idq99NiXFEDbokQwxjPTFhGayOWb8DBtDvTCVBLRRZq1nKzGeY8sbA7mq+eeBlOIzUTEC1VvmjE1xKLAmsXGyaKgmDjG2lGFnaYZQzw/NmIwTdxscsi1fvxQu9U7Lk2k0uLpYu3WUKvCrYFVXoAVaQkhWpapei3VJlau/tH4uv4IdvJKZKIiyiWaTse/3kXrTYUXw42U+IQQxfobWbv+1BOTteWPp0WHHEawtjk2kEBlnwqE4rqHtjbSu5IM9oKUYBBqBdF9UkAEh3rfyU4wOlPUiaiGIGREn7s7VGMFaCNMrP901RiXKWWu4Agz2labissslrJVvYNxaK0/yHoEteOWV20qNBf53WATUWsNuomwGyTcKHETXbrBfNqA+93fuPZXgGOhZ9TyfCD2xB0GZJA5bcPFcI9+6rRgSv+AMsomQMTEcDgbiwKuK8KW2EhuN+nW5NO2t0pQNYdCtD0v+2niXRDocBjSnPZwgClIhRw4tDojKIP18rpMbfezpV0ksnUdi8/Tr2TAibYhvEDmnatvcNCo4OoYrK0aQXAjcdBcDkFacbon9gBXbo8Y79vPLke59jOXJ2ni376jERbHQOMjWde8BpeQcOnlP1MeBSGjxiRkhGBbQQ8RQY9fmEFdq2mJBvzPcFlCPS6zlWxOpXkHcaqdaceIg0BoTIPQiWmqX7mWuz2VaKOwRX9zCIjVvWLRTm0Y67kT93SLIJCfiRyiv1erDMcmjOQCI8Eyci5Ct7CQALWuVCsnTn/oWD7NadbT3iLX57hh8CeI8+pQwx4qndR3v50EpNGbNq24hCk9Na/V93Z/HyDXqTWHa61LnQDYByyAhFfvziSjZLJVTTKyJWiC8tX+cCm6hPdNSNqhq9b3EM6YrTQ6drsUQePAXHl1qkPCIjtcB+52C3JeKoQXbQ8lSGLvTagKUQDy3DO286MHEZBDZh9l2JrVKsy7L+BYwcLcp89852V/6J1FtqVkhec297a8oYsenIClQ74vboK69UBGDGsykhixB7bk7oo+SUeUgUYMrULr46T/70ojESnoi3PUa1/Pc92Ct72U/KTwm7pgAJ7IBfkNGmbheP9kcPN6A="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2276,
+      "output_tokens": 330,
+      "cache_read_input_tokens": 16698,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2667
+}

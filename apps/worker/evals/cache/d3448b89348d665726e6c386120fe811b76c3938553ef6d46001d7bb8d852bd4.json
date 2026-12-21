@@ -1,0 +1,24 @@
+{
+  "value": {
+    "page_kind": "program_page",
+    "session_quote": "Junior Soccer - Saturdays 10:00 AM",
+    "sessions_matching": "one",
+    "availability_quote": "Register Details",
+    "waitlist_quote": null,
+    "schedule_quote": "Saturdays 10:00 AM",
+    "session_start_quote": null,
+    "session_start_date_text": null,
+    "session_start": null,
+    "state": "unknown",
+    "spots_left": null,
+    "waitlist_room": null,
+    "confidence": 0.45
+  },
+  "latencyMs": 6602,
+  "usage": {
+    "input_tokens": 64,
+    "output_tokens": 733,
+    "cache_read_input_tokens": 1918,
+    "cache_creation_input_tokens": 0
+  }
+}

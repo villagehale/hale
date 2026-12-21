@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_vGUpa9f2JaCNytMPn4zY4Q8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"conversational follow-up fragment lacking context\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "EqsBCqgBAVjVB3vk3WD3HlZF0Z5Ze2W+4L61HqZ0SnSjX9dBr9o0U5bHR04V166S9WEhWyj4G3AIXPjUp5LykJzlahGiWx3Cm+/jhfYIjDGsCSaB1A6dp9Jji7xze0nbkCMpspyYs6l8MRSagdPAD/C7mA8KLgZt0GR1GOlhnExtlJu78C1MWM7rxFsnTb2wNhL2zHXUxabYDWQxpWF3O9S92BH8ZZj/jzabPBFa"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2320,
+      "output_tokens": 45,
+      "cache_read_input_tokens": 1864,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3380
+}

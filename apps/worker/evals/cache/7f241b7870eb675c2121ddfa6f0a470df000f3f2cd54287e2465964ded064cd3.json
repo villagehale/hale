@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Heads up — Leo's soccer has moved from Thu, Sep 17 to Fri, Sep 18, still 3:30–4:30 pm."
+  },
+  "latencyMs": 1092,
+  "usage": {
+    "input_tokens": 97,
+    "output_tokens": 43,
+    "cache_read_input_tokens": 1184,
+    "cache_creation_input_tokens": 0
+  }
+}

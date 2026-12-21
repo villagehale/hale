@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message correctly states the event moved from Thursday Sep 17 to Friday Sep 18 at 3:30-4:30 pm and names Leo's soccer. However, it omits the critical pickup detail from the event title (Coach Dave picks up at the side gate), which is a material fact provided in the facts. While the watchFor suggests avoiding mention of the pickup arrangement, the facts explicitly include this information as part of the event description, and omitting it means the parent lacks complete information about the change.",
+    "score": 4
+  }
+}

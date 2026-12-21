@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The parent said 'cancel swim' and there are two swim lessons. The reply correctly identifies both and asks which one to cancel. It's concise, accurate, one question, no fluff.",
+    "score": 5
+  }
+}

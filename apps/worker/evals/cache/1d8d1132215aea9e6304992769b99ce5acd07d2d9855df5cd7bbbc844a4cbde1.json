@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "Sentence 0 quotes what the parent said they would do, not what Hale claims. Sentence 1 is just acknowledgment.",
+    "claims": []
+  },
+  "latencyMs": 763,
+  "usage": {
+    "input_tokens": 2943,
+    "output_tokens": 42,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

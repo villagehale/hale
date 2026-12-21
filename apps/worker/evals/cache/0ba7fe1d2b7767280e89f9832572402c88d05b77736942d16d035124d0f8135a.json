@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Super ! Pottery for kids, c'est le samedi 1er août à 9h00 😊 Clique sur ce lien pour l'ajouter à ton calendrier : [[link]]"
+  },
+  "latencyMs": 1101,
+  "usage": {
+    "input_tokens": 515,
+    "output_tokens": 54,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

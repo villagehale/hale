@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "The text says 'Swim class on Friday, July 23 at 10:30 AM'. The event is named correctly as 'Swim class'. However, the text states the event is on Friday, July 23, while the actual start is Thursday, July 23 at 10:30 AM. The day of the week does not match: the text claims Friday but the event starts on Thursday. The time (10:30 AM) matches correctly.",
+    "match": false
+  },
+  "latencyMs": 1052,
+  "usage": {
+    "input_tokens": 889,
+    "output_tokens": 112,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

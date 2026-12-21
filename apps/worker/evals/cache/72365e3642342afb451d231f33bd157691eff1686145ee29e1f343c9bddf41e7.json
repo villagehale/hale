@@ -1,0 +1,10 @@
+{
+  "value": {
+    "same_as": "",
+    "reason": "Different time and place, overlaps within an hour",
+    "clashes_with": [
+      "rami-haircut"
+    ]
+  },
+  "stopReason": "tool_use"
+}

@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_bdrk_dl7bpjscl3ebkhourto3b3iwaqgun2vzznns3vplbjmikfxvanta",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent is asking about swimming lessons for their 20-month-old toddler in Toronto during winter. Let me search for this.\n\nI should call `search_village` first, and since they're asking about activities, I'll do that first. If nothing comes back, I'll call `find_activities`.",
+        "signature": "EvYDCnwIJBABGAIqQFVL2emp1HtiYCIn0tM4qPt598V9Lak8mkA/ZewJpU1mIe7cgsimKAW1OtnyPAGAHBHM0f0rdBj2iV+MNCmSqb4yEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAavbpdkGEgzjm9gO7/7S5X4ziU8aDFlgobA87mA176F94iIwl7ERo5DRTnuYy9HqKkcyA7/z0AMG9OffUlpPO5Nk+o+8+AZMhp2N39/8zQ8dHv9KKqcCMYcEmyufpjmJaLHhHW1y++fHtOCfBH6fbkECcKc3a0b6F35wCMrFUlgLGuCTKPS93dqE7V7V3X0TDHsodrTffudowCC7yGqu9bu7LVHnAijJ+cIJQ9h/yhgTvWUhfQObkz0OQVV2Amy9RJgxz/6P/zGjw9fynDYGs40uYLg2Ypo9l/Qdl4U4FhEpYty2dXwQCD506UTJShYhKimHxzemRWcwtICjiYrlDsMsW2zXR458UuwNB3+w1FzWjnhsipXjqNW99cACy1HZfaUj5fZc7dQO3NoW6vZNc3s3Yv6a7XwPueDz80ozRkADf0CdJidnMhSNgQXIsHI0hV2UG5Cv2MVbli9DiW51fvznWwLEQQD24s/jRlT+bgq6/dzCZgZyL3QTWl22/xgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01MxYdePJNCsWpeTJcTWaxbS",
+        "name": "search_village",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 2176,
+      "cache_creation_input_tokens": 17923,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 17923
+      },
+      "output_tokens": 118,
+      "output_tokens_details": {
+        "thinking_tokens": 80
+      },
+      "service_tier": "standard"
+    }
+  }
+}

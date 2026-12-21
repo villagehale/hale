@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The parent said 'cancel swim' and there are two swim lessons this week. The reply correctly identifies both and asks which one the parent wants cancelled. No draft was made (correct, since ambiguity exists). Clean, short, one question only.",
+    "score": 5
+  }
+}

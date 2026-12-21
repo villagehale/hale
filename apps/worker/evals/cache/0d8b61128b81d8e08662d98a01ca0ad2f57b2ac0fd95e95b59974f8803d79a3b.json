@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply puts the answer first, is grounded in the tool results, names the EarlyON festival dinner with the right time and place (5 to 7pm, Acton), stays brief with no apology, and keeps other items out. The only small stylistic flaw is the slightly clunky phrasing 'is at 5 to 7pm' instead of '5 to 7pm' or 'from 5 to 7pm', which reads a touch like slot-filling.",
+    "score": 4
+  }
+}

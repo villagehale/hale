@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Hey! Just a heads up — Leo's event has moved from Saturday Sep 19 to Sunday Sep 20, same time (10:00–11:00)."
+  },
+  "latencyMs": 1011,
+  "usage": {
+    "input_tokens": 78,
+    "output_tokens": 42,
+    "cache_read_input_tokens": 1184,
+    "cache_creation_input_tokens": 0
+  }
+}

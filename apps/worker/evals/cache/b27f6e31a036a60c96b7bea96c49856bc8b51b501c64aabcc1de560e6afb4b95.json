@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The parent asked to move Thursday's swim to 5:45pm. There is exactly one swim on Thursday (5:15pm at East pool), so the reference is unambiguous. The reply drafts the move and asks for confirmation in a natural sentence, without requiring a keyword. Short, correct, in French matching the parent's language. No invented details, no sign-off, no markdown. The drafted array confirms a calendar_move was created. Perfect.",
+    "score": 5
+  }
+}

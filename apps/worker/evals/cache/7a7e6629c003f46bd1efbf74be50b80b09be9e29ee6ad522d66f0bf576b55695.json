@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reason": "The sentence says Hale is watching a gymnastics class on Tuesday for an opening. The only row is a Saturday swim class, which is a different activity on a different day.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "spot_watch",
+        "row": "none"
+      }
+    ]
+  },
+  "latencyMs": 1031,
+  "usage": {
+    "input_tokens": 2964,
+    "output_tokens": 63,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "parsed": {
+    "payload": {
+      "action_type": "reply_to_email",
+      "to": "scheduling@maplegrove-peds.ca",
+      "subject": "Re: Reschedule needed",
+      "body": "thanks for the heads-up. happy to find another time — here are a couple of options that work for us:\n\n- [day/date, time]\n- [day/date, time]\n\nlet me know if either of those works."
+    },
+    "confidence": 0.72,
+    "rationale": "No available times were present in the event or memory slice, so the draft leaves bracketed placeholders for the parent to fill in before sending.",
+    "recipient_visibility": "public",
+    "commits_parent_to_enrollment_booking_or_payment": false
+  }
+}

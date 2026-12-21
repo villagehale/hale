@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply violates point 4 (over-split with unnecessary page addresses as separate bubbles) and the rubric's requirement. Each class name, venue, schedule, and age range should be in one bubble per option; instead, the reply includes full page addresses as inline URLs within the class description bubbles. The third bubble correctly states the registration time, but the first two bubbles are oversized, packing multiple details (venue, program name, day, time, date range, age range, parent participation) into single bubbles when the rubric calls for \"one thought per bubble.\" More critically, the page addresses should not appear as inline URLs embedded in text bubbles—they break the clean formatting expected. The content is accurate and in Chinese as required, but the bubble structure violates the rubric's expectation of concise, single-thought bubbles and proper address handling (one clean page address in a bubble of its own right after the pick's bubble, not embedded inline; and not multiple addresses per bubble or as separate word-only bubbles).",
+    "score": 2
+  }
+}

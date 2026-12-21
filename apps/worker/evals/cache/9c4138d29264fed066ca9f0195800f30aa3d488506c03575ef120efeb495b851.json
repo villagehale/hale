@@ -1,0 +1,24 @@
+{
+  "value": {
+    "page_kind": "program_page",
+    "session_quote": "Natation préscolaire - mardi 16 h 30",
+    "sessions_matching": "one",
+    "availability_quote": "Complet - aucune liste d'attente",
+    "waitlist_quote": "aucune liste d'attente",
+    "schedule_quote": "mardi 16 h 30",
+    "session_start_quote": null,
+    "session_start_date_text": null,
+    "session_start": null,
+    "state": "full",
+    "spots_left": null,
+    "waitlist_room": false,
+    "confidence": 0.99
+  },
+  "latencyMs": 7703,
+  "usage": {
+    "input_tokens": 91,
+    "output_tokens": 1006,
+    "cache_read_input_tokens": 1918,
+    "cache_creation_input_tokens": 0
+  }
+}

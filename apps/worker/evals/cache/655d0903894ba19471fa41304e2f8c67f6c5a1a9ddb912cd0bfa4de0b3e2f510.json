@@ -1,0 +1,42 @@
+{
+  "response": {
+    "id": "msg_bdrk_pyoe5m3mb2rawxmdswqtcqkjz43z26lu5yowos7tvrwymbkoszsa",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "Found the swim event. It's on Saturday November 14 at 3:00 PM (15:00 UTC). Toronto is UTC-5 in November, so that's 10:00 AM local time. Wait, let me reconsider - nowIso is 2026-11-12T17:00:00.000Z, so Toronto is UTC-5 (EST), making it 2026-11-12T12:00:00 local time.\n\nThe swim starts at 2026-11-14T15:00:00.000Z, which is 10:00 AM EST on Saturday November 14.\nSunday would be November 15, so the same time lands on 2026-11-15T15:00:00.000Z, which is 10:00 AM EST. I'm going to propose moving the event to that slot, which means passing the eventId, the new date and time, and the weekday \"Sunday\".\n\n",
+        "signature": "ErYGCnwIJBABGAIqQKG45I6HOrR3xaErb949xjggqYN+Bc12LcQnVPeU09AKGItQbkkL4d9xOSV+q4K71p8xzrX0/x9kA929CROmnWUyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAd7bpdkGEgxdDUSNWycpPscqpekaDJTvDZ3/WUyi9tKloiIw0uFmp0239JDSzSLUXHtWcT19lKBAL2Tz0vr1VX8+S3J2XfuIIssjEvee4rgOmuZPKucEtxS4ADGeEaN4Zyba+eR7g4RzO+Y6hm5MRaZqRHtMMaVea+oZUXCCMhyiX0Te1RLI1E9Jhmj35coBA1/s1OywUuzaOdGQulEjAjcffXGVwALMgteVJcuUNdqISE1lu+tflVyCrxLnmtrQzcX1x4J/D8Nm1uIcj8SHSZB3IFPEfGG88YKpGQo+aNTmZylVZinegxVtt2LH6STCHU2g1Gs1q24vSV0RJb+e9BVDlutsAOOU8hUKcUu1MIvKdK3ShN0IMs5sjldtLCPym+EeMYbBHZBwBT2GImhHyuJYfMSuZHIsYg5lxmg/7WK8tkQZaq3Uttyt91AkhWL8C47k1SJzzecBiPdxv9h8lxcZ1wnipN2oDWnTICip19SjMxOO98bZCcU9LSY4oavfybYngzSTSOqwVg4H9E+sntIFD3nkQBL/cAW6OnXnKf/3tl5dSf8g1SGoFHDsbVMUma3UfQK+8DkL5MqmbD7LXlmTLyG/T3llt1JotHB9Tji9/YzSIqEZAij7ygyf5Watb/OCCVNGQCxONO4C/Fy+zU5zdhmslqlKwMnHhDorgQ/37fUuMHW/bDbfsTz2nGRve3YimJWiEcrmH1feqo7Hf4oT56epxEL3bcHXXBG7K/pNpEiAkHTLw1LK3TRwPda8H8nqgVcxjh9jkAkvY74tyVh3lhRyvSsszpijIk8k3LP4SFQCSR8B9XzICXe7q4lOy7vuQYF86x6H42blRITjjfQij3iK10V2zA3caS2Mi8sU/siYhnn9KyA5HwU9NcOvQtqwi4miC9+VTptvHi6xSxBVW5q6AwizcKu8nehdGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01VG44UbEmMwsSzspUArPoF5",
+        "name": "propose_calendar_move",
+        "input": {
+          "eventId": "evt-swim-sat",
+          "date": "2026-11-15",
+          "weekday": "Sunday",
+          "time": "15:00"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 2332,
+      "cache_read_input_tokens": 17923,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 2332,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 359,
+      "output_tokens_details": {
+        "thinking_tokens": 238
+      },
+      "service_tier": "standard"
+    }
+  }
+}

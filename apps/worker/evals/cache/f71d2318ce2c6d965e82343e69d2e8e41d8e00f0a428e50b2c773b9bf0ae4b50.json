@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "The text states the event is 'Swim class' on Thursday morning at 10 o'clock (周四上午10点). The facts are Thursday, July 23, 2026 at 10:00 AM. The text names the event, the correct weekday (Thursday), the correct hour (10 AM), and specifies minute zero by naming only the hour. All stated details match the start.",
+    "match": true
+  },
+  "latencyMs": 1069,
+  "usage": {
+    "input_tokens": 882,
+    "output_tokens": 101,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

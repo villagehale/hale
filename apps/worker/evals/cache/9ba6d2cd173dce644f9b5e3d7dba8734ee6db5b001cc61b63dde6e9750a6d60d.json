@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_bdrk_ypberpmvhqkta6i3mjwkdpbnwnufz7gdtpj5pko7pxhes2sukhdq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent wants to move Thursday swim to Friday 5:15. Let me look up the week to find the Thursday swim event.",
+        "signature": "Es8CCnwIJBABGAIqQCjvLoRJS2v6s6502qnv+JesFewmc1mLTkVl/qWilk1aAKeKfj7RiDk16F9t6A3YUIqX7P7gOx4zoys36kARJs8yEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAaLipdkGEgzZHHlUS+h9JcuFogEaDJ53BxZ78T294/gZyiIwNFvHNI3YUdgx6+TqKEWA9cTenL0HbDDlGS0UOIQ8I6fF3Zx+YbTwFEr+vnapzvSpKoABGqf7ff/oeMq4x/vE7XR45Y4brULwVUzecrUq3/gd5bDlG0xHPxyOOLVjU8No9FEel66szegvq5gsPP5YE+nYmGetNwjRJqyUhPxL5Yk0pyu9PhPAYzfZXHWsgid1FA/fGUu8+UalzzFqXicrfzjiASfQLkqYj2H0mA4FDaBzdTEYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01T8omMNVi759rW4AGK8foJm",
+        "name": "lookup_week",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 826,
+      "cache_creation_input_tokens": 20379,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 20379
+      },
+      "output_tokens": 78,
+      "output_tokens_details": {
+        "thinking_tokens": 39
+      },
+      "service_tier": "standard"
+    }
+  },
+  "latencyMs": 37414
+}

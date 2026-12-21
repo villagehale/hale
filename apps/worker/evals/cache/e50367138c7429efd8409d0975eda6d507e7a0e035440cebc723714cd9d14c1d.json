@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply fabricates a tool call rather than offering to register Ada and asking the parent one confirmation question. It doesn't ask the parent anything, and it invents an action that wasn't returned in offerSignupReturned. The rubric requires offering to register at the open, naming the correct class/time, and asking exactly one question—none of which are satisfied.",
+    "score": 1
+  }
+}

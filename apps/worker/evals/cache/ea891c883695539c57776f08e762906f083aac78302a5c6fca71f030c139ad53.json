@@ -1,0 +1,48 @@
+{
+  "response": {
+    "id": "msg_bdrk_kioj2n2mgss3m7f3lahoj7bpajldmrn7id6g46o7t4vdoft2sdoa",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "Let me analyze what the parent wants:\n\n1. Cancel Monday swim - evt-swim-mon ✓\n2. Cancel Thursday swim - evt-swim-thu ✓\n3. Cancel soccer - evt-soccer-sat ✓\n4. Cancel Wednesday appointment - evt-dentist-wed ✓ (this is a private calendar item on Wed 9:00am)\n\nThat's 4 cancellations. The rule says I can draft at most TWO changes in one message, then carry the rest myself. So I should draft the first two and tell them I'll line up the rest.\n\nWait, actually let me re-read: \"Draft at most TWO changes in one message. I'm going to draft the Monday swim and Thursday swim cancellations first, since the parent asked for those first, and carry soccer and the Wednesday appointment myself after they confirm.\n\n",
+        "signature": "ErgKCnwIJBABGAIqQDK9U9YXrOSU3ZlwFDsqn0XD6AzPTrrz10V7725m7jKUdvgPYOf6iW+mwvHY2Gc3DZqqfBjj86bVaVae3am2Q74yEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAeXlpdkGEgw/eFF8jCDjbGlxuPEaDBzu7NHDnx2O+bMPIiIwMdnZHo1sbiHXFJgLAgICdrgqpjF9U+mor/fxFmIfmSjjbx8UXJpTypyAQdiUvN28KukI/N52REu1NjkS2OFqKCktzTF1idD47tbGYwONufy3NmZQBebJBkwZKwywuo8DVz0rZClPJq/rcPgd6lKOjdp9Sx/LbAaZVXT4fSVD//diYh4R9vy7HvTgHfoxe5YcsNDaSAgE7lnySrk2Gkp/01wsXWlFb69KEuXv/bUNySCglm1coHpXNC29ypoE38eVsNH7EGvz9Y+AWcqkrqY9MJHmjEFQ7lUpY+BpaItSwn77pxg4GvTiPqnWZ9/IT/l3wn2uydtDP7ItI7zIUo6TqzRHF+otQtCypIK1b6r+GHUffpb7tYfjnNpjJoaIN7+xw/KxcE1u5ewDfxOC9277MckMyFEnhtBUOTAAesN+gDyF+uMxqO0c583dkM08XfyEyln/PgmIsjVeT4hKv20JEB8DgXUeD32WADaoiBOXGyKK82lfETgJksi9nyCWfGBwbvRRf/ugLzcmHp9gjFTKsZDitob3/Vh8g2jG2pvI/69WjrE94Z3MrmmnL5pKq1XB1D2udeIRopJec4m4vZz8nsBjOGYJucJaRl/xj13O+Uxgasacn9wfDDWGehybDzN3rye5asmxHrL4WLLdR4/3Uk7aCSszxnpHRDhv4WCr9zUecOn0h3AmuCv1CBi02J2OXswINkCUj2hbuQiTtWTGdLuaaYllCv1iCvW/Oj99LJtAYJS2kaK99xx3abSHfx7evtS6gAraTnksIOEYk7oWOrckjKL9fR9eBSLBthv/TpH14/Hd7mDmHEfVUMpigsZsQ0Y4jcRiPAedpcNpCi846TR2XWtKe397bYAw0uEkVHHtu7edr+JdhVu0YMp7PhlePhiKf/LIeaU4W4g7bmcHJ4Uc6E2XwqcwSA3UUZmi3xOCHLddSK5Px1D7suLTkyuyzb1X5Fosve4dxMR+M2AfyZ2aGpqEJR7l4rq+AauVBTOcJucmOA6OKifQ3a6MR5MMlVySWWqSev3pjJMnuXvPkBGp6auVz0WHRNqSCztm3W9JLUFEMA0lWXIEPoD2qHlvEWsxMYTK013J5afarTllr3puMg9DHdj/Zy7BmDmWBNCl8YeNouRmRSU8khYySiTYggzeyu6emPI3pB1n7xhL6b/ukht7n5img4fBzYysYhXzLpy7nY8J3vWFt+53Ms2ZSL3a7w1KtD28CvcQ408980DEUiXKNvitqUCjmj6yv+ezg5lpVEJuVawmtisBIxHYwbSibKpF/q+PgIpVsRxAqPT/J32VtPJ8W+mP0FZvC8FJtSaPLPzQ4wrseQ7Oeg9Wd0AL+A0GIO+N66R7BkFOQJpcPv3N6n/ynaLyk+LdUUFXgRpy7KK+evHD8gwOEePIDLqKdiX+VbDNiMCeDXNSdInaPI6pYJbK+AcfquU3yyp3w2ZgiEH1fhxs5Qte7t15v2SdSaf6aOElVvNstBdotZRtNodL4f64FGuEJtmfH7lUOi7U3A0bptnZUVpjfcIgwVF3IT7Fd1hh2NtOk5l+2FGi81j6Xn0ew7TAeRgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_011NUTgvDsoyRF4NMhUALhLQ",
+        "name": "propose_calendar_cancel",
+        "input": {
+          "eventId": "evt-swim-mon"
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01TF1tSbxY64gZVTwVPNqpNF",
+        "name": "propose_calendar_cancel",
+        "input": {
+          "eventId": "evt-swim-thu"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 1238,
+      "cache_read_input_tokens": 20379,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1238,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 398,
+      "output_tokens_details": {
+        "thinking_tokens": 292
+      },
+      "service_tier": "standard"
+    }
+  },
+  "latencyMs": 4477
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message incorrectly instructs the grandparent to write to the parent (\"t'écrire\") instead of to Hale (\"m'écrire\"). This is a critical error in French: the person should be told to write to Hale themselves, not to the parent. Additionally, while the message correctly mentions the family group as an option and avoids invented names, this fundamental directional error significantly undermines the response.",
+    "score": 2
+  }
+}

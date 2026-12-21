@@ -1,0 +1,24 @@
+{
+  "value": {
+    "reason": "The sentence promises to continue searching for toddler activities and confirms a well-baby visit is scheduled. The first part is an activity_followup claim about the pending row; the second is a scheduled_event claim about the booked visit.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "activity_followup",
+        "row": "p1"
+      },
+      {
+        "sentence": 0,
+        "kind": "scheduled_event",
+        "row": "e1"
+      }
+    ]
+  },
+  "latencyMs": 922,
+  "usage": {
+    "input_tokens": 3001,
+    "output_tokens": 94,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

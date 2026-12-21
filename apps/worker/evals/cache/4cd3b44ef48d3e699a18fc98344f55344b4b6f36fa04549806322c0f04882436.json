@@ -1,0 +1,47 @@
+{
+  "response": {
+    "id": "msg_bdrk_deixemq5uieyat2xowrtfftnptjogyos6b7o6d27gdknorqxfc3a",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent is asking about swimming lessons for their 20-month-old toddler for winter in Toronto. Let me search for activities - first search_village, then find_activities if needed.",
+        "signature": "EpYDCnwIJBABGAIqQLbOpQX5cCu17Q/woNBazKgLAP6N7lIna3qN5kWDuF21OBxX1Bh06oRcEwt4lsTRPAkWylGBr1/5uQnll7/xVHQyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAbLbpdkGEgxG0kGmuXRwQxNHcsAaDM7NKIpwxKMx6aMe8CIwnkyez2pGDN/3ylVb6S8LOd/cO1fMdDyrOBY3obsCXr56Lm2oKzdnMh1lRmWy5yxTKscBddnjnLXwtCoLy1akEhQasPeJlO04svnd5/ZvphqjQD/EbcBrb580ebvs7GRB+z56c1PJnezywsnjJ2Zk+8l6/KwjzvPuPc9WSrVJkZb/Hb7VMuECLHcdhrvdeneA2qno36HzDWFwTWG4Ni0HYwzSaZFLdfDFIlpYcGhrbTT6VwGDyEqSc2nRcEoCn871vQ2XgkOrSwZx9DH8mQA+QaYGSQdrNTbopBFGfv1FAB9jNAhFagXZFphFFCmaM/e0xteleKHIMMdFzxgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_016RCMzRXmRtioYLGW4Pd8rU",
+        "name": "search_village",
+        "input": {}
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01MUBHRtWkp9GVBYhTfJJQZg",
+        "name": "find_activities",
+        "input": {
+          "subject": "parent and tot swim lessons",
+          "childId": "child-toddler",
+          "area": "Toronto"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2176,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 17923,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 173,
+      "output_tokens_details": {
+        "thinking_tokens": 53
+      },
+      "service_tier": "standard"
+    }
+  }
+}

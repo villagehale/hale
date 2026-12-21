@@ -1,0 +1,6 @@
+{
+  "value": {
+    "message": "Got it! From now on I'll move things on your calendar without checking with you first. I won't book, register, or pay for anything — just the moving. One message from you stops this anytime."
+  },
+  "stopReason": "tool_use"
+}

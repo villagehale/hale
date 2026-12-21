@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "The text states 'Swim class on Thu, Jul 23 at 10:30 AM'. This matches the event name 'Swim class', the day Thursday July 23, and the time 10:30 AM. The starts object confirms year 2026, month 7, day 23, weekday Thursday, hour 10, minute 30. All components match.",
+    "match": true
+  },
+  "latencyMs": 978,
+  "usage": {
+    "input_tokens": 889,
+    "output_tokens": 95,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

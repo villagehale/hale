@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "The text names the event 'Maya - swim class' and states it was scheduled for Saturday, August 1 at 9:00 AM. This matches the summary, day, weekday, and start time (hour and minute) from the data. The text indicates the event has been cancelled, but a cancellation of an event at this start still matches the stated start time.",
+    "match": true
+  },
+  "latencyMs": 1076,
+  "usage": {
+    "input_tokens": 901,
+    "output_tokens": 91,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Library storytime on Wed, Jul 22 at 10:30 AM has been cancelled. You may want to remove it from your calendar."
+  },
+  "latencyMs": 790,
+  "usage": {
+    "input_tokens": 447,
+    "output_tokens": 38,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

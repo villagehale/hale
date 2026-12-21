@@ -1,0 +1,24 @@
+{
+  "value": {
+    "page_kind": "program_page",
+    "session_quote": "Preschool Swim 1 Tuesday 4:30 PM - 5:00 PM 3-5 Full - waitlist available",
+    "sessions_matching": "one",
+    "availability_quote": "Full - waitlist available",
+    "waitlist_quote": "Full - waitlist available",
+    "schedule_quote": "Tuesday 4:30 PM - 5:00 PM",
+    "session_start_quote": "Lessons run September 15 to November 24.",
+    "session_start_date_text": "September 15",
+    "session_start": "2026-09-15",
+    "state": "full",
+    "spots_left": null,
+    "waitlist_room": true,
+    "confidence": 0.97
+  },
+  "latencyMs": 18659,
+  "usage": {
+    "input_tokens": 216,
+    "output_tokens": 712,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 1918
+  }
+}

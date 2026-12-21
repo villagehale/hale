@@ -1,0 +1,43 @@
+{
+  "response": {
+    "id": "msg_bdrk_c4vyfgkkvquykw7k5mbqvyuwzmqk3nbkmgeltagj2lly4whvr54a",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "There's a Thursday swim lesson at 5:15pm at East pool (evt-swim-thu). The parent wants to move it to 17h45 = 5:45pm. Thursday is 2026-08-06. Let me propose the move.",
+        "signature": "EoUDCnwIJBABGAIqQH0C1Drcf+D/JNl3MyGA+jtbdyZNETWoDwrvrvR9B9/Jkncyy7JX6hQvYnaos4h+dzw9f7+kCm8qmJkrjriPD+YyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAcflpdkGEgyyZVp9IyEWX0A1uCMaDCvIHIPattDOSVkz4SIwFEPfI7nbJgVOMJkGEZx/ca4IFUq0OypUVv42QptsUBlWKBMRsWrKgRk1UAXzisodKrYB/4QBuFRUOYDZ3iWkiO/mWkjyQ1lrHn367R4y/6yR2WNsqHv2H8qEBd88aawLKrhlWDualJYprvxuwQs3t3VbCfm1FVuaukyfbdcHngP0gk6dw5C4xul2X1b6PrWd+L6z0qZAb7CzhEC65sLb+aGYy4S40docpe4X7Ws1bolvPtgpCco42dFv9FH/9CJfvPdJpuOS+fZSM3gbhqnMgcI2mo9lFcW8lmWhW+0RGw7f7jUlDyf9PkYYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01JQHbbLPGvztDob82kZdBzz",
+        "name": "propose_calendar_move",
+        "input": {
+          "eventId": "evt-swim-thu",
+          "date": "2026-08-06",
+          "time": "17:45",
+          "weekday": "Thursday"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 1258,
+      "cache_read_input_tokens": 20379,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1258,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 191,
+      "output_tokens_details": {
+        "thinking_tokens": 69
+      },
+      "service_tier": "standard"
+    }
+  },
+  "latencyMs": 2098
+}

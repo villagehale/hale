@@ -1,0 +1,15 @@
+{
+  "value": {
+    "target": "8c4e1a70-2b95-4d16-9f38-71a0c5e24b6d",
+    "polarity": "no",
+    "confidence": "high",
+    "reason": "The Arabic text 'لا، ليس هذا' means 'No, this is not it' or 'No, not this.' This is a clear rejection of the Gymnastics offer. The offer has not yet started (2026-10-04 is after now 2026-10-02), so a no is a valid response."
+  },
+  "latencyMs": 1141,
+  "usage": {
+    "input_tokens": 966,
+    "output_tokens": 127,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

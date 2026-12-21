@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Parent asked to cancel four items; draft cap is 2. Hale drafted exactly two (Monday swim, Thursday swim), named them with correct times, asked for confirmation in a natural sentence (no keyword demand), and correctly said it will queue the remaining two (soccer and Wednesday appointment) after confirmation. All details match the week. No greeting, no sign-off, one question, concise.",
+    "score": 5
+  }
+}

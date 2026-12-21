@@ -1,0 +1,6 @@
+{
+  "value": {
+    "message": "Just sent that email to school@example.com about pickup. One message from you if you ever want me to stop."
+  },
+  "stopReason": "tool_use"
+}

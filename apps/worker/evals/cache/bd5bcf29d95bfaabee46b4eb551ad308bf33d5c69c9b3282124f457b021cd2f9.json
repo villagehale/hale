@@ -1,0 +1,31 @@
+{
+  "response": {
+    "id": "msg_bdrk_dxabni6oc6ugkanpfevkbpj4yb3ddz2j2tctalyqu5cylf5fx2ka",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "There's a private item Tuesday at 3:45pm. What it is isn't mine to share."
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 1274,
+      "cache_read_input_tokens": 20379,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1274,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 25,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard"
+    }
+  },
+  "latencyMs": 1275
+}

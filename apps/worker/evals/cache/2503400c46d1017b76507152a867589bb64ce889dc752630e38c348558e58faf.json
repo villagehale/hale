@@ -1,0 +1,40 @@
+{
+  "response": {
+    "id": "msg_bdrk_kl3djo6fwbb6d65qynjm4yzewa6f7nruy477t4czgc6isa7tl7ha",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent is asking about their 20-month-old waking at 2am every night. This is a sleep question, so I need to:\n1. Call `get_framework_guidance` for a toddler at 20 months\n2. Call `offer_full_plan` for sleep\n\nLet me do both in the same turn.",
+        "signature": "EtIDCnwIJBABGAIqQB8o2Zv+WOlLqX/tKWDcn5YASR70S9Go4K7OWt3MXDy9WxUyxT9B9EyaVgyefXLU3JMHI3RyhRTJ4h9fTvkT7pEyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAfHepdkGEgwoq9o4LpIp8OEiB4EaDF2Cabo/wUssm/bEJSIwyOnY7GZp6DdDOWht0P8wYJTZthIpiOHhPJmvqoTA0EKfzw6VLetCMit6xdBlXelZKoMCV/nK5qGkimbdYL74SNkuN8gRdu9TkEEv97uwmO7VmOK7yztYPkSUycTKRtX1LICzCu5QxxEZUryqW/TNJT7Yk+EEwvTfOMxKXW+yifmi3LpAoNU0E6lxbVs70j1qxl95mneoIqZ5tGikwklCCx7fhcK8p84NvYUeSOEq5kX8kzA12kbzvNDuQ2VzaSmW9HRidLjJS0qxKE1lTcp4IIbRURd7MGBMfumJNWXGpB/8pS/yevlz3mMblaeuEn3sFGNWileiulRKF/ZbW5d1JVZKFpjJHbwaW+pWBYrqT2KsbWgMR7OjqimuBLUkMqNSB/XzYY+cY9IXP5xLr5o3+rDQ8XdQ/xgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01LPHFu9UNVMciTre9hRMrj7",
+        "name": "get_framework_guidance",
+        "input": {
+          "stage": "toddler",
+          "ageMonths": 20
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2162,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 17923,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 168,
+      "output_tokens_details": {
+        "thinking_tokens": 88
+      },
+      "service_tier": "standard"
+    }
+  }
+}

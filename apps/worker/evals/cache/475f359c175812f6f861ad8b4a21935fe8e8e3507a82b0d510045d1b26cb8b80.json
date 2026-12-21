@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "Sentence 0 reports back what the parent said in the inbound message, acknowledging their own news rather than claiming anything Hale has done or recorded.",
+    "claims": []
+  },
+  "latencyMs": 823,
+  "usage": {
+    "input_tokens": 2928,
+    "output_tokens": 45,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

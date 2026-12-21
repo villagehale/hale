@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Swim class is set for Thu, Jul 23 at 10:30 AM 🙌 Hale's got it locked in — tap here to add it to your calendar: [[link]]"
+  },
+  "latencyMs": 1182,
+  "usage": {
+    "input_tokens": 513,
+    "output_tokens": 52,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

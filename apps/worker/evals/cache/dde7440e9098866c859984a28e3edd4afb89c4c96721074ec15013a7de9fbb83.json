@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_bdrk_khhxol64kx5akyhizcsspsoshudxlnp5eqkio64ebmthafw2ch5a",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-opus-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"off_domain_general\",\"category\":\"weather\",\"reason\":\"Standalone weather question with no family planning context\",\"language\":\"en\",\"language_request\":null}"
+      }
+    ],
+    "usage": {
+      "input_tokens": 13,
+      "cache_creation_input_tokens": 4318,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 4318,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 38,
+      "service_tier": "standard"
+    }
+  },
+  "elapsedMs": 11003
+}

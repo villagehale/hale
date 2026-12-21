@@ -1,0 +1,8 @@
+{
+  "value": {
+    "same_as": "rami-haircut",
+    "reason": "Reminder for the same haircut at the same time and place.",
+    "clashes_with": []
+  },
+  "stopReason": "tool_use"
+}

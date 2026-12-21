@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message correctly uses the exact time handed (Wed, Jul 22 at 10:30 AM), does not invent a time, names the event exactly, states it is cancelled, and calmly suggests removing it from the calendar. This is a proper, concise notification without unnecessary details, apologies, or invented information.",
+    "score": 5
+  }
+}

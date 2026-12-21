@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "太好了！图书馆故事时间定在周三 7月22日 下午4:00，Hale 已经记上啦 📚 点这个链接可以直接加到你的日历里：[[link]]"
+  },
+  "latencyMs": 1580,
+  "usage": {
+    "input_tokens": 513,
+    "output_tokens": 69,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

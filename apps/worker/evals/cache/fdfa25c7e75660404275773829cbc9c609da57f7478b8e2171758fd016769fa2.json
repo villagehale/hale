@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_7WYpa8avIY2ko_UPkdWJ0Aw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"searching for local family activities and class availability\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "ErwBCrkBAVjVB3sNAal/FpBsIz9nXA+1T1r9Qprty7wCwtM4odLbvmzbDDqlod8s1hno5hzBTBjZmAjYp7S0fxHzjUns5oJELqPBSwUFEYu1hfiHJv2jQqgHA0HPLruQFgFsAwP7plA4MBxsBpRucWrBtUENEVmE/WZ8A96D4YRTPwi4d8eccYXQyV5xeOvp1Q9t77TqNKFvghD/aqUK3YKFoNZeqTAwh58tg2vRCAued4bF4A6jOP7vFSNdFX0="
+      }
+    ],
+    "usage": {
+      "input_tokens": 4199,
+      "output_tokens": 45,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3359
+}

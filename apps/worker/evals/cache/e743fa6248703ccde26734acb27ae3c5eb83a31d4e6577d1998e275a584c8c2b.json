@@ -1,0 +1,41 @@
+{
+  "response": {
+    "id": "msg_bdrk_sf5rb6dbjqmgbp5isxatbr3lpgs2ypcg6w2izlmbtomdqrmzitla",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The village search returned nothing. No candidates, no standing option. I need to call `find_activities` now. The child is a 26-month-old toddler in Ottawa.",
+        "signature": "EvwCCnwIJBABGAIqQCbwVwv0hoDXS098BMEXiXh5ni9JE5W4MywuYrkisf6aB3Or49i8OvfT1Ic7MdRbuvGu4NE3BRFWv2kI7obpTIsyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAa3rpdkGEgw4DwnKYMjCeHM9JwoaDBDkeOFIUB6gJihxaCIwHH+nmoTf/ttg74Za83TyMXu3eSQl10k5XMFIF9OUOS1AJUCMFaPwxJlVXMfZdjKBKq0Bw+1vP/7PSp81CHFf+JwuHN6nK1DTlrsFya75EnP3tuyCfB1wxKAuP2g5P+6fGkLoVyf0J4qA7qFQQEfm1cn3HP5FIF/poQkHdm7HBQ+OcboCKqPXh2YKDJsR4OOdhLjHhgVQEhmip9qWYfQIZpHfr4inhuu2XJhLKWv4aY5Rnq2PmbCv0SBybC13vsZGbw5h+9nLNRuUcXmzhuDzJGCo6aSNzWrSEtnzY44LElcYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_015ehFGqpypUj1dy6oukg52Y",
+        "name": "find_activities",
+        "input": {
+          "subject": "toddler drop-in activities Monday",
+          "window": "today Monday October 19",
+          "childId": "child-toddler"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 2617,
+      "cache_read_input_tokens": 16836,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 2617,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 158,
+      "output_tokens_details": {
+        "thinking_tokens": 52
+      },
+      "service_tier": "standard"
+    }
+  }
+}

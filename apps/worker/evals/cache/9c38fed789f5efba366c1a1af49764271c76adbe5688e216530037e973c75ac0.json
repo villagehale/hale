@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reason": "The sentence states that a swim event is booked for Saturday, matching the scheduled event in the rows.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "scheduled_event",
+        "row": "e1"
+      }
+    ]
+  },
+  "latencyMs": 739,
+  "usage": {
+    "input_tokens": 2965,
+    "output_tokens": 48,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

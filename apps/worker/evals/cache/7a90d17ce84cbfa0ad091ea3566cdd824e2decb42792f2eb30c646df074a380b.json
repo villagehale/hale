@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_bGYpa-GDFLmn5NoPsLiQ6Ak",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "EarlyON drop-in, Georgetown is on Saturdays 9:30am to 12pm, indoor and good for Sebby's age. [link-967bc1]\n\nToddler story time, Georgetown Library is Saturdays at 10:30am for 18 months to 3. [link-9d337e]",
+        "citations": null,
+        "_gemini_signature": "EvQICvEIAVjVB3u1NjkWpjYETwi5i6eTz68VAd86r1payxD0I20wWtS1yYMsPwNCFnULBkiGJYb2qIt4lL9ETL4z4Q+OsAC0kdb2Y1/y0lyc5rWthR3tswxHqALcgNP338FDD9O4mZUWFTLXsGh9XuVRjc+Svxf8+CpmpJLK9f4jcBqCZ6HgZekbpIPqKCptU0y2WivPjJeacIQ7KAlOhaqYtuFmJQGWavQ3lGmmbB+Vpxi3diy7oxKX4iBao3HIyUe1Bz+a1t3LckBXpg3TEaZ6QgP7aauNZIpfH0PSjFxxawFnbjUss3G2FECkTtymiq60cyJUkqaiPFPTcBTmWDKWwuIndidMvm2OEeqq5FyBolqkCtOKq8isNMDVf+cIi3o8s00mGJUGNYXDZOWDnHHgajm2Y5YNy38uhJtW6EvJdv6/ZD5CPOxtw3M2GzYu8MN0sGaqZ0CggCn4zpOzzts6axjMs76Z36pBz7Qeh7kQnSOJXwlcwjFvmwiUJsSqqmwmuhoyca8MvHTQeutwuItIRseanNgw+r4t+6wK096wHec+aytuuAMm6S2wQlab9yHhKCOKVbWBMndGRCussOBxIPO9IhDNURmfRU/2+KisqJORzKOqMhF00lSlCM0NB6sSIVNLwa7fdpcFIjIUdMEf3sBXlEzcLmYqcSNftXCB6/VETIjoYu5goGkLXKkj0ReZu0814LNJSGm4QnEih14Q0ATSB0RWvhwelEZiXPAJlU2lm8xO0j4EeoX/h0Qlj1mUpG7d/2hCcmWVKcDQvryxeJhuXgNIWxqsGOXGg6VKoJ5Z2ru7ikYaOgYgz1PXt3yreyBFH4/FunopPihp1a5qRTo+/158C6nnpyQzTj/F1y0S2gv1AJA1lD1FZ5k/PvrISPAletvXVmH6i3sPIoqGsMY0Vk29RKAHNDvbBcRn6S2HMA2De0kVVcdXUY/LvavJeibWNQTAtx2FQ8C7JeN76cnEsk/S4sNqMxFxhBk6HQXskXjLMlRiVTeLtq9Dto3K6vuvvjGTU0uq/tGH0i8/VXpAqOhmy83c/NFdUSQrJKBPbajrFrCcJrNacxMG3eDGK4FJC+EJPp12bB1N7Zu/f2sC3ocuilNkXhdyB83GJJRbvgcB2r3XkQ3vNUW76rJKkesl2ZvuGf4fQvAtzEbaNLUousGgZwLRc13hOuc2BBYt7zDA3y0Nb5w+40YiYHDmadEab0boT61HkQPMV0PPirvBC1PXtCLABbdmbW4DdzPIrY9s6EM16AVyle/IeKKdF3Lt945swW11wOciGAkZKjgqCw+SmiufqKQnhedl7XgWzd2mVEDUZU9bnpzwNd3YSzlsyIk7tX/pss4wURxQDMStTTd+YUZKzfqWMxuvt4WmGsAAubGwNtaNBf7ASRIEYX2kmjV+zik+wMgMWaahEYZKkUlPGitgHcF0MrlQhftszcRqi2Q1FOqVwnkMZ6bfsj44d1Tqpt5cfyhWQoV8WQWFP94pL7oY2DRSqPzAIEGe5KsN"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2100,
+      "output_tokens": 420,
+      "cache_read_input_tokens": 17778,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2999
+}

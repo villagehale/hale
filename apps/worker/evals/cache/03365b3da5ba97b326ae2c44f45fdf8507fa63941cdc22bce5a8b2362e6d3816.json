@@ -1,0 +1,15 @@
+{
+  "value": {
+    "target": "4d2a9c17-58e3-4b06-a1f4-93c7e0b25d68",
+    "polarity": "yes",
+    "confidence": "high",
+    "reason": "Bare 'yes' response to a single open offer for a future occasion (Toddler Swim starting 2026-08-22, which is after now). The parent's affirmative clearly accepts this offer."
+  },
+  "latencyMs": 1082,
+  "usage": {
+    "input_tokens": 961,
+    "output_tokens": 97,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

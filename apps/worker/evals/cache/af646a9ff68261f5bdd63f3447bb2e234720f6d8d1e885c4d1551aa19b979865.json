@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "The text states the event is 'Le cours de natation du jeudi 23 juillet à 10 h 30' (Swim class on Thursday, July 23 at 10:30), which matches the name 'Swim class', the day Thursday, July 23, and the time 10:30 AM. The text indicates this event is cancelled, which is consistent with matching a named event at its real start time.",
+    "match": true
+  },
+  "latencyMs": 1002,
+  "usage": {
+    "input_tokens": 891,
+    "output_tokens": 106,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

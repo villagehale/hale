@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reason": "Hale promises to continue watching for details about swim class and to text the parent once confirmed. This is a followup claim about the open activity_followup row.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "activity_followup",
+        "row": "c1"
+      }
+    ]
+  },
+  "latencyMs": 897,
+  "usage": {
+    "input_tokens": 2955,
+    "output_tokens": 63,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

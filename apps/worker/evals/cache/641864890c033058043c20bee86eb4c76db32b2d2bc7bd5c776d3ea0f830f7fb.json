@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "The text states the event is on Thursday, July 23 at 10:30 AM. The starts data shows the event is on Thursday, July 23, 2026 at 10:30 AM in America/Chicago timezone. The day, date, and time all match exactly. The text does not name the event summary 'Swim class', but it does provide a link to add the event and states the correct start time and date.",
+    "match": true
+  },
+  "latencyMs": 1131,
+  "usage": {
+    "input_tokens": 887,
+    "output_tokens": 107,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "response": {
+    "id": "msg_bdrk_vqdkj7empovqxlnndemr7ejycolszaqjjzjiisiirqkckz66cksa",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "Both searches came back with no picks. I should let the parent know I went through the listings and nothing came up, and I'll follow up. I need to call promise_activity_followup.",
+        "signature": "EpMDCnwIJBABGAIqQFhr2dEKXJpXrfPKNqEKQnG0o//0qpLlwj96DsKgGoEKU8utuv2PWZdvdDpYhLA2zSYyHKw5C1ASH7iyLaredNYyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAdjdpdkGEgwqwj0b0/l2pg9cPIQaDBv0SyGpGOmSZL/fsSIwiE1pUix9XKh/GkG9sQSb1PpwKHqinnJP0xzslXgxDHrs2cyTA42kyEoS88d6tnN6KsQBfN+tkpt1uVNZcHiwB/nu5apSlX64Bp+tRvT9kgetRjEGPx5gAVhMbAw0W4e89tp2g9SsZaW1BdNAvbmm8eKKyq+N2vyo4rqo883FaJpcXu70/Ds9iWMWezKiG6bTPQYreqwjGremhlbYbqkC3WdgeH5q1NdB7Vrhm2u6pdsPTrxRe7N0B78nVjECInmQxdUGcZbUltHzP1MGl/ycMcNv1s7nhrjUEfPvVmL0a8H8uE+4yo+nNZu0OVKrSSQ5Q8nrJtGqqRgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01EDGdgchwDCfwfbwi8gdGoq",
+        "name": "promise_activity_followup",
+        "input": {
+          "subject": "toddler gymnastics Toronto winter",
+          "childId": "child-toddler"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 131,
+      "cache_read_input_tokens": 20331,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 131,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 140,
+      "output_tokens_details": {
+        "thinking_tokens": 53
+      },
+      "service_tier": "standard"
+    }
+  }
+}

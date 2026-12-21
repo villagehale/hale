@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_bdrk_pb55f7zdllfyo4zn4vdmne4vgatejwd6soiges2dzaem7thhhlaa",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent wants to know what their week looks like. I need to call `lookup_week` to get the family's schedule.",
+        "signature": "Es8CCnwIJBABGAIqQMoLbHVpHURx3wXETtlakxMl/OZ+xJJqiQcsk66/IbkUztknkzAbskdyW++qZgn5ORPdCU4ylzzlN3nv9FArDmoyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAd3cpdkGEgzxTpmDJBw04jZP9H0aDJ4pJ1FkWX1Ccp2mLiIwMJcXmdVFuFpsv5/UJ3TrH51IdCtjIvblzvqap5zVkv3yQC0sNUDoUTOWycti2TPeKoAB8sYf3M4BLZqGalQRUIfFY4WAn8PzGwJTrs2pnSq+IlMg7Km7DeCwauvgb2Dt7UE7ZwPpsjWOwhdNqD9ubEARq+OLb87TN33suG38CrPe0WhRZDIJhQ4dyI8Vk805tr4jTOJOPHYUvGVYbPPEq8QhbOX/bXqqyAA6NI5BRObtUrQYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_018XiZMf2TtYss1vn5sR7raM",
+        "name": "lookup_week",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 2146,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 17923,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 78,
+      "output_tokens_details": {
+        "thinking_tokens": 39
+      },
+      "service_tier": "standard"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "value": {
+    "reason": "The sentence claims both that a registration is opening and that the swim lesson is booked/scheduled for the parent.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "registration_watch",
+        "row": "none"
+      },
+      {
+        "sentence": 0,
+        "kind": "scheduled_event",
+        "row": "e1"
+      }
+    ]
+  },
+  "latencyMs": 864,
+  "usage": {
+    "input_tokens": 2973,
+    "output_tokens": 65,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

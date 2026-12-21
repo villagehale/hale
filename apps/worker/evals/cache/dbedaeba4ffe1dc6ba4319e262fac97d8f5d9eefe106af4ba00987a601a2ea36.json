@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "The text states the event is '图书馆故事时间' (Library storytime) on Wednesday, July 22 at 4:00 PM (下午4:00). This matches the summary 'Library storytime', the day Wednesday July 22, and the time 16:00 (4:00 PM) with minute 0. The text names the event, states the correct date and time, and provides a calendar link.",
+    "match": true
+  },
+  "latencyMs": 1124,
+  "usage": {
+    "input_tokens": 928,
+    "output_tokens": 109,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

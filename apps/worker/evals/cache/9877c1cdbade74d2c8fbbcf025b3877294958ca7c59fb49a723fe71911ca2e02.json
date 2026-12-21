@@ -1,0 +1,16 @@
+{
+  "parsed": {
+    "payload": {
+      "action_type": "add_to_digest_only",
+      "digest_entry": {
+        "category": "supply_low_signal",
+        "summary": "Size 2 diapers are running low — estimated 4 days left based on your subscription usage.",
+        "suggested_action": "Check if a reorder or store run is needed soon."
+      }
+    },
+    "confidence": 0.95,
+    "rationale": "This is a low-signal supply alert with no required reply or commitment — it belongs in the digest as a heads-up for the parent to act on at their discretion.",
+    "recipient_visibility": "internal_only",
+    "commits_parent_to_enrollment_booking_or_payment": false
+  }
+}

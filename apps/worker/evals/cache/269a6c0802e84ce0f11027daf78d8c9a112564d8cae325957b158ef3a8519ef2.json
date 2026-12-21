@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply does not ask the parent any confirming question (the rubric requires exactly one question). It also fabricates a tool call rather than communicating naturally with the parent about the plan to register Ada at the Dec 1 7am opening for Saturday 10:15 Gymnastics Tots. Missing the required single question is a significant rubric violation.",
+    "score": 2
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "parsed": {
+    "payload": {
+      "action_type": "reply_to_email",
+      "to": "programs@riversidecommunity.ca",
+      "subject": "Re: Parent & Baby Swim — Fall registration open",
+      "body": "thanks for the heads up — we're interested in the fall session. could you send over any details on cost and how to register?"
+    },
+    "confidence": 0.62,
+    "rationale": "No prior yes or family context exists in memory, so the draft expresses interest and requests details without claiming a spot or committing to enrollment.",
+    "recipient_visibility": "public",
+    "commits_parent_to_enrollment_booking_or_payment": false
+  }
+}

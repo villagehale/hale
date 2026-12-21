@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_bdrk_yc6tzlyhv4q4n4j2w6yfqf2h57h2fhyqxo6na7hvaju3q7ciouja",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent is asking to move the swimming (natation) from Thursday to 17h45 (5:45pm). I need to look up the week to find the Thursday swimming event and then propose a move.\n\nLet me call lookup_week to find the event.",
+        "signature": "ErkDCnwIJBABGAIqQPOrbkMSg8tHcsuhRAWp42roEs56A+3tPokYXRizBxTQ5PgDKbmjDZmV9LDcWXqfv+5+EuBnwsRqrRKVaVsHHwoyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAcXlpdkGEgz/1d3b0lmFfK+pp9saDJ4HF20ZdTvHLeoBcSIww0pKXafdeFQuqQjIr5Q9ef+t9VWivRy/8n+1c8D3nnkuU/qNGBUhRY1uHHsFseREKuoBfrIzs0YJn3N5A5Yhda2OzWkArjmwp+v+GOm1V6fWLMA/WywbHiQqYTOFJp3U7c2n+EP05AxYHJALGt5OHfLe/7eRsTDxTNbcMZu/nrShqdtfv7BIRCnz0Rbwue+txn5NLCIJtNjg9dVxTndUFJXa8ZOYzHONXMt6NIBxeoay1nYJde7rRKfwo5V7gwbbLKVzEd4KoNOLLktL6R58WIqeysYDTy7n9k0hCH3eRG7mrFN2Wg++O0kPFN/W94i7Hr0YWGA1Fm5YstIjS/m/BoIQsPdRl6Z1/sxab8i6CtE1GM3MK+X0UgqxukQZGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01CtcoGhronLmxnaPvtzn3cj",
+        "name": "lookup_week",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 833,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 20379,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 108,
+      "output_tokens_details": {
+        "thinking_tokens": 69
+      },
+      "service_tier": "standard"
+    }
+  },
+  "latencyMs": 1986
+}

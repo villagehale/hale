@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Maya - swim class on Sat, Aug 1 at 9:00 AM has been cancelled. You may want to remove it from your calendar."
+  },
+  "latencyMs": 1220,
+  "usage": {
+    "input_tokens": 423,
+    "output_tokens": 40,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

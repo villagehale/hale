@@ -1,0 +1,44 @@
+{
+  "response": {
+    "id": "msg_bdrk_v3zumseffg5bvmck6nj2qgnpr2pbkwlyaj6zxcvehud6u2cb2x3q",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent wants to find something for the kids to do on Saturday. Let me check what's on the family's calendar for Saturday and search for activities. I should call `lookup_week` and `search_village` in the same turn since they asked about a specific day.\n\nThe kids are:\n- Milo: 63 months (about 5 years old), child stage\n- Ada: 101 months (about 8.5 years old), child stage\n- Nora: teenager, details redacted\n\nSaturday is August 8, 2026. The forecast shows 0% chance of rain and a high of 29°C - a beautiful day, so outdoor options are great.\nI'm going to call both `lookup_week` and `search_village` at the same time.\n\n",
+        "signature": "EsYGCnwIJBABGAIqQPztgcMOeBOUAK9UqeBsOIIymuI47hR6NRHCzgq0sYsJpMiJzXLIh0uXSIN+ok5KXNJTqHUzD0FcNIEDUneLIEIyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAdPnpdkGEgwEgsY2HBlClWdwJs0aDKMtNrn0E6BawzVqhyIwO52g+Vhq0QssdUgQfzgff9475CybKLs8ocQeNuQ2a+rHihF33gv9UBmfgEE+RTk+KvcEtGRzZBVJQhTgEhb4bM387kEehMU2y2Y73UZjcblZw3UbsXGeqDy5aKmcJQh3Ztd/ep7klA19i2HaOyK1z/oTtzS1t+dHwKe3f3z/YABsz0sbpgba4G8LGf4ip3wAFwqm6Xyh+AgDrbVR0pMX6A9VfvlRIwVtIu0OdkhB3agQYLv5yYZ4Aj5OUBvhJcfnGEDTav0JHgD024lJ5lfIBW6bXdxRaLnkhIHSrE+3iwDk88V7QwB8TVXO9xplP5t1WHASqY7zwZJw+mN6NWdhE3mVwlUfr6Ht3dCPfmPvEI4l05Mep8XIl1pSw6gRvywu6fc/5B/YYwaRHrSFr6TQGKybQjJ8FczjOtyGzHsybz6U1AeV8AlQ+/TP3bg2ZyEk6Msw37wqpp0w6qugbZZWVCFcXEGmWdoiV6XaDtJbENQ5ocsboz9eES7VigcEyh3xVJRp2zoRIUtj72yp5UmIZRDL+YS13EFN0RdtNGZhTM1WZ39zNOb1RU0ZVgQGUxW0JQPj3fM27Q+ethlqX44J/NcokObmIBZku8yX5jDShCuy27IkeGf4JvZiC3V0/zYZaXAQmnOlhiMxchlGEgsyHF2dgoC2ad6zXvzj59cFKAcu8wBzHDZI6KdmFYqmmGaAtFx0jOouCDteItq1k5PetV/BPTNR7ku4Xa48s+u++BmgHj00CyxZYRpO9D2aN30TCSp6Y/x9PQdDB5DVoB8drYe+24x/lJ0TDoq6DnjBPGNyUfZF68LsWUJYikzlKz+RGS0G044C6RojpDy5mek38YeRSApfjfTW4FunHIe+RuHTx6+lx2gl7dFHh5AaRhl88tX9euBqZn7CEhgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01Pcg2QvPCXsYMScajfgmeMk",
+        "name": "lookup_week",
+        "input": {}
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01FajN2jVdUimpYiRkH4DZDS",
+        "name": "search_village",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 825,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 20379,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 240,
+      "output_tokens_details": {
+        "thinking_tokens": 182
+      },
+      "service_tier": "standard"
+    }
+  },
+  "latencyMs": 3442
+}

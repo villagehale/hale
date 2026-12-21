@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "The text states the event 'Your activity' is cancelled on Mon, Sep 14 at 4:00 PM. The stated day (Monday, September 14), hour (16/4 PM), and minute (0) match the start exactly. The cancellation message names the event and specifies the same date and time as the start.",
+    "match": true
+  },
+  "latencyMs": 1087,
+  "usage": {
+    "input_tokens": 895,
+    "output_tokens": 85,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

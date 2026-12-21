@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_bdrk_q7jtrjklfnnyfvrdghb7k62k7k42jxf55sw2v7lg3bgb5kwacbka",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The forecast for today (Saturday) is 90% precipitation chance and 6°C - very rainy and cold. So indoor options are strongly favoured.\n\nThe first pick is an outdoor nature walk - not ideal given 90% rain. The second is indoor open play gym, which is perfect.\n\nI have one strong indoor pick: Indoor open play gym at Riverbend Community Centre, Saturdays 9am to noon, $6 per child. It fits a 26-month-old (1-5 years). This is from their own site.\n\nNothing on the calendar today. Let me compose a response.\n\nIt's currently 9:30am Saturday, so the open play gym is open right now until noon - that's timely!",
+        "signature": "ErwGCnwIJBABGAIqQCmk0VG1P1+DyTzE/l/Ci2tfBVwml8CxG7LyUawKHsKSX2sAacfs0nLe/nAC4AlevYLNLp0gmT53wY1aHa/iMMAyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAfXrpdkGEgxlToQzFE5vka52tRYaDLosvyWjUHyP75bLjSIwyJ+JI+a9UPrKcYE+RqC4S7+tcsj3euQQQWTmeM7piCCTtRkXP7xoY7LXp36KmASUKu0ED8+oC4B2pNlvDQV57F7s+taQJzv/11+uC/ea69EbmwHiR1/78TdtrDZw0D/eY5nJg1xJn2ur5yXJ/rO2aM8P5mPczav2bi2aJ2a4YPswkv9ARV6xjppmy/9oKZyo7GFI1vNaP4k5zX4pF+z/gPpcoRPbvgjtKiD9NYyEQ+QfksEauYEOYHQRdXbbXP3Wbsiv9DkVTojV1kuGlujE34qatYLmuZllSbSafvwF1YAQTaEElhLk0NCcYMAe5IzIIYilp9cLiTWCvnuNGbebSGNDMVzPD9c3le3t/vin9Y0QS4ZYr+DSd1kGQrrm/4YAiX8yCnX35iob+nuxIz2MyDp9uN4zIpos5wvRrVw4y0VOmyackudu1akcv5MpGoWBQb23VDHaY1Flzeb4kRwJv5NQBzZ0ZoQGyGjD1mmvr8MIJm5akK75rv91VYx9ZRpznSNke3Q9KtNFMckz2va1HcWFazJ5rbmOgmLvzzSSTtqWwKvfHfGr2v4eSZVPmjfQR7pG65J2X66cIpuuR0UoFWISwqbNMYhiDeeZ71CdZbnE4EpWhPpzoepNV3K+b9jo46KF11lnPjUcFTfazoOTCw63skvipWtqf23SlPRMdaVXp2pAj6A9LrugP8/0S3BNOYUhO0GTYQeHFZSOX/xowB5EWAE3CNCTltm7kHXOM5HE8cDUfpVN1Q3DYXM5E+gNZCV5pBn4/a6eLHtonBO5JJaTrH1cbJ0XDve6ul9pVX69+j0zpf/Z8vwwTN98GMMZNduCAKruoEF/bcMhOQ3dVG+IfrOBTzBB07uH6if7rtiYP24zZsHTXOF+xr9xilyLGAE="
+      },
+      {
+        "type": "text",
+        "text": "It's pretty soggy out there today (90% chance of rain, only 6°C), so indoor is the way to go. Riverbend Community Centre has open play gym this morning, 9 a.m. to noon, $6 for the little one — fits right at 26 months. Per their own page. [link-187000]"
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 325,
+      "cache_read_input_tokens": 19557,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 325,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 259,
+      "output_tokens_details": {
+        "thinking_tokens": 174
+      },
+      "service_tier": "standard"
+    }
+  }
+}

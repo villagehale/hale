@@ -1,0 +1,15 @@
+{
+  "value": {
+    "target": "8c4e1a70-2b95-4d16-9f38-71a0c5e24b6d",
+    "polarity": "yes",
+    "confidence": "high",
+    "reason": "Parent confirms '好的' (okay) and specifies '周日早上九点的体操' (Sunday morning 9 o'clock gymnastics). The first offer starts at 2026-10-04T13:00:00Z (Sunday 1 PM UTC, which is Sunday morning in most Chinese time zones). The second offer started on 2026-10-01 (Thursday), which is in the past relative to now. The parent is clearly accepting the future Sunday gymnastics class."
+  },
+  "latencyMs": 2530,
+  "usage": {
+    "input_tokens": 1035,
+    "output_tokens": 158,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

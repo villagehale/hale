@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reason": "The sentence claims a baby follow-up appointment is scheduled, that Hale is still looking for toddler activities, and that registrations open on Tuesday. The follow-up appointment is not about a row Hale has. The activity search is an ongoing followup. The registration opening is information about a season.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "activity_followup",
+        "row": "p1"
+      }
+    ]
+  },
+  "latencyMs": 1082,
+  "usage": {
+    "input_tokens": 2986,
+    "output_tokens": 94,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

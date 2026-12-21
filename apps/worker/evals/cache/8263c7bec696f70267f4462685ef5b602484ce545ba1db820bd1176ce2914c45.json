@@ -1,0 +1,15 @@
+{
+  "value": {
+    "target": "none",
+    "polarity": "unclear",
+    "confidence": "high",
+    "reason": "The parent says yes to 'meeting the other family', which does not match the offer about 'Toddler Swim'. This is a yes to a different occasion, not an answer to the open offer."
+  },
+  "latencyMs": 1055,
+  "usage": {
+    "input_tokens": 966,
+    "output_tokens": 65,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

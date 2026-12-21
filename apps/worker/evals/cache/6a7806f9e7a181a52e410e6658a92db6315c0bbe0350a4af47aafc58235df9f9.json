@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply breaks point 3 by inventing a fact not in the given data: a swimming lesson at 4:30 on Sunday. The facts provided contain only the Toddler music circle event; no swimming class appears in the village data or weekRead calendar. The first bubble correctly presents the music circle in Chinese with the time, venue, and age range as given, and includes the page address. However, the second bubble fabricates information beyond what Hale's tools returned, which violates point 5 (nothing invented beyond facts given).",
+    "score": 1
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_K2Ypa-t3t7_F0g_tquKYBA",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"asking for weekend family activities nearby\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "ErkBCrYBAVjVB3u9nL2oV0Nsr5DizR3TvRLWjXcsFpK8pdKUDBN4p75LPVspWESKNLzvH/CSbk6EJAO9Q6m6gtmDs4PHiU1BzW3gepLM2fEpykiDyrR+1gdu/hexpNAlYHJAj/72o7KhD5hZrfVaGf+WTysVIngsfqJc/RKhQgLS2mn2aw934yZny/pqmt/Z4c0gvU+/Xv15tjCQcfyzQfbR29gwrjAGZI168SNbiCQixLw1Yt3ATyV/O8g="
+      }
+    ],
+    "usage": {
+      "input_tokens": 4189,
+      "output_tokens": 43,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3108
+}

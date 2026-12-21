@@ -1,0 +1,41 @@
+{
+  "response": {
+    "id": "msg_bdrk_be6q74e3m2zjyjunbjooikxj7kddpgfqgt4wja7nlnclk3ybjw3q",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The search came back with no picks. I should try a broader search.",
+        "signature": "EqECCnwIJBABGAIqQJYDLiVgnlwXshuuKw6alRC3A6U194XeIICut6ECIsDfCiEKBb8Adi6F+9b3tqJECsVKEoqzZEbVWWJzOTibwYUyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAc3dpdkGEgzM7VRiFk2OUo0ZmfMaDBj08aUnQGDN7hJyOCIwc4BVcIWk5sqg7Sxb+vyGC6XKw2LZXoc14q9Dv87+TkvnTSz+lrslAjKN1bZ2qgSbKlPh5NopNK8zKbkJrIuGtoTptZ99WF9PepJ+eCbkUdbr0Ahbs9gu/6Og9BecNMUSBhBl/2VuLe7mb9aEXqDxmcJyqxlqUjdXTKrTVNoCRUJvAPCalhgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_019738xQC6G9qUCE1SuvVzf6",
+        "name": "find_activities",
+        "input": {
+          "subject": "toddler gymnastics winter Toronto",
+          "childId": "child-toddler",
+          "area": "Toronto"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 119,
+      "cache_read_input_tokens": 20178,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 119,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 130,
+      "output_tokens_details": {
+        "thinking_tokens": 27
+      },
+      "service_tier": "standard"
+    }
+  }
+}

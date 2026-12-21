@@ -1,0 +1,40 @@
+{
+  "response": {
+    "id": "msg_bdrk_uykhguxfrsn53twq7jt5vw7qsulkxbmrosypvuluym7sjoz45vca",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent is exhausted - their toddler (28 months) screamed from 1-3am again. They're sitting on the kitchen floor. I need to:\n\n1. Call `get_framework_guidance` for a toddler at 28 months\n2. Call `note_capability_correction` for the sign_up capability correction (toldOn: 2026-10-20)\n3. After getting guidance, call `offer_full_plan` for sleep\n\nBut wait - the message is about a child's health/safety? No, it's a sleep issue. The exception for capability corrections is \"when their message is a worry about a child's health or safety, distress, or anything that needs the whole reply.\" This parent is in distress, sitting on the kitchen floor. I'm weighing whether the parent's distress counts as the exception, since they're exhausted and sitting on the kitchen floor. I'm deciding to leave the capability correction out this turn and focus on a warm, supportive reply.\n\nI'm going to pull framework guidance for a 28-month-old and then offer the full sleep plan. Night wakings and screaming at this age could be molars, a developmental leap, separation anxiety, or night terrors, so I want to give the parent something concrete they can try tonight.\n\nI'm thinking about night terrors at this age: the child screams and can't be comforted, often isn't fully awake, and usually doesn't remember it in the morning. The usual advice is not to try to wake them, keep them safe, and let it pass, and if it keeps happening, an earlier bedtime may help since overtiredness can trigger it. It could also just be ordinary night waking, so I'll look for a pattern around 1am and a possible scheduled waking before it starts.\n\nI'm going to offer one concrete thing to try tonight and then put together the full sleep plan for them.\n\n",
+        "signature": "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"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_012GZuXbX5xLWJuQnMN14qUV",
+        "name": "get_framework_guidance",
+        "input": {
+          "stage": "toddler",
+          "ageMonths": 28
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 881,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 16845,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 838,
+      "output_tokens_details": {
+        "thinking_tokens": 758
+      },
+      "service_tier": "standard"
+    }
+  }
+}

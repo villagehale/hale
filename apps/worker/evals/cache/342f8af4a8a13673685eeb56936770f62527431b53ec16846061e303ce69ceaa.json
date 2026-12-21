@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "The only 'Tot soccer' entries are from November 2026 and explicitly end with a 'last class' on 2026-11-24, which appears to be a prior session; no entry exists for the winter session starting Jan-12.",
+    "verdict": "not_held"
+  },
+  "latencyMs": 3657,
+  "usage": {
+    "input_tokens": 1050,
+    "output_tokens": 325,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

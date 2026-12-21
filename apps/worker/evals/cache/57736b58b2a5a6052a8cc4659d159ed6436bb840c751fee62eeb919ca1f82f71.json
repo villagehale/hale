@@ -1,0 +1,12 @@
+{
+  "value": {
+    "reply": "I can't text someone and add them myself, so Sam would need to text me directly. That's how they get in."
+  },
+  "latencyMs": 1486,
+  "usage": {
+    "input_tokens": 3886,
+    "output_tokens": 34,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

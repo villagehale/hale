@@ -1,0 +1,12 @@
+{
+  "value": {
+    "reply": "Je n'ajoute personne moi-même. Jo peut te rejoindre en vous textes avec moi dans le groupe, ou bien m'écrire directement."
+  },
+  "latencyMs": 1092,
+  "usage": {
+    "input_tokens": 3887,
+    "output_tokens": 47,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

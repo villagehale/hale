@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_bdrk_bufs4ovu55wxammcz4aw7xnq2exrinym75p5kdgeltkiy5cyro5a",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent wants to move swimming from Saturday to Sunday, same time. I need to look up the week first to find the swimming event on Saturday and get its eventId.",
+        "signature": "EoIDCnwIJBABGAIqQD4iPDjDSDBG0unE/VwJv1inp3VVoxCNY2lnvGcBf4sc7ESqDsFk3Irn3rfuXP4qf2ivT/8UYLTppRsAQmsO+G4yEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAdLbpdkGEgwbUhBatvra8/uG3vsaDPJ3WOR0pYiHaXncdyIw55nhDKgFOoZwm0vsgO5xVZ4lYNUwUmNYwXOVW+UxwxRrIFijhfQfshrVzoZ42wzxKrMBnOiIbRP/fLJKSDPr/yp+oBX85sO8VYxstETZUjA8wxF7pwTEik5zNDGVz1XEyTzhWDvBM6thlK3d7NBIcbmaYzM3SqUIVoomsWC5R45N7D4Tff6eDto8WmpXilaWXRU+jHZbwZgMI2XsrdcJ4pyicQowwBaXSuSpTsj+fO7QL675O7rO14qHnAH6d9LXzVJYiNcAFyXfpb/WKB+GLZxpKtfQmx17CR2L8wVoh21D040YUhQYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01Mn44fMVYYYekj6DBNiUQNh",
+        "name": "lookup_week",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 2160,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 17923,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 86,
+      "output_tokens_details": {
+        "thinking_tokens": 47
+      },
+      "service_tier": "standard"
+    }
+  }
+}

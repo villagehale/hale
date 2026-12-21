@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Rmcpa8iENLfhytMP14yjyA8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"asking about library hours on a holiday\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "EqsBCqgBAVjVB3sViovAkbLTpDaqyjteTs+4XWin6GEYgcfirlg7ffUDdhe0JTv+M4dnNxCtg/6fCIgO/o9KueItxjfayzZISXsiHVsiOscL/c5en/Was5TSXYcUtHFGQtUOtRM8i0cVUIh9sgh0hX/+xvMrcr6btA7SNoXPRyw/+Zo6MyCiqLdV6a3vWbaXHWTEb3n1FiCi6rEMk/IznSStNXXv3BhkJ7KGIZQJ"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2331,
+      "output_tokens": 44,
+      "cache_read_input_tokens": 1864,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 6812
+}

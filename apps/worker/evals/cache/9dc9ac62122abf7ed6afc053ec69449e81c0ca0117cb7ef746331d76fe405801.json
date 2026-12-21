@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_JGUpa_uYN_jcytMP6oDjiQk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I couldn't check the current weather in Georgetown right now.",
+        "citations": null,
+        "_gemini_signature": "EoQHCoEHAVjVB3u2IYka4SSMm84gELjc8lXl70RE2iTTc9Nnkw4Oi6x0CpW3wPsHm4rFe4bEOoL5GWJDt+JQgU+vZ1OjhliJkzt/dd/TivlAlz+l7IEcFY6xJCE6b5tXNDHlrFLvH1HxCvHlTqt7rKWUBCfLQLpDonYv8iRLYAigndOBQAbcBQGPEGqPQffSpmNQjOoQpUC/hV3ooEqaC41lf9Hf/0zEr+Ud8YjyHDN9rP1O6rVAvZqd0O4J6pIL+vkkzCDy9aDPH4ig9OYRDj3yUYIHkmDomDskMcNG0I1uh3q7gV2w8/PBnWioikyngKDgbURA1MT0Ey98e1P+o2lO17hy1Otq1Jpjo6iRFIwFkI6uUZoZQxjZrNNi8POzODcUO9HQ19aOBAeOGvz0syynG5tKU7Y/6NX/A66po3EKhR+3a2/xpyevhVOHd70xqX18eB550gBj2SCGBgx8zAxsUd/yEzp1JsTHgkuGMEDiDtE42Zh7G0be0JC+kGxESNMVzRmH/zYAmbCdGwn00ZHRyeToy5Hej5VikF9/Ir/J8oluToLwMRcBo4wG7DLKTosvbhYL75I5DkyLHuKDtpvkHqWF9BdsIaSOh+x7lH824mnfKwEO202IUs0H7UZiQIvgbX5IN9T4uYXojFLQj9qlBTxYhFww83bknHKpmac3TK9Tutfr2KKSLcoMmBt62Utr5kbqOtEA+DfvOJSa2XVQpItqRxUvSoSHCY/0sC39T6G6OpmRpBAdmXN/usQasqoxRFxsqf9I5bOAAuuSLa0iWKPZgJ79vlb1OOq7MeooCLCYnm2Id2tztIsQt8amycM4Kcbn0UA0YpQeMGIteA9KE93ZXafpCUUPUvupBrTjEtt09x4NSFz3OJXV/k6aLRfDxu8PGjLfSw/QX++3og8DIoFZGgYp3o7vtiyBDX7kt1w/yIG9QDncL89DqYicEpuKA3E4tR0Cc3/rU+7qsMN8m313vIXoPd07aVPx+7dXB5Cw0/PuaMHNqQZBHmUhAHz8z1gIYIJNc4QLwd95wD0HmwfdDOqLL1EDnj6y8DKWVvQz/Ckqo92yprfjh50ZKN8UF2oLnzzdQsbrjrOHxSkG8bWIhg++nFNz4CXrug+0y3JDEknvHfXQDzWV5UI00N95rZEVgwOcddT3cXBPA+q5jedAduDZATrm76VPPGudrlE0RGo4"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2405,
+      "output_tokens": 205,
+      "cache_read_input_tokens": 16710,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2400
+}

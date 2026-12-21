@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "The text states the event is on jeudi (Thursday) at 10 h (10 o'clock). The stated day matches Thursday, July 23. However, the text says the time is 10 h (10:00, minute zero), while the actual start is 10:30 AM (minute 30). A named hour without a named minute means only minute zero, so 10 h does not match 10:30. The minute is a stated part that must match, and it does not.",
+    "match": false
+  },
+  "latencyMs": 1306,
+  "usage": {
+    "input_tokens": 882,
+    "output_tokens": 121,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

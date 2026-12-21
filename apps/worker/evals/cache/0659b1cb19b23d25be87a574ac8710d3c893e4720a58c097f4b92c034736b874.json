@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_imcpa7jZCeuko_UP5ITA0Qo",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"looking for indoor toddler activities for Saturday\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "EqoBCqcBAVjVB3t0Q3DdyrU+ThdDMwFplH6lHUHkkF1D9547ktH9F4iiCwxowQIWs+vG6lmFDnWj/cmZ84UnF9VL5LdfWOMhYn8Wyshd1aD7Wqluytp4bpeTdTbBE17F5e8TRAQTvkJcNMcV2IwAkkBkZ2METdVVUCdJ/vH5puUGMkvWWyBQErkz1Fd/lWEPFQ02m6qA+wDpf//1ITSpj12CHBksUQvM7pZ2CQ8="
+      }
+    ],
+    "usage": {
+      "input_tokens": 4189,
+      "output_tokens": 44,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 4153
+}

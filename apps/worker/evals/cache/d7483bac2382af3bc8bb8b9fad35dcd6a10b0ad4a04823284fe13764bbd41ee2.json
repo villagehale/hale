@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "The text states the event is 'Swim class' cancelled on 'Thu, Jul 23 at 10:30 AM'. The summary matches 'Swim class'. The stated day is Thursday, July 23, which matches the start date (year 2026, month 7, day 23, weekday Thursday). The stated time is 10:30 AM, which matches the start time (hour 10, minute 30). Although the event is cancelled, a cancellation of an event at this start still matches this event's start time and date. All details align.",
+    "match": true
+  },
+  "latencyMs": 1177,
+  "usage": {
+    "input_tokens": 896,
+    "output_tokens": 137,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

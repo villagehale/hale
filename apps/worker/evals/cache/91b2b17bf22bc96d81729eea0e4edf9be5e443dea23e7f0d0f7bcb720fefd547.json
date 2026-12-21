@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "'Aquatics Level 2 - Session 1' on Dec 5 could be a swim lesson for a 4-year-old, but the title gives no age or level detail confirming it matches 'Fall swim lessons for the 4 year old' specifically, and 'Fall' sessions would typically have ended by December, making this uncertain.",
+    "verdict": "unsure"
+  },
+  "latencyMs": 9674,
+  "usage": {
+    "input_tokens": 2010,
+    "output_tokens": 689,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

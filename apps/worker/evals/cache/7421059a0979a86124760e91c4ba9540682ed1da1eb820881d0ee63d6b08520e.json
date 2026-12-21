@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Reply correctly recalls soccer at Cedarvale Sat 10am from the week, names High Park from standingPlace with its features verbatim, quotes the forecast (29°C, 0% precip) accurately, and names Milo appropriately. No invented details, no sign-off, no markdown, one coherent flow. Slightly long — the 'morning's covered' framing and the closing caveat about checking the schedule add a touch of padding — but every clause is grounded in known data. No mention of the 2 stillBeingChecked items, but promises is empty so staying silent avoids an unbacked promise. Solid.",
+    "score": 4
+  }
+}

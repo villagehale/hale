@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_12cpa4exA9HIiLMPqLe4yAI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"conversational reply and thank-you\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "ErkBCrYBAVjVB3usSotBs5devA/JO/RH/Rzq/qcH1DK2BjkoGnIDsAL3g5rRGG52qjCBz+X9gdmxDjZ8qEbvGvdpy+ln+dgaJgrsqQE1eRE5XNUbTUwqanUCARTA7VcsVR8Cs1Y1s0yAo00WynPwVdH7bR7+P/+Cx/wV7mOHBz1+0w8NcXnSijaBetvEe2jtwhkXjTE3dyYx5OBKoDHH5/zMI0YMPLCOrC3jFX2hw+0Elh9maX+fQ/lWbbc="
+      }
+    ],
+    "usage": {
+      "input_tokens": 4185,
+      "output_tokens": 44,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3393
+}

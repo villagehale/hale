@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The draft appropriately uses first-person tone and natural language, but critically fails the grounding check by including placeholder brackets [day/date, time] instead of actual dates the parent provided. This violates the core instruction to never invent dates. The tone itself is warm and appropriate, but the missing concrete information makes this unusable and potentially confusing to the recipient.",
+    "score": 2
+  }
+}

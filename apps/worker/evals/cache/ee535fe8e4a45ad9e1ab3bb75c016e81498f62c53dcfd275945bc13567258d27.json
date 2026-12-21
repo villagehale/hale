@@ -1,0 +1,16 @@
+{
+  "value": {
+    "offer": true,
+    "title": "Gymnastics",
+    "startsAt": "2026-10-04T13:00:00.000Z",
+    "location": "",
+    "reason": "The sentence offers to add a specific occasion (Gymnastics) with a clear date (Sunday, Oct 4) and time (9:00 a.m.). Oct 4, 2026 is a Sunday. 9:00 a.m. in America/Toronto timezone converts to 13:00 UTC."
+  },
+  "latencyMs": 2662,
+  "usage": {
+    "input_tokens": 930,
+    "output_tokens": 110,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

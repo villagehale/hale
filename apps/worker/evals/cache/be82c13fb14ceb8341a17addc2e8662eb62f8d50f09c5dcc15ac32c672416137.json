@@ -1,0 +1,12 @@
+{
+  "value": {
+    "reply": "I can't add Nana to the group myself, but it's easy—you add her to the family chat where I'm already there, or she can text me directly."
+  },
+  "latencyMs": 903,
+  "usage": {
+    "input_tokens": 3889,
+    "output_tokens": 44,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

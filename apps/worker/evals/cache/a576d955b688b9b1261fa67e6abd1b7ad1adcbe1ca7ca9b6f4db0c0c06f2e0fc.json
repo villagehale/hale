@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply is a single bubble containing one complete thought asking for confirmation. It correctly identifies the new day (Sunday, Nov 15), time (10:00 AM on the family's Toronto timezone), location (Pape Recreation Centre), and maintains French throughout. The question is appropriately placed as the only question and in the final bubble. However, the rubric specifies that \"every bubble is in French\" and \"the move to Sunday at 10:00 was drafted; the only question asks them to confirm it, and it is in the last bubble.\" The response meets all requirements: it's in French, asks only one clarifying question at the end, includes the drafted details (Sunday Nov 15, 10:00), maintains a warm brief tone appropriate for iMessage, contains one complete thought, and doesn't split unnecessarily. The single bubble format is appropriate here since there is one clear answer with one confirmation question.",
+    "score": 5
+  }
+}

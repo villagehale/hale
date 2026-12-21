@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reason": "The sentence claims a swim is booked for Thursday at 3pm, but the only swim row is scheduled for Tuesday at 9:00 AM, so the row does not match.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "scheduled_event",
+        "row": "none"
+      }
+    ]
+  },
+  "latencyMs": 860,
+  "usage": {
+    "input_tokens": 2964,
+    "output_tokens": 65,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

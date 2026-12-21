@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_bdrk_ledo53hojngdn3w5nd3luskdeohqzyuf27rbcazkaqzkxgcg2pqa",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "Great, there are two good matches for a 20-month-old toddler in Toronto. Both fit the age (20 months is within 6-36 months and 12-36 months ranges). Let me present both options, noting that registration opens Dec 1.\n\nBoth have registration opening Dec 1 at 7:00. Let me present these clearly.",
+        "signature": "EoQECnwIJBABGAIqQI0EMZmSSkhqXeijV+ciC8IhNXhGazRcsAeXswKuAMhjtevul7sWbFQuXzXwFoVlBqnWQt9WmA6qw/AB1Oygl+gyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAa3bpdkGEgwiplejLRiCdFQ4BgcaDJk5IQu494pwQc3ywiIwwDfXFl2D6vDny4RCp1oxr5mNMyNkprKlcvqfuNXbBjFEEpsGFCZaGPLhYYec65NqKrUCphdQV9sdLSsEDFtV1zJH6hjqYBsp7dAzRgyXwGe/Ij/DwH3dMVUlC4U53NtAk6f0+rkEfQnj2GPfwnmBvrYX/EFfh/VZX3RHnHrMa0dMGjBGsdIDMDACa9d1q2C+sJ/xGr/c7dW65srerxob8yt5dI7XJF+tyd8bSTEthB6aHgOeG37MoV4xtr9XnLTx7FPiwY+mrAPzWp7kX0FnAjTtqzvNDWXM3d3hc/gAbktx8wvGQQR7vWn+kUDjYHj+GNTntB2O64qd1jHRKXOSSOF0wEOyAk72ci06aErrLt9T4WfHMWjgZruI7OqdnZcPolQEUz9ubwNeCajMg9JI14Kkhr/xrfZYibsPHzpVcBzyTUhLXGsoCVBhH0VCz4NJnABfIYuFzgKM1ozGLEFoOWs1SdQX1DEZGAE="
+      },
+      {
+        "type": "text",
+        "text": "两个都挺合适的，宝宝20个月正好在范围内。\n\nWellesley社区中心有个亲子游泳课，周六早上9:30，1月9日到3月13日，大人要一起下水。[link-fd81ce]\n\nRegent Park水上中心也有Little Splashers，周日早上10:15，1月10日到3月14日，同样是家长陪同。[link-bf3175]\n\n两个都是12月1日早上7点开放报名，到时候我可以提前提醒你。"
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 2481,
+      "cache_read_input_tokens": 17923,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 2481,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 255,
+      "output_tokens_details": {
+        "thinking_tokens": 93
+      },
+      "service_tier": "standard"
+    }
+  }
+}

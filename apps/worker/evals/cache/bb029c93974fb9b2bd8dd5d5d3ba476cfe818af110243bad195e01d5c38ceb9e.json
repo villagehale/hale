@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_bdrk_mrsas6dbttj5i4xtlw5bp3h2s2v35pgpmqx4nqvofcxoxnbvwjfq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent is asking about what Nora has on Tuesday. Nora is a teenager (teenRedacted: true), so her details are withheld. I need to look up the week to see what's on Tuesday for Nora, but since she's a teenager, her items will show as \"private calendar item\" with a time.\n\nLet me look up the week.",
+        "signature": "EooECnwIJBABGAIqQDJvmIj7LKafbVTbvNZlCD7yP8cSIskgbLiJgOLtJPETDmOlFP7BqyPYjsMmrq7sq0dnatvrjD7b0QrjuKKVYA8yEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAdXlpdkGEgwnt559Gz9YtnliPOgaDK0ckXm68FyUKIdTICIw2wMo+NGalkRlzBf+UH+tOSV2Cq8G8+67rcu1WP/YrYaJOM7rExlDPBDPHEhgbL15KrsCqTyh2nbtg18y/6JpY9lnl50KBUYhUH0BH4BPvltPdsx6ev1LArFetPtIEnPF2g9hEnQiv5qflc9Km3BK8sNhUKw51GAxQmPCwAxfWXHmo26MgjHtpeC6uuaqaP3ruetYiVR+itj6kFV8LRs6AsiORSFzysko+dSWumxhlgkm42blsg8mYbJ03OxyVDVW0rqitwDTkznbz7CmONP13WJWJ1eN48gSCyRintiPJS+LPW0jk0DBz1MKO4D8MEyS8D9v8rBi5Cahrt1tTjzX6iEnDVeBKkhHmGsSjuvoz79fPBJ3L3naZZXL2i6DUEW/OU7agldZ3UJBUTo3kTJBefr09aDOHyx/s8GDMMAd8Bqv9YX1HgZDttA7G9F/q5L32o/2wxKLc0EE19UO0pJJnAnMA+4/qVifetAVSrGWGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01Gt5FWrQFbXdcVWkokutK1n",
+        "name": "lookup_week",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 825,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 20379,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 132,
+      "output_tokens_details": {
+        "thinking_tokens": 93
+      },
+      "service_tier": "standard"
+    }
+  },
+  "latencyMs": 2194
+}

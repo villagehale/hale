@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message is in the requested language (English), names the event as 'Swim class' (matching the summary), states the correct time 'Thu, Jul 23 at 10:30 AM', conveys that Hale has noted it ('Hale's got it locked in'), and instructs the parent to tap the link to add it to their calendar. The placeholder [[link]] is used correctly.",
+    "score": 5
+  }
+}

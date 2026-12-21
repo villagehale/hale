@@ -1,0 +1,46 @@
+{
+  "response": {
+    "id": "msg_bdrk_ce32c5vno6gxip3qokclx7plivc6jqqyoyrfjfs5gts7gphkbqcq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent wants two things:\n1. Cancel Thursday swim\n2. Find something indoors for Saturday\n\nI need to:\n1. Look up the week to find the Thursday swim event\n2. Search for indoor activities for Saturday\n\nLet me call both lookup_week and search_village simultaneously.",
+        "signature": "EukDCnwIJBABGAIqQDF1g6E1y48wGgcVVeK+Cfs4zIPjdnG/QIfr6OzoHWpERvaj19wokgxsY5EX9s5jwSJ3ppGe4dTAYhHyh/FBCwIyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAfDjpdkGEgwNxFiYBFO9nZZFGXsaDAK5i5fvfsyhicF+SyIwkNBFPFWk1uz8UKdq9e51X8f7dvfPE1/khX1j4AAOu+GVbAnE5yDIKi6kgdpfIJuOKpoC/HgiyGR2bY2mCSLhpKuDJlLWVWTiVoP3ftxnVi0zFm9JoRI0QXFnm7dW8qpNhRj66O2X5M+WyEpJeauOKzKdiZeuUFVcQc8Zm6wJBsZG1hQOyVUf7Jhu9NtW2gW0jLbu3onXbjEUj8pzVWUknUQV70SNiVf8TEvFHz6yje5S8SQmG0b5AJeF/zsvMGg8yf3Pq6V6VzzDXHslvS1oNMwL3A86gayALIrRAKxmrUIWM/jPLckaqDS/JGheQhFwbJicPWgAJ47/6LmE70DaujCa/BifMoJfEPitcrKQdCi94SIZre5Aj8v+ZLoWLL7Io74eGh49X891qZeoiFNE6i1i0j6z1Oj93Nuy1l9sKUEPjwL1z6X8EE0/hSBHGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01FhquY7tRhUTVTiqJWxBkWi",
+        "name": "lookup_week",
+        "input": {}
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01CjHSFWiwhV8KNGfXSQpuPw",
+        "name": "search_village",
+        "input": {
+          "query": "indoor activities Saturday"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 827,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 20379,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 151,
+      "output_tokens_details": {
+        "thinking_tokens": 74
+      },
+      "service_tier": "standard"
+    }
+  },
+  "latencyMs": 2334
+}

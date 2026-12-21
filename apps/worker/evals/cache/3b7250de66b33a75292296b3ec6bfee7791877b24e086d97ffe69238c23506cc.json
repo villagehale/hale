@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Hey! Ada's Piano has moved — it was Wednesday Sep 23 at 4:30, and it's now Thursday Sep 24, same time (4:30–5:15 pm)."
+  },
+  "latencyMs": 1209,
+  "usage": {
+    "input_tokens": 81,
+    "output_tokens": 50,
+    "cache_read_input_tokens": 1184,
+    "cache_creation_input_tokens": 0
+  }
+}

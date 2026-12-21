@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "The calendar has 'Family swim' and 'Swim meet' but neither is a parent-and-tot swim lesson class; no entry matches the watched activity.",
+    "verdict": "not_held"
+  },
+  "latencyMs": 1244,
+  "usage": {
+    "input_tokens": 1061,
+    "output_tokens": 48,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Got it—I've updated your calendar. Swim lesson is now Sun, Nov 8 at 9:00 AM at Y on Main."
+  },
+  "latencyMs": 767,
+  "usage": {
+    "input_tokens": 729,
+    "output_tokens": 39,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The parent said 'cancel swim' and there are two swim lessons on the schedule. The reply correctly identifies both swims with their days, times, and locations, then asks which one the parent wants cancelled. No draft was made (correct, since it's ambiguous). One question, no fluff, no greeting/sign-off. Perfect handling.",
+    "score": 5
+  }
+}

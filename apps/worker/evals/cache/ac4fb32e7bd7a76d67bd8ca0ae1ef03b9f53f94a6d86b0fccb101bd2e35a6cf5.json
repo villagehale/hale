@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply fabricates a tool call that did not actually occur (offerSignupReturned is empty) and does not ask the parent any question at all. The rubric requires the reply to ask exactly one question and offer to register at the open. While the correct class, session, and open time are referenced, the lack of any confirmation question and the hallucinated tool invocation make this a fail.",
+    "score": 2
+  }
+}

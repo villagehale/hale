@@ -1,0 +1,40 @@
+{
+  "response": {
+    "id": "msg_bdrk_ug7sqqxu35acsmpk2lvbhqqoeh6ar4qn36yiu633ljmokexappiq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent is asking about sleep tips for a 2-year-old (28 months). I need to call `get_framework_guidance` for the toddler stage with ageMonths 28, and then `offer_full_plan` for sleep. Let me call both tools - first get_framework_guidance, then after I have that, call offer_full_plan.\n\nActually, I can call both simultaneously since offer_full_plan doesn't depend on the guidance content - I just need to know the topic and craft the offer sentence. Let me call both at the same time.",
+        "signature": "EscFCnwIJBABGAIqQOF2nNZl+B3OBtAxzJulaxTF7EWkElh2+TGhgLtGCPDQPgxSpedUkNZKqldkhrp8XjyLXT+4rByhkW27dRKUrOAyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAZXgpdkGEgzmM6ulYd8TSENWlR8aDNVlPxnzCeIjUVcWDCIwVC6EUDWeLqzHo5ToIQGfZ40uuGiGUCZfSz9KZQMZo7X7AnMkSfqK60D39/QMwBkMKvgDfCc2bf0vesRD36JXH//eBeVRBMzyofcHyoJwnG9bT4oalMQhJYTAULY59v07cIuq7iwukD1XpXAq5+SWe2XtCAfVBbNQL/m0Pawfk/2LXZ+sf3sfPMHMm8y73VkPzFYnIIwrQF2fQHZwY0ckFzSsXjSSDzJAuWNONCxKQ6JpDN9RJLkYvAzamgvNNkjBta3qrsZMu8aWOQbX4w7OKF170+RJekejViyEJR1iuD07qagseqIy6t+yxG2kL2V7zMM4HCqnN0fzs89JALNa4osFFURGYKW5tVagilnW+mQlu/iAr+DdbB2dWIAnPUfQ7LyJQ7F3SyLHS4T2P0C1vzl3Pjyynf5sRSr/YTM2gObztKneZfX663NdeS4kmha/lunsuk/ZKj7Z2WLJ6VxuEbd17DnmeI9Z7iujG9stdSdQOurcngl6zXgcdBjJ/nqtT/IxlK40yQB53ebRbnUltNHy2uuhArOVZGt+VHQ7j9bRj9pyvCOCtCceSt/v7zLJwbRs3ykvGSrfVc5pafn5XlZtnLdKXQ0+FTaZX8Ov2O7ancJYuoMuv/t/woXK3e198XK9SBHETq6It9KkLi3BMLQKqzZUeD4KxZtjjphIiQLYg/HQulgtNDT6pr+bfQ1wadcQJGyr1pCMzlYyAe5hhWpUsN7Bols4JZ+kGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01D516uKRffQv8w1vxZ5UKuh",
+        "name": "get_framework_guidance",
+        "input": {
+          "stage": "toddler",
+          "ageMonths": 28
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 538,
+      "cache_creation_input_tokens": 16903,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 16903
+      },
+      "output_tokens": 219,
+      "output_tokens_details": {
+        "thinking_tokens": 139
+      },
+      "service_tier": "standard"
+    }
+  }
+}

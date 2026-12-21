@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message names the event as 'Ada's soccer practice' which violates the instruction to name the event by its summary and add nothing about the child. The summary is 'Ada - soccer practice' and should be referenced without the possessive child reference. All other elements are correct: right language, correct time, placeholder link used appropriately, and the action is clear.",
+    "score": 2
+  }
+}

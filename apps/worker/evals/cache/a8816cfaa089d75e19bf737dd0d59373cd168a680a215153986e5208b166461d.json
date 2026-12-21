@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Your activity on Mon, Sep 14 at 4:00 PM has been cancelled. You may want to remove it from your calendar."
+  },
+  "latencyMs": 896,
+  "usage": {
+    "input_tokens": 420,
+    "output_tokens": 37,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

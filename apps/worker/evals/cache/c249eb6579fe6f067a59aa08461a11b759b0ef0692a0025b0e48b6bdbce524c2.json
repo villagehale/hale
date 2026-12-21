@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Le cours de natation de Léa prévu sam. 19 sept. de 10:00 à 10:45 a été annulé."
+  },
+  "latencyMs": 828,
+  "usage": {
+    "input_tokens": 69,
+    "output_tokens": 43,
+    "cache_read_input_tokens": 1184,
+    "cache_creation_input_tokens": 0
+  }
+}

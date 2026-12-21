@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reason": "Sentence 0 says a visit is booked (a scheduled event), but negates Hale holding a spot (not a claim). No rows exist to back any claim.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "scheduled_event",
+        "row": "none"
+      }
+    ]
+  },
+  "latencyMs": 940,
+  "usage": {
+    "input_tokens": 2933,
+    "output_tokens": 64,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

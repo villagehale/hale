@@ -1,0 +1,40 @@
+{
+  "response": {
+    "id": "msg_bdrk_6hgfeqmxjveskxa74avulq3adfjavgcay44zxuk74x6alvpfgvpa",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "Nothing on the radar and nothing on the week. The forecast shows a beautiful day - 22°C, 5% chance of rain. Let me call `find_activities` with a subject suitable for a 26-month-old in Ottawa on a nice Saturday.",
+        "signature": "ErMDCnwIJBABGAIqQBmvgmpRHuO23QZfSSAPZg8AqEFoDVc7gL27rPkdBoQxeT8kfILrHjLy/CaflBYlU237aZUPuhrVhJWnF6rFEsQyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAYDspdkGEgzYpCFSyBfECq6AaPQaDBGqa8E/a8+mcS59giIwWxbfBRXe5fvl9JJvwpiBjTXPxt9bWpO6Vt9oZFPccpkzU5BEiDTJamm6jV8MOcdIKuQBSJDiySDh4fZ6/0aQ59f1DWWV6izxE3RHezvOYl2RqP8E88G7BoOtjuhLChZtZ2Zh+P2H7tJfH/DrY23hSmF9ddURxTsE1AV7t8hOQj2VxS7Dxnb7aAah1wxJdulTabvfe1kSo2ZpughjaTCuJx1929gQ7vWw4sMdOd96Zs8jlODQLeSwz1XTI8+EkQ9gGnrVi/nl0sEWpILTp0ib9aOACkHt2lc/yv6EXig1y2lU05fQfRSdbAUGyZmDfrnTJIfYJFecjtiWr7bqDykhcB2DfyvKlofHdjJ9CI389zhvBTlyrnZWGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01LWLs3wGEbSQGAJffCp6Hkp",
+        "name": "find_activities",
+        "input": {
+          "subject": "toddler activities Saturday",
+          "window": "today Saturday May 16"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 2667,
+      "cache_read_input_tokens": 16836,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 2667,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 149,
+      "output_tokens_details": {
+        "thinking_tokens": 68
+      },
+      "service_tier": "standard"
+    }
+  }
+}

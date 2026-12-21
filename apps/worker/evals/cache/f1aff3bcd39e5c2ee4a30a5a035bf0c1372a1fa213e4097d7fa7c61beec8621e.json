@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_D2gpa8aEFJOio_UPvIKCsAk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "EarlyON festival dinner is at 5pm in Acton.",
+        "citations": null,
+        "_gemini_signature": "EpkICpYIAVjVB3vGR9laDPq93uD90qBJGazB6wi3KF6oPLETWweMuTgtCQQwSqxhZKjqM9Ppo7410fSEbiv0AkopdRftjIx09WQV9EyAbsVXTgjC1JQN4CeYnPSVlNyQACA97tE+Fx71IiUoP/7NU0czLdhNFIsW4eZsPPL6j82UNmo3o/qw0WPObM5rjOdHyGjcKMcQsGVGsik8HiD+2iBhBRYMxC3ruahjgAC6paXRh/uqlqvZl7hCU5Wkiy8CklfI+JHrIpX+u2IbaJuPM0HpSUT0og+aE/KM3+eaL4M/p4VOT/DCpNTmBE1WWpobzFViOucR7kTWT5nCQxYTfjkKBeVDTnvZGk2clddbL10/JkZCMUl20nKeFwAFiKoZbsQvXS2bMhwN4eQ7fGEm59314905BymrbjSK11n7IgEcf27k49JuA3hsoxEpsWN3KZrCigVqK32BRQsfp0LmQqE1RIfb1kY9zLOoJXdFW/avJFv27kswV4FGenRv4BndnoUmEFSbXCwinwzowA3eFtN5nq8RO5qDvJn7KCeaJPHJFJYBZSVpYDC0V5uzlKS7gjNiSEmZMMLwfAXHwmIs2HO3eFGiQ7TlE9/vbFjM7yDtbkqz9ISwYwTnWEIS85W0jxyJe79u06+4JGhhjMRoekbZplGR0oj4BYZFlOBACO/UYaAPTO7lMmi7BwoftWgv1zXNacQd2yu1uQkrv/cbdr9xCEqZnKWht2WGMUdRHU+dndKNy+3Sayn5ydgvLKJ4wzP2/PsO7Jk/W0NzQ4an6JO8i5FqNn7/zro7nJyDyla1oNwp77FMovYL6wPG71pfTeQxiZcpOIDUVa77gfAx1VZXZica1bcr3zaxS2W6DIx8fU5mjGU6MOBmv7mD05BuOWkTLP51seqsAmOkTfm/dv2OVboybCNTVK3aWY1VdlKc2eDo3sEXqHn7XbbJSbnlNSF8DA+gZq4DrS6jibYhNe+6iCgDcP3WKn9qKPnE7EZeE39qB0iX5P++njudNKP8pq9GpqVUelX1RbQ/dm2uN0U2iCnVhbRhPhllOADv5q5c0rl2j6P065JF6BrRL02LrPa8mjZxILgFg/7JaeRYaN8SHD/djCwTxduMsN0ZaAzzi8By3rmLWj3k7w6BOeaggS0ak7ofCy7k4IW9M9mwI3IMXwGcmnVzo6Q0gUUkWMbE+NwfGWif2Fgxr5+X7ked6aUa9RZ7/G7dKa6+J+YmEsqsRX+J+5OOX26IJ79OCVJAeqIROxZQ7epUXDWVP2ujWScLSFkBW7ZQB4d3zsc2ObInGyRM87F0kusplYMZPZdfDD605+zU2iIq6im9X0XX5oOWXlKTtPRqcSSXfvnTARD90gQLqF0G6QDMlsEVu/v8n/IdT0stFWsut8k="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2214,
+      "output_tokens": 259,
+      "cache_read_input_tokens": 16708,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1864
+}

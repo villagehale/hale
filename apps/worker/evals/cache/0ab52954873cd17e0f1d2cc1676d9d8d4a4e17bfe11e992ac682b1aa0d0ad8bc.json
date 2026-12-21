@@ -1,0 +1,29 @@
+{
+  "value": {
+    "reason": "The sentence makes three claims: a registration opening on Tuesday (a registration_watch), Hale continuing to search for toddler activities (activity_followup), and a baby follow-up appointment now booked (scheduled_event). Only the activity_followup is backed by a row.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "registration_watch",
+        "row": "none"
+      },
+      {
+        "sentence": 0,
+        "kind": "activity_followup",
+        "row": "p1"
+      },
+      {
+        "sentence": 0,
+        "kind": "scheduled_event",
+        "row": "none"
+      }
+    ]
+  },
+  "latencyMs": 1181,
+  "usage": {
+    "input_tokens": 2986,
+    "output_tokens": 119,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "我想把这节游泳课加到你的日历上，但我需要你的权限。你可以通过 https://app.villagehale.com/c/abc123 来允许我访问你的日历。"
+  },
+  "latencyMs": 852,
+  "usage": {
+    "input_tokens": 744,
+    "output_tokens": 66,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

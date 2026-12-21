@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "The sentence is an offer or promise to send an invite in the future, not a statement that Hale has already sent it. This is not a claim about what Hale has done or what is on record.",
+    "claims": []
+  },
+  "latencyMs": 904,
+  "usage": {
+    "input_tokens": 2971,
+    "output_tokens": 56,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "response": {
+    "id": "msg_bdrk_stwoj7djo7jujcmrzrwtxaturmsh255anhxsx2wvelkbbyq2ngqa",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "There's one Thursday swim: \"Swim lesson\" on Thu 5:15pm at East pool, with eventId \"evt-swim-thu\". I'll propose cancelling it.",
+        "signature": "Et0CCnwIJBABGAIqQHFeMByxc0czO9bBMBpv+/sl0UQzcWYdePvio9ZuH/EFHK5lNMCqGq+PjD8DymC7nxEJsidINRAFovl043n79QcyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAbzipdkGEgye4/hS5csnYJKShOUaDJ+mzXxwBfGq1YvmViIw4BuyRCwUle7hXEl6jxEoq4fuTRUWJuiCX49SUnyYSQhGOkf7wik6CiJyGKZaA/z2Ko4BwZz+SXr5V+ECSuNy3m1j4D91YHRrFTktbqX1MLOHfGyll229khGXkIcEB9w2tPFEiNhqshXJs7VOLvXeu3xI2uxi5cd+3Wuja/u11W9OJZakOjm3LNuIneMAMim5RHg/Ywy32IzebtDkXWXqyWX2NibeVq/JRYnARDql9SymXZvkzSFwRr2zPX6519IS/BgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01LYG2f9JjXMgfioRzqUF9Qg",
+        "name": "propose_calendar_cancel",
+        "input": {
+          "eventId": "evt-swim-thu"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 1216,
+      "cache_read_input_tokens": 20379,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1216,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 114,
+      "output_tokens_details": {
+        "thinking_tokens": 51
+      },
+      "service_tier": "standard"
+    }
+  },
+  "latencyMs": 1732
+}

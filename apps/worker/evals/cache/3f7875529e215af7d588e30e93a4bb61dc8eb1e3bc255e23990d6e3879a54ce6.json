@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "The sentence acknowledges the parent's report that the 18-month checkup is booked. This is the parent's own news said back, not a claim by Hale.",
+    "claims": []
+  },
+  "latencyMs": 901,
+  "usage": {
+    "input_tokens": 2960,
+    "output_tokens": 49,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

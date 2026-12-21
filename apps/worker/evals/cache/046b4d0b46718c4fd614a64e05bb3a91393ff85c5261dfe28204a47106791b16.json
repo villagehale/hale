@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reason": "The sentence claims a dentist visit is booked, but the only row on record is a swim lesson. No row matches what the sentence describes.",
+    "claims": [
+      {
+        "sentence": 0,
+        "kind": "scheduled_event",
+        "row": "none"
+      }
+    ]
+  },
+  "latencyMs": 839,
+  "usage": {
+    "input_tokens": 2963,
+    "output_tokens": 56,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply breaks point 3 by splitting what should be one thought into two bubbles. The first bubble already answers the parent's question comprehensively: it names the activity, provides the time, venue, and key details (indoor, free, age range), and includes a page address. The second bubble about the calendar being clear is a separate thought that could be integrated into the first or omitted, but as drafted creates unnecessary fragmentation. Additionally, the rubric specifies the time should be given on the family's local clock (Toronto time, which is UTC-5 in November), so 2:00 PM is correct, but the page address following the pick details makes this essentially two pieces of information in one bubble when the rubric allows at most one or two bubbles total for such replies. The substance is accurate and the Chinese is natural, but the structure violates the splitting guidance.",
+    "score": 3
+  }
+}
