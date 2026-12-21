@@ -1,4 +1,4 @@
-import { type AgentClient, pickLane, presentUntrusted, withoutMark } from '@hale/agent';
+import { type AgentClient, geminiHydrogenLane, presentUntrusted, withoutMark } from '@hale/agent';
 import { isEnabled } from '@hale/flags';
 import { z } from 'zod';
 import { type JevChoiceEvaluator, evaluateJevChoice, meetsJevConfidence } from '~/lib/pipeline/jev';
@@ -14,15 +14,15 @@ import { loadTriageChildEventSkill } from './skill';
 import type { InboxEnvelope } from './types';
 
 /**
- * Triage stage — the cheap first pass (Haiku via pickLane('triage')). Envelope
+ * Triage stage — the cheap first pass. The current lane is Gemini 4 hydrogen
+ * on GCP. Jev (`HALE_TRIAGE_MODEL_MODE=candidate`) stays the candidate. Envelope
  * ONLY (subject/from/snippet, no body — E1 never emits one, and this stage never
  * fetches one) → child_related bool + confidence. The prompt is the
  * triage-child-event SKILL body (rule #2: never inline). Single LLM turn via
  * forced-tool JSON, Zod-validated at the boundary.
  *
  * This is the cost-shaping gate: it exists to discard >95% of inbox noise before
- * `extractChildEvent` ever fetches a body (extraction is the expensive Sonnet
- * stage).
+ * `extractChildEvent` ever fetches a body.
  */
 
 const MAX_TOKENS = 256;
@@ -80,7 +80,7 @@ async function runCurrentTriage(
 
   const { value, usage } = await forceToolJson({
     client,
-    lane: pickLane(skill.meta.task),
+    lane: geminiHydrogenLane(),
     system: skill.instructions,
     userMessage,
     toolName: 'triage',

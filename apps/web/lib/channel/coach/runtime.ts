@@ -19,6 +19,8 @@ import { familyHasAutonomyGrant, revokeAutonomyForKind } from '@hale/worker/memo
 import { eq } from 'drizzle-orm';
 import { recordAgentRun } from '~/lib/agent-run';
 import { llmFamilyContext, withLlmContext } from '~/lib/analytics/llm-trace';
+import { planFacts } from '~/lib/billing/plan-facts';
+import { subscribeFact } from '~/lib/billing/subscribe-link';
 import type { ActivityPromise } from '~/lib/channel/activity/commitment';
 import { createActivityFinder } from '~/lib/channel/activity/lane';
 import { bindActivityReader, productionActivityFamilyReader } from '~/lib/channel/activity/reader';
@@ -229,6 +231,7 @@ import {
   toSmsBubbles,
   toSmsReply,
 } from './reply';
+import { type SubscribeShare, subscribeBlock } from './subscribe-link';
 import {
   type TurnOfferLedger,
   buildChannelCoachTools,
@@ -396,6 +399,8 @@ export interface ChannelCoachPorts {
     planTier?: PlanTier,
     /** VIL-792: the page's own occasion the turn asked about; the router records it. */
     onPhotoDate?: (offer: PhotoDateOffer) => void,
+    /** The subscribe line and link. The runtime appends the URL; absent, no verb. */
+    onSubscribe?: (share: SubscribeShare) => void,
   ): RegisteredTool[];
   /**
    * WHAT OTHER FAMILIES NEARBY SAID about one of the activities this turn offered, or
@@ -506,7 +511,7 @@ export interface ChannelCoachPorts {
   loadCalendarYesGrounding?(familyId: string): Promise<CalendarYesRead>;
   runAgent(args: RunAgentArgs): Promise<RunAgentResult>;
   /**
-   * The fast reply's client: Gemini Flash, failing over to Bedrock Opus 4.6. Absent uses
+   * The fast reply's client: Gemini, failing over to Bedrock Sonnet 4.6. Absent uses
    * {@link createFastReplyClient}. A test injects one so the cutover never builds a
    * client that needs a key.
    */
@@ -604,6 +609,9 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
       // ledger row to mint, because the parent forwarding a message is not a promise
       // Hale owes them.
       let referral: ReferralShare | null = null;
+      // The checkout or join link this turn handed over, if it did. Same shape as the
+      // referral: the URL is appended after the fit, and the model never sees it.
+      let subscribe: SubscribeShare | null = null;
       // The "I'll come back to you" this turn said, if it said one. LAST CALL WINS, for
       // the reason the offer's does: the ledger permits one open activity promise per
       // family, so a turn that registered two changed its mind mid-compose and the one
@@ -1004,6 +1012,17 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         // THE FAMILY GROUP (group onboarding v2). Absent on a 1:1 turn for the reason the
         // key above is: the ordinary turn's prompt bytes and cache prefix stay untouched.
         ...(turn.audience === 'group' ? { audience: 'group' as const } : {}),
+        // Whether this family's paid checkout is live, or the date paid plans open.
+        // No URL: share_subscribe_link appends the one the billing builder returns.
+        ...(turn.audience === 'group'
+          ? {}
+          : { subscribe: subscribeFact({ familyId: turn.familyId, now }) }),
+        // What Free, Plus, and Max are. No URL: share_subscribe_link adds it.
+        plans: planFacts({
+          now,
+          country: familyContext.location.country,
+          familyId: turn.familyId,
+        }),
         // The hand-verified municipal open dates this family must act on, soonest
         // first, each saying whether Hale's ladder is already on it. Empty for a family
         // outside the covered set — and then the skill has nothing to claim.
@@ -1152,6 +1171,9 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 familyContext.planTier,
                 (offer) => {
                   photoDateOffer = offer;
+                },
+                (share) => {
+                  subscribe = share;
                 },
               );
               // VIL-439 (T18): no inbox, memory or Gmail tools in a group, and calendar reads
@@ -1607,13 +1629,14 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               }
 
               const share = referral as ReferralShare | null;
+              const subscription = subscribe as SubscribeShare | null;
               const offer = planOffer as PlanOffer | null;
               // PRECEDENCE: a promise or a link wins, and the count is not even looked up.
               // A count is the least important thing in any message that also carries one of
               // those — and a turn that offered nothing has nothing to count about.
               // E7: the nearby count is read beside the find judge below, not before it.
               const nearbyRead: Promise<Awaited<ReturnType<ChannelCoachPorts['nearbySaid']>>> =
-                offer === null && share === null
+                offer === null && share === null && subscription === null
                   ? ports.nearbySaid(turn.familyId, offeredThisTurn.read())
                   : Promise.resolve(null);
               // Awaited below; a failure still fails the turn there, not as an unhandled rejection.
@@ -1725,6 +1748,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   : {
                       planOffer: offer?.sentence,
                       referral: share ? referralBlock(share) : undefined,
+                      subscribe: subscription ? subscribeBlock(subscription) : undefined,
                       activityLinks: turnLinks(),
                       nearby: nearby ?? undefined,
                     }),
@@ -2047,6 +2071,7 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
       onSignupOffer,
       planTier,
       onPhotoDate,
+      onSubscribe,
     ) => {
       const listJournal = createGroupListJournal();
       const factReader: FactReader =
@@ -2132,6 +2157,7 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
         onDraft,
         onOffer,
         onShare,
+        onSubscribe,
         onPromise,
         onWatch,
         gmailDrafts: productionGmailDraftPorts(database, anthropicClient),

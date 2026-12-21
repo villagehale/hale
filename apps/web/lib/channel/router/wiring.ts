@@ -79,7 +79,12 @@ import {
 import { createOfferReceiptWriter } from '~/lib/integrations/offer-receipt';
 import { familyMemoryKindsHandler } from '~/lib/memory/handler';
 import { rememberWorkstreamTurn, workstreamExtractClient } from '~/lib/memory/workstream-extract';
-import { HOT_SMS_CLIENT_OPTIONS, activityClient, budgetedAnthropic } from '~/lib/pipeline/client';
+import {
+  HOT_SMS_CLIENT_OPTIONS,
+  activityClient,
+  budgetedAnthropic,
+  geminiBackgroundEnv,
+} from '~/lib/pipeline/client';
 import { getQueue } from '~/lib/queue';
 import { PostgresRateLimiter } from '~/lib/rate-limit/postgres';
 import {
@@ -567,7 +572,12 @@ let screenAnthropic: Anthropic | undefined;
  * honest `client_unavailable` reading instead of a thrown route.
  */
 function screenClient(): AgentClient {
-  screenAnthropic ??= budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, { stage: 'inbound_screen' });
+  screenAnthropic ??= budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, {
+    stage: 'inbound_screen',
+    env: geminiBackgroundEnv(),
+    contextCache: true,
+    failover: false,
+  });
   return screenAnthropic;
 }
 

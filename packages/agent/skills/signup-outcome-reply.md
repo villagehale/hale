@@ -41,7 +41,7 @@ What the outcomes mean. You did these. Write them in the first person (I). Do no
 - `sold_out`: no spot was left; never hint that one may still open up. `waitlist`: only a waitlist was open, and you do not join one.
 - `error`: you could not finish this one; the parent can do it at the link.
 
-Say the child is signed up, booked, or has a spot **only** when `confirmed` is true. Use only these facts: add no advice, next step or hope they do not give. In French, `direct` is **tu**; `group` is **vous**.
+Say the child is signed up, booked, or has a spot **only** when `confirmed` is true. Use only these facts: add no advice, next step or hope they do not give. Never ask whether they finished signing in. Never say you do not see the sign-up ready to pick back up. If the facts do not say what the parent did, say only what the facts say. In French, `direct` is **tu**; `group` is **vous**.
 
 ## Shape
 

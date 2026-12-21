@@ -5,25 +5,21 @@
 // the read found a clash. The decision is the model's ids. Nothing here matches
 // titles or times.
 //
-// Recorded 2026-11-23 on the test key (5 calls, $0.0195); the every-eval
-// cached-only sweep replays it from the committed cache.
+// The read and the notice both run on Gemini 4 hydrogen (GCP). A live
+// re-record needs GEMINI_API_KEY. Cached-only replays the committed cache
+// and misses until that re-record lands.
 //
 //   node evals/run-email-alert-appointment-eval.mjs --dry
 //   node evals/run-email-alert-appointment-eval.mjs --cached-only
-//   ANTHROPIC_API_KEY_TEST=... HALE_SPEND_LEDGER=... \
+//   GEMINI_API_KEY=... HALE_SPEND_LEDGER=... \
 //     node evals/run-email-alert-appointment-eval.mjs --max-usd 2
 
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { register } from 'tsx/esm/api';
 import { EMAIL_ALERT_APPOINTMENT_FIXTURES } from './email-alert-appointment-fixtures.mjs';
-import {
-  REPO_ROOT,
-  installEvalSpendCap,
-  lazyAnthropic,
-  makeCost,
-  totalUsd,
-} from './lib/harness.mjs';
+import { geminiHydrogenClient } from './lib/gemini-hydrogen-client.mjs';
+import { REPO_ROOT, installEvalSpendCap, makeCost, totalUsd } from './lib/harness.mjs';
 import { cachedLaneToolCall } from './lib/lane-tool-call.mjs';
 
 const WEB_TSCONFIG = join(REPO_ROOT, 'apps', 'web', 'tsconfig.json');
@@ -65,20 +61,6 @@ function extractionOf(fixture) {
   };
 }
 
-function useTestKey() {
-  const testKey = process.env.ANTHROPIC_API_KEY_TEST?.trim();
-  if (!testKey) {
-    console.error('email-alert-appointment: live calls use ANTHROPIC_API_KEY_TEST only');
-    process.exit(2);
-  }
-  const other = process.env.ANTHROPIC_API_KEY;
-  if (other && other !== testKey) {
-    console.error('email-alert-appointment: refusing a key other than ANTHROPIC_API_KEY_TEST');
-    process.exit(2);
-  }
-  process.env.ANTHROPIC_API_KEY = testKey;
-}
-
 function decisionFailures(fixture, judgment) {
   if (judgment.sameAs !== null && judgment.clashes.length > 0) {
     return ['same visit also listed as a clash'];
@@ -106,8 +88,8 @@ async function main() {
   const readSkill = await agent.loadSkill(READ_SKILL);
   const noticeSkill = await agent.loadSkill(NOTICE_SKILL);
   const clashSkill = await agent.loadSkill(CLASH_SKILL);
-  const readLane = agent.pickLane(readSkill.meta.task);
-  const noticeLane = agent.pickLane(noticeSkill.meta.task);
+  const readLane = agent.geminiHydrogenLane();
+  const noticeLane = agent.geminiHydrogenLane();
 
   if (dry) {
     console.info(
@@ -116,9 +98,8 @@ async function main() {
     return;
   }
 
-  if (!cachedOnly) useTestKey();
   installEvalSpendCap();
-  const getClient = lazyAnthropic('email-alert-appointment');
+  const getClient = geminiHydrogenClient(agent, 'email-alert-appointment');
   const cost = makeCost();
   const failures = [];
   const texts = [];

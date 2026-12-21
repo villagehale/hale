@@ -1,7 +1,7 @@
 import {
   type AgentClient,
   comparableToMarked,
-  pickLane,
+  geminiHydrogenLane,
   presentUntrusted,
   withoutMark,
 } from '@hale/agent';
@@ -12,10 +12,11 @@ import { loadExtractChildEventSkill } from './skill';
 import type { ExtractedEvent, ExtractionKind, FamilyChildRef } from './types';
 
 /**
- * Extraction stage — typed extraction (Sonnet 5 via pickLane('extract'), tiered
- * with `classify` for the same reason: it carries a teen_content safety call —
- * rule #1) over the FULL body, fetched on-demand by the caller only for
- * triage-positives. The prompt is the extract-child-event SKILL body (rule #2:
+ * Extraction stage — typed extraction on Gemini 4 hydrogen (GCP). The skill
+ * still declares `extract`. This call overrides that tier. It carries a
+ * teen_content safety call (rule #1) over the FULL body, fetched on-demand by
+ * the caller only for triage-positives. The prompt is the extract-child-event
+ * SKILL body (rule #2:
  * never inline). Single LLM turn via forced-tool JSON, Zod-validated.
  *
  * The body is passed in as `body` and is NEVER returned or persisted by this
@@ -112,7 +113,7 @@ export async function extractChildEvent(
 
   const { value: answer, usage } = await forceToolJson({
     client,
-    lane: pickLane(skill.meta.task),
+    lane: geminiHydrogenLane(),
     system: skill.instructions,
     userMessage,
     toolName: 'extraction',

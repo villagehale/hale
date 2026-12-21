@@ -1,4 +1,4 @@
-import { type AgentClient, HAIKU_MODEL } from '@hale/agent';
+import { type AgentClient, GEMINI_HYDROGEN_MODEL } from '@hale/agent';
 import { schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,15 +19,15 @@ import {
 
 /**
  * Routing of the flagged first pass. The model is not under test (rule #8): Jev and
- * Haiku are fakes at the ports, and the current judge is the same scripted client the
- * kid-relevance suite uses. Titles are invented.
+ * the Gemini escalation are fakes at the ports, and the current judge is the same
+ * scripted client the kid-relevance suite uses. Titles are invented.
  */
 
 let db: TestDb;
 const INPUT_KEY = Buffer.alloc(32, 7).toString('base64');
 const NOW = new Date('2026-10-11T15:00:00.000Z');
 const LATER = new Date('2099-01-01T00:00:00.000Z');
-const ESCALATION = 'bedrock:claude-haiku-4-5';
+const ESCALATION = 'gemini:gemini-4-hydrogen';
 
 let familyId: string;
 let integrationId: string;
@@ -201,7 +201,7 @@ describe('first-pass hybrid judge', () => {
     expect(judged[0]).toMatchObject({ verdict: 'kid' });
     expect(jev.calls).toHaveLength(0);
     const [row] = await stored();
-    expect(row).toMatchObject({ verdict: 'kid', model: HAIKU_MODEL });
+    expect(row).toMatchObject({ verdict: 'kid', model: GEMINI_HYDROGEN_MODEL });
     const sample = await sampleFirstPassDecisions(db.database, { since: NOW });
     expect(sample.filter((entry) => entry.familyId === familyId)).toEqual([]);
     current.calls.length = 0;
@@ -233,11 +233,11 @@ describe('first-pass hybrid judge', () => {
     const rows = await stored();
     expect(rows.find((row) => row.itemKey === 'key-a')).toMatchObject({
       verdict: 'kid',
-      model: HAIKU_MODEL,
+      model: GEMINI_HYDROGEN_MODEL,
     });
   });
 
-  it('sends every Jev kid verdict to Haiku, including a due-prompt marked proactive false', async () => {
+  it('sends every Jev kid verdict to the Gemini escalation, including a due-prompt marked proactive false', async () => {
     enable();
     const jev = jevAlways('kid', 0.9);
     const haiku = scriptedClient(
@@ -403,7 +403,7 @@ describe('first-pass hybrid judge', () => {
     expect(teenHaiku.calls).toHaveLength(1);
   });
 
-  it('uses the current judge when Haiku fails, and leaves a group item off Jev', async () => {
+  it('uses the current judge when the escalation fails, and leaves a group item off Jev', async () => {
     enable();
     const jev = jevAlways('kid', 0.2);
     const current = scriptedClient(byText({ swim: { verdict: 'adult' } }));
@@ -416,11 +416,11 @@ describe('first-pass hybrid judge', () => {
     expect(judged[0]).toMatchObject({ verdict: 'adult' });
     expect(current.calls).toHaveLength(1);
     const [row] = await stored();
-    expect(row?.model).toBe(`current:${HAIKU_MODEL}`);
+    expect(row?.model).toBe(`current:${GEMINI_HYDROGEN_MODEL}`);
     const sample = (await sampleFirstPassDecisions(db.database, { since: NOW })).find(
       (entry) => entry.familyId === familyId,
     );
-    expect(sample).toMatchObject({ escalated: true, model: `current:${HAIKU_MODEL}` });
+    expect(sample).toMatchObject({ escalated: true, model: `current:${GEMINI_HYDROGEN_MODEL}` });
 
     const groupJev = jevAlways('kid', 0.99);
     const groupCurrent = scriptedClient(byText({ soccer: { verdict: 'kid', childName: 'Wren' } }));
@@ -457,6 +457,6 @@ describe('first-pass hybrid judge', () => {
     });
     expect(again[0]).toMatchObject({ verdict: 'kid' });
     expect(current.calls).toHaveLength(1);
-    expect((await stored())[0]).toMatchObject({ verdict: 'kid', model: HAIKU_MODEL });
+    expect((await stored())[0]).toMatchObject({ verdict: 'kid', model: GEMINI_HYDROGEN_MODEL });
   });
 });

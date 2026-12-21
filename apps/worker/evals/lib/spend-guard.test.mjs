@@ -1,8 +1,7 @@
-// The mandatory spend guard and --dry (914). Every live call must pass the guard; a dry
-// run must make zero network calls; importing a runner must not run its eval.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { HAIKU_MODEL } from '@hale/agent';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_MAX_USD, effectiveCapUsd } from '../../../web/lib/testing/spend-cap.mjs';
 import {
@@ -14,6 +13,9 @@ import {
   requireSpendGuard,
   spendCappedFetch,
 } from './harness.mjs';
+
+// The mandatory spend guard and --dry (914). Every live call must pass the guard; a dry
+// run must make zero network calls; importing a runner must not run its eval.
 
 let dir;
 let fetchSpy;
@@ -199,13 +201,13 @@ describe('--dry needs a real ledger and lists instead of calling (914)', () => {
     const payload = { text: 'hi' };
     const key = cacheKey(
       `${prefix}:judge:case`,
-      `claude-haiku-5-5\nscore it\n${JSON.stringify(payload)}`,
+      `${HAIKU_MODEL}\nscore it\n${JSON.stringify(payload)}`,
     );
     const file = join(CACHE_DIR, `${key}.json`);
     writeFileSync(file, JSON.stringify({ parsed: { reason: 'ok', score: 5 } }));
     try {
       const judge = makeJudge(
-        'claude-haiku-5-5',
+        HAIKU_MODEL,
         'score it',
         prefix,
         false,

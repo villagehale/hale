@@ -527,7 +527,7 @@ describe('runAgent when a step is truncated before it says anything', () => {
     expect(requests[1]?.max_tokens).toBe(400);
     expect(requests[0]?.tools).toBeDefined();
     expect(requests[1]?.tools).toBeUndefined();
-    expect((requests[1] as unknown as WireShape).thinking).toEqual({ type: 'between_tools' });
+    expect((requests[1] as unknown as WireShape).thinking).toEqual({ type: 'disabled' });
     // Effort survives the flip — it is the knob that governs tool reach on this lane.
     expect((requests[1] as unknown as WireShape).output_config).toEqual({ effort: 'high' });
     expect((requests[0] as unknown as WireShape).thinking).toEqual({ type: 'adaptive' });
@@ -560,7 +560,7 @@ describe('runAgent when a step is truncated before it says anything', () => {
     expect(read).toEqual([]);
     expect(requests).toHaveLength(2);
     expect(requests[1]?.tools).toBeUndefined();
-    expect((requests[1] as unknown as WireShape).thinking).toEqual({ type: 'between_tools' });
+    expect((requests[1] as unknown as WireShape).thinking).toEqual({ type: 'disabled' });
     expect(result.answer).toBe('He is five months old.');
     expect(result.truncatedRetries).toBe(1);
   });
@@ -628,7 +628,7 @@ describe('runAgent when a step is truncated before it says anything', () => {
 
     expect(requests).toHaveLength(2);
     expect(requests[1]?.tools).toBeUndefined();
-    expect((requests[1] as unknown as WireShape).thinking).toEqual({ type: 'between_tools' });
+    expect((requests[1] as unknown as WireShape).thinking).toEqual({ type: 'disabled' });
     expect(result.answer).toBe(
       "Nothing's on Sebby's calendar today. The Kids & Me drop-in at St. Lawrence runs 1-2:30 p.m.",
     );
@@ -686,7 +686,7 @@ describe('runAgent when a step is truncated before it says anything', () => {
     expect(requests).toHaveLength(2);
     expect(requests[1]?.max_tokens).toBe(400);
     expect(requests[1]?.tools).toBeUndefined();
-    expect((requests[1] as unknown as WireShape).thinking).toEqual({ type: 'between_tools' });
+    expect((requests[1] as unknown as WireShape).thinking).toEqual({ type: 'disabled' });
     expect(read).toEqual([]);
     expect(result.answer).toBeNull();
     // The outcome has a NAME now: this is not "ran out of steps" and not "said nothing
@@ -1857,18 +1857,18 @@ describe('lane fields on the wire', () => {
     // Without this the `...lane` spread could silently collapse to {model} and
     // every other test here would still pass — the effort would just never ship.
     const req = await runWithTask('converse');
-    expect(req.model).toBe('claude-sonnet-5-5');
+    expect(req.model).toBe('claude-sonnet-4-6');
     expect(req.thinking).toEqual({ type: 'adaptive' });
     expect(req.output_config).toEqual({ effort: 'high' });
   });
 
   it('sends the phone-call lane with thinking off', async () => {
-    // Haiku 5.5 thinks by default. On `speak` time to first token is the whole
+    // Haiku 4.5 400s on effort. On `speak` time to first token is the whole
     // experience, so the lane's explicit `disabled` is load-bearing.
     const req = await runWithTask('speak');
-    expect(req.model).toBe('claude-haiku-5-5');
+    expect(req.model).toBe('claude-haiku-4-5');
     expect(req.thinking).toEqual({ type: 'disabled' });
-    expect(req.output_config).toEqual({ effort: 'medium' });
+    expect(req.output_config).toBeUndefined();
   });
 });
 

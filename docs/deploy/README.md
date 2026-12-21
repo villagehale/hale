@@ -120,13 +120,13 @@ except memory inference, whose tool loop is not retried because that could dupli
 
 `FIRST_PASS_HYBRID_ENABLED` (exact `true`, default off, env-only) is separate from those
 switches. On, the Gmail and Calendar kid judge asks Jev first. A kid verdict, or an
-adult or unsure top class under 0.5, escalates to Bedrock Haiku 4.5.
-`FIRST_PASS_ESCALATION_ROUTE` may be `bedrock:<model>` or `gemini:<model>`. Gateway Claude
-and direct Anthropic are rejected, and a Bedrock model id of Claude 5.5 is rejected.
-A Bedrock miss uses the current judge. There is no keyword fallback. Rollback is
+adult or unsure top class under 0.5, escalates to Gemini 4 hydrogen on GCP
+(`generativelanguage.googleapis.com`, context cache on).
+`FIRST_PASS_ESCALATION_ROUTE` may be `gemini:gemini-4-hydrogen` or `gemini:gemini-4-neon`.
+Bedrock, Gateway Claude, and direct Anthropic are rejected.
+A Gemini miss uses the current judge. There is no keyword fallback. Rollback is
 unsetting the flag, or setting anything except exact `true`, and redeploying apps/web.
-Jev needs `AI_GATEWAY_API_KEY`. The escalation needs `BEDROCK_AWS_REGION`,
-`BEDROCK_AWS_ACCESS_KEY_ID`, and `BEDROCK_AWS_SECRET_ACCESS_KEY`. Both providers are on
+Jev needs `AI_GATEWAY_API_KEY`. The escalation needs `GEMINI_API_KEY`. Both providers are on
 the allowlist, so with the flag on those calls run for Gmail and Calendar items.
 
 ---

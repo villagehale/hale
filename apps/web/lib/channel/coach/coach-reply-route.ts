@@ -1,6 +1,6 @@
 import {
   type AgentUsage,
-  BEDROCK_FAILOVER_MODEL,
+  PARENT_REPLY_FAILOVER_MODEL,
   agentRunCostUsd,
   pickModel,
   resolveTaskFallback,
@@ -37,7 +37,7 @@ export function servedParentReplyModel(
 /**
  * Env for the production coach client. The route stays the process
  * `parent_reply` route. When nothing has configured a fallback, a miss on
- * that route fails over to Bedrock Opus 4.6. A fallback already set, including
+ * that route fails over to Bedrock Sonnet 4.6. A fallback already set, including
  * one in `MODEL_ROUTES`, is left as it is.
  */
 export function coachReplyRouteEnv(
@@ -46,13 +46,13 @@ export function coachReplyRouteEnv(
   if (resolveTaskFallback('parent_reply', base)) return base;
   return {
     ...base,
-    MODEL_FALLBACK_PARENT_REPLY: `bedrock:${BEDROCK_FAILOVER_MODEL}`,
+    MODEL_FALLBACK_PARENT_REPLY: `bedrock:${PARENT_REPLY_FAILOVER_MODEL}`,
   };
 }
 
 /**
- * Dollar estimate for the agent_runs row. Gemini has no card in the rate
- * table, so an unpriced id keeps the converse estimate and the turn still
+ * Dollar estimate for the agent_runs row. Gemini 4 hydrogen is priced in the
+ * rate table. An unpriced id keeps the converse estimate and the turn still
  * records the model that served.
  */
 export function coachRunCostUsd(model: string, usage: AgentUsage): number {

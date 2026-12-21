@@ -1,7 +1,6 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import {
   type AgentClient,
-  assertBedrockRoutable,
   createClaudeClient,
   createRoutedClient,
   resolveTaskRoute,
@@ -43,11 +42,17 @@ export const OPT_OUT_RECOVERY_CLIENT_OPTIONS = { timeout: 12_000, maxRetries: 0 
 
 /**
  * Options for the iMessage effect read (VIL-473): a call made after the reply is written
- * and before it goes out, for a flourish the reply does not need. One request gets 12s
- * and no retry, so a slow read cannot eat the turn; a read that runs out sends the reply
- * plain.
+ * and before it goes out, for a flourish the reply does not need. One request gets 2s
+ * and no retry, so a slow read cannot hold the first bubble; a read that runs out sends
+ * the reply plain.
  */
-export const LINQ_EFFECT_CLIENT_OPTIONS = { timeout: 12_000, maxRetries: 0 } as const;
+export const LINQ_EFFECT_CLIENT_OPTIONS = { timeout: 2_000, maxRetries: 0 } as const;
+
+/**
+ * The sticker read sits in front of the first bubble, same as the effect. Two
+ * seconds, no retry: a slow read sends the reply plain.
+ */
+export const LINQ_STICKER_CLIENT_OPTIONS = { timeout: 2_000, maxRetries: 0 } as const;
 
 /**
  * Options for the activity lane's WEB-GROUNDED call — the one model request on the SMS
@@ -169,6 +174,12 @@ export function budgetedAnthropic(
     env?: Record<string, string | undefined>;
     /** False skips the router's peer. The caller owns the next step. */
     failover?: boolean;
+    /**
+     * Gemini `cachedContents` for system and tools. `cache_control` is not a
+     * Gemini breakpoint. Coach sets this on its own. The email-alert, kid-judge,
+     * inbound-screen, and kid-relevance escalation clients set it too.
+     */
+    contextCache?: boolean;
   } = {},
 ): Anthropic {
   const taskClass = trace.taskClass ?? taskClassForStage(trace.stage);
@@ -181,9 +192,26 @@ export function budgetedAnthropic(
       scope: 'runtime',
       ...(trace.env ? { env: trace.env } : {}),
       ...(trace.failover === false ? { failover: false } : {}),
+      ...(trace.contextCache === true || trace.stage === 'coach' ? { contextCache: true } : {}),
     }) as Anthropic,
     { stage: trace.stage },
   );
+}
+
+/**
+ * Pin for the email-alert and Kat classifier clients. A process-wide
+ * background route cannot move them onto Bedrock. Bedrock Sonnet 4.6 stays
+ * the parent-reply failover only.
+ */
+export const GEMINI_BACKGROUND_ROUTE = 'gemini:gemini-4-hydrogen';
+
+export function geminiBackgroundEnv(
+  env: Record<string, string | undefined> = process.env,
+): Record<string, string | undefined> {
+  return {
+    ...env,
+    MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: GEMINI_BACKGROUND_ROUTE,
+  };
 }
 
 /** A gateway transport (VIL-556): built only for a clearance minted for `provider`,
@@ -212,10 +240,11 @@ export function budgetedAiGateway(
   );
 }
 
-/** Bedrock Haiku for the kid-relevance first pass. One attempt, 12s, then the current judge. */
+/** Gemini escalation for the kid-relevance first pass. One attempt, 12s, then the current judge. */
 export const FIRST_PASS_HAIKU_BUDGET = { timeout: 12_000, maxRetries: 0 } as const;
 
-const FIRST_PASS_ESCALATION_DEFAULT = 'bedrock:claude-haiku-4-5';
+const FIRST_PASS_ESCALATION_DEFAULT = 'gemini:gemini-4-hydrogen';
+const FIRST_PASS_ESCALATION_MODELS = new Set(['gemini-4-hydrogen', 'gemini-4-neon']);
 
 function nonempty(value: string | undefined): string | undefined {
   const trimmed = value?.trim();
@@ -223,12 +252,12 @@ function nonempty(value: string | undefined): string | undefined {
 }
 
 /**
- * Escalation route for the kid-relevance first pass. Bedrock Haiku 4.5 by
- * default. `FIRST_PASS_ESCALATION_ROUTE` may name bedrock or gemini. Gateway
- * and direct Anthropic are rejected.
+ * Escalation route for the kid-relevance first pass. Gemini 4 hydrogen on GCP
+ * by default. `FIRST_PASS_ESCALATION_ROUTE` may name `gemini:gemini-4-hydrogen`
+ * or `gemini:gemini-4-neon`. Bedrock, Gateway, and direct Anthropic are rejected.
  */
 export function firstPassEscalationRoute(env: Record<string, string | undefined> = process.env): {
-  provider: 'bedrock' | 'gemini';
+  provider: 'gemini';
   model: string;
   spec: string;
 } {
@@ -236,21 +265,23 @@ export function firstPassEscalationRoute(env: Record<string, string | undefined>
   const colon = spec.indexOf(':');
   const provider = (colon === -1 ? spec : spec.slice(0, colon)).trim().toLowerCase();
   const model = colon === -1 ? '' : spec.slice(colon + 1).trim();
-  if (provider !== 'bedrock' && provider !== 'gemini') {
-    throw new Error('FIRST_PASS_ESCALATION_ROUTE must be bedrock or gemini');
+  if (provider !== 'gemini') {
+    throw new Error('FIRST_PASS_ESCALATION_ROUTE must be gemini');
   }
   if (!model) throw new Error('FIRST_PASS_ESCALATION_ROUTE is missing a model id');
-  if (provider === 'bedrock') assertBedrockRoutable(model);
-  if (provider === 'gemini' && !model.startsWith('gemini-')) {
-    throw new Error('FIRST_PASS_ESCALATION_ROUTE gemini model must be a Gemini id');
+  if (!FIRST_PASS_ESCALATION_MODELS.has(model)) {
+    throw new Error(
+      'FIRST_PASS_ESCALATION_ROUTE gemini model must be gemini-4-hydrogen or gemini-4-neon',
+    );
   }
   return { provider, model, spec: `${provider}:${model}` };
 }
 
 /**
- * Haiku 4.5 on Bedrock for the first pass, unless the route says Gemini.
- * A minted clearance for `provider` is required (rule #1). The route is pinned
- * on the env this client reads, so another process route cannot take the call.
+ * Gemini 4 on GCP for the first-pass escalation. A minted clearance for
+ * `provider` is required (rule #1). The route is pinned on the env this client
+ * reads, so another process route cannot take the call. Context cache is on.
+ * A Gemini miss does not fail over to Claude.
  */
 export function budgetedFirstPassEscalation(
   clearance: ProviderClearance,
@@ -270,6 +301,8 @@ export function budgetedFirstPassEscalation(
       maxRetries: FIRST_PASS_HAIKU_BUDGET.maxRetries,
       scope: 'runtime',
       env,
+      contextCache: true,
+      failover: false,
     }) as Anthropic,
     { stage: trace.stage },
   );
@@ -282,6 +315,23 @@ let cachedDiscoveryActivity: Anthropic | undefined;
 export function pipelineClient(): AgentClient {
   cached ??= budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, { stage: 'classify_event' });
   return cached;
+}
+
+let cachedEmailAlert: Anthropic | undefined;
+
+/**
+ * Email-alert writer, appointment judge, and the sentinel classify call.
+ * Pinned to Gemini 4 hydrogen. Prompt cache is on because the stage is
+ * background classify/extract.
+ */
+export function emailAlertClient(): AgentClient {
+  cachedEmailAlert ??= budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, {
+    stage: 'classify_event',
+    env: geminiBackgroundEnv(),
+    contextCache: true,
+    failover: false,
+  });
+  return cachedEmailAlert;
 }
 
 /** The client for {@link ACTIVITY_CLIENT_OPTIONS}, process-cached for the same reason

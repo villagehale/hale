@@ -1084,9 +1084,10 @@ describe('channelCoachRuntime', () => {
    * token; pricing promptTokens + completionTokens alone books thousands of billed
    * tokens at $0 and understates the loop-health $/family the founder reads.
    *
-   * Derived from the published Sonnet 5.5 rates ($2/MTok in, $10/MTok out, $0.10/MTok
-   * cache read), not from output: 200*2 + 1024*2.5 + 5303*0.1 + 90*10 = 4390.3 →
-   * $0.0043903.
+   * Derived from the Gemini 4 hydrogen rates ($1.50/MTok in, $7.50/MTok out,
+   * cache read 0.1x, cache write 1.25x), not from output:
+   * 200*1.5 + 1024*1.875 + 5303*0.15 + 90*7.5 = 3690.45 → $0.00369045.
+   * The served parent-reply id is Gemini, and that card is what the row prices.
    */
   it('prices the cache-read and cache-write tiers into the recorded cost', async () => {
     const p = ports({
@@ -1107,7 +1108,7 @@ describe('channelCoachRuntime', () => {
 
     await channelCoachRuntime(p).respond(turn(), []);
 
-    expect(p.recorded[0]?.costUsd).toBeCloseTo(0.0043903, 9);
+    expect(p.recorded[0]?.costUsd).toBeCloseTo(0.00369045, 9);
   });
 
   /** The per-turn draft cap lives in a closure inside the tool set, so a tool set
@@ -1754,7 +1755,7 @@ describe('channelCoachRuntime · one best find on a 1:1 (VIL-913)', () => {
     expect(seen[0]).toBe(seen[1]);
   });
 
-  it('six turns stay short when kat reply is on, and a dark turn keeps the long line', async () => {
+  it('a long sentence stays one bubble when kat reply is on, and a dark turn keeps the line', async () => {
     const long =
       'Saturday parent and child swim at the Wellesley pool starts at ten and it fits a four year old who already likes being in the water with you on a weekend morning';
     const parents = [
@@ -1785,11 +1786,7 @@ describe('channelCoachRuntime · one best find on a 1:1 (VIL-913)', () => {
     }
     expect(thread).toHaveLength(12);
     const bubbles = replies.flatMap((reply) => splitReplyBubbles(reply));
-    expect(bubbles.length).toBeGreaterThanOrEqual(parents.length);
-    expect(bubbles.every((bubble) => bubble.length <= 160)).toBe(true);
-    expect(
-      bubbles.filter((bubble) => bubble.length <= 80).length / bubbles.length,
-    ).toBeGreaterThanOrEqual(0.8);
+    expect(bubbles).toEqual(parents.map(() => long));
     for (const reply of replies) {
       expect(reply.replace(/\n/g, ' ').replace(/\s+/g, ' ').trim()).toBe(long);
     }

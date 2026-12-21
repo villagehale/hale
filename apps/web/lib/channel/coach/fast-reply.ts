@@ -1,4 +1,4 @@
-import { type AgentClient, BEDROCK_FAILOVER_MODEL } from '@hale/agent';
+import { type AgentClient, PARENT_REPLY_FAILOVER_MODEL } from '@hale/agent';
 import type { TurnOfferLedger } from '~/lib/channel/coach/tools';
 import { TURN_FAST_REPLY_ATTEMPT_MS } from '~/lib/channel/config';
 import { budgetedAnthropic } from '~/lib/pipeline/client';
@@ -6,8 +6,8 @@ import { budgetedAnthropic } from '~/lib/pipeline/client';
 /** The parent_reply model. A flash pin is not this lane. */
 export const FAST_REPLY_MODEL = 'gemini-4-hydrogen';
 
-/** Bedrock backup. The us profile of Opus 4.6. */
-export const FAST_REPLY_FALLBACK_MODEL = BEDROCK_FAILOVER_MODEL;
+/** Bedrock backup. Sonnet 4.6, the same peer as a parent reply. */
+export const FAST_REPLY_FALLBACK_MODEL = PARENT_REPLY_FAILOVER_MODEL;
 
 /**
  * What this turn has already found, as facts the fast reply can hand over. No sentence:
@@ -48,7 +48,7 @@ export function fastReplyRouteEnv(
 }
 
 /**
- * Gemini on the parent_reply route, failing over to Bedrock Opus 4.6.
+ * Gemini on the parent_reply route, failing over to Bedrock Sonnet 4.6.
  *
  * The client is `budgetedAnthropic` (audit P1-7): the attempt timeout is a budget
  * the door requires, not an SDK default. That timeout is what makes the failover

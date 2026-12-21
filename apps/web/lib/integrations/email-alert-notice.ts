@@ -2,7 +2,7 @@ import {
   type AgentClient,
   SPARSE_CACHE_TTL,
   escapeTagOpeners,
-  pickLane,
+  geminiHydrogenLane,
   presentUntrusted,
   withoutMark,
 } from '@hale/agent';
@@ -385,7 +385,7 @@ export async function composeEmailAlertNotice(
         () =>
           forceToolJson({
             client,
-            lane: pickLane(skill.meta.task),
+            lane: geminiHydrogenLane(),
             system: skill.instructions,
             ...(systemExtras ? { systemExtras } : {}),
             cacheTtl: SPARSE_CACHE_TTL,

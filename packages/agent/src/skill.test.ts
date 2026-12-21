@@ -153,21 +153,21 @@ describe('takeover parent copy', () => {
 });
 
 describe('said-line writer tier', () => {
-  it('runs on Sonnet 5.5 with thinking off (Barton, 2026-10-27)', async () => {
+  it('runs on Sonnet 4.6 with thinking off (Barton, 2026-10-27)', async () => {
     const skill = await loadSkill('said-line');
     const lane = pickLane(skill.meta.task);
     expect(lane.model).toBe(SONNET_MODEL);
-    expect(SONNET_MODEL).toBe('claude-sonnet-5-5');
+    expect(SONNET_MODEL).toBe('claude-sonnet-4-6');
     expect(lane.thinking).toBe('between_tools');
   });
 
-  it('is priced at Sonnet 5.5 list rates, so the spend cap never sees it as free', () => {
+  it('is priced at Sonnet 4.6 list rates, so the spend cap never sees it as free', () => {
     const cost = estimateCostUsd(SONNET_MODEL, {
       inputTokens: 1_000_000,
       outputTokens: 1_000_000,
       cacheReadTokens: 0,
       cacheCreationTokens: 0,
     });
-    expect(cost).toBeCloseTo(12, 6);
+    expect(cost).toBeCloseTo(18, 6);
   });
 });

@@ -4,12 +4,14 @@ import {
   type AgentTask,
   CRISIS_LINE_MODEL,
   DEEPSEEK_MODEL,
+  GEMINI_HYDROGEN_MODEL,
   HAIKU_MODEL,
   JUDGE_MODEL,
   type LaneConfig,
   OPUS_MODEL,
   SONNET_MODEL,
   crisisLineLane,
+  geminiHydrogenLane,
   isAgentTask,
   laneRequestFields,
   pickLane,
@@ -20,35 +22,38 @@ import {
 
 describe('pickModel', () => {
   it.each<[AgentTask, string]>([
-    ['classify', 'claude-sonnet-5-5'],
-    ['simple-lookup', 'claude-haiku-5-5'],
-    ['converse', 'claude-sonnet-5-5'],
-    ['draft', 'claude-sonnet-5-5'],
-    ['review', 'claude-sonnet-5-5'],
-    ['infer', 'claude-sonnet-5-5'],
-    ['discover', 'claude-sonnet-5-5'],
-    ['high-stakes-judgment', 'claude-opus-5-5'],
-    ['plan', 'claude-opus-5-5'],
-    ['triage', 'claude-haiku-5-5'],
-    ['extract', 'claude-sonnet-5-5'],
-    ['acknowledge', 'claude-haiku-5-5'],
-    ['screen', 'claude-haiku-5-5'],
-    ['answer', 'claude-haiku-5-5'],
-    ['speak', 'claude-haiku-5-5'],
+    ['classify', SONNET_MODEL],
+    ['simple-lookup', HAIKU_MODEL],
+    ['converse', SONNET_MODEL],
+    ['draft', SONNET_MODEL],
+    ['review', SONNET_MODEL],
+    ['infer', SONNET_MODEL],
+    ['discover', SONNET_MODEL],
+    ['high-stakes-judgment', OPUS_MODEL],
+    ['plan', OPUS_MODEL],
+    ['triage', HAIKU_MODEL],
+    ['extract', SONNET_MODEL],
+    ['acknowledge', HAIKU_MODEL],
+    ['screen', HAIKU_MODEL],
+    ['answer', HAIKU_MODEL],
+    ['speak', HAIKU_MODEL],
   ])('maps %s → %s', (task, expected) => {
     expect(pickModel(task)).toBe(expected);
   });
 
-  it('pins the model ids, the eval judge included', () => {
-    expect(HAIKU_MODEL).toBe('claude-haiku-5-5');
-    expect(SONNET_MODEL).toBe('claude-sonnet-5-5');
-    expect(OPUS_MODEL).toBe('claude-opus-5-5');
-    expect(JUDGE_MODEL).toBe('claude-opus-5-5');
+  it('pins the model ids to the Bedrock keys, the eval judge included', () => {
+    expect(HAIKU_MODEL).toBe('claude-haiku-4-5');
+    expect(SONNET_MODEL).toBe('claude-sonnet-4-6');
+    expect(OPUS_MODEL).toBe('claude-opus-4-6');
+    expect(JUDGE_MODEL).toBe('claude-opus-4-6');
+    expect(CRISIS_LINE_MODEL).toBe(SONNET_MODEL);
     expect(DEEPSEEK_MODEL).toBe('deepseek/deepseek-v4.1-flash');
+    expect(GEMINI_HYDROGEN_MODEL).toBe('gemini-4-hydrogen');
   });
 
-  it('runs every lane on the 5.5 generation', () => {
-    expect(AGENT_TASKS.filter((t) => !pickModel(t).endsWith('-5-5'))).toEqual([]);
+  it('runs every lane on a Bedrock-routable tier', () => {
+    const served = new Set([HAIKU_MODEL, SONNET_MODEL, OPUS_MODEL]);
+    expect(AGENT_TASKS.filter((t) => !served.has(pickModel(t)))).toEqual([]);
   });
 
   it('throws on an unknown task', () => {
@@ -62,12 +67,26 @@ describe('laneRequestFields', () => {
       model: CRISIS_LINE_MODEL,
       thinking: 'disabled',
       effort: 'low',
+      line: 'crisis',
     });
     expect(laneRequestFields(crisisLineLane())).toEqual({
       model: 'claude-sonnet-4-6',
       thinking: { type: 'disabled' },
     });
     expect(withoutThinking(crisisLineLane())).toBeNull();
+  });
+
+  it('sends Gemini 4 hydrogen with thinking off and no effort field', () => {
+    expect(geminiHydrogenLane()).toEqual({
+      model: GEMINI_HYDROGEN_MODEL,
+      thinking: 'disabled',
+      effort: 'low',
+    });
+    expect(laneRequestFields(geminiHydrogenLane())).toEqual({
+      model: GEMINI_HYDROGEN_MODEL,
+      thinking: { type: 'disabled' },
+    });
+    expect(withoutThinking(geminiHydrogenLane())).toBeNull();
   });
 
   it('disables Gateway reasoning, requires ZDR, and omits Claude effort', () => {
@@ -84,29 +103,29 @@ describe('laneRequestFields', () => {
     ['screen', 'medium'],
     ['acknowledge', 'medium'],
     ['answer', 'medium'],
-  ])('sends the %s Haiku lane adaptive at %s effort', (task, effort) => {
-    // Effort is Haiku 5.5's lever, not `disabled`: thinking off failed the acknowledge
-    // and answer lanes' evals that adaptive passes (2026-10-11 re-record).
+  ])('sends the %s Haiku lane with thinking off and no effort field', (task, _effort) => {
+    // Haiku 4.5 400s on adaptive thinking and on output_config.effort. The lane
+    // table still records the effort the task wanted; the wire does not send it.
+    const lane = pickLane(task);
+    expect('effort' in lane ? lane.effort : undefined).toBe(_effort);
     expect(laneRequestFields(pickLane(task))).toEqual({
-      model: 'claude-haiku-5-5',
-      thinking: { type: 'adaptive' },
-      output_config: { effort },
+      model: HAIKU_MODEL,
+      thinking: { type: 'disabled' },
     });
   });
 
   it('keeps thinking off on the phone-call lane, where time to first token is the call', () => {
     expect(laneRequestFields(pickLane('speak'))).toEqual({
-      model: 'claude-haiku-5-5',
+      model: HAIKU_MODEL,
       thinking: { type: 'disabled' },
-      output_config: { effort: 'medium' },
     });
   });
 
-  it('sends draft and infer thinking-off in the only shape Sonnet 5.5 accepts', () => {
+  it('sends draft and infer thinking-off as disabled, the shape Sonnet 4.6 accepts', () => {
     for (const task of ['draft', 'infer'] as AgentTask[]) {
       expect(laneRequestFields(pickLane(task))).toEqual({
-        model: 'claude-sonnet-5-5',
-        thinking: { type: 'between_tools' },
+        model: SONNET_MODEL,
+        thinking: { type: 'disabled' },
         output_config: { effort: 'high' },
       });
     }
@@ -116,7 +135,10 @@ describe('laneRequestFields', () => {
     const effortOf = (task: AgentTask) => laneRequestFields(pickLane(task)).output_config?.effort;
     expect(effortOf('converse')).toBe('high');
     expect(effortOf('discover')).toBe('medium');
-    expect(effortOf('high-stakes-judgment')).toBe('xhigh');
+    // xhigh is a 400 on Opus 4.6. The lane still asks for it; the wire sends high.
+    const judgment = pickLane('high-stakes-judgment');
+    expect('effort' in judgment ? judgment.effort : undefined).toBe('xhigh');
+    expect(effortOf('high-stakes-judgment')).toBe('high');
     // The plan a parent is waiting on: Opus at `high` (Barton, 2026-10-11).
     expect(effortOf('plan')).toBe('high');
     expect(effortOf('classify')).toBe('high');
@@ -124,20 +146,23 @@ describe('laneRequestFields', () => {
     expect(effortOf('review')).toBe('high');
   });
 
-  it('never sends a thinking shape the lane model rejects', () => {
-    // `disabled` is a 400 on Sonnet 5.5 and Opus 5.5, `between_tools` on everything but
-    // Sonnet 5.5, and either thinking-off shape is a 400 above `high`.
+  it('never sends a thinking shape or effort the lane model rejects', () => {
+    // between_tools and xhigh are 400s on Sonnet 4.6 and Opus 4.6. Haiku 4.5
+    // also 400s on adaptive thinking and on any effort field.
     for (const task of AGENT_TASKS) {
       const { model, thinking, output_config } = laneRequestFields(pickLane(task));
-      if (thinking?.type === 'disabled') expect(model).toBe(HAIKU_MODEL);
-      if (thinking?.type === 'between_tools') expect(model).toBe(SONNET_MODEL);
-      if (thinking?.type !== 'adaptive') expect(output_config?.effort).not.toBe('xhigh');
+      expect(thinking?.type).not.toBe('between_tools');
+      expect(output_config?.effort).not.toBe('xhigh');
+      if (model === HAIKU_MODEL) {
+        expect(thinking).toEqual({ type: 'disabled' });
+        expect(output_config).toBeUndefined();
+      }
     }
   });
 
-  it('makes Opus with thinking disabled a type error', () => {
-    // @ts-expect-error — Opus 5.5 cannot disable thinking at any effort.
-    const lane: LaneConfig = { model: OPUS_MODEL, thinking: 'disabled', effort: 'low' };
+  it('makes between_tools on Opus a type error', () => {
+    // @ts-expect-error — between_tools is a 400 on Opus 4.6.
+    const lane: LaneConfig = { model: OPUS_MODEL, thinking: 'between_tools', effort: 'low' };
     expect(lane.model).toBe(OPUS_MODEL);
   });
 });
@@ -153,11 +178,15 @@ describe('structuredToolChoice', () => {
       type: 'auto',
       disable_parallel_tool_use: true,
     });
+    expect(structuredToolChoice(GEMINI_HYDROGEN_MODEL, 'x')).toEqual({
+      type: 'auto',
+      disable_parallel_tool_use: true,
+    });
   });
 });
 
 describe('withoutThinking', () => {
-  it('turns Sonnet 5.5 thinking off with between_tools, keeping the effort', () => {
+  it('turns Sonnet thinking off with between_tools, keeping the effort', () => {
     expect(withoutThinking(pickLane('converse'))).toEqual({
       model: SONNET_MODEL,
       thinking: 'between_tools',
@@ -170,7 +199,7 @@ describe('withoutThinking', () => {
     });
   });
 
-  it('turns Haiku 5.5 thinking off with disabled, clamping xhigh to high', () => {
+  it('turns Haiku thinking off with disabled, clamping xhigh to high', () => {
     expect(withoutThinking({ model: HAIKU_MODEL, thinking: 'adaptive', effort: 'xhigh' })).toEqual({
       model: HAIKU_MODEL,
       thinking: 'disabled',

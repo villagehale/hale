@@ -36,7 +36,7 @@ const envelope = {
   snippet: 'The Tuesday class starts at 4:30pm now',
 };
 
-/** A confident JEV "no": on a path that reached the gateway, Haiku would not run. */
+/** A confident JEV "no": on a path that reached the gateway, Gemini would not run. */
 const JEV_CONFIDENT_NO = {
   answers: { child_related: { choice: 'no', probabilities: { yes: 0.01, no: 0.99 } } },
   usage: { inputTokens: 20, outputTokens: 1 },
@@ -71,7 +71,7 @@ afterEach(() => {
 
 describe('triageEmail rollout', () => {
   it.each([undefined, '', ' \t\n ', 'invalid', 'shadow', 'current'])(
-    'keeps Haiku for model mode %j',
+    'keeps Gemini for model mode %j',
     async (raw) => {
       vi.stubEnv('HALE_TRIAGE_MODEL_MODE', raw);
       vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -93,7 +93,7 @@ describe('triageEmail rollout', () => {
     },
   );
 
-  it('uses Haiku when current mode is explicit, and names no refusal', async () => {
+  it('uses Gemini when current mode is explicit, and names no refusal', async () => {
     const currentClient = client(false);
     const result = await triageEmail(envelope, ['Ada'], currentClient, {
       modelMode: 'current',
@@ -107,12 +107,12 @@ describe('triageEmail rollout', () => {
 
 /**
  * VIL-556: a Gmail envelope may go to Jev, which is on the provider allowlist. Candidate
- * mode is the only switch that asks for it. Current mode stays on Haiku. This asserts
+ * mode is the only switch that asks for it. Current mode stays on Gemini. This asserts
  * ROUTING, not model behaviour: which transport is called, with nothing from the model
  * checked. The production flag stays `current`; flipping it is a later change.
  */
 describe('triageEmail · a Gmail envelope may go to Jev', () => {
-  it('candidate mode runs Jev and does not call Haiku when the choice is confident', async () => {
+  it('candidate mode runs Jev and does not call Gemini when the choice is confident', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const currentClient = client(true);
     const evaluateChoice = vi.fn(async () => ({
@@ -136,7 +136,7 @@ describe('triageEmail · a Gmail envelope may go to Jev', () => {
     expect(JSON.stringify(warn.mock.calls)).not.toContain(envelope.snippet);
   });
 
-  it('candidate set only in env reaches Jev once and does not call Haiku', async () => {
+  it('candidate set only in env reaches Jev once and does not call Gemini', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.stubEnv('HALE_TRIAGE_MODEL_MODE', 'candidate');
     const currentClient = client(true);

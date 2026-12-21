@@ -43,14 +43,14 @@ import {
  * notMineHints are family context the skill already requires, not mailbox content.
  * No body is sent. There is no keyword list. A kid verdict always escalates, because
  * the cheap choice cannot return `proactive` and a due-prompt must stay don't-text.
- * An adult or unsure verdict under 0.5, or a timeout, escalates too. Bedrock Haiku
- * 4.5 returns the full verdict. If Bedrock is not usable, the current judge runs.
- * Gateway Claude and direct Anthropic are not an escalation.
+ * An adult or unsure verdict under 0.5, or a timeout, escalates too. Gemini 4
+ * hydrogen on GCP returns the full verdict. If that call is not usable, the
+ * current judge runs. Claude is not an escalation.
  */
 
 export const FIRST_PASS_JEV_TIMEOUT_MS = 2_000;
 export const FIRST_PASS_JEV_MIN_CONFIDENCE = 0.5;
-const FIRST_PASS_ESCALATION_LABEL = 'bedrock:claude-haiku-4-5';
+const FIRST_PASS_ESCALATION_LABEL = 'gemini:gemini-4-hydrogen';
 
 function classifierProvider(): string {
   return GOOGLE_CONTENT_PROVIDERS.jev;
@@ -131,11 +131,10 @@ export function googleFirstPassClearance(
   return clearForProvider({ kind: 'google' }, provider, stage);
 }
 
-/** Bedrock Haiku is `bedrock`. A gemini escalation route is `gemini`. */
+/** The escalation route is Gemini. */
 function escalationClearanceProvider(): string {
-  return firstPassEscalationRoute().provider === 'gemini'
-    ? GOOGLE_CONTENT_PROVIDERS.gemini
-    : GOOGLE_CONTENT_PROVIDERS.bedrock;
+  firstPassEscalationRoute();
+  return GOOGLE_CONTENT_PROVIDERS.gemini;
 }
 
 /**
@@ -219,7 +218,7 @@ function escalationLabel(): string {
   }
 }
 
-/** Adult and unsure only. A kid verdict never stops at Jev: Haiku sets proactive. */
+/** Adult and unsure only. A kid verdict never stops at Jev: the escalation sets proactive. */
 function jevVerdict(choice: Exclude<KidVerdictValue, 'kid'>, ref: string): Verdict {
   return {
     ref,

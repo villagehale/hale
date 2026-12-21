@@ -1,4 +1,4 @@
-import { BEDROCK_FAILOVER_MODEL, resolveTaskFallback, resolveTaskRoute } from '@hale/agent';
+import { PARENT_REPLY_FAILOVER_MODEL, resolveTaskFallback, resolveTaskRoute } from '@hale/agent';
 import { describe, expect, it } from 'vitest';
 import { coachReplyRouteEnv, servedParentReplyModel } from './coach-reply-route';
 
@@ -25,7 +25,7 @@ describe('coach parent reply route', () => {
     expect(servedParentReplyModel({ VERCEL_ENV: 'production' })).toBe('gemini-4-hydrogen');
   });
 
-  it('fails a hydrogen miss over to Bedrock Opus and leaves the route on hydrogen', () => {
+  it('fails a hydrogen miss over to Bedrock Sonnet 4.6 and leaves the route on hydrogen', () => {
     const env = coachReplyRouteEnv({ GEMINI_API_KEY: 'AQ.test' });
     expect(resolveTaskRoute('parent_reply', env)).toMatchObject({
       provider: 'gemini',
@@ -33,7 +33,7 @@ describe('coach parent reply route', () => {
     });
     expect(resolveTaskFallback('parent_reply', env)).toMatchObject({
       provider: 'bedrock',
-      model: BEDROCK_FAILOVER_MODEL,
+      model: PARENT_REPLY_FAILOVER_MODEL,
     });
     expect(servedParentReplyModel(env)).toBe('gemini-4-hydrogen');
   });

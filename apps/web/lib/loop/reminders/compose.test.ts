@@ -455,7 +455,7 @@ describe('composeReminderTexts names why nothing was written (VIL-563)', () => {
       expect(run).toMatchObject({
         familyId: 'fam-1',
         agentName: 'reminder-voice',
-        modelUsed: 'claude-sonnet-5-5',
+        modelUsed: 'claude-sonnet-4-6',
         status: 'failed',
         promptTokens: 0,
         completionTokens: 0,
@@ -626,13 +626,13 @@ describe('composeReminderTexts names why nothing was written (VIL-563)', () => {
     });
     expect(create).toHaveBeenCalledTimes(1);
     expect(runs).toHaveLength(1);
-    // Sonnet at $2 in and $10 out per MTok: 1000 x 2 / 1e6 + 100 x 10 / 1e6.
+    // Sonnet 4.6 at $3 in and $15 out per MTok: 1000 x 3 / 1e6 + 100 x 15 / 1e6.
     expect(runs[0]).toMatchObject({
       agentName: 'reminder-voice',
       status: 'completed',
       promptTokens: 1000,
       completionTokens: 100,
     });
-    expect(runs[0]?.costUsd).toBeCloseTo(0.003, 9);
+    expect(runs[0]?.costUsd).toBeCloseTo(0.0045, 9);
   });
 });

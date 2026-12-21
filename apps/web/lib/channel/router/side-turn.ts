@@ -228,6 +228,17 @@ const queued = (why: SideTurnQueuedWhy): Queued => ({ kind: 'queued', why });
  * Watch for texts behind a running 1:1 turn, from the moment its burst plan is decided.
  * Dark, or a turn that is not 1:1, returns before any read, timer or write.
  */
+/**
+ * A side send waits until the turn already running has finished its own outbound.
+ * The promise is released in that turn's finally, before the watch is stopped.
+ */
+export function sendAfterEarlier<T>(
+  earlier: Promise<void>,
+  send: (reply: SideReply) => Promise<T>,
+): (reply: SideReply) => Promise<T> {
+  return (reply) => earlier.then(() => send(reply));
+}
+
 export function watchSideTurns(
   deps: ChannelRouterDeps,
   running: ChannelMessageReceivedJob,

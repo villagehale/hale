@@ -1,4 +1,6 @@
 export declare const GEMINI_ATTEMPT_CAP_MS: 8000;
+export declare const PAGE_TEXT_LIMIT: 8000;
+export declare function flushGeminiStaticCache(): Promise<void>;
 export declare const DEFAULT_GEMINI_RUNTIME_MODEL: string;
 export declare const RETIRED_GEMINI_MODELS: readonly string[];
 export declare function liveGeminiModel(model: string): string;
@@ -21,6 +23,8 @@ export declare function createGeminiClient(options?: {
   maxRetries?: number;
   fetch?: typeof fetch;
   taskClass?: string;
+  /** After a successful generateContent, store system+tools for the next call. */
+  contextCache?: boolean;
 }): {
   messages: {
     create: (params: unknown, options?: unknown) => Promise<unknown>;

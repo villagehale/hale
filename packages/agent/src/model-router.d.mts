@@ -17,6 +17,11 @@ export interface TaskRoute extends ProviderModel {
   source: string;
 }
 
+/** Parent-reply Bedrock peer. Other classes stay on the Opus failover. */
+export const PARENT_REPLY_FAILOVER_MODEL: 'us.anthropic.claude-sonnet-4-6';
+export const PARENT_REPLY_FAILOVER_TIMEOUT_MS: 25000;
+export const PARENT_REPLY_FAILOVER_THINKING_TOKENS: 2048;
+
 export function parseProviderModel(spec: string, label: string): ProviderModel;
 
 export function resolveTaskRoute(
@@ -119,6 +124,8 @@ export function createRoutedClient(options?: {
   random?: () => number;
   /** False skips the cross-provider peer. The caller owns the next step. */
   failover?: boolean;
+  /** Coach turns ask Gemini to cache the static system after the first call. */
+  contextCache?: boolean;
 }): import('@anthropic-ai/sdk').default;
 
 /**

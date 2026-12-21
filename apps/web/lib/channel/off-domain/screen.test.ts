@@ -182,7 +182,7 @@ describe('createInboundLaneScreen · every failure hands the turn to the coach',
   });
 
   it.each([undefined, '', ' \t\n ', 'invalid', 'shadow', 'current'])(
-    'keeps Haiku for model mode %j',
+    'keeps Gemini for model mode %j',
     async (raw) => {
       vi.stubEnv('HALE_INBOUND_SCREEN_MODEL_MODE', raw);
       const evaluateChoice = vi.fn();
@@ -228,7 +228,7 @@ describe('createInboundLaneScreen · every failure hands the turn to the coach',
     expect(() => assertClearance(clearance, GOOGLE_CONTENT_PROVIDERS.jev)).not.toThrow();
   });
 
-  it('falls back to Haiku on a low-confidence JEV reading', async () => {
+  it('falls back to Gemini on a low-confidence JEV reading', async () => {
     const screen = createInboundLaneScreen(
       clientReturning({ lane: 'in_domain', category: 'none', reason: 'fallback' }),
       {

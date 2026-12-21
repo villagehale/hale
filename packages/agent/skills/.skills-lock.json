@@ -93,7 +93,7 @@
   },
   "browser-use-plan-signup.md": {
     "file": "browser-use-plan-signup.md",
-    "sha256": "87c30b9583f2eed0c47b781efaff792a7872720e44f5c05b86482c61b785f010"
+    "sha256": "f94f973dcf40762be87137a8f06f593f0d8a35ea27efb1a7b65ac30d671a65f6"
   },
   "browser-use-price-unstated.md": {
     "file": "browser-use-price-unstated.md",
@@ -109,7 +109,7 @@
   },
   "browser-use-signup.md": {
     "file": "browser-use-signup.md",
-    "sha256": "e2cb5b743ffa7fc68705fe0a5d192fea2995fa827bfa4b71e9ced856017cbbd2"
+    "sha256": "af176dee3aba0919e839cf49b0e58ac3161f65eb93734d032e4590033577090d"
   },
   "browser-use-takeover-resume.md": {
     "file": "browser-use-takeover-resume.md",
@@ -145,7 +145,7 @@
   },
   "capability-table.md": {
     "file": "capability-table.md",
-    "sha256": "cd9ffa5f001f3511ec96ba2ac4c150fa27657600cc6cdbbdf5900befac57572a"
+    "sha256": "f9af31d8c939c0d865e28a1a2de054dca6b43910aeeffeff3c2c8b609a7a8da0"
   },
   "caregiver-reminder.md": {
     "file": "caregiver-reminder.md",
@@ -189,7 +189,7 @@
   },
   "coach-channel-sms.md": {
     "file": "coach-channel-sms.md",
-    "sha256": "674a7a90eeee3e4f77dc05b7c4e260c803838c0621588acd746f92fa23f692b1"
+    "sha256": "defbdeaf5adf9529e3b5d274f903c60757ac84f63391f957905173a4edfc4468"
   },
   "coach-fact-source.md": {
     "file": "coach-fact-source.md",
@@ -389,7 +389,7 @@
   },
   "first-text-friend.md": {
     "file": "first-text-friend.md",
-    "sha256": "c9eccce64d4272d80b6b554b9551357a495bfed077b1c635a362afce41b09510"
+    "sha256": "d2d1ec732e74c3985b47d979601767219dd5de976468dcc074faa96d8872f0b2"
   },
   "flood-line.md": {
     "file": "flood-line.md",
@@ -925,7 +925,7 @@
   },
   "signup-outcome-reply.md": {
     "file": "signup-outcome-reply.md",
-    "sha256": "0c18c96cd52b3037e5543f3ae3c38d9312537822f87345c1e0cd7db5436f0536"
+    "sha256": "51688b56bbcdfaf4884434a4dc30c9b87c36806a72293bcada9f831888698537"
   },
   "signup-page-words.md": {
     "file": "signup-page-words.md",

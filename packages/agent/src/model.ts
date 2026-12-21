@@ -8,18 +8,25 @@
  */
 
 /**
- * Every lane runs on the Claude 5.5 generation (founder directive 2026-10-11: no
- * exceptions, no fallback to an older model). The ids are tier names, not version
- * names, so the next generation is again one edit here.
+ * The ids `BEDROCK_MODELS` in claude-provider.mjs routes. Claude 5.5 is not on
+ * this account. Haiku 4.5, Sonnet 4.6, and Opus 4.6 are the short keys, not geo
+ * profiles.
  */
-export const HAIKU_MODEL = 'claude-haiku-5-5';
-export const SONNET_MODEL = 'claude-sonnet-5-5';
-export const OPUS_MODEL = 'claude-opus-5-5';
+export const HAIKU_MODEL = 'claude-haiku-4-5';
+export const SONNET_MODEL = 'claude-sonnet-4-6';
+export const OPUS_MODEL = 'claude-opus-4-6';
 export const DEEPSEEK_MODEL = 'deepseek/deepseek-v4.1-flash';
 /**
- * The crisis said-line writer only. Not a task lane: Bedrock refuses Claude 5.5
- * on this account, and Sonnet 4.6 is the Claude id Bedrock serves. No other
- * caller uses it. Sonnet 4.6 does not accept `between_tools` or `output_config.effort`.
+ * Gemini 4 hydrogen on Google's Gemini API. Email-alert and Kat
+ * classifier/judge calls use {@link geminiHydrogenLane}. The skill still
+ * declares its task; these call sites override the tier. $1.50 / $7.50 per
+ * MTok. Not Gateway Gemini, and not `gemini-3.8-flash`.
+ */
+export const GEMINI_HYDROGEN_MODEL = 'gemini-4-hydrogen';
+/**
+ * The crisis said-line writer. Same Bedrock id as {@link SONNET_MODEL}. The
+ * `line: 'crisis'` mark is what keeps its request (thinking off, no effort)
+ * distinct from a Sonnet task lane.
  */
 export const CRISIS_LINE_MODEL = 'claude-sonnet-4-6';
 
@@ -28,14 +35,15 @@ export const CRISIS_LINE_MODEL = 'claude-sonnet-4-6';
  * it. Opus rather than Sonnet because those suites run their subject on Sonnet, and a
  * model grading its own output is not a second opinion.
  */
-export const JUDGE_MODEL = 'claude-opus-5-5';
+export const JUDGE_MODEL = 'claude-opus-4-6';
 
 export type ModelId =
   | typeof HAIKU_MODEL
   | typeof SONNET_MODEL
   | typeof OPUS_MODEL
   | typeof DEEPSEEK_MODEL
-  | typeof CRISIS_LINE_MODEL;
+  | typeof CRISIS_LINE_MODEL
+  | typeof GEMINI_HYDROGEN_MODEL;
 
 /**
  * A skill declares the KIND of work it does, not a model id. The harness picks
@@ -98,39 +106,51 @@ export type Effort = 'low' | 'medium' | 'high' | 'xhigh';
 /**
  * A lane: the model plus the reasoning knobs that belong to it.
  *
- * The union is the point: each 5.5 tier accepts a different thinking-off shape, and
- * the wrong one is a 400, so every 400 shape is unrepresentable rather than merely
- * discouraged (claude-api docs, Claude 5.5 migration guides, 2026-10):
+ * The lane table still names the thinking the task wants. {@link laneRequestFields}
+ * maps that onto what Bedrock 4.x accepts (claude-provider `shapeBedrockRequest`
+ * does the same for a body that skipped the lane):
  *
- *  - Haiku 5.5 accepts `thinking: disabled`, but only at effort `high` or below.
- *  - Sonnet 5.5 rejects `disabled`; its thinking-off shape is `between_tools`, also
- *    `high` or below, and no other model accepts `between_tools`.
- *  - Opus 5.5 cannot turn thinking off at all; effort is its only control.
+ *  - Haiku 4.5 400s on adaptive thinking and on `output_config.effort`. The wire
+ *    is `thinking: disabled` with no effort field.
+ *  - Sonnet 4.6 and Opus 4.6 accept adaptive and disabled, and effort
+ *    `low` | `medium` | `high` | `max`. `between_tools` and `xhigh` are 400s, so
+ *    the wire uses `disabled` and `high`.
  *
  * Thinking is spelled out on every lane rather than left to the model default,
- * because on Haiku 5.5 an omitted `thinking` means adaptive at `medium` — and since
- * `max_tokens` caps thinking AND reply text together, inheriting that on a lane
- * budgeted at 128 tokens is how a reply silently truncates.
+ * because an omitted `thinking` is not a stable "off". `max_tokens` caps thinking
+ * and reply text together, so a lane budgeted at 128 tokens has to say which.
  */
 export type LaneConfig =
   | { model: typeof DEEPSEEK_MODEL; thinking: 'disabled' }
+  | { model: typeof GEMINI_HYDROGEN_MODEL; thinking: 'disabled'; effort: 'low' }
   | { model: typeof HAIKU_MODEL; thinking: 'adaptive'; effort: Effort }
   | { model: typeof HAIKU_MODEL; thinking: 'disabled'; effort: ThinkingOffEffort }
   | { model: typeof SONNET_MODEL; thinking: 'adaptive'; effort: Effort }
   | { model: typeof SONNET_MODEL; thinking: 'between_tools'; effort: ThinkingOffEffort }
   | { model: typeof OPUS_MODEL; thinking: 'adaptive'; effort: Effort };
 
-/** Crisis replies only. Thinking off, and no effort field: Sonnet 4.6 rejects both 5.5 shapes. */
+/** Crisis replies only. Thinking off, and no effort field on the wire. */
 export type CrisisLineLane = {
   model: typeof CRISIS_LINE_MODEL;
   thinking: 'disabled';
   effort: 'low';
+  line: 'crisis';
 };
 
 export type AnyLane = LaneConfig | CrisisLineLane;
 
 export function crisisLineLane(): CrisisLineLane {
-  return { model: CRISIS_LINE_MODEL, thinking: 'disabled', effort: 'low' };
+  return { model: CRISIS_LINE_MODEL, thinking: 'disabled', effort: 'low', line: 'crisis' };
+}
+
+/**
+ * Email-alert writer, appointment judge, sentinel triage/extract, the
+ * kid-item classifier, and the Kat inbound screen. Thinking off so Gemini
+ * uses thinkingLevel low. Jev stays the candidate / first-pass path where it
+ * already was. Not a task-table edit: other skills on these tasks stay put.
+ */
+export function geminiHydrogenLane(): Extract<LaneConfig, { model: typeof GEMINI_HYDROGEN_MODEL }> {
+  return { model: GEMINI_HYDROGEN_MODEL, thinking: 'disabled', effort: 'low' };
 }
 
 /** Thinking-off shapes are a 400 above `high` on every tier that has one. */
@@ -165,11 +185,11 @@ const TASK_LANE: Record<AgentTask, LaneConfig> = {
   // plan's p95 at 34 s (Barton, 2026-10-11).
   plan: { model: OPUS_MODEL, thinking: 'adaptive', effort: 'high' },
 
-  // Haiku lanes. Effort is Haiku 5.5's lever: with thinking off, the acknowledge and
-  // answer lanes failed evals that adaptive at `medium` passes (re-record 2026-10-11), and
-  // forceToolJson re-asks thinking-off any structured turn that spends its budget
-  // thinking. `low` where the answer is a bool. The phone call keeps thinking off: a
-  // parent holding the line hears time-to-first-token, and it writes about forty words.
+  // Haiku lanes. The table still names the effort the task wants. Haiku 4.5
+  // 400s on adaptive thinking and on effort, so the wire drops both
+  // (laneRequestFields). `low` where the answer is a bool. The phone call keeps
+  // thinking off: a parent holding the line hears time-to-first-token, and it
+  // writes about forty words.
   'simple-lookup': { model: HAIKU_MODEL, thinking: 'adaptive', effort: 'low' },
   triage: { model: HAIKU_MODEL, thinking: 'adaptive', effort: 'low' },
   screen: { model: HAIKU_MODEL, thinking: 'adaptive', effort: 'medium' },
@@ -210,9 +230,14 @@ export interface LaneRequestFields {
   providerOptions?: { gateway: { zeroDataRetention: true } };
 }
 
+/** Sonnet 4.6 and Opus 4.6 accept `max`, not `xhigh`. `high` is the nearest level they share with the lane table. */
+function wireEffort(effort: Effort): Exclude<Effort, 'xhigh'> {
+  return effort === 'xhigh' ? 'high' : effort;
+}
+
 export function laneRequestFields(lane: AnyLane): LaneRequestFields {
-  if (lane.model === CRISIS_LINE_MODEL) {
-    return { model: CRISIS_LINE_MODEL, thinking: { type: 'disabled' } };
+  if ('line' in lane && lane.line === 'crisis') {
+    return { model: lane.model, thinking: { type: 'disabled' } };
   }
   if (lane.model === DEEPSEEK_MODEL) {
     return {
@@ -221,16 +246,25 @@ export function laneRequestFields(lane: AnyLane): LaneRequestFields {
       providerOptions: { gateway: { zeroDataRetention: true } },
     };
   }
+  // Gemini 4 400s on an effort field. Thinking off is thinkingLevel low.
+  if (lane.model === GEMINI_HYDROGEN_MODEL) {
+    return { model: lane.model, thinking: { type: 'disabled' } };
+  }
+  // Haiku 4.5 400s on adaptive thinking and on effort. The lane table can still
+  // say adaptive; the wire cannot.
+  if (lane.model === HAIKU_MODEL) {
+    return { model: lane.model, thinking: { type: 'disabled' } };
+  }
   return {
     model: lane.model,
-    thinking: { type: lane.thinking },
-    output_config: { effort: lane.effort },
+    thinking: { type: lane.thinking === 'adaptive' ? 'adaptive' : 'disabled' },
+    output_config: { effort: wireEffort(lane.effort) },
   };
 }
 
 /**
- * Whether the model accepts a forced `tool_choice` (`tool` / `any`). Sonnet 5.5 and
- * Opus 5.5 return a 400 for both; Haiku 5.5 accepts them.
+ * Whether the model accepts a forced `tool_choice` (`tool` / `any`). Only Haiku
+ * is forced. Sonnet and Opus stay on `auto`.
  */
 export function acceptsForcedToolChoice(model: ModelId): boolean {
   return model === HAIKU_MODEL;
@@ -253,15 +287,16 @@ export function structuredToolChoice(
 /**
  * The same lane with as little thinking as the tier allows.
  *
- * The re-ask shape for a step that spent its whole `max_tokens` thinking: on Haiku 5.5
- * that is `disabled` and on Sonnet 5.5 `between_tools`, the shapes on which the budget
- * cannot be spent reasoning (`xhigh` clamps to `high`, because both are a 400 above it).
- * Opus 5.5 cannot turn thinking off, so its least-thinking form is effort `low`. Null
- * when the lane is already there — a re-ask at the same shape buys the same completion
- * twice.
+ * The re-ask lane for a step that spent its whole `max_tokens` thinking.
+ * Haiku returns thinking disabled. Sonnet returns `between_tools`, which
+ * {@link laneRequestFields} sends as `disabled` (Sonnet 4.6 400s on
+ * `between_tools`). Opus stays adaptive and drops to effort `low`. `xhigh`
+ * clamps to `high`. Null when the lane is already there — a re-ask at the same
+ * shape buys the same completion twice.
  */
 export function withoutThinking(lane: AnyLane): LaneConfig | null {
-  if (lane.model === CRISIS_LINE_MODEL || lane.model === DEEPSEEK_MODEL || lane.thinking !== 'adaptive') {
+  if ('line' in lane && lane.line === 'crisis') return null;
+  if (lane.model === DEEPSEEK_MODEL || lane.thinking !== 'adaptive') {
     return null;
   }
   const effort = lane.effort === 'xhigh' ? 'high' : lane.effort;

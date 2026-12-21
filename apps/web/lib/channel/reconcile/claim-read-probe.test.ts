@@ -106,7 +106,7 @@ describe('runClaimReadWarm', () => {
       ],
     });
     const [first, second] = create.mock.calls.map(([body]) => body as Record<string, unknown>);
-    expect(first?.thinking).toEqual({ type: 'adaptive' });
+    expect(first?.thinking).toEqual({ type: 'disabled' });
     expect(second?.thinking).toEqual({ type: 'disabled' });
     expect(second?.messages).toEqual(first?.messages);
     expect(second?.output_config).toMatchObject({
