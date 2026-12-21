@@ -6,6 +6,7 @@ import {
   geminiAttemptCapMs,
   geminiAttemptTimeoutMs,
   geminiRequestBody,
+  geminiRetrySleepMs,
   liveGeminiModel,
 } from './gemini-provider.mjs';
 import { createRoutedClient, resetProviderCircuits } from './model-router.mjs';
@@ -542,6 +543,13 @@ describe('Gemini attempt budget', () => {
     expect(seen).toEqual([30_000, 5_000, 8_000]);
   });
 
+  it('keeps the Prod retry backoff and skips that sleep under the test runner', () => {
+    expect(geminiRetrySleepMs({})).toBe(400);
+    expect(geminiRetrySleepMs({ NODE_ENV: 'production' })).toBe(400);
+    expect(geminiRetrySleepMs({ VITEST: 'true' })).toBe(0);
+    expect(geminiRetrySleepMs({ NODE_ENV: 'test' })).toBe(0);
+  });
+
   it('retries a 503 once when budget remains, and does not retry a caller abort', async () => {
     let n = 0;
     const { calls, impl } = fakeFetch(() => {
@@ -565,10 +573,12 @@ describe('Gemini attempt budget', () => {
       max_tokens: 8,
       messages: [{ role: 'user' as const, content: 'hi' }],
     };
+    const started = Date.now();
     await expect(client.messages.create(params)).resolves.toMatchObject({
       content: [{ type: 'text', text: 'ok' }],
     });
     expect(calls).toHaveLength(2);
+    expect(Date.now() - started).toBeLessThan(200);
 
     const aborted = new AbortController();
     aborted.abort();

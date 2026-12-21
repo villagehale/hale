@@ -83,6 +83,19 @@ export function geminiAttemptTimeoutMs(callerTimeout, env = process.env, taskCla
  */
 const GEMINI_CAP_BOUNDARY_MS = 250;
 const GEMINI_RETRY_BACKOFF_MS = 400;
+
+/**
+ * Sleep before the one Gemini retry. Prod waits 400ms. Vitest sets `VITEST`
+ * and `NODE_ENV=test`; a suite that cannot reach Gemini would otherwise spend
+ * that wait on every failed call and blow the 5s test timeout. The retry
+ * itself still runs. The budget gate still uses the Prod 400ms, so a short
+ * caller timeout still fails over instead of retrying.
+ */
+export function geminiRetrySleepMs(env = process.env) {
+  if (env?.VITEST === 'true' || env?.NODE_ENV === 'test') return 0;
+  return GEMINI_RETRY_BACKOFF_MS;
+}
+
 const API_HOST = 'https://generativelanguage.googleapis.com';
 // Gemini counts thinking inside maxOutputTokens; Claude-sized budgets (400) would be
 // spent thinking. A floor keeps the visible text the call site asked for.
@@ -725,6 +738,7 @@ export function createGeminiClient(options = {}) {
     const callStarted = Date.now();
     const budgetMs = requestOptions.timeout ?? timeout;
     const backoffMs = (nextAttempt) => GEMINI_RETRY_BACKOFF_MS * 2 ** (nextAttempt - 1);
+    const sleepMs = geminiRetrySleepMs();
     const remainingMs = () => budgetMs - (Date.now() - callStarted);
     const canRetry = (attempt) =>
       attempt < retries &&
@@ -758,7 +772,7 @@ export function createGeminiClient(options = {}) {
         const mapped = transportError(err, signal, requestOptions.signal, cap);
         if (canRetry(attempt) && retryableTransport(mapped)) {
           attempt += 1;
-          await new Promise((resolve) => setTimeout(resolve, backoffMs(attempt)));
+          await new Promise((resolve) => setTimeout(resolve, sleepMs));
           continue;
         }
         throw mapped;
@@ -767,7 +781,7 @@ export function createGeminiClient(options = {}) {
       const payload = await response.json().catch(() => ({}));
       if (canRetry(attempt) && retryable(response.status)) {
         attempt += 1;
-        await new Promise((resolve) => setTimeout(resolve, backoffMs(attempt)));
+        await new Promise((resolve) => setTimeout(resolve, sleepMs));
         continue;
       }
       throw apiError(response.status, payload, response.headers);

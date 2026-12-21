@@ -7,6 +7,7 @@ export declare function geminiAttemptTimeoutMs(
   env?: Record<string, string | undefined>,
   taskClass?: string,
 ): number;
+export declare function geminiRetrySleepMs(env?: Record<string, string | undefined>): number;
 export declare const DEFAULT_GEMINI_RUNTIME_MODEL: string;
 export declare const RETIRED_GEMINI_MODELS: readonly string[];
 export declare function liveGeminiModel(model: string): string;
