@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_bdrk_sozhs4lugnj7vjd6ysv7nvlhvntxk3gk67ioxmqnfxk5oignr33q",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The grocery list \"قائمة المشتريات\" has two items:\n1. حليب (milk) - added by ليلى\n2. خبز (bread) - added by ليلى\n\nI should respond in Levantine Arabic as the user wrote in that dialect.",
+        "signature": "ErYDCnwIJBABGAIqQLFPvV3eFh38Snucw9XcnNPieF+6b7hD3LWPHYZzf5/EWKxaxazy/jhpPPG6lNHOIdTs1muH3IBa+/e2NDH1BEAyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAcqEptkGEgzC+NRhhKZtNcOufCAaDMEMmXcJxDzUw8RVbyIwugdV6gdRtj8MiXlQRo+J2a6MREajPyw39e5RmKLtK0PZesSC6mLk8U7orFd7UtIsKucBKbKswvMYl8Th1iADKITzWnKmjdkux0OHNLjYODbWkfPHzd0NaEONZwpVlSJutmyTlmOpjH0B5f9LFmWdpXF6M+kmgtdF/xi/AviT5yneVP+RF/avoIhFpyNn5kdLPihuzh+9RO5NlTH4F9vUW1ClEOrb1wXo3CESGyB9xC5JE2ZSGcoFCwHoiZxD92hfSPceteQ8lnfZkJx18wBcFuKZgW0dnwqKcExOLGFHcDal4/N5F0+OyDiMzbM/DvV9esw202utWoCszpGPNVbGtld6yq0due7dvJ1mNXgVHfUTjqxRYl/Zf0XMGAE="
+      },
+      {
+        "type": "text",
+        "text": "في عندك حليب وخبز، ضافتهم ليلى."
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 225,
+      "cache_read_input_tokens": 17553,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 225,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 108,
+      "output_tokens_details": {
+        "thinking_tokens": 79
+      },
+      "service_tier": "standard"
+    }
+  }
+}

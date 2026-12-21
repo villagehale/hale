@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_bdrk_c6xw4n2brkbnmitfcy3xk4mxvee6veemmw535jxs2ygennefsfyq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent is saying they need sunscreen and the kids' swimsuits for a trip. They want to add these to a list. Let me check what lists exist first.",
+        "signature": "EvMCCnwIJBABGAIqQEIANRD2swZgzyYEuk7SMa3hy26+axb62O44ACtXgLi7M9kP91fHBT1bwhZxNeCvw16AgR+tkKXnDFQtnPbX4bMyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAfuCptkGEgyvMaSo/g3fXjjAvQkaDAmo8kUq34CG0hJvnSIwRJR+4q94smKHjKW3G4M4ZUtUgTNYRWi+/0WnZ3hYrDMtrJSu9kvAFe4sYDUpgN+bKqQBJ3hD5QKjCpR+veGoT2xBuftUITenU00mft7zhcL4TugSTSOih7RwRbADLRhxervDdeCJPIF3fTubLvGAcqUoCex2fDAocKMsWSNJGa8gw5YApuKcaBpHugWWikKSvozmbT0Rxz9YI6HiN692K/ZyM2MUddLFCb0ZHaKNo+OhHdlHe8n86l0R8ot6qZdx39u2GXLPTG92RQcaxG5sDL2fHTm8bRoYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_018yqF8RAmcfYEet781cCYG8",
+        "name": "list_group_lists",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 617,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 16835,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 89,
+      "output_tokens_details": {
+        "thinking_tokens": 48
+      },
+      "service_tier": "standard"
+    }
+  }
+}

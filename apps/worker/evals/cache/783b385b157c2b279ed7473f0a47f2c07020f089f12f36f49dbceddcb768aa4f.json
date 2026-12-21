@@ -1,0 +1,39 @@
+{
+  "response": {
+    "id": "msg_bdrk_qr4ldv55frdbjmfmq2ghjac7lhngumiule3a53watxx6773sc24q",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent wants to add eggs and soy sauce to the shopping list, and also wants to know what else is on the shopping list. Let me first check the shopping list, then add the items.\n\nLet me call list_group_lists first to see what's on the shopping list.",
+        "signature": "EtwDCnwIJBABGAIqQFDxELC5ZtF4+BvvsSbmxRVZMChtMm3Ombvct2U8NFe3stJIeij/DTTil7JSoAeB/fkym2veA/CNfYtLrNi1qxAyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAdKBptkGEgx7+gqD/WJOiZ/z4FoaDOERCM8/KOJQZHMdlCIwShXTQfV9Enlvc1zoa9pW1JWKz9OAdDK+Ky4QkQ+id63iSHmjavLdLsRvVQi9QzMvKo0CvNFIi25U0XDCuRZq5utN1J5BYh3sNsLmXlUV15m5bB/xYP0nns/ZDUW36kPZ9FA49r0bWCiSPx/B3zuaEJ0URM8JxdKswY8Y7tV40+WzzuM0dlzLlv23T9koVv6j+TT6eSLWydDn8uYVt1smIuJRJPzdtTwT14VGchXgJRnCiyAUkSGR90D5JfVMxjoah27rk325KeCWoCJzpM1lwqVG8WHMYZgm9Pc1YLNF32NUMxk0NnI+2ujUSaQlONnE6WtRKTWTrFWPzVebGZXPf9HyUETy82Mxs2mpsBJruYQcZzlliyNU5gXeshnYFVwy+fYXROBFSwF6if8MeKGILtGKeyYSeES3uWwL9BobhMMYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_012WF6begRt8TfiZtENQoiTj",
+        "name": "list_group_lists",
+        "input": {
+          "listName": "购物清单"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 591,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 16835,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 134,
+      "output_tokens_details": {
+        "thinking_tokens": 72
+      },
+      "service_tier": "standard"
+    }
+  }
+}

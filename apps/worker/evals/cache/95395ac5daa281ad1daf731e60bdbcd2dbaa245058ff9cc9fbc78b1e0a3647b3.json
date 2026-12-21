@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_bdrk_mya7gqsfs2b7uhdjl3lmef2muwpu62rkrbmt4rzdimxuaftj336a",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent said \"お米買ったよ\" which means \"I bought rice\" in Japanese. This is a group chat context. They're saying they bought rice, which likely means rice was on a shared list. Let me check the group lists first to see if rice was on a list, and then check it off.\n\nLet me first check the group lists to see if rice is on there.",
+        "signature": "ErIECnwIJBABGAIqQBHpUGkfKq5ShIgUu+kuauljaG5slGjDcBosDauHk6h5Uk3lzkyh5U9y53irU8nvdXk9zE8o49PbKdXv8G3mE4syEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAfKCptkGEgwpqFTAuLIIxnfcUDMaDHacxBt2/FO07tQHVCIwgXWWwYw1iNo+PjS/ZhvKfe8KdgoPTCZOkzBFkI1QxytTLl7Vr2xgnnrbgLFRxIYIKuMC4Z/Rz6L386Os8yrcb7v9K1YSu4mH0/I5fFzraZnlGkwBJ9a/Oj/b50WTcbWNInBanTGuhDGlBigx/CBAlKefvS4iptNOrWd7/dHD3IogbfLsMU5a/WUMp6OghOnnU8SHbtujmX8QN+836yWMk3kbpuuzsPhHp85kwxxeJ+g7vA1hSn2H2Xs/QQFUH1QqAiCL1xr1A8RWFUWtNwbpcv39QEkYWUzfP5hGPxYiYiM4LUxSSeKJBbxaTOLbsAIQHllcXn7IXSzl5Dk4Xim+CfpI+mS2JpH+1MQu4j0S2w2EEqQ/14EJ/k3GwO887xV7gUM1MertXdkuhOfSlnzEuJjxieOPN57+4lwMVQrrkrLnWm7TfkYySL+7y9SCf9LuAkgB5Uam7KNI8S1rmDH5ZpJS6Ytk/QlkmWglofzPNZPYqJyjW10ael1oJR+UJFQwRXED1IClqqbFNP76zNsMdckLWO7TPRgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01Ujqh9oUythcrTzycsLxPkx",
+        "name": "list_group_lists",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 550,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 16835,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 137,
+      "output_tokens_details": {
+        "thinking_tokens": 96
+      },
+      "service_tier": "standard"
+    }
+  }
+}

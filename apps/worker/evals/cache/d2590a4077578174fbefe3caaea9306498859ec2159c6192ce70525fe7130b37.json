@@ -1,0 +1,15 @@
+{
+  "value": {
+    "messages": [
+      "I've added the swim lesson to the household calendar. It's Saturday, Nov 7 from 10:00 a.m. to 11:00 a.m. at Riverside Y, 120 Main St, Toronto.",
+      "Ana and Sam, tap the link below to add it to your own calendar:\n\nhttps://app.villagehale.com/api/ics/event/5d0e3a52-1b7c-4f0e-9a51-0c3f7b2a9e41.Qm9vZ3lHcm91cA"
+    ]
+  },
+  "latencyMs": 953,
+  "usage": {
+    "input_tokens": 1198,
+    "output_tokens": 148,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

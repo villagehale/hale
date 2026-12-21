@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_bdrk_cmkjhrw7vkmv2q54syxq6bux4j5sdd3czkq3gal2oaaqgavyd2ha",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01MJ6oM4ajGPP1zgeGEc4zwG",
+        "name": "add_to_group_list",
+        "input": {
+          "listName": "Soccer snacks",
+          "items": [
+            "juice boxes",
+            "orange slices"
+          ]
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 796,
+      "cache_read_input_tokens": 16835,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 796,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 85,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard"
+    }
+  }
+}

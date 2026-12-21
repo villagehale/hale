@@ -1,0 +1,43 @@
+{
+  "response": {
+    "id": "msg_bdrk_ec3pvluwbp5a5nzion2zz66du5vozcp2a3bnjfe6gprf3ifkmlaa",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The shopping list has one item: 牛奶 (milk), added by 伟. Now I need to add 鸡蛋 (eggs) and 酱油 (soy sauce) to the list.",
+        "signature": "EuACCnwIJBABGAIqQOFIehOlJIgroI9UPN1dywaclfhdXlpwc/PpQ8F8RcQlzJUktBJQoJnjuLYKj0i7HMvFLntpUBV3lRelO3ybbhcyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAdOBptkGEgyxLr6Meyq8KoaOEA0aDLUomluX2BJLVW4T0yIwusslJK41QS+szlcBhD0HoCDKaFxPQGp8M2sZ9qlhjniPudeMpxjXWaolmpnshKXrKpEBZYhvLU0Rxm8uQGVHYRSpXseXB3sF/2//zsfPvhoFotALPUwTrLE6bdESu8S0uTjUEQgyOH9SUWF3jnXTj5KE5L1K6FddU3y96AUQEO7xF4ZgRXxIvKr3lDAZh++TCUAq9T+2/0U3Nm4xat+FSeWCsgPaQuwuDodxl8yBGtkWaijKyGZE6ruEZjRJga1moypjWBgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01JEb654h43K4tUhjzzC31AG",
+        "name": "add_to_group_list",
+        "input": {
+          "listName": "购物清单",
+          "items": [
+            "鸡蛋",
+            "酱油"
+          ]
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 826,
+      "cache_read_input_tokens": 16835,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 826,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 158,
+      "output_tokens_details": {
+        "thinking_tokens": 65
+      },
+      "service_tier": "standard"
+    }
+  }
+}

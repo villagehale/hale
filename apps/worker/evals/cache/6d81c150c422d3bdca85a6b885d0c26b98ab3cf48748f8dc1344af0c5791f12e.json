@@ -1,0 +1,43 @@
+{
+  "response": {
+    "id": "msg_bdrk_eyuhd3frpqujmqekb73rh7z6foulpm5i6s4nxfkhouaqzxbgyn6q",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The user is asking in Levantine Arabic \"شو في على قائمة المشتريات؟\" (What's on the grocery list?). Let me check the shared lists.",
+        "signature": "EvcCCnwIJBABGAIqQGzyAIgPAhFo5BP92KUL/Z4zFJwTh8eoKnQTRXaZWQP2/JifZfgy/SCWXWWm4o6NhxSSbDCLkaWvpI1zoT9wNnkyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAYeDptkGEgyk6Wh3oLrL9HSxvsUaDJPxP5JQSMxSiWg7KSIwnXLldBlNSRzerCMqbiJwRxTtqEFTJlnzjqPvzPS4b3F3XLePntlE5jwMOU5Lr09OKqgB8k13OlsVJnx49jLcxaYv7mbYWJ5ZsL4A5JiIWbGAmjN7kuai6HVAQXqTzyr6UjP7kJauix9tupb3UA1GvWIa3MZOwWVMe0lQ70nSg5kYmfiKlNBIzw/BbLYwXrrNetV8VDro6vdiG6vpRql6uclNslpMeSIEQaKtKPcfV/666aCkjmDnY6TejQWM9uwFa591iRCU44BCjMqn3QUKmUTvaBIhCcO6shSqGAE="
+      },
+      {
+        "type": "text",
+        "text": "Let me check that for you."
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_013Q5SAWBSHZDvWAbF9N6ioa",
+        "name": "list_group_lists",
+        "input": {
+          "listName": "المشتريات"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 570,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 16835,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 125,
+      "output_tokens_details": {
+        "thinking_tokens": 54
+      },
+      "service_tier": "standard"
+    }
+  }
+}

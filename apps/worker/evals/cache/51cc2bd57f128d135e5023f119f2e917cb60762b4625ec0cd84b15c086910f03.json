@@ -1,0 +1,38 @@
+{
+  "response": {
+    "id": "msg_bdrk_l6cinmd4miiudm4e3rtro65toglzgwvq5pmjawkgxeep6mn3s6ia",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01CFd3SGhUVDogPPDtzdU92g",
+        "name": "add_to_group_list",
+        "input": {
+          "listName": "Épicerie",
+          "items": [
+            "couches",
+            "lait d'avoine"
+          ]
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 793,
+      "cache_read_input_tokens": 16835,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 793,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 89,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard"
+    }
+  }
+}

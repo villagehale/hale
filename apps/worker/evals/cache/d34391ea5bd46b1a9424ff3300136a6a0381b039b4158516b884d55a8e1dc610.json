@@ -1,0 +1,12 @@
+{
+  "value": {
+    "mentionId": "m2"
+  },
+  "latencyMs": 497,
+  "usage": {
+    "input_tokens": 397,
+    "output_tokens": 11,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

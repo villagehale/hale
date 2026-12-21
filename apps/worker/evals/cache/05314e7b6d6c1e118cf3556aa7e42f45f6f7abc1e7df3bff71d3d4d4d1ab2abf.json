@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_bdrk_2ob4vr72yqfbxrfarj45yzyncexrmgqzstvmrlsjv5qxgexektaq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Qué emocionante el viaje! Listo, los dos van a Maleta playa."
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 222,
+      "cache_read_input_tokens": 17642,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 222,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 28,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard"
+    }
+  }
+}

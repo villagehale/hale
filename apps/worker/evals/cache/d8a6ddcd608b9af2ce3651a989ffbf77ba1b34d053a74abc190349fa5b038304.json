@@ -1,0 +1,43 @@
+{
+  "response": {
+    "id": "msg_bdrk_uqrzfufgtvyk6mifbtegjiev7gt5a6janwdwosjyp3nfefqepuba",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The user wants to add \"juice boxes\" and \"orange slices\" to the \"soccer snacks\" list. I need to first check what the list is called using `list_group_lists`, then add the items.",
+        "signature": "EpADCnwIJBABGAIqQHmYTJV5XfdIMvO3dNzUQtdLanvbcC495qtM9sFQLNYXTsrPb/Zych782mGKBsQlwIj+RvFehIVNcA6iJebetsMyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAceBptkGEgzQMHuZUQ1HojnQO6gaDGi3+AI37FHxuVbVxCIw2iqJB8z4Gk8Oqy4JBycdhXN7xeNyW3228vs+7Uw/+vB4fMrMe/qNlt7mnkW9c6ZeKsEBVosXqeBCMWC0+sb8j9aRxzeNvgaSELGfGyxNTYaR1M2C4s9CioQi3eMfRhy1a02R4WnrZFYTZeT+vUkTo2YTBIPpO47vDzAZG30LTQ6atuU7QSmUl+rk1Pwu0gI95rIY90mOnohQzj+xQBnL2RXVGz0i8AdfrHhKwf3NE73yfGmEjd5JKELfFsEC9KLqKU3zW2DCwZXoG5eft0lOlddzaUWWT6dLFtDxQAdbqJPIp5a1ZrHs0nZaxdGCDglKMnmmvxgB"
+      },
+      {
+        "type": "text",
+        "text": "Let me check that list first."
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01LLEJJ8vbH18SHRjvLp72RH",
+        "name": "list_group_lists",
+        "input": {
+          "listName": "soccer snacks"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 570,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 16835,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 128,
+      "output_tokens_details": {
+        "thinking_tokens": 59
+      },
+      "service_tier": "standard"
+    }
+  }
+}

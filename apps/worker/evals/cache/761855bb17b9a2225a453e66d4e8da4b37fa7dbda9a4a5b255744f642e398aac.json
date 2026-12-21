@@ -1,0 +1,43 @@
+{
+  "response": {
+    "id": "msg_bdrk_eshxoxwp2vfvg2dmv4mcehhn2tw3nrs2or5qrfbpuoh6kch5lcka",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "There's a list called \"Maleta playa\" with \"toallas\" already on it. I should add the sunscreen and kids' swimsuits to this list. The parent said \"protector solar\" and \"trajes de baño de los niños\".",
+        "signature": "EqYDCnwIJBABGAIqQEwhSKg8R5K5mLrvwnqxKUYabAumiYJmhPE6tRHSQvwiETIGkND6VcTezdQBVF01ZZ0C5AjyJdSm4pzQ3N+o8IAyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAf2CptkGEgyNg+qvwFUnluSkGJcaDD4yZTnu/DD6P9HOeCIw47qgD4MiBwtJYg8BPGUd1YP3/T1F/zOjFl8dKt7cskz06JfShNezp3YMwlyVDGiBKtcBRQr9p0NGUjEsHdHsUq3UeqRtZFVDnJ4fO0mJXyipPCvqphXhcMy8OiCZ62C6M6Y5n4WUvTeoDiMBfge4CecTUD4PVdJMw9pWTt83pnw4vz++XdYrHIcP25ERzDFAalIxqWa1lGvSrPKDddKxm+s82ESLA6uZsC/v/gEoflWMGTr1Ve2yNNpIEOourmRKBCw9vrsyeY4UilV/GKySmpkJzL9UKR1jJRTCjJB86NislZlsy2Qc9wx+U4GJcTqt/DuZn9VvQ0u2gvoW7wUXKrIAT8peQOiAwK0YAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01Tz5AjvEH96PzHfrn8tu7mC",
+        "name": "add_to_group_list",
+        "input": {
+          "listName": "Maleta playa",
+          "items": [
+            "protector solar",
+            "trajes de baño de los niños"
+          ]
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 807,
+      "cache_read_input_tokens": 16835,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 807,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 166,
+      "output_tokens_details": {
+        "thinking_tokens": 70
+      },
+      "service_tier": "standard"
+    }
+  }
+}

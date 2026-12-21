@@ -1,0 +1,12 @@
+{
+  "value": {
+    "mentionId": null
+  },
+  "latencyMs": 457,
+  "usage": {
+    "input_tokens": 397,
+    "output_tokens": 10,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

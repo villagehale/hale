@@ -1,0 +1,25 @@
+{
+  "value": {
+    "families": [
+      {
+        "key": "f1",
+        "attendance": "in"
+      },
+      {
+        "key": "f2",
+        "attendance": "in"
+      },
+      {
+        "key": "f3",
+        "attendance": "unclear"
+      }
+    ]
+  },
+  "latencyMs": 1138,
+  "usage": {
+    "input_tokens": 784,
+    "output_tokens": 38,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}
