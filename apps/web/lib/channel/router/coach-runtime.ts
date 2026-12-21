@@ -77,6 +77,11 @@ export interface ChannelTurn {
    */
   audience: 'direct' | 'group';
   /**
+   * A sign-up ask stopped on this turn without moving. Absent on every other
+   * turn, so the ordinary prompt bytes stay what they were.
+   */
+  signupAskUnmoved?: true;
+  /**
    * Linq parts on this turn. The runtime fetches an image into a content block
    * and names a video or a file in the context so the model writes the reply.
    * Absent on a text-only turn.

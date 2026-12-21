@@ -259,6 +259,10 @@
     "file": "coach-reaction.md",
     "sha256": "d930e28031ffdf2c495d61eeff1384d24e9f05984d5b5e7e8aaf462944a2fdcf"
   },
+  "coach-signup-ask-unmoved.md": {
+    "file": "coach-signup-ask-unmoved.md",
+    "sha256": "dede82d74afb4cf1528dbdc7ec3146576d53406a57d75a44df02d37640fca5b7"
+  },
   "coach-signup-group.md": {
     "file": "coach-signup-group.md",
     "sha256": "0f72a893ebfbf34b7fd33c068d5d3d9c3544c2d4ad2664fd0f2c9067ade47b55"

@@ -42,12 +42,6 @@ describe('signup ask bubble anchors', () => {
     expect(
       signupAskBubbleAnchors(
         ['Saturday swim', 'for Pip is $40.', 'Want me to fill out the registration for Pip?'],
-        [OFFER],
-      ),
-    ).toEqual([null, null, null]);
-    expect(
-      signupAskBubbleAnchors(
-        ['Saturday swim', 'for Pip is $40.', 'Want me to fill out the registration for Pip?'],
         [split],
       ),
     ).toEqual([
@@ -55,5 +49,45 @@ describe('signup ask bubble anchors', () => {
       { mode: 'replace', offerIds: ['offer-pip'] },
       { mode: 'append', offerIds: ['offer-pip'] },
     ]);
+  });
+
+  it('anchors a plan offer whose registration link went out as its own bubble', () => {
+    const offer = {
+      offerId: 'offer-ada',
+      text: "Want me to sign Ada up? I'll fill it in and stop at payment for you to tap.\nhttps://register.example/ada",
+    };
+    expect(
+      signupAskBubbleAnchors(
+        [
+          'Gymnastics - Beginner is already open.',
+          "Want me to sign Ada up? I'll fill it in and stop at payment for you to tap.",
+          'https://register.example/ada',
+        ],
+        [offer],
+      ),
+    ).toEqual([null, { mode: 'replace', offerIds: ['offer-ada'] }, null]);
+  });
+
+  it('anchors an offer whose words were split across bubbles', () => {
+    expect(
+      signupAskBubbleAnchors(
+        ['Saturday swim', 'for Pip is $40.', 'Want me to fill out the registration for Pip?'],
+        [OFFER],
+      ),
+    ).toEqual([
+      null,
+      { mode: 'replace', offerIds: ['offer-pip'] },
+      { mode: 'append', offerIds: ['offer-pip'] },
+    ]);
+  });
+
+  it('anchors a one-text offer whose line break was flattened to a space', () => {
+    const offer = {
+      offerId: 'offer-ada',
+      text: 'Want me to sign Ada up?\nhttps://register.example/ada',
+    };
+    expect(
+      signupAskBubbleAnchors(['Want me to sign Ada up? https://register.example/ada'], [offer]),
+    ).toEqual([{ mode: 'replace', offerIds: ['offer-ada'] }]);
   });
 });

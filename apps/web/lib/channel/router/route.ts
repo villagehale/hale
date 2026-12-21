@@ -190,7 +190,12 @@ import {
 import { interestPassportEnabled } from '~/lib/passport/flag';
 import { foldPassportIntoOutbound } from '~/lib/passport/fold';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
-import { signupAskBubbleAnchors } from '~/lib/signup/ask-anchors';
+import { offerAskDelivered, signupAskBubbleAnchors } from '~/lib/signup/ask-anchors';
+import {
+  SIGNUP_ASK_UNMOVED_REJECTION,
+  claimsSignupStarted,
+  withoutSignupStartClaims,
+} from '~/lib/signup/ask-unmoved';
 import type { RecordedSignupOffer } from '~/lib/signup/offer-tool';
 import { AskOrderUnmarked, type SendStamp, askStamp } from '~/lib/signup/store';
 import { registrationPreflightEnabled } from '~/lib/signup/terms/flag';
@@ -420,7 +425,7 @@ export type { ChannelCoachRuntime, ChannelTurn };
 
 export type HandlerVerdict =
   /** Not mine — the router tries the next handler. */
-  | { claimed: false }
+  | { claimed: false; signupAskStopped?: true }
   /** Mine, and finished. `reply` is null when the handler already answered for itself. */
   | {
       claimed: true;
@@ -1891,10 +1896,14 @@ async function routeChannelMessageInner(
   // the second DRAFTED action — one that may never have been on the menu at all (rule
   // #4). A digit typed while a menu was standing belongs to that menu; when the menu
   // cannot use it, nobody else may. The turn carries on to the coach, which can ask.
+  let signupAskStopped = false;
   if (!picked.ordinalSpent) {
     for (const handler of deps.handlers) {
       const verdict = await handler.handle(deps.database, turn);
-      if (!verdict.claimed) continue;
+      if (!verdict.claimed) {
+        if (verdict.signupAskStopped) signupAskStopped = true;
+        continue;
+      }
       const delivered = await deliverVerdict(verdict);
       return done(deps, job, {
         status: delivered === 'asker_unreachable' ? delivered : 'handled',
@@ -2284,6 +2293,7 @@ async function routeChannelMessageInner(
       questions: natural.questions,
       unplacedAnswer: natural.status === 'unplaced' ? natural.answer : null,
       audience: inGroup ? 'group' : 'direct',
+      ...(signupAskStopped ? { signupAskStopped: true as const } : {}),
       replyBubbles: bubblesLit,
       ...(groupKatVoice ? { groupKatVoice: true } : {}),
       reactions: !inGroup && reactionsLitFor(route, job),
@@ -2940,6 +2950,8 @@ async function runAgentTurn(
      */
     unplacedAnswer: UnplacedAnswer | null;
     audience: ChannelTurn['audience'];
+    /** A sign-up ask stopped on this turn without moving. */
+    signupAskStopped?: true;
     /** The answer may go out as several bubbles (see ChannelTurn.replyBubbles). */
     replyBubbles?: boolean;
     /** Group Kat voice (see ChannelTurn.groupKatVoice). Set only with replyBubbles. */
@@ -2973,6 +2985,9 @@ async function runAgentTurn(
       familyId: args.turn.familyId,
       now: args.turn.now,
     });
+    const coachTurn: HandlerContext = args.signupAskStopped
+      ? { ...args.turn, signupAskUnmoved: true }
+      : args.turn;
     const coachStarted = deps.now().getTime();
     const {
       reply,
@@ -2991,7 +3006,7 @@ async function runAgentTurn(
       photoDate,
       singleBubble,
       reaction: chosenReaction,
-    } = await composeReconciledReply(deps, args, view).finally(() => {
+    } = await composeReconciledReply(deps, { ...args, turn: coachTurn }, view).finally(() => {
       const coachStages = routeStageMs.get(args.job.channel_message_id);
       if (!coachStages) return;
       coachStages.coachCallMs = deps.now().getTime() - coachStarted;
@@ -3710,6 +3725,7 @@ async function composeReconciledReply(
     groupKatVoice?: boolean;
     reactions?: boolean;
     findTurnReading?: Promise<FindTurnReading>;
+    signupAskStopped?: true;
   },
   view: Promise<ReconcileView>,
 ): Promise<
@@ -3742,9 +3758,21 @@ async function composeReconciledReply(
         ...(args.groupKatVoice ? { groupKatVoice: true } : {}),
         ...(args.reactions ? { reactions: true } : {}),
         ...(args.findTurnReading ? { findTurnReading: args.findTurnReading } : {}),
+        ...(args.turn.signupAskUnmoved ? { signupAskUnmoved: true as const } : {}),
       },
       rejected,
     );
+    if (args.signupAskStopped && claimsSignupStarted(result.reply)) {
+      deps.log.error(
+        { outcome: 'signup_start_unbacked' },
+        'channel router: the reply said a sign-up started after the ask did not move',
+      );
+      if (attempt < MAX_RECONCILE_ATTEMPTS) {
+        rejected = [...rejected, SIGNUP_ASK_UNMOVED_REJECTION];
+        continue;
+      }
+      result = { ...result, reply: withoutSignupStartClaims(result.reply) };
+    }
     verdict = reconcile(
       extractStateClaims(
         result.reply,
@@ -3936,7 +3964,7 @@ async function composeReconciledReply(
     !enforced || composed.planOffer === null || reply.includes(composed.planOffer.sentence.trim());
   // A sign-up offer is stamped as asked only while the text it was sent with survived the cut.
   const signupOffers = (composed.signupOffers ?? []).filter((offer) =>
-    reply.includes(offer.text.trim()),
+    offerAskDelivered(reply, offer.text),
   );
   // VIL-303: a cut reply may have lost the sentence a note rides on, and nothing names
   // which sentence that was, so neither note is written. A no left unrecorded owes no

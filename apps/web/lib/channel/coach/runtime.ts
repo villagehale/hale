@@ -1003,6 +1003,9 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         // VIL-889. Absent unless a drafted add is waiting on a lit 1:1 turn, so
         // the ordinary turn's prompt bytes and cache prefix are untouched.
         ...(calendarYes ? { calendarYes } : {}),
+        // Absent unless a sign-up ask stopped without moving, so the ordinary
+        // turn's prompt bytes and cache prefix are untouched.
+        ...(turn.signupAskUnmoved ? { signupAskUnmoved: true as const } : {}),
         // WHAT THE LAST ATTEMPT CLAIMED AND COULD NOT BACK (VIL-293). Absent on every
         // first attempt — the key does not appear at all rather than appearing empty, so
         // the ordinary turn's prompt bytes, and its cache prefix, are untouched.
@@ -1096,6 +1099,13 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         ),
         directBubbles && katReply ? katReply : null,
       );
+      if (turn.signupAskUnmoved) {
+        const unmoved = await loadCronSkill('coach-signup-ask-unmoved');
+        skillForTurn = {
+          ...skillForTurn,
+          instructions: `${skillForTurn.instructions}\n\n${unmoved.instructions}`,
+        };
+      }
       if (groupKat) skillForTurn = await appendGroupKatVoice(skillForTurn);
       if (photoFacts) {
         Object.assign(context, {
