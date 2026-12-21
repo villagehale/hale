@@ -1891,6 +1891,13 @@
       "when": 1797235364354,
       "tag": "0292_prod_probe_captured_sends",
       "breakpoints": true
+    },
+    {
+      "idx": 278,
+      "version": "7",
+      "when": 1797845153870,
+      "tag": "0293_watched_spots_hand_promised",
+      "breakpoints": true
     }
   ]
 }

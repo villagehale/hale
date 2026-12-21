@@ -990,6 +990,73 @@ describe('quiet hours when the zone was never resolved (VIL-709)', () => {
   });
 });
 
+describe('hand-promised VIP spot watches', () => {
+  function callSpotGate(
+    state: Partial<FakeState> = {},
+    request: { kind?: 'spot_open' | 'spot_open_instant' | 'nudge'; handPromisedVip?: boolean } = {},
+  ) {
+    const fake = ports(state);
+    return {
+      calls: fake.calls,
+      verdict: assertProactiveSendAllowed(
+        {
+          familyId: FAMILY,
+          parentUserId: PARENT,
+          kind: request.kind ?? 'spot_open',
+          now: MIDDAY,
+          handPromisedVip: request.handPromisedVip,
+        },
+        fake.ports,
+      ),
+    };
+  }
+
+  it('still holds an ordinary spot_open when proactive_watch was never granted', async () => {
+    await expect(callSpotGate({ consented: false }).verdict).resolves.toEqual({
+      allowed: false,
+      reason: 'no_watch_consent',
+    });
+  });
+
+  it('allows a hand-promised VIP spot_open without proactive_watch consent', async () => {
+    const { calls, verdict } = callSpotGate({ consented: false }, { handPromisedVip: true });
+    await expect(verdict).resolves.toEqual({ allowed: true, optOut: 'short' });
+    expect(calls).not.toContain('consent');
+  });
+
+  it('never bypasses STOP for a hand-promised VIP watch', async () => {
+    const { calls, verdict } = callSpotGate(
+      { enrolled: false, consented: false },
+      { handPromisedVip: true },
+    );
+    await expect(verdict).resolves.toEqual({ allowed: false, reason: 'not_enrolled' });
+    expect(calls).toEqual(['enrolled']);
+  });
+
+  it('never bypasses an unread opt-out for a hand-promised VIP watch', async () => {
+    const fake = ports({ consented: false });
+    fake.ports.optOutUnread = async () => true;
+    await expect(
+      assertProactiveSendAllowed(
+        {
+          familyId: FAMILY,
+          parentUserId: PARENT,
+          kind: 'spot_open',
+          now: MIDDAY,
+          handPromisedVip: true,
+        },
+        fake.ports,
+      ),
+    ).resolves.toEqual({ allowed: false, reason: 'opt_out_unread' });
+  });
+
+  it('does not let a VIP flag widen any other proactive class', async () => {
+    await expect(
+      callSpotGate({ consented: false }, { kind: 'nudge', handPromisedVip: true }).verdict,
+    ).resolves.toEqual({ allowed: false, reason: 'no_watch_consent' });
+  });
+});
+
 /** Every non-test source file under `dir`, the `one-door.test.ts` walk. */
 function sourceFiles(dir: string): string[] {
   const out: string[] = [];

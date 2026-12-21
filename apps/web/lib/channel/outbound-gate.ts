@@ -39,7 +39,9 @@ import { quietStartForPhone } from './proactive/quiet';
  *      only honest answer to "may we text this number right now".
  *   2. WATCH CONSENT — the parent said yes to being watched (rule #4). Read
  *      latest-row-wins, because the ledger carries BOTH withdrawal conventions
- *      (a revoked_at stamp, and an appended granted=false row).
+ *      (a revoked_at stamp, and an appended granted=false row). A watched-spot
+ *      row marked hand-promised VIP may skip this grant for `spot_open` and
+ *      `spot_open_instant` only. Enrolment and an unread opt-out still run first.
  *   3. QUIET HOURS — the PARENT'S wall clock. A proactive message is never urgent by
  *      construction (an urgent thing is an alert, which is a different class), so
  *      there is no bypass here at all.
@@ -543,6 +545,13 @@ export interface ProactiveSendRequest {
   /** This particular message is worthless if deferred, and its class is allowed to say
    * so ({@link URGENCY_ALLOWED}). Honoured only for such a class; ignored otherwise. */
   urgent?: boolean;
+  /**
+   * A watched-spot row marked hand-promised VIP. Honoured only for `spot_open` and
+   * `spot_open_instant`: those two classes may skip the proactive_watch grant.
+   * Enrolment, an unread opt-out, and quiet hours still apply. Any other class
+   * ignores the flag.
+   */
+  handPromisedVip?: boolean;
 }
 
 /**
@@ -576,7 +585,10 @@ export async function assertProactiveSendAllowed(
     return { allowed: false, reason: 'opt_out_unread' };
   }
 
-  if (!(await ports.watchConsentGranted(request.parentUserId))) {
+  const vipSpotWatch =
+    request.handPromisedVip === true &&
+    (request.kind === 'spot_open' || request.kind === 'spot_open_instant');
+  if (!vipSpotWatch && !(await ports.watchConsentGranted(request.parentUserId))) {
     return { allowed: false, reason: 'no_watch_consent' };
   }
 

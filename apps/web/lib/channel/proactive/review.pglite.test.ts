@@ -3367,6 +3367,88 @@ describe('classes the decider sends for their own sweeps', () => {
   });
 });
 
+describe('runProactiveReview — a hand-promised VIP spot watch', () => {
+  const OPENING = 'A spot opened in Learn To Skate - Beginner.';
+
+  async function seedSpot(handPromised: boolean): Promise<string> {
+    const [row] = await db.database
+      .insert(schema.watchedSpots)
+      .values({
+        familyId,
+        parentUserId,
+        sourceUrl: 'https://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/213285',
+        label: 'Learn To Skate - Beginner',
+        expiresAt: new Date(THURSDAY_EVENING.getTime() + 30 * 24 * 60 * 60_000),
+        createdFrom: 'msg-watch',
+        handPromised,
+      })
+      .returning({ id: schema.watchedSpots.id });
+    if (!row) throw new Error('seedSpot: no row');
+    return row.id;
+  }
+
+  async function enqueueSpotOpen(spotId: string): Promise<string> {
+    return enqueue(`spot_open:${spotId}:1:1`, {
+      kind: 'spot_open',
+      category: 'spot_open',
+      templateKey: 'spot_open:seat_opened',
+      what: OPENING,
+      why: 'spot_open',
+      sourceUrl: 'https://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/213285',
+      payload: { auditVerb: 'watched_spot_opened_sent', spotOpen: { spotId } },
+    });
+  }
+
+  it('sends a queued VIP spot_open without proactive_watch consent', async () => {
+    vi.stubEnv('PROACTIVE_CADENCE', 'live');
+    const spotId = await seedSpot(true);
+    const id = await enqueueSpotOpen(spotId);
+    const h = harness(sendAll, {
+      buildGate: () => ({ ...openGate(), watchConsentGranted: async () => false }),
+    });
+
+    const summary = await runProactiveReview(db.database, h.deps, THURSDAY_EVENING);
+
+    expect(summary).toMatchObject({ sent: 1, held: 0 });
+    expect(h.transport.bodies()).toEqual([OPENING]);
+    expect(await candidate(id)).toMatchObject({ status: 'sent' });
+  });
+
+  it('still holds an ordinary queued spot_open that lacks proactive_watch consent', async () => {
+    vi.stubEnv('PROACTIVE_CADENCE', 'live');
+    const spotId = await seedSpot(false);
+    const id = await enqueueSpotOpen(spotId);
+    const h = harness(sendAll, {
+      buildGate: () => ({ ...openGate(), watchConsentGranted: async () => false }),
+    });
+
+    const summary = await runProactiveReview(db.database, h.deps, THURSDAY_EVENING);
+
+    expect(summary).toMatchObject({ sent: 0, held: 1 });
+    expect(h.transport.bodies()).toEqual([]);
+    expect(await candidate(id)).toMatchObject({ status: 'held', reason: 'no_watch_consent' });
+  });
+
+  it('never bypasses STOP for a queued VIP spot_open', async () => {
+    vi.stubEnv('PROACTIVE_CADENCE', 'live');
+    const spotId = await seedSpot(true);
+    const id = await enqueueSpotOpen(spotId);
+    const h = harness(sendAll, {
+      buildGate: () => ({
+        ...openGate(),
+        channelEnrolled: async () => false,
+        watchConsentGranted: async () => false,
+      }),
+    });
+
+    const summary = await runProactiveReview(db.database, h.deps, THURSDAY_EVENING);
+
+    expect(summary).toMatchObject({ sent: 0, held: 1 });
+    expect(h.transport.bodies()).toEqual([]);
+    expect(await candidate(id)).toMatchObject({ status: 'held', reason: 'not_enrolled' });
+  });
+});
+
 function billingClient(): AgentClient {
   return {
     messages: {

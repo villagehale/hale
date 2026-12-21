@@ -24,6 +24,7 @@ import {
   createLiveClassAvailabilityReader,
 } from '~/lib/registration/class-availability';
 import { type FetchPage, createFetchBody } from '~/lib/registration/verify-sweep';
+import { type ActiveNetSpotReading, activeNetSpotRef, readActiveNetSpot } from './activenet';
 import { STATE_TOLD, readSpot } from './availability';
 import { composeSpotOpen, spotOpenCall } from './compose';
 import { type SpotOpenFacts, spotOpenBody } from './copy';
@@ -49,6 +50,7 @@ import { sanitizeSpotUrl } from './url';
 import {
   type StateReading,
   type WatchReading,
+  fromActiveNetReading,
   fromPageReading,
   fromSpotReading,
   supportsKind,
@@ -270,6 +272,8 @@ export interface WatchedSpotsSweepDeps {
   /** A page outside the PerfectMind registry: the model reader on VIL-423's DNS-pinned
    * fetcher (registration/class-availability.ts), one per run so its byte cache is. */
   readClassAvailability: ClassAvailabilityReader;
+  /** An ActiveNet activity page: the public REST document, never the JS shell. */
+  readActiveNetSpot(pageUrl: string): Promise<ActiveNetSpotReading>;
   claimSlot(database: Database, now: Date): Promise<boolean>;
   buildGate(database: Database): OutboundGatePorts;
   /** The send-boundary gate (VIL-293), on the string that actually leaves. REQUIRED: a
@@ -300,6 +304,7 @@ export function defaultWatchedSpotsSweepDeps(): WatchedSpotsSweepDeps {
   return {
     fetchBody: createFetchBody(),
     readClassAvailability: lazyClassAvailabilityReader(),
+    readActiveNetSpot,
     claimSlot: claimWatchedSpotsSlot,
     buildGate: buildOutboundGatePorts,
     refuseUnbackedSend,
@@ -517,7 +522,9 @@ interface RunContext {
   hostSpend: Map<string, number>;
   /** Pages outside the registry already requested this run; the reader caches bytes. */
   pageReads: Set<string>;
-  /** The enrolment + consent answer per parent, asked once per run. */
+  /** ActiveNet REST documents already requested this run. */
+  activeNetReads: Map<string, Promise<ActiveNetSpotReading>>;
+  /** The enrolment + consent answer per parent and VIP mark, asked once per run. */
   precheck: Map<string, Promise<PrecheckVerdict>>;
 }
 
@@ -592,6 +599,7 @@ export async function runWatchedSpotsSweep(
     pages: new Map(),
     hostSpend: new Map(),
     pageReads: new Set(),
+    activeNetReads: new Map(),
     precheck: new Map(),
   };
 
@@ -633,10 +641,11 @@ async function sweepSpot(
     return releaseSpot(database, deps, now, spot, 'expired', null, {});
   }
 
-  // BEFORE ANY FETCH. A household that pressed STOP or withdrew watch consent can never
-  // be come back to, so it must not cost a municipality another GET — and learning it
-  // from the gate AFTER the read would spend one every ten minutes for sixty days.
-  const verdict = await prechecked(context, spot.parentUserId);
+  // BEFORE ANY FETCH. A household that pressed STOP can never be come back to, and an
+  // ordinary watch whose proactive_watch grant is gone is the same. A hand-promised VIP
+  // watch still requires a live channel. Learning either from the gate AFTER the read
+  // would spend a GET every ten minutes for sixty days.
+  const verdict = await prechecked(context, spot);
   if (verdict !== 'ok') {
     return releaseSpot(database, deps, now, spot, verdict, null, {});
   }
@@ -648,10 +657,12 @@ async function sweepSpot(
   // is not something a sweep gets to do quietly.
   //
   // A watch on a page outside the registry carries the session anchor it was armed with,
-  // and is read by the model reader instead, behind its own flag.
+  // and is read by the model reader instead, behind its own flag. An ActiveNet activity
+  // is neither: its HTML is a shell, so the REST document is the read.
   const link = sanitizeSpotUrl(spot.sourceUrl);
+  const activeNet = activeNetSpotRef(spot.sourceUrl);
   const anchor = spot.sessionAnchor;
-  if (!link.ok && anchor === null) {
+  if (!link.ok && activeNet === null && anchor === null) {
     console.error(
       { spotId: spot.id, reason: link.reason },
       'watched spots: a live watch no longer sanitizes - it cannot be read',
@@ -660,8 +671,10 @@ async function sweepSpot(
   }
   const source: SpotSource = link.ok
     ? { host: link.host, url: link.url }
-    : { host: new URL(spot.sourceUrl).hostname, url: spot.sourceUrl };
-  if (!link.ok && !anyPageSpotWatchEnabled()) {
+    : activeNet !== null
+      ? { host: activeNet.host, url: spot.sourceUrl }
+      : { host: new URL(spot.sourceUrl).hostname, url: spot.sourceUrl };
+  if (!link.ok && activeNet === null && !anyPageSpotWatchEnabled()) {
     console.info({ spotId: spot.id }, 'watched spots: any-page watching is off, spot not polled');
     return { kind: 'skipped', reason: 'any_page_off' };
   }
@@ -724,6 +737,10 @@ async function sweepSpot(
         : readSpot(fetched.body, link.courseId),
       link.portalLabel,
     );
+  } else if (activeNet !== null) {
+    const rest = await readActiveNet(context, spot, source);
+    if (rest.status === 'host_budget') return { kind: 'skipped', reason: 'host_budget' };
+    reading = fromActiveNetReading(rest.reading);
   } else {
     const page = await readPage(context, spot, source, anchor as string);
     if (page.status === 'host_budget') return { kind: 'skipped', reason: 'host_budget' };
@@ -937,6 +954,7 @@ async function sendSpotOpen(
       kind: spot.instant ? 'spot_open_instant' : 'spot_open',
       now,
       urgent: spot.instant,
+      handPromisedVip: spot.handPromised,
     },
     gate,
   );
@@ -1158,16 +1176,19 @@ async function releaseSpot(
 }
 
 /** Enrolment and watch consent for one parent, asked once per run through the same
- * ports the gate uses — a household with four watches is one pair of reads. */
-function prechecked(context: RunContext, parentUserId: string): Promise<PrecheckVerdict> {
-  const asked = context.precheck.get(parentUserId);
+ * ports the gate uses — a household with four watches is one pair of reads.
+ * A hand-promised VIP watch still requires a live channel: STOP always wins. */
+function prechecked(context: RunContext, spot: LiveWatchedSpot): Promise<PrecheckVerdict> {
+  const key = `${spot.parentUserId}:${spot.handPromised ? 'vip' : 'watch'}`;
+  const asked = context.precheck.get(key);
   if (asked) return asked;
   const pending = (async (): Promise<PrecheckVerdict> => {
-    if (!(await context.gate.channelEnrolled(parentUserId))) return 'parent_stopped';
-    if (!(await context.gate.watchConsentGranted(parentUserId))) return 'consent_withdrawn';
+    if (!(await context.gate.channelEnrolled(spot.parentUserId))) return 'parent_stopped';
+    if (spot.handPromised) return 'ok';
+    if (!(await context.gate.watchConsentGranted(spot.parentUserId))) return 'consent_withdrawn';
     return 'ok';
   })();
-  context.precheck.set(parentUserId, pending);
+  context.precheck.set(key, pending);
   return pending;
 }
 
@@ -1211,6 +1232,40 @@ async function readBody(
       'watched spots: the page could not be fetched',
     );
     return { status: 'fetch_failed' };
+  }
+}
+
+/**
+ * One ActiveNet REST read, under the same per-host budget and spacing as {@link readBody}.
+ * The HTML shell is never fetched: the reader asks for the activity document.
+ */
+async function readActiveNet(
+  context: RunContext,
+  spot: LiveWatchedSpot,
+  source: SpotSource,
+): Promise<{ status: 'host_budget' } | { status: 'read'; reading: ActiveNetSpotReading }> {
+  const { deps } = context;
+  let pending = context.activeNetReads.get(source.url);
+  if (!pending) {
+    const spent = context.hostSpend.get(source.host) ?? 0;
+    if (spent >= MAX_FETCHES_PER_HOST_PER_RUN) return { status: 'host_budget' };
+    context.hostSpend.set(source.host, spent + 1);
+    await deps.sleep(FETCH_SPACING_MIN_MS + deps.random() * FETCH_SPACING_SPAN_MS);
+    pending = deps.readActiveNetSpot(source.url);
+    context.activeNetReads.set(source.url, pending);
+  }
+  try {
+    return { status: 'read', reading: await pending };
+  } catch (err) {
+    console.warn(
+      {
+        spotId: spot.id,
+        host: source.host,
+        detail: errorText(err).replaceAll(source.url, source.host),
+      },
+      'watched spots: the ActiveNet activity could not be read',
+    );
+    return { status: 'read', reading: { state: 'unreadable', reason: 'fetch_failed' } };
   }
 }
 
