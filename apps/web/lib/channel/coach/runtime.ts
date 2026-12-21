@@ -18,7 +18,7 @@ import { type FactReader, factsForContext } from '@hale/worker/memory-context';
 import { familyHasAutonomyGrant, revokeAutonomyForKind } from '@hale/worker/memory-writer';
 import { eq } from 'drizzle-orm';
 import { recordAgentRun } from '~/lib/agent-run';
-import { llmFamilyContext, withLlmContext } from '~/lib/analytics/llm-trace';
+import { llmFamilyContext, servedCallsThisTurn, withLlmContext } from '~/lib/analytics/llm-trace';
 import type { ActivityPromise } from '~/lib/channel/activity/commitment';
 import { createActivityFinder } from '~/lib/channel/activity/lane';
 import { bindActivityReader, productionActivityFamilyReader } from '~/lib/channel/activity/reader';
@@ -103,6 +103,7 @@ import {
   DeadlineError,
   currentCutover,
   currentTurnSignal,
+  holdTurnForTail,
   turnSignalAborted,
   whenAborted,
 } from '~/lib/channel/router/deadline';
@@ -519,6 +520,11 @@ export interface ChannelCoachPorts {
   onCutover?(input: { familyId: string; channelMessageId: string }): Promise<void>;
   recordRun(run: ChannelRunRecord): Promise<void>;
   now(): Date;
+}
+
+/** A model that returned no spoken text did not answer, even when the string is empty. */
+function unspokenAnswer(answer: string | null): boolean {
+  return answer === null || answer.trim() === '';
 }
 
 /**
@@ -1346,7 +1352,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                       signal,
                     });
                     answeredOnCheapLane = true;
-                    if (next.answer !== null || attempt === 1) return next;
+                    if (!unspokenAnswer(next.answer) || attempt === 1) return next;
                     last = new Error('no_answer');
                   } catch (err) {
                     if (
@@ -1440,7 +1446,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   }
                 }
                 if (
-                  result.answer === null &&
+                  unspokenAnswer(result.answer) &&
                   gmailNotice?.status !== 'ready' &&
                   !degraded &&
                   nothingWritten() &&
@@ -1453,7 +1459,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   }
                 }
                 if (
-                  result.answer === null &&
+                  unspokenAnswer(result.answer) &&
                   gmailNotice?.status !== 'ready' &&
                   nothingWritten() &&
                   coachRetryRecoverable() &&
@@ -1522,6 +1528,10 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               };
               const takeFastReply = async (): Promise<RunAgentResult> => {
                 if (turnSignalAborted()) throw new DeadlineError(TURN_TIMEOUT);
+                // Bedrock's failover window is independent of the Gemini attempt and
+                // can finish after the 90s turn deadline. Hold the tail first so a
+                // real reply that arrives then is still sent.
+                holdTurnForTail();
                 cutoverHappened = true;
                 await pageCutover();
                 return fastReply();
@@ -1590,7 +1600,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 );
               }
 
-              if (result.answer === null && gmailNotice?.status !== 'ready') {
+              if (unspokenAnswer(result.answer) && gmailNotice?.status !== 'ready') {
                 await ports.recordRun(record('failed'));
                 throw failTurn(
                   result.hitMaxSteps
@@ -2214,6 +2224,20 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
     guardDeps: buildGuardDeps(database),
     runAgent,
     recordRun: async (run) => {
+      const servedCalls = servedCallsThisTurn();
+      const last = servedCalls[servedCalls.length - 1];
+      console.info(
+        {
+          event: 'coach_turn_served',
+          provider: last?.provider ?? null,
+          model: last?.model ?? null,
+          outcome: last?.outcome ?? (last ? 'ok' : 'no_model_call'),
+          latencyMs: run.latencyMs,
+          recorded: servedCalls.length > 0,
+          calls: servedCalls.length,
+        },
+        'coach turn served',
+      );
       await recordAgentRun(database, {
         familyId: run.familyId,
         agentName: run.agentName,
@@ -2227,6 +2251,7 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
         cacheWriteTokens: run.cacheWriteTokens,
         status: run.status,
         langfuseTraceId: run.langfuseTraceId,
+        servedCalls,
       });
     },
     now: () => new Date(),

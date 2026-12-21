@@ -282,7 +282,63 @@ describe('with a key: one $ai_generation per call, privacy mode by default', () 
     const traced = traceAnthropic({ messages: { create } }, { stage: 'coach' }, null);
     await withLlmContext({ stage: 'coach' }, async () => {
       await traced.messages.create(params as never);
-      expect(servedCallsThisTurn()).toEqual([{ provider: 'gemini', model: 'gemini-4-hydrogen' }]);
+      expect(servedCallsThisTurn()).toEqual([
+        expect.objectContaining({
+          provider: 'gemini',
+          model: 'gemini-4-hydrogen',
+          outcome: 'ok',
+        }),
+      ]);
+    });
+  });
+
+  it('records latency and the failover outcome of each coach call', async () => {
+    const served = Symbol.for('hale.servedRoute');
+    let calls = 0;
+    const create = vi.fn(async (_params: unknown) => {
+      calls += 1;
+      if (calls === 1) {
+        const failure = Object.assign(new Error('timed out'), {
+          name: 'APIConnectionTimeoutError',
+        });
+        Object.defineProperty(failure, served, {
+          value: { provider: 'gemini', model: 'gemini-4-hydrogen' },
+        });
+        throw failure;
+      }
+      const message = {
+        model: 'us.anthropic.claude-sonnet-4-6',
+        content: [{ type: 'text', text: 'Saturday swim is at 9.' }],
+        usage: { input_tokens: 1, output_tokens: 8 },
+      };
+      Object.defineProperty(message, served, {
+        value: { provider: 'bedrock', model: 'us.anthropic.claude-sonnet-4-6' },
+      });
+      return message;
+    });
+    const traced = traceAnthropic({ messages: { create } }, { stage: 'coach' }, null);
+    await withLlmContext({ stage: 'coach' }, async () => {
+      await expect(traced.messages.create(params as never)).rejects.toThrow(/timed out/);
+      await traced.messages.create(params as never);
+      const recorded = servedCallsThisTurn() as Array<{
+        provider: string;
+        model: string;
+        latencyMs?: number;
+        outcome?: string;
+      }>;
+      expect(recorded).toHaveLength(2);
+      expect(recorded[0]).toMatchObject({
+        provider: 'gemini',
+        model: 'gemini-4-hydrogen',
+        outcome: 'failed',
+      });
+      expect(recorded[1]).toMatchObject({
+        provider: 'bedrock',
+        model: 'us.anthropic.claude-sonnet-4-6',
+        outcome: 'failover',
+      });
+      expect(recorded[0]?.latencyMs).toEqual(expect.any(Number));
+      expect(recorded[1]?.latencyMs).toEqual(expect.any(Number));
     });
   });
 
