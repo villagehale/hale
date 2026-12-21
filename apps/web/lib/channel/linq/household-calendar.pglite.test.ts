@@ -90,7 +90,7 @@ function groupWire(over?: { status?: number }): {
   const note = (url: string, init?: RequestInit) => {
     const target = String(url);
     if (target.includes('twilio.com')) twilioUrls.push(target);
-    else linqUrls.push(target);
+    else if (target.includes('linqapp.com')) linqUrls.push(target);
     if (init?.body) bodies.push(String(init.body));
   };
   vi.stubGlobal(

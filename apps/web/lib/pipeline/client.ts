@@ -1,9 +1,9 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import {
   type AgentClient,
-  assertBedrockRoutable,
   createClaudeClient,
   createRoutedClient,
+  liveGeminiModel,
   resolveTaskRoute,
 } from '@hale/agent';
 import { type HaleStage, traceAnthropic } from '~/lib/analytics/llm-trace';
@@ -212,10 +212,10 @@ export function budgetedAiGateway(
   );
 }
 
-/** Bedrock Haiku for the kid-relevance first pass. One attempt, 12s, then the current judge. */
+/** Gemini 4 for the kid-relevance first pass. One attempt, 12s, then the current judge. */
 export const FIRST_PASS_HAIKU_BUDGET = { timeout: 12_000, maxRetries: 0 } as const;
 
-const FIRST_PASS_ESCALATION_DEFAULT = 'bedrock:claude-haiku-4-5';
+const FIRST_PASS_ESCALATION_DEFAULT = 'gemini:gemini-4-hydrogen';
 
 function nonempty(value: string | undefined): string | undefined {
   const trimmed = value?.trim();
@@ -223,34 +223,37 @@ function nonempty(value: string | undefined): string | undefined {
 }
 
 /**
- * Escalation route for the kid-relevance first pass. Bedrock Haiku 4.5 by
- * default. `FIRST_PASS_ESCALATION_ROUTE` may name bedrock or gemini. Gateway
- * and direct Anthropic are rejected.
+ * Escalation route for the kid-relevance first pass. Gemini 4 Hydrogen on GCP
+ * by default. A retired Gemini id is rewritten to that default. Bedrock,
+ * Gateway, and direct Anthropic are rejected.
  */
 export function firstPassEscalationRoute(env: Record<string, string | undefined> = process.env): {
-  provider: 'bedrock' | 'gemini';
+  provider: 'gemini';
   model: string;
   spec: string;
 } {
   const spec = nonempty(env.FIRST_PASS_ESCALATION_ROUTE) ?? FIRST_PASS_ESCALATION_DEFAULT;
   const colon = spec.indexOf(':');
   const provider = (colon === -1 ? spec : spec.slice(0, colon)).trim().toLowerCase();
-  const model = colon === -1 ? '' : spec.slice(colon + 1).trim();
-  if (provider !== 'bedrock' && provider !== 'gemini') {
-    throw new Error('FIRST_PASS_ESCALATION_ROUTE must be bedrock or gemini');
+  const rawModel = colon === -1 ? '' : spec.slice(colon + 1).trim();
+  if (provider !== 'gemini') {
+    throw new Error('FIRST_PASS_ESCALATION_ROUTE must be Gemini 4 on GCP');
   }
-  if (!model) throw new Error('FIRST_PASS_ESCALATION_ROUTE is missing a model id');
-  if (provider === 'bedrock') assertBedrockRoutable(model);
-  if (provider === 'gemini' && !model.startsWith('gemini-')) {
+  if (!rawModel) throw new Error('FIRST_PASS_ESCALATION_ROUTE is missing a model id');
+  if (!rawModel.startsWith('gemini-')) {
     throw new Error('FIRST_PASS_ESCALATION_ROUTE gemini model must be a Gemini id');
   }
-  return { provider, model, spec: `${provider}:${model}` };
+  const model = liveGeminiModel(rawModel);
+  if (!model.startsWith('gemini-4-')) {
+    throw new Error('FIRST_PASS_ESCALATION_ROUTE must be Gemini 4');
+  }
+  return { provider: 'gemini', model, spec: `gemini:${model}` };
 }
 
 /**
- * Haiku 4.5 on Bedrock for the first pass, unless the route says Gemini.
- * A minted clearance for `provider` is required (rule #1). The route is pinned
- * on the env this client reads, so another process route cannot take the call.
+ * Gemini 4 on GCP for the first-pass escalation. A minted clearance for
+ * `provider` is required (rule #1). The route is pinned on the env this client
+ * reads, failover is off, and another process route cannot take the call.
  */
 export function budgetedFirstPassEscalation(
   clearance: ProviderClearance,
@@ -259,10 +262,13 @@ export function budgetedFirstPassEscalation(
 ): Anthropic {
   assertClearance(clearance, provider);
   const route = firstPassEscalationRoute();
-  const env = {
-    ...process.env,
-    MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: route.spec,
-  };
+  const env: Record<string, string | undefined> = { ...process.env };
+  for (const key of Object.keys(env)) {
+    if (key.startsWith('MODEL_FALLBACK_') || key === 'MODEL_ROUTES' || key === 'LLM_PROVIDER') {
+      env[key] = undefined;
+    }
+  }
+  env.MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT = route.spec;
   return traceAnthropic(
     createRoutedClient({
       taskClass: 'background_classify_extract',
@@ -270,6 +276,7 @@ export function budgetedFirstPassEscalation(
       maxRetries: FIRST_PASS_HAIKU_BUDGET.maxRetries,
       scope: 'runtime',
       env,
+      failover: false,
     }) as Anthropic,
     { stage: trace.stage },
   );

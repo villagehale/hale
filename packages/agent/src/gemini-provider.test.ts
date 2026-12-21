@@ -143,6 +143,42 @@ describe('geminiRequestBody', () => {
     expect(disabled.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'low' });
   });
 
+  it('gives child-event extraction enough output tokens for Gemini 4 thinking', async () => {
+    const extraction = (await geminiRequestBody(
+      {
+        model: 'gemini-4-hydrogen',
+        max_tokens: 1024,
+        messages: [{ role: 'user', content: 'A space is now available in Saturday soccer.' }],
+        output_config: {
+          format: {
+            type: 'json_schema',
+            schema: {
+              type: 'object',
+              properties: {
+                kind: { type: 'string' },
+                quote_evidence: { type: 'string' },
+              },
+            },
+          },
+        },
+      },
+      { taskClass: 'background_classify_extract' },
+    )) as Loose;
+    const ordinary = (await geminiRequestBody(
+      {
+        model: 'gemini-4-hydrogen',
+        max_tokens: 1024,
+        messages: [{ role: 'user', content: 'x' }],
+      },
+      { taskClass: 'background_classify_extract' },
+    )) as Loose;
+    expect(extraction.generationConfig.maxOutputTokens).toBeGreaterThanOrEqual(24_576);
+    expect(extraction.generationConfig.maxOutputTokens).toBeGreaterThan(
+      ordinary.generationConfig.maxOutputTokens,
+    );
+    expect(extraction.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'low' });
+  });
+
   it('keeps a parent reply on gemini-4-hydrogen at thinkingLevel low', async () => {
     const request = {
       model: 'gemini-4-hydrogen',

@@ -23,6 +23,8 @@ import type { ExtractedEvent, ExtractionKind, FamilyChildRef } from './types';
  * (rule #1, E1 retention: the caller holds the body only for this call).
  */
 
+// Kept at 1024 so cached sentinel evals still hit. Gemini 4 on GCP raises the
+// extraction ceiling in the provider (visible 8192 + thinking 16384).
 const MAX_TOKENS = 1024;
 
 const EXTRACTION_KINDS = [
