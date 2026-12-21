@@ -1,0 +1,72 @@
+{
+  "value": {
+    "verdicts": [
+      {
+        "ref": "i0",
+        "reason": "a stay booking that never says how many guests it is for or ties it to the child, so it could be a family stay or the parent's own",
+        "verdict": "unsure",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i1",
+        "reason": "a dinner reservation for two on Friday night, which is the parent's own social plan",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i2",
+        "reason": "a confirmed registration for a preschool swim class, which is a program made for young children",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": null
+      },
+      {
+        "ref": "i3",
+        "reason": "a men's Bible study group, which is a faith group for adults",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i4",
+        "reason": "a baby rhyme time program at the library, which is an activity made for babies and toddlers",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": null
+      },
+      {
+        "ref": "i5",
+        "reason": "a flight check-in that never says how many travellers it is for or ties the trip to the child, so it could be a family trip or the parent's own",
+        "verdict": "unsure",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i6",
+        "reason": "a car service reminder, which is the parent's own maintenance",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i7",
+        "reason": "a playdate invitation that names the child Wren",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Wren"
+      },
+      {
+        "ref": "i8",
+        "reason": "a clinic appointment reminder that names no one, so it could be for the child or the parent",
+        "verdict": "unsure",
+        "proactive": false,
+        "childName": null
+      }
+    ]
+  },
+  "latencyMs": 5975,
+  "inputTokens": 3171,
+  "outputTokens": 404
+}

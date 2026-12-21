@@ -217,7 +217,8 @@ export interface KidRelevanceChild {
   dateOfBirth: string;
 }
 
-/** The text the model reads for one item: its title, where, and who sent it. */
+/** The text the model reads for one item: its title, where, and who sent it.
+ * For Gmail the title is the capped plain-text body, not the subject or the snippet. */
 export function kidItemText(item: Pick<KidRelevanceItem, 'title' | 'place' | 'sender'>): string {
   return [
     item.title,

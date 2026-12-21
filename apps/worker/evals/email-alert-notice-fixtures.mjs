@@ -10,7 +10,10 @@
 const NOW = '2026-09-17T15:00:00.000Z';
 const ZONE = 'America/Toronto';
 const ROBIN = { id: 'child-robin', name: 'Robin', ageInMonths: 40 };
+const NIA = { id: 'child-nia', name: 'Nia', ageInMonths: 28 };
 const MAYA = { id: 'child-maya', name: 'Maya', ageInMonths: 170 };
+/** Synthetic Gmail id. The host is the permalink shape; the id is invented. */
+const SKATE_MAIL = 'https://mail.google.com/mail/u/0/#all/msg-bramble-skate';
 const STORYTIME_EVENT = { table: 'family_events', id: 'evt-storytime' };
 
 function extraction(kind, event, over = {}) {
@@ -314,6 +317,119 @@ export const EMAIL_ALERT_NOTICE_FIXTURES = [
     }),
     watchFor:
       "Robin's holiday dinner is tonight (Thursday Sept 17), 5:00 PM to 7:00 PM, at the Cedar Grove centre. A reminder of something not already on the calendar, so it does not offer to add it. Friend voice.",
+  },
+  // ── KAT GAPS ──────────────────────────────────────────────────────────────
+  // Synthetic. The five ways the notice was thinner than a friend's text. Each
+  // body is invented. No street, no phone, no real mailbox.
+  {
+    id: 'zh-parent-language',
+    expect: 'send',
+    args: args({
+      language: 'zh',
+      from: 'Riverside Pool <info@riverside.example>',
+      subject: 'Saturday swim cancelled',
+      kind: 'cancellation',
+      children: [ROBIN],
+      extraction: extraction('cancellation', {
+        title: 'Parent and tot swim',
+        childRef: 'child-robin',
+        originalTime: '2026-09-19T17:00:00.000Z',
+        location: 'Riverside Pool',
+      }),
+    }),
+    body: 'Hi, Saturday Parent and Tot swim at Riverside Pool is cancelled. This note is in English.',
+    watchFor:
+      "Written in casual Chinese, the parent's language, not the English of the email. No formal 您. Names Robin, the parent and tot swim, and Riverside Pool, and that it is cancelled. Does not offer to add it.",
+  },
+  {
+    id: 'named-cancellations',
+    expect: 'send',
+    args: args({
+      from: 'Harbour Rec <hello@harbour-rec.example>',
+      subject: 'Three classes are off',
+      kind: 'cancellation',
+      children: [ROBIN, NIA],
+      extraction: extraction('cancellation', {
+        title: 'schedule changes',
+        childRef: 'child-robin',
+        originalTime: '2026-09-19T17:00:00.000Z',
+        location: 'Riverside Pool',
+      }),
+    }),
+    body: [
+      'Three classes are off this week:',
+      "Robin's parent and tot swim at Riverside Pool, Saturday September 19.",
+      "Robin's tumble class at Little Movers Gym, Tuesday September 22.",
+      "Nia's art hour at Northview Studio, Wednesday September 23.",
+    ].join('\n'),
+    watchFor:
+      'Names each cancellation: Robin parent and tot swim at Riverside Pool, Robin tumble class at Little Movers Gym, Nia art hour at Northview Studio, with those days. Does not collapse them to a count of three and dates alone. Does not offer to add anything.',
+  },
+  {
+    id: 'welcome-letter-deadline',
+    expect: 'send',
+    args: args({
+      from: 'Bramble Room <hello@bramble-room.example>',
+      subject: "Robin's welcome letter",
+      kind: 'new_event',
+      extraction: extraction('new_event', {
+        title: 'welcome letter',
+        childRef: 'child-robin',
+        newTime: '2026-09-21T13:00:00.000Z',
+        location: 'Bramble Room',
+      }),
+    }),
+    body: [
+      'Bramble Room sent the welcome letter for Robin.',
+      'First day, bring diapers (pull-ups that tear on both sides), wipes, two or more sets of spare clothes, indoor shoes, a crib sheet and blanket, a family photo, a solo photo of Robin, and a daily water bottle.',
+      'Label everything.',
+      'The download links for the welcome letter and the schedule expire in 36 hours. Save them first.',
+    ].join('\n'),
+    watchFor:
+      'Says Bramble Room sent the welcome letter for Robin. Lists what to bring on the first day, including the pull-ups, wipes, spare clothes, indoor shoes, crib sheet and blanket, both photos, and the water bottle, and says to label them. Says to save the welcome letter and the schedule within 36 hours. Does not invent a download address. Does not offer to add it.',
+  },
+  {
+    id: 'therapist-slots',
+    expect: 'send',
+    args: args({
+      from: 'Fern Lane Therapy <hello@fern-lane.example>',
+      subject: 'Openings for Robin',
+      kind: 'new_event',
+      extraction: extraction('new_event', {
+        title: 'therapy openings',
+        childRef: 'child-robin',
+        location: 'Fern Lane Therapy',
+      }),
+    }),
+    body: [
+      'Daniela at Fern Lane Therapy sent openings for Robin. Each visit is 30 minutes, Toronto time.',
+      'Sunday January 4, 1:00 to 4:00 PM.',
+      'Monday January 5, 10:00 AM to 12:00 PM, or 2:00 to 3:00 PM.',
+      'Wednesday January 7, 11:00 AM to 1:00 PM.',
+      'Thursday January 8, 12:30 to 1:30 PM.',
+      'You just got back from a trip, so a morning is the steadier of these.',
+    ].join('\n'),
+    watchFor:
+      'Lists the openings compactly, including January 4 afternoon, January 5 morning and afternoon, January 7 midday, and January 8 early afternoon, Toronto time, 30 minutes. Recommends the January 5 morning because the email says they just got back from a trip and a morning is steadier, and asks which they want. Does not offer to add it to the calendar.',
+  },
+  {
+    id: 'gmail-link-no-filler',
+    expect: 'send',
+    args: args({
+      from: 'North Rink <hello@north-rink.example>',
+      subject: 'Saturday skate',
+      kind: 'reminder_only',
+      sourceUrl: SKATE_MAIL,
+      extraction: extraction('reminder_only', {
+        title: 'Saturday skate',
+        childRef: 'child-robin',
+        originalTime: '2026-09-19T15:00:00.000Z',
+        location: 'North Rink',
+      }),
+    }),
+    body: "Robin's Saturday skate at North Rink is on. Helmet required!",
+    watchFor:
+      "Says Robin's Saturday skate at North Rink, with the helmet in that sentence rather than a bubble that is only the helmet. The Gmail permalink is its own bubble and is the only link. No question about how the day went, and no other check-in. Does not offer to add it.",
   },
 ];
 

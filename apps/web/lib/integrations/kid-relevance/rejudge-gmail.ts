@@ -1,7 +1,9 @@
 import type { AgentClient } from '@hale/agent';
 import { type Database, schema } from '@hale/db';
 import { and, asc, eq, gte } from 'drizzle-orm';
+import type { GoogleFetch } from '~/lib/integrations/sync';
 import { judgeKidRelevance, loadKidRelevanceChildren, loadNotMineHints } from './judge';
+import { type GmailScreenInput, readGmailScreen } from './screen-mail';
 import type { KidRelevanceChild } from './skill-contract';
 
 /**
@@ -50,11 +52,7 @@ export type GmailListResult =
   | { throttled: true }
   | { failed: true };
 
-export type GmailReadResult =
-  | { subject: string; from: string; snippet: string }
-  | 'missing'
-  | 'throttled'
-  | 'failed';
+export type GmailReadResult = GmailScreenInput | 'missing' | 'throttled' | 'failed';
 
 export interface GmailRejudgePorts {
   client: AgentClient;
@@ -66,7 +64,7 @@ export interface GmailRejudgePorts {
     limit: number;
     skip: ReadonlySet<string>;
   }) => Promise<GmailListResult>;
-  /** The subject, sender and snippet when the stored event has none. */
+  /** The screened body, the same read the sweep uses. A stored subject or snippet is not a title. */
   readMessage?: (input: {
     familyId: string;
     integrationId: string;
@@ -111,21 +109,6 @@ function nextPageOf(body: unknown): string | undefined {
   if (!body || typeof body !== 'object') return undefined;
   const token = (body as { nextPageToken?: unknown }).nextPageToken;
   return typeof token === 'string' && token.length > 0 ? token : undefined;
-}
-
-function headerValue(payload: unknown, name: string): string {
-  if (!payload || typeof payload !== 'object') return '';
-  const headers = (payload as { headers?: unknown }).headers;
-  if (!Array.isArray(headers)) return '';
-  const found = headers.find(
-    (header) =>
-      header &&
-      typeof header === 'object' &&
-      typeof (header as { name?: unknown }).name === 'string' &&
-      (header as { name: string }).name.toLowerCase() === name,
-  );
-  const value = found && typeof found === 'object' ? (found as { value?: unknown }).value : '';
-  return typeof value === 'string' ? value : '';
 }
 
 /**
@@ -194,38 +177,30 @@ export async function listGmailIdsForRejudge(
   return { ids, truncated };
 }
 
-/** metadata get: subject, from, snippet. 404 is missing. 429 and 403 stop the run. */
+/**
+ * The same full-message read the sweep uses. A stored subject or snippet is never
+ * the title, so a rejudge cannot replace a body verdict with a snippet verdict.
+ * 404 is missing. 429 and 403 stop the run.
+ */
 export async function readGmailRejudgeEnvelope(
   get: GmailRejudgeGet,
   accessToken: string,
   messageId: string,
 ): Promise<GmailReadResult> {
-  const params = new URLSearchParams({ format: 'metadata' });
-  params.append('metadataHeaders', 'Subject');
-  params.append('metadataHeaders', 'From');
-  const response = await get(`${GMAIL_MESSAGES}/${encodeURIComponent(messageId)}?${params}`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
-  if (response.status === 404) return 'missing';
-  if (response.status === 429 || response.status === 403) return 'throttled';
-  if (!response.ok) return 'failed';
-  let body: unknown;
+  const googleFetch: GoogleFetch = (url, token) =>
+    get(url, { headers: { Authorization: `Bearer ${token}` } });
   try {
-    body = await response.json();
-  } catch {
+    const screen = await readGmailScreen(messageId, accessToken, googleFetch);
+    if (screen === 'held') return 'throttled';
+    return screen;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : '';
+    if (message === 'gmail messages.get 404') return 'missing';
+    if (message === 'gmail messages.get 429' || message === 'gmail messages.get 403') {
+      return 'throttled';
+    }
     return 'failed';
   }
-  if (!body || typeof body !== 'object') return 'failed';
-  const snippet =
-    typeof (body as { snippet?: unknown }).snippet === 'string'
-      ? (body as { snippet: string }).snippet
-      : '';
-  const payload = (body as { payload?: unknown }).payload;
-  return {
-    subject: headerValue(payload, 'subject'),
-    from: headerValue(payload, 'from'),
-    snippet,
-  };
 }
 
 function messageIdOf(
@@ -235,18 +210,6 @@ function messageIdOf(
   if (sourceExternalId && sourceExternalId.length > 0) return sourceExternalId;
   const id = payload.id;
   return typeof id === 'string' && id.length > 0 ? id : null;
-}
-
-function textOf(payload: Record<string, unknown>): { title: string; sender: string | null } | null {
-  const subject = typeof payload.subject === 'string' ? payload.subject : '';
-  const snippet = typeof payload.snippet === 'string' ? payload.snippet : '';
-  const from = typeof payload.from === 'string' ? payload.from : null;
-  const title = [subject, snippet]
-    .filter((part) => part.length > 0)
-    .join(' ')
-    .slice(0, 500);
-  if (title.length === 0) return null;
-  return { title, sender: from };
 }
 
 export async function rejudgeGmailVerdicts(
@@ -363,10 +326,7 @@ export async function rejudgeGmailVerdicts(
     familyId: string,
     integrationId: string,
     messageId: string,
-    payload: Record<string, unknown>,
-  ): Promise<{ title: string; sender: string | null } | null> => {
-    const stored = textOf(payload);
-    if (stored) return stored;
+  ): Promise<GmailScreenInput | null> => {
     if (!ports.readMessage) {
       counts.noText += 1;
       return null;
@@ -385,22 +345,19 @@ export async function rejudgeGmailVerdicts(
       counts.readFailed += 1;
       return null;
     }
-    const fromRead = textOf({ subject: read.subject, snippet: read.snippet, from: read.from });
-    if (!fromRead) counts.noText += 1;
-    return fromRead;
+    return read;
   };
 
   const consider = async (
     familyId: string,
     integrationId: string,
     messageId: string,
-    payload: Record<string, unknown>,
     known: Set<string>,
   ): Promise<void> => {
     if (known.has(messageId) || stop || remaining <= 0) return;
     counts.considered += 1;
     known.add(messageId);
-    const text = await textFor(familyId, integrationId, messageId, payload);
+    const text = await textFor(familyId, integrationId, messageId);
     if (!text || stop) return;
     await judgeOne(familyId, integrationId, messageId, text);
   };
@@ -452,7 +409,7 @@ export async function rejudgeGmailVerdicts(
             counts.unkeyed += 1;
             continue;
           }
-          await consider(familyId, integrationId, messageId, payload, known);
+          await consider(familyId, integrationId, messageId, known);
         }
       }
 
@@ -476,7 +433,7 @@ export async function rejudgeGmailVerdicts(
       if (listed.truncated) counts.truncated = true;
       for (const messageId of listed.ids) {
         if (stop || remaining <= 0) break;
-        await consider(familyId, integrationId, messageId, {}, known);
+        await consider(familyId, integrationId, messageId, known);
       }
     }
   }

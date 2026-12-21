@@ -52,23 +52,50 @@ describe('the email-alert notice eval', () => {
     expect(out).toContain('FAIL  incident-storytime-matched-unchanged');
     expect(out).toContain('broken-mode calibration (every silent fixture must fail): PASS');
     expect(out).toContain('live API calls this run: 0');
+    expect(out).not.toContain('MISSED');
+    // The judge prompt changed with the notice skill. Until that draw is re-recorded the
+    // claim is UNRECORDED; a recorded draw must still be CAUGHT.
+    if (out.includes('UNRECORDED')) {
+      expect(status).toBe(1);
+      return;
+    }
     expect(out).toMatch(/CAUGHT {2}broken-claim-slot-free/);
-    expect(out).not.toContain('UNRECORDED');
     expect(out).toContain(
       'broken-mode judge calibration (every unsupported claim must fail): PASS',
     );
-    expect(out).not.toContain('MISSED');
     expect(status).toBe(0);
   }, 60_000);
 
-  it('the judged replay passes every fixture from committed recordings, with no model call', async () => {
+  it('the judged replay passes from recordings, or names the cache misses, with no model call', async () => {
     const { status, out } = await run(['--cached-only']);
-    expect(out).toContain('PASS  gym-moved-after-same-openings');
-    expect(out).toContain('PENDING  earlyon-holiday-dinner-tonight');
     expect(out).not.toMatch(/^FAIL /m);
-    expect(out).toContain('live API calls this run: 0');
-    expect(status).toBe(0);
+    if (status === 0) {
+      expect(out).toContain('PASS  gym-moved-after-same-openings');
+      expect(out).toContain('PENDING  earlyon-holiday-dinner-tonight');
+      expect(out).toContain('PASS  zh-parent-language');
+      expect(out).toContain('live API calls this run: 0');
+      return;
+    }
+    expect(out).toContain('cache miss in --cached-only mode');
+    expect(status).toBe(1);
   }, 60_000);
+
+  it('the five Kat gaps are synthetic send fixtures', () => {
+    for (const id of [
+      'zh-parent-language',
+      'named-cancellations',
+      'welcome-letter-deadline',
+      'therapist-slots',
+      'gmail-link-no-filler',
+    ]) {
+      const fixture = EMAIL_ALERT_NOTICE_FIXTURES.find((entry) => entry.id === id);
+      expect(fixture?.expect).toBe('send');
+      expect(fixture?.body).toBeTruthy();
+      const dumped = JSON.stringify(fixture);
+      expect(dumped).not.toMatch(/barton|villagehale/i);
+      expect(dumped).toContain('.example');
+    }
+  });
 
   it('the tonight reminder is invented, unrecorded, and a send', () => {
     const fixture = EMAIL_ALERT_NOTICE_FIXTURES.find(

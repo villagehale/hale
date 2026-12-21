@@ -1,0 +1,30 @@
+{
+  "value": {
+    "verdicts": [
+      {
+        "ref": "i0",
+        "reason": "a hotel stay matching the parent's notMineHints",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i1",
+        "reason": "a choir rehearsal matching the choir the parent sings in from notMineHints",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i2",
+        "reason": "a gymnastics activity naming Theo",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Theo"
+      }
+    ]
+  },
+  "latencyMs": 2634,
+  "inputTokens": 2401,
+  "outputTokens": 116
+}
