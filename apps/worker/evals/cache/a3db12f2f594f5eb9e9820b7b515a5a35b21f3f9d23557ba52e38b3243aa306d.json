@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text accurately conveys all required facts: the sender (Maplewood Library), the reschedule details with correct dates and times (Saturday Sept 19 to Sunday Sept 20, both at 1:00 PM), the child's name (Robin), the duration (45 minutes), and the kind of event (Storytime). The tone is casual and friendly. No offer to add is made, which is correct since offer is null. No invented details, no ambiguous AM/PM designations, and all facts are supported by the provided information. The text appropriately omits location since it was null.",
+    "score": 5
+  }
+}

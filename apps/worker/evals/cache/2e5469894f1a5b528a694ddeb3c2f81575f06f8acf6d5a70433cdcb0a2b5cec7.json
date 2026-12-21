@@ -1,0 +1,10 @@
+{
+  "value": {
+    "reason": "Rescheduled children's library storytime naming the child",
+    "text": "Maplewood Library sent an email on Tuesday moving Robin's Storytime from this Saturday at 1:00 PM to Sunday, September 20 at 1:00 PM (45 minutes).",
+    "about_the_kids": "yes",
+    "clear": true,
+    "asks_to_add": false
+  },
+  "stopReason": "tool_use"
+}

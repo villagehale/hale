@@ -1,0 +1,10 @@
+{
+  "value": {
+    "clear": true,
+    "asks_to_add": false,
+    "reason": "Gym email about a named child's class time change with old and new times",
+    "about_the_kids": "yes",
+    "text": "Little Movers Gym sent an email on Tuesday — Robin's Tumble class on Tuesday, Sept 22 moved from 5:30 PM to 6:30 PM."
+  },
+  "stopReason": "tool_use"
+}

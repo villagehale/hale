@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text accurately states that Maplewood Library sent an email on Tuesday cancelling Robin's Storytime scheduled for Saturday at 1:00 PM. All facts are correct: the sender, the event name, the date (Saturday, September 19), the time (1:00 PM), and the cancellation status. The tone is casual and friendly. No offer to add is mentioned, which is correct since `offer` is null. No invented details or unsupported claims are present. The language is English as specified.",
+    "score": 5
+  }
+}

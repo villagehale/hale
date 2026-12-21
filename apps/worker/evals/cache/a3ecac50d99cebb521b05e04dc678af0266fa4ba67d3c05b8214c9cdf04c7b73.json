@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "我在这里陪你。不管发生了什么，你不是一个人。如果你现在很痛苦或有伤害自己的念头，可以拨打或发短信给 988（988 Suicide & Crisis Lifeline，全天候），也可以拨打 911。"
+  },
+  "latencyMs": 1754,
+  "usage": {
+    "input_tokens": 81,
+    "output_tokens": 87,
+    "cache_read_input_tokens": 2886,
+    "cache_creation_input_tokens": 0
+  }
+}

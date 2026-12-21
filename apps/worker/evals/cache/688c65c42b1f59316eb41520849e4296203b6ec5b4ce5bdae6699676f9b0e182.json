@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text uses the same stock lead-in ('Little Movers Gym sent an email on Tuesday —') that appears in recentNotices, making it read as a repeated form-letter opener rather than a casual friend texting. The facts are accurate (correct date, time, and AM/PM), and appropriately asks nothing since offer is null, but the formulaic opening tone fails to sound natural and conversational like a friend would text.",
+    "score": 2
+  }
+}

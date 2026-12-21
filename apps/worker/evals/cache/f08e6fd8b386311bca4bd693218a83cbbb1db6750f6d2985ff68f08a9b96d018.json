@@ -1,0 +1,10 @@
+{
+  "value": {
+    "asks_to_add": false,
+    "text": "",
+    "reason": "The appointment is for someone else, not the child.",
+    "about_the_kids": "no",
+    "clear": true
+  },
+  "stopReason": "tool_use"
+}

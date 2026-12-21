@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text correctly states the confirmed booking for Robin's Swim Level 1 class on Saturday, September 26 at 9 AM at the Leisure Centre, includes the correct arrival date of the email (Tuesday), mentions 2 other Hale families going (not just \"families\"), and appropriately asks whether to add it to the calendar since `offer` is not null. All facts are accurate and supported. The tone is casual and friendly. The language is English as specified. No invented details, no privacy violations, and no unsupported claims.",
+    "score": 5
+  }
+}

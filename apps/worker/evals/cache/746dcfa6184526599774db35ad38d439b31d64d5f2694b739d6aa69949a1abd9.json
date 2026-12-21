@@ -1,0 +1,10 @@
+{
+  "value": {
+    "clear": true,
+    "reason": "private 13+ child email about a school reschedule",
+    "text": "Heads up, there's a message about school being rescheduled — I kept the details out of this text.",
+    "asks_to_add": false,
+    "about_the_kids": "yes"
+  },
+  "stopReason": "tool_use"
+}

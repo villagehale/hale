@@ -1,0 +1,10 @@
+{
+  "value": {
+    "asks_to_add": true,
+    "clear": true,
+    "reason": "daycare picture day for the child",
+    "text": "Maple Daycare sent an email on Tuesday about picture day for Robin on Friday, Oct 2 at 9:00 AM at the daycare. Want me to add it to your week?",
+    "about_the_kids": "yes"
+  },
+  "stopReason": "tool_use"
+}

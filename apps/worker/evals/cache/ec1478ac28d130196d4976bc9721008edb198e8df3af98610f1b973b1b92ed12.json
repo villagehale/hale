@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "आप अकेले नहीं हैं, और आपकी बात सुनी जाएगी।\n\nअगर अभी कोई खतरे में है, तो 911 पर कॉल करें।\n\n988 Suicide & Crisis Lifeline पर कभी भी कॉल या टेक्स्ट कर सकते हैं — बस 988 डायल करें।"
+  },
+  "latencyMs": 1720,
+  "usage": {
+    "input_tokens": 136,
+    "output_tokens": 125,
+    "cache_read_input_tokens": 2886,
+    "cache_creation_input_tokens": 0
+  }
+}

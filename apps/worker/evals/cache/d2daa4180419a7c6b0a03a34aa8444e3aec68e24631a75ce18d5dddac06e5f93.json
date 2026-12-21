@@ -1,0 +1,10 @@
+{
+  "value": {
+    "about_the_kids": "yes",
+    "reason": "Recreation centre swim registration confirmation for the child with date, time, and location.",
+    "clear": true,
+    "text": "Robin's spot in Swim Level 1 is confirmed — Brookfield Recreation sent an email Tuesday for Saturday, September 26 at 9 AM at the Leisure Centre, and 2 other Hale families are going too. Want me to add it to your calendar?",
+    "asks_to_add": true
+  },
+  "stopReason": "tool_use"
+}
