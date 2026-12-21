@@ -57,10 +57,10 @@ export function fastReplyRouteEnv(
  * The client is `budgetedAnthropic` (audit P1-7): the attempt timeout is a budget
  * the door requires, not an SDK default. That timeout is what makes the failover
  * happen: a turn abort is not a failover error, and the Gemini client's own default
- * would spend the rest of the 90s on the first provider. Each attempt is short
- * enough that both fit in the fast-reply budget. Gemini retries one transient
- * error when the remaining budget can hold the backoff; a timeout still fails
- * over to Bedrock.
+ * would spend the rest of the 90s on the first provider. The Gemini attempt is
+ * short enough to fail over inside the fast-reply budget. Bedrock then gets its
+ * own window. Gemini retries one transient error when the remaining budget can
+ * hold the backoff; a timeout still fails over to Bedrock.
  */
 export function createFastReplyClient(options?: {
   fetch?: typeof fetch;

@@ -78,6 +78,8 @@ export interface LlmTraceContext {
 export interface ServedModelCall {
   provider: string;
   model: string;
+  latencyMs?: number;
+  outcome?: 'ok' | 'failed' | 'failover';
 }
 
 /**
@@ -202,16 +204,24 @@ function providerForModel(model: string): string {
  * response model, then the model the caller asked for.
  */
 /** The router's stamp, or null when the call never named who served it. */
-export function servedRouteOf(value: unknown): { provider: string; model: string } | null {
+export function servedRouteOf(
+  value: unknown,
+): { provider: string; model: string; outcome?: 'ok' | 'failed' | 'failover' } | null {
   if (!value || typeof value !== 'object') return null;
-  const served = (value as { [SERVED_ROUTE]?: { provider?: unknown; model?: unknown } })[
-    SERVED_ROUTE
-  ];
+  const served = (
+    value as {
+      [SERVED_ROUTE]?: { provider?: unknown; model?: unknown; outcome?: unknown };
+    }
+  )[SERVED_ROUTE];
   if (!served || typeof served.provider !== 'string' || typeof served.model !== 'string') {
     return null;
   }
   if (!served.model) return null;
-  return { provider: served.provider, model: served.model };
+  const outcome =
+    served.outcome === 'ok' || served.outcome === 'failed' || served.outcome === 'failover'
+      ? served.outcome
+      : undefined;
+  return { provider: served.provider, model: served.model, ...(outcome ? { outcome } : {}) };
 }
 
 export function generationRoute(

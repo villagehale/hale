@@ -48,8 +48,16 @@ export const agentRuns = pgTable(
     servedProvider: text('served_provider'),
     /** Model id that served the last call. Pair with served_provider. */
     servedModel: text('served_model'),
-    /** Every served call on the turn, in order. Each entry is {provider, model}. */
-    servedCalls: jsonb('served_calls').$type<{ provider: string; model: string }[] | null>(),
+    /** Every served call on the turn, in order. Each entry is {provider, model, latencyMs?, outcome?}. */
+    servedCalls: jsonb('served_calls').$type<
+      | {
+          provider: string;
+          model: string;
+          latencyMs?: number;
+          outcome?: 'ok' | 'failed' | 'failover';
+        }[]
+      | null
+    >(),
   },
   (table) => ({
     familyCostIdx: index('agent_runs_family_cost_idx').on(

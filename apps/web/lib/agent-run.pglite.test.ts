@@ -65,6 +65,56 @@ describe('recordAgentRun — served provider', () => {
     ]);
   });
 
+  it('stores latency and failover outcome on each served call', async () => {
+    const family = await seedFamily(db.database, 'Failover Family');
+    const id = await recordAgentRun(db.database, {
+      ...BASE,
+      familyId: family.familyId,
+      modelUsed: 'gemini-4-hydrogen',
+      latencyMs: 640,
+      servedCalls: [
+        {
+          provider: 'gemini',
+          model: 'gemini-4-hydrogen',
+          latencyMs: 200,
+          outcome: 'failed',
+        },
+        {
+          provider: 'bedrock',
+          model: 'us.anthropic.claude-sonnet-4-6',
+          latencyMs: 440,
+          outcome: 'failover',
+        },
+      ],
+    });
+    const [row] = await db.database
+      .select({
+        servedProvider: schema.agentRuns.servedProvider,
+        servedModel: schema.agentRuns.servedModel,
+        servedCalls: schema.agentRuns.servedCalls,
+        latencyMs: schema.agentRuns.latencyMs,
+      })
+      .from(schema.agentRuns)
+      .where(eq(schema.agentRuns.id, id));
+    expect(row?.servedProvider).toBe('bedrock');
+    expect(row?.servedModel).toBe('us.anthropic.claude-sonnet-4-6');
+    expect(row?.latencyMs).toBe(640);
+    expect(row?.servedCalls).toEqual([
+      {
+        provider: 'gemini',
+        model: 'gemini-4-hydrogen',
+        latencyMs: 200,
+        outcome: 'failed',
+      },
+      {
+        provider: 'bedrock',
+        model: 'us.anthropic.claude-sonnet-4-6',
+        latencyMs: 440,
+        outcome: 'failover',
+      },
+    ]);
+  });
+
   it('stores NULL when the turn made no model call', async () => {
     const family = await seedFamily(db.database, 'Unserved Family');
     const id = await recordAgentRun(db.database, { ...BASE, familyId: family.familyId });
