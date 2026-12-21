@@ -81,6 +81,37 @@ describe('signup ask bubble anchors', () => {
     ]);
   });
 
+  it('anchors a paraphrased ask that still carries the offer’s registration link', () => {
+    const offer = {
+      offerId: 'offer-ada',
+      text: "Want me to sign Ada up? I'll fill it in and stop at payment for you to tap.\nhttps://register.example/ada",
+    };
+    expect(
+      signupAskBubbleAnchors(
+        [
+          'Should I go ahead with Gymnastics - Beginner for Ada, and is it okay to accept the activity waiver?',
+          'https://register.example/ada',
+        ],
+        [offer],
+      ),
+    ).toEqual([{ mode: 'replace', offerIds: ['offer-ada'] }, null]);
+  });
+
+  it('does not anchor a paraphrase that dropped the registration link', () => {
+    const offer = {
+      offerId: 'offer-ada',
+      text: 'Want me to sign Ada up?\nhttps://register.example/ada',
+    };
+    expect(
+      signupAskBubbleAnchors(
+        [
+          'Should I go ahead with Gymnastics - Beginner for Ada, and is it okay to accept the activity waiver?',
+        ],
+        [offer],
+      ),
+    ).toEqual([null]);
+  });
+
   it('anchors a one-text offer whose line break was flattened to a space', () => {
     const offer = {
       offerId: 'offer-ada',
