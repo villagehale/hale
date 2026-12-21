@@ -70,6 +70,8 @@ function session(given: Record<string, unknown> | null): IntakeSession {
     ladderNext: null,
     ladderLanguage: null,
     linqContactCardClaim: null,
+    firstReplyRecoveryFailures: 0,
+    firstReplyAnsweredByHand: false,
     firstTouch: {
       language: 'en',
       place: null,

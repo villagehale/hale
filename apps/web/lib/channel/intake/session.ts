@@ -145,6 +145,16 @@ interface IntakeData {
   linqContactCardClaim?: LinqContactCardClaim | null;
   /** VIL-385. Absent means this session is not on the ladder. */
   firstTouch?: FirstTouchPersisted | null;
+  /**
+   * How many first-reply recovery sends have failed. Absent is zero. Kept in the
+   * blob so a later save does not forget a count that stops the retry.
+   */
+  firstReplyRecoveryFailures?: number;
+  /**
+   * A person already answered this text in the Linq chat. The sweep keeps its
+   * claim and does not send another reply.
+   */
+  firstReplyAnsweredByHand?: boolean;
 }
 
 /** Coarse place plus the location-card outcome. No street, no coordinates. */
@@ -373,6 +383,10 @@ export interface IntakeSession {
    * named here until provisioning can write the audit row.
    */
   firstTouch: FirstTouchPersisted | null;
+  /** Zero when the blob predates the counter. */
+  firstReplyRecoveryFailures: number;
+  /** True once a Linq outbound already answered the text this sweep would send. */
+  firstReplyAnsweredByHand: boolean;
 }
 
 export const EMPTY_COLLECTED: IntakeCollected = { children: [], postalCode: null };
@@ -387,6 +401,10 @@ function encodeData(data: IntakeData): string {
   };
   if (data.linqContactCardClaim) payload.linqContactCardClaim = data.linqContactCardClaim;
   if (data.firstTouch) payload.firstTouch = data.firstTouch;
+  if (data.firstReplyRecoveryFailures && data.firstReplyRecoveryFailures > 0) {
+    payload.firstReplyRecoveryFailures = Math.floor(data.firstReplyRecoveryFailures);
+  }
+  if (data.firstReplyAnsweredByHand) payload.firstReplyAnsweredByHand = true;
   return encryptString(JSON.stringify(payload));
 }
 
@@ -449,7 +467,13 @@ function decodeData(blob: string): IntakeData {
     ladderLanguage: decodeLadderLanguage(parsed.ladderLanguage),
     linqContactCardClaim: decodeLinqContactCardClaim(parsed.linqContactCardClaim),
     firstTouch: decodeFirstTouch(parsed.firstTouch),
+    firstReplyRecoveryFailures: decodeRecoveryFailures(parsed.firstReplyRecoveryFailures),
+    firstReplyAnsweredByHand: parsed.firstReplyAnsweredByHand === true,
   };
+}
+
+function decodeRecoveryFailures(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
 }
 
 const LOCATION_REQUEST_OUTCOMES = [
@@ -801,6 +825,8 @@ export async function loadOpenSession(
     ladderLanguage: data.ladderLanguage ?? null,
     linqContactCardClaim: data.linqContactCardClaim ?? null,
     firstTouch: data.firstTouch ?? null,
+    firstReplyRecoveryFailures: data.firstReplyRecoveryFailures ?? 0,
+    firstReplyAnsweredByHand: data.firstReplyAnsweredByHand === true,
   };
 }
 
@@ -843,6 +869,8 @@ export async function loadOpenSessionByFamily(
     ladderLanguage: data.ladderLanguage ?? null,
     linqContactCardClaim: data.linqContactCardClaim ?? null,
     firstTouch: data.firstTouch ?? null,
+    firstReplyRecoveryFailures: data.firstReplyRecoveryFailures ?? 0,
+    firstReplyAnsweredByHand: data.firstReplyAnsweredByHand === true,
   };
 }
 
@@ -945,6 +973,8 @@ export async function saveSession(
         ladderLanguage,
         linqContactCardClaim,
         firstTouch,
+        firstReplyRecoveryFailures: session.firstReplyRecoveryFailures,
+        firstReplyAnsweredByHand: session.firstReplyAnsweredByHand,
       }),
       ...(patch.followUpCount === undefined ? {} : { followUpCount: patch.followUpCount }),
       ...(patch.clarifyCount === undefined ? {} : { clarifyCount: patch.clarifyCount }),
@@ -962,6 +992,48 @@ export async function saveSession(
       noteOnboardingCompleted({ sessionId: session.id, familyId });
     }
   }
+}
+
+async function readIntakeBlob(database: Database, sessionId: string): Promise<IntakeData | null> {
+  const [row] = await database
+    .select({ dataEncrypted: schema.smsIntakeSessions.dataEncrypted })
+    .from(schema.smsIntakeSessions)
+    .where(eq(schema.smsIntakeSessions.id, sessionId))
+    .limit(1);
+  if (!row) return null;
+  return decodeData(row.dataEncrypted);
+}
+
+/**
+ * One failed recovery send. Does not touch `updated_at`: the sweep's quiet
+ * interval is measured from the claim, and this count must not push the
+ * allowed retry further out.
+ */
+export async function bumpFirstReplyRecoveryFailures(
+  database: Database,
+  sessionId: string,
+): Promise<number> {
+  const data = await readIntakeBlob(database, sessionId);
+  if (!data) return 0;
+  const failures = (data.firstReplyRecoveryFailures ?? 0) + 1;
+  await database
+    .update(schema.smsIntakeSessions)
+    .set({ dataEncrypted: encodeData({ ...data, firstReplyRecoveryFailures: failures }) })
+    .where(eq(schema.smsIntakeSessions.id, sessionId));
+  return failures;
+}
+
+/** The Linq chat already has an outbound after this text. The claim stays. */
+export async function markFirstReplyAnsweredByHand(
+  database: Database,
+  sessionId: string,
+): Promise<void> {
+  const data = await readIntakeBlob(database, sessionId);
+  if (!data || data.firstReplyAnsweredByHand) return;
+  await database
+    .update(schema.smsIntakeSessions)
+    .set({ dataEncrypted: encodeData({ ...data, firstReplyAnsweredByHand: true }) })
+    .where(eq(schema.smsIntakeSessions.id, sessionId));
 }
 
 export function appendTranscript(

@@ -1,9 +1,9 @@
 import { resolveTaskFallback, resolveTaskRoute } from '@hale/agent';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  FAST_REPLY_FALLBACK_MODEL,
   FAST_REPLY_MODEL,
   createFastReplyClient,
+  fastReplyFallbackModel,
   fastReplyRouteEnv,
 } from './fast-reply';
 
@@ -23,7 +23,7 @@ describe('fast reply client', () => {
     });
     expect(resolveTaskFallback('parent_reply', env)).toMatchObject({
       provider: 'bedrock',
-      model: FAST_REPLY_FALLBACK_MODEL,
+      model: fastReplyFallbackModel(KEYS),
     });
     expect(FAST_REPLY_MODEL).toBe('gemini-4-hydrogen');
     expect(env.MODEL_ROUTE_PARENT_REPLY).not.toContain('gemini-3.8-flash');
@@ -35,7 +35,7 @@ describe('fast reply client', () => {
       MODEL_ROUTE_PARENT_REPLY: 'gemini:gemini-3.8-flash',
     });
     expect(resolveTaskRoute('parent_reply', env).model).toBe('gemini-4-hydrogen');
-    expect(env.MODEL_FALLBACK_PARENT_REPLY).toContain(FAST_REPLY_FALLBACK_MODEL);
+    expect(env.MODEL_FALLBACK_PARENT_REPLY).toContain(fastReplyFallbackModel(env));
   });
 
   it('asks the parent_reply model first and Bedrock Opus 4.6 when it returns 503', async () => {
@@ -63,5 +63,38 @@ describe('fast reply client', () => {
     expect(hosts[1]).toContain('bedrock');
     expect(hosts[1]).toContain('claude-opus-4-6-v1');
     expect(hosts.some((href) => href.includes('ai-gateway.vercel.sh'))).toBe(false);
+  });
+
+  it('honors BEDROCK_FAILOVER_MODEL on the fast-reply fallback', async () => {
+    const sonnet = 'us.anthropic.claude-sonnet-4-6';
+    const env = fastReplyRouteEnv({ ...KEYS, BEDROCK_FAILOVER_MODEL: sonnet });
+    expect(resolveTaskFallback('parent_reply', env)).toMatchObject({
+      provider: 'bedrock',
+      model: sonnet,
+    });
+    const hosts: string[] = [];
+    const fetchImpl = (async (url: string | URL | Request) => {
+      const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+      hosts.push(href);
+      return new Response('unavailable', { status: 503 });
+    }) as typeof fetch;
+    const client = createFastReplyClient({
+      env: { ...KEYS, BEDROCK_FAILOVER_MODEL: sonnet },
+      fetch: fetchImpl,
+      timeout: 200,
+    });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      await expect(
+        client.messages.create({
+          model: 'claude-sonnet-5-5',
+          max_tokens: 8,
+          messages: [{ role: 'user', content: 'hi' }],
+        }),
+      ).rejects.toThrow();
+    } finally {
+      error.mockRestore();
+    }
+    expect(hosts[1]).toContain(sonnet);
   });
 });

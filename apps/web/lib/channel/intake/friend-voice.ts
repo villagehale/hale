@@ -1,5 +1,11 @@
 import type { AgentClient, LaneConfig } from '@hale/agent';
-import { HAIKU_MODEL, SPARSE_CACHE_TTL, pickLane } from '@hale/agent';
+import {
+  BEDROCK_FAILOVER_TIMEOUT_MS,
+  GEMINI_ATTEMPT_CAP_MS,
+  HAIKU_MODEL,
+  SPARSE_CACHE_TTL,
+  pickLane,
+} from '@hale/agent';
 import { z } from 'zod';
 import {
   sentencePieces as modelSentences,
@@ -3789,6 +3795,15 @@ export async function speakFriend(
     const empty = acceptOnboardingCapture(null);
     const timeoutMs = fast ? FAST_ATTEMPT_TIMEOUT_MS : friendAttemptBudget(input, options);
     const controller = new AbortController();
+    // Gemini stops itself at 8s and the router then gives Bedrock its own 25s.
+    // A budget at least that long has to stay open for the failover reply. The
+    // shared signal still aborts at the attempt budget, so a shorter opening
+    // (under the Gemini cap) ends the call, and a cap-boundary abort fails over
+    // instead of being read as the turn ending. Bedrock does not use this signal.
+    const failoverRoom = timeoutMs >= GEMINI_ATTEMPT_CAP_MS;
+    const outerMs = failoverRoom ? timeoutMs + BEDROCK_FAILOVER_TIMEOUT_MS : timeoutMs;
+    const attemptTimer = setTimeout(() => controller.abort(), timeoutMs);
+    if (typeof attemptTimer.unref === 'function') attemptTimer.unref();
     try {
       let composed = normalizeComposed(
         await withTimeout(
@@ -3797,7 +3812,7 @@ export async function speakFriend(
             signal: controller.signal,
             ...(fast ? { fast: true } : {}),
           }),
-          timeoutMs,
+          outerMs,
           () => controller.abort(),
         ),
       );
@@ -4453,6 +4468,8 @@ export async function speakFriend(
         'compose',
       );
       return { fail: 'model_failed', capture: empty, timedOut: attemptTimedOut(err) };
+    } finally {
+      clearTimeout(attemptTimer);
     }
   };
 

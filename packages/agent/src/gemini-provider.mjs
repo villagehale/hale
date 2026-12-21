@@ -52,6 +52,12 @@ export function liveGeminiModel(model) {
 }
 /** Longest one Gemini attempt may run before it counts as timed out and fails over. */
 export const GEMINI_ATTEMPT_CAP_MS = 8_000;
+
+/**
+ * A caller abort this close to the cap is the cap, not a turn that ended early.
+ * The 8s fast pass fires its own timer on the same millisecond as this cap.
+ */
+const GEMINI_CAP_BOUNDARY_MS = 250;
 const API_HOST = 'https://generativelanguage.googleapis.com';
 // Gemini counts thinking inside maxOutputTokens; Claude-sized budgets (400) would be
 // spent thinking. A floor keeps the visible text the call site asked for.
@@ -592,16 +598,27 @@ function apiError(status, payload, headers) {
   return Anthropic.APIError.generate(status, body, `${status} ${JSON.stringify(body)}`, headers);
 }
 
-function transportError(err, signal, caller) {
-  // The turn deadline is itself an AbortSignal.timeout. That abort ends the
-  // turn; it is not a reason to spend the other provider. The call budget is a
-  // different signal, so a caller that has aborted wins over a TimeoutError name.
-  if (caller?.aborted) return new Anthropic.APIUserAbortError();
-  if (signal?.aborted || err?.name === 'AbortError') {
-    if (err?.name === 'TimeoutError' || signal?.reason?.name === 'TimeoutError') {
-      return new Anthropic.APIConnectionTimeoutError();
-    }
-    return new Anthropic.APIUserAbortError();
+function atGeminiCap(cap) {
+  if (!cap) return false;
+  if (cap.signal?.aborted) return true;
+  const elapsed = Date.now() - cap.startedAt;
+  return elapsed + GEMINI_CAP_BOUNDARY_MS >= cap.capMs;
+}
+
+function transportError(err, signal, caller, cap) {
+  // The turn deadline is itself an AbortSignal.timeout. An abort well before
+  // this cap ends the turn and is not a reason to spend the other provider.
+  // An abort on the cap, including the fast pass whose own timer fires at the
+  // same moment, is the attempt budget running out.
+  const atCap = atGeminiCap(cap);
+  if (caller?.aborted && !atCap) return new Anthropic.APIUserAbortError();
+  const timedOut =
+    atCap ||
+    err?.name === 'TimeoutError' ||
+    signal?.reason?.name === 'TimeoutError' ||
+    cap?.signal?.reason?.name === 'TimeoutError';
+  if (signal?.aborted || err?.name === 'AbortError' || err?.name === 'TimeoutError') {
+    return timedOut ? new Anthropic.APIConnectionTimeoutError() : new Anthropic.APIUserAbortError();
   }
   if (err?.name === 'TimeoutError') return new Anthropic.APIConnectionTimeoutError();
   return new Anthropic.APIConnectionError({ cause: err });
@@ -649,7 +666,9 @@ export function createGeminiClient(options = {}) {
 
   function modelFor(params) {
     const model = params?.model;
-    return typeof model === 'string' && model.startsWith('gemini-') ? liveGeminiModel(model) : defaultModel;
+    return typeof model === 'string' && model.startsWith('gemini-')
+      ? liveGeminiModel(model)
+      : defaultModel;
   }
 
   async function post(model, method, body, requestOptions = {}) {
@@ -657,10 +676,11 @@ export function createGeminiClient(options = {}) {
     const url = `${API_HOST}/v1beta/models/${encodeURIComponent(model)}:${method}`;
     let attempt = 0;
     while (true) {
-      const signal = combineSignals(
-        requestOptions.signal,
-        AbortSignal.timeout(Math.min(requestOptions.timeout ?? timeout, GEMINI_ATTEMPT_CAP_MS)),
-      );
+      const startedAt = Date.now();
+      const capMs = Math.min(requestOptions.timeout ?? timeout, GEMINI_ATTEMPT_CAP_MS);
+      const capSignal = AbortSignal.timeout(capMs);
+      const cap = { signal: capSignal, startedAt, capMs };
+      const signal = combineSignals(requestOptions.signal, capSignal);
       let response;
       try {
         response = await fetchImpl(url, {
@@ -670,14 +690,14 @@ export function createGeminiClient(options = {}) {
           signal,
         });
       } catch (err) {
-        const mapped = transportError(err, signal, requestOptions.signal);
+        const mapped = transportError(err, signal, requestOptions.signal, cap);
         if (attempt < retries && !(mapped instanceof Anthropic.APIUserAbortError)) {
           attempt += 1;
           continue;
         }
         throw mapped;
       }
-      if (response.ok) return { response, signal };
+      if (response.ok) return { response, signal, cap };
       const payload = await response.json().catch(() => ({}));
       if (attempt < retries && retryable(response.status)) {
         attempt += 1;
@@ -691,14 +711,14 @@ export function createGeminiClient(options = {}) {
   async function create(params, requestOptions = {}) {
     const model = modelFor(params);
     const body = await geminiRequestBody({ ...params, model }, { fetch: fetchImpl, taskClass });
-    const { response, signal } = await post(model, 'generateContent', body, requestOptions);
+    const { response, signal, cap } = await post(model, 'generateContent', body, requestOptions);
     let payload;
     try {
       payload = await response.json();
     } catch (err) {
       // Headers can arrive before the JSON body. A stall there rejects json(),
       // and that rejection is not a timeout until it is mapped.
-      throw transportError(err, signal, requestOptions.signal);
+      throw transportError(err, signal, requestOptions.signal, cap);
     }
     const candidate = payload?.candidates?.[0];
     return anthropicMessage(
@@ -725,7 +745,7 @@ export function createGeminiClient(options = {}) {
     (async () => {
       const body = await geminiRequestBody({ ...params, model }, { fetch: fetchImpl, taskClass });
       const caller = combineSignals(requestOptions.signal, controller.signal);
-      const { response, signal } = await post(model, 'streamGenerateContent?alt=sse', body, {
+      const { response, signal, cap } = await post(model, 'streamGenerateContent?alt=sse', body, {
         ...requestOptions,
         signal: caller,
       });
@@ -833,7 +853,7 @@ export function createGeminiClient(options = {}) {
         // reader.read rejects on the call abort and on the stream idle timeout.
         // Neither is an APIError until transportError maps it, so a stall would
         // otherwise die here and never fail over.
-        throw transportError(err, signal, caller);
+        throw transportError(err, signal, caller, cap);
       }
       closeText();
       const message = await anthropicMessage(
