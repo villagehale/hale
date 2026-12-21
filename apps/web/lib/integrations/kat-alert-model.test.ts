@@ -70,6 +70,9 @@ describe('Kat alert model pin', () => {
     expect(sync).toContain('katEmailAlertClient()');
     expect(sync).toContain('katAlertRouteEnv()');
     expect(sync).toContain('failover: false');
+    expect(sync).toContain('readGmailScreen');
+    expect(sync).toContain('gmailScreenInput');
+    expect(sync).not.toContain("join(' ').slice(0, 500)");
     expect(sync).not.toMatch(/classify:[\s\S]{0,400}pipelineClient\(\)/);
     expect(sync).not.toMatch(/composeEmailAlertNotice\(pipelineClient\(\)/);
     expect(sync).not.toMatch(/composeAppointmentJudgment\(pipelineClient\(\)/);

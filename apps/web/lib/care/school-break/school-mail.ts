@@ -187,7 +187,6 @@ export function productionSchoolMailPorts(
           : [],
       );
     },
-    body: (messageId, accessToken) =>
-      fetchGmailMessageBody(encodeURIComponent(messageId), accessToken, googleFetch),
+    body: (messageId, accessToken) => fetchGmailMessageBody(messageId, accessToken, googleFetch),
   };
 }

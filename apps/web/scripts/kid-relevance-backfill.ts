@@ -21,6 +21,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { createDb } from '@hale/db';
+import { katAlertRouteEnv } from '../lib/integrations/kat-alert-model';
 import {
   CALENDAR_MIRROR_HONOURS_KID_VERDICTS,
   backfillApplyDecision,
@@ -83,7 +84,14 @@ try {
     { now: new Date(), deadline: NO_DEADLINE, runId },
     apply
       ? { apply: true }
-      : { apply: false, client: budgetedAnthropic(CRON_SWEEP_CLIENT_OPTIONS, { stage: 'classify_event' }) },
+      : {
+          apply: false,
+          client: budgetedAnthropic(CRON_SWEEP_CLIENT_OPTIONS, {
+            stage: 'classify_event',
+            env: katAlertRouteEnv(),
+            failover: false,
+          }),
+        },
   );
   console.info(JSON.stringify(counts, null, 2));
   if (!apply) {
