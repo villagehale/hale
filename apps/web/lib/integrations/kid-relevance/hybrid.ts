@@ -44,14 +44,14 @@ import {
  * Children (names when known, and ages) and notMineHints are family context the
  * skill already requires. There is no keyword list. A kid verdict always escalates, because
  * the cheap choice cannot return `proactive` and a due-prompt must stay don't-text.
- * An adult or unsure verdict under 0.5, or a timeout, escalates too. Bedrock Haiku
- * 4.5 returns the full verdict. If Bedrock is not usable, the current judge runs.
- * Gateway Claude and direct Anthropic are not an escalation.
+ * An adult or unsure verdict under 0.5, or a timeout, escalates too. Gemini 4 on
+ * GCP returns the full verdict. If that judge is not usable, the current judge runs.
+ * Claude, Bedrock, and Gateway Gemini are not an escalation.
  */
 
 export const FIRST_PASS_JEV_TIMEOUT_MS = 2_000;
 export const FIRST_PASS_JEV_MIN_CONFIDENCE = 0.5;
-const FIRST_PASS_ESCALATION_LABEL = 'bedrock:claude-haiku-4-5';
+const FIRST_PASS_ESCALATION_LABEL = 'gemini:gemini-4-hydrogen';
 
 function classifierProvider(): string {
   return GOOGLE_CONTENT_PROVIDERS.jev;
@@ -132,23 +132,23 @@ export function googleFirstPassClearance(
   return clearForProvider({ kind: 'google' }, provider, stage);
 }
 
-/** Bedrock Haiku is `bedrock`. A gemini escalation route is `gemini`. */
+/** The escalation is Gemini 4 on GCP. */
 function escalationClearanceProvider(): string {
-  return firstPassEscalationRoute().provider === 'gemini'
-    ? GOOGLE_CONTENT_PROVIDERS.gemini
-    : GOOGLE_CONTENT_PROVIDERS.bedrock;
+  return GOOGLE_CONTENT_PROVIDERS.gemini;
 }
 
 /**
- * Items whose stored hash carries the hybrid tag. Flag off: nothing. Flag on: a Gmail
- * or Calendar item when the first-pass model may receive that Google content. The minted clearance
- * from this probe is discarded. Each later call mints its own.
+ * Items whose stored hash carries the hybrid tag. Flag off: nothing, unless the
+ * caller forces the pass (the email and calendar sweeps). Flag on, or forced: a
+ * Gmail or Calendar item when the first-pass model may receive that Google content.
+ * The minted clearance from this probe is discarded. Each later call mints its own.
  */
 export async function hybridPassPredicate(
   items: readonly Pick<KidRelevanceItem, 'source'>[],
   clear: (stage: string, provider: string) => Promise<ClearanceDecision> = googleFirstPassClearance,
+  options?: { force?: boolean },
 ): Promise<(item: Pick<KidRelevanceItem, 'source'>) => boolean> {
-  if (!firstPassHybridEnabled()) return () => false;
+  if (!options?.force && !firstPassHybridEnabled()) return () => false;
   const google = items.some((item) => item.source === 'gmail' || item.source === 'google_calendar');
   const live =
     google && 'cleared' in (await clear('kid-relevance first pass', classifierProvider()));
@@ -220,7 +220,7 @@ function escalationLabel(): string {
   }
 }
 
-/** Adult and unsure only. A kid verdict never stops at Jev: Haiku sets proactive. */
+/** Adult and unsure only. A kid verdict never stops at Jev: Gemini 4 sets proactive. */
 function jevVerdict(choice: Exclude<KidVerdictValue, 'kid'>, ref: string): Verdict {
   return {
     ref,

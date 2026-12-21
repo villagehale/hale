@@ -39,6 +39,11 @@ export interface ClassifyChildEventEmailDeps {
    * is valid — correlation then always returns null (every extraction reads as
    * unmatched/new). */
   correlationCandidates: readonly CorrelationCandidate[];
+  /**
+   * The family screen already decided this email is a kid/family item from the
+   * full plain-text body (Jev). Skip the envelope triage and extract.
+   */
+  screenedFamily?: boolean;
 }
 
 /** Below this, an ambiguous-but-teen-attributed extraction is treated as
@@ -108,21 +113,25 @@ export async function classifyChildEventEmail(
   envelope: InboxEnvelope,
   deps: ClassifyChildEventEmailDeps,
 ): Promise<SentinelClassification> {
-  const childNames = deps.children.flatMap((child) => (child.name ? [child.name] : []));
-  const triage = await triageEmail(
-    { subject: envelope.subject, from: envelope.from, snippet: envelope.snippet },
-    childNames,
-    deps.client,
-  );
+  let triageUsage = { promptTokens: 0, completionTokens: 0 };
+  if (!deps.screenedFamily) {
+    const childNames = deps.children.flatMap((child) => (child.name ? [child.name] : []));
+    const triage = await triageEmail(
+      { subject: envelope.subject, from: envelope.from, snippet: envelope.snippet },
+      childNames,
+      deps.client,
+    );
 
-  if (!triage.childRelated) {
-    return {
-      status: 'triaged_out',
-      familyId: envelope.familyId,
-      messageId: envelope.messageId,
-      extraction: null,
-      usage: { triage: triage.usage, extract: null },
-    };
+    if (!triage.childRelated) {
+      return {
+        status: 'triaged_out',
+        familyId: envelope.familyId,
+        messageId: envelope.messageId,
+        extraction: null,
+        usage: { triage: triage.usage, extract: null },
+      };
+    }
+    triageUsage = triage.usage;
   }
 
   const body = await deps.fetchBody(envelope.messageId);
@@ -181,6 +190,6 @@ export async function classifyChildEventEmail(
       matchedEventRef,
       matchedEventCount,
     },
-    usage: { triage: triage.usage, extract: extracted.usage },
+    usage: { triage: triageUsage, extract: extracted.usage },
   };
 }

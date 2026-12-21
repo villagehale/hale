@@ -91,6 +91,39 @@ describe('classifyChildEventEmail — routing', () => {
     expect(fetchBody).not.toHaveBeenCalled();
   });
 
+  it('skips envelope triage after the family screen and extracts the body', async () => {
+    const fetchBody = vi.fn().mockResolvedValue('Swim class is cancelled this Saturday at 2pm.');
+    const client = scriptedClient(
+      { child_related: false, confidence: 0.9, rationale: 'should not run' },
+      {
+        kind: 'cancellation',
+        event: {
+          title: 'Swim class',
+          original_time: '2026-07-25T14:00:00Z',
+          new_time: null,
+          location: null,
+          child_ref: null,
+        },
+        source_confidence: 0.9,
+        quote_evidence: 'Swim class is cancelled this Saturday at 2pm.',
+        teen_content: false,
+      },
+    );
+
+    const result = await classifyChildEventEmail(ENVELOPE, {
+      client,
+      children: [YOUNG_CHILD],
+      fetchBody,
+      correlationCandidates: [],
+      screenedFamily: true,
+    });
+
+    expect(fetchBody).toHaveBeenCalledWith('msg-1');
+    expect(result.status).toBe('classified');
+    expect(result.usage.triage).toEqual({ promptTokens: 0, completionTokens: 0 });
+    expect(client.messages.create).toHaveBeenCalledTimes(1);
+  });
+
   it('fetches the body and extracts on a triage-positive envelope', async () => {
     const fetchBody = vi.fn().mockResolvedValue('Swim class is cancelled this Saturday at 2pm.');
     const client = scriptedClient(

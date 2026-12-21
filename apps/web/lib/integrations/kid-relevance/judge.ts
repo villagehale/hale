@@ -37,10 +37,11 @@ import {
  * reminds about or texts about anything it read from a parent's calendar, mailbox or
  * household group.
  *
- * `FIRST_PASS_HYBRID_ENABLED` (exact `true`, default off) runs Jev, then Haiku on the
- * AI Gateway, before this judge. Every Jev kid verdict escalates, and so does an adult
- * or unsure verdict under 0.5. Off, the requests and the stored hashes are unchanged.
- * There is no keyword fallback.
+ * `FIRST_PASS_HYBRID_ENABLED` (exact `true`, default off) runs Jev, then Gemini 4
+ * on GCP, before this judge. The email and calendar sweeps force that pass even
+ * when the flag is off. Every Jev kid verdict escalates, and so does an adult
+ * or unsure verdict under 0.5. Off, and not forced, the requests and the stored
+ * hashes are unchanged. There is no keyword fallback.
  *
  * `unsure` and every failure mean the item is not tracked. A failure is never a verdict:
  * it comes back `held` with why, nothing is written, and the next tick asks again.
@@ -101,8 +102,13 @@ export interface KidJudgePorts {
   clearForHybrid?: (stage: string, provider: string) => Promise<ClearanceDecision>;
   /** Test seam. Production calls Jev through the AI Gateway. */
   evaluateHybridChoice?: JevChoiceEvaluator<KidVerdictValue>;
-  /** Test seam. Production builds the gateway Haiku client. */
+  /** Test seam. Production builds the Gemini 4 escalation client. */
   hybridEscalationClient?: AgentClient;
+  /**
+   * Production email and calendar sweeps. Jev screens this item even when
+   * `FIRST_PASS_HYBRID_ENABLED` is off. Tests omit it and stay on the current judge.
+   */
+  jevScreen?: boolean;
 }
 
 type VerdictRow = typeof schema.kidRelevanceVerdicts.$inferSelect;
@@ -138,7 +144,7 @@ function sha256(text: string): string {
 async function splitStored(
   database: Database,
   input: Pick<KidJudgeInput, 'familyId' | 'items' | 'now'>,
-  ports: Pick<KidJudgePorts, 'children' | 'notMineHints' | 'clearForHybrid'>,
+  ports: Pick<KidJudgePorts, 'children' | 'notMineHints' | 'clearForHybrid' | 'jevScreen'>,
 ) {
   const representatives = new Map<string, KidRelevanceItem>();
   for (const item of input.items) {
@@ -152,7 +158,9 @@ async function splitStored(
   const model = lane.model;
   const context = kidSkillInputFor([], ports.children, ports.notMineHints, input.now);
   const clear = ports.clearForHybrid ?? googleFirstPassClearance;
-  const onHybridPass = await hybridPassPredicate(input.items, clear);
+  const onHybridPass = await hybridPassPredicate(input.items, clear, {
+    force: ports.jevScreen === true,
+  });
   const hashOf = (item: KidRelevanceItem) =>
     kidRelevanceInputIndex(
       JSON.stringify({
@@ -202,7 +210,7 @@ async function splitStored(
 export async function readStoredKidVerdicts(
   database: Database,
   input: Pick<KidJudgeInput, 'familyId' | 'items' | 'now'>,
-  ports: Pick<KidJudgePorts, 'children' | 'notMineHints'>,
+  ports: Pick<KidJudgePorts, 'children' | 'notMineHints' | 'jevScreen'>,
 ): Promise<StoredKidJudgement[]> {
   if (input.items.length === 0) return [];
   const { stored } = await splitStored(database, input, ports);
@@ -627,6 +635,7 @@ export async function connectorItemScope(
     deadline: Date;
   },
   client: AgentClient,
+  options?: { jevScreen?: boolean },
 ): Promise<'kid' | 'adult' | 'unsure' | 'held'> {
   const [children, notMineHints] = await Promise.all([
     loadKidRelevanceChildren(database, input.familyId),
@@ -651,7 +660,12 @@ export async function connectorItemScope(
         },
       ],
     },
-    { client, children, notMineHints },
+    {
+      client,
+      children,
+      notMineHints,
+      ...(options?.jevScreen ? { jevScreen: true } : {}),
+    },
   );
   if (!judgement || judgement.verdict === 'held') return 'held';
   return judgement.verdict;

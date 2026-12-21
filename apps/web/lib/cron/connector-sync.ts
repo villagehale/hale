@@ -47,6 +47,7 @@ import {
 } from '~/lib/integrations/event-notes';
 import { type GoingCounts, emptyGoingCounts } from '~/lib/integrations/going';
 import { refreshAccessToken } from '~/lib/integrations/google-oauth';
+import { katEmailAlertClient } from '~/lib/integrations/kat-alert-model';
 import { connectorItemScope } from '~/lib/integrations/kid-relevance/judge';
 import { kidRelevanceJudgeEnv } from '~/lib/integrations/kid-relevance/judge-route';
 import { gmailScreenInput, readGmailScreen } from '~/lib/integrations/kid-relevance/screen-mail';
@@ -410,13 +411,18 @@ async function mirrorCalendarWindow(
   }
   let kidJudge: CalendarMirrorKidJudge;
   if (modelConfigured()) {
-    kidJudge = { mode: 'model', client: kidJudgeClient(), deadline: kidJudgeDeadline };
+    kidJudge = {
+      mode: 'model',
+      client: kidJudgeClient(),
+      deadline: kidJudgeDeadline,
+      jevScreen: true,
+    };
   } else {
     console.info(
       { integrationId: batch.connection.id },
       'calendar mirror: no kid judge client, stored verdicts only',
     );
-    kidJudge = { mode: 'stored_only' };
+    kidJudge = { mode: 'stored_only', jevScreen: true };
   }
   return reconcileCalendarMirrors(database, {
     familyId: batch.connection.familyId,
@@ -450,13 +456,17 @@ let kidJudgeAnthropic: AgentClient | undefined;
 /** Lazy: built only once a key is known to be set (budgetedAnthropic throws without one). */
 function calendarKidJudge(injected?: AgentClient):
   | {
-      kidJudge: { client: AgentClient; deadline: Date };
+      kidJudge: { client: AgentClient; deadline: Date; jevScreen: true };
     }
   | Record<string, never> {
   const client = injected ?? (modelConfigured() ? kidJudgeClient() : undefined);
   if (!client) return {};
   return {
-    kidJudge: { client, deadline: new Date(Date.now() + KID_JUDGE_SWEEP_BUDGET_MS) },
+    kidJudge: {
+      client,
+      deadline: new Date(Date.now() + KID_JUDGE_SWEEP_BUDGET_MS),
+      jevScreen: true,
+    },
   };
 }
 
@@ -464,6 +474,7 @@ function kidJudgeClient(): AgentClient {
   kidJudgeAnthropic ??= budgetedAnthropic(KID_JUDGE_CLIENT_OPTIONS, {
     stage: 'classify_event',
     env: kidRelevanceJudgeEnv(),
+    failover: false,
   });
   return kidJudgeAnthropic;
 }
@@ -503,7 +514,7 @@ function scopeOrHold(
     );
     return Promise.resolve('held');
   }
-  return connectorItemScope(database, item, kidJudgeClient());
+  return connectorItemScope(database, item, kidJudgeClient(), { jevScreen: true });
 }
 
 /** No SDK retry and a short wire timeout: the per-hash failure cap is the retry policy. */
@@ -640,14 +651,15 @@ export function emailAlertPorts(
 
   return {
     ...proactiveSendPorts(database),
-    classify: async (envelope, familyTimezone) => {
+    classify: async (envelope, familyTimezone, options) => {
       const { children, candidates } = await loadContext();
       return classifyChildEventEmail(envelope, {
-        client: pipelineClient(),
+        client: katEmailAlertClient(),
         children,
         fetchBody: (messageId) => fetchGmailMessageBody(messageId, accessToken, googleGetFetch),
         familyTimezone,
         correlationCandidates: candidates,
+        screenedFamily: options?.screenedFamily === true,
       });
     },
     familyChildren: async () => (await loadContext()).children,
@@ -655,9 +667,9 @@ export function emailAlertPorts(
       readParentLanguage(database, { familyId, parentUserId }),
     readAlertBody: (messageId) => fetchGmailMessageBody(messageId, accessToken, googleGetFetch),
     writeNotice: (facts, family, body) =>
-      composeEmailAlertNotice(pipelineClient(), facts, family, body),
+      composeEmailAlertNotice(katEmailAlertClient(), facts, family, body),
     judgeAppointment: (facts, family) =>
-      composeAppointmentJudgment(pipelineClient(), facts, family, facts.email.kind),
+      composeAppointmentJudgment(katEmailAlertClient(), facts, family, facts.email.kind),
     rereadEnvelope: (messageId) => readGmailAlertEnvelope(googleGetFetch, accessToken, messageId),
     screenFamily: async (envelope) => {
       if (!integrationId) {
