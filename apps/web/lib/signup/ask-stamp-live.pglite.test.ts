@@ -398,6 +398,72 @@ describe('a signup ask that went out as iMessage bubbles', () => {
     expect(stamped.lastAskedMessageId).not.toBeNull();
     expect(stamped.askProviderMessageIds.length).toBeGreaterThan(0);
   });
+
+  it('stamps a paraphrased offer that kept its registration link, then a bare Yes approves it', async () => {
+    vi.stubEnv('REGISTRATION_PREFLIGHT_ENABLED', 'true');
+    const f = await household();
+    let offerId = '';
+    const asked = await parentTexts(f, 'Can you sign Ada up for Gymnastics - Beginner?', NOW, {
+      coachReply: [
+        'Should I go ahead with Gymnastics - Beginner for Ada, and is it okay to accept the activity waiver?',
+        PAGE,
+      ].join('\n'),
+      recordOffer: async () => {
+        offerId = await recordGym(f);
+        await db.database.insert(schema.authorizedSignupTerms).values({
+          offerId,
+          familyId: f.familyId,
+          childId: f.childId,
+          parentUserId: f.parentUserId,
+          shown: {
+            v: 1,
+            read: 'page_text',
+            program: { courseIds: ['205038'], name: 'Gymnastics - Beginner' },
+            residency: 'unknown',
+            age: { fit: 'in_band', band: null, rule: null },
+            prerequisite: { required: 'no', quote: null },
+            refund: null,
+            currency: 'cad',
+            countsAgainstSeason: false,
+            priorChargeUnknown: false,
+            sessions: [
+              {
+                sessionId: 'wed-1630',
+                rates: [{ rate: 'flat' as const, cents: 2208 }],
+                tax: 'unknown' as const,
+                source: 'page_quote' as const,
+              },
+            ],
+          },
+        });
+        return offerId;
+      },
+    });
+    expect(asked.transport.bodies().at(-1)).toBe(PAGE);
+    const stamped = await offerRow(offerId);
+    expect(stamped.lastAskedSeq).not.toBeNull();
+    const [terms] = await db.database
+      .select({ askedMessageId: schema.authorizedSignupTerms.askedMessageId })
+      .from(schema.authorizedSignupTerms)
+      .where(eq(schema.authorizedSignupTerms.offerId, offerId));
+    expect(terms?.askedMessageId).not.toBeNull();
+
+    const yes = await parentTexts(f, 'Yes', new Date(NOW.getTime() + 35_000), {
+      coachReply: FALSE_PROMISE,
+      planReader: reader(),
+    });
+    expect(yes.result).toMatchObject({ status: 'handled', handler: 'authorized_signup' });
+    const approved = await offerRow(offerId);
+    expect(approved.status).toBe('planned');
+    expect(approved.planApprovedAt).not.toBeNull();
+    expect(approved.authorizingMessageId).toBe(yes.inboundId);
+    const consents = await db.database
+      .select({ id: schema.authorizedSignupConsents.id })
+      .from(schema.authorizedSignupConsents)
+      .where(eq(schema.authorizedSignupConsents.familyId, f.familyId));
+    expect(consents).toHaveLength(1);
+    expect(yes.transport.bodies().join('\n')).not.toContain("I'll get Gymnastics");
+  });
 });
 
 describe('a Yes that did not move the signup ask', () => {

@@ -113,7 +113,7 @@ interface Harness {
   sent: { to: string; body: string }[];
   threaded: string[];
   pages: Map<string, string | Error>;
-  gate: { enrolled: boolean; consented: boolean; recentSends: number };
+  gate: { enrolled: boolean; consented: boolean; recentSends: number; serviceTexts?: boolean };
   refusals: SendRefusalReason[];
   phone: string | null;
   /** Milliseconds the fake wall clock advances per fetch — the run's own budget. */
@@ -174,6 +174,9 @@ function harness(overrides: Partial<Pick<Harness, 'randomValue' | 'msPerFetch'>>
     },
     async watchConsentGranted() {
       return state.gate.consented;
+    },
+    async spotWatchConsentGranted() {
+      return state.gate.serviceTexts ?? state.gate.consented;
     },
     async countProactiveSends() {
       return state.gate.recentSends;
@@ -1912,6 +1915,21 @@ describe('runWatchedSpotsSweep — a hand-promised VIP watch', () => {
     test.pages.set(SOURCE_URL, OPEN_PAGE);
     test.gate.consented = false;
     await seedWatch(db.database, family, { lastState: 'full', handPromised: true });
+
+    const summary = await runWatchedSpotsSweep(db.database, test.deps, MIDDAY);
+
+    expect(summary.sent).toBe(1);
+    expect(summary.released.consent_withdrawn).toBe(0);
+    expect(test.fetched).toEqual([SOURCE_URL]);
+  });
+
+  it('keeps an ordinary watch when the parent has service-text consent and no radar grant', async () => {
+    const family = await seedFamily(db.database);
+    const test = harness();
+    test.pages.set(SOURCE_URL, OPEN_PAGE);
+    test.gate.consented = false;
+    test.gate.serviceTexts = true;
+    await seedWatch(db.database, family, { lastState: 'full' });
 
     const summary = await runWatchedSpotsSweep(db.database, test.deps, MIDDAY);
 

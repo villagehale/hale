@@ -254,9 +254,9 @@ export function watchForOpeningTool(args: SpotWatchToolArgs): RegisteredTool {
         );
       }
 
-      // CONSENT FIRST, and on the parent who is texting. 'Tell me if a spot opens' is
-      // not itself proactive-watch consent in v1: the instrument is the intake watch
-      // offer, and a household that never took it is one Hale may not text first.
+      // CONSENT FIRST, and on the parent who is texting. A live service-text grant is
+      // enough for a class they just asked Hale to watch. An explicit no to the radar,
+      // or no service-text grant at all, is one Hale may not text first.
       if (!(await args.watchConsentGranted(ctx.actor))) {
         throw new Error(
           'This household has not said yes to Hale texting them first, so I cannot watch anything for them. Say so plainly and give them the page to check themselves.',
