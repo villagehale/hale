@@ -92,6 +92,12 @@ function run(
 beforeAll(async () => {
   vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
   vi.stubEnv('FIRST_PASS_HYBRID_ENABLED', '');
+  // The re-judge forces Jev. Empty keys make that pass fail before any fetch,
+  // and the scripted current judge answers. A set key here would be a live call.
+  vi.stubEnv('AI_GATEWAY_API_KEY', '');
+  vi.stubEnv('VERCEL_KEY', '');
+  vi.stubEnv('JEV_KEY', '');
+  vi.stubEnv('GEMINI_API_KEY', '');
   db = await createTestDb();
 });
 

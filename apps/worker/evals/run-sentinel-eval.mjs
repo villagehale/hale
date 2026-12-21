@@ -44,11 +44,11 @@ import {
   cachedToolCall,
   evalRunTag,
   installEvalSpendCap,
-  lazyAnthropic,
   makeCost,
   spendCappedFetch,
   totalUsd,
 } from './lib/harness.mjs';
+import { katAlertGeminiClient } from './lib/kat-alert-client.mjs';
 import { expandSyntheticFixtures } from './lib/model-matrix-fixtures.mjs';
 import { CHILDREN, FAMILY_TIMEZONE, FIXTURES, RECEIVED_AT } from './sentinel-fixtures.mjs';
 
@@ -256,7 +256,9 @@ async function main() {
 
   const agent = await tsImport(AGENT_SRC, import.meta.url);
   installEvalSpendCap();
-  const getClient = lazyAnthropic('sentinel');
+  // Live misses are Gemini 4 Hydrogen. Cache keys still use the skill lanes.
+  // Production email alerts skip this triage after the Jev family screen.
+  const getClient = katAlertGeminiClient(agent);
   const cost = makeCost();
 
   const triageSkill = await agent.loadSkill(TRIAGE_SKILL_PATH);

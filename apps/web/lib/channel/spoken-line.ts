@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { namesOptOutKeyword } from '~/lib/channel/opt-out';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { contactsOutside } from '~/lib/format/contact-shape';
+import { katCalendarKidNoticeClient } from '~/lib/integrations/kat-alert-model';
 import type { OpsPager } from '~/lib/monitoring/failure-page';
 import { sharedOpsPager } from '~/lib/monitoring/shared-ops-pager';
 import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
@@ -313,11 +314,23 @@ export function createSpokenLineWriter(
 
 let shared: SpokenLineWriter | null = null;
 
+/** The 1:1 kid calendar notice. Must match `KID_NOTICE_PURPOSE` in calendar-kid-notice.ts. */
+const CALENDAR_KID_CHANGE = 'calendar_kid_change';
+
 export function sharedSpokenLineWriter(): SpokenLineWriter {
-  shared ??= createSpokenLineWriter(
-    () => budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, { stage: 'spoken_line' }),
-    sharedOpsPager,
-  );
+  if (!shared) {
+    const ordinary = createSpokenLineWriter(
+      () => budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, { stage: 'spoken_line' }),
+      sharedOpsPager,
+    );
+    const calendarKid = createSpokenLineWriter(() => katCalendarKidNoticeClient(), sharedOpsPager);
+    shared = {
+      write: (request) =>
+        request.purpose === CALENDAR_KID_CHANGE
+          ? calendarKid.write(request)
+          : ordinary.write(request),
+    };
+  }
   return shared;
 }
 

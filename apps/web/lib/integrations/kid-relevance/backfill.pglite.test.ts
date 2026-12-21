@@ -76,6 +76,12 @@ afterAll(async () => {
 beforeEach(async () => {
   process.env.APP_ENCRYPTION_KEY = INPUT_KEY;
   process.env.HALE_LLM_NO_STREAM = '1';
+  // The backfill forces Jev. Empty keys make that pass fail before any fetch,
+  // and the scripted current judge answers. A set key here would be a live call.
+  process.env.AI_GATEWAY_API_KEY = '';
+  process.env.VERCEL_KEY = '';
+  process.env.JEV_KEY = '';
+  process.env.GEMINI_API_KEY = '';
   modelCalls = 0;
   seenTexts = [];
   runId = randomUUID();
