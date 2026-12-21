@@ -78,6 +78,16 @@ describe('sourceCodeFromBody / venueForCode', () => {
     expect(LIFETIME_FAMILY_SOURCE_CODES.has('earlyon-markham')).toBe(true);
   });
 
+  it('reads (via eemf) at the end of the first line when more lines follow', () => {
+    expect(
+      sourceCodeFromBody("Hey Hale, what's going on? (via eemf)\nWe have two kids, 4 and 1"),
+    ).toBe('eemf');
+    expect(sourceCodeFromBody('Hi (via eemf)\r\nmore after the tag')).toBe('eemf');
+    expect(sourceCodeFromBody('Hi (via eemf)')).toBe('eemf');
+    expect(sourceCodeFromBody('Hi (via atlantis-nowhere)\nWe have two kids')).toBeNull();
+    expect(sourceCodeFromBody('we went (via the highway) to the park\nand home')).toBeNull();
+  });
+
   it('refuses an unknown suffix code and ignores a mid-message "(via …)"', () => {
     expect(sourceCodeFromBody('Hi (via atlantis-nowhere)')).toBeNull();
     expect(sourceCodeFromBody('we went (via the highway) to the park')).toBeNull();

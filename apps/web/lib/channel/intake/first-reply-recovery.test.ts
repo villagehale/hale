@@ -1,10 +1,13 @@
 import { schema } from '@hale/db';
+import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readLinqThreadForRecovery } from '~/lib/channel/linq/transport';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
-import { encryptString } from '~/lib/crypto/string-cipher';
+import { decryptString, encryptString } from '~/lib/crypto/string-cipher';
 import { FakeRateLimiter } from '~/lib/rate-limit/fake';
 import { type FakeDb, makeFakeDb } from './fakes';
 import {
+  FIRST_REPLY_RECOVERY_ATTEMPT_CAP,
   type FirstReplyRecoveryDeps,
   firstReplyRecoveryDeps,
   firstReplyRecoveryEligible,
@@ -114,12 +117,17 @@ function seedSession(
   return row.id;
 }
 
-function deps(transport: FakeTransport): FirstReplyRecoveryDeps {
+function deps(
+  transport: FakeTransport,
+  over: Partial<FirstReplyRecoveryDeps> = {},
+): FirstReplyRecoveryDeps {
   return {
     transport,
     limiter: new FakeRateLimiter(() => SAME_DAY_NOON_ET.getTime()),
     preflight: async () => ({ proceed: true, health: null }),
     friendVoice: scriptedFriendVoice,
+    linqThread: async () => 'clear',
+    ...over,
   };
 }
 
@@ -453,5 +461,200 @@ describe('runFirstReplyRecoveryCron', () => {
     await expect(
       transport.send({ to: PHONE, body: 'An earlier hello (test fixture).' }),
     ).rejects.toThrow(/not_configured/);
+  });
+
+  it('skips a no-family session when the Linq chat already has an outbound', async () => {
+    const fake = makeFakeDb();
+    const transport = new FakeTransport();
+    const id = seedSession(fake);
+    const phones: string[] = [];
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    try {
+      const result = await runFirstReplyRecoveryCron(
+        fake.db,
+        deps(transport, {
+          linqThread: async (phone) => {
+            phones.push(phone);
+            return 'answered_by_hand';
+          },
+        }),
+        SAME_DAY_NOON_ET,
+      );
+      expect(phones).toEqual([PHONE]);
+      expect(result.sent).toBe(0);
+      expect(result.answeredByHand).toBe(1);
+      expect(transport.bodies()).toEqual([]);
+      const row = fake.rows(schema.smsIntakeSessions).find((candidate) => candidate.id === id);
+      expect(row).toMatchObject({ familyId: null, firstReplyRecoveredAt: SAME_DAY_NOON_ET });
+      const blob = JSON.parse(decryptString(String(row?.dataEncrypted))) as {
+        firstReplyAnsweredByHand?: boolean;
+      };
+      expect(blob.firstReplyAnsweredByHand).toBe(true);
+    } finally {
+      error.mockRestore();
+      info.mockRestore();
+    }
+  });
+
+  it('holds the send when the Linq lookup fails', async () => {
+    const fake = makeFakeDb();
+    const transport = new FakeTransport();
+    const id = seedSession(fake);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const result = await runFirstReplyRecoveryCron(
+        fake.db,
+        deps(transport, { linqThread: async () => 'failed' }),
+        SAME_DAY_NOON_ET,
+      );
+      expect(result.sent).toBe(0);
+      expect(result.linqHeld).toBe(1);
+      expect(transport.bodies()).toEqual([]);
+      expect(fake.rows(schema.smsIntakeSessions).find((row) => row.id === id)).toMatchObject({
+        firstReplyRecoveredAt: null,
+      });
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  it('stops after two failed sends and pages #ops once', async () => {
+    const fake = makeFakeDb();
+    const transport = new FakeTransport();
+    const id = seedSession(fake);
+    const pages: string[] = [];
+    const voice: FriendVoiceComposer = {
+      async compose() {
+        throw new Error('model down');
+      },
+    };
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const recovery = deps(transport, {
+        friendVoice: voice,
+        page: async (text) => {
+          pages.push(text);
+        },
+      });
+      const first = await runFirstReplyRecoveryCron(fake.db, recovery, SAME_DAY_NOON_ET);
+      const secondAt = new Date(SAME_DAY_NOON_ET.getTime() + 3 * 60_000);
+      const second = await runFirstReplyRecoveryCron(fake.db, recovery, secondAt);
+      const third = await runFirstReplyRecoveryCron(
+        fake.db,
+        recovery,
+        new Date(secondAt.getTime() + 3 * 60_000),
+      );
+      expect(first).toMatchObject({ sent: 0, failed: 1 });
+      expect(second).toMatchObject({ sent: 0, failed: 1 });
+      expect(third).toMatchObject({ evaluated: 0, sent: 0, failed: 0 });
+      expect(transport.bodies()).toEqual([]);
+      expect(pages).toHaveLength(1);
+      expect(pages[0]).toContain(`stopped after ${FIRST_REPLY_RECOVERY_ATTEMPT_CAP} attempts`);
+      expect(pages[0]).not.toContain(PHONE);
+      expect(pages[0]).toContain(id.replace(/-/g, '').slice(0, 8));
+      const row = fake.rows(schema.smsIntakeSessions).find((candidate) => candidate.id === id);
+      expect(row?.firstReplyRecoveredAt).toEqual(secondAt);
+      const blob = JSON.parse(decryptString(String(row?.dataEncrypted))) as {
+        firstReplyRecoveryFailures?: number;
+      };
+      expect(blob.firstReplyRecoveryFailures).toBe(FIRST_REPLY_RECOVERY_ATTEMPT_CAP);
+
+      await fake.db
+        .update(schema.smsIntakeSessions)
+        .set({ firstReplyRecoveredAt: null, updatedAt: FIRST_TEXT_AT })
+        .where(eq(schema.smsIntakeSessions.id, id));
+      await runFirstReplyRecoveryCron(fake.db, recovery, new Date(secondAt.getTime() + 6 * 60_000));
+      expect(pages).toHaveLength(1);
+      expect(transport.bodies()).toEqual([]);
+    } finally {
+      error.mockRestore();
+      info.mockRestore();
+      warn.mockRestore();
+    }
+  });
+});
+
+describe('readLinqThreadForRecovery', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('looks the chat up by phone and treats a later outbound as answered', async () => {
+    vi.stubEnv('LINQ_API_KEY', 'linq-test');
+    vi.stubEnv('LINQ_FROM_E164', '+16475550100');
+    const inboundAt = '2026-08-28T16:00:00.000Z';
+    const fetchImpl = (async (url: string | URL | Request) => {
+      const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+      if (href.includes('/chats?')) {
+        expect(href).toContain(encodeURIComponent(PHONE));
+        return Response.json({ chats: [{ id: 'chat-1', is_group: false }] });
+      }
+      expect(href).toContain('/chats/chat-1/messages');
+      return Response.json({
+        messages: [
+          { is_from_me: true, sent_at: '2026-08-28T15:00:00.000Z' },
+          { is_from_me: false, sent_at: inboundAt },
+          { is_from_me: true, sent_at: '2026-08-28T16:05:00.000Z' },
+        ],
+      });
+    }) as typeof fetch;
+    await expect(readLinqThreadForRecovery(PHONE, inboundAt, fetchImpl)).resolves.toBe(
+      'answered_by_hand',
+    );
+  });
+
+  it('is clear when the only outbound is older than the inbound, and failed when Linq errors', async () => {
+    vi.stubEnv('LINQ_API_KEY', 'linq-test');
+    vi.stubEnv('LINQ_FROM_E164', '+16475550100');
+    const older = (async () =>
+      Response.json({
+        chats: [{ id: 'chat-1', is_group: false }],
+        messages: [{ is_from_me: true, sent_at: '2026-08-28T15:00:00.000Z' }],
+      })) as typeof fetch;
+    const routed = (async (url: string | URL | Request) => {
+      const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+      if (href.includes('/messages')) {
+        return Response.json({
+          messages: [{ is_from_me: true, sent_at: '2026-08-28T15:00:00.000Z' }],
+        });
+      }
+      return Response.json({ chats: [{ id: 'chat-1', is_group: false }] });
+    }) as typeof fetch;
+    await expect(
+      readLinqThreadForRecovery(PHONE, '2026-08-28T16:00:00.000Z', routed),
+    ).resolves.toBe('clear');
+    const down = (async () => new Response('no', { status: 500 })) as typeof fetch;
+    await expect(readLinqThreadForRecovery(PHONE, '2026-08-28T16:00:00.000Z', down)).resolves.toBe(
+      'failed',
+    );
+    vi.stubEnv('LINQ_API_KEY', '');
+    await expect(readLinqThreadForRecovery(PHONE, '2026-08-28T16:00:00.000Z', older)).resolves.toBe(
+      'failed',
+    );
+  });
+
+  it('holds when the chat is longer than the message page cap', async () => {
+    vi.stubEnv('LINQ_API_KEY', 'linq-test');
+    vi.stubEnv('LINQ_FROM_E164', '+16475550100');
+    let pages = 0;
+    const endless = (async (url: string | URL | Request) => {
+      const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+      if (href.includes('/messages')) {
+        pages += 1;
+        expect(href).toContain('limit=100');
+        return Response.json({
+          messages: [{ is_from_me: true, sent_at: '2026-08-28T15:00:00.000Z' }],
+          next_cursor: 'more',
+        });
+      }
+      return Response.json({ chats: [{ id: 'chat-1', is_group: false }] });
+    }) as typeof fetch;
+    await expect(
+      readLinqThreadForRecovery(PHONE, '2026-08-28T16:00:00.000Z', endless),
+    ).resolves.toBe('failed');
+    expect(pages).toBe(5);
   });
 });

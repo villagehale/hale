@@ -1672,6 +1672,7 @@ describe('friend voice onboarding', () => {
       friendVoice: voice,
       limiter: deps.limiter,
       preflight: async () => ({ proceed: true as const, health: null }),
+      linqThread: async () => 'clear' as const,
     };
     const first = await runFirstReplyRecoveryCron(fake.db, sweep, NOW);
     const second = await runFirstReplyRecoveryCron(
@@ -2305,7 +2306,11 @@ describe('friend voice onboarding', () => {
       province: 'Ontario',
     });
 
-    const { fake: austinDb, transport: austinTransport, deps: austinDeps } = harness({
+    const {
+      fake: austinDb,
+      transport: austinTransport,
+      deps: austinDeps,
+    } = harness({
       voice: true,
       weekFinder: {
         async find() {

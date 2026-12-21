@@ -18,8 +18,10 @@ import {
   INTAKE_SESSION_LIFETIME_MS,
   type TranscriptEntry,
   appendTranscript,
+  bumpFirstReplyRecoveryFailures,
   decodeIntakeForRecovery,
   loadOpenSession,
+  markFirstReplyAnsweredByHand,
   placeSettled,
   saveSession,
   transcriptHasOutbound,
@@ -33,16 +35,19 @@ import {
 } from '~/lib/channel/intake/turn-claim';
 import type { ReplyLanguage } from '~/lib/channel/language';
 import { linqDrainOwnsProviderMessage } from '~/lib/channel/linq/intake-event';
+import type { LinqThreadRead } from '~/lib/channel/linq/transport';
 import { inProactiveQuietHours } from '~/lib/channel/outbound-gate';
 import {
   createOutboundTransport,
   plainTextWithoutLinks,
+  readLinqThreadForRecovery,
   readSendRefusal,
   refusalStopsRetry,
   sendResolvingNewChat,
 } from '~/lib/channel/outbound-transport';
 import { decryptString } from '~/lib/crypto/string-cipher';
 import { reportFirstHelloFailure } from '~/lib/monitoring/failure-page';
+import { postOpsSlack } from '~/lib/monitoring/ops-slack';
 import {
   type AbortedWindow,
   type ProviderPreflightResult,
@@ -115,6 +120,12 @@ export const FIRST_REPLY_RECOVERY_MIN_AGE_MS = 2 * 60_000;
  */
 export const FIRST_REPLY_RECOVERY_BUDGET_MS = 45_000;
 
+/**
+ * Failed sends before the sweep stops releasing its claim. The next tick would
+ * otherwise retry for the rest of the window. The second failure pages #ops once.
+ */
+export const FIRST_REPLY_RECOVERY_ATTEMPT_CAP = 2;
+
 const RECOVERABLE_STATES = ['awaiting_details', 'awaiting_place', 'awaiting_ages'] as const;
 
 export interface FirstReplyRecoveryDeps {
@@ -126,6 +137,13 @@ export interface FirstReplyRecoveryDeps {
   limiter: RateLimiter;
   /** Asked once per tick, and only when a row is owed a reply. */
   preflight: () => Promise<ProviderPreflightResult>;
+  /**
+   * The Linq 1:1 for this phone, before a send. Absent uses
+   * {@link readLinqThreadForRecovery}. A failed read holds the send.
+   */
+  linqThread?: (phoneE164: string, inboundAt: string | null) => Promise<LinqThreadRead>;
+  /** #ops when the attempt cap is hit. Absent posts there. */
+  page?: (text: string) => Promise<unknown>;
 }
 
 export interface FirstReplyRecoveryResult {
@@ -139,6 +157,10 @@ export interface FirstReplyRecoveryResult {
   held?: AbortedWindow;
   /** VIL-553 · owed rows not claimed because the number has an unread opt-out read. */
   optOutHeld?: number;
+  /** The Linq thread could not be read. Still owed. Nothing was sent. */
+  linqHeld?: number;
+  /** A Linq outbound already answered the text. The claim stays. Nothing was sent. */
+  answeredByHand?: number;
   /** Owed rows not claimed because it is night on the family's own clock. Still owed. */
   quietHeld?: number;
   /**
@@ -285,6 +307,24 @@ export async function runFirstReplyRecoveryCron(
       const transcript = row.recovery.transcript;
       const language = row.recovery.ladderLanguage ?? languageFromTranscript(transcript);
       const inbound = [...transcript].reverse().find((entry) => entry.direction === 'in');
+      const thread = await (deps.linqThread ?? readLinqThreadForRecovery)(
+        phoneE164,
+        inbound?.at ?? null,
+      );
+      if (thread === 'failed') {
+        // Rule #11. A lookup that did not answer is not a reason to send.
+        await releaseFirstReplyRecovery(database, row.id);
+        result.linqHeld = (result.linqHeld ?? 0) + 1;
+        console.error({ reason: 'linq_lookup' }, 'first-reply recovery: held, Linq thread unread');
+        continue;
+      }
+      if (thread === 'answered_by_hand') {
+        await markFirstReplyAnsweredByHand(database, row.id);
+        result.answeredByHand = (result.answeredByHand ?? 0) + 1;
+        result.skipped += 1;
+        console.info({ reason: 'answered_by_hand' }, 'first-reply recovery: already answered');
+        continue;
+      }
       const waited = inbound?.at ? lastInboundFact(new Date(inbound.at), now, row.timeZone) : null;
       const body = await firstTouchRecoveryBody(deps, row.id, {
         language,
@@ -296,7 +336,7 @@ export async function runFirstReplyRecoveryCron(
         ...(waited ? { lastInbound: waited } : {}),
       });
       if (!body.trim()) {
-        await releaseFirstReplyRecovery(database, row.id);
+        await stopOrRelease(database, deps, row.id);
         result.failed += 1;
         console.error({ reason: 'voice_unsent' }, 'first-reply recovery: reply not sent');
         continue;
@@ -331,7 +371,7 @@ export async function runFirstReplyRecoveryCron(
         console.error({ code: refusal?.code }, 'first-reply recovery send refused');
         continue;
       }
-      await releaseFirstReplyRecovery(database, row.id);
+      await stopOrRelease(database, deps, row.id);
       if (refusal?.code === 'not_configured') {
         result.skipped += 1;
         console.error({ code: refusal.code }, 'first-reply recovery send skipped');
@@ -486,6 +526,39 @@ async function claimFirstReplyRecovery(
     )
     .returning({ id: schema.smsIntakeSessions.id });
   return claimed.length > 0;
+}
+
+async function stopOrRelease(
+  database: Database,
+  deps: FirstReplyRecoveryDeps,
+  sessionId: string,
+): Promise<void> {
+  const failures = await bumpFirstReplyRecoveryFailures(database, sessionId);
+  if (failures >= FIRST_REPLY_RECOVERY_ATTEMPT_CAP) {
+    await pageRecoveryStopped(deps, sessionId);
+    return;
+  }
+  await releaseFirstReplyRecovery(database, sessionId);
+}
+
+async function pageRecoveryStopped(deps: FirstReplyRecoveryDeps, sessionId: string): Promise<void> {
+  const short = sessionId.replace(/-/g, '').slice(0, 8);
+  const text = `first-reply recovery stopped after ${FIRST_REPLY_RECOVERY_ATTEMPT_CAP} attempts session=${short}`;
+  try {
+    const verdict = await deps.limiter.check(sessionId, 'first_reply_recovery_cap', {
+      limit: 1,
+      windowSec: 86_400,
+    });
+    if (!verdict.allowed) return;
+  } catch (err) {
+    console.error(
+      { err: err instanceof Error ? err.name : 'unknown' },
+      'first-reply recovery: cap page limiter failed',
+    );
+  }
+  const post =
+    deps.page ?? ((body: string) => postOpsSlack(body, fetch, { outsideProduction: true }));
+  await post(text);
 }
 
 async function releaseFirstReplyRecovery(database: Database, sessionId: string): Promise<void> {

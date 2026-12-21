@@ -245,6 +245,7 @@ const NUMBERS_ON_THE_WIRE = [
   'lib/channel/linq/transport.ts#createLinqPhoneTransport.send to: [to]',
   'lib/channel/linq/transport.ts#createLinqPhoneTransport.sendImage to',
   'lib/channel/linq/transport.ts#findLinqDirectChat to: input.to',
+  'lib/channel/linq/transport.ts#readLinqThreadForRecovery to: phoneE164',
   'lib/channel/linq/transport.ts#listLinqParticipantHandles handles: readLinqChatHandles(result.payload)',
   "lib/channel/linq/transport.ts#readContactCards.readOne phone: typeof card.phone_number === 'string' ? card.phone_number : null",
   'lib/channel/linq/transport.ts#removeLinqParticipant handle: input.handle',
@@ -274,6 +275,7 @@ const NOT_CHAT_SENDS = new Set([
   'outboundChatConfigured',
   'outboundLineFrom',
   'findHaleDirectChat',
+  'readLinqThreadForRecovery',
   'markLinqChatRead',
   'startLinqTyping',
   'stopLinqTyping',
@@ -424,6 +426,12 @@ const WRITERS: Record<string, { why: string; from?: string; also?: readonly stri
   },
   'lib/channel/intake/first-reply-recovery.ts#releaseFirstReplyRecovery update smsIntakeSessions': {
     why: 'State.',
+  },
+  'lib/channel/intake/session.ts#bumpFirstReplyRecoveryFailures update smsIntakeSessions': {
+    why: 'Counts a recovery send that failed, so the retry stops after two.',
+  },
+  'lib/channel/intake/session.ts#markFirstReplyAnsweredByHand update smsIntakeSessions': {
+    why: 'Records that the Linq chat already has a later outbound.',
   },
   'lib/channel/intake/sitting-reminder.ts#claimSittingReminder update smsIntakeSessions': {
     why: 'State.',

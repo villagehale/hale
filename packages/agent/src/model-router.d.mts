@@ -57,6 +57,9 @@ export function prepareParentReply<T extends { system?: unknown }>(
 /** Test hook. Production state lives for the process. */
 export function resetProviderCircuits(): void;
 
+/** Fresh budget for a Bedrock failover, independent of the caller's attempt timer. */
+export const BEDROCK_FAILOVER_TIMEOUT_MS: 25000;
+
 export interface FailoverStream {
   finalMessage: () => Promise<unknown>;
   on: (event: string, listener: (...args: unknown[]) => void) => FailoverStream;

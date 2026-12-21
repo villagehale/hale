@@ -1,0 +1,27 @@
+{
+  "value": {
+    "reply": "Apopka, got it, thanks. Hope the due date comes up soon for your family. What should I call you?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "placeAsk": "none",
+    "arguedName": false,
+    "reasked": false,
+    "expecting": false,
+    "stillAsksAge": false,
+    "placeReacted": true,
+    "city": "Apopka",
+    "region": "Florida",
+    "country": "US",
+    "postalCode": "32712"
+  },
+  "latencyMs": 2032,
+  "usage": {
+    "input_tokens": 774,
+    "output_tokens": 432,
+    "cache_read_input_tokens": 8329,
+    "cache_creation_input_tokens": 0
+  }
+}
