@@ -157,6 +157,13 @@ export const watchedSpots = pgTable(
     /** A page outside the registry only: the digest of the last page text whose reading
      * was quiet, so an unchanged page is not read by the model again. */
     pageDigest: text('page_digest'),
+    /**
+     * Explicit mark for a watch Hale promised by hand. The sweep and the outbound
+     * gate may skip the proactive_watch grant for this row only. STOP, an unread
+     * opt-out, and a missing live channel still block. Default false: an ordinary
+     * watch still needs the grant.
+     */
+    handPromised: boolean('hand_promised').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

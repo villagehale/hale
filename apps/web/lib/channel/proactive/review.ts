@@ -1159,8 +1159,53 @@ async function dropUnseated(
   return items.filter((item) => seated.has(item.parentUserId));
 }
 
+/**
+ * A queued spot-open may skip the proactive_watch grant only when every item of
+ * that class names a live hand-promised watch owned by this parent. A missing
+ * payload, a released row, or a mixed copy fails closed.
+ */
+async function handPromisedVipCopy(
+  database: Database,
+  familyId: string,
+  parentUserId: string,
+  kind: ProactiveSendKind,
+  items: readonly QueuedItem[],
+): Promise<boolean> {
+  if (kind !== 'spot_open' && kind !== 'spot_open_instant') return false;
+  const ofKind = items.filter((item) => item.kind === kind);
+  if (ofKind.length === 0) return false;
+  const spotIds: string[] = [];
+  for (const item of ofKind) {
+    const spotId = payloadOf(item.payload)?.spotOpen?.spotId;
+    if (typeof spotId !== 'string' || spotId.length === 0) return false;
+    spotIds.push(spotId);
+  }
+  const rows = await database
+    .select({
+      id: schema.watchedSpots.id,
+      familyId: schema.watchedSpots.familyId,
+      parentUserId: schema.watchedSpots.parentUserId,
+      handPromised: schema.watchedSpots.handPromised,
+      releasedAt: schema.watchedSpots.releasedAt,
+    })
+    .from(schema.watchedSpots)
+    .where(inArray(schema.watchedSpots.id, spotIds));
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return spotIds.every((spotId) => {
+    const row = byId.get(spotId);
+    return (
+      row !== undefined &&
+      row.familyId === familyId &&
+      row.parentUserId === parentUserId &&
+      row.handPromised &&
+      row.releasedAt === null
+    );
+  });
+}
+
 /** Every member a copy reaches may be texted, or the first refusal by name. */
 async function gateCopy(
+  database: Database,
   gate: OutboundGatePorts,
   familyId: string,
   copy: { members: readonly string[]; items: readonly QueuedItem[] },
@@ -1171,7 +1216,17 @@ async function gateCopy(
   let optOutFull = false;
   for (const parentUserId of copy.members) {
     for (const kind of new Set(copy.items.map((item) => item.kind))) {
-      const verdict = await assertProactiveSendAllowed({ familyId, parentUserId, kind, now }, gate);
+      const handPromisedVip = await handPromisedVipCopy(
+        database,
+        familyId,
+        parentUserId,
+        kind,
+        copy.items,
+      );
+      const verdict = await assertProactiveSendAllowed(
+        { familyId, parentUserId, kind, now, handPromisedVip },
+        gate,
+      );
       if (!verdict.allowed) return { refused: { reason: verdict.reason, parentUserId } };
       if (verdict.optOut === 'full') optOutFull = true;
     }
@@ -1768,7 +1823,7 @@ async function sendChosen(
     optOutFull: boolean;
   }> = [];
   for (const copy of copies) {
-    const verdict = await gateCopy(gate, familyId, copy, now);
+    const verdict = await gateCopy(database, gate, familyId, copy, now);
     if ('refused' in verdict) {
       const { reason, parentUserId } = verdict.refused;
       const holdUntil =
@@ -2032,7 +2087,7 @@ async function classRoutes(
   if (group !== null) {
     const heard = classed.filter((item) => item.contentClass && admitted.has(item.contentClass));
     const members = await groupCopyMembers(database, deps, familyId, group.chatId, heard);
-    const verdict = await gateCopy(gate, familyId, { members, items: heard }, now);
+    const verdict = await gateCopy(database, gate, familyId, { members, items: heard }, now);
     if ('refused' in verdict && MEMBER_NOT_TEXTABLE.includes(verdict.refused.reason)) {
       console.info(
         { familyId, reason: verdict.refused.reason, items: heard.length },
