@@ -567,7 +567,7 @@ export function isFailoverError(err) {
 /** The trace reads this. The request model is the lane id, which is not the provider that ran. */
 const SERVED_ROUTE = Symbol.for('hale.servedRoute');
 
-export function stampServedRoute(value, provider, model) {
+export function stampServedRoute(value, provider, model, outcome) {
   if (!value || (typeof value !== 'object' && typeof value !== 'function')) return value;
   const servedModel =
     typeof value.model === 'string' && value.model
@@ -577,7 +577,11 @@ export function stampServedRoute(value, provider, model) {
         : null;
   try {
     Object.defineProperty(value, SERVED_ROUTE, {
-      value: { provider, model: servedModel },
+      value: {
+        provider,
+        model: servedModel,
+        ...(outcome === 'ok' || outcome === 'failed' || outcome === 'failover' ? { outcome } : {}),
+      },
       enumerable: false,
       configurable: true,
     });
@@ -1094,6 +1098,29 @@ function paramsForFallback(params, provider) {
   return { ...params, messages };
 }
 
+/** A tool-less completion with no spoken text is a miss the other provider can still answer. */
+function spokenReplyMissing(result) {
+  const content = result?.content;
+  if (!Array.isArray(content)) return false;
+  if (
+    content.some(
+      (block) =>
+        block &&
+        (block.type === 'tool_use' ||
+          block.type === 'server_tool_use' ||
+          block.type === 'tool_result'),
+    )
+  ) {
+    return false;
+  }
+  const text = content
+    .filter((block) => block && block.type === 'text' && typeof block.text === 'string')
+    .map((block) => block.text)
+    .join('')
+    .trim();
+  return text.length === 0;
+}
+
 export function withProviderFailover(primary, options) {
   if (!options?.fallback) return primary;
   let fallbackClient;
@@ -1203,7 +1230,12 @@ export function withProviderFailover(primary, options) {
           errorKind: null,
           timeoutReason: null,
         });
-        return stampServedRoute(outcome.result, options.fallback.provider, fallbackModelOf(params));
+        return stampServedRoute(
+          outcome.result,
+          options.fallback.provider,
+          fallbackModelOf(params),
+          'failover',
+        );
       }
       if (options.from === 'gemini' && isBedrockThrottle(outcome.err)) {
         if (cause || primaryCircuitOpen(options)) {
@@ -1229,7 +1261,12 @@ export function withProviderFailover(primary, options) {
         errorKind: null,
         timeoutReason: null,
       });
-      return stampServedRoute(result, options.fallback.provider, fallbackModelOf(params));
+      return stampServedRoute(
+        result,
+        options.fallback.provider,
+        fallbackModelOf(params),
+        'failover',
+      );
     } catch (fallbackErr) {
       return finishFallbackError(fallbackErr, params, cause);
     }
@@ -1314,7 +1351,12 @@ export function withProviderFailover(primary, options) {
       logThrottle(throttleErr, { retry: 'bedrock_last' });
       try {
         const result = await bedrockCreate(params, failoverRest);
-        return stampServedRoute(result, options.fallback.provider, fallbackModelOf(params));
+        return stampServedRoute(
+          result,
+          options.fallback.provider,
+          fallbackModelOf(params),
+          'failover',
+        );
       } catch (err) {
         if (isAbortError(err)) {
           throw stampServedRoute(err, options.fallback.provider, fallbackModelOf(params));
@@ -1478,7 +1520,12 @@ export function withProviderFailover(primary, options) {
     ) {
       const more = await bedrockCreateWithBackoff(params, rest, fallbackOutcome.err);
       if (more.ok) {
-        return stampServedRoute(more.result, options.fallback.provider, fallbackModelOf(params));
+        return stampServedRoute(
+          more.result,
+          options.fallback.provider,
+          fallbackModelOf(params),
+          'failover',
+        );
       }
       if (isFailoverError(primaryOutcome.err) || primaryCircuitOpen(options)) {
         return bedrockLastRetry(params, rest, more.err ?? fallbackOutcome.err, primaryOutcome.err);
@@ -1509,9 +1556,34 @@ export function withProviderFailover(primary, options) {
       const value = primary.messages[method];
       const result = await value.call(primary.messages, shapePrimary(params), ...rest);
       notePrimary(options, false);
+      const durationMs = elapsedMs(options, started);
+      if (method === 'create' && !blocked && spokenReplyMissing(result)) {
+        logCall({
+          provider: options.from,
+          durationMs,
+          outcome: 'failover',
+          httpStatus: 200,
+          errorKind: 'empty_reply',
+          timeoutReason: null,
+        });
+        logLine(options.log, {
+          event: 'model_route_failover',
+          class: options.taskClass,
+          provider: options.from,
+          fallback: options.fallback.provider,
+          durationMs,
+          outcome: 'failover',
+          httpStatus: 200,
+          status: 200,
+          errorKind: 'empty_reply',
+          timeoutReason: null,
+          type: 'empty_reply',
+        });
+        return callFallback(method, params, rest, null);
+      }
       logCall({
         provider: options.from,
-        durationMs: elapsedMs(options, started),
+        durationMs,
         outcome: 'ok',
         httpStatus: 200,
         errorKind: null,
@@ -1622,7 +1694,12 @@ export function withProviderFailover(primary, options) {
           timeoutReason: null,
         });
         facade.finish(
-          stampServedRoute(outcome.message, options.fallback.provider, fallbackModelOf(params)),
+          stampServedRoute(
+            outcome.message,
+            options.fallback.provider,
+            fallbackModelOf(params),
+            'failover',
+          ),
         );
         return;
       }
@@ -2029,7 +2106,21 @@ export function createRoutedClient(options = {}) {
       timeout: options.timeout,
       random: options.random,
       buildFallback: () =>
-        clientFor(chosen, chosen.provider === 'bedrock' ? { ...options, maxRetries: 0 } : options),
+        clientFor(
+          chosen,
+          chosen.provider === 'bedrock'
+            ? {
+                ...options,
+                maxRetries: 0,
+                // The primary attempt timeout is the Gemini budget. Bedrock gets its
+                // own window so a 5s fast-reply miss is not also a 5s Bedrock miss.
+                timeout: Math.max(
+                  typeof options.timeout === 'number' ? options.timeout : 0,
+                  BEDROCK_FAILOVER_TIMEOUT_MS,
+                ),
+              }
+            : options,
+        ),
     }).messages[method](params, ...rest);
   };
   const messages = new Proxy(root.messages, {

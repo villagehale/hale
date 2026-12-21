@@ -294,6 +294,10 @@ export interface ActivityFindOptions {
     keyword?: string | null;
     /** Up to three catalog words or synonyms. Searched together. */
     keywords?: readonly string[];
+    days?: 'weekday' | 'weekend' | null;
+    level?: string | null;
+    access?: 'drop_in' | 'registered' | null;
+    time?: 'after_school' | null;
   };
 }
 
@@ -1087,6 +1091,10 @@ const torontoProgramSchema = z.object({
   toronto_program: z.enum(TORONTO_PROGRAMS),
   keyword: z.string().nullable().optional().catch(null),
   keywords: z.array(z.string()).optional().catch(undefined),
+  days: z.enum(['weekday', 'weekend']).nullable().optional().catch(null),
+  level: z.string().nullable().optional().catch(null),
+  access: z.enum(['drop_in', 'registered']).nullable().optional().catch(null),
+  time: z.enum(['after_school']).nullable().optional().catch(null),
 });
 
 const torontoProgramJsonSchema = {
@@ -1097,19 +1105,41 @@ const torontoProgramJsonSchema = {
       type: 'string',
       enum: [...TORONTO_PROGRAMS],
       description:
-        'swim: swimming or aquatic programs. skate: skating or hockey. both: activities in general, not some other specific sport. keyword: a named activity that is not swim or skate (music, art, dance, soccer, gymnastics, camp). weekend: this weekend. none: not a program, or you are unsure.',
+        'swim: swimming or aquatic programs. skate: drop-in leisure skating or hockey, not a registered class. both: activities in general, not some other specific sport. keyword: a named activity, including a registered skating class or Learn to Skate (music, art, dance, soccer, gymnastics, camp). weekend: this weekend. none: not a program, or you are unsure.',
     },
     keyword: {
       type: ['string', 'null'],
       description:
-        'The first ActiveNet word when toronto_program is keyword, or a sport named with a weekend. One or two words, no age and no name. Null for swim, skate, both, and none. May repeat the first of keywords.',
+        'The first ActiveNet word when toronto_program is keyword, or a sport named with a weekend. One to four words, no age and no name. Null for swim, skate, both, and none. May repeat the first of keywords. For a skating class use Learn to Skate.',
     },
     keywords: {
       type: 'array',
       items: { type: 'string' },
       maxItems: 3,
       description:
-        'Up to 3 ActiveNet words or synonyms when toronto_program is keyword, or a sport named with a weekend. art, young artist, painting. music, making music. No age and no name. Empty for swim, skate, both, and none.',
+        'Up to 3 ActiveNet words or synonyms when toronto_program is keyword, or a sport named with a weekend. art, young artist, painting. music, making music. Learn to Skate, Learn to Skate Beginner. No age and no name. Empty for swim, skate, both, and none.',
+    },
+    days: {
+      type: ['string', 'null'],
+      enum: ['weekday', 'weekend', null],
+      description:
+        'weekday when the subject asks for a weekday. weekend when it asks for Saturday or Sunday. Null when no day was named.',
+    },
+    level: {
+      type: ['string', 'null'],
+      description:
+        'The catalog level the subject named, such as beginner or advanced. Null when no level was named.',
+    },
+    access: {
+      type: ['string', 'null'],
+      enum: ['drop_in', 'registered', null],
+      description:
+        'registered for a class or lesson that needs a registration. drop_in for leisure skate or another drop-in. Null when the subject did not say.',
+    },
+    time: {
+      type: ['string', 'null'],
+      enum: ['after_school', null],
+      description: 'after_school when the subject asks for after school. Null otherwise.',
     },
   },
   required: ['toronto_program'],
@@ -1122,7 +1152,14 @@ const torontoProgramJsonSchema = {
 async function classifyTorontoProgram(
   client: () => AgentClient,
   query: ActivityQuery,
-): Promise<{ program: TorontoProgram; keywords: string[] }> {
+): Promise<{
+  program: TorontoProgram;
+  keywords: string[];
+  days: 'weekday' | 'weekend' | null;
+  level: string | null;
+  access: 'drop_in' | 'registered' | null;
+  time: 'after_school' | null;
+}> {
   let resolved: AgentClient;
   try {
     resolved = client();
@@ -1150,13 +1187,19 @@ async function classifyTorontoProgram(
     ...(typeof value.keyword === 'string' ? [value.keyword] : []),
     ...(value.keywords ?? []),
   ]);
+  const constraints = {
+    days: value.days === 'weekday' || value.days === 'weekend' ? value.days : null,
+    level: typeof value.level === 'string' && value.level.trim() !== '' ? value.level.trim() : null,
+    access: value.access === 'drop_in' || value.access === 'registered' ? value.access : null,
+    time: value.time === 'after_school' ? ('after_school' as const) : null,
+  };
   if (value.toronto_program === 'keyword' && keywords.length === 0) {
-    return { program: 'none', keywords: [] };
+    return { program: 'none', keywords: [], ...constraints };
   }
   if (value.toronto_program !== 'keyword' && value.toronto_program !== 'weekend') {
-    return { program: value.toronto_program, keywords: [] };
+    return { program: value.toronto_program, keywords: [], ...constraints };
   }
-  return { program: value.toronto_program, keywords };
+  return { program: value.toronto_program, keywords, ...constraints };
 }
 
 export function createActivityFinder(
@@ -1186,6 +1229,10 @@ export function createActivityFinder(
             ...(options.toronto.keywords && options.toronto.keywords.length > 0
               ? { keywords: options.toronto.keywords }
               : {}),
+            ...(options.toronto.days ? { days: options.toronto.days } : {}),
+            ...(options.toronto.level ? { level: options.toronto.level } : {}),
+            ...(options.toronto.access ? { access: options.toronto.access } : {}),
+            ...(options.toronto.time ? { time: options.toronto.time } : {}),
             ...(options.signal ? { signal: options.signal } : {}),
             client: deps?.torontoClient,
           });
@@ -1200,11 +1247,19 @@ export function createActivityFinder(
         if (isTorontoTown(query.town)) {
           let program: TorontoProgram = 'none';
           let keywords: string[] = [];
+          let days: 'weekday' | 'weekend' | null = null;
+          let level: string | null = null;
+          let access: 'drop_in' | 'registered' | null = null;
+          let time: 'after_school' | null = null;
           if (!deps?.readToronto) {
             try {
               const choice = await classifyTorontoProgram(client, query);
               program = choice.program;
               keywords = choice.keywords;
+              days = choice.days;
+              level = choice.level;
+              access = choice.access;
+              time = choice.time;
             } catch (err) {
               if (err instanceof ActivityUnresolvable && err.reason === 'client_unavailable') {
                 return { found: false, reason: 'client_unavailable' };
@@ -1224,6 +1279,10 @@ export function createActivityFinder(
                   program,
                   ...(keywords[0] ? { keyword: keywords[0] } : {}),
                   ...(keywords.length > 0 ? { keywords } : {}),
+                  ...(days ? { days } : {}),
+                  ...(level ? { level } : {}),
+                  ...(access ? { access } : {}),
+                  ...(time ? { time } : {}),
                   ...(options?.signal ? { signal: options.signal } : {}),
                   client: deps?.torontoClient,
                 }),

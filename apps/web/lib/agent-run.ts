@@ -42,17 +42,31 @@ export interface RecordAgentRunInput {
    * Who actually served each model call, after routing and failover. Absent
    * reads the calls collected on the current turn. An empty list stores NULL.
    */
-  servedCalls?: readonly { provider: string; model: string }[];
+  servedCalls?: readonly {
+    provider: string;
+    model: string;
+    latencyMs?: number;
+    outcome?: 'ok' | 'failed' | 'failover';
+  }[];
 }
 
 function servedColumns(input: RecordAgentRunInput): {
   servedProvider: string | null;
   servedModel: string | null;
-  servedCalls: { provider: string; model: string }[] | null;
+  servedCalls:
+    | {
+        provider: string;
+        model: string;
+        latencyMs?: number;
+        outcome?: 'ok' | 'failed' | 'failover';
+      }[]
+    | null;
 } {
   const calls = (input.servedCalls ?? servedCallsThisTurn()).map((call) => ({
     provider: call.provider,
     model: call.model,
+    ...(typeof call.latencyMs === 'number' ? { latencyMs: call.latencyMs } : {}),
+    ...(call.outcome ? { outcome: call.outcome } : {}),
   }));
   const last = calls[calls.length - 1];
   if (!last) return { servedProvider: null, servedModel: null, servedCalls: null };

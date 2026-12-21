@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import artFixture from './fixtures/toronto-activenet-art.json';
 import musicFixture from './fixtures/toronto-activenet-music.json';
+import registeredSkateFixture from './fixtures/toronto-activenet-skate.json';
 import swimFixture from './fixtures/toronto-activenet-swim.json';
 import skateFixture from './fixtures/toronto-dropin-skate.json';
 import { createActivityFinder } from './lane';
@@ -294,7 +295,7 @@ describe('City of Toronto recreation catalogs', () => {
     ]);
   });
 
-  it('drops a full music section and offers the nearest age when nothing fits', async () => {
+  it('keeps a full music section with its registration page when that age fits', async () => {
     const items = musicFixture.items as ActiveNetItem[];
     const full = items.map((item) =>
       item.id === 214024 || item.id === 202726 ? { ...item, total_open: 0 } : item,
@@ -310,17 +311,17 @@ describe('City of Toronto recreation catalogs', () => {
         return null;
       },
     };
-    const dropped = await readTorontoRec(QUERY, {
+    const kept = await readTorontoRec(QUERY, {
       ageMonths: [36],
       client,
       program: 'keyword',
       keyword: 'music',
     });
-    expect(dropped.status).toBe('picks');
-    if (dropped.status !== 'picks' || !dropped.picks) throw new Error('expected picks');
-    expect(dropped.picks.every((pick) => !pick.url?.includes('214024'))).toBe(true);
-    expect(dropped.picks[0]?.alternative).toBe('nearby_age');
-    expect(dropped.picks[0]?.url).toContain('218954');
+    expect(kept.status).toBe('picks');
+    if (kept.status !== 'picks' || !kept.picks) throw new Error('expected picks');
+    expect(kept.picks.some((pick) => pick.url?.includes('214024'))).toBe(true);
+    expect(kept.picks.every((pick) => pick.openings === 0)).toBe(true);
+    expect(kept.picks[0]?.alternative).toBeUndefined();
 
     const empty: TorontoRecClient = {
       async activeNet() {
@@ -441,6 +442,109 @@ describe('City of Toronto recreation catalogs', () => {
     expect(seen).toContain('music');
     expect(found.found).toBe(true);
     if (found.found) expect(found.picks.some((pick) => pick.url?.includes('214024'))).toBe(true);
+  });
+
+  it('reads registered Learn to Skate classes, not Sunday drop-in leisure skate', async () => {
+    const seen: { activeNet: string[]; dropIn: string[] } = { activeNet: [], dropIn: [] };
+    const client: TorontoRecClient = {
+      async activeNet(input) {
+        seen.activeNet.push(input.keyword);
+        return registeredSkateFixture.items as ActiveNetItem[];
+      },
+      async dropIn(title) {
+        seen.dropIn.push(title);
+        return skateFixture.records as DropInRecord[];
+      },
+      async location() {
+        return skateFixture.locations[0] as DropInLocation;
+      },
+    };
+    const finder = createActivityFinder(
+      () =>
+        ({
+          messages: {
+            async create() {
+              return {
+                content: [
+                  {
+                    type: 'text',
+                    text: JSON.stringify({
+                      toronto_program: 'keyword',
+                      keyword: 'Learn to Skate',
+                      keywords: ['Learn to Skate', 'Learn to Skate Beginner'],
+                      days: 'weekday',
+                      level: 'beginner',
+                      access: 'registered',
+                    }),
+                  },
+                ],
+                usage: { input_tokens: 1, output_tokens: 1 },
+                stop_reason: 'end_turn',
+              };
+            },
+          },
+        }) as never,
+      { torontoClient: client },
+    );
+    const found = await finder.find(
+      {
+        ...QUERY,
+        subject: 'beginner skating class',
+        window: 'weekday after school this winter',
+      },
+      { ageMonths: [60] },
+    );
+    expect(seen.dropIn).toEqual([]);
+    expect(seen.activeNet.length).toBeGreaterThan(0);
+    expect(found.found).toBe(true);
+    if (!found.found) throw new Error('expected picks');
+    expect(found.picks.every((pick) => pick.access !== 'drop_in')).toBe(true);
+    expect(
+      found.picks.every((pick) => !/Sunday|Downsview/i.test(`${pick.name} ${pick.when}`)),
+    ).toBe(true);
+    expect(found.picks.every((pick) => /Learn To Skate - Beginner/i.test(pick.name))).toBe(true);
+    expect(found.picks.every((pick) => /Monday|Tuesday/i.test(pick.when ?? ''))).toBe(true);
+    expect(found.picks.some((pick) => pick.url?.includes('213285'))).toBe(true);
+    expect(found.picks.some((pick) => pick.url?.includes('213317'))).toBe(true);
+  });
+
+  it('surfaces full weekday Learn to Skate classes with a registration link', async () => {
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return registeredSkateFixture.items as ActiveNetItem[];
+      },
+      async dropIn() {
+        return skateFixture.records as DropInRecord[];
+      },
+      async location() {
+        return skateFixture.locations[0] as DropInLocation;
+      },
+    };
+    const read = await readTorontoRec(
+      {
+        ...QUERY,
+        subject: 'Learn to Skate',
+        window: 'weekday after school',
+      },
+      {
+        ageMonths: [60],
+        client,
+        program: 'keyword',
+        keywords: ['Learn to Skate', 'Learn to Skate Beginner'],
+        days: 'weekday',
+        level: 'beginner',
+        access: 'registered',
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks.map((pick) => pick.url)).toEqual([
+      'https://ca.apm.activecommunities.com/toronto/Activity_Search/learn-to-skate---beginner/213285?locale=en-US',
+      'https://ca.apm.activecommunities.com/toronto/Activity_Search/learn-to-skate---beginner/213317?locale=en-US',
+    ]);
+    expect(read.picks.every((pick) => pick.openings === 0)).toBe(true);
+    expect(read.picks.every((pick) => /Don Mills Civitan Arena/.test(pick.when ?? ''))).toBe(true);
+    expect(read.picks.every((pick) => /Monday|Tuesday/.test(pick.when ?? ''))).toBe(true);
   });
 
   it('falls through to web search when the catalog cannot be read', async () => {

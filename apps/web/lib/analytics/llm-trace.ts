@@ -49,10 +49,20 @@ export function withLlmContext<T>(ctx: LlmTraceContext, fn: () => T): T {
 }
 
 /** The served calls collected for the turn currently on the stack. */
-export function servedCallsThisTurn(): { provider: string; model: string }[] {
+export function servedCallsThisTurn(): {
+  provider: string;
+  model: string;
+  latencyMs?: number;
+  outcome?: 'ok' | 'failed' | 'failover';
+}[] {
   const calls = storage.getStore()?.servedCalls;
   if (!calls || calls.length === 0) return [];
-  return calls.map((call) => ({ provider: call.provider, model: call.model }));
+  return calls.map((call) => ({
+    provider: call.provider,
+    model: call.model,
+    ...(typeof call.latencyMs === 'number' ? { latencyMs: call.latencyMs } : {}),
+    ...(call.outcome ? { outcome: call.outcome } : {}),
+  }));
 }
 
 /**
@@ -80,7 +90,16 @@ function afterCall(
 ): void {
   const served = generationRoute(error !== undefined ? error : result, model);
   const stamped = servedRouteOf(error !== undefined ? error : result);
-  if (stamped) ctx.servedCalls?.push(stamped);
+  if (stamped) {
+    const failedBefore = ctx.servedCalls?.some((call) => call.outcome === 'failed') === true;
+    ctx.servedCalls?.push({
+      provider: stamped.provider,
+      model: stamped.model,
+      latencyMs: Math.max(0, Date.now() - started),
+      outcome:
+        stamped.outcome ?? (error !== undefined ? 'failed' : failedBefore ? 'failover' : 'ok'),
+    });
+  }
   if (error !== undefined) {
     logModelFailure({ model: served.model, ...(ctx.stage ? { stage: ctx.stage } : {}) }, error);
   }

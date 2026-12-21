@@ -1,0 +1,56 @@
+{
+  "items": [
+    {
+      "id": 213285,
+      "name": "Learn To Skate - Beginner",
+      "age_description": "Age at least 4 yrs but less than 6 yrs,",
+      "days_of_week": "Mon",
+      "time_range": "5:00 PM - 5:30 PM",
+      "date_range": "January 4, 2027 to March 8, 2027",
+      "date_range_end": "2027-03-08",
+      "detail_url": "https://ca.apm.activecommunities.com/toronto/Activity_Search/learn-to-skate---beginner/213285?locale=en-US",
+      "fee": { "label": "$57.92" },
+      "location": { "label": "Don Mills Civitan Arena" },
+      "total_open": 0
+    },
+    {
+      "id": 213317,
+      "name": "Learn To Skate - Beginner",
+      "age_description": "Age at least 4 yrs but less than 6 yrs,",
+      "days_of_week": "Tue",
+      "time_range": "5:00 PM - 5:30 PM",
+      "date_range": "January 5, 2027 to March 2, 2027",
+      "date_range_end": "2027-03-02",
+      "detail_url": "https://ca.apm.activecommunities.com/toronto/Activity_Search/learn-to-skate---beginner/213317?locale=en-US",
+      "fee": { "label": "$57.92" },
+      "location": { "label": "Don Mills Civitan Arena" },
+      "total_open": 0
+    },
+    {
+      "id": 181064,
+      "name": "Learn To Skate - Beginner",
+      "age_description": "Age at least 3 yrs but less than 6 yrs,",
+      "days_of_week": "Sun",
+      "time_range": "12:15 PM - 12:45 PM",
+      "date_range": "November 1, 2026 to December 27, 2026",
+      "date_range_end": "2026-12-27",
+      "detail_url": "https://ca.apm.activecommunities.com/toronto/Activity_Search/learn-to-skate---beginner/181064?locale=en-US",
+      "fee": { "label": "$57.92" },
+      "location": { "label": "Chris Tonks Arena" },
+      "total_open": 16
+    },
+    {
+      "id": 187713,
+      "name": "Learn To Skate - Advanced",
+      "age_description": "Age at least 3 yrs but less than 6 yrs,",
+      "days_of_week": "Mon,Tue,Wed",
+      "time_range": "10:30 AM - 11:00 AM",
+      "date_range": "December 21, 2026 to December 30, 2026",
+      "date_range_end": "2026-12-30",
+      "detail_url": "https://ca.apm.activecommunities.com/toronto/Activity_Search/learn-to-skate---advanced/187713?locale=en-US",
+      "fee": { "label": "$57.92" },
+      "location": { "label": "Dufferin Grove Park" },
+      "total_open": 8
+    }
+  ]
+}
