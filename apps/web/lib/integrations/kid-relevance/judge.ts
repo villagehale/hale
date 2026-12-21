@@ -42,8 +42,8 @@ import {
  * reminds about or texts about anything it read from a parent's calendar, mailbox or
  * household group.
  *
- * `FIRST_PASS_HYBRID_ENABLED` (exact `true`, default off) runs Jev, then Haiku on the
- * AI Gateway, before this judge. Every Jev kid verdict escalates, and so does an adult
+ * `FIRST_PASS_HYBRID_ENABLED` (exact `true`, default off) runs Jev, then Gemini 4
+ * hydrogen on GCP, before this judge. Every Jev kid verdict escalates, and so does an adult
  * or unsure verdict under 0.5. Off, the requests and the stored hashes are unchanged.
  * There is no keyword fallback.
  *
@@ -105,7 +105,7 @@ export interface KidJudgePorts {
   clearForHybrid?: (stage: string, provider: string) => Promise<ClearanceDecision>;
   /** Test seam. Production calls Jev through the AI Gateway. */
   evaluateHybridChoice?: JevChoiceEvaluator<KidVerdictValue>;
-  /** Test seam. Production builds the gateway Haiku client. */
+  /** Test seam. Production builds the Gemini escalation client. */
   hybridEscalationClient?: AgentClient;
 }
 
@@ -152,7 +152,7 @@ async function splitStored(
 
   const skill = await loadKidItemClassifierSkill();
   // The skill's task stays `screen`. This call is Gemini 4 hydrogen. The Jev
-  // first pass and the Bedrock Haiku escalation are unchanged.
+  // first pass escalates to the same Gemini tier.
   const lane = geminiHydrogenLane();
   const skillHash = sha256(`${skill.meta.task}\n${skill.instructions}`);
   const model = lane.model;

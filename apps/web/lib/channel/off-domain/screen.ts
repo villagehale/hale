@@ -294,7 +294,7 @@ export function createInboundLaneScreen(
 
       // The text is the parent's own inbound words, not read from any Google API, so it
       // is cleared for Jev (VIL-556). A refusal would be logged by the clearance and
-      // fall through to Haiku below.
+      // fall through to the Gemini screen below.
       const decision =
         (deps.modelMode ??
           parseModelMode(process.env.HALE_INBOUND_SCREEN_MODEL_MODE, 'off-domain screen')) ===

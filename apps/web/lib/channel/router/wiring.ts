@@ -576,6 +576,7 @@ function screenClient(): AgentClient {
     stage: 'inbound_screen',
     env: geminiBackgroundEnv(),
     contextCache: true,
+    failover: false,
   });
   return screenAnthropic;
 }

@@ -178,31 +178,32 @@ describe('budgetedFirstPassEscalation', () => {
     expect(globalHosts).toEqual([]);
   });
 
-  it('rejects a direct Anthropic route and a gateway Claude route', () => {
+  it('rejects a direct Anthropic route, a gateway Claude route, and Bedrock', () => {
     vi.stubEnv('FIRST_PASS_ESCALATION_ROUTE', 'anthropic:claude-haiku-5-5');
-    expect(() => firstPassEscalationRoute()).toThrow(/bedrock or gemini/);
+    expect(() => firstPassEscalationRoute()).toThrow(/must be gemini/);
     vi.stubEnv('FIRST_PASS_ESCALATION_ROUTE', 'gateway:anthropic/claude-haiku-5.5');
-    expect(() => firstPassEscalationRoute()).toThrow(/bedrock or gemini/);
+    expect(() => firstPassEscalationRoute()).toThrow(/must be gemini/);
+    vi.stubEnv('FIRST_PASS_ESCALATION_ROUTE', 'bedrock:claude-haiku-4-5');
+    expect(() => firstPassEscalationRoute()).toThrow(/must be gemini/);
   });
 
-  it('names missing Bedrock credentials and sends nothing', async () => {
-    const clearance = await minted(GOOGLE_CONTENT_PROVIDERS.bedrock);
+  it('names a missing Gemini key and sends nothing', async () => {
+    vi.stubEnv('GEMINI_API_KEY', '');
+    const clearance = await minted(GOOGLE_CONTENT_PROVIDERS.gemini);
     expect(() =>
-      budgetedFirstPassEscalation(clearance, GOOGLE_CONTENT_PROVIDERS.bedrock, {
+      budgetedFirstPassEscalation(clearance, GOOGLE_CONTENT_PROVIDERS.gemini, {
         stage: 'kid_relevance',
       }),
     ).toThrow(/not set/);
     expect(globalHosts).toEqual([]);
   });
 
-  it('builds the default Bedrock Haiku route and sends nothing', async () => {
-    vi.stubEnv('BEDROCK_AWS_REGION', 'us-east-1');
-    vi.stubEnv('BEDROCK_AWS_ACCESS_KEY_ID', 'AKIATEST');
-    vi.stubEnv('BEDROCK_AWS_SECRET_ACCESS_KEY', 'secret');
-    expect(firstPassEscalationRoute().spec).toBe('bedrock:claude-haiku-4-5');
+  it('builds the default Gemini 4 hydrogen route and sends nothing', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'AQ.test');
+    expect(firstPassEscalationRoute().spec).toBe('gemini:gemini-4-hydrogen');
     const client = budgetedFirstPassEscalation(
-      await minted(GOOGLE_CONTENT_PROVIDERS.bedrock),
-      GOOGLE_CONTENT_PROVIDERS.bedrock,
+      await minted(GOOGLE_CONTENT_PROVIDERS.gemini),
+      GOOGLE_CONTENT_PROVIDERS.gemini,
       { stage: 'kid_relevance' },
     ) as Anthropic;
     expect(client.timeout).toBe(FIRST_PASS_HAIKU_BUDGET.timeout);
@@ -210,13 +211,13 @@ describe('budgetedFirstPassEscalation', () => {
     expect(globalHosts).toEqual([]);
   });
 
-  it('accepts a Gemini escalation route', async () => {
-    vi.stubEnv('FIRST_PASS_ESCALATION_ROUTE', 'gemini:gemini-3.8-flash');
+  it('accepts a Gemini 4 neon escalation route', async () => {
+    vi.stubEnv('FIRST_PASS_ESCALATION_ROUTE', 'gemini:gemini-4-neon');
     vi.stubEnv('GEMINI_API_KEY', 'AQ.test');
     expect(firstPassEscalationRoute()).toEqual({
       provider: 'gemini',
-      model: 'gemini-3.8-flash',
-      spec: 'gemini:gemini-3.8-flash',
+      model: 'gemini-4-neon',
+      spec: 'gemini:gemini-4-neon',
     });
     const clearance = await minted(GOOGLE_CONTENT_PROVIDERS.gemini);
     expect(() =>
@@ -227,8 +228,8 @@ describe('budgetedFirstPassEscalation', () => {
     expect(globalHosts).toEqual([]);
   });
 
-  it('rejects a Claude 5.5 Bedrock model', () => {
-    vi.stubEnv('FIRST_PASS_ESCALATION_ROUTE', 'bedrock:claude-haiku-5-5');
-    expect(() => firstPassEscalationRoute()).toThrow(/Claude 5.5/);
+  it('rejects a retired Gemini flash id', () => {
+    vi.stubEnv('FIRST_PASS_ESCALATION_ROUTE', 'gemini:gemini-3.8-flash');
+    expect(() => firstPassEscalationRoute()).toThrow(/gemini-4-hydrogen or gemini-4-neon/);
   });
 });

@@ -473,6 +473,7 @@ function kidJudgeClient(): AgentClient {
     stage: 'classify_event',
     env: geminiBackgroundEnv(),
     contextCache: true,
+    failover: false,
   });
   return kidJudgeAnthropic;
 }
