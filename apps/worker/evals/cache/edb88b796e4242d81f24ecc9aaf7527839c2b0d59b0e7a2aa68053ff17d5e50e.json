@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_1Iwpa8T5HMPu5NoP1qyIqA8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"searching for local swim activities for children\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "ErwBCrkBAVjVB3vpmNr4dcnefvp5XhRrlg9u3x+hg/HFAadf07nf0MpynSfQAX8zAufWwtvqgoK8TbvY5gjZ5mjIKxcNarWZJb97GA7XsYF/68eTgifbYW0NVTabk2p2KUKPaMiuMM8Q2YI/B+g+JdHPaV5uXeRCvOO9eG2H3BHhRRz6YdMVd0smgB5Tc1Gso+DV+KQibq2N70+c0UpDqQ/5c2Y8eHcduMHt+38zc3GySRbNSIXXupvfmYkv7Gs="
+      }
+    ],
+    "usage": {
+      "input_tokens": 4205,
+      "output_tokens": 45,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3284
+}

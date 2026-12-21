@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_A44pa-6lINfd0_gPkeOXgA8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"asking about swim registration date\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "EroBCrcBAVjVB3sy5ldpf0cxRdbfnw3hfQm0bhv72ZQ1d9DwTYWk54hZVaYughb+f2uecs92sBOSRXvKy9bh6SCB2o8yCFzrzlXCidAsuUOwNtOH2QymwEi6ugLsq/5pQadFX3Irq9QWBuwH8XleRZjVVCMEJn6iOTi3T9Vv4GmxT3hCy5vY+WSOxyV73IM6tYESDx1nNirgzGx/ojaBl8Y5eaT3uuLntr1C0VVJ/+ACxD+260fuyuCNIhxo"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2325,
+      "output_tokens": 42,
+      "cache_read_input_tokens": 1864,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 4068
+}

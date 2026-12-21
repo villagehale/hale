@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_do0pa4KUCaef5NoPifK70Qc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"follow-up message about subscription or activity payment\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "ErsBCrgBAVjVB3ut0/HBC/Cvm4xVXbHl7Zt/Hs90aSvXtg/T5kJxMxVnAkhOSJwrw9l+6gLt90Gp+WCP3RHNO3sfZ2MuFL3Zi2X9wRqim/KoZNjfi/2NSBxZpyRIlN/FHVxpQkzfSCXrTmqcCoL2WrGwHMUQ9AkYW69yTlRR5psVujTNmyDUBjezsSzQe1SX9JUMOzve0Ks7w3lY5cYP/oBb/34K7EF7m7IldAlMAFkz3qnShPSxShc29PorpQ=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2319,
+      "output_tokens": 46,
+      "cache_read_input_tokens": 1864,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3754
+}

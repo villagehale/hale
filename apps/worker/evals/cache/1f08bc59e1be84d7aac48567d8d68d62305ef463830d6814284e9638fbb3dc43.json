@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_bdrk_tnfrhxfin2hs2ikxuwasy6bbcdsaes56wyd2yqny56oggcrfqvqa",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-opus-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"Looking for parent-and-tot swim classes for their kids this week — finding family activities is Hale's core job\",\"language\":\"en\",\"language_request\":null}"
+      }
+    ],
+    "usage": {
+      "input_tokens": 36,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 4318,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 52,
+      "service_tier": "standard"
+    }
+  },
+  "elapsedMs": 9638
+}

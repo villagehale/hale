@@ -1,0 +1,20 @@
+{
+  "value": {
+    "event_type": "unclassified",
+    "confidence": 0.97,
+    "rationale": "Private peer-to-peer message from a teenager about a personal romantic situation; Sam explicitly requests parental non-involvement, making surfacing this a privacy violation with no legitimate family-logistics value.",
+    "payload": {},
+    "suggested_action": {
+      "kind": "ignore"
+    },
+    "concerns_child_id": null,
+    "teen_content": true
+  },
+  "latencyMs": 9367,
+  "usage": {
+    "input_tokens": 256,
+    "output_tokens": 941,
+    "cache_read_input_tokens": 2682,
+    "cache_creation_input_tokens": 0
+  }
+}

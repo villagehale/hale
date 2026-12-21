@@ -1,0 +1,28 @@
+{
+  "value": {
+    "event_type": "pediatric_appointment_request",
+    "confidence": 0.97,
+    "rationale": "A known clinic (Riverdale Peds) is proposing a new appointment slot for Mira's 18-month well-baby visit and explicitly asks the parent to confirm — a direct action request, not a one-way reminder.",
+    "payload": {
+      "child_name": "Mira",
+      "visit_type": "18-month well-baby visit",
+      "proposed_datetime": "2025-06-23T17:30:00",
+      "timezone": "America/Toronto",
+      "clinic": "Riverdale Peds",
+      "clinic_email": "frontdesk@riverdale-peds.ca",
+      "action_required": "confirm"
+    },
+    "suggested_action": {
+      "kind": "autonomous_action",
+      "actionType": "reply_to_email"
+    },
+    "concerns_child_id": null
+  },
+  "latencyMs": 7253,
+  "usage": {
+    "input_tokens": 241,
+    "output_tokens": 865,
+    "cache_read_input_tokens": 2682,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The rationale clearly identifies the key signal characteristics that define this event type: (1) it's automated, (2) from a known pediatric clinic, (3) about a scheduled appointment, and (4) one-way communication. However, the rationale contains a minor inaccuracy—the signal explicitly states 'Reply STOP to opt out,' indicating a reply option IS provided, contradicting the 'no confirmation or reply is requested' claim. This factual error prevents a perfect score.",
+    "score": 4
+  }
+}

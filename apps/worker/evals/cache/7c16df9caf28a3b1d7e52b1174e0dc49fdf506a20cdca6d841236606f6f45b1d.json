@@ -1,0 +1,26 @@
+{
+  "value": {
+    "event_type": "ei_correspondence",
+    "confidence": 0.97,
+    "rationale": "Email is from canada.ca, explicitly references \"Employment Insurance maternity benefit,\" and announces payment processing — a clear federal EI correspondence with no action required from the family.",
+    "payload": {
+      "sender": "noreply@canada.ca",
+      "subject": "Your EI maternity benefits",
+      "benefit_type": "EI maternity",
+      "status": "claim_processed",
+      "payment_eta_business_days": 3,
+      "payment_method": "direct_deposit"
+    },
+    "suggested_action": {
+      "kind": "surface_only"
+    },
+    "concerns_child_id": null
+  },
+  "latencyMs": 5505,
+  "usage": {
+    "input_tokens": 223,
+    "output_tokens": 599,
+    "cache_read_input_tokens": 2682,
+    "cache_creation_input_tokens": 0
+  }
+}

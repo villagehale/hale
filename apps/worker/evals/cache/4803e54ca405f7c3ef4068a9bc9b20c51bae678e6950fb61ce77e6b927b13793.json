@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Zo0pa-v-BsvdytMP0crQ4A8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"short follow-up confirming payment or registration\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "ErsBCrgBAVjVB3sNpyPdF9yJ/p/K8KnRhgX+lbQWyqZleq/tIPa3F87iHPY0go7+xk06tsJdDoToEv6/KBaxGtA2seR0XIuRW/LR9h4bPcOHCFe3TuM3IIxJPQ4lXhYs+vSS7a68H1Q29gBoiMCtf/NOaUhELW5S0goLR6S0678zWk+GSGruiw3CsB/VoeJWvffIQYVFwy0jEdHoCcNMPwLJeBX5jPJR2vT7P4EqzsSEO2HuWxj3l8Qqzn1H4g=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2319,
+      "output_tokens": 45,
+      "cache_read_input_tokens": 1864,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 6229
+}

@@ -1,0 +1,46 @@
+{
+  "parsed": {
+    "fact_updates": [
+      {
+        "fact_type": "preference",
+        "fact_key": "pediatric_appointment_time_preference",
+        "fact_value": "evening (17:30–18:00)",
+        "confidence": 0.7,
+        "rationale": "Three consecutive pediatric appointment requests were accepted, all scheduled in the evening window between 17:30 and 18:00 (2026-05-12 at 17:30, 2026-05-26 at 18:00, 2026-06-09 at 17:45). No morning or afternoon appointments were accepted or observed. Three consistent observations with no counter-examples meets the 0.7 threshold."
+      }
+    ],
+    "episode_summaries": [
+      {
+        "episode_type": "pediatric_appointment_scheduled",
+        "summary": "Pediatric appointment accepted at Little Sprout Pediatrics for 2026-05-12 at 17:30.",
+        "occurred_at": "2026-05-12T17:30:00",
+        "sentiment_score": 0.2
+      },
+      {
+        "episode_type": "pediatric_appointment_scheduled",
+        "summary": "Pediatric appointment accepted at Little Sprout Pediatrics for 2026-05-26 at 18:00.",
+        "occurred_at": "2026-05-26T18:00:00",
+        "sentiment_score": 0.2
+      },
+      {
+        "episode_type": "pediatric_appointment_scheduled",
+        "summary": "Pediatric appointment accepted at Little Sprout Pediatrics for 2026-06-09 at 17:45.",
+        "occurred_at": "2026-06-09T17:45:00",
+        "sentiment_score": 0.2
+      }
+    ],
+    "pattern_detections": [
+      {
+        "pattern": "Family consistently accepts pediatric appointments in the late-afternoon/evening window (17:30–18:00)",
+        "support": "Three accepted appointment requests from Little Sprout Pediatrics, all falling between 17:30 and 18:00 on 2026-05-12, 2026-05-26, and 2026-06-09. All three corresponding reply-to-email actions were approved.",
+        "confidence": 0.7
+      },
+      {
+        "pattern": "Pediatric appointments at Little Sprout Pediatrics are scheduled on a roughly bi-weekly cadence (~14 days apart)",
+        "support": "Appointment dates are 2026-05-12, 2026-05-26 (14 days later), and 2026-06-09 (14 days later), suggesting a regular fortnightly scheduling rhythm.",
+        "confidence": 0.7
+      }
+    ],
+    "retire_facts": []
+  }
+}

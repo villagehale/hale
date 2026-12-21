@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Vo0pa-vnGPPDxdIPrfDa0Q4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"short follow-up or update about paying for registration or subscription\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "ErwBCrkBAVjVB3sJc49O4HcDgQbgesUmEAJSG9vX/BEk2EH7hjQbJe2RrDFQ6ZrjFhU2aGR34QigITZuZcXSlRVelNtdR4raMmcZOxVZGF3fIIDFZc+YITmKIE2bmMHiuhtnAcNK1L0KGB1gy73zBApuMHz57XmSrAwOdovfzDQjjb7vS/L1CyvTLkz0ojRR6wY3IDpn0YsBmGT6hTug/p3VS1hN0xcfzlqpAVwpCGe6xdO74/kO74d7Quug9cU="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2319,
+      "output_tokens": 49,
+      "cache_read_input_tokens": 1864,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3364
+}

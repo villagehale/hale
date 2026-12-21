@@ -1,0 +1,37 @@
+{
+  "parsed": {
+    "fact_updates": [
+      {
+        "fact_type": "logistic",
+        "fact_key": "diaper_size2_reorder_rate",
+        "fact_value": {
+          "item": "size 2 diapers",
+          "reorder_qty": 128,
+          "day_gaps": [
+            14,
+            15
+          ],
+          "avg_days_per_128_units": 14.5
+        },
+        "confidence": 0.7,
+        "rationale": "Two separate supply_low events both named 'size 2 diapers' at the same reorder quantity of 128 units, with day gaps of 14 and 15 days between orders. This yields an observed consumption rate of 128 units per ~14–15 days (avg 14.5 days). Both reorder actions were approved."
+      }
+    ],
+    "episode_summaries": [
+      {
+        "episode_type": "supply_reorder",
+        "summary": "Size 2 diapers ran low and were reordered twice this week at 128 units each time. Both orders were approved. Day gaps between orders were 14 and 15 days, suggesting consistent consumption.",
+        "occurred_at": "2025-07-14",
+        "sentiment_score": 0.1
+      }
+    ],
+    "pattern_detections": [
+      {
+        "pattern": "Size 2 diapers are consumed at approximately 128 units every 14–15 days, triggering reorders on a consistent cadence.",
+        "support": "Two supply_low events, both for 'size 2 diapers' at reorder_qty=128, with day gaps of 14 and 15 days respectively. Both reorder actions were approved.",
+        "confidence": 0.7
+      }
+    ],
+    "retire_facts": []
+  }
+}

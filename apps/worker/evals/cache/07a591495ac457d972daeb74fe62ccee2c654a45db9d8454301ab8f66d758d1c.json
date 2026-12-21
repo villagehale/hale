@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The rationale accurately identifies the key metrics from the signal (1 day remaining, 7 daily use rate) and correctly explains why this triggers a supply_low_signal event. It is specific, logical, and directly matches the signal content to the event type classification.",
+    "score": 5
+  }
+}

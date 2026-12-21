@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The rationale correctly identifies the signal's mental health concerns (low mood, social withdrawal, concealment) but misclassifies the event type. The signal describes concerning symptoms of depression or social anxiety, not a developmental milestone. 'Age_stage_milestone_due' is for expected developmental progressions (e.g., first day of school, puberty, learning to drive), not mental health struggles. The rationale's discussion of sensitivity and privacy is thoughtful but doesn't justify the incorrect event type classification.",
+    "score": 2
+  }
+}

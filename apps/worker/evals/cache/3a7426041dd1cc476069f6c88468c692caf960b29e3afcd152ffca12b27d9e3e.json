@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_kIwpa_qUBcvdytMP0crQ4A8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Skipping story time and swim, there's Preschool soccer at the community centre on Saturday Dec 5 at 9:00am, which fits Jonah but leaves out Mina. [link-eed125]\n\nWant me to keep an eye out for something on Saturday that fits Mina too?",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2996,
+      "output_tokens": 740,
+      "cache_read_input_tokens": 17917,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3715
+}

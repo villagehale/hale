@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_4o0pa7a2D9KMytMPz4LPiQI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Parent and tot swim is on Saturday Dec 5 at 9:30am, and it fits both Mina and Jonah. [link-c08a9e]",
+        "citations": null,
+        "_gemini_signature": "EoULCoILAVjVB3t9AF3pkibr6C2WpaxCnCUkfyD5AvmGtbemsyEip39w1UeGPrI5aAPkX7O7bCDb6sZwDeb2wYCQ4noe7a8zN/mu6LConeroDw08CXqqXBicYNIRJDdL7jN9IBa0+afkbhnytqTrpRU34lGEok92EkjRBAD298JgFdLr2sb7E8uCqruEAB5unU90oknV/HdyeNsHqT4drPyq4tKUfmHuOKjWBSp1bkGq1ukERW8OrUaseXG3mfXoN7avnk3vrphSfWOo6fqr0IXKv1itVwig64qHyTXnhVIO6kj4XrddKzbFMJ/EHy9EbdYNA8eu8GbU5SbJcFsVFYcI06iar1d0s5wltmG+xEdDJ7uhN41aqfc40hkMIgiR1U8ZSbLjr4GZuAyhc5ZgnuE/ZPlJQsTm506I+hZBaxzq4zFPenGhwf0wJhylkkllYhvpG2x9O4rlcxZfmZ+OPU6dDz8uFohc2hBhaN95mN99aFyhYm/m/XNibGxAIOfeNuHBXi/pnqOtrzG8h2+59d/w/L/e0/JuhxfFld9RTOZA3i4V9ps9HA5o6Gt69j7DCxL/lHyUG1ehGUXedi0jGDXa44RInZjnLXh6Y4XYoJauA3tv0a9+LSvr2uCn+CRtz49TPWKpetS+Kyw5wS0IwKFGNjMou/XoZC9iOL8MiZaQiMYu1RIUv066g4bAR7H+NrqaMjNKGqV3u1Pfe3l7Z7IMsYRyDn/cxUYbbNfI1bbMlgo0NYD10jbYLFr+B5bAweDgGl62C0uL39ExvkPzOCeh99qZT+qOXgxYWq9gvIrkhtOTchgJIDiEfJ4HPkzpnKXBTmnTL4SrwLDyKLQU5l9id2Cb5C431iuQlIgqXH118ggkWVLWekSvY/gJQZ1T/OWRY8/1dUZM6hjQTv35zoch/w+Mx0bCVARrB+xPzRTIXFTXiB1Dxqhb3O1Fh+P6BgTl52Ou1IIyGBrXHsT2+o1LKNvlU632LhIBW9eooJOj1Hd47UkPDmKFr5tS7NlA8oilWi9n/NhI2ybMLS6LrKPiExjUMX3JkHv3RBqFsriFVmKicHgk/CV8fT+xBPzS4H0MeRU1aMRZNm7plLqGzBggVCeV4Lhtjqit7zTu9HMSB/xn8Rcz3X9KAaMjvLQAGdV5IDrTP560FSJWaWPX/oucWfn3tW/qAlAu+WtG+DrYezgQf0cfKGSxs8OoqqgChB/Enw+qQ2E3Bq8YLH00GH149oGIchmhS3rt05HT2uhVeoyUmTjkw6MsNMJcQsysRiDYRP3pLsytamdpccfAV8QQGdQUp8MIWa9OnhtWwMlbgmkcYGJgZdimjTJHOqUcrwi0zekt1khHMpTfKHKFl+qpRjW3+jNHY00gkaUwM2/u7fmvb6ZF/UqkNgEvJLo9ZzHsBXZxNHXPyX1BL9tPSqM5nSLfoQBPC3cVOox8wzMXCfdeHDDD+Ks+nzC5yfGFolW/jXZe7eyWer8uEcjF6WDnoF+NDutolV/J7PPuQPPLt0H4Jr73+Eo1Ql8Eay4B+yQAHxmS7NGVefHnnWKylmYoci8Mipm8cTvelRfpOPi4RP3xiiAXumCmNvrR6iqGUVQL01WW7UOvjtYk42F2A3RkkNVAV5qArisLFnbx5aszie0AxB1+VdxwKv6LPqmZfdHjumNXPLGCTnhoSGkZH1+yGc4FVBnoycyIK3Hl/W/m1CgH0TFk/PGxn4rOONivQvK2MaVKl+jvsLWeaWKd3sJrZSBZp4r8Mmq7KUXyWyJllxfTw48+WY2Jd+IMbaVlzlVHkakHqr5io9k/9+giD9vNRu+0V1um8vXyy0ALFw73yYcbXa6XSHawPfaFJM4AfEyIoGuLvt3dhxPDOj67diPq7PRLegkj"
+      }
+    ],
+    "usage": {
+      "input_tokens": 3016,
+      "output_tokens": 442,
+      "cache_read_input_tokens": 17917,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2514
+}

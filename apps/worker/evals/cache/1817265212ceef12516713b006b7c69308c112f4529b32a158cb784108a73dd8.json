@@ -1,0 +1,27 @@
+{
+  "value": {
+    "event_type": "daycare_application_response",
+    "confidence": 0.97,
+    "rationale": "Email is from admissions@sunnydaycare.ca (matches known daycare \"Sunny Daycare\") confirming a spot opening in response to a prior application, and explicitly asks the parent to reply by Friday to accept — a clear daycare application response requiring action.",
+    "payload": {
+      "daycareName": "Sunny Daycare",
+      "childName": "Mira",
+      "room": "toddler room",
+      "startDate": "September",
+      "responseDeadline": "Friday",
+      "outcome": "spot_offered"
+    },
+    "suggested_action": {
+      "kind": "autonomous_action",
+      "actionType": "reply_to_email"
+    },
+    "concerns_child_id": null
+  },
+  "latencyMs": 7305,
+  "usage": {
+    "input_tokens": 230,
+    "output_tokens": 841,
+    "cache_read_input_tokens": 2682,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "response": {
+    "id": "msg_bdrk_dgo754xxgn2jumfe3qvvbutbq4jqal7z7ebbb3vedc237i6wg5kq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-opus-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"Asking about Saturday schedule and activities for the family\",\"language\":\"en\",\"language_request\":null}"
+      }
+    ],
+    "usage": {
+      "input_tokens": 33,
+      "cache_creation_input_tokens": 4318,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 4318,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 37,
+      "service_tier": "standard"
+    }
+  },
+  "elapsedMs": 9952
+}

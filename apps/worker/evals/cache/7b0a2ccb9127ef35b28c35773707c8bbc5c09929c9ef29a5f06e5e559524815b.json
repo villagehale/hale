@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_7o0pa-rNJaCe5NoP4e3ZmQI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Toronto winter swim registration opens Tue Dec 8 at 7 a.m.",
+        "citations": null,
+        "_gemini_signature": "Ev0KCvoKAVjVB3u5OYwoebKfCXnSTNoGKQCvR7u4/0ry4J2gXpAVYYO/Kdc48i3VzRXs6FjxzzvYOTPYXVCkA6zxh2npvR5iYZrU0ZhHHMpS7L+W9V7uFSvw7SOntTUCteY2b/S9rzcTMegqxgAaAewy2d4weqiVDC9273nY7pAdaVl072VXQUlf//sdnLpGzRnChNfx0AZZMO8nd41iZ5PiAFi700W4Ej1QZ8E0fv9Ha/20tPMTpA8e5X0RJEaZTVnn7Yq74KgJ1mwSUPl+34GkaxWXwIjGe9/ZC9o8mK9a7EgthSZlPBSffE5OetadW0kM030agKPu7IX3QC6NYesBFcfpnK2Ze4opT2ryzBeJf2EdSmz/+QZLrLmrIl1V0znh3VQbQzlT+FJib1riGX8oJ0gyKhIknYm20XwSusO4IBS9S8DJao42zl+bm7T4xU/VCByhRiouxjdzwYLcUz3mqxkE9YJeWNUTg4xzqBjwHjs9u8nzD8m+EiSMhF4qR8ING8QdrGxIokjrt6/poOVs0fJCP9mqOM7fg66ChJgCcd0+aRMPADlzKpfryPDwR3oEQ+idYzqdBKlk36uSY6nHCtCKG5nxle/thhcWvkgSn6f5baQnelkAccxghm5+eGowDOSdn1z+8NtAtySeRRpGJOrl0+5tPK/l6UGyXq5aBK5IG1hAP9SxsVN10arzJnELEq2TwFYp1rFA66fE5Y46h6qHWz5EXXjSnLLdFdzEwJCAXO+/E5P+SdjAmny6mR1MyeCSXYoHBWuUeZh/FkvAv0ecAnDtFla7zXUhUnn7D82xSJ1iOvrDVIiCL/ElQIARDLJj3MZBdbb8JIIWfFz67wC+r7wC1aX1CobRygA+u7QfwA9BCHwZZOO8s+TdneU1uK+R4L69ccf0ZDgLY581H1huTxP8XjIrkB9BdNeQDPDYJhW94wghpO7qS/VsQ7D+Pn5Qerjl2el7gI2W6/KCFyXaizi7c42Ey6pBzk+ks2q0f7ZS9bLleh2QQYlxQHEAfRMoz00EjktYA653yNtOCVAN96PJ34inEcNSZB9Vh5IFY5MkQK7hKTYH93gFQAuYon3bdSVJ84JKF9OECps7r5784bbgi1OoAhYGNLWl8SDDHqRQb56Urp24v9UOlmVCf8PjH+q4s61T8gwX00Q4TfPvB1q4fbEWvJoWL8p5HcZdNYCBNJnbiuv6TfwN5Fv7Ss0QImc/kIk0Fi6Rsmt+lJkIcrNTZ8o8316KKxx9/bA6Yf3HiirYVjNczpum/D89A6Fflk8ifI2miJZavAu/W+/fbnlCjvGzqYLc2cBWNawPJcfafPcAbpC/1Tx/rSTVxcXCBqQ3BxHuI1qdaEsuz5Mnf0jBNTloh4HVATyI2pI8AADeuTWgiSlW6Dm+FdmBwo8Iys6yU2PbS1e9YcQ+f9Osr5+D7PXGIo39TVSYv08sO7IDDjzehGwKMKyNaA5vbSRlCKByB76lEAX1czDKmzqs7jt70cLu2JbA0qMmIzkXWZMNOqwmmGlG5+wI14Txk/eZ3uFiUbrRMBnqcZ+JQkZAWXdXxHf+bZS+1bQMB1QV+3V/2Z7/2Ubl5N/VjgGeK3IdHzs02GNenZq/Itfpnjr7PlRkTQxcVCBTwBWawtXlCwUYbt/1mXY4mNd5SfE2CHJMQkKymNCw9ltGc25bhXy8+nr69KE7jlhMaS9zvDHhsTJZ09iONvPPs5wjyyMBfGB5nxxtlH51nS4uclNeKaoHVmRnpYfvjifl3MJ/Nv+RY21XDW89TjMUKRyI6lNhVLOVtFeXaDqAFvpdgHbGlfvWzYt4pwg6FdGdOXvqtBcD9vw9F8HEUg1OvVBTXVQFpYBzYJuKXkrlXQ2MTg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2074,
+      "output_tokens": 350,
+      "cache_read_input_tokens": 17901,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2280
+}

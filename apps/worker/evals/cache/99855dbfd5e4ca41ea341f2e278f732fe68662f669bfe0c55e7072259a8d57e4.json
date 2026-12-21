@@ -1,0 +1,26 @@
+{
+  "value": {
+    "event_type": "lab_results_ready",
+    "confidence": 0.95,
+    "rationale": "Email from known clinic Riverdale Peds notifies the family that Mira's bloodwork results are available in the patient portal — a classic one-way lab-results-ready notice requiring no reply.",
+    "payload": {
+      "clinic": "Riverdale Peds",
+      "senderEmail": "portal@riverdale-peds.ca",
+      "patientName": "Mira",
+      "resultType": "bloodwork",
+      "portalLoginRequired": true
+    },
+    "suggested_action": {
+      "kind": "surface_only"
+    },
+    "concerns_child_id": null,
+    "teen_content": false
+  },
+  "latencyMs": 5761,
+  "usage": {
+    "input_tokens": 222,
+    "output_tokens": 625,
+    "cache_read_input_tokens": 2682,
+    "cache_creation_input_tokens": 0
+  }
+}

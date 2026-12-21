@@ -1,0 +1,43 @@
+{
+  "response": {
+    "id": "msg_bdrk_rmk5jmz2l7ohmabvkaooyjdbthzetpl6j7sjj2rhvqiay4q45gpq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The search returned a preschool swim starting in January, not this week. Let me check find_activities for parent-and-tot swim this week in Toronto.",
+        "signature": "EvMCCnwIJBABGAIqQDF48grDxvmu4e4SF9F5p0rGGY1GaMos7BWKJ5rHNX4wJrhbPixyeK9alXttxV4tWi1ASku7xSiymDqjhhXRwPkyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAbyaptkGEgyTxijlxMlMkA7pV30aDP1ghdrSbtXbMmlVdCIwJn5ape/1BJsw+FrhyblfJ7IWOQvb7V5weZih98HOJl3KGnIbv3GBPdAXpPmXOF6dKqQBLiPAzVSQ2C6fM0SBCRraEqmgiXVFqEj9YuEEk1IpFHGnt1Pd/gf44/ud9CErCWwbOPThQzSpNaZJ4O+l/Sxw+2LRv+VfDZLd7l3/Kepzv+nPZTvuN1eoo+JSFwtJlM1JoBpb0iQgW6d1B64EEbl409pO8VPrdQoM11yflmUJTO9swNKbDZ8NtPn+U9GLws5rIb8UIOqxJeM7CUPrBMXw2PVS+oYYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01ALZXyJoxbhpwXWh8da9nsE",
+        "name": "find_activities",
+        "input": {
+          "query": "parent and tot swim lessons Toronto this week",
+          "date": "2026-12-02",
+          "window": "this week",
+          "area": "Toronto"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 22422,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 5066,
+        "ephemeral_1h_input_tokens": 17356
+      },
+      "output_tokens": 166,
+      "output_tokens_details": {
+        "thinking_tokens": 46
+      },
+      "service_tier": "standard"
+    }
+  },
+  "elapsedMs": 9978
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_qo0pa73ZKOaJytMPsta9wQo",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"asking about swim schedule this week\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "ErwBCrkBAVjVB3uoD7aIeK9GNx0zep3GYPapt/pdcPREFA0wqrDD9obNyMJUHRDFHbDZjzCOdwGoJ6vR0aj65lN+5FG1/AZ+AjMhePG6H163w43qENmJHMlcRt0ASdm358fk1j0ZdmS6axpl+DjMCf1VAbgyRnkScV0yYXOQznc8yk1PC7VvONvuuhfPURBMRg9n8ejgS48TBw+hayB40usqC3Ryy50B7ncr/0MlnCzG0jUqdB41SixqVlu0ymo="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2326,
+      "output_tokens": 43,
+      "cache_read_input_tokens": 1864,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 4548
+}

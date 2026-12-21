@@ -1,0 +1,27 @@
+{
+  "value": {
+    "event_type": "supply_low_signal",
+    "confidence": 0.97,
+    "rationale": "Inventory signal reports only 1 day of size-4 diapers remaining against a daily use rate of 7, clearly triggering a supply-low event that warrants an immediate reorder.",
+    "payload": {
+      "item": "size 4 diapers",
+      "on_hand": 6,
+      "daily_use": 7,
+      "days_remaining": 1,
+      "urgency": "critical"
+    },
+    "suggested_action": {
+      "kind": "autonomous_action",
+      "actionType": "place_supply_order"
+    },
+    "concerns_child_id": null,
+    "teen_content": false
+  },
+  "latencyMs": 6085,
+  "usage": {
+    "input_tokens": 210,
+    "output_tokens": 651,
+    "cache_read_input_tokens": 2682,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_HI0pa7fwGL-ao_UProOKYA",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"asking to find local parent-and-tot swim activities for the week\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "ErwBCrkBAVjVB3uiqlTNfNx/8RmNQjfOoXUrNqd2rUl6cL9a+B3QoUJ448mZxmuqaSyGRPKoRW9Fhp4kH2z0aCMvlYV7NYo1jTfkiCHBIb6y8lwjBPWyTHOQwZfhD1OThVF3NkyFkCbDRQtn/jqASyYcTmAkb6ZdQf3p/Hk4s7cTyNs4XjhTb30/JXhTqucYblpHgv16REsBLE+8uvZZrbRkH0emNHsQEh75jcN0d7FSJocDKW1h51QQY7uRlgI="
+      }
+    ],
+    "usage": {
+      "input_tokens": 4205,
+      "output_tokens": 51,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3168
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_y40pa_r2DuXYytMPmcmF2Aw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"asks about the family's swim schedule this week\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "ErsBCrgBAVjVB3vK//cV4yv9bbq9B0vSIUgh3PtorLhuWLpMVIfCs1Ov33yXbzzBvwF8rdlPFFZNUTxvtgFr+BiqTtp1gFeh05i2Aw3XNobXRn81YSFCSvn5rPFaES5+5qy6qzCr33/QWF87EXGUMnDDX+EnR6c3awaspk6VekRinLUJLbZeUGoKS+5PVBgFtwiLYzlMqRlgo1Wn7hCbRfpqXkNvVeanmQPOtVKKmd9Y0sd5udNf/bafMqTqeg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2326,
+      "output_tokens": 47,
+      "cache_read_input_tokens": 1864,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 4024
+}

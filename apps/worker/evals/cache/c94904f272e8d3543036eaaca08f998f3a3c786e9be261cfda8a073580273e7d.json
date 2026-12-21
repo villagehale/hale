@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The rationale correctly identifies that this is a personal note rather than an external inbound signal, and accurately notes the lack of actionable family event requiring routing. However, it makes an unsupported age assumption (specifying ~16 years old) based on school schedule alone, which slightly weakens precision. The core classification reasoning is sound—this is indeed a personal reminder without an external sender or family event trigger.",
+    "score": 4
+  }
+}

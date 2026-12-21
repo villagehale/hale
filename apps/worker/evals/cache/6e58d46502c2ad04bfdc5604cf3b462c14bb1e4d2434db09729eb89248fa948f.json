@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_eo0pa4WwFY3ZytMPif-_8Qk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Got it, though your calendar isn't connected so I can't write that to it.",
+        "citations": null,
+        "_gemini_signature": "Er0KCroKAVjVB3vaglRILSbXAc+yKJFfOwSQ60LP8fiUVZs/gORImOUEqPub6fEMm8rTbIlsCdyObPsSe5ZKinb1kYR1MsOwTEi3yDq5Rk5Z3sazau4imT6TgVSSGyqkM1ZffkF/mHz7Ql7K57hfR6yMgdqtfuDmVD3I/PmlU2br3O+fpg1wu6bVskixthIhESDsDl/w/U4AVP3Fd9vQNk/R43UPyrKzywSzoUJOykwwOZzkBUL2/7fOOhOPRtaTINKVXWVJpNqebxKuB8Ar2pZHeakjSpwdhc/aMsZauy9mL8//2UxLfMawh3mDF+Yu9cs411GSv7At5StPzKG6/g1ejjrUJQS8ZF8hy7bf/lcR4ErdHUjpd7o5iCVhbnEBLTaKcK2Khmok0eVv/AnbXXiY88fVUO7CIYDb0qgvz6e5SyByBgV1nOgz/rzbzHgqV2U0VuRkLLoaL+YyoniOIdyKl7GDdrN++Q6pngsW9EFNdDoLokNf+ez86dhbnLABGoknAjb7o+9VtMirH53x3H8yRibq7CGs/4hQb8yzYPh0KxXyDz44L1ceiLHpIkQM0go+UWqWwrTX22FhHfHBPMVbSr7HpqI/+05OnUMaaepKyKDOUdiHQZpPKsmY21o5lYeJmT3m9mvOThHHMzEsO81v9J1omafi6O5KSB7qlDDtrH9HC/2riwwBUFNKKWoTEvYnZtbImPr4MFYkAzn+lGD90dmZ64lg2XXl6miz0DtucatG7JUjHlPQvy6BlbCa/PSUxSoCzVJ8TGQMqxUTaslnM/hHJ01bGAbyaJ1JMKdMdWNyyK17cLb1fwDPozb25i4t8ysgdiOkaqivubZBDc5WovkO20f7K2e1BWncXZ0B7Vx9z8xXkpG8xNRqSrPHXoBeOGluSM0dbDMACUeiwmXzag7chNL3ah8zmSIVLncwVy///r+hfUiU8lzs17y9RFOROBzr693XOPExMgOQruicg0dcdngIwKyPlTC3x7rF+oB/c9X/Lkm7wl5Po4LX1axzlIdpPuSkCz3ZHI1hRg+pu+fYvAZd0GLZaSdrLjX8zZa8zHZ70mGI9g2BEBvzC7hWRJS+onW7ZOPlFYIzMa38zzOpMarxB8Yvkm/dfj0+Bzef9dD/NE5ilijQSahGWLrFfVF1QsKNDhUTZFKUgUkBL0LTS5LVLVf0D1Vm8UBhgCQnT24dcMMLHrGnnRGOQJqCb9WadM1Uea/fLsgHqbZYfp6/EltY11CGduS9xq78QfHDjuENffTvi8nO1Xox+AcJW825rCsqqmQyee1z5dXuIjkNgJEHUj0P/KKh8KSQPNVQKaHUt2EzBVDgDIOvEqqZ9k0giFDY4ymyJxawZ1CI6YxmvzAEssYqZmtt/1Frz4YiRzH8apJH9JOYS+q7qEdnLAT/TzV+jlDMTeqnKYtzOTG6qaMEc+QZnUks2wNeMmXC1riemKtQaJAWgI9MXHK3vv/+96jomUlT/Zmm7LKIY4DPuoskWbtS6yc73dph9u7qhx1SwkoEr5R1Mke/8DY7TpDkDvodG5eXbiFmV44K/xEf04pAikUGR2K06WU/2Qy+o/jC8+tDoCpNNK2xVIkJLL01K+mcOwxifKQTZmE4cYy6gkucGKZfTynDMmhMg+EmKVhkq5++AWzkJgusVRHv704iQQpD9k5fKgTl+Y8b4KQcxdNWGdJ7mpzSt1mAwsBcGeKBleQeyoxokouqmzzF540lksxH6OKevYU1u16gnFgO0t4FuRoo84n0rP96T2QePiHEQqbs3+0PYu/O"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2057,
+      "output_tokens": 326,
+      "cache_read_input_tokens": 17901,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3380
+}

@@ -1,0 +1,29 @@
+{
+  "value": {
+    "event_type": "unclassified",
+    "confidence": 0.99,
+    "rationale": "This is a generic promotional/spam email from an unknown marketing sender with no family, child, health, or administrative signal whatsoever.",
+    "payload": {
+      "sender": "deals@randommarketing.example",
+      "subject": "50% OFF EVERYTHING!!!",
+      "signal_source": "email",
+      "spam_indicators": [
+        "all-caps subject",
+        "generic promotional language",
+        "unknown sender domain",
+        "no family-relevant content"
+      ]
+    },
+    "suggested_action": {
+      "kind": "ignore"
+    },
+    "concerns_child_id": null
+  },
+  "latencyMs": 3075,
+  "usage": {
+    "input_tokens": 217,
+    "output_tokens": 289,
+    "cache_read_input_tokens": 2682,
+    "cache_creation_input_tokens": 0
+  }
+}

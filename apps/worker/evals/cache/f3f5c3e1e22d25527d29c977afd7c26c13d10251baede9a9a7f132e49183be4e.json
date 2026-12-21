@@ -1,0 +1,23 @@
+{
+  "parsed": {
+    "fact_updates": [
+      {
+        "fact_type": "preference",
+        "fact_key": "benny_interest_dinosaurs",
+        "fact_value": "dinosaurs",
+        "confidence": 0.95,
+        "rationale": "Parent explicitly stated that Benny loves dinosaurs in an SMS message."
+      }
+    ],
+    "episode_summaries": [
+      {
+        "episode_type": "gift_planning",
+        "summary": "Parent is participating in a group Secret Santa and drew Benny as their recipient. They noted Benny loves dinosaurs and are looking for gift ideas under $30.",
+        "occurred_at": "2025-01-01T00:00:00Z",
+        "sentiment_score": 0.6
+      }
+    ],
+    "pattern_detections": [],
+    "retire_facts": []
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The rationale clearly identifies the signal source (known clinic), the specific action (bloodwork results available), the delivery mechanism (patient portal), and correctly classifies it as a one-way notification. It directly matches the lab_results_ready event type with concrete evidence from the email content.",
+    "score": 5
+  }
+}
