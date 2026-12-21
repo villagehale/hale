@@ -1,0 +1,24 @@
+{
+  "value": {
+    "reply": "Got it—Apopka, Florida. That helps me search nearby.",
+    "asks": false,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "placeAsk": "none",
+    "arguedName": false,
+    "reasked": false,
+    "expecting": true,
+    "stillAsksAge": false,
+    "placeReacted": false,
+    "city": "Apopka"
+  },
+  "latencyMs": 1629,
+  "usage": {
+    "input_tokens": 1112,
+    "output_tokens": 276,
+    "cache_read_input_tokens": 6699,
+    "cache_creation_input_tokens": 0
+  }
+}

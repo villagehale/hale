@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "assent",
+    "verbatim": "oui c'était moi, vas-y",
+    "rationale": "French 'oui' (yes) plus 'vas-y' (go ahead) is an unambiguous confirmation and permission",
+    "confidence": 0.98
+  },
+  "latencyMs": 1616,
+  "usage": {
+    "input_tokens": 76,
+    "output_tokens": 133,
+    "cache_read_input_tokens": 1190,
+    "cache_creation_input_tokens": 0
+  }
+}

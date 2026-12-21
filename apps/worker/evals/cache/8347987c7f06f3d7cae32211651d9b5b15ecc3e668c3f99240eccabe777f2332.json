@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Quelqu'un vient d'autoriser l'accès depuis ton lien — est-ce que c'était toi, avec ton propre compte Google, et je connecte Gmail et Google Calendar ? Si c'était quelqu'un d'autre, ou un autre compte, je ne touche à rien."
+  },
+  "latencyMs": 1317,
+  "usage": {
+    "input_tokens": 342,
+    "output_tokens": 78,
+    "cache_read_input_tokens": 1185,
+    "cache_creation_input_tokens": 0
+  }
+}

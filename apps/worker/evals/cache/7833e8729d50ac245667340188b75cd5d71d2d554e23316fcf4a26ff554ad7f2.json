@@ -1,0 +1,28 @@
+{
+  "value": {
+    "reply": "Google shares your inbox with me, and I keep and use only what's about the kids. Want me to look there for school and camp emails?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [
+      "gmail"
+    ],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "arguedName": false,
+    "reasked": false,
+    "expecting": false,
+    "stillAsksAge": false,
+    "placeReacted": false,
+    "nameDeclined": true,
+    "parentName": null,
+    "kidsNamesDeclined": false,
+    "nameTakenBack": false
+  },
+  "latencyMs": 1976,
+  "usage": {
+    "input_tokens": 4942,
+    "output_tokens": 333,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

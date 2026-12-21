@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "ambiguous",
+    "verbatim": "my wife opened it on her phone",
+    "rationale": "explains who opened it but does not say yes or no to connecting the account",
+    "confidence": 0.97
+  },
+  "latencyMs": 1823,
+  "usage": {
+    "input_tokens": 72,
+    "output_tokens": 128,
+    "cache_read_input_tokens": 1190,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "value": {
+    "reply": "Great, True! Now I need to know which city you're in and how old True is.",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "arguedName": false,
+    "reasked": false,
+    "expecting": false,
+    "stillAsksAge": true,
+    "placeReacted": false,
+    "children": [
+      {
+        "name": "True",
+        "ageMonths": null,
+        "agePrecision": null,
+        "dateOfBirth": null
+      }
+    ]
+  },
+  "latencyMs": 1714,
+  "usage": {
+    "input_tokens": 1045,
+    "output_tokens": 284,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 6453
+  }
+}

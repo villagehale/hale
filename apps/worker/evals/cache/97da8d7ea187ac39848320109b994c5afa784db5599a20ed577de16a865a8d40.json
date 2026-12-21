@@ -1,0 +1,23 @@
+{
+  "value": {
+    "reply": "I'm looking for where you live so I can search what's on nearby. Can you tell me your city?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "placeAsk": "full",
+    "arguedName": false,
+    "reasked": false,
+    "expecting": true,
+    "stillAsksAge": false,
+    "placeReacted": false
+  },
+  "latencyMs": 1648,
+  "usage": {
+    "input_tokens": 1055,
+    "output_tokens": 264,
+    "cache_read_input_tokens": 6699,
+    "cache_creation_input_tokens": 0
+  }
+}

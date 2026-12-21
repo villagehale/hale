@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Perfecto, lo dejé como estaba — nada fue conectado ni leído. Si en algún momento quieres vincularlo, solo pídeme un nuevo enlace."
+  },
+  "latencyMs": 1420,
+  "usage": {
+    "input_tokens": 342,
+    "output_tokens": 48,
+    "cache_read_input_tokens": 1185,
+    "cache_creation_input_tokens": 0
+  }
+}

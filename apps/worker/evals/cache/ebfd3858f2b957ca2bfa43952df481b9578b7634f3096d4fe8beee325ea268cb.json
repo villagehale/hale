@@ -1,0 +1,15 @@
+{
+  "value": {
+    "reason": "ranking method is bookkeeping",
+    "process_sentences": [
+      "I ranked the three by distance and kept the closest."
+    ]
+  },
+  "latencyMs": 615,
+  "usage": {
+    "input_tokens": 766,
+    "output_tokens": 30,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

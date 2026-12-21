@@ -1,0 +1,15 @@
+{
+  "value": {
+    "reason": "sentence about how many pages were opened and which had stale information",
+    "process_sentences": [
+      "I opened six pages and three of them were last year's guides."
+    ]
+  },
+  "latencyMs": 732,
+  "usage": {
+    "input_tokens": 771,
+    "output_tokens": 40,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

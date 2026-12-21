@@ -1,0 +1,15 @@
+{
+  "value": {
+    "reason": "reports search method and ranking rather than findings",
+    "process_sentences": [
+      "I opened eleven pages across four sites and ranked what was left by distance."
+    ]
+  },
+  "latencyMs": 697,
+  "usage": {
+    "input_tokens": 771,
+    "output_tokens": 36,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

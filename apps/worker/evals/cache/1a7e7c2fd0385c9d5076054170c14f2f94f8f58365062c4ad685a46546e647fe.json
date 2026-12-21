@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "no process sentences; gaps in finds are part of the answer",
+    "process_sentences": []
+  },
+  "latencyMs": 563,
+  "usage": {
+    "input_tokens": 781,
+    "output_tokens": 25,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

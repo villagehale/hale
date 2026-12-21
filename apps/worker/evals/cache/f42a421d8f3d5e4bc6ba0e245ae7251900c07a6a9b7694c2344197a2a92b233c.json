@@ -1,0 +1,15 @@
+{
+  "value": {
+    "reason": "比较其他选项时提到的搜索过程",
+    "process_sentences": [
+      "我还查看了另外三个泳池的页面，但都没有适合这个年龄的课程。"
+    ]
+  },
+  "latencyMs": 710,
+  "usage": {
+    "input_tokens": 803,
+    "output_tokens": 60,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

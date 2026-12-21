@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "ambiguous",
+    "verbatim": "just the calendar please",
+    "rationale": "Specifies a preference about which service to connect rather than confirming it was them or giving a plain yes",
+    "confidence": 0.82
+  },
+  "latencyMs": 5915,
+  "usage": {
+    "input_tokens": 138,
+    "output_tokens": 306,
+    "cache_read_input_tokens": 1190,
+    "cache_creation_input_tokens": 1190
+  }
+}

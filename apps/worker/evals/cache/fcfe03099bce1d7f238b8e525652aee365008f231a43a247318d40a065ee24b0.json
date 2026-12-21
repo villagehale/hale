@@ -1,0 +1,12 @@
+{
+  "value": {
+    "line": "Beaucoup de messages d'un coup, j'ai pas répondu à celui-ci. Si c'est urgent, tu peux renvoyer."
+  },
+  "latencyMs": 837,
+  "usage": {
+    "input_tokens": 2132,
+    "output_tokens": 43,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

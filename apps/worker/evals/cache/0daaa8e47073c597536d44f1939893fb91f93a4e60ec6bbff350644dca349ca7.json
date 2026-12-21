@@ -1,0 +1,26 @@
+{
+  "value": {
+    "reply": "That's totally fine. I'm here to help you find great things for the kids whenever you need.",
+    "asks": false,
+    "parentQuestion": false,
+    "nameDeclined": true,
+    "parentName": "",
+    "connectorsOffered": [
+      "gmail"
+    ],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "arguedName": false,
+    "reasked": false,
+    "expecting": false,
+    "stillAsksAge": false,
+    "placeReacted": false
+  },
+  "latencyMs": 1640,
+  "usage": {
+    "input_tokens": 2386,
+    "output_tokens": 278,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 5046
+  }
+}

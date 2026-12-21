@@ -1,0 +1,12 @@
+{
+  "value": {
+    "ask": "How's Little Sprouts going so far? No pressure to write back."
+  },
+  "latencyMs": 705,
+  "usage": {
+    "input_tokens": 3364,
+    "output_tokens": 23,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

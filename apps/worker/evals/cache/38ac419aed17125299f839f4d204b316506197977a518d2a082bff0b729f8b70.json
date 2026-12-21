@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "decline",
+    "verbatim": "no that was my husband, with his account",
+    "rationale": "Explicit 'no' at the start of the reply",
+    "confidence": 0.99
+  },
+  "latencyMs": 1063,
+  "usage": {
+    "input_tokens": 74,
+    "output_tokens": 44,
+    "cache_read_input_tokens": 1190,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "value": {
+    "reason": "sentence about other gyms checked and ruled out",
+    "process_sentences": [
+      "I also checked two other gyms nearby, but one was full and the other starts at age 4."
+    ]
+  },
+  "latencyMs": 1620,
+  "usage": {
+    "input_tokens": 782,
+    "output_tokens": 44,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

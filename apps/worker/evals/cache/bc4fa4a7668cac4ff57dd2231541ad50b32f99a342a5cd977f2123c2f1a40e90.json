@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "parent can act on negative result and alternative",
+    "withhold": "no"
+  },
+  "latencyMs": 606,
+  "usage": {
+    "input_tokens": 562,
+    "output_tokens": 20,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "ask": "How'd Swim class go? No pressure to write back."
+  },
+  "latencyMs": 1271,
+  "usage": {
+    "input_tokens": 3362,
+    "output_tokens": 20,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

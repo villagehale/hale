@@ -1,0 +1,12 @@
+{
+  "value": {
+    "ask": "Did you end up connecting with the other family? No pressure either way."
+  },
+  "latencyMs": 735,
+  "usage": {
+    "input_tokens": 3356,
+    "output_tokens": 22,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

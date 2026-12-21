@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Left it alone — nothing was connected and nothing was read. If you ever want to link Gmail or Google Calendar, just ask me for a new link."
+  },
+  "latencyMs": 916,
+  "usage": {
+    "input_tokens": 344,
+    "output_tokens": 38,
+    "cache_read_input_tokens": 1185,
+    "cache_creation_input_tokens": 0
+  }
+}

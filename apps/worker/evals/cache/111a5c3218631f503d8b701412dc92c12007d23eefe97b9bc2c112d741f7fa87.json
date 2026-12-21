@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "ambiguous",
+    "verbatim": "ok thanks",
+    "rationale": "acknowledgement phrase only — no clear yes or no to whether this was their account",
+    "confidence": 0.97
+  },
+  "latencyMs": 1575,
+  "usage": {
+    "input_tokens": 67,
+    "output_tokens": 110,
+    "cache_read_input_tokens": 1190,
+    "cache_creation_input_tokens": 0
+  }
+}

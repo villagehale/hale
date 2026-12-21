@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "刚刚有人在 Google 的页面上完成了授权——是你用自己的 Google 账号操作的吗？如果是的话，要连接 Gmail 和 Google Calendar 吗？如果是其他人，或者用的是别人的账号，我会不做任何处理。"
+  },
+  "latencyMs": 1751,
+  "usage": {
+    "input_tokens": 342,
+    "output_tokens": 91,
+    "cache_read_input_tokens": 1185,
+    "cache_creation_input_tokens": 0
+  }
+}

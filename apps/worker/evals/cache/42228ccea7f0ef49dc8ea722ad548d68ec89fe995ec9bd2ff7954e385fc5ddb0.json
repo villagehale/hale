@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Just checking — was that you, with your own Google account? If so, I'll go ahead and connect it. If it was anyone else or a different account, I'll leave it alone."
+  },
+  "latencyMs": 1133,
+  "usage": {
+    "input_tokens": 342,
+    "output_tokens": 47,
+    "cache_read_input_tokens": 1185,
+    "cache_creation_input_tokens": 0
+  }
+}

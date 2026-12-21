@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Just checking — was that you, with your own Google account? If so, I'll go ahead and connect it, which would give me access to your Gmail and Google Calendar. If it was anyone else, or a different account, I'll leave it alone."
+  },
+  "latencyMs": 1336,
+  "usage": {
+    "input_tokens": 342,
+    "output_tokens": 60,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 1185
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "all sentences report finds with their details",
+    "process_sentences": []
+  },
+  "latencyMs": 638,
+  "usage": {
+    "input_tokens": 788,
+    "output_tokens": 20,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

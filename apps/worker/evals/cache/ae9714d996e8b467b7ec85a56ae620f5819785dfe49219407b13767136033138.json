@@ -1,0 +1,24 @@
+{
+  "value": {
+    "reply": "Got it—you're in Apopka. I'll search for things nearby.\n\nWhat's your name?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": true,
+    "placeAsk": "none",
+    "arguedName": false,
+    "reasked": false,
+    "expecting": true,
+    "stillAsksAge": false,
+    "placeReacted": true,
+    "city": "Apopka"
+  },
+  "latencyMs": 1658,
+  "usage": {
+    "input_tokens": 1172,
+    "output_tokens": 285,
+    "cache_read_input_tokens": 6699,
+    "cache_creation_input_tokens": 0
+  }
+}

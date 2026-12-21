@@ -1,0 +1,12 @@
+{
+  "value": {
+    "ask": "How was Saturday Storytime at Riverdale Library? No pressure to write back."
+  },
+  "latencyMs": 660,
+  "usage": {
+    "input_tokens": 3368,
+    "output_tokens": 25,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

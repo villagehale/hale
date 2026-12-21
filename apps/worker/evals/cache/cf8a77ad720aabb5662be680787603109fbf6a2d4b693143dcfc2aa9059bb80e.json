@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "finding with next steps, no process sentences needed",
+    "process_sentences": []
+  },
+  "latencyMs": 702,
+  "usage": {
+    "input_tokens": 787,
+    "output_tokens": 22,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

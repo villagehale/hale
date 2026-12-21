@@ -1,0 +1,15 @@
+{
+  "value": {
+    "reason": "comparison method and source preference",
+    "process_sentences": [
+      "J'ai comparé leur site avec un forum de parents et j'ai fait plus confiance au site."
+    ]
+  },
+  "latencyMs": 651,
+  "usage": {
+    "input_tokens": 795,
+    "output_tokens": 41,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "La connexion à Google n'est pas disponible en ce moment — je continue à t'aider sans Gmail ni Google Calendar pour l'instant."
+  },
+  "latencyMs": 897,
+  "usage": {
+    "input_tokens": 196,
+    "output_tokens": 39,
+    "cache_read_input_tokens": 1185,
+    "cache_creation_input_tokens": 0
+  }
+}

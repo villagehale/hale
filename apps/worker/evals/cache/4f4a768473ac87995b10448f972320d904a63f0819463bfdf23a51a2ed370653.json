@@ -1,0 +1,23 @@
+{
+  "value": {
+    "reply": "I'm Hale, here to find activities for your kids and keep everything in one place.\n\nWhich city are you in, and how old are the kids?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "placeAsk": "none",
+    "arguedName": false,
+    "reasked": false,
+    "expecting": false,
+    "stillAsksAge": true,
+    "placeReacted": false
+  },
+  "latencyMs": 1820,
+  "usage": {
+    "input_tokens": 999,
+    "output_tokens": 275,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 6699
+  }
+}

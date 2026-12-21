@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Looks like that Google account is already connected here by the other parent, so nothing changed on your end. If you'd like to link your own account, just ask me for a new link."
+  },
+  "latencyMs": 1093,
+  "usage": {
+    "input_tokens": 341,
+    "output_tokens": 47,
+    "cache_read_input_tokens": 1185,
+    "cache_creation_input_tokens": 0
+  }
+}

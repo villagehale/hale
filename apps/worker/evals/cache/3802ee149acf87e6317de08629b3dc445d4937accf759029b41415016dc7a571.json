@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "no process details beyond what Hale found and could not find",
+    "process_sentences": []
+  },
+  "latencyMs": 676,
+  "usage": {
+    "input_tokens": 780,
+    "output_tokens": 26,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "value": {
+    "reason": "mentions checking other listings and excluding them",
+    "process_sentences": [
+      "The other two listings I found were last spring's and a private studio with no toddler class, so I left them out."
+    ]
+  },
+  "latencyMs": 704,
+  "usage": {
+    "input_tokens": 790,
+    "output_tokens": 47,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

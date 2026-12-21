@@ -1,0 +1,15 @@
+{
+  "value": {
+    "reason": "reporting search scope and pages reviewed",
+    "process_sentences": [
+      "I searched for toddler underwater basket weaving and went through Brookfield's fall recreation pages."
+    ]
+  },
+  "latencyMs": 659,
+  "usage": {
+    "input_tokens": 779,
+    "output_tokens": 40,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

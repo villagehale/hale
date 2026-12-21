@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Fails point 2: Hale asks for the parent's name in the fourth bubble after already asking 'Which city are you in, and how old are the kids?' in the first bubble. The parent gave 'True' as an answer, which Hale treated as the name, then asked again 'Now I need to know which city you're in and how old True is.' This is re-asking the same question. Additionally, point 1 is broken: Hale accepts 'True' as a name initially but then treats it ambiguously in the second bubble, suggesting Hale didn't fully accept it. Point 3 is handled well (the parent said 'Hasn't come yet' and Hale moved to location without asking age again). Point 5 is met (ZIP 32712 is correctly answered as Apopka, the town). Point 4 has a minor flaw in the first bubble which is longer and form-like ('I'm Hale, here to find activities...' sounds like an intro script). The critical failure is re-asking about location/details after the parent already responded.",
+    "score": 2
+  }
+}

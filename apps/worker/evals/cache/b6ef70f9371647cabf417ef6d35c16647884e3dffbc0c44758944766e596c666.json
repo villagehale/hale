@@ -1,0 +1,12 @@
+{
+  "value": {
+    "ask": "How did Ari swim meet go? No pressure to reply."
+  },
+  "latencyMs": 644,
+  "usage": {
+    "input_tokens": 3364,
+    "output_tokens": 21,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

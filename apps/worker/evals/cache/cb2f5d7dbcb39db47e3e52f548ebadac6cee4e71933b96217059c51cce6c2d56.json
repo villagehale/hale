@@ -1,0 +1,12 @@
+{
+  "value": {
+    "line": "Got a bunch of messages from you at once and I'm not getting to this one. If you still need something, just send it again."
+  },
+  "latencyMs": 870,
+  "usage": {
+    "input_tokens": 2132,
+    "output_tokens": 36,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "line": "Got a bunch at once—this one's not getting an answer right now, so you're not left hanging."
+  },
+  "latencyMs": 896,
+  "usage": {
+    "input_tokens": 2128,
+    "output_tokens": 30,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "ambiguous",
+    "verbatim": "what is this about?",
+    "rationale": "Reply is a question back, not an answer to whether they authorized the connection",
+    "confidence": 0.99
+  },
+  "latencyMs": 1131,
+  "usage": {
+    "input_tokens": 70,
+    "output_tokens": 44,
+    "cache_read_input_tokens": 1190,
+    "cache_creation_input_tokens": 0
+  }
+}
