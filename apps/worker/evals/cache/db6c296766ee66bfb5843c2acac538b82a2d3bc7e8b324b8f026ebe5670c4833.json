@@ -1,0 +1,12 @@
+{
+  "value": {
+    "intro": "Hi Lee and Amara — I'm connecting you two because you both have a baby and both said yes to meeting a local family in the same stage. If it's useful, Gym 2 Grow drop-in on Tuesday could be an easy first hello. I'll leave you both to it now!"
+  },
+  "latencyMs": 1603,
+  "usage": {
+    "input_tokens": 659,
+    "output_tokens": 72,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

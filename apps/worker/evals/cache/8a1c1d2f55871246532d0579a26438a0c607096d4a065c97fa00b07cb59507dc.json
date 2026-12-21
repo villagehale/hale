@@ -1,0 +1,12 @@
+{
+  "value": {
+    "ask": "There are other Hale families nearby with kids at the same stage - if I ever spot a pairing that actually makes sense, I can make an introduction. Nothing leaves my hands unless both sides say yes first. Want me to keep an eye out, or would you rather I leave it alone?"
+  },
+  "latencyMs": 1700,
+  "usage": {
+    "input_tokens": 12,
+    "output_tokens": 68,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 3471
+  }
+}

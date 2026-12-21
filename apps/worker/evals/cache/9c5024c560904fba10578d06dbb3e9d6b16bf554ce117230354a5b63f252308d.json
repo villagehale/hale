@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "decline",
+    "verbatim": "I'd rather not right now",
+    "rationale": "Explicit 'I'd rather not' is a clear refusal",
+    "confidence": 0.98
+  },
+  "latencyMs": 904,
+  "usage": {
+    "input_tokens": 32,
+    "output_tokens": 43,
+    "cache_read_input_tokens": 1121,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "assent",
+    "verbatim": "go for it",
+    "rationale": "\"go for it\" is a direct, unhedged expression of permission",
+    "confidence": 0.95
+  },
+  "latencyMs": 1032,
+  "usage": {
+    "input_tokens": 29,
+    "output_tokens": 42,
+    "cache_read_input_tokens": 1121,
+    "cache_creation_input_tokens": 0
+  }
+}

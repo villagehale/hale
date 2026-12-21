@@ -1,0 +1,12 @@
+{
+  "value": {
+    "ask": "Rhyme Time at Danforth Library is on Tuesday - another Hale family has a baby around your kid's age, and it's a session you could both drop into. Want me to make an introduction?"
+  },
+  "latencyMs": 1243,
+  "usage": {
+    "input_tokens": 49,
+    "output_tokens": 53,
+    "cache_read_input_tokens": 3471,
+    "cache_creation_input_tokens": 0
+  }
+}

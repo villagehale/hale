@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "decline",
+    "verbatim": "no thanks — can I turn it on later?",
+    "rationale": "explicit 'no thanks' is a clear refusal, regardless of the follow-up question",
+    "confidence": 0.97
+  },
+  "latencyMs": 1028,
+  "usage": {
+    "input_tokens": 36,
+    "output_tokens": 52,
+    "cache_read_input_tokens": 1121,
+    "cache_creation_input_tokens": 0
+  }
+}

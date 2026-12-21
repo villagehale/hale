@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "assent",
+    "verbatim": "yes, that sounds helpful",
+    "rationale": "Direct 'yes' followed by affirmative characterization — unambiguous agreement",
+    "confidence": 0.98
+  },
+  "latencyMs": 1006,
+  "usage": {
+    "input_tokens": 31,
+    "output_tokens": 46,
+    "cache_read_input_tokens": 1121,
+    "cache_creation_input_tokens": 0
+  }
+}

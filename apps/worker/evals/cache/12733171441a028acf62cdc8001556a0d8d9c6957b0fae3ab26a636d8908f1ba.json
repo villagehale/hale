@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "decline",
+    "verbatim": "no need, I will handle it",
+    "rationale": "\"no need\" is a clear refusal — the parent is declining the offer to monitor on their behalf",
+    "confidence": 0.97
+  },
+  "latencyMs": 1081,
+  "usage": {
+    "input_tokens": 33,
+    "output_tokens": 51,
+    "cache_read_input_tokens": 1121,
+    "cache_creation_input_tokens": 0
+  }
+}

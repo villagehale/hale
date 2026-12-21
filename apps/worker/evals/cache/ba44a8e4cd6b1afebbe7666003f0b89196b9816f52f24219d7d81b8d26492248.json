@@ -1,0 +1,12 @@
+{
+  "value": {
+    "intro": "Hi Sam and Priya — you two both have a toddler and both said yes to meeting other local families, so it felt right to put you in the same thread. I'll leave you to it from here!"
+  },
+  "latencyMs": 1937,
+  "usage": {
+    "input_tokens": 652,
+    "output_tokens": 53,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

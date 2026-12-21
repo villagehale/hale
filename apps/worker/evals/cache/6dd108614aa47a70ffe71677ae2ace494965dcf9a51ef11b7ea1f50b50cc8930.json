@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "decline",
+    "verbatim": "please don't keep watching",
+    "rationale": "Explicit refusal — 'please don't keep watching' directly declines the offer to monitor",
+    "confidence": 0.99
+  },
+  "latencyMs": 1058,
+  "usage": {
+    "input_tokens": 31,
+    "output_tokens": 48,
+    "cache_read_input_tokens": 1121,
+    "cache_creation_input_tokens": 0
+  }
+}

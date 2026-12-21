@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "assent",
+    "verbatim": "oui merci",
+    "rationale": "\"oui\" is a plain yes in French, listed explicitly as assent",
+    "confidence": 0.92
+  },
+  "latencyMs": 2197,
+  "usage": {
+    "input_tokens": 30,
+    "output_tokens": 148,
+    "cache_read_input_tokens": 1121,
+    "cache_creation_input_tokens": 0
+  }
+}

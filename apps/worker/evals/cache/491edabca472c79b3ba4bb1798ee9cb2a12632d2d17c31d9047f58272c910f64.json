@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "assent",
+    "verbatim": "yes, keep watching for us",
+    "rationale": "Explicit 'yes' followed by a direct restatement of the requested action",
+    "confidence": 0.98
+  },
+  "latencyMs": 1036,
+  "usage": {
+    "input_tokens": 32,
+    "output_tokens": 47,
+    "cache_read_input_tokens": 1121,
+    "cache_creation_input_tokens": 0
+  }
+}

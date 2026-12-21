@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "assent",
+    "verbatim": "that would be great honestly",
+    "rationale": "\"that would be great\" is a direct expression of enthusiasm and agreement, unambiguously accepting the offer",
+    "confidence": 0.97
+  },
+  "latencyMs": 1104,
+  "usage": {
+    "input_tokens": 31,
+    "output_tokens": 51,
+    "cache_read_input_tokens": 1121,
+    "cache_creation_input_tokens": 0
+  }
+}

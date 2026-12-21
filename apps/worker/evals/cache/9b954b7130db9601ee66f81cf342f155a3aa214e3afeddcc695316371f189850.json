@@ -1,0 +1,12 @@
+{
+  "value": {
+    "intro": "Hi Sam and Priya — I wanted to introduce you two, since you both have a toddler and both said you'd be up for meeting another local family. I'll leave you to it from here!"
+  },
+  "latencyMs": 1365,
+  "usage": {
+    "input_tokens": 685,
+    "output_tokens": 51,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

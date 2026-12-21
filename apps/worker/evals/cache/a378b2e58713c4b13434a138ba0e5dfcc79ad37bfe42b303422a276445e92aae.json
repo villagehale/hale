@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "decline",
+    "verbatim": "let's stop here, no monitoring",
+    "rationale": "Explicit refusal — 'no monitoring' and 'stop here' are unambiguous declines",
+    "confidence": 0.99
+  },
+  "latencyMs": 1096,
+  "usage": {
+    "input_tokens": 33,
+    "output_tokens": 52,
+    "cache_read_input_tokens": 1121,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "decline",
+    "verbatim": "nah, we're good",
+    "rationale": "Direct colloquial refusal — 'nah, we're good' plainly means no",
+    "confidence": 0.98
+  },
+  "latencyMs": 1047,
+  "usage": {
+    "input_tokens": 32,
+    "output_tokens": 49,
+    "cache_read_input_tokens": 1121,
+    "cache_creation_input_tokens": 0
+  }
+}

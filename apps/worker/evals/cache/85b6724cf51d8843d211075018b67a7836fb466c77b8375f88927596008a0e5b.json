@@ -1,0 +1,12 @@
+{
+  "value": {
+    "ask": "There's a Hale family nearby with a toddler around Maya's age. I won't pass anything along unless both families are up for it - want me to make the introduction?"
+  },
+  "latencyMs": 1140,
+  "usage": {
+    "input_tokens": 88,
+    "output_tokens": 46,
+    "cache_read_input_tokens": 3471,
+    "cache_creation_input_tokens": 0
+  }
+}

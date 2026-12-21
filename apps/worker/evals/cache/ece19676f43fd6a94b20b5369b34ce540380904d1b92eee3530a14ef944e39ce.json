@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "assent",
+    "verbatim": "d'accord, surveillez ça pour moi",
+    "rationale": "\"d'accord\" is an unambiguous French affirmative (\"agreed\"), and \"surveillez ça pour moi\" (\"watch that for me\") actively invites the action — a plain yes to the question asked",
+    "confidence": 0.97
+  },
+  "latencyMs": 2202,
+  "usage": {
+    "input_tokens": 37,
+    "output_tokens": 203,
+    "cache_read_input_tokens": 1121,
+    "cache_creation_input_tokens": 0
+  }
+}

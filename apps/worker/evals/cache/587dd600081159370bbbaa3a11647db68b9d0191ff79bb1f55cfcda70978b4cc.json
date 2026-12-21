@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "ambiguous",
+    "verbatim": "what would you be watching?",
+    "rationale": "Reply is a question back, not an answer to the yes/no question asked",
+    "confidence": 0.99
+  },
+  "latencyMs": 1031,
+  "usage": {
+    "input_tokens": 32,
+    "output_tokens": 46,
+    "cache_read_input_tokens": 1121,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "decline",
+    "verbatim": "not right now",
+    "rationale": "Direct soft refusal — 'not right now' clearly declines the offer",
+    "confidence": 0.97
+  },
+  "latencyMs": 1071,
+  "usage": {
+    "input_tokens": 29,
+    "output_tokens": 42,
+    "cache_read_input_tokens": 1121,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "intro": "Hi Dana and Tomas — you're both raising a preschooler nearby and both said yes to meeting another local family, so here you are. Family Storytime on Saturday could be an easy first hello if you're both free. I'll leave the thread to you two now!"
+  },
+  "latencyMs": 1506,
+  "usage": {
+    "input_tokens": 656,
+    "output_tokens": 67,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

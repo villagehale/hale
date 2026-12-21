@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "decline",
+    "verbatim": "maybe later",
+    "rationale": "deferral/soft refusal — not an agreement to be contacted now",
+    "confidence": 0.78
+  },
+  "latencyMs": 1099,
+  "usage": {
+    "input_tokens": 28,
+    "output_tokens": 40,
+    "cache_read_input_tokens": 1121,
+    "cache_creation_input_tokens": 0
+  }
+}
