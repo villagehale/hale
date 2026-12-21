@@ -1,12 +1,12 @@
 import { BrowserUseApiError, type BrowserUseSecretBinding } from './client';
 import {
-  ACTION_MODEL,
   type BrowserTracker,
   type BrowserUseEngineDeps,
   CHECKOUT_KEEP_ALIVE_SECONDS,
   DEAD_QUEUE_STATUSES,
   POLL_INTERVAL_MS,
   QUEUE_DISPATCH_DEADLINE_MS,
+  signupRunModel,
 } from './engine';
 
 export interface ResumeTurnTracker extends BrowserTracker {
@@ -49,7 +49,7 @@ export async function resumeSessionRun(
     const run = await deps.api.createRun({
       task: input.text,
       outputSchema: input.outputSchema,
-      ...ACTION_MODEL,
+      ...signupRunModel(),
       sessionId: input.sessionId,
       keepAlive: CHECKOUT_KEEP_ALIVE_SECONDS,
       agentmail: false,

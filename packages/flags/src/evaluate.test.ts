@@ -610,6 +610,25 @@ describe('catalog', () => {
     expect(PAYMENT_ENV_ONLY.map((row) => row.env)).toContain('REGISTRATION_FREE_CHECKOUT_ENABLED');
   });
 
+  it('PostHog cannot light the Gemini GCP signup worker', () => {
+    setFlagEvaluatorForTests(() => true);
+    expect(isEnabled('browser-use-signup-gemini-gcp', 'family-1', ON)).toBe(false);
+    expect(
+      isEnabled('browser-use-signup-gemini-gcp', 'family-1', {
+        ...ON,
+        BROWSER_USE_SIGNUP_GEMINI_GCP_ENABLED: 'true\n',
+      }),
+    ).toBe(false);
+    setFlagEvaluatorForTests(() => false);
+    expect(
+      isEnabled('browser-use-signup-gemini-gcp', 'family-1', {
+        ...ON,
+        BROWSER_USE_SIGNUP_GEMINI_GCP_ENABLED: 'true',
+      }),
+    ).toBe(true);
+    expect(FLAG_BY_KEY['browser-use-signup-gemini-gcp'].envOnly).toBe(true);
+  });
+
   it('pins every parser against its documented on-value', () => {
     expect(parseEnvBoolean(FLAG_BY_KEY.f14, { F14_ENABLED: 'true' })).toBe(true);
     expect(

@@ -22,6 +22,7 @@ import confirmationSummary from './fixtures/run-summary-confirmation.json';
 import failedSummary from './fixtures/run-summary-failed.json';
 import { type CdpConnector, cdpSessionSeeder } from './seed';
 import type { ProviderStorageState } from './vault';
+import { signupWorkerPin } from './worker-model';
 
 // Recorded Browser Use API v4 responses only. No request leaves the process.
 const NOW = new Date('2026-10-21T15:00:00.000Z');
@@ -529,16 +530,43 @@ function costRoutes(): Record<string, Route | Route[]> {
 
 describe('browser use run settings, browser stop and session cost', () => {
   it('pins hosted DeepSeek V4.1 Flash with no modelParams and runs without the residential proxy by default', async () => {
-    const { deps, requests } = setup({ ...happyRoutes(), ...costRoutes() });
-    await runBrowserUseSignup(input(), deps);
-    const run = requests.find((r) => r.method === 'POST' && r.path === '/api/v4/runs');
-    expect(run?.body).toMatchObject({
-      model: 'deepseek-v4.1-flash',
-      browserSettings: { proxyCountryCode: null },
-    });
-    expect(run?.body).not.toHaveProperty('modelParams');
-    const seed = requests.find((r) => r.method === 'POST' && r.path === '/api/v4/browsers');
-    expect(seed?.body).toMatchObject({ proxyCountryCode: null });
+    vi.stubEnv('BROWSER_USE_SIGNUP_GEMINI_GCP_ENABLED', '');
+    try {
+      const { deps, requests } = setup({ ...happyRoutes(), ...costRoutes() });
+      await runBrowserUseSignup(input(), deps);
+      const run = requests.find((r) => r.method === 'POST' && r.path === '/api/v4/runs');
+      expect(run?.body).toMatchObject({
+        model: 'deepseek-v4.1-flash',
+        browserSettings: { proxyCountryCode: null },
+      });
+      expect(run?.body).not.toHaveProperty('modelParams');
+      expect(signupWorkerPin()).toEqual({ route: 'browser-use', model: 'deepseek-v4.1-flash' });
+      const seed = requests.find((r) => r.method === 'POST' && r.path === '/api/v4/browsers');
+      expect(seed?.body).toMatchObject({ proxyCountryCode: null });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('with the Gemini GCP flag on, posts gemini-4-hydrogen and no modelParams', async () => {
+    vi.stubEnv('BROWSER_USE_SIGNUP_GEMINI_GCP_ENABLED', 'true');
+    try {
+      const { deps, requests } = setup({ ...happyRoutes(), ...costRoutes() });
+      await runBrowserUseSignup(input(), deps);
+      const run = requests.find((r) => r.method === 'POST' && r.path === '/api/v4/runs');
+      expect(run?.body).toMatchObject({ model: 'gemini-4-hydrogen' });
+      expect(run?.body).not.toHaveProperty('modelParams');
+      expect(run?.body).not.toHaveProperty('project');
+      expect(run?.body).not.toHaveProperty('location');
+      expect(signupWorkerPin()).toEqual({
+        route: 'gcp',
+        project: 'hale-499819',
+        location: 'global',
+        model: 'gemini-4-hydrogen',
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('turns the captcha solver on for the browser it creates, and does not send that field on a run', async () => {

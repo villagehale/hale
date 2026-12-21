@@ -89,3 +89,12 @@ export {
   type PricingV2Ready,
   type PricingV2Source,
 } from './pricing-v2-read.js';
+export {
+  BROWSER_USE_SIGNUP_GEMINI_MODEL_ENV,
+  SIGNUP_GEMINI_DEFAULT_MODEL,
+  SIGNUP_GEMINI_GCP_LOCATION,
+  SIGNUP_GEMINI_GCP_PROJECT,
+  SIGNUP_GEMINI_MODELS,
+  browserUseSignupGeminiModel,
+  type SignupGeminiModel,
+} from './signup-gemini.js';

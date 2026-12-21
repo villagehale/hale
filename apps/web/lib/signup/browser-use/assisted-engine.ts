@@ -2,7 +2,6 @@ import { z } from 'zod';
 import { withPaymentHandoffBrowser } from '../payment-handoff/flag';
 import { BrowserUseApiError } from './client';
 import {
-  ACTION_MODEL,
   type BrowserUseEngineDeps,
   CHECKOUT_KEEP_ALIVE_SECONDS,
   SIGNUP_RUN_MAX_COST_USD,
@@ -10,6 +9,7 @@ import {
   ensureProfile,
   failure,
   settleBrowser,
+  signupRunModel,
   stopAndReadCost,
   structuredOutput,
   taskWithFacts,
@@ -223,7 +223,7 @@ async function driveAssisted(
       const run = await deps.api.createRun({
         task: taskWithFacts(await runSkill(), assistedFacts(input)),
         outputSchema,
-        ...ACTION_MODEL,
+        ...signupRunModel(),
         browserSettings: withPaymentHandoffBrowser(
           {
             profileId: profile.profileId,

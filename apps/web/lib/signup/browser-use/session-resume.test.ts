@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BrowserUseApiError, browserUseApi } from './client';
 import type { BrowserUseEngineDeps } from './engine';
 import { resumeSessionRun } from './session-resume';
+import { signupWorkerPin } from './worker-model';
 
 const SCHEMA = { type: 'object' };
 
@@ -19,7 +20,12 @@ function depsFor(
 }
 
 describe('resumeSessionRun', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('starts a follow-up run on the session and does not queue an idle one', async () => {
+    vi.stubEnv('BROWSER_USE_SIGNUP_GEMINI_GCP_ENABLED', '');
     const calls: Array<{ method: string; path: string; body: unknown }> = [];
     const deps = depsFor(async (url, init) => {
       const parsed = new URL(url);
@@ -51,6 +57,36 @@ describe('resumeSessionRun', () => {
         },
       },
     ]);
+    expect(calls[0]?.body).not.toHaveProperty('modelParams');
+    expect(signupWorkerPin()).toEqual({ route: 'browser-use', model: 'deepseek-v4.1-flash' });
+  });
+
+  it('follows the session onto Gemini 4 when the GCP flag is exactly on', async () => {
+    vi.stubEnv('BROWSER_USE_SIGNUP_GEMINI_GCP_ENABLED', 'true');
+    const calls: Array<{ method: string; path: string; body: unknown }> = [];
+    const deps = depsFor(async (url, init) => {
+      const parsed = new URL(url);
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
+      calls.push({ method: init?.method ?? 'GET', path: parsed.pathname, body });
+      if (init?.method === 'POST' && parsed.pathname.endsWith('/runs')) {
+        return Response.json({ id: 'run-q', sessionId: 'sess-1' });
+      }
+      return new Response('unexpected', { status: 500 });
+    });
+    await resumeSessionRun(
+      deps,
+      { browserId: null, runId: null, sessionId: null, runAttempted: false, turnTaken: false },
+      { sessionId: 'sess-1', text: 'carry on', maxCostUsd: 2, outputSchema: SCHEMA },
+    );
+    expect(calls[0]?.body).toMatchObject({ model: 'gemini-4-hydrogen', sessionId: 'sess-1' });
+    expect(calls[0]?.body).not.toHaveProperty('modelParams');
+    expect(calls[0]?.body).not.toHaveProperty('project');
+    expect(signupWorkerPin()).toEqual({
+      route: 'gcp',
+      project: 'hale-499819',
+      location: 'global',
+      model: 'gemini-4-hydrogen',
+    });
   });
 
   it('a 422 on the follow-up is a plain refusal, not the captcha solver', async () => {
