@@ -121,6 +121,23 @@ describe('assertProactiveSendAllowed', () => {
     });
   });
 
+  it('allows a spot-open text on the spot-watch grant when the radar grant is absent', async () => {
+    const fake = ports({ consented: false });
+    fake.ports.spotWatchConsentGranted = async () => true;
+    await expect(
+      assertProactiveSendAllowed(
+        { familyId: FAMILY, parentUserId: PARENT, kind: 'spot_open', now: MIDDAY },
+        fake.ports,
+      ),
+    ).resolves.toMatchObject({ allowed: true });
+    await expect(
+      assertProactiveSendAllowed(
+        { familyId: FAMILY, parentUserId: PARENT, kind: 'nudge', now: MIDDAY },
+        fake.ports,
+      ),
+    ).resolves.toEqual({ allowed: false, reason: 'no_watch_consent' });
+  });
+
   it('does not hold on a high count, and does not read the counter', async () => {
     const { calls, verdict } = callGate(MIDDAY, { recentSends: 99 });
     await expect(verdict).resolves.toEqual({ allowed: true, optOut: 'short' });
