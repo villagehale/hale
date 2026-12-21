@@ -10,6 +10,7 @@
     "lint": "biome lint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:layout": "node e2e/landing-layout.mjs",
     "clean": "rm -rf .next .turbo *.tsbuildinfo"
   },
   "dependencies": {
