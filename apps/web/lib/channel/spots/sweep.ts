@@ -1185,7 +1185,8 @@ function prechecked(context: RunContext, spot: LiveWatchedSpot): Promise<Prechec
   const pending = (async (): Promise<PrecheckVerdict> => {
     if (!(await context.gate.channelEnrolled(spot.parentUserId))) return 'parent_stopped';
     if (spot.handPromised) return 'ok';
-    if (!(await context.gate.watchConsentGranted(spot.parentUserId))) return 'consent_withdrawn';
+    const mayText = context.gate.spotWatchConsentGranted ?? context.gate.watchConsentGranted;
+    if (!(await mayText(spot.parentUserId))) return 'consent_withdrawn';
     return 'ok';
   })();
   context.precheck.set(key, pending);

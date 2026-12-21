@@ -286,6 +286,7 @@ async function planReadOffer(
   termsRead: SignupTermsRead | null,
 ): Promise<PlanReadOffer> {
   const terms = termsRead?.status === 'read' ? termsRead.row : null;
+  const asksWaiver = await hasPlanNotice(database, plan.offerId, 'ask_waiver');
   return {
     // A running plan is the approved plan to its reader: it can only be taken back.
     status: plan.status === 'running' ? 'planned' : plan.status,
@@ -295,7 +296,11 @@ async function planReadOffer(
     sessions: plan.sessions,
     approvedPriceCents: plan.approvedPriceCents,
     plan: plan.plan,
-    asksWaiver: await hasPlanNotice(database, plan.offerId, 'ask_waiver'),
+    asksWaiver,
+    // The offer's own text asked both, before any later waiver notice. A reply that is
+    // only the go-ahead accepts the waiver (reader.ts). A recorded ask_waiver notice
+    // keeps the separate-words rule instead.
+    bundledWaiver: plan.status === 'pending' && terms !== null && !asksWaiver,
     ...(terms ? { terms: planReadTerms(terms.shown) } : {}),
     ...((termsRead ? termsRead.status !== 'none' : await offerHasTerms(database, input, plan))
       ? { labelsFromPage: true }

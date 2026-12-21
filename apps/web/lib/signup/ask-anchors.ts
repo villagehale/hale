@@ -29,10 +29,23 @@ export function foldAskText(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
 }
 
-/** The delivered reply carries this offer's text, after the same fold. */
+/**
+ * The registration link `planReplyBody` appends on its own last line. A coach reply that
+ * keeps that link delivered the offer even when it rewrote the prose around it.
+ */
+function offerRegistrationLink(offerText: string): string | null {
+  const line = offerText.trim().split('\n').at(-1)?.trim() ?? '';
+  if (!line.startsWith('https://') || line.includes(' ') || line.includes('\t')) return null;
+  return line;
+}
+
+/** The delivered reply carries this offer's text, or the registration link that text owes. */
 export function offerAskDelivered(reply: string, offerText: string): boolean {
+  const folded = foldAskText(reply);
   const needle = foldAskText(offerText);
-  return needle.length > 0 && foldAskText(reply).includes(needle);
+  if (needle.length > 0 && folded.includes(needle)) return true;
+  const link = offerRegistrationLink(offerText);
+  return link !== null && folded.includes(foldAskText(link));
 }
 
 /** Through this bubble, plus any link-only bubbles that follow it. */

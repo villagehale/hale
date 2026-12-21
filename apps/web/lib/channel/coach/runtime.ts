@@ -2132,13 +2132,16 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
         // The watch verb's ports. `fetchBody` rather than `fetchPage`: a BookMe4
         // course keeps its availability in a <script> block the strip deletes, so a
         // watch armed off the stripped page could never see a spot open. The consent
-        // port is the outbound gate's own, so a watch cannot be armed for a household
-        // the gate would then refuse to text. The link ports are what the URL must be
+        // port is the outbound gate's spot-watch read, so a watch cannot be armed for a
+        // household the gate would then refuse to text. The link ports are what the URL must be
         // one of: the parent's own words, or a page a tool showed them this turn.
         spots: {
           fetchBody: createFetchBody(MINT_FETCH_TIMEOUT_MS),
           reader: bindActivityReader(database, productionActivityFamilyReader(), factReader),
-          watchConsentGranted: buildOutboundGatePorts(database).watchConsentGranted,
+          watchConsentGranted: (() => {
+            const gate = buildOutboundGatePorts(database);
+            return gate.spotWatchConsentGranted ?? gate.watchConsentGranted;
+          })(),
           readClassAvailability: createLiveClassAvailabilityReader(
             anthropicClient(),
             MINT_FETCH_TIMEOUT_MS,
