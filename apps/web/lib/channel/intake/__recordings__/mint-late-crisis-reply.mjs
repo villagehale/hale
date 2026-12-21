@@ -3,7 +3,7 @@
 // The late-read crisis journey (opt-out-recovery.pglite.test.ts) replays the said-line
 // writer's crisis reply for a French mental-health crisis with no known place. That is
 // the SAME turn the crisis-reply eval runs live as `fr-mental-no-region`: same skill,
-// same lane, byte-identical user message (crisisLineInput('mental', null, 'fr', ...)).
+// same crisis line lane, byte-identical user message (crisisLineInput('mental', null, 'fr', ...)).
 // So this script re-keys the eval's cache entry into the journey recorder's address
 // (lib/testing/recorded-model.ts) and writes the raw-message envelope around it.
 //
@@ -37,7 +37,11 @@ const agent = await importTs(join(REPO, 'packages', 'agent', 'src', 'index.ts'))
 const { SAID_LINE_TOOL_SCHEMA, crisisLineInput, crisisReplyViolation, saidLineUserMessage } =
   await importTs(join(WEB, 'lib', 'channel', 'voice', 'said-line.ts'));
 const skill = await agent.loadSkill(join(REPO, 'packages', 'agent', 'skills', 'said-line.md'));
-const lane = agent.pickLane(skill.meta.task);
+// The crisis-reply eval records the writer on crisisLineLane, so the cache lookup
+// uses that lane. The journey key hashes model, thinking, system and user message.
+// crisisLineLane and the draft lane both wire Sonnet 4.6 with thinking disabled, so
+// that journey key is the one the vitest replay looks up.
+const lane = agent.crisisLineLane();
 
 // The eval's writes for this fixture: mental, no region, French. Situation and who
 // do not enter a mental-health request. A first draft the length check refuses is

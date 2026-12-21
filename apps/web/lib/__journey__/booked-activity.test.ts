@@ -42,7 +42,7 @@ import { recordedModel } from '~/lib/testing/recorded-model';
  * the skill edit and the key moves, the lookup misses, and this file fails loudly.
  *
  * THE RECORDING IS TRANSCODED FROM THE SENTINEL EVAL CACHE, not minted separately — same
- * skill, same tier, same forced-tool request, byte-identical user message, so a second
+ * skill, same Gemini hydrogen lane, same forced-tool request, byte-identical user message, so a second
  * live recording would pay twice for one answer and then be free to drift from the corpus
  * the CI gate measures. See `__recordings__/mint-booked-activity.mjs`.
  *

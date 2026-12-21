@@ -17,10 +17,10 @@ export const SONNET_MODEL = 'claude-sonnet-4-6';
 export const OPUS_MODEL = 'claude-opus-4-6';
 export const DEEPSEEK_MODEL = 'deepseek/deepseek-v4.1-flash';
 /**
- * Gemini 4 hydrogen on GCP (`generativelanguage.googleapis.com`). Email-alert
- * and Kat classifier/judge calls use {@link geminiHydrogenLane}. The skill
- * still declares its task; these call sites override the tier. $1.50 / $7.50
- * per MTok. Not Gateway Gemini, and not `gemini-3.8-flash`.
+ * Gemini 4 hydrogen on Google's Gemini API. Email-alert and Kat
+ * classifier/judge calls use {@link geminiHydrogenLane}. The skill still
+ * declares its task; these call sites override the tier. $1.50 / $7.50 per
+ * MTok. Not Gateway Gemini, and not `gemini-3.8-flash`.
  */
 export const GEMINI_HYDROGEN_MODEL = 'gemini-4-hydrogen';
 /**

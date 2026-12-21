@@ -2,7 +2,7 @@
 //
 // WHY A TRANSCODE AND NOT `HALE_RECORD=1`. The triage and extraction turns the booked
 // journey replays are the SAME two turns the sentinel eval already runs live against the
-// `booking-municipal-rec-receipt` fixture: same skill body, same model tier, same
+// `booking-municipal-rec-receipt` fixture: same skill body, same Gemini hydrogen lane, same
 // forced-tool request, byte-identical user message. Recording them a second time would
 // pay twice for one answer and, worse, would let the journey's copy drift away from the
 // corpus the gate actually measures. So this script re-keys the eval cache entry into the
@@ -144,15 +144,15 @@ const extractUser = JSON.stringify({
   children: CHILDREN.map((c) => ({ id: c.id, name: c.name, ageInMonths: c.ageInMonths })),
 });
 
-const triageModel = agent.pickModel(triageSkill.meta.task);
-const extractModel = agent.pickModel(extractSkill.meta.task);
+// Production triage and extract, and the sentinel eval, both call geminiHydrogenLane.
+const lane = agent.geminiHydrogenLane();
 
 const turns = [
   {
     tag: `sentinel:triage:${FIXTURE_ID}`,
     toolName: 'triage',
-    model: triageModel,
-    lane: agent.pickLane(triageSkill.meta.task),
+    model: lane.model,
+    lane,
     system: triageSkill.instructions,
     userMessage: triageUser,
     toolSchema: TRIAGE_TOOL_SCHEMA,
@@ -160,8 +160,8 @@ const turns = [
   {
     tag: `sentinel:extract:${FIXTURE_ID}`,
     toolName: 'extraction',
-    model: extractModel,
-    lane: agent.pickLane(extractSkill.meta.task),
+    model: lane.model,
+    lane,
     system: extractSkill.instructions,
     userMessage: extractUser,
     toolSchema: EXTRACT_TOOL_SCHEMA,
