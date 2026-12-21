@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { agentRunCostUsd, estimateCostUsd, tryEstimateCostUsd } from './cost.js';
-import { CRISIS_LINE_MODEL, DEEPSEEK_MODEL, HAIKU_MODEL, OPUS_MODEL, SONNET_MODEL } from './model.js';
+import {
+  CRISIS_LINE_MODEL,
+  DEEPSEEK_MODEL,
+  HAIKU_MODEL,
+  OPUS_MODEL,
+  SONNET_MODEL,
+} from './model.js';
 
 /**
  * Expected values are derived from the published per-MTok rates
@@ -94,6 +100,13 @@ describe('estimateCostUsd', () => {
       }),
     );
     expect(cost).toBeCloseTo(0.0043903, 9);
+  });
+
+  it('prices Gemini 4 from the card in the Gemini provider', () => {
+    const million = tiers({ inputTokens: 1_000_000, outputTokens: 1_000_000 });
+    expect(estimateCostUsd('gemini-4-hydrogen', million)).toBeCloseTo(9, 6);
+    expect(estimateCostUsd('gemini-4-neon', million)).toBeCloseTo(18, 6);
+    expect(estimateCostUsd('gemini-4-carbon', million)).toBeCloseTo(24, 6);
   });
 
   it('throws on an unpriced model rather than guessing a rate', () => {

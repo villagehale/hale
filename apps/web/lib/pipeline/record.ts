@@ -53,6 +53,13 @@ export interface RecordEventInput {
   usage: AgentUsage;
   model: string;
   langfuseTraceId?: string | null;
+  /** Who served the classifier call. Copied out of the turn before it ended. */
+  servedCalls?: readonly {
+    provider: string;
+    model: string;
+    latencyMs?: number;
+    outcome?: 'ok' | 'failed' | 'failover';
+  }[];
 }
 
 export interface RecordEventResult {
@@ -129,6 +136,9 @@ export async function recordEvent(
     cacheWriteTokens: input.model === 'deterministic' ? undefined : input.usage.cacheCreationTokens,
     status: 'completed',
     langfuseTraceId: input.langfuseTraceId,
+    ...(input.servedCalls && input.servedCalls.length > 0
+      ? { servedCalls: input.servedCalls }
+      : {}),
   });
 
   await writeAudit(database, {

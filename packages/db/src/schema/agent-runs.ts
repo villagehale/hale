@@ -42,8 +42,9 @@ export const agentRuns = pgTable(
     langfuseTraceId: text('langfuse_trace_id'),
     /**
      * Provider that served the last model call on this turn, after routing and
-     * failover. NULL when the turn made no model call. `model_used` stays the
-     * skill's configured id.
+     * failover. NULL when the turn made no model call. `model_used` is the id
+     * the run was priced as. For a Gmail or calendar classifier that is the
+     * served Gemini id, not the skill's Claude lane id.
      */
     servedProvider: text('served_provider'),
     /** Model id that served the last call. Pair with served_provider. */

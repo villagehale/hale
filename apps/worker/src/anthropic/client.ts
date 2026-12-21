@@ -1,5 +1,5 @@
 import type Anthropic from '@anthropic-ai/sdk';
-import { createRoutedClient } from '@hale/agent';
+import { createRoutedClient, emailCalendarRouteEnv } from '@hale/agent';
 import { type HaleStage, traceAnthropic } from '../analytics/llm-trace.js';
 
 /**
@@ -35,4 +35,26 @@ export function anthropicClient(stage?: HaleStage): Anthropic {
     scope: 'runtime',
   }) as Anthropic;
   return traceAnthropic(client, stage ? { stage } : {});
+}
+
+let emailCalendarClient: Anthropic | undefined;
+
+/**
+ * Gmail and calendar classification. Gemini 4 on GCP, failover off, so a miss
+ * cannot continue on Bedrock. One attempt: the sweep's next pass is the retry.
+ * The route env is snapshotted at first use, the same pin as the Kat alert client.
+ */
+export function emailCalendarClassifierClient(): Anthropic {
+  emailCalendarClient ??= traceAnthropic(
+    createRoutedClient({
+      taskClass: 'background_classify_extract',
+      timeout: ANTHROPIC_TIMEOUT_MS,
+      maxRetries: 0,
+      scope: 'runtime',
+      env: emailCalendarRouteEnv(),
+      failover: false,
+    }) as Anthropic,
+    { stage: 'classify_event' },
+  );
+  return emailCalendarClient;
 }
