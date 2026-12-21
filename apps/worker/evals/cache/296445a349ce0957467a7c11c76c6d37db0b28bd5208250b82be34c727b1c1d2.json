@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Here's a link to forward to your co-parent — whoever opens it will join your family, so only send it to them. It works for 7 days: [[link]]"
+  },
+  "latencyMs": 1174,
+  "usage": {
+    "input_tokens": 981,
+    "output_tokens": 45,
+    "cache_read_input_tokens": 1185,
+    "cache_creation_input_tokens": 0
+  }
+}

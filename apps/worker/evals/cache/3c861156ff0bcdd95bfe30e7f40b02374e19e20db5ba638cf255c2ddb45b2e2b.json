@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_eIwpa8HTGdeDuMYPianvoA8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"asking for Saturday family activities around nap and swim schedules\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "EroBCrcBAVjVB3vImsxr6oToOp5hpc1Dw4aOzc6JHCS7xlI+DZX3obF23OF7p434GTnAJOw266AvZvWofYWGiEyYop7BLHRaUdsUrwIKIwIKQaBq7gc/n1YMavMzaoFGh8IYrEXFZSoe10RlztGIaOLSPIrw084Z4HAmJvznl/67eLqEacViry6FLXFAV77BnDJCqF36Z78WXppQJi97QpR4SP6cMMybDgFDX48rLSgNwOXy8WxPJwj77h7m"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2338,
+      "output_tokens": 47,
+      "cache_read_input_tokens": 1864,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 4662
+}

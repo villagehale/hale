@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Hi! Ana added you as a nanny for her family, and I help keep their week on track. If you're on board, I'll send you the weekly schedule, pickup reminders, and the time and address for anything you're helping with. If you'd rather not hear from me, just let me know anytime in your own words."
+  },
+  "latencyMs": 1310,
+  "usage": {
+    "input_tokens": 161,
+    "output_tokens": 79,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 1024
+  }
+}

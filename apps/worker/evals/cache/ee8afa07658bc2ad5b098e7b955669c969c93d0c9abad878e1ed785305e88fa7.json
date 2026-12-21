@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "That's your own number — you're already here!"
+  },
+  "latencyMs": 991,
+  "usage": {
+    "input_tokens": 972,
+    "output_tokens": 18,
+    "cache_read_input_tokens": 1185,
+    "cache_creation_input_tokens": 0
+  }
+}

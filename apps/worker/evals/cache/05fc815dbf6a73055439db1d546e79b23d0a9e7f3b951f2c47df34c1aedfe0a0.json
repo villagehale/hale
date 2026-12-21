@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "I only send reminders for the things you help with — for anything else, you'd want to check with the parent directly."
+  },
+  "latencyMs": 978,
+  "usage": {
+    "input_tokens": 977,
+    "output_tokens": 33,
+    "cache_read_input_tokens": 1185,
+    "cache_creation_input_tokens": 0
+  }
+}

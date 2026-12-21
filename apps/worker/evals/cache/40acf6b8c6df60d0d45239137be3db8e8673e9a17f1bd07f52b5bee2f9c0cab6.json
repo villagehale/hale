@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "A co-parent sees everything I share with you, so I can't add one from a typed number. Text me \"add my partner\" and I'll send you a link to forward to them."
+  },
+  "latencyMs": 1015,
+  "usage": {
+    "input_tokens": 974,
+    "output_tokens": 48,
+    "cache_read_input_tokens": 1185,
+    "cache_creation_input_tokens": 0
+  }
+}

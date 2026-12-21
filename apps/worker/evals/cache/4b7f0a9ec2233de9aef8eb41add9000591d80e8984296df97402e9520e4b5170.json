@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Bienvenue ! Tu es maintenant connectée à la famille en tant que nounou. Tu recevras un rappel la veille au soir et environ une heure avant chaque moment où tu les aides, avec l'heure et l'endroit — c'est tout ce que je t'enverrai."
+  },
+  "latencyMs": 1513,
+  "usage": {
+    "input_tokens": 975,
+    "output_tokens": 79,
+    "cache_read_input_tokens": 1185,
+    "cache_creation_input_tokens": 0
+  }
+}

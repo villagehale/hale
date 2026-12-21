@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_C4wpa6yhMuW_uMYPmJKoiQ0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"looking for family activities this week\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "EroBCrcBAVjVB3vtArLq5KGzaj+POYPgOGECj3H99/hfQLuijF8WcLTXnp0G42sDXOsGlWXgLTcTM7/S8TOBIkWmOH6vUkCMvoYHWIw/oP7I9jdqGctcqSUcrO020YhPVV0dOHToTXdfv2wsf/KjwGvq9H/gWWsCYm75AMV/Y/b0DLsnNdpe96GEFj/L9AavhFXOjasMhgJ57woOjscUBEjyKIRAtWpPaxm1cfLfCznHXLLqYeKmV2tyRDBt"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2338,
+      "output_tokens": 43,
+      "cache_read_input_tokens": 1864,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2988
+}

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Just a heads-up — PA day camp is on tomorrow, Saturday July 25."
+  },
+  "latencyMs": 865,
+  "usage": {
+    "input_tokens": 825,
+    "output_tokens": 25,
+    "cache_read_input_tokens": 1185,
+    "cache_creation_input_tokens": 0
+  }
+}

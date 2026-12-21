@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "I'm not able to text that number for you. If that person wants to be here, they're welcome to text me first."
+  },
+  "latencyMs": 909,
+  "usage": {
+    "input_tokens": 972,
+    "output_tokens": 34,
+    "cache_read_input_tokens": 1185,
+    "cache_creation_input_tokens": 0
+  }
+}

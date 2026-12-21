@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Sowpa8mZH7Ojo_UPt_yKyAc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"lane\":\"in_domain\",\"category\":\"none\",\"reason\":\"asking for Saturday activity options for the kids\",\"language\":\"en\",\"language_request\":null}",
+        "citations": null,
+        "_gemini_signature": "EroBCrcBAVjVB3ug1kPum66OPOx/t+hJzVfEd5B6FM2/lm2WL6eONYFSrNtVCb1TvzvIM8o8Ud+WO4AvQwGdSOVNRUo0ok7c9AEJo1rQdEgJx4KoTshvk2YUcqbWgILmZAi5dxkAFGgutUUFzuuCIRkWDpYZghl0wn9hbSG9TaFnCaXlrQd/dx6H44Xuvhgy8ybAJyu/nAHdtTiVRwlbB1j6tT7nL+li+UiJDNoC02aSHQ9NCcJ7HRlN93CE"
+      }
+    ],
+    "usage": {
+      "input_tokens": 4202,
+      "output_tokens": 45,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 4200
+}

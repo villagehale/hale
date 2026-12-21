@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Heads up — soccer pickup at Memorial Park today at 4:15 PM."
+  },
+  "latencyMs": 975,
+  "usage": {
+    "input_tokens": 864,
+    "output_tokens": 25,
+    "cache_read_input_tokens": 1185,
+    "cache_creation_input_tokens": 0
+  }
+}

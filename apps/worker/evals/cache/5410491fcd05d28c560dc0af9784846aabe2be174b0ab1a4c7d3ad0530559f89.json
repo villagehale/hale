@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Bienvenue ! Ana t'a ajouté(e) à la famille. Tu vois maintenant les mêmes choses qu'elle ici, et tu peux m'écrire n'importe quand."
+  },
+  "latencyMs": 1379,
+  "usage": {
+    "input_tokens": 974,
+    "output_tokens": 59,
+    "cache_read_input_tokens": 1185,
+    "cache_creation_input_tokens": 0
+  }
+}

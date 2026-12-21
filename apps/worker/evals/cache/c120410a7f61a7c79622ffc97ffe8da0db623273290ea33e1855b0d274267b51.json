@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Got it — I didn't reach out to grandma."
+  },
+  "latencyMs": 778,
+  "usage": {
+    "input_tokens": 977,
+    "output_tokens": 19,
+    "cache_read_input_tokens": 1185,
+    "cache_creation_input_tokens": 0
+  }
+}

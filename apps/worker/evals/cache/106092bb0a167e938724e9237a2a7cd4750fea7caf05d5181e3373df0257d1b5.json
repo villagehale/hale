@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Ana asked me to reach out — I help keep their family's week organized, and if you're on board, you'd see the whole week and could text me anytime with questions or approvals. Just let me know if that works for you, or if you'd rather not hear from me at all."
+  },
+  "latencyMs": 1541,
+  "usage": {
+    "input_tokens": 162,
+    "output_tokens": 70,
+    "cache_read_input_tokens": 1024,
+    "cache_creation_input_tokens": 0
+  }
+}

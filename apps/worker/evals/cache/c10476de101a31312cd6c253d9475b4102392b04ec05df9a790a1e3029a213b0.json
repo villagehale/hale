@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "I just texted grandma — once she says yes, she'll be all set to help out."
+  },
+  "latencyMs": 1022,
+  "usage": {
+    "input_tokens": 977,
+    "output_tokens": 28,
+    "cache_read_input_tokens": 1185,
+    "cache_creation_input_tokens": 0
+  }
+}

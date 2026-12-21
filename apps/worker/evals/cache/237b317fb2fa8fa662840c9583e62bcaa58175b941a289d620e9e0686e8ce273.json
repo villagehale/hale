@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Tu veux bien me dire oui ou non — tu préfères qu'on ne t'écrive plus ?"
+  },
+  "latencyMs": 984,
+  "usage": {
+    "input_tokens": 157,
+    "output_tokens": 32,
+    "cache_read_input_tokens": 1024,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Swim class is today at 4:15 PM — Stouffville Public School."
+  },
+  "latencyMs": 828,
+  "usage": {
+    "input_tokens": 853,
+    "output_tokens": 27,
+    "cache_read_input_tokens": 1185,
+    "cache_creation_input_tokens": 0
+  }
+}
