@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HOT_SMS_CLIENT_OPTIONS } from '~/lib/pipeline/client';
 import {
@@ -61,5 +62,18 @@ describe('Kat alert model pin', () => {
     expect(
       urls.some((url) => /claude|anthropic|amazonaws|ai-gateway|gemini-3\.8-flash/.test(url)),
     ).toBe(false);
+  });
+
+  it('wires email and calendar alerts off pipelineClient and Bedrock', () => {
+    const sync = readFileSync(new URL('../cron/connector-sync.ts', import.meta.url), 'utf8');
+    const spoken = readFileSync(new URL('../channel/spoken-line.ts', import.meta.url), 'utf8');
+    expect(sync).toContain('katEmailAlertClient()');
+    expect(sync).toContain('katAlertRouteEnv()');
+    expect(sync).toContain('failover: false');
+    expect(sync).not.toMatch(/classify:[\s\S]{0,400}pipelineClient\(\)/);
+    expect(sync).not.toMatch(/composeEmailAlertNotice\(pipelineClient\(\)/);
+    expect(sync).not.toMatch(/composeAppointmentJudgment\(pipelineClient\(\)/);
+    expect(spoken).toContain('katCalendarKidNoticeClient()');
+    expect(spoken).toContain('request.purpose === CALENDAR_KID_CHANGE');
   });
 });

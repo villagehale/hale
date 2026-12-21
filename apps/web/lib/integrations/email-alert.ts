@@ -2113,6 +2113,70 @@ function logSweepOutcomes(
   }
 }
 
+function envelopeItemKeys(envelopes: readonly GmailAlertEnvelope[]): string[] {
+  return envelopes.map((envelope) => envelope.messageId);
+}
+
+/** Skipped undated envelopes keep input order; holds then dated envelopes follow. */
+function datedSweepItemKeys(
+  envelopes: readonly GmailAlertEnvelope[],
+  holdMessageIds: readonly string[],
+  considered: readonly { messageId: string }[],
+): string[] {
+  const skipped = envelopes
+    .filter((envelope) => envelope.receivedAt === undefined)
+    .map((envelope) => envelope.messageId);
+  return [...skipped, ...holdMessageIds, ...considered.map((envelope) => envelope.messageId)];
+}
+
+/**
+ * Persist the same named outcomes the sweep logs. A write failure is named and
+ * does not throw: the parent text, when one went, already happened (rule #11).
+ * No subject or body is stored.
+ */
+async function recordSweepOutcomes(
+  database: Database,
+  input: GmailSweepAlertInput,
+  itemKeys: readonly string[],
+  outcomes: readonly EmailAlertResult[],
+): Promise<void> {
+  logSweepOutcomes(input, outcomes);
+  if (input.seeding && input.backfill !== true) return;
+  if (itemKeys.length !== outcomes.length) {
+    console.error(
+      {
+        familyId: input.familyId,
+        outcome: 'sweep_outcomes_unwritten',
+        keys: itemKeys.length,
+        outcomes: outcomes.length,
+      },
+      'gmail sweep: outcomes unwritten',
+    );
+    return;
+  }
+  if (outcomes.length === 0) return;
+  const pass: 'incremental' | 'backfill' = input.backfill === true ? 'backfill' : 'incremental';
+  try {
+    await database.insert(schema.emailAlertSweepOutcomes).values(
+      outcomes.map((result, index) => ({
+        familyId: input.familyId,
+        integrationId: input.integrationId,
+        itemKey: itemKeys[index] as string,
+        pass,
+        alert: result.alert,
+        booking: result.booking,
+        going: result.going,
+        recordedAt: input.now,
+      })),
+    );
+  } catch {
+    console.error(
+      { familyId: input.familyId, outcome: 'sweep_outcomes_unwritten' },
+      'gmail sweep: outcomes unwritten',
+    );
+  }
+}
+
 /**
  * THE PARENT'S OWN MAIL IS NOT NEWS TO THE PARENT. A pure function of Gmail's labels, never
  * of the From header: SENT is Gmail's record that this account sent it, send-as aliases
@@ -2260,7 +2324,7 @@ export async function alertParentForGmailSweep(
     const outcomes = envelopes.map(
       (): EmailAlertResult => ({ alert: 'no_parent_user', booking: null, going: null }),
     );
-    logSweepOutcomes(input, outcomes);
+    await recordSweepOutcomes(database, input, envelopeItemKeys(envelopes), outcomes);
     return outcomes;
   }
   if (input.seeding && input.backfill !== true) {
@@ -2290,7 +2354,12 @@ export async function alertParentForGmailSweep(
         );
       }
     }
-    logSweepOutcomes(input, outcomes);
+    await recordSweepOutcomes(
+      database,
+      input,
+      datedSweepItemKeys(envelopes, [], considered),
+      outcomes,
+    );
     return outcomes;
   }
 
@@ -2305,7 +2374,7 @@ export async function alertParentForGmailSweep(
       held: counted.held,
       sent: 0,
     });
-    logSweepOutcomes(input, counted.outcomes);
+    await recordSweepOutcomes(database, input, envelopeItemKeys(input.envelopes), counted.outcomes);
     return counted.outcomes;
   }
 
@@ -2320,7 +2389,7 @@ export async function alertParentForGmailSweep(
     const outcomes = envelopes.map(
       (): EmailAlertResult => ({ alert: 'group_privacy', booking: null, going: null }),
     );
-    logSweepOutcomes(input, outcomes);
+    await recordSweepOutcomes(database, input, envelopeItemKeys(envelopes), outcomes);
     return outcomes;
   }
 
@@ -2328,7 +2397,7 @@ export async function alertParentForGmailSweep(
   const { skipped, considered } = datedEnvelopes(envelopes);
   const outcomes: EmailAlertResult[] = [...skipped];
   if (considered.length === 0 && holds.length === 0) {
-    logSweepOutcomes(input, outcomes);
+    await recordSweepOutcomes(database, input, datedSweepItemKeys(envelopes, [], []), outcomes);
     return outcomes;
   }
 
@@ -2410,7 +2479,16 @@ export async function alertParentForGmailSweep(
   }
   await flushStagedEmailAlerts(database, input.familyId, input.now, pending);
   for (const slot of slots) outcomes.push(await slot);
-  logSweepOutcomes(input, outcomes);
+  await recordSweepOutcomes(
+    database,
+    input,
+    datedSweepItemKeys(
+      envelopes,
+      holds.map((hold) => hold.messageId),
+      considered,
+    ),
+    outcomes,
+  );
   return outcomes;
 }
 

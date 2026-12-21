@@ -103,6 +103,11 @@ const MIN_OUTPUT_TOKENS = 4096;
 // Headroom for thinking on top of the caller's visible budget, so a 1024-token tool call
 // is not cut off by the model's own reasoning (seen on Preview: 4096 thought, 0 written).
 const THINKING_HEADROOM_TOKENS = 12288;
+// Child-event extraction keeps the caller's 1024-token Anthropic budget so cached
+// sentinel evals still hit. Gemini 4 counts thinking inside maxOutputTokens, and a
+// 16384 ceiling still truncated a kid soccer space-offered email into `unclear`.
+const EXTRACTION_VISIBLE_TOKENS = 8192;
+const EXTRACTION_THINKING_HEADROOM_TOKENS = 16384;
 const RESOLVE_TIMEOUT_MS = 3000;
 const PAGE_TIMEOUT_MS = 6000;
 const PAGE_TEXT_LIMIT = 60_000;
@@ -157,6 +162,19 @@ function thinkingLevelFor(model, params, taskClass) {
   if (effort === 'max' || effort === 'xhigh') return 'high';
   if (effort === 'high') return 'medium';
   return 'low';
+}
+
+function isChildEventExtraction(params) {
+  const properties = params?.output_config?.format?.schema?.properties;
+  return Boolean(properties?.quote_evidence && properties.kind);
+}
+
+function maxOutputTokensFor(params) {
+  const asked = Number(params.max_tokens) || 0;
+  if (isChildEventExtraction(params)) {
+    return Math.max(asked, EXTRACTION_VISIBLE_TOKENS) + EXTRACTION_THINKING_HEADROOM_TOKENS;
+  }
+  return Math.max(asked, MIN_OUTPUT_TOKENS) + THINKING_HEADROOM_TOKENS;
 }
 
 function thinkingConfigFor(model, params, taskClass) {
@@ -353,8 +371,7 @@ export async function geminiRequestBody(params, options = {}) {
   if (toolConfig) body.toolConfig = toolConfig;
 
   const generationConfig = {
-    maxOutputTokens:
-      Math.max(Number(params.max_tokens) || 0, MIN_OUTPUT_TOKENS) + THINKING_HEADROOM_TOKENS,
+    maxOutputTokens: maxOutputTokensFor(params),
   };
   if (typeof params.temperature === 'number') generationConfig.temperature = params.temperature;
   if (typeof params.top_p === 'number') generationConfig.topP = params.top_p;

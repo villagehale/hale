@@ -1108,6 +1108,35 @@ describe('nothing is sent unless the writer says it is about the kids', () => {
     await expect(auditRows()).resolves.toEqual([]);
   }
 
+  it('sends an alert for a kid soccer space-offered extraction', async () => {
+    const h = harness({
+      classification: classified({
+        kind: 'new_event',
+        title: 'Saturday soccer',
+        originalTime: null,
+        newTime: '2026-12-26T16:00:00.000Z',
+        childRef: CHILD_ID,
+      }),
+    });
+    await expect(
+      alertPair(h, 'm1', {
+        envelope: {
+          subject: 'A space opened in Saturday soccer',
+          from: 'Harbour Soccer <hello@harboursoccer.example>',
+          snippet: 'A space is now available in Saturday soccer for Sebastian',
+          receivedAt: '2026-09-17T14:00:00.000Z',
+        },
+      }),
+    ).resolves.toMatchObject({ alert: 'sent' });
+    expect(h.transport.sent).toHaveLength(1);
+  });
+
+  it('does not disguise a truncated extraction as unclear', async () => {
+    const h = harness({ classifyThrows: true });
+    await expect(alert(h)).resolves.toBe('classifier_failed');
+    expect(h.transport.sent).toEqual([]);
+  });
+
   it('PROD CASE 1: "<vendor> sent something about Unknown" — an unclear reading is silent', async () => {
     const h = harness({ classification: classified({ kind: 'unclear', title: 'Unknown' }) });
     await expect(alertPair(h, 'm1', { envelope: HOLADE })).resolves.toEqual({
