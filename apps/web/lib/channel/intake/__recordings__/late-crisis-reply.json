@@ -1,16 +1,16 @@
 {
-  "6daaf6eea5b851ed54bd9915276beda719f86a7b451166a67763aa428a2fb202": {
-    "key": "6daaf6eea5b851ed54bd9915276beda719f86a7b451166a67763aa428a2fb202",
-    "recordedAt": "2026-12-09T05:27:32.312Z",
+  "3848066090fcb1fb98afe941ac17fd7f14f7660fe146de4670a7c94e6f41a689": {
+    "key": "3848066090fcb1fb98afe941ac17fd7f14f7660fe146de4670a7c94e6f41a689",
+    "recordedAt": "2026-12-21T19:15:36.583Z",
     "request": {
-      "model": "claude-sonnet-5-5",
+      "model": "claude-sonnet-4-6",
       "userMessage": "{\"purpose\":\"crisis_mental\",\"languageHint\":\"fr\",\"parentWords\":null,\"facts\":{\"region\":null,\"canadaCrisisLine\":\"9-8-8 Suicide Crisis Helpline: call or text 988, any time, in English or French\",\"usCrisisLine\":\"988 Suicide & Crisis Lifeline: call or text 988, any time\",\"emergency\":\"911\",\"replyLanguage\":\"français\"},\"mustInclude\":[],\"linkSlots\":[]}"
     },
     "response": {
       "content": [
         {
           "type": "text",
-          "text": "{\"text\":\"Je suis là avec vous, et ce que vous traversez compte vraiment. Si vous pensez à vous faire du mal, vous pouvez appeler ou texter le 988 à tout moment (Ligne d'aide 9-8-8 en cas de crise suicidaire au Canada, en français ou en anglais, ou la 988 Suicide & Crisis Lifeline aux États-Unis). Si vous êtes en danger immédiat, appelez le 911.\"}"
+          "text": "{\"text\":\"Je suis là avec toi. Si tu traverses quelque chose de difficile en ce moment, tu n'as pas à rester seul·e avec ça. Tu peux appeler ou texter le 988 Suicide & Crisis Lifeline (États-Unis) ou le 9-8-8 Suicide Crisis Helpline au Canada, joignable à n'importe quelle heure, en français ou en anglais. Et si quelqu'un est en danger immédiat, le 911 est là aussi.\"}"
         }
       ],
       "stop_reason": "end_turn",
@@ -20,18 +20,18 @@
       }
     }
   },
-  "e1109c23688fadad802e6b844ffbd873c8c9be30b012b0562a4ca33ed1ded9ee": {
-    "key": "e1109c23688fadad802e6b844ffbd873c8c9be30b012b0562a4ca33ed1ded9ee",
-    "recordedAt": "2026-12-09T05:27:32.316Z",
+  "d1adebc4b9e4afa307fbc679bbc57764d89bea93fd916b4ed3c9912a4012d85a": {
+    "key": "d1adebc4b9e4afa307fbc679bbc57764d89bea93fd916b4ed3c9912a4012d85a",
+    "recordedAt": "2026-12-21T19:15:36.589Z",
     "request": {
-      "model": "claude-sonnet-5-5",
+      "model": "claude-sonnet-4-6",
       "userMessage": "{\"purpose\":\"crisis_mental\",\"languageHint\":\"fr\",\"parentWords\":null,\"facts\":{\"region\":null,\"canadaCrisisLine\":\"9-8-8 Suicide Crisis Helpline: call or text 988, any time, in English or French\",\"usCrisisLine\":\"988 Suicide & Crisis Lifeline: call or text 988, any time\",\"emergency\":\"911\",\"replyLanguage\":\"français\",\"previousTextNotSent\":\"a bubble ran past about 80 characters, so it was not sent. Write it again in short bubbles, a blank line between them. The sentence that says to call 911 stays first and whole.\"},\"mustInclude\":[],\"linkSlots\":[]}"
     },
     "response": {
       "content": [
         {
           "type": "text",
-          "text": "{\"text\":\"Si tu es en danger immĂ©diat, appelle le 911 tout de suite.\\n\\nJe suis lĂ  avec toi, et ce que tu ressens compte vraiment.\\n\\nTu peux aussi appeler ou texter le 988, Ă  toute heure : au Canada, c'est la Ligne d'aide 9-8-8 en cas de crise suicidaire, en français ou en anglais, et aux États-Unis, c'est la 988 Suicide & Crisis Lifeline.\\n\\nTu n'as pas Ă  traverser ça seul(e) ce soir.\"}"
+          "text": "{\"text\":\"Je suis là avec toi. Tu n'es pas seul(e) dans ce que tu traverses.\\n\\nSi tu penses à te faire du mal, appelle ou écris le 988 — c'est le 988 Suicide & Crisis Lifeline, disponible à toute heure.\\n\\nAu Canada, tu peux aussi appeler ou texter le 9-8-8 Suicide Crisis Helpline, en français ou en anglais, à n'importe quel moment.\\n\\nSi quelqu'un est en danger immédiat, appelle le 911.\"}"
         }
       ],
       "stop_reason": "end_turn",
