@@ -50,14 +50,52 @@ export const RETIRED_GEMINI_MODELS = Object.freeze([
 export function liveGeminiModel(model) {
   return RETIRED_GEMINI_MODELS.includes(model) ? DEFAULT_GEMINI_RUNTIME_MODEL : model;
 }
-/** Longest one Gemini attempt may run before it counts as timed out and fails over. */
-export const GEMINI_ATTEMPT_CAP_MS = 8_000;
+/**
+ * Optional clamp on one Gemini attempt. Unset, the attempt uses the caller's
+ * own budget (the reply lane is 30s). `GEMINI_ATTEMPT_CAP_MS_<CLASS>` wins over
+ * `GEMINI_ATTEMPT_CAP_MS`. A missing or non-positive value is no clamp.
+ */
+export function geminiAttemptCapMs(env = process.env, taskClass = '') {
+  const suffix =
+    typeof taskClass === 'string' && taskClass.trim() !== ''
+      ? `_${taskClass.trim().toUpperCase()}`
+      : '';
+  const raw =
+    (suffix && read(env, `GEMINI_ATTEMPT_CAP_MS${suffix}`)) || read(env, 'GEMINI_ATTEMPT_CAP_MS');
+  if (!raw) return null;
+  const ms = Number(raw);
+  return Number.isFinite(ms) && ms > 0 ? ms : null;
+}
+
+/** The timeout one Gemini attempt actually runs under. */
+export function geminiAttemptTimeoutMs(callerTimeout, env = process.env, taskClass = '') {
+  const budget =
+    typeof callerTimeout === 'number' && Number.isFinite(callerTimeout) && callerTimeout > 0
+      ? callerTimeout
+      : 60_000;
+  const cap = geminiAttemptCapMs(env, taskClass);
+  return cap == null ? budget : Math.min(budget, cap);
+}
 
 /**
- * A caller abort this close to the cap is the cap, not a turn that ended early.
- * The 8s fast pass fires its own timer on the same millisecond as this cap.
+ * A caller abort this close to the attempt budget is that budget running out,
+ * not a turn that ended early. The lane timer can fire on the same millisecond.
  */
 const GEMINI_CAP_BOUNDARY_MS = 250;
+const GEMINI_RETRY_BACKOFF_MS = 400;
+
+/**
+ * Sleep before the one Gemini retry. Prod waits 400ms. Vitest sets `VITEST`
+ * and `NODE_ENV=test`; a suite that cannot reach Gemini would otherwise spend
+ * that wait on every failed call and blow the 5s test timeout. The retry
+ * itself still runs. The budget gate still uses the Prod 400ms, so a short
+ * caller timeout still fails over instead of retrying.
+ */
+export function geminiRetrySleepMs(env = process.env) {
+  if (env?.VITEST === 'true' || env?.NODE_ENV === 'test') return 0;
+  return GEMINI_RETRY_BACKOFF_MS;
+}
+
 const API_HOST = 'https://generativelanguage.googleapis.com';
 // Gemini counts thinking inside maxOutputTokens; Claude-sized budgets (400) would be
 // spent thinking. A floor keeps the visible text the call site asked for.
@@ -605,23 +643,47 @@ function atGeminiCap(cap) {
   return elapsed + GEMINI_CAP_BOUNDARY_MS >= cap.capMs;
 }
 
+function stampTimeoutReason(err, reason) {
+  if (err && typeof err === 'object' && reason) {
+    try {
+      err.timeoutReason = reason;
+    } catch {
+      // A frozen error still surfaces. The reason is only for the log.
+    }
+  }
+  return err;
+}
+
 function transportError(err, signal, caller, cap) {
   // The turn deadline is itself an AbortSignal.timeout. An abort well before
-  // this cap ends the turn and is not a reason to spend the other provider.
-  // An abort on the cap, including the fast pass whose own timer fires at the
-  // same moment, is the attempt budget running out.
+  // this attempt budget ends the turn and is not a reason to spend the other
+  // provider. An abort on the budget, including the lane timer that fires at
+  // the same moment, is the attempt running out.
   const atCap = atGeminiCap(cap);
-  if (caller?.aborted && !atCap) return new Anthropic.APIUserAbortError();
+  if (caller?.aborted && !atCap) {
+    return stampTimeoutReason(new Anthropic.APIUserAbortError(), 'caller_abort');
+  }
   const timedOut =
     atCap ||
     err?.name === 'TimeoutError' ||
     signal?.reason?.name === 'TimeoutError' ||
     cap?.signal?.reason?.name === 'TimeoutError';
   if (signal?.aborted || err?.name === 'AbortError' || err?.name === 'TimeoutError') {
-    return timedOut ? new Anthropic.APIConnectionTimeoutError() : new Anthropic.APIUserAbortError();
+    return timedOut
+      ? stampTimeoutReason(new Anthropic.APIConnectionTimeoutError(), 'attempt_timeout')
+      : stampTimeoutReason(new Anthropic.APIUserAbortError(), 'caller_abort');
   }
-  if (err?.name === 'TimeoutError') return new Anthropic.APIConnectionTimeoutError();
+  if (err?.name === 'TimeoutError') {
+    return stampTimeoutReason(new Anthropic.APIConnectionTimeoutError(), 'attempt_timeout');
+  }
   return new Anthropic.APIConnectionError({ cause: err });
+}
+
+function retryableTransport(mapped) {
+  if (mapped instanceof Anthropic.APIUserAbortError) return false;
+  // A timeout already spent the attempt budget. Fail over; do not wait again.
+  if (mapped instanceof Anthropic.APIConnectionTimeoutError) return false;
+  return mapped instanceof Anthropic.APIConnectionError;
 }
 
 function retryable(status) {
@@ -657,10 +719,9 @@ export function createGeminiClient(options = {}) {
   const fetchImpl = fetchWithStreamIdle(options.fetch ?? globalThis.fetch, streamIdleTimeout);
   const defaultModel = liveGeminiModel(options.model ?? DEFAULT_GEMINI_RUNTIME_MODEL);
   const taskClass = options.taskClass;
-  // A hung Gemini attempt used to hold a parent's turn for the caller's full
-  // 30s before the Bedrock fallback ran. Cap the attempt so failover starts
-  // sooner. A caller that asks for less keeps its own, shorter budget. The
-  // half-open circuit probe is this same call, so it is capped too.
+  // The attempt uses the caller's budget. An env clamp is optional and off by
+  // default, so a healthy 25–30s reply is not cut at 8s. The half-open circuit
+  // probe is this same call, so it uses the same budget.
   const timeout = options.timeout ?? 60_000;
   const maxRetries = options.maxRetries ?? 1;
 
@@ -674,10 +735,28 @@ export function createGeminiClient(options = {}) {
   async function post(model, method, body, requestOptions = {}) {
     const retries = requestOptions.maxRetries ?? maxRetries;
     const url = `${API_HOST}/v1beta/models/${encodeURIComponent(model)}:${method}`;
+    const callStarted = Date.now();
+    const budgetMs = requestOptions.timeout ?? timeout;
+    const backoffMs = (nextAttempt) => GEMINI_RETRY_BACKOFF_MS * 2 ** (nextAttempt - 1);
+    const sleepMs = geminiRetrySleepMs();
+    const remainingMs = () => budgetMs - (Date.now() - callStarted);
+    const canRetry = (attempt) =>
+      attempt < retries &&
+      !requestOptions.signal?.aborted &&
+      remainingMs() > backoffMs(attempt + 1);
     let attempt = 0;
     while (true) {
+      if (requestOptions.signal?.aborted) {
+        throw stampTimeoutReason(new Anthropic.APIUserAbortError(), 'caller_abort');
+      }
       const startedAt = Date.now();
-      const capMs = Math.min(requestOptions.timeout ?? timeout, GEMINI_ATTEMPT_CAP_MS);
+      const left = remainingMs();
+      if (left <= 0) {
+        throw stampTimeoutReason(new Anthropic.APIConnectionTimeoutError(), 'attempt_timeout');
+      }
+      // Each attempt, including a retry, stays inside what is left of the
+      // caller's budget. A 30s reply lane is not given a second full 30s.
+      const capMs = geminiAttemptTimeoutMs(left, env, taskClass);
       const capSignal = AbortSignal.timeout(capMs);
       const cap = { signal: capSignal, startedAt, capMs };
       const signal = combineSignals(requestOptions.signal, capSignal);
@@ -691,17 +770,18 @@ export function createGeminiClient(options = {}) {
         });
       } catch (err) {
         const mapped = transportError(err, signal, requestOptions.signal, cap);
-        if (attempt < retries && !(mapped instanceof Anthropic.APIUserAbortError)) {
+        if (canRetry(attempt) && retryableTransport(mapped)) {
           attempt += 1;
+          await new Promise((resolve) => setTimeout(resolve, sleepMs));
           continue;
         }
         throw mapped;
       }
       if (response.ok) return { response, signal, cap };
       const payload = await response.json().catch(() => ({}));
-      if (attempt < retries && retryable(response.status)) {
+      if (canRetry(attempt) && retryable(response.status)) {
         attempt += 1;
-        await new Promise((resolve) => setTimeout(resolve, 400 * 2 ** (attempt - 1)));
+        await new Promise((resolve) => setTimeout(resolve, sleepMs));
         continue;
       }
       throw apiError(response.status, payload, response.headers);

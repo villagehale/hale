@@ -58,9 +58,9 @@ export function fastReplyRouteEnv(
  * the door requires, not an SDK default. That timeout is what makes the failover
  * happen: a turn abort is not a failover error, and the Gemini client's own default
  * would spend the rest of the 90s on the first provider. Each attempt is short
- * enough that both fit in the fast-reply budget. `maxRetries` 1 is the other
- * provider, not a second wait on the first (the router zeroes the primary's
- * retries when a fallback exists).
+ * enough that both fit in the fast-reply budget. Gemini retries one transient
+ * error when the remaining budget can hold the backoff; a timeout still fails
+ * over to Bedrock.
  */
 export function createFastReplyClient(options?: {
   fetch?: typeof fetch;
