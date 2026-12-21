@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The parent asked Hale to call the pool to report a delay. Hale correctly used words to explain it cannot make calls, which is essential information the parent needs to know so they can handle this themselves. No tapback was sent, which is appropriate here since a written reply carrying this necessary limitation is required. The response is direct and honest about Hale's constraints.",
+    "score": 5
+  }
+}

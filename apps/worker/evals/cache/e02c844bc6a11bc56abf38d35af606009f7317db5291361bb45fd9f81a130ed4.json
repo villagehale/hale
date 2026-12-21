@@ -1,0 +1,12 @@
+{
+  "value": {
+    "message": "At 4 months he's not quite ready for Ferber yet - it starts at 6 months because before then babies genuinely still need those night feeds and their sleep cycles haven't consolidated enough for the method to work. Two more months. Meanwhile, watch for him falling asleep without the breast or bottle - that's the sign he's getting there."
+  },
+  "latencyMs": 7122,
+  "usage": {
+    "input_tokens": 1592,
+    "output_tokens": 482,
+    "cache_read_input_tokens": 2244,
+    "cache_creation_input_tokens": 0
+  }
+}

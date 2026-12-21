@@ -1,0 +1,12 @@
+{
+  "value": {
+    "message": "At 4 months he's not ready for Ferber yet - the method starts at 6 months because before then babies genuinely still need night feeds and their sleep cycles aren't consolidated enough for it to work or be safe. Two more months. In the meantime, the one thing worth doing now: practice putting him down drowsy but awake once a day at a nap - not every time, just once. That's the habit Ferber builds on later."
+  },
+  "latencyMs": 18815,
+  "usage": {
+    "input_tokens": 1528,
+    "output_tokens": 507,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 2244
+  }
+}

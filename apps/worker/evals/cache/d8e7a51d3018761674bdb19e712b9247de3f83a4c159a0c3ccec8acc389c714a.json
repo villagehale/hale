@@ -1,0 +1,15 @@
+{
+  "value": {
+    "first": "At 6 months he's right on time. I'd use iron-first solids with early allergen introduction — it's the best-studied approach going and it's what CPS recommends. Start with one iron-rich food: pureed meat, mashed lentils, or iron-fortified oat cereal mixed with breast milk. Offer a spoon or two, sitting upright in the high chair. Most ends up on the tray — that's a win. Build to iron-rich food twice a day over the first week. Milk stays the main nutrition for now.",
+    "second": "Week 2, start allergens — one new one per day, mornings. Peanut first: thin half a teaspoon of smooth peanut butter into a puree he already likes (never a glob). Small taste, wait 10 minutes, then the rest. Watch him for two hours. Next day or day after: mashed hard-boiled egg. Then yogurt, wheat cereal, tofu, tahini, thinned tree-nut butters, fish. Once a food is tolerated, keep it about twice a week — dropping it can undo the protection.",
+    "third": "By 9 months move to lumpy and soft finger foods, not just smooth purees. Gagging is normal and noisy — choking is silent. Fruits and veggies don't need the one-a-day pacing, only allergens do. If he gets hives beyond simple mouth mess, vomiting tied to one food, or any breathing trouble after eating, stop that food and see your doctor before offering it again. I'll check in Thursday to see how the first week is going.",
+    "checkInDays": 3
+  },
+  "latencyMs": 30805,
+  "usage": {
+    "input_tokens": 10038,
+    "output_tokens": 2467,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

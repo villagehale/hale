@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "嗨！我查了陈家和王家的日历，找到了3个大家都有空的时间，想看看李家哪个合适：\n\n• 10月26日（周一）18:00\n• 10月27日（周二）17:00\n• 10月28日（周三）8:00\n\n哪个对你们最方便？😊"
+  },
+  "latencyMs": 1543,
+  "usage": {
+    "input_tokens": 106,
+    "output_tokens": 112,
+    "cache_read_input_tokens": 1184,
+    "cache_creation_input_tokens": 0
+  }
+}

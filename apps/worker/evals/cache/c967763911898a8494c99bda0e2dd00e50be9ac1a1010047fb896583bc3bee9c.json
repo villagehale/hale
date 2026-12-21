@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The tapback and reply were both sent, so the tapback doesn't replace necessary information. However, a 'like' tapback on a request for help that Hale is declining is awkward—it reads as liking the idea of calling, which contradicts the refusal in the reply. The reply itself is good: it explains the limitation and reassures about the lateness. The tapback creates a conflicting tone rather than reinforcing the message.",
+    "score": 2
+  }
+}

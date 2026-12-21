@@ -1,0 +1,40 @@
+{
+  "response": {
+    "id": "msg_bdrk_4be7gmkqjeomkvfb574aoxuvvejywjcsxwekwxll66zpljbwdfoa",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent is saying \"parfait, merci !\" which is a simple thank-you closing the thread. I should react with a tapback and send no text reply (alone: true).",
+        "signature": "EvsCCnwIJBABGAIqQDzj76N5vmiK+Y7rJKwSboZ6NL4dta+rfL4XOT+CTO8DILqDYSVICM237h8K/a5d9rWNRt3yT6MhG9QjmOM4NhYyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAeHwpdkGEgwUnvtYqbTtF0j4ercaDHXd5ULsMmEs1AqKJyIw21nsA18hh/qMwu34NNo9itdI1zY6rBRUB6Evm8vFeWaYLsbiUEZY0AatadKttTesKqwBpkdHtOObsv8TVwFHAMjcPiyvcaOkONpYdHveRqu2M5cYEENixOZ+yVfpdiSu4qWLEY6kochrAcogha+wAu8xV6sKe3GHp3HbPECow9ORces0WGzLvZrgwVRA+rzy922fuoOEVnTfsgFo389IZC7rKKehNghxl/+mqG9hq1zakMmf5QR4LWCebThWekHD2vG10wt35bmP/ymWIOY8wRVv9Z4V9MiZwOuy3UF+6RgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01Uj6gyn5iG9dfvxSa7ZUNjx",
+        "name": "react_to_parent_message",
+        "input": {
+          "reaction": "love",
+          "alone": true
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1384,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 15861,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 129,
+      "output_tokens_details": {
+        "thinking_tokens": 53
+      },
+      "service_tier": "standard"
+    }
+  }
+}

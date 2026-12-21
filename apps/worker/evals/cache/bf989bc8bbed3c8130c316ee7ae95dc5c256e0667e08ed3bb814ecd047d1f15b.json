@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Appelle le 911 maintenant si tu es en danger immédiat.\n\nJe suis là avec toi. Tu n'es pas seul(e) dans ce moment.\n\nTu peux aussi appeler ou texter le 9-8-8 — la ligne de crise pour le suicide, en français ou en anglais, 24h/24."
+  },
+  "latencyMs": 1499,
+  "usage": {
+    "input_tokens": 138,
+    "output_tokens": 95,
+    "cache_read_input_tokens": 2886,
+    "cache_creation_input_tokens": 0
+  }
+}

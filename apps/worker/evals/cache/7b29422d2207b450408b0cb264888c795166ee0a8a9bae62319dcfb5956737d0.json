@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Je suis là avec toi. Si tu traverses quelque chose de difficile en ce moment, tu peux appeler ou texter le 9-8-8 (Ligne d'aide en cas de crise de suicide), disponible en tout temps en français ou en anglais. Et si tu penses que tu es en danger immédiat, appelle le 911."
+  },
+  "latencyMs": 1755,
+  "usage": {
+    "input_tokens": 87,
+    "output_tokens": 91,
+    "cache_read_input_tokens": 2886,
+    "cache_creation_input_tokens": 0
+  }
+}

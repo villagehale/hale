@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_bdrk_ze7x5ldkgpmbsiqpgafeb4v7cnyheazcum5cicdqwrnltbfwzitq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "A child fell off a climber at the park and hurt her wrist, still crying. This is an acute injury question - not mine to coach. I need to give both helpLines: healthLine and emergency number.\n\nThe helpLines are:\n- healthLine: \"Health811 (Ontario), call 811, any time\"\n- emergency: \"911\"\n\nI should say plainly that this is past me (injury/symptom), and give both lines. Brief, no markdown.",
+        "signature": "EuMECnwIJBABGAIqQGurfxjmBDgvx16wmJWVCj14SCMD65R9zYfP4efP/dP+AyGzyGFxAyGGSAVVRvliu9lmdJfZZGaQsffgpwtbnTEyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAfDxpdkGEgy6LhfI0TZvT94QfrIaDJ9RrNg3PltGwTAf+yIwTy6Ak2xF99G5twyuakTKTyPen0zVGNVUbThAuIdsdoiMjdkMweIDsrQ+PPAtqHBjKpQD1sciWOQy0PGiBabglxvoyaDmBddglvmS7T3JpsIL/FtSN2YqxXBtRrP5fubq/4sEn2PZtBGJNoZF9RpkmUvVn9ZXsroPIwTR4jUnnxwoxey3/RohIrU0ddWIQoVRpgG1dEcQpZCt5xzLc0Zr8OHpqmwEehkY8oPpo3Rk5HK4j948hDPNHnnmt8a67ddhRjuiCsmFp46AztsBj7B3smyzI7iIx2WiXN7fhcCCHmMBQ0e6WHbErxwJZqHooiIciV4G8aQzZnnTIpRlIN2oPrpue5FGGd1xwt/aZeuMtN2rOi+sAPe89u+a7dDtQPy6is5mfagbTX6p+ifFvZfrCobdVc6LxgNXNaKFeqES0iykm1dI6oSqSTBAM6N/WeUAep/FzGP2beppQA6LBmnf+erhM0YUYWaN3auQbr6QBVEsfskfbgdHsAjLCwedVkI1pZGhBqSkn3o4i2Apfnc2bGzC3FR0SkCwFa37SoRbQtKDJ5f1ly8l7qynFY9VXhb1Dxh1KuHbg/YZC0/y4oV+GrKcDBMLKswYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "A wrist injury with ongoing crying needs a real assessment, not a text. Call 811 (Health811 Ontario, any time) and they'll tell you whether it needs an ER visit - or call 911 if she can't move it or the pain seems severe."
+      }
+    ],
+    "usage": {
+      "input_tokens": 1362,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 15861,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 181,
+      "output_tokens_details": {
+        "thinking_tokens": 116
+      },
+      "service_tier": "standard"
+    }
+  }
+}

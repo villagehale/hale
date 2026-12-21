@@ -1,0 +1,40 @@
+{
+  "response": {
+    "id": "msg_bdrk_6um3dspk2h2wk7eosxinjezvwiohtjfmyvkpao66jx2jl6laks6a",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent just said \"شكرا جزيلا\" (thank you very much). This is a closing thanks. I should react with a tapback and send nothing else, since they're closing the thread.",
+        "signature": "EpIDCnwIJBABGAIqQPuVGi9H7/P/5dTmL0HOX+Ahb9UTiRafyKSXJWTfx/2jKOh++uDEy/ocGlo/phNiVbH2MpKXxg3/1wMjTxkr9B0yEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAenwpdkGEgx87R3QK44OkGa4JUcaDP1DKlAnsEbTPBS3kyIw6T84hF2kVLyof4oqTwHm/2l0LgeLX55/VzJlqAweJQO6GIixygAKCEJNmZ6LxxU3KsMBwO73R9jCDguRJIq11rHMubsXmJSluB7SccgdVcyUgIkd08a/LEqrLEhYphF/S/lJdy19wHWaud8veYiQtmCAUd/P0ApL40u85uSoiBJYlTmf28TjblCKk+8AkLscIW9VHA8NvKpyHb4OJHbYyh7XuiVhYYguxbRbnmm0cpFMggw0+1jbiCN3XLSZJOty/EZ483dDbFMEBd3siteJ2PTbwb+SGNUxE4LGIydr3ILI2Wvqo+g//39Iw54DlgmmmAJT9MZHGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_012kuet71KBg2i4RRG5bmaFF",
+        "name": "react_to_parent_message",
+        "input": {
+          "reaction": "love",
+          "alone": true
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1410,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 15861,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 135,
+      "output_tokens_details": {
+        "thinking_tokens": 58
+      },
+      "service_tier": "standard"
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_bdrk_jwxmu433s7hr64jy6as64wbmwf3g6orfoqirrgmwresoagd4flda",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent is asking about swim on Saturday. I need to look up the week to find this information.",
+        "signature": "EsACCnwIJBABGAIqQOuusxpzPH1LFS6h4qhjeqgUlFN1G7DbMIKWGS7/6pA1uzEbtYrhpph/tu+cjBlzr4Gb5FCOwtVS/ZEeSWKnbbMyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAdHypdkGEgxDyFXcOuGCSLlV6NoaDLv+WNpqeFW5Az+IFiIwwglQjp+bIqAg9e0Qzao/JcE3+nLJEBcSZG0d6fyx7YbiZEwy6MvVJildCimAMtJQKnJmezE/wcH/caiEYsyRIHILRTlZ34V4vYyceNbeCJ+nkpDs/dsWHhpsruuB8sF9I4vcXME99MOrjui2H21UWEqJPbju6lkJ+wy3JtcD2dzVEIhe9WP7Env4Xv4WRqmuxXEd/i/7hJnqr4RE6oqWYm94o3sYAQ=="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01Kx3qVnJqiceyyZpM3RnmF2",
+        "name": "lookup_week",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 518,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 15832,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 72,
+      "output_tokens_details": {
+        "thinking_tokens": 33
+      },
+      "service_tier": "standard"
+    }
+  }
+}

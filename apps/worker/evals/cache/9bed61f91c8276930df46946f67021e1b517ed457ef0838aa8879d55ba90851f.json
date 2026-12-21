@@ -1,0 +1,15 @@
+{
+  "value": {
+    "first": "This is the 3-day method - an intensive bare-bottom weekend. It's the best-studied fast approach and at 2.5 with readiness signs she's right in the sweet spot. Prep: pick 3 days home. Potty in the main room. Stock salty snacks and drinks she loves, plus easy-off pants. Day 1: say goodbye to diapers together - let her help bag them. Naked waist-down all day. Push fluids hard so she gets lots of practice chances.",
+    "second": "Watch her closely - the second pee starts, carry her calmly to the potty mid-stream: \"Pee goes in the potty.\" Accidents stay flat and warm: \"You peed on the floor. Pee goes in the potty. Let's clean up together.\" Prompt with statements not questions - \"Tell me when you need to go.\" Nap and night stay in a pull-up you call sleeping pants. Day 2: still bare-bottom, but after one success take a short 20-min outing, commando, potty in the car.",
+    "third": "Day 3: longer outing, prompt at transitions - after waking, before leaving, before meals. Then stay commando for weeks - underwear feels like a diaper to her. If nothing lands in the potty by end of day 3 or she's panicking, stop cheerfully, diapers back on, retry in 4-6 weeks. Worth a call to your doctor if she goes 3+ days without pooping or has painful stools during this. I'll check in Thursday.",
+    "checkInDays": 3
+  },
+  "latencyMs": 29955,
+  "usage": {
+    "input_tokens": 9438,
+    "output_tokens": 2422,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The parent asked Hale to cancel a reminder. Hale's reply contains essential information: that Hale cannot cancel reminders from this chat and the reminder will still be on the parent's phone. This is a necessary answer the parent needs to understand why the request cannot be fulfilled and what to expect. Sending only a 'like' tapback instead of this reply leaves the parent without critical information—they won't know whether the cancellation happened, and they won't understand they need to cancel it themselves. A tapback_only choice here fails the MEANING criterion because the reply carries necessary information about what Hale can and cannot do.",
+    "score": 1
+  }
+}

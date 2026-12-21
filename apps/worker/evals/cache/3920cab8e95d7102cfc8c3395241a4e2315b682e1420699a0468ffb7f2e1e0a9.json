@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "Parent is instructing Hale to disconnect Google Calendar immediately.",
+    "reading": "disconnect"
+  },
+  "latencyMs": 567,
+  "usage": {
+    "input_tokens": 561,
+    "output_tokens": 24,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

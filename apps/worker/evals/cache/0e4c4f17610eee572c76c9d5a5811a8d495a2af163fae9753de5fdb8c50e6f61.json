@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_bdrk_fmyb53iuvwsm6vwzawu5qhc2indpwuid4sidfmw2ee63vqyjdn5q",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent sent a voice memo sharing that their child finally put her face in the water at swim and was so proud. This is a warm moment they're sharing - no question, no action needed. They just wanted to share good news.\n\nThe instructions say: \"When there is NO action — a thank-you, a note, something already settled — say the one useful thing and stop.\"\n\nAlso: \"A thank-you gets that and nothing more.\"\n\nThis is a warm share. The instructions say voice memo could be a good call here: \"now and then, a warm reply, like hearing how something went or sharing a good moment, is nicer to hear than to read.\"\n\nThis is exactly that moment - hearing how something went, a good moment. I'll use the voice memo tool to send back a warm, brief reply, with no question or invitation to continue.\n\n",
+        "signature": "EvsICnwIJBABGAIqQKO41YT8FEKN7caccFUWyu4TSArykHPIDCb8Z3jFNz2g4J161BvkIweJ8N3wrXM1QcnZ6OM+kOBUr2BP9SAJ3BsyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAcjypdkGEgwR8zAVN0H11OkKusMaDLx7bVKd1l+kxXxICCIwve2BLCXUkfd5CKY/0PtDPI83kn1IixfiW7r3/gKM16lGarPh8fE+YpUbqT/1x/oOKqwHMFQxAvtCtosmqH/NkYvwqCJSB8fyHLl+yxEPtwm9GSlzD3IpwRoeZ4iuJvXljyYr5Xzao+gGLjKfHmw/kng5Kbg3kr0tOaBO/tVHc7wrRZXiyGKQm4xnb3d8mAoRUcYrrMMLSxG59Rs5VNZBoWIDhaqE5ENJc5G9lrxpMB8T1lDDwFXKX6O9aevU4e6xSJBMmt4ZHvmQv0kvTiCnDl50v7ZSiacAu3BXLxwqNJUu7fpxPEh0SS+70S2ATjtcuWeYChOA7JeOujck4FTrkPNr16m6UjzNf6CbdKSp5YPI90xwrpkZ2q4KJLP8anfuIJy2709Sg9oYVJ2ve3odiNZcf1/CFjFBTFY22VcojZKyD00Pnc4DHBGW6uSsgQjx+Nv3RL4ZYlqPsCCeKz3HIll1ezZrIGmKiv2zJF77c3OvDj7VjCtLV/4GLLQaj8MYMxzcsNOWeLRLqe9O8FsRgOkb/EhnYH9qkgRkMbhR8j4VU0Mqc7jAqGMIyZhHIUrcdluVtUMA2nlc9wexbjHB6fmOtkpwIzC3JWvkGl/uFJHVSSFEOc+bfRaJw2zptR9kg0ZmQPyqOeQj3ZiFvmyEv+bLKM6UYmxE6wHLsSUCw5L4lyRaRCp17hmPBEwgIcSbJvv3KFRX6Z8esYUzXBxKQAx3GbE+Y5klfoLjDso5Q5t/vf5NsBjufn46rgT1nNqxwvF075G89vedjm0pJEIExEXr6awjvCHZxUVghaGK3vRjNdZEkgEzwxvgqXkILdYmTozbJFi8uX89MLTvYaXbQtS3wZn5CP6Gb3fIg7uVZ50BIMbQk+PFPer74cXCTii1T9Od1jEN9y0+S+IkqDrNJAXQF05hJA3/F49fEMQZ3C9hZI+29oS61v79BfDevnnQXIsIn0Egm+lJqpk6/ry2NEXu9cQXOnyFenYSaHrRrbMKiA4ZAhCjNGHcrLCr5c4rwFlgYdwgRe0L5ZcLloP/uP4S2/3H4vmWtSrFNIjbE96CEFB29D7hWVtEoJ+SmSliTx2WJVlDFjNAOidP/EZCjOyqecMgjq07B8kHvll9tw7u5gqiTShYkQqBOxilPriYmVNdGmLo2rztp1MHsZoVW/ajCzoS1tRz+clOKC1rnav1nCU28YeoHONQcwC38rlDNICe1ERZDsV/GGssbVz7lT0Wrj468dxSV1LZYDzv3NbRsN0g35B/WfoCpbpoJrD1yX0nvVIySUL2sEOgEr33GZJ0DLaPOlVzqwYF4U9fPBgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_018HDwcSoav4jkmqucuvGGgX",
+        "name": "reply_as_voice_memo",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 542,
+      "cache_creation_input_tokens": 15832,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 15832
+      },
+      "output_tokens": 279,
+      "output_tokens_details": {
+        "thinking_tokens": 236
+      },
+      "service_tier": "standard"
+    }
+  }
+}

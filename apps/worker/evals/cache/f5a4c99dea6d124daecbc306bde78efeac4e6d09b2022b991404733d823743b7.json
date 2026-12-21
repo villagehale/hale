@@ -1,0 +1,12 @@
+{
+  "value": {
+    "message": "How did the weekend go with it all - any wins, or still a work in progress?"
+  },
+  "latencyMs": 6513,
+  "usage": {
+    "input_tokens": 126,
+    "output_tokens": 426,
+    "cache_read_input_tokens": 2244,
+    "cache_creation_input_tokens": 0
+  }
+}

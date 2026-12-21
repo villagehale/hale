@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Hey! I looked across 7 days and found 3 times that work for the Chens, the Patels, and the Ruiz family — Mon Oct 26 at 6:00 pm, Tue Oct 27 at 5:00 pm, or Wed Oct 28 at 8:00 am. Let me know which one works best!"
+  },
+  "latencyMs": 1375,
+  "usage": {
+    "input_tokens": 109,
+    "output_tokens": 91,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 1184
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "value": {
+    "first": "The method is iron-first solids with early allergen introduction -- the best-studied approach there is, backed by the LEAP and EAT trials. At 6 months, start with one iron-rich food: pureed meat, mashed lentils, or iron-fortified oat cereal. Most of it ends up on the tray. That's a win. Build to twice a day by the end of week one, adding vegetables and fruit alongside. Breast milk or formula stays the main source for now.",
+    "second": "Week 2, start allergens one at a time, mornings. Peanut first: thin half a teaspoon of smooth peanut butter into a puree baby already likes. Small taste, wait 10 minutes, then the rest. Watch 2 hours. Next day or so: well-cooked scrambled egg. Then yogurt, wheat cereal, tofu, tahini, thinned tree nut butters, fish. Once tolerated, keep each one about twice a week -- dropping it can raise risk instead of lowering it. No glob of straight peanut butter, no whole nuts.",
+    "third": "By 9 months move to lumpy foods and soft finger strips baby can grip. Gagging is normal and noisy; choking is silent. If baby has trouble breathing, swelling of lips or tongue, goes pale or floppy after eating, that needs emergency care. If baby-led weaning appeals -- soft self-fed pieces instead of purees -- same allergen rules apply, just keep iron at every meal. Emma Hubbard, a paediatric OT, has a good walkthrough if you want to see it done. I'll check in Thursday.",
+    "checkInDays": 3
+  },
+  "latencyMs": 40923,
+  "usage": {
+    "input_tokens": 10126,
+    "output_tokens": 3481,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "response": {
+    "id": "msg_bdrk_mlfsq6xp3zne4oe4pewf5elbgykhvzej7i6za76pslo2yp7l4g3a",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent sent \"好的，谢谢！\" which is \"OK, thanks!\" in Chinese. This is a closing message - just a thanks. I should react with a tapback and no reply text needed.",
+        "signature": "EooDCnwIJBABGAIqQDIh5SyAUGGM8vpeUxSTUSLXGNu4nolYlOqnKFXK7qW7/YDUlryJLm35kaQ+FpIExBVQJmTRDH/NinndMoPHLEkyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAeXwpdkGEgxs8IBlULrOBzv8wzkaDCsX5rqZtP4Q3SMuhSIwHvp+P/sDRJgTwOvSb0kw1pbGMTgw+CnStLkJy0I23Bzd6+d2gXuIQcotdKdoXec7KrsB5Y5RnGH41UJ7GDBioXup+XQLJKcdKt3E2t0IvIIO9aS4+hSAnQYQC4xBFWAnEo0b1UIhTA5Bo7JKWBk6vnfYWNOfL5UKHATSzd6yPoIzgUZ2ya3WT0KtQstCJtc8wLsSz0RnFRbB96v3CU9UhAlYLbtzLAsA27VkBkdV4V/Vfv61RmjCUocVl+tIQ/sZNniFppd9q4RX93qCnJMZlcu5zn0dE0BnHqn9hW8n78uOb5Lrp6oEozJRjpbcVRgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01ENxDS7y2CUrbS7RDusuYga",
+        "name": "react_to_parent_message",
+        "input": {
+          "reaction": "like",
+          "alone": true
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1379,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 15861,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 135,
+      "output_tokens_details": {
+        "thinking_tokens": 58
+      },
+      "service_tier": "standard"
+    }
+  }
+}

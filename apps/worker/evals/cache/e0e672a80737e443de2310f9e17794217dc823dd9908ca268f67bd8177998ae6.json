@@ -1,0 +1,15 @@
+{
+  "value": {
+    "first": "I'd go with the chair method for this. At 2 and moving to her own room, she can climb out of bed and follow you - timed check-ins won't work for that. This one is trial-tested and just as safe, just slower. Set a bedtime between 6:30 and 8. Same 20-30 minute wind-down every night - bath, book, bed. Put the feed before the book so eating unhooks from falling asleep.",
+    "second": "Night 1, put her in bed, say your goodnight phrase, and sit in a chair right beside her. Stay calm, minimal touch, don't lie down with her or rock her to sleep. If she gets up, walk her back, same phrase, sit down again. Every 3 nights move the chair farther - mid-room, then by the door, then the hallway in view, then gone. Expect about 2-3 weeks total. Both of you pick who does each night in advance.",
+    "third": "She'll protest hardest the first few nights - that's the old pattern breaking, not the method failing. Consistency is everything here: if you cave and climb in with her, she learns that enough pushing works, and the next night is harder. If she's snoring, gasping, or having pauses in breathing at night, see your doctor before pushing on - no behavioural method fixes that. I'll check in Saturday.",
+    "checkInDays": 5
+  },
+  "latencyMs": 43500,
+  "usage": {
+    "input_tokens": 10004,
+    "output_tokens": 3446,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

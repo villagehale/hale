@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_bdrk_5ltwtlbj3nufeubiflk5q5dhj3xje6xctbrufiu6vkalb2kb4eha",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent is upset that I gave them the wrong swim time. I told them 9 but it was at 10. I should apologize sincerely for this. \n\nLooking at the current week, I see swim lesson on Saturday Nov 14 at 15:00 UTC, which in Toronto (EST, UTC-5) would be 10:00 AM. So the swim IS at 10, not 9. I gave them the wrong time last week.\n\nI should apologize and correct this, noting that the upcoming swim this Saturday is at 10am.",
+        "signature": "EoQFCnwIJBABGAIqQJJZA9Bip2WaxOH6gL3LpcxY/xxsZ3706PMAtOwPAxiX1WwKsiXldtw74yJrd/8utj0vZRdvBQwL8Ql1jadDbwsyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAfrxpdkGEgzksXvP3U06N+uKyW8aDPDd4+Rt8+ECPqt/3yIw4uWCre3IofQth5emkH1596xeAWrpAmquIgyKD/v70lRQsWrNuvqKGLjIvALX6OrEKrUDZARNZdsmkHWMiMVGi5w9ht8Lz1jcnMiwX3FaZuy1dg8Rp5Hr6BJh2Eq6YJFGibF8to0geQaAeyvLqxF715s/I9Xp7A6/Adwf+glo+JVsUuEJ7V1F8aFrVZWlv2JLfaadFJldFpqw72sCLliF36CU1ge9b58GbDmEV0bnPy4lAv/TGBaiiuVsvVTbOQs+bMrotj4Gf1HEtZ9NTTWZkIoFWIivn9j073Ymisz8rPBM2te6xQAvJ5ckceR9VhIjUXl7kzsRMjtb1aLrNHOLapC0LIAKe6kxFTcgGV+uTqwPOFJWS0RVHWbK8eHBUB5TxKXu33uLK0beBGFYKdJw2piV8MAqQzv+Lwj/UJtSwtBmdXPSDvoKuERZja4vpKKeKnOKXQyc80clcMX7UytlecbM8IdLakAQibG3yBG92dhNsMfYLnx7y3XXxxWIbk4EZDw04xDqydTpz6Ez6kf5I3lLGg4mI9tSu3Hhs0kbbp01QQxlO/a4/5ZZxaEdhjdhcYCThamjT572ud6eThn+LDWy50URhWsGqsRAcvgAusjn2sU9zBARVLxKbB1VVqI+JklCuof85QEYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "That's on me and I'm sorry — an hour of waiting with a little one is a rough way to start a Saturday. For what it's worth, this Saturday's swim is at 10:00am at the Community pool, so I've got the right time now."
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 1834,
+      "cache_read_input_tokens": 15861,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1834,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 199,
+      "output_tokens_details": {
+        "thinking_tokens": 136
+      },
+      "service_tier": "standard"
+    }
+  }
+}

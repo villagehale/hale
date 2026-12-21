@@ -1,0 +1,40 @@
+{
+  "response": {
+    "id": "msg_bdrk_khmqmjdpy2jt75palrvd4llusmwjx3csfa4h2cocszmerrskcz7q",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent is sharing exciting news that their child (preschooler, about 50 months old) rode her bike without training wheels today. This is good news to celebrate! I should react with a tapback and reply warmly but briefly. No action needed, no question needed. Just a celebratory response.\n\nI'll react with \"love\" and write a brief celebratory reply.",
+        "signature": "EsAECnwIJBABGAIqQNvDcuCrmSTte2vAjgMSuHQmHmF3nzgiYCg/qFsbqcCSgR3T6cs8Mna+SDcArfHLWuAYKZE4i2cv6wWE0TyNezsyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAfTwpdkGEgxFZd3p4tVXb88ePb8aDF2hO3N79IeIUU5OKyIwB+Hiv7mEMV5MywwgntQVB9VGUgChLwLThCHTDU4ZsPLseINlIsxAWJr81HWVIFIuKvECpG/pp3TKShkKSu1nPwIgLZ35SjtnHoTP9UaW6UCwaDEQmz45R7umteUlC+hXvZXYbpyywciJ51Bqd18Lj7a00BX/7Ck6EuPLmuFhQTzNlK6OJ7rhKgHhaK0WE7+mwvBZW4XzGgsQuKkdFrzytOvIXPKI/Y+kIVtK5mMZUmoSo/x29Egzh7fEvw4WwN2ouPSMDTks6RE1kQpwiUYXSnbGAfeqkEGdk0h8/uNX+cmY3lteOy4brbKqJ3LL1c/ZsnIhj4bCzzBXotzLqPR/SdAsdRR4ajyq0UEZ5435m6IAkmCbJ6EfOl91QklSgt86K5bvaTqBHJRcR676prIsO/ww1XKFXGdLY+uicLKRNHno1qfpKx8ll01R2usj6mO0W/lmU49Ux7+dcdOEpiXmKJs4aqbXalDSyYBoCRUhHp5QTsamgzyxPMSl2FKBXuhqHX2zbaOSIlTclE5xA4ynJONuK3IV6P4YLl76fy27zfyPff3qGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01AiS3jAUYKpEtav8WRNaNCr",
+        "name": "react_to_parent_message",
+        "input": {
+          "reaction": "love",
+          "alone": false
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1342,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 15861,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 172,
+      "output_tokens_details": {
+        "thinking_tokens": 95
+      },
+      "service_tier": "standard"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "Parent is reporting that they disconnected their calendar elsewhere, not through Hale.",
+    "reading": "other"
+  },
+  "latencyMs": 589,
+  "usage": {
+    "input_tokens": 571,
+    "output_tokens": 28,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

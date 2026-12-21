@@ -1,0 +1,41 @@
+{
+  "response": {
+    "id": "msg_bdrk_bwtuen4treyvifdpkywomokzvs5aqir6i3fqs4asqued5ezcyppq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "So the only weekend event is a swim lesson on Saturday, Nov 14 at 3:00 PM (10:00 AM ET? Wait, 15:00 UTC is 10:00 AM ET... wait, America/New_York in November is UTC-5, so 15:00 UTC = 10:00 AM ET. Actually wait, let me recalculate. 15:00 UTC - 5 hours = 10:00 AM ET.\n\nActually, I need to double-check. America/New_York in November (after daylight saving time ends in early November) is UTC-5. So:\nChecking the time zone math settles it: 15:00 UTC is 10:00 AM Eastern, so the swim lesson at the Community pool is at 10 AM Saturday. Now I'm going to deliver that as a spoken voice memo, since the parent is driving and asked for audio.\n\n",
+        "signature": "EsAICnwIJBABGAIqQMYA2Z8ZkgSgmuz5oCoE/WxgJNJi+7cfSss0GTke2XHYicRETv7yLDVJr/veRiKerlHvEmNCYl83cGB0YbQhq0EyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAdDypdkGEgxlUAF/RNMK3HSwIHsaDNwqdAsNin4zGRe0WSIwN2r4s/fPRTSkF5L+FfGacYq0i5eJcdgGPTaTtyNfaqmQSl5tLZFFr78p0XL93hv3KvEGmXc6zqgfhtw95BJxZhPp9BnaFQAbQEdNmP92a/2lniYhvP7jsvTcEzpUQaxnc0ObPG5NicYDzQkl2Yw6bMp6b7765OlTAihgQcDr0ZBDfv1c1LRrYJTnINg41lKDSyIaIZSpMefZbct25CctOz2/AVhzg8swt1uoEeZLlop4jkuTM9oqn6xqTKICbpkcwyPJYlaMhzdEBDJ844kEJmuh6PTdYcyESnUVqch7TI/XbFj6fk2rzrIgbePH964Vob1k75dSnvvLVItn4A5YUSSuOyLULtgSxKF2I3nRMFtE2fvxe6iHUGTNSmkxjnqXJvBAxdmkp4t1jg/mUfkxt273B+68FKRkl1+bR6CFaABRKWucn/JCGskgUDbicfkXFiizCRtzbo1gI8E9xMmqW8lliw1qof0B1xtL7cYjFSXQdQkiwOkPtAY8337DJoq85T103R41baynXfoXCGSCgu0kV94PMRzHN81alttCmRfLvZLG+cpiITeWsV7IQXLWLQjvDRaPpX5yz/3QmNoWgW31jA7Egr77fprSMcNlTGDFKxeiyUM5OzKbRv/x1cVcxdEGpkkaCI0omazpVYD56Mvw8tlCaeI+ansglBliuc+PwTB2+fRB9Ag4XQpu0ifQIpc1vX3Cir0JQqBbo9UgpTEp5QuB/iPyit761TuZJNY+gImMjz6H9P/Plg/m4cmi8ep6XwlTqRJygt096Kw8zALO7n9DVawKFXc4s617a1M//PeHKPpnPeUXesncWiCJASXRgfZFIjL69O8sxTJL00+SCNU04zrjnKFXZdP0KeY92Fd1+pGMsnQPaHjoH/pVcLipuS6jQWvecm3HSm6Ddy5e3A45eMzCzkdOcrIzaTguNYa4L7mCBh+NXIQGExg3pYHpIG8of+P4LBJqTYsAwFQ0jCcro07ZJIKhCeWJlxn1ffbt+FfLzcWMahk6ONCrL5Jcl+oKYYcneXqPbQ9cBECUBIRKdP0zihYV30ZRUvuBkQ/7ibL95M0XJ870pXCTW/eazGW74GNGnGs/mIbhnNe3CEBV9M0z0i9E1Lcwuaf4vkqB9Z21OlgebeK2K/354+FNzDL0OSjEzJ5KdrepJiCW+6Fyt8r/pfeZgYzEHCnIx/d0pR1Nfbl3tlaY3lMofQY/SYZdUEVcLm0K9uXEuPU1RxsYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "One event to check, then I'll send this as a voice memo."
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01VyyzHLPTiPWwGDJpJL3tBf",
+        "name": "reply_as_voice_memo",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 779,
+      "cache_read_input_tokens": 15832,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 779,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 356,
+      "output_tokens_details": {
+        "thinking_tokens": 297
+      },
+      "service_tier": "standard"
+    }
+  }
+}

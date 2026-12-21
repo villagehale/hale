@@ -1,0 +1,46 @@
+{
+  "response": {
+    "id": "msg_bdrk_ty3wsdzcbkoo6sa7cnlzjwac6yzheevzl7d643casuckfgllkerq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent says they got a spot and wants me to stop watching Saturday swim. I should call `stop_watching` and also react with a positive tapback since this is good news.",
+        "signature": "EooDCnwIJBABGAIqQGLXhb8NO3luxsxFI586u3vsFVrFEG4vDSvinASr//p5Q99aAUepj7xnAJBjBUfHHlkp00Yo2hXbuGq8iJtZfhUyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAazypdkGEgzoM9lQCLj6mfpXe6oaDBrEj3+GuDaxWmXVKiIwB83OI39c0igofPea5KMb9d97Ps8hEex4L9y9JBaC+KaVf46Sq4rMSDE/KUyXLJOsKrsBLfmle80lpXWBGA4PRHu/lDk60RlkeJCWvDmwueweofSTsb08K7pgX7qzEXqGqCDalclkWth9CTRpHcVBGqpCXZWrtHcmewy1Vs3JJVH1Y1SALzPqxVljxW9d3QapQZGEyO0n/wqSICoZNjcUpernS/DVxHh6xGI6zkxyhurI24Q3JJQN5MkUlEPtm2vso8TS5s3Q+W6a9qZCyUQ5Uedj2R6X4bn1B5AVkLnU2dZe7GQU6cTkxOK7+j/+SxgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01TmLCLYHDbG9fcT3ep7FvDB",
+        "name": "react_to_parent_message",
+        "input": {
+          "reaction": "love",
+          "alone": false
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_017KHRhaLgWPVCR8TFKhrKjG",
+        "name": "stop_watching",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 1346,
+      "cache_creation_input_tokens": 16184,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 16184
+      },
+      "output_tokens": 146,
+      "output_tokens_details": {
+        "thinking_tokens": 50
+      },
+      "service_tier": "standard"
+    }
+  }
+}

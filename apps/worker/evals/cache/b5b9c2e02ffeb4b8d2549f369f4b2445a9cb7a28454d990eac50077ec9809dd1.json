@@ -1,0 +1,48 @@
+{
+  "response": {
+    "id": "msg_bdrk_5niync25x2zdhwmrtzwxqpovzbgnba2mqec57edit7mxjhnjc6mq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent is asking whether their child should eat before or after swim. The child is at preschool stage, 50 months old (about 4 years and 2 months). This is a parenting/practical question about feeding and swimming.\n\nThis is a practical parenting question. I should call `get_framework_guidance` for this. It's not strictly a sleep/potty training/solids question so I won't call `offer_full_plan`. Let me think about what I know about eating before swimming for a preschooler.\n\nActually, let me call `get_framework_guidance` first to see what guidance I get.\n\nThe common guidance: eat a light snack about 30-60 minutes before swimming is fine for young kids. Light snacks about 30 to 60 minutes before swimming are usually fine for a 4-year-old, since the old 30-minute wait rule is mostly a myth. A big meal right before could cause discomfort, so a fuller meal afterward makes more sense because kids tend to be hungry once they're out of the pool. I'll call `get_framework_guidance` to check what it says.\n\n",
+        "signature": "EooJCnwIJBABGAIqQGfYkrWITQtYUZZ6MyorNnP0U0cwz/+yqQ4e5VT+8roPJZ6ESzNeR/Z4aYfnN07KhUZ2vqO1nkx5td1VDAtCpVIyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAd7xpdkGEgyBxiix1sbAzQJNSxsaDIbUz1lix5yFou5ytyIwWIfKcQshyWcHPk1cPApMEpJ8Wek+GHLY2ec+yK+/6eRNRpMU09Ijk30lO4IFHerIKrsHzoBSBghcGD3Re8dKvwT1dQZ+sQYQBT7U0DCJVA+MeQ0w0L7eZ265N5wKyvtbfhdxJYZ1zIFD10ff6eFSMZAtfpttJ0SAjG66Tl7mhb3j81fazfqw/1mpGUpqFnwCy/7hrsDN7Lga+RrYjn2BRtyzE94zxlby2EtkfhYBCP1ZXICMtfh+9E9KKr5Y68PCBorgfNV0J/AZRmFYzKLdJuY/WPK5mHsFjkFksCmgzcS1+1I94bOQ0/OZ3DDXvfb5yWEbdki3R7Z7ghFOVndAXvWhwIGTre8S2bB77f/hLTCCLGtEQBmJrhe5Vz/ia51ZC0MS82gnxYddJO92H+LO8/qzrpf9LrH4K8eJ+5FGemOV3chkGud5VSDzBhdUBiDaswmlocpf/P86rGXk8z9PAE4+BhKhMC3YFSG5f5kAO47UJkuqYl2xa77DV7/SNEjNR3m+bVotGYL1vlKGs2vHEgSvBaoOlWXuwq7UXvc0TcshOtF/a2d/AT1x6Fo5ZBypz/5GgbNqI336yLNZf2VJcwvHyfkg5+fvdFrzjMPrDx09DKehVOvk4+75UcvbRmlEXGV75S1EUSdMVFEp/jcRvDnU/DTHyldMgdtpdvk/CECY2uzxNdAPnTZWmLh+3CCao61JsD3SqMuEUR5EwTYps+O8tqEwqC3rTczCSuvT635ZIvoWZQ6gAgcw1UvUUtf9ymq4/vl3pX9i5JFOu80YG7wJ1PhlPTCy/MQbigYc3PWFo+Q7UFBTEPkd4qrj/imzWk44CYm0ZbJrcM5Nf1uWJrvG2Wl898T9e9PEwhYlk4xuc3Pbohd+M8QQXn62XVc09xBd4tpUtA3nGQyKYY6b5yni+TPSfMKVC1j6fA/qAPekLlohERAm70sknNRpTsc3JpaBk43YDnJB/Z+ubiye2B1BUq7+9yQYnlwjcQ4ybKtWwlhplQwihm+Djs3vPvQpJj9KPb1CoRQUZYKYEEHq5xZAca9b8hzE5ALhqj/eYxZu4oXVyqfuF98b/4MOxHIblWTZ2/oBg5Jd3xPzIpDRvbU2RFrRywfPv1z4z7R5lY5tHM3CQqW/eXa3OufC+MgznlY3GqFCDa3930J9OT4/4e40mzvyMhKYcdyma2lOJ/rr18XRr+TmE89Kuz6eIMTLnNXGP3wtQ63W+B+XOEJut5tDrA52pZiN5QHLBDyTgoqN/e/Bere3RTTwzF5sdCrroWjYlM/OptOqDmo3CABx49L863Zxs6mlWSnH14CSNKKG2qiDcQPjjBTrEth8NRgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01UGGHeHE3JmjKZS21wGhurZ",
+        "name": "react_to_parent_message",
+        "input": {
+          "reaction": "like",
+          "alone": false
+        }
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_013tiwZTDfhXaJEfjGbstrsB",
+        "name": "get_framework_guidance",
+        "input": {
+          "topic": "eating before or after swimming preschool age 50 months"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1380,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 15861,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 375,
+      "output_tokens_details": {
+        "thinking_tokens": 249
+      },
+      "service_tier": "standard"
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_bdrk_fvrqxwutsdlcc3nbobjaqqao23pr4laaatgkszstqw2fs724ugnq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent is driving and wants a voice memo about what's on for the weekend. Let me look up the week first to see what's on this weekend (Saturday and Sunday, Nov 14-15, 2026).\n\nI need to call `lookup_week` to get the weekend events, and then call `reply_as_voice_memo` since they explicitly asked for a voice memo.\n\nLet me call `lookup_week` first to get the schedule.",
+        "signature": "EtIECnwIJBABGAIqQI1XMZFN37tnJ2oLOtIM43EaKoXi3hShf78ePLWD9bOwFrgD7PMxm+Alowlhq842tUVOZLrJel53osBpZmG4GzsyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAcvypdkGEgwSqtxH1MagYfppnGEaDMFIQEC24GpJ/g2JjyIwJqpkivcBQNVwjrxe8txo8ZvnYlVOrTZIn+3qdpuMVCBC5CM0f/vbuqz4JtdlAnGCKoMD+0X5Ubn/ue38Z8rw9jZuI+kyDqQxnGArGykFMJwbo7CwmvmWJ6il3nG43a7iAfuvRigQS5+1Mjiu2vKJC10ranGC1OjgitnpFAj9t8Z31b53pxCg0oqGIPiItz2XnNXlj91cGaNmdIVHbejgkCUr6m0w2kSXtGKNPi4goeCbO0yctI0f1Uuqk4G9MAmbet7DbnFLIfADrtBlpEVINlx1ZTG7GckGnsVvKzpbY7TKBqBmuiaKtNKX1BxxLfBvxXEVMk8x46kpw5RRnFrKGJ3dEurWO0icHZQ4YSuJ/phKw0wDC96LHddmSLy7s6RTqhaUvHVEg3qXzkySdZtaaFhBHutawH34X8+h/ifYexrrS9NaCuX6j67DkCgO6glta15kp23GTfpvUN2Li1ps9wRPwDqpW9JaY0t3sjKfNK25/48x6pxoFF+oRBGQf8hLzjqLBnJMtyDU8adCLqZCMD6hDuBmFcDYmN1twyUEDbbvZlahGQSjM14PbLPyd0honpBPPfGjGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_019VunyikXTcDfE1C6y7m6hb",
+        "name": "lookup_week",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 546,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 15832,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 149,
+      "output_tokens_details": {
+        "thinking_tokens": 110
+      },
+      "service_tier": "standard"
+    }
+  }
+}

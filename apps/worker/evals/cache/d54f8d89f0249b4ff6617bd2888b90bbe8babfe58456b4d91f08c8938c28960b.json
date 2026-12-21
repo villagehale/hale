@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_bdrk_ku7i7n2sq7ix5y3nu6urrgded6k2ejxxtwxckksaj7qpaj4jszpq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "That is a huge deal at 4 - so many kids aren't there until 5 or 6. She must be thrilled with herself."
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 1529,
+      "cache_read_input_tokens": 15861,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1529,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 35,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard"
+    }
+  }
+}

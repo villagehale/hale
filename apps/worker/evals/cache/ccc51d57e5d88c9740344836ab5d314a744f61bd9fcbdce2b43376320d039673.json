@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Voici trois créneaux où les Tremblay et les Gagnon sont libres — reste à voir ce qui convient aux Roy ! 🗓️\n\n1. Lun. 26 oct. à 18 h 00\n2. Mar. 27 oct. à 17 h 00\n3. Mer. 28 oct. à 8 h 00"
+  },
+  "latencyMs": 1240,
+  "usage": {
+    "input_tokens": 120,
+    "output_tokens": 104,
+    "cache_read_input_tokens": 1184,
+    "cache_creation_input_tokens": 0
+  }
+}

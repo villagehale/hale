@@ -1,0 +1,12 @@
+{
+  "value": {
+    "message": "How have the nights been going this week - honestly?"
+  },
+  "latencyMs": 4558,
+  "usage": {
+    "input_tokens": 52,
+    "output_tokens": 298,
+    "cache_read_input_tokens": 1122,
+    "cache_creation_input_tokens": 0
+  }
+}

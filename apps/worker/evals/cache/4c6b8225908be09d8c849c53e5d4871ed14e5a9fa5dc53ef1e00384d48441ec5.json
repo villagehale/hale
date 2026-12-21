@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_bdrk_pijruzuzamhiizqcas53kkv7vhzwhdpwcikeli776i7b4adcad6q",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent is asking if I can call the pool to let them know they'll be 10 minutes late. According to the capability table, \"booking, enrolling, paying, holding a spot, phoning a business, filling a form\" is in the CANNOT column. The adjacent can is \"the registration morning, watched, and a text before the doors open\" - but that's not really relevant here. There's no adjacent can that fits phoning a business in this context.\n\nSo I should say phoning is past me, briefly, and stop. No adjacent can really applies here for calling a pool to say they're running late.\n\nAlso, they said \"merci!\" so I should react with a tapback, but then they're asking a question, so I should reply.\nLooking at the user's message, it's a thanks plus a question, so a question needs a reply rather than a tapback. The answer is in French, and it's a short refusal to make the call, since phoning a business is outside what I can do.\n\n",
+        "signature": "ErwKCnwIJBABGAIqQJhhbuZRGRMF6JdS7ZlYXQWi55qj3x2jSjtw6mXnDMlOn78Q4Oc+ODjpx8JNFvzbyexEsXRQNMPhnVqyvxZsmI8yEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAc/xpdkGEgwWOOV86G4i46uxWB0aDMpWOSs9093oEBGH+SIwwssCRPYAWgwjX704YaaCvxerLjN1UvvF/O/Hf0bdDz9SicyDE5kKd4i2n3K9P8OuKu0I8w0Vf/ebcYO4SKqFO5nJlw6waZyuefJQEOW8eqvR3k+eKyHNWTKsrOQy9UpGwQDyV767TBcpwulsmVrap/tYNKxXV9vWsgB2To5dkldYeglN5IOrgnIO1+/mviV4WvNK4iNueha8t8A5gSmKdNkqu2W+zh3fbi2hx5dAiFIwNgM9zxwPmmuqPcPA/LOiJ54AWx1S6Ue7RhzhLjOS2DozGPu/pPeLgbH6J/mxkWvou9KQ2WEVuK2jphngM5kU7Rek7c6x+23DXMVNRal/fsMxbKOoW641XlLo46FeqNJASihcT1M9/phFw/FPQZYlxJb1zxBYMfswRTdkqrWP2c0mmVrPBt84SnFzGniPITabzarSHY84kWEsvkksZWyzeryLI/iIzMSn+g39IpfnPyeVGusWzQ7zaXkrEj+73EV6h7m59dPRgg+DvaCwyJtW4o96v9gRsE0YDOWUcYVeZkJyzWOZ8F1GYiLwcxTRTxUqjMPEnFAQVQ7QC/alcV6/ZZ4N2Dp6aevEki0eyF69yu2yO48HwHCpdIUGf0wy56orpsWSAaDgi0LuDwLtOp3Ugj2qMQ8Qih25ozdJJTySGT23+xqWPmFvGTInM4jFq4HmRofdfKI456TeJ78TWViDKrrpHBdnhbzwGS7+vJW4uhK310wP2cbfGvwfwFWsjo/XGzkIA9RM3GKxpGWAiznhlzkVtnohUa0rjPW+RCiFXoCmDP+X2ekQe9c83y8H7+fKLOW3fGcRkYNZOD5u2STNk+g3BIxE6j8sJ5fSFKf+bQtjrC9GIZ2FAZJRFC0IYHUwLYb7TBxurmClIoLFmVK4tEZYMfZl5rkcvjOaC1CkQMVWhu++eKcy8h0Jc3819rK9Vom9SWADcmhrUxZ8c244TNPYmn9dx3luO36AWCwxcmUDYIjwdcyZ4QUCMRIBB7TSYkL7wVPH1/wjnNWEJDWbuFKbfUaQNiSkLEEvNTc6Wyh0PSYhgT2I46TQUmwoCyPqHzgqDOPQt2tM/TvYdcPmI/bf+QKp8AQ9AHYH0PX10QYBCP3VQqHwlpXQqmxcOod9iO2j1I98GaX/UwBnNpBva2+Cg3p7Zs3mppy4LvZBfe0854q4hqRdqFdRXw3YmHlqwqndTNvu+5sjrP/Tzn8G4xfo7oHNoMNbPWspzP0GAgyKPSBMwAdgDWINVW0A4jYtSWZyOdjFG6sGhgVsVn/sh3AdrwpX9S2K54+aOyhpZmSg32K9AXxuKwucour0zj1FBk6ctNPbYXgVtBi++AAomZd2NvuS/KCRX/nC9d94aJ4Lk67sa3CWtYWUWOXS7NUh3QFAPCDeSiY7JoxgBwYKo6qy4S/ADZZo0fPrI4dkT2lEEojAVFShmjQ761FKk9b8vhmTmO0Q/Y09KlUIKowtHyBoXppqJrNb43DsWYF1lYpOXAWhtszaJ+z83+7PSrqfNjDrC3Ga+QoXp07ZjLFSrvbkUaIV75sSWYP9R/iuNR8Gw7Vk8s1EB0qH4rr+lYIYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "Appeler la piscine, c'est pas dans mes cordes."
+      }
+    ],
+    "usage": {
+      "input_tokens": 1426,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 15861,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 310,
+      "output_tokens_details": {
+        "thinking_tokens": 287
+      },
+      "service_tier": "standard"
+    }
+  }
+}

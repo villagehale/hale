@@ -1,0 +1,15 @@
+{
+  "value": {
+    "first": "What I'd do is the 3-day method - an intensive bare-bottom weekend. It's the best-studied fast approach, and at 2.5 with readiness signs in place it's the sweet spot. Here's the setup: pick 3 days you can stay home. Put a potty in your main living space. Stock salty snacks and drinks she loves to push fluids - more pee means more practice. Get easy-off pants. Say goodbye to diapers together on morning one: \"You're done with diapers. Pee and poop go in the potty now.\"",
+    "second": "Day 1: naked from the waist down, all day. Watch her like a hawk - the second pee starts, calmly carry her to the potty mid-stream. \"Pee goes in the potty.\" Celebrate what lands. Prompt with statements not questions: \"Tell me when you need to go.\" Accidents stay flat and warm: \"You peed on the floor. Pee goes in the potty. Let's clean up.\" Naps and nights stay in a pull-up - night dryness is a separate, later skill. Day 2: same, plus one short outing in loose pants, no underwear. Day 3: longer outing. Prompt at every transition.",
+    "third": "After that, stay commando under pants for a few weeks - underwear feels like a diaper to little bodies. Keep fibre and fluids up and watch for poop-holding. Poop often lags pee, that's normal. If by end of day 3 nothing has landed in the potty or she's panicking, stop cheerfully, back to diapers, retry in 4-6 weeks - that's readiness info, not failure. One thing worth a doctor: if she stops pooping for 3-plus days or stools get hard and painful, that needs attention before you push on. I'll check in Thursday.",
+    "checkInDays": 3
+  },
+  "latencyMs": 32023,
+  "usage": {
+    "input_tokens": 9158,
+    "output_tokens": 2527,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

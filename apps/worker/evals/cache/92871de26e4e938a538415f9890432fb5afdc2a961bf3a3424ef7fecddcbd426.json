@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_bdrk_asodq7vmfnuqsvv5i6qxebkpzbzlyza2wfjf5vgdx22as66jtr6q",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "Let me check the date. `nowIso` is \"2026-11-12T17:00:00.000Z\" (Thursday, November 12, 2026). The event is on \"2026-11-14T15:00:00.000Z\".\n\nNovember 14, 2026 is a Saturday. The timezone is America/New_York (Eastern). 15:00 UTC = 10:00 AM Eastern Time.\n\nSo swim is Saturday at 10:00 AM.\n\nWait, let me double-check: 15:00 UTC - 5 hours (EST) = 10:00 AM ET.\nSo the swim lesson is confirmed for Saturday at 10am at the community pool.\n\n",
+        "signature": "EvcECnwIJBABGAIqQMx/oXCfBcSdm/SNDWm6inJ3dLWDcoTvrikf8E4F6+DBgygDK1fZwr1wfpl6eg0923NCCtkDjMpPstitLEGk708yEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAdPypdkGEgxWwe4qC9H/ydnUyT4aDEejnQE39dLs6S0bsCIwvPKgbsudnaaRnFKSE4j3AKnojgDVDZ9fh2QyxRpaSnH1JtTJp2nRN5TsfBNjoY7xKqgDu6DDIkWOQN3CkkBQ1PvdiPgZBwDixi6N7Oajdc+vzoKYtIC68dRbJZtXy57ucI1vDz88vKV4GuWoIuJ7rBX+rSVt7KN2h18BnWpNzApPsdzfCkbR65ZKR+aWljlzaNgyYOfrRg74YAFze7bEQrcONUEezhJElm+PLfg3iJwEDFlwfBkdKD2cVy4PPF7JE/6nbMQBDJJCBqO41TACgjyLF+sR/9ITt8AWK25D/Th43To40CBjXEYOXE1WM9SFXnVIjj1s9nr/WMrhMyBZEBGFB/YmnFGpy3zx1ZIodt5j/69RZJEXwTmcWTBgfjMsFAUch6KPHnnmQTgxj6W7YtMMiAj67o9BF/pYvpPUm8OXkM0q3cWgHg3RtKkrSbfzAIx59fQiP+l0HQszlJX9mtBDUQxlpC+5ycndi5h0wogCX0GmDFbqhxst4E2+L46DsSQENd3W92SX7rxBUJQ4WmqhvySEMPd55DTmSzXHClQ4G6p/VPLQJKAlzbKgtSnHf3FfHvcEsIR2k2kcSncJ/pAwpc54bYDtO8uZ3pc+tou2knFIqdK20wiFEBgB"
+      },
+      {
+        "type": "text",
+        "text": "Swim is Saturday at 10am at the Community pool."
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 674,
+      "cache_read_input_tokens": 15832,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 674,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 191,
+      "output_tokens_details": {
+        "thinking_tokens": 172
+      },
+      "service_tier": "standard"
+    }
+  }
+}

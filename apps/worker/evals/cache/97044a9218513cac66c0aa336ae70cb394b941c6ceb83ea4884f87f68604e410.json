@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "I hear you, and I'm glad you reached out. You're not alone in this — please reach out to the 988 Suicide & Crisis Lifeline, call or text 988, any time. If you're in immediate danger, call 911."
+  },
+  "latencyMs": 1480,
+  "usage": {
+    "input_tokens": 80,
+    "output_tokens": 62,
+    "cache_read_input_tokens": 2886,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "Parent is asking how to disconnect Gmail, not instructing to do so now",
+    "reading": "question"
+  },
+  "latencyMs": 639,
+  "usage": {
+    "input_tokens": 565,
+    "output_tokens": 26,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

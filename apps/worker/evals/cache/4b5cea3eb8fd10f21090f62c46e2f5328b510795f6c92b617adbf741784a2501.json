@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "高橋家から確認のお願いです！佐藤家と鈴木家のスケジュールを見て、みんなが集まれそうな時間を3つ見つけました 😊 10月27日(火) 17:00、10月28日(水) 8:00、10月29日(木) 8:00 — どれかご都合はいかがでしょう？"
+  },
+  "latencyMs": 1572,
+  "usage": {
+    "input_tokens": 116,
+    "output_tokens": 117,
+    "cache_read_input_tokens": 1184,
+    "cache_creation_input_tokens": 0
+  }
+}

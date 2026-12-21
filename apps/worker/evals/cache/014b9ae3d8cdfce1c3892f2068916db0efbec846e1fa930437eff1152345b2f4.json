@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_bdrk_ik3dmnlvqvrbtlem5w2vychehfromfvztce35qbwhyxbavfdyhjq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01TTSfYwR47FxoZxVDEz97Sw",
+        "name": "react_to_parent_message",
+        "input": {
+          "reaction": "love",
+          "alone": true
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1368,
+      "cache_creation_input_tokens": 15861,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 15861
+      },
+      "output_tokens": 74,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard"
+    }
+  }
+}

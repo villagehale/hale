@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "¡Hola! Revisé los calendarios de los García y los López y encontré 3 posibles horarios en los próximos 7 días. ¿Alguno les funciona a los Ruiz?\n\n• Lun 26 oct — 18:00 Toronto / 15:00 Vancouver\n• Mar 27 oct — 17:00 Toronto / 14:00 Vancouver\n• Mié 28 oct — 11:00 Toronto / 8:00 Vancouver"
+  },
+  "latencyMs": 1741,
+  "usage": {
+    "input_tokens": 179,
+    "output_tokens": 131,
+    "cache_read_input_tokens": 1184,
+    "cache_creation_input_tokens": 0
+  }
+}

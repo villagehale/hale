@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "Parent is asking how disconnecting their calendar works, not instructing Hale to disconnect it now.",
+    "reading": "question"
+  },
+  "latencyMs": 693,
+  "usage": {
+    "input_tokens": 568,
+    "output_tokens": 32,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

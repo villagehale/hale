@@ -1,0 +1,12 @@
+{
+  "value": {
+    "message": "At 4 months he's not quite ready for Ferber yet - it's designed for 6 months and up, because before that babies genuinely still need night feeds and their sleep cycles aren't consolidated enough for it to work. Two more months. Meanwhile, the one thing worth doing now: practice putting him down drowsy but awake at the start of the night."
+  },
+  "latencyMs": 5883,
+  "usage": {
+    "input_tokens": 1592,
+    "output_tokens": 486,
+    "cache_read_input_tokens": 2244,
+    "cache_creation_input_tokens": 0
+  }
+}

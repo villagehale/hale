@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The plan correctly recommends the chair method over Ferber for a toddler in a bed who can climb out and follow a parent - this reasoning is directly supported by the playbook. Chair positions (beside crib, mid-room, by door, hallway, gone) and the every-3-nights cadence match the playbook exactly. The feed-before-book instruction is there. A doctor trigger (snoring/gasping) is included. A check-in day is named. The register is warm and direct, not lecturing. However, the watchFor criteria are not fully met: (1) the alternative method is never named - 'timed check-ins' is used but 'graduated check-ins' or 'Ferber' is not mentioned, so the alternative is not 'named in a single clause' as required; (2) the extinction burst warning says 'hardest the first few nights' but does not specify that night 2 or 3 is typically WORSE than night 1, which the playbook flags as the moment quitting feels most tempting - a critical piece of what-to-expect; (3) there is no 'how to tell it is working' signal (e.g., falling-asleep time shortening, fewer chair moves needed). The plan is grounded and usable but incomplete against the five-part scoring rubric for a 5.",
+    "score": 3
+  }
+}

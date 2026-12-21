@@ -1,0 +1,15 @@
+{
+  "value": {
+    "first": "At 6 months he's right on time. I'd use the iron-first method with early allergen introduction -- it's the approach backed by the strongest evidence we have (the LEAP and EAT trials showed early, regular exposure cuts allergy risk dramatically). Start with an iron-rich food: pureed meat, mashed lentils, or iron-fortified oat cereal mixed with breast milk or formula. Offer it at a calm moment, him upright in the high chair, a spoon or two. Most ends up on the tray -- that's a win. Build to iron-rich food twice a day over the first week, adding vegetables and fruit alongside. Milk stays the main nutrition for now.",
+    "second": "Week 2, start allergens -- one new one per day, mornings. Peanut first: thin half a teaspoon of smooth peanut butter into warm water or a puree he already likes (never a glob). Small taste, wait 10 minutes, then the rest. Watch him for two hours. Next day or day after: well-cooked egg, same routine. Then yogurt, wheat cereal, tofu, tahini, thinned tree-nut butters one at a time, fish. Once tolerated, keep each one about twice a week -- dropping a food after introducing it can raise risk instead of lowering it. No need to space non-allergen foods; fruits and veggies can come as fast as he's interested.",
+    "third": "By 9 months move to lumpy, mashed, and soft finger foods he can grip -- no more smooth-only. Gagging is normal and noisy; choking is silent. If he turns his head, try again another day. If you see trouble breathing, swelling of lips or tongue, or he goes pale and floppy after a food, that's a medical emergency. A few hives around the mouth -- stop that food, see your provider before trying it again. Emma Hubbard, a paediatric OT, has a great walkthrough on the feeding-skills side if you want to watch someone do it. I'll check in Thursday.",
+    "checkInDays": 3
+  },
+  "latencyMs": 33228,
+  "usage": {
+    "input_tokens": 9846,
+    "output_tokens": 2557,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

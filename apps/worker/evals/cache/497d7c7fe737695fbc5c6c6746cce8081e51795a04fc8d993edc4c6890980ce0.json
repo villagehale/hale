@@ -1,0 +1,15 @@
+{
+  "value": {
+    "first": "The method I'd use here is the chair method (camping out). It's trial-tested and it's the better fit for a toddler moving to her own room - if she's in a bed she can climb out, so timed check-ins from the hallway backfire, but your calm presence fading out over time works. If she's still in a crib, graduated check-ins (Ferber) are faster - about a week - but the chair method is what I'd start with at 2. It takes about 2-3 weeks, and consistency is the whole engine.",
+    "second": "Set a bedtime between 6:30-8:00 and do the same 20-30 min wind-down every night: bath, book, bed. Put her down drowsy but awake in her own safe sleep space. Nights 1-3: sit in a chair right beside her bed. Calm voice, minimal touch, same short phrase - 'I love you, it's sleep time' - but don't lie down with her or pick her up. Nights 4-6: move the chair to mid-room. Nights 7-9: chair by the door. Nights 10-12: in the hallway where she can see you. Then gone.",
+    "third": "Expect protest every time you move the chair - that's the old pattern breaking, not the plan failing. Night 2 or 3 at each position is often the worst. If she gets out of bed, walk her back calmly, no conversation, same phrase, sit back down. If she's snoring, gasping, or pausing in her breathing at night, that's worth a doctor visit before pushing further. I'll check in Saturday.",
+    "checkInDays": 5
+  },
+  "latencyMs": 40451,
+  "usage": {
+    "input_tokens": 9812,
+    "output_tokens": 2734,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

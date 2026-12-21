@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Hey everyone! I checked across the Okafors and the Novaks but didn't find a common gap in the next 7 days. If someone wants to name another day or week, I'm happy to look again!"
+  },
+  "latencyMs": 1243,
+  "usage": {
+    "input_tokens": 84,
+    "output_tokens": 55,
+    "cache_read_input_tokens": 1184,
+    "cache_creation_input_tokens": 0
+  }
+}

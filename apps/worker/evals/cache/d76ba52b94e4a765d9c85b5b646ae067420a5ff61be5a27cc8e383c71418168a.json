@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "The parent is reporting that their work laptop automatically disconnected their calendar, not asking Hale to disconnect it.",
+    "reading": "other"
+  },
+  "latencyMs": 591,
+  "usage": {
+    "input_tokens": 566,
+    "output_tokens": 34,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

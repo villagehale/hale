@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_bdrk_teswkn3nlqxds4a5fsdlsyqvnrjbsla22jkiw6inzmilsnzxqggq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The framework guidance didn't come back with anything useful. I'll answer from general knowledge about preschoolers and swimming.\n\nFor a 4-year-old: the \"wait 30 minutes after eating\" rule is an old myth - it won't cause cramping. A light snack 30-45 minutes before is totally fine and can help with energy. A big meal right before can cause discomfort (nausea, sluggishness). Most kids do well with a light snack before and a proper meal after since they're usually hungry after the exertion.\n\nI'll keep it brief and practical.",
+        "signature": "EvAFCnwIJBABGAIqQLjytzS7rGC7hLjVOqLMMFiQeM0JwTxsayLBUWAZJGRN9Fk1nyW9Vp6jYN0GhRIbiZqHLkuqGrpjIkrBtkurGGgyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAeHxpdkGEgzXjwVGsNim2okClawaDKFHz8RdtArzV1nWhCIw5DGmDmVR5jqng8jpxJbokgzX6c35OqckUGkSamhbgjgYQY79/90f9Vy+0wlD3HJ+KqEEoqFQzehDbPkycMypg/6wnwnQR+X1UKG8sGb1INoPe1rrkrzowWsI89ZRuuWpL2HRgX+QkanIAsST1G+Exk/O/bEaqLU+biCW/sxrAA8oXsMKl6E8cuWwyNBXeTau1fw3vaQ5CmW6pC+2yY8RpSH5c/7MjInRy9A9KlG0SwASZ4AxG45c2m+AxVkma69eTieOZMwzRiPJazhjaJnECgO82A6mLSSEkcBRIJvCgaqyeAAq9+dcL6MbX73PxVDtgmGVkMZQIgQ3ZTFzXcU050ZwLbWNqb5v7E7YWgBUgEKqibm7nCM7ngaPxZETYtjhw/iMMz43vhoMdQECu6b23+3h/yTnm/aIbgayw8DefjR4SW9axFniqW4e5m9WeaCW5vEmMq+lcCSkh3jdDGWwNVl/L3EFVitg3/56USFfx1fEWwlrmVX7kTeKlWphT467DNuMQ8TcETq8RKF35q+7sj77uxzSzKxkj9CMT6apXzH3+gGbfcu6Q3wylYA5qw78g3OoUf/cVlReNLjll/2CtwfaE6jiZ4MeJ2yoEPmV0Ruxooye1K627YXJOYZHol+E7kMxF0YAlzhZbLuk26PCF4H0bH5myLliIANqhoGLM40CDqFDhvJy3abqWRtDd11ttzm6DixvQRUd0ETKaW4fDsTZOSZPt59A8kYHez2YhRG08868lXcQdAYPQOzk30WSyd/YjStqEdrVK+KS8nWvkuT4EkoYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "A light snack about 30-45 minutes before is totally fine at her age — something small like banana or crackers keeps her energy up without weighing her down. Big meal right before can make her feel sluggish in the water, so save that for after when she'll probably be starving anyway."
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 1831,
+      "cache_read_input_tokens": 15861,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 1831,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 216,
+      "output_tokens_details": {
+        "thinking_tokens": 145
+      },
+      "service_tier": "standard"
+    }
+  }
+}

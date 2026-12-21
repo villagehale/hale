@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_bdrk_flj6yx25vjij57ryiu3o7dw5rgli567u3i6g25zap3m7b35mxbba",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "That is such a big deal at this age, that first face-in moment is huge. She must have been beaming."
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 836,
+      "cache_read_input_tokens": 15832,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 836,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 29,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard"
+    }
+  }
+}
