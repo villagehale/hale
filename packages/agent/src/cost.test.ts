@@ -109,6 +109,21 @@ describe('estimateCostUsd', () => {
     expect(estimateCostUsd('gemini-4-carbon', million)).toBeCloseTo(24, 6);
   });
 
+  it('sums Gemini 4 hydrogen cache tiers for a cached turn', () => {
+    // Hydrogen $1.50 in / $7.50 out, read 0.1x ($0.15), write 1.25x ($1.875):
+    // 200*1.5 + 1024*1.875 + 5303*0.15 + 90*7.5 = 3690.45 / 1e6.
+    const cost = estimateCostUsd(
+      'gemini-4-hydrogen',
+      tiers({
+        inputTokens: 200,
+        cacheCreationTokens: 1024,
+        cacheReadTokens: 5303,
+        outputTokens: 90,
+      }),
+    );
+    expect(cost).toBeCloseTo(0.00369045, 9);
+  });
+
   it('throws on an unpriced model rather than guessing a rate', () => {
     expect(() => estimateCostUsd('claude-unknown-9', tiers({ inputTokens: 1 }))).toThrow(
       /no rate configured/,
