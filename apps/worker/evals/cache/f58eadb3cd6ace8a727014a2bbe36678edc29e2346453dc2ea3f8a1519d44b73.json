@@ -1,0 +1,21 @@
+{
+  "value": {
+    "children": [
+      {
+        "name": null,
+        "age_months": 1,
+        "age_precision": "months",
+        "date_of_birth": null
+      }
+    ],
+    "postal_code": "L7G 4S8",
+    "confidence": 0.9
+  },
+  "latencyMs": 8386,
+  "usage": {
+    "input_tokens": 88,
+    "output_tokens": 564,
+    "cache_read_input_tokens": 2102,
+    "cache_creation_input_tokens": 2102
+  }
+}

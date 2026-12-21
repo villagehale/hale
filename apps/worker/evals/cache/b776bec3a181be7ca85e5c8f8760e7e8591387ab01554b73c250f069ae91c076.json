@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reasoning": "The parent is saying 'yes' in response to Hale's question about adding Thursday swim to the calendar. This is an answer to something Hale is waiting on, so it should be handed back for Hale to process and act on.",
+    "verdict": "hand_back",
+    "reply": ""
+  },
+  "latencyMs": 852,
+  "usage": {
+    "input_tokens": 1193,
+    "output_tokens": 69,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

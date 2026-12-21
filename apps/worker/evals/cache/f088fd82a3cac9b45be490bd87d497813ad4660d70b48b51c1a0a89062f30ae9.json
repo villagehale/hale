@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reasoning": "This is a straightforward factual question about Ada's swim time. The answer is in the thread Hale already provided: Ada's swim is Thursday at 4:30 at the Y. This stands on its own and doesn't relate to what Hale is currently working on (finding a Saturday art class).",
+    "verdict": "answer",
+    "reply": "Ada's swim is Thursday at 4:30 at the Y."
+  },
+  "latencyMs": 1990,
+  "usage": {
+    "input_tokens": 1169,
+    "output_tokens": 95,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

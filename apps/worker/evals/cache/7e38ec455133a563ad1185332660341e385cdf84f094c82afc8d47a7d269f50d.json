@@ -1,0 +1,27 @@
+{
+  "value": {
+    "children": [
+      {
+        "name": "Maya",
+        "age_months": 48,
+        "age_precision": "years",
+        "date_of_birth": null
+      },
+      {
+        "name": "Leo",
+        "age_months": 12,
+        "age_precision": "years",
+        "date_of_birth": null
+      }
+    ],
+    "postal_code": "M5V 2T6",
+    "confidence": 0.95
+  },
+  "latencyMs": 12498,
+  "usage": {
+    "input_tokens": 43,
+    "output_tokens": 77,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 2102
+  }
+}

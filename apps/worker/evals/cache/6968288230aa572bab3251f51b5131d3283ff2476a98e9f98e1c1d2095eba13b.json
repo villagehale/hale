@@ -1,0 +1,21 @@
+{
+  "value": {
+    "children": [
+      {
+        "name": "Zaid",
+        "age_months": 33,
+        "age_precision": "months",
+        "date_of_birth": null
+      }
+    ],
+    "postal_code": "M4K 1N2",
+    "confidence": 0.95
+  },
+  "latencyMs": 877,
+  "usage": {
+    "input_tokens": 43,
+    "output_tokens": 54,
+    "cache_read_input_tokens": 2102,
+    "cache_creation_input_tokens": 0
+  }
+}

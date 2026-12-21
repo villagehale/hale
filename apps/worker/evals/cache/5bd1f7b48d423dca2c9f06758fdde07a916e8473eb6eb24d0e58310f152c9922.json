@@ -1,0 +1,19 @@
+{
+  "value": {
+    "kind": "unreadable",
+    "title": null,
+    "venue": null,
+    "when_text": null,
+    "registration_url": null,
+    "child_name": null,
+    "notes": null,
+    "confidence": 0.95
+  },
+  "latencyMs": 943,
+  "usage": {
+    "input_tokens": 867,
+    "output_tokens": 46,
+    "cache_read_input_tokens": 1123,
+    "cache_creation_input_tokens": 0
+  }
+}

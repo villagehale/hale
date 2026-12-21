@@ -1,0 +1,21 @@
+{
+  "value": {
+    "children": [
+      {
+        "name": "Hugo",
+        "age_months": 36,
+        "age_precision": "years",
+        "date_of_birth": null
+      }
+    ],
+    "postal_code": "M6K 3P6",
+    "confidence": 0.9
+  },
+  "latencyMs": 2864,
+  "usage": {
+    "input_tokens": 41,
+    "output_tokens": 266,
+    "cache_read_input_tokens": 2102,
+    "cache_creation_input_tokens": 0
+  }
+}

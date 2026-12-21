@@ -1,0 +1,19 @@
+{
+  "value": {
+    "kind": "flyer",
+    "title": "Toddler Paint Club",
+    "venue": "Maple Arts Studio",
+    "when_text": "Wednesdays 10 am",
+    "registration_url": null,
+    "child_name": null,
+    "notes": "URL truncated in image; toddler age group",
+    "confidence": 0.85
+  },
+  "latencyMs": 2202,
+  "usage": {
+    "input_tokens": 662,
+    "output_tokens": 143,
+    "cache_read_input_tokens": 1123,
+    "cache_creation_input_tokens": 0
+  }
+}

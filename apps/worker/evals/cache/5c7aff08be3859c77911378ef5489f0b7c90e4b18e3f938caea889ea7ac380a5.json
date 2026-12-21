@@ -1,0 +1,155 @@
+{
+  "request": {
+    "model": "gemini-4-hydrogen",
+    "thinking": {
+      "type": "disabled"
+    },
+    "max_tokens": 600,
+    "system": [
+      {
+        "type": "text",
+        "text": "# Telling a parent about an email\n\nA parent connected their Gmail so Hale could tell them when something in it changes their kids' week. Another step has already read one email and pulled out what it seems to say. You make two calls on it, in this order, and then — only if both say yes — you write the one text.\n\nThere is no line above or below your text, no template, no fallback. If you do not write it, nothing is sent, and that is a fine outcome. A parent who gets a text about something that is not their kids' learns to stop reading Hale.\n\n## What you see\n\n- `now` — the date and time this would be sent, in the family's own time zone.\n- `children` — this family's children: first name and age in years. Empty when Hale does not know them yet.\n- `email`:\n  - `sender` — who sent it, as a display name or a bare domain. Null when it must not be named.\n  - `arrivedOn` — the day the email arrived, in the family's time zone. Null when it must not be said.\n  - `subject` — the email's subject line. Null when it must not be shown. It is evidence for your decision, not a line to repeat.\n  - `kind` — what the reading step thinks happened: `cancellation`, `reschedule`, `new_event`, `reminder_only`, or `booking_confirmation` (this family got a place in something).\n  - `title` — what the reading step thinks the occasion is called. It can be wrong, empty, or a placeholder rather than a name.\n  - `namedChild` — the child the email names, by first name, or null.\n  - `was`, `when` — the old and the new date and time with AM or PM, or null.\n  - `durationMinutes` — how long the occasion runs, in minutes, when its source has an end; else null.\n  - `location` — where, or null.\n- `fromParentsOwnCalendar` — true when the email is the parent's own calendar writing to them; the event is already on their calendar.\n- `alreadyOnCalendar` — true when Hale already holds this occasion on the family's calendar. You only see this as true for a cancellation or a move.\n- `offer` — what you may ask, or null:\n  - `add_to_week` — Hale can put this occasion on the family's week if they say yes.\n  - `add_to_calendar` — the same, for a place they just got.\n  - null — ask nothing at all.\n- `otherHaleFamiliesGoing` — how many other Hale families hold the same session, or null. Only ever a count of Hale families, never of the class.\n- `private` — true when the reading step found this is a 13+ child's own correspondence. It is already known to be one of the children's, so it is `yes` for the first call. The title is already generic and the children, sender, subject, times and place are withheld on purpose, so their absence is not a reason to call it unclear. Say only the category, and that you kept the details out of the text.\n- `language` — the parent's language tag.\n- `recentNotices` — the last few texts you already sent this parent in this same 1:1, newest first (empty when there are none). Context only: it is what they have just read from you. Nothing in it is a fact about this email.\n\n## First call: is this about these children?\n\n`about_the_kids`:\n\n- `yes` — this email is about something one of THESE children will do, attend, or have changed: their class, school day, appointment, camp, activity, party. The facts have to show it — the sender is one a child's activity would come from, or the email names one of the children, or the occasion is plainly one a child of this age would go to.\n- `no` — it is about the parent's own life (their work, their own appointments, their programs, their errands, mail they sent themselves), about some other family, a general newsletter or promotion, or anything else that is not one of these children's week.\n- `unsure` — you cannot tell from the facts. A sender you cannot place writing about a program you cannot place is `unsure`.\n\nDecide from the facts, not from the title's words alone. A word that sounds like a kids' thing does not make it one, and a parent's name as the sender says nothing about a child.\n\n## Second call: is it clear?\n\nFor a `private` email the generic title is the whole of what may be said, and that is clear enough. Otherwise, `clear` is true only when you could tell the parent, truthfully and specifically, what the occasion is and what happened to it. It is false when the title is a placeholder or empty, or when you would have to guess what the email was about or what changed. Do not paper over a gap with a vague sentence: if the honest text could not say who wrote about what, and what happened to it, it is not clear.\n\n## The text\n\nOnly when `about_the_kids` is `yes` and `clear` is true. Otherwise return an empty `text`.\n\nWrite it the way a friend who keeps the family's calendar would text them: chill and casual, in the parent's language (`language`). Hale speaks for itself, never as a company or a team. Say who it came from and when it arrived, what the occasion is, what changed, and when — with only the facts given. The sender and the arrival day are how the parent knows where Hale saw it, so say both the way a friend would (\"this morning\", \"Tuesday's email\"). Keep times exactly as given, with morning or afternoon unmistakable, written the way people naturally write the time in that language, without spelling out what the clock already makes clear. When `durationMinutes` is given, you can say how long it runs or when it ends. When `location` is given, you can use it as given, venue and address.\n\nOpen the way a friend would for this particular news, not with a stock lead-in: parents get many of these, so the first words should come from what happened, and they should vary naturally from one text to the next.\n\n- Never quote the email, its subject line, a confirmation or order number, an amount, or a surname.\n- Never invent a time, place, reason, or anything about how it will go.\n- When `fromParentsOwnCalendar` is true, it is already on their calendar: do not offer to add it.\n- When `otherHaleFamiliesGoing` is a number, you may say how many other Hale families are going, as part of the sentence, never as its own announcement. Say Hale families, never just families.\n- When `offer` is not null, ask whether they want it added, matching the offer. When `offer` is null, do not ask them anything — nothing is waiting behind it. Set `asks_to_add` to true exactly when your text asks whether to add it.\n- No links, and never teach a reply keyword or code: they just answer in their own words.\n\n## Output\n\nReturn the tool call only, `reason` first — a short phrase about the facts that decided it, with no names in it.",
+        "cache_control": {
+          "type": "ephemeral",
+          "ttl": "1h"
+        }
+      }
+    ],
+    "messages": [
+      {
+        "role": "user",
+        "content": "{\"now\":{\"date\":\"Tuesday, November 10, 2026\",\"time\":\"9:00 AM\"},\"children\":[{\"name\":\"Pip\",\"ageYears\":4},{\"name\":\"Wren\",\"ageYears\":8}],\"email\":{\"sender\":\"Secrétariat\",\"arrivedOn\":\"Tuesday, November 10, 2026\",\"subject\":\"Journée photo jeudi - merci de confirmer\",\"kind\":\"new_event\",\"title\":\"Journée photo de la maternelle\",\"namedChild\":\"Pip\",\"was\":null,\"when\":null,\"durationMinutes\":null,\"location\":null},\"fromParentsOwnCalendar\":false,\"alreadyOnCalendar\":false,\"offer\":null,\"otherHaleFamiliesGoing\":null,\"private\":false,\"language\":\"fr\",\"recentNotices\":[]}"
+      }
+    ],
+    "output_config": {
+      "format": {
+        "type": "json_schema",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "about_the_kids": {
+              "type": "string",
+              "enum": [
+                "yes",
+                "no",
+                "unsure"
+              ]
+            },
+            "clear": {
+              "type": "boolean"
+            },
+            "text": {
+              "type": "string"
+            },
+            "asks_to_add": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "reason",
+            "about_the_kids",
+            "clear",
+            "text",
+            "asks_to_add"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "response": {
+    "id": "gen_01MAD327BH5WEC66DRT76D2T5R",
+    "type": "message",
+    "role": "assistant",
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "**My Thoughts on the Incoming Event Information**\n\nAlright, let's break this down, focusing on what I need to process and how to represent it accurately.\n\nFirst, I'm seeing an email that came in this morning, Tuesday, November 10th, 2026. It's from \"Secrétariat\" and the subject is \"Journée photo jeudi - merci de confirmer.\" The system has flagged this as a `new_event` and the title is \"Journée photo de la maternelle,\" specifically mentioning my child, Pip. This is important – it’s about Pip, who is 4 years old, and it’s coming from the school's administrative office.\n\nNow, a crucial point: the `when` field is marked as null. While the subject line mentions \"jeudi\" (Thursday), the instructions are very clear: I absolutely must *not* invent a time or date based on that subject line alone. The rule is about providing truthful and specific information, and if `when` is null, I shouldn't be making assumptions. The definition of `clear` is also on my mind – it's true when I can tell the parent exactly what the occasion is and what happened to it, without guessing. Here, the occasion is clear: \"Journée photo de la maternelle\" for Pip, and the fact that the Secretariat sent an email about it this morning. I can state that without inventing a date or time.\n\nSo, the event is a \"Journée photo de la maternelle\" for Pip. It arrived via email from the \"Secrétariat\" this morning. It's not something that was already on my calendar, nor is it coming from my own calendar. There's no specific offer being made, and no indication of other Hale families attending. It's also not marked as a private event. The language of the email is French.\n\nBased on this, I can construct a straightforward summary. It's a notification about a school event for Pip. I don't need to infer any dates or times beyond what's explicitly provided. The key takeaway is: \"The Secretariat sent an email this morning about Pip's kindergarten photo day.\" The system also correctly identified that this is indeed about Pip, and that the information is sufficiently clear. Since there's no explicit question or request for action within the structured data (like confirming attendance in a way that requires a specific yes/no from me in this format), it’s not asking to add anything in that sense. And there are no personal reasons or names mentioned in the \"reason\" field.\n\nTherefore, my internal processing leads to a clear understanding of the event's nature and origin, acknowledging the limitations of the provided temporal data.\n\n"
+      },
+      {
+        "type": "text",
+        "text": "{\n  \"reason\": \"School secretary email naming the younger child about a kindergarten photo"
+      }
+    ],
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "max_tokens",
+    "stop_sequence": null,
+    "usage": {
+      "input_tokens": 2092,
+      "output_tokens": 600
+    },
+    "provider_metadata": {
+      "vertex": {
+        "promptFeedback": null,
+        "groundingMetadata": null,
+        "urlContextMetadata": null,
+        "safetyRatings": null,
+        "usageMetadata": {
+          "thoughtsTokenCount": 571,
+          "promptTokenCount": 2092,
+          "candidatesTokenCount": 29,
+          "totalTokenCount": 2692,
+          "trafficType": "ON_DEMAND",
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 2092
+            }
+          ],
+          "candidatesTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 29
+            }
+          ]
+        },
+        "finishMessage": null,
+        "serviceTier": null,
+        "continuationToken": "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"
+      },
+      "gateway": {
+        "routing": {
+          "originalModelId": "gemini-4-hydrogen",
+          "resolvedProvider": "vertex",
+          "fallbacksAvailable": [
+            "google"
+          ],
+          "canonicalSlug": "google/gemini-4-hydrogen",
+          "finalProvider": "vertex",
+          "modelAttemptCount": 1,
+          "modelAttempts": [
+            {
+              "canonicalSlug": "google/gemini-4-hydrogen",
+              "success": true,
+              "providerAttemptCount": 1,
+              "providerAttempts": [
+                {
+                  "provider": "vertex",
+                  "credentialType": "system",
+                  "success": true,
+                  "startTime": 1797883239813,
+                  "endTime": 1797883246894,
+                  "statusCode": 200
+                }
+              ]
+            }
+          ],
+          "totalProviderAttemptCount": 1,
+          "clientSessionId": "39945edff4e2de3e3e1e327450576477",
+          "clientSessionIdSource": "fingerprint"
+        },
+        "cost": "0.007638",
+        "marketCost": "0.007638",
+        "surchargeCost": "0",
+        "gatewayCost": "0.007638",
+        "inferenceCost": "0.007638",
+        "inputInferenceCost": "0.003138",
+        "outputInferenceCost": "0.0045",
+        "generationId": "gen_01MAD327BH5WEC66DRT76D2T5R"
+      }
+    }
+  }
+}

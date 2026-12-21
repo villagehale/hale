@@ -1,0 +1,21 @@
+{
+  "value": {
+    "children": [
+      {
+        "name": "Ravi",
+        "age_months": 60,
+        "age_precision": "years",
+        "date_of_birth": null
+      }
+    ],
+    "postal_code": "M4K 1N2",
+    "confidence": 0.98
+  },
+  "latencyMs": 857,
+  "usage": {
+    "input_tokens": 52,
+    "output_tokens": 54,
+    "cache_read_input_tokens": 2102,
+    "cache_creation_input_tokens": 0
+  }
+}

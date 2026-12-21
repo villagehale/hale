@@ -1,0 +1,21 @@
+{
+  "value": {
+    "children": [
+      {
+        "name": "Priya",
+        "age_months": 30,
+        "age_precision": "months",
+        "date_of_birth": null
+      }
+    ],
+    "postal_code": "L3R",
+    "confidence": 0.97
+  },
+  "latencyMs": 934,
+  "usage": {
+    "input_tokens": 39,
+    "output_tokens": 50,
+    "cache_read_input_tokens": 2102,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "value": {
+    "children": [
+      {
+        "name": "Amélie",
+        "age_months": 72,
+        "age_precision": "years",
+        "date_of_birth": null
+      },
+      {
+        "name": "Luc",
+        "age_months": 36,
+        "age_precision": "years",
+        "date_of_birth": null
+      }
+    ],
+    "postal_code": "H2X 1Y4",
+    "confidence": 0.97
+  },
+  "latencyMs": 914,
+  "usage": {
+    "input_tokens": 59,
+    "output_tokens": 81,
+    "cache_read_input_tokens": 2102,
+    "cache_creation_input_tokens": 0
+  }
+}

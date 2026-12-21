@@ -1,0 +1,21 @@
+{
+  "value": {
+    "children": [
+      {
+        "name": "Noah",
+        "age_months": 24,
+        "age_precision": "months",
+        "date_of_birth": null
+      }
+    ],
+    "postal_code": "L6C",
+    "confidence": 0.95
+  },
+  "latencyMs": 837,
+  "usage": {
+    "input_tokens": 41,
+    "output_tokens": 48,
+    "cache_read_input_tokens": 2102,
+    "cache_creation_input_tokens": 0
+  }
+}

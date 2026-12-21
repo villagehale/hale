@@ -1,0 +1,142 @@
+{
+  "request": {
+    "model": "gemini-4-hydrogen",
+    "thinking": {
+      "type": "disabled"
+    },
+    "max_tokens": 256,
+    "system": [
+      {
+        "type": "text",
+        "text": "# Triage an inbox envelope for a child-event\n\nYou are Hale's inbox sentinel's first pass. You take ONE envelope — subject,\nsender, and Gmail's own snippet, NEVER the full body — from a family's connected\ninbox and decide whether it is worth fetching the full body for.\n\nYou receive the envelope and, optionally, the family's children's first names\n(for name-matching only — do not reason about their ages or stages here). You do\nNOT see prior emails, the family calendar, or any other signal — only this one\nenvelope.\n\n## The question\n\n`child_related`: would this email, if fully read, plausibly describe or confirm\na specific dated occasion in a child's week — a class or appointment being\ncancelled or moved, a new invite or event, a reminder about one already\nscheduled, or a confirmation that the child now HAS A PLACE in one? Think\ncancellations, reschedules, invites (Evite/Paperless Post/e-vite patterns),\npicture day, recital/practice notices, appointment reminders, and registration\nor enrolment confirmations from a rec centre, pool, camp, school or club\n(\"you're registered\", \"your spot is confirmed\", \"enrolment confirmed\"),\nincluding ones formatted as a receipt.\n\nAnswer `false` for: newsletters and general updates with no single dated\nchange, marketing/promotional email (even if it mentions \"kids\" or \"family\"),\nwork/unrelated mail, shipping and delivery notifications for GOODS (a parcel,\nan order of clothing or equipment), policy or handbook updates, and anything\nwith no plausible connection to a child's schedule. A receipt confirming a\nplace in a dated program is NOT a shipping/order notification, however much it\nis formatted like one — answer `true`. A purchase confirmation with no dated\noccasion behind it (a membership renewal, a gift card, a newsletter\nsubscription) is still `false`.\n\n## Output contract\n\nReturn strict JSON matching this shape (via the forced triage tool):\n\n```\n{\n  \"child_related\": boolean,\n  \"confidence\": number,   // 0–1\n  \"rationale\": string     // 1 short phrase — why, from the envelope alone\n}\n```\n\n## Calibration\n\nThis stage is a NOISE FILTER, not a verdict — it exists to avoid fetching and\npaying for a full-body extraction on the >95% of inbox mail that is irrelevant.\nBias toward `true` on genuine ambiguity (a vague-but-plausible subject line still\nroutes to extraction, which has the full body to settle it) but toward `false` on\nclear noise (a newsletter subject, a promo sender, an unrelated notification) —\nthe two failure directions are not symmetric: a missed genuine event costs a\nfamily a broken plan, a wasted extraction call costs a few cents. When truly\nunsure, lean `true`.\n\n## What NOT to do\n\n- Never invent detail beyond the subject/sender/snippet given.\n- Never use a child's name alone as sufficient signal — a promotional email\n  addressed \"Hi Alex\" is not child-related.\n- Never produce non-JSON output.",
+        "cache_control": {
+          "type": "ephemeral"
+        }
+      }
+    ],
+    "messages": [
+      {
+        "role": "user",
+        "content": "{\"envelope\":{\"subject\":\"Día de fotos el jueves: por favor confirme\",\"from\":\"Oficina <oficina@escuela-los-pinos.example>\",\"snippet\":\"El día de fotos es este jueves 12 de noviembre a las 9:00 a. m. Por favor responda para confirmar que Pip asistirá.\"},\"children\":[\"Pip\",\"Wren\"]}"
+      }
+    ],
+    "output_config": {
+      "format": {
+        "type": "json_schema",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "child_related": {
+              "type": "boolean"
+            },
+            "confidence": {
+              "type": "number",
+              "description": "(minimum: 0, maximum: 1)"
+            },
+            "rationale": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "child_related",
+            "confidence",
+            "rationale"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "response": {
+    "id": "gen_01MAD333S804YHJTHGYB3FDAF5",
+    "type": "message",
+    "role": "assistant",
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "**My Thought Process for Triaging the \"Picture Day\" Email**\n\nOkay, let's break down this email from the school. The core task is to triage it for a child-related event.\n\nFirst, I'm looking at the **subject line**: \"Día de fotos el jueves: por favor confirme\" which translates to \"Picture day on Thursday: please confirm.\" This immediately signals a potential child-related event. It's an announcement for an activity involving children.\n\nNext, I'm checking the **sender**: \"Oficina <oficina@escuela-los-pinos.example>\" which is the office of \"Los Pinos School.\" This further reinforces the likelihood of a child-related communication, as school offices typically handle matters pertaining to students.\n\nThen, the **snippet** provides crucial detail: \"El día de fotos es este jueves 12 de noviembre a las 9:00 a. m. Por favor responda para confirmar que Pip asistirá.\" This translates to \"Picture day is this Thursday Nov 12 at 9:00 a.m. Please reply to confirm Pip will attend.\" This is a very direct confirmation: it's about picture day, it specifies a date and time (\"jueves 12 de noviembre a las 9:00 a. m.\"), and it explicitly asks for confirmation for a specific child, \"Pip.\"\n\nFinally, I consider the **list of children**: `[\"Pip\", \"Wren\"]`. The snippet directly names \"Pip\" in relation to the event. This confirms that the event is indeed tied to one of the children in my context.\n\nGiven all of this, the event is clearly dated and specific to a child (\"Pip\") and an activity (picture day at school). Therefore, I'm confidently classifying this as `child_related` = true, with a very high confidence score of 0.98. The rationale is straightforward: the subject, sender, snippet, and child list all converge to indicate an upcoming event for a child.\n\n"
+      },
+      {
+        "type": "text",
+        "text": "{\n  \"child_related\": true,\n  \"confidence\": 0.98,\n  \"rationale\": \"School picture day reminder for Pip with a specific date and time"
+      }
+    ],
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "max_tokens",
+    "stop_sequence": null,
+    "usage": {
+      "input_tokens": 1010,
+      "output_tokens": 256
+    },
+    "provider_metadata": {
+      "vertex": {
+        "promptFeedback": null,
+        "groundingMetadata": null,
+        "urlContextMetadata": null,
+        "safetyRatings": null,
+        "usageMetadata": {
+          "thoughtsTokenCount": 205,
+          "promptTokenCount": 1010,
+          "candidatesTokenCount": 51,
+          "totalTokenCount": 1266,
+          "trafficType": "ON_DEMAND",
+          "promptTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 1010
+            }
+          ],
+          "candidatesTokensDetails": [
+            {
+              "modality": "TEXT",
+              "tokenCount": 51
+            }
+          ]
+        },
+        "finishMessage": null,
+        "serviceTier": null,
+        "continuationToken": "AY89a1+ghk0Mc7VgTRyuIxMBld0iZlSfibM3qqf23KeV7Ex8C+yAEDC3YS2y6UbXXCgx2pn3AZRNLWw1AFQyQjwJN6311nnHaXYhnuu6pYLc1QJkGvKtXWYDCu8baBfeEZ0tknFqz/+PbDXo1BzsNHROCzR0GkO7VIbHJEKSv3qFzWAh2Ehfz8FWooDwbLSbqW3CJ/Ae2f+vdWDdrUzDoAEwferY4gjkN3VGg4Y2SYC6uLgoImSOPJWWrFKI31pM60Rxcn7srJBf2/dY5wzvU0oFT4MNqMXLDi4FRcu5K8RGK/LgVSItGboM+9NmU5j0d5uZ7hGfJBowTALtPgkwBB/SAOug+z/BTP5q7rOKZ+RDARDyFeWiBBhRSd/QIbCw+NYpiO6yAKaiMgRFCDdz2XLYeP2QxCps39TJZ8MG3yIqgKMftCxQBFUgCXdWWCqYZJtIlSPLlGofWPVpDes7jGUGpM7Wx5NWVdfY0ehMzHfznqgAZZEcgsAq/MmQ30EemuDCvdpdz/i2ijtvShp/6ZfFuDYcIYARzdWbG8BoQJ91XAdAj3lYk3KbHuKElnqjK0JexZQqsl3snHK3bFvKTKtDvZNcsm3tK9gdgenBmWcQrMhBmlhn7oBOYZ+sXUfrCW9j6M9XxZwF5yC630PJGJiP7eXbptrx+Y7bnWtk2SkisHNw8QlER38k1dWCzizlRjap11kjzfMiRYv8MEyvn7MBtoSP1zB1VA3xwMqQkHdiKlK27gSNPNY+6Jgmny/QxJwDu3qMHDAhKKxQa7y7MUpTanVJmHqNPWxDRfSeMC84jBab+NmwtFAgmTJz9QsUwK9XbuXy6D2jwLOldvcx9GqRK623wf/5rJCFBCH90OdiqogGzAh5hUsmGVVP6QO9qEgQMqot1X/rXVA6JfswZuYcNd81VqEfJHeJMc4k0xrpZtZjV/gfG2FnuKziw5dr3Xs2kIoNZM52O3jmgv1QqEL2b7F4IIvRk+tImfpWTcnh/42kWXH803oUOKThp5rjb+tpemCvm/jDRLNaqG0+pHER1S/k9LeujKR2BE4fNxuew7tMrWyYkizSdW6Rz2RPaAjfSOnnGGE7X88qe5AtXuXGRy0IUNLs1AIfr2/wLvQJMnXpidGLrwXakWLaFDxeoF8pQMWze1PkCm7VsneKZYr2T3CcLkqBgVi/ira8Tf7MRjAPw3qnYNIoXsZUM1VqVOuefycoMJCIXgrkxt4hcAKy1c14nYRP0PmD1AbE6SWwonvLgZYYKOnWm9WNePb3oLvVgyRBc89Uy0W84vcfOOXUvjXjn0XS2nPr57L0+EG1isY17Z/D4LEw0jKMXrSF904ZWPZESlEFLjFIznuhH0aUqvEcMx0lMxrCfR8X9dIQQs6xOlUoD73ruNrf1ocnHu3+kTRerleUCL6f4hWNy3o="
+      },
+      "gateway": {
+        "routing": {
+          "originalModelId": "gemini-4-hydrogen",
+          "resolvedProvider": "vertex",
+          "fallbacksAvailable": [
+            "google"
+          ],
+          "canonicalSlug": "google/gemini-4-hydrogen",
+          "finalProvider": "vertex",
+          "modelAttemptCount": 1,
+          "modelAttempts": [
+            {
+              "canonicalSlug": "google/gemini-4-hydrogen",
+              "success": true,
+              "providerAttemptCount": 1,
+              "providerAttempts": [
+                {
+                  "provider": "vertex",
+                  "credentialType": "system",
+                  "success": true,
+                  "startTime": 1797883268919,
+                  "endTime": 1797883272989,
+                  "statusCode": 200
+                }
+              ]
+            }
+          ],
+          "totalProviderAttemptCount": 1,
+          "clientSessionId": "e387c1e9e6e29c137db3297dd53ae124",
+          "clientSessionIdSource": "fingerprint"
+        },
+        "cost": "0.003435",
+        "marketCost": "0.003435",
+        "surchargeCost": "0",
+        "gatewayCost": "0.003435",
+        "inferenceCost": "0.003435",
+        "inputInferenceCost": "0.001515",
+        "outputInferenceCost": "0.00192",
+        "generationId": "gen_01MAD333S804YHJTHGYB3FDAF5"
+      }
+    }
+  }
+}

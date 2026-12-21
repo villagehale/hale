@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reasoning": "The parent is correcting the day for the art class that Hale is currently working on—changing it from Saturday to Sunday. This is a direct modification to what Hale is already handling, so it must be handed back for Hale to process the update.",
+    "verdict": "hand_back",
+    "reply": ""
+  },
+  "latencyMs": 1005,
+  "usage": {
+    "input_tokens": 1165,
+    "output_tokens": 72,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

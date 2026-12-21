@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reasoning": "This is a health and safety concern about a child's fever that requires medical judgment, not factual information about the family. This is a question about the world (medical advice) that stands alone from the text Hale is working on.",
+    "verdict": "answer",
+    "reply": ""
+  },
+  "latencyMs": 916,
+  "usage": {
+    "input_tokens": 1178,
+    "output_tokens": 63,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

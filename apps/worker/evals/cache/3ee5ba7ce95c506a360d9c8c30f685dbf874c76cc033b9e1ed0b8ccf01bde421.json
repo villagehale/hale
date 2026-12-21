@@ -1,0 +1,27 @@
+{
+  "value": {
+    "children": [
+      {
+        "name": "Theo",
+        "age_months": 42,
+        "age_precision": "months",
+        "date_of_birth": null
+      },
+      {
+        "name": "Nina",
+        "age_months": 72,
+        "age_precision": "months",
+        "date_of_birth": null
+      }
+    ],
+    "postal_code": "K1A 0B1",
+    "confidence": 0.97
+  },
+  "latencyMs": 1920,
+  "usage": {
+    "input_tokens": 51,
+    "output_tokens": 213,
+    "cache_read_input_tokens": 2102,
+    "cache_creation_input_tokens": 0
+  }
+}

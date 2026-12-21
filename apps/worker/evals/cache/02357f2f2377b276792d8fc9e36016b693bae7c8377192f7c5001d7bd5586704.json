@@ -1,0 +1,14 @@
+{
+  "value": {
+    "children": [],
+    "postal_code": null,
+    "confidence": 0.05
+  },
+  "latencyMs": 857,
+  "usage": {
+    "input_tokens": 31,
+    "output_tokens": 20,
+    "cache_read_input_tokens": 2102,
+    "cache_creation_input_tokens": 0
+  }
+}

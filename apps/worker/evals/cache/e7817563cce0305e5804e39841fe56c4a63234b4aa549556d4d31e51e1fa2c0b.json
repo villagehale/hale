@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reasoning": "The parent just said 'thanks!' which is a closing acknowledgment that doesn't add information, ask a question, or require any action. This should be handed back to Hale to handle in turn.",
+    "verdict": "hand_back",
+    "reply": ""
+  },
+  "latencyMs": 928,
+  "usage": {
+    "input_tokens": 1163,
+    "output_tokens": 59,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

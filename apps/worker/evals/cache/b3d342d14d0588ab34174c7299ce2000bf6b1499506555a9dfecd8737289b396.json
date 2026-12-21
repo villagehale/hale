@@ -1,0 +1,27 @@
+{
+  "value": {
+    "children": [
+      {
+        "name": null,
+        "age_months": 48,
+        "age_precision": "years",
+        "date_of_birth": null
+      },
+      {
+        "name": null,
+        "age_months": 12,
+        "age_precision": "years",
+        "date_of_birth": null
+      }
+    ],
+    "postal_code": null,
+    "confidence": 0.95
+  },
+  "latencyMs": 1080,
+  "usage": {
+    "input_tokens": 30,
+    "output_tokens": 71,
+    "cache_read_input_tokens": 2102,
+    "cache_creation_input_tokens": 0
+  }
+}

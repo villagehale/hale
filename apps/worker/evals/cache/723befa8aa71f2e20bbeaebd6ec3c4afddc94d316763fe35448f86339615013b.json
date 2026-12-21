@@ -1,0 +1,15 @@
+{
+  "value": {
+    "intent": "assent",
+    "verbatim": "yep!",
+    "rationale": "\"yep!\" is an unambiguous affirmative",
+    "confidence": 0.99
+  },
+  "latencyMs": 894,
+  "usage": {
+    "input_tokens": 29,
+    "output_tokens": 40,
+    "cache_read_input_tokens": 1121,
+    "cache_creation_input_tokens": 0
+  }
+}

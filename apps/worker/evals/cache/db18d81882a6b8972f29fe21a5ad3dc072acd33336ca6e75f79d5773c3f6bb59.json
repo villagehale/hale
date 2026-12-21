@@ -1,0 +1,19 @@
+{
+  "value": {
+    "kind": "permission_slip",
+    "title": "Kindergarten field trip",
+    "venue": "Science Centre",
+    "when_text": "Thursday, October 22, 2026 — bus leaves 9:00 am, back by 2:30 pm",
+    "registration_url": null,
+    "child_name": "Mia",
+    "notes": "Cost: $12; signed slip due by October 15",
+    "confidence": 0.99
+  },
+  "latencyMs": 1800,
+  "usage": {
+    "input_tokens": 1615,
+    "output_tokens": 91,
+    "cache_read_input_tokens": 1123,
+    "cache_creation_input_tokens": 0
+  }
+}

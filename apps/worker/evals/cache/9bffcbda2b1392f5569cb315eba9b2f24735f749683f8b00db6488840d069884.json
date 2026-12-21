@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reasoning": "The text asks Hale to add (book) a dentist appointment for Ada. This is a request to do something, which falls under the hand_back category.",
+    "verdict": "hand_back",
+    "reply": ""
+  },
+  "latencyMs": 776,
+  "usage": {
+    "input_tokens": 1171,
+    "output_tokens": 51,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

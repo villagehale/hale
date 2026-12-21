@@ -1,0 +1,27 @@
+{
+  "value": {
+    "children": [
+      {
+        "name": "Max",
+        "age_months": 48,
+        "age_precision": "years",
+        "date_of_birth": null
+      },
+      {
+        "name": "Mia",
+        "age_months": 18,
+        "age_precision": "months",
+        "date_of_birth": null
+      }
+    ],
+    "postal_code": "L3R",
+    "confidence": 0.97
+  },
+  "latencyMs": 1082,
+  "usage": {
+    "input_tokens": 42,
+    "output_tokens": 75,
+    "cache_read_input_tokens": 2102,
+    "cache_creation_input_tokens": 0
+  }
+}

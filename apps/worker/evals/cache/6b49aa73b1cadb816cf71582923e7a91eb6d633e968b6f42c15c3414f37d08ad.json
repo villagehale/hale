@@ -1,0 +1,14 @@
+{
+  "value": {
+    "reasoning": "This text asks Hale to find a piano teacher for Milo, which is a request to do something (search/find). This falls under actions Hale needs to handle, and it also relates to what Hale is currently working on—finding activities for the kids. This should be handed back to be answered in proper sequence.",
+    "verdict": "hand_back",
+    "reply": ""
+  },
+  "latencyMs": 1138,
+  "usage": {
+    "input_tokens": 1172,
+    "output_tokens": 87,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}
