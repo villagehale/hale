@@ -1,5 +1,10 @@
 import { createHash } from 'node:crypto';
-import { type AgentClient, type LaneConfig, pickLane, withoutThinking } from '@hale/agent';
+import {
+  type AgentClient,
+  type LaneConfig,
+  geminiHydrogenLane,
+  withoutThinking,
+} from '@hale/agent';
 import { type Database, schema } from '@hale/db';
 import { deriveStage } from '@hale/types';
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
@@ -146,7 +151,9 @@ async function splitStored(
   }
 
   const skill = await loadKidItemClassifierSkill();
-  const lane = pickLane(skill.meta.task);
+  // The skill's task stays `screen`. This call is Gemini 4 hydrogen. The Jev
+  // first pass and the Bedrock Haiku escalation are unchanged.
+  const lane = geminiHydrogenLane();
   const skillHash = sha256(`${skill.meta.task}\n${skill.instructions}`);
   const model = lane.model;
   const context = kidSkillInputFor([], ports.children, ports.notMineHints, input.now);

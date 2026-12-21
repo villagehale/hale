@@ -1,4 +1,4 @@
-import { type AgentClient, HAIKU_MODEL } from '@hale/agent';
+import { type AgentClient, GEMINI_HYDROGEN_MODEL } from '@hale/agent';
 import { schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -201,7 +201,7 @@ describe('first-pass hybrid judge', () => {
     expect(judged[0]).toMatchObject({ verdict: 'kid' });
     expect(jev.calls).toHaveLength(0);
     const [row] = await stored();
-    expect(row).toMatchObject({ verdict: 'kid', model: HAIKU_MODEL });
+    expect(row).toMatchObject({ verdict: 'kid', model: GEMINI_HYDROGEN_MODEL });
     const sample = await sampleFirstPassDecisions(db.database, { since: NOW });
     expect(sample.filter((entry) => entry.familyId === familyId)).toEqual([]);
     current.calls.length = 0;
@@ -233,7 +233,7 @@ describe('first-pass hybrid judge', () => {
     const rows = await stored();
     expect(rows.find((row) => row.itemKey === 'key-a')).toMatchObject({
       verdict: 'kid',
-      model: HAIKU_MODEL,
+      model: GEMINI_HYDROGEN_MODEL,
     });
   });
 
@@ -416,11 +416,11 @@ describe('first-pass hybrid judge', () => {
     expect(judged[0]).toMatchObject({ verdict: 'adult' });
     expect(current.calls).toHaveLength(1);
     const [row] = await stored();
-    expect(row?.model).toBe(`current:${HAIKU_MODEL}`);
+    expect(row?.model).toBe(`current:${GEMINI_HYDROGEN_MODEL}`);
     const sample = (await sampleFirstPassDecisions(db.database, { since: NOW })).find(
       (entry) => entry.familyId === familyId,
     );
-    expect(sample).toMatchObject({ escalated: true, model: `current:${HAIKU_MODEL}` });
+    expect(sample).toMatchObject({ escalated: true, model: `current:${GEMINI_HYDROGEN_MODEL}` });
 
     const groupJev = jevAlways('kid', 0.99);
     const groupCurrent = scriptedClient(byText({ soccer: { verdict: 'kid', childName: 'Wren' } }));
@@ -457,6 +457,6 @@ describe('first-pass hybrid judge', () => {
     });
     expect(again[0]).toMatchObject({ verdict: 'kid' });
     expect(current.calls).toHaveLength(1);
-    expect((await stored())[0]).toMatchObject({ verdict: 'kid', model: HAIKU_MODEL });
+    expect((await stored())[0]).toMatchObject({ verdict: 'kid', model: GEMINI_HYDROGEN_MODEL });
   });
 });

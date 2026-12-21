@@ -1,12 +1,15 @@
 import type Anthropic from '@anthropic-ai/sdk';
+import { resolveTaskRoute } from '@hale/agent';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CRON_SWEEP_CLIENT_OPTIONS,
   FIRST_PASS_HAIKU_BUDGET,
+  GEMINI_BACKGROUND_ROUTE,
   HOT_SMS_CLIENT_OPTIONS,
   budgetedAiGateway,
   budgetedFirstPassEscalation,
   firstPassEscalationRoute,
+  geminiBackgroundEnv,
   pipelineClient,
 } from './client';
 import {
@@ -46,6 +49,18 @@ describe('the anthropic client budgets', () => {
 
   it('hands back the same cached instance', () => {
     expect(pipelineClient()).toBe(pipelineClient());
+  });
+
+  it('pins the email-alert and Kat classifier route to Gemini 4 hydrogen', () => {
+    const env = geminiBackgroundEnv({
+      MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: 'bedrock:us.anthropic.claude-sonnet-4-6',
+      GEMINI_API_KEY: 'AQ.test',
+    });
+    expect(env.MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT).toBe(GEMINI_BACKGROUND_ROUTE);
+    expect(resolveTaskRoute('background_classify_extract', env, 'runtime')).toMatchObject({
+      provider: 'gemini',
+      model: 'gemini-4-hydrogen',
+    });
   });
 });
 

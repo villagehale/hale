@@ -37,6 +37,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tsImport } from 'tsx/esm/api';
+import { geminiHydrogenClient } from './lib/gemini-hydrogen-client.mjs';
 import {
   cacheGet,
   cacheKey,
@@ -44,7 +45,6 @@ import {
   cachedToolCall,
   evalRunTag,
   installEvalSpendCap,
-  lazyAnthropic,
   makeCost,
   spendCappedFetch,
   totalUsd,
@@ -256,17 +256,16 @@ async function main() {
 
   const agent = await tsImport(AGENT_SRC, import.meta.url);
   installEvalSpendCap();
-  const getClient = lazyAnthropic('sentinel');
+  const getClient = geminiHydrogenClient(agent, 'sentinel');
   const cost = makeCost();
 
   const triageSkill = await agent.loadSkill(TRIAGE_SKILL_PATH);
   const extractSkill = await agent.loadSkill(EXTRACT_SKILL_PATH);
-  const triageModel = triageJev
-    ? JEV_MODEL
-    : (triageCandidate ?? agent.pickModel(triageSkill.meta.task));
-  const extractModel = agent.pickModel(extractSkill.meta.task);
-  const triageLane = triageJev || triageCandidate ? null : agent.pickLane(triageSkill.meta.task);
-  const extractLane = agent.pickLane(extractSkill.meta.task);
+  const currentLane = agent.geminiHydrogenLane();
+  const triageModel = triageJev ? JEV_MODEL : (triageCandidate ?? currentLane.model);
+  const extractModel = currentLane.model;
+  const triageLane = triageJev || triageCandidate ? null : currentLane;
+  const extractLane = currentLane;
   const allFixtures =
     minSamples === null
       ? FIXTURES

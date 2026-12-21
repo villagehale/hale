@@ -1,4 +1,4 @@
-import { type AgentClient, SPARSE_CACHE_TTL, pickLane } from '@hale/agent';
+import { type AgentClient, SPARSE_CACHE_TTL, geminiHydrogenLane } from '@hale/agent';
 import { type Database, familyEventForParent, schema } from '@hale/db';
 import { TEENAGER_START_MONTHS } from '@hale/types';
 import { and, eq, gte, lt } from 'drizzle-orm';
@@ -389,7 +389,7 @@ export async function composeAppointmentJudgment(
     const { value } = await withLlmContext({ stage: 'notice' }, () =>
       forceToolJson({
         client,
-        lane: pickLane(skill.meta.task),
+        lane: geminiHydrogenLane(),
         system: skill.instructions,
         cacheTtl: SPARSE_CACHE_TTL,
         userMessage: emailAlertAppointmentUserMessage(facts),

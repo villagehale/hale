@@ -32,6 +32,7 @@ import {
   EMAIL_ALERT_NOTICE_BROKEN_CLAIMS,
   EMAIL_ALERT_NOTICE_FIXTURES,
 } from './email-alert-notice-fixtures.mjs';
+import { geminiHydrogenClient } from './lib/gemini-hydrogen-client.mjs';
 import {
   JUDGE_MIN,
   PRICE,
@@ -210,7 +211,7 @@ async function main() {
   const agent = await importTs(AGENT_SRC);
   const notice = await importTs(NOTICE_SRC);
   const skill = await agent.loadSkill(SKILL_PATH);
-  const lane = agent.pickLane(skill.meta.task);
+  const lane = agent.geminiHydrogenLane();
   const judgeModel = await readJudgeModel();
 
   if (dry) {
@@ -219,7 +220,10 @@ async function main() {
   }
 
   installEvalSpendCap();
+  // The writer is Gemini. The rubric judge stays on JUDGE_MODEL, so it keeps
+  // the Anthropic-shaped client. One client would pin the judge to hydrogen.
   const getClient = lazyAnthropic('email-alert-notice');
+  const writerClient = geminiHydrogenClient(agent, 'email-alert-notice');
   const cost = makeCost();
   const judge = makeJudge(
     judgeModel,
@@ -267,7 +271,7 @@ async function main() {
       toolSchema: notice.EMAIL_ALERT_NOTICE_TOOL_SCHEMA,
       maxTokens: notice.EMAIL_ALERT_NOTICE_MAX_TOKENS,
       cachedOnly,
-      getClient,
+      getClient: writerClient,
       cost,
     });
     if (call.miss) {

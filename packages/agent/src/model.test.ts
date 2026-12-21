@@ -4,12 +4,14 @@ import {
   type AgentTask,
   CRISIS_LINE_MODEL,
   DEEPSEEK_MODEL,
+  GEMINI_HYDROGEN_MODEL,
   HAIKU_MODEL,
   JUDGE_MODEL,
   type LaneConfig,
   OPUS_MODEL,
   SONNET_MODEL,
   crisisLineLane,
+  geminiHydrogenLane,
   isAgentTask,
   laneRequestFields,
   pickLane,
@@ -46,6 +48,7 @@ describe('pickModel', () => {
     expect(JUDGE_MODEL).toBe('claude-opus-4-6');
     expect(CRISIS_LINE_MODEL).toBe(SONNET_MODEL);
     expect(DEEPSEEK_MODEL).toBe('deepseek/deepseek-v4.1-flash');
+    expect(GEMINI_HYDROGEN_MODEL).toBe('gemini-4-hydrogen');
   });
 
   it('runs every lane on a Bedrock-routable tier', () => {
@@ -71,6 +74,19 @@ describe('laneRequestFields', () => {
       thinking: { type: 'disabled' },
     });
     expect(withoutThinking(crisisLineLane())).toBeNull();
+  });
+
+  it('sends Gemini 4 hydrogen with thinking off and no effort field', () => {
+    expect(geminiHydrogenLane()).toEqual({
+      model: GEMINI_HYDROGEN_MODEL,
+      thinking: 'disabled',
+      effort: 'low',
+    });
+    expect(laneRequestFields(geminiHydrogenLane())).toEqual({
+      model: GEMINI_HYDROGEN_MODEL,
+      thinking: { type: 'disabled' },
+    });
+    expect(withoutThinking(geminiHydrogenLane())).toBeNull();
   });
 
   it('disables Gateway reasoning, requires ZDR, and omits Claude effort', () => {
@@ -159,6 +175,10 @@ describe('structuredToolChoice', () => {
       disable_parallel_tool_use: true,
     });
     expect(structuredToolChoice(OPUS_MODEL, 'x')).toEqual({
+      type: 'auto',
+      disable_parallel_tool_use: true,
+    });
+    expect(structuredToolChoice(GEMINI_HYDROGEN_MODEL, 'x')).toEqual({
       type: 'auto',
       disable_parallel_tool_use: true,
     });

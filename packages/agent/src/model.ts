@@ -17,6 +17,13 @@ export const SONNET_MODEL = 'claude-sonnet-4-6';
 export const OPUS_MODEL = 'claude-opus-4-6';
 export const DEEPSEEK_MODEL = 'deepseek/deepseek-v4.1-flash';
 /**
+ * Gemini 4 hydrogen on GCP (`generativelanguage.googleapis.com`). Email-alert
+ * and Kat classifier/judge calls use {@link geminiHydrogenLane}. The skill
+ * still declares its task; these call sites override the tier. $1.50 / $7.50
+ * per MTok. Not Gateway Gemini, and not `gemini-3.8-flash`.
+ */
+export const GEMINI_HYDROGEN_MODEL = 'gemini-4-hydrogen';
+/**
  * The crisis said-line writer. Same Bedrock id as {@link SONNET_MODEL}. The
  * `line: 'crisis'` mark is what keeps its request (thinking off, no effort)
  * distinct from a Sonnet task lane.
@@ -35,7 +42,8 @@ export type ModelId =
   | typeof SONNET_MODEL
   | typeof OPUS_MODEL
   | typeof DEEPSEEK_MODEL
-  | typeof CRISIS_LINE_MODEL;
+  | typeof CRISIS_LINE_MODEL
+  | typeof GEMINI_HYDROGEN_MODEL;
 
 /**
  * A skill declares the KIND of work it does, not a model id. The harness picks
@@ -114,6 +122,7 @@ export type Effort = 'low' | 'medium' | 'high' | 'xhigh';
  */
 export type LaneConfig =
   | { model: typeof DEEPSEEK_MODEL; thinking: 'disabled' }
+  | { model: typeof GEMINI_HYDROGEN_MODEL; thinking: 'disabled'; effort: 'low' }
   | { model: typeof HAIKU_MODEL; thinking: 'adaptive'; effort: Effort }
   | { model: typeof HAIKU_MODEL; thinking: 'disabled'; effort: ThinkingOffEffort }
   | { model: typeof SONNET_MODEL; thinking: 'adaptive'; effort: Effort }
@@ -132,6 +141,16 @@ export type AnyLane = LaneConfig | CrisisLineLane;
 
 export function crisisLineLane(): CrisisLineLane {
   return { model: CRISIS_LINE_MODEL, thinking: 'disabled', effort: 'low', line: 'crisis' };
+}
+
+/**
+ * Email-alert writer, appointment judge, sentinel triage/extract, the
+ * kid-item classifier, and the Kat inbound screen. Thinking off so Gemini
+ * uses thinkingLevel low. Jev stays the candidate / first-pass path where it
+ * already was. Not a task-table edit: other skills on these tasks stay put.
+ */
+export function geminiHydrogenLane(): Extract<LaneConfig, { model: typeof GEMINI_HYDROGEN_MODEL }> {
+  return { model: GEMINI_HYDROGEN_MODEL, thinking: 'disabled', effort: 'low' };
 }
 
 /** Thinking-off shapes are a 400 above `high` on every tier that has one. */
@@ -226,6 +245,10 @@ export function laneRequestFields(lane: AnyLane): LaneRequestFields {
       thinking: { type: 'disabled' },
       providerOptions: { gateway: { zeroDataRetention: true } },
     };
+  }
+  // Gemini 4 400s on an effort field. Thinking off is thinkingLevel low.
+  if (lane.model === GEMINI_HYDROGEN_MODEL) {
+    return { model: lane.model, thinking: { type: 'disabled' } };
   }
   // Haiku 4.5 400s on adaptive thinking and on effort. The lane table can still
   // say adaptive; the wire cannot.

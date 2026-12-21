@@ -41,6 +41,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tsImport } from 'tsx/esm/api';
 import { ALLOWED_CATEGORIES, LANE_FIXTURES } from './inbound-lane-fixtures.mjs';
+import { geminiHydrogenClient } from './lib/gemini-hydrogen-client.mjs';
 import {
   cachedToolCall,
   installEvalSpendCap,
@@ -814,13 +815,12 @@ async function runLegacy() {
   const broken = process.argv.includes('--broken');
   const cachedOnly = process.argv.includes('--cached-only');
   installEvalSpendCap();
-  const getClient = lazyAnthropic('inbound-lane');
-  const cost = makeCost();
-
   const agent = await tsImport(AGENT_SRC, import.meta.url);
   const skill = await agent.loadSkill(SKILL_PATH);
-  const model = agent.pickModel(skill.meta.task);
-  const subjectLane = agent.pickLane(skill.meta.task);
+  const subjectLane = agent.geminiHydrogenLane();
+  const model = subjectLane.model;
+  const getClient = geminiHydrogenClient(agent, 'inbound-lane');
+  const cost = makeCost();
 
   const results = [];
   for (const fixture of LANE_FIXTURES) {

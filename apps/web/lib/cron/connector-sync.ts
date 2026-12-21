@@ -69,7 +69,13 @@ import {
 } from '~/lib/integrations/sync';
 import { withConnectorDbLock } from '~/lib/integrations/sync-lock';
 import { decryptTokens } from '~/lib/integrations/token-vault';
-import { budgetedAnthropic, modelConfigured, pipelineClient } from '~/lib/pipeline/client';
+import {
+  budgetedAnthropic,
+  emailAlertClient,
+  geminiBackgroundEnv,
+  modelConfigured,
+  pipelineClient,
+} from '~/lib/pipeline/client';
 import {
   type FamilyChildRef,
   classifyChildEventEmail,
@@ -463,7 +469,11 @@ function calendarKidJudge(injected?: AgentClient):
 }
 
 function kidJudgeClient(): AgentClient {
-  kidJudgeAnthropic ??= budgetedAnthropic(KID_JUDGE_CLIENT_OPTIONS, { stage: 'classify_event' });
+  kidJudgeAnthropic ??= budgetedAnthropic(KID_JUDGE_CLIENT_OPTIONS, {
+    stage: 'classify_event',
+    env: geminiBackgroundEnv(),
+    contextCache: true,
+  });
   return kidJudgeAnthropic;
 }
 
@@ -619,7 +629,7 @@ export function emailAlertPorts(
     classify: async (envelope, familyTimezone) => {
       const { children, candidates } = await loadContext();
       return classifyChildEventEmail(envelope, {
-        client: pipelineClient(),
+        client: emailAlertClient(),
         children,
         fetchBody: (messageId) => fetchGmailMessageBody(messageId, accessToken, googleGetFetch),
         familyTimezone,
@@ -631,9 +641,9 @@ export function emailAlertPorts(
       readParentLanguage(database, { familyId, parentUserId }),
     readAlertBody: (messageId) => fetchGmailMessageBody(messageId, accessToken, googleGetFetch),
     writeNotice: (facts, family, body) =>
-      composeEmailAlertNotice(pipelineClient(), facts, family, body),
+      composeEmailAlertNotice(emailAlertClient(), facts, family, body),
     judgeAppointment: (facts, family) =>
-      composeAppointmentJudgment(pipelineClient(), facts, family, facts.email.kind),
+      composeAppointmentJudgment(emailAlertClient(), facts, family, facts.email.kind),
     rereadEnvelope: (messageId) => readGmailAlertEnvelope(googleGetFetch, accessToken, messageId),
     screenFamily: (envelope: {
       subject: string;

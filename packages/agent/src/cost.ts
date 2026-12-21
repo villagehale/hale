@@ -1,5 +1,12 @@
 import type { AgentUsage } from './agent.js';
-import { DEEPSEEK_MODEL, HAIKU_MODEL, type ModelId, OPUS_MODEL, SONNET_MODEL } from './model.js';
+import {
+  DEEPSEEK_MODEL,
+  GEMINI_HYDROGEN_MODEL,
+  HAIKU_MODEL,
+  type ModelId,
+  OPUS_MODEL,
+  SONNET_MODEL,
+} from './model.js';
 
 /**
  * The one place a token becomes a dollar. Both processes price through here —
@@ -16,6 +23,8 @@ import { DEEPSEEK_MODEL, HAIKU_MODEL, type ModelId, OPUS_MODEL, SONNET_MODEL } f
  * {@link CRISIS_LINE_MODEL} are the same id, so one rate covers both.
  * DeepSeek V4.1 Flash is priced from its Vercel AI Gateway model page at
  * $0.15 input / $0.60 output / $0.003 cached input per MTok.
+ * Gemini 4 hydrogen is $1.50 / $7.50 per MTok (gemini-provider.mjs). Cache
+ * reads and writes use the same multipliers as the Claude cards.
  * Hardcoded by design — billing accuracy is a point-in-time estimate, not a
  * live lookup; rotate these constants when public pricing changes. Keyed by
  * ModelId so a new tier in model.ts cannot ship without its rate.
@@ -37,6 +46,7 @@ const RATES: Record<ModelId, ModelRate> = {
     cacheReadPerMTok: 0.003,
     cacheWritePerMTok: 0.15,
   },
+  [GEMINI_HYDROGEN_MODEL]: { inputPerMTok: 1.5, outputPerMTok: 7.5 },
 };
 
 const PER_MTOK = 1_000_000;

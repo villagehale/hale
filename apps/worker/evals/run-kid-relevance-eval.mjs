@@ -28,9 +28,10 @@
 //   - no recorded call spends more output per item than KID_JUDGE_PEAK_TOKENS_PER_ITEM,
 //     the number the runtime's items-per-call bound is derived from.
 //
-// LANE. Only the skill's own lane (task: screen, Haiku 5.5): no comparison arms.
+// LANE. Gemini 4 hydrogen on GCP. The skill's task stays `screen`. The rubric
+// judge stays on JUDGE_MODEL. No comparison arms.
 //
-//   ANTHROPIC_API_KEY=... node evals/run-kid-relevance-eval.mjs              # live, caches
+//   GEMINI_API_KEY=... node evals/run-kid-relevance-eval.mjs                  # live, caches
 //   node evals/run-kid-relevance-eval.mjs --cached-only                       # CI
 
 import { join } from 'node:path';
@@ -46,6 +47,7 @@ import {
 } from './kid-relevance-fixtures.mjs';
 import { verdictRulesOf } from './kid-relevance-judge-rules.mjs';
 import { KID_RELEVANCE_SCOPE } from './kid-relevance-scope-fixtures.mjs';
+import { geminiHydrogenClient } from './lib/gemini-hydrogen-client.mjs';
 import {
   JUDGE_MIN,
   JUDGE_SAMPLES_MEDIAN,
@@ -178,7 +180,7 @@ async function main() {
   const contract = await importTs(CONTRACT);
   const skill = await agent.loadSkill(SKILL_PATH);
   const task = skill.meta.task;
-  const lane = agent.pickLane(task);
+  const lane = agent.geminiHydrogenLane();
 
   const argsFor = (userMessage, verdictsContract) => ({
     lane,
@@ -197,7 +199,8 @@ async function main() {
     `max_tokens=${contract.KID_JUDGE_MAX_TOKENS} items/call=${contract.KID_JUDGE_ITEMS_PER_CALL} peak/item=${contract.KID_JUDGE_PEAK_TOKENS_PER_ITEM}\n`,
   );
 
-  const getClient = lazyAnthropic();
+  const getClient = geminiHydrogenClient(agent, 'kid-relevance');
+  const judgeClient = lazyAnthropic();
   const cost = makeCost();
   // JUDGE_MODEL, not Haiku: the rubric carries the skill's own rules, and Haiku re-decided
   // the verdict instead of reading them ("Sebastian is the child" for a colleague).
@@ -207,7 +210,7 @@ async function main() {
     judgeSystem(skill.instructions),
     'kid-relevance',
     cachedOnly,
-    getClient,
+    judgeClient,
     cost,
     { samples: JUDGE_SAMPLES_MEDIAN },
   );

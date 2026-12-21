@@ -175,6 +175,12 @@ export function budgetedAnthropic(
     env?: Record<string, string | undefined>;
     /** False skips the router's peer. The caller owns the next step. */
     failover?: boolean;
+    /**
+     * Gemini `cachedContents` for system and tools. `cache_control` is not a
+     * Gemini breakpoint. Coach sets this on its own. The email-alert, kid-judge,
+     * and inbound-screen clients set it too.
+     */
+    contextCache?: boolean;
   } = {},
 ): Anthropic {
   const taskClass = trace.taskClass ?? taskClassForStage(trace.stage);
@@ -187,10 +193,26 @@ export function budgetedAnthropic(
       scope: 'runtime',
       ...(trace.env ? { env: trace.env } : {}),
       ...(trace.failover === false ? { failover: false } : {}),
-      ...(trace.stage === 'coach' ? { contextCache: true } : {}),
+      ...(trace.contextCache === true || trace.stage === 'coach' ? { contextCache: true } : {}),
     }) as Anthropic,
     { stage: trace.stage },
   );
+}
+
+/**
+ * Pin for the email-alert and Kat classifier clients. A process-wide
+ * background route cannot move them onto Bedrock. Bedrock Sonnet 4.6 stays
+ * the parent-reply failover only.
+ */
+export const GEMINI_BACKGROUND_ROUTE = 'gemini:gemini-4-hydrogen';
+
+export function geminiBackgroundEnv(
+  env: Record<string, string | undefined> = process.env,
+): Record<string, string | undefined> {
+  return {
+    ...env,
+    MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT: GEMINI_BACKGROUND_ROUTE,
+  };
 }
 
 /** A gateway transport (VIL-556): built only for a clearance minted for `provider`,
@@ -289,6 +311,22 @@ let cachedDiscoveryActivity: Anthropic | undefined;
 export function pipelineClient(): AgentClient {
   cached ??= budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, { stage: 'classify_event' });
   return cached;
+}
+
+let cachedEmailAlert: Anthropic | undefined;
+
+/**
+ * Email-alert writer, appointment judge, and the sentinel classify call.
+ * Pinned to Gemini 4 hydrogen. Prompt cache is on because the stage is
+ * background classify/extract.
+ */
+export function emailAlertClient(): AgentClient {
+  cachedEmailAlert ??= budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, {
+    stage: 'classify_event',
+    env: geminiBackgroundEnv(),
+    contextCache: true,
+  });
+  return cachedEmailAlert;
 }
 
 /** The client for {@link ACTIVITY_CLIENT_OPTIONS}, process-cached for the same reason

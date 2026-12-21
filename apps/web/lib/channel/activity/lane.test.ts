@@ -1,4 +1,4 @@
-import type { AgentClient } from '@hale/agent';
+import { type AgentClient, SONNET_MODEL } from '@hale/agent';
 import { describe, expect, it, vi } from 'vitest';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { isStage } from '~/lib/testing/structured-reply';
@@ -1005,9 +1005,7 @@ describe('parallel search reads', () => {
       },
     });
     expect(found.found).toBe(true);
-    expect(seen).toEqual([
-      { searchWallFired: false, model: 'claude-sonnet-5-5', provider: 'anthropic' },
-    ]);
+    expect(seen).toEqual([{ searchWallFired: false, model: SONNET_MODEL, provider: 'anthropic' }]);
   });
 
   it('marks the 15s search wall and still returns the picks', async () => {
@@ -1044,9 +1042,7 @@ describe('parallel search reads', () => {
       await vi.advanceTimersByTimeAsync(5_000);
       const found = await done;
       expect(found.found).toBe(true);
-      expect(seen).toEqual([
-        { searchWallFired: true, model: 'claude-sonnet-5-5', provider: 'anthropic' },
-      ]);
+      expect(seen).toEqual([{ searchWallFired: true, model: SONNET_MODEL, provider: 'anthropic' }]);
     } finally {
       vi.useRealTimers();
     }

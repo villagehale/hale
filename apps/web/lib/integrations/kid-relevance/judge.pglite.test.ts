@@ -1,4 +1,4 @@
-import { type AgentClient, HAIKU_MODEL } from '@hale/agent';
+import { type AgentClient, GEMINI_HYDROGEN_MODEL } from '@hale/agent';
 import { schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -410,10 +410,10 @@ describe('judgeKidRelevance', () => {
     expect(row?.childId).toBe(children[1]?.id);
   });
 
-  it('asks on the Haiku lane', async () => {
+  it('asks on Gemini 4 hydrogen', async () => {
     const { client, calls } = scriptedClient(byText({ Swim: { verdict: 'kid' } }));
     await judge(client, [item('a', 'Swim')]);
-    expect(calls[0]?.request.model).toBe(HAIKU_MODEL);
+    expect(calls[0]?.request.model).toBe(GEMINI_HYDROGEN_MODEL);
   });
 
   it("offers the model only this family's children as names", async () => {

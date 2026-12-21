@@ -1,4 +1,4 @@
-import { type AgentClient, pickLane } from '@hale/agent';
+import { type AgentClient, geminiHydrogenLane } from '@hale/agent';
 import {
   UNMET_INTENT_CATEGORIES,
   UNMET_INTENT_LANES,
@@ -26,8 +26,9 @@ import { StructuredOutputError, forceToolJson } from '~/lib/pipeline/structured'
  *
  *   IT PICKS, IT DOES NOT WRITE. Every one of its outcomes is a fixed string in
  *   copy.ts. The model chooses between four doors; it never composes what is behind
- *   one. That is what lets the tier be Haiku (`screen`, packages/agent/src/model.ts)
- *   without putting a cheap model in charge of what a parent is told about a symptom.
+ *   one. This call is Gemini 4 hydrogen on GCP. The skill's task stays `screen`.
+ *   Jev is the candidate mode. The model does not write what a parent is told
+ *   about a symptom.
  *
  *   IT FAILS OPEN. Every degraded path — no client, no skill, a provider outage, an
  *   unreadable answer — returns `in_domain` and hands the turn to the coach, which is
@@ -325,7 +326,7 @@ export function createInboundLaneScreen(
       try {
         const { value } = await forceToolJson({
           client: resolved,
-          lane: pickLane(skill.meta.task),
+          lane: geminiHydrogenLane(),
           system: skill.instructions,
           userMessage: laneUserMessage(text),
           toolName: 'lane',
