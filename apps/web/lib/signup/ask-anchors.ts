@@ -1,10 +1,12 @@
 /**
  * Which bubbles of one reply a like or a love may answer (VIL-932).
  *
- * The bubble that first contains an offer's whole text replaces that offer's
- * anchors. Every later bubble that is not only a link appends, so a tapback on
- * any line of the ask counts. A link-only bubble never does: the preview is not
- * an approval.
+ * The bubble that first delivers an offer's whole text replaces that offer's
+ * anchors. Delivery folds whitespace, so a line break the coach flattened, or
+ * words split across bubbles, still count. A registration link that went out as
+ * its own bubble is part of that delivery. Every later bubble that is not only
+ * a link appends, so a tapback on any line of the ask counts. A link-only
+ * bubble never does: the preview is not an approval.
  */
 
 import { plainTextWithoutLinks } from '~/lib/channel/outbound-transport';
@@ -22,6 +24,24 @@ export interface AskBubbleOffer {
 
 export type AskBubbleAnchor = { mode: 'replace' | 'append'; offerIds: readonly string[] };
 
+/** Whitespace folded, so a newline and a space are the same break. */
+export function foldAskText(text: string): string {
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+/** The delivered reply carries this offer's text, after the same fold. */
+export function offerAskDelivered(reply: string, offerText: string): boolean {
+  const needle = foldAskText(offerText);
+  return needle.length > 0 && foldAskText(reply).includes(needle);
+}
+
+/** Through this bubble, plus any link-only bubbles that follow it. */
+function deliveryEnd(bubbles: readonly string[], index: number): number {
+  let end = index;
+  while (end + 1 < bubbles.length && isLinkOnlyBubble(bubbles[end + 1] ?? '')) end += 1;
+  return end;
+}
+
 export function signupAskBubbleAnchors(
   bubbles: readonly string[],
   offers: readonly AskBubbleOffer[],
@@ -30,13 +50,13 @@ export function signupAskBubbleAnchors(
   const anchored: string[] = [];
   return bubbles.map((bubble, index) => {
     if (isLinkOnlyBubble(bubble)) return null;
-    const through = bubbles.slice(0, index + 1).join(breakWith);
-    const before = index === 0 ? '' : bubbles.slice(0, index).join(breakWith);
+    const through = bubbles.slice(0, deliveryEnd(bubbles, index) + 1).join(breakWith);
+    const before =
+      index === 0 ? '' : bubbles.slice(0, deliveryEnd(bubbles, index - 1) + 1).join(breakWith);
     const completing = offers
-      .filter((offer) => {
-        const text = offer.text.trim();
-        return text.length > 0 && through.includes(text) && !before.includes(text);
-      })
+      .filter(
+        (offer) => offerAskDelivered(through, offer.text) && !offerAskDelivered(before, offer.text),
+      )
       .map((offer) => offer.offerId);
     if (completing.length > 0) {
       for (const id of completing) {

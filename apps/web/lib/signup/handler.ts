@@ -5,7 +5,7 @@ import type {
   HandlerContext,
   HandlerVerdict,
 } from '~/lib/channel/router/route';
-import { loadLiveAsks } from './asks';
+import { type AskStop, loadLiveAsks } from './asks';
 import { AUTHORIZED_SIGNUP_TEMPLATE_KEY } from './copy';
 import { authorizedSignupEnabled } from './flag';
 import type { GroupSignupDelivery } from './report';
@@ -58,6 +58,17 @@ export interface SignupSignalApproval {
  * before the registration reader, which also claims messages it cannot read,
  * and before the name capture and the evening check-in.
  */
+const ASK_STOPS: readonly AskStop[] = [
+  'plan_unread',
+  'plan_unnamed',
+  'signup_unread',
+  'signup_unnamed',
+];
+
+function signupAskStopped(outcome: string): boolean {
+  return (ASK_STOPS as readonly string[]).includes(outcome);
+}
+
 export function authorizedSignupHandler(
   deps: AuthorizedSignupHandlerDeps = {},
 ): DeterministicHandler & {
@@ -112,7 +123,12 @@ export function authorizedSignupHandler(
             }),
         },
       );
-      if (!result.claimed) return { claimed: false };
+      if (!result.claimed) {
+        // The coach answers, and the router must know this Yes moved no ask.
+        return signupAskStopped(result.outcome)
+          ? { claimed: false, signupAskStopped: true }
+          : { claimed: false };
+      }
       return {
         claimed: true,
         outcome: result.unsent ?? result.outcome,
