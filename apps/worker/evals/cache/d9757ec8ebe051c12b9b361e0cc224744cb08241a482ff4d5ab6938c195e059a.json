@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "no specific activity names or details provided for parent use",
+    "withhold": "yes"
+  },
+  "latencyMs": 671,
+  "usage": {
+    "input_tokens": 564,
+    "output_tokens": 22,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

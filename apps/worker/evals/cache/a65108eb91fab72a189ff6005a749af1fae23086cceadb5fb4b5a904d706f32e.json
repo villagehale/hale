@@ -1,0 +1,27 @@
+{
+  "parsed": {
+    "event_type": "daycare_communication",
+    "confidence": 0.62,
+    "rationale": "Sender domain (\"brightpath-family.ca\") is not in the family's known daycares, the email is unusually vague (no child named, no specific dates, no form identified, outcome pending another location), and while the combination of open-house rescheduling, a form request, and a possible fee is consistent with daycare admin for a 7-month-old, the signal is too ambiguous to route with confidence.",
+    "payload": {
+      "sender": "contact@brightpath-family.ca",
+      "subject": "A few things",
+      "items_mentioned": [
+        "open house rescheduled",
+        "outstanding form to be returned",
+        "potential fee depending on option selected",
+        "date pending confirmation from another location"
+      ],
+      "action_requested": "return unspecified form",
+      "resolution_pending": true
+    },
+    "suggested_action": {
+      "kind": "needs_human"
+    },
+    "concerns_child_id": null
+  },
+  "usage": {
+    "input": 246,
+    "output": 1838
+  }
+}

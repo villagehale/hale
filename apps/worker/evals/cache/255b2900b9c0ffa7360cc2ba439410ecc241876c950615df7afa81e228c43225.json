@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "internal reasoning about search sources with no specific finds offered",
+    "withhold": "yes"
+  },
+  "latencyMs": 653,
+  "usage": {
+    "input_tokens": 567,
+    "output_tokens": 22,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

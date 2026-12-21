@@ -1,0 +1,23 @@
+{
+  "parsed": {
+    "event_type": "unclassified",
+    "confidence": 0.78,
+    "rationale": "`sleep_pattern_signal` is explicitly excluded for school-age children (108 months), and no other named event type fits a logged sleep-pattern observation for a 9-year-old; surfacing to the parent is appropriate but no autonomous action is warranted.",
+    "payload": {
+      "trigger": "sleep_observation",
+      "child_age_months": 108,
+      "child_stage": "child",
+      "observation": "shorter overnight sleep and later bedtimes across the past two weeks",
+      "observation_window_days": 14,
+      "classification_note": "sleep_pattern_signal suppressed — stage is child (48–155 months), not infant/newborn"
+    },
+    "suggested_action": {
+      "kind": "surface_only"
+    },
+    "concerns_child_id": null
+  },
+  "usage": {
+    "input": 222,
+    "output": 1280
+  }
+}

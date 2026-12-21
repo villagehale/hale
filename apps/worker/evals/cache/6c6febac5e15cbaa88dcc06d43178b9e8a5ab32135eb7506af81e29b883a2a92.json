@@ -1,0 +1,13 @@
+{
+  "value": {
+    "parking": "park on Dunlop St or in the church lot across the road",
+    "bring": "full water bottle"
+  },
+  "latencyMs": 1519,
+  "usage": {
+    "input_tokens": 685,
+    "output_tokens": 28,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

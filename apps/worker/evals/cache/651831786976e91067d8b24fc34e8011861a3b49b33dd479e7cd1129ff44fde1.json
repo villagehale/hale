@@ -1,0 +1,34 @@
+{
+  "parsed": {
+    "event_type": "order_confirmation",
+    "confidence": 0.98,
+    "rationale": "The email is a standard e-commerce order confirmation receipt from a baby-supply retailer, confirming order #EB-88213 for diapers and wipes with a total — no reply or action is requested from the family.",
+    "payload": {
+      "orderId": "EB-88213",
+      "vendor": "EverydayBaby",
+      "vendorEmail": "orders@everydaybaby.ca",
+      "items": [
+        {
+          "description": "Size 2 diapers",
+          "quantity": 2
+        },
+        {
+          "description": "Wipes refill",
+          "quantity": 1
+        }
+      ],
+      "orderTotal": 58.2,
+      "currency": "CAD",
+      "status": "confirmed",
+      "nextUpdate": "shipping notification"
+    },
+    "suggested_action": {
+      "kind": "surface_only"
+    },
+    "concerns_child_id": null
+  },
+  "usage": {
+    "input": 255,
+    "output": 568
+  }
+}

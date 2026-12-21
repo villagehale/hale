@@ -1,0 +1,13 @@
+{
+  "value": {
+    "parking": "",
+    "bring": "nut-free lunch in a disposable bag, hat, sunscreen"
+  },
+  "latencyMs": 595,
+  "usage": {
+    "input_tokens": 689,
+    "output_tokens": 25,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

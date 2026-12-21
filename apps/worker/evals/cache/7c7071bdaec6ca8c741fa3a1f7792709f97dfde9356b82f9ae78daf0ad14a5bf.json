@@ -1,0 +1,21 @@
+{
+  "parsed": {
+    "event_type": "unclassified",
+    "confidence": 0.1,
+    "rationale": "The signal is effectively empty — sender is unknown, the subject is a bare \"Fwd:\", and the forwarded body has been fully redacted — making any classification impossible.",
+    "payload": {
+      "raw_subject": "Fwd:",
+      "sender": "unknown",
+      "body_status": "content_removed",
+      "note": "No actionable or classifiable content present in signal."
+    },
+    "suggested_action": {
+      "kind": "needs_human"
+    },
+    "concerns_child_id": null
+  },
+  "usage": {
+    "input": 213,
+    "output": 451
+  }
+}

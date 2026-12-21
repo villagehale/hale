@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text accurately states the facts: Cedar Grove EarlyON sent a reminder about Robin's Holiday dinner, correctly identifies it as tonight at 5:00 PM, includes the correct end time (7:00 PM based on 120 minutes duration), specifies the Cedar Grove centre location, and uses casual friend-like tone. The sender, time, date, and location are all correct with proper AM/PM designation. No invented details, no offer to add (correctly omitted since `offer` is null), no privacy violations, and the language is appropriate. All claims are directly supported by the facts provided.",
+    "score": 5
+  }
+}

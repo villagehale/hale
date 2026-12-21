@@ -1,0 +1,21 @@
+{
+  "parsed": {
+    "event_type": "unclassified",
+    "confidence": 0.97,
+    "rationale": "This is a pure promotional/marketing email from a retail outlet with no family-specific signal, no appointment, no medical or administrative content — it warrants no action and should be ignored.",
+    "payload": {
+      "sender": "deals@megababy-outlet.com",
+      "subject": "🔥 48-HOUR FLASH SALE — up to 70% off EVERYTHING!!!",
+      "type": "promotional_marketing",
+      "hasFamilySignal": false
+    },
+    "suggested_action": {
+      "kind": "ignore"
+    },
+    "concerns_child_id": null
+  },
+  "usage": {
+    "input": 262,
+    "output": 373
+  }
+}

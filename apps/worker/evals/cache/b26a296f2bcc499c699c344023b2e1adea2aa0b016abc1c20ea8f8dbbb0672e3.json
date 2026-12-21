@@ -1,0 +1,23 @@
+{
+  "parsed": {
+    "event_type": "pediatric_office_message",
+    "confidence": 0.92,
+    "rationale": "A nurse at the family's known clinic (Little Sprout Pediatrics) is sending a post-call clinical follow-up with feeding guidance for the 2-month-old; it conveys medical advice and requires no immediate parent action.",
+    "payload": {
+      "from": "nurse.amelia@littlesprout-pediatrics.ca",
+      "senderName": "Amelia, RN",
+      "clinicName": "Little Sprout Pediatrics",
+      "subject": "Following up on our call",
+      "clinicalGuidance": "Continue smaller, more frequent feeds; monitor for worsening spit-up; no in-person visit needed unless spit-up worsens.",
+      "followUpTrigger": "worsening spit-up"
+    },
+    "suggested_action": {
+      "kind": "surface_only"
+    },
+    "concerns_child_id": null
+  },
+  "usage": {
+    "input": 264,
+    "output": 1213
+  }
+}

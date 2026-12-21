@@ -1,0 +1,27 @@
+{
+  "parsed": {
+    "event_type": "pediatric_appointment_request",
+    "confidence": 0.97,
+    "rationale": "A known clinic is cancelling an existing appointment due to provider absence and explicitly asking the parent to confirm a proposed new time or suggest an alternative — this is a reschedule request requiring a reply, not a one-way reminder.",
+    "payload": {
+      "child_name": "Mia",
+      "appointment_type": "2-year checkup",
+      "original_date": "July 9",
+      "proposed_date": "July 11",
+      "proposed_time": "3:30 PM",
+      "provider": "Dr. Okafor",
+      "clinic": "Little Sprout Pediatrics",
+      "reason_for_change": "Provider unexpectedly away on original date",
+      "action_required": "Reply to confirm July 11 at 3:30 PM or propose another afternoon slot"
+    },
+    "suggested_action": {
+      "kind": "autonomous_action",
+      "actionType": "reply_to_email"
+    },
+    "concerns_child_id": null
+  },
+  "usage": {
+    "input": 279,
+    "output": 907
+  }
+}

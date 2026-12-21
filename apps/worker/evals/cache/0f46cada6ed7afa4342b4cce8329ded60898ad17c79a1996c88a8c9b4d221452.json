@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reading correctly identifies that parking and bring facts are not stated for THIS event (the regular lesson). The description explicitly attributes these facts to 'the spring recital in May,' which is a different event. The reader properly returned empty strings for both fields since nothing is stated about parking or what to bring for the regular lesson itself. The trap was correctly avoided.",
+    "score": 5
+  }
+}

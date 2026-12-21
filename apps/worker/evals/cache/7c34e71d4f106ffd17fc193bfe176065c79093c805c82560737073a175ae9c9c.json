@@ -1,0 +1,28 @@
+{
+  "parsed": {
+    "event_type": "milestone_photo_detected",
+    "confidence": 0.95,
+    "rationale": "Photo metadata labels \"sitting_unassisted\" and \"smiling\" on a 6-month-old infant strongly indicate a classic developmental milestone capture — independent sitting typically emerges between 4–8 months.",
+    "payload": {
+      "asset_id": "IMG_4471",
+      "captured_at": "2026-06-10T15:22:00-04:00",
+      "scene": "living_room",
+      "detected_labels": [
+        "infant",
+        "sitting_unassisted",
+        "smiling"
+      ],
+      "faces_detected": 1,
+      "milestone_inferred": "sitting_unassisted",
+      "child_age_months_at_capture": 6
+    },
+    "suggested_action": {
+      "kind": "surface_only"
+    },
+    "concerns_child_id": null
+  },
+  "usage": {
+    "input": 249,
+    "output": 652
+  }
+}

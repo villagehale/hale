@@ -1,0 +1,23 @@
+{
+  "parsed": {
+    "event_type": "ei_correspondence",
+    "confidence": 0.98,
+    "rationale": "Email is from servicecanada.gc.ca and explicitly references a federal Employment Insurance (EI) parental benefits claim and payment — a clear federal EI correspondence, not a provincial plan.",
+    "payload": {
+      "sender": "noreply@servicecanada.gc.ca",
+      "reference_number": "EI-2026-0042189",
+      "benefit_type": "maternity and parental benefits",
+      "first_payment_amount_cad": 668,
+      "first_payment_date": "June 19",
+      "notice_type": "claim_processed_confirmation"
+    },
+    "suggested_action": {
+      "kind": "surface_only"
+    },
+    "concerns_child_id": null
+  },
+  "usage": {
+    "input": 253,
+    "output": 677
+  }
+}

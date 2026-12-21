@@ -1,0 +1,26 @@
+{
+  "parsed": {
+    "event_type": "daycare_application_response",
+    "confidence": 0.95,
+    "rationale": "Sunny Days Daycare — a known daycare in the family's context — is formally offering a toddler-room enrolment spot and explicitly asking the family to confirm acceptance and pay a deposit within 5 business days, making this a textbook daycare application response requiring a reply.",
+    "payload": {
+      "daycare_name": "Sunny Days Daycare",
+      "sender_email": "admin@sunnydays-daycare.ca",
+      "room": "toddler room",
+      "start_date": "September 2",
+      "deposit_amount_cad": 300,
+      "deposit_method": "e-transfer",
+      "response_deadline_business_days": 5,
+      "spot_released_if_no_response": true
+    },
+    "suggested_action": {
+      "kind": "autonomous_action",
+      "actionType": "reply_to_email"
+    },
+    "concerns_child_id": null
+  },
+  "usage": {
+    "input": 266,
+    "output": 2348
+  }
+}

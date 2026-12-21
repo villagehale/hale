@@ -1,0 +1,27 @@
+{
+  "parsed": {
+    "event_type": "daycare_communication",
+    "confidence": 0.97,
+    "rationale": "Routine one-way notice from the family's known daycare (Maple Grove Childcare) covering a Monday PD-day closure and two standard supply reminders — no reply or action required from the parent.",
+    "payload": {
+      "daycareName": "Maple Grove Childcare",
+      "sender": "Ms. Dani",
+      "closureNotice": {
+        "day": "next Monday",
+        "reason": "staff PD day"
+      },
+      "reminders": [
+        "Send an extra set of weather-appropriate clothes",
+        "Label Mia's water bottle"
+      ]
+    },
+    "suggested_action": {
+      "kind": "surface_only"
+    },
+    "concerns_child_id": null
+  },
+  "usage": {
+    "input": 265,
+    "output": 801
+  }
+}

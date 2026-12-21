@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "names two specific events with times and location",
+    "withhold": "no"
+  },
+  "latencyMs": 621,
+  "usage": {
+    "input_tokens": 568,
+    "output_tokens": 20,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

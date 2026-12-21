@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reading correctly captures the parking information stated in the description: 'Green P on Queen is closest.' The reader appropriately left the 'bring' field empty since nothing was explicitly stated to bring (gifts are noted as optional, not required). The source language is preserved, no facts are invented or inferred, and no unrelated content is included.",
+    "score": 5
+  }
+}

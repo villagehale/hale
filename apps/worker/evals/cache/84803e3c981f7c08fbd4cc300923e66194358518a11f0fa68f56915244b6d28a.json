@@ -1,0 +1,28 @@
+{
+  "parsed": {
+    "event_type": "pediatric_appointment_request",
+    "confidence": 0.97,
+    "rationale": "Little Sprout Pediatrics (a known clinic) is asking the parent to reply and confirm or choose an alternative date for Baby Chen's visit — a direct reschedule request, not a one-way reminder.",
+    "payload": {
+      "clinic": "Little Sprout Pediatrics",
+      "clinicEmail": "frontdesk@littlesprout-pediatrics.ca",
+      "physician": "Dr. Okafor",
+      "patientName": "Baby Chen",
+      "originalDate": "2025-06-23",
+      "proposedDate": "2025-06-25",
+      "proposedTime": "14:00",
+      "proposedTimezone": "America/Toronto",
+      "reasonForChange": "Physician unavailable on original date",
+      "replyRequired": true
+    },
+    "suggested_action": {
+      "kind": "autonomous_action",
+      "actionType": "reply_to_email"
+    },
+    "concerns_child_id": null
+  },
+  "usage": {
+    "input": 260,
+    "output": 674
+  }
+}

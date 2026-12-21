@@ -1,0 +1,22 @@
+{
+  "parsed": {
+    "event_type": "delivery_update",
+    "confidence": 0.97,
+    "rationale": "Email is a one-way shipping notification from everydaybasics.ca confirming an order is out for delivery today with an estimated window, explicitly stating no action is needed.",
+    "payload": {
+      "sender": "shipping@everydaybasics.ca",
+      "retailer": "everydaybasics.ca",
+      "orderDescription": "Monthly household order — paper towels, diapers, wipes",
+      "deliveryWindow": "2:00 PM – 6:00 PM today",
+      "actionRequired": false
+    },
+    "suggested_action": {
+      "kind": "surface_only"
+    },
+    "concerns_child_id": "66666666-6666-6666-6666-666666666666"
+  },
+  "usage": {
+    "input": 316,
+    "output": 870
+  }
+}

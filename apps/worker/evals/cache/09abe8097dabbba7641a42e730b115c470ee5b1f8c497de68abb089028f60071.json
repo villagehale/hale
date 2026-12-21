@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reading correctly identifies that parking is not stated (empty string). For the 'bring' field, the reading captures all stated items: 'nut-free lunch in a disposable bag, hat, sunscreen'. The description states 'pack a nut-free lunch in a disposable bag' and 'send your child with a hat & sunscreen already applied.' The reading accurately reflects these facts in the source language without invention or inference. The only minor difference from expect's phrasing is that the reading lists 'sunscreen' as something to bring rather than noting it should be 'already applied,' but the description does state to send the child 'with...sunscreen already applied,' making this a slight loss of a detail about application timing. However, the core facts are present and no false information is included.",
+    "score": 4
+  }
+}

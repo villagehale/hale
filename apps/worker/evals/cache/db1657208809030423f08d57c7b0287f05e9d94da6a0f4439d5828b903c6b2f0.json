@@ -1,0 +1,22 @@
+{
+  "parsed": {
+    "event_type": "family_share_request",
+    "confidence": 0.95,
+    "rationale": "Grandma Ruth is explicitly asking the family to send recent photos of the baby, which is a direct, actionable photo-share request from a family member.",
+    "payload": {
+      "sender_name": "Grandma Ruth",
+      "sender_email": "grandma.ruth@gmail.com",
+      "request_summary": "Requesting recent photos of the baby; grandpa wants to print one for the fridge.",
+      "urgency": "low"
+    },
+    "suggested_action": {
+      "kind": "autonomous_action",
+      "actionType": "share_photos_with_family"
+    },
+    "concerns_child_id": null
+  },
+  "usage": {
+    "input": 243,
+    "output": 544
+  }
+}

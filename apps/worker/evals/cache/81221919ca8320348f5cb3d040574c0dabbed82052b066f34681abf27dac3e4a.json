@@ -1,0 +1,24 @@
+{
+  "parsed": {
+    "event_type": "employer_hr_correspondence",
+    "confidence": 0.95,
+    "rationale": "Email is from the family member's employer's People Ops/HR team confirming a company parental leave top-up arrangement and requesting a return-to-work date — classic employer HR correspondence, not a government EI/RQAP communication.",
+    "payload": {
+      "sender": "hr@northwind-systems.com",
+      "subject": "Your parental leave top-up and return date",
+      "leaveEndDate": "2026-09-08",
+      "topUpPercent": 85,
+      "topUpDurationWeeks": 12,
+      "actionRequested": "Confirm planned return-to-work date",
+      "replyDeadline": "2026-08-01"
+    },
+    "suggested_action": {
+      "kind": "surface_only"
+    },
+    "concerns_child_id": null
+  },
+  "usage": {
+    "input": 267,
+    "output": 1979
+  }
+}

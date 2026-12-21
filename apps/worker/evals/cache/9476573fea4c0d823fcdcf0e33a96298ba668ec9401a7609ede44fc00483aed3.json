@@ -1,0 +1,24 @@
+{
+  "parsed": {
+    "event_type": "pediatric_appointment_request",
+    "confidence": 0.92,
+    "rationale": "Little Sprout Pediatrics (a known clinic) is asking the parent to actively pick a slot for Baby Chen's 6-month checkup — a clear call-to-action to book, not a reminder about an existing appointment.",
+    "payload": {
+      "clinic": "Little Sprout Pediatrics",
+      "clinic_email": "frontdesk@littlesprout-pediatrics.ca",
+      "child_name": "Baby Chen",
+      "visit_type": "6-month well-baby checkup",
+      "action_required": "Call or use the patient portal to select a slot",
+      "availability_window": "Next two weeks, Monday–Thursday mornings"
+    },
+    "suggested_action": {
+      "kind": "autonomous_action",
+      "actionType": "reply_to_email"
+    },
+    "concerns_child_id": null
+  },
+  "usage": {
+    "input": 258,
+    "output": 1001
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "parsed": {
+    "event_type": "daycare_application_response",
+    "confidence": 0.97,
+    "rationale": "The known daycare Maple Grove Childcare is responding to the family's waitlist application with a spot offer, explicitly asking the family to confirm and submit a deposit within 5 business days — a direct actionable request.",
+    "payload": {
+      "daycare": "Maple Grove Childcare",
+      "senderEmail": "admin@maplegrove-childcare.ca",
+      "outcome": "spot_offered",
+      "room": "infant room",
+      "startMonth": "September",
+      "depositAmount": 200,
+      "depositCurrency": "CAD",
+      "responseDeadline": "5 business days",
+      "consequenceIfNoResponse": "spot goes to next family on waitlist"
+    },
+    "suggested_action": {
+      "kind": "autonomous_action",
+      "actionType": "reply_to_email"
+    },
+    "concerns_child_id": null
+  },
+  "usage": {
+    "input": 256,
+    "output": 1462
+  }
+}

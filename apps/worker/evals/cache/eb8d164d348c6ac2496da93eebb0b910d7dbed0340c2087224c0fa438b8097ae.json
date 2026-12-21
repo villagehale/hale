@@ -1,0 +1,27 @@
+{
+  "parsed": {
+    "event_type": "school_communication",
+    "confidence": 0.97,
+    "rationale": "Email is from a public school board address announcing Grade 3 Term 2 report cards and optional parent-teacher conference booking — a routine school communication requiring no mandatory reply.",
+    "payload": {
+      "sender": "office@elmwood-public.schoolboard.ca",
+      "subject": "Term 2 report cards now available",
+      "grade": "Grade 3",
+      "term": "Term 2",
+      "report_card_available": true,
+      "portal_action_required": false,
+      "conference_week": "2025-03-10",
+      "teacher": "Ms. Tran",
+      "booking_optional": true,
+      "booking_method": "parent portal"
+    },
+    "suggested_action": {
+      "kind": "surface_only"
+    },
+    "concerns_child_id": null
+  },
+  "usage": {
+    "input": 270,
+    "output": 711
+  }
+}

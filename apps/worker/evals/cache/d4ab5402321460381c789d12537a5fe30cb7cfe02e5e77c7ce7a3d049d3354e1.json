@@ -1,0 +1,24 @@
+{
+  "parsed": {
+    "event_type": "subscription_renewal_due",
+    "confidence": 0.93,
+    "rationale": "Email from a baby-supply retailer confirms an automatic monthly diaper subscription renewal in 3 days — a one-way billing notice requiring no reply from the family.",
+    "payload": {
+      "supplier": "everydaybaby.ca",
+      "product": "Size 2 diapers",
+      "billingAmount": 42.99,
+      "currency": "CAD",
+      "renewalDate": "June 15",
+      "frequency": "monthly",
+      "actionWindow": "Update account before June 15 to skip or change delivery"
+    },
+    "suggested_action": {
+      "kind": "surface_only"
+    },
+    "concerns_child_id": null
+  },
+  "usage": {
+    "input": 243,
+    "output": 1003
+  }
+}

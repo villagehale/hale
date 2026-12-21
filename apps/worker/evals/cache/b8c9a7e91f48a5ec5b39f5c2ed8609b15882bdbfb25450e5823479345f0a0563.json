@@ -1,0 +1,20 @@
+{
+  "parsed": {
+    "event_type": "unclassified",
+    "confidence": 0.2,
+    "rationale": "The email is entirely vague — no subject matter, no named child, no institution, no specific ask — making it impossible to map to any known event type with any confidence.",
+    "payload": {
+      "from": "j.reeve@outlook.com",
+      "subject": "hey",
+      "body": "Hi — just wanted to check in about the thing we talked about. Let me know. Thanks!"
+    },
+    "suggested_action": {
+      "kind": "needs_human"
+    },
+    "concerns_child_id": null
+  },
+  "usage": {
+    "input": 214,
+    "output": 589
+  }
+}

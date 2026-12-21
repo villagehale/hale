@@ -1,0 +1,33 @@
+{
+  "parsed": {
+    "event_type": "legal_milestone_due",
+    "confidence": 0.92,
+    "rationale": "HR onboarding email for a teenager's first part-time job explicitly requires a SIN (and flags the Service Canada application path if not yet obtained) plus a TD1 form by June 20 — both are canonical first-job administrative/legal milestones for a 16-year-old in Ontario.",
+    "payload": {
+      "employer": "Maplemart Grocery",
+      "employer_email": "hr@maplemart-grocery.ca",
+      "role": "part-time cashier",
+      "first_shift_date": "2025-06-20",
+      "required_items": [
+        {
+          "item": "Social Insurance Number (SIN)",
+          "note": "If not yet obtained, apply for free through Service Canada before first shift"
+        },
+        {
+          "item": "Signed TD1 form",
+          "note": "Must be brought on the first day"
+        }
+      ],
+      "deadline": "2025-06-20",
+      "province": "ON"
+    },
+    "suggested_action": {
+      "kind": "surface_only"
+    },
+    "concerns_child_id": null
+  },
+  "usage": {
+    "input": 269,
+    "output": 896
+  }
+}

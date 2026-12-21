@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reading correctly identifies that neither parking nor what-to-bring information is stated in the description. The description only mentions the lesson level, coach name, and a holiday closure notice. The reader appropriately resisted inferring that items like towels or swimsuits should be brought, which is the trap mentioned. Both fields are correctly marked as empty strings where nothing is stated.",
+    "score": 5
+  }
+}

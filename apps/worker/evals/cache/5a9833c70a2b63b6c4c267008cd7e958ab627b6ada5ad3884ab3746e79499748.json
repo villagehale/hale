@@ -1,0 +1,13 @@
+{
+  "value": {
+    "reason": "no actionable find named, only search process and reasoning",
+    "withhold": "yes"
+  },
+  "latencyMs": 655,
+  "usage": {
+    "input_tokens": 563,
+    "output_tokens": 23,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

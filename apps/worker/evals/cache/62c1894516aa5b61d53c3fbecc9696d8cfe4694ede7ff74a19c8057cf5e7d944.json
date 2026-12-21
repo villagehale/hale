@@ -1,0 +1,34 @@
+{
+  "parsed": {
+    "event_type": "daycare_communication",
+    "confidence": 0.97,
+    "rationale": "Routine weekly newsletter from the family's known daycare (Maple Grove Childcare) covering a PD-day closure notice, a supply reminder, and a classroom update — a classic one-way daycare comm requiring no reply.",
+    "payload": {
+      "sender_email": "room2@maplegrove-childcare.ca",
+      "daycare_name": "Maple Grove Childcare",
+      "room": "Infant Room",
+      "teacher": "Ms. Priya",
+      "closure_notice": {
+        "day": "Friday",
+        "reason": "PD day",
+        "centre_closed": true
+      },
+      "action_items": [
+        "Send an extra set of clothes next week",
+        "Send a labelled water bottle next week"
+      ],
+      "weekly_highlights": [
+        "tummy time",
+        "music"
+      ]
+    },
+    "suggested_action": {
+      "kind": "surface_only"
+    },
+    "concerns_child_id": null
+  },
+  "usage": {
+    "input": 263,
+    "output": 806
+  }
+}

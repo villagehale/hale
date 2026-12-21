@@ -1,0 +1,36 @@
+{
+  "parsed": {
+    "event_type": "calendar_conflict_detected",
+    "confidence": 0.93,
+    "rationale": "A calendar diff shows a newly added 6-month pediatric checkup (10:15–11:00) directly overlapping with an existing Team standup (10:00–10:30) on the same day, making this an unambiguous calendar conflict signal.",
+    "payload": {
+      "conflict_date": "2026-06-23",
+      "event_added": {
+        "title": "6-month checkup — Dr. Okafor",
+        "start": "2026-06-23T10:15:00-04:00",
+        "end": "2026-06-23T11:00:00-04:00",
+        "category": "pediatric_appointment"
+      },
+      "conflicts_with": {
+        "title": "Team standup",
+        "start": "2026-06-23T10:00:00-04:00",
+        "end": "2026-06-23T10:30:00-04:00",
+        "category": "work_meeting"
+      },
+      "overlap_window": {
+        "start": "2026-06-23T10:15:00-04:00",
+        "end": "2026-06-23T10:30:00-04:00",
+        "duration_minutes": 15
+      },
+      "resolution_note": "Parent may need to reschedule Team standup or notify team of late join; pediatric appointment is likely higher priority."
+    },
+    "suggested_action": {
+      "kind": "surface_only"
+    },
+    "concerns_child_id": null
+  },
+  "usage": {
+    "input": 312,
+    "output": 1263
+  }
+}

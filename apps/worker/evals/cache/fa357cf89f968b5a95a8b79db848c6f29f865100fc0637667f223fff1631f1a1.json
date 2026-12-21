@@ -1,0 +1,24 @@
+{
+  "parsed": {
+    "event_type": "vaccine_schedule_update",
+    "confidence": 0.95,
+    "rationale": "Public Health Toronto is issuing a one-way informational notice about a change to the routine infant immunization schedule (6-month dose), directly relevant to the family's 5-month-old who will reach that milestone imminently.",
+    "payload": {
+      "sender": "immunization@toronto.ca",
+      "issuer": "Public Health Toronto",
+      "subject": "Updated infant immunization schedule",
+      "affectedDose": "6-month",
+      "updateSummary": "The 6-month dose now includes an additional component.",
+      "recommendedAction": "Discuss with provider at next visit.",
+      "noticeType": "informational"
+    },
+    "suggested_action": {
+      "kind": "surface_only"
+    },
+    "concerns_child_id": null
+  },
+  "usage": {
+    "input": 245,
+    "output": 684
+  }
+}
