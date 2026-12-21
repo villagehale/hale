@@ -243,6 +243,10 @@ export interface ChannelCoachToolArgs {
   offeredThisTurn?: () => readonly OfferedCandidate[];
   /** Live-web pages this turn found, appended when the reply names the pick. */
   recordActivityLinks?: (links: readonly { title: string; url: string }[]) => void;
+  /** Every pick the live search handed over, including one with no page. */
+  recordFinds?: (finds: readonly { title: string; url: string | null }[]) => void;
+  /** True while `find_activities` is inside the live search. */
+  onActivitySearch?: (active: boolean) => void;
   /** A live reading's source page: linked, but not a find (the find gate does not read it). */
   recordReadingLinks?: (links: readonly { title: string; url: string }[]) => void;
   /**
@@ -445,12 +449,19 @@ export interface TurnOfferLedger {
   links(): readonly NamedLink[];
   /** The pages a find handed over: every link except a reading's source. */
   findLinks(): readonly NamedLink[];
+  recordFinds(finds: readonly { title: string; url: string | null }[]): void;
+  finds(): readonly { title: string; url: string | null }[];
+  /** Latch a live search. `true` starts it; `false` ends the in-flight mark only. */
+  noteLiveSearch(active: boolean): void;
+  liveSearchStarted(): boolean;
 }
 
 export function createTurnOfferLedger(): TurnOfferLedger {
   const offered: OfferedCandidate[] = [];
   const linked: NamedLink[] = [];
   const readings = new Set<NamedLink>();
+  const handed: { title: string; url: string | null }[] = [];
+  let liveSearchStarted = false;
   return {
     record(offers) {
       offered.push(...offers);
@@ -470,6 +481,18 @@ export function createTurnOfferLedger(): TurnOfferLedger {
     },
     findLinks() {
       return linked.filter((link) => !readings.has(link));
+    },
+    recordFinds(finds) {
+      handed.push(...finds);
+    },
+    finds() {
+      return handed;
+    },
+    noteLiveSearch(active) {
+      if (active) liveSearchStarted = true;
+    },
+    liveSearchStarted() {
+      return liveSearchStarted;
     },
   };
 }
@@ -867,6 +890,8 @@ export function buildChannelCoachTools(args: ChannelCoachToolArgs): RegisteredTo
         finder: args.activity.finder,
         onPromise,
         onLinks: args.recordActivityLinks,
+        onFinds: args.recordFinds,
+        onSearch: args.onActivitySearch,
         planTier: args.planTier,
       }),
     );

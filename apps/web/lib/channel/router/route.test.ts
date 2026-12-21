@@ -7166,6 +7166,95 @@ describe('turn deadline (VIL-400)', () => {
       paged.mockRestore();
     }
   });
+
+  it('a find the cutover would have withheld is sent, and is not a turn timeout', async () => {
+    vi.stubEnv('LINQ_API_KEY', '');
+    const page = 'https://pools.example/parent-and-tot-swim';
+    let fast = 0;
+    const coachPorts = cutoverPorts(
+      async (args) => {
+        if (args.maxSteps !== 1) {
+          await new Promise((resolve) => setTimeout(resolve, 400));
+          return modelAnswer('slow path should not send');
+        }
+        fast += 1;
+        return modelAnswer(
+          fast === 1
+            ? 'I ranked three results and they share one page.'
+            : 'Parent and Tot Swim is Saturdays at 9 at the community pool.',
+        );
+      },
+      async () => undefined,
+    );
+    coachPorts.readFindTurn = async () => ({ findTurn: true });
+    coachPorts.judgeFindReply = async () => ({ verdict: 'withhold' });
+    coachPorts.buildTools = (_t, _d, _o, _s, _p, _w, offered) => {
+      offered.recordFinds([{ title: 'Parent and Tot Swim', url: page }]);
+      return [];
+    };
+    const h = harness({
+      coach: channelCoachRuntime(coachPorts),
+      turnDeadlineMs: 5_000,
+      turnCutoverMs: 150,
+      context: {
+        body: 'swim lessons on Saturdays in Mississauga, include link',
+        reply: { channel: 'imessage', to: PHONE, chatId: 'chat-1', replyToMessageId: 'in-1' },
+      },
+    });
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const result = await routeChannelMessage(h.deps, job());
+      const said = h.transport.sent.map((sent) => sent.body).join('\n');
+      expect(result.status).toBe('agent_replied');
+      expect(said).toContain('Parent and Tot Swim');
+      expect(said).toContain(page);
+      expect(h.turns.deferredReasons).toEqual([]);
+      expect(JSON.stringify(h.logs)).not.toContain('turn_timeout');
+    } finally {
+      logged.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('a live search still running at cutover answers instead of timing out', async () => {
+    vi.stubEnv('LINQ_API_KEY', '');
+    const coachPorts = cutoverPorts(
+      async (args) => {
+        if (args.maxSteps === 1) return modelAnswer('fast reply should not send');
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        return modelAnswer('Parent and Tot Swim is Saturdays at 9.');
+      },
+      async () => undefined,
+    );
+    coachPorts.readFindTurn = async () => ({ findTurn: true });
+    coachPorts.judgeFindReply = async () => ({ verdict: 'send' });
+    coachPorts.buildTools = (_t, _d, _o, _s, _p, _w, offered) => {
+      offered.noteLiveSearch(true);
+      return [];
+    };
+    const h = harness({
+      coach: channelCoachRuntime(coachPorts),
+      turnDeadlineMs: 5_000,
+      turnCutoverMs: 150,
+      context: {
+        body: 'beginner skating, weekday after school in Toronto',
+        reply: { channel: 'imessage', to: PHONE, chatId: 'chat-1', replyToMessageId: 'in-1' },
+      },
+    });
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const result = await routeChannelMessage(h.deps, job());
+      const said = h.transport.sent.map((sent) => sent.body).join('\n');
+      expect(result.status).toBe('agent_replied');
+      expect(said).toContain('Parent and Tot Swim is Saturdays at 9.');
+      expect(said).not.toContain('fast reply should not send');
+      expect(h.turns.deferredReasons).toEqual([]);
+      expect(JSON.stringify(h.logs)).not.toContain('turn_timeout');
+    } finally {
+      logged.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
 });
 
 describe('an iMessage effect does not send the reply twice', () => {

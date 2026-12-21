@@ -12,10 +12,11 @@ import {
   sharedNamedAreaReader,
 } from '~/lib/channel/named-area';
 import {
-  CLAIM_READ_MAX_BUDGET_MS,
-  CLAIM_READ_SEND_RESERVE_MS,
-} from '~/lib/channel/reconcile/claim-reader';
-import { currentTurnSignal, turnRemainingMs } from '~/lib/channel/router/deadline';
+  currentTurnSignal,
+  holdTurnForTail,
+  turnQuerySignal,
+  turnRemainingMs,
+} from '~/lib/channel/router/deadline';
 import { optionalArea } from '~/lib/coach/optional-area';
 import { EXAMPLE_CHILD_ID } from '~/lib/coach/tools';
 import type { ActivityPromise } from './commitment';
@@ -48,12 +49,16 @@ export const COACH_REPLY_RESERVE_MS = 15_000;
 /** A search that cannot finish inside this is not started. */
 export const MIN_INLINE_SEARCH_MS = 12_000;
 /**
- * What a live search must leave behind: the coach's reply, a full claim read, and
- * the send. A search that takes the rest of the turn is how a date question died
- * at the deadline with nothing sent (VIL-936).
+ * What a live search must leave inside the deadline: the coach's reply.
+ *
+ * Claim read and send already ride the tail after the deadline
+ * (`holdTurnForTail`, `readClaimOnFreshBudget`). Reserving them here as well
+ * skipped a Gemini find that still had about 50s left (prod 2026-12-21): the
+ * skip was so the turn could still answer, and the no-picks reply was then
+ * withheld. VIL-936 still holds — a search that cannot leave the reply reserve
+ * is not started.
  */
-export const LIVE_SEARCH_TAIL_MS =
-  COACH_REPLY_RESERVE_MS + CLAIM_READ_MAX_BUDGET_MS + CLAIM_READ_SEND_RESERVE_MS;
+export const LIVE_SEARCH_TAIL_MS = COACH_REPLY_RESERVE_MS;
 
 /** The wall for one inline search, or 'skip' when starting one would starve the reply.
  * Undefined outside a turn: the request stays the unbudgeted one. */
@@ -113,6 +118,13 @@ export interface ActivityToolArgs {
   onPromise(promise: ActivityPromise): void;
   /** Pages the turn may append after the reply names the pick. */
   onLinks?(links: readonly { title: string; url: string }[]): void;
+  /** Every pick handed over, including one whose page was not read. */
+  onFinds?(finds: readonly { title: string; url: string | null }[]): void;
+  /**
+   * True for the duration of `finder.find`, false when it returns. The runtime
+   * holds cutover while this is latched: the search is the answer.
+   */
+  onSearch?(active: boolean): void;
   /** The family row's plan. Absent treats the household as Plus (today's budgets). */
   planTier?: PlanTier;
 }
@@ -250,15 +262,26 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
         args.onPromise({ subject: deidentified.query.subject, childId });
         return { found: false as const, reason: 'over_budget' as const };
       }
-      const signal = currentTurnSignal();
       const ageMonths = householdAgeMonths(family);
-      const result = await args.finder.find(deidentified.query, {
-        maxSearches: limits.activitySearchesPerCall,
-        reads: 'parallel',
-        ...(ageMonths.length > 0 ? { ageMonths } : {}),
-        ...(signal ? { signal } : {}),
-        ...(typeof allowance === 'number' ? { budgetMs: allowance } : {}),
-      });
+      // Latch before the await so a cutover that fires during the search sees it.
+      // The tail is held here, not in the budget: the reply, the claim read and
+      // the send finish after the deadline on the turn's own tail.
+      args.onSearch?.(true);
+      holdTurnForTail();
+      const rawSignal = currentTurnSignal();
+      const signal = rawSignal ? turnQuerySignal(rawSignal) : undefined;
+      let result: Awaited<ReturnType<ActivityFinder['find']>>;
+      try {
+        result = await args.finder.find(deidentified.query, {
+          maxSearches: limits.activitySearchesPerCall,
+          reads: 'parallel',
+          ...(ageMonths.length > 0 ? { ageMonths } : {}),
+          ...(signal ? { signal } : {}),
+          ...(typeof allowance === 'number' ? { budgetMs: allowance } : {}),
+        });
+      } finally {
+        args.onSearch?.(false);
+      }
       if (!result.found) {
         // A SEARCH THAT RAN OUT OF THE CALLER'S TIME REGISTERS ITS OWN FOLLOW-UP.
         //
@@ -293,6 +316,7 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
       // `recordActivityPromise` supersedes, so a turn that ALSO says the sentence and
       // calls the verb writes one row rather than two — the newest promise is the promise.
       const fitting = picksForHousehold(result.picks, ageMonths);
+      args.onFinds?.(fitting.map((pick) => ({ title: pick.name, url: pick.url ?? null })));
       if (fitting.length === 0) {
         console.info({ dropped: result.picks.length }, 'find: picks outside household ages');
         return { found: false as const, reason: 'no_picks' as const };
