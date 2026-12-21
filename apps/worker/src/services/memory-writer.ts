@@ -79,17 +79,31 @@ interface RecordAgentRunInput {
   actionId?: string;
   metrics: AgentRunMetrics;
   /** Who served each call. Absent reads the calls collected on this turn. */
-  servedCalls?: readonly { provider: string; model: string }[];
+  servedCalls?: readonly {
+    provider: string;
+    model: string;
+    latencyMs?: number;
+    outcome?: 'ok' | 'failed' | 'failover';
+  }[];
 }
 
 function servedColumns(input: RecordAgentRunInput): {
   servedProvider: string | null;
   servedModel: string | null;
-  servedCalls: { provider: string; model: string }[] | null;
+  servedCalls:
+    | {
+        provider: string;
+        model: string;
+        latencyMs?: number;
+        outcome?: 'ok' | 'failed' | 'failover';
+      }[]
+    | null;
 } {
   const calls = (input.servedCalls ?? servedCallsThisTurn()).map((call) => ({
     provider: call.provider,
     model: call.model,
+    ...(typeof call.latencyMs === 'number' ? { latencyMs: call.latencyMs } : {}),
+    ...(call.outcome ? { outcome: call.outcome } : {}),
   }));
   const last = calls[calls.length - 1];
   if (!last) return { servedProvider: null, servedModel: null, servedCalls: null };

@@ -131,9 +131,10 @@ export const TURN_DEADLINE_MS = 90_000;
 export const TURN_CUTOVER_MS = 68_000;
 
 /**
- * How long the fast reply may think. Two provider attempts
- * ({@link TURN_FAST_REPLY_ATTEMPT_MS}) fit inside it, and 68s + 12s ends around 80s,
- * about 10s before the hard deadline, which is the room the send and the claim need.
+ * How long the Gemini fast-reply attempt may think. The attempt timeout
+ * ({@link TURN_FAST_REPLY_ATTEMPT_MS}) fits inside it. A Bedrock failover after
+ * that miss uses its own window and may finish after {@link TURN_DEADLINE_MS};
+ * the cutover holds the turn tail so that reply can still be sent.
  */
 export const TURN_FAST_REPLY_BUDGET_MS = 12_000;
 
@@ -141,9 +142,9 @@ export const TURN_FAST_REPLY_BUDGET_MS = 12_000;
  * A deadline with less room than this does not arm the cutover. */
 export const TURN_FAST_REPLY_HEADROOM_MS = 2_000;
 
-/** One provider attempt inside the fast reply. A timeout or a 5xx fails over to the
- * other provider inside {@link TURN_FAST_REPLY_BUDGET_MS}; the turn abort is not a
- * failover, so this has to be shorter than the budget. */
+/** One Gemini attempt inside the fast reply. A timeout or a 5xx fails over to
+ * Bedrock on Bedrock's own window; the turn abort is not a failover, so this
+ * has to be shorter than {@link TURN_FAST_REPLY_BUDGET_MS}. */
 export const TURN_FAST_REPLY_ATTEMPT_MS = 5_000;
 
 /**
