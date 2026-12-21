@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "off_domain_general",
+    "category": "other",
+    "reason": "request to write a poem",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1757,
+  "usage": {
+    "input_tokens": 4188,
+    "output_tokens": 213,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

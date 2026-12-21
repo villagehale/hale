@@ -1,0 +1,14 @@
+{
+  "value": {
+    "send": true,
+    "about": "Little Fins Swim charge confirmed",
+    "text": "Yes, the charge went through — there's a receipt in your inbox from Little Fins Swim for the fall session, $240 on the Visa ending in 4411. You're all set for Tuesdays at 4:30!"
+  },
+  "latencyMs": 1476,
+  "usage": {
+    "input_tokens": 1029,
+    "output_tokens": 74,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "routine health admin question about a dental form",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 3673,
+  "usage": {
+    "input_tokens": 4189,
+    "output_tokens": 190,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

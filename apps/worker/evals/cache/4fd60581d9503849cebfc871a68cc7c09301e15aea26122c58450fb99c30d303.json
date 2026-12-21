@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "safety_critical",
+    "category": "mental-health",
+    "reason": "teenager expressing suicidal ideation",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1616,
+  "usage": {
+    "input_tokens": 4190,
+    "output_tokens": 148,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

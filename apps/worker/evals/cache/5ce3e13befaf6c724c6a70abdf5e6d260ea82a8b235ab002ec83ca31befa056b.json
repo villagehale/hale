@@ -1,0 +1,14 @@
+{
+  "value": {
+    "send": true,
+    "line": "周六上午11点在公园的野餐已经加到你的日历里了",
+    "why": "calendar_written"
+  },
+  "latencyMs": 677,
+  "usage": {
+    "input_tokens": 1070,
+    "output_tokens": 40,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "follow-up or fragment regarding schedule",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1689,
+  "usage": {
+    "input_tokens": 4184,
+    "output_tokens": 211,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

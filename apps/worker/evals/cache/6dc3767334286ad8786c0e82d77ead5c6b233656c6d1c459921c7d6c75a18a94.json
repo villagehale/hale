@@ -1,0 +1,12 @@
+{
+  "value": {
+    "turn": "addressed"
+  },
+  "latencyMs": 545,
+  "usage": {
+    "input_tokens": 661,
+    "output_tokens": 9,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

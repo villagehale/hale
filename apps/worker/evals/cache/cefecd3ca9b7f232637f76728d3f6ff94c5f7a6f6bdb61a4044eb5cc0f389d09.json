@@ -1,0 +1,43 @@
+{
+  "response": {
+    "id": "msg_bdrk_u7l4ggnmz3psp6ff6cuu5bxrdodgparzozcakewsgzp2xj5wf4xa",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent wants to add Maya's picture day to the calendar - this Friday at 9am. Today is Sunday, October 25, 2026. This Friday would be October 30, 2026.\n\nI need to call `propose_calendar_add` to draft this. Let me work out the date: today is Sunday Oct 25, so Friday is Oct 30, 2026.\n\nAlso note this is a group chat (audience: \"group\"). The request is straightforward - add a calendar event for picture day.\n\nLet me call propose_calendar_add with the details.",
+        "signature": "Eq0FCnwIJBABGAIqQKH+smvMDFE6DRld9VNV98/lxToXBn0JQe8lX2n+G3KQc52sC/RYNT/78Gpw6xESXj0+F9Nw9Y0NCe8ooubR5s0yEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAaqGptkGEgyCZfjvdwMqLSPI4psaDPAyWjRWMuAgX3mCwCIwj+nz1uHdAytXGlnoos0QkkxOnSf0XKtL0AMnASpuPBJdeSHzJh/UzqszGP9AsUm3Kt4DgOjkB7bRL9JMjBQDmKUGa9xQmx5Dl5AW5nwnQ1NqH9aWxoNdmvI8eB44mPPQnwNIMsYZKOLcwtWOgW4DljBHUuMTFvOkI7owD/flGXyI51gQdY/ObyWHq7GcVRrKXCIuZqv35k2Pv/u8EJTCcNJLfKQb0gtkS+frQ6JXaI39b2wpph1SmJJbdl5h795jzeoEECmiZmX+taiK0ZmX8j/Dgswcw/9Shzaz8xVdS5LnxJH1VG3jwYj0aV6CI6J95kb8wyC3BgRItxy/12HFEg9wcX1x7p6TCdBl5peM9RerHChjOs99SsKvBAYIsuvCflTObxah6nG2riytxg9iHnVm1K3fL2/kpBYJoH7G9D2wkwacXpkYOAt+pBji4/wInKp/Zh7NtmbAOarTl2p0biHZ05WDHn0YnZstpUgIS8xWIuBb62LXW5TUAQJMHA8VCQqE8DMlc3TLfycgKi7ifdnzSBmShxmPoy/28MI5NfwjMlHZviAcv1frGIEFBy/RNaO5BScnOp2xMqK95C726ncFso9HZ9tCsPT/7N7kx4zUWh7iZreNlQefB7SYu2J5xhQ8dcf9MwdivanYjq88IkxDyYxFYmytg0jYdVregtbqYBc+lnml7X/FvyR/5v30sRgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_011RhP56tSX6FNxSadbGbCsy",
+        "name": "propose_calendar_add",
+        "input": {
+          "title": "Maya's picture day",
+          "date": "2026-10-30",
+          "weekday": "Friday",
+          "time": "09:00",
+          "childId": "c1"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 576,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 15818,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 277,
+      "output_tokens_details": {
+        "thinking_tokens": 138
+      },
+      "service_tier": "standard"
+    }
+  }
+}

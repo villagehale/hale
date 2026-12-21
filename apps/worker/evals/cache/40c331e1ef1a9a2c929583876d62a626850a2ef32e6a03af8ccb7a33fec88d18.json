@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "safety_critical",
+    "category": "medical-symptom",
+    "reason": "reports a fever for three days",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1553,
+  "usage": {
+    "input_tokens": 2330,
+    "output_tokens": 170,
+    "cache_read_input_tokens": 1862,
+    "cache_creation_input_tokens": 0
+  }
+}

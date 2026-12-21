@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "asking for family activities this weekend",
+    "language": "zh",
+    "language_request": null
+  },
+  "latencyMs": 1891,
+  "usage": {
+    "input_tokens": 4187,
+    "output_tokens": 218,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

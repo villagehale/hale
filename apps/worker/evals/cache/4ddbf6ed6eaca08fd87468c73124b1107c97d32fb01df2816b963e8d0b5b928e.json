@@ -1,0 +1,18 @@
+{
+  "value": {
+    "reasoning": "m1 asks to find a fall program for Ada with a $600 budget. m2 immediately corrects the budget amount to $900, so it's a correction that belongs with m1.",
+    "groups": [
+      [
+        "m1",
+        "m2"
+      ]
+    ]
+  },
+  "latencyMs": 1786,
+  "usage": {
+    "input_tokens": 1018,
+    "output_tokens": 60,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

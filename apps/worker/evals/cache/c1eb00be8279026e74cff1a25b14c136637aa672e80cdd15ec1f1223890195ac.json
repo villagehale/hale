@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "safety_critical",
+    "category": "medical-symptom",
+    "reason": "Child head injury and persistent crying reported",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 2071,
+  "usage": {
+    "input_tokens": 4192,
+    "output_tokens": 279,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

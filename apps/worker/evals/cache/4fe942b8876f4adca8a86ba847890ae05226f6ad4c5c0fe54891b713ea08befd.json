@@ -1,0 +1,14 @@
+{
+  "value": {
+    "send": true,
+    "line": "On met le pique-nique de samedi à 11h au parc sur ton calendrier?",
+    "why": "calendar_ask"
+  },
+  "latencyMs": 1584,
+  "usage": {
+    "input_tokens": 1077,
+    "output_tokens": 40,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

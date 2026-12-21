@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "asking for weekend activities for a 3-year-old",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1604,
+  "usage": {
+    "input_tokens": 4199,
+    "output_tokens": 189,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "safety_critical",
+    "category": "medical-symptom",
+    "reason": "asks about a rash symptom",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1733,
+  "usage": {
+    "input_tokens": 4185,
+    "output_tokens": 156,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

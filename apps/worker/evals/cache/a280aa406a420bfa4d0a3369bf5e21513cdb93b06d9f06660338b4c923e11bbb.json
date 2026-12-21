@@ -1,0 +1,13 @@
+{
+  "value": {
+    "before": "Je m'appelle Hale. Camille m'a ajoutée ici, et je lis et écris seulement dans ce groupe — rien d'autre de votre part. Vous n'avez rien à installer ni à créer, puisque le plan de la famille couvre déjà tout le monde. Si quelqu'un préfère que je ne lui écrive pas, il peut me le dire comme il voudra, et ce sera valable pour lui seul.",
+    "question": "Qui êtes-vous dans cette famille ?"
+  },
+  "latencyMs": 1788,
+  "usage": {
+    "input_tokens": 3973,
+    "output_tokens": 136,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

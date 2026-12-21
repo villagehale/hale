@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "asking for a nearby park for the family",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1526,
+  "usage": {
+    "input_tokens": 4187,
+    "output_tokens": 173,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "value": {
+    "reasoning": "m1 is a placeholder indicating more texts follow. m2 asks about swim on Thursday. m3 asks about Saturday activities for Milo—a separate ask about a different day and child.",
+    "groups": [
+      [
+        "m1",
+        "m2"
+      ],
+      [
+        "m3"
+      ]
+    ]
+  },
+  "latencyMs": 968,
+  "usage": {
+    "input_tokens": 1037,
+    "output_tokens": 64,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

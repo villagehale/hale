@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "parenting guidance question about introducing solids",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1684,
+  "usage": {
+    "input_tokens": 4187,
+    "output_tokens": 279,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "value": {
+    "offer": false,
+    "prompt": "",
+    "options": []
+  },
+  "latencyMs": 839,
+  "usage": {
+    "input_tokens": 681,
+    "output_tokens": 15,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "asking about the family's schedule for the week",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1856,
+  "usage": {
+    "input_tokens": 4185,
+    "output_tokens": 164,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

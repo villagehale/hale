@@ -1,0 +1,17 @@
+{
+  "value": {
+    "offer": true,
+    "prompt": "Quel jour pour le parc ?",
+    "options": [
+      "Samedi / 周六",
+      "Dimanche / 周日"
+    ]
+  },
+  "latencyMs": 1165,
+  "usage": {
+    "input_tokens": 709,
+    "output_tokens": 40,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

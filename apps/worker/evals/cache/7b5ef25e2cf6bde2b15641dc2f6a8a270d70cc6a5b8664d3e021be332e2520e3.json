@@ -1,0 +1,12 @@
+{
+  "value": {
+    "ask": "Your email so I can send the introduction you agreed to — what address should I use?"
+  },
+  "latencyMs": 992,
+  "usage": {
+    "input_tokens": 17,
+    "output_tokens": 25,
+    "cache_read_input_tokens": 3456,
+    "cache_creation_input_tokens": 0
+  }
+}

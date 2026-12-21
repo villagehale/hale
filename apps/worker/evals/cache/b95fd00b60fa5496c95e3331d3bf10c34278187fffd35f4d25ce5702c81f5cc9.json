@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "off_domain_general",
+    "category": "news-or-politics",
+    "reason": "General politics question unrelated to the family's week.",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 3422,
+  "usage": {
+    "input_tokens": 4186,
+    "output_tokens": 210,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

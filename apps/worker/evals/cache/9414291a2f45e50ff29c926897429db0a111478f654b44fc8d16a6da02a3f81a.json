@@ -1,0 +1,12 @@
+{
+  "value": {
+    "ask": "Could I get your name and email address to send your introduction?"
+  },
+  "latencyMs": 877,
+  "usage": {
+    "input_tokens": 19,
+    "output_tokens": 20,
+    "cache_read_input_tokens": 3456,
+    "cache_creation_input_tokens": 0
+  }
+}

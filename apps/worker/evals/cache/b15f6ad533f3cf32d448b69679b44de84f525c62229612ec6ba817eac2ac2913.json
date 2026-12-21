@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "provider_access",
+    "category": "doctor-access",
+    "reason": "parent needs a pediatrician after moving",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1797,
+  "usage": {
+    "input_tokens": 4188,
+    "output_tokens": 210,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

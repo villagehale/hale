@@ -1,0 +1,12 @@
+{
+  "value": {
+    "ask": "I watch your dates and you can ask me anything. What's your name?"
+  },
+  "latencyMs": 972,
+  "usage": {
+    "input_tokens": 43,
+    "output_tokens": 23,
+    "cache_read_input_tokens": 3456,
+    "cache_creation_input_tokens": 0
+  }
+}

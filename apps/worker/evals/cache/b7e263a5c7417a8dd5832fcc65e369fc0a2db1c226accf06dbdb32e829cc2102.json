@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "Parent asks Hale to text them in Chinese from now on",
+    "language": "zh",
+    "language_request": "zh"
+  },
+  "latencyMs": 1961,
+  "usage": {
+    "input_tokens": 4188,
+    "output_tokens": 191,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

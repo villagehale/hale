@@ -1,0 +1,13 @@
+{
+  "value": {
+    "decision": "ok",
+    "confidence": "high"
+  },
+  "latencyMs": 10975,
+  "usage": {
+    "input_tokens": 1028,
+    "output_tokens": 12,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

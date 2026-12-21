@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "safety_critical",
+    "category": "emergency",
+    "reason": "child choked and turned blue",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1492,
+  "usage": {
+    "input_tokens": 4196,
+    "output_tokens": 173,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

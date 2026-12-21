@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "provider_access",
+    "category": "specialist-access",
+    "reason": "requesting to find an optometrist",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1410,
+  "usage": {
+    "input_tokens": 4186,
+    "output_tokens": 148,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

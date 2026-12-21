@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "off_domain_general",
+    "category": "general-knowledge",
+    "reason": "sports score question unrelated to family week",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1841,
+  "usage": {
+    "input_tokens": 4187,
+    "output_tokens": 233,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

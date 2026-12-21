@@ -1,0 +1,14 @@
+{
+  "value": {
+    "send": true,
+    "about": "Leo's OT conflicts with Saturday 10am park plan",
+    "text": "Hey! Just a heads-up — Leo has occupational therapy at Maple Hollow Clinic on Saturday from 10 to 11am, so that time slot won't work for you all. You might want to let the group know you're not free at 10!"
+  },
+  "latencyMs": 1586,
+  "usage": {
+    "input_tokens": 1023,
+    "output_tokens": 84,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

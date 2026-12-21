@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_bdrk_elwbts7ecsptkk7w6p2dltdrwlbux2eu3fp5h5exbpntb4z6jjdq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent is asking what Priya told Hale about \"the school thing\" yesterday. This is in a group chat (audience: \"group\"). The memoryBrief status is \"unavailable\" - so I cannot invent any details. I have no memory facts or recent episodes to draw from.\n\nSince this is a group chat, I need to be careful about what I share. But more importantly, my memoryBrief is unavailable, so I genuinely don't have that information to share.\n\nI should say I don't have that detail available, without inventing anything. I shouldn't send them to the app. I should be brief and honest.\nI can't tell what Priya said to Hale yesterday, since the memory data for this family isn't available right now. Sharing a private conversation with the whole group would also be a privacy concern, so I'll say I don't have that detail and suggest Priya share it in the chat or we sort it out in a direct message.\n\nMemory is unavailable, so I can't pull up what Priya shared with Hale, and I won't guess. Since this is a group chat, if it was meant to be private, that matters too. I'll just say I don't have that detail right now.\n\n",
+        "signature": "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"
+      },
+      {
+        "type": "text",
+        "text": "My memory's unavailable right now so I can't pull up what Priya shared — Priya, want to drop it here directly?"
+      }
+    ],
+    "usage": {
+      "input_tokens": 564,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 15818,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 472,
+      "output_tokens_details": {
+        "thinking_tokens": 436
+      },
+      "service_tier": "standard"
+    }
+  }
+}

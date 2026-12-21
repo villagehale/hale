@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_bdrk_nkclsjbqpcdm2m65cgxbjgza2nnylgf527tdg3hucewo2sdpos2q",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Add Maya's picture day Friday Oct 30 at 9:00am? The yes for this one happens in a private text with me, not here."
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 901,
+      "cache_read_input_tokens": 15818,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 901,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 36,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard"
+    }
+  }
+}

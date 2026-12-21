@@ -1,0 +1,14 @@
+{
+  "value": {
+    "families": [
+      "f1"
+    ]
+  },
+  "latencyMs": 802,
+  "usage": {
+    "input_tokens": 882,
+    "output_tokens": 11,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "value": {
+    "send": true,
+    "about": "Conflit samedi 9h : natation et garde chez le père",
+    "text": "Juste pour info, samedi à 9h ça tombe en même temps que le cours de natation de Zoé, et en plus elle est chez son père ce samedi-là — donc cette famille ne pourra pas être là à cette heure. Tu peux le signaler au groupe comme tu le sens !"
+  },
+  "latencyMs": 2043,
+  "usage": {
+    "input_tokens": 1025,
+    "output_tokens": 103,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

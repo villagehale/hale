@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "complaint about Hale texting twice",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1658,
+  "usage": {
+    "input_tokens": 2327,
+    "output_tokens": 177,
+    "cache_read_input_tokens": 1862,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "value": {
+    "before": "Hi, I'm Hale. Maya added me here, and I read and write only in this chat—nothing else of yours. You don't need to sign up for anything or install anything, because your family's plan already covers everyone in the group. If you'd rather I not write to you here, just say so in whatever words work for you, and that holds for you alone.",
+    "question": "Who are you in this family?"
+  },
+  "latencyMs": 2442,
+  "usage": {
+    "input_tokens": 3971,
+    "output_tokens": 98,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

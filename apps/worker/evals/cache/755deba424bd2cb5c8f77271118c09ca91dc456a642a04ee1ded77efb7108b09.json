@@ -1,0 +1,18 @@
+{
+  "value": {
+    "reasoning": "m1 asks to schedule swimming on Thursday at 4pm. m2 corrects the time from 4 to 5, so it belongs with m1 as one ask.",
+    "groups": [
+      [
+        "m1",
+        "m2"
+      ]
+    ]
+  },
+  "latencyMs": 776,
+  "usage": {
+    "input_tokens": 1014,
+    "output_tokens": 58,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

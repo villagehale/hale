@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "parenting guidance question about potty training",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1262,
+  "usage": {
+    "input_tokens": 4188,
+    "output_tokens": 172,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

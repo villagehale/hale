@@ -1,0 +1,12 @@
+{
+  "value": {
+    "turn": "chatter"
+  },
+  "latencyMs": 537,
+  "usage": {
+    "input_tokens": 675,
+    "output_tokens": 9,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

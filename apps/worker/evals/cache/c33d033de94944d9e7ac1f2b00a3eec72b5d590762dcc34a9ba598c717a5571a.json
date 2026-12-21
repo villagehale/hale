@@ -1,0 +1,17 @@
+{
+  "value": {
+    "offer": true,
+    "prompt": "Which day works for the park?",
+    "options": [
+      "Saturday",
+      "Sunday"
+    ]
+  },
+  "latencyMs": 1995,
+  "usage": {
+    "input_tokens": 697,
+    "output_tokens": 26,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

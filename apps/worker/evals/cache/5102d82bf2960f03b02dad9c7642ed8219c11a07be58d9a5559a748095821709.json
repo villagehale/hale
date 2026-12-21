@@ -1,0 +1,14 @@
+{
+  "value": {
+    "send": true,
+    "about": "Maya's Saturday 10am speech therapy conflict with park plan",
+    "text": "Hey! Just so you know, Maya has her speech therapy at 10am on Saturdays, so that time clashes with the park plan — you'll want to let the group know if that doesn't work for you."
+  },
+  "latencyMs": 2300,
+  "usage": {
+    "input_tokens": 1030,
+    "output_tokens": 73,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

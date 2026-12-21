@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_bdrk_5evx2lf53d2ty5i27huqsakgufgeislqkpmtpt3beezuj24b3gya",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent asked about swim this week. Looking at the events, I can see Maya has swim on Tuesday at 4:30pm at Y on Main.\n\nThis is a group chat context, so I should answer appropriately. The event is \"Maya swim\" - I can share this since it's the kids' schedule, which is appropriate for the group.\n\nSimple answer: swim is Tuesday at 4:30pm at Y on Main.",
+        "signature": "EsAECnwIJBABGAIqQC7j/0NGf6JThwlK9ZzuNGtG0YjmAE4Rdm3FIXLQ1pQzL8JMgOH8l2HneKKEhZVYDOOmwLt48D6i+vXdKOUWwpYyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAYuGptkGEgyZlQwIci28EJKgNPcaDFaYlfW9YfvgQ/QvESIwUxgqu2YyW0TQJV5vYLDQOWk6gROQNTrJIFsu6uvGKejpyzaicv1Z88Wg/HwF0QI+KvECOIPlZ/yBgq1YjpLIr0Rz5BmX8rsXPjtPy/DMLFAU1lEVhMfKVcHYuei7PpZ4iboRqrqpVtrMfzxWfWG1k1C75dIUY7xfyzAx+xyxUIT4MPCU87MQc8PTlDuqZdMbtfCvfH5I74oyZ+q3cKER9CztB9//opS+GbmCoDk6D69INxHkIyQMrKbmD7LTkp6ZLvFGfg5FkCHMC2greKuSwl6LvtQWAOpPxY55qSMNKC9lsVKGu8T0kCQqcW2SV1JZpaE+RIsg1zdZkj6zm5FW2RhHU1Tgwzs+1X+llLyfWWM4xFrL8gBgzKMvzCj2+coa1jeyIX+WZmMqy9xhyUcRqd2OouFREGE9PB5Xeg1ZJGObOLnF7Q3kAWXcALJ5mTOxJ4B9ycuYA88HywQd9vxvXViTuQOELTfpX187UjhM+oAt27oqQfWI0nnUqfH7pFrdwYwPnzYESF8nLu5DK7FzUb5RgJRfUADAvra0zYsgfDPlfqYXGAE="
+      },
+      {
+        "type": "text",
+        "text": "Maya's swim is Tuesday at 4:30pm at Y on Main."
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 766,
+      "cache_read_input_tokens": 15818,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 766,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 126,
+      "output_tokens_details": {
+        "thinking_tokens": 104
+      },
+      "service_tier": "standard"
+    }
+  }
+}

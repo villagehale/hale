@@ -1,0 +1,12 @@
+{
+  "value": {
+    "turn": "duty"
+  },
+  "latencyMs": 444,
+  "usage": {
+    "input_tokens": 662,
+    "output_tokens": 8,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

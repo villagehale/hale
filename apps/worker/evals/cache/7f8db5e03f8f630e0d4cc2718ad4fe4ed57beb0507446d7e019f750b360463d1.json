@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "provider_access",
+    "category": "specialist-access",
+    "reason": "asking to get in with a speech therapist",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1592,
+  "usage": {
+    "input_tokens": 4190,
+    "output_tokens": 176,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

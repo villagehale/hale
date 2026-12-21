@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "Waitlist for a kid's soccer registration",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1850,
+  "usage": {
+    "input_tokens": 4190,
+    "output_tokens": 149,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

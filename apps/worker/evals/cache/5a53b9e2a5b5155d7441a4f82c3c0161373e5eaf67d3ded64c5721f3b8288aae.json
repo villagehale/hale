@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "asking about fall registration or availability for a playgroup",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1634,
+  "usage": {
+    "input_tokens": 4191,
+    "output_tokens": 189,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "off_domain_general",
+    "category": "nearby-places",
+    "reason": "asks for a nearby coffee shop",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 2204,
+  "usage": {
+    "input_tokens": 4188,
+    "output_tokens": 222,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

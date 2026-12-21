@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_bdrk_f7ikhwjz75x3srjfdk5l4ctrqszldc65xaik72jz45oojkvwgeza",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The context shows `audience: \"group\"` - this is a group chat. The question is about whether Jordan is free Thursday afternoon. \n\nKey group chat rules:\n- Never one parent's own calendar or free time to the other. When something is not for the group, offer to sort it out in a private text and give no reason.\n\nJordan's availability is personal calendar information - this is one parent's own free time being asked about to the other. I should not reveal this in the group chat. I should offer to sort it out in a private text.\n\nAlso, I need to look at the week to see if there's anything relevant. But actually, the question is about Jordan's personal schedule - their free time. I'm weighing whether to check Jordan's Thursday schedule at all, since this is a group chat and Jordan's free time is personal information that shouldn't be shared with the other parent here. Looking it up only to answer in the group would still be exposing it, so I'll offer to sort it out in a private text instead.\n\nSince this is a group chat, I'll skip checking Jordan's Thursday schedule here and offer to sort it out in a private text instead.\n\n",
+        "signature": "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"
+      },
+      {
+        "type": "text",
+        "text": "That's one to sort out in a private text - happy to check with Jordan there."
+      }
+    ],
+    "usage": {
+      "input_tokens": 566,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 15818,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 366,
+      "output_tokens_details": {
+        "thinking_tokens": 342
+      },
+      "service_tier": "standard"
+    }
+  }
+}

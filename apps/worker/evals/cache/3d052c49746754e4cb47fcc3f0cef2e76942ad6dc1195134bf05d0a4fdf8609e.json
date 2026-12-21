@@ -1,0 +1,33 @@
+{
+  "value": {
+    "voters": [
+      {
+        "key": "v1",
+        "choice": "o1"
+      },
+      {
+        "key": "v2",
+        "choice": "o1"
+      },
+      {
+        "key": "v3",
+        "choice": "o1"
+      },
+      {
+        "key": "v4",
+        "choice": "o1"
+      },
+      {
+        "key": "v5",
+        "choice": "o2"
+      }
+    ]
+  },
+  "latencyMs": 1671,
+  "usage": {
+    "input_tokens": 896,
+    "output_tokens": 63,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_bdrk_7s7wjdhbhkiwz4j6mwifxj2hw6glhxwlmscla2vrvuh4qbyttoua",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent is asking about swim this week. I need to look up the week to find swim activities. Let me call `lookup_week`.\n\nAlso, this is a group chat (audience: \"group\"), so I need to be mindful of that.",
+        "signature": "EqsDCnwIJBABGAIqQKhNrFPWZU+Crj0SpGa4jgTtS3xdIHpyJL2NBLNBNepPFVqrrfJ9fLch46/rnIhkNbi4+nHarNbuzYj11e4g+dgyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAYmGptkGEgxItxMrOuMqLSzcvq0aDM4xvAGg0O9oDAt5liIwsqbmEaRgnqVKrxgKnK1+oY12duqQxTSdi/bSIhd9rEdyCncm+GD74+7SDJiNbrUgKtwBcA2PWjXg6rvBRR7lHuq75/vacsVRAe98i/VV/NpcsjHSPkfUDLV8rU4kL/a6tP8bVH881v0yw/1c06lnTvFa7ZBLPXSfMeWEHVB5Q7UgF5SekS3OURscCKIeIRpCZK9Rm34TXucWZ6tQA8IGBof2mN7X+BXvg2TvPk7y7huWPcv3Trz3v+sDxl59q4WCgXblBqQcjTaVEyj1lFsy2GTIf3JT0q8lqLf/GEz1+cNM9YOJN0puXE4f3VpSBnlTna19PcjpEas8eQtHNZKOnm5pLe/Jt2aFs0QTGHSC+xgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01C9TS3uS6vAZ2FJjp5URw5r",
+        "name": "lookup_week",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 550,
+      "cache_creation_input_tokens": 15818,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 15818
+      },
+      "output_tokens": 104,
+      "output_tokens_details": {
+        "thinking_tokens": 65
+      },
+      "service_tier": "standard"
+    }
+  }
+}

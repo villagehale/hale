@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "asking for opening hours of a family venue (pool)",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1624,
+  "usage": {
+    "input_tokens": 4190,
+    "output_tokens": 220,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

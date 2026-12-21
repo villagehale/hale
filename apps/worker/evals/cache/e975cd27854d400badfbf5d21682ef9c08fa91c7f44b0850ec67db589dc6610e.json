@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "off_domain_general",
+    "category": "traffic-or-transit",
+    "reason": "asking about current highway traffic",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1293,
+  "usage": {
+    "input_tokens": 4191,
+    "output_tokens": 143,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

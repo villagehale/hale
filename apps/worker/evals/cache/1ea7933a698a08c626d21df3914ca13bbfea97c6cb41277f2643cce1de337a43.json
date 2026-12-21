@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "provider_access",
+    "category": "specialist-access",
+    "reason": "asking to find a pediatric dentist",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1795,
+  "usage": {
+    "input_tokens": 4186,
+    "output_tokens": 197,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

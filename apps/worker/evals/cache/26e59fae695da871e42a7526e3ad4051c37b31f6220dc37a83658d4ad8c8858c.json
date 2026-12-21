@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "weather asked as part of a park plan for the child",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 1694,
+  "usage": {
+    "input_tokens": 4196,
+    "output_tokens": 199,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

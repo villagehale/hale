@@ -1,0 +1,13 @@
+{
+  "value": {
+    "before": "你好，我是Hale。婷把我加到这个家庭群里了。我只在这个聊天里看和写，你们的其他东西我看不到。你们已经有了涵盖所有群成员的计划，所以不需要注册或安装任何东西。如果有人不想让我在这里给他们写消息，尽管说就可以——用你们想用的任何方式说都行，这对那个人有效。",
+    "question": "你在这个家庭里是什么角色？"
+  },
+  "latencyMs": 1830,
+  "usage": {
+    "input_tokens": 3972,
+    "output_tokens": 155,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

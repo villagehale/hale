@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "asking about Hale's capabilities",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 2389,
+  "usage": {
+    "input_tokens": 4186,
+    "output_tokens": 139,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

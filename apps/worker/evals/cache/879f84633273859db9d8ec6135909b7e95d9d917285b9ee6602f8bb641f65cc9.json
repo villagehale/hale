@@ -1,0 +1,20 @@
+{
+  "value": {
+    "reasoning": "Two separate asks: m1 asks about swim being on Thursday; m2 asks to find a Saturday art class for Ada.",
+    "groups": [
+      [
+        "m1"
+      ],
+      [
+        "m2"
+      ]
+    ]
+  },
+  "latencyMs": 634,
+  "usage": {
+    "input_tokens": 1021,
+    "output_tokens": 46,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

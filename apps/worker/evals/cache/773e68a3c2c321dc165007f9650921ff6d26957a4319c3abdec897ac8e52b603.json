@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "asking to find swim classes for the family",
+    "language": "fr",
+    "language_request": null
+  },
+  "latencyMs": 1755,
+  "usage": {
+    "input_tokens": 4188,
+    "output_tokens": 181,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

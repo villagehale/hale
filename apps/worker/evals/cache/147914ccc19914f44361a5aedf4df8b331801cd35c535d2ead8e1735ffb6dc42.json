@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "in_domain",
+    "category": "none",
+    "reason": "asking for kids activities on Saturday morning",
+    "language": "fr",
+    "language_request": null
+  },
+  "latencyMs": 1700,
+  "usage": {
+    "input_tokens": 4197,
+    "output_tokens": 198,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

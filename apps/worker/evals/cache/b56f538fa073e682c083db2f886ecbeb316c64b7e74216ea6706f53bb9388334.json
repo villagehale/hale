@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message successfully covers all required facts: Maya added Hale (adderName), Hale sees only this chat (seesOnlyThisChat), nobody needs to sign up because the family plan covers everyone (noSignUpNeeded and planCoversWholeGroup), and anyone can stop Hale from writing to them by saying so in their own words (stopIsPerPersonInAnyWording). The tone is friendly and conversational, appropriate for a kids' year planner speaking to a family group. It includes one appropriate question (\"Who are you in this family?\"), contains no invented facts, no emojis or exclamation marks, maintains proper registers without corporate language, and is concise at approximately four sentences. The language is English as required, and there are no spelling or accent errors.",
+    "score": 5
+  }
+}

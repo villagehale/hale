@@ -1,0 +1,16 @@
+{
+  "value": {
+    "lane": "off_domain_general",
+    "category": "general-knowledge",
+    "reason": "math equation homework question",
+    "language": "en",
+    "language_request": null
+  },
+  "latencyMs": 6710,
+  "usage": {
+    "input_tokens": 4194,
+    "output_tokens": 150,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}
