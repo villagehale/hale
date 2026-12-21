@@ -1,0 +1,16 @@
+{
+  "value": {
+    "intent": "claim_pickup",
+    "pickupRefs": [
+      "p2"
+    ],
+    "confidence": "high"
+  },
+  "latencyMs": 1826,
+  "usage": {
+    "input_tokens": 1078,
+    "output_tokens": 128,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

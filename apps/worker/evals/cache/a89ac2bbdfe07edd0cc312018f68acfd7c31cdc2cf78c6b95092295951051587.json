@@ -1,0 +1,13 @@
+{
+  "value": {
+    "send": true,
+    "line": "Sam's got Saturday morning—I don't have who else can drive other times."
+  },
+  "latencyMs": 798,
+  "usage": {
+    "input_tokens": 2093,
+    "output_tokens": 30,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

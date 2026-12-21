@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_bdrk_4la2nkg3zyzrds56dw22lxqg7ualkco6ssawpjecs5kp7bizbtda",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Three things left: bug spray and sunscreen (both Dana's), and life jackets (Jordan's)."
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 866,
+      "cache_read_input_tokens": 16835,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 866,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 25,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "service_tier": "standard"
+    }
+  }
+}

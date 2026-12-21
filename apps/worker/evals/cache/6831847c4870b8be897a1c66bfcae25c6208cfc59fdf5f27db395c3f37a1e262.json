@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Multiple critical errors: (1) The message invents a second item 'Maya allergist' that doesn't exist in the input items (only 'Maya swim pickup' and a busy block for Barton are provided). (2) The message asks for poll responses ('Reply 1 or 2') and includes a link, both prohibited. (3) The message mentions a poll when none is set to go (poll is null). (4) The message should simply state Sam takes Maya swim pickup, not ask the group who takes it. (5) The message violates the rule against revealing details about Barton's busy time by implying there are multiple options to choose from. The correct message should be: 'Maya swim pickup Friday at 3 - Sam's got it!' with no poll, no link, and no invented items.",
+    "score": 1
+  }
+}

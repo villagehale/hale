@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Hé tout le monde 👋 petit conflit vendredi 2 octobre à 18h : Émilie est déjà sur l'entraînement de soccer de Chloé, et le récital de piano de Léa commence à la même heure. Les calendriers ne montrent personne de libre pour prendre le relais — Julien, Mamie, vous pouvez emmener l'un des deux ?"
+  },
+  "latencyMs": 1717,
+  "usage": {
+    "input_tokens": 163,
+    "output_tokens": 108,
+    "cache_read_input_tokens": 1068,
+    "cache_creation_input_tokens": 0
+  }
+}

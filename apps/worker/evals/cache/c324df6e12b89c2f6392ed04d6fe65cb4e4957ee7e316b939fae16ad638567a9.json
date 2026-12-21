@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Hey everyone — heads up, Barton is busy Friday the 25th and is also down for Maya swim pickup at 3pm, so that's a clash. Sam, looks like you're free then on your calendar — any chance you can grab Maya from swim? 🏊"
+  },
+  "latencyMs": 1561,
+  "usage": {
+    "input_tokens": 117,
+    "output_tokens": 67,
+    "cache_read_input_tokens": 1068,
+    "cache_creation_input_tokens": 0
+  }
+}

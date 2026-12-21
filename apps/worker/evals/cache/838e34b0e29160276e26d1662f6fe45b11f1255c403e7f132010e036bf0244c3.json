@@ -1,0 +1,13 @@
+{
+  "value": {
+    "text": "Hey! Small clash on Friday Sep 25 — Barton is already on Leo's daycare pickup at 3pm, and Maya's swim pickup is at the same time. Sam, any chance you can grab Maya from swim? 🏊",
+    "figureItOut": "we'll figure it out"
+  },
+  "latencyMs": 2526,
+  "usage": {
+    "input_tokens": 157,
+    "output_tokens": 71,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 1068
+  }
+}

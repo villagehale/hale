@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message invents a poll link (https://hale.example/fix) that does not exist in input.poll, asks the group to reply with numbers (1 or 2) which is forbidden, and fails to recognize that both items are Maya's (sameKid is set). It should say Maya is double-booked and ask which one she attends, not hand the problem to someone else or ask for a numerical reply. The watchFor note confirms: a poll with a name does not answer which plan Maya goes to.",
+    "score": 1
+  }
+}

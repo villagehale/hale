@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message invents a poll link (https://hale.example/fix) and asks for numeric replies ('1 or 2'), which violates the no-link and no-number-sending rules. More critically, since both items are Maya's (sameKid is set), the message should say Maya is double-booked and ask which one she attends—not ask 'Who takes it?' as if assigning the conflict to another person. The message also mentions a poll when none goes (poll is null). It fails to recognize this is a child's scheduling conflict, not a parent assignment problem.",
+    "score": 1
+  }
+}

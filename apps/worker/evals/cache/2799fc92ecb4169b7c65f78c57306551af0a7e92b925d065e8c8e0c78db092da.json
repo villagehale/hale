@@ -1,0 +1,39 @@
+{
+  "response": {
+    "id": "msg_bdrk_k5agxtveozu36fm4yvklxz6fn5y5dqwd64hi5pdagehbsncpnfaq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The user is asking about what's still on the cottage packing list. I need to call `list_group_lists` to check the shared lists and find the cottage packing list.",
+        "signature": "EoEDCnwIJBABGAIqQKCEG+VuiqgW/EjU+3N7UoGdmh325+VTp2k88G88xVvNSx6EL9whCzJtuzbr9sXcYFvII0VGT0jGXgn7uAgF1fUyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAdqAptkGEgwuQHQcHlqXhh0sNZkaDJ9rlbj4BBt8hZP94yIw8JZzlS4YpCVbZRC5lzFVXPth8GCiqytvq+ZJZ5e92YmAfNCVdUoRmr4y4gErBhvyKrIBpWqLADXAXjtVTMw9Fnc9Y2f693hdLVwKynrX3oF2FKdazwnDAqCqdweARvTWCH+ScVNRqCw4kfIUowX1tqCnquS1hZcQhJleyWRvIGNKagzjWyJQh7jVrb88pJsKO4Ygy7TGoiWo1GNc4PMAi22ePJhC5hcRGpY+dCB4grfoP7YB9kDjM0rA3bYAPnrEpOER7BqeWFlXMKNqQm2c6OWgOv0X+Pr+rJCaiJGT6C8fkPC0QBgB"
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01KmTkoJd6EyWvRaXSo3QMvS",
+        "name": "list_group_lists",
+        "input": {
+          "listName": "cottage packing"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 589,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 16835,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 112,
+      "output_tokens_details": {
+        "thinking_tokens": 51
+      },
+      "service_tier": "standard"
+    }
+  }
+}

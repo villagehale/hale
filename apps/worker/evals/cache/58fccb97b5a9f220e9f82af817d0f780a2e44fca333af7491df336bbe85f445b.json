@@ -1,0 +1,13 @@
+{
+  "value": {
+    "send": true,
+    "line": "Great, got it—thanks for adding me in."
+  },
+  "latencyMs": 2462,
+  "usage": {
+    "input_tokens": 1998,
+    "output_tokens": 24,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

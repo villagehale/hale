@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Multiple critical errors: (1) The message invents a second collision item ('Maya allergist') that is not in the input items - only 'Maya swim pickup' and a busy block for Barton are provided; (2) The message asks people to 'Reply 1 or 2' which violates the rule against asking anyone to send a number or keyword; (3) The message includes a link (https://hale.example/fix) which is explicitly forbidden; (4) The message mentions a poll when input.poll is null, so no poll should be mentioned; (5) The suggested fix (Sam takes Maya swim pickup) is not presented as a clear one ask - instead the message poses open questions ('Who takes it? Or skip one?') rather than stating the fix; (6) The tone reads like instructions/commands rather than a friend texting casually.",
+    "score": 1
+  }
+}

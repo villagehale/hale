@@ -1,0 +1,13 @@
+{
+  "value": {
+    "send": true,
+    "line": "I'll remind you all Saturday night about the park."
+  },
+  "latencyMs": 665,
+  "usage": {
+    "input_tokens": 2205,
+    "output_tokens": 22,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

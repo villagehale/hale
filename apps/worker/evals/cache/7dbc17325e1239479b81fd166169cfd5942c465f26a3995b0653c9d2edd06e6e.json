@@ -1,0 +1,13 @@
+{
+  "value": {
+    "send": true,
+    "line": "I'll ping this chat the night before each drive—just tell me which days you're driving."
+  },
+  "latencyMs": 826,
+  "usage": {
+    "input_tokens": 2157,
+    "output_tokens": 31,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

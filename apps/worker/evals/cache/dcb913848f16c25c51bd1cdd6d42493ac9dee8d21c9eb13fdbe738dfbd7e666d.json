@@ -1,0 +1,13 @@
+{
+  "value": {
+    "send": true,
+    "line": "I don't have your calendar, so I can't see what you have planned."
+  },
+  "latencyMs": 697,
+  "usage": {
+    "input_tokens": 2088,
+    "output_tokens": 28,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

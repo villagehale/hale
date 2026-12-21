@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Multiple critical failures: (1) Message is in English, not French as required by input.language; (2) Message asks for numbered replies ('Reply 1 or 2') which violates the rule against asking anyone to send a number; (3) Message includes a link (https://hale.example/fix) which is explicitly prohibited; (4) Message says 'skip one' which invents a solution not in the input; (5) Message does not plainly name both items with their times and kids; (6) Message does not state that nobody is free on the visible calendars; (7) Message does not ask Julien or Mamie whether they can help; (8) The correct approach here is to say both items collide on Friday 2 octobre at 18:00, name the kids and items, state Émilie has both, say nobody else looks free on the calendars, and ask if Julien or Mamie can take one—all in French, with no poll, no link, and no numbered reply request.",
+    "score": 1
+  }
+}

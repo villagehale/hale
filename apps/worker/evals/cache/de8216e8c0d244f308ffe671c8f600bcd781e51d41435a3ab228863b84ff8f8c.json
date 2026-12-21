@@ -1,0 +1,13 @@
+{
+  "value": {
+    "send": true,
+    "line": "Nana can watch them Sunday. Does Saturday morning work for you, Sam?"
+  },
+  "latencyMs": 579,
+  "usage": {
+    "input_tokens": 2159,
+    "output_tokens": 28,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

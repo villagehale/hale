@@ -1,0 +1,16 @@
+{
+  "value": {
+    "intent": "drop_pickup",
+    "pickupRefs": [
+      "p1"
+    ],
+    "confidence": "high"
+  },
+  "latencyMs": 5906,
+  "usage": {
+    "input_tokens": 2262,
+    "output_tokens": 424,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

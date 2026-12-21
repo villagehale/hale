@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Multiple critical failures: (1) Message is in English, not French as required by input.language; (2) Message asks for numbered replies ('Reply 1 or 2') which violates the rule against asking anyone to send a number; (3) Message contains a link (https://hale.example/fix) which is explicitly prohibited; (4) Message says 'skip one' which invents a solution not in the input; (5) With no suggested person and no sameKid, the message should state nobody looks free on calendars and ask Julien or Mamie if one can take one—instead it asks 'Who takes it?' without naming the couldAsk people or explaining the situation; (6) Message mentions voting at a link when no poll goes (poll is null); (7) Tone is corporate/bot-like rather than casual friend texting; (8) The message does not plainly name both things with their times and kids as required.",
+    "score": 1
+  }
+}

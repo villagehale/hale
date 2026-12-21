@@ -1,0 +1,39 @@
+{
+  "response": {
+    "id": "msg_bdrk_xrop4ej2byemhdyxosbs3pcg3hxwrte4j74kxag46w2kstsqnp3a",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The user wants to add bread, bananas, and milk to the groceries list. Let me first check the existing list to see if any of these items are already on it.",
+        "signature": "EvoCCnwIJBABGAIqQI2UI8ncMrMlDcjGsOpxy8vP2fNE5Qxv/HPxETKraWYY0ZTAAYyyxggRFuGENtsPLSU9AD/FhM1srDoO7g00GqIyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAZKAptkGEgzYDYurRQdNRgsM7r4aDK29GNtc8b4OnlekGiIwuOg7CKEy7+anKEp2H7gGMiZ4r+eHaXVaN3A9fhpzJHuyM4vBhb9/vEzXfsBW99jwKqsBpQ9Ea6sUYMZX6z5b52ZZ1F7Jb0ICrS8RBwFauEvFflE7P4H50z1cSJQvzWyo3j8hXrCyibt7Z8zW+WEd8IebgAJc1/8gJyEhXjLz2nfin61RsJXevw/VDBKFg6IwwZB3tjf+NNqw7wxnH0uw7CGGHlIq7O5riYEoqKeWvLGbC4+/zS7y2Rj2+eRQs/yr//28luO6cvsdcB7f1x1hfdlSOL2e/K6PRIENfbqFGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01DK7hpbyX5RzooVpzum5xTW",
+        "name": "list_group_lists",
+        "input": {
+          "listName": "groceries"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 564,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 16835,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 109,
+      "output_tokens_details": {
+        "thinking_tokens": 49
+      },
+      "service_tier": "standard"
+    }
+  }
+}

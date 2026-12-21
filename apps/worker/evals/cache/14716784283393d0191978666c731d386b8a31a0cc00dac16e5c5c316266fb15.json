@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message incorrectly frames this as a scheduling problem that can be solved by assigning one item to Barton, when the core issue is that Maya is double-booked and cannot physically attend both events. The message should state that Maya is double-booked and ask which event she will attend, rather than suggesting Barton can take both. Additionally, the message invents a detail ('Barton is down to take both') that is not supported by the input data, which shows Barton has both items but doesn't indicate Barton volunteered or agreed to handle them. The message does correctly identify the conflict and asks the right question (which one will Maya go to), but the framing violates the core facts requirement by misrepresenting the nature of the problem.",
+    "score": 2
+  }
+}

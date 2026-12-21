@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message invents a second collision (\"Maya allergist\") that doesn't exist in the input items. The input has only two items: Maya's swim pickup (Friday 15:00-15:30 with Barton) and Barton being busy. There is no allergist appointment. The message also asks people to reply with numbers (1 or 2) and includes a link, both violations. The correct message should state that Barton is busy Friday at 3pm and ask if Sam can take Maya's swim pickup, with no poll since none should go.",
+    "score": 1
+  }
+}

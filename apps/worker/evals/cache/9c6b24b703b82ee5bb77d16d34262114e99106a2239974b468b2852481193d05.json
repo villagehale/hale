@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message invents a poll link that doesn't exist in the input, asks for a number reply instead of naming the two items clearly, and fails to frame this as Maya being double-booked and asking which one she should attend. It should say both items (Maya swim pickup and Maya dentist, both Friday at 3pm) and ask which one Maya goes to, without mentioning a poll or asking for coded replies.",
+    "score": 1
+  }
+}

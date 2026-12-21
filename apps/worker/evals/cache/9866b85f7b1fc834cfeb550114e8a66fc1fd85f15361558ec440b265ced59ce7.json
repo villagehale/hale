@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message correctly identifies both items (Leo daycare pickup and Maya swim pickup), the day (Friday Sep 25), the time (3pm), and the conflict. It makes one clear ask: Sam taking Maya's swim pickup. The tone is casual and friendly. However, the poll contains a critical error: the last option 'we'll figure it out' is appropriate, but the poll itself names two people (Barton and Sam) as options when asking who takes Maya's swim pickup. Per the rules, since the message already asks Sam directly and makes a specific suggestion, posting a poll that includes both Barton and Sam as competing options creates ambiguity about whether this is still one ask or two asks. The message is good, but the poll structure violates the 'one ask' principle by presenting alternatives to the already-suggested Sam.",
+    "score": 2
+  }
+}

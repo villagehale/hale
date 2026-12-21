@@ -1,0 +1,41 @@
+{
+  "response": {
+    "id": "msg_bdrk_mkroelztnong6db364wtvymw6vqlo5hclvy5ro3ciqjeuhdppg6q",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent says \"we're out of milk\" - this should be added to a shared list. Let me first check what lists exist in this group.",
+        "signature": "Et8CCnwIJBABGAIqQBtMtHp8dVyZStVCthWZ69sVrLDqh8OWhZPD1EQGnx4uGJoMeepRKj8EEYDMtcFlpv5whhM7pVa+UWX+S7a3+10yEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAYqAptkGEgyYc/IUhPuHh08GO4MaDE8REXaH6wW2nu7SyyIwT99AYtsnwDmNmjr5Jw3VkUNL60VLPuSiNK3CgeyYuLujBbRwFAH4nQ3QZT9hQt8JKpABdi4cVQ3qoOvHlPb0SWFO2KyRikXENo5SwSbk8Ttw+grerc1i9VPBV7W4co/Q5tJO2gLUriO8u/Bxz1bHg8rchEjGaqwtMjhVWUpsysXp59XZ3gj6X7kpQn1mPPtVJLhfwIT8eFcZKakepFaIa9/AZiDZ2MxbiSdGtwSv2nhl5r1FP9/ljYIrSN/k6mMcGyBPGAE="
+      },
+      {
+        "type": "text",
+        "text": "Let me check the group's lists first."
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_01VCyyX7hdGwxPpiM41LTQD9",
+        "name": "list_group_lists",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 546,
+      "cache_creation_input_tokens": 16835,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 16835
+      },
+      "output_tokens": 94,
+      "output_tokens_details": {
+        "thinking_tokens": 43
+      },
+      "service_tier": "standard"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "value": {
+    "intent": "chatter",
+    "pickupRefs": [],
+    "confidence": "high"
+  },
+  "latencyMs": 814,
+  "usage": {
+    "input_tokens": 1079,
+    "output_tokens": 20,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message correctly identifies that Maya is double-booked on Friday the 25th at 3pm with both the dentist appointment and swim pickup, and asks which one Maya will actually attend. This is the right approach for sameKid situations—asking which item to keep rather than assigning one to a person. The tone is casual and friendly. However, the message contains a factual error: it states 'Barton is down to take both,' which invents a willingness or capability that wasn't established in the input (suggested is null, couldAsk is empty, and Barton appears only as the current holder of both items). The message should simply ask which one Maya is going to without implying Barton has agreed to anything. The poll is correctly absent since a name cannot answer which appointment to keep. No poll goes, which matches the input.",
+    "score": 2
+  }
+}

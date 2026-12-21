@@ -1,0 +1,13 @@
+{
+  "value": {
+    "send": true,
+    "line": "I don't have a list of what to bring, so you'll want to check with Sam or Jo about that."
+  },
+  "latencyMs": 790,
+  "usage": {
+    "input_tokens": 2241,
+    "output_tokens": 35,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

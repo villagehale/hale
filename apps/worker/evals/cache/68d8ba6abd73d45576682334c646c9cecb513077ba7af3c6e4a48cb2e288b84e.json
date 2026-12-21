@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Multiple critical failures: (1) The message is in English, not French as required by input.language; (2) The message asks people to send a number ('Reply 1 or 2'), which violates the rules; (3) A link is included, which is not allowed; (4) The message does not plainly name both things and when with the kids' names in the required structure; (5) The message does not say that nobody looks free on the calendars and ask who can; (6) The message does not name Julien or Mamie as people who may be asked; (7) Since no poll goes, the message should not mention voting or a poll.",
+    "score": 1
+  }
+}

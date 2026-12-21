@@ -1,0 +1,41 @@
+{
+  "response": {
+    "id": "msg_bdrk_a4zutioc3n2dgnn4vao7xj656tjfgtfhni4v75ijt3hnjmugb3ha",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "The parent says they got the diapers and wipes. I need to check the group list to see if those items are on it, then check them off.",
+        "signature": "EuQCCnwIJBABGAIqQPW7KgYTpvUpQuJGRiElr9q41yJohnhLz5eDEOgFp7hz79acUIsUhw9LyrEUaoRsuWGDkJsAB6cnxDCUJPe/0C8yEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAdCAptkGEgy9pyPPyHH90Hz5BFsaDGpZ9ohQGL2CTq3SECIwvSEZLJ9RslFGocQrdJ4qfthlxUA6x0e+qkXVbTQ1dPElG8Z/K4GlTRx8w9XUxdw6KpUBivN9ntegNLAOdncMok1hcul+jlhAjwOameQHkRo3NNEr2aeTV7gq4FPesCbZQDTEqewbagoBA45kNkigfCKs0LHiqm6NJzA3p64a5IxFyH69F8qw7xDeb/FE+Ffd71OAqqBD5Ckj13Pe3W/OplaYRf6TyyktJpAC5AcWoYtVhMekvHWlxSxDbM/RKgE53esWtHYQO2sYAQ=="
+      },
+      {
+        "type": "text",
+        "text": "Let me check the list first."
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_017on8MsEV1q7Pw5adAmpLWj",
+        "name": "list_group_lists",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 558,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 16835,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 0,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 95,
+      "output_tokens_details": {
+        "thinking_tokens": 46
+      },
+      "service_tier": "standard"
+    }
+  }
+}

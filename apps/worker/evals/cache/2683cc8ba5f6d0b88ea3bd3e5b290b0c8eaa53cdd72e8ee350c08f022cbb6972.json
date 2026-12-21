@@ -1,0 +1,12 @@
+{
+  "value": {
+    "text": "Hey everyone — small clash on Friday the 25th. Barton is down to take both Maya's dentist appointment and her swim pickup, and they both start at 3pm. Maya can't be in two places at once, so which one is she actually going to?"
+  },
+  "latencyMs": 1436,
+  "usage": {
+    "input_tokens": 129,
+    "output_tokens": 65,
+    "cache_read_input_tokens": 1068,
+    "cache_creation_input_tokens": 0
+  }
+}

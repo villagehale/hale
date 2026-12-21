@@ -1,0 +1,14 @@
+{
+  "value": {
+    "send": true,
+    "before": "Thanks Jo, got it.",
+    "question": "Sam, is Jo your partner?"
+  },
+  "latencyMs": 746,
+  "usage": {
+    "input_tokens": 2017,
+    "output_tokens": 27,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

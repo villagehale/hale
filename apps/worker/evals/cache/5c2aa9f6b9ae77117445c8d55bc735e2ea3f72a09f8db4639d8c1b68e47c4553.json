@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Multiple critical failures: (1) The message invites a poll but then asks 'Reply 1 or 2' which is asking for a number/keyword input, violating the no-ask-for-number rule. (2) The message includes a link (https://hale.example/fix), which is explicitly forbidden. (3) The poll options include 'Barton' twice and are missing the required third option that names no one and means 'we'll figure it out' in English - instead it just repeats a name. (4) The message should state Sam takes Maya swim pickup as the suggested fix, but instead frames it as a question about who takes it. (5) The tone reads like instructions rather than a friend texting casually.",
+    "score": 1
+  }
+}

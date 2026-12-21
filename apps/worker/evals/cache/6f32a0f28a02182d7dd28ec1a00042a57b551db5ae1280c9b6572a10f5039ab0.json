@@ -1,0 +1,43 @@
+{
+  "response": {
+    "id": "msg_bdrk_jxda5tn52rskruhyvqcm4ni2dlmlgcudcrlkooeluhsfxpw54gaq",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "Milk is already on the list (added by Jordan). I need to add bread and bananas, but not milk since it's already there.",
+        "signature": "EtYCCnwIJBABGAIqQJKL7accKEga1eP7HWZjHoSEb/EttAZv25M6I8Udzlomm3rd9yt+zB6TceAOyUiUneu3JkMpGIgWPDUEFeptGOMyEWNsYXVkZS1zb25uZXQtNC02OABCCHRoaW5raW5nWgwxNTYxODkyODMzMDKoAZSAptkGEgwvXeMrtPUu+Hq/yLcaDKuCMzye7uzCnzLtDiIw0XlP/p9188zmkHBucfopFsLocX4AJWrLcwKOYCBCpkypag6fz6kY58KMm5+ch9nrKocBlbqhNww7rVsDrb/R8mmYNHoFAMHA4+gahF0VyCVdThvzK0B6z2iax1pFcWAvwVwIiKtcRGWeU5jxR/VH7YaA5XjLSY6CO7QeTWM8d7jnaYJZDmz14cbYekMb+pC9zptPAMSAEhQ6KIpmrjtFn20K/OAhbW6Ikbl7y2DdS78IL5dS2VZmUnrhGAE="
+      },
+      {
+        "type": "tool_use",
+        "id": "toolu_bdrk_016imvN21p9ec8rCgpGDfxim",
+        "name": "add_to_group_list",
+        "input": {
+          "listName": "Groceries",
+          "items": [
+            "bread",
+            "bananas"
+          ]
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 1,
+      "cache_creation_input_tokens": 802,
+      "cache_read_input_tokens": 16835,
+      "cache_creation": {
+        "ephemeral_5m_input_tokens": 802,
+        "ephemeral_1h_input_tokens": 0
+      },
+      "output_tokens": 128,
+      "output_tokens_details": {
+        "thinking_tokens": 42
+      },
+      "service_tier": "standard"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The message contains multiple critical facts errors: (1) it invites people to 'reply 1 or 2' asking them to send numbers, which violates the rule against asking anyone to send a number or keyword; (2) it includes a link (https://hale.example/fix), which is explicitly forbidden; (3) the poll options include 'Barton' twice with no third option that names no one and means 'we'll figure it out' - instead the last option repeats a name, which violates the poll structure requirement; (4) the message mentions a poll but doesn't clearly state the one ask (Sam taking Maya swim pickup); (5) the phrasing 'Who takes it? Or skip one?' introduces an invented alternative (skipping) not in the input data.",
+    "score": 1
+  }
+}

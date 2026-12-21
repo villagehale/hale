@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Multiple critical failures: (1) The message invokes a poll but doesn't state the poll question or ask who takes the suggested item (Maya swim pickup); (2) The message asks recipients to 'Reply 1 or 2' and includes a link, both violations; (3) The poll options include 'Barton' twice instead of a neutral third option meaning 'we'll figure it out'; (4) The message doesn't plainly name both items with times and kids in natural language; (5) The message says 'Or skip one?' which invents reasoning not in the input.",
+    "score": 1
+  }
+}

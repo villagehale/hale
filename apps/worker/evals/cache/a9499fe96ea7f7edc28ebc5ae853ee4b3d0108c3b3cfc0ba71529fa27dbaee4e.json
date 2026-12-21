@@ -1,0 +1,13 @@
+{
+  "value": {
+    "send": true,
+    "line": "Sam's driving Saturday morning, so that's covered."
+  },
+  "latencyMs": 920,
+  "usage": {
+    "input_tokens": 2262,
+    "output_tokens": 22,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}
