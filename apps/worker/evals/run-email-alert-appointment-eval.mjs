@@ -17,13 +17,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { register } from 'tsx/esm/api';
 import { EMAIL_ALERT_APPOINTMENT_FIXTURES } from './email-alert-appointment-fixtures.mjs';
-import {
-  REPO_ROOT,
-  installEvalSpendCap,
-  lazyAnthropic,
-  makeCost,
-  totalUsd,
-} from './lib/harness.mjs';
+import { REPO_ROOT, installEvalSpendCap, makeCost, totalUsd } from './lib/harness.mjs';
+import { katAlertGeminiClient } from './lib/kat-alert-client.mjs';
 import { cachedLaneToolCall } from './lib/lane-tool-call.mjs';
 
 const WEB_TSCONFIG = join(REPO_ROOT, 'apps', 'web', 'tsconfig.json');
@@ -118,7 +113,8 @@ async function main() {
 
   if (!cachedOnly) useTestKey();
   installEvalSpendCap();
-  const getClient = lazyAnthropic('email-alert-appointment');
+  // Subject live misses are Gemini 4 Hydrogen. The cache key still uses the skill lane.
+  const getClient = katAlertGeminiClient(agent);
   const cost = makeCost();
   const failures = [];
   const texts = [];

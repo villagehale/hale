@@ -71,6 +71,17 @@ describe('hybridPassPredicate', () => {
     expect(open(gmail)).toBe(true);
     expect(open(group)).toBe(false);
   });
+
+  it('takes the Jev pass when the sweep forces it, even with the flag off', async () => {
+    expect(firstPassHybridEnabled()).toBe(false);
+    const allowed = vi.fn((stage: string, provider: string) =>
+      clearForProvider({ kind: 'google' }, provider, stage),
+    );
+    const open = await hybridPassPredicate([gmail, group], allowed, { force: true });
+    expect(open(gmail)).toBe(true);
+    expect(open(group)).toBe(false);
+    expect(allowed).toHaveBeenCalledOnce();
+  });
 });
 
 describe('the first-pass path', () => {

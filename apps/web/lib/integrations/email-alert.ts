@@ -677,7 +677,11 @@ export interface EmailAlertPorts {
    * fetch belong to the wiring, and a Fake here lets the send mechanics be tested without
    * a stand-in for Claude standing in for the classifier's judgment (rule #8 — quality is
    * the eval suite's job, and the pipeline has its own tests over a scripted client). */
-  classify(envelope: InboxEnvelope, familyTimezone: string): Promise<SentinelClassification>;
+  classify(
+    envelope: InboxEnvelope,
+    familyTimezone: string,
+    options?: { screenedFamily?: boolean },
+  ): Promise<SentinelClassification>;
   /**
    * The one family judge, before the sentinel. It is handed the plain-text body.
    * `kid` is the family's verdict (the children, or a household stay or booking)
@@ -800,6 +804,7 @@ export async function alertParentForEmail(
         receivedAt: input.envelope.receivedAt,
       },
       input.timeZone,
+      { screenedFamily: true },
     );
   } catch (err) {
     // The class only — a rejection from the body fetch or the model can carry subject

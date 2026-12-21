@@ -154,11 +154,11 @@ export async function runKidRelevanceBackfill(
       notMineHints: await loadNotMineHints(database, familyId),
     };
     const judged: readonly (KidJudgement | StoredKidJudgement)[] = mode.apply
-      ? await readStoredKidVerdicts(database, asked, context)
+      ? await readStoredKidVerdicts(database, asked, { ...context, jevScreen: true })
       : await judgeKidRelevance(
           database,
           { ...asked, deadline: input.deadline },
-          { client: mode.client, ...context },
+          { client: mode.client, ...context, jevScreen: true },
         );
     const verdictByRef = new Map(judged.map((judgement) => [judgement.ref, judgement]));
 

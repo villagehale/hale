@@ -31,6 +31,7 @@ import {
   totalUsd,
 } from './lib/harness.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
+import { katAlertGeminiClient } from './lib/kat-alert-client.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(HERE, '..', '..', '..');
@@ -78,9 +79,12 @@ async function main() {
   const broken = process.argv.includes('--broken');
   const cachedOnly = process.argv.includes('--cached-only');
   installEvalSpendCap();
-  const getClient = lazyAnthropic('calendar-kid-notice');
   const cost = makeCost();
   const agent = await tsImport(AGENT_SRC, import.meta.url);
+  // Subject live misses are Gemini 4 Hydrogen on parent_reply. The cache key
+  // still uses the spoken-line lane, so a recorded request replays as stored.
+  const getClient = katAlertGeminiClient(agent, 'parent_reply');
+  const getJudgeClient = lazyAnthropic('calendar-kid-notice');
   const skill = await agent.loadSkill(SKILL_PATH);
   const model = agent.pickModel(skill.meta.task);
   const lane = agent.pickLane(skill.meta.task);
@@ -90,7 +94,7 @@ async function main() {
     JUDGE_SYSTEM,
     'calendar-kid-notice',
     cachedOnly,
-    getClient,
+    getJudgeClient,
     cost,
   );
 

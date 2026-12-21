@@ -307,7 +307,7 @@ export async function rejudgeGmailVerdicts(
           },
         ],
       },
-      { client: ports.client, children, notMineHints: hints },
+      { client: ports.client, children, notMineHints: hints, jevScreen: true },
     );
     if (!judgement || judgement.verdict === 'held') {
       if (judgement?.why === 'judge_deferred') {

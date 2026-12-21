@@ -126,9 +126,15 @@ export type CalendarMirrorKidJudge =
       client: AgentClient;
       /** Past this instant no new judge call starts; the rest come back judge_deferred. */
       deadline: Date;
+      /** Production sweep: Jev screens the event even when the hybrid flag is off. */
+      jevScreen?: boolean;
     }
   /** No model key in this environment: stored and parent verdicts only. */
-  | { mode: 'stored_only' };
+  | {
+      mode: 'stored_only';
+      /** Same hash as the sweep that stored the verdict. */
+      jevScreen?: boolean;
+    };
 
 export type CalendarMirrorHeldReason =
   | 'untrusted_window'
@@ -672,9 +678,16 @@ async function judgeCandidates(
       ? await judgeKidRelevance(
           database,
           { ...asked, deadline: input.kidJudge.deadline },
-          { client: input.kidJudge.client, ...context },
+          {
+            client: input.kidJudge.client,
+            ...context,
+            ...(input.kidJudge.jevScreen ? { jevScreen: true } : {}),
+          },
         )
-      : await readStoredKidVerdicts(database, asked, context);
+      : await readStoredKidVerdicts(database, asked, {
+          ...context,
+          ...(input.kidJudge.jevScreen ? { jevScreen: true } : {}),
+        });
   return new Map(judged.map((judgement) => [judgement.ref, judgement]));
 }
 
