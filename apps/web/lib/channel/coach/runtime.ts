@@ -507,7 +507,7 @@ export interface ChannelCoachPorts {
   loadCalendarYesGrounding?(familyId: string): Promise<CalendarYesRead>;
   runAgent(args: RunAgentArgs): Promise<RunAgentResult>;
   /**
-   * The fast reply's client: Gemini Flash, failing over to Bedrock Opus 4.6. Absent uses
+   * The fast reply's client: Gemini Flash, failing over to Bedrock Sonnet 4.6. Absent uses
    * {@link createFastReplyClient}. A test injects one so the cutover never builds a
    * client that needs a key.
    */

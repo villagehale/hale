@@ -472,6 +472,38 @@ describe('forceToolJson — every failure is reported as itself', () => {
     expect(create).toHaveBeenCalledTimes(1);
   });
 
+  it('logs the served model on a thinking-off re-ask, never the Claude 5.5 lane id', async () => {
+    const thoughtOut = message(
+      [{ type: 'thinking', thinking: '', signature: 'sig' }],
+      'max_tokens',
+    );
+    Object.defineProperty(thoughtOut, Symbol.for('hale.servedRoute'), {
+      value: { provider: 'gemini', model: 'gemini-4-hydrogen' },
+    });
+    const { client } = fakeClient(thoughtOut, ANSWER);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      await forceToolJson({
+        client,
+        lane: pickLane('extract'),
+        system: 'sys',
+        userMessage: 'msg',
+        toolName: 'activity_picks',
+        toolDescription: 'desc',
+        inputJsonSchema: OPEN_SCHEMA,
+        schema: z.object({ payload: z.record(z.unknown()) }),
+        maxTokens: 20,
+      }).catch(() => undefined);
+      const lines = warn.mock.calls.map((call) => String(call[0]));
+      const reask = lines.find((line) => line.includes('structured_reask_thinking_off'));
+      expect(reask).toBeTruthy();
+      expect(reask).toContain('gemini-4-hydrogen');
+      expect(reask).not.toContain('claude-sonnet-5-5');
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it('re-asks a turn that spent its whole budget thinking with thinking off, at the same budget', async () => {
     const thoughtOut = message(
       [{ type: 'thinking', thinking: '', signature: 'sig' }],

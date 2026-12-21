@@ -19,7 +19,7 @@ describe('fast reply client', () => {
     resetProviderCircuits();
   });
 
-  it('routes the fast reply to the parent_reply model and fails over to Bedrock Opus 4.6', () => {
+  it('routes the fast reply to the parent_reply model and fails over to Bedrock Sonnet 4.6', () => {
     const env = fastReplyRouteEnv(KEYS);
     expect(resolveTaskRoute('parent_reply', env)).toMatchObject({
       provider: 'gemini',
@@ -42,7 +42,7 @@ describe('fast reply client', () => {
     expect(env.MODEL_FALLBACK_PARENT_REPLY).toContain(fastReplyFallbackModel(env));
   });
 
-  it('asks the parent_reply model first and Bedrock Opus 4.6 when it returns 503', async () => {
+  it('asks the parent_reply model first and Bedrock Sonnet 4.6 when it returns 503', async () => {
     const hosts: string[] = [];
     const fetchImpl = (async (url: string | URL | Request) => {
       const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
@@ -64,8 +64,11 @@ describe('fast reply client', () => {
     }
     expect(hosts[0]).toContain('gemini-4-hydrogen');
     expect(hosts[0]).not.toContain('gemini-3.8-flash');
-    expect(hosts[1]).toContain('bedrock');
-    expect(hosts[1]).toContain('claude-opus-4-6-v1');
+    expect(hosts.some((href) => href.includes('generativelanguage.googleapis.com'))).toBe(true);
+    expect(
+      hosts.some((href) => href.includes('bedrock') && href.includes('claude-sonnet-4-6')),
+    ).toBe(true);
+    expect(hosts.some((href) => href.includes('claude-opus-4-6'))).toBe(false);
     expect(hosts.some((href) => href.includes('ai-gateway.vercel.sh'))).toBe(false);
   });
 
@@ -99,7 +102,7 @@ describe('fast reply client', () => {
     } finally {
       error.mockRestore();
     }
-    expect(hosts[1]).toContain(sonnet);
+    expect(hosts.some((href) => href.includes(sonnet))).toBe(true);
   });
 
   it('lets Bedrock Sonnet finish after the fast-reply Gemini attempt times out', async () => {

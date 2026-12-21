@@ -82,18 +82,27 @@ export function geminiAttemptTimeoutMs(callerTimeout, env = process.env, taskCla
  * not a turn that ended early. The lane timer can fire on the same millisecond.
  */
 const GEMINI_CAP_BOUNDARY_MS = 250;
-const GEMINI_RETRY_BACKOFF_MS = 400;
+const GEMINI_RETRY_MIN_MS = 80;
+const GEMINI_RETRY_MAX_MS = 250;
 
 /**
- * Sleep before the one Gemini retry. Prod waits 400ms. Vitest sets `VITEST`
- * and `NODE_ENV=test`; a suite that cannot reach Gemini would otherwise spend
- * that wait on every failed call and blow the 5s test timeout. The retry
- * itself still runs. The budget gate still uses the Prod 400ms, so a short
- * caller timeout still fails over instead of retrying.
+ * Sleep before a Gemini retry. Prod waits a short jittered 80–250ms so a
+ * transient 503 does not stampede. Vitest sets `VITEST` and `NODE_ENV=test`;
+ * a suite that cannot reach Gemini would otherwise spend that wait on every
+ * failed call and blow the 5s test timeout. The retry itself still runs. The
+ * budget gate uses the Prod max, so a short caller timeout still fails over
+ * instead of retrying.
  */
-export function geminiRetrySleepMs(env = process.env) {
+export function geminiRetrySleepMs(env = process.env, random = Math.random) {
   if (env?.VITEST === 'true' || env?.NODE_ENV === 'test') return 0;
-  return GEMINI_RETRY_BACKOFF_MS;
+  const span = GEMINI_RETRY_MAX_MS - GEMINI_RETRY_MIN_MS;
+  const draw = typeof random === 'function' ? random() : Math.random();
+  const unit = Number.isFinite(draw) ? Math.min(1, Math.max(0, draw)) : 0;
+  return GEMINI_RETRY_MIN_MS + Math.round(unit * span);
+}
+
+export function geminiRetryBudgetMs() {
+  return GEMINI_RETRY_MAX_MS;
 }
 
 const API_HOST = 'https://generativelanguage.googleapis.com';
@@ -171,10 +180,11 @@ function isChildEventExtraction(params) {
 
 function maxOutputTokensFor(params) {
   const asked = Number(params.max_tokens) || 0;
+  const bump = params?._haleGeminiBudgetBump === true ? THINKING_HEADROOM_TOKENS : 0;
   if (isChildEventExtraction(params)) {
-    return Math.max(asked, EXTRACTION_VISIBLE_TOKENS) + EXTRACTION_THINKING_HEADROOM_TOKENS;
+    return Math.max(asked, EXTRACTION_VISIBLE_TOKENS) + EXTRACTION_THINKING_HEADROOM_TOKENS + bump;
   }
-  return Math.max(asked, MIN_OUTPUT_TOKENS) + THINKING_HEADROOM_TOKENS;
+  return Math.max(asked, MIN_OUTPUT_TOKENS) + THINKING_HEADROOM_TOKENS + bump;
 }
 
 function thinkingConfigFor(model, params, taskClass) {
@@ -629,6 +639,9 @@ export async function anthropicMessage(
     stop_reason: stopReasonFor(finishReason, hasToolUse, blocked),
     stop_sequence: null,
     usage: usageFrom(usage, searches, fetches),
+    // Diagnostics for an empty spoken reply. Not part of the Anthropic shape.
+    geminiFinishReason: finishReason ?? null,
+    geminiThoughtsTokens: usage?.thoughtsTokenCount ?? 0,
   };
 }
 
@@ -754,13 +767,11 @@ export function createGeminiClient(options = {}) {
     const url = `${API_HOST}/v1beta/models/${encodeURIComponent(model)}:${method}`;
     const callStarted = Date.now();
     const budgetMs = requestOptions.timeout ?? timeout;
-    const backoffMs = (nextAttempt) => GEMINI_RETRY_BACKOFF_MS * 2 ** (nextAttempt - 1);
-    const sleepMs = geminiRetrySleepMs();
     const remainingMs = () => budgetMs - (Date.now() - callStarted);
     const canRetry = (attempt) =>
       attempt < retries &&
       !requestOptions.signal?.aborted &&
-      remainingMs() > backoffMs(attempt + 1);
+      remainingMs() > (geminiRetrySleepMs() === 0 ? 0 : geminiRetryBudgetMs());
     let attempt = 0;
     while (true) {
       if (requestOptions.signal?.aborted) {
@@ -789,7 +800,7 @@ export function createGeminiClient(options = {}) {
         const mapped = transportError(err, signal, requestOptions.signal, cap);
         if (canRetry(attempt) && retryableTransport(mapped)) {
           attempt += 1;
-          await new Promise((resolve) => setTimeout(resolve, sleepMs));
+          await new Promise((resolve) => setTimeout(resolve, geminiRetrySleepMs()));
           continue;
         }
         throw mapped;
@@ -798,7 +809,7 @@ export function createGeminiClient(options = {}) {
       const payload = await response.json().catch(() => ({}));
       if (canRetry(attempt) && retryable(response.status)) {
         attempt += 1;
-        await new Promise((resolve) => setTimeout(resolve, sleepMs));
+        await new Promise((resolve) => setTimeout(resolve, geminiRetrySleepMs()));
         continue;
       }
       throw apiError(response.status, payload, response.headers);

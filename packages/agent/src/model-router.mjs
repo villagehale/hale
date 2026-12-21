@@ -2,7 +2,7 @@
 // class, including production, so an unset MODEL_ROUTE_* cannot fall through to
 // the Anthropic API. An empty or whitespace MODEL_ROUTE_* throws bad_config at
 // client build. It does not fall back. A Gemini primary fails over to
-// BEDROCK_FAILOVER_MODEL (the us profile of Opus 4.6, env-overridable) on a
+// BEDROCK_FAILOVER_MODEL (the us profile of Sonnet 4.6, env-overridable) on a
 // timeout, a 5xx, a 400, or a credit/quota error, even when
 // MODEL_FALLBACK_<CLASS> is unset. A Bedrock 429 or ThrottlingException waits
 // through two short jittered retries inside the turn budget, then the same
@@ -38,10 +38,11 @@
 // keep this client for the process, so a process.env edit is picked up on the
 // next call. Preview and Prod inject env at process start, so an env edit
 // there still needs a new process. The key and timeout are the ones from
-// construction. A Gemini primary keeps the caller's retry so one transient
-// 429, 5xx, or network error is retried before Bedrock. Any other primary
-// still drops that retry when a peer is armed: the second attempt is the
-// other provider, not a second wait on the one that just failed.
+// construction. A Gemini primary retries transient 429, 5xx, network errors,
+// and an empty spoken reply (with a raised output budget) before Bedrock, even
+// when the caller set maxRetries to 0. Any other primary still drops that retry
+// when a peer is armed: the second attempt is the other provider, not a second
+// wait on the one that just failed.
 // Nothing here writes a parent-facing line.
 //
 // triage_relevance and browser_signup_agent are slots. Nothing in the product
@@ -60,6 +61,7 @@ import { DEFAULT_GEMINI_MODEL, createGeminiGraderClient, geminiModelId } from '.
 import {
   DEFAULT_GEMINI_RUNTIME_MODEL,
   createGeminiClient,
+  geminiRetrySleepMs,
   liveGeminiModel,
 } from './gemini-provider.mjs';
 import { SHORT_BUBBLE_SKILL } from './short-bubble-skill.mjs';
@@ -141,11 +143,33 @@ export function withShortBubbleReminder(params) {
   return params;
 }
 
+const PARENT_REPLY_BEDROCK_MIN_TOKENS = 1024;
+const PARENT_REPLY_BEDROCK_MAX_TOKENS = 4096;
+
+/** Modest thinking and a sane output cap on the Bedrock parent-reply backup. */
+function shapeParentReplyBedrock(params) {
+  if (!params || typeof params !== 'object') return params;
+  const asked = Number(params.max_tokens);
+  const maxTokens = Number.isFinite(asked)
+    ? Math.min(Math.max(asked, PARENT_REPLY_BEDROCK_MIN_TOKENS), PARENT_REPLY_BEDROCK_MAX_TOKENS)
+    : PARENT_REPLY_BEDROCK_MIN_TOKENS;
+  const output =
+    params.output_config && typeof params.output_config === 'object'
+      ? { ...params.output_config, effort: 'low' }
+      : { effort: 'low' };
+  return {
+    ...params,
+    max_tokens: maxTokens,
+    thinking: { type: 'adaptive' },
+    output_config: output,
+  };
+}
+
 export function prepareParentReply(params, taskClass, provider, model) {
   if (taskClass !== 'parent_reply') return params;
   if (provider !== 'bedrock') return params;
   if (typeof model !== 'string' || model.trim() === '') return params;
-  return withShortBubbleReminder(params);
+  return shapeParentReplyBedrock(withShortBubbleReminder(params));
 }
 
 /**
@@ -869,7 +893,9 @@ async function readStream(stream, onEvent) {
     if (step.result.done) {
       const outcome = await guarded;
       if (!outcome.ok) return { saw, error: outcome.error, message: null };
-      if (!saw) release();
+      // An empty completion is a miss the router can retry. Releasing the held
+      // preamble here would put this attempt's message_start on the parent
+      // stream ahead of the retry or the fallback.
       return { saw, error: null, message: outcome.message };
     }
     const event = step.result.value;
@@ -1098,6 +1124,44 @@ function paramsForFallback(params, provider) {
   return { ...params, messages };
 }
 
+const GEMINI_PRIMARY_RETRIES = 2;
+const GEMINI_EMPTY_RETRIES = 2;
+
+function cacheTelemetry(result) {
+  const usage = result?.usage;
+  if (!usage || typeof usage !== 'object') return {};
+  const cached = Number(usage.cache_read_input_tokens ?? 0) || 0;
+  const created = Number(usage.cache_creation_input_tokens ?? 0) || 0;
+  const input = Number(usage.input_tokens ?? 0) || 0;
+  const promptTokens = cached + created + input;
+  if (promptTokens <= 0 && cached <= 0) return {};
+  const cacheHitRate = promptTokens > 0 ? Math.round((cached / promptTokens) * 1000) / 1000 : 0;
+  return {
+    promptTokens,
+    cachedTokens: cached,
+    cacheHit: cached > 0,
+    cacheHitRate,
+  };
+}
+
+function emptyReplyDiagnostics(result) {
+  return {
+    finishReason: result?.geminiFinishReason ?? result?.stop_reason ?? null,
+    thoughtsTokens: result?.geminiThoughtsTokens ?? null,
+    outputTokens: result?.usage?.output_tokens ?? null,
+  };
+}
+
+function raiseEmptyReplyBudget(params) {
+  if (!params || typeof params !== 'object') return params;
+  const asked = Number(params.max_tokens) || 0;
+  return {
+    ...params,
+    max_tokens: Math.max(asked * 2, 8192),
+    _haleGeminiBudgetBump: true,
+  };
+}
+
 /** A tool-less completion with no spoken text is a miss the other provider can still answer. */
 function spokenReplyMissing(result) {
   const content = result?.content;
@@ -1229,6 +1293,7 @@ export function withProviderFailover(primary, options) {
           httpStatus: 200,
           errorKind: null,
           timeoutReason: null,
+          ...cacheTelemetry(outcome.result),
         });
         return stampServedRoute(
           outcome.result,
@@ -1260,6 +1325,7 @@ export function withProviderFailover(primary, options) {
         httpStatus: 200,
         errorKind: null,
         timeoutReason: null,
+        ...cacheTelemetry(result),
       });
       return stampServedRoute(
         result,
@@ -1552,44 +1618,71 @@ export function withProviderFailover(primary, options) {
     if (method === 'create' && hedgeOn(params)) return hedgedCreate(params, rest);
     if (!blocked && !beginPrimary(options)) return callFallback(method, params, rest, null);
     const started = (options.now ?? Date.now)();
+    let attemptParams = params;
+    let emptyRetries = 0;
     try {
-      const value = primary.messages[method];
-      const result = await value.call(primary.messages, shapePrimary(params), ...rest);
-      notePrimary(options, false);
-      const durationMs = elapsedMs(options, started);
-      if (method === 'create' && !blocked && spokenReplyMissing(result)) {
+      while (true) {
+        const value = primary.messages[method];
+        const result = await value.call(primary.messages, shapePrimary(attemptParams), ...rest);
+        notePrimary(options, false);
+        const durationMs = elapsedMs(options, started);
+        if (method === 'create' && !blocked && spokenReplyMissing(result)) {
+          const diagnostics = emptyReplyDiagnostics(result);
+          if (options.from === 'gemini' && emptyRetries < GEMINI_EMPTY_RETRIES) {
+            emptyRetries += 1;
+            logCall({
+              provider: options.from,
+              durationMs,
+              outcome: 'retry',
+              httpStatus: 200,
+              errorKind: 'empty_reply',
+              timeoutReason: null,
+              ...diagnostics,
+              ...cacheTelemetry(result),
+            });
+            attemptParams =
+              options.from === 'gemini' ? raiseEmptyReplyBudget(attemptParams) : attemptParams;
+            const wait = geminiRetrySleepMs(process.env, options.random);
+            if (wait > 0) await sleep(wait, callerSignal(rest));
+            continue;
+          }
+          logCall({
+            provider: options.from,
+            durationMs,
+            outcome: 'failover',
+            httpStatus: 200,
+            errorKind: 'empty_reply',
+            timeoutReason: null,
+            ...diagnostics,
+            ...cacheTelemetry(result),
+          });
+          logLine(options.log, {
+            event: 'model_route_failover',
+            class: options.taskClass,
+            provider: options.from,
+            fallback: options.fallback.provider,
+            durationMs,
+            outcome: 'failover',
+            httpStatus: 200,
+            status: 200,
+            errorKind: 'empty_reply',
+            timeoutReason: null,
+            type: 'empty_reply',
+            ...diagnostics,
+          });
+          return callFallback(method, params, rest, null);
+        }
         logCall({
           provider: options.from,
           durationMs,
-          outcome: 'failover',
+          outcome: 'ok',
           httpStatus: 200,
-          errorKind: 'empty_reply',
+          errorKind: null,
           timeoutReason: null,
+          ...cacheTelemetry(result),
         });
-        logLine(options.log, {
-          event: 'model_route_failover',
-          class: options.taskClass,
-          provider: options.from,
-          fallback: options.fallback.provider,
-          durationMs,
-          outcome: 'failover',
-          httpStatus: 200,
-          status: 200,
-          errorKind: 'empty_reply',
-          timeoutReason: null,
-          type: 'empty_reply',
-        });
-        return callFallback(method, params, rest, null);
+        return stampServedRoute(result, options.from, primaryModelOf(params));
       }
-      logCall({
-        provider: options.from,
-        durationMs,
-        outcome: 'ok',
-        httpStatus: 200,
-        errorKind: null,
-        timeoutReason: null,
-      });
-      return stampServedRoute(result, options.from, primaryModelOf(params));
     } catch (err) {
       const durationMs = elapsedMs(options, started);
       if (!isFailoverError(err)) {
@@ -1692,6 +1785,7 @@ export function withProviderFailover(primary, options) {
           httpStatus: 200,
           errorKind: null,
           timeoutReason: null,
+          ...cacheTelemetry(outcome.message),
         });
         facade.finish(
           stampServedRoute(
@@ -1916,44 +2010,99 @@ export function withProviderFailover(primary, options) {
       await pipeFallback(facade, params, rest, null);
       return;
     }
-    let stream;
-    try {
-      stream = primary.messages.stream.call(primary.messages, shapePrimary(params), ...rest);
-    } catch (err) {
-      if (!isFailoverError(err) || blocked) {
-        if (blocked && isFailoverError(err)) {
-          notePrimary(options, true);
-          logSkip(blocked);
+    let attemptParams = params;
+    let emptyRetries = 0;
+    while (true) {
+      let stream;
+      try {
+        stream = primary.messages.stream.call(
+          primary.messages,
+          shapePrimary(attemptParams),
+          ...rest,
+        );
+      } catch (err) {
+        if (!isFailoverError(err) || blocked) {
+          if (blocked && isFailoverError(err)) {
+            notePrimary(options, true);
+            logSkip(blocked);
+          }
+          throw stampServedRoute(err, options.from, primaryModelOf(params));
         }
-        throw stampServedRoute(err, options.from, primaryModelOf(params));
-      }
-      notePrimary(options, true);
-      logFailover(err, elapsedMs(options, started));
-      await pipeFallback(facade, params, rest, err);
-      return;
-    }
-    const outcome = await readStream(stream, (event) => facade.push(event));
-    if (outcome.error) {
-      if (!outcome.saw && isFailoverError(outcome.error) && !blocked) {
         notePrimary(options, true);
-        logFailover(outcome.error, elapsedMs(options, started));
-        await pipeFallback(facade, params, rest, outcome.error);
+        logFailover(err, elapsedMs(options, started));
+        await pipeFallback(facade, params, rest, err);
         return;
       }
-      if (isFailoverError(outcome.error)) notePrimary(options, true);
-      if (blocked && !outcome.saw && isFailoverError(outcome.error)) logSkip(blocked);
-      throw stampServedRoute(outcome.error, options.from, primaryModelOf(params));
+      const outcome = await readStream(stream, (event) => facade.push(event));
+      if (outcome.error) {
+        if (!outcome.saw && isFailoverError(outcome.error) && !blocked) {
+          notePrimary(options, true);
+          logFailover(outcome.error, elapsedMs(options, started));
+          await pipeFallback(facade, params, rest, outcome.error);
+          return;
+        }
+        if (isFailoverError(outcome.error)) notePrimary(options, true);
+        if (blocked && !outcome.saw && isFailoverError(outcome.error)) logSkip(blocked);
+        throw stampServedRoute(outcome.error, options.from, primaryModelOf(params));
+      }
+      if (!blocked && !outcome.saw && spokenReplyMissing(outcome.message)) {
+        const diagnostics = emptyReplyDiagnostics(outcome.message);
+        if (options.from === 'gemini' && emptyRetries < GEMINI_EMPTY_RETRIES) {
+          emptyRetries += 1;
+          logCall({
+            provider: options.from,
+            durationMs: elapsedMs(options, started),
+            outcome: 'retry',
+            httpStatus: 200,
+            errorKind: 'empty_reply',
+            timeoutReason: null,
+            ...diagnostics,
+            ...cacheTelemetry(outcome.message),
+          });
+          attemptParams = raiseEmptyReplyBudget(attemptParams);
+          const wait = geminiRetrySleepMs(process.env, options.random);
+          if (wait > 0) await sleep(wait, callerSignal(rest));
+          continue;
+        }
+        logCall({
+          provider: options.from,
+          durationMs: elapsedMs(options, started),
+          outcome: 'failover',
+          httpStatus: 200,
+          errorKind: 'empty_reply',
+          timeoutReason: null,
+          ...diagnostics,
+        });
+        logLine(options.log, {
+          event: 'model_route_failover',
+          class: options.taskClass,
+          provider: options.from,
+          fallback: options.fallback.provider,
+          durationMs: elapsedMs(options, started),
+          outcome: 'failover',
+          httpStatus: 200,
+          status: 200,
+          errorKind: 'empty_reply',
+          timeoutReason: null,
+          type: 'empty_reply',
+          ...diagnostics,
+        });
+        await pipeFallback(facade, params, rest, null);
+        return;
+      }
+      notePrimary(options, false);
+      logCall({
+        provider: options.from,
+        durationMs: elapsedMs(options, started),
+        outcome: 'ok',
+        httpStatus: 200,
+        errorKind: null,
+        timeoutReason: null,
+        ...cacheTelemetry(outcome.message),
+      });
+      facade.finish(stampServedRoute(outcome.message, options.from, primaryModelOf(params)));
+      return;
     }
-    notePrimary(options, false);
-    logCall({
-      provider: options.from,
-      durationMs: elapsedMs(options, started),
-      outcome: 'ok',
-      httpStatus: 200,
-      errorKind: null,
-      timeoutReason: null,
-    });
-    facade.finish(stampServedRoute(outcome.message, options.from, primaryModelOf(params)));
   }
   const messages = {
     create: (params, ...rest) => send('create', params, rest),
@@ -2075,12 +2224,20 @@ export function createRoutedClient(options = {}) {
       options.failover === false
         ? null
         : failoverRoute(route, fallback, params?.model, taskClass, env);
-    // Gemini retries one transient error before Bedrock. Any other primary
-    // still drops the caller's retry when a peer is armed: that second wait
-    // belongs to the other provider.
+    // Gemini retries transient errors before Bedrock, even when the caller
+    // asked for none. Any other primary still drops that retry when a peer is
+    // armed: the second attempt is the other provider.
+    const geminiRetries = Math.max(
+      typeof options.maxRetries === 'number' ? options.maxRetries : 1,
+      GEMINI_PRIMARY_RETRIES,
+    );
     const primary = clientFor(
       route,
-      chosen && route.provider !== 'gemini' ? { ...options, maxRetries: 0 } : options,
+      route.provider === 'gemini'
+        ? { ...options, maxRetries: geminiRetries }
+        : chosen
+          ? { ...options, maxRetries: 0 }
+          : options,
     );
     const model = route.model ?? params?.model ?? null;
     if (!chosen) {

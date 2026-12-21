@@ -44,16 +44,16 @@ export class LlmProviderError extends Error {
 }
 
 /**
- * Newest Claude this account can invoke: Opus 4.6, us geo profile.
+ * Default Bedrock backup when Gemini misses: Sonnet 4.6, us geo profile.
  * Account 156189283302 (us-east-1) returns AccessDenied for every Claude 5.5
  * id. The routable ids are Haiku 4.5, Sonnet 4.6, and Opus 4.6. There is no
  * second attempt on a 5.5 id. BEDROCK_FAILOVER_MODEL overrides this profile
  * and must itself be one of those three.
  *
- * Opus 4.6 model card (bedrock-runtime): geo id us.anthropic.claude-opus-4-6-v1.
+ * Sonnet 4.6 model card (bedrock-runtime): geo id us.anthropic.claude-sonnet-4-6.
  * Adaptive thinking and output_config.effort are supported. between_tools is a 400.
  */
-export const BEDROCK_FAILOVER_MODEL = 'us.anthropic.claude-opus-4-6-v1';
+export const BEDROCK_FAILOVER_MODEL = 'us.anthropic.claude-sonnet-4-6';
 
 export function resolveBedrockFailoverModel(env = process.env) {
   const value = env?.BEDROCK_FAILOVER_MODEL;
