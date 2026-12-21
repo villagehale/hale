@@ -35,11 +35,12 @@ import {
 } from '~/lib/channel/intake/turn-claim';
 import type { ReplyLanguage } from '~/lib/channel/language';
 import { linqDrainOwnsProviderMessage } from '~/lib/channel/linq/intake-event';
-import { type LinqThreadRead, readLinqThreadForRecovery } from '~/lib/channel/linq/transport';
+import type { LinqThreadRead } from '~/lib/channel/linq/transport';
 import { inProactiveQuietHours } from '~/lib/channel/outbound-gate';
 import {
   createOutboundTransport,
   plainTextWithoutLinks,
+  readLinqThreadForRecovery,
   readSendRefusal,
   refusalStopsRetry,
   sendResolvingNewChat,

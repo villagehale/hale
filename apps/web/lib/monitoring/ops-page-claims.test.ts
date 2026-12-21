@@ -235,6 +235,7 @@ const DIRECT_PAGERS = new Set([
   'lib/channel/linq/inbound.ts',
   'lib/channel/linq/roster-reading.ts',
   'lib/channel/intake/friend-voice.ts',
+  'lib/channel/intake/first-reply-recovery.ts',
   'lib/channel/proactive/review.ts',
   'lib/channel/webhook-alert.ts',
   'lib/loop/reminders/group/capture.ts',

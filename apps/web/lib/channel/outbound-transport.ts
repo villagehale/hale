@@ -452,6 +452,19 @@ export async function findHaleDirectChat(
   return linq.findLinqDirectChat({ from, to, fetch: deps.fetch });
 }
 
+/**
+ * The 1:1 thread for this phone, read before a first-reply recovery send.
+ * Read-only: it puts nothing on a phone. A missing key or a refused read is
+ * `failed`, so the caller holds and does not send.
+ */
+export async function readLinqThreadForRecovery(
+  phoneE164: string,
+  inboundAt: string | null,
+  fetchImpl?: typeof fetch,
+): Promise<linq.LinqThreadRead> {
+  return linq.readLinqThreadForRecovery(phoneE164, inboundAt, fetchImpl);
+}
+
 /** VIL-479 · edit one text part of a message already sent. The text is the caller's. */
 export async function editLinqMessage(
   input: In<typeof linq.editLinqMessage> & { chatId: string },
