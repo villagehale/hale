@@ -204,4 +204,30 @@ describe('readColdStartMessage', { timeout: 20_000 }, () => {
     expect(read.place).toMatchObject({ city: 'Moncton', countryCode: 'CA' });
     expect(read.children.map((child) => child.ageMonths)).toEqual([36, 72]);
   });
+
+  it('does not treat a conversational word as a stated city', async () => {
+    const hello = await readColdStartMessage('Hi! A friend told me about Hale');
+    expect(hello.place).toBeNull();
+    expect(hello.placeStatus).toBe('none');
+    expect(hello.children).toEqual([]);
+
+    const thanks = await readColdStartMessage('A friend recommended you');
+    expect(thanks.place).toBeNull();
+    expect(thanks.placeStatus).toBe('none');
+  });
+
+  it('still places a small town when the parent located it', async () => {
+    const located = await readColdStartMessage("We're in Leo. Maya is 7");
+    expect(located.place).toMatchObject({
+      city: 'Leo',
+      countryCode: 'US',
+      province: 'Indiana',
+    });
+    const named = await readColdStartMessage('Friend, Nebraska');
+    expect(named.place).toMatchObject({
+      city: 'Friend',
+      countryCode: 'US',
+      province: 'Nebraska',
+    });
+  });
 });
