@@ -1905,6 +1905,13 @@
       "when": 1797878354566,
       "tag": "0294_watched_spots_hand_promised",
       "breakpoints": true
+    },
+    {
+      "idx": 280,
+      "version": "7",
+      "when": 1797884514658,
+      "tag": "0295_email_alert_sweep_outcomes",
+      "breakpoints": true
     }
   ]
 }

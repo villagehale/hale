@@ -32,9 +32,11 @@ const SWIM_KEYWORDS = ['Ultra Swim', 'Guardian Swim'] as const;
 const SKATE_TITLES = ['Leisure Skate: Child with Caregiver', 'Leisure Skate'] as const;
 const MAX_PICKS = 3;
 const FETCH_MS = 8_000;
-/** ActiveNet ignores a larger page, so a keyword read walks a few pages of 20. */
+/** ActiveNet ignores a larger page, so a keyword read walks pages of 20. */
 const KEYWORD_PAGE_SIZE = 20;
-const KEYWORD_PAGES = 3;
+const KEYWORD_PAGES = 8;
+/** After-school starts at 3 PM, the city's own after-school clock. */
+const AFTER_SCHOOL_HOUR = 15;
 
 export type TorontoRecStatus = 'skip' | 'picks' | 'none' | 'unavailable';
 
@@ -101,6 +103,17 @@ export function isTorontoTown(town: string): boolean {
  * web search. Swim and skate keep the catalogs they already use.
  */
 export type TorontoProgram = 'swim' | 'skate' | 'both' | 'keyword' | 'weekend' | 'none';
+export type TorontoDays = 'weekday' | 'weekend';
+export type TorontoAccess = 'drop_in' | 'registered';
+export type TorontoTime = 'after_school';
+
+/** Structured constraints the catalog model named. Never read off the parent's text. */
+export interface TorontoFindConstraints {
+  days?: TorontoDays | null;
+  level?: string | null;
+  access?: TorontoAccess | null;
+  time?: TorontoTime | null;
+}
 
 const ACTIVE_NET_ORIGIN = 'https://anc.ca.apm.activecommunities.com';
 
@@ -415,13 +428,68 @@ function catalogPrice(label: string | undefined): string | null {
   return text;
 }
 
-function hasSpots(item: ActiveNetItem): boolean {
-  return item.total_open !== 0;
-}
-
 function weekendDay(raw: string | null | undefined): boolean {
   const days = (raw ?? '').toLowerCase();
   return days.includes('sat') || days.includes('sun');
+}
+
+function weekdayDay(raw: string | null | undefined): boolean {
+  const days = (raw ?? '').toLowerCase();
+  return (
+    days.includes('mon') ||
+    days.includes('tue') ||
+    days.includes('wed') ||
+    days.includes('thu') ||
+    days.includes('fri')
+  );
+}
+
+function startHour(timeRange: string | null | undefined): number | null {
+  const match = /^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)/i.exec((timeRange ?? '').trim());
+  if (!match) return null;
+  let hour = Number(match[1]);
+  const suffix = (match[3] ?? '').toUpperCase();
+  if (suffix === 'PM' && hour < 12) hour += 12;
+  if (suffix === 'AM' && hour === 12) hour = 0;
+  return hour;
+}
+
+function catalogNamesLevel(name: string | null | undefined, level: string): boolean {
+  const needle = level.trim().toLowerCase();
+  if (needle === '') return true;
+  return (name ?? '').toLowerCase().includes(needle);
+}
+
+function matchesConstraints(
+  item: ActiveNetItem,
+  constraints: TorontoFindConstraints | undefined,
+): boolean {
+  if (!constraints) return true;
+  if (constraints.days === 'weekday' && !weekdayDay(item.days_of_week)) return false;
+  if (constraints.days === 'weekend' && !weekendDay(item.days_of_week)) return false;
+  if (constraints.level && !catalogNamesLevel(item.name, constraints.level)) return false;
+  if (constraints.time === 'after_school') {
+    const hour = startHour(item.time_range);
+    if (hour === null || hour < AFTER_SCHOOL_HOUR) return false;
+  }
+  return true;
+}
+
+function skateMatchesConstraints(
+  pick: ActivityPick,
+  constraints: TorontoFindConstraints | undefined,
+): boolean {
+  if (!constraints) return true;
+  if (constraints.access === 'registered') return false;
+  const when = pick.when ?? '';
+  if (constraints.days === 'weekday' && /saturday|sunday/i.test(when)) return false;
+  if (constraints.days === 'weekend' && !/saturday|sunday/i.test(when)) return false;
+  if (constraints.level && !catalogNamesLevel(pick.name, constraints.level)) return false;
+  if (constraints.time === 'after_school') {
+    const hour = startHour(when.replace(/^[A-Za-z]+s?\s+/, ''));
+    if (hour === null || hour < AFTER_SCHOOL_HOUR) return false;
+  }
+  return true;
 }
 
 function householdGap(ageFit: string, ageMonths: readonly number[] | undefined): number | null {
@@ -449,11 +517,14 @@ interface KeywordRow {
   pick: ActivityPick;
 }
 
-function keywordRows(items: readonly ActiveNetItem[]): KeywordRow[] {
+function keywordRows(
+  items: readonly ActiveNetItem[],
+  constraints?: TorontoFindConstraints,
+): KeywordRow[] {
   const seen = new Set<number>();
   const rows: KeywordRow[] = [];
   for (const item of items) {
-    if (!hasSpots(item)) continue;
+    if (!matchesConstraints(item, constraints)) continue;
     if (typeof item.id === 'number') {
       if (seen.has(item.id)) continue;
       seen.add(item.id);
@@ -461,18 +532,22 @@ function keywordRows(items: readonly ActiveNetItem[]): KeywordRow[] {
     const pick = swimPick(item);
     if (!pick) continue;
     const price = catalogPrice(item.fee?.label);
-    const openings =
-      typeof item.total_open === 'number' && item.total_open > 0 ? item.total_open : undefined;
+    const openings = typeof item.total_open === 'number' ? item.total_open : undefined;
     rows.push({
       item,
       pick: {
         ...pick,
         price,
+        access: 'register_at_venue',
         ...(openings !== undefined ? { openings } : {}),
       },
     });
   }
   return rows;
+}
+
+function openRows(rows: readonly KeywordRow[]): KeywordRow[] {
+  return rows.filter((row) => row.pick.openings !== 0);
 }
 
 /**
@@ -484,14 +559,25 @@ function chooseKeywordPicks(
   items: readonly ActiveNetItem[],
   ageMonths: readonly number[] | undefined,
   window: 'weekend' | null,
+  constraints?: TorontoFindConstraints,
 ): ActivityPick[] {
-  const rows = keywordRows(items);
+  const rows = keywordRows(items, constraints);
   const exact = rows.filter((row) => fitsAge(row.pick.ageFit, ageMonths));
   const weekend =
     window === 'weekend' ? exact.filter((row) => weekendDay(row.item.days_of_week)) : exact;
   const weekday =
     window === 'weekend' ? exact.filter((row) => !weekendDay(row.item.days_of_week)) : [];
+  const openWeekend = openRows(weekend);
+  const openWeekday = openRows(weekday);
+  if (openWeekend.length > 0) {
+    return sortKeyword(openWeekend.map((row) => row.pick)).slice(0, MAX_PICKS);
+  }
   if (weekend.length > 0) return sortKeyword(weekend.map((row) => row.pick)).slice(0, MAX_PICKS);
+  if (openWeekday.length > 0) {
+    return sortKeyword(
+      openWeekday.map((row) => ({ ...row.pick, alternative: 'other_session' as const })),
+    ).slice(0, MAX_PICKS);
+  }
   if (weekday.length > 0) {
     return sortKeyword(
       weekday.map((row) => ({ ...row.pick, alternative: 'other_session' as const })),
@@ -504,7 +590,9 @@ function chooseKeywordPicks(
     )
     .sort((left, right) => left.gap - right.gap);
   const near = ranked.filter((entry) => entry.gap <= 24);
-  const chosen = (near.length > 0 ? near : ranked.slice(0, 1)).map((entry) => ({
+  const pool = near.length > 0 ? near : ranked.slice(0, 1);
+  const openNear = pool.filter((entry) => entry.row.pick.openings !== 0);
+  const chosen = (openNear.length > 0 ? openNear : pool).map((entry) => ({
     ...entry.row.pick,
     alternative: 'nearby_age' as const,
   }));
@@ -518,6 +606,7 @@ async function readOneKeyword(
   ageMonths: readonly number[] | undefined,
   window: 'weekend' | null,
   signal: AbortSignal | undefined,
+  constraints?: TorontoFindConstraints,
 ): Promise<{ items: ActiveNetItem[]; failed: boolean }> {
   const items: ActiveNetItem[] = [];
   for (let page = 1; page <= KEYWORD_PAGES; page += 1) {
@@ -525,7 +614,7 @@ async function readOneKeyword(
     try {
       const rows = await client.activeNet({ keyword, dateAfter: today, page });
       items.push(...rows);
-      const exact = chooseKeywordPicks(items, ageMonths, window).filter(
+      const exact = chooseKeywordPicks(items, ageMonths, window, constraints).filter(
         (pick) => !pick.alternative,
       );
       if (exact.length >= MAX_PICKS || rows.length < KEYWORD_PAGE_SIZE) break;
@@ -551,14 +640,17 @@ async function readKeywordCatalog(
   ageMonths: readonly number[] | undefined,
   window: 'weekend' | null,
   signal?: AbortSignal,
+  constraints?: TorontoFindConstraints,
 ): Promise<TorontoRecRead> {
   const words = acceptCatalogKeywords([...keywords]);
   if (words.length === 0) return { status: 'skip' };
   const parts = await Promise.all(
-    words.map((keyword) => readOneKeyword(client, keyword, today, ageMonths, window, signal)),
+    words.map((keyword) =>
+      readOneKeyword(client, keyword, today, ageMonths, window, signal, constraints),
+    ),
   );
   const items = parts.flatMap((part) => part.items);
-  const picks = chooseKeywordPicks(items, ageMonths, window);
+  const picks = chooseKeywordPicks(items, ageMonths, window, constraints);
   if (picks.length > 0) return finish(picks);
   if (parts.some((part) => part.failed) && items.length === 0) {
     return { status: 'unavailable', reason: 'activenet' };
@@ -600,25 +692,56 @@ export async function readTorontoRec(
     keywords?: readonly string[];
     /** Stops every keyword read together. Absent, each fetch keeps its own timeout. */
     signal?: AbortSignal;
+    days?: TorontoFindConstraints['days'];
+    level?: TorontoFindConstraints['level'];
+    access?: TorontoFindConstraints['access'];
+    time?: TorontoFindConstraints['time'];
   } = {},
 ): Promise<TorontoRecRead> {
   if (!isTorontoTown(query.town)) return { status: 'skip' };
-  const intent = options.program ?? 'none';
+  let intent = options.program ?? 'none';
   if (intent === 'none') return { status: 'skip' };
+  const constraints: TorontoFindConstraints = {
+    days: options.days ?? (query.window === 'weekend' ? 'weekend' : null),
+    level: options.level ?? null,
+    access: options.access ?? null,
+    time: options.time ?? null,
+  };
   const client = options.client ?? defaultTorontoRecClient(options.signal);
   const today = todayOf(query);
-  const words = acceptCatalogKeywords(
+  let words = acceptCatalogKeywords(
     options.keywords && options.keywords.length > 0
       ? [...options.keywords]
       : (options.keyword ?? ''),
   );
+  // A registered skating class is an ActiveNet program, not a drop-in leisure skate.
+  if (constraints.access === 'registered' && (intent === 'skate' || intent === 'both')) {
+    intent = 'keyword';
+    if (words.length === 0) words = ['Learn to Skate'];
+  }
   if (intent === 'keyword') {
     if (words.length === 0) return { status: 'skip' };
-    return readKeywordCatalog(client, words, today, options.ageMonths, null, options.signal);
+    return readKeywordCatalog(
+      client,
+      words,
+      today,
+      options.ageMonths,
+      constraints.days === 'weekend' ? 'weekend' : null,
+      options.signal,
+      constraints,
+    );
   }
   if (intent === 'weekend') {
     if (words.length > 0) {
-      return readKeywordCatalog(client, words, today, options.ageMonths, 'weekend', options.signal);
+      return readKeywordCatalog(
+        client,
+        words,
+        today,
+        options.ageMonths,
+        'weekend',
+        options.signal,
+        constraints,
+      );
     }
     return readWeekendDropIn(client, today, options.ageMonths);
   }
@@ -640,9 +763,9 @@ export async function readTorontoRec(
     .map(swimPick)
     .filter((pick): pick is ActivityPick => pick !== null)
     .filter((pick) => fitsAge(pick.ageFit ?? '', options.ageMonths));
-  const skatePicks = preferCaregiver(skateRead.picks).filter((pick) =>
-    fitsAge(pick.ageFit ?? '', options.ageMonths),
-  );
+  const skatePicks = preferCaregiver(skateRead.picks)
+    .filter((pick) => fitsAge(pick.ageFit ?? '', options.ageMonths))
+    .filter((pick) => skateMatchesConstraints(pick, constraints));
 
   const picks =
     intent === 'swim'

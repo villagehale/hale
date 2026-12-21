@@ -866,7 +866,7 @@ async function blockRulings(
     changes: readonly CalendarChange[];
     children: ReadonlyArray<{ id: string; name: string | null; dateOfBirth: string }>;
     now: Date;
-    kidJudge?: { client: AgentClient; deadline: Date };
+    kidJudge?: { client: AgentClient; deadline: Date; jevScreen?: boolean };
   },
 ): Promise<Map<string, BlockRuling>> {
   const keys = [
@@ -937,6 +937,7 @@ async function blockRulings(
         return name.length > 0 ? [{ ...child, name }] : [];
       }),
       notMineHints,
+      ...(input.kidJudge.jevScreen ? { jevScreen: true } : {}),
     },
   );
   for (const judgement of judged) {
@@ -969,7 +970,7 @@ export async function rememberCalendarChanges(
     now: Date;
     /** When set, a block with no stored verdict is judged before it is stored. Absent,
      * the block is unjudged: not surfaced, and not texted. */
-    kidJudge?: { client: AgentClient; deadline: Date };
+    kidJudge?: { client: AgentClient; deadline: Date; jevScreen?: boolean };
   },
 ): Promise<void> {
   const childNames = input.children.flatMap((child) => (child.name ? [child.name] : []));
@@ -2831,7 +2832,7 @@ interface HouseholdCalendarSweepInput {
   seeding: boolean;
   now: Date;
   fetch?: typeof fetch;
-  kidJudge?: { client: AgentClient; deadline: Date };
+  kidJudge?: { client: AgentClient; deadline: Date; jevScreen?: boolean };
 }
 
 /** The remember half alone, for a sweep that may not speak. Blocks left unannounced

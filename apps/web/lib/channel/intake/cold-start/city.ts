@@ -21,6 +21,11 @@ import { currencyForCountry, timezoneForAreas } from '../stated-place';
  * age is not a city. Ages are the numbers the text spells. A relationship such
  * as twins is not an age; that
  * count is the model's structured children. The phone number is not an input.
+ *
+ * A census hit is a stated place only when the leftover text is that place, or
+ * when a locative puts the name in a place slot. A unique small town that
+ * merely appears as a word in a sentence is not a city. The model city field
+ * still fills a place the text did not state.
  */
 
 export interface ColdStartHint {
@@ -558,27 +563,100 @@ async function knownIsSoleLarge(name: string, hit: CityHit): Promise<boolean> {
   return sole !== null && sole.country === hit.country && fold(sole.city) === fold(hit.named.city);
 }
 
-async function scanCity(text: string, only: CountryCode | null): Promise<CityLookup> {
-  const words = contentWords(text);
-  const capped = Math.min(MAX_CITY_WORDS, words.length);
+/** Place grammar, not intent. English "a" is not a locative; French "à" is. */
+function isLocative(word: string): boolean {
+  const nfc = word.normalize('NFC').toLowerCase();
+  if (nfc === 'à') return true;
+  const folded = fold(word);
+  return (
+    folded === 'in' ||
+    folded === 'near' ||
+    folded === 'from' ||
+    folded === 'at' ||
+    folded === 'dans' ||
+    folded === 'au' ||
+    folded === 'aux' ||
+    folded === 'en'
+  );
+}
+
+function leftoverWords(text: string): string[] {
+  return contentWords(text).filter((word) => {
+    const folded = fold(word);
+    return folded.length > 0 && !STOP.has(folded);
+  });
+}
+
+function regionsAfter(words: readonly string[], index: number, len: number): (string | null)[] {
+  const after = words.slice(index + len, index + len + 2);
+  const region2 = after.length === 2 ? after.join(' ') : null;
+  const region1 = after[0] ?? null;
+  const regions: (string | null)[] = [];
+  if (region2) regions.push(region2);
+  if (region1 && region1 !== region2) regions.push(region1);
+  regions.push(null);
+  return regions;
+}
+
+async function acceptKnown(
+  name: string,
+  found: CityLookup,
+  statedRegion: boolean,
+): Promise<CityLookup | null> {
+  if (found.status !== 'known') return null;
+  if (statedRegion) return found;
+  if (isTorontoDistrict(name, null, null)) return found;
+  if (await knownIsSoleLarge(name, found.hit)) return found;
+  return null;
+}
+
+/**
+ * The leftover is the place itself: "Toronto", "Boise ID", "Friend, Nebraska".
+ * Extra words mean the text is a sentence, not a bare place. A small unique
+ * town needs the region here, or a locative in {@link scanLocatedCity}.
+ */
+async function scanLeftoverPlace(
+  words: readonly string[],
+  only: CountryCode | null,
+): Promise<CityLookup> {
+  if (words.length === 0 || words.length > MAX_CITY_WORDS + 2) return { status: 'none' };
   let sawAmbiguous = false;
-  // A small unique town (Leo, Indiana) must not beat a large place named later
-  // in the same text (Toronto). The first large place wins; a small one is kept
-  // only when the text named no large place.
-  let small: CityLookup | null = null;
+  const capped = Math.min(MAX_CITY_WORDS, words.length);
   for (let len = capped; len >= 1; len--) {
-    for (let index = 0; index + len <= words.length; index++) {
-      const window = words.slice(index, index + len);
+    const rest = words.slice(len);
+    if (rest.length > 2) continue;
+    const name = words.slice(0, len).join(' ');
+    if (rest.length > 0) {
+      const region = rest.join(' ');
+      const withRegion = await lookupCity(name, region, only);
+      const accepted = await acceptKnown(name, withRegion, true);
+      if (accepted) return accepted;
+      if (withRegion.status === 'ambiguous') sawAmbiguous = true;
+      continue;
+    }
+    const found = await lookupCity(name, null, only);
+    const accepted = await acceptKnown(name, found, false);
+    if (accepted) return accepted;
+    if (found.status === 'ambiguous') sawAmbiguous = true;
+  }
+  return sawAmbiguous ? { status: 'ambiguous' } : { status: 'none' };
+}
+
+async function scanLocatedCity(
+  words: readonly string[],
+  only: CountryCode | null,
+): Promise<CityLookup> {
+  let sawAmbiguous = false;
+  let small: CityLookup | null = null;
+  for (let index = 0; index < words.length; index++) {
+    if (!isLocative(words[index] ?? '')) continue;
+    const start = index + 1;
+    const capped = Math.min(MAX_CITY_WORDS, words.length - start);
+    for (let len = capped; len >= 1; len--) {
+      const window = words.slice(start, start + len);
       if (window.length === 1 && STOP.has(fold(window[0] ?? ''))) continue;
       const name = window.join(' ');
-      const after = words.slice(index + len, index + len + 2);
-      const region2 = after.length === 2 ? after.join(' ') : null;
-      const region1 = after[0] ?? null;
-      const regions: (string | null)[] = [];
-      if (region2) regions.push(region2);
-      if (region1 && region1 !== region2) regions.push(region1);
-      regions.push(null);
-      const found = await lookupWindow(name, regions, only);
+      const found = await lookupWindow(name, regionsAfter(words, start, len), only);
       if (found.status === 'known') {
         if (isTorontoDistrict(name, null, only)) return found;
         if (await knownIsSoleLarge(name, found.hit)) return found;
@@ -590,6 +668,19 @@ async function scanCity(text: string, only: CountryCode | null): Promise<CityLoo
   }
   if (small?.status === 'known') return small;
   return sawAmbiguous ? { status: 'ambiguous' } : { status: 'none' };
+}
+
+async function scanCity(text: string, only: CountryCode | null): Promise<CityLookup> {
+  const words = contentWords(text);
+  const leftover = leftoverWords(text);
+  const bare = await scanLeftoverPlace(leftover, only);
+  if (bare.status === 'known') return bare;
+  const located = await scanLocatedCity(words, only);
+  if (located.status === 'known') return located;
+  if (bare.status === 'ambiguous' || located.status === 'ambiguous') {
+    return { status: 'ambiguous' };
+  }
+  return { status: 'none' };
 }
 
 function hintChildren(hint: ColdStartHint | undefined): ExtractedChild[] {

@@ -27,7 +27,7 @@ let db: TestDb;
 const INPUT_KEY = Buffer.alloc(32, 7).toString('base64');
 const NOW = new Date('2026-10-11T15:00:00.000Z');
 const LATER = new Date('2099-01-01T00:00:00.000Z');
-const ESCALATION = 'bedrock:claude-haiku-4-5';
+const ESCALATION = 'gemini:gemini-4-hydrogen';
 
 let familyId: string;
 let integrationId: string;
@@ -237,7 +237,7 @@ describe('first-pass hybrid judge', () => {
     });
   });
 
-  it('sends every Jev kid verdict to Haiku, including a due-prompt marked proactive false', async () => {
+  it('sends every Jev kid verdict to Gemini 4, including a due-prompt marked proactive false', async () => {
     enable();
     const jev = jevAlways('kid', 0.9);
     const haiku = scriptedClient(
@@ -403,7 +403,7 @@ describe('first-pass hybrid judge', () => {
     expect(teenHaiku.calls).toHaveLength(1);
   });
 
-  it('uses the current judge when Haiku fails, and leaves a group item off Jev', async () => {
+  it('uses the current judge when Gemini 4 fails, and leaves a group item off Jev', async () => {
     enable();
     const jev = jevAlways('kid', 0.2);
     const current = scriptedClient(byText({ swim: { verdict: 'adult' } }));

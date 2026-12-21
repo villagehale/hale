@@ -81,6 +81,7 @@ export * from './watched-spots.js';
 export * from './email-alert-offers.js';
 export * from './email-alert-occasions.js';
 export * from './email-alert-holds.js';
+export * from './email-alert-sweep-outcomes.js';
 export * from './claim-refusals.js';
 export * from './activity-bookings.js';
 export * from './payment-attempts.js';

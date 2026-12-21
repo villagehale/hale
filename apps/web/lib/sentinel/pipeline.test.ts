@@ -91,6 +91,114 @@ describe('classifyChildEventEmail — routing', () => {
     expect(fetchBody).not.toHaveBeenCalled();
   });
 
+  it('extracts a kid soccer space-offered email after the family screen, not unclear', async () => {
+    const fetchBody = vi
+      .fn()
+      .mockResolvedValue(
+        'A space is now available in Saturday soccer for Leo. Reply to claim the spot.',
+      );
+    const client = scriptedClient(
+      { child_related: false, confidence: 0.9, rationale: 'should not run' },
+      {
+        kind: 'new_event',
+        event: {
+          title: 'Saturday soccer',
+          original_time: null,
+          new_time: '2026-12-26T16:00:00Z',
+          location: 'Harbour field',
+          child_ref: YOUNG_CHILD.id,
+        },
+        source_confidence: 0.94,
+        quote_evidence: 'A space is now available in Saturday soccer for Leo.',
+        teen_content: false,
+      },
+    );
+
+    const result = await classifyChildEventEmail(
+      {
+        ...ENVELOPE,
+        subject: 'A space opened in Saturday soccer',
+        snippet: 'A space is now available',
+      },
+      {
+        client,
+        children: [YOUNG_CHILD],
+        fetchBody,
+        correlationCandidates: [],
+        screenedFamily: true,
+      },
+    );
+
+    expect(result.status).toBe('classified');
+    expect(result.extraction?.kind).toBe('new_event');
+    expect(result.extraction?.kind).not.toBe('unclear');
+    expect(client.messages.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('throws a truncated extraction after the family screen instead of returning unclear', async () => {
+    const fetchBody = vi
+      .fn()
+      .mockResolvedValue(
+        'A space is now available in Saturday soccer for Leo. Reply to claim the spot.',
+      );
+    const create = vi.fn().mockResolvedValue({
+      content: [{ type: 'thinking', thinking: '…' }],
+      stop_reason: 'max_tokens',
+      usage: { input_tokens: 20, output_tokens: 1024 },
+    });
+    const client = { messages: { create } } as unknown as AgentClient;
+
+    await expect(
+      classifyChildEventEmail(
+        {
+          ...ENVELOPE,
+          subject: 'A space opened in Saturday soccer',
+          snippet: 'A space is now available',
+        },
+        {
+          client,
+          children: [YOUNG_CHILD],
+          fetchBody,
+          correlationCandidates: [],
+          screenedFamily: true,
+        },
+      ),
+    ).rejects.toMatchObject({ name: 'StructuredOutputError', outcome: 'truncated' });
+  });
+
+  it('skips envelope triage after the family screen and extracts the body', async () => {
+    const fetchBody = vi.fn().mockResolvedValue('Swim class is cancelled this Saturday at 2pm.');
+    const client = scriptedClient(
+      { child_related: false, confidence: 0.9, rationale: 'should not run' },
+      {
+        kind: 'cancellation',
+        event: {
+          title: 'Swim class',
+          original_time: '2026-07-25T14:00:00Z',
+          new_time: null,
+          location: null,
+          child_ref: null,
+        },
+        source_confidence: 0.9,
+        quote_evidence: 'Swim class is cancelled this Saturday at 2pm.',
+        teen_content: false,
+      },
+    );
+
+    const result = await classifyChildEventEmail(ENVELOPE, {
+      client,
+      children: [YOUNG_CHILD],
+      fetchBody,
+      correlationCandidates: [],
+      screenedFamily: true,
+    });
+
+    expect(fetchBody).toHaveBeenCalledWith('msg-1');
+    expect(result.status).toBe('classified');
+    expect(result.usage.triage).toEqual({ promptTokens: 0, completionTokens: 0 });
+    expect(client.messages.create).toHaveBeenCalledTimes(1);
+  });
+
   it('fetches the body and extracts on a triage-positive envelope', async () => {
     const fetchBody = vi.fn().mockResolvedValue('Swim class is cancelled this Saturday at 2pm.');
     const client = scriptedClient(
