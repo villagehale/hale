@@ -111,7 +111,8 @@ describe('parent reply skill text', () => {
     });
     expect(message.content[0]).toMatchObject({ type: 'text', text: ANSWER });
     expect(hosts[0]).toBe('generativelanguage.googleapis.com');
-    expect(hosts[1]).toContain('bedrock');
+    expect(hosts[1]).toBe('generativelanguage.googleapis.com');
+    expect(hosts[2]).toContain('bedrock');
     expect(hosts.some((host) => host.includes('api.anthropic.com'))).toBe(false);
     expect(Date.now() - started).toBeLessThan(2_000);
   });

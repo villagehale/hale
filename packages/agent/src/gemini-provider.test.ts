@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   RETIRED_GEMINI_MODELS,
   createGeminiClient,
-  GEMINI_ATTEMPT_CAP_MS,
+  geminiAttemptCapMs,
+  geminiAttemptTimeoutMs,
   geminiRequestBody,
   liveGeminiModel,
 } from './gemini-provider.mjs';
@@ -486,9 +487,20 @@ describe('retired Gemini ids', () => {
   });
 });
 
-describe('Gemini attempt cap', () => {
-  it('gives one Gemini attempt at most 8s, and less when the caller asks for less', async () => {
-    expect(GEMINI_ATTEMPT_CAP_MS).toBe(8_000);
+describe('Gemini attempt budget', () => {
+  it('respects the caller budget, and an env cap only when one is set', async () => {
+    expect(geminiAttemptCapMs({})).toBeNull();
+    expect(geminiAttemptTimeoutMs(30_000, {})).toBe(30_000);
+    expect(geminiAttemptTimeoutMs(5_000, {})).toBe(5_000);
+    expect(geminiAttemptCapMs({ GEMINI_ATTEMPT_CAP_MS: '8000' })).toBe(8_000);
+    expect(
+      geminiAttemptCapMs(
+        { GEMINI_ATTEMPT_CAP_MS: '8000', GEMINI_ATTEMPT_CAP_MS_PARENT_REPLY: '12000' },
+        'parent_reply',
+      ),
+    ).toBe(12_000);
+    expect(geminiAttemptTimeoutMs(30_000, { GEMINI_ATTEMPT_CAP_MS: '8000' })).toBe(8_000);
+
     const seen: number[] = [];
     const realTimeout = AbortSignal.timeout.bind(AbortSignal);
     const spy = vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms: number) => {
@@ -500,13 +512,114 @@ describe('Gemini attempt cap', () => {
         candidates: [{ content: { parts: [{ text: 'ok' }] }, finishReason: 'STOP' }],
         usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1 },
       })) as typeof fetch;
-    const params = { model: 'claude-haiku-5-5', max_tokens: 8, messages: [{ role: 'user' as const, content: 'hi' }] };
+    const params = {
+      model: 'claude-haiku-5-5',
+      max_tokens: 8,
+      messages: [{ role: 'user' as const, content: 'hi' }],
+    };
     try {
-      await createGeminiClient({ apiKey: 'k', timeout: 30_000, fetch: fetchImpl }).messages.create(params);
-      await createGeminiClient({ apiKey: 'k', timeout: 5_000, fetch: fetchImpl }).messages.create(params);
+      await createGeminiClient({
+        apiKey: 'k',
+        timeout: 30_000,
+        fetch: fetchImpl,
+        env: {},
+      }).messages.create(params);
+      await createGeminiClient({
+        apiKey: 'k',
+        timeout: 5_000,
+        fetch: fetchImpl,
+        env: {},
+      }).messages.create(params);
+      await createGeminiClient({
+        apiKey: 'k',
+        timeout: 30_000,
+        fetch: fetchImpl,
+        env: { GEMINI_ATTEMPT_CAP_MS: '8000' },
+      }).messages.create(params);
     } finally {
       spy.mockRestore();
     }
-    expect(seen).toEqual([8_000, 5_000]);
+    expect(seen).toEqual([30_000, 5_000, 8_000]);
+  });
+
+  it('retries a 503 once when budget remains, and does not retry a caller abort', async () => {
+    let n = 0;
+    const { calls, impl } = fakeFetch(() => {
+      n += 1;
+      return n === 1
+        ? json({ error: { message: 'unavailable' } }, 503)
+        : json({
+            candidates: [{ content: { parts: [{ text: 'ok' }] }, finishReason: 'STOP' }],
+            usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1 },
+          });
+    });
+    const client = createGeminiClient({
+      apiKey: 'k',
+      fetch: impl,
+      timeout: 30_000,
+      maxRetries: 1,
+      env: {},
+    });
+    const params = {
+      model: 'gemini-4-hydrogen',
+      max_tokens: 8,
+      messages: [{ role: 'user' as const, content: 'hi' }],
+    };
+    await expect(client.messages.create(params)).resolves.toMatchObject({
+      content: [{ type: 'text', text: 'ok' }],
+    });
+    expect(calls).toHaveLength(2);
+
+    const aborted = new AbortController();
+    aborted.abort();
+    const abortFetch = fakeFetch((call) => {
+      if (call.init?.signal?.aborted) {
+        const err = new Error('aborted');
+        err.name = 'AbortError';
+        throw err;
+      }
+      return json({ error: { message: 'unavailable' } }, 503);
+    });
+    const abortClient = createGeminiClient({
+      apiKey: 'k',
+      fetch: abortFetch.impl,
+      timeout: 30_000,
+      maxRetries: 1,
+      env: {},
+    });
+    await expect(
+      abortClient.messages.create(params, { signal: aborted.signal }),
+    ).rejects.toBeInstanceOf(Anthropic.APIUserAbortError);
+    expect(abortFetch.calls.length).toBeLessThanOrEqual(1);
+  });
+
+  it('does not retry a timeout that spent the attempt budget', async () => {
+    const { calls, impl } = fakeFetch(
+      (call) =>
+        new Promise((_resolve, reject) => {
+          const abort = () => {
+            const err = new Error('aborted');
+            err.name = 'AbortError';
+            reject(err);
+          };
+          if (call.init?.signal?.aborted) abort();
+          else call.init?.signal?.addEventListener('abort', abort, { once: true });
+        }),
+    );
+    const client = createGeminiClient({
+      apiKey: 'k',
+      fetch: impl,
+      timeout: 40,
+      maxRetries: 1,
+      env: {},
+    });
+    await expect(
+      client.messages.create({
+        model: 'gemini-4-hydrogen',
+        max_tokens: 8,
+        messages: [{ role: 'user', content: 'hi' }],
+      }),
+    ).rejects.toBeInstanceOf(Anthropic.APIConnectionTimeoutError);
+    expect(calls).toHaveLength(1);
   });
 });

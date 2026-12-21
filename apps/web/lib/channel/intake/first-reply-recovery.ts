@@ -1,5 +1,6 @@
 import { type Database, schema } from '@hale/db';
 import { and, desc, eq, gte, isNotNull, isNull, lte, or } from 'drizzle-orm';
+import { withLlmContext } from '~/lib/analytics/llm-trace';
 import { findRevokedChannelOwner } from '~/lib/channel/intake/channel-state';
 import { venueForCode } from '~/lib/channel/intake/copy';
 import { placeFromVenue } from '~/lib/channel/intake/first-touch-place';
@@ -57,6 +58,7 @@ import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
 import { PostgresRateLimiter } from '~/lib/rate-limit/postgres';
 import { placeZone } from './sitting-reminder';
+import { recordOnboardingTurnServe } from './turn-serve';
 
 /**
  * VIL-332 — one first reply for a new parent whose first text got none.
@@ -326,14 +328,20 @@ export async function runFirstReplyRecoveryCron(
         continue;
       }
       const waited = inbound?.at ? lastInboundFact(new Date(inbound.at), now, row.timeZone) : null;
-      const body = await firstTouchRecoveryBody(deps, row.id, {
-        language,
-        parentWords: inbound?.body ?? '',
-        transcript,
-        place: recoveryPlace(row.recovery.firstTouch, row.sourceCode),
-        placeSettled: recoverySettled(row.recovery.firstTouch, row.sourceCode),
-        knownVenue: recoveryVenuePlace(row.sourceCode) != null,
-        ...(waited ? { lastInbound: waited } : {}),
+      const body = await withLlmContext({ stage: 'onboarding' }, async () => {
+        try {
+          return await firstTouchRecoveryBody(deps, row.id, {
+            language,
+            parentWords: inbound?.body ?? '',
+            transcript,
+            place: recoveryPlace(row.recovery.firstTouch, row.sourceCode),
+            placeSettled: recoverySettled(row.recovery.firstTouch, row.sourceCode),
+            knownVenue: recoveryVenuePlace(row.sourceCode) != null,
+            ...(waited ? { lastInbound: waited } : {}),
+          });
+        } finally {
+          await recordOnboardingTurnServe(database, inbound?.providerId);
+        }
       });
       if (!body.trim()) {
         await stopOrRelease(database, deps, row.id);

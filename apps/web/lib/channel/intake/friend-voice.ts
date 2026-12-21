@@ -1,11 +1,5 @@
 import type { AgentClient, LaneConfig } from '@hale/agent';
-import {
-  BEDROCK_FAILOVER_TIMEOUT_MS,
-  GEMINI_ATTEMPT_CAP_MS,
-  HAIKU_MODEL,
-  SPARSE_CACHE_TTL,
-  pickLane,
-} from '@hale/agent';
+import { BEDROCK_FAILOVER_TIMEOUT_MS, HAIKU_MODEL, SPARSE_CACHE_TTL, pickLane } from '@hale/agent';
 import { z } from 'zod';
 import {
   sentencePieces as modelSentences,
@@ -179,14 +173,18 @@ function googleScreenInFacts(step: string): boolean {
 /** How far ahead the model may name a day on the schedule step. */
 export const SCHEDULE_DAYS_AHEAD = 21;
 
-/** One model attempt. A hang past this is one faster pass, not another hang of this size. */
-export const FRIEND_ATTEMPT_TIMEOUT_MS = 12_000;
+/**
+ * One model attempt. Matches the SMS reply lane budget so Gemini is not cut
+ * off before a healthy 25–30s reply can finish. A hang past this is one faster
+ * pass, not another hang of this size.
+ */
+export const FRIEND_ATTEMPT_TIMEOUT_MS = 30_000;
 
 /**
- * The pass after a timeout. Haiku, thinking off, a smaller answer. Four hangs of
- * {@link FRIEND_ATTEMPT_TIMEOUT_MS} were the 50s silent turn on the Google step.
+ * The pass after a timeout. Haiku, thinking off, a smaller answer. Same budget
+ * as the full pass: the old 8s timer was cutting Gemini off with the attempt cap.
  */
-const FAST_ATTEMPT_TIMEOUT_MS = 8_000;
+export const FAST_ATTEMPT_TIMEOUT_MS = 30_000;
 
 /**
  * One model attempt while the place skill is in play. A hang past this continues
@@ -3795,12 +3793,12 @@ export async function speakFriend(
     const empty = acceptOnboardingCapture(null);
     const timeoutMs = fast ? FAST_ATTEMPT_TIMEOUT_MS : friendAttemptBudget(input, options);
     const controller = new AbortController();
-    // Gemini stops itself at 8s and the router then gives Bedrock its own 25s.
-    // A budget at least that long has to stay open for the failover reply. The
-    // shared signal still aborts at the attempt budget, so a shorter opening
-    // (under the Gemini cap) ends the call, and a cap-boundary abort fails over
-    // instead of being read as the turn ending. Bedrock does not use this signal.
-    const failoverRoom = timeoutMs >= GEMINI_ATTEMPT_CAP_MS;
+    // The lane timer ends the Gemini attempt. The router then gives Bedrock its
+    // own 25s, independent of this signal. A budget longer than the short
+    // opening has to stay open for that failover reply. The opening's 4.5s
+    // still ends the call; the first-reply sweep retries with the full budget.
+    // Bedrock does not use this signal.
+    const failoverRoom = timeoutMs > OPENING_ATTEMPT_TIMEOUT_MS;
     const outerMs = failoverRoom ? timeoutMs + BEDROCK_FAILOVER_TIMEOUT_MS : timeoutMs;
     const attemptTimer = setTimeout(() => controller.abort(), timeoutMs);
     if (typeof attemptTimer.unref === 'function') attemptTimer.unref();

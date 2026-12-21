@@ -50,7 +50,8 @@ export {
 } from './model-router.mjs';
 export type { ProviderModel, TaskRoute } from './model-router.mjs';
 export {
-  GEMINI_ATTEMPT_CAP_MS,
+  geminiAttemptCapMs,
+  geminiAttemptTimeoutMs,
   RETIRED_GEMINI_MODELS,
   liveGeminiModel,
 } from './gemini-provider.mjs';

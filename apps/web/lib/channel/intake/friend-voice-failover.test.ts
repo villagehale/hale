@@ -1,7 +1,13 @@
 import type { AgentClient } from '@hale/agent';
-import { GEMINI_ATTEMPT_CAP_MS, createRoutedClient, resetProviderCircuits } from '@hale/agent';
+import {
+  BEDROCK_FAILOVER_TIMEOUT_MS,
+  createRoutedClient,
+  resetProviderCircuits,
+} from '@hale/agent';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  FAST_ATTEMPT_TIMEOUT_MS,
+  FRIEND_ATTEMPT_TIMEOUT_MS,
   FriendAttemptTimeout,
   type FriendVoiceComposer,
   type FriendVoiceInput,
@@ -10,8 +16,9 @@ import {
 } from './friend-voice';
 
 /**
- * Gemini hangs past its 8s cap. Bedrock answers about 11s after failover starts.
- * The 8s fast pass and the 12s full pass used to abort that Bedrock call.
+ * Gemini hangs for the lane budget. Bedrock answers about 11s after failover
+ * starts. The lane timer must not abort that Bedrock call: Bedrock keeps its
+ * own 25s after Gemini fails.
  */
 
 const BEDROCK_DELAY_MS = 11_000;
@@ -210,15 +217,17 @@ describe('onboarding failover', () => {
       expect(result.spoken.source).not.toBe('unsent');
       expect(result.pages).toEqual([]);
       expect(result.elapsed).toBeGreaterThanOrEqual(
-        GEMINI_ATTEMPT_CAP_MS + BEDROCK_DELAY_MS - 1_500,
+        FAST_ATTEMPT_TIMEOUT_MS + BEDROCK_DELAY_MS - 1_500,
       );
-      expect(result.elapsed).toBeLessThan(GEMINI_ATTEMPT_CAP_MS + BEDROCK_DELAY_MS + 15_000);
+      expect(result.elapsed).toBeLessThan(
+        FRIEND_ATTEMPT_TIMEOUT_MS + BEDROCK_FAILOVER_TIMEOUT_MS + 15_000,
+      );
     }
     expect(kidsResult.spoken.body).toBe('Kingston, got it. Who are the kids?');
     expect(kidsResult.spoken.source).not.toBe('unsent');
     expect(kidsResult.pages).toEqual([]);
     expect(kidsResult.elapsed).toBeGreaterThanOrEqual(
-      GEMINI_ATTEMPT_CAP_MS + BEDROCK_DELAY_MS - 1_500,
+      FRIEND_ATTEMPT_TIMEOUT_MS + BEDROCK_DELAY_MS - 1_500,
     );
     for (const calls of [ages.calls, kids.calls, recovery.calls, fast.calls]) {
       expect(calls.gemini).toBeGreaterThan(0);
@@ -229,6 +238,18 @@ describe('onboarding failover', () => {
     expect(bothResult.pages.some((text) => text.includes('model_failed'))).toBe(true);
     expect(both.calls.gemini).toBeGreaterThan(0);
     expect(both.calls.bedrock).toBeGreaterThan(0);
-    expect(bothResult.elapsed).toBeLessThan(40_000);
-  }, 120_000);
+    expect(bothResult.elapsed).toBeLessThan(
+      FRIEND_ATTEMPT_TIMEOUT_MS + BEDROCK_FAILOVER_TIMEOUT_MS + 15_000,
+    );
+  }, 180_000);
+});
+
+describe('onboarding lane budgets', () => {
+  it('gives the full try and the fast pass 30s, above the old 8s Gemini cap', () => {
+    expect(FRIEND_ATTEMPT_TIMEOUT_MS).toBe(30_000);
+    expect(FAST_ATTEMPT_TIMEOUT_MS).toBe(30_000);
+    expect(FRIEND_ATTEMPT_TIMEOUT_MS).toBeGreaterThan(8_000);
+    expect(FAST_ATTEMPT_TIMEOUT_MS).toBeGreaterThan(8_000);
+    expect(BEDROCK_FAILOVER_TIMEOUT_MS).toBe(25_000);
+  });
 });
