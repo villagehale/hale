@@ -1901,6 +1901,42 @@ describe('friend voice onboarding', () => {
     expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place?.city).toBe('Boise');
   });
 
+  it('does not week-find when the first text named no city', async () => {
+    vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
+    const seen: { town?: string }[] = [];
+    const { fake, transport, deps } = harness({
+      voice: true,
+      weekFinder: {
+        async find(query) {
+          seen.push(query);
+          return {
+            found: true,
+            picks: [
+              {
+                name: 'Gilbert Public Library',
+                ageFit: 'all ages',
+                when: 'Saturday',
+                price: null,
+                sourceName: 'Gilbert Public Library',
+                source: 'web',
+                url: 'https://www.lincolnlibraries.org/',
+              },
+            ],
+          };
+        },
+      },
+    });
+    const opened = await handleInboundSms(
+      fake.db,
+      inbound(transport, 'Hi! A friend told me about Hale'),
+      deps,
+    );
+    expect(opened.status).toBe('first_touch');
+    expect(seen).toEqual([]);
+    expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place ?? null).toBeNull();
+    expect(transport.bodies().join('\n')).not.toMatch(/Friend|Lincoln|Gilbert/i);
+  });
+
   it('answers a bare city with one pick and one ages question', async () => {
     vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
     const { fake, transport, deps } = harness({
