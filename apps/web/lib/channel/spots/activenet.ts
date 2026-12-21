@@ -109,6 +109,18 @@ function detailOf(payload: unknown): Record<string, unknown> | null {
   return asRecord(root.detail);
 }
 
+function statusText(detail: Record<string, unknown>): string {
+  return `${textOf(detail.space_status)} ${textOf(detail.enrollment_status)}`.toLowerCase();
+}
+
+function mentionsWaitlist(status: string): boolean {
+  return status.includes('waitlist') || status.includes('wait list');
+}
+
+function mentionsWaitlistFull(status: string): boolean {
+  return status.includes('waitlist full') || status.includes('wait list full');
+}
+
 function openingsOf(detail: Record<string, unknown>): number | null {
   const counted = whole(detail.total_open);
   const status = textOf(detail.space_status);
@@ -117,40 +129,46 @@ function openingsOf(detail: Record<string, unknown>): number | null {
   if (counted !== null && spoken !== null && counted !== spoken) return null;
   if (counted !== null) return counted;
   if (spoken !== null) return spoken;
-  if (/\bfull\b/i.test(status) || /wait\s*list/i.test(status)) return 0;
+  const lowered = status.toLowerCase();
+  if (/\bfull\b/.test(lowered) || mentionsWaitlist(lowered)) return 0;
   return null;
 }
 
 function windowOf(detail: Record<string, unknown>): 'closed' | 'future' | 'offline' | null {
-  const status = `${textOf(detail.space_status)} ${textOf(detail.enrollment_status)}`.toLowerCase();
+  const status = statusText(detail);
   if (
     detail.registration_closed === true ||
-    /\b(registration|enrollment|activity)\s+closed\b/.test(status) ||
-    /\b(cancelled|canceled)\b/.test(status)
+    status.includes('registration closed') ||
+    status.includes('enrollment closed') ||
+    status.includes('activity closed') ||
+    status.includes('cancelled') ||
+    status.includes('canceled')
   ) {
     return 'closed';
   }
   if (
     detail.future_registration === true ||
-    /\b(not\s+started|not\s+yet\s+open|coming\s+soon|registration\s+opens)\b/.test(status)
+    status.includes('not started') ||
+    status.includes('not yet open') ||
+    status.includes('coming soon') ||
+    status.includes('registration opens')
   ) {
     return 'future';
   }
-  if (detail.online_registration === false || /\boffline\b/.test(status)) return 'offline';
+  if (detail.online_registration === false || status.includes('offline')) return 'offline';
   return null;
 }
 
 function waitlistOf(detail: Record<string, unknown>): { room: boolean; full: boolean } {
-  const status = textOf(detail.space_status);
-  const listed =
-    detail.wait_list === true || detail.waitlist === true || /wait\s*list/i.test(status);
+  const status = textOf(detail.space_status).toLowerCase();
+  const listed = detail.wait_list === true || detail.waitlist === true || mentionsWaitlist(status);
   const onList = whole(detail.num_on_wait_list) ?? whole(detail.waitlist_count);
   const maxList = whole(detail.max_wait_list) ?? whole(detail.waitlist_capacity);
   const spotsLeft = whole(detail.waitlist_spots_left);
   const fullByCount =
     (spotsLeft !== null && spotsLeft === 0 && listed) ||
     (onList !== null && maxList !== null && maxList > 0 && onList >= maxList);
-  const full = /wait\s*list\s*full/i.test(status) || fullByCount;
+  const full = mentionsWaitlistFull(status) || fullByCount;
   if (!listed && !full) return { room: false, full: false };
   if (full) return { room: false, full: true };
   if (spotsLeft !== null) return { room: spotsLeft > 0, full: spotsLeft === 0 };
@@ -181,10 +199,8 @@ export function classifyActiveNetDetail(
   const waitlist = waitlistOf(detail);
   const schedule = scheduleOf(detail);
   if (openings > 0) {
-    if (
-      /\bfull\b/i.test(textOf(detail.space_status)) &&
-      !/openings?\s+remaining/i.test(textOf(detail.space_status))
-    ) {
+    const status = textOf(detail.space_status).toLowerCase();
+    if (/\bfull\b/.test(status) && !status.includes('remaining')) {
       return { state: 'unreadable', reason: 'inconsistent' };
     }
     return { state: 'open', waitlistRoom: waitlist.room, spotsLeft: openings, schedule };
