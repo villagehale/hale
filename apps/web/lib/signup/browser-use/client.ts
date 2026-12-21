@@ -30,18 +30,24 @@ export const TERMINAL_RUN_STATUSES: readonly BrowserUseRunStatus[] = [
 ];
 
 /**
- * V4 model id Hale pins. Every Browser Use run (signup, payment, checkout review,
- * checks, session resume, watch, dry run, assisted) uses only Browser Use's hosted
- * DeepSeek V4.1 Flash, a temporary launch exception Barton approved on 2026-12-15.
- * No Sonnet or OpenAI model, and no fallback model.
+ * Model ids Hale sends on POST /api/v4/runs.
+ *
+ * The default for every run is Browser Use's hosted `deepseek-v4.1-flash`
+ * (Barton's temporary launch exception, 2026-12-15). The signup worker may send
+ * `gemini-4-hydrogen` or `gemini-4-neon` only when `browser-use-signup-gemini-gcp`
+ * is exactly on. Watch stays on DeepSeek. Claude, Luna, and `gemini-3.8-flash`
+ * are not ids this type allows.
  */
-export type BrowserUseModel = 'deepseek-v4.1-flash';
+export type BrowserUseModel = 'deepseek-v4.1-flash' | 'gemini-4-hydrogen' | 'gemini-4-neon';
 
 export interface BrowserUseRunRequest {
   task: string;
   outputSchema: Record<string, unknown>;
   model: BrowserUseModel;
-  /** Not sent: DeepSeek runs on the model's default parameters. */
+  /**
+   * Omitted on the wire. Hale does not send OpenAI reasoning effort or any
+   * other modelParams; the pinned model runs on its defaults.
+   */
   modelParams?: Record<string, unknown>;
   sessionId?: string;
   /**

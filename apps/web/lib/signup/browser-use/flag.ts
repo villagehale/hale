@@ -32,6 +32,17 @@ export function browserUseSignupHardeningEnabled(
   return isEnabled('browser-use-signup-hardening', undefined, env);
 }
 
+/**
+ * Gemini 4 on GCP project hale-499819 for the Browser Use signup worker.
+ * Off unless exactly `true`. Env-only: PostHog never chooses the model.
+ * Off, the worker stays on hosted deepseek-v4.1-flash.
+ */
+export function browserUseSignupGeminiGcpEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return isEnabled('browser-use-signup-gemini-gcp', undefined, env);
+}
+
 export const SIGNUP_PATH_SCOPE_ENABLED_ENV = 'SIGNUP_PATH_SCOPE_ENABLED';
 
 /**

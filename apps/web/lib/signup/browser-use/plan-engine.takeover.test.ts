@@ -3,7 +3,7 @@ import { TAKEOVER_LINK_ENABLED_ENV } from '../takeover/flag';
 import type { SignupIdentity } from '../types';
 import { BROWSER_USE_ASSISTED_OUTPUT_SCHEMA, runBrowserUseAssistedSignup } from './assisted-engine';
 import { browserUseApi } from './client';
-import { ACTION_MODEL, type BrowserUseEngineDeps, CHECKOUT_KEEP_ALIVE_SECONDS } from './engine';
+import { type BrowserUseEngineDeps, CHECKOUT_KEEP_ALIVE_SECONDS, signupRunModel } from './engine';
 import { BROWSER_USE_PLAN_OUTPUT_SCHEMA } from './outcome';
 import {
   type BrowserUsePlanInput,
@@ -331,7 +331,7 @@ describe('VIL-718 · picking the session back up after the parent is done', () =
         sessionId: 'bu-session-1',
         agentmail: false,
         maxCostUsd: TAKEOVER_RESUME_RUN_MAX_COST_USD,
-        ...ACTION_MODEL,
+        ...signupRunModel(),
       });
       expect(follow[0]?.body.browserSettings).toBeUndefined();
       expect(follow[0]?.body.secretBindings).toBeUndefined();

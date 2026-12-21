@@ -5,17 +5,20 @@ import {
   type BrowserUseRunEvent,
 } from '../browser-use/client';
 import {
-  ACTION_MODEL,
   type BrowserTracker,
   type BrowserUseEngineDeps,
   CHECKOUT_KEEP_ALIVE_SECONDS,
   POLL_INTERVAL_MS,
   RUN_DEADLINE_MS,
+  signupRunModel,
   stopAndReadCost,
   taskWithFacts,
   waitForRunUntil,
 } from '../browser-use/engine';
 import { resumeSessionRun } from '../browser-use/session-resume';
+import { signupProviderHost } from '../consent';
+import { paymentHandoffEnabled } from '../payment-handoff/flag';
+import { beginPaymentHandoff } from '../payment-handoff/handoff';
 import type { BusyInterval } from '../types';
 import type { ActivationLinkRead } from './activation-link';
 import { type ActivationOpen, openResolvedActivationLink } from './activation-open';
@@ -32,9 +35,6 @@ import type { DryRunIdentity, IdentityField } from './identity';
 import { classifyDryRunGap, coverDryRunGap, registrationFields } from './page-fit';
 import { detectPlatform } from './platforms';
 import type { DetectedPlatform } from './types';
-import { paymentHandoffEnabled } from '../payment-handoff/flag';
-import { beginPaymentHandoff } from '../payment-handoff/handoff';
-import { signupProviderHost } from '../consent';
 
 export const DRY_RUN_SKILL = 'auto-registration-browser-use-dry-run';
 /** Per run, Browser Use session total, which includes the model. */
@@ -502,7 +502,7 @@ export async function runBrowserUseDryRun(
         const created = await deps.api.createRun({
           task,
           outputSchema: DRY_RUN_OUTPUT_SCHEMA,
-          ...ACTION_MODEL,
+          ...signupRunModel(),
           ...(paymentHandoffEnabled(input.handoff?.familyId)
             ? { browserSettings: { allowResizing: true } }
             : {}),

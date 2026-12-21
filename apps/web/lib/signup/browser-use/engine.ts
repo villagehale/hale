@@ -56,6 +56,7 @@ import type { PageWitnessPorts } from './page-witness';
 import type { BrowserUsePlanResult } from './plan-engine';
 import { type ProviderSessionSeeder, holdsNothing, portalSessionOnly } from './seed';
 import type { ProviderStorageState } from './vault';
+import { signupRunModel } from './worker-model';
 
 /**
  * T8 — drives a provider's real registration site with Browser Use Cloud
@@ -74,6 +75,7 @@ import type { ProviderStorageState } from './vault';
  * the run; omitting it would default to 120 seconds, and 14400 is the cap.
  */
 export { CHECKOUT_KEEP_ALIVE_SECONDS, parentTakesOverLiveView } from './keep-alive';
+export { signupRunModel };
 export const DEFAULT_CART_HOLD_MINUTES = 10;
 export const RUN_DEADLINE_MS = 10 * 60 * 1000;
 export const POLL_INTERVAL_MS = 2000;
@@ -89,17 +91,19 @@ export const QUEUE_DISPATCH_DEADLINE_MS = 60 * 1000;
 type PinnedModel = Pick<BrowserUseRunRequest, 'model'>;
 
 /**
- * Signup and check share this id: Browser Use's hosted DeepSeek V4.1 Flash only
- * (Barton's temporary launch exception, 2026-12-15). No modelParams are sent.
+ * Flag-off pin: hosted DeepSeek V4.1 Flash (Barton's temporary launch
+ * exception, 2026-12-15). Live signup, payment, plan, assisted, dry-run, and
+ * session-resume runs use {@link signupRunModel}, which stays this id unless
+ * `browser-use-signup-gemini-gcp` is exactly on. No modelParams are sent.
  */
 export const SIGNUP_CHECK_MODEL = 'deepseek-v4.1-flash' as const satisfies BrowserUseModel;
 
-/** Signup and payment act on a real cart. */
+/** The flag-off action pin. Live createRun calls use signupRunModel(). */
 export const ACTION_MODEL: PinnedModel = {
   model: SIGNUP_CHECK_MODEL,
 };
 
-/** Read-only checks (confirmation, status): the same model. */
+/** The flag-off check pin. A confirmation queue inherits the session's model. */
 export const CHECK_MODEL: PinnedModel = {
   model: SIGNUP_CHECK_MODEL,
 };
@@ -1079,7 +1083,7 @@ async function driveSignup(
     const run = await deps.api.createRun({
       task,
       outputSchema: BROWSER_USE_SIGNUP_OUTPUT_SCHEMA,
-      ...ACTION_MODEL,
+      ...signupRunModel(),
       browserSettings: withPaymentHandoffBrowser(
         {
           profileId: profile.profileId,
@@ -1414,7 +1418,7 @@ async function placeOrder(
         registration_url: input.registrationUrl,
       }),
       outputSchema: BROWSER_USE_PAYMENT_OUTPUT_SCHEMA,
-      ...ACTION_MODEL,
+      ...signupRunModel(),
       sessionId: pay.sessionId,
       secretBindings,
       keepAlive: CHECKOUT_KEEP_ALIVE_SECONDS,

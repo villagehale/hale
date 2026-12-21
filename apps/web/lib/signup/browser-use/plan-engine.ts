@@ -12,7 +12,6 @@ import type { CartDifference, CartRead, SignupTermsApproved } from '../terms/typ
 import { type CartWitness, witnessCart } from './cart-witness';
 import { BrowserUseApiError } from './client';
 import {
-  ACTION_MODEL,
   type BrowserTracker,
   type BrowserUseEngineDeps,
   type BrowserUseEngineDetail,
@@ -31,6 +30,7 @@ import {
   secretBindingsFor,
   settleBrowser,
   signupFacts,
+  signupRunModel,
   startGeneratedAccountSignIn,
   stopAndReadCost,
   structuredOutput,
@@ -691,7 +691,7 @@ async function drivePlan(
       const run = await deps.api.createRun({
         task,
         outputSchema,
-        ...ACTION_MODEL,
+        ...signupRunModel(),
         browserSettings: withPaymentHandoffBrowser(
           {
             profileId: profile.profileId,
@@ -1268,7 +1268,7 @@ async function reviewCheckout(
         },
       ),
       outputSchema: input.binding ? BOUND_REVIEW_OUTPUT_SCHEMA : BROWSER_USE_REVIEW_OUTPUT_SCHEMA,
-      ...ACTION_MODEL,
+      ...signupRunModel(),
       sessionId,
       keepAlive: CHECKOUT_KEEP_ALIVE_SECONDS,
       agentmail: false,
@@ -1415,7 +1415,7 @@ async function payWithSavedCard(
             waiver_accepted_by_parent: input.waiverAccepted,
           }),
       outputSchema: BROWSER_USE_PAYMENT_OUTPUT_SCHEMA,
-      ...ACTION_MODEL,
+      ...signupRunModel(),
       sessionId: pay.paying.sessionId,
       keepAlive: CHECKOUT_KEEP_ALIVE_SECONDS,
       agentmail: false,
