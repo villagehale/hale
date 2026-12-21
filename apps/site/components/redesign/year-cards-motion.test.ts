@@ -117,6 +117,6 @@ it('keeps the year-card sentences and leaves HomeMotion as the only player', () 
   );
   expect(css).toContain('.rd .hs-logi-r { margin-top: var(--s7); align-self: stretch; }');
   expect(css).toContain(
-    '@media (min-width: 641px) and (max-width: 1023.98px) {\n  .rd .hs-beats { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto auto 1fr auto auto auto 1fr; row-gap: var(--s6); }\n}',
+    '@media (min-width: 641px) and (max-width: 1024px) {\n  .rd .hs-beats { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto auto 1fr auto auto auto 1fr; row-gap: var(--s6); }\n}',
   );
 });
