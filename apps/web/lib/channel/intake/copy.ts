@@ -48,8 +48,8 @@ export { SOURCE_VENUES };
  * number or a link the parent would have to open):
  *   1. `HALE <CODE>` — the whole body is the tag (original QR cards).
  *   2. `Hi (via <code>)` — the /text entry page's convention (VIL-240): a human first
- *      message with the tag as a trailing, visibly-disclosed suffix. Suffix-anchored so
- *      an ordinary sentence containing "(via …)" mid-message never matches. A text-start
+ *      message with the tag at the end of a line. It may be the first line of a longer
+ *      text. A "(via …)" in the middle of a line never matches. A text-start
  *      token (VIL-918) may sit in that same suffix as a second word, `t_` plus ten
  *      letters. It is not a source code. A second word that does not start with `t_`
  *      is not the tag, so the source is not claimed from an ordinary sentence.

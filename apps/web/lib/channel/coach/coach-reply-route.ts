@@ -1,8 +1,8 @@
 import {
   type AgentUsage,
-  BEDROCK_FAILOVER_MODEL,
   agentRunCostUsd,
   pickModel,
+  resolveBedrockFailoverModel,
   resolveTaskFallback,
   resolveTaskRoute,
   tryEstimateCostUsd,
@@ -37,8 +37,8 @@ export function servedParentReplyModel(
 /**
  * Env for the production coach client. The route stays the process
  * `parent_reply` route. When nothing has configured a fallback, a miss on
- * that route fails over to Bedrock Opus 4.6. A fallback already set, including
- * one in `MODEL_ROUTES`, is left as it is.
+ * that route fails over to {@link resolveBedrockFailoverModel}. A fallback
+ * already set, including one in `MODEL_ROUTES`, is left as it is.
  */
 export function coachReplyRouteEnv(
   base: Record<string, string | undefined> = process.env,
@@ -46,7 +46,7 @@ export function coachReplyRouteEnv(
   if (resolveTaskFallback('parent_reply', base)) return base;
   return {
     ...base,
-    MODEL_FALLBACK_PARENT_REPLY: `bedrock:${BEDROCK_FAILOVER_MODEL}`,
+    MODEL_FALLBACK_PARENT_REPLY: `bedrock:${resolveBedrockFailoverModel(base)}`,
   };
 }
 

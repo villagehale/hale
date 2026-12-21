@@ -1,0 +1,24 @@
+{
+  "value": {
+    "reply": "Congrats, that's exciting! Since the baby hasn't arrived yet, what's your due date, so I know when to start thinking about what a newborn needs?",
+    "asks": true,
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "placeAsk": "none",
+    "arguedName": false,
+    "reasked": false,
+    "expecting": true,
+    "stillAsksAge": false,
+    "placeReacted": false,
+    "language": "en"
+  },
+  "latencyMs": 1729,
+  "usage": {
+    "input_tokens": 680,
+    "output_tokens": 377,
+    "cache_read_input_tokens": 8329,
+    "cache_creation_input_tokens": 0
+  }
+}

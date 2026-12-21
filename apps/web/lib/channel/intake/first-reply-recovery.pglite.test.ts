@@ -150,6 +150,7 @@ function deps(
     friendVoice,
     limiter: new PostgresRateLimiter(db.database),
     preflight: async () => ({ proceed: true, health: null }),
+    linqThread: async () => 'clear',
     ...over,
   };
 }
@@ -382,7 +383,7 @@ describe('first-reply recovery reads the transcript, not the state', () => {
     expect(await stamp(id)).toBeNull();
   });
 
-  it('pages #ops at most once a day for a row the model keeps failing, and keeps it owed', async () => {
+  it('stops after two failed recovery sends and pages #ops once', async () => {
     vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OPS_SLACK_WEBHOOK_URL', 'https://hooks.slack.example/ops');
     const pages: string[] = [];
@@ -401,18 +402,22 @@ describe('first-reply recovery reads the transcript, not the state', () => {
       },
     };
 
+    const later = new Date(NOW.getTime() + 3 * MINUTE);
     await runFirstReplyRecoveryCron(db.database, deps(transport, failing), NOW);
+    await runFirstReplyRecoveryCron(db.database, deps(transport, failing), later);
     await runFirstReplyRecoveryCron(
       db.database,
       deps(transport, failing),
-      new Date(NOW.getTime() + 3 * MINUTE),
+      new Date(later.getTime() + 3 * MINUTE),
     );
 
     expect(transport.sent).toEqual([]);
-    expect(pages).toHaveLength(1);
-    expect(pages[0]).toContain('reason=model_failed');
-    expect(pages[0]).not.toContain('voice_unavailable');
-    expect(await stamp(id)).toBeNull();
+    const unsent = pages.filter((body) => body.includes('reason=model_failed'));
+    const capped = pages.filter((body) => body.includes('stopped after 2 attempts'));
+    expect(unsent).toHaveLength(1);
+    expect(capped).toHaveLength(1);
+    expect(pages.join('\n')).not.toContain('voice_unavailable');
+    expect(await stamp(id)).toEqual(later);
   });
 
   it('leaves a text the drain still owns, and answers one the drain has given up', async () => {

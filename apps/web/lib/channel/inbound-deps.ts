@@ -71,17 +71,30 @@ import { createOpenMeteoWeather } from '~/lib/weather/open-meteo';
  * module in this folder takes its collaborators as arguments so the tests never do.
  */
 
-let cachedClient: Anthropic | undefined;
+let cachedTriageClient: Anthropic | undefined;
+let cachedReplyClient: Anthropic | undefined;
 
-function anthropicClient(): AgentClient {
-  // Stage triage is background_classify_extract. The class default is
-  // gemini-4-hydrogen (thinkingLevel low). The route env still moves a stale
-  // retired-Flash pin to it.
-  cachedClient ??= budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, {
+/** Classification and extraction. Stage triage is background_classify_extract. */
+export function intakeTriageClient(): AgentClient {
+  // The class default is gemini-4-hydrogen (thinkingLevel low). The route env
+  // still moves a stale retired-Flash pin to it.
+  cachedTriageClient ??= budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, {
     stage: 'triage',
     env: intakeTriageEnv(),
   });
-  return cachedClient;
+  return cachedTriageClient;
+}
+
+/**
+ * Parent-facing onboarding replies. Stage onboarding is parent_reply, the same
+ * class the recovery sweep already uses, so route, timeout, and circuit
+ * breaker configs apply to the live reply.
+ */
+export function intakeReplyClient(): AgentClient {
+  cachedReplyClient ??= budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, {
+    stage: 'onboarding',
+  });
+  return cachedReplyClient;
 }
 
 /** M2's deps, built for real. Called only AFTER the signature passes (see inbound.ts),
@@ -97,7 +110,8 @@ export function buildIntakeDeps(
   linq: { chatId: string; replyToMessageId?: string | null; isGroup?: boolean } | null = null,
 ): IntakeDeps {
   const database = db();
-  const client = anthropicClient();
+  const triage = intakeTriageClient();
+  const reply = intakeReplyClient();
   // An iMessage turn answers inside the Linq chat. The phone transport would put
   // the STOP ack or the media line on SMS, which is a different app.
   const transport =
@@ -123,22 +137,22 @@ export function buildIntakeDeps(
     // "which questions are open" cannot get two answers on one turn depending on which
     // door the text came through.
     openQuestions: (db2, input) => defaultOpenQuestionReader().open(db2, input),
-    extractor: createIntakeExtractor(client),
-    intentReader: createReplyIntentReader(client),
-    signupStepReader: createSignupStepReader(() => client),
-    consent: createConsentReader(() => client),
-    consentAsk: createConsentAskWriter(() => client),
-    addThemYourself: createAddThemYourselfVoice(() => client),
+    extractor: createIntakeExtractor(triage),
+    intentReader: createReplyIntentReader(triage),
+    signupStepReader: createSignupStepReader(() => triage),
+    consent: createConsentReader(() => triage),
+    consentAsk: createConsentAskWriter(() => reply),
+    addThemYourself: createAddThemYourselfVoice(() => reply),
     radar: createRadarComposer({
       database,
       weather: createOpenMeteoWeather(),
-      client,
+      client: reply,
       yearFinder: createActivityFinder(activityClient),
     }),
-    friendVoice: createFriendVoiceComposer(client),
-    readIntakePhoto: (input) => readIntakePhoto({ ...input, client }),
+    friendVoice: createFriendVoiceComposer(reply),
+    readIntakePhoto: (input) => readIntakePhoto({ ...input, client: triage }),
     answerComposer: createIntakeAnswerComposer(
-      client,
+      reply,
       (postal, now) => postalOwnCityOpening(database, postal, now),
       {
         database,
@@ -146,9 +160,9 @@ export function buildIntakeDeps(
         readWatchedPages: intakeReadWatchedPages(database),
       },
     ),
-    identityAsk: createIdentityAskVoice(() => client),
+    identityAsk: createIdentityAskVoice(() => reply),
     optOutReader: sharedOptOutReader(),
-    saidLine: createSaidLineWriter(client),
+    saidLine: createSaidLineWriter(reply),
     limiter: new PostgresRateLimiter(database),
     weekFinder: createActivityFinder(activityClient),
   };

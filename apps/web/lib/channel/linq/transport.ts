@@ -1,8 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { hasGarbledText } from '@hale/agent';
 import { linqRequestTargetsCanaryProbe } from '~/lib/channel/canary/probe';
-import { gateParentText } from '~/lib/channel/parent-text-send-gate';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
+import { gateParentText } from '~/lib/channel/parent-text-send-gate';
 import { previewCaptureRequested } from '~/lib/channel/preview-capture-transport';
 import {
   type GroupCaptureSink,
@@ -1568,6 +1568,105 @@ export async function findLinqDirectChat(input: {
   });
   if (!result.ok) throw new LinqSendError(result.code, result.status, result.permanent);
   return readListedDirectChatId(result.payload);
+}
+
+export interface LinqListedMessage {
+  fromMe: boolean;
+  sentAt: string | null;
+}
+
+/** One page of a chat's messages. Null when the body is not a message list. */
+export function readLinqMessagePage(payload: unknown): {
+  messages: LinqListedMessage[];
+  nextCursor: string | null;
+} | null {
+  if (!isRecord(payload)) return null;
+  const rows = Array.isArray(payload.messages)
+    ? payload.messages
+    : Array.isArray(payload.data)
+      ? payload.data
+      : null;
+  if (!rows) return null;
+  const messages: LinqListedMessage[] = [];
+  for (const row of rows) {
+    if (!isRecord(row)) return null;
+    const sent =
+      typeof row.sent_at === 'string'
+        ? row.sent_at
+        : typeof row.created_at === 'string'
+          ? row.created_at
+          : typeof row.delivered_at === 'string'
+            ? row.delivered_at
+            : null;
+    messages.push({ fromMe: row.is_from_me === true, sentAt: sent });
+  }
+  const next = payload.next_cursor;
+  return { messages, nextCursor: typeof next === 'string' && next ? next : null };
+}
+
+const LINQ_MESSAGE_PAGE_CAP = 5;
+
+export async function listLinqChatMessages(input: {
+  chatId: string;
+  fetch?: typeof fetch;
+}): Promise<LinqListedMessage[]> {
+  const messages: LinqListedMessage[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < LINQ_MESSAGE_PAGE_CAP; page += 1) {
+    // Max page size. A later outbound must be visible before recovery decides to send.
+    const params = new URLSearchParams({ limit: '100' });
+    if (cursor) params.set('cursor', cursor);
+    const result = await linqRequest({
+      method: 'GET',
+      path: `/chats/${encodeURIComponent(input.chatId)}/messages?${params.toString()}`,
+      fetch: input.fetch,
+    });
+    if (!result.ok) throw new LinqSendError(result.code, result.status, result.permanent);
+    const listed = readLinqMessagePage(result.payload);
+    if (!listed) throw new LinqSendError('malformed_chat_messages', result.status, false);
+    messages.push(...listed.messages);
+    if (!listed.nextCursor) return messages;
+    cursor = listed.nextCursor;
+  }
+  // The thread is longer than the page cap. An unread page is not a clear thread.
+  throw new LinqSendError('chat_messages_truncated', 200, false);
+}
+
+export type LinqThreadRead = 'clear' | 'answered_by_hand' | 'failed';
+
+/**
+ * The 1:1 for this phone, read before a recovery send. No chat is clear.
+ * An outbound at or after the session's last inbound is already answered.
+ * A missing key or a failed read is `failed`: the caller holds and does not send.
+ */
+export async function readLinqThreadForRecovery(
+  phoneE164: string,
+  inboundAt: string | null,
+  fetchImpl?: typeof fetch,
+): Promise<LinqThreadRead> {
+  const from = linqFromE164();
+  if (!from || !linqApiKey()) return 'failed';
+  let chatId: string | null;
+  try {
+    chatId = await findLinqDirectChat({ from, to: phoneE164, fetch: fetchImpl });
+  } catch {
+    return 'failed';
+  }
+  if (!chatId) return 'clear';
+  let messages: LinqListedMessage[];
+  try {
+    messages = await listLinqChatMessages({ chatId, fetch: fetchImpl });
+  } catch {
+    return 'failed';
+  }
+  const inboundMs = inboundAt ? Date.parse(inboundAt) : Number.NaN;
+  for (const message of messages) {
+    if (!message.fromMe) continue;
+    if (!Number.isFinite(inboundMs) || message.sentAt == null) return 'answered_by_hand';
+    const sentMs = Date.parse(message.sentAt);
+    if (!Number.isFinite(sentMs) || sentMs >= inboundMs) return 'answered_by_hand';
+  }
+  return 'clear';
 }
 
 export type LinqChatService = 'iMessage' | 'SMS' | 'RCS' | 'other';

@@ -38,9 +38,10 @@
 // keep this client for the process, so a process.env edit is picked up on the
 // next call. Preview and Prod inject env at process start, so an env edit
 // there still needs a new process. The key and timeout are the ones from
-// construction. When a cross-provider peer is armed, the primary is built
-// with maxRetries 0: the caller's retry is the other provider, not a second
-// wait on the one that just timed out.
+// construction. A Gemini primary keeps the caller's retry so one transient
+// 429, 5xx, or network error is retried before Bedrock. Any other primary
+// still drops that retry when a peer is armed: the second attempt is the
+// other provider, not a second wait on the one that just failed.
 // Nothing here writes a parent-facing line.
 //
 // triage_relevance and browser_signup_agent are slots. Nothing in the product
@@ -259,6 +260,24 @@ function restWithSignal(rest, signal) {
   return [{ signal }, ...(rest ?? [])];
 }
 
+/**
+ * Bedrock's own budget once Gemini has failed over. The caller's signal is the
+ * attempt timer (8s fast pass, 12s full pass). It is not this request: a fresh
+ * timeout starts here, and an optional preserve signal (the hedge loser) is the
+ * only other abort.
+ */
+export const BEDROCK_FAILOVER_TIMEOUT_MS = 25_000;
+
+function restForBedrockFailover(rest, preserve) {
+  const budget = AbortSignal.timeout(BEDROCK_FAILOVER_TIMEOUT_MS);
+  const signal = preserve ? anySignal([budget, preserve]) : budget;
+  const extra = rest?.[0];
+  if (extra && typeof extra === 'object' && !Array.isArray(extra)) {
+    return [{ ...extra, signal }, ...rest.slice(1)];
+  }
+  return [{ signal }, ...(rest ?? [])];
+}
+
 function settle(promise) {
   let done = false;
   const wrapped = Promise.resolve(promise).then(
@@ -461,12 +480,45 @@ export function openAiCompatibleTarget(env = process.env) {
 }
 
 function errorKind(err) {
-  // The SDK's APIConnectionTimeoutError and APIUserAbortError leave .name as
-  // "Error". The constructor name is the class. A hand-built test error sets .name.
-  if (typeof err.name === 'string' && err.name !== 'Error' && err.name !== '') return err.name;
+  // A production bundle renames SDK classes (constructor.name becomes "i") and
+  // the SDK leaves .name as "Error". instanceof still matches the class that
+  // was thrown. A minified one-letter name is never logged.
+  if (!err || typeof err !== 'object') return 'Error';
+  if (err instanceof Anthropic.APIUserAbortError) return 'APIUserAbortError';
+  if (err instanceof Anthropic.APIConnectionTimeoutError) return 'APIConnectionTimeoutError';
+  if (err instanceof Anthropic.APIConnectionError) return 'APIConnectionError';
+  if (err instanceof Anthropic.RateLimitError) return 'RateLimitError';
+  if (err instanceof Anthropic.InternalServerError) return 'InternalServerError';
+  if (err instanceof LlmProviderError) return 'LlmProviderError';
+  const status = typeof err.status === 'number' ? err.status : null;
+  if (status === 429) return 'RateLimitError';
+  if (status !== null && status >= 500) return 'InternalServerError';
+  if (
+    typeof err.name === 'string' &&
+    err.name !== 'Error' &&
+    err.name !== '' &&
+    err.name.length > 2
+  ) {
+    return err.name;
+  }
   const ctor = err.constructor?.name;
-  if (typeof ctor === 'string' && ctor !== 'Error' && ctor !== 'Object') return ctor;
-  return typeof err.name === 'string' ? err.name : 'Error';
+  if (typeof ctor === 'string' && ctor !== 'Error' && ctor !== 'Object' && ctor.length > 2) {
+    return ctor;
+  }
+  return typeof err.name === 'string' && err.name !== '' ? err.name : 'Error';
+}
+
+function timeoutReasonOf(err) {
+  if (err && typeof err === 'object' && typeof err.timeoutReason === 'string') {
+    return err.timeoutReason;
+  }
+  if (err instanceof Anthropic.APIUserAbortError) return 'caller_abort';
+  if (err instanceof Anthropic.APIConnectionTimeoutError) return 'attempt_timeout';
+  return null;
+}
+
+function httpStatusOf(err) {
+  return typeof err?.status === 'number' ? err.status : null;
 }
 
 export function isFailoverError(err) {
@@ -1069,13 +1121,25 @@ export function withProviderFailover(primary, options) {
       feature,
     });
   };
-  const logFailover = (err) => {
+  const logCall = (fields) => {
+    logLine(options.log, {
+      event: 'model_route_call',
+      class: options.taskClass,
+      ...fields,
+    });
+  };
+  const logFailover = (err, durationMs) => {
     logLine(options.log, {
       event: 'model_route_failover',
       class: options.taskClass,
       provider: options.from,
       fallback: options.fallback.provider,
-      status: typeof err?.status === 'number' ? err.status : null,
+      durationMs: durationMs ?? null,
+      outcome: 'failover',
+      httpStatus: httpStatusOf(err),
+      status: httpStatusOf(err),
+      errorKind: errorKind(err),
+      timeoutReason: timeoutReasonOf(err),
       type: err?.error?.error?.type ?? errorKind(err),
     });
   };
@@ -1117,6 +1181,7 @@ export function withProviderFailover(primary, options) {
     throw stampServedRoute(fallbackErr, options.fallback.provider, fallbackModelOf(params));
   };
   const callFallback = async (method, params, rest, cause) => {
+    const started = (options.now ?? Date.now)();
     let fallback;
     try {
       fallback = clientFor();
@@ -1130,6 +1195,14 @@ export function withProviderFailover(primary, options) {
     if (method === 'create' && options.fallback.provider === 'bedrock') {
       const outcome = await bedrockCreateWithBackoff(params, rest, null);
       if (outcome.ok) {
+        logCall({
+          provider: options.fallback.provider,
+          durationMs: elapsedMs(options, started),
+          outcome: 'ok',
+          httpStatus: 200,
+          errorKind: null,
+          timeoutReason: null,
+        });
         return stampServedRoute(outcome.result, options.fallback.provider, fallbackModelOf(params));
       }
       if (options.from === 'gemini' && isBedrockThrottle(outcome.err)) {
@@ -1141,11 +1214,21 @@ export function withProviderFailover(primary, options) {
       return finishFallbackError(outcome.err, params, cause);
     }
     try {
+      const attemptRest =
+        options.fallback.provider === 'bedrock' ? restForBedrockFailover(rest) : rest;
       const result = await fallback.messages[method].call(
         fallback.messages,
         fallbackParams(params),
-        ...rest,
+        ...attemptRest,
       );
+      logCall({
+        provider: options.fallback.provider,
+        durationMs: elapsedMs(options, started),
+        outcome: 'ok',
+        httpStatus: 200,
+        errorKind: null,
+        timeoutReason: null,
+      });
       return stampServedRoute(result, options.fallback.provider, fallbackModelOf(params));
     } catch (fallbackErr) {
       return finishFallbackError(fallbackErr, params, cause);
@@ -1221,15 +1304,16 @@ export function withProviderFailover(primary, options) {
     }
   }
   async function bedrockLastRetry(params, rest, firstThrottleErr, cause) {
+    const failoverRest = restForBedrockFailover(rest);
     let throttleErr = firstThrottleErr;
     const wait = lastRetryWaitMs(options.random);
     const budget =
       typeof options.timeout === 'number' && options.timeout > 0 ? options.timeout : 5000;
     if (wait <= Math.min(budget, BEDROCK_LAST_RETRY_MAX_MS)) {
-      await sleep(wait, callerSignal(rest));
+      await sleep(wait, callerSignal(failoverRest));
       logThrottle(throttleErr, { retry: 'bedrock_last' });
       try {
-        const result = await bedrockCreate(params, rest);
+        const result = await bedrockCreate(params, failoverRest);
         return stampServedRoute(result, options.fallback.provider, fallbackModelOf(params));
       } catch (err) {
         if (isAbortError(err)) {
@@ -1242,16 +1326,17 @@ export function withProviderFailover(primary, options) {
     return finishFallbackError(throttleErr, params, cause ?? throttleErr);
   }
   async function bedrockCreateWithBackoff(params, rest, priorErr) {
+    const failoverRest = restForBedrockFailover(rest);
     let lastErr = priorErr ?? null;
     const first = priorErr ? 2 : 1;
     for (let attempt = first; attempt <= 1 + BEDROCK_THROTTLE_RETRIES; attempt += 1) {
       if (attempt > 1) {
-        const waited = await pauseForThrottle(rest);
+        const waited = await pauseForThrottle(failoverRest);
         if (!waited) break;
         logThrottle(lastErr, { retry: attempt - 1 });
       }
       try {
-        return { ok: true, result: await bedrockCreate(params, rest) };
+        return { ok: true, result: await bedrockCreate(params, failoverRest) };
       } catch (err) {
         if (isAbortError(err)) {
           throw stampServedRoute(err, options.fallback.provider, fallbackModelOf(params));
@@ -1310,7 +1395,7 @@ export function withProviderFailover(primary, options) {
         throw stampServedRoute(outcome.err, options.from, primaryModelOf(params));
       }
       notePrimary(options, true);
-      logFailover(outcome.err);
+      logFailover(outcome.err, elapsedMs(options, started));
       logHedge(options, { fired: false, winner: null, ms: elapsedMs(options, started) });
       return callFallback('create', params, rest, outcome.err);
     };
@@ -1322,14 +1407,23 @@ export function withProviderFailover(primary, options) {
       return finishPrimary(await primaryCall.promise);
     }
     const fallbackAbort = new AbortController();
-    caller?.addEventListener('abort', () => fallbackAbort.abort(), { once: true });
+    // The attempt timer is the caller's signal. Once Bedrock has started, that
+    // timer must not cancel it. The loser is still cancelled when the other
+    // side wins.
+    if (options.fallback.provider !== 'bedrock') {
+      caller?.addEventListener('abort', () => fallbackAbort.abort(), { once: true });
+    }
+    const fallbackRest =
+      options.fallback.provider === 'bedrock'
+        ? restForBedrockFailover(rest, fallbackAbort.signal)
+        : restWithSignal(rest, fallbackAbort.signal);
     const fallbackCall = settle(
       Promise.resolve().then(async () => {
         const fallback = clientFor();
         return fallback.messages.create.call(
           fallback.messages,
           fallbackParams(params),
-          ...restWithSignal(rest, fallbackAbort.signal),
+          ...fallbackRest,
         );
       }),
     );
@@ -1410,19 +1504,47 @@ export function withProviderFailover(primary, options) {
     const blocked = fallbackBlocked(params);
     if (method === 'create' && hedgeOn(params)) return hedgedCreate(params, rest);
     if (!blocked && !beginPrimary(options)) return callFallback(method, params, rest, null);
+    const started = (options.now ?? Date.now)();
     try {
       const value = primary.messages[method];
       const result = await value.call(primary.messages, shapePrimary(params), ...rest);
       notePrimary(options, false);
+      logCall({
+        provider: options.from,
+        durationMs: elapsedMs(options, started),
+        outcome: 'ok',
+        httpStatus: 200,
+        errorKind: null,
+        timeoutReason: null,
+      });
       return stampServedRoute(result, options.from, primaryModelOf(params));
     } catch (err) {
-      if (!isFailoverError(err)) throw stampServedRoute(err, options.from, primaryModelOf(params));
+      const durationMs = elapsedMs(options, started);
+      if (!isFailoverError(err)) {
+        logCall({
+          provider: options.from,
+          durationMs,
+          outcome: 'error',
+          httpStatus: httpStatusOf(err),
+          errorKind: errorKind(err),
+          timeoutReason: timeoutReasonOf(err),
+        });
+        throw stampServedRoute(err, options.from, primaryModelOf(params));
+      }
       notePrimary(options, true);
       if (blocked) {
         logSkip(blocked);
         throw stampServedRoute(err, options.from, primaryModelOf(params));
       }
-      logFailover(err);
+      logCall({
+        provider: options.from,
+        durationMs,
+        outcome: 'failover',
+        httpStatus: httpStatusOf(err),
+        errorKind: errorKind(err),
+        timeoutReason: timeoutReasonOf(err),
+      });
+      logFailover(err, durationMs);
       return callFallback(method, params, rest, err);
     }
   };
@@ -1452,12 +1574,15 @@ export function withProviderFailover(primary, options) {
     facade.finish(stampServedRoute(outcome.message, options.from, primaryModelOf(params)));
   }
   async function pipeFallback(facade, params, rest, cause) {
+    const started = (options.now ?? Date.now)();
+    const attemptRest =
+      options.fallback.provider === 'bedrock' ? restForBedrockFailover(rest) : rest;
     const attempts = options.fallback.provider === 'bedrock' ? 1 + BEDROCK_THROTTLE_RETRIES : 1;
     let lastErr = null;
     let saw = false;
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
       if (attempt > 1) {
-        const waited = await pauseForThrottle(rest);
+        const waited = await pauseForThrottle(attemptRest);
         if (!waited) break;
         logThrottle(lastErr, { retry: attempt - 1 });
       }
@@ -1471,7 +1596,7 @@ export function withProviderFailover(primary, options) {
             'provider_not_wired',
           );
         }
-        stream = method.call(fallback.messages, fallbackParams(params), ...rest);
+        stream = method.call(fallback.messages, fallbackParams(params), ...attemptRest);
       } catch (err) {
         lastErr = err;
         if (isAbortError(err)) {
@@ -1488,6 +1613,14 @@ export function withProviderFailover(primary, options) {
       }
       const outcome = await readStream(stream, (event) => facade.push(event));
       if (!outcome.error) {
+        logCall({
+          provider: options.fallback.provider,
+          durationMs: elapsedMs(options, started),
+          outcome: 'ok',
+          httpStatus: 200,
+          errorKind: null,
+          timeoutReason: null,
+        });
         facade.finish(
           stampServedRoute(outcome.message, options.fallback.provider, fallbackModelOf(params)),
         );
@@ -1534,7 +1667,7 @@ export function withProviderFailover(primary, options) {
     if (outcome.error) {
       if (!outcome.saw && who === 'primary' && isFailoverError(outcome.error) && !fired) {
         notePrimary(options, true);
-        logFailover(outcome.error);
+        logFailover(outcome.error, elapsedMs(options, started));
         logHedge(options, { fired, winner: null, ms: elapsedMs(options, started) });
         await pipeFallback(facade, params, rest, outcome.error);
         return;
@@ -1570,7 +1703,7 @@ export function withProviderFailover(primary, options) {
       timerAbort.abort();
       if (!isFailoverError(err)) throw stampServedRoute(err, options.from, primaryModelOf(params));
       notePrimary(options, true);
-      logFailover(err);
+      logFailover(err, elapsedMs(options, started));
       logHedge(options, { fired: false, winner: null, ms: elapsedMs(options, started) });
       await pipeFallback(facade, params, rest, err);
       return;
@@ -1604,7 +1737,7 @@ export function withProviderFailover(primary, options) {
         throw stampServedRoute(first.event.error, options.from, primaryModelOf(params));
       }
       notePrimary(options, true);
-      logFailover(first.event.error);
+      logFailover(first.event.error, elapsedMs(options, started));
       logHedge(options, { fired: false, winner: null, ms: elapsedMs(options, started) });
       await pipeFallback(facade, params, rest, first.event.error);
       return;
@@ -1619,7 +1752,13 @@ export function withProviderFailover(primary, options) {
       );
     }
     const fallbackAbort = new AbortController();
-    caller?.addEventListener('abort', () => fallbackAbort.abort(), { once: true });
+    if (options.fallback.provider !== 'bedrock') {
+      caller?.addEventListener('abort', () => fallbackAbort.abort(), { once: true });
+    }
+    const fallbackRest =
+      options.fallback.provider === 'bedrock'
+        ? restForBedrockFailover(rest, fallbackAbort.signal)
+        : restWithSignal(rest, fallbackAbort.signal);
     let fallbackStream;
     try {
       const fallback = clientFor();
@@ -1630,11 +1769,7 @@ export function withProviderFailover(primary, options) {
           'provider_not_wired',
         );
       }
-      fallbackStream = method.call(
-        fallback.messages,
-        fallbackParams(params),
-        ...restWithSignal(rest, fallbackAbort.signal),
-      );
+      fallbackStream = method.call(fallback.messages, fallbackParams(params), ...fallbackRest);
     } catch (err) {
       timerAbort.abort();
       logFallbackFailure(err);
@@ -1694,6 +1829,7 @@ export function withProviderFailover(primary, options) {
     await finishWatch(facade, other, 'fallback', params, rest, started, true);
   }
   async function driveStream(facade, params, rest) {
+    const started = (options.now ?? Date.now)();
     const blocked = fallbackBlocked(params);
     if (!blocked && hedgeOn(params)) {
       await hedgedDrive(facade, params, rest);
@@ -1715,7 +1851,7 @@ export function withProviderFailover(primary, options) {
         throw stampServedRoute(err, options.from, primaryModelOf(params));
       }
       notePrimary(options, true);
-      logFailover(err);
+      logFailover(err, elapsedMs(options, started));
       await pipeFallback(facade, params, rest, err);
       return;
     }
@@ -1723,7 +1859,7 @@ export function withProviderFailover(primary, options) {
     if (outcome.error) {
       if (!outcome.saw && isFailoverError(outcome.error) && !blocked) {
         notePrimary(options, true);
-        logFailover(outcome.error);
+        logFailover(outcome.error, elapsedMs(options, started));
         await pipeFallback(facade, params, rest, outcome.error);
         return;
       }
@@ -1732,6 +1868,14 @@ export function withProviderFailover(primary, options) {
       throw stampServedRoute(outcome.error, options.from, primaryModelOf(params));
     }
     notePrimary(options, false);
+    logCall({
+      provider: options.from,
+      durationMs: elapsedMs(options, started),
+      outcome: 'ok',
+      httpStatus: 200,
+      errorKind: null,
+      timeoutReason: null,
+    });
     facade.finish(stampServedRoute(outcome.message, options.from, primaryModelOf(params)));
   }
   const messages = {
@@ -1854,9 +1998,13 @@ export function createRoutedClient(options = {}) {
       options.failover === false
         ? null
         : failoverRoute(route, fallback, params?.model, taskClass, env);
-    // The second attempt is the other provider. Leaving the caller's retry on
-    // the primary spends another full timeout on the provider that just failed.
-    const primary = clientFor(route, chosen ? { ...options, maxRetries: 0 } : options);
+    // Gemini retries one transient error before Bedrock. Any other primary
+    // still drops the caller's retry when a peer is armed: that second wait
+    // belongs to the other provider.
+    const primary = clientFor(
+      route,
+      chosen && route.provider !== 'gemini' ? { ...options, maxRetries: 0 } : options,
+    );
     const model = route.model ?? params?.model ?? null;
     if (!chosen) {
       const outgoing = prepareParentReply(params, taskClass, route.provider, model);
