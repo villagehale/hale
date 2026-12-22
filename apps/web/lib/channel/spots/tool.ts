@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { entitlementsForFamily } from '~/lib/billing/max-entitlements';
 import { deidentifyActivitySubject } from '~/lib/channel/activity/deidentify';
 import type { BoundActivityReader } from '~/lib/channel/activity/reader';
+import { linkRef } from '~/lib/channel/coach/activity-links';
 import { f14EnabledFor } from '~/lib/channel/f14';
 import { isGsm7 } from '~/lib/channel/sms-segments';
 import { liveWatchCapRefusal } from '~/lib/channel/watches/cap';
@@ -169,6 +170,19 @@ async function refuseNewWatchIfCapped(
   if (capRefusal) throw new Error(capRefusal);
 }
 
+/**
+ * The page a watch call names. A find hands the model a ref and never the address, so
+ * the ref a tool returned this turn is that page. A ref no tool returned stays as it
+ * was written, and the course-page check refuses it before any fetch.
+ */
+function pageAskedThisTurn(raw: string, links: readonly { url: string }[]): string {
+  const trimmed = raw.trim();
+  const unwrapped =
+    trimmed.startsWith('[') && trimmed.endsWith(']') ? trimmed.slice(1, -1).trim() : trimmed;
+  if (!/^link-[0-9a-f]{6}$/.test(unwrapped)) return raw;
+  return links.find((link) => linkRef(link.url) === unwrapped)?.url ?? raw;
+}
+
 /** WHY A LINK THE PARENT DID NOT SEND IS NOT WATCHED, even one a photo or a file showed. */
 const NOT_SENT_REFUSAL =
   'The parent did not send that link in this message - a link read off a photo or a file does not count - so I have not started watching anything. Ask them to paste the link from the course page itself, as a question with a question mark.';
@@ -263,12 +277,16 @@ export function watchForOpeningTool(args: SpotWatchToolArgs): RegisteredTool {
         );
       }
 
+      // A find shows the model a ref, not the address. Resolve that ref to the page
+      // the tool returned this turn before the course-page check.
+      const asked = pageAskedThisTurn(input.url, args.linksThisTurn());
+
       // A link outside the registry is a page the model reader may watch, while that flag
       // is on: any public https address the live page reader would fetch.
-      const link = sanitizeSpotUrl(input.url);
+      const link = sanitizeSpotUrl(asked);
       const page =
         !link.ok && link.reason === 'host_not_allowed' && anyPageSpotWatchEnabled()
-          ? registrationPageUrl(input.url.trim())
+          ? registrationPageUrl(asked.trim())
           : null;
       if (!link.ok && page === null) throw new Error(urlRefusal(link.reason));
       if (page?.outcome === 'refused') throw new Error(PAGE_URL_REFUSAL);
@@ -277,7 +295,7 @@ export function watchForOpeningTool(args: SpotWatchToolArgs): RegisteredTool {
       // THE LINK IS THE PARENT'S, the guard offer_signup uses: the whole URL as they typed
       // it, or one a tool put in front of them this turn. A URL the model typed, or one
       // only a photo or PDF carried, is refused before anything reads it.
-      if (!urlSeenThisTurn(input.url, args.parentWords, args.linksThisTurn())) {
+      if (!urlSeenThisTurn(asked, args.parentWords, args.linksThisTurn())) {
         throw new Error(NOT_SENT_REFUSAL);
       }
 

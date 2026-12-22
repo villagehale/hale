@@ -32,6 +32,7 @@ import {
   handleKnownNumberInbound,
   handleLapsedInviteReply,
 } from '~/lib/channel/caregiver/route';
+import { linkRef } from '~/lib/channel/coach/activity-links';
 import { coachBubblesEnabled } from '~/lib/channel/coach/bubbles';
 import {} from '~/lib/channel/connect/detect';
 import { readConsent } from '~/lib/channel/consent-reply';
@@ -4060,11 +4061,40 @@ async function recordOnboardingChoices(
  * those words are the search too. Health stays off the catalog.
  */
 function keywordsForFind(capture: OnboardingCapture): string[] {
-  return acceptCatalogKeywords([
+  // What they asked to find wins. Classes they already take stay in `activities`
+  // and are the search only when this turn named no find.
+  const asked = acceptCatalogKeywords([
     ...(capture.findAsk ? [capture.findAsk] : []),
     ...(capture.findKeywords ?? []),
-    ...(capture.activities ?? []).flatMap((item) => (item.health ? [] : [item.activity])),
   ]);
+  if (asked.length > 0) return asked;
+  return acceptCatalogKeywords(
+    (capture.activities ?? []).flatMap((item) => (item.health ? [] : [item.activity])),
+  );
+}
+
+/**
+ * A find line carries a ref, never the address. When the reply cites that ref,
+ * the page goes out as its own bubble. A page the reply did not cite stays off.
+ */
+function attachCitedFindPages(
+  voiced: string,
+  pages: readonly { ref: string; url: string }[],
+): string {
+  let body = voiced;
+  const cited: string[] = [];
+  for (const page of pages) {
+    const marker = `[${page.ref}]`;
+    if (!body.includes(marker)) continue;
+    body = body.split(marker).join('');
+    if (!cited.includes(page.url)) cited.push(page.url);
+  }
+  body = body
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/ +\n/g, '\n')
+    .trim();
+  if (cited.length === 0) return voiced;
+  return `${body}\n\n${cited.join('\n\n')}`;
 }
 
 /** The inbound just heard, on the session transcript. Post-family recordInbound
@@ -4279,7 +4309,7 @@ async function friendColdTurn(
     asking: gap === 'coparent',
   });
   let owedSubject: string | null = null;
-  let catalogUrls: string[] = [];
+  let catalogPages: { ref: string; url: string }[] = [];
   const coldFields = {
     parentWords: inbound.body,
     placeLabel: session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
@@ -4437,7 +4467,7 @@ async function friendColdTurn(
     );
     spoken = { ...second, capture: mergeCaptures(spoken.capture, second.capture) };
     if (found.pending && found.subject) owedSubject = found.subject;
-    catalogUrls = found.urls;
+    catalogPages = found.urls.map((url) => ({ ref: linkRef(url), url }));
     const searchedHandOff = alreadyRecorded ? null : walkHandOffFrom(spoken.capture, linkIsOut);
     if (searchedHandOff) {
       return { status: 'ignored', reason: 'no_open_conversation', walkHandOff: searchedHandOff };
@@ -4620,10 +4650,7 @@ async function friendColdTurn(
   const recorded =
     alreadyRecorded ?? (await recordInbound(database, ctx, inbound, session.transcript));
   let voiced = friendOutbound(spoken);
-  if (voiced && catalogUrls.length > 0) {
-    const extra = catalogUrls.filter((url) => !voiced?.includes(url));
-    if (extra.length > 0) voiced = `${voiced}\n\n${extra.join('\n\n')}`;
-  }
+  if (voiced && catalogPages.length > 0) voiced = attachCitedFindPages(voiced, catalogPages);
   const noteAskOwed = (cardPending: boolean) => {
     const owes =
       spoken.asks ||

@@ -377,6 +377,35 @@ describe('watch_for_opening — only a link this turn carried', () => {
     expect(fetchBody).toHaveBeenCalledTimes(1);
     expect(armed).toHaveLength(1);
   });
+
+  it('arms on the ref a find returned this turn, because the model is shown the ref and not the page', async () => {
+    const { linkRef } = await import('../coach/activity-links');
+    const url = courseUrl(FULL_COURSE);
+    const { tool, fetchBody, armed } = ports({
+      parentWords: 'watch that one if a spot opens',
+      linksThisTurn: () => [{ title: 'Preschool swim', url }],
+    });
+
+    await expect(
+      tool.handler({ url: linkRef(url), label: 'Preschool swim' }, CTX),
+    ).resolves.toEqual({ watching: true });
+    expect(fetchBody).toHaveBeenCalledTimes(1);
+    expect(armed).toHaveLength(1);
+    expect(armed[0]?.url).toBe(url);
+  });
+
+  it('refuses a ref that no find returned this turn', async () => {
+    const { tool, fetchBody, armed } = ports({
+      parentWords: 'watch that one if a spot opens',
+      linksThisTurn: () => [{ title: 'Preschool swim', url: courseUrl(FULL_COURSE) }],
+    });
+
+    await expect(
+      tool.handler({ url: 'link-ffffff', label: 'Preschool swim' }, CTX),
+    ).rejects.toThrow(/not a course page|did not send|this turn/i);
+    expect(fetchBody).not.toHaveBeenCalled();
+    expect(armed).toEqual([]);
+  });
 });
 
 describe('watch_for_opening — the label is stored, so the label is gated', () => {
