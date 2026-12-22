@@ -717,17 +717,46 @@ function hintChildren(hint: ColdStartHint | undefined): ExtractedChild[] {
  * A hinted city that the text uses only as one side of a cross street is not
  * where they live. "We live in O'Connor" still places them.
  */
+function placeWords(text: string): string[] {
+  const words: string[] = [];
+  let current = '';
+  const folded = text
+    .normalize('NFD')
+    .replace(/\p{M}+/gu, '')
+    .toLowerCase();
+  for (const ch of folded) {
+    if (/[\p{L}\p{N}'’.-]/u.test(ch)) {
+      current += ch;
+      continue;
+    }
+    if (current) words.push(current);
+    if (ch === '&') words.push('&');
+    current = '';
+  }
+  if (current) words.push(current);
+  return words;
+}
+
 export function cityOnlyAsCrossStreet(city: string, text: string): boolean {
   const name = city.trim();
   if (name.length < 2 || text.trim() === '') return false;
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const pair = new RegExp(
-    `(?:${escaped}\\s*(?:and|&|et)\\s+[\\p{L}][\\p{L}'’.-]*|[\\p{L}][\\p{L}'’.-]*\\s*(?:and|&|et)\\s+${escaped})`,
-    'iu',
-  );
-  if (!pair.test(text)) return false;
-  const located = new RegExp(`\\b(?:in|near|from|at|dans)\\s+${escaped}\\b`, 'iu');
-  return !located.test(text);
+  const nameWords = placeWords(name);
+  if (nameWords.length === 0) return false;
+  const words = placeWords(text);
+  const conjunction = (word: string | undefined) => word === 'and' || word === '&' || word === 'et';
+  const locative = (word: string | undefined) =>
+    word === 'in' || word === 'near' || word === 'from' || word === 'at' || word === 'dans';
+  let paired = false;
+  for (let i = 0; i <= words.length - nameWords.length; i += 1) {
+    if (!nameWords.every((word, offset) => words[i + offset] === word)) continue;
+    const before = words[i - 1];
+    if (locative(before)) return false;
+    const after = words[i + nameWords.length];
+    const pairedAfter = conjunction(after) && Boolean(words[i + nameWords.length + 1]);
+    const pairedBefore = conjunction(before) && i >= 2;
+    if (pairedAfter || pairedBefore) paired = true;
+  }
+  return paired;
 }
 
 /** City, postal, and ages from one text. A model hint fills only what the text did not. */
