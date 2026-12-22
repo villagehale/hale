@@ -18,7 +18,8 @@ import {
   localeFor,
 } from '~/lib/channel/language';
 import { linqGroupOnboardingV2Enabled } from '~/lib/channel/linq/config';
-import { inProactiveQuietHours } from '~/lib/channel/outbound-gate';
+import { PROACTIVE_QUIET_HOURS } from '~/lib/channel/outbound-gate';
+import { isWithinQuietHours } from '~/lib/loop/prefs';
 import { claimsNoLedgerCanBack } from '~/lib/channel/reconcile/claims';
 import { DENIES_OPENING_DATE_DESCRIPTION } from '~/lib/channel/spoken-line';
 import { bubblesWithin } from '~/lib/channel/within-limit';
@@ -1778,7 +1779,12 @@ export function lastInboundFact(
   if (timeZone === null) return { minutesAgo, overnight: null, yesterday: null };
   return {
     minutesAgo,
-    overnight: inProactiveQuietHours(inboundAt, timeZone),
+    overnight: isWithinQuietHours(
+      inboundAt,
+      timeZone,
+      PROACTIVE_QUIET_HOURS.start,
+      PROACTIVE_QUIET_HOURS.end,
+    ),
     yesterday: dayKeyIn(inboundAt, timeZone) < dayKeyIn(now, timeZone),
   };
 }

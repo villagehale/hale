@@ -810,30 +810,24 @@ describe('runReminderCron — the reminder meets the quiet floor (VIL-562)', () 
     });
   }
 
-  it('drops, with an audit row, a T-1h due at 21:12 for a 22:00 event: the floor opens after it starts', async () => {
+  it('sends a T-1h due at 21:12 for a 22:00 event', async () => {
     armed();
-    const { deps, enqueued, marked, audited } = t1h('2026-11-11T05:00:00Z');
+    const { deps, enqueued, marked } = t1h('2026-11-11T05:00:00Z');
     const result = await runReminderCron({} as never, deps, new Date('2026-11-11T04:12:00Z'));
 
-    expect(enqueued).toEqual([]);
-    expect(composeText).not.toHaveBeenCalled();
-    expect(marked).toEqual([{ id: 'r1', status: 'suppressed', reason: 'quiet_hours' }]);
-    expect(audited).toEqual([
-      { familyId: 'fam-1', reminderId: 'r1', offset: '-PT1H', reason: 'quiet_hours' },
-    ]);
-    expect(result).toMatchObject({ fired: 0, suppressed: 1, heldQuietHours: 0 });
+    expect(enqueued).toHaveLength(1);
+    expect(marked).toEqual([{ id: 'r1', status: 'scheduled', reason: 'send_pending' }]);
+    expect(result).toMatchObject({ fired: 1, suppressed: 0, heldQuietHours: 0 });
   });
 
-  it('holds, untouched, a T-1h due at 07:40 for an 08:30 event: the floor opens first', async () => {
+  it('sends a T-1h due at 07:40 for an 08:30 event', async () => {
     armed();
-    const { deps, enqueued, marked, audited } = t1h('2026-11-11T15:30:00Z');
+    const { deps, enqueued, marked } = t1h('2026-11-11T15:30:00Z');
     const result = await runReminderCron({} as never, deps, new Date('2026-11-11T14:40:00Z'));
 
-    expect(enqueued).toEqual([]);
-    expect(composeText).not.toHaveBeenCalled();
-    expect(marked).toEqual([]);
-    expect(audited).toEqual([]);
-    expect(result).toMatchObject({ fired: 0, suppressed: 0, heldQuietHours: 1 });
+    expect(enqueued).toHaveLength(1);
+    expect(marked).toEqual([{ id: 'r1', status: 'scheduled', reason: 'send_pending' }]);
+    expect(result).toMatchObject({ fired: 1, suppressed: 0, heldQuietHours: 0 });
   });
 
   it('positive control: sends a T-1h due at 20:00 for a 21:00 event, the floor still open', async () => {
@@ -856,41 +850,15 @@ describe('runReminderCron — the reminder meets the quiet floor (VIL-562)', () 
     expect(result).toMatchObject({ fired: 1, suppressed: 0, heldQuietHours: 0 });
   });
 
-  it("starts the floor at 20:00 for the recipient's Florida number, read for that recipient", async () => {
+  it('sends a T-1h at 20:12 for a Florida number', async () => {
     armed();
     vi.stubEnv('PROACTIVE_CADENCE', 'shadow');
-    const phones: string[] = [];
-    const run = (number: string) => {
-      const made = t1h('2026-11-11T04:00:00Z', {
-        parentPhone: async (_db, userId) => {
-          phones.push(userId);
-          return number;
-        },
-      });
-      return runReminderCron({} as never, made.deps, new Date('2026-11-11T03:12:00Z')).then(
-        (result) => ({
-          result,
-          enqueued: made.enqueued,
-          marked: made.marked,
-          audited: made.audited,
-        }),
-      );
-    };
-
-    // 20:12 for a 21:00 event: inside a Florida number's floor, which opens after it starts.
-    const florida = await run('+14075550100');
-    expect(florida.enqueued).toEqual([]);
-    expect(florida.marked).toEqual([{ id: 'r1', status: 'suppressed', reason: 'quiet_hours' }]);
-    expect(florida.audited).toEqual([
-      { familyId: 'fam-1', reminderId: 'r1', offset: '-PT1H', reason: 'quiet_hours' },
-    ]);
-    expect(florida.result).toMatchObject({ fired: 0, suppressed: 1 });
-    expect(phones).toEqual(['p1']);
-
-    // Positive control: the same slot for a number elsewhere is outside the 21:00 floor.
-    const elsewhere = await run('+12065550100');
-    expect(elsewhere.enqueued).toHaveLength(1);
-    expect(elsewhere.result).toMatchObject({ fired: 1, suppressed: 0 });
+    const made = t1h('2026-11-11T04:00:00Z', {
+      parentPhone: async () => '+14075550100',
+    });
+    const result = await runReminderCron({} as never, made.deps, new Date('2026-11-11T03:12:00Z'));
+    expect(made.enqueued).toHaveLength(1);
+    expect(result).toMatchObject({ fired: 1, suppressed: 0 });
   });
 });
 
@@ -904,10 +872,10 @@ describe("runReminderCron — the parent's own window only narrows (VIL-562)", (
     vi.spyOn(console, 'info').mockImplementation(() => {});
   }
 
-  it('holds an evening-before reminder at 18:12 when their window starts at 17:30, bypass or not', async () => {
+  it('sends an evening-before reminder at 18:12 even when a stored window starts at 17:30', async () => {
     armed();
     // A 10:00 MST event on the 11th: its evening-before slot is 18:00 MST on the 10th.
-    const { deps, enqueued, marked } = makeDeps({
+    const { deps, enqueued } = makeDeps({
       loadDueReminders: async () => [
         dueRow({ timezone: DENVER, offset: '-P1D', fireAt: new Date('2026-11-11T01:00:00Z') }),
       ],
@@ -921,14 +889,13 @@ describe("runReminderCron — the parent's own window only narrows (VIL-562)", (
     });
     const result = await runReminderCron({} as never, deps, new Date('2026-11-11T01:12:00Z'));
 
-    expect(enqueued).toEqual([]);
-    expect(marked).toEqual([]);
-    expect(result).toMatchObject({ fired: 0, suppressed: 0, heldQuietHours: 1 });
+    expect(enqueued).toHaveLength(1);
+    expect(result).toMatchObject({ fired: 1, suppressed: 0, heldQuietHours: 0 });
   });
 
-  it('lets their urgent-bypass toggle cross their own 20:00 window for a T-1h, and holds it when off', async () => {
+  it('sends a T-1h at 20:12 whether or not the stored urgent-bypass toggle is on', async () => {
     armed();
-    // A 21:00 MST event; the T-1h is due at 20:00 and runs at 20:12, before the floor.
+    // A 21:00 MST event; the T-1h is due at 20:00 and runs at 20:12.
     const run = (urgentBypassQuietHours: boolean) => {
       const made = makeDeps({
         loadDueReminders: async () => [
@@ -952,8 +919,8 @@ describe("runReminderCron — the parent's own window only narrows (VIL-562)", (
     expect(bypass.result).toMatchObject({ fired: 1, heldQuietHours: 0 });
 
     const noBypass = await run(false);
-    expect(noBypass.enqueued).toEqual([]);
-    expect(noBypass.result).toMatchObject({ fired: 0, heldQuietHours: 1 });
+    expect(noBypass.enqueued).toHaveLength(1);
+    expect(noBypass.result).toMatchObject({ fired: 1, heldQuietHours: 0 });
   });
 });
 

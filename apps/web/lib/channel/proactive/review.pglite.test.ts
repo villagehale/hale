@@ -922,7 +922,7 @@ describe('runProactiveReview', () => {
       // The last evening hour before the doors open for any number: Nov 30, 19:00 in the
       // family's zone, so the review it wakes at is still inside the day of a Florida or
       // Oklahoma number, whose quiet hours start at 20:00.
-      const wake = new Date('2026-12-01T00:00:00.000Z');
+      const wake = new Date('2026-12-01T10:30:00.000Z');
       expect((await candidate(id))?.holdUntil?.toISOString()).toBe(wake.toISOString());
       const [decision] = await audits('proactive_cadence_decision');
       expect(decision?.after).toMatchObject({ holdClamped: 'worthless_after' });
@@ -936,8 +936,8 @@ describe('runProactiveReview', () => {
     it('is dropped by name when no moment is left to send it before the doors open', async () => {
       vi.stubEnv('PROACTIVE_CADENCE', 'live');
       vi.stubEnv('OWN_CITY_REGISTRATION_ENABLED', 'true');
-      // Nov 30, 19:30 in the family's zone: past the last hour it could still be sent.
-      const tooLate = new Date('2026-12-01T00:30:00.000Z');
+      // 06:00 in the family's zone: past the last hourly review that can still send before 06:30.
+      const tooLate = new Date('2026-12-01T11:00:00.000Z');
       const id = await enqueue('registration-opening:late', opening);
 
       const summary = await runProactiveReview(db.database, harness(holdPast).deps, tooLate);
@@ -2759,24 +2759,14 @@ describe('runProactiveReview', () => {
     });
   });
 
-  it('holds a send quiet hours refused until they end, and does not ask the model inside them', async () => {
+  it('sends a queued find at 22:00 local', async () => {
     vi.stubEnv('PROACTIVE_CADENCE', 'live');
     const id = await enqueue();
     const h = harness(sendAll);
-    /** Thursday 22:00, Friday 01:00 and Friday 08:00 in the family's zone. */
     const late = new Date('2026-10-09T02:00:00.000Z');
-    const night = new Date('2026-10-09T05:00:00.000Z');
-    const morning = new Date('2026-10-09T12:00:00.000Z');
 
     await runProactiveReview(db.database, h.deps, late);
-    expect(await candidate(id)).toMatchObject({ status: 'held', reason: 'quiet_hours' });
-    expect((await candidate(id))?.holdUntil?.toISOString()).toBe(morning.toISOString());
-
-    await runProactiveReview(db.database, h.deps, night);
     expect(h.snapshots).toHaveLength(1);
-
-    await runProactiveReview(db.database, h.deps, morning);
-    expect(h.snapshots).toHaveLength(2);
     expect(await candidate(id)).toMatchObject({ status: 'sent' });
   });
 
@@ -3364,6 +3354,83 @@ describe('classes the decider sends for their own sweeps', () => {
     expect(await candidate(id)).toMatchObject({ status: 'sent' });
     const [sent] = await audits('email_alert_sent');
     expect(sent?.after).toMatchObject({ itemIds: [id], mode: 'live' });
+  });
+
+  it('sends a queued email alert at 2:29 AM local', async () => {
+    vi.stubEnv('PROACTIVE_CADENCE', 'live');
+    const cta = 'Swim Level 2 is Thursday at 4. Want me to add it to your week?';
+    const id = await enqueue('email_alert:conn:msg-night', {
+      kind: 'email_alert',
+      category: 'email_alert',
+      templateKey: 'connector:email_alert',
+      what: cta,
+      why: 'email_alert',
+      sourceUrl: null,
+      payload: { auditVerb: 'email_alert_sent' },
+    });
+    const h = harness(sendAll);
+    // 02:29 in America/New_York on 22 Dec 2026 (EST).
+    const night = new Date('2026-12-22T07:29:00.000Z');
+
+    const summary = await runProactiveReview(db.database, h.deps, night);
+
+    expect(summary).toMatchObject({ mode: 'live', sent: 1 });
+    expect(h.transport.bodies()).toEqual([cta]);
+    expect(await candidate(id)).toMatchObject({ status: 'sent' });
+  });
+
+  it('does not let an unanswered-streak hold park a queued email alert', async () => {
+    vi.stubEnv('PROACTIVE_CADENCE', 'live');
+    const cta = 'Swim Level 2 is Thursday at 4. Want me to add it to your week?';
+    const id = await enqueue('email_alert:conn:msg-streak', {
+      kind: 'email_alert',
+      category: 'email_alert',
+      templateKey: 'connector:email_alert',
+      what: cta,
+      why: 'email_alert',
+      sourceUrl: null,
+      payload: { auditVerb: 'email_alert_sent' },
+    });
+    const h = harness((snapshot) => ({
+      reason: '11 unanswered texts in a row',
+      action: 'hold',
+      itemIds: snapshot.candidates.map((item) => item.id),
+      holdUntil: null,
+      frequencyPreference: null,
+    }));
+
+    const summary = await runProactiveReview(db.database, h.deps, THURSDAY_EVENING);
+
+    expect(summary).toMatchObject({ mode: 'live', sent: 1, held: 0 });
+    expect(h.transport.bodies()).toEqual([cta]);
+    expect(await candidate(id)).toMatchObject({ status: 'sent' });
+  });
+
+  it('does not let an unanswered-streak hold park a queued calendar alert', async () => {
+    vi.stubEnv('PROACTIVE_CADENCE', 'live');
+    const notice = 'Swim lesson on Saturday is cancelled.';
+    const id = await enqueue('calendar_alert:conn:ev-1', {
+      kind: 'calendar_alert',
+      category: 'calendar_alert',
+      templateKey: 'connector:calendar_alert',
+      what: notice,
+      why: 'calendar_alert',
+      sourceUrl: null,
+      payload: { auditVerb: 'calendar_alert_sent' },
+    });
+    const h = harness((snapshot) => ({
+      reason: '11 unanswered texts in a row',
+      action: 'hold',
+      itemIds: snapshot.candidates.map((item) => item.id),
+      holdUntil: null,
+      frequencyPreference: null,
+    }));
+
+    const summary = await runProactiveReview(db.database, h.deps, THURSDAY_EVENING);
+
+    expect(summary).toMatchObject({ mode: 'live', sent: 1, held: 0 });
+    expect(h.transport.bodies()).toEqual([notice]);
+    expect(await candidate(id)).toMatchObject({ status: 'sent' });
   });
 });
 
@@ -4073,14 +4140,8 @@ describe('the next-day check-back', () => {
         new Date('2026-10-09T10:00:00.000Z'),
       );
 
-      expect(summary).toMatchObject({ sent: 0, held: 1 });
-      expect(h.transport.bodies()).toEqual([]);
-      expect(await candidate(id)).toMatchObject({
-        status: 'held',
-        reason: 'quiet_hours',
-        // Friday 08:00 EDT.
-        holdUntil: new Date('2026-10-09T12:00:00.000Z'),
-      });
+      expect(summary).toMatchObject({ sent: 1, held: 0 });
+      expect(await candidate(id)).toMatchObject({ status: 'sent' });
     });
   });
 });

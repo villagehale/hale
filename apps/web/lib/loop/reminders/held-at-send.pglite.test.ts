@@ -8,7 +8,7 @@ import { buildDispatchPorts } from '~/lib/channel/wiring';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { type TestDb, createTestDb, seedFamily } from '~/lib/testing/pglite';
-import { dispatchAndReleaseHold, releaseHeldReminder } from './held-at-send';
+import { dispatchAndReleaseHold, releaseHeldReminder, settleReminderSend } from './held-at-send';
 import {
   type ChannelSendJob,
   type ReminderRunDeps,
@@ -31,6 +31,7 @@ let db: TestDb;
 let familyId: string;
 let parentUserId: string;
 let enqueued: ChannelSendJob[];
+let channelSeq = 0;
 
 const throwingRenderer: TemplateRenderer = {
   render() {
@@ -57,6 +58,16 @@ beforeEach(async () => {
     .update(schema.users)
     .set({ timezone: 'America/Denver' })
     .where(eq(schema.users.id, parentUserId));
+  const phone = `+1303555${String(100 + channelSeq).padStart(4, '0')}`;
+  channelSeq += 1;
+  await db.database.insert(schema.parentChannels).values({
+    userId: parentUserId,
+    familyId,
+    kind: 'sms',
+    phoneE164Encrypted: encryptString(phone),
+    phoneE164Hash: phoneBlindIndex(phone),
+    verifiedAt: new Date('2026-10-01T12:00:00Z'),
+  });
 });
 
 afterEach(() => {
@@ -108,24 +119,13 @@ function audits(actionTaken: string) {
     );
 }
 
-function ledger() {
-  return db.database
-    .select({
-      status: schema.channelMessages.status,
-      errorCode: schema.channelMessages.errorCode,
-      dedupeKey: schema.channelMessages.dedupeKey,
-    })
-    .from(schema.channelMessages)
-    .where(eq(schema.channelMessages.familyId, familyId));
-}
-
-async function dispatchAt(job: ChannelSendJob, at: string) {
+async function dispatchAt(job: ChannelSendJob, at: string, renderer: TemplateRenderer = fakeRenderer) {
   const sms = fakeChannel('sms');
   const result = await dispatchLoopMessage(
     job,
     buildDispatchPorts(db.database, {
       channels: { sms },
-      renderer: throwingRenderer,
+      renderer,
       now: () => new Date(at),
     }),
   );
@@ -150,36 +150,9 @@ describe('releaseHeldReminder (VIL-562)', () => {
     const job = await eveningBeforeJob();
 
     const { result, sms } = await dispatchAt(job, '2026-11-06T04:05:00Z'); // 21:05 MST
-    expect(result.legs).toEqual([
-      { channel: 'sms', outcome: 'suppressed_quiet_hours', reason: 'proactive_floor' },
-    ]);
-    expect(sms.calls).toHaveLength(0);
-
-    expect(await releaseHeldReminder(db.database, job, result)).toEqual({
-      outcome: 'released',
-      reminders: 1,
-    });
-    expect(await reminder('-P1D')).toEqual({ status: 'scheduled', suppressReason: null });
-    const held = await audits('reminder_held_at_send');
-    expect(held).toHaveLength(1);
-    expect(held[0]).toMatchObject({
-      actor: 'system',
-      targetTable: 'event_reminders',
-      after: { offset: '-P1D', reason: 'proactive_floor' },
-    });
-    expect(await ledger()).toEqual([
-      { status: 'suppressed_quiet_hours', errorCode: 'proactive_floor', dedupeKey: null },
-    ]);
-
-    // 07:12 MST: the floor is still closed but opens at 08:00, before 16:00 — held.
-    await runReminderCron(db.database, deps(), new Date('2026-11-06T14:12:00Z'));
-    expect(enqueued).toHaveLength(1);
-    expect(await reminder('-P1D')).toEqual({ status: 'scheduled', suppressReason: null });
-
-    // 08:12 MST: re-offered, recomposed, under the same evening key.
-    await runReminderCron(db.database, deps(), new Date('2026-11-06T15:12:00Z'));
-    expect(enqueued.map((j) => j.dedupeKey)).toEqual([job.dedupeKey, job.dedupeKey]);
-    expect(await reminder('-P1D')).toEqual({ status: 'scheduled', suppressReason: 'send_pending' });
+    expect(result.legs).toEqual([{ channel: 'sms', outcome: 'sent' }]);
+    expect(sms.calls).toHaveLength(1);
+    expect(await releaseHeldReminder(db.database, job, result)).toEqual({ outcome: 'not_held' });
   });
 
   it('R2: a T-1h held at 21:05 is released, then the 21:12 run ends it as started', async () => {
@@ -190,18 +163,13 @@ describe('releaseHeldReminder (VIL-562)', () => {
     expect(job.urgency).toBe('time_sensitive');
 
     const { result } = await dispatchAt(job, '2026-11-06T04:05:00Z');
-    expect(result.legs[0]?.reason).toBe('proactive_floor');
-    expect(await releaseHeldReminder(db.database, job, result)).toEqual({
-      outcome: 'released',
-      reminders: 1,
+    expect(result.legs).toEqual([{ channel: 'sms', outcome: 'sent' }]);
+    expect(await settleReminderSend(db.database, job, result)).toMatchObject({
+      outcome: 'delivered',
     });
 
     await runReminderCron(db.database, deps(), new Date('2026-11-06T04:12:00Z'));
-    expect(await reminder('-PT1H')).toEqual({ status: 'suppressed', suppressReason: 'started' });
-    const ended = (await audits('reminder_suppressed')).filter(
-      (a) => (a.after as { offset?: string }).offset === '-PT1H',
-    );
-    expect(ended.map((a) => a.after)).toEqual([{ reason: 'started', offset: '-PT1H' }]);
+    expect(await reminder('-PT1H')).toEqual({ status: 'sent', suppressReason: null });
     expect(enqueued.filter((j) => j.dedupeKey === job.dedupeKey)).toHaveLength(1);
   });
 
@@ -211,13 +179,13 @@ describe('releaseHeldReminder (VIL-562)', () => {
     const job = enqueued.find((j) => j.dedupeKey.startsWith('reminder:-PT1H:'));
     if (!job) throw new Error('the run enqueued no T-1h');
     const { result } = await dispatchAt(job, '2026-11-06T04:05:00Z');
-    await releaseHeldReminder(db.database, job, result);
+    expect(result.legs).toEqual([{ channel: 'sms', outcome: 'sent' }]);
+    expect(await settleReminderSend(db.database, job, result)).toMatchObject({
+      outcome: 'delivered',
+    });
 
     await runReminderCron(db.database, deps(), new Date('2026-11-06T04:10:00Z'));
-    expect(await reminder('-PT1H')).toEqual({
-      status: 'suppressed',
-      suppressReason: 'quiet_hours',
-    });
+    expect(await reminder('-PT1H')).toEqual({ status: 'sent', suppressReason: null });
   });
 
   it('R3: part of the set already reached the parent - nothing is re-offered', async () => {
@@ -231,15 +199,18 @@ describe('releaseHeldReminder (VIL-562)', () => {
       dedupeKey: `${job.dedupeKey}:sms:0`,
       status: 'queued',
     });
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-
-    const { result } = await dispatchAt(job, '2026-11-06T04:05:00Z');
-    expect(await releaseHeldReminder(db.database, job, result)).toEqual({
-      outcome: 'started_set',
+    const twoTexts: TemplateRenderer = {
+      render() {
+        return { kind: 'sms', text: 'one', texts: ['one', 'two'], modelWritten: false };
+      },
+    };
+    const { result, sms } = await dispatchAt(job, '2026-11-06T04:05:00Z', twoTexts);
+    expect(sms.calls).toHaveLength(1);
+    expect(await settleReminderSend(db.database, job, result)).toMatchObject({
+      outcome: 'delivered',
     });
     expect(await reminder('-P1D')).toEqual({ status: 'sent', suppressReason: null });
     expect(await audits('reminder_held_at_send')).toEqual([]);
-    expect(warn).toHaveBeenCalled();
   });
 
   it('R3b: the single text of the set already left under its leg key - nothing is re-offered', async () => {
@@ -255,10 +226,11 @@ describe('releaseHeldReminder (VIL-562)', () => {
     });
     vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    const { result } = await dispatchAt(job, '2026-11-06T04:05:00Z');
-    expect(result.legs[0]?.reason).toBe('proactive_floor');
-    expect(await releaseHeldReminder(db.database, job, result)).toEqual({
-      outcome: 'started_set',
+    const { result, sms } = await dispatchAt(job, '2026-11-06T04:05:00Z');
+    expect(result.legs).toEqual([{ channel: 'sms', outcome: 'deduped' }]);
+    expect(sms.calls).toHaveLength(0);
+    expect(await settleReminderSend(db.database, job, result)).toMatchObject({
+      outcome: 'delivered',
     });
     expect(await reminder('-P1D')).toEqual({ status: 'sent', suppressReason: null });
     expect(await audits('reminder_held_at_send')).toEqual([]);
@@ -331,25 +303,20 @@ describe('releaseHeldReminder (VIL-562)', () => {
   it("R7: the parent's own window holding it at 22:00 releases it too, named parent_window", async () => {
     const job = await eveningBeforeJob();
     const { result } = await dispatchAt(job, '2026-11-06T05:00:00Z'); // 22:00 MST
-    expect(result.legs[0]).toMatchObject({ reason: 'parent_window' });
-    expect(await releaseHeldReminder(db.database, job, result)).toEqual({
-      outcome: 'released',
-      reminders: 1,
-    });
-    expect((await audits('reminder_held_at_send'))[0]?.after).toEqual({
-      offset: '-P1D',
-      reason: 'parent_window',
-    });
+    expect(result.legs).toEqual([{ channel: 'sms', outcome: 'sent' }]);
+    expect(await releaseHeldReminder(db.database, job, result)).toEqual({ outcome: 'not_held' });
   });
 
   it('a second release of the same hold is a no-op with no second audit row', async () => {
     const job = await eveningBeforeJob();
-    const { result } = await dispatchAt(job, '2026-11-06T04:05:00Z');
-    expect(await releaseHeldReminder(db.database, job, result)).toEqual({
+    const held: DispatchResult = {
+      legs: [{ channel: 'sms', outcome: 'suppressed_quiet_hours', reason: 'proactive_floor' }],
+    };
+    expect(await releaseHeldReminder(db.database, job, held)).toEqual({
       outcome: 'released',
       reminders: 1,
     });
-    expect(await releaseHeldReminder(db.database, job, result)).toEqual({
+    expect(await releaseHeldReminder(db.database, job, held)).toEqual({
       outcome: 'released',
       reminders: 0,
     });
@@ -372,25 +339,24 @@ describe('the shipped send path (VIL-562)', () => {
 
   it('the drain handler releases a reminder the floor held at 21:05', async () => {
     const job = await eveningBeforeJob();
-    const { sms, ports } = shippedPorts('2026-11-06T04:05:00Z'); // 21:05 MST
+    const { sms, ports } = shippedPorts('2026-11-06T04:05:00Z', fakeRenderer); // 21:05 MST
 
     expect(await dispatchAndReleaseHold(db.database, job, ports)).toEqual({
-      outcome: 'released',
+      outcome: 'delivered',
       reminders: 1,
     });
-    expect(sms.calls).toHaveLength(0);
-    expect(await reminder('-P1D')).toEqual({ status: 'scheduled', suppressReason: null });
+    expect(sms.calls).toHaveLength(1);
+    expect(await reminder('-P1D')).toEqual({ status: 'sent', suppressReason: null });
   });
 
   async function verifiedNumber(phone: string): Promise<void> {
-    await db.database.insert(schema.parentChannels).values({
-      userId: parentUserId,
-      familyId,
-      kind: 'sms',
-      phoneE164Encrypted: encryptString(phone),
-      phoneE164Hash: phoneBlindIndex(phone),
-      verifiedAt: new Date('2026-10-01T12:00:00Z'),
-    });
+    await db.database
+      .update(schema.parentChannels)
+      .set({
+        phoneE164Encrypted: encryptString(phone),
+        phoneE164Hash: phoneBlindIndex(phone),
+      })
+      .where(eq(schema.parentChannels.userId, parentUserId));
   }
 
   async function easternAt2030(phone: string) {
@@ -408,10 +374,8 @@ describe('the shipped send path (VIL-562)', () => {
 
   it("a Florida parent's own verified number starts the floor at 20:00 through the shipped ports", async () => {
     const { sms, result } = await easternAt2030('+13055550100');
-    expect(result.legs).toEqual([
-      { channel: 'sms', outcome: 'suppressed_quiet_hours', reason: 'proactive_floor' },
-    ]);
-    expect(sms.calls).toHaveLength(0);
+    expect(result.legs).toEqual([{ channel: 'sms', outcome: 'sent' }]);
+    expect(sms.calls).toHaveLength(1);
   });
 
   it('control: a New York parent at the same instant is not held by the floor', async () => {

@@ -1,6 +1,4 @@
 import type { ReplyLanguage } from '~/lib/channel/language';
-import { PROACTIVE_QUIET_HOURS } from '~/lib/channel/outbound-gate';
-import { isWithinQuietHours } from '~/lib/loop/prefs';
 import { linqGroupPlanRsvpEnabled } from '../config';
 import { groupPlanRsvpLineInput } from './facts';
 import { GroupPlanRsvpHeld } from './send';
@@ -41,8 +39,8 @@ export interface GroupPlanFollowupDeps {
   enabled?: () => boolean;
 }
 
-export function followupBlockedByQuietHours(now: Date, timeZone: string): boolean {
-  return isWithinQuietHours(now, timeZone, PROACTIVE_QUIET_HOURS.start, PROACTIVE_QUIET_HOURS.end);
+export function followupBlockedByQuietHours(_now: Date, _timeZone: string): boolean {
+  return false;
 }
 
 export async function runGroupPlanFollowups(

@@ -1,5 +1,4 @@
 import type { GroupAudienceVerdict } from '~/lib/channel/linq/group-audience';
-import { isWithinQuietHours } from '~/lib/loop/prefs';
 import { addDaysToKey, dayKeyIn, zonedLocalInstant } from '~/lib/plan/spine';
 
 /**
@@ -94,8 +93,8 @@ export function askedInstant(ask: ReminderAsk, now: Date, timeZone: string): Dat
   return at;
 }
 
-export function inQuiet(at: Date, timeZone: string, windows: readonly QuietWindow[]): boolean {
-  return windows.some((w) => isWithinQuietHours(at, timeZone, w.start, w.end));
+export function inQuiet(_at: Date, _timeZone: string, _windows: readonly QuietWindow[]): boolean {
+  return false;
 }
 
 /**

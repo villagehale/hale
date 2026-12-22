@@ -1,4 +1,4 @@
-import { NIGHT_BEFORE_START_MIN, inNightBeforeWindow } from '~/lib/channel/coparent/duty/cadence';
+import { NIGHT_BEFORE_START_MIN } from '~/lib/channel/coparent/duty/cadence';
 import { reminderFireAt } from '~/lib/loop/reminders/schedule';
 
 /**
@@ -146,15 +146,14 @@ export function decideCarpoolReminder(input: CarpoolReminderInput): CarpoolRemin
   // pending). Default prefs make quiet start where the evening window ends, so
   // this must not depend on also being inside the window.
   if (input.quiet) return { action: 'hold', reason: 'quiet_hours' };
-  if (inNightBeforeWindow(input.localMinutes, input.quietStartMin)) return { action: 'fire' };
-  // Outside the window and not quiet. On pickup's own day the night has passed
-  // (we held through quiet hours, or cron missed the evening): catch up, since
-  // pickup is still ahead. Earlier days: wait for the evening window.
+  // On pickup's own day, catch up while pickup is still ahead. Before that, wait
+  // until the evening window opens. Once it has opened, send even after the old
+  // quiet-hours start: a due reminder is not dropped for the hour.
   if (localDateIn(input.now, input.timeZone) === localDateIn(plan.pickupAt, input.timeZone)) {
     return { action: 'fire' };
   }
   if (input.localMinutes < NIGHT_BEFORE_START_MIN) return { action: 'wait' };
-  return { action: 'skip', reason: 'window_closed' };
+  return { action: 'fire' };
 }
 
 export { NIGHT_BEFORE_START_MIN };

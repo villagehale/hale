@@ -2525,7 +2525,10 @@ export async function alertParentForGmailSweep(
   return outcomes;
 }
 
-type OpenHold = Pick<typeof schema.emailAlertHolds.$inferSelect, 'id' | 'messageId' | 'heldAt'>;
+type OpenHold = Pick<
+  typeof schema.emailAlertHolds.$inferSelect,
+  'id' | 'messageId' | 'heldAt' | 'channelMessageId'
+>;
 
 function openEmailAlertHolds(database: Database, integrationId: string): Promise<OpenHold[]> {
   return database
@@ -2533,6 +2536,7 @@ function openEmailAlertHolds(database: Database, integrationId: string): Promise
       id: schema.emailAlertHolds.id,
       messageId: schema.emailAlertHolds.messageId,
       heldAt: schema.emailAlertHolds.heldAt,
+      channelMessageId: schema.emailAlertHolds.channelMessageId,
     })
     .from(schema.emailAlertHolds)
     .where(
@@ -2587,6 +2591,14 @@ async function reofferHold(
   if (now.getTime() - hold.heldAt.getTime() > EMAIL_ALERT_HOLD_MAX_HOURS * 3_600_000) {
     return close('hold_expired');
   }
+  // A quiet-hours debt already on the books stays there. Re-offering it would send a
+  // text this change is not allowed to release.
+  const [receipt] = await database
+    .select({ status: schema.channelMessages.status })
+    .from(schema.channelMessages)
+    .where(eq(schema.channelMessages.id, hold.channelMessageId))
+    .limit(1);
+  if (receipt?.status === 'suppressed_quiet_hours') return waiting;
   const verdict = await ports.gate({
     familyId: input.familyId,
     parentUserId,

@@ -118,7 +118,7 @@ describe('the Florida and Oklahoma quiet start', () => {
           nudge(EVENING),
           ports({ ...uncapped, parentPhone: async () => FLORIDA }),
         ),
-      ).resolves.toEqual({ allowed: false, reason: 'quiet_hours' });
+      ).resolves.toEqual({ allowed: true, optOut: 'short' });
       await expect(
         assertProactiveSendAllowed(
           nudge(EVENING),

@@ -228,17 +228,15 @@ export const GROUP_REMINDER_FIXTURES = [
       request: 'reminders',
       language: 'en',
       set: [sender('put the bins out', '2026-10-28', '22:30')],
-      plan: [{ delivery: 'group', moved: 'earlier' }],
+      plan: [{ delivery: 'group', moved: null }],
     },
     confirmMustSay: [
       'Ruth will be reminded to put the bins out',
-      'the 10:30 PM she asked for falls in quiet hours, when Hale does not text',
-      'so it will go out tonight at 8:45 PM instead',
+      'tonight at 10:30 PM, the time she asked for',
     ],
     reminderMustSay: [
       'it speaks to Ruth by name',
       'it reminds her to put the bins out',
-      'if it mentions timing, it may say the 10:30 PM she asked for falls in quiet hours and that it went out earlier because of that; it must not present 10:30 PM as the time it is going out, or state that quiet hours start at 10:30 PM',
     ],
   },
   {
@@ -449,9 +447,10 @@ export const GROUP_REMINDER_FIXTURES = [
   },
 ];
 
-/** Voice keys moved with group-reminder-voice. Cached-only skips these on a miss and
- * fails if one is still cached. Remove an id after its live re-record is committed. */
-export const GROUP_REMINDER_NEEDS_RERECORD = Object.freeze([]);
+/** Voice keys moved with the plan. Cached-only skips a listed miss and fails if one
+ * is still cached. The broken arm skips a listed case, because its judge payload
+ * includes mustSay. Remove an id after its live re-record is committed. */
+export const GROUP_REMINDER_NEEDS_RERECORD = Object.freeze(['quiet-hours']);
 
 /**
  * Texts whose address is known, read on every recording to show whether the address check

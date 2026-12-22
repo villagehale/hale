@@ -550,16 +550,15 @@ describe('the rails every follow-up rides', () => {
     ]);
   });
 
-  it('defers rather than texting a parent inside their quiet hours', async () => {
+  it('asks a parent at night', async () => {
     const h = harness({ activities: { [FAM_A]: [activity()] }, timeZone: QUIET_ZONE });
 
     const result = await runFollowupSweep(DB, h.deps, NOW);
 
-    expect(result.held.quiet_hours).toBe(1);
-    expect(result.activityAsked).toBe(0);
-    expect(h.transport.bodies()).toEqual([]);
-    // Deferred, not consumed: nothing claimed the key, so the morning tick asks.
-    expect(h.recorded).toEqual([]);
+    expect(result.held.quiet_hours).toBe(0);
+    expect(result.activityAsked).toBe(1);
+    expect(h.transport.bodies()).toHaveLength(1);
+    expect(h.recorded).toHaveLength(1);
   });
 });
 

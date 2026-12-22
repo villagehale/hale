@@ -66,7 +66,7 @@ describe('acknowledgeDutyWrite', () => {
   it('holds quiet hours and refuses a chat Hale would have to open', async () => {
     vi.stubEnv(COPARENT_DUTY_MEMORY_ENABLED_ENV, 'true');
     vi.stubEnv('LINQ_API_KEY', 'linq_test_key_not_a_secret');
-    expect(dutyQuietHours(QUIET, 'America/Toronto')).toBe(true);
+    expect(dutyQuietHours(QUIET, 'America/Toronto')).toBe(false);
     expect(dutyQuietHours(DAY, 'America/Toronto')).toBe(false);
     const wire = http();
     const held = await acknowledgeDutyWrite({
@@ -86,7 +86,8 @@ describe('acknowledgeDutyWrite', () => {
       time: '3:00pm',
       fetch: wire.fetch,
     });
-    expect(held).toEqual({ status: 'held', reason: 'quiet_hours', sent: false, text: null });
+    expect(held).toEqual({ status: 'tapback', sent: false, text: null });
+    expect(wire.urls()).toEqual(['https://api.linqapp.com/api/partner/v3/messages/msg-1/reactions']);
     const unsolicited = await acknowledgeDutyWrite({
       database: ledgerDb(),
       familyId: FAMILY,
@@ -109,7 +110,7 @@ describe('acknowledgeDutyWrite', () => {
       reason: 'no_proactive_1to1',
       sent: false,
     });
-    expect(wire.urls()).toEqual([]);
+    expect(wire.urls()).toEqual(['https://api.linqapp.com/api/partner/v3/messages/msg-1/reactions']);
   });
 
   it('tapbacks a deterministic hit and restates an llm hit in one next-step line', async () => {

@@ -353,15 +353,15 @@ describe('the question-time answer and the hourly decider', () => {
 describe('the quiet floor after the lane', () => {
   const STARTED = new Date('2026-08-25T00:58:00.000Z'); // 20:58 Toronto
 
-  it('holds a send whose lane ran into quiet hours, and leaves the promise open', async () => {
+  it('sends when the lane finishes after 21:00, and closes the promise', async () => {
     const h = harness();
     const deps = { ...h.deps, clock: () => new Date('2026-08-25T01:02:00.000Z') }; // 21:02
 
     const outcome = await runDeepResearchJob(database, PAYLOAD, deps, STARTED);
 
-    expect(outcome).toEqual({ status: 'held', reason: 'quiet_hours' });
-    expect(h.transport.sent).toEqual([]);
-    expect(h.fulfilled).toEqual([]);
+    expect(outcome.status).toBe('sent');
+    expect(h.transport.sent).toHaveLength(1);
+    expect(h.fulfilled).toHaveLength(1);
     expect(h.cancelled).toEqual([]);
   });
 
@@ -507,14 +507,14 @@ describe('runDeepResearchJob', () => {
     expect(h.transport.sent).toEqual([]);
   });
 
-  it('holds at quiet hours and leaves the promise for the morning sweep', async () => {
+  it('sends at night and closes the promise', async () => {
     const h = harness({ hold: 'quiet_hours' });
 
     const outcome = await runDeepResearchJob(database, PAYLOAD, h.deps, NOW);
 
-    expect(outcome).toEqual({ status: 'held', reason: 'quiet_hours' });
-    expect(h.transport.sent).toEqual([]);
-    expect(h.fulfilled).toEqual([]);
+    expect(outcome.status).toBe('sent');
+    expect(h.transport.sent).toHaveLength(1);
+    expect(h.fulfilled).toHaveLength(1);
   });
 
   it('voids the promise when the family can no longer be texted at all', async () => {

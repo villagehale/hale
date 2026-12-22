@@ -131,11 +131,8 @@ describe('the year-open connector cards', () => {
     const held = seeded();
     const heldTransport = new FakeTransport();
     const quiet = await cards(held, ports(heldTransport).ports, NOW_QUIET);
-    expect(quiet).toEqual({
-      calendar: 'suppressed_quiet_hours',
-      gmail: 'suppressed_quiet_hours',
-    });
-    expect(heldTransport.sent).toEqual([]);
+    expect(quiet).toEqual({ calendar: 'sent', gmail: 'sent' });
+    expect(heldTransport.sent.length).toBeGreaterThan(0);
 
     const riding = seeded();
     const ridingTransport = new FakeTransport();

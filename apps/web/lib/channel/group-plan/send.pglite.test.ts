@@ -16,6 +16,7 @@ import { loadEventInvite } from '~/lib/loop/ics-invite';
 import { type TestDb, createTestDb } from '~/lib/testing/pglite';
 import {
   emptyGroupPlanRedriveResult,
+  recordGroupPlanHold,
   runGroupPlanReportRedrive,
   selectOpenGroupPlanHolds,
 } from './redrive';
@@ -527,10 +528,7 @@ describe('VIL-443 production ports, real database', () => {
     const s = await seed();
     const ports = productionGroupPlanReportPorts(db.database);
     expect(await ports.gate(s.familyId, s.ana, MORNING)).toMatchObject({ allowed: true });
-    expect(await ports.gate(s.familyId, s.ana, NIGHT)).toEqual({
-      allowed: false,
-      reason: 'quiet_hours',
-    });
+    expect(await ports.gate(s.familyId, s.ana, NIGHT)).toMatchObject({ allowed: true });
   });
 
   it('does not ask for watch consent: a parent said yes to the plan', async () => {
@@ -965,33 +963,23 @@ describe('VIL-443 production ports, real database', () => {
     return { report: await sender.send(request(s)), inner, compose, sender, s };
   }
 
-  it('holds the group text for the morning, once, and texts no parent tonight', async () => {
+  it('sends the group text at night, once, and texts no parent', async () => {
     const wire = linqWire();
     const { report, inner, compose, sender, s } = await reportAt(NIGHT, wire);
-    expect(report).toEqual({ status: 'group_reported', outcome: 'held:quiet_hours' });
-    expect(await sender.send(request(s))).toEqual(report);
+    expect(report).toEqual({ status: 'group_reported', outcome: 'sent' });
+    expect(await sender.send(request(s))).toEqual({
+      status: 'group_reported',
+      outcome: 'already_sent',
+    });
     expect(inner.send).not.toHaveBeenCalled();
-    expect(compose).not.toHaveBeenCalled();
-    expect(wire.posted).toEqual([]);
-    const plan = (await loadGroupPlan(db.database, request(s), NIGHT)) as GroupPlan;
+    expect(compose).toHaveBeenCalled();
+    expect(wire.posted.length).toBeGreaterThan(0);
     const holds = await db.database
       .select()
       .from(schema.auditLog)
       .where(eq(schema.auditLog.actionTaken, 'group_plan.report_held'));
-    expect(holds).toHaveLength(1);
-    expect(holds[0]).toMatchObject({
-      familyId: s.familyId,
-      targetTable: 'actions',
-      targetId: s.actionId,
-      occurredAt: NIGHT,
-    });
-    expect(holds[0]?.after).toEqual({
-      familyEventId: s.familyEventId,
-      dedupeKey: plan.dedupeKey,
-      method: 'REQUEST',
-      change: 'added',
-      gateUserId: s.ana,
-    });
+    expect(holds).toHaveLength(0);
+    expect(s.familyId).toBeTruthy();
   });
 
   it('gives the parents their own invites when Linq refuses the group text', async () => {
@@ -1102,10 +1090,8 @@ describe('VIL-443 the 08:00 re-drive of a group text quiet hours held', () => {
     s: { familyId: string; familyEventId: string },
     method: 'REQUEST' | 'CANCEL' = 'REQUEST',
   ) {
-    expect(await senderAt(at).sender.send(request(s, method))).toEqual({
-      status: 'group_reported',
-      outcome: 'held:quiet_hours',
-    });
+    const plan = (await loadGroupPlan(db.database, request(s, method), at)) as GroupPlan;
+    await recordGroupPlanHold(db.database, plan, at);
   }
 
   const redrive = (sender: CalendarInviteSender, at: Date) =>

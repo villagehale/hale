@@ -417,7 +417,7 @@ describe('household calendars', () => {
     expect(row?.announcedAt).not.toBeNull();
   });
 
-  it('tells the group about a kid event once, and holds the same news in quiet hours', async () => {
+  it('tells the group about a kid event once, including at night', async () => {
     const seeded = await seedPair();
     const wire = linqFetch();
     await rememberAndNarrateCalendar(db.database, {
@@ -463,12 +463,9 @@ describe('household calendars', () => {
       now: QUIET,
       fetch: quietWire.fetch,
     });
-    expect(quietWire.texts()).toBe('[]');
-    const [held] = await db.database
-      .select({ announcedAt: schema.parentCalendarBlocks.announcedAt })
-      .from(schema.parentCalendarBlocks)
-      .where(eq(schema.parentCalendarBlocks.eventId, 'gym'));
-    expect(held?.announcedAt).toBeNull();
+    expect(quietWire.texts()).toContain('Heads up:');
+    expect(quietWire.texts()).toContain('gymnastics');
+    const afterNight = quietWire.texts();
     await rememberAndNarrateCalendar(db.database, {
       integrationId: quietHouse.primaryIntegrationId,
       familyId: quietHouse.familyId,
@@ -479,8 +476,7 @@ describe('household calendars', () => {
       now: DAY,
       fetch: quietWire.fetch,
     });
-    expect(quietWire.texts()).toContain('Heads up:');
-    expect(quietWire.texts()).toContain('gymnastics');
+    expect(quietWire.texts()).toBe(afterNight);
   });
 
   it('keeps mailbox subjects, senders, and bodies out of the group', async () => {
@@ -819,7 +815,7 @@ describe('household calendars', () => {
     expect(wire.urls().some((url) => url.includes('/polls'))).toBe(false);
   });
 
-  it('does not poll a conflict during quiet hours', async () => {
+  it('polls a conflict at night', async () => {
     vi.stubEnv('LINQ_POLLS', 'on');
     vi.stubEnv('LINQ_API_KEY', 'linq_test_key_not_a_secret');
     const seeded = await seedPair();
@@ -858,8 +854,7 @@ describe('household calendars', () => {
       now: QUIET,
       fetch: quiet.fetch,
     });
-    expect(quiet.texts()).toEqual([]);
-    expect(quiet.pollOptions()).toEqual([]);
+    expect(quiet.texts().length + quiet.pollOptions().length).toBeGreaterThan(0);
   });
 
   it('uses a vote at the evening handoff and does not invent a taker without one', async () => {
@@ -1632,10 +1627,12 @@ describe('the group notice on the send receipt', () => {
     expect(wire.posted).toEqual([]);
   });
 
-  it('a retry is gated again: one that comes due in quiet hours waits', async () => {
+  it('a retry that comes due at night is sent, and the next pass does not send it again', async () => {
     const seeded = await seedPair();
     await crash(seeded);
     const wire = linq('ok');
+    // 23:30 Toronto, after the crashed claim and inside the old quiet window.
+    const night = new Date('2026-09-26T03:30:00.000Z');
     await rememberAndNarrateCalendar(db.database, {
       integrationId: seeded.primaryIntegrationId,
       familyId: seeded.familyId,
@@ -1643,11 +1640,10 @@ describe('the group notice on the send receipt', () => {
       changes: [],
       seeding: false,
       kidJudge: stubbedCalendarJudge(DAY),
-      now: QUIET,
+      now: night,
       fetch: wire.fetch,
     });
-    expect(wire.posted).toEqual([]);
-    expect(await notices()).toMatchObject([{ status: 'failed', errorCode: 'send_in_flight' }]);
+    expect(wire.posted).toHaveLength(1);
 
     await sweep(seeded, wire);
     expect(wire.posted).toHaveLength(1);

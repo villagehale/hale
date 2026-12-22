@@ -175,15 +175,20 @@ async function play(input: {
       kind: 'note',
       event: quiet ? 'quiet_hours' : undefined,
     });
+    const nightTexts: string[] = [];
     await runGroupPlanFollowups(
       {
         store,
         composer: input.composer,
-        send: async () => ({ providerMessageId: 'quiet' }),
+        send: async ({ text }) => {
+          nightTexts.push(text);
+          return { providerMessageId: 'quiet' };
+        },
         enabled: () => true,
       },
       input.quietFollowUpAt,
     );
+    if (nightTexts[0]) transcript.push({ speaker: 'Hale', text: nightTexts[0], kind: 'hale' });
   }
 
   if (input.followUpAt) {
@@ -408,7 +413,7 @@ export async function runPreviewGroupPlanConversations(
 
   const soccer = await play({
     id: 'soccer-followups',
-    title: 'Soccer Saturday — follow-ups are deduped and quiet hours hold',
+    title: 'Soccer Saturday — follow-ups send at night and are deduped',
     instinct: [
       '4 one ask to the people still waiting',
       '5 the follow-up actually sends, then a second tick does not',
@@ -428,7 +433,7 @@ export async function runPreviewGroupPlanConversations(
       before:
         'Party guest reminders were a frozen SMS to opted-in strangers, keyed off a birthday invite page.',
       after:
-        'Any plan. One follow-up wave after the deadline, in the covering family timezone, skipped in quiet hours, claimed so a second tick cannot send again.',
+        'Any plan. One follow-up wave after the deadline, in the covering family timezone, claimed so a second tick cannot send again.',
     },
     lines: [
       {

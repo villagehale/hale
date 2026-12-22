@@ -1,5 +1,5 @@
 import { type CalendarStanding, type Database, schema } from '@hale/db';
-import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { f14EnabledFor } from '~/lib/channel/f14';
 import { asciiCopy, asciiSpaces } from '~/lib/channel/intake/radar-decide';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
@@ -262,6 +262,33 @@ const HELD_OUTCOMES = new Set<CalendarAlertOutcome>([
 ]);
 
 /**
+ * A calendar text quiet hours already refused stays owed and unsent. A send-pause
+ * debt is a different wait and is offered again. The receipt is the record of
+ * which wait this is: quiet hours write `suppressed_quiet_hours`.
+ */
+async function quietHoursCalendarDebt(
+  database: Database,
+  familyId: string,
+  parentUserId: string,
+  pendingSince: Date,
+): Promise<boolean> {
+  const [receipt] = await database
+    .select({ id: schema.channelMessages.id })
+    .from(schema.channelMessages)
+    .where(
+      and(
+        eq(schema.channelMessages.familyId, familyId),
+        eq(schema.channelMessages.parentUserId, parentUserId),
+        eq(schema.channelMessages.category, 'calendar_alert'),
+        eq(schema.channelMessages.status, 'suppressed_quiet_hours'),
+        gte(schema.channelMessages.createdAt, new Date(pendingSince.getTime() - 60 * 60_000)),
+      ),
+    )
+    .limit(1);
+  return receipt !== undefined;
+}
+
+/**
  * Keyed on the CONNECTION, the event and Google's `updated` stamp.
  *
  * The third component is what makes this feature honest about edits: a no-op re-sync
@@ -495,6 +522,17 @@ async function kidNoticeSweep(
     }
     owed.push({ ...placed, news, title: row.heldTitle, kidName: null });
   });
+  for (let at = 0; at < owed.length; at += 1) {
+    const placed = owed[at];
+    if (placed === undefined || placed.pendingSince === null) continue;
+    if (
+      await quietHoursCalendarDebt(database, familyId, parentUserId, placed.pendingSince)
+    ) {
+      placed.write('gate_refused:quiet_hours');
+      owed.splice(at, 1);
+      at -= 1;
+    }
+  }
   await auditRetiredDebts(database, familyId, integrationId, retired);
 
   const gates = await readKidNoticeGates(
@@ -867,6 +905,17 @@ export async function alertParentForCalendarChanges(
     }
     owed.push(placed);
   });
+  for (let at = 0; at < owed.length; at += 1) {
+    const placed = owed[at];
+    if (placed === undefined || placed.pendingSince === null) continue;
+    if (
+      await quietHoursCalendarDebt(database, familyId, parentUserId, placed.pendingSince)
+    ) {
+      placed.write('gate_refused:quiet_hours');
+      owed.splice(at, 1);
+      at -= 1;
+    }
+  }
 
   const offers = [
     ...offersOf(owed, integrationId, timeZone, now, writes, 'pending_outside_window').sort(

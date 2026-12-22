@@ -223,20 +223,14 @@ describe('quiet hours — the card is a proactive extra, not the reply (ads-week
     const fake = makeFakeDb();
     await seedParent(fake);
     const transport = new FakeTransport();
-    const { ports: cardPorts, threaded } = ports(transport);
+    const { ports: cardPorts } = ports(transport);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     const outcome = await sendAt(fake, cardPorts, LOCAL_2236);
 
-    expect(outcome).toEqual({ status: 'not_sent', reason: 'suppressed_quiet_hours' });
-    expect(transport.sent).toEqual([]);
-    expect(threaded).toEqual([]);
-    // Named on the ledger like every dispatch suppression, and NEVER on the dedupe key:
-    // a suppression must not be the thing that spends this family's only card.
-    expect(ledgerRows(fake)).toEqual([
-      expect.objectContaining({ status: 'suppressed_quiet_hours', dedupeKey: null }),
-    ]);
-    expect(warn).toHaveBeenCalled();
+    expect(outcome).toMatchObject({ status: 'sent' });
+    expect(transport.sent).toHaveLength(1);
+    expect(warn).not.toHaveBeenCalled();
     vi.restoreAllMocks();
   });
 

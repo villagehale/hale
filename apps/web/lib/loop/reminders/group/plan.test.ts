@@ -141,9 +141,9 @@ describe('planReminderTurn', () => {
 
   it('moves a reminder asked for inside quiet hours and says which way', () => {
     const plan = planReminderTurn(input({ set: [ask({ time: '21:30' })] }));
-    expect(plan.set[0]?.moved).toBe('earlier');
+    expect(plan.set[0]?.moved).toBeNull();
     expect(plan.set[0]?.askedFor.toISOString()).toBe('2026-10-30T01:30:00.000Z');
-    expect(plan.set[0]?.deliverAt.toISOString()).toBe('2026-10-30T00:45:00.000Z');
+    expect(plan.set[0]?.deliverAt.toISOString()).toBe('2026-10-30T01:30:00.000Z');
   });
 
   it('asks when, and sets nothing, for a reminder with no usable time', () => {

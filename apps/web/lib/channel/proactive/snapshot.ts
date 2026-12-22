@@ -1,5 +1,6 @@
 import { type Database, householdFamilyEvent, schema } from '@hale/db';
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, sql } from 'drizzle-orm';
+import { COVERED_BY_COMBINED_NOTICE, SENT_STATUSES } from '~/lib/channel/ledger';
 import { PROACTIVE_CATEGORY } from '~/lib/channel/outbound-gate';
 import { familyHasTeenager } from '~/lib/dashboard/trail-query';
 import { dayKeyOf, formatSnapshotLocalNow } from '~/lib/format/datetime';
@@ -560,6 +561,8 @@ export async function loadFamilySnapshot(
       direction: schema.channelMessages.direction,
       category: schema.channelMessages.category,
       createdAt: schema.channelMessages.createdAt,
+      status: schema.channelMessages.status,
+      errorCode: schema.channelMessages.errorCode,
     })
     .from(schema.channelMessages)
     .where(
@@ -573,7 +576,9 @@ export async function loadFamilySnapshot(
     .filter(
       (row) =>
         row.direction === 'out' &&
-        (PROACTIVE_CATEGORIES as readonly string[]).includes(row.category),
+        (PROACTIVE_CATEGORIES as readonly string[]).includes(row.category) &&
+        (SENT_STATUSES as readonly string[]).includes(row.status) &&
+        row.errorCode !== COVERED_BY_COMBINED_NOTICE,
     )
     .map((row) => ({
       at: row.createdAt.toISOString(),
