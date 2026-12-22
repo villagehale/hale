@@ -5,7 +5,12 @@ import { runTurn, turnDeadlineSignal } from '~/lib/channel/router/deadline';
 import type { ActivityPromise } from './commitment';
 import type { ActivityFinder, ActivityPick } from './lane';
 import type { BoundActivityReader } from './reader';
-import { LIVE_SEARCH_TAIL_MS, findActivitiesTool, promiseActivityFollowUpTool } from './tools';
+import {
+  LIVE_SEARCH_TAIL_MS,
+  MIN_INLINE_SEARCH_MS,
+  findActivitiesTool,
+  promiseActivityFollowUpTool,
+} from './tools';
 
 /**
  * THE TWO VERBS AT THEIR BOUNDARY — what the model may make happen, and what it may not.
@@ -654,6 +659,53 @@ describe('a live search leaves a tail for the reply (VIL-936)', () => {
     expect(result).toEqual({ found: false, reason: 'over_budget' });
     expect(seen).toEqual([]);
     expect(promised).toEqual([{ subject: 'toddler gymnastics', childId: null }]);
+  });
+
+  it('still searches when a Gemini find has already spent ~40s of the 90s deadline', async () => {
+    // Prod turn ea210c8b, 2026-12-21: nine Gemini calls had used ~40s, so ~50s
+    // remained. The old tail (reply + claim read + send) plus the minimum search
+    // was 52s, so the search was skipped and the turn had nothing to answer with.
+    const options: unknown[] = [];
+    const marks: boolean[] = [];
+    const tool = findActivitiesTool({
+      reader: reader(),
+      finder: {
+        async find(_query, findOptions) {
+          options.push(findOptions);
+          return { found: true, picks: [PICK] };
+        },
+      },
+      onPromise: () => {},
+      onSearch: (active) => {
+        marks.push(active);
+      },
+    });
+    await runTurn(turnDeadlineSignal(50_000), () => call(tool, { subject: 'beginner skating' }));
+    const passed = options[0] as { budgetMs?: number };
+    expect(options).toHaveLength(1);
+    expect(passed.budgetMs).toBeGreaterThanOrEqual(MIN_INLINE_SEARCH_MS);
+    expect(passed.budgetMs).toBeLessThanOrEqual(50_000 - LIVE_SEARCH_TAIL_MS);
+    expect(marks).toEqual([true, false]);
+  });
+
+  it('does not start a search the turn cannot finish and still answer', async () => {
+    const seen: unknown[] = [];
+    const marks: boolean[] = [];
+    const tool = findActivitiesTool({
+      reader: reader(),
+      finder: fakeFinder(seen),
+      onPromise: () => {},
+      onSearch: (active) => {
+        marks.push(active);
+      },
+    });
+    const tooShort = LIVE_SEARCH_TAIL_MS + MIN_INLINE_SEARCH_MS - 1;
+    const result = await runTurn(turnDeadlineSignal(tooShort), () =>
+      call(tool, { subject: 'toddler gymnastics' }),
+    );
+    expect(result).toEqual({ found: false, reason: 'over_budget' });
+    expect(seen).toEqual([]);
+    expect(marks).toEqual([]);
   });
 
   it('passes the search the time left after the reply tail', async () => {

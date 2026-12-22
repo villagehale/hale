@@ -531,6 +531,11 @@ function stoppedForBudget(budget?: AbortSignal, turn?: AbortSignal): boolean {
  * stamped; zero or several stamp nothing, because a guess between two pages would be the
  * invented link this lane refuses to send.
  */
+/** Title plus URL. A registration page often titles itself "Register" and puts the program in the path. */
+function hitMatch(hit: { url: string; title: string }): { url: string; text: string } {
+  return { url: hit.url, text: `${hit.title} ${hit.url}` };
+}
+
 function squash(value: string): string {
   return value
     .toLowerCase()
@@ -600,9 +605,7 @@ export function stampRegistrationPlatformUrl(
   return uniqueMatch(
     squash(pick.sourceName),
     needles,
-    searchHits
-      .filter((hit) => registrationPlatformUrl(hit.url))
-      .map((hit) => ({ url: hit.url, text: hit.title })),
+    searchHits.filter((hit) => registrationPlatformUrl(hit.url)).map(hitMatch),
   );
 }
 
@@ -615,11 +618,7 @@ export function stampReadPageUrl(
   if (needles.length === 0) return null;
   return (
     uniqueMatch(squash(pick.sourceName), needles, pages) ??
-    uniqueMatch(
-      squash(pick.sourceName),
-      needles,
-      searchHits.map((hit) => ({ url: hit.url, text: hit.title })),
-    )
+    uniqueMatch(squash(pick.sourceName), needles, searchHits.map(hitMatch))
   );
 }
 

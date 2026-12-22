@@ -217,24 +217,28 @@ describe('the activity question is answered', { timeout: RECORD_TIMEOUT }, () =>
     searched: string[];
   } {
     const searched: string[] = [];
-    let call = -1;
+    // One entry per compose, not per ground. A budgeted find can run several
+    // searches in parallel and then compose once; counting grounds made the
+    // second leg look like the next find and compose received no picks.
+    let composed = 0;
     // biome-ignore lint/suspicious/noExplicitAny: a fixture standing in for the web
     async function turn(req: any) {
       if (isStage(req, 'activity_picks', 'picks')) {
+        const picks = picksByCall[composed] ?? [];
+        composed += 1;
         return {
-          content: [{ type: 'text', text: JSON.stringify({ picks: picksByCall[call] ?? [] }) }],
+          content: [{ type: 'text', text: JSON.stringify({ picks }) }],
           usage: { input_tokens: 10, output_tokens: 10 },
           stop_reason: 'end_turn',
         };
       }
-      call += 1;
       searched.push(req.messages?.[0]?.content as string);
       return {
         content: [
           { type: 'text', text: 'Read the fall schedule and registration pages.' },
           {
             type: 'web_search_tool_result',
-            tool_use_id: `srvtu_${call}`,
+            tool_use_id: `srvtu_${searched.length}`,
             content: [
               {
                 type: 'web_search_result',
@@ -733,7 +737,13 @@ describe('the activity question is answered', { timeout: RECORD_TIMEOUT }, () =>
     // The incident's actual reply. There is no `do_a_search` verb and there never was —
     // now there is a real one, so the offer is not the answer.
     expect(reply).not.toMatch(/want me to do a search/i);
-    expect(web.searched).toHaveLength(1);
+    // One find can run several parallel searches when the turn can fund them.
+    // The incident was that Hale offered a search and never ran one.
+    expect(web.searched.length).toBeGreaterThan(0);
+    for (const sent of web.searched) {
+      expect(JSON.parse(sent)).toMatchObject({ town: FIXTURE_FIND_TOWN });
+      expect(sent.toLowerCase()).toContain('cartwheel');
+    }
     // A missing price is not a reason to withhold the find (rule: never go quiet).
     expect(reply).not.toMatch(/couldn't confirm|can't confirm|unable to/i);
 
