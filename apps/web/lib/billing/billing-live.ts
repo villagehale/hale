@@ -1,7 +1,9 @@
 import { type Database, schema } from '@hale/db';
 import { and, eq, sql } from 'drizzle-orm';
+import { founderFamilyIdOrNull } from '~/lib/analytics/founder-family';
 import { alertBillingTierMismatch } from '~/lib/monitoring/billing-tier-alert';
 import type { OpsPageOutcome } from '~/lib/monitoring/ops-slack';
+import { isPermanentCompFamily } from './comp-entitlement';
 import { stripeBillingRevokeEnabled, stripeRefundEndsSubscriptionEnabled } from './flags.js';
 
 /**
@@ -53,9 +55,11 @@ export type ReconcileBillingTiersResult =
     };
 
 interface MismatchRow {
+  family_id: string;
   plan_tier: string;
   stripe_customer_id: string | null;
   last_stripe_tier: string | null;
+  last_comp_source: string | null;
 }
 
 function rowsOf(result: unknown): MismatchRow[] {
@@ -79,7 +83,8 @@ export async function reconcileBillingTiers(
   if (!stripeBillingRevokeEnabled(env)) return { status: 'flag_off' };
 
   const result = await database.execute(sql`
-    select f.plan_tier,
+    select f.id as family_id,
+           f.plan_tier,
            f.stripe_customer_id,
            (
              select a.after->>'planTier'
@@ -89,7 +94,15 @@ export async function reconcileBillingTiers(
                and a.after->>'source' = 'stripe'
              order by a.occurred_at desc
              limit 1
-           ) as last_stripe_tier
+           ) as last_stripe_tier,
+           (
+             select a.after->>'source'
+             from audit_log a
+             where a.family_id = f.id
+               and a.action_taken = 'family_plan_comped'
+             order by a.occurred_at desc
+             limit 1
+           ) as last_comp_source
     from families f
     where f.plan_tier in ('plus', 'family')
        or f.stripe_customer_id is not null
@@ -100,11 +113,18 @@ export async function reconcileBillingTiers(
     paidWithoutCustomer: 0,
     revokeUnresolved: 0,
   };
+  const founderFamilyId = await founderFamilyIdOrNull(database);
   for (const row of rowsOf(result)) {
     const paidTier = row.plan_tier === 'plus' || row.plan_tier === 'family';
     const lastPaid = row.last_stripe_tier === 'plus' || row.last_stripe_tier === 'family';
+    const founderComped =
+      isPermanentCompFamily(row.family_id) ||
+      (founderFamilyId !== null && row.family_id === founderFamilyId) ||
+      row.last_comp_source === 'founder';
     if (row.plan_tier === 'free' && lastPaid) mismatches.freeDespitePaid += 1;
-    if (paidTier && row.last_stripe_tier === 'free') mismatches.paidDespiteRevoke += 1;
+    if (paidTier && row.last_stripe_tier === 'free' && !founderComped) {
+      mismatches.paidDespiteRevoke += 1;
+    }
     if (paidTier && !row.stripe_customer_id) mismatches.paidWithoutCustomer += 1;
   }
   const unresolved = await database.execute(sql`

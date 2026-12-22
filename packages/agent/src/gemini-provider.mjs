@@ -255,7 +255,37 @@ function fetchResultText(block) {
   return `${result.url ?? ''}\n${typeof data === 'string' ? data.slice(0, 8000) : ''}`.trim();
 }
 
-async function contentParts(message, toolNames, fetchImpl) {
+/** Replay a prior tool turn as text when this request offers no tools.
+ * Gemini returns MALFORMED_FUNCTION_CALL if history still carries functionCall
+ * parts and the request declares no functions. */
+function toolHistoryText(kind, name, payload) {
+  return kind === 'call'
+    ? `Previous tool call ${name}: ${payload}`
+    : `Previous tool result ${name}: ${payload}`;
+}
+
+function toolLessGeminiPart(part) {
+  if (part?.functionCall) {
+    const name = part.functionCall.name ?? 'tool';
+    return {
+      text: toolHistoryText('call', name, JSON.stringify(part.functionCall.args ?? {})),
+    };
+  }
+  if (part?.functionResponse) {
+    const name = part.functionResponse.name ?? 'tool';
+    const response = part.functionResponse.response ?? {};
+    const payload =
+      typeof response.result === 'string'
+        ? response.result
+        : typeof response.error === 'string'
+          ? response.error
+          : JSON.stringify(response);
+    return { text: toolHistoryText('result', name, payload) };
+  }
+  return part;
+}
+
+async function contentParts(message, toolNames, fetchImpl, toolLess) {
   const content = message.content;
   if (typeof content === 'string') return content === '' ? [] : [{ text: content }];
   if (!Array.isArray(content)) return [];
@@ -264,7 +294,7 @@ async function contentParts(message, toolNames, fetchImpl) {
   for (const block of content) {
     if (!block || typeof block !== 'object') continue;
     if (block[GEMINI_PART]) {
-      parts.push(block[GEMINI_PART]);
+      parts.push(toolLess ? toolLessGeminiPart(block[GEMINI_PART]) : block[GEMINI_PART]);
       continue;
     }
     switch (block.type) {
@@ -283,6 +313,12 @@ async function contentParts(message, toolNames, fetchImpl) {
       }
       case 'tool_use':
         toolNames.set(block.id, block.name);
+        if (toolLess) {
+          parts.push({
+            text: toolHistoryText('call', block.name, JSON.stringify(block.input ?? {})),
+          });
+          break;
+        }
         parts.push({
           functionCall: { id: block.id, name: block.name, args: block.input ?? {} },
           thoughtSignature: block[GEMINI_SIGNATURE] ?? DUMMY_SIGNATURE,
@@ -291,13 +327,17 @@ async function contentParts(message, toolNames, fetchImpl) {
       case 'tool_result': {
         const name = toolNames.get(block.tool_use_id) ?? 'tool';
         const text = toolResultText(block.content);
-        parts.push({
-          functionResponse: {
-            id: block.tool_use_id,
-            name,
-            response: block.is_error ? { error: text } : { result: text },
-          },
-        });
+        if (toolLess) {
+          parts.push({ text: toolHistoryText('result', name, text) });
+        } else {
+          parts.push({
+            functionResponse: {
+              id: block.tool_use_id,
+              name,
+              response: block.is_error ? { error: text } : { result: text },
+            },
+          });
+        }
         if (Array.isArray(block.content)) {
           for (const inner of block.content) {
             if (inner?.type === 'image' || inner?.type === 'document') {
@@ -326,9 +366,13 @@ async function contentParts(message, toolNames, fetchImpl) {
   return parts;
 }
 
-function toolConfigFor(choice, hasFunctions, mixed) {
+function toolConfigFor(choice, hasFunctions, mixed, toolLess) {
   const config = {};
-  if (hasFunctions && choice && typeof choice === 'object') {
+  // A tool-less fast reply / rewrite still sees a skill that names tools. Without
+  // mode NONE, Gemini tries to call a function that was not declared and returns
+  // MALFORMED_FUNCTION_CALL with an empty candidate.
+  if (toolLess) config.functionCallingConfig = { mode: 'NONE' };
+  else if (hasFunctions && choice && typeof choice === 'object') {
     if (choice.type === 'any') config.functionCallingConfig = { mode: 'ANY' };
     else if (choice.type === 'none') config.functionCallingConfig = { mode: 'NONE' };
     else if (choice.type === 'tool' && choice.name) {
@@ -344,9 +388,11 @@ export async function geminiRequestBody(params, options = {}) {
   const model = params.model;
   const toolNames = new Map();
   const contents = [];
+  const tools = Array.isArray(params.tools) ? params.tools : [];
+  const toolLess = tools.length === 0;
   for (const message of params.messages ?? []) {
     const role = message.role === 'assistant' ? 'model' : 'user';
-    const parts = await contentParts(message, toolNames, fetchImpl);
+    const parts = await contentParts(message, toolNames, fetchImpl, toolLess);
     if (parts.length === 0) continue;
     const last = contents[contents.length - 1];
     if (last && last.role === role) last.parts.push(...parts);
@@ -358,7 +404,6 @@ export async function geminiRequestBody(params, options = {}) {
   const system = systemParts(params.system);
   if (system.length > 0) body.systemInstruction = { parts: system };
 
-  const tools = Array.isArray(params.tools) ? params.tools : [];
   const functions = tools
     .filter((tool) => !isServerTool(tool) && tool?.name)
     .map((tool) => ({
@@ -377,6 +422,7 @@ export async function geminiRequestBody(params, options = {}) {
     params.tool_choice,
     functions.length > 0,
     functions.length > 0 && (wantsSearch || wantsFetch),
+    toolLess,
   );
   if (toolConfig) body.toolConfig = toolConfig;
 

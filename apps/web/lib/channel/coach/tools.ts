@@ -245,7 +245,7 @@ export interface ChannelCoachToolArgs {
   recordActivityLinks?: (links: readonly { title: string; url: string }[]) => void;
   /** Every pick the live search handed over, including one with no page. */
   recordFinds?: (finds: readonly { title: string; url: string | null }[]) => void;
-  /** True while `find_activities` is inside the live search. */
+  /** True while `find_activities` or `search_village` is inside the live search. */
   onActivitySearch?: (active: boolean) => void;
   /** A live reading's source page: linked, but not a find (the find gate does not read it). */
   recordReadingLinks?: (links: readonly { title: string; url: string }[]) => void;

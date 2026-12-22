@@ -9,6 +9,7 @@ import type {
   CoachFindSearchTiming,
   SearchVillageMeasure,
 } from '~/lib/channel/coach/find-search-timing';
+import { createTurnOfferLedger } from '~/lib/channel/coach/tools';
 import type { NamedAreaReader } from '~/lib/channel/named-area';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
 import { searchVillageTool } from './tools';
@@ -50,9 +51,17 @@ async function search(
   input: unknown = {},
   areaReader?: NamedAreaReader,
   measure?: SearchVillageMeasure,
+  onSearch?: (active: boolean) => void,
 ) {
   return invokeTool(
-    searchVillageTool(db.database, recorder, finder, areaReader, measure ?? { record: () => {} }),
+    searchVillageTool(
+      db.database,
+      recorder,
+      finder,
+      areaReader,
+      measure ?? { record: () => {} },
+      onSearch,
+    ),
     input,
     { familyId, actor: 'test' },
     { writeAudit: async () => {} },
@@ -461,5 +470,64 @@ describe('coach_find_search_timing on search_village', () => {
     });
     expect(hung.candidates).toHaveLength(2);
     warn.mockRestore();
+  });
+});
+
+describe('search_village latches the turn live-search mark', () => {
+  const second: ActivityPick = {
+    ...pick,
+    name: 'Harvest fair',
+    sourceName: 'Fairgrounds',
+    sourceUrl: 'https://fair.example/harvest',
+  };
+
+  it('sets liveSearchStarted when the radar finder runs', async () => {
+    const familyId = await household();
+    const ledger = createTurnOfferLedger();
+    const find = vi.fn<ActivityFinder['find']>().mockResolvedValue({
+      found: true,
+      picks: [pick, second],
+    });
+
+    await search(familyId, { find }, undefined, {}, undefined, { record: () => {} }, (active) => {
+      ledger.noteLiveSearch(active);
+    });
+
+    expect(find).toHaveBeenCalledTimes(1);
+    expect(ledger.liveSearchStarted()).toBe(true);
+  });
+
+  it('sets liveSearchStarted when a short radar tops up with a live search', async () => {
+    const familyId = await household();
+    const ledger = createTurnOfferLedger();
+    let calls = 0;
+    const marks: boolean[] = [];
+    const find = vi.fn<ActivityFinder['find']>(async () => {
+      calls += 1;
+      expect(ledger.liveSearchStarted()).toBe(true);
+      return calls === 1 ? { found: true, picks: [pick] } : { found: true, picks: [second] };
+    });
+
+    await search(familyId, { find }, undefined, {}, undefined, { record: () => {} }, (active) => {
+      marks.push(active);
+      ledger.noteLiveSearch(active);
+    });
+
+    expect(find).toHaveBeenCalledTimes(2);
+    expect(marks).toEqual([true, false, true, false]);
+    expect(ledger.liveSearchStarted()).toBe(true);
+  });
+
+  it('does not latch when the family has no place to search', async () => {
+    const familyId = await household(false, null);
+    const ledger = createTurnOfferLedger();
+    const find = vi.fn<ActivityFinder['find']>();
+
+    await search(familyId, { find }, undefined, {}, undefined, { record: () => {} }, (active) => {
+      ledger.noteLiveSearch(active);
+    });
+
+    expect(find).not.toHaveBeenCalled();
+    expect(ledger.liveSearchStarted()).toBe(false);
   });
 });
