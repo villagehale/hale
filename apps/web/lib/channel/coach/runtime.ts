@@ -994,10 +994,10 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
       const context = {
         ...familyContext,
         channel: 'sms' as const,
+        nowIso: now.toISOString(),
         // TODAY WHERE THE FAMILY LIVES, AND ITS WEATHER (VIL-435). Facts for the model to
         // reason over (a holiday there? a day for indoors?), never a filter and never
-        // copy. Each key is absent when unknown. The clock itself is appended after the
-        // stable family fields so a later minute does not rewrite the prefix.
+        // copy. Each key is absent when unknown.
         ...localDay,
         // What Hale is holding an answer for, in Hale's own words (see ChannelTurn). A
         // FACT about state, handed to the model the same way the family's schedule is —
@@ -1042,7 +1042,6 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         ...(unread.length > 0 || (familyContext.unread?.length ?? 0) > 0
           ? { unread: [...unread, ...(familyContext.unread ?? [])] }
           : {}),
-        nowIso: now.toISOString(),
       };
       const media = await mediaRead;
       if (media.unwatched.length > 0) {

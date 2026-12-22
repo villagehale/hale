@@ -26,7 +26,7 @@ import {
   makeCost,
   noteUsage,
   totalUsd,
-  withoutMessageCacheMarkers,
+  canonicalEvalMessages,
 } from './lib/harness.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -113,7 +113,7 @@ function cachedAgentClient(tag, cachedOnly, getClient, cost) {
           model: request.model,
           system: request.system,
           tools: request.tools,
-          messages: withoutMessageCacheMarkers(request.messages),
+          messages: canonicalEvalMessages(request.messages),
           max_tokens: request.max_tokens,
           thinking: request.thinking,
           output_config: request.output_config,

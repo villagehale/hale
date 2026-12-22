@@ -32,7 +32,7 @@ import {
   priceRates,
   reportEvalGeneration,
   withoutCacheTtl,
-  withoutMessageCacheMarkers,
+  canonicalEvalMessages,
   wrapEvalAnthropic,
 } from './lib/harness.mjs';
 
@@ -101,7 +101,7 @@ function cachingClient({ cachedOnly, cost }) {
       create: async (request) => {
         const canonical = JSON.stringify({
           ...request,
-          messages: withoutMessageCacheMarkers(request.messages),
+          messages: canonicalEvalMessages(request.messages),
         });
         const key = cacheKey(canonical);
         const cached = await cacheGet(key);

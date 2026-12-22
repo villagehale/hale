@@ -491,6 +491,53 @@ describe('createGeminiClient', () => {
     expect(first.contents[0].parts[0].text).toContain('nowIso');
   });
 
+  it('sends family context with the transcript ahead of the clock and question', async () => {
+    const recorded = JSON.stringify({
+      parentName: 'Sam',
+      memoryBrief: {
+        status: 'ok',
+        text: 'memory_brief status=ok',
+        asOf: '2026-12-22T17:10:00.000Z',
+        digestFreshness: 'fresh',
+      },
+      transcript: [{ role: 'user', content: 'Any swim this weekend?' }],
+      question: 'Any swim this weekend?',
+      nowIso: '2026-12-22T17:10:00.000Z',
+    });
+    const body = (await geminiRequestBody({
+      model: 'gemini-4-hydrogen',
+      max_tokens: 50,
+      messages: [{ role: 'user', content: recorded }],
+    })) as Loose;
+    const sent = body.contents[0].parts[0].text as string;
+    expect(sent).not.toBe(recorded);
+    expect(sent.indexOf('"transcript"')).toBeLessThan(sent.indexOf('"memoryBrief"'));
+    expect(sent.indexOf('"memoryBrief"')).toBeLessThan(sent.indexOf('"nowIso"'));
+    expect(sent.indexOf('"nowIso"')).toBeLessThan(sent.indexOf('"question"'));
+    expect(JSON.parse(sent)).toEqual(JSON.parse(recorded));
+  });
+
+  it('sends intake context with recentTurns ahead of parentWords', async () => {
+    const recorded = JSON.stringify({
+      step: 'help',
+      parentWords: 'what can you do?',
+      recentTurns: [{ role: 'hale', body: 'Hi, I am Hale.' }],
+      facts: {
+        scheduled: [],
+        today: { date: '2026-12-22', label: 'Tuesday' },
+      },
+    });
+    const body = (await geminiRequestBody({
+      model: 'gemini-4-hydrogen',
+      max_tokens: 50,
+      messages: [{ role: 'user', content: recorded }],
+    })) as Loose;
+    const sent = body.contents[0].parts[0].text as string;
+    expect(sent.indexOf('"recentTurns"')).toBeLessThan(sent.indexOf('"parentWords"'));
+    expect(sent.indexOf('"scheduled"')).toBeLessThan(sent.indexOf('"today"'));
+    expect(JSON.parse(sent)).toEqual(JSON.parse(recorded));
+  });
+
   it('maps a 429 to the SDK RateLimitError after its retry', async () => {
     const { calls, impl } = fakeFetch(() => json({ error: { message: 'quota' } }, 429));
     const client = createGeminiClient({ apiKey: 'k', fetch: impl, maxRetries: 1 });

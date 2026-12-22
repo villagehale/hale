@@ -72,7 +72,7 @@ export interface MemoryBrief {
 }
 
 export function unavailableMemoryBrief(): MemoryBrief {
-  return { status: 'unavailable', text: '', digestFreshness: 'unavailable', asOf: null };
+  return { status: 'unavailable', text: '', asOf: null, digestFreshness: 'unavailable' };
 }
 
 interface BriefFact {
@@ -266,8 +266,8 @@ export function renderMemoryBrief(input: RenderMemoryBriefInput): MemoryBrief {
   return {
     status,
     text,
-    digestFreshness: digestFreshnessLabel,
     asOf: input.now.toISOString(),
+    digestFreshness: digestFreshnessLabel,
   };
 }
 

@@ -166,7 +166,7 @@ import {
   noteUsage,
   readModelIds,
   totalUsd,
-  withoutMessageCacheMarkers,
+  canonicalEvalMessages,
 } from './lib/harness.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
 import { expandSyntheticFixtures } from './lib/model-matrix-fixtures.mjs';
@@ -1309,6 +1309,9 @@ function channelContext(fixture, compact, severed, helpLines) {
     // VIL-429: a fixture that holds a fact Hale read in email or the calendar carries it
     // here, `seenIn` and all; every other fixture keeps the empty list it recorded with.
     memoryFacts: fixture.memoryFacts ?? [],
+    // Absent on the standing corpus. A present brief is part of this turn's context
+    // only, so other recordings keep the key set they were hashed with.
+    ...(fixture.memoryBrief ? { memoryBrief: fixture.memoryBrief } : {}),
     recentEpisodes: [],
     // The thread so far, THROUGH THE REAL COMPACTOR — verbatim tail plus the digest of
     // what it dropped, exactly the two fields loadAgentContext puts on the context. This
@@ -1317,17 +1320,13 @@ function channelContext(fixture, compact, severed, helpLines) {
     // fit inside any window. Load-bearing for a text that does not stand on its own, and
     // a bare "Yes, please" is only placeable against the message it is answering.
     ...thread,
-    // Absent on the standing corpus. A present brief is part of this turn's context
-    // only, so other recordings keep the key set they were hashed with. After the
-    // transcript so a later as_of does not rewrite the thread prefix.
-    ...(fixture.memoryBrief ? { memoryBrief: fixture.memoryBrief } : {}),
+    question: fixture.text,
     intent: null,
     sourceNote: null,
     channel: 'sms',
     // No appLink, mirroring the runtime: the model is handed no URL, so a link in a
     // reply is one it composed — and the skill's standing rule is that a URL it was
     // not given is a URL it invented.
-    question: fixture.text,
     nowIso: (fixture.now ? new Date(fixture.now) : NOW).toISOString(),
     // Standing fixtures get main's family-local day (#1190). A `findTurnPrompt` fixture
     // keeps the Sunday clock it was recorded on, so those two keys stay put.
@@ -1381,7 +1380,7 @@ function makeCachedAgentClient(
           model: request.model,
           system: request.system,
           tools: request.tools,
-          messages: withoutMessageCacheMarkers(request.messages),
+          messages: canonicalEvalMessages(request.messages),
           max_tokens: request.max_tokens,
           thinking: request.thinking,
           output_config: request.output_config,

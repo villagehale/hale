@@ -385,13 +385,13 @@ export function agentContextUnread(
     focusedChild: null,
     stages: [],
     memoryFacts: [],
+    memoryBrief: unavailableMemoryBrief(),
     recentEpisodes: [],
     transcript: thread.transcript,
     transcriptSummary: thread.transcriptSummary,
-    memoryBrief: unavailableMemoryBrief(),
+    question: input.question,
     intent: input.intent,
     sourceNote: input.sourceNote,
-    question: input.question,
     unread: [...unread],
   };
 }
@@ -564,6 +564,7 @@ export async function loadAgentContext(
         },
       ];
     }),
+    memoryBrief,
     recentEpisodes: episodeRows.map((r) => ({
       childId: r.childId,
       occurredAt: r.occurredAt.toISOString(),
@@ -572,10 +573,9 @@ export async function loadAgentContext(
     })),
     transcript: thread.transcript,
     transcriptSummary: thread.transcriptSummary,
-    memoryBrief,
+    question: input.question,
     intent: input.intent,
     sourceNote: input.sourceNote,
-    question: input.question,
     ...(unread.length > 0 ? { unread } : {}),
   };
 }

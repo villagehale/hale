@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { orderAgentContext, serializeAgentContext } from './prompt-prefix.js';
+import {
+  canonicalAgentContextJson,
+  canonicalEvalUserContent,
+  orderAgentContext,
+  serializeAgentContext,
+  serializeFriendVoiceContext,
+} from './prompt-prefix.js';
 
 function brief(nowIso: string) {
   return {
@@ -123,5 +129,50 @@ describe('serializeAgentContext', () => {
     );
     const briefJson = json.slice(json.indexOf('"memoryBrief"'), json.indexOf('"question"'));
     expect(briefJson.indexOf('"asOf"')).toBeGreaterThan(briefJson.indexOf('"text"'));
+  });
+
+  it('canonical eval JSON keeps the builder insertion order', () => {
+    const context = coachTurn({
+      nowIso: '2026-12-22T17:10:00.000Z',
+      question: 'Any swim this weekend?',
+      transcript: [{ role: 'user', content: 'Any swim this weekend?' }],
+      localTime: '12:10',
+    });
+    expect(canonicalAgentContextJson(context)).toBe(JSON.stringify(context));
+    expect(canonicalAgentContextJson(context)).not.toBe(serializeAgentContext(context));
+  });
+});
+
+describe('serializeFriendVoiceContext', () => {
+  it('puts recentTurns ahead of parentWords without dropping facts', () => {
+    const context = {
+      step: 'help',
+      parentWords: 'what can you do?',
+      recentTurns: [{ role: 'hale', body: 'Hi, I am Hale.' }],
+      facts: {
+        scheduled: [],
+        today: { date: '2026-12-22', label: 'Tuesday' },
+      },
+    };
+    const json = serializeFriendVoiceContext(context);
+    expect(JSON.parse(json)).toEqual(context);
+    expect(json.indexOf('"recentTurns"')).toBeLessThan(json.indexOf('"parentWords"'));
+    expect(json.indexOf('"scheduled"')).toBeLessThan(json.indexOf('"today"'));
+  });
+
+  it('hashes Gemini field order as the recorded insertion order', () => {
+    const recorded = JSON.stringify({
+      step: 'help',
+      parentWords: 'what can you do?',
+      recentTurns: [{ role: 'hale', body: 'Hi, I am Hale.' }],
+      facts: {
+        today: { date: '2026-12-22', label: 'Tuesday' },
+        scheduled: [],
+      },
+    });
+    const geminiOrder = serializeFriendVoiceContext(JSON.parse(recorded));
+    expect(geminiOrder).not.toBe(recorded);
+    expect(canonicalEvalUserContent(geminiOrder)).toBe(recorded);
+    expect(canonicalEvalUserContent(recorded)).toBe(recorded);
   });
 });

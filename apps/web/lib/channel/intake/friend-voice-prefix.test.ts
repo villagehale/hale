@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { serializeFriendVoiceContext } from '@hale/agent';
 import { type FriendVoiceInput, friendVoiceContext } from './friend-voice';
 
 function sha(value: string): string {
@@ -51,7 +52,7 @@ describe('friendVoiceContext cache prefix', () => {
 
   it('shares a prefix through recentTurns when only the latest message changes', () => {
     const history = [{ role: 'hale' as const, body: 'Hi, I am Hale.' }];
-    const first = JSON.stringify(
+    const first = serializeFriendVoiceContext(
       friendVoiceContext(
         blank({
           step: 'help',
@@ -62,7 +63,7 @@ describe('friendVoiceContext cache prefix', () => {
         }),
       ),
     );
-    const second = JSON.stringify(
+    const second = serializeFriendVoiceContext(
       friendVoiceContext(
         blank({
           step: 'help',

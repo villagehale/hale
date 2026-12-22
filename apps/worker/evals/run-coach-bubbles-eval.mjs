@@ -63,7 +63,7 @@ import {
   noteUsage,
   readJudgeModel,
   totalUsd,
-  withoutMessageCacheMarkers,
+  canonicalEvalMessages,
 } from './lib/harness.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
 import {
@@ -236,7 +236,7 @@ function cachedAgentClient(tag, cachedOnly, getClient, cost) {
           model: request.model,
           system: request.system,
           tools: request.tools,
-          messages: withoutMessageCacheMarkers(request.messages),
+          messages: canonicalEvalMessages(request.messages),
           max_tokens: request.max_tokens,
           thinking: request.thinking,
           output_config: request.output_config,

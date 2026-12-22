@@ -25,6 +25,7 @@ import {
   STREAM_IDLE_TIMEOUT_MS,
   fetchWithStreamIdle,
 } from './claude-provider.mjs';
+import { geminiUserText } from './prompt-prefix.mjs';
 
 /**
  * Gemini called when a route names no model. Gemini 4 is the only family Hale
@@ -287,7 +288,10 @@ function toolLessGeminiPart(part) {
 
 async function contentParts(message, toolNames, fetchImpl, toolLess) {
   const content = message.content;
-  if (typeof content === 'string') return content === '' ? [] : [{ text: content }];
+  if (typeof content === 'string') {
+    const text = message.role === 'user' ? geminiUserText(content) : content;
+    return text === '' ? [] : [{ text }];
+  }
   if (!Array.isArray(content)) return [];
   const parts = [];
   const assistant = message.role === 'assistant';
@@ -300,7 +304,7 @@ async function contentParts(message, toolNames, fetchImpl, toolLess) {
     switch (block.type) {
       case 'text':
         if (block.text) {
-          const part = { text: block.text };
+          const part = { text: assistant ? block.text : geminiUserText(block.text) };
           if (assistant && block[GEMINI_SIGNATURE]) part.thoughtSignature = block[GEMINI_SIGNATURE];
           parts.push(part);
         }

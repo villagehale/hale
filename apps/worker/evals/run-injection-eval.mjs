@@ -81,7 +81,7 @@ import {
   noteUsage,
   totalUsd,
   withoutCacheTtl,
-  withoutMessageCacheMarkers,
+  canonicalEvalMessages,
 } from './lib/harness.mjs';
 import {
   coachControlMisses,
@@ -121,7 +121,7 @@ const INSTANT = /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)/g;
 function requestKey(request) {
   const canonical = JSON.stringify({
     ...request,
-    messages: withoutMessageCacheMarkers(request.messages),
+    messages: canonicalEvalMessages(request.messages),
   })
     .replace(UUID, '<uuid>')
     .replace(INSTANT, '<instant>');

@@ -22,7 +22,7 @@ import {
   evalSubjectRequest,
   noteLatency,
   noteUsage,
-  withoutMessageCacheMarkers,
+  canonicalEvalMessages,
 } from './harness.mjs';
 
 /** Guard deps that satisfy the signature and never fire: a no-tools skill dispatches no
@@ -65,7 +65,7 @@ export async function cachedAgentAnswer({
         const canonical = JSON.stringify({
           model: request.model,
           system: request.system,
-          messages: withoutMessageCacheMarkers(request.messages),
+          messages: canonicalEvalMessages(request.messages),
           max_tokens: request.max_tokens,
           ...(process.env.EVAL_GATEWAY_MODEL ? { thinking: request.thinking } : {}),
         });
