@@ -199,10 +199,6 @@
     "file": "coach-find-day.md",
     "sha256": "b959bd6d79cb479579ad54ac239e584c7a75f433dd69ca2ffe7f9663928c0d9b"
   },
-  "coach-find-openings.md": {
-    "file": "coach-find-openings.md",
-    "sha256": "db1a67adb06b384052eb0f7f4429d0113113d077739caf61a6d2b125accbd460"
-  },
   "coach-find-private.md": {
     "file": "coach-find-private.md",
     "sha256": "bc99f01663dc3672c87e1ccdb7763f243c54e944d8292012d840228ac8aec49f"
