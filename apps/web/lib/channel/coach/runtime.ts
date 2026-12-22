@@ -104,6 +104,7 @@ import {
   currentCutover,
   currentTurnSignal,
   holdTurnForTail,
+  turnQuerySignal,
   turnSignalAborted,
   whenAborted,
 } from '~/lib/channel/router/deadline';
@@ -179,6 +180,7 @@ import {
   createFindTurnReader,
 } from './find-private';
 import { type FindReplyGate, judgeWholeFindReply } from './find-reasoning-judge';
+import { FIND_REASONING_REJECTION, citeNamedFinds, draftNamesHandedFind } from './find-reply';
 import { GmailDraftNoticeUnsent } from './gmail-draft-notice';
 import {
   type GmailDraftNoticeBox,
@@ -465,8 +467,9 @@ export interface ChannelCoachPorts {
    * VIL-524. On a nearby-find turn, after the model writes, this decides whether
    * the whole reply is internal reasoning. Required: production wires the model
    * judge, and a scripted coach passes `findReplyNotJudged`, which sends the draft
-   * and logs `not_configured` (rule #11). A judge that withholds or fails sends
-   * nothing. The judge does not rewrite parent text.
+   * and logs `not_configured` (rule #11). A judge that withholds gets one
+   * rewrite; a second withhold, or a judge that failed, sends nothing. The
+   * judge itself does not rewrite parent text.
    */
   judgeFindReply(draft: string): Promise<FindReplyGate>;
   /**
@@ -934,6 +937,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         [
           ...offeredThisTurn.read().flatMap((item) => (item.url ? [item.url] : [])),
           ...offeredThisTurn.links().map((link) => link.url),
+          ...offeredThisTurn.finds().flatMap((find) => (find.url ? [find.url] : [])),
         ].map((url) => ({ ref: linkRef(url), url }));
 
       // VIL-566: the household-group addendum rides only when the fact does, so every
@@ -1292,10 +1296,19 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               };
               const turnSignal = currentTurnSignal();
               const cutover = currentCutover();
-              // The slow path stops at the cutover. The turn signal stays open: the fast
-              // reply and the send still have to finish.
-              const slowSignal =
-                turnSignal && cutover ? AbortSignal.any([turnSignal, cutover.signal]) : turnSignal;
+              // Cutover does not abort the slow path by itself. A live search that has
+              // started is the answer; aborting it for a tool-less reply is how a find
+              // was withheld (prod 2026-12-21). `slowStop` fires only when the fast
+              // reply is actually taken. The query signal stays open through the tail
+              // once a search has held it, so the reply that follows the search can
+              // still finish.
+              const slowStop = new AbortController();
+              const querySignal = turnSignal ? turnQuerySignal(turnSignal) : undefined;
+              const slowSignal = querySignal
+                ? AbortSignal.any([querySignal, slowStop.signal])
+                : cutover
+                  ? slowStop.signal
+                  : undefined;
               const runCoach = (
                 attachments: Anthropic.ContentBlockParam[],
                 coachContext: object,
@@ -1546,12 +1559,30 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 await pageCutover();
                 return fastReply();
               };
+              const answerAfterCutover = async (): Promise<RunAgentResult> => {
+                if (offeredThisTurn.liveSearchStarted()) {
+                  console.info(
+                    { reason: 'live_search' },
+                    'coach: cutover held so the live search can answer',
+                  );
+                  try {
+                    return await slowWork;
+                  } catch (err) {
+                    if (turnSignalAborted()) throw err;
+                    slowStop.abort();
+                    void slowWork.catch(() => undefined);
+                    return takeFastReply();
+                  }
+                }
+                slowStop.abort();
+                void slowWork.catch(() => undefined);
+                return takeFastReply();
+              };
               let result: RunAgentResult;
               if (!cutover || turnSignalAborted()) {
                 result = await slowWork;
               } else if (cutover.signal.aborted) {
-                void slowWork.catch(() => undefined);
-                result = await takeFastReply();
+                result = await answerAfterCutover();
               } else {
                 const raced = await Promise.race([
                   slowWork.then(
@@ -1561,8 +1592,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   whenAborted(cutover.signal).then(() => ({ kind: 'cutover' as const })),
                 ]);
                 if (raced.kind === 'cutover') {
-                  void slowWork.catch(() => undefined);
-                  result = await takeFastReply();
+                  result = await answerAfterCutover();
                 } else if (raced.kind === 'error') {
                   throw raced.err;
                 } else {
@@ -1680,7 +1710,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                     ]
                   : [];
               const asWritten = withoutMark(marked, drafted, parentWords);
-              const { text: spoken, dropped } = dropEmailOnlyTokens(asWritten, {
+              const { text: written, dropped } = dropEmailOnlyTokens(asWritten, {
                 emails,
                 readThroughMark: emailMarked,
                 trusted:
@@ -1694,16 +1724,25 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   'channel coach: reply tokens only the email gave were dropped',
                 );
               }
+              let spoken = written;
               if (spoken === '') {
                 await ports.recordRun(record('failed'));
                 throw failTurn('channel coach: reply held only tokens the email gave');
               }
               // VIL-524. The judge is the gate on a find reply: a nearby-find ask, or a
-              // turn whose tools handed over a find (any language). It does not edit the
-              // draft. withhold, or a judge that failed, sends nothing. It reads the
-              // draft with teen names already redacted, as the parent would (rule #1).
+              // turn whose tools handed over a find (any language). A draft that names
+              // a program this turn handed over, or cites its page, is sent. A draft
+              // that is only search talk gets one rewrite. A second withhold, or a
+              // judge that failed, sends nothing. It reads the draft with teen names
+              // already redacted, as the parent would (rule #1). A content withhold is
+              // not a deadline miss: it throws ChannelTurnFailed, never CutoverUnanswered.
+              const handed = offeredThisTurn.finds();
+              const handedTitles = handed.map((find) => find.title);
+              spoken = citeNamedFinds(spoken, handed);
               const handedOverFind =
-                offeredThisTurn.read().length > 0 || offeredThisTurn.findLinks().length > 0;
+                offeredThisTurn.read().length > 0 ||
+                offeredThisTurn.findLinks().length > 0 ||
+                handed.length > 0;
               // E7. The judge withholds a draft that names no find (the coach's own
               // search talk). A draft that cites the page of a find this turn returned
               // names one, by the same ref table the reply's links resolve against, so
@@ -1711,26 +1750,101 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               const findPages = [
                 ...offeredThisTurn.read().flatMap((item) => (item.url ? [item.url] : [])),
                 ...offeredThisTurn.findLinks().map((link) => link.url),
+                ...handed.flatMap((find) => (find.url ? [find.url] : [])),
               ].map((url) => ({ ref: linkRef(url), url }));
-              const namesAFind = attachLinks(spoken, findPages).urls.length > 0;
-              if (!noticeReady && (findTurn || handedOverFind) && !namesAFind) {
-                const gate = await ports.judgeFindReply(redactTeenNames(spoken, children, now));
-                if (gate.verdict !== 'send') {
+              const citesFind = (text: string): boolean =>
+                attachLinks(text, findPages).urls.length > 0 ||
+                draftNamesHandedFind(text, handedTitles);
+              const prepareSpoken = (draft: string): string => {
+                const markedDraft = withoutMark(marked, draft, parentWords);
+                return dropEmailOnlyTokens(markedDraft, {
+                  emails,
+                  readThroughMark: emailMarked,
+                  trusted:
+                    emails.length > 0
+                      ? [...parentWords, JSON.stringify(healthLineFacts(healthPlace).facts)]
+                      : [],
+                }).text;
+              };
+              const rewriteFindReply = async (): Promise<string | null> => {
+                if (turnSignalAborted()) return null;
+                holdTurnForTail();
+                const parentSignal = currentTurnSignal();
+                const signal = parentSignal ? turnQuerySignal(parentSignal) : undefined;
+                const found = foundThisTurn(offeredThisTurn);
+                try {
+                  const rewritten = await ports.runAgent({
+                    skill: { ...skillForAgent, meta: { ...skillForAgent.meta, tools: [] } },
+                    ...(systemExtras ? { systemExtras } : {}),
+                    context: {
+                      ...(cutoverHappened ? dropOptionalCoachContext(coachContext) : coachContext),
+                      rejectedLastAttempt: [...rejectedLastAttempt, FIND_REASONING_REJECTION],
+                      ...(found ? { foundThisTurn: found } : {}),
+                    },
+                    tools: [],
+                    client: cutoverHappened
+                      ? ports.fastClient
+                        ? ports.fastClient()
+                        : createFastReplyClient()
+                      : ports.client(),
+                    maxSteps: 1,
+                    maxTokens: MAX_TOKENS,
+                    strictTools: false,
+                    ...(cutoverHappened ? { lane: pickLane('answer') } : {}),
+                    toolContext: { familyId: turn.familyId, actor: turn.parentUserId },
+                    guardDeps,
+                    ...(coachBlocks.length > 0 ? { attachments: coachBlocks } : {}),
+                    ...(signal ? { signal } : {}),
+                  });
+                  if (unspokenAnswer(rewritten.answer)) return null;
+                  const prepared = citeNamedFinds(prepareSpoken(rewritten.answer ?? ''), handed);
+                  return prepared.trim() === '' ? null : prepared;
+                } catch (err) {
+                  if (turnSignalAborted()) throw err;
                   console.error(
                     {
-                      reason: gate.verdict === 'withhold' ? 'find_reasoning' : gate.reason,
+                      reason: 'rewrite_failed',
+                      fault: err instanceof Error ? err.name : 'unknown',
                     },
-                    'channel coach: find reply withheld - nothing sent',
+                    'channel coach: find reply rewrite failed',
                   );
-                  await ports.recordRun(record('failed'));
-                  // A failed turn, not a deliberate silence (Devin #983): the router's
-                  // failed-turn path keeps the drafts receipt and the failed-turn ledger.
-                  // The withheld draft itself is never sent.
-                  throw failTurn(
-                    gate.verdict === 'withhold'
-                      ? 'channel coach: find reply withheld (find_reasoning)'
-                      : `channel coach: find reply judge failed (${gate.reason})`,
-                  );
+                  return null;
+                }
+              };
+              if (!noticeReady && (findTurn || handedOverFind) && !citesFind(spoken)) {
+                const gate = await ports.judgeFindReply(redactTeenNames(spoken, children, now));
+                if (gate.verdict !== 'send') {
+                  let recovered = gate.verdict === 'withhold' ? await rewriteFindReply() : null;
+                  if (recovered !== null && recovered.trim() === spoken.trim()) recovered = null;
+                  const recoveredOk =
+                    recovered !== null &&
+                    (citesFind(recovered) ||
+                      (await ports.judgeFindReply(redactTeenNames(recovered, children, now)))
+                        .verdict === 'send');
+                  if (recovered !== null && recoveredOk) {
+                    console.info(
+                      { reason: 'find_reasoning' },
+                      'channel coach: find reply rewritten after it was only search talk',
+                    );
+                    spoken = recovered;
+                  } else {
+                    console.error(
+                      {
+                        reason: gate.verdict === 'withhold' ? 'find_reasoning' : gate.reason,
+                      },
+                      'channel coach: find reply withheld - nothing sent',
+                    );
+                    await ports.recordRun(record('failed'));
+                    // A failed turn, not a deliberate silence (Devin #983): the router's
+                    // failed-turn path keeps the drafts receipt and the failed-turn ledger.
+                    // The withheld draft itself is never sent. Not a cutover timeout:
+                    // that classification is what dead-lettered a find (prod 2026-12-21).
+                    throw failed(
+                      gate.verdict === 'withhold'
+                        ? 'channel coach: find reply withheld (find_reasoning)'
+                        : `channel coach: find reply judge failed (${gate.reason})`,
+                    );
+                  }
                 }
               }
               const nearby = await nearbyRead;
@@ -1768,6 +1882,10 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               const capabilityNotes: CapabilityNotes | null =
                 declined.length > 0 || corrected.length > 0 ? { declined, corrected } : null;
               const chosen = reactionChoice as ReactionChoice | null;
+              const findsHanded =
+                offeredThisTurn.read().length +
+                offeredThisTurn.findLinks().length +
+                offeredThisTurn.finds().filter((find) => find.url === null).length;
               return {
                 reply,
                 planOffer,
@@ -1790,12 +1908,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 emailRead: emailRead(),
                 // Absent when this turn handed nothing over, so a turn with no finds
                 // keeps the result shape it had.
-                ...(offeredThisTurn.read().length + offeredThisTurn.findLinks().length > 0
-                  ? {
-                      findsHanded:
-                        offeredThisTurn.read().length + offeredThisTurn.findLinks().length,
-                    }
-                  : {}),
+                ...(findsHanded > 0 ? { findsHanded } : {}),
                 ...(registrationDateHandedToTurn({
                   audience: turn.audience,
                   parentBody: turn.body,
@@ -2116,6 +2229,8 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
           turnId: turn.inboundChannelMessageId,
         }),
         recordActivityLinks: offered.recordLinks,
+        recordFinds: offered.recordFinds,
+        onActivitySearch: offered.noteLiveSearch,
         recordReadingLinks: offered.recordReadingLinks,
         offeredThisTurn: offered.read,
         // The second activity source. Same key, same fail-closed resolver shape as the
@@ -2132,13 +2247,16 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
         // The watch verb's ports. `fetchBody` rather than `fetchPage`: a BookMe4
         // course keeps its availability in a <script> block the strip deletes, so a
         // watch armed off the stripped page could never see a spot open. The consent
-        // port is the outbound gate's own, so a watch cannot be armed for a household
-        // the gate would then refuse to text. The link ports are what the URL must be
+        // port is the outbound gate's spot-watch read, so a watch cannot be armed for a
+        // household the gate would then refuse to text. The link ports are what the URL must be
         // one of: the parent's own words, or a page a tool showed them this turn.
         spots: {
           fetchBody: createFetchBody(MINT_FETCH_TIMEOUT_MS),
           reader: bindActivityReader(database, productionActivityFamilyReader(), factReader),
-          watchConsentGranted: buildOutboundGatePorts(database).watchConsentGranted,
+          watchConsentGranted: (() => {
+            const gate = buildOutboundGatePorts(database);
+            return gate.spotWatchConsentGranted ?? gate.watchConsentGranted;
+          })(),
           readClassAvailability: createLiveClassAvailabilityReader(
             anthropicClient(),
             MINT_FETCH_TIMEOUT_MS,

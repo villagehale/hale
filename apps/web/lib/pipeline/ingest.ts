@@ -1,9 +1,10 @@
-import type { AgentClient } from '@hale/agent';
+import { type AgentClient, emailCalendarRecordedModel } from '@hale/agent';
 import { type Database, schema } from '@hale/db';
 import { isEnabled } from '@hale/flags';
 import { type ActionType, deriveStage, gcalItemAlreadyEnded } from '@hale/types';
 import { and, eq } from 'drizzle-orm';
-import { llmFamilyContext, withLlmContext } from '~/lib/analytics/llm-trace';
+import { llmFamilyContext, servedCallsThisTurn, withLlmContext } from '~/lib/analytics/llm-trace';
+import { isKatEmailAlertClient } from '~/lib/integrations/kat-alert-model';
 import { traceAgentRun } from '~/lib/telemetry/langfuse';
 import { type ClassifyResult, classifyEvent } from './classify';
 import { draftAction } from './draft';
@@ -113,12 +114,16 @@ export async function ingestEvent(
     gcalItemAlreadyEnded(payload, now);
 
   // 1. Classify. Traced as 'classify-event'; the mask is the rule-#1 backstop over the
-  // inbound raw content the classifier sees. WHICH MODEL RAN IS THE STAGE'S TO SAY, not
-  // this caller's: the tier comes from the skill's declared task (pickModel), and a
-  // constant written here instead was a label that had already drifted a whole tier from
-  // what Anthropic billed us for.
+  // inbound raw content the classifier sees. Gmail and calendar record the model that
+  // served the call (Gemini 4). Every other source records the lane the stage ran.
   let classified: PipelineClassification;
   let classifyTraceId: string | null;
+  let servedCalls: {
+    provider: string;
+    model: string;
+    latencyMs?: number;
+    outcome?: 'ok' | 'failed' | 'failover';
+  }[] = [];
   if (skipEndedCalendar) {
     classified = {
       eventType: 'unclassified',
@@ -143,14 +148,36 @@ export async function ingestEvent(
       async (trace) => {
         const result = await withLlmContext(
           { stage: 'classify_event', ...llmFamilyContext(familyId) },
-          () => classifyEvent({ source: input.source, payload, childNames }, client),
+          async () => {
+            const classifiedResult = await classifyEvent(
+              { source: input.source, payload, childNames },
+              client,
+            );
+            // The store dies when this callback returns. Copy the stamps first.
+            return { classifiedResult, servedCalls: servedCallsThisTurn() };
+          },
         );
-        trace.recordGeneration('classify-event-call', { model: result.model, usage: result.usage });
-        return { classified: result, classifyTraceId: trace.traceId };
+        const model = emailCalendarRecordedModel(
+          input.source,
+          result.classifiedResult.model,
+          result.servedCalls,
+          isKatEmailAlertClient(client),
+        );
+        const classifiedResult = { ...result.classifiedResult, model };
+        trace.recordGeneration('classify-event-call', {
+          model: classifiedResult.model,
+          usage: classifiedResult.usage,
+        });
+        return {
+          classified: classifiedResult,
+          servedCalls: result.servedCalls,
+          classifyTraceId: trace.traceId,
+        };
       },
     );
     classified = traced.classified;
     classifyTraceId = traced.classifyTraceId;
+    servedCalls = traced.servedCalls;
   }
 
   // Validate child attribution against THIS family's children before persisting a
@@ -182,6 +209,7 @@ export async function ingestEvent(
     usage: classified.usage,
     model: classified.model,
     langfuseTraceId: classifyTraceId,
+    ...(servedCalls.length > 0 ? { servedCalls } : {}),
   });
 
   if (recorded.duplicate) {

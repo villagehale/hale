@@ -2,6 +2,7 @@ import { type AgentClient, resolveBedrockFailoverModel } from '@hale/agent';
 import type { TurnOfferLedger } from '~/lib/channel/coach/tools';
 import { TURN_FAST_REPLY_ATTEMPT_MS } from '~/lib/channel/config';
 import { budgetedAnthropic } from '~/lib/pipeline/client';
+import { linkRef } from './activity-links';
 
 /** The parent_reply model. A flash pin is not this lane. */
 export const FAST_REPLY_MODEL = 'gemini-4-hydrogen';
@@ -17,26 +18,42 @@ export function fastReplyFallbackModel(
  * What this turn has already found, as facts the fast reply can hand over. No sentence:
  * the reply is still the composed coach skill (rule #2). Absent when the turn has
  * found nothing, and the skill's own question is what moves it forward.
+ *
+ * `ref` is the page's citation, not the URL. A typed URL is stripped before send;
+ * the model cites the ref and code attaches the page.
  */
 export interface FoundThisTurn {
   title: string;
   venue: string | null;
-  url: string | null;
+  ref: string | null;
 }
 
 export function foundThisTurn(ledger: TurnOfferLedger): FoundThisTurn[] | undefined {
-  const offers = ledger.read().map((offer) => ({
-    title: offer.title,
-    venue: offer.venue,
-    url: offer.url ?? null,
-  }));
-  const links = ledger.findLinks().map((link) => ({
-    title: link.title,
-    venue: null as string | null,
-    url: link.url,
-  }));
-  const rows = [...offers, ...links];
-  return rows.length > 0 ? rows : undefined;
+  const rows: FoundThisTurn[] = [
+    ...ledger.finds().map((find) => ({
+      title: find.title,
+      venue: null as string | null,
+      ref: find.url ? linkRef(find.url) : null,
+    })),
+    ...ledger.read().map((offer) => ({
+      title: offer.title,
+      venue: offer.venue,
+      ref: offer.url ? linkRef(offer.url) : null,
+    })),
+    ...ledger.findLinks().map((link) => ({
+      title: link.title,
+      venue: null as string | null,
+      ref: linkRef(link.url),
+    })),
+  ];
+  const seen = new Set<string>();
+  const unique = rows.filter((row) => {
+    const key = `${row.title}\0${row.ref ?? ''}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return unique.length > 0 ? unique : undefined;
 }
 
 /** The parent_reply route, closed over the caller's env so a process-wide

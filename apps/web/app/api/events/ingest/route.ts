@@ -1,9 +1,11 @@
+import { isEmailCalendarClassifierSource } from '@hale/agent';
 import { schema } from '@hale/db';
 import { isEnabled } from '@hale/flags';
 import { eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '~/lib/db';
+import { katEmailAlertClient } from '~/lib/integrations/kat-alert-model';
 import { pipelineClient } from '~/lib/pipeline/client';
 import { ingestEvent } from '~/lib/pipeline/ingest';
 import { INBOUND_SIGNATURE_HEADER, verifyInboundSignature } from '~/lib/pipeline/verify-secret';
@@ -57,7 +59,10 @@ export async function POST(req: Request) {
   const signature = req.headers.get(INBOUND_SIGNATURE_HEADER);
   const verification = verifyInboundSignature(signature, rawBody);
   if (!verification.ok) {
-    return NextResponse.json({ error: 'unauthorized', detail: verification.reason }, { status: 401 });
+    return NextResponse.json(
+      { error: 'unauthorized', detail: verification.reason },
+      { status: 401 },
+    );
   }
 
   if (isEnabled('ingest-body-max')) {
@@ -118,7 +123,7 @@ export async function POST(req: Request) {
         extra: payload.data.extra,
       },
       database,
-      pipelineClient(),
+      isEmailCalendarClassifierSource(payload.data.kind) ? katEmailAlertClient() : pipelineClient(),
     );
 
     return NextResponse.json({ status: 'ingested', outcome }, { status: 200 });

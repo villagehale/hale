@@ -571,6 +571,9 @@ describe('Gemini attempt budget', () => {
       seen.push(ms);
       return realTimeout(ms);
     });
+    // The attempt timeout is the budget still left. Freeze the clock so a slow
+    // runner cannot shave milliseconds off the caller budget this test asserts.
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
     const fetchImpl = (async () =>
       json({
         candidates: [{ content: { parts: [{ text: 'ok' }] }, finishReason: 'STOP' }],
@@ -581,10 +584,6 @@ describe('Gemini attempt budget', () => {
       max_tokens: 8,
       messages: [{ role: 'user' as const, content: 'hi' }],
     };
-    // remainingMs subtracts Date.now() from the call start. Freeze Date so a
-    // few milliseconds of CI wall clock cannot turn 5000 into 4983.
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-12-21T00:00:00.000Z'));
     try {
       await createGeminiClient({
         apiKey: 'k',
@@ -606,7 +605,7 @@ describe('Gemini attempt budget', () => {
       }).messages.create(params);
     } finally {
       spy.mockRestore();
-      vi.useRealTimers();
+      clock.mockRestore();
     }
     expect(seen).toEqual([30_000, 5_000, 8_000]);
   });

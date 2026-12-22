@@ -1,11 +1,11 @@
 import { type AgentClient, pickLane } from '@hale/agent';
 import { z } from 'zod';
 import { loadCronSkill } from '~/lib/cron/skill';
-import { hasLinkShape, withoutLinks, noteLinkGate } from '~/lib/format/link-shape';
+import { hasLinkShape, noteLinkGate, withoutLinks } from '~/lib/format/link-shape';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import { foldWords, namesFacts, quotesParentWords } from '../parent-quote';
-import { moneyCentsWritten } from '../terms/money';
 import { SITE_CHOICE_LABEL_MAX_CHARS } from '../site-choices';
+import { moneyCentsWritten } from '../terms/money';
 import { untrustedPageWords } from '../terms/page-words';
 import type { SignupSession } from '../types';
 import { MAX_PLAN_CHOICES } from './store';
@@ -24,8 +24,10 @@ import { MAX_PLAN_CHOICES } from './store';
  * with terms, a yes takes the stated price, money of theirs beside it is a question, and a
  * class with no stated price binds no amount at all); the waiver
  * only on a plan whose waiver question Hale sent, and only on their own words, whole, that
- * are no part of the go-ahead (`waiverSaid`). A plan is named only by their own words, whole,
- * that carry a whole word of its program's name or its site. Anything else fails closed.
+ * are no part of the go-ahead (`waiverSaid`), or on a reply that is only the go-ahead to an
+ * offer that asked the signup and the waiver as one yes. A plan is named only by their own
+ * words, whole, that carry a whole word of its program's name or its site. Anything else
+ * fails closed.
  *
  * A missing client, a missing skill, a model failure or an unreadable result is null, and
  * the log names which. The caller treats null as no plan: it claims nothing.
@@ -51,6 +53,13 @@ export interface PlanReadOffer {
    * model.
    */
   asksWaiver: boolean;
+  /**
+   * The offer itself put the signup and the waiver in one yes: a pending plan that
+   * already has terms, before any separate `ask_waiver` notice. Code only, never shown
+   * to the model. A reply that is only the go-ahead accepts the waiver. A later notice
+   * keeps the rule that the waiver needs words of its own.
+   */
+  bundledWaiver?: boolean;
   /** VIL-715 · the terms the ask stated. Absent on an ask without them. */
   terms?: PlanReadTerms;
   /** VIL-715 · this offer has a terms row, so a page wrote its session labels. Code only. */
@@ -249,12 +258,32 @@ function nested(a: string, b: string): boolean {
  * parent's own words that are no part of the go-ahead: the go-ahead, any span of it, or
  * words that hold it whole are still the go-ahead.
  */
+/** The reply is nothing but the go-ahead the model copied. */
+function wholeGoAhead(text: string, said: string | null): boolean {
+  return said !== null && quotesParentWords(text, said) && foldWords(text) === foldWords(said);
+}
+
 function waiverGranted(
   raw: z.infer<typeof signupPlanReadSchema>,
   offer: PlanReadOffer,
   text: string,
 ): boolean {
   const { waiverSaid, said } = raw;
+  // One yes to an offer that asked the signup and the waiver together. A separate
+  // refusal of the waiver still wins. The go-ahead span is the waiver only in this case.
+  if (
+    offer.bundledWaiver === true &&
+    raw.verdict === 'approve' &&
+    wholeGoAhead(text, said) &&
+    !(
+      raw.waiverAccepted === false &&
+      waiverSaid !== null &&
+      quotesParentWords(text, waiverSaid) &&
+      !nested(said ?? '', waiverSaid)
+    )
+  ) {
+    return true;
+  }
   return (
     offer.asksWaiver &&
     raw.waiverAccepted &&

@@ -18,6 +18,7 @@ import { readInboundMedia } from '~/lib/channel/inbound-media';
 import {
   type ChannelTurn,
   ChannelTurnFailed,
+  CutoverUnanswered,
   draftsFromFailure,
 } from '~/lib/channel/router/coach-runtime';
 import { runTurn, turnDeadlineSignal } from '~/lib/channel/router/deadline';
@@ -1084,9 +1085,10 @@ describe('channelCoachRuntime', () => {
    * token; pricing promptTokens + completionTokens alone books thousands of billed
    * tokens at $0 and understates the loop-health $/family the founder reads.
    *
-   * Derived from the published Sonnet 5.5 rates ($2/MTok in, $10/MTok out, $0.10/MTok
-   * cache read), not from output: 200*2 + 1024*2.5 + 5303*0.1 + 90*10 = 4390.3 →
-   * $0.0043903.
+   * The row records the served parent-reply model, gemini-4-hydrogen. Derived from
+   * that card ($1.50/MTok in, $7.50/MTok out, cache read 0.1x, cache write 1.25x),
+   * not from output: 200*1.5 + 1024*1.875 + 5303*0.15 + 90*7.5 = 3690.45 →
+   * $0.00369045.
    */
   it('prices the cache-read and cache-write tiers into the recorded cost', async () => {
     const p = ports({
@@ -1107,7 +1109,7 @@ describe('channelCoachRuntime', () => {
 
     await channelCoachRuntime(p).respond(turn(), []);
 
-    expect(p.recorded[0]?.costUsd).toBeCloseTo(0.0043903, 9);
+    expect(p.recorded[0]?.costUsd).toBeCloseTo(0.00369045, 9);
   });
 
   /** The per-turn draft cap lives in a closure inside the tool set, so a tool set
@@ -2463,6 +2465,172 @@ describe('find reasoning stays off the reply (VIL-524)', () => {
     expect(instructions).toContain('Keep the finding to yourself');
     expect(instructions).toContain('Nearby finds');
     expect(reply).toBe(draft);
+  });
+
+  it('sends a draft that names a find this turn handed over, even when the judge would withhold it', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let judged = 0;
+    const p = ports({
+      readFindTurn: asFind,
+      buildTools: (_t, _d, _o, _s, _p, _w, offered) => {
+        offered.recordFinds([
+          { title: 'Parent and Tot Swim', url: 'https://pools.example/parent-and-tot-swim' },
+        ]);
+        return [];
+      },
+      judgeFindReply: async () => {
+        judged += 1;
+        return { verdict: 'withhold' };
+      },
+      runAgent: answering('Parent and Tot Swim is Saturdays at 9 at the community pool.'),
+    });
+    const { reply } = await channelCoachRuntime(p).respond(
+      turn('swim lessons on Saturdays in Mississauga, include link'),
+      [],
+    );
+    expect(judged).toBe(0);
+    expect(reply).toContain('Parent and Tot Swim');
+    expect(reply).toContain('https://pools.example/parent-and-tot-swim');
+    expect(error).not.toHaveBeenCalledWith(
+      expect.objectContaining({ reason: 'find_reasoning' }),
+      expect.any(String),
+    );
+    error.mockRestore();
+  });
+
+  it('rewrites a reasoning-only find draft once and sends the finds', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const drafts: string[] = [];
+    let calls = 0;
+    const p = ports({
+      readFindTurn: asFind,
+      buildTools: (_t, _d, _o, _s, _p, _w, offered) => {
+        offered.recordFinds([
+          { title: 'Parent and Tot Swim', url: 'https://pools.example/parent-and-tot-swim' },
+        ]);
+        return [];
+      },
+      judgeFindReply: async (draft) => {
+        drafts.push(draft);
+        return { verdict: 'withhold' };
+      },
+      runAgent: async (args) => {
+        calls += 1;
+        if (calls === 1) {
+          return answering('I checked four listings and weighed them by distance.')(args);
+        }
+        expect(args.maxSteps).toBe(1);
+        expect(args.tools).toEqual([]);
+        const context = args.context as {
+          rejectedLastAttempt?: string[];
+          foundThisTurn?: Array<{ title: string; ref: string | null }>;
+        };
+        expect(context.rejectedLastAttempt?.join(' ')).toContain('search talk');
+        expect(context.foundThisTurn?.[0]?.title).toBe('Parent and Tot Swim');
+        expect(context.foundThisTurn?.[0]?.ref).toMatch(/^link-/);
+        expect(JSON.stringify(context.foundThisTurn)).not.toContain('https://');
+        return answering('Parent and Tot Swim is Saturdays at 9 at the community pool.')(args);
+      },
+    });
+    const { reply } = await channelCoachRuntime(p).respond(
+      turn('swim lessons on Saturdays in Mississauga, include link'),
+      [],
+    );
+    expect(calls).toBe(2);
+    expect(drafts).toEqual(['I checked four listings and weighed them by distance.']);
+    expect(reply).toContain('Parent and Tot Swim');
+    expect(reply).toContain('https://pools.example/parent-and-tot-swim');
+    expect(error).not.toHaveBeenCalledWith(
+      expect.objectContaining({ reason: 'find_reasoning' }),
+      expect.any(String),
+    );
+    error.mockRestore();
+  });
+
+  it('a withheld find after cutover is not a deadline miss when the rewrite names the find', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let fast = 0;
+    const p = ports({
+      readFindTurn: asFind,
+      fastClient: () => ({ messages: {} }) as never,
+      buildTools: (_t, _d, _o, _s, _p, _w, offered) => {
+        offered.recordFinds([
+          { title: 'Parent and Tot Swim', url: 'https://pools.example/parent-and-tot-swim' },
+        ]);
+        return [];
+      },
+      judgeFindReply: async () => ({ verdict: 'withhold' }),
+      runAgent: async (args) => {
+        if (args.maxSteps !== 1) {
+          await new Promise((resolve) => setTimeout(resolve, 400));
+          return answering('slow path should not send')(args);
+        }
+        fast += 1;
+        return answering(
+          fast === 1
+            ? 'I ranked three results and they share one page.'
+            : 'Parent and Tot Swim is Saturdays at 9 at the community pool.',
+        )(args);
+      },
+    });
+    const { reply } = await runTurn(turnDeadlineSignal(5_000, 150), () =>
+      channelCoachRuntime(p).respond(turn('swim lessons on Saturdays, include link'), []),
+    );
+    expect(reply).toContain('Parent and Tot Swim');
+    expect(reply).toContain('https://pools.example/parent-and-tot-swim');
+    error.mockRestore();
+  });
+
+  it('a second withheld find draft fails the turn without becoming a cutover timeout', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const p = ports({
+      readFindTurn: asFind,
+      fastClient: () => ({ messages: {} }) as never,
+      judgeFindReply: async () => ({ verdict: 'withhold' }),
+      runAgent: async (args) => {
+        if (args.maxSteps !== 1) {
+          await new Promise((resolve) => setTimeout(resolve, 400));
+        }
+        return answering('I checked four listings and weighed them by distance.')(args);
+      },
+    });
+    const failure = await runTurn(turnDeadlineSignal(5_000, 150), () =>
+      channelCoachRuntime(p).respond(turn("what's on this weekend"), []),
+    ).then(
+      () => null,
+      (err: unknown) => err,
+    );
+    expect(failure).toBeInstanceOf(ChannelTurnFailed);
+    expect(failure).not.toBeInstanceOf(CutoverUnanswered);
+    expect((failure as ChannelTurnFailed).message).toContain('find_reasoning');
+    expect(error).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: 'find_reasoning' }),
+      expect.any(String),
+    );
+    error.mockRestore();
+  });
+
+  it('keeps the slow reply when a live search is still the answer at cutover', async () => {
+    const p = ports({
+      readFindTurn: asFind,
+      fastClient: () => {
+        throw new Error('fast reply should not be built');
+      },
+      judgeFindReply: async () => ({ verdict: 'send' }),
+      buildTools: (_t, _d, _o, _s, _p, _w, offered) => {
+        offered.noteLiveSearch(true);
+        return [];
+      },
+      runAgent: async (args) => {
+        if (args.maxSteps === 1) return answering('fast reply should not send')(args);
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        return answering('Parent and Tot Swim is Saturdays at 9.')(args);
+      },
+    });
+    const { reply } = await runTurn(turnDeadlineSignal(5_000, 150), () =>
+      channelCoachRuntime(p).respond(turn('beginner skating after school'), []),
+    );
+    expect(reply).toBe('Parent and Tot Swim is Saturdays at 9.');
   });
 
   it('sends nothing when the judge says the whole reply is reasoning', async () => {

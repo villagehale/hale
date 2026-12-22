@@ -500,6 +500,13 @@ export interface OutboundGatePorts {
   /** proactive_watch consent, as it stands NOW. */
   watchConsentGranted(parentUserId: string): Promise<boolean>;
   /**
+   * A class the parent asked Hale to watch. True when {@link watchConsentGranted} is,
+   * and also when they never answered the radar offer but their newest
+   * `sms_service_messages` row is a live grant. An explicit no to the radar still
+   * refuses. Absent: the spot kinds use {@link watchConsentGranted}.
+   */
+  spotWatchConsentGranted?(parentUserId: string): Promise<boolean>;
+  /**
    * Proactive sends of this class that actually reached the FAMILY since `since`.
    *
    * The gate does not read this. Callers still supply it. Unusual volume is an #ops
@@ -585,11 +592,17 @@ export async function assertProactiveSendAllowed(
     return { allowed: false, reason: 'opt_out_unread' };
   }
 
-  const vipSpotWatch =
-    request.handPromisedVip === true &&
-    (request.kind === 'spot_open' || request.kind === 'spot_open_instant');
-  if (!vipSpotWatch && !(await ports.watchConsentGranted(request.parentUserId))) {
-    return { allowed: false, reason: 'no_watch_consent' };
+  const spotKind = request.kind === 'spot_open' || request.kind === 'spot_open_instant';
+  const vipSpotWatch = request.handPromisedVip === true && spotKind;
+  // A hand-promised VIP watch skips the consent read entirely: the test locks that
+  // the port is not even asked. STOP and enrolment still apply above.
+  if (!vipSpotWatch) {
+    const mayTextFirst = spotKind
+      ? await (ports.spotWatchConsentGranted ?? ports.watchConsentGranted)(request.parentUserId)
+      : await ports.watchConsentGranted(request.parentUserId);
+    if (!mayTextFirst) {
+      return { allowed: false, reason: 'no_watch_consent' };
+    }
   }
 
   // An urgent leg does not read the clock: the answer could not change the verdict,
@@ -721,6 +734,49 @@ async function readWatchConsent(database: Database, parentUserId: string): Promi
 }
 
 /**
+ * A class the parent asked Hale to watch may be texted when the radar consent is live,
+ * and also when they were never asked that question but their newest service-text
+ * consent is a live grant. An explicit no on `proactive_watch` still refuses: that row
+ * is a no to being texted first. A co-parent seating scope is not this grant; the
+ * household's own watch answer, already read above, is.
+ */
+async function readSpotWatchConsent(database: Database, parentUserId: string): Promise<boolean> {
+  if (await readWatchConsent(database, parentUserId)) return true;
+  const [watch] = await database
+    .select({ id: schema.consentRecords.id })
+    .from(schema.consentRecords)
+    .where(
+      and(
+        eq(schema.consentRecords.userId, parentUserId),
+        eq(schema.consentRecords.consentType, 'proactive_watch'),
+        eq(schema.consentRecords.consentScope, WATCH_CONSENT_SCOPE),
+      ),
+    )
+    .limit(1);
+  if (watch) return false;
+  const [sms] = await database
+    .select({
+      granted: schema.consentRecords.granted,
+      revokedAt: schema.consentRecords.revokedAt,
+      scope: schema.consentRecords.consentScope,
+    })
+    .from(schema.consentRecords)
+    .where(
+      and(
+        eq(schema.consentRecords.userId, parentUserId),
+        eq(schema.consentRecords.consentType, 'sms_service_messages'),
+      ),
+    )
+    .orderBy(desc(schema.consentRecords.grantedAt), desc(schema.consentRecords.id))
+    .limit(1);
+  if (!sms || sms.granted !== true || sms.revokedAt !== null) return false;
+  if (sms.scope !== null && (CO_PARENT_SEATING_SCOPES as readonly string[]).includes(sms.scope)) {
+    return false;
+  }
+  return true;
+}
+
+/**
  * Their seating consent, read latest-row-wins across both doors — the same rule, and
  * the same two withdrawal conventions, as the watch row above.
  *
@@ -846,6 +902,7 @@ export function buildOutboundGatePorts(database: Database): OutboundGatePorts {
     channelEnrolled: async (parentUserId) =>
       (await loadSmsChannelState(database, parentUserId)).enrolled,
     watchConsentGranted: (parentUserId) => readWatchConsent(database, parentUserId),
+    spotWatchConsentGranted: (parentUserId) => readSpotWatchConsent(database, parentUserId),
     countProactiveSends: (familyId, kind, since) =>
       countFamilyProactiveSends(database, familyId, kind, since),
     proactiveSentSince: (parentUserId, since) =>
