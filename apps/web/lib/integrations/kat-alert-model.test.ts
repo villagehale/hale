@@ -78,5 +78,48 @@ describe('Kat alert model pin', () => {
     expect(sync).not.toMatch(/composeAppointmentJudgment\(pipelineClient\(\)/);
     expect(spoken).toContain('katCalendarKidNoticeClient()');
     expect(spoken).toContain('request.purpose === CALENDAR_KID_CHANGE');
+    expect(sync).not.toContain('pipelineClient()');
+    expect(sync).toContain('extractTravelBooking(input, katEmailAlertClient())');
+    expect(sync).toContain('createKatAlertClient(EVENT_NOTES_CLIENT_OPTIONS');
+
+    const schedule = readFileSync(new URL('./team-schedule/apply.ts', import.meta.url), 'utf8');
+    expect(schedule).toContain('katEmailAlertClient()');
+    expect(schedule).not.toContain('pipelineClient()');
+
+    const route = readFileSync(
+      new URL('../../app/api/events/ingest/route.ts', import.meta.url),
+      'utf8',
+    );
+    expect(route).toContain('isEmailCalendarClassifierSource');
+    expect(route).toContain('katEmailAlertClient()');
+
+    const invite = readFileSync(
+      new URL('../loop/voice/calendar-invite-voice.ts', import.meta.url),
+      'utf8',
+    );
+    const cancel = readFileSync(
+      new URL('../loop/voice/calendar-cancel-voice.ts', import.meta.url),
+      'utf8',
+    );
+    const write = readFileSync(
+      new URL('../channel/calendar-write/send.ts', import.meta.url),
+      'utf8',
+    );
+    expect(invite).toContain('createKatAlertClient(');
+    expect(cancel).toContain('createKatAlertClient(');
+    expect(write).toContain("createKatAlertClient(HOT_SMS_CLIENT_OPTIONS, { stage: 'notice' })");
+    expect(invite).not.toContain('budgetedAnthropic(');
+    expect(cancel).not.toContain('budgetedAnthropic(');
+    expect(write).not.toContain('budgetedAnthropic(');
+
+    for (const name of [
+      'rejudge-gmail-verdicts.ts',
+      'booked-detection-dry-run.ts',
+      'kid-relevance-backfill.ts',
+    ]) {
+      const script = readFileSync(new URL(`../../scripts/${name}`, import.meta.url), 'utf8');
+      expect(script, name).toContain('createKatAlertClient(');
+      expect(script, name).not.toContain('budgetedAnthropic(');
+    }
   });
 });

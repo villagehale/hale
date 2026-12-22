@@ -47,7 +47,11 @@ import {
 } from '~/lib/integrations/event-notes';
 import { type GoingCounts, emptyGoingCounts } from '~/lib/integrations/going';
 import { refreshAccessToken } from '~/lib/integrations/google-oauth';
-import { katAlertRouteEnv, katEmailAlertClient } from '~/lib/integrations/kat-alert-model';
+import {
+  createKatAlertClient,
+  katAlertRouteEnv,
+  katEmailAlertClient,
+} from '~/lib/integrations/kat-alert-model';
 import { connectorItemScope } from '~/lib/integrations/kid-relevance/judge';
 import { gmailScreenInput, readGmailScreen } from '~/lib/integrations/kid-relevance/screen-mail';
 import {
@@ -71,7 +75,7 @@ import {
 } from '~/lib/integrations/sync';
 import { withConnectorDbLock } from '~/lib/integrations/sync-lock';
 import { decryptTokens } from '~/lib/integrations/token-vault';
-import { budgetedAnthropic, modelConfigured, pipelineClient } from '~/lib/pipeline/client';
+import { budgetedAnthropic, modelConfigured } from '~/lib/pipeline/client';
 import {
   type FamilyChildRef,
   classifyChildEventEmail,
@@ -329,7 +333,7 @@ function travelDetectPorts(
   const reader = productionActivityFamilyReader();
   return {
     fetchBody: (messageId) => fetchGmailMessageBody(messageId, accessToken, googleGetFetch),
-    extract: (input) => extractTravelBooking(input, pipelineClient()),
+    extract: (input) => extractTravelBooking(input, katEmailAlertClient()),
     // FIRST NAMES ONLY, and only the children's — the whole family context this lane's
     // one model call is handed.
     childFirstNames: async () => {
@@ -523,8 +527,9 @@ const EVENT_NOTES_CLIENT_OPTIONS = { timeout: 20_000, maxRetries: 0 } as const;
 let eventNotesAnthropic: AgentClient | undefined;
 /** VIL-468. Lazy, so a missing key is a null reading, never a thrown sync. */
 function eventNotesClient(): AgentClient {
-  eventNotesAnthropic ??= budgetedAnthropic(EVENT_NOTES_CLIENT_OPTIONS, {
+  eventNotesAnthropic ??= createKatAlertClient(EVENT_NOTES_CLIENT_OPTIONS, {
     stage: 'classify_event',
+    taskClass: 'background_classify_extract',
   });
   return eventNotesAnthropic;
 }

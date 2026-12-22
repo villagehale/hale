@@ -24,8 +24,11 @@ import {
  * DeepSeek V4.1 Flash is priced from its Vercel AI Gateway model page at
  * $0.15 input / $0.60 output / $0.003 cached input per MTok.
  * Hardcoded by design — billing accuracy is a point-in-time estimate, not a
- * live lookup; rotate these constants when public pricing changes. Keyed by
- * ModelId so a new tier in model.ts cannot ship without its rate.
+ * live lookup; rotate these constants when public pricing changes. Lane rates
+ * are keyed by ModelId so a new tier in model.ts cannot ship without its rate.
+ * Gemini 4 is not a lane id. Its card is the one named in gemini-provider.mjs
+ * (hydrogen $1.50 / $7.50, neon $3 / $15, carbon $4 / $20 per MTok). Cache
+ * multipliers are not on that card, so the default 0.1x read and 1.25x write apply.
  */
 interface ModelRate {
   inputPerMTok: number;
@@ -47,6 +50,13 @@ const RATES: Record<ModelId, ModelRate> = {
   // Sonnet 4.6, the crisis said-line writer. $3 / $15 per MTok; cache read
   // stays the default 0.1x. Not a task-lane rate.
   [CRISIS_LINE_MODEL]: { inputPerMTok: 3, outputPerMTok: 15 },
+};
+
+/** Gemini 4 cards. Not lane ModelIds: the email and calendar pin records these. */
+const GEMINI_RATES: Record<string, ModelRate> = {
+  'gemini-4-hydrogen': { inputPerMTok: 1.5, outputPerMTok: 7.5 },
+  'gemini-4-neon': { inputPerMTok: 3, outputPerMTok: 15 },
+  'gemini-4-carbon': { inputPerMTok: 4, outputPerMTok: 20 },
 };
 
 /**
@@ -84,7 +94,7 @@ export interface TokenUsage {
 
 /** USD for one call's tokens. Throws on a model with no configured rate. */
 export function estimateCostUsd(model: string, usage: TokenUsage): number {
-  const listed = RATES[model as ModelId];
+  const listed = RATES[model as ModelId] ?? GEMINI_RATES[model];
   if (!listed) {
     throw new Error(`estimateCostUsd: no rate configured for model '${model}'`);
   }

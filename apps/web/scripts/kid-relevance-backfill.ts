@@ -21,14 +21,14 @@
 
 import { randomUUID } from 'node:crypto';
 import { createDb } from '@hale/db';
-import { katAlertRouteEnv } from '../lib/integrations/kat-alert-model';
+import { createKatAlertClient } from '../lib/integrations/kat-alert-model';
 import {
   CALENDAR_MIRROR_HONOURS_KID_VERDICTS,
   backfillApplyDecision,
   revertKidRelevanceBackfill,
   runKidRelevanceBackfill,
 } from '../lib/integrations/kid-relevance/backfill';
-import { CRON_SWEEP_CLIENT_OPTIONS, budgetedAnthropic } from '../lib/pipeline/client';
+import { CRON_SWEEP_CLIENT_OPTIONS } from '../lib/pipeline/client';
 
 /** A script has no route ceiling to stop at; it runs until every item is judged or held. */
 const NO_DEADLINE = new Date(8.64e15);
@@ -86,11 +86,7 @@ try {
       ? { apply: true }
       : {
           apply: false,
-          client: budgetedAnthropic(CRON_SWEEP_CLIENT_OPTIONS, {
-            stage: 'classify_event',
-            env: katAlertRouteEnv(),
-            failover: false,
-          }),
+          client: createKatAlertClient(CRON_SWEEP_CLIENT_OPTIONS, { stage: 'classify_event' }),
         },
   );
   console.info(JSON.stringify(counts, null, 2));

@@ -51,9 +51,9 @@ export function coachReplyRouteEnv(
 }
 
 /**
- * Dollar estimate for the agent_runs row. Gemini has no card in the rate
- * table, so an unpriced id keeps the converse estimate and the turn still
- * records the model that served.
+ * Dollar estimate for the agent_runs row. Gemini 4 is priced from its own card.
+ * An id with no card keeps the converse estimate, and the turn still records
+ * the model that served.
  */
 export function coachRunCostUsd(model: string, usage: AgentUsage): number {
   const priced = tryEstimateCostUsd(model, {

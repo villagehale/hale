@@ -12,7 +12,7 @@
 import { createDb, schema } from '@hale/db';
 import { and, eq } from 'drizzle-orm';
 import { refreshAccessToken } from '../lib/integrations/google-oauth';
-import { katAlertRouteEnv } from '../lib/integrations/kat-alert-model';
+import { createKatAlertClient } from '../lib/integrations/kat-alert-model';
 import {
   REJUDGE_DEFAULT_CAP,
   REJUDGE_MAX_CAP,
@@ -21,7 +21,7 @@ import {
   rejudgeGmailVerdicts,
 } from '../lib/integrations/kid-relevance/rejudge-gmail';
 import { decryptTokens } from '../lib/integrations/token-vault';
-import { budgetedAnthropic, modelConfigured } from '../lib/pipeline/client';
+import { modelConfigured } from '../lib/pipeline/client';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REFRESH_SKEW_MS = 60_000;
@@ -133,10 +133,7 @@ try {
     database,
     { since, cap, now, deadline: new Date(now.getTime() + cap * 20_000), familyId },
     {
-      client: budgetedAnthropic(
-        { timeout: 20_000, maxRetries: 0 },
-        { stage: 'classify_event', env: katAlertRouteEnv(), failover: false },
-      ),
+      client: createKatAlertClient({ timeout: 20_000, maxRetries: 0 }, { stage: 'classify_event' }),
       listMessages: async ({ integrationId, since: from, limit, skip }) => {
         const token = await tokenFor(integrationId);
         if (!token) return { failed: true };

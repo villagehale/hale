@@ -29,10 +29,11 @@ import { readParentLanguage } from '~/lib/channel/parent-language';
 import { handOffProactive, isQueuedForDecider } from '~/lib/channel/proactive/queue';
 import { threadProactiveMessage } from '~/lib/channel/thread';
 import { resolveSendablePhone } from '~/lib/channels/sms-consent-core';
+import { createKatAlertClient } from '~/lib/integrations/kat-alert-model';
 import { composeEventCancel } from '~/lib/loop/ics-invite';
 import { inviteWhenLabel } from '~/lib/loop/templates/calendar-invite/sms';
 import { type OpsPager, failurePageOpsPager } from '~/lib/monitoring/failure-page';
-import { HOT_SMS_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
+import { HOT_SMS_CLIENT_OPTIONS } from '~/lib/pipeline/client';
 import {
   type CalendarWriteEvent,
   type CalendarWriteNoticeInput,
@@ -294,7 +295,7 @@ export function productionCalendarWriteNoticePorts(
     },
     compose: (input) =>
       composeCalendarWriteNotice(
-        budgetedAnthropic(HOT_SMS_CLIENT_OPTIONS, { stage: 'notice' }),
+        createKatAlertClient(HOT_SMS_CLIENT_OPTIONS, { stage: 'notice' }),
         input,
       ),
     alreadyQueued: async (request) => {
