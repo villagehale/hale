@@ -86,6 +86,8 @@ export interface FamilyFit {
   children: FamilyFitChild[];
   /** The town the search looked around, or null when the family has none. */
   homeArea: string | null;
+  /** Finer home area for ranking picks. Null when only the town is known. */
+  homeNear?: string | null;
   /** Fresh, at or above the confidence floor, and not a remembered copy of the age or
    * home record: the shared prompt read (`factsForContext`) leaves the rest out. */
   preferences: FamilyFitPreference[];
@@ -214,7 +216,7 @@ export function productionActivityFamilyReader(): ActivityFamilyReader {
 
     familyFit: async (database, familyId, factReader, now = new Date()) => {
       const self = productionActivityFamilyReader();
-      const [place, corrections, childRows] = await Promise.all([
+      const [place, corrections, childRows, placeRow] = await Promise.all([
         self.place(database, familyId),
         recordCorrections(database, familyId, now),
         database
@@ -225,6 +227,11 @@ export function productionActivityFamilyReader(): ActivityFamilyReader {
           })
           .from(schema.children)
           .where(eq(schema.children.familyId, familyId)),
+        database
+          .select({ areaCoarse: schema.families.areaCoarse, city: schema.families.city })
+          .from(schema.families)
+          .where(eq(schema.families.id, familyId))
+          .limit(1),
       ]);
       // The parent's age correction stands in for the date of birth's age, as in the coach
       // (VIL-519). The stage stays the date of birth's: the teen gate reads nothing else.
@@ -257,11 +264,43 @@ export function productionActivityFamilyReader(): ActivityFamilyReader {
       return {
         children,
         homeArea: place.status === 'known' ? place.town : null,
+        homeNear: homeNearOf(
+          placeRow[0],
+          place.status === 'known' ? place.town : null,
+          placeFactText(corrections.place?.factValue),
+        ),
         preferences: selectFitPreferences(factRows, teenIds),
         recheck: [],
       };
     },
   };
+}
+
+function placeFactText(value: unknown): string | null {
+  if (typeof value === 'string') return value.trim() || null;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const fields = value as Record<string, unknown>;
+  for (const key of ['text', 'city', 'summary', 'value']) {
+    const field = fields[key];
+    if (typeof field === 'string' && field.trim()) return field.trim();
+  }
+  return null;
+}
+
+function homeNearOf(
+  row: { areaCoarse: string | null; city: string | null } | undefined,
+  town: string | null,
+  placeText: string | null,
+): string | null {
+  const city = row?.city?.trim() || town || '';
+  if (placeText && placeText.toLowerCase() !== city.toLowerCase()) return placeText;
+  const area = row?.areaCoarse?.trim() ?? '';
+  // A postal area is the finest place on file for a family that arrived by text.
+  // It ranks the picks and stays off the search and off the slice the model reads.
+  if (area) return area;
+  const storedCity = row?.city?.trim() ?? '';
+  if (storedCity) return storedCity;
+  return town;
 }
 
 export function toFitChild(

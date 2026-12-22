@@ -254,7 +254,7 @@ describe('a due check-in', () => {
 });
 
 describe('when it must not send', () => {
-  it.each<ProactiveHoldReason>(['not_enrolled', 'no_watch_consent', 'quiet_hours'])(
+  it.each<ProactiveHoldReason>(['not_enrolled', 'no_watch_consent'])(
     'holds on %s and leaves the promise open for the next tick',
     async (reason) => {
       process.env[F14_ENABLED_ENV] = 'true';
@@ -267,6 +267,18 @@ describe('when it must not send', () => {
       expect(result.held[reason]).toBe(1);
     },
   );
+
+  it('sends at night and closes the promise', async () => {
+    process.env[F14_ENABLED_ENV] = 'true';
+    const h = harness({ hold: 'quiet_hours' });
+
+    const result = await h.run();
+
+    expect(h.sent).toHaveLength(1);
+    expect(h.fulfilled).toHaveLength(1);
+    expect(result.held.quiet_hours).toBe(0);
+    expect(result.sent).toBe(1);
+  });
 
   it('sends once across two ticks in the same hour', async () => {
     process.env[F14_ENABLED_ENV] = 'true';

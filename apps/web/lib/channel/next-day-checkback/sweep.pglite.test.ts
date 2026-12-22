@@ -412,22 +412,14 @@ describe('runNextDayCheckbackSweep', () => {
 
   it("reads an asker with the UTC default on the household's clock, never UTC's", async () => {
     const seeded = await seed({ askerZone: 'UTC' });
-    // Thursday 05:00 EST: inside the next day and the household's quiet hours, though
-    // 10:00 in UTC.
+    // Thursday 05:00 EST: still inside the next day on the household clock, though
+    // 10:00 in UTC would already be past Thursday 08:00. Quiet hours no longer hold it.
     const night = await runNextDayCheckbackSweep(
       db.database,
       new Date('2026-11-12T10:00:00.000Z'),
       deps({ buildGate: storedZoneGate }),
     );
-    expect(night).toMatchObject({ held: 1, queued: 0 });
-    expect(await candidates(seeded.familyId)).toHaveLength(0);
-
-    const day = await runNextDayCheckbackSweep(
-      db.database,
-      NOW,
-      deps({ buildGate: storedZoneGate }),
-    );
-    expect(day).toMatchObject({ queued: 1 });
+    expect(night).toMatchObject({ held: 0, queued: 1 });
     const [row] = await candidates(seeded.familyId);
     expect(row?.worthlessAfter).toEqual(CLOSES);
   });

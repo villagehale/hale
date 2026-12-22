@@ -819,19 +819,16 @@ describe('holds', () => {
     clock = new Date('2026-11-21T07:30:00.000Z'); // 02:30 in Toronto
     const l = lines();
     await runSecretSantaSweep(db.database, clock, sweepPorts(w, l.writer));
-    expect((await participantOf(KEN))?.heldReason).toBe('quiet_hours');
-    clock = new Date('2026-11-21T13:05:00.000Z'); // 08:05 in Toronto
-    await runSecretSantaSweep(db.database, clock, sweepPorts(w, l.writer));
+    expect((await participantOf(KEN))?.heldReason).not.toBe('quiet_hours');
     expect((await participantOf(KEN))?.deliveredAt).not.toBeNull();
 
-    // Florida, under cadence: 20:30 local is already quiet; a Toronto number is not.
     const FL = '+13055550161';
     const fl = await customer(FL, a, 'co_parent', 'America/New_York');
     const ON = '+14165550161';
     const on = await customer(ON, a, 'co_parent', 'America/New_York');
     vi.stubEnv('PROACTIVE_CADENCE', 'shadow');
     const evening = new Date('2026-11-22T01:30:00.000Z');
-    expect(await santaQuietNow(db.database, { userId: fl, familyId: a }, evening)).toBe(true);
+    expect(await santaQuietNow(db.database, { userId: fl, familyId: a }, evening)).toBe(false);
     expect(await santaQuietNow(db.database, { userId: on, familyId: a }, evening)).toBe(false);
   });
 
@@ -845,7 +842,7 @@ describe('holds', () => {
     const sixAmVancouver = new Date('2026-11-21T14:00:00.000Z');
     const tenAmVancouver = new Date('2026-11-21T18:00:00.000Z');
     expect(await santaQuietNow(db.database, { userId: ken, familyId: a }, sixAmVancouver)).toBe(
-      true,
+      false,
     );
     expect(await santaQuietNow(db.database, { userId: ken, familyId: a }, tenAmVancouver)).toBe(
       false,

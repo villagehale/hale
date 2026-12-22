@@ -1053,7 +1053,7 @@ describe('a send Linq may have taken', () => {
     expect(linq.posts).toHaveLength(1);
   });
 
-  it('a retry due at night waits and stays unconfirmed', async () => {
+  it('a retry due at night is sent', async () => {
     const night = new Date('2026-11-24T04:00:00Z');
     clock.now = night;
     const notice = await refundNotice({
@@ -1065,10 +1065,8 @@ describe('a send Linq may have taken', () => {
     });
     await tick();
     const row = await noticeRow(notice.id);
-    expect(row.status).toBe('unconfirmed');
-    expect(row.attempts).toBe(1);
-    expect(row.nextTryAt.getTime()).toBeGreaterThan(night.getTime());
-    expect(linqCalls).toHaveLength(0);
+    expect(row.status).toBe('sent');
+    expect(linqCalls).toHaveLength(1);
   });
 
   it('a crash on the last try drops as unconfirmed and pages', async () => {
@@ -1837,7 +1835,7 @@ describe('when it may go', () => {
     expect(linqCalls).toHaveLength(1);
   });
 
-  it('a three-hour-old payment at 03:00 local is held, then goes after 08:00', async () => {
+  it('a three-hour-old payment at 03:00 local is sent', async () => {
     const threeAm = new Date('2026-11-24T08:00:00Z');
     clock.now = threeAm;
     const notice = await insertNotice({
@@ -1846,24 +1844,11 @@ describe('when it may go', () => {
       nextTryAt: threeAm,
     });
     await tick();
-    expect(linqCalls).toHaveLength(0);
-    expect(composed).toHaveLength(0);
-    let row = await noticeRow(notice.id);
-    expect(row.status).toBe('open');
-    expect(row.attempts).toBe(0);
-    expect(row.nextTryAt).toEqual(later(threeAm, 30));
-
-    clock.now = new Date('2026-11-24T13:30:00Z');
-    await db.database
-      .update(schema.billingNotices)
-      .set({ nextTryAt: clock.now })
-      .where(eq(schema.billingNotices.id, notice.id));
-    await tick();
-    row = await noticeRow(notice.id);
-    expect(row.status).toBe('sent');
+    expect(linqCalls).toHaveLength(1);
+    expect((await noticeRow(notice.id)).status).toBe('sent');
   });
 
-  it('a parent stored as UTC, resolve flag off: a 03:30 refund waits, no zone written, goes at 13:30', async () => {
+  it('a parent stored as UTC, resolve flag off: a 03:30 refund is sent and no zone is written', async () => {
     vi.stubEnv('FAMILY_TZ_RESOLVE_ENABLED', '');
     await db.database
       .update(schema.users)
@@ -1877,25 +1862,16 @@ describe('when it may go', () => {
       nextTryAt: night,
     });
     await tick();
-    expect(composed).toHaveLength(0);
-    expect((await noticeRow(notice.id)).status).toBe('open');
+    expect((await noticeRow(notice.id)).status).toBe('sent');
     const [user] = await db.database
       .select({ resolved: schema.users.resolvedTimezone })
       .from(schema.users)
       .where(eq(schema.users.id, parentUserId));
     expect(user?.resolved).toBeNull();
     expect(await auditRows('family_timezone_resolved')).toHaveLength(0);
-
-    clock.now = new Date('2026-11-24T18:30:00Z');
-    await db.database
-      .update(schema.billingNotices)
-      .set({ nextTryAt: clock.now })
-      .where(eq(schema.billingNotices.id, notice.id));
-    await tick();
-    expect((await noticeRow(notice.id)).status).toBe('sent');
   });
 
-  it('a refund at 23:00 is held, absorbs a cancel at 02:00, and goes as one text after 08:00', async () => {
+  it('a refund at 23:00 is sent that night', async () => {
     const elevenPm = new Date('2026-11-24T04:00:00Z');
     clock.now = elevenPm;
     const notice = await refundNotice({
@@ -1904,47 +1880,9 @@ describe('when it may go', () => {
       nextTryAt: elevenPm,
     });
     await tick();
-    expect(composed).toHaveLength(0);
-
-    const twoAm = new Date('2026-11-24T07:00:00Z');
-    clock.now = twoAm;
-    await db.database
-      .update(schema.families)
-      .set({ planTier: 'free' })
-      .where(eq(schema.families.id, familyId));
-    const outcome = await recordBillingNoticeIntent(
-      db.database,
-      {
-        id: 'evt_cancel_night',
-        type: 'customer.subscription.deleted',
-        livemode: true,
-        created: Math.floor(twoAm.getTime() / 1000),
-        data: {
-          object: {
-            id: 'sub_1',
-            metadata: { familyId },
-            cancellation_details: { reason: 'cancellation_requested' },
-          },
-        },
-      },
-      { status: 'applied', tier: 'free' },
-      { env: ARMED, now: twoAm },
-    );
-    expect(outcome).toBe('recorded');
-
-    clock.now = new Date('2026-11-24T14:00:00Z');
-    await db.database
-      .update(schema.billingNotices)
-      .set({ nextTryAt: clock.now })
-      .where(eq(schema.billingNotices.id, notice.id));
-    await tick();
-    expect(linqCalls).toHaveLength(1);
     expect(composed).toHaveLength(1);
-    expect(composed[0]).toMatchObject({
-      plan: 'Free',
-      ended: { why: 'cancelled' },
-      refunds: [{ amount: '$159.00' }],
-    });
+    expect((await noticeRow(notice.id)).status).toBe('sent');
+    expect(linqCalls).toHaveLength(1);
   });
 
   it.each([['sends paused', 'sends_paused', minutes(15)]])(

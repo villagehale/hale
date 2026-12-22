@@ -4,12 +4,10 @@ import { isParentHeld } from '~/lib/channel/intake/opt-out-hold';
 import { WATCH_CONSENT_SCOPE } from '~/lib/channel/intake/watch-consent';
 import { SENT_STATUSES, isRealSendRow } from '~/lib/channel/ledger';
 import { loadSmsChannelState, resolveSendablePhone } from '~/lib/channels/sms-consent-core';
-import { isWithinQuietHours } from '~/lib/loop/prefs';
 import { addDaysToKey, dayKeyIn, zonedLocalInstant } from '~/lib/plan/spine';
 import { type ParentClock, familyTzResolveEnabled, readParentClock } from './family-tz';
 import { type OptOutForm, optOutPeriodStart } from './opt-out';
-import { proactiveCadence, proactiveSendsPaused } from './proactive/flag';
-import { quietStartForPhone } from './proactive/quiet';
+import { proactiveSendsPaused } from './proactive/flag';
 
 /**
  * F14 · THE OUTBOUND CHOKEPOINT (VIL-239 · M4 opens it).
@@ -340,8 +338,10 @@ export const PROACTIVE_QUIET_HOURS = { start: '21:00', end: '08:00' } as const;
  * in the 2026-08-28 ads-week audit. One window, one reader — a second literal would
  * drift. This is the phone-less form of {@link proactiveQuietNow}, which delegates here.
  */
-export function inProactiveQuietHours(now: Date, timeZone: string): boolean {
-  return isWithinQuietHours(now, timeZone, PROACTIVE_QUIET_HOURS.start, PROACTIVE_QUIET_HOURS.end);
+export function inProactiveQuietHours(_now: Date, _timeZone: string): boolean {
+  // Quiet hours are off for every family. The clock arguments stay so callers keep
+  // one reader; nothing is held for the hour.
+  return false;
 }
 
 /**
@@ -350,35 +350,24 @@ export function inProactiveQuietHours(now: Date, timeZone: string): boolean {
  * armed, when a Florida or Oklahoma number starts the window at 20:00; otherwise it is
  * the default window and the phone is never read.
  */
-export async function proactiveQuietNow(args: {
+export async function proactiveQuietNow(_args: {
   now: Date;
   timeZone: string;
   phone?: () => Promise<string | null>;
 }): Promise<boolean> {
-  if (proactiveCadence() !== 'off' && args.phone) {
-    const start = quietStartForPhone(await args.phone());
-    return isWithinQuietHours(args.now, args.timeZone, start, PROACTIVE_QUIET_HOURS.end);
-  }
-  return inProactiveQuietHours(args.now, args.timeZone);
+  return false;
 }
 
 /**
  * VIL-709. No single zone. A text is quiet when it is night in ANY zone the
  * family might live in, so UTC is never the clock that lets it out.
  */
-export async function quietAcrossZones(args: {
+export async function quietAcrossZones(_args: {
   now: Date;
   zones: readonly string[];
   phone?: () => Promise<string | null>;
 }): Promise<boolean> {
-  if (args.zones.length === 0) return true;
-  let start: string = PROACTIVE_QUIET_HOURS.start;
-  if (proactiveCadence() !== 'off' && args.phone) {
-    start = quietStartForPhone(await args.phone());
-  }
-  return args.zones.some((zone) =>
-    isWithinQuietHours(args.now, zone, start, PROACTIVE_QUIET_HOURS.end),
-  );
+  return false;
 }
 
 /** The next instant at or after `now` when the local clock reads the floor's end. */
@@ -593,11 +582,16 @@ export async function assertProactiveSendAllowed(
   }
 
   const spotKind = request.kind === 'spot_open' || request.kind === 'spot_open_instant';
+  // A promised "I'll come back" answers a question the parent already asked in this
+  // thread. Same consent as a class they asked Hale to watch: a live service-text
+  // grant is enough when they never answered the radar, and an explicit radar no
+  // still refuses. A nudge stays on the stricter radar grant.
+  const askedFollowUp = request.kind === 'activity_followup';
   const vipSpotWatch = request.handPromisedVip === true && spotKind;
   // A hand-promised VIP watch skips the consent read entirely: the test locks that
   // the port is not even asked. STOP and enrolment still apply above.
   if (!vipSpotWatch) {
-    const mayTextFirst = spotKind
+    const mayTextFirst = spotKind || askedFollowUp
       ? await (ports.spotWatchConsentGranted ?? ports.watchConsentGranted)(request.parentUserId)
       : await ports.watchConsentGranted(request.parentUserId);
     if (!mayTextFirst) {

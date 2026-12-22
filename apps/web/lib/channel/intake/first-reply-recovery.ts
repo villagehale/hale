@@ -251,6 +251,7 @@ export async function runFirstReplyRecoveryCron(
     skipped: 0,
     failed: 0,
     deferred: 0,
+    quietHeld: 0,
   };
 
   const owed: Array<

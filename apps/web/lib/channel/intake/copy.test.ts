@@ -94,6 +94,13 @@ describe('sourceCodeFromBody / venueForCode', () => {
     expect(sourceCodeFromBody('Hi (via earlyon-richmondhill hello)')).toBeNull();
   });
 
+  it('records a known source code when the via tag sits mid-line', () => {
+    expect(
+      sourceCodeFromBody("Hey Hale, what's going on? (via eemf) skating classes"),
+    ).toBe('eemf');
+    expect(sourceCodeFromBody('we went (via the highway) to the park')).toBeNull();
+  });
+
   it('keeps the venue when a text-start token sits in the same tag (VIL-918)', () => {
     expect(
       sourceCodeFromBody("Hey Hale, what's going on? (via earlyon-richmondhill t_k7m2p9qx4n)"),

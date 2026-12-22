@@ -134,6 +134,8 @@ export interface OnboardingCapture {
   findWindow?: 'weekend';
   /** Lit only. The ref of a full class this reply said Hale would watch. */
   watchRef?: string;
+  /** Lit only. The neighbourhood or part of the city to rank a find from. */
+  findArea?: string;
   /**
    * The baby has not arrived. The model sets this. Ages are not asked again,
    * and no age is invented.
@@ -698,6 +700,7 @@ function threadV2CaptureFields(row: Record<string, unknown>): Partial<Onboarding
   const findAsk = findKeywords[0];
   const findWindow = acceptCatalogWindow(row.findWindow);
   const watchRef = acceptWatchRef(row.watchRef);
+  const findArea = acceptFindArea(row.findArea);
   return {
     activities,
     activitiesNone: row.activitiesNone === true && activities.length === 0,
@@ -707,6 +710,7 @@ function threadV2CaptureFields(row: Record<string, unknown>): Partial<Onboarding
     ...(findAsk ? { findAsk, findKeywords } : {}),
     ...(findWindow ? { findWindow } : {}),
     ...(watchRef ? { watchRef } : {}),
+    ...(findArea ? { findArea } : {}),
   };
 }
 
@@ -715,6 +719,12 @@ function acceptWatchRef(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
   return /^link-[0-9a-f]{6}$/.test(trimmed) ? trimmed : null;
+}
+
+function acceptFindArea(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const value = raw.replace(/\s+/g, ' ').trim();
+  return value.length > 0 ? value : undefined;
 }
 
 /** The numbered lines of a find, without their numbers. */
@@ -858,7 +868,8 @@ function mergeThreadV2(
     capture.findAsk !== undefined ||
     capture.findKeywords !== undefined ||
     capture.findWindow !== undefined ||
-    capture.watchRef !== undefined;
+    capture.watchRef !== undefined ||
+    capture.findArea !== undefined;
   if (!carries(prior) && !carries(next)) return {};
   const priorActivities = prior.activities ?? [];
   const activities = [...priorActivities, ...newActivities(priorActivities, next.activities ?? [])];
@@ -881,6 +892,7 @@ function mergeThreadV2(
       : {}),
     // This turn's watch only. A ref from an earlier reply is not armed again.
     ...(next.watchRef ? { watchRef: next.watchRef } : {}),
+    ...(next.findArea || prior.findArea ? { findArea: next.findArea ?? prior.findArea } : {}),
   };
 }
 
@@ -960,6 +972,25 @@ export function mergeChildFacts(
     }
   }
   return next;
+}
+
+/**
+ * Ages the text itself stated stay, even when the model returned only some of
+ * them. A stored age that the text did not state is left alone, and nothing is
+ * appended unless every stored age matches one the text stated.
+ */
+export function addAgesTheTextStated(
+  stored: readonly ExtractedChild[],
+  stated: readonly ExtractedChild[],
+): ExtractedChild[] {
+  if (stated.length <= stored.length) return stored.map((child) => ({ ...child }));
+  const unused = stated.map((child) => ({ ...child }));
+  for (const row of stored) {
+    const index = unused.findIndex((child) => child.ageMonths === row.ageMonths);
+    if (index < 0) return stored.map((child) => ({ ...child }));
+    unused.splice(index, 1);
+  }
+  return [...stored.map((child) => ({ ...child })), ...unused];
 }
 
 function foldName(value: string): string {

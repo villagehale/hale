@@ -5,6 +5,7 @@ import { isTorontoTown } from '~/lib/channel/activity/toronto-rec';
 import { linkRef } from '~/lib/channel/coach/activity-links';
 import { absoluteHttpsUrl } from '~/lib/format/http-url';
 import { dayKeyIn } from '~/lib/plan/spine';
+import { geocodeArea, geocodeVenue } from '~/lib/village/geocode';
 
 /**
  * One live search when a parent names an activity during the cold-start walk.
@@ -79,6 +80,8 @@ function fromPicks(picks: readonly ActivityPick[], subject: string | null): Name
 export async function runNamedFind(input: {
   finder: ActivityFinder | null;
   town: string | null;
+  /** Neighbourhood or part of the city to rank from. The search town stays the city. */
+  near?: string | null;
   keyword: string | null;
   keywords?: readonly string[] | null;
   window: 'weekend' | null;
@@ -149,6 +152,20 @@ export async function runNamedFind(input: {
       budgetMs: NAMED_FIND_BUDGET_MS,
       signal: controller.signal,
       reads: 'parallel',
+      ...(input.near?.trim() || town
+        ? {
+            near: input.near?.trim() || town,
+            locate: async (label: string) => {
+              const bias = town || label;
+              const venue = await geocodeVenue(label, bias);
+              if (venue) return { lat: venue.lat, lng: venue.lng };
+              const area = await geocodeArea(label);
+              if (area) return area;
+              if (town && label !== town) return geocodeArea(town);
+              return null;
+            },
+          }
+        : {}),
       ...(toronto
         ? {
             toronto: {

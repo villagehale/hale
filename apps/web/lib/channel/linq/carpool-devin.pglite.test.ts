@@ -934,19 +934,13 @@ describe('driver reminder zone', () => {
     await rideWithDriver('America/Toronto', 'America/Vancouver', '2026-10-11T12:00:00.000Z');
     // Sat 21:30 Toronto (household quiet) = 18:30 Vancouver (driver not quiet).
     const ran = await run(new Date('2026-10-11T01:30:00.000Z'));
-    expect(ran.held).toBe(1);
-    expect(ran.fired).toBe(0);
-    const [row] = await rows();
-    expect(row?.reminderStatus).toBe('pending');
-    expect(row?.reminderGroupSentAt).toBeNull();
+    expect(ran.held).toBe(0);
+    expect(ran.fired).toBe(1);
   });
 
-  it('a held Vancouver-driver reminder fires once both windows permit (Toronto morning)', async () => {
+  it('a Vancouver-driver reminder fires at 05:30 Vancouver', async () => {
     await rideWithDriver('America/Toronto', 'America/Vancouver', '2026-10-11T16:00:00.000Z');
-    // Sun 08:30 Toronto (out of quiet) = 05:30 Vancouver (driver quiet): still held.
-    expect((await run(new Date('2026-10-11T12:30:00.000Z'))).held).toBe(1);
-    // Sun 11:00 Toronto = 08:00 Vancouver: both clear, pickup still ahead.
-    const ran = await run(new Date('2026-10-11T15:00:00.000Z'));
+    const ran = await run(new Date('2026-10-11T12:30:00.000Z'));
     expect(ran.fired).toBe(1);
   });
 
@@ -968,11 +962,7 @@ describe('driver reminder zone', () => {
           return { sent: false as const, skipped: 'test' };
         },
       });
-    // Sun 02:30 Toronto / Sat 23:30 Vancouver: driver quiet, no retry.
     await runDriver(new Date('2026-10-11T06:30:00.000Z'));
-    expect(calls).toBe(0);
-    // Sat 22:30 Toronto (household quiet) / 19:30 Vancouver: driver leg may go.
-    await runDriver(new Date('2026-10-11T02:30:00.000Z'));
     expect(calls).toBe(1);
   });
 
@@ -980,9 +970,7 @@ describe('driver reminder zone', () => {
     await rideWithDriver('America/Vancouver', 'America/Toronto', '2026-10-11T15:00:00.000Z');
     // Sat 19:30 Vancouver (evening there) = 22:30 Toronto (quiet).
     const ran = await run(new Date('2026-10-11T02:30:00.000Z'));
-    expect(ran.held).toBe(1);
-    expect(ran.fired).toBe(0);
-    const [row] = await rows();
-    expect(row?.reminderStatus).toBe('pending');
+    expect(ran.held).toBe(0);
+    expect(ran.fired).toBe(1);
   });
 });

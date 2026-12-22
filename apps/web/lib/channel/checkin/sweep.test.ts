@@ -261,7 +261,7 @@ describe('what is queued', () => {
 describe('what stops it', () => {
   it('records the gate holds and writes nothing', async () => {
     process.env[F14_ENABLED_ENV] = 'true';
-    for (const hold of ['not_enrolled', 'no_watch_consent', 'quiet_hours'] as const) {
+    for (const hold of ['not_enrolled', 'no_watch_consent'] as const) {
       const { deps, queued, audits } = harness({ hold });
       const result = await runEveningCheckInSweep(database, deps, EVENING);
       expect(result.held[hold], hold).toBe(1);
@@ -269,6 +269,15 @@ describe('what stops it', () => {
       expect(queued, hold).toEqual([]);
       expect(audits, hold).toEqual([]);
     }
+  });
+
+  it('queues the evening check-in even when the gate clock is night', async () => {
+    process.env[F14_ENABLED_ENV] = 'true';
+    const { deps, queued } = harness({ hold: 'quiet_hours' });
+    const result = await runEveningCheckInSweep(database, deps, EVENING);
+    expect(result.held.quiet_hours).toBe(0);
+    expect(result.queued).toBe(1);
+    expect(queued).toHaveLength(1);
   });
 
   it('queues nothing when the ledger already has this evening', async () => {

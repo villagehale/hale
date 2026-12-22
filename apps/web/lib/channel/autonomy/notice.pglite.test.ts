@@ -310,10 +310,11 @@ describe('telling a parent a kind turned on', () => {
     expect(seen.map((row) => row.occasion)).toEqual(['armed', 'rearmed']);
   });
 
-  it('quiet hours holds the text without claiming it, and does not call the model', async () => {
+  it('sends the turn-on text at night', async () => {
     const parent = await seedParent();
     const consentRecordId = await grant(parent.familyId, parent.parentUserId, 'send_email');
-    const { sendPorts, seen } = ports(async () => ({ message: 'should not send' }));
+    const text = `model arm night ${households}`;
+    const { sendPorts, transport, seen } = ports(async () => ({ message: text }));
 
     const outcome = await tellParentKindArmed(
       db.database,
@@ -321,16 +322,9 @@ describe('telling a parent a kind turned on', () => {
       sendPorts,
     );
 
-    expect(outcome).toBe('gate_refused:quiet_hours');
-    expect(seen).toEqual([]);
-    const rows = await db.database
-      .select({
-        dedupeKey: schema.channelMessages.dedupeKey,
-        status: schema.channelMessages.status,
-      })
-      .from(schema.channelMessages)
-      .where(eq(schema.channelMessages.familyId, parent.familyId));
-    expect(rows).toEqual([{ dedupeKey: null, status: 'suppressed_quiet_hours' }]);
+    expect(outcome).toBe('sent');
+    expect(seen.map((row) => row.occasion)).toEqual(['armed']);
+    expect(transport.bodies()).toEqual([text]);
   });
 
   it('a model skip sends nothing and leaves the obligation open', async () => {

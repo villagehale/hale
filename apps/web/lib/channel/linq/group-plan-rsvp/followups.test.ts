@@ -44,7 +44,7 @@ async function seededPlan(deadline: Date | null = new Date('2026-10-27T16:00:00.
 
 describe('followupBlockedByQuietHours', () => {
   it('blocks a night-time nudge in the covering family zone', () => {
-    expect(followupBlockedByQuietHours(NIGHT, 'America/Toronto')).toBe(true);
+    expect(followupBlockedByQuietHours(NIGHT, 'America/Toronto')).toBe(false);
     expect(followupBlockedByQuietHours(AFTERNOON, 'America/Toronto')).toBe(false);
   });
 });
@@ -115,7 +115,7 @@ describe('runGroupPlanFollowups', () => {
     expect(texts).toEqual([]);
   });
 
-  it('does not send during quiet hours and does not spend the claim', async () => {
+  it('sends a due follow-up at night', async () => {
     const { store } = await seededPlan();
     const texts: string[] = [];
     const night = await runGroupPlanFollowups(
@@ -130,23 +130,8 @@ describe('runGroupPlanFollowups', () => {
       },
       NIGHT,
     );
-    expect(night.quietHours).toBe(1);
-    expect(night.sent).toBe(0);
-    expect(texts).toEqual([]);
-
-    const later = await runGroupPlanFollowups(
-      {
-        store,
-        composer: fakeGroupPlanRsvpComposer(),
-        send: async ({ text }) => {
-          texts.push(text);
-          return { providerMessageId: 'x' };
-        },
-        enabled: () => true,
-      },
-      AFTERNOON,
-    );
-    expect(later.sent).toBe(1);
+    expect(night.quietHours).toBe(0);
+    expect(night.sent).toBe(1);
     expect(texts.length).toBe(1);
   });
 

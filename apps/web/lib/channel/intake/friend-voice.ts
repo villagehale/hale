@@ -18,7 +18,8 @@ import {
   localeFor,
 } from '~/lib/channel/language';
 import { linqGroupOnboardingV2Enabled } from '~/lib/channel/linq/config';
-import { inProactiveQuietHours } from '~/lib/channel/outbound-gate';
+import { PROACTIVE_QUIET_HOURS } from '~/lib/channel/outbound-gate';
+import { isWithinQuietHours } from '~/lib/loop/prefs';
 import { claimsNoLedgerCanBack } from '~/lib/channel/reconcile/claims';
 import { DENIES_OPENING_DATE_DESCRIPTION } from '~/lib/channel/spoken-line';
 import { bubblesWithin } from '~/lib/channel/within-limit';
@@ -1018,6 +1019,7 @@ const replyFields = z.object({
   findKeywords: z.array(z.string()).optional().catch(undefined),
   findWindow: z.enum(['weekend']).nullable().optional().catch(undefined),
   watchRef: z.string().nullable().optional().catch(undefined),
+  findArea: z.string().nullable().optional().catch(undefined),
   saysNothing: z.boolean().optional().catch(undefined),
   // Optional with no default, so a turn whose tool has no such field still parses.
   deniesOpeningDate: z.boolean().optional(),
@@ -1579,6 +1581,11 @@ const THREAD_V2_FIELDS_JSON = {
     description:
       "The ref of a full class on this turn's find lines, when this reply says Hale will watch it. Null otherwise.",
   },
+  findArea: {
+    type: ['string', 'null'],
+    description:
+      'The neighbourhood or part of the city they named, as they said it. A find is ranked from this place. Null when they named none.',
+  },
   saysNothing: {
     type: 'boolean',
     description:
@@ -1784,7 +1791,12 @@ export function lastInboundFact(
   if (timeZone === null) return { minutesAgo, overnight: null, yesterday: null };
   return {
     minutesAgo,
-    overnight: inProactiveQuietHours(inboundAt, timeZone),
+    overnight: isWithinQuietHours(
+      inboundAt,
+      timeZone,
+      PROACTIVE_QUIET_HOURS.start,
+      PROACTIVE_QUIET_HOURS.end,
+    ),
     yesterday: dayKeyIn(inboundAt, timeZone) < dayKeyIn(now, timeZone),
   };
 }
@@ -5246,6 +5258,7 @@ function factsOnly(capture: OnboardingCapture): OnboardingCapture {
     ...(capture.findKeywords ? { findKeywords: capture.findKeywords } : {}),
     ...(capture.findWindow ? { findWindow: capture.findWindow } : {}),
     ...(capture.watchRef ? { watchRef: capture.watchRef } : {}),
+    ...(capture.findArea ? { findArea: capture.findArea } : {}),
     ...googleDeclineKept(capture),
   };
 }
@@ -5647,6 +5660,7 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
       ...(Array.isArray(value.findKeywords) ? { findKeywords: value.findKeywords } : {}),
       ...(value.findWindow === 'weekend' ? { findWindow: 'weekend' as const } : {}),
       ...(typeof value.watchRef === 'string' ? { watchRef: value.watchRef } : {}),
+      ...(typeof value.findArea === 'string' ? { findArea: value.findArea } : {}),
     },
     ahaMention: value.ahaMention,
     asks: value.asks,

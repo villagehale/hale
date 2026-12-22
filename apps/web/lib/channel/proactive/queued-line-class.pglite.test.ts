@@ -732,7 +732,7 @@ describe('the people in the chat, gated before one bubble', () => {
     ]);
   });
 
-  it('waits for the group, and sends no 1:1 copy, while it is night for someone in it', async () => {
+  it('sends the group bubble even when it is night for someone in it', async () => {
     const household = await seedHousehold();
     await db.database
       .update(schema.users)
@@ -744,8 +744,8 @@ describe('the people in the chat, gated before one bubble', () => {
     const { deps, transport } = reviewDeps(wire);
     const summary = await runProactiveReview(db.database, deps, DAY);
 
-    expect(summary).toMatchObject({ sent: 0, held: 1, failed: 0 });
-    expect(wire.groupTexts).toEqual([]);
+    expect(summary).toMatchObject({ sent: 1, held: 0, failed: 0 });
+    expect(wire.groupTexts).toEqual([QUEUED]);
     expect(transport.sent).toEqual([]);
   });
 

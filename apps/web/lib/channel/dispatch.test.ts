@@ -10,7 +10,6 @@ import {
   ChannelRetryableError,
   type DispatchPorts,
   type LedgerWrite,
-  PROACTIVE_FLOOR_HOLD,
   dispatchLoopMessage,
   recordAbandonedDispatch,
 } from './dispatch';
@@ -157,19 +156,11 @@ describe('suppression matrix — every refusal writes a per-leg ledger row and s
     expect(smsChannel.calls).toHaveLength(0);
   });
 
-  it('suppressed_quiet_hours for a normal message inside the window', async () => {
+  it('sends a normal message inside the stored quiet window', async () => {
     const { ports, ledger } = makePorts({ now: () => NIGHT });
     const result = await dispatchLoopMessage(message({ urgency: 'normal' }), ports);
-    expect(result.legs).toEqual([
-      { channel: 'sms', outcome: 'suppressed_quiet_hours', reason: 'parent_window' },
-    ]);
-    expect(ledger).toEqual([
-      expect.objectContaining({
-        status: 'suppressed_quiet_hours',
-        dedupeKey: null,
-        errorCode: 'parent_window',
-      }),
-    ]);
+    expect(result.legs).toEqual([{ channel: 'sms', outcome: 'sent' }]);
+    expect(ledger[0]?.status).toBe('queued');
   });
 
   it('time_sensitive bypasses quiet hours and sends (a non-reminder)', async () => {
@@ -209,7 +200,7 @@ describe('the proactive floor holds a reminder at send', () => {
   });
 
   it.each(['time_sensitive', 'normal'] as const)(
-    'holds a %s reminder at 21:12 local, named proactive_floor, with no send',
+    'sends a %s reminder at 21:12 local',
     async (urgency) => {
       const sms = fakeChannel('sms');
       const { ports, ledger } = makePorts({
@@ -221,17 +212,9 @@ describe('the proactive floor holds a reminder at send', () => {
         message({ urgency, dedupeKey: 'reminder:k' }),
         ports,
       );
-      expect(result.legs).toEqual([
-        { channel: 'sms', outcome: 'suppressed_quiet_hours', reason: PROACTIVE_FLOOR_HOLD },
-      ]);
-      expect(ledger).toEqual([
-        expect.objectContaining({
-          status: 'suppressed_quiet_hours',
-          dedupeKey: null,
-          errorCode: 'proactive_floor',
-        }),
-      ]);
-      expect(sms.calls).toHaveLength(0);
+      expect(result.legs).toEqual([{ channel: 'sms', outcome: 'sent' }]);
+      expect(ledger[0]?.status).toBe('queued');
+      expect(sms.calls).toHaveLength(1);
     },
   );
 
@@ -247,7 +230,7 @@ describe('the proactive floor holds a reminder at send', () => {
     expect(sms.calls).toHaveLength(1);
   });
 
-  it('a T-1h at 22:00 with the urgent bypass on still meets the floor', async () => {
+  it('a T-1h at 22:00 with the urgent bypass on is sent', async () => {
     const sms = fakeChannel('sms');
     const { ports } = makePorts({
       now: () => MST_2200,
@@ -255,10 +238,8 @@ describe('the proactive floor holds a reminder at send', () => {
       channels: { sms },
     });
     const result = await dispatchLoopMessage(message({ urgency: 'time_sensitive' }), ports);
-    expect(result.legs).toEqual([
-      { channel: 'sms', outcome: 'suppressed_quiet_hours', reason: 'proactive_floor' },
-    ]);
-    expect(sms.calls).toHaveLength(0);
+    expect(result.legs).toEqual([{ channel: 'sms', outcome: 'sent' }]);
+    expect(sms.calls).toHaveLength(1);
   });
 
   it('the floor is the reminder class only: an approval at 21:12 local is sent', async () => {
@@ -287,14 +268,12 @@ describe('the proactive floor holds a reminder at send', () => {
       return { ...made, sms };
     }
 
-    it('holds a Florida number at 20:30', async () => {
+    it('sends a Florida number at 20:30', async () => {
       vi.stubEnv('PROACTIVE_CADENCE', 'shadow');
       const { ports, sms } = floridaPorts(async () => '+13055550100');
       const result = await dispatchLoopMessage(message(), ports);
-      expect(result.legs).toEqual([
-        { channel: 'sms', outcome: 'suppressed_quiet_hours', reason: 'proactive_floor' },
-      ]);
-      expect(sms.calls).toHaveLength(0);
+      expect(result.legs).toEqual([{ channel: 'sms', outcome: 'sent' }]);
+      expect(sms.calls).toHaveLength(1);
     });
 
     it('control: a New York number at the same instant is sent', async () => {
@@ -778,19 +757,16 @@ describe('VIL-467 · multi-text legs — in order, one row per text, retry sends
     expect(audits).toHaveLength(3);
   });
 
-  it('checks quiet hours once for the whole set and sends none of it', async () => {
-    const sms = scriptedChannel([]);
-    const { ports, ledger } = makePorts({
+  it('sends the whole set at night', async () => {
+    const sms = scriptedChannel(['sent', 'sent', 'sent']);
+    const { ports } = makePorts({
       now: () => NIGHT,
       renderer: multiRenderer,
       channels: { sms: sms.channel },
     });
     const result = await dispatchLoopMessage(message({ dedupeKey: 'reminder:k' }), ports);
-    expect(result.legs).toEqual([
-      { channel: 'sms', outcome: 'suppressed_quiet_hours', reason: 'parent_window' },
-    ]);
-    expect(sms.calls).toHaveLength(0);
-    expect(ledger).toHaveLength(1);
+    expect(result.legs).toEqual([{ channel: 'sms', outcome: 'sent' }]);
+    expect(sms.calls.length).toBeGreaterThan(0);
   });
 
   it('a transient failure mid-set rethrows; the retry sends only the unsent texts', async () => {

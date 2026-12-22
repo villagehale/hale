@@ -351,6 +351,12 @@ async function main() {
         },
       }),
     );
+    // A listed case has no new voice recording yet. The broken arm judges a fixed
+    // line against this case's mustSay, and that judge key moves when mustSay does.
+    if (!isReal && GROUP_REMINDER_NEEDS_RERECORD.includes(fixture.id)) {
+      result.rerecord = true;
+      return result;
+    }
 
     const language = web.acceptReplyLanguage(reading.language) ?? household.language;
     const confirm = web.confirmFacts({

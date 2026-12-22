@@ -272,7 +272,7 @@ describe('telling the parent who stayed', () => {
     expect(await noticeRows(household.familyId)).toHaveLength(1);
   });
 
-  it('holds the 23:12 notice on a receipt with NO key, so the morning can still send it', async () => {
+  it('sends the 23:12 notice when the departure happens', async () => {
     const household = await seedHousehold();
     await departCoParent(db.database, {
       familyId: household.familyId,
@@ -281,22 +281,21 @@ describe('telling the parent who stayed', () => {
     });
     const transport = new FakeTransport();
     const { ports: sendPorts } = ports(transport);
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    const held = await tellStayingParent(
+    const sent = await tellStayingParent(
       db.database,
       { familyId: household.familyId, departedUserId: household.departedUserId, now: NIGHT },
       sendPorts,
     );
 
-    expect(held).toBe('gate_refused:quiet_hours');
-    expect(transport.sent).toEqual([]);
+    expect(sent).toBe('sent');
+    expect(transport.sent).toHaveLength(1);
     expect(await noticeRows(household.familyId)).toEqual([
-      expect.objectContaining({ status: 'suppressed_quiet_hours', dedupeKey: null }),
+      expect.objectContaining({
+        dedupeKey: departureNoticeDedupeKey(household.familyId, household.departedUserId),
+      }),
     ]);
 
-    // THE POSITIVE CONTROL for the hold: the key was never spent, so the same departure
-    // still sends when the window opens.
     const later = await tellStayingParent(
       db.database,
       {
@@ -306,7 +305,7 @@ describe('telling the parent who stayed', () => {
       },
       sendPorts,
     );
-    expect(later).toBe('sent');
+    expect(later).toBe('already_sent');
     expect(transport.sent).toHaveLength(1);
   });
 

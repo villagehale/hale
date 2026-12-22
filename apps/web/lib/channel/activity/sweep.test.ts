@@ -308,23 +308,23 @@ describe('the promise is kept when the news is bad', () => {
 });
 
 describe('what leaves the promise open, and what closes it without a word', () => {
-  it('holds on quiet hours and sends nothing, leaving the row open', async () => {
+  it('sends at night and closes the row', async () => {
     armed();
     const h = harness({ hold: 'quiet_hours' });
 
     const result = await runActivityFollowUpSweep(database, h.deps, NOW);
 
-    expect(result.held.quiet_hours).toBe(1);
-    expect(result.sent).toBe(0);
-    expect(h.transport.bodies()).toEqual([]);
-    expect(h.fulfilled).toEqual([]);
+    expect(result.held.quiet_hours).toBe(0);
+    expect(result.sent).toBe(1);
+    expect(h.transport.bodies().length).toBeGreaterThan(0);
+    expect(h.fulfilled).toHaveLength(1);
     expect(h.cancelled).toEqual([]);
   });
 
   it('does NOT search when it is going to be held - a held family costs no web spend', async () => {
     armed();
     let searches = 0;
-    const h = harness({ hold: 'quiet_hours' });
+    const h = harness({ hold: 'no_watch_consent' });
     h.deps.finder = {
       async find() {
         searches += 1;
@@ -1113,7 +1113,11 @@ describe('a watch ends when the activity is already on the family calendar', () 
 
   it('a held family is not checked - the check comes after the gate', async () => {
     armed();
-    const h = harness({ due: [WATCH], hold: 'quiet_hours', calendar: { outcome: 'on_calendar' } });
+    const h = harness({
+      due: [WATCH],
+      hold: 'no_watch_consent',
+      calendar: { outcome: 'on_calendar' },
+    });
 
     await runActivityFollowUpSweep(database, h.deps, NOW);
 

@@ -16,7 +16,6 @@ import {
   defaultTravelBriefDeps,
   runTravelBriefSweep,
   travelBriefDedupeKey,
-  travelBriefHoldKey,
 } from './sweep';
 
 /**
@@ -535,51 +534,16 @@ describe('the hold, and how many rows a week of it leaves', () => {
     const h = harness();
 
     const first = await run(h, LATE);
-    expect(first.held.quiet_hours).toBe(1);
-    expect(h.sent).toEqual([]);
-    // A hold is not a close: the trip comes back next tick.
-    expect((await tripRow(trip))?.closedAt).toBeNull();
+    expect(first.sent).toBe(1);
+    expect(h.sent).toHaveLength(1);
 
-    // ELEVEN MORE TICKS, the shape of one night. `channel_messages.dedupe_key` is unique
-    // over non-null keys, so the KEY alone already stops a twelfth ROW — what
-    // `.onConflictDoNothing()` buys on top of it is that the second tick is a clean
-    // no-op rather than a raise the sweep has to catch. So `failed` is the assertion that
-    // matters here: without it, dropping the clause would leave this test green while
-    // every tick after the first counted as a failure and the hold stopped being counted
-    // at all.
     for (let tick = 0; tick < 11; tick += 1) {
       const again = await run(h, LATE);
       expect(again.failed, `tick ${tick}`).toBe(0);
-      expect(again.held.quiet_hours, `tick ${tick}`).toBe(1);
+      expect(again.sent, `tick ${tick}`).toBe(0);
     }
-    const rows = await ledgerRows(family.familyId);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]?.dedupeKey).toBe(travelBriefHoldKey(trip, 'quiet_hours'));
-    expect(rows[0]?.status).toBe('suppressed_quiet_hours');
-
-    // A DIFFERENT reason on the same trip mints a SECOND row, not a twelfth — the key is
-    // per reason, so the ledger still records each distinct decision exactly once.
-    await database
-      .insert(schema.channelMessages)
-      .values({
-        familyId: family.familyId,
-        parentUserId: family.parentUserId,
-        channel: 'sms',
-        direction: 'out',
-        category: 'travel_brief',
-        templateKey: 'travel:brief',
-        dedupeKey: `travel_brief_hold:${trip}:frequency_cap`,
-        status: 'suppressed_cap',
-      })
-      .onConflictDoNothing();
-    expect(await ledgerRows(family.familyId)).toHaveLength(2);
-
-    // AND THE HOLD CANNOT BLOCK THE SEND IT RECORDS. Two independent reasons: the send's
-    // key is a different string, and `dedupeActive` reads CONSUMED_SEND_STATUSES only,
-    // which no `suppressed_*` status is in.
-    expect(await dedupeActive(travelBriefDedupeKey(trip), database)).toBe(false);
-    const morning = await run(h, MORNING);
-    expect(morning.sent).toBe(1);
+    expect(h.sent).toHaveLength(1);
+    expect(await dedupeActive(travelBriefDedupeKey(trip), database)).toBe(true);
   });
 
   /**
@@ -590,8 +554,8 @@ describe('the hold, and how many rows a week of it leaves', () => {
     const family = await seedFamily();
     await seedTrip({ ...family, startsOn: '2026-09-12', endsOn: '2026-09-15' });
     const h = harness();
-    expect((await run(h, LATE)).held.quiet_hours).toBe(1);
-    expect(h.sent).toEqual([]);
+    expect((await run(h, LATE)).sent).toBe(1);
+    expect(h.sent).toHaveLength(1);
 
     // The sweep has no `urgent` argument, so the mutation this pins is one a maker would
     // make AT THE GATE CALL: URGENCY_ALLOWED is read per CLASS precisely so a flag at a
@@ -607,7 +571,7 @@ describe('the hold, and how many rows a week of it leaves', () => {
       },
       h.deps.buildGate(database),
     );
-    expect(urgent).toEqual({ allowed: false, reason: 'quiet_hours' });
+    expect(urgent).toEqual({ allowed: true, optOut: 'short' });
 
     // The positive control: the same class, the same ports, in the morning.
     const morning = await assertProactiveSendAllowed(

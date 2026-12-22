@@ -87,50 +87,44 @@ describe('quietSafeAt', () => {
     expect(quietSafeAt(asked, NOW, TZ, GROUP_QUIET)).toEqual({ at: asked, moved: null });
   });
 
-  it('moves a late-evening ask to just before quiet hours open', () => {
+  it('leaves a late-evening ask at the time asked', () => {
     const asked = new Date('2026-10-29T01:30:00.000Z');
-    const safe = quietSafeAt(asked, NOW, TZ, GROUP_QUIET);
-    expect(safe?.moved).toBe('earlier');
-    expect(safe?.at.toISOString()).toBe('2026-10-29T00:45:00.000Z');
-    expect(inQuiet(safe?.at as Date, TZ, GROUP_QUIET)).toBe(false);
+    expect(quietSafeAt(asked, NOW, TZ, GROUP_QUIET)).toEqual({ at: asked, moved: null });
+    expect(inQuiet(asked, TZ, GROUP_QUIET)).toBe(false);
   });
 
-  it('moves an early-morning ask to when quiet hours end', () => {
+  it('leaves an early-morning ask at the time asked', () => {
     const asked = new Date('2026-10-29T11:00:00.000Z');
-    const safe = quietSafeAt(asked, NOW, TZ, GROUP_QUIET);
-    expect(safe?.moved).toBe('later');
-    expect(safe?.at.toISOString()).toBe('2026-10-29T12:00:00.000Z');
+    expect(quietSafeAt(asked, NOW, TZ, GROUP_QUIET)).toEqual({ at: asked, moved: null });
   });
 
-  it('goes later when there is no time left before quiet hours open', () => {
+  it('leaves a late ask at the time asked even when little time remains', () => {
     const lateNow = new Date('2026-10-29T00:59:00.000Z');
     const asked = new Date('2026-10-29T01:30:00.000Z');
-    const safe = quietSafeAt(asked, lateNow, TZ, GROUP_QUIET);
-    expect(safe?.moved).toBe('later');
-    expect(safe?.at.toISOString()).toBe('2026-10-29T12:00:00.000Z');
+    expect(quietSafeAt(asked, lateNow, TZ, GROUP_QUIET)).toEqual({ at: asked, moved: null });
   });
 
-  it('honours the earliest window of several, as the Florida rule needs', () => {
+  it('leaves an ask at the time asked across several stored windows', () => {
     const windows = [
       { start: '20:00', end: '08:00' },
       { start: '21:30:00', end: '07:30:00' },
     ];
     const asked = new Date('2026-10-29T00:15:00.000Z');
-    const safe = quietSafeAt(asked, NOW, TZ, windows);
-    expect(safe?.moved).toBe('earlier');
-    expect(safe?.at.toISOString()).toBe('2026-10-28T23:45:00.000Z');
+    expect(quietSafeAt(asked, NOW, TZ, windows)).toEqual({ at: asked, moved: null });
   });
 
-  it('finds a short gap, and no time at all when every minute is quiet', () => {
+  it('leaves an ask at the time asked even when a stored window covers the day', () => {
     const asked = new Date('2026-10-29T01:30:00.000Z');
-    const gap = quietSafeAt(asked, NOW, TZ, [{ start: '00:00', end: '23:50' }]);
-    expect(gap).toEqual({ at: new Date('2026-10-29T03:50:00.000Z'), moved: 'later' });
+    expect(quietSafeAt(asked, NOW, TZ, [{ start: '00:00', end: '23:50' }])).toEqual({
+      at: asked,
+      moved: null,
+    });
     expect(
       quietSafeAt(asked, NOW, TZ, [
         { start: '00:00', end: '12:00' },
         { start: '12:00', end: '00:00' },
       ]),
-    ).toBeNull();
+    ).toEqual({ at: asked, moved: null });
   });
 });
 

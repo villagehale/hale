@@ -200,7 +200,14 @@ describe('runFirstReplyRecoveryCron', () => {
     });
 
     const held = await runFirstReplyRecoveryCron(fake.db, deps(transport), SAME_DAY_NOON_ET);
-    expect(held).toEqual({ evaluated: 1, sent: 1, skipped: 0, failed: 0, deferred: 0 });
+    expect(held).toEqual({
+      evaluated: 1,
+      sent: 1,
+      skipped: 0,
+      failed: 0,
+      deferred: 0,
+      quietHeld: 0,
+    });
     expect(transport.sent[0]?.to).toBe(PHONE);
   });
 
@@ -210,7 +217,14 @@ describe('runFirstReplyRecoveryCron', () => {
     seedSession(fake, { areaCoarse: EASTERN_FSA });
 
     const first = await runFirstReplyRecoveryCron(fake.db, deps(transport), SAME_DAY_NOON_ET);
-    expect(first).toEqual({ evaluated: 1, sent: 1, skipped: 0, failed: 0, deferred: 0 });
+    expect(first).toEqual({
+      evaluated: 1,
+      sent: 1,
+      skipped: 0,
+      failed: 0,
+      deferred: 0,
+      quietHeld: 0,
+    });
     expect(transport.bodies().length).toBeGreaterThan(0); // model-written; no fixed copy
     expect(transport.sent[0]?.to).toBe(PHONE);
   });
@@ -248,7 +262,14 @@ describe('runFirstReplyRecoveryCron', () => {
     await runFirstReplyRecoveryCron(fake.db, deps(transport), SAME_DAY_NOON_ET);
     const second = await runFirstReplyRecoveryCron(fake.db, deps(transport), SAME_DAY_NOON_ET);
 
-    expect(second).toEqual({ evaluated: 0, sent: 0, skipped: 0, failed: 0, deferred: 0 });
+    expect(second).toEqual({
+      evaluated: 0,
+      sent: 0,
+      skipped: 0,
+      failed: 0,
+      deferred: 0,
+      quietHeld: 0,
+    });
     expect(transport.bodies().length).toBeGreaterThan(0); // model-written; no fixed copy
   });
 
@@ -279,10 +300,9 @@ describe('runFirstReplyRecoveryCron', () => {
     });
   });
 
-  it("does not send or claim during the family's own quiet hours", async () => {
+  it('sends a recovery at 9:30 p.m. local', async () => {
     const fake = makeFakeDb();
     const transport = new FakeTransport();
-    // 9:30 p.m. America/Toronto, inside 21:00–08:00. The text is an hour old.
     const quiet = new Date('2026-08-29T01:30:00.000Z');
     const textAt = new Date(quiet.getTime() - 60 * 60_000);
     const id = seedSession(fake, {
@@ -295,25 +315,17 @@ describe('runFirstReplyRecoveryCron', () => {
 
     const result = await runFirstReplyRecoveryCron(fake.db, deps(transport), quiet);
 
-    expect(firstReplyRecoveryQuiet(quiet, 'America/Toronto')).toBe(true);
-    expect(result).toEqual({
-      evaluated: 0,
-      sent: 0,
-      skipped: 0,
-      failed: 0,
-      deferred: 0,
-      quietHeld: 1,
-    });
-    expect(transport.bodies()).toEqual([]);
+    expect(firstReplyRecoveryQuiet(quiet, 'America/Toronto')).toBe(false);
+    expect(result).toMatchObject({ sent: 1, quietHeld: 0 });
+    expect(transport.bodies().length).toBeGreaterThan(0);
     expect(fake.rows(schema.smsIntakeSessions).find((row) => row.id === id)).toMatchObject({
-      firstReplyRecoveredAt: null,
+      firstReplyRecoveredAt: quiet,
     });
   });
 
-  it('sends once on the first tick after quiet hours, and not on the tick before', async () => {
+  it('sends once at 7:59 a.m. local, and does not send again at 8:00', async () => {
     const fake = makeFakeDb();
     const transport = new FakeTransport();
-    // 8:30 p.m., before the window. 7:59 a.m. is still quiet; 8:00 a.m. is the first open minute.
     const textAt = new Date('2026-08-29T00:30:00.000Z');
     const stillQuiet = new Date('2026-08-29T11:59:00.000Z');
     const open = new Date('2026-08-29T12:00:00.000Z');
@@ -325,26 +337,20 @@ describe('runFirstReplyRecoveryCron', () => {
       ],
     });
 
-    const held = await runFirstReplyRecoveryCron(fake.db, deps(transport), stillQuiet);
-    expect(firstReplyRecoveryQuiet(stillQuiet, 'America/Toronto')).toBe(true);
-    expect(held.sent).toBe(0);
-    expect(transport.bodies()).toEqual([]);
-    expect(fake.rows(schema.smsIntakeSessions)[0]?.firstReplyRecoveredAt).toBeNull();
+    const first = await runFirstReplyRecoveryCron(fake.db, deps(transport), stillQuiet);
+    expect(firstReplyRecoveryQuiet(stillQuiet, 'America/Toronto')).toBe(false);
+    expect(first).toMatchObject({ sent: 1 });
+    expect(transport.bodies().length).toBeGreaterThan(0);
+    expect(fake.rows(schema.smsIntakeSessions)[0]?.firstReplyRecoveredAt).toEqual(stillQuiet);
 
     const morning = await runFirstReplyRecoveryCron(fake.db, deps(transport), open);
-    expect(firstReplyRecoveryQuiet(open, 'America/Toronto')).toBe(false);
-    expect(morning).toEqual({ evaluated: 1, sent: 1, skipped: 0, failed: 0, deferred: 0 });
-    expect(transport.bodies().length).toBeGreaterThan(0); // model-written; no fixed copy
-    expect(fake.rows(schema.smsIntakeSessions)[0]?.firstReplyRecoveredAt).toEqual(open);
+    expect(morning.sent).toBe(0);
   });
 
-  it('answers an 11:30 p.m. text the next morning, still inside the 24h window', async () => {
+  it('answers an 11:30 p.m. text on the next tick, still inside the 24h window', async () => {
     const fake = makeFakeDb();
     const transport = new FakeTransport();
-    /** 11:30 p.m. America/Toronto, Fri 28 Aug 2026. */
     const late = new Date('2026-08-29T03:30:00.000Z');
-    /** 8:00 a.m. the next morning, when quiet hours end. */
-    const morning = new Date('2026-08-29T12:00:00.000Z');
     seedSession(fake, {
       areaCoarse: EASTERN_FSA,
       createdAt: late,
@@ -358,18 +364,14 @@ describe('runFirstReplyRecoveryCron', () => {
       deps(transport),
       new Date(late.getTime() + 3 * 60_000),
     );
-    expect(night.sent).toBe(0);
-    expect(fake.rows(schema.smsIntakeSessions)[0]?.firstReplyRecoveredAt).toBeNull();
-
-    const answered = await runFirstReplyRecoveryCron(fake.db, deps(transport), morning);
-    expect(answered).toEqual({ evaluated: 1, sent: 1, skipped: 0, failed: 0, deferred: 0 });
-    expect(transport.bodies().length).toBeGreaterThan(0); // model-written; no fixed copy
+    expect(night).toMatchObject({ sent: 1 });
+    expect(transport.bodies().length).toBeGreaterThan(0);
+    expect(fake.rows(schema.smsIntakeSessions)[0]?.firstReplyRecoveredAt).not.toBeNull();
   });
 
-  it("reads quiet hours on each family's own clock, and guesses none for a session with no place", async () => {
+  it("answers each family's unanswered text at night, including a session with no place", async () => {
     const fake = makeFakeDb();
     const transport = new FakeTransport();
-    // 9:30 p.m. in the East (quiet), 8:30 p.m. in the Central zone (open).
     const tick = new Date('2026-08-29T01:30:00.000Z');
     const textAt = new Date(tick.getTime() - 10 * 60_000);
     const text = (body: string) => [
@@ -394,22 +396,12 @@ describe('runFirstReplyRecoveryCron', () => {
 
     const result = await runFirstReplyRecoveryCron(fake.db, deps(transport), tick);
 
-    expect(result).toEqual({
-      evaluated: 2,
-      sent: 2,
-      skipped: 0,
-      failed: 0,
-      deferred: 0,
-      quietHeld: 1,
-      zoneUnknownAnswered: 1,
-    });
+    expect(result).toMatchObject({ sent: 3, quietHeld: 0 });
     const rows = fake.rows(schema.smsIntakeSessions);
     const recovered = (id: string) => rows.find((row) => row.id === id)?.firstReplyRecoveredAt;
-    expect(recovered(eastern)).toBeNull();
+    expect(recovered(eastern)).toEqual(tick);
     expect(recovered(central)).toEqual(tick);
-    // No zone to read their night in: the reply answers the text they just sent.
     expect(recovered(unplaced)).toEqual(tick);
-    expect(transport.sent.map((row) => row.to).sort()).toEqual([OTHER, '+14165550199'].sort());
   });
 
   it('puts the elapsed wait on the model brief, and leaves a two-minute text unmarked', async () => {

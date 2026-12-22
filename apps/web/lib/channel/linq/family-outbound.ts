@@ -22,7 +22,6 @@ import { readParentLanguage } from '~/lib/channel/parent-language';
 import { replyProse } from '~/lib/channel/reply-copy/apply';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import { type ContentClass, teenChildIds } from '~/lib/channel/role-scope';
-import { isWithinQuietHours } from '~/lib/loop/prefs';
 import { scopeFamilies } from '~/lib/preview/family-scope';
 import { linqGroupCoparentEnabled } from './config';
 import { LINQ_GROUP_TRIGGER_PHRASE } from './group';
@@ -50,9 +49,6 @@ export type FamilyOutboundTarget =
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SETTLE_MS = 10 * 60 * 1000;
-const QUIET_START = '21:00:00';
-const QUIET_END = '08:00:00';
-
 const SYNC_TEMPLATE = 'linq:group_sync';
 
 /** A picked, passed or duty decision about a kid's activity: the household's schedule. */
@@ -122,30 +118,12 @@ export async function familyOutboundTargetForUser(
   return familyOutboundTarget(database, seat.familyId);
 }
 
-async function householdQuiet(database: Database, familyId: string, now: Date): Promise<boolean> {
-  if (typeof database.select !== 'function') return false;
-  const members = await database
-    .select({
-      userId: schema.familyMembers.userId,
-      role: schema.familyMembers.role,
-      familyId: schema.familyMembers.familyId,
-    })
-    .from(schema.familyMembers)
-    .where(eq(schema.familyMembers.familyId, familyId));
-  const seat = members.find(
-    (row) =>
-      row.familyId === familyId && (row.role === 'primary_parent' || row.role === 'co_parent'),
-  );
-  let timeZone = 'America/Toronto';
-  if (seat) {
-    const [user] = await database
-      .select({ timezone: schema.users.timezone })
-      .from(schema.users)
-      .where(eq(schema.users.id, seat.userId))
-      .limit(1);
-    if (user?.timezone) timeZone = user.timezone;
-  }
-  return isWithinQuietHours(now, timeZone, QUIET_START, QUIET_END);
+async function householdQuiet(
+  _database: Database,
+  _familyId: string,
+  _now: Date,
+): Promise<boolean> {
+  return false;
 }
 
 export type FamilyOutboundDelivery =

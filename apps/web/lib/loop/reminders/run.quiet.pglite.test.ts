@@ -97,12 +97,8 @@ async function reminder(offset: '-P1D' | '-PT1H') {
   return row;
 }
 
-function audits() {
-  return db.database.select().from(schema.auditLog).where(eq(schema.auditLog.familyId, familyId));
-}
-
 describe('runReminderCron with the shipped deps - the quiet floor (VIL-562)', () => {
-  it('holds a T-1h due at 07:40 for an 08:30 event, then sends it at the 08:12 tick', async () => {
+  it('sends a T-1h due at 07:40 for an 08:30 event', async () => {
     await seedEvent('2026-11-11T15:30:00Z'); // 08:30 MST
     // 18:12 MST the evening before: the evening-before reminder goes out as usual.
     await runReminderCron(db.database, deps(), new Date('2026-11-11T01:12:00Z'));
@@ -110,14 +106,8 @@ describe('runReminderCron with the shipped deps - the quiet floor (VIL-562)', ()
       expect.stringMatching(/^reminder:-P1D:/),
     ]);
 
-    const held = await runReminderCron(db.database, deps(), new Date('2026-11-11T14:40:00Z'));
-    expect(held).toMatchObject({ fired: 0, suppressed: 0, heldQuietHours: 1 });
-    expect(enqueued).toHaveLength(1);
-    expect(await reminder('-PT1H')).toEqual({ status: 'scheduled', suppressReason: null });
-    expect(await audits()).toEqual([]);
-
-    const opened = await runReminderCron(db.database, deps(), new Date('2026-11-11T15:12:00Z'));
-    expect(opened).toMatchObject({ fired: 1, firedLate: 0, heldQuietHours: 0 });
+    const early = await runReminderCron(db.database, deps(), new Date('2026-11-11T14:40:00Z'));
+    expect(early).toMatchObject({ fired: 1, firedLate: 0, heldQuietHours: 0 });
     expect(enqueued.map((job) => job.dedupeKey)).toEqual([
       expect.stringMatching(/^reminder:-P1D:/),
       expect.stringMatching(/^reminder:-PT1H:/),
@@ -141,29 +131,17 @@ describe('runReminderCron with the shipped deps - the quiet floor (VIL-562)', ()
     expect(await reminder('-PT1H')).toEqual({ status: 'sent', suppressReason: null });
   });
 
-  it('drops a T-1h due at 21:12 for a 22:00 event, with one audit row, and never revisits it', async () => {
+  it('sends a T-1h due at 21:12 for a 22:00 event', async () => {
     await seedEvent('2026-11-12T05:00:00Z'); // 22:00 MST on the 11th
     await runReminderCron(db.database, deps(), new Date('2026-11-11T01:12:00Z')); // 18:12 MST the day before
     expect(enqueued).toHaveLength(1);
 
     const night = await runReminderCron(db.database, deps(), new Date('2026-11-12T04:12:00Z'));
-    expect(night).toMatchObject({ fired: 0, suppressed: 1, heldQuietHours: 0 });
-    expect(enqueued).toHaveLength(1);
-    expect(await reminder('-PT1H')).toEqual({
-      status: 'suppressed',
-      suppressReason: 'quiet_hours',
-    });
-    const once = await audits();
-    expect(once).toHaveLength(1);
-    expect(once[0]).toMatchObject({
-      actor: 'system',
-      actionTaken: 'reminder_suppressed',
-      targetTable: 'event_reminders',
-      after: { reason: 'quiet_hours', offset: '-PT1H' },
-    });
-
-    await runReminderCron(db.database, deps(), new Date('2026-11-12T15:12:00Z')); // 08:12 MST
-    expect(enqueued).toHaveLength(1);
-    expect(await audits()).toHaveLength(1);
+    expect(night).toMatchObject({ fired: 1, suppressed: 0, heldQuietHours: 0 });
+    expect(enqueued.map((job) => job.dedupeKey)).toEqual([
+      expect.stringMatching(/^reminder:-P1D:/),
+      expect.stringMatching(/^reminder:-PT1H:/),
+    ]);
+    expect(await reminder('-PT1H')).toEqual({ status: 'sent', suppressReason: null });
   });
 });

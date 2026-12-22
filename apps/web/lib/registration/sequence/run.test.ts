@@ -803,26 +803,17 @@ describe('the legs', () => {
     );
   });
 
-  it('holds a non-urgent leg inside quiet hours and sends it on the next tick after', async () => {
+  it('sends a non-urgent leg at 21:30', async () => {
     vi.stubEnv('F14_ENABLED', 'true');
-    // 21:30 Toronto on 8 Sept: past the heads-up slot so the leg IS due, and inside
-    // quiet hours so it is held. The interval is days wide, so the hold is a deferral
-    // rather than a lost message — which is the whole reason legs are intervals.
     const h = harness({ sequences: [live()] });
-    const held = await runRegistrationSequenceCron(
+    const night = await runRegistrationSequenceCron(
       db(),
       h.deps,
       new Date('2026-09-09T01:30:00.000Z'),
     );
-    expect(held.held.quiet_hours).toBe(1);
-    expect(h.transport.sent).toHaveLength(0);
-
-    const later = await runRegistrationSequenceCron(
-      db(),
-      h.deps,
-      new Date('2026-09-09T14:00:00.000Z'),
-    );
-    expect(later.sent).toBe(1);
+    expect(night.held.quiet_hours).toBe(0);
+    expect(night.sent).toBe(1);
+    expect(h.transport.sent).toHaveLength(1);
   });
 
   it('sends nothing to a family that pressed STOP', async () => {
@@ -1306,8 +1297,8 @@ describe('VIL-338 · the bound course is read at send time', () => {
     // household is still a day from the bound open, so nothing is read, nothing is sent
     // and the go key is untouched. Anchor on the row instead and the flagship text goes
     // out twenty-four hours early, on a morning nobody can register on.
-    expect(earlyResult).toMatchObject({ sent: 0, read: 0 });
-    expect([...early.dedupeKeys]).toEqual([]);
+    expect(earlyResult.read).toBe(0);
+    expect([...early.dedupeKeys].some((key) => key.includes(':go:'))).toBe(false);
 
     const onTime = harness({
       sequences: [sequence],

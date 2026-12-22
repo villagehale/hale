@@ -232,6 +232,7 @@ function swimPick(item: ActiveNetItem): ActivityPick | null {
     source: 'web',
     sourceName: 'City of Toronto',
     url,
+    ...(item.location?.label?.trim() ? { venue: item.location.label.trim() } : {}),
     ...(catalogNamesAdapted(name) ? { adapted: true } : {}),
   };
 }
@@ -322,6 +323,7 @@ function skatePick(group: SkateGroup, locationName: string | null): ActivityPick
     sourceName: TORONTO_DROP_IN_SOURCE,
     access: 'drop_in',
     url: TORONTO_DROP_IN_PAGE,
+    ...(place ? { venue: place } : {}),
   };
 }
 
@@ -410,6 +412,43 @@ export function picksFromTorontoCatalog(input: {
   if (input.intent === 'swim') return swim.slice(0, MAX_PICKS);
   if (input.intent === 'skate') return skate.slice(0, MAX_PICKS);
   return [...swim.slice(0, 2), ...skate.slice(0, 1)].slice(0, MAX_PICKS);
+}
+
+function distanceKm(
+  left: { lat: number; lng: number },
+  right: { lat: number; lng: number },
+): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(right.lat - left.lat);
+  const dLng = toRad(right.lng - left.lng);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(left.lat)) * Math.cos(toRad(right.lat)) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/** Nearest first. A pick the locator cannot place stays behind the ones it can. */
+export async function rankPicksByDistance(
+  picks: readonly ActivityPick[],
+  near: string | null | undefined,
+  locate: ((label: string) => Promise<{ lat: number; lng: number } | null>) | undefined,
+): Promise<ActivityPick[]> {
+  if (!near?.trim() || !locate || picks.length < 2) return [...picks];
+  const home = await locate(near.trim());
+  if (!home) return [...picks];
+  const scored = await Promise.all(
+    picks.map(async (pick, index) => {
+      const label = pick.venue?.trim() || null;
+      const point = label ? await locate(label) : null;
+      return {
+        pick,
+        index,
+        km: point ? distanceKm(home, point) : Number.POSITIVE_INFINITY,
+      };
+    }),
+  );
+  scored.sort((left, right) => left.km - right.km || left.index - right.index);
+  return scored.map((entry) => entry.pick);
 }
 
 function finish(picks: readonly ActivityPick[]): TorontoRecRead {
@@ -570,18 +609,18 @@ function chooseKeywordPicks(
   const openWeekend = openRows(weekend);
   const openWeekday = openRows(weekday);
   if (openWeekend.length > 0) {
-    return sortKeyword(openWeekend.map((row) => row.pick)).slice(0, MAX_PICKS);
+    return sortKeyword(openWeekend.map((row) => row.pick));
   }
-  if (weekend.length > 0) return sortKeyword(weekend.map((row) => row.pick)).slice(0, MAX_PICKS);
+  if (weekend.length > 0) return sortKeyword(weekend.map((row) => row.pick));
   if (openWeekday.length > 0) {
     return sortKeyword(
       openWeekday.map((row) => ({ ...row.pick, alternative: 'other_session' as const })),
-    ).slice(0, MAX_PICKS);
+    );
   }
   if (weekday.length > 0) {
     return sortKeyword(
       weekday.map((row) => ({ ...row.pick, alternative: 'other_session' as const })),
-    ).slice(0, MAX_PICKS);
+    );
   }
   const ranked = rows
     .map((row) => ({ row, gap: householdGap(row.pick.ageFit, ageMonths) }))
@@ -596,17 +635,17 @@ function chooseKeywordPicks(
     ...entry.row.pick,
     alternative: 'nearby_age' as const,
   }));
-  return sortKeyword(chosen).slice(0, MAX_PICKS);
+  return sortKeyword(chosen);
 }
 
 async function readOneKeyword(
   client: TorontoRecClient,
   keyword: string,
   today: string | null,
-  ageMonths: readonly number[] | undefined,
-  window: 'weekend' | null,
+  _ageMonths: readonly number[] | undefined,
+  _window: 'weekend' | null,
   signal: AbortSignal | undefined,
-  constraints?: TorontoFindConstraints,
+  _constraints?: TorontoFindConstraints,
 ): Promise<{ items: ActiveNetItem[]; failed: boolean }> {
   const items: ActiveNetItem[] = [];
   for (let page = 1; page <= KEYWORD_PAGES; page += 1) {
@@ -614,10 +653,7 @@ async function readOneKeyword(
     try {
       const rows = await client.activeNet({ keyword, dateAfter: today, page });
       items.push(...rows);
-      const exact = chooseKeywordPicks(items, ageMonths, window, constraints).filter(
-        (pick) => !pick.alternative,
-      );
-      if (exact.length >= MAX_PICKS || rows.length < KEYWORD_PAGE_SIZE) break;
+      if (rows.length < KEYWORD_PAGE_SIZE) break;
     } catch (error) {
       if (signal?.aborted) break;
       console.error({ reason: 'activenet' }, 'activity lane: toronto official read failed');
@@ -641,6 +677,8 @@ async function readKeywordCatalog(
   window: 'weekend' | null,
   signal?: AbortSignal,
   constraints?: TorontoFindConstraints,
+  near?: string | null,
+  locate?: (label: string) => Promise<{ lat: number; lng: number } | null>,
 ): Promise<TorontoRecRead> {
   const words = acceptCatalogKeywords([...keywords]);
   if (words.length === 0) return { status: 'skip' };
@@ -650,7 +688,11 @@ async function readKeywordCatalog(
     ),
   );
   const items = parts.flatMap((part) => part.items);
-  const picks = chooseKeywordPicks(items, ageMonths, window, constraints);
+  const picks = await rankPicksByDistance(
+    chooseKeywordPicks(items, ageMonths, window, constraints),
+    near,
+    locate,
+  );
   if (picks.length > 0) return finish(picks);
   if (parts.some((part) => part.failed) && items.length === 0) {
     return { status: 'unavailable', reason: 'activenet' };
@@ -696,6 +738,9 @@ export async function readTorontoRec(
     level?: TorontoFindConstraints['level'];
     access?: TorontoFindConstraints['access'];
     time?: TorontoFindConstraints['time'];
+    /** Coarse home area used only to rank picks. Never sent to ActiveNet. */
+    near?: string | null;
+    locate?: (label: string) => Promise<{ lat: number; lng: number } | null>;
   } = {},
 ): Promise<TorontoRecRead> {
   if (!isTorontoTown(query.town)) return { status: 'skip' };
@@ -729,6 +774,8 @@ export async function readTorontoRec(
       constraints.days === 'weekend' ? 'weekend' : null,
       options.signal,
       constraints,
+      options.near,
+      options.locate,
     );
   }
   if (intent === 'weekend') {
@@ -741,9 +788,13 @@ export async function readTorontoRec(
         'weekend',
         options.signal,
         constraints,
+        options.near,
+        options.locate,
       );
     }
-    return readWeekendDropIn(client, today, options.ageMonths);
+    const weekend = await readWeekendDropIn(client, today, options.ageMonths);
+    if (weekend.status !== 'picks' || !weekend.picks) return weekend;
+    return finish(await rankPicksByDistance(weekend.picks, options.near, options.locate));
   }
 
   const swimRead =
@@ -767,12 +818,11 @@ export async function readTorontoRec(
     .filter((pick) => fitsAge(pick.ageFit ?? '', options.ageMonths))
     .filter((pick) => skateMatchesConstraints(pick, constraints));
 
-  const picks =
-    intent === 'swim'
-      ? swimPicks
-      : intent === 'skate'
-        ? skatePicks
-        : [...swimPicks.slice(0, 2), ...skatePicks.slice(0, 1)];
+  const picks = await rankPicksByDistance(
+    intent === 'swim' ? swimPicks : intent === 'skate' ? skatePicks : [...swimPicks, ...skatePicks],
+    options.near,
+    options.locate,
+  );
   if (picks.length > 0) return finish(picks);
 
   const asked = [

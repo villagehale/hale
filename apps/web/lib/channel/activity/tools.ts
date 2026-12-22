@@ -19,6 +19,7 @@ import {
 } from '~/lib/channel/router/deadline';
 import { optionalArea } from '~/lib/coach/optional-area';
 import { EXAMPLE_CHILD_ID } from '~/lib/coach/tools';
+import { geocodeArea, geocodeVenue } from '~/lib/village/geocode';
 import type { ActivityPromise } from './commitment';
 import { deidentifyActivityQuery, deidentifyActivitySubject, refusalSentence } from './deidentify';
 import type { ActivityFinder, ActivityPick } from './lane';
@@ -276,6 +277,22 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
           maxSearches: limits.activitySearchesPerCall,
           reads: 'parallel',
           ...(ageMonths.length > 0 ? { ageMonths } : {}),
+          ...(input.area?.trim() || family?.homeNear || town
+            ? {
+                // The neighbourhood they named ranks the picks. The search itself
+                // still uses the town: a neighbourhood name does not leave.
+                near: input.area?.trim() || family?.homeNear || town,
+                locate: async (label: string) => {
+                  const biasTown = town ?? family?.homeNear ?? label;
+                  const venue = await geocodeVenue(label, biasTown);
+                  if (venue) return { lat: venue.lat, lng: venue.lng };
+                  const area = await geocodeArea(label);
+                  if (area) return area;
+                  if (town && label !== town) return geocodeArea(town);
+                  return null;
+                },
+              }
+            : {}),
           ...(signal ? { signal } : {}),
           ...(typeof allowance === 'number' ? { budgetMs: allowance } : {}),
         });
@@ -332,11 +349,14 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
       // attaches the page (coach/activity-links.ts), so a typed URL can never reach a parent.
       const picks = fitting.map(({ url, ...pick }) => {
         const shown = url ? { ...pick, ref: linkRef(url) } : pick;
+        // openings 0 is a full class. The model reads that fact on the pick.
         return pick.openings === 0 ? { ...shown, full: true as const } : shown;
       });
       // A full pick's ref is the page for this turn. The coach skill still says a
       // watch needs a parent link; this result is the link the find already returned.
-      const watch = picks.some((pick) => 'full' in pick && pick.full === true && 'ref' in pick && pick.ref)
+      const watch = picks.some(
+        (pick) => 'full' in pick && pick.full === true && 'ref' in pick && pick.ref,
+      )
         ? 'A pick marked full can be watched with watch_for_opening. Pass that pick ref as url. Say you are watching only after the tool returns that it is watching.'
         : undefined;
       // VIL-518. The family slice the picks are ranked and opened on, read off the record
@@ -346,10 +366,17 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
       // Absent reader or a failed read: the find still lands, without a slice, and nothing
       // is invented to fill it.
       const where = searchedPlace ? { place: searchedPlace } : {};
+      // homeNear ranks the picks. It stays off the slice the model reads: a later
+      // place fact can name a town the search did not use (VIL-519).
+      const slice = family ? (({ homeNear: _homeNear, ...rest }) => rest)(family) : null;
+      const availability = picks.some((pick) => 'full' in pick && pick.full === true)
+        ? 'A pick marked full has openings of 0. Say that class is full. Do not offer it as though a spot were open.'
+        : undefined;
+      const noted = availability ? { availability } : {};
       const watched = watch ? { watch } : {};
-      return family
-        ? { found: true as const, picks, family, ...where, ...watched }
-        : { found: true as const, picks, ...where, ...watched };
+      return slice
+        ? { found: true as const, picks, family: slice, ...where, ...noted, ...watched }
+        : { found: true as const, picks, ...where, ...noted, ...watched };
     },
   });
 }

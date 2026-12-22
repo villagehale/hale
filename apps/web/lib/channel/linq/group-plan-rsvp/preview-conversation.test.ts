@@ -29,7 +29,7 @@ describe('runPreviewGroupPlanConversations', () => {
     expect(museum?.tally?.waitingNames).not.toContain('Wei');
 
     const soccer = conversations[2];
-    expect(soccer?.transcript.some((line) => line.event === 'quiet_hours')).toBe(true);
+    expect(soccer?.transcript.some((line) => line.event === 'quiet_hours')).toBe(false);
     expect(soccer?.transcript.some((line) => line.event === 'deduped')).toBe(true);
     expect(soccer?.transcript.filter((line) => line.kind === 'hale').length).toBeGreaterThanOrEqual(
       2,

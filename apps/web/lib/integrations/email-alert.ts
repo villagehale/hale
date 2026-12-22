@@ -20,7 +20,6 @@ import {
   type ProactiveSendVerdict,
   holdStatus,
   nextLocalMorning,
-  startsBeforeNextLocalMorning,
 } from '~/lib/channel/outbound-gate';
 import {
   failedSendPatch,
@@ -1237,19 +1236,15 @@ export async function alertParentForEmail(
   });
 
   // The soonest instant the email is about. A move carries both ends, so a change
-  // away from tonight is still tonight's news. No instant → it cannot be same-day,
-  // and the decider has no clock to drop it by.
+  // away from tonight is still tonight's news. No instant → the decider has no
+  // clock to drop it by. A new alert sends on arrival, whatever that instant is.
   const eventAt = soonestInstant(emailEventInstants(kind, extraction.event));
-  const lane: CadenceLane =
-    eventAt !== null && startsBeforeNextLocalMorning(eventAt, now, input.timeZone)
-      ? 'immediate'
-      : 'candidate';
+  const lane: CadenceLane = 'immediate';
 
-  // LIVE claims the occasion before a queued hand-off, so a second message in this
-  // thread reads already_sent and is not written. A same-day event takes the
-  // immediate lane: the hand-off does not queue, and the release below drops this
-  // reservation so the claim that follows can land. The reservation is not a text:
-  // it has no dedupe key.
+  // LIVE claims the occasion before the hand-off, so a second message in this
+  // thread reads already_sent and is not written. The immediate lane does not
+  // queue, and the release below drops this reservation so the claim that follows
+  // can land. The reservation is not a text: it has no dedupe key.
   let reserved = false;
   if (proactiveCadence() === 'live') {
     reserved = await reserveEmailAlertOccasion(database, {
@@ -2525,7 +2520,10 @@ export async function alertParentForGmailSweep(
   return outcomes;
 }
 
-type OpenHold = Pick<typeof schema.emailAlertHolds.$inferSelect, 'id' | 'messageId' | 'heldAt'>;
+type OpenHold = Pick<
+  typeof schema.emailAlertHolds.$inferSelect,
+  'id' | 'messageId' | 'heldAt' | 'channelMessageId'
+>;
 
 function openEmailAlertHolds(database: Database, integrationId: string): Promise<OpenHold[]> {
   return database
@@ -2533,6 +2531,7 @@ function openEmailAlertHolds(database: Database, integrationId: string): Promise
       id: schema.emailAlertHolds.id,
       messageId: schema.emailAlertHolds.messageId,
       heldAt: schema.emailAlertHolds.heldAt,
+      channelMessageId: schema.emailAlertHolds.channelMessageId,
     })
     .from(schema.emailAlertHolds)
     .where(
@@ -2587,6 +2586,14 @@ async function reofferHold(
   if (now.getTime() - hold.heldAt.getTime() > EMAIL_ALERT_HOLD_MAX_HOURS * 3_600_000) {
     return close('hold_expired');
   }
+  // A quiet-hours debt already on the books stays there. Re-offering it would send a
+  // text this change is not allowed to release.
+  const [receipt] = await database
+    .select({ status: schema.channelMessages.status })
+    .from(schema.channelMessages)
+    .where(eq(schema.channelMessages.id, hold.channelMessageId))
+    .limit(1);
+  if (receipt?.status === 'suppressed_quiet_hours') return waiting;
   const verdict = await ports.gate({
     familyId: input.familyId,
     parentUserId,

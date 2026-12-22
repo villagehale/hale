@@ -635,7 +635,7 @@ describe('group clash alerts (VIL-444)', () => {
     ]);
   });
 
-  it('holds the alert in quiet hours before paying the model, and sends it in the day', async () => {
+  it('sends the alert at night, and a later daytime pass does not send it again', async () => {
     const seeded = await seedFamily();
     await twoPickupsOnBarton(seeded);
     const writer = fakeWriter();
@@ -646,8 +646,8 @@ describe('group clash alerts (VIL-444)', () => {
       now: QUIET,
       fetch: line.fetch,
     });
-    expect(writer.calls).toEqual([]);
-    expect(line.urls()).toEqual([]);
+    expect(writer.calls).toHaveLength(1);
+    expect(line.urls()).toEqual([GROUP_MESSAGES]);
 
     await narrateHouseholdCalendar(db.database, {
       familyId: seeded.familyId,

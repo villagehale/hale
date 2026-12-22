@@ -219,18 +219,16 @@ describe('sendGoogleConnectorCard (VIL-721)', () => {
     ]);
   });
 
-  it('holds a card that does not ride the parent’s own reply during their night', async () => {
+  it('sends a card that does not ride the parent’s own reply during their night', async () => {
     const parent = await seedParent();
     const transport = imessage();
 
-    expect(await offer(parent, transport, { now: NIGHT, ridesReply: false })).toBe(
-      'suppressed_quiet_hours',
-    );
-    expect(transport.bodies).toEqual([]);
+    expect(await offer(parent, transport, { now: NIGHT, ridesReply: false })).toBe('sent');
+    expect(transport.bodies[0]).toBe(PROSE);
     expect(await cards(parent.familyId)).toEqual([
-      expect.objectContaining({ status: 'suppressed_quiet_hours', dedupeKey: null }),
+      expect.objectContaining({ dedupeKey: googleCardDedupeKey(parent.familyId) }),
     ]);
-    expect(await mints(parent.familyId)).toEqual([]);
+    expect(await mints(parent.familyId)).toEqual([{ after: { provider: 'google' } }]);
   });
 
   it('drops a URL the model wrote into its prose: only the minted link goes', async () => {

@@ -147,7 +147,12 @@ import {
   recordStopAgain,
   reenrolOnStart,
 } from './channel-state';
-import { readColdStartMessage, resolveColdStartPlace } from './cold-start/city';
+import {
+  cityOnlyAsCrossStreet,
+  readColdStartAges,
+  readColdStartMessage,
+  resolveColdStartPlace,
+} from './cold-start/city';
 import { coldStartLadderEnabled } from './cold-start/flags';
 import { ageCorrectionFact, kidFirstName } from './cold-start/ladder';
 import { declineOptionalAsk, gateOptionalAsk, recordOptionalAsk } from './cold-start/ledger';
@@ -230,6 +235,7 @@ import {
   namesAChild,
   newActivities,
   onboardingMissing,
+  addAgesTheTextStated,
   storedFromCapture,
   threadV2Checklist,
 } from './onboarding-turn';
@@ -3576,7 +3582,12 @@ async function friendOnboardingTurn(
       // reply, written next. This draft is read for its facts only.
       replyDiscardedWhen: async (capture) => {
         const next = storedFromCapture(prior, capture);
-        next.place = await withStatedPlace(capture, next.place, next.collectedChildren);
+        next.place = await withStatedPlace(
+          capture,
+          next.place,
+          next.collectedChildren,
+          inbound.body,
+        );
         next.collectedChildren = fillAgesFromDates(next.collectedChildren, now);
         const kids = withKnownAges(next.collectedChildren, now);
         const settled = settledLocation(next.place ? persistPlace(next.place) : null, {
@@ -3599,7 +3610,16 @@ async function friendOnboardingTurn(
   });
   language = spoken.capture.language ?? language;
   const stored = storedFromCapture(prior, spoken.capture);
-  stored.place = await withStatedPlace(spoken.capture, stored.place, stored.collectedChildren);
+  stored.place = await withStatedPlace(
+    spoken.capture,
+    stored.place,
+    stored.collectedChildren,
+    inbound.body,
+  );
+  stored.collectedChildren = addAgesTheTextStated(
+    stored.collectedChildren,
+    readColdStartAges(inbound.body).children,
+  );
   stored.collectedChildren = fillAgesFromDates(stored.collectedChildren, now);
   const nextPlace = stored.place ? persistPlace(stored.place) : null;
   const collected: IntakeCollected = {
@@ -4464,6 +4484,11 @@ async function friendColdTurn(
     const found = await runNamedFind({
       finder: deps.weekFinder ?? null,
       town: session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
+      near:
+        spoken.capture.findArea ||
+        session.firstTouch?.place?.city ||
+        session.firstTouch?.place?.areaCoarse ||
+        null,
       keyword: findAsk,
       keywords: findKeywords,
       window: findWindow,
@@ -4548,6 +4573,10 @@ async function friendColdTurn(
       connectGmail: given?.connectGmail ?? null,
     },
     spoken.capture,
+  );
+  stored.collectedChildren = addAgesTheTextStated(
+    stored.collectedChildren,
+    readColdStartAges(inbound.body).children,
   );
   const mergedChildren = fillAgesFromDates(stored.collectedChildren, now);
   const agesChanged = childAgesChanged(session.collected.children, mergedChildren);
@@ -5103,10 +5132,13 @@ async function withStatedPlace(
   capture: OnboardingCapture,
   place: FirstTouchPlace | null,
   children: readonly { name: string | null }[],
+  parentText: string,
 ): Promise<FirstTouchPlace | null> {
   const cityAges = firstTextCityAgesForInbound();
   // A city field that is one of the children's names is the kid, not the town.
-  const city = capture.city && namesAChild(capture.city, children) ? null : capture.city;
+  // A cross street the model copied into city is not the town either.
+  const named = capture.city && namesAChild(capture.city, children) ? null : capture.city;
+  const city = named && cityOnlyAsCrossStreet(named, parentText) ? null : named;
   const stated = {
     postalCode: capture.postalCode,
     city,

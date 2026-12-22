@@ -366,8 +366,8 @@ describe('alertParentForCalendarChanges', () => {
 
   it('holds a text it owes while the lane is off and sends it once the lane is back on', async () => {
     await expect(
-      sweep(harness({ verdict: { allowed: false, reason: 'quiet_hours' } })),
-    ).resolves.toEqual(['gate_refused:quiet_hours']);
+      sweep(harness({ verdict: { allowed: false, reason: 'sends_paused' } })),
+    ).resolves.toEqual(['gate_refused:sends_paused']);
     const owed = await snapshotOf(TIMED.eventId);
     expect(owed?.pendingSince).not.toBeNull();
 
@@ -672,8 +672,11 @@ describe('alertParentForCalendarChanges', () => {
     await expect(auditRows()).resolves.toEqual([]);
 
     const later = harness();
-    await expect(sweep(later)).resolves.toEqual(['sent']);
-    expect(later.transport.sent).toHaveLength(1);
+    await expect(sweepBoth(later, { changes: [] })).resolves.toMatchObject({
+      reoffers: ['gate_refused:quiet_hours'],
+    });
+    expect(later.transport.sent).toEqual([]);
+    expect((await snapshotOf(TIMED.eventId))?.pendingSince).toBeInstanceOf(Date);
   });
 
   it('a send pause keeps the text owed, and the next sweep after the pause sends it', async () => {
@@ -1268,9 +1271,9 @@ describe('one edit to a series is one text', () => {
 });
 
 describe('a change the gate held is offered again', () => {
-  it('keeps a quiet-hours hold and sends it on a later sweep with no new Google change', async () => {
-    const held = harness({ verdict: { allowed: false, reason: 'quiet_hours' } });
-    await expect(sweep(held)).resolves.toEqual(['gate_refused:quiet_hours']);
+  it('keeps a send-pause hold and sends it on a later sweep with no new Google change', async () => {
+    const held = harness({ verdict: { allowed: false, reason: 'sends_paused' } });
+    await expect(sweep(held)).resolves.toEqual(['gate_refused:sends_paused']);
 
     const pending = await snapshotOf(TIMED.eventId);
     expect(pending?.pendingSince).toBeInstanceOf(Date);
@@ -1306,7 +1309,7 @@ describe('a change the gate held is offered again', () => {
     };
     await sweep(harness(), { now: EARLY, changes: [wednesday] });
     await expect(
-      sweep(harness({ verdict: { allowed: false, reason: 'quiet_hours' } }), {
+      sweep(harness({ verdict: { allowed: false, reason: 'sends_paused' } }), {
         now: EARLY,
         changes: [
           {
@@ -1317,7 +1320,7 @@ describe('a change the gate held is offered again', () => {
           },
         ],
       }),
-    ).resolves.toEqual(['gate_refused:quiet_hours']);
+    ).resolves.toEqual(['gate_refused:sends_paused']);
 
     const daylight = harness();
     const later = await sweepBoth(daylight, {
@@ -1344,7 +1347,7 @@ describe('a change the gate held is offered again', () => {
     };
     await sweep(harness(), { changes: [paDay] });
     await expect(
-      sweep(harness({ verdict: { allowed: false, reason: 'quiet_hours' } }), {
+      sweep(harness({ verdict: { allowed: false, reason: 'sends_paused' } }), {
         changes: [
           {
             ...paDay,
@@ -1354,7 +1357,7 @@ describe('a change the gate held is offered again', () => {
           },
         ],
       }),
-    ).resolves.toEqual(['gate_refused:quiet_hours']);
+    ).resolves.toEqual(['gate_refused:sends_paused']);
 
     const daylight = harness();
     const later = await sweepBoth(daylight, {
@@ -1372,7 +1375,7 @@ describe('a change the gate held is offered again', () => {
     // never heard by anybody — so "(was Friday)" would name a Friday nobody was told about.
     await expect(sweep(harness())).resolves.toEqual(['sent']); // Thursday, 4:15 p.m.
     await expect(
-      sweep(harness({ verdict: { allowed: false, reason: 'quiet_hours' } }), {
+      sweep(harness({ verdict: { allowed: false, reason: 'sends_paused' } }), {
         changes: [
           {
             ...TIMED,
@@ -1382,7 +1385,7 @@ describe('a change the gate held is offered again', () => {
           },
         ],
       }),
-    ).resolves.toEqual(['gate_refused:quiet_hours']);
+    ).resolves.toEqual(['gate_refused:sends_paused']);
 
     const second = harness();
     await expect(
@@ -1430,7 +1433,8 @@ describe('a change the gate held is offered again', () => {
       changes: [],
       now: new Date(NOW.getTime() + 45 * 60_000),
     });
-    expect(paid.reoffers).toEqual(['sent']);
+    expect(paid.reoffers).toEqual(['gate_refused:quiet_hours']);
+    expect(daylight.transport.sent).toEqual([]);
   });
 
   /** A hold on an event far enough ahead that the AGE is the only thing that can end it.
@@ -1470,8 +1474,9 @@ describe('a change the gate held is offered again', () => {
       changes: [],
       now: afterDays(CALENDAR_ALERT_PENDING_MAX_DAYS - 1),
     });
-    expect(owed.reoffers).toEqual(['sent']);
-    expect(inTime.transport.sent).toHaveLength(1);
+    expect(owed.reoffers).toEqual(['gate_refused:quiet_hours']);
+    expect(inTime.transport.sent).toEqual([]);
+    expect((await snapshotOf(AHEAD.eventId))?.pendingSince).toBeInstanceOf(Date);
   });
 
   it('ages a hold out by name while the lane is off, and keeps one still inside the limit', async () => {
@@ -1523,7 +1528,7 @@ describe('a change the gate held is offered again', () => {
 
   it('puts the oldest debt first, then the new changes', async () => {
     for (let i = 0; i < 4; i += 1) {
-      await sweep(harness({ verdict: { allowed: false, reason: 'quiet_hours' } }), {
+      await sweep(harness({ verdict: { allowed: false, reason: 'sends_paused' } }), {
         now: new Date(NOW.getTime() + i * 1000),
         changes: [
           {
@@ -1612,8 +1617,8 @@ describe('the memory itself', () => {
     // that clobbered the pending columns would cancel a text nobody ever heard — under an
     // outcome that means "alerted nobody", not "gave up on one" (rule #11).
     await expect(
-      sweep(harness({ verdict: { allowed: false, reason: 'quiet_hours' } })),
-    ).resolves.toEqual(['gate_refused:quiet_hours']);
+      sweep(harness({ verdict: { allowed: false, reason: 'sends_paused' } })),
+    ).resolves.toEqual(['gate_refused:sends_paused']);
 
     await expect(sweep(harness(), { seeding: true })).resolves.toEqual(['seeding_run']);
     expect((await snapshotOf(TIMED.eventId))?.pendingSince).toBeInstanceOf(Date);
@@ -1846,7 +1851,7 @@ describe('the gate registration', () => {
   });
 });
 
-describe('VIL-902 — a same-day calendar change under live cadence sends now', () => {
+describe('a calendar change under live cadence sends on arrival', () => {
   beforeEach(() => {
     vi.stubEnv('PROACTIVE_CADENCE', 'live');
   });
@@ -1876,7 +1881,7 @@ describe('VIL-902 — a same-day calendar change under live cadence sends now', 
     );
   });
 
-  it('queues next week with worthlessAfter at the event start, and does not send', async () => {
+  it('sends next week immediately: no candidate, one channel message', async () => {
     const start = '2026-09-24T20:15:00.000Z';
     const change: CalendarChange = {
       ...TIMED,
@@ -1886,15 +1891,68 @@ describe('VIL-902 — a same-day calendar change under live cadence sends now', 
       end: { dateTime: '2026-09-24T21:00:00.000Z' },
     };
     const h = harness();
-    await expect(sweep(h, { changes: [change] })).resolves.toEqual(['queued']);
-    expect(h.transport.sent).toEqual([]);
-    const queued = await candidates();
-    expect(queued).toHaveLength(1);
-    expect(queued[0]?.worthlessAfter?.toISOString()).toBe(start);
-    expect((await ledgerRows()).filter((row) => row.dedupeKey !== null)).toEqual([]);
+    await expect(sweep(h, { changes: [change] })).resolves.toEqual(['sent']);
+    expect(h.transport.sent.map((message) => message.body)).toEqual([
+      'Cartwheels Gym is on your calendar for Thursday, Sep 24, 4:15-5:00 p.m.',
+    ]);
+    expect(await candidates()).toEqual([]);
+    const rows = await ledgerRows();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.dedupeKey).toBe(
+      calendarAlertDedupeKey(INTEGRATION, change.eventId, change.updated),
+    );
   });
 
-  it('holds a same-day change during quiet hours, then sends it when the gate opens', async () => {
+  it('does not release an already-held alert when a later-date change arrives', async () => {
+    const heldWhat = 'Montessori pickup moved.';
+    const [held] = await db.database
+      .insert(schema.proactiveCandidates)
+      .values({
+        familyId: family.familyId,
+        parentUserId: family.parentUserId,
+        kind: 'calendar_alert',
+        category: 'calendar_alert',
+        templateKey: CALENDAR_ALERT_TEMPLATE_KEY,
+        what: heldWhat,
+        why: 'calendar_alert',
+        sourceUrl: null,
+        worthlessAfter: null,
+        parentRequested: false,
+        dedupeKey: 'calendar_alert:held-montessori',
+        status: 'held',
+        decision: 'hold',
+        reason: 'unanswered streak',
+        holdUntil: null,
+      })
+      .returning({ id: schema.proactiveCandidates.id });
+    if (!held) throw new Error('held candidate insert returned no row');
+
+    const start = '2026-09-24T20:15:00.000Z';
+    const change: CalendarChange = {
+      ...TIMED,
+      eventId: 'ev-next-week',
+      updated: '2026-09-17T14:56:00.000Z',
+      start: { dateTime: start },
+      end: { dateTime: '2026-09-24T21:00:00.000Z' },
+    };
+    const h = harness();
+    await expect(sweep(h, { changes: [change] })).resolves.toEqual(['sent']);
+    expect(h.transport.sent.map((message) => message.body)).toEqual([
+      'Cartwheels Gym is on your calendar for Thursday, Sep 24, 4:15-5:00 p.m.',
+    ]);
+    expect(h.transport.sent.map((message) => message.body)).not.toContain(heldWhat);
+    const [row] = await db.database
+      .select({
+        status: schema.proactiveCandidates.status,
+        what: schema.proactiveCandidates.what,
+        decision: schema.proactiveCandidates.decision,
+      })
+      .from(schema.proactiveCandidates)
+      .where(eq(schema.proactiveCandidates.id, held.id));
+    expect(row).toEqual({ status: 'held', what: heldWhat, decision: 'hold' });
+  });
+
+  it('leaves a same-day quiet-hours hold unsent on a later sweep', async () => {
     const held = harness({ verdict: { allowed: false, reason: 'quiet_hours' } });
     await expect(sweep(held)).resolves.toEqual(['gate_refused:quiet_hours']);
     expect(held.transport.sent).toEqual([]);
@@ -1902,8 +1960,10 @@ describe('VIL-902 — a same-day calendar change under live cadence sends now', 
     expect((await snapshotOf(TIMED.eventId))?.pendingSince).toBeInstanceOf(Date);
 
     const later = harness();
-    await expect(sweep(later)).resolves.toEqual(['sent']);
-    expect(later.transport.sent).toHaveLength(1);
+    await expect(sweepBoth(later, { changes: [] })).resolves.toMatchObject({
+      reoffers: ['gate_refused:quiet_hours'],
+    });
+    expect(later.transport.sent).toEqual([]);
     expect(await candidates()).toEqual([]);
   });
 

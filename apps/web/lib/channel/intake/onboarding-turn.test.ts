@@ -14,6 +14,7 @@ import {
   foldMessage,
   kidsAreNamed,
   mergeCaptures,
+  addAgesTheTextStated,
   mergeChildFacts,
   onboardingMissing,
   storedFromCapture,
@@ -203,6 +204,17 @@ describe('onboarding capture', () => {
       [{ name: null, ageMonths: 60, agePrecision: 'years' }],
     );
     expect(merged).toEqual([{ name: 'Maya', ageMonths: 60, agePrecision: 'years' }]);
+  });
+
+  it('keeps a second age the text stated when the model returned only one child', () => {
+    const kept = addAgesTheTextStated(
+      [{ name: null, ageMonths: 25, agePrecision: 'months' }],
+      [
+        { name: null, ageMonths: 25, agePrecision: 'months' },
+        { name: null, ageMonths: 1, agePrecision: 'months' },
+      ],
+    );
+    expect(kept.map((child) => child.ageMonths)).toEqual([25, 1]);
   });
 
   it('treats a no and a later as answers so the ask is not repeated', () => {

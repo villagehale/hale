@@ -131,6 +131,38 @@ describe('find_activities', () => {
       granularity: 'locality',
     };
 
+    it('ranks from the neighbourhood the parent named, not the city on the record', async () => {
+      const options: { near?: string | null }[] = [];
+      const tool = findActivitiesTool({
+        reader: reader({
+          place: async () => ({ status: 'known', town: 'Toronto' }),
+          familyFit: async () => ({
+            children: [],
+            homeArea: 'Toronto',
+            homeNear: 'Toronto',
+            preferences: [],
+            recheck: [],
+          }),
+        }),
+        finder: {
+          async find(_query, findOptions) {
+            options.push(findOptions ?? {});
+            return { found: true, picks: [PICK] };
+          },
+        },
+        areaReader: areaReader({
+          locality: 'Toronto',
+          region: 'Ontario',
+          granularity: 'neighbourhood',
+        }),
+        onPromise: () => {},
+      });
+
+      await call(tool, { subject: 'dance', area: 'east end' });
+
+      expect(options[0]?.near).toBe('east end');
+    });
+
     it('searches the place the model read instead of the home town', async () => {
       const seen: unknown[] = [];
       const read: string[] = [];
@@ -360,7 +392,7 @@ describe('find_activities', () => {
       await call(tool, { subject: 'pottery' });
       await expect(call(tool, { subject: 'soccer' })).rejects.toThrow(/already searched the web 4/);
       expect(seen).toHaveLength(4);
-      expect(options[0]).toEqual({ maxSearches: 8, reads: 'parallel' });
+      expect(options[0]).toMatchObject({ maxSearches: 8, reads: 'parallel' });
     });
 
     it('does not raise Max above two calls while the flag is off', async () => {
@@ -731,25 +763,32 @@ describe('a live search leaves a tail for the reply (VIL-936)', () => {
     expect(passed.signal).toBeDefined();
   });
 
-  it('marks a full pick and names its ref as the page a watch can use', async () => {
+  it('marks a catalog pick with no openings as full and names its ref as the page a watch can use', async () => {
     const tool = findActivitiesTool({
       reader: reader(),
       finder: {
         async find() {
           return {
             found: true,
-            picks: [{ ...PICK, openings: 0, url: 'https://example.test/full-class' }],
+            picks: [
+              { ...PICK, openings: 0, url: 'https://example.test/full-class' },
+              { ...PICK, name: 'Open class', openings: 4, url: 'https://example.test/open-class' },
+            ],
           };
         },
       },
       onPromise: () => {},
     });
     const result = (await call(tool, { subject: 'toddler gymnastics' })) as {
-      picks: Array<{ openings?: number; full?: boolean; ref?: string }>;
+      picks: Array<{ name: string; openings?: number; full?: boolean; ref?: string }>;
+      availability?: string;
       watch?: string;
     };
     expect(result.picks[0]).toMatchObject({ openings: 0, full: true });
     expect(result.picks[0]?.ref).toMatch(/^link-/);
+    expect(result.picks[1]?.full).toBeUndefined();
+    expect(result.picks[1]?.openings).toBe(4);
+    expect(result.availability).toContain('full');
     expect(result.watch).toContain('watch_for_opening');
     expect(result.watch).toContain('ref');
   });
