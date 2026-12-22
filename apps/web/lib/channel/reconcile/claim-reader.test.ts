@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { type AgentClient, strictToolSchema } from '@hale/agent';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CLAIM_READ_CLIENT_OPTIONS } from '~/lib/pipeline/client';
+import { CLAIM_READ_CLIENT_OPTIONS, CLAIM_READ_WARM_CLIENT_OPTIONS } from '~/lib/pipeline/client';
 import { type ClaimCandidateRow, buildClaimCandidates } from './candidates';
 import { claimRowLabel } from './claim-label';
 
@@ -30,6 +30,7 @@ const {
   CLAIM_READ_JSON_SCHEMA,
   CLAIM_READ_MAX_BODY_CHARS,
   CLAIM_READ_MAX_BUDGET_MS,
+  CLAIM_READ_WARM_BUDGET_MS,
   CLAIM_READ_MAX_INBOUND_CHARS,
   CLAIM_READ_MIN_BUDGET_MS,
   READ_CLAIM_KINDS,
@@ -93,6 +94,7 @@ function reader(
     wait: (ms: number, signal: AbortSignal) => Promise<void>;
     thinking: 'adaptive' | 'off';
     timer: (ms: number) => AbortSignal;
+    maxBudgetMs: number;
   }> = {},
 ) {
   return createClaimReader({
@@ -102,6 +104,7 @@ function reader(
     thinking: extra.thinking ?? 'adaptive',
     // A deadline that never fires unless a test fires it.
     timer: extra.timer ?? (() => new AbortController().signal),
+    ...(extra.maxBudgetMs !== undefined ? { maxBudgetMs: extra.maxBudgetMs } : {}),
   });
 }
 
@@ -419,6 +422,21 @@ describe('every failure is named', () => {
     expect(CLAIM_READ_FRESH_BUDGET_MS).toBeLessThanOrEqual(CLAIM_READ_MAX_BUDGET_MS);
   });
 
+  it('keeps the parent-turn claim read on the 7s budget', () => {
+    expect(CLAIM_READ_CLIENT_OPTIONS).toEqual({ timeout: 7_000, maxRetries: 0 });
+    expect(CLAIM_READ_MAX_BUDGET_MS).toBe(15_000);
+  });
+
+  it('gives the warm a longer Gemini timeout that still fits two attempts', () => {
+    expect(CLAIM_READ_WARM_CLIENT_OPTIONS.timeout).toBeGreaterThanOrEqual(30_000);
+    expect(CLAIM_READ_WARM_CLIENT_OPTIONS.timeout).toBeLessThanOrEqual(60_000);
+    expect(CLAIM_READ_WARM_CLIENT_OPTIONS.maxRetries).toBe(0);
+    expect(CLAIM_READ_WARM_CLIENT_OPTIONS.timeout * 2).toBeLessThanOrEqual(
+      CLAIM_READ_WARM_BUDGET_MS,
+    );
+    expect(CLAIM_READ_WARM_BUDGET_MS * 2).toBeLessThanOrEqual(300_000);
+  });
+
   it('a retry with room left happens (control)', async () => {
     let now = 0;
     const quickDown = () => {
@@ -643,6 +661,15 @@ describe('the deadline (review item 7)', () => {
     const timer = vi.fn((_ms: number) => new AbortController().signal);
     await reader(fakeClient(CLEAN).client, { timer }).read(input({ budgetMs: 8_000 }));
     expect(timer.mock.calls).toEqual([[8_000]]);
+  });
+
+  it('a raised max budget lets the warm timer run past the parent-turn cap', async () => {
+    const timer = vi.fn((_ms: number) => new AbortController().signal);
+    await reader(fakeClient(CLEAN).client, {
+      timer,
+      maxBudgetMs: CLAIM_READ_WARM_BUDGET_MS,
+    }).read(input({ budgetMs: CLAIM_READ_WARM_BUDGET_MS }));
+    expect(timer.mock.calls).toEqual([[CLAIM_READ_WARM_BUDGET_MS]]);
   });
 
   it('our own timer firing mid-call is unreachable, deadline true', async () => {

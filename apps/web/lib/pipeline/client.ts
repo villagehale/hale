@@ -35,6 +35,14 @@ export const HOT_SMS_CLIENT_OPTIONS = { timeout: 30_000, maxRetries: 1 } as cons
 export const CLAIM_READ_CLIENT_OPTIONS = { timeout: 7_000, maxRetries: 0 } as const;
 
 /**
+ * Options for the hourly claim-read warm. Nobody is waiting, and the cron allows
+ * 300s. A 7s parent-turn timeout was failing a slow Gemini grammar compile over
+ * to Bedrock. The warm stays on Gemini: 45s per attempt, and the caller turns
+ * the peer off.
+ */
+export const CLAIM_READ_WARM_CLIENT_OPTIONS = { timeout: 45_000, maxRetries: 0 } as const;
+
+/**
  * Options for the opt-out recovery pass (VIL-553): it re-reads held texts inside the
  * drain's headroom, so one row that keeps failing costs at most the reader's two
  * attempts × 12s, never the hot path's 30s with a retry.

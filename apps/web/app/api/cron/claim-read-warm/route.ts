@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { runClaimReadProbe, runClaimReadWarm } from '~/lib/channel/reconcile/claim-read-probe';
-import { defaultClaimReader } from '~/lib/channel/reconcile/claim-reader';
+import { defaultClaimReader, warmClaimReader } from '~/lib/channel/reconcile/claim-reader';
 import { claimReaderMode } from '~/lib/channel/reconcile/flag';
 import { cronRoute } from '~/lib/cron/auth';
 
@@ -16,7 +16,8 @@ export const maxDuration = 300;
  *    CLAIM_READER_MODE, so a deploy is proven before the flag moves. Run by
  *    scripts/probe-claim-reader.mts.
  *  - anything else: the warm, which compiles the output grammar on both lanes; skipped
- *    while CLAIM_READER_MODE is off.
+ *    while CLAIM_READER_MODE is off. The warm stays on Gemini (longer timeout, no
+ *    Bedrock peer). The probe keeps the parent-turn reader.
  *
  * Scheduled hourly in vercel.json (a no-op while CLAIM_READER_MODE is off) and skipped
  * on Preview. Always 200 with the result in the body (`ok: false` names a wrong
@@ -27,7 +28,7 @@ export const GET = cronRoute('claim-read-warm', async (req) => {
     return NextResponse.json(await runClaimReadProbe({ reader: defaultClaimReader('adaptive') }));
   }
   const result = await runClaimReadWarm({
-    readers: { adaptive: defaultClaimReader('adaptive'), off: defaultClaimReader('off') },
+    readers: { adaptive: warmClaimReader('adaptive'), off: warmClaimReader('off') },
     mode: claimReaderMode(),
   });
   return NextResponse.json(result);
