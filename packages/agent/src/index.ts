@@ -7,6 +7,7 @@ export * from './cost.js';
 export * from './email-calendar-route.js';
 export * from './json-schema.js';
 export * from './prompt-cache.js';
+export * from './prompt-prefix.js';
 export * from './structured.js';
 export * from './llm-analytics.js';
 export * from './canary-analytics.js';

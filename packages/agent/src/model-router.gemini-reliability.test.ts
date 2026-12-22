@@ -298,8 +298,42 @@ describe('Gemini primary reliability', () => {
       provider: 'gemini',
       promptTokens: 100,
       cachedTokens: 80,
+      cacheHitTokens: 80,
       cacheHit: true,
       cacheHitRate: 0.8,
+    });
+  });
+
+  it('records cacheHitTokens 0 on a parent_reply miss so hit rate can be compared', async () => {
+    const logs: string[] = [];
+    const client = createRoutedClient({
+      taskClass: 'parent_reply',
+      timeout: 30_000,
+      maxRetries: 0,
+      env: KEYS,
+      log: (line: string) => logs.push(line),
+      fetch: (async () =>
+        geminiText('uncached', {
+          promptTokenCount: 1200,
+          candidatesTokenCount: 4,
+        })) as typeof fetch,
+    });
+    await client.messages.create({
+      model: 'claude-sonnet-5-5',
+      max_tokens: 8,
+      messages: [{ role: 'user', content: 'hi' }],
+    });
+    const call = logs
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+      .find((row) => row.event === 'model_route_call' && row.outcome === 'ok');
+    expect(call).toMatchObject({
+      class: 'parent_reply',
+      provider: 'gemini',
+      promptTokens: 1200,
+      cachedTokens: 0,
+      cacheHitTokens: 0,
+      cacheHit: false,
+      cacheHitRate: 0,
     });
   });
 
@@ -396,6 +430,7 @@ describe('Gemini primary reliability', () => {
       provider: 'gemini',
       promptTokens: 100,
       cachedTokens: 80,
+      cacheHitTokens: 80,
       cacheHit: true,
       cacheHitRate: 0.8,
     });

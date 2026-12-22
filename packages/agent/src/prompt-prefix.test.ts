@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest';
+import { orderAgentContext, serializeAgentContext } from './prompt-prefix.js';
+
+function brief(nowIso: string) {
+  return {
+    status: 'ok',
+    text: `memory_brief status=ok tz=America/Toronto digest=fresh facts_as_of=2026-12-01T12:00:00.000Z\npreferences: outdoor play\nas_of=${nowIso}`,
+    asOf: nowIso,
+    digestFreshness: 'fresh',
+  };
+}
+
+function coachTurn(input: {
+  nowIso: string;
+  question: string;
+  transcript: { role: string; content: string }[];
+  localTime: string;
+}) {
+  // Production insertion order today: loadAgentContext, then the SMS runtime spread.
+  return {
+    parentName: 'Sam',
+    location: { city: 'Toronto', province: 'ON', country: 'CA' },
+    planTier: 'free',
+    children: [{ id: 'c1', stage: 'preschool', name: 'Leo', ageMonths: 48, teenRedacted: false }],
+    focusedChild: null,
+    stages: ['preschool'],
+    memoryFacts: [
+      {
+        childId: 'c1',
+        factType: 'preference',
+        factKey: 'play',
+        factValue: 'outdoor',
+        confidence: 0.9,
+      },
+    ],
+    memoryBrief: brief(input.nowIso),
+    recentEpisodes: [],
+    transcript: input.transcript,
+    transcriptSummary: null,
+    question: input.question,
+    intent: null,
+    sourceNote: null,
+    channel: 'sms',
+    nowIso: input.nowIso,
+    localNow: {
+      date: '2026-12-22',
+      weekday: 'Tuesday',
+      time: input.localTime,
+      timeZone: 'America/Toronto',
+    },
+    standingQuestions: [],
+    registrationWindows: [],
+    helpLines: { nurse: '811' },
+  };
+}
+
+function firstDiff(a: string, b: string): number {
+  const n = Math.min(a.length, b.length);
+  for (let i = 0; i < n; i += 1) {
+    if (a[i] !== b[i]) return i;
+  }
+  return a.length === b.length ? -1 : n;
+}
+
+describe('serializeAgentContext', () => {
+  it('keeps the same facts the model was already told', () => {
+    const context = coachTurn({
+      nowIso: '2026-12-22T17:10:00.000Z',
+      question: 'Any swim this weekend?',
+      transcript: [{ role: 'user', content: 'Any swim this weekend?' }],
+      localTime: '12:10',
+    });
+    expect(JSON.parse(serializeAgentContext(context))).toEqual(context);
+    expect(orderAgentContext(context)).toEqual(context);
+  });
+
+  it('leaves a non-family context in its original key order', () => {
+    const context = { question: 'is my baby on track?', childId: 'kid-1' };
+    expect(serializeAgentContext(context)).toBe(JSON.stringify(context));
+  });
+
+  it('shares a prefix through the transcript when only the clock and latest message change', () => {
+    const transcript = [
+      { role: 'user', content: 'Any swim this weekend?' },
+      { role: 'assistant', content: 'City swim still has Saturday spots.' },
+    ];
+    const first = serializeAgentContext(
+      coachTurn({
+        nowIso: '2026-12-22T17:10:00.000Z',
+        question: 'Any swim this weekend?',
+        transcript,
+        localTime: '12:10',
+      }),
+    );
+    const second = serializeAgentContext(
+      coachTurn({
+        nowIso: '2026-12-22T17:25:00.000Z',
+        question: 'Book Saturday morning if you can.',
+        transcript: [
+          ...transcript,
+          { role: 'user', content: 'Book Saturday morning if you can.' },
+        ],
+        localTime: '12:25',
+      }),
+    );
+    const diffAt = firstDiff(first, second);
+    expect(diffAt).toBeGreaterThan(first.indexOf('"transcript"'));
+    expect(first.slice(0, diffAt)).toContain('City swim still has Saturday spots.');
+    expect(first.indexOf('"memoryBrief"')).toBeGreaterThan(first.indexOf('"transcript"'));
+    expect(first.indexOf('"nowIso"')).toBeGreaterThan(first.indexOf('"helpLines"'));
+    expect(first.indexOf('"question"')).toBeGreaterThan(first.indexOf('"nowIso"'));
+    expect(first.indexOf('"localNow"')).toBeGreaterThan(first.indexOf('"helpLines"'));
+  });
+
+  it('puts memoryBrief.asOf after the brief text', () => {
+    const json = serializeAgentContext(
+      coachTurn({
+        nowIso: '2026-12-22T17:10:00.000Z',
+        question: 'Any swim this weekend?',
+        transcript: [],
+        localTime: '12:10',
+      }),
+    );
+    const briefJson = json.slice(json.indexOf('"memoryBrief"'), json.indexOf('"question"'));
+    expect(briefJson.indexOf('"asOf"')).toBeGreaterThan(briefJson.indexOf('"text"'));
+  });
+});

@@ -15,6 +15,7 @@ import {
   cachedSystemBlocks,
   layoutTools,
 } from './prompt-cache.js';
+import { serializeAgentContext } from './prompt-prefix.js';
 import type { Skill } from './skill.js';
 import {
   type GuardDeps,
@@ -348,7 +349,7 @@ export function withHistoryBreakpoint(
  * to the pre-attachment behavior).
  */
 function initialUserContent(args: RunAgentArgs): Anthropic.MessageParam['content'] {
-  const contextText = JSON.stringify(args.context);
+  const contextText = serializeAgentContext(args.context);
   if (!args.attachments || args.attachments.length === 0) {
     return contextText;
   }

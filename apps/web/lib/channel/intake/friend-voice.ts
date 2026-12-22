@@ -1993,16 +1993,6 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
     // A group's vous is the thread's, so it stays beside their words.
     ...(french && (!theirWords || input.address === 'vous') ? { address: input.address } : {}),
     introduce: input.introduce,
-    parentWords: input.parentWords,
-    // A message Hale sends on its own (after a connect, a card) answers nothing.
-    ...(input.parentWords.trim().length === 0
-      ? {
-          occasion: 'your own message: the parent has not written since your last text',
-        }
-      : {}),
-    // Hours later, or the next morning: the wait, as facts. A just-arrived text omits it.
-    ...(input.lastInbound ? { lastInbound: input.lastInbound } : {}),
-    recentTurns: input.recentTurns,
     order: [...onboardingOrder()],
     known: knownForModel(checklist, input.unread),
     missing,
@@ -2021,9 +2011,6 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
         : intakeKatWalkEnabled()
           ? (itemForStep(input.step) ?? missing?.[0] ?? null)
           : (missing?.[0] ?? null),
-    reading: offered
-      ? `parentWords is the child's name (${offered}). Keep it in children. Say it back. Do not ask the city or the ages again.`
-      : readingForModel(input),
     // Lit, a field named `next` is spoken as "Next up". The same item rides as
     // `alsoOpen`, after `answering`. Dark keeps `next` so a recorded prompt keeps its bytes.
     ...(intakeKatWalkEnabled()
@@ -2060,11 +2047,6 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
       connector: input.connector ?? null,
       granted: input.granted ?? null,
       synced: syncedForModel(input),
-      today: today ? { date: today, label: dayLabel(today, input.language) } : null,
-      upcomingDays:
-        input.step === 'schedule' && now
-          ? upcomingDays(now, familyZone(input), input.language)
-          : null,
       scheduled: input.scheduled ?? [],
       // Code puts the join data under the reply; the model only knows it is there.
       // Flag off is today's phrase. Flag on names the choice and never a phrase to text.
@@ -2122,7 +2104,25 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
       ...(activitiesAlreadyStored(input.recentTurns) || input.activitiesAsked === true
         ? { activitiesAsked: true }
         : {}),
+      today: today ? { date: today, label: dayLabel(today, input.language) } : null,
+      upcomingDays:
+        input.step === 'schedule' && now
+          ? upcomingDays(now, familyZone(input), input.language)
+          : null,
     },
+    recentTurns: input.recentTurns,
+    parentWords: input.parentWords,
+    // A message Hale sends on its own (after a connect, a card) answers nothing.
+    ...(input.parentWords.trim().length === 0
+      ? {
+          occasion: 'your own message: the parent has not written since your last text',
+        }
+      : {}),
+    // Hours later, or the next morning: the wait, as facts. A just-arrived text omits it.
+    ...(input.lastInbound ? { lastInbound: input.lastInbound } : {}),
+    reading: offered
+      ? `parentWords is the child's name (${offered}). Keep it in children. Say it back. Do not ask the city or the ages again.`
+      : readingForModel(input),
     ...(input.retry ? { retry: input.retry } : {}),
   };
 }
