@@ -88,6 +88,17 @@ describe('family fit provenance + freshness (VIL-519, pglite)', () => {
     expect(JSON.stringify(fit)).not.toContain('Georgetown');
   });
 
+  it('ranks from the postal area when that is the only place on file', async () => {
+    const { familyId } = await seedFamily(db.database);
+    await db.database
+      .update(schema.families)
+      .set({ city: null, areaCoarse: 'M4M' })
+      .where(eq(schema.families.id, familyId));
+
+    const fit = await reader.familyFit!(db.database, familyId, 'every_adult', NOW);
+    expect(fit.homeNear).toBe('M4M');
+  });
+
   it('ranks from a later place fact that is finer than the city', async () => {
     const { familyId } = await seedFamily(db.database);
     await db.database

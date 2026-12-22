@@ -11,7 +11,6 @@ import { eq } from 'drizzle-orm';
 import { familyLocalNow } from '~/lib/channel/coach/local-now';
 import { type DatedPlace, familyPlaceForDates } from '~/lib/channel/coach/place-for-dates';
 import { knownHouseholdTimezone } from '~/lib/channel/household-timezone';
-import { matchPostalToken } from '~/lib/channel/off-domain/place';
 import { recordFieldOf } from '~/lib/memory/record-field';
 import { type ActivityPlace, readActivityPlace } from './place';
 
@@ -296,7 +295,9 @@ function homeNearOf(
   const city = row?.city?.trim() || town || '';
   if (placeText && placeText.toLowerCase() !== city.toLowerCase()) return placeText;
   const area = row?.areaCoarse?.trim() ?? '';
-  if (area && !matchPostalToken(area)) return area;
+  // A postal area is the finest place on file for a family that arrived by text.
+  // It ranks the picks and stays off the search and off the slice the model reads.
+  if (area) return area;
   const storedCity = row?.city?.trim() ?? '';
   if (storedCity) return storedCity;
   return town;
