@@ -4067,6 +4067,64 @@ function keywordsForFind(capture: OnboardingCapture): string[] {
   ]);
 }
 
+/** The inbound just heard, on the session transcript. Post-family recordInbound
+ * writes channel_messages and leaves the session transcript as it was. */
+function transcriptWithInbound(
+  transcript: TranscriptEntry[],
+  inbound: Inbound,
+  ctx: SendContext,
+): TranscriptEntry[] {
+  if (
+    transcript.some((entry) => entry.direction === 'in' && entry.providerId === inbound.providerId)
+  ) {
+    return transcript;
+  }
+  return [
+    ...transcript,
+    {
+      direction: 'in',
+      body: inbound.body,
+      providerId: inbound.providerId,
+      at: inbound.receivedAt.toISOString(),
+      channel: ctx.pipe.channel,
+      chatId: ctx.pipe.chatId,
+      ...(inbound.isGroup === undefined ? {} : { inGroup: inbound.isGroup }),
+    },
+  ];
+}
+
+/**
+ * A cold-start turn that sent nothing. The inbound stays owed, lastProviderId is
+ * cleared so the same text can retry, and the sweep can re-run the model turn.
+ */
+async function leaveColdStartUnsent(
+  database: Database,
+  args: { session: IntakeSession; inbound: Inbound; now: Date },
+  ctx: SendContext,
+  reason: FriendFallback,
+  patch: {
+    collected?: IntakeSession['collected'];
+    firstTouch?: IntakeSession['firstTouch'];
+  } = {},
+): Promise<IntakeOutcome> {
+  await recordInbound(database, ctx, args.inbound, args.session.transcript);
+  await saveSession(
+    database,
+    args.session,
+    {
+      ...patch,
+      transcript: markedLastInbound(
+        transcriptWithInbound(args.session.transcript, args.inbound, ctx),
+        'unsent',
+      ),
+      lastProviderId: args.inbound.providerId,
+    },
+    args.now,
+  );
+  await forgetUnsentProvider(database, args.session.id, args.now);
+  return { status: 'first_touch_unsent', reason };
+}
+
 /**
  * VIL-392 / VIL-417. The turn after the activity map. The model reads the
  * message, stores what it extracted, and writes the reply for the first item
@@ -4181,15 +4239,11 @@ async function friendColdTurn(
     }
     if (await handedOff()) return { status: 'duplicate' };
     if (owed.source === 'unsent') {
-      if (!alreadyRecorded) await recordInbound(database, ctx, inbound, session.transcript);
-      await saveSession(database, session, { lastProviderId: inbound.providerId }, now);
-      return { status: 'first_touch_unsent', reason: unsentReason(owed) };
+      return leaveColdStartUnsent(database, { session, inbound, now }, ctx, unsentReason(owed));
     }
     const bubbles = owed.bubbles.filter((bubble) => bubble.trim().length > 0);
     if (bubbles.length === 0) {
-      if (!alreadyRecorded) await recordInbound(database, ctx, inbound, session.transcript);
-      await saveSession(database, session, { lastProviderId: inbound.providerId }, now);
-      return { status: 'first_touch_unsent', reason: 'unusable' };
+      return leaveColdStartUnsent(database, { session, inbound, now }, ctx, 'unusable');
     }
     // Deliver the map before any reply-dependent write. A send that does not
     // land leaves the debt and creates no reminders.
@@ -4197,8 +4251,7 @@ async function friendColdTurn(
       alreadyRecorded ?? (await recordInbound(database, ctx, inbound, session.transcript));
     const delivered = await sendMapBubbles(database, ctx, bubbles, deps, recordedMap.transcript);
     if (delivered !== 'delivered') {
-      await saveSession(database, session, { lastProviderId: inbound.providerId }, now);
-      return { status: 'first_touch_unsent', reason: 'unusable' };
+      return leaveColdStartUnsent(database, { session, inbound, now }, ctx, 'unusable');
     }
     alreadyRecorded = recordedMap;
     progress = { ...progress, findDelivered: true };
@@ -4598,17 +4651,31 @@ async function friendColdTurn(
   );
   if (!voiced) {
     noteAskOwed(false);
-    await saveSession(
+    const coldPatch = {
+      collected: { ...session.collected, children: mergedChildren },
+      firstTouch: { ...withColdStart(session, language, nextProgress), given: nextGiven },
+    };
+    // A household-group line may already have gone. That send is a reply; a turn
+    // that sent nothing is owed, and must not be recorded as a finished step.
+    if (ctx.bubble > 0) {
+      await saveSession(
+        database,
+        session,
+        {
+          lastProviderId: inbound.providerId,
+          ...coldPatch,
+        },
+        now,
+      );
+      return { status: 'first_touch', step: 'find_sent' };
+    }
+    return leaveColdStartUnsent(
       database,
-      session,
-      {
-        lastProviderId: inbound.providerId,
-        collected: { ...session.collected, children: mergedChildren },
-        firstTouch: { ...withColdStart(session, language, nextProgress), given: nextGiven },
-      },
-      now,
+      { session, inbound, now },
+      ctx,
+      unsentReason(spoken),
+      coldPatch,
     );
-    return { status: 'first_touch', step: 'find_sent' };
   }
   // Flag off: the number and phrase go under a yes. Flag on: the number alone, and
   // only when the model read an existing iMessage group. Never under the ask.
@@ -5495,6 +5562,7 @@ async function provision(
   // VIL-721. The one Google card reached the parent with its link (or already had).
   let googleCardOut = false;
   let mapOwed: 'unsent' | 'send_failed' | null = null;
+  let mapDelivered = false;
   {
     const given = session.firstTouch?.given ?? null;
     if (given?.parentName) {
@@ -5652,9 +5720,12 @@ async function provision(
     else if (map) {
       const delivered = await sendMapBubbles(database, ctx, map.bubbles, deps, []);
       if (delivered !== 'delivered') mapOwed = 'send_failed';
-      else if (offered.length) await recordActivityOffers(database, familyId, offered, now);
-      else if (cityAges && weekPick) {
-        await recordActivityOffers(database, familyId, [withSourceUrl(weekPick)], now);
+      else {
+        mapDelivered = true;
+        if (offered.length) await recordActivityOffers(database, familyId, offered, now);
+        else if (cityAges && weekPick) {
+          await recordActivityOffers(database, familyId, [withSourceUrl(weekPick)], now);
+        }
       }
     }
     const mapUnsent = mapOwed != null;
@@ -5749,6 +5820,57 @@ async function provision(
     outboundBody.trim().length === 0
   ) {
     await forgetUnsentProvider(database, session.id, now);
+    return { status: 'first_touch_unsent', reason: askUnsent ?? 'unusable' };
+  }
+  // Discovery used to keep going when the model wrote nothing: the family was saved
+  // as awaiting_cold_start, an empty outbound was stored, and the turn returned
+  // provisioned. The parent heard nothing, the retry read as a duplicate, and a later
+  // "Hello?" took the same silent path. A map that is still owed is left for the next
+  // text. Any other turn that sent nothing is unsent, so the retry and the sweep re-run it.
+  const parentHeardProvision =
+    connectorSent ||
+    registrationSent ||
+    resultsSent ||
+    mapDelivered ||
+    outboundBody.trim().length > 0;
+  if ((discoveryOn || cityAges) && !parentHeardProvision && mapOwed == null) {
+    const coldStart =
+      friendCold ??
+      ({
+        step: 'pick',
+        group: ctx.pipe.isGroup,
+        findBody,
+        activity: null,
+        day: null,
+        nameLineSent: false,
+        signupDateKnown: false,
+        signupAsked: false,
+        calendarAsked: false,
+        emailAsked: false,
+        schoolMentioned: false,
+      } satisfies ColdStartProgress);
+    await saveSession(
+      database,
+      session,
+      {
+        collected: gathered.collected,
+        transcript: markedLastInbound(registrationTranscript ?? gathered.transcript, 'unsent'),
+        state: 'awaiting_cold_start',
+        familyId,
+        userId,
+        lastProviderId: inbound.providerId,
+        findWon: radar?.findWon ?? (cityAges && weekOutcome === 'found'),
+        ladderNext: null,
+        ladderLanguage: language,
+        ...(session.firstTouch ? { firstTouch: { ...session.firstTouch, coldStart } } : {}),
+      },
+      now,
+    );
+    await forgetUnsentProvider(database, session.id, now);
+    await reportIntakeStep(deps, 'intake_completed', session.id, {
+      source_code: session.sourceCode,
+      ...intakeShape(gathered.transcript, now),
+    });
     return { status: 'first_touch_unsent', reason: askUnsent ?? 'unusable' };
   }
   const sent =
@@ -5854,13 +5976,17 @@ async function provision(
       collected: gathered.collected,
       transcript: [
         ...(registrationTranscript ?? gathered.transcript),
-        {
-          direction: 'out' as const,
-          body: outboundBody,
-          providerId: null,
-          at: now.toISOString(),
-          ...(outboundAsked ? { asked: true } : {}),
-        },
+        ...(outboundBody.trim().length > 0
+          ? [
+              {
+                direction: 'out' as const,
+                body: outboundBody,
+                providerId: null,
+                at: now.toISOString(),
+                ...(outboundAsked ? { asked: true } : {}),
+              },
+            ]
+          : []),
       ],
       state: discoveryOn || cityAges ? 'awaiting_cold_start' : 'awaiting_ladder',
       familyId,

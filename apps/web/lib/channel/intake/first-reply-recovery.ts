@@ -1,5 +1,5 @@
 import { type Database, schema } from '@hale/db';
-import { and, desc, eq, gte, isNotNull, isNull, lte, or } from 'drizzle-orm';
+import { and, desc, eq, gt, gte, isNotNull, isNull, lte, or } from 'drizzle-orm';
 import { withLlmContext } from '~/lib/analytics/llm-trace';
 import { findRevokedChannelOwner } from '~/lib/channel/intake/channel-state';
 import { venueForCode } from '~/lib/channel/intake/copy';
@@ -13,6 +13,7 @@ import {
   speakFriend,
   turnsFromTranscript,
 } from '~/lib/channel/intake/friend-voice';
+import { type IntakeDeps, handleInboundSms } from '~/lib/channel/intake/machine';
 import { isSenderHeld } from '~/lib/channel/intake/opt-out-hold';
 import {
   type FirstTouchPersisted,
@@ -28,11 +29,12 @@ import {
   transcriptHasOutbound,
   transcriptOwesReply,
 } from '~/lib/channel/intake/session';
-import type { ChannelTransport } from '~/lib/channel/intake/transport';
+import type { ChannelTransport, InboundMessage } from '~/lib/channel/intake/transport';
 import {
   completeIntakeTurn,
   intakeBubbleSendKey,
   ownedTurnState,
+  releaseIntakeTurn,
 } from '~/lib/channel/intake/turn-claim';
 import type { ReplyLanguage } from '~/lib/channel/language';
 import { linqDrainOwnsProviderMessage } from '~/lib/channel/linq/intake-event';
@@ -71,6 +73,9 @@ import { recordOnboardingTurnServe } from './turn-serve';
  * took the crisis path is never owed an onboarding ask (`TranscriptEntry.crisis`). The
  * transcript is the record (pre-family outbound has no channel_messages row to occupy —
  * family_id is NOT NULL there), so it is what this sweep reads.
+ * A provisioned `awaiting_cold_start` session is owed when the family's latest
+ * channel_messages row is an unanswered parent text, including "Hello?". The sweep
+ * re-runs that model turn. It does not send a canned line.
  * `first_reply_recovered_at` is this sweep's claim and nothing else, and only
  * {@link claimFirstReplyRecovery} writes it.
  *
@@ -87,7 +92,8 @@ import { recordOnboardingTurnServe } from './turn-serve';
  * venue gives one), otherwise the place. The brief tells the model how long ago the
  * parent's text was when that wait is real.
  *
- * Claim BEFORE send, so two overlapping ticks cannot double; one send per session.
+ * Claim BEFORE send, so two overlapping ticks cannot double. A cold-start send
+ * releases the claim so a later unanswered text can be recovered too.
  */
 
 const MAX_FIRST_REPLY_RECOVERIES_PER_RUN = 50;
@@ -130,11 +136,18 @@ export const FIRST_REPLY_RECOVERY_ATTEMPT_CAP = 2;
 
 const RECOVERABLE_STATES = ['awaiting_details', 'awaiting_place', 'awaiting_ages'] as const;
 
+const COLD_START_STATE = 'awaiting_cold_start';
+
 export interface FirstReplyRecoveryDeps {
   /** The outbound text leg — REQUIRED (rule #11). The real adapter is Linq. */
   transport: ChannelTransport;
   /** Friend-voice reply. Absent while the flag is on sends nothing canned. */
   friendVoice?: FriendVoiceComposer;
+  /**
+   * Intake deps used to re-run a cold-start turn. Absent builds the production
+   * wiring. Tests pass the same deps the conversation used.
+   */
+  intake?: IntakeDeps;
   /** Keeps a row the model keeps failing to one #ops page a day. */
   limiter: RateLimiter;
   /** Asked once per tick, and only when a row is owed a reply. */
@@ -188,9 +201,13 @@ export interface FirstReplyRecoveryRow {
 }
 
 export function firstReplyRecoveryEligible(row: FirstReplyRecoveryRow): boolean {
-  if (!(RECOVERABLE_STATES as readonly string[]).includes(row.state)) return false;
   if (row.closedAt !== null) return false;
   if (row.firstReplyRecoveredAt !== null) return false;
+  if (row.state === COLD_START_STATE) {
+    if (row.familyId === null) return false;
+    return row.owesReply;
+  }
+  if (!(RECOVERABLE_STATES as readonly string[]).includes(row.state)) return false;
   if (row.familyId !== null) return false;
   if (!row.lastProviderId) return false;
   return row.owesReply;
@@ -236,9 +253,23 @@ export async function runFirstReplyRecoveryCron(
     deferred: 0,
   };
 
-  const owed: Array<FirstReplyCandidate & { recovery: RecoveryView; timeZone: string | null }> = [];
+  const owed: Array<
+    FirstReplyCandidate & {
+      recovery: RecoveryView;
+      timeZone: string | null;
+      pendingColdStart: UnansweredFamilyInbound | null;
+    }
+  > = [];
   for (const row of await loadFirstReplyCandidates(database, now)) {
     const recovery = decodeIntakeForRecovery(row.dataEncrypted);
+    const pendingColdStart =
+      row.state === COLD_START_STATE && row.familyId
+        ? await latestUnansweredFamilyInbound(database, row.familyId, recovery.transcript)
+        : null;
+    const owesReply =
+      row.state === COLD_START_STATE
+        ? pendingColdStart !== null
+        : transcriptOwesReply(recovery.transcript);
     if (
       !firstReplyRecoveryEligible({
         state: row.state,
@@ -246,7 +277,7 @@ export async function runFirstReplyRecoveryCron(
         firstReplyRecoveredAt: row.firstReplyRecoveredAt,
         familyId: row.familyId,
         lastProviderId: row.lastProviderId,
-        owesReply: transcriptOwesReply(recovery.transcript),
+        owesReply,
       })
     ) {
       result.skipped += 1;
@@ -265,21 +296,19 @@ export async function runFirstReplyRecoveryCron(
       );
       continue;
     }
-    if (
-      row.lastProviderId &&
-      (await linqDrainOwnsProviderMessage(database, row.lastProviderId, now))
-    ) {
+    const pendingId =
+      pendingColdStart?.providerMessageId ??
+      [...recovery.transcript].reverse().find((entry) => entry.direction === 'in')?.providerId ??
+      row.lastProviderId;
+    if (pendingId && (await linqDrainOwnsProviderMessage(database, pendingId, now))) {
       result.drainHeld = (result.drainHeld ?? 0) + 1;
       continue;
     }
-    const pendingId = [...recovery.transcript]
-      .reverse()
-      .find((entry) => entry.direction === 'in')?.providerId;
     if (pendingId && (await ownedTurnState(database, pendingId, now)) === 'running') {
       result.skipped += 1;
       continue;
     }
-    owed.push({ ...row, recovery, timeZone });
+    owed.push({ ...row, recovery, timeZone, pendingColdStart });
     if (owed.length === MAX_FIRST_REPLY_RECOVERIES_PER_RUN) break;
   }
   if (owed.length === 0) return result;
@@ -309,9 +338,10 @@ export async function runFirstReplyRecoveryCron(
       const transcript = row.recovery.transcript;
       const language = row.recovery.ladderLanguage ?? languageFromTranscript(transcript);
       const inbound = [...transcript].reverse().find((entry) => entry.direction === 'in');
+      const coldInbound = row.pendingColdStart;
       const thread = await (deps.linqThread ?? readLinqThreadForRecovery)(
         phoneE164,
-        inbound?.at ?? null,
+        coldInbound?.at ?? inbound?.at ?? null,
       );
       if (thread === 'failed') {
         // Rule #11. A lookup that did not answer is not a reason to send.
@@ -325,6 +355,48 @@ export async function runFirstReplyRecoveryCron(
         result.answeredByHand = (result.answeredByHand ?? 0) + 1;
         result.skipped += 1;
         console.info({ reason: 'answered_by_hand' }, 'first-reply recovery: already answered');
+        continue;
+      }
+      if (row.state === COLD_START_STATE && row.familyId && coldInbound) {
+        const answered = await familyHasOutboundAfter(
+          database,
+          row.familyId,
+          coldInbound.createdAt,
+        );
+        if (answered) {
+          await releaseFirstReplyRecovery(database, row.id);
+          result.skipped += 1;
+          continue;
+        }
+        await reopenColdStartTurn(database, row.id, coldInbound.providerMessageId, now);
+        const intake = await recoveryIntakeDeps(deps, now);
+        const replay: InboundMessage = {
+          from: phoneE164,
+          body: coldInbound.body,
+          providerId: coldInbound.providerMessageId,
+          receivedAt: coldInbound.atDate,
+        };
+        if (coldInbound.channel === 'imessage') {
+          replay.transport = 'imessage';
+          if (coldInbound.providerChatId) replay.chatId = coldInbound.providerChatId;
+        }
+        if (coldInbound.inGroup === true) replay.isGroup = true;
+        const outcome = await handleInboundSms(database, replay, intake);
+        const sentNow = await familyHasOutboundAfter(database, row.familyId, coldInbound.createdAt);
+        if (sentNow) {
+          await releaseFirstReplyRecovery(database, row.id);
+          result.sent += 1;
+          if (row.timeZone === null) {
+            result.zoneUnknownAnswered = (result.zoneUnknownAnswered ?? 0) + 1;
+          }
+          continue;
+        }
+        await stopOrRelease(database, deps, row.id);
+        result.failed += 1;
+        console.error(
+          { reason: outcome.status },
+          'first-reply recovery: cold-start turn sent nothing',
+        );
         continue;
       }
       const waited = inbound?.at ? lastInboundFact(new Date(inbound.at), now, row.timeZone) : null;
@@ -400,6 +472,102 @@ export async function runFirstReplyRecoveryCron(
 
 type RecoveryView = ReturnType<typeof decodeIntakeForRecovery>;
 type RecoveryPlace = FirstTouchPersisted['place'];
+
+interface UnansweredFamilyInbound {
+  body: string;
+  providerMessageId: string;
+  at: string;
+  atDate: Date;
+  createdAt: Date;
+  channel: string;
+  providerChatId: string | null;
+  inGroup: boolean | null;
+}
+
+async function latestUnansweredFamilyInbound(
+  database: Database,
+  familyId: string,
+  transcript: readonly TranscriptEntry[],
+): Promise<UnansweredFamilyInbound | null> {
+  const [latest] = await database
+    .select({
+      direction: schema.channelMessages.direction,
+      body: schema.channelMessages.body,
+      providerMessageId: schema.channelMessages.providerMessageId,
+      sentAt: schema.channelMessages.sentAt,
+      createdAt: schema.channelMessages.createdAt,
+      channel: schema.channelMessages.channel,
+      providerChatId: schema.channelMessages.providerChatId,
+      inGroup: schema.channelMessages.inGroup,
+    })
+    .from(schema.channelMessages)
+    .where(eq(schema.channelMessages.familyId, familyId))
+    .orderBy(desc(schema.channelMessages.createdAt), desc(schema.channelMessages.sentAt))
+    .limit(1);
+  if (!latest || latest.direction !== 'in') return null;
+  if (!latest.body || !latest.providerMessageId) return null;
+  const crisis = transcript.some(
+    (entry) =>
+      entry.direction === 'in' &&
+      entry.providerId === latest.providerMessageId &&
+      entry.crisis === true,
+  );
+  if (crisis) return null;
+  const atDate = latest.sentAt ?? latest.createdAt;
+  return {
+    body: latest.body,
+    providerMessageId: latest.providerMessageId,
+    at: atDate.toISOString(),
+    atDate,
+    createdAt: latest.createdAt,
+    channel: latest.channel,
+    providerChatId: latest.providerChatId,
+    inGroup: latest.inGroup,
+  };
+}
+
+async function familyHasOutboundAfter(
+  database: Database,
+  familyId: string,
+  inboundCreatedAt: Date,
+): Promise<boolean> {
+  const [row] = await database
+    .select({ id: schema.channelMessages.id })
+    .from(schema.channelMessages)
+    .where(
+      and(
+        eq(schema.channelMessages.familyId, familyId),
+        eq(schema.channelMessages.direction, 'out'),
+        gt(schema.channelMessages.createdAt, inboundCreatedAt),
+      ),
+    )
+    .limit(1);
+  return row != null;
+}
+
+/** Clears the finished turn so the same parent text can be run again. */
+async function reopenColdStartTurn(
+  database: Database,
+  sessionId: string,
+  providerMessageId: string,
+  now: Date,
+): Promise<void> {
+  await database
+    .update(schema.smsIntakeSessions)
+    .set({ lastProviderId: null, updatedAt: now })
+    .where(eq(schema.smsIntakeSessions.id, sessionId));
+  await releaseIntakeTurn(database, providerMessageId);
+}
+
+async function recoveryIntakeDeps(deps: FirstReplyRecoveryDeps, now: Date): Promise<IntakeDeps> {
+  const base = deps.intake ?? (await import('~/lib/channel/inbound-deps')).buildIntakeDeps();
+  return {
+    ...base,
+    transport: deps.transport,
+    ...(deps.friendVoice ? { friendVoice: deps.friendVoice } : {}),
+    now,
+  };
+}
 
 async function firstTouchRecoveryBody(
   deps: FirstReplyRecoveryDeps,
@@ -498,9 +666,17 @@ async function loadFirstReplyCandidates(
       and(
         isNull(schema.smsIntakeSessions.closedAt),
         isNull(schema.smsIntakeSessions.firstReplyRecoveredAt),
-        isNull(schema.smsIntakeSessions.familyId),
-        or(...RECOVERABLE_STATES.map((state) => eq(schema.smsIntakeSessions.state, state))),
-        isNotNull(schema.smsIntakeSessions.lastProviderId),
+        or(
+          and(
+            isNull(schema.smsIntakeSessions.familyId),
+            or(...RECOVERABLE_STATES.map((state) => eq(schema.smsIntakeSessions.state, state))),
+            isNotNull(schema.smsIntakeSessions.lastProviderId),
+          ),
+          and(
+            eq(schema.smsIntakeSessions.state, COLD_START_STATE),
+            isNotNull(schema.smsIntakeSessions.familyId),
+          ),
+        ),
         gte(
           schema.smsIntakeSessions.createdAt,
           new Date(now.getTime() - FIRST_REPLY_RECOVERY_WINDOW_MS),

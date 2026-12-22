@@ -150,6 +150,17 @@ describe('firstReplyRecoveryEligible', () => {
     expect(firstReplyRecoveryEligible({ ...open, state: 'awaiting_ages' })).toBe(true);
   });
 
+  it('accepts a provisioned cold-start session whose latest parent text is unanswered', () => {
+    expect(
+      firstReplyRecoveryEligible({
+        ...open,
+        state: 'awaiting_cold_start',
+        familyId: 'fam-1',
+        lastProviderId: null,
+      }),
+    ).toBe(true);
+  });
+
   it('refuses a session whose last text was answered, or is not on the transcript yet', () => {
     expect(firstReplyRecoveryEligible({ ...open, owesReply: false })).toBe(false);
   });
