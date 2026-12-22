@@ -7,7 +7,7 @@ import { linkRef } from './activity-links';
 /** The parent_reply model. A flash pin is not this lane. */
 export const FAST_REPLY_MODEL = 'gemini-4-hydrogen';
 
-/** Bedrock backup. `BEDROCK_FAILOVER_MODEL` wins; otherwise the us profile of Opus 4.6. */
+/** Bedrock backup. `BEDROCK_FAILOVER_MODEL` wins; otherwise the us profile of Sonnet 4.6. */
 export function fastReplyFallbackModel(
   env: Record<string, string | undefined> = process.env,
 ): string {
@@ -76,7 +76,7 @@ export function fastReplyRouteEnv(
  * happen: a turn abort is not a failover error, and the Gemini client's own default
  * would spend the rest of the 90s on the first provider. The Gemini attempt is
  * short enough to fail over inside the fast-reply budget. Bedrock then gets its
- * own window. Gemini retries one transient error when the remaining budget can
+ * own window. Gemini retries transient errors when the remaining budget can
  * hold the backoff; a timeout still fails over to Bedrock.
  */
 export function createFastReplyClient(options?: {

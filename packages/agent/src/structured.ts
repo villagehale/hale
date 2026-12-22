@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import type { AgentClient } from './agent.js';
 import { holdsGarbledText } from './garbled-text.js';
 import type { JsonSchemaNode } from './json-schema.js';
+import { servedRouteOf } from './llm-analytics.js';
 import {
   type AnyLane,
   type Effort,
@@ -357,7 +358,7 @@ export async function forceToolJson<TSchema extends z.ZodTypeAny>(
       JSON.stringify({
         event: 'structured_reask',
         stage: args.toolName,
-        model: request.model,
+        model: loggedModel(response, request),
         stopReason: response.stop_reason,
       }),
     );
@@ -380,7 +381,7 @@ export async function forceToolJson<TSchema extends z.ZodTypeAny>(
       JSON.stringify({
         event: 'structured_reask_thinking_off',
         stage: args.toolName,
-        model: request.model,
+        model: loggedModel(response, request),
       }),
     );
     answered = structuredRequest({ ...args, lane: lessThinking });
@@ -400,7 +401,7 @@ export async function forceToolJson<TSchema extends z.ZodTypeAny>(
       JSON.stringify({
         event: 'structured_reask_garbled',
         stage: args.toolName,
-        model: answered.model,
+        model: loggedModel(response, answered),
       }),
     );
     response = await send(answered);
@@ -411,7 +412,7 @@ export async function forceToolJson<TSchema extends z.ZodTypeAny>(
         JSON.stringify({
           event: 'structured_garbled_again',
           stage: args.toolName,
-          model: answered.model,
+          model: loggedModel(response, answered),
         }),
       );
     }
@@ -427,6 +428,14 @@ const toolMarkupRefusals = new Map<string, number>();
  * readStructuredAnswer, with each markup refusal logged under a running per-stage count,
  * so a stage that keeps losing reads to it shows up. Stage, model and count only.
  */
+/** The model that served the call. The request model is the lane id, which can still be a Claude 5.5 name. */
+function loggedModel(
+  response: Anthropic.Message | null | undefined,
+  request: { model?: string },
+): string | undefined {
+  return servedRouteOf(response)?.model ?? request.model;
+}
+
 function readCounted(
   request: StructuredRequest,
   response: Anthropic.Message,
@@ -439,7 +448,12 @@ function readCounted(
       const count = (toolMarkupRefusals.get(stage) ?? 0) + 1;
       toolMarkupRefusals.set(stage, count);
       console.warn(
-        JSON.stringify({ event: 'structured_tool_markup', stage, model: request.model, count }),
+        JSON.stringify({
+          event: 'structured_tool_markup',
+          stage,
+          model: loggedModel(response, request),
+          count,
+        }),
       );
     }
     throw err;

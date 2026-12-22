@@ -407,6 +407,33 @@ describe('createGeminiClient', () => {
     expect(final.stop_reason).toBe('end_turn');
   });
 
+  it('keeps a stable Gemini prefix: tools and system stay ahead of the user turn', async () => {
+    const first = (await geminiRequestBody({
+      model: 'gemini-4-hydrogen',
+      max_tokens: 50,
+      system: [
+        { type: 'text', text: 'Skill instructions.', cache_control: { type: 'ephemeral' } },
+        { type: 'text', text: 'Flag addendum.' },
+      ],
+      tools: [{ name: 'reply', description: 'write', input_schema: { type: 'object' } }],
+      messages: [{ role: 'user', content: '{"nowIso":"2026-12-21T00:00:00.000Z"}' }],
+    })) as Loose;
+    const second = (await geminiRequestBody({
+      model: 'gemini-4-hydrogen',
+      max_tokens: 50,
+      system: [
+        { type: 'text', text: 'Skill instructions.', cache_control: { type: 'ephemeral' } },
+        { type: 'text', text: 'Flag addendum.' },
+      ],
+      tools: [{ name: 'reply', description: 'write', input_schema: { type: 'object' } }],
+      messages: [{ role: 'user', content: '{"nowIso":"2026-12-21T00:00:01.000Z"}' }],
+    })) as Loose;
+    expect(first.systemInstruction).toEqual(second.systemInstruction);
+    expect(first.tools).toEqual(second.tools);
+    expect(JSON.stringify(first.systemInstruction)).not.toContain('nowIso');
+    expect(first.contents[0].parts[0].text).toContain('nowIso');
+  });
+
   it('maps a 429 to the SDK RateLimitError after its retry', async () => {
     const { calls, impl } = fakeFetch(() => json({ error: { message: 'quota' } }, 429));
     const client = createGeminiClient({ apiKey: 'k', fetch: impl, maxRetries: 1 });
@@ -583,9 +610,10 @@ describe('Gemini attempt budget', () => {
     expect(seen).toEqual([30_000, 5_000, 8_000]);
   });
 
-  it('keeps the Prod retry backoff and skips that sleep under the test runner', () => {
-    expect(geminiRetrySleepMs({})).toBe(400);
-    expect(geminiRetrySleepMs({ NODE_ENV: 'production' })).toBe(400);
+  it('keeps the Prod retry backoff jittered and skips that sleep under the test runner', () => {
+    expect(geminiRetrySleepMs({}, () => 0)).toBeGreaterThanOrEqual(80);
+    expect(geminiRetrySleepMs({}, () => 0)).toBeLessThanOrEqual(250);
+    expect(geminiRetrySleepMs({ NODE_ENV: 'production' }, () => 1)).toBe(250);
     expect(geminiRetrySleepMs({ VITEST: 'true' })).toBe(0);
     expect(geminiRetrySleepMs({ NODE_ENV: 'test' })).toBe(0);
   });

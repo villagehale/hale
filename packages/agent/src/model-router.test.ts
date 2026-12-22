@@ -1215,7 +1215,11 @@ describe('createRoutedClient', () => {
         }),
       )) as unknown as { [key: symbol]: { provider: string; model: string } };
       expect(hosts[0]).toBe('generativelanguage.googleapis.com');
-      expect(hosts[1]).toContain('bedrock');
+      // 400 is not retried. 503 and 429 retry on Gemini before Bedrock.
+      const bedrockAt =
+        failure.status === 400 ? 1 : hosts.findIndex((host) => host.includes('bedrock'));
+      expect(bedrockAt).toBeGreaterThan(0);
+      expect(hosts[bedrockAt]).toContain('bedrock');
       expect(hosts.some((host) => host.includes('ai-gateway'))).toBe(false);
       expect(message[Symbol.for('hale.servedRoute')]).toMatchObject({
         provider: 'bedrock',
@@ -1259,7 +1263,7 @@ describe('createRoutedClient', () => {
       ),
     ).rejects.toMatchObject({ status: 503 });
     expect(hosts[0]).toBe('generativelanguage.googleapis.com');
-    expect(hosts[1]).toContain('bedrock');
+    expect(hosts.some((host) => host.includes('bedrock'))).toBe(true);
     expect(hosts.some((host) => host.includes('ai-gateway'))).toBe(false);
   });
 
@@ -1287,19 +1291,10 @@ describe('createRoutedClient', () => {
         const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
         if (href.includes('generativelanguage.googleapis.com')) {
           gemini += 1;
-          if (gemini === 1) {
-            return new Response(JSON.stringify({ error: { message: 'unavailable' } }), {
-              status: 503,
-              headers: { 'content-type': 'application/json' },
-            });
-          }
-          return new Response(
-            JSON.stringify({
-              candidates: [{ content: { parts: [{ text: 'from-gemini' }] }, finishReason: 'STOP' }],
-              usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1 },
-            }),
-            { status: 200, headers: { 'content-type': 'application/json' } },
-          );
+          return new Response(JSON.stringify({ error: { message: 'unavailable' } }), {
+            status: 503,
+            headers: { 'content-type': 'application/json' },
+          });
         }
         bedrock += 1;
         return new Response(
@@ -1320,7 +1315,7 @@ describe('createRoutedClient', () => {
         }),
       ),
     ).rejects.toMatchObject({ status: 429 });
-    expect(gemini).toBe(1);
+    expect(gemini).toBeGreaterThan(1);
     expect(bedrock).toBe(4);
     expect(sleeps).toEqual([80, 80, 250]);
   });
@@ -1348,19 +1343,10 @@ describe('createRoutedClient', () => {
         const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
         if (href.includes('generativelanguage.googleapis.com')) {
           gemini += 1;
-          if (gemini === 1) {
-            return new Response(JSON.stringify({ error: { message: 'unavailable' } }), {
-              status: 503,
-              headers: { 'content-type': 'application/json' },
-            });
-          }
-          return new Response(
-            JSON.stringify({
-              candidates: [{ content: { parts: [{ text: 'still-here' }] }, finishReason: 'STOP' }],
-              usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1 },
-            }),
-            { status: 200, headers: { 'content-type': 'application/json' } },
-          );
+          return new Response(JSON.stringify({ error: { message: 'unavailable' } }), {
+            status: 503,
+            headers: { 'content-type': 'application/json' },
+          });
         }
         bedrock += 1;
         return new Response(JSON.stringify({ message: 'ThrottlingException' }), {
@@ -1379,7 +1365,7 @@ describe('createRoutedClient', () => {
       ),
     ).rejects.toMatchObject({ status: 429 });
     expect(bedrock).toBe(1);
-    expect(gemini).toBe(1);
+    expect(gemini).toBeGreaterThan(1);
   });
 
   it('appends short-bubble.md on the Bedrock parent-reply failover and logs a 400', async () => {
@@ -1476,7 +1462,8 @@ describe('createRoutedClient', () => {
         }),
       ),
     ).rejects.toMatchObject({ status: 503 });
-    expect(hosts).toEqual(['generativelanguage.googleapis.com']);
+    expect(hosts.every((host) => host === 'generativelanguage.googleapis.com')).toBe(true);
+    expect(hosts.length).toBeGreaterThan(1);
     expect(hosts.some((host) => host.includes('bedrock'))).toBe(false);
   });
 
@@ -1574,8 +1561,8 @@ describe('createRoutedClient', () => {
       )) as unknown as { [key: symbol]: { provider: string; model: string } };
       expect(hosts[0]).toBe('generativelanguage.googleapis.com');
       // The eval grader is a separate Gemini client and does not retry. Runtime
-      // Gemini retries one transient 503 before Bedrock.
-      const geminiHits = taskClass === 'eval_grader' ? 1 : 2;
+      // Gemini retries transient 503s before Bedrock.
+      const geminiHits = taskClass === 'eval_grader' ? 1 : 3;
       expect(hosts.filter((host) => host === 'generativelanguage.googleapis.com')).toHaveLength(
         geminiHits,
       );
@@ -1783,10 +1770,10 @@ describe('createRoutedClient', () => {
     env.MODEL_FALLBACK_PARENT_REPLY = 'bedrock:claude-haiku-4-5';
     await client.messages.create(params);
     const bedrock = seen.filter((url) => url.includes('bedrock'));
-    expect(bedrock[0]).toContain('us.anthropic.claude-opus-4-6-v1');
+    expect(bedrock[0]).toContain('us.anthropic.claude-sonnet-4-6');
     expect(bedrock[0]).not.toContain('claude-haiku-4-5');
     expect(bedrock[1]).toContain('us.anthropic.claude-haiku-4-5-20251001-v1:0');
-    expect(bedrock[1]).not.toContain('claude-opus-4-6');
+    expect(bedrock[1]).not.toContain('claude-sonnet-4-6');
   });
 
   function geminiSse(text: string) {
@@ -2046,7 +2033,7 @@ describe('Gemini retry before Bedrock', () => {
     expect(message[Symbol.for('hale.servedRoute')]).toMatchObject({ provider: 'gemini' });
   });
 
-  it('fails over to Bedrock after Gemini returns 503 twice', async () => {
+  it('fails over to Bedrock after Gemini returns 503 through its retries', async () => {
     resetProviderCircuits();
     const hosts: string[] = [];
     const logs: string[] = [];
@@ -2078,7 +2065,7 @@ describe('Gemini retry before Bedrock', () => {
         messages: [{ role: 'user', content: 'hi' }],
       }),
     )) as unknown as { [key: symbol]: { provider: string } };
-    expect(hosts.filter((host) => host === 'generativelanguage.googleapis.com')).toHaveLength(2);
+    expect(hosts.filter((host) => host === 'generativelanguage.googleapis.com')).toHaveLength(3);
     expect(hosts.at(-1)).toContain('bedrock');
     expect(message[Symbol.for('hale.servedRoute')]).toMatchObject({ provider: 'bedrock' });
     const failover = logs
