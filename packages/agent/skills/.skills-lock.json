@@ -915,6 +915,10 @@
     "file": "signup-field-read.md",
     "sha256": "a68380bfae2499f3721ee8a0ccce66052239514f8d6963fe4aa6bc5bb7ac4b2c"
   },
+  "signup-login-save.md": {
+    "file": "signup-login-save.md",
+    "sha256": "4e62572da0ff14fe3b7c8d0b3127295c65af5acfd7e5605e43233e8497cbe023"
+  },
   "signup-mismatch-read.md": {
     "file": "signup-mismatch-read.md",
     "sha256": "df74523aaa7f24c3004a763ac825bd95ade672dec18c9257455def1883d99ba5"

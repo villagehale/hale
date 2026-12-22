@@ -122,6 +122,9 @@ import {
 import { optOutGuestRemindersOnStop } from '~/lib/party/store';
 import { RATE_LIMITS } from '~/lib/rate-limit/config';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
+import { answerPendingLoginSave } from '~/lib/signup/login-save';
+import type { SignupLoginSaveReader } from '~/lib/signup/login-save-reader';
+import type { PlanPrepWriter } from '~/lib/signup/plan/prep';
 import { bodyWithoutTextStartToken } from '~/lib/text-start/grammar';
 import type { TextStartJoinOutcome } from '~/lib/text-start/join';
 import { rememberTextStart } from '~/lib/text-start/store';
@@ -472,6 +475,13 @@ export interface IntakeDeps {
    * never a way to withhold the join. The token row is written either way.
    */
   textStartJoin?: (distinctId: string, sessionId: string) => Promise<TextStartJoinOutcome>;
+  /**
+   * Reads whether a cold-start text asks to save or update a pending offer's login.
+   * Undefined uses the signup-login-save skill. Tests inject the reading.
+   */
+  loginSaveReader?: SignupLoginSaveReader;
+  /** Writes the login-save line. Undefined uses the signup-provider-notice skill. */
+  loginSaveWriter?: PlanPrepWriter;
   now?: Date;
 }
 
@@ -503,7 +513,10 @@ export type IntakeOutcome =
    */
   | { status: 'google_connect_answered'; spoke: boolean }
   /** VIL-385 ladder beat that is not yet a provisioned family. */
-  | { status: 'first_touch'; step: 'place_asked' | 'place_waiting' | 'find_sent' | 'ages_waiting' }
+  | {
+      status: 'first_touch';
+      step: 'place_asked' | 'place_waiting' | 'find_sent' | 'ages_waiting' | 'login_save';
+    }
   | { status: 'follow_up_asked' }
   /** Something Hale will not invent is still missing after the one follow-up. */
   | { status: 'details_blocked'; missing: IntakeGap[] }
@@ -4237,6 +4250,38 @@ async function friendColdTurn(
     await sendCrisisBody(database, ctx, deps, inbound, recorded.transcript, safety.body);
     await saveSession(database, session, { lastProviderId: inbound.providerId }, now);
     return { status: 'first_touch', step: 'find_sent' };
+  }
+  // Intake recorded the signup offer earlier and never checks it on later texts.
+  // A save-or-update login ask on a pending offer gets the login link here, before
+  // the onboarding model, which has no login-link tool. Private thread only.
+  const loginSave = await answerPendingLoginSave(
+    database,
+    {
+      familyId,
+      parentUserId: userId,
+      body: inbound.body,
+      now,
+      privateThread: ctx.pipe.isGroup !== true,
+    },
+    { reader: deps.loginSaveReader, writer: deps.loginSaveWriter },
+  );
+  if (loginSave.handled) {
+    if ('unsent' in loginSave) {
+      // Nothing reached the parent. Leave the inbound owed so the same text can retry.
+      return leaveColdStartUnsent(
+        database,
+        { session, inbound, now },
+        ctx,
+        loginSave.unsent === 'reply_unwritten' ? 'model_failed' : 'unusable',
+      );
+    }
+    const recorded = await recordInbound(database, ctx, inbound, session.transcript);
+    let transcript = recorded.transcript;
+    for (const bubble of loginSave.replies) {
+      ({ transcript } = await sendAndRecord(database, ctx, bubble, deps, transcript));
+    }
+    await saveSession(database, session, { lastProviderId: inbound.providerId }, now);
+    return { status: 'first_touch', step: 'login_save' };
   }
   // Their Saturday, on their clock: the zone signup wrote from their postal code.
   const timeZone = await householdTimezone(database, familyId);
