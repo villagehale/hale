@@ -730,4 +730,27 @@ describe('a live search leaves a tail for the reply (VIL-936)', () => {
     expect(passed.budgetMs).toBeLessThanOrEqual(TURN_DEADLINE_MS - LIVE_SEARCH_TAIL_MS);
     expect(passed.signal).toBeDefined();
   });
+
+  it('marks a full pick and names its ref as the page a watch can use', async () => {
+    const tool = findActivitiesTool({
+      reader: reader(),
+      finder: {
+        async find() {
+          return {
+            found: true,
+            picks: [{ ...PICK, openings: 0, url: 'https://example.test/full-class' }],
+          };
+        },
+      },
+      onPromise: () => {},
+    });
+    const result = (await call(tool, { subject: 'toddler gymnastics' })) as {
+      picks: Array<{ openings?: number; full?: boolean; ref?: string }>;
+      watch?: string;
+    };
+    expect(result.picks[0]).toMatchObject({ openings: 0, full: true });
+    expect(result.picks[0]?.ref).toMatch(/^link-/);
+    expect(result.watch).toContain('watch_for_opening');
+    expect(result.watch).toContain('ref');
+  });
 });

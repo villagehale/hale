@@ -330,9 +330,15 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
       if (linked.length > 0) args.onLinks?.(linked);
       // The model sees a page's REF, never its URL: a reply cites the ref and code
       // attaches the page (coach/activity-links.ts), so a typed URL can never reach a parent.
-      const picks = fitting.map(({ url, ...pick }) =>
-        url ? { ...pick, ref: linkRef(url) } : pick,
-      );
+      const picks = fitting.map(({ url, ...pick }) => {
+        const shown = url ? { ...pick, ref: linkRef(url) } : pick;
+        return pick.openings === 0 ? { ...shown, full: true as const } : shown;
+      });
+      // A full pick's ref is the page for this turn. The coach skill still says a
+      // watch needs a parent link; this result is the link the find already returned.
+      const watch = picks.some((pick) => 'full' in pick && pick.full === true && 'ref' in pick && pick.ref)
+        ? 'A pick marked full can be watched with watch_for_opening. Pass that pick ref as url. Say you are watching only after the tool returns that it is watching.'
+        : undefined;
       // VIL-518. The family slice the picks are ranked and opened on, read off the record
       // (never the model's arguments) and handed back beside them — so "fits Zephyrina at
       // 4, near home, indoors" is a fact the model holds at composition, not a hope in a
@@ -340,9 +346,10 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
       // Absent reader or a failed read: the find still lands, without a slice, and nothing
       // is invented to fill it.
       const where = searchedPlace ? { place: searchedPlace } : {};
+      const watched = watch ? { watch } : {};
       return family
-        ? { found: true as const, picks, family, ...where }
-        : { found: true as const, picks, ...where };
+        ? { found: true as const, picks, family, ...where, ...watched }
+        : { found: true as const, picks, ...where, ...watched };
     },
   });
 }
