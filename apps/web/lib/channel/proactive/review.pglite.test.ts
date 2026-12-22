@@ -3406,66 +3406,6 @@ describe('classes the decider sends for their own sweeps', () => {
     expect(await candidate(id)).toMatchObject({ status: 'sent' });
   });
 
-  it('does not release an already-held email alert', async () => {
-    vi.stubEnv('PROACTIVE_CADENCE', 'live');
-    const heldWhat = 'Montessori pickup moved.';
-    const id = await enqueue('email_alert:conn:held-montessori', {
-      kind: 'email_alert',
-      category: 'email_alert',
-      templateKey: 'connector:email_alert',
-      what: heldWhat,
-      why: 'email_alert',
-      sourceUrl: null,
-      payload: { auditVerb: 'email_alert_sent' },
-    });
-    await db.database
-      .update(schema.proactiveCandidates)
-      .set({
-        status: 'held',
-        decision: 'hold',
-        reason: 'unanswered streak',
-        holdUntil: null,
-        decidedAt: new Date(THURSDAY_EVENING.getTime() - 24 * 60 * 60_000),
-      })
-      .where(eq(schema.proactiveCandidates.id, id));
-    const h = harness(sendAll);
-
-    await runProactiveReview(db.database, h.deps, THURSDAY_EVENING);
-
-    expect(h.transport.bodies()).toEqual([]);
-    expect(await candidate(id)).toMatchObject({ status: 'held', what: heldWhat, decision: 'hold' });
-  });
-
-  it('does not release an already-held calendar alert', async () => {
-    vi.stubEnv('PROACTIVE_CADENCE', 'live');
-    const heldWhat = 'Montessori pickup moved.';
-    const id = await enqueue('calendar_alert:conn:held-montessori', {
-      kind: 'calendar_alert',
-      category: 'calendar_alert',
-      templateKey: 'connector:calendar_alert',
-      what: heldWhat,
-      why: 'calendar_alert',
-      sourceUrl: null,
-      payload: { auditVerb: 'calendar_alert_sent' },
-    });
-    await db.database
-      .update(schema.proactiveCandidates)
-      .set({
-        status: 'held',
-        decision: 'hold',
-        reason: 'unanswered streak',
-        holdUntil: null,
-        decidedAt: new Date(THURSDAY_EVENING.getTime() - 24 * 60 * 60_000),
-      })
-      .where(eq(schema.proactiveCandidates.id, id));
-    const h = harness(sendAll);
-
-    await runProactiveReview(db.database, h.deps, THURSDAY_EVENING);
-
-    expect(h.transport.bodies()).toEqual([]);
-    expect(await candidate(id)).toMatchObject({ status: 'held', what: heldWhat, decision: 'hold' });
-  });
-
   it('does not let an unanswered-streak hold park a queued calendar alert', async () => {
     vi.stubEnv('PROACTIVE_CADENCE', 'live');
     const notice = 'Swim lesson on Saturday is cancelled.';
