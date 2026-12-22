@@ -1049,6 +1049,20 @@ export function transcriptHasOutbound(transcript: readonly TranscriptEntry[]): b
   return transcript.some((entry) => entry.direction === 'out');
 }
 
+/** True when a non-empty outbound follows this inbound on the session transcript. */
+export function transcriptAnsweredInbound(
+  transcript: readonly TranscriptEntry[],
+  providerId: string,
+): boolean {
+  const index = transcript.findIndex(
+    (entry) => entry.direction === 'in' && entry.providerId === providerId,
+  );
+  if (index < 0) return false;
+  return transcript
+    .slice(index + 1)
+    .some((entry) => entry.direction === 'out' && entry.body.trim().length > 0);
+}
+
 /**
  * The place item is settled: a place is stored, or the parent declined to give one.
  * Every onboarding checklist reads `postal` from here, so a declined place is never

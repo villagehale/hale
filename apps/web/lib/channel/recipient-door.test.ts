@@ -427,6 +427,9 @@ const WRITERS: Record<string, { why: string; from?: string; also?: readonly stri
   'lib/channel/intake/first-reply-recovery.ts#releaseFirstReplyRecovery update smsIntakeSessions': {
     why: 'State.',
   },
+  'lib/channel/intake/first-reply-recovery.ts#reopenColdStartTurn update smsIntakeSessions': {
+    why: 'Clears the provider id on a cold-start text that got no reply, so the sweep can re-run the turn.',
+  },
   'lib/channel/intake/session.ts#bumpFirstReplyRecoveryFailures update smsIntakeSessions': {
     why: 'Counts a recovery send that failed, so the retry stops after two.',
   },
@@ -1216,6 +1219,7 @@ ${INVITE_REPLY}
     finds: [
       'app/api/channels/preview/inbound/route.ts#POST: parameter req (entry POST) .json.().text',
       "lib/channel/intake/inbound-burst.ts#claimFold: parts.join('\\n')",
+      'lib/channel/intake/first-reply-recovery.ts#runFirstReplyRecoveryCron: [] .entries.().[].1.pendingColdStart.body',
       "lib/channel/linq/payload.ts#parseLinqWebhook: texts.join('\\n')",
       'lib/channel/linq/poll.ts#lookupLinqPollOption: row.[].optionText',
       'lib/channel/linq/transport.ts#linqRequest: global globalThis .fetch.().json.().data.features.[].properties.locality',

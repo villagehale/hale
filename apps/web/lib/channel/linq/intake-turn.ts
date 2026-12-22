@@ -1,6 +1,6 @@
 import { type Database, schema } from '@hale/db';
-import { eq } from 'drizzle-orm';
-import { loadOpenSession, transcriptHasOutbound } from '~/lib/channel/intake/session';
+import { and, eq, gt } from 'drizzle-orm';
+import { loadOpenSession, transcriptAnsweredInbound } from '~/lib/channel/intake/session';
 import {
   ownedTurnState,
   releaseIntakeTurn,
@@ -65,6 +65,41 @@ function identityOf(
   }
 }
 
+async function inboundWasAnswered(
+  database: Database,
+  session: NonNullable<Awaited<ReturnType<typeof loadOpenSession>>>,
+  messageId: string,
+): Promise<boolean> {
+  if (transcriptAnsweredInbound(session.transcript, messageId)) return true;
+  if (!session.familyId) return false;
+  const [inbound] = await database
+    .select({
+      createdAt: schema.channelMessages.createdAt,
+    })
+    .from(schema.channelMessages)
+    .where(
+      and(
+        eq(schema.channelMessages.familyId, session.familyId),
+        eq(schema.channelMessages.direction, 'in'),
+        eq(schema.channelMessages.providerMessageId, messageId),
+      ),
+    )
+    .limit(1);
+  if (!inbound) return false;
+  const [later] = await database
+    .select({ id: schema.channelMessages.id })
+    .from(schema.channelMessages)
+    .where(
+      and(
+        eq(schema.channelMessages.familyId, session.familyId),
+        eq(schema.channelMessages.direction, 'out'),
+        gt(schema.channelMessages.createdAt, inbound.createdAt),
+      ),
+    )
+    .limit(1);
+  return later != null;
+}
+
 async function replyAlreadyWent(
   database: Database,
   phone: string,
@@ -74,7 +109,7 @@ async function replyAlreadyWent(
   return (
     session !== null &&
     session.lastProviderId === messageId &&
-    transcriptHasOutbound(session.transcript)
+    (await inboundWasAnswered(database, session, messageId))
   );
 }
 
@@ -102,7 +137,7 @@ async function reopenUnsentTurn(
 ): Promise<void> {
   const session = await loadOpenSession(database, phone);
   if (!session || session.lastProviderId !== messageId) return;
-  if (transcriptHasOutbound(session.transcript)) return;
+  if (await inboundWasAnswered(database, session, messageId)) return;
   await database
     .update(schema.smsIntakeSessions)
     .set({ lastProviderId: null, updatedAt: now })
@@ -186,7 +221,7 @@ export async function runPersistedLinqIntake(
     !(await replyAlreadyWent(database, phone, messageId))
   ) {
     const session = await loadOpenSession(database, phone);
-    if (session && !transcriptHasOutbound(session.transcript)) {
+    if (session && !(await inboundWasAnswered(database, session, messageId))) {
       throw new LinqIntakeTurnDeferred('duplicate_unsent');
     }
   }
