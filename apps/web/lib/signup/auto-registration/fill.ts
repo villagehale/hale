@@ -5,7 +5,7 @@ import { grantAnsweredFields } from '../consent';
 
 import { type AutoEffect, type AutoRunState, decideAutoStep, freshAutoRun } from './flow';
 import { type FamilyMemory, type MemoryField, isKnown, requiredFromPage } from './memory';
-import { loadFamilyMemory } from './memory-store';
+import { loadFamilyMemory, satisfyPlanWaiver } from './memory-store';
 import { accountUsernameFor, pageFieldGaps } from './page-fit';
 
 export function memoryShareSlot(field: MemoryField): ShareableSignupField {
@@ -75,10 +75,18 @@ export async function prepareAutoFill(
     activityKey: string;
     providerHost: string;
     now: Date;
+    offerId?: string;
     random?: (bytes: number) => Buffer;
   },
 ): Promise<AutoFillReady | AutoFillAsk | AutoFillStop> {
-  const memory = await loadFamilyMemory(database, input);
+  const loaded = await loadFamilyMemory(database, input);
+  const memory = input.offerId
+    ? await satisfyPlanWaiver(
+        database,
+        { familyId: input.familyId, offerId: input.offerId, now: input.now },
+        loaded,
+      )
+    : loaded;
   const required = requiredFromPage(input.html, input.streetRequired);
   const known = {
     ...(memory.pageAnswers ?? {}),

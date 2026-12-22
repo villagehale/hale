@@ -10,6 +10,7 @@ import {
   type MemoryField,
   type MemoryUpdate,
   blankMemory,
+  memoryWithPlanWaiver,
   remember,
 } from './memory';
 
@@ -97,6 +98,35 @@ export async function loadFamilyMemory(
     readerUserId: input.parentUserId,
   });
   return memory;
+}
+
+/**
+ * The plan already recorded the waiver. Intake treats that as known, and stores
+ * it on the family so the fill can tick the form.
+ */
+export async function satisfyPlanWaiver(
+  database: Database,
+  input: { familyId: string; offerId: string; now: Date },
+  memory: FamilyMemory,
+): Promise<FamilyMemory> {
+  if (memory.waiverAccepted !== null) return memory;
+  const [offer] = await database
+    .select({ accepted: schema.authorizedSignupOffers.planWaiverAccepted })
+    .from(schema.authorizedSignupOffers)
+    .where(
+      and(
+        eq(schema.authorizedSignupOffers.id, input.offerId),
+        eq(schema.authorizedSignupOffers.familyId, input.familyId),
+      ),
+    )
+    .limit(1);
+  const next = memoryWithPlanWaiver(memory, offer?.accepted);
+  if (next.waiverAccepted !== true) return memory;
+  await database
+    .update(schema.families)
+    .set({ activityWaiverAccepted: true, updatedAt: input.now })
+    .where(eq(schema.families.id, input.familyId));
+  return next;
 }
 
 const SIGNUP_FACT_PREFIX = 'signup_field:';

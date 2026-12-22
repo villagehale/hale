@@ -115,6 +115,14 @@ export async function approveSignupPlan(
   }
   const allowed = registrationUrlAllowed(offer.registrationUrl);
   if (!allowed.ok) return { ok: false, reason: 'url_refused' };
+  // Consent is written from the identity below. The waiver slot is included only
+  // once the family record holds the answer, so store it before that read.
+  if (input.waiverAccepted) {
+    await database
+      .update(schema.families)
+      .set({ activityWaiverAccepted: true, updatedAt: input.now })
+      .where(eq(schema.families.id, input.familyId));
+  }
   const identity = await loadSignupIdentity(database, {
     familyId: input.familyId,
     childId: offer.childId,

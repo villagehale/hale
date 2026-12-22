@@ -1722,6 +1722,7 @@ async function runOnePlan(
       activityKey: plan.activityKey,
       providerHost,
       now,
+      offerId: plan.offerId,
     });
     if (prepared.action === 'ask') {
       const language = await readParentLanguage(database, {
@@ -1972,7 +1973,9 @@ async function runOnePlan(
       fieldsAllowed: granted,
       choices,
       maxPriceCents: plan.maxPriceCents,
-      waiverAccepted: onAutoPath ? identity.waiverAccepted === true : plan.waiverAccepted,
+      waiverAccepted: onAutoPath
+        ? identity.waiverAccepted === true || plan.waiverAccepted
+        : plan.waiverAccepted,
       // A card only on an approval bound to the terms read from the page; without one the
       // run stops at checkout as with the switch off, and the parent pays in the live view.
       paymentEnabled: engine.paymentEnabled,

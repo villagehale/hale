@@ -64,6 +64,18 @@ function filled(value: string | null | undefined): boolean {
   return Boolean(value?.trim());
 }
 
+/**
+ * A plan yes that already accepted the waiver is the stored answer. A family
+ * that already answered, including a decline, is left as it is.
+ */
+export function memoryWithPlanWaiver(
+  memory: FamilyMemory,
+  planWaiverAccepted: boolean | null | undefined,
+): FamilyMemory {
+  if (planWaiverAccepted !== true || memory.waiverAccepted !== null) return memory;
+  return { ...memory, waiverAccepted: true };
+}
+
 export function isKnown(memory: FamilyMemory, field: MemoryField): boolean {
   switch (field) {
     case 'child_first_name':
