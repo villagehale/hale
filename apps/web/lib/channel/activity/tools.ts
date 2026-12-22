@@ -357,8 +357,11 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
       // Absent reader or a failed read: the find still lands, without a slice, and nothing
       // is invented to fill it.
       const where = searchedPlace ? { place: searchedPlace } : {};
-      return family
-        ? { found: true as const, picks, family, ...where }
+      // homeNear ranks the picks. It stays off the slice the model reads: a later
+      // place fact can name a town the search did not use (VIL-519).
+      const slice = family ? (({ homeNear: _homeNear, ...rest }) => rest)(family) : null;
+      return slice
+        ? { found: true as const, picks, family: slice, ...where }
         : { found: true as const, picks, ...where };
     },
   });
