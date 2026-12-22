@@ -2,6 +2,7 @@ import type { RegisteredTool } from '@hale/agent';
 import type { Database } from '@hale/db';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
+import { searchMemoryTool } from '~/lib/channel/coach/memory-search-tool';
 import { buildChannelCoachTools } from '~/lib/channel/coach/tools';
 import { buildDistillTools, buildInferenceTools } from '~/lib/cron/inference-tools';
 import { searchVillageTool } from './tools';
@@ -94,6 +95,17 @@ function everyRegisteredTool(): Array<{ surface: string; tool: RegisteredTool }>
     ['buildChannelCoachTools', channelTools()],
     ['buildInferenceTools', buildInferenceTools(NO_DB, NOW)],
     ['buildDistillTools', buildDistillTools(NO_DB, NOW)],
+    [
+      'searchMemoryTool',
+      [
+        searchMemoryTool({
+          database: NO_DB,
+          familyId: '11111111-1111-4111-8111-111111111111',
+          parentUserId: '22222222-2222-4222-8222-222222222222',
+          now: NOW,
+        }),
+      ],
+    ],
   ];
   return surfaces.flatMap(([surface, tools]) => tools.map((tool) => ({ surface, tool })));
 }

@@ -876,6 +876,20 @@ export interface ChannelRouterDeps {
     provenance: string;
     now: Date;
   }): Promise<void>;
+  /**
+   * After the reply is on its way, extract durable family facts from this turn
+   * (post-reply memory). Optional so a router assembled for a test that never
+   * reaches the coach does not grow a dependency. Production always sets it.
+   * Same detach contract as {@link rememberWorkstream}: the parent is not waiting.
+   */
+  rememberFamilyFacts?(input: {
+    familyId: string;
+    parentUserId: string;
+    parentText: string;
+    haleText: string;
+    audience: 'direct' | 'group';
+    now: Date;
+  }): Promise<void>;
 }
 
 /** Why a turn went back to the queue instead of answering. `model_unreachable` is the
@@ -997,21 +1011,41 @@ export interface RouterResult {
  * the turn.
  */
 function detachWorkstream(deps: ChannelRouterDeps, trailed: Promise<unknown>[]): ChannelRouterDeps {
-  if (!deps.rememberWorkstream) return deps;
+  if (!deps.rememberWorkstream && !deps.rememberFamilyFacts) return deps;
   const remember = deps.rememberWorkstream;
+  const rememberFacts = deps.rememberFamilyFacts;
   return {
     ...deps,
-    rememberWorkstream: (input) => {
-      const task = remember(input).catch((err: unknown) => {
-        deps.log.error(
-          { err: err instanceof Error ? err.name : 'unknown' },
-          'channel router: workstream extract failed',
-        );
-      });
-      trailed.push(task);
-      waitUntil(task);
-      return Promise.resolve();
-    },
+    ...(remember
+      ? {
+          rememberWorkstream: (input) => {
+            const task = remember(input).catch((err: unknown) => {
+              deps.log.error(
+                { err: err instanceof Error ? err.name : 'unknown' },
+                'channel router: workstream extract failed',
+              );
+            });
+            trailed.push(task);
+            waitUntil(task);
+            return Promise.resolve();
+          },
+        }
+      : {}),
+    ...(rememberFacts
+      ? {
+          rememberFamilyFacts: (input) => {
+            const task = rememberFacts(input).catch((err: unknown) => {
+              deps.log.error(
+                { err: err instanceof Error ? err.name : 'unknown' },
+                'channel router: family fact extract failed',
+              );
+            });
+            trailed.push(task);
+            waitUntil(task);
+            return Promise.resolve();
+          },
+        }
+      : {}),
   };
 }
 
@@ -3355,6 +3389,23 @@ async function runAgentTurn(
         deps.log.error(
           { err: err instanceof Error ? err.name : 'unknown' },
           'channel router: workstream extract failed',
+        );
+      }
+    }
+    if (deps.rememberFamilyFacts) {
+      try {
+        await deps.rememberFamilyFacts({
+          familyId: args.turn.familyId,
+          parentUserId: args.turn.parentUserId,
+          parentText: args.turn.body,
+          haleText: aboutPage ? '' : said,
+          audience: args.audience,
+          now: args.turn.now,
+        });
+      } catch (err) {
+        deps.log.error(
+          { err: err instanceof Error ? err.name : 'unknown' },
+          'channel router: family fact extract failed',
         );
       }
     }

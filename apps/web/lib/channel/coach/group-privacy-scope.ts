@@ -95,6 +95,7 @@ export const GROUP_WITHHELD_TOOLS: ReadonlySet<string> = new Set([
   'read_email',
   'read_recent_memory',
   'read_recent_conversations',
+  'search_memory',
   'list_watch_targets',
   'add_watch_target',
   'remove_watch_target',

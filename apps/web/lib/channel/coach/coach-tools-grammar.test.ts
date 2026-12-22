@@ -10,6 +10,7 @@ import { searchVillageTool } from '~/lib/coach/tools';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { shareExperienceCardTool } from './experience-card-tool';
 import { leaveGroupChatTool } from './group-leave-tool';
+import { searchMemoryTool } from './memory-search-tool';
 import { reactToParentMessageTool } from './reaction-tool';
 import { readEmailTool } from './read-email-tool';
 import { buildChannelCoachTools } from './tools';
@@ -54,6 +55,12 @@ describe('the coach with every tool lit (VIL-893)', () => {
     noteCapabilityCorrectionTool({ owed: ['sign_up'], onCorrected: () => {} }),
     readEmailTool(async () => {
       throw new Error('not read in this test');
+    }),
+    searchMemoryTool({
+      database: {} as never,
+      familyId: 'f',
+      parentUserId: 'p',
+      now: new Date('2026-12-01T12:00:00.000Z'),
     }),
   ];
   type Sent = { tools?: Array<{ name: string; strict?: boolean }> };

@@ -28,7 +28,7 @@ import {
 } from '~/lib/memory/classify-write';
 import { distillFactNeedsEvidence, guardChatDistilledFact } from '~/lib/memory/distill-guard';
 import type { DistillGuardDecision } from '~/lib/memory/distill-guard';
-import { CONFIDENCE_FLOOR } from '~/lib/memory/facts';
+import { CONFIDENCE_FLOOR, type FactHeard } from '~/lib/memory/facts';
 
 /**
  * The memory-inferencer agent's tools — family-scoped (rule #1) and run through
@@ -606,12 +606,19 @@ function logDistillRefusal(
   );
 }
 
+/** A turn the save guard may count as evidence, beside the stored conversation. */
+export interface DistillEvidenceTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
 async function decideDistilledFact(
   database: Database,
   familyId: string,
   now: Date,
   factKey: string,
   summary: string,
+  extraTurns: readonly DistillEvidenceTurn[] = [],
 ): Promise<DistillGuardDecision> {
   if (!distillFactNeedsEvidence(factKey, summary)) return { action: 'keep' };
   const [turns, receipts] = await Promise.all([
@@ -621,9 +628,15 @@ async function decideDistilledFact(
   return guardChatDistilledFact({
     factKey,
     summary,
-    turns: turns.map((turn) => ({ role: turn.role, content: turn.content })),
+    turns: [...turns.map((turn) => ({ role: turn.role, content: turn.content })), ...extraTurns],
     receipts,
   });
+}
+
+/** Who a chat-distilled fact was said to, and any turn the stored thread may not hold yet. */
+export interface DistillSaveOptions {
+  heard?: FactHeard;
+  extraTurns?: readonly DistillEvidenceTurn[];
 }
 
 /**
@@ -663,7 +676,13 @@ function redactTimelineForDistill(
  * #1); every save runs through the guarded invoker (audited, rule #6) and is held
  * to the same 0.7 confidence floor as inferred facts.
  */
-export function buildDistillTools(database: Database, now: Date = new Date()): RegisteredTool[] {
+export function buildDistillTools(
+  database: Database,
+  now: Date = new Date(),
+  options: DistillSaveOptions = {},
+): RegisteredTool[] {
+  const heard = options.heard ?? NIGHTLY_HEARD;
+  const extraTurns = options.extraTurns ?? [];
   const readRecentConversations = defineTool({
     name: READ_RECENT_CONVERSATIONS,
     description:
@@ -740,6 +759,7 @@ export function buildDistillTools(database: Database, now: Date = new Date()): R
         now,
         input.factKey,
         input.summary,
+        extraTurns,
       );
       if (decision.action === 'drop') {
         logDistillRefusal(ctx.familyId, input.factKey, decision);
@@ -761,7 +781,7 @@ export function buildDistillTools(database: Database, now: Date = new Date()): R
         confidence: input.confidence,
         inferredBy: 'chat_distiller',
         source: 'inferred',
-        heard: NIGHTLY_HEARD,
+        heard,
         now,
         memoryClass: input.memoryClass,
         disposition: input.disposition,

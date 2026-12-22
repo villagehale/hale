@@ -245,6 +245,7 @@ describe('VIL-439 review: group tools and group history', () => {
       'prepare_gmail_draft',
       'read_recent_memory',
       'read_recent_conversations',
+      'search_memory',
       'list_watch_targets',
       'search_village',
     ];
