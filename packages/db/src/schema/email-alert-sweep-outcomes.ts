@@ -8,6 +8,7 @@ import { families } from './families.js';
  * the Gmail message id already stored on email-alert holds. Append-only. A later
  * SELECT can read `unclear` and `classifier_failed` after the 12-hour logs expire.
  * `unclear_step` is `extraction` or `notice_writer` when the alert is `unclear`.
+ * `stopped_step` names the pipeline step that ended an envelope with no alert.
  */
 export const emailAlertSweepOutcomes = pgTable(
   'email_alert_sweep_outcomes',
@@ -23,6 +24,21 @@ export const emailAlertSweepOutcomes = pgTable(
     booking: text('booking'),
     going: text('going'),
     unclearStep: text('unclear_step').$type<'extraction' | 'notice_writer'>(),
+    stoppedStep: text('stopped_step').$type<
+      | 'family_screen'
+      | 'extraction'
+      | 'notice_writer'
+      | 'calendar'
+      | 'appointment'
+      | 'schedule'
+      | 'outbound_gate'
+      | 'send'
+      | 'dedupe'
+      | 'mailbox'
+      | 'lane'
+      | 'hold'
+      | 'alert_pass'
+    >(),
     recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull(),
   },
   (table) => ({
@@ -33,6 +49,10 @@ export const emailAlertSweepOutcomes = pgTable(
     unclearStepCheck: check(
       'email_alert_sweep_outcomes_unclear_step_chk',
       sql`${table.unclearStep} IS NULL OR ${table.unclearStep} IN ('extraction', 'notice_writer')`,
+    ),
+    stoppedStepCheck: check(
+      'email_alert_sweep_outcomes_stopped_step_chk',
+      sql`${table.stoppedStep} IS NULL OR ${table.stoppedStep} IN ('family_screen', 'extraction', 'notice_writer', 'calendar', 'appointment', 'schedule', 'outbound_gate', 'send', 'dedupe', 'mailbox', 'lane', 'hold', 'alert_pass')`,
     ),
     familyRecordedIdx: index('email_alert_sweep_outcomes_family_recorded_idx').on(
       table.familyId,

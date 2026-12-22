@@ -69,6 +69,8 @@ describe('VIL-556 safeguards stay in place', () => {
   it("leaves the adult-only ignore and the vaccine and checkup don't-text rules unchanged", () => {
     const skill = source('packages/agent/skills/kid-item-classifier.md');
     expect(skill).toContain('own life and is private');
+    expect(skill).toContain('a family outing, a game, a show, tickets');
+    expect(skill).toContain('A stock trade, a work meeting, and a recruiting note are the parent');
     expect(skill).toContain(
       'Hale does not text it, list it, or remind about it unless the parent asks',
     );

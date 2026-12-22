@@ -367,6 +367,31 @@ describe('first-pass hybrid judge', () => {
     expect(held[0]).toMatchObject({ verdict: 'adult' });
     expect(idle.calls).toHaveLength(0);
 
+    const thinAdult = jevAlways('adult', 0.42);
+    const geminiAdult = scriptedClient(
+      byText({ Bowl: { verdict: 'kid' } }),
+    );
+    const thinJudged = await judge(
+      [calendar('bowl', "2026 Sheraton Hawai'i Bowl - Know Before You Go")],
+      {
+        client: failingClient().client,
+        evaluate: thinAdult.evaluate,
+        escalation: geminiAdult.client,
+        clear: true,
+      },
+    );
+    expect(thinJudged[0]).toMatchObject({ verdict: 'kid' });
+    expect(geminiAdult.calls).toHaveLength(1);
+    const thinSample = (await sampleFirstPassDecisions(db.database, { since: NOW })).find(
+      (row) => row.familyId === familyId && row.itemKey === 'key-bowl',
+    );
+    expect(thinSample).toMatchObject({
+      escalated: true,
+      confidence: 0.42,
+      model: ESCALATION,
+      label: 'kid',
+    });
+
     const timed = jevAlways('kid', 0.9);
     timed.evaluate = async () => {
       throw new DOMException('timed out after 2000ms', 'TimeoutError');

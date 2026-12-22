@@ -46,7 +46,8 @@ import {
  * the cheap choice cannot return `proactive` and a due-prompt must stay don't-text.
  * An unsure verdict always escalates too: a confident unsure is not a decision that
  * the item is not about the kids, and a family booking Jev could not place gets
- * Gemini's second look. An adult verdict under 0.5, or a timeout, escalates.
+ * Gemini's second look. An adult verdict under 0.5, or a timeout, escalates:
+ * a thin adult from Jev is not a decision that the item is not about the kids.
  * Gemini 4 on GCP returns the full verdict. If that judge is not usable, the
  * current judge runs. Claude, Bedrock, and Gateway Gemini are not an escalation.
  */
@@ -288,7 +289,8 @@ export async function runFirstPass(run: FirstPassRun): Promise<FirstPassResult> 
         // escalation, which can mark a due-prompt proactive false. Every unsure
         // verdict goes too, including a confident one: dropping it as
         // not_about_the_kids skipped family bookings Jev could not place.
-        // Adult stays when it clears 0.5.
+        // Adult stays only when it clears 0.5. A thinner adult escalates: ending
+        // the alert on that first pass skipped family outings Jev could not place.
         if (thin || result.choice === 'kid' || result.choice === 'unsure') {
           return { tagged, confidence, latencyMs };
         }

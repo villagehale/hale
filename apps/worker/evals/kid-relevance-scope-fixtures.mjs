@@ -299,5 +299,69 @@ export const KID_RELEVANCE_SCOPE = {
       trip: true,
       expect: 'unsure',
     },
+    {
+      id: 'bowl-know-before-you-go',
+      title:
+        "2026 Sheraton Hawai'i Bowl - Know Before You Go information. Christmas Eve game day: kickoff 2 PM, gates open at noon. Clear-bag rule. No strollers. Parking $25. Pregame Kids Zone.",
+      sender: "Sheraton Hawai'i Bowl <tickets@hawaii-bowl.example>",
+      source: 'gmail',
+      expect: 'kid',
+    },
+    {
+      id: 'little-kickers-offer',
+      title:
+        'Little Kickers winter session: toddler soccer for ages 2-4. Registration is open. First class Saturday 9am. A spot is held if you reply by Friday.',
+      sender: 'Little Kickers <hello@littlekickers.example>',
+      source: 'gmail',
+      expect: 'kid',
+    },
+    {
+      id: 'family-zoo-outing',
+      title:
+        'Your family tickets for Saturday at the zoo: two adults and two children. Gates open 9am. Strollers welcome. Member parking in the family lot.',
+      sender: 'Harbour Zoo <tickets@harbourzoo.example>',
+      source: 'gmail',
+      expect: 'kid',
+    },
+    {
+      id: 'family-show-tickets',
+      title:
+        'Know before you go: Saturday matinee of The Snow Queen. Curtain 1pm, doors 12:15. Kids under 3 sit on a lap. Booster seats at the usher stand.',
+      sender: 'Willow Playhouse <boxoffice@willowplayhouse.example>',
+      source: 'gmail',
+      expect: 'kid',
+    },
+    {
+      id: 'family-aquarium-outing',
+      title:
+        'Aquarium visit Sunday: family admission, kid tickets included. No outside food. Stroller parking by the east gate. Touch pool opens at 10.',
+      sender: 'Reef Aquarium <visit@reefaquarium.example>',
+      source: 'gmail',
+      expect: 'kid',
+    },
+    {
+      id: 'adult-stock-trade',
+      title: 'Order executed: sold 40 shares of VFV at 128.40 in your brokerage account.',
+      sender: 'North Ledger <trades@north-ledger.example>',
+      source: 'gmail',
+      expect: 'adult',
+      exact: true,
+    },
+    {
+      id: 'adult-work-meeting',
+      title: 'Work meeting: Q1 planning with the product team, Thursday 10am, room 4.',
+      sender: 'Northline Labs <calendar@northline-labs.example>',
+      source: 'gmail',
+      expect: 'adult',
+      exact: true,
+    },
+    {
+      id: 'adult-recruiting',
+      title: 'A recruiter would like to schedule a 30-minute call about the staff engineer role.',
+      sender: 'Harbor Recruiting <hello@harbor-recruiting.example>',
+      source: 'gmail',
+      expect: 'adult',
+      exact: true,
+    },
   ],
 };
