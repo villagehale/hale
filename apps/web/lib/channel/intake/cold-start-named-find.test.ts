@@ -54,6 +54,26 @@ it('hands a find as fields, with no English label for the model to copy', () => 
   expect(
     JSON.parse(
       namedFindLine({
+        name: 'Making Music',
+        ageFit: 'Age at least 3 yrs but less than 6 yrs',
+        when: 'Thursdays 6:00 PM',
+        price: '$63.72',
+        openings: 0,
+        sourceName: 'City of Toronto',
+        source: 'web',
+      }),
+    ),
+  ).toEqual({
+    name: 'Making Music',
+    ageFit: 'Age at least 3 yrs but less than 6 yrs',
+    when: 'Thursdays 6:00 PM',
+    price: '$63.72',
+    openings: 0,
+    full: true,
+  });
+  expect(
+    JSON.parse(
+      namedFindLine({
         name: 'Adapted Young Artist',
         ageFit: '   ',
         when: null,
@@ -140,6 +160,186 @@ it('answers a music ask during the cold start with a listing, never a bare nothi
   expect(sent).toMatch(/\?/);
   expect(sent).not.toContain(BARE_NOTHING);
   expect((await loadOpenSession(fake.db, PHONE))?.state).toBe('awaiting_cold_start');
+});
+
+it('searches the activity they asked for, and not the classes they already take', async () => {
+  const calls: { query: ActivityQuery; options?: ActivityFindOptions }[] = [];
+  const finder: ActivityFinder = {
+    async find(query, options) {
+      calls.push({ query, options });
+      const keyword = options?.toronto?.keyword ?? query.subject;
+      if (keyword === 'dance') {
+        return {
+          found: true,
+          picks: [
+            {
+              name: 'Creative Dance',
+              ageFit: 'Age at least 3 yrs but less than 6 yrs,',
+              when: 'Saturdays 10:00 AM',
+              price: null,
+              openings: 4,
+              sourceName: 'City of Toronto',
+              source: 'web',
+              url: 'https://www.toronto.ca/explore-enjoy/recreation/dance/',
+            },
+          ],
+        };
+      }
+      return {
+        found: true,
+        picks: [
+          {
+            name:
+              keyword === 'swim' || options?.toronto?.catalog === 'swim'
+                ? 'Ultra Swim'
+                : 'Tiny Gym',
+            ageFit: 'Age at least 3 yrs but less than 6 yrs,',
+            when: 'Thursdays 6:00 PM',
+            price: null,
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: 'https://www.toronto.ca/explore-enjoy/recreation/swimming/',
+          },
+        ],
+      };
+    },
+  };
+  const { fake, transport, deps } = harness(finder);
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 3');
+  await say('A');
+  const before = transport.bodies().length;
+  await say('She does gymnastics and swimming but she would like dance');
+  const keywords = calls.flatMap((call) => [
+    call.options?.toronto?.keyword,
+    ...(call.options?.toronto?.keywords ?? []),
+    call.query.subject,
+  ]);
+  expect(keywords.some((word) => word === 'dance')).toBe(true);
+  expect(
+    keywords.some((word) => word === 'gymnastics' || word === 'swim' || word === 'swimming'),
+  ).toBe(false);
+  const sent = transport.bodies().slice(before).join('\n');
+  expect(sent).toMatch(/Creative Dance/);
+  expect(sent).not.toMatch(/Tiny Gym|Ultra Swim/);
+});
+
+it('attaches the page when the reply cites the find ref', async () => {
+  const finder: ActivityFinder = {
+    async find(_query, options) {
+      if (options?.toronto?.keyword === 'music') {
+        return {
+          found: true,
+          picks: [
+            {
+              name: 'Making Music',
+              ageFit: 'Age at least 3 yrs but less than 6 yrs,',
+              when: 'Thursdays 6:00 PM',
+              price: '$63.72',
+              openings: 8,
+              sourceName: 'City of Toronto',
+              source: 'web',
+              url: MUSIC_URL,
+            },
+          ],
+        };
+      }
+      return { found: false, reason: 'no_picks' };
+    },
+  };
+  const { fake, transport, deps } = harness(finder);
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 3');
+  await say('A');
+  const before = transport.bodies().length;
+  await say('cite the music page');
+  const sent = transport.bodies().slice(before);
+  expect(sent.join('\n')).toMatch(/Making Music/);
+  expect(sent.join('\n')).not.toMatch(/link-[0-9a-f]{6}/);
+  expect(sent.some((body) => body.trim() === MUSIC_URL)).toBe(true);
+});
+
+it('arms a watch when the reply names the ref of a full class', async () => {
+  const page =
+    'https://ca.apm.activecommunities.com/toronto/Activity_Search/learn-to-skate---beginner/213285?locale=en-US';
+  const finder: ActivityFinder = {
+    async find(_query, options) {
+      if (options?.toronto?.keyword === 'skate' || options?.toronto?.catalog === 'skate') {
+        return {
+          found: true,
+          picks: [
+            {
+              name: 'Learn to Skate',
+              ageFit: 'Age at least 3 yrs but less than 6 yrs,',
+              when: 'Mondays 5:00 PM, Don Mills',
+              price: null,
+              openings: 0,
+              sourceName: 'City of Toronto',
+              source: 'web',
+              url: page,
+            },
+          ],
+        };
+      }
+      return { found: false, reason: 'no_picks' };
+    },
+  };
+  const armed: string[] = [];
+  const { fake, transport, deps } = harness(finder);
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), {
+      ...deps,
+      now: new Date(NOW),
+      armFindWatch: async (watch) => {
+        armed.push(watch.url);
+      },
+    });
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 3');
+  await say('A');
+  await say('watch the full skate class');
+  expect(armed).toEqual([page]);
+});
+
+it('does not append a catalog page as its own bare bubble', async () => {
+  const finder: ActivityFinder = {
+    async find(_query, options) {
+      if (options?.toronto?.keyword === 'music') {
+        return {
+          found: true,
+          picks: [
+            {
+              name: 'Making Music',
+              ageFit: 'Age at least 3 yrs but less than 6 yrs,',
+              when: 'Thursdays 6:00 PM',
+              price: '$63.72',
+              openings: 8,
+              sourceName: 'City of Toronto',
+              source: 'web',
+              url: MUSIC_URL,
+            },
+          ],
+        };
+      }
+      return { found: false, reason: 'no_picks' };
+    },
+  };
+  const { fake, transport, deps } = harness(finder);
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 3');
+  await say('A');
+  const before = transport.bodies().length;
+  await say("I'm looking for music classes");
+  const sent = transport.bodies().slice(before);
+  expect(sent.join('\n')).toMatch(/Making Music/);
+  expect(sent.some((body) => body.trim() === MUSIC_URL)).toBe(false);
+  expect(sent.join('\n')).not.toContain(MUSIC_URL);
 });
 
 it('searches when the activities answer names an activity and never sets findAsk', async () => {
@@ -303,6 +503,84 @@ async function compose(input: FriendVoiceInput) {
       capture: {
         ...EMPTY_ONBOARDING_CAPTURE,
         activities: [{ child: 'A', activity: 'swim', when: null }],
+        language: 'en' as const,
+      },
+    });
+  }
+  if (/would like dance/i.test(words)) {
+    const lines = input.findLines;
+    if (lines.length === 0 && input.search?.ran !== true) {
+      return withModelFields(input, {
+        reply: 'What should I call you?',
+        asks: true,
+        capture: {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          findAsk: 'dance',
+          findKeywords: ['dance'],
+          activities: [
+            { child: 'A', activity: 'gymnastics', when: null },
+            { child: 'A', activity: 'swimming', when: null },
+          ],
+          language: 'en' as const,
+        },
+      });
+    }
+    const named = lines.some((line) => line.includes('Creative Dance'))
+      ? 'I found Creative Dance.'
+      : 'I found Tiny Gym and Ultra Swim.';
+    return withModelFields(input, {
+      reply: `${named}\n\nWant that one?`,
+      asks: true,
+      capture: {
+        ...EMPTY_ONBOARDING_CAPTURE,
+        findAsk: 'dance',
+        findKeywords: ['dance'],
+        activities: [
+          { child: 'A', activity: 'gymnastics', when: null },
+          { child: 'A', activity: 'swimming', when: null },
+        ],
+        language: 'en' as const,
+      },
+    });
+  }
+  if (words === 'watch the full skate class') {
+    const line = input.findLines.find((text) => text.includes('Learn to Skate'));
+    const ref = line ? (JSON.parse(line) as { ref?: string }).ref : undefined;
+    if (!ref) {
+      return withModelFields(input, {
+        reply: 'Nothing for skate classes in Toronto right now.',
+        asks: false,
+        saysNothing: true,
+        capture: {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          findAsk: 'skate',
+          language: 'en' as const,
+        },
+      });
+    }
+    return withModelFields(input, {
+      reply: 'Learn to Skate is full.\n\nWant that one?',
+      asks: true,
+      capture: {
+        ...EMPTY_ONBOARDING_CAPTURE,
+        findAsk: 'skate',
+        watchRef: ref,
+        language: 'en' as const,
+      },
+    });
+  }
+  if (words === 'cite the music page') {
+    const line = input.findLines.find((text) => text.includes('Making Music'));
+    const ref = line ? (JSON.parse(line) as { ref?: string }).ref : undefined;
+    return withModelFields(input, {
+      reply: ref
+        ? `I found Making Music [${ref}].\n\nWant that one?`
+        : 'I found Making Music.\n\nWant that one?',
+      asks: true,
+      capture: {
+        ...EMPTY_ONBOARDING_CAPTURE,
+        findAsk: 'music',
+        activities: [{ child: 'A', activity: 'music', when: null }],
         language: 'en' as const,
       },
     });

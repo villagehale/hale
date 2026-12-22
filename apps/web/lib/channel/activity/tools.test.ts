@@ -763,7 +763,7 @@ describe('a live search leaves a tail for the reply (VIL-936)', () => {
     expect(passed.signal).toBeDefined();
   });
 
-  it('marks a catalog pick with no openings as full', async () => {
+  it('marks a catalog pick with no openings as full and names its ref as the page a watch can use', async () => {
     const tool = findActivitiesTool({
       reader: reader(),
       finder: {
@@ -780,11 +780,16 @@ describe('a live search leaves a tail for the reply (VIL-936)', () => {
       onPromise: () => {},
     });
     const result = (await call(tool, { subject: 'toddler gymnastics' })) as {
-      picks: Array<{ name: string; openings?: number; full?: boolean }>;
+      picks: Array<{ name: string; openings?: number; full?: boolean; ref?: string }>;
+      availability?: string;
+      watch?: string;
     };
     expect(result.picks[0]).toMatchObject({ openings: 0, full: true });
+    expect(result.picks[0]?.ref).toMatch(/^link-/);
     expect(result.picks[1]?.full).toBeUndefined();
     expect(result.picks[1]?.openings).toBe(4);
-    expect((result as { availability?: string }).availability).toContain('full');
+    expect(result.availability).toContain('full');
+    expect(result.watch).toContain('watch_for_opening');
+    expect(result.watch).toContain('ref');
   });
 });

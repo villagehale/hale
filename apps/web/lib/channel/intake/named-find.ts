@@ -2,6 +2,7 @@ import { acceptCatalogKeywords, catalogForKeywords } from '~/lib/channel/activit
 import { deidentifyActivityQuery, namesAPerson } from '~/lib/channel/activity/deidentify';
 import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
 import { isTorontoTown } from '~/lib/channel/activity/toronto-rec';
+import { linkRef } from '~/lib/channel/coach/activity-links';
 import { absoluteHttpsUrl } from '~/lib/format/http-url';
 import { dayKeyIn } from '~/lib/plan/spine';
 import { geocodeArea, geocodeVenue } from '~/lib/village/geocode';
@@ -35,13 +36,16 @@ export interface NamedFindResult {
  */
 export function namedFindLine(pick: ActivityPick): string {
   const age = pick.ageFit.trim();
+  const page = absoluteHttpsUrl(pick.url);
   return JSON.stringify({
     name: pick.name,
     ...(age ? { ageFit: age } : {}),
     ...(pick.when ? { when: pick.when } : {}),
     ...(pick.price ? { price: pick.price } : {}),
     ...(typeof pick.openings === 'number' ? { openings: pick.openings } : {}),
+    ...(pick.openings === 0 ? { full: true } : {}),
     ...(pick.alternative ? { alternative: pick.alternative } : {}),
+    ...(page ? { ref: linkRef(page) } : {}),
   });
 }
 

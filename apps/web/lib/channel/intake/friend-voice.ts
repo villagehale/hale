@@ -1018,6 +1018,7 @@ const replyFields = z.object({
   findAsk: z.string().nullable().optional().catch(undefined),
   findKeywords: z.array(z.string()).optional().catch(undefined),
   findWindow: z.enum(['weekend']).nullable().optional().catch(undefined),
+  watchRef: z.string().nullable().optional().catch(undefined),
   findArea: z.string().nullable().optional().catch(undefined),
   saysNothing: z.boolean().optional().catch(undefined),
   // Optional with no default, so a turn whose tool has no such field still parses.
@@ -1574,6 +1575,11 @@ const THREAD_V2_FIELDS_JSON = {
     type: ['string', 'null'],
     enum: ['weekend', null],
     description: 'weekend when they want this weekend or anything this weekend. Null otherwise.',
+  },
+  watchRef: {
+    type: ['string', 'null'],
+    description:
+      "The ref of a full class on this turn's find lines, when this reply says Hale will watch it. Null otherwise.",
   },
   findArea: {
     type: ['string', 'null'],
@@ -5251,6 +5257,7 @@ function factsOnly(capture: OnboardingCapture): OnboardingCapture {
     ...(capture.findAsk ? { findAsk: capture.findAsk } : {}),
     ...(capture.findKeywords ? { findKeywords: capture.findKeywords } : {}),
     ...(capture.findWindow ? { findWindow: capture.findWindow } : {}),
+    ...(capture.watchRef ? { watchRef: capture.watchRef } : {}),
     ...(capture.findArea ? { findArea: capture.findArea } : {}),
     ...googleDeclineKept(capture),
   };
@@ -5652,6 +5659,7 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
       ...(typeof value.findAsk === 'string' ? { findAsk: value.findAsk } : {}),
       ...(Array.isArray(value.findKeywords) ? { findKeywords: value.findKeywords } : {}),
       ...(value.findWindow === 'weekend' ? { findWindow: 'weekend' as const } : {}),
+      ...(typeof value.watchRef === 'string' ? { watchRef: value.watchRef } : {}),
       ...(typeof value.findArea === 'string' ? { findArea: value.findArea } : {}),
     },
     ahaMention: value.ahaMention,

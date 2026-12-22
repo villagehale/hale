@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { entitlementsForFamily } from '~/lib/billing/max-entitlements';
 import { deidentifyActivitySubject } from '~/lib/channel/activity/deidentify';
 import type { BoundActivityReader } from '~/lib/channel/activity/reader';
+import { linkRef } from '~/lib/channel/coach/activity-links';
 import { f14EnabledFor } from '~/lib/channel/f14';
 import { isGsm7 } from '~/lib/channel/sms-segments';
 import { liveWatchCapRefusal } from '~/lib/channel/watches/cap';
@@ -15,6 +16,7 @@ import { registrationPageUrl } from '~/lib/registration/page';
 import { zonedNaiveInstant } from '~/lib/registration/sequence/prepare';
 import type { FetchPage } from '~/lib/registration/verify-sweep';
 import { urlSeenThisTurn } from '~/lib/signup/offer-tool';
+import { type ActiveNetSpotReading, activeNetSpotRef, readActiveNetSpot } from './activenet';
 import { type SpotReading, readSpot } from './availability';
 import { anyPageSpotWatchEnabled, watchedSpotsEnabled } from './flag';
 import type { SpotWatchIntent } from './store';
@@ -64,6 +66,8 @@ export interface SpotWatchPorts {
   /** A page outside the PerfectMind registry, read by the model on the DNS-pinned
    * fetcher (registration/class-availability.ts). Asked only while that flag is on. */
   readClassAvailability: ClassAvailabilityReader;
+  /** An ActiveNet activity page. The sweep already polls these; arming reads the same document. */
+  readActiveNetSpot?: (pageUrl: string) => Promise<ActiveNetSpotReading>;
   /** The parent's message this turn, verbatim. */
   parentWords: string;
   /** Pages a tool put in front of the parent this turn. Never a URL read off a photo or a
@@ -143,6 +147,27 @@ function readingRefusal(reading: SpotReading, portalLabel: string): string | nul
   return null;
 }
 
+function activeNetReadingRefusal(reading: ActiveNetSpotReading): string | null {
+  if (reading.state === 'unreadable') {
+    return 'I cannot tell from that page whether the class has room, so I have not started watching it. Tell the parent that plainly and give them the link back to check themselves.';
+  }
+  if (reading.state === 'not_registrable') {
+    if (reading.reason === 'future') {
+      return 'Registration for that class is not open yet, so there is no spot to watch for. Tell the parent the doors are not open on it at all.';
+    }
+    if (reading.reason === 'offline') {
+      return 'That class is not bookable online, so watching the page would tell the parent nothing. Tell them they have to take that one up with the city.';
+    }
+    return 'Registration for that class is not open. Tell the parent that, and do not offer to watch it.';
+  }
+  if (reading.state === 'open') {
+    const seats = reading.spotsLeft;
+    const shown = seats === null ? 'room' : `${seats} ${seats === 1 ? 'spot' : 'spots'} left`;
+    return `There is nothing to wait for - the class page shows ${shown} right now. Give the parent that link back and tell them to book it today.`;
+  }
+  return null;
+}
+
 const PAGE_URL_REFUSAL =
   'That link is not one I will read - it has to be the plain public web address of the class page. Ask the parent to copy it from their browser bar on the page itself.';
 
@@ -167,6 +192,19 @@ async function refuseNewWatchIfCapped(
   const live = await args.countLiveWatches(familyId);
   const capRefusal = liveWatchCapRefusal(live, watchCap);
   if (capRefusal) throw new Error(capRefusal);
+}
+
+/**
+ * The page a watch call names. A find hands the model a ref and never the address, so
+ * the ref a tool returned this turn is that page. A ref no tool returned stays as it
+ * was written, and the course-page check refuses it before any fetch.
+ */
+function pageAskedThisTurn(raw: string, links: readonly { url: string }[]): string {
+  const trimmed = raw.trim();
+  const unwrapped =
+    trimmed.startsWith('[') && trimmed.endsWith(']') ? trimmed.slice(1, -1).trim() : trimmed;
+  if (!/^link-[0-9a-f]{6}$/.test(unwrapped)) return raw;
+  return links.find((link) => linkRef(link.url) === unwrapped)?.url ?? raw;
 }
 
 /** WHY A LINK THE PARENT DID NOT SEND IS NOT WATCHED, even one a photo or a file showed. */
@@ -263,21 +301,37 @@ export function watchForOpeningTool(args: SpotWatchToolArgs): RegisteredTool {
         );
       }
 
+      // A find shows the model a ref, not the address. Resolve that ref to the page
+      // the tool returned this turn before the course-page check.
+      const asked = pageAskedThisTurn(input.url, args.linksThisTurn());
+
       // A link outside the registry is a page the model reader may watch, while that flag
       // is on: any public https address the live page reader would fetch.
-      const link = sanitizeSpotUrl(input.url);
+      const link = sanitizeSpotUrl(asked);
+      // The sweep already polls an ActiveNet activity from its REST document. Arming
+      // has to accept the same page, or a Toronto find can be promised and never watched.
+      const activeNet = !link.ok ? activeNetSpotRef(asked) : null;
       const page =
-        !link.ok && link.reason === 'host_not_allowed' && anyPageSpotWatchEnabled()
-          ? registrationPageUrl(input.url.trim())
+        !link.ok &&
+        activeNet === null &&
+        link.reason === 'host_not_allowed' &&
+        anyPageSpotWatchEnabled()
+          ? registrationPageUrl(asked.trim())
           : null;
-      if (!link.ok && page === null) throw new Error(urlRefusal(link.reason));
+      if (!link.ok && activeNet === null && page === null) throw new Error(urlRefusal(link.reason));
       if (page?.outcome === 'refused') throw new Error(PAGE_URL_REFUSAL);
-      const sourceUrl = page?.outcome === 'allowed' ? page.url : link.ok ? link.url : null;
+      const sourceUrl = activeNet
+        ? activeNet.pageUrl
+        : page?.outcome === 'allowed'
+          ? page.url
+          : link.ok
+            ? link.url
+            : null;
 
       // THE LINK IS THE PARENT'S, the guard offer_signup uses: the whole URL as they typed
       // it, or one a tool put in front of them this turn. A URL the model typed, or one
       // only a photo or PDF carried, is refused before anything reads it.
-      if (!urlSeenThisTurn(input.url, args.parentWords, args.linksThisTurn())) {
+      if (!urlSeenThisTurn(asked, args.parentWords, args.linksThisTurn())) {
         throw new Error(NOT_SENT_REFUSAL);
       }
 
@@ -308,6 +362,27 @@ export function watchForOpeningTool(args: SpotWatchToolArgs): RegisteredTool {
 
       if (sourceUrl) await refuseNewWatchIfCapped(args, ctx.familyId, sourceUrl);
 
+      if (activeNet) {
+        const reading = await (args.readActiveNetSpot ?? readActiveNetSpot)(activeNet.pageUrl);
+        const refusal = activeNetReadingRefusal(reading);
+        if (refusal !== null) throw new Error(refusal);
+        if (reading.state !== 'full' && reading.state !== 'waitlist_full') {
+          throw new Error(
+            'I cannot tell from that page whether the class has room, so I have not started watching it. Tell the parent that plainly and give them the link back to check themselves.',
+          );
+        }
+        args.onWatch({
+          url: activeNet.pageUrl,
+          host: activeNet.host,
+          portalLabel: PAGE_SOURCE,
+          label: collapsed,
+          instant: input.instant ?? false,
+          lastState: reading.state,
+          sessionStartsAt: null,
+          sessionAnchor: null,
+        });
+        return { watching: true as const };
+      }
       if (page?.outcome === 'allowed') {
         const reading = await args.readClassAvailability({
           sourceUrl: page.url,

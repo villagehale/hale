@@ -352,6 +352,13 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
         // openings 0 is a full class. The model reads that fact on the pick.
         return pick.openings === 0 ? { ...shown, full: true as const } : shown;
       });
+      // A full pick's ref is the page for this turn. The coach skill still says a
+      // watch needs a parent link; this result is the link the find already returned.
+      const watch = picks.some(
+        (pick) => 'full' in pick && pick.full === true && 'ref' in pick && pick.ref,
+      )
+        ? 'A pick marked full can be watched with watch_for_opening. Pass that pick ref as url. Say you are watching only after the tool returns that it is watching.'
+        : undefined;
       // VIL-518. The family slice the picks are ranked and opened on, read off the record
       // (never the model's arguments) and handed back beside them — so "fits Zephyrina at
       // 4, near home, indoors" is a fact the model holds at composition, not a hope in a
@@ -366,9 +373,10 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
         ? 'A pick marked full has openings of 0. Say that class is full. Do not offer it as though a spot were open.'
         : undefined;
       const noted = availability ? { availability } : {};
+      const watched = watch ? { watch } : {};
       return slice
-        ? { found: true as const, picks, family: slice, ...where, ...noted }
-        : { found: true as const, picks, ...where, ...noted };
+        ? { found: true as const, picks, family: slice, ...where, ...noted, ...watched }
+        : { found: true as const, picks, ...where, ...noted, ...watched };
     },
   });
 }

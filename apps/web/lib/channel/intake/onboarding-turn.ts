@@ -132,6 +132,8 @@ export interface OnboardingCapture {
   findKeywords?: string[];
   /** Lit only. They want this weekend. Absent otherwise. */
   findWindow?: 'weekend';
+  /** Lit only. The ref of a full class this reply said Hale would watch. */
+  watchRef?: string;
   /** Lit only. The neighbourhood or part of the city to rank a find from. */
   findArea?: string;
   /**
@@ -697,6 +699,7 @@ function threadV2CaptureFields(row: Record<string, unknown>): Partial<Onboarding
   ]);
   const findAsk = findKeywords[0];
   const findWindow = acceptCatalogWindow(row.findWindow);
+  const watchRef = acceptWatchRef(row.watchRef);
   const findArea = acceptFindArea(row.findArea);
   return {
     activities,
@@ -706,8 +709,16 @@ function threadV2CaptureFields(row: Record<string, unknown>): Partial<Onboarding
     handOff: acceptWalkHandOff(row.handOff),
     ...(findAsk ? { findAsk, findKeywords } : {}),
     ...(findWindow ? { findWindow } : {}),
+    ...(watchRef ? { watchRef } : {}),
     ...(findArea ? { findArea } : {}),
   };
+}
+
+/** A find ref, and nothing else. The page is looked up from this turn's finds. */
+function acceptWatchRef(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return /^link-[0-9a-f]{6}$/.test(trimmed) ? trimmed : null;
 }
 
 function acceptFindArea(raw: unknown): string | undefined {
@@ -857,6 +868,7 @@ function mergeThreadV2(
     capture.findAsk !== undefined ||
     capture.findKeywords !== undefined ||
     capture.findWindow !== undefined ||
+    capture.watchRef !== undefined ||
     capture.findArea !== undefined;
   if (!carries(prior) && !carries(next)) return {};
   const priorActivities = prior.activities ?? [];
@@ -878,6 +890,8 @@ function mergeThreadV2(
     ...(next.findWindow || prior.findWindow
       ? { findWindow: next.findWindow ?? prior.findWindow }
       : {}),
+    // This turn's watch only. A ref from an earlier reply is not armed again.
+    ...(next.watchRef ? { watchRef: next.watchRef } : {}),
     ...(next.findArea || prior.findArea ? { findArea: next.findArea ?? prior.findArea } : {}),
   };
 }
