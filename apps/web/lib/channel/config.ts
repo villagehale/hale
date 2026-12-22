@@ -117,16 +117,18 @@ export const CHANNEL_MESSAGE_RECEIVED_DLQ = 'channel.message.received.dead';
 
 /**
  * How long one inbound turn may run before the router fails it and the drain
- * moves on. Well under the platform's 800s function wall, and under the
- * queue expiry below so a live turn is not reaped while it is still inside
- * its own budget.
+ * moves on. A 2-pass live search measured ~95–115s on production, so 180s
+ * leaves that search room to finish. Well under the platform's 800s function
+ * wall, and under the queue expiry below so a live turn is not reaped while
+ * it is still inside its own budget.
  */
-export const TURN_DEADLINE_MS = 90_000;
+export const TURN_DEADLINE_MS = 180_000;
 
 /**
  * When the slow coach is still going, stop waiting and ask a fast model for a real
- * short reply. 68s leaves {@link TURN_DEADLINE_MS} minus this, minus the send headroom,
- * for that reply to finish well before the hard deadline.
+ * short reply. 68s stays the cutover for turns that are not in a live search.
+ * It leaves {@link TURN_DEADLINE_MS} minus this, minus the send headroom, for
+ * that reply to finish well before the hard deadline.
  */
 export const TURN_CUTOVER_MS = 68_000;
 
@@ -138,7 +140,7 @@ export const TURN_CUTOVER_MS = 68_000;
  */
 export const TURN_FAST_REPLY_BUDGET_MS = 12_000;
 
-/** Seconds kept after the fast reply so the send and the claim still fit before 90s.
+/** Seconds kept after the fast reply so the send and the claim still fit before 180s.
  * A deadline with less room than this does not arm the cutover. */
 export const TURN_FAST_REPLY_HEADROOM_MS = 2_000;
 
@@ -174,11 +176,12 @@ export const OFF_DOMAIN_BUDGET_MS = 60_000;
  * deadline, plus the timeout path's settle writes (route.ts), plus the drain's own
  * complete/fail. The back-to-back settle and its grouping read (router/burst.ts) run
  * inside the turn deadline, so they add nothing to that age. The trailed workstream
- * extract is handed to `waitUntil` and is not part of that age. 180s sits above that envelope and below the function wall, so
- * a dead turn frees the key in minutes. Re-drives are safe — the turn ledger
+ * extract is handed to `waitUntil` and is not part of that age. 270s sits 90s
+ * above {@link TURN_DEADLINE_MS} and below the function wall, so a dead turn
+ * frees the key in minutes. Re-drives are safe — the turn ledger
  * (router/turn-ledger.ts) answers a text at most once.
  */
-export const CHANNEL_MESSAGE_RECEIVED_EXPIRE_SECONDS = 180;
+export const CHANNEL_MESSAGE_RECEIVED_EXPIRE_SECONDS = 270;
 
 /**
  * Inbound turns are claimed one at a time. A claimed job is `active`, so a batch

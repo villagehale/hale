@@ -184,7 +184,7 @@ export const OPS_PAGE_ROUTE = 'ops:page';
  */
 export const OPS_PAGE_VOCABULARY = {
   group_plan_unwritten: { change: ['added', 'moved', 'cancelled'] },
-  /** A coach turn hit its cutover or its 90s deadline. `cutover` is the fast reply
+  /** A coach turn hit its cutover or its 180s deadline. `cutover` is the fast reply
    * taking over while the parent is still waiting; `turn_timeout` is a deadline the
    * parent was not answered on. `ref` is the inbound channel message id. */
   coach_turn_deadline: { reason: ['turn_timeout', 'cutover'] },

@@ -809,10 +809,13 @@ describe('channel.message.received', () => {
         policy: 'singleton',
       }),
     );
-    // Above the turn deadline, below the 800s function wall, and not the 900s
-    // hot-queue expiry that held the per-parent singleton key.
-    expect(CHANNEL_MESSAGE_RECEIVED_EXPIRE_SECONDS).toBeGreaterThanOrEqual(150);
-    expect(CHANNEL_MESSAGE_RECEIVED_EXPIRE_SECONDS).toBeLessThanOrEqual(200);
+    // Above the turn deadline with queue-expiry headroom, below the 800s
+    // function wall, and not the 900s hot-queue expiry that held the
+    // per-parent singleton key.
+    expect(TURN_DEADLINE_MS).toBeGreaterThanOrEqual(180_000);
+    expect(CHANNEL_MESSAGE_RECEIVED_EXPIRE_SECONDS * 1000).toBeGreaterThan(
+      TURN_DEADLINE_MS + 60_000,
+    );
     expect(CHANNEL_MESSAGE_RECEIVED_EXPIRE_SECONDS).toBeGreaterThan(TURN_DEADLINE_MS / 1000);
     expect(CHANNEL_MESSAGE_RECEIVED_EXPIRE_SECONDS).toBeLessThan(800);
     expect(CHANNEL_MESSAGE_RECEIVED_EXPIRE_SECONDS).not.toBe(HOT_QUEUE_EXPIRE_SECONDS);
@@ -1016,7 +1019,7 @@ describe('channel.message.received', () => {
 
   /**
    * An inbound turn is claimed only when it is about to run. A claimed row is `active`,
-   * and every drain's expiry sweep reaps an `active` row past 180s, so a batch fetched
+   * and every drain's expiry sweep reaps an `active` row past 270s, so a batch fetched
    * ahead of its turns would age its unstarted rows into the sweep. The claim skips held
    * keys (singleton-fetch.ts), so a one-row claim cannot land on a blocked key; the
    * 2026-09-17 stall is pinned by the pglite reap test at this same batch size.

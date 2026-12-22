@@ -1552,7 +1552,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               const takeFastReply = async (): Promise<RunAgentResult> => {
                 if (turnSignalAborted()) throw new DeadlineError(TURN_TIMEOUT);
                 // Bedrock's failover window is independent of the Gemini attempt and
-                // can finish after the 90s turn deadline. Hold the tail first so a
+                // can finish after the 180s turn deadline. Hold the tail first so a
                 // real reply that arrives then is still sent.
                 holdTurnForTail();
                 cutoverHappened = true;

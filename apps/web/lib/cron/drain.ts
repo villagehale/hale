@@ -136,7 +136,7 @@ const BATCH_SIZE = 10;
  * production boss does not use that fetch for this queue: singleton-fetch.ts skips held
  * keys before it claims, so a one-row claim takes the oldest FREE parent. Claiming one at
  * a time is what keeps a claimed job `active` only while its own turn runs, which is the
- * premise of the 180s expiry every drain sweeps before it fetches. A batch fetched ahead
+ * premise of the 270s expiry every drain sweeps before it fetches. A batch fetched ahead
  * of its turns aged the unstarted ones into that sweep.
  *
  * A kicked run no longer lives only as long as the kick (route.ts answers 202 and works in

@@ -1,5 +1,6 @@
 import { type GuardDeps, invokeTool } from '@hale/agent';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TURN_DEADLINE_MS } from '~/lib/channel/config';
 import type { NamedArea, NamedAreaReader } from '~/lib/channel/named-area';
 import { runTurn, turnDeadlineSignal } from '~/lib/channel/router/deadline';
 import type { ActivityPromise } from './commitment';
@@ -661,7 +662,7 @@ describe('a live search leaves a tail for the reply (VIL-936)', () => {
     expect(promised).toEqual([{ subject: 'toddler gymnastics', childId: null }]);
   });
 
-  it('still searches when a Gemini find has already spent ~40s of the 90s deadline', async () => {
+  it('still searches when a Gemini find has already spent ~40s of the turn deadline', async () => {
     // Prod turn ea210c8b, 2026-12-21: nine Gemini calls had used ~40s, so ~50s
     // remained. The old tail (reply + claim read + send) plus the minimum search
     // was 52s, so the search was skipped and the turn had nothing to answer with.
@@ -720,11 +721,13 @@ describe('a live search leaves a tail for the reply (VIL-936)', () => {
       },
       onPromise: () => {},
     });
-    await runTurn(turnDeadlineSignal(90_000), () => call(tool, { subject: 'toddler gymnastics' }));
+    await runTurn(turnDeadlineSignal(TURN_DEADLINE_MS), () =>
+      call(tool, { subject: 'toddler gymnastics' }),
+    );
     const passed = options[0] as { maxSearches: number; budgetMs: number; signal?: AbortSignal };
     expect(passed.maxSearches).toBe(3);
-    expect(passed.budgetMs).toBeGreaterThan(90_000 - LIVE_SEARCH_TAIL_MS - 5_000);
-    expect(passed.budgetMs).toBeLessThanOrEqual(90_000 - LIVE_SEARCH_TAIL_MS);
+    expect(passed.budgetMs).toBeGreaterThan(TURN_DEADLINE_MS - LIVE_SEARCH_TAIL_MS - 5_000);
+    expect(passed.budgetMs).toBeLessThanOrEqual(TURN_DEADLINE_MS - LIVE_SEARCH_TAIL_MS);
     expect(passed.signal).toBeDefined();
   });
 });
