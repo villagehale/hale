@@ -19,6 +19,7 @@ import {
 } from '~/lib/channel/router/deadline';
 import { optionalArea } from '~/lib/coach/optional-area';
 import { EXAMPLE_CHILD_ID } from '~/lib/coach/tools';
+import { geocodeArea, geocodeVenue } from '~/lib/village/geocode';
 import type { ActivityPromise } from './commitment';
 import { deidentifyActivityQuery, deidentifyActivitySubject, refusalSentence } from './deidentify';
 import type { ActivityFinder, ActivityPick } from './lane';
@@ -276,6 +277,22 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
           maxSearches: limits.activitySearchesPerCall,
           reads: 'parallel',
           ...(ageMonths.length > 0 ? { ageMonths } : {}),
+          ...(input.area?.trim() || family?.homeNear || town
+            ? {
+                // The neighbourhood they named ranks the picks. The search itself
+                // still uses the town: a neighbourhood name does not leave.
+                near: input.area?.trim() || family?.homeNear || town,
+                locate: async (label: string) => {
+                  const biasTown = town ?? family?.homeNear ?? label;
+                  const venue = await geocodeVenue(label, biasTown);
+                  if (venue) return { lat: venue.lat, lng: venue.lng };
+                  const area = await geocodeArea(label);
+                  if (area) return area;
+                  if (town && label !== town) return geocodeArea(town);
+                  return null;
+                },
+              }
+            : {}),
           ...(signal ? { signal } : {}),
           ...(typeof allowance === 'number' ? { budgetMs: allowance } : {}),
         });

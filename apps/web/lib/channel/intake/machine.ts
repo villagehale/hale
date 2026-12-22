@@ -4410,6 +4410,11 @@ async function friendColdTurn(
     const found = await runNamedFind({
       finder: deps.weekFinder ?? null,
       town: session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
+      near:
+        spoken.capture.findArea ||
+        session.firstTouch?.place?.city ||
+        session.firstTouch?.place?.areaCoarse ||
+        null,
       keyword: findAsk,
       keywords: findKeywords,
       window: findWindow,

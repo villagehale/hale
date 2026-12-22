@@ -285,6 +285,23 @@ describe('lit: the in-thread walk', () => {
     expect(schema.properties.activities.items.required).toEqual(['activity']);
   });
 
+  it('keeps the neighbourhood the model set for a find', () => {
+    lit();
+    const schema = onboardingReplyToolSchema({ step: 'activities' });
+    expect(schema.properties).toHaveProperty('findArea');
+    const composed = parseReplyTool({
+      reply: 'Looking in the east end.',
+      asks: true,
+      parentQuestion: false,
+      connectorsOffered: [],
+      joinPointer: null,
+      claimsSaved: false,
+      findAsk: 'dance',
+      findArea: 'east end',
+    });
+    expect(acceptOnboardingCapture(composed.capture).findArea).toBe('east end');
+  });
+
   it('keeps the activities the model read, shape-checked', () => {
     lit();
     const composed = parseReplyTool({

@@ -60,6 +60,7 @@ describe('City of Toronto recreation catalogs', () => {
     expect(skate?.url).toBe(TORONTO_DROP_IN_PAGE);
     expect(skate?.sourceName).toBe(TORONTO_DROP_IN_SOURCE);
     expect(skate?.access).toBe('drop_in');
+    expect(skate?.venue).toBe('Downsview Arena');
   });
 
   it('marks a catalog program whose name says it is adapted', () => {
@@ -268,6 +269,40 @@ describe('City of Toronto recreation catalogs', () => {
     expect(making?.openings).toBe(8);
     const feeHidden = read.picks.find((pick) => pick.url?.includes('202726'));
     expect(feeHidden?.price).toBeNull();
+  });
+
+  it('ranks catalog picks by distance from the family area', async () => {
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return musicFixture.items as ActiveNetItem[];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'music' },
+      {
+        ageMonths: [36],
+        client,
+        program: 'keyword',
+        keyword: 'music',
+        near: 'east end',
+        locate: async (label) => {
+          if (label === 'east end') return { lat: 43.7, lng: -79.3 };
+          if (label === 'Stephen Leacock Cmty Rec Centre') return { lat: 43.74, lng: -79.23 };
+          if (label === 'Hilltop Cmty School') return { lat: 43.65, lng: -79.45 };
+          return null;
+        },
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks[0]?.url).toContain('202726');
+    expect(read.picks[0]?.openings).toBe(8);
   });
 
   it('keeps adapted music for a 6-year-old and drops the under-6 section', async () => {
