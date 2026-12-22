@@ -77,6 +77,23 @@ describe('activeNetSpotRef', () => {
     });
   });
 
+  it('reads a US Activity_Search slug path and a query the parent pasted', () => {
+    expect(
+      activeNetSpotRef(
+        'https://anc.apm.activecommunities.com/seattle/Activity_Search/adult-adaptive-swim/95184?locale=en-US',
+      ),
+    ).toMatchObject({
+      host: 'anc.apm.activecommunities.com',
+      tenant: 'seattle',
+      activityId: '95184',
+    });
+    expect(
+      activeNetSpotRef(
+        `https://${HOST}/${TENANT}/activity/search/detail/${ACTIVITY_ID}?onlineSiteId=0&from_original_cui=true`,
+      ),
+    ).toMatchObject({ host: HOST, tenant: TENANT, activityId: ACTIVITY_ID });
+  });
+
   it('refuses a non-ActiveNet host, http, credentials, and a search listing with no id', () => {
     expect(activeNetSpotRef('https://cityofmarkham.perfectmind.com/course')).toBeNull();
     expect(activeNetSpotRef(PAGE.replace('https://', 'http://'))).toBeNull();
@@ -117,6 +134,43 @@ describe('readActiveNetSpot', () => {
     expect(calls[0]?.url).toBe(REST);
     expect(calls[0]?.headers.Accept).toBe('application/json');
     expect(calls[0]?.headers['User-Agent']).toBe(ACTIVE_NET_SPOT_USER_AGENT);
+  });
+
+  it('reads a live Toronto full class whose waiting list is open from space_message', async () => {
+    const { fetchPage } = scripted(() =>
+      jsonResponse(
+        detailPayload({
+          activity_id: Number(ACTIVITY_ID),
+          activity_name: 'Adapted Ultra Swim - Beginner',
+          space_status: 'Full',
+          space_message: 'Waiting List registration is open. 2 persons are on waiting list.',
+          space_type: 3,
+        }),
+      ),
+    );
+
+    await expect(readActiveNetSpot(PAGE, fetchPage)).resolves.toMatchObject({
+      state: 'full',
+      waitlistRoom: true,
+      spotsLeft: 0,
+    });
+  });
+
+  it('reads unlimited openings as open with no printed count', async () => {
+    const { fetchPage } = scripted(() =>
+      jsonResponse(
+        detailPayload({
+          activity_id: Number(ACTIVITY_ID),
+          space_status: 'Unlimited openings',
+          space_type: 2,
+        }),
+      ),
+    );
+
+    await expect(readActiveNetSpot(PAGE, fetchPage)).resolves.toMatchObject({
+      state: 'open',
+      spotsLeft: null,
+    });
   });
 
   it('reads a full class whose waitlist still has room', async () => {

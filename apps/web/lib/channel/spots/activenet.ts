@@ -14,6 +14,11 @@ const DETAIL_PATHS = [
   new RegExp(`^/(${TENANT})/activity/search/detail/(${ACTIVITY_ID})/?$`, 'i'),
   new RegExp(`^/(${TENANT})/activity/detail/(${ACTIVITY_ID})/?$`, 'i'),
   new RegExp(`^/(${TENANT})/Activity_Search/(${ACTIVITY_ID})/?$`, 'i'),
+  // US catalogs publish `/Activity_Search/<slug>/<id>` as the public page.
+  new RegExp(
+    `^/(${TENANT})/Activity_Search/[A-Za-z0-9][A-Za-z0-9._-]{0,200}/(${ACTIVITY_ID})/?$`,
+    'i',
+  ),
 ];
 
 const BODY_BYTES = 256_000;
@@ -41,7 +46,8 @@ export type ActiveNetSpotReading =
   | {
       state: SpotState;
       waitlistRoom: boolean;
-      spotsLeft: number;
+      /** Null when the document says the class is open and does not print a count. */
+      spotsLeft: number | null;
       schedule: string | null;
     }
   | { state: 'not_registrable'; reason: 'closed' | 'future' | 'offline' }
@@ -101,7 +107,7 @@ export function activeNetSpotRestUrl(ref: ActiveNetSpotRef): string {
   return `https://${ref.host}/${ref.tenant}/rest/activity/detail/${ref.activityId}?locale=en-US`;
 }
 
-function detailOf(payload: unknown): Record<string, unknown> | null {
+export function detailFromActiveNetPayload(payload: unknown): Record<string, unknown> | null {
   const root = asRecord(payload);
   if (!root) return null;
   const nested = asRecord(asRecord(root.body)?.detail);
@@ -110,18 +116,27 @@ function detailOf(payload: unknown): Record<string, unknown> | null {
 }
 
 function statusText(detail: Record<string, unknown>): string {
-  return `${textOf(detail.space_status)} ${textOf(detail.enrollment_status)}`.toLowerCase();
+  return `${textOf(detail.space_status)} ${textOf(detail.space_message)} ${textOf(
+    detail.enrollment_status,
+  )}`.toLowerCase();
 }
 
 function mentionsWaitlist(status: string): boolean {
-  return status.includes('waitlist') || status.includes('wait list');
+  return (
+    status.includes('waitlist') || status.includes('wait list') || status.includes('waiting list')
+  );
 }
 
 function mentionsWaitlistFull(status: string): boolean {
-  return status.includes('waitlist full') || status.includes('wait list full');
+  return (
+    status.includes('waitlist full') ||
+    status.includes('wait list full') ||
+    status.includes('waiting list full')
+  );
 }
 
-function openingsOf(detail: Record<string, unknown>): number | null {
+/** Open seats, 0 when the class is full, or `'unlimited'` when the page says so and prints no count. */
+function openingsOf(detail: Record<string, unknown>): number | 'unlimited' | null {
   const counted = whole(detail.total_open);
   const status = textOf(detail.space_status);
   const fromStatus = /(\d+)\s+(?:openings?|spaces?)\s+remaining/i.exec(status);
@@ -130,6 +145,7 @@ function openingsOf(detail: Record<string, unknown>): number | null {
   if (counted !== null) return counted;
   if (spoken !== null) return spoken;
   const lowered = status.toLowerCase();
+  if (/\bunlimited\s+openings?\b/.test(lowered)) return 'unlimited';
   if (/\bfull\b/.test(lowered) || mentionsWaitlist(lowered)) return 0;
   return null;
 }
@@ -160,8 +176,12 @@ function windowOf(detail: Record<string, unknown>): 'closed' | 'future' | 'offli
 }
 
 function waitlistOf(detail: Record<string, unknown>): { room: boolean; full: boolean } {
-  const status = textOf(detail.space_status).toLowerCase();
-  const listed = detail.wait_list === true || detail.waitlist === true || mentionsWaitlist(status);
+  const status = `${textOf(detail.space_status)} ${textOf(detail.space_message)}`.toLowerCase();
+  const listed =
+    detail.wait_list === true ||
+    detail.waitlist === true ||
+    detail.space_type === 3 ||
+    mentionsWaitlist(status);
   const onList = whole(detail.num_on_wait_list) ?? whole(detail.waitlist_count);
   const maxList = whole(detail.max_wait_list) ?? whole(detail.waitlist_capacity);
   const spotsLeft = whole(detail.waitlist_spots_left);
@@ -198,12 +218,17 @@ export function classifyActiveNetDetail(
 
   const waitlist = waitlistOf(detail);
   const schedule = scheduleOf(detail);
-  if (openings > 0) {
+  if (openings === 'unlimited' || openings > 0) {
     const status = textOf(detail.space_status).toLowerCase();
     if (/\bfull\b/.test(status) && !status.includes('remaining')) {
       return { state: 'unreadable', reason: 'inconsistent' };
     }
-    return { state: 'open', waitlistRoom: waitlist.room, spotsLeft: openings, schedule };
+    return {
+      state: 'open',
+      waitlistRoom: waitlist.room,
+      spotsLeft: openings === 'unlimited' ? null : openings,
+      schedule,
+    };
   }
   if (waitlist.full) {
     return { state: 'waitlist_full', waitlistRoom: false, spotsLeft: 0, schedule };
@@ -243,7 +268,7 @@ export async function readActiveNetSpot(
   if (!ref) return { state: 'unreadable', reason: 'not_activenet' };
   const payload = await readJson(fetchPage, activeNetSpotRestUrl(ref), timeoutMs);
   if (payload === null) return { state: 'unreadable', reason: 'fetch_failed' };
-  const detail = detailOf(payload);
+  const detail = detailFromActiveNetPayload(payload);
   if (!detail) return { state: 'unreadable', reason: 'bad_payload' };
   return classifyActiveNetDetail(detail, ref.activityId);
 }
