@@ -860,6 +860,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         noStopSkill,
         findPrivate,
         findDay,
+        findWatch,
         contactCard,
         experienceCardSkill,
         voiceMemoSkill,
@@ -876,6 +877,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         noStopKeywordCopyEnabled() ? loadCronSkill('coach-no-stop-keyword') : null,
         findTurn ? loadCronSkill('coach-find-private') : null,
         findTurn ? loadCronSkill('coach-find-day') : null,
+        findTurn ? loadCronSkill('coach-find-watch') : null,
         turn.inboundMedia?.some((part) => part.kind === 'contact')
           ? loadCronSkill('contact-card-read')
           : null,
@@ -916,16 +918,19 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         augmentCoachSkillForReadEmail(
           augmentCoachSkillForFindPrivate(
             augmentCoachSkillForFindPrivate(
-              augmentCoachSkillForGroupLeave(
-                augmentCoachSkillForVoiceMemos(
-                  augmentCoachSkillForExperienceCards(baseSkill, experienceCardSkill),
-                  voiceMemoSkill,
+              augmentCoachSkillForFindPrivate(
+                augmentCoachSkillForGroupLeave(
+                  augmentCoachSkillForVoiceMemos(
+                    augmentCoachSkillForExperienceCards(baseSkill, experienceCardSkill),
+                    voiceMemoSkill,
+                  ),
+                  leaveLit,
                 ),
-                leaveLit,
+                findPrivate,
               ),
-              findPrivate,
+              findDay,
             ),
-            findDay,
+            findWatch,
           ),
           emailSkill,
         ),

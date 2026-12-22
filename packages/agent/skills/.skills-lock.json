@@ -207,6 +207,10 @@
     "file": "coach-find-turn.md",
     "sha256": "2caf87d704110fef35689584caa399f84f4aa16ced1bf4320f9c1caf9c007bd6"
   },
+  "coach-find-watch.md": {
+    "file": "coach-find-watch.md",
+    "sha256": "ef791c59806e57af64a654a875e9b6d1ee638b5c8f490fb157ba9998d0fdb0a5"
+  },
   "coach-group-lists.md": {
     "file": "coach-group-lists.md",
     "sha256": "82720b8dbdd77b67156bac8ee87a6994a6177f86db1b8fced87fd84b8ade4fa5"
