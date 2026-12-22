@@ -263,6 +263,48 @@ it('attaches the page when the reply cites the find ref', async () => {
   expect(sent.some((body) => body.trim() === MUSIC_URL)).toBe(true);
 });
 
+it('arms a watch when the reply names the ref of a full class', async () => {
+  const page =
+    'https://ca.apm.activecommunities.com/toronto/Activity_Search/learn-to-skate---beginner/213285?locale=en-US';
+  const finder: ActivityFinder = {
+    async find(_query, options) {
+      if (options?.toronto?.keyword === 'skate' || options?.toronto?.catalog === 'skate') {
+        return {
+          found: true,
+          picks: [
+            {
+              name: 'Learn to Skate',
+              ageFit: 'Age at least 3 yrs but less than 6 yrs,',
+              when: 'Mondays 5:00 PM, Don Mills',
+              price: null,
+              openings: 0,
+              sourceName: 'City of Toronto',
+              source: 'web',
+              url: page,
+            },
+          ],
+        };
+      }
+      return { found: false, reason: 'no_picks' };
+    },
+  };
+  const armed: string[] = [];
+  const { fake, transport, deps } = harness(finder);
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), {
+      ...deps,
+      now: new Date(NOW),
+      armFindWatch: async (watch) => {
+        armed.push(watch.url);
+      },
+    });
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 3');
+  await say('A');
+  await say('watch the full skate class');
+  expect(armed).toEqual([page]);
+});
+
 it('does not append a catalog page as its own bare bubble', async () => {
   const finder: ActivityFinder = {
     async find(_query, options) {
@@ -497,6 +539,32 @@ async function compose(input: FriendVoiceInput) {
           { child: 'A', activity: 'gymnastics', when: null },
           { child: 'A', activity: 'swimming', when: null },
         ],
+        language: 'en' as const,
+      },
+    });
+  }
+  if (words === 'watch the full skate class') {
+    const line = input.findLines.find((text) => text.includes('Learn to Skate'));
+    const ref = line ? (JSON.parse(line) as { ref?: string }).ref : undefined;
+    if (!ref) {
+      return withModelFields(input, {
+        reply: 'Nothing for skate classes in Toronto right now.',
+        asks: false,
+        saysNothing: true,
+        capture: {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          findAsk: 'skate',
+          language: 'en' as const,
+        },
+      });
+    }
+    return withModelFields(input, {
+      reply: 'Learn to Skate is full.\n\nWant that one?',
+      asks: true,
+      capture: {
+        ...EMPTY_ONBOARDING_CAPTURE,
+        findAsk: 'skate',
+        watchRef: ref,
         language: 'en' as const,
       },
     });

@@ -423,6 +423,20 @@ export interface IntakeDeps {
    */
   weekFinder?: ActivityFinder | null;
   /**
+   * Arm a watch for a full class whose ref this reply named. Absent is logged
+   * when a reply set watchRef: the promise is not treated as kept (rule #11).
+   */
+  armFindWatch?: (watch: {
+    familyId: string;
+    parentUserId: string;
+    url: string;
+    label: string;
+    parentWords: string;
+    pages: readonly { title: string; url: string }[];
+    channelMessageId: string | null;
+    now: Date;
+  }) => Promise<void>;
+  /**
    * Clear the iMessage typing bubble before a reply goes out. The inbound door
    * arms it. Absent on SMS and on a test that never armed one: there is no
    * bubble to clear, and that is not a skipped send. A throw is logged and
@@ -4077,6 +4091,16 @@ function keywordsForFind(capture: OnboardingCapture): string[] {
  * A find line carries a ref, never the address. When the reply cites that ref,
  * the page goes out as its own bubble. A page the reply did not cite stays off.
  */
+function findTitle(line: string | undefined): string {
+  if (!line) return 'class';
+  try {
+    const parsed = JSON.parse(line) as { name?: unknown };
+    return typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name.trim() : 'class';
+  } catch {
+    return 'class';
+  }
+}
+
 function attachCitedFindPages(
   voiced: string,
   pages: readonly { ref: string; url: string }[],
@@ -4309,7 +4333,7 @@ async function friendColdTurn(
     asking: gap === 'coparent',
   });
   let owedSubject: string | null = null;
-  let catalogPages: { ref: string; url: string }[] = [];
+  let catalogPages: { ref: string; url: string; title: string }[] = [];
   const coldFields = {
     parentWords: inbound.body,
     placeLabel: session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
@@ -4467,7 +4491,11 @@ async function friendColdTurn(
     );
     spoken = { ...second, capture: mergeCaptures(spoken.capture, second.capture) };
     if (found.pending && found.subject) owedSubject = found.subject;
-    catalogPages = found.urls.map((url) => ({ ref: linkRef(url), url }));
+    catalogPages = found.urls.map((url, index) => ({
+      ref: linkRef(url),
+      url,
+      title: findTitle(found.lines[index]),
+    }));
     const searchedHandOff = alreadyRecorded ? null : walkHandOffFrom(spoken.capture, linkIsOut);
     if (searchedHandOff) {
       return { status: 'ignored', reason: 'no_open_conversation', walkHandOff: searchedHandOff };
@@ -4833,6 +4861,32 @@ async function friendColdTurn(
     if (!carried) await deliverSpoken();
   } else {
     await deliverSpoken();
+  }
+  if (spoken.capture.watchRef && voicedOut) {
+    const page = catalogPages.find((item) => item.ref === spoken.capture.watchRef);
+    if (!page) {
+      console.error({ familyId }, 'intake: watch ref was not a find from this turn, nothing armed');
+    } else if (!deps.armFindWatch) {
+      console.error({ familyId }, 'intake: watch arm absent, nothing armed');
+    } else {
+      try {
+        await deps.armFindWatch({
+          familyId,
+          parentUserId: userId,
+          url: page.url,
+          label: page.title,
+          parentWords: inbound.body,
+          pages: catalogPages.map((item) => ({ title: item.title, url: item.url })),
+          channelMessageId: sentMessageId,
+          now,
+        });
+      } catch (err) {
+        console.error(
+          { familyId, err: err instanceof Error ? err.name : 'unknown' },
+          'intake: watch was not armed',
+        );
+      }
+    }
   }
   if (owedSubject && voicedOut) {
     try {

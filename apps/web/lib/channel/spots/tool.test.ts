@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type AuditEntry, compileToolSchema, invokeTool } from '@hale/agent';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { linkRef } from '~/lib/channel/coach/activity-links';
 import type { ClassAvailabilityReading } from '~/lib/registration/class-availability';
 import type { SpotWatchIntent } from './store';
 import { watchForOpeningTool } from './tool';
@@ -764,6 +765,29 @@ describe('watch_for_opening — a program page outside the registry', () => {
       /names somebody/,
     );
     expect(readClassAvailability).not.toHaveBeenCalled();
+  });
+
+  it('arms a full ActiveNet class the find returned as a ref, with the any-page flag off', async () => {
+    const page =
+      'https://ca.apm.activecommunities.com/toronto/Activity_Search/learn-to-skate---beginner/213285?locale=en-US';
+    const { tool, armed, readClassAvailability } = ports({
+      parentWords: 'watch the full skate class',
+      linksThisTurn: () => [{ title: 'Learn to Skate', url: page }],
+      readActiveNetSpot: async () => ({
+        state: 'full',
+        waitlistRoom: false,
+        spotsLeft: 0,
+        schedule: '2027-01-12',
+      }),
+    });
+
+    await expect(
+      tool.handler({ url: linkRef(page), label: 'Learn to Skate' }, CTX),
+    ).resolves.toEqual({ watching: true });
+    expect(readClassAvailability).not.toHaveBeenCalled();
+    expect(armed).toEqual([
+      expect.objectContaining({ url: page, lastState: 'full', label: 'Learn to Skate' }),
+    ]);
   });
 
   it('refuses a link the live page reader would never fetch, without reading it', async () => {
