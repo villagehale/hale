@@ -1855,7 +1855,7 @@ const ACTIVE_NET_URL =
   'https://anc.ca.apm.activecommunities.com/toronto/activity/search/detail/213285';
 
 function activeNetRead(
-  overrides: Partial<Extract<ActiveNetSpotReading, { spotsLeft: number }>> = {},
+  overrides: Partial<Extract<ActiveNetSpotReading, { spotsLeft: number | null }>> = {},
 ): ActiveNetSpotReading {
   return {
     state: 'full',

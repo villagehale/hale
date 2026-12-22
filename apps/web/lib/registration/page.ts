@@ -302,11 +302,11 @@ const PAGE_ACCEPT = 'text/html,application/xhtml+xml';
  */
 export function createRegistrationPageBytesFetch(
   timeoutMs = PAGE_FETCH_TIMEOUT_MS,
-  options?: { followRedirects?: boolean },
+  options?: { followRedirects?: boolean; accept?: string },
 ): (url: string) => Promise<RegistrationPageFetch> {
   const page: PublicHttpsRequest = {
     method: 'GET',
-    accept: PAGE_ACCEPT,
+    accept: options?.accept ?? PAGE_ACCEPT,
     body: null,
     maxBytes: MAX_PAGE_BYTES,
     timeoutMs,

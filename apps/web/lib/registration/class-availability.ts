@@ -8,6 +8,11 @@ import { checkedSchedule } from '~/lib/channel/spots/schedule';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { StructuredOutputError, forceToolJson } from '~/lib/pipeline/structured';
 import { zonedLocalInstant } from '~/lib/plan/spine';
+import {
+  ACTIVE_NET_JSON_ACCEPT,
+  type ActiveNetJsonFetch,
+  readActiveNetClassAvailability,
+} from './activenet-availability';
 import { MAX_PAGE_TEXT_CHARS, stripHtml } from './fetch';
 import {
   type RegistrationPageFetch,
@@ -183,6 +188,8 @@ export type ClassAvailabilityReader = (
 export interface ClassAvailabilityPorts {
   fetchBody(url: string): Promise<RegistrationPageFetch>;
   extract(query: ClassAvailabilityQuery, pageText: string): Promise<ExtractedAvailability>;
+  /** ActiveNet REST JSON. Absent skips the REST read and uses the HTML path. */
+  fetchJson?: ActiveNetJsonFetch;
 }
 
 /**
@@ -361,11 +368,27 @@ export function createClassAvailabilityReader(
   ports: ClassAvailabilityPorts,
 ): ClassAvailabilityReader {
   const bodies = new Map<string, Promise<RegistrationPageFetch>>();
+  const jsonBodies = new Map<string, Promise<RegistrationPageFetch>>();
+  const jsonFetch = ports.fetchJson;
+  const fetchJson: ActiveNetJsonFetch | undefined = jsonFetch
+    ? (url) => {
+        let pending = jsonBodies.get(url);
+        if (!pending) {
+          pending = jsonFetch(url);
+          jsonBodies.set(url, pending);
+        }
+        return pending;
+      }
+    : undefined;
 
   async function read(target: ClassAvailabilityTarget): Promise<ClassAvailabilityReading> {
     const check = registrationPageUrl(target.sourceUrl);
     if (check.outcome === 'refused') return { status: 'refused', reason: check.reason };
     const url = check.url;
+    if (fetchJson) {
+      const rest = await readActiveNetClassAvailability({ ...target, sourceUrl: url }, fetchJson);
+      if (rest.outcome === 'reading') return rest.reading;
+    }
     let pending = bodies.get(url);
     if (!pending) {
       pending = ports.fetchBody(url);
@@ -431,13 +454,18 @@ export async function extractClassAvailability(
 
 /** The one production reader. The fetch port is the DNS-pinned fetcher that follows a
  * few re-validated redirects, built here so no caller can hand in another. ActiveNet
- * detail pages answer 302 to the same URL with `?locale=` added. */
+ * detail pages answer 302 to the same URL with `?locale=` added. ActiveNet activity
+ * URLs are read from the public REST JSON first; a failed REST read falls back to HTML. */
 export function createLiveClassAvailabilityReader(
   client: AgentClient,
   timeoutMs?: number,
 ): ClassAvailabilityReader {
   return createClassAvailabilityReader({
     fetchBody: createRegistrationPageBytesFetch(timeoutMs, { followRedirects: true }),
+    fetchJson: createRegistrationPageBytesFetch(timeoutMs, {
+      followRedirects: true,
+      accept: ACTIVE_NET_JSON_ACCEPT,
+    }),
     extract: (query, pageText) => extractClassAvailability(query, pageText, client),
   });
 }
