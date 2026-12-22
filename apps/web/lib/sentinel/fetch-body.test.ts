@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { GoogleFetch } from '~/lib/integrations/sync';
-import { fetchGmailMessageBody } from './fetch-body';
+import { fetchGmailMessageBody, fetchGmailPlainMessage } from './fetch-body';
 
 function b64url(text: string): string {
   return Buffer.from(text, 'utf8')
@@ -80,5 +80,32 @@ describe('fetchGmailMessageBody', () => {
       'https://gmail.googleapis.com/gmail/v1/users/me/messages/msg-6?format=full',
       'token-abc',
     );
+  });
+
+  it('encodes a message id that is not a bare token', async () => {
+    const googleFetch = fakeGoogleFetch({
+      payload: { mimeType: 'text/plain', body: { data: b64url('x') } },
+    });
+    await fetchGmailMessageBody('msg/6', 'token-abc', googleFetch);
+    expect(googleFetch).toHaveBeenCalledWith(
+      'https://gmail.googleapis.com/gmail/v1/users/me/messages/msg%2F6?format=full',
+      'token-abc',
+    );
+  });
+});
+
+describe('fetchGmailPlainMessage', () => {
+  it('returns the plain body and the From header from one full-message get', async () => {
+    const googleFetch = fakeGoogleFetch({
+      payload: {
+        mimeType: 'text/plain',
+        headers: [{ name: 'From', value: 'office@school.example.test' }],
+        body: { data: b64url('Grade 2 camp week starts Monday.') },
+      },
+    });
+    await expect(fetchGmailPlainMessage('msg-7', 'token', googleFetch)).resolves.toEqual({
+      plain: 'Grade 2 camp week starts Monday.',
+      from: 'office@school.example.test',
+    });
   });
 });

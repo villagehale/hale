@@ -844,7 +844,7 @@ describe('the email_alert lane', () => {
           integrationId,
           source: 'gmail',
           itemKey: envelope.messageId,
-          title: [envelope.subject, envelope.snippet].filter(Boolean).join(' ').slice(0, 500),
+          title: `screened body for ${envelope.messageId}`,
           sender: envelope.from,
           now: NOW,
           deadline: new Date('2099-01-01T00:00:00.000Z'),

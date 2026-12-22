@@ -6,7 +6,7 @@
 export { classifyChildEventEmail, type ClassifyChildEventEmailDeps } from './pipeline';
 export { loadCorrelationCandidates } from './candidates';
 export { correlateExtraction, type CorrelationCandidate, type CorrelationInput } from './correlate';
-export { fetchGmailMessageBody, BODY_RETENTION } from './fetch-body';
+export { fetchGmailMessageBody, fetchGmailPlainMessage, BODY_RETENTION } from './fetch-body';
 export type {
   CorrelatedEventRef,
   ExtractedEvent,
