@@ -582,11 +582,16 @@ export async function assertProactiveSendAllowed(
   }
 
   const spotKind = request.kind === 'spot_open' || request.kind === 'spot_open_instant';
+  // A promised "I'll come back" answers a question the parent already asked in this
+  // thread. Same consent as a class they asked Hale to watch: a live service-text
+  // grant is enough when they never answered the radar, and an explicit radar no
+  // still refuses. A nudge stays on the stricter radar grant.
+  const askedFollowUp = request.kind === 'activity_followup';
   const vipSpotWatch = request.handPromisedVip === true && spotKind;
   // A hand-promised VIP watch skips the consent read entirely: the test locks that
   // the port is not even asked. STOP and enrolment still apply above.
   if (!vipSpotWatch) {
-    const mayTextFirst = spotKind
+    const mayTextFirst = spotKind || askedFollowUp
       ? await (ports.spotWatchConsentGranted ?? ports.watchConsentGranted)(request.parentUserId)
       : await ports.watchConsentGranted(request.parentUserId);
     if (!mayTextFirst) {
