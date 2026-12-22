@@ -699,6 +699,30 @@ describe('VIL-499 · source_url stamped from pages read this turn', () => {
     expect(pick?.url).toBe('https://haltonhills.perfectmind.com/signup/winter-gymnastics');
   });
 
+  it('stamps a registration page whose path names the pick when the title does not', () => {
+    // Prod 2026-12-21: searchHits included a registration host, pagesWithText was 0,
+    // and withUrl was 0. The title was generic; the program was in the path.
+    const [pick] = toPicks(
+      [
+        {
+          name: 'Parent and Tot Swim',
+          age_fit: 'ages 4-6',
+          source_name: 'Mississauga Pools',
+        },
+      ],
+      [],
+      [
+        {
+          url: 'https://anc.ca.apm.activecommunities.com/mississauga/activity/search/detail/parent-and-tot-swim',
+          title: 'Register',
+        },
+      ],
+    );
+    expect(pick?.url).toBe(
+      'https://anc.ca.apm.activecommunities.com/mississauga/activity/search/detail/parent-and-tot-swim',
+    );
+  });
+
   it('does not stamp a registration platform URL onto a pick the hit does not name', () => {
     const [pick] = toPicks(
       [studio],
