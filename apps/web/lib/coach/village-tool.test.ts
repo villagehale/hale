@@ -531,3 +531,97 @@ describe('search_village latches the turn live-search mark', () => {
     expect(ledger.liveSearchStarted()).toBe(false);
   });
 });
+
+describe('search_village caps live searches per coach turn', () => {
+  const second: ActivityPick = {
+    ...pick,
+    name: 'Harvest fair',
+    sourceName: 'Fairgrounds',
+    sourceUrl: 'https://fair.example/harvest',
+  };
+  const third: ActivityPick = {
+    ...pick,
+    name: 'Beginner swim',
+    sourceName: 'Mississauga pool',
+    sourceUrl: 'https://example.org/mississauga-swim',
+  };
+
+  async function invokeSameTurn(
+    familyId: string,
+    finder: ActivityFinder,
+    input: unknown = { query: 'beginner swim' },
+  ) {
+    const tool = searchVillageTool(db.database, undefined, finder, undefined, { record: () => {} });
+    const guardDeps = { writeAudit: async () => {} };
+    const ctx = { familyId, actor: 'test' };
+    const first = (await invokeTool(tool, input, ctx, guardDeps)) as {
+      candidates: { title: string }[];
+      liveRead: string;
+      liveSearchAlreadyRan?: boolean;
+      note?: string;
+    };
+    const secondResult = (await invokeTool(tool, input, ctx, guardDeps)) as {
+      candidates: { title: string }[];
+      liveRead: string;
+      liveSearchAlreadyRan?: boolean;
+      note?: string;
+    };
+    return { first, second: secondResult };
+  }
+
+  it('does not start a second live search after the first already returned picks', async () => {
+    const familyId = await household();
+    const find = vi.fn<ActivityFinder['find']>().mockResolvedValue({
+      found: true,
+      picks: [pick, second, third],
+    });
+
+    const { first, second: again } = await invokeSameTurn(familyId, { find });
+
+    expect(find).toHaveBeenCalledTimes(1);
+    expect(first.candidates.map((row) => row.title)).toEqual([
+      'Current swim',
+      'Harvest fair',
+      'Beginner swim',
+    ]);
+    expect(again.candidates.map((row) => row.title)).toEqual([
+      'Current swim',
+      'Harvest fair',
+      'Beginner swim',
+    ]);
+    expect(again.liveSearchAlreadyRan).toBe(true);
+    expect(again.note).toMatch(/already run this turn/i);
+    expect(again.liveRead).toBe('verified');
+  });
+
+  it('allows a second live search when the first returned no picks, then stops at two', async () => {
+    const familyId = await household();
+    let calls = 0;
+    const find = vi.fn<ActivityFinder['find']>(async () => {
+      calls += 1;
+      return { found: true, picks: [] };
+    });
+    const tool = searchVillageTool(db.database, undefined, { find }, undefined, {
+      record: () => {},
+    });
+    const guardDeps = { writeAudit: async () => {} };
+    const ctx = { familyId, actor: 'test' };
+
+    await invokeTool(tool, { query: 'beginner swim' }, ctx, guardDeps);
+    const afterFirst = find.mock.calls.length;
+    expect(afterFirst).toBeGreaterThan(0);
+    expect(afterFirst).toBeLessThanOrEqual(2);
+
+    await invokeTool(tool, { query: 'beginner swim' }, ctx, guardDeps);
+    expect(find.mock.calls.length).toBeLessThanOrEqual(2);
+
+    const thirdCall = (await invokeTool(tool, { query: 'beginner swim' }, ctx, guardDeps)) as {
+      liveSearchAlreadyRan?: boolean;
+      note?: string;
+    };
+    expect(find.mock.calls.length).toBeLessThanOrEqual(2);
+    expect(thirdCall.liveSearchAlreadyRan).toBe(true);
+    expect(thirdCall.note).toMatch(/already run this turn/i);
+    expect(calls).toBe(find.mock.calls.length);
+  });
+});

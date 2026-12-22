@@ -93,7 +93,12 @@ import {
 } from '~/lib/village/intros/reply';
 import { type ApologyOutcome, type TurnApology, createTurnApology } from './apology';
 import type { BurstMember, BurstPlan, InboundBurst } from './burst';
-import { type ChannelTurn, ChannelTurnFailed, type ChannelTurnResult } from './coach-runtime';
+import {
+  type ChannelTurn,
+  ChannelTurnFailed,
+  type ChannelTurnResult,
+  CutoverUnanswered,
+} from './coach-runtime';
 import { DeadlineError } from './deadline';
 import type {
   DisambiguationOption,
@@ -9543,6 +9548,133 @@ describe('VIL-581 PR 3 · enforce: every claim a sentence makes must cite a row'
         expect.objectContaining({ reason: 'claim_read_failed' }),
       ]);
     });
+  });
+});
+
+describe('post-coach claim-read rewrite keeps the drafted reply on abort', () => {
+  const DRAFT = 'Beginner swim in Mississauga: Kangaroos Sat 10am.';
+  const INTRO = 'Here are two indoor options.';
+  const REPRODUCER =
+    "Registration opens Tuesday, and I'll keep looking for toddler activities; your well-baby visit is booked.";
+
+  function enforcer(reader: ClaimReader): ClaimEnforcer {
+    return createClaimEnforcer({
+      enforces: () => true,
+      reader,
+      loadContext: async (_db, input) => ({
+        status: 'ready',
+        rows: input.pending?.activityFollowup
+          ? [
+              {
+                familyId: FAMILY,
+                source: 'pending',
+                kind: 'activity_followup',
+                what: claimRowLabel({ from: 'pending', text: input.pending.activityFollowup }, NOW),
+              },
+            ]
+          : [],
+        language: 'en',
+        timeZone: 'America/New_York',
+      }),
+    });
+  }
+
+  const readsLikeTheEval = () =>
+    scriptedClaimReader((segments) =>
+      segments.flatMap((segment) => [
+        ...(/keep looking/.test(segment.text)
+          ? [{ segment: segment.index, kind: 'activity_followup' as const, row: 'p1' as const }]
+          : []),
+        ...(/booked/.test(segment.text)
+          ? [{ segment: segment.index, kind: 'scheduled_event' as const, row: 'none' as const }]
+          : []),
+      ]),
+    );
+
+  it('sends the coach draft when the claim-read rewrite throws turn_aborted', async () => {
+    let calls = 0;
+    const coach: ChannelCoachRuntime = {
+      async respond() {
+        calls += 1;
+        if (calls === 1) {
+          return {
+            reply: `${INTRO} ${REPRODUCER}`,
+            planOffer: null,
+            activityPromise: { subject: 'toddler activities', childId: null },
+            spotWatch: null,
+          };
+        }
+        throw new CutoverUnanswered('turn_aborted', { draftedActionIds: [] });
+      },
+    };
+    const h = harness({
+      coach,
+      claimEnforcer: enforcer(readsLikeTheEval()),
+    });
+
+    const result = await routeChannelMessage(h.deps, job());
+
+    expect(result.status).toBe('agent_replied');
+    expect(h.transport.bodies()).toEqual([`${INTRO} ${REPRODUCER}`]);
+    expect(h.turns.failed).toEqual([]);
+    expect(h.turns.deferred).toEqual([]);
+    expect(calls).toBe(2);
+    expect(JSON.stringify(h.logs)).toMatch(/rewrite/i);
+  });
+
+  it('sends the coach draft when the turn signal is already aborted before the rewrite', async () => {
+    let calls = 0;
+    const coach: ChannelCoachRuntime = {
+      async respond() {
+        calls += 1;
+        if (calls === 1) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          return {
+            reply: DRAFT,
+            planOffer: null,
+            activityPromise: null,
+            spotWatch: null,
+            findsHanded: 3,
+          };
+        }
+        const abort = new Error('turn_aborted');
+        abort.name = 'AbortError';
+        throw abort;
+      },
+    };
+    const reader: ClaimReader = {
+      async read(input) {
+        await new Promise((resolve) => setTimeout(resolve, 40));
+        return {
+          status: 'read',
+          segments: segmentSentences(input.body, 'en'),
+          claims: [
+            {
+              segment: 0,
+              kind: 'scheduled_event',
+              row: 'none',
+            },
+          ],
+          usage: { input: 0, output: 0 },
+          latencyMs: 40,
+          attempts: 1,
+        };
+      },
+    };
+    const h = harness({
+      coach,
+      claimEnforcer: enforcer(reader),
+      turnDeadlineMs: 70,
+    });
+
+    const result = await routeChannelMessage(h.deps, job());
+
+    expect(result.status).toBe('agent_replied');
+    expect(h.transport.bodies()).toEqual([DRAFT]);
+    expect(h.turns.failed).toEqual([]);
+    expect(h.turns.deferred).toEqual([]);
+    expect(JSON.stringify(h.logs)).not.toContain('turn_timeout');
+    expect(JSON.stringify(h.logs)).not.toContain('unanswered');
   });
 });
 
