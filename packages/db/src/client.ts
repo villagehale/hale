@@ -576,7 +576,7 @@ function installQueryGuard(
  * That pooler's pool_size is 15, shared with the drain's session-mode clients
  * (apps/web/lib/cron/load-probe/run.ts). This process used to take the driver
  * default of 10. One coach turn opens about 8 reads at once, so two overlapping
- * turns want 16 and the leftover lane from a 90s deadline holds a slot into the
+ * turns want 16 and the leftover lane from a 180s deadline holds a slot into the
  * re-drive. The extras queued inside postgres.js while the 8s client timer,
  * armed at submit, was already running (VIL-893, VIL-906). That wait is now
  * the acquire clock. A session stuck in ClientRead after the statement was

@@ -44,7 +44,7 @@ export const INBOUND_QUEUE_UNREADABLE: InboundQueueSnapshot = {
 };
 
 /** The same ten minutes the health lane calls stale, plus any expired-active job
- * (those are stuck at 180s, well inside the lane's window). */
+ * (those are stuck at 270s, well inside the lane's window). */
 export function inboundQueueIsStalled(queue: InboundQueueSnapshot): boolean {
   if (!queue.readable) return false;
   if (queue.expiredActive > 0) return true;
