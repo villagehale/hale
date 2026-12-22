@@ -132,6 +132,8 @@ export interface OnboardingCapture {
   findKeywords?: string[];
   /** Lit only. They want this weekend. Absent otherwise. */
   findWindow?: 'weekend';
+  /** Lit only. The neighbourhood or part of the city to rank a find from. */
+  findArea?: string;
   /**
    * The baby has not arrived. The model sets this. Ages are not asked again,
    * and no age is invented.
@@ -695,6 +697,7 @@ function threadV2CaptureFields(row: Record<string, unknown>): Partial<Onboarding
   ]);
   const findAsk = findKeywords[0];
   const findWindow = acceptCatalogWindow(row.findWindow);
+  const findArea = acceptFindArea(row.findArea);
   return {
     activities,
     activitiesNone: row.activitiesNone === true && activities.length === 0,
@@ -703,7 +706,14 @@ function threadV2CaptureFields(row: Record<string, unknown>): Partial<Onboarding
     handOff: acceptWalkHandOff(row.handOff),
     ...(findAsk ? { findAsk, findKeywords } : {}),
     ...(findWindow ? { findWindow } : {}),
+    ...(findArea ? { findArea } : {}),
   };
+}
+
+function acceptFindArea(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const value = raw.replace(/\s+/g, ' ').trim();
+  return value.length > 0 ? value : undefined;
 }
 
 /** The numbered lines of a find, without their numbers. */
@@ -846,7 +856,8 @@ function mergeThreadV2(
     capture.googleLater !== undefined ||
     capture.findAsk !== undefined ||
     capture.findKeywords !== undefined ||
-    capture.findWindow !== undefined;
+    capture.findWindow !== undefined ||
+    capture.findArea !== undefined;
   if (!carries(prior) && !carries(next)) return {};
   const priorActivities = prior.activities ?? [];
   const activities = [...priorActivities, ...newActivities(priorActivities, next.activities ?? [])];
@@ -867,6 +878,7 @@ function mergeThreadV2(
     ...(next.findWindow || prior.findWindow
       ? { findWindow: next.findWindow ?? prior.findWindow }
       : {}),
+    ...(next.findArea || prior.findArea ? { findArea: next.findArea ?? prior.findArea } : {}),
   };
 }
 

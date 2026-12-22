@@ -216,6 +216,8 @@ export interface ActivityPick {
   civicVenueId?: string;
   /** Spots the catalog still had. Absent when the catalog did not say. */
   openings?: number;
+  /** Venue label the catalog published. Used to rank by distance. Not a street address. */
+  venue?: string;
   /** Set when this row is not an exact age or day match. The find line carries this key. */
   alternative?: 'nearby_age' | 'other_session';
 }
@@ -285,6 +287,9 @@ export interface ActivityFindOptions {
    * onto {@link ActivityQuery} and never sent to web search or ActiveNet.
    */
   ageMonths?: readonly number[];
+  /** Coarse home area for ranking catalog picks. Never copied onto the search query. */
+  near?: string | null;
+  locate?: (label: string) => Promise<{ lat: number; lng: number } | null>;
   /**
    * The model already named the Toronto catalog. Set, the lane reads that
    * catalog and does not classify again. Absent, the lane classifies as before.
@@ -1233,6 +1238,8 @@ export function createActivityFinder(
             ...(options.toronto.access ? { access: options.toronto.access } : {}),
             ...(options.toronto.time ? { time: options.toronto.time } : {}),
             ...(options.signal ? { signal: options.signal } : {}),
+            ...(options.near ? { near: options.near } : {}),
+            ...(options.locate ? { locate: options.locate } : {}),
             client: deps?.torontoClient,
           });
           if (read.status === 'picks' && read.picks && read.picks.length > 0) {
@@ -1283,6 +1290,8 @@ export function createActivityFinder(
                   ...(access ? { access } : {}),
                   ...(time ? { time } : {}),
                   ...(options?.signal ? { signal: options.signal } : {}),
+                  ...(options?.near ? { near: options.near } : {}),
+                  ...(options?.locate ? { locate: options.locate } : {}),
                   client: deps?.torontoClient,
                 }),
           });

@@ -88,6 +88,49 @@ describe('family fit provenance + freshness (VIL-519, pglite)', () => {
     expect(JSON.stringify(fit)).not.toContain('Georgetown');
   });
 
+  it('ranks from the postal area when that is the only place on file', async () => {
+    const { familyId } = await seedFamily(db.database);
+    await db.database
+      .update(schema.families)
+      .set({ city: null, areaCoarse: 'M4M' })
+      .where(eq(schema.families.id, familyId));
+
+    const fit = await reader.familyFit!(db.database, familyId, 'every_adult', NOW);
+    expect(fit.homeNear).toBe('M4M');
+  });
+
+  it('ranks from a later place fact that is finer than the city', async () => {
+    const { familyId } = await seedFamily(db.database);
+    await db.database
+      .update(schema.families)
+      .set({ city: 'Toronto', areaCoarse: 'Toronto' })
+      .where(eq(schema.families.id, familyId));
+    const seen = new Date();
+    await writeFact(db.database, {
+      familyId,
+      childId: null,
+      factType: 'preference',
+      factKey: 'lives_in',
+      factValue: { record: 'place', text: 'Toronto east end' },
+      confidence: 0.9,
+      inferredBy: 'test',
+      heard: 'unrecorded',
+      validFrom: seen,
+      memoryKind: 'lasting',
+      memorySource: 'parent_message',
+      sourcedAt: seen,
+    });
+
+    const fit = await reader.familyFit?.(
+      db.database,
+      familyId,
+      'every_adult',
+      new Date(seen.getTime() + 1000),
+    );
+    if (!fit) throw new Error('familyFit missing');
+    expect(fit.homeNear).toBe('Toronto east end');
+  });
+
   it('a contradiction updates the fact: one live row, the newest value', async () => {
     const { familyId } = await seedFamily(db.database);
     await fact(familyId, null, 'setting', 'outdoor', { seenDaysAgo: 10 });

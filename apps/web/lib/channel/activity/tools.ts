@@ -19,6 +19,7 @@ import {
 } from '~/lib/channel/router/deadline';
 import { optionalArea } from '~/lib/coach/optional-area';
 import { EXAMPLE_CHILD_ID } from '~/lib/coach/tools';
+import { geocodeArea, geocodeVenue } from '~/lib/village/geocode';
 import type { ActivityPromise } from './commitment';
 import { deidentifyActivityQuery, deidentifyActivitySubject, refusalSentence } from './deidentify';
 import type { ActivityFinder, ActivityPick } from './lane';
@@ -276,6 +277,22 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
           maxSearches: limits.activitySearchesPerCall,
           reads: 'parallel',
           ...(ageMonths.length > 0 ? { ageMonths } : {}),
+          ...(input.area?.trim() || family?.homeNear || town
+            ? {
+                // The neighbourhood they named ranks the picks. The search itself
+                // still uses the town: a neighbourhood name does not leave.
+                near: input.area?.trim() || family?.homeNear || town,
+                locate: async (label: string) => {
+                  const biasTown = town ?? family?.homeNear ?? label;
+                  const venue = await geocodeVenue(label, biasTown);
+                  if (venue) return { lat: venue.lat, lng: venue.lng };
+                  const area = await geocodeArea(label);
+                  if (area) return area;
+                  if (town && label !== town) return geocodeArea(town);
+                  return null;
+                },
+              }
+            : {}),
           ...(signal ? { signal } : {}),
           ...(typeof allowance === 'number' ? { budgetMs: allowance } : {}),
         });
@@ -330,9 +347,11 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
       if (linked.length > 0) args.onLinks?.(linked);
       // The model sees a page's REF, never its URL: a reply cites the ref and code
       // attaches the page (coach/activity-links.ts), so a typed URL can never reach a parent.
-      const picks = fitting.map(({ url, ...pick }) =>
-        url ? { ...pick, ref: linkRef(url) } : pick,
-      );
+      const picks = fitting.map(({ url, ...pick }) => {
+        const shown = url ? { ...pick, ref: linkRef(url) } : pick;
+        // openings 0 is a full class. The model reads that fact on the pick.
+        return pick.openings === 0 ? { ...shown, full: true as const } : shown;
+      });
       // VIL-518. The family slice the picks are ranked and opened on, read off the record
       // (never the model's arguments) and handed back beside them — so "fits Zephyrina at
       // 4, near home, indoors" is a fact the model holds at composition, not a hope in a
@@ -340,9 +359,16 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
       // Absent reader or a failed read: the find still lands, without a slice, and nothing
       // is invented to fill it.
       const where = searchedPlace ? { place: searchedPlace } : {};
-      return family
-        ? { found: true as const, picks, family, ...where }
-        : { found: true as const, picks, ...where };
+      // homeNear ranks the picks. It stays off the slice the model reads: a later
+      // place fact can name a town the search did not use (VIL-519).
+      const slice = family ? (({ homeNear: _homeNear, ...rest }) => rest)(family) : null;
+      const availability = picks.some((pick) => 'full' in pick && pick.full === true)
+        ? 'A pick marked full has openings of 0. Say that class is full. Do not offer it as though a spot were open.'
+        : undefined;
+      const noted = availability ? { availability } : {};
+      return slice
+        ? { found: true as const, picks, family: slice, ...where, ...noted }
+        : { found: true as const, picks, ...where, ...noted };
     },
   });
 }
