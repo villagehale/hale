@@ -2939,6 +2939,33 @@ describe('the day a find is for (VIL-567)', () => {
     expect(readEmailAt).toBeGreaterThan(findDayAt);
   });
 
+  it('a find turn is told that openings of 0 means the class is full', async () => {
+    let instructions = '';
+    const p = ports({
+      readFindTurn: asFind,
+      judgeFindReply: send,
+      runAgent: async (args) => {
+        instructions = promptOf(args);
+        return answering('Family skate at the arena, today at 1.')(args);
+      },
+    });
+    await channelCoachRuntime(p).respond(turn('find me something to do'), []);
+    expect(instructions).toContain('openings');
+    expect(instructions).toContain('the class is full');
+  });
+
+  it('a calendar edit is not told how to read openings', async () => {
+    let instructions = '';
+    const p = ports({
+      runAgent: async (args) => {
+        instructions = promptOf(args);
+        return answering('Swim moved.')(args);
+      },
+    });
+    await channelCoachRuntime(p).respond(turn('move swim to tuesday'), []);
+    expect(instructions).not.toContain('the class is full');
+  });
+
   it('a calendar edit does not get the day addendum', async () => {
     let instructions = '';
     const p = ports({
