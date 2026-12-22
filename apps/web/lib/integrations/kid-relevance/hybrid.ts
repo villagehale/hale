@@ -44,9 +44,11 @@ import {
  * Children and notMineHints are family context the skill already requires, not
  * mailbox content. There is no keyword list. A kid verdict always escalates, because
  * the cheap choice cannot return `proactive` and a due-prompt must stay don't-text.
- * An adult or unsure verdict under 0.5, or a timeout, escalates too. Gemini 4 on
- * GCP returns the full verdict. If that judge is not usable, the current judge runs.
- * Claude, Bedrock, and Gateway Gemini are not an escalation.
+ * An unsure verdict always escalates too: a confident unsure is not a decision that
+ * the item is not about the kids, and a family booking Jev could not place gets
+ * Gemini's second look. An adult verdict under 0.5, or a timeout, escalates.
+ * Gemini 4 on GCP returns the full verdict. If that judge is not usable, the
+ * current judge runs. Claude, Bedrock, and Gateway Gemini are not an escalation.
  */
 
 export const FIRST_PASS_JEV_TIMEOUT_MS = 2_000;
@@ -283,9 +285,13 @@ export async function runFirstPass(run: FirstPassRun): Promise<FirstPassResult> 
         const thin = confidence < FIRST_PASS_JEV_MIN_CONFIDENCE;
         if (thin) recordModelFallback('kid-relevance first pass', 'low_confidence');
         // The cheap choice has no proactive field. Every kid verdict goes to the
-        // escalation, which can mark a due-prompt proactive false. Adult and
-        // unsure stay when they clear 0.5.
-        if (thin || result.choice === 'kid') return { tagged, confidence, latencyMs };
+        // escalation, which can mark a due-prompt proactive false. Every unsure
+        // verdict goes too, including a confident one: dropping it as
+        // not_about_the_kids skipped family bookings Jev could not place.
+        // Adult stays when it clears 0.5.
+        if (thin || result.choice === 'kid' || result.choice === 'unsure') {
+          return { tagged, confidence, latencyMs };
+        }
         return {
           tagged,
           verdict: jevVerdict(result.choice, tagged.ref),

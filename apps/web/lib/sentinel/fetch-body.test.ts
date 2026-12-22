@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { GoogleFetch } from '~/lib/integrations/sync';
-import { fetchGmailMessageBody, fetchGmailPlainMessage } from './fetch-body';
+import { registrationPdfFixture } from '~/lib/registration/pdf-fixture.test-helper';
+import {
+  bodyHasUsefulContent,
+  fetchGmailMessageBody,
+  fetchGmailPlainMessage,
+  plainTextIsStub,
+} from './fetch-body';
 
 function b64url(text: string): string {
   return Buffer.from(text, 'utf8')
@@ -90,6 +96,82 @@ describe('fetchGmailMessageBody', () => {
     expect(googleFetch).toHaveBeenCalledWith(
       'https://gmail.googleapis.com/gmail/v1/users/me/messages/msg%2F6?format=full',
       'token-abc',
+    );
+  });
+
+  it('reads the HTML when the plain part is only an HTML-blocked stub', async () => {
+    const googleFetch = fakeGoogleFetch({
+      payload: {
+        mimeType: 'multipart/alternative',
+        parts: [
+          { mimeType: 'text/plain', body: { data: b64url('email server blocked HTML') } },
+          {
+            mimeType: 'text/html',
+            body: {
+              data: b64url(
+                '<p>Kids City pass for Saturday 9am. QR code attached for entry.</p>',
+              ),
+            },
+          },
+        ],
+      },
+    });
+    await expect(fetchGmailMessageBody('msg-stub', 'token', googleFetch)).resolves.toBe(
+      'Kids City pass for Saturday 9am. QR code attached for entry.',
+    );
+  });
+
+  it('keeps a short real plain note even when HTML is also present', async () => {
+    expect(plainTextIsStub('Plain version.', 'Html version.')).toBe(false);
+    expect(bodyHasUsefulContent('Swim class cancelled Saturday.')).toBe(true);
+    expect(bodyHasUsefulContent('email server blocked HTML')).toBe(false);
+  });
+
+  it('reads one PDF when the body has no useful content', async () => {
+    const pdf = registrationPdfFixture(['Hanauma Bay reservation Friday 7am']);
+    const googleFetch = vi.fn(async (url: string) => {
+      if (url.includes('/attachments/')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: pdf
+              .toString('base64')
+              .replace(/\+/g, '-')
+              .replace(/\//g, '_')
+              .replace(/=+$/, ''),
+          }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          payload: {
+            mimeType: 'multipart/mixed',
+            parts: [
+              { mimeType: 'text/plain', body: { data: b64url('email server blocked HTML') } },
+              {
+                mimeType: 'application/pdf',
+                filename: 'reservation.pdf',
+                body: { attachmentId: 'att-1', size: pdf.length },
+              },
+              {
+                mimeType: 'application/pdf',
+                filename: 'second.pdf',
+                body: { attachmentId: 'att-2', size: pdf.length },
+              },
+            ],
+          },
+        }),
+      };
+    }) as unknown as GoogleFetch;
+    const body = await fetchGmailMessageBody('msg-pdf', 'token', googleFetch);
+    expect(body).toContain('Hanauma Bay reservation Friday 7am');
+    expect(googleFetch).toHaveBeenCalledTimes(2);
+    expect(googleFetch).toHaveBeenCalledWith(
+      'https://gmail.googleapis.com/gmail/v1/users/me/messages/msg-pdf/attachments/att-1',
+      'token',
     );
   });
 });

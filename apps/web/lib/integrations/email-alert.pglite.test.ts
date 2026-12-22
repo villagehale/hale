@@ -1137,25 +1137,32 @@ describe('nothing is sent unless the writer says it is about the kids', () => {
     expect(h.transport.sent).toEqual([]);
   });
 
-  it('PROD CASE 1: "<vendor> sent something about Unknown" — an unclear reading is silent', async () => {
-    const h = harness({ classification: classified({ kind: 'unclear', title: 'Unknown' }) });
+  it('PROD CASE 1: "<vendor> sent something about Unknown" — an unclear reading asks the writer', async () => {
+    const h = harness({
+      classification: classified({ kind: 'unclear', title: 'Unknown' }),
+      notice: { send: false, why: 'unclear' },
+    });
     await expect(alertPair(h, 'm1', { envelope: HOLADE })).resolves.toEqual({
       alert: 'unclear',
       booking: null,
       going: null,
+      unclearStep: 'notice_writer',
     });
-    expect(h.writer.seen).toEqual([]);
+    expect(h.writer.seen).toHaveLength(1);
+    expect(h.writer.seen[0]?.email.kind).toBe('unclear');
     await nothingWritten(h);
   });
 
-  it('PROD CASE 2: the parent’s own mail about "Regular hour program" is silent', async () => {
+  it('PROD CASE 2: the parent’s own mail about "Regular hour program" asks the writer', async () => {
     const h = harness({
       classification: classified({ kind: 'unclear', title: 'Regular hour program' }),
+      notice: { send: false, why: 'unclear' },
     });
     await expect(alertPair(h, 'm1', { envelope: SELF_MAIL })).resolves.toMatchObject({
       alert: 'unclear',
+      unclearStep: 'notice_writer',
     });
-    expect(h.writer.seen).toEqual([]);
+    expect(h.writer.seen).toHaveLength(1);
     await nothingWritten(h);
     // The same email read as a kind the writer does decide: its "no" is nothing sent.
     family = await seedFamily(db.database);
@@ -1175,6 +1182,27 @@ describe('nothing is sent unless the writer says it is about the kids', () => {
     });
     expect(writerSaysNo.writer.seen[0]?.children).toEqual([{ name: 'Robin', ageYears: 3 }]);
     await nothingWritten(writerSaysNo);
+  });
+
+  it('a kid email the extractor called unclear still alerts when the writer can tell', async () => {
+    const h = harness({
+      classification: classified({ kind: 'unclear', title: 'Daycare label pack' }),
+      alertBody: 'Order for Sebby: daycare label pack, ships this week.',
+      notice: { send: true, text: 'A daycare label pack for Sebby is on the way.' },
+    });
+    await expect(
+      alertPair(h, 'm-labels', {
+        envelope: {
+          subject: 'Your label order',
+          from: 'Mabel Labels <hello@labels.example>',
+          snippet: 'Thanks for your order',
+          receivedAt: '2026-09-17T14:00:00.000Z',
+        },
+      }),
+    ).resolves.toMatchObject({ alert: 'sent' });
+    expect(h.writer.seen[0]?.email.kind).toBe('unclear');
+    expect(h.writer.bodies[0]).toContain('daycare label pack');
+    expect(h.transport.sent).toHaveLength(1);
   });
 
   it('names every writer refusal as its own outcome, and writes nothing — not even a hold', async () => {
@@ -2858,6 +2886,124 @@ describe('one alert per real appointment (VIL-762)', () => {
       1,
     );
     expect(audit.filter((row) => row.actionTaken === 'email_alert_sent')).toHaveLength(1);
+  });
+
+  it('a deleted calendar event is not a known commitment, so the reminder is news', async () => {
+    vi.stubEnv(EMAIL_ALERT_ONCE_ENABLED_ENV, 'true');
+    await db.database.insert(schema.familyEvents).values({
+      familyId: family.familyId,
+      title: 'Dolphin Aloha',
+      startsAt: new Date(HAIRCUT),
+      source: 'parent',
+      deletedAt: new Date('2026-11-17T05:20:00.000Z'),
+    });
+    const second = harness({
+      classification: remind(),
+      judgment: (facts) => ({
+        status: 'judged',
+        judgment: { sameAs: facts.commitments[0]?.id ?? null, clashes: [] },
+      }),
+    });
+    await expect(
+      alertPair(second, 'm-remind-deleted', {
+        threadId: 'thread-remind-deleted',
+        now: REMINDED_AT,
+        envelope: {
+          subject: 'Reminder',
+          from: FROM,
+          snippet: 'Wednesday at 3:45',
+          receivedAt: REMINDED_AT.toISOString(),
+        },
+      }),
+    ).resolves.toMatchObject({ alert: 'sent' });
+    expect(second.judgments).toEqual([]);
+    expect(second.transport.sent).toHaveLength(1);
+  });
+
+  it('a booking whose linked calendar event was deleted is not a known commitment', async () => {
+    vi.stubEnv(EMAIL_ALERT_ONCE_ENABLED_ENV, 'true');
+    const [event] = await db.database
+      .insert(schema.familyEvents)
+      .values({
+        familyId: family.familyId,
+        title: 'Dolphin Aloha',
+        startsAt: new Date(HAIRCUT),
+        source: 'parent',
+        deletedAt: new Date('2026-11-17T05:20:00.000Z'),
+      })
+      .returning({ id: schema.familyEvents.id });
+    await db.database.insert(schema.activityBookings).values({
+      familyId: family.familyId,
+      parentUserId: family.parentUserId,
+      integrationId: INTEGRATION,
+      messageId: 'm-linked-deleted',
+      providerHost: 'sealife.example',
+      title: 'Dolphin Aloha',
+      firstSessionAt: new Date(HAIRCUT),
+      channelMessageId: await channelRow(),
+      eventId: event?.id,
+    });
+    const second = harness({
+      classification: remind(),
+      judgment: (facts) => ({
+        status: 'judged',
+        judgment: { sameAs: facts.commitments[0]?.id ?? null, clashes: [] },
+      }),
+    });
+    await expect(
+      alertPair(second, 'm-remind-linked', {
+        threadId: 'thread-remind-linked',
+        now: REMINDED_AT,
+        envelope: {
+          subject: 'Reminder',
+          from: FROM,
+          snippet: 'Wednesday at 3:45',
+          receivedAt: REMINDED_AT.toISOString(),
+        },
+      }),
+    ).resolves.toMatchObject({ alert: 'sent' });
+    expect(second.judgments).toEqual([]);
+  });
+
+  it('an unlinked booking at a deleted event start is not a known commitment', async () => {
+    vi.stubEnv(EMAIL_ALERT_ONCE_ENABLED_ENV, 'true');
+    await db.database.insert(schema.familyEvents).values({
+      familyId: family.familyId,
+      title: 'Dolphin Aloha',
+      startsAt: new Date(HAIRCUT),
+      source: 'parent',
+      deletedAt: new Date('2026-11-17T05:20:00.000Z'),
+    });
+    await db.database.insert(schema.activityBookings).values({
+      familyId: family.familyId,
+      parentUserId: family.parentUserId,
+      integrationId: INTEGRATION,
+      messageId: 'm-unlinked-deleted',
+      providerHost: 'sealife.example',
+      title: 'Dolphin Aloha',
+      firstSessionAt: new Date(HAIRCUT),
+      channelMessageId: await channelRow(),
+    });
+    const second = harness({
+      classification: remind(),
+      judgment: (facts) => ({
+        status: 'judged',
+        judgment: { sameAs: facts.commitments[0]?.id ?? null, clashes: [] },
+      }),
+    });
+    await expect(
+      alertPair(second, 'm-remind-unlinked', {
+        threadId: 'thread-remind-unlinked',
+        now: REMINDED_AT,
+        envelope: {
+          subject: 'Reminder',
+          from: FROM,
+          snippet: 'Wednesday at 3:45',
+          receivedAt: REMINDED_AT.toISOString(),
+        },
+      }),
+    ).resolves.toMatchObject({ alert: 'sent' });
+    expect(second.judgments).toEqual([]);
   });
 
   it('flag on: Cookie Cutters overlaps the haircut, and the text names that clash', async () => {

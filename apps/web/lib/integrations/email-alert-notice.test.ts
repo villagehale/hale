@@ -136,9 +136,11 @@ describe('the occasion length', () => {
 describe('quietBeforeWriting', () => {
   const matched = { table: 'family_events' as const, id: 'evt-1' };
 
-  it('an unclear reading never reaches the writer', () => {
-    expect(quietBeforeWriting({ kind: 'unclear', matchedEventRef: null })).toBe('unclear');
-    expect(quietBeforeWriting({ kind: 'unclear', matchedEventRef: matched })).toBe('unclear');
+  it('an unmatched unclear reading reaches the writer', () => {
+    expect(quietBeforeWriting({ kind: 'unclear', matchedEventRef: null })).toBeNull();
+    expect(quietBeforeWriting({ kind: 'unclear', matchedEventRef: matched })).toBe(
+      'already_on_calendar',
+    );
   });
 
   it('matched and unchanged is already on the calendar, whatever the kind', () => {

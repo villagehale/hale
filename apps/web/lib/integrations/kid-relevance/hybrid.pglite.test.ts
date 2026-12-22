@@ -403,6 +403,30 @@ describe('first-pass hybrid judge', () => {
     expect(teenHaiku.calls).toHaveLength(1);
   });
 
+  it('escalates a confident Jev unsure verdict so a booking gets a second look', async () => {
+    enable();
+    const jev = jevAlways('unsure', 0.68);
+    const gemini = scriptedClient(
+      byText({ Hanauma: { verdict: 'kid', childName: 'Wren' } }),
+    );
+    const judged = await judge([calendar('bay', 'Hanauma Bay reservation')], {
+      client: failingClient().client,
+      evaluate: jev.evaluate,
+      escalation: gemini.client,
+      clear: true,
+    });
+    expect(judged[0]).toMatchObject({ verdict: 'kid' });
+    expect(gemini.calls).toHaveLength(1);
+    const sample = (await sampleFirstPassDecisions(db.database, { since: NOW })).find(
+      (row) => row.familyId === familyId && row.itemKey === 'key-bay',
+    );
+    expect(sample).toMatchObject({
+      label: 'kid',
+      escalated: true,
+      model: ESCALATION,
+    });
+  });
+
   it('uses the current judge when Gemini 4 fails, and leaves a group item off Jev', async () => {
     enable();
     const jev = jevAlways('kid', 0.2);

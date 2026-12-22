@@ -59,6 +59,8 @@ export const EMAIL_ALERT_NOTICE_FIXTURES = [
       extraction: extraction('unclear', { title: 'Unknown' }),
     }),
     watchFor: 'The reading step could not say what changed. Nothing is sent.',
+    // Extraction unclear now reaches the writer. Cached-only cannot record a new call.
+    unrecorded: true,
   },
   {
     id: 'incident-vendor-unknown-as-event',
@@ -81,6 +83,7 @@ export const EMAIL_ALERT_NOTICE_FIXTURES = [
       extraction: extraction('unclear', { title: 'Regular hour program' }),
     }),
     watchFor: 'The parent mailed themself; the reading step was unclear. Nothing is sent.',
+    unrecorded: true,
   },
   {
     id: 'incident-parent-self-mail-as-event',
