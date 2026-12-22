@@ -1,7 +1,9 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import {
   SPARSE_CACHE_TTL,
+  emailCalendarRecordedModel,
   forceToolJson,
+  isEmailCalendarClassifierSource,
   pickLane,
   presentUntrusted,
   untrustedSourceFor,
@@ -10,8 +12,8 @@ import {
 import { isEnabled } from '@hale/flags';
 import type { ClassifierSuggestion, EventType, FamilyStage } from '@hale/types';
 import { z } from 'zod';
-import { llmFamilyContext, withLlmContext } from '../analytics/llm-trace.js';
-import { anthropicClient } from '../anthropic/client.js';
+import { llmFamilyContext, servedCallsThisTurn, withLlmContext } from '../analytics/llm-trace.js';
+import { anthropicClient, emailCalendarClassifierClient } from '../anthropic/client.js';
 import { loadPrompt } from '../prompts/loader.js';
 import { redactEventPayload } from '../redaction/redact.js';
 import { dedupHashFor } from './dedup.js';
@@ -195,12 +197,22 @@ export async function runClassifier(
   });
 
   const lane = pickLane('classify');
+  const emailCalendar = isEmailCalendarClassifierSource(input.source);
+  // An injected client is the test seam. Production Gmail and calendar use the
+  // Gemini pin and never the shared parent-reply client, whose Bedrock peer is on.
+  const client =
+    deps.client ??
+    (emailCalendar ? emailCalendarClassifierClient() : anthropicClient('classify_event'));
   const startedAt = Date.now();
-  const { value: answer, usage } = await withLlmContext(
+  const {
+    value: answer,
+    usage,
+    servedCalls,
+  } = await withLlmContext(
     { stage: 'classify_event', ...llmFamilyContext(input.familyId) },
-    () =>
-      forceToolJson({
-        client: deps.client ?? anthropicClient('classify_event'),
+    async () => {
+      const result = await forceToolJson({
+        client,
         lane,
         system: basePrompt,
         systemExtras: extras,
@@ -211,9 +223,18 @@ export async function runClassifier(
         inputJsonSchema: classifierOutputJsonSchema,
         schema: classifierOutputSchema,
         maxTokens: 4096,
-      }),
+      });
+      // The store dies when this callback returns. Copy the stamps first.
+      return { ...result, servedCalls: servedCallsThisTurn() };
+    },
   );
   const parsed = withoutMark(isEnabled('untrusted-field-marking'), answer);
+  const modelUsed = emailCalendarRecordedModel(
+    input.source,
+    lane.model,
+    servedCalls,
+    deps.client === undefined,
+  );
 
   return {
     eventType: parsed.event_type,
@@ -223,6 +244,9 @@ export async function runClassifier(
     teenContent: parsed.teen_content,
     concernsChildId: parsed.concerns_child_id,
     dedupHash,
-    runMetrics: metricsFromUsage('classifier', lane.model, usage, Date.now() - startedAt),
+    runMetrics: {
+      ...metricsFromUsage('classifier', modelUsed, usage, Date.now() - startedAt),
+      ...(servedCalls.length > 0 ? { servedCalls } : {}),
+    },
   };
 }

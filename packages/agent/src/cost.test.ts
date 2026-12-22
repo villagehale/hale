@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { agentRunCostUsd, estimateCostUsd, tryEstimateCostUsd } from './cost.js';
-import { CRISIS_LINE_MODEL, DEEPSEEK_MODEL, HAIKU_MODEL, OPUS_MODEL, SONNET_MODEL } from './model.js';
+import {
+  CRISIS_LINE_MODEL,
+  DEEPSEEK_MODEL,
+  HAIKU_MODEL,
+  OPUS_MODEL,
+  SONNET_MODEL,
+} from './model.js';
 
 /**
  * Expected values are derived from the published per-MTok rates
@@ -94,6 +100,28 @@ describe('estimateCostUsd', () => {
       }),
     );
     expect(cost).toBeCloseTo(0.0043903, 9);
+  });
+
+  it('prices Gemini 4 from the card in the Gemini provider', () => {
+    const million = tiers({ inputTokens: 1_000_000, outputTokens: 1_000_000 });
+    expect(estimateCostUsd('gemini-4-hydrogen', million)).toBeCloseTo(9, 6);
+    expect(estimateCostUsd('gemini-4-neon', million)).toBeCloseTo(18, 6);
+    expect(estimateCostUsd('gemini-4-carbon', million)).toBeCloseTo(24, 6);
+  });
+
+  it('sums Gemini 4 hydrogen cache tiers for a cached turn', () => {
+    // Hydrogen $1.50 in / $7.50 out, read 0.1x ($0.15), write 1.25x ($1.875):
+    // 200*1.5 + 1024*1.875 + 5303*0.15 + 90*7.5 = 3690.45 / 1e6.
+    const cost = estimateCostUsd(
+      'gemini-4-hydrogen',
+      tiers({
+        inputTokens: 200,
+        cacheCreationTokens: 1024,
+        cacheReadTokens: 5303,
+        outputTokens: 90,
+      }),
+    );
+    expect(cost).toBeCloseTo(0.00369045, 9);
   });
 
   it('throws on an unpriced model rather than guessing a rate', () => {

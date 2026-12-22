@@ -1,9 +1,9 @@
-import type Anthropic from '@anthropic-ai/sdk';
 import { type AgentClient, pickLane } from '@hale/agent';
 import { z } from 'zod';
 import { plainText } from '~/lib/channel/coach/reply';
 import { loadCronSkill } from '~/lib/cron/skill';
-import { CRON_SWEEP_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
+import { createKatAlertClient } from '~/lib/integrations/kat-alert-model';
+import { CRON_SWEEP_CLIENT_OPTIONS } from '~/lib/pipeline/client';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import { asciiDigits, textDestination, titleDestination } from './calendar-destination';
 import {
@@ -208,10 +208,10 @@ export function createCalendarCancelVoice(
   };
 }
 
-let cached: Anthropic | undefined;
+let cached: AgentClient | undefined;
 
 export function calendarCancelVoiceClient(): AgentClient {
-  cached ??= budgetedAnthropic(CRON_SWEEP_CLIENT_OPTIONS, { stage: 'voice' });
+  cached ??= createKatAlertClient(CRON_SWEEP_CLIENT_OPTIONS, { stage: 'voice' });
   return cached;
 }
 

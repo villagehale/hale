@@ -85,6 +85,43 @@ describe('recordAgentRun (B8)', () => {
     expect(values?.promptCacheHit).toBe(true);
     expect(values?.cacheReadTokens).toBe(400);
   });
+
+  it('writes the served provider and model the classifier copied off the turn', async () => {
+    let values: Record<string, unknown> | undefined;
+    const inserter = {
+      insert: vi.fn(() => {
+        const chain = builder([{ id: RUN_ID }]);
+        chain.values = vi.fn((row: Record<string, unknown>) => {
+          values = row;
+          return chain;
+        });
+        return chain;
+      }),
+    } as unknown as Database;
+
+    await recordAgentRun(
+      {
+        familyId,
+        eventId,
+        metrics: {
+          ...drafterMetrics,
+          agentName: 'classifier',
+          modelUsed: 'gemini-4-hydrogen',
+        },
+        servedCalls: [
+          { provider: 'gemini', model: 'gemini-4-hydrogen', latencyMs: 40, outcome: 'ok' },
+        ],
+      },
+      inserter,
+    );
+
+    expect(values?.modelUsed).toBe('gemini-4-hydrogen');
+    expect(values?.servedProvider).toBe('gemini');
+    expect(values?.servedModel).toBe('gemini-4-hydrogen');
+    expect(values?.servedCalls).toEqual([
+      { provider: 'gemini', model: 'gemini-4-hydrogen', latencyMs: 40, outcome: 'ok' },
+    ]);
+  });
 });
 
 describe('recordAction threads the drafter run through the action transaction (B8)', () => {
