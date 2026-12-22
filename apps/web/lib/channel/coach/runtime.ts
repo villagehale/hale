@@ -1516,7 +1516,11 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 if (!cutover) throw new DeadlineError(TURN_TIMEOUT);
                 const budget = AbortSignal.timeout(cutover.budgetMs);
                 const parent = currentTurnSignal();
-                const signal = parent ? AbortSignal.any([parent, budget]) : budget;
+                // The claim read can hold the tail after the 180s turn signal has
+                // already fired. Binding that aborted signal here aborted the rewrite
+                // in 2ms and discarded a drafted reply (prod 2026-12-22).
+                const parentSignal = parent ? turnQuerySignal(parent) : undefined;
+                const signal = parentSignal ? AbortSignal.any([parentSignal, budget]) : budget;
                 const found = foundThisTurn(offeredThisTurn);
                 try {
                   const client = ports.fastClient ? ports.fastClient() : createFastReplyClient();

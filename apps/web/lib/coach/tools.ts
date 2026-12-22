@@ -204,6 +204,25 @@ export function searchVillageTool(
    */
   onSearch?: (active: boolean) => void,
 ): RegisteredTool {
+  // Per coach turn: `searchVillageTool` is constructed once in the coach runtime.
+  // A live search that already returned picks, a radar that already has results,
+  // or two live searches in this turn, must not start another activity-lane search.
+  let liveSearchesFired = 0;
+  let liveSearchReturnedPicks = false;
+  let radarReturnedPicks = false;
+  let searchVillageCalls = 0;
+  let lastPicks: ActivityPick[] = [];
+  let lastReason: string | null = null;
+  let lastPlace: { town: string; source: 'trip' | 'calendar' } | undefined;
+  const liveSearchAlreadyRanNote =
+    'Live search has already run this turn. Answer the parent using the results already returned.';
+
+  const liveSearchCapReached = (): boolean => {
+    if (searchVillageCalls === 0) return false;
+    if (liveSearchReturnedPicks || radarReturnedPicks) return true;
+    return liveSearchesFired >= 2;
+  };
+
   return defineTool({
     name: 'search_village',
     description:
@@ -231,6 +250,8 @@ export function searchVillageTool(
       let searchStartedAt = typeof handedStart === 'number' ? handedStart : null;
       let searchRan = false;
       let offeredAt: number | null = null;
+      const capped = liveSearchCapReached();
+      searchVillageCalls += 1;
       const observation: ActivitySearchObservation = {
         searchWallFired: false,
         model: null,
@@ -265,12 +286,30 @@ export function searchVillageTool(
         // Latch before the await so a cutover that fires during the search sees it.
         // `find_activities` does the same around its own `finder.find`.
         const liveFind: ActivityFinder['find'] = async (query, options) => {
+          if (
+            liveSearchesFired >= 2 ||
+            (capped && (liveSearchReturnedPicks || radarReturnedPicks))
+          ) {
+            return lastPicks.length > 0
+              ? { found: true, picks: lastPicks }
+              : { found: false, reason: 'no_picks' };
+          }
+          liveSearchesFired += 1;
           onSearch?.(true);
           try {
-            return await resolved.find(query, watch(options));
+            const result = await resolved.find(query, watch(options));
+            if (result.found && result.picks.length > 0) liveSearchReturnedPicks = true;
+            return result;
           } finally {
             onSearch?.(false);
           }
+        };
+        const replayRead: ActivityFinder = {
+          async find() {
+            return lastPicks.length > 0
+              ? { found: true, picks: lastPicks }
+              : { found: false, reason: 'no_picks' };
+          },
         };
         const radarRead: ActivityFinder = {
           async find(query, options) {
@@ -286,14 +325,15 @@ export function searchVillageTool(
           date: input.date,
           area: input.area,
           areaReader,
-          finder: radarRead,
+          finder: capped ? replayRead : radarRead,
           now,
           today: await readFamilyToday(database, ctx.familyId, now),
         });
+        if (!capped && found.picks.length > 0) radarReturnedPicks = true;
         const query = searched;
         const needPage = signupOfferToolEnabled(ctx.familyId);
         const picks =
-          found.reason === null && query
+          !capped && found.reason === null && query
             ? (
                 await topUpShortRadar({
                   radar: found.picks,
@@ -313,7 +353,16 @@ export function searchVillageTool(
                   },
                 })
               ).picks
-            : found.picks;
+            : capped
+              ? lastPicks.length > 0
+                ? lastPicks
+                : found.picks
+              : found.picks;
+        if (!capped) {
+          lastPicks = picks;
+          lastReason = found.reason;
+          lastPlace = found.place;
+        }
         const offerable: OfferableEntry[] = picks.map((pick) => ({
           pick,
           candidate: {
@@ -369,8 +418,13 @@ export function searchVillageTool(
           candidates,
           inVerification: 0,
           standingOption: null,
-          liveRead: found.reason ?? 'verified',
-          ...(found.place ? { place: found.place } : {}),
+          liveRead: (capped ? lastReason : found.reason) ?? 'verified',
+          ...((capped ? lastPlace : found.place)
+            ? { place: capped ? lastPlace : found.place }
+            : {}),
+          ...(capped
+            ? { liveSearchAlreadyRan: true as const, note: liveSearchAlreadyRanNote }
+            : {}),
         };
       } finally {
         // `coach_find_search_timing`. Not awaited. A sink failure stays here.

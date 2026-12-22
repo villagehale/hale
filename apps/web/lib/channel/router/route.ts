@@ -3585,6 +3585,20 @@ async function runAgentTurn(
  * whether the skill needs work.
  */
 const MAX_RECONCILE_ATTEMPTS = 2;
+/** A rewrite that cannot finish inside this is skipped so the drafted reply can still go. */
+const REWRITE_MIN_BUDGET_MS = 15_000;
+
+function rewriteCannotFinish(): boolean {
+  // Production rewrite ran after the 180s turn signal had already fired, even
+  // though the claim-read tail was still holding the turn open.
+  if (currentTurnSignal()?.aborted === true) return true;
+  const remaining = turnRemainingMs();
+  return remaining !== undefined && remaining < REWRITE_MIN_BUDGET_MS;
+}
+
+function draftedReplyReady(result: ChannelTurnResult | null): result is ChannelTurnResult {
+  return result !== null && result.reply.trim() !== '';
+}
 
 /**
  * VIL-581 PR 3 · the claim reader could not read a composed reply. It is thrown AFTER
@@ -3746,22 +3760,72 @@ async function composeReconciledReply(
   const enforcing = deps.claimEnforcer.enforces(args.turn.familyId);
   // What each attempt wrote and what the gate decided about it, for the claim shadow.
   const attempts: CoachShadowAttempt[] = [];
+  let drafted: {
+    result: ChannelTurnResult;
+    verdict: ReconcileVerdict;
+    enforced: EnforcedAttempt | null;
+  } | null = null;
+
+  const sendDraftedReply = async (
+    kept: {
+      result: ChannelTurnResult;
+      verdict: ReconcileVerdict;
+      enforced: EnforcedAttempt | null;
+    },
+    reason: string,
+  ) => {
+    holdTurnForTail();
+    deps.log.warn(
+      {
+        reason,
+        remainingMs: turnRemainingMs() ?? null,
+        aborted: currentTurnSignal()?.aborted === true,
+      },
+      'channel router: claim-read rewrite stopped; sending the coach reply already drafted',
+    );
+    return {
+      ...(await withoutRefusedExtras(deps, args.turn.familyId, kept.result, kept.enforced)),
+      mints: kept.enforced
+        ? survivingMints(
+            kept.verdict,
+            kept.enforced.read,
+            kept.enforced.judged,
+            kept.result.reply.replace(/\s+/g, ' '),
+          )
+        : kept.verdict.mints,
+      attempts,
+      enforced: enforcing,
+    };
+  };
 
   for (let attempt = 1; attempt <= MAX_RECONCILE_ATTEMPTS; attempt += 1) {
-    result = await deps.coach.respond(
-      {
-        ...args.turn,
-        standingQuestions,
-        audience: args.audience,
-        ...(args.groupChatId ? { groupChatId: args.groupChatId } : {}),
-        ...(args.replyBubbles ? { replyBubbles: true } : {}),
-        ...(args.groupKatVoice ? { groupKatVoice: true } : {}),
-        ...(args.reactions ? { reactions: true } : {}),
-        ...(args.findTurnReading ? { findTurnReading: args.findTurnReading } : {}),
-        ...(args.turn.signupAskUnmoved ? { signupAskUnmoved: true as const } : {}),
-      },
-      rejected,
-    );
+    if (attempt > 1 && drafted && rewriteCannotFinish()) {
+      return await sendDraftedReply(drafted, 'rewrite_budget');
+    }
+    try {
+      result = await deps.coach.respond(
+        {
+          ...args.turn,
+          standingQuestions,
+          audience: args.audience,
+          ...(args.groupChatId ? { groupChatId: args.groupChatId } : {}),
+          ...(args.replyBubbles ? { replyBubbles: true } : {}),
+          ...(args.groupKatVoice ? { groupKatVoice: true } : {}),
+          ...(args.reactions ? { reactions: true } : {}),
+          ...(args.findTurnReading ? { findTurnReading: args.findTurnReading } : {}),
+          ...(args.turn.signupAskUnmoved ? { signupAskUnmoved: true as const } : {}),
+        },
+        rejected,
+      );
+    } catch (err) {
+      if (attempt > 1 && drafted) {
+        return await sendDraftedReply(
+          drafted,
+          err instanceof Error ? err.name || err.message : 'rewrite_failed',
+        );
+      }
+      throw err;
+    }
     if (args.signupAskStopped && claimsSignupStarted(result.reply)) {
       deps.log.error(
         { outcome: 'signup_start_unbacked' },
@@ -3808,6 +3872,9 @@ async function composeReconciledReply(
     enforced = enforcing ? await readCoachAttempt(deps, args.turn, await view, result) : null;
     const readerReasons = enforced?.judged.replyReasons ?? [];
     const listingsDenied = (result.findsHanded ?? 0) > 0 && deniesFoundListings(result.reply);
+    if (attempt === 1 && draftedReplyReady(result) && verdict) {
+      drafted = { result, verdict, enforced };
+    }
     if (verdict.refused.length === 0 && readerReasons.length === 0 && !listingsDenied) {
       return {
         ...(await withoutRefusedExtras(deps, args.turn.familyId, result, enforced)),
