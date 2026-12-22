@@ -82,6 +82,17 @@ describe('a class the parent asked Hale to watch', () => {
         ports,
       ),
     ).resolves.toEqual({ allowed: false, reason: 'no_watch_consent' });
+    await expect(
+      assertProactiveSendAllowed(
+        {
+          familyId: parent.familyId,
+          parentUserId: parent.parentUserId,
+          kind: 'activity_followup',
+          now: MIDDAY,
+        },
+        ports,
+      ),
+    ).resolves.toMatchObject({ allowed: true });
   });
 
   it('refuses when the newest service-text row is a no, or the radar was declined', async () => {
@@ -105,6 +116,17 @@ describe('a class the parent asked Hale to watch', () => {
     expect(await ports.spotWatchConsentGranted?.(declined.parentUserId)).toBe(false);
     expect(await ports.spotWatchConsentGranted?.(revoked.parentUserId)).toBe(false);
     expect(await ports.spotWatchConsentGranted?.(radarNo.parentUserId)).toBe(false);
+    await expect(
+      assertProactiveSendAllowed(
+        {
+          familyId: radarNo.familyId,
+          parentUserId: radarNo.parentUserId,
+          kind: 'activity_followup',
+          now: MIDDAY,
+        },
+        ports,
+      ),
+    ).resolves.toEqual({ allowed: false, reason: 'no_watch_consent' });
   });
 
   it('does not treat a co-parent seating grant as consent to watch a class', async () => {
