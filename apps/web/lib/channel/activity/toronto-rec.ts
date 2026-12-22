@@ -113,6 +113,12 @@ export interface TorontoFindConstraints {
   level?: string | null;
   access?: TorontoAccess | null;
   time?: TorontoTime | null;
+  /** Catalog words the model said to leave out. Matched on the program name. */
+  exclude?: readonly string[] | null;
+  /** Prefer the cheaper listed fee. */
+  preferCheap?: boolean | null;
+  /** Drop a session whose dates run longer than a short block. */
+  shortCommitment?: boolean | null;
 }
 
 const ACTIVE_NET_ORIGIN = 'https://anc.ca.apm.activecommunities.com';
@@ -511,7 +517,54 @@ function matchesConstraints(
     const hour = startHour(item.time_range);
     if (hour === null || hour < AFTER_SCHOOL_HOUR) return false;
   }
+  if (nameIsExcluded(item.name, constraints.exclude)) return false;
+  if (constraints.shortCommitment === true && sessionIsLong(item.date_range)) return false;
   return true;
+}
+
+function nameIsExcluded(
+  name: string | null | undefined,
+  exclude: readonly string[] | null | undefined,
+): boolean {
+  if (!exclude || exclude.length === 0) return false;
+  const hay = (name ?? '').toLowerCase();
+  return exclude.some((word) => {
+    const needle = word.trim().toLowerCase();
+    return needle.length > 0 && hay.includes(needle);
+  });
+}
+
+/** A session longer than four months is a long commitment. Unparsed dates stay. */
+function sessionIsLong(range: string | null | undefined): boolean {
+  const text = range?.trim() ?? '';
+  const match = /^([A-Za-z]+ \d{1,2}, \d{4}) to ([A-Za-z]+ \d{1,2}, \d{4})$/.exec(text);
+  if (!match?.[1] || !match[2]) return false;
+  const start = Date.parse(match[1]);
+  const end = Date.parse(match[2]);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return false;
+  return end - start > 120 * 24 * 60 * 60 * 1000;
+}
+
+function pickPrice(pick: ActivityPick): number | null {
+  const match = /\$?\s*(\d+(?:\.\d+)?)/.exec(pick.price ?? '');
+  if (!match?.[1]) return null;
+  const value = Number(match[1]);
+  return Number.isFinite(value) ? value : null;
+}
+
+function rankByPrice(
+  picks: readonly ActivityPick[],
+  preferCheap: boolean | null | undefined,
+): ActivityPick[] {
+  if (preferCheap !== true) return [...picks];
+  return [...picks].sort((left, right) => {
+    const leftPrice = pickPrice(left);
+    const rightPrice = pickPrice(right);
+    if (leftPrice == null && rightPrice == null) return 0;
+    if (leftPrice == null) return 1;
+    if (rightPrice == null) return -1;
+    return leftPrice - rightPrice;
+  });
 }
 
 function skateMatchesConstraints(
@@ -528,6 +581,7 @@ function skateMatchesConstraints(
     const hour = startHour(when.replace(/^[A-Za-z]+s?\s+/, ''));
     if (hour === null || hour < AFTER_SCHOOL_HOUR) return false;
   }
+  if (nameIsExcluded(pick.name, constraints.exclude)) return false;
   return true;
 }
 
@@ -688,10 +742,13 @@ async function readKeywordCatalog(
     ),
   );
   const items = parts.flatMap((part) => part.items);
-  const picks = await rankPicksByDistance(
-    chooseKeywordPicks(items, ageMonths, window, constraints),
-    near,
-    locate,
+  const picks = rankByPrice(
+    await rankPicksByDistance(
+      chooseKeywordPicks(items, ageMonths, window, constraints),
+      near,
+      locate,
+    ),
+    constraints?.preferCheap,
   );
   if (picks.length > 0) return finish(picks);
   if (parts.some((part) => part.failed) && items.length === 0) {
@@ -738,6 +795,9 @@ export async function readTorontoRec(
     level?: TorontoFindConstraints['level'];
     access?: TorontoFindConstraints['access'];
     time?: TorontoFindConstraints['time'];
+    exclude?: TorontoFindConstraints['exclude'];
+    preferCheap?: TorontoFindConstraints['preferCheap'];
+    shortCommitment?: TorontoFindConstraints['shortCommitment'];
     /** Coarse home area used only to rank picks. Never sent to ActiveNet. */
     near?: string | null;
     locate?: (label: string) => Promise<{ lat: number; lng: number } | null>;
@@ -751,6 +811,9 @@ export async function readTorontoRec(
     level: options.level ?? null,
     access: options.access ?? null,
     time: options.time ?? null,
+    exclude: options.exclude ?? null,
+    preferCheap: options.preferCheap ?? null,
+    shortCommitment: options.shortCommitment ?? null,
   };
   const client = options.client ?? defaultTorontoRecClient(options.signal);
   const today = todayOf(query);

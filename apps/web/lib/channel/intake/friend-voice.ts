@@ -1020,6 +1020,9 @@ const replyFields = z.object({
   findWindow: z.enum(['weekend']).nullable().optional().catch(undefined),
   watchRef: z.string().nullable().optional().catch(undefined),
   findArea: z.string().nullable().optional().catch(undefined),
+  findExclude: z.array(z.string()).optional().catch(undefined),
+  findPreferCheap: z.boolean().optional().catch(undefined),
+  findShortCommitment: z.boolean().optional().catch(undefined),
   saysNothing: z.boolean().optional().catch(undefined),
   // Optional with no default, so a turn whose tool has no such field still parses.
   deniesOpeningDate: z.boolean().optional(),
@@ -1585,6 +1588,21 @@ const THREAD_V2_FIELDS_JSON = {
     type: ['string', 'null'],
     description:
       'The neighbourhood or part of the city they named, as they said it. A find is ranked from this place. Null when they named none.',
+  },
+  findExclude: {
+    type: 'array',
+    items: { type: 'string' },
+    maxItems: 3,
+    description:
+      'Catalog words to leave out of the find, such as a style they already tried. Empty when they named none.',
+  },
+  findPreferCheap: {
+    type: 'boolean',
+    description: 'True when they asked for something not too expensive. False otherwise.',
+  },
+  findShortCommitment: {
+    type: 'boolean',
+    description: 'True when they do not want a long commitment. False otherwise.',
   },
   saysNothing: {
     type: 'boolean',
@@ -5259,6 +5277,9 @@ function factsOnly(capture: OnboardingCapture): OnboardingCapture {
     ...(capture.findWindow ? { findWindow: capture.findWindow } : {}),
     ...(capture.watchRef ? { watchRef: capture.watchRef } : {}),
     ...(capture.findArea ? { findArea: capture.findArea } : {}),
+    ...(capture.findExclude ? { findExclude: capture.findExclude } : {}),
+    ...(capture.findPreferCheap === true ? { findPreferCheap: true } : {}),
+    ...(capture.findShortCommitment === true ? { findShortCommitment: true } : {}),
     ...googleDeclineKept(capture),
   };
 }
@@ -5661,6 +5682,9 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
       ...(value.findWindow === 'weekend' ? { findWindow: 'weekend' as const } : {}),
       ...(typeof value.watchRef === 'string' ? { watchRef: value.watchRef } : {}),
       ...(typeof value.findArea === 'string' ? { findArea: value.findArea } : {}),
+      ...(Array.isArray(value.findExclude) ? { findExclude: value.findExclude } : {}),
+      ...(value.findPreferCheap === true ? { findPreferCheap: true } : {}),
+      ...(value.findShortCommitment === true ? { findShortCommitment: true } : {}),
     },
     ahaMention: value.ahaMention,
     asks: value.asks,

@@ -303,6 +303,9 @@ export interface ActivityFindOptions {
     level?: string | null;
     access?: 'drop_in' | 'registered' | null;
     time?: 'after_school' | null;
+    exclude?: readonly string[];
+    preferCheap?: boolean;
+    shortCommitment?: boolean;
   };
 }
 
@@ -1237,6 +1240,11 @@ export function createActivityFinder(
             ...(options.toronto.level ? { level: options.toronto.level } : {}),
             ...(options.toronto.access ? { access: options.toronto.access } : {}),
             ...(options.toronto.time ? { time: options.toronto.time } : {}),
+            ...(options.toronto.exclude && options.toronto.exclude.length > 0
+              ? { exclude: options.toronto.exclude }
+              : {}),
+            ...(options.toronto.preferCheap === true ? { preferCheap: true } : {}),
+            ...(options.toronto.shortCommitment === true ? { shortCommitment: true } : {}),
             ...(options.signal ? { signal: options.signal } : {}),
             ...(options.near ? { near: options.near } : {}),
             ...(options.locate ? { locate: options.locate } : {}),

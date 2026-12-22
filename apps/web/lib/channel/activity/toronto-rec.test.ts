@@ -582,6 +582,64 @@ describe('City of Toronto recreation catalogs', () => {
     expect(read.picks.every((pick) => /Monday|Tuesday/.test(pick.when ?? ''))).toBe(true);
   });
 
+  it('drops ballet, prefers the cheaper short session, when those constraints are set', async () => {
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return [
+          {
+            id: 1,
+            name: 'Dance: Ballet',
+            age_description: 'Age at least 3 yrs but less than 6 yrs',
+            days_of_week: 'Sat',
+            time_range: '9:00 AM - 10:00 AM',
+            date_range: 'January 4, 2027 to June 30, 2027',
+            date_range_end: '2027-06-30',
+            detail_url:
+              'https://ca.apm.activecommunities.com/toronto/Activity_Search/ballet/1?locale=en-US',
+            fee: { label: '$180.00' },
+            location: { label: 'Fairmount Park' },
+            total_open: 2,
+          },
+          {
+            id: 2,
+            name: 'Acro Dance',
+            age_description: 'Age at least 3 yrs but less than 6 yrs',
+            days_of_week: 'Tue',
+            time_range: '4:30 PM - 5:15 PM',
+            date_range: 'January 6, 2027 to March 10, 2027',
+            date_range_end: '2027-03-10',
+            detail_url:
+              'https://ca.apm.activecommunities.com/toronto/Activity_Search/acro/2?locale=en-US',
+            fee: { label: '$62.00' },
+            location: { label: 'East York' },
+            total_open: 4,
+          },
+        ];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'dance' },
+      {
+        ageMonths: [48],
+        client,
+        program: 'keyword',
+        keyword: 'dance',
+        exclude: ['ballet'],
+        preferCheap: true,
+        shortCommitment: true,
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks.map((pick) => pick.name)).toEqual(['Acro Dance']);
+  });
+
   it('falls through to web search when the catalog cannot be read', async () => {
     let calls = 0;
     const finder = createActivityFinder(
