@@ -175,6 +175,12 @@ function months(n: number, precision: 'years' | 'months'): ExtractedChild | null
   return child(n, precision);
 }
 
+/** Weeks become months, and a newborn under one month is still one month. */
+function weeks(n: number): ExtractedChild | null {
+  if (!Number.isInteger(n) || n < 1 || n > MAX_CHILD_AGE * 52) return null;
+  return months(Math.max(1, Math.round((n * 12) / 52)), 'months');
+}
+
 interface AgeHit {
   start: number;
   end: number;
@@ -237,6 +243,16 @@ export function readColdStartAges(text: string): { children: ExtractedChild[]; r
     5,
     (match) => {
       const one = months(Number(match[1]) * 12 + 6, 'months');
+      return one ? [one] : null;
+    },
+    hits,
+  );
+  pushHits(
+    text,
+    /(?<!\d)(\d{1,2})\s*(?:weeks?(?:-?\s*old)?|semaines?)\b/gi,
+    4,
+    (match) => {
+      const one = weeks(Number(match[1]));
       return one ? [one] : null;
     },
     hits,
@@ -697,6 +713,23 @@ function hintChildren(hint: ColdStartHint | undefined): ExtractedChild[] {
   });
 }
 
+/**
+ * A hinted city that the text uses only as one side of a cross street is not
+ * where they live. "We live in O'Connor" still places them.
+ */
+export function cityOnlyAsCrossStreet(city: string, text: string): boolean {
+  const name = city.trim();
+  if (name.length < 2 || text.trim() === '') return false;
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pair = new RegExp(
+    `(?:${escaped}\\s*(?:and|&|et)\\s+[\\p{L}][\\p{L}'’.-]*|[\\p{L}][\\p{L}'’.-]*\\s*(?:and|&|et)\\s+${escaped})`,
+    'iu',
+  );
+  if (!pair.test(text)) return false;
+  const located = new RegExp(`\\b(?:in|near|from|at|dans)\\s+${escaped}\\b`, 'iu');
+  return !located.test(text);
+}
+
 /** City, postal, and ages from one text. A model hint fills only what the text did not. */
 export async function readColdStartMessage(
   text: string,
@@ -727,7 +760,7 @@ export async function readColdStartMessage(
       placeStatus: 'known',
     };
   }
-  if (hint?.city?.trim()) {
+  if (hint?.city?.trim() && !cityOnlyAsCrossStreet(hint.city, text)) {
     const hinted = await lookupCity(hint.city.trim(), hint.region ?? null, only);
     if (hinted.status === 'known') {
       return {

@@ -28,6 +28,13 @@ describe('readColdStartAges', () => {
     expect(readColdStartAges('10001').children).toEqual([]);
     expect(readColdStartAges('summer 2026').children).toEqual([]);
   });
+
+  it('reads a newborn stated in weeks beside a toddler stated in months', () => {
+    const read = readColdStartAges(
+      'My toddler is 25 months and newborn is 6 weeks old',
+    );
+    expect(read.children.map((child) => child.ageMonths)).toEqual([25, 1]);
+  });
 });
 
 // Each candidate walks both postal tables. A busy CI shard crossed Vitest's
@@ -214,6 +221,21 @@ describe('readColdStartMessage', { timeout: 20_000 }, () => {
     const thanks = await readColdStartMessage('A friend recommended you');
     expect(thanks.place).toBeNull();
     expect(thanks.placeStatus).toBe('none');
+  });
+
+  it('does not store a cross street as the city when the model hints that name', async () => {
+    const text =
+      "We live in east end (O'Connor and Bermondsey). My toddler is 25 months and newborn is 6 weeks old";
+    const fromText = await readColdStartMessage(text);
+    expect(fromText.place?.city ?? null).not.toBe("O'Connor");
+
+    const hinted = await readColdStartMessage(text, { city: "O'Connor" });
+    expect(hinted.place?.city ?? null).not.toBe("O'Connor");
+    expect(fromText.children.map((child) => child.ageMonths)).toEqual([25, 1]);
+    expect(hinted.children.map((child) => child.ageMonths)).toEqual([25, 1]);
+
+    const lived = await readColdStartMessage("We live in O'Connor. Maya is 4");
+    expect(lived.place).toMatchObject({ city: "O'Connor", countryCode: 'CA' });
   });
 
   it('still places a small town when the parent located it', async () => {

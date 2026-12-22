@@ -49,7 +49,8 @@ export { SOURCE_VENUES };
  *   1. `HALE <CODE>` — the whole body is the tag (original QR cards).
  *   2. `Hi (via <code>)` — the /text entry page's convention (VIL-240): a human first
  *      message with the tag at the end of a line. It may be the first line of a longer
- *      text. A "(via …)" in the middle of a line never matches. A text-start
+ *      text. A "(via …)" in the middle of a line matches only when the tag is
+ *      one known code, so an ordinary "(via the highway)" still does not. A text-start
  *      token (VIL-918) may sit in that same suffix as a second word, `t_` plus ten
  *      letters. It is not a source code. A second word that does not start with `t_`
  *      is not the tag, so the source is not claimed from an ordinary sentence.
@@ -97,6 +98,20 @@ export function sourceCodeFromBody(body: string): string | null {
   if (full) return resolveCode(full[1] as string);
   const suffix = parseViaTag(trimmed);
   if (suffix.source) return resolveCode(suffix.source);
+  return knownMidlineVia(trimmed);
+}
+
+/** One-word `(via <code>)` anywhere in the text, and only when the code is known. */
+function knownMidlineVia(body: string): string | null {
+  for (const match of body.matchAll(/\(via\s+([^)]+)\)/gi)) {
+    const parts = (match[1] ?? '')
+      .trim()
+      .split(/\s+/)
+      .filter((part) => part.length > 0);
+    if (parts.length !== 1 || !parts[0]) continue;
+    const code = resolveCode(parts[0]);
+    if (code) return code;
+  }
   return null;
 }
 
