@@ -207,20 +207,33 @@ export function villageIntroHandler(deps: VillageIntroReplyDeps): DeterministicH
     },
     async handle(database: Database, ctx: HandlerContext): Promise<HandlerVerdict> {
       const resolved = introKeywordFrom(ctx);
-      // The router calls handle on every turn. detects() already refuses a text when
-      // no intro ask is open, but handle is what claims. A consent read that mistakes
-      // an ordinary sentence for an intro answer must not take the turn when Hale is
-      // not waiting on an intro.
-      //
+      const askOpen = introAskOutstanding(await ctx.openQuestions());
       // After the resolver already ran and did not place this reply (not_answerable /
       // no_target), intros must not re-read the words as a GRANT — that is the
       // go-find-it misroute. A REVOCATION still has to land while an intro ask is
       // open, or a family that said "no intros" stays discoverable until the ask ages out.
-      if (!resolved) {
-        if (!introAskOutstanding(await ctx.openQuestions())) return { claimed: false };
+      if (!resolved && askOpen) {
         const lastHale = await lastHaleOutboundBody(database, ctx);
         const keyword = await readIntroKeyword(deps.consent, ctx.body, lastHale);
         if (!keyword || keyword.granted) return { claimed: false };
+      }
+      // The router calls handle on every turn. With no intro ask open, a consent read
+      // that mistakes an ordinary sentence for an intro answer must not take the turn.
+      // A retyped discoverability answer, and a revocation of an answer already on
+      // file, still claim. A first intro answer Hale never asked for does not.
+      if (!resolved && !askOpen) {
+        const lastHale = await lastHaleOutboundBody(database, ctx);
+        const keyword = await readIntroKeyword(deps.consent, ctx.body, lastHale);
+        if (!keyword) return { claimed: false };
+        if (keyword.target === 'proposal') {
+          const proposal = await deps.answerableProposal(database, ctx.familyId, ctx.now);
+          if (!proposal) return { claimed: false };
+        } else if (keyword.target === 'discoverability') {
+          const standing = await deps.discoverabilityStanding(database, ctx.parentUserId);
+          if (standing === 'unanswered') return { claimed: false };
+        } else {
+          return { claimed: false };
+        }
       }
       const outcome = await handleVillageIntroReply(
         database,
