@@ -267,6 +267,63 @@ describe('geminiRequestBody', () => {
     expect(body.generationConfig.responseMimeType).toBe('application/json');
     expect(body.generationConfig.responseJsonSchema).toEqual(schema);
   });
+
+  it('sets function calling to NONE when the request offers no tools', async () => {
+    const omitted = (await geminiRequestBody({
+      model: 'gemini-4-hydrogen',
+      max_tokens: 100,
+      messages: [{ role: 'user', content: 'answer from what you already have' }],
+    })) as Loose;
+    const empty = (await geminiRequestBody({
+      model: 'gemini-4-hydrogen',
+      max_tokens: 100,
+      tools: [],
+      messages: [{ role: 'user', content: 'answer from what you already have' }],
+    })) as Loose;
+    expect(omitted.tools).toBeUndefined();
+    expect(omitted.toolConfig).toEqual({ functionCallingConfig: { mode: 'NONE' } });
+    expect(empty.tools).toBeUndefined();
+    expect(empty.toolConfig).toEqual({ functionCallingConfig: { mode: 'NONE' } });
+  });
+
+  it('replays prior tool history as text when tools are empty', async () => {
+    const body = (await geminiRequestBody({
+      model: 'gemini-4-hydrogen',
+      max_tokens: 100,
+      tools: [],
+      system: 'You may use search_village when tools are offered.',
+      messages: [
+        { role: 'user', content: 'what is on this weekend?' },
+        {
+          role: 'assistant',
+          content: [
+            { type: 'tool_use', id: 'toolu_1', name: 'search_village', input: { query: 'swim' } },
+          ],
+        },
+        {
+          role: 'user',
+          content: [
+            { type: 'tool_result', tool_use_id: 'toolu_1', content: 'Parent and Tot Swim' },
+          ],
+        },
+      ],
+    })) as Loose;
+    expect(body.tools).toBeUndefined();
+    expect(body.toolConfig).toEqual({ functionCallingConfig: { mode: 'NONE' } });
+    expect(JSON.stringify(body.contents)).not.toContain('functionCall');
+    expect(JSON.stringify(body.contents)).not.toContain('functionResponse');
+    expect(body.contents).toEqual([
+      { role: 'user', parts: [{ text: 'what is on this weekend?' }] },
+      {
+        role: 'model',
+        parts: [{ text: 'Previous tool call search_village: {"query":"swim"}' }],
+      },
+      {
+        role: 'user',
+        parts: [{ text: 'Previous tool result search_village: Parent and Tot Swim' }],
+      },
+    ]);
+  });
 });
 
 describe('createGeminiClient', () => {

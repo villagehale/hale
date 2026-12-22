@@ -182,6 +182,7 @@ describe('the turn offer ledger, through the production ports', () => {
         civicVenueId: null,
       },
     ]);
+    expect(ledger.liveSearchStarted()).toBe(true);
   }, THROUGH_PRODUCTION);
 
   it('stamps the drafted add with the candidate the same turn offered', async () => {

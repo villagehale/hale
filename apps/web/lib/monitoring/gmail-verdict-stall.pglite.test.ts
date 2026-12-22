@@ -44,13 +44,13 @@ async function gmailEvent(familyId: string, id: string, receivedAt: Date) {
   });
 }
 
-async function verdict(familyId: string, integrationId: string, decidedAt: Date) {
+async function verdict(familyId: string, integrationId: string, decidedAt: Date, itemKey: string) {
   await db.database.insert(schema.kidRelevanceVerdicts).values({
     familyId,
     source: 'gmail',
     integrationId,
-    itemKey: `stored-${familyId}`,
-    inputHash: `hash-${familyId}`,
+    itemKey,
+    inputHash: `hash-${familyId}-${itemKey}`,
     verdict: 'kid',
     decidedBy: 'model',
     decidedAt,
@@ -95,8 +95,13 @@ afterAll(async () => {
 describe('pageGmailVerdictStalls', () => {
   it('a low-mail family with no new mail never pages', async () => {
     const quiet = await activeGmail('Quiet');
-    await verdict(quiet.familyId, quiet.integrationId, new Date(NOW.getTime() - 24 * HOUR));
     await gmailEvent(quiet.familyId, 'old-mail', new Date(NOW.getTime() - 48 * HOUR));
+    await verdict(
+      quiet.familyId,
+      quiet.integrationId,
+      new Date(NOW.getTime() - 24 * HOUR),
+      'old-mail',
+    );
     const silent = await activeGmail('Silent');
     const recent = await activeGmail('Recent only');
     await gmailEvent(recent.familyId, 'fresh', new Date(NOW.getTime() - 2 * HOUR));
@@ -143,7 +148,7 @@ describe('pageGmailVerdictStalls', () => {
     await gmailEvent(family.familyId, 'stale', new Date(NOW.getTime() - 7 * HOUR));
     const { texts, post } = recorder();
     await pageGmailVerdictStalls(db.database, post, NOW);
-    await verdict(family.familyId, family.integrationId, NOW);
+    await verdict(family.familyId, family.integrationId, NOW, 'stale');
 
     const recovered = await pageGmailVerdictStalls(db.database, post, NOW);
     const again = await pageGmailVerdictStalls(db.database, post, NOW);
@@ -156,14 +161,55 @@ describe('pageGmailVerdictStalls', () => {
 
   it('mail only 5h after the last verdict does not page', async () => {
     const family = await activeGmail('Five hours');
-    await verdict(family.familyId, family.integrationId, new Date(NOW.getTime() - 10 * HOUR));
     await gmailEvent(family.familyId, 'after', new Date(NOW.getTime() - 5 * HOUR));
+    await verdict(
+      family.familyId,
+      family.integrationId,
+      new Date(NOW.getTime() - 10 * HOUR),
+      'after',
+    );
     const { texts, post } = recorder();
 
     const result = await pageGmailVerdictStalls(db.database, post, NOW);
 
     expect(result.stalls.posted).toBe(0);
     expect(texts.join('')).not.toContain(family.familyId);
+  });
+
+  it('does not flag a judged email whose verdict is older than received_at', async () => {
+    const family = await activeGmail('Judged first');
+    const receivedAt = new Date(NOW.getTime() - 7 * HOUR);
+    await gmailEvent(family.familyId, 'already-judged', receivedAt);
+    await verdict(
+      family.familyId,
+      family.integrationId,
+      new Date(receivedAt.getTime() - 26_000),
+      'already-judged',
+    );
+    const { texts, post } = recorder();
+
+    const result = await pageGmailVerdictStalls(db.database, post, NOW);
+
+    expect(result.stalls.posted).toBe(0);
+    expect(texts.join('')).not.toContain(family.familyId);
+  });
+
+  it('flags a Gmail event that has no matching verdict row', async () => {
+    const family = await activeGmail('Unjudged');
+    await gmailEvent(family.familyId, 'no-verdict', new Date(NOW.getTime() - 7 * HOUR));
+    await verdict(
+      family.familyId,
+      family.integrationId,
+      new Date(NOW.getTime() - 8 * HOUR),
+      'some-other-mail',
+    );
+    const { texts, post } = recorder();
+
+    const result = await pageGmailVerdictStalls(db.database, post, NOW);
+
+    expect(result.stalls.posted).toBe(1);
+    expect(texts[0]).toContain(family.familyId);
+    assertNoMail(texts);
   });
 
   it('a revoked gmail integration does not page', async () => {

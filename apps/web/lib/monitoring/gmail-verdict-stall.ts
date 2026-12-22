@@ -5,9 +5,11 @@ import { and, eq, gt, sql } from 'drizzle-orm';
 /**
  * Gmail kid-verdict stall, on the failure-page cron.
  *
- * A family with an active Gmail connection is paged when Gmail events have arrived
- * since that family's last Gmail verdict and the oldest of those is more than six
- * hours old. A family with no new mail is quiet, including one that rarely gets mail.
+ * A family with an active Gmail connection is paged when a Gmail event older than
+ * six hours has no matching `kid_relevance_verdicts` row (`item_key` =
+ * `source_external_id`). A judged email is quiet even when Jev wrote `decided_at`
+ * before the events row's `received_at`. A family with no new mail is quiet,
+ * including one that rarely gets mail.
  * In production, the email-alert env not exactly `true` is paged on its own: that
  * is the switch that held every verdict during the December outage. The read is
  * the catalog parser (`parseEnvBoolean`), so `true\n` still pages.
@@ -206,16 +208,16 @@ async function stalledFamilies(database: Database, now: Date): Promise<Stall[]> 
     inner join events e
       on e.family_id = i.family_id
      and e.source = 'gmail'
-    left join (
-      select family_id, max(decided_at) as decided_at
-      from kid_relevance_verdicts
-      where source = 'gmail'
-      group by family_id
-    ) v on v.family_id = i.family_id
     where i.provider = 'gmail'
       and i.status = 'active'
       and e.received_at < ${cutoff}
-      and (v.decided_at is null or e.received_at > v.decided_at)
+      and not exists (
+        select 1
+        from kid_relevance_verdicts v
+        where v.family_id = e.family_id
+          and v.source = 'gmail'
+          and v.item_key = e.source_external_id
+      )
     group by i.family_id
     order by min(e.received_at) asc
     limit ${MAX_PER_RUN}

@@ -2633,6 +2633,45 @@ describe('find reasoning stays off the reply (VIL-524)', () => {
     expect(reply).toBe('Parent and Tot Swim is Saturdays at 9.');
   });
 
+  it('holds cutover when search_village starts a live search', async () => {
+    let startedDuringSearch = false;
+    const p = ports({
+      readFindTurn: asFind,
+      fastClient: () => {
+        throw new Error('fast reply should not be built');
+      },
+      judgeFindReply: async () => ({ verdict: 'send' }),
+      buildTools: (_t, _d, _o, _s, _p, _w, offered) => [
+        defineTool({
+          name: 'search_village',
+          description: 'test village search',
+          inputSchema: z.object({}),
+          monetary: false,
+          touchesChildContent: false,
+          handler: async () => {
+            offered.noteLiveSearch(true);
+            startedDuringSearch = offered.liveSearchStarted();
+            await new Promise((resolve) => setTimeout(resolve, 400));
+            offered.noteLiveSearch(false);
+            return { candidates: [{ title: 'Parent and Tot Swim' }] };
+          },
+        }),
+      ],
+      runAgent: async (args) => {
+        if (args.maxSteps === 1) return answering('fast reply should not send')(args);
+        const tool = args.tools.find((candidate) => candidate.name === 'search_village');
+        if (!tool) throw new Error('search_village missing');
+        await invokeTool(tool, {}, args.toolContext, args.guardDeps);
+        return answering('Parent and Tot Swim is Saturdays at 9.')(args);
+      },
+    });
+    const { reply } = await runTurn(turnDeadlineSignal(5_000, 150), () =>
+      channelCoachRuntime(p).respond(turn('beginner skating after school'), []),
+    );
+    expect(startedDuringSearch).toBe(true);
+    expect(reply).toBe('Parent and Tot Swim is Saturdays at 9.');
+  });
+
   it('sends nothing when the judge says the whole reply is reasoning', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const draft = 'All three finds share one page…';

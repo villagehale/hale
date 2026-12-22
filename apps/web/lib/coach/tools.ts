@@ -197,6 +197,12 @@ export function searchVillageTool(
    * The record is fire-and-forget and is not part of the model's return.
    */
   measure?: SearchVillageMeasure,
+  /**
+   * True for the duration of a live finder call, false when it returns. The
+   * runtime holds cutover while this is latched: the search is the answer.
+   * Same shape as `find_activities` `onSearch`.
+   */
+  onSearch?: (active: boolean) => void,
 ): RegisteredTool {
   return defineTool({
     name: 'search_village',
@@ -256,12 +262,22 @@ export function searchVillageTool(
         // does not search again. Intake and the nudge keep the single read.
         const resolved = finder ?? createActivityFinder(activityClient);
         let searched: ActivityQuery | null = null;
+        // Latch before the await so a cutover that fires during the search sees it.
+        // `find_activities` does the same around its own `finder.find`.
+        const liveFind: ActivityFinder['find'] = async (query, options) => {
+          onSearch?.(true);
+          try {
+            return await resolved.find(query, watch(options));
+          } finally {
+            onSearch?.(false);
+          }
+        };
         const radarRead: ActivityFinder = {
           async find(query, options) {
             searched = query;
             searchRan = true;
             if (searchStartedAt === null) searchStartedAt = clock();
-            return resolved.find(query, watch(options));
+            return liveFind(query, options);
           },
         };
         const found = await findFamilyActivities(database, ctx.familyId, {
@@ -283,10 +299,9 @@ export function searchVillageTool(
                   radar: found.picks,
                   needPage,
                   liveSearch: async () => {
-                    const extra = await resolved.find(
-                      liveTopUpQuery(query, found.picks, needPage),
-                      watch({ reads: 'parallel' }),
-                    );
+                    const extra = await liveFind(liveTopUpQuery(query, found.picks, needPage), {
+                      reads: 'parallel',
+                    });
                     if (!extra.found) {
                       console.info(
                         { reason: extra.reason },
