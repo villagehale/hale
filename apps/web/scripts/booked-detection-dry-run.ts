@@ -13,7 +13,8 @@ import {
   type DryRunEnvelope,
   runBookedDetectionDryRun,
 } from '../lib/integrations/booked-detection-dry-run';
-import { CRON_SWEEP_CLIENT_OPTIONS, budgetedAnthropic } from '../lib/pipeline/client';
+import { createKatAlertClient } from '../lib/integrations/kat-alert-model';
+import { CRON_SWEEP_CLIENT_OPTIONS } from '../lib/pipeline/client';
 
 const file = process.argv[2];
 if (!file) {
@@ -21,15 +22,13 @@ if (!file) {
   process.exit(1);
 }
 if (!process.env.GEMINI_API_KEY) {
-  console.error(
-    'GEMINI_API_KEY is not set. This dry-run calls the extractor and writes nothing.',
-  );
+  console.error('GEMINI_API_KEY is not set. This dry-run calls the extractor and writes nothing.');
   process.exit(1);
 }
 
 const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
 const emails = envelopesFrom(parsed);
-const client = budgetedAnthropic(CRON_SWEEP_CLIENT_OPTIONS, { stage: 'classify_event' });
+const client = createKatAlertClient(CRON_SWEEP_CLIENT_OPTIONS, { stage: 'classify_event' });
 
 try {
   const verdicts = await runBookedDetectionDryRun(emails, { client });

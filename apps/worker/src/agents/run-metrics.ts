@@ -21,6 +21,17 @@ export interface AgentRunMetrics {
   promptCacheHit?: boolean;
   costUsd: number;
   latencyMs: number;
+  /**
+   * Who served the call, copied out of the turn context before it ends.
+   * `recordAgentRun` reads this. The context store is empty by the time the
+   * orchestrator writes the row.
+   */
+  servedCalls?: readonly {
+    provider: string;
+    model: string;
+    latencyMs?: number;
+    outcome?: 'ok' | 'failed' | 'failover';
+  }[];
 }
 
 /** Builds metrics from a finished SDK call: usage + measured latency. */

@@ -110,6 +110,21 @@ function servedColumns(input: RecordAgentRunInput): {
   return { servedProvider: last.provider, servedModel: last.model, servedCalls: calls };
 }
 
+function classifierRun(
+  familyId: string,
+  eventId: string,
+  metrics: AgentRunMetrics,
+): RecordAgentRunInput {
+  return {
+    familyId,
+    eventId,
+    metrics,
+    ...(metrics.servedCalls && metrics.servedCalls.length > 0
+      ? { servedCalls: metrics.servedCalls }
+      : {}),
+  };
+}
+
 /**
  * Inserts one agent_runs row and returns its generated id. Pass a `Tx` to share
  * an open transition (the drafter run shares the action's transaction, so the
@@ -262,7 +277,7 @@ export async function recordEvent(
     // The classifier still ran (and was billed) even though the event is a
     // re-delivery; record its standalone run so cost accounting stays honest.
     await recordAgentRun(
-      { familyId: input.familyId, eventId: existingId, metrics: input.classifierMetrics },
+      classifierRun(input.familyId, existingId, input.classifierMetrics),
       database,
     );
     return { eventId: existingId, duplicate: true };
@@ -276,10 +291,7 @@ export async function recordEvent(
   logger.debug({ familyId: input.familyId, eventId }, 'memory: event recorded');
 
   await recordTransition(async (tx) => {
-    await recordAgentRun(
-      { familyId: input.familyId, eventId, metrics: input.classifierMetrics },
-      tx,
-    );
+    await recordAgentRun(classifierRun(input.familyId, eventId, input.classifierMetrics), tx);
     return {
       value: undefined,
       audit: {

@@ -1,13 +1,13 @@
 import { type Database, schema } from '@hale/db';
 import { askTierFor } from '@hale/tools-contracts';
 import type { ActionType, CalendarPlacementPayload } from '@hale/types';
+import { askPolicyTiersEnabled, withinObservationWindow } from '@hale/worker/autonomy-gate';
 import {
   autonomyTurnOnDelivered,
   loadAutonomyStanding,
   loadFamilyCreatedAt,
 } from '@hale/worker/memory-writer';
 import { defaultExecuteApprovedDeps, executeApprovedAction } from '@hale/worker/orchestrator';
-import { askPolicyTiersEnabled, withinObservationWindow } from '@hale/worker/autonomy-gate';
 import { and, eq, isNull } from 'drizzle-orm';
 import { mintChannelCalendarDraft } from '~/lib/channel/coach/draft';
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
@@ -15,9 +15,9 @@ import { acceptedStatus, dedupeActive } from '~/lib/channel/ledger';
 import { resolveMessagingDoor } from '~/lib/channel/messaging-door';
 import { withOptOut } from '~/lib/channel/opt-out';
 import {
+  PROACTIVE_CATEGORY,
   type ProactiveHoldReason,
   type ProactiveSendVerdict,
-  PROACTIVE_CATEGORY,
   assertProactiveSendAllowed,
   buildOutboundGatePorts,
   holdStatus,
@@ -32,8 +32,8 @@ import { readParentLanguage } from '~/lib/channel/parent-language';
 import { threadProactiveMessage } from '~/lib/channel/thread';
 import { resolveSendablePhone } from '~/lib/channels/sms-consent-core';
 import { POLICY_VERSION } from '~/lib/consent';
+import { katEmailAlertClient } from '~/lib/integrations/kat-alert-model';
 import { type OpsPager, failurePageOpsPager } from '~/lib/monitoring/failure-page';
-import { pipelineClient } from '~/lib/pipeline/client';
 import type { FamilyChildRef, SentinelClassification } from '~/lib/sentinel';
 import {
   type DriverNotifyPorts,
@@ -496,9 +496,7 @@ export async function applyTeamScheduleChange(
       },
       'team schedule: parent text unwritten',
     );
-    return policyOn
-      ? { handled: false }
-      : { handled: true, outcome: 'schedule_change_unwritten' };
+    return policyOn ? { handled: false } : { handled: true, outcome: 'schedule_change_unwritten' };
   }
 
   // VIL-719 · the draft cannot be approved until Linq has taken the ask.
@@ -902,7 +900,7 @@ export function teamSchedulePortsFor(
   familyId: string,
   now: Date,
 ): TeamScheduleApplyPorts {
-  const client = pipelineClient();
+  const client = katEmailAlertClient();
   return {
     match: (input) => matchTeamSchedule(client, input),
     composeParent: (input) => composeTeamScheduleParent(client, voiceFacts(input), familyId),

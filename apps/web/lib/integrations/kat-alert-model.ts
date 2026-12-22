@@ -1,4 +1,9 @@
-import type { AgentClient } from '@hale/agent';
+import {
+  type AgentClient,
+  EMAIL_CALENDAR_GEMINI_MODEL,
+  EMAIL_CALENDAR_ROUTE,
+  emailCalendarRouteEnv,
+} from '@hale/agent';
 import type { HaleStage } from '~/lib/analytics/llm-trace';
 import {
   type AnthropicBudget,
@@ -14,32 +19,17 @@ import {
  * The skill lane id in the Anthropic-shaped request stays the skill's task id so
  * recorded eval caches still hit. `pinModel` replaces that id with this route
  * before the HTTP call. Failover is off, so a Gemini miss cannot continue on
- * Bedrock.
+ * Bedrock. The route itself is `emailCalendarRouteEnv` in `@hale/agent`, shared
+ * with the worker classifier so the two pins cannot drift.
  */
-export const KAT_ALERT_GEMINI_MODEL = 'gemini-4-hydrogen';
-export const KAT_ALERT_ROUTE = `gemini:${KAT_ALERT_GEMINI_MODEL}`;
-
-function nonempty(value: string | undefined): string | undefined {
-  const trimmed = value?.trim();
-  return trimmed ? trimmed : undefined;
-}
+export const KAT_ALERT_GEMINI_MODEL = EMAIL_CALENDAR_GEMINI_MODEL;
+export const KAT_ALERT_ROUTE = EMAIL_CALENDAR_ROUTE;
 
 /** Route env for one Kat alert client. A process-wide Claude or gateway route cannot move it. */
 export function katAlertRouteEnv(
   base: Record<string, string | undefined> = process.env,
 ): Record<string, string | undefined> {
-  const env: Record<string, string | undefined> = { ...base };
-  for (const key of Object.keys(env)) {
-    if (key.startsWith('MODEL_FALLBACK_') || key === 'MODEL_ROUTES' || key === 'LLM_PROVIDER') {
-      env[key] = undefined;
-    }
-  }
-  env.MODEL_ROUTE_PARENT_REPLY = KAT_ALERT_ROUTE;
-  env.MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT = KAT_ALERT_ROUTE;
-  const geminiKey = nonempty(base.GEMINI_API_KEY) ?? nonempty(base.GOOGLE_GENERATIVE_AI_API_KEY);
-  if (geminiKey) env.GEMINI_API_KEY = geminiKey;
-  else env.GEMINI_API_KEY = undefined;
-  return env;
+  return emailCalendarRouteEnv(base);
 }
 
 export function createKatAlertClient(
@@ -68,6 +58,11 @@ export function katEmailAlertClient(): AgentClient {
     taskClass: 'background_classify_extract',
   });
   return emailClient;
+}
+
+/** True when `client` is the cached email-alert client, not an injected fake. */
+export function isKatEmailAlertClient(client: AgentClient): boolean {
+  return emailClient !== undefined && client === emailClient;
 }
 
 /** The 1:1 kid calendar notice. Other spoken lines keep their own client. */
