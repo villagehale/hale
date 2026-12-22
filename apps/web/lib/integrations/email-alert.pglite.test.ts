@@ -3519,7 +3519,7 @@ describe('one alert per real appointment (VIL-762)', () => {
   });
 });
 
-describe('VIL-902 — a same-day kid email under live cadence sends now', () => {
+describe('a kid email under live cadence sends on arrival', () => {
   // 12:25 p.m. ET, Dec 2 2026. Next local morning is 8:00 a.m. ET Dec 3.
   const AT = new Date('2026-12-02T17:25:00.000Z');
   const TONIGHT = '2026-12-02T22:00:00.000Z';
@@ -3616,10 +3616,11 @@ describe('VIL-902 — a same-day kid email under live cadence sends now', () => 
     });
   });
 
-  it('queues next week, with worthlessAfter at the event start, and does not send', async () => {
+  it('sends next week immediately: no candidate, one channel message', async () => {
+    const notice = 'Holiday dinner is next Wednesday, 5 to 7.';
     const h = harness({
       classification: reminder(NEXT_WEEK),
-      notice: { send: true, text: 'Holiday dinner is next Wednesday, 5 to 7.' },
+      notice: { send: true, text: notice },
     });
     await expect(
       alertPair(h, 'm-later', {
@@ -3632,15 +3633,73 @@ describe('VIL-902 — a same-day kid email under live cadence sends now', () => 
           receivedAt: RECEIVED,
         },
       }),
-    ).resolves.toMatchObject({ alert: 'queued' });
+    ).resolves.toMatchObject({ alert: 'sent' });
 
-    expect(h.transport.sent).toEqual([]);
-    const queued = await candidates();
-    expect(queued).toHaveLength(1);
-    expect(queued[0]?.what).toBe('Holiday dinner is next Wednesday, 5 to 7.');
-    expect(queued[0]?.worthlessAfter?.toISOString()).toBe(NEXT_WEEK);
+    expect(h.transport.sent).toEqual([{ to: PHONE, body: notice }]);
+    expect(await candidates()).toEqual([]);
     const rows = await ledgerRows();
-    expect(rows.filter((row) => row.dedupeKey !== null)).toEqual([]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      category: 'email_alert',
+      dedupeKey: emailAlertDedupeKey(INTEGRATION, 'm-later'),
+      providerMessageId: 'fake-out-1',
+      errorCode: null,
+    });
+  });
+
+  it('does not release an already-held alert when a later-date email arrives', async () => {
+    const heldWhat = 'Montessori pickup moved.';
+    const [held] = await db.database
+      .insert(schema.proactiveCandidates)
+      .values({
+        familyId: family.familyId,
+        parentUserId: family.parentUserId,
+        kind: 'email_alert',
+        category: 'email_alert',
+        templateKey: EMAIL_ALERT_TEMPLATE_KEY,
+        what: heldWhat,
+        why: 'email_alert',
+        sourceUrl: null,
+        worthlessAfter: null,
+        parentRequested: false,
+        dedupeKey: 'email_alert:held-montessori',
+        status: 'held',
+        decision: 'hold',
+        reason: 'unanswered streak',
+        holdUntil: null,
+      })
+      .returning({ id: schema.proactiveCandidates.id });
+    if (!held) throw new Error('held candidate insert returned no row');
+
+    const notice = 'Holiday dinner is next Wednesday, 5 to 7.';
+    const h = harness({
+      classification: reminder(NEXT_WEEK),
+      notice: { send: true, text: notice },
+    });
+    await expect(
+      alertPair(h, 'm-later', {
+        now: AT,
+        threadId: 't-later',
+        envelope: {
+          subject: 'Reminder: Holiday dinner next Wednesday',
+          from: ENVELOPE_TONIGHT.from,
+          snippet: 'Holiday dinner next Wednesday from 5 to 7.',
+          receivedAt: RECEIVED,
+        },
+      }),
+    ).resolves.toMatchObject({ alert: 'sent' });
+
+    expect(h.transport.sent).toEqual([{ to: PHONE, body: notice }]);
+    expect(h.transport.sent.map((message) => message.body)).not.toContain(heldWhat);
+    const [row] = await db.database
+      .select({
+        status: schema.proactiveCandidates.status,
+        what: schema.proactiveCandidates.what,
+        decision: schema.proactiveCandidates.decision,
+      })
+      .from(schema.proactiveCandidates)
+      .where(eq(schema.proactiveCandidates.id, held.id));
+    expect(row).toEqual({ status: 'held', what: heldWhat, decision: 'hold' });
   });
 
   it('a same-day reminder held for quiet hours stays unsent when the morning opens', async () => {

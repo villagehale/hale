@@ -1851,7 +1851,7 @@ describe('the gate registration', () => {
   });
 });
 
-describe('VIL-902 — a same-day calendar change under live cadence sends now', () => {
+describe('a calendar change under live cadence sends on arrival', () => {
   beforeEach(() => {
     vi.stubEnv('PROACTIVE_CADENCE', 'live');
   });
@@ -1881,7 +1881,7 @@ describe('VIL-902 — a same-day calendar change under live cadence sends now', 
     );
   });
 
-  it('queues next week with worthlessAfter at the event start, and does not send', async () => {
+  it('sends next week immediately: no candidate, one channel message', async () => {
     const start = '2026-09-24T20:15:00.000Z';
     const change: CalendarChange = {
       ...TIMED,
@@ -1891,12 +1891,65 @@ describe('VIL-902 — a same-day calendar change under live cadence sends now', 
       end: { dateTime: '2026-09-24T21:00:00.000Z' },
     };
     const h = harness();
-    await expect(sweep(h, { changes: [change] })).resolves.toEqual(['queued']);
-    expect(h.transport.sent).toEqual([]);
-    const queued = await candidates();
-    expect(queued).toHaveLength(1);
-    expect(queued[0]?.worthlessAfter?.toISOString()).toBe(start);
-    expect((await ledgerRows()).filter((row) => row.dedupeKey !== null)).toEqual([]);
+    await expect(sweep(h, { changes: [change] })).resolves.toEqual(['sent']);
+    expect(h.transport.sent.map((message) => message.body)).toEqual([
+      'Cartwheels Gym is on your calendar for Thursday, Sep 24, 4:15-5:00 p.m.',
+    ]);
+    expect(await candidates()).toEqual([]);
+    const rows = await ledgerRows();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.dedupeKey).toBe(
+      calendarAlertDedupeKey(INTEGRATION, change.eventId, change.updated),
+    );
+  });
+
+  it('does not release an already-held alert when a later-date change arrives', async () => {
+    const heldWhat = 'Montessori pickup moved.';
+    const [held] = await db.database
+      .insert(schema.proactiveCandidates)
+      .values({
+        familyId: family.familyId,
+        parentUserId: family.parentUserId,
+        kind: 'calendar_alert',
+        category: 'calendar_alert',
+        templateKey: CALENDAR_ALERT_TEMPLATE_KEY,
+        what: heldWhat,
+        why: 'calendar_alert',
+        sourceUrl: null,
+        worthlessAfter: null,
+        parentRequested: false,
+        dedupeKey: 'calendar_alert:held-montessori',
+        status: 'held',
+        decision: 'hold',
+        reason: 'unanswered streak',
+        holdUntil: null,
+      })
+      .returning({ id: schema.proactiveCandidates.id });
+    if (!held) throw new Error('held candidate insert returned no row');
+
+    const start = '2026-09-24T20:15:00.000Z';
+    const change: CalendarChange = {
+      ...TIMED,
+      eventId: 'ev-next-week',
+      updated: '2026-09-17T14:56:00.000Z',
+      start: { dateTime: start },
+      end: { dateTime: '2026-09-24T21:00:00.000Z' },
+    };
+    const h = harness();
+    await expect(sweep(h, { changes: [change] })).resolves.toEqual(['sent']);
+    expect(h.transport.sent.map((message) => message.body)).toEqual([
+      'Cartwheels Gym is on your calendar for Thursday, Sep 24, 4:15-5:00 p.m.',
+    ]);
+    expect(h.transport.sent.map((message) => message.body)).not.toContain(heldWhat);
+    const [row] = await db.database
+      .select({
+        status: schema.proactiveCandidates.status,
+        what: schema.proactiveCandidates.what,
+        decision: schema.proactiveCandidates.decision,
+      })
+      .from(schema.proactiveCandidates)
+      .where(eq(schema.proactiveCandidates.id, held.id));
+    expect(row).toEqual({ status: 'held', what: heldWhat, decision: 'hold' });
   });
 
   it('leaves a same-day quiet-hours hold unsent on a later sweep', async () => {
