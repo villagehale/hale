@@ -7,7 +7,11 @@ import {
   type IncidentFailure,
   classifyChainedProviderFailure,
 } from '~/lib/monitoring/provider-health';
-import { CLAIM_READ_CLIENT_OPTIONS, budgetedAnthropic } from '~/lib/pipeline/client';
+import {
+  CLAIM_READ_CLIENT_OPTIONS,
+  CLAIM_READ_WARM_CLIENT_OPTIONS,
+  budgetedAnthropic,
+} from '~/lib/pipeline/client';
 import { StructuredOutputError, forceToolJson } from '~/lib/pipeline/structured';
 import { CLAIM_ROW_ALIASES, type ClaimCandidateSet, type ClaimRowAlias } from './candidates';
 import { type Segment, claimReadLocale, segmentSentences } from './sentences';
@@ -51,6 +55,11 @@ export const CLAIM_READ_TOOL_DESCRIPTION =
 export const CLAIM_READ_MAX_TOKENS = 2048;
 /** One whole read, every send included. */
 export const CLAIM_READ_MAX_BUDGET_MS = 15_000;
+/**
+ * The hourly warm is not a parent turn. Two Gemini attempts at the warm
+ * client's 45s timeout fit, and the cron's 300s holds both lanes.
+ */
+export const CLAIM_READ_WARM_BUDGET_MS = 90_000;
 /** Provisional: the recorded p95 sets it before anything enforces (PR 3). */
 export const CLAIM_READ_MIN_BUDGET_MS = 5_000;
 /** Time the router keeps back so the send after a read can finish. */
@@ -175,6 +184,11 @@ export interface ClaimReaderDeps {
   thinking: 'adaptive' | 'off';
   /** The read's own deadline signal. Production: AbortSignal.timeout. */
   timer: (ms: number) => AbortSignal;
+  /**
+   * Cap on the read's own deadline. Absent, {@link CLAIM_READ_MAX_BUDGET_MS}.
+   * The warm raises it so a 45s Gemini attempt is not cut at the parent-turn cap.
+   */
+  maxBudgetMs?: number;
 }
 
 /** `now` as the family's local ISO time with its offset: `2026-11-03T03:00-07:00`. */
@@ -345,7 +359,8 @@ export function createClaimReader(deps: ClaimReaderDeps): ClaimReader {
       if (input.budgetMs < CLAIM_READ_MIN_BUDGET_MS || input.signal.aborted) {
         return failed({ reason: 'no_budget', err: 'none' }, 0);
       }
-      const deadline = start + Math.min(input.budgetMs, CLAIM_READ_MAX_BUDGET_MS);
+      const deadline =
+        start + Math.min(input.budgetMs, deps.maxBudgetMs ?? CLAIM_READ_MAX_BUDGET_MS);
       const timer = deps.timer(deadline - start);
       const signal = AbortSignal.any([input.signal, timer]);
 
@@ -440,18 +455,53 @@ function abortableWait(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-/** The production reader: the direct Anthropic client (never the AI Gateway: candidate
- * rows can be Google-derived), a timer wait, the wall clock, the skill's own lane. */
-export function defaultClaimReader(thinking: 'adaptive' | 'off' = 'adaptive'): ClaimReader {
+function productionClaimReader(
+  thinking: 'adaptive' | 'off',
+  budget: { timeout: number; maxRetries: number },
+  extras: {
+    failover?: boolean;
+    maxBudgetMs?: number;
+    fetch?: typeof fetch;
+  } = {},
+): ClaimReader {
   let client: AgentClient | undefined;
   return createClaimReader({
     client: () => {
-      client ??= budgetedAnthropic(CLAIM_READ_CLIENT_OPTIONS, { stage: 'claim_read' });
+      client ??= budgetedAnthropic(extras.fetch ? { ...budget, fetch: extras.fetch } : budget, {
+        stage: 'claim_read',
+        ...(extras.failover === false ? { failover: false } : {}),
+      });
       return client;
     },
     wait: abortableWait,
     clock: Date.now,
     thinking,
     timer: (ms) => AbortSignal.timeout(ms),
+    ...(extras.maxBudgetMs !== undefined ? { maxBudgetMs: extras.maxBudgetMs } : {}),
+  });
+}
+
+/** The production reader: the direct Anthropic client (never the AI Gateway: candidate
+ * rows can be Google-derived), a timer wait, the wall clock, the skill's own lane. */
+export function defaultClaimReader(
+  thinking: 'adaptive' | 'off' = 'adaptive',
+  options: { fetch?: typeof fetch } = {},
+): ClaimReader {
+  return productionClaimReader(thinking, CLAIM_READ_CLIENT_OPTIONS, options);
+}
+
+/**
+ * The hourly warm reader. Same skill and same request as {@link defaultClaimReader},
+ * with a longer Gemini timeout and no Bedrock peer: a slow compile must not spend
+ * Sonnet, and nobody is waiting on the answer.
+ */
+export function warmClaimReader(
+  thinking: 'adaptive' | 'off' = 'adaptive',
+  options: { fetch?: typeof fetch } = {},
+): ClaimReader {
+  return productionClaimReader(thinking, CLAIM_READ_WARM_CLIENT_OPTIONS, {
+    ...options,
+    failover: false,
+    maxBudgetMs: CLAIM_READ_WARM_BUDGET_MS,
   });
 }

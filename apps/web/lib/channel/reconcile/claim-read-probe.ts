@@ -3,6 +3,7 @@ import { type ClaimCandidateRow, buildClaimCandidates } from './candidates';
 import { claimRowLabel } from './claim-label';
 import {
   CLAIM_READ_MAX_BUDGET_MS,
+  CLAIM_READ_WARM_BUDGET_MS,
   type ClaimReadFailure,
   type ClaimReadOutcome,
   type ClaimReader,
@@ -20,6 +21,8 @@ import { claimReadLocale } from './sentences';
  *  - WARM compiles the output grammar on both lanes the reader can use (the skill's
  *    adaptive lane and its thinking-off form) before a parent's text ever needs it.
  *    It runs only when CLAIM_READER_MODE is not off: the flag's PR 1 consumer.
+ *    The warm reader stays on Gemini with a longer timeout: a slow compile is not
+ *    a reason to spend Bedrock, and nobody is waiting.
  *  - PROBE ignores the flag: it is how a deploy is proven before the flag moves. Its
  *    first case's latency is the cold-compile measurement under the production key.
  */
@@ -110,7 +113,11 @@ export interface ProbeResult {
   }[];
 }
 
-async function readCase(reader: ClaimReader, probe: ProbeCase) {
+async function readCase(
+  reader: ClaimReader,
+  probe: ProbeCase,
+  budgetMs: number = CLAIM_READ_MAX_BUDGET_MS,
+) {
   const candidates = buildClaimCandidates(PROBE_FAMILY, PROBE_ROWS, PROBE_TIME_ZONE);
   const outcome = await reader.read({
     body: probe.body,
@@ -119,7 +126,7 @@ async function readCase(reader: ClaimReader, probe: ProbeCase) {
     now: PROBE_NOW,
     candidates,
     signal: new AbortController().signal,
-    budgetMs: CLAIM_READ_MAX_BUDGET_MS,
+    budgetMs,
   });
   return { outcome, candidates };
 }
@@ -147,7 +154,7 @@ export async function runClaimReadWarm(deps: {
   const probe = CLAIM_READ_PROBE_CASES[0] as ProbeCase;
   const reads: Extract<WarmResult, { reads: unknown }>['reads'] = [];
   for (const lane of ['adaptive', 'off'] as const) {
-    const { outcome } = await readCase(deps.readers[lane], probe);
+    const { outcome } = await readCase(deps.readers[lane], probe, CLAIM_READ_WARM_BUDGET_MS);
     reads.push({
       lane,
       outcome: outcome.status === 'read' ? 'read' : outcome.reason,

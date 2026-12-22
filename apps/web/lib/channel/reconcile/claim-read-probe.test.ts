@@ -8,7 +8,13 @@ import {
   runClaimReadProbe,
   runClaimReadWarm,
 } from './claim-read-probe';
-import { type ClaimReadInput, type ClaimReader, createClaimReader } from './claim-reader';
+import {
+  CLAIM_READ_MAX_BUDGET_MS,
+  CLAIM_READ_WARM_BUDGET_MS,
+  type ClaimReadInput,
+  type ClaimReader,
+  createClaimReader,
+} from './claim-reader';
 
 /**
  * VIL-581 · the warm and probe modes behind /api/cron/claim-read-warm. Fakes sit only at
@@ -113,6 +119,25 @@ describe('runClaimReadWarm', () => {
       format: (first?.output_config as { format: unknown }).format,
     });
     expect(second?.system).toEqual(first?.system);
+  });
+
+  it('gives each warm read the warm budget, not the parent-turn cap', async () => {
+    const seen: number[] = [];
+    const reader: ClaimReader = {
+      async read(input) {
+        seen.push(input.budgetMs);
+        return {
+          status: 'failed',
+          reason: 'unreachable',
+          attempts: 1,
+          latencyMs: 1,
+          deadline: false,
+        };
+      },
+    };
+    await runClaimReadWarm({ readers: { adaptive: reader, off: reader }, mode: 'shadow' });
+    expect(seen).toEqual([CLAIM_READ_WARM_BUDGET_MS, CLAIM_READ_WARM_BUDGET_MS]);
+    expect(CLAIM_READ_WARM_BUDGET_MS).toBeGreaterThan(CLAIM_READ_MAX_BUDGET_MS);
   });
 
   it('names a failed lane by its outcome', async () => {

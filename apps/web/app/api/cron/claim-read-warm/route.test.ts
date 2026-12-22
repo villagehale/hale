@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const runClaimReadWarm = vi.fn();
 const runClaimReadProbe = vi.fn();
 const defaultClaimReader = vi.fn((_thinking?: string) => ({ read: vi.fn() }));
+const warmClaimReader = vi.fn((_thinking?: string) => ({ read: vi.fn() }));
 
 vi.mock('~/lib/channel/reconcile/claim-read-probe', () => ({
   runClaimReadWarm: (...a: unknown[]) => runClaimReadWarm(...a),
@@ -16,6 +17,7 @@ vi.mock('~/lib/channel/reconcile/claim-read-probe', () => ({
 }));
 vi.mock('~/lib/channel/reconcile/claim-reader', () => ({
   defaultClaimReader: (thinking?: string) => defaultClaimReader(thinking),
+  warmClaimReader: (thinking?: string) => warmClaimReader(thinking),
 }));
 vi.mock('~/lib/cron/heartbeat', () => ({ stampCronHeartbeat: async () => {} }));
 vi.mock('~/lib/db', () => ({ db: () => ({}) }));
@@ -41,6 +43,7 @@ describe('GET /api/cron/claim-read-warm', () => {
     runClaimReadWarm.mockReset().mockResolvedValue({ mode: 'warm', skipped: 'reader_off' });
     runClaimReadProbe.mockReset().mockResolvedValue({ mode: 'probe', ok: true, cases: [] });
     defaultClaimReader.mockClear();
+    warmClaimReader.mockClear();
   });
   afterEach(() => {
     Reflect.deleteProperty(process.env, 'CRON_SECRET');
@@ -52,6 +55,7 @@ describe('GET /api/cron/claim-read-warm', () => {
     const response = await GET(request('', {}));
     expect(response.status).toBe(401);
     expect(defaultClaimReader).not.toHaveBeenCalled();
+    expect(warmClaimReader).not.toHaveBeenCalled();
     expect(runClaimReadWarm).not.toHaveBeenCalled();
     expect(runClaimReadProbe).not.toHaveBeenCalled();
   });
@@ -63,6 +67,8 @@ describe('GET /api/cron/claim-read-warm', () => {
     expect(await response.json()).toEqual({ mode: 'probe', ok: true, cases: [] });
     expect(runClaimReadProbe).toHaveBeenCalledTimes(1);
     expect(runClaimReadWarm).not.toHaveBeenCalled();
+    expect(defaultClaimReader).toHaveBeenCalledWith('adaptive');
+    expect(warmClaimReader).not.toHaveBeenCalled();
   });
 
   it('anything else warms, with the mode read from CLAIM_READER_MODE and both lanes', async () => {
@@ -72,7 +78,8 @@ describe('GET /api/cron/claim-read-warm', () => {
     expect(response.status).toBe(200);
     expect(runClaimReadWarm).toHaveBeenCalledTimes(1);
     expect(runClaimReadWarm.mock.calls[0]?.[0]).toMatchObject({ mode: 'shadow' });
-    expect(defaultClaimReader.mock.calls.map(([t]) => t)).toEqual(['adaptive', 'off']);
+    expect(warmClaimReader.mock.calls.map(([t]) => t)).toEqual(['adaptive', 'off']);
+    expect(defaultClaimReader).not.toHaveBeenCalled();
     expect(runClaimReadProbe).not.toHaveBeenCalled();
   });
 
