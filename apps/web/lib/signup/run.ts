@@ -1180,6 +1180,7 @@ async function runOneShotAsk(
           activityKey: decision.activityKey,
           providerHost,
           now: input.now,
+          offerId: offer.id,
         });
         if (prepared.action === 'ask') {
           const language = await readParentLanguage(database, {

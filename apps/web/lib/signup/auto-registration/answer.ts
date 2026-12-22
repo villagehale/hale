@@ -7,7 +7,7 @@ import { grantAnsweredFields } from '../consent';
 import { slotsToGrant } from './fill';
 import { advance } from './flow';
 import { isKnown } from './memory';
-import { rememberFamilyField, rememberSignupFact } from './memory-store';
+import { rememberFamilyField, rememberSignupFact, satisfyPlanWaiver } from './memory-store';
 import {
   defaultAskClient,
   readFieldAnswer,
@@ -92,7 +92,7 @@ export async function answerParkedAuto(
       });
       return { kind: 'reply', reply: quiet() };
     }
-    const memory = await rememberSignupFact(database, {
+    const remembered = await rememberSignupFact(database, {
       familyId: input.familyId,
       childId: parked.childId,
       parentUserId: input.parentUserId,
@@ -100,6 +100,11 @@ export async function answerParkedAuto(
       text,
       now: input.now,
     });
+    const memory = await satisfyPlanWaiver(
+      database,
+      { familyId: input.familyId, offerId: parked.offerId, now: input.now },
+      remembered,
+    );
     const next = advance(parked.persisted.state, {
       type: 'page_field_answered',
       key: pageField.key,
@@ -120,13 +125,18 @@ export async function answerParkedAuto(
     });
     return { kind: 'reply', reply: quiet() };
   }
-  const memory = await rememberFamilyField(database, {
+  const remembered = await rememberFamilyField(database, {
     familyId: input.familyId,
     childId: parked.childId,
     parentUserId: input.parentUserId,
     update,
     now: input.now,
   });
+  const memory = await satisfyPlanWaiver(
+    database,
+    { familyId: input.familyId, offerId: parked.offerId, now: input.now },
+    remembered,
+  );
   if (parked.authorizingMessageId) {
     await grantAnsweredFields(database, {
       familyId: input.familyId,

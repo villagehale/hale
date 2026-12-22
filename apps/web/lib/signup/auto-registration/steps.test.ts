@@ -6,7 +6,14 @@ import { decryptWithDek, encryptWithDek } from '../credentials/envelope';
 import { storeGeneratedAccount } from './account';
 import { emptyCaptcha, noteCaptcha, solverDecision } from './captcha';
 import { advance, autoActionAudit, decideAutoStep, freshAutoRun, parentActionsCount } from './flow';
-import { blankMemory, isKnown, nextAsk, remember, requiredFromPage } from './memory';
+import {
+  blankMemory,
+  isKnown,
+  memoryWithPlanWaiver,
+  nextAsk,
+  remember,
+  requiredFromPage,
+} from './memory';
 import { accountUsernameFor } from './page-fit';
 import { readGmailVerification } from './verify-gmail';
 import {
@@ -100,6 +107,26 @@ describe('memory-first fill', () => {
     ]);
     expect(requiredFromPage('<form>child name</form>', true)).toContain('street_address');
     expect(requiredFromPage('<form>child name</form>', false)).not.toContain('street_address');
+  });
+
+  it('skips the waiver ask when the plan already accepted it', () => {
+    const memory = { ...complete(), waiverAccepted: null };
+    expect(nextAsk(memory, ALL, [])).toBe('waiver');
+    const accepted = memoryWithPlanWaiver(memory, true);
+    expect(isKnown(accepted, 'waiver')).toBe(true);
+    expect(nextAsk(accepted, ALL, [])).toBeNull();
+    const step = decideAutoStep({
+      state: freshAutoRun(),
+      memory: accepted,
+      required: ALL,
+      alreadyApproved: true,
+    });
+    expect(step.effect).toEqual({ type: 'create_account' });
+    expect(step.state.pendingField).toBeNull();
+    expect(memoryWithPlanWaiver(memory, false).waiverAccepted).toBeNull();
+    expect(memoryWithPlanWaiver({ ...memory, waiverAccepted: false }, true).waiverAccepted).toBe(
+      false,
+    );
   });
 });
 

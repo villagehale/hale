@@ -535,6 +535,51 @@ describe('registration page redirect following', () => {
     await expect(pending).resolves.toEqual({ outcome: 'fetched', body: Buffer.from('shell') });
   });
 
+  it.each(['http://127.0.0.1/admin', 'http://169.254.169.254/latest/meta-data'])(
+    'refuses a followed redirect to %s and never requests it',
+    async (location) => {
+      const pending = createRegistrationPageBytesFetch(15_000, { followRedirects: true })(TORONTO);
+      latest().respond(response(302, { location }));
+      await expect(pending).resolves.toEqual({
+        outcome: 'refused',
+        reason: 'redirect_refused',
+        target: 'not_https',
+      });
+      expect(network.request).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('refuses a followed redirect to a private https host and never requests it', async () => {
+    const pending = createRegistrationPageBytesFetch(15_000, { followRedirects: true })(TORONTO);
+    latest().respond(response(302, { location: 'https://127.0.0.1/admin' }));
+    await expect(pending).resolves.toEqual({
+      outcome: 'refused',
+      reason: 'redirect_refused',
+      target: 'non_public_host',
+    });
+    expect(network.request).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops after three followed redirects and does not fetch a fourth hop', async () => {
+    const pending = createRegistrationPageBytesFetch(15_000, { followRedirects: true })(TORONTO);
+    const hops = [
+      `${TORONTO}?locale=en-US`,
+      `${TORONTO}?locale=en-US&hop=2`,
+      `${TORONTO}?locale=en-US&hop=3`,
+      `${TORONTO}?locale=en-US&hop=4`,
+    ];
+    for (const location of hops) {
+      latest().respond(response(302, { location }));
+      await flushMicrotasks();
+    }
+    await expect(pending).resolves.toMatchObject({ outcome: 'redirected' });
+    expect(network.request).toHaveBeenCalledTimes(4);
+    expect(network.request.mock.calls.map((call) => call[0])).toEqual([
+      TORONTO,
+      ...hops.slice(0, 3),
+    ]);
+  });
+
   it('refuses a redirect onto a disallowed host and never requests it', async () => {
     const pending = createRegistrationPageBytesFetch(15_000, { followRedirects: true })(TORONTO);
     latest().respond(response(302, { location: 'https://evil.example/phish-canary' }));

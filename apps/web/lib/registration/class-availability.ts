@@ -27,10 +27,11 @@ import {
  * VIL-337 · whether one class on ANY program page has room, read by the model and
  * checked by code against the page's own text.
  *
- * Built on VIL-423's live page reader: the bytes come only through the DNS-pinned,
- * never-redirecting fetcher {@link createLiveClassAvailabilityReader} constructs itself,
- * and every fact the model returns is a quote that must be on the page — the approach
- * `corroborationFailure` takes for dates. A count must also be printed inside its quote.
+ * Built on VIL-423's live page reader: the bytes come only through the DNS-pinned
+ * fetcher {@link createLiveClassAvailabilityReader} constructs itself, which follows a
+ * few re-validated redirects, and every fact the model returns is a quote that must be
+ * on the page — the approach `corroborationFailure` takes for dates. A count must also
+ * be printed inside its quote.
  *
  * Only `read` carries a state. A challenge page is `refused`, never a full class, and a
  * reading code cannot back is `unknown`: neither can satisfy the "was full" a transition
@@ -428,14 +429,15 @@ export async function extractClassAvailability(
   return withoutMark(isEnabled('untrusted-field-marking'), value);
 }
 
-/** The one production reader. The fetch port is the DNS-pinned fetcher that never
- * follows a redirect, built here so no caller can hand in another. */
+/** The one production reader. The fetch port is the DNS-pinned fetcher that follows a
+ * few re-validated redirects, built here so no caller can hand in another. ActiveNet
+ * detail pages answer 302 to the same URL with `?locale=` added. */
 export function createLiveClassAvailabilityReader(
   client: AgentClient,
   timeoutMs?: number,
 ): ClassAvailabilityReader {
   return createClassAvailabilityReader({
-    fetchBody: createRegistrationPageBytesFetch(timeoutMs),
+    fetchBody: createRegistrationPageBytesFetch(timeoutMs, { followRedirects: true }),
     extract: (query, pageText) => extractClassAvailability(query, pageText, client),
   });
 }
