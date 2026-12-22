@@ -948,6 +948,25 @@ export function mergeChildFacts(
   return next;
 }
 
+/**
+ * Ages the text itself stated stay, even when the model returned only some of
+ * them. A stored age that the text did not state is left alone, and nothing is
+ * appended unless every stored age matches one the text stated.
+ */
+export function addAgesTheTextStated(
+  stored: readonly ExtractedChild[],
+  stated: readonly ExtractedChild[],
+): ExtractedChild[] {
+  if (stated.length <= stored.length) return stored.map((child) => ({ ...child }));
+  const unused = stated.map((child) => ({ ...child }));
+  for (const row of stored) {
+    const index = unused.findIndex((child) => child.ageMonths === row.ageMonths);
+    if (index < 0) return stored.map((child) => ({ ...child }));
+    unused.splice(index, 1);
+  }
+  return [...stored.map((child) => ({ ...child })), ...unused];
+}
+
 function foldName(value: string): string {
   return value
     .normalize('NFD')

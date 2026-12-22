@@ -175,6 +175,12 @@ function months(n: number, precision: 'years' | 'months'): ExtractedChild | null
   return child(n, precision);
 }
 
+/** Weeks become months, and a newborn under one month is still one month. */
+function weeks(n: number): ExtractedChild | null {
+  if (!Number.isInteger(n) || n < 1 || n > MAX_CHILD_AGE * 52) return null;
+  return months(Math.max(1, Math.round((n * 12) / 52)), 'months');
+}
+
 interface AgeHit {
   start: number;
   end: number;
@@ -237,6 +243,16 @@ export function readColdStartAges(text: string): { children: ExtractedChild[]; r
     5,
     (match) => {
       const one = months(Number(match[1]) * 12 + 6, 'months');
+      return one ? [one] : null;
+    },
+    hits,
+  );
+  pushHits(
+    text,
+    /(?<!\d)(\d{1,2})\s*(?:weeks?(?:-?\s*old)?|semaines?)\b/gi,
+    4,
+    (match) => {
+      const one = weeks(Number(match[1]));
       return one ? [one] : null;
     },
     hits,
@@ -697,6 +713,52 @@ function hintChildren(hint: ColdStartHint | undefined): ExtractedChild[] {
   });
 }
 
+/**
+ * A hinted city that the text uses only as one side of a cross street is not
+ * where they live. "We live in O'Connor" still places them.
+ */
+function placeWords(text: string): string[] {
+  const words: string[] = [];
+  let current = '';
+  const folded = text
+    .normalize('NFD')
+    .replace(/\p{M}+/gu, '')
+    .toLowerCase();
+  for (const ch of folded) {
+    if (/[\p{L}\p{N}'’.-]/u.test(ch)) {
+      current += ch;
+      continue;
+    }
+    if (current) words.push(current);
+    if (ch === '&') words.push('&');
+    current = '';
+  }
+  if (current) words.push(current);
+  return words;
+}
+
+export function cityOnlyAsCrossStreet(city: string, text: string): boolean {
+  const name = city.trim();
+  if (name.length < 2 || text.trim() === '') return false;
+  const nameWords = placeWords(name);
+  if (nameWords.length === 0) return false;
+  const words = placeWords(text);
+  const conjunction = (word: string | undefined) => word === 'and' || word === '&' || word === 'et';
+  const locative = (word: string | undefined) =>
+    word === 'in' || word === 'near' || word === 'from' || word === 'at' || word === 'dans';
+  let paired = false;
+  for (let i = 0; i <= words.length - nameWords.length; i += 1) {
+    if (!nameWords.every((word, offset) => words[i + offset] === word)) continue;
+    const before = words[i - 1];
+    if (locative(before)) return false;
+    const after = words[i + nameWords.length];
+    const pairedAfter = conjunction(after) && Boolean(words[i + nameWords.length + 1]);
+    const pairedBefore = conjunction(before) && i >= 2;
+    if (pairedAfter || pairedBefore) paired = true;
+  }
+  return paired;
+}
+
 /** City, postal, and ages from one text. A model hint fills only what the text did not. */
 export async function readColdStartMessage(
   text: string,
@@ -727,7 +789,7 @@ export async function readColdStartMessage(
       placeStatus: 'known',
     };
   }
-  if (hint?.city?.trim()) {
+  if (hint?.city?.trim() && !cityOnlyAsCrossStreet(hint.city, text)) {
     const hinted = await lookupCity(hint.city.trim(), hint.region ?? null, only);
     if (hinted.status === 'known') {
       return {
