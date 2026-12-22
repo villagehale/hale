@@ -569,7 +569,44 @@ describe('the village intro lane and the lanes behind it', () => {
     ]);
     expect((await approvalHandler(pending).handle(DB, turn('YES INTRO'))).claimed).toBe(false);
     expect(pending.approved).toEqual([]);
-    expect((await villageIntroHandler(introDeps).handle(DB, turn('YES INTRO'))).claimed).toBe(true);
+    expect(
+      (
+        await villageIntroHandler(introDeps).handle(
+          DB,
+          turn('YES INTRO', { resolved: placed('intro_proposal', 'card-1') }),
+        )
+      ).claimed,
+    ).toBe(true);
+  });
+
+  it('does not claim a group-chat no when no intro ask is open', async () => {
+    const deps: VillageIntroReplyDeps = {
+      ...introDeps,
+      consent: {
+        read: async () => ({ verdict: 'no', target: 'discoverability' }),
+      },
+      discoverabilityStanding: async () => 'granted' as const,
+    };
+    expect(
+      (await villageIntroHandler(deps).handle(DB, turn('No, just me for now.'))).claimed,
+    ).toBe(false);
+  });
+
+  it('does not claim a distance complaint when no intro ask is open', async () => {
+    const deps: VillageIntroReplyDeps = {
+      ...introDeps,
+      consent: {
+        read: async () => ({ verdict: 'yes', target: 'proposal' }),
+      },
+    };
+    expect(
+      (
+        await villageIntroHandler(deps).handle(
+          DB,
+          turn('Those are both really really far, I am in the east end.'),
+        )
+      ).claimed,
+    ).toBe(false);
   });
 
   it('does not read intro consent when Hale is not waiting on an intro from this parent', async () => {

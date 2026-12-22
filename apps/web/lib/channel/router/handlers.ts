@@ -207,11 +207,17 @@ export function villageIntroHandler(deps: VillageIntroReplyDeps): DeterministicH
     },
     async handle(database: Database, ctx: HandlerContext): Promise<HandlerVerdict> {
       const resolved = introKeywordFrom(ctx);
+      // The router calls handle on every turn. detects() already refuses a text when
+      // no intro ask is open, but handle is what claims. A consent read that mistakes
+      // an ordinary sentence for an intro answer must not take the turn when Hale is
+      // not waiting on an intro.
+      //
       // After the resolver already ran and did not place this reply (not_answerable /
       // no_target), intros must not re-read the words as a GRANT — that is the
       // go-find-it misroute. A REVOCATION still has to land while an intro ask is
       // open, or a family that said "no intros" stays discoverable until the ask ages out.
-      if (!resolved && introAskOutstanding(await ctx.openQuestions())) {
+      if (!resolved) {
+        if (!introAskOutstanding(await ctx.openQuestions())) return { claimed: false };
         const lastHale = await lastHaleOutboundBody(database, ctx);
         const keyword = await readIntroKeyword(deps.consent, ctx.body, lastHale);
         if (!keyword || keyword.granted) return { claimed: false };
