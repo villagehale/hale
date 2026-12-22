@@ -25,6 +25,7 @@ import {
   dropQuestionSentences,
   friendReadProblem,
   friendReplySchemaForTurn,
+  friendComposePrompt,
   friendVoiceContext,
   friendVoiceSystem,
   friendWeekAction,
@@ -3542,6 +3543,21 @@ describe('kat walk', () => {
     schedule: true,
     coparent: true,
   } as const;
+
+  it('a lit Kat walk ends the onboarding prompt, including a find turn', async () => {
+    const kat = (await loadCronSkill('intake-kat-walk')).instructions;
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    const recorded = await friendVoiceSystem(
+      { step: 'activities', householdGroup: 'claimed' },
+      false,
+    );
+    const live = await friendComposePrompt({ step: 'activities', householdGroup: 'claimed' }, false);
+    expect(recorded.system.endsWith(kat)).toBe(true);
+    expect(live.system.endsWith(kat)).toBe(true);
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', undefined);
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', undefined);
+  });
 
   it('leaves the access script off the lit turn and on the dark one', async () => {
     const email = blank({ step: 'email', checklist: open });
