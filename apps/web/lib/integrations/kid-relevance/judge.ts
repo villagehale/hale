@@ -50,8 +50,8 @@ import {
  * unchanged item costs nothing and the stored hash confirms no guessed title. A `parent` row is the parent's own word ("that's mine") and is never
  * re-judged or overwritten by a model upsert.
  *
- * Privacy (rule #1): the model sees titles, places and senders; the table stores none of
- * them. A reason is stored only for a non-teen kid verdict, and not when it is long or
+ * Privacy (rule #1): the model sees titles, places and senders; for Gmail the title is
+ * the capped plain-text body. The table stores none of them. A reason is stored only for a non-teen kid verdict, and not when it is long or
  * repeats the item's title, place or sender. A teenager's item carries
  * its child id and no reason; a kid item tied to no named child keeps no reason when the
  * family has a teenager.

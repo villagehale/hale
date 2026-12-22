@@ -39,9 +39,10 @@ import {
  * Flagged first pass in front of the kid-relevance judge.
  *
  * Jev (`typesafe-ai/jev` on the AI Gateway) reads the skill file (rule #2) and one
- * item. The item text is the title, the place and the sender. Children and
- * notMineHints are family context the skill already requires, not mailbox content.
- * No body is sent. There is no keyword list. A kid verdict always escalates, because
+ * item. The item text is the title, the place and the sender. For Gmail the title
+ * is the plain-text body the screen fetched, capped, not the subject or the snippet.
+ * Children and notMineHints are family context the skill already requires, not
+ * mailbox content. There is no keyword list. A kid verdict always escalates, because
  * the cheap choice cannot return `proactive` and a due-prompt must stay don't-text.
  * An adult or unsure verdict under 0.5, or a timeout, escalates too. Gemini 4 on
  * GCP returns the full verdict. If that judge is not usable, the current judge runs.
@@ -154,7 +155,7 @@ export async function hybridPassPredicate(
   return (item) => live && item.source !== 'group';
 }
 
-/** The Jev question for one item. `state` is the skill input, one item, no body. */
+/** The Jev question for one item. `state` is the skill input, one item. For Gmail the item text is the capped plain-text body. */
 export function firstPassJevRequest(
   instructions: string,
   state: KidSkillInput,

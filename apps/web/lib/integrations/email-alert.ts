@@ -783,7 +783,8 @@ export async function alertParentForEmail(
   const scope = await readFamilyScope(familyId, { ...input.envelope, messageId }, ports);
   if (!laneEnabled('email_alert')) return { alert: 'lane_off', booking: null, going: null };
   if (scope === 'held') return { alert: 'classifier_failed', booking: null, going: null };
-  if (scope !== 'kid') return { alert: 'not_about_the_kids', booking: null, going: null };
+  if (!familyScopeContinues(scope))
+    return { alert: 'not_about_the_kids', booking: null, going: null };
 
   let classification: SentinelClassification;
   try {
@@ -2070,6 +2071,14 @@ async function readFamilyScope(
     );
     return 'held';
   }
+}
+
+/**
+ * Only `kid` continues into a parent text. `adult` and `unsure` are silence.
+ * `held` is checked first and is not a verdict the parent hears.
+ */
+export function familyScopeContinues(scope: 'kid' | 'adult' | 'unsure' | 'held'): boolean {
+  return scope === 'kid';
 }
 
 /** Lane off: write a verdict for every envelope this sweep was handed, and send nothing. */

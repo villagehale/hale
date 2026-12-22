@@ -478,8 +478,15 @@ describe('a booking with no judge', () => {
 describe('a booking the kid judge calls a family trip', () => {
   it('writes the trip when no child is named and the judge says it is the family', async () => {
     const spy = ports({ childEvidence: 'none' });
-    spy.ports.screenFamily = async () => 'kid';
+    const seen: string[] = [];
+    spy.ports.screenFamily = async (_envelope, body) => {
+      seen.push(body);
+      return 'kid';
+    };
     expect(await run(spy)).toEqual(['trip_written']);
+    expect(seen).toEqual([
+      'Toronto to New York, Sep 12, return Sep 15. Passengers: SARAH CHEN, MIA CHEN.',
+    ]);
     const [trip] = await database.select().from(schema.familyTrips);
     expect(trip?.childEvidence).toBe('household_fit');
     const [noticed] = await auditRows('travel_trip_noticed');

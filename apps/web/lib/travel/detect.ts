@@ -250,16 +250,20 @@ export interface TravelDetectPorts {
   timeZone(parentUserId: string): Promise<string>;
   /**
    * The kid-item classifier, asked only when the extraction found no child on the
-   * booking. `kid` writes the trip as a household-fit family lodging. Anything else
-   * stays `no_child_evidence`. `held` is `scope_unjudged` and writes nothing.
-   * Unset keeps the old rule: no child evidence, no row.
+   * booking. It is handed the plain-text body already fetched for extraction, not
+   * the subject and snippet. `kid` writes the trip as a household-fit family lodging.
+   * Anything else stays `no_child_evidence`. `held` is `scope_unjudged` and writes
+   * nothing. Unset keeps the old rule: no child evidence, no row.
    */
-  screenFamily?(envelope: {
-    messageId: string;
-    subject: string;
-    from: string;
-    snippet: string;
-  }): Promise<'kid' | 'adult' | 'unsure' | 'held'>;
+  screenFamily?(
+    envelope: {
+      messageId: string;
+      subject: string;
+      from: string;
+      snippet: string;
+    },
+    body: string,
+  ): Promise<'kid' | 'adult' | 'unsure' | 'held'>;
 }
 
 export interface TravelDetectInput {
@@ -412,7 +416,7 @@ async function detectOne(
   if (childEvidence === 'none' && ports.screenFamily) {
     let scope: 'kid' | 'adult' | 'unsure' | 'held';
     try {
-      scope = await ports.screenFamily(envelope);
+      scope = await ports.screenFamily(envelope, body);
     } catch (err) {
       console.error(
         { familyId, err: err instanceof Error ? err.constructor.name : 'unknown' },

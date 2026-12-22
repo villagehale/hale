@@ -53,6 +53,7 @@ import {
   katEmailAlertClient,
 } from '~/lib/integrations/kat-alert-model';
 import { connectorItemScope } from '~/lib/integrations/kid-relevance/judge';
+import { gmailScreenInput, readGmailScreen } from '~/lib/integrations/kid-relevance/screen-mail';
 import {
   type ActiveConnectorConnection,
   type SweepableConnectorConnection,
@@ -350,22 +351,18 @@ function travelDetectPorts(
     // member — child or parent — whose name belongs there.
     householdNames: () => reader.householdNames(database, familyId),
     timeZone: (parentUserId) => buildOutboundGatePorts(database).parentTimeZone(parentUserId),
-    screenFamily: (envelope: {
-      messageId: string;
-      subject: string;
-      from: string;
-      snippet: string;
-    }) =>
-      scopeOrHold(database, {
+    // detect.ts already holds the plain body. gmailScreenInput is the only builder of
+    // the text the judge reads. The sweep reaches that same function through readGmailScreen.
+    screenFamily: (envelope, body) => {
+      const screen = gmailScreenInput(body, envelope.from);
+      return judgeGmailScreen(database, {
         familyId,
         integrationId,
-        source: 'gmail',
-        itemKey: envelope.messageId,
-        title: [envelope.subject, envelope.snippet].filter(Boolean).join(' ').slice(0, 500),
-        sender: envelope.from,
-        now: new Date(),
-        deadline: new Date(Date.now() + 20_000),
-      }),
+        messageId: envelope.messageId,
+        from: screen.sender ?? '',
+        title: screen.title,
+      });
+    },
   };
 }
 
@@ -477,14 +474,37 @@ function calendarKidJudge(injected?: AgentClient):
 }
 
 function kidJudgeClient(): AgentClient {
-  // Main has no #1922 `kidRelevanceJudgeEnv`. Pin Gemini 4 on GCP and refuse
-  // Bedrock failover so the email and calendar kid judge cannot leave GCP.
+  // Pin Gemini 4 on GCP and refuse Bedrock failover so the email and calendar
+  // kid judge cannot leave GCP.
   kidJudgeAnthropic ??= budgetedAnthropic(KID_JUDGE_CLIENT_OPTIONS, {
     stage: 'classify_event',
     env: katAlertRouteEnv(),
     failover: false,
   });
   return kidJudgeAnthropic;
+}
+
+/** The family judge for one Gmail message. `title` is the capped plain-text body. */
+function judgeGmailScreen(
+  database: Database,
+  input: {
+    familyId: string;
+    integrationId: string;
+    messageId: string;
+    from: string;
+    title: string;
+  },
+): ReturnType<typeof connectorItemScope> {
+  return scopeOrHold(database, {
+    familyId: input.familyId,
+    integrationId: input.integrationId,
+    source: 'gmail',
+    itemKey: input.messageId,
+    title: input.title,
+    sender: input.from,
+    now: new Date(),
+    deadline: new Date(Date.now() + 20_000),
+  });
 }
 
 /** No key is not a keyword fallback. The item stays unjudged and the next sweep asks. */
@@ -657,25 +677,31 @@ export function emailAlertPorts(
     judgeAppointment: (facts, family) =>
       composeAppointmentJudgment(katEmailAlertClient(), facts, family, facts.email.kind),
     rereadEnvelope: (messageId) => readGmailAlertEnvelope(googleGetFetch, accessToken, messageId),
-    screenFamily: (envelope: {
-      subject: string;
-      from: string;
-      snippet: string;
-      messageId: string;
-    }) => {
+    screenFamily: async (envelope) => {
       if (!integrationId) {
         console.info({ familyId }, 'email alert: no connection, not surfaced');
-        return Promise.resolve('held' as const);
+        return 'held';
       }
-      return scopeOrHold(database, {
+      if (!modelConfigured()) {
+        return scopeOrHold(database, {
+          familyId,
+          integrationId,
+          source: 'gmail',
+          itemKey: envelope.messageId,
+          title: '',
+          sender: envelope.from,
+          now: new Date(),
+          deadline: new Date(Date.now() + 20_000),
+        });
+      }
+      const screen = await readGmailScreen(envelope.messageId, accessToken, googleGetFetch);
+      if (screen === 'held') return 'held';
+      return judgeGmailScreen(database, {
         familyId,
         integrationId,
-        source: 'gmail',
-        itemKey: envelope.messageId,
-        title: [envelope.subject, envelope.snippet].filter(Boolean).join(' ').slice(0, 500),
-        sender: envelope.from,
-        now: new Date(),
-        deadline: new Date(Date.now() + 20_000),
+        messageId: envelope.messageId,
+        from: screen.sender ?? '',
+        title: screen.title,
       });
     },
   };

@@ -76,6 +76,13 @@ async function gmailEvent(
   });
 }
 
+function screenedBody(messageId: string) {
+  return {
+    title: `screened body for ${messageId}`,
+    sender: 'clerk@example.test',
+  };
+}
+
 function run(
   client: AgentClient,
   familyId: string,
@@ -85,7 +92,11 @@ function run(
   return rejudgeGmailVerdicts(
     db.database,
     { since: SINCE, cap: 40, now: NOW, deadline: DEADLINE, familyId, ...over },
-    { client, ...ports },
+    {
+      client,
+      readMessage: async ({ messageId }) => screenedBody(messageId),
+      ...ports,
+    },
   );
 }
 
@@ -107,6 +118,22 @@ afterAll(async () => {
 });
 
 describe('rejudgeGmailVerdicts', () => {
+  it('does not judge a stored subject and snippet when the body cannot be read', async () => {
+    const family = await familyWithGmail();
+    await gmailEvent(family.familyId, 'm-stored-only', new Date('2026-12-08T12:00:00.000Z'), {
+      subject: 'Saturday practice',
+      from: 'coach@example.test',
+      snippet: 'bring shoes',
+    });
+    const judge = scriptedJudge();
+
+    const counts = await run(judge.client, family.familyId, {}, { readMessage: undefined });
+
+    expect(counts.judged).toBe(0);
+    expect(counts.noText).toBe(1);
+    expect(judge.calls).toEqual([]);
+  });
+
   it('a second run judges nothing and does not call the client', async () => {
     const family = await familyWithGmail();
     await gmailEvent(family.familyId, 'm-old', new Date('2026-12-08T12:00:00.000Z'), {
@@ -122,6 +149,13 @@ describe('rejudgeGmailVerdicts', () => {
 
     expect(first.judged).toBe(1);
     expect(first.kid).toBe(1);
+    expect(judge.calls[0]?.items.map((item) => item.text).join(' ')).toContain(
+      'screened body for m-old',
+    );
+    expect(judge.calls[0]?.items.map((item) => item.text).join(' ')).not.toContain(
+      'Saturday practice',
+    );
+    expect(judge.calls[0]?.items.map((item) => item.text).join(' ')).not.toContain('bring shoes');
     expect(callsAfterFirst).toBe(1);
     expect(second.judged).toBe(0);
     expect(second.considered).toBe(0);
@@ -149,9 +183,17 @@ describe('rejudgeGmailVerdicts', () => {
     const second = await run(judge.client, family.familyId, { cap: 1 });
 
     expect(first.judged).toBe(1);
-    expect(judge.calls[0]?.items.map((item) => item.text).join(' ')).toContain('Saturday practice');
+    expect(judge.calls[0]?.items.map((item) => item.text).join(' ')).toContain(
+      'screened body for m-older',
+    );
+    expect(judge.calls[0]?.items.map((item) => item.text).join(' ')).not.toContain(
+      'Saturday practice',
+    );
     expect(second.judged).toBe(1);
-    expect(judge.calls[1]?.items.map((item) => item.text).join(' ')).toContain('Piano lesson');
+    expect(judge.calls[1]?.items.map((item) => item.text).join(' ')).toContain(
+      'screened body for m-newer',
+    );
+    expect(judge.calls[1]?.items.map((item) => item.text).join(' ')).not.toContain('Piano lesson');
     const keys = await db.database
       .select({ itemKey: schema.kidRelevanceVerdicts.itemKey })
       .from(schema.kidRelevanceVerdicts)
@@ -177,7 +219,12 @@ describe('rejudgeGmailVerdicts', () => {
 
     expect(again.judged).toBe(1);
     expect(second.calls).toHaveLength(1);
-    expect(second.calls[0]?.items.map((item) => item.text).join(' ')).toContain('Piano lesson');
+    expect(second.calls[0]?.items.map((item) => item.text).join(' ')).toContain(
+      'screened body for m-new',
+    );
+    expect(second.calls[0]?.items.map((item) => item.text).join(' ')).not.toContain(
+      'screened body for m-stored',
+    );
     expect(second.calls[0]?.items.map((item) => item.text).join(' ')).not.toContain(
       'Saturday practice',
     );
@@ -274,15 +321,19 @@ describe('rejudgeGmailVerdicts', () => {
       {
         listMessages: async () => ({ ids: ['from-list'], truncated: false }),
         readMessage: async () => ({
-          subject: 'Saturday practice',
-          from: 'coach@example.test',
-          snippet: 'bring shoes',
+          title: 'the body only, past any snippet',
+          sender: 'clerk@example.test',
         }),
       },
     );
 
     expect(counts.judged).toBe(1);
-    expect(judge.calls[0]?.items.map((item) => item.text).join(' ')).toContain('Saturday practice');
+    expect(judge.calls[0]?.items.map((item) => item.text).join(' ')).toContain(
+      'the body only, past any snippet',
+    );
+    expect(judge.calls[0]?.items.map((item) => item.text).join(' ')).not.toContain(
+      'Saturday practice',
+    );
     const [verdict] = await db.database
       .select({ itemKey: schema.kidRelevanceVerdicts.itemKey })
       .from(schema.kidRelevanceVerdicts)
