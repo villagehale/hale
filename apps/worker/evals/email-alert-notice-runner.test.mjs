@@ -65,6 +65,8 @@ describe('the email-alert notice eval', () => {
     const { status, out } = await run(['--cached-only']);
     expect(out).toContain('PASS  gym-moved-after-same-openings');
     expect(out).toContain('PENDING  earlyon-holiday-dinner-tonight');
+    expect(out).toContain('PENDING  incident-vendor-unknown-unclear');
+    expect(out).toContain('PENDING  incident-parent-self-mail-unclear');
     expect(out).not.toMatch(/^FAIL /m);
     expect(out).toContain('live API calls this run: 0');
     expect(status).toBe(0);

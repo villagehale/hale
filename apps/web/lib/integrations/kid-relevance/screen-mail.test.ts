@@ -193,6 +193,30 @@ describe('readGmailScreen', () => {
     expect(screen.sender).toBe(fixture.sender);
   });
 
+  it('reads the HTML when the plain part is a stub', async () => {
+    const googleFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        payload: {
+          mimeType: 'multipart/alternative',
+          headers: [{ name: 'From', value: 'pass@kidscity.example' }],
+          parts: [
+            { mimeType: 'text/plain', body: { data: b64url('email server blocked HTML') } },
+            {
+              mimeType: 'text/html',
+              body: { data: b64url('<p>Kids City pass and QR for Saturday</p>') },
+            },
+          ],
+        },
+      }),
+    }) as unknown as GoogleFetch;
+    await expect(readGmailScreen('stub-1', 'token', googleFetch)).resolves.toEqual({
+      title: 'Kids City pass and QR for Saturday',
+      sender: 'pass@kidscity.example',
+    });
+  });
+
   it('decodes an html-only body before the screen sees it', async () => {
     const googleFetch = vi.fn().mockResolvedValue({
       ok: true,

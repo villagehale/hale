@@ -187,7 +187,8 @@ export interface GmailAlertEnvelope {
 export const EMAIL_ALERT_OUTCOMES = [
   'sent',
   'not_parenting',
-  /** The extraction or the notice writer could not tell what the email was about. */
+  /** The extraction or the notice writer could not tell what the email was about.
+   * `unclearStep` on the result names which of those two it was. */
   'unclear',
   /** The notice writer judged the email is not about this family's children. */
   'not_about_the_kids',
@@ -341,6 +342,12 @@ export interface EmailAlertResult {
    * rule #1 wants readable in both flag states.
    */
   going: GoingOutcome | null;
+  /**
+   * Which step produced `unclear`. Null on every other outcome. An extraction
+   * `kind: unclear` now reaches the writer; a remaining `unclear` alert is the
+   * writer's `clear: false`, recorded as `notice_writer`.
+   */
+  unclearStep?: 'extraction' | 'notice_writer' | null;
 }
 
 export const EMAIL_ALERT_TEMPLATE_KEY = 'connector:email_alert';
@@ -814,12 +821,14 @@ export async function alertParentForEmail(
   if (classification.status !== 'classified' || extraction === null) {
     return { alert: 'not_parenting', booking: null, going: null };
   }
-  // The extraction's own verdict that it could not tell what changed. Nothing true and
-  // specific is left to say, so nothing is said.
+  // The extraction could not name a schedule change. The kid screen already kept
+  // this email, so the writer decides from the facts and the body. A product
+  // order, a pass, or a reservation the reading step called unclear is not
+  // silence by itself.
   const kind = extraction.kind;
   const quiet = quietBeforeWriting(extraction);
-  if (kind === 'unclear' || quiet === 'unclear') {
-    return { alert: 'unclear', booking: null, going: null };
+  if (kind === 'unclear') {
+    console.info({ familyId, unclearStep: 'extraction' }, 'email alert: extraction unclear, writer decides');
   }
 
   // ONE read of the flag per envelope, threaded into every call below rather than read
@@ -1114,8 +1123,11 @@ export async function alertParentForEmail(
   // Teen and private mail stay facts-only. Fetch failure is facts-only, not silence.
   // The string lives until writeNotice returns, then this frame drops it.
   let body: string | null = null;
+  // An unclear reading has no schedule facts for the writer to stand on, so the
+  // body is handed over even when EMAIL_ALERT_BODY_ENABLED is off. Teen mail
+  // stays facts-only either way.
   if (
-    emailAlertBodyEnabled() &&
+    (emailAlertBodyEnabled() || extraction.kind === 'unclear') &&
     ports.readAlertBody &&
     !extraction.teenContent &&
     !teenAttributed
@@ -1143,6 +1155,7 @@ export async function alertParentForEmail(
       return { alert: 'clash_unwritten', booking: null, going: null };
     }
     console.info({ familyId, outcome: notice.why }, 'email alert: nothing sent');
+    if (notice.why === 'unclear') return unclearAlert(familyId, 'notice_writer');
     return { alert: NOT_SENT[notice.why], booking: null, going: null };
   }
 
@@ -1651,6 +1664,15 @@ const NOT_SENT: Record<Extract<EmailAlertNotice, { send: false }>['why'], EmailA
   unwritten: 'notice_unwritten',
 };
 
+/** Names the step that could not tell, without the email's words (rule #1). */
+function unclearAlert(
+  familyId: string,
+  step: 'extraction' | 'notice_writer',
+): EmailAlertResult {
+  console.info({ familyId, unclearStep: step }, 'email alert: unclear');
+  return { alert: 'unclear', booking: null, going: null, unclearStep: step };
+}
+
 /**
  * An email about an occasion the family already holds, which does not change it: no
  * text, no offer, no channel row. A receipt still becomes its booking row, through the
@@ -2115,6 +2137,7 @@ function logSweepOutcomes(
         alert: result.alert,
         booking: result.booking,
         going: result.going,
+        unclearStep: result.unclearStep ?? null,
         skip: sweepSkip(result),
       },
       'gmail sweep: envelope outcome',
@@ -2175,6 +2198,7 @@ async function recordSweepOutcomes(
         alert: result.alert,
         booking: result.booking,
         going: result.going,
+        unclearStep: result.unclearStep ?? null,
         recordedAt: input.now,
       })),
     );

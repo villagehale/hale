@@ -79,6 +79,10 @@ describe('Kat alert model pin', () => {
     expect(spoken).toContain('katCalendarKidNoticeClient()');
     expect(spoken).toContain('request.purpose === CALENDAR_KID_CHANGE');
     expect(sync).not.toContain('pipelineClient()');
+    const hybrid = readFileSync(new URL('./kid-relevance/hybrid.ts', import.meta.url), 'utf8');
+    expect(hybrid).toContain("result.choice === 'unsure'");
+    expect(hybrid).toContain('gemini:gemini-4-hydrogen');
+    expect(hybrid).not.toMatch(/bedrock:|claude-haiku|claude-sonnet/);
     expect(sync).toContain('extractTravelBooking(input, katEmailAlertClient())');
     expect(sync).toContain('createKatAlertClient(EVENT_NOTES_CLIENT_OPTIONS');
 

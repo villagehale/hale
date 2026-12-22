@@ -7,7 +7,9 @@ import { fetchGmailPlainMessage } from '~/lib/sentinel/fetch-body';
  * The sweep stores a metadata envelope, so the old screen was subject plus snippet
  * cut at 500 characters. The body was fetched only after a `kid` verdict, which
  * these messages never earned, so a date correction near 2,000 characters and a
- * party line near 3,000 never reached the model.
+ * party line near 3,000 never reached the model. `fetchGmailPlainMessage` reads
+ * HTML when the plain part is a stub, and one PDF when the body still has no
+ * useful content.
  *
  * 8,000 characters, from the start. That is the top of the 6–8k band: it keeps
  * those two offsets with the opening of the message still attached, and it is

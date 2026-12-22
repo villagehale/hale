@@ -1,5 +1,10 @@
 import { type AgentClient, SPARSE_CACHE_TTL, pickLane } from '@hale/agent';
-import { type Database, familyEventForParent, schema } from '@hale/db';
+import {
+  type Database,
+  familyEventForParent,
+  householdRemovedFamilyEvent,
+  schema,
+} from '@hale/db';
 import { TEENAGER_START_MONTHS } from '@hale/types';
 import { and, eq, gte, lt } from 'drizzle-orm';
 import { z } from 'zod';
@@ -201,7 +206,9 @@ function kept(row: Held, timeZone: string): KnownCommitment | null {
  * Commitments Hale already holds around this visit: calendar rows, bookings, and
  * an email Hale already told the parent about that did not become one of those.
  * An offer that belongs to a booking already in the list is not a second
- * commitment. The current email is not one of them.
+ * commitment. The current email is not one of them. A calendar row the parent
+ * deleted is not a commitment, and neither is a booking whose linked event was
+ * deleted, or an unlinked booking that starts when a deleted event started.
  */
 export async function loadKnownCommitments(
   database: Database,
@@ -217,7 +224,7 @@ export async function loadKnownCommitments(
   },
 ): Promise<KnownCommitment[]> {
   const span = windowFor(input.around, input.now);
-  const [events, bookings, offers] = await Promise.all([
+  const [events, removed, bookings, offers] = await Promise.all([
     database
       .select({
         id: schema.familyEvents.id,
@@ -228,12 +235,26 @@ export async function loadKnownCommitments(
         childId: schema.familyEvents.childId,
         calendarStanding: schema.familyEvents.calendarStanding,
         sensitive: schema.familyEvents.sensitive,
+        deletedAt: schema.familyEvents.deletedAt,
       })
       .from(schema.familyEvents)
       .where(
         and(
           eq(schema.familyEvents.familyId, input.familyId),
           familyEventForParent(input.parentUserId),
+          gte(schema.familyEvents.startsAt, span.start),
+          lt(schema.familyEvents.startsAt, span.end),
+        ),
+      ),
+    // familyEventForParent hides deleted rows, so the live read cannot see them.
+    // Their start times are how an unlinked booking for that visit is recognised.
+    database
+      .select({ startsAt: schema.familyEvents.startsAt })
+      .from(schema.familyEvents)
+      .where(
+        and(
+          eq(schema.familyEvents.familyId, input.familyId),
+          householdRemovedFamilyEvent(),
           gte(schema.familyEvents.startsAt, span.start),
           lt(schema.familyEvents.startsAt, span.end),
         ),
@@ -248,8 +269,10 @@ export async function loadKnownCommitments(
         messageId: schema.activityBookings.messageId,
         integrationId: schema.activityBookings.integrationId,
         cancelledAt: schema.activityBookings.cancelledAt,
+        eventId: schema.activityBookings.eventId,
         calendarChildId: schema.familyEvents.childId,
         calendarSensitive: schema.familyEvents.sensitive,
+        calendarDeletedAt: schema.familyEvents.deletedAt,
       })
       .from(schema.activityBookings)
       .leftJoin(
@@ -292,7 +315,12 @@ export async function loadKnownCommitments(
   const pair = (integrationId: string, messageId: string) => `${integrationId}\u0000${messageId}`;
   const livePairs = new Set(
     bookings
-      .filter((row) => row.cancelledAt === null && row.messageId !== input.messageId)
+      .filter(
+        (row) =>
+          row.cancelledAt === null &&
+          row.calendarDeletedAt === null &&
+          row.messageId !== input.messageId,
+      )
       .map((row) => pair(row.integrationId, row.messageId)),
   );
   // A provider cancellation withdraws the offer by expiry only. The booking row
@@ -302,8 +330,15 @@ export async function loadKnownCommitments(
       .filter((row) => row.cancelledAt !== null)
       .map((row) => pair(row.integrationId, row.messageId)),
   );
+  const deletedStarts = new Set(removed.map((row) => row.startsAt.getTime()));
   const held: Held[] = [];
   for (const row of events) {
+    // familyEventForParent already drops deleted rows. Kept as a guard if that
+    // reader ever widens.
+    if (row.deletedAt !== null) {
+      deletedStarts.add(row.startsAt.getTime());
+      continue;
+    }
     // An unanswered invite is not a commitment. A household row has no standing.
     if (row.calendarStanding === 'invited') continue;
     // A health row is left out, not named generically: the judge cannot tell a visit
@@ -324,6 +359,10 @@ export async function loadKnownCommitments(
   for (const row of bookings) {
     if (row.cancelledAt !== null || row.messageId === input.messageId) continue;
     if (row.calendarSensitive === true) continue;
+    // The parent took the visit off the calendar. The booking row was never
+    // cancelled, so cancelled_at alone would still call a later reminder "already told".
+    if (row.calendarDeletedAt !== null) continue;
+    if (row.eventId === null && deletedStarts.has(row.startsAt.getTime())) continue;
     // A booking has no child column. Its child is the one on the calendar row it was
     // added as. Without one it could be any child, so a family with a 13+ child, or
     // with no child on record, does not hear it named.

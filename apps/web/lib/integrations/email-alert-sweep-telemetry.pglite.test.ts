@@ -38,6 +38,7 @@ function ports(
 ): EmailAlertPorts {
   const writer = scriptedNoticeWriter({
     children: [{ id: CHILD_ID, name: 'Sebastian', ageInMonths: 72 }],
+    answer: { send: false, why: 'unclear' },
   });
   return {
     familyChildren: writer.familyChildren,
@@ -131,6 +132,9 @@ describe('email alert sweep telemetry', () => {
       .where(eq(schema.emailAlertSweepOutcomes.familyId, family.familyId));
 
     expect(rows.map((row) => row.alert).sort()).toEqual(['classifier_failed', 'unclear']);
+    const unclear = rows.find((row) => row.alert === 'unclear');
+    expect(unclear?.unclearStep).toBe('notice_writer');
+    expect(rows.find((row) => row.alert === 'classifier_failed')?.unclearStep ?? null).toBeNull();
     for (const row of rows) {
       expect(row.integrationId).toBe(integrationId);
       expect(row.itemKey).toMatch(/^m-/);
