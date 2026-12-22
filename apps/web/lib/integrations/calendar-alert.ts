@@ -12,7 +12,6 @@ import {
   type ProactiveSendRequest,
   type ProactiveSendVerdict,
   holdStatus,
-  startsBeforeNextLocalMorning,
 } from '~/lib/channel/outbound-gate';
 import {
   failedSendPatch,
@@ -27,7 +26,6 @@ import {
   recentAlertGroup,
   shapeKatAlert,
 } from '~/lib/channel/proactive/alert-group';
-import { proactiveCadence } from '~/lib/channel/proactive/flag';
 import {
   type CadenceLane,
   handOffProactive,
@@ -375,7 +373,7 @@ interface Offer {
   heldLocation: string | null;
   /** When the news stops being worth a text: the soonest start it is about. */
   worthlessAfter: Date | null;
-  /** Same-day (before the next local morning) sends now. Later news waits for the decider. */
+  /** A new calendar alert sends on arrival, whatever the event date. */
   lane: CadenceLane;
 }
 
@@ -565,10 +563,10 @@ async function kidNoticeSweep(
     return language;
   };
   const offers = [
-    ...kidOffersOf(owed, integrationId, timeZone, languageOnce, now).sort(
+    ...kidOffersOf(owed, integrationId, timeZone, languageOnce).sort(
       (a, b) => (a.pendingSince?.getTime() ?? 0) - (b.pendingSince?.getTime() ?? 0),
     ),
-    ...kidOffersOf(cleared, integrationId, timeZone, languageOnce, now).sort(
+    ...kidOffersOf(cleared, integrationId, timeZone, languageOnce).sort(
       (a, b) => a.startMs - b.startMs,
     ),
   ];
@@ -664,7 +662,6 @@ function kidOffersOf(
   integrationId: string,
   timeZone: string,
   language: () => Promise<string>,
-  now: Date,
 ): Offer[] {
   const groups = new Map<string, KidPlaced[]>();
   for (const one of placed) {
@@ -681,7 +678,7 @@ function kidOffersOf(
     const asSeries = key.startsWith('series:') && members.length >= SERIES_MIN_INSTANCES;
     const sets = asSeries ? [members] : members.map((one) => [one]);
     for (const group of sets)
-      offers.push(kidOfferOf(group, integrationId, timeZone, language, now));
+      offers.push(kidOfferOf(group, integrationId, timeZone, language));
   }
   return offers;
 }
@@ -691,7 +688,6 @@ function kidOfferOf(
   integrationId: string,
   timeZone: string,
   language: () => Promise<string>,
-  now: Date,
 ): Offer {
   const lead = group[0];
   if (lead === undefined) throw new Error('kidOfferOf: an empty group');
@@ -730,7 +726,7 @@ function kidOfferOf(
     // The memory's CHECK needs a held name; an unnamed event is held as the empty string.
     heldTitle: title,
     heldLocation: null,
-    ...offerCadence(group, now, timeZone),
+    ...offerCadence(group),
   };
 }
 
@@ -1094,7 +1090,6 @@ async function sendKidOffers(
   writes: Map<string, SnapshotWrite>,
 ): Promise<void> {
   const { familyId, now } = input;
-  const cadence = proactiveCadence();
   const telling: Offer[] = [];
   for (const offer of offers) {
     const lead = offer.group[0];
@@ -1115,11 +1110,8 @@ async function sendKidOffers(
     }
     telling.push(offer);
   }
-  const sendNow = telling.filter((offer) => cadence === 'off' || offer.lane === 'immediate');
-  for (const offer of telling) {
-    if (sendNow.includes(offer)) continue;
-    settle(offer, await sendOffer(database, input, parentUserId, offer, ports), writes, now);
-  }
+  // Every new calendar alert sends on arrival, including news about a later date.
+  const sendNow = telling;
   const first = sendNow[0];
   if (first === undefined) return;
   if (sendNow.length >= ALERT_BURST_MIN && (await recentAlertGroup(database, familyId, now))) {
@@ -1499,7 +1491,7 @@ function offerOf(
       write: async () => renderCalendarAlert(lead.change, lead.span, timeZone, now, lead.previous),
       heldTitle: eventTitle(lead.change),
       heldLocation: vettedLocation(lead.change),
-      ...offerCadence(group, now, timeZone),
+      ...offerCadence(group),
     };
   }
   // The LATEST stamp in the group, so the same set of instances always reduces to the same
@@ -1519,17 +1511,13 @@ function offerOf(
     // Deliberately none: one sentence about six sessions cannot honestly carry the
     // location of one of them.
     heldLocation: null,
-    ...offerCadence(group, now, timeZone),
+    ...offerCadence(group),
   };
 }
 
 /** The soonest start this text is about — the event as it stands, or the start it
- * moved from — and whether that news is still this parent-day. */
-function offerCadence(
-  group: readonly Placed[],
-  now: Date,
-  timeZone: string,
-): { worthlessAfter: Date | null; lane: CadenceLane } {
+ * moved from. A new alert sends on arrival, including news that is not this parent-day. */
+function offerCadence(group: readonly Placed[]): { worthlessAfter: Date | null; lane: CadenceLane } {
   let earliest: number | null = null;
   for (const member of group) {
     const starts = [member.span.startMs];
@@ -1538,12 +1526,8 @@ function offerCadence(
       if (earliest === null || start < earliest) earliest = start;
     }
   }
-  if (earliest === null) return { worthlessAfter: null, lane: 'candidate' };
-  const worthlessAfter = new Date(earliest);
-  return {
-    worthlessAfter,
-    lane: startsBeforeNextLocalMorning(worthlessAfter, now, timeZone) ? 'immediate' : 'candidate',
-  };
+  if (earliest === null) return { worthlessAfter: null, lane: 'immediate' };
+  return { worthlessAfter: new Date(earliest), lane: 'immediate' };
 }
 
 // ── The memory ───────────────────────────────────────────────────────────────

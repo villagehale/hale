@@ -1361,7 +1361,18 @@ async function reviewFamily(
   const anchor = latestHold(items);
   const externalSignal = anchor ? await freshSignalSince(database, familyId, anchor) : false;
   const plan = planHourlyReview({ items, now, timeZone: context.timeZone, externalSignal });
-  if (plan.skipModel) {
+  // A previously held email or calendar alert stays held. New alerts send on arrival
+  // and do not enter this queue. A code hold after send_now can still retry.
+  const candidates = plan.candidates.filter((candidate) => {
+    const item = items.find((row) => row.id === candidate.id);
+    return !(
+      item !== undefined &&
+      isAlertGroupKind(item.kind) &&
+      item.status === 'held' &&
+      item.decision !== 'send_now'
+    );
+  });
+  if (plan.skipModel || candidates.length === 0) {
     summary.skipped += 1;
     return;
   }
@@ -1376,11 +1387,11 @@ async function reviewFamily(
     });
     return;
   }
-  const offered = new Set(plan.candidates.map((candidate) => candidate.id));
+  const offered = new Set(candidates.map((candidate) => candidate.id));
   const { snapshot, textAuthors, textsRead } = await loadFamilySnapshot(database, {
     familyId,
     context,
-    candidates: plan.candidates,
+    candidates,
     candidateParents: [
       ...new Set(items.filter((item) => offered.has(item.id)).map((item) => item.parentUserId)),
     ],
