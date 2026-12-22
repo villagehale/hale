@@ -53,11 +53,11 @@ function ctx(partial: Partial<CadenceContext> = {}): CadenceContext {
 }
 
 describe('duty cadence windows', () => {
-  it('treats 17:00 as inside the night-before window and 21:00 as quiet', () => {
+  it('treats 17:00 and later as inside the night-before window', () => {
     expect(inNightBeforeWindow(17 * 60, 21 * 60)).toBe(true);
     expect(inNightBeforeWindow(20 * 60 + 59, 21 * 60)).toBe(true);
     expect(inNightBeforeWindow(16 * 60 + 59, 21 * 60)).toBe(false);
-    expect(inNightBeforeWindow(21 * 60, 21 * 60)).toBe(false);
+    expect(inNightBeforeWindow(21 * 60, 21 * 60)).toBe(true);
     const evening = localParts(SUNDAY_EVENING, TZ);
     expect(evening.weekday).toBe(0);
     expect(inNightBeforeWindow(evening.minutes, 21 * 60)).toBe(true);

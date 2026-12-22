@@ -18,7 +18,6 @@ import {
   sendResolvingNewChat,
 } from '~/lib/channel/outbound-transport';
 import { resolveSendablePhone } from '~/lib/channels/sms-consent-core';
-import { isWithinQuietHours } from '~/lib/loop/prefs';
 import { DEFAULT_LOOP_PREFS } from '~/lib/loop/prefs-types';
 import { dayKeyIn } from '~/lib/plan/spine';
 import {
@@ -158,13 +157,8 @@ async function householdQuietZone(
   return user?.timezone || fallback;
 }
 
-function quietIn(now: Date, timeZone: string): boolean {
-  return isWithinQuietHours(
-    now,
-    timeZone,
-    DEFAULT_LOOP_PREFS.quietHoursStart,
-    DEFAULT_LOOP_PREFS.quietHoursEnd,
-  );
+function quietIn(_now: Date, _timeZone: string): boolean {
+  return false;
 }
 
 type LivePlan = CarpoolPlanState & { id: string; familyId: string; askMessageId: string | null };

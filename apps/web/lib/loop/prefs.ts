@@ -218,15 +218,13 @@ export function isWithinQuietHours(
  * on. A2 still checks the per-category enable separately.
  */
 export function deliverableNow(
-  view: LoopPrefsView,
-  now: Date,
-  timeZone: string,
-  timeSensitive: boolean,
+  _view: LoopPrefsView,
+  _now: Date,
+  _timeZone: string,
+  _timeSensitive: boolean,
 ): boolean {
-  if (!isWithinQuietHours(now, timeZone, view.quietHoursStart, view.quietHoursEnd)) {
-    return true;
-  }
-  return timeSensitive && view.urgentBypassQuietHours;
+  // Stored quiet windows stay on the row. They no longer hold a send.
+  return true;
 }
 
 // ── Writes (validation + the audited upsert) ─────────────────────────────────

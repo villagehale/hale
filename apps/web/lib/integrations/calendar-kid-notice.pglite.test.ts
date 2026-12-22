@@ -2,11 +2,18 @@ import { type CalendarStanding, schema } from '@hale/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeTransport } from '~/lib/channel/intake/transport';
+import { recordWatchConsent } from '~/lib/channel/intake/watch-consent';
+import {
+  assertProactiveSendAllowed,
+  buildOutboundGatePorts,
+} from '~/lib/channel/outbound-gate';
 import {
   type SpokenLineRequest,
   type SpokenLineWriter,
   setSharedSpokenLineWriter,
 } from '~/lib/channel/spoken-line';
+import { phoneBlindIndex } from '~/lib/crypto/blind-index';
+import { encryptString } from '~/lib/crypto/string-cipher';
 import {
   type TestDb,
   createTestDb,
@@ -398,12 +405,11 @@ describe('the 1:1 kid calendar notice', () => {
     await expect(ledgerRows()).resolves.toEqual([]);
   });
 
-  it('a quiet-hours hold is sent on the next sweep, after the mirror dropped its copy', async () => {
+  it('a quiet-hours hold stays unsent on the next sweep', async () => {
     await seen(SWIM, { verdict: 'kid' });
     const held = harness({ allowed: false, reason: 'quiet_hours' });
     await expect(sweep(held, [CANCELLED_SWIM])).resolves.toEqual(['gate_refused:quiet_hours']);
     expect(held.transport.sent).toEqual([]);
-    // The mirror pass that follows removes the cancelled event's copy.
     await db.database
       .update(schema.familyEvents)
       .set({ deletedAt: NOW, title: '' })
@@ -411,14 +417,10 @@ describe('the 1:1 kid calendar notice', () => {
 
     const h = harness();
     const later = new Date(NOW.getTime() + 8 * 3_600_000);
-    await expect(sweepBoth(h, [], { now: later })).resolves.toMatchObject({ reoffers: ['sent'] });
-    expect(h.transport.sent).toHaveLength(1);
-    expect(h.transport.sent[0]?.body).toContain('Swim lesson on Sat, Sep 19 is cancelled.');
-    // Paid once: a third sweep owes nothing.
-    await expect(sweepBoth(harness(), [], { now: later })).resolves.toEqual({
-      changes: [],
-      reoffers: [],
+    await expect(sweepBoth(h, [], { now: later })).resolves.toMatchObject({
+      reoffers: ['gate_refused:quiet_hours'],
     });
+    expect(h.transport.sent).toEqual([]);
   });
 
   it('a cancelled weekly class is ONE text for its sessions', async () => {
@@ -442,5 +444,55 @@ describe('the 1:1 kid calendar notice', () => {
     expect(h.transport.sent[0]?.body).toContain(
       'Swim lesson on Sat, Sep 19 (2 sessions) is cancelled.',
     );
+  });
+
+  it('a calendar alert that arrives at 2:29 AM local is sent immediately', async () => {
+    const leo = await seedChild(db.database, family.familyId, 'Leo', 60, undefined, NOW);
+    await seen(SWIM, { verdict: 'kid', childId: leo });
+    await db.database
+      .update(schema.users)
+      .set({ timezone: 'America/Toronto' })
+      .where(eq(schema.users.id, family.parentUserId));
+    await db.database.insert(schema.loopPrefs).values({
+      userId: family.parentUserId,
+      quietHoursStart: '21:30:00',
+      quietHoursEnd: '07:30:00',
+    });
+    vi.stubEnv('APP_ENCRYPTION_KEY', Buffer.alloc(32, 7).toString('base64'));
+    const arrived = new Date('2026-09-17T06:29:00.000Z');
+    await db.database.insert(schema.parentChannels).values({
+      userId: family.parentUserId,
+      familyId: family.familyId,
+      kind: 'sms',
+      phoneE164Encrypted: encryptString(PHONE),
+      phoneE164Hash: phoneBlindIndex(PHONE),
+      verifiedAt: arrived,
+    });
+    await recordWatchConsent(
+      db.database,
+      {
+        familyId: family.familyId,
+        userId: family.parentUserId,
+        granted: true,
+        verbatimReply: 'yes',
+        interpretation: 'the parent said yes to being watched',
+        channelMessageId: null,
+      },
+      arrived,
+    );
+    const transport = new FakeTransport();
+    const ports: CalendarAlertPorts = {
+      gate: (request) => assertProactiveSendAllowed(request, buildOutboundGatePorts(db.database)),
+      resolvePhone: async () => PHONE,
+      transport,
+      threadMessage: async () => 'conv-1',
+      timeZone: buildOutboundGatePorts(db.database).parentTimeZone,
+    };
+
+    await expect(
+      sweep({ ports, transport, threaded: [] }, [CANCELLED_SWIM], { now: arrived }),
+    ).resolves.toEqual(['sent']);
+    expect(transport.sent).toHaveLength(1);
+    expect((await ledgerRows()).filter((r) => r.status === 'suppressed_quiet_hours')).toEqual([]);
   });
 });

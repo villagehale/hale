@@ -78,7 +78,6 @@ import { resolveSendablePhone } from '~/lib/channels/sms-consent-core';
 import { fulfillCommitment } from '~/lib/commitments/ledger';
 import { MAX_FAMILIES_PER_RUN } from '~/lib/cron/families';
 import { dayKeyOf } from '~/lib/format/datetime';
-import { isWithinQuietHours } from '~/lib/loop/prefs';
 import { type OpsPage, pageOps } from '~/lib/monitoring/failure-page';
 import { postOpsSlack } from '~/lib/monitoring/ops-slack';
 import {
@@ -134,7 +133,6 @@ import { type OpenCandidate, planHourlyReview } from './hold';
 import { sendingLineE164 } from './line-health';
 import { type CadenceNotKept, type CadencePreference, cadencePreference } from './preference';
 import { errorLabel } from './queue';
-import { FLORIDA_OKLAHOMA_QUIET_START } from './quiet';
 import { recentAssistantTexts } from './recent-texts';
 import {
   type FamilySnapshot,
@@ -765,35 +763,14 @@ async function seatedParents(database: Database, familyId: string): Promise<Set<
  * review at or after it, up to this much later. */
 const REVIEW_INTERVAL_MS = 60 * 60_000;
 
-/** The quiet window as the earliest any number starts it (a Florida or Oklahoma line's
- * 20:00, quiet.ts): a hold is for a family, not one number, so it wakes inside every
- * parent's day. */
-const EARLIEST_QUIET = { start: FLORIDA_OKLAHOMA_QUIET_START, end: PROACTIVE_QUIET_HOURS.end };
-
-function inEarliestQuiet(at: Date, timeZone: string): boolean {
-  return isWithinQuietHours(at, timeZone, EARLIEST_QUIET.start, EARLIEST_QUIET.end);
-}
-
-/** The most recent start of that quiet window at or before `at`, in this zone. */
-function quietStartBefore(at: Date, timeZone: string): Date {
-  const today = dayKeyOf(at, timeZone);
-  const start = zonedLocalInstant(today, EARLIEST_QUIET.start, timeZone);
-  if (start.getTime() <= at.getTime()) return start;
-  return zonedLocalInstant(addDaysToKey(today, -1), EARLIEST_QUIET.start, timeZone);
-}
-
 /**
  * The last moment a held item may wake and still be sent before `worthlessAfter`: the
  * review it wakes at must come before that instant and outside the quiet hours of any
  * number. A tell whose value ends at 6:30 a.m. wakes by 19:00 the evening before, never
  * at 6:30, when the next review could only drop it as expired.
  */
-export function lastSendBefore(worthlessAfter: Date, timeZone: string): Date {
-  const before = (ms: number) => new Date(worthlessAfter.getTime() - ms);
-  const quietInReach =
-    inEarliestQuiet(before(REVIEW_INTERVAL_MS), timeZone) || inEarliestQuiet(before(1), timeZone);
-  const edge = quietInReach ? quietStartBefore(before(1), timeZone) : worthlessAfter;
-  return new Date(edge.getTime() - REVIEW_INTERVAL_MS);
+export function lastSendBefore(worthlessAfter: Date, _timeZone: string): Date {
+  return new Date(worthlessAfter.getTime() - REVIEW_INTERVAL_MS);
 }
 
 /**
@@ -1451,7 +1428,7 @@ async function reviewFamily(
   // immutable and outside the message retention sweep.
   const reason = boundedLine(decision.reason);
 
-  const chosen = items.filter((item) => offered.has(item.id) && decision.itemIds.includes(item.id));
+  let chosen = items.filter((item) => offered.has(item.id) && decision.itemIds.includes(item.id));
   // The batch decider read each line's words and age, and named the ones whose moment has
   // passed or that repeat another. What the parent asked for is not dropped on that word
   // alone: it stays open with the rest, as an unchosen drop does (rule #3).
@@ -1509,7 +1486,7 @@ async function reviewFamily(
 
   if (chosen.length === 0) return;
 
-  const ids = chosen.map((item) => item.id);
+  let ids = chosen.map((item) => item.id);
   if (decision.action === 'drop') {
     // What the parent asked for is not dropped on the model's word alone (rule #3). One
     // thing lets the drop stand: this review showed the decider a new text from the
@@ -1588,6 +1565,38 @@ async function reviewFamily(
     return;
   }
   if (decision.action === 'hold') {
+    // A queued email or calendar alert is news that already arrived. An unanswered
+    // streak, or any other decider hold, does not park it. A row already held stays
+    // held: this review does not release one.
+    const alertIds = chosen
+      .filter((item) => isAlertGroupKind(item.kind) && item.status === 'queued')
+      .map((item) => item.id);
+    if (alertIds.length > 0) {
+      const alerts = chosen.filter((item) => alertIds.includes(item.id));
+      if (mode === 'shadow') {
+        await mark(database, familyId, alertIds, {
+          status: 'shadowed',
+          reason: null,
+          decision: 'send_now',
+          holdUntil: null,
+          now,
+        });
+        summary.shadowed += 1;
+      } else {
+        await sendChosen(database, deps, {
+          familyId,
+          chosen: alerts,
+          now,
+          summary,
+          language: context.language,
+          localNow: snapshot.localNow,
+          timeZone: context.timeZone,
+        });
+      }
+      if (alertIds.length === chosen.length) return;
+      chosen = chosen.filter((item) => !alertIds.includes(item.id));
+      ids = chosen.map((item) => item.id);
+    }
     // A clock no `worthlessAfter` bounds would park what the parent asked for in the
     // waiting set, out of every review until then: the code holds it open instead, by
     // name, and the next review offers it again (hold.ts).

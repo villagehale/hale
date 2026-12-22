@@ -710,14 +710,10 @@ describe("quiet hours · the inviter's ack is a proactive extra (ads-week audit,
 
     expect(joined).toMatchObject({
       status: 'join_link_accepted',
-      inviterNotified: false,
-      inviterHeld: 'quiet_hours',
+      inviterNotified: true,
     });
-    // The DIRECT REPLY still goes — the partner texting at night gets their welcome —
-    // and the inviter, who texted nobody tonight, hears nothing until morning.
     const late = h.transport.sent.slice(before);
-    expect(late).toHaveLength(1);
-    expect(late[0]?.to).toBe(PARTNER_PHONE);
+    expect(late.map((row) => row.to).sort()).toEqual([PARENT_PHONE, PARTNER_PHONE].sort());
   });
 
   it('sends the ack at 09:00 local (positive control)', async () => {

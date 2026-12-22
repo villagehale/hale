@@ -86,10 +86,9 @@ describe('workstream follow-up sweep', () => {
     expect(await activeWorkstreamBlock(touched, FAMILY, NOW)).toBeNull();
   });
 
-  it('holds a due check-back through quiet hours and does not compose', async () => {
+  it('composes a due check-back at night', async () => {
     vi.stubEnv(WORKSTREAMS_ENABLED_ENV, 'true');
-    const compose = vi.fn();
-    const deliver = vi.fn();
+    const compose = vi.fn(async () => ({ ok: false as const, reason: 'empty' as const }));
     const result = await runWorkstreamFollowupSweep({} as Database, {
       now: () => NOW,
       listDue: async () => [due],
@@ -98,13 +97,14 @@ describe('workstream follow-up sweep', () => {
       parentFor: async () => 'user-1',
       dedupeActive: async () => false,
       buildGate: () => gate('Asia/Tokyo'),
+      pendingDeferral: async () => null,
+      queuedForDecider: async () => false,
       compose,
-      deliver,
+      stamp: async () => undefined,
     });
-    expect(result.held.quiet_hours).toBe(1);
-    expect(result.sent).toBe(0);
-    expect(compose).not.toHaveBeenCalled();
-    expect(deliver).not.toHaveBeenCalled();
+    expect(result.held.quiet_hours).toBe(0);
+    expect(compose).toHaveBeenCalled();
+    expect(result.skipped.nothing_to_say).toBe(1);
   });
 
   it('asks the model even when a count says the family already had a follow-up today', async () => {

@@ -4,7 +4,6 @@ import { type Database, schema } from '@hale/db';
 import { and, eq, gte } from 'drizzle-orm';
 import { z } from 'zod';
 import { loadCronSkill } from '~/lib/cron/skill';
-import { isWithinQuietHours } from '~/lib/loop/prefs';
 import { forceToolJson } from '~/lib/pipeline/structured';
 import { linqMultiFamilyGroupsEnabled, linqPollsEnabled } from './config';
 import { type LinqPollOffer, sendChoicePoll } from './poll';
@@ -33,9 +32,6 @@ import { type LinqPollOffer, sendChoicePoll } from './poll';
  * handoff.
  */
 
-const QUIET_START = '21:00:00';
-const QUIET_END = '08:00:00';
-const DEFAULT_ZONE = 'America/Toronto';
 export const RECENT_OFFER_MS = 24 * 60 * 60 * 1000;
 export const OPEN_POLL_MS = 7 * 24 * 60 * 60 * 1000;
 const OFFER_MAX = 400;
@@ -155,14 +151,6 @@ export async function considerStuckGroupPoll(
     );
     return { status: 'skipped', reason: 'already_asked' };
   }
-  const timeZone = input.timeZone ?? (await householdZone(database, input.parentUserId));
-  if (isWithinQuietHours(input.now, timeZone, QUIET_START, QUIET_END)) {
-    console.warn(
-      { familyId: input.familyId, skipped: 'quiet_hours' },
-      'group poll offer: quiet hours — not sent',
-    );
-    return { status: 'held', reason: 'quiet_hours' };
-  }
   const recent = await chatHasRecentOffer(database, input.chatId, input.now);
   if (recent) {
     console.warn(
@@ -204,16 +192,6 @@ export async function considerStuckGroupPoll(
     fetch: input.fetch,
     idempotencyKey: `poll:group-stuck:${input.chatId}:${day}`.slice(0, 180),
   });
-}
-
-async function householdZone(database: Database, userId: string): Promise<string> {
-  if (typeof database.select !== 'function') return DEFAULT_ZONE;
-  const [row] = await database
-    .select({ timezone: schema.users.timezone })
-    .from(schema.users)
-    .where(eq(schema.users.id, userId))
-    .limit(1);
-  return row?.timezone || DEFAULT_ZONE;
 }
 
 async function chatHasRecentOffer(database: Database, chatId: string, now: Date): Promise<boolean> {

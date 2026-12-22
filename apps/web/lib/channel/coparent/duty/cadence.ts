@@ -159,9 +159,9 @@ export function eventWithinMs(now: Date, startsAt: Date, windowMs: number): bool
   return delta > 0 && delta <= windowMs;
 }
 
-/** 17:00 inclusive, quiet-start exclusive. 21:00 is quiet, not a confirmation. */
-export function inNightBeforeWindow(minutes: number, quietStartMin: number): boolean {
-  return minutes >= NIGHT_BEFORE_START_MIN && minutes < quietStartMin;
+/** 17:00 inclusive through the rest of the local evening. The hour is not a hold. */
+export function inNightBeforeWindow(minutes: number, _quietStartMin: number): boolean {
+  return minutes >= NIGHT_BEFORE_START_MIN;
 }
 
 /**

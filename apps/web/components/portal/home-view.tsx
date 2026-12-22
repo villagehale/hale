@@ -10,7 +10,6 @@ import type { PendingApprovalView } from '~/lib/dashboard/approvals';
 import type { FamilyBasicsView } from '~/lib/dashboard/family-basics';
 import type { FamilyConnectorView } from '~/lib/integrations/load';
 import type { LoadLoopPrefsResult } from '~/lib/settings/loop-prefs';
-import { clockLabel } from './format';
 import { DisabledRow } from './disabled-row';
 import type { ThreadItem } from './messages-board';
 import { portalHref } from './portal-href';
@@ -37,7 +36,7 @@ export function PortalHome({
   lately,
   basics,
   connections,
-  loop,
+  loop: _loop,
   smsHref,
   basePath = '',
 }: {
@@ -53,10 +52,7 @@ export function PortalHome({
   const waiting = approvals[0] ?? null;
   const gmail = connected(connections, 'gmail');
   const calendar = connected(connections, 'gcal');
-  const quiet =
-    loop.status === 'ready'
-      ? `Quiet ${clockLabel(loop.prefs.quietHoursStart)}–${clockLabel(loop.prefs.quietHoursEnd)}`
-      : 'What Hale sends and when';
+  const quiet = 'What Hale sends and when';
   const kids =
     basics.children.length === 0
       ? 'No kids yet.'

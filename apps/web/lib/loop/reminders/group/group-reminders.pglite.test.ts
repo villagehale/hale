@@ -768,7 +768,7 @@ describe('asking for a reminder in the group', () => {
     ).rejects.toThrow(/group_reminders_person_seated_check/);
   });
 
-  it('moves a reminder out of quiet hours and tells the voice why', async () => {
+  it('keeps a reminder at the time asked, including 9:30 at night', async () => {
     await seedHousehold();
     const { ports, voice } = turnPorts(reading([ask({ time: '21:30' })]));
     await takeGroupReminderTurn(
@@ -779,9 +779,8 @@ describe('asking for a reminder in the group', () => {
     expect(voice.calls[0]).toMatchObject({
       set: [
         {
-          moved: 'earlier',
-          when: 'Thursday, October 29, 2026 at 8:45 PM',
-          askedFor: 'Thursday, October 29, 2026 at 9:30 PM',
+          moved: null,
+          when: 'Thursday, October 29, 2026 at 9:30 PM',
         },
       ],
     });
@@ -1933,11 +1932,11 @@ describe('when a group reminder is due', () => {
       await db.database.update(schema.groupReminders).set({ deliverAt: lateEvening });
       const pages: OpsPage[] = [];
 
-      await refusedUntil(lateEvening, pages, lateEvening);
+      await refusedUntil(new Date(lateEvening.getTime() + LATE_LIMIT_MS), pages, lateEvening);
 
       expect(await onlyReminder()).toMatchObject({
         status: 'dropped',
-        statusReason: 'quiet_hours',
+        statusReason: 'missed',
       });
       expect(pages).toEqual([
         { site: 'group_reminder_unsent', facts: { reason: 'retries_ran_out' }, count: 1 },
@@ -2283,15 +2282,15 @@ describe('when a group reminder is due', () => {
     expect(back.sends).toHaveLength(1);
   });
 
-  it('drops one that comes due inside quiet hours rather than waking the group', async () => {
+  it('sends one that comes due at night', async () => {
     await seedHousehold();
     await setFor(RUTH);
     await db.database
       .update(schema.groupReminders)
       .set({ deliverAt: new Date('2026-10-30T02:00:00.000Z') });
     const tick = tickPorts(new Date('2026-10-30T02:00:30.000Z'));
-    expect(await runGroupReminderTick(db.database, tick.ports)).toMatchObject({ dropped: 1 });
-    expect((await reminders())[0]?.statusReason).toBe('quiet_hours');
+    expect(await runGroupReminderTick(db.database, tick.ports)).toMatchObject({ sent: 1, dropped: 0 });
+    expect(tick.sends).toHaveLength(1);
   });
 
   it('sends nothing when the reminder cannot be written', async () => {

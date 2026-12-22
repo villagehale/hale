@@ -21,7 +21,6 @@ import {
 } from '~/lib/channel/outbound-transport';
 import { replyProse } from '~/lib/channel/reply-copy/apply';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
-import { isWithinQuietHours } from '~/lib/loop/prefs';
 import type { OpsPager } from '~/lib/monitoring/failure-page';
 import { dutyCopyMayLeave, dutyOwnerEcho, dutyTitleMayBeSpoken } from './copy';
 import { coparentDutyMemoryEnabled } from './flag';
@@ -55,11 +54,8 @@ function tapbackMayRetry(err: LinqSendError, answerBy: Date | undefined, nowMs: 
   return answerBy !== undefined && nowMs + SEND_TIMEOUT_MS <= answerBy.getTime();
 }
 
-const QUIET_START = '21:00:00';
-const QUIET_END = '08:00:00';
-
-export function dutyQuietHours(now: Date, timeZone: string): boolean {
-  return isWithinQuietHours(now, timeZone, QUIET_START, QUIET_END);
+export function dutyQuietHours(_now: Date, _timeZone: string): boolean {
+  return false;
 }
 
 /** Hale does not open a 1:1. Replies only happen on a chat the parent just used. */

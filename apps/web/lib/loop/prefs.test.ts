@@ -111,15 +111,15 @@ describe('deliverableNow composes quiet hours with the urgent-bypass toggle', ()
   const IN_QUIET = new Date('2026-01-15T03:00:00Z'); // 22:00 EST
   const OUT_QUIET = new Date('2026-01-15T17:00:00Z'); // 12:00 EST
 
-  it('defers a normal message inside quiet hours', () => {
-    expect(deliverableNow(view, IN_QUIET, TZ, false)).toBe(false);
+  it('delivers a normal message inside the stored quiet window', () => {
+    expect(deliverableNow(view, IN_QUIET, TZ, false)).toBe(true);
   });
   it('lets a time-sensitive message cross when bypass is on (default)', () => {
     expect(deliverableNow(view, IN_QUIET, TZ, true)).toBe(true);
   });
-  it('holds a time-sensitive message when the parent turned bypass off', () => {
+  it('delivers a time-sensitive message even when the parent turned bypass off', () => {
     expect(deliverableNow({ ...view, urgentBypassQuietHours: false }, IN_QUIET, TZ, true)).toBe(
-      false,
+      true,
     );
   });
   it('delivers anything outside quiet hours', () => {

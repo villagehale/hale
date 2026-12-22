@@ -8,7 +8,6 @@ import {
   type LoopPrefsView,
 } from '~/lib/loop/prefs-types';
 import { setLoopPrefAction } from '~/lib/settings/loop-prefs-actions';
-import { clockLabel } from './format';
 import styles from './portal.module.css';
 
 const LEVELS: { value: ChildNameLevel; label: string }[] = [
@@ -28,7 +27,6 @@ export function TextsEditor({
   noStopKeyword: boolean;
 }) {
   const [view, setView] = useState(prefs);
-  const [editingQuiet, setEditingQuiet] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
   async function save<
@@ -36,18 +34,6 @@ export function TextsEditor({
   >(field: K, value: boolean) {
     const previous = view[field];
     setView({ ...view, [field]: value });
-    setNote(null);
-    const outcome = await setLoopPrefAction({ field, value });
-    if (outcome.status !== 'updated') {
-      setView({ ...view, [field]: previous });
-      setNote("Couldn't save that just now — please try again.");
-    }
-  }
-
-  async function saveQuiet(field: 'quietHoursStart' | 'quietHoursEnd', value: string) {
-    const previous = view[field];
-    const stored = value.length === 5 ? `${value}:00` : value;
-    setView({ ...view, [field]: stored });
     setNote(null);
     const outcome = await setLoopPrefAction({ field, value });
     if (outcome.status !== 'updated') {
@@ -95,52 +81,6 @@ export function TextsEditor({
           meta="The few things worth a text right away."
           on={view.catAlert}
           onToggle={() => save('catAlert', !view.catAlert)}
-        />
-      </section>
-      <section className={`${styles.card} ${styles.span}`}>
-        <span className={styles.tag}>Quiet hours</span>
-        <div className={`${styles.row} ${styles.tight}`}>
-          <span>
-            <h3>
-              {clockLabel(view.quietHoursStart)} to {clockLabel(view.quietHoursEnd)}
-            </h3>
-            <p className={styles.meta}>Hale holds texts until morning.</p>
-            {editingQuiet ? (
-              <div className={styles.quietEdit}>
-                <label>
-                  From
-                  <input
-                    type="time"
-                    value={view.quietHoursStart.slice(0, 5)}
-                    onChange={(event) => saveQuiet('quietHoursStart', event.currentTarget.value)}
-                  />
-                </label>
-                <label>
-                  Until
-                  <input
-                    type="time"
-                    value={view.quietHoursEnd.slice(0, 5)}
-                    onChange={(event) => saveQuiet('quietHoursEnd', event.currentTarget.value)}
-                  />
-                </label>
-              </div>
-            ) : null}
-          </span>
-          <span className={styles.end}>
-            <button
-              type="button"
-              className={styles.secondary}
-              onClick={() => setEditingQuiet((open) => !open)}
-            >
-              Change
-            </button>
-          </span>
-        </div>
-        <Toggle
-          title="Let urgent ones through"
-          meta="A reminder an hour before, or a safety alert."
-          on={view.urgentBypassQuietHours}
-          onToggle={() => save('urgentBypassQuietHours', !view.urgentBypassQuietHours)}
         />
       </section>
       <section className={`${styles.card} ${styles.span}`}>

@@ -709,10 +709,11 @@ describe('co-parent invite · the invitee half', () => {
 
     expect(accepted).toMatchObject({
       status: 'co_parent_accepted',
-      inviterNotified: false,
-      inviterHeld: 'quiet_hours',
+      inviterNotified: true,
     });
-    expect(transport.sent.slice(beforeReply).map((s) => s.to)).toEqual([PARTNER_PHONE]);
+    expect(transport.sent.slice(beforeReply).map((s) => s.to).sort()).toEqual(
+      [PARENT_PHONE, PARTNER_PHONE].sort(),
+    );
     expect(inserts(fake, schema.familyMembers).at(-1)).toMatchObject({ role: 'co_parent' });
   });
 });

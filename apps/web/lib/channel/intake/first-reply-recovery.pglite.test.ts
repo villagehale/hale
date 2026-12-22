@@ -336,23 +336,19 @@ describe('first-reply recovery reads the transcript, not the state', () => {
     const transport = new FakeTransport();
     const voice = composer();
 
-    const night = await runFirstReplyRecoveryCron(
-      db.database,
-      deps(transport, voice),
-      new Date(late.getTime() + 3 * 60_000),
-    );
-    expect(night.sent).toBe(0);
-    expect(voice.inputs).toEqual([]);
-    expect(await stamp(id)).toBeNull();
+    const nightAt = new Date(late.getTime() + 90 * 60_000);
+    const night = await runFirstReplyRecoveryCron(db.database, deps(transport, voice), nightAt);
+    expect(night.sent).toBe(1);
+    expect(await stamp(id)).not.toBeNull();
 
     const answered = await runFirstReplyRecoveryCron(db.database, deps(transport, voice), morning);
-    expect(answered.sent).toBe(1);
+    expect(answered.sent).toBe(0);
     expect(transport.sent.map((message) => message.to)).toEqual([phone]);
     const brief = voice.inputs[0];
     expect(brief).toBeDefined();
     if (!brief) return;
     expect(friendVoiceContext(brief)).toMatchObject({
-      lastInbound: { minutesAgo: 8 * 60 + 30, overnight: true, yesterday: true },
+      lastInbound: { minutesAgo: 90, overnight: true, yesterday: true },
     });
   });
 

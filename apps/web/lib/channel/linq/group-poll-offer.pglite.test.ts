@@ -207,8 +207,9 @@ describe('group poll offer (VIL-458 slice 2)', () => {
     expect(wire.pollOptions()).toEqual([]);
   });
 
-  it('does not call the judge or send during quiet hours', async () => {
+  it('offers a stuck poll at night', async () => {
     const seeded = await seedFamily();
+    await clearedGroup(seeded.familyId);
     const judge = fixed(yes);
     const wire = pollWire();
     const out = await considerStuckGroupPoll(db.database, judge, {
@@ -219,9 +220,8 @@ describe('group poll offer (VIL-458 slice 2)', () => {
       now: QUIET,
       fetch: wire.fetch,
     });
-    expect(out).toEqual({ status: 'held', reason: 'quiet_hours' });
-    expect(judge.calls).toBe(0);
-    expect(wire.pollOptions()).toEqual([]);
+    expect(out.status).toBe('sent');
+    expect(judge.calls).toBeGreaterThan(0);
   });
 
   it('does not offer a second ask in the same turn', async () => {

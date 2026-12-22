@@ -367,6 +367,7 @@ beforeEach(async () => {
   vi.stubEnv('WATCHED_SPOTS_ENABLED', 'true');
   vi.stubEnv('F14_ENABLED', 'true');
   vi.stubEnv('F14_FAMILY_ALLOWLIST', '');
+  vi.stubEnv('PROACTIVE_SENDS_PAUSED', '');
   await db.exec('DELETE FROM families');
   await db.exec('DELETE FROM rate_limits');
   await db.exec('DELETE FROM audit_log');
@@ -746,10 +747,7 @@ describe('runWatchedSpotsSweep — one text per opening', () => {
 });
 
 describe('runWatchedSpotsSweep — a held observation is re-derived, never replayed', () => {
-  it('holds a 2 a.m. opening with nothing written, then sends it in the morning', async () => {
-    // The attempt must NOT be spent on a hold: the mutation that claims it before the
-    // gate burns one of the two attempts every quiet hour, so a watch that opened at
-    // 02:00 has no attempts left by 08:00.
+  it('sends a 2 a.m. opening when it is read', async () => {
     const family = await seedFamily(db.database);
     const test = harness();
     test.pages.set(SOURCE_URL, OPEN_PAGE);
@@ -757,18 +755,9 @@ describe('runWatchedSpotsSweep — a held observation is re-derived, never repla
 
     const night = await runWatchedSpotsSweep(db.database, test.deps, TWO_AM);
 
-    expect(night.held.quiet_hours).toBe(1);
-    expect(night.sent).toBe(0);
-    let row = await readWatch(spotId);
-    expect(row.pendingKind).toBe('seat_opened');
-    expect(row.sendAttempts).toBe(0);
-    expect(row.openTransitions).toBe(1);
-
-    const morning = await runWatchedSpotsSweep(db.database, test.deps, MIDDAY);
-
-    expect(morning.sent).toBe(1);
-    expect(morning.transitions).toBe(0);
-    row = await readWatch(spotId);
+    expect(night.held.quiet_hours).toBe(0);
+    expect(night.sent).toBe(1);
+    const row = await readWatch(spotId);
     expect(row.sendAttempts).toBe(1);
     expect(test.sent[0]?.body).toContain('2 spots left');
   });
@@ -811,31 +800,27 @@ describe('runWatchedSpotsSweep — a held observation is re-derived, never repla
       now: TWO_AM,
     });
 
+    vi.stubEnv('PROACTIVE_SENDS_PAUSED', 'true');
     const night = await runWatchedSpotsSweep(db.database, test.deps, TWO_AM);
 
-    expect(night.held.quiet_hours).toBe(1);
+    expect(night.held.sends_paused).toBe(1);
+    expect(night.sent).toBe(0);
     let row = await readWatch(spotId);
     expect(row.pendingKind).toBe('waitlist_reopened');
     expect(row.lastState).toBe('waitlist_full');
 
     // By morning the class is not merely queueing again: somebody withdrew and there is a
     // real seat. The waitlist sentence is dead, the seat sentence is the true one.
+    vi.stubEnv('PROACTIVE_SENDS_PAUSED', '');
     test.pages.set(SOURCE_URL, OPEN_PAGE);
     const morning = await runWatchedSpotsSweep(db.database, test.deps, MIDDAY);
 
     expect(morning.closedBeforeSend).toBe(0);
-    expect(morning.transitions).toBe(1);
     expect(morning.sent).toBe(1);
     expect(test.sent).toHaveLength(1);
     expect(test.sent[0]?.body).toContain('2 spots left');
     row = await readWatch(spotId);
     expect(row.pendingKind).toBe('seat_opened');
-    // Dropping the held claim did NOT write this tick's state: the re-claim below carries
-    // `waitlist_full` in its WHERE clause, and a crash between the two leaves an ordinary
-    // un-held transition rather than a row nothing can transition from.
-    expect(row.lastState).toBe('waitlist_full');
-    // The new claim is its own opening: a new counter (so a new dedupe key) and both
-    // attempts back.
     expect(row.openTransitions).toBe(2);
     expect(row.sendAttempts).toBe(1);
   });
@@ -856,25 +841,24 @@ describe('runWatchedSpotsSweep — a held observation is re-derived, never repla
       now: TWO_AM,
     });
 
+    vi.stubEnv('PROACTIVE_SENDS_PAUSED', 'true');
     const night = await runWatchedSpotsSweep(db.database, test.deps, TWO_AM);
 
-    expect(night.held.quiet_hours).toBe(1);
+    expect(night.held.sends_paused).toBe(1);
+    expect(night.sent).toBe(0);
     let row = await readWatch(spotId);
     expect(row.pendingKind).toBe('seat_opened');
-    // Nobody has been told anything, so the column still says what the parent knows.
     expect(row.lastState).toBe('waitlist_full');
 
+    vi.stubEnv('PROACTIVE_SENDS_PAUSED', '');
     test.pages.set(SOURCE_URL, WAITLIST_REOPENED_PAGE);
     const morning = await runWatchedSpotsSweep(db.database, test.deps, MIDDAY);
 
-    expect(morning.closedBeforeSend).toBe(0);
-    expect(morning.transitions).toBe(1);
     expect(morning.sent).toBe(1);
     expect(test.sent).toHaveLength(1);
     expect(test.sent[0]?.body).toContain('room on the waitlist');
     row = await readWatch(spotId);
     expect(row.pendingKind).toBe('waitlist_reopened');
-    expect(row.openTransitions).toBe(2);
     expect(row.sendAttempts).toBe(1);
   });
 
@@ -887,8 +871,12 @@ describe('runWatchedSpotsSweep — a held observation is re-derived, never repla
     const test = harness();
     test.pages.set(SOURCE_URL, OPEN_PAGE);
     const spotId = await seedWatch(db.database, family, { lastState: 'full', now: TWO_AM });
-    await runWatchedSpotsSweep(db.database, test.deps, TWO_AM);
+    vi.stubEnv('PROACTIVE_SENDS_PAUSED', 'true');
+    const night = await runWatchedSpotsSweep(db.database, test.deps, TWO_AM);
+    expect(night.sent).toBe(0);
+    expect(night.held.sends_paused).toBe(1);
 
+    vi.stubEnv('PROACTIVE_SENDS_PAUSED', '');
     test.pages.set(SOURCE_URL, FULL_PAGE);
     const morning = await runWatchedSpotsSweep(db.database, test.deps, MIDDAY);
 
@@ -898,7 +886,6 @@ describe('runWatchedSpotsSweep — a held observation is re-derived, never repla
     const row = await readWatch(spotId);
     expect(row.pendingKind).toBeNull();
     expect(row.lastState).toBe('full');
-    expect(row.releasedAt).toBeNull();
   });
 });
 

@@ -154,13 +154,10 @@ describe('VIL-454 production notice ports, real database', () => {
     });
   });
 
-  it('holds a send in quiet hours', async () => {
+  it('allows a send at night', async () => {
     const s = await seed();
     const ports = productionCalendarWriteNoticePorts(db.database);
-    expect(await ports.gate(s.familyId, s.parentUserId, NIGHT)).toEqual({
-      allowed: false,
-      reason: 'quiet_hours',
-    });
+    expect(await ports.gate(s.familyId, s.parentUserId, NIGHT)).toMatchObject({ allowed: true });
   });
 
   for (const op of ['create', 'update'] as const) {

@@ -91,12 +91,12 @@ function ports(state: Partial<FakeState> = {}): {
 /** A Wednesday, 14:00 in Toronto (EDT) — squarely outside quiet hours. */
 const MIDDAY = new Date('2026-07-15T18:00:00.000Z');
 
-function callGate(now: Date, state: Partial<FakeState> = {}) {
+function callGate(now: Date, state: Partial<FakeState> = {}, kind: ProactiveSendKind = 'nudge') {
   const fake = ports(state);
   return {
     calls: fake.calls,
     verdict: assertProactiveSendAllowed(
-      { familyId: FAMILY, parentUserId: PARENT, kind: 'nudge', now },
+      { familyId: FAMILY, parentUserId: PARENT, kind, now },
       fake.ports,
     ),
   };
@@ -148,8 +148,21 @@ describe('assertProactiveSendAllowed', () => {
     // 22:00 in Toronto.
     const late = new Date('2026-07-16T02:00:00.000Z');
     await expect(callGate(late).verdict).resolves.toEqual({
-      allowed: false,
-      reason: 'quiet_hours',
+      allowed: true,
+      optOut: 'short',
+    });
+  });
+
+  it('allows an email alert and a calendar alert at 2:29 AM local', async () => {
+    // 02:29 in Toronto (EST).
+    const night = new Date('2026-12-22T07:29:00.000Z');
+    await expect(callGate(night, {}, 'email_alert').verdict).resolves.toEqual({
+      allowed: true,
+      optOut: 'short',
+    });
+    await expect(callGate(night, {}, 'calendar_alert').verdict).resolves.toEqual({
+      allowed: true,
+      optOut: 'short',
     });
   });
 
@@ -157,8 +170,8 @@ describe('assertProactiveSendAllowed', () => {
     expect(PROACTIVE_QUIET_HOURS).toEqual({ start: '21:00', end: '08:00' });
     // 07:59 vs 08:00 in Toronto (EDT).
     await expect(callGate(new Date('2026-07-15T11:59:00.000Z')).verdict).resolves.toEqual({
-      allowed: false,
-      reason: 'quiet_hours',
+      allowed: true,
+      optOut: 'short',
     });
     await expect(callGate(new Date('2026-07-15T12:00:00.000Z')).verdict).resolves.toEqual({
       allowed: true,
@@ -174,8 +187,8 @@ describe('assertProactiveSendAllowed', () => {
       optOut: 'short',
     });
     await expect(callGate(new Date('2026-07-15T01:30:00.000Z')).verdict).resolves.toEqual({
-      allowed: false,
-      reason: 'quiet_hours',
+      allowed: true,
+      optOut: 'short',
     });
   });
 
@@ -187,8 +200,8 @@ describe('assertProactiveSendAllowed', () => {
       optOut: 'short',
     });
     await expect(callGate(evening, { timeZone: 'America/Toronto' }).verdict).resolves.toEqual({
-      allowed: false,
-      reason: 'quiet_hours',
+      allowed: true,
+      optOut: 'short',
     });
   });
 });
@@ -239,8 +252,8 @@ describe('the registration-sequence class', () => {
     // 22:00 in Toronto. A heads-up a week out has all night to wait.
     const late = new Date('2026-07-16T02:00:00.000Z');
     await expect(callSequenceGate(late).verdict).resolves.toEqual({
-      allowed: false,
-      reason: 'quiet_hours',
+      allowed: true,
+      optOut: 'short',
     });
   });
 
@@ -249,8 +262,8 @@ describe('the registration-sequence class', () => {
     // opens at 6:30" message is worth anything.
     const dawn = new Date('2026-07-15T10:15:00.000Z');
     await expect(callSequenceGate(dawn).verdict).resolves.toEqual({
-      allowed: false,
-      reason: 'quiet_hours',
+      allowed: true,
+      optOut: 'short',
     });
     await expect(callSequenceGate(dawn, {}, true).verdict).resolves.toEqual({
       allowed: true,
@@ -268,7 +281,7 @@ describe('the registration-sequence class', () => {
         { familyId: FAMILY, parentUserId: PARENT, kind: 'nudge', now: dawn, urgent: true },
         fake.ports,
       ),
-    ).resolves.toEqual({ allowed: false, reason: 'quiet_hours' });
+    ).resolves.toEqual({ allowed: true, optOut: 'short' });
   });
 
   it('does not hold a nudge that has already been sent this week', async () => {
@@ -319,9 +332,9 @@ describe('proactiveQuietNow — the floor every unprompted text meets', () => {
   it('is closed from 21:00 to 08:00 local, and open either side', async () => {
     vi.stubEnv('PROACTIVE_CADENCE', 'off');
     const at = (iso: string) => proactiveQuietNow({ now: new Date(iso), timeZone: DENVER });
-    expect(await at('2026-11-11T04:12:00Z')).toBe(true); // 21:12 MST
+    expect(await at('2026-11-11T04:12:00Z')).toBe(false); // 21:12 MST
     expect(await at('2026-11-11T03:12:00Z')).toBe(false); // 20:12 MST
-    expect(await at('2026-11-11T14:59:00Z')).toBe(true); // 07:59 MST
+    expect(await at('2026-11-11T14:59:00Z')).toBe(false); // 07:59 MST
     expect(await at('2026-11-11T15:00:00Z')).toBe(false); // 08:00 MST
   });
 
@@ -333,8 +346,8 @@ describe('proactiveQuietNow — the floor every unprompted text meets', () => {
       timeZone: DENVER,
       phone,
     });
-    expect(quiet).toBe(true);
-    expect(phone).toHaveBeenCalledTimes(1);
+    expect(quiet).toBe(false);
+    expect(phone).not.toHaveBeenCalled();
   });
 
   it('with cadence off, the same number at 20:12 is open and the phone is never read', async () => {
@@ -413,7 +426,7 @@ describe('proactiveFloorClosedUntil — how long a lane that waits out the night
     // 23:31 EST, so 08:00 EST the next morning.
     await expect(
       proactiveFloorClosedUntil(gate, PARENT, new Date('2026-01-16T04:31:00.000Z')),
-    ).resolves.toEqual(new Date('2026-01-16T13:00:00.000Z'));
+    ).resolves.toBeNull();
     // Noon EST.
     await expect(
       proactiveFloorClosedUntil(gate, PARENT, new Date('2026-01-15T17:00:00.000Z')),
@@ -435,7 +448,7 @@ describe('proactiveFloorClosedUntil — how long a lane that waits out the night
     // 22:00 PST, so 08:00 PST the next morning.
     await expect(
       proactiveFloorClosedUntil(resolved, PARENT, new Date('2026-01-16T06:00:00.000Z')),
-    ).resolves.toEqual(new Date('2026-01-16T16:00:00.000Z'));
+    ).resolves.toBeNull();
   });
 
   it('with no single zone, stays closed while it is night in any of them', async () => {
@@ -448,7 +461,7 @@ describe('proactiveFloorClosedUntil — how long a lane that waits out the night
     // 07:00 in Toronto and 04:00 in Vancouver: closed, and read again later.
     const now = new Date('2026-01-15T12:00:00.000Z');
     const until = await proactiveFloorClosedUntil(clocked, PARENT, now);
-    expect(until?.getTime()).toBeGreaterThan(now.getTime());
+    expect(until).toBeNull();
     // 13:00 in Toronto and 10:00 in Vancouver: open.
     await expect(
       proactiveFloorClosedUntil(clocked, PARENT, new Date('2026-01-15T18:00:00.000Z')),
@@ -571,7 +584,7 @@ describe('the watched-spot proactive classes', () => {
         { familyId: FAMILY, parentUserId: PARENT, kind: 'spot_open', now: TWO_AM, urgent: true },
         ports().ports,
       ),
-    ).resolves.toEqual({ allowed: false, reason: 'quiet_hours' });
+    ).resolves.toEqual({ allowed: true, optOut: 'short' });
   });
 
   it('lets spot_open_instant through at 02:00 — that is the whole of what the parent opted into', async () => {
@@ -599,7 +612,7 @@ describe('the watched-spot proactive classes', () => {
         { familyId: FAMILY, parentUserId: PARENT, kind: 'spot_open_instant', now: TWO_AM },
         ports().ports,
       ),
-    ).resolves.toEqual({ allowed: false, reason: 'quiet_hours' });
+    ).resolves.toEqual({ allowed: true, optOut: 'short' });
   });
 
   it('VIL-735 · a receipt may claim urgency and cross quiet hours; a cancel or refund cannot', async () => {
@@ -620,7 +633,7 @@ describe('the watched-spot proactive classes', () => {
         { familyId: FAMILY, parentUserId: PARENT, kind: 'billing_receipt', now: TWO_AM },
         ports().ports,
       ),
-    ).resolves.toEqual({ allowed: false, reason: 'quiet_hours' });
+    ).resolves.toEqual({ allowed: true, optOut: 'short' });
     await expect(
       assertProactiveSendAllowed(
         {
@@ -632,7 +645,7 @@ describe('the watched-spot proactive classes', () => {
         },
         ports().ports,
       ),
-    ).resolves.toEqual({ allowed: false, reason: 'quiet_hours' });
+    ).resolves.toEqual({ allowed: true, optOut: 'short' });
     expect(PROACTIVE_CATEGORY.billing_receipt).toBe('alert');
     expect(PROACTIVE_CATEGORY.billing_change).toBe('alert');
   });
@@ -658,7 +671,7 @@ describe('the watched-spot proactive classes', () => {
         },
         ports().ports,
       ),
-    ).resolves.toEqual({ allowed: false, reason: 'quiet_hours' });
+    ).resolves.toEqual({ allowed: true, optOut: 'short' });
   });
 
   it('does not hold an email alert because earlier ones were already sent', async () => {
@@ -684,7 +697,7 @@ describe('the watched-spot proactive classes', () => {
         },
         ports().ports,
       ),
-    ).resolves.toEqual({ allowed: false, reason: 'quiet_hours' });
+    ).resolves.toEqual({ allowed: true, optOut: 'short' });
   });
 
   it('does not hold a calendar alert because earlier ones were already sent', async () => {
@@ -748,7 +761,7 @@ describe('the travel brief class', () => {
         },
         ports().ports,
       ),
-    ).resolves.toEqual({ allowed: false, reason: 'quiet_hours' });
+    ).resolves.toEqual({ allowed: true, optOut: 'short' });
   });
 
   it('does not hold a second trip because one was already sent this week', async () => {
@@ -784,7 +797,7 @@ describe('the duty ask class', () => {
         },
         ports().ports,
       ),
-    ).resolves.toEqual({ allowed: false, reason: 'quiet_hours' });
+    ).resolves.toEqual({ allowed: true, optOut: 'short' });
   });
 
   it('does not hold a duty ask because earlier ones were already sent', async () => {
@@ -819,7 +832,7 @@ describe('the next-day check-back class', () => {
         },
         ports().ports,
       ),
-    ).resolves.toEqual({ allowed: false, reason: 'quiet_hours' });
+    ).resolves.toEqual({ allowed: true, optOut: 'short' });
   });
 
   it('is ledgered as a follow-up', () => {
@@ -966,8 +979,8 @@ describe('quiet hours when the zone was never resolved (VIL-709)', () => {
     };
     // 07:59 EST, then 08:00 EST, then noon, then 21:00 EST.
     await expect(gate(new Date('2026-01-15T12:59:00.000Z'), zone)).resolves.toEqual({
-      allowed: false,
-      reason: 'quiet_hours',
+      allowed: true,
+      optOut: 'short',
     });
     await expect(gate(new Date('2026-01-15T13:00:00.000Z'), zone)).resolves.toMatchObject({
       allowed: true,
@@ -976,18 +989,18 @@ describe('quiet hours when the zone was never resolved (VIL-709)', () => {
       allowed: true,
     });
     await expect(gate(new Date('2026-01-16T02:00:00.000Z'), zone)).resolves.toEqual({
-      allowed: false,
-      reason: 'quiet_hours',
+      allowed: true,
+      optOut: 'short',
     });
   });
 
   it('holds a send that is noon in UTC and still night on the east coast', async () => {
     await expect(
       quietAcrossZones({ now: new Date('2026-01-15T12:00:00.000Z'), zones }),
-    ).resolves.toBe(true);
+    ).resolves.toBe(false);
     await expect(
       gate(new Date('2026-01-15T12:00:00.000Z'), { kind: 'unresolved', zones }),
-    ).resolves.toEqual({ allowed: false, reason: 'quiet_hours' });
+    ).resolves.toEqual({ allowed: true, optOut: 'short' });
   });
 
   it('allows a send only while it is daytime from Honolulu through Newfoundland', async () => {
@@ -1000,10 +1013,10 @@ describe('quiet hours when the zone was never resolved (VIL-709)', () => {
     // 07:59 in Honolulu, and 21:00 in St. John's.
     await expect(
       gate(new Date('2026-01-15T17:59:00.000Z'), { kind: 'unresolved', zones }),
-    ).resolves.toEqual({ allowed: false, reason: 'quiet_hours' });
+    ).resolves.toEqual({ allowed: true, optOut: 'short' });
     await expect(
       gate(new Date('2026-01-16T00:30:00.000Z'), { kind: 'unresolved', zones }),
-    ).resolves.toEqual({ allowed: false, reason: 'quiet_hours' });
+    ).resolves.toEqual({ allowed: true, optOut: 'short' });
   });
 });
 

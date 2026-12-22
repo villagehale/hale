@@ -14,7 +14,6 @@ import {
   type DepartureNoticePorts,
   departureNoticeDedupeKey,
   departureNoticeReaders,
-  tellStayingParent,
 } from './departure-notice';
 import { runDepartureNoticeRedrive } from './departure-redrive';
 
@@ -149,16 +148,19 @@ async function departAt(household: Household, at: Date) {
     );
 }
 
-/** The whole night: the departure, and the notice quiet hours refused. */
-async function departAfterDark(household: Household, transport: FakeTransport) {
+/** A departure whose notice was already held before quiet hours were removed. */
+async function departAfterDark(household: Household, _transport: FakeTransport) {
   await departAt(household, NIGHT);
-  const held = await tellStayingParent(
-    db.database,
-    { familyId: household.familyId, departedUserId: household.departedUserId, now: NIGHT },
-    ports(transport),
-  );
-  expect(held).toBe('gate_refused:quiet_hours');
-  expect(transport.sent).toEqual([]);
+  await db.database.insert(schema.channelMessages).values({
+    familyId: household.familyId,
+    parentUserId: household.stayingUserId,
+    channel: 'sms',
+    direction: 'out',
+    category: 'co_parent_departed',
+    templateKey: DEPARTURE_NOTICE_TEMPLATE_KEY,
+    dedupeKey: null,
+    status: 'suppressed_quiet_hours',
+  });
 }
 
 async function noticeRows(familyId: string) {

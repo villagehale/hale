@@ -35,7 +35,7 @@ import { replyProse } from '~/lib/channel/reply-copy/apply';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import { type ContentClass, teenChildIds } from '~/lib/channel/role-scope';
 import { resolveSendablePhone } from '~/lib/channels/sms-consent-core';
-import { isWithinQuietHours, localParts } from '~/lib/loop/prefs';
+import { localParts } from '~/lib/loop/prefs';
 import { HALE_RECORD, closeFacts, writeFact } from '~/lib/memory/facts';
 import type { OpsPager } from '~/lib/monitoring/failure-page';
 import { teenNameIn } from '~/lib/privacy/teen-name';
@@ -815,12 +815,7 @@ export async function planFamilyDutyAsks(
     parentAsk: input.parentAsk ?? null,
     localMinutes: local.minutes,
     weekday: local.weekday,
-    quiet: isWithinQuietHours(
-      input.now,
-      home.timeZone,
-      PROACTIVE_QUIET_HOURS.start,
-      PROACTIVE_QUIET_HOURS.end,
-    ),
+    quiet: false,
     quietStartMin: quietStartMinutes(),
     timeZone: home.timeZone,
     stopAsking: built.stopAsking,
