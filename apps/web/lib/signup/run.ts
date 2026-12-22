@@ -100,6 +100,8 @@ import { collapseSignupFact } from './handoff';
 import { inspectRegistrationPage } from './inspect';
 import { LINK_SPEND_CEILING_CENTS } from './link/client';
 import { mintFreshLoginLink } from './login-link/store';
+import { answerPendingLoginSave } from './login-save';
+import type { SignupLoginSaveReader } from './login-save-reader';
 import {
   type SignupHelpSeasonFacts,
   type SignupOutcomeFacts,
@@ -115,6 +117,7 @@ import {
   runPlanAsk,
   runPlanTakeBack,
 } from './plan/conversation';
+import type { PlanPrepWriter } from './plan/prep';
 import { bindProviderEmailSender } from './plan/provider-email';
 import { untrustedActivityLabel } from './plan/reader';
 import { loadPlanConsent } from './plan/store';
@@ -253,6 +256,13 @@ export interface SignupRunDeps {
   parentInRead?: Parameters<typeof answerParkedAuto>[1]['parentInRead'];
   /** The bubble before a create-account or sign-in link. Undefined uses the signup-account-link skill. */
   accountLinkWrite?: typeof writeAccountLink;
+  /**
+   * Reads whether an unclaimed text asks to save or update a pending offer's login.
+   * Undefined uses the signup-login-save skill. Tests inject the reading.
+   */
+  loginSaveReader?: SignupLoginSaveReader;
+  /** Writes the login-save line. Undefined uses the signup-provider-notice skill. */
+  loginSaveWriter?: PlanPrepWriter;
 }
 
 export interface SignupRunResult {
@@ -479,9 +489,61 @@ export async function runAuthorizedSignup(
             ask.place,
             asks.some((other) => other !== ask && wordsNameAsk(input.body, other)),
           );
-    if (turn !== 'unrelated') return turn;
+    if (turn !== 'unrelated') {
+      // Yes/no readers already left this turn unclaimed. A save-or-update login
+      // ask can still mint a link; a yes that also mentions the login never
+      // reaches here.
+      if (!turn.claimed) {
+        const saved = await pendingLoginSaveTurn(database, input, deps, structured);
+        if (saved) return saved;
+      }
+      return turn;
+    }
   }
-  return UNCLAIMED;
+  const saved = await pendingLoginSaveTurn(database, input, deps, structured);
+  return saved ?? UNCLAIMED;
+}
+
+/**
+ * After the yes/no readers left the turn unclaimed: mint a login link when the
+ * parent asked to save or update the pending offer's login. Private thread only.
+ */
+async function pendingLoginSaveTurn(
+  database: Database,
+  input: SignupRunInput,
+  deps: SignupRunDeps,
+  structured: boolean,
+): Promise<SignupRunResult | null> {
+  if (structured) return null;
+  if ((await yesThread(database, input)) !== 'private') return null;
+  const saved = await answerPendingLoginSave(
+    database,
+    {
+      familyId: input.familyId,
+      parentUserId: input.parentUserId,
+      body: input.body,
+      now: input.now,
+      privateThread: true,
+    },
+    { reader: deps.loginSaveReader, writer: deps.loginSaveWriter },
+  );
+  if (!saved.handled) return null;
+  if ('unsent' in saved) {
+    return {
+      claimed: true,
+      outcome: saved.unsent === 'link_unminted' ? 'link_unminted' : 'login_save',
+      reply: null,
+      deliverOnThread: false,
+      ...(saved.unsent === 'reply_unwritten' ? { unsent: 'reply_unwritten' as const } : {}),
+    };
+  }
+  return {
+    claimed: true,
+    outcome: 'login_save',
+    reply: null,
+    replies: saved.replies,
+    deliverOnThread: true,
+  };
 }
 
 /**
