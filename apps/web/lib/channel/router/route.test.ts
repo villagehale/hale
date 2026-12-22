@@ -6878,6 +6878,11 @@ describe('a bare yes while the daycare check-in is standing', () => {
 });
 
 describe('turn deadline (VIL-400)', () => {
+  afterEach(() => {
+    // biome-ignore lint/performance/noDelete: process.env only unsets with delete
+    delete process.env.TURN_RESUME_ENABLED;
+  });
+
   it('fails a turn that outlives its deadline and sends nothing', async () => {
     const h = harness({
       turnDeadlineMs: 40,
@@ -6895,6 +6900,59 @@ describe('turn deadline (VIL-400)', () => {
     });
     expect(h.transport.sent).toEqual([]);
     expect(h.turns.deferredReasons).toEqual([expect.objectContaining({ reason: 'turn_timeout' })]);
+  });
+
+  it('on the last attempt, a timed-out turn still gets a model-written reply', async () => {
+    process.env.TURN_RESUME_ENABLED = 'true';
+    const written = 'Saturday swim is at the rec centre.';
+    const h = harness({
+      turnDeadlineMs: 40,
+      coach: {
+        async respond() {
+          await new Promise(() => {});
+          return { reply: 'late', planOffer: null, activityPromise: null, spotWatch: null };
+        },
+        async lastResortReply() {
+          return { reply: written, planOffer: null, activityPromise: null, spotWatch: null };
+        },
+      },
+    });
+
+    const result = await routeChannelMessage(h.deps, job({ retry_count: 3, retry_limit: 3 }));
+
+    expect(result.status).toBe('agent_replied');
+    expect(h.transport.bodies()).toEqual([written]);
+    expect(h.transport.sent).toHaveLength(1);
+  });
+
+  it('with the flag off, the last attempt still sends nothing', async () => {
+    // biome-ignore lint/performance/noDelete: process.env only unsets with delete
+    delete process.env.TURN_RESUME_ENABLED;
+    const h = harness({
+      turnDeadlineMs: 40,
+      coach: {
+        async respond() {
+          await new Promise(() => {});
+          return { reply: 'late', planOffer: null, activityPromise: null, spotWatch: null };
+        },
+        async lastResortReply() {
+          return {
+            reply: 'Saturday swim is at the rec centre.',
+            planOffer: null,
+            activityPromise: null,
+            spotWatch: null,
+          };
+        },
+      },
+    });
+
+    await expect(
+      routeChannelMessage(h.deps, job({ retry_count: 3, retry_limit: 3 })),
+    ).rejects.toMatchObject({
+      name: 'TurnDeferred',
+      reason: 'turn_timeout',
+    });
+    expect(h.transport.sent).toEqual([]);
   });
 
   it('pages #ops when the deadline fires and still sends nothing', async () => {

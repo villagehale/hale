@@ -168,6 +168,7 @@ import { type FamilyRole, isCaregiverRole } from '~/lib/channel/role-scope';
 import { notAnAnswer } from '~/lib/channel/router/not-an-answer';
 import type { SpotWatchIntent, WatchedSpotArmOutcome } from '~/lib/channel/spots/store';
 import type { StatedStateOutcome } from '~/lib/channel/stated-state';
+import { inboundAttemptIsLast, turnResumeEnabled } from '~/lib/channel/turn-resume';
 import type { CrisisPager, SaidLineWriter } from '~/lib/channel/voice/said-line';
 import type { WeekdayCareReader } from '~/lib/channel/weekday-care/reply';
 import { normalizePhoneE164 } from '~/lib/channels/phone';
@@ -897,14 +898,15 @@ export type TurnDeferralReason =
  *
  * Thrown so the drain FAILS rather than completes the job (lib/cron/drain.ts), which is
  * what puts it back on `channel.message.received` for pg-boss to re-drive with backoff.
- * The whole pipeline runs again on the next attempt — including the off-domain screen,
+ * The pipeline runs again on the next attempt — including the off-domain screen,
  * so the deterministic safety lane it fails open past during an outage gets its chance
- * the moment the provider returns.
+ * the moment the provider returns. While `TURN_RESUME_ENABLED` is on, finished tool
+ * and context results from the earlier attempt are reused.
  *
  * The founder's trade, stated plainly: a real answer two hours late beats a canned one
- * on time. At the retry ceiling the job dead-letters and the parent is never answered at
- * all, which is the deliberate other half of that trade — see the ceiling in
- * lib/cron/drain.ts.
+ * on time. At the retry ceiling, with `TURN_RESUME_ENABLED` off, the job dead-letters
+ * and the parent is never answered at all — see the ceiling in lib/cron/drain.ts.
+ * With the flag on, the last attempt asks the model once more before that dead letter.
  */
 export class TurnDeferred extends Error {
   readonly reason: TurnDeferralReason;
@@ -1051,10 +1053,31 @@ export async function routeChannelMessage(
     // inbound's, so a re-drive would be the same text again, and the coach must not
     // compose a different one. A deadline after the handoff is the same fact.
     if (handoff.happened && handoff.settle) return await handoff.settle(err);
+    const timedOut =
+      (err instanceof TurnDeferred && err.reason === 'turn_timeout') ||
+      isTurnTimeout(err) ||
+      signal.aborted;
+    if (!timedOut) throw err;
+    // Last retry still unfinished: one more model reply before the job can
+    // dead-letter. Gemini first, Bedrock Sonnet 4.6 only if that misses.
+    if (turnResumeEnabled(job.family_id) && inboundAttemptIsLast(job)) {
+      try {
+        const answered = await answerLastResort(deps, job);
+        if (answered) return answered;
+      } catch (lastErr) {
+        deps.log.error(
+          {
+            channelMessageId: job.channel_message_id,
+            familyId: job.family_id,
+            fault: lastErr instanceof Error ? lastErr.name : typeof lastErr,
+          },
+          'channel router: last-resort reply did not send',
+        );
+      }
+    }
     // The fast reply already failed and this attempt was deferred. Doing it again
     // here would page the miss twice and write the ledger twice.
     if (err instanceof TurnDeferred && err.reason === 'turn_timeout') throw err;
-    if (!isTurnTimeout(err) && !signal.aborted) throw err;
     // Nothing goes out. The job fails so the per-parent key is free for the
     // next text; the ledger is what makes a re-drive answer at most once.
     deps.log.error(
@@ -2102,6 +2125,8 @@ async function routeChannelMessageInner(
       text: context.body,
       conversationId,
       signal: findAbort.signal,
+      familyId: job.family_id,
+      channelMessageId: job.channel_message_id,
     });
     // A turn that leaves before the coach does not await this. A rejection must
     // not surface as unhandled.
@@ -5347,6 +5372,99 @@ async function noteUnanswered(
       'channel router: could not record the unanswered step',
     );
   }
+}
+
+/**
+ * After the last retry still timed out, ask the model once more and send that
+ * reply. Returns null when this path cannot answer, and the caller then
+ * dead-letters as before. Never a canned line.
+ */
+async function answerLastResort(
+  deps: ChannelRouterDeps,
+  job: ChannelMessageReceivedJob,
+): Promise<RouterResult | null> {
+  const write = deps.coach.lastResortReply;
+  if (!write) {
+    deps.log.error(
+      { reason: 'not_configured', channelMessageId: job.channel_message_id },
+      'channel router: last-resort reply is not configured',
+    );
+    return null;
+  }
+  const stage = await deps.turns.stageOf({
+    familyId: job.family_id,
+    channelMessageId: job.channel_message_id,
+  });
+  if (stage === 'answered') {
+    return done(deps, job, {
+      status: 'already_answered',
+      handler: null,
+      conversationId: null,
+      lane: null,
+    });
+  }
+  const loaded = await deps.loadContext(deps.database, job);
+  if (!loaded?.reply) return null;
+  if (loaded.role === null || !PARENT_ROLES.has(loaded.role)) return null;
+  const inGroup = loaded.inGroup || job.in_group === true;
+  if (
+    !inGroup &&
+    job.in_group === undefined &&
+    loaded.reply.channel === 'imessage' &&
+    loaded.reply.chatId
+  ) {
+    return null;
+  }
+  const noteKey = channelThreadNoteKey({
+    inGroup,
+    channel: loaded.reply.channel,
+    chatId: loaded.reply.channel === 'imessage' ? loaded.reply.chatId : null,
+    parentUserId: job.parent_user_id,
+  });
+  if (noteKey === null) return null;
+  const conversationId = await resolveOrCreateNoteConversation(
+    job.family_id,
+    noteKey,
+    deps.database,
+  );
+  const result = await write({
+    familyId: job.family_id,
+    parentUserId: job.parent_user_id,
+    conversationId,
+    body: loaded.body,
+    now: deps.now(),
+    standingQuestions: [],
+    audience: inGroup ? 'group' : 'direct',
+    inboundChannelMessageId: job.channel_message_id,
+  });
+  if (result.reply.trim() === '') return null;
+  await sendReply(deps, {
+    route: loaded.reply,
+    body: result.reply,
+    sendKey: turnReplySendKey(job.channel_message_id, 0),
+    job,
+    conversationId,
+    claim: async () => {
+      await deps.turns.recordAnswered({
+        familyId: job.family_id,
+        parentUserId: job.parent_user_id,
+        channelMessageId: job.channel_message_id,
+        folded: [],
+      });
+    },
+    inboundBody: loaded.body,
+    openAsks: { leaves: null },
+  });
+  deps.log.info(
+    { channelMessageId: job.channel_message_id, familyId: job.family_id },
+    'channel router: last-resort model reply sent',
+  );
+  return done(deps, job, {
+    status: 'agent_replied',
+    handler: null,
+    conversationId,
+    lane: null,
+  });
 }
 
 async function done(

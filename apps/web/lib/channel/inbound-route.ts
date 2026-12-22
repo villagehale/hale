@@ -80,6 +80,16 @@ export interface ChannelMessageReceivedJob {
    * has `VERCEL_DEPLOYMENT_ID`. The claim query refuses the job everywhere else.
    */
   gate_deployment_id?: string;
+  /**
+   * pg-boss `retry_count` after this claim. Drain-only: not on the queued
+   * payload. Absent when the job was not claimed through the inbound fetch.
+   */
+  retry_count?: number;
+  /**
+   * pg-boss `retry_limit` on this job after any deadline retune. Drain-only.
+   * The last attempt is `retry_count >= retry_limit`.
+   */
+  retry_limit?: number;
 }
 
 export interface InboundRouteDeps {

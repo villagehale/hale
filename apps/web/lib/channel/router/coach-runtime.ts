@@ -274,7 +274,15 @@ export interface ChannelCoachRuntime {
     text: string;
     conversationId: string;
     signal?: AbortSignal;
+    familyId?: string;
+    channelMessageId?: string | null;
   }): Promise<FindTurnReading>;
+  /**
+   * One more model reply after the last retry still could not finish.
+   * Gemini first, Bedrock Sonnet 4.6 only if that misses. Never a canned line.
+   * Absent on a stub coach: the router logs `not_configured` and sends nothing.
+   */
+  lastResortReply?(turn: ChannelTurn): Promise<ChannelTurnResult>;
 }
 
 /**

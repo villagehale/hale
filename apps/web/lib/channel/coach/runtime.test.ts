@@ -21,9 +21,10 @@ import {
   CutoverUnanswered,
   draftsFromFailure,
 } from '~/lib/channel/router/coach-runtime';
-import { runTurn, turnDeadlineSignal } from '~/lib/channel/router/deadline';
+import { DeadlineError, runTurn, turnDeadlineSignal } from '~/lib/channel/router/deadline';
 import { smsSegments } from '~/lib/channel/sms-segments';
 import { watchForOpeningTool } from '~/lib/channel/spots/tool';
+import { memoryTurnCheckpoints } from '~/lib/channel/turn-resume';
 import type { TranscriptMessage } from '~/lib/coach/conversation';
 import { loadCronSkill } from '~/lib/cron/skill';
 import { linkRef } from './activity-links';
@@ -3544,6 +3545,8 @@ const PROD_APOLOGIES = [
 describe('a coach turn whose context or first request fails', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    // biome-ignore lint/performance/noDelete: process.env only unsets with delete
+    delete process.env.TURN_RESUME_ENABLED;
   });
 
   function timeout(): QueryTimeoutError {
@@ -3678,5 +3681,93 @@ describe('a coach turn whose context or first request fails', () => {
     expect(seen).toHaveLength(3);
     expect(seen[2]?.lane?.model).toBe(HAIKU_MODEL);
     for (const line of PROD_APOLOGIES) expect(reply).not.toBe(line);
+  });
+
+  it('a retry reuses a finished tool result and does not rerun that tool', async () => {
+    process.env.TURN_RESUME_ENABLED = 'true';
+    const checkpoints = memoryTurnCheckpoints();
+    let toolCalls = 0;
+    const find = defineTool({
+      name: 'find_activities',
+      description: 'x',
+      inputSchema: z.object({ subject: z.string() }),
+      monetary: false,
+      touchesChildContent: false,
+      handler: async () => {
+        toolCalls += 1;
+        return { found: true as const, picks: [{ name: 'Saturday swim', ref: 'abc123' }] };
+      },
+    });
+    let attempt = 0;
+    const p = ports({
+      checkpoints,
+      buildTools: () => [find],
+      runAgent: async (args) => {
+        const tool = args.tools.find((item) => item.name === 'find_activities');
+        if (!tool) throw new Error('no find_activities');
+        await invokeTool(tool, { subject: 'swim' }, args.toolContext, args.guardDeps);
+        attempt += 1;
+        if (attempt === 1) throw new DeadlineError('turn_timeout');
+        return answering('Saturday swim is at the rec centre.')(args);
+      },
+    });
+    const inbound = {
+      ...turn('saturday swim?'),
+      inboundChannelMessageId: '44444444-4444-4444-8444-444444444444',
+    };
+
+    await expect(channelCoachRuntime(p).respond(inbound, [])).rejects.toMatchObject({
+      name: 'ChannelTurnFailed',
+    });
+    expect(toolCalls).toBe(1);
+    expect(checkpoints.rows.size).toBeGreaterThan(0);
+
+    const { reply } = await channelCoachRuntime(p).respond(inbound, []);
+
+    expect(toolCalls).toBe(1);
+    expect(reply).toBe('Saturday swim is at the rec centre.');
+  });
+
+  it('a last-resort reply is model-written from the fast client and saved finds', async () => {
+    process.env.TURN_RESUME_ENABLED = 'true';
+    const checkpoints = memoryTurnCheckpoints();
+    await checkpoints.put({
+      familyId: FAMILY,
+      channelMessageId: '44444444-4444-4444-8444-444444444444',
+      stepKey: 'tool:find_activities:abcd',
+      value: { found: true, picks: [{ name: 'Saturday swim', ref: 'abc123' }] },
+    });
+    const seen: RunAgentArgs[] = [];
+    let fastBuilt = false;
+    const slow = { messages: {} } as never;
+    const fast = { messages: {} } as never;
+    const p = ports({
+      checkpoints,
+      client: () => slow,
+      fastClient: () => {
+        fastBuilt = true;
+        return fast;
+      },
+      runAgent: async (args) => {
+        seen.push(args);
+        return answering('Saturday swim is at the rec centre.')(args);
+      },
+    });
+
+    const result = await channelCoachRuntime(p).lastResortReply?.({
+      ...turn('saturday swim?'),
+      inboundChannelMessageId: '44444444-4444-4444-8444-444444444444',
+    });
+
+    expect(result?.reply).toBe('Saturday swim is at the rec centre.');
+    expect(fastBuilt).toBe(true);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.tools).toEqual([]);
+    expect(seen[0]?.client).toBe(fast);
+    expect(seen[0]?.context).toEqual(
+      expect.objectContaining({
+        foundThisTurn: [{ title: 'Saturday swim', venue: null, ref: 'abc123' }],
+      }),
+    );
   });
 });

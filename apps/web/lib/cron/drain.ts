@@ -163,7 +163,10 @@ export interface DrainBoss {
   /** The convergence half of the queue-policy pair — create_queue is ON CONFLICT DO
    * NOTHING, so update is what moves a queue that already exists off pg-boss defaults. */
   updateQueue(name: string, options?: QueueCreateOptions): Promise<void>;
-  fetch<T>(name: string, options: { batchSize: number }): Promise<Array<{ id: string; data: T }>>;
+  fetch<T>(
+    name: string,
+    options: { batchSize: number },
+  ): Promise<Array<{ id: string; data: T; retryCount?: number; retryLimit?: number }>>;
   complete(name: string, id: string): Promise<void>;
   fail(name: string, id: string, data: object): Promise<void>;
   /**
@@ -432,7 +435,7 @@ async function processChannelSendJob(
  */
 async function processChannelMessageJob(
   deps: DrainDeps,
-  job: { id: string; data: unknown },
+  job: { id: string; data: unknown; retryCount?: number; retryLimit?: number },
 ): Promise<'processed' | 'dropped'> {
   const intake = linqIntakeTurnPayloadSchema.safeParse(job.data);
   if (intake.success) {
@@ -461,7 +464,12 @@ async function processChannelMessageJob(
   // A job queued before the bit existed has no `in_group`; it is passed on as unknown
   // (VIL-463), never as a 1:1 turn. Not a no-op: the schema's `in_group` is optional and
   // the job's is REQUIRED (`boolean | undefined`), so the key is written out explicitly.
-  await deps.handlers.channelMessage({ ...parsed.data, in_group: parsed.data.in_group });
+  await deps.handlers.channelMessage({
+    ...parsed.data,
+    in_group: parsed.data.in_group,
+    ...(typeof job.retryCount === 'number' ? { retry_count: job.retryCount } : {}),
+    ...(typeof job.retryLimit === 'number' ? { retry_limit: job.retryLimit } : {}),
+  });
   return 'processed';
 }
 
@@ -823,7 +831,7 @@ async function drainQueue(
   queue: string,
   process: (
     deps: DrainDeps,
-    job: { id: string; data: unknown },
+    job: { id: string; data: unknown; retryCount?: number; retryLimit?: number },
   ) => Promise<'processed' | 'dropped'>,
   deadlineMs: number,
   summary: DrainSummary,
@@ -882,9 +890,9 @@ async function settleJob(
   queue: string,
   process: (
     deps: DrainDeps,
-    job: { id: string; data: unknown },
+    job: { id: string; data: unknown; retryCount?: number; retryLimit?: number },
   ) => Promise<'processed' | 'dropped'>,
-  job: { id: string; data: unknown },
+  job: { id: string; data: unknown; retryCount?: number; retryLimit?: number },
   summary: DrainSummary,
 ): Promise<void> {
   try {

@@ -38,7 +38,7 @@ import {
   coachRunCostUsd,
   servedParentReplyModel,
 } from '~/lib/channel/coach/coach-reply-route';
-import { TURN_TIMEOUT } from '~/lib/channel/config';
+import { TURN_LAST_RESORT_BUDGET_MS, TURN_TIMEOUT } from '~/lib/channel/config';
 import {
   groupPlanDraftPort,
   productionRecordGroupPlanOrigin,
@@ -115,6 +115,13 @@ import {
   releaseWatchByParent,
 } from '~/lib/channel/spots/store';
 import { MINT_FETCH_TIMEOUT_MS } from '~/lib/channel/spots/tool';
+import {
+  foundFromCheckpoints,
+  openTurnResume,
+  postgresTurnCheckpoints,
+  resumeThrough,
+  wrapToolsForResume,
+} from '~/lib/channel/turn-resume';
 import { countFamilyLiveWatches, familyHasLiveSpotWatch } from '~/lib/channel/watches/live-count';
 import {
   type AgentContext,
@@ -516,6 +523,12 @@ export interface ChannelCoachPorts {
    */
   fastClient?: () => AgentClient;
   /**
+   * Finished tool and context results for one inbound, so a timed-out retry
+   * can reuse them. Absent: resume stays off even when the flag is lit, and
+   * that absence is logged (rule #11).
+   */
+  checkpoints?: import('~/lib/channel/turn-resume').TurnCheckpointStore;
+  /**
    * Page #ops the moment the slow path is stopped. Production wires {@link pageOps}.
    * Absent is logged by name and the fast reply still goes (rule #11): a missing page
    * is not a reason to leave the parent waiting in silence.
@@ -658,6 +671,11 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         new ChannelTurnFailed(message, { cause, draftedActionIds, untouched });
 
       const now = ports.now();
+      const resume = openTurnResume({
+        familyId: turn.familyId,
+        channelMessageId: turn.inboundChannelMessageId,
+        store: ports.checkpoints,
+      });
       const unread: string[] = [];
       const readOr = async <T>(loader: string, read: () => Promise<T>, fallback: T): Promise<T> => {
         try {
@@ -680,7 +698,10 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
           ? []
           : readOr(
               'loadOwedCorrections',
-              () => loadOwedCorrections(turn.familyId, turn.parentUserId),
+              () =>
+                resumeThrough(resume, 'loadOwedCorrections', () =>
+                  loadOwedCorrections(turn.familyId, turn.parentUserId),
+                ),
               [],
             ),
         [] as OwedCorrection[],
@@ -709,7 +730,8 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
       // this turn awaits.
       const transcriptRead = readOr(
         'loadTranscript',
-        () => ports.loadTranscript(turn.conversationId),
+        () =>
+          resumeThrough(resume, 'loadTranscript', () => ports.loadTranscript(turn.conversationId)),
         [],
       );
       const skillRead = (async () => {
@@ -728,28 +750,32 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
       const findTurnRead =
         turn.findTurnReading ??
         transcriptRead.then((transcript) =>
-          ports.readFindTurn({
-            text: turn.body,
-            transcript,
-            signal: currentTurnSignal(),
-          }),
+          resumeThrough(resume, 'readFindTurn', () =>
+            ports.readFindTurn({
+              text: turn.body,
+              transcript,
+              signal: currentTurnSignal(),
+            }),
+          ),
         );
       const familyContextRead = transcriptRead.then((transcript) =>
         readOr(
           'loadContext',
           () =>
-            ports.loadContext({
-              familyId: turn.familyId,
-              question: turn.body,
-              intent: null,
-              // A text has no per-child chip to focus, so the turn is whole-family and the
-              // model resolves who is meant from the words and the schedule.
-              focusedChildId: null,
-              transcript,
-              sourceNote: null,
-              readerUserId: turn.parentUserId,
-              inGroup: turn.audience === 'group',
-            }),
+            resumeThrough(resume, 'loadContext', () =>
+              ports.loadContext({
+                familyId: turn.familyId,
+                question: turn.body,
+                intent: null,
+                // A text has no per-child chip to focus, so the turn is whole-family and the
+                // model resolves who is meant from the words and the schedule.
+                focusedChildId: null,
+                transcript,
+                sourceNote: null,
+                readerUserId: turn.parentUserId,
+                inGroup: turn.audience === 'group',
+              }),
+            ),
           agentContextUnread(
             {
               question: turn.body,
@@ -765,7 +791,14 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
       const providerWatchRead = withinBudget(
         'provider_watch',
         loadProviderWatch
-          ? readOr('loadProviderWatch', () => loadProviderWatch(turn.familyId, now), [])
+          ? readOr(
+              'loadProviderWatch',
+              () =>
+                resumeThrough(resume, 'loadProviderWatch', () =>
+                  loadProviderWatch(turn.familyId, now),
+                ),
+              [],
+            )
           : [],
         [] as ProviderWatchContext[],
       );
@@ -782,7 +815,11 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
       );
       const mediaRead = mediaForTurn(turn, ports);
       const timeZoneRead = loadTimeZone
-        ? readOr('loadTimeZone', () => loadTimeZone(turn.familyId), null)
+        ? readOr(
+            'loadTimeZone',
+            () => resumeThrough(resume, 'loadTimeZone', () => loadTimeZone(turn.familyId)),
+            null,
+          )
         : Promise.resolve(null);
       const photoFactsRead = Promise.all([mediaRead, timeZoneRead]).then(([media, tz]) =>
         withLlmContext({ stage: 'coach', ...llmFamilyContext(turn.familyId) }, () =>
@@ -801,26 +838,53 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
       ] = await Promise.all([
         skillRead,
         transcriptRead,
-        readOr('loadChildren', () => ports.loadChildren(turn.familyId), []),
+        readOr(
+          'loadChildren',
+          () => resumeThrough(resume, 'loadChildren', () => ports.loadChildren(turn.familyId)),
+          [],
+        ),
         readOr(
           'loadRegistrationWindows',
-          () => ports.loadRegistrationWindows(turn.familyId, turn.parentUserId, now),
+          () =>
+            resumeThrough(resume, 'loadRegistrationWindows', () =>
+              ports.loadRegistrationWindows(turn.familyId, turn.parentUserId, now),
+            ),
           [],
         ),
         timeZoneRead,
         withinBudget(
           'forecast',
-          loadForecast ? readOr('loadForecast', () => loadForecast(turn.familyId), []) : [],
+          loadForecast
+            ? readOr(
+                'loadForecast',
+                () => resumeThrough(resume, 'loadForecast', () => loadForecast(turn.familyId)),
+                [],
+              )
+            : [],
           [] as ForecastDay[],
         ),
         // A group reply goes to everyone in it, so the province a health line names is not
         // said there: a group turn is told the lines for a family Hale cannot place.
         turn.audience === 'group'
           ? null
-          : readOr('loadHealthPlace', () => ports.loadHealthPlace(turn.familyId), null),
+          : readOr(
+              'loadHealthPlace',
+              () =>
+                resumeThrough(resume, 'loadHealthPlace', () =>
+                  ports.loadHealthPlace(turn.familyId),
+                ),
+              null,
+            ),
         turn.audience === 'group' || !loadRegistrationDistrict
           ? null
-          : readOr('loadRegistrationDistrict', () => loadRegistrationDistrict(turn.familyId), null),
+          : readOr(
+              'loadRegistrationDistrict',
+              () =>
+                resumeThrough(resume, 'loadRegistrationDistrict', () =>
+                  loadRegistrationDistrict(turn.familyId),
+                ),
+              null,
+            ),
       ]);
       const localDay = localDayContext(timeZone ? familyLocalNow(now, timeZone) : null, forecast);
       const [providerWatch, emailLit, findReading, familyContext] = await Promise.all([
@@ -1172,7 +1236,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
               // VIL-439 (T18): no inbox, memory or Gmail tools in a group, and calendar reads
               // are busy-only, on every group turn. VIL-615: once read_email returns text,
               // only reads run for the rest of the turn.
-              const { tools, emailRead, emailTexts } = taintTurnOnEmailRead([
+              const tainted = taintTurnOnEmailRead([
                 ...(groupScoped ? groupScopedTools(builtTools) : builtTools),
                 ...(cardsLit
                   ? [
@@ -1261,6 +1325,9 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                     ]
                   : []),
               ]);
+              const tools = wrapToolsForResume(tainted.tools, resume, offeredThisTurn);
+              const emailRead = tainted.emailRead;
+              const emailTexts = tainted.emailTexts;
               // A tool that throws, a provider that times out, a step that runs long: the
               // loop can break anywhere, and by then the drafts it made are already rows.
               // Re-thrown rather than handled — the router owns what a parent is told.
@@ -1937,11 +2004,84 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         ),
       );
     },
-    prereadFindTurn({ text, conversationId, signal }) {
-      return ports.loadTranscript(conversationId).then(
-        (transcript) => ports.readFindTurn({ text, transcript, signal }),
-        () => ports.readFindTurn({ text, transcript: [], signal }),
+    prereadFindTurn({ text, conversationId, signal, familyId, channelMessageId }) {
+      const resume =
+        familyId !== undefined
+          ? openTurnResume({
+              familyId,
+              channelMessageId,
+              store: ports.checkpoints,
+            })
+          : null;
+      return resumeThrough(resume, 'loadTranscript', () =>
+        ports.loadTranscript(conversationId),
+      ).then(
+        (transcript) =>
+          resumeThrough(resume, 'readFindTurn', () =>
+            ports.readFindTurn({ text, transcript, signal }),
+          ),
+        () =>
+          resumeThrough(resume, 'readFindTurn', () =>
+            ports.readFindTurn({ text, transcript: [], signal }),
+          ),
       );
+    },
+    async lastResortReply(turn) {
+      const resume = openTurnResume({
+        familyId: turn.familyId,
+        channelMessageId: turn.inboundChannelMessageId,
+        store: ports.checkpoints,
+      });
+      const now = ports.now();
+      const [skill, transcript, children, saved] = await Promise.all([
+        ports.loadSkill(turn.parentUserId, turn.familyId),
+        resumeThrough(resume, 'loadTranscript', () => ports.loadTranscript(turn.conversationId)),
+        resumeThrough(resume, 'loadChildren', () => ports.loadChildren(turn.familyId)),
+        resume ? resume.list() : Promise.resolve([]),
+      ]);
+      const familyContext = await resumeThrough(resume, 'loadContext', () =>
+        ports.loadContext({
+          familyId: turn.familyId,
+          question: turn.body,
+          intent: null,
+          focusedChildId: null,
+          transcript,
+          sourceNote: null,
+          readerUserId: turn.parentUserId,
+          inGroup: turn.audience === 'group',
+        }),
+      );
+      const found = foundFromCheckpoints(saved);
+      const client = ports.fastClient ? ports.fastClient() : createFastReplyClient();
+      const result = await ports.runAgent({
+        skill: { ...skill, meta: { ...skill.meta, tools: [] } },
+        context: {
+          ...familyContext,
+          channel: 'sms' as const,
+          nowIso: now.toISOString(),
+          standingQuestions: turn.standingQuestions,
+          ...(found.length > 0 ? { foundThisTurn: found } : {}),
+          transcript,
+        },
+        tools: [],
+        client,
+        maxSteps: 1,
+        maxTokens: MAX_TOKENS,
+        strictTools: false,
+        lane: pickLane('answer'),
+        toolContext: { familyId: turn.familyId, actor: turn.parentUserId },
+        guardDeps: ports.guardDeps,
+        signal: AbortSignal.timeout(TURN_LAST_RESORT_BUDGET_MS),
+      });
+      if (unspokenAnswer(result.answer) || result.answer === null) {
+        throw new Error('channel coach: last resort wrote no answer');
+      }
+      return {
+        reply: toSmsReply(result.answer, { children, now }),
+        planOffer: null,
+        activityPromise: null,
+        spotWatch: null,
+      };
     },
   };
 }
@@ -2062,6 +2202,7 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
       });
     },
     readFindTurn: (input) => findTurnReader.read(input),
+    checkpoints: postgresTurnCheckpoints(database),
     judgeFindReply: (draft) => judgeWholeFindReply(anthropicClient, draft),
     experienceCardsEnabled: linqExperiencesEnabled,
     voiceMemosEnabled: linqVoiceMemosEnabled,

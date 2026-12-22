@@ -362,6 +362,11 @@ export const FLAGS = [
   // two more short drafts are asked. The first usable one goes out. Exact `true`.
   // Env-only, like the walk it rides. A PostHog rollout must never light it.
   exact('friend-voice-keep-answering', 'FRIEND_VOICE_KEEP_ANSWERING_ENABLED', { envOnly: true }),
+  // A timed-out inbound turn saves finished tool and context results and, on the
+  // last retry, answers with another model call instead of dead-lettering in
+  // silence. Exact `true`. Env-only: this changes what a parent is sent, so
+  // PostHog must not light it.
+  exact('turn-resume', 'TURN_RESUME_ENABLED', { envOnly: true }),
   // VIL-556. A Google callback error other than access_denied is not the parent saying
   // no: no decline is recorded, and the thread is told Google connect is not available.
   // Exact `true`. Env-only: read on the OAuth return, before a family-scoped flag read.
