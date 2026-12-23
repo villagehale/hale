@@ -2,7 +2,7 @@ import type { Database } from '@hale/db';
 import { readParentLanguage } from '~/lib/channel/parent-language';
 import { pageOps } from '~/lib/monitoring/failure-page';
 
-import { saveGeneratedSignupAccount } from '../auto-account';
+import { readableSavedSignupLogin, saveGeneratedSignupAccount } from '../auto-account';
 import { grantAnsweredFields } from '../consent';
 import { slotsToGrant } from './fill';
 import { advance } from './flow';
@@ -227,23 +227,34 @@ async function finishAnswered(
   }
   let resumed = next.state;
   if (next.effect.type === 'create_account') {
-    const saved = await saveGeneratedSignupAccount(database, {
-      familyId: input.familyId,
-      parentUserId: input.parentUserId,
-      providerHost: parked.providerHost,
-      username: next.state.accountUsername ?? memory.parentEmail ?? '',
-      parentSaidYes: true,
-      now: input.now,
-    });
-    if (!saved.ok) {
-      await pageOps(database, {
-        site: 'registration_walkthrough_unwritten',
-        facts: { reason: 'credentials_flag_off' },
-        ref: parked.offerId,
+    if (
+      await readableSavedSignupLogin(database, {
+        familyId: input.familyId,
+        parentUserId: input.parentUserId,
+        providerHost: parked.providerHost,
+        now: input.now,
+      })
+    ) {
+      resumed = { ...next.state, phase: 'registering', hasStoredLogin: true };
+    } else {
+      const saved = await saveGeneratedSignupAccount(database, {
+        familyId: input.familyId,
+        parentUserId: input.parentUserId,
+        providerHost: parked.providerHost,
+        username: next.state.accountUsername ?? memory.parentEmail ?? '',
+        parentSaidYes: true,
+        now: input.now,
       });
-      return { kind: 'reply', reply: quiet() };
+      if (!saved.ok) {
+        await pageOps(database, {
+          site: 'registration_walkthrough_unwritten',
+          facts: { reason: 'credentials_flag_off' },
+          ref: parked.offerId,
+        });
+        return { kind: 'reply', reply: quiet() };
+      }
+      resumed = { ...next.state, hasStoredLogin: true };
     }
-    resumed = { ...next.state, hasStoredLogin: true };
   }
   return {
     kind: 'browser',
