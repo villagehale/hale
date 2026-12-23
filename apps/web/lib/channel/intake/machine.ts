@@ -4307,8 +4307,8 @@ function attachCitedFindPages(
   const cited: string[] = [];
   const body = voiced
     .replace(/\[\s*(link-[0-9a-f]{6})\s*\]/gi, (_marker, ref: string) => {
-      const url = byRef.get(ref.toLowerCase());
-      if (url && /^https:\/\/\S+$/i.test(url) && !cited.includes(url)) cited.push(url);
+      const url = absoluteHttpsUrl(byRef.get(ref.toLowerCase()));
+      if (url && !cited.includes(url)) cited.push(url);
       return '';
     })
     .replace(/[ \t]{2,}/g, ' ')

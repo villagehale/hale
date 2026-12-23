@@ -4,6 +4,7 @@ import { noteOnboardingCompleted, noteOnboardingStep } from '~/lib/analytics/pro
 import { type ReplyLanguage, acceptReplyLanguage } from '~/lib/channel/language';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { SealedBlobRejected, decryptString, encryptString } from '~/lib/crypto/string-cipher';
+import { absoluteHttpsUrl } from '~/lib/format/http-url';
 import { haleContactCardDay } from '../linq/contact-card';
 import { acceptCalendarDate } from './calendar-date';
 import type { IntakeCollected } from './extract';
@@ -821,8 +822,8 @@ function decodeFindPages(value: unknown): { ref: string; url: string; title: str
     const row = raw as { ref?: unknown; url?: unknown; title?: unknown };
     if (typeof row.ref !== 'string' || typeof row.url !== 'string') continue;
     const ref = row.ref.trim();
-    const url = row.url.trim();
-    if (!/^link-[0-9a-f]{6}$/i.test(ref) || !/^https:\/\/\S+$/i.test(url)) continue;
+    const url = absoluteHttpsUrl(row.url);
+    if (!/^link-[0-9a-f]{6}$/i.test(ref) || url === null) continue;
     out.push({
       ref,
       url,
