@@ -223,6 +223,11 @@ describe('parseAgeRange', () => {
       maxMonths: 72,
       maxExclusive: true,
     });
+    expect(parseAgeRange('Age at least 1y 6m but less than 4 yrs,')).toEqual({
+      minMonths: 18,
+      maxMonths: 48,
+      maxExclusive: true,
+    });
   });
 
   it('treats an all-ages label as unbounded, not unknown', () => {

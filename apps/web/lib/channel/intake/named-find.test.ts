@@ -1,5 +1,6 @@
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import type { ActivityFindOptions, ActivityFinder } from '~/lib/channel/activity/lane';
+import { resetTorontoPlaceCache } from '~/lib/channel/activity/toronto-place';
 import { runNamedFind } from './named-find';
 
 it('ranks a cold-start find from the area the family named', async () => {
@@ -110,4 +111,92 @@ it('searches age and a city when no activity was named', async () => {
   expect(seen?.queryTown).toBe('Toronto');
   expect(seen?.ageMonths).toEqual([15]);
   expect(seen?.toronto).toBeUndefined();
+});
+
+afterEach(() => {
+  resetTorontoPlaceCache();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+it('locates a Toronto rec centre from the city facility list when Places misses it', async () => {
+  vi.stubEnv('GOOGLE_MAPS_API_KEY', '');
+  vi.stubEnv('NEXT_PUBLIC_GOOGLE_MAPS_API_KEY', '');
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes('FeatureServer/77/query')) {
+      return {
+        ok: true,
+        json: async () => ({
+          features: [
+            {
+              attributes: {
+                ASSET_NAME: 'S.H. ARMSTRONG COMMUNITY RECREATION CENTRE',
+                LATITUDE: 43.66590349,
+                LONGITUDE: -79.3228166065,
+              },
+            },
+            {
+              attributes: {
+                ASSET_NAME: 'FAIRMOUNT PARK COMMUNITY CENTRE',
+                LATITUDE: 43.6766857442,
+                LONGITUDE: -79.3149233158,
+              },
+            },
+          ],
+        }),
+      };
+    }
+    if (url.includes('neighbourhoods-4326.geojson')) {
+      return {
+        ok: true,
+        json: async () => ({
+          features: [
+            {
+              properties: { AREA_NAME: 'East End-Danforth' },
+              geometry: {
+                type: 'Polygon',
+                coordinates: [
+                  [
+                    [-79.31, 43.67],
+                    [-79.29, 43.67],
+                    [-79.29, 43.69],
+                    [-79.31, 43.69],
+                    [-79.31, 43.67],
+                  ],
+                ],
+              },
+            },
+          ],
+        }),
+      };
+    }
+    return { ok: true, json: async () => ({ places: [] }) };
+  });
+
+  let locate: ActivityFindOptions['locate'];
+  const finder: ActivityFinder = {
+    async find(_query, options) {
+      locate = options?.locate;
+      return { found: true, picks: [] };
+    },
+  };
+  await runNamedFind({
+    finder,
+    town: 'Toronto',
+    near: 'east end',
+    keyword: 'dance',
+    window: null,
+    ageMonths: [48],
+    now: new Date('2026-12-14T15:00:00.000Z'),
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+  const armstrong = await locate?.('S.H. Armstrong Cmty Rec Centre');
+  const eastEnd = await locate?.('east end');
+  const missed = await locate?.('Unknown Hall');
+  expect(armstrong?.lat).toBeCloseTo(43.6659, 3);
+  expect(armstrong?.lng).toBeCloseTo(-79.3228, 3);
+  expect(eastEnd).not.toBeNull();
+  expect(missed).toBeNull();
 });

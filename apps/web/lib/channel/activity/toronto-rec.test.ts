@@ -49,6 +49,24 @@ const QUERY = {
 };
 
 describe('City of Toronto recreation catalogs', () => {
+  it('drops a caregiver class whose band ends before a four-year-old', () => {
+    const underFour = {
+      ...(swimFixture.items as ActiveNetItem[])[0],
+      id: 4401,
+      name: 'Creative Movement with Caregiver',
+      age_description: 'Age at least 1y 6m but less than 4 yrs,',
+      detail_url:
+        'https://ca.apm.activecommunities.com/toronto/Activity_Search/creative-movement/4401?locale=en-US',
+    };
+    const picks = picksFromTorontoCatalog({
+      intent: 'swim',
+      swim: [underFour],
+      ageMonths: [48],
+      today: TODAY,
+    });
+    expect(picks).toEqual([]);
+  });
+
   it('keeps Ultra Swim for a six-year-old and drops Guardian Swim', () => {
     const picks = picksFromTorontoCatalog({
       intent: 'swim',

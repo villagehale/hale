@@ -4,6 +4,7 @@ import { type AgeBand, type RadarChild, parseAgeRange } from './radar-decide';
 
 const GRADE_LABEL = /\b(grades?|kindergarten)\b/i;
 const NUMBER = /\d+(?:\.\d+)?/g;
+const YEAR_AND_MONTH = /\d+(?:\.\d+)?\s*(?:years?|yrs?|y)\s+\d+(?:\.\d+)?\s*(?:months?|mos?|m)\b/gi;
 const AGE_WORD = /\b(ages?|years?|yrs?|months?|mos?)\b/i;
 
 /**
@@ -69,7 +70,9 @@ function readableBand(ageFit: string | null): AgeBand | null {
   const band = parseAgeRange(ageFit);
   if (!band || !ageFit) return null;
   const used = Number(band.minMonths !== null) + Number(band.maxMonths !== null);
-  return [...ageFit.matchAll(NUMBER)].length > used ? null : band;
+  // "1y 6m" is one age. Counting both numbers would unread a band the parser already read.
+  const counted = ageFit.replace(YEAR_AND_MONTH, ' age ');
+  return [...counted.matchAll(NUMBER)].length > used ? null : band;
 }
 
 /**

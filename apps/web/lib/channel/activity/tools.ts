@@ -24,6 +24,8 @@ import type { ActivityPromise } from './commitment';
 import { deidentifyActivityQuery, deidentifyActivitySubject, refusalSentence } from './deidentify';
 import type { ActivityFinder, ActivityPick } from './lane';
 import type { BoundActivityReader, FamilyFit } from './reader';
+import { locateTorontoPlace } from './toronto-place';
+import { isTorontoTown } from './toronto-rec';
 
 /** Whole years from the family record, as months. Empty when no child has an age, so nothing is filtered. */
 function householdAgeMonths(family: FamilyFit | null): number[] {
@@ -284,11 +286,14 @@ export function findActivitiesTool(args: ActivityToolArgs): RegisteredTool {
                 near: input.area?.trim() || family?.homeNear || town,
                 locate: async (label: string) => {
                   const biasTown = town ?? family?.homeNear ?? label;
+                  if (town && isTorontoTown(town)) {
+                    const city = await locateTorontoPlace(label);
+                    if (city) return city;
+                  }
                   const venue = await geocodeVenue(label, biasTown);
                   if (venue) return { lat: venue.lat, lng: venue.lng };
                   const area = await geocodeArea(label);
                   if (area) return area;
-                  if (town && label !== town) return geocodeArea(town);
                   return null;
                 },
               }
