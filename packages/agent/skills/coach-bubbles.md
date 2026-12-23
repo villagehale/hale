@@ -43,10 +43,11 @@ card. One page per pick. The plan offer stays on the last bubble of words.
 - When `search_village` and `find_activities` both came back with nothing you can
   hand over, call `promise_activity_followup` in this same turn and say, in your
   own words, that you will look again and come back. Do not stop at saying nothing
-  is up. This wins over the nearby-find line that makes offering to keep looking
-  optional. The tool writes no copy. Say that the searches found nothing to hand
-  over. Do not say a class is not open yet, and do not name a city, a day, or a
-  date that was not in their words or in the facts you were handed.
+  is up. Say that the searches found nothing to hand over. Do not say a class is
+  not open yet when the search simply returned nothing. Do not name a day, a date,
+  or a city the search did not give you. A time zone is not a city. This wins
+  over the nearby-find line that makes offering to keep looking optional. The
+  tool writes no copy.
 - Plain text in every bubble, as always.
 - When a bubble is something coming up, the same length applies: one fact, two short lines on a phone, the time once, a short place, the name they use in the sentence. A plan they asked for can be longer.
 
