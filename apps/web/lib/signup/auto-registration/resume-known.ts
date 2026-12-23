@@ -1,7 +1,9 @@
 import { type Database, schema } from '@hale/db';
 import { and, eq, sql } from 'drizzle-orm';
 
-import { grantAnsweredFields } from '../consent';
+import { type ShareableSignupField, grantAnsweredFields } from '../consent';
+import { planFieldsToType } from '../plan/store';
+import { loadSignupIdentity } from '../store';
 import { slotsToGrant } from './fill';
 import { isKnown } from './memory';
 import { loadFamilyMemory, satisfyPlanWaiver } from './memory-store';
@@ -27,6 +29,8 @@ export async function resumeParkedKnownFields(
       activityKey: offers.activityKey,
       providerHost: offers.providerHost,
       autoRegistration: offers.autoRegistration,
+      sessions: offers.sessions,
+      planChoiceIds: offers.planChoiceIds,
     })
     .from(offers)
     .where(
@@ -56,13 +60,32 @@ export async function resumeParkedKnownFields(
       : Boolean(page && memory.pageAnswers?.[page.key]?.trim());
     if (!known) continue;
     if (row.authorizingMessageId) {
+      // The claim types every stored slot on the plan, including allergy notes,
+      // a postal code, and an emergency contact the required list may omit.
+      // Grant those stored slots here. A slot the family has never stored stays
+      // off the grant, and the later typedOutsideGrant check still refuses it.
+      const identity = await loadSignupIdentity(database, {
+        familyId: row.familyId,
+        childId: row.childId,
+        parentUserId: row.parentUserId,
+        now: input.now,
+      });
+      const choices = (row.planChoiceIds ?? []).flatMap((id) =>
+        row.sessions.filter((session) => session.id === id),
+      );
+      const fields: ShareableSignupField[] = [
+        ...new Set([
+          ...slotsToGrant(memory, persisted.required),
+          ...(identity ? planFieldsToType(identity, choices) : []),
+        ]),
+      ];
       await grantAnsweredFields(database, {
         familyId: row.familyId,
         parentUserId: row.parentUserId,
         messageId: row.authorizingMessageId,
         activityKey: row.activityKey,
         providerHost: row.providerHost,
-        fields: slotsToGrant(memory, persisted.required),
+        fields,
         now: input.now,
       });
     }
