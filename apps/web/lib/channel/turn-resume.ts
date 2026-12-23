@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import type { RegisteredTool } from '@hale/agent';
 import { type Database, schema } from '@hale/db';
 import { isEnabled } from '@hale/flags';
@@ -6,8 +7,10 @@ import { and, eq } from 'drizzle-orm';
 import type { TurnOfferLedger } from '~/lib/channel/coach/tools';
 import { decryptString, encryptString } from '~/lib/crypto/string-cipher';
 
-/** Payloads larger than this are left uncached. The retry reruns that one step. */
+/** Stored payloads larger than this are left uncached. The retry reruns that one step. */
 const MAX_CHECKPOINT_CHARS = 256_000;
+/** Marks a gzip-then-base64 body. JSON values never start with this prefix. */
+const GZIP_PREFIX = 'gz1:';
 
 export interface TurnCheckpointStore {
   get(input: {
@@ -345,16 +348,30 @@ function encodePayload(value: unknown): string | null {
     );
     return null;
   }
-  if (json.length > MAX_CHECKPOINT_CHARS) {
-    console.error({ chars: json.length }, 'turn resume: checkpoint too large to save');
+  // A long thread's JSON repeats {"role","content"} on every turn, so the saved
+  // transcript can pass the cap even when the words themselves fit. Gzip keeps
+  // every turn; the retry gunzips back to the same JSON the model would reload.
+  const stored =
+    json.length > MAX_CHECKPOINT_CHARS
+      ? `${GZIP_PREFIX}${gzipSync(Buffer.from(json, 'utf8')).toString('base64')}`
+      : json;
+  if (stored.length > MAX_CHECKPOINT_CHARS) {
+    console.error(
+      { chars: json.length, storedChars: stored.length },
+      'turn resume: checkpoint too large to save',
+    );
     return null;
   }
-  return encryptString(json);
+  return encryptString(stored);
 }
 
 function decodePayload(blob: string): unknown | undefined {
   try {
-    return JSON.parse(decryptString(blob)) as unknown;
+    const stored = decryptString(blob);
+    const json = stored.startsWith(GZIP_PREFIX)
+      ? gunzipSync(Buffer.from(stored.slice(GZIP_PREFIX.length), 'base64')).toString('utf8')
+      : stored;
+    return JSON.parse(json) as unknown;
   } catch (err) {
     console.error(
       { fault: err instanceof Error ? err.name : typeof err },
