@@ -1,0 +1,10 @@
+{
+  "value": {
+    "about_the_kids": "yes",
+    "asks_to_add": false,
+    "clear": true,
+    "text": "Heads up — a message about school came in with a reschedule, and I kept the details out of this text.",
+    "reason": "private 13+ child email about a school reschedule"
+  },
+  "stopReason": "tool_use"
+}

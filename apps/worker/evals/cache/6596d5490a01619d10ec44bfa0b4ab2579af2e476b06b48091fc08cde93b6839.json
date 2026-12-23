@@ -1,0 +1,10 @@
+{
+  "value": {
+    "reason": "Library storytime reschedule for the 3-year-old child",
+    "about_the_kids": "yes",
+    "asks_to_add": false,
+    "text": "Heads up — Maplewood Library's Tuesday email says Robin's Storytime moved from Saturday, Sept 19 at 1:00 PM to Sunday, Sept 20 at 1:00 PM (45 minutes).",
+    "clear": true
+  },
+  "stopReason": "tool_use"
+}

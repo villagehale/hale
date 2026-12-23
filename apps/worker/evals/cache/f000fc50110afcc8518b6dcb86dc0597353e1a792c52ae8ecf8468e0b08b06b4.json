@@ -1,0 +1,10 @@
+{
+  "value": {
+    "text": "Maplewood Library sent an email on Tuesday—Robin's Storytime this Saturday at 1:00 PM is cancelled.",
+    "clear": true,
+    "about_the_kids": "yes",
+    "asks_to_add": false,
+    "reason": "library storytime cancellation naming the 3-year-old child"
+  },
+  "stopReason": "tool_use"
+}

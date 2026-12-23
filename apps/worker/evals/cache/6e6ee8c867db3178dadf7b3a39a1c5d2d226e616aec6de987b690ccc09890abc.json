@@ -1,0 +1,10 @@
+{
+  "value": {
+    "asks_to_add": false,
+    "text": "",
+    "clear": true,
+    "reason": "parent's work meeting, not about the child",
+    "about_the_kids": "no"
+  },
+  "stopReason": "tool_use"
+}

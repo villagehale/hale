@@ -1,0 +1,10 @@
+{
+  "value": {
+    "clear": false,
+    "text": "",
+    "about_the_kids": "no",
+    "asks_to_add": false,
+    "reason": "Work client night in a suite, adults only, no children"
+  },
+  "stopReason": "tool_use"
+}

@@ -1,0 +1,10 @@
+{
+  "value": {
+    "asks_to_add": true,
+    "clear": true,
+    "reason": "toddler soccer program for ages 2-4 matches 3-year-old child",
+    "about_the_kids": "yes",
+    "text": "Little Kickers sent an email on Tuesday about their winter session — first class is this Saturday, September 19 at 9:00 AM. Want me to add it to your week?"
+  },
+  "stopReason": "tool_use"
+}

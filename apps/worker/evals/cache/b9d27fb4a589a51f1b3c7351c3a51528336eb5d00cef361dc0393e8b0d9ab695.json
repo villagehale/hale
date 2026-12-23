@@ -1,0 +1,10 @@
+{
+  "value": {
+    "asks_to_add": false,
+    "clear": true,
+    "about_the_kids": "yes",
+    "text": "Willow Playhouse sent a reminder on Tuesday about The Snow Queen this Saturday, September 19 at 1:00 PM at Willow Playhouse.",
+    "reason": "Family matinee show reminder with know-before-you-go details"
+  },
+  "stopReason": "tool_use"
+}

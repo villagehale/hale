@@ -1,0 +1,10 @@
+{
+  "value": {
+    "reason": "Family aquarium visit with kid tickets, clear date and time.",
+    "about_the_kids": "yes",
+    "asks_to_add": true,
+    "text": "Reef Aquarium sent an email on Tuesday about a family visit there this Sunday, September 20 at 10:00 AM. Want me to add it to your week?",
+    "clear": true
+  },
+  "stopReason": "tool_use"
+}
