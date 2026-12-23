@@ -102,10 +102,7 @@ describe('serializeAgentContext', () => {
       coachTurn({
         nowIso: '2026-12-22T17:25:00.000Z',
         question: 'Book Saturday morning if you can.',
-        transcript: [
-          ...transcript,
-          { role: 'user', content: 'Book Saturday morning if you can.' },
-        ],
+        transcript: [...transcript, { role: 'user', content: 'Book Saturday morning if you can.' }],
         localTime: '12:25',
       }),
     );
@@ -158,6 +155,44 @@ describe('serializeFriendVoiceContext', () => {
     expect(JSON.parse(json)).toEqual(context);
     expect(json.indexOf('"recentTurns"')).toBeLessThan(json.indexOf('"parentWords"'));
     expect(json.indexOf('"scheduled"')).toBeLessThan(json.indexOf('"today"'));
+    expect(json.indexOf('"facts"')).toBeLessThan(json.indexOf('"step"'));
+  });
+
+  it('keeps a shared prefix when only the onboarding step changes', () => {
+    const shared = {
+      languageHint: null,
+      introduce: false,
+      parentWords: 'M5V 2T6',
+      recentTurns: [{ role: 'hale', body: 'What is your postal code?' }],
+      order: ['postal', 'kids', 'ages'],
+      facts: {
+        placeLabel: 'M5V',
+        scheduled: [],
+        today: { date: '2026-12-22', label: 'Tuesday' },
+      },
+    };
+    const first = serializeFriendVoiceContext({
+      ...shared,
+      step: 'place',
+      known: { postal: false, kids: false, ages: false },
+      missing: ['postal', 'kids', 'ages'],
+      answering: 'postal',
+    });
+    const second = serializeFriendVoiceContext({
+      ...shared,
+      step: 'ages',
+      known: { postal: true, kids: true, ages: false },
+      missing: ['ages'],
+      answering: 'ages',
+    });
+    const diffAt = firstDiff(first, second);
+    expect(diffAt).toBeGreaterThan(first.indexOf('"facts"'));
+    expect(first.slice(0, diffAt)).toContain('"placeLabel":"M5V"');
+    expect(first.indexOf('"step"')).toBeGreaterThan(first.indexOf('"facts"'));
+    expect(first.indexOf('"known"')).toBeGreaterThan(first.indexOf('"step"'));
+    expect(first.indexOf('"answering"')).toBeGreaterThan(first.indexOf('"missing"'));
+    expect(JSON.parse(first)).toMatchObject({ step: 'place', answering: 'postal' });
+    expect(JSON.parse(second)).toMatchObject({ step: 'ages', answering: 'ages' });
   });
 
   it('hashes Gemini field order as the recorded insertion order', () => {
