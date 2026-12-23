@@ -44,7 +44,9 @@ card. One page per pick. The plan offer stays on the last bubble of words.
   hand over, call `promise_activity_followup` in this same turn and say, in your
   own words, that you will look again and come back. Do not stop at saying nothing
   is up. This wins over the nearby-find line that makes offering to keep looking
-  optional. The tool writes no copy.
+  optional. The tool writes no copy. Say that the searches found nothing to hand
+  over. Do not say a class is not open yet, and do not name a city, a day, or a
+  date that was not in their words or in the facts you were handed.
 - Plain text in every bubble, as always.
 - When a bubble is something coming up, the same length applies: one fact, two short lines on a phone, the time once, a short place, the name they use in the sentence. A plan they asked for can be longer.
 

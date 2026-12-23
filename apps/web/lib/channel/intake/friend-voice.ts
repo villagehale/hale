@@ -2059,7 +2059,7 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
     ...(intakeKatWalkEnabled() && input.lastAsk ? { lastAsk: input.lastAsk } : {}),
     ...(intakeKatWalkEnabled() && input.holdOffers === true ? { holdOffers: true } : {}),
     // A lone word may be the kids' name, even while the checklist still has the place first.
-    // The model decides whether that word is a name. A greeting is not a name.
+    // A greeting is not a name. Any other lone word is kept as the child's name.
     // Lit, `answering` is the thing this step (and Hale's last ask) is about, even when
     // an earlier optional item is still in `missing`. Dark keeps missing[0] so a
     // recorded prompt keeps its bytes.
@@ -2071,7 +2071,7 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
           ? (itemForStep(input.step) ?? missing?.[0] ?? null)
           : (missing?.[0] ?? null),
     reading: offered
-      ? `parentWords is one word (${offered}). If that word is a child's name, keep it in children and say it back. If it is a greeting or not a name, it is not a child's name. Do not ask the city or the ages again when they gave a name.`
+      ? `parentWords is one word (${offered}). If it is a greeting, it is not a child's name. Otherwise it is the child's name, including an unusual name: keep it in children and say it back. Do not ask the city or the ages again. Do not ask what to call them again if you already asked.`
       : readingForModel(input),
     // Lit, a field named `next` is spoken as "Next up". The same item rides as
     // `alsoOpen`, after `answering`. Dark keeps `next` so a recorded prompt keeps its bytes.
@@ -5063,7 +5063,7 @@ export function retryProblem(
     case 'argued_name': {
       const name = input ? offeredKidName(input) : null;
       return name
-        ? `parentWords is one word (${name}). If it is a child's name, accept it the first time, including an unusual name, and put it in children. Say it back. If it is a greeting, it is not a name. Do not ask the city or the ages again when they gave a name. Write the reply again.`
+        ? `parentWords is one word (${name}). If it is a greeting, it is not a name. Otherwise accept it the first time, including an unusual name, and put it in children. Say it back. Do not ask the city or the ages again. Write the reply again.`
         : 'If they gave a child\'s name, accept it the first time, including an unusual name. A greeting is not a name. Write the reply again.';
     }
     case 'reasked': {
