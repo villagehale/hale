@@ -223,7 +223,7 @@ import type { ReplyIntent, ReplyIntentReader } from './intent';
 import { keepKidActivities } from './kid-activity-facts';
 import { keepKidProfiles } from './kid-profile-facts';
 import { intakeAsksLiveOpening, intakeAsksLiveOpeningFor } from './live-registration';
-import { runNamedFind } from './named-find';
+import { linesNamedInReply, mergeOfferedKeys, runNamedFind } from './named-find';
 import { type NumberOrigin, sourceCodeIsQr } from './number-origin';
 import {
   type CoparentGroupMode,
@@ -4654,11 +4654,13 @@ async function friendColdTurn(
     asking: gap === 'coparent',
   });
   let owedSubject: string | null = null;
-  let catalogPages: { ref: string; url: string; title: string }[] = [
-    ...(progress.findPages ?? []),
-  ];
+  let catalogPages: { ref: string; url: string; title: string }[] = [...(progress.findPages ?? [])];
   let latestFindBody = progress.findBody;
   let findSearched = progress.findSearched === true;
+  let offeredFinds =
+    (progress.offeredFinds?.length ?? 0) > 0
+      ? [...(progress.offeredFinds ?? [])]
+      : mergeOfferedKeys([], linesOfFind(progress.findBody));
   const coldFields = {
     parentWords: inbound.body,
     placeLabel: session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
@@ -4812,6 +4814,7 @@ async function friendColdTurn(
       preferCheap: spoken.capture.findPreferCheap === true || given?.findPreferCheap === true,
       shortCommitment:
         spoken.capture.findShortCommitment === true || given?.findShortCommitment === true,
+      offered: offeredFinds,
       ageMonths: findAges,
       now,
       timeZone,
@@ -5014,6 +5017,7 @@ async function friendColdTurn(
     findBody: latestFindBody,
     ...(findSearched ? { findSearched: true } : {}),
     ...(catalogPages.length > 0 ? { findPages: catalogPages } : {}),
+    ...(offeredFinds.length > 0 ? { offeredFinds } : {}),
     step: next === 'name' || next === 'kids' ? 'names' : 'follow',
     nameLineSent: parentIsKnown || next === 'name' || next === 'kids' || next == null,
     calendarAsked: after.calendar,
@@ -5032,6 +5036,10 @@ async function friendColdTurn(
     alreadyRecorded ?? (await recordInbound(database, ctx, inbound, session.transcript));
   let voiced = friendOutbound(spoken);
   if (voiced) voiced = attachCitedFindPages(voiced, catalogPages);
+  if (voiced) {
+    offeredFinds = mergeOfferedKeys(offeredFinds, linesNamedInReply(voiced, lines));
+    if (offeredFinds.length > 0) nextProgress.offeredFinds = offeredFinds;
+  }
   const noteAskOwed = (cardPending: boolean) => {
     const owes =
       spoken.asks ||
@@ -6316,6 +6324,9 @@ async function provision(
         findBody,
         ...(namedFind && !namedFind.pending ? { findSearched: true } : {}),
         ...(namedFind ? { findPages: findPagesFrom(namedFind) } : {}),
+        ...(namedLines.length > 0
+          ? { offeredFinds: mergeOfferedKeys([], linesNamedInReply(outboundBody, namedLines)) }
+          : {}),
         activity: null,
         day: null,
         nameLineSent: cityAges ? false : !mapUnsent,

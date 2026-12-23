@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ActivityFindOptions, ActivityFinder } from '~/lib/channel/activity/lane';
 import { resetTorontoPlaceCache } from '~/lib/channel/activity/toronto-place';
-import { runNamedFind } from './named-find';
+import { namedFindLine, runNamedFind } from './named-find';
 
 it('ranks a cold-start find from the area the family named', async () => {
   let seen: ActivityFindOptions | undefined;
@@ -41,6 +41,128 @@ it('ranks a cold-start find from the area the family named', async () => {
   expect(found.status).toBe('picks');
   expect(seen?.near).toBe('east end');
   expect(seen?.locate).toEqual(expect.any(Function));
+  expect(JSON.parse(found.lines[0] ?? '{}')).toMatchObject({ name: 'Learn to Dance' });
+});
+
+it('puts venue, distance, and area on the find line, and leaves out a class already offered', async () => {
+  const offeredUrl =
+    'https://ca.apm.activecommunities.com/toronto/Activity_Search/hip-hop/8?locale=en-US';
+  const closerUrl =
+    'https://ca.apm.activecommunities.com/toronto/Activity_Search/creative-movement/9?locale=en-US';
+  let seen: ActivityFindOptions | undefined;
+  const finder: ActivityFinder = {
+    async find(_query, options) {
+      seen = options;
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'Dance: Hip Hop',
+            ageFit: '4 yrs',
+            when: 'Saturdays',
+            price: '$63.72',
+            venue: 'Main Square Cmty Rec Centre',
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: offeredUrl,
+          },
+          {
+            name: 'Dance: Creative Movement',
+            ageFit: '4 yrs',
+            when: 'Tuesdays',
+            price: '$62.00',
+            venue: 'Jimmie Simpson Rec Centre',
+            distanceKm: 1.4,
+            area: 'South Riverdale',
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: closerUrl,
+          },
+        ],
+      };
+    },
+  };
+
+  const found = await runNamedFind({
+    finder,
+    town: 'Toronto',
+    near: 'east end',
+    keyword: 'dance',
+    window: null,
+    offered: ['Dance: Hip Hop'],
+    ageMonths: [48],
+    now: new Date('2026-12-14T15:00:00.000Z'),
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+
+  expect(seen?.offered).toEqual(['Dance: Hip Hop']);
+  expect(found.lines).toHaveLength(1);
+  expect(JSON.parse(found.lines[0] ?? '{}')).toEqual(
+    JSON.parse(
+      namedFindLine({
+        name: 'Dance: Creative Movement',
+        ageFit: '4 yrs',
+        when: 'Tuesdays',
+        price: '$62.00',
+        venue: 'Jimmie Simpson Rec Centre',
+        distanceKm: 1.4,
+        area: 'South Riverdale',
+        sourceName: 'City of Toronto',
+        source: 'web',
+        url: closerUrl,
+      }),
+    ),
+  );
+  expect(found.lines[0]).not.toContain('Hip Hop');
+  expect(found.lines[0]).not.toContain('Main Square');
+});
+
+it('keeps the closest already-offered class when no unused class remains', async () => {
+  const hipHopUrl =
+    'https://ca.apm.activecommunities.com/toronto/Activity_Search/hip-hop/8?locale=en-US';
+  const finder: ActivityFinder = {
+    async find() {
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'Dance: Hip Hop',
+            ageFit: '4 yrs',
+            when: 'Saturdays',
+            price: '$63.72',
+            venue: 'Main Square Cmty Rec Centre',
+            distanceKm: 4.2,
+            area: 'East End-Danforth',
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: hipHopUrl,
+          },
+        ],
+      };
+    },
+  };
+
+  const found = await runNamedFind({
+    finder,
+    town: 'Toronto',
+    near: 'east end',
+    keyword: 'dance',
+    window: null,
+    offered: ['Dance: Hip Hop'],
+    ageMonths: [48],
+    now: new Date('2026-12-14T15:00:00.000Z'),
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+
+  expect(found.lines).toHaveLength(1);
+  expect(JSON.parse(found.lines[0] ?? '{}')).toMatchObject({
+    name: 'Dance: Hip Hop',
+    venue: 'Main Square Cmty Rec Centre',
+    distanceKm: 4.2,
+    area: 'East End-Danforth',
+  });
 });
 
 it('passes exclude, cheap, and short-commitment constraints to the Toronto catalog', async () => {
