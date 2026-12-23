@@ -3923,7 +3923,10 @@ export async function speakFriend(
         return { fail: 'unusable', capture };
       }
       const friendRead = firstTextFriendReadEnabled() ? friendReadProblem(input, composed) : null;
-      if (friendRead) {
+      const lastTryEarly = prompt === 'short' && last;
+      // A last reasked draft used to come back as another retry and then send
+      // nothing. The last try falls through to the rewrite below.
+      if (friendRead && !(lastTryEarly && friendRead === 'reasked')) {
         noteRefusal({ reason: friendRead, step: input.step, prompt }, 'unusable');
         return {
           fail: 'unusable',
@@ -3971,14 +3974,14 @@ export async function speakFriend(
             connectorsOffered: [],
           };
           lastDitch = true;
-        } else if (wordProblem === 'argued_name' && !sendFlagged) {
+        } else if ((wordProblem === 'argued_name' || wordProblem === 'reasked') && !sendFlagged) {
           const rewritten = await attempt(
             'short',
             {
               ...input,
               retry: {
                 draft: composed.reply.trim(),
-                problem: retryProblem('argued_name', undefined, input),
+                problem: retryProblem(wordProblem, undefined, input),
               },
             },
             true,
@@ -3987,7 +3990,7 @@ export async function speakFriend(
           if ('prose' in rewritten) return rewritten;
           noteRefusal({ reason: wordProblem, step: input.step, prompt }, 'unusable');
           return { fail: 'unusable', capture };
-        } else if ((wordProblem === 'reasked' || wordProblem === 'expecting_age') && !sendFlagged) {
+        } else if (wordProblem === 'expecting_age' && !sendFlagged) {
           noteRefusal({ reason: wordProblem, step: input.step, prompt }, 'unusable');
           return { fail: 'unusable', capture };
         } else if (
@@ -5023,10 +5026,16 @@ export function retryProblem(
         ? `Accept the name they gave (${name}), the first time, whatever it is. Put it in children. Say it back. Do not ask the city or the ages again. Never say it is not a name. Write the reply again.`
         : 'Accept the name they gave, the first time, whatever it is. Never say it is not a name. Write the reply again.';
     }
-    case 'reasked':
-      return input && offeredKidName(input)
-        ? 'You asked the city and the ages again after they gave a name. Say the name back and ask one thing you have not asked. Do not ask the city or the ages. Write the reply again.'
-        : 'You acknowledged an answer and asked the same thing again. Move on. Write the reply again.';
+    case 'reasked': {
+      const again =
+        input && offeredKidName(input)
+          ? 'You asked the city and the ages again after they gave a name. Say the name back and ask one thing you have not asked. Do not ask the city or the ages. Write the reply again.'
+          : 'You acknowledged an answer and asked the same thing again. Move on. Write the reply again.';
+      if (input && input.findLines.length > 0) {
+        return `${again} Name a class from the find lines. Do not ask the name in place of naming the class.`;
+      }
+      return again;
+    }
     case 'expecting_age':
       return 'They are expecting, and that answers ages. One warm short line in your own words, then one question about what they are looking for: an older sibling, prenatal or new-baby classes, or nothing yet. Do not ask how old the baby is. Do not invent an age or a birth date. Write the reply again.';
     case 'denies_capability':
