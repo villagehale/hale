@@ -89,6 +89,9 @@ export async function runNamedFind(input: {
   now: Date;
   timeZone: string | null;
   householdNames: readonly string[];
+  exclude?: readonly string[] | null;
+  preferCheap?: boolean | null;
+  shortCommitment?: boolean | null;
 }): Promise<NamedFindResult> {
   const town = input.town?.trim() ?? '';
   if (town !== '' && !isTorontoTown(town)) {
@@ -172,6 +175,9 @@ export async function runNamedFind(input: {
               catalog: choice.program,
               keyword: choice.keywords[0] ?? null,
               ...(choice.keywords.length > 0 ? { keywords: choice.keywords } : {}),
+              ...(input.exclude && input.exclude.length > 0 ? { exclude: input.exclude } : {}),
+              ...(input.preferCheap === true ? { preferCheap: true } : {}),
+              ...(input.shortCommitment === true ? { shortCommitment: true } : {}),
             },
           }
         : {}),

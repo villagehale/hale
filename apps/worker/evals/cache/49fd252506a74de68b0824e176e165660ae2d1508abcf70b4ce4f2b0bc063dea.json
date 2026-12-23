@@ -1,0 +1,19 @@
+{
+  "value": {
+    "joinPointer": null,
+    "connectorsOffered": [],
+    "parentQuestion": false,
+    "reply": "No problem! Which activities from the map would you like reminders for, like Saturday swim for Maya?",
+    "questionAnswer": "",
+    "asks": true,
+    "claimsSaved": false,
+    "googleLater": true
+  },
+  "latencyMs": 3052,
+  "usage": {
+    "input_tokens": 8845,
+    "output_tokens": 520,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

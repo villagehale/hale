@@ -20,6 +20,7 @@ import {
 import { createIdentityAskVoice } from '~/lib/channel/identity/ask-voice';
 import type { ChannelMessageReceivedJob } from '~/lib/channel/inbound-route';
 import { createIntakeAnswerComposer } from '~/lib/channel/intake/answer';
+import { createAreaPlaceReader } from '~/lib/channel/intake/area-place';
 import { armFindWatchFor } from '~/lib/channel/intake/arm-find-watch';
 import { createIntakeExtractor } from '~/lib/channel/intake/extract';
 import { createFriendVoiceComposer } from '~/lib/channel/intake/friend-voice';
@@ -166,6 +167,7 @@ export function buildIntakeDeps(
     saidLine: createSaidLineWriter(reply),
     limiter: new PostgresRateLimiter(database),
     weekFinder: createActivityFinder(activityClient),
+    readAreaPlace: createAreaPlaceReader(() => triage),
     armFindWatch: armFindWatchFor(database, activityClient()),
   };
 }

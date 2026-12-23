@@ -258,6 +258,20 @@ export interface FirstTouchGiven {
   dueDate?: string;
   /** The model says ages were answered, even with no number. */
   ageGiven?: boolean;
+  /** The catalog word they asked to find. Kept so a later turn can still search. */
+  findAsk?: string;
+  /** Catalog words for that search. */
+  findKeywords?: string[];
+  /** They want this weekend. */
+  findWindow?: 'weekend';
+  /** Neighbourhood or part of the city to rank from. */
+  findArea?: string;
+  /** Catalog words to leave out of the find. */
+  findExclude?: string[];
+  /** They asked for a cheaper option. */
+  findPreferCheap?: boolean;
+  /** They do not want a long commitment. */
+  findShortCommitment?: boolean;
 }
 
 export interface ColdStartProgress {
@@ -536,6 +550,13 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     expecting?: unknown;
     dueDate?: unknown;
     ageGiven?: unknown;
+    findAsk?: unknown;
+    findKeywords?: unknown;
+    findWindow?: unknown;
+    findArea?: unknown;
+    findExclude?: unknown;
+    findPreferCheap?: unknown;
+    findShortCommitment?: unknown;
   };
   const parentName =
     typeof row.parentName === 'string' && row.parentName.trim() ? row.parentName : null;
@@ -574,6 +595,14 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
   const expecting = row.expecting === true;
   const dueDate = acceptCalendarDate(row.dueDate);
   const ageGiven = row.ageGiven === true;
+  const findKeywords = decodeFindKeywords(row.findKeywords, row.findAsk);
+  const findAsk = findKeywords[0] ?? null;
+  const findWindow = row.findWindow === 'weekend' ? ('weekend' as const) : null;
+  const findArea =
+    typeof row.findArea === 'string' && row.findArea.trim() ? row.findArea.trim() : null;
+  const findExclude = decodeFindKeywords(row.findExclude, null);
+  const findPreferCheap = row.findPreferCheap === true;
+  const findShortCommitment = row.findShortCommitment === true;
   if (
     !parentName &&
     activityPick == null &&
@@ -596,7 +625,13 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     !googleLater &&
     !expecting &&
     !dueDate &&
-    !ageGiven
+    !ageGiven &&
+    !findAsk &&
+    !findWindow &&
+    !findArea &&
+    findExclude.length === 0 &&
+    !findPreferCheap &&
+    !findShortCommitment
   ) {
     return null;
   }
@@ -623,7 +658,29 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     ...(expecting ? { expecting } : {}),
     ...(dueDate ? { dueDate } : {}),
     ...(ageGiven ? { ageGiven } : {}),
+    ...(findAsk ? { findAsk, findKeywords } : {}),
+    ...(findWindow ? { findWindow } : {}),
+    ...(findArea ? { findArea } : {}),
+    ...(findExclude.length > 0 ? { findExclude } : {}),
+    ...(findPreferCheap ? { findPreferCheap } : {}),
+    ...(findShortCommitment ? { findShortCommitment } : {}),
   };
+}
+
+function decodeFindKeywords(value: unknown, ask: unknown): string[] {
+  const raw = [...(typeof ask === 'string' ? [ask] : []), ...(Array.isArray(value) ? value : [])];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const word = item.replace(/\s+/g, ' ').trim();
+    if (!word) continue;
+    const key = word.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(word);
+  }
+  return out;
 }
 
 /** VIL-721. Stored activities, shape-checked the way the capture was. */

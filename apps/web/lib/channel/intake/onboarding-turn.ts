@@ -136,6 +136,12 @@ export interface OnboardingCapture {
   watchRef?: string;
   /** Lit only. The neighbourhood or part of the city to rank a find from. */
   findArea?: string;
+  /** Lit only. Catalog words to leave out of a find, such as a style they already tried. */
+  findExclude?: string[];
+  /** Lit only. They asked for a cheaper option. */
+  findPreferCheap?: boolean;
+  /** Lit only. They do not want a long commitment. */
+  findShortCommitment?: boolean;
   /**
    * The baby has not arrived. The model sets this. Ages are not asked again,
    * and no age is invented.
@@ -701,6 +707,7 @@ function threadV2CaptureFields(row: Record<string, unknown>): Partial<Onboarding
   const findWindow = acceptCatalogWindow(row.findWindow);
   const watchRef = acceptWatchRef(row.watchRef);
   const findArea = acceptFindArea(row.findArea);
+  const findExclude = acceptCatalogKeywords(row.findExclude);
   return {
     activities,
     activitiesNone: row.activitiesNone === true && activities.length === 0,
@@ -711,6 +718,9 @@ function threadV2CaptureFields(row: Record<string, unknown>): Partial<Onboarding
     ...(findWindow ? { findWindow } : {}),
     ...(watchRef ? { watchRef } : {}),
     ...(findArea ? { findArea } : {}),
+    ...(findExclude.length > 0 ? { findExclude } : {}),
+    ...(row.findPreferCheap === true ? { findPreferCheap: true } : {}),
+    ...(row.findShortCommitment === true ? { findShortCommitment: true } : {}),
   };
 }
 
@@ -869,7 +879,10 @@ function mergeThreadV2(
     capture.findKeywords !== undefined ||
     capture.findWindow !== undefined ||
     capture.watchRef !== undefined ||
-    capture.findArea !== undefined;
+    capture.findArea !== undefined ||
+    capture.findExclude !== undefined ||
+    capture.findPreferCheap !== undefined ||
+    capture.findShortCommitment !== undefined;
   if (!carries(prior) && !carries(next)) return {};
   const priorActivities = prior.activities ?? [];
   const activities = [...priorActivities, ...newActivities(priorActivities, next.activities ?? [])];
@@ -878,6 +891,10 @@ function mergeThreadV2(
     ...(next.findKeywords ?? []),
     ...(prior.findAsk ? [prior.findAsk] : []),
     ...(prior.findKeywords ?? []),
+  ]);
+  const findExclude = acceptCatalogKeywords([
+    ...(next.findExclude ?? []),
+    ...(prior.findExclude ?? []),
   ]);
   return {
     activities,
@@ -893,6 +910,13 @@ function mergeThreadV2(
     // This turn's watch only. A ref from an earlier reply is not armed again.
     ...(next.watchRef ? { watchRef: next.watchRef } : {}),
     ...(next.findArea || prior.findArea ? { findArea: next.findArea ?? prior.findArea } : {}),
+    ...(findExclude.length > 0 ? { findExclude } : {}),
+    ...(next.findPreferCheap === true || prior.findPreferCheap === true
+      ? { findPreferCheap: true }
+      : {}),
+    ...(next.findShortCommitment === true || prior.findShortCommitment === true
+      ? { findShortCommitment: true }
+      : {}),
   };
 }
 

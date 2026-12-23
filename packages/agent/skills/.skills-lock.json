@@ -679,6 +679,10 @@
     "file": "offer-receipt.md",
     "sha256": "fb0786af3c7916d9c28be903988bb99656ee9fff7b22e9adf9f15dc8de8a5dab"
   },
+  "onboarding-area-place.md": {
+    "file": "onboarding-area-place.md",
+    "sha256": "1635a7ccd2a850f89b7470955d30b030475d1a5a9d18da2afdfb533b78c6d42c"
+  },
   "onboarding-friend-model-fields.md": {
     "file": "onboarding-friend-model-fields.md",
     "sha256": "8cbaaa9ea797321c5102abe753c6296be7defad741c17928d00e6d1aa4a954ca"
@@ -693,7 +697,7 @@
   },
   "onboarding-friend-thread-v2.md": {
     "file": "onboarding-friend-thread-v2.md",
-    "sha256": "a573d573ad05d40a9c6da99d520d0e2acb7096e42c4cd114b4f493df33d72e2e"
+    "sha256": "b0b5fb820960abcc55387592ad5ee7f97c13a181616d366fc2649ebc2d25a2fa"
   },
   "onboarding-friend.md": {
     "file": "onboarding-friend.md",

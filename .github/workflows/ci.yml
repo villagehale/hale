@@ -759,6 +759,10 @@ jobs:
         run: pnpm --filter @hale/worker eval:friend-marks
 
       # Hard cache gate. A miss fails the job.
+      - name: Thread onboarding v2 eval (cached-only)
+        run: pnpm --filter @hale/worker eval:thread-onboarding-v2
+
+      # Hard cache gate. A miss fails the job.
       - name: Household group eval (cached-only)
         run: pnpm --filter @hale/worker eval:household-group
 

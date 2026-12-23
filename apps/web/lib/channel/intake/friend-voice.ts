@@ -1022,6 +1022,9 @@ const replyFields = z.object({
   findWindow: z.enum(['weekend']).nullable().optional().catch(undefined),
   watchRef: z.string().nullable().optional().catch(undefined),
   findArea: z.string().nullable().optional().catch(undefined),
+  findExclude: z.array(z.string()).optional().catch(undefined),
+  findPreferCheap: z.boolean().optional().catch(undefined),
+  findShortCommitment: z.boolean().optional().catch(undefined),
   saysNothing: z.boolean().optional().catch(undefined),
   // Optional with no default, so a turn whose tool has no such field still parses.
   deniesOpeningDate: z.boolean().optional(),
@@ -1587,6 +1590,21 @@ const THREAD_V2_FIELDS_JSON = {
     type: ['string', 'null'],
     description:
       'The neighbourhood or part of the city they named, as they said it. A find is ranked from this place. Null when they named none.',
+  },
+  findExclude: {
+    type: 'array',
+    items: { type: 'string' },
+    maxItems: 3,
+    description:
+      'Catalog words to leave out of the find, such as a style they already tried. Empty when they named none.',
+  },
+  findPreferCheap: {
+    type: 'boolean',
+    description: 'True when they asked for something not too expensive. False otherwise.',
+  },
+  findShortCommitment: {
+    type: 'boolean',
+    description: 'True when they do not want a long commitment. False otherwise.',
   },
   saysNothing: {
     type: 'boolean',
@@ -3065,9 +3083,10 @@ export type FriendJudgeRefusal = {
 /**
  * A parent question on the Google ask is answered before any offer is repeated.
  * The model says whether they asked (`parentQuestion`) and writes the answer
- * (`questionAnswer`). The answer is the first bubble. An offer, if there is one,
- * is a later bubble. No word list: the check is the model's own field, and that
- * the reply contains it first.
+ * (`questionAnswer`). The answer comes first. It may span the opening bubbles,
+ * because a short bubble can hold only part of it. An offer, if there is one,
+ * comes after the answer. No word list: the check is the model's own field, and
+ * that the reply finishes that answer before it asks.
  */
 export function googleAnswerMiss(
   body: string,
@@ -3082,9 +3101,21 @@ export function googleAnswerMiss(
   if (provided && answer.length === 0) return 'answer_missing';
   if (provided && /[?\uFF1F\u061F]/u.test(answer)) return 'answer_asks';
   const first = splitBlankLineBubbles(body)[0] ?? '';
-  if (provided && !first.includes(answer)) return 'answer_not_first';
+  if (provided && !answerFinishesBeforeAsk(body, answer)) return 'answer_not_first';
   if (!provided && (first.length === 0 || /[?\uFF1F\u061F]/u.test(first))) return 'answer_missing';
   return null;
+}
+
+/** The answer may cross a bubble break. A question mark before it ends is asking first. */
+function answerFinishesBeforeAsk(body: string, answer: string): boolean {
+  const flat = (text: string) => text.replace(/\s+/g, ' ').trim();
+  const reply = flat(body);
+  const needle = flat(answer);
+  if (needle.length === 0) return false;
+  const at = reply.indexOf(needle);
+  if (at < 0) return false;
+  const questionAt = reply.search(/[?\uFF1F\u061F]/u);
+  return questionAt < 0 || questionAt >= at + needle.length;
 }
 
 export function judgeFriendReply(
@@ -3361,9 +3392,14 @@ function v2ReplyShape(
 ): { ok: false; reason: 'topic' | 'invented'; detail: string } | null {
   if (!threadOnboardingV2Enabled() || input.step === 'find_show') return null;
   const bubbles = splitBlankLineBubbles(trimmed);
-  // Length is not a refusal. The sender asks once, then splits the model's
-  // own sentences. A token with no space is what can still go out past the cap.
-  if (!lengthSettled && bubbles.length > 3) {
+  // Four short bubbles is one point each: the answer, one more point, the offer,
+  // and the heads-up. Five is too many. A bubble past the cap is refused here;
+  // the sender asks once, then splits the model's own sentences. After that
+  // split, length and the bubble count it produced are not a reason to send nothing.
+  if (!lengthSettled && bubbles.some((bubble) => bubble.length > LIT_WALK_BUBBLE_MAX)) {
+    return { ok: false, reason: 'topic', detail: 'bubble_length' };
+  }
+  if (!lengthSettled && bubbles.length > 4) {
     return { ok: false, reason: 'topic', detail: 'too_many_bubbles' };
   }
   const lines = input.findLines.map((line) => line.trim()).filter((line) => line.length >= 12);
@@ -4357,10 +4393,31 @@ export async function speakFriend(
           retry: { draft, problem: retryProblem('unbacked_claim') },
         };
       }
+      // The judge refuses a bubble past the cap. Ask once for shorter bubbles.
+      // A rewrite that is still over, or a last draft, is split at the model's
+      // own sentences and judged again. Nothing is added or dropped.
+      if (!judged.ok && judged.reason === 'topic' && judged.detail === 'bubble_length') {
+        const askedLength = (input.retry?.problem ?? '').includes('about 80 characters');
+        if (askedLength || last) {
+          const settled = settleLitWalkReply(sentProse);
+          const again = bubblesFor(settled.text);
+          if (again) {
+            const rejudged = judgeFriendReply(again.judgedText, judgeInput, {
+              ...judgeOptions,
+              lengthSettled: true,
+            });
+            if (rejudged.ok) {
+              judged = rejudged;
+              sentProse = settled.text;
+              sentBubbles = again.bubbles;
+              sentText = again.judgedText;
+            }
+          }
+        }
+      }
       if (judged.ok) {
-        // Over about 80 characters is one rewrite, with the cap in the feedback.
-        // A rewrite that is still over breaks at a sentence end, then a pause,
-        // then a word, never inside a name, a URL, or a number. Nothing is added or dropped.
+        // The length ask and the split already ran above when the judge refused
+        // the long draft. A draft the judge accepted still takes that same ask.
         const overCap =
           threadOnboardingV2Enabled() &&
           input.step !== 'find_show' &&
@@ -5261,6 +5318,9 @@ function factsOnly(capture: OnboardingCapture): OnboardingCapture {
     ...(capture.findWindow ? { findWindow: capture.findWindow } : {}),
     ...(capture.watchRef ? { watchRef: capture.watchRef } : {}),
     ...(capture.findArea ? { findArea: capture.findArea } : {}),
+    ...(capture.findExclude ? { findExclude: capture.findExclude } : {}),
+    ...(capture.findPreferCheap === true ? { findPreferCheap: true } : {}),
+    ...(capture.findShortCommitment === true ? { findShortCommitment: true } : {}),
     ...googleDeclineKept(capture),
   };
 }
@@ -5663,6 +5723,9 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
       ...(value.findWindow === 'weekend' ? { findWindow: 'weekend' as const } : {}),
       ...(typeof value.watchRef === 'string' ? { watchRef: value.watchRef } : {}),
       ...(typeof value.findArea === 'string' ? { findArea: value.findArea } : {}),
+      ...(Array.isArray(value.findExclude) ? { findExclude: value.findExclude } : {}),
+      ...(value.findPreferCheap === true ? { findPreferCheap: true } : {}),
+      ...(value.findShortCommitment === true ? { findShortCommitment: true } : {}),
     },
     ahaMention: value.ahaMention,
     asks: value.asks,

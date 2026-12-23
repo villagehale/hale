@@ -439,6 +439,11 @@ export interface IntakeDeps {
    */
   weekFinder?: ActivityFinder | null;
   /**
+   * Reads which city a neighbourhood or part of a city is in. The model decides.
+   * Absent is named `not_configured` and the place stays unknown.
+   */
+  readAreaPlace?: import('./area-place').AreaPlaceReader;
+  /**
    * Arm a watch for a full class whose ref this reply named. Absent is logged
    * when a reply set watchRef: the promise is not treated as kept (rule #11).
    */
@@ -3059,6 +3064,13 @@ function givenFromStored(
     expecting?: boolean;
     dueDate?: string | null;
     ageGiven?: boolean;
+    findAsk?: string;
+    findKeywords?: string[];
+    findWindow?: 'weekend';
+    findArea?: string;
+    findExclude?: string[];
+    findPreferCheap?: boolean;
+    findShortCommitment?: boolean;
   },
   extra: { scheduled?: FirstTouchScheduled[]; coarseCodeAsked?: boolean } = {},
 ): FirstTouchGiven | null {
@@ -3100,6 +3112,31 @@ function givenFromStored(
       : {}),
     ...(prior?.ageGiven === true || capture.ageGiven === true ? { ageGiven: true } : {}),
   };
+  const findKeywords = acceptCatalogKeywords([
+    ...(capture.findAsk ? [capture.findAsk] : []),
+    ...(capture.findKeywords ?? []),
+    ...(prior?.findAsk ? [prior.findAsk] : []),
+    ...(prior?.findKeywords ?? []),
+  ]);
+  const findAsk = findKeywords[0];
+  const findWindow = capture.findWindow ?? prior?.findWindow;
+  const findArea = capture.findArea ?? prior?.findArea;
+  const findExclude = acceptCatalogKeywords([
+    ...(capture.findExclude ?? []),
+    ...(prior?.findExclude ?? []),
+  ]);
+  const findPreferCheap = capture.findPreferCheap === true || prior?.findPreferCheap === true;
+  const findShortCommitment =
+    capture.findShortCommitment === true || prior?.findShortCommitment === true;
+  if (findAsk) {
+    given.findAsk = findAsk;
+    given.findKeywords = findKeywords;
+  }
+  if (findWindow) given.findWindow = findWindow;
+  if (findArea) given.findArea = findArea;
+  if (findExclude.length > 0) given.findExclude = findExclude;
+  if (findPreferCheap) given.findPreferCheap = true;
+  if (findShortCommitment) given.findShortCommitment = true;
   if (
     !given.parentName &&
     given.activityPick == null &&
@@ -3121,7 +3158,13 @@ function givenFromStored(
     !googleLater &&
     given.expecting !== true &&
     !given.dueDate &&
-    given.ageGiven !== true
+    given.ageGiven !== true &&
+    !given.findAsk &&
+    !given.findWindow &&
+    !given.findArea &&
+    (given.findExclude?.length ?? 0) === 0 &&
+    given.findPreferCheap !== true &&
+    given.findShortCommitment !== true
   ) {
     return null;
   }
@@ -3499,6 +3542,10 @@ async function friendOnboardingTurn(
   const cityAges = firstTextCityAgesForInbound();
   const cold = cityAges ? await readColdStartMessage(inbound.body) : null;
   if (!place && cold?.place) place = persistPlace(cold.place);
+  if (!place) {
+    const area = await placeFromArea(deps, inbound.body, null);
+    if (area.place) place = persistPlace(area.place);
+  }
   const knownChildren =
     session.collected.children.length > 0 ? session.collected.children : (cold?.children ?? []);
   let locationRequest = session.firstTouch?.locationRequest ?? null;
@@ -3621,6 +3668,10 @@ async function friendOnboardingTurn(
           next.collectedChildren,
           inbound.body,
         );
+        if (!next.place) {
+          const area = await placeFromArea(deps, inbound.body, null);
+          if (area.place) next.place = area.place;
+        }
         next.collectedChildren = fillAgesFromDates(next.collectedChildren, now);
         const kids = withKnownAges(next.collectedChildren, now);
         const settled = settledLocation(next.place ? persistPlace(next.place) : null, {
@@ -3649,6 +3700,12 @@ async function friendOnboardingTurn(
     stored.collectedChildren,
     inbound.body,
   );
+  let areaHint = spoken.capture.findArea ?? priorGiven?.findArea ?? null;
+  if (!stored.place) {
+    const area = await placeFromArea(deps, inbound.body, null);
+    if (area.place) stored.place = area.place;
+    if (area.area) areaHint = areaHint ?? area.area;
+  }
   stored.collectedChildren = addAgesTheTextStated(
     stored.collectedChildren,
     readColdStartAges(inbound.body).children,
@@ -3660,9 +3717,16 @@ async function friendOnboardingTurn(
     postalCode: stored.postalCode,
   };
   // Kept only when the reply that asked it is the one going out.
-  const given = givenFromStored(priorGiven, stored, spoken.capture, {
-    coarseCodeAsked: friendOutbound(spoken) != null && spoken.placeAsk === 'coarse',
-  });
+  const given = givenFromStored(
+    priorGiven,
+    stored,
+    areaHint && !spoken.capture.findArea
+      ? { ...spoken.capture, findArea: areaHint }
+      : spoken.capture,
+    {
+      coarseCodeAsked: friendOutbound(spoken) != null && spoken.placeAsk === 'coarse',
+    },
+  );
   const children = withKnownAges(collected.children, now);
   const settled = settledLocation(nextPlace, given);
   const afterAsk = lastAskAfterTurn(
@@ -4144,17 +4208,60 @@ async function recordOnboardingChoices(
  * answer to the activities question sets activities and may not set findAsk;
  * those words are the search too. Health stays off the catalog.
  */
-function keywordsForFind(capture: OnboardingCapture): string[] {
+function keywordsForFind(capture: OnboardingCapture, given?: FirstTouchGiven | null): string[] {
   // What they asked to find wins. Classes they already take stay in `activities`
   // and are the search only when this turn named no find.
   const asked = acceptCatalogKeywords([
     ...(capture.findAsk ? [capture.findAsk] : []),
     ...(capture.findKeywords ?? []),
+    ...(given?.findAsk ? [given.findAsk] : []),
+    ...(given?.findKeywords ?? []),
   ]);
   if (asked.length > 0) return asked;
   return acceptCatalogKeywords(
     (capture.activities ?? []).flatMap((item) => (item.health ? [] : [item.activity])),
   );
+}
+
+function findWindowFor(
+  capture: OnboardingCapture,
+  given?: FirstTouchGiven | null,
+): 'weekend' | null {
+  if (capture.findWindow === 'weekend' || given?.findWindow === 'weekend') return 'weekend';
+  return null;
+}
+
+function findAreaFor(
+  capture: OnboardingCapture,
+  given: FirstTouchGiven | null | undefined,
+  fallback: string | null,
+): string | null {
+  return capture.findArea || given?.findArea || fallback;
+}
+
+function findExcludeFor(capture: OnboardingCapture, given?: FirstTouchGiven | null): string[] {
+  return acceptCatalogKeywords([...(capture.findExclude ?? []), ...(given?.findExclude ?? [])]);
+}
+
+async function placeFromArea(
+  deps: IntakeDeps,
+  text: string,
+  already: FirstTouchPlace | null,
+): Promise<{ place: FirstTouchPlace | null; area: string | null }> {
+  if (already) return { place: already, area: null };
+  if (!deps.readAreaPlace) {
+    console.info({ outcome: 'not_configured' }, 'intake: area place skipped: not_configured');
+    return { place: null, area: null };
+  }
+  const reading = await deps.readAreaPlace(text);
+  if (!reading?.city) return { place: null, area: reading?.area ?? null };
+  const resolved = await resolveColdStartPlace({
+    postalCode: null,
+    city: reading.city,
+    country: reading.country,
+    region: reading.region,
+  });
+  return { place: resolved, area: reading.area };
 }
 
 /**
@@ -4641,9 +4748,9 @@ async function friendColdTurn(
     }
   }
   if (!alreadyRecorded && (await handedOff())) return { status: 'duplicate' };
-  const findKeywords = keywordsForFind(spoken.capture);
+  const findKeywords = keywordsForFind(spoken.capture, given);
   const findAsk = findKeywords[0] ?? null;
-  const findWindow = spoken.capture.findWindow === 'weekend' ? 'weekend' : null;
+  const findWindow = findWindowFor(spoken.capture, given);
   // A yes to the one Google link is that card. The activity is kept, and the
   // find waits, so this turn still sends the card instead of a second draft.
   const connectorYes = spoken.capture.connectGoogle === true;
@@ -4657,14 +4764,18 @@ async function friendColdTurn(
     const found = await runNamedFind({
       finder: deps.weekFinder ?? null,
       town: session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
-      near:
-        spoken.capture.findArea ||
-        session.firstTouch?.place?.city ||
-        session.firstTouch?.place?.areaCoarse ||
-        null,
+      near: findAreaFor(
+        spoken.capture,
+        given,
+        session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null,
+      ),
       keyword: findAsk,
       keywords: findKeywords,
       window: findWindow,
+      exclude: findExcludeFor(spoken.capture, given),
+      preferCheap: spoken.capture.findPreferCheap === true || given?.findPreferCheap === true,
+      shortCommitment:
+        spoken.capture.findShortCommitment === true || given?.findShortCommitment === true,
       ageMonths: session.collected.children.flatMap((child) =>
         child.ageMonths == null ? [] : [child.ageMonths],
       ),
@@ -5840,8 +5951,54 @@ async function provision(
       );
     }
   }
-  const findBody = cityAges ? (weekLine ?? '') : (radar?.message ?? '');
-  const findLines = cityAges ? (weekLine ? [weekLine] : []) : linesOfFind(findBody);
+  const askedFind =
+    threadOnboardingV2Enabled() &&
+    Boolean(
+      session.firstTouch?.given?.findAsk ||
+        (session.firstTouch?.given?.findKeywords?.length ?? 0) > 0 ||
+        session.firstTouch?.given?.findWindow,
+    );
+  const namedFind = askedFind
+    ? await runNamedFind({
+        finder: deps.weekFinder ?? null,
+        town:
+          session.firstTouch?.place?.city ||
+          session.firstTouch?.place?.areaCoarse ||
+          location?.areaCoarse ||
+          null,
+        near:
+          session.firstTouch?.given?.findArea ||
+          session.firstTouch?.place?.city ||
+          session.firstTouch?.place?.areaCoarse ||
+          null,
+        keyword: session.firstTouch?.given?.findAsk ?? null,
+        keywords: session.firstTouch?.given?.findKeywords ?? [],
+        window: session.firstTouch?.given?.findWindow === 'weekend' ? 'weekend' : null,
+        exclude: session.firstTouch?.given?.findExclude ?? [],
+        preferCheap: session.firstTouch?.given?.findPreferCheap === true,
+        shortCommitment: session.firstTouch?.given?.findShortCommitment === true,
+        ageMonths: gathered.children.flatMap((child) =>
+          child.ageMonths == null ? [] : [child.ageMonths],
+        ),
+        now,
+        timeZone: location?.timezone ?? null,
+        householdNames: gathered.collected.children.flatMap((child) =>
+          child.name ? [child.name] : [],
+        ),
+      })
+    : null;
+  const findBody = namedFind
+    ? namedFind.lines.join('\n')
+    : cityAges
+      ? (weekLine ?? '')
+      : (radar?.message ?? '');
+  const findLines = namedFind
+    ? namedFind.lines
+    : cityAges
+      ? weekLine
+        ? [weekLine]
+        : []
+      : linesOfFind(findBody);
   let outboundBody = findBody;
   let outboundAsked = false;
   let outboundKey: string | undefined = radar?.weekendPickOffered
@@ -5990,8 +6147,11 @@ async function provision(
           ...common,
           introduce: !discoveryOn && !cityAges && step === 'names',
           parentWords: inbound.body,
-          findLines: holdListings ? [] : findLines,
+          findLines: holdListings && namedFind == null ? [] : findLines,
           listKind: 'none',
+          ...(namedFind?.search ? { search: namedFind.search } : {}),
+          ...(namedFind?.pending ? { findPending: true } : {}),
+          ...(namedFind?.catalogOutside ? { catalogOutside: namedFind.catalogOutside } : {}),
         }),
         {
           linkFollows: (judged: FriendStep) =>

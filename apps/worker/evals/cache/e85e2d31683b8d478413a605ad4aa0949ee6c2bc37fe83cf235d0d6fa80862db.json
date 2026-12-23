@@ -1,0 +1,19 @@
+{
+  "value": {
+    "activities": [],
+    "reply": "Got it, plenty of time for that.\n\nWhat should I call you?",
+    "claimsSaved": false,
+    "joinPointer": null,
+    "activitiesNone": true,
+    "parentQuestion": false,
+    "asks": true,
+    "connectorsOffered": []
+  },
+  "latencyMs": 2873,
+  "usage": {
+    "input_tokens": 8612,
+    "output_tokens": 396,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}
