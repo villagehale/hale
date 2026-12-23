@@ -1,5 +1,5 @@
 import type { Database } from '@hale/db';
-import { saveGeneratedSignupAccount } from '../auto-account';
+import { readableSavedSignupLogin, saveGeneratedSignupAccount } from '../auto-account';
 import type { ShareableSignupField } from '../consent';
 import { grantAnsweredFields } from '../consent';
 
@@ -98,7 +98,16 @@ export async function prepareAutoFill(
     ...(memory.childLastName ? { child_last_name: memory.childLastName } : {}),
     ...(memory.childDob ? { child_dob: memory.childDob } : {}),
   };
-  const prior = input.state ?? freshAutoRun();
+  const savedLogin = await readableSavedSignupLogin(database, {
+    familyId: input.familyId,
+    parentUserId: input.parentUserId,
+    providerHost: input.providerHost,
+    now: input.now,
+  });
+  const prior = {
+    ...(input.state ?? freshAutoRun()),
+    hasStoredLogin: savedLogin || input.state?.hasStoredLogin === true,
+  };
   const generated = accountUsernameFor({
     email: memory.parentEmail,
     parentName: memory.parentName,
@@ -153,6 +162,21 @@ async function applyEffect(
     return { action: 'walkthrough', state, required };
   }
   if (effect.type === 'create_account') {
+    if (
+      await readableSavedSignupLogin(database, {
+        familyId: input.familyId,
+        parentUserId: input.parentUserId,
+        providerHost: input.providerHost,
+        now: input.now,
+      })
+    ) {
+      return {
+        action: 'go',
+        creatingAccount: false,
+        state: { ...state, phase: 'registering', hasStoredLogin: true },
+        required,
+      };
+    }
     const saved = await saveGeneratedSignupAccount(database, {
       familyId: input.familyId,
       parentUserId: input.parentUserId,
