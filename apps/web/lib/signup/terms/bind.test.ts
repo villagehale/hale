@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type BindInput, bindApproval } from './bind';
+import { type BindInput, bindApproval, holdAfterAgeFit } from './bind';
 import { signupTermsApprovedSchema } from './store';
 import type { SignupTermsShown } from './types';
 
@@ -350,5 +350,34 @@ describe('bindApproval', () => {
       };
       expect(signupTermsApprovedSchema.safeParse(zeroes).success).toBe(false);
     });
+  });
+});
+
+describe('holdAfterAgeFit', () => {
+  it('a later unknown age keeps a yes that bound no age hold', () => {
+    const got = bindApproval(input());
+    if (got.kind !== 'bound') throw new Error('not bound');
+    expect(got.approved.hold).toBeNull();
+    expect(holdAfterAgeFit(shown(), got.approved, 'unknown')).toBeNull();
+  });
+
+  it('a later unknown age keeps the age hold the yes already bound', () => {
+    const got = bindApproval(input({ ageFit: 'unknown' }));
+    if (got.kind !== 'bound') throw new Error('not bound');
+    expect(got.approved.hold).toBe('age_unconfirmed');
+    expect(holdAfterAgeFit(shown(), got.approved, 'unknown')).toBe('age_unconfirmed');
+  });
+
+  it('a later outside-band age holds a yes that had no age hold', () => {
+    const got = bindApproval(input());
+    if (got.kind !== 'bound') throw new Error('not bound');
+    expect(holdAfterAgeFit(shown(), got.approved, 'outside_band')).toBe('age_unconfirmed');
+  });
+
+  it('a later in-band age clears an age hold the yes had bound', () => {
+    const got = bindApproval(input({ ageFit: 'unknown' }));
+    if (got.kind !== 'bound') throw new Error('not bound');
+    expect(got.approved.hold).toBe('age_unconfirmed');
+    expect(holdAfterAgeFit(shown(), got.approved, 'in_band')).toBeNull();
   });
 });

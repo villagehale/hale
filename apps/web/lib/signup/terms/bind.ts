@@ -80,8 +80,8 @@ function holdFor(
 
 /**
  * The hold after a later age check. A fit that is now in band drops `age_unconfirmed`
- * and keeps any other hold the yes already bound. An age that is still unknown, or
- * that does not fit, keeps the cautious age hold.
+ * and keeps any other hold the yes already bound. An age that is still unknown keeps
+ * the hold the yes already bound. An age that does not fit keeps the cautious age hold.
  */
 export function holdAfterAgeFit(
   shown: SignupTermsShown,
@@ -95,6 +95,9 @@ export function holdAfterAgeFit(
     if (approved.hold !== 'age_unconfirmed' && approved.hold !== null) return approved.hold;
     return holdFor({ shown, ageFit }, picked, approved.sessions);
   }
+  // A later check that cannot confirm the age keeps the hold the yes already bound.
+  // It does not add age_unconfirmed to a plan whose yes bound no age hold.
+  if (ageFit === 'unknown') return approved.hold;
   if (approved.hold === null || approved.hold === 'age_unconfirmed') return 'age_unconfirmed';
   return approved.hold;
 }

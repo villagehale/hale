@@ -47,9 +47,10 @@ export async function refreshSignupAgeFit(
     .limit(1);
   const timeZone = termsTimeZone(host, user?.timezone ?? null);
   const rule = termsRead.row.shown.age.rule;
-  const fit = rule
-    ? ageFitFromStored(rule, childFor(child), { now: input.now, timeZone })
-    : 'unknown';
+  // No stored band: there is nothing to recompute against. A missing rule is not a
+  // new unknown fit, and it must not turn a yes that bound no age hold into one.
+  if (!rule) return termsRead.row;
+  const fit = ageFitFromStored(rule, childFor(child), { now: input.now, timeZone });
   const shownFit: SignupTermsShown['age']['fit'] = fit === 'in_band' ? 'in_band' : 'unknown';
   const hold = holdAfterAgeFit(termsRead.row.shown, termsRead.row.approved, fit);
   if (shownFit === termsRead.row.shown.age.fit && hold === termsRead.row.approved.hold) {
