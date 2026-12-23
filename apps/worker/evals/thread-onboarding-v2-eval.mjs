@@ -9,8 +9,9 @@
 //
 // The flag is read through the product's own reader, never from process.env here, so
 // the operator turns it on for the run (with COLD_START_LADDER_ENABLED, the friend walk
-// it rides). Recording is pending (VIL-721): CI does not run
-// this suite until its cache is committed.
+// it rides). The subject is the production parent reply: Gemini, gemini-4-hydrogen,
+// built the same way as the kat-reply eval. Recording is pending (VIL-721): CI does not
+// run this suite until its cache is committed.
 //
 //   THREAD_ONBOARDING_V2_ENABLED=true COLD_START_LADDER_ENABLED=true node evals/thread-onboarding-v2-eval.mjs --estimate
 //   THREAD_ONBOARDING_V2_ENABLED=true COLD_START_LADDER_ENABLED=true node evals/thread-onboarding-v2-eval.mjs --dry
@@ -21,23 +22,75 @@
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { register } from 'tsx/esm/api';
-import { readCapUsd, readLedger } from '../../web/lib/testing/spend-cap.mjs';
+import { capSdkClient, readCapUsd, readLedger } from '../../web/lib/testing/spend-cap.mjs';
 import {
   PRICE,
   REPO_ROOT,
   assertRunFlags,
   cachedToolCall,
   dryReportLine,
-  evalGatewayOptions,
   installEvalSpendCap,
   isDryRun,
-  lazyAnthropic,
   makeCost,
+  priceRates,
   totalUsd,
+  wrapEvalAnthropic,
 } from './lib/harness.mjs';
 import { THREAD_V2_FIXTURES, threadV2Misses } from './thread-onboarding-v2-fixtures.mjs';
 
 const HARD_CAP_USD = 1;
+// Parent replies stay on Gemini. Carbon is the kat-reply pin for every other call;
+// this suite only composes the parent reply.
+const PARENT_REPLY_MODEL = 'gemini-4-hydrogen';
+const OTHER_CALL_MODEL = 'gemini-4-carbon';
+
+function geminiApiKey(env = process.env) {
+  const named = (env.GEMINI_API_KEY ?? '').trim();
+  if (named) return named;
+  return (env.GOOGLE_GENERATIVE_AI_API_KEY ?? '').trim();
+}
+
+/**
+ * Built on the first live miss, so `--cached-only` and `--dry` never need a key.
+ * Failover stays off: this suite does not send the subject through Bedrock or Claude.
+ */
+function threadGeminiClient(agent) {
+  let client;
+  return () => {
+    if (client) return client;
+    const apiKey = geminiApiKey();
+    if (!apiKey) throw new Error('thread-onboarding-v2: GEMINI_API_KEY is not set');
+    const env = { ...process.env, GEMINI_API_KEY: apiKey };
+    for (const key of Object.keys(env)) {
+      if (key.startsWith('MODEL_FALLBACK_') || key === 'MODEL_ROUTES' || key === 'LLM_PROVIDER') {
+        delete env[key];
+      }
+    }
+    const parentRoute =
+      (process.env.MODEL_ROUTE_PARENT_REPLY ?? '').trim() || `gemini:${PARENT_REPLY_MODEL}`;
+    const otherRoute =
+      (process.env.MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT ?? '').trim() ||
+      `gemini:${OTHER_CALL_MODEL}`;
+    if (!parentRoute.startsWith('gemini:') || !otherRoute.startsWith('gemini:')) {
+      throw new Error('thread-onboarding-v2: the subject route must be Gemini');
+    }
+    env.MODEL_ROUTE_PARENT_REPLY = parentRoute;
+    env.MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT = otherRoute;
+    client = capSdkClient(
+      wrapEvalAnthropic(
+        agent.createRoutedClient({
+          taskClass: 'parent_reply',
+          fetch: globalThis.fetch,
+          failover: false,
+          env,
+        }),
+        { suite: 'thread-onboarding-v2', stage: 'gemini-reply' },
+      ),
+      { rates: priceRates, tag: 'thread-onboarding-v2' },
+    );
+    return client;
+  };
+}
 
 const BALLET_OFF_WORDS = [
   'set up',
@@ -116,13 +169,13 @@ async function loadSubject() {
   const voice = await importTs(VOICE_SRC);
   const skill = await agent.loadSkill(SKILL_PATH);
   const lane = agent.pickLane(skill.meta.task);
-  return { voice, lane };
+  return { agent, voice, lane };
 }
 
 async function estimate() {
-  const { voice, lane } = await loadSubject();
-  const price = PRICE[lane.model];
-  if (!price) throw new Error(`no list price for ${lane.model}`);
+  const { voice } = await loadSubject();
+  const price = PRICE[PARENT_REPLY_MODEL];
+  if (!price) throw new Error(`no list price for ${PARENT_REPLY_MODEL}`);
   let usd = 0;
   for (const fixture of THREAD_V2_FIXTURES) {
     const draws = fixture.draws ?? 1;
@@ -136,7 +189,7 @@ async function estimate() {
       ((tokens / 1e6) * price.input + (voice.onboardingReplyMaxTokens() / 1e6) * price.output);
   }
   console.info(
-    `thread-onboarding-v2: estimate to record ${THREAD_V2_FIXTURES.length} fixtures on ${lane.model}, priced at max_tokens. live API calls: 0. nothing written. $${usd.toFixed(4)} USD. Approved cap $${HARD_CAP_USD}.`,
+    `thread-onboarding-v2: estimate to record ${THREAD_V2_FIXTURES.length} fixtures on ${PARENT_REPLY_MODEL}, priced at max_tokens. live API calls: 0. nothing written. $${usd.toFixed(4)} USD. Approved cap $${HARD_CAP_USD}.`,
   );
   if (usd > HARD_CAP_USD) process.exit(1);
 }
@@ -157,10 +210,10 @@ async function record() {
     }
   }
   installEvalSpendCap();
-  const getClient = lazyAnthropic('thread-onboarding-v2', () => evalGatewayOptions());
   const cost = makeCost();
   const cachedOnly = process.argv.includes('--cached-only');
-  const { voice, lane } = await loadSubject();
+  const { agent, voice, lane } = await loadSubject();
+  const getClient = threadGeminiClient(agent);
 
   let failed = 0;
   const judgeOpts = (fixture, input, value, lengthSettled) => ({
