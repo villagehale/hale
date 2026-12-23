@@ -269,7 +269,7 @@ describe('booked-detection backfill', () => {
     expect(h.transport.sent).toEqual([]);
   });
 
-  it('logs a non-seeding live sweep that skipped everything, and stays quiet on a seed', async () => {
+  it('logs a non-seeding live sweep that skipped everything, and logs a seed', async () => {
     const logged = vi.spyOn(console, 'info').mockImplementation(() => {});
     const h = harness();
     h.ports.classify = async () => ({
@@ -291,7 +291,9 @@ describe('booked-detection backfill', () => {
       },
       h.ports,
     );
-    expect(live).toEqual([{ alert: 'not_parenting', booking: null, going: null }]);
+    expect(live).toEqual([
+      { alert: 'not_parenting', booking: null, going: null, stoppedStep: 'extraction' },
+    ]);
     expect(logged).toHaveBeenCalledWith(
       expect.objectContaining({
         pass: 'incremental',
@@ -315,7 +317,14 @@ describe('booked-detection backfill', () => {
       },
       h.ports,
     );
-    expect(logged).not.toHaveBeenCalled();
+    expect(logged).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pass: 'incremental',
+        alert: 'seeding_run',
+        stoppedStep: 'lane',
+      }),
+      'gmail sweep: envelope outcome',
+    );
   });
 });
 

@@ -524,7 +524,10 @@ function usageFrom(meta, searches, fetches) {
   const prompt = (meta?.promptTokenCount ?? 0) + (meta?.toolUsePromptTokenCount ?? 0);
   return {
     input_tokens: Math.max(0, prompt - cached),
+    // Billing stays candidates plus thinking. The kid-relevance peak reads
+    // candidate_tokens alone, so a thinking-heavy batch is not charged twice.
     output_tokens: (meta?.candidatesTokenCount ?? 0) + (meta?.thoughtsTokenCount ?? 0),
+    candidate_tokens: meta?.candidatesTokenCount ?? null,
     cache_read_input_tokens: cached,
     cache_creation_input_tokens: 0,
     server_tool_use: { web_search_requests: searches, web_fetch_requests: fetches },

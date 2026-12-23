@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "a bare time block like \"Busy\" could be for the parent's work or a child's activity",
+    "score": 5
+  }
+}

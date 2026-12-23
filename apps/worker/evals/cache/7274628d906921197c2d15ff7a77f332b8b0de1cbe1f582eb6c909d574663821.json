@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly identifies the item as an activity for one of the children by name, matching the verdict.",
+    "score": 5
+  }
+}

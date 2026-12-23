@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly identifies that \"Busy\" is a bare time block without any identifying details, which directly aligns with the rule for unsure.",
+    "score": 5
+  }
+}

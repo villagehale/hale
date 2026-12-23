@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier provides a clear, accurate, and concise reason that identifies the event as a childcare arrangement (daycare pickup) for a named child, perfectly justifying the 'kid' verdict according to the rules.",
+    "score": 5
+  }
+}

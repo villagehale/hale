@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "a hotel reservation with no child named and no guest count could be for the parent alone or the whole family",
+    "score": 5
+  }
+}

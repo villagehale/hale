@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "a flight check-in that names no passengers and gives no guest count does not show whether it is for the parent alone or the family",
+    "score": 5
+  }
+}

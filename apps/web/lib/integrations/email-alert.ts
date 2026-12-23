@@ -178,10 +178,11 @@ export interface GmailAlertEnvelope {
  * `parent_channels` read lives inside the chokepoint, and a second enrolment check here
  * would be a copy of a rule that already has one home.
  *
- * `alert_failed` is the one this module cannot return itself: it is what the SWEEP records
- * for an envelope whose alert pass threw (lib/integrations/sync.ts). It exists so that a
- * bug in Hale's own alert path has a name of its own instead of arriving as a broken
- * Google connection.
+ * `alert_failed` is what the sweep records for an envelope whose alert pass threw.
+ * The per-envelope catch in this module names it `alert_pass`; a throw around the
+ * whole pass is recorded the same way before the connector rethrows. It exists so
+ * that a bug in Hale's own alert path has a name of its own instead of arriving as
+ * a broken Google connection.
  */
 export const EMAIL_ALERT_OUTCOMES = [
   'sent',
@@ -347,7 +348,32 @@ export interface EmailAlertResult {
    * writer's `clear: false`, recorded as `notice_writer`.
    */
   unclearStep?: 'extraction' | 'notice_writer' | null;
+  /**
+   * Which pipeline step stopped this envelope when no alert went out. Null when
+   * the alert was sent. Named so a kid email that produced no text can be traced
+   * after the logs expire (rule #11).
+   */
+  stoppedStep?: EmailAlertStoppedStep | null;
 }
+
+/** The step that ended an envelope with no parent text. */
+export const EMAIL_ALERT_STOPPED_STEPS = [
+  'family_screen',
+  'extraction',
+  'notice_writer',
+  'calendar',
+  'appointment',
+  'schedule',
+  'outbound_gate',
+  'send',
+  'dedupe',
+  'mailbox',
+  'lane',
+  'hold',
+  'alert_pass',
+] as const;
+
+export type EmailAlertStoppedStep = (typeof EMAIL_ALERT_STOPPED_STEPS)[number];
 
 export const EMAIL_ALERT_TEMPLATE_KEY = 'connector:email_alert';
 
@@ -788,9 +814,15 @@ export async function alertParentForEmail(
   // text (and everything after this that would compose one), not the judge.
   const scope = await readFamilyScope(familyId, { ...input.envelope, messageId }, ports);
   if (!laneEnabled('email_alert')) return { alert: 'lane_off', booking: null, going: null };
-  if (scope === 'held') return { alert: 'classifier_failed', booking: null, going: null };
+  if (scope === 'held')
+    return { alert: 'classifier_failed', booking: null, going: null, stoppedStep: 'family_screen' };
   if (!familyScopeContinues(scope))
-    return { alert: 'not_about_the_kids', booking: null, going: null };
+    return {
+      alert: 'not_about_the_kids',
+      booking: null,
+      going: null,
+      stoppedStep: 'family_screen',
+    };
 
   let classification: SentinelClassification;
   try {
@@ -813,12 +845,12 @@ export async function alertParentForEmail(
       { familyId, err: err instanceof Error ? err.constructor.name : 'unknown' },
       'email alert: the sentinel could not read this message - no text, and the key is unspent',
     );
-    return { alert: 'classifier_failed', booking: null, going: null };
+    return { alert: 'classifier_failed', booking: null, going: null, stoppedStep: 'extraction' };
   }
 
   const extraction = classification.extraction;
   if (classification.status !== 'classified' || extraction === null) {
-    return { alert: 'not_parenting', booking: null, going: null };
+    return { alert: 'not_parenting', booking: null, going: null, stoppedStep: 'extraction' };
   }
   // The extraction could not name a schedule change. The kid screen already kept
   // this email, so the writer decides from the facts and the body. A product
@@ -1155,7 +1187,12 @@ export async function alertParentForEmail(
     }
     console.info({ familyId, outcome: notice.why }, 'email alert: nothing sent');
     if (notice.why === 'unclear') return unclearAlert(familyId, 'notice_writer');
-    return { alert: NOT_SENT[notice.why], booking: null, going: null };
+    return {
+      alert: NOT_SENT[notice.why],
+      booking: null,
+      going: null,
+      stoppedStep: 'notice_writer',
+    };
   }
 
   // THE PROVIDER CANCELLED IT, so Hale stops holding it — but only once the writer has
@@ -1665,7 +1702,77 @@ function unclearAlert(
   step: 'extraction' | 'notice_writer',
 ): EmailAlertResult {
   console.info({ familyId, unclearStep: step }, 'email alert: unclear');
-  return { alert: 'unclear', booking: null, going: null, unclearStep: step };
+  return {
+    alert: 'unclear',
+    booking: null,
+    going: null,
+    unclearStep: step,
+    stoppedStep: step,
+  };
+}
+
+/**
+ * The step that stopped this envelope. `sent` has none. A result that already
+ * named its step keeps that name, so a family-screen drop is not read as the
+ * notice writer.
+ */
+export function stoppedStepFor(result: EmailAlertResult): EmailAlertStoppedStep | null {
+  if (result.alert === 'sent') return null;
+  if (result.stoppedStep) return result.stoppedStep;
+  if (result.alert === 'unclear') return result.unclearStep ?? 'notice_writer';
+  if (result.alert === 'not_about_the_kids' || result.alert === 'notice_unwritten')
+    return 'notice_writer';
+  if (result.alert === 'classifier_failed' || result.alert === 'not_parenting') return 'extraction';
+  if (result.alert === 'already_on_calendar') return 'calendar';
+  if (result.alert === 'appointment_unjudged' || result.alert === 'same_appointment')
+    return 'appointment';
+  if (result.alert === 'clash_unwritten') return 'notice_writer';
+  if (
+    result.alert === 'schedule_change_asked' ||
+    result.alert === 'schedule_change_applied' ||
+    result.alert === 'schedule_change_unwritten' ||
+    result.alert === 'no_chat'
+  )
+    return 'schedule';
+  if (result.alert.startsWith('gate_refused:')) return 'outbound_gate';
+  if (
+    result.alert === 'no_send_target' ||
+    result.alert === 'send_failed' ||
+    result.alert === 'occasion_send_failed'
+  )
+    return 'send';
+  if (
+    result.alert === 'already_sent' ||
+    result.alert === 'queued' ||
+    result.alert === 'stale_news' ||
+    result.alert === 'signup_already_told'
+  )
+    return 'dedupe';
+  if (
+    result.alert === 'own_mail' ||
+    result.alert === 'draft' ||
+    result.alert === 'labels_unread' ||
+    result.alert === 'no_thread_id' ||
+    result.alert === 'no_received_at' ||
+    result.alert === 'no_parent_user' ||
+    result.alert === 'group_privacy'
+  )
+    return 'mailbox';
+  if (
+    result.alert === 'dark' ||
+    result.alert === 'lane_off' ||
+    result.alert === 'seeding_run' ||
+    result.alert === 'backfill_suppressed'
+  )
+    return 'lane';
+  if (
+    result.alert === 'hold_waiting' ||
+    result.alert === 'hold_expired' ||
+    result.alert === 'hold_gone' ||
+    result.alert === 'hold_reread_failed'
+  )
+    return 'hold';
+  return 'alert_pass';
 }
 
 /**
@@ -2116,13 +2223,12 @@ async function judgeLaneOffSweep(
 }
 
 /** One structured line per envelope. No subject, snippet, or message id — those are
- * the mail (rule #1). A sweep that skipped everything is still readable here. Seeding
- * runs are the 25 messages already in the mailbox and are not logged. */
+ * the mail (rule #1). A sweep that skipped everything is still readable here,
+ * including a seeding run that sends nothing. */
 function logSweepOutcomes(
   input: GmailSweepAlertInput,
   outcomes: readonly EmailAlertResult[],
 ): void {
-  if (input.seeding && input.backfill !== true) return;
   for (const result of outcomes) {
     console.info(
       {
@@ -2133,6 +2239,7 @@ function logSweepOutcomes(
         booking: result.booking,
         going: result.going,
         unclearStep: result.unclearStep ?? null,
+        stoppedStep: stoppedStepFor(result),
         skip: sweepSkip(result),
       },
       'gmail sweep: envelope outcome',
@@ -2168,7 +2275,6 @@ async function recordSweepOutcomes(
   outcomes: readonly EmailAlertResult[],
 ): Promise<void> {
   logSweepOutcomes(input, outcomes);
-  if (input.seeding && input.backfill !== true) return;
   if (itemKeys.length !== outcomes.length) {
     console.error(
       {
@@ -2194,6 +2300,7 @@ async function recordSweepOutcomes(
         booking: result.booking,
         going: result.going,
         unclearStep: result.unclearStep ?? null,
+        stoppedStep: stoppedStepFor(result),
         recordedAt: input.now,
       })),
     );
@@ -2286,12 +2393,12 @@ async function recordBackfillEnvelope(
       },
       'email alert: the sentinel could not read this message - no text, and the key is unspent',
     );
-    return { alert: 'classifier_failed', booking: null, going: null };
+    return { alert: 'classifier_failed', booking: null, going: null, stoppedStep: 'extraction' };
   }
 
   const extraction = classification.extraction;
   if (classification.status !== 'classified' || extraction === null) {
-    return { alert: 'not_parenting', booking: null, going: null };
+    return { alert: 'not_parenting', booking: null, going: null, stoppedStep: 'extraction' };
   }
 
   const receivedAt = new Date(input.envelope.receivedAt);
@@ -2356,7 +2463,16 @@ export async function alertParentForGmailSweep(
     return outcomes;
   }
   if (input.seeding && input.backfill !== true) {
-    return envelopes.map(() => ({ alert: 'seeding_run', booking: null, going: null }));
+    const outcomes = envelopes.map(
+      (): EmailAlertResult => ({
+        alert: 'seeding_run',
+        booking: null,
+        going: null,
+        stoppedStep: 'lane',
+      }),
+    );
+    await recordSweepOutcomes(database, input, envelopeItemKeys(envelopes), outcomes);
+    return outcomes;
   }
 
   if (input.backfill === true) {
@@ -2474,7 +2590,24 @@ export async function alertParentForGmailSweep(
         now: input.now,
       },
       folding,
-    );
+    ).catch((err: unknown) => {
+      // The class only — a rejection can carry a subject line (rule #1). One
+      // envelope's throw must still leave a named row: a kid email that produced
+      // no alert is otherwise untraceable after the logs expire.
+      console.error(
+        {
+          familyId: input.familyId,
+          err: err instanceof Error ? err.constructor.name : 'unknown',
+        },
+        'email alert: the alert pass threw for this envelope - no text',
+      );
+      return {
+        alert: 'alert_failed' as const,
+        booking: null,
+        going: null,
+        stoppedStep: 'alert_pass' as const,
+      };
+    });
   const stageOrFinish = async <T>(run: Promise<T>): Promise<{ done: T } | { staged: true }> => {
     let staged: () => void = () => {};
     const gate = new Promise<void>((resolve) => {
@@ -2518,6 +2651,25 @@ export async function alertParentForGmailSweep(
     outcomes,
   );
   return outcomes;
+}
+
+/**
+ * Persist `alert_failed` when the whole sweep throws before it can record.
+ * The kid verdict may already be stored; without this row the drop has no name.
+ */
+export async function recordThrownSweepOutcomes(
+  database: Database,
+  input: GmailSweepAlertInput,
+): Promise<void> {
+  const outcomes = input.envelopes.map(
+    (): EmailAlertResult => ({
+      alert: 'alert_failed',
+      booking: null,
+      going: null,
+      stoppedStep: 'alert_pass',
+    }),
+  );
+  await recordSweepOutcomes(database, input, envelopeItemKeys(input.envelopes), outcomes);
 }
 
 type OpenHold = Pick<

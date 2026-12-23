@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Accurately identifies the translated item as a work meeting and correctly applies the rule that work is the parent's own.",
+    "score": 5
+  }
+}

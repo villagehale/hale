@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly identifies the item as matching a 'notMineHints' entry without naming a child, which perfectly aligns with the rules for an 'adult' verdict.",
+    "score": 5
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "value": {
+    "verdicts": [
+      {
+        "ref": "i0",
+        "reason": "a swim activity that names Wren",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Wren"
+      },
+      {
+        "ref": "i1",
+        "reason": "a book club, which is an adult activity not for an 18-month-old",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i2",
+        "reason": "a daycare pickup that names Wren",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Wren"
+      },
+      {
+        "ref": "i3",
+        "reason": "errands that could be for the parent's own things or for the child",
+        "verdict": "unsure",
+        "proactive": false,
+        "childName": null
+      }
+    ]
+  },
+  "latencyMs": 2571,
+  "inputTokens": 2941,
+  "outputTokens": 510,
+  "candidateTokens": 264
+}

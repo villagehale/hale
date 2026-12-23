@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly identifies the item as the parent's own physio appointment, perfectly matching the rule for an adult's own medical care in one short clause.",
+    "score": 5
+  }
+}

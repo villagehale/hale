@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier gave a concise, accurate reason that correctly identifies a book club as the parent's own social activity.",
+    "score": 5
+  }
+}

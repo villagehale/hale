@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason correctly identifies the item as the parent's own physio appointment, which directly matches the rule for adult items, and does so in a single, clear clause.",
+    "score": 5
+  }
+}

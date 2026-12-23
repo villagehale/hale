@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly identifies the item as a standup, which is listed in the prompt as a parent's work event.",
+    "score": 5
+  }
+}

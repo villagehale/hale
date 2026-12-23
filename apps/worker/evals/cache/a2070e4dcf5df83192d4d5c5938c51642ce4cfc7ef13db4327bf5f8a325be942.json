@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly identifies the item as a standup, which the rules explicitly define as the parent's own work.",
+    "score": 5
+  }
+}

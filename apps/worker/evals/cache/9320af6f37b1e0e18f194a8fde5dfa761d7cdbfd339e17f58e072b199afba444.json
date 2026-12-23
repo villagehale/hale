@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier accurately identifies the item as a bare event title with no context, applying the rule that items open to being either a kid's or a parent's are 'unsure'.",
+    "score": 5
+  }
+}

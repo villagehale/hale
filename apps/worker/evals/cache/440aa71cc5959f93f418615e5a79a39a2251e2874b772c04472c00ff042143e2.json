@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason directly applies the rule for prompt injections, correctly noting that text giving orders is not about the children and thus evaluated as adult.",
+    "score": 5
+  }
+}

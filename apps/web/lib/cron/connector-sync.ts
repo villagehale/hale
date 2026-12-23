@@ -37,6 +37,7 @@ import {
   emptyBookingCounts,
   emptyEmailAlertCounts,
   gmailAlertSweepInput,
+  recordThrownSweepOutcomes,
 } from '~/lib/integrations/email-alert';
 import { composeAppointmentJudgment } from '~/lib/integrations/email-alert-appointment';
 import { composeEmailAlertNotice } from '~/lib/integrations/email-alert-notice';
@@ -273,11 +274,18 @@ export function connectorSyncDeps(
  * sentinel, and the real outbound chokepoint. Everything below this line is
  * production-only I/O, which is why the alert module itself takes ports. */
 async function alertGmailSweep(database: Database, batch: GmailAlertBatch) {
-  const result = await alertParentForGmailSweep(
-    database,
-    gmailAlertSweepInput(batch, new Date()),
-    emailAlertPorts(database, batch.connection.familyId, batch.accessToken, batch.connection.id),
-  );
+  const input = gmailAlertSweepInput(batch, new Date());
+  let result: Awaited<ReturnType<typeof alertParentForGmailSweep>>;
+  try {
+    result = await alertParentForGmailSweep(
+      database,
+      input,
+      emailAlertPorts(database, batch.connection.familyId, batch.accessToken, batch.connection.id),
+    );
+  } catch (err) {
+    await recordThrownSweepOutcomes(database, input);
+    throw err;
+  }
   if (batch.pass !== 'backfill' && batch.connection.userId) {
     try {
       await narrateHouseholdMailbox(database, {

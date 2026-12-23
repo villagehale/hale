@@ -365,6 +365,7 @@ describe('createGeminiClient', () => {
     expect(message.usage).toMatchObject({
       input_tokens: 8,
       output_tokens: 10,
+      candidate_tokens: 4,
       cache_read_input_tokens: 2,
     });
   });

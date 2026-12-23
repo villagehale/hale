@@ -1919,6 +1919,13 @@
       "when": 1797927239974,
       "tag": "0296_email_alert_sweep_unclear_step",
       "breakpoints": true
+    },
+    {
+      "idx": 282,
+      "version": "7",
+      "when": 1797981133250,
+      "tag": "0298_email_alert_sweep_stopped_step",
+      "breakpoints": true
     }
   ]
 }

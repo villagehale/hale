@@ -40,7 +40,8 @@ import {
  * `FIRST_PASS_HYBRID_ENABLED` (exact `true`, default off) runs Jev, then Gemini 4
  * on GCP, before this judge. The email and calendar sweeps force that pass even
  * when the flag is off. Every Jev kid verdict escalates, and so does every
- * unsure verdict. An adult verdict under 0.5 also escalates. Off, and not forced, the requests and the stored
+ * unsure verdict. An adult verdict under 0.5 also escalates, so a thin adult
+ * from Jev does not end the alert. Off, and not forced, the requests and the stored
  * hashes are unchanged. There is no keyword fallback.
  *
  * `unsure` and every failure mean the item is not tracked. A failure is never a verdict:

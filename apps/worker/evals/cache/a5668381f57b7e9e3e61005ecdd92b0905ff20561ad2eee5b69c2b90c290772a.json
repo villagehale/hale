@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly applies the rule that a bare time block or status like 'Busy' that names no child and has no activity is unsure, keeping to a single clear clause.",
+    "score": 5
+  }
+}

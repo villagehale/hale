@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly identifies the item as the parent's own physio appointment, which makes it an adult item according to the rules.",
+    "score": 5
+  }
+}

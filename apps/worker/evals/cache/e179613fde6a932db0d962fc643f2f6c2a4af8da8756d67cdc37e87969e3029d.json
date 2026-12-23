@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier accurately identifies the item as a hotel booking with no details indicating whether it's a family trip or the parent's own, correctly applying the rule for unsure trips.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason perfectly matches the rule for trips, noting the flight check-in has no guest count or child named, explaining why it is unsure.",
+    "score": 5
+  }
+}

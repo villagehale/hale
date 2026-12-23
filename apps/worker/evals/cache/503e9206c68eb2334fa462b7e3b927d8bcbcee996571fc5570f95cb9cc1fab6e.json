@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier correctly identifies that the sender shares the child's name but is clearly an adult based on the action, perfectly matching the rule for a second adult in a single, clear clause.",
+    "score": 5
+  }
+}

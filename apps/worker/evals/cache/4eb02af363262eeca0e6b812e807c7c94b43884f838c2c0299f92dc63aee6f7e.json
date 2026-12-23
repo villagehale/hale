@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier accurately identifies the item as a hotel reservation with no guest count or child named, correctly applying the rule that such generic trip bookings are 'unsure'.",
+    "score": 5
+  }
+}

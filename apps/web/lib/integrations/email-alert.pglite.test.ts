@@ -1147,6 +1147,7 @@ describe('nothing is sent unless the writer says it is about the kids', () => {
       booking: null,
       going: null,
       unclearStep: 'notice_writer',
+      stoppedStep: 'notice_writer',
     });
     expect(h.writer.seen).toHaveLength(1);
     expect(h.writer.seen[0]?.email.kind).toBe('unclear');
@@ -1174,6 +1175,7 @@ describe('nothing is sent unless the writer says it is about the kids', () => {
       alert: 'not_about_the_kids',
       booking: null,
       going: null,
+      stoppedStep: 'notice_writer',
     });
     expect(writerSaysNo.writer.seen[0]?.email).toMatchObject({
       sender: 'Avery Lin',

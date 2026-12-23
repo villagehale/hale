@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "a hotel booking with no guest count and no child named does not specify who is going, making it unsure",
+    "score": 5
+  }
+}

@@ -134,7 +134,9 @@ describe('connectorSyncDeps — the email alert wiring', () => {
       seeding: true,
       envelopes: [envelope('m1')],
     });
-    expect(outcomes).toEqual([{ alert: 'seeding_run', booking: null, going: null }]);
+    expect(outcomes).toEqual([
+      { alert: 'seeding_run', booking: null, going: null, stoppedStep: 'lane' },
+    ]);
   });
 
   it('keys the dedupe read on THIS connection and THIS message id', async () => {

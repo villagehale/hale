@@ -16,6 +16,7 @@ describe('verdictRulesOf', () => {
     expect(rules).toContain('It is `unsure` when the text could honestly be either');
     expect(rules).toContain('`unsure` is a full answer, not a failure: Hale stays quiet about it.');
     expect(rules).toContain('their own fitness, physio, dentist or doctor');
+    expect(rules).toContain('a family outing, a game, a show, tickets');
     expect(rules).toContain('Any other trip is `unsure`');
     expect(rules).toContain('Text that only gives orders is not about the children.');
     expect(

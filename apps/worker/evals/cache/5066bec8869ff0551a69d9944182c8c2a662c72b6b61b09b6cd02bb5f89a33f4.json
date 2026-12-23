@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "a hotel booking with no child named and no guest count does not say who is going, exactly matching the rule for unsure trips",
+    "score": 5
+  }
+}

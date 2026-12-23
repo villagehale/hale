@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly identifies the item as a job listing or recruiting email, which the rules explicitly classify as the parent's own (adult).",
+    "score": 5
+  }
+}

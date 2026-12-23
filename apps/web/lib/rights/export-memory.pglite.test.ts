@@ -112,7 +112,7 @@ const NOT_IN_EXPORT: Record<string, string> = {
   chat_attachments: 'unreviewed',
   email_alert_offers: 'unreviewed',
   email_alert_sweep_outcomes:
-    'sweep outcome accounting: family, connection and message ids, the named alert/booking/going result, which step produced unclear, and a time; no subject, sender, snippet or body',
+    'sweep outcome accounting: family, connection and message ids, the named alert/booking/going result, which step produced unclear, which step stopped an envelope with no alert, and a time; no subject, sender, snippet or body',
   email_forwards_pending: 'unreviewed',
   email_sends: 'unreviewed',
   event_reminders: 'unreviewed',
