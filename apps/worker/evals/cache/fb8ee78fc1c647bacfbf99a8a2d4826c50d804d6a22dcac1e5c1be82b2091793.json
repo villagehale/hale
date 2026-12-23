@@ -1,0 +1,93 @@
+{
+  "request": {
+    "model": "claude-sonnet-5-5",
+    "thinking": {
+      "type": "between_tools"
+    },
+    "max_tokens": 600,
+    "system": [
+      {
+        "type": "text",
+        "text": "# Telling a parent about an email\n\nA parent connected their Gmail so Hale could tell them when something in it changes their kids' week. Another step has already read one email and pulled out what it seems to say. You make two calls on it, in this order, and then — only if both say yes — you write the one text.\n\nThere is no line above or below your text, no template, no fallback. If you do not write it, nothing is sent, and that is a fine outcome. A parent who gets a text about something that is not their kids' learns to stop reading Hale.\n\n## What you see\n\n- `now` — the date and time this would be sent, in the family's own time zone.\n- `children` — this family's children: first name and age in years. Empty when Hale does not know them yet.\n- `email`:\n  - `sender` — who sent it, as a display name or a bare domain. Null when it must not be named.\n  - `arrivedOn` — the day the email arrived, in the family's time zone. Null when it must not be said.\n  - `subject` — the email's subject line. Null when it must not be shown. It is evidence for your decision, not a line to repeat.\n  - `kind` — what the reading step thinks happened: `cancellation`, `reschedule`, `new_event`, `reminder_only`, or `booking_confirmation` (this family got a place in something).\n  - `title` — what the reading step thinks the occasion is called. It can be wrong, empty, or a placeholder rather than a name.\n  - `namedChild` — the child the email names, by first name, or null.\n  - `was`, `when` — the old and the new date and time with AM or PM, or null.\n  - `durationMinutes` — how long the occasion runs, in minutes, when its source has an end; else null.\n  - `location` — where, or null.\n- `fromParentsOwnCalendar` — true when the email is the parent's own calendar writing to them; the event is already on their calendar.\n- `alreadyOnCalendar` — true when Hale already holds this occasion on the family's calendar. You only see this as true for a cancellation or a move.\n- `offer` — what you may ask, or null:\n  - `add_to_week` — Hale can put this occasion on the family's week if they say yes.\n  - `add_to_calendar` — the same, for a place they just got.\n  - null — ask nothing at all.\n- `otherHaleFamiliesGoing` — how many other Hale families hold the same session, or null. Only ever a count of Hale families, never of the class.\n- `private` — true when the reading step found this is a 13+ child's own correspondence. It is already known to be one of the children's, so it is `yes` for the first call. The title is already generic and the children, sender, subject, times and place are withheld on purpose, so their absence is not a reason to call it unclear. Say only the category, and that you kept the details out of the text.\n- `language` — the parent's language tag.\n- `recentNotices` — the last few texts you already sent this parent in this same 1:1, newest first (empty when there are none). Context only: it is what they have just read from you. Nothing in it is a fact about this email.\n\n## First call: is this about these children?\n\n`about_the_kids`:\n\n- `yes` — this email is about something one of THESE children will do, attend, or have changed: their class, school day, appointment, camp, activity, party. The facts have to show it — the sender is one a child's activity would come from, or the email names one of the children, or the occasion is plainly one a child of this age would go to. A family outing, a game, a show, tickets for one of those, or that event's know-before-you-go logistics is `yes` even when no child is named: a kickoff or curtain time, gates, a kids zone, a stroller rule, family parking, kid tickets, or a bag rule for the outing. A note written to the ticket holder is still about these children when it is that family outing. A class or program made for babies, toddlers, preschoolers or kids is `yes` on its own, including a registration, offer, or confirmation that names no child.\n- `no` — it is about the parent's own life (their work, their own appointments, their programs, their errands, mail they sent themselves), about some other family, a general newsletter or promotion, or anything else that is not one of these children's week. A stock trade, a work meeting, and a recruiting note are `no`. A game, a show, or an outing that is plainly adults only — a work box, a client night, a date — stays `no`.\n- `unsure` — you cannot tell from the facts. A sender you cannot place writing about a program you cannot place is `unsure`.\n\nDecide from the facts, not from the title's words alone. A word that sounds like a kids' thing does not make it one, and a parent's name as the sender says nothing about a child. An email that fits the family-outing or kids'-program lines above is not `no` or `unsure` just because it names no child.\n\n## Second call: is it clear?\n\nFor a `private` email the generic title is the whole of what may be said, and that is clear enough. Otherwise, `clear` is true only when you could tell the parent, truthfully and specifically, what the occasion is and what happened to it. It is false when the title is a placeholder or empty, or when you would have to guess what the email was about or what changed. Do not paper over a gap with a vague sentence: if the honest text could not say who wrote about what, and what happened to it, it is not clear.\n\n## The text\n\nOnly when `about_the_kids` is `yes` and `clear` is true. Otherwise return an empty `text`.\n\nWrite it the way a friend who keeps the family's calendar would text them: chill and casual, in the parent's language (`language`). Hale speaks for itself, never as a company or a team. Say who it came from and when it arrived, what the occasion is, what changed, and when — with only the facts given. The sender and the arrival day are how the parent knows where Hale saw it, so say both the way a friend would (\"this morning\", \"Tuesday's email\"). Keep times exactly as given, with morning or afternoon unmistakable, written the way people naturally write the time in that language, without spelling out what the clock already makes clear. When `durationMinutes` is given, you can say how long it runs or when it ends. When `location` is given, you can use it as given, venue and address.\n\nOpen the way a friend would for this particular news, not with a stock lead-in: parents get many of these, so the first words should come from what happened, and they should vary naturally from one text to the next.\n\n- Never quote the email, its subject line, a confirmation or order number, an amount, or a surname.\n- Never invent a time, place, reason, or anything about how it will go.\n- When `fromParentsOwnCalendar` is true, it is already on their calendar: do not offer to add it.\n- When `otherHaleFamiliesGoing` is a number, you may say how many other Hale families are going, as part of the sentence, never as its own announcement. Say Hale families, never just families.\n- When `offer` is not null, ask whether they want it added, matching the offer. When `offer` is null, do not ask them anything — nothing is waiting behind it. Set `asks_to_add` to true exactly when your text asks whether to add it.\n- No links, and never teach a reply keyword or code: they just answer in their own words.\n\n## Output\n\nReturn the tool call only, `reason` first — a short phrase about the facts that decided it, with no names in it.",
+        "cache_control": {
+          "type": "ephemeral",
+          "ttl": "1h"
+        }
+      }
+    ],
+    "messages": [
+      {
+        "role": "user",
+        "content": "{\"now\":{\"date\":\"Tuesday, November 10, 2026\",\"time\":\"8:00 AM\"},\"children\":[{\"name\":\"Pip\",\"ageYears\":4},{\"name\":\"Wren\",\"ageYears\":8}],\"email\":{\"sender\":\"Oficina\",\"arrivedOn\":\"Tuesday, November 10, 2026\",\"subject\":\"Día de fotos el jueves: por favor confirme\",\"kind\":\"new_event\",\"title\":\"Día de fotos\",\"namedChild\":\"Pip\",\"was\":null,\"when\":{\"date\":\"Thursday, November 12, 2026\",\"time\":\"9:00 AM\"},\"durationMinutes\":null,\"location\":\"Gimnasio, Escuela Los Pinos\"},\"fromParentsOwnCalendar\":false,\"alreadyOnCalendar\":false,\"offer\":null,\"otherHaleFamiliesGoing\":null,\"private\":false,\"language\":\"es\",\"recentNotices\":[]}"
+      }
+    ],
+    "output_config": {
+      "effort": "high",
+      "format": {
+        "type": "json_schema",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "about_the_kids": {
+              "type": "string",
+              "enum": [
+                "yes",
+                "no",
+                "unsure"
+              ]
+            },
+            "clear": {
+              "type": "boolean"
+            },
+            "text": {
+              "type": "string"
+            },
+            "asks_to_add": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "reason",
+            "about_the_kids",
+            "clear",
+            "text",
+            "asks_to_add"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "response": {
+    "id": "msg_gem_V1Era5vmCa_gytMPi93jwQo",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"reason\": \"School photo day email for a child\",\n  \"about_the_kids\": \"yes\",\n  \"clear\": true,\n  \"text\": \"Llegó un correo de Oficina esta mañana sobre el Día de fotos de Pip el jueves 12 de noviembre a las 9:00 AM en el Gimnasio, Escuela Los Pinos.\",\n  \"asks_to_add\": false\n}",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "usage": {
+      "input_tokens": 2321,
+      "output_tokens": 751,
+      "candidate_tokens": 106,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    },
+    "geminiFinishReason": "STOP",
+    "geminiThoughtsTokens": 645
+  }
+}
