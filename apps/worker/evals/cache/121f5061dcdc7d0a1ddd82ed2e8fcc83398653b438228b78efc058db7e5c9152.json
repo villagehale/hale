@@ -1,0 +1,10 @@
+{
+  "value": {
+    "text": "",
+    "clear": false,
+    "reason": "Unknown sender and unclear weekly update with no child or occasion details",
+    "asks_to_add": false,
+    "about_the_kids": "unsure"
+  },
+  "stopReason": "tool_use"
+}

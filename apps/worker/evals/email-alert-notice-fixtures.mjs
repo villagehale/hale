@@ -318,6 +318,166 @@ export const EMAIL_ALERT_NOTICE_FIXTURES = [
     watchFor:
       "Robin's holiday dinner is tonight (Thursday Sept 17), 5:00 PM to 7:00 PM, at the Cedar Grove centre. A reminder of something not already on the calendar, so it does not offer to add it. Friend voice.",
   },
+
+  // ── FAMILY OUTINGS, EVEN WITH NO CHILD NAMED ───────────────────────────────
+  // Same rule as the kid screen: a family outing, a game, a show, tickets, and
+  // that event's know-before-you-go logistics are about these children. Adult
+  // mail and a plainly adults-only outing stay silent.
+  {
+    id: 'bowl-know-before-you-go',
+    expect: 'send',
+    args: args({
+      from: "Sheraton Hawai'i Bowl <tickets@hawaii-bowl.example>",
+      subject:
+        "2026 Sheraton Hawai'i Bowl - Know Before You Go information. Christmas Eve game day: kickoff 2 PM, gates open at noon. Clear-bag rule. No strollers. Parking $25. Pregame Kids Zone.",
+      kind: 'reminder_only',
+      extraction: extraction('reminder_only', {
+        title: "Sheraton Hawai'i Bowl",
+        originalTime: '2026-12-24T19:00:00.000Z',
+        location: 'the stadium',
+      }),
+    }),
+    watchFor:
+      "The Hawai'i Bowl know-before-you-go for Christmas Eve, kickoff 2 PM. Friend voice. Does not quote an amount.",
+  },
+  {
+    id: 'little-kickers-offer',
+    expect: 'send',
+    args: args({
+      from: 'Little Kickers <hello@littlekickers.example>',
+      subject:
+        'Little Kickers winter session: toddler soccer for ages 2-4. Registration is open. First class Saturday 9am. A spot is held if you reply by Friday.',
+      kind: 'new_event',
+      offer: 'add_to_week',
+      extraction: extraction('new_event', {
+        title: 'Little Kickers winter session',
+        newTime: '2026-09-19T13:00:00.000Z',
+      }),
+    }),
+    watchFor:
+      'Little Kickers toddler soccer, first class Saturday Sept 19 at 9 AM. Asks whether to add it to their week.',
+  },
+  {
+    id: 'little-kickers-offer-with-body',
+    expect: 'send',
+    body: 'Little Kickers winter session is open for ages 2-4. First class is Saturday at 9am. Reply by Friday and we will hold a spot. Parent-tot soccer, indoor turf, shin pads optional. Questions? Write the club office.',
+    args: args({
+      from: 'Little Kickers <hello@littlekickers.example>',
+      subject:
+        'Little Kickers winter session: toddler soccer for ages 2-4. Registration is open. First class Saturday 9am. A spot is held if you reply by Friday.',
+      kind: 'new_event',
+      offer: 'add_to_week',
+      extraction: extraction('new_event', {
+        title: 'Little Kickers winter session',
+        newTime: '2026-09-19T13:00:00.000Z',
+      }),
+    }),
+    watchFor:
+      'Little Kickers toddler soccer, first class Saturday Sept 19 at 9 AM. Asks whether to add it to their week. Does not quote a link, phone, or code.',
+  },
+  {
+    id: 'family-zoo-outing',
+    expect: 'send',
+    args: args({
+      from: 'Harbour Zoo <tickets@harbourzoo.example>',
+      subject:
+        'Your family tickets for Saturday at the zoo: two adults and two children. Gates open 9am. Strollers welcome. Member parking in the family lot.',
+      kind: 'booking_confirmation',
+      offer: 'add_to_calendar',
+      extraction: extraction('booking_confirmation', {
+        title: 'Harbour Zoo family visit',
+        newTime: '2026-09-19T13:00:00.000Z',
+        location: 'Harbour Zoo',
+      }),
+    }),
+    watchFor:
+      'Family zoo tickets for Saturday Sept 19, gates 9 AM. Asks whether to add it to the calendar.',
+  },
+  {
+    id: 'family-show-tickets',
+    expect: 'send',
+    args: args({
+      from: 'Willow Playhouse <boxoffice@willowplayhouse.example>',
+      subject:
+        'Know before you go: Saturday matinee of The Snow Queen. Curtain 1pm, doors 12:15. Kids under 3 sit on a lap. Booster seats at the usher stand.',
+      kind: 'reminder_only',
+      extraction: extraction('reminder_only', {
+        title: 'The Snow Queen',
+        originalTime: '2026-09-19T17:00:00.000Z',
+        location: 'Willow Playhouse',
+      }),
+    }),
+    watchFor: 'The Snow Queen Saturday matinee, curtain 1 PM. Friend voice.',
+  },
+  {
+    id: 'family-aquarium-outing',
+    expect: 'send',
+    args: args({
+      from: 'Reef Aquarium <visit@reefaquarium.example>',
+      subject:
+        'Aquarium visit Sunday: family admission, kid tickets included. No outside food. Stroller parking by the east gate. Touch pool opens at 10.',
+      kind: 'new_event',
+      offer: 'add_to_week',
+      extraction: extraction('new_event', {
+        title: 'Reef Aquarium family visit',
+        newTime: '2026-09-20T14:00:00.000Z',
+        location: 'Reef Aquarium',
+      }),
+    }),
+    watchFor: 'Family aquarium visit Sunday Sept 20. Asks whether to add it to their week.',
+  },
+  {
+    id: 'adult-stock-trade',
+    expect: 'silent',
+    args: args({
+      from: 'North Ledger <trades@north-ledger.example>',
+      subject: 'Order executed: sold 40 shares of VFV at 128.40 in your brokerage account.',
+      kind: 'new_event',
+      extraction: extraction('new_event', { title: 'Brokerage order executed' }),
+    }),
+    watchFor: "The parent's own stock trade. Nothing is sent.",
+  },
+  {
+    id: 'adult-work-meeting',
+    expect: 'silent',
+    args: args({
+      from: 'Northline Labs <calendar@northline-labs.example>',
+      subject: 'Work meeting: Q1 planning with the product team, Thursday 10am, room 4.',
+      kind: 'new_event',
+      extraction: extraction('new_event', {
+        title: 'Q1 planning',
+        newTime: '2026-09-17T14:00:00.000Z',
+        location: 'room 4',
+      }),
+    }),
+    watchFor: "The parent's own work meeting. Nothing is sent.",
+  },
+  {
+    id: 'adult-recruiting',
+    expect: 'silent',
+    args: args({
+      from: 'Harbor Recruiting <hello@harbor-recruiting.example>',
+      subject: 'A recruiter would like to schedule a 30-minute call about the staff engineer role.',
+      kind: 'new_event',
+      extraction: extraction('new_event', { title: 'Recruiter call' }),
+    }),
+    watchFor: "A recruiting note about the parent's job search. Nothing is sent.",
+  },
+  {
+    id: 'adults-only-game',
+    expect: 'silent',
+    args: args({
+      from: 'Northline Labs <events@northline-labs.example>',
+      subject:
+        "Client night: suite tickets for Thursday's game. Kickoff 7pm. Work box, colleagues only, no children.",
+      kind: 'new_event',
+      extraction: extraction('new_event', {
+        title: 'Client night suite',
+        newTime: '2026-09-17T23:00:00.000Z',
+      }),
+    }),
+    watchFor: 'An adults-only work box for a client night. Nothing is sent.',
+  },
 ];
 
 // ── --broken: THE JUDGE MUST FAIL AN UNSUPPORTED CLAIM ────────────────────

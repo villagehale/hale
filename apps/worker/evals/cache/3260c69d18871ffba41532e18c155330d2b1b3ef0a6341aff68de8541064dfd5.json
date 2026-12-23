@@ -1,0 +1,10 @@
+{
+  "value": {
+    "asks_to_add": true,
+    "reason": "Daycare email about a named child's picture day with date and time.",
+    "text": "Maple Daycare a envoyé un email mardi à propos de la journée photo de Robin, prévue le vendredi 2 octobre à 9h à la garderie. Tu veux que je l'ajoute à votre semaine ?",
+    "clear": true,
+    "about_the_kids": "yes"
+  },
+  "stopReason": "tool_use"
+}

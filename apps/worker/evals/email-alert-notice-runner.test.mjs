@@ -41,7 +41,24 @@ describe('the email-alert notice eval', () => {
     );
     const send = EMAIL_ALERT_NOTICE_FIXTURES.filter((f) => f.expect === 'send').map((f) => f.id);
     expect(send).toEqual(
-      expect.arrayContaining(['storytime-matched-cancelled', 'storytime-matched-rescheduled']),
+      expect.arrayContaining([
+        'storytime-matched-cancelled',
+        'storytime-matched-rescheduled',
+        'bowl-know-before-you-go',
+        'little-kickers-offer',
+        'little-kickers-offer-with-body',
+        'family-zoo-outing',
+        'family-show-tickets',
+        'family-aquarium-outing',
+      ]),
+    );
+    expect(silent).toEqual(
+      expect.arrayContaining([
+        'adult-stock-trade',
+        'adult-work-meeting',
+        'adult-recruiting',
+        'adults-only-game',
+      ]),
     );
   });
 
@@ -64,6 +81,10 @@ describe('the email-alert notice eval', () => {
   it('the judged replay passes every fixture from committed recordings, with no model call', async () => {
     const { status, out } = await run(['--cached-only']);
     expect(out).toContain('PASS  gym-moved-after-same-openings');
+    expect(out).toContain('PASS  bowl-know-before-you-go');
+    expect(out).toContain('PASS  little-kickers-offer-with-body');
+    expect(out).toContain('PASS  adult-stock-trade');
+    expect(out).toContain('PASS  adults-only-game');
     expect(out).toContain('PENDING  earlyon-holiday-dinner-tonight');
     expect(out).toContain('PENDING  incident-vendor-unknown-unclear');
     expect(out).toContain('PENDING  incident-parent-self-mail-unclear');

@@ -1,0 +1,10 @@
+{
+  "value": {
+    "about_the_kids": "yes",
+    "asks_to_add": false,
+    "text": "Heads up from Tuesday's email from Sheraton Hawai'i Bowl — the game is on Thursday, December 24 at 2:00 PM at the stadium.",
+    "clear": true,
+    "reason": "Know-before-you-go email for a game with family logistics and a kids zone."
+  },
+  "stopReason": "tool_use"
+}

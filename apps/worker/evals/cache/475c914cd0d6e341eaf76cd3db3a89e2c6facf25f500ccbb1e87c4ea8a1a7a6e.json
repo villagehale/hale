@@ -1,0 +1,10 @@
+{
+  "value": {
+    "asks_to_add": false,
+    "text": "Little Movers Gym emailed Tuesday that Robin's tumble class on Tuesday, Sept 22 moved from 5:30 PM to 6:30 PM.",
+    "clear": true,
+    "about_the_kids": "yes",
+    "reason": "reschedule for 3yo child's tumble class from gym"
+  },
+  "stopReason": "tool_use"
+}

@@ -1,0 +1,10 @@
+{
+  "value": {
+    "text": "",
+    "clear": false,
+    "asks_to_add": false,
+    "about_the_kids": "unsure",
+    "reason": "Unknown sender and vague program title with no child or details"
+  },
+  "stopReason": "tool_use"
+}

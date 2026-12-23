@@ -1,0 +1,10 @@
+{
+  "value": {
+    "reason": "Family zoo tickets confirmed for Saturday morning",
+    "text": "Harbour Zoo sent a confirmation on Tuesday for your family visit this Saturday, September 19 at 9:00 AM. Want me to add it to your calendar?",
+    "clear": true,
+    "about_the_kids": "yes",
+    "asks_to_add": true
+  },
+  "stopReason": "tool_use"
+}

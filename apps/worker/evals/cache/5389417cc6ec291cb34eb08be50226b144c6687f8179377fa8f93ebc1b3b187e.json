@@ -1,0 +1,10 @@
+{
+  "value": {
+    "asks_to_add": false,
+    "text": "",
+    "reason": "Recruiting call for a staff engineer role is about the parent's work, not the child.",
+    "about_the_kids": "no",
+    "clear": false
+  },
+  "stopReason": "tool_use"
+}

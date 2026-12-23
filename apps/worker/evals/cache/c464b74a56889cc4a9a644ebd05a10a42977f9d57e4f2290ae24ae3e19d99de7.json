@@ -1,0 +1,10 @@
+{
+  "value": {
+    "clear": true,
+    "text": "The pool emailed this morning about a Parent and tot swim for Sam tomorrow, Thursday at 10:00 AM at the community pool. Want me to add it to your week?",
+    "reason": "new swim event for 4-year-old from the pool with date, time, and location",
+    "asks_to_add": true,
+    "about_the_kids": "yes"
+  },
+  "stopReason": "tool_use"
+}
