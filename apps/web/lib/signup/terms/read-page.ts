@@ -274,6 +274,16 @@ function activeNetAgeDay(
   return start ? dayKeyIn(start, input.timeZone) : null;
 }
 
+/** Detail-page id and cart activity number, when the documents stated them. */
+function activeNetCourseIds(facts: ActiveNetTermFacts): string[] {
+  const ids: string[] = [];
+  for (const id of [facts.activityId, facts.activityNumber]) {
+    const trimmed = id?.trim() ?? '';
+    if (trimmed.length > 0 && !ids.includes(trimmed)) ids.push(trimmed);
+  }
+  return ids;
+}
+
 function programTermsFromActiveNet(
   facts: ActiveNetTermFacts,
   input: { child: PrepChild; now: Date; timeZone: string },
@@ -287,7 +297,7 @@ function programTermsFromActiveNet(
       : 'unknown';
   return {
     read: 'page_text',
-    program: { courseIds: facts.activityId ? [facts.activityId] : [], name: facts.name },
+    program: { courseIds: activeNetCourseIds(facts), name: facts.name },
     age: {
       fit,
       band: facts.ageBand,
