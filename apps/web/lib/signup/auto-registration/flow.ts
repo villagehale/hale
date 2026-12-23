@@ -1,6 +1,6 @@
 import type { CaptchaNote, CaptchaVendor } from './captcha';
 import { emptyCaptcha } from './captcha';
-import { type FamilyMemory, type MemoryField, nextAsk } from './memory';
+import { type FamilyMemory, type MemoryField, isKnown, nextAsk } from './memory';
 import type { PageFieldAsk } from './page-fit';
 
 export const PARENT_ACTION_TYPES = [
@@ -225,6 +225,26 @@ function afterKnown(
   return continueAfterYes({ ...state, pendingField: null, pendingPageField: null });
 }
 
+/**
+ * A parked field that family memory now holds is answered. A derived date of
+ * birth is not in that memory, so `child_dob` stays unknown until the date is
+ * exact. Later known fields are skipped by `afterKnown`.
+ */
+function pendingFieldKnown(state: AutoRunState, memory: FamilyMemory): AutoRunState | null {
+  if (state.pendingField && isKnown(memory, state.pendingField)) {
+    return { ...state, pendingField: null };
+  }
+  const page = state.pendingPageField;
+  if (page && memory.pageAnswers?.[page.key]?.trim()) {
+    return {
+      ...state,
+      pendingPageField: null,
+      pageQueue: state.pageQueue.filter((gap) => gap.key !== page.key),
+    };
+  }
+  return null;
+}
+
 function continueAfterYes(state: AutoRunState): { state: AutoRunState; effect: AutoEffect } {
   if (state.hasStoredLogin) {
     return { state: { ...state, phase: 'registering' }, effect: { type: 'register' } };
@@ -257,12 +277,13 @@ export function advance(
 ): { state: AutoRunState; effect: AutoEffect } {
   switch (event.type) {
     case 'start': {
-      if (
-        state.phase === 'awaiting_field' ||
-        state.phase === 'awaiting_parent_account' ||
-        state.phase === 'awaiting_parent_code'
-      ) {
+      if (state.phase === 'awaiting_parent_account' || state.phase === 'awaiting_parent_code') {
         return { state, effect: { type: 'none' } };
+      }
+      if (state.phase === 'awaiting_field') {
+        const known = pendingFieldKnown(state, event.memory);
+        if (!known) return { state, effect: { type: 'none' } };
+        return afterKnown(known, event.memory, event.required);
       }
       return afterKnown(state, event.memory, event.required);
     }
@@ -378,7 +399,8 @@ export function advance(
 /**
  * The parent already approved this registration. Count that yes once, then
  * ask the first field Hale has never seen. A second pass while a question is
- * open does not ask again and does not start the account.
+ * open does not ask again and does not start the account, unless that field
+ * is now stored and confirmed.
  */
 export function decideAutoStep(input: {
   state: AutoRunState;
