@@ -259,6 +259,10 @@
     "file": "coach-plan.md",
     "sha256": "b06bc190faf67d075424a87c05826d6ccaf4e43897e51c745fedd5417d40beab"
   },
+  "coach-promise-only-judge.md": {
+    "file": "coach-promise-only-judge.md",
+    "sha256": "bf609c8a1894624797cbbb115ba2db4cc094b396a3dd4553cb7830382b538100"
+  },
   "coach-reaction.md": {
     "file": "coach-reaction.md",
     "sha256": "d930e28031ffdf2c495d61eeff1384d24e9f05984d5b5e7e8aaf462944a2fdcf"
@@ -582,6 +586,10 @@
   "intake-answer.md": {
     "file": "intake-answer.md",
     "sha256": "8b2b5996bcf7dccf6921ecad36ca069cad21b5f054ee20a13aba980f59f19b2b"
+  },
+  "intake-append-prompt.md": {
+    "file": "intake-append-prompt.md",
+    "sha256": "7a857a10ceec51e8cf0c0908b8555f596fe4d489051222bf895098113b8654c0"
   },
   "intake-extraction.md": {
     "file": "intake-extraction.md",

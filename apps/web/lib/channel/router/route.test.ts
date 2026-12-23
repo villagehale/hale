@@ -61,6 +61,7 @@ import {
   type ClaimReader,
 } from '~/lib/channel/reconcile/claim-reader';
 import type { ClaimShadow } from '~/lib/channel/reconcile/claim-shadow';
+import { FINDS_IN_HAND } from '~/lib/channel/reconcile/finds-in-hand';
 import type { ReconcileView } from '~/lib/channel/reconcile/reconcile';
 import { segmentSentences } from '~/lib/channel/reconcile/sentences';
 import { smsEncoding, smsSegments } from '~/lib/channel/sms-segments';
@@ -11714,5 +11715,66 @@ describe('a garbled coach reply sends nothing', () => {
     h.deps.transport = door.transport;
     expect((await routeChannelMessage(h.deps, job())).status).toBe('agent_replied');
     expect(door.fetchSpy).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a promise-only reply while finds are in hand', () => {
+  const FIRST = "I'll keep looking and text you what I find.";
+  const RETRY_PROMISE = "I'll keep an eye out and text you what I find.";
+  const NAMED = 'Leisure Skate: Child with Caregiver is Sundays at Irving W. Chapley.';
+
+  function scriptedCoach(
+    turns: readonly { reply: string; promiseOnly?: boolean }[],
+  ): ChannelCoachRuntime & { calls: number; rejected: string[][] } {
+    const coach = {
+      calls: 0,
+      rejected: [] as string[][],
+      async respond(_turn: ChannelTurn, rejectedLastAttempt: readonly string[]) {
+        const scripted = turns[Math.min(coach.calls, turns.length - 1)];
+        coach.calls += 1;
+        coach.rejected.push([...rejectedLastAttempt]);
+        return {
+          reply: scripted?.reply ?? '',
+          planOffer: null,
+          // A coming-back sentence is a backed follow-up only when the verb registered it.
+          activityPromise: { subject: 'east end skate', childId: null },
+          spotWatch: null,
+          ...(scripted?.promiseOnly ? { promiseOnlyWithFinds: true as const } : {}),
+        };
+      },
+    };
+    return coach;
+  }
+
+  it('reasks once with the finds-in-hand instruction and sends the retry', async () => {
+    const coach = scriptedCoach([{ reply: FIRST, promiseOnly: true }, { reply: NAMED }]);
+    const h = harness({ coach });
+    const result = await routeChannelMessage(h.deps, job());
+    expect(result.status).toBe('agent_replied');
+    expect(coach.calls).toBe(2);
+    expect(coach.rejected[1]).toContain(FINDS_IN_HAND);
+    expect(h.transport.bodies()).toEqual([NAMED]);
+  });
+
+  it('sends the retry even when it still only promises', async () => {
+    const coach = scriptedCoach([
+      { reply: FIRST, promiseOnly: true },
+      { reply: RETRY_PROMISE, promiseOnly: true },
+    ]);
+    const h = harness({ coach });
+    const result = await routeChannelMessage(h.deps, job());
+    expect(result.status).toBe('agent_replied');
+    expect(coach.calls).toBe(2);
+    expect(h.transport.bodies()).toEqual([RETRY_PROMISE]);
+    expect(h.turns.failed).toEqual([]);
+  });
+
+  it('sends a promise draft that was not marked', async () => {
+    const coach = scriptedCoach([{ reply: FIRST }]);
+    const h = harness({ coach });
+    const result = await routeChannelMessage(h.deps, job());
+    expect(result.status).toBe('agent_replied');
+    expect(coach.calls).toBe(1);
+    expect(h.transport.bodies()).toEqual([FIRST]);
   });
 });

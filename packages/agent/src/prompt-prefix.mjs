@@ -1,8 +1,10 @@
 /**
  * Gemini implicit caching matches a request from the first token. Family context
  * used to put the memory-brief clock and the latest parent question ahead of the
- * transcript, so every turn rewrote the prefix. This keeps the same fields and
- * moves the per-turn ones to the end.
+ * transcript, so every turn rewrote the prefix. Onboarding JSON used to start
+ * with `step`, which changes as the walk moves, so the stable system prompt
+ * after contents could not cache. This keeps the same fields and moves the
+ * per-turn and step-dependent ones to the end.
  *
  * Eval recordings hashed each builder's insertion-order JSON. The Gemini send
  * order is applied on the wire, after that hash, so an ordering-only change does
@@ -29,6 +31,28 @@ const TAIL_KEYS = [
 
 const TAIL = new Set(TAIL_KEYS);
 
+// Stable across onboarding steps. `order` is the walk for this deployment.
+// Family facts change when the parent answers, not because the step label moved.
+const FRIEND_VOICE_HEAD = ['languageHint', 'address', 'introduce', 'order', 'facts'];
+
+const FRIEND_VOICE_HEAD_SET = new Set(FRIEND_VOICE_HEAD);
+
+// These move with the step: place, ages, kids_names, activities, google, schedule.
+// #2022 left `step` first, so two calls shared only `{"step":"`.
+const FRIEND_VOICE_STEP = [
+  'step',
+  'known',
+  'missing',
+  'closed',
+  'lastAsk',
+  'holdOffers',
+  'answering',
+  'alsoOpen',
+  'next',
+];
+
+const FRIEND_VOICE_STEP_SET = new Set(FRIEND_VOICE_STEP);
+
 const FRIEND_VOICE_TAIL = [
   'recentTurns',
   'parentWords',
@@ -39,6 +63,11 @@ const FRIEND_VOICE_TAIL = [
 ];
 
 const FRIEND_VOICE_TAIL_SET = new Set(FRIEND_VOICE_TAIL);
+
+// Inside facts, these appear or change with the step or the clock.
+const FRIEND_VOICE_FACT_TAIL = ['today', 'access', 'googleLink', 'upcomingDays'];
+
+const FRIEND_VOICE_FACT_TAIL_SET = new Set(FRIEND_VOICE_FACT_TAIL);
 
 const FRIEND_VOICE_RECORDED_KEYS = [
   'step',
@@ -194,28 +223,42 @@ function orderFriendVoiceFacts(facts) {
   if (facts === null || typeof facts !== 'object' || Array.isArray(facts)) return facts;
   const ordered = {};
   for (const key of Object.keys(facts)) {
-    if (key === 'today' || key === 'upcomingDays') continue;
+    if (FRIEND_VOICE_FACT_TAIL_SET.has(key)) continue;
     if (facts[key] === undefined) continue;
     ordered[key] = facts[key];
   }
-  if ('today' in facts && facts.today !== undefined) ordered.today = facts.today;
-  if ('upcomingDays' in facts && facts.upcomingDays !== undefined) {
-    ordered.upcomingDays = facts.upcomingDays;
+  for (const key of FRIEND_VOICE_FACT_TAIL) {
+    if (key in facts && facts[key] !== undefined) ordered[key] = facts[key];
   }
   return ordered;
+}
+
+function placeFriendVoiceKeys(ordered, record, keys) {
+  for (const key of keys) {
+    if (key in record && record[key] !== undefined) {
+      ordered[key] = key === 'facts' ? orderFriendVoiceFacts(record.facts) : record[key];
+    }
+  }
 }
 
 export function orderFriendVoiceContext(context) {
   if (!isFriendVoiceContext(context)) return context;
   const record = context;
   const ordered = {};
+  placeFriendVoiceKeys(ordered, record, FRIEND_VOICE_HEAD);
   for (const key of Object.keys(record)) {
-    if (FRIEND_VOICE_TAIL_SET.has(key) || record[key] === undefined) continue;
-    ordered[key] = key === 'facts' ? orderFriendVoiceFacts(record.facts) : record[key];
+    if (
+      FRIEND_VOICE_HEAD_SET.has(key) ||
+      FRIEND_VOICE_STEP_SET.has(key) ||
+      FRIEND_VOICE_TAIL_SET.has(key) ||
+      record[key] === undefined
+    ) {
+      continue;
+    }
+    ordered[key] = record[key];
   }
-  for (const key of FRIEND_VOICE_TAIL) {
-    if (key in record && record[key] !== undefined) ordered[key] = record[key];
-  }
+  placeFriendVoiceKeys(ordered, record, FRIEND_VOICE_STEP);
+  placeFriendVoiceKeys(ordered, record, FRIEND_VOICE_TAIL);
   return ordered;
 }
 

@@ -231,6 +231,12 @@ export interface ChannelTurnResult {
    */
   findsHanded?: number;
   /**
+   * This turn's find_activities returned picks that fit the child's age, and a
+   * model read the draft as only a promise to keep looking, with no class named.
+   * Absent unless COACH_FINDS_IN_HAND_ENABLED is on. The router reasks once.
+   */
+  promiseOnlyWithFinds?: true;
+  /**
    * False when this turn asked for a registration opening and was handed no
    * window and no date. A later text is then a registration watch. Absent on
    * every other turn, so a find's "I'll text you" stays an activity follow-up.

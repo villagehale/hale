@@ -490,6 +490,60 @@ describe('createGeminiClient', () => {
     expect(first.tools).toEqual(second.tools);
     expect(JSON.stringify(first.systemInstruction)).not.toContain('nowIso');
     expect(first.contents[0].parts[0].text).toContain('nowIso');
+    const wired = JSON.stringify(first);
+    expect(wired.indexOf('"tools"')).toBeLessThan(wired.indexOf('"systemInstruction"'));
+    expect(wired.indexOf('"systemInstruction"')).toBeLessThan(wired.indexOf('"contents"'));
+    expect(wired.indexOf('"contents"')).toBeLessThan(wired.indexOf('"generationConfig"'));
+  });
+
+  it('keeps a shared onboarding prefix when the step changes', async () => {
+    const shared = {
+      languageHint: null,
+      introduce: false,
+      parentWords: 'M5V 2T6',
+      recentTurns: [{ role: 'hale', body: 'What is your postal code?' }],
+      order: ['postal', 'kids', 'ages'],
+      facts: {
+        placeLabel: 'M5V',
+        scheduled: [],
+        today: { date: '2026-12-22', label: 'Tuesday' },
+      },
+    };
+    const request = (step: string, answering: string, known: Record<string, boolean>) => ({
+      model: 'gemini-4-hydrogen',
+      max_tokens: 50,
+      system: 'Stable onboarding skill. '.repeat(40),
+      tools: [{ name: 'reply', description: 'write', input_schema: { type: 'object' } }],
+      messages: [
+        {
+          role: 'user' as const,
+          content: JSON.stringify({
+            step,
+            ...shared,
+            known,
+            missing: answering === 'postal' ? ['postal', 'kids', 'ages'] : ['ages'],
+            answering,
+          }),
+        },
+      ],
+    });
+    const first = JSON.stringify(
+      await geminiRequestBody(
+        request('place', 'postal', { postal: false, kids: false, ages: false }),
+      ),
+    );
+    const second = JSON.stringify(
+      await geminiRequestBody(request('ages', 'ages', { postal: true, kids: true, ages: false })),
+    );
+    let diffAt = 0;
+    const n = Math.min(first.length, second.length);
+    while (diffAt < n && first[diffAt] === second[diffAt]) diffAt += 1;
+    expect(diffAt).toBeGreaterThan(first.indexOf('"systemInstruction"'));
+    expect(first.slice(0, diffAt)).toContain('Stable onboarding skill.');
+    expect(first.slice(0, diffAt)).toContain('placeLabel');
+    expect(first.slice(0, diffAt)).toContain('M5V');
+    expect(first.indexOf('"contents"')).toBeGreaterThan(first.indexOf('"systemInstruction"'));
+    expect(first.indexOf('\\"step\\"')).toBeGreaterThan(first.indexOf('\\"facts\\"'));
   });
 
   it('sends family context with the transcript ahead of the clock and question', async () => {
@@ -534,6 +588,7 @@ describe('createGeminiClient', () => {
       messages: [{ role: 'user', content: recorded }],
     })) as Loose;
     const sent = body.contents[0].parts[0].text as string;
+    expect(sent.indexOf('"facts"')).toBeLessThan(sent.indexOf('"step"'));
     expect(sent.indexOf('"recentTurns"')).toBeLessThan(sent.indexOf('"parentWords"'));
     expect(sent.indexOf('"scheduled"')).toBeLessThan(sent.indexOf('"today"'));
     expect(JSON.parse(sent)).toEqual(JSON.parse(recorded));

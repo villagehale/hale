@@ -4,6 +4,8 @@ import { groupsFromFindBody } from '~/lib/channel/intake/activity-map';
 import { findRevokedChannelOwner } from '~/lib/channel/intake/channel-state';
 import { parseIntakePostal } from '~/lib/channel/intake/derive';
 import { type FriendVoiceComposer, speakFriend } from '~/lib/channel/intake/friend-voice';
+import { priorForIntakeAppend } from '~/lib/channel/intake/intake-append-prompt';
+import { rememberIntakeAppend } from '~/lib/channel/intake/intake-append-record';
 import { agesAreComplete } from '~/lib/channel/intake/onboarding-turn';
 import { isSenderHeld } from '~/lib/channel/intake/opt-out-hold';
 import {
@@ -503,6 +505,7 @@ async function firstTouchNudgeBody(
       activity: cold?.activity ?? null,
       day: cold?.day ?? null,
       parentName: session?.firstTouch?.given?.parentName ?? null,
+      ...priorForIntakeAppend(session?.intakeAppendPrompt),
     },
     {
       pageTrace: {
@@ -512,6 +515,7 @@ async function firstTouchNudgeBody(
       },
     },
   );
+  await rememberIntakeAppend(composer, { session, database }, spoken);
   return spoken.body;
 }
 

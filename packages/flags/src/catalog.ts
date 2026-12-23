@@ -114,12 +114,16 @@ export const FLAGS = [
     parser: 'trimmed-not-false',
     default: true,
   }),
-  // The probe runs a real coach turn and reads the model's reply. Default off
-  // and env-only: the cadence and the spend wait on Barton. Off, the inbound
-  // canary still answers with reply: null. PostHog cannot light it.
+  // A coach find turn hands over a class already in hand, and a follow-up
+  // promise waits until find_activities has run. Exact `true`. Env-only: this
+  // changes what a parent is sent, so PostHog must not light it.
+  exact('coach-finds-in-hand', 'COACH_FINDS_IN_HAND_ENABLED', { envOnly: true }),
   // Read-only SMS memory search. Exact `true`. Env-only: PostHog must not add a
   // tool, and a dark turn keeps the skill bytes the eval recordings use.
   exact('coach-memory-search', 'COACH_MEMORY_SEARCH_ENABLED', { envOnly: true }),
+  // The probe runs a real coach turn and reads the model's reply. Default off
+  // and env-only: the cadence and the spend wait on Barton. Off, the inbound
+  // canary still answers with reply: null. PostHog cannot light it.
   exact('coach-path-canary', 'COACH_PATH_CANARY_ENABLED', { envOnly: true }),
   exact('cold-start-ladder', 'COLD_START_LADDER_ENABLED'),
   exact('coparent-duty-asks', 'COPARENT_DUTY_ASKS_ENABLED', {
@@ -195,6 +199,9 @@ export const FLAGS = [
   // and a no or a skip is not asked again. Exact `true`. Env-only: PostHog must
   // not light the walk, and a dark turn keeps today's prompt bytes.
   exact('intake-kat-walk', 'INTAKE_KAT_WALK_ENABLED', { envOnly: true }),
+  // Gemini implicit cache for onboarding. Exact `true`. Env-only: PostHog must
+  // not light a request-layout change, and a dark turn keeps today's bytes.
+  exact('intake-append-prompt', 'INTAKE_APPEND_PROMPT_ENABLED', { envOnly: true }),
   exact('intake-photo-read', 'INTAKE_PHOTO_READ_ENABLED'),
   exact('interest-passport', 'INTEREST_PASSPORT_ENABLED'),
   exact('join-door-model-copy', 'JOIN_DOOR_MODEL_COPY_ENABLED'),
