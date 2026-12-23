@@ -17,6 +17,7 @@ import { approveSignupPlan } from '../plan/store';
 import { recordSignupOffer } from '../store';
 import { AUTO_REGISTRATION_ENABLED_ENV } from './flag';
 import { freshAutoRun } from './flow';
+import { rememberFamilyField } from './memory-store';
 import type { writeFieldAsk } from './parent-ask';
 import { savePersistedAuto } from './persist';
 
@@ -162,6 +163,14 @@ async function stored(offerId: string) {
   return { status: row?.status, phase: auto?.phase, pendingField: auto?.pendingField ?? null };
 }
 
+async function grantedSlots(familyId: string) {
+  const [row] = await db.database
+    .select({ fieldsAllowed: schema.authorizedSignupConsents.fieldsAllowed })
+    .from(schema.authorizedSignupConsents)
+    .where(eq(schema.authorizedSignupConsents.familyId, familyId));
+  return row?.fieldsAllowed ?? [];
+}
+
 function sweepDeps() {
   const inputs: BrowserUsePlanInput[] = [];
   const asked: string[] = [];
@@ -232,5 +241,78 @@ describe('a registration parked on a field', () => {
     expect(result.plans.find((plan) => plan.offerId === family.offerId)?.outcome).not.toBe(
       'awaiting_parent',
     );
+  });
+
+  it('grants stored allergy, postal code, and emergency contact on resume and does not hand back consent_wider', async () => {
+    const family = await parkedOnDob();
+    if (!family.dateOfBirth) throw new Error('seeded child has no date of birth');
+    await savePersistedAuto(db.database, {
+      offerId: family.offerId,
+      familyId: family.familyId,
+      parentUserId: family.parentUserId,
+      state: {
+        ...freshAutoRun(),
+        phase: 'awaiting_field',
+        parentSaidYes: true,
+        pendingField: 'child_dob',
+        asked: ['child_last_name', 'child_dob'],
+        actions: ['yes', 'field_answer'],
+      },
+      required: [
+        'child_first_name',
+        'child_last_name',
+        'child_dob',
+        'parent_name',
+        'parent_email',
+        'street_address',
+        'parent_phone',
+        'emergency_contact',
+        'medical_notes',
+        'waiver',
+      ],
+      now: NOW,
+      releaseClaim: true,
+    });
+    const remembered = {
+      familyId: family.familyId,
+      childId: family.childId,
+      parentUserId: family.parentUserId,
+      now: NOW,
+    };
+    await rememberFamilyField(db.database, {
+      ...remembered,
+      update: { field: 'allergy_notes', value: '' },
+    });
+    await rememberFamilyField(db.database, {
+      ...remembered,
+      update: {
+        field: 'emergency_contact',
+        value: { name: 'Sam', phone: '+14165550199', relationship: 'aunt' },
+      },
+    });
+    await db.database
+      .update(schema.families)
+      .set({ postalCode: 'M5V2T6' })
+      .where(eq(schema.families.id, family.familyId));
+    await db.database
+      .update(schema.children)
+      .set({ dobPrecision: 'exact', dateOfBirth: family.dateOfBirth })
+      .where(eq(schema.children.id, family.childId));
+    const before = await grantedSlots(family.familyId);
+    expect(before).not.toContain('allergy_notes');
+    expect(before).not.toContain('postal_code');
+    expect(before).not.toContain('emergency_contact');
+    const swept = sweepDeps();
+    const result = await runDueSignupPlans(db.database, { now: NOW }, swept.deps);
+    const grant = await grantedSlots(family.familyId);
+    expect(grant).toEqual(
+      expect.arrayContaining(['allergy_notes', 'postal_code', 'emergency_contact']),
+    );
+    expect(grant).not.toContain('medical_notes');
+    expect(swept.asked).toEqual([]);
+    expect(swept.runner.run).toHaveBeenCalled();
+    expect(swept.inputs[0]?.paymentEnabled).toBe(false);
+    const finished = result.plans.find((plan) => plan.offerId === family.offerId);
+    expect(finished && 'detail' in finished ? finished.detail : null).not.toBe('consent_wider');
   });
 });
