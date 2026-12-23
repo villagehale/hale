@@ -12,13 +12,12 @@ import {
   stoppedTurn,
 } from '../asks';
 import { browserUseSignupHardeningEnabled } from '../browser-use/flag';
-import { signupProviderHost } from '../consent';
 import { signupProviderEmailEnabled } from '../flag';
 import { namesFacts } from '../parent-quote';
 import type { SignupRunInput, SignupRunResult } from '../run';
 import { claimSignupHelpAttempt, releaseSignupHelpAttempt } from '../signup-help-season';
 import { type SiteChoice, siteChoiceSchema } from '../site-choices';
-import { askStamp, loadSignupIdentity, markOffer, recordSignupOffer } from '../store';
+import { askStamp, markOffer, recordSignupOffer } from '../store';
 import {
   boundPriceCents,
   childFor,
@@ -45,7 +44,7 @@ import type { SignupTermsShown } from '../terms/types';
 import type { SignupSession } from '../types';
 import { type MismatchReader, createMismatchReader } from './mismatch-reader';
 import { noticeOpensAt } from './open-clock';
-import { hasPlanNotice, recordPlanNotice } from './prep';
+import { hasPlanNotice } from './prep';
 import {
   type ProviderEmailFacts,
   type ProviderEmailWriter,
@@ -217,37 +216,6 @@ export async function runPlanAsk(
 
   if (!input.inboundChannelMessageId) {
     return reply(database, input, deps, plan, 'refused', { refusal: 'not_stored', boundBy });
-  }
-  if (plan.status === 'pending') {
-    const identity = await loadSignupIdentity(database, {
-      familyId: input.familyId,
-      childId: plan.childId,
-      parentUserId: input.parentUserId,
-      now: input.now,
-    });
-    if (identity && identity.childDob === null) {
-      const asked = await hasPlanNotice(database, plan.offerId, 'ask_dob');
-      if (!asked) {
-        const host = signupProviderHost(new URL(plan.registrationUrl).hostname);
-        await recordPlanNotice(database, {
-          familyId: input.familyId,
-          offerId: plan.offerId,
-          providerHost: host,
-          kind: 'ask_dob',
-          now: input.now,
-        });
-        await writePlanAudit(database, {
-          familyId: input.familyId,
-          actor: input.parentUserId,
-          offerId: plan.offerId,
-          after: { step: 'plan_ask_dob', host },
-        });
-        return reply(database, input, deps, plan, 'clarify', {
-          question: "What is the child's date of birth?",
-          boundBy,
-        });
-      }
-    }
   }
   if (
     termsRead !== null &&

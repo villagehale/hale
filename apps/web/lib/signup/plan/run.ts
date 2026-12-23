@@ -19,6 +19,7 @@ import {
   signInResumeEngineFlags,
 } from '../auto-registration/pending-approval';
 import { loadPersistedAuto, savePersistedAuto } from '../auto-registration/persist';
+import { resumeParkedKnownFields } from '../auto-registration/resume-known';
 import { planAutoRegistration } from '../auto-registration/turn';
 import type { WalkthroughWriter } from '../auto-registration/walkthrough';
 import {
@@ -470,6 +471,13 @@ export async function runDueSignupPlans(
   // Not gated on the takeover flag: a card already out when the flag goes off still closes.
   const freed = await freeLapsedParkedPlans(database);
   if (freed > 0) console.info({ freed }, 'signup plans: freed parked plans whose yes lapsed');
+  const resumedFields = await resumeParkedKnownFields(database, { now: input.now });
+  if (resumedFields > 0) {
+    console.info(
+      { resumedFields },
+      'signup plans: continued a registration whose field is now known',
+    );
+  }
   if (registrationPlanAtOpenEnabled()) {
     const released = await releaseUnstartedPlansBeforeOpen(database, { now: input.now });
     for (const row of released) {
@@ -1767,6 +1775,23 @@ async function runOnePlan(
         now,
       });
       return { offerId: plan.offerId, outcome: 'awaiting_parent', phase: 'awaiting_field', notice };
+    }
+    if (prepared.action === 'wait') {
+      await savePersistedAuto(database, {
+        offerId: plan.offerId,
+        familyId: plan.familyId,
+        parentUserId: plan.parentUserId,
+        state: prepared.state,
+        required: prepared.required,
+        now,
+        releaseClaim: true,
+      });
+      return {
+        offerId: plan.offerId,
+        outcome: 'awaiting_parent',
+        phase: 'awaiting_field',
+        notice: 'withheld',
+      };
     }
     if (prepared.action === 'flag_off') {
       await pageOps(database, {

@@ -142,6 +142,12 @@ describe('ask once, then remember', () => {
     const again = advance(first.state, { type: 'start', memory: blankMemory(), required });
     expect(again.effect).toEqual({ type: 'none' });
 
+    const stored = remember(blankMemory(), { field: 'street_address', value: '1 Main Street' });
+    const resumed = advance(first.state, { type: 'start', memory: stored, required });
+    expect(resumed.effect).toEqual({ type: 'needs_yes' });
+    expect(resumed.state.phase).not.toBe('awaiting_field');
+    expect(resumed.state.pendingField).toBeNull();
+
     const memory = remember(blankMemory(), { field: 'street_address', value: '1 Main Street' });
     const answered = advance(first.state, {
       type: 'field_answered',
@@ -157,6 +163,46 @@ describe('ask once, then remember', () => {
     const later = advance(answered.state, { type: 'start', memory, required });
     expect(later.effect).toEqual({ type: 'needs_yes' });
     expect(later.state.actions).toEqual(['field_answer']);
+  });
+
+  it('does not continue a parked date of birth that is only derived', () => {
+    const memory = { ...complete(), childDob: null };
+    const asked = decideAutoStep({
+      state: freshAutoRun(),
+      memory,
+      required: ALL,
+      alreadyApproved: true,
+    });
+    expect(asked.effect).toEqual({ type: 'ask_field', field: 'child_dob' });
+    const again = decideAutoStep({
+      state: asked.state,
+      memory,
+      required: ALL,
+      alreadyApproved: true,
+    });
+    expect(again.effect).toEqual({ type: 'none' });
+    expect(again.state.phase).toBe('awaiting_field');
+    expect(again.state.pendingField).toBe('child_dob');
+  });
+
+  it('continues a parked date of birth once memory holds the confirmed date', () => {
+    const derived = { ...complete(), childDob: null };
+    const asked = decideAutoStep({
+      state: freshAutoRun(),
+      memory: derived,
+      required: ALL,
+      alreadyApproved: true,
+    });
+    expect(asked.state.pendingField).toBe('child_dob');
+    const resumed = decideAutoStep({
+      state: asked.state,
+      memory: complete(),
+      required: ALL,
+      alreadyApproved: true,
+    });
+    expect(resumed.effect).toEqual({ type: 'create_account' });
+    expect(resumed.state.phase).not.toBe('awaiting_field');
+    expect(resumed.state.pendingField).toBeNull();
   });
 
   it('walks through a field that is still missing after the one answer', () => {

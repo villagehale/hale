@@ -1293,6 +1293,14 @@ async function runOneShotAsk(
           });
           return { claimed: true, outcome: 'flag_off', reply: null, deliverOnThread: false };
         }
+        if (prepared.action === 'wait') {
+          return {
+            claimed: true,
+            outcome: 'awaiting_parent',
+            reply: null,
+            deliverOnThread: false,
+          };
+        }
         if (prepared.action !== 'go') {
           return handWalkthrough({
             database,

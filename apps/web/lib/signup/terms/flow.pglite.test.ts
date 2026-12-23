@@ -934,6 +934,21 @@ describe('the yes', () => {
     expect(turn.written.at(-1)?.terms?.hold).toBe('age_unconfirmed');
   });
 
+  it('a first yes with a derived date binds with an age hold and does not ask for the date', async () => {
+    const f = await household();
+    await db.database
+      .update(schema.children)
+      .set({ dobPrecision: 'derived' })
+      .where(eq(schema.children.id, f.childId));
+    const offerId = await askedAndSent(f);
+    const turn = await yes(f, YES);
+    expect(turn.result.outcome).toBe('plan_approved');
+    expect(turn.written.at(-1)?.moment).toBe('approved');
+    expect(turn.written.at(-1)?.question ?? '').not.toMatch(/date of birth/i);
+    expect((await termsRow(offerId))?.approved?.hold).toBe('age_unconfirmed');
+    expect(turn.written.at(-1)?.terms?.hold).toBe('age_unconfirmed');
+  });
+
   it('an earlier run that may have charged holds the next plan, and the one after', async () => {
     const f = await household();
     const first = await askedAndSent(f);

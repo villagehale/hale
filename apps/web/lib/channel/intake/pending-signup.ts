@@ -5,7 +5,8 @@ import type { Asked } from '~/lib/channel/router/open-questions';
 import { loadLiveAsks } from '~/lib/signup/asks';
 import { authorizedSignupEnabled } from '~/lib/signup/flag';
 import { type SignupRunDeps, type SignupRunResult, runAuthorizedSignup } from '~/lib/signup/run';
-import { askStamp, loadLastAsked, loadPendingOffers } from '~/lib/signup/store';
+import { loadLastAsked, loadPendingOffers } from '~/lib/signup/store';
+import { termsAskStamp } from '~/lib/signup/terms/store';
 import type { TranscriptEntry } from './session';
 
 /** True when this parent still has a live signup ask or a pending offer intake can answer. */
@@ -35,9 +36,9 @@ export async function intakeSignupAskOpen(
 
 /**
  * Intake recorded the offer and sent it, but never stamped it as asked. A bare
- * yes binds only the ask Hale last texted. Stamp a pending offer whose
- * registration URL already went out in this session, so the same signup path
- * can read the yes.
+ * yes binds only the ask Hale last texted, and terms bind only once that send
+ * is recorded. Stamp a pending offer whose registration URL already went out
+ * in this session, so the same signup path can read the yes.
  */
 export async function stampIntakeOffersAlreadySent(
   database: Database,
@@ -84,7 +85,7 @@ export async function stampIntakeOffersAlreadySent(
   if (!outbound) return;
 
   try {
-    const keep = await askStamp(database, {
+    const keep = await termsAskStamp(database, {
       familyId: input.familyId,
       parentUserId: input.parentUserId,
       offerIds: pending.map((offer) => offer.id),
@@ -101,7 +102,7 @@ export async function stampIntakeOffersAlreadySent(
   }
 }
 
-/** Stamp an offer intake just sent, so the next bare yes can answer it. */
+/** Stamp an offer intake just sent, so the next bare yes can answer it and bind its terms. */
 export async function stampIntakeOfferSend(
   database: Database,
   input: {
@@ -114,7 +115,7 @@ export async function stampIntakeOfferSend(
   if (!input.channelMessageId) return;
   if (!authorizedSignupEnabled(input.familyId)) return;
   try {
-    const keep = await askStamp(database, {
+    const keep = await termsAskStamp(database, {
       familyId: input.familyId,
       parentUserId: input.parentUserId,
       offerIds: [input.offerId],

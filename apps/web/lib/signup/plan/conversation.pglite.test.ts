@@ -357,7 +357,7 @@ describe('the day-before plan conversation', () => {
     expect(await auditSteps(f.offerId)).toEqual(['plan_approved', 'plan_reply']);
   });
 
-  it('asks once for the real date of birth when Hale only has a derived one', async () => {
+  it('a yes with a derived date of birth proceeds without asking for it', async () => {
     const f = await family();
     await db.database
       .update(schema.children)
@@ -373,18 +373,11 @@ describe('the day-before plan conversation', () => {
 
     const { planReader, planWriter, written } = fakes(APPROVE);
     const first = await runAuthorizedSignup(db.database, await turn(f), { planReader, planWriter });
-    expect(first?.outcome).toBe('plan_clarify');
-    expect(written[0]?.moment).toBe('clarify');
-    expect(written[0]?.question).toMatch(/date of birth/i);
-    expect((await offer(f.offerId)).status).toBe('pending');
-    expect(await auditSteps(f.offerId)).toContain('plan_ask_dob');
-
-    const second = await runAuthorizedSignup(db.database, await turn(f), {
-      planReader,
-      planWriter,
-    });
-    expect(second?.outcome).toBe('plan_approved');
+    expect(first?.outcome).toBe('plan_approved');
+    expect(written[0]?.moment).toBe('approved');
+    expect(written[0]?.question ?? '').not.toMatch(/date of birth/i);
     expect((await offer(f.offerId)).status).toBe('planned');
+    expect(await auditSteps(f.offerId)).not.toContain('plan_ask_dob');
   });
 
   it("a co-parent's yes never reaches the plan Hale offered the other parent", async () => {

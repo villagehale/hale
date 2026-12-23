@@ -51,7 +51,7 @@ export type AutoFillAsk = {
 };
 
 export type AutoFillStop = {
-  action: 'flag_off' | 'walkthrough';
+  action: 'flag_off' | 'walkthrough' | 'wait';
   state: AutoRunState;
   required: MemoryField[];
 };
@@ -168,6 +168,9 @@ async function applyEffect(
       state: { ...state, hasStoredLogin: true },
       required,
     };
+  }
+  if (effect.type === 'none' && state.phase === 'awaiting_field') {
+    return { action: 'wait', state, required };
   }
   return { action: 'go', creatingAccount: false, state, required };
 }
