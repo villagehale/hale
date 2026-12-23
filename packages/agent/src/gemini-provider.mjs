@@ -404,9 +404,7 @@ export async function geminiRequestBody(params, options = {}) {
   }
   if (contents.length === 0) contents.push({ role: 'user', parts: [{ text: '' }] });
 
-  const body = { contents };
   const system = systemParts(params.system);
-  if (system.length > 0) body.systemInstruction = { parts: system };
 
   const functions = tools
     .filter((tool) => !isServerTool(tool) && tool?.name)
@@ -421,14 +419,22 @@ export async function geminiRequestBody(params, options = {}) {
   if (wantsSearch) geminiTools.push({ google_search: {} });
   if (wantsFetch) geminiTools.push({ url_context: {} });
   if (functions.length > 0) geminiTools.push({ functionDeclarations: functions });
-  if (geminiTools.length > 0) body.tools = geminiTools;
   const toolConfig = toolConfigFor(
     params.tool_choice,
     functions.length > 0,
     functions.length > 0 && (wantsSearch || wantsFetch),
     toolLess,
   );
+
+  // Implicit caching matches the serialized request from the first token.
+  // Tools and the system prompt stay the same across onboarding steps; the
+  // user JSON does not. generationConfig can carry a per-step schema, so it
+  // stays last. Same fields as before; only the key order changes.
+  const body = {};
+  if (geminiTools.length > 0) body.tools = geminiTools;
   if (toolConfig) body.toolConfig = toolConfig;
+  if (system.length > 0) body.systemInstruction = { parts: system };
+  body.contents = contents;
 
   const generationConfig = {
     maxOutputTokens: maxOutputTokensFor(params),
