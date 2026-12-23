@@ -1,5 +1,5 @@
 import { schema } from '@hale/db';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
@@ -10,6 +10,8 @@ import { saveProviderCredentials } from '~/lib/signup/credentials/store';
 import { AUTHORIZED_SIGNUP_ENABLED_ENV } from '~/lib/signup/flag';
 import type { SignupLoginSaveReader } from '~/lib/signup/login-save-reader';
 import { REGISTRATION_PLAN_RUN_ENABLED_ENV } from '~/lib/signup/plan/flag';
+import type { PlanReader, PlanReading } from '~/lib/signup/plan/reader';
+import type { PlanReplyFacts, PlanReplyWriter } from '~/lib/signup/plan/writer';
 import { sentSignupText } from '~/lib/signup/sent-text.fixture';
 import { recordSignupOffer } from '~/lib/signup/store';
 import { echoOutcomeWriter, stubConsentReader } from '~/lib/signup/test-models';
@@ -24,6 +26,7 @@ import {
 } from './fakes';
 import type { FriendVoiceComposer, FriendVoiceInput } from './friend-voice';
 import { type IntakeDeps, handleInboundSms } from './machine';
+import { stampIntakeOfferSend } from './pending-signup';
 import { scriptedTurn } from './scripted-friend-voice.fixture';
 import { createSession, loadOpenSession, saveSession } from './session';
 import { FakeTransport } from './transport';
@@ -270,6 +273,90 @@ async function offerStatus(offerId: string) {
   return row?.status ?? null;
 }
 
+const TERMS_SHOWN = {
+  v: 1 as const,
+  read: 'page_text' as const,
+  program: { courseIds: ['c-1'], name: 'Gymnastics - Beginner' },
+  residency: 'unknown' as const,
+  age: { fit: 'unknown' as const, band: null, rule: null },
+  prerequisite: { required: 'no' as const, quote: null },
+  refund: null,
+  currency: 'cad' as const,
+  countsAgainstSeason: false,
+  priorChargeUnknown: false,
+  sessions: [
+    {
+      sessionId: 'sat-0900',
+      rates: [{ rate: 'flat' as const, cents: 9800 }],
+      tax: 'unknown' as const,
+      source: 'page_quote' as const,
+    },
+  ],
+};
+
+const PLAN_YES: PlanReading = {
+  verdict: 'approve',
+  choiceIds: ['sat-0900'],
+  maxPriceCents: 9800,
+  waiverAccepted: true,
+  named: null,
+};
+
+function planFakes() {
+  const written: PlanReplyFacts[] = [];
+  const planReader: PlanReader = { read: vi.fn(async () => PLAN_YES) };
+  const planWriter: PlanReplyWriter = {
+    write: vi.fn(async (facts: PlanReplyFacts) => {
+      written.push(facts);
+      return `reply for ${facts.moment}`;
+    }),
+  };
+  return { planReader, planWriter, written };
+}
+
+async function termsRow(offerId: string) {
+  const [row] = await db.database
+    .select()
+    .from(schema.authorizedSignupTerms)
+    .where(eq(schema.authorizedSignupTerms.offerId, offerId));
+  return row ?? null;
+}
+
+/** A cold-start family whose intake offer carries terms, still unstamped. */
+async function coldStartTermsFamily(options: { derivedDob?: boolean } = {}) {
+  vi.stubEnv(REGISTRATION_PLAN_RUN_ENABLED_ENV, 'true');
+  vi.stubEnv('REGISTRATION_PREFLIGHT_ENABLED', 'true');
+  const f = await coldStartFamily();
+  if (options.derivedDob) {
+    await db.database
+      .update(schema.children)
+      .set({ dobPrecision: 'derived' })
+      .where(eq(schema.children.id, f.childId));
+  }
+  await db.database.insert(schema.authorizedSignupTerms).values({
+    offerId: f.offerId,
+    familyId: f.familyId,
+    childId: f.childId,
+    parentUserId: f.parentUserId,
+    shown: TERMS_SHOWN,
+  });
+  return f;
+}
+
+async function outboundOfferId(f: { familyId: string; parentUserId: string }) {
+  const [row] = await db.database
+    .select({ id: schema.channelMessages.id })
+    .from(schema.channelMessages)
+    .where(
+      and(
+        eq(schema.channelMessages.familyId, f.familyId),
+        eq(schema.channelMessages.direction, 'out'),
+      ),
+    );
+  if (!row) throw new Error('no outbound offer text');
+  return row.id;
+}
+
 describe('intake yes to a pending signup offer while cold start is still open', () => {
   it('starts the signup run when the parent says yes', async () => {
     const f = await coldStartFamily();
@@ -331,5 +418,55 @@ describe('intake yes to a pending signup offer while cold start is still open', 
     expect(await offerStatus(f.offerId)).toBe('pending');
     expect(voiceCalls.length).toBeGreaterThan(0);
     expect(transport.sent.length).toBeGreaterThan(0);
+  });
+});
+
+describe('intake stamp of an offer that carried terms', () => {
+  it('records the terms message the same way the offer stamp does', async () => {
+    const f = await coldStartTermsFamily();
+    const sent = await outboundOfferId(f);
+    await stampIntakeOfferSend(db.database, {
+      familyId: f.familyId,
+      parentUserId: f.parentUserId,
+      offerId: f.offerId,
+      channelMessageId: sent,
+    });
+    expect((await termsRow(f.offerId))?.askedMessageId).toBe(sent);
+  });
+
+  it('a yes binds those terms instead of offering the class again', async () => {
+    const f = await coldStartTermsFamily();
+    const transport = new FakeTransport();
+    const { planReader, planWriter, written } = planFakes();
+    const result = await handleInboundSms(
+      db.database,
+      transport.inbound(PHONE, 'Yes, please sign Ada up.'),
+      intakeDeps(transport, {
+        authorizedSignup: { planReader, planWriter },
+      }),
+    );
+    expect(result).toEqual({ status: 'first_touch', step: 'authorized_signup' });
+    expect(written.at(-1)?.moment).toBe('approved');
+    expect(await offerStatus(f.offerId)).toBe('planned');
+    expect((await termsRow(f.offerId))?.askedMessageId).not.toBeNull();
+    expect((await termsRow(f.offerId))?.approved).not.toBeNull();
+  });
+
+  it('a yes with a derived date of birth is not asked for the date', async () => {
+    const f = await coldStartTermsFamily({ derivedDob: true });
+    const transport = new FakeTransport();
+    const { planReader, planWriter, written } = planFakes();
+    const result = await handleInboundSms(
+      db.database,
+      transport.inbound(PHONE, 'Yes, please sign Ada up.'),
+      intakeDeps(transport, {
+        authorizedSignup: { planReader, planWriter },
+      }),
+    );
+    expect(result).toEqual({ status: 'first_touch', step: 'authorized_signup' });
+    expect(written.at(-1)?.moment).toBe('approved');
+    expect(written.at(-1)?.question ?? '').not.toMatch(/date of birth/i);
+    expect(await offerStatus(f.offerId)).toBe('planned');
+    expect((await termsRow(f.offerId))?.approved?.hold).toBe('age_unconfirmed');
   });
 });
