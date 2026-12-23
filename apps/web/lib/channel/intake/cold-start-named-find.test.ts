@@ -84,29 +84,6 @@ it('hands a find as fields, with no English label for the model to copy', () => 
       }),
     ),
   ).toEqual({ name: 'Adapted Young Artist', alternative: 'other_session' });
-  expect(
-    JSON.parse(
-      namedFindLine({
-        name: 'Dance: Creative Movement',
-        ageFit: '4 yrs',
-        when: 'Saturdays 10:00 AM',
-        price: '$63.72',
-        venue: 'Jimmie Simpson Rec Centre',
-        distanceKm: 1.2,
-        area: 'South Riverdale',
-        sourceName: 'City of Toronto',
-        source: 'web',
-      }),
-    ),
-  ).toEqual({
-    name: 'Dance: Creative Movement',
-    ageFit: '4 yrs',
-    when: 'Saturdays 10:00 AM',
-    venue: 'Jimmie Simpson Rec Centre',
-    distanceKm: 1.2,
-    area: 'South Riverdale',
-    price: '$63.72',
-  });
 });
 const MUSIC_URL =
   'https://ca.apm.activecommunities.com/toronto/Activity_Search/making-music/214024?locale=en-US';
@@ -236,13 +213,11 @@ it('searches the activity they asked for, and not the classes they already take'
   const callsBeforeDance = calls.length;
   const before = transport.bodies().length;
   await say('She does gymnastics and swimming but she would like dance');
-  const keywords = calls
-    .slice(callsBeforeDance)
-    .flatMap((call) => [
-      call.options?.toronto?.keyword,
-      ...(call.options?.toronto?.keywords ?? []),
-      call.query.subject,
-    ]);
+  const keywords = calls.slice(callsBeforeDance).flatMap((call) => [
+    call.options?.toronto?.keyword,
+    ...(call.options?.toronto?.keywords ?? []),
+    call.query.subject,
+  ]);
   expect(keywords.some((word) => word === 'dance')).toBe(true);
   expect(
     keywords.some((word) => word === 'gymnastics' || word === 'swim' || word === 'swimming'),

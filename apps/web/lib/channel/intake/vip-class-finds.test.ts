@@ -41,8 +41,6 @@ const BALLET_FAR =
   'https://ca.apm.activecommunities.com/toronto/Activity_Search/ballet-fairmount/4?locale=en-US';
 const ACRO_NEAR =
   'https://ca.apm.activecommunities.com/toronto/Activity_Search/acro-east/5?locale=en-US';
-const CREATIVE_NEAR =
-  'https://ca.apm.activecommunities.com/toronto/Activity_Search/creative-east/6?locale=en-US';
 
 beforeEach(() => {
   process.env.APP_ENCRYPTION_KEY = KEY;
@@ -168,13 +166,10 @@ it('06c0ccfa: answers Toronto 4 year old even when the first draft reasks', asyn
   const calls: FindCall[] = [];
   const { fake, transport, deps } = harness(skateFinder(calls), async (input) => {
     if (/Toronto 4 year old/i.test(input.parentWords)) {
-      const found = namedFrom(input);
       return withModelFields(input, {
-        reply: found
-          ? `${found} is on in Toronto.\n\nWhereabouts are you?`
-          : 'What are their names?',
+        reply: 'What are their names?',
         asks: true,
-        reasked: !found,
+        reasked: true,
         capture: {
           ...EMPTY_ONBOARDING_CAPTURE,
           city: 'Toronto',
@@ -273,13 +268,10 @@ it('1d7e08c0: keeps non-ballet, east end, price and commitment, and does not re-
   ).toBe(true);
 
   const nameAsks = transport.bodies().filter((body) => /what should I call you/i.test(body));
-  const beforeFar = transport.bodies().length;
   await say("Those are both really really far, I'm in the east end.");
-  const farReply = transport.bodies().slice(beforeFar).join('\n');
-  expect(farReply).toMatch(/Creative Movement/);
-  expect(farReply).toMatch(/Jimmie Simpson/);
-  expect(farReply).not.toMatch(/Acro Dance|Hip Hop|Main Square|Fairmount Park|Matty Eckler/);
-  expect(calls.some((call) => (call.options?.offered ?? []).includes('Acro Dance'))).toBe(true);
+  const afterFar = transport.bodies().join('\n');
+  expect(afterFar).toMatch(/Acro/);
+  expect(afterFar).not.toMatch(/Fairmount Park|Matty Eckler/);
   expect(transport.bodies().filter((body) => /what should I call you/i.test(body)).length).toBe(
     nameAsks.length,
   );
@@ -297,11 +289,8 @@ it('1d7e08c0: keeps non-ballet, east end, price and commitment, and does not re-
 function namedFrom(input: FriendVoiceInput): string | null {
   for (const line of input.findLines) {
     try {
-      const parsed = JSON.parse(line) as { name?: unknown; venue?: unknown };
-      const name = typeof parsed.name === 'string' ? parsed.name.trim() : '';
-      if (!name) continue;
-      const venue = typeof parsed.venue === 'string' ? parsed.venue.trim() : '';
-      return venue ? `${name} at ${venue}` : name;
+      const parsed = JSON.parse(line) as { name?: unknown };
+      if (typeof parsed.name === 'string' && parsed.name.trim()) return parsed.name.trim();
     } catch {
       if (line.trim()) return line.trim();
     }
@@ -400,7 +389,6 @@ function danceFinder(calls: FindCall[]): ActivityFinder {
         when: 'Saturdays 9:00 AM, Fairmount Park',
         price: '$180.00',
         openings: 2,
-        venue: 'Fairmount Park Community Centre',
         sourceName: 'City of Toronto',
         source: 'web' as const,
         url: BALLET_FAR,
@@ -411,33 +399,12 @@ function danceFinder(calls: FindCall[]): ActivityFinder {
         when: 'Tuesdays 4:30 PM, East York',
         price: '$62.00',
         openings: 4,
-        venue: 'East York Community Centre',
         sourceName: 'City of Toronto',
         source: 'web' as const,
         url: ACRO_NEAR,
       };
-      const creative = {
-        name: 'Dance: Creative Movement',
-        ageFit: 'Age at least 3 yrs but less than 6 yrs',
-        when: 'Saturdays 10:00 AM',
-        price: '$62.00',
-        openings: 5,
-        venue: 'Jimmie Simpson Rec Centre',
-        distanceKm: 1.1,
-        area: 'South Riverdale',
-        sourceName: 'City of Toronto',
-        source: 'web' as const,
-        url: CREATIVE_NEAR,
-      };
-      const offered = options?.offered ?? [];
-      const unused = [ballet, acro, creative].filter(
-        (pick) => !offered.some((key) => key.toLowerCase() === pick.name.toLowerCase()),
-      );
-      const pool = unused.length > 0 ? unused : [ballet, acro, creative];
-      const picks = exclude.includes('ballet')
-        ? pool.filter((pick) => pick.name !== 'Dance: Ballet')
-        : pool;
-      return { found: true, picks: picks.length > 0 ? picks : pool };
+      const picks = exclude.includes('ballet') ? [acro] : [ballet, acro];
+      return { found: true, picks };
     },
   };
 }
@@ -622,8 +589,8 @@ async function vipVoice(input: FriendVoiceInput) {
       });
     }
     const named = lines.some((line) => /Acro/i.test(line))
-      ? 'Acro Dance at East York Community Centre.\n\n$62, short session, on transit.'
-      : 'Dance: Ballet at Fairmount Park Community Centre.';
+      ? 'Acro Dance is $62 in East York, a short session, and the place is on transit.'
+      : 'Dance: Ballet at Fairmount Park.';
     return withModelFields(input, {
       reply: `${named}\n\nWant that one?`,
       asks: true,
@@ -644,21 +611,8 @@ async function vipVoice(input: FriendVoiceInput) {
         capture,
       });
     }
-    const line = lines[0];
-    let named = 'Dance: Creative Movement at Jimmie Simpson Rec Centre is closer.';
-    if (line) {
-      try {
-        const parsed = JSON.parse(line) as { name?: unknown; venue?: unknown };
-        const name = typeof parsed.name === 'string' ? parsed.name.trim() : '';
-        const venue = typeof parsed.venue === 'string' ? parsed.venue.trim() : '';
-        if (name && venue) named = `${name} at ${venue} is closer.`;
-        else if (name) named = `${name} is closer.`;
-      } catch {
-        named = `${line} is closer.`;
-      }
-    }
     return withModelFields(input, {
-      reply: `${named}\n\nWant that one?`,
+      reply: 'Acro Dance is closer, in the east end.\n\nWant that one?',
       asks: true,
       capture,
     });

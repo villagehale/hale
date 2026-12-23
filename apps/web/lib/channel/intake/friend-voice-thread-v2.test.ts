@@ -468,9 +468,9 @@ describe('lit: the judge on the one-link ask', () => {
       ),
     ).toMatchObject({ ok: false, reason: 'question', detail: 'answer_not_first' });
     const splitAnswer =
-      "Google shares the whole inbox, but Hale only keeps kids' stuff.\n\nDisconnect anytime.\n\nWant me to watch Gmail and the calendar?";
+      'Google shares the whole inbox, but Hale only keeps kids\' stuff.\n\nDisconnect anytime.\n\nWant me to watch Gmail and the calendar?';
     const wholeAnswer =
-      "Google shares the whole inbox, but Hale only keeps kids' stuff. Disconnect anytime.";
+      'Google shares the whole inbox, but Hale only keeps kids\' stuff. Disconnect anytime.';
     expect(splitAnswer.split('\n\n')[0]?.includes(wholeAnswer)).toBe(false);
     expect(
       judgeFriendReply(splitAnswer, asked, {
@@ -531,39 +531,6 @@ describe('lit: the judge on the one-link ask', () => {
     const problem = retryProblem('question', 'asks_nothing', yes);
     expect(problem).toContain('asks false');
     expect(problem).toContain('above');
-  });
-
-  it('refuses a search reply that names no class, or names a class without its venue', () => {
-    lit();
-    const line = JSON.stringify({
-      name: 'Dance: Creative Movement',
-      venue: 'Jimmie Simpson Rec Centre',
-      distanceKm: 1.1,
-      area: 'South Riverdale',
-    });
-    const search = blank({
-      step: 'activities',
-      parentWords: 'those are far',
-      findLines: [line],
-      search: { ran: true, empty: false },
-      checklist: LIT_CHECKLIST,
-    });
-    expect(
-      judgeFriendReply(
-        'Those are the closest dance spots I see.\n\nWhat part of the east end?',
-        search,
-      ),
-    ).toMatchObject({ ok: false, reason: 'topic', detail: 'unnamed_find' });
-    expect(
-      judgeFriendReply('Dance: Creative Movement is closer.\n\nWant that one?', search),
-    ).toMatchObject({ ok: false, reason: 'topic', detail: 'unnamed_venue' });
-    expect(
-      judgeFriendReply(
-        'Dance: Creative Movement at Jimmie Simpson Rec Centre.\n\nWant that one?',
-        search,
-      ),
-    ).toEqual({ ok: true });
-    expect(retryProblem('topic', 'unnamed_find')).toContain('venue');
   });
 
   it('refuses a reply that leads with not having an answer', () => {

@@ -218,10 +218,6 @@ export interface ActivityPick {
   openings?: number;
   /** Venue label the catalog published. Used to rank by distance. Not a street address. */
   venue?: string;
-  /** Kilometres from the family's area, when both points were placed. */
-  distanceKm?: number;
-  /** Neighbourhood or ranking area for the venue, when the city lists named one. */
-  area?: string;
   /** Set when this row is not an exact age or day match. The find line carries this key. */
   alternative?: 'nearby_age' | 'other_session';
 }
@@ -294,11 +290,6 @@ export interface ActivityFindOptions {
   /** Coarse home area for ranking catalog picks. Never copied onto the search query. */
   near?: string | null;
   locate?: (label: string) => Promise<{ lat: number; lng: number } | null>;
-  /**
-   * Class names or page refs already offered to this parent. A later find
-   * leaves them out so a too-far reply cannot repeat them.
-   */
-  offered?: readonly string[];
   /**
    * The model already named the Toronto catalog. Set, the lane reads that
    * catalog and does not classify again. Absent, the lane classifies as before.
@@ -1257,7 +1248,6 @@ export function createActivityFinder(
             ...(options.signal ? { signal: options.signal } : {}),
             ...(options.near ? { near: options.near } : {}),
             ...(options.locate ? { locate: options.locate } : {}),
-            ...(options.offered && options.offered.length > 0 ? { offered: options.offered } : {}),
             client: deps?.torontoClient,
           });
           if (read.status === 'picks' && read.picks && read.picks.length > 0) {
@@ -1310,9 +1300,6 @@ export function createActivityFinder(
                   ...(options?.signal ? { signal: options.signal } : {}),
                   ...(options?.near ? { near: options.near } : {}),
                   ...(options?.locate ? { locate: options.locate } : {}),
-                  ...(options?.offered && options.offered.length > 0
-                    ? { offered: options.offered }
-                    : {}),
                   client: deps?.torontoClient,
                 }),
           });
