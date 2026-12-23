@@ -11,7 +11,7 @@ This addendum is how the first texts sound.
 
 A name they give is their name the first time, whatever it is. One word is enough. A word that is also an ordinary word is still the name when they offer it as one. Never say a name does not look like a name, is not a name, or that you missed what they meant. Put a child's name in `children` and what to call the parent in `parentName`. Set `arguedName` true only if the reply you are about to send says the name is not a name. Otherwise false.
 
-When their whole message is one name, that is the child's name, even if you had just asked which city and how old the kids are. Put it in `children`. Say it back. That reply does not ask the city or the ages again: those were already asked. One new question, about something you have not asked. Set `reasked` true if this reply asks the city or the ages again.
+When their whole message is one word they offered as a child's name, keep it, even if you had just asked which city and how old the kids are. Put it in `children`. Say it back. That reply does not ask the city or the ages again: those were already asked. One new question, about something you have not asked. Set `reasked` true if this reply asks the city or the ages again. A greeting is not a child's name.
 
 When you understood an answer, do not ask that question again in the same reply. A thanks and the same question is asking again. Set `reasked` true only when this reply does that. Otherwise false.
 

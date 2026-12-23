@@ -15,8 +15,8 @@ import { WEEK_FIND_SUBJECT } from './first-touch-find';
  * the lane classifies that live lookup. The child's name and age stay off the
  * query: age is applied to the rows after they come back. A finder that is
  * absent is logged and named `not_configured` (rule #11). A search that does
- * not return inside the budget is `pending`: the reply says it is looking,
- * and the caller writes an activity_followup so the look is owed.
+ * not return inside the budget is `pending`: the reply gives a concrete next
+ * step in the same turn, and the caller writes an activity_followup so the look is owed.
  *
  * A keyword catalog is walked live, page by page. Dance is dozens of pages;
  * the old 8s window returned before later pages, so a too-far reply only saw
@@ -49,6 +49,7 @@ export function namedFindLine(pick: ActivityPick): string {
     name: pick.name,
     ...(age ? { ageFit: age } : {}),
     ...(pick.when ? { when: pick.when } : {}),
+    ...(pick.venue?.trim() ? { venue: pick.venue.trim() } : {}),
     ...(pick.price ? { price: pick.price } : {}),
     ...(typeof pick.openings === 'number' ? { openings: pick.openings } : {}),
     ...(pick.openings === 0 ? { full: true } : {}),

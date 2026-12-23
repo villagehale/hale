@@ -4657,6 +4657,7 @@ async function friendColdTurn(
     ),
     children: friendChildren(session.collected.children),
     findLines: lines,
+    ...(given?.findArea ? { findArea: given.findArea } : {}),
     findGroups: groupsFromFindBody(progress.findBody),
     listKind: 'none' as const,
     activity: progress.activity,
@@ -4813,6 +4814,9 @@ async function friendColdTurn(
         ...coldFields,
         findLines: found.lines,
         findGroups: [],
+        ...(findAreaFor(spoken.capture, given, findTown)
+          ? { findArea: findAreaFor(spoken.capture, given, findTown) }
+          : {}),
         ...(found.search ? { search: found.search } : {}),
         ...(found.pending ? { findPending: true } : {}),
         ...(found.catalogOutside ? { catalogOutside: found.catalogOutside } : {}),
@@ -6143,6 +6147,7 @@ async function provision(
     }
     const common = {
       placeLabel,
+      ...(given?.findArea ? { findArea: given.findArea } : {}),
       agesLabel: summarizeChildren(gathered.collected.children),
       ageMonths: children.map((child) => child.ageMonths),
       children: friendChildren(children),

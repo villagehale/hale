@@ -1,5 +1,5 @@
 import { namesSource } from '@hale/types';
-import { prefixSentencesToBubbles } from '~/lib/channel/blank-line-bubbles';
+import { packSentencesWhole } from '~/lib/channel/blank-line-bubbles';
 import { distinctiveWords, mentionsActivity } from '~/lib/channel/followup/screen';
 import { reachesForTheHealthLine } from '~/lib/channel/off-domain/copy';
 import { hasLinkShape, withoutLinks } from '~/lib/format/link-shape';
@@ -455,10 +455,9 @@ const KAT_REPLY_CAP = 120;
 
 /**
  * Kat reply only. A page address stays its own bubble. A bubble past one
- * phone line is broken where the model already broke it: a sentence, then a
- * pause. A single sentence with no pause stays whole up to 120 characters.
- * Past 120 it breaks at a space, into pieces of one phone line. No words are added. A comma stays with the
- * piece it was written on.
+ * phone line is broken at the sentences the model wrote. A sentence stays
+ * whole through 120 characters, commas included. Past 120 it breaks at a
+ * space, and a piece does not end on a hyphen. No words are added.
  */
 export function settleKatReplyBubbles(bubbles: readonly string[]): string[] {
   const out: string[] = [];
@@ -469,15 +468,8 @@ export function settleKatReplyBubbles(bubbles: readonly string[]): string[] {
       out.push(trimmed);
       continue;
     }
-    const packed = prefixSentencesToBubbles(trimmed, KAT_REPLY_SOFT, 8, KAT_REPLY_CAP) ?? trimmed;
-    for (const piece of bubblesOf(packed)) {
-      if (piece.length <= KAT_REPLY_CAP) {
-        out.push(piece);
-        continue;
-      }
-      const tighter = prefixSentencesToBubbles(piece, KAT_REPLY_CAP, 8) ?? piece;
-      out.push(...bubblesOf(tighter));
-    }
+    const packed = packSentencesWhole(trimmed, KAT_REPLY_CAP) ?? trimmed;
+    out.push(...bubblesOf(packed));
   }
   return out;
 }

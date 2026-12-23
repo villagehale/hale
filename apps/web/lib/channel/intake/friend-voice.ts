@@ -2,6 +2,7 @@ import type { AgentClient, LaneConfig } from '@hale/agent';
 import { BEDROCK_FAILOVER_TIMEOUT_MS, HAIKU_MODEL, SPARSE_CACHE_TTL, pickLane } from '@hale/agent';
 import { z } from 'zod';
 import {
+  packSentencesWhole,
   sentencePieces as modelSentences,
   splitBlankLineBubbles,
   splitSentencesToBubbles,
@@ -332,8 +333,10 @@ export interface FriendVoiceInput {
    * turns keep their prompt bytes. `empty` is a catalog read that fit nobody.
    */
   search?: { ran: boolean; empty: boolean; unavailable?: boolean };
-  /** The search is still owed. The reply says so and does not claim a result. */
+  /** The search is still owed. The reply gives a concrete next step and does not claim a result. */
   findPending?: boolean;
+  /** Neighbourhood or part of the city they named. Absent when they named none. */
+  findArea?: string | null;
   /** year = the kids' year header. week = numbered lines only. */
   listKind: FriendListKind;
   /** The map's groups, on find_show. Lines here are the same as findLines, grouped. */
@@ -1516,6 +1519,9 @@ export const KAT_BUBBLE_MAX = 160;
 /** A kat-walk reply is cut into bubbles of about this many characters, at sentence ends. */
 export const KAT_BUBBLE_SOFT = 80;
 
+/** A sentence stays whole through this length. Past it, the break is a space. */
+export const KAT_BUBBLE_HOLD = 120;
+
 const KAT_WALK_FIELDS = [
   'droppedAsk',
   'privacyScript',
@@ -2055,7 +2061,8 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
     ...(intakeKatWalkEnabled() && closed.length > 0 ? { closed } : {}),
     ...(intakeKatWalkEnabled() && input.lastAsk ? { lastAsk: input.lastAsk } : {}),
     ...(intakeKatWalkEnabled() && input.holdOffers === true ? { holdOffers: true } : {}),
-    // A lone name is the kids' name, even while the checklist still has the place first.
+    // A lone word may be the kids' name, even while the checklist still has the place first.
+    // The model decides whether that word is a name. A greeting is not a name.
     // Lit, `answering` is the thing this step (and Hale's last ask) is about, even when
     // an earlier optional item is still in `missing`. Dark keeps missing[0] so a
     // recorded prompt keeps its bytes.
@@ -2067,7 +2074,7 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
           ? (itemForStep(input.step) ?? missing?.[0] ?? null)
           : (missing?.[0] ?? null),
     reading: offered
-      ? `parentWords is the child's name (${offered}). Keep it in children. Say it back. Do not ask the city or the ages again.`
+      ? `parentWords is one word (${offered}). If that word is a child's name, keep it in children and say it back. If it is a greeting or not a name, it is not a child's name. Do not ask the city or the ages again when they gave a name.`
       : readingForModel(input),
     // Lit, a field named `next` is spoken as "Next up". The same item rides as
     // `alsoOpen`, after `answering`. Dark keeps `next` so a recorded prompt keeps its bytes.
@@ -2084,6 +2091,7 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
       : { next: ASKS_NOTHING.has(input.step) ? null : (missing?.[1] ?? null) }),
     facts: {
       placeLabel: input.placeLabel,
+      ...(input.findArea ? { findArea: input.findArea } : {}),
       // The town a ZIP is. Absent when this message has no ZIP, so other turns keep their bytes.
       ...(input.zipTown ? { zipTown: input.zipTown } : {}),
       ...(input.placeAmbiguous ? { placeAmbiguous: true } : {}),
@@ -2177,9 +2185,10 @@ const PLAIN_YES =
 const NOT_A_NAME = /^(?:no|nope|nah|hi|hey|hello)$/i;
 
 /**
- * VIL-948. A whole message that is one name, while the kids' names are still open.
- * "Yes" and a greeting are not names. Dark, and once the kids are named, this is null
- * so the context keeps its bytes.
+ * VIL-948. A whole message that is one word, while the kids' names are still open.
+ * The model decides whether that word is a name. "Yes" and a short English greeting
+ * already on the existing list are not offered. Dark, and once the kids are named,
+ * this is null so the context keeps its bytes.
  */
 export function offeredKidName(
   input: Pick<FriendVoiceInput, 'parentWords'> & {
@@ -4823,22 +4832,12 @@ function replyAsksCityAndAges(reply: string): boolean {
   return /\bcity\b|\btown\b/i.test(reply) && /\bhow old\b|\bages?\b/i.test(reply);
 }
 
-function heldOfferedName(composed: FriendComposed, name: string): boolean {
-  const want = foldMessage(name);
-  // The tool capture stays unknown until this shape check. A name that does not
-  // pass it was not kept.
-  const capture = acceptOnboardingCapture(composed.capture);
-  const parent = capture.parentName ? foldMessage(capture.parentName) : '';
-  if (parent === want) return true;
-  return capture.children.some((child) => child.name != null && foldMessage(child.name) === want);
-}
-
 export function friendReadProblem(
   input: FriendVoiceInput,
   composed: FriendComposed,
 ): 'argued_name' | 'reasked' | 'expecting_age' | 'zip_unreacted' | 'postal_opener' | null {
-  const offered = offeredKidName(input);
-  if (offered && !heldOfferedName(composed, offered)) return 'argued_name';
+  // The model decides whether a lone word is a child's name. A greeting is not
+  // forced into children. Retry only when the draft itself says a name is not a name.
   if (composed.arguedName === true) return 'argued_name';
   const prior = [...input.recentTurns].reverse().find((turn) => turn.role === 'hale');
   if (
@@ -5001,7 +5000,7 @@ function splitLongBubbles(composed: FriendComposed, max: number = KAT_BUBBLE_MAX
       .filter((line) => line.length > 0);
     const pieces = lines.flatMap((line) => {
       if (line.length <= max) return [line];
-      const packed = bubblesWithin(line, max);
+      const packed = packSentencesWhole(line, KAT_BUBBLE_HOLD) ?? bubblesWithin(line, max);
       return packed
         .split(/\n\n/u)
         .map((piece) => piece.trim())
@@ -5047,8 +5046,8 @@ export function retryProblem(
     case 'argued_name': {
       const name = input ? offeredKidName(input) : null;
       return name
-        ? `Accept the name they gave (${name}), the first time, whatever it is. Put it in children. Say it back. Do not ask the city or the ages again. Never say it is not a name. Write the reply again.`
-        : 'Accept the name they gave, the first time, whatever it is. Never say it is not a name. Write the reply again.';
+        ? `parentWords is one word (${name}). If it is a child's name, accept it the first time, including an unusual name, and put it in children. Say it back. If it is a greeting, it is not a name. Do not ask the city or the ages again when they gave a name. Write the reply again.`
+        : 'If they gave a child\'s name, accept it the first time, including an unusual name. A greeting is not a name. Write the reply again.';
     }
     case 'reasked': {
       const again =
@@ -5386,7 +5385,7 @@ export function settleLitWalkReply(reply: string): { text: string; settled: bool
   if (!threadOnboardingV2Enabled()) return { text: reply, settled: false };
   const over = splitBlankLineBubbles(reply).some((bubble) => bubble.length > LIT_WALK_BUBBLE_MAX);
   if (!over) return { text: reply, settled: false };
-  return { text: bubblesWithin(reply, LIT_WALK_BUBBLE_MAX), settled: true };
+  return { text: packSentencesWhole(reply, KAT_BUBBLE_HOLD) ?? reply, settled: true };
 }
 
 /**

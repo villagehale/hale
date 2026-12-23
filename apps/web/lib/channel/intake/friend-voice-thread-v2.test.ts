@@ -385,24 +385,25 @@ describe('lit: the judge on the one-link ask', () => {
       "I can't start one, and a group doesn't bring them in. Want to send the join link from your Family page?",
     );
     expect(settled.settled).toBe(true);
-    expect(settled.text.split('\n\n').every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(settled.text.split('\n\n').every((bubble) => bubble.length <= 120)).toBe(true);
     const pause = settleLitWalkReply(
       'Which reminders would you like for Maya: the Saturday swim or the Tuesday story time?',
     );
     expect(pause.settled).toBe(true);
-    expect(pause.text.split('\n\n').every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(pause.text.split('\n\n').every((bubble) => bubble.length <= 120)).toBe(true);
     expect(pause.text).toContain('Saturday swim');
+    expect(pause.text).toContain('Maya:');
     const whole =
       'This sentence has no pause at all and it keeps going until it is clearly longer than eighty characters.';
     expect(whole.length).toBeGreaterThan(80);
     const words = settleLitWalkReply(whole);
     expect(words.settled).toBe(true);
-    expect(words.text.split('\n\n').every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(words.text).toBe(whole);
     const nested =
       "Si vous pensez à vous faire du mal, vous pouvez appeler ou texter le 988 à tout moment (Ligne d'aide 9-8-8 en cas de crise suicidaire au Canada, en français ou en anglais, ou la 988 Suicide & Crisis Lifeline aux États-Unis).";
     const kept = settleLitWalkReply(nested);
     expect(kept.text.replace(/\s+/g, ' ').trim()).toBe(nested);
-    expect(kept.text.split('\n\n').every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(kept.text.split('\n\n').every((bubble) => bubble.length <= 120)).toBe(true);
     expect(kept.text).toContain('texter le 988');
     expect(words.text.replace(/\n\n/g, ' ')).toBe(whole);
   });
@@ -419,8 +420,9 @@ describe('lit: the judge on the one-link ask', () => {
     expect(venue.length).toBeGreaterThan(80);
     const settled = settleLitWalkReply(venue);
     const bubbles = settled.text.split('\n\n');
-    expect(bubbles.every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(bubbles.every((bubble) => bubble.length <= 120)).toBe(true);
     expect(bubbles.some((bubble) => bubble.includes('Agincourt Cmty Rec Centre'))).toBe(true);
+    expect(bubbles.every((bubble) => !bubble.endsWith(','))).toBe(true);
     expect(settled.text.replace(/\s+/g, ' ').trim()).toBe(venue);
   });
 
@@ -489,7 +491,8 @@ describe('lit: the judge on the one-link ask', () => {
     );
     expect(settledAnswer.settled).toBe(true);
     expect(settledAnswer.text.split('\n\n')[0]?.includes(longAnswer)).toBe(false);
-    expect(settledAnswer.text.split('\n\n').every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(settledAnswer.text.split('\n\n').every((bubble) => bubble.length <= 120)).toBe(true);
+    expect(settledAnswer.text.split('\n\n').every((bubble) => !bubble.endsWith(','))).toBe(true);
     expect(
       judgeFriendReply(settledAnswer.text, asked, {
         linkAbove: true,

@@ -867,9 +867,7 @@ describe('settleKatReplyBubbles', () => {
     const words = bubbles.slice(0, -1);
     expect(words.length).toBeGreaterThan(1);
     expect(words.every((bubble) => bubble.length <= 120)).toBe(true);
-    expect(
-      words.filter((bubble) => bubble.length <= 80).length / words.length,
-    ).toBeGreaterThanOrEqual(0.8);
+    expect(words.every((bubble) => !/[-–—]$/u.test(bubble))).toBe(true);
     expect(words.join(' ')).toBe(LONG);
   });
 
@@ -905,9 +903,18 @@ describe('settleKatReplyBubbles', () => {
     expect(sentence.length).toBeGreaterThan(120);
     const bubbles = settleKatReplyBubbles([sentence]);
     expect(bubbles.length).toBeGreaterThan(1);
-    expect(bubbles.every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(bubbles.every((bubble) => bubble.length <= 120)).toBe(true);
     expect(bubbles.join(' ')).toBe(sentence);
     expect(bubbles.every((bubble) => !bubble.startsWith('so '))).toBe(true);
+    expect(bubbles.every((bubble) => !/[-–—]$/u.test(bubble))).toBe(true);
+  });
+
+  it('keeps a comma inside the sentence instead of splitting the bubble there', () => {
+    const sentence =
+      'Saturday parent and child swim at Wellesley starts at ten, and it fits a four year old who likes the water.';
+    expect(sentence.length).toBeGreaterThan(80);
+    expect(sentence.length).toBeLessThanOrEqual(120);
+    expect(settleKatReplyBubbles([sentence])).toEqual([sentence]);
   });
 
   it('leaves a short bubble as the model wrote it', () => {
@@ -926,10 +933,7 @@ describe('settleKatReplyBubbles', () => {
     expect(bubbles.at(-1)).toBe(ask);
     expect(words.length).toBeGreaterThan(1);
     expect(words.every((bubble) => bubble.length <= 120)).toBe(true);
-    expect(
-      bubbles.filter((bubble) => bubble.length <= 80).length / bubbles.length,
-    ).toBeGreaterThanOrEqual(0.8);
-    expect(words.join(' ').replace(/,/gu, '')).toBe(find.replace(/,/gu, ''));
+    expect(words.join(' ')).toBe(find);
   });
 
   it('breaks two sentences that together pass one phone line', () => {
@@ -953,10 +957,10 @@ describe('settleKatReplyBubbles', () => {
       'Anytime. Have a great Saturday.',
     ];
     const bubbles = lines.flatMap((line) => settleKatReplyBubbles([line]));
-    const short = bubbles.filter((bubble) => bubble.length <= 80).length;
     expect(bubbles.length).toBeGreaterThanOrEqual(6);
-    expect(short / bubbles.length).toBeGreaterThanOrEqual(0.8);
     expect(Math.max(...bubbles.map((bubble) => bubble.length))).toBeLessThanOrEqual(120);
     expect(bubbles.every((bubble) => bubble.length > 0)).toBe(true);
+    expect(bubbles.every((bubble) => !bubble.endsWith(','))).toBe(true);
+    expect(bubbles.join(' ')).toContain('Toddler story time');
   });
 });

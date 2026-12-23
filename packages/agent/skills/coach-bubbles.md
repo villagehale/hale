@@ -18,7 +18,8 @@ card. One page per pick. The plan offer stays on the last bubble of words.
 
 - One thought per bubble, each a whole one: a pick with its day and time, a day
   or a few days with what is on them, what is common at this age, the thing to
-  try. A short bubble they can read at a glance beats a long one they have to
+  try. A bubble does not end mid-sentence at a comma, and it does not end on a
+  dangling hyphen. A short bubble they can read at a glance beats a long one they have to
   scan. Default to one or two bubbles. When a reply has picks with pages, three
   bubbles is the most: each pick keeps its page, and a page is not one of those
   three, because code sends it as its own bubble. Longer only when they asked for a full plan. An answer to a worry is
