@@ -34,7 +34,13 @@ const MAX_PICKS = 3;
 const FETCH_MS = 8_000;
 /** ActiveNet ignores a larger page, so a keyword read walks pages of 20. */
 const KEYWORD_PAGE_SIZE = 20;
-const KEYWORD_PAGES = 8;
+/** Pages after the first are read together. Eight matches the old sequential cap. */
+const KEYWORD_PAGE_BATCH = 8;
+/**
+ * Stop a catalog that never returns a short page. Art is the long keyword
+ * read; 400 pages is past every live Toronto ActiveNet list we have seen.
+ */
+const KEYWORD_PAGE_CAP = 400;
 /** After-school starts at 3 PM, the city's own after-school clock. */
 const AFTER_SCHOOL_HOUR = 15;
 
@@ -433,27 +439,77 @@ function distanceKm(
   return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+function memoLocate(
+  locate: (label: string) => Promise<{ lat: number; lng: number } | null>,
+): (label: string) => Promise<{ lat: number; lng: number } | null> {
+  const cache = new Map<string, Promise<{ lat: number; lng: number } | null>>();
+  return (label) => {
+    const key = label.trim().toLowerCase();
+    const hit = cache.get(key);
+    if (hit) return hit;
+    const pending = locate(label);
+    cache.set(key, pending);
+    return pending;
+  };
+}
+
+function comparePrice(left: ActivityPick, right: ActivityPick): number {
+  const leftPrice = pickPrice(left);
+  const rightPrice = pickPrice(right);
+  if (leftPrice == null && rightPrice == null) return 0;
+  if (leftPrice == null) return 1;
+  if (rightPrice == null) return -1;
+  return leftPrice - rightPrice;
+}
+
 /** Nearest first. A pick the locator cannot place stays behind the ones it can. */
 export async function rankPicksByDistance(
   picks: readonly ActivityPick[],
   near: string | null | undefined,
   locate: ((label: string) => Promise<{ lat: number; lng: number } | null>) | undefined,
+  preferCheap?: boolean | null,
 ): Promise<ActivityPick[]> {
-  if (!near?.trim() || !locate || picks.length < 2) return [...picks];
-  const home = await locate(near.trim());
-  if (!home) return [...picks];
-  const scored = await Promise.all(
-    picks.map(async (pick, index) => {
-      const label = pick.venue?.trim() || null;
-      const point = label ? await locate(label) : null;
-      return {
-        pick,
-        index,
-        km: point ? distanceKm(home, point) : Number.POSITIVE_INFINITY,
-      };
-    }),
-  );
-  scored.sort((left, right) => left.km - right.km || left.index - right.index);
+  if (!near?.trim() || !locate || picks.length < 2) {
+    return rankByPrice(picks, preferCheap);
+  }
+  const cached = memoLocate(locate);
+  const home = await cached(near.trim());
+  if (!home) return rankByPrice(picks, preferCheap);
+  const labels = [
+    ...new Set(
+      picks.flatMap((pick) => {
+        const label = pick.venue?.trim();
+        return label ? [label] : [];
+      }),
+    ),
+  ];
+  const points = new Map<string, { lat: number; lng: number } | null>();
+  const queue = [...labels];
+  const workers = Array.from({ length: Math.min(8, queue.length) }, async () => {
+    while (queue.length > 0) {
+      const label = queue.shift();
+      if (!label) return;
+      points.set(label, await cached(label));
+    }
+  });
+  await Promise.all(workers);
+  const scored = picks.map((pick, index) => {
+    const label = pick.venue?.trim() || null;
+    const point = label ? (points.get(label) ?? null) : null;
+    return {
+      pick,
+      index,
+      km: point ? distanceKm(home, point) : Number.POSITIVE_INFINITY,
+    };
+  });
+  scored.sort((left, right) => {
+    if (left.km !== right.km) return left.km - right.km;
+    if (preferCheap === true) {
+      const price = comparePrice(left.pick, right.pick);
+      if (price !== 0) return price;
+    }
+    return left.index - right.index;
+  });
   return scored.map((entry) => entry.pick);
 }
 
@@ -557,14 +613,7 @@ function rankByPrice(
   preferCheap: boolean | null | undefined,
 ): ActivityPick[] {
   if (preferCheap !== true) return [...picks];
-  return [...picks].sort((left, right) => {
-    const leftPrice = pickPrice(left);
-    const rightPrice = pickPrice(right);
-    if (leftPrice == null && rightPrice == null) return 0;
-    if (leftPrice == null) return 1;
-    if (rightPrice == null) return -1;
-    return leftPrice - rightPrice;
-  });
+  return [...picks].sort(comparePrice);
 }
 
 function skateMatchesConstraints(
@@ -692,6 +741,15 @@ function chooseKeywordPicks(
   return sortKeyword(chosen);
 }
 
+async function readKeywordPage(
+  client: TorontoRecClient,
+  keyword: string,
+  today: string | null,
+  page: number,
+): Promise<ActiveNetItem[]> {
+  return client.activeNet({ keyword, dateAfter: today, page });
+}
+
 async function readOneKeyword(
   client: TorontoRecClient,
   keyword: string,
@@ -702,18 +760,46 @@ async function readOneKeyword(
   _constraints?: TorontoFindConstraints,
 ): Promise<{ items: ActiveNetItem[]; failed: boolean }> {
   const items: ActiveNetItem[] = [];
-  for (let page = 1; page <= KEYWORD_PAGES; page += 1) {
+  if (signal?.aborted) return { items, failed: false };
+  try {
+    const first = await readKeywordPage(client, keyword, today, 1);
+    items.push(...first);
+    if (first.length < KEYWORD_PAGE_SIZE) return { items, failed: false };
+  } catch (error) {
+    if (signal?.aborted) return { items, failed: items.length === 0 };
+    console.error({ reason: 'activenet' }, 'activity lane: toronto official read failed');
+    void error;
+    return { items, failed: items.length === 0 };
+  }
+  let page = 2;
+  while (page <= KEYWORD_PAGE_CAP) {
     if (signal?.aborted) break;
-    try {
-      const rows = await client.activeNet({ keyword, dateAfter: today, page });
-      items.push(...rows);
-      if (rows.length < KEYWORD_PAGE_SIZE) break;
-    } catch (error) {
-      if (signal?.aborted) break;
-      console.error({ reason: 'activenet' }, 'activity lane: toronto official read failed');
-      void error;
-      return { items, failed: items.length === 0 };
+    const batch: number[] = [];
+    for (
+      let offset = 0;
+      offset < KEYWORD_PAGE_BATCH && page + offset <= KEYWORD_PAGE_CAP;
+      offset += 1
+    ) {
+      batch.push(page + offset);
     }
+    const settled = await Promise.allSettled(
+      batch.map((pageNumber) => readKeywordPage(client, keyword, today, pageNumber)),
+    );
+    let stop = false;
+    let batchFailed = false;
+    for (const result of settled) {
+      if (result.status === 'rejected') {
+        if (signal?.aborted) return { items, failed: items.length === 0 };
+        console.error({ reason: 'activenet' }, 'activity lane: toronto official read failed');
+        batchFailed = true;
+        continue;
+      }
+      items.push(...result.value);
+      if (result.value.length < KEYWORD_PAGE_SIZE) stop = true;
+    }
+    if (batchFailed && items.length === 0) return { items, failed: true };
+    if (stop) break;
+    page += batch.length;
   }
   return { items, failed: false };
 }
@@ -742,12 +828,10 @@ async function readKeywordCatalog(
     ),
   );
   const items = parts.flatMap((part) => part.items);
-  const picks = rankByPrice(
-    await rankPicksByDistance(
-      chooseKeywordPicks(items, ageMonths, window, constraints),
-      near,
-      locate,
-    ),
+  const picks = await rankPicksByDistance(
+    chooseKeywordPicks(items, ageMonths, window, constraints),
+    near,
+    locate,
     constraints?.preferCheap,
   );
   if (picks.length > 0) return finish(picks);

@@ -19,6 +19,27 @@ import {
 
 const SIX = [72];
 const TODAY = '2026-12-08';
+
+function danceItem(input: {
+  id: number;
+  name: string;
+  venue: string;
+  fee: string;
+}): ActiveNetItem {
+  return {
+    id: input.id,
+    name: input.name,
+    age_description: 'Age at least 3 yrs but less than 6 yrs',
+    days_of_week: 'Sat',
+    time_range: '10:00 AM - 10:45 AM',
+    date_range: 'January 9, 2027 to March 6, 2027',
+    date_range_end: '2027-03-06',
+    detail_url: `https://ca.apm.activecommunities.com/toronto/Activity_Search/dance/${input.id}?locale=en-US`,
+    fee: { label: input.fee },
+    location: { label: input.venue },
+    total_open: 8,
+  };
+}
 const QUERY = {
   subject: 'kids swimming lessons',
   window: null,
@@ -638,6 +659,115 @@ describe('City of Toronto recreation catalogs', () => {
     expect(read.status).toBe('picks');
     if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
     expect(read.picks.map((pick) => pick.name)).toEqual(['Acro Dance']);
+  });
+
+  it('reads past the first eight keyword pages so a later class can be offered', async () => {
+    const pages: number[] = [];
+    const client: TorontoRecClient = {
+      async activeNet(input) {
+        const page = input.page ?? 1;
+        pages.push(page);
+        if (page < 9) {
+          return Array.from({ length: 20 }, (_, index) =>
+            danceItem({
+              id: page * 100 + index,
+              name: 'Dance: Ballet',
+              venue: 'Ellesmere Cmty Rec Centre',
+              fee: '$63.72',
+            }),
+          );
+        }
+        if (page === 9) {
+          return [
+            danceItem({
+              id: 900,
+              name: 'Dance: Creative Movement',
+              venue: 'Jimmie Simpson Rec Centre',
+              fee: '$63.72',
+            }),
+          ];
+        }
+        return [];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'dance' },
+      {
+        ageMonths: [48],
+        client,
+        program: 'keyword',
+        keyword: 'dance',
+        exclude: ['ballet'],
+        preferCheap: true,
+        shortCommitment: true,
+        near: 'east end',
+        locate: async (label) => {
+          if (label === 'east end') return { lat: 43.66, lng: -79.33 };
+          if (label === 'Jimmie Simpson Rec Centre') return { lat: 43.66, lng: -79.34 };
+          if (label === 'Ellesmere Cmty Rec Centre') return { lat: 43.77, lng: -79.28 };
+          return null;
+        },
+      },
+    );
+    expect(pages).toContain(9);
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks.map((pick) => pick.name)).toEqual(['Dance: Creative Movement']);
+    expect(read.picks[0]?.venue).toBe('Jimmie Simpson Rec Centre');
+  });
+
+  it('keeps a nearer class ahead of a cheaper far one when the family named an area', async () => {
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return [
+          danceItem({
+            id: 1,
+            name: 'Dance: Acro',
+            venue: 'Ellesmere Cmty Rec Centre',
+            fee: '$50.00',
+          }),
+          danceItem({
+            id: 2,
+            name: 'Dance: Creative Movement',
+            venue: 'Jimmie Simpson Rec Centre',
+            fee: '$63.72',
+          }),
+        ];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'dance' },
+      {
+        ageMonths: [48],
+        client,
+        program: 'keyword',
+        keyword: 'dance',
+        preferCheap: true,
+        near: 'east end',
+        locate: async (label) => {
+          if (label === 'east end') return { lat: 43.66, lng: -79.33 };
+          if (label === 'Jimmie Simpson Rec Centre') return { lat: 43.66, lng: -79.34 };
+          if (label === 'Ellesmere Cmty Rec Centre') return { lat: 43.77, lng: -79.28 };
+          return null;
+        },
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks[0]?.venue).toBe('Jimmie Simpson Rec Centre');
+    expect(read.picks[0]?.name).toBe('Dance: Creative Movement');
   });
 
   it('falls through to web search when the catalog cannot be read', async () => {
