@@ -53,6 +53,13 @@ import { cachedLaneToolCall, laneToolCacheKey } from './lib/lane-tool-call.mjs';
 const WEB_TSCONFIG = join(REPO_ROOT, 'apps', 'web', 'tsconfig.json');
 const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
 const SKILL_PATH = join(REPO_ROOT, 'packages', 'agent', 'skills', 'email-alert-notice.md');
+const BODY_SKILL_PATH = join(
+  REPO_ROOT,
+  'packages',
+  'agent',
+  'skills',
+  'email-alert-notice-body.md',
+);
 const NOTICE_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'integrations', 'email-alert-notice.ts');
 
 register({ tsconfig: WEB_TSCONFIG });
@@ -105,7 +112,16 @@ function priced(model, input, output) {
   return (input * rate.input + output * rate.output) / 1_000_000;
 }
 
-async function dryRun({ agent, lane, skill, notice, judgeModel }) {
+function noticeSystem(agent, skill, bodySkill, fixture) {
+  if (fixture.body) return agent.joinedSystemText(skill.instructions, [bodySkill.instructions]);
+  return skill.instructions;
+}
+
+function noticeUserMessage(notice, facts, fixture) {
+  return notice.emailAlertNoticeUserMessage(facts, fixture.body ?? null);
+}
+
+async function dryRun({ agent, lane, skill, bodySkill, notice, judgeModel }) {
   const tool = {
     name: notice.EMAIL_ALERT_NOTICE_TOOL,
     description: notice.EMAIL_ALERT_NOTICE_TOOL_DESCRIPTION,
@@ -125,12 +141,13 @@ async function dryRun({ agent, lane, skill, notice, judgeModel }) {
       continue;
     }
     const facts = factsFor(notice, fixture);
-    const userMessage = notice.emailAlertNoticeUserMessage(facts);
+    const system = noticeSystem(agent, skill, bodySkill, fixture);
+    const userMessage = noticeUserMessage(notice, facts, fixture);
     const key = laneToolCacheKey({
       agent,
       lane,
       tag: evalRunTag(`email-alert-notice:${fixture.id}`),
-      system: skill.instructions,
+      system,
       userMessage,
       toolName: notice.EMAIL_ALERT_NOTICE_TOOL,
       toolSchema: notice.EMAIL_ALERT_NOTICE_TOOL_SCHEMA,
@@ -140,8 +157,7 @@ async function dryRun({ agent, lane, skill, notice, judgeModel }) {
     let row = 0;
     if (hit) writerHits += 1;
     else {
-      const input =
-        estimateTokens(skill.instructions) + estimateTokens(userMessage) + estimateTokens(tool);
+      const input = estimateTokens(system) + estimateTokens(userMessage) + estimateTokens(tool);
       row += priced(lane.model, input, notice.EMAIL_ALERT_NOTICE_MAX_TOKENS);
       writerCalls += 1;
     }
@@ -211,11 +227,12 @@ async function main() {
   const agent = await importTs(AGENT_SRC);
   const notice = await importTs(NOTICE_SRC);
   const skill = await agent.loadSkill(SKILL_PATH);
+  const bodySkill = await agent.loadSkill(BODY_SKILL_PATH);
   const lane = agent.pickLane(skill.meta.task);
   const judgeModel = await readJudgeModel();
 
   if (dry) {
-    console.info(await dryRun({ agent, lane, skill, notice, judgeModel }));
+    console.info(await dryRun({ agent, lane, skill, bodySkill, notice, judgeModel }));
     return;
   }
 
@@ -258,12 +275,13 @@ async function main() {
     }
 
     const facts = factsFor(notice, fixture);
-    const userMessage = notice.emailAlertNoticeUserMessage(facts);
+    const system = noticeSystem(agent, skill, bodySkill, fixture);
+    const userMessage = noticeUserMessage(notice, facts, fixture);
     const call = await cachedLaneToolCall({
       agent,
       lane,
       tag: evalRunTag(`email-alert-notice:${fixture.id}`),
-      system: skill.instructions,
+      system,
       userMessage,
       toolName: notice.EMAIL_ALERT_NOTICE_TOOL,
       toolDescription: notice.EMAIL_ALERT_NOTICE_TOOL_DESCRIPTION,
@@ -282,7 +300,7 @@ async function main() {
       results.push({ fixture, sent: null, why: 'malformed', failures: ['malformed answer'] });
       continue;
     }
-    const read = notice.readEmailAlertNotice(answer.data, facts);
+    const read = notice.readEmailAlertNotice(answer.data, facts, fixture.body ?? null);
     if ('refused' in read) {
       results.push({
         fixture,

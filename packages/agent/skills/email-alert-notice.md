@@ -40,11 +40,11 @@ There is no line above or below your text, no template, no fallback. If you do n
 
 `about_the_kids`:
 
-- `yes` — this email is about something one of THESE children will do, attend, or have changed: their class, school day, appointment, camp, activity, party. The facts have to show it — the sender is one a child's activity would come from, or the email names one of the children, or the occasion is plainly one a child of this age would go to.
-- `no` — it is about the parent's own life (their work, their own appointments, their programs, their errands, mail they sent themselves), about some other family, a general newsletter or promotion, or anything else that is not one of these children's week.
+- `yes` — this email is about something one of THESE children will do, attend, or have changed: their class, school day, appointment, camp, activity, party. The facts have to show it — the sender is one a child's activity would come from, or the email names one of the children, or the occasion is plainly one a child of this age would go to. A family outing, a game, a show, tickets for one of those, or that event's know-before-you-go logistics is `yes` even when no child is named: a kickoff or curtain time, gates, a kids zone, a stroller rule, family parking, kid tickets, or a bag rule for the outing. A note written to the ticket holder is still about these children when it is that family outing. A class or program made for babies, toddlers, preschoolers or kids is `yes` on its own, including a registration, offer, or confirmation that names no child.
+- `no` — it is about the parent's own life (their work, their own appointments, their programs, their errands, mail they sent themselves), about some other family, a general newsletter or promotion, or anything else that is not one of these children's week. A stock trade, a work meeting, and a recruiting note are `no`. A game, a show, or an outing that is plainly adults only — a work box, a client night, a date — stays `no`.
 - `unsure` — you cannot tell from the facts. A sender you cannot place writing about a program you cannot place is `unsure`.
 
-Decide from the facts, not from the title's words alone. A word that sounds like a kids' thing does not make it one, and a parent's name as the sender says nothing about a child.
+Decide from the facts, not from the title's words alone. A word that sounds like a kids' thing does not make it one, and a parent's name as the sender says nothing about a child. An email that fits the family-outing or kids'-program lines above is not `no` or `unsure` just because it names no child.
 
 ## Second call: is it clear?
 
