@@ -1,0 +1,22 @@
+{
+  "value": {
+    "joinPointer": null,
+    "reply": "It shares your inbox and calendar. I only keep kids' stuff, never send or edit.\n\nWant me to watch your Gmail and calendar for Maya's stuff?\n\nGoogle shows an unverified app screen. Tap Advanced, then continue.",
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "connectGoogle": null,
+    "claimsSaved": false,
+    "parentQuestion": true,
+    "questionAnswer": "It shares your inbox and calendar. I only keep kids' stuff, never send or edit.",
+    "asks": true
+  },
+  "latencyMs": 3667,
+  "usage": {
+    "input_tokens": 6343,
+    "output_tokens": 580,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

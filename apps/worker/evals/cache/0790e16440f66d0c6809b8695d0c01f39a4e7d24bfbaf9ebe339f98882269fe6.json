@@ -1,0 +1,17 @@
+{
+  "value": {
+    "asks": true,
+    "reply": "Got it — Maya is 6, in Toronto.\n\nWhat activities or classes is Maya doing right now?",
+    "claimsSaved": false,
+    "joinPointer": null,
+    "parentQuestion": false,
+    "connectorsOffered": []
+  },
+  "latencyMs": 3082,
+  "usage": {
+    "input_tokens": 8628,
+    "output_tokens": 497,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "value": {
+    "questionAnswer": "Google shares your whole inbox and calendar, and Hale only keeps kids' stuff. I never send mail or change events, and you can disconnect anytime.",
+    "reply": "Google shares your whole inbox and calendar, and Hale only keeps kids' stuff. I never send mail or change events, and you can disconnect anytime.\n\nWant me to watch Gmail and your calendar for the kids' stuff?\n\nGoogle shows an unverified app screen. Tap Advanced, then continue.",
+    "parentQuestion": true,
+    "asks": true,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "joinPointer": null,
+    "claimsSaved": false
+  },
+  "latencyMs": 3262,
+  "usage": {
+    "input_tokens": 2434,
+    "output_tokens": 538,
+    "cache_read_input_tokens": 6367,
+    "cache_creation_input_tokens": 0
+  }
+}
