@@ -327,6 +327,11 @@ export interface ColdStartProgress {
    * unset so the next text can retry.
    */
   findSearched?: boolean;
+  /**
+   * Class names and page refs already offered on this walk. A later find
+   * leaves them out so a too-far reply cannot repeat them.
+   */
+  offeredFinds?: string[];
 }
 
 /** How many times this ladder step was asked again after a non-answer. */
@@ -775,6 +780,7 @@ function decodeColdStart(value: unknown): ColdStartProgress | null {
     askOwed?: unknown;
     findPages?: unknown;
     findSearched?: unknown;
+    offeredFinds?: unknown;
   };
   if (
     row.step !== 'pick' &&
@@ -811,7 +817,27 @@ function decodeColdStart(value: unknown): ColdStartProgress | null {
       const findPages = decodeFindPages(row.findPages);
       return findPages.length > 0 ? { findPages } : {};
     })(),
+    ...(() => {
+      const offeredFinds = decodeOfferedFinds(row.offeredFinds);
+      return offeredFinds.length > 0 ? { offeredFinds } : {};
+    })(),
   };
+}
+
+function decodeOfferedFinds(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of value) {
+    if (typeof item !== 'string') continue;
+    const key = item.trim();
+    if (!key) continue;
+    const fold = key.toLowerCase();
+    if (seen.has(fold)) continue;
+    seen.add(fold);
+    out.push(key);
+  }
+  return out;
 }
 
 function decodeFindPages(value: unknown): { ref: string; url: string; title: string }[] {

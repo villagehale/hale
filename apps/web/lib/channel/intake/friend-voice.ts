@@ -3357,6 +3357,8 @@ export function judgeFriendReply(
   }
   const shape = v2ReplyShape(trimmed, input, options.lengthSettled === true);
   if (shape) return shape;
+  const unnamed = unnamedSearchFind(trimmed, input);
+  if (unnamed) return { ok: false, reason: 'topic', detail: unnamed };
   const answer = googleAnswerMiss(
     trimmed,
     input.step,
@@ -3426,6 +3428,44 @@ function v2ReplyShape(
     };
   }
   if (named.length > 2) return { ok: false, reason: 'invented', detail: 'more than two picks' };
+  return null;
+}
+
+function findLineFacts(lines: readonly string[]): { name: string; venue: string }[] {
+  const facts: { name: string; venue: string }[] = [];
+  for (const line of lines) {
+    try {
+      const row = JSON.parse(line) as { name?: unknown; venue?: unknown };
+      const name = typeof row.name === 'string' ? row.name.trim() : '';
+      if (!name) continue;
+      const venue = typeof row.venue === 'string' ? row.venue.trim() : '';
+      facts.push({ name, venue });
+    } catch {
+      // Prose map lines are not named-find JSON.
+    }
+  }
+  return facts;
+}
+
+/**
+ * After a live search that returned named classes, the reply names one of
+ * those classes and its venue. Checks Hale's own words against the find
+ * lines. Does not read the parent's message.
+ */
+function unnamedSearchFind(trimmed: string, input: FriendVoiceInput): string | null {
+  if (!threadOnboardingV2Enabled() || input.search?.ran !== true) return null;
+  const facts = findLineFacts(input.findLines);
+  if (facts.length === 0) return null;
+  const folded = trimmed.toLowerCase();
+  const named = facts.find((fact) => folded.includes(fact.name.toLowerCase()));
+  if (!named) return 'unnamed_find';
+  if (
+    named.venue &&
+    !named.name.toLowerCase().includes(named.venue.toLowerCase()) &&
+    !folded.includes(named.venue.toLowerCase())
+  ) {
+    return 'unnamed_venue';
+  }
   return null;
 }
 
@@ -5166,6 +5206,12 @@ export function retryProblem(
       }
       if (detail === 'too_many_bubbles') {
         return 'Too many bubbles. At most two picks, one line each, and one question. A blank line between bubbles. Write it again.';
+      }
+      if (detail === 'unnamed_find') {
+        return 'The search returned classes. Name one class from facts.findLines, and name its venue. Do not ask which part of the city they are in instead of naming a class. Write it again.';
+      }
+      if (detail === 'unnamed_venue') {
+        return 'Name the venue from that find line with the class. Write it again.';
       }
       if (intakeKatWalkEnabled()) {
         return "Leave the walk's next question out. One short question, in their words, about this connector only. Do not describe what is shared or kept.";

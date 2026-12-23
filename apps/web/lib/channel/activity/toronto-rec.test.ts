@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import artFixture from './fixtures/toronto-activenet-art.json';
 import musicFixture from './fixtures/toronto-activenet-music.json';
 import registeredSkateFixture from './fixtures/toronto-activenet-skate.json';
 import swimFixture from './fixtures/toronto-activenet-swim.json';
 import skateFixture from './fixtures/toronto-dropin-skate.json';
 import { createActivityFinder } from './lane';
+import { resetTorontoPlaceCache } from './toronto-place';
 import {
   type ActiveNetItem,
   type DropInLocation,
@@ -40,6 +41,21 @@ function danceItem(input: {
     total_open: 8,
   };
 }
+afterEach(() => {
+  resetTorontoPlaceCache();
+  vi.unstubAllGlobals();
+});
+
+function stubEmptyCityPlaces(): void {
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes('neighbourhoods-4326.geojson') || url.includes('FeatureServer/77/query')) {
+      return { ok: true, json: async () => ({ features: [] }) };
+    }
+    return { ok: false, json: async () => ({}) };
+  });
+}
+
 const QUERY = {
   subject: 'kids swimming lessons',
   window: null,
@@ -311,6 +327,7 @@ describe('City of Toronto recreation catalogs', () => {
   });
 
   it('ranks catalog picks by distance from the family area', async () => {
+    stubEmptyCityPlaces();
     const client: TorontoRecClient = {
       async activeNet() {
         return musicFixture.items as ActiveNetItem[];
@@ -342,6 +359,7 @@ describe('City of Toronto recreation catalogs', () => {
     if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
     expect(read.picks[0]?.url).toContain('202726');
     expect(read.picks[0]?.openings).toBe(8);
+    expect(read.picks[0]?.distanceKm).toEqual(expect.any(Number));
   });
 
   it('keeps adapted music for a 6-year-old and drops the under-6 section', async () => {
@@ -679,7 +697,101 @@ describe('City of Toronto recreation catalogs', () => {
     expect(read.picks.map((pick) => pick.name)).toEqual(['Acro Dance']);
   });
 
+  it('leaves out a class already offered and keeps a later unused one', async () => {
+    stubEmptyCityPlaces();
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return [
+          danceItem({
+            id: 1,
+            name: 'Dance: Hip Hop',
+            venue: 'Main Square Cmty Rec Centre',
+            fee: '$63.72',
+          }),
+          danceItem({
+            id: 2,
+            name: 'Dance: Creative Movement',
+            venue: 'Jimmie Simpson Rec Centre',
+            fee: '$62.00',
+          }),
+        ];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'dance' },
+      {
+        ageMonths: [48],
+        client,
+        program: 'keyword',
+        keyword: 'dance',
+        offered: ['Dance: Hip Hop'],
+        near: 'east end',
+        locate: async (label) => {
+          if (label === 'east end') return { lat: 43.66, lng: -79.33 };
+          if (label === 'Jimmie Simpson Rec Centre') return { lat: 43.66, lng: -79.34 };
+          if (label === 'Main Square Cmty Rec Centre') return { lat: 43.68, lng: -79.3 };
+          return null;
+        },
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks.map((pick) => pick.name)).toEqual(['Dance: Creative Movement']);
+    expect(read.picks[0]?.venue).toBe('Jimmie Simpson Rec Centre');
+    expect(read.picks[0]?.distanceKm).toEqual(expect.any(Number));
+  });
+
+  it('keeps the closest offered class when every remaining class was already offered', async () => {
+    stubEmptyCityPlaces();
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return [
+          danceItem({
+            id: 1,
+            name: 'Dance: Hip Hop',
+            venue: 'Main Square Cmty Rec Centre',
+            fee: '$63.72',
+          }),
+        ];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'dance' },
+      {
+        ageMonths: [48],
+        client,
+        program: 'keyword',
+        keyword: 'dance',
+        offered: ['Dance: Hip Hop'],
+        near: 'east end',
+        locate: async (label) => {
+          if (label === 'east end') return { lat: 43.66, lng: -79.33 };
+          if (label === 'Main Square Cmty Rec Centre') return { lat: 43.68, lng: -79.3 };
+          return null;
+        },
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks.map((pick) => pick.name)).toEqual(['Dance: Hip Hop']);
+    expect(read.picks[0]?.venue).toBe('Main Square Cmty Rec Centre');
+    expect(read.picks[0]?.distanceKm).toEqual(expect.any(Number));
+  });
+
   it('reads past the first eight keyword pages so a later class can be offered', async () => {
+    stubEmptyCityPlaces();
     const pages: number[] = [];
     const client: TorontoRecClient = {
       async activeNet(input) {
@@ -741,6 +853,7 @@ describe('City of Toronto recreation catalogs', () => {
   });
 
   it('keeps a nearer class ahead of a cheaper far one when the family named an area', async () => {
+    stubEmptyCityPlaces();
     const client: TorontoRecClient = {
       async activeNet() {
         return [
