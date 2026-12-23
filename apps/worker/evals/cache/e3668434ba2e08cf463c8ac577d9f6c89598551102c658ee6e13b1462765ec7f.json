@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_T6sra6KXOq-ko_UP_8rZsAs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Very common at 20 months — big language leaps and separation awareness often show up as a 2am wake-up.\n\nTonight, keep that check-in brief and boring: settle them quietly in the dark without picking them up to play or turning on lights.",
+        "citations": null,
+        "_gemini_signature": "Er8HCrwHAVjVB3sgJWBIgQ/iciee3wsFsQ4JklzcXH8lVzzwbG8TEopKWvv5xy5NQivlQYIF42yPOBtW4iqRlpmfk4m6oJxOd7dQGiNxtne9krdxil91P7Ucr+sYRVC1VqYIY8aFsdUMY9m7ZBCgvnTEhPcOSFFInSDY7aH111j5ZOmkjf79sYTFjrShUipx3Dgs4dqu97pklEzS5YqTUc3rdQsTB0727MYgqoRswrmofUlkA8ZJwAsM8dm3ZZyBFdTqkXzjKhGmG7xUbdhMjPwO+bu+ly6i61xfJcjDma2IuNSr4kFFmAu/88d+rJa9MofWhMl4rPq350oNjjVpQ2uEQFpcCZOFm2UdIsxdZ8lyzRz3ltQxD19mJH/Y1SGV1IOVQIUYLkJEsa3dHE6IjL9RROyZc9KMlh16YPbPQ4Vvs1mtkJ0wy5cl6dRY6mwgAYkFYTXubVwwUcbXfVrnF/YEhPEX4zbgkCRV5N2e1oHxWEe2EvnJRVkkcgfQp08e8UDKMLlre7UbyD3VSBdKq/ZiScQ+jx36w8Fo5QwfWU0ZHf+vmOLSR7+0qvUwzNN1mSVA0ueLe3lLftB0WmLqO0yHzFGcHPUKN5+iv6J9a/88lDU9liO0BknXkXPJ3Tzfw34xu60Fyq8UEx01SC5lCM8HqwTJ4v81VZgLhQlmf7nJaqQ0YF2xvP9aPfIUZ/PjieYvbEoqt3+HtqpNgKmxlpTdGPvxJFnj4lHO2FJJ4gLY07YA8Ca0ouUJ9hzDPOL6Jdx0RBNQQtwnHKjYdMgHf+3/FXHIDEh1yBfcbaKpd2rqKjhJi7xBZ0QbT/KN/AXvMiB2GiigpKR2021eJ2nHdhBrhMxcsZdpdv6l9TZ/cHJJu7SRob+j/rR1jKXDVmaPOQwsJePL/xahREfkT6uWS/NGXxPnh3f9mXlj7j5t4ablSyx16Y/lvZLxdpIBjx8NUWMbckVlpIflxINLwz1rOcrIKDm5F3o50uTv4SYpmfCr2j53mYg/RGBqMMGRu4VRxEfGMyTEWRXwoNS80FdehgJWvdOoK3D62BLwzctCWOdxMYTxw4ABcSTtM7+UDAlfVWdYgw4/8tl3lZC7h5tFRGh6YtvRLsPoBn0SlzNuk3r5pD5R0TTvqmJ1Fu6bVC5CO9F/aerXIz6uz6Lt4nTQZkSXdxNyUJ4KFN47GM5nWjY/0XT3bFKIMbcN8ktsdX/rg6TclTIiayqD48LIH5frlxReVZdvRS2okg4buZamG8GmYDyfTg25uP1SYckbryJC7z8="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2165,
+      "output_tokens": 249,
+      "candidate_tokens": 56,
+      "cache_read_input_tokens": 16554,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

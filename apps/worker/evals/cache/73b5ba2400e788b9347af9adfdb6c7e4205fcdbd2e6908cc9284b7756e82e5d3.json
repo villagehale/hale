@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_cqkra7L1F-uko_UP5fnMkAE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_1363540138059619452",
+        "name": "search_village",
+        "input": {
+          "window": "this week",
+          "query": "parent and tot swim",
+          "date": "2026-12-02"
+        },
+        "_gemini_signature": "Ev4KCvsKAVjVB3vDW98GyJivKHKKLtfpvPk7QKIX4tJGkePjq0E5eufpmxrpWfyP6mNYTjtsGRUYpC5S+1mujsTKU8+E8sbNg5nYrkRhEZoJNnvj56kPacn8dMmjf39EF/XAIBfiheyEUJgeymcdU+Pd1sSm60GiG43XalzkCxLlbRIQgwxGSrUJkh9ay6NCTeKe4udlzT6wC9Q427OoinQe1Mz4ibvqJZDbx8ySryIQB8f3imLnY+Ez6A6TLpfjoH7KjxpM4yR2ndA5abWlfqwSkDdCXgHM/JYFULZw1uiVcZvqWFy6xp935Ds9niXS2cTMerhosVsLBYoHByYlim8t+Mq3NKtoRAYpU8lRq5Cz56fNeImLUZp4pQGdS9n87c/7vCh5GTSUlY25ODUl9wEJO65rBpvdlF1ZvMUZfBsxP344E3iD+yo+R6w31IRuNpCPOikn3RxPNRUT5x5qqfnSA2R/a8k9oROt+EOV0GtkjUHPPAL7ADd6ujdeNbZH5hrvYK8eBiq1u+aSh+uk+lYTPSDeEK8pdLquTjLaE6ajuWVyMC8TGYe3LoV+1luTdY4uhTJXMAxov5dL/ArQTi0kVNFU8A6T/Wvmwv77EJ8r0EBXskn/uCnzyTAgAF/OZ9T3A6fSibHEPyyJh3wu3yNWYhy7S46RTIzb9MyrpykFe5LGXhgyclhjefLTUt4shxxoIf4GTFt5g0ZxVRd9PUXrN99NGYoe96jX9ru17risAnizriOGNfPLF/pdDcA2oPKFyiCJZwfZf+CbWCnDqGacVv3750+YFB/7JlLp2pL60Tp2SXrWWWqAlo1sewtfg9+RadgXoIUnCUPOHfncsoLEsckUv3udmoRcXv/kriwv+YwILCr+lTJb+Sa+OxyVvVibEPZCylhV1XqL2l7gnnqMlQhulvQ3ackabdY4GZ8yj/oEJb7e5BbIdUcJpZ/nu7FClWW+8uAGLBIxTadqtSyzS9XNYAcaFbcTLyidbqVjjOYygQbRP8+79XpQMsspSeFvmTuKj0mGsymgk1ef7n9bR2hIM1Si9I9EGjTMb05yGWBcGMGMYGqy1AwdxG0dkhDXHDHKug8gY6z1cc+VeGV2Vharml+BP+93aUUIHtBVd/2ezuRVftlbyj93eQ/d4D4U3RHdekvmoCVrYW+7jWdcgIgueIM+UmmQSUQ+tz1we3gwGtrFK48jdUKDUFd34xEITwqbWZr9yL5Z8fimzd8wjvBbodrjEMVfaSOX8d/YWmuIdQrQj28UuWXUvxeccFxLztOymYGb8FEU2714B+DoCHwI5ROoh9wHqexoPTqxvcwOWeOUlwmDIdqvy+ItIe2zr35HYjLRhMmIESptcyOgS8i4HgasHnfK4m5OoZKDOObKO+lduUW4uK7GGyQy7sC6teXD077qN6rfi4jxgAoLRz0CXgcVHbAVDRoCGCWmA9aLrmjLWCxkmxEtac40xOW3EslM43kiniNbj77Oj1cYU2zY/+cYqdUXTxYqTYaaubyyQFXoeX3oz9D69L48Vgy0PbpgFyXDfv0A4mhV56833kw9NlmAWb+vYPSB2sjvy1DBsZwUeS88+UUk3It+KKMpIgzqRsTcF/7/cQN89RRJ550zNjqWgls4ArY6QDa/wA2AmV6KsU2IAjuo68Q1N6DJzPBgaQVugoNE0EvkISK3iDqmjjPPgOOaOgS1VEJWPm546+YrsibHEJDkMpYSMeWfkPbq64sG0riN0ovGVDKT5q0bzKeoxqml4VTb480cMKHT6XpaXaLgQNddyfEOZf+n3FYa8bnJJUzZ/UQl66NUnWy1h/KX06u+xe2ODnAEB05gdxEGqdXozrC9A4KHW/rKkDQRypTvhAajag2FDag="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2356,
+      "output_tokens": 401,
+      "candidate_tokens": 44,
+      "cache_read_input_tokens": 18084,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2987
+}

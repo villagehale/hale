@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_36ora4vxE7LHxdIPyfGYyQw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "周日下午2点 Danforth Library 有 Toddler music circle，室内的，适合1到3岁，免费。[link-60f088]",
+        "citations": null,
+        "_gemini_signature": "ErsHCrgHAVjVB3tjSto6gWSvWqht2P0nTxcxOwRmKCk/9YgnEfZXU6jAjCFFwsoEYps+HQlPoeEDbbl7YxfWB8JhvS4rMNj544bmGIFUpO6hWAu6CQTE9rRyobJgQvFJDI2RL95MXvfKArcpDQCKpidauPmYZdcYrLjsCOEsyKOn3pEwGbw4HSxwPiXpc8ttBYQzQ2b+znSo6KQHyHKjiKfkqeS1vn/bwxKd/53f26XDwerh7kgsBuuFFO0ErhR83P13psg6CRJzTNc3FqegGEMp8sBOPYCyLPvUdEiTyaYI+0muGvBXoSJx5X4K/ZYVcC4Q3QROJ6Rhc0i45uSjOR1V0CjiDvwpJR5gYTwwnQqko94lUyxtWOU9ON2nP13vKSpDPKI6wLliPt3p9ruAjstIEpsok+JZ69jywKi5SArxCTCUHXZUUrOaacFNPF12cykLPT1PufogG8TS2vuDJAilnfSDXTprfB1ABCiBRc0YYsPZXGQe0ojaC9mH0rRKDNMFRpHGrKmf7AIASGOqLff1NFu7bAjrQwhFYMzRYK6IulDg3tf1SiWliBpM+8Zf/nMdpbUaBxVlUPV4Dc5wo2pFbJ4SY9+m3URmFekHdXtucZxXET0tZXOSqwdRoBbSb4JYBW5MpF+bVFraJVFfr9wu1vxNC+9xN+po+OxZfEqscVM5h2FNZjEuw/POyTCokbvcTRXwNuzLPvFq8ieDGXwP/7p8VlztItffEOMf9tnyTk16dvZIbKU5Z+4bMmNxGpecG23mIuRuIdQ142yu2GZEHcAM3IJFmnrpH7w1ykyXPMHQ88imJnhiEzDX/gyqeb2IXXi/j3EwCnHenlmOpHxDlqXCCBWYRtGe+NQXDsNol0LPCNr2O+79Bddu7jgGaeMvsg0EoSSQo9toV/dua/z7gAX9I5nL7jYQ8u/mPtsyoglkufXz+wnjeoQCBDqcykr7rcgJNdvOhDSimvUcAS42fnkviTZIYOYnOX/1AAexmBukEw8d1tApcscpQDks4r8LYIBb2h9cl9Rfd3HHCa+DwDFMasNrbs/rEufgKx0kG0cQaFnpSSQOesHf8Ozfzq1prWRFN8n4YUNMWbE+R54YvOFRBgi4gTGxDAnymvVS8FhKZ8etN0LcLC6GrN04X32HTSSlh6ISz2L+Hr0qqUOkETeiEdzYpt3ccv6c1dmcDpG/Gw5ZNIWcurFnUJ+kfga1ybxccsCIitoivEfUJOwxvmNMU6OJM+6PhAKlIhnPjpeSdXjgNG+Z14LJ2g=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2522,
+      "output_tokens": 260,
+      "candidate_tokens": 33,
+      "cache_read_input_tokens": 15746,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

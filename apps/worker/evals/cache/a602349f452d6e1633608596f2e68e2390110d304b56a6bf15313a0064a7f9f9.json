@@ -1,0 +1,32 @@
+{
+  "response": {
+    "id": "msg_gem_daora4jnIPih5NoPhoe40Q8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_5482660562970703782",
+        "name": "search_village",
+        "input": {
+          "subject": "toddler swimming"
+        },
+        "_gemini_signature": "EuUJCuIJAVjVB3s9VSjNO+ZJu8s97WjqUksid81NqmUVC6MRb/mIe2dM9674VNCP4Bkm2h/Yjorp6yjS1a05lUE7fWVCbneClTzlz4YInQLGc00bVI4QrtYS2rKHlkfkB89WxBr63xr3/6FS6AdH3gx1MiUBvdidZK0qBkiFamWe55vuh3pSgUj4AHWJiTCOwUEcgaAV9XZeMbOe2eJb4LyhLawZ/saOXrAZSxKArrJuLFaHuTWTMa3ZNNz35dharVYt3FjDKyHadyK4lpQbMwXws4CBgwAPwzM+BVPTz1SkWv3TgBxOgVtKHerU3exDxgH0u96dIk6PAcWoPpYdzFVuRzunTJWW/MXvaM4sn/9PS6nB2wmi3JdSb17SdMkOlCMBtuk+wXD3ks9tTtg1T+ftmPYGh9WuYJ+emFaei8R3F8dEKkYXM23g+tuVL+WUorPl+O9qnIDej29Ejj2POfffsMr1noto0Qd2uDOsq/HO4gDvPXpacPmWjyoES8WNi0B2zbt4kTSGJk/LQ6xHkQN+7C/A28kpjSc/t1GPueaLBPv67AtpxWOnFHK2zGa7zzomh6AT0sa7+ESazUfATQn3Rrj8jSCNAASwxE7wjCrs2f62fK/BcSmj3ZeGnJxCzjvPz/HI7e38vfhvwR5raX7WPp9iZMvfVRYzgJ5bEeTDj290Hy7vP0onOORKgCXfcHSBN+u3AEyE5YMmI69uepruusL5qPriIEOl96iX9zpTfeA/3EjGvV+iTByuc+CWhBLcTMQIyD7lzZymu/Iz0WUf3JgsAbD6uavx0up5PGjBNicf1vcvY7N+4NFgbtFvTiMcNiTCKndV5HHNgnL2NdzsTWH4nM1QZNMkJC5TWuWOdZsx1+Fu0XKJk+UpUBmdPeW/pWHBJP0qA1zyuPU1HRUFNgafN2dOsvQpIrjWIfScJqu2YDJddduHvoCABgE5I0wzUttBL9lNZ0bjXj9sS858pea7V8j0mRKUTnkV9TSTprazxb+3tr/3FQgLRAZZ2RJVvrzxgy2hbgVpwPLux8hWk59arrPUl2IXzXRmbYYlSdBWy6hly6Wa1qLj3qa59Ytui07HCZz/xNVq9Ya6csJXKahx1e4OHlaTLlVo0JuavP9yWcG/erHyJL1fsMLWGv8SlVTxLQCPwH14vSwETKcmHF3FqOOMOfNQlgFdmWtpLupZtDYTEOQp1hjwF+CVGfT4NIxdikw21mjItc/kkPDdM3T7apmnFM4A/PdNm2ewT40ROl4xWRx3PRE5IIK+r8l/GaLOxtbzCUQJ8Nm+efF5n+GqBtaqe+m68VX6e/0aa/pE0OH7GJm4JEMhFI/WpRyjJRMiCkprVrb8L7/lUN/BfLqsATk9qR1DXKDPKPdRUGWI4ahoIOgUcCp0p6eEIm7RAzgepDF9Gagvf2xZq7EueFlXnZGk8xfA5odzhKzlimuRkwPOmeoYSxvgjSMo+eD1yf4IFyLgmZ8QwQkAIdJNJh55039hg3qIPUs2G9vmDjxpB26TubhophiYKS6dPkqVqeDB6oJtlZmKQCl+SzqgxA7M69IZwKQA6by0ZvT4P6uCQP/BwSQAIfPK3Lt12o8LHlxKjFyT3DFzGgku8EA6t93z7nhvVD9sdAHnxzLgSxsdWzjqWVHjLp2PDIB+oqjCoWxUP/E="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2257,
+      "output_tokens": 287,
+      "candidate_tokens": 22,
+      "cache_read_input_tokens": 15746,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "value": {
+    "questionAnswer": "It shares your whole inbox and calendar, and I only keep the kids' stuff.",
+    "joinPointer": null,
+    "claimsSaved": false,
+    "reply": "It shares your whole inbox and calendar, and I only keep the kids' stuff.\n\nI never send mail or change events, and you can disconnect anytime.\n\nWant me to watch your Gmail and calendar for the kids' stuff?\n\nGoogle shows an unverified app screen. Tap Advanced, then continue.",
+    "parentQuestion": true,
+    "asks": true,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ]
+  },
+  "latencyMs": 3896,
+  "usage": {
+    "input_tokens": 6583,
+    "output_tokens": 671,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

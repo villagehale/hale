@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_pKora-CGHP-io_UP2-eO4AU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Story time and songs es el sábado 14 de nov a las 10:30 en Riverdale Library, gratis para niños de 2 a 5 años. [link-46ae38]\n\nFamily open gym es el sábado 14 de nov de 1:00 a 3:00 en Pape Recreation Centre, gimnasio bajo techo a $4 por niño de 1 a 6 años. [link-23b281]",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2686,
+      "output_tokens": 780,
+      "candidate_tokens": 101,
+      "cache_read_input_tokens": 15746,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

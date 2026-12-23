@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_CKora7fwEbOeytMP6aaCiAg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Toronto winter swim registration opens Tue Dec 8 at 7 a.m.",
+        "citations": null,
+        "_gemini_signature": "Et0ICtoIAVjVB3unjtmT7ZJbQeO6CJ6h0k/qXWCyIu7cXcMLpUK2YGHlXJEsq3uh5M2DEvw9wTJCvq73NhDlo24wa1EvixYBQ7WzIQqUR91b/kShd5Lip6WylJSaOMNT+mDSwp5A+KfEttVmMEqGanCYAoBxhYILzAGtK1HvQQYoTjIXu+Ce+RZlerKOenIKdrzHc5WxjQUs6pS5KHznNewiaxsvFFB3q5Er93NV89NbrR3BL3sVCguWeHT236T1yMY439ytdSdVDrtTwozQ9VNXnOFL0ARY289XA5sbUpH6H/xANnFcuO2+zfvSNWPzPzODNTcdFi4VloKDnZfUp05TD2c07/8T84G7WPSS2aNKfVIk9LLmhMlFh9V6KHOdtredSVCg+Vhrb1Qg0xKIFbLPFu3lp2uE075MLN+FDb0ksGUPSw8mX7bMMBCucoe/detwDiTvbeWuUBXNLIIHflQxYw0tYIr+2i+vznjkfgd+d57uNELuJuqcRzyr+E0jzxSta0JKdz4TwNKvZOIMbWqTSJQFqghMVr/xW0EQEaAppMjdXJOD5KEOuQxJ+qgSvbf6yv9+OJOz+LPhITXrYHgE4Q7BmNkT48NyMz4/Aqgm8aUFxPG+ryTypLRCRwZCyvo8l1qDencpRfj/cDz5C5aiKLt9UYsj1wXAUW2OBLK9mMIQotLogCG4TK9iJajciFTHJFD/9iGwnL3YVemS2HFOjodNZAmrOpxFueXSgYmcinnmiLyPpoHqOF5V6B7Rdoc4eZxlo9PKiCMtV45lr5y/NCx2DnBl9tJKUCJd32rIqoMof8ZxKaJSWbg1OYhyX3AOcKFEaG4JDEF/oApgMza7IdACilD/pmFRXcBI+LL9T+PNm4NIK5xqc5tDPujfi9TV9LFU1OprfgL/rI8469W+nfCy72UC+ayaYMRYX5srYp48WCTrDew2VCP5xd3J4NIWhvyWW8rdBphnwr8U84zmdvqBQ5A0zTYA+bUChl5CabMo+BUGbghUIrFawLt3qE9lEohZADFWmCiZ7iSG4vxVqT1MqWOR0TCtnC2N4ZE7YsJBe0NCkogU0MmhLZ2Gp7h8UAoqBEHiXB4mSjrh6q8x271tE6yiWIQw3t3yz6MNsOb6boxE3af/0HB9Gf24bJD1r/rNUrtLfC5M6pWoMwiiTGgvv0bAsYFJGb8LzGUHV7VrV/M+gNl5WSIv+l3RpIsET0gcXAQd4hW/VoYWc3w3viE394cN4ta95RTupVvFFp/CfeIrlkraNsK5hVXvDC0EWfO9DQlWO6Qul/fE9a4burjoFpaWK96tlHW33YLcTdwiVJ2hWrPm3E3nPVJVR8P2eKx/dyBdf9CMna9UFaOqNXpMaHYNY1wQ1ylVgef+2mxGFKulCatVaE9rFNsslLVjl5lYIW5YXuxw7ohX+cbvelFok6GrOar0CyBvlYlhAgeAL3BiuPHHwuwkE3O9aK0MNV/8UEvVGcNZNa1/aw=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 19875,
+      "output_tokens": 250,
+      "candidate_tokens": 17,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2076
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_DKsra7OEIbih5NoP3tmz6Ag",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I went through the winter listings for toddler gymnastics in Toronto and nothing is up yet.",
+        "citations": null,
+        "_gemini_signature": "EvsICvgIAVjVB3vpp4xrHTGztH6g/wJBVM3SA4RRvXOz7L8U8+WsQgoULAOMDqVcr+l1lQw6j0pLDp+0rK/ASDryyxZmjFfs5+evfI9DjPl0a2AWxNo8bvK14GqbSN2vEW8mCt5UccJy03sP/O/Xj7K78+OkuFzfH4FStD7+QKSC7dl+SkGEqSnqJdNWU/LzaP0Qj7VHMjVEEsKxYhRMhQppSgpSbEmSLpRu4jTbzA/z/amsho8HY4GQXnaHN4NJRHDDyhZKVEYdZkhfloodGJoxPKn1PZqB5scFmcJ7CK5YPdFvryNnhxbug/d/N4aTVQ7qKrccQWjqo8XfK4g8fZRLZi9pMjRWnAy6FsPkCC5R+Vb6u3yAPGWcyIFlxpmP5ckICzuhNvU2fVP0ZD/DAZqX/rHxuQvghWWf1tzMh2yH/12M/9SQy+L6LyY/CEukjzw1gue4DdC5CJuhNpUcZjnPOkgl8TRS5fD+gk0MXPB+bjqyxjhnyIkfeYy4W21+agCtBJzOPlYhQKUjsh0zFfFd22Zii21z44Hi62KCPq5pHDpDUVDYrqbBpgI9Clgw3DP38AAtkRktMi+eTP9qHdYRJnBbA2SRrTEv/NgpWbDh8tML0wJlMZ5F7vXJvhqMfzME9p3qUJRzcpfpDTfc55sAAact6wiKaeUK1pJxKnmuEagZetibJtl9pnuNyj64wGt87pyJ/sVvnONcvPVGT7uz6EXmj7Yjk8xWlh0pt/MFPyCDcQ39/CUlsDLtpi43o/0WVuv//7EXhuS+dIqjZDy330jNd9b3FRIOABG1YzLmaU6uVDFe2EiT+PIjP/G95ug46OhklwqMnHsh0TC12bN/v88Dcy2zJD6x5psRjFgUyW9t+BlmkefMcM8i7hFsHOPKRHaL1o0bF2UNjkbQUAnJlE3EBHB/Cd09zaAYSvyMiPOiwyD8XBX5/1MZ2SnQmKzvd9MbyNoxCE++gnZcevMvTCIebgPfq4QqFgAd1d14KmhrL0Z6eUYVEqiJxi6Mhr8JrYQC373fiOli69YigWIMndLaB9Crt2Fn3gHXap9g7AwFqw7GNIMwgp29zVNqF0Yr22Fj8tWnarkbjbm/tikf998QFETARYqJScOTZa98HqURBgBVoF6/nKxsgTup8BTOz5Z9DwyvX9VKRrpNyh+/5aOARHfZKWrxtRQnprVEJlf4ncLevj6vXkYcqK/85fK+Zv9tyr1/o5C45xZp8MTA8jLxs7yKcpin8xtvz7P6HfWDbaaRyIrGQuAyF70Ogm9cJUKJwFYhKSfea8CxSnDjbMIq3cLQQEY1HLpvtpdVat2DcB+S6nx27A7i2Q3Jc6GOLYJrKBXzR/FS9l99OSXVJ9JdDJF0ZWWeXdoqnVa9gYfb59/aFqucKpqc1pNI7BslHKZLB+4afNiJbZTlBX7YI4plGnJy5mPvU+4r2cQOHNWxLTOWcxJ6yRhHSoh4UL+oWfRQpY5/k3x6WcKMCGoPnJpz0gu55qzhBDFD12/UTa8HiZPVMgdqw/6Axg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2190,
+      "output_tokens": 260,
+      "candidate_tokens": 18,
+      "cache_read_input_tokens": 16090,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}
