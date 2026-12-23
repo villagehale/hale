@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason perfectly applies the rule for `notMineHints`, correctly identifying that a hotel stay without a child's name defaults to adult based on the provided hints.",
+    "score": 5
+  }
+}

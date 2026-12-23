@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly identifies the item as a restaurant booking, which fits the rule that the parent's own dinners or restaurant bookings are adult.",
+    "score": 5
+  }
+}

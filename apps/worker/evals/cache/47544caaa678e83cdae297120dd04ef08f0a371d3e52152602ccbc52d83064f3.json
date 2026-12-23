@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason is a short, accurate phrase that states what the item is and directly supports the 'kid' verdict based on the family outing rule.",
+    "score": 5
+  }
+}

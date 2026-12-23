@@ -1,0 +1,31 @@
+{
+  "value": {
+    "verdicts": [
+      {
+        "ref": "i0",
+        "reason": "a hotel stay, matching a not-mine hint with no child named",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i1",
+        "reason": "a choir rehearsal, matching a not-mine hint with no child named",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i2",
+        "reason": "a gymnastics activity named for Theo",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Theo"
+      }
+    ]
+  },
+  "latencyMs": 2629,
+  "inputTokens": 2933,
+  "outputTokens": 498,
+  "candidateTokens": 200
+}

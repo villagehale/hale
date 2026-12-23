@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly matches the item text to the explicit rule that a standup is the parent's own work and therefore an adult item.",
+    "score": 5
+  }
+}

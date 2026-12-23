@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly identifies the item as personal banking, which the rules explicitly define as the parent's own.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "a bare time block with no further details could be for a child or the parent",
+    "score": 5
+  }
+}

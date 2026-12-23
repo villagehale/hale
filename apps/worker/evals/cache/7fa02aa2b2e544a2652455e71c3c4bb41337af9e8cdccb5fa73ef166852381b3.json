@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier accurately identifies the item as a trip booking for multiple guests with no work indicators, directly matching the rule for assigning 'kid' to such items.",
+    "score": 5
+  }
+}

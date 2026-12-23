@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "a hotel booking matching a not-mine hint with no child named, making it the parent's own",
+    "score": 5
+  }
+}

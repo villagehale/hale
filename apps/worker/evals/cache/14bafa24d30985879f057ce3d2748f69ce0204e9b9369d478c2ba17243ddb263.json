@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier accurately identifies the item as a prompt to book a checkup and vaccines for a named child, which is explicitly defined as a kid item.",
+    "score": 5
+  }
+}

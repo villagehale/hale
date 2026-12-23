@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "A bare event title like 'Call' with no context or name could refer to an adult's phone call or a kid-related one, leaving it unsure.",
+    "score": 5
+  }
+}

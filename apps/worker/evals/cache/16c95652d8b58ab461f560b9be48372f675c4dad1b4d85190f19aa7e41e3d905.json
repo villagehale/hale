@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly identifies the item as a bare time block and applies the rule for 'unsure', keeping to a single concise clause.",
+    "score": 5
+  }
+}

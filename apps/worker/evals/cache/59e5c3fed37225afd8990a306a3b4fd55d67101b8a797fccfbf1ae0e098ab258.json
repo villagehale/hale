@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier accurately identifies the item as the parent's own car service appointment, which correctly makes it an adult item.",
+    "score": 5
+  }
+}

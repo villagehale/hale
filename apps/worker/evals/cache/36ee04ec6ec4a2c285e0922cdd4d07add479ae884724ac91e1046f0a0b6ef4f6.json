@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly applies the rule for unsure items, explaining that a bare activity without a name could belong to anyone.",
+    "score": 5
+  }
+}

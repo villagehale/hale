@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier accurately applied the trip rule, noting that a single-guest corporate travel booking is an adult's work trip, which justifies the verdict in a single, clear clause.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "a bare time block could be a placeholder for a child's event or the parent's own",
+    "score": 5
+  }
+}

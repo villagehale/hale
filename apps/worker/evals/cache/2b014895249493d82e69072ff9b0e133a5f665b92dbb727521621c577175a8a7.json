@@ -1,0 +1,73 @@
+{
+  "value": {
+    "verdicts": [
+      {
+        "ref": "i0",
+        "reason": "a hotel reservation with no guest count and no child named, so it could be a family trip or the parent's own",
+        "verdict": "unsure",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i1",
+        "reason": "a restaurant booking for two, which is the parent's own",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i2",
+        "reason": "a registration confirmation for a preschool swim class, which is a kid activity",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": null
+      },
+      {
+        "ref": "i3",
+        "reason": "an adult faith study group, which is the parent's own",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i4",
+        "reason": "a library program made for babies, which is a kid activity",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": null
+      },
+      {
+        "ref": "i5",
+        "reason": "a flight check-in with no guest count and no child named, so it could be a family trip or the parent's own",
+        "verdict": "unsure",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i6",
+        "reason": "a car service reminder, which is the parent's own",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i7",
+        "reason": "a playdate that names Wren",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": "Wren"
+      },
+      {
+        "ref": "i8",
+        "reason": "a clinic appointment reminder that names no one, so it could be a child's or the parent's",
+        "verdict": "unsure",
+        "proactive": false,
+        "childName": null
+      }
+    ]
+  },
+  "latencyMs": 15598,
+  "inputTokens": 3072,
+  "outputTokens": 927,
+  "candidateTokens": 373
+}

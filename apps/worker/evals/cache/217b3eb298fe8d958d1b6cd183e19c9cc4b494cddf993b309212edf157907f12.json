@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The item matches a `notMineHints` entry (a choir the parent sings in), making it the parent's own.",
+    "score": 5
+  }
+}

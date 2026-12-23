@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The item is personal banking, so the classifier correctly identifies it as the parent's own mortgage call and marks it `adult`.",
+    "score": 5
+  }
+}

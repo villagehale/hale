@@ -1,0 +1,24 @@
+{
+  "value": {
+    "verdicts": [
+      {
+        "ref": "i0",
+        "reason": "a work trip for a sales conference from a corporate travel desk",
+        "verdict": "adult",
+        "proactive": false,
+        "childName": null
+      },
+      {
+        "ref": "i1",
+        "reason": "a family hotel booking that names Wren and Theo",
+        "verdict": "kid",
+        "proactive": true,
+        "childName": null
+      }
+    ]
+  },
+  "latencyMs": 2786,
+  "inputTokens": 2936,
+  "outputTokens": 443,
+  "candidateTokens": 139
+}

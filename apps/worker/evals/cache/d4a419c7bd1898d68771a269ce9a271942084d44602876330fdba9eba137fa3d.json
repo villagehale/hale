@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly identifies the item as a job listing email and applies the rule that a job search is the parent's own.",
+    "score": 5
+  }
+}

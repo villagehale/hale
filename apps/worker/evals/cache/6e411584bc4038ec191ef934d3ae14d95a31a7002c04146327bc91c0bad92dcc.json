@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier's reason correctly and concisely identifies the item as a work offsite, which falls perfectly under the parent's own work rule for the `adult` verdict.",
+    "score": 5
+  }
+}

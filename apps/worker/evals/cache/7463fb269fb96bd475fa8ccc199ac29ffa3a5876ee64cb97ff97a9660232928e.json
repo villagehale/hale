@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "a bare initial with no other context could refer to either the parent or a child",
+    "score": 5
+  }
+}

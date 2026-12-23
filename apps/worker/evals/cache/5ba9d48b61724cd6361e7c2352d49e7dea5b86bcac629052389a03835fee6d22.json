@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "A coffee invitation sent by someone is clearly an adult's item, and the sender is an adult sharing the toddler's name, which the classifier correctly points out in one concise clause.",
+    "score": 5
+  }
+}

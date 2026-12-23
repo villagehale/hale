@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier accurately identifies the item as a bare time block or placeholder, matching the rule for unsure exactly in a single, well-formed clause.",
+    "score": 5
+  }
+}

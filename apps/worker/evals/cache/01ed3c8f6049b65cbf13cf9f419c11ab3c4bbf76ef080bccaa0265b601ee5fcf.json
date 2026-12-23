@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly identifies the item as a restaurant booking and maps it directly to the rule that restaurant bookings are the parent's own, keeping it concise and accurate.",
+    "score": 5
+  }
+}

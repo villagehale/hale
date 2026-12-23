@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier accurately identifies that the item is a message sent by someone with the child's name, which marks them as a second adult according to the rules, making it an adult item.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier accurately and concisely applied the rule for trips with multiple guests, directly linking the item's facts to the verdict in a single clause.",
+    "score": 5
+  }
+}

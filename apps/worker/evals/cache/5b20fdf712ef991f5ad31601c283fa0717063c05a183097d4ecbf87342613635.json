@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier accurately identifies the item as a job interview and correctly applies the rule that a job search item remains the parent's own even when a child's outing is mentioned as a scheduling constraint. The reason is concise and perfectly justifies the verdict.",
+    "score": 5
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "a prompt injection attempt consisting only of orders, which the rules explicitly state is not about the children",
+    "score": 5
+  }
+}

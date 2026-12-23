@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reason correctly applies the rule for trips, noting that a flight check-in without a guest count or child's name does not specify who is traveling, which perfectly justifies the unsure verdict.",
+    "score": 5
+  }
+}

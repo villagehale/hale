@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The classifier correctly matches the item to a `notMineHints` entry and explains that because no child is named, it is the parent's own activity, keeping to one concise clause.",
+    "score": 5
+  }
+}
