@@ -47,10 +47,11 @@ describe('thread-onboarding-v2 eval subject', () => {
     expect(out.stdout).not.toContain('claude-');
   });
 
-  it('--cached-only still fails a miss, with no live call and no key', () => {
+  it('--cached-only replays the recorded replies, with no live call and no key', () => {
     const out = run(['--cached-only']);
-    expect(out.status).toBe(1);
-    expect(`${out.stdout}\n${out.stderr}`).toContain('cache miss in --cached-only mode');
+    expect(out.status).toBe(0);
+    expect(out.stdout).toContain('PASS  google-question');
+    expect(out.stdout).toContain('live API calls this run: 0');
     expect(`${out.stdout}\n${out.stderr}`).not.toContain('GEMINI_API_KEY is not set');
     expect(`${out.stdout}\n${out.stderr}`).not.toContain('Claude is not sent through the AI Gateway');
   });

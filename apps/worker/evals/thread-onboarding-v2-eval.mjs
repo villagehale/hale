@@ -10,8 +10,8 @@
 // The flag is read through the product's own reader, never from process.env here, so
 // the operator turns it on for the run (with COLD_START_LADDER_ENABLED, the friend walk
 // it rides). The subject is the production parent reply: Gemini, gemini-4-hydrogen,
-// built the same way as the kat-reply eval. Recording is pending (VIL-721): CI does not
-// run this suite until its cache is committed.
+// built the same way as the kat-reply eval. The cache is committed, and CI
+// replays this suite cached-only.
 //
 //   THREAD_ONBOARDING_V2_ENABLED=true COLD_START_LADDER_ENABLED=true node evals/thread-onboarding-v2-eval.mjs --estimate
 //   THREAD_ONBOARDING_V2_ENABLED=true COLD_START_LADDER_ENABLED=true node evals/thread-onboarding-v2-eval.mjs --dry
