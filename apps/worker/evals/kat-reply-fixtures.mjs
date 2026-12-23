@@ -646,4 +646,4 @@ export const KAT_REPLY_FIXTURES = [
  * Cached-only skips a miss on these and fails if one is still cached. K1–K11
  * stay dark and keep their recordings. Remove an id after its live re-record
  * is committed. */
-export const KAT_REPLY_NEEDS_RERECORD = Object.freeze(['K12', 'K13', 'K14', 'K15', 'K16', 'K17']);
+export const KAT_REPLY_NEEDS_RERECORD = Object.freeze([]);

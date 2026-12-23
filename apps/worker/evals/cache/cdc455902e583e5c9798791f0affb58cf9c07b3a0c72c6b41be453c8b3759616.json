@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_fRQra8dlurLK0w_ksumAAw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Got it. Your calendar isn't connected, so I can't put that on your schedule.",
+        "citations": null,
+        "_gemini_signature": "EuYJCuMJAVjVB3sgwxdERfM32uA2eYovpcRcYl3xGLbShbNMt38TuzoxfN3T7rxKhPeW7yi1g+ZremnSZffJYiaLe3oRiGIQ63zS4mrWJgCfFA20sU0RFuUxzjk8oddnzxHZiNL03lj0Li2oC9gx9vAlW79FdENPNSqIaYdionZCXDN1On62En4TvVBqpKsUWBrBulEcskJ+1Pc8okX5p6u1jmwNdaaC1aeGYlCUyL6FYDwNfA/zy2nDlnlgmd5yAzhUwlsTKKRpqHp5y7R3542MXiTvnca737hf6eM/rbfigB7Je0EgTrY+XytICkdSkb+chPsPmBx/2XdG3XEjDFCDXboYopm1OIIO4Bs5tghNEoIejB4/Tc5983F/CTDNTNYyKArnjC+OZo74uX/nug+B+jnQpeuoyVyeG4WHe/o8Ci1FmQCdFmIDr7WVkXkyGZbArqzXwVNVKmHHScQVoyIkFOTSGB6+gR4rwmGC6Q4Ltl1X9DsyDFhi5CI2aTum8ZkUYUxCsJy+siCHO1WCJpqBbH3OUp0MVdkHVkNUlvGpohsNZyVGncAkZsnu+I/fcN4ufsvU70+ivpf0AmG2MphprA486gaT7iphKrzeUwssP++uh44drBaLXxA9/+Hg4JrQDvtrzYlsyy3nP/wipjo8avGtUtOtih5QhjTDdWRLKuRUseQ8GIJv9LBdBQvWhOKCyIC2UBEDqCEWaXwOAXG1yAkl6V82Y0OebLADOY6f+GTrD6A7Pe9qUXzfPUgHhmOFAOECQYV2LWzzwihwBWKU52x6fcdYZH8xCbON+i8976vUYdB08BKWaoWa3r1aF60fg/48BZEVeuznCJEQhqYJ7NV4lkT+BPTZ7T83oMLWIlfhbzNT9uDAgVXNU4JNsC8PtHYizoxYf7YH3Z3YvMZZUA79ylvBTCOYT5MS/XNEo95ATOl820HbKoAUzMU9kUzkvfUyZH6uIA+tIINpCMVIYlPQqz5oGgd3vmRwAFnOnbADz7gT2QcEwaiI6dg/p79l8w8HmAnIVxFLaBQkHKp78ICOHVviMjaz69aTfNc2GoJSi4RTSmcJ6ptJV32gY+YsEJFeQIoNstY6mc0nGj7sel4NF66d5oG6O7lHmF8aLabVAN7mIvgcvBn7XfDrwh0PBxIkh7kycxC4e//044TAAJK8Z4M0skzlqiCm2LaM2Osk0X70ZQkF/ohZQmLtkmOujnjzOfZ54sHwgvNPiA4KbGBd8VRFjVPvnwA4k5JgipokvZf/NiZlfIsFwc/+aKGujiy/osblTfF38ktPr0fyYpRDTs2osPZTRsFR3zmeptFNa+71WnFJsK3DkhEzMdcQGZ+XIKEhKZi/XO50e+yVH6aNT4ZimbaQ1gmnW/9XemYL10hHiOjtb5Q6rrBjnWrTqlwby/Ywln3O+KIWg8JPGh8M5glxxUxC+bOt656tvNlnoqiV9ourFaIaIR6SIZZt6Zy6nlXtA86jzsUYIzPan5gUgttK5IdYgWk14Rl0mJ9pCK8LEKR8JyS7qNNGgZU8E6qx6PJHJ1bEd1xJksb8buKXsJxAq8RJ4zLcLKV5IYI8gyjUgM52AYzCRWY4tCW8hMcCBn06k/IcBtF0yTmwoj4wrGyERGLwQiOkAC127Pz6CqMmNr4Tifjf4TJ2W+KYcHTdN0DO"
+      }
+    ],
+    "usage": {
+      "input_tokens": 19743,
+      "output_tokens": 298,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2418
+}

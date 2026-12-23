@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_vhMra47aJMyCytMPo6WTiQs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Toddler story time at Toronto Public Library is Saturday Dec 5 at 10:30am, and it fits both Mina and Jonah. [link-80a1f7]",
+        "citations": null,
+        "_gemini_signature": "EssHCsgHAVjVB3sRH08UrZ83tiN+KVDDE8RCIbxJm+6UwmgNV21YW+0lKm2bckNFCWehfwJmKOJ6TLe75H35yIwpLdUB2k5o8E9jobTmu6w7nMb8obT0O9bFoIJvEcBkcq4Xw8ipnRFsqfUK15Ls2x1bq4l5bFWLSLB8IuptEWPOVFXPM8BQ4R45E9NwSit0Q4kqyBScfE4KbUZIVWoCvs6SoCzVrRVMZVlc7XqZtGmmn9tw5KlcA9IoldmAwD6jF86bTQXZsgkCGmtIFv/HP6FK89/AgxYr+gBaGjKV7kfFV/dc7ZS5UqxASqLkoO9Op2G/8ekpYXogS70PMKICVs3H5lVPvtEenGB7tua3SgT4snEHRMiVVJ5WXpFJDVQBsAbw3lG0brKZ15t5ZqQG0Y/83nHkRDinK8DsEZ6ARGVZVxqRbBmYa2IE2+QYNMwgVfx8AnebAC8QP9AF136qYJ/mbRoGQrKFOxleRhPDQKynFzUaS0p2CG6G9mrfXUJwo5rMu3kLMdVhOOLl6ba6GmRSLYLu0Aeg7in1K3mi7ueK5UAiqeEIjbJjtzDrFGF6vV9yLr3A2kdgaKLdlmhaFlHGB3ppxXFvHyQKQwd/fgK6wQv0EA0y/+Dl7zI/ykgKFP2thgeIsgUjoxjzXTQTBV/QS5pkzvWzf9NWHa5bGY5DH9OdBqI+TL4oOTcgFUOa7sq8Wzaf+qgwyYOraUj9hTn6zasGObMMwjdtTiy7oSYfx4wiN/UIQXzMIwmWRnCJTGM2IPEwKcKRFn5w7wwXZc0l/jxw9LcAkwnmYBJiF6F+PzNrMiDjeE/WBfE9sB0E+E2KqZn2Vm1ptxBqKwcckEGDSb7LTCPAJur3zJbL9UxYAFNE6FcnPXOXdLWfl3M2H3d1z39MLEHK7Oq+IL2T+9vbPVLEAwliNUKIJEAH4SXeG4+wqhpNc7sg8S8epi338PXnZEU7Ffo8Gg/pmV8aBDuIPozRu9NqoSjbVRZvaV17q86ZodxRNgM96QUZTkYz6efphNJuedDo+N7Kn4c5MD8irMpV/GbBouqeeLbg6ZSb/dzpllyS4yXvDXQQKbPgEjJrblPRMfEjlaY6lbrcYUJN2yspU+rsthlYdh+3FVdB8DZS7nwbl66kQChL2/fuDPQUib5TxRunD72I/hVOkn+AWdAOX8swnkDq69+d73/5HV+6dm8Kvv2IpnLW/s++IkWOIOS7QpFc/BCQlqmWQdoSdXakahMeh/yU8pSVGYsOpZMTjPcKy6P/j7ZfO54BBisjlt1rv3GqIlydm0M="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2738,
+      "output_tokens": 291,
+      "cache_read_input_tokens": 17969,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2646
+}

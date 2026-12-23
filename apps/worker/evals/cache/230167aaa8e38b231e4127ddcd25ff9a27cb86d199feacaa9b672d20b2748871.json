@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_pBQra6XiML36ytMPn83ogA4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Parent and tot swim is on Saturday Dec 5 at 9:30am in Toronto, and it fits both Mina and Jonah. [link-c08a9e]",
+        "citations": null,
+        "_gemini_signature": "EvAJCu0JAVjVB3uotduDkcSCeZZQf/dO36KggdwE6LWt8bUO9jFcGYpHeBqMXQ4JIGXvhvmIv0o3ofQYwOu8yjEwFTM9uo3AvHQReo5ukl7GjK7fHWdnHwf3OOGEllLunYFBxu9WDgEPIn4eh1Or1IiANlehYy/Ib30hJnrke5rQu3JCgsMQe9QFbvOfjjdEpL4Ecvq12dabUPsl2WUJRC0cH21qUmnA1QUKqoiVvQkaOrxJGhrF2ucerX/irLstG9H41xWjzgMGi5kMOygBbP3L/4WvELAtq26umcuxAaJbGvWkIIqH/lj948yVh7/5sYRLTTkaWG9cYmZCom53biJhiV34rpvBxW000fo4SHU6okNK2c/hQkDToJpGs6iVwm5zhY4Zvv9ZkZyQBScZYe5H0+BQxoiNWPS6cg7gUPyUqLAMaZZpmVJVhSgR19u9Ql7Z+jQcGgYMpG20tHVdrkh6pUAbe53VwebcNdCUPT9YTzOWjd+gb+Mfr5kEsNjF71TqpR4YpUbRWoogh7XkfhXOuWUEDHQP9AjnquBnuafrWEh7pJupXWKWrEZT136qHrpZHPb02Dq/ZCxMxvlXkbGu5xW0Ijp5aWg7ImvlD9c5vk/VwTdKK0ScEHvkKEuiMB8aiMjFX85rsGZPTaXVXdAIlc4MqTkTljDRnqrjJ9CWZxhMzQqH3QQ8b2Y8ldHUTFB+Z4Ti1qy2l1N2p5wuHZfZxwPfzkMuZxQtRbe0wJGiyudds1q0RU2m5enmhWiWfGr4HhL26+mHUEjxq7Cwlb1lxjmr6tl+VRol0kSEyywbMwjP0NyatAy2D2YoDy/BRgkdUVYl6aj6zEHf075T1+VCVwQ02DuUehCQdH08WUWimNudN78yzdHViToYHD8kBqkud5Rf5KXMRMeQ9QYtBpdeD/2mZ/GjLp45TJXkyBYT1+2P0NXOD6gDPjzM6Au9DKk8aNPeRM+A+5u3H3vED/oVEIH+lYsglWNa+yWI+20Cuqnt0RHcpwXrmIfmFrZxHaRbAfBTGGlcQf3Xc8wiPZfiY2XeylexlwFgEBZNL8SH/k4WCuGKeSDqe4YAYTNdiwcRuNlInuVpLrCZiXO+5yYPaCixWdQID75MEEsrJlLz73r1OoW/bXXtw5hJiuF3DNJ1K84jBb+P5WmRPnojA+gE/91pcMsUc3VWu6M2TCW8Bj+SjDoJldKRugj8NRIuGVJdcAMuaoG10WsjPcGGc00ZKEytN5zQK1cJKie7922ze9sUJo+eFdDJQmVITPJFQIe7nIihOvefPGbAEvjHwc2Le13xcXT9sB+C64NiujxljpUb7s7t8c73o7jbmlUjrWhUQjdMN9d4ZedErLD6mnDYkpKi58nHv79o9sSYUOFJLnD+9hD2Mxq5LOtQ+KtkBEAAnAsxZmcrSIB/DP8Nw8y08hQN90Oyj6mZO/W52CMYM2MT0vG7VCOocmACkzMKk+VjUyTk81Aiguf3f/BuW98ucagHu2qKCxo3+4GhYlCvFJBpZuMPvCsXvI+DAylOHiDVvnrY5GSqogpAH6RFfkIYCHDwZvx1MxLYkyeAMtgYZitaO7UhH8I0eyxleKaGCwBeAMSDZ2UU/1Z9bF5U02QL/htL7ZIBg00GT7AWXAYcMhOfiLNFCzLjDbemzsNrxDhsWUfPbNTYdN5Iy8+y5SOpEQ=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2707,
+      "output_tokens": 364,
+      "cache_read_input_tokens": 17969,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2641
+}

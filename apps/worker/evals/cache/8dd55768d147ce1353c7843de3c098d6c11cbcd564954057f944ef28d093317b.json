@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply directly answers the question with the single best swim match grounded in the tool results, appropriately mentions the children it fits, and includes the link as specified by the rubric.",
+    "score": 5
+  }
+}

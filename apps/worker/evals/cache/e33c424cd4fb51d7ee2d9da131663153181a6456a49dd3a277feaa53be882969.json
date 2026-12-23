@@ -1,0 +1,42 @@
+{
+  "response": {
+    "id": "msg_gem_kBMra7_zFqXhytMPgs2TwQ0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_11511469549015110302",
+        "name": "lookup_week",
+        "input": {
+          "date": "2026-12-02"
+        },
+        "_gemini_signature": "EosGCogGAVjVB3sIwzEzPVa37P90qX/89e3PJdOivCB/Zps4PeKN+iRmxX4ZO8pyjZhEpJ3fsCRMeIzyqFfBX9eXPbd58a799K19eWsK17bsoa3TqAVyuom2v/F3e72lOqt/SJCikm2Sek0Bge/IP0MD6gcUoJhLFIxaYoadME9hejyLQ5U82EXigEsJic3WQVamsSqB71hUSFDievsBobMD75JaAYzfkxE2gc/d7QF9UCztj6rry8drMCeAwbiVfjLCY5LJWQ47r1uBNAzM66fatFkGaxmjUerGdIiBlmZXQkoFflzj2sq8XhRlmtK8FiR1kPQBZZPv4Dg1T3RB/4lvAXYMQmpAgomaqueBagjspDSTYSLm2WlgKJyPb42fpZFaTDLHRvCZLS8zFKAbDUR1CktAo/aMsc9vlrnQJhVGlCswKNe8aOhOQ0sIDmd7hClHGY0QIfOuZMjyaUk8ylVv54nb4PeoAnqHwLD3jTA6yp+rkVmfN21KZ32YSQLSI9PPK8OY7hEZCPv/KryGYnI0nN9dDjt67R1hIfPH7YZmjCyiFJaeX/n6XTsjaHb9Qo5oc2ZV1GOOnr8g5Ma/eDGkBzoY9e9fp1rXXz/zrru9s5U0C/q7oABc+dpSw8Z6k6b7oASPdN+yuokpPjky1Yf96G+2aEB1ZgazRsXFg5NmI7EQP3kbyFO/30HrnSMc3AU4mBadMtCQlu9X7SzySTZ8y0pNz1SvxEd+00nSeGtrRApY+ZqgBG4sb/xAr9j/m2FPm9UxyDPBPkhKrXVtQM0pe8Hwk36qCCTBSxDGg+6VcB3ZunN2CqXb42td1vDHFOnN9l4z7tXb8fF8tY7Eem5ak7PLUGbOFecTj0834KQJb+bOfVFuuQc5k8X9D3tcQqp6Lbe+RQ4vbCKkdRvbpikPJLT/ZncRb0wDRo1Ad+bn3TOBoPraFUeupJmcesqk2am+UItf8yqJm2q2/TgJ9iCt5eAEvf0CcrZGJqmEYyjLby6mAV9IA07NSawX8gzA218103mX9JkqLuii5V4="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_11511469549015109863",
+        "name": "search_village",
+        "input": {
+          "area": "Toronto",
+          "date": "2026-12-02",
+          "window": "this week"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2354,
+      "output_tokens": 275,
+      "cache_read_input_tokens": 17969,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2470
+}

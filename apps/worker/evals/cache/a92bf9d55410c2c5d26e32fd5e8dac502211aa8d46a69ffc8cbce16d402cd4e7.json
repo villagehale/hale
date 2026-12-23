@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_2RQra9DxHOu2xdIPnqjckA4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Parent and tot swim is Saturday Dec 5 at 9:30am, and it fits both Mina and Jonah. [link-c08a9e]",
+        "citations": null,
+        "_gemini_signature": "EssICsgIAVjVB3vmGnEISzGwBJ39rf6l8Fjq4CVN8PrIddQggIoNni6LLfycIU7tLeaHcs3Y//NVH0w4JpDYQEXkh2OdiDDerZbY13miQ+mH+kL0J84RnZPBqgO/kdmKb7HVSzQS9Ze4bHvJ1IdF9n5bLotkilnVHQV9RvmJeavGI1D+HoFuwqP3HJp7iq7Z5qEFs8BfQUNm8LXC39HiFG6PdaEzgoocRCd2a6RtrN8svU9ooC79FLvPc1Zj3mMt/RCDKKCwbZQHryG7GJkQkqdniCWGfE91KOxDvGLt/XfzLO+MK3tK7FB/tFOUiqRAwMKAf4fwCB7JE9TAJJ590jK145hvLFa41xc8SGrKgPaNEq35l7Xo2kpRpDK7kJokwNn/puzEavAVCei3w7VNhSFkchSpQFS/EG/reUGz3VD/XcIWa5Bi+GNH8dmHpI29pdJh4nBR8bDTD3I2y9Th1r0UMob0MfaSVKloYQJWhg98f7IkgmKH/9+3A4ERFFK6N086UG7FfglAViO+rMfCjwcSknB0zPhDUDF3MGkRWs12Ve93RSei4dzrDe9bS8hWRpsHwuvDoF9AgPPI7Ij1M33CFuvjsDKYvHMvuF4JYvv5oXyJIZxpnsUVP/nkavO9YhtN9jYovuWhWtrLY1qvXlsltkBBOzmTtxhSC6vsTrBnBvonQq/+ybN+DIoJlp/xSgH9Kv5lqU7i480xSL/szwm24XDE9/sOli1awFEfHOc0SvsTqE8b/ZWuWV2JTU/kRIJicpNtuxbJR/qPhQrUIb/iBMj7ANY+HO0kMIV2iYthjGRI5fBE5vsw4Xd5/4K5TqgyZZJo7UfXFXHtPUuy6T7KcinGmrPWHHglCe5FgBwrxs0UR273r9SI8FndbBNhksVTiUTnLu0GhrPP/l3JRtLZ5x9oxlAhejLbpWSbi3Fnd0pYxHiYx/b1Qzra19X1AMnkov+UwTgAwjOgRGj5kxJ+Ge31jPOphSBy3WzvnCeNDqTGK40prdrG/UyCFITpgn36w6O8q7JWED+tFpGXykh5Xp5ctUFV4d/Xw8/18mYdpd4YzPQRf5u9QQYJX9JQIu4Fw2es7kwN/G0Vp1u4W0nW/Vhx1omvauURr/JNThfSgl2/rhfHZwdt9YUR0HY0vjuPmCurKzdfyss48hMtZLxds7KxuVHI/00wvTuz1MW84cHa6gDy94yxWMR6TK40MZenlZ7tAZiWnNJoRbvZIF06FSR7JeC62N+x4zEJ07Ek2ogSaqiPZ7QiFoath7g6RHXxfevcEEhcwQu9+4ezNfsgzhTBR/JUYeJ552bk3XKnF1hE+1P9B0Mp/YIBaLtj+DVUNzRl/JAVjEqnWaNhgxX+Ith/Wfo2WTH5P1XPwZS7bTivBqwZQFa57my3DV6YIlKPf0FKdVs3K+aNjPiz9/tBLw7IcZx8QrxgrmPkS/7PgnAMVCVv9m+FBP7+9g=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2764,
+      "output_tokens": 312,
+      "cache_read_input_tokens": 17969,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2424
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_4RQra6ezGKyio_UPuaXC6QU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Toronto Winter 2027 swim registration opens Tue Dec 8 at 7 a.m.",
+        "citations": null,
+        "_gemini_signature": "ErYICrMIAVjVB3v7+31UPJHvMunNGr0cPUVems9SdnkW23N7yp/QHn8EF9qwPdruhKkH7i3YvfMJVFJZdGeXxvu6i/bAVA3C1+UHVkHLyVTHD3QuzWs3gWyW92VmHyAwcazZeDkeiHkEy+IMcLd/VMiHD2IrNO0MouMxF+iIioG8nhjji7Tz8l56ZUKBJm0ttNGI9FVU+TlzivFLJAnZ63UUKqpqyUZ/1K5H+vBw+7LaILpupMkml58xZVMOV0POVQR+0+0IXs/ZaA1Tx+Do7AfY4wwFMA7+GAzGBvG+j8gzTFJvRWyIvS6nMq0dRV7Vb1TA775+U47Qios6ZvxWIWql22boOjpNgfkHVibAywAqQ93VKQ479KL1MWta71SCvWmZAhXcyxtUbiAi2ggIcTARCOF3c6CoL8cMnV3lcPPW70SHQwNiUYClJLVNaWixCmmraySX9PqDPz8XaUHqMD6p6EXOQS7JWGY80NlDtcQM94Z4Hjd5Pdh9YOJwIPoF2me//phFfRBhiGhSJ0MtuIEp2OF4Ye21HnIjLeuQqkjBaeI8MRpeBidgiZbiEP8JRHJEXx/tMknlzMaav9hKTpmtiXtYzq5SOe3gP2BN59eFnqwiWzHpGEwltghMbI8BB2G1+iJyCMQroEPu1/FPDRVMYUQMW9QMaMb47x8gvdcNuAXvsed6Gbss+uvCdqhtfYv6sDnNpM8Zf4vftJSdvglGkSD/3q6bB+dqdRa3U0cMh1U8N88xtcqrXgfVNTMMCn6algi0nd6VS2xvSe/pNhZgAYQeYe04hbx0VdhcDjjCdQmpvMfFXjIYXKI132VqU0G18WwmLlpmZ3g+ztIQhJOR7lsfyP9J2sDOI925nhFr6mEqWKgww8GnmiIinOwe5wm+ZDha/FVIvkFsM5nEHb42Fdpc0pdKm6G0YAr0bg1CfOXpVqoFK0LCEac7/a/KSC+s1h+PhtoQF8eVfXWxyfN2pRmPsy6Tx+c46nY7eBbylwakbIEmOj+PN3poG6nY/mj7rOYbf86LVsqS0X55+I+J6uyBw2K2zHrks7no+/SLX2uFsvvwBlHK+LixeQfA1xMSXn3ZxoE/LCwcfTSTkJe5r6bhk8GnC6jIQMrrmsR1PClccKpg6cBXKrU0vSwtpMiK8QEw86u+sr8mdox1rIOZJ44lH8D0QFG2VI+vlsKLT1JFv8SMFyTOfzQ5L4NSWmkn9f/dzvLr3CriMGtMmwL4W3E3GitlhKeB1xtnUuQlNETAgmJR00kNm7VC5CZaVLepNtZvVM7+cOmAZq+tDCdiDLKbK+lcKGcRM2GMTQ5FeQbZNH3yTGfS9IsZn9QvfTa/Brxs6D3kt720fEObnZRdhJyUjbBV6caMEBN5eFE0Jr8xMEmRD0dX0xC+OPTQfWRPYpBW9d5HxYli0xIidRQhiIdC73wM2A=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 19760,
+      "output_tokens": 262,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1984
+}
