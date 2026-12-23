@@ -911,7 +911,7 @@ describe('the yes', () => {
   });
 
   it('an age the yes cannot confirm binds with a hold', async () => {
-    const f = await household();
+    const f = await household(48);
     await db.database
       .update(schema.children)
       .set({ dobPrecision: 'derived' })
@@ -935,7 +935,7 @@ describe('the yes', () => {
   });
 
   it('a first yes with a derived date binds with an age hold and does not ask for the date', async () => {
-    const f = await household();
+    const f = await household(48);
     await db.database
       .update(schema.children)
       .set({ dobPrecision: 'derived' })
@@ -1456,7 +1456,7 @@ describe('an ask with terms, after the flag goes off', () => {
   });
 
   it('a yes binds its terms and holds, and the run carries them', async () => {
-    const f = await household();
+    const f = await household(48);
     await db.database
       .update(schema.children)
       .set({ dobPrecision: 'derived' })
@@ -2953,5 +2953,212 @@ describe('words a site wrote, on the notice and the pick that follows it', () =>
     expect(seen.choices[0].label).toBe(withoutLinks(HOSTILE));
     expect(request.user).not.toContain('untrusted_');
     expect(request.system).not.toContain(PAGE_WORDS_HEADING);
+  });
+});
+
+describe('age fit recomputed before the checkout notice', () => {
+  const OPEN_NOW = new Date(NOW.getTime() - 60_000);
+  // Markham is 4 to 6. A derived date of 48 months straddles the minimum; 62 sits inside.
+  const BOUNDARY_MONTHS = 48;
+  const INSIDE_MONTHS = 62;
+
+  async function derivedHousehold(ageMonths: number) {
+    const f = await household(ageMonths);
+    await db.database
+      .update(schema.children)
+      .set({ dobPrecision: 'derived' })
+      .where(eq(schema.children.id, f.childId));
+    return f;
+  }
+
+  async function childDob(childId: string) {
+    const [row] = await db.database
+      .select({
+        dateOfBirth: schema.children.dateOfBirth,
+        dobPrecision: schema.children.dobPrecision,
+      })
+      .from(schema.children)
+      .where(eq(schema.children.id, childId));
+    if (!row) throw new Error('no child');
+    return row;
+  }
+
+  function holdAwareSweep() {
+    const inputs: BrowserUsePlanInput[] = [];
+    const notices: PlanOutcomeNotice[] = [];
+    const deps: PlanRunDeps = {
+      runner: {
+        run: vi.fn(async (input): Promise<BrowserUsePlanResult | BrowserUsePlanCheckpoint> => {
+          inputs.push(input);
+          const hold = input.binding?.approved.hold;
+          if (hold) {
+            return {
+              ...RUN_RESULT,
+              detail: hold,
+              cartDifferences: undefined,
+              cartTotalCents: 8488,
+            };
+          }
+          return { ...RUN_RESULT, detail: 'cart_mismatch' };
+        }),
+        release: vi.fn(async () => null),
+        settlePayment: vi.fn(),
+      },
+      notifyParent: vi.fn(async (notice: PlanOutcomeNotice) => {
+        notices.push(notice);
+        return 'sent' as const;
+      }),
+    };
+    return { deps, inputs, notices };
+  }
+
+  async function noticeFacts(notice: PlanOutcomeNotice) {
+    const written: PlanReplyFacts[] = [];
+    vi.stubEnv(HARDENING, '');
+    const notify = createPlanNotifier(db.database, {
+      writer: {
+        write: async (facts) => {
+          written.push(facts);
+          return null;
+        },
+      },
+      transport: { send: vi.fn() },
+      now: () => NOW,
+    });
+    await notify(notice);
+    return written[0];
+  }
+
+  it('a stated age stored after the offer and before the yes clears the age hold', async () => {
+    const f = await derivedHousehold(BOUNDARY_MONTHS);
+    const offerId = await askedAndSent(f, { planOpensAt: OPEN_NOW });
+    expect((await termsRow(offerId))?.shown.age.fit).toBe('unknown');
+    const inside = await household(INSIDE_MONTHS);
+    const stored = await childDob(inside.childId);
+    await db.database
+      .update(schema.children)
+      .set({ dateOfBirth: stored.dateOfBirth, dobPrecision: 'derived' })
+      .where(eq(schema.children.id, f.childId));
+    const turn = await yes(f, YES);
+    expect(turn.result.outcome).toBe('plan_approved');
+    expect((await termsRow(offerId))?.approved?.hold).toBeNull();
+    expect(turn.written.at(-1)?.terms?.hold).toBeNull();
+  });
+
+  it('a date of birth stored after the yes and before the notice clears the age hold', async () => {
+    const f = await derivedHousehold(BOUNDARY_MONTHS);
+    const offerId = await askedAndSent(f, { planOpensAt: OPEN_NOW });
+    await yes(f, YES);
+    expect((await termsRow(offerId))?.approved?.hold).toBe('age_unconfirmed');
+    const inside = await household(INSIDE_MONTHS);
+    const stored = await childDob(inside.childId);
+    await db.database
+      .update(schema.children)
+      .set({ dateOfBirth: stored.dateOfBirth, dobPrecision: 'exact' })
+      .where(eq(schema.children.id, f.childId));
+    // The yes was given while the date was still derived, so the grant did not list
+    // child_dob. The later exact date is typed only once that slot is on the grant.
+    const [consent] = await db.database
+      .select({
+        id: schema.authorizedSignupConsents.id,
+        fieldsAllowed: schema.authorizedSignupConsents.fieldsAllowed,
+      })
+      .from(schema.authorizedSignupConsents)
+      .where(eq(schema.authorizedSignupConsents.familyId, f.familyId));
+    if (!consent) throw new Error('no consent');
+    if (!consent.fieldsAllowed.includes('child_dob')) {
+      await db.database
+        .update(schema.authorizedSignupConsents)
+        .set({ fieldsAllowed: [...consent.fieldsAllowed, 'child_dob'] })
+        .where(eq(schema.authorizedSignupConsents.id, consent.id));
+    }
+    const { deps, inputs, notices } = holdAwareSweep();
+    await sweep(deps, new Date(NOW.getTime() + 60_000));
+    expect(
+      inputs.find((item) => item.correlationId === offerId)?.binding?.approved.hold,
+    ).toBeNull();
+    expect((await termsRow(offerId))?.approved?.hold).toBeNull();
+    const notice = notices.find((item) => item.offerId === offerId);
+    if (!notice) throw new Error('no notice');
+    expect(notice.detail).not.toBe('age_unconfirmed');
+    expect(notice.terms?.shown.age.fit).toBe('in_band');
+    expect(notice.terms?.approved?.hold).toBeNull();
+    const facts = await noticeFacts(notice);
+    expect(facts?.run?.detail).not.toBe('age_unconfirmed');
+    expect(facts?.terms?.ageFit).toBe('in_band');
+    expect(facts?.terms?.hold).toBeNull();
+    expect(facts?.terms?.unread ?? []).not.toContain('age');
+  });
+
+  it('a stated age stored after the yes and before the notice clears the age hold', async () => {
+    const f = await derivedHousehold(BOUNDARY_MONTHS);
+    const offerId = await askedAndSent(f, { planOpensAt: OPEN_NOW });
+    await yes(f, YES);
+    expect((await termsRow(offerId))?.approved?.hold).toBe('age_unconfirmed');
+    const inside = await household(INSIDE_MONTHS);
+    const stored = await childDob(inside.childId);
+    await db.database
+      .update(schema.children)
+      .set({ dateOfBirth: stored.dateOfBirth, dobPrecision: 'derived' })
+      .where(eq(schema.children.id, f.childId));
+    const { deps, inputs, notices } = holdAwareSweep();
+    await sweep(deps, new Date(NOW.getTime() + 60_000));
+    expect(
+      inputs.find((item) => item.correlationId === offerId)?.binding?.approved.hold,
+    ).toBeNull();
+    const notice = notices.find((item) => item.offerId === offerId);
+    if (!notice) throw new Error('no notice');
+    expect(notice.detail).not.toBe('age_unconfirmed');
+    const facts = await noticeFacts(notice);
+    expect(facts?.run?.detail).not.toBe('age_unconfirmed');
+    expect(facts?.terms?.ageFit).toBe('in_band');
+    expect(facts?.terms?.hold).toBeNull();
+  });
+
+  it('a date of birth stored after the run and before the notice clears the age hold', async () => {
+    const f = await derivedHousehold(BOUNDARY_MONTHS);
+    const offerId = await askedAndSent(f, { planOpensAt: OPEN_NOW });
+    await yes(f, YES);
+    expect((await termsRow(offerId))?.approved?.hold).toBe('age_unconfirmed');
+    const { deps, notices } = holdAwareSweep();
+    await sweep(deps, new Date(NOW.getTime() + 60_000));
+    const stopped = notices.find((item) => item.offerId === offerId);
+    if (!stopped) throw new Error('no notice');
+    expect(stopped.detail).toBe('age_unconfirmed');
+    const inside = await household(INSIDE_MONTHS);
+    const stored = await childDob(inside.childId);
+    await db.database
+      .update(schema.children)
+      .set({ dateOfBirth: stored.dateOfBirth, dobPrecision: 'exact' })
+      .where(eq(schema.children.id, f.childId));
+    const facts = await noticeFacts(stopped);
+    expect(facts?.run?.detail).not.toBe('age_unconfirmed');
+    expect(facts?.terms?.ageFit).toBe('in_band');
+    expect(facts?.terms?.hold).toBeNull();
+    expect(facts?.terms?.unread ?? []).not.toContain('age');
+    expect((await termsRow(offerId))?.approved?.hold).toBeNull();
+    expect((await termsRow(offerId))?.shown.age.fit).toBe('in_band');
+  });
+
+  it('an age that is still unknown keeps the hold and the checkout notice', async () => {
+    const f = await derivedHousehold(BOUNDARY_MONTHS);
+    const offerId = await askedAndSent(f, { planOpensAt: OPEN_NOW });
+    await yes(f, YES);
+    expect((await termsRow(offerId))?.approved?.hold).toBe('age_unconfirmed');
+    const { deps, inputs, notices } = holdAwareSweep();
+    await sweep(deps, new Date(NOW.getTime() + 60_000));
+    expect(inputs.find((item) => item.correlationId === offerId)?.binding?.approved.hold).toBe(
+      'age_unconfirmed',
+    );
+    expect((await termsRow(offerId))?.approved?.hold).toBe('age_unconfirmed');
+    const notice = notices.find((item) => item.offerId === offerId);
+    if (!notice) throw new Error('no notice');
+    expect(notice.detail).toBe('age_unconfirmed');
+    expect(notice.terms?.shown.age.fit).toBe('unknown');
+    const facts = await noticeFacts(notice);
+    expect(facts?.run?.detail).toBe('age_unconfirmed');
+    expect(facts?.terms?.ageFit).toBe('unknown');
+    expect(facts?.terms?.hold).toBe('age_unconfirmed');
+    expect(facts?.terms?.unread).toContain('age');
   });
 });

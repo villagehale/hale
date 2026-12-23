@@ -64,7 +64,7 @@ function amountFor(
 }
 
 function holdFor(
-  input: BindInput,
+  input: { shown: SignupTermsShown; ageFit: AgeEligibility },
   picked: SignupTermsShown['sessions'],
   sessions: readonly SignupTermsApprovedSession[],
 ): SignupTermsHold | null {
@@ -76,6 +76,30 @@ function holdFor(
   if (input.ageFit === 'unknown') return 'age_unconfirmed';
   if (hasUnstatedPrice(sessions)) return 'price_unstated';
   return required === 'no' ? null : 'prerequisite_unconfirmed';
+}
+
+/**
+ * The hold after a later age check. A fit that is now in band drops `age_unconfirmed`
+ * and keeps any other hold the yes already bound. An age that is still unknown keeps
+ * the hold the yes already bound. An age that does not fit keeps the cautious age hold.
+ */
+export function holdAfterAgeFit(
+  shown: SignupTermsShown,
+  approved: SignupTermsApproved,
+  ageFit: AgeEligibility,
+): SignupTermsHold | null {
+  const picked = shown.sessions.filter((session) =>
+    approved.sessions.some((bound) => bound.sessionId === session.sessionId),
+  );
+  if (ageFit === 'in_band') {
+    if (approved.hold !== 'age_unconfirmed' && approved.hold !== null) return approved.hold;
+    return holdFor({ shown, ageFit }, picked, approved.sessions);
+  }
+  // A later check that cannot confirm the age keeps the hold the yes already bound.
+  // It does not add age_unconfirmed to a plan whose yes bound no age hold.
+  if (ageFit === 'unknown') return approved.hold;
+  if (approved.hold === null || approved.hold === 'age_unconfirmed') return 'age_unconfirmed';
+  return approved.hold;
 }
 
 export function bindApproval(input: BindInput): BindResult {

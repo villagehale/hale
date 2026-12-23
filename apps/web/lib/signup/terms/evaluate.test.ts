@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { keepPageQuote, readCourseTerms, residencyFor } from './evaluate';
+import { ageFitFromStored, keepPageQuote, readCourseTerms, residencyFor } from './evaluate';
+import { signupTermsShownSchema } from './store';
 
 const fixture = (name: string) =>
   readFileSync(join(__dirname, '../../channel/spots/fixtures', name), 'utf8');
@@ -96,6 +97,67 @@ describe('readCourseTerms', () => {
   it('a derived birth date is unknown', () => {
     const got = read('2021-01-01', 'derived');
     expect(got.ok && got.terms.age.fit).toBe('unknown');
+  });
+
+  it('a stored derived age entirely inside the band is in band', () => {
+    const got = read('2021-01-01');
+    expect(got.ok).toBe(true);
+    if (!got.ok || !got.terms.age.rule) return;
+    expect(
+      ageFitFromStored(
+        got.terms.age.rule,
+        { id: 'c-1', dateOfBirth: '2021-01-01', dobPrecision: 'derived' },
+        { now, timeZone },
+      ),
+    ).toBe('in_band');
+  });
+
+  it('a stored derived age that straddles the band stays unknown', () => {
+    const got = read('2022-02-01');
+    expect(got.ok).toBe(true);
+    if (!got.ok || !got.terms.age.rule) return;
+    expect(
+      ageFitFromStored(
+        got.terms.age.rule,
+        { id: 'c-1', dateOfBirth: '2022-02-01', dobPrecision: 'derived' },
+        { now, timeZone },
+      ),
+    ).toBe('unknown');
+  });
+
+  it('loaded terms keep the ActiveNet day the offer used', () => {
+    const parsed = signupTermsShownSchema.parse({
+      v: 1,
+      read: 'page_text',
+      program: { courseIds: ['c-1'], name: 'Gymnastics - Beginner' },
+      residency: 'unknown',
+      age: {
+        fit: 'unknown',
+        band: 'Age at least 6 yrs but less than 13 yrs',
+        rule: {
+          MinAge: 6,
+          MinAgeMonths: null,
+          MaxAge: 12,
+          MaxAgeMonths: null,
+          StartDateValue: '2026-12-23T16:00:00',
+          asOf: 'today',
+        },
+      },
+      prerequisite: { required: 'no', quote: null },
+      refund: null,
+      currency: 'cad',
+      countsAgainstSeason: false,
+      priorChargeUnknown: false,
+      sessions: [
+        {
+          sessionId: 's-1',
+          rates: [{ rate: 'flat', cents: 0 }],
+          tax: 'included',
+          source: 'page_quote',
+        },
+      ],
+    });
+    expect(parsed.age.rule?.asOf).toBe('today');
   });
 
   it('a stale age-rule date on the page does not move a child who is in band', () => {

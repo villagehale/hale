@@ -127,6 +127,7 @@ import { answerPendingLoginSave } from '~/lib/signup/login-save';
 import type { SignupLoginSaveReader } from '~/lib/signup/login-save-reader';
 import type { PlanPrepWriter } from '~/lib/signup/plan/prep';
 import type { SignupRunDeps } from '~/lib/signup/run';
+import { rememberVolunteeredBirthDates } from '~/lib/signup/terms/remember-exact-dob';
 import { bodyWithoutTextStartToken } from '~/lib/text-start/grammar';
 import type { TextStartJoinOutcome } from '~/lib/text-start/join';
 import { rememberTextStart } from '~/lib/text-start/store';
@@ -5393,6 +5394,21 @@ async function runColdStartTurn(
       now,
     );
     return { status: 'ignored', reason: 'no_open_conversation' };
+  }
+  if (inbound.body.trim()) {
+    try {
+      await rememberVolunteeredBirthDates(database, {
+        familyId,
+        parentUserId: userId,
+        text: inbound.body,
+        now,
+      });
+    } catch (err) {
+      console.warn(
+        { reason: err instanceof Error ? err.name : 'unknown' },
+        'intake: birth date not stored',
+      );
+    }
   }
   // An owed map is not a legacy pick question. The six-hour pick expiry must
   // not close the session before the map is retried.

@@ -5,6 +5,7 @@ import { type BookMe4Model, fragment, readCourseModel } from '~/lib/channel/spot
 import { sanitizeSpotUrl } from '~/lib/channel/spots/url';
 import { hasLinkShape, noteLinkGate } from '~/lib/format/link-shape';
 import { dayKeyIn, zonedLocalInstant } from '~/lib/plan/spine';
+import { AGE_TOLERANCE_MONTHS } from '~/lib/registration/match-registration-windows';
 
 /**
  * VIL-338 · what a bound course page says, and which single truthful sentence the
@@ -499,6 +500,90 @@ export function ageEligibilityOnDay(
   return (lower === null || months >= lower) && (upper === null || months <= upper)
     ? 'in_band'
     : 'outside_band';
+}
+
+function bandBounds(facts: CourseFacts): { lower: number | null; upper: number | null } | null {
+  const lower = facts.MinAge == null ? null : facts.MinAge * 12 + (facts.MinAgeMonths ?? 0);
+  const upper =
+    facts.MaxAge == null
+      ? null
+      : facts.MaxAge * 12 + (facts.MaxAgeMonths ?? ASSUMED_MAX_AGE_MONTHS_COMPONENT);
+  if (lower === null && upper === null) return null;
+  return { lower, upper };
+}
+
+/**
+ * A stated age is stored as a derived midpoint. The whole ±6 month range has to sit
+ * inside the band before the fit is `in_band`, and entirely outside before it is
+ * `outside_band`. A range that straddles a bound stays unknown.
+ */
+function derivedFitAtMonths(
+  months: number,
+  bounds: { lower: number | null; upper: number | null },
+): AgeEligibility {
+  if (Number.isNaN(months)) return 'unknown';
+  const low = months - AGE_TOLERANCE_MONTHS;
+  const high = months + AGE_TOLERANCE_MONTHS;
+  const inside =
+    (bounds.lower === null || low >= bounds.lower) &&
+    (bounds.upper === null || high <= bounds.upper);
+  if (inside) return 'in_band';
+  const outside =
+    (bounds.lower !== null && high < bounds.lower) || (bounds.upper !== null && low > bounds.upper);
+  return outside ? 'outside_band' : 'unknown';
+}
+
+function unanimousAge(fits: readonly AgeEligibility[]): AgeEligibility {
+  if (fits.length === 0) return 'unknown';
+  if (fits.every((fit) => fit === 'in_band')) return 'in_band';
+  if (fits.every((fit) => fit === 'outside_band')) return 'outside_band';
+  return 'unknown';
+}
+
+/**
+ * The age check once a stored date or stated age is on the child row. An exact date
+ * uses the same check as the offer. A derived date can confirm a fit only when the
+ * stated-age range is entirely inside the band.
+ */
+export function ageEligibilityStored(
+  facts: CourseFacts,
+  child: PrepChild,
+  ctx: { now: Date; timeZone: string },
+): AgeEligibility {
+  if (child.dobPrecision === 'exact') return ageEligibility(facts, child, ctx);
+  if (child.dobPrecision !== 'derived') return 'unknown';
+  const bounds = bandBounds(facts);
+  if (!bounds) return 'unknown';
+  const start = zonedNaiveInstant(facts.StartDateValue, ctx.timeZone);
+  if (start === null) return 'unknown';
+  const startDay = dayKeyIn(start, ctx.timeZone);
+  const days = [dayKeyIn(ctx.now, ctx.timeZone), startDay, `${startDay.slice(0, 4)}-12-31`];
+  return unanimousAge(
+    days.map((day) =>
+      derivedFitAtMonths(ageInMonths(child.dateOfBirth, calendarNoon(day)), bounds),
+    ),
+  );
+}
+
+/** The stored-age check on the one day an ActiveNet rule named. */
+export function ageEligibilityStoredOnDay(
+  facts: CourseFacts,
+  child: PrepChild,
+  dayKey: string,
+): AgeEligibility {
+  if (child.dobPrecision === 'exact') return ageEligibilityOnDay(facts, child, dayKey);
+  if (child.dobPrecision !== 'derived') return 'unknown';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dayKey)) return 'unknown';
+  const at = calendarNoon(dayKey);
+  const year = Number(dayKey.slice(0, 4));
+  const month = Number(dayKey.slice(5, 7));
+  const day = Number(dayKey.slice(8, 10));
+  if (at.getFullYear() !== year || at.getMonth() !== month - 1 || at.getDate() !== day) {
+    return 'unknown';
+  }
+  const bounds = bandBounds(facts);
+  if (!bounds) return 'unknown';
+  return derivedFitAtMonths(ageInMonths(child.dateOfBirth, at), bounds);
 }
 
 export interface AgeVerdict {
