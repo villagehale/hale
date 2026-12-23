@@ -1,0 +1,26 @@
+{
+  "value": {
+    "activities": [
+      {
+        "child": "Maya",
+        "activity": "natation",
+        "when": "le samedi"
+      }
+    ],
+    "parentQuestion": false,
+    "joinPointer": null,
+    "asks": true,
+    "connectorsOffered": [],
+    "claimsSaved": false,
+    "language": "fr",
+    "activitiesNone": false,
+    "reply": "Super pour la natation le samedi!\n\nEt comment je t'appelle?"
+  },
+  "latencyMs": 2657,
+  "usage": {
+    "input_tokens": 12973,
+    "output_tokens": 444,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

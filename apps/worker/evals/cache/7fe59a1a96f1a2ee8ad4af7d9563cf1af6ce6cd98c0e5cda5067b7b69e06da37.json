@@ -1,0 +1,21 @@
+{
+  "value": {
+    "reply": "Google shares your inbox and calendar, and I only use Maya's stuff.\n\nWant me to watch your Gmail and calendar for Maya's stuff?\n\nGoogle shows an unverified app screen. Tap Advanced, then continue.",
+    "parentQuestion": true,
+    "claimsSaved": false,
+    "joinPointer": null,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "asks": true,
+    "questionAnswer": "Google shares your inbox and calendar, and I only use Maya's stuff."
+  },
+  "latencyMs": 3902,
+  "usage": {
+    "input_tokens": 10750,
+    "output_tokens": 850,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

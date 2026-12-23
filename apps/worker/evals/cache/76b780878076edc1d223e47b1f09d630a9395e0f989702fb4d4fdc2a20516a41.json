@@ -1,0 +1,21 @@
+{
+  "value": {
+    "asks": true,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "questionAnswer": "Google shares your whole inbox and calendar, though I only use kid stuff.",
+    "joinPointer": null,
+    "claimsSaved": false,
+    "parentQuestion": true,
+    "reply": "Google shares your whole inbox and calendar, though I only use kid stuff.\n\nWant me to watch Gmail and your calendar for the kids' stuff?\n\nGoogle shows an unverified app screen. Tap Advanced, then continue."
+  },
+  "latencyMs": 3701,
+  "usage": {
+    "input_tokens": 10749,
+    "output_tokens": 745,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

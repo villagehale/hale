@@ -1,0 +1,17 @@
+{
+  "value": {
+    "connectorsOffered": [],
+    "parentQuestion": false,
+    "joinPointer": null,
+    "asks": true,
+    "reply": "Got it, Maya is 6.\n\nThere's a swim at the rec centre for ages 6-8 on Saturdays at 10:00.\n\nWhat is she doing now?",
+    "claimsSaved": false
+  },
+  "latencyMs": 4414,
+  "usage": {
+    "input_tokens": 13005,
+    "output_tokens": 735,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

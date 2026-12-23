@@ -1,0 +1,22 @@
+{
+  "value": {
+    "questionAnswer": "It connects your Gmail and calendar so I can spot kid plans.",
+    "parentQuestion": true,
+    "reply": "It connects your Gmail and calendar so I can spot kid plans.\n\nWant me to watch them for Maya's stuff?\n\nGoogle shows an unverified app screen. Tap Advanced, then continue.",
+    "claimsSaved": false,
+    "joinPointer": null,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "connectGoogle": null,
+    "asks": true
+  },
+  "latencyMs": 5169,
+  "usage": {
+    "input_tokens": 2435,
+    "output_tokens": 1134,
+    "cache_read_input_tokens": 10745,
+    "cache_creation_input_tokens": 0
+  }
+}

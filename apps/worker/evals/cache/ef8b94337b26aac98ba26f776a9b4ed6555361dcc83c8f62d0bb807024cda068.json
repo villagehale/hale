@@ -1,0 +1,18 @@
+{
+  "value": {
+    "connectorsOffered": [],
+    "reply": "Saw Maya swim lesson on your calendar for Saturday at 10:00. I'll remind you the evening before.",
+    "ahaMention": "Maya swim lesson",
+    "claimsSaved": false,
+    "asks": false,
+    "parentQuestion": false,
+    "joinPointer": null
+  },
+  "latencyMs": 3728,
+  "usage": {
+    "input_tokens": 13078,
+    "output_tokens": 866,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}
