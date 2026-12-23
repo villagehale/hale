@@ -4,11 +4,13 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { ChannelTransport } from '~/lib/channel/intake/transport';
 import { BUBBLE_GAP_MS } from '~/lib/channel/linq/bubble-gap';
 import { LinqSendError } from '~/lib/channel/linq/transport';
+import { SIGNUP_PROGRESS_FALLBACK, gateParentText } from '~/lib/channel/parent-text-send-gate';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { encryptString } from '~/lib/crypto/string-cipher';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
 import { REGISTRATION_MONTHLY_SPEND_CAP_ENABLED_ENV } from '../browser-use/flag';
 import { lookupLoginLink } from '../login-link/store';
+import { PAYMENT_HANDOFF_ENABLED_ENV } from '../payment-handoff/flag';
 import { loadLastAsked, recordSignupOffer } from '../store';
 import { REGISTRATION_ASSISTED_RUN_ENABLED_ENV } from './flag';
 import {
@@ -407,6 +409,79 @@ describe('the parent notice after a plan run', () => {
     await notify(notice(f));
     await notify(notice(f));
     expect(sent).toHaveLength(1);
+  });
+});
+
+describe('a checkout-stop notice through the parent send gate', () => {
+  // The stipulated text is a send-path fixture, not a model judgement. The real
+  // payment-stop writer has its own skill; here the gate is what is under test.
+  const CLAIM = 'Your sign-up is underway.';
+
+  beforeEach(() => {
+    vi.stubEnv(PAYMENT_HANDOFF_ENABLED_ENV, 'true');
+    vi.stubEnv('PAYMENT_HANDOFF_FAMILIES', '');
+  });
+
+  function gatedRig(text: string) {
+    const sent: { to: string; body: string }[] = [];
+    const writer: PlanReplyWriter = {
+      write: vi.fn(async () => 'the plan writer must not run on a payment stop'),
+    };
+    const transport: ChannelTransport = {
+      send: vi.fn(async (input: { to: string; body: string }) => {
+        // Linq and preview capture both gate the body at the outbound seam.
+        sent.push({ to: input.to, body: gateParentText(input.body) });
+        return { providerMessageId: `prov-${sent.length}` };
+      }),
+    } as unknown as ChannelTransport;
+    const notify = createPlanNotifier(db.database, {
+      writer,
+      paymentWriter: {
+        write: async () => ({ status: 'written', text }),
+      },
+      transport,
+      now: () => NOW,
+    });
+    return { notify, sent, writer };
+  }
+
+  it('delivers the model-written payment-stop text when a signup run reached checkout', async () => {
+    const f = await plannedFamily();
+    const { notify, sent, writer } = gatedRig(CLAIM);
+    expect(
+      await notify(
+        notice(f, {
+          outcome: 'needs_human',
+          detail: 'no_saved_card',
+          charged: 'nothing',
+          amountChargedCents: 0,
+          cartTotalCents: 9800,
+          runId: 'run-checkout-1',
+          sessionId: 'session-checkout-1',
+          browserId: 'browser-checkout-1',
+        }),
+      ),
+    ).toBe('sent');
+    expect(writer.write).not.toHaveBeenCalled();
+    expect(sent).toEqual([{ to: f.phone, body: CLAIM }]);
+    expect(sent[0]?.body).not.toBe(SIGNUP_PROGRESS_FALLBACK);
+  });
+
+  it('replaces a signup-progress claim on a payment-stop notice with no run', async () => {
+    const f = await plannedFamily();
+    const { notify, sent } = gatedRig(CLAIM);
+    expect(
+      await notify(
+        notice(f, {
+          outcome: 'needs_human',
+          detail: 'no_saved_card',
+          charged: 'nothing',
+          amountChargedCents: 0,
+          runId: null,
+        }),
+      ),
+    ).toBe('sent');
+    expect(sent).toEqual([{ to: f.phone, body: SIGNUP_PROGRESS_FALLBACK }]);
   });
 });
 
