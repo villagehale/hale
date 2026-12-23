@@ -1669,8 +1669,8 @@ describe('createRoutedClient', () => {
     });
     expect(typeof stream.finalMessage).toBe('function');
     const final = await quiet(() => stream.finalMessage());
-    expect(hosts[0]).toBe('generativelanguage.googleapis.com');
-    expect(hosts[1]).toContain('bedrock');
+    expect(hosts.filter((host) => host === 'generativelanguage.googleapis.com')).toHaveLength(2);
+    expect(hosts.at(-1)).toContain('bedrock');
     expect(final.content).toEqual([{ type: 'text', text: 'from bedrock' }]);
     expect(
       (final as unknown as { [key: symbol]: { provider: string } })[Symbol.for('hale.servedRoute')],
@@ -2125,7 +2125,7 @@ describe('Gemini retry before Bedrock', () => {
     expect(hosts).toEqual(['generativelanguage.googleapis.com']);
   });
 
-  it('does not retry Gemini after the attempt budget is spent, and fails over to Bedrock', async () => {
+  it('retries Gemini once after the attempt budget is spent, then fails over to Bedrock', async () => {
     resetProviderCircuits();
     const hosts: string[] = [];
     const logs: string[] = [];
@@ -2162,7 +2162,7 @@ describe('Gemini retry before Bedrock', () => {
         messages: [{ role: 'user', content: 'hi' }],
       }),
     )) as unknown as { [key: symbol]: { provider: string } };
-    expect(hosts.filter((host) => host === 'generativelanguage.googleapis.com')).toHaveLength(1);
+    expect(hosts.filter((host) => host === 'generativelanguage.googleapis.com')).toHaveLength(2);
     expect(hosts.at(-1)).toContain('bedrock');
     expect(message[Symbol.for('hale.servedRoute')]).toMatchObject({ provider: 'bedrock' });
     const failover = logs
@@ -2175,6 +2175,7 @@ describe('Gemini retry before Bedrock', () => {
       timeoutReason: 'attempt_timeout',
     });
     expect(failover.errorKind).not.toBe('i');
+    expect(logs.some((line) => line.includes('"outcome":"retry"'))).toBe(true);
   });
 
   it('logs a minified timeout under its real error kind', async () => {

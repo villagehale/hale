@@ -60,6 +60,9 @@ export function resetProviderCircuits(): void;
 /** Fresh budget for a Bedrock failover, independent of the caller's attempt timer. */
 export const BEDROCK_FAILOVER_TIMEOUT_MS: 25000;
 
+/** One extra Gemini window after a parent-reply attempt timeout, before Bedrock. */
+export const GEMINI_TIMEOUT_RETRIES: 1;
+
 export interface FailoverStream {
   finalMessage: () => Promise<unknown>;
   on: (event: string, listener: (...args: unknown[]) => void) => FailoverStream;

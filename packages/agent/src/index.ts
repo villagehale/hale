@@ -41,6 +41,7 @@ export type {
 } from './claude-provider.mjs';
 export {
   BEDROCK_FAILOVER_TIMEOUT_MS,
+  GEMINI_TIMEOUT_RETRIES,
   TASK_CLASSES,
   createRoutedClient,
   isFailoverError,

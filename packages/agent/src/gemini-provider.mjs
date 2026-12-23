@@ -764,7 +764,8 @@ function transportError(err, signal, caller, cap) {
 
 function retryableTransport(mapped) {
   if (mapped instanceof Anthropic.APIUserAbortError) return false;
-  // A timeout already spent the attempt budget. Fail over; do not wait again.
+  // A timeout already spent this attempt budget. The router may retry Gemini
+  // once with a fresh window; this client does not wait again on the spent one.
   if (mapped instanceof Anthropic.APIConnectionTimeoutError) return false;
   return mapped instanceof Anthropic.APIConnectionError;
 }

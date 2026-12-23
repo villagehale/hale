@@ -159,7 +159,9 @@ describe('fast reply client', () => {
         max_tokens: 32,
         messages: [{ role: 'user', content: 'swim on Saturday?' }],
       })) as { content: Array<{ type?: string; text?: string }> };
-      expect(hosts.some((href) => href.includes('gemini-4-hydrogen'))).toBe(true);
+      expect(hosts.filter((href) => href.includes('generativelanguage.googleapis.com'))).toHaveLength(
+        2,
+      );
       expect(hosts.some((href) => href.includes(sonnet))).toBe(true);
       expect(message.content).toEqual([
         expect.objectContaining({ type: 'text', text: 'Saturday swim is at 9.' }),

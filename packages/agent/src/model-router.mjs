@@ -39,10 +39,12 @@
 // next call. Preview and Prod inject env at process start, so an env edit
 // there still needs a new process. The key and timeout are the ones from
 // construction. A Gemini primary retries transient 429, 5xx, network errors,
-// and an empty spoken reply (with a raised output budget) before Bedrock, even
-// when the caller set maxRetries to 0. Any other primary still drops that retry
-// when a peer is armed: the second attempt is the other provider, not a second
-// wait on the one that just failed.
+// an empty spoken reply (with a raised output budget), and one parent-reply
+// attempt timeout, before Bedrock, even when the caller set maxRetries to 0.
+// The timeout retry uses a fresh attempt window: the first window is already
+// spent, and the onboarding lane abort is not this retry. Any other primary
+// still drops that retry when a peer is armed: the second attempt is the other
+// provider, not a second wait on the one that just failed.
 // Nothing here writes a parent-facing line.
 //
 // triage_relevance and browser_signup_agent are slots. Nothing in the product
@@ -292,6 +294,9 @@ function restWithSignal(rest, signal) {
  */
 export const BEDROCK_FAILOVER_TIMEOUT_MS = 25_000;
 
+/** One extra Gemini window after a parent-reply attempt timeout, before Bedrock. */
+export const GEMINI_TIMEOUT_RETRIES = 1;
+
 function restForBedrockFailover(rest, preserve) {
   const budget = AbortSignal.timeout(BEDROCK_FAILOVER_TIMEOUT_MS);
   const signal = preserve ? anySignal([budget, preserve]) : budget;
@@ -300,6 +305,45 @@ function restForBedrockFailover(rest, preserve) {
     return [{ ...extra, signal }, ...rest.slice(1)];
   }
   return [{ signal }, ...(rest ?? [])];
+}
+
+function isGeminiAttemptTimeout(err) {
+  if (!err || typeof err !== 'object') return false;
+  if (timeoutReasonOf(err) === 'caller_abort') return false;
+  if (timeoutReasonOf(err) === 'attempt_timeout') return true;
+  if (err instanceof Anthropic.APIConnectionTimeoutError) return true;
+  const kind = errorKind(err);
+  return kind === 'APIConnectionTimeoutError' || kind === 'TimeoutError';
+}
+
+function geminiTimeoutRetryMs(options) {
+  return typeof options.timeout === 'number' && options.timeout > 0 ? options.timeout : 30_000;
+}
+
+/**
+ * Fresh Gemini window after an attempt timeout. The first window is spent, and
+ * the onboarding lane timer may already have aborted the caller signal. A live
+ * turn signal still rides along so a turn that ends during the retry stops it.
+ */
+function restForGeminiTimeoutRetry(rest, timeoutMs) {
+  const budget = AbortSignal.timeout(timeoutMs);
+  const caller = callerSignal(rest);
+  const live = caller && !caller.aborted ? caller : undefined;
+  const signal = live ? anySignal([budget, live]) : budget;
+  const extra = rest?.[0];
+  if (extra && typeof extra === 'object' && !Array.isArray(extra)) {
+    return [{ ...extra, signal }, ...rest.slice(1)];
+  }
+  return [{ signal }, ...(rest ?? [])];
+}
+
+function canRetryGeminiTimeout(options, err, retries) {
+  return (
+    options.taskClass === 'parent_reply' &&
+    options.from === 'gemini' &&
+    retries < GEMINI_TIMEOUT_RETRIES &&
+    isGeminiAttemptTimeout(err)
+  );
 }
 
 function settle(promise) {
@@ -1629,11 +1673,35 @@ export function withProviderFailover(primary, options) {
     if (!blocked && !beginPrimary(options)) return callFallback(method, params, rest, null);
     const started = (options.now ?? Date.now)();
     let attemptParams = params;
+    let attemptRest = rest;
     let emptyRetries = 0;
+    let timeoutRetries = 0;
     try {
       while (true) {
         const value = primary.messages[method];
-        const result = await value.call(primary.messages, shapePrimary(attemptParams), ...rest);
+        let result;
+        try {
+          result = await value.call(
+            primary.messages,
+            shapePrimary(attemptParams),
+            ...attemptRest,
+          );
+        } catch (attemptErr) {
+          if (!blocked && canRetryGeminiTimeout(options, attemptErr, timeoutRetries)) {
+            timeoutRetries += 1;
+            logCall({
+              provider: options.from,
+              durationMs: elapsedMs(options, started),
+              outcome: 'retry',
+              httpStatus: httpStatusOf(attemptErr),
+              errorKind: errorKind(attemptErr),
+              timeoutReason: timeoutReasonOf(attemptErr) ?? 'attempt_timeout',
+            });
+            attemptRest = restForGeminiTimeoutRetry(rest, geminiTimeoutRetryMs(options));
+            continue;
+          }
+          throw attemptErr;
+        }
         notePrimary(options, false);
         const durationMs = elapsedMs(options, started);
         if (method === 'create' && !blocked && spokenReplyMissing(result)) {
@@ -1653,7 +1721,7 @@ export function withProviderFailover(primary, options) {
             attemptParams =
               options.from === 'gemini' ? raiseEmptyReplyBudget(attemptParams) : attemptParams;
             const wait = geminiRetrySleepMs(process.env, options.random);
-            if (wait > 0) await sleep(wait, callerSignal(rest));
+            if (wait > 0) await sleep(wait, callerSignal(attemptRest));
             continue;
           }
           logCall({
@@ -2021,16 +2089,31 @@ export function withProviderFailover(primary, options) {
       return;
     }
     let attemptParams = params;
+    let attemptRest = rest;
     let emptyRetries = 0;
+    let timeoutRetries = 0;
     while (true) {
       let stream;
       try {
         stream = primary.messages.stream.call(
           primary.messages,
           shapePrimary(attemptParams),
-          ...rest,
+          ...attemptRest,
         );
       } catch (err) {
+        if (!blocked && canRetryGeminiTimeout(options, err, timeoutRetries)) {
+          timeoutRetries += 1;
+          logCall({
+            provider: options.from,
+            durationMs: elapsedMs(options, started),
+            outcome: 'retry',
+            httpStatus: httpStatusOf(err),
+            errorKind: errorKind(err),
+            timeoutReason: timeoutReasonOf(err) ?? 'attempt_timeout',
+          });
+          attemptRest = restForGeminiTimeoutRetry(rest, geminiTimeoutRetryMs(options));
+          continue;
+        }
         if (!isFailoverError(err) || blocked) {
           if (blocked && isFailoverError(err)) {
             notePrimary(options, true);
@@ -2045,6 +2128,23 @@ export function withProviderFailover(primary, options) {
       }
       const outcome = await readStream(stream, (event) => facade.push(event));
       if (outcome.error) {
+        if (
+          !outcome.saw &&
+          !blocked &&
+          canRetryGeminiTimeout(options, outcome.error, timeoutRetries)
+        ) {
+          timeoutRetries += 1;
+          logCall({
+            provider: options.from,
+            durationMs: elapsedMs(options, started),
+            outcome: 'retry',
+            httpStatus: httpStatusOf(outcome.error),
+            errorKind: errorKind(outcome.error),
+            timeoutReason: timeoutReasonOf(outcome.error) ?? 'attempt_timeout',
+          });
+          attemptRest = restForGeminiTimeoutRetry(rest, geminiTimeoutRetryMs(options));
+          continue;
+        }
         if (!outcome.saw && isFailoverError(outcome.error) && !blocked) {
           notePrimary(options, true);
           logFailover(outcome.error, elapsedMs(options, started));
@@ -2071,7 +2171,7 @@ export function withProviderFailover(primary, options) {
           });
           attemptParams = raiseEmptyReplyBudget(attemptParams);
           const wait = geminiRetrySleepMs(process.env, options.random);
-          if (wait > 0) await sleep(wait, callerSignal(rest));
+          if (wait > 0) await sleep(wait, callerSignal(attemptRest));
           continue;
         }
         logCall({
