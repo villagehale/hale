@@ -608,9 +608,13 @@ function briefWithActiveWorkstreams(brief: MemoryBrief, block: string | null): M
     status !== brief.status && brief.text.startsWith('memory_brief status=empty')
       ? `memory_brief status=ok${brief.text.slice('memory_brief status=empty'.length)}`
       : brief.text;
+  const clockAt = base.lastIndexOf('\nas_of=');
+  const body = clockAt === -1 ? base : base.slice(0, clockAt);
+  const clock = clockAt === -1 ? '' : base.slice(clockAt);
+  const withBlock = body.length === 0 ? block : `${body}\n${block}`;
   return {
     ...brief,
-    text: base.length === 0 ? block : `${base}\n${block}`,
+    text: `${withBlock}${clock}`,
     status,
   };
 }

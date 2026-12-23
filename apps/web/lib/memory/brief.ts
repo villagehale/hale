@@ -48,6 +48,22 @@ const AUTONOMY_TOKENS = new Set([
 export type MemoryBriefStatus = 'ok' | 'empty' | 'stale' | 'unavailable';
 export type DigestFreshness = 'fresh' | 'stale' | 'unavailable';
 
+/** Header the skills tell the model to read. The clock is a trailing `as_of` line, not part of this header. */
+export function memoryBriefHeader(input: {
+  status: MemoryBriefStatus;
+  timeZone: string;
+  digest: DigestFreshness;
+  factsAsOf: Date | null;
+}): string {
+  const factsAsOf = input.factsAsOf ? input.factsAsOf.toISOString() : 'none';
+  return `memory_brief status=${input.status} tz=${input.timeZone} digest=${input.digest} facts_as_of=${factsAsOf}`;
+}
+
+/** Trailing clock line. Kept last so a later turn does not rewrite the brief body. */
+export function memoryBriefAsOfLine(now: Date): string {
+  return `as_of=${now.toISOString()}`;
+}
+
 export interface MemoryBrief {
   status: MemoryBriefStatus;
   text: string;
@@ -233,11 +249,19 @@ export function renderMemoryBrief(input: RenderMemoryBriefInput): MemoryBrief {
   const status: MemoryBriefStatus =
     lines.length === 0 ? 'empty' : digestFreshnessLabel === 'stale' ? 'stale' : 'ok';
 
-  const header = `memory_brief status=${status} as_of=${input.now.toISOString()} tz=${input.timeZone} digest=${digestFreshnessLabel} facts_as_of=${newest ? newest.toISOString() : 'none'}`;
+  const header = memoryBriefHeader({
+    status,
+    timeZone: input.timeZone,
+    digest: digestFreshnessLabel,
+    factsAsOf: newest,
+  });
+  const asOfLine = memoryBriefAsOfLine(input.now);
   let text = [header, ...lines].join('\n');
-  if (text.length > MEMORY_BRIEF_CHAR_BUDGET) {
-    text = `${text.slice(0, MEMORY_BRIEF_CHAR_BUDGET - 16)}\ntruncated=true`;
+  const budget = MEMORY_BRIEF_CHAR_BUDGET - asOfLine.length - 1;
+  if (text.length > budget) {
+    text = `${text.slice(0, budget - 16)}\ntruncated=true`;
   }
+  text = `${text}\n${asOfLine}`;
 
   return {
     status,

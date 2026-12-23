@@ -166,7 +166,7 @@ import {
   noteUsage,
   readModelIds,
   totalUsd,
-  withoutMessageCacheMarkers,
+  canonicalEvalMessages,
 } from './lib/harness.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
 import { expandSyntheticFixtures } from './lib/model-matrix-fixtures.mjs';
@@ -1380,7 +1380,7 @@ function makeCachedAgentClient(
           model: request.model,
           system: request.system,
           tools: request.tools,
-          messages: withoutMessageCacheMarkers(request.messages),
+          messages: canonicalEvalMessages(request.messages),
           max_tokens: request.max_tokens,
           thinking: request.thinking,
           output_config: request.output_config,

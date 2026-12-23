@@ -1127,18 +1127,28 @@ function paramsForFallback(params, provider) {
 const GEMINI_PRIMARY_RETRIES = 2;
 const GEMINI_EMPTY_RETRIES = 2;
 
-function cacheTelemetry(result) {
+function cacheTelemetry(result, taskClass) {
   const usage = result?.usage;
-  if (!usage || typeof usage !== 'object') return {};
+  const parentReply = taskClass === 'parent_reply';
+  if (!usage || typeof usage !== 'object') {
+    return parentReply
+      ? { promptTokens: 0, cachedTokens: 0, cacheHitTokens: 0, cacheHit: false, cacheHitRate: 0 }
+      : {};
+  }
   const cached = Number(usage.cache_read_input_tokens ?? 0) || 0;
   const created = Number(usage.cache_creation_input_tokens ?? 0) || 0;
   const input = Number(usage.input_tokens ?? 0) || 0;
   const promptTokens = cached + created + input;
-  if (promptTokens <= 0 && cached <= 0) return {};
+  if (promptTokens <= 0 && cached <= 0) {
+    return parentReply
+      ? { promptTokens: 0, cachedTokens: 0, cacheHitTokens: 0, cacheHit: false, cacheHitRate: 0 }
+      : {};
+  }
   const cacheHitRate = promptTokens > 0 ? Math.round((cached / promptTokens) * 1000) / 1000 : 0;
   return {
     promptTokens,
     cachedTokens: cached,
+    cacheHitTokens: cached,
     cacheHit: cached > 0,
     cacheHitRate,
   };
@@ -1293,7 +1303,7 @@ export function withProviderFailover(primary, options) {
           httpStatus: 200,
           errorKind: null,
           timeoutReason: null,
-          ...cacheTelemetry(outcome.result),
+          ...cacheTelemetry(outcome.result, options.taskClass),
         });
         return stampServedRoute(
           outcome.result,
@@ -1325,7 +1335,7 @@ export function withProviderFailover(primary, options) {
         httpStatus: 200,
         errorKind: null,
         timeoutReason: null,
-        ...cacheTelemetry(result),
+        ...cacheTelemetry(result, options.taskClass),
       });
       return stampServedRoute(
         result,
@@ -1638,7 +1648,7 @@ export function withProviderFailover(primary, options) {
               errorKind: 'empty_reply',
               timeoutReason: null,
               ...diagnostics,
-              ...cacheTelemetry(result),
+              ...cacheTelemetry(result, options.taskClass),
             });
             attemptParams =
               options.from === 'gemini' ? raiseEmptyReplyBudget(attemptParams) : attemptParams;
@@ -1654,7 +1664,7 @@ export function withProviderFailover(primary, options) {
             errorKind: 'empty_reply',
             timeoutReason: null,
             ...diagnostics,
-            ...cacheTelemetry(result),
+            ...cacheTelemetry(result, options.taskClass),
           });
           logLine(options.log, {
             event: 'model_route_failover',
@@ -1679,7 +1689,7 @@ export function withProviderFailover(primary, options) {
           httpStatus: 200,
           errorKind: null,
           timeoutReason: null,
-          ...cacheTelemetry(result),
+          ...cacheTelemetry(result, options.taskClass),
         });
         return stampServedRoute(result, options.from, primaryModelOf(params));
       }
@@ -1785,7 +1795,7 @@ export function withProviderFailover(primary, options) {
           httpStatus: 200,
           errorKind: null,
           timeoutReason: null,
-          ...cacheTelemetry(outcome.message),
+          ...cacheTelemetry(outcome.message, options.taskClass),
         });
         facade.finish(
           stampServedRoute(
@@ -2057,7 +2067,7 @@ export function withProviderFailover(primary, options) {
             errorKind: 'empty_reply',
             timeoutReason: null,
             ...diagnostics,
-            ...cacheTelemetry(outcome.message),
+            ...cacheTelemetry(outcome.message, options.taskClass),
           });
           attemptParams = raiseEmptyReplyBudget(attemptParams);
           const wait = geminiRetrySleepMs(process.env, options.random);
@@ -2098,7 +2108,7 @@ export function withProviderFailover(primary, options) {
         httpStatus: 200,
         errorKind: null,
         timeoutReason: null,
-        ...cacheTelemetry(outcome.message),
+        ...cacheTelemetry(outcome.message, options.taskClass),
       });
       facade.finish(stampServedRoute(outcome.message, options.from, primaryModelOf(params)));
       return;

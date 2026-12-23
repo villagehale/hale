@@ -17,7 +17,7 @@ import {
   evalSubjectRequest,
   isDryRun,
   noteUsage,
-  withoutMessageCacheMarkers,
+  canonicalEvalMessages,
 } from './harness.mjs';
 import { EvalCacheMiss } from './needs-rerecord.mjs';
 
@@ -37,7 +37,7 @@ export function cachedAgentClient(tag, cachedOnly, getClient, cost, options = {}
           model: request.model,
           system: request.system,
           tools: request.tools,
-          messages: withoutMessageCacheMarkers(request.messages),
+          messages: canonicalEvalMessages(request.messages),
           max_tokens: request.max_tokens,
           thinking: request.thinking,
           output_config: request.output_config,

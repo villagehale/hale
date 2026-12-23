@@ -1,0 +1,9 @@
+export declare function orderAgentContext(context: unknown): unknown;
+export declare function serializeAgentContext(context: unknown): string;
+export declare function canonicalAgentContextJson(context: unknown): string;
+export declare function orderFriendVoiceContext(context: unknown): unknown;
+export declare function serializeFriendVoiceContext(context: unknown): string;
+export declare function recordedFriendVoiceContext(context: unknown): unknown;
+export declare function canonicalFriendVoiceJson(context: unknown): string;
+export declare function geminiUserText(text: string): string;
+export declare function canonicalEvalUserContent(text: string): string;

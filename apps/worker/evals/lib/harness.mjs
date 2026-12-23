@@ -35,6 +35,7 @@ import {
   resolveTaskFallback,
   resolveTaskRoute,
 } from '../../../../packages/agent/src/model-router.mjs';
+import { canonicalEvalUserContent } from '../../../../packages/agent/src/prompt-prefix.mjs';
 import {
   cacheAwareWorstUsd,
   capEnabled,
@@ -226,6 +227,32 @@ export function withoutMessageCacheMarkers(messages) {
 }
 
 /**
+ * Replay-key messages. Cache markers are stripped, and friend-voice JSON is rewritten
+ * to the insertion order the recordings hashed. Gemini send order is applied later,
+ * on the wire, so an ordering-only change does not move a key.
+ */
+export function canonicalEvalMessages(messages) {
+  const unmarked = withoutMessageCacheMarkers(messages);
+  if (!Array.isArray(unmarked)) return unmarked;
+  return unmarked.map((message) => {
+    if (typeof message?.content === 'string') {
+      const content = canonicalEvalUserContent(message.content);
+      return content === message.content ? message : { ...message, content };
+    }
+    if (!Array.isArray(message?.content)) return message;
+    let changed = false;
+    const content = message.content.map((block) => {
+      if (block?.type !== 'text' || typeof block.text !== 'string') return block;
+      const text = canonicalEvalUserContent(block.text);
+      if (text === block.text) return block;
+      changed = true;
+      return { ...block, text };
+    });
+    return changed ? { ...message, content } : message;
+  });
+}
+
+/**
  * A canonical request with every cache_control TTL dropped, for hashing (VIL-674).
  * `{type:'ephemeral', ttl:'1h'}` and `{type:'ephemeral'}` ask the model the same
  * question; the TTL changes the bill and how long the prefix is kept, not the answer.
@@ -256,7 +283,7 @@ export function agentCacheMaterial(request, prompt) {
     model: request.model,
     system: request.system,
     tools: request.tools,
-    messages: withoutMessageCacheMarkers(request.messages),
+    messages: canonicalEvalMessages(request.messages),
     max_tokens: request.max_tokens,
     thinking: request.thinking,
     output_config: request.output_config,
@@ -732,7 +759,7 @@ export async function cachedToolCall(opts) {
     system,
     ...(opts.systemExtras?.length ? { systemExtras: opts.systemExtras } : {}),
     ...(opts.cacheTtl ? { cacheTtl: opts.cacheTtl } : {}),
-    userMessage,
+    userMessage: canonicalEvalUserContent(userMessage),
     // Image and document blocks ride after the text (VIL-413). Keyed only when present,
     // so every recording made without them keeps its key.
     ...(opts.attachments?.length ? { attachments: opts.attachments } : {}),
@@ -1029,7 +1056,7 @@ export async function cachedTextCall(opts) {
   const canonical = JSON.stringify({
     model,
     system,
-    userMessage,
+    userMessage: canonicalEvalUserContent(userMessage),
     ...(opts.lane ? { lane: opts.lane } : {}),
   });
   const key = cacheKey(tag, canonical);
@@ -1222,7 +1249,15 @@ async function gatewayCall(opts, tool) {
         }
       : {}),
   };
-  const key = cacheKey(opts.tag, JSON.stringify(request));
+  const hashed = {
+    ...request,
+    messages: request.messages.map((message) =>
+      message.role === 'user' && typeof message.content === 'string'
+        ? { ...message, content: canonicalEvalUserContent(message.content) }
+        : message,
+    ),
+  };
+  const key = cacheKey(opts.tag, JSON.stringify(hashed));
   const cached = await cacheGet(key);
   if (cached) {
     noteLatency(opts.model, cached.latencyMs);
