@@ -13,6 +13,8 @@ import {
   speakFriend,
   turnsFromTranscript,
 } from '~/lib/channel/intake/friend-voice';
+import { priorForIntakeAppend } from '~/lib/channel/intake/intake-append-prompt';
+import { rememberIntakeAppend } from '~/lib/channel/intake/intake-append-record';
 import { type IntakeDeps, handleInboundSms } from '~/lib/channel/intake/machine';
 import { isSenderHeld } from '~/lib/channel/intake/opt-out-hold';
 import {
@@ -403,7 +405,7 @@ export async function runFirstReplyRecoveryCron(
       const waited = inbound?.at ? lastInboundFact(new Date(inbound.at), now, row.timeZone) : null;
       const body = await withLlmContext({ stage: 'onboarding' }, async () => {
         try {
-          return await firstTouchRecoveryBody(deps, row.id, {
+          return await firstTouchRecoveryBody(database, deps, row.id, phoneE164, {
             language,
             parentWords: inbound?.body ?? '',
             transcript,
@@ -571,8 +573,10 @@ async function recoveryIntakeDeps(deps: FirstReplyRecoveryDeps, now: Date): Prom
 }
 
 async function firstTouchRecoveryBody(
+  database: Database,
   deps: FirstReplyRecoveryDeps,
   sessionId: string,
+  phoneE164: string,
   input: {
     language: ReplyLanguage | null;
     parentWords: string;
@@ -583,6 +587,7 @@ async function firstTouchRecoveryBody(
     lastInbound?: LastInboundFact;
   },
 ): Promise<string> {
+  const session = await loadOpenSession(database, phoneE164);
   // Mid-onboarding, the model reads the thread so far and does not introduce Hale again.
   const spoken = await speakFriend(
     deps.friendVoice,
@@ -602,9 +607,11 @@ async function firstTouchRecoveryBody(
       activity: null,
       day: null,
       parentName: null,
+      ...priorForIntakeAppend(session?.intakeAppendPrompt),
     },
     { page: pageOncePerDay(deps.limiter, sessionId) },
   );
+  await rememberIntakeAppend(deps.friendVoice, { session, database }, spoken);
   return spoken.body;
 }
 

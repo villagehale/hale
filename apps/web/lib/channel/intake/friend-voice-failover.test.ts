@@ -160,6 +160,7 @@ beforeEach(() => {
   vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'false');
   vi.stubEnv('FRIEND_VOICE_MODEL_FIELDS_ENABLED', 'false');
   vi.stubEnv('FRIEND_VOICE_KEEP_ANSWERING_ENABLED', 'false');
+  vi.stubEnv('INTAKE_APPEND_PROMPT_ENABLED', undefined);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   vi.spyOn(console, 'info').mockImplementation(() => undefined);

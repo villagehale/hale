@@ -21,6 +21,7 @@ beforeEach(() => {
   vi.stubEnv('INTAKE_KAT_WALK_ENABLED', undefined);
   vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
   vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'false');
+  vi.stubEnv('INTAKE_APPEND_PROMPT_ENABLED', undefined);
 });
 
 afterEach(() => {

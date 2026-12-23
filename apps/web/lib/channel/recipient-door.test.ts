@@ -415,6 +415,9 @@ const WRITERS: Record<string, { why: string; from?: string; also?: readonly stri
     also: [EMAIL_PARENT_KEY],
   },
   'lib/channel/intake/session.ts#saveSession update smsIntakeSessions': { why: 'State.' },
+  'lib/channel/intake/session.ts#saveIntakeAppendPrompt update smsIntakeSessions': {
+    why: 'Records the lit append-prompt log on the session blob. It does not write a phone.',
+  },
   'lib/channel/linq/intake-turn.ts#reopenUnsentTurn update smsIntakeSessions': {
     why: 'Clears the provider id on a turn that sent nothing, so the retry can write the reply.',
   },

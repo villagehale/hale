@@ -48,6 +48,12 @@ import { friendVoiceKeepAnsweringEnabled } from './friend-voice-keep-answering';
 import { friendVoiceModelFieldsEnabled } from './friend-voice-model-fields';
 import type { HouseholdGroupFact } from './household-group';
 import { HALE_IDENTITY, NAMES_HALE_COMPANY } from './identity-challenge';
+import {
+  type IntakeAppendRequest,
+  type IntakePromptMessage,
+  intakeAppendMessages,
+  intakeAppendPromptEnabled,
+} from './intake-append-prompt';
 import { LEADS_WITH_NO_ANSWER } from './no-answer-frame';
 import {
   type KidActivity,
@@ -473,6 +479,13 @@ export interface FriendVoiceInput {
    * Absent means it has not, so a turn that was never asked keeps its bytes.
    */
   activitiesAsked?: boolean;
+  /**
+   * Lit append-prompt only. Earlier Gemini contents of this onboarding, replayed
+   * byte for byte. Absent on a dark turn, so those request bytes stay put.
+   */
+  priorIntakePrompt?: readonly IntakePromptMessage[];
+  /** Full onboarding JSON of the previous lit call. Absent on the first call. */
+  priorIntakeState?: string | null;
 }
 
 /**
@@ -703,6 +716,8 @@ function replyMarks(composed: FriendComposed): {
 
 export interface FriendVoiceComposer {
   compose(input: FriendVoiceInput, options?: FriendComposeOptions): Promise<FriendComposed>;
+  /** Lit append-prompt: the request the last compose sent. Absent on a test fake. */
+  lastAppendRequest?: () => IntakeAppendRequest | null;
 }
 
 export interface SpeakOptions {
@@ -5562,6 +5577,10 @@ export async function friendVoiceSystem(
     : null;
   // The walk is off: today's skill bytes, so a dark turn keeps its cache key.
   const katWalk = intakeKatWalkEnabled() ? await loadCronSkill('intake-kat-walk') : null;
+  // Flag-only, so a dark turn keeps today's skill bytes and its eval cache key.
+  const appendPrompt = intakeAppendPromptEnabled()
+    ? await loadCronSkill('intake-append-prompt')
+    : null;
   // Gemini 4 caches only an identical request prefix, and only from 4,096 tokens.
   // Addenda that depend on the turn (the household group, the place, a photo, a
   // registration opening, the step's co-parent voice) therefore ride AFTER the
@@ -5576,6 +5595,7 @@ export async function friendVoiceSystem(
     coldStartWeek,
     friendRead,
     threadV2,
+    appendPrompt,
     stepChoice ? choice : null,
     group,
     place,
@@ -5801,7 +5821,9 @@ export function parseReplyTool(raw: unknown): FriendComposed {
 }
 
 export function createFriendVoiceComposer(client: AgentClient | null): FriendVoiceComposer {
+  let lastAppend: IntakeAppendRequest | null = null;
   return {
+    lastAppendRequest: () => lastAppend,
     async compose(input, options) {
       if (!client) throw new Error('onboarding-friend: voice_unavailable');
       const short = options?.prompt === 'short';
@@ -5810,13 +5832,38 @@ export function createFriendVoiceComposer(client: AgentClient | null): FriendVoi
       const lane: LaneConfig = options?.fast
         ? { model: HAIKU_MODEL, thinking: 'disabled', effort: 'low' }
         : pickLane(skill.meta.task);
+      const current = friendVoiceContext(input);
+      const currentJson = JSON.stringify(current);
+      const append = intakeAppendPromptEnabled()
+        ? intakeAppendMessages({
+            prior: input.priorIntakePrompt ?? [],
+            lastStateJson: input.priorIntakeState ?? null,
+            current,
+            currentJson,
+          })
+        : { priorMessages: [] as IntakePromptMessage[], userMessage: currentJson };
+      lastAppend = intakeAppendPromptEnabled()
+        ? {
+            priorMessages: append.priorMessages,
+            userMessage: append.userMessage,
+            currentJson,
+          }
+        : null;
       const { value } = await forceToolJson({
         client,
         lane,
         system: skill.instructions,
         systemExtras: extras,
         cacheTtl: SPARSE_CACHE_TTL,
-        userMessage: JSON.stringify(friendVoiceContext(input)),
+        userMessage: append.userMessage,
+        ...(append.priorMessages.length > 0
+          ? {
+              priorMessages: append.priorMessages.map((message) => ({
+                role: message.role,
+                content: message.content,
+              })),
+            }
+          : {}),
         toolName: 'reply',
         toolDescription:
           input.openingStatesDate === true
