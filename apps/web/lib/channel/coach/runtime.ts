@@ -188,6 +188,13 @@ import {
 } from './find-private';
 import { type FindReplyGate, judgeWholeFindReply } from './find-reasoning-judge';
 import { FIND_REASONING_REJECTION, citeNamedFinds, draftNamesHandedFind } from './find-reply';
+import {
+  emptyFindHandoff,
+  findActivitiesReturnedAgeFit,
+  householdRadarChildren,
+  wrapFindHandoffTools,
+} from './finds-in-hand';
+import { coachFindsInHandEnabled } from './finds-in-hand-flag';
 import { GmailDraftNoticeUnsent } from './gmail-draft-notice';
 import {
   type GmailDraftNoticeBox,
@@ -211,6 +218,11 @@ import { familyLocalNow } from './local-now';
 import { augmentCoachSkillForMemorySearch, coachMemorySearchEnabled } from './memory-search-tool';
 import { appendNoGroupRelaySkill, group1to1NoGroupRelayEnabled } from './no-group-relay';
 import { withinBudget } from './optional-read';
+import {
+  type PromiseOnlyGate,
+  judgePromiseOnlyDraft,
+  promiseOnlyNotJudged,
+} from './promise-only-judge';
 import {
   type ReactionChoice,
   augmentCoachSkillForReactions,
@@ -480,6 +492,13 @@ export interface ChannelCoachPorts {
    * judge itself does not rewrite parent text.
    */
   judgeFindReply(draft: string): Promise<FindReplyGate>;
+  /**
+   * Lit COACH_FINDS_IN_HAND_ENABLED: after the model writes, this decides whether
+   * the draft only promises to keep looking and names no class. Absent, a lit
+   * turn logs `not_configured` and sends the draft (rule #11). Production wires
+   * the model judge. The judge does not rewrite parent text.
+   */
+  judgePromiseOnly?(draft: string): Promise<PromiseOnlyGate>;
   /**
    * Fetch this turn's images into content blocks, and a `.vcf` into contact fields.
    * Absent is a named gap: the parts are still told to the model as unwatched, and
@@ -1336,7 +1355,16 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                     ]
                   : []),
               ]);
-              const tools = wrapToolsForResume(tainted.tools, resume, offeredThisTurn);
+              const resumed = wrapToolsForResume(tainted.tools, resume, offeredThisTurn);
+              const findsLit = coachFindsInHandEnabled(turn.familyId);
+              const handoff = emptyFindHandoff();
+              const radarChildren = householdRadarChildren(children, now);
+              const tools = findsLit
+                ? wrapFindHandoffTools(resumed, handoff, {
+                    findTurn,
+                    children: radarChildren,
+                  })
+                : resumed;
               const emailRead = tainted.emailRead;
               const emailTexts = tainted.emailTexts;
               // A tool that throws, a provider that times out, a step that runs long: the
@@ -1924,6 +1952,23 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                   }
                 }
               }
+              let promiseOnlyWithFinds = false;
+              if (findsLit && findActivitiesReturnedAgeFit(handoff, radarChildren)) {
+                const judge = ports.judgePromiseOnly ?? promiseOnlyNotJudged;
+                const gate = await judge(redactTeenNames(spoken, children, now));
+                if (gate.verdict === 'promise_only') {
+                  promiseOnlyWithFinds = true;
+                  console.error(
+                    { reason: 'finds_in_hand' },
+                    'channel coach: finds were in hand and the draft only promised to keep looking',
+                  );
+                } else if (gate.verdict === 'unjudged') {
+                  console.error(
+                    { reason: gate.reason },
+                    'channel coach: promise-only judge did not run - draft kept',
+                  );
+                }
+              }
               const nearby = await nearbyRead;
               // VIL-434: the model's answer goes out whole. Length is the model's judgment
               // (the skill, or a rewrite the model chooses). Code does not cut it, and it
@@ -1986,6 +2031,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
                 // Absent when this turn handed nothing over, so a turn with no finds
                 // keeps the result shape it had.
                 ...(findsHanded > 0 ? { findsHanded } : {}),
+                ...(promiseOnlyWithFinds ? { promiseOnlyWithFinds: true as const } : {}),
                 ...(registrationDateHandedToTurn({
                   audience: turn.audience,
                   parentBody: turn.body,
@@ -2215,6 +2261,7 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
     readFindTurn: (input) => findTurnReader.read(input),
     checkpoints: postgresTurnCheckpoints(database),
     judgeFindReply: (draft) => judgeWholeFindReply(anthropicClient, draft),
+    judgePromiseOnly: (draft) => judgePromiseOnlyDraft(anthropicClient, draft),
     experienceCardsEnabled: linqExperiencesEnabled,
     voiceMemosEnabled: linqVoiceMemosEnabled,
     photoFactsEnabled: inboundPhotoFactsEnabled,
