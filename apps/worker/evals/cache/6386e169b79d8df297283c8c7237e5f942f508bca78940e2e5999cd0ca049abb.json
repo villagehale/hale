@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_Izksa66yKtDhytMP0Iy7sAc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "There's a private item Tue 3:45pm. What it is isn't mine to share.",
+        "citations": null,
+        "_gemini_signature": "EuEDCt4DAVjVB3vXjI+SZdPBibExS4kHkH53fge87S7t8xFpN0q6l/Ti/D7xMEMQNDcbrSMjlZF+ZByU2BH1Ue8lOFkyaQ2PTH3fxaLvzaEFcvxCC9fQpgmmK4lI5FYCBRHD/0iTVL4GcsCxhctj5R3H9xI5QK6jMNXqSWuBt6VUpDWRjZpg1MosJDkQ08WX8cmmYmDEwKROM1VBhk5PRmpkY6Cbs2sQx09biQEkkdnj1p7ZkBXPkJfNikEwzVII2hgbuapnXthXGTgchAu3WJigOVs+ig1LK+u0ux9S8Iw2KVH4LZK27WdSeflSPFzTLbZxx31Qlw8CI/0bM3aaAUBP7smC8puabvpzA1b409+UhJlOYs9Pqn4p23g2vcF4o5IU3k9ZAiNsJ08tYX/qrU3rbvs5BKT2BpwhBfEgmn0gmSr22NWBiHslOMM5K6/WQltKPPRigE3Tu+kAPU1/gRT5VgWHA7bpM4CbZhwuVj79sdh8jb4+e34FMeYVlY819kXE2YVy3/7wPPMpmEMN61OJjsuuHNCM+Rr2AGchisOTzfxQxaQ4378ZJUnZCJvK0Wve1xln5Lr++6j3PClauwxZp721i9HzDIeOvPjQ2QEKMmffuk5ybSHtRl7Rsq61lwxFxA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 19320,
+      "output_tokens": 116,
+      "candidate_tokens": 25,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2307
+}

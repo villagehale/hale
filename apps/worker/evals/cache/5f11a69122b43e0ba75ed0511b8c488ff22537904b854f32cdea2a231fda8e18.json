@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_9TYsa8iuNL2jo_UPn4OU4Ac",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Priya, can you text me directly about that? I keep one-to-one messages out of the group chat.",
+        "citations": null,
+        "_gemini_signature": "EqwMCqkMAVjVB3t/dyC7Dg35p0kAH/9Lu4k45JziQRQAP+zQYWdkX+YerXgUNmSViwlbz0gB/3xSmLrbHW2o7R4B+lqMwMye34qMZ3LCDqG507GOG2xNiL4XBH8Wfk5Tj//toPMpqFLLb+9x6pX0hjtjU4calGjhcZTy8nV+kocqpJUo0nMU1bm8dfZuzWrbwh1wjZq+/94I7lQiU4jwdh1aPg7lYWW9wcOmXLsUzeIZ1iq/DL713cARUkyMiPzsjMTGnWb5mtK7ysVr5a2fo7gcvfuaoQpJBgGRYcSKj5FIjNBM9ZpvweAZrYUo2eMliiZu6bWgUJEIvhWlcOZQoFFj6eJsSTf3OJgmFxjYz7CVbLaSO9a1xODSOa4posT3txRtl5zwICkGmzoCXQKe6bpsxJOfiN39ghwpAG6Qo4aQNoPoEDhCY3YSo3VyF4luWkjighTBUXziHMiv9+q8RNGSF9TjPqN4KutDg2JzWPewBad6ysVSNl+oKtldz/K/wYxVv8YEBRugmtRJDUKRpwuNftnMrcm9WNA1fRLSHPQYFsyHsO0ituPnVHl2hFBMpEv+zPQQARRk54mKXfgjPEOQsikfAXA7a3MOKbvjATuf9Uu61cfd2c5tARhgS4prPnyESmzCtK1WUWWGhCQPAFEuJdHqLkbyc29lTUzJn+S5iTnSPw+gTSyIB7IFI57viSCgr4eq2rttj2BrIZDyjs+X1GjkOCQNbcdm3j1e2fRtLRfZp+XtWdLtuOHp/uZU9NlafR5F8EMn/0KJUZ8kd/UuuIemLQKmZHqMda7t3Lc+dHkufTyao6WlnuXkCT4Q/9U3IzXApUqAiErmfO/B39wdBU4yCBBe0UWJ46CQ9dmxIhzD9bkwftfTKluhJ6sYsVGTrbA8lF8qVuam/SDBhbnYAyQD6WJkUh9utQSVNam/j979dE1y51QeEGg4qRTnO79cR6/YIcUwpK1+0PSsKNVEQA49CWrlpzqQquAl/1c3PY38Kik7Qwq/U2A+TboytX3dI+JSc/4+QxEGNkYYR1WVcoQAZCyRIKZNzwaxQyjhnDLSbsjzq6AaqX0ZTkBfKBYi0t/wbIv2RfktLhH4izHYYtK3tWyRFf3poUW74wCE9PgNaIViF0uqAz5bctssArsBU75jTpmF/Gh20XPEa7tLqeAOK5a/Ma6HDuiITGTPavoEU2dQEraul6PzIfUXpus9321BEEoisXJjkeeMSEJ64HoqCcpf98r6V0jqEGGnCVc7YVSlv3dfXFDR1+wGLB/BHTcf0kWTM1kMiCferfbifXSHqS4OMNQscBlKCrBP/tnAEqlUUNsl74J1dAnqBHSKCSD1Tpi3jJ4p/onv4Muh7d0+ts+aSFbYfVXTCijtq9hMgQB/4ITFFgNdpU3mu+Fo15YjWU2cKIs3H4O3EPMVeXh0nAKIWT98Hp0HdR7QjsU73kACOW6GnJyfQhLa2j9kkz0ZXNhhBEitZTCrmt+tJR1I64g1CplKhXn5fCYvnK3J25EYVl0X9fpU9HdfRttJkf0CXfOBy6UEd1J6nd0pXq78UNWC/mmbyz4A0fst280m6lJWTCagbhZ4gKPG/MrI7+ktgy0iPgHYWdFEW2OF2T6SaKn12ef/8Ga6eLIli8skh+PZrZWVNYpLWdKjIUkL6J0lw7wqiiUTd8IT/h6WrYd7a5yHO+VVw0fB8DvcthwgI5vQ3L75e54huFPHaSxt5QI+D8cgSipgyTlR/Os4PjbSqp9OAPphLNIMm2k6AJe55UbvT/R2DlkAZZ/FUKIcCRq3Utt4AIy9N0282XZ34r799s9usKzqVPH8+ENTeNGYck5q6xZ+lCPv06ysNRqVa9YN5QihTsjqLE/UmhEfErIr6USszHXAp9ZRo2cehDrhTE4ofUShl7Q+xRWxjbrZsAmfKNGB24AzT2RCfzVe5JHUg35K4KzgyVFqOcUjeNqTQTKB1KeAXWWDUCLknq7RNlCqQRilz6nChUsFC3GWLnoFhhNT0iub0D7rI49Z0uzTB0mGVA3jtCINSqqOWB9DJcFTepHdL17sen+1KKaHcr9TtRqHmwIu+vSj+hYJwqa8CkOmFa9bs2GocFk="
+      }
+    ],
+    "usage": {
+      "input_tokens": 15184,
+      "output_tokens": 387,
+      "candidate_tokens": 26,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

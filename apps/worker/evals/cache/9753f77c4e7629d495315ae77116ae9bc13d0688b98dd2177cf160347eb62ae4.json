@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Dzcsa__0JNvj0_gP-cXPgAU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I've drafted Maya's picture day for Friday, Oct 30 at 9am — you can confirm it in your private text with me.",
+        "citations": null,
+        "_gemini_signature": "EpkICpYIAVjVB3tv06LTOod80XDROkZcu1azhTZMSoQF13mAtLjW2ReP+2oYR2dc6sqap+WAFf4C0PsCTlud7cAMhQzaglHbJkHBoZ+xZeifhxMl97vW4Tj/IF+XSpzRIbugOFM8O0pbZTZd1iv2h7mrGUfGWmGrkNwAMWRQoc0DFJ1nAYPtwTflSc5lS3HTKcbmvuhUTElO44rliNOA6aMuAbOHe11W7gw/ISH+rLcw8itpDaQl3+WLCRLcXwK5DGLS/q7w7BM2FGHfcsLHLIVT07mnsnMod1mwfsq+Y32xlv584F/cXQ2V73mVFyRHV4nGVyyWXIOlOO9L6TX34l6BNXVzoOSYiua7AIIBS+HhA/XdYTHjBiFjOaZOJq3iT3eoXaJW6SaDfuzSc/XkLy15yW1C/7F3tNQ7jTyVpmgaQr1YBehhsCXomTDtagDjDATY3OmPrB5ClYGXMTuUc1bFuoS8zxaczTgCsGMHCQ2iegC+3S0Y2TTIsBzZX10Oze7iQZAqNaRuxKKnaFaOHoOqQCpZtjdXCIgYJN9Ldu2BYeRjNjrkwvuhhRE3bUi/Q8+1tte3LWMo1ZCkj3qUg4nmjYh5Nvkf9+SyO6ZQ5goHYGELmdtleXptnhTSALHJOhA9mouquQQPT9mxecCI9ULaipKWNv8gpvTRyHk1wVJAgsQz5KIFFMiz/RR7sqZiL6LE8bqmGcZaIyMqiGU8Gv6MdCW2bM5Xbn66LD+wIdy50MRIsFgK9ctOwqBzDN/qVz8lgsGk8COLCHdHgEI8eSoDZHumOudCM9HQo3wKAT5jCOsNN1d/+SGskXcpOMfm3Jq7CdTbN6UkXydxNK9mLcpk8QrLYEErJCuaDJ26qcTZJqckd395gB9y3U5+TF3oOaYrXxdgW0KqTItYeoi7ZyaxDM6Gf5ysNgrnwpIhx0qUBgSfmcMyccWj4WDQVaHEcRD0sd0bg1Cpbt8fMYf7uYjvXkXO1YF32XAE3SX7rfa357uX0q+M2JbIpHnqitgdUS7fCz1RrC3L+vUHwhR0UW80qcCGZdE1TbuhdX/oYfWQs0GkHR8t3aYKYrLbcK3qxk2ZsQyUzk7k+Fn2l4dpDTuvc8oxk8KfVo+qYHhSS9ymrqbmPralfanqn9CtD9Asr1Kp7gdNMV+TR4MoFsxszUxHWlVHwMP4rYPNJ9cKDtZ1xjXq/+7o8qORbElD2GDwQw0U7Xa4vBhw0BI9m/Gw1wPMoLRsQ6Kh+wscdmKh61fSEsK6ic320m1IKPTR5Q0EXja96s+S2xwQQCok40hdQr2akq8LGajKOSyZgRnQfBb8fq58WmdWstrkZgQje8l1eJkF1Akp33TYCkUEwjihslwgg6UU8FsyKtBnYvmGURJRN9BOLRYrlf+pUyo="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2622,
+      "output_tokens": 277,
+      "candidate_tokens": 33,
+      "cache_read_input_tokens": 12920,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

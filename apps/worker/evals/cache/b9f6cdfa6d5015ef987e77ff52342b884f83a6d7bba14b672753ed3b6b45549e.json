@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_XEcsa5XMJ7vX0_gPsbDHgQU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I can't sign her up or hold a spot - I can put a reminder on the calendar for you, or watch a full class page if you send the link.",
+        "citations": null,
+        "_gemini_signature": "EoMGCoAGAVjVB3uoVyaUnlegBpJ8qSP5anzH5bxL1geGIcH+Q2hIJABxKNIIjb6EOXkAsnIL2SqJ/l3ysuvlHECXOdzlZDu1DH0Bcew7QDbgUptrsoF6LtToCfTgmrkPp22nzJaeqQ58lsYbiMkCsE6P9kw35reOipPBE4WseABFVhdCii/mHx7ftbARxDNJw39He/ty7bA+yflNpw0uiZNVG8433gTHqTceE17R0w41es4Il56NZMum7VcsRDta8gRbTb5/9RKOucx37TMx/IQt3+VyKE/dFO44euThmOX4LVva06ntCfO8xfETcpvwCp65lIgvAslz7LuMOXkYJdJVq7ofhaKebLHDrx72D0LshKW8/JSAhV82EvNXIh+3p/wxVFVbfa4w0zur42kPx9U/AngRf8Xdb8LKbrcn+z7ViSHw9FT3gmIBQtXdw1K2dMX0Zhy4l+hcRSpijXfmkr2MJ5bfEs3ZF7hEQxiy5E97yav4LAL34xi4/GTXbkN/IloVvIKZkXOd8N4rru+WjCMv842LqWhF2m97ztjNQHvm1NsWV3ai8DgXFFama/O501KsAoxnufsEXjrFahqewMKrCNd42yyLzex/6mTShLDlNF/rKN990187+Ajk/gsdxW66ZkqfutahVrRzMjMKJG2+FmpygZpmc//5wryCPL8IDsjvG/Bf6ZXPMHJSeSXY7MCTkYI+gBmPOwCq9doOXFYieFvd0g35WVry2N/rgFwyzpi4RO7U5yfC5iq4ZiIvUWJJ44BkMTIS+TYzpB9t6fTdGpGm5zcFE8I+aRQUXF7zESMTmy2/hz9hALJEvFbtARnoyUGGGyjCFTbmIxV9jxwIe5rjrx+k/q/ivDRwaszUzH1F9aqQ9wnOaPtNIc6M6P8CieYw1WJQYQC7xWFtDix0RibA9p+ET68p5iXRBv1NO+2i4GWPEFGzfAT5WPfVJTmvLQCtgHA4fmMNHUuvtO3j/D5lAZMYqbPaXI47afX7CEH1IkGwRNHdUjffD04rA4vuyJsf"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2597,
+      "output_tokens": 189,
+      "candidate_tokens": 36,
+      "cache_read_input_tokens": 13344,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

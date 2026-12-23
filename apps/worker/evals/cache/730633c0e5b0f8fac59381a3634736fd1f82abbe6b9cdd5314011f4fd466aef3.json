@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_O0Isa9KmJ9Wko_UPje-5uAI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I've drafted Maya's picture day for Fri, Oct 30 at 9am. You can approve it in a private text with me.",
+        "citations": null,
+        "_gemini_signature": "Eu8HCuwHAVjVB3t1tfDImMpF9ukU0GqgXGKhsO/PZ2YWn2K2/mRlMfQezaK6iIf16fe5A1bivCRPGPhXbd29PGjeoNTDogk32v8V71gMVoXVoQoxX6fOyFL8k9SyNOt95UdaFNtcsZz9XaLLVIGOqXW/BOH0Gy2LkyEYpL3bTDJz23EwUjf1CLW8fNvX1h0tkMWpmGlUSF+8ysQpVBtWtenES4d9qBd08oREc1kF9JmzRivlslyRtcRmhzWwXFX7exxhFs/GB4mhMiz3EGomVttvQzMWg91QqStSY2IEuSyiZhQ2m/RLguFiHsIuhvPC+t0pvsQovwAcWzDAcmY1LGPB9zukw0HbGO5G7yk5m/4IkUg3OPN1siKuuHBokXSOShZiVYc9dwO0t0IT1uNR29abK013kZmmi9p3GpnPAF4Y/pkUJBiwrq22NJQlD1vG26c6biMgveW/BcrOXM4HTARVx9iCKjk4trFA91BgycOyK2q28jwimVeAKDBqdaUFmxUvgdTQYDm/CArzO2kaUFrDqcXETfu4v8n9EIGrRBpGOihdvHrALU2g8Fa4pPHteXsgp6O7RbKQJ/RIhfrKuMKysBFMJYclrm8nGVt3bhXM8lDXEOyh6RLa05wLuJtiuWBxW5kvSmraYdNPuLJtANdc2TJGhnK+mcbjAJ6TikRJUXHzwY/RdGxbZsxfNG9B4mGJ7Lyh4W9hcvfAF6mPxuGSUEvpmAOPOeTNfSKkq9EDE84ab1nyPFi14WEghKk5v+kokthW4YdkDTqSC0G+u3XZINKTuXyKSvDelx4FukzET8Hdcsi03vSYfaS6jyx+oSBS8YPH5fx6yZIHx186id+7i0FSpCqUEP1sI64tuE/rmuDFeRKJef82OODoRDb3abbwi4adVaiwNH2xYkA++aeTe/vwiNEmCXNx7R7dIT09M+R/CTfrck8v9TUPGFnoU64wzNXqwSq/9YvPofn5j/1/ihx56KEwYnLOfdADbffAUdZTlJ5bakGOMehq/Jexj4C4z/fWEV+iOPWGh7jSFBEQnfF1uFjPjRf3wLTs0lP6IxSbDtDqwbyIuS7+rbOrUs8E0a8Ge3ZhbrfSXr7WGcF33dxTgDSEv+YOeivpneJJsDmgXxxD8EKpLqdzUqW6AdMk19Mxyv7AP1gcBOoE7XDOxz5kDS9oxvDGTZgDpulaDcfjnZCgn47/ad567vaq1VvHH/0/BOdebacHgtN11ASwSbG02RNDcUtRe6jPN3NFRrmK+5WUvJ7P5SvV929WcpnvRkJsZbOIZ0S3l2YJL5mXGlSSI/YXyiLg3C5yf++v3OFwPNBGqsXQT6QSXSRcPTI="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2594,
+      "output_tokens": 250,
+      "candidate_tokens": 33,
+      "cache_read_input_tokens": 13049,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

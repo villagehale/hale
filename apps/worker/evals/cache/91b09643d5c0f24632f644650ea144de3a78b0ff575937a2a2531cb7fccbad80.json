@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_1EYsa7q6JPC5wbUPpNHgGA",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Bread and bananas are on the Groceries list now, and milk was already on there.",
+        "citations": null,
+        "_gemini_signature": "EvIGCu8GAVjVB3sssun0m5aJC9OTo9IGKDifufyUNU1mFZDFsExqrjiEQfSamiG56PBybeNs/AYhHA7vgg/VY9V1Vglum8P5G4lz0aUVCbhUpX9pLtF9S6g9dFT1RW7NkYsRWkfdC3jTvA1KB6gmDjmSp0RhkBJb4p/xA4M8rjAY1m2HPTYNpp9x7X+Ebfc8xl+W177fTbc66SheJsEwS1tomklSCpASBcA1lCjUUd9kt0gNf0yCGl3tqEdjb38p69xkhoUmoOBCwqDgQizXHeRPfMu+zBoCRsY225GU3WZm/t7Iae0w40nwBuejP+G0XY2xNfyu2+dYD8WGkNJb4fZIEnjDGVIACttnAD72D6LePfKO4kHAhJgtzi28y2FWCW9Hvs3TUPXlinRSjPoa7qef2lya7N+oIwXyB+qWnZRKrEVw8ar6djC+XByKIBsC7gwPy24ni4Sk8m+oDAM1cf3OnVjqYEogIPck1ziHAfHtUTo9Lb0bol3Cr6k+/80wtxcMK9z7UiX2QgKgpr9sRu+OeNRrZ/31Vw9kfhLLwUqs5bQ0jnMgRDfxjw5hsnotczKFQmpUGL3ABcKk9v0aF9RfuvwHAI+lWhyNoSuPw4SfXCJm7lhFyDP4yq3tJRFgdtHK8klBVhJIUmh8oZJd/cBaf0JJ1ecbF/blQxo5myb10CISYWLl8UUpAxZjMWOIEja2ZKr+EJLE4HrrM+pYDsIfbd8T14CopCqTFcjx4/2GH5f2gxw3Ri78bz2kqMZQ0OBRsZkWOMH/qP+/l4Rrul4tN559NMuqHK+jB/CeQ1XozhL3kOxBHZxuNAmag1ivi9woc+b4fgMkbPYlAg6EATQhj74dPpxTm20ZQtz7hXrFSEKhGAVa9QAFTIdjqo4m5/+Tb3HQMUe4vJG66w/nzL6c4VX0eA7kqtYr2LBi7sGVUpj3Nzi9kWhd+D+WPeYo/3nGuq88AP6dfIlIjivrkzobpOmaRUJ/DQx5lURuondedpiTlgn52hQfEAjdqDz0KWtvYPVe05GKhQWm9mZBDhgGpUGqHyVI+YSouM5tyjL43m4TWwhkBdVSKXpYjWT0ge8IHw9qqK54ltVCWsYKZNFj8hT1C/TR5NB2t5XKIVhxH/Snvrp1i8fQGXKGf+V4r6eQMGESIkDqMH4kNylUvK7mMgNf"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2191,
+      "output_tokens": 199,
+      "candidate_tokens": 19,
+      "cache_read_input_tokens": 14551,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

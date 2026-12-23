@@ -1,0 +1,34 @@
+{
+  "response": {
+    "id": "msg_gem_5jgsa5yvOL36ytMPn83ogA4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_17306029487929905325",
+        "name": "find_activities",
+        "input": {
+          "subject": "toddler activities",
+          "window": "today",
+          "days": "weekday"
+        },
+        "_gemini_signature": "Eo0DCooDAVjVB3t9tHKqnrEIqyxV91gLuJMZen4TBUizfwn8AVc3/VBReIwtedP63C2kBKNO+Z63Fa5RXZsyy7k1g5y7r2Dr5AolKAbsMXUTB+YHho1/9BCKR4YNJ755L3qweCl2A0GTV6ffNmH3BClc/fFPid8li/rIK0HiZbzMkzcLXW6COU0sd9u7Iud0iWTB+A5lJ5s8vO5kpnTjxrvLni1xSbMz0RsVXpqpBqMLucHDqLRp6HhK+5Ky+VuGpxLV1T7/+lAWQjVFVYIOD353YTVbS4rfJqUqAGLg7TGRg9nL4Rrdmy1sCc1it3l0zAsFOZU998EgNYecF6HEPe9oZjcVZF/JCI35bJLx5nHCgUTRW2ozFaTWHuG+a3qrLmdWx/ftW1UZ2499o1wOXCLA76euXOmLeRaQDwsfzFf6qEkxEGEigk6W+LmI9Anqo90eaSbGb5S+2u9fgaxcB3sZOrzmVp4nOuSmO3w+pmCWCPkm8ph3oXLxgx8SdGOUwqZIPJjkeeeaUzKmqiuyww=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2792,
+      "output_tokens": 89,
+      "candidate_tokens": 34,
+      "cache_read_input_tokens": 15257,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

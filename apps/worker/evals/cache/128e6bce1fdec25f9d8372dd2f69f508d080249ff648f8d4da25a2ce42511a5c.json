@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_ITksa8K1FPn8wbUP3oam0Ag",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_3764497505561115618",
+        "name": "get_framework_guidance",
+        "input": {
+          "question": "should she eat before or after swim?",
+          "childId": "child-preschool"
+        },
+        "_gemini_signature": "EtsGCtgGAVjVB3s2+B49hB2LhyOIksYKYRXXis9hz8fcPUXsJFZ50BkOfoFJAhP7J3B+yvLMH8zx2uVgTAX75GkQo2WSYR6+7mMDJ8PDJzTsD6D+6Ah6WUphInFwM//tcKYTdcD4kSpeD459NJ3pItj5OmIk1WtJzDz0IvlAPVNuQIP/1WLlCJmiVEFISunSB6ZZ+z02KD6ud5C5Kyn/DCCyVkS7TjkreVJTTKISCdbheAjCpEaPSL7B5jKnnwLfQwsAl9gW6j5VkzFtWMZffytD0Ylt5l3zBw44QPkk72aUJTgfVjcfwTFRJ1HrF7guMS/Tj70wxG95xyglDD6euNMHQd1EJxIn0E09pUALWSBJ6pag44iOCKCWOS1RwjQsIhHZVV4xOJP7EygkPwoTGw+WUzb1T2D83fmqYtld9N4/WjqGIJueB7+bSnbgKqRTmdLjuXNDcZSBAP4LtzcCrpPzbXRVAdMySE8yTFGB+11YxjVp0EhzEnNeCuwCvhHt+rPEuUzQDCng8+9DG6PJdEkKkMC22ICc+MIYA9xaB5XmMZzQxXhSKSPpWVhy/Lk41vn8bnmSl8pnPXBACTZ2+adqDwsQBGsQVp6T/USUCHe6kOpdyx4lXRzkPRdLnhWmzJ6XL+Bb3ULay4ls+uV5eu7gS+ml1wWjdpQvdiF0httkdf3v0FVY3s/NbeMBpMDNw1CM56x7xk7354EufIrWV3V9c1Y8oMNlWs2m4ji7kahrDCPQUv8iJthez3zYyJ7v6cGKU5CEQM/7F3AMoNb67XjpOyP4/d7iV9itFpk84no5YDoAjBTa01y5s5LafDKV6FSplB+6L10IV2vB+2xyE3/KESH+BLGVpb1XUg88/d+6hwaVJMI11sIB5+SEcrdOIRq7duDmKA/9MRD7uyBW/9zhBBStnGnuFWz3oZa9+/51vjITOMkrEZC1s5iUMx/3TiHZikoVKXiqQ8yZ/+B4SQbzhAidPgMn7NhPTOeWUSN9xqMAwXK/SUb41rMO42akk71HCq9wNY6RVa9bkifEZpfY1z+c9pEuDTA73lf475iGrz4miaW5tHTNLlgFCzNBmNZc9/KEu1umGNj5TOhZWAkB5AC6kPyE0fiX/iRMptdtRAN6MiqcFePGsKMujw=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 15751,
+      "output_tokens": 207,
+      "candidate_tokens": 38,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

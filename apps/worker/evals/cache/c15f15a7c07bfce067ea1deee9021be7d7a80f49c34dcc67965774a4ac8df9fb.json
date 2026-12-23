@@ -1,0 +1,34 @@
+{
+  "response": {
+    "id": "msg_gem_yT4sa_3fGKf7ytMPrYyx-Q4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_4478398297187101309",
+        "name": "search_village",
+        "input": {
+          "query": "swim classes toddler weekday evenings",
+          "window": "weekday evenings"
+        },
+        "_gemini_signature": "EscFCsQFAVjVB3vHA0hl3ifhMGsDE0WFZIg03+D23uG5vDG/X2cI51lN2efR/gn5wKtwP2WAZ0vKnzLJmZwEi9Rztnm7CTHNIRszTlbEw5MVABm9T+izmmzE1PIJH+ngC30k2Qliys5/pzqanPBpfAuiLmQC1FHU7PYpQ1bF+FFIFOMvCl+uUzT7DuOLEwLC3M4w32zEcE6RDtPuxyJUo9PI18UEhTOvVfh4HIC9xo16GRCw1nqRHblpwfdpMSuh8n6XOz3sLS50cb7RLeeHb3vjjQHtfBZUM+bVUl3g2wyOW9d40D6MXMBPC1dtwG8n8OfG9I+dTvKC6Zz9iGgQwy68rBk9sonNGDULvELve5UnEVzO88CjsTcWj1c+puIezY6VDVrl2goIQ73i9bvfnhXVgNysp+TYXhJ40RvAegjdEW/3l+TMb4K7lLKzn/rA2PYU3eJcPuAdYBCtlzbf4t0UoO/MyesJW4TDZtPRhASATMO0UP//NsAm1KAO69HaeTjB7Lvt+op5kQOUJfrZbrG22P7d8rLMxIhGwFm94zhUKXeswv1Ibnsx1JAlt7aQQJunkAlYAp3VzyjSzT+mGNR/F8iIrz82DGkCcum22P6ssvSjFJbK/RG3JY1p4inoQCYzVc+leNS7nZLdolrToScvcc3IZ1D3TrAIDgRDWbBzHUP7FvYaqOrvmQJ9NQv9uxc2/RbncU1L4EI2VnIdgfaX2ygGO3v8KXm/tl5OuipTHPdnEbNZ09hUXyJSzTREy1WA0HkgpF68w8fLpTqZyFbCwUZefiJcmdxjlK1gdJXL5JkpOvXAjFWHhZdoHP8n6R3Wg/akWNfUJcCOC0bONcVsIQQwrCmdZc+kcrvnlVIQIx9uLqeFMwf2wkkoVm+vsi4PaWpYZ68RTIfo1HxZeA/2SGx7Pg119bDfxUPg36V9DyQek/syL/Qq"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2323,
+      "output_tokens": 175,
+      "candidate_tokens": 30,
+      "cache_read_input_tokens": 16667,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 6107
+}

@@ -1,0 +1,36 @@
+{
+  "response": {
+    "id": "msg_gem_REYsa8qgPL-5wbUP5-3myAQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_14070939048226911129",
+        "name": "propose_calendar_add",
+        "input": {
+          "endTime": "20:00",
+          "title": "Rink shift",
+          "date": "2026-11-14",
+          "weekday": "Saturday",
+          "startTime": "16:00"
+        },
+        "_gemini_signature": "EtgICtUIAVjVB3t3UdfOUXjR3hTM6U8Wg7GR93Ilbi6TF5WJm/ZCda/P8IRp2wmNOSGgpcyDIcUfYYX7fJZGr1/KVZcOdzuIicj9JSzcCBlqPwo+WvqUi8Z5+VkjjmHtF420+McsVw5Z/u2mp0di9dHiUmpXFojdXTxQZBOMWeGf5CN3yexnICCqZbRF4sfS0gz1BoO5sN/xSvixOwpVlnEhdJ8kmOaRZVi+HBvHJFf4sCpgX0zJNcxc4eZxJqMAaiV8rtSzcNA3QV/GFMzcvhLYTXULaaw3bPP9F5M+KUrC5vHiWRf9X2TU3OZpI/8uthgAReexmdIeB3/PE4b2cJ/rI89x08cls6pt6MUMPYW1GDBRvjmiD94oLYfWOUTSc0OA4JMQzByW4E77aB1ni1k+TNt67qGJWhd+LOqCkr2127frr6e6ogrqSt0yzBeWOZLE/nZxGsfRoPWVI5ShKBR5rkpMEuTcrUB8KjUqx26xzgR9UQ3qoCqG2G+uMnw7DKN3z48eOl3qc6Ojn/zYILW7D1hS7o/UbmY10kQI5jgyO18hDwjfq7CXwJprdQTQjiO4jPRBnH1ju+oPwPckCygA8Tw6pZVVVl8IMJDRlUi/G9OEvfHs6YL2kR7tpewkBYsFxKZIYDax/I2DciknKEhvfs+9aH0A2DaWdgBySchiL096ukoyTIfhoCZADRJghSCt1sNPLXWomMVPQ6VAGXwpWngEzSmc0KsEb4a+bjHy1bqpVLUEmuhxVQMLIZF8iFJrFkg24w3o1KFxWQouQOuVgm0ouKBGn2hoD7R9qxB0HoWgmXZ7KhtNDiCOLsOKmzSY/HfnWFL6xiwru3ozgFAqNr/AR7Q5yp2PRndhqUe4Dmy3sYV7ZJMrt8ro0CBpm4CRTqQqvQQP32OGSTe/vax/0T8Z5w5g5rRIIqi5zBGn7oCfEqa1VVevTSKQ9KGTSESmTwVUZyYBG7kF8n45dasr8qXJWRup2RdKvdbCJSnc3FFNKiMtH3h1wAhraQ2GE0+paA1gYW7CknM0fBQheb/AX6w/GqkPSRUI1/hMII1KReMPh1k9s0npat7tbQApXBLyWEIKAoDQwYJ8Oqu22H4FnE6IL0cLO8DfsZ9Fd8GElhktDV2cL0t20bTxnsqgcw1UFD0X5ik7FIkQmXWytSVxmCtNbaVSfBUIzY0Kl7RobM63WQsfqIFrEPRECx4duMxOFUX6oA1JZJiIgIgo8UDWAvRMvSWrPONzaTxkOhEjdXB2zQDBYQbJDv3KbXJQDyaHz0h+HMMP/z3oOtlsjxhxHtIXc48QAwm7eE2PI6UYQBipal0ceAGTURySxMSp9G2Q4gnsTFuw4iu6pH/JfD1DDnCeClfj1LpfiPDZzu2jrq3ts9KC2kkX0a0BlcNr+CWZ8mcIB9uhYmD1OLL88PPVXV/uCqdnByOAB15I3xqoY0t11ielrShmoJDVIw4zkPIlVKw9KJcNJUo="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18396,
+      "output_tokens": 415,
+      "candidate_tokens": 67,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_nj0sa4z0Cqbb0_gP8dbK2AQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I couldn't check the current weather in Georgetown right now, so I'm not sure if it's good park weather today.",
+        "citations": null,
+        "_gemini_signature": "ErkHCrYHAVjVB3smvSh4Pk+KK0V/LeKl0sNcZKmyyoU1pFIcN4jsAQ9+tl14ju/Sm7utqlT7TspM0lqoyebMviJsctZfbyoL8piwfPxRGjBSUYvod8qpJCnJD+tCKKfjulvjW6kWtywIt5RnUs6RMsx81WLhTEfxaF+6cJnNUd/85LGWKD5K6jwSvnuR/RP0V7S4HEcG0DAmzWy3+yLthfn+pm3FamrtOZDHc62T/hXBSXsd8bD0D4kB/iFdSy9qDcuJKp+ojYiX63Ih379Gwv9ck08TPOzxLzPM4tDMdfOkkTVT4A7dEatyRUAtG63FBfcFT9qDtYMrRrUlffuwJh+4a3xP12Dm1tggUgGxk1fOiGVNaGmYkyL3+ZIi0TmPr80ZHt6314dDtcJ9eZTPbqwOmGMPQGWbhwSTcYNtGB2/YE8Q5skdcMIO3K0BZSW+bcDQ18KConFcjo/bqZTPwYPCsbONFgXzLXhF2eL8pJP2ThjNYXXcYFCL/VXyz6oCL62eJ9+xkSR6dPhlzXAxRQoFFrn27xzlzJiJiLPBmtg8XBEZT8G5OF8ZK+sg/zo3m7oEhzEUu0ZSulvvAr91bO3juH5lVB4/kdMdYc8XKk3ZUPqDVOy4Ek/0Y4dRH/ssGOI5SBp2QmsyZzmfLd22LW7KPrnCkvGZrOCQPqAPnaec9lDlLJWe7vPRTLbWuK06p+fBl83gQWWqZSvsgNj+p5Rc2cePZiZ5HUQ30Vpis16AHx2lal7RqTCe++5WNO1Hw2aCbxM1VAcl58XaLnnSMjLWv2e1qs6lkx1sTjY7tnQ15yxI+44B4mW9sjYjfkGkcQN0MgJssV32PSyrG7GBEUPJavUB3bnim8yoCYdy0bA3+B1QyybU1n6R50zVLGgiybWBsybyQQcCeDOAtl+c++rvxMbBaTuI7z8aOlVG3vFFj0V6J7oMCC/Axtzk8Vjq3hNB5wdVwQEz0HI22RsAwybHOshBu+bLbNyPurfuy5d6qwhvPYorJ8OmtK6MbHVeskRPnf6dV3F1z1dOWFDdak1pn/MvH1YIEmK6s4wx/c51LLLUOeY7H9LAG7C4DqtMkd+brt2C/VIBXB9RYDdoLUTErUIdbsQl0cZdZfCyTenk9/y9J+8i9J7DP2pfIFL7q6ngzAOFLk0QTjKwvIclQ5M5ilo9zve3MN53T4aQ9tMZibqo6rq8l/1lI66TMLNaYYFbhGzRqu7UHN8hnxQmkeKtRwaT/XVdLAxjzwjo8LiM0OYwz+jRWkZMbCc="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2588,
+      "output_tokens": 225,
+      "candidate_tokens": 29,
+      "cache_read_input_tokens": 16099,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3066
+}

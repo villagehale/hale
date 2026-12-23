@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_UEIsa9v5OaSr5NoP2Oe22AE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "You have soccer practice on Saturday at 10:00am at Cedarvale Park. There's also Central Library story time at Bloor/Gladstone branch, Sat, Aug 8. [link-c9bfa2]",
+        "citations": null,
+        "_gemini_signature": "EqkLCqYLAVjVB3t94eqrzaJyIwwfEF8hJ4Er//Iz15jxXJO9BWaDAeAd995hxsGb2Bym5+V/wxnYni2DUHh/+xpP/v5E3WLcNPn3/qqUJSUZJEJn959+9YBqsFaYVmLiLlB/NBGgAfGR+0JHXPhoXs2xPB6xSG3Xa0AynxrXGCJ75CNkfqmxPVF+TWjg/aNBHuWsuJydC0iimzq9A7hgO/AToiJ/LZ4c0vzO+3oW9n58SIUqdoQTj4HadZBcT0bo3v8bhe+ViXU3dDYK6nUz19znun0W/ikciqPS7XVP57Yiuhi8oUBsEjmpYvXnhu3CmBG7uN5icGx0/8hHqlvJzXvO2qPQ0+R0DGG/6Nxb1XssQ38nh/3e/5OS7Qq/N+tqI2XLw6TKXdMP/Wp+ObqDer6dwEkm+xgWhuI9voBj5VZAkbAAhVMwYRL33iuKTWFMVdb9GAQg1EdxNDjLedjOm/btC4bENF2bnkBdBClqurK6AEeZ5m+YTlRlCQzYV7ylhSxQNOiMLytU6gczCIb06h6IViHWsqEXbrKi8BerwJjXb4cQmE570+/JjynzQR32iU/Mgbyj9wo6JYgfMr9CLere7A32bxFc2cftCm7uEsfmE9pjtId3gLajpQZZbLHHsZdCXbi7dz6qv0SWZ+7KgpKFhNY93rmlMHXiqL8Ku5nwuiMOJRkuaWbtfweVVZxebeFHreMas0khbmDi+L3pB4SvfowvJ6qP3xXsRMOTLBWfLh0bVidpb5J0yegCvaJzu7NGDDkV8j58SZmhzOQ8Uf0PyYqwnHD8VmEOM6mkI51JrEUBbGFbFVdw5XYNc10Q4+Vz/JYZMQa3281TPzivYmO8/1sgFX82OInCwyUmF5XysSBMjVxpIj3038mAZAEQhEvKYgZSZZu7JGNQJlLsVBL8JUBbJEHd1pm51EOuDOq2jXw7zf6zjyF9mbezf1s2Ii86Gs+03vw/bAVLeOaouH5hj0y8y9Em4UC50LpsRBrNBNoxbCOIwcGPpZ8OkP6W5lkK6vIJltDgxHYfhZNgeddK1Cnjjz+r1rFUDqFHVtrRpHwug182L9bEsE9cbViltpi6rmKfTZMrwFRaqK8wJXzSaZfQtUnM894G7Wsyj+KWwKwSY6RzqQVzO3L789+x3QbeA4mkdU9tiglxCtkcrP3vfzet1VQgFy7JfVZY1JW6ChaOzfz7/Xer6LAv66wTus80V+iVT3Gn38v35HuP+USwjTDXrn569NwoahSaLuPaHaUsDr2eRW+UsFhvzi1QZP1tBB9uN+4OXKCUsO/rddjhB43lrMWkakm2xPSGSRJDc5MF8THzsvODdocFdOGezGKfwViG7ZhT2Bp43yEZUEG3E89npJ8RVh0+l/4VufKLcffuURrH9zRpXcmJLmwcDYtw+qwRXGxRUVv68624+AHSsFwoiNCWF1ZuZO5mmbH3TQ6qgC0hCtvBinU2sgDEdqbV4a0lstYZQS/lfrEEuC3umIBBv04LxCohm8UokjWTtFsMHlBTW9HAXJuracF7xp6k4reok6XqLWgnuVpoHNAd4uUChhET0PEMF+9f1BVWenVDR2x1yxZPNC32saoYa+ohW7DKBeuMFTJOfS/6cEWgh2LrEXuuEBMBTECdPIGNNN5GmbNOZxJRoDvmMxL23sU61XmAqCnHeAluyB1UEm2GCCfJcD52Vy1B3wnfLnAsZVPGAXuR8iTQveQ95L1pBgGczwUprz5ZgGYEEHt9STTOQZRvb5KBLLbIimSSnoyAoAWnLoG1Zejd8BuJodPuxkJzYOnPqTcZkktno3e1/e5/LZtSCRD3vTHyrZQOK0lWAYi/xp0vufVhKBtxfdRYXFYLz7DF7ovW011dflM8FO88hAsVe39PHiTvF/PsL93vGcEseq3L6gqLPZ9ge901CetxPZ/GVtEOKt/h"
+      }
+    ],
+    "usage": {
+      "input_tokens": 19481,
+      "output_tokens": 417,
+      "candidate_tokens": 50,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2331
+}

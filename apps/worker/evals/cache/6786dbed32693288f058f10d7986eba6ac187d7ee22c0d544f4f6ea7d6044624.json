@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_tDwsa6evEJziytMPm8LQmQs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Yeah, it's really common around 20 months—big language and independence leaps often show up as a 2am wake-up.\n\nTonight, keep that check-in brief and boring: a quick quiet pat and back down, with no lights or play.",
+        "citations": null,
+        "_gemini_signature": "EvgJCvUJAVjVB3sIy9gYgFaYT7BPKHpk1KaB/EjpcRR8Hpi/sQiME26HTWcaVgrI9ujZYBHdPY3TEUMeZaPn7ey8915fFyZ8q5lL7ekTelHEAMjVnLWd3VWcf/bD2sPH95yZ3teP2kYELMIXPdnt3pS57CBFt2R8yg4NxDOiuF19LjVZ0g4n0ZjwH5zh8vyCOntZ6QOGGFgJ6I0xtD8bCwcYzawJq9DmP/G9WWKDJotaVm/YdG9TJPYKEBQObbf1GBOI16xEw5SEzIuIg9npd8YD09v94QfXRkHr5lC7/1Cakxxnns3gqr5ACogkI4VuEqIzhy0GatHacwK/daL+1O0GOKO7C+R/m/ZersLUoZJhrqBRVP1aE75hQHYyY3c2rNQvN/9a24X9ZfJc6Zqm5GqIvS33Inc7eXt7RLOlSv95ntOd5y1eEi/XxY+WTVoHj1WPqgkoDqpT5yORIlpLbsIqQr/Kiqcnwmovcc34j+ZQ3Uw8QMjwYQhw+CScIB5eK+sUccMIuOfFWTWrqQTU0VzI+OVyuQPdmLVD2oVlRMpaHuLF+R+BQ1SMr/H7wCFkkGBcfaANMf5NpYE1Rt/rsHd5gybx2uRmCgq+gGxGtL4gv1AvW6KMRpkIXrZmTgRcZeZnPKqLYLM7bM0IdeW9wd0WUWZ6NODx4JXa94sxxqQg/d5THhEn2S3EVJbozshu8mL6P1UhIFz8WOcJdWl6QQiVJAQQN6ehmK0C+P0acjBN9z+ZWx/wuLsqTPRJRiuuscaim2PIrsA5el5As1SUtGuaGP598m4GeD2jGO+J5mpY98QvQSfESWMEAquhUmc8XbIITbi4CQFbiSN7WvuKgvcGAq7EoTs58pX3iJ+qfXH9x1ZAy+KSH0HNgYqcfWtSi7JztsTQYownehJ/NdZ0SLSK4w1uU25DyIAMqmNwV0zyT4S5bxdDWI+TA71ei8fIZCrqo18Nf5ZQO0TkgVW3N1SaCZ41p/fu8klgMf1uYC9/+nycNUu4iIdPnymsbooIzvBhaw0PADiVumZSl7vioQ7DMbqySmjy3V8qK18RKS/87HonybpCaVfyJpYps52VUlKrDpUqE6URbgBPUVSD9BzAA7+HK1aBi+V1xuA4jkb7d0a+ZYXrnieVP7vSyLFtMJckYp5eqNYukehMbo5+v2UIgMuVF23zR26reKJ5ChLk+gAr079AdaxCmst9fp7kkizW2CJVmwgyMeFECBt9hX3P/f24sLh74Ajcj22XWVgGW5uKGsAhQYtXP4wegQ8ucKU8aCBeXSprLUlzPVRKhz/DzSecanV8nbt9j4/HU2ZlUS9mHCTD0+JQUkUUI6AfhPf+IrNhSowjZ6b2uA7ePQehZ7ddN57Vc6/h1/Me65lTyN/YF/oWVqyRrhmHDstjHBjtMEogygxwsfpEvqiO5KbOowVBrH7rOpZ/L9afQstYT8D4A8HnZE+b1qrAjpkLWTpJWJn5OtiKZjHp97h9GtzG4Xlv5KlCaMDI3VPX5j2rtxt0ehntxJB/crMNibHXzWQkZ6TsB/qascDFBo6D66Nq0/QkfqmD0/3QuA6iYLTF3uo0PvqM1sHBzqv/5V6CFguMzchHugKAlij3Rz/zWAdqm5ZeN3MNFBNpJs3KEDoGkpHFxKp5qHXv7oVb6M5QAUv3VOnaj083NoAR57l2Nmg4iR+P+gMMWL8H"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2227,
+      "output_tokens": 337,
+      "candidate_tokens": 57,
+      "cache_read_input_tokens": 16629,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

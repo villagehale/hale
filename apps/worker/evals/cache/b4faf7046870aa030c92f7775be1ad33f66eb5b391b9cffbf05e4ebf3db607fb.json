@@ -1,0 +1,46 @@
+{
+  "response": {
+    "id": "msg_gem_kUcsa6LfHtCs5NoP8J6NkAk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_3952826329695111119",
+        "name": "lookup_week",
+        "input": {
+          "dates": [
+            "2026-12-05",
+            "2026-12-06"
+          ],
+          "date": "2026-12-05"
+        },
+        "_gemini_signature": "EuUFCuIFAVjVB3tUQurHWWlOcbGOYeab4qzf1ciMx05dJkoccnP6GTleJR/5dnZ/pWtLkmSn8OAR/00cy3Maej5prjeLsv2LltELCku3m4CfFrsIvsm0HPXmgt0ippRi2n0/Z6W2ajjwfRW4FmFBXeqPZ5pF3Vn+GCl5PSqKTe1we0ZaZBxO7x/Imz2TeAK7PUzGJeGokcOcR/o+je6Yye7QdNwqOzx6/0h5XWBZuBbFkwMuOUlPE1zgf6UBY5OIscgnmabIfbEDd7drRU+FTYo0uTWOaXdJ/BR/F+FbMn7TGnGIyGUH6uI/H3VIJ8zm31OhLM00mjvvsPtXhqqmgb22gAm5prBCTFTXzM0HEG7j0+9f8w5wBxhF85eZmVX6WKLjmVU2vmSbTwXTNjLIpA5sqyDhjPL1Y2hL3WRqR0yDBm1RXENsJt0MrUT6FcFB1Zx+EevisF/JeAu2t8g6Al9XQDuQExdWZIOJB/YgppMVjoucQHAF2wDM74i4O01qS2hvU0lFxqVlpqZe/DvgtYw6+gvYrmEpX1XZJ1OyvqafU90pkRwTkCT05IMPgXAowHyj1HZqSD+VAHrIKxTLzv64nj4wKbAVOPQMVQhFdKmOq4hzbOyQC2N4ElKtm08K/4Axn8ttYQBa3fyZ5qpGKRP5Y4EKeKEWgEGUC7aRsOI9H7r4Jqe1Tf29PtIyBnjfDnMpqMTVFCaHaLG3uBpm+v68KxckCxltFUg93CQzXRGVj6kJzJq0lz4bPLYf/T0499XCJfkhr0ClIUfWt/QFXHpK4dvUz4Uj7vGN5/4byq8TthoY6uypof4/nNb+0N2J5PmmiM+k7A13Yy2kvQUQaSzjFnybqWP+K+ZOL3oWSPV4Pqvsb0IcYAIPpBrPhfKBFfrslhrQbIV2YECAkMWp6ugYiwbQcCJlK1gvx45qW4oo0apA5HgK35wQ6WeL/IIk7XDlooveh7OvnQNUh5jULB+OVKbw8ViW"
+      },
+      {
+        "type": "tool_use",
+        "id": "call_3952826329695109232",
+        "name": "search_village",
+        "input": {
+          "date": "2026-12-05",
+          "window": "this weekend"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 19123,
+      "output_tokens": 322,
+      "candidate_tokens": 89,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2457
+}

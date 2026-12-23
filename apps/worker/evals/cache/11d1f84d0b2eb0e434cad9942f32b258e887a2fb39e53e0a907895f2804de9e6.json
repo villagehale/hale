@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Kzksa83MEK-ko_UP_8rZsAs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I don't see a separate reminder for Saturday's swim lesson, just the swim itself at 10. Want me to cancel the swim lesson?",
+        "citations": null,
+        "_gemini_signature": "Ev8JCvwJAVjVB3tLgQYnMMUBPmo/aFp5OXK4wwlSf6X4GtmnFz67TjnuFexCq03Dmdv6XINjNmKh82sSerQVZ5h0h5UIUHYCr+CYmz1obA8ChWSeFZE6KxYGVrzgCT5iPr5pCxVOFo7uHj/6jnrUwg7Q5rQ9E66+YkWsxeKX03BOnrCSLIPHctoxoCgJP6aTiqtLoCs9ZtMSbla61n4HKD+lQp27bXaBQrgSR6XIS2C0jwYtooSDRX2kzC7rvbU4vyTvWN8HVJdOq0r0k/NJL98U3UkVKAw83Fbn7rYtalJrMKTGjJ1+AgpT+M3zbj01jN6QzxB9h7qC3zhy9W2TvvN9XMEms86B+IAgUibOfFmgcBMHk5VGqMG0G/tiIowsnFYf09yTEih344qJLjOCzeQDHHXlisqhzYUt2S1x9Nh68jZnS94M/gmnqyonZrq4eSe5y0GgURl7YBjbQ/s+Sd9A4cKo1P767RyS3rNN2UYe4w+xDamuLxNGHC6JAjmzoex1JHHoFG/KsKXOrLb1ZMdNsvdrv2uExqPmPzWUnVqS03h7F0z9pyPQKCDMiWNizwlPAC9Z7ULiFi/SHgCWhMlh3FtSmP0t1JHLvAv9QJ/9hs65+bh0TCYvONsqCHVCp6I/YioOCQArpDYsl5HqRZF0iOoiYacx0mRDWoLFCHSHTNCjQndjFJukh738xjLiBkeGnDUxXgJnHwLUpxmYV1W+e/VjrVZD1F1iz/UbI7MWUGaEstb4cLLa27PSDNpwCGeLeafl9KyLrgKB/zMnERXtQMbZSWqv/Y8IsFQFGf6aYUF1q04bPZniWCmB1+ivPvzRYcqacCcuO98dFg8RY035MsTgn4VTTDhxtug2eMaslegu3YLG7WAKP5Lon+xqxoGpfGuaoweWfyjO4Wqaf4VC5WT5xUF449TkgKVgz6ACpeUklibRg378w5mzoicngHqSQxJnzgxALb2X9OMNzfGitkkvKGvsIuPuWe9PMoHRV9nrFL7vDnWs9j3fraZ/kiAH8AZtjICk/Q3OBuU5fB0jRTinYhhyw24B1gUy9y1RBfTuVB8O0bg69WPUG68wh3tgcVB81Z9p0X3Bvn8YhIeFpbQfsWFD7W/WnU4qNFAUuXb5q6qN3gNOio9t6LozoCBrV6xVsA+CtOKIMe4BGK/jNMVel/MaHnsKMpxt8sG6O1/PLrWtgym7nMHko2zsc/DseX6VQpKL6XQNRWEIwBb49kPqQ17tJuVgNxGKyGKZ/kwrSOzFPZzyAvSUEYrml5bqFC7O12Zf6/Yx+Tlmx+7kvSSLXwdmPGRK0p0lr7LVraEwkE0ovAcFBUyfgxD3B45GyOlHuxkWPvJr7qLbtTGVJ4xFlsdPRlf4LHj/MAlAPIz1pNXuQHPenoQGZTsI9uoR+dTqYZwynmGWxEKJVeAuCmHfRr1QfbxnvqzNiL+VezqLTy4n7EW1/06bvZmWTyEHYZUiOMUHB5LCMDEXOJ2OjjEHFrXOUg7c4JUbd1EvCFfQYU2JA8AF7GgvBRqulU7xbsS/cxza/AscpAr+UYPNAtGD9k/9FRV3S0zKZZImlbvypa7ZY6MvT4kJd7icjAEyNV2rSQ/WCwVoe9H9wO63y0CBPBDEOdhAYAoTFR5ZpiVKyozCr9VtQh2B6iq2pOp+Sjdum3sJOhlplXXCc1CLyZS+pADluBD24afZHPQx1g=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2538,
+      "output_tokens": 376,
+      "candidate_tokens": 33,
+      "cache_read_input_tokens": 13478,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

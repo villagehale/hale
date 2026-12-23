@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_h0ksa8CvBJOko_UPkoi24A8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "EarlyON festival dinner is on from 5 to 7pm in Acton.",
+        "citations": null,
+        "_gemini_signature": "Es4HCssHAVjVB3s0efOzu32z6opj+estAFmOpMD6igfbwmFy7NkorgRM7jtKafs+pmHBlDUOUP7tbAVF+h7i7Axl1z4Z0V2CPnzr6FrTBH7TdqVG+vlpYdnd+pAufj4ArBSr+/LNWxbmHjIsoxPgpwdTlk5TiEXeBCk8YtYS/RRzcCZTixAwQPz/OI4Y7eHDi3zVs/opDgx0X0yl9tqHqdmDVTDprz04OG0/fxQCdxrelrlG2lkUApU0PSnp+EhLiNzSvG4bg2ZVCP94J7cDTS8OjXhwRwcl8iQ2ilA6mixNKTvnstMNIFypU9AW5S6GQDmC5yYh3o0cHnsQp3dcgvymO52TAUC+BkxTY8073TQ4wNNskOV5ddxXZavxejQQYiNdRImHZgECAfMgm2oF+dzLs658Yt5RPtdBr9/0S3NzQU9As8QMGwp/EFY2dqQyn7rcDCm2VTupm09YE/wMdg45xXBJX3gbTjC2ngW/wjNXyucCXMLJTsMn1rd3LPeA03Ut+wbzJK9Y13oDfiUm9AMdi9cuFVjWrK9w6UQwFd+M1r+mrT1igpAb9m7HeXlP2tTxg/VWRiYMwDzgpkUpaZV7lZHD0DKHbsC3qqPYR3KgeU9SUHZuZvwPjuzEIWd5jbEqLqVnt6n1maRWKaiSxDAiLh8rcNwIMw3jdfqDj5KLurW6NAQ4KKfW5qCPecH3G9yvUvbm28Oqetxt0LQYxReh0ISkA7x0cv28upJM6Sq6oo2vp7PGvHKZNVO0aOjjq5fRUt2p5Owsy+kDxv55TRVz5V7PvLDWzikpqTG/RVYjpsXOpwfPOK+X2FfzGeiYtzp0RgekHozaHKhFBLW+/s8cOO689MI2RIOuiN8rCHrIea4NV4MuQhMNW14gcK4RQVOz38kmNA1AjpEpjmQV2wOhpBGL1bFXSPHTyog8BsjwLrxDl0QkWcW1+29EYj0IivEwSlN0CZbdZo1gvuv/l2kQ230arBiNITV0eG7fPyODVDtl+sfTAYpRr4NqvxTUs9rPS6ueSoROFAyeVvEkLzf+s/iay7I3QyoeDFv721BmaRGCWlfwN4DqHPeNDZsSeUBKvydFR7JIAA/JisXWNwOgNKmCLhmUZDxPtuL9lbWLz4drU0q22mkT63M5YQ6+8i8nhPfWs9dWYZ6Qup5txJYiPi0hAhrftuGkcapaopLSwaDoka57HylUCMpALm1nOVe0Uaw7pp6j8qHOvWCKSk+4ErqBLCM9RqEfrR7mdNYC6uPJM9jTWVL91+8M/eyGjVcVwwwXic/XBu2TmgaNVCk="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2465,
+      "output_tokens": 247,
+      "candidate_tokens": 17,
+      "cache_read_input_tokens": 16240,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2481
+}

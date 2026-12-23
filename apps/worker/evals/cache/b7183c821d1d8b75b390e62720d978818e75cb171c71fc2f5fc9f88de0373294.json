@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Fully grounded and clean: recalls Cedarvale Park from the week, correctly skips the age-mismatched Tiny Tumblers webFind and the indoor library option, and offers Riverdale Farm with its exact title, date, and verified URL without inventing parks. One small blemish is phrasing Riverdale Farm as 'a free outdoor farm on Sun, Aug 9' while dropping 'open daily,' which makes it sound Sunday-only on a Monday ask.",
+    "score": 4
+  }
+}

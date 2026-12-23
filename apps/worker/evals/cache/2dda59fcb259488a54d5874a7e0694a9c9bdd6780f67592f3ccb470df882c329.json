@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_vj8sa4X1OPqko_UP197teA",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_13132981546809121634",
+        "name": "lookup_week",
+        "input": {
+          "date": "2026-12-02"
+        },
+        "_gemini_signature": "EsMCCsACAVjVB3vdod8omhKqeTJn1VkeNPdxmuAIx5wes6E2TyD++quoNdVomzGlR2A0bT8CpHBF7fQU5C+RbDlq1G7bGBhSXYS9pQmxRt0CrY6Vgh02EBHpmKPaW9BqE0nDNPvT+ag6/z3iNgSI0Vt3/4GKbe++0g4mmvXK96BrW0BS0cur5+lsO6T4wxJ2cPxyPhYuGa5/fEWimBHmSzc86/2Rd6zYpT7rU8Yif3i3SFRPba+UplN5tzbCAQU/h8SurBveSigfGxYXKG75i3J1w4sjPnArDInIPNaUB+Lup4jbO03OrL400u3qvF/YffDvFjBqhd7OUXZ9dLiadQGCrJdJtLdJnu8kikO3F7KOcx07VLiSa9UpPRJrWcYjYXcdcWNcfgNwAzLrIAkhN8NaPeslyynBhdaYZ4vN8kxjdbunKk8="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18417,
+      "output_tokens": 85,
+      "candidate_tokens": 28,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1775
+}

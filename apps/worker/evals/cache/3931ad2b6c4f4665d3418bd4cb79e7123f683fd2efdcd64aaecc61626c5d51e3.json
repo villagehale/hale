@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_Zjosa-S9CN-C1sgP1MLwkQg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Most babies are ready around 6 months. Since Theo is 5 months, watch for him sitting up with support, holding his head steady, and showing interest in what you're eating.",
+        "citations": null,
+        "_gemini_signature": "EroFCrcFAVjVB3uwh9zsKA1feRjnMceuD1YSt7uSn2YNTT+Mhhe/l4PeYMWDw5AhtaMqgfBYPP8Bi3huMu2k1rlCrpkj0791OhPZjAzJVb2f/FaodPNdNUeXFxreP48ihQ2DaBhaR61p+ECBBRwSHU2uhMvAHoeXhgkqmlKbjoLXqNmCfAjB3UcTGa+8AcSnfdldEetL0yclXn8DbAVyVdupLOgnatSf2nn6soLKqCg/II+//5pTMhwChNTzg4d9gHZHnjh67mOktBjg/pTMuHZM8tEjAHN4LTg8kcyxiAyfSbQjKwspQkfP2Bd9xNVYuETpaHJM3d67wBidJR2BLc36WkSYvy0RTGYC2/oANcaGahd5zKw+qPosDxDJox3XcFVR1fvpq7Gp9+Xb7KV1+VwsH1Pd7/2mB2LM1KA8p07dgHUaIYc7DzY7rQTt+jj0TAriNmpRNmZLJzzTT97U3GY1KtBn1CdIVGhOwCHAlCEGqvoRpyUeZmP7MC6duMLVZBO92eppbhJgB0722kL807Wn5sBg3JHxexfyrmk0l4h9qSxPkwkL1A/66FBNtp7uWvqkUphynDGUw1Hzo4ywQRekS1kZOXO6WhFvdpPcBgwtRBSW8wviR2Rj/caDeqha6IoJ1fxog7nBPjB3UC0aeqvNS4A3RhKVkZvPOs1fuGmmUXbIuys9cDT6RCL2inWlzonew5R3y+KlD8AW8i/c+NJASlDUapJI2Rbt4rft0dpGINop44b6FlU/1mpKU0iKWme55OxdKWfxHhg8zF8RNfvYWNdKeKQIylZKdJoNo9kwDfnGW1Kw1gJbbH2Ql54dmPe6ZweMN4ei1/eBiRENLVL2avwYCciLlmcvMSceY8XTPiV0gv1uwykXcw31a1EqkRvIbj5eF0MYqCI1hDlHczHSiJUhmChJ9jkQEIc="
+      }
+    ],
+    "usage": {
+      "input_tokens": 3273,
+      "output_tokens": 166,
+      "candidate_tokens": 40,
+      "cache_read_input_tokens": 16202,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2610
+}

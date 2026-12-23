@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_ikcsa9XCNdrhytMP7YPcyAU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I couldn't check the current weather for Georgetown right now, so I'm not sure how it's looking for the park today.",
+        "citations": null,
+        "_gemini_signature": "Eo8ICowIAVjVB3tAP/UNXuFHWIGP9Tch5ZJ8Va8T4+cjD7rIJjnjEAmlz3x1cekMHVVDjddttVOALWwPfrPiGhTsOndjy65p0JZrIKorhGRdPmmQVMCwYxo3tGRk8zZ6ZjOCBN7J8XglCZ84QCFaVTwjo1+xq9OXNhgImkgvVyTuBevOPv4bP6tLemm+KH9TsbOBa/z+C+YM/RlBixFVbcbLRg0TPs9k7mRitbWlE2GJzwcCK/bh3J0A5qBlWxWSz1DnWfTEi1asElKWTl8aAnTGo5hff+blFWZ5SS83vvvHnkO8KB6MQnShKZb947kjzgTIeSaHPpjtiWpvOUhmJLemmjKhPUFgLXjSwWHZfs3+djA1tT1BkoV4k0UVQer1NA0rIJiISk9/+9ul9llhC3dpet6iG8o9VIxXpvSL2Asr7eyKAB0L9wou6lublITf7ugcpEzDDQjp/vpn4WaqOGm8Aj7bWB9eToO/gnaZdGSD/G4nIadJ97F4mlgZMf6Zm+3dlQgUukhDrYF518k9BUZPcPHoN1FY0e1cgdGGMX1ZRXW51zVJcyydinxbS/BWGS7WzPAJYurrBqSnCH9UQL6Lc2AW2g0NswGu+XawloUQQENFipRm1SGyPOahxDgVLtk15zU40UlpznZ5e1lk8he9EbSibrKh2YRx4Ztj3WyEN36bnzpQzSD8+vNudXO25jFX1P2d9Za8fZuYDxHe3gOFC8SUuybLrw0iwBFGtliiLb0XtT3ehZ5DKIpR4eDIrPDHB1Dixmv5OWPTnYbzZkJ9oNeM6MpgxqRDirGvAnTuAOyLMQyAjhWN7x388xTaHXsKOoMgDyuE8PAAleF6xkpwXM9qmChea5AFf83YtM/O552B7g9XLmq8cKpnbdhGib00xy7p3K+7GcgpsUIsFl4DtgKsC865T208sQMy9kfWaB+j3al0m0A2Q6rM6HBalF3ujXNqgK80f1Pn1HbfyBNyPeVqrGlypv5dy0Rj0eF7lFbg4IaIUSLMArKG4TanZakLcNKTO1lcBAQfM5WtlfNlPFR6tHAvjo74Heujvacav9Yn1wm1dpF+Eoe+iBLI1VB+VhKomYmpSEm6N6OE1AjKhPvlcPyI2AFE3QO8QY2DB4Hy/MCuWVboFz+rUgx7Q3ZG7aofRiC9mBWLZo9wC/dLOWjz1shNmhgkg2SP8IvT+X61gjSEhj8FIC3B76Y4fL+MMdYdlbkwUszvSgQRZzP6B7oun6fwRDiBQ7EH/xWvsV8pDr0oxJm1kOy/g4O81Flg30rRbdxVDiYe9ryG6msWNHR+hPyWhvoztZON12fz3lpj1Kvb4UHnJVNQBJNRtjTB/ufVtcCX9bUhQr50kkbEPJLCM6tqVs4/jJusCrtxzw=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2722,
+      "output_tokens": 255,
+      "candidate_tokens": 30,
+      "cache_read_input_tokens": 16240,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1650
+}

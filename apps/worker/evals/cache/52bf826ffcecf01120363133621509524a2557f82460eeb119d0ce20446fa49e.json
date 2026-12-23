@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_FUIsa9CRF-TnytMP_tWrwQ8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Move Thursday swim to Friday at 5:15pm?",
+        "citations": null,
+        "_gemini_signature": "EsICCr8CAVjVB3s3NcfdW2yYNzpx6jR6VMNScqsp92BfwHkLG/k7kxzi9tZ5oRYu6sLds2nbZsAfKtZtGAes87HIlUCLOYQvMprHwNJCALneg0XbEs+Bl3Fq/PeRO+Poumjd8b41QgF6gd389rN3DGhXaWsiqI1Y3owbxvOhInru8WMKLCFhNIxV0w4lihJmVDn22f0O2c7JXRsdr5mp/e4+IogWXzaX/69KQglCkC2K1h5uBh39kHurrm3lkB6YZ8LcKHCAU/Pm66w5GxdRLQXlpA/UeeLTj2HjX58h4F5bqt3fb/u7sB+2VClPqWPkZSuu/8DVDHelUTSmZefmViXR4356vFc8prp4ka1hgbirlEwAe734971VF4PnA8YOaZrFb24j/3CEva8ZFd3E/OsjZFVUGfIzwciRsSf9FI9FHHfGvg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2174,
+      "output_tokens": 52,
+      "candidate_tokens": 14,
+      "cache_read_input_tokens": 17494,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1340
+}

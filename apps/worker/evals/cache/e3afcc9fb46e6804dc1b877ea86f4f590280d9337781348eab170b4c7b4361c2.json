@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_G0csa8SJOrThytMPk9LV-Q0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Qué emoción el viaje, ya puse el protector solar y los trajes de baño de los niños en Maleta playa.",
+        "citations": null,
+        "_gemini_signature": "EvEFCu4FAVjVB3tVILg3DlVhkrOxC0haT57U4vvOZdvapTQKsDmurP4IAHfZkViwaTCNodTKHRzuJp7DYuaYLc5sA3vUHuKIxgBXags1z5DoA0n+wwwK7YG6Dcu3lHw3TAYgp5jDskph6kj0WkV8Y6Tx6jOEPgjqYFwsrXnNDPKf4kwuMzmL+AAYXaRdTKakxkaWgejz5sm5VeT1xALzpHDFscImLdewVpcd0feKVd6RUOxLxWFIE0S0zAVRqjuyi4BNiI4qiJSLqxjtF/9lWH+c/ov0RyYsBbtBpYnK87x/Cz7IEfQgqI7YGuZUqN4ZclDu43bJzSAScDeAnDmKQwLevr6mT9M4dHFKlso+VYCh/hpsicZ24rshLobKT8sb1YAHv0KmdYeNmG+Pz/xzbIr9I6oIAzwJbdHBh1q/b6ALJ5P8t11p3UQp08jDv0jJ1Sak0G0qBOyycUTy+hPVmqM7d0H/5oBtOSs71HQdF+u2pLCXf36rMMVjOQK6pxe9avlhkhvD5DxxatnwWUX4v0YXeqjIi3VCUMND5aYxetV7N+styv9AzCTRGpO1yOnNnxXKYubDCC+0MioKevlMEb5wjq8TKkRmOQp1dsggn9W9FNtfBSwl1FP9bdeMZPBvDl2UfTxOXZ7enZ//LIdXCGmXw85F/6hq2Usj41tI63ihI7nyGTVediAJ0Tls59MNAM3PCNVL09+xiDeUYQ85hrgdR6NgTaQkVuT9GGAwSp4ErzoggiQOELlJIWGN8xwGqVxH8hm59l+Ccjz58byZF2vGUu6IJHfC1M2vbfEiXHYDnd2CprWyijs3geFPyZOCxazHz5/M5SuKSf3dG2Kp35Ilysn004U+wlGwZSdlaKrJpUIwH1y9yhMlkLB3toyzjEkPDBbQKmLcXjzYYCcW4xyFz2ZjDOzZjy0quAU54cYRmpFU/o8XE5uqGRirT4qB9oDUot55sG4NoZ7N5F+UbNvkaQ/E7bTpXHRLvXFygNz0oqzs"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2192,
+      "output_tokens": 178,
+      "candidate_tokens": 25,
+      "cache_read_input_tokens": 14541,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

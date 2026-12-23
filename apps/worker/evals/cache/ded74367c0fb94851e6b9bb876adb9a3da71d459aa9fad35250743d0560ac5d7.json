@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_z0Msa9D_O86ao_UPg-K56Q4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "What to give her isn't something to decide over text. You can call Health811 (Ontario) at 811 any time, or 911 if it's an emergency.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 18865,
+      "output_tokens": 431,
+      "candidate_tokens": 44,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2651
+}

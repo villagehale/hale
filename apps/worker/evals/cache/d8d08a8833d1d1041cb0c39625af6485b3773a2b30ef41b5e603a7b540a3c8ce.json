@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_sUMsa9SbHeelo_UPu5fuoAY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Night wakings at 8 are pretty common, often when a sleep cycle ends or something on her mind carries into the night. Tonight, keep the 2am check-in boring and brief: walk Ada back to bed with minimal talking and no lights so she settles back down on her own.",
+        "citations": null,
+        "_gemini_signature": "EvsFCvgFAVjVB3vbnym17mrFOeSvy5QSUoU9hXwrsAepcmgzu9lCwnsMKx8xI2HB9sgs4J2eww8cMpFt5p5eYQQeaNk6hoYDQsy3QJp0A7Skh+IX9dYyuC41nCwi0MiDz2YfTX7mO/ljPOe3egia45MjnLaCrbiSdKYWQIR081z1YLX4iZc/g23QAobZ0NVKyIJga2VYIpAGDFZEPXCSr0oSMy8GFRvcQVElwGSO2KmPF9WBmxTG200JTP01jZwtPAqvRRg1fbGOiyPIRpydJKrMGdHJJ96GdbsCZGMZ2nW86jCW5R95aZB8khywBzuHl+5mL/4QW0X2VUS00q9Di/SaDvx7niXGAUrO+bloYxaIJvpvrRDjG6OK1DImj1YxWl/S2KGyvdYkWm0gnu3GkCtCaattzTyphXy1qfRq9xmh1WPlqhKMF5fux377BtvGIV9wsLFvsohrICrV4n48c+1tu2FF99Se232fADiLQlYYRk2nITYSW2WXUdQWzPGNZbrIwupPSC9SL9ilr4tW1lXelLcG1+Vwykp/jytTK2Glp85fSRKD4JnDzngVO6s2PqEO5R/OSvb+KVKcsgNXbyr6g85IqmqVz7JnrR5Uox0ROhV/na48Ueg2IAbKO1xikMw784pZIoNHw39WR7zLny7HQ/PltPa994q9ZwCoAoBLgSLrSONtLh9B90s+3/VKGfg0N6070NSnCoZj5Kv2DoxWSuJ8SovHliGw67XXNg7DtJaNgmsz3pksQaJODGUJVzIf+3XO4dqfB//QuqM+ssLYG1+GZaBvj1pWqKrZUW0JC7vJw8qR0PMxnhpFzeU6Cf5CbXOKh0aBwAxLSCQa4pdq6AfPLoYc7qD7g7BhX4RVHfpkxFTh9FqSRp6BcvuXkd489E77/BleTbnknmikhM4ka22Awj0BvvKr+YweQaLwQ8LuOSbe3L82ueSk28JrwDfzAfIh8MsRG3yZM2yoZm58Qis3EGFkg5PKywjd/4XRCP+5N+vQvyr1ijoLkA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2196,
+      "output_tokens": 210,
+      "candidate_tokens": 61,
+      "cache_read_input_tokens": 17181,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 3218
+}

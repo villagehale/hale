@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_R0Isa9ymCqeKytMP0-nwiQs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Swim is the only thing I see on this week's calendar. Did you mean something next week, or something else?",
+        "citations": null,
+        "_gemini_signature": "EskECsYEAVjVB3sEPzW5LSw1jBCnji+UbdfCBLGH0k+io5OBwEJeFUF6dMQbn03Ml5AIVnLQNNLGZY+l5+0K0ysYZq76Xc8LbKCi2iITYSd/De5fxtmS+JnWe2eAH6lXKoI4i9bD87htlQ9YsLQTeBB5/neSxtbDzbwaBhsL8Br31U0inzj9AGiKjy8T+QoFRQSYDEcbKm8hIX57pP1/Yh8ojlQN+D3zie1frmISWpv1RdVadk1Q54dv/2Cb2sSO8AI+HL/z6l9YCWUU7zzRJKPfd/MmjQcy1Fu0EKac1zDy+c/cnqB5xSu2s0ytjzlPFcZD4YkHNwPPxWWwMa6a0CMJDhCctxYWekwyVbq399Hn4fvBwPOwX3jsiQV+OsXjbvn2hO20F1idnRrwhP9LTIL1mv9mnNiud9l6I5pyRGZZGRNe7tK+d1IHsdtV3gyXz8anrxwrf0ZR8kNtObKexIseLPPH3KEbE7siwlVhsKfPAjRZv7cICW43KfEXT5F6BvcYqa37jjJksdtOJzQrzVypM8Tq2gVOjNXqCODkJjtr1qac0uMua7sua79l6LqKF79DUtqq4IYOHXITZpA6mcbX1tDUftGo6VRgcEz+dBXpPz06juJbVA4ModdxPrX6ypnaOX0YarOhNuH13eyd0eAE2IGWBOgp5XQoHQaDSAV1xVOR3yV8ixiPjISlmTYSzCPmMTzFgQ/O+F2vzsFSPmWwvzEkN1ECRTN0UL3IvGZcWitrDtmUKJYajzkU2HWZiqljBE3hoy4+sK4L"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2518,
+      "output_tokens": 151,
+      "candidate_tokens": 26,
+      "cache_read_input_tokens": 13607,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

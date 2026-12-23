@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_tEYsa_eDL5Glo_UP76_omQ4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Yeah, 2am wakings are pretty common at 20 months, often right alongside a big language leap or separation phase.\n\nTonight, try keeping that check-in brief and boring: a quick pat and a quiet \"time to sleep\" without picking them up or turning on lights.",
+        "citations": null,
+        "_gemini_signature": "EvIFCu8FAVjVB3vs2FNTlEasI3+QYT+j+wa68rQbutAVYAAeZ/VR4PkDZARB1RCQHkcjxPjjqKGyIeaSay3iL5v6zUnvqqwPG7IplqXt9qy8+i/NTBkrz/jQ3xWFl1wHDBfwuCUaWlSHLGtPTeIt2qzqNlHafs11WkY0ONhaXlKKSIvGfnalVNlV8EUrL3G10AMPn4ebRO4QP8D66u32wTft3RHVPvq4/N729hV5CZ4B7azp0JW8Nt+xhuPGpUwZNs05iKjOxlR5azbaAHFhMLR5o+QDUE3QLSxbLaqLva71Y8b7E3fz2g4rRBWDuQ7czUT9GUltaEOWWbIH8znhhYMchio34PSNpTItaOwuL9xdUjuogVv6JNQoxwCjAhpcJuy5oEukMRtgR262WKYvyPlTraFIB39sMFhC+j8X/n97pPHWfbnGr3gEFoiQHdktqnKE5Djy/RTIQ6nWf9T1Gf/0Dm43TRVfU2aLSX8aNQgqmiCXMciZ65GI/irnYdLo4Umgz+5wW+jbKPgRdMySj911gejI3xZB32I18W7QRUW3YUHjP0s2bjeqQtuCLApdyjlUevs6+h046VPyFHu15wkcBjdRV/Ssz6ooNSsb7sXqkeI3ScJLn0ixAsGS5F1BqLI64M1esgnOCFJSS4EOCUa2uEWLKcNy81Vykh/HrJpcmSEFyFMuUZQckQSEnrxHA73TWaNAbGVuFN+WzIWQdu8Wpe+0ImLotz5In9mUKdua4jXRvSW2K0yDxbfP6ZUCRDYWgwjq0CulsNJm+3RjOC7vzaTDWayitNl0fElOHQ43xlcRsSdM1bAGlm6XqlQdsTOjdWhSxS9Wu8GXBc/ca7f3PAo0k/RpY9u3PIX7mBOYNd8WCuUXIrxj3fKlJKSwF3IrIGGrU9iDuFop7dxPNtL2tD174QP4o5pzd5COQ+hhcDC+9uoYxPSwBv6r6VoLRzy5NZ83LmDOkgtT9sUhCppTXx8ogyXSMb+4hMoyRgNx+dsMmA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2153,
+      "output_tokens": 208,
+      "candidate_tokens": 61,
+      "cache_read_input_tokens": 16819,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Jzcsa8agEP2YuMYP3bG5wAI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "The front office at Maple Tree Montessori said they can set up a visit, and their director Morgan will be reaching out to get something on the books.",
+        "citations": null,
+        "_gemini_signature": "ErwECrkEAVjVB3tvZMecdZf/SzIPs02o4LANw4cQ9E05nt/50HUXesNFACDLxToJm/logferR0nMe6T88maHJOU/Jy6qUTMLElQ67o9eYm1c8Im2jYNgm1fAaYFSpHtDkgNbfn0v7Jzv90fPuLYvrqi7nNqngLh4BOFJmMZjIjafKBJEIy07hQwCerassmljny9c8r0so+B4jiN89jYJfAi4topkPc1aArnxCqkqO5/clVUOH4nVpUH6Pop5d4Wj94qBsV04/NLkFwFo5XQysi47K7s2K9xSRZ3N6I6H/413QZyXbQZz0/flLwHhSLyWaNwAbSTtsmmexxA7E/Lmw2t/gRHDmeesIsTYfIFCD0hKSlCbMtpB0xZdxvRbXUVgSQfWoS1Z7ajC5Ae1EPGZMlO0ytWUCe29sga6765U3c5tSYuQCi/iVaHEuKuV580Kc43oyxVtjUn89ns9qmtxrqkS5ZmJ/wY6OwUq0rEgG/m/2raPjBvkT2IWhkUZayUDT3DX4xIjjtwMTf0udvt8k96CMcAZ2vS19z+LCnBS9WbSTB4poaRMe10lP3v1AyQyygF/kRXBsoT/SnXW1pkhvyoN/wutTYauS1eXrxeZwlRw8EnyP9Ifq2CvwgiVguTwuzEia7ILeSIGvWexmvNNiW1KAOqbUVUqUrADMLcbkt96V6UJrY+ko9j/xLBHvSIV4PDSqnSAlf0Z6VSIJ9Jj8H+48VdiqwuFs1pMBfEmMYYRx1YxC60ufI64wy+TfIc="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2563,
+      "output_tokens": 130,
+      "candidate_tokens": 31,
+      "cache_read_input_tokens": 12881,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

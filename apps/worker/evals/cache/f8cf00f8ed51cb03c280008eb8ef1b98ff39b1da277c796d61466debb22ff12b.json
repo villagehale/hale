@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_ykYsa_yDM-GLiLMPgYq6uQs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Got milk on the Groceries list.",
+        "citations": null,
+        "_gemini_signature": "Ev4GCvsGAVjVB3tAk5UQSAscxukGriKPeun/lvAd6vkcgRrr+AQxunBb6qnW6X+kR7UKdDsdljCBL/+/UMBJrhOrDYksYSKJxfN+9TnIdWHxl5aTgkEyVTUAgJv7uJQd1HVxG57RTb3QbzvBqBfNfGYZsZ8jMGlrfq98+FTUGhEay7MX8TrxfzF5mdp2lyMo2+XmnPxi+860ZDA+M+ovHUdYkWhgSjMbncYksSh0qSws2dCIroawOMDEhX1dXA56taOiynp22Iocm4xmPkNSAB8IdYDxEnErwdtuHAx2YfMJe2M2/5dMtg7OzkFV/YADBpTUx2R7kJPhuSskogAQwnHHf7zrobpIWcO3d05D+G5Cgzia4qEMCGha9nH8rBVPQYwOM8az7xzfVkR4yQWiIQJ3diJ5pNFL5ho/eqE1wMmko3ojeJNhQBDBP4PvZ7dGIhr7HNxiJaq2SHejRvic4v1859pgihV9efXRtkkJi1h8/OU6fiHCfNZ4BTI+tLcWLoblbxywejp5hiHuSroclrSNT6+32SwSJt6CITik5vURWsWvhA1n5iI9O9+GOTT+9MUGpJROaKfIRkpeNynfeSom1Xd5ILls5huYo8ujZ61sr+veBAkU+oPdTd+lYoBDTj2GDkShHdBhcwQzYfH+0JK46sFHpJmVf3t57G0zT8IvBbz/tXDjLJdc2qeRFPTi6SjHp6uBB/7YzM1IbIXd/dF5y7ohP51SiqNnTceKIOE9cGmNQ4NX7AkMSuaxaas9XjSdTigxM5GH3/6lOT9YuRaSBnUtce9IrsXlaruyMBmak/6eK/5l70hH6uSqfxxtiIBzSLbxurs+Xo6RxB/AZnON5t5LFpEDIZAfV6W6nc0H87NZ3YIj8kreRvKHGhbMEbc6d5nvVEKFIrCVF95e9kDwZ+kr+j4R+M4lgRTWRKD0ofeOFJ8MyCMwlsu9tafn5dIbgKbBp7wZEPTmg345j51LTmFmmIt72U7UqJ2ljnhAmzVBrruAbJjjA3rOM7Xq4UlpVPUry0oauKRAXHade5hZY6tVp/ckkaojdFmQRQJhZurTNORsdq0dL2ls/VFQfZJK11gPRDki6q58mUhHToGuDHaZ4ZA2IKNTSLgu4lH21QCSfT6ia8h/VBGw11oJdwJQIYs1KiJhx7deNZe0qNaVYHjNtde0UD/8fQ0Pqynq"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2157,
+      "output_tokens": 192,
+      "candidate_tokens": 9,
+      "cache_read_input_tokens": 14512,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

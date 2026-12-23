@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_fEIsa6_RILak5NoPvYCCyQU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Nice! I've stopped watching Saturday swim for you.",
+        "citations": null,
+        "_gemini_signature": "Et0BCtoBAVjVB3taGAgNy0y5zEjcGqQKc17feqLnB9wzR763OFyoaZPIcbKuzzWsiI3ME43k7m5/uy5d2LlDYYeFMy9iUDigbQql5f2oxX3BNnTr38KQpiy2CsavtTK1fk1azCkQSHVLiiY7ptom+SX7gg3V3ZLt2o0kauZ8Ufkoz33WUK6RxoNx3EgDrquaukzsS3dKA17FbbwrgWFaBzZtUkF3xpsMKA+Q9HK8L9JZQV+nr781Dy7+Jejgb2crs9MgShi+bQi8xtPDf0KC6PCQlDM60f1O0tuOqEldoZk="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2236,
+      "output_tokens": 18,
+      "candidate_tokens": 13,
+      "cache_read_input_tokens": 14247,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

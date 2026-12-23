@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Z0Isa5ScKO2lo_UPzPTBgQ8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I got that wrong, sorry you had to sit there for an hour. The calendar has swim at 10am on Saturday.",
+        "citations": null,
+        "_gemini_signature": "EtIECs8EAVjVB3uqOAV9rB0t+NjPkLw6wmydMk1L+6ffkYr7s65Zm8PVGONm3g7XQpNHCvJ9AL4+xSN69a6Yb0CDfzmjDx6FhQ64J+NdLqrylVKN5u4YKqNKw3kj/2KaOOfNR0PK/yocl5+skMJeOzZXEdKZH4doie2pCQPeBENL/+xy7cy20IghNigot5OUUv27GL9RpLSpzPF9OCu0wwZACoZOqu7i1Nf17J/d3WlsQwJvgAIz+W1rFI+sYiR+5yLcQpJReOpU7IAEaJoUuQ5ZSJl0Q7jVHUPA83bA4iGTEaniSFG5ti+qxm9Guy0wrqV/jG++ldehLuJT2XpvZp3xumnoDgztysKjHtHqKkhVzkLKYp/WLiJ5pz0V0lqthvxM/E9x+mzfP4agHu1OR2nUYNSsFNhUc1El6Rx3i/tkYvGf7Ct7pGlX55gMwqKmTNVjJVBCIjUNWdMbBtDzg5C7n6Nm5jeM/n1DtEmV9st9sYWM6l9dk3NeHbQVoV2TN0PC4i7s4/lTvHRinPtuMKvFT3bQc9ehjRNGlO0ISLju08L8ZmCZhB7RK3k3lpLRQRML673OxWRuQTk4Ft/z4r2TPbGU4rH+bl29TvWLq3q0de1QiqycbjKpsA1EB8gVqpH5g+IDuiOv55eDDQiBy+OWavU0F2RQKT/hVGjrFxwk7CQNnRXxKY+tcEqcNmpUKjP3552ysQ3RnABSBsLwZ1m4ZYPwRi7r1yC8C6zRDy0R5lbfIxtNWDuLB3uJzOeB3wd7i0m5Hu5f6KqQx15qHfcPzqYJ"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2542,
+      "output_tokens": 172,
+      "candidate_tokens": 28,
+      "cache_read_input_tokens": 13607,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

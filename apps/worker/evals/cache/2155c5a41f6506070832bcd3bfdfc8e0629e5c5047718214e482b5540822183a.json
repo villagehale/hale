@@ -1,0 +1,36 @@
+{
+  "response": {
+    "id": "msg_gem_DTcsa_z3LPvNytMPoJTU-Ag",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_8253304582522327649",
+        "name": "propose_calendar_add",
+        "input": {
+          "title": "Maya's picture day",
+          "childId": "c1",
+          "weekday": "Friday",
+          "startTime": "09:00",
+          "date": "2026-10-30"
+        },
+        "_gemini_signature": "EqcFCqQFAVjVB3v0jCWe6G2a9e/ggmDBOVrWct05KrHDwmH0dVpzlCq876cdPT6iN0kFXH363DCgFSeUlSe2epA9j/1P6mUMEqyBroidlBZz1jmDgc4QzjZTjtuPSNX0GHjvXbTRBAkhz9BvtE3YH+9uSUL+DajELIB46fH5eYNl21AybSBtclZvXvYXsb+ckxiQk0VP8TPIof+YYqB8RRt1ES0XB9PxmU8TFQeLY9vEuWaF7TxPnxIKODT31MO4KW8H8EbsZv+NO73PD5kuZMipntqPMuA2FKrIRvkpnkt6pkZT7VvjoxZwgYli2/MBW6CpVFEQAIZW083UdAjLnlCGwR+pBPdfzFljq2fbTYRDWIySwJX0FH780w/QbGWg+mckLFYtyWMdi3n6rj94LSMcO3rYj/LLVOeZUwfq2AffE2U7ObF1Y29REmsnDn98YWzzddzuAxhal+m4mQ7OR0rUO4NdvvcDTf0TA3kNohHdo/EcHdI1pevXPdeMeYn2t3RYQBR2u3LIL4zsjSiv/Uzq9QqouQm3qSIs+ZfHy5wnouI3jzq/yjM+N0UAIT8nTpkpKdowzwEbcTmltPT4ZgHmRyCDC6iEV/kqfofAtAKm8k6LZyhJ8vFObdDHtR85mEJqPCxz6K2Adelt754kG7ZfVhvFjwdXEBuFiOglXGoaJtecEK8epy8mVxeGcOlqmRcgT8at4pX44/KwObuAAGe1UswvFMW7zlwgh4pTwroqbdM3mUBvJmwHqj191N6bgyQ8gRLHgNGyb+opCiF76L8UylbXxf3hFpyIjhwn30vY2dic1IjW7B/niTI7MwSCbBdL+GRAX47gwAc05iA1T2WmWuv6RdLUSiEig/x4n5CDf2LaK4qlf6Hq4/IVuvlF4FnnJinXFRrFMg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 15204,
+      "output_tokens": 278,
+      "candidate_tokens": 66,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

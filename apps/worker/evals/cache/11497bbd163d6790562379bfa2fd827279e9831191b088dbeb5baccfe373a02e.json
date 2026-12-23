@@ -1,0 +1,36 @@
+{
+  "response": {
+    "id": "msg_gem_ET0sa8OkOv-io_UP2-eO4AU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_3576044033414492898",
+        "name": "add_to_group_list",
+        "input": {
+          "listName": "Soccer snacks",
+          "items": [
+            "juice boxes",
+            "orange slices"
+          ]
+        },
+        "_gemini_signature": "EtwCCtkCAVjVB3vYYBT4F+IlSuq3iDQRsglEiiigef/GhKL4FmVjtMSenQ1ESjjPGgxcj/DTgKKJ9NKn0s0Lw00bpyNGxjCq5mUo//VVuLQK6br8Db38J3DyzXnvnF8axbd60t53WQpZACeC4YMBrKy0R1qWFjWwRgjUF2rJ8GEuOM1ak+s/llOl0i11djaGjPUMJSO+J16omJL6oR7YPD/nGJZK3xV+ucpraF1D49r0ivMzRu0FQfNZOASdNHJPtBA5jFgQb6NqQbdNfaLfxgM1YZEwoGc/1wBZb2bh0cLo1w4U8JU2md6W4UC0WQT/ZQzCRlvCaPuZX9jNlNepNfZDhcEHYoCcaIISn5jbXmhioaFrtfHegvDDKvLIXZpE9pFQQczmMpM0w1NFfii2TkZguDhzKYmx3jso+EWvp2HP+QruiJtFsQZjYf2jENqBee4P/m9WNs2tpsbP6x5j"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2542,
+      "output_tokens": 80,
+      "candidate_tokens": 37,
+      "cache_read_input_tokens": 13882,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

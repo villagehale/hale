@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_8zgsa7WcDdWEytMP2_md4AM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "That's huge! Big day for her.",
+        "citations": null,
+        "_gemini_signature": "EuYBCuMBAVjVB3th8DbNidposeIzQ231a2WFyOdnUzGZLZntIOc6gqdLHB+M8RF12/+jnkYJ7AHSsPcL8koLxBDvnLnvONrDN5zPYq/fAqsD5H9L0LF1d1/OjKd/IHoEI1v4JGm2jjedRQAYK1QhK+q5SGNHnFP4795FVRbF9gXD+ZzVzgDwa9qcx7I5H/rdVej4imyxulessVqDeqr0kVpL7GInMOq/A61WhwLRdHa4gd2d8a7c7hNLOKuqQUAIhI2j2vJ8xnI4HMlzV17PqKbx0KqXv7fYcqc41m0a/tE51mv47NaZm3k="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2623,
+      "output_tokens": 19,
+      "candidate_tokens": 11,
+      "cache_read_input_tokens": 13478,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

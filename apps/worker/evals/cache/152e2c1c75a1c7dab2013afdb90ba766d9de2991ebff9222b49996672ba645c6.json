@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_mDosa-upIrLHxdIPgv3owA8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Story time and songs en Riverdale Library es este sábado 14 de nov a las 10:30, gratis para niños de 2 a 5 años. [link-46ae38]\n\nFamily open gym en Pape Recreation Centre es este sábado 14 de nov de 1:00 a 3:00, $4 por niño para edades de 1 a 6. [link-23b281]",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2652,
+      "output_tokens": 583,
+      "candidate_tokens": 98,
+      "cache_read_input_tokens": 15991,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

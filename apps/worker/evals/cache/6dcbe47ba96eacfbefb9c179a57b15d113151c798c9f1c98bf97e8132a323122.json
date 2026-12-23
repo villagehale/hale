@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_oUYsa8-wJ5Oko_UPkoi24A8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Yes, it's very common around 20 months—language and awareness are exploding right now, which often brings a temporary sleep regression.\n\nTonight, keep any 2am check-in brief and boring: keep the lights off, give a quick pat and a calm phrase, and lay them back down without picking them up for play or long cuddles.",
+        "citations": null,
+        "_gemini_signature": "EtwHCtkHAVjVB3uQ5AcMAD0J6tkGp+5ORMu2xKsw3UAt1Dj0q0TqHUiBPwmoRUCmN6LCGfXtU+XoiCRxKUC61uT/CnxeR2EJrFMgQaVoaEVJmk3cBI9iiuW6SukCaVBIEfpGdvVlizkw3XqOgERMk7jLy+ZGaTDIC8QSTZunNQ4sg/5S2DipqQLnz3ZkPDFLIC0F/3AZMF1SBLdX2PJgeW9RfzlBaxYL44WYr2+CnCUru+uCTJSHH+gFMvSXp9PAtNCdo1K4ThNIiRswbN9XUX8/pcJ17aYtH0vnb7rRqoqZ+eFgyyQQVOmaVRRu9VMhg2JYXOazwtkYnhE1bUAudxhPQHLyCWhtcwBFv/BYpaGnkNW3PtySsxdH2sdO8Hd35XMoexo9g+az/65W8PmRPrtgbd097kFm275ufktQr5jd7cryAc87ggojbZZpK8juPw2aLHbGWhO7jopkWdkA7hJDnFuL3mRdPFI0+x645QxO5bb/ECj35VhO693kHd+QBzl5gJTh3vxRZShhfTZ/q/E+eptdT5wDQzatSs9wH67UKDRPrfIK7WgUL7CsOJRRY24H9ms8jjuLnRnqVyZAroY/AtDG6E1vbvJIYqUIsewvIUa6ddBvNjGNx43LKB4yd8qK9veL63jd2iFVuqG9Z6HGeMxzDEzhylNWGuJ2cJQT0xNiNjh004zleSou5OrtiS7RUZ4gB1GjTjmjVgniAcOr+BNFZOWl3+cnqvpfHOC9QYIsHNCUbdWoi+dFb1v+xUiBfW9NdTboTi7PDGxEUtV8mbl35JvgVopPdTxupz2K01ex4k75FLSIE2RPBKYnzlylEvFpUg2w/+eg/fFL9TAjRnvNSl97aED2BlSKukEWs4fU+vfgt+lFguVgvkpX4p3A5vGRqW1hHdkcBxeaxQomk4LDbeBUsKVsmq7ZlvkbaqNpJXEi5aML/I9PHVSBPLD9c39eX5m1NjPmla5glQTpZwyCAYxUCWCSoRVfrrafldHbZC9L9BczhcQtzCDopQRaqBLbX6nZIIbnM1ruy1kJDT66wEHIO97iax+7ApJo9B2I8lf5ov5evpqaPcMePrKXs6vW6c5seMHTSR3VykO4AtnMLiqwtR08Whn5Ej5DgAzv0wp2gbIkSnAkZ146eLR4sjn3LjaUskkUIAdBD/OBrwAOczHEAULdgGlA9ZxX0VdHpEr9Pm/YLrjg2l4wG0NU6bY76NR6ZsjiI6LwQVtOwVmPBdIBaszFxUyKcw2RmOaBgaONLqarVcR+hq0vF+nm0zX6bdxqwAH8ZPrARplBQErtq27Qnkd6rD3/Ew=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2174,
+      "output_tokens": 286,
+      "candidate_tokens": 75,
+      "cache_read_input_tokens": 16819,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

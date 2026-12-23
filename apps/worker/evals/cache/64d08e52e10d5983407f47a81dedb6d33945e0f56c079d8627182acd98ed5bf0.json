@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Nj0sa_HgH4ylo_UPvK2jkAQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Qué bueno que se acordaron del protector solar y los trajes de baño de los niños, ya quedaron en la Maleta playa.",
+        "citations": null,
+        "_gemini_signature": "EokICoYIAVjVB3v7GF7bTh8NfrAlq5C315Drb77LAxzmOQfbWtL7xrVDPN/iPSPJdh0jDbXS4FfInFnjA+ydAu+WFAjpzgGmybvrb/QrGjtJq3VCD4DsDjibT/8fkWrSGvViWESGUhJRniXAkTKldKxl68+pO2wsgH4C/SsbsPC8YQZyT3OpzDhhEIZp2D/8eSJ4j7RBTO/UgwabJ9IUyV+UR73gwhFll541Ckq1nqGnNnXmkCVr98Z1ou5D+c+gyKPZ1HtYsgwiy1ElOzt60YiKDAeFbbEo3jvB7V42Rl2FZMOwGk0lOULV4hnnr3CWsTDRCk3gZ6wxQw7kS4wD09x/6XWP/fxRHsCDy8E3hQVnKyo9Lis7Y7mVNuJ/Rz7tIcefTqkWoFjyMzI1dLLspzLnb8VrA/+U0yH6fNJpvqaamuMbEeKwXa72GsMuiWdh/3hFGxXf+yqeUmKMmgaYmRPrPraGpZVBtor78cZpr4Ovcd29KGDoofmmJ055SsyDLxV+YWEqQrbXfLyAVCzu42rtldbsrOOzE3ROUfFevx5nvmB+oupwUDCE0ZmboEFw5UlaqW9U35iKmFSBmYzVNGHCh8aG3m/53jm41PF+znQZVZcjmXAcki5OW0TM0DPxYZp0NNQmq9wzSaHtUgruXTAMuwNPLxXsYU7UOxv0evaT11ZXrCnUrm0/cfwluJ7hxWR6xw5qBMk8XOgn0CZSb31w14OcUatzzXnnJM/BXV/p00OGUPVeRr8QfRJL0g/maD3N3OTcx//wasDLo0cEJyFBho+WIDtYCV1F+uM5zBGcR/9keAhLrcAjnjHjKLdQUbiNkrboSOLQiyTlb+XEiC+gs0Cv3mc510JOhW87+A4MXKqkCFlAr8p/eSsPuwBrBanGF6waonwhNomQmycTxLe5YOU4Jz9CMdOINHvvV/ddJqpkuibKL/nTJV6M7MZQxujxG5TSXUiZL/vqFH7k1uuP66/3R7yvJFyVV4ghiA6Q6UlVC+zujYRADfIdVyo+cuEaB7Kczcnwjd2F4fzZCUSeFuiKy0I4jmkYEa6sWnXm0AOgpAZ8NG+AqZT1ytqSM+0V/PXwxV2COJSGStdmgIAuACk97vVVVQw3xhA1oOTwV2lOkl1Bag9ReiGU28gHdvfuOpYowP8qOYyKbc0Fljyasf6KZ1AupZGlB6MA3ueiz0zf9x10P4fYxvhiZJ9QpU0i/P+l0l10ZFGlK02dzHwuzGKbfNRD0lXlW1/RteavkPLGOgthTCB/bHdj8EdL9HTOfEbuCQ+2ndY8I98UHYnwFbSKObnHT8VkSzTc/7ipC2GKk0I5LTRNi9dtYd0LeenkkOq7zLHrYJ0b9M+WbyouFZ/BSGLxa4oIfA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2208,
+      "output_tokens": 251,
+      "candidate_tokens": 28,
+      "cache_read_input_tokens": 14430,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

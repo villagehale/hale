@@ -981,6 +981,13 @@ export function mergeChildFacts(
     if (index < 0 && !child.name && child.ageMonths != null) {
       index = next.findIndex((row, i) => !used.has(i) && row.ageMonths == null);
     }
+    // An unnamed age that is already stored is the same kid said again. The
+    // cold-start read and the model both return "kids 6 and 10" unnamed, and
+    // appending them made 4 child rows for 2 kids, so the kids' names stayed
+    // open and were asked again.
+    if (index < 0 && !child.name && child.ageMonths != null) {
+      index = next.findIndex((row, i) => !used.has(i) && row.ageMonths === child.ageMonths);
+    }
     if (index < 0 && child.name && child.ageMonths == null) {
       index = next.findIndex((row, i) => !used.has(i) && !row.name);
     }

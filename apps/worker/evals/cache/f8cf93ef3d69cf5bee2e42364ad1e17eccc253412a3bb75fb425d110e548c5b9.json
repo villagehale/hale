@@ -1,0 +1,36 @@
+{
+  "response": {
+    "id": "msg_gem_LkIsa9_6LJ6QytMPhs6Z8Q4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_8761164728316657909",
+        "name": "propose_calendar_move",
+        "input": {
+          "date": "2026-08-08",
+          "time": "11:00",
+          "weekday": "sat",
+          "eventId": "evt-soccer-sat"
+        },
+        "_gemini_signature": "EoMCCoACAVjVB3ufxFEjQ5qHnRBHwu7x3q1+Phjc8aWnyfAR4LHX8sdygYoTCOSLzwijeH3dhcgVVK6I2FggjMFXiFrislRi9K+i8p7DqZ05FgUMaKLuJvP7sOPwv3NzZiSR8X7Vld978ZTQELZ3cTmcCLdklhOyTj+4dafGLyojAxpUfbdTADJNTrCQ5+9ZNd6wRmg5HccslFFKjwH3BiIda3Yoezfbo2IfhWMj5CVzabxHQd+hT0UoMQHEumrJyrIJtkd396HaIXTZ0EbvPUyZAiRv1mtZZ2c7Je/21qlbvgWzVOyfXlg/j+ieSe19BcPb17r21MtbmXtjqI5Gy1pv3JAYpA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2324,
+      "output_tokens": 78,
+      "candidate_tokens": 58,
+      "cache_read_input_tokens": 17231,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1170
+}

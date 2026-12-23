@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_ikIsa_CEFrqyytMP0JfSqAM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "It's a nice day out, so Cedar Park Conservancy's events page lists a Toddler nature walk (outdoor trail) on Saturdays at 10 a.m., free for ages 2 to 5. [link-0b6114] If you'd rather stay inside, Riverbend Community Centre's program page has an Indoor open play gym Saturdays 9 a.m. to noon for ages 1 to 5, $6 per child. [link-187000]",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2369,
+      "output_tokens": 600,
+      "candidate_tokens": 109,
+      "cache_read_input_tokens": 16132,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

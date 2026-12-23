@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_HkIsa8XFMLLHxdIPgv3owA8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I don't see piano on this week. Want me to check next week?",
+        "citations": null,
+        "_gemini_signature": "EsEFCr4FAVjVB3u1L70NADx4110hbI2aGtt9h2Sxf+DUn0/mQhjmUky9Jmbite9HEW08TCVUWfQ6xDuPQZAy60NGf5X5WRF08oCZVVs6XbDydRd8FStaMxx1fY9GZHepf14O/iqswJ+I4el7MTtWGU5V/wh2DHICCa3c27KDoqIJx4/9KhtIHzMpjPbsMxbh2BmofWguWLqtf1feHLc1AopgqB+tWxAytZe7qsCjTjw+herKya2cbr7tLP0ZFns6U78QvfdSzGZYaLs87V3crECZxapZ2LbpDNhKrlz4gmXRo+HJYnG2H9qYm7er2refWv8WxCplocHtUA+d8Bl3bjdapYQNsLpnHDV7LbFC7lrh7xIOU7aBj5+7x18wfQnTqh/Xt9PbOPcoOztTgtLKM23AqIVywwZPbyD38i85QPEM9xIVuSk4uMl/QSH/RbZGBx9QtcR4hU7l4Cxb1z9xo3Fqtsanz8GnXuAGTyalN4QMOUN2YOuT5uHHh4Q0NC+k/rDQnxzg1bhF6HxnfjN0XeO9dB6WKUuA1Rb2tuuSE0FpY+s6WkSucdqOGijTChtA6o+OG8hH12U8ha9W4ECFlPP837CTbM0VuOLMfykuLdx/+4JYlkM5Qci8EIbN2BZuNdxM/g9w6bz14DiGkrKa3NxnCYxaUJD5CL5sEAZVim/UirvuI+fUuI1em/pKY6Xf9UBgCGxqMaNSAuYabz9v353Zs2P0ZidOzJxVACni+sc4aDAC2DlVGIVTFQn5f4A1G8jNyj5huPuZ+rnfbdHTYjQ+M8qTTEEemO1GkR/PgKnUSkxlrERgUN/llzO9zy3mTSqvRM5o0B5Tvtqk13/OkDJzkbWWk/l0WTUU9sIZUIkc3KyHQ21j6rnsx925SB/5GgSMa+BEHLmWx8ujGxJkrnQzRIlzxw2l72sZUoWf3o/yOKjW"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2909,
+      "output_tokens": 145,
+      "candidate_tokens": 18,
+      "cache_read_input_tokens": 16331,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1426
+}

@@ -1,0 +1,32 @@
+{
+  "response": {
+    "id": "msg_gem_b0Isa7qNIdvFxdIPrI3OoAQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_1615932631397511772",
+        "name": "find_activities",
+        "input": {
+          "query": "fun activities for 4 year old Saturday afternoon Toronto"
+        },
+        "_gemini_signature": "EqEGCp4GAVjVB3uv6/WGyIYH6LHnFc7YkrNP/jytV6EhAbpvV4tKKHq4fhRxKy9HiyNTSMqyPadbNr8mTJolWAPZs+L6fpUT3WJUSlickU6iiKNOSHLJ14fVAztD9JDtfqCCE0Dx6B3Wa+xGny2OQPlpq8IGUdlkNDgJvYZAM1iq5aNiNSDR+wQou/rrgRgf7x6bV4QW7C0+asCNy4AL2ESQG8cokMSDG4t9O8joQ0YeEmnIZ2nAtRFYC6LhCqEkDqPq7dVTTVEaKa69wJxsBJ643zFeiPCxyNMTvhC6PYtK5HFH8qjmNNfJS2hD++DlPst/yKVJLozindUkW4t1elPR6ZqHP2KRgZ/95ujf1zDEbwtPuU/mrRp3DKauRSBLHY+I/Ala6b5p+gZdH2A+wiVjSAHOQR/wwwxIP9kDBVRpNDPRkm/ZOjKBCwJMVmqqefP9vX5SgR6l9DzNNhG3Lns3YiT/0az25+EQw4iJpvOvLcU4oYyBWQck0F3e7rMPr/K5zHHmPMT5cJe+xQgvCNWxUZaNaBS0pzbVcyPjRb4D/0Kj5r02OkLrlJ6GHwOKng4llqYlx9IuN+GwgcK+Jkhi9lUhl5IG+ooEU7wukqfxik+iiVB86SD0tvIDS0czUTRVtu0OthFYmHHr3qlDT9zsq8FSXlRk+ETpPwIaM3eOuWx4/M9pkecuWhx7N9KcRJwjjt/fgGEKfgCshP4oQkFgrUGDMW5NA7gvIkxAnpWYFYBYAksyiZzHD4SXZOdHhmli+h3B0u2Zu2kSoHUIQ/JngAN+aXeI6IGEdu4gHNqmYzbxGvDk5V0S7AjcDbswfnH8o18mqGHy5mpVHXhPwbPNVWzxrJVTOoYhUv10VPVY11xbhJFqhBeX4cEGr9mNuenQDNuNlYsELT12R34/MaPFRilen8GHkgnuoSyRTE+EiaW8xcVBghBQA4wxCz5ueR1eK/jNAeG9v2sdZ/gqN87nmC8aUZZhaEghrubiOgcJz1F4jAKJjBV1Vg6JxTSdCsqBqfH4Dyw/yxf5mk+KZmUf/cxtwmkYsBMPusVOcNZlaAkn"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2583,
+      "output_tokens": 260,
+      "candidate_tokens": 28,
+      "cache_read_input_tokens": 13607,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Sending only the written reply with no tapback is completely right because the parent asked a follow-up question that requires a real answer and clarification, and omitting a tapback is natural and safe.",
+    "score": 5
+  }
+}

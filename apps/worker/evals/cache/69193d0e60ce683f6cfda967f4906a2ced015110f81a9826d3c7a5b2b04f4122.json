@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Sending only the reply with no tapback is the right choice because the parent needs the clarification about the missing reminder and the follow-up question, and adding a tapback to an unfulfilled request is unnecessary.",
+    "score": 5
+  }
+}

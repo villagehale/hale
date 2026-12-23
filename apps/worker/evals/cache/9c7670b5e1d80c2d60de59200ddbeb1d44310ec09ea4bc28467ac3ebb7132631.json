@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_TE4sa9i7HKSr5NoP2Oe22AE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Parent and tot swim is on Saturday Dec 5 at 9:30am, and it fits both Mina and Jonah. [link-c08a9e]",
+        "citations": null,
+        "_gemini_signature": "EuAGCt0GAVjVB3vuVEDQKCYsPlS6vq7IBs5SS90TGUyKm9Z/Wqsd82ktWHyt1JSTZAAiviTvjRS23tDw1RLjlK306D5YDQKMurS7ygHzoPKTopBtRW3hnTEy5Ds9yFhuJKbO6oOqdPl8TZ3WqJlE25EZQl/JIf6hOIzGBTUxiHmjhfyUIudeWwqkC1tk8HsZ97Px7mt1f8Ie5VMe5NjN2RgJmv9nWfDFi65aDiADrSWyloS7tbPc7G7lkfk0nC8wF8rhJ9cZAGQRn1ZpDXm2D7wFJtigOYCrPT6G1El58xhARYn214hdanJnFio5LNRY5Xc0U/SY8SB0VHXnT0d3M4ljTi6i7nG0nw9fS8g8+U73c7GeuiWfnm9j+D72TrtQbEqlLqmFgNPR+1eG+x7skaBR7b8ylEQwXz+7ICom+3ZW7tSTRNiI2WDLoMXSqxngNmnb2J+gppC7EZuljWjraJBwcU+WvaAXCnxVo7ZX/n5r4zoK8wy0XkR34MaK4jcEcHMbAgEuK+jfG9kZRXVxiXCwtkC0kKd4OfjB5NFRazJlGpLoGTJOrLxTW7OiHLoPyKiwr+YY82KcE4I6fsKutTAn+5wjibOymDQQLZB2pXvCKq6nk4jDoD4BmLfGY00IIXjdm6m62sfgMwUBlKqH/ps2gTHuobNqOh/+4CMkNLxW/NkDcN5IiPC2hdkeu1hawS1S4Dhp6RqL3uR6YMJXbHlbN13UF0g62jjrLrruuBiUYPYd9CfSgoRqKQ/aS+GCzS9jd/907jmOhd5OICBjg7TMOqQHbI8X7vcEUO6f1KHf5/KVHM87Ea+h6Y6aZlOhKXyh2Pps77kJ5NPBpAX/wqB6xbeCGpOV0GUu9BtYt8jsHB2RrnOFmEpdTqkjwgUtXSHeE0Jmu3O9iat22Si/c0pv5bO7buuV7Oc7YD/NvUGpyAnrNDCjJ1WptYBBDitnqidc2hGsA/jbIzB7v2vJfevXYavFqhSUQBJjfCoUOP2SgfmLG+dkK0pwBSwVfAq3RjaF6ziMpPMz7wN/3N8KxG5KD2V7nQ09WM8gJh55Iv9pfHjDnGhGzBHsnHPgw/LCEFXe4jKOyAlxb8EFyB1hjPILkRMU3rIquD7eQCY85rWylUgDzIiMZ11bW/ZbIRxQv0dW"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2694,
+      "output_tokens": 261,
+      "candidate_tokens": 37,
+      "cache_read_input_tokens": 18949,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2188
+}

@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_2zgsa8v9JOOs5NoPrrepkQQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Two swims this week: Mon 4:30pm and Thu 5:15pm. Which one?",
+        "citations": null,
+        "_gemini_signature": "EuEECt4EAVjVB3vGFFSR9sd/w6ohmdbRHNKIgHcLgjDJ2G4T6qeavOG3HEDYqFbCLSisynM2mDEnbMe1PxGNfQdqtV2bg2/pksSg10ZGOPdioLVC3mgZNY6Ja7+ugfpZJTA95FrjipfrzI3a9O3/EbzZrEPrNQZTzkihuMe4eaFbUiL2MroZ1aurdnhWXsxWqpEHzmZTPkA6J0gDtyHecZ918/2QX8q5n3IXS2V0/z0NB4ukGUEoZQ6ec1XbWjT6MxT0Ag7L6Pn1Jx6mnA/z6qbjJubSJBvhEen5ku5B2nvlAQje1YHhIvsBN2L5xW1yo6OYJJL7d3YphKaaG/JjZNRd88b8BAXCL79lTBOdcehOJkBxhoRCt/bkqAJcIQnFy4VhTFt1nGFK2DilkcuhVwPVpBgTBlDC77t1VeEs8UZu8u9vQ3OpzKN9bpCgSPHuTN8QwkfAr/c4rwIW6/h+0A8zIZJm9O2gzXVLyAL2SXA/vFa5DOQZN91AHvFIMHKC+0WiqFcAY0SyyB7gFvS5AzzjelEAhJdm6N49JF1LFa5NDtvZO6dlhqeIJzNwD6iSTOuqqJLamOyyZgjOH0kWXwgGnx7rE3e/jTXAzJqGCJQVAVX01OS4y++E9PgLZAl3PYE4LSE5M3f12AgkPkWZrG9KVK/coGIQnhwKwr2k8KqSXbhVSGMBr3jNORAXEHQUUhtIswPo+oDdpPCY3SqUMWjvVW/WPzL1iYtK16AN8jhMNcfAArpI9ySLBmIWSVT8IOi8pPqErNdQp6fwCg5fU13Y5ubhHB+EnpOfUD43o800ylBM"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2898,
+      "output_tokens": 152,
+      "candidate_tokens": 25,
+      "cache_read_input_tokens": 16202,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1730
+}

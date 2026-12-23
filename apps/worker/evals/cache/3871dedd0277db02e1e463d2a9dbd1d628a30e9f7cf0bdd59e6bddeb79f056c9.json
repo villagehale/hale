@@ -1,0 +1,24 @@
+{
+  "value": {
+    "reasked": false,
+    "stillAsksAge": true,
+    "reply": "Hey, I'm Hale!\n\nWhich city are you in, and how old are your kids?",
+    "connectorsOffered": [],
+    "parentQuestion": false,
+    "arguedName": false,
+    "placeAsk": "none",
+    "claimsSaved": false,
+    "language": "en",
+    "placeReacted": false,
+    "expecting": false,
+    "asks": true,
+    "joinPointer": null
+  },
+  "latencyMs": 3511,
+  "usage": {
+    "input_tokens": 6468,
+    "output_tokens": 561,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

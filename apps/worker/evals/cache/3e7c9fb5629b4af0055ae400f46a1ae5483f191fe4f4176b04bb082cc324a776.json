@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_NkIsa7z1OuLBxdIP4odW",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "The Community pool.",
+        "citations": null,
+        "_gemini_signature": "EqEECp4EAVjVB3t03OOVMo53IjqFM07gHgqC3ft+bQ0zpksDYcC/hr060Y3qnWtC8nxMKCqkiekVXsvCdetKxVhcvpOVjf+F8tQ9eFPInH2/xhA7rOwqTWROipoNSwqd5GtAw7TTcOEVXC4Sub2v3h8UT4uZsAhgdEzYQUGFby/6fR3Gl1d3IrUL1l/CPbH5cNp1trWyRkE4JG1PWQt5nq75CKqcqP7GrEm07vgbpGHMI6r4/duAnTzCdlbxLvXhV7UeW3VfAyO5eApOd9kbWVUlEP9TnP8cOKd0ZtKz1jJapZ790hM2QktDarpP4dKuV/kgEkH735tqvPD2SD7KWmXVW6dGQgDa3gC/1JS0j1lE5Khuo6Qf0olgxXxDCyVJFCXe+5TUE80RiQNQiMVQiaS48hFLASUQLQqTibt+b4QXEgNcnTcZVErvwhNzbgV149NVlB84aWS0qRLtm6RLukj6/2nFc9fmD4oYAYv1pmZ/788eOSXNQldrVYTILhiPZfYEeVhpDL/mx46SgbAwlP3eGF1fN+b9P1zjDievqfbLkXabKQdsceYgeUM8BQm50agCVbX0CyQVmMBrm8B6wF4yJO/5QNYL/eexRJjn6C83i9JptqxkcNt7S5ziD9q+s63GThUooPNZTd25Y7/CymwilsMCQBzClwmMFJJX5W4giA+ruwcC6SANb7c3xyMsGN6++Bz28imYX0UMVseqb//9joY="
+      }
+    ],
+    "usage": {
+      "input_tokens": 15876,
+      "output_tokens": 94,
+      "candidate_tokens": 5,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

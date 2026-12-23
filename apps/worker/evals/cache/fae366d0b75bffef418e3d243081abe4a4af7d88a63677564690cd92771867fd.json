@@ -1,0 +1,26 @@
+{
+  "value": {
+    "expecting": false,
+    "language": "en",
+    "reply": "No problem at all. Want to connect your email for school and camp stuff?",
+    "claimsSaved": false,
+    "asks": true,
+    "joinPointer": null,
+    "connectorsOffered": [
+      "gmail"
+    ],
+    "arguedName": false,
+    "reasked": false,
+    "placeReacted": false,
+    "parentQuestion": false,
+    "nameDeclined": true,
+    "stillAsksAge": false
+  },
+  "latencyMs": 3446,
+  "usage": {
+    "input_tokens": 6189,
+    "output_tokens": 709,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

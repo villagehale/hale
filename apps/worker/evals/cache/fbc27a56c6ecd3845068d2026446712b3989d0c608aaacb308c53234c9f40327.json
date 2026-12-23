@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_sD8sa6zxI5PMytMPl5DUkAo",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "EarlyON festival dinner is tonight 5 to 7pm in Acton.",
+        "citations": null,
+        "_gemini_signature": "EssHCsgHAVjVB3vvbFwaSD7xRCgOgIdixMNCJQbG61qv8EC6MWyXk1fn2Dv7NKdpEiJpL+Gt8etJVOjYgRKz5X1anXjrYmgJMRUB/day1pGkZZo1f69cwu+mkbvdb4bXRQaJxQFewGzmstr+OyDnsDVM6QLcsHfeDJdGRgFEbvkHrRIsSAxpLTehbQf3c3HbaETSy9vHt72eatRmgPpzWJWg8LbijqDn9GTB5FZpiFIKcCs88TChOfco393fVSkdhkiNq67tW+WfyU50PSpK/PtBYA6hXY0D1uHIP8viIHQ+vKdcMHAI3kx4w5HoK4B30Q4fH4I0uN6AWvE401FrNSmrtEYXyl/pmJV3zvDAi4db+gv/3dCcpQL9x5zuGoLGHKNd3eFdvdCGaqctOzy/J+dI2TnN75UaCbEwUvnR48AChScW+XMQ9OOFJHva4VnjkxJoodktKqZZidrfcgN2fkCd4K1mDI0u6RtNcIhxAdL4+mFT/orPcaj3+q+t86VzmwiqSCqdG1RgQvfEEXintS7RURRnrJ3j0DL5mkQVbeT8J+/QevUm92racGFKz6cemyw3bbSIKnw0iFQej4kwab11uYXGpVV/R5aKY9WHrjHmrnyPtirbjfbOYQ0Mz7nmdVvICClnI/Xwd8CRey/1nnV2NHxEolAJ9kgU3nyHv77aiNZqMWK9aZh4XYAaPQcmcJtI0WRIuWiAu/EOOtf5qMDGV3f7Xl2j3g51Ls1WFhUxBguDDqb6aIVfzsWvk2puXIjdAg2FQMOQyngQAx1Jned+srXZtQEDdUpPHbYJq61zbwMYVatDPv/NgqjwSzYVMrJ/qPvtoZ6IjoZezoiKTpxgTW2dsIRtI95HYsW1fM4FS0jOHBDjeaipNFyGjoX2YhzpkRJIQMckTZBlCCQsjd6HqfEG2y+/Ka2yixLG7MCVVArUWJ0tDqPFbLCBKXYED4X/nWVLwvfDHQKQcrUJ25hGlRmjG2iteB0N8wPOkSygrcOKKe/EVnILBABWW4tJvitP0ZUmpOORUA0kzp3Xrkyw0aAhRWdk0RWMbhzW2rvsK6ZUuavWHo8UwqMilgDI9rPrgD5G28R/u+blrz7zErOhR+6jt0tiA1+SWZ4x6Gs+usHOiHsLQqOXd5OzLoJA384ysKrWST6YvkzhnIOJMUKvA1NLxzce2lahoLTNzMA85CyEzf691HcKNILtP7gLtC0jzDpFdmnDd4LCvWVNEGrZRR2QIMGqXzGqD4exKoqHL7HSI7XX4PAiqeSnFZxtNklweAvTA8KBLorcKNg="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2085,
+      "output_tokens": 251,
+      "candidate_tokens": 16,
+      "cache_read_input_tokens": 16512,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2284
+}

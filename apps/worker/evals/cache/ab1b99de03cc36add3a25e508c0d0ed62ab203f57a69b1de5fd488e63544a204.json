@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_dUksa8rmHYqlo_UPoeGKiAg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "EarlyON festival dinner is on from 5 to 7pm in Acton.",
+        "citations": null,
+        "_gemini_signature": "EuIHCt8HAVjVB3tLICC65IfTHpz/W8TNU+Q3dyshFBfTOLKS/fZe/h0Y2/yeexNSmbabb8rLt+2QotCJzrluJB2nC90E3A5KeofPSfcfONtlNwrrorWvhXly9xaiEDd4J+3mKc6P5c0KTfYZx034wqq7amWmOYhbXljclfYSZFmyWq8D9L5m1Te100w/Fxrs+6LjlmKrX1WVkdGWikTCyA43Lp8siypbSYNAeMiWA2ZnMWoOnC19aOj4nx1fyHxsq+WOZ4OnLwb4lOT7l/+FkMok0DWJ9B0GgRqSZsXFlxAXIFVhYseLyLgudqslcxgzgGiSI1qlPniMtCk9/FWNODHfqAKilw0jZjPQhZwaj3FrVzBOKaxwu8lTV83nqaXbmSWWNMMvLwLLekOXFPMUTcLDHCX0nL/tIHVDM2K4YmUoHSYvRiCiZ8qJxhYFKh17y0BzxrJ9wFvq6Vn+/+QSF632SMVKAWxLH/TktFX5+mKXNUR/gC10BXUj+tQAFcnYbYZsytmB9K4Z2ehOjyDzqk/P81DyXIxzXNSr2a69CeneAzHEyIbWJEWUJzY5cKNBFMw9fg0INjJH5zlT77aJhfcZWc+TgpbcPevhz07L34JxTXQ28yyJgASAAIK4sQBzyePzAMQQSLz4QS9P34FYCR3UDwT8bR6bJ133YjWop6plGbsYqclBi05mxyPDQ6a4ttJMqe7WtnfTtIrI0Ooe010ZySPkxmf9uJl3ZEBppDXDZXSsS2OVM7n1rkrKz6bvb/CMdSsPtk4GW9NI5XrbvOvdj6/U/mLod/8XIYzJeAE4l4DFTG5WH37z+lV4D99YsIU5s09XoKwpF/WSfZmhftXGE/w6qILcpPElU9dHj8cqTMebRqq6CGF4ZiYY7dFNILUBEcCNv6OSnURvz9RZfz/c9/evxi5b9ghEgMLse4V0/XrQhwcSBu8IquE4KvX+Yj5GeNPwRGd9zMPZauogWGBN4BwJhpGzDpoeWPN7IWW0fJ8cbFfIO0EGfI9GpCZaxNvdma51Qe2idfJfnvtf0rYYyjx6tf3Hf+Jgt0qUcL2IJhc5DPlb/BUvw76wPtCl3oDnZVuBK1fAluugdTimncSzgd5FKQOYRbyRm8qStSjSF0junty9WqHsHqgD9RVlITaL+YFPZUZNehDBP2+ytPXUMRFFfrmGwUIDvKWYt5pNdrqidEyhRZsEh3SezXvOkPNjK67hXDnu+ejsVnjDq1SXbGQXKSQoUQg8vWlP8rdEF85WWodq1ec5B4Eu4zdUmYUkzYTPEsCqMNe95H59RLviEanNds+HEd6UeeJ/deppnpR+rQ=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2491,
+      "output_tokens": 241,
+      "candidate_tokens": 17,
+      "cache_read_input_tokens": 16240,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1723
+}

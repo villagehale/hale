@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_x0Asa86YLOiko_UP78XPoAg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Got it. Your calendar isn't connected yet, so it's not on a calendar I can write to.",
+        "citations": null,
+        "_gemini_signature": "EoIKCv8JAVjVB3taVXiY98ujNACXLur+0dCApvJNJbI9LiYFu2Wog7jbHeo7RkdSmpF3A6ppEkjqXvthNj43Eqpi8IjP1rNZC+eSrJeyrdIaQfj1yVBeo7Hng6KW1gPXsKDdZOIEVKarJz7tWzuyG2Gj1MERcSdB1dsAKiIbVdXxMp7yMjF091mTt7WU3WzHH1mgxWW1QceOrXZrq2LkKgg3VOe7I7n/kM9lV6FjdZWdhjcGPz5fCDhY1f68YAfBIFb5xds+AbQFPtp7b5MQ22/7GORTE7GmxyLqqB5VeTvrQ+ZcaofULArJ8vnjhEHIvZK5iQEH0n9erb7cx/IhppSOMKaeQ1aqiuCPeK00Pvtnx7iDKoT54Yfb4KItcGfYJ+xfLzQRFevBIlP9J7EBQQ047+2RmUGFpX1MHY6pXw7UjfnAH9RzZ3wGhQ1H9edukQkwRh56j4C0KmmaSdi2XXG2m24QZTtSCGNobSKNaoSOCz1dVpKFQYdkZPuUwlt64oXzjp0s8UEbx6RuZe61L4iRep1ojwIGLfRN4nHnWPOnSS1G52s70S/erTW0PjGnwkucMZC213yH5s3+MW4Qj1ZpKmuGHbmuzxA8tUQlF87akXo1kyrUcTt79rZpJZR3N1R9b6YPlX952/9vq7y9lXXt1OmPSVkKYxX6ghsHUDQTeWktuMbKfTNOnZfae1J5zv/8YwsBQ+7I8iATfvl2ZKjGOap4Ma7uFo4E75iT62WPnip4nGa0O7wLv8/0pFP9ULqoQcwI3fHg/AKZUnVAeASqKMGCXUHbNLur8QJmHDdkxnYJ2ZGYGaZiqC0+FkSTZKImTDl/am3mZMGt5pHx8pGVa6vx1e+Y5ZfDG3HNumFUkHwGEqH+U/Z3/WoLVHoKFbg4l62MYfVwb1xtNMU3HeLByF1iP3CNVQ8/QR9+ZFwKm7MdK/i2dUbfENTcQuQ2w1X6bq3ldBFe8hZWlNsWwvcximKL6M1p8MCavHB3TDDdRDU5X8vYBn41E9TuLhME7TdKdqFVn6tR2JT5t41mh/1Y5+1gXAoM/PBQVLXN4IYbdxfROdsbW3Le5dUDjjkEiyhQZT9Co7Khss74DVaZXdTI8yhWsRI7USN3oqDJaWhDuPdfSgigZF+QPjAtPoyBeZYuIVx53NlgIfTGx1DrRWmvV+U9aqOxowBKhutMMXkZS2i33icn6jm+VlsTgifvyX93dQi9shdHAyp/9lI3hB4d78wd81tzkvY+UdpIfxWEDjz72PW1Oqv+By5JkawkkXmqyJkoiiVi+zC9ZzLmVc4t2D1n+CZ3r96j/y1/kiVaSiufLvxduqmfczPNSZQVUXPCLVhbcRONSfsypurcT0bM9vX3VAYg+nDFwD+2ZhTlvIqLocfjB9318G4tdSFjP2Oh95lGHF2MCEHyyKafG1FHcI2gbGBc01cwL3agL6MbuxtUw8h5U2tiiKhLq6xD5o4TutZTLL6h3yRgFeTO1elnguqm9dlZgvyiW51K7nprTGrgY0biy62PV9JLniLPb6cR4+YvZTFK2Ht5F33F1QP1FXCaLgUps08VG9XS7PKJ/5ZgMyUhX2S5za6TNfDw2YstRiMbBgK3UK0H9kRi8flT0+R3cj9PLcUAxEHgEFdbwOP81gUWt107fVVaiuxAMfqpP/59eE4YH6We2KYBIH1Wn1bwOmE9E50jGvz+84AI3PE3AQ=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2341,
+      "output_tokens": 312,
+      "candidate_tokens": 25,
+      "cache_read_input_tokens": 18293,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 4265
+}

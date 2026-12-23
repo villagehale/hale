@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_-Dgsa6GcI_jHxdIPy9no8Qg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_6073347533025127626",
+        "name": "lookup_conditions",
+        "input": {
+          "what": "Community pool towel policy",
+          "dates": [
+            "2026-11-14"
+          ]
+        },
+        "_gemini_signature": "EqwICqkIAVjVB3sumuVp1+PEVNwFN8mmoTCXQ5UOoXh88TG1rdlfJxayLSU/B2fuiV9o05FYhQZ0FyBwsBTmfqHocX1gj4FQHcfC6AIZeRtfkYggJliO9BRbqbXAH6RXHC6x84Bgm0KJDwJGUVoe8E7n3yvIl9NQvQXh0e+4pNfrUBH+iLrLGerTNwZeV0ug7wVFMZRoeJmPtXCOBuC+BBco4i8Pfv0MTDWOI/kCcr8X91k0uG4c4yUdlOQogFlQp+OC/fQsm+RIuMNmXsSgqzKMoij1hvU+l/J+yXwNwNmoJAQdxCQfM6h0BPyakNgEUtqiJOgEOWoJRaNKSnsUmCHV5jWphzDOYwbqA2se9MXf3cyZY2iBaEcnlwp/VZv+NdbCDzmsPyTnzQ7tIIODhKN/28CQvm752qOA/2prVottb8jEOKFhxwXjhFnRdEQ/paXX6Lcns+JkwR/FRkTLkafwNcdB9lORlitsSXFLm+knnBtN0v8UjgcAv59E0NDrFYrs6iimRxdtkCCeC5Wx/qrv6afmo4s8AFx4Q0ZGVG6LwuLEAULIONfq1Eaog6Cn7uKXncJYA2fmUNR7jkZ9o/yLmv+o+MGbroLP/j5a5mE0lTYvFq/1Kijl3NQo9qgJQ13MOZjVGXweCkg4tiT1rayRvygontu4xVnOH7w1ryhMvGyMER9dT6ZWCXwkkAWNaT+Z0U6+gsuJwh41GFj9cX0tr9kcM+a0ahHCgeqZ5y3nD0cog4+fxKruAdLUUBu/NBRSEqOva9yjVB90FcVViny5N/Oiq9VrkdZDjWziaTLLsQsnSleUPbxRR5aEpcWOSU4U2Mj95OmY0aAjKlUYJlAV1F4qx1d61tXzh4Yo9+01ULuIvBS7QXhReydQyp7SDi9mEDlM0/82i+Ompd+IG0nH3jqd4sznxwDsnt+RsuByFs6FFuI2cPYXnmeePnFG9JPEOvZ4Y2B+dNpNRTbbK025F/USuXi6+Dzk05MroKpKQA4q6+tV6Ue5U6PW2bhPdlSmkCLBCzNu+if1dMJrTph8XdxnMtzbgdyBtwFhkEzZQxrINfqpEt+DWM4VpLtHy2YPxyBmu28MbOrBPjc4nl5cggR8OoM2OPTvAA3LH1LSsV1WM9bla1J98cCau3Am5adUrAScPa8NWAX7z+rcbtLGs7H5IdF1AicKaPUidZdFcZuQgAiL+M68GG6F2vqrCr3OO5lyjI1ivqo9nFbqeu6jD3T4EeCS0EM5nEfeKnzKyQS0+8KuMTNZ3Si0VVT/eHFB5b3dbiKWSLDEAWCxvrVWWR82H9M5feSc6msize8uL1jpKRoeNdAI8AETAx6LVJKUbFYpfX7RkR5FePrKly137AmCYXqny5Lsz4WDWHTXsnO4V5ZWXvo0QrcJmhLOkL8ClfHS6HTyOuNvwnG3"
+      }
+    ],
+    "usage": {
+      "input_tokens": 15761,
+      "output_tokens": 306,
+      "candidate_tokens": 37,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

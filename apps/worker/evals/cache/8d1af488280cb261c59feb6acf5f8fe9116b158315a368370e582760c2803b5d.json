@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_RUIsa_zgK6WFytMP77SFoAs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Je déplace la natation de jeudi à 17h45?",
+        "citations": null,
+        "_gemini_signature": "EsACCr0CAVjVB3tP9584/MRKUpazWQPw/NnNbn3biNu5IXQ44nA8QtQ3qSLgbxlkEmY2kakSdRsUVe5AU5iawfbEMbsg3G+Qb/lzO7SadQHfFVL9jZFQGZauBzQI5WQroBNKa8ysZbgsuaL9DE0ae36rwze2bmiUgy4qkjel+Ub/ColXOL4kMYF21kpbRCZjGfCzxZaIDppuWiMSB843rlSZE3x7VUEnXRAkTtzKxfqelGnvE+hvdtx66Yu2ss4WyaauJfIz6tPS1C6F1y/Ph2epLo/w2wP/yIRKaLmTO7icC9bPwZrIEZ9U1LGuK4yTesN5SEjQdvPIEpHDLoMvaqRtlAO4j0B2zBD4pLttUcAhTz690OF7Ls8gYC7S72BItuoTyr3LKI3DndiOosFNsNJWIWTncvDN+v25bZPwuHfjqeo="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2174,
+      "output_tokens": 52,
+      "candidate_tokens": 17,
+      "cache_read_input_tokens": 17493,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1129
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply answers in Spanish with program and venue names kept as given, includes both Saturday picks with accurate times and details from the facts, has no lead-in or count bubble, and invents nothing. However, it sends four bubbles by adding a separate URL-only bubble after each pick, which breaks point 4 and the explicit rule that a reply with picks and pages may use at most three bubbles rather than pairing every pick with its own following address bubble.",
+    "score": 3
+  }
+}

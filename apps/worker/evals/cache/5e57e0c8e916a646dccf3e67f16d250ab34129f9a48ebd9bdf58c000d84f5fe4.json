@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Directly answers the park question using only grounded details: names Cedarvale Park from Saturday's soccer practice and offers Riverdale Farm whole (exact title, day, description, and verified URL from offerable) while rightly omitting the indoor library event and the age-mismatched Tiny Tumblers webFind. Concise, plain shape with no greeting, sign-off, or invention.",
+    "score": 5
+  }
+}

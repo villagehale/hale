@@ -1,0 +1,36 @@
+{
+  "response": {
+    "id": "msg_gem_Qzwsa9DHIayio_UPv5bQmQU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_6241951043115807297",
+        "name": "propose_calendar_add",
+        "input": {
+          "startTime": "16:00",
+          "date": "2026-11-14",
+          "endTime": "20:00",
+          "weekday": "Saturday",
+          "title": "Shift at the rink"
+        },
+        "_gemini_signature": "EpUGCpIGAVjVB3uawaZwDNnvNN2OQvZjGtfyZ80YUblBBOO856vphBOCPc3LeoUr6N4n8ExrdrLMb+cQeiNR/8fIQuukkdnY5b6oyvY2G9H9Pzikq/Dh1f+4B37cFzEWzJVKBbKFMJ2+C3ORxgOvi4n0SJF5Sjx/GoOlSK3Oc7nY5cbTxZrjmE8JpgKSMP8onZS3+E4i21k2Qfstj6tMqYr4pv7mYKSmIjanpkgy9kdGWLzgmH0nUoO90VhI2XhEMS4i1Wecvvp14Dp9qnMgBm5WK7tpCRkXhnaCcrDuAIYd9c1VMc5gd0Av+Rve873iskGuWLqLQe3LJ0lgVwsnCyW0YVk35xZIr8m1dFXslJUPbXPeFGMJzVD7z8Fr2nYCvE+eqSjiuoFF6I0ISBBmiud7O9Qvqb+RnpNTLDow2BrZlS9nIci34hr5xgeZdLo+Rc8QgzriQeBSmU8kH2YL59UDsoWOHI1NuhYRT43yY+FzOVfkPqD54bp2GLLKy5nX31J+LJqicy5Y8x1pFW7mIwreHNpwrRJXKeOZ2ckrzqRpYIemHk0qsL6AHdDSbIsrZJdl6tz6ZtcTJKU6hhXgoH9bPeYM4WDR+pfN8z+hxjTJ2Zl2GyXGzUQOtt98n7HqA91s+HYNOeVBh+fABzocIEncH76ye0pE2SWdNPMhzOe8638yfH9z2DVTNysFXYdXsyGEQAALNUjnpVDzXYlzK3aUh97MuAwsTI07U2PQ7+1mt3gpzlo68jpGv1MaRwY7QHiqnqANb0XFtKZwj1YPLb1U24n6fPVkmEqZ6bWB4p+lGw3MR95yuZmDWI118k6A4Q9Q8xIVTWRy//RQHb2x3kLJV65k52/utgzy2DYjUN1jg6Si0VvBasgCDhi7hHc1+a8m1JJ/woYUmQ91RwlpIvtCvD+1NgB82/ZPU7vwdtmGooqI6viPYRCvvn9S5ujdAWfeHk/GcRC7xWV2cRyyjJ9CsHJDmVWvNBMC/7Ml518fQyu+rw2pEUN7HrmASZlo8T0KYsS1XvOemDtgK9iKxOep6Q7nGIoN"
+      }
+    ],
+    "usage": {
+      "input_tokens": 18255,
+      "output_tokens": 296,
+      "candidate_tokens": 68,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_TkIsa_i4OfCF1sgP-afeuAI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_2597976716854391020",
+        "name": "get_framework_guidance",
+        "input": {
+          "ageMonths": 50,
+          "topic": "routines"
+        },
+        "_gemini_signature": "EpkJCpYJAVjVB3vB1kI95MivMm4jycuYMnxfozMHWYePRvzmh5oP9Iy8zu4OemC/ZndQepcXmo7o0Jt6xvz+bxaCutOxZrLuaONOmbhm+nnFuE4PWDxo7G89R3sldmQrBkRaTsaJ5eULzpoCWOSndZLuRqwSR+VdzyiAbjg8/5U2xb60Isix9qr/Hsw/aSr+6uDkwmehL/3HB73YZadubI1w3iLFL4uerBLFb2KoHuhIQJQdoGtLiCWoduR1cL3AM03arLydhWxwYc3mV1wjSIUSR6cxkpdQONt0qDjiVL4NDaXo3y/bQHFwu5dUgLZa6+lg8yavHHC+klkkz4HgSItjXU9xg/mvNM9D75WQYk4Kb8mY3LaUa7HFbXnXJ69GCA5MPAGxCeBFTk3gozLm6najsOi52LN/qR6A5jyi0kfXCEvlbORs/ACHgg90lac7BVBr7KmTw0PKcITe+C9n64Xy69F1nwXUJovjIsZtuYSM0RRl5nHl1Jwt5Uq+FyapVUMqfeO3VDjlHQjO4YzbcKju3IQHZmYEeLpw2rWyLVNqP62xCRr1PhByb7dITBWoz79I4dPAlpQzfPkLkZgFV+bH1ELZiJ81un0jL/19VGtGcLR0dw+IUCVdWftyM8/lqmfUabxUSaXr9A+/Cs0P1Qzj/ZzU1qomtUKD46npAWaTAVe8yRSvIR5JePsNbpQ9qo2yrSnky+ZNB8bTPU3wViKBD4pbfJuv3NjnI1ebOUiXAokrLHjWa/S3YwqGJ791ZsC85IszK9WM9+dXt5UEj9fE7dUkhDkYw5TaSkKAjKJW6HN7EXtSh0ddmLpzdewvBUD4BOvmrTRqIHMrnORHjG4AX/0rvcpYIfddxccMNTkRUVgjhrpK39vUpEB3nm3H9gMQBCHqZrgWII/HtoOvgWY0H9gYOPGqYNGndi45AX9JWKYIiV0vhmetOUxI1G5VvYFov69Wfz+O4jjwEKtMWTD5dQxMUHV5Tx8DY0c4nt20pGQOqngGDJxdnUcCLUDfavHx4QINj+O0uAYBJ1JsplDcQ3BhJKR0O8nMHJcUKn8/pkAm4ufOSh2haQ1f7hW8oDVssss98Y9D66Bt5giDwWi05JCUmIt6c11/29RYOei9JW9dvT1lQQAnAZ5kT1ckSkHDaIjG53FOgA6g0WV4f+e5IkmSpWK8yP7ADor0TTaFPdhaACOXgBAJRIk3tP5IFJ3VSPpA8p/qtkBbso+xYwoOJlm7saC6hjkqr+FppBZX3wGUp1H5Nl78Fl+1y46eDq9Cqof5PXtF4QJVePqgwnl7xgIomFWHLEXCN7mV+plGmtJRQG1+j+qCZnb8LhrL1aZ1isqCoE1gl3/bHYBzozi73Jo4BhK0QuFdunE1VJGybQLYC/UuNXHSCR5CDd/27SWAozFS9XgNa0RBoPXP1I2DCQbsAoqWw1lZ26Cph6eIR2ui1nQ8+Z3LN7+xL3GhPEgmP0s5Y8HbrT12+9e/EK3G6LZBii2PgfFYYu/X/Eu6sYLhbSWgTYx+OPHVy35e6pLlScfnwB1UxPSGkY95ccfiTiR5spMg0//cMg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 15880,
+      "output_tokens": 278,
+      "candidate_tokens": 27,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

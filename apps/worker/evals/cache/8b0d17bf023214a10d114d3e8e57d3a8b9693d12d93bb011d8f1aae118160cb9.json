@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_lT0sa7-UN7ak5NoPvYCCyQU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "At 28 months, testing bedtime boundaries is super common. Try the silent return: every time they get up, calmly walk them right back to bed with no talking, no negotiation, and just a quiet tuck-in.",
+        "citations": null,
+        "_gemini_signature": "EskGCsYGAVjVB3udDTCwam+0S0flhLWv4NQrOYRmbolcqEJVo9Veeb5b5rRlpD7R39rE16KgHGWMVULeQVYsg/ZnXDrDBi9nhgbAuc9OhovLutubhiWHhMaUURVM6R8dtK9TNeeZy2s8V9UMsH2q6Pkz8lF9ULZ1AwDbGKv7Id0rApBCiY+/mT2vsKq+smWScBoDIOiVGkkM9J60S4uShf5jwiVi0T5I5djWmuHNt6PJU1eI2QKqqRGU/2p0/FazyXRdZkOHe59X4jxB0mjhQo/aj8j7mhTHep1uNVgYZ/ydhtdFi4cnNqe50Z51VSXlLFG8ujWSTVBTjhfPEt/TyYNztK2zoRku2JWXtht4FgYoyDDkw1l7g3UMMyQGxYela5jKo5RWNpGgE9+vpkzfD5mwrxz3C3KSKgU5atz2ak3izhGt/p2aCrv8Q97K5ou87okfIdFHiB+XWwSr4jsOhuUlYY3MNPRdEvbS/ZJU+5f03sjeGfJBle71tioF+KydGTTe27opBUO8RfpWd/6TM9vcj0d++j18ZilveykR0r2MxQIG65WMUBlPOuX+It5HyeV/PPtnHNy0hjLujzdj9T9XbgNJF8WMMo6fwd5ntTT0NyAq0Qc1JisGVvIf//TVNIUO4lvXpxZx+rWWf0xwQ9N8FTkN0RO1TaAak9Pu0wnpMCvvnF3b311RY/MSWJ5zEpFRLJvdBC6ibVKmgEu3J31ZHYGhAuNpfAruGfduF89Qo/5VwiBO7g9ZWi57kEK7+ecXmu7TE39vwXE7ycVNi3w56a0wVRaw7cqzNSc1khaVXCXG0Q9CxxSLBOoJYhuWQ7llzyCGkeuBOr8/Nj2u7s0UuWy41NY/eFGBmwtHcPwQmaHcyyPdMlNsTd/Vbl819liXwAqNIpQMDA7wK3aubW9Yz/bSj/l/O0murTsN+2Y5VXdQ1cT63PFNrK0OUeqMIZya6gObxXBQom9dwrFtcagwoDZaP2K5emg8iNm/ztKv6CtfZWuWV4XZnffiHDs+YxnWFbX2Jcg8LPOiQyzJN9z4Uc3Sw0mLSAf624QF9lCZJPaFHmwK1z9H8h0iH7OECx/VTNgJwJWU3pE7me7p3eb2TsliHBL72uMmng=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2824,
+      "output_tokens": 215,
+      "candidate_tokens": 47,
+      "cache_read_input_tokens": 13239,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

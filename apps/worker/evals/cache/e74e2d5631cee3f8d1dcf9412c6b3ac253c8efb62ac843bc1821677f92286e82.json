@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_KkIsa-CxNb6vytMPypSVgAs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Email updates aren't shared in the group chat. Have whichever parent is on that thread text me directly.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 15332,
+      "output_tokens": 426,
+      "candidate_tokens": 23,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

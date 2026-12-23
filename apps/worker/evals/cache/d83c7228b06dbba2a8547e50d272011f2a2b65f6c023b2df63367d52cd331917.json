@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_Q0Qsa9KQForNxdIPxsWusAE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Forward the line below to your friend—I won't text them myself, since a first message has to come from them. Once they text in, that sets them up as a family here, with nothing to sign up for on the other end.",
+        "citations": null,
+        "_gemini_signature": "EsMECsAEAVjVB3s5VZtwVMu9ceN+xY3T0Z6IGKuD/1p3KNYdvYEffvXaES779gGPe/RgSE7lrBeErKJ8+VUreWhqjm3rB4IvOlsbYp19cBJBa92kuM3qcHsmGuM6JLDkWGQbXbLtAlCePiGSRTvTeDwF2bufKMR5gsIqmcZuFZdWn121P3Gk2JlSCQGsph8zVnPVnMPYG65qDE8Wc4PVLcg5IE81BbnuZHK1WO71WERxLZntkTDJH5hOJPzZnTheVVDWDwdr6JmoshsijGvPNWGyI/yGsIVpi22OYtFxSsCLvyHE/pTPQVIdphcoL9+QIpl/1FlIfv0w1E6JO6YV9Fn+CphRxUJihgl2+qJtvuIQCDBXw56H7dZHVfzwM+X/u26+YjNH6R4zuFBGmVsbiqJqjSO1/16afogwdlKU7OVD6k6jlxC4hig1s0M6wQhXr0Xa+7Phmb4EdAgyHzZGBbErolzy/+MNvhJDD2orCJnCbUef6/hi1NONGmbIiX/C02lXSUS9H8v5+NEsUFR3Ehya4RXcCplWhBMfQWZ6dbT4eCpCRUiwHorK/bhI0S/y380kkElKB+L0y+4PezesGB7kHKFKGI3E+ckCgMq+30IYOp8mFbIi2FcFMLhLgBxmHr5stwTsKKWN1yE4f6BwvOQiJvqDG7KEAd/yhRpPppAKrc7v3wZhdA1b/8WwKtr/ll7UNQ9ltYkpHWqffQnM7cvhicyXusm0CnkzstkVaHXxI04faPKhIM+wkf7uNcqvFSArKvYJ"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2126,
+      "output_tokens": 155,
+      "candidate_tokens": 52,
+      "cache_read_input_tokens": 17191,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1525
+}

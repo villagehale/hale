@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_QkIsa6ynArak5NoPkY3sgAI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "It was an appointment email for one of the kids, and I can't open it from here.",
+        "citations": null,
+        "_gemini_signature": "EvgICvUIAVjVB3tokid0eE0ieGk3++2sMgQHGo/J5fKpxQkBwbqfGQIS+Wl88GY5aIGYYC91TUnBLu8m6761wV4XU8OkDyHDBFO3tBne79SPuiRqRlK+vVH1m2Ce0HEJqXhHi4mLxfuUAzFRijNrXx3UQ3eem4ZblbqQ8rOlFgrtJmOBPNWXh8a1vxImg0aNu6Mrec4MFSkcyi2PK8I1m4VP+BT/2EOeV2MiFK0ckUmRac2Ek3Z1Xuhx+v/Wm3d9OgqcA/DJi8ilz1PHKzGEDjCaL2JHfcUPsAvDkURbRwS4rtUOcl5xEGIt5YfM3ToCkYUJF0YxZvyKkm1vvg58hF5Mg5Bm82HfMa5YnC522/2CdnqMsn++T9K/BYMHTaZfybFDunGjCzD8mlwbajhekWs12HmAQsCsvfzr5Pzs9vKQwrRNEdatkSEi9RBqtPWLx0A4X55F9TTk544BaLrSyIRtb1TfOy3nw6u8MFbx/GSdXuYzLumK/nrN8XkQ5Cbx0YOia21sV5WrTtth9bWyu0RYZdtskJ8AQKkwTDTsJtk42zolRtXSkhPYKBjwW7dsIH1327/pTr1xuxviNfCXDnzMa5ajsqmspEq1V9+MDHBOebs5hVJHeIi9HBArCsoj6VM3lUEVwzi3VcfZ9H32nzhxqJoMMGKrvFMBdgnKidYnhP++9KW4t7AztjSkiH9UmRnvuPpHn96Y6QcgOorSfvWszphUA1E0+O+cPisCEPi3qpiZPBd1yYN94eCOJiprM5xUu0LqJbQER8ILkdVQvcZjtzllr9+iFRwFTK2KklhHZwwwuIm32kt+fYL09fGjQ+ZdHHd7BfWcYHynrqvec2h9jtj8PLmGBo5KYJTgGyhSDUasUcPSYkAcrHtKajq7c6+161ZasLXWDnsWxqbMqr5gkMqmJpUkhpnq+YOqOXs6LQgiUDc+1BAK+bL7lz2oIeG5Mx2Dp4EoW+rj1K6/RPhWBI798XtcyHsOq0qXwKk+vJIgeYXsdHO1/dW85VC2BxCqx3PR8ZVs7KJeElplvAzYbFnHjQ054pcdqPONYWQwi38l8EFOrci+1mtzsB6tEtM1x451TfNsR3WrUHvBRaeqe5gP3iqZN1G0fBu+M1OmGT/fjm4OdrCIRVHwWs1oeUHdE0JY4YUGzwbd9+3kkocZ0qFZcbzMOTDVBXL93clvkrf6voymnqp5xmF/qjg79PtG4jPCF+5F8wtq19Cy7o33SsdOMmG28LB+L5LDdGajkMx0gLEl4/ithDcSIfrMK0ZCb5tAwoKbOJCH9mqALcWAtsI5sQbrrGd7SBCUqvQWlbMsP2xXZ4frNdwGNyTO113/zyIw1COiVelEEgKEBzzFi91Wda7duPXjoc6m0VHPiuel2+h4rYIApvYVeHSHA0EfNXqCkm9pIfAcYxTMkSpN0PFW3NATHw9tUfn29pNOmzU72piNwTkKcZgicD+x6357I8c6/qINTAwoHcs3WF1AxCgD/odoJSMjXjmO3h0euy7WHbTzm5ED/g=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 15336,
+      "output_tokens": 272,
+      "candidate_tokens": 22,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

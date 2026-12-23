@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_lEQsa9eSMYCFytMPxZf0-Qw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Google Drive is past me - I can connect Google Calendar or Gmail if you text \"connect my Google Calendar\" or \"connect my Gmail\".",
+        "citations": null,
+        "_gemini_signature": "Es4HCssHAVjVB3vCJvCD8TTQJArG3EqV83HvfFA6ul55AQeUs81LeNjYrft7+fKLV1CJJp7AZwFTm5I8xxu+YRJ04Y4ul0F9oUbkRBW+ASPFC/OyKZgzCHkjQJpo68GnuWvWEAa/GQWlW2Vy1huKrjHSIY1FCB82QHZXotDvN22LqoRNAtjlLmS00NyZVjTJrBINUE0UHujSdHfuVwH2Qu8UoCWfTriyzQ4cYDIj+EIn1tjC+tzD5ukXvzqx9/c2+/KyUXyiNDtQoA24tL24QC98zH6RB5BMh8Tkf6wfTXeF6GQ00dUBI0yj5o5opCSnECU/pnk8PRDxzyKd+JuxSTIXrXiYLe7eggoePC4/m6IqJ87b6bExNUG4elxhezw6RKwZSlBXA9ToAcVN6kuTquOyt6MIzxCsr0L+xg9tKVfL8OvXPUK8UaZn4xE9MHUkOQCigOodDrigJ5HU0Jj1TmjGTwS6FcHm4M4brKTnZGWHj0625ma+GbJuN4YW2ygO5ifWaVvyQ++eLRPEfRRCCpB3p5fdsz7dQvmVTGLJpFjp4AifjOUT3iRVu9DSx3pVIYOkugc660SrfwV5eEoEJA1EdirmefXLuE5+h5Ilmq7/1usG8TqFO/U26vw6sxPfaSSbxvznafgbxCwVg2SdaxkBFrENoWYZDtcr7lPjZiaP/goo8q6FwX+aTkTZDiP7HS7geb5wXk0IYselgN4qCN24f3UNZ+ov6ZoInQzfV0ffEhzSgQXjX+E8soHOcQVxkDl2SwkExPOZ2e210JHzz2ky4kGb0qnhAnZwk47kBYxKDHPlCrXENS3cK9YEp7+smn5KVwstiWtbqiZvfd/S9t7QxQRkYY7LkA99c0DfHDGU9AOpss6HDkmTFTBpiTvarSbGzYp6Ek6v3CM3NNyj9MLqrw95F3KZjwkgf/CaHdQBBlsgbsK1T/L8AdwnTrwSOmfSgFu7V8v+MXYzqCkicqHLQJ6Dkn4jKIj89l8xGThtTHmvRh0KFfR09zl/RRAV3R4PELtoP/tgXLamSF6O1Ay5kqGMQhyN5Hr1Yyhh/aI2gys21xi6CxkSB791FNjSpKAVLFSCZ9Ig+odbo6ljKIDBITp9DahDYNeAPZYqs34JU7ZF1URGTzyyVuY/Pcjq+YwW2+Ma+YoMIS+PZe9gVn9NlwYfFXEz6mCI3uNnj6ZjjRuIVYKwG8oaukyTUkWOKC9PElMbGNWwHSbqnicPbneQKFIB6TYKZKGQrP0XNR1btmuug6GksOL501x2BAr+uDuInOOEgeZSdR8DKtPU3K8="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18857,
+      "output_tokens": 219,
+      "candidate_tokens": 29,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2003
+}
