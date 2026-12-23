@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_GtEra8iwKsytwbUP__Ws6A0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Sunday drop-in at the museum is on Sunday afternoon for ages 6-12, per Markham Museum's site (no price listed). [link-e88d48]",
+        "citations": null,
+        "_gemini_signature": "EuYHCuMHAVjVB3sqGi8qhqarn5DC/ymDv/4waLO1bVKQEnzuOHrtIZE0dG0bZdRfd8h2kEG8M76g0DFbWlntbcqhv5elUDjAil1G0ZL0vfYTMEm66R7Qy6CsXjhpfWbFaq5XNr7oRx46pkpjyqi3zdVM3CUWrnSvkwpSdevuQvgU7MG3LW0sn9ERqnQY2ueaz+6Fj3Sdn3Nov7xA7csGj785MZyW6VS9QnHnZOnhGYn15+qGFXEmerVMHZJLWvm+c6cOhcY8j//vGxC4FXocajKy4CROUlpcsHQlqh3S6fPgb9P7tWEoduZlJEJFm7kBi8efBtH8sfGcJCQIdIGSKZ79SsJAQw9V3MJygvBGgyRgpV/m7XPOiMVWnM0buie3LdpYfU3GTIA9qjdA6oKwfkAm2NfulRiXRkejZQAJonstINtuW+mp4/K8yyLUbszAA514k73hoUMs1H9oAGEC6LE46m5YeD0UA34t78cazbcjUyRTNbkUhIdKJ3WfXp4JMIgfoxUX6jbyAP29aSQ2Myqvd75p30pGbfB3KCtK+Ozvh4euUBZoxjuydNAzgst1yiQ08P9KIGMY4zn5WloaThWL+upubN9uT9wquFBjrcJ5ks5G4Y8k8vmdiOQv4fHr0j621AwyN31QIYNpMX0EH95xx3JNuWy4yD9ecndkEZWhIslg2wdgMgrkyKDiG5IVKThFGz5Pm3VJvalIv64wI41YRId2WmTcfmLfpp7a+KXvK2qSVKV7V3XFTEDhcJr+d7ln27Pc5/y4/2AtxYxA8LrQc/qs82TJdNCp7EEm7565+sWa/lAa6mZMEKVyo/UKj11ZTLhUNuarDFtdvg1AOfaeGdDzgyRwjSxB/4w+zUqE6L5kjxTotp7eL0SOAyEcZbuZO988fyK0UyRSIdByS39dlUntWQc65FtptmSKcKfETjTmJgRiugOSFthyp8df5sF/O5gDED9ZrnUqJA6JLPd9IYZRNPSjqNYzSpLpVFsCyfCKaLSnSfhJZKJc3Aj1KCoMoVnjLZJgrysz0xtWV5JIlKXuFKh0Z9OchTS5oNrHDb3t/HOT+vFBMdl1YAxX81XbQddg89YN8vUzoIHJFAIpr8FpZhUkZxzQRohQvlGehcN/5ZW1QeFy/UNwPcmkYB57Kn8Zi2Y8FWTdd/7n6CfJAEQAaPT4WY4f/ZC2yq5pCLD58lmbGGY6YaXqtrz1O6OITWsLFq2ppBCVCv7+dCwP6uC0GY8WWmoCRA8/uXh0YOOlCMaZdNLfe4Ihq+q+gZRCh5nK0RJJjzScGnuOACAhvLIFuFvwhvrDfPyyatijXIpNPDHs+Ks="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2281,
+      "output_tokens": 286,
+      "candidate_tokens": 41,
+      "cache_read_input_tokens": 17301,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 3556
+}

@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_974ra62XLp_HxdIPuKzh-Qs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_14266516378800826480",
+        "name": "promise_activity_followup",
+        "input": {
+          "subject": "toddler gymnastics this winter",
+          "childId": "child-toddler"
+        },
+        "_gemini_signature": "EvkGCvYGAVjVB3uIR2IvvpQgV+Rdg2oL3ZIBvueryLFV3s0xjjmdjiw860mEARCdlEeddO3FHxLn+Dnaa8TG8UhMuCBL0VpTwHJCB4UgzPClSFCPsXjZucCZx0Ligc555ytMN0Pf/biGZvuNZ0oZwFJ1EBZQdwrOD4vrasoQPcHaivf0kunUngGhHCpZ4HP7nnfSF7eEEjYmobhnVXVOPxqDuPFrLgAiIgBjHxSCH7oQUdMM32/NFNHVbX9qoUil9m4sCnfZDiYUWFtlSBs5v6aQBT4tjZeF4X0Gp9ruN9sGbEoLCKOajqWgaPJBivw87uNeA+SMPWXc7Az/AFzg4vBLmDqUq/XO7GQSQLqrZ0L23cr9Swzu1jXV78f5/gkt00mPtbf4jbRHmp3g5sZYPfFVdyQ06wJybkoRq80ceoyc//TBbg5yMfKyD7KujaSwTWG3r4Yy2P1thFkuhxcvIRC51vTs5wOb5cKfgvAhS2wzqQpmWG1YsGaRmyKMwdhI3ziXprpCi2RQvey2PdwUZyTn0LHQ6gUkhUg+i3BP+T46VI5ifFJGfTEam5kiySz9SSEBuj+kG38y2wbZnJTd+VvFPejERnpl1ViLEBg2UHkNlwOBtk6TvcMu475wtksRiN2ToWjCsWVhqh0F13xgRrCdSOnqORWRzyEVHhOrGQhBGpYEhDidg0v9JowI3jbW3nMdW/lqlfnkrbBJ/Ri4H2b+GaXLKJ7ZDLPDEIrXuEvbiuV/zVo3kkdD+Yr8+yAKuKYL2JwKueGdfryooHofdqD7WGtgmqDHNB0EFijNbjRHuow8Aa07Seub41GNVm0V8Xfob/WSfCo1lgiCpZHaX1DjAkbQWYlOVsOsEJt92sQ1ZyBV+PKGf7rp9k8aLbRFRtrebgrvn2+PSqro8t0F0PKS9mLWYGQaX49iWN58nlrYYjpNhOB9WNPvXdKsLVDLksvbIYDMCQAAvj8ElUXod6owusLQGpw4vLJEL6XOqwbeDh9i3oTdh9RlyvuzagMNws/JYS8dOdeKKcU+jHAF7Hdst5BF9ze3J+FLoDUjqosz5D/BiMGisO8FNMC9KEEaqBt2SGY8Oc++vR61lUuYKkEAUNxP/ZnD6aX1K3Q+uN4kNE2VNuhZJyI4fB2Iid3PV+x/PIlkVHaXNMsVDWYxqQogwLBdJQnXw73g3Q=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2215,
+      "output_tokens": 215,
+      "candidate_tokens": 37,
+      "cache_read_input_tokens": 16345,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

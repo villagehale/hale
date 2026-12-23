@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_jxksa9-7BcfhytMPndzv2A4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Nice, diapers and wipes are off the list.",
+        "citations": null,
+        "_gemini_signature": "EqMECqAEAVjVB3t/jTgJw+BC5RScp5zByN2t5yCIeHuOTJB+gD0rOWbKaVE4uIUWQ1MeH+OeMVETd7TJHm8QiaARSJiTxQz5C0uex6Zszq96gDj2M5BqseGuIQXH48EpUSxthLj6z3IgyuvzPWQFjVGqyn467oIyoKzTg+zvFqS6E1ycvZeQO8RH1OfqPRqO/xYSBM4hIu62XbVcqcvmcENDldIIlENzI2ZHv7hu3GEThggywkBc/S11ETjuZ1Qu9gNwqHUj9hVABJeg4hLmegj5tAoUcNxbO6YTXr1Idc9W56oSr2tlqBeNw9EXNoKCU8VUZjBhzp0gnRQDiZA4f5Cz/rpkQnVhTxfl1D4yUUUlL6qpaK2+hv8VBxlWDPAmCr1GX7pqqquHsA2WisFQEtBdud3VS2zQZ0cqzE5Q1NmQG0ubRpi6O2Uu1ZIlnI+QHqwrGMdantucFa+lTs16N6lBCQeVFpAcsrUqX2y6QsIKLxMkzfwVaHoCGNDvf2UdeTg3keEpDG0zhZj0AeEJCUABOteAai7rwQu57NH6xM8lGx5wwcZCtTHuXX5vJq/CrfRR9Xrni/l6Tpa8wA0t1sBOfWN32e1GynAIuvzPAVY+fwUWT14K4j1YT+tUyVGtBQbKww8z6vTE/1yt0lVfZxJ2MrOSQuMuwB2F0s2NLZwuFdFKu1/3xXqpbt+A7VxjDTz3y1M49ZlkTMQXxLZlTb0POwI5ag=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2324,
+      "output_tokens": 109,
+      "candidate_tokens": 11,
+      "cache_read_input_tokens": 14230,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

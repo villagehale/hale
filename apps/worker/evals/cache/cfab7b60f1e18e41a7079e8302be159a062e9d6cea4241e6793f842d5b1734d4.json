@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_5xYsa6r_Np-lo_UP2d-X-A8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "The Community pool.",
+        "citations": null,
+        "_gemini_signature": "EssGCsgGAVjVB3spAayRmqIe/A259o0hO+6yijGXnZo4/yDQJL36g2bfnhOADpBTJ10x/hjNECQ73HMjH/ESSzUvGteQOuA3ydu6lc4izU5jN+9x4Ty9IkwG6TtVzvoumNiSss/pAYObwn8e/+G7a2QfqAbqS1x8uR9Mag7L9DuMWOKb3YJtLliVmoTGxagJ2o+EGyW6vbQtzzXZB1/9k07aPXl+UORvRTxdcUROulxLAeqmsLV3H82B2ExB49J8JBGmetmuaijsp0D4iRDkk71C0sEq6gTE7GRWwVqv22k6Yiwe0iK9vp9YPoZhOexNQvaxFam+QmuD7plwri4QFl7/ty5d2slZoOCJ9IicdGZoRrxdwGCC3TcaNdaZk9mpI832Q9iu7ySU/3/AsIn0rzQkTdtKrECr5tOLfELUcqkcF3X8lsXcB5+UaqIiAx042gu/EGdYzrANOt2bMUa4on+Il85W2bp8I+46uzJgxJlYK2GNtRL7pqeXtU4JRtbds0D70sIwlQQyVScLo/7vbVH3N4K+cuDR1+RF/Vs+Mv4UY5o41qRj4/W4w/j1Tm1eUp2Yw54RXLjIeZ2UNPc3PLFcMmMWwyIF9GwEfbNIqs5bCPSz2NTRNsTzjvmGsZtoV8OVppFQYduDIs6mIj3bJe+l76IK19x0q9pONRiB9G17gBUr4WLTP9eLg1xxIkxKfh1otj059gPpdLfo2EADXwQj6CPdLXfhJJNgp8X+QOc9Zr3IrbWaTeoMp9unGIsIq7eNt3r0tKWL8NUcHMSpPvaIuTb0kSvOkf1PHQ1RV+bh7JY2QWF/VOVAbmjT1IA7YHtl1FuXbCu8iV5FE4xlAxt8UdrgWw2O7IN+s9rXZuLy19OXgf4CeZp5xU9Sgyeg/6e6Z1rR3qGkn3rqhpnHaqBH5d12d07w20gt0oOckHJwRHdiqTlOuaPoLxMfuuzFbexRMYU+jpoT7z+W92/2AOmFNl51tD5lzpHeK8hBvt/95yLszidYBJTy02fD0q8OR8fPd+DycMw8XbyvYOdjClWevCL63lq9424cKIeSv5bXf20w2DmEV5r/GFuIYLh1zeJUp/d4Dw/SKdXKbBkEypAWi68Uc4q562wcZ6Em"
+      }
+    ],
+    "usage": {
+      "input_tokens": 15687,
+      "output_tokens": 170,
+      "candidate_tokens": 5,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

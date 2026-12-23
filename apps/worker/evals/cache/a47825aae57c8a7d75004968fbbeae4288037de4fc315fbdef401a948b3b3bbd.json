@@ -1,0 +1,44 @@
+{
+  "response": {
+    "id": "msg_gem_oRIsa63dDe2lo_UPhdHBsQ4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_15439253886974178395",
+        "name": "get_framework_guidance",
+        "input": {
+          "stage": "toddler",
+          "ageMonths": 19
+        },
+        "_gemini_signature": "EtoICtcIAVjVB3thmBFYSihpX8ccxXBYVMJfSeDIO2KK3mW0/hHL4EVDGj4SfB17dmClZRATEdyVwMGjPRs7VFNjRiAdlaIfmSy42o70AI1hipFym+jEtE7PuRVCMWpQa23eCQGM7G5Hap/b6elKsTtVVgCculJOqjLu3K4l7Qmnyqz0pSlH7DKIBQqlN787S/gXmtAAkfX9mSec+ikMVFOL3rDbpgFxQnAZ1UCZ2lNTAxGWA21lz05HbhO0DaVTUV5W7mxludJfs6GmOeQ/R9aHSfGN2aarKzWwcxH44b4OIi1y0mpu57KAIJjCzUjLD56MO21MXqJd6q+Z3JEm5rBJPWaTCOrXm4gMKXEmo9wIXjFdl+wwz/s42QmXUgNrjvtVR5/QBasArFEM5YaJUOQyE8b21L+Hzkkn3i/1Ca+o7vOl8Hil5qxjc7gtJ6n7cj/Czu00jfeUO9n7w8vb8gbHzedPhnSk8UiWa5H3r5IjbfPWawNfRjk9I6OGl/On8pXwV1PzUsTxKCiLsFDPs/XjQMIZg5+s6G9uze4h44s+AH2YG1TSABsBnvP+TR16qocovMsGztyEyciF1cqS0sz2Xrj6PQeKkwrvzrSDvaaa4n1bZbkMYcF2TPkneByPqegpyUQIrar/LjoCRBhxF6p8+yiQpXPEL5/GyldjaA5m5qQS+nW7SAO0lvGfn2i8BPuo4L0V3kq5WGeB7NEIM8dKMH1NS9ClWYcAMx/W2QwsC+48P3Q35Oz05Jn8Wh8i6uWePKTeePmXMkj3TK9MeAm0G2UNOoqQYVPxdgiEUeKkZKFpjZCX3sfex64HnP2Mkh/WuXv8r16/MpMbgYB6IbsHt9D4qDUi3MxkwSZVC8JpzA1bBtkUygsqoJNJsX5CcyYtW6vh9VXVM6qro4pCv2gmCOGE0w/TAMxb2ZmLE+OVZS5eLJtdVqOOd6KaNtln75oy6ajAA0UHynMMHYrEAmxZ/JMfLOLz5tYv6Jym05R0UvozrFXnKVWJvsjyoUJshKnedt2asRU4oPTZxEyZsoVl09spDhhn6NH4buSsISRfPDzIJ+mu71X2n8wO1MeHkxXqsetMG/r3EBy4yfmFfwhmKOADXgclO6XIJBO65v1pymdeAPa0dwHAeWyT9JCk0gtFiZ8qmw+E8J/Vx04+6DACvAj/k/GGgYoiI3V92o8zLhqi3J7HMqvUE+FkCGOe0EELjrDPK8RKGW97de7aJf5kiffiewRxvHw22Tlwbp50MnBqFqYhY/WHhrLTbt+MJ/tANDoKL2D/ce5n0SqFpDkH0kK1h9TpEwvQFwkusp1/kFw/FsE0B1BKyE1LFeNSD23YHsFaYQcbvw3J/lfL9pNa/uiYUlcgK84yxUNRtJGUHhQMKad8lfRi8OH12WSYjLjYS2rtNvUxECYCEopcyrawolfBvCFPHFOTAhNi9nJarKTPzFzDyRixND7EcxDoJuFurQkUDu+SMW5cdg=="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_15439253886974179728",
+        "name": "offer_full_plan",
+        "input": {
+          "offer": "Want me to send the full plan?",
+          "childId": "kid-remy",
+          "topic": "sleep"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 18714,
+      "output_tokens": 342,
+      "candidate_tokens": 72,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2525
+}

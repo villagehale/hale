@@ -1,0 +1,36 @@
+{
+  "response": {
+    "id": "msg_gem_Dgosa7mxLbD60_gPzKPhmAs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_8750090956739658690",
+        "name": "lookup_conditions",
+        "input": {
+          "what": "weather",
+          "dates": [
+            "2026-12-05"
+          ]
+        },
+        "_gemini_signature": "ErMJCrAJAVjVB3uwcNPtJv5i3UEDomoB/wwEufpcTG3jv9g13DUaBhBJ5hdxwcS8Uu2TasJHnlnKK71N9h/USbJVJ/sK4LJk/ZU9kNqqOrreiyHbnhKOAlnKSWrjoTw2YuEsqWHfgJ2V9YnehiEuxg1vzC9fLyXTT6HcbZGu6okxJoFd5fshZEW2fv+MbvC4DfQO+WJNdKoxEGrgmbTyZENSGMLzSiNRcxI1lgs0SqIgTHXBy+A+bVXXWPJC+2dNXsTDV+jSl40MS3lX1CvYPna9pEBzbBBaTL+8ohGz/0QO/HW3EMZYTQh3lpY7O67QpoepWQpAccdAohS9cy3ACPa2f7nObYO3iFXMPSHbUjyR2yXWDhOZt6ccRaeSyvRqA5kIy2zxNT/PHhfeOPSZ6cGqxEDA3kJf/Qw+5IZH6EUuOXHB36qpwaLV2s8+aSyWjak+3/I/ZNlbb5nPxSQz1Eda+YQPB7seL6fDx967zz6a+M4RcHBhD82voBtpm0py+wFzDqr+cEiubu25awdREQGZqUTeCxWmwGuN67aw47OEYMlVO5pgjHxemF3G7L7ClJzn+Qvw7MO0bqpuPXcvY4JdNwlb2rTadFJHd5Mu6R/1u8TgFMPNhIwrJlhASpLZ6gOCh8CdC5wZwZ58dmNvndE8+5TQACI/blLna3bmrhdKsjmC9A//2BEu9ffXQwnx47J/5XbezF0BlkT9SYM457b51FEK8oFPEYezY1e1oQRAIWj5zQyvXFatOzloOyPMMPw1zTRgXhXS27CBpboHC6fvFaGh4kSQ0qoOs2AFdJisG4rEvb+KwuAQ/WdfGfNKGDkOQraBxXXp82y8ZPn34LW0fT9i6EWvbqNaOgXVRcl3ORxz1BdvY6bnQIvY9jpmslChBh9qncyg47y8OHUkVDvxdy/qjiXr835BVBJSd71e9elutrrM9kWd4wYYVC7Nf5P35dYw9N3vxh5nWJhZyCZ6rrJcSSt5ScMdaE8BHC6N/O6mEeoWUJA0fheR8d8UF/dg+lFvMCjs+LDb638+bacqjEt/sarkFDzY+GP778B2Uy4zNX2bjA+eqxpEPUOxGUp+5r3ETdduJQ5qRrOv+xLRmmDip1FlPEq7M0vwMr5hTcnI7ZKD/Lnp8habh1I6H4IAVprgkcOTfHp3NaoBM09wuWico6tThK5IGAo6t7ml9dVbbwoo1MnnS/ZM0ukyJmHx8s4v4VUkxJc/EVIbTpwuKtuFJEej7sQJgpZADziFmxRwzXYRdZttQ/xSCojUwEflM5j2lM5NXghGV3sKmV0/rBsqt7URK20wp85LqXJBi59rMvOafbTWnbn4fG4Jdsdb+GObJhFmfcV3pZqLNYuZR+K01h96kNEhGr2korYrw40yi9oiE/oC7OdyY8rTT1+1NbcyOzqYB/HSv9X6+INwG+AMQYId20AtZwuP7abKvBNEPf24TyDiJNVzda5oxe1DEjlRJSJdkq5wEPqyFRJU7+TSdjMeOFiLru3b/1D5qzggi2oCCXTtQOLZqs7AXDx4yUcwrIPlESH0RbNJZl5dmU3Nv3kPlWBJa2C5WOIOd5sWsQQnxPoB/2tHkxbkEbepFA07"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2321,
+      "output_tokens": 326,
+      "candidate_tokens": 34,
+      "cache_read_input_tokens": 15992,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2429
+}

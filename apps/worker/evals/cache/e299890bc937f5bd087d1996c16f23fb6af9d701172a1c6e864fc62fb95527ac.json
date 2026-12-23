@@ -1,0 +1,36 @@
+{
+  "response": {
+    "id": "msg_gem_lxMsa-HjB8XhytMP4uz3uAE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_8110286979688320205",
+        "name": "propose_calendar_add",
+        "input": {
+          "weekday": "sun",
+          "date": "2026-09-13",
+          "time": "09:30",
+          "title": "Tiny Gym at Cartwheels"
+        },
+        "_gemini_signature": "Ev0BCvoBAVjVB3uznASAv52sL2OjC887DaRi+NiJNJNzl9zGM4IhYw1gpOPn9yW1wla2Db/Rq/4LgLRI6uLj60M9Ak/otHO0D+MmRaP5kpEappmzjtqGAJoUDQMn3+RkZY/TJ5YxJoO1T2gUVxXplAXtYiR6sWU+Y6SF/bhsWaL/bZADZQWG5WnGlnyHWwP4y9Zs1M0S+I03i/GBeXMtPVUcFXJ2bzZ9/k9axMVY9d1TworWfykoJGZQEsaLUx7art9WCfEtUR7joSs8PATKFzBcsfc4qKp5jrjnIUNeBTOXD1rcKjXc1Er47DWEk2ERczKRw+3spcHHBlp6stsB9A=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2444,
+      "output_tokens": 75,
+      "candidate_tokens": 57,
+      "cache_read_input_tokens": 17272,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1284
+}

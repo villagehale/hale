@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_R8Ara_P_PMag5NoPrbC3uQw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-carbon",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"reason\": \"Contains specific usable events with times and locations for the parent\", \"withhold\": \"no\"}",
+        "citations": null,
+        "_gemini_signature": "EscBCsQBAVjVB3uVpvHj99ePrKxE5P7I5umwot7WrbNxv5HbFAZ4pfawiV9nFdXhSSCZywZlAgfHtUAD7HliWNRCamf0pBDBN9AbSo1JDSBacKQr/Z6DzIs1Tx3KAlPaKzHWZK6JsCT/h/daDg0GQnC6X5E6lNCyBIxmi+8+S3Qz+zWaszcqxe/CVZd8tgYssHCJm3rqxEDLY4qmNawA5Xd6yNovAfcY04h6nU+zmMClcG8/KRh5BawIx994/aXvtwxSwKWFe2lpIA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 622,
+      "output_tokens": 36,
+      "candidate_tokens": 36,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2365
+}

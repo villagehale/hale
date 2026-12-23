@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_7RYsa9bmG5_J0_gP14mnWA",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Phoning the pool is past me - I can watch the registration morning and text you the minute it opens.",
+        "citations": null,
+        "_gemini_signature": "Ev0JCvoJAVjVB3sqiD6ldhyCKVgmDgek/4O136uHs2lN/7viQvSGTlqBhZStfIbrbkZMI0ONldbajOmJHw4Ehyx5f4qDtS9eWvWZyO1WCbEtqI9cjcpNaBbNy91W4hohBROKZEEAlhPEVp7ScaPpQawYQxACRJvt/GunE88z4yMbolJ4Qvup5gE9Xjz3u6Ea4TiSirHAIz/oqHrMIKciCv4ze0iaxBH1dzxGZWTw0R3UDbguK78dK1XTANMGhoB8LfyGzILMLTjRIWrIxyTQx4KAr3xQ1LFggVzF1o7PMynAjb4XefG2nu+ZaxOebw1NbP0+cBdQFtfergYeEjI7o7D/uvw2YX7gS37OTyHJDOmmUjGexuKbwLa6opYDsQePoR4tBxbd92UC1v0b4cJrgknkVhdhdtt9S76IHQDP54vdAjfCdpmMSAHqq7+A4qsSTcZfJ4wjLi2AfbtgARlOWBF7KFBiHScO7+KRyhpnRvJ/o/h/asqaRs6MKImRSUR1GdWx9zUOXgL8S069Y1HDLqtFmLTnCtG9yQPFIf5IU9axu+O8qW1hyZb+QeZK/n2ICVYg1et+UTnAneFkTt2a/QT/LMbUrNaidr+uwaJ9isYb7csKZ/n6EYX/4Hm/uBepCwItPdRUfnNpwwhA8fFLrDBR9TRjtYIsF5pLinD9RZJepVUlRx7FO+BTVeDBWMDnLZnFoVN/CAF8ZGG0tn+iU9r36bkAk1nPbMEsM3Jh9KVne1UqcTNp1KUBwpdtw6DfWmJxyr4/H9SNtjeOGDhRsNy29H9ajUnztFLXJdtbNgiALK756OJuu6oGaW7TKmTTGhMkVgyRawqauDCOM6PQaQhral0qu9ivgUdh+PXsftIOslYUhw8YzbLjXzzBKDeyQJG8OTbgLKvIIltykKvoWmxwhSWjyXZD64/iWzaHS3hRtPrV1oB+g4e4USxlO/JJGDLk+UT8hIkHLSC3I8+rpEC44Ix3Lqem/EbtxAw/5LqWXSkW/bvZdW7ZBv0n7cKhxMMoiHi5YUMtfPECBerSaSaAQrg14k+nzese62MPUNEGI3Rb+yPNibZRRSzpS0hc0hJV6BDfxsMR3JxtH2a50ek2CH93PILHp/J1VbNiI8oXzhYth+bDPbtYveaqUK94gTAhCtjDeIRiZUGZeJZMVYsL6CieqtunUV7qsNTNnyMgGfzZI78aeHWtIVXfo6nsujYL+9Rik5cvQ5qdj+D9z4Zr/tM15b9OL+1bARI2BlmAnxaYHFAz/KaigvqJjqFqJ8nWWbeW+8BZk0vzYi+nmiTg6slfiKMULVFv/M07BtGcM49fp8wtNlEoVeKl7iDukW0vWncxbLvpc55aSJnpJxaC4CeZm9a/gzaa1YByyfjFQACvJ5Kvxmc4rWdhmH3QNO0ZRM8PeD2u9XA0LqH3myIxIQVOTx6tsuYFkl3sCgef3fvvuGMAoSeQMqcEF6a+VSl74o6cQ/m2G6Rg6vY/So2MUPfB4sOmL2XUt7rYZLM3f1oxK5p/ikUZZcoy4cXhvOuWoHCGalfnJQeErSxUpGG0Y46DT0scjUetgVIIckmA18caZcCVz5yASaausnhMg07Z6OboOv/8DpatTVkCr/OZpEb2Zw4+ndjBtKFv23nfGombGcvGesFhvmvGHofNs70XDhxiy3LxJXrnr94Ph+4NeGHw3YwkqvYkzRrR/xE="
+      }
+    ],
+    "usage": {
+      "input_tokens": 15715,
+      "output_tokens": 299,
+      "candidate_tokens": 23,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_IR8sa_fNLLWs5NoP2Jb1iQY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Picture day moved to Friday, November 13, with retakes on Wednesday, December 2. Want me to add it to your calendar?",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 15418,
+      "output_tokens": 380,
+      "candidate_tokens": 31,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

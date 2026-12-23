@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_rxYsa7mMLpSjo_UPnM3jkA0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Avec plaisir !",
+        "citations": null,
+        "_gemini_signature": "EpECCo4CAVjVB3vNkHXLBdMv4ICmaiMGDd7/VZj82HeTMm8heq5i6OcGg6FjPl2WrNeR7Umo9Z98x9KPphtE2/pL5i2NjnC/a+T7QvYRmiDfa/83kpNfWA5MV3LloHdVvdEtaiJ+gjNPxnsuA4olbMsYPA2lw42tFwBqxCgVoFyU+ifiwaKVX3PuPlh4Bhk7wDu0qv9KGo7vg1yI3vMX5YRQuB2JfWOtrZNJ4w896B/KNPS7W3oXtNh5t5Akf6He87oYA7ScHlEuTM0olqef+u98eN7k6Q0svPeb+kgBAj2Xar4JrWS3/quX67nh5kicJYLqnmul6C3hSig0j0aXv7yQYSoc5kpI9wF+ih7w+fHeA+99"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2545,
+      "output_tokens": 23,
+      "candidate_tokens": 4,
+      "cache_read_input_tokens": 13418,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

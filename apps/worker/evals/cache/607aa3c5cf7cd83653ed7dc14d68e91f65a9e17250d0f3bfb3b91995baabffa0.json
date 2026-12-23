@@ -1,0 +1,44 @@
+{
+  "response": {
+    "id": "msg_gem_5xEsa-jEHd27iLMPqe6_iQg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_285080345406868337",
+        "name": "get_framework_guidance",
+        "input": {
+          "stage": "child",
+          "ageMonths": 63
+        },
+        "_gemini_signature": "EvoHCvcHAVjVB3sJW3/TD/2A9wy27FhIF/GSrpLrULCEPfkjhgGf8neZ9K2986xKKIpM0L6C6OuRov1XL247FpXsc+GlGsx00oSO0ofmhYaB5iiSEoYiXIO3oidkP8OaEKogJeC8dTuVB2oJv1+imfj6G3j4dZm+h2NdokgsM1NYGAx7gI8j2vWfxKBSf8gg23V3IcjWPM7PO9SdpRbkMeS/UrJ2iPzBqvvb03AXtAts1tLk7XcuMqVLIjojQpo7MKOeASdf5es7NjIfPrSlPEX7iW1OBSBqgnr5p1/adsC9tPllVOaFb0qaiwNjSxG1M6idY68Z6+JIIbJRPw+u6q99UKKSBkLnYo4qKtBzzivSMFAGLabwGkGh6oJlxn9k0g7BI3O2DLYPpugEhDHfgW/yNLVV6XrGjthSX8kNWbk2moLHf7y+9WHop9zADTvta/XGv65VNiaXqT5UCUTiWGOO3i/g+NBFcgLLtoqA+WlIU0Mx2jmpSMugjZUHo5rhD0ZHukgSWewxes3K1c6wgs/iUlXjsaLSn3yeafsl/GyLK9w6g/epHtKyOivDwqOJMdlRGTo1KuWwVN7wvzazoRAupWeATbdfHSd2b1SZcnCEBzKvNZUaD9A0npXONajNIJLveQlwcSCz3JSyb/bwZUZY6KCnFJVYXK1+kkmGxhxJUnnKVG6V/9hXP70T1SNj+Jzi5bknOTAKLTtihw1971QyRJmH/MRwGN3xNYpYhHnYg0+1yih5c5YkmtBPwDKiR1GZFGmLw1+p1JwNg8QpLh8LQwWQNcqAvHcX+lxqY9NeENhzAgJmrTu7ySPm2oGHyJxsM9Qt1HTNRA8aEVxzIAP+4MVVCvf1ANQcAe5GOAODhI8FzxIaO14rL9jtFo8WrhSSQIYsUWcJkL6MSz2WFoLOwDfUw4fFAkO9kKPw6G4Zwr7SyqJEnjXC4Q8S0EVg+lhYXUaJKI9A2tvR9s3TL1+rd3u2U4CO6kzgvmRqdZM3IES26SYx7c+dG7hpKdAeFWHCznSQr3bDmXV9sXZyQrt46u4Msdj8TKhPY+6bf3qWO3/YpNLVjbnQhJm6V+y7djJ/0tsdR5EOBMr9MtrgHALVN+QH77voyRrRHeWW4D/0hpFheJT9VSjAPcLKdcsLWhfKsRHZaWYGiyQDYSq4byLgB/XfFRRH9ASLLp/QpE8lcxMcrRmAdlgmAmyB9YPo4iPnO6WUHQZWIzMoXAvy9ocs1aVbGZeoRy3hfTte5PJ7n96R2iDwQPVtWmH8Opys/ASpsJchkumkcqEIaHXHrHoRF5js3RlRH3jcnjt/eOxhX7kSoWNwIDb0hKWGqZSdQcKnazygIvL2e4hOCA=="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_285080345406869158",
+        "name": "offer_full_plan",
+        "input": {
+          "childId": "kid-milo",
+          "offer": "Want me to send the full plan?",
+          "topic": "sleep"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 18660,
+      "output_tokens": 332,
+      "candidate_tokens": 70,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2309
+}

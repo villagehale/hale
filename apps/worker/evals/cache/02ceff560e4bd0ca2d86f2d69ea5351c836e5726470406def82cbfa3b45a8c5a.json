@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_J78ra8S4LfOyytMP5Y6e0As",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Yeah, 2am wakings are really common around 20 months, often tied to a big language leap or separation awareness kicking back in.\n\nTonight, keep the room dark and boring: go in briefly, give a calm pat or a quiet \"it's still sleep time\" without picking them up, and head back out.",
+        "citations": null,
+        "_gemini_signature": "EsEGCr4GAVjVB3u90E88do3Sn4lobVRxGZ3srUzpj9RLdN477jHmxSEgDqHF4sTNVrpUxmAS/O9+jm6xshbKAe6VxNUbSA9OUkhPPIqo7CqMKEWWfNAuYVIqXgKHlNYDfIIUvnMZQlKabXd1VKyove/eHjBOoSRARLtl4gKHD/UX2fmsTsikLxGx/xsSd4faWolcvNwJgEkiy+zX69MLVXdlPlyKcoHgBo+JbC7tqUuK3O6g8qNKAzXQs3ox9G5N+EFUJfiIXhHUwmJALbtgWMKLwYzTxm4G4FbTUtGlklYmJH7FI70UgON0Ng3/VMtoES6JITj1shhFC63rYXOSHLIpfsUdTeX+/QgENrHcGjh3t73vLX2ecXrIXp7dkLWSWXWmCW988vs2nV+zJk369+rxiflGw+GK4XzzF7Ln2aR70Dmd7G9Gawczu93jLW19LSZ8VqYdieEkGlJ2HfCxNpCNUNr+z8QHU666BLdkXn+Ok3alXcq5Gagq2YvniZ0AnXhxA7tO5tW1xVsjo5dF62sr2CQ0cwNNCJ7BuaDxzDdwP4i+eUgV2+4w/FGEnquuP6TjY652Xj5Wd+PZpbX+Whg6inzP10jetInpU9NxniGRS+U0OkRGWie5UNGG/G/XaAsjSJr2GvoGGepXM89CImWVFo4QInYrYMp6zALWgLI0t8UagLVWTTySCIq8N3ThWq8G+yn8KpSK/zN5H29bC9qt9JmK/4/cwiEdC4l9i7ZBMeQw3xdABl4xzNNfC0iFliHEm/zpdzF0XzQFK+EDkVMziEQ801GFw6ltACK2dJbDlrMBmCZKq+DYrRRhHcjo/ozUd32FiK8qAQzYOj9LSe29IhlBsgS59VDrldBZ87y4DDOxqCDAYMwJYP06RahZ8jcbeep0gBieQC8Y5PVFtXvqcvTLsiZTjb2lRkMY59kNt8vrrco0VEt4AM/i2X65oVqRVYCm95LRZznRMekDOgAPIEtv6fgLZCs4VATQdiAJgjfAm+ufkrDwZxFhJ3Wc7efbRVpBbSPEUy+HCgcPncTecqSTD6n43/+X+5BJQeNzx1SX/4oIt3QmGoirEvaYQqiaFgRVkk8wldFBRRkKF1zgB0k="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2063,
+      "output_tokens": 227,
+      "candidate_tokens": 70,
+      "cache_read_input_tokens": 16651,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_GRosa4PXA5DjytMP4OGB-QU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "على قائمة المشتريات في حليب وخبز، أضافتهم ليلى.",
+        "citations": null,
+        "_gemini_signature": "Eq8FCqwFAVjVB3uGw34/G4mbDHYwyjv+e+PswZsFiYCEcQZrN5XR9FVoFvQEGRMMmGraPqEv7uBtfiupFM4zpHh90wxn1BsenQyewZDIocQKHXDRCgM+xyDEEDLjRQfw3R/qd+HhaHsFtJqEDkaaaSez3W3/kxJnaav3ChZ39AHfeUw7qwWOqLpt47UCHJ3J0zs3SSThXGDzOoNawfLwrKmwYuQjZBfAN/Tl9UILiXT5zPNOq0G45fySM2y50IgWh0JMghaeFCTjjYdZCoejLx1riISbd+vMv6SGA02zHc1h5oI8YnDLL5mi9dYsYa1YEKZh+HG2UADxZ43BqjbgeH79HCNQr+tRLHMq1qaLhvGybrUqH/HRg/VxNzgG11vpjQId46FvXAx/OidqDGnGa3mgEaNGa7g+Z6ui7BZfERQaKlH1q1Rs54Ie+gNYq5AtIfUdw1+7G31J7kLSfzuV0rwK3dZUChwy4uSAdG9NJdlQIpCeIeECSu/pdyAE9UUIlCK3x4K0HcEPtQDUJAj/Swt5TyRsjI/ReKDSoGl6y6krHhJs88/tl59N5wpReQRRtEqg9Mp78ezlsosZ/rnvwcG024WFl4R27MBV2aZSIMTQLcVhwKWwix94eYupuNmk6/pyn0BDtT/o3DIxMRwZ8OTrVjhwbIt15S7z2z13iBkw3/IaaHzJVe/m1ZoX6skib7u1yRWzRA2f3U1UC5syTOcHZtXAicP1lDBKgSqbfcoQn/qEcHdJGZca3K+6rroWLo0WXrHKvq1eBtO4VWxzs75E9HQswTOEnm4jo2PIF7CJuG+6rgdi/g2xD43l1fOdCLuyfQgq3CZ4bwDNvDIH2FvScju4LleguHgH87LomQwc2TmdFV+V2lfSN4RTVUFN5GS5j5TC42H7dR6KlvDyuLDP"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2539,
+      "output_tokens": 147,
+      "candidate_tokens": 19,
+      "cache_read_input_tokens": 13714,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "response": {
+    "id": "msg_gem_0b4ra-aZDJfhytMP1Y7q4QM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_16332091895705798516",
+        "name": "propose_calendar_add",
+        "input": {
+          "endTime": "20:00",
+          "date": "2026-11-14",
+          "startTime": "16:00",
+          "title": "Shift at the rink",
+          "weekday": "Saturday"
+        },
+        "_gemini_signature": "EusGCugGAVjVB3thJJmtehKg56rBQvwDPhZtWgZY2iJSbtqkKni2aRKiIjFulIP2uha8pOlUCvUEpHwImzygDDDOJEuhfcXcK9j0p+7Tk00S4v5IbqHjgZB+Z1OfFgp5KRgFzDWEdBUYzcJo64/J0kJzvTE89rwi8TEsFdqHQGJvsMlLWZXwxNKVIO9dnPBFrAvSVlQ3BhjjnrFBzlWip26BpuS34ogBGpVCEElT+ThiwIkn91JEM1cAKJBpqy3bQeV87RpRoQ5/LGi4SyZ1l41OMRO+QXXYrQv7cVgEV0ZRBdHqaxiYaXoz2Et4mQ/EMSr7UebVMizSqShoaQIEQHeeXyk/QYI0LimRmsi18MGYnH96gNSs+xYfDhdlm4n2p2outJVZ6al7nFxl0kNUPV99S5mP9hef0H1zayePqZaD8bdEcKGX+Q+oV5I2Ob3uwxGrO8heuefFR6u9oNsVsFhVZp/VSzlrprwRCZiHZU4ZvS/EoILq5Dd1Huid53MrIShNK4jE+1oJGPRvUaDGfY2oAbW6Axw5rM6zqGmMRz3l4Znqj7gChNCnjx3sjsDuGlxmE+nc5gkskp0GJmDkUAm4rBXu/BWo+qJ1ynpM9P2IXj/MRZFlrBUq7HdNspQioxTtebvYklOLPg8qsIzd0oEQ7PzpDMpoCLyDdcmwGHN8/gwOez++dtC3EvMoCM3RiKB9Xq3ufPfTf5E6uPFUV+YI8Zj0xSAJoL8ICbrokCFZmDNOXRuelWqB6qlUxeVSVXM3V1wmwiL3sxmPpCASBReGxZLwgZ3yUC6gCPyvjeQquZN7HM86IaJl/rNtWOxBNcHyWBGS9hRn3YQFK2qkit1q5KUTIl7oMUSdOjscmewhRrGcd0uL0wmmJea5ZsarT5PyBq2oCnAr8SWNOK0f3azyrgf+zWPr89d7YbqgkAdKdDl1SAwfz0mNrQKQUJhyv0+w6tpDfSDw5KTbEzKeR7E/A85SNSPcER6q3yr305I/4rvNDq1cJM9ud6YhAgizZwH5BnzbnGj+rxxuBzSNkHyw0a+MSStWwOvsB9VEjYoSFBvWlbVxiAuw3GI992oRFpHjL7SK8wg2wYshH/Sanz/lhqZj2IRiemKEKET1AFYz8cmnORgyB1XrvOyLPDYUOfbvdjhxgCbE6Pg8neM="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2264,
+      "output_tokens": 329,
+      "candidate_tokens": 68,
+      "cache_read_input_tokens": 15906,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "response": {
+    "id": "msg_gem_Cssra632IJPMytMP_KPT8Ac",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_7357212707299748974",
+        "name": "promise_activity_followup",
+        "input": {
+          "subject": "toddler gymnastics at Cartwheels this fall",
+          "childId": "kid-remy"
+        },
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 18747,
+      "output_tokens": 591,
+      "candidate_tokens": 39,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2744
+}

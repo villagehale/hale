@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_fhMsa5uzAqf7ytMPrYyx-Q4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Remy's 19 months, so Tiny Gym - that's the parent-and-tot one for under 3.5s.",
+        "citations": null,
+        "_gemini_signature": "Ev8JCvwJAVjVB3u+kO5fEAcESKRlU/Ss9SYGrZoxeDLPBwKRtGwAc/8p4W3+luTKGd2OGKlF50FDjnzNZtElh0dPcxsiC7oQClOdVrZgG1phzkGlHRGUUfGuYHSTusbFGNCQUGzHr6/vNJVuqH3eCZI3GQFoU3jgaHgpZpNYqBsSpoGrQ2o9sjie9RSVOJYzei4wQnSBtXOio7ZhFu3t/M+2d/69b5zD3XOjF7kaV9skLvGTOCn/pOrrCxP2Bsaqu6yX5KGKCBhgvtShqLKhGQd/DVPCy6bpv9LOc6XaHrK6+WMQXwc4xMPF8P/xp4k1bo8IEvlA9685gKARvFQgoFY7GjsdRi2ub5pwQ/GJgQ/aEu44hNkBbjSvcDVEjdZJId5IK1by/CCArN71FiLQ0E5Pmi/0o3FoGy2ErrxZpZnSaf7eEdO9ES91iNC4UyxQ0HJUcqFiuzIHJS0KG2+nt4cx2sfYIkb+b+llcb/dfQsdENtCrBJ9isJ105P4W35u57MlyqJt5sXqcqwALHMCPxMQ2sx9PI8nG2T2rXTbkffKSGe3vf9UO0mxXV91spwZrbx5OWpyfsZQ+Lmhrxvg02b/ShDsLILSKN9D6zek3No78r/Wiar77TwnzYWRpEj4HaD/zRPCgqxS/GNG5RgnmIU8D+8WjJG8Tf5it8+jQeSDPVKAGq51fvkARYNJLVrDIJ7JMJbjr0coj8U705RWylvsmHY3QzguGaqgeiLtISDiv2/xSPcsj+jaM/GAwpad5C5i1b8hcC3SMCvMKwwyHJ7T/8CJ8HYUn64YgnHovfMb72jXkbC+OJto0HHzfLtBRHBgHfto/GeyMw4a+4vvgVMpjWjclkfVdWKhum8Z9S0QI3SBNBD+Yc34l5NaWP3OPGNP/Ym2aHNSJJmAu0qhmqjoUW9n7z1WwjHzE33JznbMNVYg8kuDbY78a4IEh2Lec2zf4R9lMhcsdk0cEoDIvGABo26oSmo+lXp8d5b+yHul+Y8cYok/j2eN3831jxhj2Jmg5yhpF/HYhRCBeoRfrPxiznE8s6y2Jr6ZbP4G1MHYs4h2sVsCU5SxvacjC+ipTOBrDD83luuoE/5UM7AQ3FZlYy0zx9/WuOaDnnl8MPeEAnids9RVwWsbwkznDMC21SNimZMyaIamtg6VZDVIackR5aevXMvco+cO6PTL1uVo+F3rwpl6bFQehUlzsFdL1pj5B6wYIgpm3gNSgczqdVnL/sunMgrqmGrowtXlGnQIjCCx2lksngUSGfUSCOxb9bp3whwPI1GV07VqVFgfuLdcRrHfmuvl470CSb10QF6bLpTz0ejT3X7Gjmu98eO8oAWwxRQk/++pXkog9xeQ5A8099rQ6tSo/ctyL8iMEef63/7qtmu3XYSlek86R8a+rkUMw9qxEMWKWWe3zs79kRm9MvjEapA24P/t0UGVjCdthiorcvAM0Rd+xoO+PVZMv/BlZzb5xuKzuElmB+Dn4dEuiajMeukMT/SzkOOIVAZ23xZNhyINRR43cFcRfFeenNk4S7FHYZrRZEgccHlF/fwrmYpHlT9QDVvvjPzONhjzlktYeSx7m78uaNe7M0IZL16ZU4jPlF4JB596BeoQCxyK/SA2tHw9hdcOqZCjqAdj3++2Ugk7qO1SEIaiKK+k6p8Gf9vSbNMlvlnv4iIsXgebS//fGNQFUD1btPTgNkxV9Q=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 320,
+      "candidate_tokens": 32,
+      "cache_read_input_tokens": 17193,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2377
+}

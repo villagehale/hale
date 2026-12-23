@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_yA8sa5myCd_U0_gPtda-kQw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Yes, a 2am wake-up is really common around 20 months, often tied to a language burst or separation anxiety.\n\nTonight, keep the check-in brief and boring with the lights off—just a quick pat and the same calm phrase before stepping back out.",
+        "citations": null,
+        "_gemini_signature": "EugJCuUJAVjVB3vgUt1oY7SV2doeEhvUTXTXh9Bq0GTrhhbEMkVCZg/qm0/uSyk7PajXyjhVDocaFpuXdiu3sIM8ZeZRnpYhcu0a9sSy8xcXsqDQ67Ieqp13tJmIuKCkkSaz5bpETNyt9G590I7/gJLLrc2NcbFfydjVCScbVKzQcH7IjbbTVVASg/rH/RhR7Ta+omIZw7r51+MTpxEcvahCrmMyC4zS2G0P8zCRFARxHZoB5M7pf4Rvm0cMtRTTYbt3cRiY+6vDhdMpL0yunGf5L8wOtjIYDnHzBqVhsK780/5XkBlq3uZBD/0wsn23ZkSeSOBXMWaYQ5DElxmX5Hn/DWS/Qa2Jebi2ZfEYVJZhDH0UQCafP2nSdQSY6npC7064amJ1KwwXLW43rtwl0jS/aAiw7rKD1BC9V/6nc9hMyVnL312tGwRlvutNzxMTxCnDXNTjqTue7plDCtY7z//I1CDn5r1L3jX1/FjgB/6HUZrc5NfaQOeI4SnN4/CM0d93tZ2OBBqTo4wLWeCAiK1NnwptWm3TGKFgxS+svuYfVMLlR1ku+v+VQFMOgxvx2puVjxx3wnTZBSpVxGK3xWzMbY7my3JC79RSCXlW/CQrR1oXB5Zr3NkrgfNeYJUy7Xxe/jaQ67eeMPFncJ8huRs2jfaRPOl99xkYs5/pEjb/PhpARIJsLdNuWHBLXDOoCu5JrnjEXZ/XKhSukYVPivVGbQyP/NEnwALbpHA+Ml95a7PTeFxsDqdUZxHUMeLusAvVrjHFvUhzID5Q/ppBtAVl18s3fJMIpalLRdbZUIwcJmOO7M0U6nv64O/Tkk1CWWKz8iURUJFHWi42rVbBAeG4pdOdyWbWAWqGTa7oqhZXnsBMC+VXwC7p6fD3DpDssSMwawgzFvmJbRhUa5/ARbhNunSLh3/2J+plEQkn75482b3MgGSqQD90A0hmpz2Dgc3IClF7i2fmcjvGKjH5VWySRWz5NOagnTJy8c/lWqIny93rhTMOeOCGonJZKvcRgpEiDBj9lXqzWbSlAbR0+UNgvtRyTWZ4KRLHlns7sNwAkyNBJmPoo9gr+WzFzxWBsMGeubFo4SsaHLgIBgrpHHHgXfJ9TlesXrcpymxP0ETpt6UBJQ8Yg5vVBHU7Fen3xKSNktiYnQplX7HXwgZUjao11nZeRgVQYUOEmHwyyxbj5VdrMwRLmO7rQWKYyqk87pp7TT3hItq//92Hl7tc4LHxakri9A6m3S+n4Wfl73xlHuNtwRb5SDmEKsIJsyg5j28sPFDtyRCrrx/5OepyK+scgcD42N5ujbWzoybI4SgvJ86WjboN0z1T35r2xC0T25MedH23Wvh6x/Llxp9hAxE4NhV3Fjd8A7oznfnaadSiY2n0v87ln0hIA8oNKqGuddYR6Ic4OISb0iKzZFmHZv7z9qVNQe5seEFA+ZBasrPBRJkSiUrY8CyyhNHs70G83mzqEE9kpBHO0qxJBOoUuqkLQC/a3ACdbahovb5pnStQeOy0v7hOsTVChndQrTH4FYMtolfs0CaIKnj4XNtXbJZff9s0pJfeRWe5esq1wKKmZjO8sJftCf7fXDRhRgM4+gYaRhcrU0gt8on8ZQRXvtySuQlWUoKgdTfp7otOhFS7pWTdvfj6a4ZrOxaWUjssrwsZWc+IRUfkiiY="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2175,
+      "output_tokens": 352,
+      "candidate_tokens": 59,
+      "cache_read_input_tokens": 16556,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

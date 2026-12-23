@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Sending reply_only with no tapback is the right call because Hale must state in words that it cannot make phone calls, and a tapback could look like agreeing to call.",
+    "score": 5
+  }
+}

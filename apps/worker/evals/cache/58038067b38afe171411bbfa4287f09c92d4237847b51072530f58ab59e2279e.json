@@ -1,0 +1,43 @@
+{
+  "response": {
+    "id": "msg_gem_Yd4ra_-SLNWko_UPkM3MgAc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_16959285012045148094",
+        "name": "get_framework_guidance",
+        "input": {
+          "stage": "toddler",
+          "ageMonths": 20
+        },
+        "_gemini_signature": "ErEICq4IAVjVB3vo2ui2ktG6EbMQGKgH5A60IFp8ensOe5Ke/a/JDMKMy696rZCaYpINTQyLmmz62StwkVmmRrkRJBaJ40P54tPDxNsTYCdjgO7w+HvlHixzqFYU9sxabX116gzP8Y1lVd1p8lS6fb5oDCWy9ka+D/qSAt1cqUio19lPFoosLVKs2p96DN0bNBo5cS4ZLglenePDL7tuvH+44nF5YE7dFUDESOQ8zF0WWQKYU2dxHXydgjqtIOW21WYjCFqlBe/ZDGdZUsIl5iswK1ZSvqDK7ZIG2wKgb8hsL+5ORO1bsIvV6UjXFhWzMX0ptN2XMK6VfDSr0f6SuGivJn14QOyU/BEPs6l3XQneaYMI/nxYdJByrDHVx06d9NFj7yq9lSFFeV4yAd83D2cm5+6eWvDW0KMcTTl7X+qsfklAYkcxXzPz6yLJ/TO8Bs+m1rSNHITNiePqA4vhATlzY3/phkU+h9ex0lXja6NcrpN0Luvty8HyD83i1RRGKVhe/MgaZcj2LaYTfnslqmV+SbJ1GjEa74YS4RpIA2URh4rHD5O0GUVeaipciY0iJjlVCaztjry9DaJdsXesqCHQN2eeF4rIubLMFNb0aMfCaLf1EgS3ecfDNlZGM1d2JioKeUMvGVhd6ZEdZQIKwvGXhcnidcrTzMcRul2hdNoj8pu0QgAwDkIsnRSBGK6ojjVnfZHHoj4dhcMr/j5fj60rk1Pddx+x5AC5wbQSPRmrFBzo8rjOb61fYNKSI6lm3V/kmE88C83xlquvIbKHf/RFoV/u2V9wRa+2P6pHQKcOGZfAQE11QCwM9DAjPLtKm0HMOheV2h4Zp/Kwk2KlV9RTGsZrkaVxvqLpAjKLfieMpYjpH3vAQ2DyEXjK5gd1W9UddnaDjaa+UThW6CTr8GAfmxqWC+pmqcNGX3mtPxJNJbeJwpg1gQc0EBX6BjDrGqQUlzqFyshHCfuQ2RjT+cb2vaaXnzlUjQqy6ePaTWxkqaV2H+oiDib1vAEezMSiKsxgwgrW4MJiMFOUYTUt6PZzhCbQcVxzOT1Adi6yLdFrWpdICvBgMZ1lqp0P/Yza1jPScZB96luJz0OEHamHLh40XNt865DHHAeuwnfk66MEkOTyqtUnHOK1PRGcJWwFrwTB/BrYZrZWB8UTyJbNgwMNL/lf2wNwliEuqiXAi8pd3025GowQI7AsB1mPtQ8TuXa2VxdCdJYUpzVx1V8hVNxV5N4iG8e440K5PTc3ZpQ5U52D4i+u6yNJ4xv2RPt90UrgWrZpReeutTqHnU5buFmctCfadTHKFlRtyDEfIPtqnxmjmkFgdQL3K4CClE76pSNsTZhtA6Qe4Td+b2oVDKDUKYWRnEr56t/G42ug6Fl6NLeNAqK/wxLqi6QuDaHsTNhAlS774cGjIqwszw6OckhX4GM="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_16959285012045148007",
+        "name": "offer_full_plan",
+        "input": {
+          "offer": "Want me to send the full plan?",
+          "childId": "child-toddler",
+          "topic": "sleep"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 18101,
+      "output_tokens": 321,
+      "candidate_tokens": 73,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

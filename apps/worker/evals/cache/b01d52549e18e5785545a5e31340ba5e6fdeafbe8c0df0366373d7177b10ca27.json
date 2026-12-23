@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_zAosa8PWOtLf0_gP1OmyyAk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Parent and tot swim at Gellert Community Centre runs Tuesdays and Thursdays at 6pm for 6 months to 3, and has 3 spots left. [link-a93d02]\n\nPreschool swim at Mold-Masters SportsPlex is Wednesdays at 5:30pm for ages 2 to 4, currently full with a waitlist open. [link-f41e4b]",
+        "citations": null,
+        "_gemini_signature": "Et8HCtwHAVjVB3vGF/Sybjli0xk4FFTKuTGbPiu0MuVYxTm95QX0HK5l6W5WzcNgHPAZY8HUUQDH/grfTCf1RRjFSaryNtjcROLwp69dPMxsj1qx+eH4Ajqrkg+2UdDJnOSOQoRqj2x0QetVt8yq2pY2ivnzZH3XRRYGLhtb7jV4xZ3DegkSBlegT4bS9X3M8843fiwU6pJsWFLbrWA8saUskyJ1Opygi21NuzMC18JhNBA/XksQQNNtyaqfy0+PPnwFmWUfpVf3U1ua/HIX8FV7r+22FPdymY24NiOp/26usrPmFJFXCrnowS/5HrI5dqWklFf/y/MlrN9x9RKzrtTwsC9ayZN87/3UMfKWHglx3Dd2aSMChjulRO7Aht1VKM0kR+CZf/50phDUTjf25n7VaWDhd1kCY0utUQY+FI8N3mf68z34UYQFa1kioXNLKKocAAXULH5PsvyXl75hoS6lYoaZ6W1SsPkXYxc6gkXXYlxbRA8L5HzXZfO45I4iJcn9A3W9OVjdvFLIVa/ndHsrOLzsw/MUBmKMeoecMDwQkGnsIhzx1bzbWFN3/gEMvH+FOltGn6SgCcNDR01gRNR3yQ//CeP0PH3QBXNZlfVp1TpRNO4C7HObZ1RoiauYTHgn732S8FhiQI9FBQ/BM6AovXXTA+6B4masWgkXiYgmdZ5ZW+OBlQlXqpiGTEghDya9pHjp6WJfQU7GulZq43K9/T763pxdv9pFYEvn/K6ummqBUsE6Kwnr8ppYTShSE0pRYb/ogZqGhQXb5R4egZWdwSfpda8i5fKkyIHFcosIdCpV+n5qqPbHS/axKsq+sZRRdb7u6fAYn692FZbIvFUfYR+a/MyBurAfNEJjSfIiJL6A8fyuq7PADC4r2pCvMTkwFW1nUsllkXo3JlP/ioZSGxFDI81SdwioLXCJBx+pl95Et+GCUj5iiaXh3atkZqV6ctx3wlLYexm4IZntXDIfc1goZCQtPpAq71dZskmCDXIErtFLhJQk/t2dcWnCNLn5jS3G6QGaZAlQMfTncrwcR20hjP/KWex2qmhvK0qCHo3p2mSDdzPNv4HNFvyxZ4siataEi9kS8eLeteN8a1+FEXl2mkG7kZFwmRRI8NrI20RMOYlEoD+GD5/NWz0fGarj2O/iThIP6UeJBlHBMMCfHXejKpCySaNUGk1p7BjoUZX61ATUWci1u2sZ76OP0SclKw1bocQAQvk+dRXzXpM+D0MtpA39TMc8V+308mgsVCe1mK+xMGfrP1jPb9oSd4CaZIIDK4n3CCQRZZZxfxEcwHlRP3GqxOWr6Ziz9WOf2Q=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2062,
+      "output_tokens": 351,
+      "candidate_tokens": 87,
+      "cache_read_input_tokens": 17170,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3290
+}

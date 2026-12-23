@@ -1,0 +1,42 @@
+{
+  "response": {
+    "id": "msg_gem_G8Yra9zVFbXkiLMPmpXa-Q0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_8198219256062800528",
+        "name": "lookup_week",
+        "input": {
+          "date": "2026-12-05"
+        },
+        "_gemini_signature": "Ep8GCpwGAVjVB3uC//a5E+6JGcfb3RTUKkgtXi6mSxKeWpKMW4YrJuphY2xsfq1Hw89TDrjxO6uUdrm6aq/J+DSoA86zqa4BqeZDMEO3twahN67+/nrTeIm9ATrpv4plwMXkVGaMQFwVg/j4Td/5DVC/4ZKhCFrD1dy/Hr2YDWHnb3Z0coBEvSj9Hl2kwvBB8tOsWL0+n4ISOWJf5y3CREBRwxqIe2Qox9wkbrLNNc+h5WC61yl52XP5fKg2sEAU7YguPNHThwi9g0zIndxNTNSPfRASWkHcT2xX/E988SlitqG56FV+1kOKCGHLoUvjnXUo9W/9KghMg3cQIVyIOw142yO1TAZJKDS2GxlWz1uwp99RcdnJnoLwP3zilY43Ak8ds7PpxQkYLKwAZ2l5+7LsWCsiyva4hg8bKDVIugfIgArFELHh84uUjxSJWuKH7X9iligakTqA32HSGu79wI93JkiXqVZaEvhLBJcCVoJqoZDWqGBaXkIt5j+1mD5domvEpNn/ttcslpMJT9sf5lVgBpkvua2Amd7f2P2n6qrQAh88IHjStp+jxBjlTn4G3eHznXEGXzGndKkp4luDkqElpD48XlahrQpKHeSuRAObaVpysZ0d47vysYRBvoQT8Im2yvWvdNgbo0ur9R2oCrXyRq8B08QHYwyRD3E9oDYTLGnAsmxygk2gs/caapPvlBod6/Y3yVLFzF4DdKwYM9la85bUdj3g1TKGvfLJD9f5+8AH14Jlmciv95r9d7eK2dSgQYuoEN/YL53cGj/QIfwJWFhSRmefG/4lvz2HP6Hz62Ke8OCwczPE7Q4lUMgWAeLe7tPg+ow4KyrU7Z5MpWKQSmEIoRccTeX3G/tmebEGpBnaONqn3j0JRydzx7soPF0UCfATNQmGUkZx6T2tIxZWxwvDjFfjkaAZbqTWP9VUIhN/DfVES3/3q2AQ5+3X/QpvwUVlVvOOd9sCSyzYYVX9bkAf9iW5QlNFntOh35KX0w4dMnGgJjB/0Vz/JFw9sKFfK84s+ojXwYLcrrPX/ai0Q2E83sPtlAAhkM+H2pfqow=="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_8198219256062800111",
+        "name": "search_village",
+        "input": {
+          "date": "2026-12-05",
+          "window": "Saturday"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 4259,
+      "output_tokens": 274,
+      "candidate_tokens": 61,
+      "cache_read_input_tokens": 16431,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1994
+}

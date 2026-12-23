@@ -2018,16 +2018,13 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
   const missing = rawMissing ? rawMissing.filter((item) => !closed.includes(item)) : null;
   // Lines carry their number, so an add points at the line the parent meant and
   // not at a zero-based array position.
-  const numbered = input.findLines.map((text, index) => ({
-    n: index + 1,
-    text,
-  }));
+  const numbered = input.findLines.map((text, index) => numberedFindLine(text, index + 1));
   let from = 0;
   const groups = input.findGroups
     ? input.findGroups.map((group) => {
         const lines = group.lines.map((text) => {
           from += 1;
-          return { n: from, text };
+          return numberedFindLine(text, from);
         });
         return { category: group.category, lines };
       })
@@ -2652,6 +2649,26 @@ function syncedFactSlots(input: FriendVoiceInput): string[] {
     }
   }
   return slots;
+}
+
+/**
+ * A find line as the model sees it. The line's ref is lifted beside n, so
+ * the square-bracket citation copies the ref and not the line number, which
+ * reached parents as "[3]". A line with no ref keeps its earlier shape.
+ */
+export function numberedFindLine(text: string, n: number): { n: number; ref?: string; text: string } {
+  const trimmed = text.trim();
+  if (trimmed.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(trimmed) as { ref?: unknown };
+      if (typeof parsed.ref === 'string' && /^link-[0-9a-f]{6}$/i.test(parsed.ref)) {
+        return { n, ref: parsed.ref, text };
+      }
+    } catch {
+      // Not fields; the line is shown as written.
+    }
+  }
+  return { n, text };
 }
 
 /**

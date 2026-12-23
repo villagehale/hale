@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_18wra6egLamg5NoPsdSw0AE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Remy's 19 months, so they'd be in Tiny Gym with you.",
+        "citations": null,
+        "_gemini_signature": "Er8KCrwKAVjVB3sIXnWLN8LtOZbOUaBbd+VXjpTfGoxLq5nK9n3mMXh9fnh4l7yCF0tZMCzNHteJz6I7OURzeqvxiXQSAbKN1X50tSDsuB50f9vLUorV0MjWZlrv5Adr7tv0kiMTGfezWxf5mwm4has+qDkE3gno9X116va0FrePu+p9e+avMc/3tdOkH9LGGMEk32vN8mqPhzhDwC+xO25NcaShkUcMN8wU+AdFfoTQ0o3zkuknaUrCD/oRc9nIs/PNpYLuqHPsJdsyUsMBYvRyQgbqkfmIfH/UmIA2XrC0b3GGa93bUbSk2JJngV0HVfJyFBvf76aJ9XW6ukxXoEZ9fvFL+uYloq/3OoWMbQUYLgsyJQjlGcflb+im4QIY+GSpDZdPT25dUA121vwl9G7PVULui5KetpKqccGG7c3qhUJhmu33i4451KZcXeuMy42U++iET/GOrlDfpFs4Qu1gkFVanB2Y8B8xasTbPY9DB9cRw8n6RDRcHaU/DBqKNZs422HZlV4xFMtQ4eigrP6ZKW9S5yY6kUMUvPNzlJpi/yFIVcVxG7uM/yGhk1WhU02PoNun21kZHbqnl5lx79Wy3wZf0c2Vtro9GlV1D0OeXwU0BoGD+Hkjl6P713g73HQZyULxRUwJ6r5e3TxXyIdlOqVNOjs5/6c64wQuw0MXfV1hQ3yCUPZIgFdVBuTT+YnKN9M7z5LiIfZcEQU3CU5gmBYbzldCDnGvsueU4NFTJ/Wfubav0af/lO56Ii27gQ62tf2IShGhs7mPOiuK5Olw5lTW2+nprzGPW4nUZcPQ3wUGIGvkEKk4+r6emXnLKqAGPycb41J1+Oimf8fEquKv9waR9NCzpK48AdkQ80+oT29xxfMkBdDxMFtuQB3kCorxreN91e6d/gNNU87zHy/TyO1DMlrNJymabjWMlkUvIVW7klQButkiSxtbkI4qy5CTiLbBZd7l3UsDUHRvU9dLNsoLLyeDMN1UIVcaERB67aFqj9qaN1VgUbgDqbf6MhktR2pOBMXQ9wvsUxjjXmUjtTKkuyQnJxfzIoHJqpUlVxkzUVW7kpbAN0Z/7sWkN8tbVXZRcWazfGeO43mul7bYIWOeIkNfyq1Y1zsum8mL3iT+AEsSd+SGnZmCUCz6hJZzj7YZXbqPs/xHsxuhXmrOWQpGbshF9D1KRsF6YMaUTRFP2q8dktKpLdcDgnJYH6xJq8AGMTRDlixSS4+nepSBvxXOt95dYlXBOqVPHYEXTeBSFO6aswEdYAgWOM+3NqK9OardH6QiJnpJK+/ivrqMDD2Ux0o9PLPg8P0wE98T7Br/gq/BU/rvQnX67o8K+y9dj7fpoAdocxdKNqziGgpDhwkUBmbmGcWrJKep5hTqU7NKKqm0ieqNzQmsGbPVfgBwE66mZJC0r5OWarcnXO4rtqic0jHadDOwWEotMlqPYXzawQBuT6E8Mt0NQ5FwdCSnMNngufkh2IUR9xst82oeN00WDioJLVQR74L3TLSlvjFidWQIR4WToM0m6X8eMGCftmg9UHqWfsAOxrAOoxaLe5MCRuKHzkYEDxPZ6xyDKzXRRKynBHjY+6LvdTO0eZpXIYESk3vulBX/uJ+VE8Jx26nEaX5qt2QYU9wxoJ9V89Eh/ojLynrvONaihIZckZE8frazQbO1+QyK64I3i6akIgZJt3OegoYUT05KAzsFvqv4uYfiGkPq3NcnUqumH4NBoFZqQ9UI06OOCiEu7D/RQnFlpEsdSto6C1I2uNOcUMIHD4nlYal4S7K5qWlYvj8="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2100,
+      "output_tokens": 350,
+      "candidate_tokens": 21,
+      "cache_read_input_tokens": 17121,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2640
+}

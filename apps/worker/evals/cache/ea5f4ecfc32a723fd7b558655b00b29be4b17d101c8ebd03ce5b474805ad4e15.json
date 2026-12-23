@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_gem_Hhksa7yGNKf7ytMPrYyx-Q4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_3082581392859389366",
+        "name": "add_to_group_list",
+        "input": {
+          "items": [
+            "bread",
+            "bananas",
+            "milk"
+          ],
+          "listName": "Groceries"
+        },
+        "_gemini_signature": "EpUDCpIDAVjVB3vFhXsCrs+cMk8isdvFSHh5k4MSbxtTyT8AtZZk9K1LQz2SUlrAlBQuKv7uhvj9jkmQo6RxEpV+Ggi6uj/27TvDbmd+zQQyXF98kYzPf2CSYEuekc41z5YUBpYj6Gpvdbp3zilt/wYxPxL6c+feTq8cZJuu56Yl2VhToDCraml77V2x5sZnG7MaKDwYVfGqr70QBLnlW9B7PccTgwh6Jo0ZZczvo9oI+pWu9GIpjavYczxjoP2BQiWTN5WrlQux41LseHCDe2W+TlpFsLH8aEQv9rmZcngPgdCR8GY3lQ8UHyvMx5WpOOivyaH0+AeEx9px8O+p0aCAfJtcb6Sr1RwuE5555ffbUJGnX+yn3QtiF/kA/OZTX/CftWbP9o9eHSzajV5FwNWdhLA3fU1jDwkYEqz740MYazhdc/GTsU2KcUaxmXDEnOk3QfWf+leolR/O1ZqSBya3rRBS4YZjKcwTNtoc0zkAkaAXLarKZgC8q5sfZuPbsdQDSCtzfLVw2AHEeLbzwA1jqH1YndQQ"
+      }
+    ],
+    "usage": {
+      "input_tokens": 16252,
+      "output_tokens": 107,
+      "candidate_tokens": 40,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

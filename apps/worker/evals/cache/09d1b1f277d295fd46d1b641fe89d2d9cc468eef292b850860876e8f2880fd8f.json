@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_Pwssa6vlE77T0_gP1f3doQ4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "EarlyON drop-in, Georgetown is Saturdays 9:30am to 12pm, indoor drop-in for ages 0 to 6, great for Sebby. [link-967bc1]\n\nToddler story time, Georgetown Library is Saturdays at 10:30am, indoors for 18 months to 3. [link-9d337e]",
+        "citations": null,
+        "_gemini_signature": "EsIJCr8JAVjVB3sZY2e5yQud6brJm6l/dJjeXJrVOrZnMu2os5sXGa+i4NWMEsNuPJoW7VkKX9JvQVOqbDL50e6TwWTji0dBs078kZfe1/3n2RCdNNvWzYg8HcHuEhxZUL0fIcwYAeky9x+ExMeq5+rk8/HsW6Hlxbf3eU/ni3lZavavEVMjgqILJ2d/Yy3QkQlh6XiNcIMO+zMSxRYX3hnjZnneiwwPYEMOG7ekvSff11kI/59Z/5nKT0OUtwQA2vELB6cunVeo9Fx5OtNnPOwN/FqWCSfCLYEHqtMbl/7ph2+YjTZf1WQSC16rp2cFkutLFk96bYqKpyi7d/TNqjDjBXBnF+Ac7EJRRZ83HP/8bJrs3R9c3YRa7WV0Kr1voYYHFaEoMFujtI14H0GA25PBhFs+WyI9ZhsRbXocZRd6kEjZXjCPZ+QMQRl6CUT35Xj7ff5CVwTU0wOj5r/X1n4mO5MnwOT7gkHQsKE+qwR8bTTnTbcEfWjhAwCJHUjwiVhfRpPSmxNfMy3X6Myes0lZwv9kvLuyhv5S4M41sKkxTTRyIEdGmOThW+BZrOLV09WyEPbFFpqu44cqghJIevqZub5eFD04kip7R3UzytxdnAEx2bI5y2KAKBK1B2jkdIrUOkeaGzkGJ5whFqk71NBwXt0SYl06SJHOs7gIm0XIzEkrDY26dLfbOrI+BzRkqBo4uqqHGT8ZhT3cPtJz4ZKJMckOPYnj1aqGOUVJgMHrOvZLBTq3e3VhJrZhntylSQjPuc9/DZIsfrEXl9YsS19FIQc0H1t5O9srwZHcnp/MDqYxAcCb65tHi7UnHfihKZ2G1WExlV7sm+S8yO4+hQFMJr8kbMv3CtzrYp28vA6001U9g+LrhOZSgEwzkownVjh1bKrguhvA7K0l9pL6h9nZQuBK6wFyIlb0pHj50qIRafhYgdkW8T9lMo7eEoTLWajxeTuYSCtWApxbkTAtX5E9gY1eFL7xWK0up30Nb/83CysccpGPdaKvaBX0iwFYz8a8Itz1Uo0mkWNFUJ/r84y6UiAF003fCX1wymd6/1HcnRcmPEwl2tKmZaWyu/mnVXDzfWumDfDF2RkODAgXBT9mTww61eILFrOGl5ZQVhIL2usV5HJEUet/cGQGXgAZKC8/qSqJ4MiRQsy4Dp0U6A3wsj6c3gTeD4f+wm2fP15g+Bja8KeRR8UDZNaS0nNsJ9P/+/grbNvW6MVjgeV44HaD8Kdr6ChiYSzfWDnAWddFgU12bBfACtW8+TLwtfFKcqrOCXHhGkHIs4UQ2Q0B819kW8fq5fJ0TZYX1GrbgiSujMS8IRwC5jsDaxVEdEJdqik8KUwZQPr870yGIWRfT/Kej1nmi52TqNFwgnpwWt7HUkz4Df2NYo9MyIOGtqnwvofGacmEL62UUCK84B/GDhZlZGW23oBjzPa0MmQWoUfy/qagYnLRDOmSadsxl13Va/OiREOvfiyujhZ0SlSkv4ReeDLrR8D1wE+Q4GjCWdkEGCD2ql9F/e3R6/FT/0oUgu+8uZUgjOYrdAw1is7ZmC1mIomEXcGC/yLpsNHM1+yI1drzfKq6U5fnciAYuHv1PxKjpubORIj9I3Pk5dEqtJ1KY5Gi"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2051,
+      "output_tokens": 431,
+      "candidate_tokens": 87,
+      "cache_read_input_tokens": 17275,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2991
+}

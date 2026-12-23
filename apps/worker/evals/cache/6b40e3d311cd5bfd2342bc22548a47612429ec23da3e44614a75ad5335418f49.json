@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_JQwsa6qzH9DhytMP0Iy7sAc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Cancel Thursday swim at 5:15pm? For Saturday indoors, there's Central Library story time at Bloor/Gladstone branch, Sat, Aug 8. [link-c9bfa2]",
+        "citations": null,
+        "_gemini_signature": "EvoDCvcDAVjVB3v8X/ClRlu//mglMTL+2sre2KeeroYG1pvH1jC3kCP82lMfGg+sy6Q8AkajNSu1SadPE+0ljIhOWkv3P9Re94jTz64+KiYdYQf792IFQPTwOoRFppWBsN41S0sNWm6w9aKgw9N7ODQeiVcePEi4QHTcewBanjG5ReHbg1E2GJ8ATc5VlZ7Q6sVCCEn7YD1919STvv4DSDuBpLOwmUKescOWi2PxXw7r2maCZRbKtPqTZjB27xqE+EOOtVNGcIwXGPUrQqpupNYJxjCMgdwpnr7CF0t1oViRBF01XRT7iAWdGu580LFxGNCTU/pA0e3fGLfNRrkC7kEk79DJXr9Wicn2IBOH4N5BXb9psHfiRH4kVtqPpNhSgkaLM+/LaZHUuPJ2TtaU0kvglLm177rTJwtiev3DstJYcvdt/uLb/jc2sDcPER/eeA2EUDmK3B6DQ/+WUUzyW/Tp3WLJ6y4r5+BHgFJ1QyMLygQ2xN59Q5uia9/1t1gS3kZ07eU3QDvayPFg/S9/EiceZlrRTJa4G8H5n+5fy//M2Xkn5b+tkwvF47zwdY02R01gu4yeexEgRXJlGaWXdahgf8LKQKtqNwxC4XvavkOMzIXwNniTIM+Wqq+/G+wdSmtZgyy7YgFlr8Z0pzybjRxSTq6mEVire6d0Vz4="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2266,
+      "output_tokens": 135,
+      "candidate_tokens": 45,
+      "cache_read_input_tokens": 17214,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 7197
+}

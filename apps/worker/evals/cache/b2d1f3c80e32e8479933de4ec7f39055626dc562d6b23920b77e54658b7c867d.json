@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_1Rksa7WuFPHg0_gP6s6W2QM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Got juice boxes and orange slices on the soccer snacks list.",
+        "citations": null,
+        "_gemini_signature": "EuEECt4EAVjVB3u5GacNrkuxAnRGMZYgmGMlepIBsq3yzuw6YlCcGe10lYLDAerMlqMgIpemTrumrRlIcg3KW9R4C0QHAvPEKcpp0g71sKNzm3er4G+5dZkDwqTsyTTitnZ7qTzSCA2A7fNBT6rqvdcp5+op/mljdHl0su/B5A0QtZRTH192UoMhzaRjhFfSdADjdBUfc8KawMomKJsXeksTqMvJ+fBqvOWyG6iwj6qQsjLP/4zhT3N0UYzMzw0FP6Nge/iTk9gmcY2lBGABTTRfKhRfhfouZ0m95XFnC0x7AFMmF0LPXbrm4mVaxKseJBkYOI+8Uc0RXdgq0j5QD4VFJhJAPWPl3LzYzEAf2/T4PC5S3s9gtJAVR+ybDzJ2loZoHBuRyIQVdo/GBOnpysfMggfbt+bh5ZzDtWSJaUZiRy1gT7/jYt2ZPbU1aEommeSSzFB2PZejwb8iaFyU4xxUGRQ7Xs/ugygvjEs/XnLD/hfmvabu0kjUKVgWFtnXBRdA+LPvCXqfSjk6HSJtgAGSfvSvnGPBAXaHQU8/ctkPYyDd3+FeEyBLQDq4l1ll8mmlAH9mJfyZY6h8iVUb0opMoDntPySF3c4mjBkoB0zFLENCEMElsYpWtDj7TyEUGqAu0G/1qopG1XLoQVtANgZfeIANXKrJobPjUdUTk+H+cP9KH00F/3zrFGJ5XJ2dnflKrYXiBo9EL7pmfD8zMdKETtV0C9sD0WILrZzoxlhfGqJa7THp/gjZA5/Rx0GUtA9xrwWSOaFJD75/D6oMxNG6vNYqu29W9ECN9MoX1pxtpdRz"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2171,
+      "output_tokens": 114,
+      "candidate_tokens": 13,
+      "cache_read_input_tokens": 14157,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Yb8ra6O_JpGio_UP-5algA0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Toddler story time is Mondays at 10:30 a.m. for 18 months to 3 years (free), per Willow Branch Library's events page. [link-ce743d] Little Movers drop-in also runs Mondays 9:30 to 11:30 a.m. for 1 to 4 years (free), Riverbend Community Centre's program page says. [link-c6988f]",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2337,
+      "output_tokens": 588,
+      "candidate_tokens": 103,
+      "cache_read_input_tokens": 15878,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

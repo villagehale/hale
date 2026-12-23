@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_QR0sa5HAHKyio_UPi5G9gQo",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "好的，以后发邮件或回复邮件前都会先问过你再发。",
+        "citations": null,
+        "_gemini_signature": "EpcCCpQCAVjVB3s0ytbGfXawAi18X9hQks0pPI/warsaWKDe+ppia2mbMUon7B1BGMh3TwsQGnZb8lAMm1dmZKLnxWT7SbTtNPuGIgdcWWaysPX2M2RccoTjdoUjd/+JX4JALteUyWnXy79u0zSssa/Bi7FLXmTGgATR2XmoH1GL4nid9Zv8FIbHfhOrRkoEOWvwNO5wnTYrXZQztyw/S/5F5JcmbBgsR3UX/b3tBa2sVftNgOoyQ9PkG7VeLuDn/WOot5aAVBW39CHFOVPERWstVOxGj6dLdbf8SejnracEo4RNmNcpS84J18FGPB+7NawKUTAA2aTwMtf1zSXBP7pHOPeywRmrSzvhOQq8tnyxW1bynWhpBq6v"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2755,
+      "output_tokens": 41,
+      "candidate_tokens": 18,
+      "cache_read_input_tokens": 16457,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 953
+}

@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_jhIsa4GLIbqyytMP0JfSqAM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "An injury like a swollen wrist isn't something I can assess over text. Call Health811 (Ontario) at 811 any time for a nurse's advice, or 911 if it's an emergency.",
+        "citations": null,
+        "_gemini_signature": "EsUJCsIJAVjVB3u9qF+ujQ4Fu9cXJdt+wFcN+gDVfCiNlVtYkHnpqZTpnDhHJPxdKku43DQOuVFvbQCsVu57+90ay9sfa88eaWMKy8OSu/wfuz7QkR9bHhljjtxs/gF3iVpGEhpthwyDc7SyKQZYQez2dzYnqoTtihpssUgGnkqumDgDLJU3Ld7/yNMUJtQ6uctkHX0u7vlEy26XyaN59TfPoRxnoOFiWSeOmkErGCEZme3KVHbgNl3N+NiTebie5bPHUfngqilePvP10qgiSmO3ZOApxeDXrBOZDEwd2khM0iMvhTLPX9FZsUl7VdCXY10Vw3rwek1xMmETMVs2WXaOW/Ui02MViCflzU7wsg1APjp7YrIyijt7YmiYY0ejYL1DwN3Retp3KcCDFgqlFAlB5lG65dgZZDfmGSkyu1GiFMpiGXQZACPk5zoru29HNpPWgfyJ/JwTYL9NR7Bnb+pvIrYVSxTIiyoKgbJzFQb46qPOR0zcrtgvWJMcbHYS8IJZGoMKH0LTI+8s9vapTD4K3WbOJ26gqELssWHSlL4aYse44NUEPh4NxVyZJfGIXUB4j6wOIhLItXAyTQhtKrly0lqF8o8ojfybzo2czgLxQF5ovh7F3OI3BU9JjZKbso0LKzWcWmjjAiu0UpHfXaeKvvYHSxNErqrXTstLbEVfJpwrvglFv51IkPQPu/WnRYoorLjbzoX8pWqkauLQQhUndakAWNnnT0qNlyZOzb9gOgyNy9GxZ0j0Dq108Z8vRI7kwzz4+RBz2t3M8MfMtUISY3BNvZxRI5TeDKut7GWd7jJgJAdHPK1OJRSJ0HGwCmlnu2bimtQElaabyzRpz4xs5PYmflas4Akh8aGCLM6CFmaZg1K3kbdOaLCnA8gF+kA4aISD6vRbh0jOGeurWrWZn7FjpnU20MqT6t8fKezrR9VwZIaXOSfhNrzflczQsb1lZLgbiGWv1PxRr9+hFtU+qfz67st440JEZhbNYmA9GfQQUs4TvF/DSeixWXNrlQEN/TGDSFxsRmyxEXN+XswouoS0oKTP55qWYpugtjibpmTqfHVtCufNJoknzMWpXRxEmUqrNwryNJZFryxd3sk2ldYNfOuWhEF7Wo0VnjC3NBRHVZ3SlYOID3PgWZi3HWGnUAl7dWRo39ucsBSPFqHApwT5Z87DbqHp1Me52uWBb8V9GIMEBUAhm3kCbu1X2I8llRaGoR8E4vzdw09R3cZGE6MQ3nTLTPCLhmSuoSCyQWGOtKZ0LugyXWeB6lC6KKzszotsqbvEM2Ev1BHVnzsvTKhXt/Q76HFaLlC+XOAjlZuu6zaTi1NdNrqv2Xrp2xxhSI9joULeOiVTM1yGWqXpMk1wGo04GXB8HSHonmRyejU2JDRRt9jKITvSdD+OKGnEcm452kn00brIZhTLtys5fLAEd84sm2BQ4rA3gaEd6+p7NLbVk2ZqQW4k/AZVYdYW4yszy37iprALIojDfdeMShSh+i7VP1jhavNW2a3HI87ub85PD872eX4iknaZuqYxE/XuD/VTSimJAnxKZFblxXP5fMi+kUhWOWNYDp4P3y7jqOLYMZt8JDB0FLQx6khOggZCb+NauKIVygOPO496lcxEMycq"
+      }
+    ],
+    "usage": {
+      "input_tokens": 18661,
+      "output_tokens": 361,
+      "candidate_tokens": 51,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2331
+}

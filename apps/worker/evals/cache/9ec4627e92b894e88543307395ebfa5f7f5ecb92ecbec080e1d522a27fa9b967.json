@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_rd0ra4SNFbOeytMP6aaCiAg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "You're welcome.",
+        "citations": null,
+        "_gemini_signature": "Et0ICtoIAVjVB3vZhTWQDlmFMlUGAzOS2iMCq0+djlw80k8e5e4VIpbJQWoEW4cBwE60TIeMljUVFLpCk8Qz/IIopCZZ1z7pkSvQXo5vGmwGTHyW7pyUxpyyfhQRNVPSEycTbcZHjyBE031AIWb4ihft4DcXY1iJfagD5I84I82D7PAmGOUe1V+kN9u5AfglXGo3zPhhkV8rRUzPVcz60EmMBefThgeK8K5Udw9+ksuvWddOLN+vhOOYorvMAuZ5WgPbga3lTPHzyblBFzesSI0u+gkkn7g+0Ftf1Nt49JXKvC5patpq9hYhmmZCeT2p9A44u/J8nEz15htcFTegGl2pp0GAjuwhaZtU/vUzqkDQY9eSFr4GyoF5eMkMrlwsJBRUqMA6rYLfl3Wfw2zEALrOEPvaR53VG3aeaq5seSSLd3W6+rULRLKSucxttXZTC2+HyK351QBEeTtywhbpnOMEy4KIM4PK2WK/UZGzCuXu/EsbmblBkwTYAWzJUrsCd1hCQ5EXGiIwmMrqx8IJmDFHFdgrqr8INzL/JR1MPfO/KSOXRmy7EbWLiNMy302h+9lEYVpIi7Q+aGoPLfoihiY42b3t31psb2MMZGtUCwlTkotFEGlFMdcgJx1jcYXZZIm19i94GquqIE8dDtGaWdx+ZKN+Ketxj8wFnc2sYIUswURRdSWi2E3OWtMjoCl4jzckSCKeYNzsacUtIa8MH7xo+nJqdYfeFZ2k8vQBX8HsG+ymoGd8vcp5ePrFGCbh+tZpdH7ttLIPSL/nsUs5IuX7y06vjDhtxvyfDbs+lq/PqHcETvy/L9f9u+qnB9rT162ydKsgOZy7WP/Cr6+9ZFDLxg61j7lTkyxq+Gcm44hFe/6GGzPIr77ANPsXeeMLyppi8iqmN6dPT8nUepgszMxWOUKJ4lwu0+Fd/ptIh6j9GuE9iioOKhZN1nbS/V7IfBzTo4qxbUGNMlHyLPbGr4GZB+St7+5uh5dn5ek06UiUl1dvkyVWmNDk7j9aYfG3QPdiYoKkRI+L0kf0Np/jhAeBm4vazBjfgQ7HHFSOg3dcyQLC6vh3KnCREehPO28EB+BUi/mHEOWVkQ9kWuetgmbDcU92xt1ocpODOAt83zMfOOViwOheMj9oj80fFPB7V3XM0grOPXMG3VMohmwph77tT8Rqw8wSh4jPpT0SJHCbJG2gCJMwoC6MQY/Ng3oRULHFzbJzh2ny2CcxJ13OBNsP0lLwirqYikHH4izkWOkTXG1S/rGkR1UJI+E58uJLcc+p4pC7wrWmPxlL7rZXyvfFTorQKrDX5dg4ym5kLl/sw8zh610aKBB9dIaW2BmB68x26FIQlfkrnp2PwIH7xO009gz9fg7nLUEaR742PNY+Jn0bxjZSnE4SNxVudio7TXJMPQF/+qsV9xdQx48P4t96hErPkw5kLnrZEixuGMOy4aaZN+W+5sXTxwIiwrhkXBiNozb5RG60fLJA7x4IlQ=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18101,
+      "output_tokens": 255,
+      "candidate_tokens": 6,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

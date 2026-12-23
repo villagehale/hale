@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_SSAsa4veAYCFytMPxZf0-Qw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "At two, turning down anything green is super normal. Put a tiny piece of something green on his plate next to foods he already likes, with zero pressure to eat it, so he gets used to seeing it there.\n\nBy the way, I told you before I couldn't handle program sign-ups, but I actually can try signing him up on a registration page now if you ever want me to?",
+        "citations": null,
+        "_gemini_signature": "EpwKCpkKAVjVB3ujv7gH6KcHxfjK/lN2hDp6MX/kMXB/f+NUsNhoUdZ+zQ/PnyrhMW2JGD678Jq78Wgmfb0kmya8/4jmN0ECY8TQI6/VL97aiczzjSQobSPAX4FgMzly7QVAf+3msIlzZj5J4AIYycoQYBgfXcldaORkw0wESyy6FbhMw+3e7Sfry93JyUxsS9K0V3Z1soiFO9H0QFCs38V2PxWa42A2sF25KhgGVOhxiyJVE36DZEMHmmLst+xLGIu82fHs3+f4g3h531OfZrJwFgzVE/Z9R6S8cU4Xp/jUd5CXUSOHRHgOihwPs6+BM+s3Df8N62Vg6bZLYqfuHHtrXMPipXJ7zSHClKuw1WrHOtwMmUN45C+NSZB2zL8Tx1WdoMGgZ6nSm6BslwIw0EpiP8Kua3tZY77GbRCSjPsyal7II//1f3TQBpG6t05dqQ9iGS7YO+uSz0lJc4xGQIhCarN19YdtaVdLOSSy/GfHVw9iqGQXkc1y7UpaU16pcBfRL303VxFqOpT8SgZnAPp//AYSAUem+QuM6TFLP6RRIeYoZGKpgFmLhkiobbAW/8bF3ioegWLFBW+K3Simv9lA3p6Uo0Z2gIzJpXwGdYjE9MjHZ6ti3LjmWsdwTo7z6Fc78Sz20co9LexF4NLcD37AvYIfCEOtnfoQNEVFAo11fQsCA72Tk7ieGrvwUCupU2WTaPXiwes/afpeqGBLKG4WLX/+8Ankb/0BWGKR9bXAh5B3ClZEYqSV4BLK5ZdVQKkaDk3shK6VJA1nviLxggPEOTD3J8APKOB2hdEC9bbo+Lq1BNl/E1W4/1HlLSlKON5k+jo8NB8CkeJ7qdXcgGotBW1bXrCoye6DzoUfkTcHMPIEfgKnTeA+ZDhK5AAEwQ4m0s6EegA2FY5vmRy4kl7ly9FL5MKnCmakBXZRCCsNdsXCBWRkvHyBFaVIw/nHp8k/RalUu5hqDE0uyJ4eCpABbZTZHnF89hCpx7pD3pQR+7/HFQdwvGgZyhjjhqLi58Ya6vxXL0s1fQmcKf+rnEfQG6zwKbJbMCmf+PG6d0LrCY9VxRrdFdhI+sji3JQdsL9qy2ZMS84vn9IEkwzJlx5XOCbbnIf2eD9QK6ySgxXSMSvvNT2jQp8CjVs9A7qONC4W6zYoTTsv5nxR1BsYJdyWb9A1S0cHym0lIp2mD+1QFmDSZLk3jTXI9wbqSCmrdExxtG5SeWQZvKOYcbhjZyiRllfxwdtbjozvoYgfs69qfwbG/+BZ7lbvJT8TwkJs2WLztwsOJOg+QievZJFGcK8U3NWzlm3dABpyZORKzlubUxWnzPGlDmtDnyeFZKna8sLiDVeZ6FIhwmOswj9V9Dylx1TD6yv1uZup01ENa+0I7G5KUlVbf8tIqsf1f04ByvdfVmFbKepMyqi9hrBSLK/43Pn8/WjiiXmC1XrtUXsTfzOYCRuiiMPfzy8ulPcH/BK/6T1/rLWxud80cIJt2l9EZDFVAY9BgCUCvRUNXk8AOKllnMfGxh+KH8WGR9RwgXeH0YIciqUxeC3GxR2cYyw1skaXN7puj0HkgX8zeHobYeLfTioACAw/j73BPTJmVWUTr4CgEgomhRtg4AaGDsi8JuSAsy9GKSsZxe3pnqeB3nLJcYzFvaeSKUnTM7KnnAMjGdAbbz2T11EaYV7OtPjIAAAFVg/ZqtFKQeYYiruYhpQKGECVXkwCl2h95WU7xPvcp985BLgMRD4BZ21b"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2847,
+      "output_tokens": 372,
+      "candidate_tokens": 84,
+      "cache_read_input_tokens": 13416,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

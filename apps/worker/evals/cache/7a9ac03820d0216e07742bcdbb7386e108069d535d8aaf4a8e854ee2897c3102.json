@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Zr4ra5bfC_qlo_UPqvSMoA8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Wellesley Community Centre pool 有 Parent and tot swim，1月9日到3月13日每周六早上9:30，适合6到36个月的宝宝（需家长下水），12月1日早上7点开放报名。\n\nRegent Park Aquatic Centre 也有 Little splashers，1月10日到3月14日每周日上午10:15，适合12到36个月，同样12月1日早上7点开放报名。",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2070,
+      "output_tokens": 811,
+      "candidate_tokens": 106,
+      "cache_read_input_tokens": 16542,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

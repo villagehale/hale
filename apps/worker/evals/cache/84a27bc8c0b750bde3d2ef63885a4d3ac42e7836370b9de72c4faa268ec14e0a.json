@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_mBMsa-2EFsbjytMP-6Kq0Qk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Add Tiny Gym at Cartwheels on Sunday, Sep 13 at 9:30am?",
+        "citations": null,
+        "_gemini_signature": "Es4CCssCAVjVB3sJarYLM8rBRwysdew21rxJbWdOiZ4X3tq26EBVDXH+94szaZR7TRJRMvrqFjycukNf5U+12LwpNse4IyG3VMm+E9C6iLVOHjAwW42RkgUX/EPPeEW0+ttKXo+1UZ6L93OpBBq1LI3s+9INr3pOkBO/DCdNQDCWz8thUrq92YENvpa7JCeeLH2Qu5p4j4Q5Zafam9hvW+wC9s5jbiZH65MRKFxyPRyTvVyYVn+p2dU3+HA5qSKpUzeStrGWMDDYRmkBREV4AKzrVMa5ws2Sm+hbFFyrU/BZ2rUqDohZ47WXG2vLz6IJGgUWM/JS856udkhic1DL5l6AhDyYyoe1x43FryoSCFx3b5QhUwJFEZcClrrwy6XmC5Pum5lV38BcyVQ4q2kT5OpXSTfzJhHFKLsEj4PpQJpImp4KagVRHNTlNR2JIVlTPw=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2170,
+      "output_tokens": 63,
+      "candidate_tokens": 22,
+      "cache_read_input_tokens": 17667,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1415
+}

@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_rxEsa6jiKI-jo_UPwvuqqAY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Just so I get the right one, is that a yes to me watching for Cartwheels' fall schedule?",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 18768,
+      "output_tokens": 404,
+      "candidate_tokens": 23,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2267
+}

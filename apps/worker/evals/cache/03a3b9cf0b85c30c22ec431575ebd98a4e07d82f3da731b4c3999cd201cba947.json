@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_Xc8ra_CxAZPMytMPl5DUkAo",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I sent that email, sorry about the wrong day. I can send a quick follow-up to the swim school with the right one - what day should it be?",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 18976,
+      "output_tokens": 475,
+      "candidate_tokens": 35,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2859
+}

@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_wN4ra-_YCvDjytMPgKLvuAw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I couldn't check the current weather for Georgetown right now. You're clear until the EarlyON festival dinner in Acton at 5pm if you do head out.",
+        "citations": null,
+        "_gemini_signature": "EqsJCqgJAVjVB3tmpm3qjyanfisVYqdk/VnQ2UlwlcopnPGyEVldV2tv37x64yYFcjkJmR8j6rdN25YA69ORnE1cKIylxQBwOSu19a1VFLlHw1klTouYGUIbus6WT8AnCS7SzaG1hGcK0s/ZBMlUm/lIQNX23cGvMAP6P9ydiZoL+QvsNNTybAt+3ZP8eHa9sMpbThJBvGzBc+XSOwNBR6HPc+QqCeP/iYHQvPiXL3QIlIOa9UvQEiyXMpWDpckVdwJRYV6SQKJFYQQQiU1SvbiaK7MFnBz3HqD1n5lY96iag/qm5Ne0iPfZZOQzRSvj8uIRni+WsSpXIzmQo9pnzV3qgZsGTo4V2JFxV6JZmVtpe/0/UP7dZzbZqLquh8rOV2IqGg/dRF75Fw2kRedrnGUrL461JBLIbB2ZYzAkmUcIv13xX3gkflL0C/BdOicaxxKi+vCB+gmS77cT1fjsBmx7AmA9lHyzU58tdvopCPPAlWGF5as3d8vtH2r5QbVQx5w5a9iWQz86roEXN6rdCHy6TGEE0USOofLHM2XCRpukTb410vg3etBC5rRcM1ZT1ymnwzmLNPpg/zFbJjJGk4FayJcqKicmnS3ghKOefyH67JOkJqTJMLWT/lG1WSpJ4x7d+ypGD8Ye77zzyfhOsKd0xKWlU0KjvSPaTDejv4DaHkXuc8rAXLbwcNI/Ajn7ylunM6gwq/Hx5aOI0sFO4evcgYBUDlogj20qt4amEQlH+0kHhGz4SI6EuHtIaf/Gwe2zoqQXGCG3Tz5DILBkrDDaGqX/x2XMj8en/CuwhYLJ7ryNB+KlV2R2XHEJvOilGfDmTPn+C4nYcxlnxqVIGglRh/21BIlsK68mkqWM5ln4j34AGwflnJyJNBMFNw21MITJE+2lif+YRpywR2A0Q5/z6Hs3aRpV2JK+1JQYUL28jbUVWhtbioFN9tpsUM+DdtfmPC54cS/u/eaB6kzMb3ufq5YebYSpSTV80fxjXfiQPC+BnatTYbWPtlIcVSq8jR1SJAGLfqbpvPqApXPZqHbJ7yR9goKDYJiOP8fgx6VBlijqeqpaKGKK3xh5s9SG6wJI0H5yNIVGbiiwQVSoyIu3uKvC9Eeo4p03D68Nkcv5MK/MIrZ6vRsRgKch7xJsXwpHwCWm5zmphyxMx9kVlh8jfAVc5r6fJIW8p2OObqr0gXSCziIAVG/sQNQW8m8WU1E4j1GdgSWXFK+ZnQCJ1oZfvnUwPAo0d5xzCu16fQjfbXNdXtoKInBrhJW04IeWpAXr7rh9r3QGhrZQ8PrzXjZZsyoyhXRWRcA+eJMx9s2osLHPSWSW7I+1pkmHrYV+5IkepzhO92sFrURJe6n3QeMExQIgAweK1eHCIxjNUGpZ4iujUxp+o4Al3Rj1afw9fZiCcxCqWeIV1vxQOFKGQbmTxfUp5TcKijMXkgmYqwO+9OuY0NiWeqR3Dg0hoAIg3sov9Trh98vl+tT1RrHhKp2V3xoTu/VDNE2Vc25qyIC1hjTkb6snlmrHyglSbHMu+mmmLGOmEe+cW/PZeWkuYK/f/WXKO4RQgVcI7vrUZrGaM/sXzO/kdkjKapNkLA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2077,
+      "output_tokens": 320,
+      "candidate_tokens": 36,
+      "cache_read_input_tokens": 16593,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3077
+}

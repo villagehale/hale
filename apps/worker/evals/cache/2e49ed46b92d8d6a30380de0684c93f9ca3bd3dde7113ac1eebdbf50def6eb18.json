@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_AxIsa9q7COGp5NoPydqC8Q4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Night wakings are still common at 19 months, especially with language and big feelings ramping up. Tonight, try keeping the check-in brief and boring: a quick pat and a calm phrase without picking Remy up or turning on lights, so they practice settling back on their own.",
+        "citations": null,
+        "_gemini_signature": "EusGCugGAVjVB3vq85YLUMxRTv7r6T6hfTU6vLu6cOvI1ZUBBl/oI+fvnUmnzgiJFlCHnXvFt2REO7J69/PjMCe33wrd61MGJIxbhSy+gVUaNxkduk6+JUKFXF9Xkq+Qxvgp/C5JF32pnWBL9NIS0oFEx6mrQe2Nd5aeqcuzempbPbYSuSSxzrc6wM6txUbKzA92mItoe/tLEuMTW5F7sMAg6v4Y2MgsUFuAlgzTcqFWnXbHcMTFEkQarBoh95ydtbDBDWm6airbrpIEH9QpdFhqHQibBUrxfR3rGc3mnh+p42bQWbSLKI7+j/stg8QV4QYRp9VvAwFiWBaAkGDoVqBHETDa2c2CcFFQPriC6NW3y0zvCPDFwtJ+9bhKDeGztRAIdwzeraJuSh55U7hFnE3rAhsBb8vhunAtgK5679DB5ul4qBq+fD6EZTZ05FquouWARzUfxIWe4WZJfIDh5ribYt1DQYsazK/LYo8a9ug3xYUD3tqXk8KwQtjpY/S755rHtE7WvmEm0U1BHtTuXmUNwCNsNgCIb3Wnh8pj4n2I/sceIlPQy/KQlmQf7bCDe2YKd4E5DFmiEzGj6hH+i9WLEoZBt42JDBwhADW0UCWEu90XGbA+WggcdeBjV7Ki600Jk+VP61n03dw0W4GeJkYxLbFR9eI5FaIdujA9bGeMbZAVZNwqIJD5XslK+yNoLOomfgoo+oHsyEWXqsorTK+nZOHPyNqNTfxJLw9POEBoYzItqGw5dvW5l0G/79O5+uUWgArCrbBrRdfcIhO1c9dvCskoFvIGD8tqXTsfXSNnf2J/TiN+3cV5s6f/LVcRkQauDKxc08Zu6rhHHwlkeaHCWVYChyX/7xxdkh5IUXN3DUHdrnB7VGOWz8UBYnNOLKhXolnIX5xTODzvkhU44FbCropG+TBEmpjMNhByZcLj07NnDKa3DTzMpISHdjvlQfTz+2/Bdn+ZRcnWIgse29Fg7chjhYHEcCvrHBj2/DjhCDT2L+kJyFFjpzIvzfjIhVjIro4BnvMf9/c2y2p9SGWSmAt5ks/TYIPY4/w1W3lRN9TXgt+O1DpDCJePyZ8BcxnX34lw8nbZvZFJATCk38oJMaKphIrKZW3o4ujfooo2eHFy342VO1mIjiRLUWkPxFeXxt/K+uPpZttyhMM="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2091,
+      "output_tokens": 221,
+      "candidate_tokens": 59,
+      "cache_read_input_tokens": 17193,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1976
+}

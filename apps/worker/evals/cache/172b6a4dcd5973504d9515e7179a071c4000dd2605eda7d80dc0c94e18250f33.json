@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_4RYsa92IM_-io_UP2-eO4AU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I don't have the towel policy for the Community pool, so bringing one is the safe bet.",
+        "citations": null,
+        "_gemini_signature": "EqAECp0EAVjVB3sprDcEE4kpDHzb8FGJXRbZySarG29NHotk7EOY3YQ7Dd2dVjmesCynJQJog9gmGD3r+e/2cRd4RFDb0BDsRIJnNdmjQlcDK8LoyWY7euFMfb4YOI5ufRwOiyVZzaCPJaWxqdaRmKiFfJvAJh1wpbWopIPkuIysbUHNcSEOtpTLI6lyqiUi4iRbPI3gJc8hWhBFV9Bc13XFJor5NfeRJUhdVTba053xSMR5wECi1db5ER9nzlAsAjMn2uBK/jeDW+XmUA0XAqDHRaWSl0C0P491Zhu7a7UxuleaFTHPuX4yNPyRlwyZWDcUYLvRWkSC3cyRnSqw4+vyHjZ21iJ+R/SVkZWtHlMolpOEBG5qMrjFcOIIHyosuot000j8d4WWpk0X6rujUgWIt0spqd+h9kZPCIIavvv0TFw0YMSUuj+894Vy7NIzyl3krO6NSgrHsekupqdOXTz9G+73jrqx9pfjQLVV9FRg+SU2/PcaBhQWp/uDo1DfRV03r7lA6GCm6xcrKpxLiCPZmWR/5hC1iyCiKEy8+i83QWxaMEX7CfKNkYMdfQya5ntUGs5kb4CUoOXz8aN7UJO+aqF5DH1uWWtGVMxY823x7U/PjIQqEUks9tKPVDYAM7MH6ELFLvyaVvj0UHGDDgY1VDgD4crTHHXsA+UORNYCRh8IygvMddczo2nupt1E7xP0LehwippNxAYr++HPn7Ugpw=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2735,
+      "output_tokens": 120,
+      "candidate_tokens": 22,
+      "cache_read_input_tokens": 13418,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

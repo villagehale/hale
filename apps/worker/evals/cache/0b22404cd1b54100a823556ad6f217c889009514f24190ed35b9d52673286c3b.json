@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_piAsa-S2KorhytMP6Z-PaA",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Gymnastics Tots 那个已经取消了。\n\nAda 的 Little Kickers（周六 9:30）12月1日周二早上 7:00 开放报名。要我帮你报吗？开放时我会先填好，到付款那步停下来让你点。你也可以用自己的手机或电脑一起排队，这样家里就有两个位置。\nhttps://kickers.example-sport.test/register/little-kickers-sat-0930",
+        "citations": null,
+        "_gemini_signature": "EoEGCv4FAVjVB3sxM27GBs+ITlb29M7ZZR1mz4z4wMXY6k9Xuum7/x1HYbffIpT7OfhRYaZUnVNpmg/8kpJtiW7pD1i82KvQDQuKj/vdx6HPfXiR0XzmDvywWbmJePklERwCE9c2RmnsyVhxuqVB6rKHUZkkUnfyVeuj+nhFWVxaOO/QU5KK6Xs3tnLQHlX88Dbmc3W9sJUftd4PnqTTnunLTIrYhX5PwPrEjEj/CzEJ+7TC7xf28fZJflk74zNiywYuE/V56mwWR1JB0VhW34CMg7auHXQQBTemV/rNhcS7wsXke2kNZX4uguaavtQuKA/HW2bR44HiNBVdWlCmJGGHJHuHu+Dr2qI9yMQBLRZIuPn3muKKg/cgzSTWBDC69xfpIOS2bsfOEIS4CXUtT6vaTc04tZGl+uerjZWRRXo+rERI2IbywDTXHK11Pl87qD0HdxoAMZi5GpejW5l5MIDoCzblndmZo4ttzUUl1SmvkotWavYDmBfAhTENU9uLniHWEdxCycv5H4EyNOmsGVs1SxTRXgZP2SnyNGUq6EH/mAUkPDOzMsWcFXAOy2DS+mAFVRYvkgfph6ZqTgOZ2grm0RzFY+b+odkcxReAzQVVkSJlwBnmlTtehQ9w1NBt8JFg9yU7BiznSad142eSVsGJRPzQTEsPWILfAmuMHTXVp23IVYqiV1CeW8ZN5BYAv/13LdPE3HAON/7sPEIq5HJwb770keIFbDuLzCozIvcXgzCxsbQ0wpB/rOPHxYT7YPkrJcRiON4EB9IF0cw2tNkGc8MZE/RkS+Hp2wA07YEf0WdvPMsbR8TUpR67YoGzgvNmsk9SJ5cEjfRNPciDr1WRgnmaUkNLFDNEcBrrHdE4oP6ijqzIktiCCU9RIlacLMvwL6o91IcMNDgmVMW9zEC6vGP8SrMjqRJed2lxLC/5mJY4ALYcQpZGdlzUjTHah0pegNtL7jJ9o5pmxcCA3ihUJZFoPuhGBSjUUiYPIZAPTIEuapq1FSxIy/ZESh9G/uznCA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 3408,
+      "output_tokens": 255,
+      "candidate_tokens": 107,
+      "cache_read_input_tokens": 14505,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

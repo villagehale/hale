@@ -1,0 +1,34 @@
+{
+  "response": {
+    "id": "msg_gem_6R8sa_ToGrygytMPgMmekAs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_11336562050210011423",
+        "name": "watch_for_opening",
+        "input": {
+          "childId": "child-toddler",
+          "label": "Saturday swim",
+          "url": "https://cityofexample.perfectmind.com/Clients/BookMe4LandingPages/CoursesLandingPage?widgetId=00000000-1111-2222-3333-444444444444&courseId=55555555-6666-7777-8888-999999999999"
+        },
+        "_gemini_signature": "EsMGCsAGAVjVB3s8V3YdLI4RTKeSAD2RolD3im+N1VEjWOCuJLMxgS4yQs5z5ecr7JsYLOKgQIdTJZg3ArFuxvTAaxklRS0piecNHG+CNPSRIiM0XiDI2r9MpFXslU3V57LX/L4qsAib52SfHu4a+iT/CKM5WWkXKaPqJP4WY+PVklaxgVd9upAV5OShuMetllu/vUgIfj7C2RPcRvMw+bspgl0lYBqhY9deKt2WjyFj9MyHLPnJEiZH23fNMwHc+bir/mIutXpOc2XgCFovee6KFaywoZMJW2VBA0qkj/9ePF/bN4et1knp1XZ+wWvLFrWlJvHzqUV89DpL3T11A+mIPvfZ3mlBHXRLRc5JNgpSinqkHqt3+33E2ktY1U/JsA2WQyQvn5CbEd0en8RrRtSg2NrI2+tuYyDrO0Vqz2xlL8DPDzp6WtwVtlLTj+zuA+R1B7eE8Sru3nJUuoYDAJH0MADM0nP9QhB99M+7L3363jbMJngtI50W+815GEMBsluYj/+WjA3OdsYYlxSB9+TZAP/3GZpvOZOr8SxF13cixPNPRHoQ/zRrJ0J3ixEFRHP2ay9ijffjOsfm5jNmGFnc1Ku98MxMu7no8slJpVJUtkxzC4tEqUIXxr3qUSIwG/OPE1vbCl3vZJy6brfTfCl2zgCMS/Ht/Dkus8kZzecl6kJKk9GiD13HKjs2vcLhvIAYcsFeXibFqns2eT7Yo62N61blJUhXWi5jDRv36xsfCr2PHpUdBGXq00VmyKapU+pWowEO/ssZRkbm6DkAbcCHEv4yrh3JO4BHxav9YtA99pcxe2FKnssanQWZJZo7dEmkJ8Wxy4zZq/lQV9u7tUJ/GUtX3ftsZuTRidszzvhmvtGgnToQulXsjZHqwvY430oBZGaoSS8cPzWKFhwkYb9h+ZWcX+R1QWiiSoCq6R+SBb8o0ien6rOgiTeIo1OWgIbSakUXQAxGik5QGZRBiTZRjhAxBdkKji3DAUCX3t01CjHpVJZdKk+PI20cTteCHWm5DCgOREQquhSc9VpM26XVodSZMVgAOvw/HU8P2N4OsuG3c3OJzHUAIdCKGi6m01HBpENskkW5z0+I3hm3u3A3x98rXA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 15625,
+      "output_tokens": 431,
+      "candidate_tokens": 140,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

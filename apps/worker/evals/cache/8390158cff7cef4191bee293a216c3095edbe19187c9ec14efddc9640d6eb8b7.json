@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_BSAsa5uFKfTjytMPoprJgAc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I can't sign her up or hold a spot - I can watch the registration morning and text you before it opens.",
+        "citations": null,
+        "_gemini_signature": "Ev4CCvsCAVjVB3sAQqdlHdu4ylC3Zw2joj+EEzJsUSLDqV7xnFxZOy3yTXXBRx87kBkZ3lq4aIeTiim5HyaAIrGgcrueiI8rImrtdtZWGObvldD1rkaRtsOJ/kf9w+CIlGNRc+9C7LDJgJ0ocsJYBuVq6DdHg4YzvaPcgtUr7eqBXcAYBKEDoOaFN1VVN2aJW53ARyJeARyfTDn3xt/E+mn6eD4FOdwCePpAImIzQdVOiDnMYicca6ojPHT+GXcB1Q1DAp2uzcGpEz4jwBZEWCpc6TsjTp9boyeQHm6jHn+JKaxbxR3u+OgoI5DFkLD1C3IW0/ZDJv1CzNNzs/7WtNSekKxzrzfZp3UCR0TyULGk2N8Pdl1SvXdm8bbWBzpjwehbyfrg8vC71g2K7vLMK7NzLNGu+WNKsVos1Krn5byg77DG7XNNm1HpaPJB3ABSpe9byGSHboJ/+AgtrtlSQFOFOZICzvhrihtS+N58+8u19hhDHyaS/xTQIgOEssKjoA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2698,
+      "output_tokens": 69,
+      "candidate_tokens": 26,
+      "cache_read_input_tokens": 13155,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

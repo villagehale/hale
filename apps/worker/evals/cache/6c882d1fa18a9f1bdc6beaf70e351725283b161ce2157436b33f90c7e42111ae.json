@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_0hIsa8aoLsyiytMPidGdkAU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "They're at their dad's through Friday Sep 18 at 5pm, then Grandma has them Saturday Sep 19 at 10am through Sunday Sep 20 at 6pm.",
+        "citations": null,
+        "_gemini_signature": "ErwECrkEAVjVB3vfqGWD5a0i5jsPJicMKRCSnFs5oqWEaciUhFatTPHHc/ECR6PnP82wFNB2ScgcuNv8GgJEJkC6iolLZzcCzWgLoyCYxmwuZ0RPPa7zCiA7kau/W+XshvHYXjniiDd+wBXMfnHRY1gMphcel6hDFmwiJmfJymgCEN4jQFldv2OGJU/GD5Q1HV27q9S0ZIIuh/kk5TH5YiCOCmr/UaE2rdzWNNxnUKfRUW6m/3DGWWs5+RUTSSb2i/w7N54XK3MELSOQRqASjkjVZu/z3zyxP4iOlCUw50MI5knIpqBwbqr3OXArFygID8iNOTqdVFyJ1n1FqrxWjq53CwsYLegBEGu4Bv5ZjQ+vj0bdKLj12U44ASAQ5KxQpFhhFraUbID4bJvksaGf9KaqW43UWR26NGrpMClU0yWUpLypk3iyC2T2I/h4Zyobn0t3KecDE4f7cwKZvOcaSnmwrnfKvKeNRAvzszhkEiAfbxj01NAcx9K6qWz3Ess+N8blswKTK6cPxGCH4dKplRCADjDk4rBf3MBN6dmpn7gNUH7FkQNgkxdMg4AIbNiwsEgGOtm7ep6du1SRAM9TfyjeZqefOucH0KKy0ZczrLx4Bef8XGEYuBS+8vWmMfpB3V9YxDeefrvhTffMCVJhx18aGCpGUIFH16P5OrfNHtH1NwLijtTMH7OUN9MsIhbPfETTm7+eOlluUbo/y12ZRTARPq5tDQwgAssOFDTgx+SSLokjr7+AQpXCMbQ6GFM="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2060,
+      "output_tokens": 177,
+      "candidate_tokens": 45,
+      "cache_read_input_tokens": 17123,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2191
+}

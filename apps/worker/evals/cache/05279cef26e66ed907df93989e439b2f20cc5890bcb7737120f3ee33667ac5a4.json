@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_dssra-TGLanCxdIPwsDw2Qs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Night wakings can flare up at 8, often when overtiredness, a bit of worry, or needing help to resettle kicks in. Tonight, keep the 2am check-in brief and boring—walk Ada back to bed with minimal talking and no lights or screens so they practice settling on their own.",
+        "citations": null,
+        "_gemini_signature": "EtgHCtUHAVjVB3ukF/1iXtAltJmNfhYEBdYKPB6EYW+YrnKSGAfgbAZwNaKPeTtwCd7ix8nA2HgajvRfhToaQKbPlXuW2HedM6jyzO37cI5cL34QUuF/q/MgPTD1ygrwfX04JYPcGbkrXc8Slb+7ITTC30gkz4zdGG7t2EjFDSVIcm1xV20a9J8a6acTAWD32dVhOTH3YIC3KjQrh7i0N8tvS+tApSlBSjvYy75k0i0Y4pjujEygba43WMpLx5+q8EyD6rEOUb7/Yz2cu7SFzcvbS6zk1DJVr5lWBS5roJOFqbD8mgfoarTQ6fFKNKl+T2nS5Sma9ki3xvYyMAHxPm6ACiLs2FjooJlAlWGSbUgy5t1iFUTmVoHBC8NaLW6FFVtjD9vZobuGuwvfxesxx5mkKthnQ7LpMI6avzZhV8jL5EYz5ayRrvzliQPIL/8swBbKO8DIKK9MG5UzaeHJBIR4AhbtRkXORDDrrco3tXHadyqqHHMhm5VDUb1WtJ3OPxUEn/H4MR8I99H0XLsUbdmj1bORS2F55RxgKHxNLnyRB1bT0M5YQy+RT8pDF1aoUonFRDplt1JAktyNaz8TdxRiS5QM8quvBwElqZFvJ3w6BmelB8FKdXRMrLR1TTTuKtaO3aE51sPVjchhQXLIbT1DPUZxzMWSUDcn0BGpynK0baJ9o/X/69n1VJiP67+ZExMD73D97xrpjFF8OdyVbOkIHQmZq1R3SqDkEiaaJ8aMSGIUk5ewiKvmkm0/y1p7SjOCQoYefOZmlU4zrpIsfFUl7MjwNydevTkMq5TNPLcsfQXW8JC5UnrzNfL07HLiIZ5ORLsTBWupnDOBK9bL0HhaGI2JEnhnec7LE8p8GZmR75SPOGftfSQ6nXMxtHyNqsBDvPpZ/YtV/IWqvzwa97GV8K7dPkyesTF4VZd7xFEkpzNOrOHgPWF064wuBGB4o1o0dDB/SV0qp8UMSe3vMHKOmy+/g8a+Dny13brCxHpeK976q87Tjul0cWkJ9xCD2sJkFTFSvt5JAnjX7Pl2vlLeakV3KlLTn8ObtHxQnkd1euznyq8g6fX0reRsFH09llOrJzeHypNFeQDvEC8NwiWv091N4ATbtmzXh/rl6iNzmXY6KyNOGy1qPzqA/CGA7BJclEGtrgiPgECFr8sNk8CV/YvLkTXEH6M03+YwirQZxbTWVryZhqSIm49nPkZhqGdDCySPg8XdMkyfESYDzcX1fE0L9D4Lp/XwEeUik+jxpBDNRI50A9hiykH4vjk7Wr5tv49My4K9Mn88EpTvjzDDf5ALwILGWFwk"
+      }
+    ],
+    "usage": {
+      "input_tokens": 3025,
+      "output_tokens": 279,
+      "candidate_tokens": 66,
+      "cache_read_input_tokens": 16105,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2197
+}

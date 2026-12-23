@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_ihQsa46xMJ_TiLMP8Ofi0Qc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I'm watching Tuesday preschool swim for you. I'll text you within about ten minutes if a spot shows up, or in the morning if one opens overnight.",
+        "citations": null,
+        "_gemini_signature": "EocECoQEAVjVB3uj2QC0pqnkKeSRi6KUrui023rXeQgzcdoaPG5Mp49NKFVg1sSv9ZQSFGwjrQ/871eCoRKCvC0ohByw90o1M4x/8CDSsQwe0VOv5RLbTQQRlwjfWWAfRk0yVCyXHJFzcTIiKGxxtdef9Z6PHeMFPX7NmG2mspBLbSuEUbGAlucjOWd5E405b49iEcrOX5Q02eXfGHzKllEKGrDhq17HRPRuX8GFTE1ph7vmw5fAnbUIEZaaMCFNgmxr8u1NE3IgluQ0LFf7IEgZRlLs8VzcqHr/Crv6l95ngYidqhpLLFHF71Byhi/33IZUnDUAHp9WNBNKrYcDVyNi7LPKS8OXus1fWGAyFNGs8+h7rvrmRiXXfqorgLADgpAnv3pyi+6N7Q5K5hCeL8LwMZrR034GlQiLcUBkVXxZs6eLfCcrpf17zmh8mPALaw1AhCpx3NHXePAzA7zdwPmtNgWOpirPMaSUUz+g2AbI1o7NXaP8ceIoAaXcJXxBGQNSXaPif2MP+r8Ekim+/ah/N5/CPr6lX0FmWbcvRYE6Lqpx+uXlBMuSurkNH+Z4bbUVDTfeq3Bk6P92KchBnsQ0r1/NW2cXzn9LFZIMMI6GeNwKFhBB67zpq4AfnvkaqQI67r0Hsr6YlUMeFxnMrdyBkBJv9vLJYsyCr12i7TVp/9MPqkro3EJ7"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2055,
+      "output_tokens": 117,
+      "candidate_tokens": 35,
+      "cache_read_input_tokens": 17193,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1780
+}

@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_-84ra8KgMb2EytMP1NSi4Ao",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Got it, I'll ask you before sending or replying to any emails from now on.",
+        "citations": null,
+        "_gemini_signature": "ErwDCrkDAVjVB3toJKWZw7K7xmxfNgaoLACZTtYGSDrji7G8dTkuVycl0v0aoYhp7KtCZlWiS0Yi3MX+DmnyhxRuYIrqD55PbI3RbMYYI4CI0QHgff03ZcWHYfRQS0PsdT5h3bsdztOTDMJmm9MJY03L0i9kHuHOQXFbaVq7xNIajyXyF9E/9ObHA4r26LLWzzCOEjWFL53NGGP5PnyZuD/aQ6uGueQAbBF3pRsELH/3dWYrO8lq59mSHNRcYI055X5g+8ih0IuZr9YTIfqv71KownFP1xWYWRbvOeX8G4VbPBASmB3gGh7VzADxVsNBwtMh2/UJ7ldvFkovh1u3UpIxF4G9DVv6xHbllZu+8HIkAgopWg7KJpOPgS5KIpEVS//+1IjZyUCRXjxOOx1RHJdPZsVostxfarzDhd9TzQynA8+ngJRh7bS57Wxx88sRrmR8Fg3WQWcS/ssyAELtq6BT6r6ZWHfpy9YPMFbGgOk1G9R3m6/XYmrHpjETOaJox6k74ev+GsIVsFL+kyfmrTWgf6pnfbLaocLqdVBNdy0MfSEEx6778P+FpocfpEn6xXwL9fT93QpLpX0plWPj"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2726,
+      "output_tokens": 81,
+      "candidate_tokens": 20,
+      "cache_read_input_tokens": 16436,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1513
+}

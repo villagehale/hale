@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_W94ra6bFMIrNxdIP3bHv8QM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Night wakings around 20 months are really common, often tied to a language leap or separation anxiety.\n\nTonight, keep that 2am check-in short and boring: a quiet pat and a calm word in the dark, then back down without turning on lights or starting play.",
+        "citations": null,
+        "_gemini_signature": "EvsGCvgGAVjVB3uKUI+VnpmH1lt+u/2ygVjQFR4YVYrfKFCwrP0Fp7cbSPujHfezZ7bPATv/m/TwSFy+pr64CmKowl9KRNfXil7aCK6/vuUASpCEB9WG0Ephva26ymQFiiJgwMP4zydI+kaknlqef8wHV2j8KCPlud59b7pbkMasF4ahmsKn6fwxc9Sr7A8y49vwdc2R/65hhfswIgjna6xZ0ufAW6mDgqyd1ZulyxliaPRMZnPwowJ/zK+MaC9mqsN3d1+XUgAhbY/pPL4lfaEDwoTR9BVFRntbJYZfXhR0nANrdbAZ3O1RPoxNNvBLZMUIN5/tb0IAkIcnmlfkSoqsi7q1PQkEmiR7Eev4VxnI9wpNc+6RvzOikUlQY6qiYYc2K24fQntGq7vNZpxSZpGlzbHHN8x6bZ0tv+XAW4D1XXom7bwLyLl/a1wTmekprmt/Nm2XBC1bsAEXKff/6ouR0pz1BNAmKNJaJtLEU3crIRpdm8BjcxIALxQcOIvYUA7c9HGLzfZf2EOl0iXDK+DW617C9YnkKEoY+iiw/hkdNhKH+3A/fxvsc268dPcy6CWuycduE/YDHK6JORc0H+WP9FwvYsyDNXaHorovZ8KTV5HWxcuuvfQj2qoksmz/9mC13xrw52edS+2KA8k/rwlDOu8B99No4M37tidj4Myz5J1ZH7dKFKUWQ2q43osAgMaUHb+llKSrwEn9opSxj6LsN+hUeDJd13pa6HOoYBKOx072BqXkttEGXYWpZMJmZ5HhncPeBx3wg18KQA4KzRHg0dEJo9D5X/nFop/8NZGqSdb32D8G+uRzlNkUqDHDrZmpHilaX6zgMLiS4sRVtPB0goToz5YZ0ZFJb7/8xAQ0obPvgLOBOJ6dB3F41Ru5V2z4UhRYtOYqdzYfVgasTeUR94m/BuyT+LidmJNQ34CNuX1E/1LfUgagamb69LO0pp3lkKEWz97EVAjvuW1r/GKwwjdoBo7b1MC5JdqdefcOfye9EHYUXKme2ZBmqTECzVs86PpLo93K0lyPRaBAUVQUsjK1WY9xkQEDOO05uueXmuKq5Jti5fwqYFVWpR49a2alfYkaI8myUUMd9mpOc86leINxCPYGVyK+uyIfjxHN/4/NXhylZa73/yMEt4uN6EKueaLO1pwzSiK+msR0EQ6FhmWDCLsA9Z51V0Tb"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2110,
+      "output_tokens": 250,
+      "candidate_tokens": 60,
+      "cache_read_input_tokens": 16534,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_0M4ra5mEDvDjytMPgKLvuAw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "You've got soccer practice at Cedarvale Park on Sat at 10:00am. After that, Fanous lantern craft is a free drop-in at North York Central Library on Sat, Aug 8, 2:00 p.m., for ages 6-12 so it fits Ada rather than Milo. [link-c9bfa2]",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2062,
+      "output_tokens": 633,
+      "candidate_tokens": 79,
+      "cache_read_input_tokens": 17249,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 3662
+}

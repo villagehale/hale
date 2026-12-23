@@ -4223,3 +4223,12 @@ describe('kat walk', () => {
     expect(spoken.body).toMatch(/weekend/i);
   });
 });
+
+describe('find lines carry their ref beside the line number', () => {
+  it('lifts the ref out of a fields line and leaves a plain line as it was', async () => {
+    const { numberedFindLine } = await import('./friend-voice');
+    const line = JSON.stringify({ name: 'Camp', ref: 'link-1a2b3c' });
+    expect(numberedFindLine(line, 3)).toEqual({ n: 3, ref: 'link-1a2b3c', text: line });
+    expect(numberedFindLine('Swim at the Y', 1)).toEqual({ n: 1, text: 'Swim at the Y' });
+  });
+});

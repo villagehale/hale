@@ -1,0 +1,43 @@
+{
+  "response": {
+    "id": "msg_gem_PCIsa4PIBK2ho_UPjKa8mAM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_7297333014343581571",
+        "name": "find_activities",
+        "input": {
+          "subject": "Harbour Art Studio",
+          "childId": "kid-ada"
+        },
+        "_gemini_signature": "EpkHCpYHAVjVB3sV0iO+oIyF/IFDVebJH69tCjh7ejQKL+7wWBeDZYGH4hYmnsCV+y5J72Tc421imdBjpppd9C6AcCCH1MAKGKvGnga+LHKZ1guFlHuxVu4zsv77wsWGpecfyCG2bdXIoVu9B8kI+mH9eslKToaWZIrPc8sfY2zv3f+lrEpanDdBUWLmVc8Tc2D8kT0wdlaeAE3qPyAxadfYirUlExYX9s6jLiIjckcOAl3FweBOhpngaENo6e1iYDLR930xy7JjhyH62yZF9s6P5YUKmduIGbGYrF4ud0cIly6Yb8to/VBDGFFEBFsxrJZZW/3U+nanFNTLHgurACzYXpQZisdhzLt2tIa2St+/oEgWWkcgzD2wAcW2uYu5AX7xjuId4YpwFQavhPjLxxEGe1usjZNw0HRHqe1+hyXFCYh+NXdQmDM+Jbz23mBGAj9JMVFOWiQVUZ2lSL4HfxWBQBhcsQB+MJ+dLJH8cAzjV9JtEf9z00WuiXEMMgrnhhiaZxvAxRPp7fZ9byx+8YKVZTCB+VECjpKmHWBMMubfgbePyz1IU933VqcjI78JsXWWGvy2yQ598vEtEwipdspfwuDhfoPA0c50WiJ7hIxIMUVJ1TJpDSX7aTjW1wjWeKAt7r9CAeapldKBM4bf0qDDTsrs47WhLrG6oF0kUJaFQtqaDXfSjqCLZUFYB+E7s3LTikYNoYSyEEKfYknEkNq69gUPrMx9Y9Rj4+d4oQbI3SG3TYgsRxQAygE1rJ6u1AeDNgN06vFh0TDr3X3x+WJg8NlipCu5sJhkb5EzkSyTMwkjWp1gcYLnJ9jEPMiB374VUgAjUnUX1pvzwpAsbQvugWDW5fMRFlEFEECJwKBGrUiFxAq3nV6Sry7Cmu1CF6u8AAZlCjibRlKTUlV6vh9XocR+psJe2dsbIBdD5ZOKUSiFdHM8OTWUu3dYqiHYvgR5V4UOVYp4SEYQ7F4TuV6fKJJM6a7gEpLRhLWRT6IbJKHQgEA8BZjXIg5Qo9NvQyYEYJJJZUDIu1XX7zAdWA7BBnR88qDb1aDYGrXfC5QyneTD32OMb7XknXFSYNInChpGZWDRS1SuCVKsovb5RwH2my/KVZmAKbF8qyJaEGIOODHBc1Ftwz3MlFhHBQlCcJdBIfgHCZLU2N/fpqDEfyXsrSSxBLcOgXK8PrjxDPXdEdaeHhX3hJigzJuhIVHI14j8oIJ9AXyEGZQW"
+      },
+      {
+        "type": "tool_use",
+        "id": "call_7297333014343578082",
+        "name": "find_activities",
+        "input": {
+          "subject": "Lakeshore Art Studio",
+          "childId": "kid-ada"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 19237,
+      "output_tokens": 253,
+      "candidate_tokens": 61,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1771
+}

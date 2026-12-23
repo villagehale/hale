@@ -984,6 +984,20 @@ export function mergeChildFacts(
     if (index < 0 && child.name && child.ageMonths == null) {
       index = next.findIndex((row, i) => !used.has(i) && !row.name);
     }
+    // A name that comes with the kid's age belongs to the unnamed kid of that
+    // age already stored. Without this, "Maya and Noah" after "kids 5 and 8"
+    // was appended as two more kids, and the kids' names stayed open.
+    if (index < 0 && child.name && child.ageMonths != null) {
+      index = next.findIndex(
+        (row, i) => !used.has(i) && !row.name && row.ageMonths === child.ageMonths,
+      );
+    }
+    if (index < 0 && child.name && child.ageMonths != null) {
+      const unnamed = next.filter((row, i) => !used.has(i) && !row.name);
+      if (unnamed.length > 0 && unnamed.every((row) => row.ageMonths == null)) {
+        index = next.findIndex((row, i) => !used.has(i) && !row.name);
+      }
+    }
     const row = index >= 0 ? next[index] : undefined;
     if (row) {
       used.add(index);

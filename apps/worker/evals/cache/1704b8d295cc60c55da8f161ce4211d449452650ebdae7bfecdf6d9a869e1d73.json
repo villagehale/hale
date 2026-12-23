@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_QMsra7r0Mq3liLMPteqv0A0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "It's really common for a five-year-old to still want that closeness at night. Tonight, try sitting in a chair beside his bed instead of lying down with him, and keep it boring until he falls asleep.",
+        "citations": null,
+        "_gemini_signature": "Ev0FCvoFAVjVB3t5X7tbsypZ89u+DVKhUUERzXXq6Ylkgt3GgRZVhjWbRXoGNT3MxpMIdBHeM2+3cM3ItoQKJ/RvmqAs0KppHxyZ3sKTaL5FYum52/3SoA1WQXpKiheyPfi3BYg9cI17lxYV+NHi+pQv+FIyKYIllHenlPwdyD05pm1HHyIVmS58QlNJDRAQWo5rA0znr2qLBkW6nfj86mB7Rys3bI7TNGGIhZi+CHjcIdetKHQIaW6m7bh025qvHMucfnWmdpbnvQsD4vEXWdn+sNp/j61UHhNONy+stSGjKDDFN9fv7fBzUHxivzP2u2nSJUjtRSRQBn711gierT3dWVMobVmcuCcHV0odRDmVxCAPdSwKG9ACGhgHMaJDFFwuOf/0sVD5502nCF/xp1A/KURay6ocQ4xh+YXlFG/JEpKU/yM1bIeoyIyp19WyLWbhJ8M+X7oe8afyOmAeAYBCI2jLAHbIFMEFxxvqJgscWf9jd7Oqj9ctp+B9KEn88ceyYSEECYmhmimaZ4FLPmcxEl4vnQsFFvcpNvOa2EiVT9TNdGyJ5dPy13YOX+/zZRsqe22nnIyr6oZJZDdrbgKcnicfuw8y1XgMfvqJIT4owD4CU0FFK4dWwWuzR6Ug7B/3JXR9Ha1iFPJLhVE99co1pyGot64/GXTBBVYX162RNrLIyMb+GKix71KL5YiUPp4kOJE5bBuKurYzshkLhc9cSW916urV/225IJQK5Q4BvqK73qBXrSj64Knrp5EQNwxjELxnvcU7e6FhxmVzzcb2YNOWlsNPp8P2G74iq6P4seAZS8OgxNEqDyUihAOFqQrRnYI7r2GLxPnUw3kTrdBUvux5ZiISUeqQW5wNuY6DdaGoMUTPYofJOk7ENp/8k4VQ6epQ/gGXZP0DiEqTilDz4Z2uMTJdJKN2mQ9+6t4MS+W3Z0FxUw0a2SUxtue+MBB+0d8SHYGCgW5k8EI9RI/sPtvDj6jpbLoP++NrXrXK2Ybc72whpOMnCczPkgMT"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2150,
+      "output_tokens": 193,
+      "candidate_tokens": 47,
+      "cache_read_input_tokens": 17165,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1664
+}

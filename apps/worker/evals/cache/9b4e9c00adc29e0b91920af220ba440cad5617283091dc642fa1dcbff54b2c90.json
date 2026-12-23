@@ -1,0 +1,32 @@
+{
+  "response": {
+    "id": "msg_gem_ON4ra777AtDhytMP0Iy7sAc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_355710444615032650",
+        "name": "search_village",
+        "input": {
+          "subject": "toddler gymnastics winter"
+        },
+        "_gemini_signature": "EuUFCuIFAVjVB3sAkIpB+AqdTX2upOD4X5KPySkZhojtMU+NUt98NXLCxaAMbw3XvWECzLi0xr78mfFkA2Tt9r0rZN9WyyjlFwBVxleyA48ATtrmtzW0wSBTkXKev+CuIIATHqgCbVWCFmgLUjFrS/kBfaH6BEBA9oc4Qm6YbzBq8vyPYUc5wLEzOOhRAh0UPkekGtrBqd5aS1ykRn6KLVgKLc3xOCEE+MKPx12qzkMw1urdGTJvsSvaF7Od1EWWSv0zrevqsiTPFp1HhCLwZziz9/lef6E38oj9nVEZRqhrJQB5TsHmzTcrYNKeFB9blfwVIlMSrZap3/nm1QimwhRxv0hcR/nTgJ6ySaXRdqDuLONslYXW6TuKJTaPhGp6izb6t0qM17sCQEJiIpoxzBZhOhUQZ779P36hObAQLHthq1HDwTbRA1KzDMfCq8tQ6peHFO+aAi7h/uk/mdqp2rlMhWULPXqwxg6z5jGVUk9yTIHCFytONPbgu/UdoIsERPfFu+MGjMJHXpm10XOtKCL8BL3X9YcDX2igMmZkkkN5pUX6x3gq09q+C+b+sRzD80lcQ4k7NsLoYVX9fRITJPhPCqV8hU64fqiBgnDYMyzrAelz1G5YveAMA0NxxgPC5MnWedug2dfmApMm1g7whRyVeSnNb+AmzcDJ1yDjW7UUNgBuUHuibBfqSnZTO6s9acg+5GgVkfsHgOshLQOAmj6Vvg7RH77VuJkP4MM0bhLx+pqt1fh4R78dFbh7Pwap646Mr1vc47dhOpNaJATZ/KiZ+akQLXVVMy5zO4Si8nYkanfsFjgp2s1MX8F3EfVsoC4nLMO8q/GtH1fNaTUJCvKYAQmYFRiQfbpBNhuyht+TFhywgrEW1merkn3HpBDOfmV1QGv6rgGiFZuKciwPxYggKPW+OG04V0ss3izjoK+EakaGMPEPZSRTIHd80HYnLr8LPckRcr6DysyXaVZwobtqKAnAXWGs"
+      }
+    ],
+    "usage": {
+      "input_tokens": 18079,
+      "output_tokens": 191,
+      "candidate_tokens": 23,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

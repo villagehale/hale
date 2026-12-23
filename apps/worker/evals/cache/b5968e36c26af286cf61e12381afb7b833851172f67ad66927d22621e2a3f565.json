@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_gB8sa4aVM5Gho_UPrpWUuAs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I can't open the message here, just that Maple Tree Montessori wrote back about your tour.",
+        "citations": null,
+        "_gemini_signature": "EogICoUIAVjVB3vDgH8sRoW7nWL60s99jdYTK1QAAs5OL4i/DrzSksn6QhYb8NQ9cxfdRxarkD4/VP+XM8P2b3U4tVZ1/8Me9sjaFOOm2ekcHmybitHyWaJWXl8QixaNlhnjGiFfu1EVVsI1KIVA8Ybazy0As6E9e/7zINUEGsWc+3wQk49YYH3NOSJAWuxiB0Oldk2Rw9GBJvfvkfwYYQO6VXMQxyNR+y3eU4yNADpXzfbrj1hIpuDzOtuMeRV8xZFLgsigwgfZoQpB38Dzd0Eq/Hxuh36f/k5dxldJHW+D5rYCZm4gqiqrnl+5lFl2GnwzGGwLrigBeJO2Z4LGwrCqCHVnHVG+4drxzwMx0z8KBbDO6lgMQRmFZr4OwQAqfi3KcOm/PGpKyFucMBr9eWo30iYXzef47xwUkcWInO9etMZDcQCiZPVeav5Kmtp6GC35delKcJeVgv13Z3V4xY9rmA+AOzN+/S5nfoATmEjWVLuX4+EGbVckY7k2yjUifUfqI0NvRNV9ZU/FIWChWZceZV+PM495LIuT70ighrk6iXIoXZBKWK9nNb/yM/F9Hw7K7MrjXs3/glkaGzFjw9TVRoSzk6BIQu3aBm58nrmhh//kHpfcQZYcG2YUzVPgh5ALLfIy8bOz3Eld8W7yhbcYuMtWlE1LeK2uWBZM1AWHZ+gLaLS6cVb4tJSAishYNy6aPEXsMg/nQHzlMoUzbkzpDjmmoEsG7J4qCF1S6Bh2NpSc64nv1mbc8fZE99BIx/of7ZSOa1ufa8YvWIiPU6ZzFiZfIQWtSzlf6p9Ft/PY/lZ6ccIvUHtY949vnjkAoTq2OKd9i61LcH+KkhHf52tj+0RDd0mqBERH0NxoyZwPN+w85nwKY7l5WErFiIlIDqh0+q0YxPZ4YjHgz9peFp7P6O7gVTD6koNZhEhfJ29Sy/OZD3SGJVmBU96ThP7mPBS0UlCgjRM/XTtvoMPdRIy8UPvzNNV6d/m/IfW0dkisaJXAf5rQeMtpEU0iVN21jPqcMsCcjxEFdPDzRCTXUMsc3Snn7Xg6H/SeozS9fe+zPcngrX0shSAF0g8WHhrGT7wgHDOsow94QlPOL9uXb+puDrydZJ7pYH9vWWLW46wcoFKVACkBZBVl3O5Iv1ITrkhkbRYc0ZrktiorjS9ufFOf9XxYb+jkRgKjjrEXfoC+tW3uKuwpMBqFBpYubLoh6YFAvvhYz9/lhrqXaAssuYEMKYxvd3Skb6GD/pAiaTB6yZx4JBBoJU9koa4/cyHYSdeSTjGX/CatuTF7DKWzsEJMIUWcIt786LF0MppqGdX8///6D9UUZM3aPpydjigpT6iYnuWLzl9SQIRQXFcN8UTOHQh/1mJGcqf7"
+      }
+    ],
+    "usage": {
+      "input_tokens": 14588,
+      "output_tokens": 231,
+      "candidate_tokens": 21,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

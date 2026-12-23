@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_iN0ra_aXA_rCxdIPwoCxgQM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_3501722206121130284",
+        "name": "search_village",
+        "input": {},
+        "_gemini_signature": "EvIHCu8HAVjVB3vU+nAEvnZMyFUKT3Jcb2h28xYd3kqd0bukRXyjpaHX/u15TSDMcq9l1fFawWVxrIaJiLg8RpDCm4E/Vfv6ZFMPGnh/qCEIR/hz9+OdXGO/eeRbUoJR44TV1zANt3fkGh7KsT2pJSX2Ci3S/5sul2dFxeBb0kfjyIGemDiO6djob9Mx7CA+y4uJL72Dgk6+xRAQkYx46EaSmEX0yadiUtOEvPuqwH/Gd9gHL+q0w4bc+CFrXZ12IsxWIqOfLWlR0K2caJRs9d4gyDldeM73BGj9bOHfy17DaVhghRhDO+4ySVuL0DAtfTMHz6Asiz8N6h4K7p3k9bzYhzhYqRRlpYS3lEPG3/UgBhndkThaevCEWDTQWQ9gDp9rhEuOXFS0iDakmpuANd1K7T57H0C7mqz3hYeOJqxwnD14uxtDyJhxumJmZ0xoZLNvETu13kvhaDt+Wg9ChGJiEEXMUD48i5ucubscaVUQsKmSuoja6FMv1cE3KJsTWJJADWyTtrSiJkfLvLSoG1sy/9veKerIX5XqAPz4aLXoFJzYKfD4+2p5UgTmJGwil3X5vhejC2LFYxsMiZYKRo0jza5ALH89PW+8ZCLZ6ybJHcSNceEOmKhL105oEtbhUpQxHvZFgqqdgIMg3kjx2cd6alWBBTMLPLGkvMx0hXR3dqBYMQ3x26lNrqBoCJlTZwMDDoLlmzFD7YZmuyJKmIp8xBFtUQWHCZJoSYVzswfggc2uz/NxXPc8K1jHiX6LCKFq20ACV21Scl1CsuwQQ3gaHF+u5I5WvAKYXXZHwTNZZ7jaPKtrqiWqH3wFv4mQyBkojF+/jmYBbfc8lPUS3jmrodunASXfOfbafeuNg1d1ocVZIHhWbpEakLqgTpFPATCye9t3BDXPpB5dHjEq+xjII+cnKOXWbCxy3RzOofyNAEv+cDXZd6lDQdA7y5tFARGa5AdzjZBgSfYGoXt/UN92gBjCFSBZvHAKyXFwje8iO67GGbK4FiGAD2xYzJE26BJ7YDm0aPF5WNb9WytKqcpJsVqjH0ze0B2AYV75YZK69Qf9Y//prdsDFFXnBuEtMbegYHwGhmEJfRA0nD22Wn1RxeG5GnBzFV8yKmR0EicKjKgnw2VD1vjZvg7U98yJa3GFdArSTjTCNxR2zjdwcej/Hy+6cslGgIPzE3ogikdHyukxuKKYlp0k5hNJcRsDMXsFxyqlyjpxW32aIAPZpdbq0wv3VdtEOoCaZfp+yIaJaNi0TDuBug7CWhbZPowz48tKL8UslDr/wQWsyXaAmhvJFvCQnsP2cqkOWsgqFawehBnfz+QBtdMKcb6JoCUHMhbz6MY="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18095,
+      "output_tokens": 220,
+      "candidate_tokens": 13,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

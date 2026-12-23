@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_C94ra9HqOKOi0_gPiZLO8QY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Add Wren's shift at the rink on Saturday, Nov 14 from 4 to 8?",
+        "citations": null,
+        "_gemini_signature": "ErwECrkEAVjVB3tjG56nelHkAsKkoVhng23eNi3jZaADFSnDh+YbilKuJv56e/qvb1KYI1vDlnC0AdVT6WQPzJTOImVRQipBNqbDNbI6NI2u2XPLdBKxDCIBtowRlgCSAYQRbvxCrjtUoOGGOU0w9Cht7mrfrQQo+92tbfTO2sG+Cmi/ABPvnjencwdNK4ExQRXXL8Q7u3Q3bf2y67AdXp40wiNpZCrq88lJsft3n3sfDIRLTB5E6QWFDttzRpXxl2h+VJIZcpP+IfCloJegWxEEhJq7rz7MZ5eBLDkT9XNK3WxyBxEdIxiv60SZ3GoFFx+yU4fCOvm/hYT48NUybTw8fpJXKznp9p4EYjyfuqfwAq0AmLveDh9p305DxEgCQeiSxPYt+S5VhlpBKmFNeIaoT3xDnetdRvQXZo1xKlsZ4OUtqT7xxOwJD+fzd0FVJ4XbOjSMmBVh+XKFyZr5P73lqAK5/9gdR/0v+7GpcObPB4rXeTY2Q/xrN9urbStbBjj1kWGvJWaPfFEdG77ZcNPyPEmgFF6TfgR73QmgpRWaAuPjX3bsxrDWPtOFsO3T73fKH5qoyfVKu1t7+nDdPB3Vv76Q7abFtMBODrDVKTVcJ9Wz410I6zjuWAcAI9FtEqWMvGrmuqY7mbEYVorPZu5iSrVWqcEaxQsjqXDeimHHxqllvQ6BVEVA6rbQtVKR1hdjxAqpMq9tEaIucDC5CwEmFqbwljBHHRycY68MeFODsZZ//P8oOJGR8MEG1ds="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2139,
+      "output_tokens": 150,
+      "candidate_tokens": 23,
+      "cache_read_input_tokens": 16441,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

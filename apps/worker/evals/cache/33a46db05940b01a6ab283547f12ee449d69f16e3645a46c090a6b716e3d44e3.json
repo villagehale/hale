@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Rg8sa4XRAa6s5NoPleWEiAc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Your week's completely open right now. Want me to look at next week or add anything?",
+        "citations": null,
+        "_gemini_signature": "EtQDCtEDAVjVB3u+6Cr2izeLYt9zDKhxgXTHuCMG3YJpShj7DZAQNcsx5sEj3XczHifgAeGpQy56c5VsCM/N5szrBVuw07wqjf/j8VjLs2EUrU9j79YKKUhG8fzxg0YkuyF0NojOeHqE6OiGLOwdtve0j0Ig4aEti2T5VjYsAFXnnFYy+wV7VIYzbDsD84lL6rhoQl60+UqxukNG3wx8DqdPYCKilOVqy/yhRrxDCEFHLm4lBIwZFxo/xkRxrpwzWONKgAyzBsA5co1wUwiKGQ86t1jRcenDSisbIBflqNqdmp6+l41bT3M72UMse0TlpjGyAJN4r8i9SroYkNgqK3V4IxInX4PX8kWR/2HJZn3mPpG5tazg9/6piSZve/gHpbDW9/6eOnN/lqD6l3eiH26Uad4gM4zfIgya3igwk9qOJWjgYm2aXZj7vVfBTZo9FDgdeWR5isTvUkAKVweKWGvMVWaZX9oPfO1etxRmIzSlOWJfLK4f+dKZfw8xZng8zh0gYtOVI3scdVDgFNt711h6lduUahZhPyclbhTgj+U5KEPbtoY808zg1NtrmUWG9XukJ3jx9oqAbNbk5gvdZaJeUFZaOU29yNkjWIJkwnFn457RcaPh"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2359,
+      "output_tokens": 91,
+      "candidate_tokens": 21,
+      "cache_read_input_tokens": 15884,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_IL8ra4mHG4vDxdIPhJ7fwQ0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Very normal around 20 months — big language leaps and separation awareness can wake them up right in the middle of the night.\n\nTonight, try keeping the check-in brief and boring: a quick pat and the same calm phrase, without picking them up or turning on lights.",
+        "citations": null,
+        "_gemini_signature": "EtYLCtMLAVjVB3tg+CWAeuR5AiGCRTajKRfvNpqglnwefqq6Qo7BdoR1VrQ5pm58iDpmDSHPltHrAbBbTXC4o188kPEk9+efc5ak5XijngaJ+Wum11bLbHhwRE3CuQ9uE9F/fh488M/CU1AdRtbscZcyac9tTU21kctp8wyPyQdTMwhjCkyNjydUstQHWU1cHmAL8dS9DCtXEZouE6DocG/2R5QBybc8/Nq/3AwyG1kO5L+cnhd83xmlx2Wvbm70V12R0YV1q1nKEkP9G9Ab3Kd/N/Und4Q2EOOVoIqTEGAwn7vIzBfLPzGBfmMzM1roumdVoZy6TBmMKOUzoLHeZngSdpy7BgxW7R2nxZHE4y5n0vRxXd0tId9RXjsT0v7hxNAN/Mi9jNSoVd9Dbq3rqv/2L9S04bMdCMS8WPFH7P1TdmvZn8yzaV+sQ0jiMFQZiC7BvziV3GPpa1DvzV4F1iSM8g09iaAUXXulTHlWf7KfeI2PSQDGjWEmb4VgTf1QoDet7C/p8rZN6AB878NCw6pdVtlxpsXANKuxsq0aTPbPInPjpeLaZGEXQKhxJvizkZ47XrwnUzew8Q1zPqW4kaecSPO7b027d4e+Q7J3ePEH/bP+kQlj045Cvtm7CKhUq7Rl1FuZ4vMgL6CSDWNrIvAcB0iL97S1n6bVDxZDTtEocRV2NJPz6AdcIQfxx6frzqaFKFk1t/4/4pKu/eIFiuFKjo/Vrv4zLmciwEhgcQyxoVjLc8Hg1DnrAuAXJyCnSOIo6dwSkDyclqRppInGIMmS/sIJ6bu88pAX3QatUnR9jEeeiiQlBCDcEK6dImr7s+Oqhcni9Reu4jU73DQn6nkhcQk3u6vAfhV0tu9oHsDsu9mYqfZo7CGcPZy0K+RBgOEag+zP5sL+NTzRYniAXfvH4NKRKJIFWytq7ejSxKFAeDySPne0nR5Xyq5RpFkBCRqLImt0KaHVMlSXMNigBebmMQPvRs3t5Lq7V0B+uctrjQc2c84qYYRCKicq8fVRCBTjBPxjESxoDVytvtdz14TLJUyNEbSmgXcDE0KyOy1PZK24RSbBBkiiuhnoWs/U/S1XMeoMOEQ3MrAgS3oRpb1F5IqKC2mzvrWVdKe495MoR2s511nwhd7CMrWpbOF+qbIf1xmxyKKVzUYHXRtykv1U0FQxxAmqwSDeUJAVpbyw58rofc031CMCZdT3Wy2kai73wHCDYe4AHuVkQH30UdTS0+UEEYLs+SrOVwdU5d0QUb2g0coKg2NmBAVJgeCzNu6lXngtlW0lyaSVtu4meTnDYWEyWEUkWUdUqRjU3uUq0+KB0rxonC5o7mWQWFY2fCESkwKSOVyIhG+ofCLcCgA6EwgbYrSUXkdJy6EGt+e3ZqP4kq1Xuzc8UPgNZPhGOBY1IjwCWtRJ5fwXi+KPhssm4nMPyhlogiqkF8mAnaM+7VFzuqCQ3nY20YHbJDHxz/PCINO6ZgXCR1ofiUs+L7ExRlWQwtef8LslcOe9g8WV2D3frKfsckwk8GhzCSGLuI8doLa1x8OEymVjklc22XvIW5+Aq5O5blSqKlB9y762Aunx18mO1rZri712lq9B01UKIgm/lHRTHULghgfr25okByy8xmU2/8vhvQkZYHMCEABXYWkVm0DSCWjYq2CI7wVDCH7Y9GSDhWqrdLLMQoGJbsxsLhV/44c2+IC24LZSW5LUzQWlvYzA3ett05mY1MU9eH3IVCtpQT9MRoR+tYUZIJF9uERLMkXmzftyJ5YuAlkh+H7Rv5+2G+Sem7mpvqWPn+wCAmDAiuZOkKQeUugQa9MPW2N2+Lg4QJzJwtadFbn1a4WPmZcSCfBJd7HrOafiFQdv4yoCHyKlKsxEibEIhlUBNgc13DVZ+P9K+lStv2zfinimTBzllHkRDWxIEhJL7jqDyMSjmbqmBUQ9x8g35W3QB7qBh01uy8q4cNDvWyBskpNn9ENikFonKV2ozRc/zobVFgzn"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2066,
+      "output_tokens": 407,
+      "candidate_tokens": 58,
+      "cache_read_input_tokens": 16651,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

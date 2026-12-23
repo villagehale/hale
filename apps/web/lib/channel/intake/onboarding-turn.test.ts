@@ -206,6 +206,34 @@ describe('onboarding capture', () => {
     expect(merged).toEqual([{ name: 'Maya', ageMonths: 60, agePrecision: 'years' }]);
   });
 
+  it("puts kids' names that come with their ages on the unnamed kids already stored", () => {
+    const merged = mergeChildFacts(
+      [
+        { name: null, ageMonths: 60, agePrecision: 'years' },
+        { name: null, ageMonths: 96, agePrecision: 'years' },
+      ],
+      [
+        { name: 'Maya', ageMonths: 60, agePrecision: 'years' },
+        { name: 'Noah', ageMonths: 96, agePrecision: 'years' },
+      ],
+    );
+    expect(merged).toEqual([
+      { name: 'Maya', ageMonths: 60, agePrecision: 'years' },
+      { name: 'Noah', ageMonths: 96, agePrecision: 'years' },
+    ]);
+    const twins = mergeChildFacts(
+      [
+        { name: null, ageMonths: 84, agePrecision: 'years' },
+        { name: null, ageMonths: 84, agePrecision: 'years' },
+      ],
+      [
+        { name: 'Ava', ageMonths: 84, agePrecision: 'years' },
+        { name: 'Zoe', ageMonths: 84, agePrecision: 'years' },
+      ],
+    );
+    expect(twins.map((child) => child.name)).toEqual(['Ava', 'Zoe']);
+  });
+
   it('keeps a second age the text stated when the model returned only one child', () => {
     const kept = addAgesTheTextStated(
       [{ name: null, ageMonths: 25, agePrecision: 'months' }],

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_lggsa6m9JciH1sgP6_a1mAw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Since it's Thanksgiving Day, places may be closed or on holiday hours, so it's worth checking before you head out.\n\nToddler story time is listed for Thursdays at 10:30 a.m. for ages 18 months to 3 years, free, on Willow Branch Library's events page. [link-ce743d] Little Movers drop-in is also listed for Thursdays 9:30 to 11:30 a.m. for ages 1 to 4, free, on Riverbend Community Centre's program page. [link-c6988f]",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2282,
+      "output_tokens": 584,
+      "candidate_tokens": 136,
+      "cache_read_input_tokens": 15668,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

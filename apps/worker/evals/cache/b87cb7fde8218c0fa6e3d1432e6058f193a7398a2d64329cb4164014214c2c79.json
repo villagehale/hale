@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_VuAra5K5LO2lo_UP5svCKQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Halton Hills Public Library, Georgetown branch is open 9:30am to 8:30pm today. Regular hours today, no holiday closure listed. [link-f398cd]",
+        "citations": null,
+        "_gemini_signature": "EtkKCtYKAVjVB3uX3P7djUyfKU9jpCy4K2TdhidAJOoqaU5QXaye+H9PREWHnjPifKYGdI3gawPMQqCFnckNOU4PbGNuRfpFtSOfX9L4fMOfpURSyVDQ7SmGYd6H+AoiGSEJNpUY4pQ1CFmmjVSj6LirWPdk9kqaKLg4eiYqupgjgGiTu4417xz9zFKCZpzvdlb/r8eVQkjZKgQfsMODypupFya52VbpuYOqvZ+rG/iRa+RqprSTUou+cn1jVdEnjseUZK1bNya/exKdcCw+KANWsuxxc0Q8Xwww51cgEDO+ycCPlpx62u8OAm++HwdaDXPCXUQrBqCRchlaW5vwgt3sgaY/FkZiRuwPw5rJb199NA+g0EV+9fC/f1uQY6JYVIA6836UuWOvuOIJnAe6jfY8CmkW8jk68D8NpYrFkKlRvDjU4v4quKDGKNjfxL2k4g4R1Ml54c9C8DO+fIN5R2rzYa0/CrTju6Pu/lHLXDl0rY7FLWiGoqVgMkd0JEa0im7JJgXaAo1qPXUPUmE4V77fRRmC4R08duQPAF+vu2KSywlYUmbmaKqUCOd1/iKDgxSCcCL0ipa8J5wGyyI+cOt2je2aATbXgR+ME9oSD9EosYwFj7uN6w5P7IYIPiIFrFB0a1fprKoeLj73L6C5x3YjSxA6D12RIgo+mFMYi58BCAE1JI+7oBOdVWZ4MT7TuEsvv7vK7SNGQoER7WNeMljZ3lZY1fnnpyKZpONi5igTcymm8KmTgQ4nk64/d2pyEwp7BFeS8e/FtAzdZvvRRey7mYA1O1fhGT2GV6fucjVThqB60MqxHDa0WT1GpkDlOYNy3jnSd5LX2ytcrpRBiDM8RZTFzo08yqdZOQPqWferZ/5lUWLKR71m6GmvLsfrrWNnL1j01JbqjisYfKtO14V6VUGaSjQzjeNo6Ky199wHhHPt8OVQHB/6eWLJusDC9gckZkJn8+egd4FNzEKVqC4azNX0E1j8ceVSiWZvT+aDy3FgaCSmeZT+netePmOIPA5nosi2giMCrYCVyRRNQOPWFjPUaU2Y9Tp+W/xDU6Rr1iFQOfuz+JKeos6+8fVeMzTZ9QFsSegSfERka5i47vBAVLwF8BmdIVbFgVIt25WwmHn2wd5+oZchApIAua2OCJ+Bkeb4ZewrllBe1x0R1IxYyZ9KB5Vu9fLioYwdxyP49JAocVplwD6NueMGHMko+GkgOw4qOtQutZwFVGR/4KT5tp+Lpbe981UzT/x7BGs6TmpUJdy4YBzvuJJcw3byfYlaLhmT2b30XNKXyM0SNZbYmsVpaWrL/1VbBKnKqcyXh5M3idcx8Ipij7MUXdj7+dGZtXspMiXNR54T6eLVRp/Jxl/H8rGkiOFcUK0kbbhpTb6Jg9H8DIKWh5y5ggo1JS3MjNFerZ0+MdBKQ1grLNNCTHGaiTpniKResK5Ej1wJF+bOllfhRloERSPW9RJvgutcCZss3eTibZ7EfNZ8Rk9diLsSA+AoB6y7oG50ojl/WpCSYPRSuYAJSOsYttIL7X5XKgU513Pia5rJKQlWAdjG8PaO0fA+eX+pAk0QUD/wdO8/uFUGzhh7YQ482IHl0MivfBkGGVEXCVvO7onMF83s6ipSEPq5QJ59wPB5kPLrfGoIQ4Lq8EUKuCUpOSEege3eibTpqS1OKHKks5cfl2Y333fwvpLhvRN1q0edxU93l3YOG8ItdaF+KlOTHirL2jJrGtBGtCC57oFXMWgSKReDWZGuB9FqwGbWuC0iy/nOXlExJlVAeBs3cpRgmwz/KyFQHsVYwH7g0acRLBefbXkxh8HT7Iu9r6ZkDA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2065,
+      "output_tokens": 361,
+      "candidate_tokens": 44,
+      "cache_read_input_tokens": 16483,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2379
+}

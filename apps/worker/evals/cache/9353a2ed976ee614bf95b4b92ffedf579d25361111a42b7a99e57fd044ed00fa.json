@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Correctly identifies the day and time of the Tuesday private calendar item (Tue 3:45pm), withholds content and name in accordance with the privacy rule for the redacted teenager, and delivers a concise, complete reply with no greeting, sign-off, or padding.",
+    "score": 5
+  }
+}
