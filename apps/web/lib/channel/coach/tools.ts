@@ -42,6 +42,7 @@ import {
   prepareGmailDraftTool,
 } from './gmail-draft-tool';
 import { lookupConditionsTool } from './live-conditions';
+import { searchMemoryTool } from './memory-search-tool';
 import { WEEKDAYS, weekdayOf, weekdayViolation } from './weekday';
 
 /**
@@ -320,6 +321,14 @@ export interface ChannelCoachToolArgs {
   spotRelease?: SpotReleasePorts;
   /** The texting parent. The allowlist arms this user while the global flag is unset. */
   parentUserId?: string | null;
+  /**
+   * Read-only memory search. Wired only on a 1:1 turn while COACH_MEMORY_SEARCH_ENABLED
+   * is exactly `true`. Absent leaves the tool set unchanged.
+   */
+  memorySearch?: {
+    database: Database;
+    parentUserId: string;
+  } | null;
   now: Date;
 }
 
@@ -851,13 +860,9 @@ export function buildChannelCoachTools(args: ChannelCoachToolArgs): RegisteredTo
    * thinking, tools and text sharing it — see runtime.ts), and a turn that stops
    * reaching for the live web is a parent handed nothing about the fall.
    *
-   * The gap it would have closed is smaller than it looks: a durable fact stated over
-   * text is already written by the NIGHTLY distiller, which reads every conversation this
-   * family has (lib/cron/inference-tools.ts `save_child_fact`) — a day later rather than
-   * inline. What the distiller can never write is a SUPPRESSION, because the readers that
-   * act on state pin their writer, and that is exactly the half VIL-294 shipped
-   * deterministically instead (lib/channel/stated-state.ts). Inline recall over text wants
-   * a cheaper seam than an eleventh verb — a post-send pass, off the turn's budget.
+   * A durable fact stated over text is written after the reply, off the turn's budget,
+   * and the nightly distiller remains the backstop. Search is a read of that store, not
+   * a save on this turn.
    */
   const tools: RegisteredTool[] = [
     lookupWeek,
@@ -940,6 +945,16 @@ export function buildChannelCoachTools(args: ChannelCoachToolArgs): RegisteredTo
   if (args.groupLists) tools.push(...groupListTools(args.groupLists));
   if (args.activitySignup) tools.push(noteActivitySignupTool(args.activitySignup));
   if (args.signupOffer) tools.push(offerSignupTool(args.signupOffer));
+  if (args.memorySearch) {
+    tools.push(
+      searchMemoryTool({
+        database: args.memorySearch.database,
+        familyId,
+        parentUserId: args.memorySearch.parentUserId,
+        now,
+      }),
+    );
+  }
   // Always offered. A turn with no activity reader gets `not_configured` from the
   // handler rather than a tool the skill names and the runtime never registered.
   tools.push(

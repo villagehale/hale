@@ -208,6 +208,7 @@ import {
   localDayContext,
 } from './local-day';
 import { familyLocalNow } from './local-now';
+import { augmentCoachSkillForMemorySearch, coachMemorySearchEnabled } from './memory-search-tool';
 import { appendNoGroupRelaySkill, group1to1NoGroupRelayEnabled } from './no-group-relay';
 import { withinBudget } from './optional-read';
 import {
@@ -1169,6 +1170,16 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         };
       }
       if (groupKat) skillForTurn = await appendGroupKatVoice(skillForTurn);
+      // Search rides only a 1:1 turn the flag lit. The addendum is an extra after the
+      // cached prefix. Dark turns keep the skill bytes the recordings use, and the
+      // brief in context stays the memory that turn already had. Kat reply still
+      // rides after every other note, so it stays the last thing the model reads.
+      if (turn.audience !== 'group' && coachMemorySearchEnabled(turn.familyId)) {
+        skillForTurn = augmentCoachSkillForMemorySearch(
+          skillForTurn,
+          await loadCronSkill('coach-memory-search'),
+        );
+      }
       skillForTurn = augmentCoachSkillForBubbles(skillForTurn, katReply);
       if (photoFacts) {
         Object.assign(context, {
@@ -2431,6 +2442,10 @@ export function productionChannelCoachPorts(database: Database): ChannelCoachPor
             revokeAutonomyForKind({ ...input, policyVersion: POLICY_VERSION }, database),
         },
         parentUserId: turn.parentUserId,
+        memorySearch:
+          turn.audience !== 'group' && coachMemorySearchEnabled(turn.familyId)
+            ? { database, parentUserId: turn.parentUserId }
+            : null,
         now: turn.now,
         activitySignup: midActivitySignupToolEnabled()
           ? {

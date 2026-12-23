@@ -16,7 +16,7 @@ Deleting a family cascades these rows. Deleting a fact cascades its aliases.
 
 Each Ask Hale and SMS turn receives `memoryBrief`: a bounded text block (1,800 characters) of high-confidence live preferences, logistics, relationships, autonomy, open promise kinds (`workstreams:`), and digest lines. Medical values, receipt keys (`health_checkpoint:`, `registration_outcome:`), and any fact attributed to a 13+ child are left out. A digest older than its freshness window is labeled `stale`. If the read fails, the brief is `unavailable` and empty — the turn does not invent a replacement. With `WORKSTREAMS_ENABLED` exactly `true`, the same text gains one `active_workstreams:` section (700 characters, at most six jobs) after that budget. The skills already say to read `memoryBrief`; there is no parallel workstream field on the turn.
 
-Search tools on Ask Hale are read-only except `save_memory` (a parent statement or correction, which supersedes the prior row) and `forget_memory` (retires a row). Forgotten rows leave the brief and default search. History is a separate call. SMS does not get those tools; it only sees the brief.
+Search tools on Ask Hale are read-only except `save_memory` (a parent statement or correction, which supersedes the prior row) and `forget_memory` (retires a row). Forgotten rows leave the brief and default search. History is a separate call. SMS sees the brief on every turn. While `COACH_MEMORY_SEARCH_ENABLED` is exactly `true`, a 1:1 SMS turn may also call `search_memory`, which reads that family's facts, digests, episodes, and the conversation this parent may see, and writes nothing. A group turn does not get that tool.
 
 ## Flags
 
@@ -27,6 +27,8 @@ Both default off.
 | `MEMORY_DIGEST_APPLY` | Must be exactly `true`. Anything else, including `true` with a trailing newline, stays observe-only. |
 | `MEMORY_DIGEST_FAMILY_ALLOWLIST` | Comma-separated family ids. Apply does nothing unless this is non-empty, and then only those families are written. The one exception is the whole value `all-families`, byte for byte: every family is written, later sign-ups included. With a space, a newline, another case or a comma it is an id no family has, so nobody is written unless real ids are listed beside it. |
 | `WORKSTREAMS_ENABLED` | Must be exactly `true`. Anything else, including `true` with a trailing newline, leaves extraction, writes, the prompt block, and the check-back sweep off. |
+| `POST_REPLY_MEMORY_EXTRACT_ENABLED` | Must be exactly `true`. After a Linq reply, Gemini extracts durable family facts with the nightly distiller's save checks. Off, only the nightly distiller writes those facts. |
+| `COACH_MEMORY_SEARCH_ENABLED` | Must be exactly `true`. A 1:1 SMS coach turn may call `search_memory`. Off, the SMS skill bytes stay the ones the eval recordings use. |
 
 Observe mode writes an audit row (`memory_digest_planned`, `applied: false`) when a digest would be added or updated. It does not insert digest or alias rows and does not close facts.
 

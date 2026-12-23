@@ -227,6 +227,10 @@
     "file": "coach-local-day.md",
     "sha256": "006ecb2d40fb7b5ed84479a66b384b4481cc09941fd661139af25c2327a90200"
   },
+  "coach-memory-search.md": {
+    "file": "coach-memory-search.md",
+    "sha256": "0b4a2ca698d0747d648089c1998a3f430965ec485fc35ba02b5f4ef3a618d41c"
+  },
   "coach-nearby-find.md": {
     "file": "coach-nearby-find.md",
     "sha256": "dc699d224aca4924699a2c2497ab07774e68984f71e199f9f139470c8dd8c246"
@@ -370,6 +374,10 @@
   "extract-coparent-duty.md": {
     "file": "extract-coparent-duty.md",
     "sha256": "8fdf3208e62c7dab9bafd00eb64ac6368e522831169de1cd3593dd790f47a3dd"
+  },
+  "extract-family-facts.md": {
+    "file": "extract-family-facts.md",
+    "sha256": "db4c5517d75f85c65fec758155e3e768e376c600c13877bff4413e8918cb1f42"
   },
   "extract-social-spot.md": {
     "file": "extract-social-spot.md",

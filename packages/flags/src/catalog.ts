@@ -117,6 +117,9 @@ export const FLAGS = [
   // The probe runs a real coach turn and reads the model's reply. Default off
   // and env-only: the cadence and the spend wait on Barton. Off, the inbound
   // canary still answers with reply: null. PostHog cannot light it.
+  // Read-only SMS memory search. Exact `true`. Env-only: PostHog must not add a
+  // tool, and a dark turn keeps the skill bytes the eval recordings use.
+  exact('coach-memory-search', 'COACH_MEMORY_SEARCH_ENABLED', { envOnly: true }),
   exact('coach-path-canary', 'COACH_PATH_CANARY_ENABLED', { envOnly: true }),
   exact('cold-start-ladder', 'COLD_START_LADDER_ENABLED'),
   exact('coparent-duty-asks', 'COPARENT_DUTY_ASKS_ENABLED', {
@@ -263,6 +266,10 @@ export const FLAGS = [
     allowlistMode: 'narrow',
   }),
   exact('plan-ops-stop', 'PLAN_OPS_STOP_ENABLED', { envOnly: true }),
+  // After a Linq reply, Gemini extracts durable family facts. Exact `true`.
+  // Env-only: PostHog must not start a model call on every reply. The nightly
+  // distiller stays the backstop while this is off.
+  exact('post-reply-memory-extract', 'POST_REPLY_MEMORY_EXTRACT_ENABLED', { envOnly: true }),
   // VIL-756. A parent's take-back whose run may have submitted is never called cancelled.
   // Exact `true`. Env-only: the plan sweep reads it with no family id.
   exact('registration-take-back-unverified', 'REGISTRATION_TAKE_BACK_UNVERIFIED_ENABLED', {

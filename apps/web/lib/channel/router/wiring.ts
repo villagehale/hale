@@ -78,6 +78,7 @@ import {
 } from '~/lib/integrations/email-alert-offer';
 import { createOfferReceiptWriter } from '~/lib/integrations/offer-receipt';
 import { familyMemoryKindsHandler } from '~/lib/memory/handler';
+import { memoryExtractClient, rememberFamilyFactsTurn } from '~/lib/memory/turn-extract';
 import { rememberWorkstreamTurn, workstreamExtractClient } from '~/lib/memory/workstream-extract';
 import { HOT_SMS_CLIENT_OPTIONS, activityClient, budgetedAnthropic } from '~/lib/pipeline/client';
 import { getQueue } from '~/lib/queue';
@@ -976,6 +977,13 @@ export function channelRouterDeps(database: Database): ChannelRouterDeps {
         database,
         ...input,
         client: workstreamExtractClient(),
+      });
+    },
+    rememberFamilyFacts: async (input) => {
+      await rememberFamilyFactsTurn({
+        database,
+        ...input,
+        client: memoryExtractClient(),
       });
     },
   };
