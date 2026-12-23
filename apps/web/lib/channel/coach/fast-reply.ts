@@ -77,7 +77,7 @@ export function fastReplyRouteEnv(
  * would spend the rest of the 180s on the first provider. The Gemini attempt is
  * short enough to fail over inside the fast-reply budget. Bedrock then gets its
  * own window. Gemini retries transient errors when the remaining budget can
- * hold the backoff; a timeout still fails over to Bedrock.
+ * hold the backoff. A parent-reply timeout retries Gemini once, then Bedrock.
  */
 export function createFastReplyClient(options?: {
   fetch?: typeof fetch;
