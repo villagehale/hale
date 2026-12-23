@@ -16,8 +16,12 @@ import { WEEK_FIND_SUBJECT } from './first-touch-find';
  * absent is logged and named `not_configured` (rule #11). A search that does
  * not return inside the budget is `pending`: the reply says it is looking,
  * and the caller writes an activity_followup so the look is owed.
+ *
+ * A keyword catalog is walked live, page by page. Dance is dozens of pages;
+ * the old 8s window returned before later pages, so a too-far reply only saw
+ * the first name-ordered slice.
  */
-export const NAMED_FIND_BUDGET_MS = 8_000;
+export const NAMED_FIND_BUDGET_MS = 40_000;
 
 export interface NamedFindResult {
   status: 'picks' | 'empty' | 'pending' | 'unavailable' | 'not_configured' | 'refused' | 'outside';
@@ -48,6 +52,32 @@ export function namedFindLine(pick: ActivityPick): string {
     ...(pick.alternative ? { alternative: pick.alternative } : {}),
     ...(page ? { ref: linkRef(page) } : {}),
   });
+}
+
+const findLocateCache = new Map<string, Promise<{ lat: number; lng: number } | null>>();
+
+function cachedFindLocate(
+  town: string,
+): (label: string) => Promise<{ lat: number; lng: number } | null> {
+  return (label) => {
+    const key = `${town}\n${label.trim().toLowerCase()}`;
+    const hit = findLocateCache.get(key);
+    if (hit) return hit;
+    const pending = (async () => {
+      const bias = town || label;
+      const venue = await geocodeVenue(label, bias);
+      if (venue) return { lat: venue.lat, lng: venue.lng };
+      const area = await geocodeArea(label);
+      if (area) return area;
+      if (town && label !== town) return geocodeArea(town);
+      return null;
+    })().then((point) => {
+      if (!point) findLocateCache.delete(key);
+      return point;
+    });
+    findLocateCache.set(key, pending);
+    return pending;
+  };
 }
 
 function fromPicks(picks: readonly ActivityPick[], subject: string | null): NamedFindResult {
@@ -161,15 +191,7 @@ export async function runNamedFind(input: {
       ...(input.near?.trim() || town
         ? {
             near: input.near?.trim() || town,
-            locate: async (label: string) => {
-              const bias = town || label;
-              const venue = await geocodeVenue(label, bias);
-              if (venue) return { lat: venue.lat, lng: venue.lng };
-              const area = await geocodeArea(label);
-              if (area) return area;
-              if (town && label !== town) return geocodeArea(town);
-              return null;
-            },
+            locate: cachedFindLocate(town),
           }
         : {}),
       ...(toronto && !unnamed
