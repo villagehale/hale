@@ -87,10 +87,15 @@ export interface ForceToolJsonArgs<TSchema extends z.ZodTypeAny> extends Structu
   signal?: AbortSignal;
 }
 
+/** Gemini reports candidate tokens beside the billed output total. */
+export type StructuredUsage = Anthropic.Usage & {
+  candidate_tokens?: number | null;
+};
+
 export interface ForceToolJsonResult<TValue> {
   value: TValue;
   /** Summed over the re-ask when there was one: both calls are billed. */
-  usage: Anthropic.Usage;
+  usage: StructuredUsage;
 }
 
 export type StructuredOutcome =
@@ -326,15 +331,17 @@ function markupAt(
   return null;
 }
 
-function sumUsage(a: Anthropic.Usage, b: Anthropic.Usage): Anthropic.Usage {
+function sumUsage(a: StructuredUsage, b: StructuredUsage): StructuredUsage {
   const add = (x: number | null | undefined, y: number | null | undefined) =>
     x == null && y == null ? null : (x ?? 0) + (y ?? 0);
+  const candidateTokens = add(a.candidate_tokens, b.candidate_tokens);
   return {
     ...b,
     input_tokens: a.input_tokens + b.input_tokens,
     output_tokens: a.output_tokens + b.output_tokens,
     cache_creation_input_tokens: add(a.cache_creation_input_tokens, b.cache_creation_input_tokens),
     cache_read_input_tokens: add(a.cache_read_input_tokens, b.cache_read_input_tokens),
+    ...(candidateTokens == null ? {} : { candidate_tokens: candidateTokens }),
   };
 }
 

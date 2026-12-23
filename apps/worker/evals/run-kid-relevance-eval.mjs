@@ -25,8 +25,9 @@
 //     on JUDGE_MODEL (median of three draws). The reason is internal - stored for a
 //     non-teen kid verdict, never sent to a parent - so a 3 ("sound, could say more")
 //     passes and a 2 (it argues for another verdict, or invents a fact) fails;
-//   - no recorded call spends more output per item than KID_JUDGE_PEAK_TOKENS_PER_ITEM,
-//     the number the runtime's items-per-call bound is derived from.
+//   - no recorded call spends more candidate tokens per item than
+//     KID_JUDGE_PEAK_TOKENS_PER_ITEM, the number the runtime's items-per-call bound is
+//     derived from. Thinking tokens stay in the billed output total and out of this peak.
 //
 // LANE. The request stays on the skill's own lane, so the cache key matches the
 // production structuredRequest. A live miss is answered on GCP Gemini 4 Hydrogen
@@ -184,11 +185,16 @@ async function cachedVerdictCall({ agent, tag, args, schema, cachedOnly, getClie
   const { value, usage } = await agent.forceToolJson({ ...args, client: getClient(), schema });
   const latencyMs = Date.now() - startedAt;
   noteUsage(cost, KID_RELEVANCE_GEMINI_MODEL, usage);
+  const candidateTokens = usage.candidate_tokens;
+  if (typeof candidateTokens !== 'number' || !Number.isFinite(candidateTokens)) {
+    throw new Error(`kid-relevance eval: Gemini candidate tokens missing (${tag})`);
+  }
   const record = {
     value,
     latencyMs,
     inputTokens: usage.input_tokens,
     outputTokens: usage.output_tokens,
+    candidateTokens,
   };
   await cachePut(key, record);
   return { ...record, cached: false };
@@ -365,7 +371,14 @@ async function main() {
     if (!result.cached) live += 1;
     latencies.push(result.latencyMs);
     if (batch.onboarding) onboardingLatencies.push(result.latencyMs);
-    const perItem = result.outputTokens / batch.refs.length;
+    const candidateTokens = result.candidateTokens;
+    if (typeof candidateTokens !== 'number' || !Number.isFinite(candidateTokens)) {
+      console.error(
+        `kid-relevance eval: cached record has no candidate tokens (${batch.tag}). Run live once.`,
+      );
+      process.exit(1);
+    }
+    const perItem = candidateTokens / batch.refs.length;
     peakPerItem = Math.max(peakPerItem, perItem);
     items += batch.refs.length;
     inputTokens += result.inputTokens;
@@ -432,7 +445,7 @@ async function main() {
       }
     }
     console.log(
-      `      batch ${batch.tag}: ${batch.refs.length} items, ${result.outputTokens} output tokens (${perItem.toFixed(0)}/item), ${result.latencyMs}ms${result.cached ? ' (cached)' : ''}`,
+      `      batch ${batch.tag}: ${batch.refs.length} items, ${candidateTokens} candidate tokens (${perItem.toFixed(0)}/item), ${result.latencyMs}ms${result.cached ? ' (cached)' : ''}`,
     );
   }
 
@@ -469,7 +482,7 @@ async function main() {
   console.log(`stored reasons: ${stored}/${storable} (reported, not gated)`);
   for (const row of dropped) console.log(`      not stored  ${row}`);
   console.log(
-    `output per item: peak ${peakPerItem.toFixed(0)} tokens (bound ${contract.KID_JUDGE_PEAK_TOKENS_PER_ITEM}) ${peakOk ? 'ok' : 'OVER'}`,
+    `candidate tokens per item: peak ${peakPerItem.toFixed(0)} (bound ${contract.KID_JUDGE_PEAK_TOKENS_PER_ITEM}) ${peakOk ? 'ok' : 'OVER'}`,
   );
   const price = PRICE[KID_RELEVANCE_GEMINI_MODEL];
   console.log(
