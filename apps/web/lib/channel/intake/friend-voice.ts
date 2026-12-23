@@ -3081,9 +3081,10 @@ export type FriendJudgeRefusal = {
 /**
  * A parent question on the Google ask is answered before any offer is repeated.
  * The model says whether they asked (`parentQuestion`) and writes the answer
- * (`questionAnswer`). The answer is the first bubble. An offer, if there is one,
- * is a later bubble. No word list: the check is the model's own field, and that
- * the reply contains it first.
+ * (`questionAnswer`). The answer comes first. It may span the opening bubbles,
+ * because a short bubble can hold only part of it. An offer, if there is one,
+ * comes after the answer. No word list: the check is the model's own field, and
+ * that the reply finishes that answer before it asks.
  */
 export function googleAnswerMiss(
   body: string,
@@ -3098,9 +3099,21 @@ export function googleAnswerMiss(
   if (provided && answer.length === 0) return 'answer_missing';
   if (provided && /[?\uFF1F\u061F]/u.test(answer)) return 'answer_asks';
   const first = splitBlankLineBubbles(body)[0] ?? '';
-  if (provided && !first.includes(answer)) return 'answer_not_first';
+  if (provided && !answerFinishesBeforeAsk(body, answer)) return 'answer_not_first';
   if (!provided && (first.length === 0 || /[?\uFF1F\u061F]/u.test(first))) return 'answer_missing';
   return null;
+}
+
+/** The answer may cross a bubble break. A question mark before it ends is asking first. */
+function answerFinishesBeforeAsk(body: string, answer: string): boolean {
+  const flat = (text: string) => text.replace(/\s+/g, ' ').trim();
+  const reply = flat(body);
+  const needle = flat(answer);
+  if (needle.length === 0) return false;
+  const at = reply.indexOf(needle);
+  if (at < 0) return false;
+  const questionAt = reply.search(/[?\uFF1F\u061F]/u);
+  return questionAt < 0 || questionAt >= at + needle.length;
 }
 
 export function judgeFriendReply(

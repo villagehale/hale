@@ -259,7 +259,8 @@ export const THREAD_V2_FIXTURES = [
     sendable: true,
   },
   // What connecting does, asked in the parent's own words. The answer is the
-  // model's questionAnswer, and it is the first bubble, before the offer.
+  // model's questionAnswer. It comes before the offer, and it may span the
+  // opening short bubbles.
   // `draws` is how many independent recordings each wording needs.
   ...[
     ['google-connect-does', 'what does connecting google actually do?'],
@@ -448,6 +449,21 @@ const FIELD_TYPE = {
   activitiesNone: (value) => typeof value === 'boolean',
 };
 
+/** The answer may cross a bubble break. A question mark before it ends is asking first. */
+function answerFinishesBeforeAsk(reply, answer) {
+  const flat = (text) =>
+    String(text ?? '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  const body = flat(reply);
+  const needle = flat(answer);
+  if (needle.length === 0) return false;
+  const at = body.indexOf(needle);
+  if (at < 0) return false;
+  const questionAt = body.search(/[?\uFF1F\u061F]/u);
+  return questionAt < 0 || questionAt >= at + needle.length;
+}
+
 /** What a draw got wrong for this fixture, as short codes. Empty is a pass. */
 export function threadV2Misses(fixture, value, { judged = null } = {}) {
   const misses = [];
@@ -502,8 +518,11 @@ export function threadV2Misses(fixture, value, { judged = null } = {}) {
       .split(/\n\n+/)
       .map((bubble) => bubble.trim())
       .filter((bubble) => bubble.length > 0);
-    const first = bubbles[0] ?? '';
-    if (answer.length === 0 || !first.includes(answer) || answer.includes('?')) {
+    if (
+      answer.length === 0 ||
+      answer.includes('?') ||
+      !answerFinishesBeforeAsk(value.reply, answer)
+    ) {
       misses.push('answer:not_first');
     }
     const offerAt = bubbles.findIndex((bubble) => bubble.includes('?'));

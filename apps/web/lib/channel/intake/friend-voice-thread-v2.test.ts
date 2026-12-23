@@ -436,6 +436,36 @@ describe('lit: the judge on the one-link ask', () => {
         },
       ),
     ).toMatchObject({ ok: false, reason: 'question', detail: 'answer_not_first' });
+    const splitAnswer =
+      'Google shares the whole inbox, but Hale only keeps kids\' stuff.\n\nDisconnect anytime.\n\nWant me to watch Gmail and the calendar?';
+    const wholeAnswer =
+      'Google shares the whole inbox, but Hale only keeps kids\' stuff. Disconnect anytime.';
+    expect(splitAnswer.split('\n\n')[0]?.includes(wholeAnswer)).toBe(false);
+    expect(
+      judgeFriendReply(splitAnswer, asked, {
+        linkAbove: true,
+        parentAsked: true,
+        offered: [...BOTH],
+        questionAnswer: wholeAnswer,
+      }),
+    ).toEqual({ ok: true });
+    const longAnswer =
+      'Google shares your whole inbox and calendar. Hale keeps only what is about the kids.';
+    expect(longAnswer.length).toBeGreaterThan(80);
+    const settledAnswer = settleLitWalkReply(
+      `${longAnswer}\n\nWant me to watch Gmail and the calendar?`,
+    );
+    expect(settledAnswer.settled).toBe(true);
+    expect(settledAnswer.text.split('\n\n')[0]?.includes(longAnswer)).toBe(false);
+    expect(settledAnswer.text.split('\n\n').every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(
+      judgeFriendReply(settledAnswer.text, asked, {
+        linkAbove: true,
+        parentAsked: true,
+        offered: [...BOTH],
+        questionAnswer: longAnswer,
+      }),
+    ).toEqual({ ok: true });
     expect(retryProblem('question', 'parent_asked')).toContain('one short bubble');
     expect(retryProblem('question', 'parent_asked', asked)).toContain('facts.access');
     vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
