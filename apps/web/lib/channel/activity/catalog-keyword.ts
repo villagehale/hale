@@ -1,3 +1,5 @@
+import { hasLinkShape } from '~/lib/format/link-shape';
+
 /** How many catalog words one search may use. More than this waits longer than it helps. */
 export const CATALOG_KEYWORD_LIMIT = 3;
 
@@ -44,7 +46,7 @@ export function acceptFindExclude(value: unknown): string | null {
   const trimmed = value.replace(/\s+/gu, ' ').trim();
   if (trimmed.length < 2 || trimmed.length > 80) return null;
   if (/[?？]/u.test(trimmed)) return null;
-  if (/https?:\/\//iu.test(trimmed)) return null;
+  if (hasLinkShape(trimmed)) return null;
   return trimmed;
 }
 

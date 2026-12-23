@@ -233,12 +233,10 @@ export function toSmsBubbles(raw: string, args: SmsReplyArgs & { bubbles: boolea
           args.children,
           args.now,
         );
-  const pieces = args.bubbles
-    ? closeFindWithQuestion(
-        bubblesWithPage(cited).filter((piece) => !/^[.,;:!?]+$/u.test(piece)),
-        urls,
-      )
+  const shaped = args.bubbles
+    ? bubblesWithPage(cited).filter((piece) => !/^[.,;:!?]+$/u.test(piece))
     : bodies;
+  const pieces = args.bubbles && urls.length > 0 ? closeFindWithQuestion(shaped, urls) : shaped;
   // The offer and the nearby count ride the last bubble that has words. A page is a
   // bubble of its own (E6), so when pages follow that bubble the tail goes out as the
   // final bubble rather than sharing one with an address.

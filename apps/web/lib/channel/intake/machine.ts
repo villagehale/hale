@@ -153,6 +153,7 @@ import {
   recordStopAgain,
   reenrolOnStart,
 } from './channel-state';
+import { attachCitedFindPages } from './cited-find-pages';
 import {
   cityOnlyAsCrossStreet,
   readColdStartAges,
@@ -223,7 +224,6 @@ import type { ReplyIntent, ReplyIntentReader } from './intent';
 import { keepKidActivities } from './kid-activity-facts';
 import { keepKidProfiles } from './kid-profile-facts';
 import { intakeAsksLiveOpening, intakeAsksLiveOpeningFor } from './live-registration';
-import { attachCitedFindPages } from './cited-find-pages';
 import { runNamedFind } from './named-find';
 import { type NumberOrigin, sourceCodeIsQr } from './number-origin';
 import {
@@ -4631,9 +4631,7 @@ async function friendColdTurn(
     asking: gap === 'coparent',
   });
   let owedSubject: string | null = null;
-  let catalogPages: { ref: string; url: string; title: string }[] = [
-    ...(progress.findPages ?? []),
-  ];
+  let catalogPages: { ref: string; url: string; title: string }[] = [...(progress.findPages ?? [])];
   let latestFindBody = progress.findBody;
   let findSearched = progress.findSearched === true;
   const coldFields = {
@@ -6229,8 +6227,6 @@ async function provision(
     outboundBody = mapUnsent ? '' : (friendOutbound(spoken) ?? '');
     if (outboundBody && namedFind) {
       outboundBody = attachCitedFindPages(outboundBody, findPagesFrom(namedFind));
-    } else if (outboundBody) {
-      outboundBody = attachCitedFindPages(outboundBody, []);
     }
     outboundBody = unseenBubble(sentBodies, outboundBody) ?? '';
     if (!connectorSent && outboundBody.trim().length === 0) askUnsent = unsentReason(spoken);

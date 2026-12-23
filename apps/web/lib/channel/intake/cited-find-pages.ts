@@ -15,6 +15,14 @@ export function attachCitedFindPages(
   pages: readonly { ref: string; url: string }[],
 ): string {
   const byRef = new Map(pages.map((page) => [page.ref.toLowerCase(), page.url]));
+  const markers = [...voiced.matchAll(REF_MARKER)];
+  // A reply that cites no known find page is left as written, aside from
+  // dropping a marker that matches no page. Tidying it would close a French
+  // space before "?" and rejoin paragraphs the send path already shaped.
+  if (!markers.some((match) => byRef.has(match[1]?.toLowerCase() ?? ''))) {
+    if (markers.length === 0) return voiced;
+    return voiced.replace(REF_MARKER, '').replace(/[ \t]{2,}/g, ' ');
+  }
   const paragraphs = voiced.split(BLANK_LINE);
   const bubbles: string[] = [];
   const seen = new Set<string>();
@@ -28,7 +36,10 @@ export function attachCitedFindPages(
     });
     const body = tidyCited(stripped);
     if (body && !PUNCTUATION_ONLY.test(body)) {
-      const split = splitTrailingQuestion(body);
+      // Split the closing question only when a page is going between the pick
+      // and that question. A reply with no cited page stays the sentences the
+      // model wrote.
+      const split = cited.length > 0 ? splitTrailingQuestion(body) : { lead: body, question: null };
       if (split.lead) bubbles.push(split.lead);
       for (const url of cited) {
         seen.add(url);
@@ -43,7 +54,8 @@ export function attachCitedFindPages(
     }
   }
 
-  return closeWithQuestion(bubbles).join('\n\n');
+  const placed = seen.size > 0;
+  return (placed ? closeWithQuestion(bubbles) : bubbles).join('\n\n');
 }
 
 function tidyCited(value: string): string {

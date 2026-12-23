@@ -26,7 +26,26 @@ describe('attachCitedFindPages', () => {
   });
 
   it('closes a space left in front of a period and drops a punctuation-only bubble', () => {
-    const voiced = 'Mondays 5:00-5:30 PM .\n\n.\n\nWant that one?';
-    expect(attachCitedFindPages(voiced, [])).toBe('Mondays 5:00-5:30 PM.\n\nWant that one?');
+    const voiced = `Mondays 5:00-5:30 PM . [${PAGE.ref}]\n\n.\n\nWant that one?`;
+    expect(attachCitedFindPages(voiced, [PAGE])).toBe(
+      ['Mondays 5:00-5:30 PM.', PAGE.url, 'Want that one?'].join('\n\n'),
+    );
+  });
+
+  it('leaves a reply with no cited page as the sentences the model wrote', () => {
+    const voiced = "I can't add them from here. Want me to connect your Gmail and calendar?";
+    expect(attachCitedFindPages(voiced, [])).toBe(voiced);
+    expect(
+      attachCitedFindPages('Ça passe par ta page Famille. Un rappel pour la piscine ?', []),
+    ).toBe('Ça passe par ta page Famille. Un rappel pour la piscine ?');
+  });
+
+  it('drops a marker that matches no page and leaves the sentences as written', () => {
+    expect(
+      attachCitedFindPages(
+        "Tiny Gym is on in the east end. [link-e7af1b]\n\nWhat's their name?",
+        [],
+      ),
+    ).toBe("Tiny Gym is on in the east end. \n\nWhat's their name?");
   });
 });
