@@ -1,0 +1,19 @@
+{
+  "value": {
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "claimsSaved": false,
+    "asks": true,
+    "language": "en",
+    "reply": "Totally fine, she's got plenty of time.\n\nBy the way, what should I call you?",
+    "activitiesNone": true,
+    "joinPointer": null
+  },
+  "latencyMs": 3335,
+  "usage": {
+    "input_tokens": 8778,
+    "output_tokens": 423,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "value": {
+    "claimsSaved": false,
+    "reply": "Got it, Maya is 6. There's Swim at the rec centre on Saturdays at 10:00.\n\nWhat classes or activities is Maya doing right now?",
+    "joinPointer": null,
+    "asks": true,
+    "connectorsOffered": [],
+    "parentQuestion": false
+  },
+  "latencyMs": 3351,
+  "usage": {
+    "input_tokens": 8794,
+    "output_tokens": 673,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

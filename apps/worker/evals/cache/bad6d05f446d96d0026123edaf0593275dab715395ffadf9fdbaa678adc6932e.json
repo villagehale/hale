@@ -1,0 +1,21 @@
+{
+  "value": {
+    "questionAnswer": "Yes, Google shares the whole inbox, but I only keep what's about the kids. You can disconnect anytime.",
+    "asks": true,
+    "parentQuestion": true,
+    "joinPointer": null,
+    "reply": "Yes, Google shares the whole inbox, but I only keep what's about the kids. You can disconnect anytime.\n\nWant me to watch your Gmail and calendar for the kids' stuff?\n\nGoogle shows an unverified app screen. Tap Advanced, then continue.",
+    "claimsSaved": false,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ]
+  },
+  "latencyMs": 3998,
+  "usage": {
+    "input_tokens": 8973,
+    "output_tokens": 799,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}
