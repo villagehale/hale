@@ -146,7 +146,7 @@ it('answers a music ask during the cold start with a listing, never a bare nothi
 
   await say('Hey Hale (via eemf)');
   await say('Toronto, 3');
-  expect(calls).toHaveLength(0);
+  expect(calls.length).toBeGreaterThan(0);
   await say('A');
   const before = transport.bodies().length;
   await say("I'm looking for music classes");
@@ -210,9 +210,10 @@ it('searches the activity they asked for, and not the classes they already take'
   await say('Hey Hale (via eemf)');
   await say('Toronto, 3');
   await say('A');
+  const callsBeforeDance = calls.length;
   const before = transport.bodies().length;
   await say('She does gymnastics and swimming but she would like dance');
-  const keywords = calls.flatMap((call) => [
+  const keywords = calls.slice(callsBeforeDance).flatMap((call) => [
     call.options?.toronto?.keyword,
     ...(call.options?.toronto?.keywords ?? []),
     call.query.subject,

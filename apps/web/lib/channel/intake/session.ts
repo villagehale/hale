@@ -315,6 +315,17 @@ export interface ColdStartProgress {
    * inbound or the morning nudge tries the map again before a later ask.
    */
   findDelivered?: boolean;
+  /**
+   * Pages for the finds stored in `findBody`. A later reply can cite a ref
+   * from those lines, and the send replaces the marker with this URL.
+   */
+  findPages?: { ref: string; url: string; title: string }[];
+  /**
+   * A live find already ran for this walk. Empty `findBody` after a finished
+   * search is not a reason to search again on every later turn. Pending stays
+   * unset so the next text can retry.
+   */
+  findSearched?: boolean;
 }
 
 /** How many times this ladder step was asked again after a non-answer. */
@@ -761,6 +772,8 @@ function decodeColdStart(value: unknown): ColdStartProgress | null {
     holdOffers?: unknown;
     findDelivered?: unknown;
     askOwed?: unknown;
+    findPages?: unknown;
+    findSearched?: unknown;
   };
   if (
     row.step !== 'pick' &&
@@ -792,7 +805,31 @@ function decodeColdStart(value: unknown): ColdStartProgress | null {
     ...(row.holdOffers === true ? { holdOffers: true } : {}),
     ...(row.findDelivered === false ? { findDelivered: false } : {}),
     ...(row.askOwed === true ? { askOwed: true } : {}),
+    ...(row.findSearched === true ? { findSearched: true } : {}),
+    ...(() => {
+      const findPages = decodeFindPages(row.findPages);
+      return findPages.length > 0 ? { findPages } : {};
+    })(),
   };
+}
+
+function decodeFindPages(value: unknown): { ref: string; url: string; title: string }[] {
+  if (!Array.isArray(value)) return [];
+  const out: { ref: string; url: string; title: string }[] = [];
+  for (const raw of value) {
+    if (!raw || typeof raw !== 'object') continue;
+    const row = raw as { ref?: unknown; url?: unknown; title?: unknown };
+    if (typeof row.ref !== 'string' || typeof row.url !== 'string') continue;
+    const ref = row.ref.trim();
+    const url = row.url.trim();
+    if (!/^link-[0-9a-f]{6}$/i.test(ref) || !/^https:\/\/\S+$/i.test(url)) continue;
+    out.push({
+      ref,
+      url,
+      title: typeof row.title === 'string' && row.title.trim() ? row.title.trim() : 'class',
+    });
+  }
+  return out;
 }
 
 function decodeFirstTouchPlace(value: unknown): FirstTouchPersisted['place'] {

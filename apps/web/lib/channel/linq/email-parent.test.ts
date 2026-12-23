@@ -261,7 +261,7 @@ describe('an iMessage from an Apple ID email', () => {
     await say(PREFILL, 'msg-hello');
     await say('Toronto, 3', 'msg-place');
     await say('A', 'msg-name');
-    expect(calls).toHaveLength(0);
+    expect(calls.length).toBeGreaterThan(0);
     const before = transport.bodies().length;
     await say('Anything in dance?', 'msg-dance');
 

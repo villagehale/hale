@@ -739,11 +739,16 @@ function acceptFindArea(raw: unknown): string | undefined {
 
 /** The numbered lines of a find, without their numbers. */
 export function linesOfFind(message: string): string[] {
-  return message
+  const rows = message
     .split('\n')
     .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  const numbered = rows
     .filter((line) => /^\d+\.\s+/.test(line))
     .map((line) => line.replace(/^\d+\.\s+/, ''));
+  if (numbered.length > 0) return numbered;
+  // Named-find lines are JSON fields, one class per line, with no leading number.
+  return rows.filter((line) => line.startsWith('{'));
 }
 
 /**
