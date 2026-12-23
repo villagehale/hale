@@ -32,6 +32,7 @@ export const signupTermsShownSchema = z.object({
         MaxAge: z.number().nullable(),
         MaxAgeMonths: z.number().nullable(),
         StartDateValue: z.string().nullable(),
+        asOf: z.enum(['start', 'today']).optional(),
       })
       .nullable(),
   }),

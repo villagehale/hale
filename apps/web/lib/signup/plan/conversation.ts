@@ -29,9 +29,10 @@ import {
 import { bindApproval } from '../terms/bind';
 import { boundWallClock } from '../terms/cart';
 import { type DobReader, acceptDobReading, createDobReader } from '../terms/dob-reader';
-import { ageFitFromRule } from '../terms/evaluate';
+import { ageFitFromRule, ageFitFromStored } from '../terms/evaluate';
 import { registrationPreflightEnabled } from '../terms/flag';
 import { priorChargeMayExist } from '../terms/prior-charge';
+import { rememberExactDobForChild } from '../terms/remember-exact-dob';
 import {
   type SignupTermsRead,
   type SignupTermsRow,
@@ -172,10 +173,38 @@ export async function runPlanAsk(
       ? await loadSignupTerms(database, { offerId: plan.offerId, familyId: input.familyId })
       : null;
   const terms = termsRead?.status === 'read' ? termsRead.row : null;
+  let declined: boolean | undefined;
+  const seatDeclined = async () => {
+    if (!deps.declineSeat) return false;
+    declined ??= await deps.declineSeat();
+    return declined;
+  };
   // A seat that may not authorize a sign-up answers no question about the child either.
-  if (terms && place.newest && !(deps.declineSeat && (await deps.declineSeat()))) {
+  if (terms && place.newest && !(await seatDeclined())) {
     const answered = await runDobTurn(database, input, deps, plan, terms);
     if (answered) return answered;
+  }
+  // A date volunteered after the offer, and not as the answer to Hale's date ask, is
+  // stored here so the yes and the later run can recompute the age fit.
+  if (input.body.trim() && !(await seatDeclined())) {
+    const child = await childAgeRow(database, input.familyId, plan.childId);
+    if (child) {
+      try {
+        await rememberExactDobForChild(database, {
+          familyId: input.familyId,
+          actorUserId: input.parentUserId,
+          child,
+          texts: [input.body],
+          now: input.now,
+          reader: deps.dobReader,
+        });
+      } catch (err) {
+        console.warn(
+          { reason: err instanceof Error ? err.name : 'unknown' },
+          'signup plan: birth date not stored',
+        );
+      }
+    }
   }
   const reader = deps.planReader ?? createPlanReader(() => resolveReplyClient(undefined));
   const reading: PlanReading | null = await reader.read({
@@ -192,7 +221,7 @@ export async function runPlanAsk(
     if (!boundBy) return 'unrelated';
     // The question may be whether Hale can pay the stated price, so the writer needs it. A
     // seat that may not authorize this sign-up is not told a price.
-    const statesPrice = terms && !(deps.declineSeat && (await deps.declineSeat()));
+    const statesPrice = terms && !(await seatDeclined());
     return reply(database, input, deps, plan, 'clarify', {
       question: reading.question,
       boundBy,
@@ -202,7 +231,7 @@ export async function runPlanAsk(
 
   const boundBy = binding(place.newest, reading.named);
   if (!boundBy) return stopped('plan_unnamed', plan);
-  if (deps.declineSeat && (await deps.declineSeat())) return groupSeatDeclined();
+  if (await seatDeclined()) return groupSeatDeclined();
   if (!binds(place, reading.named)) {
     return reply(database, input, deps, plan, 'clarify', {
       question: PLAN_ASK_BACK_QUESTION,
@@ -570,7 +599,7 @@ async function approveOnTerms(
     activityLabel: plan.activityLabel,
     choiceIds: reading.choiceIds,
     ageFit: shown.age.rule
-      ? ageFitFromRule(shown.age.rule, childFor(child), { now: input.now, timeZone })
+      ? ageFitFromStored(shown.age.rule, childFor(child), { now: input.now, timeZone })
       : 'unknown',
     taxBound: taxBoundFor(new URL(plan.registrationUrl).hostname),
     timeZone,

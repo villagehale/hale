@@ -36,6 +36,7 @@ import {
 } from '../payment-handoff/notice';
 import { AskOrderUnmarked, type AskedAbout, type SendStamp, askStamp } from '../store';
 import { boundPriceCents, writerTerms } from '../terms/ask';
+import { refreshSignupAgeFit } from '../terms/refresh-age-fit';
 import { someOfferHasTerms } from '../terms/store';
 import { childFirstName, parentTimeZone, replySessions } from './conversation';
 import { createProviderNoticeWriter } from './notice-writer';
@@ -180,9 +181,30 @@ export function createPlanNotifier(
       live && notice.holdExpiresAt
         ? Math.max(0, Math.ceil((notice.holdExpiresAt.getTime() - now.getTime()) / 60_000))
         : null;
-    const approved = notice.terms?.approved ?? null;
-    const terms = notice.terms
-      ? writerTerms(notice.terms.shown, { hold: approved?.hold ?? null })
+    let shown = notice.terms?.shown ?? null;
+    let approved = notice.terms?.approved ?? null;
+    let detail = notice.detail;
+    if (notice.terms) {
+      const refreshed = await refreshSignupAgeFit(database, {
+        offerId: notice.offerId,
+        familyId: notice.familyId,
+        childId: offer.childId,
+        parentUserId: notice.parentUserId,
+        registrationUrl: offer.registrationUrl,
+        now,
+      });
+      if (refreshed) {
+        shown = refreshed.shown;
+        approved = refreshed.approved;
+        // The run may have stopped on a stale age hold. If the stored age now fits,
+        // the notice does not say the age could not be confirmed.
+        if (detail === 'age_unconfirmed' && approved?.hold !== 'age_unconfirmed') {
+          detail = approved?.hold ?? detail;
+        }
+      }
+    }
+    const terms = shown
+      ? writerTerms(shown, { hold: approved?.hold ?? null })
       : notice.detail === 'terms_unreadable'
         ? TERMS_UNREADABLE_FACTS
         : undefined;
@@ -210,7 +232,7 @@ export function createPlanNotifier(
           refusal: null,
           run: {
             outcome: notice.outcome,
-            detail: notice.detail,
+            detail,
             confirmed,
             sessionLabel:
               notice.choiceIndex === null ? null : (choices[notice.choiceIndex]?.label ?? null),

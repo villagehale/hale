@@ -11,6 +11,8 @@ import {
   type PrepChild,
   ageEligibility,
   ageEligibilityOnDay,
+  ageEligibilityStored,
+  ageEligibilityStoredOnDay,
   applicableClock,
   courseClocks,
   courseFactsSchema,
@@ -152,6 +154,30 @@ export function ageFitFromRule(
       : dayKeyIn(ctx.now, ctx.timeZone);
   if (!day) return 'unknown';
   return ageEligibilityOnDay(facts, child, day);
+}
+
+/**
+ * The age check from a stored date of birth or a stated age. Exact dates use
+ * {@link ageFitFromRule}. A derived date confirms a fit only when its range sits
+ * entirely inside the stored band.
+ */
+export function ageFitFromStored(
+  rule: SignupTermsAgeRule,
+  child: PrepChild,
+  ctx: { now: Date; timeZone: string },
+): AgeEligibility {
+  const facts = courseFactsSchema.parse(rule);
+  if (rule.asOf !== 'today' && rule.asOf !== 'start')
+    return ageEligibilityStored(facts, child, ctx);
+  const day =
+    rule.asOf === 'start'
+      ? (() => {
+          const start = zonedNaiveInstant(facts.StartDateValue, ctx.timeZone);
+          return start ? dayKeyIn(start, ctx.timeZone) : null;
+        })()
+      : dayKeyIn(ctx.now, ctx.timeZone);
+  if (!day) return 'unknown';
+  return ageEligibilityStoredOnDay(facts, child, day);
 }
 
 export type CourseTermsRead =

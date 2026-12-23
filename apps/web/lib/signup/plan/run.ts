@@ -80,6 +80,7 @@ import { lapseTakeover, letGoOfTakeover, markTakeoverQueued } from '../takeover/
 import { termsTimeZone } from '../terms/ask';
 import { registrationFreeCheckoutEnabled, registrationPreflightEnabled } from '../terms/flag';
 import { priorChargeMayExist } from '../terms/prior-charge';
+import { refreshSignupAgeFit } from '../terms/refresh-age-fit';
 import { type SignupTermsRow, loadSignupTerms, someOfferHasTerms } from '../terms/store';
 import type { CartDifference } from '../terms/types';
 import { pageUnheardPlan } from '../unheard';
@@ -1537,10 +1538,21 @@ async function runOnePlan(
     offerId: plan.offerId,
     familyId: plan.familyId,
   });
-  const approved = termsRead.status === 'read' ? termsRead.row.approved : null;
+  let approved = termsRead.status === 'read' ? termsRead.row.approved : null;
   // Only a stored approval changes what this run does or says. Without one, flag off, the
   // plan and its notice are today's.
-  if (termsRead.status === 'read' && approved) bound = termsRead.row;
+  if (termsRead.status === 'read' && approved) {
+    const refreshed = await refreshSignupAgeFit(database, {
+      offerId: plan.offerId,
+      familyId: plan.familyId,
+      childId: plan.childId,
+      parentUserId: plan.parentUserId,
+      registrationUrl: plan.registrationUrl,
+      now,
+    });
+    bound = refreshed ?? termsRead.row;
+    approved = bound.approved;
+  }
   // The receipt follows the flag: an approval outliving the flag keeps its checks only.
   // VIL-873. Verified confirmation reads the page even when preflight is off.
   const onConfirmed =

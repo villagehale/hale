@@ -122,8 +122,9 @@ export interface SignupTermsApproved {
 
 /**
  * VIL-715 · the terms a registration ask showed the parent and what their yes bound to.
- * One row per offer. `shown` is written with the offer; `approved` is written once, with
- * the move to `planned`. The run reads `approved` whatever the flag says, so a plan bound
+ * One row per offer. `shown` is written with the offer; `approved` is written with the
+ * move to `planned`. A later stored age may refresh `shown.age.fit` and `approved.hold`
+ * before the run. The run reads `approved` whatever the flag says, so a plan bound
  * under the flag keeps its cart checks after the flag goes off.
  */
 export const authorizedSignupTerms = pgTable(
