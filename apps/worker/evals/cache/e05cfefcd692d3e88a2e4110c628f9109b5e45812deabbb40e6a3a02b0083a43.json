@@ -1,0 +1,22 @@
+{
+  "value": {
+    "asks": true,
+    "claimsSaved": false,
+    "parentQuestion": true,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "language": "en",
+    "questionAnswer": "I'll watch for Maya's kid stuff and text you when something comes up.",
+    "joinPointer": null,
+    "reply": "I'll watch for Maya's kid stuff and text you when something comes up.\n\nWant to connect your Gmail and calendar?\n\nGoogle shows an unverified app screen. Tap Advanced, then continue."
+  },
+  "latencyMs": 4323,
+  "usage": {
+    "input_tokens": 2436,
+    "output_tokens": 1005,
+    "cache_read_input_tokens": 10745,
+    "cache_creation_input_tokens": 0
+  }
+}

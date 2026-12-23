@@ -19,11 +19,11 @@ import { loadOpenSession } from './session';
 import { FakeTransport, type InboundMessage } from './transport';
 
 /**
- * Prod replay of five VIP threads on main after #2015. Each parent asked for
- * classes, or refined a find, and the lookup never honoured what they said.
- * The composer here is a stand-in for the model: it fills the same fields the
- * live model fills. Code is what must run the search, keep the area, and keep
- * the constraints.
+ * Prod replay of five VIP threads. A parent who gives age and area, even
+ * without naming an activity, must get a live class. The composer here is a
+ * stand-in for the model: it fills the same fields the live model fills, and
+ * it leaves findAsk empty when the parent did not name an activity. Code is
+ * what must run the search, keep the area, and keep the constraints.
  */
 
 const KEY = Buffer.alloc(32, 7).toString('base64');
@@ -54,6 +54,97 @@ beforeEach(() => {
 afterEach(() => {
   process.env.APP_ENCRYPTION_KEY = '';
   vi.unstubAllEnvs();
+});
+
+it('1d7e08c0: age and east end get a class before the name, with no activity named', async () => {
+  const calls: FindCall[] = [];
+  const { fake, transport, deps } = harness(danceFinder(calls), vipVoice);
+  const say = talk(fake, transport, deps);
+
+  await say('Toronto, in the east end. My daughter is 4.');
+  expect(calls.length).toBeGreaterThan(0);
+  const first = transport.bodies().join('\n');
+  expect(first).toMatch(/Dance: Ballet|Acro Dance/);
+  expect(first).not.toMatch(/\[link-[0-9a-f]{6}\]/i);
+  expect((await loadOpenSession(fake.db, PHONE))?.collected.children[0]?.name ?? null).toBeNull();
+
+  await say('Jo');
+  const beforeHello = transport.bodies().length;
+  await say('Hello?');
+  const helloBodies = transport.bodies().slice(beforeHello).join('\n');
+  expect(helloBodies).toMatch(/Dance: Ballet|Acro Dance/);
+  expect(helloBodies).not.toMatch(/what(?:'s| is) (?:her|their|your).{0,20}name/i);
+});
+
+it('73988362: east end, ages, and a postal code get a class without the kids names', async () => {
+  const calls: FindCall[] = [];
+  const { fake, transport, deps } = harness(gymFinder(calls), vipVoice);
+  const say = talk(fake, transport, deps);
+
+  await say(
+    "We live in east end (O'Connor and Bermondsey). My toddler is 25 months and newborn is 6 weeks old.",
+  );
+  await say('M4B 1B3');
+  expect(calls.length).toBeGreaterThan(0);
+  expect(transport.bodies().join('\n')).toMatch(/Tiny Gym|Toddler/);
+  const kids = (await loadOpenSession(fake.db, PHONE))?.collected.children ?? [];
+  expect(kids.every((child) => !child.name)).toBe(true);
+
+  const beforeHello = transport.bodies().length;
+  await say('Hello?');
+  const hello = transport.bodies().slice(beforeHello).join('\n');
+  expect(hello).toMatch(/Tiny Gym|Toddler/);
+  expect(hello).not.toMatch(/little ones' names/i);
+});
+
+it('89dc8e7d: east end and a 15-month-old get a class, and Hello does not re-ask the name', async () => {
+  const calls: FindCall[] = [];
+  const { fake, transport, deps } = harness(toddlerFinder(calls), vipVoice);
+  const say = talk(fake, transport, deps);
+
+  await say('east end for a 15 month old toddler');
+  expect(calls.length).toBeGreaterThan(0);
+  const first = transport.bodies().join('\n');
+  expect(first).toMatch(/Toddler Gym/);
+  expect(first).not.toMatch(/which city/i);
+  expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.place?.city).toBe('Toronto');
+
+  const beforeHello = transport.bodies().length;
+  await say('Hello?');
+  const hello = transport.bodies().slice(beforeHello).join('\n');
+  expect(hello).toMatch(/Toddler Gym/);
+  expect(hello).not.toMatch(/what(?:'s| is) (?:their|your).{0,20}name/i);
+});
+
+it('sends the real class URL when the reply cites a find ref, and drops an unknown marker', async () => {
+  const calls: FindCall[] = [];
+  const { fake, transport, deps } = harness(gymFinder(calls), async (input) => {
+    const words = input.parentWords.trim();
+    if (/east end gym/i.test(words)) {
+      const line = input.findLines[0];
+      const ref = line ? (JSON.parse(line) as { ref?: string }).ref : undefined;
+      return withModelFields(input, {
+        reply: ref
+          ? `Tiny Gym is on in the east end [${ref}]. [link-e7af1b]\n\nWhat's their name?`
+          : "Tiny Gym is on in the east end. [link-e7af1b]\n\nWhat's their name?",
+        asks: true,
+        capture: {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          city: 'Toronto',
+          findArea: 'east end',
+          children: [{ name: null, ageMonths: 30, agePrecision: 'months' }],
+          language: 'en',
+        },
+      });
+    }
+    return vipVoice(input);
+  });
+  const say = talk(fake, transport, deps);
+  await say('east end gym for a 2.5 year old');
+  const sent = transport.bodies().join('\n');
+  expect(sent).toMatch(/Tiny Gym/);
+  expect(sent).toContain(GYM_URL);
+  expect(sent).not.toMatch(/\[link-[0-9a-f]{6}\]/i);
 });
 
 it('89a16ee3: finds gymnastics after Toronto east end, without the child name', async () => {
@@ -132,11 +223,14 @@ it('1d7e08c0: keeps non-ballet, east end, price and commitment, and does not re-
 
   await say('Toronto east end, Jo is 4');
   await say('Jo');
+  const beforeDance = transport.bodies().length;
   await say(
     'Jo does gymnastics and swimming but wants dance. Tried ballet and wants something different, not too expensive, no 6-month commitment, transit accessible.',
   );
-  const afterAsk = transport.bodies().join('\n');
+  const afterAsk = transport.bodies().slice(beforeDance).join('\n');
   expect(afterAsk).toMatch(/Acro/);
+  expect(afterAsk).toMatch(/\$62/);
+  expect(afterAsk).toMatch(/short session|East York|transit/i);
   expect(afterAsk).not.toMatch(/Ballet/);
   expect(calls.some((call) => call.options?.near === 'east end')).toBe(true);
   expect(
@@ -349,8 +443,6 @@ async function vipVoice(input: FriendVoiceInput) {
   }
   if (/O'Connor and Bermondsey/i.test(words)) {
     capture.findArea = 'east end';
-    capture.findAsk = 'classes';
-    capture.findKeywords = ['classes'];
     capture.children = [
       { name: null, ageMonths: 25, agePrecision: 'months' },
       { name: null, ageMonths: 1, agePrecision: 'months' },
@@ -379,8 +471,6 @@ async function vipVoice(input: FriendVoiceInput) {
   }
   if (/east end for a 15 month old/i.test(words)) {
     capture.findArea = 'east end';
-    capture.findAsk = 'classes';
-    capture.findKeywords = ['classes'];
     capture.children = [{ name: null, ageMonths: 15, agePrecision: 'months' }];
     const found = namedFrom(input);
     return withModelFields(input, {
@@ -390,6 +480,27 @@ async function vipVoice(input: FriendVoiceInput) {
           ? "Hi, I'm Hale. I can look up east end classes for your 15-month-old.\n\nWhat's their name?"
           : "Hi, I'm Hale. I can look up east end classes for your 15-month-old.\n\nWhich city are you in?",
       asks: true,
+      capture,
+    });
+  }
+  if (/in the east end\. My daughter is 4/i.test(words)) {
+    capture.city = 'Toronto';
+    capture.findArea = 'east end';
+    capture.children = [{ name: null, ageMonths: 48, agePrecision: 'years' }];
+    const found = namedFrom(input);
+    return withModelFields(input, {
+      reply: found
+        ? `${found} is on in the east end.\n\nWhat's her first name?`
+        : "Got it, Toronto east end with your 4-year-old!\n\nWhat's her first name?",
+      asks: true,
+      capture,
+    });
+  }
+  if (/^Hello\?$/i.test(words)) {
+    const found = namedFrom(input);
+    return withModelFields(input, {
+      reply: found ? `${found} is still the class that fits.` : "Hey, I'm here! What are their names?",
+      asks: !found,
       capture,
     });
   }
@@ -413,8 +524,11 @@ async function vipVoice(input: FriendVoiceInput) {
     capture.city = 'Toronto';
     capture.findArea = 'east end';
     capture.children = [{ name: null, ageMonths: 48, agePrecision: 'years' }];
+    const found = namedFrom(input);
     return withModelFields(input, {
-      reply: "Toronto east end, and a 4-year-old. What's their name?",
+      reply: found
+        ? `${found} is on in the east end.\n\nWhat's their name?`
+        : "Toronto east end, and a 4-year-old. What's their name?",
       asks: true,
       capture,
     });
@@ -447,7 +561,7 @@ async function vipVoice(input: FriendVoiceInput) {
       });
     }
     const named = lines.some((line) => /Acro/i.test(line))
-      ? 'Acro Dance is on in the east end, and it is the cheaper short session.'
+      ? 'Acro Dance is $62 in East York, a short session, and the place is on transit.'
       : 'Dance: Ballet at Fairmount Park.';
     return withModelFields(input, {
       reply: `${named}\n\nWant that one?`,
@@ -525,7 +639,7 @@ function harness(
     weekFinder: finder,
     friendVoice: { compose },
     readAreaPlace: async (text) => {
-      if (/east end/i.test(text) || /O'Connor and Bermondsey/i.test(text)) {
+      if (/east end/i.test(text) || /O'Connor and Bermondsey/i.test(text) || /east end gym/i.test(text)) {
         return { city: 'Toronto', area: 'east end', region: 'Ontario', country: 'CA' };
       }
       return null;

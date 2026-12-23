@@ -1,0 +1,22 @@
+{
+  "value": {
+    "parentQuestion": true,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "joinPointer": null,
+    "claimsSaved": false,
+    "connectGoogle": null,
+    "reply": "Google shares the whole inbox, so it can see it, but I only use Maya's stuff.\n\nWant me to watch your Gmail and calendar for Maya's things?\n\nGoogle shows an unverified app screen. Tap Advanced, then continue.",
+    "asks": true,
+    "questionAnswer": "Google shares the whole inbox, so it can see it, but I only use Maya's stuff."
+  },
+  "latencyMs": 4682,
+  "usage": {
+    "input_tokens": 13184,
+    "output_tokens": 1003,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "value": {
+    "reply": "Google shares your inbox and calendar. I only keep kid info, never send or edit.\n\nWant me to watch your Gmail and calendar for Maya's stuff?\n\nGoogle shows an unverified app screen. Tap Advanced, then continue.",
+    "joinPointer": null,
+    "asks": true,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "questionAnswer": "Google shares your inbox and calendar. I only keep kid info, never send or edit.",
+    "parentQuestion": true,
+    "claimsSaved": false
+  },
+  "latencyMs": 3763,
+  "usage": {
+    "input_tokens": 6509,
+    "output_tokens": 687,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

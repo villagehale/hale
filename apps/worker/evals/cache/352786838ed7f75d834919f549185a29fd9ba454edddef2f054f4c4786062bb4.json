@@ -1,0 +1,19 @@
+{
+  "value": {
+    "asks": true,
+    "parentQuestion": false,
+    "reply": "No problem.\n\nFor Maya, there's swim at the rec centre on Saturdays at 10:00.\n\nWant reminders for that?",
+    "joinPointer": null,
+    "claimsSaved": false,
+    "connectorsOffered": [],
+    "googleLater": true,
+    "questionAnswer": ""
+  },
+  "latencyMs": 4913,
+  "usage": {
+    "input_tokens": 10687,
+    "output_tokens": 1064,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "value": {
+    "parentQuestion": false,
+    "joinPointer": null,
+    "questionAnswer": "",
+    "reply": "Hi Dana! Want me to watch Gmail and your calendar for the kids' stuff?\n\nGoogle will show an unverified app screen—just tap Advanced, then continue.",
+    "parentName": "Dana",
+    "asks": true,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "claimsSaved": false
+  },
+  "latencyMs": 4124,
+  "usage": {
+    "input_tokens": 8955,
+    "output_tokens": 640,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

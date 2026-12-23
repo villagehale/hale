@@ -6,11 +6,12 @@ import { linkRef } from '~/lib/channel/coach/activity-links';
 import { absoluteHttpsUrl } from '~/lib/format/http-url';
 import { dayKeyIn } from '~/lib/plan/spine';
 import { geocodeArea, geocodeVenue } from '~/lib/village/geocode';
+import { WEEK_FIND_SUBJECT } from './first-touch-find';
 
 /**
- * One live search when a parent names an activity during the cold-start walk.
- *
- * The keyword is the model's field. The child's name and age stay off the
+ * One live search during the cold-start walk. A named activity uses the
+ * model's catalog word. Age and a city, with no activity named, still search:
+ * the lane classifies that live lookup. The child's name and age stay off the
  * query: age is applied to the rows after they come back. A finder that is
  * absent is logged and named `not_configured` (rule #11). A search that does
  * not return inside the budget is `pending`: the reply says it is looking,
@@ -123,8 +124,10 @@ export async function runNamedFind(input: {
       catalogOutside: null,
     };
   }
+  const unnamed = keywords.length === 0 && input.window !== 'weekend';
   const subjectSeed =
-    choice.keywords[0] ?? (choice.program === 'weekend' ? 'weekend drop-in' : choice.program);
+    choice.keywords[0] ??
+    (choice.program === 'weekend' ? 'weekend drop-in' : unnamed ? WEEK_FIND_SUBJECT : choice.program);
   const today = input.timeZone ? dayKeyIn(input.now, input.timeZone) : null;
   const query = deidentifyActivityQuery({
     subject: subjectSeed,
@@ -169,7 +172,7 @@ export async function runNamedFind(input: {
             },
           }
         : {}),
-      ...(toronto
+      ...(toronto && !unnamed
         ? {
             toronto: {
               catalog: choice.program,

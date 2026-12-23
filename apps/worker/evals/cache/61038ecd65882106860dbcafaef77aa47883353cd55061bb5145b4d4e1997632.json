@@ -1,0 +1,21 @@
+{
+  "value": {
+    "stopAsking": false,
+    "googleLater": true,
+    "joinPointer": null,
+    "questionAnswer": "",
+    "connectGoogle": false,
+    "reply": "No problem.\n\nWant a reminder for Maya's swim on Saturdays at 10:00, or anything else from the map?",
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "asks": true,
+    "claimsSaved": false
+  },
+  "latencyMs": 3285,
+  "usage": {
+    "input_tokens": 13221,
+    "output_tokens": 623,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

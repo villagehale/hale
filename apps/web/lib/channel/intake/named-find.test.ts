@@ -68,3 +68,46 @@ it('passes exclude, cheap, and short-commitment constraints to the Toronto catal
   expect(seen?.toronto?.preferCheap).toBe(true);
   expect(seen?.toronto?.shortCommitment).toBe(true);
 });
+
+it('searches age and a city when no activity was named', async () => {
+  let seen:
+    | { queryTown: string | null; ageMonths?: readonly number[]; toronto?: unknown }
+    | undefined;
+  const finder: ActivityFinder = {
+    async find(query, options) {
+      seen = { queryTown: query.town, ageMonths: options?.ageMonths, toronto: options?.toronto };
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'Toddler Gym',
+            ageFit: '12-24 months',
+            when: 'Tuesdays',
+            price: '$55.00',
+            openings: 3,
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/toddler-gym/3',
+          },
+        ],
+      };
+    },
+  };
+  const found = await runNamedFind({
+    finder,
+    town: 'Toronto',
+    near: 'east end',
+    keyword: null,
+    keywords: [],
+    window: null,
+    ageMonths: [15],
+    now: new Date('2026-12-14T15:00:00.000Z'),
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+  expect(found.status).toBe('picks');
+  expect(found.lines[0]).toContain('Toddler Gym');
+  expect(seen?.queryTown).toBe('Toronto');
+  expect(seen?.ageMonths).toEqual([15]);
+  expect(seen?.toronto).toBeUndefined();
+});

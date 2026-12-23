@@ -1,0 +1,21 @@
+{
+  "value": {
+    "asks": true,
+    "questionAnswer": "It shares your inbox and calendar, but I only use Maya's stuff.",
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "claimsSaved": false,
+    "parentQuestion": true,
+    "joinPointer": null,
+    "reply": "It shares your inbox and calendar, but I only use Maya's stuff.\n\nI never send mail or change events, and you can disconnect anytime.\n\nWant me to watch your Gmail and calendar for Maya's things?\n\nGoogle shows an unverified app screen. Tap Advanced, then continue."
+  },
+  "latencyMs": 3761,
+  "usage": {
+    "input_tokens": 10752,
+    "output_tokens": 902,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}
