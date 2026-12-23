@@ -73,17 +73,48 @@ function namesChild(
   return !who.siblingFirstNames.some((name) => sharesLead(cart, words(name)));
 }
 
+/** The cart's course cell is this id, or the id printed after the class name. */
+function showsCourseId(shown: string, id: string): boolean {
+  const cell = foldWords(shown);
+  const want = foldWords(id);
+  if (want.length === 0) return false;
+  return cell === want || cell.endsWith(` ${want}`) || cell.endsWith(`-${want}`);
+}
+
+/**
+ * The cart line is this class: the stored name, or that name followed by the
+ * activity number the cart printed.
+ */
+function showsClassName(boundName: string, cartLabel: string, shownId: string | null): boolean {
+  const name = foldWords(boundName);
+  const label = foldWords(cartLabel);
+  if (name.length === 0 || label.length === 0) return false;
+  if (label === name) return true;
+  const prefix = `${name} - `;
+  if (!label.startsWith(prefix)) return false;
+  const rest = label.slice(prefix.length);
+  if (rest.length === 0 || rest.includes(' ')) return false;
+  if (shownId !== null && showsCourseId(shownId, rest)) return true;
+  return rest.length <= 12 && [...rest].every((ch) => ch >= '0' && ch <= '9');
+}
+
 function comparesProgram(
   bound: SignupTermsApprovedSession,
   cart: CartForCompare,
 ): CartDifference | null {
   // Only a page's own ids can be compared with a cart's code. With none, the name decides.
-  if (cart.provider_course_id !== null && bound.program.courseIds.length > 0) {
-    const shown = foldWords(cart.provider_course_id);
-    return bound.program.courseIds.some((id) => foldWords(id) === shown) ? null : 'session';
+  // ActiveNet stores the detail-page id and the cart prints the activity number, so a
+  // miss falls through to the class name. Date, time, child and price still compare.
+  const shownId = cart.provider_course_id;
+  if (shownId !== null && bound.program.courseIds.length > 0) {
+    if (bound.program.courseIds.some((id) => showsCourseId(shownId, id))) return null;
+    if (cart.session_label === null || bound.program.name === null) return 'session';
+    return showsClassName(bound.program.name, cart.session_label, shownId) ? null : 'session';
   }
   if (cart.session_label === null || bound.program.name === null) return 'unread';
-  return foldWords(cart.session_label) === foldWords(bound.program.name) ? null : 'session';
+  return showsClassName(bound.program.name, cart.session_label, cart.provider_course_id)
+    ? null
+    : 'session';
 }
 
 function comparesWhen(

@@ -28,6 +28,7 @@ const ACTIVITY: ActiveNetActivityFacts = {
 
 const TERMS: ActiveNetTermFacts = {
   activityId: '55821',
+  activityNumber: null,
   name: 'Saturday Soccer',
   priceCents: 12000,
   refundQuote: 'Refunds up to 7 days before the first class.',

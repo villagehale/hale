@@ -145,6 +145,31 @@ describe('ActiveNet terms from the public documents', () => {
     expect(writerTerms(shown(terms)).unread).toEqual([]);
   });
 
+  it('stores the detail id and the activity number the cart prints', async () => {
+    const page = localeThen(SHELL);
+    const rest = restFetch(
+      detail({
+        activity_id: 205038,
+        activity_number: '210034',
+        activity_name: 'Gymnastics - Beginner',
+        withdrawal_policy: WITHDRAWAL,
+        prerequisite: 'not required',
+      }),
+    );
+    const terms = await readProgramTerms(
+      { ...input, registrationUrl: `https://${HOST}/toronto/activity/search/detail/205038` },
+      {
+        fetchBody: page.fetchBody,
+        reader,
+        activeNetFetch: rest.fetchPage,
+      },
+    );
+    expect(terms.program).toEqual({
+      courseIds: ['205038', '210034'],
+      name: 'Gymnastics - Beginner',
+    });
+  });
+
   it('keeps the price and says the refund was not published when it is not', async () => {
     const page = localeThen(SHELL);
     const rest = restFetch(detail({ prerequisite: 'not required' }));

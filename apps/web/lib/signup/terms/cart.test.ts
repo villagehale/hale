@@ -111,10 +111,93 @@ describe('compareCart', () => {
     ).toEqual(['session']);
   });
 
-  it('a different course id stops', () => {
-    expect(compareCart(bound(), cart({ provider_course_id: '344301' }), who, 'cart')).toEqual([
-      'session',
-    ]);
+  it('a different course id with a different class name stops', () => {
+    expect(
+      compareCart(
+        bound(),
+        cart({ provider_course_id: '344301', session_label: 'Chess: Preschool' }),
+        who,
+        'cart',
+      ),
+    ).toEqual(['session']);
+  });
+
+  it('a different course id with the same class name still stops on another date', () => {
+    expect(
+      compareCart(
+        bound(),
+        cart({ provider_course_id: '344301', session_date: '2026-04-04' }),
+        who,
+        'cart',
+      ),
+    ).toEqual(['session']);
+  });
+
+  describe('the approved detail id and the cart activity number', () => {
+    const gymnastics = bound({
+      sessionId: '205038-tue-1845',
+      program: { courseIds: ['205038'], name: 'Gymnastics - Beginner' },
+      startsAt: '2027-01-05T18:45:00',
+      amount: { kind: 'exact', cents: [6210], currency: 'cad', plusTax: null },
+    });
+    const line = cart({
+      provider_course_id: '210034',
+      session_label: 'Gymnastics - Beginner',
+      session_date: '2027-01-05',
+      session_time: '18:45',
+      participant_first_name: 'Ada',
+      quantity: 1,
+      totalCents: 6210,
+    });
+
+    it('passes when the class, session, participant and price match', () => {
+      expect(compareCart(gymnastics, line, who, 'cart')).toEqual([]);
+      expect(compareCart(gymnastics, line, who, 'final')).toEqual([]);
+    });
+
+    it('passes when the cart prints the class name beside the activity number', () => {
+      expect(
+        compareCart(
+          gymnastics,
+          cart({
+            ...line,
+            provider_course_id: 'Gymnastics - Beginner - 210034',
+            session_label: 'Gymnastics - Beginner - 210034',
+          }),
+          who,
+          'cart',
+        ),
+      ).toEqual([]);
+    });
+
+    it('passes when both ids were stored and the cart shows the activity number', () => {
+      expect(
+        compareCart(
+          bound({
+            ...gymnastics,
+            program: { courseIds: ['205038', '210034'], name: 'Gymnastics - Beginner' },
+          }),
+          line,
+          who,
+          'cart',
+        ),
+      ).toEqual([]);
+    });
+
+    it.each([
+      ['another date', { session_date: '2027-01-12' }, ['session']],
+      ['another time', { session_time: '19:45' }, ['session']],
+      ['another class', { session_label: 'Gymnastics - Intermediate' }, ['session']],
+      ['another child', { participant_first_name: 'Ben' }, ['kid']],
+      ['another price', { totalCents: 6211 }, ['price']],
+    ] as const)('still stops on %s', (_case, over, differences) => {
+      expect(compareCart(gymnastics, cart({ ...line, ...over }), who, 'cart')).toEqual([
+        ...differences,
+      ]);
+      expect(compareCart(gymnastics, cart({ ...line, ...over }), who, 'final')).toEqual([
+        ...differences,
+      ]);
+    });
   });
 
   it('a null time passes when no other session shares the date', () => {

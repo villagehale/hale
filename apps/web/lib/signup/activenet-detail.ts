@@ -398,6 +398,8 @@ export interface ActiveNetAgeRule {
 
 export interface ActiveNetTermFacts {
   activityId: string;
+  /** The number the cart prints. Null when the activity document did not state one. */
+  activityNumber: string | null;
   name: string | null;
   priceCents: number | null;
   refundQuote: string | null;
@@ -685,6 +687,14 @@ function taxOf(estimate: Record<string, unknown> | null): ActiveNetTermFacts['ta
   return 'unknown';
 }
 
+/** The cart's activity number, when the detail document stated one. */
+function activityNumberOf(detail: Record<string, unknown>): string | null {
+  const raw = detail.activity_number;
+  if (typeof raw === 'number' && Number.isInteger(raw) && raw >= 0) return String(raw);
+  if (typeof raw !== 'string') return null;
+  return untrustedPageWords(raw, 40);
+}
+
 /**
  * Price, refund, age and prerequisite from the three public documents and, when the
  * documents state no refund, from the shell's header and footer. Null when the activity
@@ -709,6 +719,7 @@ export function termsFromActiveNetDocuments(input: {
   const fromDocuments = refundQuoteFromDocuments(roots);
   return {
     activityId: input.activityId,
+    activityNumber: activityNumberOf(detail),
     name,
     priceCents: priceCentsOf(estimate),
     refundQuote: fromDocuments ?? refundQuoteFromActiveNetHtml(input.html ?? ''),
