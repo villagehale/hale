@@ -1,6 +1,7 @@
 import { acceptCatalogKeywords, catalogForKeywords } from '~/lib/channel/activity/catalog-keyword';
 import { deidentifyActivityQuery, namesAPerson } from '~/lib/channel/activity/deidentify';
 import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
+import { locateTorontoPlace } from '~/lib/channel/activity/toronto-place';
 import { isTorontoTown } from '~/lib/channel/activity/toronto-rec';
 import { linkRef } from '~/lib/channel/coach/activity-links';
 import { absoluteHttpsUrl } from '~/lib/format/http-url';
@@ -64,12 +65,18 @@ function cachedFindLocate(
     const hit = findLocateCache.get(key);
     if (hit) return hit;
     const pending = (async () => {
+      // City lists first: production has no Maps key, and a missed hall must
+      // stay unplaced. Pinning it to the Toronto centroid made one geocoded
+      // hall look like the only nearby class.
+      if (isTorontoTown(town)) {
+        const city = await locateTorontoPlace(label);
+        if (city) return city;
+      }
       const bias = town || label;
       const venue = await geocodeVenue(label, bias);
       if (venue) return { lat: venue.lat, lng: venue.lng };
       const area = await geocodeArea(label);
       if (area) return area;
-      if (town && label !== town) return geocodeArea(town);
       return null;
     })().then((point) => {
       if (!point) findLocateCache.delete(key);
@@ -157,7 +164,11 @@ export async function runNamedFind(input: {
   const unnamed = keywords.length === 0 && input.window !== 'weekend';
   const subjectSeed =
     choice.keywords[0] ??
-    (choice.program === 'weekend' ? 'weekend drop-in' : unnamed ? WEEK_FIND_SUBJECT : choice.program);
+    (choice.program === 'weekend'
+      ? 'weekend drop-in'
+      : unnamed
+        ? WEEK_FIND_SUBJECT
+        : choice.program);
   const today = input.timeZone ? dayKeyIn(input.now, input.timeZone) : null;
   const query = deidentifyActivityQuery({
     subject: subjectSeed,

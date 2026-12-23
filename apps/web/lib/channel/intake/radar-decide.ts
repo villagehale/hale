@@ -299,8 +299,11 @@ const RANGE = /(\d+(?:\.\d+)?)\s*(?:[-–—]|to)\s*(\d+(?:\.\d+)?)/;
 const OPEN_MIN =
   /(\d+(?:\.\d+)?)\s*(?:months?|mos?|years?|yrs?)?\s*(?:\+|and up|and older|or older|and over)/i;
 const OPEN_MAX = /(?:under|up to|below|younger than|less than)\s*(\d+(?:\.\d+)?)/i;
-const AT_LEAST_LESS =
-  /at least\s+(\d+(?:\.\d+)?)\s*(months?|mos?|m|years?|yrs?|y)\b\s+but\s+less\s+than\s+(\d+(?:\.\d+)?)\s*(months?|mos?|m|years?|yrs?|y)\b/i;
+const AGE_AMOUNT = String.raw`(\d+(?:\.\d+)?)\s*(months?|mos?|m|years?|yrs?|y)\b(?:\s*(\d+(?:\.\d+)?)\s*(?:months?|mos?|m)\b)?`;
+const AT_LEAST_LESS = new RegExp(
+  String.raw`at least\s+${AGE_AMOUNT}\s+but\s+less\s+than\s+${AGE_AMOUNT}`,
+  'i',
+);
 const TO_UNDER =
   /(\d+(?:\.\d+)?)\s*(months?|mos?|years?|yrs?)?\s*(?:[-–—]|to)\s*(under|less than|below|younger than|up to)\s*(\d+(?:\.\d+)?)\s*(months?|mos?|years?|yrs?)?/i;
 const EXCLUSIVE_MAX = /^(?:under|below|younger than|less than)\b/i;
@@ -325,6 +328,13 @@ function unitIsMonths(token: string | undefined): boolean | null {
   return /^m/i.test(token);
 }
 
+/** Years plus leftover months, as in the city's "1y 6m". Months on a month amount are ignored. */
+function monthsFromAmount(value: string, unit: string, extraMonths: string | undefined): number {
+  const months = toMonths(Number(value), unitIsMonths(unit) === true);
+  if (!extraMonths || unitIsMonths(unit) === true) return months;
+  return months + Math.round(Number(extraMonths));
+}
+
 function exclusiveMax(word: string): boolean {
   return EXCLUSIVE_MAX.test(word);
 }
@@ -347,8 +357,8 @@ export function parseAgeRange(text: string | null): AgeBand | null {
   const atLeast = AT_LEAST_LESS.exec(label);
   if (atLeast) {
     return {
-      minMonths: toMonths(Number(atLeast[1]), unitIsMonths(atLeast[2]) === true),
-      maxMonths: toMonths(Number(atLeast[3]), unitIsMonths(atLeast[4]) === true),
+      minMonths: monthsFromAmount(atLeast[1] as string, atLeast[2] as string, atLeast[3]),
+      maxMonths: monthsFromAmount(atLeast[4] as string, atLeast[5] as string, atLeast[6]),
       maxExclusive: true,
     };
   }

@@ -31,6 +31,15 @@ describe('fitsHouseholdAges', () => {
     // Nora is 6. Guardian Swim 1 is "less than 6 yrs", so 72 months is out even when the age was stated in years.
     const nora = [{ ageMonths: 72, dobPrecision: 'derived' as const }];
     expect(fitsHouseholdAges({ ageFit: 'Age at least 6m but less than 6 yrs,' }, nora)).toBe(false);
+    const four = [{ ageMonths: 48, dobPrecision: 'exact' as const }];
+    expect(fitsHouseholdAges({ ageFit: 'Age at least 1y 6m but less than 4 yrs,' }, four)).toBe(
+      false,
+    );
+    expect(
+      fitsHouseholdAges({ ageFit: 'Age at least 1y 6m but less than 4 yrs,' }, [
+        { ageMonths: 18, dobPrecision: 'exact' as const },
+      ]),
+    ).toBe(true);
     expect(fitsHouseholdAges({ ageFit: '6 months to under 6' }, nora)).toBe(false);
     expect(fitsHouseholdAges({ ageFit: 'Age at least 5 yrs but less than 17 yrs,' }, nora)).toBe(
       true,

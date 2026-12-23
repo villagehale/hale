@@ -455,6 +455,63 @@ describe('names and an expecting parent', () => {
     expect(spoken.capture.children.some((child) => child.name === 'true')).toBe(true);
   });
 
+  it('answers after a reasked names draft when the city and age are already in', async () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          return { reply: 'What are their names?', reasked: true };
+        },
+      },
+      blank({
+        step: 'kids_names',
+        parentWords: 'Toronto 4 year old',
+        placeLabel: 'Toronto',
+        ageMonths: [48],
+        findLines: [
+          JSON.stringify({
+            name: 'Learn to Skate',
+            ageFit: 'Age at least 3 yrs but less than 6 yrs',
+            when: 'Mondays 5:00 PM, East York',
+          }),
+        ],
+        checklist: NAMES,
+      }),
+      { page: async () => undefined },
+    );
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body.trim().length).toBeGreaterThan(0);
+  });
+
+  it('answers a reasked names draft when the friend read is on', async () => {
+    vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'true');
+    vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          return { reply: 'What are their names?', reasked: true };
+        },
+      },
+      blank({
+        step: 'kids_names',
+        parentWords: 'Toronto 4 year old',
+        placeLabel: 'Toronto',
+        ageMonths: [48],
+        findLines: [
+          JSON.stringify({
+            name: 'Learn to Skate',
+            ageFit: 'Age at least 3 yrs but less than 6 yrs',
+            when: 'Mondays 5:00 PM, East York',
+          }),
+        ],
+        checklist: NAMES,
+      }),
+      { page: async () => undefined },
+    );
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body.trim().length).toBeGreaterThan(0);
+  });
+
   it('does not say got it and then ask the same names question', async () => {
     const spoken = await speakFriend(
       {

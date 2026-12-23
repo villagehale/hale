@@ -162,6 +162,32 @@ it('89a16ee3: finds gymnastics after Toronto east end, without the child name', 
   expect((await loadOpenSession(fake.db, PHONE))?.collected.children[0]?.name ?? null).toBeNull();
 });
 
+it('06c0ccfa: answers Toronto 4 year old even when the first draft reasks', async () => {
+  const calls: FindCall[] = [];
+  const { fake, transport, deps } = harness(skateFinder(calls), async (input) => {
+    if (/Toronto 4 year old/i.test(input.parentWords)) {
+      return withModelFields(input, {
+        reply: 'What are their names?',
+        asks: true,
+        reasked: true,
+        capture: {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          city: 'Toronto',
+          children: [{ name: null, ageMonths: 48, agePrecision: 'years' }],
+          language: 'en',
+        },
+      });
+    }
+    return vipVoice(input);
+  });
+  const say = talk(fake, transport, deps);
+  await say('skating classes');
+  const before = transport.bodies().length;
+  await say('Toronto 4 year old');
+  const answered = transport.bodies().slice(before).join('\n');
+  expect(answered.trim().length).toBeGreaterThan(0);
+});
+
 it('06c0ccfa: finds skating after the intersection, without the child name', async () => {
   const calls: FindCall[] = [];
   const { fake, transport, deps } = harness(skateFinder(calls), vipVoice);
@@ -499,7 +525,9 @@ async function vipVoice(input: FriendVoiceInput) {
   if (/^Hello\?$/i.test(words)) {
     const found = namedFrom(input);
     return withModelFields(input, {
-      reply: found ? `${found} is still the class that fits.` : "Hey, I'm here! What are their names?",
+      reply: found
+        ? `${found} is still the class that fits.`
+        : "Hey, I'm here! What are their names?",
       asks: !found,
       capture,
     });
@@ -639,7 +667,11 @@ function harness(
     weekFinder: finder,
     friendVoice: { compose },
     readAreaPlace: async (text) => {
-      if (/east end/i.test(text) || /O'Connor and Bermondsey/i.test(text) || /east end gym/i.test(text)) {
+      if (
+        /east end/i.test(text) ||
+        /O'Connor and Bermondsey/i.test(text) ||
+        /east end gym/i.test(text)
+      ) {
         return { city: 'Toronto', area: 'east end', region: 'Ontario', country: 'CA' };
       }
       return null;
