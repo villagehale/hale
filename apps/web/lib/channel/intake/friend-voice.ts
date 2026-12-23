@@ -3390,9 +3390,14 @@ function v2ReplyShape(
 ): { ok: false; reason: 'topic' | 'invented'; detail: string } | null {
   if (!threadOnboardingV2Enabled() || input.step === 'find_show') return null;
   const bubbles = splitBlankLineBubbles(trimmed);
-  // Length is not a refusal. The sender asks once, then splits the model's
-  // own sentences. A token with no space is what can still go out past the cap.
-  if (!lengthSettled && bubbles.length > 3) {
+  // Four short bubbles is one point each: the answer, one more point, the offer,
+  // and the heads-up. Five is too many. A bubble past the cap is refused here;
+  // the sender asks once, then splits the model's own sentences. After that
+  // split, length and the bubble count it produced are not a reason to send nothing.
+  if (!lengthSettled && bubbles.some((bubble) => bubble.length > LIT_WALK_BUBBLE_MAX)) {
+    return { ok: false, reason: 'topic', detail: 'bubble_length' };
+  }
+  if (!lengthSettled && bubbles.length > 4) {
     return { ok: false, reason: 'topic', detail: 'too_many_bubbles' };
   }
   const lines = input.findLines.map((line) => line.trim()).filter((line) => line.length >= 12);
@@ -4386,10 +4391,31 @@ export async function speakFriend(
           retry: { draft, problem: retryProblem('unbacked_claim') },
         };
       }
+      // The judge refuses a bubble past the cap. Ask once for shorter bubbles.
+      // A rewrite that is still over, or a last draft, is split at the model's
+      // own sentences and judged again. Nothing is added or dropped.
+      if (!judged.ok && judged.reason === 'topic' && judged.detail === 'bubble_length') {
+        const askedLength = (input.retry?.problem ?? '').includes('about 80 characters');
+        if (askedLength || last) {
+          const settled = settleLitWalkReply(sentProse);
+          const again = bubblesFor(settled.text);
+          if (again) {
+            const rejudged = judgeFriendReply(again.judgedText, judgeInput, {
+              ...judgeOptions,
+              lengthSettled: true,
+            });
+            if (rejudged.ok) {
+              judged = rejudged;
+              sentProse = settled.text;
+              sentBubbles = again.bubbles;
+              sentText = again.judgedText;
+            }
+          }
+        }
+      }
       if (judged.ok) {
-        // Over about 80 characters is one rewrite, with the cap in the feedback.
-        // A rewrite that is still over breaks at a sentence end, then a pause,
-        // then a word, never inside a name, a URL, or a number. Nothing is added or dropped.
+        // The length ask and the split already ran above when the judge refused
+        // the long draft. A draft the judge accepted still takes that same ask.
         const overCap =
           threadOnboardingV2Enabled() &&
           input.step !== 'find_show' &&

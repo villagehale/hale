@@ -343,10 +343,41 @@ describe('lit: the judge on the one-link ask', () => {
   const dangling =
     'Google shows its own "unverified app" screen first: tap Advanced, then continue. Want me to connect Gmail and your calendar with this link?';
 
+  it('accepts four short bubbles and refuses five, or a bubble over 80', () => {
+    lit();
+    const four = [
+      'Google shares the whole inbox and calendar.',
+      'Hale keeps only what is about the kids.',
+      'Want me to watch Gmail and the calendar?',
+      'Google shows an unverified app screen. Tap Advanced, then continue.',
+    ];
+    expect(four.every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(
+      judgeFriendReply(four.join('\n\n'), ask, {
+        linkFollows: true,
+        offered: [...BOTH],
+        parentAsked: true,
+        questionAnswer: 'Google shares the whole inbox and calendar.',
+      }),
+    ).toEqual({ ok: true });
+    const five = [...four, 'You can disconnect any time.'];
+    expect(
+      judgeFriendReply(five.join('\n\n'), ask, { linkFollows: true, offered: [...BOTH] }),
+    ).toMatchObject({ ok: false, reason: 'topic', detail: 'too_many_bubbles' });
+    const long = `${"Want me to watch your Gmail and calendar for the kids' stuff?".padEnd(81, '.')}\n\nGoogle shows an unverified app screen. Tap Advanced, then continue.`;
+    expect(judgeFriendReply(long, ask, { linkFollows: true, offered: [...BOTH] })).toMatchObject({
+      ok: false,
+      reason: 'topic',
+      detail: 'bubble_length',
+    });
+  });
+
   it('does not refuse a bubble longer than about two short lines', () => {
     lit();
     const long = `${"Want me to watch your Gmail and calendar for the kids' stuff?".padEnd(81, '.')}\n\nGoogle shows an unverified app screen. Tap Advanced, then continue.`;
-    expect(judgeFriendReply(long, ask, { linkFollows: true, offered: [...BOTH] })).toEqual({
+    expect(
+      judgeFriendReply(long, ask, { linkFollows: true, offered: [...BOTH], lengthSettled: true }),
+    ).toEqual({
       ok: true,
     });
     const settled = settleLitWalkReply(
@@ -898,7 +929,7 @@ describe('lit: a no or a later to the one Google link (VIL-883)', () => {
         parentName: 'Dana',
         checklist: { ...LIT_CHECKLIST, google: true },
       });
-      const bad = draft('One.\n\nTwo.\n\nThree.\n\nWhich reminders?', {});
+      const bad = draft('One.\n\nTwo.\n\nThree.\n\nFour.\n\nWhich reminders?', {});
       const { steps, composer } = scripted(bad, bad, bad);
       const spoken = await speakFriend(composer, schedule, {
         page: pageOncePerDay(undefined, 'family-schedule'),
