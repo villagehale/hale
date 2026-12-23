@@ -197,8 +197,11 @@ function comparesAmount(
   if (total === null) return 'unread';
   if (amount.kind === 'free') return total === 0 ? null : 'price';
   if (chargesNothing(amount, total)) return null;
-  if (cart.currency === null || amount.currency === null) return 'unread';
-  if (cart.currency !== amount.currency) return 'price';
+  // A paid cart that did not state its currency cannot be compared. An approval
+  // that stored no currency still compares the cents against the cart's stated
+  // currency. Two stated currencies that differ are a price difference.
+  if (cart.currency === null) return 'unread';
+  if (amount.currency !== null && cart.currency !== amount.currency) return 'price';
   if (stage === 'cart') return total > 0 && total <= mostAllowedCents(amount) ? null : 'price';
   return comparesFinalExact(amount, cart, total);
 }

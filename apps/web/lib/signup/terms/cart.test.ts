@@ -138,7 +138,7 @@ describe('compareCart', () => {
       sessionId: '205038-tue-1845',
       program: { courseIds: ['205038'], name: 'Gymnastics - Beginner' },
       startsAt: '2027-01-05T18:45:00',
-      amount: { kind: 'exact', cents: [6210], currency: 'cad', plusTax: null },
+      amount: { kind: 'exact', cents: [6210], currency: null, plusTax: null },
     });
     const line = cart({
       provider_course_id: '210034',
@@ -151,6 +151,14 @@ describe('compareCart', () => {
     });
 
     it('passes when the class, session, participant and price match', () => {
+      expect(compareCart(gymnastics, line, who, 'cart')).toEqual([]);
+      expect(compareCart(gymnastics, line, who, 'final')).toEqual([]);
+    });
+
+    it('passes when the approval stored no currency and the cart states cad at the same cents', () => {
+      expect(gymnastics.amount).toMatchObject({ currency: null, cents: [6210] });
+      expect(line.currency).toBe('cad');
+      expect(line.totalCents).toBe(6210);
       expect(compareCart(gymnastics, line, who, 'cart')).toEqual([]);
       expect(compareCart(gymnastics, line, who, 'final')).toEqual([]);
     });
@@ -198,6 +206,12 @@ describe('compareCart', () => {
         ...differences,
       ]);
     });
+
+    it('still unread when the approval and the cart both leave currency unstated', () => {
+      expect(compareCart(gymnastics, cart({ ...line, currency: null }), who, 'cart')).toEqual([
+        'unread',
+      ]);
+    });
   });
 
   it('a null time passes when no other session shares the date', () => {
@@ -239,8 +253,17 @@ describe('compareCart', () => {
     expect(compareCart(bound(), cart({ currency: 'usd' }), who, 'final')).toEqual(['price']);
   });
 
-  it('a null currency is unread', () => {
+  it('a null cart currency is unread', () => {
     expect(compareCart(bound(), cart({ currency: null }), who, 'final')).toEqual(['unread']);
+  });
+
+  it('an approval with no currency still stops on a different price', () => {
+    const unstated = bound({
+      amount: { kind: 'exact', cents: [6210], currency: null, plusTax: null },
+    });
+    expect(compareCart(unstated, cart({ totalCents: 6211, currency: 'cad' }), who, 'final')).toEqual([
+      'price',
+    ]);
   });
 
   it.each([
