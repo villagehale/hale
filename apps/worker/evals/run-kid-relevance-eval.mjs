@@ -28,15 +28,19 @@
 //   - no recorded call spends more output per item than KID_JUDGE_PEAK_TOKENS_PER_ITEM,
 //     the number the runtime's items-per-call bound is derived from.
 //
-// LANE. Only the skill's own lane (task: screen, Haiku 5.5): no comparison arms.
+// LANE. The request stays on the skill's own lane, so the cache key matches the
+// production structuredRequest. A live miss is answered on GCP Gemini 4 Hydrogen
+// through createRoutedClient, the same client run-kat-reply-eval.mjs uses. The
+// judge is Gemini too.
 //
-//   ANTHROPIC_API_KEY=... node evals/run-kid-relevance-eval.mjs              # live, caches
+//   GEMINI_API_KEY=... node evals/run-kid-relevance-eval.mjs                 # live, caches
 //   node evals/run-kid-relevance-eval.mjs --cached-only                       # CI
 
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { deriveStage } from '@hale/types';
 import { register } from 'tsx/esm/api';
+import { capSdkClient } from '../../web/lib/testing/spend-cap.mjs';
 import {
   EVAL_NOW,
   KID_RELEVANCE_FAMILIES,
@@ -54,12 +58,15 @@ import {
   cacheGet,
   cacheKey,
   cachePut,
-  lazyAnthropic,
+  flashJudgeEnv,
   makeCost,
   makeJudge,
   noteUsage,
+  priceRates,
   readJudgeModel,
+  requireSpendGuard,
   totalUsd,
+  wrapEvalAnthropic,
 } from './lib/harness.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
 
@@ -67,6 +74,50 @@ const WEB_ROOT = join(REPO_ROOT, 'apps', 'web');
 const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
 const SKILL_PATH = join(REPO_ROOT, 'packages', 'agent', 'skills', 'kid-item-classifier.md');
 const CONTRACT = join(WEB_ROOT, 'lib', 'integrations', 'kid-relevance', 'skill-contract.ts');
+/** Production kid-judge escalation. Same pin as kat-alert-model.ts. */
+const KID_RELEVANCE_GEMINI_MODEL = 'gemini-4-hydrogen';
+
+/** GCP Gemini. `GOOGLE_GENERATIVE_AI_API_KEY` is the same key under Google's name. */
+function geminiApiKey(env = process.env) {
+  const named = (env.GEMINI_API_KEY ?? '').trim();
+  if (named) return named;
+  return (env.GOOGLE_GENERATIVE_AI_API_KEY ?? '').trim();
+}
+
+/**
+ * Live subject client. Built on the first cache miss, so `--cached-only` never
+ * needs a key. Failover stays off so the call stays on Gemini. The cache key
+ * still hashes the skill lane.
+ */
+function kidRelevanceGeminiClient(agent) {
+  let client;
+  return () => {
+    if (client) return client;
+    requireSpendGuard('kid-relevance');
+    const apiKey = geminiApiKey();
+    if (!apiKey) throw new Error('kid-relevance eval: GEMINI_API_KEY is not set');
+    const env = { ...process.env, GEMINI_API_KEY: apiKey };
+    for (const key of Object.keys(env)) {
+      if (key.startsWith('MODEL_FALLBACK_') || key === 'MODEL_ROUTES' || key === 'LLM_PROVIDER') {
+        delete env[key];
+      }
+    }
+    env.MODEL_ROUTE_BACKGROUND_CLASSIFY_EXTRACT = `gemini:${KID_RELEVANCE_GEMINI_MODEL}`;
+    client = capSdkClient(
+      wrapEvalAnthropic(
+        agent.createRoutedClient({
+          taskClass: 'background_classify_extract',
+          fetch: globalThis.fetch,
+          failover: false,
+          env,
+        }),
+        { suite: 'kid-relevance', stage: 'gemini' },
+      ),
+      { rates: priceRates, tag: 'kid-relevance' },
+    );
+    return client;
+  };
+}
 
 const unregisterTs = register({ tsconfig: join(WEB_ROOT, 'tsconfig.json') });
 const importTs = (absPath) => import(pathToFileURL(absPath).href);
@@ -132,7 +183,7 @@ async function cachedVerdictCall({ agent, tag, args, schema, cachedOnly, getClie
   const startedAt = Date.now();
   const { value, usage } = await agent.forceToolJson({ ...args, client: getClient(), schema });
   const latencyMs = Date.now() - startedAt;
-  noteUsage(cost, request.model, usage);
+  noteUsage(cost, KID_RELEVANCE_GEMINI_MODEL, usage);
   const record = {
     value,
     latencyMs,
@@ -174,6 +225,9 @@ function gradeItem(fixtureItem, answer, { exactAdult }) {
 
 async function main() {
   const cachedOnly = process.argv.includes('--cached-only');
+  // The judge builds its own Gemini client, so the ledger check cannot live only
+  // on the subject client. A cached replay makes no call and needs no ledger.
+  if (!cachedOnly) requireSpendGuard('kid-relevance');
   const agent = await importTs(AGENT_SRC);
   const contract = await importTs(CONTRACT);
   const skill = await agent.loadSkill(SKILL_PATH);
@@ -191,17 +245,19 @@ async function main() {
   });
 
   console.log(
-    `kid-relevance-eval | task=${task} model=${lane.model}${cachedOnly ? ' (cached-only)' : ''}`,
+    `kid-relevance-eval | task=${task} model=${KID_RELEVANCE_GEMINI_MODEL}${cachedOnly ? ' (cached-only)' : ''}`,
   );
   console.log(
     `max_tokens=${contract.KID_JUDGE_MAX_TOKENS} items/call=${contract.KID_JUDGE_ITEMS_PER_CALL} peak/item=${contract.KID_JUDGE_PEAK_TOKENS_PER_ITEM}\n`,
   );
 
-  const getClient = lazyAnthropic();
+  const getClient = kidRelevanceGeminiClient(agent);
   const cost = makeCost();
-  // JUDGE_MODEL, not Haiku: the rubric carries the skill's own rules, and Haiku re-decided
-  // the verdict instead of reading them ("Sebastian is the child" for a colleague).
-  const judgeModel = await readJudgeModel('sonnet');
+  // The rubric carries the skill's own rules. The judge stays on the Sonnet tier,
+  // which flashJudgeEnv maps to Gemini Pro: a Haiku-tier judge re-decided the
+  // verdict instead of reading the rules ("Sebastian is the child" for a colleague).
+  const judgeEnv = flashJudgeEnv();
+  const judgeModel = await readJudgeModel('sonnet', judgeEnv);
   const judge = makeJudge(
     judgeModel,
     judgeSystem(skill.instructions),
@@ -209,7 +265,7 @@ async function main() {
     cachedOnly,
     getClient,
     cost,
-    { samples: JUDGE_SAMPLES_MEDIAN },
+    { samples: JUDGE_SAMPLES_MEDIAN, env: judgeEnv },
   );
   const now = new Date(EVAL_NOW);
 
@@ -415,9 +471,9 @@ async function main() {
   console.log(
     `output per item: peak ${peakPerItem.toFixed(0)} tokens (bound ${contract.KID_JUDGE_PEAK_TOKENS_PER_ITEM}) ${peakOk ? 'ok' : 'OVER'}`,
   );
-  const price = PRICE[lane.model];
+  const price = PRICE[KID_RELEVANCE_GEMINI_MODEL];
   console.log(
-    `cost per item: ${price ? `$${((inputTokens * price.input + outputTokens * price.output) / 1e6 / items).toFixed(5)}` : `unpriced (${lane.model} not in PRICE)`} | tokens per item: ${(inputTokens / items).toFixed(0)} in, ${(outputTokens / items).toFixed(0)} out`,
+    `cost per item: ${price ? `$${((inputTokens * price.input + outputTokens * price.output) / 1e6 / items).toFixed(5)}` : `unpriced (${KID_RELEVANCE_GEMINI_MODEL} not in PRICE)`} | tokens per item: ${(inputTokens / items).toFixed(0)} in, ${(outputTokens / items).toFixed(0)} out`,
   );
   console.log(
     `latency: p50 ${percentile(latencies, 0.5)}ms p95 ${percentile(latencies, 0.95)}ms | onboarding p95 ${percentile(onboardingLatencies, 0.95)}ms`,
