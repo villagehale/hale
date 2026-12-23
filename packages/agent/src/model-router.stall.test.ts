@@ -304,8 +304,8 @@ describe('gemini stall fails over to Bedrock Haiku on a local server', () => {
           [key: symbol]: { provider?: string };
         };
         const elapsed = Date.now() - started;
-        expect(elapsed).toBeGreaterThanOrEqual(CALL_TIMEOUT - 80);
-        expect(elapsed).toBeLessThan(CALL_TIMEOUT + CALL_MARGIN);
+        expect(elapsed).toBeGreaterThanOrEqual(CALL_TIMEOUT + CALL_TIMEOUT - 80);
+        expect(elapsed).toBeLessThan(CALL_TIMEOUT + CALL_TIMEOUT + CALL_MARGIN);
         expect(final.content).toEqual([expect.objectContaining({ type: 'text', text: TEXT })]);
         expect(final[Symbol.for('hale.servedRoute')]).toMatchObject({ provider: 'bedrock' });
         const failovers = logs.filter((line) => line.includes('"event":"model_route_failover"'));
@@ -320,7 +320,7 @@ describe('gemini stall fails over to Bedrock Haiku on a local server', () => {
         const bedrockHits = server.paths.filter(
           (path) => path.includes('/model/') || path.includes('invoke'),
         );
-        expect(geminiHits).toHaveLength(1);
+        expect(geminiHits).toHaveLength(2);
         expect(bedrockHits).toHaveLength(1);
         if (method === 'stream') {
           expect(JSON.stringify(events)).not.toContain('msg_gem');

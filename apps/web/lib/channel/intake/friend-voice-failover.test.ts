@@ -12,13 +12,14 @@ import {
   type FriendVoiceComposer,
   type FriendVoiceInput,
   createFriendVoiceComposer,
+  friendComposeOuterMs,
   speakFriend,
 } from './friend-voice';
 
 /**
- * Gemini hangs for the lane budget. Bedrock answers about 11s after failover
- * starts. The lane timer must not abort that Bedrock call: Bedrock keeps its
- * own 25s after Gemini fails.
+ * Gemini hangs for the lane budget, then hangs the timeout retry too. Bedrock
+ * answers about 11s after failover starts. The lane timer must not abort that
+ * Bedrock call: Bedrock keeps its own 25s after Gemini fails.
  */
 
 const BEDROCK_DELAY_MS = 11_000;
@@ -217,17 +218,20 @@ describe('onboarding failover', () => {
       expect(result.spoken.source).not.toBe('unsent');
       expect(result.pages).toEqual([]);
       expect(result.elapsed).toBeGreaterThanOrEqual(
-        FAST_ATTEMPT_TIMEOUT_MS + BEDROCK_DELAY_MS - 1_500,
+        FAST_ATTEMPT_TIMEOUT_MS + FAST_ATTEMPT_TIMEOUT_MS + BEDROCK_DELAY_MS - 1_500,
       );
       expect(result.elapsed).toBeLessThan(
-        FRIEND_ATTEMPT_TIMEOUT_MS + BEDROCK_FAILOVER_TIMEOUT_MS + 15_000,
+        FRIEND_ATTEMPT_TIMEOUT_MS +
+          FRIEND_ATTEMPT_TIMEOUT_MS +
+          BEDROCK_FAILOVER_TIMEOUT_MS +
+          15_000,
       );
     }
     expect(kidsResult.spoken.body).toBe('Kingston, got it. Who are the kids?');
     expect(kidsResult.spoken.source).not.toBe('unsent');
     expect(kidsResult.pages).toEqual([]);
     expect(kidsResult.elapsed).toBeGreaterThanOrEqual(
-      FRIEND_ATTEMPT_TIMEOUT_MS + BEDROCK_DELAY_MS - 1_500,
+      FRIEND_ATTEMPT_TIMEOUT_MS + FRIEND_ATTEMPT_TIMEOUT_MS + BEDROCK_DELAY_MS - 1_500,
     );
     for (const calls of [ages.calls, kids.calls, recovery.calls, fast.calls]) {
       expect(calls.gemini).toBeGreaterThan(0);
@@ -236,12 +240,83 @@ describe('onboarding failover', () => {
 
     expect(bothResult.spoken).toMatchObject({ source: 'unsent', body: '' });
     expect(bothResult.pages.some((text) => text.includes('model_failed'))).toBe(true);
-    expect(both.calls.gemini).toBeGreaterThan(0);
+    // Full compose and the fast pass each hang through the first Gemini window
+    // and the timeout retry, then Bedrock fails immediately.
+    expect(both.calls.gemini).toBeGreaterThanOrEqual(4);
     expect(both.calls.bedrock).toBeGreaterThan(0);
+    expect(bothResult.elapsed).toBeGreaterThanOrEqual(
+      FRIEND_ATTEMPT_TIMEOUT_MS +
+        FRIEND_ATTEMPT_TIMEOUT_MS +
+        FAST_ATTEMPT_TIMEOUT_MS +
+        FAST_ATTEMPT_TIMEOUT_MS -
+        1_500,
+    );
     expect(bothResult.elapsed).toBeLessThan(
-      FRIEND_ATTEMPT_TIMEOUT_MS + BEDROCK_FAILOVER_TIMEOUT_MS + 15_000,
+      FRIEND_ATTEMPT_TIMEOUT_MS +
+        FRIEND_ATTEMPT_TIMEOUT_MS +
+        FAST_ATTEMPT_TIMEOUT_MS +
+        FAST_ATTEMPT_TIMEOUT_MS +
+        BEDROCK_FAILOVER_TIMEOUT_MS +
+        15_000,
     );
   }, 180_000);
+});
+
+describe('onboarding Gemini timeout retry', () => {
+  it('keeps the ages reply on Gemini when the timeout retry writes', async () => {
+    const calls = { gemini: 0, bedrock: 0 };
+    const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
+      const href = hrefOf(url);
+      if (href.includes('generativelanguage.googleapis.com')) {
+        calls.gemini += 1;
+        if (calls.gemini === 1) return hang(init?.signal ?? null);
+        const body = await readBody(init);
+        const reply = replyFor(body);
+        return new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [{ functionCall: { name: 'reply', args: { reply } } }],
+                },
+                finishReason: 'STOP',
+              },
+            ],
+            usageMetadata: { promptTokenCount: 8, candidatesTokenCount: 8 },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (href.includes('bedrock')) {
+        calls.bedrock += 1;
+        throw new Error('Bedrock should not run when the Gemini retry writes');
+      }
+      throw new Error(`unexpected host ${href}`);
+    }) as typeof fetch;
+    const client = createRoutedClient({
+      taskClass: 'parent_reply',
+      timeout: 30_000,
+      maxRetries: 1,
+      fetch: fetchImpl,
+      log: () => undefined,
+      env: KEYS,
+    });
+    const pages: string[] = [];
+    const spoken = await speakFriend(
+      createFriendVoiceComposer(client as AgentClient),
+      blank({ step: 'ages' }),
+      {
+        page: async (text) => {
+          pages.push(text);
+        },
+      },
+    );
+    expect(spoken.body).toBe('How old are your kids?');
+    expect(spoken.source).not.toBe('unsent');
+    expect(pages).toEqual([]);
+    expect(calls.gemini).toBe(2);
+    expect(calls.bedrock).toBe(0);
+  }, 60_000);
 });
 
 describe('onboarding lane budgets', () => {
@@ -251,5 +326,14 @@ describe('onboarding lane budgets', () => {
     expect(FRIEND_ATTEMPT_TIMEOUT_MS).toBeGreaterThan(8_000);
     expect(FAST_ATTEMPT_TIMEOUT_MS).toBeGreaterThan(8_000);
     expect(BEDROCK_FAILOVER_TIMEOUT_MS).toBe(25_000);
+  });
+
+  it('leaves room for one Gemini timeout retry and the Bedrock window', () => {
+    expect(friendComposeOuterMs(FRIEND_ATTEMPT_TIMEOUT_MS)).toBe(
+      FRIEND_ATTEMPT_TIMEOUT_MS + FRIEND_ATTEMPT_TIMEOUT_MS + BEDROCK_FAILOVER_TIMEOUT_MS,
+    );
+    expect(friendComposeOuterMs(FAST_ATTEMPT_TIMEOUT_MS)).toBe(
+      FAST_ATTEMPT_TIMEOUT_MS + FAST_ATTEMPT_TIMEOUT_MS + BEDROCK_FAILOVER_TIMEOUT_MS,
+    );
   });
 });

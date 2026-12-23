@@ -134,9 +134,10 @@ export const TURN_CUTOVER_MS = 68_000;
 
 /**
  * How long the Gemini fast-reply attempt may think. The attempt timeout
- * ({@link TURN_FAST_REPLY_ATTEMPT_MS}) fits inside it. A Bedrock failover after
- * that miss uses its own window and may finish after {@link TURN_DEADLINE_MS};
- * the cutover holds the turn tail so that reply can still be sent.
+ * ({@link TURN_FAST_REPLY_ATTEMPT_MS}) and one timeout retry of that same size
+ * fit inside it. A Bedrock failover after that miss uses its own window and may
+ * finish after {@link TURN_DEADLINE_MS}; the cutover holds the turn tail so
+ * that reply can still be sent.
  */
 export const TURN_FAST_REPLY_BUDGET_MS = 12_000;
 
@@ -144,9 +145,11 @@ export const TURN_FAST_REPLY_BUDGET_MS = 12_000;
  * A deadline with less room than this does not arm the cutover. */
 export const TURN_FAST_REPLY_HEADROOM_MS = 2_000;
 
-/** One Gemini attempt inside the fast reply. A timeout or a 5xx fails over to
- * Bedrock on Bedrock's own window; the turn abort is not a failover, so this
- * has to be shorter than {@link TURN_FAST_REPLY_BUDGET_MS}. */
+/** One Gemini attempt inside the fast reply. A timeout retries Gemini once on
+ * a fresh window of this size, then Bedrock on Bedrock's own window. A 5xx
+ * still fails over after Gemini's short retries. The turn abort is not a
+ * failover, so the attempt and its timeout retry have to fit inside
+ * {@link TURN_FAST_REPLY_BUDGET_MS}. */
 export const TURN_FAST_REPLY_ATTEMPT_MS = 5_000;
 
 /**

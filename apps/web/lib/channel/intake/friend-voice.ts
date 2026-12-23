@@ -176,8 +176,8 @@ export const SCHEDULE_DAYS_AHEAD = 21;
 
 /**
  * One model attempt. Matches the SMS reply lane budget so Gemini is not cut
- * off before a healthy 25–30s reply can finish. A hang past this is one faster
- * pass, not another hang of this size.
+ * off before a healthy 25–30s reply can finish. A hang past this retries
+ * Gemini once on a fresh window of this size, then Bedrock.
  */
 export const FRIEND_ATTEMPT_TIMEOUT_MS = 30_000;
 
@@ -652,6 +652,16 @@ export function friendAttemptBudget(
 ): number {
   if (options.attemptTimeoutMs != null) return options.attemptTimeoutMs;
   return placeInPlay(input) ? PLACE_ATTEMPT_TIMEOUT_MS : FRIEND_ATTEMPT_TIMEOUT_MS;
+}
+
+/**
+ * How long speakFriend waits on one compose. The opening stays at its short
+ * budget. A longer lane keeps the first Gemini window, one timeout retry of
+ * that same size, and Bedrock's own failover window.
+ */
+export function friendComposeOuterMs(timeoutMs: number): number {
+  if (timeoutMs <= OPENING_ATTEMPT_TIMEOUT_MS) return timeoutMs;
+  return timeoutMs + timeoutMs + BEDROCK_FAILOVER_TIMEOUT_MS;
 }
 
 /** What the model says a co-parent yes does with the number code places under the reply. */
@@ -3849,13 +3859,12 @@ export async function speakFriend(
     const empty = acceptOnboardingCapture(null);
     const timeoutMs = fast ? FAST_ATTEMPT_TIMEOUT_MS : friendAttemptBudget(input, options);
     const controller = new AbortController();
-    // The lane timer ends the Gemini attempt. The router then gives Bedrock its
-    // own 25s, independent of this signal. A budget longer than the short
-    // opening has to stay open for that failover reply. The opening's 4.5s
-    // still ends the call; the first-reply sweep retries with the full budget.
-    // Bedrock does not use this signal.
-    const failoverRoom = timeoutMs > OPENING_ATTEMPT_TIMEOUT_MS;
-    const outerMs = failoverRoom ? timeoutMs + BEDROCK_FAILOVER_TIMEOUT_MS : timeoutMs;
+    // The lane timer ends the first Gemini attempt. The router retries Gemini
+    // once on a fresh window, then gives Bedrock its own 25s. A budget longer
+    // than the short opening has to stay open for that retry and the failover
+    // reply. The opening's 4.5s still ends the call; the first-reply sweep
+    // retries with the full budget. Bedrock does not use this signal.
+    const outerMs = friendComposeOuterMs(timeoutMs);
     const attemptTimer = setTimeout(() => controller.abort(), timeoutMs);
     if (typeof attemptTimer.unref === 'function') attemptTimer.unref();
     try {

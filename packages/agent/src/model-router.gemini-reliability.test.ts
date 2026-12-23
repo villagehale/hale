@@ -435,4 +435,144 @@ describe('Gemini primary reliability', () => {
       cacheHitRate: 0.8,
     });
   });
+
+  it('retries a parent-reply Gemini attempt timeout once and stays on Gemini when the retry writes', async () => {
+    const hosts: string[] = [];
+    const logs: string[] = [];
+    let gemini = 0;
+    const client = createRoutedClient({
+      taskClass: 'parent_reply',
+      timeout: 40,
+      maxRetries: 1,
+      env: KEYS,
+      log: (line: string) => logs.push(line),
+      fetch: (async (url: string | URL | Request, init?: { signal?: AbortSignal }) => {
+        const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+        hosts.push(new URL(href).host);
+        if (href.includes('generativelanguage.googleapis.com')) {
+          gemini += 1;
+          if (gemini === 1) return hangUntilAbort(init?.signal);
+          return geminiText('from gemini retry');
+        }
+        throw new Error(`unexpected host ${href}`);
+      }) as typeof fetch,
+    });
+    const message = (await client.messages.create({
+      model: 'claude-sonnet-5-5',
+      max_tokens: 8,
+      messages: [{ role: 'user', content: 'hi' }],
+    })) as unknown as { content: Array<{ text?: string }>; [key: symbol]: { provider: string } };
+    expect(gemini).toBe(2);
+    expect(hosts.some((host) => host.includes('bedrock'))).toBe(false);
+    expect(message.content[0]).toMatchObject({ text: 'from gemini retry' });
+    expect(message[Symbol.for('hale.servedRoute')]).toMatchObject({ provider: 'gemini' });
+    expect(logs.some((line) => line.includes('"outcome":"retry"'))).toBe(true);
+    expect(logs.some((line) => line.includes('"event":"model_route_failover"'))).toBe(false);
+  });
+
+  it('fails over to Bedrock only after the Gemini timeout retry also times out', async () => {
+    const hosts: string[] = [];
+    const logs: string[] = [];
+    const client = createRoutedClient({
+      taskClass: 'parent_reply',
+      timeout: 40,
+      maxRetries: 1,
+      env: KEYS,
+      log: (line: string) => logs.push(line),
+      fetch: (async (url: string | URL | Request, init?: { signal?: AbortSignal }) => {
+        const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+        hosts.push(new URL(href).host);
+        if (href.includes('generativelanguage.googleapis.com')) {
+          return hangUntilAbort(init?.signal);
+        }
+        return new Response(JSON.stringify(BEDROCK_MESSAGE), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }) as typeof fetch,
+    });
+    const message = (await client.messages.create({
+      model: 'claude-sonnet-5-5',
+      max_tokens: 8,
+      messages: [{ role: 'user', content: 'hi' }],
+    })) as unknown as { [key: symbol]: { provider: string } };
+    expect(hosts.filter((host) => host === 'generativelanguage.googleapis.com')).toHaveLength(2);
+    expect(hosts.at(-1)).toContain('bedrock');
+    expect(message[Symbol.for('hale.servedRoute')]).toMatchObject({ provider: 'bedrock' });
+    const failover = logs
+      .map((line) => JSON.parse(line) as { event?: string; timeoutReason?: string })
+      .find((row) => row.event === 'model_route_failover');
+    expect(failover).toMatchObject({ timeoutReason: 'attempt_timeout' });
+  });
+
+  it('retries a streamed parent-reply Gemini timeout once and stays on Gemini', async () => {
+    const hosts: string[] = [];
+    let gemini = 0;
+    const client = createRoutedClient({
+      taskClass: 'parent_reply',
+      timeout: 40,
+      maxRetries: 1,
+      env: KEYS,
+      fetch: (async (url: string | URL | Request, init?: { signal?: AbortSignal }) => {
+        const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+        hosts.push(new URL(href).host);
+        if (href.includes('generativelanguage.googleapis.com')) {
+          gemini += 1;
+          if (gemini === 1) return hangUntilAbort(init?.signal);
+          return geminiSse('from gemini retry');
+        }
+        throw new Error(`unexpected host ${href}`);
+      }) as typeof fetch,
+    });
+    const stream = client.messages.stream({
+      model: 'claude-sonnet-5-5',
+      max_tokens: 8,
+      messages: [{ role: 'user', content: 'hi' }],
+    });
+    const { message } = await collectStream(stream);
+    expect(gemini).toBe(2);
+    expect(hosts.some((host) => host.includes('bedrock'))).toBe(false);
+    expect(message.content[0]).toMatchObject({ text: 'from gemini retry' });
+    expect(message[Symbol.for('hale.servedRoute')]).toMatchObject({ provider: 'gemini' });
+  });
+
+  it('does not retry a background Gemini timeout, and fails over to Bedrock', async () => {
+    const hosts: string[] = [];
+    const client = createRoutedClient({
+      taskClass: 'background_classify_extract',
+      timeout: 40,
+      maxRetries: 0,
+      env: KEYS,
+      fetch: (async (url: string | URL | Request, init?: { signal?: AbortSignal }) => {
+        const href = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
+        hosts.push(new URL(href).host);
+        if (href.includes('generativelanguage.googleapis.com')) {
+          return hangUntilAbort(init?.signal);
+        }
+        return new Response(JSON.stringify(BEDROCK_MESSAGE), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }) as typeof fetch,
+    });
+    await client.messages.create({
+      model: 'claude-haiku-5-5',
+      max_tokens: 8,
+      messages: [{ role: 'user', content: 'read' }],
+    });
+    expect(hosts.filter((host) => host === 'generativelanguage.googleapis.com')).toHaveLength(1);
+    expect(hosts.at(-1)).toContain('bedrock');
+  });
 });
+
+function hangUntilAbort(signal?: AbortSignal | null): Promise<Response> {
+  return new Promise((_, reject) => {
+    const fail = () => {
+      const err = new Error('aborted');
+      err.name = 'AbortError';
+      reject(err);
+    };
+    if (signal?.aborted) fail();
+    else signal?.addEventListener('abort', fail, { once: true });
+  });
+}
