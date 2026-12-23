@@ -150,6 +150,13 @@ export const TURN_FAST_REPLY_HEADROOM_MS = 2_000;
 export const TURN_FAST_REPLY_ATTEMPT_MS = 5_000;
 
 /**
+ * After the last retry still cannot finish, one more model attempt may run
+ * before the job dead-letters. Long enough for a Gemini retry and the Bedrock
+ * Sonnet 4.6 failover, and inside the inbound queue expiry.
+ */
+export const TURN_LAST_RESORT_BUDGET_MS = 30_000;
+
+/**
  * Bound for one DB read on the turn (an open-question reader, GATE 2c, GATE
  * 2c-bis). A stalled read degrades; it does not hold the turn.
  */

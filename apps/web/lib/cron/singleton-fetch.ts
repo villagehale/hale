@@ -123,7 +123,7 @@ function claimSql(schema: string): string {
       started_on = now(),
       retry_count = CASE WHEN j.started_on IS NOT NULL THEN j.retry_count + 1 ELSE j.retry_count END
     WHERE j.name = $1 AND j.id = $2 AND j.state < 'active' AND j.start_after <= now()
-    RETURNING j.id, j.data
+    RETURNING j.id, j.data, j.retry_count, j.retry_limit
   `;
 }
 
@@ -150,14 +150,17 @@ export async function fetchSingletonSkippingHeldKeys<T>(
   queue: string,
   batchSize: number,
   deploymentId: string = runningDeploymentId(),
-): Promise<{ jobs: Array<{ id: string; data: T }>; claimConflicts: number }> {
+): Promise<{
+  jobs: Array<{ id: string; data: T; retryCount: number; retryLimit: number }>;
+  claimConflicts: number;
+}> {
   const safe = assertQueueSchema(schema);
   if (!Number.isInteger(batchSize) || batchSize < 1) {
     throw new Error('batchSize must be a positive integer');
   }
   const select = nextFreeSql(safe);
   const claim = claimSql(safe);
-  const jobs: Array<{ id: string; data: T }> = [];
+  const jobs: Array<{ id: string; data: T; retryCount: number; retryLimit: number }> = [];
   const excluded: string[] = [];
   while (jobs.length < batchSize) {
     const next = (await db.executeSql(select, [queue, excluded, deploymentId])).rows[0];
@@ -168,8 +171,14 @@ export async function fetchSingletonSkippingHeldKeys<T>(
     } catch (err) {
       if (!isUniqueViolation(err)) throw err;
     }
-    if (claimed) jobs.push({ id: String(claimed.id), data: claimed.data as T });
-    else excluded.push(String(next.key));
+    if (claimed) {
+      jobs.push({
+        id: String(claimed.id),
+        data: claimed.data as T,
+        retryCount: Number(claimed.retry_count ?? 0),
+        retryLimit: Number(claimed.retry_limit ?? 0),
+      });
+    } else excluded.push(String(next.key));
   }
   const claimConflicts = excluded.length;
   if (claimConflicts > 0) {
@@ -301,7 +310,10 @@ export async function cancelStrandedGateJobs(
  * pg-boss's fetch for every other queue.
  */
 export function bindInboundQueue(boss: PgBoss): {
-  fetch<T>(name: string, options: { batchSize: number }): Promise<Array<{ id: string; data: T }>>;
+  fetch<T>(
+    name: string,
+    options: { batchSize: number },
+  ): Promise<Array<{ id: string; data: T; retryCount?: number; retryLimit?: number }>>;
   expire(): Promise<number>;
 } {
   const db = boss.getDb();
