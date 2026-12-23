@@ -195,6 +195,9 @@ export const FLAGS = [
   // and a no or a skip is not asked again. Exact `true`. Env-only: PostHog must
   // not light the walk, and a dark turn keeps today's prompt bytes.
   exact('intake-kat-walk', 'INTAKE_KAT_WALK_ENABLED', { envOnly: true }),
+  // Gemini implicit cache for onboarding. Exact `true`. Env-only: PostHog must
+  // not light a request-layout change, and a dark turn keeps today's bytes.
+  exact('intake-append-prompt', 'INTAKE_APPEND_PROMPT_ENABLED', { envOnly: true }),
   exact('intake-photo-read', 'INTAKE_PHOTO_READ_ENABLED'),
   exact('interest-passport', 'INTEREST_PASSPORT_ENABLED'),
   exact('join-door-model-copy', 'JOIN_DOOR_MODEL_COPY_ENABLED'),

@@ -60,6 +60,7 @@ beforeEach(() => {
   // The co-parent step before it offers only the join link (coparent-step-no-cold-text.pglite.test.ts).
   vi.stubEnv('ADD_COMMAND_NO_COLD_TEXT_ENABLED', '');
   vi.stubEnv('INTAKE_KAT_WALK_ENABLED', undefined);
+  vi.stubEnv('INTAKE_APPEND_PROMPT_ENABLED', undefined);
 });
 
 function blank(over: Partial<FriendVoiceInput> & Pick<FriendVoiceInput, 'step'>): FriendVoiceInput {
@@ -85,6 +86,7 @@ function blank(over: Partial<FriendVoiceInput> & Pick<FriendVoiceInput, 'step'>)
 beforeEach(() => {
   vi.stubEnv('THREAD_ONBOARDING_V2_ENABLED', 'false');
   vi.stubEnv('INTAKE_STATED_PLACE_ENABLED', undefined);
+  vi.stubEnv('INTAKE_APPEND_PROMPT_ENABLED', undefined);
 });
 
 describe('friend voice brief', () => {

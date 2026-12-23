@@ -58,6 +58,11 @@ export interface StructuredRequestArgs {
   cacheTtl?: PromptCacheTtl;
   userMessage: string;
   /**
+   * Earlier turns of an append-only intake prompt. Absent or empty: `messages`
+   * stays the single user turn every existing structured call already sends.
+   */
+  priorMessages?: Anthropic.MessageParam[];
+  /**
    * Native image/document blocks for this turn (VIL-413). Absent or empty: the
    * user content stays the string, so every existing structured call keeps its
    * request bytes.
@@ -150,7 +155,10 @@ export function structuredRequest(args: StructuredRequestArgs): StructuredReques
     ...fields,
     max_tokens: args.maxTokens,
     system: cachedSystem(args.system, args.cacheTtl, args.systemExtras),
-    messages: [{ role: 'user' as const, content: userContent(args) }],
+    messages: [
+      ...(args.priorMessages && args.priorMessages.length > 0 ? args.priorMessages : []),
+      { role: 'user' as const, content: userContent(args) },
+    ],
   };
   if (grammar) {
     return {

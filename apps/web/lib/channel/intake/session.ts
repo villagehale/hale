@@ -8,6 +8,11 @@ import { absoluteHttpsUrl } from '~/lib/format/http-url';
 import { haleContactCardDay } from '../linq/contact-card';
 import { acceptCalendarDate } from './calendar-date';
 import type { IntakeCollected } from './extract';
+import {
+  type IntakeAppendPromptLog,
+  decodeIntakeAppendPromptLog,
+  intakeAppendPromptEnabled,
+} from './intake-append-prompt';
 import type { KidActivity } from './onboarding-turn';
 
 /**
@@ -156,6 +161,12 @@ interface IntakeData {
    * claim and does not send another reply.
    */
   firstReplyAnsweredByHand?: boolean;
+  /**
+   * Lit INTAKE_APPEND_PROMPT_ENABLED. The Gemini contents of earlier onboarding
+   * calls, so the next call can extend them. Absent on a session written before
+   * the flag, which decodes as empty.
+   */
+  intakeAppendPrompt?: IntakeAppendPromptLog | null;
 }
 
 /** Coarse place plus the location-card outcome. No street, no coordinates. */
@@ -413,6 +424,8 @@ export interface IntakeSession {
   firstReplyRecoveryFailures: number;
   /** True once a Linq outbound already answered the text this sweep would send. */
   firstReplyAnsweredByHand: boolean;
+  /** Empty until a lit append-prompt compose records the request it sent. */
+  intakeAppendPrompt?: IntakeAppendPromptLog;
 }
 
 export const EMPTY_COLLECTED: IntakeCollected = { children: [], postalCode: null };
@@ -431,6 +444,9 @@ function encodeData(data: IntakeData): string {
     payload.firstReplyRecoveryFailures = Math.floor(data.firstReplyRecoveryFailures);
   }
   if (data.firstReplyAnsweredByHand) payload.firstReplyAnsweredByHand = true;
+  if (data.intakeAppendPrompt && data.intakeAppendPrompt.messages.length > 0) {
+    payload.intakeAppendPrompt = data.intakeAppendPrompt;
+  }
   return encryptString(JSON.stringify(payload));
 }
 
@@ -495,6 +511,7 @@ function decodeData(blob: string): IntakeData {
     firstTouch: decodeFirstTouch(parsed.firstTouch),
     firstReplyRecoveryFailures: decodeRecoveryFailures(parsed.firstReplyRecoveryFailures),
     firstReplyAnsweredByHand: parsed.firstReplyAnsweredByHand === true,
+    intakeAppendPrompt: decodeIntakeAppendPromptLog(parsed.intakeAppendPrompt),
   };
 }
 
@@ -922,6 +939,7 @@ export async function loadOpenSession(
     firstTouch: data.firstTouch ?? null,
     firstReplyRecoveryFailures: data.firstReplyRecoveryFailures ?? 0,
     firstReplyAnsweredByHand: data.firstReplyAnsweredByHand === true,
+    intakeAppendPrompt: data.intakeAppendPrompt ?? { messages: [], lastStateJson: null },
   };
 }
 
@@ -966,6 +984,7 @@ export async function loadOpenSessionByFamily(
     firstTouch: data.firstTouch ?? null,
     firstReplyRecoveryFailures: data.firstReplyRecoveryFailures ?? 0,
     firstReplyAnsweredByHand: data.firstReplyAnsweredByHand === true,
+    intakeAppendPrompt: data.intakeAppendPrompt ?? { messages: [], lastStateJson: null },
   };
 }
 
@@ -1036,6 +1055,8 @@ export interface SessionPatch {
   linqContactCardClaim?: LinqContactCardClaim | null;
   /** Undefined keeps the stored ladder. Null clears it. */
   firstTouch?: FirstTouchPersisted | null;
+  /** Undefined keeps the stored append-prompt log. */
+  intakeAppendPrompt?: IntakeAppendPromptLog | null;
 }
 
 /** Persist a state transition. `collected`/`transcript` are re-encrypted together. */
@@ -1056,6 +1077,20 @@ export async function saveSession(
       ? session.linqContactCardClaim
       : patch.linqContactCardClaim;
   const firstTouch = patch.firstTouch === undefined ? session.firstTouch : patch.firstTouch;
+  let intakeAppendPrompt =
+    patch.intakeAppendPrompt === undefined
+      ? (session.intakeAppendPrompt ?? { messages: [], lastStateJson: null })
+      : (patch.intakeAppendPrompt ?? { messages: [], lastStateJson: null });
+  // A lit compose writes the log on the blob. A later save of a session object
+  // loaded before that write must not put the empty log back.
+  if (patch.intakeAppendPrompt === undefined && intakeAppendPromptEnabled()) {
+    const stored = await readIntakeBlob(database, session.id);
+    const fromBlob = stored?.intakeAppendPrompt;
+    if (fromBlob && fromBlob.messages.length >= intakeAppendPrompt.messages.length) {
+      intakeAppendPrompt = fromBlob;
+      session.intakeAppendPrompt = fromBlob;
+    }
+  }
   await database
     .update(schema.smsIntakeSessions)
     .set({
@@ -1070,6 +1105,7 @@ export async function saveSession(
         firstTouch,
         firstReplyRecoveryFailures: session.firstReplyRecoveryFailures,
         firstReplyAnsweredByHand: session.firstReplyAnsweredByHand,
+        intakeAppendPrompt,
       }),
       ...(patch.followUpCount === undefined ? {} : { followUpCount: patch.followUpCount }),
       ...(patch.clarifyCount === undefined ? {} : { clarifyCount: patch.clarifyCount }),
@@ -1129,6 +1165,29 @@ export async function markFirstReplyAnsweredByHand(
     .update(schema.smsIntakeSessions)
     .set({ dataEncrypted: encodeData({ ...data, firstReplyAnsweredByHand: true }) })
     .where(eq(schema.smsIntakeSessions.id, sessionId));
+}
+
+/**
+ * Record the append-prompt log on the encrypted session blob. Re-reads the blob
+ * so a concurrent collected/transcript save is not overwritten. A missing row
+ * is named: the next call cannot extend this one.
+ */
+export async function saveIntakeAppendPrompt(
+  database: Database,
+  session: IntakeSession,
+  log: IntakeAppendPromptLog,
+): Promise<'saved' | 'unread'> {
+  session.intakeAppendPrompt = log;
+  const data = await readIntakeBlob(database, session.id);
+  if (!data) {
+    console.error({ sessionId: session.id }, 'intake append prompt: session unread');
+    return 'unread';
+  }
+  await database
+    .update(schema.smsIntakeSessions)
+    .set({ dataEncrypted: encodeData({ ...data, intakeAppendPrompt: log }) })
+    .where(eq(schema.smsIntakeSessions.id, session.id));
+  return 'saved';
 }
 
 export function appendTranscript(

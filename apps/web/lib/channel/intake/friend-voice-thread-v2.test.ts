@@ -108,6 +108,7 @@ beforeEach(() => {
   vi.stubEnv(THREAD_ONBOARDING_V2_ENABLED_ENV, 'false');
   vi.stubEnv(FRIEND_VOICE_MODEL_FIELDS_ENABLED_ENV, 'false');
   vi.stubEnv(FRIEND_VOICE_KEEP_ANSWERING_ENABLED_ENV, 'false');
+  vi.stubEnv('INTAKE_APPEND_PROMPT_ENABLED', undefined);
 });
 
 afterEach(() => {

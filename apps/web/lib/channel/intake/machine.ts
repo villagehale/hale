@@ -214,6 +214,8 @@ import {
   speakFriend,
   turnsFromTranscript,
 } from './friend-voice';
+import { priorForIntakeAppend } from './intake-append-prompt';
+import { rememberIntakeAppend } from './intake-append-record';
 import { householdGroupChat, householdGroupForTurn } from './household-group';
 import { identityChallengeReply } from './identity-challenge';
 import { dialableOrUnaddressed, imessageEmailParentKey } from './imessage-email';
@@ -292,6 +294,7 @@ import {
   createSession,
   linqContactCardShareBlocked,
   loadOpenSession,
+  loadOpenSessionByFamily,
   placeSettled,
   saveSession,
   transcriptHasOutbound,
@@ -2539,6 +2542,8 @@ async function friendSpeak(
   heard: {
     transcript: readonly Pick<TranscriptEntry, 'direction' | 'body' | 'inGroup' | 'chatId'>[];
     door: TurnDoor;
+    session?: IntakeSession | null;
+    database?: Database;
   },
   input: Omit<FriendVoiceInput, 'recentTurns'>,
   options?: Omit<SpeakOptions, 'page'> & {
@@ -2557,15 +2562,22 @@ async function friendSpeak(
         language: input.language,
       }),
     );
-  return speakFriend(
+  const spoken = await speakFriend(
     deps.friendVoice,
-    { ...input, identityAsked, recentTurns: turnsFromTranscript(sayableHere(heard)) },
+    {
+      ...input,
+      identityAsked,
+      recentTurns: turnsFromTranscript(sayableHere(heard)),
+      ...priorForIntakeAppend(heard.session?.intakeAppendPrompt),
+    },
     {
       ...speak,
       ...(pageScope ? { page: pageOncePerDay(deps.limiter, pageScope) } : {}),
       ...(pageTrace ? { pageTrace } : {}),
     },
   );
+  await rememberIntakeAppend(deps.friendVoice, heard, spoken);
+  return spoken;
 }
 
 /** Where a turn arrived: whether it is a group, and which chat. */
@@ -3435,7 +3447,7 @@ async function deliverColdStartWeek(
     if (!args.stalePlaceAsk) return args.voiced ? [args.voiced] : [];
     const ages = await friendSpeak(
       deps,
-      { transcript, door: ctx.pipe },
+      { transcript, door: ctx.pipe, session: ctx.session, database },
       friendFields('ages', args.language, friendAddress(ctx), {
         ...common,
         checklist: { ...args.checklist, postal: true, kids: true, ages: false },
@@ -3459,7 +3471,7 @@ async function deliverColdStartWeek(
       if (!found.line) return [];
       const shown = await friendSpeak(
         deps,
-        { transcript, door: ctx.pipe },
+        { transcript, door: ctx.pipe, session: ctx.session, database },
         friendFields('find_show', args.language, friendAddress(ctx), {
           ...common,
           findLines: [found.line],
@@ -3475,7 +3487,7 @@ async function deliverColdStartWeek(
     composeEmpty: async () => {
       const shown = await friendSpeak(
         deps,
-        { transcript, door: ctx.pipe },
+        { transcript, door: ctx.pipe, session: ctx.session, database },
         friendFields('find_empty', args.language, friendAddress(ctx), {
           ...common,
           findLines: [],
@@ -3628,7 +3640,7 @@ async function friendOnboardingTurn(
   }
   const drafted = await friendSpeak(
     deps,
-    { transcript, door: ctx.pipe },
+    { transcript, door: ctx.pipe, session: ctx.session, database },
     friendFields(
       friendStepForGap(onboardingMissing(checklist)[0], card),
       language,
@@ -4581,7 +4593,7 @@ async function friendColdTurn(
   if (progress.findDelivered === false && !linkOnThisTurn) {
     const owed = await friendSpeak(
       deps,
-      { transcript: heardTranscript, door: ctx.pipe },
+      { transcript: heardTranscript, door: ctx.pipe, session, database },
       friendFields('find_show', language, friendAddress(ctx), {
         parentWords: inbound.body,
         placeLabel:
@@ -4712,7 +4724,7 @@ async function friendColdTurn(
   };
   const drafted = await friendSpeak(
     deps,
-    { transcript: heardTranscript, door: ctx.pipe },
+    { transcript: heardTranscript, door: ctx.pipe, session, database },
     friendFields(step, language, friendAddress(ctx), coldFields),
     speakOptions,
   );
@@ -4821,7 +4833,7 @@ async function friendColdTurn(
     });
     const second = await friendSpeak(
       deps,
-      { transcript: heardTranscript, door: ctx.pipe },
+      { transcript: heardTranscript, door: ctx.pipe, session, database },
       friendFields(step, language, friendAddress(ctx), {
         ...coldFields,
         findLines: found.lines,
@@ -5746,6 +5758,7 @@ async function sendPostYearFindLadder(
     inbound: args.inbound,
   });
   const pipe = messagingPipe(args.inbound);
+  const session = await loadOpenSessionByFamily(database, args.familyId);
   const asked = await askParentCallName(database, {
     familyId: args.familyId,
     parentUserId: args.parentUserId,
@@ -5757,6 +5770,7 @@ async function sendPostYearFindLadder(
       parentWords: args.inbound.body,
       address: pipe.isGroup ? 'vous' : 'tu',
       door: pipe,
+      session,
       pageTrace: {
         familyId: args.familyId,
         phoneE164: args.phoneE164,
@@ -5925,7 +5939,7 @@ async function provision(
           const step = friendStepForGap(onboardingMissing(checklist)[0], false);
           const shown = await friendSpeak(
             deps,
-            { transcript: gathered.transcript, door: ctx.pipe },
+            { transcript: gathered.transcript, door: ctx.pipe, session: ctx.session, database },
             friendFields(step, language, friendAddress(ctx), {
               placeLabel,
               agesLabel: summarizeChildren(gathered.collected.children),
@@ -5947,7 +5961,7 @@ async function provision(
           if (!week.line) return [];
           const shown = await friendSpeak(
             deps,
-            { transcript: gathered.transcript, door: ctx.pipe },
+            { transcript: gathered.transcript, door: ctx.pipe, session: ctx.session, database },
             friendFields('find_show', language, friendAddress(ctx), {
               placeLabel,
               agesLabel: summarizeChildren(gathered.collected.children),
@@ -5967,7 +5981,7 @@ async function provision(
         composeEmpty: async () => {
           const shown = await friendSpeak(
             deps,
-            { transcript: gathered.transcript, door: ctx.pipe },
+            { transcript: gathered.transcript, door: ctx.pipe, session: ctx.session, database },
             friendFields('find_empty', language, friendAddress(ctx), {
               placeLabel,
               agesLabel: summarizeChildren(gathered.collected.children),
@@ -6193,7 +6207,7 @@ async function provision(
       !holdListings && (discoveryOn || (cityAges && weekOutcome === 'found')) && !empty
         ? friendSpeak(
             deps,
-            { transcript: thread, door: ctx.pipe },
+            { transcript: thread, door: ctx.pipe, session: ctx.session, database },
             friendFields('find_show', language, friendAddress(ctx), {
               ...common,
               parentWords: inbound.body,
@@ -6205,7 +6219,7 @@ async function provision(
         : Promise.resolve(null),
       friendSpeak(
         deps,
-        { transcript: thread, door: ctx.pipe },
+        { transcript: thread, door: ctx.pipe, session: ctx.session, database },
         friendFields(step, language, friendAddress(ctx), {
           ...common,
           introduce: !discoveryOn && !cityAges && step === 'names',
@@ -6609,6 +6623,7 @@ async function handleWatchReply(
     await sendCrisisBody(database, ctx, deps, inbound, recorded.transcript, safety.body);
   } else {
     const body = await helpBody(
+      database,
       deps,
       session,
       language,
@@ -6791,6 +6806,7 @@ async function handleLadder(
         parentWords: inbound.body,
         address: friendAddress(ctx),
         door: ctx.pipe,
+        session: ctx.session,
         pageTrace: pageTraceFrom(ctx, inbound),
         ...(registrationOpening ? { registrationOpening } : {}),
       },
@@ -6841,7 +6857,7 @@ async function handleLadder(
     const join = link === null ? coparentJoinFor(ctx, language) : null;
     const spoken = await friendSpeak(
       deps,
-      { transcript: recorded.transcript, door: ctx.pipe },
+      { transcript: recorded.transcript, door: ctx.pipe, session: ctx.session, database },
       friendFields(moot ? 'ack' : 'coparent', language, friendAddress(ctx), {
         parentWords: inbound.body,
         coparentJoin: join,
@@ -6928,7 +6944,7 @@ async function sendLadderFriendCard(
     : null;
   const spoken = await friendSpeak(
     deps,
-    { transcript: args.transcript, door: ctx.pipe },
+    { transcript: args.transcript, door: ctx.pipe, session: ctx.session, database },
     friendFields(step, args.language, friendAddress(ctx), {
       parentWords: args.inbound.body,
       parentName: held ? safeGivenName(held.googleGivenName) : null,
@@ -6971,7 +6987,7 @@ async function sendLadderFriendCard(
   }
   const retry = await friendSpeak(
     deps,
-    { transcript: args.transcript, door: ctx.pipe },
+    { transcript: args.transcript, door: ctx.pipe, session: ctx.session, database },
     friendFields('link_retry', args.language, friendAddress(ctx), {
       parentWords: args.inbound.body,
       ...registrationVoice(args.registrationOpening),
@@ -7003,6 +7019,7 @@ async function askParentCallName(
       parentWords: string;
       address: 'tu' | 'vous';
       door: TurnDoor;
+      session?: IntakeSession | null;
       registrationOpening?: RegistrationHand;
       pageTrace?: UnsentPageTrace;
     };
@@ -7027,7 +7044,12 @@ async function askParentCallName(
         }
         const spoken = await friendSpeak(
           friend.deps,
-          { transcript: friend.transcript, door: friend.door },
+          {
+            transcript: friend.transcript,
+            door: friend.door,
+            session: friend.session,
+            database,
+          },
           friendFields(
             decision.kind === 'confirm' ? 'name_confirm' : 'names',
             args.language,
@@ -7057,6 +7079,7 @@ async function askParentCallName(
 
 /** HELP is model-written when friend voice is on. STOP and the safety lines stay locked. */
 async function helpBody(
+  database: Database,
   deps: IntakeDeps,
   session: IntakeSession | null,
   language: ReplyLanguage | null,
@@ -7083,7 +7106,7 @@ async function helpBody(
   };
   const spoken = await friendSpeak(
     deps,
-    { transcript: session?.transcript ?? [], door },
+    { transcript: session?.transcript ?? [], door, session, database },
     friendFields('help', language, 'tu', {
       parentWords,
       placeLabel:
