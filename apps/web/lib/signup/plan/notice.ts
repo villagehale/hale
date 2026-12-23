@@ -184,7 +184,10 @@ export function createPlanNotifier(
     let shown = notice.terms?.shown ?? null;
     let approved = notice.terms?.approved ?? null;
     let detail = notice.detail;
-    if (notice.terms) {
+    // A delayed notice may arrive without the bound terms. The age can still have
+    // been stored after the run stopped, so the checkout text is written from the
+    // current fit either way.
+    if (notice.terms || notice.detail === 'age_unconfirmed') {
       const refreshed = await refreshSignupAgeFit(database, {
         offerId: notice.offerId,
         familyId: notice.familyId,
@@ -197,9 +200,10 @@ export function createPlanNotifier(
         shown = refreshed.shown;
         approved = refreshed.approved;
         // The run may have stopped on a stale age hold. If the stored age now fits,
-        // the notice does not say the age could not be confirmed.
+        // the notice does not say the age could not be confirmed. A cleared hold
+        // leaves the checkout hand-off: Hale stopped before paying.
         if (detail === 'age_unconfirmed' && approved?.hold !== 'age_unconfirmed') {
-          detail = approved?.hold ?? detail;
+          detail = approved?.hold ?? (shown.age.fit === 'in_band' ? 'payment_off' : detail);
         }
       }
     }

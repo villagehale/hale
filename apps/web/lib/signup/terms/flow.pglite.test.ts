@@ -3115,6 +3115,31 @@ describe('age fit recomputed before the checkout notice', () => {
     expect(facts?.terms?.hold).toBeNull();
   });
 
+  it('a date of birth stored after the run and before the notice clears the age hold', async () => {
+    const f = await derivedHousehold(BOUNDARY_MONTHS);
+    const offerId = await askedAndSent(f, { planOpensAt: OPEN_NOW });
+    await yes(f, YES);
+    expect((await termsRow(offerId))?.approved?.hold).toBe('age_unconfirmed');
+    const { deps, notices } = holdAwareSweep();
+    await sweep(deps, new Date(NOW.getTime() + 60_000));
+    const stopped = notices.find((item) => item.offerId === offerId);
+    if (!stopped) throw new Error('no notice');
+    expect(stopped.detail).toBe('age_unconfirmed');
+    const inside = await household(INSIDE_MONTHS);
+    const stored = await childDob(inside.childId);
+    await db.database
+      .update(schema.children)
+      .set({ dateOfBirth: stored.dateOfBirth, dobPrecision: 'exact' })
+      .where(eq(schema.children.id, f.childId));
+    const facts = await noticeFacts(stopped);
+    expect(facts?.run?.detail).not.toBe('age_unconfirmed');
+    expect(facts?.terms?.ageFit).toBe('in_band');
+    expect(facts?.terms?.hold).toBeNull();
+    expect(facts?.terms?.unread ?? []).not.toContain('age');
+    expect((await termsRow(offerId))?.approved?.hold).toBeNull();
+    expect((await termsRow(offerId))?.shown.age.fit).toBe('in_band');
+  });
+
   it('an age that is still unknown keeps the hold and the checkout notice', async () => {
     const f = await derivedHousehold(BOUNDARY_MONTHS);
     const offerId = await askedAndSent(f, { planOpensAt: OPEN_NOW });
