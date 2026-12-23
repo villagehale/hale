@@ -848,10 +848,10 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
       // Home place and live conditions are already in groupedSkill. These addenda
       // stay extras. Load them together: they are independent disk reads on the
       // first-bubble path (E7).
-      // VIL-913: the one-find addendum is a 1:1 whose family the flag covers. On an
-      // iMessage turn it rides after the bubble addendum, so it wins over that
-      // addendum's pick layout. On any other 1:1 it rides with nearby-find. A dark
-      // family loads nothing, and the bytes below stay the ones the recordings use.
+      // VIL-913: the one-find addendum is a 1:1 whose family the flag covers. It
+      // rides last on every lit 1:1, SMS and RCS included, so it wins over
+      // nearby-find, the find addenda, and a later note. A dark family loads
+      // nothing, and the bytes below stay the ones the recordings use.
       const directBubbles = turn.replyBubbles === true && turn.audience === 'direct';
       const katReplyLit = turn.audience === 'direct' && katReplyEnabled(turn.familyId);
       const [
@@ -899,12 +899,9 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         signupWaiting === true ? await loadCronSkill('coach-signup-group') : null;
       // Do not append coach-home-place again. Append order below is unchanged
       // so system bytes, and the recordings keyed on them, stay put. The one-find
-      // addendum joins nearby-find only when this turn is not already going out as
-      // bubbles; a null addendum leaves this string the one it was.
-      const katBesideNearby = katReply && !directBubbles ? katReply : null;
-      const nearbyText = katBesideNearby
-        ? `${nearbyFind.instructions}\n\n${katBesideNearby.instructions}`
-        : nearbyFind.instructions;
+      // addendum is appended last, after every other note, so nearby-find stays
+      // the string a dark turn already recorded.
+      const nearbyText = nearbyFind.instructions;
       const baseSkill = appendNoStopKeywordSkill(
         {
           ...groupedSkill,
@@ -1075,33 +1072,30 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
           : null;
       // A 1:1 turn the router lit for several bubbles gets their addendum. A group
       // turn gets them only when the router set groupKatVoice. Every other turn
-      // keeps one text, and its recordings their keys. When kat-reply is also lit on
-      // a 1:1, that addendum rides after the bubble addendum and after a calendar-yes
-      // note, so the one-find rule is the last thing the model reads.
+      // keeps one text, and its recordings their keys. When kat-reply is lit on a
+      // 1:1, that addendum rides after every other note, so the Kat reply is the
+      // last thing the model reads.
       const groupKat = turn.groupKatVoice === true && turn.audience === 'group';
       const bubblesLit = directBubbles || groupKat;
       // VIL-680: the reaction verb and its addendum ride only a 1:1 turn the router lit.
       const reactLit = turn.reactions === true && turn.audience === 'direct';
-      let skillForTurn = augmentCoachSkillForBubbles(
-        augmentCoachSkillForCalendarYes(
-          augmentCoachSkillForBubbles(
-            augmentCoachSkillForReactions(
-              photoFacts
-                ? augmentCoachSkillForPhotoFacts(
-                    augmentCoachSkillForPhotoFacts(
-                      coachSkill,
-                      await loadCronSkill('coach-photo-facts'),
-                    ),
-                    photoKeep ? await loadCronSkill('coach-photo-dates') : null,
-                  )
-                : coachSkill,
-              reactLit ? await loadCronSkill('coach-reaction') : null,
-            ),
-            directBubbles ? await loadCronSkill('coach-bubbles') : null,
+      let skillForTurn = augmentCoachSkillForCalendarYes(
+        augmentCoachSkillForBubbles(
+          augmentCoachSkillForReactions(
+            photoFacts
+              ? augmentCoachSkillForPhotoFacts(
+                  augmentCoachSkillForPhotoFacts(
+                    coachSkill,
+                    await loadCronSkill('coach-photo-facts'),
+                  ),
+                  photoKeep ? await loadCronSkill('coach-photo-dates') : null,
+                )
+              : coachSkill,
+            reactLit ? await loadCronSkill('coach-reaction') : null,
           ),
-          calendarYes ? await loadCronSkill('coach-calendar-yes') : null,
+          directBubbles ? await loadCronSkill('coach-bubbles') : null,
         ),
-        directBubbles && katReply ? katReply : null,
+        calendarYes ? await loadCronSkill('coach-calendar-yes') : null,
       );
       if (turn.signupAskUnmoved) {
         const unmoved = await loadCronSkill('coach-signup-ask-unmoved');
@@ -1111,6 +1105,7 @@ export function channelCoachRuntime(ports: ChannelCoachPorts): ChannelCoachRunti
         };
       }
       if (groupKat) skillForTurn = await appendGroupKatVoice(skillForTurn);
+      skillForTurn = augmentCoachSkillForBubbles(skillForTurn, katReply);
       if (photoFacts) {
         Object.assign(context, {
           photoFacts: photoKeep

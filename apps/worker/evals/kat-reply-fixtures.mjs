@@ -642,7 +642,8 @@ export const KAT_REPLY_FIXTURES = [
   },
 ];
 
-/** Coach replies include coach-bubbles, which moved. Cached-only skips a miss on these
- * and fails if one is still cached. K2 and K5 never reach the coach. Remove an id
- * after its live re-record is committed. */
+/** The Kat addendum now rides last on every lit 1:1, and its bytes changed.
+ * Cached-only skips a miss on these and fails if one is still cached. K1–K11
+ * stay dark and keep their recordings. Remove an id after its live re-record
+ * is committed. */
 export const KAT_REPLY_NEEDS_RERECORD = Object.freeze([]);

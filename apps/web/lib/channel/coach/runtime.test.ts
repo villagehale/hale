@@ -1742,6 +1742,24 @@ describe('channelCoachRuntime · one best find on a 1:1 (VIL-913)', () => {
     expect(group).not.toContain(kat);
   });
 
+  it('a lit SMS or RCS 1:1 ends on the Kat addendum, the same as an iMessage turn', async () => {
+    const kat = await KAT();
+    const seen: string[] = [];
+    const p = ports({ runAgent: seeing(seen), readFindTurn: readingFindTurn(true) });
+    try {
+      vi.stubEnv('KAT_REPLY_ENABLED', 'true');
+      await channelCoachRuntime(p).respond(turn('any circus classes for a 4 year old?'), []);
+      await channelCoachRuntime(p).respond(
+        { ...turn('looking for beginner skating'), replyBubbles: true, signupAskUnmoved: true },
+        [],
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(seen[0]?.endsWith(`\n\n${kat}`)).toBe(true);
+    expect(seen[1]?.endsWith(`\n\n${kat}`)).toBe(true);
+  });
+
   it('a dark 1:1 keeps the same prompt bytes as a turn with the flag unset', async () => {
     const seen: string[] = [];
     const p = ports({ runAgent: seeing(seen) });

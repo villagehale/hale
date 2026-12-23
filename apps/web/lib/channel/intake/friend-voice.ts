@@ -5557,13 +5557,13 @@ export async function friendVoiceSystem(
     modelFields,
     coldStartWeek,
     friendRead,
-    katWalk,
     threadV2,
     stepChoice ? choice : null,
     group,
     place,
     photo,
     registration,
+    katWalk,
   ].flatMap((part) => (part ? [part.instructions] : []));
   const extras = katWalk
     ? baseExtras.map((text) => (text === katWalk.instructions ? text : withoutAccessScript(text)))
@@ -5591,7 +5591,13 @@ export async function friendComposePrompt(
   // intake-live-turn rides on every live turn, so it goes straight after the skill,
   // ahead of the flag and turn addenda, to lengthen the shared cache prefix.
   const liveTurn = (await loadCronSkill('intake-live-turn')).instructions;
-  const ordered = [intakeKatWalkEnabled() ? withoutAccessScript(liveTurn) : liveTurn, ...extras];
+  let ordered = [intakeKatWalkEnabled() ? withoutAccessScript(liveTurn) : liveTurn, ...extras];
+  // The walk is the last word on a lit onboarding turn, including a live names
+  // addendum that would otherwise ride after it.
+  if (intakeKatWalkEnabled()) {
+    const kat = (await loadCronSkill('intake-kat-walk')).instructions;
+    ordered = [...ordered.filter((text) => text !== kat), kat];
+  }
   return {
     ...built,
     extras: ordered,

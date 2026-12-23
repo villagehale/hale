@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_vBQra_HHAoqo5NoPutOP8Ac",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Parent and tot swim is Saturday Dec 5 at 9:30am, and it fits both Mina and Jonah. [link-c08a9e]",
+        "citations": null,
+        "_gemini_signature": "EqgHCqUHAVjVB3t3VC2z2ppa0fx9gRrToE2RwaBGjT8dIkRtGcgIeAruCOqhyjYyyAZhZUPahY/XNsfv/XBTkBP8cLI3knj4FGznDmRU33FYJIzpwtgpFVfCvnavMQHEkOaTjEi21kNlGUz+1yHrB9BKY0j0Fgknx2zXwMKV7ZAE6dXmvimm+56xNUyGsR5zPOsam0um3jCfZXmVqCCOuAuAGvX1EP25idY22VOX/5KIkCJR1OvbNljeaGx6MdiLMRUckeIMtO7fZt+c6VdyHMeqopf7WdrXW7vbwThgSrFKpaUCAAxrtUK+JBMHgq6AI8ZI0Zhvno24xcRbtfooOLDlUgjp4jrHMe90NFzLWH79XEM4z1uUf5Fla6okGGEKt5mropM9f7VeA/d8LcyvyaSivqF8l3zweKQ5AatnRzadnBIhAIz7t65SdcZFr6gHjEtvMLiZrNp1qghB3UyY81jU+9gqmqKsnArfLqjYn0h4gVBY90C2b954nql9oglXIX95x68cZUZ6S4GLU5UObp4stwDI6eMptDNnC7cNbDYKTb6mNpsRHMU0fV4AHNhbbo7TWarn7FNzCL56kDx+sF7FLvZETaTp/uynFkknsi6uGmLb5B82uQGSI8aewLn9I5NHq7XzvovkJuto/LA19ggFzK0wfQ9IRf3RrbrnMvC1OHlmg7DqDAU98x9SX89rNiOntLISGzTNw/WxMOfULK1aoN0nm+nlylG0W579PEIaW9Whf3zsAMCAKpWUx0U25M+vlZeyQicGQ3nK+TR+0pChS8lDF/QagGsfkU/QjCNOcovEuT8Lb2SvWAE9L1s1GUigIQIpyMbA8Il4rvuyezgi46y6T9cWgiPLBay1SehC/bLkXcfJ2CcMQmwZvhpT5ygJq3X8zsa8qDbvExcSLzirAKZz8symQHdgY9qm9gQF2TSPJpjKP03R/96epE1b9yS/VOjDpJ8sphnet4K0Yz1Vdj8M7Lp3pvbMiwTudmIAdO35XUuxRfGV4PAKNXvDNoPniKsw167HWXwbDzjAEy/wTPdK5aeBm7BDOLsAvuitROiVFS6fFwSAmUSGFcK9cZcqbUlhUUe8fOGfiovAYuymPgpLeJrPCoCXFrpMIwYthq/Ytu/C2AjNQB9b+5cAk8OabYrVJRsRifR20hdgvkTBNi+ZI+a0uBVR6tDLBj0nqv3B5miPLgDC4yGVayPyZNnCmg74Q6CfUFpqtlmigYevdnqaGT+K2man"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2124,
+      "output_tokens": 293,
+      "cache_read_input_tokens": 18627,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 4778
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_5xQra7LrKfDgytMP1LqNkQk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Toronto winter swim registration opens Tue Dec 8 at 7 a.m.",
+        "citations": null,
+        "_gemini_signature": "EvoJCvcJAVjVB3uzZM/WeK/MVdAGjMiY2+iurXKGVnNWSqyiHlhvoKFpI5qaayQ70YzcZTHvq7VxuFH1qOlq4SSLYiULhdPdNSTx6M5zTrDoZKxFZgEqMUp7nzhaa4hXt2CFJIkqY4I0ukOz150ZpAyro/+RLAYq54+CuXthqI6xvUqWs5iz2vgkpG/s8qkbDbSfovhaxHPNjwOOSl0BwmVKL8MOUQh35FFPQuiDrLjey2KfrCOH49GiEPop9fWyZLsHIB4Mlfykl9MNW/lVK41hLmvliKe4Ycduw/7BMWX4veAnVWdVihD4gSGXWL7a97f9hYbEt0a1GzvPMKfY6oqhEnM5vmDcATGePeX1WblxyHxyUYk92duAdpfRHTyjwrwBjdgV0ito4E526tOMzz9wQy1u40NhnpmO5ZxiDl7tzDYvItRssGehH773qKjwZ5z5yCI0mntN9IN7jXa+IuWzjwVwjNKtfmSBN39PhUJJ16GYeVPlNVe47m4wKY0gSQ7qdlqOuhu2N1ieLrtfGuieskc+MRORY9WEkEeA69b440OGUB+H5PQlNk4kgrPYcg0J4m6HICm+s6IdeczqbPSr9iPq6we84TXlJPp+36jy/Waw3s8Bg7u2oTTfAPzNm8dNyIn6LVDNGOb+Vz4EvuO2myCXIwXg9kN9GA1hC8FY6LEyK/zv10vkrO51tg6yXl0G3D+/zIKkVUPjv/5PdZq6hDxIzFmt7lLxsetqNlc40tNK2gfKwh2RH05IMtHmsg7I8sbuHmUy0trpBcN0wx1mKYvExKAzN64nNxG2Sh3T7WfB1NNUY+pAkErOZIYYfXmMKS2ouF9eXWUtN+bKVFFpQi7rl6zplRyx1z9w0drmddMx9dxjx+BA8Dii32QAmltOTDHDFgEwo223Lpeh/awa89TBe5QweEbmNQN3EC1QXzRsma05U80xjFdGXzpC4wCesuUoEvuussnhLqSeaTQBLR2eHAci7xtK5Avr5ecgjWy1o/tpRRUaXwoC++Y/FDH6uqWJqt38HIcVjLMjAbEhA5+b1qkJtTPUYUnOA9ijVU4SHE2VQT+wrarQN+v0+f7r+7H2C6jXFOCxm3LMHweAFFw8zNiSiZjWv/RoMDPhkIwL9s6n/P0mybe1On76lE1uJq9tzY/B14CUVr/DDY6K3D04mbpzyna1rxMzGy/LUINT8BRaCmOswlrKwEtG3aYHqkpgnmtaEe7uZ+og4zXUEYrIrKQdUb2ZiqfsyVNrEhHT4FAZhUTMduqLtaU4NXfAqmoNspav0i+S2ruD4FDAzNpPDCTSs46q9qozLiJo3/8PlBUheS8FidsX21YZ2KpuMq+qNUbSoOuQTHh3u8kSW/RiyIVYg5EygT4l9rOW3N/1k9dVFjXmLQbLXe4TB7xtSFvVmirp+D5O/odAJhl2GGq8cxvov0HXOmdXOCVeidll0xVFtSHsNtYaBb8cL0WvxQsRRPhNIDWJSiESkCGjvX/9Ll1/2AqYRWDaBHUh4X5YPv/Mdd6KIQIDFs0zLQcXMMMsMrIHGOKkabmpBAFa3sdc1iKGKGcrx58GGmhiqsdRYbCloCci38kzFHN1H7wUrcLlncK+FqiiqmszVaqRqnVig7xSv+C8d+Y1hX8RWDdNOh1HSSzTQnzXZ4pTJKUP2Fo4vqsPHJdg6HNZFpc1ciAQqaR01cbrGAU="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2359,
+      "output_tokens": 310,
+      "cache_read_input_tokens": 17401,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2079
+}
