@@ -122,9 +122,11 @@ import {
 import { optOutGuestRemindersOnStop } from '~/lib/party/store';
 import { RATE_LIMITS } from '~/lib/rate-limit/config';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
+import { authorizedSignupEnabled } from '~/lib/signup/flag';
 import { answerPendingLoginSave } from '~/lib/signup/login-save';
 import type { SignupLoginSaveReader } from '~/lib/signup/login-save-reader';
 import type { PlanPrepWriter } from '~/lib/signup/plan/prep';
+import type { SignupRunDeps } from '~/lib/signup/run';
 import { bodyWithoutTextStartToken } from '~/lib/text-start/grammar';
 import type { TextStartJoinOutcome } from '~/lib/text-start/join';
 import { rememberTextStart } from '~/lib/text-start/store';
@@ -229,6 +231,7 @@ import {
   type OnboardingChecklist,
   type OnboardingItem,
   activitiesAnswered,
+  addAgesTheTextStated,
   agesAreComplete,
   coldStartQuestionIsStale,
   googleAnswered,
@@ -238,7 +241,6 @@ import {
   namesAChild,
   newActivities,
   onboardingMissing,
-  addAgesTheTextStated,
   storedFromCapture,
   threadV2Checklist,
 } from './onboarding-turn';
@@ -265,6 +267,11 @@ import {
 } from './opt-out-reader';
 import { readKnownOptOut, rememberOptOut } from './opt-out-store';
 import { optOutHoldUntilStopCommitsEnabled } from './opt-out-turn-flags';
+import {
+  answerIntakeSignupTurn,
+  intakeSignupAskOpen,
+  stampIntakeOfferSend,
+} from './pending-signup';
 import { withIntakePhoneLock } from './phone-lock';
 import { bindFirstTextInbound, firstTextCityAgesForInbound } from './plan-v2-turn';
 import { type ProvisionChild, provisionFromIntake } from './provision';
@@ -482,6 +489,12 @@ export interface IntakeDeps {
   loginSaveReader?: SignupLoginSaveReader;
   /** Writes the login-save line. Undefined uses the signup-provider-notice skill. */
   loginSaveWriter?: PlanPrepWriter;
+  /**
+   * The authorized-signup path the router uses. Undefined uses the production
+   * readers, writers, and browser. Tests inject the consent reading and the
+   * browser so a cold-start yes can start a run without a live model.
+   */
+  authorizedSignup?: SignupRunDeps;
   now?: Date;
 }
 
@@ -515,7 +528,13 @@ export type IntakeOutcome =
   /** VIL-385 ladder beat that is not yet a provisioned family. */
   | {
       status: 'first_touch';
-      step: 'place_asked' | 'place_waiting' | 'find_sent' | 'ages_waiting' | 'login_save';
+      step:
+        | 'place_asked'
+        | 'place_waiting'
+        | 'find_sent'
+        | 'ages_waiting'
+        | 'login_save'
+        | 'authorized_signup';
     }
   | { status: 'follow_up_asked' }
   /** Something Hale will not invent is still missing after the one follow-up. */
@@ -2626,6 +2645,7 @@ function offerAsReply(spoken: FriendVoiceResult, offer: IntakeActivityOffer): Fr
     source: spoken.source === 'unsent' ? 'composed' : spoken.source,
     fallback: null,
     activityOffer: true,
+    offerId: offer.offerId ?? null,
   };
 }
 
@@ -3764,15 +3784,32 @@ async function friendOnboardingTurn(
           .map((line) => line.trim())
           .filter((line) => line.length > 0)
       : [voiced];
+  let openerMessageId: string | null = null;
   const sendOpener = async () => {
     for (const bubble of openerBubbles.length > 0 ? openerBubbles : [voiced]) {
-      ({ transcript } = await sendAndRecord(database, ctx, bubble, deps, transcript));
+      const sent = await sendAndRecord(database, ctx, bubble, deps, transcript);
+      transcript = sent.transcript;
+      openerMessageId = sent.channelMessageId;
     }
   };
   // A reply the model flagged as a signup ask, with no registration offer sent, is
   // marked so the send gate replaces a progress claim no signup run backs.
   if (spoken.signupAsk === true && !spoken.activityOffer) await withSignupAskSend(sendOpener);
   else await sendOpener();
+  if (
+    spoken.activityOffer &&
+    spoken.offerId &&
+    openerMessageId &&
+    session.familyId &&
+    session.userId
+  ) {
+    await stampIntakeOfferSend(database, {
+      familyId: session.familyId,
+      parentUserId: session.userId,
+      offerId: spoken.offerId,
+      channelMessageId: openerMessageId,
+    });
+  }
   const waitingAges = settled != null;
   const clarifyKey = waitingAges ? 'ages' : 'place';
   const priorCount = session.firstTouch?.clarify?.[clarifyKey] ?? 0;
@@ -4252,6 +4289,100 @@ async function friendColdTurn(
     return { status: 'first_touch', step: 'find_sent' };
   }
   // Intake recorded the signup offer earlier and never checks it on later texts.
+  // A text that answers that pending offer goes to the same signup path the
+  // router uses, before the onboarding model. Only a claimed signup turn stops
+  // here. Private thread only. The consent model reads yes; this path does not.
+  let alreadyRecorded: {
+    transcript: TranscriptEntry[];
+    channelMessageId: string | null;
+  } | null = null;
+  if (ctx.pipe.isGroup !== true && authorizedSignupEnabled(familyId)) {
+    const openQuestions = await deps.openQuestions(database, {
+      familyId,
+      parentUserId: userId,
+      now,
+    });
+    const signupOpen = await intakeSignupAskOpen(database, {
+      familyId,
+      parentUserId: userId,
+      now,
+      openQuestions,
+    });
+    if (signupOpen) {
+      const recordedSignup = await recordInbound(database, ctx, inbound, session.transcript);
+      let signupTranscript = recordedSignup.transcript;
+      const signup = await answerIntakeSignupTurn(
+        database,
+        {
+          familyId,
+          parentUserId: userId,
+          body: inbound.body,
+          inboundChannelMessageId: recordedSignup.channelMessageId,
+          now,
+          privateThread: true,
+          transcript: session.transcript,
+          openQuestions,
+        },
+        {
+          ...deps.authorizedSignup,
+          loginSaveReader: deps.authorizedSignup?.loginSaveReader ?? deps.loginSaveReader,
+          loginSaveWriter: deps.authorizedSignup?.loginSaveWriter ?? deps.loginSaveWriter,
+          quiet: deps.authorizedSignup?.quiet ?? deps.stopTyping,
+          announce:
+            deps.authorizedSignup?.announce ??
+            (async (bubbles) => {
+              for (const bubble of bubbles) {
+                ({ transcript: signupTranscript } = await sendAndRecord(
+                  database,
+                  ctx,
+                  bubble,
+                  deps,
+                  signupTranscript,
+                ));
+              }
+            }),
+        },
+      );
+      if (signup?.claimed) {
+        if (signup.unsent) {
+          return leaveColdStartUnsent(database, { session, inbound, now }, ctx, 'model_failed');
+        }
+        const bubbles =
+          signup.replies && signup.replies.length > 0
+            ? signup.replies
+            : signup.reply
+              ? [signup.reply]
+              : [];
+        if (signup.deliverOnThread && bubbles.length > 0) {
+          let keep: ((channelMessageId: string) => Promise<unknown>) | null = null;
+          if (signup.stamp) {
+            try {
+              keep = await signup.stamp();
+            } catch (err) {
+              console.warn(
+                { detail: err instanceof Error ? err.constructor.name : 'unknown' },
+                'intake signup: reply was not stamped',
+              );
+              return leaveColdStartUnsent(database, { session, inbound, now }, ctx, 'unusable');
+            }
+          }
+          let firstId: string | null = null;
+          for (const bubble of bubbles) {
+            const sent = await sendAndRecord(database, ctx, bubble, deps, signupTranscript);
+            signupTranscript = sent.transcript;
+            firstId ??= sent.channelMessageId;
+          }
+          if (keep && firstId) await keep(firstId);
+        }
+        await saveSession(database, session, { lastProviderId: inbound.providerId }, now);
+        return {
+          status: 'first_touch',
+          step: signup.outcome === 'login_save' ? 'login_save' : 'authorized_signup',
+        };
+      }
+      alreadyRecorded = recordedSignup;
+    }
+  }
   // A save-or-update login ask on a pending offer gets the login link here, before
   // the onboarding model, which has no login-link tool. Private thread only.
   const loginSave = await answerPendingLoginSave(
@@ -4275,7 +4406,8 @@ async function friendColdTurn(
         loginSave.unsent === 'reply_unwritten' ? 'model_failed' : 'unusable',
       );
     }
-    const recorded = await recordInbound(database, ctx, inbound, session.transcript);
+    const recorded =
+      alreadyRecorded ?? (await recordInbound(database, ctx, inbound, session.transcript));
     let transcript = recorded.transcript;
     for (const bubble of loginSave.replies) {
       ({ transcript } = await sendAndRecord(database, ctx, bubble, deps, transcript));
@@ -4293,10 +4425,6 @@ async function friendColdTurn(
   const coparentFact = coparentLink === null ? {} : { coparentLink };
   // The map never reached them. Retry it before any later ask. A miss sends
   // nothing and leaves the debt; the bubbles go out ahead of this turn's reply.
-  let alreadyRecorded: {
-    transcript: TranscriptEntry[];
-    channelMessageId: string | null;
-  } | null = null;
   const registrationOpening = await intakeRegistrationOpening(deps, {
     parentWords: inbound.body,
     postalCode: session.collected.postalCode,
@@ -5035,6 +5163,14 @@ async function friendColdTurn(
         }));
   if (spoken.activityOffer && voicedOut && sentMessageId != null) {
     nextProgress.findDelivered = true;
+    if (spoken.offerId) {
+      await stampIntakeOfferSend(database, {
+        familyId,
+        parentUserId: userId,
+        offerId: spoken.offerId,
+        channelMessageId: sentMessageId,
+      });
+    }
   }
   await saveSession(
     database,

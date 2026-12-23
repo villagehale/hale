@@ -9,6 +9,7 @@ import { AUTHORIZED_SIGNUP_ENABLED_ENV } from '~/lib/signup/flag';
 import type { SignupLoginSaveReader } from '~/lib/signup/login-save-reader';
 import type { PlanPrepWriter } from '~/lib/signup/plan/prep';
 import { recordSignupOffer } from '~/lib/signup/store';
+import { stubConsentReader } from '~/lib/signup/test-models';
 import { type TestDb, createTestDb, seedChild, seedFamily } from '~/lib/testing/pglite';
 import {
   FakeExtractor,
@@ -228,6 +229,11 @@ describe('intake login save while cold start is still open', () => {
       intakeDeps(transport, {
         loginSaveReader: saveReader(true),
         loginSaveWriter: loginWriter(),
+        authorizedSignup: {
+          consentReader: stubConsentReader(() => ({ verdict: 'unrelated' })),
+          loginSaveReader: saveReader(true),
+          loginSaveWriter: loginWriter(),
+        },
       }),
     );
     expect(result).toEqual({ status: 'first_touch', step: 'login_save' });
@@ -260,6 +266,9 @@ describe('intake login save while cold start is still open', () => {
       intakeDeps(noneTransport, {
         loginSaveReader: saveReader(true),
         loginSaveWriter: loginWriter(),
+        authorizedSignup: {
+          consentReader: stubConsentReader(() => ({ verdict: 'unrelated' })),
+        },
       }),
     );
     const noneLinks = await db.database
@@ -302,6 +311,11 @@ describe('intake login save while cold start is still open', () => {
       intakeDeps(flagTransport, {
         loginSaveReader: saveReader(true),
         loginSaveWriter: loginWriter(),
+        authorizedSignup: {
+          consentReader: stubConsentReader(() => ({ verdict: 'unrelated' })),
+          loginSaveReader: saveReader(true),
+          loginSaveWriter: loginWriter(),
+        },
       }),
     );
     if (!flagged.offerId) throw new Error('no offer');

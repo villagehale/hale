@@ -106,6 +106,8 @@ export interface IntakeActivityOffer {
   prose: string;
   bubbles: string[];
   activityName: string | null;
+  /** Set when this reply recorded a pending signup offer. */
+  offerId?: string | null;
 }
 
 export interface IntakeActivityDeps {
@@ -118,7 +120,7 @@ export interface IntakeActivityDeps {
     terms: ActiveNetTermFacts | null;
     childId: string;
     childName: string | null;
-  }) => Promise<{ ok: true; text: string } | { ok: false; reason: string }>;
+  }) => Promise<{ ok: true; text: string; offerId?: string } | { ok: false; reason: string }>;
   childFor?: (
     familyId: string,
     nameHint: string | null,
@@ -266,7 +268,7 @@ export async function intakeActivityReply(
         ? recorded.text.replace(url, '').trim()
         : recorded.text.trim();
       const packed = offerBubbles(prose, url);
-      return { ...packed, prose, activityName: activity.name };
+      return { ...packed, prose, activityName: activity.name, offerId: recorded.offerId ?? null };
     }
   }
   if (
@@ -307,7 +309,7 @@ export async function intakeActivityReply(
         ? recorded.text.replace(url, '').trim()
         : recorded.text.trim();
       const packed = offerBubbles(prose, url);
-      return { ...packed, prose, activityName: activity.name };
+      return { ...packed, prose, activityName: activity.name, offerId: recorded.offerId };
     }
   }
   const write = deps.write ?? (deps.recordOffer ? null : defaultWriter());

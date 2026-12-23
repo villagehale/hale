@@ -8,7 +8,7 @@ import { saveProviderCredentials } from './credentials/store';
 import { AUTHORIZED_SIGNUP_ENABLED_ENV } from './flag';
 import type { SignupLoginSaveReader } from './login-save-reader';
 import { REGISTRATION_PLAN_RUN_ENABLED_ENV } from './plan/flag';
-import type { PlanPrepWriter } from './plan/prep';
+import type { PlanPrepFacts, PlanPrepWriter } from './plan/prep';
 import type { PlanReader, PlanReading } from './plan/reader';
 import { runAuthorizedSignup } from './run';
 import { sentSignupText } from './sent-text.fixture';
@@ -66,12 +66,15 @@ function saveReader(save: boolean): SignupLoginSaveReader {
   return { read: vi.fn(async () => ({ save })) };
 }
 
-function loginWriter(): PlanPrepWriter {
+function loginWriter(facts: PlanPrepFacts[] = []): PlanPrepWriter {
   return {
-    write: vi.fn(async () => ({
-      bubbles: ['login line for save'],
-      card: { title: 'Login', description: null },
-    })),
+    write: vi.fn(async (input: PlanPrepFacts) => {
+      facts.push(input);
+      return {
+        bubbles: ['login line for save'],
+        card: { title: 'Login', description: null },
+      };
+    }),
   };
 }
 
@@ -102,7 +105,7 @@ async function inbound(
   return row.id;
 }
 
-async function family(options: { plan?: boolean } = {}) {
+async function family(options: { plan?: boolean; alreadyOpen?: boolean } = {}) {
   const seeded = await seedFamily(db.database);
   const childId = await seedChild(db.database, seeded.familyId, 'Ada', 40, undefined, NOW);
   const offer = await recordSignupOffer(db.database, {
@@ -114,7 +117,8 @@ async function family(options: { plan?: boolean } = {}) {
     registrationUrl: URL,
     sessions: SESSIONS,
     approvedPriceCents: 9800,
-    planOpensAt: options.plan === false ? null : OPENS,
+    planOpensAt: options.alreadyOpen ? NOW : options.plan === false ? null : OPENS,
+    planAlreadyOpen: options.alreadyOpen === true,
     now: new Date(NOW.getTime() - 60 * 60_000),
   });
   if (!offer.ok) throw new Error(offer.reason);
@@ -502,5 +506,57 @@ describe('saving a login before yes', () => {
     );
     expect(off).toMatchObject({ claimed: false, outcome: 'not_claimed' });
     expect(await loginLinks(flagged.offerId)).toEqual([]);
+  });
+
+  it('gives the writer no opening time when registration is already open', async () => {
+    const f = await family({ alreadyOpen: true });
+    const facts: PlanPrepFacts[] = [];
+    const body = 'Can you save my existing login for that site before we start?';
+    const result = await runAuthorizedSignup(
+      db.database,
+      {
+        familyId: f.familyId,
+        parentUserId: f.parentUserId,
+        body,
+        inboundChannelMessageId: await inbound(f, body),
+        existingThread: true,
+        now: NOW,
+      },
+      {
+        planReader: planReader({ verdict: 'unrelated' }),
+        loginSaveReader: saveReader(true),
+        loginSaveWriter: loginWriter(facts),
+      },
+    );
+    expect(result).toMatchObject({ claimed: true, outcome: 'login_save' });
+    expect(facts).toHaveLength(1);
+    expect(facts[0]?.opensAt).toBeNull();
+    expect(facts[0]?.loginCard?.opensAt).toBeNull();
+  });
+
+  it('still gives the writer a real future opening', async () => {
+    const f = await family();
+    const facts: PlanPrepFacts[] = [];
+    const body = 'Can you save my existing login for that site before we start?';
+    const result = await runAuthorizedSignup(
+      db.database,
+      {
+        familyId: f.familyId,
+        parentUserId: f.parentUserId,
+        body,
+        inboundChannelMessageId: await inbound(f, body),
+        existingThread: true,
+        now: NOW,
+      },
+      {
+        planReader: planReader({ verdict: 'unrelated' }),
+        loginSaveReader: saveReader(true),
+        loginSaveWriter: loginWriter(facts),
+      },
+    );
+    expect(result).toMatchObject({ claimed: true, outcome: 'login_save' });
+    expect(facts).toHaveLength(1);
+    expect(facts[0]?.opensAt?.local).toBeTruthy();
+    expect(facts[0]?.opensAt?.timeZone).toBeTruthy();
   });
 });

@@ -96,6 +96,7 @@ export async function answerPendingLoginSave(
   const [row] = await database
     .select({
       planOpensAt: schema.authorizedSignupOffers.planOpensAt,
+      planAlreadyOpen: schema.authorizedSignupOffers.planAlreadyOpen,
       registrationUrl: schema.authorizedSignupOffers.registrationUrl,
       sessions: schema.authorizedSignupOffers.sessions,
       proposedSessionId: schema.authorizedSignupOffers.proposedSessionId,
@@ -117,13 +118,19 @@ export async function answerPendingLoginSave(
   );
   const sessionLabel = sessionLabelOf(row.sessions, row.proposedSessionId);
   const storedZone = await parentTimeZone(database, input.parentUserId);
-  const opensAt = row.planOpensAt
-    ? noticeOpensAt(row.planOpensAt, storedZone, row.registrationUrl, host)
-    : noticeOpensAt(input.now, storedZone, row.registrationUrl, host);
-  const cardOpen =
-    row.planOpensAt && row.planOpensAt.getTime() > loginLinkExpiresAt(input.now).getTime()
-      ? opensAt
+  // offer-from-facts stores `now` in plan_opens_at when registration is already
+  // open. That stamp is not a future opening, so the writer is given none.
+  const futureOpen =
+    row.planAlreadyOpen !== true &&
+    row.planOpensAt != null &&
+    row.planOpensAt.getTime() > input.now.getTime()
+      ? row.planOpensAt
       : null;
+  const opensAt = futureOpen
+    ? noticeOpensAt(futureOpen, storedZone, row.registrationUrl, host)
+    : null;
+  const cardOpen =
+    futureOpen && futureOpen.getTime() > loginLinkExpiresAt(input.now).getTime() ? opensAt : null;
   const facts: PlanPrepFacts = {
     kind: 'login_ask',
     childFirstName: await childFirstName(database, {
