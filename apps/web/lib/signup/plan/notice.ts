@@ -14,6 +14,7 @@ import {
   readSendRefusal,
 } from '~/lib/channel/outbound-transport';
 import { readParentLanguage } from '~/lib/channel/parent-language';
+import { withSignupRunSend } from '~/lib/channel/parent-text-send-gate';
 import { readLineHold } from '~/lib/channel/proactive/review';
 import { resolveReplyClient } from '~/lib/channel/reply-copy/client';
 import { threadProactiveMessage } from '~/lib/channel/thread';
@@ -28,7 +29,11 @@ import { type SignupBubbleInput, deliverSignupBubbles } from '../deliver-bubbles
 import { markLoginLinkSent } from '../login-link/store';
 import { notifyPaymentStop } from '../payment-handoff/handoff';
 import { isPaymentStopDetail } from '../payment-handoff/machine';
-import { createPaymentNoticeWriter } from '../payment-handoff/notice';
+import {
+  type PaymentNoticeDraft,
+  type PaymentNoticeFacts,
+  createPaymentNoticeWriter,
+} from '../payment-handoff/notice';
 import { AskOrderUnmarked, type AskedAbout, type SendStamp, askStamp } from '../store';
 import { boundPriceCents, writerTerms } from '../terms/ask';
 import { someOfferHasTerms } from '../terms/store';
@@ -71,6 +76,10 @@ export interface PlanNotifierDeps {
   writer: PlanReplyWriter;
   transport: ChannelTransport;
   now: () => Date;
+  /** The payment-stop writer. Production uses the model; tests stipulate the text. */
+  paymentWriter?: {
+    write(facts: PaymentNoticeFacts): Promise<PaymentNoticeDraft>;
+  };
 }
 
 /**
@@ -147,7 +156,9 @@ export function createPlanNotifier(
         },
         {
           write: (facts) =>
-            createPaymentNoticeWriter(() => resolveReplyClient(undefined)).write(facts),
+            (
+              deps.paymentWriter ?? createPaymentNoticeWriter(() => resolveReplyClient(undefined))
+            ).write(facts),
           deliver: async (body) => {
             const to = await resolveSendablePhone(database, notice.parentUserId);
             if (!to) return 'withheld';
@@ -450,23 +461,29 @@ async function deliverDirect(
   };
   let delivered: Awaited<ReturnType<typeof deliverStamped>>;
   try {
-    delivered = await deliverStamped(
-      database,
-      {
-        familyId: notice.familyId,
-        parentUserId: notice.parentUserId,
-        offerIds: [notice.offerId],
-      },
-      {
-        familyId: notice.familyId,
-        body: input.body,
-        to: input.to,
-        legacy: deps.transport,
-        target: { channel: 'legacy' },
-        shareGroupCap: false,
-        now: input.now,
-      },
-    );
+    const send = () =>
+      deliverStamped(
+        database,
+        {
+          familyId: notice.familyId,
+          parentUserId: notice.parentUserId,
+          offerIds: [notice.offerId],
+        },
+        {
+          familyId: notice.familyId,
+          body: input.body,
+          to: input.to,
+          legacy: deps.transport,
+          target: { channel: 'legacy' },
+          shareGroupCap: false,
+          now: input.now,
+        },
+      );
+    // The send gate lets a signup-progress claim through only inside this mark, and
+    // only when a run id backs it. A notice with no run stays unmarked, so a claim
+    // with no real run is still replaced.
+    const runId = notice.runId?.trim() ? notice.runId.trim() : null;
+    delivered = runId ? await withSignupRunSend(runId, send) : await send();
   } catch (err) {
     // The transport may have accepted this. Same key, no second call (VIL-749).
     return failed(`unconfirmed:${err instanceof Error ? err.constructor.name : 'send_threw'}`);
