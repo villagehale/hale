@@ -36,6 +36,35 @@ export function acceptCatalogWindow(value: unknown): 'weekend' | null {
 }
 
 /**
+ * A class or style the model said to leave out. Digits stay: a declined class
+ * name such as "Guardian Swim 1" is not a catalog search word.
+ */
+export function acceptFindExclude(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.replace(/\s+/gu, ' ').trim();
+  if (trimmed.length < 2 || trimmed.length > 80) return null;
+  if (/[?？]/u.test(trimmed)) return null;
+  if (/https?:\/\//iu.test(trimmed)) return null;
+  return trimmed;
+}
+
+export function acceptFindExcludes(value: unknown): string[] {
+  const raw = Array.isArray(value) ? value : value == null ? [] : [value];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    const word = acceptFindExclude(item);
+    if (!word) continue;
+    const key = word.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(word);
+    if (out.length >= CATALOG_KEYWORD_LIMIT) break;
+  }
+  return out;
+}
+
+/**
  * Swim and skate stay on the catalogs they already use. Any other word is an
  * ActiveNet keyword. This reads the model's field, not the parent's message.
  */

@@ -381,12 +381,26 @@ it('searches when the activities answer names an activity and never sets findAsk
   expect(sent).not.toBe('What should I call you?');
 });
 
-it('says what it can look up for a city outside the catalog, without a web search', async () => {
+it('searches a city outside Toronto and names a live class', async () => {
   const calls: { query: ActivityQuery; options?: ActivityFindOptions }[] = [];
   const finder: ActivityFinder = {
     async find(query, options) {
       calls.push({ query, options });
-      return { found: false, reason: 'no_picks' };
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'Mississauga Music',
+            ageFit: 'Age at least 3 yrs but less than 6 yrs,',
+            when: 'Thursdays 6:00 PM',
+            price: '$40.00',
+            openings: 4,
+            sourceName: 'City of Mississauga',
+            source: 'web',
+            url: 'https://www.mississauga.ca/recreation/music',
+          },
+        ],
+      };
     },
   };
   const { fake, transport, deps } = harness(finder);
@@ -398,10 +412,12 @@ it('says what it can look up for a city outside the catalog, without a web searc
   const before = calls.length;
   const beforeBodies = transport.bodies().length;
   await say("I'm looking for music classes");
-  expect(calls.length).toBe(before);
+  expect(calls.length).toBeGreaterThan(before);
+  expect(calls.at(-1)?.query.town).toBe('Mississauga');
   const sent = transport.bodies().slice(beforeBodies).join('\n');
-  expect(sent).toMatch(/Toronto/);
-  expect(sent).toMatch(/Mississauga/);
+  expect(sent).toMatch(/Mississauga Music/);
+  expect(sent).not.toMatch(/City of Toronto programs/);
+  expect(sent).not.toMatch(/don't have Mississauga/);
   expect(sent).toMatch(/\?/);
   expect(sent).not.toContain(BARE_NOTHING);
 });
@@ -587,18 +603,6 @@ async function compose(input: FriendVoiceInput) {
     });
   }
   if (/music classes/i.test(words)) {
-    if (input.catalogOutside) {
-      return withModelFields(input, {
-        reply: `I look up City of Toronto programs. I don't have ${input.catalogOutside}'s list yet.\n\nWhat else should I look for?`,
-        asks: true,
-        capture: {
-          ...EMPTY_ONBOARDING_CAPTURE,
-          findAsk: 'music',
-          activities: [{ child: 'A', activity: 'music', when: null }],
-          language: 'en' as const,
-        },
-      });
-    }
     const lines = input.findLines;
     if (lines.length === 0 && input.search?.ran !== true) {
       return withModelFields(input, {
@@ -613,8 +617,11 @@ async function compose(input: FriendVoiceInput) {
         },
       });
     }
+    const named = lines[0]
+      ? ((JSON.parse(lines[0]) as { name?: string }).name ?? 'Making Music')
+      : 'Making Music';
     return withModelFields(input, {
-      reply: 'I found Making Music.\n\nWant that one?',
+      reply: `I found ${named}.\n\nWant that one?`,
       asks: true,
       capture: {
         ...EMPTY_ONBOARDING_CAPTURE,

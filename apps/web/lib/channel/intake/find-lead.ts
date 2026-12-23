@@ -1,12 +1,11 @@
 /**
  * The first bubble on a find turn.
  *
- * The live search is the slow part. The reply the model already wrote from the
- * parent's message is not. This waits a short budget for a real finder line,
- * and if that line is not in hand, sends the reply that is. The search is not
- * cancelled: its bubbles follow. Nothing here is a holding line. A find bubble
- * is sent only when the finder returned a line, or when an empty search has
- * finished and the model wrote that.
+ * The live search is the slow part. This waits for a real finder line, then
+ * sends one reply. A later drop-in is not stitched after an onboarding reply.
+ * Nothing here is a holding line. A find bubble is sent only when the finder
+ * returned a line, or when an empty search has finished and the model wrote
+ * that.
  */
 
 export const FIND_LEAD_BUDGET_MS = 8_000;
@@ -155,9 +154,9 @@ export async function runFindLead<T>(input: {
     const kind = lined ? ('results' as const) : ('empty' as const);
     const remaining = input.budgetMs - (clock.now() - started);
     if (!withinBudget || remaining <= 0) {
-      if (!resultsSent) knownSent = knownSent || (await sendKnown());
       resultsSent = await sendComposed(await compose(value, kind));
-      return finish(knownSent ? 'known_first' : lined ? 'results_first' : 'empty', value);
+      if (!resultsSent && !knownSent) knownSent = await sendKnown();
+      return finish(resultsSent ? (lined ? 'results_first' : 'empty') : 'known_only', value);
     }
     const pending = compose(value, kind);
     const gate = arm(clock, remaining);
@@ -166,7 +165,6 @@ export async function runFindLead<T>(input: {
       gate.promise.then(() => ({ kind: 'budget' as const })),
     ]);
     gate.cancel();
-    if (composed.kind === 'budget') knownSent = knownSent || (await sendKnown());
     const ready = composed.kind === 'ready' ? composed.ready : await pending;
     resultsSent = await sendComposed(ready);
     if (!resultsSent && !knownSent) knownSent = await sendKnown();
@@ -178,7 +176,6 @@ export async function runFindLead<T>(input: {
 
   if (raced.kind === 'find') return deliver(raced.value, true);
 
-  knownSent = await sendKnown();
   input.keepTyping?.();
   try {
     const value = await timedFind;

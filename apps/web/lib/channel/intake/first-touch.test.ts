@@ -2001,7 +2001,7 @@ describe('friend voice onboarding', () => {
     expect(bodies.join('\n').match(/[?？]/g) ?? []).toHaveLength(1);
   });
 
-  it('sends the ages question before a slow week find, then the pick', async () => {
+  it('waits for a slow week find and sends the pick with the ages question', async () => {
     vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
     let started = false;
     let release: () => void = () => {};
@@ -2051,13 +2051,11 @@ describe('friend voice onboarding', () => {
     await vi.waitUntil(() => pending.length > 0);
     expect(transport.bodies().join('\n')).not.toContain(url);
     pending.shift()?.();
-    await vi.waitUntil(() =>
-      transport.bodies().some((body) => body.includes('How old are your kids?')),
-    );
+    await vi.waitUntil(() => started);
+    expect(transport.bodies().join('\n')).not.toContain('How old are your kids?');
     expect(typing.length).toBeGreaterThan(0);
     expect(transport.bodies().join('\n')).not.toContain(url);
     expect(transport.bodies().join('\n')).not.toMatch(/I'll look|look for next/);
-    await vi.waitUntil(() => started);
     release();
     const opened = await done;
     expect(opened.status).toBe('first_touch');
@@ -2065,7 +2063,8 @@ describe('friend voice onboarding', () => {
     const agesAt = transport.bodies().findIndex((body) => body.includes('How old are your kids?'));
     const urlAt = transport.bodies().indexOf(url);
     expect(agesAt).toBeGreaterThanOrEqual(0);
-    expect(urlAt).toBeGreaterThan(agesAt);
+    expect(urlAt).toBeGreaterThanOrEqual(0);
+    expect(urlAt).toBeLessThan(agesAt);
   });
 
   it('folds a burst into one reply', async () => {

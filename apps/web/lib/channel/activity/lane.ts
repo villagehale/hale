@@ -307,6 +307,11 @@ export interface ActivityFindOptions {
     preferCheap?: boolean;
     shortCommitment?: boolean;
   };
+  /** Class names or styles the model said to leave out. Applied on the catalog read. */
+  exclude?: readonly string[];
+  preferCheap?: boolean;
+  shortCommitment?: boolean;
+  days?: 'weekday' | 'weekend' | null;
 }
 
 /**
@@ -1236,15 +1241,21 @@ export function createActivityFinder(
             ...(options.toronto.keywords && options.toronto.keywords.length > 0
               ? { keywords: options.toronto.keywords }
               : {}),
-            ...(options.toronto.days ? { days: options.toronto.days } : {}),
+            ...(options.toronto.days || options.days
+              ? { days: options.toronto.days ?? options.days }
+              : {}),
             ...(options.toronto.level ? { level: options.toronto.level } : {}),
             ...(options.toronto.access ? { access: options.toronto.access } : {}),
             ...(options.toronto.time ? { time: options.toronto.time } : {}),
-            ...(options.toronto.exclude && options.toronto.exclude.length > 0
-              ? { exclude: options.toronto.exclude }
+            ...((options.toronto.exclude ?? options.exclude)?.length
+              ? { exclude: options.toronto.exclude ?? options.exclude }
               : {}),
-            ...(options.toronto.preferCheap === true ? { preferCheap: true } : {}),
-            ...(options.toronto.shortCommitment === true ? { shortCommitment: true } : {}),
+            ...(options.toronto.preferCheap === true || options.preferCheap === true
+              ? { preferCheap: true }
+              : {}),
+            ...(options.toronto.shortCommitment === true || options.shortCommitment === true
+              ? { shortCommitment: true }
+              : {}),
             ...(options.signal ? { signal: options.signal } : {}),
             ...(options.near ? { near: options.near } : {}),
             ...(options.locate ? { locate: options.locate } : {}),
@@ -1293,10 +1304,15 @@ export function createActivityFinder(
                   program,
                   ...(keywords[0] ? { keyword: keywords[0] } : {}),
                   ...(keywords.length > 0 ? { keywords } : {}),
-                  ...(days ? { days } : {}),
+                  ...(options?.days || days ? { days: options?.days ?? days } : {}),
                   ...(level ? { level } : {}),
                   ...(access ? { access } : {}),
                   ...(time ? { time } : {}),
+                  ...(options?.exclude && options.exclude.length > 0
+                    ? { exclude: options.exclude }
+                    : {}),
+                  ...(options?.preferCheap === true ? { preferCheap: true } : {}),
+                  ...(options?.shortCommitment === true ? { shortCommitment: true } : {}),
                   ...(options?.signal ? { signal: options.signal } : {}),
                   ...(options?.near ? { near: options.near } : {}),
                   ...(options?.locate ? { locate: options.locate } : {}),

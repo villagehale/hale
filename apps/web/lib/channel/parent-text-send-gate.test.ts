@@ -14,14 +14,17 @@ import {
 const googleLink = () => `${connectLinkPrefix()}t=abc&to=${GOOGLE_BUNDLE_LINK}`;
 
 describe('parent text send gate', () => {
-  it("blocks Hale's Google connect link inside a text and as its own bubble", () => {
-    expect(parentTextBlock(`Connect here: ${googleLink()}`)).toBe('google_connect');
-    expect(gateParentText(googleLink())).toBe(GOOGLE_CONNECT_FALLBACK);
+  it("lets Hale's Google connect link through, including as its own bubble", () => {
+    expect(parentTextBlock(`Connect here: ${googleLink()}`)).toBeNull();
+    expect(gateParentText(googleLink())).toBe(googleLink());
   });
 
   it('blocks the raw Google consent endpoint', () => {
     expect(parentTextBlock(`Sign in: ${GOOGLE_AUTH_ENDPOINT}?client_id=hale`)).toBe(
       'google_connect',
+    );
+    expect(gateParentText(`Sign in: ${GOOGLE_AUTH_ENDPOINT}?client_id=hale`)).toBe(
+      GOOGLE_CONNECT_FALLBACK,
     );
   });
 

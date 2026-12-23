@@ -649,6 +649,18 @@ describe('toSmsBubbles', () => {
     ]);
   });
 
+  it('moves a page that followed the closing question back in front of it', () => {
+    const raw = `Fanous lantern craft is Saturday at North York.\n\nWant me to hold a spot? [${PAGE.ref}]`;
+
+    expect(
+      toSmsBubbles(raw, { children: [], now: NOW, activityLinks: [PAGE], bubbles: true }),
+    ).toEqual([
+      'Fanous lantern craft is Saturday at North York.',
+      'https://tpl.example/lantern',
+      'Want me to hold a spot?',
+    ]);
+  });
+
   it('sends a ref that stood alone as a page bubble after the previous bubble', () => {
     const raw = `Lantern craft is Saturday.\n\n[${PAGE.ref}]`;
 

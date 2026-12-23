@@ -616,6 +616,23 @@ function rankByPrice(
   return [...picks].sort(comparePrice);
 }
 
+/** Weekend and weekday asks keep the matching swim. When none match, the other session stays, marked. */
+function swimForDays(
+  picks: readonly ActivityPick[],
+  days: TorontoFindConstraints['days'],
+): ActivityPick[] {
+  if (days !== 'weekend' && days !== 'weekday') return [...picks];
+  const matched = picks.filter((pick) => skateDayFits(pick, days));
+  if (matched.length > 0) return matched;
+  return picks.map((pick) => ({ ...pick, alternative: 'other_session' as const }));
+}
+
+function skateDayFits(pick: ActivityPick, days: 'weekday' | 'weekend'): boolean {
+  const when = pick.when ?? '';
+  const weekend = /saturday|sunday/i.test(when);
+  return days === 'weekend' ? weekend : !weekend;
+}
+
 function skateMatchesConstraints(
   pick: ActivityPick,
   constraints: TorontoFindConstraints | undefined,
@@ -623,8 +640,8 @@ function skateMatchesConstraints(
   if (!constraints) return true;
   if (constraints.access === 'registered') return false;
   const when = pick.when ?? '';
-  if (constraints.days === 'weekday' && /saturday|sunday/i.test(when)) return false;
-  if (constraints.days === 'weekend' && !/saturday|sunday/i.test(when)) return false;
+  if (constraints.days === 'weekday' && !skateDayFits(pick, 'weekday')) return false;
+  if (constraints.days === 'weekend' && !skateDayFits(pick, 'weekend')) return false;
   if (constraints.level && !catalogNamesLevel(pick.name, constraints.level)) return false;
   if (constraints.time === 'after_school') {
     const hour = startHour(when.replace(/^[A-Za-z]+s?\s+/, ''));
@@ -957,10 +974,12 @@ export async function readTorontoRec(
   if (skateRead.failed)
     console.error({ reason: 'drop_in' }, 'activity lane: toronto official read failed');
 
-  const swimPicks = keepLatestSession(swimRead.items)
+  const swimAged = keepLatestSession(swimRead.items)
     .map(swimPick)
     .filter((pick): pick is ActivityPick => pick !== null)
-    .filter((pick) => fitsAge(pick.ageFit ?? '', options.ageMonths));
+    .filter((pick) => fitsAge(pick.ageFit ?? '', options.ageMonths))
+    .filter((pick) => !nameIsExcluded(pick.name, constraints.exclude));
+  const swimPicks = swimForDays(swimAged, constraints.days);
   const skatePicks = preferCaregiver(skateRead.picks)
     .filter((pick) => fitsAge(pick.ageFit ?? '', options.ageMonths))
     .filter((pick) => skateMatchesConstraints(pick, constraints));
@@ -969,6 +988,7 @@ export async function readTorontoRec(
     intent === 'swim' ? swimPicks : intent === 'skate' ? skatePicks : [...swimPicks, ...skatePicks],
     options.near,
     options.locate,
+    constraints.preferCheap,
   );
   if (picks.length > 0) return finish(picks);
 

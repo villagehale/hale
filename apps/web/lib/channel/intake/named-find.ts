@@ -20,7 +20,9 @@ import { WEEK_FIND_SUBJECT } from './first-touch-find';
  *
  * A keyword catalog is walked live, page by page. Dance is dozens of pages;
  * the old 8s window returned before later pages, so a too-far reply only saw
- * the first name-ordered slice.
+ * the first name-ordered slice. A city outside Toronto is searched live the
+ * same way the activity lane already searches it. The search is not refused
+ * for the town.
  */
 export const NAMED_FIND_BUDGET_MS = 40_000;
 
@@ -32,7 +34,7 @@ export interface NamedFindResult {
   subject: string | null;
   search: { ran: boolean; empty: boolean; unavailable?: boolean } | null;
   pending: boolean;
-  /** The city, when it is outside the Toronto catalog and no search was run. */
+  /** Always null. A city outside Toronto is searched live, not refused. */
   catalogOutside: string | null;
 }
 
@@ -132,18 +134,6 @@ export async function runNamedFind(input: {
   shortCommitment?: boolean | null;
 }): Promise<NamedFindResult> {
   const town = input.town?.trim() ?? '';
-  if (town !== '' && !isTorontoTown(town)) {
-    console.info({ outcome: 'outside' }, 'cold-start find: city is outside the catalog');
-    return {
-      status: 'outside',
-      lines: [],
-      urls: [],
-      subject: null,
-      search: null,
-      pending: false,
-      catalogOutside: town,
-    };
-  }
   const keywords = acceptCatalogKeywords([
     ...(input.keyword ? [input.keyword] : []),
     ...(input.keywords ?? []),
@@ -176,6 +166,7 @@ export async function runNamedFind(input: {
     stage: null,
     householdNames: input.householdNames,
     today,
+    window: input.window,
   });
   if (!query.ok) {
     console.info({ outcome: 'refused', reason: query.refusal }, 'cold-start find: query refused');
@@ -214,9 +205,14 @@ export async function runNamedFind(input: {
               ...(input.exclude && input.exclude.length > 0 ? { exclude: input.exclude } : {}),
               ...(input.preferCheap === true ? { preferCheap: true } : {}),
               ...(input.shortCommitment === true ? { shortCommitment: true } : {}),
+              ...(input.window === 'weekend' ? { days: 'weekend' as const } : {}),
             },
           }
         : {}),
+      ...(input.exclude && input.exclude.length > 0 ? { exclude: input.exclude } : {}),
+      ...(input.preferCheap === true ? { preferCheap: true } : {}),
+      ...(input.shortCommitment === true ? { shortCommitment: true } : {}),
+      ...(input.window === 'weekend' ? { days: 'weekend' as const } : {}),
     })
     .then(
       (found) => ({ kind: 'done' as const, found }),

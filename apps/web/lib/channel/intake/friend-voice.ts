@@ -1606,7 +1606,7 @@ const THREAD_V2_FIELDS_JSON = {
     items: { type: 'string' },
     maxItems: 3,
     description:
-      'Catalog words to leave out of the find, such as a style they already tried. Empty when they named none.',
+      'A style they already tried, or a class they declined, including a digit in the class name. Empty when they named none.',
   },
   findPreferCheap: {
     type: 'boolean',

@@ -191,6 +191,33 @@ describe('City of Toronto recreation catalogs', () => {
     expect(calls).toBeGreaterThan(0);
   });
 
+  it('keeps Saturday Guardian Swim for a weekend ask and drops Monday Ultra Swim', async () => {
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return swimFixture.items as ActiveNetItem[];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const weekend = await readTorontoRec(
+      { ...QUERY, window: 'weekend' },
+      { ageMonths: [60], client, program: 'swim', days: 'weekend' },
+    );
+    expect(weekend.status).toBe('picks');
+    expect(weekend.picks?.map((pick) => pick.name)).toEqual(['Guardian Swim 1']);
+    const declined = await readTorontoRec(QUERY, {
+      ageMonths: [60],
+      client,
+      program: 'swim',
+      exclude: ['Guardian Swim 1'],
+    });
+    expect(declined.picks?.map((pick) => pick.name) ?? []).not.toContain('Guardian Swim 1');
+  });
+
   it('routes the catalog from the model field, not the subject', async () => {
     const seen: string[] = [];
     let userMessage = '';

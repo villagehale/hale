@@ -217,7 +217,7 @@
   },
   "coach-kat-reply.md": {
     "file": "coach-kat-reply.md",
-    "sha256": "58bfa369bcfa0709274a527a2b8f138ca8bfa1dd4faf6c5732ba4efb4f077eff"
+    "sha256": "74b0e8cc89f385644bb52f588c2bcf634adf1f21cb859a985e6bcf7b106752f2"
   },
   "coach-live-conditions.md": {
     "file": "coach-live-conditions.md",
@@ -593,7 +593,7 @@
   },
   "intake-kat-walk.md": {
     "file": "intake-kat-walk.md",
-    "sha256": "e3ca47ae84b05fc22d68590db34e4e12b0d4593fd27836634b284ec103a227ef"
+    "sha256": "939b20fcd257af75f2506d9269341e1b7308bb50be19dcdb6b641b48cfb06851"
   },
   "intake-live-ground.md": {
     "file": "intake-live-ground.md",
@@ -705,7 +705,7 @@
   },
   "onboarding-friend-thread-v2.md": {
     "file": "onboarding-friend-thread-v2.md",
-    "sha256": "bf4d105abfbc10d93109833eceeba5f07b4e0cd0b701196ebb602d2e5822d4a1"
+    "sha256": "de15178b244a8843fdd4ed0089e4b830e2f37cdee7b68a84b1a8e953d331b713"
   },
   "onboarding-friend.md": {
     "file": "onboarding-friend.md",
@@ -921,7 +921,7 @@
   },
   "signup-field-ask.md": {
     "file": "signup-field-ask.md",
-    "sha256": "db07251531c8283f9a29b61c03c132670ac2a2235cf68aa02b6d71b766f74f96"
+    "sha256": "de5c577b4f74a2ce941537b2ec2b9d08b9b5826deb37c58d20d2da144536011e"
   },
   "signup-field-read.md": {
     "file": "signup-field-read.md",
@@ -1009,7 +1009,7 @@
   },
   "signup-walkthrough.md": {
     "file": "signup-walkthrough.md",
-    "sha256": "253659161f4b1823f0983eaecd4e66d728df33dc118a813a836bdd561df53bc9"
+    "sha256": "fee9de22db8a6019af3eb0e8899c68e8e483c744601005c889a74e3f6aaf37ae"
   },
   "spoken-line-this-turn.md": {
     "file": "spoken-line-this-turn.md",

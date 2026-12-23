@@ -7,7 +7,7 @@ import { withLlmContext } from '~/lib/analytics/llm-trace';
 import { noteMessage } from '~/lib/analytics/product-hooks';
 import { captureServerEvent, captureWebEvent, hashFamilyId } from '~/lib/analytics/server-capture';
 import { connectLinkFamilyEnabled } from '~/lib/auth/connect-link-family';
-import { acceptCatalogKeywords } from '~/lib/channel/activity/catalog-keyword';
+import { acceptCatalogKeywords, acceptFindExcludes } from '~/lib/channel/activity/catalog-keyword';
 import {
   defaultActivityPromisePorts,
   recordActivityPromise,
@@ -223,6 +223,7 @@ import type { ReplyIntent, ReplyIntentReader } from './intent';
 import { keepKidActivities } from './kid-activity-facts';
 import { keepKidProfiles } from './kid-profile-facts';
 import { intakeAsksLiveOpening, intakeAsksLiveOpeningFor } from './live-registration';
+import { attachCitedFindPages } from './cited-find-pages';
 import { runNamedFind } from './named-find';
 import { type NumberOrigin, sourceCodeIsQr } from './number-origin';
 import {
@@ -3127,7 +3128,7 @@ function givenFromStored(
   const findAsk = findKeywords[0];
   const findWindow = capture.findWindow ?? prior?.findWindow;
   const findArea = capture.findArea ?? prior?.findArea;
-  const findExclude = acceptCatalogKeywords([
+  const findExclude = acceptFindExcludes([
     ...(capture.findExclude ?? []),
     ...(prior?.findExclude ?? []),
   ]);
@@ -4246,7 +4247,7 @@ function findAreaFor(
 }
 
 function findExcludeFor(capture: OnboardingCapture, given?: FirstTouchGiven | null): string[] {
-  return acceptCatalogKeywords([...(capture.findExclude ?? []), ...(given?.findExclude ?? [])]);
+  return acceptFindExcludes([...(capture.findExclude ?? []), ...(given?.findExclude ?? [])]);
 }
 
 async function placeFromArea(
@@ -4293,30 +4294,6 @@ function findPagesFrom(found: {
     url,
     title: findTitle(found.lines[index]),
   }));
-}
-
-/**
- * Replace every `[link-…]` marker with the page from this turn's table, or
- * from the finds already stored on the session. An unknown marker is removed
- * so it never reaches a parent. Blank lines stay, so the bubble split holds.
- */
-function attachCitedFindPages(
-  voiced: string,
-  pages: readonly { ref: string; url: string }[],
-): string {
-  const byRef = new Map(pages.map((page) => [page.ref.toLowerCase(), page.url]));
-  const cited: string[] = [];
-  const body = voiced
-    .replace(/\[\s*(link-[0-9a-f]{6})\s*\]/gi, (_marker, ref: string) => {
-      const url = absoluteHttpsUrl(byRef.get(ref.toLowerCase()));
-      if (url && !cited.includes(url)) cited.push(url);
-      return '';
-    })
-    .replace(/[ \t]{2,}/g, ' ')
-    .replace(/ +\n/g, '\n')
-    .trim();
-  if (cited.length === 0) return body;
-  return `${body}\n\n${cited.join('\n\n')}`;
 }
 
 /** The inbound just heard, on the session transcript. Post-family recordInbound

@@ -200,3 +200,69 @@ it('locates a Toronto rec centre from the city facility list when Places misses 
   expect(eastEnd).not.toBeNull();
   expect(missed).toBeNull();
 });
+
+it('searches a city outside Toronto instead of refusing the town', async () => {
+  let seenTown: string | null | undefined;
+  const finder: ActivityFinder = {
+    async find(query) {
+      seenTown = query.town;
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'Mississauga Music',
+            ageFit: '3 yrs',
+            when: 'Thursdays',
+            price: '$40.00',
+            openings: 2,
+            sourceName: 'City of Mississauga',
+            source: 'web',
+            url: 'https://www.mississauga.ca/recreation/music',
+          },
+        ],
+      };
+    },
+  };
+  const found = await runNamedFind({
+    finder,
+    town: 'Mississauga',
+    keyword: 'music',
+    window: null,
+    ageMonths: [36],
+    now: new Date('2026-12-14T15:00:00.000Z'),
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+  expect(found.status).toBe('picks');
+  expect(found.catalogOutside).toBeNull();
+  expect(seenTown).toBe('Mississauga');
+  expect(found.lines[0]).toContain('Mississauga Music');
+});
+
+it('passes a weekend window and a declined class name to the Toronto catalog', async () => {
+  let seen: ActivityFindOptions | undefined;
+  let seenWindow: string | null | undefined;
+  const finder: ActivityFinder = {
+    async find(query, options) {
+      seen = options;
+      seenWindow = query.window;
+      return { found: true, picks: [] };
+    },
+  };
+  await runNamedFind({
+    finder,
+    town: 'Toronto',
+    keyword: 'swim',
+    window: 'weekend',
+    exclude: ['Guardian Swim 1'],
+    ageMonths: [48],
+    now: new Date('2026-12-14T15:00:00.000Z'),
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+  expect(seenWindow).toBe('weekend');
+  expect(seen?.toronto?.days).toBe('weekend');
+  expect(seen?.toronto?.exclude).toEqual(['Guardian Swim 1']);
+  expect(seen?.exclude).toEqual(['Guardian Swim 1']);
+  expect(seen?.days).toBe('weekend');
+});

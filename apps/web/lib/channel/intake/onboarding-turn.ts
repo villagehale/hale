@@ -1,4 +1,8 @@
-import { acceptCatalogKeywords, acceptCatalogWindow } from '~/lib/channel/activity/catalog-keyword';
+import {
+  acceptCatalogKeywords,
+  acceptCatalogWindow,
+  acceptFindExcludes,
+} from '~/lib/channel/activity/catalog-keyword';
 import {
   type ParentRoleGuess,
   acceptParentRole,
@@ -707,7 +711,7 @@ function threadV2CaptureFields(row: Record<string, unknown>): Partial<Onboarding
   const findWindow = acceptCatalogWindow(row.findWindow);
   const watchRef = acceptWatchRef(row.watchRef);
   const findArea = acceptFindArea(row.findArea);
-  const findExclude = acceptCatalogKeywords(row.findExclude);
+  const findExclude = acceptFindExcludes(row.findExclude);
   return {
     activities,
     activitiesNone: row.activitiesNone === true && activities.length === 0,
@@ -897,7 +901,7 @@ function mergeThreadV2(
     ...(prior.findAsk ? [prior.findAsk] : []),
     ...(prior.findKeywords ?? []),
   ]);
-  const findExclude = acceptCatalogKeywords([
+  const findExclude = acceptFindExcludes([
     ...(next.findExclude ?? []),
     ...(prior.findExclude ?? []),
   ]);

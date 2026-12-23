@@ -233,7 +233,12 @@ export function toSmsBubbles(raw: string, args: SmsReplyArgs & { bubbles: boolea
           args.children,
           args.now,
         );
-  const pieces = args.bubbles ? bubblesWithPage(cited) : bodies;
+  const pieces = args.bubbles
+    ? closeFindWithQuestion(
+        bubblesWithPage(cited).filter((piece) => !/^[.,;:!?]+$/u.test(piece)),
+        urls,
+      )
+    : bodies;
   // The offer and the nearby count ride the last bubble that has words. A page is a
   // bubble of its own (E6), so when pages follow that bubble the tail goes out as the
   // final bubble rather than sharing one with an address.
@@ -321,6 +326,16 @@ function tidyAfterCut(words: string): string {
 /** A bubble that is one page address and nothing else. */
 function isPageBubble(piece: string, urls: readonly string[]): boolean {
   return urls.includes(piece);
+}
+
+/** A page that landed after the closing question moves back in front of it. */
+function closeFindWithQuestion(pieces: readonly string[], urls: readonly string[]): string[] {
+  const questionAt = pieces.findLastIndex(
+    (piece) => /[?？]/.test(piece) && !isPageBubble(piece, urls),
+  );
+  if (questionAt < 0 || questionAt === pieces.length - 1) return [...pieces];
+  const question = pieces[questionAt] as string;
+  return [...pieces.filter((_, index) => index !== questionAt), question];
 }
 
 /**
@@ -451,7 +466,7 @@ export function settleKatReplyBubbles(bubbles: readonly string[]): string[] {
   const out: string[] = [];
   for (const bubble of bubbles) {
     const trimmed = bubble.trim();
-    if (trimmed.length === 0) continue;
+    if (trimmed.length === 0 || /^[.,;:!?]+$/u.test(trimmed)) continue;
     if (isAddressBubble(trimmed) || trimmed.length <= KAT_REPLY_SOFT) {
       out.push(trimmed);
       continue;
