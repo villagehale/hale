@@ -2829,6 +2829,16 @@ describe('find reasoning stays off the reply (VIL-524)', () => {
     vi.unstubAllEnvs();
   });
 
+  it('production wires the promise-only judge, not the pass-through', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', '');
+    vi.stubEnv('GEMINI_API_KEY', '');
+    const gate = await productionChannelCoachPorts({} as Database).judgePromiseOnly?.(
+      "I'll keep looking.",
+    );
+    expect(gate).toEqual({ verdict: 'unjudged', reason: 'client_unavailable' });
+    vi.unstubAllEnvs();
+  });
+
   it('production wires a find-turn reader, not a word list', async () => {
     vi.stubEnv('ANTHROPIC_API_KEY', '');
     vi.stubEnv('GEMINI_API_KEY', '');
@@ -3769,5 +3779,238 @@ describe('a coach turn whose context or first request fails', () => {
         foundThisTurn: [{ title: 'Saturday swim', venue: null, ref: 'abc123' }],
       }),
     );
+  });
+});
+
+describe('coach finds in hand', () => {
+  const CHILD = { name: 'Zoe', gender: 'girl', dateOfBirth: '2023-07-30' };
+  const PROMISE = "I'll keep looking and text you what I find.";
+  const NAMED = 'Leisure Skate: Child with Caregiver is Sundays at Irving W. Chapley.';
+
+  function findTools() {
+    return [
+      defineTool({
+        name: 'find_activities',
+        description: 'x',
+        inputSchema: z.object({ subject: z.string() }),
+        monetary: false,
+        touchesChildContent: false,
+        handler: async () => ({
+          found: true as const,
+          picks: [{ name: 'Leisure Skate: Child with Caregiver', ageFit: 'ages 1 to 5' }],
+        }),
+      }),
+      defineTool({
+        name: 'search_village',
+        description: 'x',
+        inputSchema: z.object({}),
+        monetary: false,
+        touchesChildContent: false,
+        handler: async () => ({
+          candidates: [{ title: 'CampTO Plus Dance Basics', summary: 'ages 6-13 — March 2027' }],
+        }),
+      }),
+      defineTool({
+        name: 'promise_activity_followup',
+        description: 'x',
+        inputSchema: z.object({ subject: z.string() }),
+        monetary: false,
+        touchesChildContent: false,
+        registersOnly: true,
+        handler: async () => ({ promised: true as const }),
+      }),
+    ];
+  }
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('flag off leaves a promise draft unmarked even when finds are in hand', async () => {
+    vi.stubEnv('COACH_FINDS_IN_HAND_ENABLED', 'false');
+    let judged = 0;
+    const p = ports({
+      loadChildren: async () => [CHILD],
+      readFindTurn: readingFindTurn(true),
+      judgeFindReply: async () => ({ verdict: 'send' }),
+      judgePromiseOnly: async () => {
+        judged += 1;
+        return { verdict: 'promise_only' };
+      },
+      buildTools: () => findTools(),
+      runAgent: async (args) => {
+        const find = args.tools.find((tool) => tool.name === 'find_activities');
+        if (!find) throw new Error('no find_activities');
+        await invokeTool(find, { subject: 'skate' }, args.toolContext, args.guardDeps);
+        return answering(PROMISE)(args);
+      },
+    });
+    const result = await channelCoachRuntime(p).respond(turn('anything closer?'), []);
+    expect(judged).toBe(0);
+    expect(result.promiseOnlyWithFinds).toBeUndefined();
+    expect(result.reply).toBe(PROMISE);
+  });
+
+  it('flag on marks a promise-only draft when find_activities returned a fitting pick', async () => {
+    vi.stubEnv('COACH_FINDS_IN_HAND_ENABLED', 'true');
+    const drafts: string[] = [];
+    const p = ports({
+      loadChildren: async () => [CHILD],
+      readFindTurn: readingFindTurn(true),
+      judgeFindReply: async () => ({ verdict: 'send' }),
+      judgePromiseOnly: async (draft) => {
+        drafts.push(draft);
+        return { verdict: 'promise_only' };
+      },
+      buildTools: () => findTools(),
+      runAgent: async (args) => {
+        const find = args.tools.find((tool) => tool.name === 'find_activities');
+        if (!find) throw new Error('no find_activities');
+        await invokeTool(find, { subject: 'skate' }, args.toolContext, args.guardDeps);
+        return answering(PROMISE)(args);
+      },
+    });
+    const result = await channelCoachRuntime(p).respond(turn('anything closer?'), []);
+    expect(drafts).toEqual([PROMISE]);
+    expect(result.promiseOnlyWithFinds).toBe(true);
+    expect(result.reply).toBe(PROMISE);
+  });
+
+  it('flag on leaves a draft the judge says names a class', async () => {
+    vi.stubEnv('COACH_FINDS_IN_HAND_ENABLED', 'true');
+    const p = ports({
+      loadChildren: async () => [CHILD],
+      readFindTurn: readingFindTurn(true),
+      judgeFindReply: async () => ({ verdict: 'send' }),
+      judgePromiseOnly: async () => ({ verdict: 'send' }),
+      buildTools: () => findTools(),
+      runAgent: async (args) => {
+        const find = args.tools.find((tool) => tool.name === 'find_activities');
+        if (!find) throw new Error('no find_activities');
+        await invokeTool(find, { subject: 'skate' }, args.toolContext, args.guardDeps);
+        return answering(NAMED)(args);
+      },
+    });
+    const result = await channelCoachRuntime(p).respond(turn('anything closer?'), []);
+    expect(result.promiseOnlyWithFinds).toBeUndefined();
+    expect(result.reply).toBe(NAMED);
+  });
+
+  it('flag on does not judge when the find picks miss the child age', async () => {
+    vi.stubEnv('COACH_FINDS_IN_HAND_ENABLED', 'true');
+    let judged = 0;
+    const p = ports({
+      loadChildren: async () => [CHILD],
+      readFindTurn: readingFindTurn(true),
+      judgeFindReply: async () => ({ verdict: 'send' }),
+      judgePromiseOnly: async () => {
+        judged += 1;
+        return { verdict: 'promise_only' };
+      },
+      buildTools: () => [
+        defineTool({
+          name: 'find_activities',
+          description: 'x',
+          inputSchema: z.object({ subject: z.string() }),
+          monetary: false,
+          touchesChildContent: false,
+          handler: async () => ({
+            found: true as const,
+            picks: [{ name: 'CampTO Plus Dance Basics', ageFit: 'ages 6-13' }],
+          }),
+        }),
+      ],
+      runAgent: async (args) => {
+        const find = args.tools.find((tool) => tool.name === 'find_activities');
+        if (!find) throw new Error('no find_activities');
+        await invokeTool(find, { subject: 'dance' }, args.toolContext, args.guardDeps);
+        return answering(PROMISE)(args);
+      },
+    });
+    const result = await channelCoachRuntime(p).respond(turn('ballet for 3 year olds?'), []);
+    expect(judged).toBe(0);
+    expect(result.promiseOnlyWithFinds).toBeUndefined();
+  });
+
+  it('flag on refuses a follow-up promise until find_activities has run', async () => {
+    vi.stubEnv('COACH_FINDS_IN_HAND_ENABLED', 'true');
+    const refusals: string[] = [];
+    const p = ports({
+      loadChildren: async () => [CHILD],
+      readFindTurn: readingFindTurn(true),
+      judgeFindReply: async () => ({ verdict: 'send' }),
+      judgePromiseOnly: async () => ({ verdict: 'send' }),
+      buildTools: () => findTools(),
+      runAgent: async (args) => {
+        const village = args.tools.find((tool) => tool.name === 'search_village');
+        const promise = args.tools.find((tool) => tool.name === 'promise_activity_followup');
+        const find = args.tools.find((tool) => tool.name === 'find_activities');
+        if (!village || !promise || !find) throw new Error('tools missing');
+        await invokeTool(village, {}, args.toolContext, args.guardDeps);
+        try {
+          await invokeTool(promise, { subject: 'ballet' }, args.toolContext, args.guardDeps);
+        } catch (err) {
+          refusals.push(err instanceof Error ? err.message : 'unknown');
+        }
+        await invokeTool(find, { subject: 'ballet' }, args.toolContext, args.guardDeps);
+        await invokeTool(promise, { subject: 'ballet' }, args.toolContext, args.guardDeps);
+        return answering(NAMED)(args);
+      },
+    });
+    const result = await channelCoachRuntime(p).respond(turn('ballet for 3 year olds?'), []);
+    expect(refusals).toEqual([
+      "search_village returned nothing that fits this child's age, and find_activities has not run this turn. Call find_activities before promising to come back.",
+    ]);
+    expect(result.reply).toBe(NAMED);
+  });
+
+  it('flag off accepts that promise without find_activities', async () => {
+    vi.stubEnv('COACH_FINDS_IN_HAND_ENABLED', 'false');
+    let promised = false;
+    const p = ports({
+      loadChildren: async () => [CHILD],
+      readFindTurn: readingFindTurn(true),
+      judgeFindReply: async () => ({ verdict: 'send' }),
+      buildTools: () => findTools(),
+      runAgent: async (args) => {
+        const village = args.tools.find((tool) => tool.name === 'search_village');
+        const promise = args.tools.find((tool) => tool.name === 'promise_activity_followup');
+        if (!village || !promise) throw new Error('tools missing');
+        await invokeTool(village, {}, args.toolContext, args.guardDeps);
+        await invokeTool(promise, { subject: 'ballet' }, args.toolContext, args.guardDeps);
+        promised = true;
+        return answering(PROMISE)(args);
+      },
+    });
+    const result = await channelCoachRuntime(p).respond(turn('ballet for 3 year olds?'), []);
+    expect(promised).toBe(true);
+    expect(result.promiseOnlyWithFinds).toBeUndefined();
+    expect(result.reply).toBe(PROMISE);
+  });
+
+  it('flag on sends the draft when the promise-only judge cannot run', async () => {
+    vi.stubEnv('COACH_FINDS_IN_HAND_ENABLED', 'true');
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const p = ports({
+      loadChildren: async () => [CHILD],
+      readFindTurn: readingFindTurn(true),
+      judgeFindReply: async () => ({ verdict: 'send' }),
+      judgePromiseOnly: async () => ({ verdict: 'unjudged', reason: 'judge_failed' }),
+      buildTools: () => findTools(),
+      runAgent: async (args) => {
+        const find = args.tools.find((tool) => tool.name === 'find_activities');
+        if (!find) throw new Error('no find_activities');
+        await invokeTool(find, { subject: 'skate' }, args.toolContext, args.guardDeps);
+        return answering(PROMISE)(args);
+      },
+    });
+    const result = await channelCoachRuntime(p).respond(turn('anything closer?'), []);
+    expect(result.promiseOnlyWithFinds).toBeUndefined();
+    expect(result.reply).toBe(PROMISE);
+    expect(error).toHaveBeenCalledWith(
+      { reason: 'judge_failed' },
+      'channel coach: promise-only judge did not run - draft kept',
+    );
+    error.mockRestore();
   });
 });

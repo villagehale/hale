@@ -153,6 +153,7 @@ import {
   judgeCoachRead,
   survivingMints,
 } from '~/lib/channel/reconcile/coach-enforce';
+import { FINDS_IN_HAND } from '~/lib/channel/reconcile/finds-in-hand';
 import { LISTINGS_IN_HAND, deniesFoundListings } from '~/lib/channel/reconcile/listings-in-hand';
 import {
   type ReconcileVerdict,
@@ -3948,10 +3949,16 @@ async function composeReconciledReply(
     enforced = enforcing ? await readCoachAttempt(deps, args.turn, await view, result) : null;
     const readerReasons = enforced?.judged.replyReasons ?? [];
     const listingsDenied = (result.findsHanded ?? 0) > 0 && deniesFoundListings(result.reply);
+    const promiseOnly = result.promiseOnlyWithFinds === true;
     if (attempt === 1 && draftedReplyReady(result) && verdict) {
       drafted = { result, verdict, enforced };
     }
-    if (verdict.refused.length === 0 && readerReasons.length === 0 && !listingsDenied) {
+    if (
+      verdict.refused.length === 0 &&
+      readerReasons.length === 0 &&
+      !listingsDenied &&
+      !promiseOnly
+    ) {
       return {
         ...(await withoutRefusedExtras(deps, args.turn.familyId, result, enforced)),
         mints: enforced
@@ -3971,12 +3978,19 @@ async function composeReconciledReply(
         ...reconcileViolations(verdict),
         ...violationsFor(readerReasons),
         ...(listingsDenied ? [LISTINGS_IN_HAND] : []),
+        ...(promiseOnly ? [FINDS_IN_HAND] : []),
       ]),
     ];
     if (listingsDenied) {
       deps.log.error(
         { attempt, reason: 'listings_in_hand' },
         'channel router: finds were in hand and the reply said the listings could not be pulled',
+      );
+    }
+    if (promiseOnly) {
+      deps.log.error(
+        { attempt, reason: 'finds_in_hand' },
+        'channel router: finds were in hand and the reply only promised to keep looking',
       );
     }
     for (const reason of [...verdict.refused.map((r) => r.reason), ...readerReasons]) {
