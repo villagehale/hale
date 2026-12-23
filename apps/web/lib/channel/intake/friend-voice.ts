@@ -19,7 +19,6 @@ import {
 } from '~/lib/channel/language';
 import { linqGroupOnboardingV2Enabled } from '~/lib/channel/linq/config';
 import { PROACTIVE_QUIET_HOURS } from '~/lib/channel/outbound-gate';
-import { isWithinQuietHours } from '~/lib/loop/prefs';
 import { claimsNoLedgerCanBack } from '~/lib/channel/reconcile/claims';
 import { DENIES_OPENING_DATE_DESCRIPTION } from '~/lib/channel/spoken-line';
 import { bubblesWithin } from '~/lib/channel/within-limit';
@@ -30,6 +29,7 @@ import {
 } from '~/lib/cron/skill';
 import { absoluteHttpsUrl } from '~/lib/format/http-url';
 import { asHandsetReads, linksOutside, noteLinkGate } from '~/lib/format/link-shape';
+import { isWithinQuietHours } from '~/lib/loop/prefs';
 import { findInventedFacts } from '~/lib/loop/voice/facts-lint';
 import { postOpsSlack } from '~/lib/monitoring/ops-slack';
 import { StructuredOutputError, forceToolJson, llmTransport } from '~/lib/pipeline/structured';
@@ -513,6 +513,8 @@ export interface FriendVoiceResult {
   signupPage?: string | null;
   /** This turn's reply is the linked activity, not the walk draft. */
   activityOffer?: boolean;
+  /** The pending offer this activity reply recorded, when intake stored one. */
+  offerId?: string | null;
 }
 
 export interface FriendComposeOptions {

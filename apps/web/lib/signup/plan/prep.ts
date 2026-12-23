@@ -62,7 +62,8 @@ export interface TakeoverNoticeFacts {
 export interface PlanPrepFacts {
   kind: PlanNoticeKind;
   childFirstName: string | null;
-  opensAt: { local: string; timeZone: string };
+  /** Null when registration is already open, so the writer is given no opening time. */
+  opensAt: { local: string; timeZone: string } | null;
   host: string;
   language: string | null;
   loginStale?: boolean;
