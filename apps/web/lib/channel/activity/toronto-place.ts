@@ -19,9 +19,7 @@ export interface TorontoPoint {
 
 interface NamedPoint {
   fold: string;
-  name: string;
   point: TorontoPoint;
-  rings?: readonly (readonly (readonly number[])[])[];
 }
 
 let facilitiesPending: Promise<NamedPoint[]> | null = null;
@@ -76,23 +74,6 @@ function ringCentroid(ring: readonly (readonly number[])[]): TorontoPoint | null
   return { lat: lat / used.length, lng: lng / used.length };
 }
 
-function geometryRings(geometry: {
-  type?: string;
-  coordinates?: unknown;
-}): (readonly (readonly number[])[])[] {
-  if (geometry.type === 'Polygon' && Array.isArray(geometry.coordinates)) {
-    const ring = geometry.coordinates[0];
-    return Array.isArray(ring) ? [ring as number[][]] : [];
-  }
-  if (geometry.type === 'MultiPolygon' && Array.isArray(geometry.coordinates)) {
-    return geometry.coordinates.flatMap((polygon) => {
-      const ring = Array.isArray(polygon) ? polygon[0] : null;
-      return Array.isArray(ring) ? [ring as number[][]] : [];
-    });
-  }
-  return [];
-}
-
 function geometryCentroid(geometry: {
   type?: string;
   coordinates?: unknown;
@@ -145,7 +126,7 @@ async function loadFacilities(): Promise<NamedPoint[]> {
       const lat = feature.attributes?.LATITUDE;
       const lng = feature.attributes?.LONGITUDE;
       if (!name || lat == null || lng == null) continue;
-      rows.push({ fold: foldPlace(name), name, point: { lat, lng } });
+      rows.push({ fold: foldPlace(name), point: { lat, lng } });
     }
     if (features.length < FACILITY_PAGE && page?.exceededTransferLimit !== true) break;
     if (features.length === 0) break;
@@ -165,9 +146,8 @@ async function loadNeighbourhoods(): Promise<NamedPoint[]> {
   for (const feature of body?.features ?? []) {
     const name = feature.properties?.AREA_NAME?.trim() ?? '';
     const point = feature.geometry ? geometryCentroid(feature.geometry) : null;
-    const rings = feature.geometry ? geometryRings(feature.geometry) : [];
     if (!name || !point) continue;
-    rows.push({ fold: foldPlace(name), name, point, ...(rings.length > 0 ? { rings } : {}) });
+    rows.push({ fold: foldPlace(name), point });
   }
   return rows;
 }
@@ -192,33 +172,10 @@ function neighbourhoods(): Promise<NamedPoint[]> {
   return neighbourhoodsPending;
 }
 
-function ringContains(ring: readonly (readonly number[])[], point: TorontoPoint): boolean {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
-    const xi = ring[i]?.[0];
-    const yi = ring[i]?.[1];
-    const xj = ring[j]?.[0];
-    const yj = ring[j]?.[1];
-    if (xi == null || yi == null || xj == null || yj == null) continue;
-    const crosses = yi > point.lat !== yj > point.lat;
-    if (!crosses) continue;
-    const at = ((xj - xi) * (point.lat - yi)) / (yj - yi) + xi;
-    if (point.lng < at) inside = !inside;
-  }
-  return inside;
-}
-
 /** A Toronto neighbourhood or rec centre, or null when the city lists do not name it once. */
 export async function locateTorontoPlace(label: string): Promise<TorontoPoint | null> {
   const trimmed = label.trim();
   if (trimmed.length === 0) return null;
   const [areas, halls] = await Promise.all([neighbourhoods(), facilities()]);
   return uniqueMatch(areas, trimmed) ?? uniqueMatch(halls, trimmed);
-}
-
-/** The city's neighbourhood name for a point, or null when no official area contains it. */
-export async function torontoNeighbourhoodAt(point: TorontoPoint): Promise<string | null> {
-  const areas = await neighbourhoods();
-  const hits = areas.filter((row) => row.rings?.some((ring) => ringContains(ring, point)));
-  return hits.length === 1 ? (hits[0]?.name ?? null) : null;
 }

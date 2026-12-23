@@ -1,8 +1,6 @@
 import { acceptCatalogKeywords } from '~/lib/channel/activity/catalog-keyword';
 import type { ActivityQuery } from '~/lib/channel/activity/deidentify';
 import type { ActivityPick } from '~/lib/channel/activity/lane';
-import { torontoNeighbourhoodAt } from '~/lib/channel/activity/toronto-place';
-import { linkRef } from '~/lib/channel/coach/activity-links';
 import { ageGapMonths, fitsHouseholdAges } from '~/lib/channel/intake/pick-fit';
 import { absoluteHttpsUrl } from '~/lib/format/http-url';
 
@@ -464,55 +462,6 @@ function comparePrice(left: ActivityPick, right: ActivityPick): number {
   return leftPrice - rightPrice;
 }
 
-/** True when this class name or page ref was already offered to the parent. */
-export function pickWasOffered(
-  pick: ActivityPick,
-  offered: readonly string[] | null | undefined,
-): boolean {
-  if (!offered || offered.length === 0) return false;
-  const keys = new Set(offered.map((key) => key.trim().toLowerCase()).filter(Boolean));
-  if (keys.has(pick.name.trim().toLowerCase())) return true;
-  const url = absoluteHttpsUrl(pick.url);
-  return Boolean(url && keys.has(linkRef(url)));
-}
-
-export function omitOfferedPicks(
-  picks: readonly ActivityPick[],
-  offered: readonly string[] | null | undefined,
-): ActivityPick[] {
-  if (!offered || offered.length === 0) return [...picks];
-  return picks.filter((pick) => !pickWasOffered(pick, offered));
-}
-
-/**
- * Unused classes first. When every row was already offered, keep those rows so
- * a later reply can name the closest one and say none is closer.
- */
-export function picksAfterOffered(
-  picks: readonly ActivityPick[],
-  offered: readonly string[] | null | undefined,
-): ActivityPick[] {
-  const unused = omitOfferedPicks(picks, offered);
-  return unused.length > 0 ? unused : [...picks];
-}
-
-async function withPlaceFacts(
-  pick: ActivityPick,
-  home: { lat: number; lng: number } | null,
-  point: { lat: number; lng: number } | null,
-): Promise<ActivityPick> {
-  const km = home && point ? Math.round(distanceKm(home, point) * 10) / 10 : pick.distanceKm;
-  let area = pick.area?.trim() || undefined;
-  if (!area && point) {
-    area = (await torontoNeighbourhoodAt(point)) ?? undefined;
-  }
-  return {
-    ...pick,
-    ...(typeof km === 'number' && Number.isFinite(km) ? { distanceKm: km } : {}),
-    ...(area ? { area } : {}),
-  };
-}
-
 /** Nearest first. A pick the locator cannot place stays behind the ones it can. */
 export async function rankPicksByDistance(
   picks: readonly ActivityPick[],
@@ -520,11 +469,12 @@ export async function rankPicksByDistance(
   locate: ((label: string) => Promise<{ lat: number; lng: number } | null>) | undefined,
   preferCheap?: boolean | null,
 ): Promise<ActivityPick[]> {
-  if (!near?.trim() || !locate) {
+  if (!near?.trim() || !locate || picks.length < 2) {
     return rankByPrice(picks, preferCheap);
   }
   const cached = memoLocate(locate);
   const home = await cached(near.trim());
+  if (!home) return rankByPrice(picks, preferCheap);
   const labels = [
     ...new Set(
       picks.flatMap((pick) => {
@@ -543,23 +493,15 @@ export async function rankPicksByDistance(
     }
   });
   await Promise.all(workers);
-  const scored = await Promise.all(
-    picks.map(async (pick, index) => {
-      const label = pick.venue?.trim() || null;
-      const point = label ? (points.get(label) ?? null) : null;
-      return {
-        pick: await withPlaceFacts(pick, home, point),
-        index,
-        km: home && point ? distanceKm(home, point) : Number.POSITIVE_INFINITY,
-      };
-    }),
-  );
-  if (!home) {
-    return rankByPrice(
-      scored.map((entry) => entry.pick),
-      preferCheap,
-    );
-  }
+  const scored = picks.map((pick, index) => {
+    const label = pick.venue?.trim() || null;
+    const point = label ? (points.get(label) ?? null) : null;
+    return {
+      pick,
+      index,
+      km: point ? distanceKm(home, point) : Number.POSITIVE_INFINITY,
+    };
+  });
   scored.sort((left, right) => {
     if (left.km !== right.km) return left.km - right.km;
     if (preferCheap === true) {
@@ -572,8 +514,8 @@ export async function rankPicksByDistance(
 }
 
 function finish(picks: readonly ActivityPick[]): TorontoRecRead {
+  if (picks.length === 0) return { status: 'none' };
   const kept = picks.slice(0, MAX_PICKS);
-  if (kept.length === 0) return { status: 'none' };
   console.info(
     { picks: kept.length, withUrl: kept.filter((pick) => pick.url).length },
     'activity lane: toronto official listings',
@@ -877,7 +819,6 @@ async function readKeywordCatalog(
   constraints?: TorontoFindConstraints,
   near?: string | null,
   locate?: (label: string) => Promise<{ lat: number; lng: number } | null>,
-  offered?: readonly string[] | null,
 ): Promise<TorontoRecRead> {
   const words = acceptCatalogKeywords([...keywords]);
   if (words.length === 0) return { status: 'skip' };
@@ -888,7 +829,7 @@ async function readKeywordCatalog(
   );
   const items = parts.flatMap((part) => part.items);
   const picks = await rankPicksByDistance(
-    picksAfterOffered(chooseKeywordPicks(items, ageMonths, window, constraints), offered),
+    chooseKeywordPicks(items, ageMonths, window, constraints),
     near,
     locate,
     constraints?.preferCheap,
@@ -904,21 +845,14 @@ async function readWeekendDropIn(
   client: TorontoRecClient,
   today: string | null,
   ageMonths: readonly number[] | undefined,
-  offered?: readonly string[] | null,
 ): Promise<TorontoRecRead> {
   const skateRead = await readSkate(client, today);
   if (skateRead.failed) {
     console.error({ reason: 'drop_in' }, 'activity lane: toronto official read failed');
   }
   const fitted = preferCaregiver(skateRead.picks).filter((pick) => fitsAge(pick.ageFit, ageMonths));
-  const weekend = picksAfterOffered(
-    fitted.filter((pick) => /saturday|sunday/i.test(pick.when ?? '')),
-    offered,
-  );
-  const weekday = picksAfterOffered(
-    fitted.filter((pick) => !/saturday|sunday/i.test(pick.when ?? '')),
-    offered,
-  );
+  const weekend = fitted.filter((pick) => /saturday|sunday/i.test(pick.when ?? ''));
+  const weekday = fitted.filter((pick) => !/saturday|sunday/i.test(pick.when ?? ''));
   if (weekend.length > 0) return finish(weekend);
   if (weekday.length > 0) {
     return finish(weekday.map((pick) => ({ ...pick, alternative: 'other_session' as const })));
@@ -951,8 +885,6 @@ export async function readTorontoRec(
     /** Coarse home area used only to rank picks. Never sent to ActiveNet. */
     near?: string | null;
     locate?: (label: string) => Promise<{ lat: number; lng: number } | null>;
-    /** Class names or page refs already offered. Left out before the three-pick cap. */
-    offered?: readonly string[] | null;
   } = {},
 ): Promise<TorontoRecRead> {
   if (!isTorontoTown(query.town)) return { status: 'skip' };
@@ -991,7 +923,6 @@ export async function readTorontoRec(
       constraints,
       options.near,
       options.locate,
-      options.offered,
     );
   }
   if (intent === 'weekend') {
@@ -1006,18 +937,11 @@ export async function readTorontoRec(
         constraints,
         options.near,
         options.locate,
-        options.offered,
       );
     }
-    const weekend = await readWeekendDropIn(client, today, options.ageMonths, options.offered);
+    const weekend = await readWeekendDropIn(client, today, options.ageMonths);
     if (weekend.status !== 'picks' || !weekend.picks) return weekend;
-    return finish(
-      await rankPicksByDistance(
-        picksAfterOffered(weekend.picks, options.offered),
-        options.near,
-        options.locate,
-      ),
-    );
+    return finish(await rankPicksByDistance(weekend.picks, options.near, options.locate));
   }
 
   const swimRead =
@@ -1042,14 +966,7 @@ export async function readTorontoRec(
     .filter((pick) => skateMatchesConstraints(pick, constraints));
 
   const picks = await rankPicksByDistance(
-    picksAfterOffered(
-      intent === 'swim'
-        ? swimPicks
-        : intent === 'skate'
-          ? skatePicks
-          : [...swimPicks, ...skatePicks],
-      options.offered,
-    ),
+    intent === 'swim' ? swimPicks : intent === 'skate' ? skatePicks : [...swimPicks, ...skatePicks],
     options.near,
     options.locate,
   );
