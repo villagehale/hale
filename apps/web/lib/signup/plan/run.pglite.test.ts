@@ -1735,8 +1735,19 @@ describe('what a take-back during a run lets Hale tell the parent', () => {
       ...finish,
       // What the engine does up to the review: the run checkpointed, the checks passed and
       // the review's start stored. Then the platform kills the sweep, so this never resolves.
+      // A later sweep reads that resume: it does not start the review again.
       run: vi.fn(async (input: BrowserUsePlanInput) => {
         if (input.correlationId !== family.offerId) return finish.run(input);
+        if (input.resume?.phase === 'signup' && input.resume.reviewStarted) {
+          return {
+            ...PAID,
+            outcome: 'needs_human' as const,
+            detail: 'unconfirmed' as const,
+            confirmationNumber: null,
+            amountChargedCents: null,
+            charged: 'unknown' as const,
+          };
+        }
         await input.onCheckpoint(QUEUED);
         await input.onStep({ step: 'checkout', choiceIndex: 1, cartTotalCents: 9800 });
         await input.onStep({ step: 'spending_cap', amountCents: 9800, ok: true });
@@ -1763,13 +1774,13 @@ describe('what a take-back during a run lets Hale tell the parent', () => {
 
     expect(result.plans.find((p) => p.offerId === family.offerId)).toMatchObject({
       outcome: 'needs_human',
-      detail: 'total_unread',
+      detail: 'unconfirmed',
     });
-    // No second review on a cart the first one may already have paid for.
-    expect(runner.run.mock.calls.filter(([i]) => i.correlationId === family.offerId)).toHaveLength(
-      1,
-    );
-    expect(runner.release).toHaveBeenCalledWith({ ...QUEUED, reviewStarted: true });
+    // The later sweep reads the review resume. It does not start a second review.
+    const resumed = runner.run.mock.calls.filter(([i]) => i.correlationId === family.offerId);
+    expect(resumed).toHaveLength(2);
+    expect(resumed[1]?.[0].resume).toMatchObject({ ...QUEUED, reviewStarted: true });
+    expect(runner.release).not.toHaveBeenCalled();
     expect((await offerRow(family.offerId))?.status).toBe('handed_back');
     expect((await steps(family.offerId)).at(-1)).toMatchObject({
       step: 'plan_finished',
@@ -2945,6 +2956,11 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
     payment?: Record<string, unknown>;
     /** The tabs code sees when it attaches to the browser. Undefined: the registration page. */
     tabs?: string[];
+    /** A later sweep reading a review that already started. */
+    confirmation?:
+      | { kind: 'confirmed'; number: string }
+      | { kind: 'not_on_confirmation_page' }
+      | { kind: 'unreadable' };
   }) {
     const created: string[] = [];
     const stopped: string[] = [];
@@ -3000,6 +3016,73 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
       if (path.startsWith('/browsers/')) {
         if (init.method === 'PATCH') stopped.push(path);
         return Response.json({ solveCaptchas: answers.breaks !== 'solver_off', cdpUrl: CDP_URL });
+      }
+      if (answers.confirmation && path === '/runs/run-1') {
+        return Response.json({
+          id: 'run-1',
+          status: 'failed',
+          sessionId: 'bu-session-1',
+          output: null,
+          error: 'browser dropped',
+          totalCostUsd: '0.0100',
+        });
+      }
+      if (
+        answers.confirmation &&
+        init.method === 'POST' &&
+        path === '/sessions/bu-session-1/queue'
+      ) {
+        if (answers.confirmation.kind === 'unreadable') return new Response('{}', { status: 404 });
+        return Response.json({
+          id: 7,
+          sessionId: 'bu-session-1',
+          runId: 'confirm-1',
+          mode: 'queue',
+          status: 'consumed',
+          text: '(redacted)',
+          createdAt: NOW.toISOString(),
+        });
+      }
+      if (answers.confirmation && path === '/sessions/bu-session-1/queue/7') {
+        return Response.json({
+          id: 7,
+          sessionId: 'bu-session-1',
+          runId: 'confirm-1',
+          mode: 'queue',
+          status: 'consumed',
+        });
+      }
+      if (
+        answers.confirmation &&
+        init.method === 'PATCH' &&
+        path === '/sessions/bu-session-1/cost-cap'
+      ) {
+        return Response.json({ sessionId: 'bu-session-1', maxCostUsd: '0.5' });
+      }
+      if (answers.confirmation && path === '/runs/confirm-1/status') {
+        return Response.json({ status: 'completed' });
+      }
+      if (answers.confirmation && path.startsWith('/runs/confirm-1/events')) {
+        return Response.json({
+          events: [
+            { id: 9, type: 'browser.reattached', data: { browser_session_id: 'browser-1' } },
+          ],
+          nextAfter: null,
+        });
+      }
+      if (answers.confirmation && path === '/runs/confirm-1') {
+        const output =
+          answers.confirmation.kind === 'confirmed'
+            ? { on_confirmation_page: true, confirmation_number: answers.confirmation.number }
+            : { on_confirmation_page: false, confirmation_number: null };
+        return Response.json({
+          id: 'confirm-1',
+          status: 'completed',
+          sessionId: 'bu-session-1',
+          output,
+          error: null,
+          totalCostUsd: '0.0029',
+        });
       }
       throw new Error(`unexpected ${init.method} ${path}`);
     };
@@ -3780,16 +3863,87 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
         planLeaseUntil: null,
       })
       .where(eq(schema.authorizedSignupOffers.id, family.offerId));
-    const { runner } = engineLike(PAID);
-    const { deps: d, notices } = deps(runner);
+    const engine = realEngine({
+      first: AT_CHECKOUT,
+      confirmation: { kind: 'unreadable' },
+    });
+    const { deps: d, notices } = deps(engine.runner);
     await runDueSignupPlans(db.database, { now: NOW }, d);
-    expect(runner.run).not.toHaveBeenCalled();
+    expect(engine.created).toEqual([]);
     expect(notices.find((n) => n.offerId === family.offerId)).toMatchObject({
       outcome: 'needs_human',
-      detail: 'total_unread',
+      detail: 'unconfirmed',
       charged: 'unknown',
     });
     expect(posted).toEqual([page('registration_review_unread', family.offerId)]);
+  });
+
+  it('a review that already started reports the confirmation when the order went through', async () => {
+    stubOpsSlack();
+    const family = await plannedFamily();
+    await db.database
+      .update(schema.authorizedSignupOffers)
+      .set({
+        status: 'submitting',
+        planResume: {
+          phase: 'signup',
+          runId: 'run-1',
+          sessionId: 'bu-session-1',
+          browserId: 'browser-1',
+          reviewStarted: true,
+        },
+        planLeaseUntil: null,
+      })
+      .where(eq(schema.authorizedSignupOffers.id, family.offerId));
+    const engine = realEngine({
+      first: AT_CHECKOUT,
+      confirmation: { kind: 'confirmed', number: 'R-55120' },
+    });
+    const { deps: d, notices } = deps(engine.runner);
+    const result = await runDueSignupPlans(db.database, { now: NOW }, d);
+    expect(engine.created).toEqual([]);
+    expect(result.plans.find((p) => p.offerId === family.offerId)).toMatchObject({
+      outcome: 'completed',
+    });
+    expect(notices.find((n) => n.offerId === family.offerId)).toMatchObject({
+      outcome: 'completed',
+      confirmationNumber: 'R-55120',
+    });
+  });
+
+  it('a review that already started stays unconfirmed when the order cannot be read, and does not retry', async () => {
+    stubOpsSlack();
+    const family = await plannedFamily();
+    await db.database
+      .update(schema.authorizedSignupOffers)
+      .set({
+        status: 'submitting',
+        planResume: {
+          phase: 'signup',
+          runId: 'run-1',
+          sessionId: 'bu-session-1',
+          browserId: 'browser-1',
+          reviewStarted: true,
+        },
+        planLeaseUntil: null,
+      })
+      .where(eq(schema.authorizedSignupOffers.id, family.offerId));
+    const engine = realEngine({
+      first: AT_CHECKOUT,
+      confirmation: { kind: 'unreadable' },
+    });
+    const { deps: d, notices } = deps(engine.runner);
+    const result = await runDueSignupPlans(db.database, { now: NOW }, d);
+    expect(engine.created).toEqual([]);
+    expect(result.plans.find((p) => p.offerId === family.offerId)).toMatchObject({
+      outcome: 'needs_human',
+      detail: 'unconfirmed',
+    });
+    expect(notices.find((n) => n.offerId === family.offerId)).toMatchObject({
+      detail: 'unconfirmed',
+      confirmationNumber: null,
+      charged: 'unknown',
+    });
   });
 
   // The allowance and the season sign-up a yes took go back only when no run reached the

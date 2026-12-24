@@ -1623,21 +1623,62 @@ async function runOnePlan(
       runner.settlePayment({ resume: held, waitUntil: sweep.waitUntil, onStep, onConfirmed }),
     );
   }
-  // An earlier sweep died during the checkout review. What the review did was never read and
-  // it may have placed the order, so a charge may exist, whatever the plan's state now.
+  // An earlier sweep died during the checkout review. Read the order before any check may
+  // end the plan: a confirmation is reported, and an unread order stays unconfirmed. The
+  // engine never starts another run on this resume.
   if (held?.phase === 'signup' && held.reviewStarted) {
-    await pageIfReviewMayHavePlaced('unknown', 'total_unread');
-    return end({
-      outcome: 'needs_human',
-      detail: 'total_unread',
-      choiceIndex: null,
-      cartTotalCents: null,
-      amountChargedCents: null,
-      charged: 'unknown',
-      confirmationNumber: null,
-      liveViewUrl: null,
-      holdExpiresAt: null,
-    });
+    const identity = (await loadSignupIdentity(database, {
+      familyId: plan.familyId,
+      childId: plan.childId,
+      parentUserId: plan.parentUserId,
+      now,
+    })) ?? {
+      childFirstName: null,
+      childLastName: null,
+      childDob: null,
+      parentFirstName: null,
+      parentEmail: null,
+      postalCode: null,
+      teenager: false,
+    };
+    const choices = plan.choiceIds.flatMap((id) => plan.sessions.filter((s) => s.id === id));
+    return carry(false, () =>
+      runner.run({
+        mode: 'auto',
+        familyId: plan.familyId,
+        correlationId: plan.offerId,
+        registrationUrl: allowed.ok ? allowed.href : plan.registrationUrl,
+        identity,
+        fieldsAllowed: [],
+        choices: choices.length > 0 ? choices : plan.sessions,
+        maxPriceCents: plan.maxPriceCents,
+        waiverAccepted: plan.waiverAccepted,
+        paymentEnabled: false,
+        providerSession: {
+          storageState: { cookies: [], origins: [] },
+          browserUseProfileId: null,
+        },
+        onProfileCreated: async () => undefined,
+        proxyCountryCode: null,
+        checkSpendingCap: async () => ({ ok: true, reason: 'within' }),
+        stillAuthorized: async () => true,
+        onStep,
+        resume: held,
+        waitUntil: sweep.waitUntil,
+        onCheckpoint: async (resume) => {
+          const saved = await savePlanResume(database, {
+            offerId: plan.offerId,
+            familyId: plan.familyId,
+            resume,
+            letGo: false,
+          });
+          if (saved && resume.phase === 'paying') paymentMayExist = true;
+          if (resume.phase === 'signup' && resume.reviewStarted) reviewMayExist = true;
+          return saved;
+        },
+        onConfirmed,
+      }),
+    );
   }
   const lapse = plan.takenBack ? 'taken_back' : await planLapse(database, plan);
   if (lapse) {

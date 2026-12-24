@@ -690,6 +690,15 @@ async function drivePlan(
     // Its run is over: waiting on it again would read the same stop back.
     throw new Error('a takeover is picked back up through takeoverResume');
   }
+  // A review that started may already have placed the order. Read it before anything else,
+  // and never start another run: a page that is not a confirmation is still unread.
+  if (input.resume?.phase === 'signup' && input.resume.reviewStarted && !input.takeoverResume) {
+    const order = await readDroppedOrder(deps, input.resume);
+    if (order.kind === 'succeeded') {
+      return reportDroppedOrder(input, input.resume, order);
+    }
+    return reportDroppedOrder(input, input.resume, { kind: 'unknown' });
+  }
   // VIL-718 · the last takeover this plan asked for, kept on every checkpoint after it.
   const lastTakeover = input.takeoverResume
     ? { purpose: input.takeoverResume.purpose, round: input.takeoverResume.round }
@@ -710,7 +719,7 @@ async function drivePlan(
     input.resume?.phase === 'signup' && !input.takeoverResume ? input.resume : null;
   let dropRetryLeft = droppedSignup !== null;
   try {
-    if (droppedSignup && (!runId || droppedSignup.reviewStarted)) {
+    if (droppedSignup && !runId) {
       const order = await readDroppedOrder(deps, droppedSignup);
       if (order.kind !== 'not_submitted') {
         return reportDroppedOrder(input, droppedSignup, order);

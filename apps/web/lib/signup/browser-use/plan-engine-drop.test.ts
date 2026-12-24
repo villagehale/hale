@@ -276,6 +276,45 @@ describe('a signup whose browser dropped', () => {
     });
   });
 
+  it('review started and the order succeeded: no retry, reports the existing order', async () => {
+    const { deps, log } = setup({ kind: 'confirmed', number: 'R-55120' });
+    const result = await runBrowserUsePlanSignup(plan({ ...DROPPED, reviewStarted: true }), deps);
+    if (result.outcome === 'checkpointed') throw new Error('checkpointed');
+
+    expect(confirmationReads(log).length).toBeGreaterThan(0);
+    expect(signupCreates(log)).toEqual([]);
+    expect(result).toMatchObject({
+      outcome: 'completed',
+      confirmationNumber: 'R-55120',
+    });
+  });
+
+  it('review started and the order cannot be read: unconfirmed, no retry', async () => {
+    const { deps, log } = setup({ kind: 'unreadable' });
+    const result = await runBrowserUsePlanSignup(plan({ ...DROPPED, reviewStarted: true }), deps);
+    if (result.outcome === 'checkpointed') throw new Error('checkpointed');
+
+    expect(signupCreates(log)).toEqual([]);
+    expect(result).toMatchObject({
+      outcome: 'needs_human',
+      detail: 'unconfirmed',
+      confirmationNumber: null,
+    });
+  });
+
+  it('review started and the page is not a confirmation: no retry', async () => {
+    const { deps, log } = setup({ kind: 'not_on_confirmation_page' });
+    const result = await runBrowserUsePlanSignup(plan({ ...DROPPED, reviewStarted: true }), deps);
+    if (result.outcome === 'checkpointed') throw new Error('checkpointed');
+
+    expect(confirmationReads(log).length).toBeGreaterThan(0);
+    expect(signupCreates(log)).toEqual([]);
+    expect(result).toMatchObject({
+      outcome: 'needs_human',
+      detail: 'unconfirmed',
+    });
+  });
+
   it('a dropped claim with no session or run id is unknown: no blind retry', async () => {
     const { deps, log } = setup({ kind: 'unreadable' });
     const result = await runBrowserUsePlanSignup(
