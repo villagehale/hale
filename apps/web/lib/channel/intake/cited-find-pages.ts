@@ -52,9 +52,10 @@ export function attachUnpricedFindPage(
 
 /**
  * A named reply keeps only that find's page. A reply that cites one ref keeps
- * only that page. A reply that names no camp and cites no ref gets only the
- * class page Hale already sent for the camp just offered, never every current
- * find page.
+ * only that page. A reply that names no camp and cites no ref gets the class
+ * page Hale already sent for the camp just offered. When that page has not
+ * gone out yet and the find has one page, that page is the next step. Several
+ * current finds with no page already sent stay without a page.
  */
 function pagesForUnpricedAttach(
   voiced: string,
@@ -74,7 +75,9 @@ function pagesForUnpricedAttach(
     const wanted = new Set(cited);
     return pages.filter((page) => wanted.has(page.ref.toLowerCase()));
   }
-  return previouslyOfferedPages(pages, previouslySent);
+  const offered = previouslyOfferedPages(pages, previouslySent);
+  if (offered.length > 0) return offered;
+  return pages.length === 1 ? [...pages] : [];
 }
 
 function previouslyOfferedPages(

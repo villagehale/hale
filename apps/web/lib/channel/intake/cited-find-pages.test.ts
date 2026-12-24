@@ -47,9 +47,7 @@ describe('attachCitedFindPages', () => {
 
   it('cites the page when the reply names the class and left the ref out', () => {
     const voiced = 'Outdoor Summer Day Camp starts July 5.\n\nWant that one?';
-    const cited = citeNamedFindPages(voiced, [
-      { ...PAGE, title: 'Outdoor Summer Day Camp' },
-    ]);
+    const cited = citeNamedFindPages(voiced, [{ ...PAGE, title: 'Outdoor Summer Day Camp' }]);
     expect(attachCitedFindPages(cited, [PAGE])).toBe(
       ['Outdoor Summer Day Camp starts July 5.', PAGE.url, 'Want that one?'].join('\n\n'),
     );
@@ -80,7 +78,7 @@ describe('attachCitedFindPages', () => {
     ).toBe(["UBC Camps doesn't have prices posted yet.", page.url].join('\n\n'));
     expect(
       attachUnpricedFindPage(
-        "City of Vancouver Community Centre Day Camps have no price posted yet.",
+        'City of Vancouver Community Centre Day Camps have no price posted yet.',
         [
           {
             ref: 'link-abc999',
@@ -90,9 +88,8 @@ describe('attachCitedFindPages', () => {
         ],
         ['City of Vancouver Community Centre Day Camps', 'Grouse Mountain Camps'],
       ),
-    ).toBe("City of Vancouver Community Centre Day Camps have no price posted yet.");
+    ).toBe('City of Vancouver Community Centre Day Camps have no price posted yet.');
   });
-
 
   it('adds only the previously offered camp page when an unpriced reply names no camp', () => {
     const science = {
@@ -109,13 +106,25 @@ describe('attachCitedFindPages', () => {
       'Neither camp lists a price yet.',
       [ymca, science],
       [ymca.title, science.title],
-      [
-        'Science World Summer Science Camps fit Grades 1-8.',
-        science.url,
-      ],
+      ['Science World Summer Science Camps fit Grades 1-8.', science.url],
     );
     expect(sent).toBe(['Neither camp lists a price yet.', science.url].join('\n\n'));
     expect(sent).not.toContain(ymca.url);
+  });
+
+  it('adds the one current camp page when an unnamed unpriced reply has no page yet', () => {
+    const science = {
+      ref: 'link-e0b2c8',
+      url: 'https://www.scienceworld.ca/summer-camps/',
+      title: 'Science World Summer Science Camps',
+    };
+    expect(
+      attachUnpricedFindPage(
+        "Prices aren't listed yet for those 2027 camps.",
+        [science],
+        [science.title],
+      ),
+    ).toBe(["Prices aren't listed yet for those 2027 camps.", science.url].join('\n\n'));
   });
 
   it('keeps only the cited page when an unpriced reply cites one ref', () => {
