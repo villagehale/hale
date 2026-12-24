@@ -10,6 +10,33 @@ const REF_MARKER = /\[\s*(link-[0-9a-f]{6})\s*\]/gi;
 const BLANK_LINE = /\n[^\S\n]*\n\s*/u;
 const PUNCTUATION_ONLY = /^[.,;:!?]+$/u;
 
+/**
+ * A reply that names a find's class, and left that line's ref out, still cites
+ * the page. The send then places the URL the same way a written ref does.
+ */
+export function citeNamedFindPages(
+  voiced: string,
+  pages: readonly { ref: string; url: string; title: string }[],
+): string {
+  let next = voiced;
+  const lower = () => next.toLowerCase();
+  for (const page of pages) {
+    const title = page.title.trim();
+    const ref = page.ref.trim();
+    if (title.length < 2 || !/^link-[0-9a-f]{6}$/i.test(ref)) continue;
+    if (lower().includes(`[${ref.toLowerCase()}]`)) continue;
+    if (!lower().includes(title.toLowerCase())) continue;
+    const paragraphs = next.split(BLANK_LINE);
+    const at = paragraphs.findIndex((paragraph) =>
+      paragraph.toLowerCase().includes(title.toLowerCase()),
+    );
+    if (at < 0) continue;
+    paragraphs[at] = `${paragraphs[at]?.trimEnd() ?? ''} [${ref}]`;
+    next = paragraphs.join('\n\n');
+  }
+  return next;
+}
+
 export function attachCitedFindPages(
   voiced: string,
   pages: readonly { ref: string; url: string }[],

@@ -1,6 +1,7 @@
 import {
   acceptCatalogKeywords,
   catalogForKeywords,
+  whenFitsWindow,
   windowDaysConstraint,
   windowIsWeekendDropIn,
 } from '~/lib/channel/activity/catalog-keyword';
@@ -277,5 +278,8 @@ export async function runNamedFind(input: {
       catalogOutside: null,
     };
   }
-  return fromPicks(found.picks, query.query.subject);
+  return fromPicks(
+    found.picks.filter((pick) => whenFitsWindow(pick.when, input.window)),
+    query.query.subject,
+  );
 }

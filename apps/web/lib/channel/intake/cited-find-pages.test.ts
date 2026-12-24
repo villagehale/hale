@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attachCitedFindPages } from './cited-find-pages';
+import { attachCitedFindPages, citeNamedFindPages } from './cited-find-pages';
 
 const PAGE = {
   ref: 'link-abc123',
@@ -38,6 +38,16 @@ describe('attachCitedFindPages', () => {
     expect(
       attachCitedFindPages('Ça passe par ta page Famille. Un rappel pour la piscine ?', []),
     ).toBe('Ça passe par ta page Famille. Un rappel pour la piscine ?');
+  });
+
+  it('cites the page when the reply names the class and left the ref out', () => {
+    const voiced = 'Outdoor Summer Day Camp starts July 5.\n\nWant that one?';
+    const cited = citeNamedFindPages(voiced, [
+      { ...PAGE, title: 'Outdoor Summer Day Camp' },
+    ]);
+    expect(attachCitedFindPages(cited, [PAGE])).toBe(
+      ['Outdoor Summer Day Camp starts July 5.', PAGE.url, 'Want that one?'].join('\n\n'),
+    );
   });
 
   it('drops a marker that matches no page and leaves the sentences as written', () => {

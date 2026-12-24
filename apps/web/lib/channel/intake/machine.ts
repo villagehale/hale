@@ -157,7 +157,7 @@ import {
   recordStopAgain,
   reenrolOnStart,
 } from './channel-state';
-import { attachCitedFindPages } from './cited-find-pages';
+import { attachCitedFindPages, citeNamedFindPages } from './cited-find-pages';
 import {
   cityOnlyAsCrossStreet,
   readColdStartAges,
@@ -4240,26 +4240,48 @@ function findRefinedThisTurn(capture: OnboardingCapture): boolean {
 /**
  * Catalog words for this turn. The model sets findAsk and findKeywords. A class
  * they already take stays in `activities` and is not a search word. A later
- * cheaper, nearer, or window ask reuses the find they already named.
+ * cheaper, nearer, or window ask reuses the find they already named. A named
+ * find whose last search did not land stays the search on the next turn.
  */
-function keywordsForFind(capture: OnboardingCapture, given?: FirstTouchGiven | null): string[] {
+function keywordsForFind(
+  capture: OnboardingCapture,
+  given?: FirstTouchGiven | null,
+  retryStoredFind = false,
+): string[] {
   const askedNow = acceptCatalogKeywords([
     ...(capture.findAsk ? [capture.findAsk] : []),
     ...(capture.findKeywords ?? []),
   ]);
   if (askedNow.length > 0) return askedNow;
-  if (!findRefinedThisTurn(capture)) return [];
+  if (!findRefinedThisTurn(capture) && !retryStoredFind) return [];
   return acceptCatalogKeywords([
     ...(given?.findAsk ? [given.findAsk] : []),
     ...(given?.findKeywords ?? []),
   ]);
 }
 
-function findWindowFor(capture: OnboardingCapture, given?: FirstTouchGiven | null): string | null {
+function findWindowFor(
+  capture: OnboardingCapture,
+  given?: FirstTouchGiven | null,
+  retryStoredFind = false,
+): string | null {
   const now = acceptCatalogWindow(capture.findWindow);
   if (now) return now;
-  if (!findRefinedThisTurn(capture)) return null;
+  if (!findRefinedThisTurn(capture) && !retryStoredFind) return null;
   return acceptCatalogWindow(given?.findWindow);
+}
+
+/** A named find was stored, and the last search for it did not finish. */
+function storedNamedFindUnfinished(
+  given: FirstTouchGiven | null | undefined,
+  findSearched: boolean,
+): boolean {
+  if (findSearched) return false;
+  return Boolean(
+    given?.findAsk ||
+      (given?.findKeywords?.length ?? 0) > 0 ||
+      acceptCatalogWindow(given?.findWindow),
+  );
 }
 
 function findAreaFor(
@@ -4773,9 +4795,10 @@ async function friendColdTurn(
     }
   }
   if (!alreadyRecorded && (await handedOff())) return { status: 'duplicate' };
-  const findKeywords = keywordsForFind(spoken.capture, given);
+  const retryStoredFind = storedNamedFindUnfinished(given, findSearched);
+  const findKeywords = keywordsForFind(spoken.capture, given, retryStoredFind);
   const findAsk = findKeywords[0] ?? null;
-  const findWindow = findWindowFor(spoken.capture, given);
+  const findWindow = findWindowFor(spoken.capture, given, retryStoredFind);
   const findTown = session.firstTouch?.place?.city || session.firstTouch?.place?.areaCoarse || null;
   const findAges = session.collected.children.flatMap((child) =>
     child.ageMonths == null ? [] : [child.ageMonths],
@@ -4789,7 +4812,8 @@ async function friendColdTurn(
   const connectorYes = spoken.capture.connectGoogle === true;
   // Age and a city are enough. A named activity narrows the live search; it is
   // not required before the first class. A stored find is searched again only
-  // when this turn named an activity, a window, a neighbourhood, or a constraint.
+  // when this turn named an activity, a window, a neighbourhood, or a constraint,
+  // or when the last named search did not finish.
   if (
     threadOnboardingV2Enabled() &&
     spoken.capture.stopAsking !== true &&
@@ -4797,9 +4821,10 @@ async function friendColdTurn(
     !spoken.activityOffer &&
     (askedThisTurn ||
       Boolean(acceptCatalogWindow(spoken.capture.findWindow)) ||
+      retryStoredFind ||
       (Boolean(findTown) && findAges.length > 0 && (!storedFind || refinedThisTurn)))
   ) {
-    const found = await runNamedFind({
+    const findInput = {
       finder: deps.weekFinder ?? null,
       town: findTown,
       near: findAreaFor(spoken.capture, given, findTown),
@@ -4816,7 +4841,13 @@ async function friendColdTurn(
       householdNames: session.collected.children.flatMap((child) =>
         child.name ? [child.name] : [],
       ),
-    });
+    };
+    let found = await runNamedFind(findInput);
+    // The lane already retries once. A not_grounded miss can still land on the
+    // next look, which is how a later turn found the same July camps.
+    if (found.lines.length === 0 && found.status === 'unavailable') {
+      found = await runNamedFind(findInput);
+    }
     const second = await friendSpeak(
       deps,
       { transcript: heardTranscript, door: ctx.pipe, session, database },
@@ -4836,12 +4867,19 @@ async function friendColdTurn(
     spoken = { ...second, capture: mergeCaptures(spoken.capture, second.capture) };
     if (found.pending && found.subject) owedSubject = found.subject;
     const nextPages = findPagesFrom(found);
-    if (nextPages.length > 0) catalogPages = nextPages;
+    catalogPages = nextPages;
     if (found.lines.length > 0) {
       latestFindBody = found.lines.join('\n');
       lines = found.lines;
+    } else {
+      // A new search that brought no lines is not the earlier find. Leaving those
+      // lines would answer a later price question from a class they did not ask for.
+      latestFindBody = '';
+      lines = [];
     }
-    if (!found.pending) findSearched = true;
+    // A pending named search is unfinished even when an earlier area find had
+    // already set findSearched. The next text retries that named search.
+    findSearched = !found.pending;
     const searchedHandOff = alreadyRecorded ? null : walkHandOffFrom(spoken.capture, linkIsOut);
     if (searchedHandOff) {
       return { status: 'ignored', reason: 'no_open_conversation', walkHandOff: searchedHandOff };
@@ -4856,7 +4894,7 @@ async function friendColdTurn(
       alreadyRecorded ?? (await recordInbound(database, ctx, inbound, session.transcript));
     const voiced = friendOutbound(spoken);
     if (voiced) {
-      const resolved = attachCitedFindPages(voiced, catalogPages);
+      const resolved = attachCitedFindPages(citeNamedFindPages(voiced, catalogPages), catalogPages);
       const body = tookTheLink ? `${resolved}\n${familyPageUrl()}` : resolved;
       const key = tookTheLink ? COPARENT_STEP_TEMPLATE_KEY : undefined;
       await sendAndRecord(database, ctx, body, deps, recorded.transcript, key);
@@ -5013,8 +5051,8 @@ async function friendColdTurn(
   const nextProgress: ColdStartProgress = {
     ...progress,
     findBody: latestFindBody,
-    ...(findSearched ? { findSearched: true } : {}),
-    ...(catalogPages.length > 0 ? { findPages: catalogPages } : {}),
+    findSearched,
+    findPages: catalogPages,
     step: next === 'name' || next === 'kids' ? 'names' : 'follow',
     nameLineSent: parentIsKnown || next === 'name' || next === 'kids' || next == null,
     calendarAsked: after.calendar,
@@ -5032,7 +5070,7 @@ async function friendColdTurn(
   const recorded =
     alreadyRecorded ?? (await recordInbound(database, ctx, inbound, session.transcript));
   let voiced = friendOutbound(spoken);
-  if (voiced) voiced = attachCitedFindPages(voiced, catalogPages);
+  if (voiced) voiced = attachCitedFindPages(citeNamedFindPages(voiced, catalogPages), catalogPages);
   const noteAskOwed = (cardPending: boolean) => {
     const owes =
       spoken.asks ||
@@ -6255,7 +6293,10 @@ async function provision(
     }
     outboundBody = mapUnsent ? '' : (friendOutbound(spoken) ?? '');
     if (outboundBody && namedFind) {
-      outboundBody = attachCitedFindPages(outboundBody, findPagesFrom(namedFind));
+      outboundBody = attachCitedFindPages(
+        citeNamedFindPages(outboundBody, findPagesFrom(namedFind)),
+        findPagesFrom(namedFind),
+      );
     }
     outboundBody = unseenBubble(sentBodies, outboundBody) ?? '';
     if (!connectorSent && outboundBody.trim().length === 0) askUnsent = unsentReason(spoken);

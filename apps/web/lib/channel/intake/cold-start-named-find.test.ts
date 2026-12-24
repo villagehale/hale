@@ -388,7 +388,7 @@ it('arms a watch when the reply names the ref of a full class', async () => {
   expect(armed).toEqual([page]);
 });
 
-it('does not append a catalog page as its own bare bubble', async () => {
+it('attaches the class page when the reply names the class and left the ref out', async () => {
   const finder: ActivityFinder = {
     async find(_query, options) {
       if (options?.toronto?.keyword === 'music') {
@@ -421,8 +421,8 @@ it('does not append a catalog page as its own bare bubble', async () => {
   await say("I'm looking for music classes");
   const sent = transport.bodies().slice(before);
   expect(sent.join('\n')).toMatch(/Making Music/);
-  expect(sent.some((body) => body.trim() === MUSIC_URL)).toBe(false);
-  expect(sent.join('\n')).not.toContain(MUSIC_URL);
+  expect(sent.some((body) => body.trim() === MUSIC_URL)).toBe(true);
+  expect(sent.join('\n')).not.toMatch(/link-[0-9a-f]{6}/);
 });
 
 it('does not search the activity they already take when the model never sets findAsk', async () => {
@@ -459,6 +459,124 @@ it('does not search the activity they already take when the model never sets fin
   expect(swim).toEqual([]);
   const sent = transport.bodies().slice(before).join('\n');
   expect(sent).toMatch(/\?/);
+});
+
+const CAMP_URL = 'https://www.sunhousecamps.com/camps';
+const LIBRARY_LINE = 'Happy Noon Year';
+
+function campFinder(campResults: Array<'miss' | 'hit'>): {
+  calls: { query: ActivityQuery; options?: ActivityFindOptions }[];
+  finder: ActivityFinder;
+} {
+  const calls: { query: ActivityQuery; options?: ActivityFindOptions }[] = [];
+  let campLooks = 0;
+  const finder: ActivityFinder = {
+    async find(query, options) {
+      calls.push({ query, options });
+      const keyword = options?.toronto?.keyword ?? query.subject;
+      if (keyword === 'camp' || keyword === 'camps' || keyword === 'summer camp') {
+        const result = campResults[campLooks] ?? 'hit';
+        campLooks += 1;
+        if (result === 'miss') return { found: false, reason: 'not_grounded' };
+        return {
+          found: true,
+          picks: [
+            {
+              name: 'Outdoor Summer Day Camp',
+              ageFit: 'Age at least 5 yrs but less than 12 yrs,',
+              when: 'July 5 to August 27, Trout Lake',
+              price: '$500 first week, $425 after',
+              openings: 6,
+              sourceName: 'Sunhouse Camps',
+              source: 'web',
+              url: CAMP_URL,
+            },
+          ],
+        };
+      }
+      return {
+        found: true,
+        picks: [
+          {
+            name: LIBRARY_LINE,
+            ageFit: 'all ages',
+            when: 'December 31',
+            price: 'free',
+            sourceName: 'Vancouver Public Library',
+            source: 'web',
+            url: 'https://www.vpl.ca/programs/happy-noon-year',
+          },
+        ],
+      };
+    },
+  };
+  return { calls, finder };
+}
+
+it('retries a July camp search that did not ground, and answers the price from that camp', async () => {
+  const { calls, finder } = campFinder(['miss', 'hit']);
+  const { fake, transport, deps } = harness(finder);
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 3');
+  await say('A');
+  const beforeJuly = transport.bodies().length;
+  await say('Summer camps for July?');
+  const july = transport.bodies().slice(beforeJuly).join('\n');
+  expect(july).toMatch(/Outdoor Summer Day Camp|Sunhouse/);
+  expect(july).not.toContain(LIBRARY_LINE);
+  expect(july).toContain(CAMP_URL);
+  const campLooks = calls.filter((call) => {
+    const keyword = call.options?.toronto?.keyword ?? call.query.subject;
+    return keyword === 'camp' || keyword === 'camps' || keyword === 'summer camp';
+  });
+  expect(campLooks.length).toBeGreaterThan(1);
+  const beforePrice = transport.bodies().length;
+  await say('How much do they cost?');
+  const price = transport.bodies().slice(beforePrice).join('\n');
+  expect(price).toMatch(/\$500/);
+  expect(price).not.toMatch(/free/i);
+  expect(price).not.toContain(LIBRARY_LINE);
+  expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.coldStart?.findBody).toContain(
+    'Outdoor Summer Day Camp',
+  );
+});
+
+it('answers a July camp price from a retry after that search missed twice', async () => {
+  const { finder } = campFinder(['miss', 'miss', 'hit']);
+  const { fake, transport, deps } = harness(finder);
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 3');
+  await say('A');
+  await say('Summer camps for July?');
+  const beforePrice = transport.bodies().length;
+  await say('How much do they cost?');
+  const price = transport.bodies().slice(beforePrice).join('\n');
+  expect(price).toMatch(/\$500/);
+  expect(price).not.toContain(LIBRARY_LINE);
+  expect(price).not.toMatch(/Happy Noon Year is free/);
+});
+
+it('does not quote an earlier find when the July search is still unfinished', async () => {
+  const { finder } = campFinder(['miss', 'miss', 'miss', 'miss']);
+  const { fake, transport, deps } = harness(finder);
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 3');
+  await say('A');
+  await say('Summer camps for July?');
+  const stored = (await loadOpenSession(fake.db, PHONE))?.firstTouch?.coldStart?.findBody ?? '';
+  expect(stored).not.toContain(LIBRARY_LINE);
+  const beforePrice = transport.bodies().length;
+  await say('How much do they cost?');
+  const price = transport.bodies().slice(beforePrice).join('\n');
+  expect(price).not.toContain(LIBRARY_LINE);
+  expect(price).not.toMatch(/free/i);
+  expect(price).toMatch(/\?/);
 });
 
 it('searches a city outside Toronto and names a live class', async () => {
@@ -555,6 +673,75 @@ async function compose(input: FriendVoiceInput) {
         ...EMPTY_ONBOARDING_CAPTURE,
         city: 'Mississauga',
         children: [{ name: null, ageMonths: 36, agePrecision: 'years' as const }],
+        language: 'en' as const,
+      },
+    });
+  }
+  if (words === 'Summer camps for July?') {
+    const line = input.findLines.find((text) => text.includes('Outdoor Summer Day Camp'));
+    const ref = line ? (JSON.parse(line) as { ref?: string }).ref : undefined;
+    if (!line) {
+      return withModelFields(input, {
+        reply: 'July camps are the ask.\n\nWhat should I call you?',
+        asks: true,
+        capture: {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          findAsk: 'camp',
+          findKeywords: ['camp', 'summer camp'],
+          findWindow: 'july',
+          language: 'en' as const,
+        },
+      });
+    }
+    return withModelFields(input, {
+      reply: ref
+        ? `Sunhouse Camps has an Outdoor Summer Day Camp starting July 5 [${ref}].\n\nWant that one?`
+        : 'Sunhouse Camps has an Outdoor Summer Day Camp starting July 5.\n\nWant that one?',
+      asks: true,
+      capture: {
+        ...EMPTY_ONBOARDING_CAPTURE,
+        findAsk: 'camp',
+        findKeywords: ['camp', 'summer camp'],
+        findWindow: 'july',
+        language: 'en' as const,
+      },
+    });
+  }
+  if (words === 'How much do they cost?') {
+    const line = input.findLines.find((text) => text.includes('Outdoor Summer Day Camp'));
+    const parsed = line ? (JSON.parse(line) as { price?: string; name?: string }) : null;
+    if (parsed?.price) {
+      return withModelFields(input, {
+        reply: `${parsed.name} is ${parsed.price}.\n\nWant that one?`,
+        asks: true,
+        parentQuestion: true,
+        questionAnswer: `${parsed.name} is ${parsed.price}.`,
+        capture: {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          language: 'en' as const,
+        },
+      });
+    }
+    const earlier = input.findLines.find((text) => text.includes(LIBRARY_LINE));
+    if (earlier) {
+      return withModelFields(input, {
+        reply: 'Happy Noon Year is free.\n\nWant that one?',
+        asks: true,
+        parentQuestion: true,
+        questionAnswer: 'Happy Noon Year is free.',
+        capture: {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          language: 'en' as const,
+        },
+      });
+    }
+    return withModelFields(input, {
+      reply: 'The July camp price is not in yet.\n\nWant me to keep looking?',
+      asks: true,
+      parentQuestion: true,
+      questionAnswer: 'The July camp price is not in yet.',
+      capture: {
+        ...EMPTY_ONBOARDING_CAPTURE,
         language: 'en' as const,
       },
     });

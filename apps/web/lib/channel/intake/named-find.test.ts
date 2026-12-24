@@ -291,3 +291,45 @@ it('passes a July window through to the Toronto catalog', async () => {
   expect(seen?.toronto?.window).toBe('july');
   expect(seen?.toronto?.catalog).toBe('keyword');
 });
+
+it('drops a live pick whose published month is outside the July window', async () => {
+  const finder: ActivityFinder = {
+    async find() {
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'Winter STEM Camp',
+            ageFit: '6 yrs',
+            when: 'December 21 to 24',
+            price: '$619.05',
+            sourceName: 'Sparks Academy',
+            source: 'web',
+            url: 'https://example.com/winter-stem',
+          },
+          {
+            name: 'Outdoor Summer Day Camp',
+            ageFit: '6 yrs',
+            when: 'July 5 to August 27',
+            price: '$500.00',
+            sourceName: 'Sunhouse Camps',
+            source: 'web',
+            url: 'https://www.sunhousecamps.com/camps',
+          },
+        ],
+      };
+    },
+  };
+  const found = await runNamedFind({
+    finder,
+    town: 'Vancouver',
+    keyword: 'camp',
+    window: 'july',
+    ageMonths: [72],
+    now: new Date('2026-12-14T15:00:00.000Z'),
+    timeZone: 'America/Vancouver',
+    householdNames: [],
+  });
+  expect(found.lines.join('\n')).toContain('Outdoor Summer Day Camp');
+  expect(found.lines.join('\n')).not.toContain('Winter STEM Camp');
+});

@@ -5,6 +5,7 @@ import {
   acceptFindExcludes,
   windowDaysConstraint,
   windowIsWeekendDropIn,
+  whenFitsWindow,
   windowMonths,
   windowWeekdayName,
 } from './catalog-keyword';
@@ -40,5 +41,14 @@ describe('acceptCatalogWindow', () => {
     expect(windowDaysConstraint('tuesday')).toBe('weekday');
     expect(windowMonths('july')).toEqual([7]);
     expect(windowMonths('summer')).toEqual([6, 7, 8]);
+  });
+
+  it('keeps a July line and drops a December line when the window is July', () => {
+    expect(whenFitsWindow('Outdoor Summer Day Camp starting July 5', 'july')).toBe(true);
+    expect(whenFitsWindow('June 28 to August 27', 'july')).toBe(true);
+    expect(whenFitsWindow('Winter STEM Camp Dec 21-24', 'july')).toBe(false);
+    expect(whenFitsWindow(null, 'july')).toBe(true);
+    expect(whenFitsWindow('Saturdays 10:00 AM', 'sunday')).toBe(false);
+    expect(whenFitsWindow('Sundays 10:00 AM', 'sunday')).toBe(true);
   });
 });

@@ -59,17 +59,29 @@ const WEEKDAY_NAMES = [
 
 const MONTH_INDEX: Record<string, number> = {
   january: 1,
+  jan: 1,
   february: 2,
+  feb: 2,
   march: 3,
+  mar: 3,
   april: 4,
+  apr: 4,
   may: 5,
   june: 6,
+  jun: 6,
   july: 7,
+  jul: 7,
   august: 8,
+  aug: 8,
   september: 9,
+  sep: 9,
+  sept: 9,
   october: 10,
+  oct: 10,
   november: 11,
+  nov: 11,
   december: 12,
+  dec: 12,
 };
 
 const SEASON_MONTHS: Record<string, readonly number[]> = {
@@ -139,6 +151,49 @@ export function windowMonths(window: string | null | undefined): readonly number
     if (season) for (const value of season) months.add(value);
   }
   return months.size > 0 ? [...months] : null;
+}
+
+/**
+ * A live pick stays when its published `when` does not name a month or weekday
+ * outside the model's window. An unpublished time stays: the window cannot
+ * rule it out. This reads the pick and the model's field, not the parent's text.
+ */
+export function whenFitsWindow(
+  when: string | null | undefined,
+  window: string | null | undefined,
+): boolean {
+  const text = (when ?? '').trim().toLowerCase();
+  const weekday = windowWeekdayName(window);
+  if (weekday && text.length > 0) {
+    const namedDays = WEEKDAY_NAMES.filter(
+      (day) => text.includes(day) || text.includes(day.slice(0, 3)),
+    );
+    if (namedDays.length > 0 && !namedDays.some((day) => day === weekday)) return false;
+  }
+  const months = windowMonths(window);
+  if (!months || months.length === 0 || text.length === 0) return true;
+  const namedMonths: number[] = [];
+  for (const word of windowWords(text)) {
+    const month = MONTH_INDEX[word];
+    if (month) namedMonths.push(month);
+    const season = SEASON_MONTHS[word];
+    if (season) namedMonths.push(...season);
+  }
+  if (namedMonths.length === 0) return true;
+  return monthsCovered(namedMonths).some((month) => months.includes(month));
+}
+
+/** Months a published span covers, from the first named month through the last. */
+function monthsCovered(named: readonly number[]): number[] {
+  const covered = new Set<number>(named);
+  if (named.length < 2) return [...covered];
+  let cursor = named[0] as number;
+  const end = named[named.length - 1] as number;
+  while (cursor !== end && covered.size <= 12) {
+    cursor = cursor === 12 ? 1 : cursor + 1;
+    covered.add(cursor);
+  }
+  return [...covered];
 }
 
 /**
