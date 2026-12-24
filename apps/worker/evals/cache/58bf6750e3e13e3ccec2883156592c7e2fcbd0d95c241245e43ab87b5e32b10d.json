@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_92Qsa-iHBbmOwbUPpcruqAg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Harbour Art Studio's site lists Kids classes for ages 6 to 12, which fits Ada, with several classes and sessions on that page and no price listed. [link-7ca715]",
+        "citations": null,
+        "_gemini_signature": "EpECCo4CAVjVB3snWF9Z31kzGqFKIXNkwYrLXV8A8l3GL9Nf+9l91F1lEUOYb9ZE8qSifMwqIDmpu9jhARKTPuZxVszk1m+F3ASIWXIBjDEghM+JvvxcdsyLVjHVA3K6k1zlgRroUvrQfNLOrDVo7oXGb2IjWnJg32BsR/x3eglvVpEeFva902lJbsa/CawXNkDrdjGKHzmIG55MGcok7sBvYFD/NP+xloyi/nANZt8/ntoD8FGkL6gt0DoxOHgUSVkPdTnDSjhqYjDkF2tsV9LgjCvTKbiWuzMYwe26ntgmflnfbutUBNJDgDHl+QoW9UId70aMDytkhoASu2Df2BF4LY62/cA6ccBocIEl6hpupBZh"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2489,
+      "output_tokens": 68,
+      "candidate_tokens": 46,
+      "cache_read_input_tokens": 17685,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1402
+}

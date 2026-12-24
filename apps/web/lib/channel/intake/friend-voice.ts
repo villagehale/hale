@@ -4449,6 +4449,7 @@ export async function speakFriend(
       // The judge refuses a bubble past the cap. Ask once for shorter bubbles.
       // A rewrite that is still over, or a last draft, is split at the model's
       // own sentences and judged again. Nothing is added or dropped.
+      let lengthSettledHere = false;
       if (!judged.ok && judged.reason === 'topic' && judged.detail === 'bubble_length') {
         const askedLength = (input.retry?.problem ?? '').includes('about 80 characters');
         if (askedLength || last) {
@@ -4460,6 +4461,7 @@ export async function speakFriend(
               lengthSettled: true,
             });
             if (rejudged.ok) {
+              lengthSettledHere = true;
               judged = rejudged;
               sentProse = settled.text;
               sentBubbles = again.bubbles;
@@ -4476,7 +4478,7 @@ export async function speakFriend(
           input.step !== 'find_show' &&
           splitBlankLineBubbles(sentProse).some((bubble) => bubble.length > LIT_WALK_BUBBLE_MAX);
         const askedLength = (input.retry?.problem ?? '').includes('about 80 characters');
-        if (overCap && !askedLength && !last) {
+        if (overCap && !askedLength && !last && !lengthSettledHere) {
           const closedSchedule = capture.scheduleDone && capture.scheduleAdds.length === 0;
           const problem = retryProblem(
             'topic',
@@ -4723,7 +4725,14 @@ export async function speakFriend(
     first.fail === 'unusable' && !holdAsk ? advancedInput(input, first.capture) : null;
   const retryBase = advanced?.input ?? input;
   const nextStep = judgeInputFor(retryBase, first.capture).step;
-  const askNote = holdAsk
+  // A length rewrite keeps the draft's own question. Told the step's next
+  // question too, a find answer that ran a few characters long came back
+  // asking the child's name instead.
+  const lengthOnly =
+    threadOnboardingV2Enabled() &&
+    (first.retry?.problem ?? '').includes('about 80 characters') &&
+    retryBase.findLines.length > 0;
+  const askNote = holdAsk || lengthOnly
     ? ''
     : declinedName
       ? ` Then ask the next thing the way a friend would, in one short line. If that is email, ask about school and camp email, not a setup step. ${intakeKatWalkEnabled() ? 'Write it plainly, in your own words.' : 'Do not say next, next up, or to start.'} Do not describe what you see, read, or keep.`

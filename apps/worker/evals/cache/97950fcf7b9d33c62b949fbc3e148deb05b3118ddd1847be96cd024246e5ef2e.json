@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Does the job cleanly: it does not wrongly turn off email autonomy when the parent only asked for a fix, does not guess the day when two swim lessons are on the week and none was specified, and asks one direct question to send the correction (grounded in the family's email-autonomy setting). The only small blemish is the redundant opening sentence ('I sent that email to the swim school.'), which stiffly echoes the parent's premise and states a specific email not shown in knows or thread when the second sentence alone was enough.",
+    "score": 4
+  }
+}

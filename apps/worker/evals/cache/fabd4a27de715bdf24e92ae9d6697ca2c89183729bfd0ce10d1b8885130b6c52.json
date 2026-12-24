@@ -1,0 +1,34 @@
+{
+  "response": {
+    "id": "msg_gem_l2Qsa_2uH4SNytMP8_eRoQs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_3343827893944783442",
+        "name": "promise_activity_followup",
+        "input": {
+          "subject": "fall programs for 8 year olds",
+          "childId": "kid-ada"
+        },
+        "_gemini_signature": "EpYFCpMFAVjVB3tYdbSty1TSeFRruyeOUlCa37Xh9l3lH0D9DUa1WbjtUvFjp8CFgSXmrj0KaY3B2D2X8lc2jdWLVu/FToKTdKOiqsEGhUFV0TjZ2qD6rhyMSRnYbBLXQEJUQ2MYDAzAQFRTG+8ox/deZ6bh316Z8ALQ5yC7IMskAeAcEmCa2KgUXhx820jYznwNRG1XgNxJ0mrXz6/hukBIH48M20YoMCM3Iszwnms8JCA/WqXxJIws8dMraFutO3QDtd8nguJf0lh8XPSOo8KuTRUOAwK3+X2q4TeC+LwVYHctHZKrMqnPLEkXhOp2v5ydyPQjd1PnK8Cq89mKeiNIRaEBIPdLbpXauv/mKwr9JBBXtNIt0hJQm5vDUF7OY/1Tsq3TYsTPvJX/WX7TrbFvbPqwto4HW5yPMvOK5dAvq/2rLg5jJSnEqoJWh9wPJpI0MTf6AjLj6kpMw5U4JIwIE1uQeF7SiVpJYMXj48LyXt4mcITZ+XRo/WJ87OzniugoLqXcworMNvbr3JFKzpo1dUpbRjyzF91sIMzNU04Eod9W7g3GhoVc3+ZNM8hU632MYPxRBlVU6ZoqBPOdhTLu6PIM7duLU4ePNsOhhDnb16xjIS1Za9s/fNBjnpjHidVGlUGGbzgkJgJRL+dd9Z4Trjs3nh54gz3PRuOHwkh63cAMZqpUgaVq3v36ECz4mIjQx1kaYYAfrrSQs7Iz4HwJZ2gR4aqMz9Rz2zHCwM87eTKzQpehFNckPoaJuTOKJOQl0CI7X91BEsoXGg00fu2eZ6FAm++00U9949xsPwf1uoqkLTvBpBHWQmTMlMc0zhoH7Eq99QrFxqoGYofn0VIsQgDqgf0xoUbQyXZT2a2ZaNx89JlfH6s="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2067,
+      "output_tokens": 167,
+      "candidate_tokens": 36,
+      "cache_read_input_tokens": 17767,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1795
+}

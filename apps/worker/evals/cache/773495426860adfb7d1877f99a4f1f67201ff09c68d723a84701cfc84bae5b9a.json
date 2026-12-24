@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_AVssa7vOF5iwytMP1fCUiAk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Picture day moved to Friday, November 13, with retakes on Wednesday, December 2. Order forms are going home in backpacks this week.",
+        "citations": null,
+        "_gemini_signature": "EsoHCscHAVjVB3sgmlI37PunnHR3I8AJlv+ahH8NmlBDP3ELUzdbJ4JMK+cfPldZJr/VWSzzfZ6afw5ZMNJOqNYXioOVDI1EX4lke9j4cUrFIenpT/tZ3BjLljPmNiyEnAADVYrTOFSfz1zyAtVI1h8v3Xa4PRwZLBOK/Ux7yGXP+NiqrrSXahWsCbxRSJmNfXb+Hfy+i3YTRMiUS6VAt8fBfPSv9Ypm4JbVZGuXPmSUEhyKwJ1+MsEGmfaK025gsG+vkT3bYagR1YvcNlRHd/YzPjuVSgFf2F+tOWoqinH8O8bLZt0Cd/ZkJXFZWRxdo97RkYNQeylQd1vePKVTTU4A8pTZ2aKqWn6TQZZYGmwtwHAU7KKU5CySNczeW1BLL5tkfr7NxmYrMuJH+ipZoUSlGipAi0vJetzQhlKH1oukO33hPl438EOV2ETfAqg7xW4EkgvOgTHtapBCpB2JXBaNzYw0AQmgHYfKyJ0J9URKKq/7L6apnr1dblMR1TXVftRdwLqAZU0OHNiCfxXSVNd3IrSYA1DXO+jw+vvyIiim7/Tco/7oK0J1ufFTG0UVDK5lfv4LNouLC/TFuYfLqkm3qSXPs7CnuhQOikuR2927hSJyaVvVoubIcvEtY0GE8cG+rdHV86QIqUcrtljGEN1a2hqvdNuWrm6J+l/eLvKb/S4VJgaJlmFE6D8IKJmpJnAsD+ExHRLEIh+GYvkamBRQOFYq/w4WBRR+MPHkli2wEPx4YXD+biKwUwKKj0btW3vctSRcdO+pmW35S4K/HcNnuqQfOmXU3GvoxLuhhzSLFk0dqLd4fBvZjW+Z0xt01wak7LHzaH02++Fjcx1/nZg0BCkW3IPjWxHOVW2pvGdTEKmW4/cz6un1BWgsPa3K8qEGNQQHnc4Yjt976hB97JRwvwlXQ4WOfPlAH8swyuJqZSmfoHFj8CKnkXHZkiTr95UtS/AI9WRZduuHL7Oyk0PkbXkZ6T5xrjB3rfYw5kFeyBZNDljs2Nbwbm9sdOr5ToNhQ5NcQ/4TxfUp23KTVCx/Auf7mL7QhKFb02D1NIAPHhfDpVP95QaVyJ2HXNY+tCbVpZlNHKRcuq0SuLfUCoJY1rftaKOoOg682bxmsgbeeb/Zcj45hYUOBbOwsnTtj74S5Hm9JnJSTRG1Doqc4vF4gsgobRAjLaLeHQfiLNI9m+2ojWaCNp8wkkGoyIY1aA8bZ6AIsdHXWSVPmWolwnWfVe4DztIgy+2SwcASJJkNlegt49PYZQreHOD+tM/wVUSJoVOw63q11K+SuQ=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2608,
+      "output_tokens": 226,
+      "candidate_tokens": 32,
+      "cache_read_input_tokens": 13091,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

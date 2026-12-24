@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Accurately checks the weekend schedule (Sat 10:00am soccer practice at Cedarvale Park) and offers the verified activity from offerable whole with its exact title, venue, date, time, cost, age range, and URL. Correctly applies the children's ages by noting it fits Ada (8) and not Milo (5), with no greeting, sign-off, markdown, or invented details.",
+    "score": 5
+  }
+}

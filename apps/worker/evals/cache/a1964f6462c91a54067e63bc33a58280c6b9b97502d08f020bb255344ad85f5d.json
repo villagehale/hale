@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_-mQsa6-xDuuf5NoP7qDW2Qg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Both Harbour Art Studio and Lakeshore Art Studio list Kids classes for ages 6 to 12, so either fits Ada. Harbour Art Studio has several classes and sessions on their page, per their site [link-7ca715], and Lakeshore Art Studio lists several classes and sessions on theirs too [link-d61337]. Neither page lists prices.",
+        "citations": null,
+        "_gemini_signature": "EowICokIAVjVB3ttELMLDzi16fJn8Qzfa/yJuncF6bwmF75E17TyJO2TzUF7N7A7MEq3Q25I4wlDXpggDgrysOQTi6sa5JvkOi9nQXYb4ZXoI0CMZkoHfAwIEcvEFWURsTLaDf08sS3lrKEIKXn+oCr01dOiJj2yZa/SI9Za6QDZD6uf5N16ACbirzOfBObiExjNdeG+JfIOjK9SEpz8XWRoRobr+zHWmzlPudFqb2wAF2AAcLyqX4AofkAhuyIYbbFhlmk1XPNConuHfFu8K0VPSKKuzzVpnJn1gBQXwpAW4VPKEQrD3SGMSqvReRAEWWI5D+S4LbLpFaaPZuYL1G3o8mGiOrlUgH0WjGCjPd5FBDnwjZc8UCI6T+u7alN0LLWJkJiCXwkz2g3DszKrr2F06A2YfBKB2hhmn61xjbMh9zUzFgeevKf0vpwba/MiN98JmPPNe3sJZ2n7Q5EA4yyMOJYVT32go1t+NfGtKNp9yAepd5iZ73INur0ETk2cSTjVgBfx8dIozh0SaabERH5C+FBuUux5jPTtWjE9G0hT+o+Z3AkPlVdded06pVKAkJGGuPOghSgHC20ox4dpmEMyOGZlDsEypUmmgV5M9eP3n65KHMo9mCRpPvZFWgySEPLnMiIv8VgfLQArDbGM7McMdipwFDQZ4XiLanlBZhrReG2MCoVxz9aenIK2c+j8QN4hG3DqIoPkcz3ZEgnyDK0eVRnKw2CX3RfViK6GrnFY4mgfDVrVo+eQq5OC7fQBgPQP/hmhxCfL/DpWCvIU0D2yUXIdrcHAaqZ5PTmvL/Ia+8OrPlgGZIJD/Zkt5OjRr4f0kJHaBPLflHcrxJvY0JEsWRiYmNhge2l3QohaZoHXsZt+xImfHwwy3biyAGJDrY0b3hM9Et2hS+2d1nzf1S/PXANyY5q895iersXGd6EL+slRYw2mnkc7Rm17Bon4cctFspOKDV+iwwovqHhgblM/swjvMWpB3wGXRHOi3bS1hzYZO+6O6F7gkAFhtzycqK0GQb7/X67mqLLYpGOfBgSgR78IrgnyORkd0hM3ZQ7vJ5Gov13HK0llD6JyvS7BsyptMV7hqkh4tfADR8Bo7l9KZ2lQ3/yRaHzGVYjPXJnLBDjDXuw1YJqmd6tSCgNGuY9gnH5QTV812ASUSFq11qSxcDMnBNVE3DSAZV3D6IVk18GfQ4ucxKrx0R4bOwd1bOjnsx1AvtwXH5/ENa8Z8TXhGEotRZ5+5HxHQP5sygh0+lJfe+BVUSG6P73KkFFzTCWj8mb/921jVV9dw3Tb3cw64kRkztPXg5acAJzDj3sbWrsZHniFpGWy9lRHf6F/yA7y4jflfFcq1ukXPkF7vy2sviv3ku5YmBo/leB9XA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 3063,
+      "output_tokens": 312,
+      "candidate_tokens": 79,
+      "cache_read_input_tokens": 16894,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2097
+}

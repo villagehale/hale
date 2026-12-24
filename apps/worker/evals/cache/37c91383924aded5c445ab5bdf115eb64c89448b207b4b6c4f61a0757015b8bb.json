@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Confirms plainly that Hale will ask before sending or replying to emails, matching both actions turned off in autonomySwitchOff.turnedOffThisTurn, with no greeting, sign-off, markdown, or internal jargon.",
+    "score": 5
+  }
+}

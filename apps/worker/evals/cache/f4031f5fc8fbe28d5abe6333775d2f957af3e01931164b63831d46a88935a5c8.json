@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_E1ssa_T6M_bdytMP1bvi2Ac",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "It was an appointment email, and the details aren't mine to share.",
+        "citations": null,
+        "_gemini_signature": "EsYJCsMJAVjVB3uk8vmHPhB2l0j6S/jYy0cxaliNcTsiH7BfhCE6xiedTdz3dQo9qscv0ofrIT5hAALBsjtRLsmDJwbEbVt0JwdvNPB8OF6NNUp669wYY/9qWznvdVGKHlvgbGI6R+yuwefHiAL2B20Zy5l0NgH5g7etOEO+ROlxlbQQ3U8pTHOUGO2lSfH8tPcHuYcsBioBcuCDKDiTR+mqMENmh1ZlYH7cHWP/Q0Rmn9ccbr27RPpFkukHVhpJKbnntinnqQEVSXZZhHgr7wf167nvHIIDMz0Mlpr4MW8u7RZJsDDqxb4Pl7Ijhv+9bdgJ6wjsob862nBu146M9e5aaNuNXQ8X+2K/6hTtW0bqL+yYCf6tXJ9qhnY0n5DnY2YUWBH84lc1qvf8hrgZh0E2HmAOirQysdNCA4PyP4g6l6ZY+3FY4LI8EHKoRT5Ryfd3wShoiYF98qdDc9mL7Vm+p2NiE64ajh8Z5PEvaiD50D/BzGK93sPmKrc0srth7BCpFBIaTdaWEIsFfZmbpawxFtHwNpX3+ecZOuJy+rcPB+9bEh6u+S0Q5c3ssHR2bj5IQb5oy9eWWYYuYYBeqDc1E7qVkZIvQIr2ba5cWL/SAZNBkiT/k23tlP6ba0tb0D36oYaoy3yxPwNPRW0E1XK19QBJXM3jOjXUv8O7phLdtYZwOhkj1JlJq9i19SJFX+YGvzAfMhSte4ju9j+/9JNeetB/uY975Edas8T6c5UxC2OVdYvTnSvuZJ9g+GdJri1AAUqfgZ6C0K7v0RzmtgUSja5lD4pd5UBNq17CBLJ5mDW6Vj0UFU0rerpMJGXclXaEbg5+mk9hPlLBOG2Dm41/J/avbcrzHGtHONfiblnVwDIPA3JqA5WHoVLHWxgcHfUv33irojK4y0HOrpG88BKWATMhPft3opdKzPsWNO2HLZxHaS8CwdYNWSOLkqOLD25ZEBWb/7itPvadg0lxL2XtP3wg0aM9xFaa18BFecyui1JDqMaWUmirUNq5IYX31kRhfBsVqsTqGR+cdsiXkGM28L+02jxddUBHlOukbhIbTyT+IniVN/Zn4MVJWhHYjyUG2A6uLcc6ckyFjfsljlp2TPSvKXu425Ln2+WUlU1QzLtY7DT9PoeEf1qRzoaB6xOS+Q+LDsDPA0iLH4tdBZakPWKyAZU+XShaZzXzaZu5yqdhCRQ7mIgrALYCxbjgGn8L6q1gIssKlfWDkTH+rTq2NKA/eUSD7J37hl3Tw1KG97EEI08A1n4G+TVd5m0Pe7HJibgwdCEyqj25gximGUhlXp0aInQU5OV15auh3TTk0W2Nl5WQqliFeFb/GRRU398CgFmbSgIn9h9CYjyooYNH5n8MV5zlYe4ofGcwq4E1wUfNg1n1BV0JWse7zwBGv00l55CVN0ev1ZRt/GroXy+3+7R6N8fHCx/YURLuff3T09dIadLw9tF2BUFamAis2Mvk/pMBKwO/+ZM5NQ1pjkEFpaIEu5RZ+vGAcEAJJZXdKdCcncJHq8/2KOXINJqCs4g/CFdXssryyn7GLlX7Vfs2oRxxn/V+OUcH7KMOMJ8jxM8EJkRZnNtRbzPDtDodn5aVcWvJc8CKjmD1Zg36kBzg1kM/dJXEkA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 15417,
+      "output_tokens": 275,
+      "candidate_tokens": 17,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

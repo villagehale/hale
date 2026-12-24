@@ -1,0 +1,18 @@
+{
+  "value": {
+    "connectorsOffered": [],
+    "language": "en",
+    "parentQuestion": false,
+    "reply": "There's Swim at the rec centre for ages 6-8 on Saturdays at 10:00.\n\nWhat is Maya doing right now for classes or activities?",
+    "joinPointer": null,
+    "asks": true,
+    "claimsSaved": false
+  },
+  "latencyMs": 3532,
+  "usage": {
+    "input_tokens": 9224,
+    "output_tokens": 543,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}
