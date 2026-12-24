@@ -3170,6 +3170,55 @@ export function googleAnswerMiss(
   return null;
 }
 
+function findLineFields(line: string): { name?: string; price?: string; ref?: string } {
+  const trimmed = line.trim();
+  if (!trimmed.startsWith('{')) return {};
+  try {
+    const parsed = JSON.parse(trimmed) as { name?: unknown; price?: unknown; ref?: unknown };
+    return {
+      ...(typeof parsed.name === 'string' ? { name: parsed.name } : {}),
+      ...(typeof parsed.price === 'string' ? { price: parsed.price } : {}),
+      ...(typeof parsed.ref === 'string' ? { ref: parsed.ref } : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
+function findLinesHaveNoPrice(lines: readonly string[]): boolean {
+  if (lines.length === 0) return false;
+  return lines.every((line) => {
+    const price = findLineFields(line).price?.trim() ?? '';
+    return price.length === 0;
+  });
+}
+
+function replyHasUnpricedNextStep(body: string, lines: readonly string[]): boolean {
+  if (/[?\uFF1F\u061F]/u.test(body)) return true;
+  const lower = body.toLowerCase();
+  return lines.some((line) => {
+    const fields = findLineFields(line);
+    const ref = fields.ref?.trim() ?? '';
+    if (ref && lower.includes(`[${ref.toLowerCase()}]`)) return true;
+    const name = fields.name?.trim() ?? '';
+    return name.length >= 2 && Boolean(ref) && lower.includes(name.toLowerCase());
+  });
+}
+
+/** They asked, the find has no price, and the reply neither asks nor points at the class page. */
+function unpricedFindMiss(
+  body: string,
+  input: FriendVoiceInput,
+  options: JudgeOptions,
+): boolean {
+  if (!threadOnboardingV2Enabled() || options.parentAsked !== true || options.lastDitch === true) {
+    return false;
+  }
+  if (options.asksHalePrice === true) return false;
+  if (!findLinesHaveNoPrice(input.findLines)) return false;
+  return !replyHasUnpricedNextStep(body, input.findLines);
+}
+
 /** The answer may cross a bubble break. A question mark before it ends is asking first. */
 function answerFinishesBeforeAsk(body: string, answer: string): boolean {
   const flat = (text: string) => text.replace(/\s+/g, ' ').trim();
@@ -3281,6 +3330,10 @@ export function judgeFriendReply(
   // Who is behind this number is a disclosure: when they asked, the company is named.
   if (input.identityAsked && !NAMES_HALE_COMPANY.test(trimmed)) {
     return { ok: false, reason: 'identity' };
+  }
+  // A find with no price still needs a next step: a question, or the class page.
+  if (unpricedFindMiss(trimmed, input, options)) {
+    return { ok: false, reason: 'question', detail: 'unpriced_next' };
   }
   // Hale's own price is not quoted. A class or camp price is answered from the find.
   // Lit, the model says whether they asked what Hale itself costs. Dark keeps the
@@ -4437,9 +4490,12 @@ export async function speakFriend(
       // skip, no ask where the next step wants one) costs the parent the whole reply. Its
       // question sentences come out and the rest is judged without the count. A draft that
       // is only a question keeps its words. Every other check still holds.
+      // An unpriced find answer that still has no next step is sent on the last try,
+      // so the parent is not left with nothing.
       if (
         !judged.ok &&
-        intakeKatWalkEnabled() &&
+        (intakeKatWalkEnabled() ||
+          (threadOnboardingV2Enabled() && judged.detail === 'unpriced_next')) &&
         prompt === 'short' &&
         last &&
         (judged.reason === 'question' || judged.reason === 'topic') &&
@@ -5184,6 +5240,9 @@ export function retryProblem(
       }
       if (detail === 'needs_next') {
         return 'This reply asks nothing, and a search just ran. End with exactly one question: the listing, a nearby age, another part of the city, or another session. Set asksCount to 1. Write it again.';
+      }
+      if (detail === 'unpriced_next') {
+        return 'They asked the price, and the find line has no price. Say that, and give the closest real next step: put that class ref in square brackets, or ask one question. Do not stall, and do not send them to villagehale.com. Write it again.';
       }
       if (detail === 'asks_nothing') {
         if (threadOnboardingV2Enabled() && input?.step === 'google') {

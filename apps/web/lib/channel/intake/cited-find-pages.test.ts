@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { attachCitedFindPages, citeNamedFindPages } from './cited-find-pages';
+import {
+  attachCitedFindPages,
+  attachFindPages,
+  citeNamedFindPages,
+} from './cited-find-pages';
 
 const PAGE = {
   ref: 'link-abc123',
@@ -48,6 +52,20 @@ describe('attachCitedFindPages', () => {
     expect(attachCitedFindPages(cited, [PAGE])).toBe(
       ['Outdoor Summer Day Camp starts July 5.', PAGE.url, 'Want that one?'].join('\n\n'),
     );
+  });
+
+  it('does not attach another class page when the reply names a different class', () => {
+    const vancouver = 'City of Vancouver Community Centre Day Camps';
+    const grouse = {
+      ref: 'link-abc999',
+      url: 'https://www.grousemountain.com/camps',
+      title: 'Grouse Mountain Camps',
+    };
+    const voiced = `${vancouver} run in July. [${grouse.ref}]\n\nWant that one?`;
+    const sent = attachFindPages(voiced, [grouse], [vancouver, grouse.title]);
+    expect(sent).toContain(vancouver);
+    expect(sent).not.toContain(grouse.url);
+    expect(sent).not.toMatch(/link-[0-9a-f]{6}/);
   });
 
   it('drops a marker that matches no page and leaves the sentences as written', () => {

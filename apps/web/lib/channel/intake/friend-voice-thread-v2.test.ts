@@ -1090,6 +1090,46 @@ describe('lit: a class price, a last-ditch draft, and an activities retry', () =
     ).toEqual({ ok: true });
   });
 
+  it('asks again when an unpriced find answer has no next step', () => {
+    const asked = blank({
+      step: 'activities',
+      parentWords: 'How much do they cost?',
+      findLines: [
+        JSON.stringify({
+          name: 'Summer Science Camps',
+          when: 'Summer 2027',
+          ref: 'link-abc123',
+        }),
+      ],
+      checklist: LIT_CHECKLIST,
+    });
+    expect(
+      judgeFriendReply("Prices aren't listed yet for those 2027 camps.", asked, {
+        parentAsked: true,
+        questionAnswer: "Prices aren't listed yet for those 2027 camps.",
+        asksHalePrice: false,
+      }),
+    ).toMatchObject({ ok: false, reason: 'question', detail: 'unpriced_next' });
+    expect(
+      judgeFriendReply(
+        "Prices aren't listed yet for those 2027 camps.\n\nWant another July camp?",
+        asked,
+        {
+          parentAsked: true,
+          questionAnswer: "Prices aren't listed yet for those 2027 camps.",
+          asksHalePrice: false,
+        },
+      ),
+    ).toEqual({ ok: true });
+    expect(
+      judgeFriendReply('Summer Science Camps have no price listed yet. [link-abc123]', asked, {
+        parentAsked: true,
+        questionAnswer: 'Summer Science Camps have no price listed yet.',
+        asksHalePrice: false,
+      }),
+    ).toEqual({ ok: true });
+  });
+
   it('still points Hale price at the site when the model says they asked that', () => {
     const asked = blank({
       step: 'activities',

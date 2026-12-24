@@ -157,7 +157,7 @@ import {
   recordStopAgain,
   reenrolOnStart,
 } from './channel-state';
-import { attachCitedFindPages, citeNamedFindPages } from './cited-find-pages';
+import { attachFindPages } from './cited-find-pages';
 import {
   cityOnlyAsCrossStreet,
   readColdStartAges,
@@ -4318,28 +4318,44 @@ async function placeFromArea(
 }
 
 /**
- * A find line carries a ref, never the address. When the reply cites that ref,
- * the page goes out as its own bubble. A page the reply did not cite stays off.
+ * A find line carries a ref, never the address. The page is paired by that ref,
+ * so a line with no page cannot pick up the next line's URL.
  */
-function findTitle(line: string | undefined): string {
-  if (!line) return 'class';
-  try {
-    const parsed = JSON.parse(line) as { name?: unknown };
-    return typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name.trim() : 'class';
-  } catch {
-    return 'class';
-  }
-}
-
 function findPagesFrom(found: {
   urls: readonly string[];
   lines: readonly string[];
 }): { ref: string; url: string; title: string }[] {
-  return found.urls.map((url, index) => ({
-    ref: linkRef(url),
-    url,
-    title: findTitle(found.lines[index]),
-  }));
+  const urlsByRef = new Map<string, string>();
+  for (const raw of found.urls) {
+    const url = absoluteHttpsUrl(raw);
+    if (url) urlsByRef.set(linkRef(url), url);
+  }
+  const pages: { ref: string; url: string; title: string }[] = [];
+  for (const line of found.lines) {
+    try {
+      const parsed = JSON.parse(line) as { ref?: unknown; name?: unknown };
+      const ref = typeof parsed.ref === 'string' ? parsed.ref : null;
+      const url = ref ? urlsByRef.get(ref) : undefined;
+      if (!ref || !url) continue;
+      const title =
+        typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name.trim() : 'class';
+      pages.push({ ref, url, title });
+    } catch {
+      // A line that is not fields has no page of its own.
+    }
+  }
+  return pages;
+}
+
+function findTitles(lines: readonly string[]): string[] {
+  return lines.flatMap((line) => {
+    try {
+      const parsed = JSON.parse(line) as { name?: unknown };
+      return typeof parsed.name === 'string' && parsed.name.trim() ? [parsed.name.trim()] : [];
+    } catch {
+      return [];
+    }
+  });
 }
 
 /** The inbound just heard, on the session transcript. Post-family recordInbound
@@ -4894,7 +4910,7 @@ async function friendColdTurn(
       alreadyRecorded ?? (await recordInbound(database, ctx, inbound, session.transcript));
     const voiced = friendOutbound(spoken);
     if (voiced) {
-      const resolved = attachCitedFindPages(citeNamedFindPages(voiced, catalogPages), catalogPages);
+      const resolved = attachFindPages(voiced, catalogPages, findTitles(lines));
       const body = tookTheLink ? `${resolved}\n${familyPageUrl()}` : resolved;
       const key = tookTheLink ? COPARENT_STEP_TEMPLATE_KEY : undefined;
       await sendAndRecord(database, ctx, body, deps, recorded.transcript, key);
@@ -5070,7 +5086,7 @@ async function friendColdTurn(
   const recorded =
     alreadyRecorded ?? (await recordInbound(database, ctx, inbound, session.transcript));
   let voiced = friendOutbound(spoken);
-  if (voiced) voiced = attachCitedFindPages(citeNamedFindPages(voiced, catalogPages), catalogPages);
+  if (voiced) voiced = attachFindPages(voiced, catalogPages, findTitles(lines));
   const noteAskOwed = (cardPending: boolean) => {
     const owes =
       spoken.asks ||
@@ -6293,9 +6309,10 @@ async function provision(
     }
     outboundBody = mapUnsent ? '' : (friendOutbound(spoken) ?? '');
     if (outboundBody && namedFind) {
-      outboundBody = attachCitedFindPages(
-        citeNamedFindPages(outboundBody, findPagesFrom(namedFind)),
+      outboundBody = attachFindPages(
+        outboundBody,
         findPagesFrom(namedFind),
+        findTitles(namedFind.lines),
       );
     }
     outboundBody = unseenBubble(sentBodies, outboundBody) ?? '';

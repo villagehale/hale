@@ -11,9 +11,34 @@ const BLANK_LINE = /\n[^\S\n]*\n\s*/u;
 const PUNCTUATION_ONLY = /^[.,;:!?]+$/u;
 
 /**
- * A reply that names a find's class, and left that line's ref out, still cites
- * the page. The send then places the URL the same way a written ref does.
+ * When the reply names one find, only that find's page may attach. A cited ref
+ * for a different class is dropped. A reply that names no find title keeps the
+ * pages it cited.
  */
+export function pagesForNamedFind(
+  voiced: string,
+  pages: readonly { ref: string; url: string; title: string }[],
+  titles: readonly string[],
+): { ref: string; url: string; title: string }[] {
+  const lower = voiced.toLowerCase();
+  const named = titles
+    .map((title) => title.trim())
+    .filter((title) => title.length >= 2 && lower.includes(title.toLowerCase()));
+  if (named.length === 0) return [...pages];
+  const allowed = new Set(named.map((title) => title.toLowerCase()));
+  return pages.filter((page) => allowed.has(page.title.trim().toLowerCase()));
+}
+
+/** Cite a named class, then place only the pages that belong to the class named. */
+export function attachFindPages(
+  voiced: string,
+  pages: readonly { ref: string; url: string; title: string }[],
+  titles: readonly string[] = pages.map((page) => page.title),
+): string {
+  const allowed = pagesForNamedFind(voiced, pages, titles);
+  return attachCitedFindPages(citeNamedFindPages(voiced, allowed), allowed);
+}
+
 export function citeNamedFindPages(
   voiced: string,
   pages: readonly { ref: string; url: string; title: string }[],

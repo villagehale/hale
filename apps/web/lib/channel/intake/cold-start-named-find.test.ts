@@ -579,6 +579,91 @@ it('does not quote an earlier find when the July search is still unfinished', as
   expect(price).toMatch(/\?/);
 });
 
+it('gives a next step when the July camp find has no price', async () => {
+  const scienceUrl = 'https://www.scienceworld.ca/summer-camps/';
+  const finder: ActivityFinder = {
+    async find(_query, options) {
+      const keyword = options?.toronto?.keyword ?? _query.subject;
+      if (keyword === 'camp' || keyword === 'camps' || keyword === 'summer camp') {
+        return {
+          found: true,
+          picks: [
+            {
+              name: 'Summer Science Camps',
+              ageFit: 'Grades 1-8',
+              when: 'Summer 2027',
+              price: null,
+              sourceName: 'Science World',
+              source: 'web',
+              url: scienceUrl,
+            },
+          ],
+        };
+      }
+      return { found: false, reason: 'no_picks' };
+    },
+  };
+  const { fake, transport, deps } = harness(finder);
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 3');
+  await say('A');
+  await say('Summer camps for July?');
+  const beforePrice = transport.bodies().length;
+  await say('How much do they cost?');
+  const price = transport.bodies().slice(beforePrice).join('\n');
+  expect(price).toMatch(/no price listed|aren't listed/i);
+  expect(price).toMatch(/\?/);
+  expect(price).toContain(scienceUrl);
+  expect(price).not.toMatch(/villagehale\.com/);
+});
+
+it('does not attach another camp page to the class named in the reply', async () => {
+  const grouseUrl = 'https://www.grousemountain.com/camps';
+  const finder: ActivityFinder = {
+    async find(_query, options) {
+      const keyword = options?.toronto?.keyword ?? _query.subject;
+      if (keyword === 'camp' || keyword === 'camps' || keyword === 'summer camp') {
+        return {
+          found: true,
+          picks: [
+            {
+              name: 'City of Vancouver Community Centre Day Camps',
+              ageFit: '5 yrs',
+              when: 'July 5',
+              price: null,
+              sourceName: 'City of Vancouver',
+              source: 'web',
+            },
+            {
+              name: 'Grouse Mountain Camps',
+              ageFit: '5 yrs',
+              when: 'July 5',
+              price: null,
+              sourceName: 'Grouse Mountain',
+              source: 'web',
+              url: grouseUrl,
+            },
+          ],
+        };
+      }
+      return { found: false, reason: 'no_picks' };
+    },
+  };
+  const { fake, transport, deps } = harness(finder);
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 3');
+  await say('A');
+  const before = transport.bodies().length;
+  await say('Summer camps for July?');
+  const sent = transport.bodies().slice(before).join('\n');
+  expect(sent).toContain('City of Vancouver Community Centre Day Camps');
+  expect(sent).not.toContain(grouseUrl);
+});
+
 it('searches a city outside Toronto and names a live class', async () => {
   const calls: { query: ActivityQuery; options?: ActivityFindOptions }[] = [];
   const finder: ActivityFinder = {
@@ -678,6 +763,43 @@ async function compose(input: FriendVoiceInput) {
     });
   }
   if (words === 'Summer camps for July?') {
+    const science = input.findLines.find((text) => text.includes('Summer Science Camps'));
+    if (science) {
+      const parsed = JSON.parse(science) as { ref?: string };
+      return withModelFields(input, {
+        reply: parsed.ref
+          ? `Science World has Summer Science Camps for Grades 1-8 [${parsed.ref}].\n\nWant that one?`
+          : 'Science World has Summer Science Camps for Grades 1-8.\n\nWant that one?',
+        asks: true,
+        capture: {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          findAsk: 'camp',
+          findKeywords: ['camp', 'summer camp'],
+          findWindow: 'july',
+          language: 'en' as const,
+        },
+      });
+    }
+    const vancouver = input.findLines.find((text) =>
+      text.includes('City of Vancouver Community Centre Day Camps'),
+    );
+    if (vancouver) {
+      const grouse = input.findLines.find((text) => text.includes('Grouse Mountain Camps'));
+      const grouseRef = grouse ? (JSON.parse(grouse) as { ref?: string }).ref : undefined;
+      return withModelFields(input, {
+        reply: grouseRef
+          ? `City of Vancouver Community Centre Day Camps run in July [${grouseRef}].\n\nWant that one?`
+          : 'City of Vancouver Community Centre Day Camps run in July.\n\nWant that one?',
+        asks: true,
+        capture: {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          findAsk: 'camp',
+          findKeywords: ['camp', 'summer camp'],
+          findWindow: 'july',
+          language: 'en' as const,
+        },
+      });
+    }
     const line = input.findLines.find((text) => text.includes('Outdoor Summer Day Camp'));
     const ref = line ? (JSON.parse(line) as { ref?: string }).ref : undefined;
     if (!line) {
@@ -708,6 +830,34 @@ async function compose(input: FriendVoiceInput) {
     });
   }
   if (words === 'How much do they cost?') {
+    const science = input.findLines.find((text) => text.includes('Summer Science Camps'));
+    if (science) {
+      const parsed = JSON.parse(science) as { ref?: string; name?: string };
+      if (!input.retry) {
+        return withModelFields(input, {
+          reply: "Prices aren't listed yet for those 2027 camps.",
+          asks: false,
+          parentQuestion: true,
+          questionAnswer: "Prices aren't listed yet for those 2027 camps.",
+          capture: {
+            ...EMPTY_ONBOARDING_CAPTURE,
+            language: 'en' as const,
+          },
+        });
+      }
+      return withModelFields(input, {
+        reply: parsed.ref
+          ? `Summer Science Camps have no price listed yet [${parsed.ref}].\n\nWant another July camp?`
+          : 'Summer Science Camps have no price listed yet.\n\nWant another July camp?',
+        asks: true,
+        parentQuestion: true,
+        questionAnswer: 'Summer Science Camps have no price listed yet.',
+        capture: {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          language: 'en' as const,
+        },
+      });
+    }
     const line = input.findLines.find((text) => text.includes('Outdoor Summer Day Camp'));
     const parsed = line ? (JSON.parse(line) as { price?: string; name?: string }) : null;
     if (parsed?.price) {
