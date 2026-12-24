@@ -817,6 +817,11 @@ type JudgeOptions = Omit<SpeakOptions, 'linkFollows'> & {
   saysNothing?: boolean;
   /** True only when they asked what Hale itself costs. */
   asksHalePrice?: boolean;
+  /**
+   * Last try of an unpriced find answer. The model's sentence still goes out,
+   * and the send places that find's class page. Earlier tries still retry.
+   */
+  allowUnpricedSend?: boolean;
 };
 
 const childSchema = z.object({
@@ -3195,25 +3200,21 @@ function findLinesHaveNoPrice(lines: readonly string[]): boolean {
 
 function replyHasUnpricedNextStep(body: string, lines: readonly string[]): boolean {
   if (/[?\uFF1F\u061F]/u.test(body)) return true;
-  const lower = body.toLowerCase();
-  return lines.some((line) => {
-    const fields = findLineFields(line);
-    const ref = fields.ref?.trim() ?? '';
-    if (ref && lower.includes(`[${ref.toLowerCase()}]`)) return true;
-    const name = fields.name?.trim() ?? '';
-    return name.length >= 2 && Boolean(ref) && lower.includes(name.toLowerCase());
-  });
+  // A class name, or a ref the send has not turned into that camp's URL, is not
+  // the page. The URL itself is the next step when the reply asks nothing.
+  return /https:\/\/\S+/u.test(body) && lines.some((line) => Boolean(findLineFields(line).ref));
 }
 
-/** They asked, the find has no price, and the reply neither asks nor points at the class page. */
+/** They asked, the find has no price, and the reply neither asks nor carries the class page. */
 function unpricedFindMiss(
   body: string,
   input: FriendVoiceInput,
   options: JudgeOptions,
 ): boolean {
-  if (!threadOnboardingV2Enabled() || options.parentAsked !== true || options.lastDitch === true) {
+  if (!threadOnboardingV2Enabled() || options.parentAsked !== true) {
     return false;
   }
+  if (options.allowUnpricedSend === true) return false;
   if (options.asksHalePrice === true) return false;
   if (!findLinesHaveNoPrice(input.findLines)) return false;
   return !replyHasUnpricedNextStep(body, input.findLines);
@@ -4490,12 +4491,9 @@ export async function speakFriend(
       // skip, no ask where the next step wants one) costs the parent the whole reply. Its
       // question sentences come out and the rest is judged without the count. A draft that
       // is only a question keeps its words. Every other check still holds.
-      // An unpriced find answer that still has no next step is sent on the last try,
-      // so the parent is not left with nothing.
       if (
         !judged.ok &&
-        (intakeKatWalkEnabled() ||
-          (threadOnboardingV2Enabled() && judged.detail === 'unpriced_next')) &&
+        intakeKatWalkEnabled() &&
         prompt === 'short' &&
         last &&
         (judged.reason === 'question' || judged.reason === 'topic') &&
@@ -4515,6 +4513,29 @@ export async function speakFriend(
           if (lenient.ok) {
             judged = lenient;
             sentProse = text;
+            sentBubbles = again.bubbles;
+            sentText = again.judgedText;
+          }
+        }
+      }
+      // The last try still sends the model's own unpriced answer. The send then
+      // places that find's class page when the reply asks nothing and has no URL.
+      if (
+        !judged.ok &&
+        threadOnboardingV2Enabled() &&
+        prompt === 'short' &&
+        last &&
+        judged.detail === 'unpriced_next'
+      ) {
+        const again = bubblesFor(prose);
+        if (again) {
+          const rest = judgeFriendReply(again.judgedText, judgeInput, {
+            ...judgeOptions,
+            allowUnpricedSend: true,
+          });
+          if (rest.ok) {
+            judged = rest;
+            sentProse = prose;
             sentBubbles = again.bubbles;
             sentText = again.judgedText;
           }

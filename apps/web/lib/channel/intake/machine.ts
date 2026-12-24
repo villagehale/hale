@@ -157,7 +157,7 @@ import {
   recordStopAgain,
   reenrolOnStart,
 } from './channel-state';
-import { attachFindPages } from './cited-find-pages';
+import { attachFindPages, attachUnpricedFindPage } from './cited-find-pages';
 import {
   cityOnlyAsCrossStreet,
   readColdStartAges,
@@ -4347,6 +4347,29 @@ function findPagesFrom(found: {
   return pages;
 }
 
+function findHasNoPrice(lines: readonly string[]): boolean {
+  if (lines.length === 0) return false;
+  return lines.every((line) => {
+    try {
+      const parsed = JSON.parse(line) as { price?: unknown };
+      return typeof parsed.price !== 'string' || parsed.price.trim().length === 0;
+    } catch {
+      return true;
+    }
+  });
+}
+
+function placeFindPages(
+  voiced: string,
+  pages: readonly { ref: string; url: string; title: string }[],
+  lines: readonly string[],
+  parentWords: string,
+): string {
+  const placed = attachFindPages(voiced, pages, findTitles(lines));
+  if (!findHasNoPrice(lines) || !/[?\uFF1F\u061F]/u.test(parentWords)) return placed;
+  return attachUnpricedFindPage(placed, pages, findTitles(lines));
+}
+
 function findTitles(lines: readonly string[]): string[] {
   return lines.flatMap((line) => {
     try {
@@ -4910,7 +4933,7 @@ async function friendColdTurn(
       alreadyRecorded ?? (await recordInbound(database, ctx, inbound, session.transcript));
     const voiced = friendOutbound(spoken);
     if (voiced) {
-      const resolved = attachFindPages(voiced, catalogPages, findTitles(lines));
+      const resolved = placeFindPages(voiced, catalogPages, lines, inbound.body);
       const body = tookTheLink ? `${resolved}\n${familyPageUrl()}` : resolved;
       const key = tookTheLink ? COPARENT_STEP_TEMPLATE_KEY : undefined;
       await sendAndRecord(database, ctx, body, deps, recorded.transcript, key);
@@ -5086,7 +5109,7 @@ async function friendColdTurn(
   const recorded =
     alreadyRecorded ?? (await recordInbound(database, ctx, inbound, session.transcript));
   let voiced = friendOutbound(spoken);
-  if (voiced) voiced = attachFindPages(voiced, catalogPages, findTitles(lines));
+  if (voiced) voiced = placeFindPages(voiced, catalogPages, lines, inbound.body);
   const noteAskOwed = (cardPending: boolean) => {
     const owes =
       spoken.asks ||
@@ -6309,10 +6332,11 @@ async function provision(
     }
     outboundBody = mapUnsent ? '' : (friendOutbound(spoken) ?? '');
     if (outboundBody && namedFind) {
-      outboundBody = attachFindPages(
+      outboundBody = placeFindPages(
         outboundBody,
         findPagesFrom(namedFind),
-        findTitles(namedFind.lines),
+        namedFind.lines,
+        inbound.body,
       );
     }
     outboundBody = unseenBubble(sentBodies, outboundBody) ?? '';

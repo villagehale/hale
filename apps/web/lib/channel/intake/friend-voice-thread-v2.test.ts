@@ -1127,7 +1127,15 @@ describe('lit: a class price, a last-ditch draft, and an activities retry', () =
         questionAnswer: 'Summer Science Camps have no price listed yet.',
         asksHalePrice: false,
       }),
-    ).toEqual({ ok: true });
+    ).toMatchObject({ ok: false, reason: 'question', detail: 'unpriced_next' });
+    expect(
+      judgeFriendReply('Summer Science Camps have no price listed yet.', asked, {
+        parentAsked: true,
+        questionAnswer: 'Summer Science Camps have no price listed yet.',
+        asksHalePrice: false,
+        lastDitch: true,
+      }),
+    ).toMatchObject({ ok: false, reason: 'question', detail: 'unpriced_next' });
   });
 
   it('still points Hale price at the site when the model says they asked that', () => {

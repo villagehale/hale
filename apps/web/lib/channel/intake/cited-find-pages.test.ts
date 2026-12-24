@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   attachCitedFindPages,
   attachFindPages,
+  attachUnpricedFindPage,
   citeNamedFindPages,
 } from './cited-find-pages';
 
@@ -66,6 +67,30 @@ describe('attachCitedFindPages', () => {
     expect(sent).toContain(vancouver);
     expect(sent).not.toContain(grouse.url);
     expect(sent).not.toMatch(/link-[0-9a-f]{6}/);
+  });
+
+  it('adds the named camp page when an unpriced answer asks nothing', () => {
+    const page = {
+      ref: 'link-abc123',
+      url: 'https://www.ubc.ca/camps',
+      title: 'UBC Camps',
+    };
+    expect(
+      attachUnpricedFindPage("UBC Camps doesn't have prices posted yet.", [page], [page.title]),
+    ).toBe(["UBC Camps doesn't have prices posted yet.", page.url].join('\n\n'));
+    expect(
+      attachUnpricedFindPage(
+        "City of Vancouver Community Centre Day Camps have no price posted yet.",
+        [
+          {
+            ref: 'link-abc999',
+            url: 'https://www.grousemountain.com/camps',
+            title: 'Grouse Mountain Camps',
+          },
+        ],
+        ['City of Vancouver Community Centre Day Camps', 'Grouse Mountain Camps'],
+      ),
+    ).toBe("City of Vancouver Community Centre Day Camps have no price posted yet.");
   });
 
   it('drops a marker that matches no page and leaves the sentences as written', () => {

@@ -613,9 +613,47 @@ it('gives a next step when the July camp find has no price', async () => {
   const beforePrice = transport.bodies().length;
   await say('How much do they cost?');
   const price = transport.bodies().slice(beforePrice).join('\n');
-  expect(price).toMatch(/no price listed|aren't listed/i);
-  expect(price).toMatch(/\?/);
+  expect(price).toMatch(/aren't listed/i);
   expect(price).toContain(scienceUrl);
+  expect(price).not.toMatch(/villagehale\.com/);
+});
+
+it('attaches the named camp page when every unpriced price draft omits it', async () => {
+  const ubcUrl = 'https://www.ubc.ca/camps';
+  const finder: ActivityFinder = {
+    async find(_query, options) {
+      const keyword = options?.toronto?.keyword ?? _query.subject;
+      if (keyword === 'camp' || keyword === 'camps' || keyword === 'summer camp') {
+        return {
+          found: true,
+          picks: [
+            {
+              name: 'UBC Camps',
+              ageFit: '5-8',
+              when: 'July 5 to August 27',
+              price: null,
+              sourceName: 'UBC',
+              source: 'web',
+              url: ubcUrl,
+            },
+          ],
+        };
+      }
+      return { found: false, reason: 'no_picks' };
+    },
+  };
+  const { fake, transport, deps } = harness(finder);
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 3');
+  await say('A');
+  await say('Summer camps for July?');
+  const beforePrice = transport.bodies().length;
+  await say('How much do they cost?');
+  const price = transport.bodies().slice(beforePrice).join('\n');
+  expect(price).toContain("UBC Camps doesn't have prices posted yet.");
+  expect(price).toContain(ubcUrl);
   expect(price).not.toMatch(/villagehale\.com/);
 });
 
@@ -763,6 +801,20 @@ async function compose(input: FriendVoiceInput) {
     });
   }
   if (words === 'Summer camps for July?') {
+    const ubc = input.findLines.find((text) => text.includes('UBC Camps'));
+    if (ubc) {
+      return withModelFields(input, {
+        reply: 'UBC Camps runs July sessions for ages 5-8.\n\nWant that one?',
+        asks: true,
+        capture: {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          findAsk: 'camp',
+          findKeywords: ['camp', 'summer camp'],
+          findWindow: 'july',
+          language: 'en' as const,
+        },
+      });
+    }
     const science = input.findLines.find((text) => text.includes('Summer Science Camps'));
     if (science) {
       const parsed = JSON.parse(science) as { ref?: string };
@@ -832,26 +884,24 @@ async function compose(input: FriendVoiceInput) {
   if (words === 'How much do they cost?') {
     const science = input.findLines.find((text) => text.includes('Summer Science Camps'));
     if (science) {
-      const parsed = JSON.parse(science) as { ref?: string; name?: string };
-      if (!input.retry) {
-        return withModelFields(input, {
-          reply: "Prices aren't listed yet for those 2027 camps.",
-          asks: false,
-          parentQuestion: true,
-          questionAnswer: "Prices aren't listed yet for those 2027 camps.",
-          capture: {
-            ...EMPTY_ONBOARDING_CAPTURE,
-            language: 'en' as const,
-          },
-        });
-      }
       return withModelFields(input, {
-        reply: parsed.ref
-          ? `Summer Science Camps have no price listed yet [${parsed.ref}].\n\nWant another July camp?`
-          : 'Summer Science Camps have no price listed yet.\n\nWant another July camp?',
-        asks: true,
+        reply: "Prices aren't listed yet for those 2027 camps.",
+        asks: false,
         parentQuestion: true,
-        questionAnswer: 'Summer Science Camps have no price listed yet.',
+        questionAnswer: "Prices aren't listed yet for those 2027 camps.",
+        capture: {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          language: 'en' as const,
+        },
+      });
+    }
+    const ubc = input.findLines.find((text) => text.includes('UBC Camps'));
+    if (ubc) {
+      return withModelFields(input, {
+        reply: "UBC Camps doesn't have prices posted yet.",
+        asks: false,
+        parentQuestion: true,
+        questionAnswer: "UBC Camps doesn't have prices posted yet.",
         capture: {
           ...EMPTY_ONBOARDING_CAPTURE,
           language: 'en' as const,

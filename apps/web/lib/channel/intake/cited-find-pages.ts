@@ -29,6 +29,26 @@ export function pagesForNamedFind(
   return pages.filter((page) => allowed.has(page.title.trim().toLowerCase()));
 }
 
+/**
+ * An unpriced answer that asks nothing still needs that find's class page.
+ * The model's sentence stays. Only the known URL is added, and only for the
+ * class the reply named, or for the current find when it named none.
+ */
+export function attachUnpricedFindPage(
+  voiced: string,
+  pages: readonly { ref: string; url: string; title: string }[],
+  titles: readonly string[],
+): string {
+  if (/[?\uFF1F\u061F]/u.test(voiced)) return voiced;
+  if (pages.some((page) => page.url && voiced.includes(page.url))) return voiced;
+  const allowed = pagesForNamedFind(voiced, pages, titles);
+  const urls = allowed
+    .map((page) => absoluteHttpsUrl(page.url))
+    .filter((url): url is string => Boolean(url));
+  if (urls.length === 0) return voiced;
+  return [voiced.trim(), ...urls].join('\n\n');
+}
+
 /** Cite a named class, then place only the pages that belong to the class named. */
 export function attachFindPages(
   voiced: string,
