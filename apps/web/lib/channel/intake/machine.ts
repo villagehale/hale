@@ -4902,7 +4902,6 @@ async function friendColdTurn(
         ...(findAreaFor(spoken.capture, given, findTown)
           ? { findArea: findAreaFor(spoken.capture, given, findTown) }
           : {}),
-        ...(findWindow ? { findWindow } : {}),
         ...(found.search ? { search: found.search } : {}),
         ...(found.pending ? { findPending: true } : {}),
         ...(found.catalogOutside ? { catalogOutside: found.catalogOutside } : {}),
@@ -6313,9 +6312,6 @@ async function provision(
           parentWords: inbound.body,
           findLines,
           listKind: 'none',
-          ...(acceptCatalogWindow(session.firstTouch?.given?.findWindow)
-            ? { findWindow: acceptCatalogWindow(session.firstTouch?.given?.findWindow) }
-            : {}),
           ...(namedFind?.search ? { search: namedFind.search } : {}),
           ...(namedFind?.pending ? { findPending: true } : {}),
           ...(namedFind?.catalogOutside ? { catalogOutside: namedFind.catalogOutside } : {}),

@@ -23,10 +23,9 @@ import {
   connectorJustClosed,
   createFriendVoiceComposer,
   dropQuestionSentences,
-  emptySundaySearch,
-  friendComposePrompt,
   friendReadProblem,
   friendReplySchemaForTurn,
+  friendComposePrompt,
   friendVoiceContext,
   friendVoiceSystem,
   friendWeekAction,
@@ -146,43 +145,6 @@ describe('friend voice brief', () => {
     );
     expect(bareNothingProblem('Nothing yet, what should I call you?', music, false)).toBeNull();
     expect(bareNothingProblem(bare, { ...music, findPending: true }, true)).toBeNull();
-    const sundayEmpty = blank({
-      step: 'activities',
-      parentWords: 'No thanks, not that one. Something on Sunday?',
-      findWindow: 'sunday',
-      findArea: 'Leslieville',
-      search: { ran: true, empty: true },
-    });
-    expect(emptySundaySearch(sundayEmpty)).toBe(true);
-    const sundayFacts = (friendVoiceContext(sundayEmpty) as { facts: Record<string, unknown> })
-      .facts;
-    expect(sundayFacts.search).toEqual({
-      ran: true,
-      empty: true,
-      window: 'sunday',
-      noOtherSunday: true,
-    });
-    expect(sundayFacts.findWindow).toBe('sunday');
-    const sundayRetry = retryProblem('invented', 'bare_nothing', sundayEmpty);
-    expect(sundayRetry).toContain('no other Sunday option');
-    expect(sundayRetry).toContain('Do not ask for another day');
-    expect(sundayRetry).toContain('Do not ask for another part of the city');
-    expect(sundayRetry).not.toContain('ask whether a nearby age');
-    expect(sundayRetry).not.toContain('another session');
-    const weekendEmpty = blank({
-      step: 'activities',
-      parentWords: 'Something this weekend?',
-      findWindow: 'weekend',
-      search: { ran: true, empty: true },
-    });
-    expect(emptySundaySearch(weekendEmpty)).toBe(false);
-    expect(
-      (friendVoiceContext(weekendEmpty) as { facts: { search: Record<string, unknown> } }).facts
-        .search,
-    ).toEqual({ ran: true, empty: true });
-    expect(retryProblem('invented', 'bare_nothing', weekendEmpty)).toContain(
-      'another part of the city',
-    );
     expect(openEscapedNewlines('One\\n\\nTwo')).toBe('One\n\nTwo');
     expect(
       bubblesWithOfficialPages(

@@ -1,7 +1,6 @@
 import type { AgentClient, LaneConfig } from '@hale/agent';
 import { BEDROCK_FAILOVER_TIMEOUT_MS, HAIKU_MODEL, SPARSE_CACHE_TTL, pickLane } from '@hale/agent';
 import { z } from 'zod';
-import { windowWeekdayName } from '~/lib/channel/activity/catalog-keyword';
 import {
   packSentencesWhole,
   sentencePieces as modelSentences,
@@ -336,11 +335,6 @@ export interface FriendVoiceInput {
   search?: { ran: boolean; empty: boolean; unavailable?: boolean };
   /** The search is still owed. The reply gives a concrete next step and does not claim a result. */
   findPending?: boolean;
-  /**
-   * The window the model set for this find, such as sunday. Absent when none
-   * was named, so other turns keep their prompt bytes.
-   */
-  findWindow?: string | null;
   /** Neighbourhood or part of the city they named. Absent when they named none. */
   findArea?: string | null;
   /** year = the kids' year header. week = numbered lines only. */
@@ -927,23 +921,6 @@ export function activitiesAskProblem(
  * after a real empty search this turn, and the reply still asks one question.
  * A listing in hand makes the claim false either way.
  */
-/**
- * The Sunday window was searched and no line came back. The reply path is told
- * there is no other Sunday option. Weekend and other windows stay on the
- * ordinary empty-search facts.
- */
-export function emptySundaySearch(
-  input: Pick<FriendVoiceInput, 'findWindow' | 'findLines' | 'search' | 'findPending'>,
-): boolean {
-  if (input.findPending === true) return false;
-  if (input.findLines.length > 0) return false;
-  if (input.search?.ran !== true || input.search.empty !== true) return false;
-  return windowWeekdayName(input.findWindow) === 'sunday';
-}
-
-const EMPTY_SUNDAY_RETRY =
-  'The Sunday search ran and found no other Sunday option. Say that there is no other Sunday option. Do not invent a class. Do not ask for another day. Do not ask for another part of the city. End with exactly one question. Write it again.';
-
 export function bareNothingProblem(
   body: string,
   input: Pick<FriendVoiceInput, 'findLines' | 'search' | 'findPending'>,
@@ -2143,14 +2120,7 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
       ageMonths: input.ageMonths,
       children: input.children ?? null,
       findLines: numbered,
-      ...(input.search
-        ? {
-            search: emptySundaySearch(input)
-              ? { ...input.search, window: 'sunday', noOtherSunday: true }
-              : input.search,
-          }
-        : {}),
-      ...(input.findWindow ? { findWindow: input.findWindow } : {}),
+      ...(input.search ? { search: input.search } : {}),
       ...(input.findPending === true ? { findPending: true } : {}),
       findGroups: groups,
       activity: input.activity,
@@ -5281,9 +5251,6 @@ export function retryProblem(
     case 'postal_opener':
       return 'The first text is two short bubbles: who you are, then which city and how old the kids are. Do not lead with a postal code or a ZIP. Set placeAsk to none. Write the reply again.';
     case 'activities_again':
-      if (input && emptySundaySearch(input)) {
-        return `You already asked what activities, lessons, or sports they do. Do not ask that again. ${EMPTY_SUNDAY_RETRY}`;
-      }
       return 'You already asked what activities, lessons, or sports they do. Do not ask that again. When facts.findLines has lines, name up to two of them, then exactly one question. Do not say nothing unless facts.search ran and facts.search.empty is true. When it is empty, name the nearest alternative in the lines, or ask whether a nearby age, another part of the city, or another session would do. The reply ends with one question. Write the reply again.';
     case 'place_closed':
       return 'They turned the place down twice, so it is settled, and the draft asked for it again. Accept the no and ask `next`, with no code, ZIP or town in it.';
@@ -5334,15 +5301,9 @@ export function retryProblem(
         if (threadOnboardingV2Enabled() && input?.step === 'google') {
           return 'They asked what connecting does. The first bubble answers that in plain words from facts.access: the whole inbox and calendar are shared, Hale keeps only what is about the kids, Hale never sends mail or changes events, and they can disconnect any time. The next bubble is the offer, one question about watching Gmail and the calendar, then the unverified-app heads-up. Each bubble about 80 characters. Set parentQuestion true. questionAnswer is that first bubble, with no question mark. connectorsOffered lists gmail and calendar. Leave connectGoogle empty. Do not answer by only asking the question again. Write it again.';
         }
-        if (input && emptySundaySearch(input)) {
-          return `They asked something. Answer it in one short bubble of about 80 characters, then exactly one question. Set asksCount to 1 and parentQuestion true. Leave connectGoogle empty. connectorsOffered is empty. ${EMPTY_SUNDAY_RETRY}`;
-        }
         return 'They asked something. Answer it from facts.findLines when those lines are there, in one short bubble of about 80 characters, then exactly one question. Set asksCount to 1 and parentQuestion true. Leave connectGoogle empty. connectorsOffered is empty. Do not say nothing unless facts.search ran and facts.search.empty is true. When it is empty, ask which of a nearby age, another part of the city, or another session they want. Write it again.';
       }
       if (detail === 'needs_next') {
-        if (input && emptySundaySearch(input)) {
-          return `This reply asks nothing, and a search just ran. ${EMPTY_SUNDAY_RETRY} Set asksCount to 1.`;
-        }
         return 'This reply asks nothing, and a search just ran. End with exactly one question: the listing, a nearby age, another part of the city, or another session. Set asksCount to 1. Write it again.';
       }
       if (detail === 'unpriced_next') {
@@ -5374,9 +5335,6 @@ export function retryProblem(
       return 'It made a privacy claim that is not true. Google shares the whole inbox or calendar with Hale; Hale keeps and uses only what is about the kids. Do not say Hale only reads, only sees, or never sees some of it.';
     case 'invented':
       if (detail === 'unsearched_nothing' || detail === 'bare_nothing') {
-        if (detail === 'bare_nothing' && input && emptySundaySearch(input)) {
-          return `${EMPTY_SUNDAY_RETRY} Set saysNothing only when facts.search.empty is true.`;
-        }
         return detail === 'bare_nothing'
           ? 'The search came back empty. Do not stop at nothing. Name the nearest alternative in facts.findLines, or ask whether a nearby age, another part of the city, or another session would do. End with exactly one question. Set saysNothing only when facts.search.empty is true. Write it again.'
           : 'Do not say nothing. Nothing is allowed only when facts.search ran and facts.search.empty is true. When facts.findLines has lines, name up to two and ask one question. Write it again.';
