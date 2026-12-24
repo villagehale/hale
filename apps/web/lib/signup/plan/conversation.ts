@@ -1059,7 +1059,10 @@ function groupSeatDeclined(): SignupRunResult {
 }
 
 const OUTCOME: Record<
-  Exclude<PlanReplyMoment, 'run_finished' | 'pending_approval' | 'pending_approval_closed'>,
+  Exclude<
+    PlanReplyMoment,
+    'run_finished' | 'pending_approval' | 'pending_approval_closed' | 'updated' | 'price_change'
+  >,
   string
 > = {
   /** VIL-715 · the terms go out as the ask, because they never reached the parent. */
@@ -1133,7 +1136,10 @@ async function reply(
   input: SignupRunInput,
   deps: PlanTurnDeps,
   plan: ConversablePlan,
-  moment: Exclude<PlanReplyMoment, 'run_finished' | 'pending_approval' | 'pending_approval_closed'>,
+  moment: Exclude<
+    PlanReplyMoment,
+    'run_finished' | 'pending_approval' | 'pending_approval_closed' | 'updated' | 'price_change'
+  >,
   extra: {
     question?: string;
     refusal?: string;

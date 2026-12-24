@@ -76,9 +76,12 @@ import { scriptedRecMorningReader } from '~/lib/channel/rec-morning/scripted-rea
 import { scriptedRecMorningTopicPicker } from '~/lib/channel/rec-morning/scripted-topic-picker.fixture';
 import { setSharedRecMorningTopicPicker } from '~/lib/channel/rec-morning/topic';
 import { setSharedSpokenLineWriter } from '~/lib/channel/spoken-line';
+import { setSharedSignupChangeReader } from '~/lib/signup/change-reader';
+import { scriptedSignupChangeReader } from '~/lib/signup/scripted-change-reader.fixture';
 import { scriptedSpokenLineWriter } from '~/lib/testing/spoken-line.fixture';
 
 setSharedOptOutReader(scriptedOptOutReader);
+setSharedSignupChangeReader(scriptedSignupChangeReader());
 installStubbedDutyJudge();
 setSharedSpokenLineWriter(scriptedSpokenLineWriter);
 setSharedRecMorningReader(scriptedRecMorningReader);

@@ -67,6 +67,7 @@ import {
   browserUseSignupRunnerFromEnv,
   remoteProfileDeleterFromEnv,
 } from './browser-use/runner';
+import type { SignupSessionUpdater } from './browser-use/session-update';
 import {
   deleteProviderSession,
   loadProviderSession,
@@ -74,6 +75,8 @@ import {
   providerSessionStill,
   recordBrowserUseProfile,
 } from './browser-use/vault';
+import { answerMidSignupChange, loadInProgressSignup } from './change';
+import type { SignupChangeReader } from './change-reader';
 import { bookingConnectors } from './connectors/registry';
 import { connectorBookingSlots } from './connectors/slots';
 import {
@@ -263,6 +266,17 @@ export interface SignupRunDeps {
   loginSaveReader?: SignupLoginSaveReader;
   /** Writes the login-save line. Undefined uses the signup-provider-notice skill. */
   loginSaveWriter?: PlanPrepWriter;
+  /**
+   * VIL-976 · reads whether the parent is changing the child or the session of a
+   * signup already underway. Undefined uses the signup-change-read skill. Tests
+   * inject the reading.
+   */
+  changeReader?: SignupChangeReader;
+  /**
+   * Follow-up on the Browser Use session already filling this signup. Undefined
+   * uses the configured API. Tests inject the port and never open a browser.
+   */
+  sessionUpdater?: SignupSessionUpdater;
 }
 
 export interface SignupRunResult {
@@ -363,12 +377,17 @@ export async function runAuthorizedSignup(
     now: input.now,
     openQuestions: input.openQuestions ?? [],
   });
+  const inProgress = await loadInProgressSignup(database, {
+    familyId: input.familyId,
+    parentUserId: input.parentUserId,
+    ...(input.offerId ? { offerId: input.offerId } : {}),
+  });
   // A stop is the opt-out's, read at the door before any turn reaches here. A text of theirs
   // the opt-out read could not read may be one, so until it is read it moves none of their
   // asks: this text, as the turn carries it (the door's hold row may not have been written),
   // or an earlier one still held (opt-out-hold.ts).
   if (
-    asks.length > 0 &&
+    (asks.length > 0 || inProgress !== null) &&
     (input.optOutUnread === true || (await isParentHeld(database, input.parentUserId)))
   ) {
     console.warn(
@@ -390,6 +409,25 @@ export async function runAuthorizedSignup(
       now: input.now,
     });
     if (handoff) return handoff;
+  }
+  // A child or session change on a signup already underway updates that signup.
+  // Field answers and take-backs read as unrelated here and continue below.
+  const structuredTurn = input.askSurface === 'tapback' || input.askSurface === 'poll';
+  if (inProgress && !structuredTurn) {
+    const thread = await yesThread(database, input);
+    const changed = await answerMidSignupChange(
+      database,
+      input,
+      {
+        changeReader: deps.changeReader,
+        sessionUpdater: deps.sessionUpdater,
+        planWriter: deps.planWriter,
+        approvalAsk: deps.approvalAsk,
+        declineSeat: deps.declineSeat,
+      },
+      { privateThread: thread === 'private' },
+    );
+    if (changed) return changed;
   }
   const parked = await answerParkedAuto(database, {
     familyId: input.familyId,
