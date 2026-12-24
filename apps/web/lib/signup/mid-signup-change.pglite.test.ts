@@ -361,6 +361,9 @@ describe('a mid-signup change updates the running signup', () => {
     expect(row.planChoiceIds).toBeNull();
     expect(row.planMaxPriceCents).toBeNull();
     expect(row.planApprovedAt).toBeNull();
+    expect(row.planResume).toBeNull();
+    expect(row.autoRegistration).toBeNull();
+    expect(result.stamp).toEqual(expect.any(Function));
     expect(session.updates[0]?.sessionId).toBe('bu-1');
     expect(session.updates[0]?.interrupt).toBe(true);
   });
@@ -529,5 +532,9 @@ describe('a mid-signup change updates the running signup', () => {
     expect(row.authorizingMessageId).toBeNull();
     expect(row.approvedPriceCents).toBeNull();
     expect(row.authorizedSessionId).toBeNull();
+    expect(row.proposedSessionId).toBe('mon-1600');
+    expect(row.autoRegistration).toBeNull();
+    expect(result.stamp).toEqual(expect.any(Function));
+    expect(result.replies?.at(-1)).toBe(URL);
   });
 });

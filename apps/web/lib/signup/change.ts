@@ -28,7 +28,7 @@ import {
   withActivityLabel,
 } from './plan/writer';
 import type { SignupRunInput, SignupRunResult } from './run';
-import { loadSignupIdentity } from './store';
+import { askStamp, loadSignupIdentity } from './store';
 import type { SignupSession } from './types';
 import { registrationUrlAllowed } from './url';
 
@@ -240,11 +240,17 @@ async function writePlanChangeReply(
       unsent: 'reply_unwritten',
     };
   }
+  const asked = {
+    familyId: input.familyId,
+    parentUserId: input.parentUserId,
+    offerIds: [signup.offerId],
+  };
   return {
     claimed: true,
     outcome: moment === 'price_change' ? 'price_change' : `signup_${moment}`,
     reply: text,
     deliverOnThread: true,
+    stamp: askStamp(database, asked, moment === 'price_change' ? { mode: 'replace' } : undefined),
   };
 }
 
@@ -415,6 +421,10 @@ async function applyPriceChange(
       shownPriceCents: price,
       proposedSessionId: next.session.id,
       askProviderMessageIds: [],
+      // The previous yes is dead, so the fill that yes started must not resume.
+      planResume: null,
+      planLeaseUntil: null,
+      autoRegistration: null,
       updatedAt: input.now,
     })
     .where(
@@ -499,12 +509,22 @@ async function applyPriceChange(
         unsent: 'reply_unwritten',
       };
     }
+    const replies = draft.attachLink ? [...draft.bubbles, signup.registrationUrl] : draft.bubbles;
     return {
       claimed: true,
       outcome: 'price_change',
-      reply: draft.bubbles[0] ?? null,
-      replies: draft.bubbles,
+      reply: replies[0] ?? null,
+      replies,
       deliverOnThread: true,
+      stamp: askStamp(
+        database,
+        {
+          familyId: input.familyId,
+          parentUserId: input.parentUserId,
+          offerIds: [signup.offerId],
+        },
+        { mode: 'replace' },
+      ),
     };
   }
 
