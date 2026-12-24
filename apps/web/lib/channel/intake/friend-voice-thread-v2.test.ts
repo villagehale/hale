@@ -1129,6 +1129,18 @@ describe('lit: a class price, a last-ditch draft, and an activities retry', () =
       }),
     ).toMatchObject({ ok: false, reason: 'question', detail: 'unpriced_next' });
     expect(
+      judgeFriendReply(
+        'Summer Science Camps have no price listed yet.\n\nhttps://www.scienceworld.ca/summer-camps/',
+        asked,
+        {
+          parentAsked: true,
+          questionAnswer: 'Summer Science Camps have no price listed yet.',
+          asksHalePrice: false,
+          link: 'https://www.scienceworld.ca/summer-camps/',
+        },
+      ),
+    ).toEqual({ ok: true });
+    expect(
       judgeFriendReply('Summer Science Camps have no price listed yet.', asked, {
         parentAsked: true,
         questionAnswer: 'Summer Science Camps have no price listed yet.',

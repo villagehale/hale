@@ -29,7 +29,7 @@ import {
   loadOnboardingFriendSkill,
 } from '~/lib/cron/skill';
 import { absoluteHttpsUrl } from '~/lib/format/http-url';
-import { asHandsetReads, linksOutside, noteLinkGate } from '~/lib/format/link-shape';
+import { asHandsetReads, hasLinkShape, linksOutside, noteLinkGate } from '~/lib/format/link-shape';
 import { isWithinQuietHours } from '~/lib/loop/prefs';
 import { findInventedFacts } from '~/lib/loop/voice/facts-lint';
 import { postOpsSlack } from '~/lib/monitoring/ops-slack';
@@ -3202,7 +3202,7 @@ function replyHasUnpricedNextStep(body: string, lines: readonly string[]): boole
   if (/[?\uFF1F\u061F]/u.test(body)) return true;
   // A class name, or a ref the send has not turned into that camp's URL, is not
   // the page. The URL itself is the next step when the reply asks nothing.
-  return /https:\/\/\S+/u.test(body) && lines.some((line) => Boolean(findLineFields(line).ref));
+  return hasLinkShape(body) && lines.some((line) => Boolean(findLineFields(line).ref));
 }
 
 /** They asked, the find has no price, and the reply neither asks nor carries the class page. */
