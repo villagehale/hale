@@ -1782,6 +1782,7 @@ async function sendAndRecord(
    * is the record — but a capture handler cannot read a transcript, so the one turn that
    * asks for the parent's name carries a key the name capture can query for. */
   templateKey?: string,
+  marks?: { asksActivities?: boolean },
 ): Promise<{ transcript: TranscriptEntry[]; channelMessageId: string | null }> {
   const opened = openEscapedNewlines(body);
   if (opened.trim().length === 0) {
@@ -1812,6 +1813,7 @@ async function sendAndRecord(
             at: ctx.now.toISOString(),
             channel: ctx.pipe.channel,
             chatId: ctx.pipe.chatId,
+            ...(marks?.asksActivities ? { asksActivities: true } : {}),
           },
         ]
       : transcript;
@@ -1847,6 +1849,7 @@ async function sendAndRecord(
     at: ctx.now.toISOString(),
     channel,
     chatId,
+    ...(marks?.asksActivities ? { asksActivities: true } : {}),
   };
   if (ctx.session.familyId && ctx.session.userId) {
     const id = await writeChannelMessage(
@@ -3875,7 +3878,15 @@ async function friendOnboardingTurn(
   let openerMessageId: string | null = null;
   const sendOpener = async () => {
     for (const bubble of openerBubbles.length > 0 ? openerBubbles : [voiced]) {
-      const sent = await sendAndRecord(database, ctx, bubble, deps, transcript);
+      const sent = await sendAndRecord(
+        database,
+        ctx,
+        bubble,
+        deps,
+        transcript,
+        undefined,
+        spoken.asksActivities === true ? { asksActivities: true } : undefined,
+      );
       transcript = sent.transcript;
       openerMessageId = sent.channelMessageId;
     }
@@ -6163,6 +6174,7 @@ async function provision(
         : linesOfFind(findBody);
   let outboundBody = findBody;
   let outboundAsked = false;
+  let outboundAsksActivities = false;
   let outboundKey: string | undefined = radar?.weekendPickOffered
     ? INTAKE_RADAR_WEEKEND_PICK_TEMPLATE_KEY
     : undefined;
@@ -6362,6 +6374,7 @@ async function provision(
     outboundBody = unseenBubble(sentBodies, outboundBody) ?? '';
     if (!connectorSent && outboundBody.trim().length === 0) askUnsent = unsentReason(spoken);
     outboundAsked = !mapUnsent && spoken.asks;
+    outboundAsksActivities = spoken.asksActivities === true;
     if (discoveryOn && (step === 'find_empty' || step === 'names')) {
       outboundKey = PARENT_NAME_ASK_TEMPLATE_KEY;
     }
@@ -6612,6 +6625,7 @@ async function provision(
                 providerId: null,
                 at: now.toISOString(),
                 ...(outboundAsked ? { asked: true } : {}),
+                ...(outboundAsksActivities ? { asksActivities: true } : {}),
               },
             ]
           : []),

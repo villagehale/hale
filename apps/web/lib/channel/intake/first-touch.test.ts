@@ -2367,6 +2367,154 @@ describe('friend voice onboarding', () => {
       province: 'Ontario',
     });
   });
+
+  it('keeps asksActivities on the family-creation reply when the model set it', async () => {
+    vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
+    const { fake, transport, deps } = harness({
+      voice: true,
+      weekFinder: {
+        async find() {
+          return { found: false, reason: 'no_picks' };
+        },
+      },
+    });
+    deps.radar = {
+      async compose() {
+        throw new Error('radar catalog');
+      },
+    };
+    deps.friendVoice = {
+      async compose(input) {
+        const scripted = await scriptedTurn(input);
+        const { capture, ...rest } = scripted;
+        const { parentRole, ...fields } = capture;
+        const asksActivities = input.step !== 'find_show';
+        return {
+          ...rest,
+          ...(asksActivities
+            ? {
+                reply: 'What classes or activities is Leo doing now?',
+                asks: true,
+                asksActivities: true,
+              }
+            : {}),
+          capture: {
+            ...fields,
+            parentRole: parentRole?.role ?? null,
+            parentRoleBasis: parentRole?.basis ?? null,
+          },
+        };
+      },
+    };
+    const done = await handleInboundSms(
+      fake.db,
+      inbound(transport, 'Leo is 4, we are in Toronto'),
+      deps,
+    );
+    expect(done.status).toBe('provisioned');
+    const saved = (await loadOpenSession(fake.db, PHONE))?.transcript.filter(
+      (entry) => entry.direction === 'out',
+    );
+    expect(saved?.some((entry) => entry.asksActivities === true)).toBe(true);
+  });
+
+  it('refuses a later asksActivities draft as activities_again after family creation', async () => {
+    vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
+    const retryProblems: string[] = [];
+    const { fake, transport, deps } = harness({
+      voice: true,
+      weekFinder: {
+        async find() {
+          return { found: false, reason: 'no_picks' };
+        },
+      },
+    });
+    deps.radar = {
+      async compose() {
+        throw new Error('radar catalog');
+      },
+    };
+    deps.friendVoice = {
+      async compose(input) {
+        const scripted = await scriptedTurn(input);
+        const { capture, ...rest } = scripted;
+        const { parentRole, ...fields } = capture;
+        const wired = {
+          ...fields,
+          parentRole: parentRole?.role ?? null,
+          parentRoleBasis: parentRole?.basis ?? null,
+        };
+        if (input.parentWords === 'Leo') {
+          if (input.retry?.problem) retryProblems.push(input.retry.problem);
+          if (input.retry) {
+            return {
+              ...rest,
+              reply: 'What should I call you?',
+              asks: true,
+              asksActivities: false,
+              capture: wired,
+            };
+          }
+          return {
+            ...rest,
+            reply: 'Is he in any classes or activities right now?',
+            asks: true,
+            asksActivities: true,
+            capture: wired,
+          };
+        }
+        const asksActivities = input.step !== 'find_show';
+        return {
+          ...rest,
+          ...(asksActivities
+            ? {
+                reply: 'What classes or activities is Leo doing now?',
+                asks: true,
+                asksActivities: true,
+              }
+            : {}),
+          capture: wired,
+        };
+      },
+    };
+    const created = await handleInboundSms(
+      fake.db,
+      inbound(transport, 'Leo is 4, we are in Toronto'),
+      deps,
+    );
+    expect(created.status).toBe('provisioned');
+    await handleInboundSms(fake.db, inbound(transport, 'Leo'), deps);
+    expect(
+      retryProblems.some((problem) => problem.includes('You already asked what activities')),
+    ).toBe(true);
+  });
+
+  it('keeps asksActivities on a pre-family reply when the model set it', async () => {
+    vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
+    const { fake, transport, deps } = harness({ voice: true });
+    deps.friendVoice = {
+      async compose(input) {
+        const scripted = await scriptedTurn(input);
+        const { capture, ...rest } = scripted;
+        const { parentRole, ...fields } = capture;
+        return {
+          ...rest,
+          asksActivities: true,
+          capture: {
+            ...fields,
+            parentRole: parentRole?.role ?? null,
+            parentRoleBasis: parentRole?.basis ?? null,
+          },
+        };
+      },
+    };
+    const opened = await handleInboundSms(fake.db, inbound(transport, 'Yes'), deps);
+    expect(opened.status).toBe('first_touch');
+    const saved = (await loadOpenSession(fake.db, PHONE))?.transcript.filter(
+      (entry) => entry.direction === 'out',
+    );
+    expect(saved?.some((entry) => entry.asksActivities === true)).toBe(true);
+  });
 });
 
 describe('#868 opt-out reader decides every turn, and a failed read holds the sender', () => {
