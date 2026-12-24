@@ -9,24 +9,34 @@ import { absoluteHttpsUrl } from '~/lib/format/http-url';
 const REF_MARKER = /\[\s*(link-[0-9a-f]{6})\s*\]/gi;
 const BLANK_LINE = /\n[^\S\n]*\n\s*/u;
 const PUNCTUATION_ONLY = /^[.,;:!?]+$/u;
+const VENUE_SUFFIX =
+  /\s+(cmty rec centre|community centre|recreation centre|aquatic centre|arena|crc)$/iu;
+
+type FindPage = { ref: string; url: string; title: string; venue?: string };
 
 /**
  * When the reply names one find, only that find's page may attach. A cited ref
  * for a different class is dropped. A reply that names no find title keeps the
- * pages it cited.
+ * pages it cited. When two finds share a title, the venue on the stored find
+ * line decides which page belongs.
  */
 export function pagesForNamedFind(
   voiced: string,
-  pages: readonly { ref: string; url: string; title: string }[],
+  pages: readonly FindPage[],
   titles: readonly string[],
-): { ref: string; url: string; title: string }[] {
+  lines: readonly string[] = [],
+): FindPage[] {
+  const located = pagesWithFindVenues(pages, lines);
   const lower = voiced.toLowerCase();
   const named = titles
     .map((title) => title.trim())
     .filter((title) => title.length >= 2 && lower.includes(title.toLowerCase()));
-  if (named.length === 0) return [...pages];
+  if (named.length === 0) return located;
   const allowed = new Set(named.map((title) => title.toLowerCase()));
-  return pages.filter((page) => allowed.has(page.title.trim().toLowerCase()));
+  return pagesForNamedVenue(
+    voiced,
+    located.filter((page) => allowed.has(page.title.trim().toLowerCase())),
+  );
 }
 
 /**
@@ -36,13 +46,14 @@ export function pagesForNamedFind(
  */
 export function attachUnpricedFindPage(
   voiced: string,
-  pages: readonly { ref: string; url: string; title: string }[],
+  pages: readonly FindPage[],
   titles: readonly string[],
   previouslySent: readonly string[] = [],
+  lines: readonly string[] = [],
 ): string {
   if (/[?\uFF1F\u061F]/u.test(voiced)) return voiced;
   if (pages.some((page) => page.url && voiced.includes(page.url))) return voiced;
-  const allowed = pagesForUnpricedAttach(voiced, pages, titles, previouslySent);
+  const allowed = pagesForUnpricedAttach(voiced, pages, titles, previouslySent, lines);
   const urls = allowed
     .map((page) => absoluteHttpsUrl(page.url))
     .filter((url): url is string => Boolean(url));
@@ -59,31 +70,33 @@ export function attachUnpricedFindPage(
  */
 function pagesForUnpricedAttach(
   voiced: string,
-  pages: readonly { ref: string; url: string; title: string }[],
+  pages: readonly FindPage[],
   titles: readonly string[],
   previouslySent: readonly string[],
-): { ref: string; url: string; title: string }[] {
+  lines: readonly string[],
+): FindPage[] {
+  const located = pagesWithFindVenues(pages, lines);
   const lower = voiced.toLowerCase();
   const named = titles
     .map((title) => title.trim())
     .filter((title) => title.length >= 2 && lower.includes(title.toLowerCase()));
-  if (named.length > 0) return pagesForNamedFind(voiced, pages, titles);
+  if (named.length > 0) return pagesForNamedFind(voiced, located, titles);
   const cited = [...voiced.matchAll(REF_MARKER)]
     .map((match) => match[1]?.toLowerCase() ?? '')
     .filter((ref) => ref.length > 0);
   if (cited.length > 0) {
     const wanted = new Set(cited);
-    return pages.filter((page) => wanted.has(page.ref.toLowerCase()));
+    return located.filter((page) => wanted.has(page.ref.toLowerCase()));
   }
-  const offered = previouslyOfferedPages(pages, previouslySent);
+  const offered = previouslyOfferedPages(located, previouslySent);
   if (offered.length > 0) return offered;
-  return pages.length === 1 ? [...pages] : [];
+  return located.length === 1 ? [...located] : [];
 }
 
 function previouslyOfferedPages(
-  pages: readonly { ref: string; url: string; title: string }[],
+  pages: readonly FindPage[],
   previouslySent: readonly string[],
-): { ref: string; url: string; title: string }[] {
+): FindPage[] {
   for (let index = previouslySent.length - 1; index >= 0; index -= 1) {
     const body = previouslySent[index] ?? '';
     const hits = pages
@@ -99,25 +112,25 @@ function previouslyOfferedPages(
 /** Cite a named class, then place only the pages that belong to the class named. */
 export function attachFindPages(
   voiced: string,
-  pages: readonly { ref: string; url: string; title: string }[],
+  pages: readonly FindPage[],
   titles: readonly string[] = pages.map((page) => page.title),
+  lines: readonly string[] = [],
 ): string {
-  const allowed = pagesForNamedFind(voiced, pages, titles);
+  const allowed = pagesForNamedFind(voiced, pages, titles, lines);
   return attachCitedFindPages(citeNamedFindPages(voiced, allowed), allowed);
 }
 
-export function citeNamedFindPages(
-  voiced: string,
-  pages: readonly { ref: string; url: string; title: string }[],
-): string {
+export function citeNamedFindPages(voiced: string, pages: readonly FindPage[]): string {
   let next = voiced;
   const lower = () => next.toLowerCase();
+  const venueNamed = pages.some((page) => page.venue && replyNamesVenue(lower(), page.venue));
   for (const page of pages) {
     const title = page.title.trim();
     const ref = page.ref.trim();
     if (title.length < 2 || !/^link-[0-9a-f]{6}$/i.test(ref)) continue;
     if (lower().includes(`[${ref.toLowerCase()}]`)) continue;
     if (!lower().includes(title.toLowerCase())) continue;
+    if (venueNamed && !(page.venue && replyNamesVenue(lower(), page.venue))) continue;
     const paragraphs = next.split(BLANK_LINE);
     const at = paragraphs.findIndex((paragraph) =>
       paragraph.toLowerCase().includes(title.toLowerCase()),
@@ -127,6 +140,40 @@ export function citeNamedFindPages(
     next = paragraphs.join('\n\n');
   }
   return next;
+}
+
+/** Venue lives on the stored find line, keyed by the same ref as the page. */
+function pagesWithFindVenues(pages: readonly FindPage[], lines: readonly string[]): FindPage[] {
+  const venues = new Map<string, string>();
+  for (const line of lines) {
+    try {
+      const parsed = JSON.parse(line) as { ref?: unknown; venue?: unknown };
+      const ref = typeof parsed.ref === 'string' ? parsed.ref.trim().toLowerCase() : '';
+      const venue = typeof parsed.venue === 'string' ? parsed.venue.trim() : '';
+      if (ref && venue) venues.set(ref, venue);
+    } catch {
+      // A line that is not fields has no venue of its own.
+    }
+  }
+  return pages.map((page) => {
+    const venue = page.venue?.trim() || venues.get(page.ref.trim().toLowerCase());
+    return venue ? { ...page, venue } : { ...page };
+  });
+}
+
+function pagesForNamedVenue(voiced: string, pages: readonly FindPage[]): FindPage[] {
+  const lower = voiced.toLowerCase();
+  const named = pages.filter((page) => page.venue && replyNamesVenue(lower, page.venue));
+  if (named.length === 0) return [...pages];
+  return named;
+}
+
+function replyNamesVenue(lowerVoiced: string, venue: string): boolean {
+  const full = venue.trim().toLowerCase();
+  if (full.length < 2) return false;
+  if (lowerVoiced.includes(full)) return true;
+  const stem = full.replace(VENUE_SUFFIX, '').trim();
+  return stem.length >= 2 && stem !== full && lowerVoiced.includes(stem);
 }
 
 export function attachCitedFindPages(

@@ -4366,9 +4366,9 @@ function placeFindPages(
   parentWords: string,
   previouslySent: readonly string[] = [],
 ): string {
-  const placed = attachFindPages(voiced, pages, findTitles(lines));
+  const placed = attachFindPages(voiced, pages, findTitles(lines), lines);
   if (!findHasNoPrice(lines) || !/[?\uFF1F\u061F]/u.test(parentWords)) return placed;
-  return attachUnpricedFindPage(placed, pages, findTitles(lines), previouslySent);
+  return attachUnpricedFindPage(placed, pages, findTitles(lines), previouslySent, lines);
 }
 
 function priorOutboundBodies(transcript: readonly { direction: string; body: string }[]): string[] {

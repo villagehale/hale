@@ -53,6 +53,41 @@ describe('attachCitedFindPages', () => {
     );
   });
 
+  it('attaches only the named venue page when two finds share a class title', () => {
+    const stLawrence = {
+      ref: 'link-a1b2c3',
+      url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/guardian-swim-1/223218?locale=en-US',
+      title: 'Guardian Swim 1',
+    };
+    const mattyEckler = {
+      ref: 'link-d4e5f6',
+      url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/guardian-swim-1/215113?locale=en-US',
+      title: 'Guardian Swim 1',
+    };
+    const lines = [
+      JSON.stringify({
+        name: 'Guardian Swim 1',
+        venue: 'St. Lawrence Cmty Rec Centre',
+        ref: stLawrence.ref,
+      }),
+      JSON.stringify({
+        name: 'Guardian Swim 1',
+        venue: 'Matty Eckler Cmty Rec Centre',
+        ref: mattyEckler.ref,
+      }),
+    ];
+    const voiced = 'Matty Eckler Guardian Swim 1 is the Sunday class that fits.\n\nWant that one?';
+    const sent = attachFindPages(
+      voiced,
+      [stLawrence, mattyEckler],
+      ['Guardian Swim 1', 'Guardian Swim 1'],
+      lines,
+    );
+    expect(sent).toContain(mattyEckler.url);
+    expect(sent).not.toContain(stLawrence.url);
+    expect(sent).toContain('Matty Eckler Guardian Swim 1 is the Sunday class that fits.');
+  });
+
   it('does not attach another class page when the reply names a different class', () => {
     const vancouver = 'City of Vancouver Community Centre Day Camps';
     const grouse = {
