@@ -38,6 +38,15 @@ const SWIM_KEYWORDS = ['Ultra Swim', 'Guardian Swim'] as const;
 const SKATE_TITLES = ['Leisure Skate: Child with Caregiver', 'Leisure Skate'] as const;
 const MAX_PICKS = 3;
 const FETCH_MS = 8_000;
+/** Drop-in CKAN pages. Leisure Skate is 2240 rows, past the first page of 80. */
+const DROP_IN_PAGE_SIZE = 80;
+/** Pages after the first are read together, matching the keyword catalog. */
+const DROP_IN_PAGE_BATCH = 8;
+/**
+ * Stop a drop-in title that never returns a short page. 40 pages of 80 is
+ * past the live Leisure Skate catalog.
+ */
+const DROP_IN_PAGE_CAP = 40;
 /** ActiveNet ignores a larger page, so a keyword read walks pages of 20. */
 const KEYWORD_PAGE_SIZE = 20;
 /** Pages after the first are read together. Eight matches the old sequential cap. */
@@ -1140,13 +1149,51 @@ function defaultTorontoRecClient(signal?: AbortSignal): TorontoRecClient {
       return Array.isArray(items) ? items : [];
     },
     dropIn: async (courseTitle) => {
-      const url = new URL(CKAN);
-      url.searchParams.set('resource_id', DROP_IN_RESOURCE);
-      url.searchParams.set('limit', '80');
-      url.searchParams.set('filters', JSON.stringify({ 'Course Title': courseTitle }));
-      const payload = await readJson(url.toString());
-      const records = (payload as { result?: { records?: DropInRecord[] } }).result?.records;
-      return Array.isArray(records) ? records : [];
+      const readPage = async (
+        offset: number,
+      ): Promise<{ records: DropInRecord[]; total: number | null }> => {
+        const url = new URL(CKAN);
+        url.searchParams.set('resource_id', DROP_IN_RESOURCE);
+        url.searchParams.set('limit', String(DROP_IN_PAGE_SIZE));
+        url.searchParams.set('offset', String(offset));
+        url.searchParams.set('filters', JSON.stringify({ 'Course Title': courseTitle }));
+        const payload = await readJson(url.toString(), signal ? { signal } : undefined);
+        const result = (payload as { result?: { records?: DropInRecord[]; total?: number } })
+          .result;
+        const records = Array.isArray(result?.records) ? result.records : [];
+        const total = typeof result?.total === 'number' ? result.total : null;
+        return { records, total };
+      };
+      const first = await readPage(0);
+      const records = [...first.records];
+      if (first.records.length < DROP_IN_PAGE_SIZE) return records;
+      if (first.total !== null && records.length >= first.total) return records;
+      let offset = first.records.length;
+      let pagesRead = 1;
+      while (pagesRead < DROP_IN_PAGE_CAP) {
+        if (first.total !== null && records.length >= first.total) break;
+        const batch: number[] = [];
+        for (
+          let index = 0;
+          index < DROP_IN_PAGE_BATCH && pagesRead + batch.length < DROP_IN_PAGE_CAP;
+          index += 1
+        ) {
+          const nextOffset = offset + index * DROP_IN_PAGE_SIZE;
+          if (first.total !== null && nextOffset >= first.total) break;
+          batch.push(nextOffset);
+        }
+        if (batch.length === 0) break;
+        const pages = await Promise.all(batch.map((pageOffset) => readPage(pageOffset)));
+        let stop = false;
+        for (const page of pages) {
+          records.push(...page.records);
+          pagesRead += 1;
+          if (page.records.length < DROP_IN_PAGE_SIZE) stop = true;
+        }
+        if (stop) break;
+        offset += batch.length * DROP_IN_PAGE_SIZE;
+      }
+      return records;
     },
     location: async (id) => {
       const url = new URL(CKAN);

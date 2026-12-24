@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import artFixture from './fixtures/toronto-activenet-art.json';
 import musicFixture from './fixtures/toronto-activenet-music.json';
 import registeredSkateFixture from './fixtures/toronto-activenet-skate.json';
@@ -48,7 +48,30 @@ const QUERY = {
   today: `${TODAY} (Tuesday)`,
 };
 
+const DROP_IN_RESOURCE = 'c99ec04f-4540-482c-9ee4-efb38774eab4';
+const LOCATION_RESOURCE = 'f23ac1ad-6f46-4b59-811f-eb34be9b1f7a';
+
+function leisureSkateRow(locationId: number, lastDate = '2027-01-03'): DropInRecord {
+  return {
+    'Location ID': locationId,
+    'Course Title': 'Leisure Skate',
+    'Age Min': '0',
+    'Age Max': 'None',
+    'Start Hour': 14,
+    'Start Minute': 0,
+    'End Hour': 15,
+    'End Min': 0,
+    'First Date': '2026-12-12',
+    'Last Date': lastDate,
+    DayOftheWeek: 'Saturday',
+  };
+}
+
 describe('City of Toronto recreation catalogs', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('drops a caregiver class whose band ends before a four-year-old', () => {
     const underFour = {
       ...(swimFixture.items as ActiveNetItem[])[0],
@@ -969,6 +992,80 @@ describe('City of Toronto recreation catalogs', () => {
     );
     expect(read.status).toBe('picks');
     expect(read.picks?.map((pick) => pick.name)).toEqual(['July Day Camp']);
+  });
+
+  it('keeps a downtown rink that sits past the first 80 Leisure Skate rows', async () => {
+    const farHalls = [568, 3493, 2155, 537];
+    const firstPage = Array.from({ length: 80 }, (_, index) =>
+      leisureSkateRow(farHalls[index % farHalls.length] ?? 568),
+    );
+    const laterHall = leisureSkateRow(1089);
+    const leisureSkate = [...firstPage, laterHall];
+    const hallNames: Record<number, string> = {
+      568: 'Downsview Arena',
+      3493: 'Scarborough Arena Gardens',
+      2155: 'Albert Campbell Square',
+      537: 'Centennial Recreation Centre',
+      1089: 'Nathan Phillips Square',
+    };
+    const offsets: number[] = [];
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      const href =
+        typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const url = new URL(href);
+      const resource = url.searchParams.get('resource_id');
+      const filters = JSON.parse(url.searchParams.get('filters') ?? '{}') as Record<
+        string,
+        unknown
+      >;
+      if (resource === DROP_IN_RESOURCE) {
+        const title = String(filters['Course Title'] ?? '');
+        const offset = Number(url.searchParams.get('offset') ?? 0);
+        const limit = Number(url.searchParams.get('limit') ?? 80);
+        if (title === 'Leisure Skate') offsets.push(offset);
+        const rows = title === 'Leisure Skate' ? leisureSkate : [];
+        return {
+          ok: true,
+          json: async () => ({
+            result: { records: rows.slice(offset, offset + limit), total: rows.length },
+          }),
+        };
+      }
+      if (resource === LOCATION_RESOURCE) {
+        const id = Number(filters['Location ID']);
+        const name = hallNames[id];
+        return {
+          ok: true,
+          json: async () => ({
+            result: { records: name ? [{ 'Location ID': id, 'Location Name': name }] : [] },
+          }),
+        };
+      }
+      throw new Error(`unexpected toronto rec fetch ${url.pathname}`);
+    });
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'leisure skate', today: `${TODAY} (Tuesday)` },
+      {
+        ageMonths: SIX,
+        program: 'skate',
+        near: 'downtown',
+        locate: async (label) => {
+          if (label === 'downtown') return { lat: 43.653, lng: -79.383 };
+          if (label === 'Nathan Phillips Square') return { lat: 43.6525, lng: -79.3834 };
+          if (label === 'Downsview Arena') return { lat: 43.742, lng: -79.478 };
+          if (label === 'Scarborough Arena Gardens') return { lat: 43.715, lng: -79.257 };
+          if (label === 'Albert Campbell Square') return { lat: 43.773, lng: -79.257 };
+          if (label === 'Centennial Recreation Centre') return { lat: 43.782, lng: -79.15 };
+          return null;
+        },
+      },
+    );
+    expect(offsets.some((offset) => offset >= 80)).toBe(true);
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks.length).toBeLessThanOrEqual(3);
+    expect(read.picks.map((pick) => pick.venue)).toContain('Nathan Phillips Square');
+    expect(read.picks[0]?.venue).toBe('Nathan Phillips Square');
   });
 
   it('falls through to web search when the catalog cannot be read', async () => {
