@@ -34,7 +34,9 @@ export type PlanReplyMoment =
   | 'refused'
   | 'run_finished'
   | 'pending_approval'
-  | 'pending_approval_closed';
+  | 'pending_approval_closed'
+  | 'updated'
+  | 'price_change';
 
 export interface PlanReplySession {
   label: string;
@@ -141,6 +143,12 @@ export const SIGNUP_PENDING_APPROVAL_REPLY_SKILL = 'signup-pending-approval-repl
  * and the first-person stops live.
  */
 export const SIGNUP_PLAN_THIS_TURN_SKILL = 'signup-plan-this-turn';
+/**
+ * VIL-976 · a child or session change on a signup already underway, and the re-ask
+ * when that change moves the price. Loaded only for those two moments, so every
+ * other request stays byte-identical.
+ */
+export const SIGNUP_PLAN_CHANGE_SKILL = 'signup-plan-change';
 export const SIGNUP_PLAN_REPLY_TOOL = 'signup_plan_reply';
 export const SIGNUP_PLAN_REPLY_TOOL_DESCRIPTION =
   'Write the one text the parent sees about this registration plan.';
@@ -450,6 +458,11 @@ export function planReplyUsesPendingSkill(facts: PlanReplyFacts): boolean {
   return facts.moment === 'pending_approval' || facts.moment === 'pending_approval_closed';
 }
 
+/** A mid-signup change and its price re-ask. Every other request is unchanged. */
+export function planReplyUsesChangeSkill(facts: PlanReplyFacts): boolean {
+  return facts.moment === 'updated' || facts.moment === 'price_change';
+}
+
 const FIRST_PERSON_STOPS: ReadonlySet<string> = new Set([
   'cart_mismatch',
   'age_unconfirmed',
@@ -491,6 +504,9 @@ export async function planReplySystem(
   }
   if (planReplyUsesThisTurnSkill(facts)) {
     system = `${system}\n\n${(await loadCronSkill(SIGNUP_PLAN_THIS_TURN_SKILL)).instructions}`;
+  }
+  if (planReplyUsesChangeSkill(facts)) {
+    system = `${system}\n\n${(await loadCronSkill(SIGNUP_PLAN_CHANGE_SKILL)).instructions}`;
   }
   return system;
 }
