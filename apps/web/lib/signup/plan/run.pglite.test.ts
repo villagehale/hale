@@ -3180,7 +3180,12 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
   // A browser that says its solver is off is not let go on. A 422 on create is an API error.
   it.each<['solver_off' | 'create_unprocessable', string, string[], string]>([
     ['solver_off', '', ['registration_captcha_solver'], 'captcha_solver'],
-    ['solver_off', 'true', ['registration_run_unread', 'registration_captcha_solver'], 'captcha_solver'],
+    [
+      'solver_off',
+      'true',
+      ['registration_run_unread', 'registration_captcha_solver'],
+      'captcha_solver',
+    ],
     ['create_unprocessable', '', [], 'api_error'],
     ['create_unprocessable', 'true', [], 'api_error'],
   ])(
@@ -3904,7 +3909,7 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
     expect(await arm('true', false)).toEqual({ charged: 'nothing', seasonUsed: 0 });
   });
 
-  it('a claim whose run id was never stored is not run again, and the next yes is held unpaid; off, it is run again and paid for', async () => {
+  it('a claim whose run id was never stored is not run again, and the next yes is held unpaid', async () => {
     const arm = async (flag: string, claimed: boolean) => {
       vi.stubEnv(HARDENING, flag);
       // An arm whose cart went to the parent keeps its allowance: each arm starts with the reserve free.
@@ -3935,16 +3940,18 @@ describe('a first run that may have paid (BROWSER_USE_SIGNUP_HARDENING_ENABLED)'
       };
     };
 
-    // Off, the claim is run again, and no card pays without the hardening flag (VIL-871).
-    const off = await arm('', true);
-    expect(off).toMatchObject({ created: [PLAN_SKILL], told: ['nothing'], paged: false });
-    expect(await arm('true', true)).toMatchObject({
+    // No run or session id: the order cannot be read, so the claim is not retried.
+    const unread = {
       ended: { outcome: 'needs_human', detail: 'unconfirmed', notice: 'sent' },
       told: ['unknown'],
       created: [],
+      nextEnded: { detail: 'prior_charge_unknown' },
+    };
+    expect(await arm('', true)).toMatchObject({ ...unread, paged: false });
+    expect(await arm('true', true)).toMatchObject({
+      ...unread,
       paged: true,
       stays: { allowance: HELD, seasonUsed: 1 },
-      nextEnded: { detail: 'prior_charge_unknown' },
       nextCreated: [PLAN_SKILL],
     });
     // A plan no sweep had claimed has no earlier run.
@@ -4402,7 +4409,7 @@ describe('the month cap on registrations (VIL-870)', () => {
   });
 
   it.each([
-    ['off', '', 2],
+    ['off', '', 1],
     ['hardened', 'true', 1],
   ])(
     'a plan whose sweep died after it reserved keeps that reservation when it is picked up; %s',
@@ -4434,9 +4441,6 @@ describe('the month cap on registrations (VIL-870)', () => {
         sessionId: null,
         settled: false,
       });
-      if (reservations === 2) {
-        expect(rows[1]).toEqual({ costUsd: PAID.sessionCostUsd, sessionId: null, settled: true });
-      }
     },
   );
 });

@@ -27,6 +27,7 @@ import {
   ensureProfile,
   failure,
   parentTakesOverLiveView,
+  readBrowserUseConfirmation,
   secretBindingsFor,
   settleBrowser,
   signupFacts,
@@ -510,6 +511,66 @@ function planResult(
   return { ...base, outcome, detail, choiceIndex, charged: 'nothing' };
 }
 
+/**
+ * What a dropped signup left at the provider. `succeeded` is a confirmation Hale read.
+ * `not_submitted` is a page that is not a confirmation. Anything Hale could not read is
+ * `unknown`: a retry then would submit or pay twice.
+ */
+type DroppedOrder =
+  | { kind: 'succeeded'; confirmationNumber: string }
+  | { kind: 'not_submitted' }
+  | { kind: 'unknown' };
+
+async function readDroppedOrder(
+  deps: BrowserUseEngineDeps,
+  resume: { runId: string | null; sessionId: string | null; browserId: string | null },
+): Promise<DroppedOrder> {
+  if (resume.runId) {
+    try {
+      const summary = await deps.api.getRun(resume.runId);
+      const paid = parsePaymentOutput(summary.output);
+      if (paid?.outcome === 'paid' && paid.confirmation_number) {
+        return { kind: 'succeeded', confirmationNumber: paid.confirmation_number };
+      }
+    } catch {
+      // The run may be gone with the browser. The session page is the next read.
+    }
+  }
+  if (!resume.sessionId) return { kind: 'unknown' };
+  try {
+    const read = await readBrowserUseConfirmation(
+      { sessionId: resume.sessionId, browserId: resume.browserId },
+      deps,
+    );
+    if (read.outcome === 'confirmed' && read.confirmationNumber) {
+      return { kind: 'succeeded', confirmationNumber: read.confirmationNumber };
+    }
+    if (read.outcome === 'not_confirmed') return { kind: 'not_submitted' };
+    return { kind: 'unknown' };
+  } catch {
+    return { kind: 'unknown' };
+  }
+}
+
+async function reportDroppedOrder(
+  input: Pick<BrowserUsePlanInput, 'onStep'>,
+  resume: { runId: string | null; sessionId: string | null },
+  order: Exclude<DroppedOrder, { kind: 'not_submitted' }>,
+): Promise<BrowserUsePlanResult> {
+  const ids = { runId: resume.runId, sessionId: resume.sessionId };
+  if (order.kind === 'succeeded') {
+    return reportPayment(input, {
+      ...planResult(failure('needs_human', 'none', ids), 'completed', 'none', null),
+      confirmationNumber: order.confirmationNumber,
+      liveViewUrl: null,
+    });
+  }
+  return reportPayment(input, {
+    ...planResult(failure('needs_human', 'none', ids), 'needs_human', 'unconfirmed', null),
+    confirmationNumber: null,
+  });
+}
+
 export function runBrowserUsePlanSignup(
   input: BrowserUsePlanInput,
   deps: BrowserUseEngineDeps,
@@ -644,7 +705,20 @@ async function drivePlan(
     input.binding ? BOUND_PLAN_OUTPUT_SCHEMA : BROWSER_USE_PLAN_OUTPUT_SCHEMA,
   );
   let runId: string | null = input.resume?.runId ?? null;
+  // A later sweep picking up a signup whose browser dropped checks the order before any retry.
+  const droppedSignup =
+    input.resume?.phase === 'signup' && !input.takeoverResume ? input.resume : null;
+  let dropRetryLeft = droppedSignup !== null;
   try {
+    if (droppedSignup && (!runId || droppedSignup.reviewStarted)) {
+      const order = await readDroppedOrder(deps, droppedSignup);
+      if (order.kind !== 'not_submitted') {
+        return reportDroppedOrder(input, droppedSignup, order);
+      }
+      dropRetryLeft = false;
+      runId = null;
+      tracker.runId = null;
+    }
     if (!runId && input.takeoverResume) {
       const resume = input.takeoverResume;
       // Tracked before anything can throw, so a throw still stops the parent's browser.
@@ -716,7 +790,7 @@ async function drivePlan(
       });
     }
 
-    const waited = await waitForRunUntil(deps, runId, input.waitUntil.getTime(), tracker);
+    let waited = await waitForRunUntil(deps, runId, input.waitUntil.getTime(), tracker);
     if (waited.kind === 'timeout') {
       return {
         outcome: 'checkpointed',
@@ -728,6 +802,93 @@ async function drivePlan(
           ...takeoverMark,
         },
       };
+    }
+    if (waited.status === 'failed' || waited.status === 'cancelled') {
+      if (dropRetryLeft && droppedSignup) {
+        dropRetryLeft = false;
+        const order = await readDroppedOrder(deps, {
+          runId,
+          sessionId: tracker.sessionId ?? droppedSignup.sessionId,
+          browserId: tracker.browserId ?? droppedSignup.browserId,
+        });
+        if (order.kind !== 'not_submitted') {
+          return reportDroppedOrder(
+            input,
+            { runId, sessionId: tracker.sessionId ?? droppedSignup.sessionId },
+            order,
+          );
+        }
+        // The order did not go through: one new run, then this sweep does not retry again.
+        runId = null;
+        tracker.runId = null;
+      } else {
+        const summary = await deps.api.getRun(runId);
+        const ids = {
+          runId,
+          sessionId: summary.sessionId || tracker.sessionId || null,
+          costUsd: summary.totalCostUsd,
+        };
+        const stop = (
+          outcome: PlanEngineOutcome,
+          detail: PlanEngineDetail,
+          choice: number | null = null,
+        ) => planResult(failure('error', 'none', ids), outcome, detail, choice);
+        const detail = waited.status === 'failed' ? 'run_failed' : 'run_cancelled';
+        return browserUseSignupHardeningEnabled()
+          ? reportPayment(input, stop('error', detail))
+          : stop('error', detail);
+      }
+    }
+    if (!runId) {
+      const profile = await ensureProfile(input, deps);
+      if (!profile.ok)
+        return planResult(
+          failure(profile.outcome, profile.detail),
+          profile.outcome,
+          profile.detail,
+          null,
+        );
+      const task = taskWithFacts(await runSkill(), planFacts(input));
+      tracker.runAttempted = true;
+      const run = await deps.api.createRun({
+        task,
+        outputSchema,
+        ...signupRunModel(),
+        browserSettings: withPaymentHandoffBrowser(
+          {
+            profileId: profile.profileId,
+            record: false,
+            proxyCountryCode: input.proxyCountryCode ?? null,
+          },
+          input.familyId,
+        ),
+        keepAlive: CHECKOUT_KEEP_ALIVE_SECONDS,
+        agentmail: false,
+        maxCostUsd: SIGNUP_RUN_MAX_COST_USD,
+        ...(secretBindingsFor(input) ? { secretBindings: secretBindingsFor(input) } : {}),
+      });
+      runId = run.id;
+      tracker.runId = run.id;
+      tracker.sessionId = run.sessionId || null;
+      await input.onCheckpoint({
+        phase: 'signup',
+        runId,
+        sessionId: tracker.sessionId,
+        browserId: null,
+      });
+      waited = await waitForRunUntil(deps, runId, input.waitUntil.getTime(), tracker);
+      if (waited.kind === 'timeout') {
+        return {
+          outcome: 'checkpointed',
+          resume: {
+            phase: 'signup',
+            runId,
+            sessionId: tracker.sessionId ?? null,
+            browserId: tracker.browserId,
+            ...takeoverMark,
+          },
+        };
+      }
     }
     const summary = await deps.api.getRun(runId);
     let ids = {
@@ -1460,7 +1621,15 @@ async function resumePayment(
     holdExpiresAt: paying.holdExpiresAt ? new Date(paying.holdExpiresAt) : null,
   };
   // A sweep died between storing `paying` and storing the run id: a payment run may exist.
-  if (!paying.runId) return reportPayment(input, { ...checkout, detail: 'unconfirmed' });
+  // Read the confirmation before treating that as unread: a finished order is reported,
+  // and a page that is not a confirmation still never pays again.
+  if (!paying.runId) {
+    const order = await readDroppedOrder(deps, paying);
+    if (order.kind === 'succeeded') {
+      return reportDroppedOrder(input, paying, order);
+    }
+    return reportPayment(input, { ...checkout, detail: 'unconfirmed' });
+  }
   return awaitPayment(input, deps, tracker, checkout, { ...paying, runId: paying.runId });
 }
 
@@ -1532,7 +1701,17 @@ async function awaitPayment(
     const liveViewUrl = waited.liveViewUrl ?? checkout.liveViewUrl;
     const summary = await deps.api.getRun(runId);
     const costUsd = sumCost(checkout.costUsd, summary.totalCostUsd);
-    if (waited.status !== 'completed') return handsOn('run_failed', { liveViewUrl, costUsd });
+    if (waited.status !== 'completed') {
+      const order = await readDroppedOrder(deps, {
+        runId,
+        sessionId: tracker.sessionId ?? paying.sessionId,
+        browserId: tracker.browserId ?? paying.browserId,
+      });
+      if (order.kind === 'succeeded') {
+        return reportDroppedOrder(input, { runId, sessionId: paying.sessionId }, order);
+      }
+      return handsOn('run_failed', { liveViewUrl, costUsd });
+    }
     const output = parsePaymentOutput(summary.output);
     if (!output) return handsOn('unreadable_output', { liveViewUrl, costUsd });
     if (output.outcome === 'paid' && paying.cartTotalCents === 0) {

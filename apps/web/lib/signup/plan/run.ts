@@ -1909,15 +1909,31 @@ async function runOnePlan(
     if (asked) return asked;
     return handBack('no_provider_session', 'needs_login');
   }
-  // VIL-825. An earlier sweep claimed this plan and stored no run's id: a run that nobody can
-  // read or cancel may exist. Hardened, no other is created beside it. So too for the turn after
-  // a takeover that an earlier sweep set out to start and never stored (VIL-718, VIL-897).
-  if (
-    plan.resume !== null &&
-    (held === null || parked?.queuedAt !== undefined) &&
-    browserUseSignupHardeningEnabled()
-  ) {
+  // VIL-718, VIL-897. A takeover turn an earlier sweep set out to start and never stored is
+  // not queued again. Hardened, that unread turn is unconfirmed.
+  if (parked?.queuedAt !== undefined && browserUseSignupHardeningEnabled()) {
     return handBack('unconfirmed');
+  }
+  // A later sweep of a claim whose run id and session were never stored cannot read the
+  // order. Retrying would submit or pay twice, so the plan ends unconfirmed.
+  const unreadSignup = !held && plan.resume?.phase === 'signup' ? plan.resume : null;
+  if (unreadSignup && unreadSignup.runId === null && unreadSignup.sessionId === null) {
+    console.info(
+      { offerId: plan.offerId },
+      'signup plans: dropped claim has no run or session to read; not retried',
+    );
+    if (browserUseSignupHardeningEnabled()) await pageRunUnread('unconfirmed');
+    return end({
+      outcome: 'needs_human',
+      detail: 'unconfirmed',
+      choiceIndex: null,
+      cartTotalCents: null,
+      amountChargedCents: null,
+      charged: 'unknown',
+      confirmationNumber: null,
+      liveViewUrl: null,
+      holdExpiresAt: null,
+    });
   }
   // A saved password is bound into the browser when its run is created, and only a skill
   // sentence clears it from the page, so that browser is never handed over by link. A later
@@ -2076,7 +2092,9 @@ async function runOnePlan(
       onStep,
       onConfirmed,
       // A takeover token's run is over: the parent's done picks up its session instead.
-      resume: parked ? null : held,
+      // A claim that stored a session and no run id is a drop: the engine reads the order
+      // before it starts another run.
+      resume: parked ? null : (held ?? unreadSignup),
       takeover: mayOfferTakeover,
       takeoverResume: parked?.doneAt
         ? {
