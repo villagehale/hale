@@ -38,15 +38,59 @@ export function attachUnpricedFindPage(
   voiced: string,
   pages: readonly { ref: string; url: string; title: string }[],
   titles: readonly string[],
+  previouslySent: readonly string[] = [],
 ): string {
   if (/[?\uFF1F\u061F]/u.test(voiced)) return voiced;
   if (pages.some((page) => page.url && voiced.includes(page.url))) return voiced;
-  const allowed = pagesForNamedFind(voiced, pages, titles);
+  const allowed = pagesForUnpricedAttach(voiced, pages, titles, previouslySent);
   const urls = allowed
     .map((page) => absoluteHttpsUrl(page.url))
     .filter((url): url is string => Boolean(url));
   if (urls.length === 0) return voiced;
   return [voiced.trim(), ...urls].join('\n\n');
+}
+
+/**
+ * A named reply keeps only that find's page. A reply that cites one ref keeps
+ * only that page. A reply that names no camp and cites no ref gets only the
+ * class page Hale already sent for the camp just offered, never every current
+ * find page.
+ */
+function pagesForUnpricedAttach(
+  voiced: string,
+  pages: readonly { ref: string; url: string; title: string }[],
+  titles: readonly string[],
+  previouslySent: readonly string[],
+): { ref: string; url: string; title: string }[] {
+  const lower = voiced.toLowerCase();
+  const named = titles
+    .map((title) => title.trim())
+    .filter((title) => title.length >= 2 && lower.includes(title.toLowerCase()));
+  if (named.length > 0) return pagesForNamedFind(voiced, pages, titles);
+  const cited = [...voiced.matchAll(REF_MARKER)]
+    .map((match) => match[1]?.toLowerCase() ?? '')
+    .filter((ref) => ref.length > 0);
+  if (cited.length > 0) {
+    const wanted = new Set(cited);
+    return pages.filter((page) => wanted.has(page.ref.toLowerCase()));
+  }
+  return previouslyOfferedPages(pages, previouslySent);
+}
+
+function previouslyOfferedPages(
+  pages: readonly { ref: string; url: string; title: string }[],
+  previouslySent: readonly string[],
+): { ref: string; url: string; title: string }[] {
+  for (let index = previouslySent.length - 1; index >= 0; index -= 1) {
+    const body = previouslySent[index] ?? '';
+    const hits = pages
+      .map((page) => ({ page, at: body.lastIndexOf(page.url) }))
+      .filter((hit) => hit.page.url.length > 0 && hit.at >= 0)
+      .sort((left, right) => left.at - right.at);
+    const offered = hits.at(-1)?.page;
+    if (offered) return [offered];
+  }
+  return [];
 }
 
 /** Cite a named class, then place only the pages that belong to the class named. */

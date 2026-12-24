@@ -93,6 +93,54 @@ describe('attachCitedFindPages', () => {
     ).toBe("City of Vancouver Community Centre Day Camps have no price posted yet.");
   });
 
+
+  it('adds only the previously offered camp page when an unpriced reply names no camp', () => {
+    const science = {
+      ref: 'link-e0b2c8',
+      url: 'https://www.scienceworld.ca/summer-camps/',
+      title: 'Science World Summer Science Camps',
+    };
+    const ymca = {
+      ref: 'link-5caec7',
+      url: 'https://www.ymcabc.ca/child-care/licensed-day-camp',
+      title: 'YMCA BC Licensed Day Camps',
+    };
+    const sent = attachUnpricedFindPage(
+      'Neither camp lists a price yet.',
+      [ymca, science],
+      [ymca.title, science.title],
+      [
+        'Science World Summer Science Camps fit Grades 1-8.',
+        science.url,
+      ],
+    );
+    expect(sent).toBe(['Neither camp lists a price yet.', science.url].join('\n\n'));
+    expect(sent).not.toContain(ymca.url);
+  });
+
+  it('keeps only the cited page when an unpriced reply cites one ref', () => {
+    const science = {
+      ref: 'link-e0b2c8',
+      url: 'https://www.scienceworld.ca/summer-camps/',
+      title: 'Science World Summer Science Camps',
+    };
+    const ymca = {
+      ref: 'link-5caec7',
+      url: 'https://www.ymcabc.ca/child-care/licensed-day-camp',
+      title: 'YMCA BC Licensed Day Camps',
+    };
+    const voiced = "Prices aren't posted yet for those 2027 camps [link-e0b2c8].";
+    const placed = attachFindPages(voiced, [ymca, science], [ymca.title, science.title]);
+    expect(placed).toContain(science.url);
+    expect(placed).not.toContain(ymca.url);
+    expect(
+      attachUnpricedFindPage(placed, [ymca, science], [ymca.title, science.title], [ymca.url]),
+    ).toBe(placed);
+    expect(
+      attachUnpricedFindPage(voiced, [ymca, science], [ymca.title, science.title], [ymca.url]),
+    ).toBe([voiced, science.url].join('\n\n'));
+  });
+
   it('drops a marker that matches no page and leaves the sentences as written', () => {
     expect(
       attachCitedFindPages(

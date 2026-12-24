@@ -4364,10 +4364,15 @@ function placeFindPages(
   pages: readonly { ref: string; url: string; title: string }[],
   lines: readonly string[],
   parentWords: string,
+  previouslySent: readonly string[] = [],
 ): string {
   const placed = attachFindPages(voiced, pages, findTitles(lines));
   if (!findHasNoPrice(lines) || !/[?\uFF1F\u061F]/u.test(parentWords)) return placed;
-  return attachUnpricedFindPage(placed, pages, findTitles(lines));
+  return attachUnpricedFindPage(placed, pages, findTitles(lines), previouslySent);
+}
+
+function priorOutboundBodies(transcript: readonly { direction: string; body: string }[]): string[] {
+  return transcript.filter((entry) => entry.direction === 'out').map((entry) => entry.body);
 }
 
 function findTitles(lines: readonly string[]): string[] {
@@ -4933,7 +4938,13 @@ async function friendColdTurn(
       alreadyRecorded ?? (await recordInbound(database, ctx, inbound, session.transcript));
     const voiced = friendOutbound(spoken);
     if (voiced) {
-      const resolved = placeFindPages(voiced, catalogPages, lines, inbound.body);
+      const resolved = placeFindPages(
+        voiced,
+        catalogPages,
+        lines,
+        inbound.body,
+        priorOutboundBodies(session.transcript),
+      );
       const body = tookTheLink ? `${resolved}\n${familyPageUrl()}` : resolved;
       const key = tookTheLink ? COPARENT_STEP_TEMPLATE_KEY : undefined;
       await sendAndRecord(database, ctx, body, deps, recorded.transcript, key);
@@ -5109,7 +5120,15 @@ async function friendColdTurn(
   const recorded =
     alreadyRecorded ?? (await recordInbound(database, ctx, inbound, session.transcript));
   let voiced = friendOutbound(spoken);
-  if (voiced) voiced = placeFindPages(voiced, catalogPages, lines, inbound.body);
+  if (voiced) {
+    voiced = placeFindPages(
+      voiced,
+      catalogPages,
+      lines,
+      inbound.body,
+      priorOutboundBodies(session.transcript),
+    );
+  }
   const noteAskOwed = (cardPending: boolean) => {
     const owes =
       spoken.asks ||
@@ -6337,6 +6356,7 @@ async function provision(
         findPagesFrom(namedFind),
         namedFind.lines,
         inbound.body,
+        priorOutboundBodies(session.transcript),
       );
     }
     outboundBody = unseenBubble(sentBodies, outboundBody) ?? '';
