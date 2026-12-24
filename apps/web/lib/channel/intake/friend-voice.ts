@@ -1793,6 +1793,9 @@ const FLEX_QUESTION_STEPS = new Set<FriendStep>(['name_reply']);
 /** Steps where the model may say "this link": the real URL follows. `google` is VIL-721's one link. */
 const LINK_STEPS = new Set<FriendStep>(['calendar', 'email', 'google']);
 
+/** After a no, these steps still make no new connect or group-chat offer. */
+const HOLD_OFFER_STEPS = new Set<FriendStep>(['calendar', 'email', 'google', 'coparent']);
+
 export function turnsFromTranscript(
   transcript: readonly {
     direction: 'in' | 'out';
@@ -2840,6 +2843,18 @@ function questionMarks(text: string): number {
   return [...prose].filter((char) => QUESTION_MARKS.has(char)).length;
 }
 
+/** The parent wrote a question mark. The model's parentQuestion flag can miss a real ask. */
+function parentWordsAsk(words: string): boolean {
+  return questionMarks(words) > 0;
+}
+
+function parentAskedThisTurn(
+  input: Pick<FriendVoiceInput, 'parentWords'>,
+  parentAsked: boolean | undefined,
+): boolean {
+  return parentAsked === true || parentWordsAsk(input.parentWords);
+}
+
 function questionsBeyondFacts(body: string, facts: readonly string[]): number {
   const inFacts = facts.reduce((count, line) => count + questionMarks(line), 0);
   return questionMarks(body) - inFacts;
@@ -3198,26 +3213,45 @@ function findLinesHaveNoPrice(lines: readonly string[]): boolean {
   });
 }
 
-function replyHasUnpricedNextStep(body: string, lines: readonly string[]): boolean {
+const FIND_REF_CITE = /\[\s*(link-[0-9a-f]{6})\s*\]/gi;
+
+function citesFindRef(body: string, lines: readonly string[]): boolean {
+  const refs = new Set(
+    lines
+      .map((line) => findLineFields(line).ref?.toLowerCase())
+      .filter((ref): ref is string => Boolean(ref)),
+  );
+  if (refs.size === 0) return false;
+  for (const match of body.matchAll(FIND_REF_CITE)) {
+    const ref = match[1]?.toLowerCase();
+    if (ref && refs.has(ref)) return true;
+  }
+  return false;
+}
+
+function replyHasUnpricedNextStep(
+  body: string,
+  lines: readonly string[],
+  lastDitch = false,
+): boolean {
   if (/[?\uFF1F\u061F]/u.test(body)) return true;
   // A class name, or a ref the send has not turned into that camp's URL, is not
   // the page. The URL itself is the next step when the reply asks nothing.
-  return hasLinkShape(body) && lines.some((line) => Boolean(findLineFields(line).ref));
+  if (hasLinkShape(body) && lines.some((line) => Boolean(findLineFields(line).ref))) return true;
+  // Last-ditch already took the question out. The send turns a cited class ref
+  // into that camp's URL, so the ref is the page on this path only.
+  return lastDitch && citesFindRef(body, lines);
 }
 
 /** They asked, the find has no price, and the reply neither asks nor carries the class page. */
-function unpricedFindMiss(
-  body: string,
-  input: FriendVoiceInput,
-  options: JudgeOptions,
-): boolean {
+function unpricedFindMiss(body: string, input: FriendVoiceInput, options: JudgeOptions): boolean {
   if (!threadOnboardingV2Enabled() || options.parentAsked !== true) {
     return false;
   }
   if (options.allowUnpricedSend === true) return false;
   if (options.asksHalePrice === true) return false;
   if (!findLinesHaveNoPrice(input.findLines)) return false;
-  return !replyHasUnpricedNextStep(body, input.findLines);
+  return !replyHasUnpricedNextStep(body, input.findLines, options.lastDitch === true);
 }
 
 /** The answer may cross a bubble break. A question mark before it ends is asking first. */
@@ -3264,9 +3298,17 @@ export function judgeFriendReply(
   }
   const receipt =
     (options.yesToLink === true && LINK_STEPS.has(input.step)) || options.scheduleRecorded === true;
+  const parentAskedNow = parentAskedThisTurn(input, options.parentAsked);
   const answerFirst =
     (intakeKatWalkEnabled() || threadOnboardingV2Enabled()) && options.parentAsked === true;
-  const closedThis = intakeKatWalkEnabled() && options.closedThis === true;
+  // A later question is not the decline. closedThis stays for the no itself.
+  const closedThis = intakeKatWalkEnabled() && options.closedThis === true && !parentAskedNow;
+  // After a no, a connect step still asks nothing. A find answer may ask one next question.
+  const heldSetupAsk =
+    intakeKatWalkEnabled() &&
+    input.holdOffers === true &&
+    HOLD_OFFER_STEPS.has(input.step) &&
+    parentAskedNow;
   const lastDitch =
     (intakeKatWalkEnabled() || threadOnboardingV2Enabled()) && options.lastDitch === true;
   const flex =
@@ -3275,7 +3317,7 @@ export function judgeFriendReply(
   // count of one is a refusal, not a trim. name_reply may still ask one or none.
   if (lastDitch) {
     // No count: the draft says something, and a re-ask was already taken out.
-  } else if (closedThis) {
+  } else if (closedThis || heldSetupAsk) {
     if ((asked ?? 0) !== 0) return { ok: false, reason: 'question', detail: 'asks_nothing' };
   } else if (fields && receipt) {
     if (asked !== 0) return { ok: false, reason: 'question', detail: 'asks_nothing' };
@@ -4394,7 +4436,9 @@ export async function speakFriend(
                 : {}),
               ...(intakeKatWalkEnabled()
                 ? {
-                    closedThis: connectorJustClosed(capture) || input.holdOffers === true,
+                    closedThis:
+                      (connectorJustClosed(capture) || input.holdOffers === true) &&
+                      !parentAskedThisTurn(input, composed.parentQuestion === true),
                   }
                 : {}),
               ...(lastDitch ? { lastDitch: true } : {}),

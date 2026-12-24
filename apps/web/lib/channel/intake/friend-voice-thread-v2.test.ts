@@ -1295,3 +1295,117 @@ describe('lit: a class price, a last-ditch draft, and an activities retry', () =
     expect(spoken.body).not.toMatch(/What activities/);
   });
 });
+
+describe('a new question after a Google decline, and a last-ditch class ref', () => {
+  const indoorLine = JSON.stringify({
+    name: 'Tiny Gym',
+    when: 'weekday mornings',
+    ref: 'link-e7af1b',
+  });
+  const answered = 'Tiny Gym is indoors on weekday mornings.';
+  const nextAsk = 'Want reminders for that one?';
+
+  beforeEach(() => {
+    lit();
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+  });
+
+  it('accepts an answer and one next question after Google was declined', async () => {
+    const asked = blank({
+      step: 'activities',
+      parentWords: 'Anything for rainy days indoors?',
+      holdOffers: true,
+      closed: ['google'],
+      findLines: [indoorLine],
+      checklist: { ...LIT_CHECKLIST, google: true },
+    });
+    expect(
+      judgeFriendReply(`${answered}\n\n${nextAsk}`, asked, {
+        closedThis: true,
+        parentAsked: false,
+        questionAnswer: answered,
+        asksHalePrice: false,
+      }),
+    ).toEqual({ ok: true });
+
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          return {
+            reply: `${answered}\n\n${nextAsk}`,
+            asks: true,
+            parentQuestion: false,
+            questionAnswer: answered,
+            privacyScript: false,
+            droppedAsk: false,
+            tooLong: false,
+            closedAgain: false,
+            capture: { connectGoogle: false },
+            connectorsOffered: [],
+          };
+        },
+      },
+      asked,
+      { page: async () => undefined },
+    );
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body).toContain('Tiny Gym');
+    expect(spoken.body).toContain('Want reminders for that one?');
+  });
+
+  it('still lets the Google decline itself ask nothing', () => {
+    const declined = blank({
+      step: 'google',
+      parentWords: "No, that's okay for now.",
+      lastAsk: 'google',
+      checklist: LIT_CHECKLIST,
+    });
+    expect(
+      judgeFriendReply('No problem, we can leave Google for now.', declined, {
+        closedThis: true,
+        parentAsked: false,
+        offered: [],
+      }),
+    ).toEqual({ ok: true });
+    expect(
+      judgeFriendReply(`No problem, we can leave Google for now.\n\n${nextAsk}`, declined, {
+        closedThis: true,
+        parentAsked: false,
+        offered: [],
+      }),
+    ).toMatchObject({ ok: false, reason: 'question', detail: 'asks_nothing' });
+  });
+
+  it('accepts a last-ditch draft that cites a class ref and has no https yet', () => {
+    const asked = blank({
+      step: 'activities',
+      parentWords: 'Anything for rainy days indoors?',
+      findLines: [indoorLine],
+      checklist: LIT_CHECKLIST,
+    });
+    const stripped = `${answered} [link-e7af1b]`;
+    expect(
+      judgeFriendReply(stripped, asked, {
+        parentAsked: true,
+        questionAnswer: answered,
+        asksHalePrice: false,
+      }),
+    ).toMatchObject({ ok: false, reason: 'question', detail: 'unpriced_next' });
+    expect(
+      judgeFriendReply(stripped, asked, {
+        parentAsked: true,
+        questionAnswer: answered,
+        asksHalePrice: false,
+        lastDitch: true,
+      }),
+    ).toEqual({ ok: true });
+    expect(
+      judgeFriendReply(answered, asked, {
+        parentAsked: true,
+        questionAnswer: answered,
+        asksHalePrice: false,
+        lastDitch: true,
+      }),
+    ).toMatchObject({ ok: false, reason: 'question', detail: 'unpriced_next' });
+  });
+});
