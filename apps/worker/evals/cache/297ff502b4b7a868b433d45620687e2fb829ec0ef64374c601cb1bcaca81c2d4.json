@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply answers the parent's Chinese text directly in Chinese while keeping the venue and program names as given, with no lead-in bubble or invented facts. It includes the exact Sunday pick, time, and details from the tool result in one concise bubble, followed by a single clean URL bubble, which is permitted and keeps the reply at two bubbles.",
+    "score": 5
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "response": {
+    "id": "msg_gem_iqora9CHMbWs5NoP2Jb1iQY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_4390097778644552120",
+        "name": "propose_calendar_move",
+        "input": {
+          "weekday": "Sunday",
+          "endsAt": "2026-11-15T15:45:00.000Z",
+          "startsAt": "2026-11-15T15:00:00.000Z",
+          "date": "2026-11-15",
+          "eventId": "evt-swim-sat"
+        },
+        "_gemini_signature": "ErEFCq4FAVjVB3v/GV43oIYYv/8G430NxL1CLeq0ixJhcRQPg799C06Kd+BjwU/N9FO2x9oOzbR5qjsUOeqNKnj4GBwRCtjuYbto3um7HmFK7S2H3qj6ugY8erW/S7YTyJPJccKOx+dWpHjAGCMJ/O0eTn09TeaVZEu2+FXqP+W/Ft04miWqnxZ5AgMUkIhKSv+giUsRsvLlT+bLNlAkUvnO+sDx3har/gyNPmyVziebtBhWiGZBZ2GZqd179h4EvZ1ytbovg0fD5BiZSgtdCuDvJzwLIjNOpfAZbDMHwt3rilyXgdDhdUMLYHKMNZk9+whdQ3HKS16/7iwU/9YEzpa09ABwqe0Ly/w99OIxyCLQQt8Vk+0YfoqrAV7pXNACmT8YSz72dbfe90DxLdPWXZ96ZacW5RVZ/eFibLilTYPscubX0erBIAhsVa6dBXEzjxH1AOfHraCIdV60UGvM89TLXWRJBN0gt+w22uougZIU0uiED4+k/mV9MhNUzVP2SsulrhK1HmMSJdImGRDOhIb3AAaZk0wW4ofdEV2z66fccSZxbDfzOwLhvprFrPMYfvMf8f7QQjX722pdrjhQh/fEmVbWfSsQm4YJ0sKfCMkeboJq8PUinYSj6yjQitv5cviL/3apmq87/iZNJSZ1MhyJljwBA4R9W6VyLJOB/Za3RTcaErvMT9iIkwL8a2SEB6DYKmbE5ZeLhwtcAefaeXyTIzxRpV4yQMqnDP7+p49evZSlT05b59hYICzHHunu/Av1ZzBxOmtlZxlfqZBMivP0OU6rRr7ySV3xHUZqbNwqToTtUeZ5JQVluc09YV4ToEBVqZhrUxIuH4Q8Y4EIviIfQSVESWKlsEra6e1Qwk6YeTHYWpRAiASakvZORKdGK0aovZ7pHBOGhVU7HB5+QehJOKY="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2521,
+      "output_tokens": 358,
+      "candidate_tokens": 108,
+      "cache_read_input_tokens": 15746,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

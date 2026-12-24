@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_rAksa_zTJ8bjytMPjKqbkQs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Wellesley Community Centre pool 的 Parent and tot swim 适合6到36个月的宝宝，家长要一起下水。时间是1月9日到3月13日每周六9:30，12月1日7:00开放报名。[link-fd81ce]\n\nRegent Park Aquatic Centre 的 Little splashers 适合12到36个月，也是家长陪同下水。时间是1月10日到3月14日每周日10:15，同样12月1日7:00开放报名。[link-bf3175]",
+        "citations": null,
+        "_gemini_signature": "EskNCsYNAVjVB3vrEjl5Noakk+s+o+NVECQt2tgb29CWMwihjGj1sA/red/zzmrJ82jy71qDCvz9d2Qu2CNrDKslr/3IDocGZNeRhw6VXvDYdt34xPkVXmxHgwWwiH7h6SiMU06ijDFjmVKrj6I8N1Ri3A/pJpr28WDeK0T+SKezkeUOhadCiM5r144JZ+VcPwxvneZX/Y6C5a2EQVUCAuXgAHQ56ZvPB4kxPEu+2rgXj/lSl2iLl1FXt+x5xPmh/HOdv5MLnAZ51t1FC7pA36VvPSsZ5fbLE+e09KuDSmGdMuzRnA8TYFzSZc1Q/ePKZ+8Sd8F0F7vxtkdYc8tNP6aL0GWNFvisSPMiO5O9hsNlhI0zFoDM132RH7pD9bOBEVMC3sWVc3MxDX/trYGEhdo5D4bPKlAvB3CWJUFjipctdre1Wfeqn+scKA8SIR12wrhL7j8KaMsQo5q+ULV7aspN5UKhJmrAl60JVRx7KTymeoyYWMo4U93pMwljIJODyDB+TL6dltfxgd05Q/vTG7xtg+8uxYeUL+pZLD7mkYEhrUnUxPBlWn72w5tWUAdAnrT0pkjbCN9xRldduSXBSq9uUo0WS3fcemAT7MQguy+SIfYoqJXn6DRrl3ZBAHQGM35QAYLYSh4hnZEdBBP2cr93ZU8Wz2lQXDJeI3nIrQTO8SMAmDlTiA+MBrQQDm7QYjQtHKCB4LcLg7Fl6LSnPfS0xFzg4iWzVXheYAA6ZJqzJfExtdO/5PxPDhWUOgxC9SrL/xiYLslKjxGDzxCZx8AZTbsgqsL72dPsh+iX1yvwtNwuI2T7PQuMBNuM5hfkysL2q7l6lYeKnDuunr7hhg+EQaCexgiAlA+kejtZYnbKjCdEDcAI3kHn/cq3sseMRn7HRRob8tZ7DUMCsWJxSW1/hGzphMcZYXwFN7GJAGAOai6JfPB3Li1lplREgRODt+IuuHeHN4WQEV/8ifHDQnOfzMnIG17Tuu8zSdJQGjTyK1p6g0fnuqSvqlzp+76YPrcEhKmePTDWI/1aVdBNKLEpDj6RdsYuDrREuNnXKkhJZ3jqI47iN5ZtgNEte9UDK85XqYC6eCs0VViHv1ZRjApg4ThbZ8C3Gkb6rqzRnI+cE7L9FsWBo2cjFZIjl+u1Ks15xEzhK619Y0cRM36ZxBeUkYi39zC+OnfTGVevpwSFQ9oKSuLM312uyrLk+jOot7Vsiz3ivEubpJMLEX+sl5aw6XgAQhvN9FnmjDywnXmIiOytOBE8PJ9eMX1/3k48FW/QA7gyCjQtQ6Z7I564l1xrwnxDFGSsiECLVgHwyBQuPFCPKFahGBEqpL4U0xR+2qkbpVfaf3loj6G2JImTHzZCjaHg0VpSIInTcuiifYm1GWWrIZAArT0+dQzoqclHFj81+eqh3/71iABqjxtYHe6ug/spMQfSa7TbPvhAPPwuLCiryATfYw/OzRrtq2/OA3KKc8qfFk5ZEGuvqem4sl1zjhhBffSfB3Wzl7AN3+FC13aJCT81QJS+jCXKguqw4LwHj+uUExVZB599nzxcCrhHGYN8zp5q/OMJLo55YkM8auWM/1SSavq+4W3xsJwNbwnXxYuKL76OoQropNVTnfCKrAIuIQCRVhwcEYwqg8mLQZtAQQqocPqzkNZ3TdfjVsfQJAJz9B+33VETo6FEG2NIAQPtXiu2Z+gR87P4ufvh74j+cBFAgw5Ebc24jJhdhlFVC1tSmP1PUli0B6sQ0P2sods4QHJZOWMFphw/Ze+4xJSc5o/xwk17ypRb0uA0CX4HJ1FpHsmMQEjCpF+lQe8xazlezU6hJdmOZQsc+iXQexRzqrUuwU5luDvFxNXZOrnUFeiImBR0MfgsIjeDOE1hbz2TWiotc6FxCj4IdWB/QKQ9/hhC0sOL0mu7zKelvARgJ2ONloI5zxh0f5l/8i1pY0NoNKZWcBhYSJB1xsRGRgC3N3Fr49OFe5fli19WjhyWapP3NQpeK4DMNEA1pbV0s2pBkKl0hbwKqV3+OwyObY6QTFpHzJ2WTpjSQ1LeZNmbcxDozz3J3+s0EaGVP3WOHQQo3KV7SVtDDd103uuCwvjARaNw0EI7zuGYhtmHpHMf+DkmS1yPgcTIUNFFaLsVDzQOI0Pm8i7UngZoA1Ne/+BtUZm4kBOikXnpu8YGTK8x4bK1pBjPeR0jtTvlxH3yEgcQW5wFz0bLZnep+PGq2pEqkYk+weA4fdbQiVpq9t6LqKd+xySbl9/qZpk7y6Op42CZClFe6eyHCynkrS/CMPEUo3MSkwzUC8CFtk4izmWe0B5dM7hDw+s/"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2049,
+      "output_tokens": 593,
+      "candidate_tokens": 132,
+      "cache_read_input_tokens": 16475,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

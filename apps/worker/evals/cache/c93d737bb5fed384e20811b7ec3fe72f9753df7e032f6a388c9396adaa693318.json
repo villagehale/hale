@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_yUYsa_3lFLak5NoPmMvs-AM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "You've got a swim lesson on Saturday from 10 to 10:45 in the morning at the Community pool, and Sunday is open.",
+        "citations": null,
+        "_gemini_signature": "EuIBCt8BAVjVB3t0Ey8WBBOk7n7ZMJm/YVvDCVaK9/Bg1UUen56I5vUhj9um+FcymcRiJUdTAzXpgMaarQGk+oqshdPJEYaLkGDbUFIkWewFB0X57RZpXTvlH233OPbtf4RSfPvO4Pah44At91hbiTu3TuTPSKNU8uuMquCQG6swoTXsJ432ybYUu6RdjJ9ZidbIWVoqIthvdNa00qjVSqVNOCOIwnUynAhp5GHZY5aMetVQJ+syXUdc6wlP6sOZ53t+FPFeCZgOHgawt/dyUjr/W4nedNCQicCES5Lq0oVm6XJ9tQ=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2381,
+      "output_tokens": 40,
+      "candidate_tokens": 34,
+      "cache_read_input_tokens": 13501,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

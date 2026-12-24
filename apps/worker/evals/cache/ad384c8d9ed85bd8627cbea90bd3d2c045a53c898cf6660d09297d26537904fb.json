@@ -1,0 +1,44 @@
+{
+  "response": {
+    "id": "msg_gem_fkMsa87jIY2ko_UPtpjEkAQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_6359916124755335425",
+        "name": "get_framework_guidance",
+        "input": {
+          "stage": "child",
+          "ageMonths": 63
+        },
+        "_gemini_signature": "ErYGCrMGAVjVB3tzs9jchfZ3ajJAHCdUxGnZP9qWY2SwBJYFiJjdqjIv4muT0cMK1FYzQWtW5/L0TFu9vDf5Fr4Nl/WQnN0gqfGqB1xuVlOLxwl9t4r1a9uM+5z/sLZ/A+b9eCFtzCOV7s9ogpu8b7pgztU0/E0XOMqGJRa478XC5d03l2BnfP3JgmQj7bO6RoMiTPMkV4d9SaflFvZpecX4ETi9pBVJpbrwwD9anM20jHJXWvkK00+PHEXe26+7nWOc9yZIKKyWK4ANyZ64AbWfMnkA4FWfKBTO4kk71cr+NYp2v+/wTYLil2xOH5O6cWx9sfLR1PTUNRq925svauhcl5s04XY0x7+pwgtaQCwsPLcc7fnNWkjjMljDpF9qxjzGJU9DKAXV6hTFazc2eEBPnSvYOb5jUo7nEmEtKhmMhUG5VB6HdtsKiWiR9h6dY8ZWDKZ5ZhhdQ4Ri2Sns29uFDT6acNGToS1r/L5I5aFZ8tE8wRMR2n1XX8V7KwZ/A3dH4/UAlix/bgoVJUH2Ait9vFef1qri9Jea4VYxbnMia+GZb0a0uMcn2WmA58f/Jznrajr9bfCbbEGjwM6S136tDHrwaeaTkWL05TMNBbXHRGiPyFF6hpbTInjeWgivlzB3iN0NNVRoJecaA1UmAvhUYTTZWiY/96VAqDS+saQQAIhc6W4aFlehGD4r8+Mms0/0h084Us9kHZu4y2S+vOHqlySidgc8gD6oK1lPyqpV3A5o11h/qd5eyLZEFxZOV/LYX11MZ7nf7E+OGBzwjHaVWE/bBUstzPqvXfv8+kWQ7TuPvq7EgonuAvYR0r4uRhTgnClyZTbw/DRDi52tZ317j0rWvIffy8YN4VW2xjgM66oivJnX2Mam61mnaddsyYiG4qcg1AVy+Tc8uQd0Xljtxpw4ZL2WLei+2tyWRUaC0HpLe/NnuPzJDDe9D0aTrZ/QOSFesDrwPYnQw2ajmpZP7f0nLJ1DDOrgN2PfXMyK25FOUfCOoeKQxyQ3yrBm3MI3yVmAyaNDExOfHwYkdKeBq9UifbsNmfGKRoiXtJ20zMK5cavbxxxFedaNcE+4MwwiuCYC7izq"
+      },
+      {
+        "type": "tool_use",
+        "id": "call_6359916124755335294",
+        "name": "offer_full_plan",
+        "input": {
+          "childId": "kid-milo",
+          "topic": "sleep",
+          "offer": "Want me to send the full plan?"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 18865,
+      "output_tokens": 272,
+      "candidate_tokens": 70,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2370
+}

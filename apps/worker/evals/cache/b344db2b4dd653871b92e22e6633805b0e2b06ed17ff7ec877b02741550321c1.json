@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "With standingQuestions empty, the reply correctly ties the bare 'Yes, please' back to the last message in the thread by naming what it refers to and asking if that is what Sam meant, in one concise sentence with no greeting, sign-off, or internal machinery.",
+    "score": 5
+  }
+}

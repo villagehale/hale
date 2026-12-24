@@ -1,0 +1,34 @@
+{
+  "response": {
+    "id": "msg_gem_zsEra8HfPMiH1sgP6_a1mAw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_3710962978572836760",
+        "name": "lookup_conditions",
+        "input": {
+          "what": "Georgetown library hours open today",
+          "area": "Georgetown"
+        },
+        "_gemini_signature": "Es8HCswHAVjVB3stoDDMFd6FmPg5H16akepMsA+v0Vhvn83433UaQm2ZuyAbSxOu9u2ghfC6qk/fVSfbTRJhwrBPe9Mg35MnZsk6Gzr0MolFbojrQyrDR4cXBAIM/dg1FaLrUMgGOTZgD7FnqGnS2p4EbNPqf08YvdkNyGgRw/2OkyelFzLnNp5FGjIxhwa1snhOhpFswDqJSeKjnYNO41HAO75EMgQ+gfpxhzJ/lJnjK+6JsyvI2k4HB8BBHcE/aW9jDPRVP6b2Pwv3CR3n11bpMgPyMmyOHYDndr6XAPN2ybmmbl4b97xOk/4e4Id5N56Sy64//RNwcEsnglw0lsTk3xwUvwp93UYWsSTvOaDmSTWHENOyUUj1VlgGLjXImGCMY5I/K7cGKyf++HACL6rnmiDexDNZEMJbJ4VB2GMJOG3U0h7gDxysEAX26nC/kCgCcuLHYpIzNWBG9IQ2P2TGq/PdAclr3SXbHDm7+Z7xP5wh7cveCXpJVB89On7o5nj2qL91EGr2gJsl72WkztFFCX4An+q3HFMRipO7siawQu64rsxVwaLkcjw2jWVMWsGU4T3d6HnIPo2+ZEP+AJi7sSkTlMnFRI7w/RpqL4A4uFHslJyA01kwlSeiuC9f3saY9bSUmHdeoTRff0CKY7kM4jHkNzIAHmHSx/2FEIPIRkwtB7dJ/6HRp6mUrrWFjXzCue2Gnzh3FoCTVwAwQ1DpM1Ljx+x2ry5f4L21Nq0Ug/Kvl+9DN9uYP/fcQpr9IdFxzHy0Eoa6HCzlXNl5v9ZLiInQkYE3/hxgznTIi2XMO6u89Tma05M++QmbpKF3h1XhO6JRvUzA/hRwlne56VL3w13zX/jteBH580zHzAK/Mx25YIpNLvqm7qXVAq8yhyK2OmseGUN1uWrpELK0amSC5a30XXbK8N+fDIXaP6QsCRJsd72wrIDQxGM6bNrss4nTeiV/8zR9mTW1bni7+MEdSo9N4NBIWGtuzeO/Ne1Kem1J+WWB23/4J/dT5KdQs36Pbxy6iGXxll+6bdV/XLvcRdXFA+qRoe3RvmV0ZWsWmwyMuTl85SHC/DncfjMRvVRO090mqGxVWBITbEUKZ+Si9+aFvkUj+g6RXtDS5RGBrVAt4295m8GR0P3O0JwRIVpuBtzjkcFr75lkGPnM955g7Qvp7X8lMZpMuW8iKziCz1QYpXxb1+SSXMMl/Yz3IRHmarMcSXBsjrwmyJDaHiC4cc/sehCGhgHmCETdK1UovJ6tS1Cn4R6bDuSZca4FiClcE0RXh7SLqnXR10YUeIjH"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2319,
+      "output_tokens": 241,
+      "candidate_tokens": 30,
+      "cache_read_input_tokens": 16014,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1763
+}

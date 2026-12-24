@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_x0csa9q8A4-jo_UPwvuqqAY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Two hours in the middle of the night is brutal. At 28 months, night wakings like that are common, especially when big toddler feelings or a routine shift hit. Tonight, keep the lights low and your voice boring, and do brief, calm check-ins without picking him up or starting the day.",
+        "citations": null,
+        "_gemini_signature": "Er0JCroJAVjVB3vu7YNnwpJwYteWLNIeM4/0OiYGr7L6FartJyzmN5K1VTDGt1nEUQ+G8RHqcCo3O0303DB8IXfl5exBg/bGJXxL+j6AqlBy9B3qZrnWDCQiqm8IZh0xsZJ4lkN+RDijS5V0CXnNiCWctQwMy2KI/9h65xo3KyOyORJxM4j9mivB4m5wEB49VncByMuBX+BJAGOt1/Bchr9btQh0G894HiO7L4ZZt4xBPHPBHXqYr677t+BvYPlnGvXGOLDyJEFGE68hacg/UUY6YyRFJi83T/g1x8N5X88qxL4jp8BlOXfldzYS5gn/D/4Y3hFj5Mw2jpV9gP1+JElnX4yrRsC2ffNQ1KamRAkgcPuxP5rx+zk6kfm5fjY9cLB3S2/+EGSwN9Gm3CyZkUU4MDRUihHD/fLsVyJOfE7x17pIhgttG/BADG81oThZbVHGiul7rhBVpQRirJUN4ni9qi8u/uvd//w5BO52v7N9bAlGThTfRj4AKBgnzUeW5ucnR9nyM0Fn9yfKxU5GqHGXFaZcrNMlHVesKzQtY1QD9tC4Xn8DzCYCaTx6ajctPqKFb1BOwLJoXjdMoQszpmgIBUabJ56bRh4y9KhUpszf7XMG3T0FYDa9/wXLbEFXPThktIdHJWcGsZq7H8FVbff5ekWIwRc8fwjpcmAPIdqfdp0fJ07ZvtB2ysYdDljhXXoAQv/vhEGk3hjcF4wMHuF1+YGAp6Ezh8CXNoMm4iOuDnIXhQZdfniBv24ipXK7JNkHYxl5qKTO9ZmM8/Tj8r1XFPx9SRyJ6P+1yG1qVWYUyfAoElP1TzwsQ/idbjAVcAx8KiFJ8Lm1eRyAyEu13CQJpNOFviXGth0ORAaslpdMF4RMoIkiSelvLaXwrT2HuB+MNjSxgsLQXkCDEO/JsQmjPv2vh2KXnFZ1PyvIf2JDWz3/thmKa7DXel9mSghB641DQ45WF2YDShlF3dGMRchXxNtXyWzFL680ipBiOBDiMjw/OXMKAmBoIvEgG59p9/fdBg3b174Q+lB44U1ceX1+ozSUdLZtLFW4BDd+uPW/7GBZZDPWvMjAghSxZJ+Z06J5vRPLpXWOL/Nf6PhYacoDTIROSfSkNn0EAR9DSc4vOOyxRvqrtG9RDW6V3qBiKg1xmp6IQdnT1vBulubcrT0cs4rqeDuxNxNtzoLCFqnjnE5BJo+rOCIqhcXWVSx63LKa6LLFokaO5Wos3IOQVqFFNBlcjzWnPvjR0TdaX7xKI4IlMxB/gT8xp8Uj8SyNNFYMGsilQsdm8kP4VHhB9U+C/RfFu5q0/XX3klKFjldeHPZqDpHRKEIbo+Fl3E6LomoCeUa0RE1042fJX+CpXN5EXIGlrjA6jcMOn+omDQKnaBZeXvSKSgSD3nNYuomJc4n7Jv3FnOVUAbL+TQXXeQvLW9rG58hjBkdxXDn8XK7VgfbsEd6HN9bj6+ctYevQbhePGruatXtuRuSD+Rw1V5WhpHNSIjIlXNPCpIkX+UVQP5RYRewMcVhoYwOPlnrD7IHeXb7XuwBDuOk2qp2sJs73t8vRkbmEA4PzZtPeYOqgn50cyrlb0TOXB4fzlcwp46Qm4IOv3wxc9CN79tkGnA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 3024,
+      "output_tokens": 320,
+      "candidate_tokens": 65,
+      "cache_read_input_tokens": 13605,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

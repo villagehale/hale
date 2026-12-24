@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_LEQsa8HpHNWg5NoP_LvluAI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "They're at their dad's from Sat, Sep 12, 10:00am until Fri, Sep 18, 5:00pm, then Grandma has them from Sat, Sep 19, 10:00am until Sun, Sep 20, 6:00pm.",
+        "citations": null,
+        "_gemini_signature": "EoAHCv0GAVjVB3u8vPE29/cnWrPbY8FPYF7i7l0lRUiJxpqMMFebfJcuUtUNrbeOt3QEvmVjqWpL4cM2jJn9jAtBcBFLZwrOvzVzzxAIQcWZXlRW23MYwcepsz1LYl2zBu31ln+fHB0KA0r6ycgxWKfIZzXb0rpaewPioy4gfnaHtSBThTSs+0ARBVkNRjrUYLfUJVjxAeRY9KIOmxOwj/uJdLHr9regGZ9/w1zPFdIF/ffg8Bf1VEFm/5qdJi9Qp1g1WGX6348Ao25OUzCnfbbvmXnkq9wHyAtRqSnVG0j1xgAG+TtbkrqsyIbBvQdabhfPOnr9Bgvxz0CBvVN4cw5cLviz3Bdggojejep8twAXTdEEag+8Kx5498CkO/Hvxo0WyFcVp8Y4Zw68dsYafLivDPvO2+kZlUUD95ay/YownBeiIZ0NfTnnM++FGUhcIVPx+lQypA/1PkTyH4sN79WWFGmMlyFWZAHH2ruSGYRIQ+bu5RqvRi1kONesciyvDP/D3DU4A1smuhC0eeRYCh2Oz0zyQMnZQ/Kcc7K0Vt8NNunPSgLXnSyMtzbYYT56yKCoMzAUV5ojKUHysdvBdIJZN/hh3cE03BpVlFQNmSZWbB/5yNmF0qKIH26M/V9gatRO90nooWrkv7Zhx7Dptm9rSxTOeIBOFhv8QS6q4skTr8JSr2HmgHm7SlVzPVfv76xU/lFbAuqIA/Ti1YpKGVh33EImCCsrPHLo7q1utDG6CExLw9IrJSz9pT6evT6k2nfDyOZpDm291D+wFv214s72jEx/kAZUxr+wCaI18hCfj/QlL26O9qu7jZLwbCSpc0b9b6jxWJirEec45eQQZqyoIhRy1/xEpvESL9rzFYrf/tuWtPipkXphuwLgCgfGGVwUK4yUOlCdBcCCfhcpzMp4/Cs3Y2Dye8t2xvns25L1Q4Obt3XxuowEU0Jh8VfBkwbrWg9O7WKmY35oMx2kS09SpezR5mroQP5ZijCTGD/b2OLcD4uEww3qiArgbgRwxJAzjQH7yCGozKGPhVmhcmuO7KwSxojNG4j6wWg5ilZTkgjJ9/xQoTmX9ewIp+CpqADbJH5b5PU0vSqMj570vIWakadAmNMmi6GKOi0lCiuYhZAKk4mTPGq3Q8sWojYG/Oo89zuRh/TUY5Xh4A5vGFRq3IR/lqqo4ymrjHiyEAod56A="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2050,
+      "output_tokens": 342,
+      "candidate_tokens": 73,
+      "cache_read_input_tokens": 17422,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2229
+}

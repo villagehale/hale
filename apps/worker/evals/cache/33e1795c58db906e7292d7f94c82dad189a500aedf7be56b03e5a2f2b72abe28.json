@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_DR8sa--iONz9wbUPprHowQ8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Swim lesson is Saturday at 10am at Community pool.",
+        "citations": null,
+        "_gemini_signature": "EpsFCpgFAVjVB3vBrHt8QdivRw3djJMTMCCIPDXhoi2ZdPzMwIwVQKun9+8dnbvp9/UuZojRwxymy87nbo6W6Mfjm77R8MKNi0Xe1KOhvMGiLj2PhnsxzfUFdY9sOrLBWDmq1DV5o5aEaLQJFIC+RZ17rQUROPFvSe5StppM6RgLWwyS1pOVYROd8C8o58E9M6R48SAnMI64OcvNCDYPd93M9ZYKNZs6inUqHwYaibCmRraoPM2OQupoovBLBF9bd2kjImkiCyB0J++pB2OwXPKZsnU7Jhko9oZg4snz0aS5ZySOmCtWRaWzDQXasdphYFfQw7hx8viDUYAZf21BYKgkutfPWXu3373A+DY54OZ/eVBhJ3OPu7c/yRO+XSQAKh7v9EG77LFZgU+hsiw3bcgVzUaYd+wp9EtCoy3w9mXgg1tPaa61d/7bbmUKnaNxMcKG62cq1B4x/kCSM57iD0ihMqyAYfDUMsff0wgfvm0KR1DzKi23naVth1vR/HrTpKdVX5MNcWPQ/t52W+5m+dhkfFc1qtXVbaR5VRaQ3XigJ0a4UJBGJZVpHkGJSPGX7BDBBnFgjN2liraVgLev0gY3Eje/prNW/RCgQo0+bMPDp4CUlwcpODpivlOGHcNRg9cbgA2MhuSrJkJNWxz+Mcj2am7ygNnyL4Y1zcMK5vOUW+8PvyQ9Mhn4LTi8snqOQX6H0OQ4lhDj7D8PYLMu4bb06G8kyP7AfTtV1Kmiv+OVNE7JscgDawnqQsPodXgyaA60IPoEM65zxioJuEtfx+cFa94ldVFmWTRI3KOjW1rjEBq6fgZaNDebEgjkQ7u6BfZp22RuxaDhrS0Tx6ghCBsKUZm03//nRP3SPV/qRqqoZJ4PNwyvvOQyblIaOA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2431,
+      "output_tokens": 210,
+      "candidate_tokens": 14,
+      "cache_read_input_tokens": 12754,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

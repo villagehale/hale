@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_-zssa4KJGcDk0_gPutXz2Q0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Ordering diapers on Amazon is past me.",
+        "citations": null,
+        "_gemini_signature": "EsIGCr8GAVjVB3sc86r6l9lSKZi5aFghDEQk0X7TKTUPzldKEPbJdy7iO4iY6/qVNz1wGWtINKY/U7HChvL3Xan++lE3CehWYIWaGWCC7Y41tzKbbVT3RXT3+ZbUnGxvw0FOgJzHgae+w+ZvWYzRoBjKcymuOIlK9u4I9t22AI7zC4CaNx3e7SU2fWal4ZKloY4X5NyqmY9JBlkm7hq4VtTOBWUyEMFt41ovJTNhnJRTBaAsB4Q8YIn6aWWgcUrmXlm1kOKuJYugZ8qYdGqKrmk4yLWvvqtokFhWmtVzz6tJOAdvfsr9ATUiZybOAz028+prPSb814gRhV6x+VqQxnfthYU72Ha6mw3Q5wNeDQGumJmN6yOPyj2Z2HLFwF+c53kY2PTl+k92xCRqQ4d4CnUROpuTNh4AkLcJYZZPqxKEoP8mUlFEegdhFcjF7vpUoYNPBF57QM2ug4RTvDlA4VfKA4Ipi3sn4Y+s/it90orYvXILgiAH86ZWe3Hzh5Sb8Tw0/U3GvbchdpMPPJX+fPC6a1GXg2Ton+v25Z8BouwP3JD3oukv1cHu2AP8zGXwRWdBSkNy7nqWU5iI9uWMHFKt4koOqafyWUJ6hn0CNXaWucGU8rtyBY5m+StgeXdP4UrgzW3yxriqIbY/PyxMDXzqvMQeaYwSd1gh3S2yLmSumEPJteI0WQx7vnZjkB6IPh9Mh9A4zlEX8XBfVbxePYhbg5yFYBw+jO2+LTNRMUwbL1puYhU2VYe7ZAIEdN4hUDeIzl8Bc7S8EhGbKzg8su3le0PTCSu4iFK+OalhzJMWAT5lQNSwblS2n5YE707emRrLPED7uQr+p+JMaXeDTjeRGA1YioyoRpp+xt9mRo4bfy1b1ykOXzUo2kZnsd8b3FbTv9kK9OrWbIrFKhKiU4Xgc3uRLjIqJYtuRIawooEjX44Y4e1RbH5ONfXVAtVfDGB3P5Uw40d+ysRKp/h0eion+JMuq33urVISaOvgdosCFxHXJqMs/MwVhtsjBeU3cRyC4VavYyAguwXvcubqgAVX2FJuML4W9wdjtVikI+PZApYtiqaeCBJQqcLtwRFfOqy73/Osr2xTSuqwb6c+ZE8qQotc"
+      }
+    ],
+    "usage": {
+      "input_tokens": 18230,
+      "output_tokens": 169,
+      "candidate_tokens": 9,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

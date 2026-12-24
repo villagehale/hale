@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_HTssa7D9B9i_xdIPysjZqQQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Bedtime battles are super common at 19 months as toddlers push for independence. Tonight, try keeping the routine short and identical—pajamas, two books, and lights out—and leave the room calmly while Remy is still awake so the boundary stays clear.",
+        "citations": null,
+        "_gemini_signature": "EvIHCu8HAVjVB3tfOL2JKD3Tpp6DbyEEpu06b5Ec48BDBo8WXoP/8R3Bzg74bP6c+zuNtcGbIi0qYK5JMtZZcthObu8UV74PuK5vVBMac0Nft1Dyru51QdqZD/1ul1vI2v1yPHxueSSVVMCkFXXLjL0ujde1r47aRXDT2TIOT7UnDbd5X4m1UUaLBBjwzhAbqwYKpLM21Ngm8UmKZP6FVR4efxEIC28jgn3/vMrPhpUjkBIVRWmIxdqS817os5xejXCqm04ys03pHYUsAI68Z0bTR4kSHhdLnP5eJ7xZ0WFijqeUcmB9G9thJ38mdRfm+2aRYUrtkoNnMLDCl4NpVg0l8OsKigxHOYnopl80S6zcUp9g/Xdx7MS2kLg7skPU6cjrt9YnDv4PdblX/lOOR5f6R23HT4QH3KIfNDt4FvWifi5y7FQPsGMbMCEkC9ubGp4Bix/vFw065IotXsjSukrtgH6KVGbZoGDswjyUTZP+RepRjqfWG88Lj7SpmDdHMrv3NdLwUo3+xpO9ua65JKo2joMQtrbrLqOApwOtoKmgKlXJgF5zH5DDPvvxNpYPRTeJOg1cC8HD7rY6DoQMthRd/gEHVglZJpqQ0hndLZki2vDCvZI6TxT6bLiYn6qaisomU2qRs4QuQLBBuxRB4KMH9DVGrfxaYz4OafUUu/ey/I2UfgzWPBCueaM+NnajmCtZR5DZdtzL4vcdaeZbEc+xMVf6KX+BgB/XgidKwR+FGEuwUmb7Zpg5ZCquzNbWO5eALAqtt4KJ8pBeLHGMYUweiWcWI0wQ411JpPxP5LZQTPEvsydgf9DpAr3CM3Vx3XXygJl8TEmBLxRp39FwOXyOOkxuQpni892RIZqLuA98/gBQ8u6E0pG8yaNPpKFci1v9KEzGavVk7SE9sJsL/t4aDJCRyskZHnM4eCd3fhapqzcFq6/929TStX4SopT4iG5T7i7PpnxNL7KLzRCW3mWlUkohfa1/2rfqn7Z/0Vq54LEqDvNXXU6QlJFhWhd024tc4dRozV9Szi/TKHb9BUVp8ZF3ZyHC1sYQT78Q79grmSx2+jKFZHEzgMXTW6wYUgdIti/0kBOWITY4Ik0zQx05m2e3R/HijRYRiZY3XVLkCYl00lxNtqMujJ+gyUKm4HRB4rz1fMLLiZ1UAQtKU2WOKliY6ZHlOB2TjU22Ilgno+6/p/VygNa2H7Rt7AY2q4jkvzZ68YYcxWYAG7Y8WAixJku+QkSk2ENA9qkVIfFYmO7Umfqw4gZU7G5FUsb3hOPemeUsCCb9lTwfO39RwGJ+uGroZiuWBCG6UItDeg9nsTQQtgl6Pdif0HTmY1VV78VszgI="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2569,
+      "output_tokens": 244,
+      "candidate_tokens": 55,
+      "cache_read_input_tokens": 16733,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2517
+}

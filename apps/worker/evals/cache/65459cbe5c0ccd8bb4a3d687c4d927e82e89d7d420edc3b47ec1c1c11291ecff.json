@@ -1,0 +1,34 @@
+{
+  "response": {
+    "id": "msg_gem_hBAsa9mYKefViLMPmOy2WA",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_12313281976157144922",
+        "name": "find_activities",
+        "input": {
+          "window": "Saturday",
+          "subject": "kids activities"
+        },
+        "_gemini_signature": "EtgKCtUKAVjVB3u93mPIxVm0ls5rzSyYKoW7VfwBaaZ5X133AXvwAVDw31klb5tJMpVuQ8RvVfNfOD0OsG0sQvGWpS/HA2ptdrCLT5sCC3n167Lth5rJKdmkGzYWBJhHD78SDuSy8DOM+00exhfn45R8qvRu/R1bcjcnc243Jxkaxvl+vlXA6jtgWIWnogtLDZHKqzxUaRxsLbqJGDcrMIFRKy8YGJHDsr7gku5+JJ+JfEGwnNHdHuDXy8kzXq6aXrVK952rZKeMmbKwuvEtLJTHGc9laMBJl2YEpxpaqqJgk/D/Up+RrDt5Truq0E7BbkMLrT1jRFj9YWbs7VBOJ4P8gWTMODEknqJqV50t2zhrRNvLQu4LNeprr2xRm4E4//KdVnYXjWbU8Nf4aHhlNScgtc8dZDzmnNqOef87mIk9lJaPy1fh3duM8hFXXWHh6SErd+m7x2yrubetFt3ZMtP6a+bs+oSlfFeYBMTEWD5Rjo7Za3d8XzmGfTMk+kkIaxrDlasDvrdt3SxvDmVa/3bZdO8+TIxscPk6k9OKLaTa+YbsIJX/Rouh4w8YRGxZWMzAE9EeDimlr/IsOfzvs3m3WZ1n4mmFODJV9VvrkhEYf3ZNPV2DpTCRztP5qq+46w80TuhrJQtgydC/HDODdZ/lqlPmhdp5I67y3FvZ7hSWeNLgJwxZp16bkXhtvxa80ed6l+PaZyIby2NE33k0KYQ/cY20MB+BBEfYRSe4xIrdWFFayzLOQFr0dhHPpujJS6YqTCmdM82AVVRpdPEjZCVNRvEjozU8arbk05FasOVHkwgLT8SCoOgINcvkOymt12HYqGPct5t2j7BXRI5eVhBldmlig30+lP/KuWqLKc+XAXrQBwY+vcST+8jbqHzkJYsmxww/axNWjB/LO61vOP/xcu+W7/cqStGereRLpbu6eo5HReifi8AvFb7vbEIHv24Xn4B12PZ/jP6GmchhhIB41MWJsY7kuCBmfefhnHNNA5PfbShNEl+vHZWFBXuUPuwPV5z5Jh5hIAQWX6VoYE+hmM2n06r5IkbNT0FWNAzGu4CG/g1URMYKwEnwq64Ko9XXzGUrEnJjTrzQaNi9ihvKCz0mQMMOIiaxUE/SXUUfu2I/DDZ4dildmoyyJKJlzAe7kYKgXGtVJxM/2z2dKeMvw30iLpXLq7ciMPkeKDaJFLgoww/VyPhINZQfn/xxlysywORsuabl7FtLBXshd/kycQSJUk0hlA0aoJaVlxA7Rc9uFFd3ZD7vD5LYxXgJ/phPhIatBAOE4+EThORvHJojK/ZltAgvTFvX/5XfaRqI/vwKoaAQTrhsAd2AvGCaP1wmsCqUZdJoXeOnOdKNdNEoEhvWiYAAStde7gKBZtvNmsEQHLincf2wOROHdNty6cQeWKqZCSHANg478KaDaZxAwxVFewUfJm82/0j+vDvam+n3HZkSnxIWQy5mZUBrpjBVEFO5QRK9fFXvalDwEUgXcY0Nml5sZe4m72P4Q8Tsm+ve23K1s1Aa+RtQ4qjecXreKslvMHG0//AqFh1clw0rZfT7iU9ZBk+em7XVF33tEPqrKHt0IBj6lPC4PdfVgJuym57rILJl/hNqV5qDZSULm51yRljkdchGt/okBdiwQTXoUpnm9yPmD8nGpyqqDFT0Pu8bvrD6F3rnGlMYL5ENdxci5fGlduL+ir03xG/TX0H4pe42GArS23KbzxjZkm2ol9VegzyQYbCTn9f0KeihH4Bo9EuBYf+CPtnPV48VurEfLvm6VRdiUALJ46IhWfdq5wqsz4SMEXRswO4kY1z4+YIOahEWwtqh"
+      }
+    ],
+    "usage": {
+      "input_tokens": 3191,
+      "output_tokens": 360,
+      "candidate_tokens": 25,
+      "cache_read_input_tokens": 16126,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2414
+}

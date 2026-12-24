@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Does the job cleanly: leaves email autonomy on since the parent asked for a fix rather than to stop autonomous emails, asks one clear clarifying question about which day it should have been (appropriate since no sent email is visible and two swim lessons appear this week), and keeps the message concise with no greeting, sign-off, or machinery talk. Small blemish: opening with 'I sent that email to the swim school.' is an awkward, redundant echo of the parent's premise (and affirms a specific email not shown in knows) rather than simply asking which day it should have been or referencing Monday and Thursday swim lessons.",
+    "score": 4
+  }
+}

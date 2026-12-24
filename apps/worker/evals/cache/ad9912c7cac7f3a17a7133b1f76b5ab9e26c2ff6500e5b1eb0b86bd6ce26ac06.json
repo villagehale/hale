@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_990ra_74B6mlo_UP0o22qAY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "周日下午2点在Danforth Library有Toddler music circle，室内免费活动，适合1到3岁。[link-60f088]",
+        "citations": null,
+        "_gemini_signature": "EroHCrcHAVjVB3uIg0PywEVXhhdPzpS8ArJ92GPPoxazO4lEUwrNfGpzErPPDoQoIXhnpQkj8294TnD7OZRmJiE+SD9IhtHtyOkC4R/4aGYpCB7WMEaH/N/yUpHO06fk75/f9iRuyS1xWAYdgBzGIiO0iVMjaVizLtZ1XOOxKHXBLc8b81+N+w6OLxs77E8Eho/8ta1UU7zIyRWS4ilb0mMRUP6FXOUCFsy75sroIfTkky0/04bdA6NhEglh1E3wzhu3osAtaSCCeLt/iVUdAG/F16BWSg0gZfoJFF5ZR9iduxKlnEYtljyRcovaZKCH1R8kIeUVRTW1v6K66DzOuURrFhLv1nc9KQXa1LwX7/iJEaalWaclnwidBCCkNcV1lM74mTuNGwEsimshVWMWssTiiE39gFoNkm4iJt/AGEx/DRe6S5qyCx8ZCYG7LHHslyZ6vGfjyj3XuaeMxEYF6N3vcPBCt+LAYB6crOj06WUOolicSZe76cJh033ubznNFEwrdYBcieYunYeOffidtfGhyvK7KobMDiGYbt9nAj5nJwi4Ye7kKX8fcbr/+QhfeSrr0NCYMF7HeAlvfYucxT589+OZn14l+erL5V55AdOYPIdfV+94QDGPuF6F3KtnJppRvac/8LsP5RqWQi2L6V0luAtp81D6s9ClYLPLh4rUfFp0sjmCBZ2xOP4sVuTqAf2zNp/RdAo4jAOEKghmj42mGHRT1wrvB5bvJKqHvdG06mO0iTFq/b0dZCPdOAlry0UKMpK6n1QPRM7hh8UQuWM+JbKQeZo4cshthJAlWkcAQH3uBr/D8nXu0lvvnBg5d8QHpdaH0Kjc8nADoVHUQCtz8NyL5wRzQKqvEfdoOfvtE9fZj6AL0h2JNTJRjjNs2L3V8TotCZ2YYl3TxLwCQSjIKh5TZ83FdJ97FvRZxB2JtVkdNxs4WR43KZGOyEs7KOmuTrOEitN1AzyekwOYmmuEm5pyjIFNEgUplzoYQhcl5MBiNUjwbPpr2tcjGIiSwW1WRdVvsHFxSjwXNhL5Gtv0e02p4Qaf6gfHdk5Tk63te/31CrjX9cnv3F0HavpzsTjGwAgbvky1Wgnp4p1BJ24RxWzoC5nHXVlcUE6gz6zFCsz1m1gsgzr4zZjaA2jl25FDy6i/L4mm5tNpsUcO2OAv1W4NW6jjrbepQQCyx+XchMspUUjM63GMn10yhOjKZ8rhhLmWwvQVokOFM4nph9Cmfm7wh4O+YukJ3hxIfSLIy/MOV8EvifZ//4hP"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2521,
+      "output_tokens": 292,
+      "candidate_tokens": 34,
+      "cache_read_input_tokens": 15838,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

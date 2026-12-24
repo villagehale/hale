@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_iDwsa-iAGfPbytMPzfyX6As",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_7913492784696440289",
+        "name": "promise_activity_followup",
+        "input": {
+          "subject": "toddler gymnastics this winter",
+          "childId": "child-toddler"
+        },
+        "_gemini_signature": "EqsHCqgHAVjVB3u8rzxX13mhFlR4t4ZNMRuCGAEoQc+EB9aADz9UhRpy51uoKwMnSex0Ec4ey7zWp8wIZN4hq5yzReFsbSl8KkTJjoiKpzLyZZsNGvzf2ZRZNfAZMwcyrhhHPFRT/pDNkFRpjmHoW0UxXUqnptixsqVKFbp9+hOohzzOo5Jp3i7PzHARsAjeBi0rjQOUq1JT3n8yFKVO0GUZ8hXJ8wBUYPAF2Is619GcO6Yf5O1r+uub3Nlx3LWJM1JY7uOX6OqXX+2Odi6xRoIh5dEmR0nWM1A7HZKMDFxKXGAxSmeJX2Uwe6/UxMJ9BgJSwUUKd6YvEaVmqMt+iy+16HZA6FgmLIepDdPC2um34JhQCbXI8XNeEaKwI92f4QWhgq5mW+5WSlyRnNSnCwfcFXWRoQocANhqr5ldrN+seQ+RohMtBshASsuwhy0XWp0kNDNfTLhrIo1uSEiAVGGnb/a9ZSweNzVA2crISkQJ3zhnE2xAytYTWAGThnbu2aejzmjfsGwR3E1ryvpbchCXHXsxQwr0lxjQkHLtRsK05XFmcM/OovP0XvVXyTzioJuhHshGYdR5Ok/SvoIjYs55LcgKQ6lDXDP5uLfycXyUpaWxRe3F4dr1KSSDHnd5a8qVPHBNPvGyqtJZI64Qf9XOM0TvdG87nL+ZUGHGfClk0rzsms4rPmNQ6G4i63a6aJy2hrpVg4Cn1jkUQoe1/fyujTOkJZTM5VglW8TU++tfysL8CgiETd73nOACcz7Zi4VIVmYTLUkd7mXsti1q7dkwuP62o4NlhmCSoERL/py/nNXkl/W8peoE+MqDcmPgaAxe76NMgUd/xpdfYxvmgK2XDjxhp83wWhf1s/zZlgVYQfjF/+Zd/ufBbj65jP7+EvS9tqfL1zVOYa1nrEtphMcAPfVusYkiXgYIuLpfn3CxpsJOQYljT/J9J9GmQovvpI0a2vVd7rYTznamGO7FmsD54yNj6wNzk0eoXUk69VQnR9x6OmmM42LYwqt28UIHqGTuSmhikOPxYiFLC3c6Zx8lnlh9MR9dz9yTyQ7zkSuRHplM61XrTz/+Nj75mq+5TpdJeF1hEc69IoJ3DoadRekxncpm18q/MAdACGSt0pYwMTs8QS/IJC3gxlJtDexgx1T2iP6L25mb04bGXZ/0bOI+7vokRgAt0PWF52214N/L/HgBzAjOJz5vgQgjy8kxYPwIDVdBcj5fbhpnjTyn9dNOuKiPeJ7/Q+l7Ipvk"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2219,
+      "output_tokens": 228,
+      "candidate_tokens": 37,
+      "cache_read_input_tokens": 16392,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

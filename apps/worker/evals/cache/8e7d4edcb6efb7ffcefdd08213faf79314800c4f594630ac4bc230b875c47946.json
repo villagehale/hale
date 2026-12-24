@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_w90ra6jbGIXg0_gP0dPVwQo",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Je déplace la natation de samedi à dimanche à 10h00 ?",
+        "citations": null,
+        "_gemini_signature": "EvICCu8CAVjVB3sczjPAl+l1OIwVHvUUum/fFGcfWv4Agy340NJYiy/sHADDVA0uildZE37+e9ouToCk/NuWpM2TO0DWu0+gwrpwZ36naSM2ZqXtQVJQ9no9I/MnSOWcPvHEmhyKE+dlOoha0aTzf3wKVHqTXuurMCc3LnM7uGVyBhcYKT4BsN6sUzdWoXW3oUv7cg644vFbOpmOUha7RjuMZl4cH5Iho6vRebVkUHNUfDTteI4sy0AulMPkwJY+c8lXXUr/3soyEBEVwyQC1EWrbaFU0ME9sflcs1PKSZYCOAKfx8VYWDUvgffALSua+TVplRHnyByWsZVYjIXVLHy7VELQkgpnRs0sP90fdv0OKHT7maBWCD3mTWYoTayO9GDfBjDArry32qYzJXV81GJHBMYMr1nEWgPHRnkn6yMZofQeEkQV3XJTSWpNFd39ur6TEOnhoAFQd5ugQPf4T/ZUyfpbtyt3yxKxMXMc3HuCZ4j3bw=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2063,
+      "output_tokens": 63,
+      "candidate_tokens": 19,
+      "cache_read_input_tokens": 16563,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

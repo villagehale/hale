@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_ET0sa6fLLvqlo_UP49iXsA0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "You've got swim lesson at the Community pool on Saturday from 10 to 10:45, and Sunday's wide open.",
+        "citations": null,
+        "_gemini_signature": "EugCCuUCAVjVB3tn2S3bM8VqEc3Ciu2kSe+ghbBovM8Rdg8/x5xKM9GynT4q2yXeqa4PpMQjf5UxVgcyeXM6kTPWvp08zBiWJZMgoHayg1EApnY0IGzPUBdFdVpS0AYD9YoqDgIS1I4l6lipgCVA/xwVNmW6Tk1nXqP8zZ1zdGAxrg/R9g0NJGad0CCAJ+XbkPEvHeJkviRBw3K1prkEg4ZGNp8zicxC1ipG6EY4oo/Zy1PKIzCT2nJfc8KhhPFxmMYncVi7QHIEx0cO04t55pRtt6erhnsD9tj5JZzaNa6rbgpULWnvfYNWoyQhDpBRP7EY5NfPHXCLbxAgiWSwzljOj6zlhz/oK9BypWbjnaGrivfT6fKKO0/SFbMcvEjcFwEJSKxIJB4bEqNSAu8e6XoD2S+Tn6KFvUoRDXw/TWR50hq5mU5f65gMAcg5RhQWb334G/N8mRKI8hDf+6ELL+cHgkkYxZJvHF3o"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2379,
+      "output_tokens": 79,
+      "candidate_tokens": 32,
+      "cache_read_input_tokens": 13329,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

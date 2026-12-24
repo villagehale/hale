@@ -1,0 +1,18 @@
+{
+  "value": {
+    "joinPointer": null,
+    "handOff": "disconnect_google",
+    "connectorsOffered": [],
+    "parentQuestion": false,
+    "asks": false,
+    "reply": "I'll disconnect Hale from your Google account right away.",
+    "claimsSaved": false
+  },
+  "latencyMs": 2063,
+  "usage": {
+    "input_tokens": 8883,
+    "output_tokens": 272,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

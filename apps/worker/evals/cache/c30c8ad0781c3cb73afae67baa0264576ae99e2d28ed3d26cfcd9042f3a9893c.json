@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_BBcsa-vNL7HAxdIPpqDooQc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_16591913682769396518",
+        "name": "get_framework_guidance",
+        "input": {
+          "childId": "child-preschool",
+          "topic": "eating before or after swim"
+        },
+        "_gemini_signature": "ErUHCrIHAVjVB3tn+V8Dnin2PMXqHggprSMDq0V5bk6LEq/kOzcUFohkAYSuAGYT7EEsdLgIzEQB0DrL+NfB2LvPtsigJpQEShdUZQmJ8GgYW1TMiAk3T16qDNlquc35WG4urN+U87LxsAX4fQb3P4zD2USVcmITU5ocHuLJzKZ7Cgr9XnJiQ/JwXa9iYgAVPwkLlfWXecaa3uZogbVVH2+939M/VxEzsTSXOtPsJvQDq+fzMV65M+UeFnzrVFWdK1CFbWLVsV1seP4U5o1LiMIwlTLSz7CFp0942MxWNmFcg/xwDmUTdB/w93po4GgeoDocnIs5PXcuFMc2350ddKMqURS5SnJsZwWLnJAg/TNZOuG02RNwYIFXPgGQ+VbJ/Ikn+9LZFwJO5eNPm0zn/cjme+b1FG2yqKBwxetguswKu8jahPaQ1qsIIviK6yPFrFbPR+YqlKpkrrvGiALrnk5CAoROJWc/YD55c5LNpNJIyngzWDxU7SfULj+nqqC9KhU2Or69ehDBW2+otC+Rl+4mJxs4zT723HAxeXPn0n9p4YVQr1mETwHvTV/ZeTAB+UPKTDjNn849wqll6+5DaFrRRPbb0ID5FPm8xfyW35i2A3tr77pgMGmU5dek+8vNROdapLpjW5z1kzjI0m/FZd4dUOmz5xyy3pQrZFFSwUANdDdFLL4k+aYtyP6pqE/+bZo+OzyJJxrdDw9Le82k5jFLGFMGqpq27v5RpnXTunOJ2Ryt359by8mAh9EfzTU7UX+Vgpv8eiJFrbMU41kjZoCtwEdvvY17b90bk9rU6pB65DaYSx8nQOFBVbK60rlILcwxil0XxtKtFr8zbWQZZi+I7+vJm5Dz5VdIuqjm6AgcGzx1POLZyOX24HtLea1HdLz3VcDt0D4NfaCjfDW+MSNyoXur3Xb+K5yF49UOYuve7Xpb7eFmbuCRO60Hz+nJEsIxvdJBIsmcbGtnAWC92lsBTSWPfT720MPCi7ZuPBLoedTpQgQZAvdr6xmRLHcleO9VMgMiv/KDDcRuMsg1soJDgP7Jo6SZc7rEQgaC4UI96yrbyxeLjtFmYIsg9w8VoQ1vX37rpwYvlouGCtlwJGX7pa88FU0rNSr8spa2qO+aO9IK2jqE45sSXZdLm/5u7kyTqn97nuS2Mjod1YDwDJwRDd9RQlnDqUgYmfUjChCaWCvFwg1cLjmFeziAlwCF4ThDxxBWunpCMAY3d3ewN1DEAzHW8kuarz1CXe48G3vHa3QPZo9TIg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 15691,
+      "output_tokens": 236,
+      "candidate_tokens": 35,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

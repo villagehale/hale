@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_0hYsa_6ZEfCF1sgPlNqOsAg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "You have soccer practice at Cedarvale Park on Saturday at 10:00am. After that, Riverdale story time is at Riverdale Library on Sat, Aug 8 — a free indoor drop-in, all ages welcome. [link-c9bfa2]",
+        "citations": null,
+        "_gemini_signature": "Er0ICroIAVjVB3tevUPfOHN26FarMeo2ZkvEFjX+Ddpy+FiqYe+L5x9ywxmHwbpHE7PFWULj+9tT2tXzGBKAWvGlVufxfT1CBgA9kOGYjKbeGkgxnW3yRhfdMQUP81QTAX20kWAnD4zf7ubcaUCg4tXiEHkLKUGeZx/I48p76oPjLxa1bWqAJtclwVWy5i95eOoSNIZDX3hMPNMXCx/zw9z5TxWn9vzk9wR/z6S0pRw6YqeSbJpShjRBqFO/DFA5s/GPrygrgntI3oG60VWHShP0Yuo2P42Bn7MZnJ4m1XHL+iO3mCSYq24ZbuG3lC7TpiIp9R9sKTSOBih5LvFRjqW9C0sd1DevhExbNgd8VHr6kLsxMJpLd+CEpUMUBU3LcoDmTKaHQ2vyxkZeE3952cOxI8c266AO7bHD2GwOwvYCKrKl5+atguf+FvFsexw1mAP635IKkmK+HunULGhzISZkJjQDJIlFRXW+hHI7jdDF16iiWBpdeAU6ZbWnMWyRjufIP9RLoQyiphOuTxoKYxkpo1x4XrvEpSs34L/5qqJ/jhwrjWh28toTdngj9zBlmCFmS8CW+ZHmBnFCEfVNwaK2h0U01Y8zEg5ROfON8FyAgOc/lX+IejAhYHgIYj7aG2rWZr1UCIXRr2h3Ws3RrTWLoUXg27GfDFToXLJKEbQrjE7PT3zijwwTveme0DWb2KkaHz+EO4PomL7BaP/3WV83ric32P6u0g9wjMlqwzqRpHXrlWpGAeoXR/ClY2CLoQKmzfXqbxwz61MhvySo+f5JAWyVKUn9YwZXdvTmxWOncaZIbJern5YNSLlKlU2rBOwVqjvd26SbRNWeA4+WEIB5xJ24DYdjCzHKG1MQjCAfrsnaUyUJry/ZY32L29E2vvgLRN039x2nvTNvjEri4geh9FMuUZMmJmlgj4xp/aL4RCwBo3rh0D+BmtSPcyT/DQZdY9c/fhTgoxWdLD46GPjIQ0h9Yx6CQ/x5WycdKjGVBKdjUdDwy6RO4is2ZOrpDkGb36z/Zrx8IttUHJOBFTt3UQuS9hkxZxmD96EDHgYcF6TSW71uts2fj9zc+MW3vOALG19aGLpDq/vGHve5gUbzKF9IVN4GeDNKhnr28DfjvcbGDCBb4ejXNK2tbBfHBZgr1HQlaOsYf0WyxLpTaF9otUFR29WoDi6FUEYh0bklkovYyrvzR9lZ9uoG6dxVzRhnaqTERcpaFEs/E1rY+rulpuNrVu0s+27DYoApZr9yP9cibGNxjiBbIRRwr8O45tYF0KcK3wnNBIPnv7ipnOMTw37wFa+CeD2dJOjfC1WrvQJ+Mi94bLqNVVpVPCJOYE0L8dtLGa97IaOMsVWiTD9vqgc3aJOBL+JImB/DvnnuMy5++sXJASQ1bZQlbWWzuDKNaFb5QsVWoWORXcN7/40W9qQwjLIaUu2SSJ/Leec="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2053,
+      "output_tokens": 314,
+      "candidate_tokens": 57,
+      "cache_read_input_tokens": 17274,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2394
+}

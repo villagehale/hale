@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_Gqsra5aWLZm-xdIP2qCVgA4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_7599140115564055996",
+        "name": "find_activities",
+        "input": {
+          "childId": "child-toddler",
+          "subject": "toddler gymnastics winter"
+        },
+        "_gemini_signature": "EuUDCuIDAVjVB3vXj2bqv+J/mB8g29yFL62IH8aZsO+jGQXGOM9A7oN9Qg19V13n8e2qXItDOUFn43WPKT1P/r9MKVAIRBqeOCTYCBobG0UYTbR4L7eZXLZ60fmulELhsu0rEdshZ54ZhnGtJCw4AFzEv98OuAXw6NOMW5OR0VGjLKT+y0nkLYH2YPXl9uML6nuthoyr9QvIr6zpb1XKgSDq1cnzONxMHRqmZIPGPP4X2hgMrlXnAoFdTRzZJD9ojEw13VQ1GcFSQSMhVrhAR4VGHjkVg+sdAPq+IRreuR5s3h/PZPbBhdYXsHjGOCSgemDISztVdc0meeinpxkE6GUNCex0iBMLql8DUaBE8QfkMUu1c05MhNYdVLGwX7zED/V7qm01XhTLkV5TRPLlTaADrxpBOiK43RUUwnIKn3aFvVBe/UMxRZfT5MD0MY1NrNozTP59nyb8cSWg+RzSQ19klCvXY3XGHli7kkCo6rqvOkvYI9ls3yzuhUqj/tQRNBwCACgV/5y+AniPKzVTRhDaqbrYTSnsYF3+mjdaiso4kmIv0WjH0IMMgv0NJgoD5RBx2iUZ9PMXT+TzhY7eQAeYgUoQppgBPwOCMJeszCKCAXYYfUrH6MoNk9mytme7UzNuC+Ftsts="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2474,
+      "output_tokens": 113,
+      "candidate_tokens": 34,
+      "cache_read_input_tokens": 15746,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_XT8sa9LiHqy3xdIP4OPhmAo",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "EarlyON drop-in, Georgetown is open Saturdays 9:30am to 12pm, indoors for ages 0 to 6. [link-967bc1]\n\nToddler story time, Georgetown Library is Saturdays at 10:30am, indoors and right for Sebby's age. [link-9d337e]",
+        "citations": null,
+        "_gemini_signature": "EokJCoYJAVjVB3unxJ/ok4afPqNpE8vcp8F3GLrig0f4KkdrVHpbrpwyFB7IvQtLlp3NXqQde79h0mnOY8ImpYTdpg6z9s7liIWsG8s8Lt11dWim3yVkFEYY4wTO/Aq78X0/jtc1eg/wtmScX1MPmuNfpA3BhnRH+O9EIvGwwsjrU7rY5YFvLJAHJv4XQ5F2YND4PIPsFI++qEIe/QlOvbYHdvKQWfdv/hYsTJSG+zY6UUrtc8BhkYkU7yXNGwbTcC46OvRgo47YRUSZyixiEzqTTvDQFULI7SRLReIR9b9VgzJLB6PaHhtMiilZfDswf3P1ztaWICkMRkLKRW8hhPOM/0+toVuFJ0moKxsLXP/FmFkOZz2QRpE/RDthp/4s7WIPKajTTMNKAf/YVC4neYf0bYGeUezA2o8xNYMF2Vg9bCfOYHw2puQ6vvJ4qntgqq8B9uiI/f7b9K04Lzzgx/2TyGube32ue2v8gwDeBBEUhGsZTca1qjSdkU2eCdKvaHq5GcaggJlGgM9JZxWuQ+EJ+Kv3l5tnlurhYJuMDHgiB8+TOthLTWbcuQMhMoAd4kGI/VkBU3jhH5nJsvKQee9X056RvwHSHxA/plBMNyo0zTmhzs3p5GFPIxTi4mZx2EZn+hrFMsbxXxR/lGQtXieAr4yWo2/oaFJGpM6XtS72LvrtzI/rN4HAy1nN6qgCNlSs41hqgkzR5RGCUKZvB7Z2le+TsDEpb+9xmQZcx9ibWGxvG180yHPxalDMOQtoGVtB7HaSC2o9HafWzqeSK9dCDO/ftN9VFr5h3Narx2fAIikFruF1H/CH7ReUy+zfpIr3EaCFMtgUYVPZYPu+cQOG5zG81+mXJGkuDJC4lmJF+6ufhrmVi/07Fpp5g1q24d6t9IL77vfliJ1ckQmfKE8domhklNT/tbeputs5qff5gld6nKQknpskuI9dP0QB1lrSiGtbtkx0bhXQgsYGdKtYFQjkclcFY3xiR97sH7EtQc55aNRYNPLB07ASrSm2+OtjOaKg8OpNCSuj2il8LLokMk0J0eef1ojbOmmOd4W1NaKMg40r3wvJmDH1d8ZcJsWfWbVM2d4kR487VM/9kMUftxXv4HsUJg7+omblCk6LUsPaJFviVCYQsGQzpNvp0RtxASOCCQHpNVTmjxhHUi74EL8ijovN9FggvKm9GhBXkEQsMmQBnqUtwhss6tR3mCGrVA4zubJBxRfwYs6LggV3FS9iU6bM9VaImbOxHbpdZRCOz1Wjgzo81FAx+vQHpZcYcT8L/pHVhxDnjcrl/XKp4AF/uMR3yT2Myt4Vtrpp0JVicWGPsuHIQEbRTJ7PbdGqjD0b7zhTrrnkhy/NA1jVhs31Fqmg65da69czYrwNGJDygFX85Yb2WkbqEELzMLDeI/btFo8+3DtgFlePchpNzEn6lcErjeeMM2cy+Km/QfNf+uTwJQFlejaL0ifpj6r3443QSdFKQY7SHfmX5tBAttRkyfsY8wN6PXxcxdEWtS2lY7tFEODtjl23aED2w6Gyex8STyCkZPeK"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2698,
+      "output_tokens": 407,
+      "candidate_tokens": 80,
+      "cache_read_input_tokens": 16667,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2371
+}

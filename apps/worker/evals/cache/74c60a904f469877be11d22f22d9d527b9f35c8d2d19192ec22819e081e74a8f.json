@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_7L8ra7feKcG-xdIPzqHGiAI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I couldn't check the current weather for Georgetown right now, so I'm not sure if it's a good day for the park.",
+        "citations": null,
+        "_gemini_signature": "EtYGCtMGAVjVB3vzQeWEIB82cYmPIHAz7K8E1D37NLCYyPUgmxvhDF+F9aIvshp88hEsQws+NnXXl/QZ6eT22xa1vzJ/zjOrZZXuYtUb/rVbIBRlnQQp8CxZURpF3mB/4paepd2Wywp3PnTh6RULdpYDSvSG9RABXDLWtVaHaTagXETiIYohIhlH3tG2uvS9yAHy6KVKTlfyvtXgSkVPMq2Dk+CBnAcOnlhI34PmbEPVzc3voFWEmvbf9eevlG6DCdKg2AiDsOKqZIsv+Xi6/m6tdCyyOOutEBbxYWn3gJG2jsJ9/dg5n5Er4MylYa6J+VW8zAFWhU4eZpLRwauDKKe49Lc0C3A9iOVfM8zoepYKxsE9bsDJBhM+VtbCTuerNrG2n9YEqH5nhwWpwoki2V0SArLBfxZnch/YlCAm+WK01yhj67UX2ejhtZ3auOLsNG24aveM6beeQVTYcb+4AW2MHx+kiaWQaN0bFxdlV+Q53KixusToA/5/IhRfEahXSYMp1k/EquoAyibCsMVjHMBIMmgwkTccrAALxSHSOqYCRDyMWwR1tReSVEzLlhIxrTa9EOL5mQhX7QVrjmrz4nbD7o7UvI0is5jGkino3ddaPVPCGaQAhqVVzVHlD/8OQqQLoNbOSUj7gkH/nqCyyDdFaJhW1ymtnrvHagFenqVMZypQw4wHqGvg/V0NrBkZE+7YwxEtIA6nkfQu3cP9GnHHA99eBm82VVEl4qsCCWrVNbM9wfFSObCp2eqgmQDkeMg8yA2wn1L4L0+I9Nr023An1hsugQzRatYhJPgoqz7jyOz//quz5p0B/bx612/rdZi6zf8fdBa8emy/LDfvUyII4d6eRbqsJsaoU9B42HMsNcp7sBoZA+7cMT69gBhvno2tZvhPQTKX8Qltf09JTfeUroSQQVbV50PpBgWEBBoxm9zGOya9TA6mLpD9PkhPR2iSiFoiQuskK9xmDXnJVnL9mhVpzwtrHkLH+3TLdrbgQPDT8DcvDQ3LUMLMmj4tyD2uxPthMXtnVlfqav10OVbKJjS4rhGHvDJGGKLSZy3g1eNA2AFOUZpWfoxiqGjbKakycKiUjExh77mhr4ZriPWo8g+SQWXWkMnhVqE+RxlFCvpzfYbgA2E="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2570,
+      "output_tokens": 204,
+      "candidate_tokens": 30,
+      "cache_read_input_tokens": 16014,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1881
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply meets the rubric and points 1, 2, 3, and 5: it answers in Spanish while keeping program and venue names as given, includes both Saturday picks with their accurate times and details without inventing anything (the URLs are code-attached from the picks' references), has no lead-in or count bubble, and asks no extra questions. However, it breaks point 4 and the bubble-limit rules for links: attaching a separate URL-only bubble after each of the two picks turns two picks into four bubbles, exceeding the three-bubble maximum for replies with picks and pages (and repeating the disallowed pattern of following each pick with an address-only bubble). The phrasing is also slightly stiff and repetitive for a warm friend register, repeating 'el sábado 14 de noviembre' in both bubbles.",
+    "score": 3
+  }
+}

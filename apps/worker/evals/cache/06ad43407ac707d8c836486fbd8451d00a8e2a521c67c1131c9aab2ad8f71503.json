@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_28ora8jsJJ-lo_UP2d-X-A8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Saturday has Swim Kids 3 at the West pool at 11:00 a.m., Central Library story time at Bloor/Gladstone, and High Park playground.\n\nSunday has Riverdale Farm visit.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 18749,
+      "output_tokens": 431,
+      "candidate_tokens": 46,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2443
+}

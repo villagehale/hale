@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_gem_8aora6z4J_uOwbUPuO24qQo",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_14551955959910215949",
+        "name": "propose_calendar_add",
+        "input": {
+          "weekday": "Saturday",
+          "startTime": "16:00",
+          "endTime": "20:00",
+          "date": "2026-11-14",
+          "location": "the rink",
+          "title": "Wren's shift at the rink"
+        },
+        "_gemini_signature": "Ev4HCvsHAVjVB3uI5Ap28HmA6OUbieugL8GuYkr9e0hTqPaaBfOrmk9FTpdRq0IkGN/xHN0FuX2vvXPq4gcmB7w4FAnmBYbB07AR0IKBeBOTLW1G43RnIgl2BnwPWnDqohOdBd5z0dyhnMexT1qc9McAOYZffBCLAwXHwOWZfHu+/ePWbf00fKzOQL43q3NI/Xovx8gaXOX/GoIK3I97OpqcsFXxqDxPgBPM8cN8/f7pWGD5OxAzLP7FckJqjQo8z9CO5W3HNZg0Si3rvQw/ROG1tiCBSlKHI0HSE088KhHClHy9mWSPVnzt35FtTqaI38jo6jFIFioYTqQGIhyoZyr6/eKcO0Jzp6cSREe16KsYbTGPbb665Ry6n0wl2BK7EuTUtKJNm5V3w/J97xM1hF9H87+Wn9S1n0j6NlxHNVNVB/cHa/ikctrgHIZKfY7rGO62q1BNUnmJtQoGPC+ZvvPMEuZRIs42qd671CCqXFPsqjuwnETDSriY7D2cZXAW1g+YmWe+uDwKzBcHAWAv1GteH1415p20BXNaW7Fc5vkGO/Hb01YUqYw2DynKRXExfSPr7CHhsSRsaad78+p0whUvcMZ3S2U5huLNi3rjjzvXdx4rccEpdE+U97An6Pezm66tz93atwvMnSiXj7tsbszvztTT8SSI1p6y4yWs6PWRtGPo6qaarVpRNyLFIeSOjYuqXN+JFr/f+ueSygi7R7k/aJ7InwAcBzQtocIYYftxVYifErGIIsRgZJkkMM5EeHRpds2WfDQ0diaAQXhPkx8UY+FikfTT4CGJ78tO0j669CCcEUNQ7d8nwbTfcod1hwT88KsPTh435XzxFaCZgjnSozF8Ia1VRDf2OI1t6bicSIjDREX7AK6NuoRBld602F3PnUM51rc5krIzDQhq4kQHfThPwF7BYUauYzEFJ7BTGmGH/eQNyhi4Zu3hWes+NAAJpJSiluVZdbGwVOW1vtwBCiAyZwV4yTfsQYC1NW2ZLtFYid74MHQScM+gDG5i8Xi+SsbL5cCjpHcVuXqh8yGUUmi7AUQsIEfnefQwJUinTTxJ1g1TjcnN+gNtLXKbADZcXJGUPkhegVkGaVysVQHRvOnxk74llCgOKZMKFO3LHlhcJYF9Nxn6gQDibKZqYHJQasYDf8FDQqr7mMNUM+CeOxa+YfqLTcgU0aFK+jf6oLvPqW6ESdt+7bSXSb4wMNL4TKbpkR7szCN/PUZ56SUQeavvpazkVI3IrCuHCe9W2LwRB/RMG8PcwcP81H2yL33iXas5zzJgUkv4QuGLjlNEu7mnbG3hxTP5w3WCHri0lQuIwldinxHzeFn1QQjfbQB8UcVUeuNhamAEC2pqRL4="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2264,
+      "output_tokens": 401,
+      "candidate_tokens": 79,
+      "cache_read_input_tokens": 15746,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

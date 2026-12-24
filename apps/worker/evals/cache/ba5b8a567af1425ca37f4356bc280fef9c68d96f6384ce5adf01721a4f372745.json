@@ -1,0 +1,34 @@
+{
+  "response": {
+    "id": "msg_gem_8Ugsa7vXNO2k5NoP8oHgiAw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_17304831077697525561",
+        "name": "lookup_conditions",
+        "input": {
+          "what": "Georgetown library hours today",
+          "area": "Georgetown"
+        },
+        "_gemini_signature": "ErMFCrAFAVjVB3tV/YngLKLQ6qFsElDcr1iw+5iYy98+35+FSFyB588x3r6BLxOd7GGihUTsm2pLfKxOjDOHaZ0zu+qkxIJtYsorFqzpAPDdTk0u6pOQh9k9k3hX/SFqWAmWKUSew6M5kTFa3r0/v5GydRUgqAnozi12gvp3rHV+jWKr8oq+eRxWF4YFezmlubkbBDVMfUlkMb9G/ovpKUuZvyniTOXhgU9KiYkHCJbnxftDiVdAsmtaI5FLXmxMOaBcK2EGrOeMMv7UrJRtJ7s391SKlv1HZg9QVrgUEfsx57nxQ8jhfNAHpnqA5ERiz6ITV0d3wREthfI86E/XyvQmAjmxH4A/g00hn+GkerJWQU2DpuePB3h81NE5AWU7XvhChPH8q5f37JqrA2lbjKgh/BwQ5a0Ydfn0oR5FvbyMel4FH/pRn/m0Vq+4RN8Vr7erj3a8LPMG8a9KhXSyXc9fuAU9RtmGTvpFIoP2vmPKA6OeT2jB1u83M5zHsG0xJOUszNcHEatcpQQogb1IUiwYkxL9Ju2PRaYy/Q43YpoS21DXUgd7sySura+w9c233owSgWfL5hbUhHQqnfGsN8W5KOXL3GmwViRXzpNqAse3aS7Ibkd1QfCN0wY1h1yhwDSrQKhwIFPg8sBahyFydq0EGEDx1lBQ1XxqaB0T8m5SKh5PVEqRn/TX00/adbXjQcPwYmgGfIs5aA4ZVGa3rNpmNOQdMuhOUxTht9yHwj6ivmMerGdAl1PVnaepxRaH1xdqemoHJJUoggrQpzz3dWxBE0D97xBgQJ7XaJ50M2v1Bjiwu/EeoJ2igofUHvyziwJ3zERe0HoXoAVcHrPtEnFmyff1U9sq6A5NMl5uctfj9HY33jTJxO1oIlZW/maxulJ0acInDxmQQuuVApFbuKeE2sLkeQ=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2319,
+      "output_tokens": 155,
+      "candidate_tokens": 30,
+      "cache_read_input_tokens": 16240,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2104
+}

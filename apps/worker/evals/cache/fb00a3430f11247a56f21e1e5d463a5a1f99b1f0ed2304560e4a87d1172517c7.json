@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_5D0sa_WPM6njytMP2ezFwAw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"text\":\"Ada 的 Little Kickers（周六 9:30）12月1日周二早上7:00开放报名。要我帮 Ada 报吗？开放时我先帮你填好，到付款那步停下让你点确认。你也可以自己用手机或电脑同时排队，这样家里能占两个位子。\"}",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 3403,
+      "output_tokens": 844,
+      "candidate_tokens": 90,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

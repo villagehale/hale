@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_REIsa6WTFPn8wbUP3oam0Ag",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Jordan, can you cover Maya's swim pickup this Saturday at 11:00am at Y on Main?",
+        "citations": null,
+        "_gemini_signature": "EqUGCqIGAVjVB3sH4cy/LGC7gossaau8jAr+/AwzCS7Y9GtvvE6eZ642UTSd5aSsvDr2FfzjUtmslI97YHtsyWbfpakLo83hnAxNc9QG3hdxp6IyQXEmd3Vpzao9fVhUYJlPTOXq6pxTCUhLszHByhbELE3taZ6ABCJ2LRGw8FmibGeRiCc/c64hberUrlGTdHCD46OXIIvMiwlIW4A8ZOY5WBorWC3Ft3330neFAafLY/leFyWPSKT7XBO5Sgz7fyVGjL2y/8eXUuY45/IToZewj7d5wgPRVyVB+mindd+pBca9ahISSavJILthekeZ8Z3dpwZTGp+2abHWjyRAZeg8FPpNUEbJlYnhB+L0Mh++brea59Aml9yBYBSwnbKQ25mLnQjFf+YIAkXofs+L8ML45Sau1+5l1B+7+Xxb6CDxQ7DwpDUyEmp/olUN3Z7SiA70Xlo0hXdQx8cP7XVuD2pFMnr878CQq8hctULRCosxtxuDUwHpE4GeM2m6hmvBpYlzdiEtKrlmp3VRy3ZK42W2BxiTADrxyyViFl1ljsLpyK6T7Y1Egc2St+yqgS1npUTB+tH0YGm9RHEbFZ0P0NTDbJNO6JPOdZUEXqpzrvmKueco40PTJJf9oX6CmGqGAz8nZvmTIwVF62OM252Gj78kQ/M1FSEi/cITEdHOFNhdVdaDRt3m+MqwJmMMW62+6yWfq9nDPygXJZwnm8w/nMD8tpknOiFg38gilfFQr0r1urxixxvjSMQASQVgp9Ixwuh9+Bs0AcyWWblbF8dKq1LEgPUm9plxq+R5mLIJ1jTPVk3rgISOAhcoK9uoX6p1UcI3/7/A252TdkQgYhJYOVtjoXXB/rv0zhn13QAx2F69cDtDi9uvfXbstzTGNy/pmJNRPDGnjjOOzHK/hdEmt5m97IqhkIJUjVyPabX0CHDcV/WAFQj1JOfaZGPaRkdg7btX8BqFZhA2xQq4RyxKlGKaT9nN1uSJd4s1M8if1cdA7kNbolFbnHmrBDr2Lpz5T3Gyj2gAYosq1PFSKob63wSVQhc4a8IbWr1HNVRmUH41UcH/hRoFtQ=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2588,
+      "output_tokens": 208,
+      "candidate_tokens": 26,
+      "cache_read_input_tokens": 13049,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

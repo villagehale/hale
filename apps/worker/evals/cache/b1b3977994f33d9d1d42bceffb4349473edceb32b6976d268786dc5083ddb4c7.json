@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_nUcsa7awJqWoxdIP3v7LwQY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "At two, getting out of bed is mostly testing the boundary for extra connection, so the best move is a silent return: walk them calmly back to bed with no talking or eye contact, tuck them in, and leave every single time.",
+        "citations": null,
+        "_gemini_signature": "EogGCoUGAVjVB3uwv6RffJK8mMLROhlXrLVQMS307TZ2AkQDJNWFyE98TEJrKR+YJHnCcmraoTMWCirjGnIspMwoj4DG9vi7LAoctMAQdamLMeGCfwchaMYP9FN9TTpWfdzwkuzvXb0X9ZvwwicCj6fLfssJSHQ318/+BA3LK3xiaSw95i6BxF9qPdbSVKcmJC6vvoe8fhzXYtu41VIRowDcw6may1qZFvO0D1OLPba0I9Ku7n+/+KQjDPPcz5DnGAPIIp5JYzn2VnVJfYvEpoQXeUjOQIyhJjMQI6jfkRMzDf/8vxOvAnk6rZGUYmcKdSMIVHYG9UJEL1TIMHq1gAIy/XIzTFN06+LdXVQsMxLXACZuZkxzVce3CTdBcgVJ8XQSx0V/EgeK3LJYMYL42H8eU8CNpmNNSwoSMa0n8IWE6/bp7IIz3hxbXp9lvKfUZJwaH2Pv00uiLvCZvwlRyeS6g73TIZnVHLj+HW+nXquplSuEPI8bCVjkDhXaq8YYJy6zB1H+5U9+9S2VBIRfvjHUlmz9f431OzFKaUOHsPhHyFjadkm+wYlhmn7LaevzjiZT0v+fVxLwxnW/oRHyZorev6d5t4osmvV1QOGl1y+Q1dlFxdSk0odug5NHOwIeQW0o3lqU4gS6X7rL4t6kGYJgM2/cFuCr4HapA540jASxKFo/7ifVe8eVnbEkViKQt7Gb1hv7xc6IVPJAwcebbkjdClCO2gH7g5YO9yAoC3znj8fxu0EfmDZ6OKuehHOXAFprrNXGkiVogtUvch8f/e96XDtgcDLpeL3pqi5A9X8CKFpcMPXBAObjieFIXzSFDIY509L5Wf3TH4zdRZc8gHYgr0RFYvLdrXCEJanilt9flMlLOlrkVjBozGpPwFC56xmL1W9hbyyBZteu3WgYXkLK+MOBzfU7RjejgbtGImj3wWnKM9YjIpshcn3tPhnsRMFA3McZ1RbZpJf8/JzKU7yd4dri3VkV4KsOvsBbGNX4ydjJViD4hTxsflnIxDhHtqcQxF9r+VoO1CU="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2783,
+      "output_tokens": 195,
+      "candidate_tokens": 49,
+      "cache_read_input_tokens": 13368,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

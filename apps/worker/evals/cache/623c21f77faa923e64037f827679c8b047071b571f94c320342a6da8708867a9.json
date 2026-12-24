@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_PRosa4rMDK6s5NoPws2JiAU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Maya's swim is Tue at 4:30pm at Y on Main.",
+        "citations": null,
+        "_gemini_signature": "EvQECvEEAVjVB3s3h1KjFxaLL3Bt8NAhiDphvZdn0MM658tjEyLDPSIImU0GNZo6ZN8q6UL5iLp1xT4RWsQqdaGobIxPYq78vA3UgaB8GZ9pSc3h/Ol2BQAShh6znxivpX2Fs5QOzzPbAJbDYvgxrNLrFgyNcGF5BmvxqK6PjsbDGhs0nXwdoftu+SPdv5O2wqDGnVXxcRZhDdQaYHvKKDzQQKRKSJjFQ0uQLjvhhiyMmugvbFwFpGxCk31KytD673GP5jDvYhSGqNhSvNqz6sAyJo8/fihVn0vsISY0rKkAZK/Yj8IfWaSMK+DvlZYsno90DwERUex5a3EdfpLFd62MOroM62h+RQTZ+vK1p5ym672/az18fplll3vcjZu3+Vpznx3pkHD4UAHn5/EPr+BaM0dEuh58QNHTXdwz0ViQFlchYqHEk/GXELZnbNjpkCBOyF55M2bKONXTMkJOjR3Qj+tWYsxnYMu8nOoocxHtA6PtShruQtt/q6rZP4dQ+D/A4Fh8WvAlTgNH7ohKeVB3YWx9I9D8YG7OJF55VQiD0FArQSeWkoKMokRaysdDmyKtsUMnaafxnU0MgC9zUuQFcx4hmrKg0G5FB7K8UzPPcc6m7TM6OW0JrqPoVErR2lPYbcmGvpZwHzK5ANi5AdzcKjCE6fBO7FtBxxPoJ/cxU3yFbfrMgtULV7d11wSsn6dECiiGHAiD8Igp6vwFtWLhl4EGTVIWN80WDyJGr0Kib/LdyT4y+F/0Avc6t5zIW81yGqsgkNPrj85sZ954IjMeVZXWsJn+YD+12ipteGljWqeyTTt1vWfSH0hSNzjeTolrLTOg5A=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2438,
+      "output_tokens": 168,
+      "candidate_tokens": 19,
+      "cache_read_input_tokens": 12752,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

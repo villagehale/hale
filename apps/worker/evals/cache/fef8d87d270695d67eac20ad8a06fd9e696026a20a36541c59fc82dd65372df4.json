@@ -1,0 +1,24 @@
+{
+  "value": {
+    "claimsSaved": false,
+    "reply": "Oh, congrats! When is the baby due?",
+    "arguedName": false,
+    "joinPointer": null,
+    "parentQuestion": false,
+    "placeAsk": "none",
+    "expecting": true,
+    "asks": true,
+    "reasked": false,
+    "stillAsksAge": false,
+    "connectorsOffered": [],
+    "language": "en",
+    "placeReacted": false
+  },
+  "latencyMs": 3789,
+  "usage": {
+    "input_tokens": 6510,
+    "output_tokens": 754,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

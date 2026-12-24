@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_gDksa4e5GP2YuMYPh-u_8AE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Family skate is at Lakeside Arena today, Sun, Aug 9 at 1pm - all ages, helmets for under-sixes. [link-f51d1e]",
+        "citations": null,
+        "_gemini_signature": "ErQGCrEGAVjVB3t2oCpUWFg8oepuVqxEvXi13zIdYZW1S5czvMAsnQKNqkA8RTnS1YWHy8YTMYQfYh4LbgE57jjgOKDIXdCSIPSVK+WuSA/HgiZ2IYcOkM53pEV0OD5d/55jv2yfVOXTFEb0qGyALqiVwM8Q2hH4B/9szFB0afh+OWJwW8jZRGIU+9rnk54Xs8WW6ecR5GfmrFPW7CUwfvsB2PA1gaWlM5+Hyxmkzy6QVrXY33h0rVbO277IyP5STpSI5OZYoCA0Uq0D1anqg30BqnA8spUadaMQF8a8IHro3B7QLbFARsU49hs26YxaoKwFeyF325cuUZcAz6fRQBvBgKKvp3lJ+XFNcP0gtaUGVJBh0yEcTeKQOqS/WXbJ0ikVFOvf+3vnODw2aleyNRow8ziaiTXVcSNWC/YnVs2oWhT2EStF50I0TdkU8PZST1nE0ElkZL3rogHtdXeDYHQCezEprp5Fg9BES073aHQ5sRv7ICkMRw5vkMxEWLdOGzd5FQsdO3wA8VvA9767hgPi+61kyIJnwBcRPKRLoYQOkc2Wz69J+lzO7o9oGYWtMGcJjiPcFMpZbEp/Prd/Y2zCOkc1AhFgQQT300c5Sh837fkqJnszCYYLHfBV/+A3COA4wBsBPN3s/2SL1O13pwQyHfLOz/NtkB0cheQerrfl4mgbEsfjce8rXtSIkP8wBrnmma8z8gKu06XB54q7WiHQLiwks0SULweW70BnwMjCUMzieel32rXX3JJBgB1e8gd41tPGGgq+b05jU9zdry2nJLogQXpgh+8U270/thHZPzLSZH0Z1IniKJYOMWAezuL9hurHKYLhKJkrCMgQBFmJPDWsKWn0VO984Q6YJXHaQOa4hYGkZ1Pp2Xf740VIL9nBzMWMJcPMcgD5AmKnUYKANepdTKVBsz+ekj55SCaoY79KK/RWq9Nv3YRcvdGy37QKvU6lswQpmspO44AqFPxDIHa+tvi8YVIdhW1CaRL8J7AGWtUSC2FVEn+DiF6lJegxUOnvCRI/lcuBm9x6FK8cj8Ao5Sge0FtHyGcV9jZrPp2Nulh34ktZIwfUg+t4j+Ibr1MeyA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2741,
+      "output_tokens": 256,
+      "candidate_tokens": 39,
+      "cache_read_input_tokens": 16784,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2020
+}

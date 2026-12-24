@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_gem_n1ksa9rLMuuC1sgPi4rPkQE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_9013767473336638857",
+        "name": "turn_off_autonomy",
+        "input": {
+          "interpretation": "The parent asked to stop sending emails on their behalf without asking them first.",
+          "kinds": [
+            "send_email",
+            "reply_to_email"
+          ]
+        },
+        "_gemini_signature": "EpEGCo4GAVjVB3sBOdFQBDnzxxbGmU2akKb1XF8RAcpbDzraHXHVy96TCn022YeuHW4Q8NZl1Lwjc0CVHFkGTpk1+T6wDuTJZwW34Q8owekGtXBgQFsuPxObZf5mwGPyjRBKoZ3vdDN/mtANii00TjqniBsBhNevHWfsM8/P3SeZtIylwwYw+LXi5GiJwxFm4vZDAKgWciPP5dTEhi1M/srbPh8KNSChV/pnq16kAx2/QPAiOudnBb8KATjNJ7pmfkn9q1DGZ1vds02CQ+frsp3DiUZGCSgYQOBrI4ePr3z41Wxl7RZBAxx33y/oBFDFBYi5YLKfFUG6cvpJhJAj+Hhj9/hb0mCfXG+OZldZL3JOdm+i/kRNdHxUP7BRbJCqMor+Zf09zFHSK+Yb9QE/N9PLyN7AIuC+2PwizjXxiZLh3QeFG4F799l2O+J1CrTS4nYZWXXRAvujwWycqT2N+FYTTtJ3s656jFGKCsRIQxr9R4AQrwb3gv1JEGshMwS5F0tVfY01JKdEVZJchdDnmq19nNMtzh8Q5sW2w7p8LkHtQ7J5gP9k0EKYYC5xtenGaJp2eszd/sX04RkLEIZnYUo4kHBRmuCwqS0za1lPvSeJlClFLWzpgsozEAepbwBFdL/gNPL0fmz5yAa+OveZXi7R8nr3rdlCM9PRUoVMh14DDWvtifNgC5PCih0imYip6+kTtIz02xIVLPwrcgPXPfwUdwhN78t+6fBxU4yc7xAIc/uXD3lgt6eJbqFMuO9FTKh/tK7pdmhlJcU1IeAmm42b23sDGQx+GJNwDzYsv/beBVkuemnrBRQr3QtumeA0AfJVG9LtTg9Qc2c9hBDERsGnDaG3YKdVuJl1VmWmbuypqh1XLUVhPAsI6SG+Tdv9Q8wgtsS4zRfM3LLMXN+jefXmFz+0hYlzsjR+TnONQSugAdjhnm4j22Olk+wIV0fEnW8iR5H6VW6WqnXqyf9AYRoj/GyTNoSAyx0LfymticObcrX1rwEaTQgZSfkZUBC3adl1ShvUo1RAxcnhxmoFZ5TJheA="
+      }
+    ],
+    "usage": {
+      "input_tokens": 19198,
+      "output_tokens": 197,
+      "candidate_tokens": 52,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1622
+}

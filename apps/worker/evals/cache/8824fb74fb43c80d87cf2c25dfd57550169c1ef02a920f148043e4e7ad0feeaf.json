@@ -1,0 +1,34 @@
+{
+  "response": {
+    "id": "msg_gem_Wj0sa-z3F6LdytMPje6hsQg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_9935832021201392261",
+        "name": "watch_for_opening",
+        "input": {
+          "label": "Saturday swim class",
+          "url": "https://cityofexample.perfectmind.com/Clients/BookMe4LandingPages/CoursesLandingPage?widgetId=00000000-1111-2222-3333-444444444444&courseId=55555555-6666-7777-8888-999999999999",
+          "childId": "child-toddler"
+        },
+        "_gemini_signature": "EtMICtAIAVjVB3u49TdicC23NRTTP0ykIanYUUxHcDt2x4OTXy7KR2dfJbofej5DS1ewfTJ7CDTP0jp73zhOrRw/otMKOMPoeaVUXtnqMC1hfrStJSF7xA3nxu+fMmCbdkI6A3C9/qSI80J2BzLTCvkwrdZmodAaSB4oAz3cV/uAiCAgpILyxhAfol0pP/SHTAcgEarJPEdGThvL2pxySCrjixhx+IQDTVsMxDfDkYLa2JCWXmNLf5Kgz7axW/oL/IJm2GfoyNTGVdLQnT7Ic5p/xnaesgcrxqolsyWrCpjwR6OvODU0Yzq9d7gFFBR7GzSFQSlAfpmxxQpqyRDbhua1WnlMlmDRTvOk/HOTJJNLRX+ttSccBm5XPJq4IxutXtACTv9D/GES44sqXbWTk0zNeXS6xxuj6/iApxXd/NSGetpDRQ5a0Pm0vFsHay1w9LqK/TuIUA0mGpxR7RfRoaiGMyqHHjyJvzdV05FYNq03NadDtq5sqyH5PONVZ6erjyWmfcQIssXzfgKAnmJNL54/j2GI+JN2M/J6gsC7blOPbse8kQ55hlYE5O4Cu2AbnoUQXksz1jwPgpo0/yI5Hf0RtwbxwybyApQDNXa8Sz6bKgkM5qlKMjbCZHRiuFws17qPgKqX0rMzvtiuEKsZpJ6gNZjgJIpoO2xZeIGffYJZIIxJuHfw0ee15rfhMEaNi+H8pIly7/AyPaxKDVEAVE2tfC5ky+WqdaHyastkisRPRncmqSB2sAFjvc5zSH4r0jZjWl+0mO3WC9M23zkZgqmlz10QC714Qpy15AD4W1Qwo1z0Sy17q8amUkYbJw6EithDTB3lqfrUIz2TOGNjXhspNaol2hrcvWC7wP9beAiN2okD02VicBCD0abb523KPUAdRaNeNucAwO6FihUXCaYonluemjljccojXOwaqik9XuQDpHDnDBmODaf03PJWoGC34LgvvpoivYXYKyn15VLkEzHVPzXd+g2kaqXHu5NEtahJSYEsKOqEDDlh/XWuReUD5eNhp7qcEk9WLHNOtyrT9CJErxtj9e5T8GBaXnFnXTLazIyzQDNnoTx9lFDyq09t5lFCHoUeROjB+IHnoKGEHGqp6LZlPUIQEbty2XnKEIQsVrcoQxUd6964XYkdC9T0BsWtUoTg2VskzRZdhmo+/Eq5qGSfNbsLgWJyMPH3I6CVTkZxQw3YU7lF0cg+9B6wev87vuJF9280puohlOqe4u20yzF8LHfrQ/ebLzyesxzvHXABf2zoLU+Cfn3PiOFXUXTltBhIaVIMfGVVwuMNIzn1hMogk0ONXTc+nGR/cUEGKgQry9XdYqbrjZt3/xx8FVQtIA1gewUBG6RsexyAEgusLoxzaVA+30bkIe3DvMF0vpDKOvGoj4+mKQy3Kt+JHTUPv9Eh5VCfeedEu0Hay3ds8onVn1eWio5/xa9UZaU+zcx9XWCqZKASl7dGk8R3eJtS"
+      }
+    ],
+    "usage": {
+      "input_tokens": 15685,
+      "output_tokens": 513,
+      "candidate_tokens": 141,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -213,11 +213,13 @@ it('searches the activity they asked for, and not the classes they already take'
   const callsBeforeDance = calls.length;
   const before = transport.bodies().length;
   await say('She does gymnastics and swimming but she would like dance');
-  const keywords = calls.slice(callsBeforeDance).flatMap((call) => [
-    call.options?.toronto?.keyword,
-    ...(call.options?.toronto?.keywords ?? []),
-    call.query.subject,
-  ]);
+  const keywords = calls
+    .slice(callsBeforeDance)
+    .flatMap((call) => [
+      call.options?.toronto?.keyword,
+      ...(call.options?.toronto?.keywords ?? []),
+      call.query.subject,
+    ]);
   expect(keywords.some((word) => word === 'dance')).toBe(true);
   expect(
     keywords.some((word) => word === 'gymnastics' || word === 'swim' || word === 'swimming'),
@@ -225,6 +227,86 @@ it('searches the activity they asked for, and not the classes they already take'
   const sent = transport.bodies().slice(before).join('\n');
   expect(sent).toMatch(/Creative Dance/);
   expect(sent).not.toMatch(/Tiny Gym|Ultra Swim/);
+});
+
+it('does not search again on a later turn that named no find', async () => {
+  const calls: { query: ActivityQuery; options?: ActivityFindOptions }[] = [];
+  const finder: ActivityFinder = {
+    async find(query, options) {
+      calls.push({ query, options });
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'Making Music',
+            ageFit: 'Age at least 3 yrs but less than 6 yrs,',
+            when: 'Thursdays 6:00 PM',
+            price: '$63.72',
+            openings: 8,
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: MUSIC_URL,
+          },
+        ],
+      };
+    },
+  };
+  const { fake, transport, deps } = harness(finder);
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 3');
+  await say('A');
+  await say("I'm looking for music classes");
+  const afterFind = calls.length;
+  expect(afterFind).toBeGreaterThan(0);
+  await say("What's on our week?");
+  expect(calls.length).toBe(afterFind);
+});
+
+it('does not search the swim they already take when they ask what else', async () => {
+  const calls: { query: ActivityQuery; options?: ActivityFindOptions }[] = [];
+  const finder: ActivityFinder = {
+    async find(query, options) {
+      calls.push({ query, options });
+      const swim =
+        options?.toronto?.catalog === 'swim' ||
+        options?.toronto?.keyword === 'swim' ||
+        query.subject === 'swim';
+      return {
+        found: true,
+        picks: [
+          {
+            name: swim ? 'Guardian Swim' : 'Young Artist',
+            ageFit: 'Age at least 3 yrs but less than 6 yrs,',
+            when: 'Tuesdays 4:00 PM',
+            price: null,
+            openings: 4,
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: 'https://www.toronto.ca/explore-enjoy/recreation/swimming/',
+          },
+        ],
+      };
+    },
+  };
+  const { fake, transport, deps } = harness(finder);
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 3');
+  await say('A');
+  const before = calls.length;
+  await say('She naps 1 to 3 and already does swim on Tuesdays. What else?');
+  const swimCalls = calls
+    .slice(before)
+    .filter(
+      (call) =>
+        call.options?.toronto?.catalog === 'swim' ||
+        call.options?.toronto?.keyword === 'swim' ||
+        call.query.subject === 'swim',
+    );
+  expect(swimCalls).toEqual([]);
 });
 
 it('attaches the page when the reply cites the find ref', async () => {
@@ -306,7 +388,7 @@ it('arms a watch when the reply names the ref of a full class', async () => {
   expect(armed).toEqual([page]);
 });
 
-it('does not append a catalog page as its own bare bubble', async () => {
+it('attaches the class page when the reply names the class and left the ref out', async () => {
   const finder: ActivityFinder = {
     async find(_query, options) {
       if (options?.toronto?.keyword === 'music') {
@@ -339,11 +421,11 @@ it('does not append a catalog page as its own bare bubble', async () => {
   await say("I'm looking for music classes");
   const sent = transport.bodies().slice(before);
   expect(sent.join('\n')).toMatch(/Making Music/);
-  expect(sent.some((body) => body.trim() === MUSIC_URL)).toBe(false);
-  expect(sent.join('\n')).not.toContain(MUSIC_URL);
+  expect(sent.some((body) => body.trim() === MUSIC_URL)).toBe(true);
+  expect(sent.join('\n')).not.toMatch(/link-[0-9a-f]{6}/);
 });
 
-it('searches when the activities answer names an activity and never sets findAsk', async () => {
+it('does not search the activity they already take when the model never sets findAsk', async () => {
   const calls: { query: ActivityQuery; options?: ActivityFindOptions }[] = [];
   const finder: ActivityFinder = {
     async find(query, options) {
@@ -371,22 +453,275 @@ it('searches when the activities answer names an activity and never sets findAsk
   await say('Toronto, 3');
   await say('A');
   const before = transport.bodies().length;
+  const beforeCalls = calls.length;
   await say('swim');
-  const swim = calls.filter((call) => call.options?.toronto?.catalog === 'swim');
-  expect(swim.length).toBeGreaterThan(0);
-  expect(swim[0]?.options?.ageMonths).toContain(36);
+  const swim = calls.slice(beforeCalls).filter((call) => call.options?.toronto?.catalog === 'swim');
+  expect(swim).toEqual([]);
   const sent = transport.bodies().slice(before).join('\n');
-  expect(sent).toMatch(/Ultra Swim/);
   expect(sent).toMatch(/\?/);
-  expect(sent).not.toBe('What should I call you?');
 });
 
-it('says what it can look up for a city outside the catalog, without a web search', async () => {
+const CAMP_URL = 'https://www.sunhousecamps.com/camps';
+const LIBRARY_LINE = 'Happy Noon Year';
+
+function campFinder(campResults: Array<'miss' | 'hit'>): {
+  calls: { query: ActivityQuery; options?: ActivityFindOptions }[];
+  finder: ActivityFinder;
+} {
+  const calls: { query: ActivityQuery; options?: ActivityFindOptions }[] = [];
+  let campLooks = 0;
+  const finder: ActivityFinder = {
+    async find(query, options) {
+      calls.push({ query, options });
+      const keyword = options?.toronto?.keyword ?? query.subject;
+      if (keyword === 'camp' || keyword === 'camps' || keyword === 'summer camp') {
+        const result = campResults[campLooks] ?? 'hit';
+        campLooks += 1;
+        if (result === 'miss') return { found: false, reason: 'not_grounded' };
+        return {
+          found: true,
+          picks: [
+            {
+              name: 'Outdoor Summer Day Camp',
+              ageFit: 'Age at least 5 yrs but less than 12 yrs,',
+              when: 'July 5 to August 27, Trout Lake',
+              price: '$500 first week, $425 after',
+              openings: 6,
+              sourceName: 'Sunhouse Camps',
+              source: 'web',
+              url: CAMP_URL,
+            },
+          ],
+        };
+      }
+      return {
+        found: true,
+        picks: [
+          {
+            name: LIBRARY_LINE,
+            ageFit: 'all ages',
+            when: 'December 31',
+            price: 'free',
+            sourceName: 'Vancouver Public Library',
+            source: 'web',
+            url: 'https://www.vpl.ca/programs/happy-noon-year',
+          },
+        ],
+      };
+    },
+  };
+  return { calls, finder };
+}
+
+it('retries a July camp search that did not ground, and answers the price from that camp', async () => {
+  const { calls, finder } = campFinder(['miss', 'hit']);
+  const { fake, transport, deps } = harness(finder);
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 3');
+  await say('A');
+  const beforeJuly = transport.bodies().length;
+  await say('Summer camps for July?');
+  const july = transport.bodies().slice(beforeJuly).join('\n');
+  expect(july).toMatch(/Outdoor Summer Day Camp|Sunhouse/);
+  expect(july).not.toContain(LIBRARY_LINE);
+  expect(july).toContain(CAMP_URL);
+  const campLooks = calls.filter((call) => {
+    const keyword = call.options?.toronto?.keyword ?? call.query.subject;
+    return keyword === 'camp' || keyword === 'camps' || keyword === 'summer camp';
+  });
+  expect(campLooks.length).toBeGreaterThan(1);
+  const beforePrice = transport.bodies().length;
+  await say('How much do they cost?');
+  const price = transport.bodies().slice(beforePrice).join('\n');
+  expect(price).toMatch(/\$500/);
+  expect(price).not.toMatch(/free/i);
+  expect(price).not.toContain(LIBRARY_LINE);
+  expect((await loadOpenSession(fake.db, PHONE))?.firstTouch?.coldStart?.findBody).toContain(
+    'Outdoor Summer Day Camp',
+  );
+});
+
+it('answers a July camp price from a retry after that search missed twice', async () => {
+  const { finder } = campFinder(['miss', 'miss', 'hit']);
+  const { fake, transport, deps } = harness(finder);
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 3');
+  await say('A');
+  await say('Summer camps for July?');
+  const beforePrice = transport.bodies().length;
+  await say('How much do they cost?');
+  const price = transport.bodies().slice(beforePrice).join('\n');
+  expect(price).toMatch(/\$500/);
+  expect(price).not.toContain(LIBRARY_LINE);
+  expect(price).not.toMatch(/Happy Noon Year is free/);
+});
+
+it('does not quote an earlier find when the July search is still unfinished', async () => {
+  const { finder } = campFinder(['miss', 'miss', 'miss', 'miss']);
+  const { fake, transport, deps } = harness(finder);
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 3');
+  await say('A');
+  await say('Summer camps for July?');
+  const stored = (await loadOpenSession(fake.db, PHONE))?.firstTouch?.coldStart?.findBody ?? '';
+  expect(stored).not.toContain(LIBRARY_LINE);
+  const beforePrice = transport.bodies().length;
+  await say('How much do they cost?');
+  const price = transport.bodies().slice(beforePrice).join('\n');
+  expect(price).not.toContain(LIBRARY_LINE);
+  expect(price).not.toMatch(/free/i);
+  expect(price).toMatch(/\?/);
+});
+
+it('gives a next step when the July camp find has no price', async () => {
+  const scienceUrl = 'https://www.scienceworld.ca/summer-camps/';
+  const finder: ActivityFinder = {
+    async find(_query, options) {
+      const keyword = options?.toronto?.keyword ?? _query.subject;
+      if (keyword === 'camp' || keyword === 'camps' || keyword === 'summer camp') {
+        return {
+          found: true,
+          picks: [
+            {
+              name: 'Summer Science Camps',
+              ageFit: 'Grades 1-8',
+              when: 'Summer 2027',
+              price: null,
+              sourceName: 'Science World',
+              source: 'web',
+              url: scienceUrl,
+            },
+          ],
+        };
+      }
+      return { found: false, reason: 'no_picks' };
+    },
+  };
+  const { fake, transport, deps } = harness(finder);
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 3');
+  await say('A');
+  await say('Summer camps for July?');
+  const beforePrice = transport.bodies().length;
+  await say('How much do they cost?');
+  const price = transport.bodies().slice(beforePrice).join('\n');
+  expect(price).toMatch(/aren't listed/i);
+  expect(price).toContain(scienceUrl);
+  expect(price).not.toMatch(/villagehale\.com/);
+});
+
+it('attaches the named camp page when every unpriced price draft omits it', async () => {
+  const ubcUrl = 'https://www.ubc.ca/camps';
+  const finder: ActivityFinder = {
+    async find(_query, options) {
+      const keyword = options?.toronto?.keyword ?? _query.subject;
+      if (keyword === 'camp' || keyword === 'camps' || keyword === 'summer camp') {
+        return {
+          found: true,
+          picks: [
+            {
+              name: 'UBC Camps',
+              ageFit: '5-8',
+              when: 'July 5 to August 27',
+              price: null,
+              sourceName: 'UBC',
+              source: 'web',
+              url: ubcUrl,
+            },
+          ],
+        };
+      }
+      return { found: false, reason: 'no_picks' };
+    },
+  };
+  const { fake, transport, deps } = harness(finder);
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 3');
+  await say('A');
+  await say('Summer camps for July?');
+  const beforePrice = transport.bodies().length;
+  await say('How much do they cost?');
+  const price = transport.bodies().slice(beforePrice).join('\n');
+  expect(price).toContain("UBC Camps doesn't have prices posted yet.");
+  expect(price).toContain(ubcUrl);
+  expect(price).not.toMatch(/villagehale\.com/);
+});
+
+it('does not attach another camp page to the class named in the reply', async () => {
+  const grouseUrl = 'https://www.grousemountain.com/camps';
+  const finder: ActivityFinder = {
+    async find(_query, options) {
+      const keyword = options?.toronto?.keyword ?? _query.subject;
+      if (keyword === 'camp' || keyword === 'camps' || keyword === 'summer camp') {
+        return {
+          found: true,
+          picks: [
+            {
+              name: 'City of Vancouver Community Centre Day Camps',
+              ageFit: '5 yrs',
+              when: 'July 5',
+              price: null,
+              sourceName: 'City of Vancouver',
+              source: 'web',
+            },
+            {
+              name: 'Grouse Mountain Camps',
+              ageFit: '5 yrs',
+              when: 'July 5',
+              price: null,
+              sourceName: 'Grouse Mountain',
+              source: 'web',
+              url: grouseUrl,
+            },
+          ],
+        };
+      }
+      return { found: false, reason: 'no_picks' };
+    },
+  };
+  const { fake, transport, deps } = harness(finder);
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 3');
+  await say('A');
+  const before = transport.bodies().length;
+  await say('Summer camps for July?');
+  const sent = transport.bodies().slice(before).join('\n');
+  expect(sent).toContain('City of Vancouver Community Centre Day Camps');
+  expect(sent).not.toContain(grouseUrl);
+});
+
+it('searches a city outside Toronto and names a live class', async () => {
   const calls: { query: ActivityQuery; options?: ActivityFindOptions }[] = [];
   const finder: ActivityFinder = {
     async find(query, options) {
       calls.push({ query, options });
-      return { found: false, reason: 'no_picks' };
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'Mississauga Music',
+            ageFit: 'Age at least 3 yrs but less than 6 yrs,',
+            when: 'Thursdays 6:00 PM',
+            price: '$40.00',
+            openings: 4,
+            sourceName: 'City of Mississauga',
+            source: 'web',
+            url: 'https://www.mississauga.ca/recreation/music',
+          },
+        ],
+      };
     },
   };
   const { fake, transport, deps } = harness(finder);
@@ -398,10 +733,12 @@ it('says what it can look up for a city outside the catalog, without a web searc
   const before = calls.length;
   const beforeBodies = transport.bodies().length;
   await say("I'm looking for music classes");
-  expect(calls.length).toBe(before);
+  expect(calls.length).toBeGreaterThan(before);
+  expect(calls.at(-1)?.query.town).toBe('Mississauga');
   const sent = transport.bodies().slice(beforeBodies).join('\n');
-  expect(sent).toMatch(/Toronto/);
-  expect(sent).toMatch(/Mississauga/);
+  expect(sent).toMatch(/Mississauga Music/);
+  expect(sent).not.toMatch(/City of Toronto programs/);
+  expect(sent).not.toMatch(/don't have Mississauga/);
   expect(sent).toMatch(/\?/);
   expect(sent).not.toContain(BARE_NOTHING);
 });
@@ -463,6 +800,152 @@ async function compose(input: FriendVoiceInput) {
       },
     });
   }
+  if (words === 'Summer camps for July?') {
+    const ubc = input.findLines.find((text) => text.includes('UBC Camps'));
+    if (ubc) {
+      return withModelFields(input, {
+        reply: 'UBC Camps runs July sessions for ages 5-8.\n\nWant that one?',
+        asks: true,
+        capture: {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          findAsk: 'camp',
+          findKeywords: ['camp', 'summer camp'],
+          findWindow: 'july',
+          language: 'en' as const,
+        },
+      });
+    }
+    const science = input.findLines.find((text) => text.includes('Summer Science Camps'));
+    if (science) {
+      const parsed = JSON.parse(science) as { ref?: string };
+      return withModelFields(input, {
+        reply: parsed.ref
+          ? `Science World has Summer Science Camps for Grades 1-8 [${parsed.ref}].\n\nWant that one?`
+          : 'Science World has Summer Science Camps for Grades 1-8.\n\nWant that one?',
+        asks: true,
+        capture: {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          findAsk: 'camp',
+          findKeywords: ['camp', 'summer camp'],
+          findWindow: 'july',
+          language: 'en' as const,
+        },
+      });
+    }
+    const vancouver = input.findLines.find((text) =>
+      text.includes('City of Vancouver Community Centre Day Camps'),
+    );
+    if (vancouver) {
+      const grouse = input.findLines.find((text) => text.includes('Grouse Mountain Camps'));
+      const grouseRef = grouse ? (JSON.parse(grouse) as { ref?: string }).ref : undefined;
+      return withModelFields(input, {
+        reply: grouseRef
+          ? `City of Vancouver Community Centre Day Camps run in July [${grouseRef}].\n\nWant that one?`
+          : 'City of Vancouver Community Centre Day Camps run in July.\n\nWant that one?',
+        asks: true,
+        capture: {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          findAsk: 'camp',
+          findKeywords: ['camp', 'summer camp'],
+          findWindow: 'july',
+          language: 'en' as const,
+        },
+      });
+    }
+    const line = input.findLines.find((text) => text.includes('Outdoor Summer Day Camp'));
+    const ref = line ? (JSON.parse(line) as { ref?: string }).ref : undefined;
+    if (!line) {
+      return withModelFields(input, {
+        reply: 'July camps are the ask.\n\nWhat should I call you?',
+        asks: true,
+        capture: {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          findAsk: 'camp',
+          findKeywords: ['camp', 'summer camp'],
+          findWindow: 'july',
+          language: 'en' as const,
+        },
+      });
+    }
+    return withModelFields(input, {
+      reply: ref
+        ? `Sunhouse Camps has an Outdoor Summer Day Camp starting July 5 [${ref}].\n\nWant that one?`
+        : 'Sunhouse Camps has an Outdoor Summer Day Camp starting July 5.\n\nWant that one?',
+      asks: true,
+      capture: {
+        ...EMPTY_ONBOARDING_CAPTURE,
+        findAsk: 'camp',
+        findKeywords: ['camp', 'summer camp'],
+        findWindow: 'july',
+        language: 'en' as const,
+      },
+    });
+  }
+  if (words === 'How much do they cost?') {
+    const science = input.findLines.find((text) => text.includes('Summer Science Camps'));
+    if (science) {
+      return withModelFields(input, {
+        reply: "Prices aren't listed yet for those 2027 camps.",
+        asks: false,
+        parentQuestion: true,
+        questionAnswer: "Prices aren't listed yet for those 2027 camps.",
+        capture: {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          language: 'en' as const,
+        },
+      });
+    }
+    const ubc = input.findLines.find((text) => text.includes('UBC Camps'));
+    if (ubc) {
+      return withModelFields(input, {
+        reply: "UBC Camps doesn't have prices posted yet.",
+        asks: false,
+        parentQuestion: true,
+        questionAnswer: "UBC Camps doesn't have prices posted yet.",
+        capture: {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          language: 'en' as const,
+        },
+      });
+    }
+    const line = input.findLines.find((text) => text.includes('Outdoor Summer Day Camp'));
+    const parsed = line ? (JSON.parse(line) as { price?: string; name?: string }) : null;
+    if (parsed?.price) {
+      return withModelFields(input, {
+        reply: `${parsed.name} is ${parsed.price}.\n\nWant that one?`,
+        asks: true,
+        parentQuestion: true,
+        questionAnswer: `${parsed.name} is ${parsed.price}.`,
+        capture: {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          language: 'en' as const,
+        },
+      });
+    }
+    const earlier = input.findLines.find((text) => text.includes(LIBRARY_LINE));
+    if (earlier) {
+      return withModelFields(input, {
+        reply: 'Happy Noon Year is free.\n\nWant that one?',
+        asks: true,
+        parentQuestion: true,
+        questionAnswer: 'Happy Noon Year is free.',
+        capture: {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          language: 'en' as const,
+        },
+      });
+    }
+    return withModelFields(input, {
+      reply: 'The July camp price is not in yet.\n\nWant me to keep looking?',
+      asks: true,
+      parentQuestion: true,
+      questionAnswer: 'The July camp price is not in yet.',
+      capture: {
+        ...EMPTY_ONBOARDING_CAPTURE,
+        language: 'en' as const,
+      },
+    });
+  }
   if (words === 'Toronto, 3') {
     return withModelFields(input, {
       reply: 'Toronto, and a 3-year-old. What are their names?',
@@ -486,20 +969,30 @@ async function compose(input: FriendVoiceInput) {
       },
     };
   }
-  if (words === 'swim') {
-    if (input.findLines.length === 0 && input.search?.ran !== true) {
-      return withModelFields(input, {
-        reply: 'What should I call you?',
-        asks: true,
-        capture: {
-          ...EMPTY_ONBOARDING_CAPTURE,
-          activities: [{ child: 'A', activity: 'swim', when: null }],
-          language: 'en' as const,
-        },
-      });
-    }
+  if (words === "What's on our week?") {
     return withModelFields(input, {
-      reply: 'I found Ultra Swim.\n\nWant that one?',
+      reply: 'This week is still open.\n\nWhat should I call you?',
+      asks: true,
+      capture: {
+        ...EMPTY_ONBOARDING_CAPTURE,
+        language: 'en' as const,
+      },
+    });
+  }
+  if (words === 'She naps 1 to 3 and already does swim on Tuesdays. What else?') {
+    return withModelFields(input, {
+      reply: 'Swim on Tuesdays, and a nap from 1 to 3.\n\nWhat should I call you?',
+      asks: true,
+      capture: {
+        ...EMPTY_ONBOARDING_CAPTURE,
+        activities: [{ child: 'A', activity: 'swim', when: 'Tuesdays' }],
+        language: 'en' as const,
+      },
+    });
+  }
+  if (words === 'swim') {
+    return withModelFields(input, {
+      reply: 'Swim, got it.\n\nWhat should I call you?',
       asks: true,
       capture: {
         ...EMPTY_ONBOARDING_CAPTURE,
@@ -587,18 +1080,6 @@ async function compose(input: FriendVoiceInput) {
     });
   }
   if (/music classes/i.test(words)) {
-    if (input.catalogOutside) {
-      return withModelFields(input, {
-        reply: `I look up City of Toronto programs. I don't have ${input.catalogOutside}'s list yet.\n\nWhat else should I look for?`,
-        asks: true,
-        capture: {
-          ...EMPTY_ONBOARDING_CAPTURE,
-          findAsk: 'music',
-          activities: [{ child: 'A', activity: 'music', when: null }],
-          language: 'en' as const,
-        },
-      });
-    }
     const lines = input.findLines;
     if (lines.length === 0 && input.search?.ran !== true) {
       return withModelFields(input, {
@@ -613,8 +1094,11 @@ async function compose(input: FriendVoiceInput) {
         },
       });
     }
+    const named = lines[0]
+      ? ((JSON.parse(lines[0]) as { name?: string }).name ?? 'Making Music')
+      : 'Making Music';
     return withModelFields(input, {
-      reply: 'I found Making Music.\n\nWant that one?',
+      reply: `I found ${named}.\n\nWant that one?`,
       asks: true,
       capture: {
         ...EMPTY_ONBOARDING_CAPTURE,

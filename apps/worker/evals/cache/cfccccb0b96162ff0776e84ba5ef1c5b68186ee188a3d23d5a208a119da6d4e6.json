@@ -1,0 +1,36 @@
+{
+  "response": {
+    "id": "msg_gem_v8Ara4zxA5ziytMPm8LQmQs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_4610220984494200042",
+        "name": "lookup_conditions",
+        "input": {
+          "dates": [
+            "2026-12-05"
+          ],
+          "what": "weather forecast for Saturday"
+        },
+        "_gemini_signature": "Ep0GCpoGAVjVB3t72ZohEZEJL26JuSxfuua2FhDXAZrkGXdMVhvP7O0HBCj3BXUE63gf7tlsnZY24PIeqxzwO8zOxRo2YimspF0B487u2pkCGHktJcTDOpbPHbgUXBLihnTDX1RLCwjaoPFNXRWZUu46RujeVdLbTzOivf327opvCxZydT3l91JQxrQPKN8KPdbMMfgw7jmKl5A1IlFtGqetbQQt3uICPfkDw/KEX0ArzsYT/8e1dmUedqe/Zt2zDnThrUh8wOsJefiUkzoGZz37TpVoAjzn6zFLPNbJLoKsIc69Gk00sAQkebpukBlaxZ7WCWDddFTyTKdcIP5Z7+Vb3aHv5q/0Lw8TTI3aI4W0iq7OM13rgvPVGOUcXDRt+ei7eIZIIigR8y5V7Ly58NHf+CfGvRX6uuuYZeN0wZpLQfu2WUsoNH/BlxdASrr/p4BZuC9AtY9TwoKJ9qBnkD570uX6DSDxqGltSquVuKnmEvxcdaqiiRY5zyyHGUJogkZyDLjIYZq//Tjcv1wEOsZ4pHb6Y99MiK2HFD7RtGzs2ZqQz40j/K/zWHoB1UVojOyWswGIE0RSqy4w4yW3igAUvl9I2YBTBgCcL5xEglpi58UwQYOB0LGmbGczf4LW7DiaDLstBP60BchRIcXrjwNxUe4ocREPUAuHektYhLg/KBUts6KYcZiSBwQFY0je8b8uK/y7iquQedHuZ940fbU2zeFhK16x4aGH5IIU1TNnMU7Ttg8/QfKUgPp3r/+FZY50OahXI+hZ3m0vbYvYn2PHfOtgok39zC+3xkTDnmcrbfF3XtAF06UtzV/gEtYY6MyTkzRLZsUHOZJaA4ZZ/+ayqsHk+y54QQzP8HWQ7ciNwapzvlv4cw9Eeay/OP47QJCRT/RaM+F8ps3ubIdGkTUxU5LW5jVf4fg+E2jWns3MHqsH8MLwa+cJZEdrxS7KX/DtuTZM8NWUqUhVIYDXD4ABCis5OoULt7WcDhjsvELe4igOhz4v4XtvcujjXGVGApGdkp+uskItoBI5UR9HZ9Z79VQgbin/vSEOlqRB0jg="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18335,
+      "output_tokens": 231,
+      "candidate_tokens": 37,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1857
+}

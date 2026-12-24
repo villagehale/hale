@@ -1,0 +1,22 @@
+{
+  "value": {
+    "connectGoogle": null,
+    "claimsSaved": false,
+    "reply": "Yes, Google shares the whole inbox, but Hale only keeps kid stuff.\n\nWant me to watch your Gmail and calendar for Maya's stuff?\n\nGoogle shows an unverified app screen. Tap Advanced, then continue.",
+    "parentQuestion": true,
+    "joinPointer": null,
+    "questionAnswer": "Yes, Google shares the whole inbox, but Hale only keeps kid stuff.",
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "asks": true
+  },
+  "latencyMs": 4067,
+  "usage": {
+    "input_tokens": 9310,
+    "output_tokens": 759,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

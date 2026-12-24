@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_vRYsa-bsK42ko_UPqvDDsAM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "على الرحب والسعة.",
+        "citations": null,
+        "_gemini_signature": "EugBCuUBAVjVB3toi42cqEBOEJFwI/CuBpQTTL8snwFL1tmRUeuAikMyq/wxHXrXp6dFhKSa80kpIWTZ5WaTOOk3pD0SD/6Nmig5EUWWLJ/V26u8bELT1Nx3EWJuZO0elNhg68gjcGKvWVCVFpeft4LHgQcadbdXP1rOArkGSn11s/DI6eHLeC3SzJcEbspFf5S28MrUNKCQFLgR2YwgBxWEFWXdvtiLUZrt02+BrRgOUYtIvhcrrmOUVcCG5WHJyWJfwFSK9+jIrRZoqSfOTJjCL7h1QThdYOC4NArOBycr0vJw7CMRmrvQtQ=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2562,
+      "output_tokens": 14,
+      "candidate_tokens": 7,
+      "cache_read_input_tokens": 13418,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

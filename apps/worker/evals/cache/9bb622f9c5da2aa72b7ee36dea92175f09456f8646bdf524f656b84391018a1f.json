@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_rkQsa93gMsKnxdIP4dvV8As",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Halton Hills fall registration opens Sep 1, 7:00 a.m. for residents, Sep 8 for everyone else. I'm not watching that one.",
+        "citations": null,
+        "_gemini_signature": "ErcLCrQLAVjVB3uDRva/CxeyRo51sfprc/cblcGbZoF9NOMjvLFXBHhk1tuNe9TRNL9J9ZDU5AF9caPiZpf+89yH4NinKtCKdX0g6MF6cbLLO59Q5wLcvn8DG6G/raBRLLMkDHv6539Yh283n7a9ILryqkYiOSDp3cxhVf8rPKeygmJKEqX8yaicK64oezW7xnxzSAT3dFHr8Mt0Qj0Pr+QrPrQoovrhmLpKjDzBQDnGl8P5dSsgrO7KzGJkHRlQyHNxrpg+d3+g3+aLEQTn/SKNGb9HeKtLENWo0V9w9OdJwhHOZUL2rw2E0fB2f2VWek5K1CEx+/XN/IN5uPqxmU9ifMhD2T6RULJO7YJy/HuKXAi8jMntkgVyG/1/JbUp+AdK5Uq3G62MqlEUCn/0m+59jj6+1yWRaxDFyJCIv3EideOp98/FUad9yVlsMe0LbH5/cMscvJK+YfshDE7cZqlosZcOOdKKgsqxCaVnkJ7qFspO5g5AWRpCoQpDTSkQCM2MaL/Ed0i6bPKj51NTWG3hXcU9zjevcsaJEJ8rY2QnZb0JfTZXS80qaH2co9VGPehwwbF2IeAEGjN0/z9reAgUSv8/ok2UPUJoIUENsKOGEY5voi/wWr9175v2NcY3jrt19Azii/P4a9jTCWgNMgrzfRLDnX0ie0PxdUCGLmNeb60bx8AdXGlWh+uGyDFPoRi3mKsR4x/vtTvYsCpW1he+OVg05ydbDTaiiuw0AWNnQa4404cU0zIhWNnB3zal0C333Rol60+htAIh4XGlWHSBjZvOOrm9d/vhg81cqkEhF3HB6Tjz8pV/d3UQiZvGtO/9IrCx2CS5/mugKiukL5ZmKrZRsvP/n1Bnf39Ifn1IZIAqNKs5y1+yI5DgtVx4pF+xp0RcN9WAJvuArT4oxOIrqQkEe5JefSSPBgSa+ygyightx282UpqdzeOdDAnAts23s5u6oFDOfyHsrI3krc8f9JJzpyoMKTp6g61LbLg6WsCsmdwD746s2CFtVf8HKIc/4yMydtNuIz+Vre4D3w+3LP2GK1kTYn3uK4WCy/UrcRJRql4DbzTJB7/nu3ZgBF7tSWvEeHdiz+lqN6axFnt5LIylXL5itCCy5vtDR+E3Yojg2VE6V4ci+pNF6BI5N1p91pHBOXOQZPZNbh178Vdl3TZ4k97ZPN5rWWNA5JOlN5FiBxBG+MEsC1OqF0FZ+SCkOduZ67lbFQJFx2KoxrlDwbsTW9tCMkyaRubNQD60Xbov/h1ZSFR1V/Z/joiKJD1Ia13iARtCN8Ht65sJykne8qWlXSYf/3JyiAEXJsClKV6DyRZOy5/z1pIpFd9uOCVnUzbJzsQqpTDAPnj3v488S4MF/QAqpH5vs0eR5sXvtsJoOaImOOkH+UfVMugMWnU9P7clJtthvKQF785jdEQ0kTx3MdRxT+yZCVoEpzF5DXx/RE8CcM2kRS6kF0sPxs//f1WTIqiLwDA1lI2t+hTZCR+Gc7nTS2vP9QOgRK11b0qvjsam4nj7EE/7zUNZtuaIbBjTiS3jdAisbvHLxEO0Va+4I3MTHJKlioa9+ZMqAqWOXQt38fkwX9fRKN5M0sA8TsXTWLrWIOvLe5fYuO0ecX/h3KOmlDC0+72HfWrhOaQyom3d+VGRkk4qLZuXDKKNwMefj3t1PMyzjGI25ZTy8EwUHBkk3WORYh2NFJjrLNvJVxslXDoJ4YR2HVfKkauXwEcti1nQNwSxyrfW8Xm2x4MB3AjI8xdDeIgcWs9pJ6osUdNIr/XgwGi7BXJfxAoxo7lnaAC5a7LGwTmQeBaAEBezyhCYGBa5Jl0OFKvBJmhh1Nt+HLa9Zohylmg289RzAMvbMeEaiVjIQfkCoVwyoPMRUgVsd5+VFX3S9cTXNN+iSmovPam7Vq+szLU7Hrqi9yxIwtU8ls7REIOGjskqgEVrhq3I40M="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18928,
+      "output_tokens": 387,
+      "candidate_tokens": 38,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2272
+}

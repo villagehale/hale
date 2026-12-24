@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_KMsra-WrMIylo_UPvK2jkAQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Most babies start solids around 6 months, once they can sit with support, hold their head steady, and show interest in food. For Theo at 5 months, you can start practicing supported sitting in a high chair for a few minutes at a time so he's ready when the window opens.",
+        "citations": null,
+        "_gemini_signature": "EpMGCpAGAVjVB3tPJosdnrgJ7NO8ohLNE8eSDsOrR5uNBfdRpE5MUR8srMEchJCjD9T2AhEGp1PoZSWrtcX1mvX9U3j4uby8KOfZMpm61yWXodduyL00EQTqH96LEOXH3zkAheID4kNR79B6bjzwCE8LTJhlKaHApiwbv3O3j2xYse+9iDVBTjtJ4UhE7zp0kkMz21F4hvlh/OQ+XREcyulVOLcunwn+SAmHjhMz4Ma3ldc8b2A5S+1leb+EtGlyNJIm8meAZY6DXTyAapVYeSOONRyHKF8PCIZ2x9sD9tu0kEXQGC1lTSTmQnMpGS4NpMQmDvXTHGSBPg5pBjMRb1uOlCkTqapI11mzn6SgKWzrGwXHUT1H/VQUXF7RVccMrdMyJztWstTtmcTgipB0CKvk3nurZMLQF0TAelayDxQP5+hGJnQ8ATI+g9ZqLqhEtJCFcc8edPC16PFRmJp1LRQXr3DRrrTM4L4Kxz7F1HtYs3qtW6hA5vDIAeUq0+D/ULf85oRE/KscNQjjLxMed0/hq0IHtzlIIdWjIvqHCPYWTw1FmyjCtlUmD8XW+YTUp4Qh13wL3NPhWuDSNW51gFdI6d33eTFMGn99pq3yGhX5yE5DOoMFNagLpWiF5XB1KvkDDF0yabp8LrfmtTDfSuMae3RhlExw3gYuql7kzebYhZ+7d1BPWzMdfVgTE4XF1BKV2ltrKNWQ/H4Dj2nbDnAAJthFdIY5BVi4rjDksUKjsGRMvyQSxqhi2Lpmyq+WB7IrC2htiyeU2i6arILsuMBeLOXFSHGY1bevSrcrEGg2wc2htV+2nPROn28fJomQgc9aqFhaYN0dp5FFy4073vPs58ZNeaX107CtYd/CiNELZE509LA5CXzJyv1OaMFm8f5AST1QvHetAgKUxREbT7latT4xenqNwspmLD3unyl66DxsTKFmidexu4DeRT9RYRL3ciZN7AZkxWFBESukMuUn4nsnDhp+iKrcTXcPyqN9HotWKuSApxpsZsK5dKsd8ohrMUdzEfvis0X1jwS9Y0HlTDUEgA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2300,
+      "output_tokens": 207,
+      "candidate_tokens": 62,
+      "cache_read_input_tokens": 17121,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1616
+}

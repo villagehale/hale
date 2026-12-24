@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_ixAsa4evG9_U0_gPtda-kQw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "You've got soccer practice Sat 10:00am at Cedarvale Park. With Saturday looking warm and dry, High Park in the west end (Bloor St W / Parkside Dr) is a great bet after — it has the Jamie Bell Adventure Playground, free animal display, wading pool and splash pads, and trails, open daily year-round with water play seasonal. I didn't find any other Saturday listings for 5 and 8 right now, so I'll keep looking and text you what I find.",
+        "citations": null,
+        "_gemini_signature": "EpkICpYIAVjVB3vBaYVwO7ypOo4mAJxLqy0Hy60koKtAtP0EgtAhxyJUPiuov/Icki859LGMg3gdLjUscWyiGRrkKCbyvNo2LgpsClBCkezzmkozT+qFMMkymtVeQxgXXesM8D9NJ2N5buDuQo82a7cCt9NQckPxheEVo4pMsEvrK32yiXvebYDPJ4F9NubEcp/KliLM7wq3Q1rqZHsagnGHmMqJvHzVy/aT7ZUTE7MwlcXho23TveXCxTOQA9J8od75pOtP4aPlwyK1dmbcXp1hYT6JC7h0lFHJ4krN+3hQbY8jUSQbejbYnKy/gLWsFuCNU1/OB6WX8hbZlK5GWiof0OaUcorrLRLwPmTeeuXFYSmxezA05srE2X2fV8mPCZhFX6zQ7dIi5D0XDPbxQeWcCXDnaYmSqB2JhtCjx3tKZXe6TVjHqyLbzsKKUvzOLiVRb3YnhhFwuDOAkb+EmL3eaxrBTQ6ImLzPwpTZ5qcM3soaEtIZAyG4tUp/aJauZVZcTjbk8M32mzymHQ8pyI21HyB0Hjyefe8ZOWYB+PFJAaRTqJD7X9ho7h/jacDdItO8JWf9/3unt9Xcf1g9BUjB4KvCvOmZmD7egyCrBPWfpuUqiubahG0H6Vq6uWw9kfC1RpEg0hbu/ybnB5Z+yeOn8Xra3Vs94Z19q/FrzcxZasvs/L6N/VL20zjsG+6QSkKqeeApNsdf2LFQHAeThyeTFd3bEXMcBwmf1Do8LF+hDMMmIuKS1vSQdzsHlhuljLJIPlSK8m59aOaR899mmuz8uDoR8l7K4mfp4q+bfpjGN79t5uW8Z1as7Sn+6hDAhxYNTwi3B0l6jr9Rq0/iTVTCzIoaOG85BZ3LEekhSRsEjGdkLTYv8iHkdIsi3HsChYezk3e2CF27cr1pYodiWn8FqCB+XjM4v0v/CQECoK7SRlyMWLYe5T8d8dvNHfL9e4Bd1+Ra1ZbVkwyWw6bRVgiMUahjNkMSjEYZKjVVgc2r3lwJk/aQSZyIEG0baRW3Ie1aqryk5jL3K4++hB7rT4UPXnhAlY4dloX0+bausxlkKMp0mWKMIHxGSI6grhvBnsgNLQ65Lb5TjgYqat3o9/+A/2GmtoVeOxrohswSuT3M42kHN0pRVJf2FmGns72Vs2llgy5QjE9RQpCJdSlH/KYzrC3Z07U/GKR7KAqPBtfrWIEej4DVYPMRQVyoinkjZVVI0bbB4GMqZuDEqglzArQRgAymM+WNfuKvZeVKQB0vf9LGJZ1vds3RRpR9LH2VZYtnF9fDWVl75mfjAB141lw1Ew65wa+Suncoll4pQFRapDSF36YbG99K9ynBg+uqkJT/OgUzvMVLMROCg3T3uxYMTz5odro9SayX7wtini+wgxIEJo5T/v8MDpk="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2150,
+      "output_tokens": 336,
+      "candidate_tokens": 111,
+      "cache_read_input_tokens": 18176,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2604
+}

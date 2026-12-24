@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_gem_5Kora-bvBOOGytMP9IbOmQ4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_2221695472389719434",
+        "name": "propose_calendar_add",
+        "input": {
+          "date": "2026-11-14",
+          "endTime": "20:00",
+          "startTime": "16:00",
+          "weekday": "Saturday",
+          "location": "the rink",
+          "title": "Wren's shift at the rink"
+        },
+        "_gemini_signature": "EqQHCqEHAVjVB3s2HHn/Fu0pgK8vlBVdfbeHU3Bv4d3qICeFm4m7N6j/Yj8PkHNiIHeiyBNMlGIdY2/kYbWCUsGOi/OrYhI1pbsLOI050+qTm0EqnD6wHoAP4sKqs8TJMvr+qI8E+X58FyVFXLDbIUYJOOmsGsM1poYewClXuKQNZw5pEt9Lup48uiLfHKl/ATyxY/rpGx/c8UNBxjazik5A5TFQDfmaAAqWtV2h8whSlJwhMo2yBPihJGFtvrr0dkSur/PMwKbfjfY02CNvwu1yX4PgeC4Cm1WpYvmeXpjc6OYuh0C3tJUkDbpWPpqDV5pdTP+dIp0FKpxwWTngczureJcBMb+1JempqZwXfb7neVd0wleyUQX46Xk6DQ14qFHrrBrSOg+RQKAywlaDf6g0e1vy0K2VnKEf+TdAUdGkqCgPJIS5v4L7FmM+cb+xxJ4iTkW9Rh0QlA7sctT1tIWG+q/jHlonKvT1kBESkYJd2Ni6e232sp4hhMLWZnNkPfYh0VyFs3z78KTxvE+XAu2fXNXcD473psigaHrBWz2yA69enHSe/BCyp+gKZqhhda78Sc9msYjbS817LHJkmuE4Dw1ExJMlUS/otLFB+gbyBxfUFbBuyoYzS5UUOg+xlY7wP9pJch/oM1zUZhGmCnltGPRuiYxrI1g3owOb1QwaaHWdi7cfnTG4jTM8GwaYetjPcUi/M3GElv7bv5nnYydZRDybpSTIl1kCcmTO4lQwTBTHkaQR7lM22m8gb3D5En2F3xly2K7OsZ53PcnuMI6ustXLAJtVKCPqe8HdfsPVKtHiYOYv42+DKtRokjsXHy7NpZlXJ/DwBcV5e42eO/blVmOPG9Ecs70cmL9X76JktwNZ3/yKH3oRqDCohFxWdQvRFh/MrHv+9zvdyIxBIpOeV21KEMCslS2f5x7iLbsIm+aWnf6vqoDAaUETmmMMISoktuS7Rg1J5tDSHMfn7nemTnFf0ejAYS7Xzd8qJpi5jAsqYJxnAFxDFrM8fyv49JaYeorIoBxOzpYuV8W9kDKmALEzRkRQpN7s+tYKBlQcoe9a3H14Ld+4QWOHI3qYfdK9527RNsHgZopNBclsob+HyoSLm1lPYj46cFIMver5ppSd82n3WNcsmXD6PHR/GjKnZnbJF3wPbVUUTdzPScAiaTZZHhJrnqVmTCFBtYpflixjeO5ryqCjKuN/ORuMtIZL4gzrVoiBkIaVFxFmSE9RI9G1gzs="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18010,
+      "output_tokens": 337,
+      "candidate_tokens": 79,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

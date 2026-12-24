@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_590ra827OvOlo_UP8qqAwAk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Ordering diapers is past me.",
+        "citations": null,
+        "_gemini_signature": "Ep8ICpwIAVjVB3ukQQnqmT6s2z+bogL9o0i3w7ID9+ZL/8Q7+XI9Q1TSeoxGtwcxaYGdPRvEGr0ojaXKAwiNFvIlliw3Rkjhyx6/kFtZBK35IWvOe9TNvAcc0l4iRibag7BAtpYBBWE04PvVPocI657/xY7VYMuJEq5V7rwPvjCmAg7Ulg0/iTOwhtTTn69a7sldFGVcAckOOEFZA4cm/foH94P2/Svy78NjO6mah8Aky913SI8ks1u+WIS5baEhC5/1fCWyJZVPaBXvV/RWvOc2Uo5wwDrbSZ7inFj9ITeytDSxBM4Hh8FAT2uMvHDk9YkZtDXx801PKdr4PCRc/txJ3YPVsKJ5F7gtFQeaA2qX8WgMyRylCMFvw5kSUy5u2Mnbv0v5LLZDEi4U/TEZHQGY2kvnqsswrvRMSyH6jA6oGfQs3+4KYn2cfYxPm6vprAYPj0mnn8wP8rYDCXbUCSYsenhNzQ2WQfWBCyz7FfMOrypHZ9N/Kvxd+lgODq3h9Jl9aTDKYH9dAa43kLtic03S+jWWtasbJvCI1R/wU+wdMy8/nbyqxZIFxGfoRpIFJcFl/d2z5J4rchlqTKEW42og48j0F2NYq9SPf2hphpB7WXVZZ1KWdgUPRStAFParC5Xv46uhcZsi5PDDF2xfI4v2k3fXHRXuDbdrhUPNl4VjXMS9UobGEF0HYOn1Ts3zBPeOXx0Myuxt2SWVQ4FWks/QnV6SUSAwN4pUpthPL3k/DybI2kg6BellRhTzsunxIOkCMUoY1+Y9dhCQID0X0P/K2llzJqjHbEk9L++xZ6cOg7gO541RBBkDMWcN5T2cL4PskVRe+6Sz/kgXfNgU7QUg2IsaMBpk8baqwLGX15kQSKDrfspKhg4gizIVMl2kFPnTSYg/ylgw7dmUyEAZMOXctvbVDOTpbk6GFrBQegNBG6wMwWLraJFbucATtcmpWtjz0ZxLWk+MLuCph3KfmKWGXiFPtB/CgoQ5WXNy4QmT2mJYimFDmR/WJDDaHTuVfjZZjPslgZQseqk+kTWNNtH8QkFU1fuoMib6pbzXJUL864Gxb9YitHH17NYbZ+mDRVigZppQLfDrs0JrzakR/Mm7c0r8bDxvkklCCX8dNvmeqlwGt6sfEMx1zt74tVVxRNEieaPHaYPIC1nm0ILx3btpcDorVzX/HLpN3SNmsA3KT9hYvs5G3pkIdirTUvyvItRI+6diSYW0ag4UYEKfgcymgsHRMkK8g9XPbrdko91WbtSzmEhgtu2rac+alntjR5zM5uGHGBAimgZUvt5crAaKj6RxZyNRtLGR6111Fp3tWPmmXNrwAdYrdXO+3MmPZiG7HHdDdgJyVCTQXR0lPqV4iGAAKn9kV8fF2I7z6EVN/3pnto0PvRVcO4JBMqGsYh4="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18077,
+      "output_tokens": 215,
+      "candidate_tokens": 7,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_DUUsa8-5Kayio_UPi5G9gQo",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Totally normal at five, especially if he's waking between sleep cycles and looking for comfort. Tonight, walk him calmly back to his own bed every time with as little talking as possible, tuck him in, and leave — keeping it boring helps him learn to settle there on his own.",
+        "citations": null,
+        "_gemini_signature": "EvkECvYEAVjVB3sHjv3pL01Dy1Vfc+rO7MzSHoHZ8J22NbWgYS8OID5a/8V+0c9ELdKqm8TykARoFcse+jMSohg69FMUx+EhGqvDcMdnQIESuRIxx/mT6II6DwOPfi1uE2YKMujIYYO44Nm1CUD0bf3SZ7FUpa5SPiL5AMChHUkWBE4dS9orA5gssmOPiLRgLmnLYbRmoG6VdI6b+AokOf2Gf1W8rNjVdWvPrZ/p8powMCUvanqPpdZ2NgujtkHej+oDlmbRxOxMkUFQXfyIaVWOXzD85mnHXwBwGFaXB7WuVAe5qoQOJVVK4Dm3EHvcLaz+EbfsByTTK3uJTMlHB4wObCZ3mk1OPFPdW3+2arZEDP1+yACYMAnND6a0Vt+Q12Pqc4L0aV9ZwIiKIWCiGkBe9/QLzlruT4adxn9/KoRw914fmsGCoaS4lHWk/OSwCc2TkE/d/DhNqN2x3wI6XlMUD3KBN3umj8N0c3A9vB5ZcNUayljhzE/vOKj5lIMRcx+3Pji2MGbgbmbQTfvsEtZzzQf2xo010uzXQ/pEgX+8OfWxxLQj34AfG/xUzLJFIuBaze8zAF7ESzDZrn/V06TQhHiQQLof006aJfI+XCbXIan49b7AdXStwSsl7tl0HftOVPQapTjClMvcvLMuDTQgEdjJ8L7kaUvaIiIBcGq9sL+m4hlsjoWRRpJQ8XrHv4j5ehoe7f6EBZAKB2NgWsED/OGCHWPE8Ak2V5lLEtHON7kzrSo79ONaD2dJnrGtpabp1x5mTmmK2yQhNfYYXt9F4CKO2kJXTE+Cy/oPlSHCyyQ9oGKu2MMj6FxfyCUP4OHG8KdpPAu/W8o9"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2122,
+      "output_tokens": 176,
+      "candidate_tokens": 59,
+      "cache_read_input_tokens": 17315,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1895
+}

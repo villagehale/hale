@@ -1,0 +1,43 @@
+{
+  "response": {
+    "id": "msg_gem_2d4ra83gA-zx0_gP6NH1sQk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_2033438623706873432",
+        "name": "find_activities",
+        "input": {
+          "childId": "kid-ada",
+          "subject": "Harbour Art Studio"
+        },
+        "_gemini_signature": "Ev4HCvsHAVjVB3umqX1xSHvA3okKMbttwGpaLpqhvEykstotRTXBcHCfoPpcKOlvQRQWrlOZRv+RHdNN6G/qcANtyH1aZnNTBwMS23Ku/06PVuCN77hm2Q9A4lybNirstssbMpbJjmPrl51208ICw0u4KISBG3GxYhpWrmvXrMkwpBzC9IblNJifuxBYKdpUSVVnmGjAHG5nX9hZPl7Tp1uC8bAAmE+mUcTjnmtW8XC5s/ZCw+SOdfB0casgocUE0yMh+1BC4Vjc+/xiXcfe/uqN019NKZgicTq9+c1HTDleS+5wHKg66lN0HJq6vPA/uBIYc+wkNTZzjcWh+g6xwoVk2qcn4mhKsKEC+M3uNgyYycqAzhJA2KAAsWYwDuTlTVTYqBWojw9zXIXeO7HZqGPEeSq9v5H4p6BiZ6U/d0e956xuegpvl0b7Nyc9fmKKJ9jSYE4A9ZbfTAPIXdSzefV9elfTetwscpQ1/RRn8Xu1euTC2bvx1BibfWniSTD7C/9GqL9q/ND9O0YKJXGqy8DQTzOs5bjKbDqPMjYKZWfuL4n+x6CA5tWXZKzWdoFLfc9C59tfWzFAwZJxBQ9yskh15wrnVCFGwGKuOpB8IMKe+3jBNtGDXDVTsMIgODakKPuAX5zLepA9xEcBR6BmLmgYVfskBytpO/wsz7GJJytUbS5Gt5C0SlSLm5Hj/Ae4/qwwM2r/UcoIFBU53eTYZX0XfsOK1fvWmGTaEEhMW/KGA/RAg5q4rdyAlPGe7aO1OKAaafbZTf/cluftKhlOQewUS9SxuZwSs6Nemx68OjDwXEaqUxrgv0ooIhCWtrTBhDKuUdS6bkvbuluxeQGlDvhfrMUknwpOvSRxz4rIePqeflQQCf1fNtbBdemwf7/BGv9lMYP2tDETLkuOpm87C4h9RbepZQgvsbMwc3rZ0VB2ydAHdywo+HHT15KhIVSyijJzNKXNQYDB+/nJQRmD5hDv0Mh3mecAvbw8c3rlVcqQR03MHt0Iy0mtWvj6nY1P38lU4UF+V7nNH23TPbnP8kG1aWFT4dz2whB4Q5CCBVXtsdaRYzlOVVZ16Pm2W9AZjwGDENafcQ2VKVywYLlscaYkHBDeU2iUdBeTHbvAGUifdL7rfv3kAthpuTWBqJGMCC7+S3ALlFwpzxmE9VM4RZThtcktVsvu8eVtSmuC+xGjUDuHzM94zxzmumnhC2xbN9BZxjKKrkivd0PDFVU2Pwrztjiwu+bp3bvM1elfkLmxFXC4M5kQYqLrGfC5POxz3l5sBAKpYeR76wrTMsMoP4/b93UfmomOXaLqxfZHr/UDiIaQ6ABd+Mi0rbA4zqvMrUALJg4MJjT/7p1x+YI1rGg="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_2033438623706871869",
+        "name": "find_activities",
+        "input": {
+          "childId": "kid-ada",
+          "subject": "Lakeshore Art Studio"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 19216,
+      "output_tokens": 295,
+      "candidate_tokens": 60,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1906
+}

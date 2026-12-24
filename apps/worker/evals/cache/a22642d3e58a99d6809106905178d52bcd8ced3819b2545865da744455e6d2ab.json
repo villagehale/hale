@@ -1,0 +1,39 @@
+{
+  "response": {
+    "id": "msg_gem_6zgsa9-JI7Glo_UPiZKswQQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_10877398593689382847",
+        "name": "lookup_week",
+        "input": {},
+        "_gemini_signature": "EscDCsQDAVjVB3s4nn5w6SNQttt7PeFXN7a/MjSMxcnh8zZMosoCKqNowFzs7cJOJZlEtaZVH5n2Ny63cBmyURoC7iR7Riylw2HAG8Nz/mya11zSvM5u0ipd8XY+GoZqmMsqcrT0sJmGtYsWTet9nj4JbwN3EFJILJyQnTfZk9jFR1SihvOL6gIK9l71VEMPMyugVgfYNVGB8BAunCNly99qAchAT5Wf3RBpesa+hYwScN+S4A8yDMf3xjzZefK6UN7sQj3mDoQ0EoGDzW3XHoQBmBC0Pk09qMA1jAOkHKv5fXiUhgOQ3GGNGppYyYTCnLwOG7xiEnZVoQxql9nKY6GMo29oEcNZVuz/aG++6Fdw0z2UjJ9yeW4tx0wRgJPb8QledsSsquk/nz8IhJpyaR53sTtdh+WEomzZMg+sEnIT1+GW/rt9QUkMXTsyo099/j1k2qhVCgHub3+CLvq379kJKmNPzuVG9XSfYcQ2oDatTk99v6q3v531uE8SDkapB3H6aj2+YhDtsdb7Ioz7d5EwVCut9BHmB/PM++zZZww0ZsZToj7TAoNNlEGbZKiZSe6X81kLrDoPs9sstpGXafwyrZfKXej2P1g="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_10877398593689382614",
+        "name": "search_village",
+        "input": {
+          "query": "indoors saturday"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 18734,
+      "output_tokens": 94,
+      "candidate_tokens": 33,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1479
+}

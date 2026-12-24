@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_Ujssa5qcMvLM0_gPvv6g-QI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Forward the line below to your friend - I won't text them myself, since their first message has to be their own. Once they text in, they're set up with nothing to sign up for.",
+        "citations": null,
+        "_gemini_signature": "Eu0BCuoBAVjVB3vaK4vHqPJgwIK1909ANWKwOiwKQXEo+PND6rcJ8rE6VWd9h9FTGcmGRO3eplhTYWeaB3iJQHGoZWH/UEAyufsBtninJSvbutb6FZahP0Y6Cj26oLJzPS5tfuUtku3xgOlcQd4imznmVMFfd7sVa+SfH9Irb84mO4nmGXaWAco9owlWy3ki1aZkg1x5XeR2aOx2l+YyQTUI8eMHVbiO0MMZFRrFPLV2u7I8XwkxscU0OjQJjSU17SBFPZygsH3L/+t1/iMM5rGUDN8Ko4FK5+cwQ+gZydzlABzh+t8sKy5YeV63AFfe"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2108,
+      "output_tokens": 54,
+      "candidate_tokens": 44,
+      "cache_read_input_tokens": 17062,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 950
+}

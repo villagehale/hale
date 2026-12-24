@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_oBgsa9_-AYejo_UP-MG6uQc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Milk's on the groceries list.",
+        "citations": null,
+        "_gemini_signature": "EqMFCqAFAVjVB3uDuj7NBt9p972/XvpcuVLAXHwc7AHMv5S4tiLqWnvoibDaG61QaucGdf5ZFGz5UwDRGlYV54A675fZ1Qr9LqZHm45P/MgcrHLD63MQ1K41JPlz/+tzlFwzuRz5pjMhhn8tddWIf28BwPFdgAb4MYkLWkdb2tCBHsVKTnNqj6Kvc5Qbm8cp/mWpE3cAdqKPrl3BxSktwXLF9zjuHk5tED3z4wUZ6Q8YskKQ8M0A15dI6dockc+6m/7a184xb6zWCAsN7a+kyI4eWCse3LOUhyXAXWJR54xBTSfzdQp79YvPb20gHo5MNqfcktK5NCnXPXCrblOedqOgSIup1CimpL8GBC+vFzYvA8HWmDH8i831ZKGE+EPm0oRtluXOXagZl6uEtytqDo15GuhaubdB8nABe6OosOhHYXW3f/CcX68XOoqLao4ZXPrtLAvL0s9AcHsJvJt5mXl/Fm2GHsxe/rwh4DoHcXEN3mMKDDpT6UHcWidpAL+IETRDRTvkheU+QJVTwh3CqMmG/cagsstQpqItXmV7eQ4krSMTa9ZHRKp5SaEHU5m952YvkRrVT8okPYP4iDnvT5nh3j91h0k0Lwa10uVG6m8DSvrtMldot50Df6+NBHSeouow14u4gDefXViNcsWCjbGrricMUP54sIwqApXOJ5SGU46xLu3pHPslLjNn0j8mBfMBCda92JWNUGDsRP6odAUiiw5DDOq9pEuo06FTSmOM3XTYl1nujpo+N3FzhhNWA080M7oDc7bbNriBLYKGSqU77guPe0Z7PPfsKvYFXsA0OknA7JJVrGOlHJWaRyaObfC8P6BgSAYNzlE8o39+YohhaOQFmRDHTvyBuaWHSCOGLND0SjY0OiiwF4W/q5VeHrBEUriQ"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2160,
+      "output_tokens": 134,
+      "candidate_tokens": 9,
+      "cache_read_input_tokens": 14276,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

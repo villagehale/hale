@@ -1,0 +1,44 @@
+{
+  "response": {
+    "id": "msg_gem_XMsra7O2CMbHxdIPiLKI8As",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_3870473379405010131",
+        "name": "get_framework_guidance",
+        "input": {
+          "stage": "toddler",
+          "ageMonths": 19
+        },
+        "_gemini_signature": "EvwFCvkFAVjVB3t38tnX/KxDO8yFUPithIYxh49UBAUJAZbbMr98+nvdrtkqaqxJ4ysmgSGALIrpHYPINdHYtrj54VaGvk08QycUhpphnjEQi4+JG+HTk8ByEZr1A+xTYGHK9I08K2zbyPZEwdhNRvINZ7VxD2yOw6L24YXm8OGZwMlG9ceytHowKRClow9TAnSJ3GuLQI/wYKjMbBHbMdMdJghM12akoimoCwRfl2ujS45wEHj8xHnJEhSGd3P5WOjxjnq4A1Ev+6lxXakqL1I22agO4ClxJMfL0vG7McNsaOoJipoUJ1h2+R/IBof5XduI05MhIOb+IpvswdyhkzUj+28RXN3gu6Xnol72u14v7tUY9oVxPpYDZHtSBfokIb5vWemOzcjTPJsZm7u6JPycUKtMepOZtTSe7+yPaHnI+WFTGYxfFH0LpI6vS8wSHHum4w/SbzklDKV3vOngrCth2262WirM57ZkqQXb19CJ0D1zMvX/Vc7AmEGt3VxIDx54tpj6/m7dHk+1mZOEJ8wqiXHBWP1V/irBN01rg6v922HXvXWcdOO1Nwe84gEADxUWAOcJXSSZKcPit05aGJCiDCLWL8n82MWYUshTDuCaPobzA5csG+CU3Iw+NFS8ih+YC3kTa2GDeVqpZqnmoPws6Q7AW6hFEOLlV6fqg0JXVntXXK1ExcC3OQN7chd8inZsFoeqTmoO1u3P69yZeQmdQLeCNar1oFdiOzvTK3eeRfg2VW4h+CRY/W8kdElghDcDxR0yM4EPayqvb0xsCg4xRLUQ+UDIqN95yHaLArL3DKhAx8gdbwMDD/YMgLnL+KFiQ1tVijcnoDX+pWT5fS1O1OUTJ8x9EeN1a9TVDH6pV+5n9I3ar47Re7rG72LEFCSRnxOGckbadRAQvcCTRVK/+FiElvYqJ+Pg7Rq+ewc8wbhuvABDFydjRLf9EiE3a3nXI2X7/EFvUN3K/5VUtyXG4V6fsTlItt9O9IevFOAR4ZoFaODPOFfuLRohADI="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_3870473379405010858",
+        "name": "offer_full_plan",
+        "input": {
+          "topic": "sleep",
+          "childId": "kid-remy",
+          "offer": "Want me to send the full plan?"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 18674,
+      "output_tokens": 247,
+      "candidate_tokens": 72,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1711
+}

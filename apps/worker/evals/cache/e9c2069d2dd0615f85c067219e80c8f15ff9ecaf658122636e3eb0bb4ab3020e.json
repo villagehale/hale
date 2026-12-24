@@ -1,0 +1,44 @@
+{
+  "response": {
+    "id": "msg_gem_zhEsa-PNBfqlo_UPqvSMoA8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_12181257837835375828",
+        "name": "get_framework_guidance",
+        "input": {
+          "ageMonths": 5,
+          "stage": "newborn"
+        },
+        "_gemini_signature": "EvUHCvIHAVjVB3vv86nE+eW6S2koAJdnYnVLRRPZKZdNtABfe4RbbvvIm/tn3Nz6xIiC8rTKxOw0wsRxVV75PFZNg8UlApwczV3XE8usXT7suDQBUPbiL91xzdBTLAURV4XwGcvpqSY1NQMJcMW/K2B92cgAKBGEDkJ9BGpG5HK767C95jFFIAWG7tn8s8QMWE3s0koE8pJCGn+TyvZh38evMrDRyr4u+EQjW0jx1Oe/ykCAfJqDOvNnvYbc+tHgfNcoubZedF858UhJvPwvoEWtF640lJ54vEtTmQzE0iWbslM3fjOiS5K2biVHvsGZSgZA7iO/y4ZyGNDjpbIgRjwY/rtCT8yNgY1UDHziCJar7X9e4hyMoUMXlI2LvO3sIOeDlAqkgFYNYmu8EfGtyj3s7g6hJCHXGejqcCHwroMqQNfXfD5vrm4tyItbtB28K1yFohikkAB4qEDyRWyFufXC1J1qfHQKIqoLs7UyLXaKyexmqPQERDeg7qeU3KhRI8NTnpYhu1dhAAAqOFAJaI8gC02QAaXQadW2kRdT+PrSeMgism+OHuzkARkH/mAwIAw9Vy/vdqYGUFLXYW/7K3B6uz5K9tQVVq3FsNMlqekf/nko8ite4Weh0vIHnbunvfa+Q9VWsiI0BoGNwyKnverUUQM1sqZL/1BFbiYWTeLGToc4zXObrfgSFelgz+DBgVxZa86bmYGgVhxwlrNxD28TBRXY0pBwUwZoAKcRFfUTpxfdome/FJvz720vZRyi07xN6ibQ40eVeUBQ2TfvdyzQALV+6ebQOPLnsKCivYendfcTGuq78JquGdH5S5ktbYqQdRShHcYOS4gurlCAuU2pYvXTaw5CV+5UeNFCZqhjUDqSRBtAddBT3ZG2PHZCQkyS3x4yTN5cbB1NeCFoBcextmVmf/XuR33n3ao+M5pwPZwEdiLWjcCRjZzDl7HH3gI6QYvg2LBjkWRrpe2X5N+NMIPxicZON8JgyNAsU3duoYVU6tpvxvXL9g3sPeoJu0KHU8aPZGy9h+fPzbAA1uKtAMY3hMOgN7c/KeOfi4KCl+OIq0PXo/P1CRZ2YIfc4d3hDYjyxmCOMpXLT4LSVwfyq3+stD5TUZmWka5Il88/L/FW7zr3tMVTNuhK4Jzgnse8/84JB/NDfBXS8LaIGpJyVIXmchJshuEcDRpwNsXi3kmRjPAHUIk8xsogzbANRkyoY2R6CcuFXLd2EiEnF8HZVhjx4vm+tRsLKfSV/e8o3b3xsRp4k+FlsEmxt/FrFYdB04dKfZtYHB6a2Wh48H0E21RBfIgh5Df/5iKilSu6dztILcevSDl8OkY2Vk2u2LLLWLA7gP0="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_12181257837835378381",
+        "name": "offer_full_plan",
+        "input": {
+          "offer": "Want me to send the full plan?",
+          "childId": "kid-theo",
+          "topic": "starting solids"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 18683,
+      "output_tokens": 316,
+      "candidate_tokens": 70,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2190
+}

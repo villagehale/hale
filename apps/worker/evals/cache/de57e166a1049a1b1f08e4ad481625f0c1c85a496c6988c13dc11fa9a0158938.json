@@ -1,0 +1,43 @@
+{
+  "response": {
+    "id": "msg_gem_oDwsa-ynDN38wbUPpLmKmQs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_6319821095141915372",
+        "name": "get_framework_guidance",
+        "input": {
+          "ageMonths": 20,
+          "stage": "toddler"
+        },
+        "_gemini_signature": "EvQFCvEFAVjVB3tEjCG2Oom4Xq5VwJ0Yy5cZcEDI5Trglk0BraejlugmA4qffkU899J662+B2NX48/dNhM8XZ3rdojf+CgU+ERtyOPGSyWTicPu/pLPfFpQFWSmNAs1SSd3HD1YrUPKywEdIqjFNgk2j6iFkePn2b3yhcfTIjreIOSEf6KIR1re8SUjyiAH/CG+v2Jz19QhY4zBhC0+hGHFLPyOZaQYk60/lLx5EMf/MVzCBqOeY932+MVP35eQ78LMfjTyhElC5WNoJhqgOVaGNeKb9wAHIm9fNdjTmxB81qPN1XngHWXNNozjJDlX+0lAKYjskGtDXAjP7/NgjGwWXzoawM5dbnjLx6XduAvdUuH9oUKeUGLzmkFStERvqLj/am5CR+/NiB6YyvjOeoaueSNBFKQBvMXZ8hyL0DL8Skdw00ZIXHCWoF/A0XS6GjHWbHWJFwyexCeQ+BEv1/KmifLCW/rvXObVPGj4qq72hYz6J6Iin/xuemo6CYIm0t7fH9opHwekaqin+X9gVHuPXhqoq4oSTpfS9QBZxaNJW+96ogRplPRIqpTCRrFHdKT3OqAl3ZKlj02zUnY4U0LIlzVyqMv7c+QmGhAHrUAs4cY6Ji3G0QWBGSsaK7XTt2RNkP7Qz/mhpzHpm/82fOffHZDvHRe2woq1KXZwP1HbJ7Ee+YtKs0kSk3t8dgFy7myohWJzAX5jKR0wOqrAFUx2GTJV4pgtJ6uzJU8+La4TQCUqKXj2NJmPawVuyCJblbOBWozylJvwu/9kKlIzE3PGyb9riwbnwJ72ydt+YVWEMwyjqP1rvWgtvvu0hNy4WVZXW6kOgE8T56cRAb0FH2H3xkq56GDClcBVH9tohcVrc71OQ4VbdMCBI2TzJWfUOO7cKHNXDwNEDi3FrnKQaQAOK4lmwObnHGB4VCd+RpQmoPnJP2TZ6oLjirHc9Xt5l8bo+fPKB1sXtaIYe3HcP+RjDrS3s3mds54xMaXWGlW1rwGNz0dLe"
+      },
+      {
+        "type": "tool_use",
+        "id": "call_6319821095141914119",
+        "name": "offer_full_plan",
+        "input": {
+          "topic": "sleep",
+          "childId": "child-toddler",
+          "offer": "Want me to send the full plan?"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 18254,
+      "output_tokens": 246,
+      "candidate_tokens": 73,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_s0Qsa5e7CufKxdIPrOSxiQ4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_9475354511792377316",
+        "name": "find_activities",
+        "input": {
+          "subject": "fall kids programs"
+        },
+        "_gemini_signature": "EpoDCpcDAVjVB3vvZHk23gBNqmvAyNXLPVYBXigkzgcz1r7T4iRqSqZNi8Fe22bfOYIjLbVd+jOTSJXQo5AZFbw7FeQLKD9O/wt/VRTv09BgzR5EHTYqdwOEMh/u8bFxBIH5bez1IuMWlf4cYmwe+81aN+w+jW3kumjuwC5ANC5phUIgBOy4f0y/HHtjEvVKdEun8e1th8KN7ec41mybzqyc3A0WZvGZ7vox3xbp6hVi7u3rqCkQCOPG1bRpuJCcOqpGwKZMyh8qvptLuRUt8EAynOv+lB2DNHxLa10hn8vwGXsjYhafKu5ICL2SsvrUcnH7vWitC36ZU2vvhMu4Obl9oJQZzR0qus2zrQLchU1vuWDlzCAt4hfmZQ8wron0hgjBNFh+L52c7cIKKyqnvUmGNDyS/YrhHp5N7VKrNlfoUBJWs0vdR29SVa56DMlTnJ1qGSkWcljv/qfFyG7fYvWGaCAo4T39y0rv/VjSO5toT/LG3uS3tjWwdXPGatl/0u8Co9U1bVLC0CXAX0xvuJkikcJeT+CnJk33yQ8="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2056,
+      "output_tokens": 93,
+      "candidate_tokens": 21,
+      "cache_read_input_tokens": 17181,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1395
+}

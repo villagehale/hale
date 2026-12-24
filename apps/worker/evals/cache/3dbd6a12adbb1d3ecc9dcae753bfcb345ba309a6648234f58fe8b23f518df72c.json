@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_bEYsa5_KPNWko_UPje-5uAI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_12932900642662987279",
+        "name": "promise_activity_followup",
+        "input": {
+          "childId": "child-toddler",
+          "subject": "toddler gymnastics this winter"
+        },
+        "_gemini_signature": "Ev0GCvoGAVjVB3vjv3IqpymxKL0qNEqw7/Zc0/swWNqoqFLLS7P5Y0c+XA5ozZGsJ5JpzcSY10kOHCqExmereFpwh34YCzuWMGKSQEVNt4e73ribWDRDlb7YkK3hCNMwkWOYIBrlY/3lIEwfCbegrwUNT65tT9MRkW6jgk9FogIG3eYHzR1prGkfQgShFL70GKlzw3iZDzzKCqGwc9AfL2cbxPTfbt69EiK+I/A2TuG/Ao1gS+hUn1f1jTnlpkf583kced64Ho4/85Y2An0KNJoT53owp4ZWum70XsqVIqVYdXIIXB2EXA+C40zVeb0FQbl6rriPCTCXW/tKpFjKqHwq8eXyn9oMVIwffuIoXDFUyPVHJnaLRMA4tezJGP+ZnoCTS/7wFizvHHahI0fPb60h8RP48O1XuCoFcV1usdTGdoG+NIktz829FQScu96295u7/Wm9wfsFboanoEz6ti1UgU+62Ip68tvpVAdJBCSIbQwz4L1JN1N7iiB5qzoFbNLWcmv7G8Wcsrk1KD7FACvreh77nA/T0n9JbbRzlSz0eSUl6M/PTZEAP58iRNi4z8S+qRi0e5PNzwArivqef2zUeAwrUM4/Bi67NjLVUQ8uPt/knLCktkJtMo95holkFTi1fdLPVgeEfBZJ7rIdMYyDFy/5MX9g5f2mLAAJVFW8vAfbqDANdUhBXqoKaHxedD6MdjJsYj0hs0nty+JBBXDXetgYo0mzajtnZcSwY8gwkGFB90U3Xbt7P8Tvac3ojs5109ZVDETA3b0J5zW9OLL6ZS7M5Yb5E0UjQYToVVJkRFmK2IoebyrV3EK9qGKvWD4yjXbwRPomsp3QmuwYzjulmklDiBjhp15kslKwc/LehmapecWX7LcXmHtpCzf3vbVZtyz2iySXTrtDcHMD2xFzvUa6iLcF6K6s1xe6NR77Z5vqWChIEGdGAcGdw+btzhZwtv3sd8Uknu+ysQYklO8NVgxnjjHs6ArD3lbfEKphhoprq941VCJeKjogIjun6cj1zgcXhPD7K0ihi5rLd5p+GPBqkUp5bB9hCmfd+SlsqkL6iucqnjmlV3Tle7LLCiFAfcbYD+T/ZbF+BYHKYyPCCM1O5OtgqfQeUPPMhzqVCUEgdck/bLmjOGtSb5uTD2byScbVIvrGwJ1U8mb6c0mJnFNzj/FQfolV+mzkx0g="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2164,
+      "output_tokens": 215,
+      "candidate_tokens": 37,
+      "cache_read_input_tokens": 16450,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

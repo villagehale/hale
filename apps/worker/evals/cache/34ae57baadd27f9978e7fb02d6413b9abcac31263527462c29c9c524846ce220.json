@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_szosa8aNApHgytMP86Dg8As",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "It's pretty common at 8, especially during a busy week or a growth spurt. Tonight, keep the 2am check-in brief and boring: walk Ada back to bed with minimal talking and no lights, so they learn to settle on their own.",
+        "citations": null,
+        "_gemini_signature": "Eo4ICosIAVjVB3vomQkgUHyiFJ59alN6E7v63DnYfBBOlmRfAsKbdHkp5p+mWn1OQbfPJlMHgfpUG7N7kHW0RdpERW2HW9ZpvWISIMj/V8DBnALcC4+ii3kljOeeJ3PU94nv5a8TuFe9TTyD4wlDKu683VdxAmZimSHqH3fJJfZcDHHRbBmvIUKQn8boJF++UuUkxiY4w+zIeENCN9gF5zLxtAldevOBiAayPWZKTTOLgzgfeGC/uWB82WEpgiHbwQkC2xraTCcra+HEr2qqojsH0X5wtUfvyOdzs8kyBujAiQ03Z03INyRiWoy9fhkqIQIdWwbwtOyn7Nm8/4mKYtZZuMY8lBYW+PvyWTTSme2Q2Y+GbkFTaRSPqfu7NO7e10hwJfWjwCknVKuZfmjv+O4iIJ4L4H59vJd9LLZuu9CaGDb5cyb5OM/AsXEF9sMNihLJBg+n6kN11VWJJS52wIZvVaTnxAWObkpwnopKUDLDbHxPnebSyBp4dAxkPWMOC8sjpy+P6Byk79AVwOY7ALxlkOrHVtPXmbbwfktMBXbIB3Ew+B6KnLcdn7kxubCeeQKeg0a857jGJzqN/e9pLgYqzv1OH3K6FDhIuNNsrx/mcQLIA0QYecBYmF0Mir9VuKI0WlyNG5GUsdIe+gfqlBG1A8dUGlzYJodxMLCXIzqrUhbCxGj5yXoYNXA5M2LWmXfx+K2vMQvygGw1bnxuU6OOOMJaJpHMNcO7CeXQWJ41KNlMrGtCDWf+WC/RQSE21o4kEnq8t3xe3aKPuMrcnDm2337/cEVvtsut0uXgZ3NZ63DlY6qEeW40Us/33n6YZO7p0xnIekyTfuNQqF8Clb26WwsqatRGwkfl1XjlAdVfy4LyWZuHwjhfZKt27pSsPj4ZFSUDjs9mhYfUVaTkh7ojNLM2CeSXGyZ1AT5XCGOd5tW0sW8zzRQstxnp4V0KEPwPLaWLzo4UngnpjdV0ui9/ayCwxBQvoGxa1pFPQwujHYVHNFEnbapfsJEgIXnPTYccMFks+QdH04gdaPqRaupf0jHym2o9SdPTqwRkRaD2SZ4CzW1vLdOpwOxWioesCIxKacxh99Go4Vr5tQz3PNO+rt0rMTfx5xkSLQZBCmKS7aTlkqBhDI9oJnnlBfFRXmVQcwVBMty2igwQnJtKoJoCt6ePHDF2h70yNjlQhCqGqWtxphykiEvsJ6AhabOwqWRGsuB2Wf3NyMz/ugCm4CAMnRTIMtFNuLzCHmCRtjkl4XCiLshffA1hK4e2eid+l9t9jPo4yBCb5/vCpjX54zXLY2QGz1oR2egEtyPVyr6ANuIvAw9id1mbDrsmgsYZOvSTyuvaKo3R5bjGvZZLTLuK2cee+CGPFr8kbDYKkw2p"
+      }
+    ],
+    "usage": {
+      "input_tokens": 3064,
+      "output_tokens": 277,
+      "candidate_tokens": 55,
+      "cache_read_input_tokens": 16202,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 3114
+}

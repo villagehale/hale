@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_akgsa76jFKyho_UPk4aGuAM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "EarlyON drop-in, Georgetown is on Saturdays 9:30am to 12pm, indoor and great for Sebby's age. [link-967bc1]\n\nToddler story time, Georgetown Library is Saturdays at 10:30am, also a good fit for 30 months. [link-9d337e]",
+        "citations": null,
+        "_gemini_signature": "EvcKCvQKAVjVB3vKLZDQFno/8MWDYGKFnwm5NRRPCoDEBTrZoijdtpLK4wGKnHY/RWPN+W/mCQ/rJqvSvlSx3xoU7znv0w7x11GfmB18lvpUYf09o2dUTray76tnxOLTdaN6S5QP71xuthkdDn4yanN/JkQqdFyv9TSbu2BSF2/4l8rhUzrSWnEtFTtjwICMVI2kLOnWGzvKv3ffTvLFRqZGFdhLa+x+IHvw0kmQS1v4b0vcomnwRG0MspDcZpTb4j1/HA+cLDPfpKxzqFg6Y/trcdfRYEu2rJA8kg0pLqpNVz9G1ce7m629jL/BfLr9fFDoyUDCMkwp38IZJqthCUPCazTbDpOCiPg1hUWkze2EcF5Q5I4HD+kStPemIbVwWUUCBw0T/gZOgwcc4VYXuNCLXMrOmRwhwV3j+wOJAaDFJnzWLsNWvLIq47ERcukqs3ee1icV4z1FelWKSXNf19ORbxKR+D2kc8t0oH6Gja2RUL94tZx5qdYLhvZeQMP7yEu5XBHHNrLXe3xqIvH/GrIgRw+/JETrm8AOaAf36R4WE9mPyxryt2FZdas0kGIPZ7dSwEVyAj+/uTzwWHEjET7vovr6JzGOc9J2FToDXleOasTgP/Bhqr1oCdpxNGI76ofaTxf3VCJxvH5RI1Mxq5VW0d0FuD17lZSWkIEKdW9en4l7MSwlmXyxks20SVYYTVHA/9KHYJUaGipWudZ08zv3s6wERb7x7yDOjJ3XfQ3yC7AKFulqdXe7FVLlloBj9Yz9Nz70ID3sr/x9/R66LVgnUZ7tt3rQr4HqxFtyiiv2/JMU4IFLw27FN1SXnP9Q8qBG3LjQV4afWmo55EfzjPssvzMqklwEg6j/n5HPKXi1q/9wVYW765BM4EEplA9odZCwjefJhIHCo2dgIKl05myevMzETh5rSfNEl+nzK3+65Xk9t7BfDO4LOwg403M9oliUNQ//qEBT3HQ+M74RITovxErKpqWugdNkSTh0YljERunBnXpdJzctBPtXct6QkA22zdCV59+mQwwOWIGmKXqptVEbux+yM2HinzfB1fBzYlNF3AMSboXfPZWrIv1uxXr5lzkopSC5WOOKshAZXwRXGjv2zNCZbMWqFXANkmkxyAwBQO7uDMz3FZHygaCLzfv1MgrjhJhHfnMFDrWkLQ8azloPXJtbuWxEpuP5JCKhYym9EvaIOOoUbsPWWjcI6l8ir6eC8fHy90ACM1DFlJqT+rVWGno5RGaoA58x81wIJFkNe1z54+19/QFSAbEOskoDkC1+sHXzS1zLY1G+U4qfQM+c/c/U4b6BHa33jBuXU6watf+Aan7rEoMX5cCh/VUPmBTA6Yej4DLmdt+6x01W04ghacTE1ujGPazdiJKOdwavONglfLgmrwRAd2YhjK2r21TMhFkzbLYRZnWEEiUzbXQ1bTdRH5dy5t5OJhOTF7aARzM53JawZRzChZ9trf6jYSMj/0zjVt32uy67gEbfH+m1k/73B6Dk0WhkNg5pFdTHj8oXqXtfVrwJRGX/EdEy/+DlHfJHQNhT7NXPeK3YsX/uX/ychzsKr5FQjGB9qVFjZkmGF6g1xTSoCT0y7Bx9E4huI4a+JxG77Q3WUbSGbfmqe24oZMPo18U+/bLN1BEryXioYzWatf2dMSCvV2KkR1qxmDqX8u1OXNBO4cOufGmijo/8ZrKKRXmXUV7ydFoJtm/NLeqHUKhty3W3wZpbSJoj45JiZYzgLYwNtwIoiGtLVoCE9kY0IodFZKcPwV3a3My2I0ASkMiN4hd/7v2EY5vDQAj2Eb5dOmEiEG19fxc3DjpZDl7MEIoRem8kDBaK4QDdlEwDZGTmbRl5+2HO1qX2feQJbw=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2815,
+      "output_tokens": 520,
+      "candidate_tokens": 81,
+      "cache_read_input_tokens": 16808,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2538
+}

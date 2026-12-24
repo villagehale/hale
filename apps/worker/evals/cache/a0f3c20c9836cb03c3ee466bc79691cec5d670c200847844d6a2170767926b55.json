@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_0akra8CzHbLBxdIPobG3gA0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Parent and tot swim is on Saturday Dec 5 at 9:30am, and it fits both Mina and Jonah. [link-c08a9e]",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2058,
+      "output_tokens": 480,
+      "candidate_tokens": 37,
+      "cache_read_input_tokens": 18806,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2812
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_NTksa8bDHfva0_gP2tm_gQU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I can't assess an injury over text. Call Health811 at 811 any time for a nurse, or 911 if it's an emergency.",
+        "citations": null,
+        "_gemini_signature": "EqQKCqEKAVjVB3s4E3+gkP/MsS7lP+S035nepF2XZselDmnkEKE23zM4U58gitpyFiFxP737pNKgtRpGRT3i/a1hTtTao9RY9zCA4a821uaAMG92mtbnFPk9/27L1JTm93MIfTIfry3yvMTQgbZ0iO421oArUKm2RxQupFZC0yAXRSEtJP8vMzJ2SwSdrDewlAk7mR51H1I4Nnk84oMT4jqC0aGoMJGK2XUy0tSnlaCNfOMVCYto1qXUKImLYvb0K1hOt5uQOiW2TKaO+FyLLA6ZIuU6f5Yxuf9/lVJJpq496R67f5B5XTZohGA4Ox0wtmEhrykkpq3g65R6oeQ12BHhMD18/f62Kd7rqikNP4hgtXItCvzQWlwxLuFwcZN16CzzW3y1Z9fPpqB/yhJJMkpIGYY2rxuLJMaLga8f0Ctq41YW79pbvX4oiKrJE0wLxYvBON31Hu+bdfG8kutNCDzvkHEaNsDUV6RomhdEyt3aqb+HJJOlfcMMOiAiZN+g2EbaNM43pcr6/UnxdPZ08u70ANGdpEQMnS0aA5GKudLfIB2KNAJex6rahfryZ2d5tSoAw3K/EBIIJimXCg62HDHLOeIPoIXH0jgB8Pipcvq0XRvjVDMfvRiesFuJdIMHxyj1XTV86O47yAlR70UbS6IWB8+Ae+iRGjQQApf3zvVoS0JFU2zDZONys0dCGlJx6W/s3RGYBBUZE0JUSYpVdQQLW6MhNEu3jK30bVBtUD949i+uY+Hhd6zVaLaWWHq4s1T+g4iqWvJCwV699MLMCwJieNFkj+13CKhQbxIC+spMjfLLwqZurqXKVvQM4AvJtw0p59cKRjfiMGEDU0MMLc8NVmAvGhbtwZxh39S4xZYTs0GHj1hcHvyU9xQCTPjcejVNDHhaSZN7zdcKm6Hhp0RKbHFORwGGScjv377wggR8Hva9YPmkCGuSfu6rEM8Yuc5lYXQJLoXY+ASLZn0BjZNi7tPhksVtODQfO148THn7YchGnmZvDUNhhX0/+vKgW+m0rqK5sFYUzx3CsKQrpNrNV12Nr6WDr0mdBqz9V9GXQlg0qfFbDewVOiw5K+y173LvtRZiuiE/ck9pYLQReqOTnGMg2v2qSiZu6ARrKzmWsgqvm/E9TA0Gz9EVh1mRzWM8BPLrnkIOcGmdPRS0v4aLc/BcEVi1dm68fXP7uI5E4DIESR+uLxMdIGIFkev3J0nAljNbfzLoojo4c1JKCe+q39xznWpG/PZvowf+rskJUDIhEuZVs00Sf7QgrbvI23bsMMBPTlV0looTcwejXFA42VPLAXb542wfCXFEVpiEYaDre+F4H8c3FJTK3D2Y2nzpTDSzn5DOiBNXcVURjZy+BLr29/wRrBhjlY+HxyxVqxXLpqXxgdobGtxLKYX5EKuVBcigcZZ8d+HNQBuBc/p02VoR3J0Qnzols6cduAidif3ZI5L87hSHWqNXdSTKPSuydej5Fq8HRjeThVa9Bu2/s1CVrp7B06F136YDnfeMPh46kLkaqkXiWqFy6JLK2+zCyFoC67NNx029fbKJpuEe7FAUXHz8wqt+YWjv4ODgZE+OJPzgsRF+b3dQN/YI4WbdXsmWoW24t1gwPxKESFgNj9kwAFvyl62ZZkcwcz2ooQCCF5SSCjyOy3eQEnw5hsO0yzluO7r6FecPNotRXR8yWzrz5MF4WlPrhYkz10CZsjWS+jmNdp9L4oAHwDDSph8nFhfAMjfJmHNMrc9fAOfFK4j7q6I="
+      }
+    ],
+    "usage": {
+      "input_tokens": 15732,
+      "output_tokens": 348,
+      "candidate_tokens": 39,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

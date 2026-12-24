@@ -385,24 +385,25 @@ describe('lit: the judge on the one-link ask', () => {
       "I can't start one, and a group doesn't bring them in. Want to send the join link from your Family page?",
     );
     expect(settled.settled).toBe(true);
-    expect(settled.text.split('\n\n').every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(settled.text.split('\n\n').every((bubble) => bubble.length <= 120)).toBe(true);
     const pause = settleLitWalkReply(
       'Which reminders would you like for Maya: the Saturday swim or the Tuesday story time?',
     );
     expect(pause.settled).toBe(true);
-    expect(pause.text.split('\n\n').every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(pause.text.split('\n\n').every((bubble) => bubble.length <= 120)).toBe(true);
     expect(pause.text).toContain('Saturday swim');
+    expect(pause.text).toContain('Maya:');
     const whole =
       'This sentence has no pause at all and it keeps going until it is clearly longer than eighty characters.';
     expect(whole.length).toBeGreaterThan(80);
     const words = settleLitWalkReply(whole);
     expect(words.settled).toBe(true);
-    expect(words.text.split('\n\n').every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(words.text).toBe(whole);
     const nested =
       "Si vous pensez à vous faire du mal, vous pouvez appeler ou texter le 988 à tout moment (Ligne d'aide 9-8-8 en cas de crise suicidaire au Canada, en français ou en anglais, ou la 988 Suicide & Crisis Lifeline aux États-Unis).";
     const kept = settleLitWalkReply(nested);
     expect(kept.text.replace(/\s+/g, ' ').trim()).toBe(nested);
-    expect(kept.text.split('\n\n').every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(kept.text.split('\n\n').every((bubble) => bubble.length <= 120)).toBe(true);
     expect(kept.text).toContain('texter le 988');
     expect(words.text.replace(/\n\n/g, ' ')).toBe(whole);
   });
@@ -419,8 +420,9 @@ describe('lit: the judge on the one-link ask', () => {
     expect(venue.length).toBeGreaterThan(80);
     const settled = settleLitWalkReply(venue);
     const bubbles = settled.text.split('\n\n');
-    expect(bubbles.every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(bubbles.every((bubble) => bubble.length <= 120)).toBe(true);
     expect(bubbles.some((bubble) => bubble.includes('Agincourt Cmty Rec Centre'))).toBe(true);
+    expect(bubbles.every((bubble) => !bubble.endsWith(','))).toBe(true);
     expect(settled.text.replace(/\s+/g, ' ').trim()).toBe(venue);
   });
 
@@ -489,7 +491,8 @@ describe('lit: the judge on the one-link ask', () => {
     );
     expect(settledAnswer.settled).toBe(true);
     expect(settledAnswer.text.split('\n\n')[0]?.includes(longAnswer)).toBe(false);
-    expect(settledAnswer.text.split('\n\n').every((bubble) => bubble.length <= 80)).toBe(true);
+    expect(settledAnswer.text.split('\n\n').every((bubble) => bubble.length <= 120)).toBe(true);
+    expect(settledAnswer.text.split('\n\n').every((bubble) => !bubble.endsWith(','))).toBe(true);
     expect(
       judgeFriendReply(settledAnswer.text, asked, {
         linkAbove: true,
@@ -1051,5 +1054,358 @@ describe('lit: a health activity is not repeated', () => {
     expect(spoken.body.toLowerCase()).not.toContain('speech');
     expect(spoken.body).toContain('Ballet');
     expect(spoken.body).toContain('?');
+  });
+});
+
+describe('lit: a class price, a last-ditch draft, and an activities retry', () => {
+  const campLine = JSON.stringify({
+    name: 'Winter STEM Camp',
+    when: 'December 21 to 24',
+    price: '$619.05',
+  });
+
+  beforeEach(() => {
+    lit();
+  });
+
+  it('sends a class price from the find, and does not treat it as Hale price', () => {
+    const asked = blank({
+      step: 'activities',
+      parentWords: 'How much do they cost?',
+      findLines: [campLine],
+      checklist: LIT_CHECKLIST,
+    });
+    expect(
+      judgeFriendReply('Winter STEM Camp is $619.05.', asked, {
+        parentAsked: true,
+        questionAnswer: 'Winter STEM Camp is $619.05.',
+      }),
+    ).toEqual({ ok: true });
+    expect(
+      judgeFriendReply('Winter STEM Camp is $619.05.', asked, {
+        parentAsked: true,
+        questionAnswer: 'Winter STEM Camp is $619.05.',
+        asksHalePrice: false,
+      }),
+    ).toEqual({ ok: true });
+  });
+
+  it('asks again when an unpriced find answer has no next step', () => {
+    const asked = blank({
+      step: 'activities',
+      parentWords: 'How much do they cost?',
+      findLines: [
+        JSON.stringify({
+          name: 'Summer Science Camps',
+          when: 'Summer 2027',
+          ref: 'link-abc123',
+        }),
+      ],
+      checklist: LIT_CHECKLIST,
+    });
+    expect(
+      judgeFriendReply("Prices aren't listed yet for those 2027 camps.", asked, {
+        parentAsked: true,
+        questionAnswer: "Prices aren't listed yet for those 2027 camps.",
+        asksHalePrice: false,
+      }),
+    ).toMatchObject({ ok: false, reason: 'question', detail: 'unpriced_next' });
+    expect(
+      judgeFriendReply(
+        "Prices aren't listed yet for those 2027 camps.\n\nWant another July camp?",
+        asked,
+        {
+          parentAsked: true,
+          questionAnswer: "Prices aren't listed yet for those 2027 camps.",
+          asksHalePrice: false,
+        },
+      ),
+    ).toEqual({ ok: true });
+    expect(
+      judgeFriendReply('Summer Science Camps have no price listed yet. [link-abc123]', asked, {
+        parentAsked: true,
+        questionAnswer: 'Summer Science Camps have no price listed yet.',
+        asksHalePrice: false,
+      }),
+    ).toMatchObject({ ok: false, reason: 'question', detail: 'unpriced_next' });
+    expect(
+      judgeFriendReply(
+        'Summer Science Camps have no price listed yet.\n\nhttps://www.scienceworld.ca/summer-camps/',
+        asked,
+        {
+          parentAsked: true,
+          questionAnswer: 'Summer Science Camps have no price listed yet.',
+          asksHalePrice: false,
+          link: 'https://www.scienceworld.ca/summer-camps/',
+        },
+      ),
+    ).toEqual({ ok: true });
+    expect(
+      judgeFriendReply('Summer Science Camps have no price listed yet.', asked, {
+        parentAsked: true,
+        questionAnswer: 'Summer Science Camps have no price listed yet.',
+        asksHalePrice: false,
+        lastDitch: true,
+      }),
+    ).toMatchObject({ ok: false, reason: 'question', detail: 'unpriced_next' });
+  });
+
+  it('still points Hale price at the site when the model says they asked that', () => {
+    const asked = blank({
+      step: 'activities',
+      parentWords: 'How much does Hale cost?',
+      checklist: LIT_CHECKLIST,
+    });
+    expect(
+      judgeFriendReply('Hale is free for now.', asked, {
+        parentAsked: true,
+        questionAnswer: 'Hale is free for now.',
+        asksHalePrice: true,
+      }),
+    ).toMatchObject({ ok: false, reason: 'identity', detail: 'price' });
+    expect(
+      judgeFriendReply('villagehale.com has the details, including price.', asked, {
+        parentAsked: true,
+        questionAnswer: 'villagehale.com has the details, including price.',
+        asksHalePrice: true,
+      }),
+    ).toEqual({ ok: true });
+  });
+
+  it('sends a last-ditch draft that no longer asks a question', () => {
+    lit();
+    vi.stubEnv(FRIEND_VOICE_MODEL_FIELDS_ENABLED_ENV, 'true');
+    const asked = blank({
+      step: 'activities',
+      parentWords: 'How much do they cost?',
+      findLines: [campLine],
+      checklist: LIT_CHECKLIST,
+    });
+    const fields = {
+      asksCount: 0,
+      asksName: false,
+      speaksAsParent: false,
+      questionBeforeList: false,
+    };
+    expect(judgeFriendReply('Winter STEM Camp is $619.05.', asked, fields)).toMatchObject({
+      ok: false,
+      reason: 'question',
+    });
+    expect(
+      judgeFriendReply('Winter STEM Camp is $619.05.', asked, { ...fields, lastDitch: true }),
+    ).toEqual({ ok: true });
+  });
+
+  it('does not append the activities question on an activities_again retry', async () => {
+    const seen: string[] = [];
+    const composer = {
+      async compose(input: FriendVoiceInput) {
+        seen.push(input.retry?.problem ?? '');
+        if (!input.retry) {
+          return {
+            reply: 'What activities do they already do?',
+            capture: {},
+            asks: true,
+            asksActivities: true,
+            parentQuestion: false,
+            connectorsOffered: [],
+            joinPointer: null,
+            claimsSaved: false,
+          } satisfies FriendComposed;
+        }
+        return {
+          reply: 'Winter STEM Camp is $619.05.\n\nWant that one?',
+          capture: {},
+          asks: true,
+          asksActivities: false,
+          parentQuestion: true,
+          questionAnswer: 'Winter STEM Camp is $619.05.',
+          connectorsOffered: [],
+          joinPointer: null,
+          claimsSaved: false,
+        } satisfies FriendComposed;
+      },
+    };
+    const spoken = await speakFriend(
+      composer,
+      blank({
+        step: 'activities',
+        parentWords: 'How much do they cost?',
+        findLines: [campLine],
+        recentTurns: [
+          {
+            role: 'hale',
+            body: 'What do the kids already do?',
+            asksActivities: true,
+          },
+        ],
+        checklist: LIT_CHECKLIST,
+      }),
+      { page: async () => undefined },
+    );
+    expect(seen[1]).toContain('You already asked what activities');
+    expect(seen[1]).not.toContain('ask what the kids already do');
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body).toContain('$619.05');
+  });
+
+  it('sends the last stripped draft when every try asks activities again', async () => {
+    vi.stubEnv(FRIEND_VOICE_MODEL_FIELDS_ENABLED_ENV, 'true');
+    const composer = {
+      async compose() {
+        return {
+          reply: 'Winter STEM Camp is $619.05. What activities do they already do?',
+          capture: {},
+          asks: true,
+          asksActivities: true,
+          parentQuestion: true,
+          questionAnswer: 'Winter STEM Camp is $619.05.',
+          connectorsOffered: [],
+          joinPointer: null,
+          claimsSaved: false,
+          asksCount: 1,
+          asksName: false,
+          speaksAsParent: false,
+          joinInProse: false,
+          messageIsYes: false,
+          messageOnlyName: null,
+          questionBeforeList: false,
+        } satisfies FriendComposed;
+      },
+    };
+    const spoken = await speakFriend(
+      composer,
+      blank({
+        step: 'activities',
+        parentWords: 'How much do they cost?',
+        findLines: [campLine],
+        recentTurns: [
+          {
+            role: 'hale',
+            body: 'What do the kids already do?',
+            asksActivities: true,
+          },
+        ],
+        checklist: LIT_CHECKLIST,
+      }),
+      { page: async () => undefined },
+    );
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body).toContain('$619.05');
+    expect(spoken.body).not.toMatch(/What activities/);
+  });
+});
+
+describe('a new question after a Google decline, and a last-ditch class ref', () => {
+  const indoorLine = JSON.stringify({
+    name: 'Tiny Gym',
+    when: 'weekday mornings',
+    ref: 'link-e7af1b',
+  });
+  const answered = 'Tiny Gym is indoors on weekday mornings.';
+  const nextAsk = 'Want reminders for that one?';
+
+  beforeEach(() => {
+    lit();
+    vi.stubEnv('INTAKE_KAT_WALK_ENABLED', 'true');
+  });
+
+  it('accepts an answer and one next question after Google was declined', async () => {
+    const asked = blank({
+      step: 'activities',
+      parentWords: 'Anything for rainy days indoors?',
+      holdOffers: true,
+      closed: ['google'],
+      findLines: [indoorLine],
+      checklist: { ...LIT_CHECKLIST, google: true },
+    });
+    expect(
+      judgeFriendReply(`${answered}\n\n${nextAsk}`, asked, {
+        closedThis: true,
+        parentAsked: false,
+        questionAnswer: answered,
+        asksHalePrice: false,
+      }),
+    ).toEqual({ ok: true });
+
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          return {
+            reply: `${answered}\n\n${nextAsk}`,
+            asks: true,
+            parentQuestion: false,
+            questionAnswer: answered,
+            privacyScript: false,
+            droppedAsk: false,
+            tooLong: false,
+            closedAgain: false,
+            capture: { connectGoogle: false },
+            connectorsOffered: [],
+          };
+        },
+      },
+      asked,
+      { page: async () => undefined },
+    );
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body).toContain('Tiny Gym');
+    expect(spoken.body).toContain('Want reminders for that one?');
+  });
+
+  it('still lets the Google decline itself ask nothing', () => {
+    const declined = blank({
+      step: 'google',
+      parentWords: "No, that's okay for now.",
+      lastAsk: 'google',
+      checklist: LIT_CHECKLIST,
+    });
+    expect(
+      judgeFriendReply('No problem, we can leave Google for now.', declined, {
+        closedThis: true,
+        parentAsked: false,
+        offered: [],
+      }),
+    ).toEqual({ ok: true });
+    expect(
+      judgeFriendReply(`No problem, we can leave Google for now.\n\n${nextAsk}`, declined, {
+        closedThis: true,
+        parentAsked: false,
+        offered: [],
+      }),
+    ).toMatchObject({ ok: false, reason: 'question', detail: 'asks_nothing' });
+  });
+
+  it('accepts a last-ditch draft that cites a class ref and has no https yet', () => {
+    const asked = blank({
+      step: 'activities',
+      parentWords: 'Anything for rainy days indoors?',
+      findLines: [indoorLine],
+      checklist: LIT_CHECKLIST,
+    });
+    const stripped = `${answered} [link-e7af1b]`;
+    expect(
+      judgeFriendReply(stripped, asked, {
+        parentAsked: true,
+        questionAnswer: answered,
+        asksHalePrice: false,
+      }),
+    ).toMatchObject({ ok: false, reason: 'question', detail: 'unpriced_next' });
+    expect(
+      judgeFriendReply(stripped, asked, {
+        parentAsked: true,
+        questionAnswer: answered,
+        asksHalePrice: false,
+        lastDitch: true,
+      }),
+    ).toEqual({ ok: true });
+    expect(
+      judgeFriendReply(answered, asked, {
+        parentAsked: true,
+        questionAnswer: answered,
+        asksHalePrice: false,
+        lastDitch: true,
+      }),
+    ).toMatchObject({ ok: false, reason: 'question', detail: 'unpriced_next' });
   });
 });

@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_oL8ra52eJM_ExdIP9bqu-QQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "You've got the EarlyON festival dinner today at 5pm in Acton.",
+        "citations": null,
+        "_gemini_signature": "Et0JCtoJAVjVB3tdZTQrpsAQA7PHl1/qd0uisxXsH+menww/V6gg31yHj8B+gzuepFNJq5ZyQuowTtdPzLjYmNPrlHrFchl4IMVmghIQrsU2xN5SweDRAKT64nfDu/VU7mdnCVbWqgNx4K2Dh9MvZN3yttR0C+lGLDA5HAm7pEDayk3toLbNO/A8rWygVkmrp4suJL2mGpDsgM6e6qXf9CEmuw+chNr7KjIyOtVpkx9MiCYc+d0uQzYD04a1tJRrSWh3GuwsPDAcwSMRg3T4YOnMGfLRNAie+bipMaBMtR8/NT8uYcf+B0yxcn3rjySG4KdbKDl8PqgoacJi6YVCaQqiF+dr87qM0/gAnf+E/uyXmaYC8pTRtolwxgGnUIGigbeUB8D4tiU46E9fxNJMvrh1zgC3K0GvlE0oDjhycfq+27VOOgXPoBzm33+X1FLnlUDKjNaBPsCnVs48he9Ot4DHgEdXlDri/bpruJs5lI2ND4fplV1sTmpmvWx9HM6Up9H+0LV2ruiEORBboMDDrGdb1zElU2e1fJXgQm9QaVIibEi3Weplye9eXcls9GIqf9XvAE4rKL7S062ET5cmg6cmJCNsjP02dCRoAouTlSOCvTIN/Cn0GGFIz/MQ8uB2kjwyndCyOInV6O8qjoYDRszo4hjQbtJ0mqH6+VoxR7vXRz4/7Rz6CC/mn08kLEugvRK6XNoAN6WNGFwQu2o2KrvFHzgqY+kCJh2UsRouBQ/0oH3f5tQ+7D5UtfCCLE9GHdbMLDVL72/oscO9r4yPZ+tgK3h+a+kHjiTISddPvcAiIKkTFhuT3homa8k5W/LRo2eR+BVEkcO3+3Y6ud+cv85VWIene+tW8eXC8wJ7tv+y63oPWcD1NbC4S5HJrM3cpbYY6muppKJmMhWyu2hmi0FcPX5uJWxLb2eWOAghT+k5iojB4Qn9IFWyvmHHZhIpDQ8OMz9gUkjk5ixTtKe2yxPQkTiy4fTZ74E/wfNgxF6VH7fcdzSIpqrC7+5BPPErcVifpwkg5VQmFvbZHmYkZXrdDhS6aSrynTRDnrGm6aOL6qcELV436UGmyjrrt5V6bS7KuQ9a1/ez/khSAEw6zAz97MWhIYGqPBm9QvN3YLp92WG7L/Fz1Gi9ciTQ7vw/tngOm5I7YRsUy0mYz/1i+idxQow34282kuJeSajnOJbfrMy7vM/o5jTdRDjPMz0TnJaZ+BmRxaUpacrP9UsF+e7mHq2pi2RprGcZ0oC0X4s1J27k6WmYsJa2HStym92okl8Vmy1hH8boNQZYMtQRS8d/9BPRRR4FRwfdbX5ytMvtVg5foYFkM2oA76JsvsowbL27Z/a/FDGpum3YCgKGe0igOh3Sc2p7ODTD9VQOMx48t4AHB3ZPvp6+rXl4+4AYKteP3hcFmURuTtMhxmgeO0lyjWhJEdOwzHDi3z3zVsmM6EMinX4YeOjnyiPRov6nUpzxH98dmktjvWlsg2OHtFBetpPvWwCAmYnj7BB5J8afuM1lSjj4DNaxALKE8ZZ7X/BiNGa5wlO2UBd62IVk0DqqmggvG1jurzZnFuO2DRgzlfToHYsa9vmpJtkltxgnnZByEhnADxhi/tOlwEpXZCIsV6/2jIkUGswF0krWrgEfbelprZCkmLknz6qf8VR/"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2072,
+      "output_tokens": 336,
+      "candidate_tokens": 18,
+      "cache_read_input_tokens": 16425,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2972
+}

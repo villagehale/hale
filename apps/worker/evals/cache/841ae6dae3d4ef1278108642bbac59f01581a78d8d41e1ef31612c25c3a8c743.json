@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_3N8ra864Lp6QytMPhs6Z8Q4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_3273025340576367275",
+        "name": "search_village",
+        "input": {
+          "query": "swim classes",
+          "subject": "toddler swim",
+          "window": "weekday evenings"
+        },
+        "_gemini_signature": "ErwHCrkHAVjVB3s70Jh+YaA2AAjTabyo8RZyQFYcWo6RLuOoLTCDvwUBt8q8zjLF/NRpK7Um13tuisVK3pEoO7pI+DlGQfB/EPtTxIKfb2BLvLv20BYECdju/7f8O1x5o5+r6cU25hMUaa9oyd6eKLqY9A8odZBPhE5lp+skRPoMfe/1HydM9442hxFHe055qsVfIjin66e+SgI5VgbgIY4gHcNKT8AWvXgHp423PDEzI/WqCIoT2ziBgACpyz79aFB7kjCGKCpN4leIeU0s/2vLcNfmOKGzzPxE4OkSCvzY0O6193yivlO7EBcXk6KRnfAyImY1KVlX23VP+LsfQdkibyeu+tsJU/i7p+CRi4RkDl05dPSp79ifbPjObUsbciwpdEt9MZy32YzciveSkGx+RlTed+XbZpSnMUGe2Cuo6wmgkvlUY+3S9lIPS+FbP4OYt0MfKQucCqhuIx+xAL9HG7Ba7B6CpiV9kA/8FoYJasoEGpbt1wjD8Q6NDKbSFlUtOZK3b4l7AuvHU72eR+v93o3ciiqwNEJZ0mkoQNd19+/in7ucjvPJSR4Z2a7/xdqxZ1+2qg19/MxWzLP9Q1xqdgDO3nLe9IZeUe7W7HW5AVJyO/ZG8Qor24CmJUB3MhTUFErKtsScPKbeM6b5BnHa9+BEy6ZIcSpdgtMr4mTMkYECZrlvUFEQmij++9BnPIECbomVcJMY7eFNDQ7ZYXTmDNdfXffZr9x2BpD/F1BaPmphKdBBPDzYKEBTERTb1+Wgm8ExgtPu7R1uZmmmmrxyAgviZWxyFPQ35MfqG9pkVy00RuQlix0LJ/IEaaoj/RzS/SaRg9KO2wFbUkvBh8XvtfQzDqICC/w6Ds/9Xem+rWVw5+1L1haUlkyfYE6PTJFfQqq4+52SUXJPCiGZa9dZcbCIQjK9v8tfOr0TJcTXNUjiTBJKOGKqgxF+whJ42fIYX9KoyA2Y38x7vb92feApp76AZzpENe8Ek4xELOSdylMrbUP3mey5EViw6WnctED8PjTy7NkMgjao3dlvdi6MYZB91gUKJQhWIk7ezEe7Q0s5d7XCgIn4MoAMemIT8MWZhoROuxuRdi/fl+PSVSi+yKy/ONwZscrokwMuXGZFF8Jipr7/EUl2Sb70iQzZJ7xru17Kox4dc5FOdBCCP2zzioLSfMZXIdu6nhtPQHeC7WC95l0/KfZqQHr5iNbTrPY/f5e3SC4zaIUykegGmexhUqTc3wTY/qbTgsNJdfGYQ3kK6FZY1rH5g2uFtoA="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2323,
+      "output_tokens": 237,
+      "candidate_tokens": 36,
+      "cache_read_input_tokens": 16514,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2643
+}

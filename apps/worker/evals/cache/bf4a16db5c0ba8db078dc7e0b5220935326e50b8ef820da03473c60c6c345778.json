@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_7zwsa__fH6HMxdIPzaGroQo",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Got bread and bananas on Groceries, and milk was already on there.",
+        "citations": null,
+        "_gemini_signature": "EuAGCt0GAVjVB3t0vrn7QIDTkojz5DLhr0tbV/VSzZF5nDlRAOlJQjEbMYwRmxal+8brnbBBi/aZ9xTkhfxr2fTwzedIdqWZFtvFlw+5JdRrXIQHJWptPuccyV7iUUbv03f8BKj2dyDsdR444wBZ2/I87qjsSN4lS6oLwubulZCBrMP/553oOwkYApg7wkCw395QfQdzQDPjkc3qvBgQotmpURsUMFY6Z6r5WmTgPc8HLyyH111S0ufohlLl97VZetwAg4lyEv6D9g1JqJ0L4EmvRZEpS2zOKnflNeTnDKzpGP709Ihyhby2Dr03BqJbjX85BYIsNyr3KvYNbmgVt3Bk0vVO6ThA81ZlozkqnBiMDn6yMeevcUuO+IVzOAzZaAikYATpVtyF324wH5Pm6ikqb+wQ6Uo2mkKcGJNw4Uio5OAKRqEciyj20gx9wTD1bnmTo9TK3zwr72nIkohBkZ8dd1RjsDP+hhMBLnMgRf8M8LtSPcNIOZYJk78gz4ExEp+JWpcTSKohptPhtqtgVqUiSsqlr7KCSWdXePKAJqvDHEPK/FsLaH8jrWy5ubsW+fE94Nv8Z5+WsbWNA7J15Q6P+Wbhf9CNa2dbQntinC9Rfg5WLaIMVzp3SOwylMwt/jBA0YmpyO9smyPcM7QHi+4HpITjkcXkcZYVVDAfJU/3e7yTiuJ1FetjNAOTyDwiJzUNUEsOb1/7383LQwqJj2e5fYjTOYPhEcAeOaxy60WoGF7Afg4TzITrf8dvbTki63EXzmJLWinZlhR/AA2IideH+fkRAfp2ZEq3sG/y71JmrYqDPmhnPbviBrvetXGmG0KAlqKal29BeJPritGywiC3TnJFra3Fzk5pZB2ONo7+4wMoS9NWLPlCFU86rXdS5EbAr/eyNKn0op5enDZ939NFzMk8KLine7SWonunNW60DhFrFBsDnWkjSOD0+JRuozR6K1FcN1DYF4HqsXdfUY9RTMwwnBoTa1FKLkeuo6wcXFCz8sNWCHS0jNBM+9eLElwBUj/Hm4t+b3csIyZqUJ0M1zYIZBEGqO7PLav4cbDScRvbBPRWPFNbIkUC0F313zaujWP0SsDNPaqAMOp4kkTDddhSIlstYravF8FtDLjWxuW0kAcH7w1OKjVPwLuTo5tj"
+      }
+    ],
+    "usage": {
+      "input_tokens": 16603,
+      "output_tokens": 207,
+      "candidate_tokens": 16,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

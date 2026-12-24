@@ -1,0 +1,31 @@
+{
+  "value": {
+    "reply": "Got it, Saturday swim for Maya and soccer for Leo.\n\nWhat should I call you?",
+    "parentQuestion": false,
+    "connectorsOffered": [],
+    "activitiesNone": false,
+    "language": "en",
+    "activities": [
+      {
+        "activity": "swim lessons",
+        "child": "Maya",
+        "when": "Saturdays"
+      },
+      {
+        "child": "Leo",
+        "activity": "soccer",
+        "when": null
+      }
+    ],
+    "asks": true,
+    "joinPointer": null,
+    "claimsSaved": false
+  },
+  "latencyMs": 2615,
+  "usage": {
+    "input_tokens": 9058,
+    "output_tokens": 504,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "value": {
+    "reply": "Ballet isn't on the calendar from here.\n\nWant a reminder for the Saturday swim or Tuesday story time instead?",
+    "parentQuestion": false,
+    "claimsSaved": false,
+    "connectorsOffered": [],
+    "scheduleDone": false,
+    "scheduleAdds": [],
+    "joinPointer": null,
+    "asks": true
+  },
+  "latencyMs": 3253,
+  "usage": {
+    "input_tokens": 8882,
+    "output_tokens": 714,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

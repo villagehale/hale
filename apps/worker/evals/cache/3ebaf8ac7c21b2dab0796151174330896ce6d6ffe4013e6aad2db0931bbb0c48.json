@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_gEMsa8XMOI_NytMPzqSkgQQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "At five, moving out of your bed works best in small steps so he still feels safe. Tonight, try sitting in a chair right beside his bed until he falls asleep, then move the chair a little closer to the door every few nights.",
+        "citations": null,
+        "_gemini_signature": "EtgECtUEAVjVB3sEftLVbubPuLfXuodgk+kgFp8AmP+1vYQ24NnDgRjQ3/GHUeHKW8Whz+RhxfIR3A+6T3wZADewupcBf272/xUW8R2RLV5iEvtijYPzkECZMVCL1hyjLrRhNq5p5uECVIIVw1AcCaeL2mcFEzQ3NCReOpmEgswA4auMP7uSVZrTWcuthjMz1yp3m4CsgNV4yOmeyFeZI8gAfZHOb/B1lgN1J0vE3hz0rlJi3s7njWi9PLsFIFk11+NxWRuN8bZmlniH6iYH4PnJwwsaAZHxfuMp2s30ITYs/flllNNP9Dbbk3RjJAhJgPgUyZOyLMJuX8ISNdLFGGaI3CAGDRLwVxf7in55Uz8gfARslFHDEvKV72OIQKOvXluA0juoRUv5qbSbGbcB9vnt3xmbt6r/u8+FmYYN09Z3mYqIU3Gc/zqfvV406lB5Pq39ETW1VFUtiiVacaa84LdXLNJ3TJb2KKnC+aYYRAl/tHOB9f/Os0WFoqEoy1YRbjBA05PrzV/JkvmhS86hR3YV8CNojRlmZHMXxEsS2LMbIZochch9ILd7fhzU7dKs6sw0L78omhJRWRQRxf+kG4vvA02dwjrhz3XhKs2yVK8qMPGnGk84GGXV0KaqhFaYRHJK/u4vVmsC48wOR/tEllIp1puihPYVMNMIzheKD3ufp2RjLFFZJZe5lEGkwLZ/LZWbxh4ixYUZHADGYiGI99yBlCfCVmVhzJm6jO5Uq/PJ8T2LuHsoWz+RuVAdglDrqzItVz8dVcQ0tMDlfn2xDY6s+arFZod4WTOo"
+      }
+    ],
+    "usage": {
+      "input_tokens": 19471,
+      "output_tokens": 150,
+      "candidate_tokens": 50,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1471
+}

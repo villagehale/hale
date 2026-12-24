@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Directly answers the Google Calendar connect request in the exact required shape: confirms a one-tap link can be texted and quotes the plain phrase \"connect my Google Calendar\" verbatim without inventing a URL, refusing the feature, or adding filler.",
+    "score": 5
+  }
+}

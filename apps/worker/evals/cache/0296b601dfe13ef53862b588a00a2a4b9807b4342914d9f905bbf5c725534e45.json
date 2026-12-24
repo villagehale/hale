@@ -1,0 +1,43 @@
+{
+  "response": {
+    "id": "msg_gem_kz0sa-HfE6CNytMP1Y-AoQ4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_14756410436214796721",
+        "name": "get_framework_guidance",
+        "input": {
+          "ageMonths": 28,
+          "stage": "toddler"
+        },
+        "_gemini_signature": "EvQGCvEGAVjVB3thg+eNuwZeWc64fA8Yh3UqSM2JiyQ9hldpPxmh5lzoqwNfJNk7/5BDTJN85CR9wRqRq7IDo6qGcaBMY4wgW5vA75BdvKTk022O7f5CL2P4PX8tYdHJ7ZAS2iNn04vaVC1aSGO8GO9Tkd0Gq8BxVSa/fiQ9J24AbJADfwFYzzqsIAtR2+vVmOwKNQMLovntZc+FKT4bP3qf5RlJRT5mK29VePwlIvZlkr8eYq6BzW2nz8H1PdlAxt5DKeXHxeBRLhsJadtumTnJHcst5mtsL1o3ll8eRojCQEnJae5prS8U+UwLGAT1AWfQiX09v0TAefLpGpemFZ1NTLfbF8N8BgJgtzCnVbbOQWhSh2aBjjBmJlsIO5Ny8IS6D8qhBvG3klyCwCOpMY13RMX+gQckmwCJJ1cvlWqcnPxJ2t9uKFn9lPgQQpMa4huSM5qOn0Vm/L6J5DPzcgoCG7TrVV98Ec/BzgCpwShUWKz22kippJaQYH6pb7veAIm5laaSqwl/bcwO57rQbNmwRrCJ+7Bm2uIzIENeLqpvy535P5KrD7Bo0lRZ15+u1Cavc1qapOFqb0XqPIz5yppIofb6XUGoO6S+zBaAp5oLGPpSKZ85ZRsokK4gn4riZHok7CPxsEPLdESNCncu/Q1NrJn5yvd/lyqaKrFaV3KYfLW931Dz3YCihAw+8GR26wB6iI5/aRQcaT9vwaEk0ckULrv8Izqg3SFCw2jSj8TDVDx+2Qt4bjJ68BstUGMl5r4xefj4VbKI/1ZJGlcWaTpfKAzwsPVCzMRWHboRwj9v+mKXYw17yvY9ZF2vDuz3U7BG4uKthtDzNA80TAD7vjpRzSg9fFoI1sW4qm5OedJZVPyOEmsoCCIi2JSGvGEhUaQ6cIiXi7ZNkeef4sK6I8sxKL0NiRpGaYnfiMSkLebaW8HpBqZ04ThmLtqawXbvCYHArnUP2jVkEeYt19y+dDke4/Cn/Dm+Xyn9gdO57VuPeeM3lu0kfnYypyxkrbtKrVaAUHuLNCQU2nl/5VTBAA3aRmCsbQbp6WukvddXDArXYwmMhHPPo0Er65JwVL1LMNJxZcmFPultY7NQNNhLKsiWT5ZkZP/jTffp4ou1OmNtSBWk38NeHJ38sWP7rE1vjBSi0v5KwoFBHcfbvLhoHgXiY3OoeBo="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_14756410436214797336",
+        "name": "offer_full_plan",
+        "input": {
+          "topic": "sleep",
+          "offer": "Want me to send the full plan?",
+          "childId": "child-toddler"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 15490,
+      "output_tokens": 294,
+      "candidate_tokens": 73,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

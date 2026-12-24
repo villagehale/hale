@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Bhcsa4jGNPDjytMP1bzwuAE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "A light snack 30 to 60 minutes before—like a banana, crackers, or a bit of yogurt—gives a four-year-old energy without sitting heavy in the pool. Save the real meal or bigger snack for after, when she'll be starving.",
+        "citations": null,
+        "_gemini_signature": "EvEECu4EAVjVB3t2aEKEItbZLPP75TGQ8TqZ85VF+lIZnCuoDDwM+cWigWTSb09Rkw3zDaiAqc6EcYGlmebnJAp4ik4jIhWw2W1rN2dOxq8hJzeqmZ+BvUR6PE+/tVZFkgEBinTapHYGE96IKZTVIA9JHmJNWdTRUvg6iflJ5FUkjM6KugQzKzNFYtx4/ql21QEKpd6xYSNGb2z/pJRn6lj29hGzQdmuKV+lUf3nYhAYV9zyQWRjGGWOrsdAGdGxO+q9QjuMIu9R/+QEQ/1k6xCCYvZzYl03DGiXSEFd7NWR1yzO3CnQgctSpIMP9Mee5z/Jiv/GSmle7hdhc82QgQqNuZUNWRpRmN7PxchnxKp32Th9WIHlegcQryEdKzKxffti07nvCOhDwVRM8fRJzNUyVwgiZQq7wsuOQ2is0oof/o8I3Ertd7Q6CjYx5K8Ng7DQV4IMSsimjslDUSby6GyZVmLkLsiDPPmfYityxJynRWTo9Txh4w08ZCnVXgZtF7hHWlVw+3ULYC7TINcfZB151uPijcd7NsRI4QioQZaAVLDo67QnkTkY7RFBas48nCFPtKrsujCFHgE3SGmybT8Acx1T/19tfNWvCqk15ebAURVU7nbGCn3fPhDWEXzvGtreF08wkOaGATcSi7tH6DmQW99J7rm6DzInPOy7NWK8P8h0+EjVVX0JfLMoofc6f8XR8NDe1FZ7p1nmwcv2gcb98ZW3u1UjnXCRGH/Lwmbspu3utFDxm17JnoApeBKKSh00AZ4rrAcQxy24mZORqvRciJIslTPu5P2Au5FJzZdRoFSpxvgrgKt59JPbR3EPatiHTw=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2536,
+      "output_tokens": 170,
+      "candidate_tokens": 58,
+      "cache_read_input_tokens": 13418,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

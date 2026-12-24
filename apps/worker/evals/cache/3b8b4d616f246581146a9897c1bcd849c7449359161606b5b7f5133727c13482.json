@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_uRYsa5PwNcbjytMPrbajsQ0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "不客气！",
+        "citations": null,
+        "_gemini_signature": "EukBCuYBAVjVB3sA+s3oBfCm1XoiDxYYnNxlkrormqNbKDDiljs7Ns74MSJ1hrEbf96Smk9Ibbe5smpthA4TF4EH9TnZ67XTEAqLuLkCLgs4bqRSbZZwlpzMlRLdjzbB3EOCrkCTxHAS4YRiV+XLlGGFdaTYoDnxXzRnhpgSohCexQ3sYXNETXmJSRNx6xvwUw8lKFQBhEOr+OZkGMvKA0dwzjlXggpn0AfimcL5fMNSaIUVWBqpPndZdt+bRnOGJTYpIc9APxj94GqQw5PG1kl1iuQ6eGhSgfJHNfItGGsFZVmGxpX2IUZJdqw="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2557,
+      "output_tokens": 12,
+      "candidate_tokens": 5,
+      "cache_read_input_tokens": 13418,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

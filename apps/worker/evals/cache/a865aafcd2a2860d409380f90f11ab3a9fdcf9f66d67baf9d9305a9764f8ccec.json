@@ -1,0 +1,21 @@
+{
+  "value": {
+    "reply": "Google shares your whole inbox and calendar, and I only keep Maya's stuff.\n\nI never send mail or edit events, and you can disconnect anytime.\n\nWant me to watch your Gmail and calendar for Maya's stuff?\n\nGoogle shows an unverified app screen. Tap Advanced, then continue.",
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "questionAnswer": "Google shares your whole inbox and calendar, and I only keep Maya's stuff.",
+    "claimsSaved": false,
+    "joinPointer": null,
+    "asks": true,
+    "parentQuestion": true
+  },
+  "latencyMs": 2762,
+  "usage": {
+    "input_tokens": 6943,
+    "output_tokens": 428,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

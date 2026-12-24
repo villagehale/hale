@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Jw8sa6HKEMfhytMPndzv2A4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Add the shift at the rink on Sat, Nov 14, 4 to 8?",
+        "citations": null,
+        "_gemini_signature": "EuADCt0DAVjVB3udSwqaXGYj/rca/xWcsx/NpQ8PUPzy66dBhdlE5mwCbW2ifYBKLlm7/Fs3MF7xzxLTJMq7fP06dja1MZlNio9NiH1tI2fASXc1uNlijMCsKXFA4Uwh1g6NdTLTyKdEsUWVB5vYkIHGJ3AfCDhffWoigwWKitHyoR13MzUDRO0TC8fcCCO4CBVaA6A6zAfNzQq4O3cXcrBTwzy7LA65wwxrdxS05oAcx75fZYo/8K+XZnndxqtTstZP/Vd4OQCysYskCO10gCvyuqVRtlI38MisG8qS7eha6raYvYS/euf3mVQi0oStxkPk5ALk29ftcronwjeRtqeYKDm734yvptSwQE7QdPqayo8Ggko5XyqHojLXmVluIcu8fZbkTdAD5WcPdJ8XgfcmwA52E+debaT+XrxByisoMofde+tHbmx9JdiY8G0/OKizvPg8w3KQkuDTVK2isAFysvJYvXmDzMzsgekxK5ad3HNWOr7rDyMZlrBOunWJHN9w1JeKkOu53gXB+6924/jw8zr8SN3D06Bu+1oN/EC6/g0L5mRT/3Ih9sa7YAs9RmmgUwqpUnYs/JGxRY0D3FU66EVmQqtvj18hhuzasKSX8N5WsbaeQjK8+sI4xFQ4ROvj"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2235,
+      "output_tokens": 114,
+      "candidate_tokens": 21,
+      "cache_read_input_tokens": 16498,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

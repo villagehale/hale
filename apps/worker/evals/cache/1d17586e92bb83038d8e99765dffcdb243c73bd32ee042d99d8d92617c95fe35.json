@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_FE4sa9HGA7zFxdIPndrvgA4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Parent and tot swim is on Saturday Dec 5 at 9:30am, good for both Mina and Jonah (6 months to 4). [link-c08a9e]",
+        "citations": null,
+        "_gemini_signature": "EpwHCpkHAVjVB3sjxsKsD0e26CHQSM4YOnSogdvn4TjrRYDs78nwiNLq3jAi1U0Fl1fW9P/MErRL7q3iuF97j9pzpo/cTMjapAnAwkfByFVKdxhIHIf19gU9eWfN8k5/FX0qy5Hvt6kYQC6mKaUTMnCUvOm8TDq1PI6nyEuRs3MgLz8mwgS9ic48zuS1Gk+DkkeBN6qnK/kVtZHKn5BxEzrOVQwZiULvhSsBw9UNv86puSpoC+dDNchHjVedL1VMMEW2e+S2zvb/cI+6uRqrRuijBwQYTbBd+wP7tfSeGVB0GfVM3IyMFMRZFDxpc4A5zKqRkPZjAGYHqRcZjOkuIM7yOetxo8ETZLuzLXmFxVxCFoMOBHHwIG34Izjkl3M/eZy1l8vDz52ZmdNwMPJ0rrk/Zg5lun4eI4UvsA5w6hIttwBChcBYOBvgsZqTDtQLnY8EVeQW8pMinSefMrInRQm/5OXDn6Z5SwBoJ773aLt/S9kgNRSPIrXPN4Fn0E18QU3nZImXIRIWKi7bVueADWE8d46r18rdWxt+rDIkfOaie88CIP+yoQtanzsc7ieSGyroyCJE8uNc2m9k6kb9e2WZJ2tZEInkkUIFUwh3EHJhU5lluPoJTRrjMEAM0QkMu8JJWleGrlJAyxBsvgUbbTC0IUe8AJgWoVbFQQxBg1FbvPLaf564GLKnU4cMsZpqqe03aRfllBxT6qGo8wHg1N4mAJFN22QdKyutfPqov6BRItgo5CXXEdMJ0Dpz0mag/tlCZ9t+w4Gjsq0Uf2fXvu9chRvMRF1prt0BzexKsC4KNs0mF3c28O2bzumPJ66eTyDs+B+3bMCi25BTZjzJUzLINrEcfIQKQw8iGDJ7FICPTSeAo+Qm4RYUckt3NnTAgK2rYu+F8D47TT14Co2e+6qAZKNgHSKk4LOGPLqt9M9be5wIGaOH4MDRJ48ZStVUj+e7pWk6L2eQ59xSjfXWnXGtM6lIf+HpTb0Z9zD1F8G/71aELLfh6aUCtDlSKzh4kr6owqNBxztb9JuUBVAZ7Vvvu7enfjOjqpYgadmUjTc1DIRShggs+mFGaGw3MmbO5EfwX8MYL63X/jEmj0H+QJboJCDNGo/V27hYh4PydRDnumM+pmkyZQErH3HvHYFdU8zWmKMxf2g7SnPntw6N1GCfbj5mPfvru6AiwrsQKvWJTPB6/8sg+wQewiFxUMXBXhLoxznRU2NL7rLhWSR+"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2802,
+      "output_tokens": 284,
+      "candidate_tokens": 42,
+      "cache_read_input_tokens": 18949,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 5209
+}

@@ -1,0 +1,31 @@
+{
+  "response": {
+    "id": "msg_gem_Ijksa8YOis3F0g_Gxa6wAQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_7500544979439581868",
+        "name": "lookup_week",
+        "input": {},
+        "_gemini_signature": "EuAHCt0HAVjVB3urqhrDWtdg2IScwhg1sflPsvWmztFuIM4la4fVi9Y5/0QgtV/w7hgGeikjVIMne+c4zX34pJhgNT4Usw1eexTaJ2J39xRQQ1A3MgT2CD6eogwSmLvWrgcaj28+nPpZlbGSylmNfH6Pix7TKjGR4+p3V2pJbdT1s+J3vg57BNmO1cNSmfKv/qX5ZNF7qq0y6S1BRDpQhi2c3sMrIMJa09gGYkmsjL48DPIYU/poVmhsRXRgk4yL5n52xp3ZMRp9nsm67viSpg1pwOzZhf4zMDx63aZ65TytNBZPVajzmOAu6wG0TNpkeU82GiF82vw3oyi9oEQkncA9VP169qzVlKCxwIs4QWGysLlxPTmkK/T5yvjYP5jlDzA+widDZHlHLgGx75JFOs+NSSFMRlvSKob1Sm77nopo7+FcQJ9cbRzC6paeIDuAF0RMJ2IA+HHqBNQfsdFnhchUc3j5MM+exTSuLvqnzxR77f4OSGoQZnHxjzDlVfpdbm8weIwPZG9qV0LHDNHoujGa3URFRBYYIafItg7pr3JBZsEeclqKdSf4+pr4kTyCO7R8sz02VmenFpM6F36IFHeaQNhA6nIT7Tl92ZWkVJmgAtGbHgd+5DWmgfBAMcxMDr+yFYMJvLv6JUls/bLw8s5fqtvjYXCv145aberyINcMRYUOk3xhYEa3yvMqLfy1pnFpQyhfX5rvUlS/kFMvCAf9+Yy9kHzprAno2oXC7tlSDOdmLm1Y7ID/NkanEBFIqdFajQwz3XdBikrDkZv8Fpg/mws1eXslyoXqfoZ+lPONt97Ql5X/rdsi4gMDJc/CUTjdj2+HiD1PWFW8Pf6e5JGpV7JLt+neGHTvJdDBJXy+nfnouiP97TsOXMfrUuxjW7lU99bUSy5wt6oiLBJJ4q2vc/jW3SKN4PgPv426sPrVft20MMwlF0sRZggHrmI+fk63XIMjmWYDdNEjH/0KMbrBINu4X2Hwy4zLIIdvOnnT12y6muNOUGUaQJwdQVHCew/Auuartb4j0rlKiSQIiHPI3qhx5nOncpreKHbF6TckqIA+zXVUdQRWOtNB2+FxdxVDEZaBkifBCoH8eyjMFF7ugKJYBFnURepaK3eg6IiIfatuwVjM58c/2YDpqtlScliSJNKfx69Hl6hegSTzvsKMpBBOggi580uMfS62Xj1nH29xaiB7SUHq1Ejj6JAEcssxv58grxbSQsmN5ChAre2qzC4NBAAHTzsERbvJHy6FURG5RzePqHJtFBxL4siqTjK16rA68JL9/IhlIB567RKsVw10KwnlDh4IjMK7NGKCTy0="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18733,
+      "output_tokens": 255,
+      "candidate_tokens": 13,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1676
+}

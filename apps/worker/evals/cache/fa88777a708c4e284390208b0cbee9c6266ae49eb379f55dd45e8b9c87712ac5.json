@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_LMkra62mNPHBytMP5uOHiQs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Got it, leaving Thursday swim as is.",
+        "citations": null,
+        "_gemini_signature": "EqUECqIEAVjVB3uU+BJyJLclwNYQKvYoy0oFm0ueCrjeiYVvv9B05KJlQQnVWG3Imt28xj5MDPqYIsd2ye3HeYiS+5Al9kXa4kPiKaqYQ3zqZDz8L++kiw5RWJ5A03il3DhNuiQysA0ri0JebbFFqHXu/eCsAmhZAyIVFiE4VWoEiHy+5PI4Jy4gW7RokEv4C1TBprSr3kRXQHzsDUCWA2iuexbHc2PI+8i7X/wEWrnMLIq7jmHW79G6k2B5q2kV80CmICEPm4STrqA1RU3a25eHnClZEH8Q15rP4mRlbsyihBxdTSecFENb7VArXebw15NScrG0KXjDdjipBqaarS1UtuE/54/h202Y6aU/uAM1boNhmzZ/8XBxbvBHNCRV8kaF9VWlQlvAnY0XAuyOe2vmaZy++xVVfp37DO4Wf2JP0X9tt3wUyELYIospi/Px8KTZkWKnQC2YIFMPq1TSsdcJ2q1+KtZa87QAJA0ghtPVolKbewBQvUmLPeEkQdCDJ/mHnNg7Nq5Qw7y/qnntVKhsdl2xkkFAJyak+CNNCFOkk5fssa398WJPjL8ObVtBz+uqp/673h4yMPYU8+13t6F18tK53UyQQok3fVBTNQBmE9eoGgN6HO75oMvkTx6xRmiq6JzsFeiyCcMM/Aim6x5Ty6VqQNoLWS3d95yfAb/tLDGoluKif5v5gH0yXnuEdn5w2PsURnp0FuGnd+woUZYUxuvvgvTv"
+      }
+    ],
+    "usage": {
+      "input_tokens": 18633,
+      "output_tokens": 93,
+      "candidate_tokens": 10,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1836
+}

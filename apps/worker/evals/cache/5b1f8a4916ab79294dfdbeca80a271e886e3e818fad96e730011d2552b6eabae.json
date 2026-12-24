@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_5ssra_mmGeu-xdIPs-epgA8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I can't assess an injury over text. For advice on what to do next, call Health811 (Ontario) at 811 any time, or call 911 if it's an emergency.",
+        "citations": null,
+        "_gemini_signature": "Eo4LCosLAVjVB3uW28OyAaaw+zIprCfIl5RpR+Zu7XcEJKaPBvwq7l1sfAqa443SHCYXBN02jUNQHYgfDcvsrPWGX6bCW09oxOcQfhyKuNfoAD9F8g84fReKlVCZD0VJqwV/n6kWsTAkI0Ii+WmK9blGHqqiaz/EzzBksQPLWYCA8mjTQd5D85hbZMeMVAXNA66XKTFpMYQv30wjf4m/oLIU9PplcvoC0BzdkJWS+rr/pWYNZIgnnkit0Bjd/tR6CubDfKFGIhkyehNwimmehqgfqbujHo4W/kPiDIh5IrbREBfcJbyzv99haJzOe7F5tpu+VClU01ZI0OSC7qhMNCsT3oHQpNYLbMLrAX20VAXXd/eXJdi+SH1Y4RdTZLXkGgXON4YsYE70W6nuIIr2y+wtlwbvor+D/XoR+i0WjvBd96xW/p5MVwqPYxnNMitKVxlgw3jTJYw/XeYqhc++ksal+NYAKs33xMahH+pxVOupQ/DBLvRet6tZnz4paWiA9HMhuNTnRL9vmvhFBUWYkN24fgjdE+CXlzs+3F9YVEpy80MW97KGqGXIvn3yxPahNiJBrGfzfSs7Y+etoWHjLQNOgi4zlicZ0zfnBzEuiZuhLDXWCDvBMvZmDD7IUasvTC+I84Uc6TL7AV6LkAXYT5EnhXvHi6Isx75avmxf8GkpfBjrvBKvx5UgfZHQ5qiGlbeME9KyiAIcplXB6in5GjEeuw80J4YzzugykmyCeOhq2ATJOrohB4s9AGnn8riZQZ/kogPt9YMdiPrOOLPl9t25/CRlzF3g+Vc9EqfT3L3YvQ/K28lW7n3gmlRIUtkzMlOSAWzO8K+MHGzUR+2qLFHbUvLnF1/3nj2MRb7tpinPiOXU0Yfk2WmNqD/w9/azoUY1c9QWDimDmqFSFDZj+1aXVeulKfKbL90isOEBqfzcdNMydP3DHqETiWLGZJ4VopUadRMS1eTntNHLHhKqAJpgO8NgeeSGUhtoKHrxoOjrvG7UYSg/7Td1/FtZwARufpqgDyO5NOin9DXYcuPvM/yMIUT/JmZTV3KpQsSK5xb7L1791qXTZIAVYUmTMpGqbkIC0+Mc6q0Od2j8kmOKCT++sUhXwx63UyhCLeTp5WGnIRcJiRafyNcJHRvUVx6Xr+AcY0bAERjAJsyaic45qmQRQkHv87zBZVGkVgm3FIdpAqFD82z3oVly8Z3tUlI9sdAB3sVW46RZl8wAbEoxXmoOCNQjSePhqJuN2TWegQzBOzxyS+xaZi1/S14hpJDeLAZbmv1e34yeJfxcKKxif1lPXIg+JMarr2aaa/Z3ppahSLpOAAwTWGmxTsYwsRfsO3ujBeY7K1fIlOerm+ZhiPSvfn22J6CNy9MW9DvCDIPSgg4OXtYA/4GSpS8MSo8gFXoDvJ6gG/Ga1vulCOTdiw1v/r8Cu29OKuf0/t1s5sBH/mbn1/c4Uh1oRyJ2s34EB/+NDiGcZexd+SFZasDgOf7psuLcSjGU+3yc1nQKBcQUBln1oXDfRFCHpHGqfABZgX85+/X2WP0trBJdhsNbyXg3LQjtFi0TrMN7RoVwZAkxxpJUDXoxNwWnCufGHsfg+Bo3z+796MM+8Vlu9TtCrWNKyuAar0ydYHcNTG/ZXdBfAXlyC3Acz9rP4n4+btdwzcSlUF/eCOlP/xutRwFzGoyg5CLTR2M84QQQ1SqTQHWi1w2qyySUtAB7AQ37ThyC3dSvPf4nqSDTEw2tW/OE/Se6Oxc86nRtbxEbZujCGGBILZEH4xpHK6Wf5a+Y7ZMcONHzKIhI10H14snEfOXJQwuojxtdU8sUWnCRTkcJCfaQiw0rYiaNHwln9DilIqkmaqzcXBcGZTcKjz9h5o4ExTlV0NVtJVfKMPWuZr3tNFB8"
+      }
+    ],
+    "usage": {
+      "input_tokens": 18640,
+      "output_tokens": 394,
+      "candidate_tokens": 48,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2263
+}

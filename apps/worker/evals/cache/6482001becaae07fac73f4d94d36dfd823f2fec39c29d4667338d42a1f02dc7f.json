@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_FkIsa6P_H7ao5NoPwJ3Y8AU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Since today is Thanksgiving, places may be closed or on holiday hours, so it's worth checking before you go.\n\nRiverbend Community Centre's program page lists Little Movers drop-in for ages 1 to 4 on Mondays 9:30 to 11:30 a.m., free [link-c6988f].\n\nWillow Branch Library's events page lists Toddler story time for 18 months to 3 years on Mondays at 10:30 a.m., also free [link-ce743d].",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2374,
+      "output_tokens": 705,
+      "candidate_tokens": 122,
+      "cache_read_input_tokens": 16134,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

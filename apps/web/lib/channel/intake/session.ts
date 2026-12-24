@@ -1,6 +1,7 @@
 import { type Database, schema } from '@hale/db';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { noteOnboardingCompleted, noteOnboardingStep } from '~/lib/analytics/product-hooks';
+import { acceptCatalogWindow } from '~/lib/channel/activity/catalog-keyword';
 import { type ReplyLanguage, acceptReplyLanguage } from '~/lib/channel/language';
 import { phoneBlindIndex } from '~/lib/crypto/blind-index';
 import { SealedBlobRejected, decryptString, encryptString } from '~/lib/crypto/string-cipher';
@@ -274,8 +275,8 @@ export interface FirstTouchGiven {
   findAsk?: string;
   /** Catalog words for that search. */
   findKeywords?: string[];
-  /** They want this weekend. */
-  findWindow?: 'weekend';
+  /** Weekend, a weekday, a month, or a season they named. */
+  findWindow?: string;
   /** Neighbourhood or part of the city to rank from. */
   findArea?: string;
   /** Catalog words to leave out of the find. */
@@ -626,7 +627,7 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
   const ageGiven = row.ageGiven === true;
   const findKeywords = decodeFindKeywords(row.findKeywords, row.findAsk);
   const findAsk = findKeywords[0] ?? null;
-  const findWindow = row.findWindow === 'weekend' ? ('weekend' as const) : null;
+  const findWindow = acceptCatalogWindow(row.findWindow);
   const findArea =
     typeof row.findArea === 'string' && row.findArea.trim() ? row.findArea.trim() : null;
   const findExclude = decodeFindKeywords(row.findExclude, null);

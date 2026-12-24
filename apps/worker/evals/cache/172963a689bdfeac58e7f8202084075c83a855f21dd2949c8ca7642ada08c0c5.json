@@ -1,0 +1,44 @@
+{
+  "response": {
+    "id": "msg_gem_Gzssa5mcF92lo_UP4ZKKiQk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_4592599330243743374",
+        "name": "get_framework_guidance",
+        "input": {
+          "ageMonths": 19,
+          "stage": "toddler"
+        },
+        "_gemini_signature": "EuMFCuAFAVjVB3vUWTqFRnpxPkpvhBGVZ6ap6rVGikEQzJ/Cz3K+pWAU1yJid6Uy/fpUi4fIe7npznkbyp1EcP1TLvz7A8UGUk/G5zJnTHOmIXyXRY61RoZROLgB7ezxcHwsogMirWjMof7Ucg/WJS5jSgqPY6VpTQ00pG7wLbIRzg0EIeAchHOZZetiaEHGDfM77nbryUexM+roICqAOPTEsJBS6ZtCFWReLPG53qALmd7eSWhW2zctLXscT2XkNvKItSiNUB7ZXgcLEN4s4YrfXgI0LgmUBmFW8gj10tVZkrYEJXmNj0w7jGFq2fuXH1HO0o1mEt8yihz+ky+ow7ABxND8pG7ZZPelXuigtZaz58ydo7lKLmk3ySl3Cas1xD3acE8lp2X9osDV+qof/gPYezunoIfWx39XJKnDDvMN83x+VRKC44IfFHwP/vMSF+wEIe7aEuIIjw5bxkg4ukHNU4NlQJVjlfwx+C/L4r9xNlafkw9ZwIH+5XqBeqXPaDJG3w1IYaLBrUQYm0QHw1ZqxSpZTRz+adAyJrrH33Zwgra0v3orGAc+OWWdpTUo54c3YLgvXjGLjoNCninIduinVJwtJyawS7GP7Q6sS6A/SAKhgVfxL4hKIZkm8k2NwkNNA929sRB+aIL1vwqyVuKmghc+GxS8lDc70tK9caMaV98QqNg2sWxs+Crlp9qDg570HE1nannBumnEHpGWEmDeLV4ehMys78HYG/UUBl4sDymTh2d19JqGunNccOZ6q5fCSzITD9dztgm3CEGa5Fv5Pmq8wRXvUqCvVn1pkCdZRSx3BhLLVGLh/Spa451KpKrHrGiu18Db/2zmUL2dffyf3of9hs1qUfpF1cizC2E+rTHVIpQGuiuU/5fkWHyN7/kWYIaDorpT4OLTb2fBmX39x7onrn26+lBdWQjfxzbhf8Wz0mG9Qk5apG84GyUNvmlEDqAYSJLc6H20C0n6UYF/kf8w0A=="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_4592599330243742371",
+        "name": "offer_full_plan",
+        "input": {
+          "childId": "kid-remy",
+          "topic": "sleep",
+          "offer": "Want me to send the full plan?"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 18790,
+      "output_tokens": 233,
+      "candidate_tokens": 72,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1726
+}

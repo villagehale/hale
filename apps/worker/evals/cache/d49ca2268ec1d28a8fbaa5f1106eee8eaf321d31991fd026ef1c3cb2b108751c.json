@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_IEgsa7vpNfCF1sgP-afeuAI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"text\": \"Little Kickers (Saturday 9:30) for Ada opens Tue Dec 1 at 7:00 AM. Want me to sign Ada up? I'll fill it in when it opens and stop at payment for you to tap. If you queue on your phone or computer too, you'll hold two places in line.\"}",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 3356,
+      "output_tokens": 554,
+      "candidate_tokens": 87,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

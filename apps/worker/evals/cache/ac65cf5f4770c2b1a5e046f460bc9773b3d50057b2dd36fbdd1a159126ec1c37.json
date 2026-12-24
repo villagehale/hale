@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_wRAsa8TDIeu2xdIPnqjckA4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Family skate is on today at 1pm at Lakeside Arena, all ages with helmets for under-sixes. [link-f51d1e]",
+        "citations": null,
+        "_gemini_signature": "ErsHCrgHAVjVB3vAT1kWFuinUGtUgmsIw9z72FXUplk3sjqG0nnI9lT/uM80i/oBtESOD5Pmqaaq+H0DXCrDsOnG1yFglyTsKC8YuqHtbQbDeSYWrjecGwzQpp+ghPHRdt75B65d7eSBnBqQWZAIj/oYPhy4r7mgQu8vvGaBq90V10cl+Z72/gdjk0uKO/Bg0xL0BPeqGfZx9zhrukaIgMywP1KRGd/HcMkA9KOvMq0j+YRv9mjuo1F5re9P+Z8zQyNlVX1nrG2hPEBb5vANpDUTeZdsPKPkNpDM1CzhXZnHLfpi8ePWNpiZn35h6qUFH7EdfUja7wzzyk4Iz/es+qgZnBzSqPoWkV03ZK9o+30GimdBpUNQIPdY10roJ+ij/rguuTHB5hyt1Yx+HyN8pecTcuvmFSYkvIfRTiYl6FB+D9VwUWL4q/QHbiS3lSvzU+D0TH6boPLZEJiLcVIrsDYqPTloHlH+K/G/ZwVKO0h9yrxozdwWVbTeQCTvg6lamZaZACaRwpIuJ1+Za5wm4PnCOOcZLE5g9gii/L+iuGOwcUtFOyZZrGU44bP/K6H9CcEQiYpW7zBguxp+UzzBsQyRmpEqSY+zjmpt73vDCgtUhEcHrPSyW9welrRzXYconF8bVdXltsxi3Z0c4Om4qdnzmOIzE06GsCOVI8rtw4aevB8gYrXe5gXkdHzTWBol+NhK+21MYB5X5Jyh6sLHyc5pAUwuEN/avBBhJ0JnXMYezEA8l/Akc+mkeXiMX4rAnOL+LEti5DPRmY4libhgm6Q5I4gyx9g3kiqarkqz3Wib/Y6+ifeg2zjxCrMEPSgAxapxBna59KOT9L1sk7DHd9ZidWEOOlKtA9N8j1Xl0ugUcvWDV5/8lvtWnnx7RTnwzFgQY4dE1dgnIscx15qOMtESieH0+XBl1HIfJVCW2sdBD4r+ME5Boiu9cccIe/oB7/FLoa6eqOumtajTjJnEt6yfKeS/MsSOqkUgAfXYhKmef8Tk+RltQlmzz1dVkiTK4873yQ2bVMTPPsI4zy8sVR/VR7daxdipgc/ONy1aninDrdAoa9aseFRSXnUAqDa34xEAvGsu95Dd8DQOa4PieZSAT1glxKtSIqa4/stvr6LJA7XMoj1vUgGGwqDNntMx3tnoCubHB3UPlWCPPzNNYEy+Zo7EEOCxP88G0J8gnfKQ+7nQYrglfyV3R+ylH+PFq5MHLy+31PP8J+W+AGnqlNdC/0KUFzNVGDy2YPk4jecO2+AkkqwByPbmV4DqeA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2754,
+      "output_tokens": 284,
+      "candidate_tokens": 34,
+      "cache_read_input_tokens": 16708,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2545
+}

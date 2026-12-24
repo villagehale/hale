@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_6REsa-THMPaEuMYPm8Tl4Q0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "At five, a gradual fade works well — start by lying beside him in his own bed until he falls asleep, rather than bringing him to yours, so his bed becomes the place he settles.",
+        "citations": null,
+        "_gemini_signature": "EokGCoYGAVjVB3so8nMuRDJD7EMw3CxrxUAbOWdktTizT/Lwse+Nzfq2k/4qLjtPszwsBev036CDk33nzlgAJqunZHVcxBMie4nQqmgPxMZ0/MLMgAq2QPiNBHrqvVn4w04scFqyWR36aLhryxXRGQfSV99oVt5qU9alcVP9ypbfGARdq2Xnhe2mtl9cKNRzz6ppFiVSY0HOP9wnkBmDYl5g57WQqHWMqQa3iKG69QrOm9DpZpJe8nICwL1952ambOs91PGtEQNcK+4dSkqGZG3JZu1h7iZp0QQMxyA16TIRzPvmFiC/U1xvb9i9v3xl+G4GdeOosdqleHCubfe3ygExJ7LEMXaGbjugSnmBWxWqzUyXIa9NvnjoZgF+U7wfpyJTHowvMNimtTpcoj1E0CapQnkEumB7XMKEqrcy7HvA+ATxQBWhO6roj/anFWRGBEQpjXlXIt6g6C2YA7DAA0ctTkSCIPrfoyo8qwJdCI3LyPeUMuYt+74iucokvhQCCzMSidRkG5inGDRP6BfOh4kRh9MVC+nbz5JqFy6B/2Jv/cdfh4mdv2NaiHUxTaoxds+7BH+x/Y6O2KFzupFQ+TUJOEO3yQuMxXsHSoOhD19zRbW/AQS7BdLwUy6RM1LpigNAN0PqJpxUXaO5BfKYHnbVRT+bjN1u+pEm9cR+YxT2VDLHXr+50eHKMt/fPVd1vsG4ligaGo3WASjW73bhxRL2lfrPlAldOWG0bFTr4Cu/7MnjTOgkt5054Wct4wmt+3k4YKlSCvYqalX02rQcOiEfH+YyDVGomiQxsYAWm0S8dAb47FgcKwYayMznicVjPMjx0sBTKTwveGY+xSRr6p5qRPfScxVIKBYukBFX4MzUf9honEWsDPZPpOZ+xuhIQ+AkForWmmUkIZqWDGT5BEu6Uf8r5eDr4GcLkttWshWlGnNwpqbyuP31L38hSGREbUGTJuraGxaED4C4lNyhDbhhYybIa3Li9qmETPWqw/ce1ndJ0V3rIbRjdV7grnhBVjGlBiq9VOwwF2ju"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2133,
+      "output_tokens": 181,
+      "candidate_tokens": 40,
+      "cache_read_input_tokens": 17193,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1929
+}

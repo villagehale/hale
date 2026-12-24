@@ -1,0 +1,34 @@
+{
+  "response": {
+    "id": "msg_gem_vsEra9ClOL6suMYPv--H-As",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_7719260910675691004",
+        "name": "lookup_conditions",
+        "input": {
+          "area": "Georgetown",
+          "what": "Georgetown library hours and whether it is open today"
+        },
+        "_gemini_signature": "ErUHCrIHAVjVB3vdWmxeGiAlr3A0mS528kxAiLI2q6JGBkFcYmuuAsNqSxcoFCROOxgyYyzThP4ORR9X+ILQfTZA9vZW0qflEaeThDYtl9rfrxqtbrvwZvQ7fJqCa2s1PyoXCYMr/oDI01txh2CkXuxQ+jtZG0QflEFUzYBuTPsoBRDVFS5KNc6cGZ9fhdr/69DC7ZnqicNZWAqj5NTppc/uHduL1URxjLhyqntIWwW0mPjDkzzgC4mSRfUn3Xiin3hyOW+aUAzSBEjq2LAgZhBpB7nNAmW+PbNQtqfddaX28YeSIG7GoJVtiChk/w+l0S9npYaRKEeZmc85aBVB/0UOnnGI3plVGAm7w642eWUHAcCM5pR48GuiCyLjhJ78EbKLTrYHn4dkfWUpd+ZVW7lOEHhOqq79fsxpC1D+gTRp4Vp6c0pfs4iq51qQ/quPEjFOeQIdM86tu04VKVlFOf1QfR/hxsKMTHYB4UtPk6GhRtasiB/RQZaXdLALR5186TtfmIw31N7PkcpUBcKxdsDemBjfi8QGHj+B4lj/IkZxWUR0Hw6smwBExlYDLtI8g0SJtkQLD6LfV5IFUe68Da1OO5lVFoIXDL5O6VwOxapMSjtRjg6VJL6aEmchUii51w3wKu1tFBDlgfQw9xClAN/r7kXsk1OYr18Dh2WqfWcuKDc8/Xw+Y84BDFk7x5mWhJ/5Rd8aWMWJ20DSUj6tfhTaj2pVox2ARZIy9Ra1jZn1IQgxeqD2YoyNqaNaLQSKWb7X5h6k5lzxoL8w7owc+fsy7A+CINEZo9iHlkZ9yM8jGRDSbWVxIW00IuJt3XNoxJBGpr0SOyKwFjpQ0gT+5DaBS09d6lQ/ijIN7CIeK8xJ0UJf2nkUu0clQ/Q452fWYUWIvLGHfRVUt762nO4qLShTnK/rg/24vK81r8Iq86JFh/SIg+mUMqO+FH5jZFjIgmL0R+3aD06GkO7Vxj0On6CJrZ7w1tkjcDPVG+VfaKAH554DERnN6DdWcsC7injd764cGBGqelFqB+Fz8Ly/ASAbe1aRHfx4mD5a+qcorART3UCpAfxkDw3+76BKxoXw5vcFgUyP1k/guLWiZyFWqEB4WKAcTPjCYc8vttFxpUca2M9K2S0+Sd1BflfYZ9d0Gog8jbCUDohgfXSkRSqa7RcSgGmIYmieyk6NvKTN9CQj5iCL2W56/D0iFpyZUFN5r76NeMs+PEqcsKX0SRa0XewRRXN5PfAhSSsJY9w9aQ8qWQO6Z5ivtg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2319,
+      "output_tokens": 251,
+      "candidate_tokens": 35,
+      "cache_read_input_tokens": 16014,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1874
+}

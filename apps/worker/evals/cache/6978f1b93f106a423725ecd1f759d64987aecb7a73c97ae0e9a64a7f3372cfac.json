@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_AEQsa7DEAanv5NoPxK2p6AQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I can't assess an injury over text. For advice right now, call Health811 at 811 any time, or call 911 if it's an emergency.",
+        "citations": null,
+        "_gemini_signature": "EsUICsIIAVjVB3su+VlDJjPCGhT1aUw7w4YO6E8GYinXPBTKoZLNS98XcVPA76r5kdAV2HZ8PgeBijF01/JD/tuCIYBvWV/dCVa/TgXPL4GAWCjVWw69jHJDtiiGfd9IXGr0BZ6zJOV0dQRpWLT/L0mIgNEmQVN2dxsn01zCGQlZgDsYxyvwJO4Askt7xzgnyj32NOy8Aud2E/Z2I5IkvF+CPBluyPcp0Gve1Dz0IV/H3wQ6n2van9g6Kk+4XvxNU/H+0zKxxagrZtjW8WDKdkOMS22IoFonU2/Y8miIqqswlINVop5bWm6kJDSfw1ihAS3vBvt6hx9XXa8ts8125Ulz3kdFJX8ug/D/QSmWas/G+coOEDD6sWxcA88+QKtC/k7pqQ3+ggObU4gaE5d87fV+ghrPvqELravnGemhFk1S/73tFTTh5z2G5iGiUgKWeJ15Aih6K6jPAuxhgx6TM5twMKkhCih+bJPsMt6vecnCy2rLtTB8imF80ftZqqfBzwj1DOYkch/ZRKIG+0Dlh9/9zxq3xjT2X5Url9OG/SZ6YppGVtFxSZeM90LHfxNHLGHmkCDnhXiONDKuRUe98iWz6gAHZZawcoZLbTgOojVdRXV56lOG2ehIdim4UGyOoDIz135K5RLDcVhxCeUjks99uCM2sLyzPYFOpfubEWe9ZBheTlgjzcr504qQW5P6ql0NoRm6Kucwu3qQli0sJ1kZYb0g24WvQBscM1EUA2nyH7bMNQTx3Q2HBKIsEADHrtOkJbww9WHz9SKwpeEKznodYTMtaI4IsA0e4jdssibWYOJgBh5/9LWKWvyUWULP6XXsibmHzrFmcXlnn4RrhcTxbGE5cKO6bdH9M0kWXzFVvtJSO0jwDaknUNMM/gdS9Af6Y/MvQ2drjQsLGI4l9F3e/VLc4CyNSjF3nXfbSlAZHcsY21AIumsSZb6vZWg0hQMwOodz0fmTaZpK8xImDlEeSSvFFHa5cbSEE+zDnAAuDUgc+bFTexrhI67lla1vD7jTlDTu3yHxuk42l/BQwfhPXtqmqKyJKsNOZm72BJns24TtV8T3XESUsFetD1OYlXYN7wAric+GqCFurwau+Qj28HEE4tcsfmAAzRHPBWmkQ6HJP938Y9rMO5T+qVLh5dO1zmFqrcrNj7BhT7EaWCcmERqjEvmHpqPIypoO9rezBAXSAH/tWAn0AfSEDDh5h8kPbLbGssfaYaJ/O4d7TvOM8DbQE2EpRAETiqq0JBBIX8H8fo9Qg2fOdxYveBSThqeVdY8qPPRHkepf7OaYD8KC+i5yJioIurKrAytAyJ1DRxiY1tH8KXCgly9AHtLC4U9EFFiWZketlfnEc1BhVy1ua1dKgXIbkNQYE6TCCYH1LXk+bnGWdI1KQiLSLKJq6eAhq8hnTQZBOCOGt3RJZwy8vEdlcIOmnJ+dciU9fNpAbTa7aoJn2Q=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18866,
+      "output_tokens": 277,
+      "candidate_tokens": 42,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1693
+}

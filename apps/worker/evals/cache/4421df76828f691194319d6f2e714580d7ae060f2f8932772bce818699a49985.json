@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_BkYsa5iOCZX7wbUP6P_30AQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Ordering diapers on Amazon is past me.",
+        "citations": null,
+        "_gemini_signature": "ErQHCrEHAVjVB3sYPa/GjHdWOMgmAzIaF2aibpp657ABjBYH31K7Figxu/7qtBr29F6lASbbtb3TgOrzcd2HWqTP7o/Qkh/4QuM275lzrBXRaiHTapnw9WP4JgMmBFr5CjTW4+gEiMb6ZLI47MDnhA5QIuKAfpstm+y8xxg/Q5AbfqnQcqszQ16JcRoCXWoG5DfYkDVtqucqDKD2k16d58v1VrFcLFuj3KUdQW9uv5NsL2g65wGKGGLbuuvh5/E7qiaDYQyzbGjOlf6B0Uf8qHvjgwDsiHp4DDThvFIqH2TmhOutV/SZKokqD3T9l/uJLDUk4GZgd4MBtOP+Bic0iOcMuk8M+ZvmwZZLlEHQjBcxVW5vyZksAg3BMYJzyqTRMqYtM3gRpn7DNWsctN84ypQLrhT/F+hm42lyMJlVZ1r7DvVYVENc2gXOO8Cch4hIBFqpq4UMP0Z0Kami/AQj84oL7wUNQYUguYgE76uSzCF0OEr2ysVcRQb0ulPhmPk4MUpASssNeYx9/4ByvJ8ghMVdgxENthKkYU9z7te96EuDNAeMbbRzg7nNLNQrkWaqNkHmuzrpFpuyYrXT/qN/bVPgAb2FluU/aavZ/4e0rN0vMjsSz+Slj3sD8QiP8SZM8Drytv4fZ+aJQEsrgUQNIKJIdAFQpw+x9/cnpkvsGugiBmHavrJdJ2C7rfNB90LwzOJtalmj7fRuRZPmMW3QiLxw5bXRXWzD4qT2zpnMGZz9U+DUls/nYu6dnCSvIGR/FU78XKUlFKee+kJGLwZQAyfAQ2MjtusAHrGbeODhG7cU6l1nOPeGUCJIgfVcEmicVPpCFHz75yreckIhMkxuISpwKFIKqu0HyMdSYLdupZK1QB3bbMQNM50w4ND8eaFjjZqBQTGJHO7RLiYPnQ5xfghDug933YQZp236VQMeCh5Xef2ZrxG95ubfywJSuZ7/MIQCUB60dnUg/D6v/RhnZlCw78041c/TtK29z+UHMJp476kutqkXmP7PIPl6hKLqnvX3ssr1F9OBTwmn2a+DbjkUv+aR3YxfwnXMS1K2lHJAdVje707IfhVeuH1QSFipidKIllAnT7M12Xqad+sjY9zn3K1vZASr1Nsz5XEYLEiVaAvbJDHljD090CCc4ggn6LYkFttweCPQavnQ9aHpJ95YQwxt2lLstX3Qr/UtMSUMgJUO557rtlu9Zx8H006LyufZZc+DkXibVupmBmNrsy2unQEdLfjYac8U0EqeUWiH5u49ZEpF"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2239,
+      "output_tokens": 202,
+      "candidate_tokens": 9,
+      "cache_read_input_tokens": 16132,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

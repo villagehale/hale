@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_WQ8sa767EvixytMPyaHLoQY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I went through the winter listings and nothing's up for toddler gymnastics near you yet. I'll look again tomorrow and text you what opens up.",
+        "citations": null,
+        "_gemini_signature": "EoIECv8DAVjVB3s+TquMaShtDfef6VEC1EWutn5zhC6hdgcdvKdctrF91OWiWWAI2hkxz5s4BNHq3E8Oe2kBw+9Ol0PWAOGf3ZnMdvSLGpcGHWuAm1T5cJs+IsN/0vTpp/tOR62nZu3bt948ox5GM196cZyja1XAs2WD8dSCVU++IUVGb2XMWgZsXyt4/Bksraloz5UjMekS74u15jhhdNr+Tw3DbnC7OYy4Z5yukTsGiTBDhdqVA24ID1p3jtXannT2KSqQcpQdpUqZ3BXlMcZoQJSQyUgzPYAqbKw1X/dle9qDqgRMoRY7ywRohJGhVwS4YChk0QOoJfusw10hnqc5ZaJFRx5lCi0MMBHO6yCNLHNJvhJkhIIyu6FR14hc7gXWxLWUgtoEK4htuusMuMhb82yfyGt0bZj9nmu4iujsBndpK4rXIlHVoNmpYz69KVJz1fkZXy6nkwdAhyjuVkoEPqUpy1DHLR8vzUZWhA0yxM5nm3iPt7FzxaZyYOSWJK6qYMgJN2zbEd38kp+zIyUXnGoBhvikS6UX3BCrWRA4nHlBBIwQw3HCTwyxIvQOo2xcy34oEEG925oiWivNESxm2bcMl7Lh9pEEFfQa087dVxrjN3M4u7isdlwVaGGTQ8vTgNoiLIazN3TXKOem6b8qO2CWff9Sy1DBzQC/bzBlDIA+yA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2066,
+      "output_tokens": 114,
+      "candidate_tokens": 32,
+      "cache_read_input_tokens": 16693,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_3jwsa53uNf2YuMYP3bG5wAI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_6082463113680438706",
+        "name": "list_group_lists",
+        "input": {},
+        "_gemini_signature": "EtQHCtEHAVjVB3uDKBv+R2dDmrlVN2VE2bTq7xm9sVsBDNoLQrEB1p7s9v95bG2t37/x5Fu1q543veuYLUl3QWSgcNzghA3KrFJwTaWUV3AkRPO2ACakCustyhXbr9Me3BYyMcq2QQayTY1Y8Z3Y+vlNtRo3SQgE2tDhiWTNc1UL6y9bSAMKLW/Edhsd+LGrBiNIWzcUrOwB3V/iU8Lkj8U5LPtYOfn2XVCUcpJNRWcxB4o5auTV8iyIPNohFhLk48/NadeTd6bUqaqqsJQOnkkbyXICvVY0Mp6mxOjMUy07O9gkYw4WwR0zDNg1GEPeowam0D0p8MXxh3fy4Tdfa9yvk0263pco0kxwz8RcymmTA981HKtKJSSU2HAITLuav7pph74PA7XspZKbe0yp/UT7WE+XtCwYvCSdOtvxxvZQsIRDqjESSlUJRp1d3zU64sMgGWRr0oG8MkQRLetxtiw8EdeKhaUctN6JUqWBP1lwOp8u4Vyv9VpLTDzH/POTfBOEvi1W5S6hrRrwx2jFJr/QzDaigFNqFcztPze/mVwNnWo4qX7qkDyCdQ8U+eyCuksf14pzIBf2/5L8HaXtlWvJSHnvJcTXz35uXoQxoOZsKv2SZK/wenN3JhSIUTqsA+PQxWpKN+5ymlpDo0sOH4uOtpFWcLzeUYQANiCNf47PFdTYtOMiWHE+Q+RFEY+8jz5iOHMkVuROjHNfbEHQC4pXcCPLzY16n1+0Y1KJM5m7MQdMntjus3UdTRKuqhddlKzwydVKjmd7c9Ad8W0iw9xbpKhHzR2SfXwdJfmtQZVyqB70ZMubQ7FYfB/PpvNoBu6synmZ1q9jmLxTUXUki+FwfNZBsd8ScZRTpgQiv6jce6y4Jf6/s4x5SklebIC7r72A479q64Rl8aNtGm1fjYBmIkwpOOPJsTKgrjoVkhwuN3hMBtKZq1GZHBwxdAniDKjOrTu23ZFrFpTKXS0/DhxvhngYplMdL1VfyABo5lgIJZWfbte5SngT12mlQL6WyX0DkgRoEqdECbGaedusdCYphflNIVXemDe4NmzJnHRtbL7oZ6kjl20ueU++KkLJtArynPbEszBa19juZU/Eacc1Egjor8C/419dZzZUG0CcTfIMPYsFhKj7w3tYN8+2DN4rIYiIEb5KWnaJwwDWAVYeVG0zBaq+HbBtKoJv+MMUcTX6zdqpw5x/SthsuWebEfh4erRbwPEeczNPd9w+lWbEnMvuEjt9wT0lB/kU8YDFUm08C8Nu1N4X3/VCswVnv1Avb/plr5s/bFVdHdpbY8VmkJVeKWs="
+      }
+    ],
+    "usage": {
+      "input_tokens": 16136,
+      "output_tokens": 225,
+      "candidate_tokens": 15,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

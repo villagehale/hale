@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Hale correctly identifies the US ZIP 32712 as Apopka, handles the expecting parent well by asking for a due date, and keeps bubbles short. However, Hale breaks the re-ask rule by asking 'What should I call you?' twice—once after 'True' (even saying 'Got it, True.') and again after the ZIP code.",
+    "score": 3
+  }
+}

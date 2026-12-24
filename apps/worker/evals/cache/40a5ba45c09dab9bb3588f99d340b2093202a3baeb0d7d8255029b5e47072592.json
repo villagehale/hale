@@ -1,0 +1,25 @@
+{
+  "value": {
+    "reply": "Super, la natation le samedi pour Maya.\n\nComment je peux t'appeler?",
+    "claimsSaved": false,
+    "activities": [
+      {
+        "when": "samedi",
+        "activity": "natation",
+        "child": "Maya"
+      }
+    ],
+    "language": "fr",
+    "joinPointer": null,
+    "parentQuestion": false,
+    "asks": true,
+    "connectorsOffered": []
+  },
+  "latencyMs": 2624,
+  "usage": {
+    "input_tokens": 9192,
+    "output_tokens": 430,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

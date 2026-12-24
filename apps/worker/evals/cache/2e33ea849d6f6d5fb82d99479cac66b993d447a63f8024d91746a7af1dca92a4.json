@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_zjgsa_qRHq7gytMPlqLJ6AM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_6254542115877919643",
+        "name": "react_to_parent_message",
+        "input": {
+          "reaction": "like",
+          "alone": true
+        },
+        "_gemini_signature": "EuwICukIAVjVB3tm9DQgO1qF/vjS9/5db7+xLaBAaxmYoFMXo5h+zkw1aqgOxmt5ISs/Ok9SmsRDn8D1ZMMFe6D9lCm5vFV5Qwl8SZnhbsKvc7L3IDhJRIvvMtRxGfng6e0T6xlwMJDcR3ailRg+FZcpK08SVGL93yodv8HG46Yx24gU2fOu8LS3p8+vbnwKmKoFXdVNOB7UgsnziG6gez+0zyBfLH0CdhPOH6x71dH95pzhzrJCwfwC6Lu1L/o9MO+7S6crZVhrT9nh9Pqf7PHSjRDAdHcFxKKwHSkZNnRDeN8mic8LSO04pmhJApFsNRezA4dkNX7D1UJ3wZ/JU2Px83hcKt/ovhzggBo6OhsWqwmPfU0rff0FDdGBFVYSxtBjctett6rfcG2qoOq9mev+ZIyojOLpy8vmbAlRqox0/+k+0VennNPCesNeqlLCA8zzyQFRGC6O0vxFn6+mK0edIiJrJ31V1ZzwMdZcLtbPi9Q3Vwb7/EYpZ+TvQThiYR4sDfYeAu3oUiInB8zUX48KiEdUmyt40ejxmAHGv474Q+kN0DSMBn2XNjKshs7vKPsAugxdgcV82V/xZDXhEcJypHjMZ6E3xcApznJt51vtBldbx4c7Spur8DlX7TmhKkx7ogAFKbqOoC8BaaXX1LaZV4SalqQDKyL7YRYYM1AxTJrfPgTqqP2hARp+C03Y2cWvOx4sSICUJH/s51WYgn8JvcHlmDyUQ4uOOTEtv7bGJEPu4zC6MoNrWKfCTu1sFIU7uZU8QdA1uK1D1B3E8z8hweUD9GBTEIIw4LWjqFkYpIb7Ck8+8sxmlsrFwp0+jBqXw+l6rccherBP41UKaY11ZIOr4OR/z0Cgd7fy0SwsjomEusUc9/a8+kNs3HE5EjzNIhHE7rWqK0ypr/3NOGtvcQbbVgho757mytb5Pw/W7LsjSblcKX9QlKpTGuyRFMEfWNsYYQZLpnxritYNYn9bVeWkShttTwzb9Gh5VppDR1afSDPMNS8aQoFmbpFXVGkCHzV1aF5OwXjzhXBdUFIvFbfph6QhEvZu6jtTytdtVgL07rAmdx/ti90cRteQ38hBDxZEYS+XvilYrswmuHLMD0nNjOs0Ei9BGDVPTqSPtEeMqPg/k48eSkrXrsIhkKi7/uU6lHXa4BRgbs9gmlNlEQWm3WczokE/v9V+YKEyjIaTGcQR3yY/vObCdSfjNjYOFv2TSRub/60UZsrBg/xJlM+wXVvRrYfix/qKIx44HE215mw8ikBR6bCMd10alex2bdOOUOA5x/uhBSKjO5TUHvpUxF0SnKBdP61zu85BFKalssGh32TdsabrJUH8Qk7mWVOwo9p+va41CSPV9lA2z+wu/iawNh17Nby0jwnWTQ/tQtfIw1BfikZXxO5XgvHyfVGRpNSeBvP5r0UHpb1O81lhsrmr2CYo/S6vOOpHxCM2Pi0hDZAKlVPPLoHF79KAaJssTlqDFaZcn351HPzGVqysWrxN6j15pkEBew=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 15747,
+      "output_tokens": 287,
+      "candidate_tokens": 27,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

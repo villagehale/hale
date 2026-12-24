@@ -1,0 +1,36 @@
+{
+  "response": {
+    "id": "msg_gem_Akcsa9PPE7KG1sgP65WToQM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_4197188106209471950",
+        "name": "add_to_group_list",
+        "input": {
+          "items": [
+            "鸡蛋",
+            "酱油"
+          ],
+          "listName": "购物清单"
+        },
+        "_gemini_signature": "EpUDCpIDAVjVB3sZJE3bOQenEVf32vVqZh1giEe2llRaD6i1T9JLdOo02JiZWfIOQ7ONzWKCQmDRyF0r0+r9sECZ3MemtF7ZkgA/G7Q+Pa9vakppHgsS6NXNy/13G+VKDyC1cPr+SeoDv6IpOsYBcQYZDM6MKOYtvS+zFQ8LqGW3JoEqcufN4lROUaGMchXQqaVO5JPvu2rDre6yr00fZYD03I2uEW3JOV91cPln9nb3oQw68im9MRW9VG4EGvV+JID20538JwzHj4jEmiJoY3wNi2/yiLRncxfEKhLbw1u3yJedNO2sGwNIvgS2Vpysql/FkeKAXbIvBAj8pgcrmJhm1o/71Pf28GHI2HVocmT96PxccrEuPCbodYqlIyL1YsVBkbz74sQg7CzzzLNUiw6bEDkJCXFk6Q+YquPDqeFijJRX9XttQm8ttZHYYhMqqYqZzRknNFB2mE2SH4PqlTqf1uJxMEGFgeyaAkowep11AjcLwFTBlgp1NJReEGR8X91sa31g3ikIB1w0n0jgMyRm3ryZr/pz"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2584,
+      "output_tokens": 105,
+      "candidate_tokens": 36,
+      "cache_read_input_tokens": 14011,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

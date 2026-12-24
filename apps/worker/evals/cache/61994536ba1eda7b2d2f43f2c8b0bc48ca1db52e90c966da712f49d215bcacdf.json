@@ -1,0 +1,39 @@
+{
+  "response": {
+    "id": "msg_gem_7xMsa-yAMZziytMPm8LQmQs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_4835889674840456926",
+        "name": "lookup_week",
+        "input": {},
+        "_gemini_signature": "EqkJCqYJAVjVB3tR/NywpJ/qECqTr9xxdbI+0PooXSh5q7Hx4HhyNRMgVUR/usdv+N7GAJjlYtvMvwnhUsSzce2z4bQqSraVCar17haWXZ5vVRp46mqZ5rtdktz6f0jPDY5UVWkLn7VhdXJtJZY82hwNI9vkRheKPwpJ/cG3mCCwcn2mM7gmCbq894hUuQZGq+G9oQk2f1J8Z3nalDJjwCb8f3yVxstX7m2eZfNW0bEE6gW/lorEtAtPGNbuT96AFk7EWzwEd1V0cMbS0xoEraXF2l2vd1khQj8hnlHmvkbB9bWRikMurqfj8q9afoI48tzlf1mJBuc7YU32tARcNUHYTiVaazj0hVSLJyh6KLAreUlJ5cRoICaStnlCZD3jRwUsnw9wkPVCzmoZ5StPuEEkiG+UK8pkHBZASBE4S/pZ8JhenxcoE0YjVCLvqaTJpCBAgLC7n2stlD7oMsjm1P7pUBtzNznRfFxJ0NfdOdVXa+s90YdS0VNKHLve3cGa0wo89QFWkDAyF4gG/Ycr3KALIBXJKfMEXL1GUwA5IIeq59OP7rSS2tP599hsOpNfrxXak+CtBzi3XnbiLsc8c5pr85s/Tfk/9iiftxl2IB80G1Xd21xvowBBi5UbNEOh3Q45Hf9bqlCTs2mLdTLBKOwMUm1BmBAcjWbchmCPjHxVuWmvD1YSmEdX9CzUs+TbPJA75vRDlPLRamr0xyWJqj2sZh3KRJugSgg5XQoyxugQAYPE2yZDtT+s4ZGipoaH18825zrfIJye3jEGr99guWCr3Sv7XasXpKLA157gKywWo68Xinme7mUiFAyfdmnEKF7N7kSAkQ6WvnpJNbh7S6FTknqEf7FQP9j2/3oXGk3lVwibRJRzPgw67a5/hCcYyK/+xURvzHFrnvLBcs/YIhgc50N2PinF+eJmsBWFfPawHLwOwvySpkil9vkobedGBZBai4km4Oh8KuvfYRlYVtGqQ7ntXPT2mPKVX5iQ+YJJ6p+Zhmt6APO12eYaWpzbqkenbflucwKBZF9yJyHjRZVYnkKNKyrN4OzT582JbhISAmGiCYOVc+hjeJbV5HsVqoRGw2xTegYhNildK6rStkpOzjr8T5QW+p5kkZYc93HCivDGl2POu5fnSgzbNzfSb9hZXNTSSdq0ezDdn/JBswoqPkTR+2zQtxZTyHOpPYg/FbbxrX+zg898v/CO+0A7VFNZIums5lbzXlX/uC11bDxMdkh6H2/QwU5FWzg8m4CNLOl7qjHgzJV3LcxYuVX/BvWuYdOpLCoURVLzPXCL3ZtBi5BV2xphulepHu0qxXCLtOcJrQ+xwupDQ/q5kIsLfQYb3vrc1YV50KUgr6ShCQGALnN3koFffUXiD6AbbYnhf2h7K4sELf+VRvIRMToOmC1FVhkSFkE4krXjWjnrNz+VVvPYK4O9F8cbk4FQTSOcYhY9cwAYJdt02LMGf9CYj8vywT/kxPOWOAUpMoi9NKN5BAH7/Gdm2SDK/ytEGfo1aPq33ff8ZqPS8ZhdDcAjVCgZ41JGcmcM/EimffWg1Y/IeHJNqpi7AZZ5de92p0ctP8DBWUPXBOTLBjw="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_4835889674840455607",
+        "name": "search_village",
+        "input": {
+          "query": "park"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 18656,
+      "output_tokens": 320,
+      "candidate_tokens": 31,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1876
+}

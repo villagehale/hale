@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_MEcsa73sJcCoxdIPgO6KgAs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Les couches et le lait d'avoine sont sur la liste d'épicerie.",
+        "citations": null,
+        "_gemini_signature": "Ev0GCvoGAVjVB3uDmOsTmUFc15+6Zk8JwcKXVW3nd1C9r7FNtaAYmD4+eiT+bR5kJL3tNwc1BpoGZ16ns2E6TVubNVdZpccDA9UOYjmL00HVkc3R0SvvOsoayMgEHfOUoowdyfhzJxM74Bd/0ZPtciB+jfAaS8Zy6DMmDcur1v1zxIz5vRcjOSizgQUrMi1IZKMGrNCAdcQh3E1AXbeACgVa7WBgvfM5OlDnOrh2FLdj2k87bloPtvgo8Epz0iIAA9clcEX75HK3Cqdq8qeCMlVprhicnRRMf1v7eLCp3XTi6nuSYBu33q3TuRnyMIOl1ha0k5TPRAPBMlGkMw8tF5TY7oCdJJMNuY4XtRurzaHuwii5nyUPe/q6HWgR7AGBKObs6QdkOGrze/bLekODxclcUlsIhroPCYmdDVdyzCfVgtDy41LN2Moz1Gv0Ry4noNqpHpl2jQbkkxIxyt9quujvJPIkjKVtSzjeWDgpxl1fGgzk8D0Rk3YoD7+3OtpKk4M0XSsVuFBVcoHVSDQls4Lji/4i1VdgqYEKYwIsIr9Y+1aXkBTUNFBsndkx0BMEox+h6cRILyDHboLcttfLotMxX9K4XFcr5iU1lsBkeUc9dLoYdqZcJmGHXkjyvSkLlNRbB7btREMVD3NC1a8HdChTYnLr86KueiX/kNQCkJTCy2Z3a4+mHjfh4+M9+hb8JCLJxB0hroYNU7g9kgfwU1HX61gFcmeF+PGhqOgh4FySLy49jahQfhlcucfhr/hsWjTVL4olFLcOoayiOHcko+hE+zqcM+k0iRepkJS5JNCHFz8dZ/ypLvdU2IMMh/Pj8akNiouErTFXMceWC9/BMDTcXxZRGlMVhcSdjPnGmUMGhTXKVdGeKt3+299yVIkStiEldMwTjazsTv3bsjsl2PQI7lX9opwotn/UGsd/d+yhSVd2IAPpFHe0ObPFdulPJyAmcPX4l2IFV7K4zh82HwbYBLqS0M6EK1BLdtNkFWj1hgxEUXkz5Qjc8SVLU6KWOdfA6Hyqx4kc/6KpMW61outgyQf+Cmmw55NdiwhkdaCuZkK4nHqlKbkoi69G22GPl1LEBCp/6Xrfz2RiLrma1LTub3NcN7P+a+7JxJwa8KcaRw75ypggv2sDFAUCukwIJXIX8ZVsRaWb9xglyMHmlqRK/lZir7SRgIYtIoYCO3s="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2185,
+      "output_tokens": 215,
+      "candidate_tokens": 20,
+      "cache_read_input_tokens": 14484,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

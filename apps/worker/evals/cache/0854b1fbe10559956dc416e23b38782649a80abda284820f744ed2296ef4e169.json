@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_rT0sa4GZOfTNxdIP1ubB0AY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "At two, being suspicious of anything green is completely normal. Put one tiny piece on his plate next to foods he already likes with zero pressure to eat it - just seeing it there without a battle is how they warm up.\n\nBy the way, I told you before I couldn't handle sign-ups, and I actually can now if you ever want me to register him for a class?",
+        "citations": null,
+        "_gemini_signature": "EscHCsQHAVjVB3vNiuqk+EYabK0IzCgSLcwkzkatKeaBm89nCki3sgAhRZJOc6bU3dz56tsM9+q6bQ9LhmbHSiQuNwFBbI73cPSC9z/Kf6k0/k8/sW96K7HVCG04SOvMIgc7C1sRgfkvklIiE8NPYrt+15RU7MISmDUWzF89y8QpK9Xv2wAzfeMZSi7pCduZLlloTeWT38GOr38iFhR9tEZwCMIPYO3yW3OWiSHi01MhpKqvIdWJN9lVQm2AOE4C9pcdEo6wLYqvRcwqenVVmLkW7zuUx0ptJqWIEoj2Jtl0ryPSQscceG1nEhCV4L01hZqsmp5fcPhfRroEWMktc6a04NxXu5tfjab0MLxS7+qbT7w+56eEynJnSDZ2c38OGXl8WTebmqMaedxatrYrAK1Vzq7Z5xmEV1zcnvnHnoimMd3OhWHsJqX48j0HTn5kh0E4F6bnWCJs7AaH1MXfFumr4EGe5OecQgUaBdvwUEQ+TL40w9USDBMD4ZfWUl6w/sxjoIBmRRI0Trtm1pOdbuv9dxBIsRw2q1LQpr+nJ4wsMZ/Uh262ov5bt8zn0CHPbCASJbfiQ9Gq0SrHQPEj15TFC39N7El36HgRlHzUZSaqgNAL/DxP76pfR6oZIbvSWDILm/KHPgggoUTHITPMYHPwiXft9Q/aeuPAFduNiSXEBQNBuGDZOUkWQ6iRM6QyAQl0t7YOiengL2hYeNyZPMO54YSlUmxyxFx6Zd+SvHV5WA9HtqJ2K4ZsObanerSgHZW9yP2JN4uLj6XiPAT/bU+t7YAhz3rYdK5NTo8TeY9jPVKg/H7rFIssn/fTNvIB5MCyNk1BwotSKSgGTt5AHT/rV1RnDmHKYDFgqVCqeb0mJ9tzZz0M+FtJQJxbxwRvpFo8rvrTJGuqz1P7vh1m4z6mhmQmN/s9jS7KIb24dS4p1gtQNhVfVYiCXPoLEwdVfBrzmF+y3mT3NPXMgBbYFvuSGUy6fPUnZx/jn9O4PEMdtOhVO/XiZ6mWKrihTu6/4SzzyxaaZFiVJPGjIWpyG+WmPoa4lXKoMi52e2uu6dtEfDRKAl/iIWxGlO+28Lskx9HPfP1ZGPEgdkX0zxmMlRajB1aaPAy1HCedN1z0HJ1t1Ez6eJ8pPpyabLygr00Pna/i/XMwzUSscXSwXSyinudswdJoO4iheKAQQdd3RgN3SRW1Xony/YITsHREWy26NXzHqKiUv0BDT7+L0m8cCH0BgDCnoUvkgvO6Gx1IjYXAeeItLhMc7MCghfEM1m+o449vd3aKNuVlLA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2954,
+      "output_tokens": 272,
+      "candidate_tokens": 81,
+      "cache_read_input_tokens": 13476,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

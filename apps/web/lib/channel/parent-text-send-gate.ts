@@ -1,6 +1,4 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { connectLinkPrefix } from '~/lib/channel/connect/connect-link';
-import { GOOGLE_BUNDLE_LINK } from '~/lib/channel/connect/text-connect';
 import { GOOGLE_AUTH_ENDPOINT } from '~/lib/integrations/google-oauth';
 
 /**
@@ -15,8 +13,9 @@ import { GOOGLE_AUTH_ENDPOINT } from '~/lib/integrations/google-oauth';
  *     'signup_progress' without a run id is replaced. An intake reply the model
  *     itself flagged as a signup ask (signupAsk) is marked 'signup_ask' by
  *     intake and replaced unless a run exists. No word list reads the text.
- * (b) Google connect links: Hale's /connect?...&to=google link and the raw
- *     Google consent URL never go to a parent by text.
+ * (b) Google connect links: the raw Google consent URL never goes to a parent
+ *     by text. Hale's own minted /connect?...&to=google link does: onboarding
+ *     sends that one link (VIL-721).
  */
 
 export type SignupSendMark =
@@ -37,31 +36,13 @@ export function withSignupAskSend<T>(send: () => Promise<T>): Promise<T> {
 
 export type ParentTextBlock = 'google_connect' | 'signup_progress' | 'signup_ask';
 
-/** Sent instead of a blocked Google connect link. */
+/** Sent instead of a raw Google consent URL. Hale's own connect link is not replaced. */
 export const GOOGLE_CONNECT_FALLBACK =
   "I can't send the Google connect link by text. You can connect Gmail and calendar later from your Hale account.";
 
 /** Sent instead of a signup-progress claim that no signup run backs. */
 export const SIGNUP_PROGRESS_FALLBACK =
   "I haven't started a sign-up for that yet. Tell me which class and I'll send you the registration page.";
-
-function haleGoogleConnectSpan(body: string): { start: number; end: number } | null {
-  const prefix = connectLinkPrefix();
-  let from = 0;
-  while (from < body.length) {
-    const start = body.indexOf(prefix, from);
-    if (start === -1) return null;
-    const rest = body.slice(start + prefix.length);
-    const boundary = rest.search(/[\s#]/);
-    const raw = boundary === -1 ? rest : rest.slice(0, boundary);
-    const query = raw.replace(/[),.;]+$/, '');
-    if (new URLSearchParams(query).get('to') === GOOGLE_BUNDLE_LINK) {
-      return { start, end: start + prefix.length + query.length };
-    }
-    from = start + prefix.length;
-  }
-  return null;
-}
 
 /**
  * Sloane-approved exception to the no-phrase-list rule: a text that claims the
@@ -86,7 +67,7 @@ export function claimsSignupProgress(body: string): boolean {
 }
 
 export function parentTextBlock(body: string): ParentTextBlock | null {
-  if (body.includes(GOOGLE_AUTH_ENDPOINT) || haleGoogleConnectSpan(body)) return 'google_connect';
+  if (body.includes(GOOGLE_AUTH_ENDPOINT)) return 'google_connect';
   const mark = marks.getStore();
   const backedByRun = mark?.kind === 'signup_progress' && Boolean(mark.runId);
   if (!backedByRun && claimsSignupProgress(body)) return 'signup_progress';

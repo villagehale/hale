@@ -169,7 +169,7 @@
   },
   "coach-bubbles.md": {
     "file": "coach-bubbles.md",
-    "sha256": "0ae273c8ec8ac1e43d09698b24eef5e929f772a714b123170261d539394ba227"
+    "sha256": "adf6e48829feb22dd4fafa98d6b76d987e2bb3cf670716b46a932cc7d8819d3f"
   },
   "coach-calendar-yes.md": {
     "file": "coach-calendar-yes.md",
@@ -181,7 +181,7 @@
   },
   "coach-channel-group.md": {
     "file": "coach-channel-group.md",
-    "sha256": "d528ba51c5b241dfa9c6efcd8bb01334a49ea7709120ae387a9a611ff55ec796"
+    "sha256": "3ac763ec9bca6486a5e4c685edfa7ab7304154903facf176f3369df301e7f4c6"
   },
   "coach-channel-shorten.md": {
     "file": "coach-channel-shorten.md",
@@ -189,7 +189,7 @@
   },
   "coach-channel-sms.md": {
     "file": "coach-channel-sms.md",
-    "sha256": "674a7a90eeee3e4f77dc05b7c4e260c803838c0621588acd746f92fa23f692b1"
+    "sha256": "c7659569bf97e7afb5f50f4bcf0825b6207d436e91e06ac9f0555dea180eed7e"
   },
   "coach-fact-source.md": {
     "file": "coach-fact-source.md",
@@ -217,7 +217,7 @@
   },
   "coach-kat-reply.md": {
     "file": "coach-kat-reply.md",
-    "sha256": "58bfa369bcfa0709274a527a2b8f138ca8bfa1dd4faf6c5732ba4efb4f077eff"
+    "sha256": "75213d0f01a4faed47aaffaea2083654641d28233e63a83f15c082afdb1052cb"
   },
   "coach-live-conditions.md": {
     "file": "coach-live-conditions.md",
@@ -225,7 +225,7 @@
   },
   "coach-local-day.md": {
     "file": "coach-local-day.md",
-    "sha256": "006ecb2d40fb7b5ed84479a66b384b4481cc09941fd661139af25c2327a90200"
+    "sha256": "cbc8505aae6628866052d7838a5e2fab61599567e44f719ba7e3da918eb7e2d9"
   },
   "coach-memory-search.md": {
     "file": "coach-memory-search.md",
@@ -289,7 +289,7 @@
   },
   "cold-start-week.md": {
     "file": "cold-start-week.md",
-    "sha256": "fcf74cf32cee544d3d901fc6b91075e4a7813727b7a7a557906d1adcbc52dbfc"
+    "sha256": "797cb78a3ac88dddaf5b505ab13d2b920ab8783b00dbcf1055a7acb7eee7b198"
   },
   "connector-disconnect-read.md": {
     "file": "connector-disconnect-read.md",
@@ -405,7 +405,7 @@
   },
   "first-text-friend.md": {
     "file": "first-text-friend.md",
-    "sha256": "c9eccce64d4272d80b6b554b9551357a495bfed077b1c635a362afce41b09510"
+    "sha256": "cd2a715f43302315bdeb981e94ce9da04e6f8afdc6ca01e350a5c3a486aab945"
   },
   "flood-line.md": {
     "file": "flood-line.md",
@@ -601,7 +601,7 @@
   },
   "intake-kat-walk.md": {
     "file": "intake-kat-walk.md",
-    "sha256": "e3ca47ae84b05fc22d68590db34e4e12b0d4593fd27836634b284ec103a227ef"
+    "sha256": "98741de0c754c6cb663353fbac517183b8418f0136581403f98537eae7d965a7"
   },
   "intake-live-ground.md": {
     "file": "intake-live-ground.md",
@@ -713,7 +713,7 @@
   },
   "onboarding-friend-thread-v2.md": {
     "file": "onboarding-friend-thread-v2.md",
-    "sha256": "bf4d105abfbc10d93109833eceeba5f07b4e0cd0b701196ebb602d2e5822d4a1"
+    "sha256": "956e0fd0495be1bf709eba06f6fc5425d93e1c76c212cd2c1290b2754603ddfa"
   },
   "onboarding-friend.md": {
     "file": "onboarding-friend.md",
@@ -789,7 +789,7 @@
   },
   "read-email-coach.md": {
     "file": "read-email-coach.md",
-    "sha256": "348f845be5660f82cb0f2a2f78248611df0afd6178a66ef92bcab4a10b8a6d7a"
+    "sha256": "dc0adc90683cac35402d0ffce7ffac50eec2ec503df8c1e230f241566747173f"
   },
   "rec-morning-read.md": {
     "file": "rec-morning-read.md",
@@ -929,7 +929,7 @@
   },
   "signup-field-ask.md": {
     "file": "signup-field-ask.md",
-    "sha256": "db07251531c8283f9a29b61c03c132670ac2a2235cf68aa02b6d71b766f74f96"
+    "sha256": "de5c577b4f74a2ce941537b2ec2b9d08b9b5826deb37c58d20d2da144536011e"
   },
   "signup-field-read.md": {
     "file": "signup-field-read.md",
@@ -1017,7 +1017,7 @@
   },
   "signup-walkthrough.md": {
     "file": "signup-walkthrough.md",
-    "sha256": "253659161f4b1823f0983eaecd4e66d728df33dc118a813a836bdd561df53bc9"
+    "sha256": "fee9de22db8a6019af3eb0e8899c68e8e483c744601005c889a74e3f6aaf37ae"
   },
   "spoken-line-this-turn.md": {
     "file": "spoken-line-this-turn.md",

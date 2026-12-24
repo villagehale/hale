@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_pBosa5zTLLGlo_UPiZKswQQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "They said they can set up a visit and are having Morgan, their director, arrange it.",
+        "citations": null,
+        "_gemini_signature": "EtcECtQEAVjVB3vjLcnB80toXfANoofPWBqVtX8TX8mtOMSjTPU1l9xPBEAEiakTMfqks5ZTYiKN1g09UCOzn5uwCv1GfqBubKX8U+9bfsaHPv1l4NOvkoNx51Bi8FWgmwXHGUcagwJYwSHZ0LjRPapX6bs2IqgLirWQpeLFdWeKroVkLpmZ1f0f2k2QuIzvs2S10DDzW8iKN3Ol6IqD+iMrqM3D8YpghZfqMcZe1kSo6YK72Bdf9gFijLoWn7kzfNGIsaU9f55wHBIOBjJfynk1ODVG9rBAU+4tOOfjVW/S6RZwhRERoawx3rN++gAndRP+xHiWBPZubPuUh4J0s5zClv+Ey14pg+HihEBJFAiLqnk175WZTLVczzeH3RbqWUnnHnNJ0dUNz6ZjxS9GOh986CxAGjQxAIDT9RhyuwP3m7tMGsCvunW4gNMP3N0RLzcZYj+Dm3TmPLplRxK1VlpLKvq/sPkp8thRJpk6letBQ637hQmqCp5ABaGSLmTXKxQl7ZqIrqt7DK5oeaiHuKx/82+Mnwdk4HeyE/VrASw8oVBZWhfl2BTY6+20betwe/5LdvE+OyQkHNSJmYuq5CyE2C0E18EGfXnKYDMYWHRvssACYwBtndH0XTOkLUL6+FO/GmL6NySCP7ovj1a12fS8vZhOXtkBJp6A4kjnKi/mM/Ep4bRC4rjCoaq0dbBWa0gLycw340yHShR+SfSgkbUmLATpqA7luVxWlw0S3WPmf39A6uZwRAHdSYmf2inPL9GA3X8cBgKVL4iJKiuLIiSUoc0eVOx2fuA="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2563,
+      "output_tokens": 120,
+      "candidate_tokens": 20,
+      "cache_read_input_tokens": 12811,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

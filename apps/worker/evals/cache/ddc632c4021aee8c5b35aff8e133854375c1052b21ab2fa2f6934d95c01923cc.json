@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_YtEra-LZI_HBytMP5uOHiQs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I went through the fall listings for Ada and nothing for an 8-year-old came up yet. I'll keep looking with your $900 budget in mind and text you what I find.",
+        "citations": null,
+        "_gemini_signature": "EuoDCucDAVjVB3sBCVbonPqwKUmeDVCz7eZiicx2DM52CH09XEYcLbVdOrNyHTN3L5Ph6NjIba8F31xPgmeAS4QbHc7/flplKeAC3StgiEZ63cggzR2YCYZCcJQYGIkg4aoLG0UXYS1cNKDUj6JiHNZzofR/aJjLoEcCKRWex7wC3GmLfbLAJ6Zjpjz2YAkoAwXZR6lwORXJ/8lCkIATFu4jvr55NOkZf4C6Ih+Bt6whyNfc4nemRJWeY5YMDNcLRXSnMC1lRNUTwqXc8ECpHEp0KaDRN4L5H7zgn7dSgUNOP/2CyEYWwVWXIk4bRlTfAcnfBSwrs7gTauughX9cHLxOmsfQqtbUQC1Y4SE6/0kr2wixpqDvOWxBtyzaXq6xNJVS0CFEBtOeeYK0QkVHIij+CKjtVqvCjaJWjxJUULESIVZqUbQASbqNDjOc1pgOYo0xMymbgag1ms7tS5QT9y2brhhXBN8AgE9M8ba/8xeVvKfQH6OLbZ/PBLIelfqKXMG/UFqihs2iwxjm2XY/dGEECSVtmQwK8VPqvAKJPetZTl4XKuSHpQTRWVJzpXB14WduVp941NuyRRxDiEkcTbdBp0jI1CgRb6zOO+4VZ94gOr0lvZMLAM2aGjYSTzq/WCEq3ZxzzTDsrm7F7Q=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2132,
+      "output_tokens": 126,
+      "candidate_tokens": 44,
+      "cache_read_input_tokens": 17434,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1217
+}

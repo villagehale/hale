@@ -1,0 +1,18 @@
+{
+  "value": {
+    "reply": "Got it, Swim at the rec centre for Maya.\n\nShould I put that on your calendar weekly on Saturdays at 10:00?",
+    "connectorsOffered": [],
+    "handOff": null,
+    "claimsSaved": false,
+    "joinPointer": null,
+    "parentQuestion": false,
+    "asks": true
+  },
+  "latencyMs": 3538,
+  "usage": {
+    "input_tokens": 9248,
+    "output_tokens": 684,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

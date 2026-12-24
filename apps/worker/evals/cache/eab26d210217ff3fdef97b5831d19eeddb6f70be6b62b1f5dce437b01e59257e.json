@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_Xcsra9fKNOzx0_gPmuqauAw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "At 19 months, waking twice a night is common when a toddler is used to help falling back asleep. Tonight, keep any check-in brief and boring: a quick pat and a calm phrase without picking Remy up, so they practice settling on their own.",
+        "citations": null,
+        "_gemini_signature": "ErkICrYIAVjVB3s1PztWPkOTMx6heGPDLdogE4P8CpDcXV0LB2sNQ3N1fhyftyjycWW5WYOTsy41Y9Ob4wRGEh7ICXgN11NSyqJPrpFxxDxi9Fe3VXkUI632RhrBEjKHsorQQN2mAqH5dnRvvzzqDitoDUwgPyKOKvwnFoXdu2Nffzn8mzsyeiLuvDLeEKk6z7iXenGMZZ4kow0B6mYXBHDnuLv7WS9AVEQzwDy6Pd0zXN6XfG20/quufDu8obKZr6pxiT8KFx+em9SJsrFoVOTCBfDOau2v4K1Uaib+faAtQGaZprbTeYUFMBsWDXCb4h4orZVk3/Wp//K9tZeZCgvI2Axib71G+jU4mCufvr39vnkr9Dy1BX+AuMLNy64TXYVkoHMqJW3bzmqDT6etGtBxVmrL0x0ler7WA/WSSj2q+FWQ6tm6Vbtt+OZsWtXpHFmpmYHdwX+VCATkMzFrnXP7B0Lu3iSgpKeHpVe6vNjEUXvCxgT9vZiCICJcCOHGhG2UGvVPULxAwzzmuto8fBH79Xvg0nGS9e0vKhrIROtxcnvQBnVQCI/sRXyohPAcURvXOV5hfJceS1A+iVs6PR70xEfYMedCU7PP3BXo6h81L1E588FxLfR1Vs2PbyMGqvJgGNF27Gg9gr5zTYZNh6M4RhCIDtjBp3Q02rnHfvgzGtyepnNPn36H6X/5P7hum6hmMS7X5h/gmW4A+vBWUleOP+W7l+3DWNDB/grhRL+7MBicUuMjRroxFs6uKz+n6SZmSidsvZg+WMM0E8K92SB0vYeu93ijzl6vZiFRYv6/E13rm3IBDbg9kqdO8QZZURY4b4lkgfeqrpQXZnADIACwvaMu8ZiWr5WPU30T+t89gvCWQx1aVi+J+VQ4ehy/RWZfpt9O5lGCMj5ilUDvbMzmvMDCwD2bpdWEB3IAtPwkgjB33dW6zL462xjQut8aWJvau6qof7t1X+be/TD9nadW+L21hfx/TOEwopSN1jaaD6IoieiVurYds3rhAkjNJN21TeziqQGOIUGGmSwgVCTDQSMEzKne67JSPTxz5kUHBpOAgHgRfecK469qbMbxc0nrsRFPrOOBfM9DVIpIH0CxFsPerWV7izDGlvL2yyBhqkkApFQe/Zb0LCDuosTtD7YZeHklnhK6ypdyyhGh96Sj97S7JsR7y1CP7dZWgQm6oY/BHACsRD30zNKmoMvrSEz+0NaR8mCKGcLNshGDUYrbgQXVjrGUDy7iwj1mpVQ2vwK6ZRFruUb3NqI21zUO6AnG0z+lI78oe718brPf7vHnn1v1UYHOofVPgEzrtOjPKR8iP5FZYRjCejdghPod+bO4MvK4WzWHtMu8xbYMfxRS9o74PLUoEUi37OSSELjJqbt/RcXi3/k1h7TXlBfVTWfeGDz4/2i13jCUQr5dGLqRl7pv638noO8rYw=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2050,
+      "output_tokens": 286,
+      "candidate_tokens": 55,
+      "cache_read_input_tokens": 17214,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2356
+}

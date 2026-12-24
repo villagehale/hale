@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_UTksa4XrCqWFytMP77SFoAs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Nice, I've stopped watching Saturday swim.",
+        "citations": null,
+        "_gemini_signature": "EtIDCs8DAVjVB3v7BLys+TFohnLAfCQcP1S/X9WMPusjCn1BtYTuK3JWa5bTNom5fzzpQT1wEnAeoM6UVbcTS3662bTNp5QOwNVL6iuYU6nXBwQWIbrkGlW721mcn0XOKdfq44qbekl8pj5coEFYMNqnC328Jc9fkRSElQmehf1HX1Y5P1vt58LzVYdVic9NhwvL5za6vWyiZMBNydEa+cj5PbtumW4cr2OBCksNUDlmL/gClHrhWuHAEJrxtiNFGITb8IXiBqb+czZftRq2IHhxbER3PUB+r46DU+97P41G/0gtKC+WI4bC9x8GvZt43ac51erJ0BwYxa0/IlSpGRukuTmMP5Cre7Sms1efZPQPBT+c18/OzyT1utshIabnzUr418U/WxxXM+L3uvhZaR7FSUn/6v+Bxrsv95MnKKwFZrRzMWboXB9MprqcFBs5Cr50XnTOUb0aTQiGcKtKOM8hgYGkm23QVFgsn3lzq08r81kuTzDkijYKNAtzWjJfKnwm3cNYRAFSmO1T2dTWR333WIgH8uFfo89/zGZ8vK6RxRP+e8cvyo58FDhwB9oxGtNJN5Bay0nAF6HiePVuxc98aBj+uikWpJ7aW8M5UKGxggUONA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2440,
+      "output_tokens": 75,
+      "candidate_tokens": 11,
+      "cache_read_input_tokens": 13661,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

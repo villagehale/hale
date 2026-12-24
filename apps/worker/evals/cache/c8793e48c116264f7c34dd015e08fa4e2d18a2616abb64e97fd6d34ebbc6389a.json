@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_aUcsa7TyJuOmxdIPlpfV2AM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I couldn't check the current weather in Georgetown right now.",
+        "citations": null,
+        "_gemini_signature": "EsQICsEIAVjVB3vlD/mQ5aieaKsNUUNq8KjZ4HR+wkZUEaMwHYyAPwJI457I1M1Xfwj7h5GIbkBdauV+JT4m7hOpIlXNBlsKBe3DP+eR2yA8MYvSSS3Ua3p4sz1owZcnEdot/eEVHl0N4PE2r4Zq29RzBs/5/ztI6Jl5lpQkzDB+P2r+XWmgYzWZaQZGNLgDaAKphREflbQhbpR5GHqLTw8JQzpnM6yDVb9vGRGcMzT79jhofSIgkVc7W9ghId751+EJMflT7naml7UnDP26r9KWDyDiuAzeOE66qT5JdWqC54OudA4k2WCE+opDu+QbbI2uvbZyv4S6r37hUxaFvR5rY0+Bay1fqEQ9NdXo99onp/wr4l2NWf0iyd+hbwCg3LeoTGR61eHFGVJqfJAWhw+tg7NvTZ+0/FbCWFEhhi//PP6oQkXwhE1Ysq1ACS1PETkSxdeUFDiJDmft9kBRqtQ1d6uxpkbEzBj72yd62wPkeBUYgXrnieTD2ABuf9H1EfS9SS4hHySM/D9Q2blhXSfFy27Q2mW8xJYt7R+iB6tP7WBK2DnMu92NdUX+jpYgcrLPYhigcIsWzdX8X8y/BXiw4aVA+xkqidpOIcGZiejrDUDzcGh1jgdopDKAlo0ndKEjVrrhsNpCKvzqFM38x/avYswtU4FKT+10VeS0FlhAyq8mqm8R6jYiJmpQRs1Q/fz0LQ9mC/FvjACHgd0qaQnyWemBWYWp4NT5IltPK3pR0L9Qp683wCJD1gaNASpzXG61g9hiU6hoLQxtkWeCBFwsWSMzlSMPRXYWlRndA7mr/CddK1/4/hbQkP//+cNpiOLj5gd/FfrrsVTms+TzBDd9hWVAaQLiz0wh9OOenTxeEMSwq5IUwd/y1LYsfgAZMO64vVaGldMUWHBbJRYI7QckNV3fcQQXLo+RcIccbBpFu6Q8OhvAGYSumd6/EW6kfPji+PCTpTDrgZZ05FAs79XFY/TeBS5qegnsxJ1kmfWE9yWH8zwGyumsv3w37ETbn6ZEv2zoB079XBw24KJny1yLAwVLfCyvnOhEZsnPtJSz3nFT5fyNXLMndSqE/4kLrDrOkXO4Qw35i0zu2YurP9tRV2FkcRW4ifgxqcIN5P2MA8RNOR/e+OY6uoLA21yUwXTqnx33sELY/FiH03BIAymKNrbdq4AEn4xoAnTrW6eScoiKqGJUgsmOr4qzdkLNH4RVkpMIAWmVTNJjQo/BewcJRAXkPpfNP9JKO66LATYgSqFr7SttJf8bIQs58PqmVsZnGjkG7idIZKTaBr5qR2SiS21kNeLKbWNZ/tk0QFnQLDSAb6hzaGtmD+vARMi9y5keWKkEDdQQAOop76HH1ZTkcpN35JgYRux1xSM5LIP5wBXVTArwtjgqu1ioGr3f7qNelwhhlLQzlM3D5KJrQrXfYzZau9F0w553ME5u32KIygi23jr+"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2658,
+      "output_tokens": 244,
+      "candidate_tokens": 14,
+      "cache_read_input_tokens": 16240,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1714
+}

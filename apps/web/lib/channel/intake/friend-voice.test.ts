@@ -3373,7 +3373,8 @@ describe('first text friend read (VIL-948)', () => {
       blank({ step: 'kids_names', parentWords: 'True', introduce: false }),
       { page: async () => undefined },
     );
-    expect(seen[1]?.retry?.problem).toMatch(/Accept the name/);
+    expect(seen[1]?.retry?.problem).toMatch(/one word \(True\)/);
+    expect(seen[1]?.retry?.problem).toMatch(/unusual name/);
     expect(spoken.body).toMatch(/True/);
     expect(spoken.body).not.toMatch(/does not look like a name/i);
   });
@@ -3483,10 +3484,11 @@ describe('first text friend read (VIL-948)', () => {
     expect(lit.answering).toBe('kids');
     expect(lit.reading).toMatch(/True/);
     expect(lit.reading).toMatch(/Do not ask the city or the ages/);
+    expect(lit.reading).toMatch(/greeting/);
     vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
   });
 
-  it('sends a dropped name back, and a city-and-ages repeat, and a ZIP that names only the country', () => {
+  it('leaves a greeting alone, sends a city-and-ages repeat back, and a ZIP that names only the country', () => {
     vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', 'true');
     const asked = blank({
       step: 'kids_names',
@@ -3495,8 +3497,17 @@ describe('first text friend read (VIL-948)', () => {
       recentTurns: [{ role: 'hale', body: 'Which city are you in, and how old are the kids?' }],
     });
     expect(friendReadProblem(asked, draft('How old are your kids, and what city?'))).toBe(
-      'argued_name',
+      'reasked',
     );
+    const hello = blank({
+      step: 'kids_names',
+      parentWords: 'Bonjour',
+      checklist: openChecklist,
+      recentTurns: [{ role: 'hale', body: 'Which city are you in, and how old are the kids?' }],
+    });
+    expect(
+      friendReadProblem(hello, draft('Enchanté. Quel est le prénom de votre enfant?')),
+    ).toBeNull();
     expect(
       friendReadProblem(
         asked,
@@ -4158,9 +4169,8 @@ describe('kat walk', () => {
       .map((line) => line.trim())
       .filter((line) => line.length > 0);
     expect(bubbles.every((bubble) => bubble.length <= 160)).toBe(true);
-    expect(
-      bubbles.filter((bubble) => bubble.length <= 80).length / bubbles.length,
-    ).toBeGreaterThanOrEqual(0.8);
+    expect(bubbles.every((bubble) => !bubble.endsWith(','))).toBe(true);
+    expect(bubbles.every((bubble) => !/[-–—]$/u.test(bubble))).toBe(true);
   });
 
   it('five quick texts in one turn get one reply and no second copy', async () => {
@@ -4211,5 +4221,14 @@ describe('kat walk', () => {
     ).toBeGreaterThanOrEqual(0.8);
     expect(spoken.body).toMatch(/Maya/);
     expect(spoken.body).toMatch(/weekend/i);
+  });
+});
+
+describe('find lines carry their ref beside the line number', () => {
+  it('lifts the ref out of a fields line and leaves a plain line as it was', async () => {
+    const { numberedFindLine } = await import('./friend-voice');
+    const line = JSON.stringify({ name: 'Camp', ref: 'link-1a2b3c' });
+    expect(numberedFindLine(line, 3)).toEqual({ n: 3, ref: 'link-1a2b3c', text: line });
+    expect(numberedFindLine('Swim at the Y', 1)).toEqual({ n: 1, text: 'Swim at the Y' });
   });
 });

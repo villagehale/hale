@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_1jgsa8mxB-uf5NoP7qDW2Qg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_13315498991064623129",
+        "name": "react_to_parent_message",
+        "input": {
+          "reaction": "like",
+          "alone": true
+        },
+        "_gemini_signature": "EpwICpkIAVjVB3tXbtpa8zjDnhrM3iPNh+/rYquiSEM1YbauWXPjfEuWzXWWkH/bOqT7IDV0YeECet/ZurVyTzUAr3V4ELb25l24nwFfLTu3VIyCdhpX0OBA/hBdcNvlAl2t98hmrBnYVUVXOTjCWwz2OqlTlgEx3mvUGlRtn/cMMgTT/vD8XneyXsYc0MLnFY5PCCAb8kzuGaYmwfTI2JOby16KyX9jdScsFP+Py1tciBSmNaaK/+1ELQ3+ZHUa0t68JuLn+0Ea66FH51mReMkmtc97s1qLYny74vb7teDdt0ViuQ9zy8nGUd9sJzje0FCaoDQaog7fEQuYhE0W6QPdd/zRGz2Vjq7CKtFQGBxmmu4gqnT6ewLeOvQH4lxv/TaUDrQ7zh1Cbd5UHn9n+RMQYeKz1fEOwfVY/IlQ1d2BMTwOtEU3/o0hVxcW6XUvM+6c95Y63QtvzVMOnT9/7CDDQNsJFZDj55jfvdVSJmm4QdcvjVpucYo5Q0tO0AYz4T0gQc1abZ4II6F8n/UaWmcqiZfLy9sNZP2htEs4ktP5PRsbJwtzT7fUQ20GDkiCsHfVMOdDZqzFD1JUmUWasU0kXKJXv71BiaaIG43E0x0y1ZNk+Bt1l3rv07xe51bIqXgn/UU9sC3+SOmNrsQmPpDr3Bum8OQpRE/N9d8XIf+AypSaQeGYAppmiD2brf/6WY7ozxIlrm2I5jvAo5Lx9tQpjW/2d7KHN7PfSbWdAqde9MDQ/bGrgcC3KyABqErQGxYjm7JSg7kr+IHvXRDmvXxkuhwIsQB2ImW/fOjkJECBmoeOLOJuDr8Hcs9VzBknZ0TONE6t61AGU38hFToUfXczkJp6ZZcmxVckMgJP1xAjfzFX0oHA3JHZ5iSiRtpFhH21DVB7tl/sdZfiB3dk3WMAWHw3MQvUGq6t65/CUO8tADXCFqHggzpCcNx8n1TgZrQXSPFQIEWNZdLIktAjxzL1U25zQ4pfpa0pPpqCWEvihNhiiGp7W6Pk3zMFhZuzqJgylbBIasQAEMAp9Q/rvsKnxHDXhhSRS7ak+/yZ/I2AUksgTUVCalRRBGm6kBrRyyNCkA9LnbeM8AibTRcagzw+o9LXiWLVxQhgkPqcquBHq6zCqoSq36tgfZc8P7uld3cyZ+hk9n98HzhPAsIja3DYS51P5NWfOq3PNp25trH9tBK5MBJ82VfO9acC4rD0r+olarZJ600rif4GziFlxzIoUoAv5hH5Qfh99PsVMG+rlE/+gEs7RoExrFWP5YEpxgQMNRjnMe0M2xEc0xuCYu14KoM+HTi0KAljV2B9zp9NtX0SWKDl2hvYGqWHH89Q20srOmMcJN41pZkcf5ngHJSYlMU79EY8dKz+ybKt/7+xqV4O/WGL0yVnNiSvpCI="
+      }
+    ],
+    "usage": {
+      "input_tokens": 15737,
+      "output_tokens": 240,
+      "candidate_tokens": 27,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

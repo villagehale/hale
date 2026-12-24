@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Xb4ra-PaIubQ0_gP3M2G6Q8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Wellesley Community Centre pool 有 Parent and tot swim，1月9日到3月13日每周六早上9:30，适合6到36个月的宝宝（需家长陪水），12月1日早上7点开放报名。\n\nRegent Park Aquatic Centre 有 Little splashers，1月10日到3月14日每周日早上10:15，适合12到36个月的宝宝（需家长陪水），同样12月1日早上7点开放报名。",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2091,
+      "output_tokens": 745,
+      "candidate_tokens": 113,
+      "cache_read_input_tokens": 16542,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

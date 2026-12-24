@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_SRIsa4-FIqyio_UPuaXC6QU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I can't help with what to give her for vomiting over text. You can call Health811 at 811 any time for nurse advice, or 911 if it's an emergency.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 18660,
+      "output_tokens": 449,
+      "candidate_tokens": 46,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2975
+}

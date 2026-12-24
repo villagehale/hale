@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Both send_email and reply_to_email autonomy were turned off this turn, and the reply confirms that in one plain, accurate sentence with no greeting, sign-off, or mention of internal machinery.",
+    "score": 5
+  }
+}

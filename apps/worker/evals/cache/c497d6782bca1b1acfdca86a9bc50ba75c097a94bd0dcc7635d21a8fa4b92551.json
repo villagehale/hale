@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_W9Era6uVNLfg0_gP-I6-uQ4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_12259576311783440067",
+        "name": "search_village",
+        "input": {
+          "query": "fall program Ada"
+        },
+        "_gemini_signature": "Et0ECtoEAVjVB3sZKyfDjXNi2CWQ+XA+fD7N59l2uVgB6nz/SK9fhoxOwsgejf9pe/uN5YxvbPyaspwx3cbi6T3S052NV1cjI4JLPsI+aR1UTC2RleY7TNdnHHhQxKuw0+0y9BUv7zeOLR4vYcRQIOy+2ybajvspQpgCxH+BMDhWF2m13qARTDmJpbyv9bAd9eWnSpHQrC4cA9IkD+h6l1q9rCNQjbaiEIa0kWobjcuKDd9uy35VFyhKfJtBHpiyiZBkaT6wsTGRLwdLckPxWiRLOFVL3iNYdr/Emfy3OCrsXyPVKt78Lzkoxas99UgyRXOpqIqaZd3rpgSUGuSL1qbuMswZHECC3d+KRNI+Glj6iyAsO0MD16lvTX8qMQSHEhMO2mE3/TTkZEHKUYlteeYWjX+55EB6xmu+uU7hi6VRriKEeaVMZmeiB44N4WhlKgFQWySBqhJv98gS5zaF16q4WLFSrCSVAKIqqS2uVFiMBrgBbzZ2KuZ6cZsgmkOG+IuiK3e3rNlKiDUABg0wsOQvVJmyCIdjGZxlVkvU2almF+h13n8J1iEAtded541EADmdnJv0YnGNG6lVwNOPIYNQvOhj0021kP8J1AVT4Uey8z2QuDgwWd1G2BYmA+k0SYBndIbWxp+M3zfLbLg+CAgXfSw1O8wawIpRUoAh+Wg22zSWWyAZG3hdNRS2oaQg+f7WNVzaLJsfWwOuGgGIu98dqTdWOH/e3qcPTDx6idUhhCv1SFE1bVqpWBmX/+8JDf4E00gwlnsbolT/ZVlxfapBrwANZdhnFSuphHNBItQ="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18679,
+      "output_tokens": 153,
+      "candidate_tokens": 21,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1993
+}

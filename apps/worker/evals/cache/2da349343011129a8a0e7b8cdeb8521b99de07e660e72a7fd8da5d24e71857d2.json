@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_KEIsa_jlDZaEytMP3fSvoA0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_13723895153361095280",
+        "name": "react_to_parent_message",
+        "input": {
+          "reaction": "love",
+          "alone": false
+        },
+        "_gemini_signature": "EowKCokKAVjVB3sxu3SaBeCc5vhdV+sxCEOOCQ+DuCzhtAKJ/dS1pEWrg7ZQL9YCj4LQ74yxpWUL3do6VgU8TrnVuIIjN0/VGiquX3dPc2NnPCcG34F8Kt3VVkXXAsRCSCoFXkBR0Zo3ZDSG443eNQcW/bT+T3b2ADHYnRIR01QqehHkSKJIEl2FJq/4Z69oHIN8gGyclCQXO0Pdk9mhglKkiswfiYVwIMMRWbzw8k62kjwy72zjwbk2ioKQzISn6pyEeRxa8/4GxHH0AUg0zyj5udvwnJIvozA3nYzqJ7AyhWzAf856hBAYDIRySCGiDiFVDCHHL4HUnX9asGtfDXenyWQHReDnawFMQ76R0UvrD9IXaA3QGPvqeFjsI/yb9fcXXPzm3ry9kscrM2ciPHvtRoa3Xynu/g4LvAySuXATm1AvC9/h5hq7JXAckZq8o0nnVxTBJ2PrwV4vDmWMXS00e8l5dwNYWrFx4r5qx/YGsGPikDMryZZIsZIU+PaHc2Wwrj1IKHbdG80D27/a9twN9C7auRb6jA91zLol9rbLdPFAmTyHovlh9r5CgB0+vVj5B2I5DVkfI93NE7tGkQqfM92WUmORXJC3HQzDbCfRUS2kFsrRPflDBjXY1CLQtEhCSY+L/OIETJyTM2vjhwJEJcJ/96/pYwoL7tnjT+5FEZWgjhQFdCA+U56xct6MOlGbVd6Pso1hkrURBd+zD6g5uIgbFVHJt2uwbhQ/1XnDhN/jfXqx0+dxgW91Tiin/bihQc+F+6IF7/cK2/G+4nNjFN5W+SwCUvbPpot/GuYJarJ6ZVRiAO5kuZkP4jDajqnnXEn23OLEp/GQrgyaQLHELCWttxfdiojtThciLdP4aZVpbpr8Ana3neItAETWhcTnB+JEk5YTR+wmAQsFrOmeyqBrA9yYxf5NfCejur8Mk3NTtKRFKM34tPi/vaoHcz8x6/O4VqEvnBUEz8U6Q0SofXTTaSleYBQHtXFwWPBH4ZiRwuQU2w2nv5J38dA3n1CEnKyO+/CFtXAV/bXJ/1fGran0XB4Kz92eN2MEO21SB2lg6NOlj3wAZSAbfze0sSxU6iYkELRp8w8zLmMUqgCp6MWF7/PYjNmUVz+fEfnzBNEz8dSIqkVJG2Mmn56siDNbDmcdMz+R8jNuPuowGi1eMvchJsq7/AgjRTv+zM48hfyRC1kmD1yl1kG6xl5Vgtfs8ZxBcqt0rQ49mc1zHNwdUzttDrUwEkN86bYjN0N7uSc378WzkY57gPa+NgfOLdGXVv7v6mjM4CSJaSEn8lbK+4L+RS+vshr8HVaPfT/vIGQ8AKQ02Bh8F/XcQx8aUC5ge0cKAVfLygYYcsNA4NqPEVJJzxkChvJM4NHpfkeW5HPqPIK64NpCujpK712/ief66n71c6eVot1v+kR6PaEifjmMEr4+00LXymP1yEwOesEip7K4dBm0Ir7/0nz8ZmOJe88AyHzi74uCSziQfr+0PqSrCApwaCvNdEQame82JjzlBjiqyZ4hHnPs2jHkI7lwbiqU4WTsaVhCAvFK7IQtnQoL41M0+rMAEe1okk166xh3Vx4ifrjtE/ZmbsRfBbErkmTDhhcpxBBPbrNKsDSTdURyJEK0SN4Y2kkcofnrbgH0veNj1JeDkGA1jev2lck7FM9DtX9ZKBANV/brZLGSr+pVn2uBbuoW6n7fgiA4mG4dVO7EuVozOAMthvA="
+      }
+    ],
+    "usage": {
+      "input_tokens": 15845,
+      "output_tokens": 319,
+      "candidate_tokens": 27,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

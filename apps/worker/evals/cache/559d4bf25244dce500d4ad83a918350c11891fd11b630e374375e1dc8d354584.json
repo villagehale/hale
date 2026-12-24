@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_Zscra_ukF6qo5NoPqpiEuQw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Parent and tot swim is on Saturday Dec 5 at 9:30am, which fits both Mina and Jonah. [link-c08a9e]\n\nWant me to add it to your week?",
+        "citations": null,
+        "_gemini_signature": "EvIJCu8JAVjVB3uu15nD5qottdrnbhLbK/2qx4WR4JS+guQNn0fjsUlbv+TElC7b1sbpQBTNkBFVKWmMcdiOm1ZnxsdlnPsYdtmZ8wYSHr5yh/cb7OTsLAVr4p6XniSZqYrpuwynfDKTnaJSOezgvk2v7lMbGerNIgjxFWx1GsARS09hN0cPIN+X88KVFPHWnHkO2Yl2YcORVaVaNgdYZjY56B9lo3WCQYFGkRg05J9qycFX2JyAZkT9ovtpeaM7mHU3Tgy8PNbrSVDJXtbaxb+tHwalPfAXvmqjGgkBLScL+p6hPgs638XmNL0OY2jx/gSyUr46nBFI5KAOG08SNOJVy0Upun4GdXGJkg43zdtVlq4817Td3y41dD6Zh+A9qzK9fqqqEf51Q6B0b6bkFv5TvBj9lSXW1GGalERAm4Zm3b+y+djTeuztOrVhvWp3QdCjp7Rqtl05VQdiN4916rSplGsavWVkk5ugR0LjBj5gKf9Hqp+5/zeyMB6Hg4eoJqJFR0kNbDEXSlrxrg5mZ3JaevHSUqsA/I63p9lG85z8970l8GL4U7rCY4FnmutcuvCeQsxaYk1F0Hj0ZQyM7w9wqyI1KpB34K4n+gut5oRDMnWMa8unGPjWxl65c7wrMyTXgaGqgxb7gjFsXFCEqlEyYnyjw1bZdlxKTOhzfMbIWiatmB01eBdq3X8k0I4fbe6rR8QDvfhsK2Kp69luaQ8QCQUTrTxtXXB/3phgsfsrzoc6YvFEdysv8im5p3mc98lFR9qFmzht/CqIpJ+t7RGpDCWxPvHRPEj82pAtK56PV/nS49+GOaLJPTHxjG28k4NA7YnuKw51NqYRS0Ow1+GUqmkgsQMw7s49Mez9IHX0vhXGqAXInt1FewLk8zRvRChh3enVKYmx0ph4qNXzPdQ+5WmR3BPevjfIbOox9akUVsJ8OV4ruz10GeXv+b6QB1iJG1X/vrBHePagTk3A8BkNST8cRLs547sf6Y7RCTF+0BSys/Pw38PDHBDGPCLIIpnVVWdcG0ivPdNw7EjdAei9h6oc2D0SS3D1lgO1ZleO29km/9H/Z8iyh/gbqBBPhuC8m8DAGCuM02kxwsuOrYyVadXdNIqQQXHiYSJ2125+doZ21EJSZ1TbBX0eHFlx/vobR60+vmZvXL1cZzH3aKwTOsDtis9dAr8MNEpaqZD27Yb46YgxDJ0WJfsCo8V1OdXT8KghICpTNgiYgF97Vr93s/0dkhGq66sxX/GGLMmj3Nn1RsKagkp3liGGsHt+xaXNGJ1esuWFKcK2hdjI8JzJ2cX7Dd/0OrLRx8GB+pJDGj1yuoRZChFPwhWL5QVkiVDSPEMVafnotrr89K7oAX+gzw2xBalyL6hLFXCF1SFM7PZ5h44fHngLDsgy3P/XTviW21t03CX/xj007UChjWAVfXTRo9wY4huKptvbhhLvg9nxaUPSwClbbxAz/Q5rdrw/+9Atq8ZRq63PGnF9xSBuvnJcZ3G6rqyfL/tB8Puzn78axZUkY/i9q0I4FBHTBjy79iwz78bU/TEBFsyal/NmrU8x0xTK2jlzLhL3VMn1vxDpNd3FYWAhZ8e4SBA9MftbkGmM+2dwZXpJfcmqzk9k/jEgqp02zIg+wh/Y2CHvohXcKp/J5hClXK/jlFCSNeMaXUONM5/gUSEeYEBENtkKHqRy"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2397,
+      "output_tokens": 363,
+      "candidate_tokens": 46,
+      "cache_read_input_tokens": 18633,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2043
+}

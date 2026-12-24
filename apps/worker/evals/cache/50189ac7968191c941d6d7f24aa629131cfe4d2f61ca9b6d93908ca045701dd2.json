@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_c0Isa4-vKbq9xdIPlI7OiAU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "You've already got soccer practice at Cedarvale Park on Saturday at 10:00am. After that, High Park in the west end (Bloor St W / Parkside Dr) is a great fit for Milo and Ada with the Jamie Bell Adventure Playground, free animal display, wading pool and splash pads — the park is open daily year-round, with water play and the train seasonal.",
+        "citations": null,
+        "_gemini_signature": "EpUTCpITAVjVB3udG9oVTf+/x8DdNyNgF7nQcOWMXwP/D8VI8ONaIKxbzezA+agzZzpYEkWTECduaPVMh9N3VcOvz1DGh46vG2K4o2T7XemcFgf43ioli/VKoajoBb/z7JoLhykjaqDSFQ6fT9z89AkMBeTs0KWrvntT9sQOrzIdEwXDIqcTPvXz6j7wqmguUH+Mx0GdY6YUBrllLdeU5nUCXjS1zahw9+HAWS11TKr4ceXVSsbQC/juV/WTksd5ICzMVL2+GnReWO7e2WcjapD7BsdzZoscb14dvS/hquS9ty8G8KK5XqREHiAEW0e8BD02GVC2PJek5Xshuv6Oq+UvPJGO7XrNXREd+tcph2KefliMzWyGqbdgTIcmqZHi+rLHfL/dAP7JbTBf9MATtHrXAtbR76fVXjNdQzlIkxGfmr4hZi/rF0PSZX548PI/6985jVqX+Hy42Q+7xdk7q0T2LLec8jk65bZRq0nStV+/pZzlHp/yMMbxZs4DIrtfJK1aMdlJDGhs2iZI8E4qLgVjaw0xTzvkno3gvHzZJhgtfGQuqH1rgeM975QhQzJHmQ/1Rg03U0wkKT7m5obi3d75VEIS1Oki7s+qDpY1dyuWdEEN2MqnzVLs4Xz6/cMPrbbVe7/g4u0jsNXEkpuSwHWcCBJZqvHmlgJ5AIPLQ5hbo+BChQXJnB6nvhZU0gjhMdoMC9RpZTw7nykVrw16w1PWp3CHg5RZWI/0kJ8cNa7edBUX17ykNo8NZ/LTwN3sWgPezuCJcI6t9jyicyRpEgJnKUsM0czYLSD637gj8rafr7G0WYm/esBnxbDQVMNmZcdKcE+q/v8QnoZ6I07Z8xpm+2CgLdwYOvw+Oo/ezAtdqXRgljq+GCx51x8u8lraT3COnaMOnfPdde5VUWW3Tf8oRxCs89/m02ADdEWhfBBCQ/u+EOUhMWTSL4zim8EHDdpTJtMHDz6DZpZSNSkSXs5TLHyNSEdvLX4nvf/0t8W+VGpR8uoKDqG38XwNbBx7wdEg1cEV2WzkJ79dQd9C7C0LN67NL0Xh4T8epy8umARUOkLVA3//k4f01C5G+zdBXLmt5i0kJUQkyStUBeATEGjD5tw2hMQujvAo6Ocs10FYAZqrE/6mjGs48TL8z/EuyxYx+E+xcr5J2t2FO5yNEAJOkVdot9rolaI8U9zGnlcH/WAA20Y190QNefMrYIZozXTM1cfETVjwTNDvHSRXTmGXjccDOXo1zX/RTvB6NRWTLT8wy3orH0ePbKTw/186AJN3F+TYC5GicaWDpBJabVJHkqLLNi1wG80GDXihy8PU1+DzVN8AtyZfvw/wrFSbei9oQXmHi8KQcHIA/ZppE+/LdCTm8HsjWz8IdZ0bGu+M+9HD3L5RzTWs17nm+pHvQUfWIp8P3gTyxqT8iqUgJBTMVM6XDIttjYRlBBXZ0QAAiqWhI2lHOlTGz7DnT+6gDi5HAJVSve3yMfSyF/rjK1M38SpyWIBgWK3S2JkalP9iIPvw5Nq1FUEpEpr0Yk13JEBiXiwNIGXbZ/Z8XA0Lzo0hUvpK5CMwak1vKtY0GQeg53e7Bog10cJffL5wSIwfpG2+2DNZDXHNmLLnyPzn/20cesYFwFSPNGEPsc0xL5lTGAp4m/cEqWFUo32cEBriP2HzC7FPls0Rv0qDfiYdhoanhSEmWtAvPGA+e+vkS5HcviiBY2kgsDEDOxB1Rp995d2hUzA3PFbqJjYXrfeu6mCT3ngHtnRGzBsGE8NlbHipG2OlJG85e7Xss647fXGXsOPFFruj0yjIjgKzbrQw9uEG+Cosz1XLHVXgOyvV2wbjouVC3uXHGOGNVzqKh32WKo0jyBhBSNBF0B81vaxr0awFhk/l42dtUzH2NFH92663bBMKcalliACQxJ53roFy9QrcinsYZCsatFBxmh2XeLQjiLhIumxS6V+TWsli2+GPVUFwn6LXy84ijLu0LE6SP3Ac7F19KLKZfK3GUouP7dL1R3DraOVUBH99Z3WTp4YVYRo+dIrUrnO+Fz6/cDwgR0tUuLY2JQMTWFuwc7fCZ4mvB+QH4HKsigt9vfAAIfBa3Dby6rF9Epfe/CKcma04bL0BEG+uA9g3B4staIEQhCj7ha0Xo+56yI9uAOSQqZx8MRVYRYu+9x6ZLFzfiLxBs8BOZrDxB+x/ECtQ5440mtpGRLVikyamPmO4P5aBXXHj/OGAwoh7XsWkNEsXFwmw2letVE6H/y9L3pdHUiOKSCwwoG+K6C3dbIik5+U2rCgLcn7UnTy9xWuglET/3Swl+bri0/g+iRXPggjWTUAb4RlIu2VBGQwdI+4rYK6D6Y9YxkWS1OUg65iGxdfFm45g73DGjNsX1vFGhPR1vrAadbzsJPbhAT/A9P5WruJy0QaFmTBXDqXbxIqBUD60rDXbFbLXocHtvbRSJ2QAHocZeRpcSBnK7gC3L8hSSS97FMoiCKjdfNo/f3C1O0z3ZsS4B++GOZ48CC5+zea/JxN8b9aknld5X9eIwOlCMeOvdln1xCRKJcGL3g7OXeKzhcp19HElQXNtszGWNwfKCdTbW1xS+tcsIMkgQ9tqWj3z3CB+M54RynQBLAKtidTdVfV6ShcJWd4mrOzqAKLu0+Ri2q4SxSqWjGGmtRUKteafKNne81X5v2Njh+jR3I1Ba6FHI6aPmVZj3oAvRiiTMRwMG1aPrz8EdAxWs4qii9xsy63Rh/D/U3PtUupq6H7xFttlleCEtw3CK+Kf7jKMm01pmHhrZ0OMeKxsOuqtgeVvS94NBu4efUxJdOmMWPwFn3MRXbK/xF+ludWK2XNcMg35O8y0j57RfO4trIeKzgmzlQehqvg5IsyXqBi5WLo8eFBjtlzQoZXyXjL/WOUA6DmnLsoWvIr2aD4HbU25DdXzcRkCpKPMP5PSbxqOYzSTlaapgL7zFPuLQWgNup4gkaLTK5wFWqobwHi2IVWZ8Q9cPG0xIhUjedc2VX3NDZhkg/twpJQAGw72h4BIpKO9rEuhpf15ODhocnN9eCNf+D4k9BLRlWe9SOUdD/qhZlYjCAnk82AfHlVGAGY45hb+2SYv4VN/4JVRcCM1feIUze/PdTGn2wU/v4tlXmAihfd3z/5mPrlIZdBfvc1kIAK2G7cjbhtoKfPD2x597KdWfpaMUk+t9/19SHRNf8iD9ousoBbrGT11zuvJS52DmJq0yimkid+b4Uyfxg8RE/Hwph3c9txTLzAi/Ik+r4DRT72LyerFa932EC/lHHM="
+      }
+    ],
+    "usage": {
+      "input_tokens": 3154,
+      "output_tokens": 680,
+      "candidate_tokens": 84,
+      "cache_read_input_tokens": 16331,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 5882
+}

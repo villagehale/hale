@@ -1,4 +1,10 @@
-import { acceptCatalogKeywords } from '~/lib/channel/activity/catalog-keyword';
+import {
+  acceptCatalogKeywords,
+  windowDaysConstraint,
+  windowIsWeekendDropIn,
+  windowMonths,
+  windowWeekdayName,
+} from '~/lib/channel/activity/catalog-keyword';
 import type { ActivityQuery } from '~/lib/channel/activity/deidentify';
 import type { ActivityPick } from '~/lib/channel/activity/lane';
 import { ageGapMonths, fitsHouseholdAges } from '~/lib/channel/intake/pick-fit';
@@ -32,6 +38,15 @@ const SWIM_KEYWORDS = ['Ultra Swim', 'Guardian Swim'] as const;
 const SKATE_TITLES = ['Leisure Skate: Child with Caregiver', 'Leisure Skate'] as const;
 const MAX_PICKS = 3;
 const FETCH_MS = 8_000;
+/** Drop-in CKAN pages. Leisure Skate is 2240 rows, past the first page of 80. */
+const DROP_IN_PAGE_SIZE = 80;
+/** Pages after the first are read together, matching the keyword catalog. */
+const DROP_IN_PAGE_BATCH = 8;
+/**
+ * Stop a drop-in title that never returns a short page. 40 pages of 80 is
+ * past the live Leisure Skate catalog.
+ */
+const DROP_IN_PAGE_CAP = 40;
 /** ActiveNet ignores a larger page, so a keyword read walks pages of 20. */
 const KEYWORD_PAGE_SIZE = 20;
 /** Pages after the first are read together. Eight matches the old sequential cap. */
@@ -92,7 +107,7 @@ export interface TorontoRecClient {
   activeNet(input: {
     keyword: string;
     dateAfter: string | null;
-    /** Page of the keyword read. Swim omits it and stays on page 1. */
+    /** Page of the ActiveNet read. Absent stays on page 1. */
     page?: number;
   }): Promise<ActiveNetItem[]>;
   dropIn(courseTitle: string): Promise<DropInRecord[]>;
@@ -125,6 +140,8 @@ export interface TorontoFindConstraints {
   preferCheap?: boolean | null;
   /** Drop a session whose dates run longer than a short block. */
   shortCommitment?: boolean | null;
+  /** The model's find window: a weekday, a month, or a season. */
+  window?: string | null;
 }
 
 const ACTIVE_NET_ORIGIN = 'https://anc.ca.apm.activecommunities.com';
@@ -255,16 +272,19 @@ function catalogNamesAdapted(name: string | null | undefined): boolean {
   return word === 'adapted' || word.startsWith('adapted ');
 }
 
+/** Keep the latest session of each name at each venue. */
 function keepLatestSession(items: readonly ActiveNetItem[]): ActiveNetItem[] {
-  const byName = new Map<string, ActiveNetItem>();
+  const byNameAndVenue = new Map<string, ActiveNetItem>();
   for (const item of items) {
     const name = item.name?.trim() ?? '';
     if (name === '') continue;
-    const current = byName.get(name);
+    const venue = item.location?.label?.trim() ?? '';
+    const key = `${name}\n${venue}`;
+    const current = byNameAndVenue.get(key);
     if (!current || (item.date_range_end ?? '') > (current.date_range_end ?? ''))
-      byName.set(name, item);
+      byNameAndVenue.set(key, item);
   }
-  return [...byName.values()].sort((left, right) => {
+  return [...byNameAndVenue.values()].sort((left, right) => {
     const leftAdapted = catalogNamesAdapted(left.name) ? 1 : 0;
     const rightAdapted = catalogNamesAdapted(right.name) ? 1 : 0;
     if (leftAdapted !== rightAdapted) return leftAdapted - rightAdapted;
@@ -345,14 +365,14 @@ async function readSwim(
 ): Promise<{ items: ActiveNetItem[]; failed: boolean }> {
   const dateAfter = today ? nextMonthStart(today) : null;
   const jobs = SWIM_KEYWORDS.flatMap((keyword) => [
-    client.activeNet({ keyword, dateAfter: null }),
-    ...(dateAfter ? [client.activeNet({ keyword, dateAfter })] : []),
+    readPagedActiveNet(client, keyword, null),
+    ...(dateAfter ? [readPagedActiveNet(client, keyword, dateAfter)] : []),
   ]);
-  const settled = await Promise.allSettled(jobs);
-  const items = settled.flatMap((result) => (result.status === 'fulfilled' ? result.value : []));
+  const parts = await Promise.all(jobs);
+  const items = parts.flatMap((part) => part.items);
   return {
     items,
-    failed: settled.some((result) => result.status === 'rejected') && items.length === 0,
+    failed: parts.some((part) => part.failed) && items.length === 0,
   };
 }
 
@@ -364,7 +384,9 @@ async function readSkate(
   const records = settled.flatMap((result) => (result.status === 'fulfilled' ? result.value : []));
   const failed = settled.every((result) => result.status === 'rejected');
   const groups = skateGroups(records, today);
-  const locationIds = [...new Set(groups.map((group) => group.locationId))].slice(0, 3);
+  // Every hall is named, then distance ranking keeps the nearest. Slicing here
+  // dropped nearer rinks before the family's area was known.
+  const locationIds = [...new Set(groups.map((group) => group.locationId))];
   const names = new Map<number, string | null>();
   await Promise.all(
     locationIds.map(async (id) => {
@@ -534,6 +556,56 @@ function weekendDay(raw: string | null | undefined): boolean {
   return days.includes('sat') || days.includes('sun');
 }
 
+function namedWeekdayFits(raw: string | null | undefined, weekday: string | null): boolean {
+  if (!weekday) return true;
+  return (raw ?? '').toLowerCase().includes(weekday.slice(0, 3));
+}
+
+const MONTH_LABEL: Record<string, number> = {
+  january: 1,
+  february: 2,
+  march: 3,
+  april: 4,
+  may: 5,
+  june: 6,
+  july: 7,
+  august: 8,
+  september: 9,
+  october: 10,
+  november: 11,
+  december: 12,
+};
+
+function parseCatalogDate(raw: string): Date | null {
+  const match = /^([A-Za-z]+) (\d{1,2}), (\d{4})$/.exec(raw.trim());
+  if (!match?.[1] || !match[2] || !match[3]) return null;
+  const month = MONTH_LABEL[match[1].toLowerCase()];
+  if (!month) return null;
+  const date = new Date(Date.UTC(Number(match[3]), month - 1, Number(match[2])));
+  return Number.isFinite(date.getTime()) ? date : null;
+}
+
+/** A session overlaps the months the model named. Unparsed dates stay. */
+function sessionOverlapsMonths(
+  range: string | null | undefined,
+  months: readonly number[] | null,
+): boolean {
+  if (!months || months.length === 0) return true;
+  const text = range?.trim() ?? '';
+  const match = /^([A-Za-z]+ \d{1,2}, \d{4}) to ([A-Za-z]+ \d{1,2}, \d{4})$/.exec(text);
+  if (!match?.[1] || !match[2]) return true;
+  const start = parseCatalogDate(match[1]);
+  const end = parseCatalogDate(match[2]);
+  if (!start || !end || end < start) return true;
+  const cursor = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
+  const last = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), 1));
+  while (cursor <= last) {
+    if (months.includes(cursor.getUTCMonth() + 1)) return true;
+    cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+  }
+  return false;
+}
+
 function weekdayDay(raw: string | null | undefined): boolean {
   const days = (raw ?? '').toLowerCase();
   return (
@@ -568,6 +640,8 @@ function matchesConstraints(
   if (!constraints) return true;
   if (constraints.days === 'weekday' && !weekdayDay(item.days_of_week)) return false;
   if (constraints.days === 'weekend' && !weekendDay(item.days_of_week)) return false;
+  if (!namedWeekdayFits(item.days_of_week, windowWeekdayName(constraints.window))) return false;
+  if (!sessionOverlapsMonths(item.date_range, windowMonths(constraints.window))) return false;
   if (constraints.level && !catalogNamesLevel(item.name, constraints.level)) return false;
   if (constraints.time === 'after_school') {
     const hour = startHour(item.time_range);
@@ -616,6 +690,23 @@ function rankByPrice(
   return [...picks].sort(comparePrice);
 }
 
+/** Weekend and weekday asks keep the matching swim. When none match, the other session stays, marked. */
+function swimForDays(
+  picks: readonly ActivityPick[],
+  days: TorontoFindConstraints['days'],
+): ActivityPick[] {
+  if (days !== 'weekend' && days !== 'weekday') return [...picks];
+  const matched = picks.filter((pick) => skateDayFits(pick, days));
+  if (matched.length > 0) return matched;
+  return picks.map((pick) => ({ ...pick, alternative: 'other_session' as const }));
+}
+
+function skateDayFits(pick: ActivityPick, days: 'weekday' | 'weekend'): boolean {
+  const when = pick.when ?? '';
+  const weekend = /saturday|sunday/i.test(when);
+  return days === 'weekend' ? weekend : !weekend;
+}
+
 function skateMatchesConstraints(
   pick: ActivityPick,
   constraints: TorontoFindConstraints | undefined,
@@ -623,8 +714,8 @@ function skateMatchesConstraints(
   if (!constraints) return true;
   if (constraints.access === 'registered') return false;
   const when = pick.when ?? '';
-  if (constraints.days === 'weekday' && /saturday|sunday/i.test(when)) return false;
-  if (constraints.days === 'weekend' && !/saturday|sunday/i.test(when)) return false;
+  if (constraints.days === 'weekday' && !skateDayFits(pick, 'weekday')) return false;
+  if (constraints.days === 'weekend' && !skateDayFits(pick, 'weekend')) return false;
   if (constraints.level && !catalogNamesLevel(pick.name, constraints.level)) return false;
   if (constraints.time === 'after_school') {
     const hour = startHour(when.replace(/^[A-Za-z]+s?\s+/, ''));
@@ -706,9 +797,13 @@ function chooseKeywordPicks(
   const rows = keywordRows(items, constraints);
   const exact = rows.filter((row) => fitsAge(row.pick.ageFit, ageMonths));
   const weekend =
-    window === 'weekend' ? exact.filter((row) => weekendDay(row.item.days_of_week)) : exact;
+    window === 'weekend' || windowIsWeekendDropIn(constraints?.window)
+      ? exact.filter((row) => weekendDay(row.item.days_of_week))
+      : exact;
   const weekday =
-    window === 'weekend' ? exact.filter((row) => !weekendDay(row.item.days_of_week)) : [];
+    window === 'weekend' || windowIsWeekendDropIn(constraints?.window)
+      ? exact.filter((row) => !weekendDay(row.item.days_of_week))
+      : [];
   const openWeekend = openRows(weekend);
   const openWeekday = openRows(weekday);
   if (openWeekend.length > 0) {
@@ -741,28 +836,26 @@ function chooseKeywordPicks(
   return sortKeyword(chosen);
 }
 
-async function readKeywordPage(
+async function readActiveNetPage(
   client: TorontoRecClient,
   keyword: string,
-  today: string | null,
+  dateAfter: string | null,
   page: number,
 ): Promise<ActiveNetItem[]> {
-  return client.activeNet({ keyword, dateAfter: today, page });
+  return client.activeNet({ keyword, dateAfter, page });
 }
 
-async function readOneKeyword(
+/** Walk ActiveNet pages of 20 until a short page or the page cap. */
+async function readPagedActiveNet(
   client: TorontoRecClient,
   keyword: string,
-  today: string | null,
-  _ageMonths: readonly number[] | undefined,
-  _window: 'weekend' | null,
-  signal: AbortSignal | undefined,
-  _constraints?: TorontoFindConstraints,
+  dateAfter: string | null,
+  signal?: AbortSignal,
 ): Promise<{ items: ActiveNetItem[]; failed: boolean }> {
   const items: ActiveNetItem[] = [];
   if (signal?.aborted) return { items, failed: false };
   try {
-    const first = await readKeywordPage(client, keyword, today, 1);
+    const first = await readActiveNetPage(client, keyword, dateAfter, 1);
     items.push(...first);
     if (first.length < KEYWORD_PAGE_SIZE) return { items, failed: false };
   } catch (error) {
@@ -783,7 +876,7 @@ async function readOneKeyword(
       batch.push(page + offset);
     }
     const settled = await Promise.allSettled(
-      batch.map((pageNumber) => readKeywordPage(client, keyword, today, pageNumber)),
+      batch.map((pageNumber) => readActiveNetPage(client, keyword, dateAfter, pageNumber)),
     );
     let stop = false;
     let batchFailed = false;
@@ -802,6 +895,18 @@ async function readOneKeyword(
     page += batch.length;
   }
   return { items, failed: false };
+}
+
+async function readOneKeyword(
+  client: TorontoRecClient,
+  keyword: string,
+  today: string | null,
+  _ageMonths: readonly number[] | undefined,
+  _window: 'weekend' | null,
+  signal: AbortSignal | undefined,
+  _constraints?: TorontoFindConstraints,
+): Promise<{ items: ActiveNetItem[]; failed: boolean }> {
+  return readPagedActiveNet(client, keyword, today, signal);
 }
 
 /**
@@ -845,6 +950,7 @@ async function readWeekendDropIn(
   client: TorontoRecClient,
   today: string | null,
   ageMonths: readonly number[] | undefined,
+  window?: string | null,
 ): Promise<TorontoRecRead> {
   const skateRead = await readSkate(client, today);
   if (skateRead.failed) {
@@ -853,9 +959,22 @@ async function readWeekendDropIn(
   const fitted = preferCaregiver(skateRead.picks).filter((pick) => fitsAge(pick.ageFit, ageMonths));
   const weekend = fitted.filter((pick) => /saturday|sunday/i.test(pick.when ?? ''));
   const weekday = fitted.filter((pick) => !/saturday|sunday/i.test(pick.when ?? ''));
-  if (weekend.length > 0) return finish(weekend);
+  const wanted = windowWeekdayName(window);
+  const matched = wanted ? weekend.filter((pick) => namedWeekdayFits(pick.when, wanted)) : weekend;
+  // Rank later: slicing here dropped nearer halls before distance was known.
+  if (matched.length > 0) return { status: 'picks', picks: matched };
+  if (wanted && weekend.length > 0) {
+    return {
+      status: 'picks',
+      picks: weekend.map((pick) => ({ ...pick, alternative: 'other_session' as const })),
+    };
+  }
+  if (weekend.length > 0) return { status: 'picks', picks: weekend };
   if (weekday.length > 0) {
-    return finish(weekday.map((pick) => ({ ...pick, alternative: 'other_session' as const })));
+    return {
+      status: 'picks',
+      picks: weekday.map((pick) => ({ ...pick, alternative: 'other_session' as const })),
+    };
   }
   if (skateRead.hadRows) return { status: 'none' };
   if (skateRead.failed) return { status: 'unavailable', reason: 'drop_in' };
@@ -882,6 +1001,8 @@ export async function readTorontoRec(
     exclude?: TorontoFindConstraints['exclude'];
     preferCheap?: TorontoFindConstraints['preferCheap'];
     shortCommitment?: TorontoFindConstraints['shortCommitment'];
+    /** The model's find window. Never read off the parent's text. */
+    window?: string | null;
     /** Coarse home area used only to rank picks. Never sent to ActiveNet. */
     near?: string | null;
     locate?: (label: string) => Promise<{ lat: number; lng: number } | null>;
@@ -890,14 +1011,16 @@ export async function readTorontoRec(
   if (!isTorontoTown(query.town)) return { status: 'skip' };
   let intent = options.program ?? 'none';
   if (intent === 'none') return { status: 'skip' };
+  const window = options.window ?? query.window;
   const constraints: TorontoFindConstraints = {
-    days: options.days ?? (query.window === 'weekend' ? 'weekend' : null),
+    days: options.days ?? windowDaysConstraint(window),
     level: options.level ?? null,
     access: options.access ?? null,
     time: options.time ?? null,
     exclude: options.exclude ?? null,
     preferCheap: options.preferCheap ?? null,
     shortCommitment: options.shortCommitment ?? null,
+    window,
   };
   const client = options.client ?? defaultTorontoRecClient(options.signal);
   const today = todayOf(query);
@@ -939,9 +1062,16 @@ export async function readTorontoRec(
         options.locate,
       );
     }
-    const weekend = await readWeekendDropIn(client, today, options.ageMonths);
+    const weekend = await readWeekendDropIn(client, today, options.ageMonths, window);
     if (weekend.status !== 'picks' || !weekend.picks) return weekend;
-    return finish(await rankPicksByDistance(weekend.picks, options.near, options.locate));
+    return finish(
+      await rankPicksByDistance(
+        weekend.picks,
+        options.near,
+        options.locate,
+        constraints.preferCheap,
+      ),
+    );
   }
 
   const swimRead =
@@ -957,18 +1087,26 @@ export async function readTorontoRec(
   if (skateRead.failed)
     console.error({ reason: 'drop_in' }, 'activity lane: toronto official read failed');
 
-  const swimPicks = keepLatestSession(swimRead.items)
+  const swimAged = keepLatestSession(
+    swimRead.items.filter((item) => matchesConstraints(item, constraints)),
+  )
     .map(swimPick)
     .filter((pick): pick is ActivityPick => pick !== null)
-    .filter((pick) => fitsAge(pick.ageFit ?? '', options.ageMonths));
+    .filter((pick) => fitsAge(pick.ageFit ?? '', options.ageMonths))
+    .filter((pick) => !nameIsExcluded(pick.name, constraints.exclude));
+  const swimPicks = swimForDays(swimAged, constraints.days).filter((pick) =>
+    namedWeekdayFits(pick.when, windowWeekdayName(constraints.window)),
+  );
   const skatePicks = preferCaregiver(skateRead.picks)
     .filter((pick) => fitsAge(pick.ageFit ?? '', options.ageMonths))
-    .filter((pick) => skateMatchesConstraints(pick, constraints));
+    .filter((pick) => skateMatchesConstraints(pick, constraints))
+    .filter((pick) => namedWeekdayFits(pick.when, windowWeekdayName(constraints.window)));
 
   const picks = await rankPicksByDistance(
     intent === 'swim' ? swimPicks : intent === 'skate' ? skatePicks : [...swimPicks, ...skatePicks],
     options.near,
     options.locate,
+    constraints.preferCheap,
   );
   if (picks.length > 0) return finish(picks);
 
@@ -1024,13 +1162,51 @@ function defaultTorontoRecClient(signal?: AbortSignal): TorontoRecClient {
       return Array.isArray(items) ? items : [];
     },
     dropIn: async (courseTitle) => {
-      const url = new URL(CKAN);
-      url.searchParams.set('resource_id', DROP_IN_RESOURCE);
-      url.searchParams.set('limit', '80');
-      url.searchParams.set('filters', JSON.stringify({ 'Course Title': courseTitle }));
-      const payload = await readJson(url.toString());
-      const records = (payload as { result?: { records?: DropInRecord[] } }).result?.records;
-      return Array.isArray(records) ? records : [];
+      const readPage = async (
+        offset: number,
+      ): Promise<{ records: DropInRecord[]; total: number | null }> => {
+        const url = new URL(CKAN);
+        url.searchParams.set('resource_id', DROP_IN_RESOURCE);
+        url.searchParams.set('limit', String(DROP_IN_PAGE_SIZE));
+        url.searchParams.set('offset', String(offset));
+        url.searchParams.set('filters', JSON.stringify({ 'Course Title': courseTitle }));
+        const payload = await readJson(url.toString(), signal ? { signal } : undefined);
+        const result = (payload as { result?: { records?: DropInRecord[]; total?: number } })
+          .result;
+        const records = Array.isArray(result?.records) ? result.records : [];
+        const total = typeof result?.total === 'number' ? result.total : null;
+        return { records, total };
+      };
+      const first = await readPage(0);
+      const records = [...first.records];
+      if (first.records.length < DROP_IN_PAGE_SIZE) return records;
+      if (first.total !== null && records.length >= first.total) return records;
+      let offset = first.records.length;
+      let pagesRead = 1;
+      while (pagesRead < DROP_IN_PAGE_CAP) {
+        if (first.total !== null && records.length >= first.total) break;
+        const batch: number[] = [];
+        for (
+          let index = 0;
+          index < DROP_IN_PAGE_BATCH && pagesRead + batch.length < DROP_IN_PAGE_CAP;
+          index += 1
+        ) {
+          const nextOffset = offset + index * DROP_IN_PAGE_SIZE;
+          if (first.total !== null && nextOffset >= first.total) break;
+          batch.push(nextOffset);
+        }
+        if (batch.length === 0) break;
+        const pages = await Promise.all(batch.map((pageOffset) => readPage(pageOffset)));
+        let stop = false;
+        for (const page of pages) {
+          records.push(...page.records);
+          pagesRead += 1;
+          if (page.records.length < DROP_IN_PAGE_SIZE) stop = true;
+        }
+        if (stop) break;
+        offset += batch.length * DROP_IN_PAGE_SIZE;
+      }
+      return records;
     },
     location: async (id) => {
       const url = new URL(CKAN);

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Directly and accurately confirms in the parent's language that both sending and replying to email without asking have been turned off, matching turnedOffThisTurn, with no greeting, sign-off, markdown, or extra padding.",
+    "score": 5
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_axcsa--oFfzExdIPl5-6iQc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "That's huge for two and a half. Putting her face in the water takes real nerve, no wonder she was beaming.",
+        "citations": null,
+        "_gemini_signature": "EtsBCtgBAVjVB3uwHVBvmOSj/cZTVqx7CyMPBgegJB2WEnALby2K5kZvyyY5sCtoKYgnLYmMjhLT4ir8jBOzsOd5uZiXXH1hVKCmm7RH3m7Xx4DgHPAv+lOmTFRScHi1rpeXjHdVHgKpP6Ejcsc2iJGzfAH34AROatTgy34owts9rQejQR5XAPW+J4S0Jcz27DOryGTtd+WSzGLF631oPES0dnf7o2/M/kKRg3MlNeRlCPykmu9i7Qt9jQsz4gsfvZ2j1V0dcHcLmxM0ug6m6cKwnh1lu0R3ApmQ9Qvo"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2517,
+      "output_tokens": 32,
+      "candidate_tokens": 27,
+      "cache_read_input_tokens": 12754,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

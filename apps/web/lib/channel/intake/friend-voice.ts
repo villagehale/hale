@@ -2,6 +2,7 @@ import type { AgentClient, LaneConfig } from '@hale/agent';
 import { BEDROCK_FAILOVER_TIMEOUT_MS, HAIKU_MODEL, SPARSE_CACHE_TTL, pickLane } from '@hale/agent';
 import { z } from 'zod';
 import {
+  packSentencesWhole,
   sentencePieces as modelSentences,
   splitBlankLineBubbles,
   splitSentencesToBubbles,
@@ -28,7 +29,7 @@ import {
   loadOnboardingFriendSkill,
 } from '~/lib/cron/skill';
 import { absoluteHttpsUrl } from '~/lib/format/http-url';
-import { asHandsetReads, linksOutside, noteLinkGate } from '~/lib/format/link-shape';
+import { asHandsetReads, hasLinkShape, linksOutside, noteLinkGate } from '~/lib/format/link-shape';
 import { isWithinQuietHours } from '~/lib/loop/prefs';
 import { findInventedFacts } from '~/lib/loop/voice/facts-lint';
 import { postOpsSlack } from '~/lib/monitoring/ops-slack';
@@ -332,8 +333,10 @@ export interface FriendVoiceInput {
    * turns keep their prompt bytes. `empty` is a catalog read that fit nobody.
    */
   search?: { ran: boolean; empty: boolean; unavailable?: boolean };
-  /** The search is still owed. The reply says so and does not claim a result. */
+  /** The search is still owed. The reply gives a concrete next step and does not claim a result. */
   findPending?: boolean;
+  /** Neighbourhood or part of the city they named. Absent when they named none. */
+  findArea?: string | null;
   /** year = the kids' year header. week = numbered lines only. */
   listKind: FriendListKind;
   /** The map's groups, on find_show. Lines here are the same as findLines, grouped. */
@@ -632,6 +635,11 @@ export interface FriendComposed {
   deniesOpeningDate?: boolean;
   /** True only when this reply says nothing is available for what they asked. */
   saysNothing?: boolean;
+  /**
+   * True only when they asked what Hale itself costs. A class or camp price is
+   * not that. Omitted means the model did not say.
+   */
+  asksHalePrice?: boolean;
 }
 
 export type OfferedConnector = 'gmail' | 'calendar';
@@ -807,6 +815,13 @@ type JudgeOptions = Omit<SpeakOptions, 'linkFollows'> & {
   deniesOpeningDate?: boolean;
   /** The model says this reply claims nothing is available. */
   saysNothing?: boolean;
+  /** True only when they asked what Hale itself costs. */
+  asksHalePrice?: boolean;
+  /**
+   * Last try of an unpriced find answer. The model's sentence still goes out,
+   * and the send places that find's class page. Earlier tries still retry.
+   */
+  allowUnpricedSend?: boolean;
 };
 
 const childSchema = z.object({
@@ -1044,13 +1059,14 @@ const replyFields = z.object({
   handOff: z.string().nullable().optional().catch(undefined),
   findAsk: z.string().nullable().optional().catch(undefined),
   findKeywords: z.array(z.string()).optional().catch(undefined),
-  findWindow: z.enum(['weekend']).nullable().optional().catch(undefined),
+  findWindow: z.string().nullable().optional().catch(undefined),
   watchRef: z.string().nullable().optional().catch(undefined),
   findArea: z.string().nullable().optional().catch(undefined),
   findExclude: z.array(z.string()).optional().catch(undefined),
   findPreferCheap: z.boolean().optional().catch(undefined),
   findShortCommitment: z.boolean().optional().catch(undefined),
   saysNothing: z.boolean().optional().catch(undefined),
+  asksHalePrice: z.boolean().optional().catch(undefined),
   // Optional with no default, so a turn whose tool has no such field still parses.
   deniesOpeningDate: z.boolean().optional(),
   // The Google ask. Empty when they did not ask. Omitted on a dark tool value.
@@ -1516,6 +1532,9 @@ export const KAT_BUBBLE_MAX = 160;
 /** A kat-walk reply is cut into bubbles of about this many characters, at sentence ends. */
 export const KAT_BUBBLE_SOFT = 80;
 
+/** A sentence stays whole through this length. Past it, the break is a space. */
+export const KAT_BUBBLE_HOLD = 120;
+
 const KAT_WALK_FIELDS = [
   'droppedAsk',
   'privacyScript',
@@ -1603,8 +1622,13 @@ const THREAD_V2_FIELDS_JSON = {
   },
   findWindow: {
     type: ['string', 'null'],
-    enum: ['weekend', null],
-    description: 'weekend when they want this weekend or anything this weekend. Null otherwise.',
+    description:
+      'weekend when they want this weekend. A weekday they named, such as sunday. A month or season they named, such as july or summer. Null otherwise.',
+  },
+  asksHalePrice: {
+    type: 'boolean',
+    description:
+      'True only when they asked what Hale itself costs. A class or camp price is not that. False otherwise.',
   },
   watchRef: {
     type: ['string', 'null'],
@@ -1621,7 +1645,7 @@ const THREAD_V2_FIELDS_JSON = {
     items: { type: 'string' },
     maxItems: 3,
     description:
-      'Catalog words to leave out of the find, such as a style they already tried. Empty when they named none.',
+      'A style they already tried, or a class they declined, including a digit in the class name. Empty when they named none.',
   },
   findPreferCheap: {
     type: 'boolean',
@@ -1768,6 +1792,9 @@ const FLEX_QUESTION_STEPS = new Set<FriendStep>(['name_reply']);
 
 /** Steps where the model may say "this link": the real URL follows. `google` is VIL-721's one link. */
 const LINK_STEPS = new Set<FriendStep>(['calendar', 'email', 'google']);
+
+/** After a no, these steps still make no new connect or group-chat offer. */
+const HOLD_OFFER_STEPS = new Set<FriendStep>(['calendar', 'email', 'google', 'coparent']);
 
 export function turnsFromTranscript(
   transcript: readonly {
@@ -2012,16 +2039,13 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
   const missing = rawMissing ? rawMissing.filter((item) => !closed.includes(item)) : null;
   // Lines carry their number, so an add points at the line the parent meant and
   // not at a zero-based array position.
-  const numbered = input.findLines.map((text, index) => ({
-    n: index + 1,
-    text,
-  }));
+  const numbered = input.findLines.map((text, index) => numberedFindLine(text, index + 1));
   let from = 0;
   const groups = input.findGroups
     ? input.findGroups.map((group) => {
         const lines = group.lines.map((text) => {
           from += 1;
-          return { n: from, text };
+          return numberedFindLine(text, from);
         });
         return { category: group.category, lines };
       })
@@ -2055,7 +2079,8 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
     ...(intakeKatWalkEnabled() && closed.length > 0 ? { closed } : {}),
     ...(intakeKatWalkEnabled() && input.lastAsk ? { lastAsk: input.lastAsk } : {}),
     ...(intakeKatWalkEnabled() && input.holdOffers === true ? { holdOffers: true } : {}),
-    // A lone name is the kids' name, even while the checklist still has the place first.
+    // A lone word may be the kids' name, even while the checklist still has the place first.
+    // A greeting is not a name. Any other lone word is kept as the child's name.
     // Lit, `answering` is the thing this step (and Hale's last ask) is about, even when
     // an earlier optional item is still in `missing`. Dark keeps missing[0] so a
     // recorded prompt keeps its bytes.
@@ -2067,7 +2092,7 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
           ? (itemForStep(input.step) ?? missing?.[0] ?? null)
           : (missing?.[0] ?? null),
     reading: offered
-      ? `parentWords is the child's name (${offered}). Keep it in children. Say it back. Do not ask the city or the ages again.`
+      ? `parentWords is one word (${offered}). If it is a greeting, it is not a child's name. Otherwise it is the child's name, including an unusual name: keep it in children and say it back. Do not ask the city or the ages again. Do not ask what to call them again if you already asked.`
       : readingForModel(input),
     // Lit, a field named `next` is spoken as "Next up". The same item rides as
     // `alsoOpen`, after `answering`. Dark keeps `next` so a recorded prompt keeps its bytes.
@@ -2084,6 +2109,7 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
       : { next: ASKS_NOTHING.has(input.step) ? null : (missing?.[1] ?? null) }),
     facts: {
       placeLabel: input.placeLabel,
+      ...(input.findArea ? { findArea: input.findArea } : {}),
       // The town a ZIP is. Absent when this message has no ZIP, so other turns keep their bytes.
       ...(input.zipTown ? { zipTown: input.zipTown } : {}),
       ...(input.placeAmbiguous ? { placeAmbiguous: true } : {}),
@@ -2177,9 +2203,10 @@ const PLAIN_YES =
 const NOT_A_NAME = /^(?:no|nope|nah|hi|hey|hello)$/i;
 
 /**
- * VIL-948. A whole message that is one name, while the kids' names are still open.
- * "Yes" and a greeting are not names. Dark, and once the kids are named, this is null
- * so the context keeps its bytes.
+ * VIL-948. A whole message that is one word, while the kids' names are still open.
+ * The model decides whether that word is a name. "Yes" and a short English greeting
+ * already on the existing list are not offered. Dark, and once the kids are named,
+ * this is null so the context keeps its bytes.
  */
 export function offeredKidName(
   input: Pick<FriendVoiceInput, 'parentWords'> & {
@@ -2646,6 +2673,26 @@ function syncedFactSlots(input: FriendVoiceInput): string[] {
 }
 
 /**
+ * A find line as the model sees it. The line's ref is lifted beside n, so
+ * the square-bracket citation copies the ref and not the line number, which
+ * reached parents as "[3]". A line with no ref keeps its earlier shape.
+ */
+export function numberedFindLine(text: string, n: number): { n: number; ref?: string; text: string } {
+  const trimmed = text.trim();
+  if (trimmed.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(trimmed) as { ref?: unknown };
+      if (typeof parsed.ref === 'string' && /^link-[0-9a-f]{6}$/i.test(parsed.ref)) {
+        return { n, ref: parsed.ref, text };
+      }
+    } catch {
+      // Not fields; the line is shown as written.
+    }
+  }
+  return { n, text };
+}
+
+/**
  * Activities wait until ages are known. A week list is never the ages ask.
  */
 export function friendWeekAction(agesKnown: boolean, _lineCount: number): 'skip' | 'ask_ages' {
@@ -2794,6 +2841,18 @@ export function assembleFriendBody(
 function questionMarks(text: string): number {
   const prose = text.replace(/https?:\/\/\S+/g, '');
   return [...prose].filter((char) => QUESTION_MARKS.has(char)).length;
+}
+
+/** The parent wrote a question mark. The model's parentQuestion flag can miss a real ask. */
+function parentWordsAsk(words: string): boolean {
+  return questionMarks(words) > 0;
+}
+
+function parentAskedThisTurn(
+  input: Pick<FriendVoiceInput, 'parentWords'>,
+  parentAsked: boolean | undefined,
+): boolean {
+  return parentAsked === true || parentWordsAsk(input.parentWords);
 }
 
 function questionsBeyondFacts(body: string, facts: readonly string[]): number {
@@ -3131,6 +3190,70 @@ export function googleAnswerMiss(
   return null;
 }
 
+function findLineFields(line: string): { name?: string; price?: string; ref?: string } {
+  const trimmed = line.trim();
+  if (!trimmed.startsWith('{')) return {};
+  try {
+    const parsed = JSON.parse(trimmed) as { name?: unknown; price?: unknown; ref?: unknown };
+    return {
+      ...(typeof parsed.name === 'string' ? { name: parsed.name } : {}),
+      ...(typeof parsed.price === 'string' ? { price: parsed.price } : {}),
+      ...(typeof parsed.ref === 'string' ? { ref: parsed.ref } : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
+function findLinesHaveNoPrice(lines: readonly string[]): boolean {
+  if (lines.length === 0) return false;
+  return lines.every((line) => {
+    const price = findLineFields(line).price?.trim() ?? '';
+    return price.length === 0;
+  });
+}
+
+const FIND_REF_CITE = /\[\s*(link-[0-9a-f]{6})\s*\]/gi;
+
+function citesFindRef(body: string, lines: readonly string[]): boolean {
+  const refs = new Set(
+    lines
+      .map((line) => findLineFields(line).ref?.toLowerCase())
+      .filter((ref): ref is string => Boolean(ref)),
+  );
+  if (refs.size === 0) return false;
+  for (const match of body.matchAll(FIND_REF_CITE)) {
+    const ref = match[1]?.toLowerCase();
+    if (ref && refs.has(ref)) return true;
+  }
+  return false;
+}
+
+function replyHasUnpricedNextStep(
+  body: string,
+  lines: readonly string[],
+  lastDitch = false,
+): boolean {
+  if (/[?\uFF1F\u061F]/u.test(body)) return true;
+  // A class name, or a ref the send has not turned into that camp's URL, is not
+  // the page. The URL itself is the next step when the reply asks nothing.
+  if (hasLinkShape(body) && lines.some((line) => Boolean(findLineFields(line).ref))) return true;
+  // Last-ditch already took the question out. The send turns a cited class ref
+  // into that camp's URL, so the ref is the page on this path only.
+  return lastDitch && citesFindRef(body, lines);
+}
+
+/** They asked, the find has no price, and the reply neither asks nor carries the class page. */
+function unpricedFindMiss(body: string, input: FriendVoiceInput, options: JudgeOptions): boolean {
+  if (!threadOnboardingV2Enabled() || options.parentAsked !== true) {
+    return false;
+  }
+  if (options.allowUnpricedSend === true) return false;
+  if (options.asksHalePrice === true) return false;
+  if (!findLinesHaveNoPrice(input.findLines)) return false;
+  return !replyHasUnpricedNextStep(body, input.findLines, options.lastDitch === true);
+}
+
 /** The answer may cross a bubble break. A question mark before it ends is asking first. */
 function answerFinishesBeforeAsk(body: string, answer: string): boolean {
   const flat = (text: string) => text.replace(/\s+/g, ' ').trim();
@@ -3175,17 +3298,26 @@ export function judgeFriendReply(
   }
   const receipt =
     (options.yesToLink === true && LINK_STEPS.has(input.step)) || options.scheduleRecorded === true;
+  const parentAskedNow = parentAskedThisTurn(input, options.parentAsked);
   const answerFirst =
     (intakeKatWalkEnabled() || threadOnboardingV2Enabled()) && options.parentAsked === true;
-  const closedThis = intakeKatWalkEnabled() && options.closedThis === true;
-  const lastDitch = intakeKatWalkEnabled() && options.lastDitch === true;
+  // A later question is not the decline. closedThis stays for the no itself.
+  const closedThis = intakeKatWalkEnabled() && options.closedThis === true && !parentAskedNow;
+  // After a no, a connect step still asks nothing. A find answer may ask one next question.
+  const heldSetupAsk =
+    intakeKatWalkEnabled() &&
+    input.holdOffers === true &&
+    HOLD_OFFER_STEPS.has(input.step) &&
+    parentAskedNow;
+  const lastDitch =
+    (intakeKatWalkEnabled() || threadOnboardingV2Enabled()) && options.lastDitch === true;
   const flex =
     FLEX_QUESTION_STEPS.has(input.step) || receipt || answerFirst || input.findPending === true;
   // Lit, a receipt asks nothing. Code no longer deletes the question, so a
   // count of one is a refusal, not a trim. name_reply may still ask one or none.
   if (lastDitch) {
     // No count: the draft says something, and a re-ask was already taken out.
-  } else if (closedThis) {
+  } else if (closedThis || heldSetupAsk) {
     if ((asked ?? 0) !== 0) return { ok: false, reason: 'question', detail: 'asks_nothing' };
   } else if (fields && receipt) {
     if (asked !== 0) return { ok: false, reason: 'question', detail: 'asks_nothing' };
@@ -3242,8 +3374,22 @@ export function judgeFriendReply(
   if (input.identityAsked && !NAMES_HALE_COMPANY.test(trimmed)) {
     return { ok: false, reason: 'identity' };
   }
-  // Asked about price: Hale does not quote one, it points to the site.
-  if (
+  // A find with no price still needs a next step: a question, or the class page.
+  if (unpricedFindMiss(trimmed, input, options)) {
+    return { ok: false, reason: 'question', detail: 'unpriced_next' };
+  }
+  // Hale's own price is not quoted. A class or camp price is answered from the find.
+  // Lit, the model says whether they asked what Hale itself costs. Dark keeps the
+  // earlier parent-words check so a recorded turn stays as it was.
+  if (threadOnboardingV2Enabled()) {
+    if (
+      !ASKS_NOTHING.has(input.step) &&
+      options.asksHalePrice === true &&
+      !/villagehale\.com|\b(?:the|our) (?:web)?site\b|\bsite web\b/i.test(trimmed)
+    ) {
+      return { ok: false, reason: 'identity', detail: 'price', kinds: ['price'] };
+    }
+  } else if (
     !ASKS_NOTHING.has(input.step) &&
     /\b(?:free|cost|costs|price|pricing|pay|charge|gratuit|co[uû]te?)\b/i.test(input.parentWords) &&
     !/villagehale\.com|\b(?:the|our) (?:web)?site\b|\bsite web\b/i.test(trimmed)
@@ -4290,9 +4436,14 @@ export async function speakFriend(
                 : {}),
               ...(intakeKatWalkEnabled()
                 ? {
-                    closedThis: connectorJustClosed(capture) || input.holdOffers === true,
-                    ...(lastDitch ? { lastDitch: true } : {}),
+                    closedThis:
+                      (connectorJustClosed(capture) || input.holdOffers === true) &&
+                      !parentAskedThisTurn(input, composed.parentQuestion === true),
                   }
+                : {}),
+              ...(lastDitch ? { lastDitch: true } : {}),
+              ...(composed.asksHalePrice !== undefined
+                ? { asksHalePrice: composed.asksHalePrice }
                 : {}),
             }
           : {}),
@@ -4411,6 +4562,29 @@ export async function speakFriend(
           }
         }
       }
+      // The last try still sends the model's own unpriced answer. The send then
+      // places that find's class page when the reply asks nothing and has no URL.
+      if (
+        !judged.ok &&
+        threadOnboardingV2Enabled() &&
+        prompt === 'short' &&
+        last &&
+        judged.detail === 'unpriced_next'
+      ) {
+        const again = bubblesFor(prose);
+        if (again) {
+          const rest = judgeFriendReply(again.judgedText, judgeInput, {
+            ...judgeOptions,
+            allowUnpricedSend: true,
+          });
+          if (rest.ok) {
+            judged = rest;
+            sentProse = prose;
+            sentBubbles = again.bubbles;
+            sentText = again.judgedText;
+          }
+        }
+      }
       // The promises no row can ever back, refused here as dispatch refuses them.
       if (judged.ok && claimsNoLedgerCanBack(sentText).length > 0) {
         noteRefusal({ reason: 'unbacked_claim', step: input.step, prompt }, 'unusable');
@@ -4423,6 +4597,7 @@ export async function speakFriend(
       // The judge refuses a bubble past the cap. Ask once for shorter bubbles.
       // A rewrite that is still over, or a last draft, is split at the model's
       // own sentences and judged again. Nothing is added or dropped.
+      let lengthSettledHere = false;
       if (!judged.ok && judged.reason === 'topic' && judged.detail === 'bubble_length') {
         const askedLength = (input.retry?.problem ?? '').includes('about 80 characters');
         if (askedLength || last) {
@@ -4434,6 +4609,7 @@ export async function speakFriend(
               lengthSettled: true,
             });
             if (rejudged.ok) {
+              lengthSettledHere = true;
               judged = rejudged;
               sentProse = settled.text;
               sentBubbles = again.bubbles;
@@ -4450,7 +4626,7 @@ export async function speakFriend(
           input.step !== 'find_show' &&
           splitBlankLineBubbles(sentProse).some((bubble) => bubble.length > LIT_WALK_BUBBLE_MAX);
         const askedLength = (input.retry?.problem ?? '').includes('about 80 characters');
-        if (overCap && !askedLength && !last) {
+        if (overCap && !askedLength && !last && !lengthSettledHere) {
           const closedSchedule = capture.scheduleDone && capture.scheduleAdds.length === 0;
           const problem = retryProblem(
             'topic',
@@ -4697,9 +4873,20 @@ export async function speakFriend(
     first.fail === 'unusable' && !holdAsk ? advancedInput(input, first.capture) : null;
   const retryBase = advanced?.input ?? input;
   const nextStep = judgeInputFor(retryBase, first.capture).step;
-  const askNote = holdAsk
-    ? ''
-    : declinedName
+  // A length rewrite keeps the draft's own question. Told the step's next
+  // question too, a find answer that ran a few characters long came back
+  // asking the child's name instead.
+  const lengthOnly =
+    threadOnboardingV2Enabled() &&
+    (first.retry?.problem ?? '').includes('about 80 characters') &&
+    retryBase.findLines.length > 0;
+  const activitiesAgainRetry = (first.retry?.problem ?? '').startsWith(
+    'You already asked what activities',
+  );
+  const askNote =
+    holdAsk || lengthOnly || activitiesAgainRetry
+      ? ''
+      : declinedName
       ? ` Then ask the next thing the way a friend would, in one short line. If that is email, ask about school and camp email, not a setup step. ${intakeKatWalkEnabled() ? 'Write it plainly, in your own words.' : 'Do not say next, next up, or to start.'} Do not describe what you see, read, or keep.`
       : heldName
         ? ''
@@ -4823,22 +5010,12 @@ function replyAsksCityAndAges(reply: string): boolean {
   return /\bcity\b|\btown\b/i.test(reply) && /\bhow old\b|\bages?\b/i.test(reply);
 }
 
-function heldOfferedName(composed: FriendComposed, name: string): boolean {
-  const want = foldMessage(name);
-  // The tool capture stays unknown until this shape check. A name that does not
-  // pass it was not kept.
-  const capture = acceptOnboardingCapture(composed.capture);
-  const parent = capture.parentName ? foldMessage(capture.parentName) : '';
-  if (parent === want) return true;
-  return capture.children.some((child) => child.name != null && foldMessage(child.name) === want);
-}
-
 export function friendReadProblem(
   input: FriendVoiceInput,
   composed: FriendComposed,
 ): 'argued_name' | 'reasked' | 'expecting_age' | 'zip_unreacted' | 'postal_opener' | null {
-  const offered = offeredKidName(input);
-  if (offered && !heldOfferedName(composed, offered)) return 'argued_name';
+  // The model decides whether a lone word is a child's name. A greeting is not
+  // forced into children. Retry only when the draft itself says a name is not a name.
   if (composed.arguedName === true) return 'argued_name';
   const prior = [...input.recentTurns].reverse().find((turn) => turn.role === 'hale');
   if (
@@ -5001,7 +5178,7 @@ function splitLongBubbles(composed: FriendComposed, max: number = KAT_BUBBLE_MAX
       .filter((line) => line.length > 0);
     const pieces = lines.flatMap((line) => {
       if (line.length <= max) return [line];
-      const packed = bubblesWithin(line, max);
+      const packed = packSentencesWhole(line, KAT_BUBBLE_HOLD) ?? bubblesWithin(line, max);
       return packed
         .split(/\n\n/u)
         .map((piece) => piece.trim())
@@ -5047,8 +5224,8 @@ export function retryProblem(
     case 'argued_name': {
       const name = input ? offeredKidName(input) : null;
       return name
-        ? `Accept the name they gave (${name}), the first time, whatever it is. Put it in children. Say it back. Do not ask the city or the ages again. Never say it is not a name. Write the reply again.`
-        : 'Accept the name they gave, the first time, whatever it is. Never say it is not a name. Write the reply again.';
+        ? `parentWords is one word (${name}). If it is a greeting, it is not a name. Otherwise accept it the first time, including an unusual name, and put it in children. Say it back. Do not ask the city or the ages again. Write the reply again.`
+        : 'If they gave a child\'s name, accept it the first time, including an unusual name. A greeting is not a name. Write the reply again.';
     }
     case 'reasked': {
       const again =
@@ -5129,6 +5306,9 @@ export function retryProblem(
       if (detail === 'needs_next') {
         return 'This reply asks nothing, and a search just ran. End with exactly one question: the listing, a nearby age, another part of the city, or another session. Set asksCount to 1. Write it again.';
       }
+      if (detail === 'unpriced_next') {
+        return 'They asked the price, and the find line has no price. Say that, and give the closest real next step: put that class ref in square brackets, or ask one question. Do not stall, and do not send them to villagehale.com. Write it again.';
+      }
       if (detail === 'asks_nothing') {
         if (threadOnboardingV2Enabled() && input?.step === 'google') {
           return 'They said yes to the Google link. One bubble, no question mark. Set asks false, connectGoogle true, and connectorsOffered to gmail and calendar. The words "the link" come before "above". Do not ask about reminders or a next step.';
@@ -5197,7 +5377,9 @@ export function retryProblem(
         : 'It mentioned a link that does not go with this message. Do not mention a link.';
     case 'identity':
       return detail === 'price'
-        ? 'They asked about price: say in a clause that villagehale.com has the details, including price. Never say it is free or quote a price.'
+        ? threadOnboardingV2Enabled()
+          ? 'They asked what Hale itself costs. Do not quote a Hale price. Say villagehale.com has those details. A class or camp price is not this: say the price from the find line when it is there, and when it is not, say that and give the closest real next step. Write it again.'
+          : 'They asked about price: say in a clause that villagehale.com has the details, including price. Never say it is free or quote a price.'
         : detail === 'unknown_name'
           ? 'unknown_name'
           : 'You are Hale; talk to the parent, never about them by name, and never call yourself by their name. When they asked who this is, name the company from facts.identity.';
@@ -5386,7 +5568,7 @@ export function settleLitWalkReply(reply: string): { text: string; settled: bool
   if (!threadOnboardingV2Enabled()) return { text: reply, settled: false };
   const over = splitBlankLineBubbles(reply).some((bubble) => bubble.length > LIT_WALK_BUBBLE_MAX);
   if (!over) return { text: reply, settled: false };
-  return { text: bubblesWithin(reply, LIT_WALK_BUBBLE_MAX), settled: true };
+  return { text: packSentencesWhole(reply, KAT_BUBBLE_HOLD) ?? reply, settled: true };
 }
 
 /**
@@ -5764,7 +5946,7 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
       ...(value.handOff !== undefined ? { handOff: value.handOff } : {}),
       ...(typeof value.findAsk === 'string' ? { findAsk: value.findAsk } : {}),
       ...(Array.isArray(value.findKeywords) ? { findKeywords: value.findKeywords } : {}),
-      ...(value.findWindow === 'weekend' ? { findWindow: 'weekend' as const } : {}),
+      ...(typeof value.findWindow === 'string' ? { findWindow: value.findWindow } : {}),
       ...(typeof value.watchRef === 'string' ? { watchRef: value.watchRef } : {}),
       ...(typeof value.findArea === 'string' ? { findArea: value.findArea } : {}),
       ...(Array.isArray(value.findExclude) ? { findExclude: value.findExclude } : {}),
@@ -5807,6 +5989,7 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
       ? { deniesOpeningDate: value.deniesOpeningDate }
       : {}),
     ...(value.saysNothing === true ? { saysNothing: true } : {}),
+    ...(value.asksHalePrice !== undefined ? { asksHalePrice: value.asksHalePrice } : {}),
     ...(value.asksActivities !== undefined ? { asksActivities: value.asksActivities } : {}),
     ...(value.wantsLinks !== undefined ? { wantsLinks: value.wantsLinks } : {}),
     ...(value.signupAsk !== undefined ? { signupAsk: value.signupAsk } : {}),

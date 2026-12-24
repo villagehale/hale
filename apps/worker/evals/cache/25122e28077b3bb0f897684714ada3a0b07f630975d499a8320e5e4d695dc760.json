@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Accurately recalls Saturday's scheduled Soccer practice with time and location, offers the verified activity whole with exact title, venue, day, and its appended URL, avoids mentioning the unverified count or making an unbacked promise, and keeps the message concise with no greeting, sign-off, or markdown.",
+    "score": 5
+  }
+}

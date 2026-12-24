@@ -1,0 +1,32 @@
+{
+  "response": {
+    "id": "msg_gem_jxcsa-6XKaGHytMPofaA-QM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_8422245490507079466",
+        "name": "lookup_week",
+        "input": {
+          "weekOffset": 0
+        },
+        "_gemini_signature": "ErAJCq0JAVjVB3uXVJFvkOmoJpRtmjS8t4SkIbkLTGnptVFEyUlScIH3NxzdlF+twxMD13yoJ8vNWLfO6jpL3E1PYFg9fkhvH/wie+z/yph3w848g7AbaKJq1z32H8jUsARfPylQePSM/RBPdqU1YXCdcOefNF/iTKmNtVqXb/g1bv3reG5ROgi2D/Cg4n/6JqAC4effTVEtCNfhf/5Z7NtEXolkMDXd5fSk8Fp0+IMltIOzp6OsK7gqbri2jcXwcl955mSsyX6nsI8iL+3d4kl4ceDtXcojRT7H5a7kxCvGTJct4TjqB2pObDfasTpluDyv1Aoj1IT4KkmwSwfBvZggve9IDeE6KehPtCC3k3OyggnDs5kKqMSZV0qkuXThVQ32LhtrezpE3Kq4pbnmJ94CG7dvw2TpUkaEqmQ43xBD08KvEVI1s550ljwXyDGYOuM4j1tLvZcTehaV6XdUfH7wkhCCBTiasRiYoLt0Zx1KLP2KOSYkSCP/FN8hidTwy2F77fuaYCNvkzR8kcNZ/W5Choa2UHNcmUVruNXb6hQmtMle09z/wbHPZdrYmM6l3etliAkeZVWM3oV87Z6QsnAquEDHrW1Lj9yS8o77ElSoXaDEdCEc15kgKKXghOKVz1WJB+3wiXM8hd08kv8ou1VQtaU+iFXQIQKiyYKKymfUUdXviGrbzUUuMFpy3hZ3aKVwP+iLdOOmATA0byDW4FuTTSgWnUOieXMapeH2TR9OWYFj1HmrHv0liVHW7nHwE7znT9cJPC6ZShAMWE3TYI48uszCF2DbhAsjWogqxM5067IzyA3d0cxcFjio/rDQsfUD7CIniLrIizO1cAoGGPV8HtXs+9wSAdFkfAOh+73u1+K2C9eXiXL/hS8vnE5WVqufDEBLPisV7Krab084I4T5zQRoFlrozgDZ6Eo9dy9E7iDUceSDcStrO/0fb7ypEzpnoxj78k2sT6wZLpMcmfCIczdiURKUaN//b0wnfelC/co8cCpnvzghvh0WPic//yTHqjsS/0Bx2KLsscK9lG1WSPwT0MHiPk6BobCsk1rr+J/7Iz0UFPXHDgs0SUIatH+j0Haxxt+w9TL64kAILrEouYGc1GMmWHq2YchLEl5K4dYsniKCkdi3Nik60kZ+hsNd24Rlk16i6zEzWJBj5Jk6MnBPOn958Cv2wyr/bxbacuUcbFTW9iWbT8F5g8UViSXzUe7KpLaxxT4tq0xtr0vc8yxHfAwGvkSIfAvbIV30LeV9iS2o0rZH3Q38+c0tRGHKI31aiXH9SptJNJ+wY2cekLmJWQDg235Vw9X4wk0Rq9xoy+qnPIVhKdE4Up0p0eLrVuCDHWXhvfEmDM6zODOJbyVISQKcfPSf4kKKL5sOQ7Wnzl6HM6l05v8vdv2EiLjZgeHFS3VyEMgc0KUujujrBUNf/owTUHkqC8hthGGYvCjl2pUPCjxHdJBPyXXRibwikKA4l7sArtvH8Mwg6V9nQu3NmLosMePEJzC3EFtZE2ADFAnERyxhS8maqq3bH8dO13/ock8XuCtRaNGCiRcSHFfSLjsL8SKO7JS5Tl7uld+rIiIMI+zTUUyFmsyZ2xi6"
+      }
+    ],
+    "usage": {
+      "input_tokens": 15019,
+      "output_tokens": 301,
+      "candidate_tokens": 18,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

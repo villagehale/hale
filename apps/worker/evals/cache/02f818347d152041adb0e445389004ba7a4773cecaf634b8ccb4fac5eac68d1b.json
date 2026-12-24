@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_JeAra8DlGvu5xdIP7b3a8Qw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Parent and tot swim, Gellert Community Centre runs Tuesdays and Thursdays at 6pm for 6 months to 3, and has 3 spots left. [link-a93d02]\n\nPreschool swim, Mold-Masters SportsPlex is Wednesdays at 5:30pm for ages 2 to 4, and is currently full with a waitlist open. [link-f41e4b]",
+        "citations": null,
+        "_gemini_signature": "Ev0PCvoPAVjVB3tPpf01rLwQYJizrJuRwKYjgBVYCxm6a/DCM4uVm7XZ5HJPYFTEIaeUeQT7qd5u8PIDPSz+QI0nABQE6dDtpN5wliM33W/lub+ynzUDoDWDIGUfiR/YSCMeHBopV0K5KCaStsZzwFOGEDlwkjubrzSJq4kyDHBiug+ifBXGDP9KFdV9SUr1/6Y4bETbDncoJRI8iMtXpOSVaNtMDfdq4WB0kocrsB1iorev4Iv1f/s275nFwtzJPt5zZio2zz0LVbLndrN+H/Bqa5dLZ1+IOoxWbJximrMBiWbQcy21EmBSlN/vtLtam7CGERYVwNTT/HyXHC6jJq+gDRrXrRGQ1gQ6ntrZQKWjsaIXhOFUqNcL0yD8Wl3kLmBzQA5Wddyc6qSsLWUN68KQxXVOy5DVUI5LSBkVp+9NLwuVjUiEjMt2IjqOsKhc8lHqKayPMaMs6h64AaAywaEyeJCzdw4qUXWA7fp+DTgBmcynuPkkhRoOTrc6kn4kW0gxFFFa0esSvekhW5APRhrKxXGE4aZW3jTmmFOLQrzSBpjLIxs3YUoDq7zyhn7Ywoqx/fopXvaSBv2mg5ZvFoZtypLh6qVo8OqZt+Eb7UtawNKpuzZu43kEzryGCxxXi9ebazgnEcsLgTnKOScpFiiB8Sydm29klFSgBZokDzp61Z/OCv5m672zX55MUo0Ki3zawUgnxkCJfQ44kHmzjvI/6+IOIOLw5UT78rhOwn6ELaUtnZGe4FJ6c5wTXVq5Ih1/eUguZ8RlJpUQz1lFgLPlQtfaZfMaJDW9eaBpulSJHmrlDTcl3z95LIdGRLR+PzoYX+aw4vm8opkGzLH1nLbfDcPXJ31bxaSENHsjMoGtcQ124IbXKQD11itueEQXiBdZ4f7dG8fyoCGvzr16c2+1roncyzRCTjz7okg8cfMsCtkWlBfk3YMw02Pw6y7styKy6AjoUmKDj/f/QNefDFVIiYi7EUYql5lU/CIXx32EIdMdSKbsJhyg5ji5I8QbDSDPce5oDuh52S/UE6oIuBYkNU3YWP3+DJH1RCL3SzUMnF9EHc6o9jHXqX8bDpLhoevGxnJK0QmLA0wnRj7yB9nnYFnIWggCO9LpxKcyEPUe6UWRu4tR3mKn+Lhx2qqBFnyONr9cbh/tfNpkrrTn9OBHm1DwwUGCFz1fWbK5+39TTUwPIijb9i45xRx5zyZmavLY1Qc0MScflHtaT+egqMLw1VkLin2OAq231/MBzF+6aBX6qS2B8Ald+V62kOpz1v9kWDYF2TJ8Slwqf2C0LSY2MqtxRM5W28Kwvzx2Wviu/ajcqmikiq21zjOGRnFtNM9s+ngbOBjSpqk10Od4No6zJtmAcq9J+YZzQChbt5IthCYriLdUR9deuYow9ixSmb+f59r0H31aQXH8gP6WsVlD2Fe3LUP1DUVUuyQa8SuwpRxV32I4DP30PTHGMohudb2z94kut7qoOjAHuHT3sYBhbRsOldDd+NddDRmZU1hkJxkedFpEcqtoOvzn0SDeZw7lbGiINMPwZfHNyrgftS8b9SrjIZCDtMtX5h3b24KMCJLKGgvAiWx25Q1lQcE+nfjz6LLcGUjHqnHuwN6voq1be7xLXdztro/psq6bafG6ERhYYBTzGmRyJFNpZgIiHu4/RPmsuk58hScQbk+gZFsfB6NwrAQm9Rh4Nr1QNq6hdAqerAmbnziUzkJPl47KLyEPRSDiQr05BcPrPGYfk4PfzDvzFq0mvK2WEN5tcz31hEPCV/srdQxoHqwbQJbkSL3TnRbbh72I5/WoECx1Qsw180TiQ20EvXsmKGP/fecNrb+effCumYYQvzSEA+h/WynpwjYIwZa47WTRTzTNh/XHNE/im44GZY2wwomRlcnTedLAxY02spy7wKHdtfAiiMIvHkQVvEm47wRDdP5gSOUVKK10Jc4Nvdbaxs2/fXDRrPpV4t7ru2cHpsBstF0PS0k59WpROMhmnFQgik4jngJjWmzrqdhC+FyMeqJINvnHFQpKoihJuGxDcnTIk06IX1DSSp3qb2TNZ2MhyWxgfU4JKAweMWSgRgQA3A0Sr6Ct8pozheZvu3O3rPoxvOM3Ucn1QiWtEcOz2lhTvKTPIL4I5LglXIA4Op7ePUT3JRH6IIh7fvdXNdj1tJJo1cSFbwJor/Sd09rsC+DCY9TibVObdVAy3KAi8uX5hHEepe8+ppYwhyyEv4K6r2v+K+GuZBvBDNQxqR2T5dGADAlV/nP2YIVDZCZ+4Gk0xQDsps4/gDTMxTuYYtDSg1A+/jpb4tc82i4/kmzd8GydiKnjbzOSt9zBqI476R0LVPfBCp0flU+WvI0DOQi2AYeLgqhDgNZ1B9/qRI8dIFs4qKvr7J8MUoWRY6au/4NgUSqLgCVZ/hzfWBu9/NtCrQEtsahCqh035sIiDB63oRPX+MgvlNQh65Et2qABR+aZ6pQykTeVgAO4GcsRsgmAtD6a9pLtV1XmWrKlgPO77jP+3G8UZzIFrV8MkzZcuexL2lHhYRWiaT/VE53Aom0EbktFLAhmh2oSRqV4RjBcefBqvn+iPUuymYX6oMGmoBeSjFK+V7Jjsu8hzP/H/i/YHxygDRwFQppmAZkOD9nt02SYiwXoA7v9PurVBlfgwo86erKgnhkjVHfEN0JqVAnpEDQHUrr+7Iiieo4GLA7ic41uKG4fsK2gxNX83f4TJS2KF7ML5NA="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2220,
+      "output_tokens": 642,
+      "candidate_tokens": 88,
+      "cache_read_input_tokens": 17076,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3281
+}

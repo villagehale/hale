@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_30Ysa6jICpnSytMPuNjY6Qg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Nice, diapers and wipes are crossed off.",
+        "citations": null,
+        "_gemini_signature": "Eo0ECooEAVjVB3sSmGGuN3wHWdZtiIrztwyzk7um7dzKvis5pN81GH/kERQaFrbMU58zxQx5Ohyeb2PjE9YGfwE5YIWNonJyXmpumdfBZNr5m6aye653wT7SEOA5qUI/9fTIaNhl4sN4V8s2mS/aBEPh1z6okX84IxRbwF7QshH5wq/Tak6vRZhm81a5C7aIMJD4Vi8etCHwCaX+S6gh0kGZSSMxOCldChnFz72AHaaTlXyayrZSddg92nuyFRxkOnXU9tF0feAfy/j7L66wUHVeIehQOe3HKkEpMHmTafJWMapyeIk3kROFmngtxdjEbWfxTIoUjPFE/vchIyjF5hEKk36J8dpsJAPgVgSTwc5vTA4wRFonAHv5PvwLHYyx/u1UZVq1M17jgdp+RpRpJXcHl8HvmMpDH4u9S07SNxfSB3wn0AthGxUa0pG/MnTlJh6rcA3h4tZs1Eb/rLpW274TSrCfh+2IBOzGfbc4MIjBS1g9YI14ADndxHosbC6JtBUgPr59wS0gUwLTcpOFyufZIwHSdvML5iVQtYuVAoOTkYY7bVkIqhB8qaKhfQuQHfs9I/jZD5ILMLAcrRO0XKOjaOcUAK0II4tnjupXJ7CCb2cIC4CoNxI44EjFcNTBN7yx9YxfYwK/HBiezplgmB5VeKgWZhc8GK6OhcqaQP+Z+6LIvQgupujYKW6GP/hm"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2316,
+      "output_tokens": 101,
+      "candidate_tokens": 10,
+      "cache_read_input_tokens": 14525,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

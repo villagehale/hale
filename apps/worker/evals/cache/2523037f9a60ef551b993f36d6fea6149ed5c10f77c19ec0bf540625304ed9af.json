@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_OEIsa4TEJPOlo_UP5Lzw8Q0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Phoning the pool is past me.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 15904,
+      "output_tokens": 676,
+      "candidate_tokens": 9,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

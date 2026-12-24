@@ -1,0 +1,34 @@
+{
+  "response": {
+    "id": "msg_gem_Rjosa-y4Mr2oiLMPhZ2vmAQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_12460395323200910207",
+        "name": "promise_activity_followup",
+        "input": {
+          "childId": "kid-remy",
+          "subject": "Cartwheels Tiny Gym fall dates"
+        },
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2055,
+      "output_tokens": 601,
+      "candidate_tokens": 36,
+      "cache_read_input_tokens": 16789,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 3117
+}

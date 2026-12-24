@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_oqsra8ivJYSyytMPzpmlwAo",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Indoor open play gym at Riverbend Community Centre runs Saturdays 9 a.m. to noon, $6 per child for ages 1 to 5, their program page says. [link-187000]",
+        "citations": null,
+        "_gemini_signature": "EsEJCr4JAVjVB3sTxc5PqeaXzEI7PAsRjc49KULW6yn5IBHwX4Xayv7MVFCNnzIrgiewhq8Qwfj0rI5QzOi88C08oGI9lanejE69wx/CnzLqI9DOeqj2UBzwfvhgFm7RBoGvcmqyuk+91+cyLexaXKTaW40/Tv2flbzwMe29C60y7plmbZ8uz3mmchFYUa96oTDhMg7boR9oAB+EQ6ry+OGVu0TjJx9b4jGxIL+1PGtz7M21RmlJoDn2NqhottXzpGi3rGKwDjwfsDsyGG40q3qF+YwRlIWJkIvGqPS4HPSfwlAvQIe97jOLvl4ymY+leTG5wbxyZLa9YuiC8HC9ekffB4k6TiPVBXF/P6/FY8pbdeGIr7DJ7C5hjAgYMlnW5s+4nESKNCIWD/pvWik8RFZUSg8cTqRaE7ijrA8QE0l0Y2t462bT2/dERmAx8ZbBTSNVftqx6GUz8DZpWUyE4J7BDmB6n8mWtjoRDB8TfFK5zp+E5+Qo8DBtAZqBfgrm2CVUjy+m8HavVyRdCBeRUGzCarpPKroJjzn8ZwZrDEz8HF9o1JnDEiF/uMe88JtTNKEHbsDdfXttbrBcr9pQ5hyhZCkhwDTz0QRHBrcIl9+TJTcgKDya6RERDORSpXpOBVWyjf05CiJtyezZE3XO6OkpANyIpqRcklRF9h67alDbkh04fregnsg83/ZcwprlGYoa9VX/knSJJbX1wgyi7Jn7vhueOKHy4cD6aaukB/uSZoWPCPjfskaqvEMSpA1BwqyOTVuyVuN7g1+VqcEU3tQ96iXclVigod2Pw1k0e9h8Ym93TUGQXBtzxTLS71W3tWj/VyM8/azp4VITMVsJE/JVgG+Q876x/J7fyajJLYc+N5Pr+pc5+/W3e3USczmmHjqnRYJ13etMN2tI2S4xP7tqPJNWDzfXfll0eKKSXE2FmN0Z7Rs7jMkLlaTVvCaTGODpk6T0lnSAPSKvISgdT5TAtwhF6mhlGM929a+oK8G/ewxXlhe5BPe5u/weMC4X6GWubLUXyS0uia3nUSe4bZ2pR+/EGg7NbLc7oOrfndZihwHhD06jdHsVWZG3d7W4hQjoWVbJHIM7w7pf44rDLPpDG6VM746240kSUI0oZvs+KXzdeTNCWJL0DJMnxFosY0PdirctXCR1SPUywGB0qgjvM3yRu4uCVx9fXW62LIahJEsG6euXRwRnUBz8MeOHn6HNa/9Vhpy9JX/61e2Ra7A/Oqeq+DhcooMoxk6aJ9ELhdHtmaYhUjBRGserTkgKDlxjhzGowEPoPa0/7mMrSuYV1pPOXuhgzrjK9t4gShpnr9auzcnbtH4cyeltmBLTnz97rtrUASfLiZDjRnxxg/5FccwkSX/Ogz17tOF87P/+QJ4Eg0Fu6bwJJJH8yRhlZ+j5rkpLXNkLmZ+dNHloDGHc5/b5CyalSk39l3/x5G/IfVqFPhzN14KbN7+eaw2myY2DNe3yOq1cag1Eo3YWdpnsl/Z5+pWgkFBguc6AVxK+CSMHbnITGairUe+yojQwZ8ak6dx0R3Owxqk01qKvbxJxWvB0Zqf1WYe3EGCgVVdsbSDToY37IKZ+8WOqQrHghrizFUJklwLwgceqHCUewXcUlxY="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2318,
+      "output_tokens": 390,
+      "candidate_tokens": 48,
+      "cache_read_input_tokens": 15800,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

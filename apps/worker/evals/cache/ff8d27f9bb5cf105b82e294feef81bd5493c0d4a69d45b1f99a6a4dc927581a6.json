@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_MUIsa8OvM_u5xdIPyanm4Q4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I couldn't check whether the Community pool has towels, so I'd bring one just in case.",
+        "citations": null,
+        "_gemini_signature": "EqQDCqEDAVjVB3vF2Ze5njHSfohAx4Pj4ZSMxg+k6HkQxDNQZMhDv4gersRSHNz2/o1wf5/WOVzWV8LYuxItsx0FHHDBgN4g1cBjUZcEtjegLHyjtVH8PNLt0vyQxl99uR74KUJni/SwjXFl6YkI3KiANzTa+tso54+j73b8D/m5cGPpsI10+/RFOvTlugnhzUL71HZ5pNHkbIfdvBxr0XcT0kdNHXVeJGcuPy81qc4+7i+/itlObgw+bkLj/TudTg0y0MuZzMOZKoRU4X4lNBdBpXkNqiLcR7d1a2vffAlnYm/APZz3AUuCXBt9sCD87nw0cSGMSbsKE924cqTKc4r63O/bCRedf/oWVJhCuv36MnsCddOhSN+tQXbZ9SwHAG2eIn33XcuLb5lPGfZPhAmtWI38oDsEI/SC1thw2vSMKjcgC8m2mJ6p0fkv3XmBq61OfPMvXuaP8SD/3B+yG/8q5yj1nGFPoE8o/Ui5Bc0dZfXOctS+6UQUPvKTCkNgCDvd9+w07k7yonR9KGxW/x2NkHMQMxtM+C82IErqZSDccjwr01Ci"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2494,
+      "output_tokens": 84,
+      "candidate_tokens": 23,
+      "cache_read_input_tokens": 13607,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

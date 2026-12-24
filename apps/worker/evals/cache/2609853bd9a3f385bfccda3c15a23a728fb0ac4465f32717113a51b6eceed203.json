@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_Ik4sa9edF8Kj5NoPidn6iAc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_10307151995301455027",
+        "name": "search_village",
+        "input": {
+          "query": "swim",
+          "window": "this week",
+          "date": "2026-12-02"
+        },
+        "_gemini_signature": "EvwGCvkGAVjVB3uOfrKDHcd+1JfEpfkYxpsyecW1jplvv7gZgvpQjF7fKtSrSodcXgJ3JEO3/PC/BqVq7/vWZIEIr/dtb6B85wytymUoZs/+Z745w+TGvZ1eRC5/N9d3IM8/Be2OhamJ/TRpdF5FD9NV+ONhOwwrTf3CuxSaBbQka1EdUuPYOHFUir5bvIVyCJ4hf2uUbH3YtHCBMNeLfjqc9FSKimuTgOXjbZ7nUtsgeDiBlAz4DP8yG6jaWymIfG0mihX9O7KLkMQFV7zi6hg1oOXFamIF8lTG2X+KCLxEp7j2PQ1Yn9PqhXa3ggufU0ZFqa4dkh7FSXY0b62NupJHSk6ybgL4rHNtO42nKW4DUvk4UCpXJr3sJ+LgKgDcB406eenJ+/B7E9YP8+WMdRrex24l+durLODW2IVuQZX/obvj7ws+64s0uo3QQx7bGlUKUQXpztjKZwJ7sjnQXYxUFILqKa8mzqW/mdHpeN+RO9h5TVVsfaJhqvTcOOvxUgKIC70I0y6wmiA1n0k6mpyPs+Ee6SdLPYLeflsJcETYxGAGH6LFgGHMtYsFZj3axDPgP/+NeUpCyiTyLqHHoBlrhTtkWvxBnuCNb3JsvhSkMm+GC8dbtH/Yw92R4OaMqGbO998VNfmbYgHqpOtnTKKL0fpaoYtKOeePwPsCYBwrKeIV1RKT1T1oquwDz0TFfwoB61dtH9D+7EAbx9/BMnMOuH4WGn86Z4TJ5FqJSebLO2rwj1S4XAa1ov5aRmAF5UtgFA7cDxXJfem0/IIfr8sTxZAlfuxjGMgJyL8KGaPEP37HEaD+EXaDm39yi7YfBPh5e9k7kzXdyMK0sD+PyBLad04belI3OImTEWHAVE7pbhTByo0Mokx9uhc+zPpy/H6CB7sn9QmRBc8gMuP5eSQ9WAzGSd8s7Q8mkwD2FL6ptZGlJFExAW2RdKkmHTV1rz1vJBXPDWuBaGnrCjQAlkyVNyvjOp62FPNMtegGdV64QmjTzIO72UZj5BbS2ylAnPjJNQseq6E5xmUxhtgGpo65OZ9XUkQ4q4kiotvK4sy8cODfOmsWx/a2SIphOO40dSjuQCIrVNzJsCjR6M+qg9coUmD19MvYVQUk0KJdG4rI9iw64GF0Yp7fKSSaypJ39espc+JI5YTpUSFFTDS5kYnmpqQ/WAJ+dBXnlOClBg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2341,
+      "output_tokens": 250,
+      "candidate_tokens": 41,
+      "cache_read_input_tokens": 18949,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2413
+}

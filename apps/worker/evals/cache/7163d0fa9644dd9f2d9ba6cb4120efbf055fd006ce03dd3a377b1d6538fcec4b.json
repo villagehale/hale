@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_1xMsa7uvJ9XZytMPgqWdoQ8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Most babies are ready for solids around 6 months, so Theo is almost there. Watch for him sitting up with support, holding his head steady, and showing real interest in what you're eating.",
+        "citations": null,
+        "_gemini_signature": "EpcFCpQFAVjVB3txOr9keHtn0TeKmU5GbEj8Ir5zEAdPQZspY66YrO+rIukB18wx+y2kpQVS7xFA0h33TPZSWgjJbBW1+eG65BWFd/OoeH5InaTbwQV5xT2Isr69pRrtLBIN33FzKBQq6qRtauyreJOCmGOW70JYd9pzEbCcouaHYjoXnTTEvdDUN3+czl5hHOesA2kG5rLoUGI2mkEXdPzRbpqMbsWUj6+O5vCgT8/tvf+QrWSAjAqqpDp+7eEH/JAAue4nAIfGtfcJZviO85cZ/5Cy+iiRkPNLwHAQBYj68/nSfSFQlNOwy7r3DrAyNeEuZ0+xv/6Lt6WpRQCibRGw7ubdZDte1co6Lk/atab1tWHz0SJnPwVxVC5EzO35x/HswS6E06t5TIBuLfPMaq5XUKbeG78R8DRwpjlYX3VHjUA5XqMDkhV6B44cuamwpwtMoEXJYC55YuuclLypsNEVCo106Fx7UxLFL7zc2En2r5nCllH7LrZQcu+KVYXAT+RGMAYZ0v+r8XTRlko8+2mDYoIhKmfFPC5jV4G6C6Y/aQ0vzqydDqFZFWDJbGC4wArKcBsgZfHRFivLxE8/Grgjd9E7O/4zaNHoR+pNVF266vvyrI/Vw63KAsRPuNYtrU4CsVHCOTGxXo87gltAPP5nLn6dIPV3kMbr/JS1a4jzKkmDrctnZgxOSMcohyRnQQFvXK/f/XGule9kzxobDmB4FDohq1UBPZa4ct2QAwghtpveGpBEU9is0CVPNGcLX474RCCygmWW/OCTKezRJCm27bMvq+GM6y3mRbGOc26zFaJ4kdAQihv1SI3VxSlf3t3614mGcqaWQ0iZ90UcK3T0kbev4v21zBrC59CIDYH+H1SaRdIKfO5b"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2120,
+      "output_tokens": 162,
+      "candidate_tokens": 42,
+      "cache_read_input_tokens": 17277,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1388
+}

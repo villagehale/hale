@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_r74ra5bZPPejuMYPu_rkkAU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Ordering diapers on Amazon is past me.",
+        "citations": null,
+        "_gemini_signature": "EsQFCsEFAVjVB3vNCORccIxv6Dj6YXvNFLw3B9WnuSFkQioj4qIR5weFeV0ksGkMwrkXmCudTcm+wqAZ++LLi4XC3ZOcpMFDaqptQ3wTMtQm6vzBvDrxZJNaQ/3Xmosj7IAOoHdIbGlpkUn///T9TtdRVHTedltmbtnx0poQojlHvq3b062G2aFx/70qicN+74t3se79u0/YQjh+oy/Y9TKGsKy+1Y3y6WNK/KYiwwqDmYBx6b91i6aDrrbUkp30LRgN50qw/iungEWf/TNaHfH2Q00eDmsInCP+xIFZqY6xWfKPIof9Y3G39EDkD9hBL7QaKoEPF9DqwmJ00PINu8vZptaIFyt4tQiqwJhVnbFJ9AsalKibTTvaZpHKD8gESLxIZTgAIjZBWrjtZ36zioe/whNtZjTz37IV3yjAzls49zWEVt+nXyPeWOeR7METMPcqld78kzoMyHyaQcKFnNwlL3DJ6JmbWX3D2utRTA+Yd1vxK8VLIrDPxBqBgzPU3qyI37cWBfxWz9t9YiUPjvtdaIug8prhPSBcYvFhFVwExw88twr+D5kTsasNUlsj+gT+i87WHuxdLuOJ1FSx5fFUbUiuBYNApxpEsXVq0nxwvFX62+R1NPBRtaFUu710tiLnkU2vJpOdSoNSLB5VGg4zEU4Pql4jq0hxieStzntJCy4Mjxp4qaRnyMehE0lKqpxmyyMpZwB27YBbsB7eUQ6482+PjXWy0F787A27wbCD/SjS2NFi5ySWkO80xzIUBq8tAClV2L9JADUlmaYzP/Hsj+EWjE4HvccHTcGKrL2WWbIyWBeq26ERRBCeGNc/M/GkEd/zzuIy6xC25dc0uzm90HRKOCO1Ukcr6oRVnaF8qYTepbsTGc8PMN7bFUo19/p/Rs7aAQBN5Ql3CoklYq9/FFgJnNIfvevqUTmXo0lHQ2dIPsXI"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2239,
+      "output_tokens": 142,
+      "candidate_tokens": 9,
+      "cache_read_input_tokens": 15906,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

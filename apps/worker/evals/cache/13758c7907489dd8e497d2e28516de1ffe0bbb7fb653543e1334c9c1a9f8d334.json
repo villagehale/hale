@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_IM0ra56HDYrNxdIP3bHv8QM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "At 5, night waking and seeking comfort is still really common. Tonight, walk him straight back to his own bed calmly without talking or negotiating, tuck him in, and leave - doing that consistently for a few nights is what breaks the habit.",
+        "citations": null,
+        "_gemini_signature": "EqIFCp8FAVjVB3uc3BNmApHdDbFzmPUtdWSYSRDCKbNGiPdRa69Zjj1OwaH9RnJ325qSlPEdZobGk/Dt7a8V7KZAoFGk9ix4W1qYET3y6YKpTwAFXgdoRpDWbOBoD+AgvtqMZXUupv9YgsgBBqLDYHsQKMYPLxhTokYPtS6qfPQWEFAbMWPZDNVMWESVsKBND5do8anybc9EQaGYA3NRXjlvbNXyIelLGNE1Rq6gv8Ch5FXHOn7HYn8p5mstmXu8GRhBsgn8voYcCFoDUeYb/Tzq/ebvJRTqvOkYY+7N6jIMhJA9IImQnu6wYKJ4aCDlyixDf41QtNVlKQjpJ8QCqdMfIftedTawNosD8qgCuzcIaiyILKmLPjgCRNgVs9FGcazRvy2CAQ/wujrXc2LTT3vSAcgie/txPqK1Xfz5gxN/OgUGGTmOXdp7dNxE8TjBn7sSe0Fq+v5DDzgdWZQwJkX+H3vwT/R2PycDW6hTWqsI9TkSkvu5+LCRcbY0jVqqfn//IFjHP0PX9mUnTzIvdn7A6ce508AWlTg/hbhAhaZbZ5+S/D4l5cfEJNG6DwcYSavrYy//dIAizKIyzYkrzL7lpLArU27dJDIbpbkwiUhuYaqZ56vxDrAfz0J6xWyDtv/uirYLRVCtM1en5W9g2RY3Ucdp6cMxK//1CfQr1kV/kbP34DZtCs24OceM5uHH5U73A8kpMMXAVy9zQOcltp51pLjd6kzdlmPcTRf4H8NEQeAqYgNrS4bqtX/kBHw0LGHFEd92T55gINYS7m/9GhnkOHdONIoE1ggKMAKEQEgoblrkzAANk3YVQKpKb+RA+iaOxiWMAX5mFePfvjfEw9AHeKsER3Ls+8ohSIn9HNhKATzAnhsCnhcT1+2k/L4hg24Xtos="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2057,
+      "output_tokens": 160,
+      "candidate_tokens": 51,
+      "cache_read_input_tokens": 17215,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2125
+}

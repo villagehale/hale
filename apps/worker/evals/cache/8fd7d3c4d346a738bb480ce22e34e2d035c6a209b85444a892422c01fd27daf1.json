@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_xOAra4OBD8jGxdIPnLHOoAg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "EarlyON festival dinner is tonight from 5 to 7pm at 15 Wright Ave in Acton.",
+        "citations": null,
+        "_gemini_signature": "EqcFCqQFAVjVB3s7bfy5EwAcXAjp4RsUbFG9FJmfQjQ3ERrR0NSXqxjnSL01ijRgd9kvb/mawVvplH5Tr27VkRHXJxj1RqaViVPHoa7FCdD4aewZ4Nb17m7q//c6LmfV3kJCYm6fxmyo/vM2evVrkZMK0276bq7BoJCY7n61Vu5RC3YyCZytxOdDLH1g8sAvbRaVuuwRaytlztbeoncvEsKiAuuF9buX3Jb0h3Tz9T16X7gZhVSb8DmecMDj4I1GTaxnb9/B6bgAspbnsaH+bL9BpjQAJuHs1P0Mea2GktMJkfw1frxpaPQxgER8pmBD55s9daPBR+Oo5LnhHG7BWpblJRzOsg9uNpculDExdYU50LNgSqoK4EYcUHPpzi+wGrPtiLLSD/mSf34GhXMnJQ6gYMLFOhROFHBq6D8dsUufgME6fI04sLUEq7Y85lMer7PWDoYE8nmCwnRv5qSXQGLW/vEzS19jwjvpbPPN/4dsmBGfQI1SqJD3yArX18xttToOYdhkiPYMyyhV2DjIxNXXwRMViTyCpDROpPAiMQOKXHhKJrJ4rAYmlqMvvbmfqIx0Qotx8SCDeIz6NjdQi5IIiy2mxixuOwcR/50IowXnjx+EP94hBs9P6QBP5d/nGabdLctIuWnAAZGFL2Eqr3CptLast1NW9HvuNUy7kFr5quq/iLetqU8btFSnSLe36J0sb+MFa+BRP3D7PDYfxGACeOzwApGz+JUC4c8KgksUQ8YMaJaF/jdhpTSR6E0QoZCjIBRVfAS4j8tm/wTVkC/Lj71HwPGmF+qrrljo7L739VKzcGjZntqOPljuldmKr5l8jxXdoXl3OhHM4pRhDPaDnVDNtY+fgfdXEqyASqoXutVFYXDczCBCP4vwr8C2sV7haHUSkKYmxQ=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2501,
+      "output_tokens": 170,
+      "candidate_tokens": 23,
+      "cache_read_input_tokens": 15946,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1711
+}

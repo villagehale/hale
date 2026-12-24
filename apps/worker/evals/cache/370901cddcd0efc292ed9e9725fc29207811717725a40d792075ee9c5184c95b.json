@@ -1,0 +1,44 @@
+{
+  "response": {
+    "id": "msg_gem_4cAra4WDMK2ho_UPjKa8mAM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_16754597101326386334",
+        "name": "lookup_conditions",
+        "input": {
+          "dates": [
+            "2026-12-05"
+          ],
+          "what": "weather"
+        },
+        "_gemini_signature": "Er4JCrsJAVjVB3vzmURWJ7fBIegx7lzj6NdiU6E6BJwnK9RHF5wfs+VyKUuHBLIU/QjyR4GALXj+P4yXhBtVBSeZD0YxSM8Qv32zklBa9IW7Ze5s/O3HecHgk4xQer7PNq7V/sWfjecf3onWkgsllENyoOclO/fdGtwZch5+2I8v5InmRjrAqfady9QRS5y5Ia78wAW5iVRBbzbhSWCzifeFRwdcn6lGxcG15M4wybbID1+yt7t7AjfSIC1AbQJPlsTN6nDJTZSl2s46hsyHkOduJT7Cae1ZGA2yYQmrSrKmbjr5OXYEh9KY52RkpqW0EwH6sXL8v7fzL/4EySLN4+gRGejWSQQY+xYiPV/8quECaKvCMAZlH1hz3FYuvOu6b0ahuSHq3vCnR9cqKN/gJHSrmLGQ5AxjwuTOlnmxHlRhScrzVE93cYAMPH/EkruTwirggZo9L7LbzkjjFzAOjvpwe3Nik4fT8yB4V1nt0RbQqW3FgO4Ns4t287Va5NXMbWhLLoiYldH5FhRU4OiEHiGCJd58zJUTe2XbDsTu5u96E713HDeJxrclbDS/AnM3HB7j0dFLjSztHxU6FEKg8/zdfOFcK2maO4hmbUp0XFRBiStNSMjQ1Tf+urlxCzZQgUvwtslvfPX+eUCELWVJyb/YrQY7ATL4GNL4nGqwMue+m6QA0FypTBvG4n3sYhpc+imB5Ab9qGt0y04DLuYbAqwoZQNsmn5aWh7r2x9SFnMaWsEDV1ZNUXW1K533QcZjFWoJIF7uKM+OSHrP1n7JAXuHg/rxku0UYRqM9+uGT7Gn3PdbkWCkmnw6w2FltDbqL9v0g/fIULP9STk84HEj3ANim3m1neXCcgABY5ayk3TFROnOfUD/wNcFaMMqK2DcXkUmrrwA39aPjnmuRZq9IkzlprU3n7becCkRlmkrIlz+Pi9FhcrfnQULtlwCHdBh7iCO76IrrJVK1GPlIphTNWzvB3L1o+34OnkMLgtrY50FohdcpaRLmizIcOnldtwkuAfUmOGwB4+ca38rZmw0iZdbH/+v5Vz4KXWFKZUBRkvQ2rItLm8goLyyn46G/oIfvMjQjrcIV1T1qdcQaiLjVJ0cFgXdzXzJYVroj8ih632HeafaJ3Jtb/cVgOyQJ2QCYLsrvoeTqgx42CXWaCFIbekwLD35V+aaCd2zq3zxTQrXP84pGDpgOijZgPfgI5U+KJ1aUjU9XlIYbSWcsfFSzODgDzjCc/Q7Np5OaDBM4llZNPCh79A3ckQAV/RGqcXQ4af/V+AP5BA2Q2h4wMoKWWOjthCn+RY+A0OZ6XAXYEh3gA6a3mlP7plAgVcjS5AdWUOhqf+uMuUtTx/AAeXSv3S5/1pR0d/6ODa1+8jHcyqaCm7Vr7tx2fSjOwNU/P4FbuL9gBffF4w49DyrL6zDe8zAPO7OpKoDC3y+4NqPUW2ZHSy8ePv7IAWz7yalvHDQq27JW1dHHGrFI9qdfseHgxVHH0SLxlIGJi6IcOlwdGz5o83asMbjzWQZAgMHTqmaiowKX2AL/6ORqXBncqSejuAWUqzovTmH4K6tBCIw7J245ui7enO31uoBp5Cxlv9PWZLMsH7p++7Ss8hg0z5GCRc="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_16754597101326385317",
+        "name": "lookup_week",
+        "input": {
+          "date": "2026-12-05"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2321,
+      "output_tokens": 349,
+      "candidate_tokens": 61,
+      "cache_read_input_tokens": 16014,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2616
+}

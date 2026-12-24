@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_akIsa7mQD6DhytMP8vyPkQg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_2744691312685635127",
+        "name": "find_activities",
+        "input": {
+          "days": "weekend",
+          "subject": "indoor toddler drop-in"
+        },
+        "_gemini_signature": "EqUECqIEAVjVB3uDhTYTQlPrrCXTWOZqqEXARWZlY+XOaZaQTxst72Ap05XqcksW4FIAEJlx4SWTaZrSoFUcNIbJRezNk1a2V5phgXbkgk4j4J4FQGvbwJWOTsE4g80XF3vTvbO40L97+Qa12hkRAzofxGRB3fP0XtShp9Cx9dsCuhzrduWgEud11tDU+A/VARYyn+Xp3B9CpMJjeUhoR/L0Pg7LZguG4CKtk0Eh2scYW2a8Mb7Zue/uSmV8c+gIIvRd5cWhrfdvxTECS/st3PNdI9JrYKD1q45oMBANOwZcCATqeh7skHLp8LXg2eKAA9foMufXuW1mqPzZ4V4JspJRVqMqaczLAdPyrtWmLGG0yIJBqkjuC6bd8JqY7w//6XliFJKoa0sxyk2CP1nZYdL4pNerB1JZ0Zml+GbKVC/nipIx7FLZBwJpeX+8VQuykTqvGXHIgRYUC4vTixKN3TSsF17Ixla4uSIK+uvJjwBKZM0oE/doi9mgy9SC094QtwyZeCuf6FHAoc4XluqzULQmCTwFclSOoiIetOT16CJZbC5A/XALPYfsgYId/63Hq5DUh0Jd70s/r4bKdNh4f+VZlz2zdQ/JOhi3JyBqTyFYZlctPDAgsiYq8m9XKWlMLJ6hbgpWJhN34QBiCyPGKoLKbDABwnvB67wGi1V0/D/++E3eHWPo1HlIoe3M1PZrxiEiFWpk5Iq7won21qK+bvdxW7NTKh8r"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2879,
+      "output_tokens": 130,
+      "candidate_tokens": 29,
+      "cache_read_input_tokens": 15386,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

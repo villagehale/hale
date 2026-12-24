@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_uRMsa7eiF-DAxdIPgsmAiAQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "At 5, that's really common. Tonight, walk Milo straight back to his own bed with minimal talking—calm, boring, and the same every time, so your bed stops feeling like the reward.",
+        "citations": null,
+        "_gemini_signature": "ErgFCrUFAVjVB3t/V1FtPuz//KYUWho7wvQeV8SeASoRvlJWDsoswMOTEgnc2cEQGnRzgiLzXvDHtj4HycB0G7wFci9Vk7LimMi38Oy9U53zOnHT4vyISv+9zRrSk16tJgtCOYEkQWMl5TM1UKeV0SqCu+J0dQvXz+ZV6k1GWbcA5REP0zHN0TFqdvnBZ2Dx1pb9e1NQ73/A6RbtoYLKLnMfJI9cV3UgwkbPjnQtbHFOCkYjtnZkPx1gS3Brzb6mRAcPwawzTgg1uNMnX0pCJsIdRvOVMwJL55gxWrPuIn8pmHYbZvY+sMk6IHbwmLYcMNSaeVxt8D449N4kndw7FBwQiJ4OpQjoX+5nkRZcKr4ezvsV0n/cRG810QomM5KOHgH3J/V8bRjZWp85Dc/DK69og3zhNCrRkvzjfST2YrVkmESR3OXuci1e3PtLTlzAipoo6L8Of/ZyYHRnNe6meQQwMqEhZEjyj90JeJyA/FVQA39h8WREaLJOX5T/UrviYbzNZ76Zm0YzHkB71PaYQzBKfGIc6ufxtcCX2EE0Z5JEEhxHSQm9VHy5Gl29g9E/gtR4Hup5JIuec+RuWwf6MsN5jxEk84pmFrNBnj0gVhy8EnbidmZjX+CHaOC/aN2eVopPS2j2q8403X21loPeRihJnoFI35WN49TMhRnz27AHiQWOClNBo/Yoe3ekYSHNrbpAbU/fsbyGdq9o7w5G9fsSRvEajxPldeMFtn344Hb/l8RoRCJAce7z2B3GXh0gFCXUCiCfWieztSxj8tDxHMI7psaeVhO+joczVnVeFyX8JrpRPWksFCvWbPPjvFBk1/eyNerVa5GbiBS8qjoDn+mGtAOQPr515+fgxZRY3dadJde3l1yDs+vpil36OnWtpkGF4qk3cbbRshIZD5C68zLpXGC4rFNZnA5Z"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2110,
+      "output_tokens": 175,
+      "candidate_tokens": 44,
+      "cache_read_input_tokens": 17134,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2087
+}

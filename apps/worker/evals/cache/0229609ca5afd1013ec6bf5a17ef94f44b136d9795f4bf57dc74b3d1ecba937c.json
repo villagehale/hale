@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_CUYsa8z1I47lwbUPiZHsoAg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Danforth Library 周日（11月15日）下午2点有 Toddler music circle，室内的，适合1到3岁，免费。[link-60f088]",
+        "citations": null,
+        "_gemini_signature": "EosJCogJAVjVB3tMUocPteRIDceW/tex99czqfy1tRbKXwZPP7ernHDPXEBEXte/fNL2NkA/snIxtdu+kaC1e8wtb/k3dn6BJvat04DWqjZS5iDksjPwnVSOsp1QgEDMZHHyN18IYqnZM7I0aUVl2k33KUOjShBYGpNk57KcDz3Euo1vLXoHLWsUlKp8gy2kUqO8pHpkM6NOIDhGxcmsgymlxC7mSKJo3V8lAbTvIL4hsQRGUl4OcbxEjJCA2BP8F4mQTS5dJZZQUj36K8jxntO6hE1a/pAM5Exffoy9Dyczhey0ysiByNCifApK2iHx/hBfK0gd18aZntKpTztsNjxlrLAuQP+g0l2SC3HQHmURiWbKSIXyDI1A1gC5VZWXuXmBxpxasvCP9zFWQUPDE/++zLY++kibB5sG+ukAs6a2DuEbuNatPgiTa2m47EiqZoiCtIYLGN4YTmQFF+43hKcDfW1XBn/0R7IOkHLT8Z9tl/VG/VQrniOkm8NxcLT8snT27J0E9+/oE1tRAAfseREIebQHOt6Hx7hFSD9/sAU1tWBlFAZGL54qH1mxg7Jd3HJO9Cnh8VA4j1SwGtOPCtGWQjt1JLtFXjN1hQjwGibkQxBhaslJjgWwNWFxGWyXFn1xml/vcIzuUNVgXGM1e59+KlLuOIIQUt7AP87feU5oGv0nbfJpEGYF6nPqMxjsfc2O0SVOiKKwDChv91G0nqOKyWWNDmoTUuZY1D2rc1WoDMVlC9QpAXUzu5LaJSvOupkwFk2h9azYkeihyqCcAD180AvaJ5pRTxLtBAtRcwlHKRc7626o2NxpPXVj7lEnMwPtgsW38YDvOby6cAC7+bqojjfQNK+otJtJDLniN7Cmd4OZelk0hybtLW+jN8asf8xH9O0gAKi3PbPIitUj6GlpTZd7yjizpBc6bM+JpY1FzQNAIa6zDYkoqj5/BR00nGSIEhkyZQgJc1I4dIiFnz5Ibf4LDRpF5IlDTuyRv6nK3Mo+iNTcjbfikR4agQcU0n3vRxvuE6yFmTQf0iDqLlkpMrwUQULxygAoS4XWyHmDid4cdyjqtQOrAKjV5wGvCLze50Dw5ILVjQZGkJ+UM1QW1aTt/tbOQtH++cMDPI2UnzBJ3RjBIWDSHuuf+SGZeUWd5cb4G94tT5i6Eaq+f1tUYzexxiXBdN7x9j1NXa2L599Fkx5HPoESbgyWAnKtW02KBNIpasPwSxCk2UmLAWihQUDyy9Ebc+WkaJRHGFfxcElOSDnEKSDaLdQsa9Qtb1HixeCgpI/58m7KITMjyPbmw+fNWH+CkZPSWNHVbjvd+PrlhAJzKRxhJbrONSFMdyhjNTH1XMH6xq5FjYCYkx9NGJ7ZZOrl2638RUU/h4xW1KBUae0w4aVMoIzSBCWCZ+BHsRzx2QQ76XuYg+l1qjyGFx/hATb5ATMYaGQjCS5IQT0OEzsv1UxSiwFWLTnZoqOEsYpEUojmGw8W3OqrnU9AerP/kuzLnoEvARpeKjH/kXwAlhX60roZY69J1W2+XE3zunkut3KimapNRjk="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2165,
+      "output_tokens": 339,
+      "candidate_tokens": 42,
+      "cache_read_input_tokens": 16733,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

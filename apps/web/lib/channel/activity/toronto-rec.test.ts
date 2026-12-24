@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import artFixture from './fixtures/toronto-activenet-art.json';
 import musicFixture from './fixtures/toronto-activenet-music.json';
 import registeredSkateFixture from './fixtures/toronto-activenet-skate.json';
@@ -19,6 +19,27 @@ import {
 
 const SIX = [72];
 const TODAY = '2026-12-08';
+
+function guardianSwimItem(input: {
+  id: number;
+  venue: string;
+  day?: string;
+  time?: string;
+}): ActiveNetItem {
+  return {
+    id: input.id,
+    name: 'Guardian Swim 1',
+    age_description: 'Age at least 6m but less than 6 yrs,',
+    days_of_week: input.day ?? 'Sun',
+    time_range: input.time ?? '9:30 AM - 10:00 AM',
+    date_range: 'January 10, 2027 to March 7, 2027',
+    date_range_end: '2027-03-07',
+    detail_url: `https://ca.apm.activecommunities.com/toronto/Activity_Search/guardian-swim-1/${input.id}?locale=en-US`,
+    fee: { label: '$56.43' },
+    location: { label: input.venue },
+    total_open: 10,
+  };
+}
 
 function danceItem(input: {
   id: number;
@@ -48,7 +69,30 @@ const QUERY = {
   today: `${TODAY} (Tuesday)`,
 };
 
+const DROP_IN_RESOURCE = 'c99ec04f-4540-482c-9ee4-efb38774eab4';
+const LOCATION_RESOURCE = 'f23ac1ad-6f46-4b59-811f-eb34be9b1f7a';
+
+function leisureSkateRow(locationId: number, lastDate = '2027-01-03'): DropInRecord {
+  return {
+    'Location ID': locationId,
+    'Course Title': 'Leisure Skate',
+    'Age Min': '0',
+    'Age Max': 'None',
+    'Start Hour': 14,
+    'Start Minute': 0,
+    'End Hour': 15,
+    'End Min': 0,
+    'First Date': '2026-12-12',
+    'Last Date': lastDate,
+    DayOftheWeek: 'Saturday',
+  };
+}
+
 describe('City of Toronto recreation catalogs', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('drops a caregiver class whose band ends before a four-year-old', () => {
     const underFour = {
       ...(swimFixture.items as ActiveNetItem[])[0],
@@ -189,6 +233,132 @@ describe('City of Toronto recreation catalogs', () => {
     expect(calls).toBe(0);
     await readTorontoRec(QUERY, { client, program: 'swim' });
     expect(calls).toBeGreaterThan(0);
+  });
+
+  it('keeps Saturday Guardian Swim for a weekend ask and drops Monday Ultra Swim', async () => {
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return swimFixture.items as ActiveNetItem[];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const weekend = await readTorontoRec(
+      { ...QUERY, window: 'weekend' },
+      { ageMonths: [60], client, program: 'swim', days: 'weekend' },
+    );
+    expect(weekend.status).toBe('picks');
+    expect(weekend.picks?.map((pick) => pick.name)).toEqual(['Guardian Swim 1']);
+    const declined = await readTorontoRec(QUERY, {
+      ageMonths: [60],
+      client,
+      program: 'swim',
+      exclude: ['Guardian Swim 1'],
+    });
+    expect(declined.picks?.map((pick) => pick.name) ?? []).not.toContain('Guardian Swim 1');
+  });
+
+  it('keeps a nearer Sunday Guardian Swim at another venue and ranks it first', async () => {
+    const client: TorontoRecClient = {
+      async activeNet(input) {
+        if (input.keyword !== 'Guardian Swim') return [];
+        return [
+          guardianSwimItem({ id: 201060, venue: 'Agincourt Cmty Rec Centre' }),
+          guardianSwimItem({ id: 203075, venue: 'Main Square Cmty Rec Centre' }),
+          guardianSwimItem({ id: 203076, venue: 'Main Square Cmty Rec Centre' }),
+        ];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(
+      { ...QUERY, window: 'weekend' },
+      {
+        ageMonths: [60],
+        client,
+        program: 'swim',
+        days: 'weekend',
+        near: 'Leslieville',
+        locate: async (label) => {
+          if (label === 'Leslieville') return { lat: 43.66, lng: -79.33 };
+          if (label === 'Main Square Cmty Rec Centre') return { lat: 43.689, lng: -79.301 };
+          if (label === 'Agincourt Cmty Rec Centre') return { lat: 43.787, lng: -79.276 };
+          return null;
+        },
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks.length).toBeLessThanOrEqual(3);
+    expect(read.picks[0]?.venue).toBe('Main Square Cmty Rec Centre');
+    expect(read.picks[0]?.name).toBe('Guardian Swim 1');
+    expect(read.picks[0]?.when).toMatch(/Sunday/);
+    expect(
+      read.picks.some((pick) => pick.url?.includes('203075') || pick.url?.includes('203076')),
+    ).toBe(true);
+    expect(read.picks.some((pick) => pick.venue === 'Agincourt Cmty Rec Centre')).toBe(true);
+    expect(
+      read.picks.findIndex((pick) => pick.venue === 'Main Square Cmty Rec Centre'),
+    ).toBeLessThan(read.picks.findIndex((pick) => pick.venue === 'Agincourt Cmty Rec Centre'));
+  });
+
+  it('reads a later swim page when the first ActiveNet page is full', async () => {
+    const pages: number[] = [];
+    const client: TorontoRecClient = {
+      async activeNet(input) {
+        const page = input.page ?? 1;
+        pages.push(page);
+        if (input.keyword !== 'Guardian Swim') return [];
+        if (page === 1) {
+          return Array.from({ length: 20 }, (_, index) =>
+            guardianSwimItem({
+              id: 201000 + index,
+              venue: 'Agincourt Cmty Rec Centre',
+            }),
+          );
+        }
+        if (page === 2) {
+          return [guardianSwimItem({ id: 203075, venue: 'Main Square Cmty Rec Centre' })];
+        }
+        return [];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(
+      { ...QUERY, window: 'weekend' },
+      {
+        ageMonths: [60],
+        client,
+        program: 'swim',
+        days: 'weekend',
+        near: 'Leslieville',
+        locate: async (label) => {
+          if (label === 'Leslieville') return { lat: 43.66, lng: -79.33 };
+          if (label === 'Main Square Cmty Rec Centre') return { lat: 43.689, lng: -79.301 };
+          if (label === 'Agincourt Cmty Rec Centre') return { lat: 43.787, lng: -79.276 };
+          return null;
+        },
+      },
+    );
+    expect(pages).toContain(2);
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks.length).toBeLessThanOrEqual(3);
+    expect(read.picks[0]?.venue).toBe('Main Square Cmty Rec Centre');
+    expect(read.picks.some((pick) => pick.url?.includes('203075'))).toBe(true);
   });
 
   it('routes the catalog from the model field, not the subject', async () => {
@@ -786,6 +956,236 @@ describe('City of Toronto recreation catalogs', () => {
     if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
     expect(read.picks[0]?.venue).toBe('Jimmie Simpson Rec Centre');
     expect(read.picks[0]?.name).toBe('Dance: Creative Movement');
+  });
+
+  it('ranks weekend drop-in halls by distance before keeping three', async () => {
+    const records: DropInRecord[] = [1, 2, 3, 4].map((id) => ({
+      'Location ID': id,
+      'Course Title': 'Leisure Skate: Child with Caregiver',
+      'Age Min': '6',
+      'Age Max': '12',
+      'Start Hour': 14,
+      'Start Minute': 0,
+      'End Hour': 15,
+      'End Min': 0,
+      'First Date': '2026-12-12',
+      'Last Date': '2026-12-12',
+      DayOftheWeek: 'Saturday',
+    }));
+    const halls: Record<number, string> = {
+      1: 'Downsview Arena',
+      2: 'Scarborough Arena',
+      3: 'Jimmie Simpson Rec Centre',
+      4: 'Centennial Recreation Centre',
+    };
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return [];
+      },
+      async dropIn() {
+        return records;
+      },
+      async location(id) {
+        const name = halls[id];
+        return name ? { 'Location Name': name } : null;
+      },
+    };
+    const read = await readTorontoRec(QUERY, {
+      ageMonths: SIX,
+      client,
+      program: 'weekend',
+      window: 'saturday',
+      near: 'Leslieville',
+      locate: async (label) => {
+        if (label === 'Leslieville') return { lat: 43.66, lng: -79.33 };
+        if (label === 'Jimmie Simpson Rec Centre') return { lat: 43.66, lng: -79.34 };
+        if (label === 'Downsview Arena') return { lat: 43.74, lng: -79.48 };
+        if (label === 'Scarborough Arena') return { lat: 43.77, lng: -79.25 };
+        if (label === 'Centennial Recreation Centre') return { lat: 43.78, lng: -79.15 };
+        return null;
+      },
+    });
+    expect(read.status).toBe('picks');
+    expect(read.picks?.map((pick) => pick.venue)).toEqual([
+      'Jimmie Simpson Rec Centre',
+      'Scarborough Arena',
+      'Downsview Arena',
+    ]);
+  });
+
+  it('keeps a Sunday drop-in for a Sunday ask and marks a Saturday-only hall', async () => {
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return [];
+      },
+      async dropIn() {
+        return [
+          {
+            'Location ID': 1,
+            'Course Title': 'Leisure Skate: Child with Caregiver',
+            'Age Min': '6',
+            'Age Max': '12',
+            'Start Hour': 10,
+            'Start Minute': 0,
+            'End Hour': 11,
+            'End Min': 0,
+            'First Date': '2026-12-12',
+            'Last Date': '2026-12-12',
+            DayOftheWeek: 'Saturday',
+          },
+          {
+            'Location ID': 2,
+            'Course Title': 'Leisure Skate: Child with Caregiver',
+            'Age Min': '6',
+            'Age Max': '12',
+            'Start Hour': 14,
+            'Start Minute': 0,
+            'End Hour': 15,
+            'End Min': 0,
+            'First Date': '2026-12-13',
+            'Last Date': '2026-12-13',
+            DayOftheWeek: 'Sunday',
+          },
+        ];
+      },
+      async location(id) {
+        if (id === 1) return { 'Location Name': 'Saturday Hall' };
+        if (id === 2) return { 'Location Name': 'Sunday Hall' };
+        return null;
+      },
+    };
+    const read = await readTorontoRec(QUERY, {
+      ageMonths: SIX,
+      client,
+      program: 'weekend',
+      window: 'sunday',
+    });
+    expect(read.status).toBe('picks');
+    expect(read.picks?.map((pick) => pick.venue)).toEqual(['Sunday Hall']);
+    expect(read.picks?.[0]?.when).toMatch(/Sunday/);
+  });
+
+  it('drops a December camp when the window is July', async () => {
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return [
+          {
+            id: 11,
+            name: 'Winter STEM Camp',
+            age_description: 'Age at least 5 yrs but less than 12 yrs',
+            days_of_week: 'Mon',
+            time_range: '9:00 AM - 4:00 PM',
+            date_range: 'December 21, 2026 to December 24, 2026',
+            date_range_end: '2026-12-24',
+            detail_url:
+              'https://ca.apm.activecommunities.com/toronto/Activity_Search/winter-stem/11?locale=en-US',
+            fee: { label: '$619.05' },
+            location: { label: 'Kitsilano Hall' },
+            total_open: 6,
+          },
+          {
+            id: 12,
+            name: 'July Day Camp',
+            age_description: 'Age at least 5 yrs but less than 12 yrs',
+            days_of_week: 'Mon',
+            time_range: '9:00 AM - 4:00 PM',
+            date_range: 'July 5, 2027 to July 30, 2027',
+            date_range_end: '2027-07-30',
+            detail_url:
+              'https://ca.apm.activecommunities.com/toronto/Activity_Search/july-camp/12?locale=en-US',
+            fee: { label: '$240.00' },
+            location: { label: 'Riverdale Hall' },
+            total_open: 8,
+          },
+        ];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'camp' },
+      { ageMonths: SIX, client, program: 'keyword', keyword: 'camp', window: 'july' },
+    );
+    expect(read.status).toBe('picks');
+    expect(read.picks?.map((pick) => pick.name)).toEqual(['July Day Camp']);
+  });
+
+  it('keeps a downtown rink that sits past the first 80 Leisure Skate rows', async () => {
+    const farHalls = [568, 3493, 2155, 537];
+    const firstPage = Array.from({ length: 80 }, (_, index) =>
+      leisureSkateRow(farHalls[index % farHalls.length] ?? 568),
+    );
+    const laterHall = leisureSkateRow(1089);
+    const leisureSkate = [...firstPage, laterHall];
+    const hallNames: Record<number, string> = {
+      568: 'Downsview Arena',
+      3493: 'Scarborough Arena Gardens',
+      2155: 'Albert Campbell Square',
+      537: 'Centennial Recreation Centre',
+      1089: 'Nathan Phillips Square',
+    };
+    const offsets: number[] = [];
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      const href =
+        typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const url = new URL(href);
+      const resource = url.searchParams.get('resource_id');
+      const filters = JSON.parse(url.searchParams.get('filters') ?? '{}') as Record<
+        string,
+        unknown
+      >;
+      if (resource === DROP_IN_RESOURCE) {
+        const title = String(filters['Course Title'] ?? '');
+        const offset = Number(url.searchParams.get('offset') ?? 0);
+        const limit = Number(url.searchParams.get('limit') ?? 80);
+        if (title === 'Leisure Skate') offsets.push(offset);
+        const rows = title === 'Leisure Skate' ? leisureSkate : [];
+        return {
+          ok: true,
+          json: async () => ({
+            result: { records: rows.slice(offset, offset + limit), total: rows.length },
+          }),
+        };
+      }
+      if (resource === LOCATION_RESOURCE) {
+        const id = Number(filters['Location ID']);
+        const name = hallNames[id];
+        return {
+          ok: true,
+          json: async () => ({
+            result: { records: name ? [{ 'Location ID': id, 'Location Name': name }] : [] },
+          }),
+        };
+      }
+      throw new Error(`unexpected toronto rec fetch ${url.pathname}`);
+    });
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'leisure skate', today: `${TODAY} (Tuesday)` },
+      {
+        ageMonths: SIX,
+        program: 'skate',
+        near: 'downtown',
+        locate: async (label) => {
+          if (label === 'downtown') return { lat: 43.653, lng: -79.383 };
+          if (label === 'Nathan Phillips Square') return { lat: 43.6525, lng: -79.3834 };
+          if (label === 'Downsview Arena') return { lat: 43.742, lng: -79.478 };
+          if (label === 'Scarborough Arena Gardens') return { lat: 43.715, lng: -79.257 };
+          if (label === 'Albert Campbell Square') return { lat: 43.773, lng: -79.257 };
+          if (label === 'Centennial Recreation Centre') return { lat: 43.782, lng: -79.15 };
+          return null;
+        },
+      },
+    );
+    expect(offsets.some((offset) => offset >= 80)).toBe(true);
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks.length).toBeLessThanOrEqual(3);
+    expect(read.picks.map((pick) => pick.venue)).toContain('Nathan Phillips Square');
+    expect(read.picks[0]?.venue).toBe('Nathan Phillips Square');
   });
 
   it('falls through to web search when the catalog cannot be read', async () => {

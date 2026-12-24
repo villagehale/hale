@@ -1,0 +1,34 @@
+{
+  "response": {
+    "id": "msg_gem_9GQsa73YFYz70_gPsbqewAU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_14493087377499297549",
+        "name": "share_experience_card",
+        "input": {
+          "ref": "link-7ca715",
+          "title": "Kids classes at Harbour Art Studio (ages 6 to 12)"
+        },
+        "_gemini_signature": "ErgLCrULAVjVB3ui0oKRWSYyBzx5BcmwvmpSL4ZIkdvxDTU8YOORRDjiXIh/l9NXP17MVfMn/ennwVps+crv3Qw5Rx+pdix1e9YPtnbU+f333OR3xgV9vCYADBks8YC7PwVZRXkJ8wiCUzKF5THGWD2snBg40w6EE8yyWL8AdPQO2BTtaSCn2qxdt7NJzccQbloSn5iWMwkVtjZlesuh4O+uaG3lVIuojhdNGcBa9l780p8txVawxKXqPNcU9YplrjPW1so2tsSdsofKRgFI2urgDRHVlOlYauw5Abwv4Tm5MNsrSd9EPtkwFr4CAtPBHNbiiTGglMZMAa37x09DXLCHihHis8vWqQ8NKG7Hd9S3+SHDHY1jtB/fdig+KerltBF/fNh+xBn3g8vTp2hq6/YQXGAmHmO9NIxATxBglR4fF3fT2BpDgAW/FDkxt6zh8qd6qWtxD9FdOnthkJpk5DtGc7M5XYhCgMMIB71rjeMwTn8olFgh4MFoilQOAPT4dGNS/jFPZ4Usu1NRFQLaY4yIha/OTSa+0i8RUxQ+oqqp23rJnAQrr+vfdAIbwGnA0Qkrdg5qivP+dYgPhrFPzZMcLFiTiabUKWO8wTTfi6sonr8mQVob7uWAmbWD1XHKRrBrBjIFyWHBCA1YafV4G/riD+gOFK6gUeQKuKuv2zGqSMu/Vg8/h4VjR3nXd9agAK2sPQJSJe+LpGOmP5GbpfpVCIgr+O8V1HsT8e/52DXinrDc7knmjYzod2yx/rJ5Oj2aDeuQpzkjd6PNd0QCvoZrNIDLXHRqHDyUip/7ClQjl8X2ztgaGY2MylomhRxvjdPBVx4XMEioIro30i+a388you9CwXg1whz4CnFb2EQ30dy17leWUBk4oTA/UAuvwZnmyNtVMBJ67OKtcD4OG7A+oTOCaEymsNUWm7pv0OJYbR9WKChP1R58XIerLTR+Qq+gA1fKGTF2Cqp+OL9L5/8R4lio3Byr40D6cOdODj2PDivit7yDvdszhevBnd1VFwKBp55Vcs0IypgRsDSjvYRIuMm3PqvDjiPiwaupzd5c9mvANO0idgD2idMo5+okiRa1nRRefGv9KQx5FjF76hLc294JrzGHAHfzbV7tnfMxHiy6EF/FA2IQdnfDfFCc0/lFzno3IdJOXdTBzG/4nR7Kyny5E01Y7Z33Tl+8tDrH/Edwtxe/1W6H9dNCP0jnskTbEPZ48gFvsHWjtqKTJREOAmf/Y9EEuDwfmrVZftZwV432wYaaUOu+LAvO2kJMy97iIF45kh2FpamxS3U5a7Pok9gxo+5oHRoeSA+l+j8YjCfyVebqHFvnEq0HLxVJRD3p0Th+fLkQBIY5k6osk4ZMGpfnPJoAunhPozfq27Kh8IJCSuYRbCDIhJrT5lokOM7FngTzB22VF7qbw79zl8gC5HK0PgXuR4WQGJvyQjzjB9casR6a2zUkkkfTcRBSXiPJJ7nbQLEqTjwy+xSTDnV6RldN1aFXUJni8fwxDA96/7Gitfy3LXMsfMPjy4VPlIKpjce32MZt3BhW2jyvNpNG1KIum9ih7ZO1N7ifrEKapdZdi2A58b/YJNHjBAz9mJspiDxoM22ADg1ajdH/Z6MJPc+AQ3+IW6dWvCNZpwu2CPAV/F32vIUBKT8amiq00o05ndVDVx+HTtuQdH1cL5xcqxGhZzsLI+HDJyIkYyRj2CVhLXCPfqmfAYGYT6GXKhBqPZkKYy1vrJtikg7MY/0eQqAyk6XULWl3AA+xhcbzchyyXjV+IGbfTrI8T0keEn17CthkHOpd7iT+Fk7iufnCPLSREhThKA25XSxTLCrRvxOcTJ/wTm+0eNdmrW8EiAt9duADNg9Nl249H4VQKempkIgSy+h6MZgkiZ+AVpxHQWHTtLn07XjIdylzXGRNA9RxYbtRxoAHgQ2rj0Y6/e+1P18wipcltRkM"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2840,
+      "output_tokens": 413,
+      "candidate_tokens": 47,
+      "cache_read_input_tokens": 16894,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2669
+}

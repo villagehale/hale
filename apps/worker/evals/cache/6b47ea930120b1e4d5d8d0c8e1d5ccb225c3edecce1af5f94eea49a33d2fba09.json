@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_TT0sa9-rC6yio_UPv5bQmQU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "C'est noté pour les couches et le lait d'avoine sur votre liste d'épicerie.",
+        "citations": null,
+        "_gemini_signature": "EvQBCvEBAVjVB3tFkTXKest1WliaqALTSuL0eklWpCO7/9pAVTvqyPnF5cNmKlQ7QDwnk+FQCsZX86AwRKKffE5EDzU5V9+bGayx9zoMuGIv2bxW2h7RtnRzeBZRtKjFJjxPkx++s1HSaZ9ecnxwGPByG8jtv7tVW50kIPhz7/XNorMcE0BXxAQna/B5QOIYRvRynnlPnypXfUYcoynYA3UYfULsKT9V+tORiV9qefDrcJXvbbOMBRZ3Smqwh53rJkhV5hkSm9578FQ+bZ5gCc1B6AlRwv53hnamMISQg9w3nvCHGbanpn+FcVgY4AwfPRb0SkrPTA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2306,
+      "output_tokens": 36,
+      "candidate_tokens": 25,
+      "cache_read_input_tokens": 14340,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

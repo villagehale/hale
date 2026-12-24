@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_Uw8sa5jeEbqyytMP5LLpgAM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_1891919480590667512",
+        "name": "search_village",
+        "input": {},
+        "_gemini_signature": "Eu4HCusHAVjVB3t/LBy85nR0JZnex/o/UyMp3ABAUEiy/IOhNNE26nAa7ESdXfPKAi8tmVf4U3n595DWmNJss7iMtVd6guv6101dt0gyanPnUk3uMgGezh2BbgmQn2yup610Wfdp3dIIr2CMdE+pOhvHOJb05S76jefIsRbHo6MYu4cSJbe2ju0w0mPQKl5kVGNh1pJCMRBj499RJy84017YamNzwmyfX/4qvEhFnf8/ds9sHmtGOvfR/VASjheDb7dsWZ4Y3C5d5hafevLosK1uKH3XlFRZFL284ptFOA1KUVMimwfCNa40jwn+MvwTItHsFbIZmM/aJnZwiZluK9+lq3XMop14F5KMQ5fQPAlGUYyOqV7jusqvIZpBZppBzE8b/ZJWqfaTsnX+92uE68LGooShI+5E3Qnx1n0CyJDO7coda1G6T0bfEhMX2SJOaV6DrKGI6tKSPX54ZrWIfiZ7HeRS8CD5DMX4k9xz4BebzR0qgH2j/5vPn729yTr6uoPzMCfMYhiJ3jjPvXkaqvOFrrLUE+eIeRXiwCAV/6dipf8psCjndaS5g/YpfuJHdTEfWtRkLP+Y4thW8TEbXhq6pxnyuGEIJq3SWkvSBdC9QOeAhjMz8Fe2eoS4+8g1rq28Ns3esUvtEob3JkqQnhijd+jzJVYYS6e/KOmfzf2o1hQjMZ2SpGfOyOW71sDAa+4nX3vOqu8sbRVm7b7u0dCOCVZ8pr7ZN8KLpEMwiqy2w0zzuev6EyuJ+gjwDTL1eC2v+QBY9idUeLYawW/GLjU0QTHH0u7Ac/xsUc0qB+/kgwEmD3PuC7/P4blFblUpr5VMW8rr8aKcxuD8F7mq8qsUClrLmlfRq14+1C2jZEjqtWVqSGzUczPL7b6jPHpTVTc/0E6fJbT6Kv6RXVB6JNEOW58nuG9XtTjyk6uzqPGZJ8ClJb0q3gPT2PJNeVcRx0ac/kQ6AfPtWmeyOQp+06N2yX54KXnLQNu9xEnjajSXAOViClC9nxipbTkmSeWTqtDk66/+8IuTJHHZQN/e6yem2FDZaG01Qi+9d3MgnVbIixhH0ypIm9GW0q0zOtwhgKpeFzkmuYTNAkBeo5siHtc6lvuDQ6KuQspmNWSq6g0D0ePdQw3meyVETAbKwihpwCb8/b/AYBe6qb7K0fK4GsHv6sSBcYplE0k0ibcAVzyqpqAZmEV9UZZ6QUUsDqQZuA/jewKXrft24jCwfKx+Ooe+YmQFCQfRU9hxx71MzHHjiVsns8YOg2ZqcZsynqgti0ZlNLi98Yl/3hc/Q8WiMBJV/eVBjWpIpkbLJi4nCZyFO+8anAdIGNC1+w0KXfqfRg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18125,
+      "output_tokens": 240,
+      "candidate_tokens": 13,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

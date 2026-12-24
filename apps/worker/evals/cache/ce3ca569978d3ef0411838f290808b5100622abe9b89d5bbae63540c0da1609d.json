@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_nd4ra_zyILeio_UP5PO4wA4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Yes, swim lesson is Thu 5:15pm at East pool.",
+        "citations": null,
+        "_gemini_signature": "Eo4ECosEAVjVB3t55RyQaZzGu4rvWjaT458MaP4LVkN5k0a6wupa7ez0sE6s3n+Mq2RMHRk04A1mn2b7k0bsatFqs2zcC4fuzpsNMaAGcYwNKySoCuafkz0X2/198AC/UPyKqG8jkrjCSsTeredg2uul9kYDUukPLPHhzBywb4INQ2pntTmE2vtIoqw/KONEzq31sAqRNaaR3LTkgR3YUDrmHewpWX1+VFsi9+s4SwB/xTSw/cUAJ2XS381fVGPZEFtUvJJWi/K61CBxAGOkFnyoHxDNcRBhbDC2IE8rGwgECtCerAaBU4GQAX2yxh2Bgwo6RoDASDzy49MESw99zL8yOvVNeKICdY7anscoALYE0oWfingVBr0Uy5SSUj5WbgXCyFRO+tVTIYOyheruojIeMThstNq2xwTg0qCVCykYU7hT0CPiUeH8S8PYutk55JJZZYXac2oMzZOI8smEWRyX3zTJ2fotJ6VrQ9g84glsbUQSOc5yYtXIHcUu0zvNvlng1kI16ZA+cv0nnyCCzshYBWtKPsuYte6g5M9VASv+FeVANlfmlrN4WmHol6H2YwH9mp5IL1ZeCSfqzXLQK68V/sdYFfDoP4IIT7/GXK5hT7yRMS/plY2h2wXse/6WRBcpmfF9YvRnJTPSsNVrgNtZpom9bwnAjhVS7AIbNx67F40ulPfPkfs7T7YH1xru6g=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2121,
+      "output_tokens": 109,
+      "candidate_tokens": 17,
+      "cache_read_input_tokens": 16966,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1709
+}

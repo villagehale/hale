@@ -198,6 +198,42 @@ export function prefixSentencesToBubbles(
 }
 
 /**
+ * Keep each sentence whole through `holdTo`. A sentence past that breaks at a
+ * space, and a piece does not end on a hyphen. Commas stay inside the sentence:
+ * a break there is the mid-sentence bubble the parent reads as a cut-off text.
+ * Nothing is added or dropped. Null only when the text is empty.
+ */
+export function packSentencesWhole(text: string, holdTo: number): string | null {
+  const sentences = sentencePieces(text.replace(/\n+/gu, ' '));
+  if (sentences.length === 0 || holdTo < 1) return null;
+  const pieces: string[] = [];
+  for (const sentence of sentences) {
+    if (sentence.length <= holdTo) {
+      pieces.push(sentence);
+      continue;
+    }
+    let rest = sentence.trim();
+    while (rest.length > holdTo) {
+      let cut = rest.lastIndexOf(' ', holdTo);
+      while (cut > 0 && /[-–—]$/u.test(rest.slice(0, cut).trim())) {
+        cut = rest.lastIndexOf(' ', cut - 1);
+      }
+      if (cut <= 0) {
+        pieces.push(rest);
+        rest = '';
+        break;
+      }
+      const piece = rest.slice(0, cut).trim();
+      if (piece.length > 0) pieces.push(piece);
+      rest = rest.slice(cut + 1).trim();
+    }
+    if (rest.length > 0) pieces.push(rest);
+  }
+  if (pieces.length === 0) return null;
+  return pieces.join('\n\n');
+}
+
+/**
  * A sentence past `max`, broken at a pause the model already wrote, when both
  * sides stay at most `max`. The sentence itself when it has no such pause.
  * No words are added.

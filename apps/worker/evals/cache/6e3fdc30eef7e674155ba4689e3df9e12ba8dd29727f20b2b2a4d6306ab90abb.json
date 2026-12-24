@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Hxcsa7uKB6yl5NoPzsSmmA4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I got that wrong — the calendar has it at 10am, and I'm sorry you had to wait around for an hour.",
+        "citations": null,
+        "_gemini_signature": "EokFCoYFAVjVB3v4J33RWvCw65rCWaXuud+YVtwHDVOnjxqLNmss+BT4biCNmEF9gj8r61mMJrBpe8XND9wzCoxCHvCg+/Pa4jNgmA+r7GwcsT72/3illiQXCXH4UFftv4DX1otMl3vwFw9C8zLqEPDnRrktzf2BbdfyK7wMXhpf4/tBcLulcZ+zfIREa+r1qedhQjm7zYmv6453g/8U9I8/0d2cxIhDy9Nwq6Q68NUghBl0z3/tu++WIqulJnvIqQB1bPW4agb4VNWgUl3JlA2s2zSX46uLPIM2HMT1jn+mWz/U1NayCxGHk//XFjftJIwv/cUCgSN4uzOEbv7dt3XEL6U1txFLIv23EFApCXLzIQRHUH5ECtoyfwAP1tAgbAHTMn+hshuptfANJc/pxD3wDrOS2A4zBDizsECm152D7kxsg6glEgOSunpUtxtFArcSClqNhvrVBj9xR8YJfzW5Pl5SqlfifTvwErrYkO2+wP3gizm3wrKkdwrZBHmw2CXBeJMcV7CFW/eXtdPxQlglHRZwavF4NEsMhuAVDYwfa6ZaqNfFdFPtaOUVr/2LIaJVYegttMBGH3Ciu/KgpKu1rkDiZoKLGLJdePCedEmpzDgyi/Ut/UqzH+UBTm6bWMd7XvWveZbzdtHi/D9ZCKvdO0xHtSCb2e/C5ZxBacWwOnmWPWtyfyXdb0yDlyGU6081V+kxzajFYwMSmZ0vJo2rlNWevyMHYCPG8br8nnltyn4u+9uLrYQf/7v6a6EhrijZBhhzAuikX39HoNjgehWtSv5THj7N9FTkaWdwSsYDbteUmpvsYTq4rf8r32XYHjYeHAj30BsXbz0Hu9cqsRDovXJI4WpQ/0RRBw=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2516,
+      "output_tokens": 186,
+      "candidate_tokens": 30,
+      "cache_read_input_tokens": 13418,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

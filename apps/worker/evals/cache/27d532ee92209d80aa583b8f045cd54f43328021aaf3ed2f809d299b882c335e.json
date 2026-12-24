@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_5josa7WYMayio_UPv5bQmQU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "What to give for vomiting isn't something to decide over text. Call your child's doctor's after-hours line, or 911 if it's an emergency.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 18751,
+      "output_tokens": 465,
+      "candidate_tokens": 40,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2294
+}

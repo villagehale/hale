@@ -1,0 +1,32 @@
+{
+  "value": {
+    "asks": true,
+    "parentQuestion": false,
+    "activities": [
+      {
+        "when": "Mondays",
+        "child": "Maya",
+        "health": true,
+        "activity": "speech therapy"
+      },
+      {
+        "activity": "ballet",
+        "when": "Tuesdays",
+        "child": "Maya"
+      }
+    ],
+    "connectorsOffered": [],
+    "reply": "Got it, Maya has ballet on Tuesdays.\n\nWhat should I call you?",
+    "activitiesNone": false,
+    "language": "en",
+    "claimsSaved": false,
+    "joinPointer": null
+  },
+  "latencyMs": 3820,
+  "usage": {
+    "input_tokens": 9211,
+    "output_tokens": 789,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

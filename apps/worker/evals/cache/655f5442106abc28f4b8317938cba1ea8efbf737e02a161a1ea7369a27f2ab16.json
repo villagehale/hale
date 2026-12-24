@@ -1,0 +1,44 @@
+{
+  "response": {
+    "id": "msg_gem_Hc0ra7L1Ja6s5NoPleWEiAc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_5846983813928489122",
+        "name": "get_framework_guidance",
+        "input": {
+          "stage": "child",
+          "ageMonths": 63
+        },
+        "_gemini_signature": "EvYHCvMHAVjVB3s21V+jcu5TerUIym7GtrMXl8PHcLyC6ib0y+aM8/gEwFopLmAGpzi+bERHpM7CKe1LXz4sdgHuIDr94QOr6ZjSfmVJX2lbuZBKVSuoYgvHMWkEUVi791FNRePmUp9adKl+928OdazqlLSv4SBxRusWUElp3Q9Ip+JYaNcv4ojWUincaz+JXFMXLWrJ6/V9P4NXtAfGBweqgBVygnsFVzrLzC6NsMQEFZkxUXWKoJEUpEx0DoRqmvGPyg3G0eAz6dgfTMpHNDHTRfCzXs7RnFYaiS/E0pSNKUXE0pSyvpTCyrJ5rpaDDTN7B7VPvlXnRF6JPvXzg8b5vD1p3vOjKEuxpAzN2gxqtgI1vAiHUb3HO/VC1hT/u19T1EYDXpgWBrEuIVRRUIre7ZcSQTIGb47dps4XitqFd5jITeqxdCuTovm+R09t3+FQM0TfvsbZwNYRGXuJMx/S6E4DY/i9VTqPEZQzW5sLuPFMTjrPUbQ+0tA5Au/3ZcqDLVkP11/QoDuVhNehoM2OGSe57q+RUa4eoxkBkuqUDX9va3PQVLCLQs04X+4wMxWl7uwIgzXEb5koKgfbt142AniYuxdTwABm4lZnd4ZOvYF6rkixXISMai+J3R8Fvh96KCw3yJsgQMz4k12saZDmluVwH+K3LxS3mhwn+kf2yPB2qtJwhMqfa6Te/8IW3bRT+6ykQ2MfGPwEiMRoCUEKKeVAJjPa3Dv7X4qekbOLZ1hz9IaNX01J+Y2r9WTjfUBGltCcKf5N8T5raEHi3QH8t76omaePDDAeZvmVW/DdKQCgZ3oCknTsFu4GIS1F9W6/v3oQrt1LmGHp+G4lG2CRBSbRhmdzo5V+CrtBa5APkY/N/hfeE12pJzkhC2Mo0H6655DsPKj6PTWNNGKdaRWo0iIHZGivHKt1aSB+kumMxW69IUBXZEyQbUgFeiykSW2jnalr58/Z6+IEJOmQw0TBBZVCDJa2ZWRSAULL0dg91qExdmzqGDtc4jhZ9thSe5OwYgHUSgjIR/q8+nFTSQiFlmu6tKnDeW8a+uAFdosWbEx13p2EzFms2x0ezVlKofFbxOAj/LGPRZaYfytDG7I4j9ZqC2tC00pMeKBe4SLDTb0go9W8aX87RVZyBA8rPqO2cBDsozr4eCfcbdSJz3OsJQxBdD3lJAwb1lM9U4FmJTjsX3yinx1BEr1LaNzk0HBPEu20iryc3QG2k4G2DE2IDnc6VMXzvRgjs7CsbAyWIkewmCxSdDH3orMcIAUuFGGBQKUvWJsPqL9oT6iqjCohJ6E4KkEKOg0vEgcs5ocFNeDaP+u1G17cMEL5QGMWXNuoCWV9VthB"
+      },
+      {
+        "type": "tool_use",
+        "id": "call_5846983813928490577",
+        "name": "offer_full_plan",
+        "input": {
+          "topic": "sleep",
+          "childId": "kid-milo",
+          "offer": "Want me to send the full plan?"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 18644,
+      "output_tokens": 294,
+      "candidate_tokens": 70,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2595
+}

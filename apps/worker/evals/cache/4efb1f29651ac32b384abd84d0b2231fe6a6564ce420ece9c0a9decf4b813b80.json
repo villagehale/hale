@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_lWQsa-OWL5Glo_UPg6Dj6QU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_9083246699738855939",
+        "name": "find_activities",
+        "input": {
+          "subject": "fall programs for 8 year olds",
+          "childId": "kid-ada",
+          "window": "fall"
+        },
+        "_gemini_signature": "EvYGCvMGAVjVB3vqLnM+uHXOcfXg/OlJGchRytrD17H4dw2jfEZ9sjYdpidBXIx8gg0ccTcCbc4v5Zn1M86+01DSK8q0xOThMOKSjHneaU0ZR5GUp9HimINUqR6SsOhlmW3BfYzD3PoPdI0XIbIRB6wTxapp8v5e8mZ/KRHotGInrPjpvMkvvsWF4SLoSPwgyvZ6RSwynUAukKrZc4CZf9sU1uZD174VJ+D4GvaWliF0/xekIwZzuEzLRPiOSPfLmxo+EeW0o9MUVYr5GYL2sUP84DFwVYL1O+lYtmeY6qgk0KzrPe7nlGkLQNH1gMkPMZso/LNId2HOOiYsb387ezesYnQGmqyDS8FNpm6jnu+2xz7kMp4WCHGMKbYhRJp2p/fdBSijwpsHyY/fITqk8KbhwV9bwJX8Tm7zPNAqngP2AHrR1VXaUwmNJ4tIX83jTNNC4iiBH4RoFZYXH/3PNVq0VS43sbAIborn9I1NY7csGqOPRVVJgOG53xL7ig6Sp/KGR2S/Q9CBxgvovGelEAteVltqFQIpkUCVl04Yx7by9ITABdWLnU6hEB4F9wKOrHHqhqSjgDSP5zzOAVfBgGANiin2PER+swPpDhpl9BDv4GTfpLStn14n1rYpRja62NAzCxKodN+DbDqqXgp3k2YPs5Gdpke87gSMAyxstphh9nC3/OSk2cFTAmlspty1aHKdUyh3xbjjg1ws0jMeXIwSyolEmOEll0wMp+Efs1rdHStlhY9aVfMGYtW993EBL5ICFPxcZ2e9te9KU9vONUQeU4LGfayN+mNt/MGX9wkarQHpYgBMkrdBJl6gcBKaeix4Llw9GJzD1t1asZSBh8D9f0plr1m8/4nLx9kQ7KqU9kjZGvkBgJYr41xSFRP8hoZSbn9HeVr8tjvDJiGxPQjNvmvQr3bI4hpOlEbp0sz9hu4z0k+/c0lZbqpKa5YL1Snt0Ud993WRwy97ZFh2qOfAJn36YvhHotO0Y+LIpyaW0MAAg/WexBUTG74xfVt16GnLMuITtaOkh1TjHzw/DyzLqf7yzyM/uGbPCh1b+ECBapjACJ8kELqoPgpMuueQjM7SbKaatXW6NAgjSAbdI9MiI8hBZ3OsNhpMEga/CQmDcX9nuu09/at5A8x2UVDrJyY32dwU1H7zr0LvT3nWHCTRmuvHySkA9Q=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2131,
+      "output_tokens": 220,
+      "candidate_tokens": 40,
+      "cache_read_input_tokens": 17402,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1748
+}

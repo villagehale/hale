@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_BDssa8vLELzhytMPqvO98QI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "An injury like that isn't something to assess over text. Call Health811 at 811 any time for advice, or 911 if it's an emergency.",
+        "citations": null,
+        "_gemini_signature": "EsYJCsMJAVjVB3sfUG489lgzM377/OJGeHPqlEJ/PqqCg5v651l5Aa2hNWV5uW/dQ3p+EWQGVhiI98+1Xv7oLelrwVvzPElF1mZHn+OaCCXSnrpg6aTFk+UL3Tgpp9MchCsgY0CMd7EcGcJkKxNCQc4oYUYptZqjTWRxRtzDwrlu99/p/Wf54G8/DIyLM0lyo6hLZg6L9+2bBHGy0hVVi0JznwkgOZMxMjfKYLGsaw4GBcMVwdtjbbstsMNkh+ON1vRy64/oEa4Np1ynFa84CTykYvQ6jELpaOA+dLgF5JKJUzwakTvTTOrag/+lZ+KnfZevp9sLj48lWruHvF2wbaecMjj9qWA5wFW9bgXPlwEAizpnrTk9GVZP19RMiaFgGD+Tox5RAbgcktap79S+8wZkIy18QQ9LnqpmO0Ks76x6lM4pXwqD/p3Ln0uvjdc8zn82QbTtEtFnl0kjHVlIrgfVwoV7h8RqSUW/7Mh0/OMzXdR7HdeAdLL1dza30AyDFfnPe9duluzKK1K3JZucd442mEnlXIwpmUH3OBc70R0H/scnAdPYIbNfowktyIj63qsaXWEkh1jb6nayHTpIWb0bTadO+KqfeKvkMGizj16MzbukslRPe0AK9CwWwOScB7H4x8+PY0LasCD93mwiGoZU08Pr3mIen3UMP5Od4c0ZlxH8uIN9EBug3k9l1ndwRyqZSrQBxyvM4NrkN0QkDX17qPlzIL+DknRriVEq9/Nqehc2PA9kCS8vgLJnOzPMltGsbHg2ouzQtM4DITTL+v20v0N4KwZ8xoQVi2oFR2rd/VSldrDLUNC5Z37dsjR+1eQm8Tt2zyqMz+uiHnNiHwg/NFpH3IcGT9gTO1wlVK1xvRTTkW5LhGXMFGysY2mL4p1ABdCtHg4B8VP6dIajHCE4JfSlKjows5fi0DVeyzLRFsg7idpZxBp4pyrYi4Sg1EruO0I1Iv3X5z9GfJ2oiWAvdSIaoz15K5Njza3SbBnPmNcwY2XdvsIHwjg91VU4FeLCWSQUA/QvM0bZN5K5d6OEmwRr7M1pf11lnMo/YtoGWxziRqmvgx/uB400N1lzr6TnvtgwmENsJVVk3ouwiVAvo7GKetF96mcSgXqv33z3FhW0av/DE5uWw7K9jXMudkhy8dAKZZmnQd027pq2OnT1YY6Ufo1EAUZBNaiDY5g9wxWw/7pQ+o/HK2vW48Go81JUw5Iy/pBzK4vLoIE0AG21RelxX9lC609pwZb2Yb6mDSH2YzTXVG+aGvjereWOeRDus4DSRxGqQKjZYZPtbsSoUIlNQw3Ago4abzawM/bgNc1S9ch59o6AzsiVw0kT4w529dxHogklYlx18odi+Jue8K4tgo4PwadF58ypPsTJ5uCSNqJ6IkRuGi9KXDQyGVXMc895nA4iTjjvpaWOJm+JX2yW0Alpjq4cSH/DkhAf/onGJFk9UWgH6XqU0XEjmP4dX106b8F6ek+2UF97eo80XJwUV+AjDPm6AKG1RI9XOmK/EKVpaNIWTa0j4GK/ib0WFFnUto6w9EOTYAprzuvMTcmUzLwuqAV+RU5l+fg/XhBhRDycoLYGGd10t9nO5bOfNnb7YPhxC5PwyWcnP8yVHQ4VL5UePg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18737,
+      "output_tokens": 328,
+      "candidate_tokens": 41,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2086
+}

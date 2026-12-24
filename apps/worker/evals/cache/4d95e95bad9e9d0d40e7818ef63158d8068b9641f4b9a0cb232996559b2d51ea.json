@@ -1,0 +1,34 @@
+{
+  "response": {
+    "id": "msg_gem_8mQsa6bVKqfgytMP_ZTo-Qg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_7386515314027016651",
+        "name": "find_activities",
+        "input": {
+          "childId": "kid-ada",
+          "subject": "Harbour Art Studio"
+        },
+        "_gemini_signature": "EvIGCu8GAVjVB3tgdKztD0jmKPyd7qmj9j3W1saz9zurf1NZL0bbDCatxIWkQ+qT7PV37L8arg7SnMnmYMeJbsnGVRUclNnaQQVfsrYnBxSJxxwDwX6wodLLaOcvDXK7HbcmHAU/7JOon59AVBh61lkA3jT5Tdn5aU0JdE6/3diapLlwkgWi3hM2p/ixrBHd2JUjws3VB64pSIWoIHdQi9+BzyFfvCFovi6eu4KZpJhF102eDP45amDd2Ov273ybHfkiQydx2+IMgmSdx35NPpS9bUYJv3bpVRMTA/fbOb6Pdiv1mFpcPy45wlXBG13W+tTx/7WWHxsxLMu79O75/AKJ+rs+dXtniFjUX7QpIgpYPu6xhEjmDh6ZCYFde9r8ggG5d4Tn5Lgfn0prONQ7+hXpTaAptIw0DtxDINzT9pehXEYQqhcZ3Irlbup3dt2mgkCrgKJvEiWFIPX7I/TGlZ35XMtLe8D2yEi7F3Xr9dE3bTsDuhunh9s+TqaDwTEr7YRbGKblZwdMvux9qHaAqBxS9HdsBcth1iLG3pkGsC/QRWQMCIoLaRq5DlMQSnsydcSPQ1nedulTELTuEotQO94UakXoeN+nzDK7ZgL9E8zJHTy076Hr1+H06M5gEwpB/xpZWYNLc6TZL1KKPV3h0GCgrrEWx7sX6Btie8giKdGgIGiZJZnPWwTUJRNW0/WA6s0wF5OuxFib4X3TgmG6Dea61EdPPBuwanzRD3COSEt7FZC/uPI1/EaEF3mQg+8v3+aqswhNBA1eK5nBgCrZRsBdYwgzK1H47qvphdyU73wIXbFJSueVk4FBpedk1Jz0fl0mvn81IHRIoi1OVVXNahKNmcD8KRpphCkOasfvBhPndh4f3RuNr9vB6xxwZsHlHApOKVC0I5iNQZD3kZwsDxeyUhT/vfdARJgtOvGWuv+tCzAXvDy+DB3xrYF0IL7Nox90Xh7zohxLBegn4wIfOQ66OjsfgZYJdkMJFd0gAFBQ1WZrIf65nY8jcLMThba0OyUnTv5Gni0+ThAzGkbFnEwkOQOdCBaZLrQDfAceMNIv3Bkekw4j57leTI3StcRuXStmZv9FGDpcWZ/wse5qu1LE4Ojlo0RRw+nxxIV2BcyHvR8kUv9mUE741uEe9/TOQRKrbhztZDYLNx4ZWADgqHTlCFIo"
+      }
+    ],
+    "usage": {
+      "input_tokens": 19431,
+      "output_tokens": 223,
+      "candidate_tokens": 31,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1702
+}
