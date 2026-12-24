@@ -306,6 +306,8 @@ export interface ActivityFindOptions {
     exclude?: readonly string[];
     preferCheap?: boolean;
     shortCommitment?: boolean;
+    /** The model's find window: weekend, a weekday, a month, or a season. */
+    window?: string | null;
   };
   /** Class names or styles the model said to leave out. Applied on the catalog read. */
   exclude?: readonly string[];
@@ -1255,6 +1257,9 @@ export function createActivityFinder(
               : {}),
             ...(options.toronto.shortCommitment === true || options.shortCommitment === true
               ? { shortCommitment: true }
+              : {}),
+            ...(options.toronto.window || query.window
+              ? { window: options.toronto.window ?? query.window }
               : {}),
             ...(options.signal ? { signal: options.signal } : {}),
             ...(options.near ? { near: options.near } : {}),

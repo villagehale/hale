@@ -1,4 +1,10 @@
-import { acceptCatalogKeywords } from '~/lib/channel/activity/catalog-keyword';
+import {
+  acceptCatalogKeywords,
+  windowDaysConstraint,
+  windowIsWeekendDropIn,
+  windowMonths,
+  windowWeekdayName,
+} from '~/lib/channel/activity/catalog-keyword';
 import type { ActivityQuery } from '~/lib/channel/activity/deidentify';
 import type { ActivityPick } from '~/lib/channel/activity/lane';
 import { ageGapMonths, fitsHouseholdAges } from '~/lib/channel/intake/pick-fit';
@@ -125,6 +131,8 @@ export interface TorontoFindConstraints {
   preferCheap?: boolean | null;
   /** Drop a session whose dates run longer than a short block. */
   shortCommitment?: boolean | null;
+  /** The model's find window: a weekday, a month, or a season. */
+  window?: string | null;
 }
 
 const ACTIVE_NET_ORIGIN = 'https://anc.ca.apm.activecommunities.com';
@@ -364,7 +372,9 @@ async function readSkate(
   const records = settled.flatMap((result) => (result.status === 'fulfilled' ? result.value : []));
   const failed = settled.every((result) => result.status === 'rejected');
   const groups = skateGroups(records, today);
-  const locationIds = [...new Set(groups.map((group) => group.locationId))].slice(0, 3);
+  // Every hall is named, then distance ranking keeps the nearest. Slicing here
+  // dropped nearer rinks before the family's area was known.
+  const locationIds = [...new Set(groups.map((group) => group.locationId))];
   const names = new Map<number, string | null>();
   await Promise.all(
     locationIds.map(async (id) => {
@@ -534,6 +544,56 @@ function weekendDay(raw: string | null | undefined): boolean {
   return days.includes('sat') || days.includes('sun');
 }
 
+function namedWeekdayFits(raw: string | null | undefined, weekday: string | null): boolean {
+  if (!weekday) return true;
+  return (raw ?? '').toLowerCase().includes(weekday.slice(0, 3));
+}
+
+const MONTH_LABEL: Record<string, number> = {
+  january: 1,
+  february: 2,
+  march: 3,
+  april: 4,
+  may: 5,
+  june: 6,
+  july: 7,
+  august: 8,
+  september: 9,
+  october: 10,
+  november: 11,
+  december: 12,
+};
+
+function parseCatalogDate(raw: string): Date | null {
+  const match = /^([A-Za-z]+) (\d{1,2}), (\d{4})$/.exec(raw.trim());
+  if (!match?.[1] || !match[2] || !match[3]) return null;
+  const month = MONTH_LABEL[match[1].toLowerCase()];
+  if (!month) return null;
+  const date = new Date(Date.UTC(Number(match[3]), month - 1, Number(match[2])));
+  return Number.isFinite(date.getTime()) ? date : null;
+}
+
+/** A session overlaps the months the model named. Unparsed dates stay. */
+function sessionOverlapsMonths(
+  range: string | null | undefined,
+  months: readonly number[] | null,
+): boolean {
+  if (!months || months.length === 0) return true;
+  const text = range?.trim() ?? '';
+  const match = /^([A-Za-z]+ \d{1,2}, \d{4}) to ([A-Za-z]+ \d{1,2}, \d{4})$/.exec(text);
+  if (!match?.[1] || !match[2]) return true;
+  const start = parseCatalogDate(match[1]);
+  const end = parseCatalogDate(match[2]);
+  if (!start || !end || end < start) return true;
+  const cursor = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
+  const last = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), 1));
+  while (cursor <= last) {
+    if (months.includes(cursor.getUTCMonth() + 1)) return true;
+    cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+  }
+  return false;
+}
+
 function weekdayDay(raw: string | null | undefined): boolean {
   const days = (raw ?? '').toLowerCase();
   return (
@@ -568,6 +628,8 @@ function matchesConstraints(
   if (!constraints) return true;
   if (constraints.days === 'weekday' && !weekdayDay(item.days_of_week)) return false;
   if (constraints.days === 'weekend' && !weekendDay(item.days_of_week)) return false;
+  if (!namedWeekdayFits(item.days_of_week, windowWeekdayName(constraints.window))) return false;
+  if (!sessionOverlapsMonths(item.date_range, windowMonths(constraints.window))) return false;
   if (constraints.level && !catalogNamesLevel(item.name, constraints.level)) return false;
   if (constraints.time === 'after_school') {
     const hour = startHour(item.time_range);
@@ -723,9 +785,13 @@ function chooseKeywordPicks(
   const rows = keywordRows(items, constraints);
   const exact = rows.filter((row) => fitsAge(row.pick.ageFit, ageMonths));
   const weekend =
-    window === 'weekend' ? exact.filter((row) => weekendDay(row.item.days_of_week)) : exact;
+    window === 'weekend' || windowIsWeekendDropIn(constraints?.window)
+      ? exact.filter((row) => weekendDay(row.item.days_of_week))
+      : exact;
   const weekday =
-    window === 'weekend' ? exact.filter((row) => !weekendDay(row.item.days_of_week)) : [];
+    window === 'weekend' || windowIsWeekendDropIn(constraints?.window)
+      ? exact.filter((row) => !weekendDay(row.item.days_of_week))
+      : [];
   const openWeekend = openRows(weekend);
   const openWeekday = openRows(weekday);
   if (openWeekend.length > 0) {
@@ -862,6 +928,7 @@ async function readWeekendDropIn(
   client: TorontoRecClient,
   today: string | null,
   ageMonths: readonly number[] | undefined,
+  window?: string | null,
 ): Promise<TorontoRecRead> {
   const skateRead = await readSkate(client, today);
   if (skateRead.failed) {
@@ -870,9 +937,22 @@ async function readWeekendDropIn(
   const fitted = preferCaregiver(skateRead.picks).filter((pick) => fitsAge(pick.ageFit, ageMonths));
   const weekend = fitted.filter((pick) => /saturday|sunday/i.test(pick.when ?? ''));
   const weekday = fitted.filter((pick) => !/saturday|sunday/i.test(pick.when ?? ''));
-  if (weekend.length > 0) return finish(weekend);
+  const wanted = windowWeekdayName(window);
+  const matched = wanted ? weekend.filter((pick) => namedWeekdayFits(pick.when, wanted)) : weekend;
+  // Rank later: slicing here dropped nearer halls before distance was known.
+  if (matched.length > 0) return { status: 'picks', picks: matched };
+  if (wanted && weekend.length > 0) {
+    return {
+      status: 'picks',
+      picks: weekend.map((pick) => ({ ...pick, alternative: 'other_session' as const })),
+    };
+  }
+  if (weekend.length > 0) return { status: 'picks', picks: weekend };
   if (weekday.length > 0) {
-    return finish(weekday.map((pick) => ({ ...pick, alternative: 'other_session' as const })));
+    return {
+      status: 'picks',
+      picks: weekday.map((pick) => ({ ...pick, alternative: 'other_session' as const })),
+    };
   }
   if (skateRead.hadRows) return { status: 'none' };
   if (skateRead.failed) return { status: 'unavailable', reason: 'drop_in' };
@@ -899,6 +979,8 @@ export async function readTorontoRec(
     exclude?: TorontoFindConstraints['exclude'];
     preferCheap?: TorontoFindConstraints['preferCheap'];
     shortCommitment?: TorontoFindConstraints['shortCommitment'];
+    /** The model's find window. Never read off the parent's text. */
+    window?: string | null;
     /** Coarse home area used only to rank picks. Never sent to ActiveNet. */
     near?: string | null;
     locate?: (label: string) => Promise<{ lat: number; lng: number } | null>;
@@ -907,14 +989,16 @@ export async function readTorontoRec(
   if (!isTorontoTown(query.town)) return { status: 'skip' };
   let intent = options.program ?? 'none';
   if (intent === 'none') return { status: 'skip' };
+  const window = options.window ?? query.window;
   const constraints: TorontoFindConstraints = {
-    days: options.days ?? (query.window === 'weekend' ? 'weekend' : null),
+    days: options.days ?? windowDaysConstraint(window),
     level: options.level ?? null,
     access: options.access ?? null,
     time: options.time ?? null,
     exclude: options.exclude ?? null,
     preferCheap: options.preferCheap ?? null,
     shortCommitment: options.shortCommitment ?? null,
+    window,
   };
   const client = options.client ?? defaultTorontoRecClient(options.signal);
   const today = todayOf(query);
@@ -956,9 +1040,16 @@ export async function readTorontoRec(
         options.locate,
       );
     }
-    const weekend = await readWeekendDropIn(client, today, options.ageMonths);
+    const weekend = await readWeekendDropIn(client, today, options.ageMonths, window);
     if (weekend.status !== 'picks' || !weekend.picks) return weekend;
-    return finish(await rankPicksByDistance(weekend.picks, options.near, options.locate));
+    return finish(
+      await rankPicksByDistance(
+        weekend.picks,
+        options.near,
+        options.locate,
+        constraints.preferCheap,
+      ),
+    );
   }
 
   const swimRead =
@@ -974,15 +1065,20 @@ export async function readTorontoRec(
   if (skateRead.failed)
     console.error({ reason: 'drop_in' }, 'activity lane: toronto official read failed');
 
-  const swimAged = keepLatestSession(swimRead.items)
+  const swimAged = keepLatestSession(
+    swimRead.items.filter((item) => matchesConstraints(item, constraints)),
+  )
     .map(swimPick)
     .filter((pick): pick is ActivityPick => pick !== null)
     .filter((pick) => fitsAge(pick.ageFit ?? '', options.ageMonths))
     .filter((pick) => !nameIsExcluded(pick.name, constraints.exclude));
-  const swimPicks = swimForDays(swimAged, constraints.days);
+  const swimPicks = swimForDays(swimAged, constraints.days).filter((pick) =>
+    namedWeekdayFits(pick.when, windowWeekdayName(constraints.window)),
+  );
   const skatePicks = preferCaregiver(skateRead.picks)
     .filter((pick) => fitsAge(pick.ageFit ?? '', options.ageMonths))
-    .filter((pick) => skateMatchesConstraints(pick, constraints));
+    .filter((pick) => skateMatchesConstraints(pick, constraints))
+    .filter((pick) => namedWeekdayFits(pick.when, windowWeekdayName(constraints.window)));
 
   const picks = await rankPicksByDistance(
     intent === 'swim' ? swimPicks : intent === 'skate' ? skatePicks : [...swimPicks, ...skatePicks],

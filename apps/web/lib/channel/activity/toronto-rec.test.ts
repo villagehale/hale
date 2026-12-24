@@ -815,6 +815,162 @@ describe('City of Toronto recreation catalogs', () => {
     expect(read.picks[0]?.name).toBe('Dance: Creative Movement');
   });
 
+  it('ranks weekend drop-in halls by distance before keeping three', async () => {
+    const records: DropInRecord[] = [1, 2, 3, 4].map((id) => ({
+      'Location ID': id,
+      'Course Title': 'Leisure Skate: Child with Caregiver',
+      'Age Min': '6',
+      'Age Max': '12',
+      'Start Hour': 14,
+      'Start Minute': 0,
+      'End Hour': 15,
+      'End Min': 0,
+      'First Date': '2026-12-12',
+      'Last Date': '2026-12-12',
+      DayOftheWeek: 'Saturday',
+    }));
+    const halls: Record<number, string> = {
+      1: 'Downsview Arena',
+      2: 'Scarborough Arena',
+      3: 'Jimmie Simpson Rec Centre',
+      4: 'Centennial Recreation Centre',
+    };
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return [];
+      },
+      async dropIn() {
+        return records;
+      },
+      async location(id) {
+        const name = halls[id];
+        return name ? { 'Location Name': name } : null;
+      },
+    };
+    const read = await readTorontoRec(QUERY, {
+      ageMonths: SIX,
+      client,
+      program: 'weekend',
+      window: 'saturday',
+      near: 'Leslieville',
+      locate: async (label) => {
+        if (label === 'Leslieville') return { lat: 43.66, lng: -79.33 };
+        if (label === 'Jimmie Simpson Rec Centre') return { lat: 43.66, lng: -79.34 };
+        if (label === 'Downsview Arena') return { lat: 43.74, lng: -79.48 };
+        if (label === 'Scarborough Arena') return { lat: 43.77, lng: -79.25 };
+        if (label === 'Centennial Recreation Centre') return { lat: 43.78, lng: -79.15 };
+        return null;
+      },
+    });
+    expect(read.status).toBe('picks');
+    expect(read.picks?.map((pick) => pick.venue)).toEqual([
+      'Jimmie Simpson Rec Centre',
+      'Scarborough Arena',
+      'Downsview Arena',
+    ]);
+  });
+
+  it('keeps a Sunday drop-in for a Sunday ask and marks a Saturday-only hall', async () => {
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return [];
+      },
+      async dropIn() {
+        return [
+          {
+            'Location ID': 1,
+            'Course Title': 'Leisure Skate: Child with Caregiver',
+            'Age Min': '6',
+            'Age Max': '12',
+            'Start Hour': 10,
+            'Start Minute': 0,
+            'End Hour': 11,
+            'End Min': 0,
+            'First Date': '2026-12-12',
+            'Last Date': '2026-12-12',
+            DayOftheWeek: 'Saturday',
+          },
+          {
+            'Location ID': 2,
+            'Course Title': 'Leisure Skate: Child with Caregiver',
+            'Age Min': '6',
+            'Age Max': '12',
+            'Start Hour': 14,
+            'Start Minute': 0,
+            'End Hour': 15,
+            'End Min': 0,
+            'First Date': '2026-12-13',
+            'Last Date': '2026-12-13',
+            DayOftheWeek: 'Sunday',
+          },
+        ];
+      },
+      async location(id) {
+        if (id === 1) return { 'Location Name': 'Saturday Hall' };
+        if (id === 2) return { 'Location Name': 'Sunday Hall' };
+        return null;
+      },
+    };
+    const read = await readTorontoRec(QUERY, {
+      ageMonths: SIX,
+      client,
+      program: 'weekend',
+      window: 'sunday',
+    });
+    expect(read.status).toBe('picks');
+    expect(read.picks?.map((pick) => pick.venue)).toEqual(['Sunday Hall']);
+    expect(read.picks?.[0]?.when).toMatch(/Sunday/);
+  });
+
+  it('drops a December camp when the window is July', async () => {
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return [
+          {
+            id: 11,
+            name: 'Winter STEM Camp',
+            age_description: 'Age at least 5 yrs but less than 12 yrs',
+            days_of_week: 'Mon',
+            time_range: '9:00 AM - 4:00 PM',
+            date_range: 'December 21, 2026 to December 24, 2026',
+            date_range_end: '2026-12-24',
+            detail_url:
+              'https://ca.apm.activecommunities.com/toronto/Activity_Search/winter-stem/11?locale=en-US',
+            fee: { label: '$619.05' },
+            location: { label: 'Kitsilano Hall' },
+            total_open: 6,
+          },
+          {
+            id: 12,
+            name: 'July Day Camp',
+            age_description: 'Age at least 5 yrs but less than 12 yrs',
+            days_of_week: 'Mon',
+            time_range: '9:00 AM - 4:00 PM',
+            date_range: 'July 5, 2027 to July 30, 2027',
+            date_range_end: '2027-07-30',
+            detail_url:
+              'https://ca.apm.activecommunities.com/toronto/Activity_Search/july-camp/12?locale=en-US',
+            fee: { label: '$240.00' },
+            location: { label: 'Riverdale Hall' },
+            total_open: 8,
+          },
+        ];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'camp' },
+      { ageMonths: SIX, client, program: 'keyword', keyword: 'camp', window: 'july' },
+    );
+    expect(read.status).toBe('picks');
+    expect(read.picks?.map((pick) => pick.name)).toEqual(['July Day Camp']);
+  });
+
   it('falls through to web search when the catalog cannot be read', async () => {
     let calls = 0;
     const finder = createActivityFinder(

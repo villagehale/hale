@@ -33,8 +33,112 @@ export function acceptCatalogKeywords(value: unknown): string[] {
   return out;
 }
 
-export function acceptCatalogWindow(value: unknown): 'weekend' | null {
-  return value === 'weekend' ? 'weekend' : null;
+/**
+ * The window the model set for a find. A short phrase: weekend, a weekday, a
+ * month, or a season. Digits and a question are not a window. This reads the
+ * model's field, not the parent's message.
+ */
+export function acceptCatalogWindow(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.replace(/\s+/gu, ' ').trim().toLowerCase();
+  if (trimmed.length < 2 || trimmed.length > 40) return null;
+  if (/\d/u.test(trimmed) || /[?？]/u.test(trimmed)) return null;
+  if (!/^[\p{L}][\p{L}\s'’-]*$/u.test(trimmed)) return null;
+  return trimmed;
+}
+
+const WEEKDAY_NAMES = [
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+  'sunday',
+] as const;
+
+const MONTH_INDEX: Record<string, number> = {
+  january: 1,
+  february: 2,
+  march: 3,
+  april: 4,
+  may: 5,
+  june: 6,
+  july: 7,
+  august: 8,
+  september: 9,
+  october: 10,
+  november: 11,
+  december: 12,
+};
+
+const SEASON_MONTHS: Record<string, readonly number[]> = {
+  winter: [12, 1, 2],
+  spring: [3, 4, 5],
+  summer: [6, 7, 8],
+  fall: [9, 10, 11],
+  autumn: [9, 10, 11],
+};
+
+function windowWords(window: string | null | undefined): string[] {
+  return (window ?? '')
+    .toLowerCase()
+    .split(/[^\p{L}]+/u)
+    .filter((word) => word.length > 0);
+}
+
+/** Weekend, Saturday, or Sunday: the drop-in weekend catalog can answer this. */
+export function windowIsWeekendDropIn(window: string | null | undefined): boolean {
+  const words = windowWords(window);
+  return words.some(
+    (word) =>
+      word === 'weekend' ||
+      word === 'saturday' ||
+      word === 'sunday' ||
+      word === 'sat' ||
+      word === 'sun',
+  );
+}
+
+export function windowDaysConstraint(
+  window: string | null | undefined,
+): 'weekend' | 'weekday' | null {
+  const words = windowWords(window);
+  if (words.length === 0) return null;
+  if (windowIsWeekendDropIn(window)) return 'weekend';
+  if (
+    words.some(
+      (word) =>
+        word === 'weekday' ||
+        word === 'weekdays' ||
+        WEEKDAY_NAMES.slice(0, 5).includes(word as (typeof WEEKDAY_NAMES)[number]),
+    )
+  ) {
+    return 'weekday';
+  }
+  return null;
+}
+
+/** A single weekday the model named, or null when the window is wider. */
+export function windowWeekdayName(window: string | null | undefined): string | null {
+  const words = windowWords(window);
+  const named = WEEKDAY_NAMES.filter(
+    (day) => words.includes(day) || words.includes(day.slice(0, 3)),
+  );
+  return named.length === 1 ? (named[0] ?? null) : null;
+}
+
+/** Months the model's window covers. Null when the window is not a month or season. */
+export function windowMonths(window: string | null | undefined): readonly number[] | null {
+  const words = windowWords(window);
+  const months = new Set<number>();
+  for (const word of words) {
+    const month = MONTH_INDEX[word];
+    if (month) months.add(month);
+    const season = SEASON_MONTHS[word];
+    if (season) for (const value of season) months.add(value);
+  }
+  return months.size > 0 ? [...months] : null;
 }
 
 /**
@@ -79,7 +183,7 @@ function catalogKind(word: string): 'swim' | 'skate' | 'keyword' {
 
 export function catalogForKeyword(
   keyword: string | null,
-  window: 'weekend' | null,
+  window: string | null,
 ): {
   program: 'swim' | 'skate' | 'keyword' | 'weekend';
   keyword: string | null;
@@ -95,19 +199,19 @@ export function catalogForKeyword(
  */
 export function catalogForKeywords(
   keywords: readonly string[],
-  window: 'weekend' | null,
+  window: string | null,
 ): {
   program: 'swim' | 'skate' | 'keyword' | 'weekend';
   keywords: string[];
 } {
   const words = acceptCatalogKeywords([...keywords]);
   if (words.length === 0) {
-    return { program: window === 'weekend' ? 'weekend' : 'keyword', keywords: [] };
+    return { program: windowIsWeekendDropIn(window) ? 'weekend' : 'keyword', keywords: [] };
   }
   const kinds = words.map(catalogKind);
   if (kinds.every((kind) => kind === 'swim')) return { program: 'swim', keywords: [] };
   if (kinds.every((kind) => kind === 'skate')) return { program: 'skate', keywords: [] };
   const search = words.filter((word) => catalogKind(word) === 'keyword');
-  if (window === 'weekend') return { program: 'weekend', keywords: search };
+  if (windowIsWeekendDropIn(window)) return { program: 'weekend', keywords: search };
   return { program: 'keyword', keywords: search };
 }

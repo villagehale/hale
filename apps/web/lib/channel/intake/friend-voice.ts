@@ -635,6 +635,11 @@ export interface FriendComposed {
   deniesOpeningDate?: boolean;
   /** True only when this reply says nothing is available for what they asked. */
   saysNothing?: boolean;
+  /**
+   * True only when they asked what Hale itself costs. A class or camp price is
+   * not that. Omitted means the model did not say.
+   */
+  asksHalePrice?: boolean;
 }
 
 export type OfferedConnector = 'gmail' | 'calendar';
@@ -810,6 +815,8 @@ type JudgeOptions = Omit<SpeakOptions, 'linkFollows'> & {
   deniesOpeningDate?: boolean;
   /** The model says this reply claims nothing is available. */
   saysNothing?: boolean;
+  /** True only when they asked what Hale itself costs. */
+  asksHalePrice?: boolean;
 };
 
 const childSchema = z.object({
@@ -1047,13 +1054,14 @@ const replyFields = z.object({
   handOff: z.string().nullable().optional().catch(undefined),
   findAsk: z.string().nullable().optional().catch(undefined),
   findKeywords: z.array(z.string()).optional().catch(undefined),
-  findWindow: z.enum(['weekend']).nullable().optional().catch(undefined),
+  findWindow: z.string().nullable().optional().catch(undefined),
   watchRef: z.string().nullable().optional().catch(undefined),
   findArea: z.string().nullable().optional().catch(undefined),
   findExclude: z.array(z.string()).optional().catch(undefined),
   findPreferCheap: z.boolean().optional().catch(undefined),
   findShortCommitment: z.boolean().optional().catch(undefined),
   saysNothing: z.boolean().optional().catch(undefined),
+  asksHalePrice: z.boolean().optional().catch(undefined),
   // Optional with no default, so a turn whose tool has no such field still parses.
   deniesOpeningDate: z.boolean().optional(),
   // The Google ask. Empty when they did not ask. Omitted on a dark tool value.
@@ -1609,8 +1617,13 @@ const THREAD_V2_FIELDS_JSON = {
   },
   findWindow: {
     type: ['string', 'null'],
-    enum: ['weekend', null],
-    description: 'weekend when they want this weekend or anything this weekend. Null otherwise.',
+    description:
+      'weekend when they want this weekend. A weekday they named, such as sunday. A month or season they named, such as july or summer. Null otherwise.',
+  },
+  asksHalePrice: {
+    type: 'boolean',
+    description:
+      'True only when they asked what Hale itself costs. A class or camp price is not that. False otherwise.',
   },
   watchRef: {
     type: ['string', 'null'],
@@ -3204,7 +3217,8 @@ export function judgeFriendReply(
   const answerFirst =
     (intakeKatWalkEnabled() || threadOnboardingV2Enabled()) && options.parentAsked === true;
   const closedThis = intakeKatWalkEnabled() && options.closedThis === true;
-  const lastDitch = intakeKatWalkEnabled() && options.lastDitch === true;
+  const lastDitch =
+    (intakeKatWalkEnabled() || threadOnboardingV2Enabled()) && options.lastDitch === true;
   const flex =
     FLEX_QUESTION_STEPS.has(input.step) || receipt || answerFirst || input.findPending === true;
   // Lit, a receipt asks nothing. Code no longer deletes the question, so a
@@ -3268,8 +3282,18 @@ export function judgeFriendReply(
   if (input.identityAsked && !NAMES_HALE_COMPANY.test(trimmed)) {
     return { ok: false, reason: 'identity' };
   }
-  // Asked about price: Hale does not quote one, it points to the site.
-  if (
+  // Hale's own price is not quoted. A class or camp price is answered from the find.
+  // Lit, the model says whether they asked what Hale itself costs. Dark keeps the
+  // earlier parent-words check so a recorded turn stays as it was.
+  if (threadOnboardingV2Enabled()) {
+    if (
+      !ASKS_NOTHING.has(input.step) &&
+      options.asksHalePrice === true &&
+      !/villagehale\.com|\b(?:the|our) (?:web)?site\b|\bsite web\b/i.test(trimmed)
+    ) {
+      return { ok: false, reason: 'identity', detail: 'price', kinds: ['price'] };
+    }
+  } else if (
     !ASKS_NOTHING.has(input.step) &&
     /\b(?:free|cost|costs|price|pricing|pay|charge|gratuit|co[uû]te?)\b/i.test(input.parentWords) &&
     !/villagehale\.com|\b(?:the|our) (?:web)?site\b|\bsite web\b/i.test(trimmed)
@@ -4317,8 +4341,11 @@ export async function speakFriend(
               ...(intakeKatWalkEnabled()
                 ? {
                     closedThis: connectorJustClosed(capture) || input.holdOffers === true,
-                    ...(lastDitch ? { lastDitch: true } : {}),
                   }
+                : {}),
+              ...(lastDitch ? { lastDitch: true } : {}),
+              ...(composed.asksHalePrice !== undefined
+                ? { asksHalePrice: composed.asksHalePrice }
                 : {}),
             }
           : {}),
@@ -4732,9 +4759,13 @@ export async function speakFriend(
     threadOnboardingV2Enabled() &&
     (first.retry?.problem ?? '').includes('about 80 characters') &&
     retryBase.findLines.length > 0;
-  const askNote = holdAsk || lengthOnly
-    ? ''
-    : declinedName
+  const activitiesAgainRetry = (first.retry?.problem ?? '').startsWith(
+    'You already asked what activities',
+  );
+  const askNote =
+    holdAsk || lengthOnly || activitiesAgainRetry
+      ? ''
+      : declinedName
       ? ` Then ask the next thing the way a friend would, in one short line. If that is email, ask about school and camp email, not a setup step. ${intakeKatWalkEnabled() ? 'Write it plainly, in your own words.' : 'Do not say next, next up, or to start.'} Do not describe what you see, read, or keep.`
       : heldName
         ? ''
@@ -5222,7 +5253,9 @@ export function retryProblem(
         : 'It mentioned a link that does not go with this message. Do not mention a link.';
     case 'identity':
       return detail === 'price'
-        ? 'They asked about price: say in a clause that villagehale.com has the details, including price. Never say it is free or quote a price.'
+        ? threadOnboardingV2Enabled()
+          ? 'They asked what Hale itself costs. Do not quote a Hale price. Say villagehale.com has those details. A class or camp price is not this: say the price from the find line when it is there, and when it is not, say that and give the closest real next step. Write it again.'
+          : 'They asked about price: say in a clause that villagehale.com has the details, including price. Never say it is free or quote a price.'
         : detail === 'unknown_name'
           ? 'unknown_name'
           : 'You are Hale; talk to the parent, never about them by name, and never call yourself by their name. When they asked who this is, name the company from facts.identity.';
@@ -5789,7 +5822,7 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
       ...(value.handOff !== undefined ? { handOff: value.handOff } : {}),
       ...(typeof value.findAsk === 'string' ? { findAsk: value.findAsk } : {}),
       ...(Array.isArray(value.findKeywords) ? { findKeywords: value.findKeywords } : {}),
-      ...(value.findWindow === 'weekend' ? { findWindow: 'weekend' as const } : {}),
+      ...(typeof value.findWindow === 'string' ? { findWindow: value.findWindow } : {}),
       ...(typeof value.watchRef === 'string' ? { watchRef: value.watchRef } : {}),
       ...(typeof value.findArea === 'string' ? { findArea: value.findArea } : {}),
       ...(Array.isArray(value.findExclude) ? { findExclude: value.findExclude } : {}),
@@ -5832,6 +5865,7 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
       ? { deniesOpeningDate: value.deniesOpeningDate }
       : {}),
     ...(value.saysNothing === true ? { saysNothing: true } : {}),
+    ...(value.asksHalePrice !== undefined ? { asksHalePrice: value.asksHalePrice } : {}),
     ...(value.asksActivities !== undefined ? { asksActivities: value.asksActivities } : {}),
     ...(value.wantsLinks !== undefined ? { wantsLinks: value.wantsLinks } : {}),
     ...(value.signupAsk !== undefined ? { signupAsk: value.signupAsk } : {}),

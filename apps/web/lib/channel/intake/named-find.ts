@@ -1,4 +1,9 @@
-import { acceptCatalogKeywords, catalogForKeywords } from '~/lib/channel/activity/catalog-keyword';
+import {
+  acceptCatalogKeywords,
+  catalogForKeywords,
+  windowDaysConstraint,
+  windowIsWeekendDropIn,
+} from '~/lib/channel/activity/catalog-keyword';
 import { deidentifyActivityQuery, namesAPerson } from '~/lib/channel/activity/deidentify';
 import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
 import { locateTorontoPlace } from '~/lib/channel/activity/toronto-place';
@@ -125,7 +130,7 @@ export async function runNamedFind(input: {
   near?: string | null;
   keyword: string | null;
   keywords?: readonly string[] | null;
-  window: 'weekend' | null;
+  window: string | null;
   ageMonths: readonly number[];
   now: Date;
   timeZone: string | null;
@@ -152,7 +157,7 @@ export async function runNamedFind(input: {
       catalogOutside: null,
     };
   }
-  const unnamed = keywords.length === 0 && input.window !== 'weekend';
+  const unnamed = keywords.length === 0 && !windowIsWeekendDropIn(input.window);
   const subjectSeed =
     choice.keywords[0] ??
     (choice.program === 'weekend'
@@ -206,14 +211,17 @@ export async function runNamedFind(input: {
               ...(input.exclude && input.exclude.length > 0 ? { exclude: input.exclude } : {}),
               ...(input.preferCheap === true ? { preferCheap: true } : {}),
               ...(input.shortCommitment === true ? { shortCommitment: true } : {}),
-              ...(input.window === 'weekend' ? { days: 'weekend' as const } : {}),
+              ...(windowDaysConstraint(input.window)
+                ? { days: windowDaysConstraint(input.window) }
+                : {}),
+              ...(input.window ? { window: input.window } : {}),
             },
           }
         : {}),
       ...(input.exclude && input.exclude.length > 0 ? { exclude: input.exclude } : {}),
       ...(input.preferCheap === true ? { preferCheap: true } : {}),
       ...(input.shortCommitment === true ? { shortCommitment: true } : {}),
-      ...(input.window === 'weekend' ? { days: 'weekend' as const } : {}),
+      ...(windowDaysConstraint(input.window) ? { days: windowDaysConstraint(input.window) } : {}),
     })
     .then(
       (found) => ({ kind: 'done' as const, found }),

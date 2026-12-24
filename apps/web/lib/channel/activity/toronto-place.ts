@@ -172,10 +172,26 @@ function neighbourhoods(): Promise<NamedPoint[]> {
   return neighbourhoodsPending;
 }
 
+/**
+ * Parent neighbourhoods that are not the city's own AREA_NAME. Ranking input
+ * only: the model already copied the place they named into findArea.
+ */
+const PLACE_ALIASES: Record<string, string> = {
+  leslieville: 'South Riverdale',
+  downtown: 'Yonge-Bay Corridor',
+  'downtown toronto': 'Yonge-Bay Corridor',
+};
+
+function placeLookupLabel(label: string): string {
+  const folded = foldPlace(label).replace(/\s+toronto$/u, '');
+  return PLACE_ALIASES[folded] ?? folded;
+}
+
 /** A Toronto neighbourhood or rec centre, or null when the city lists do not name it once. */
 export async function locateTorontoPlace(label: string): Promise<TorontoPoint | null> {
   const trimmed = label.trim();
   if (trimmed.length === 0) return null;
+  const lookup = placeLookupLabel(trimmed);
   const [areas, halls] = await Promise.all([neighbourhoods(), facilities()]);
-  return uniqueMatch(areas, trimmed) ?? uniqueMatch(halls, trimmed);
+  return uniqueMatch(areas, lookup) ?? uniqueMatch(halls, trimmed) ?? uniqueMatch(halls, lookup);
 }

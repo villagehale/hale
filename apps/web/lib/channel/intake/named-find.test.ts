@@ -266,3 +266,28 @@ it('passes a weekend window and a declined class name to the Toronto catalog', a
   expect(seen?.exclude).toEqual(['Guardian Swim 1']);
   expect(seen?.days).toBe('weekend');
 });
+
+it('passes a July window through to the Toronto catalog', async () => {
+  let seen: ActivityFindOptions | undefined;
+  let seenWindow: string | null | undefined;
+  const finder: ActivityFinder = {
+    async find(query, options) {
+      seen = options;
+      seenWindow = query.window;
+      return { found: true, picks: [] };
+    },
+  };
+  await runNamedFind({
+    finder,
+    town: 'Toronto',
+    keyword: 'camp',
+    window: 'july',
+    ageMonths: [72],
+    now: new Date('2026-12-14T15:00:00.000Z'),
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+  expect(seenWindow).toBe('july');
+  expect(seen?.toronto?.window).toBe('july');
+  expect(seen?.toronto?.catalog).toBe('keyword');
+});

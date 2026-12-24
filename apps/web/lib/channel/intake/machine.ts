@@ -7,7 +7,11 @@ import { withLlmContext } from '~/lib/analytics/llm-trace';
 import { noteMessage } from '~/lib/analytics/product-hooks';
 import { captureServerEvent, captureWebEvent, hashFamilyId } from '~/lib/analytics/server-capture';
 import { connectLinkFamilyEnabled } from '~/lib/auth/connect-link-family';
-import { acceptCatalogKeywords, acceptFindExcludes } from '~/lib/channel/activity/catalog-keyword';
+import {
+  acceptCatalogKeywords,
+  acceptCatalogWindow,
+  acceptFindExcludes,
+} from '~/lib/channel/activity/catalog-keyword';
 import {
   defaultActivityPromisePorts,
   recordActivityPromise,
@@ -3085,7 +3089,7 @@ function givenFromStored(
     ageGiven?: boolean;
     findAsk?: string;
     findKeywords?: string[];
-    findWindow?: 'weekend';
+    findWindow?: string;
     findArea?: string;
     findExclude?: string[];
     findPreferCheap?: boolean;
@@ -3138,7 +3142,8 @@ function givenFromStored(
     ...(prior?.findKeywords ?? []),
   ]);
   const findAsk = findKeywords[0];
-  const findWindow = capture.findWindow ?? prior?.findWindow;
+  const findWindow =
+    acceptCatalogWindow(capture.findWindow) ?? acceptCatalogWindow(prior?.findWindow);
   const findArea = capture.findArea ?? prior?.findArea;
   const findExclude = acceptFindExcludes([
     ...(capture.findExclude ?? []),
@@ -4222,32 +4227,39 @@ async function recordOnboardingChoices(
   }
 }
 
-/**
- * Catalog words for this turn. The model sets findAsk and findKeywords. An
- * answer to the activities question sets activities and may not set findAsk;
- * those words are the search too. Health stays off the catalog.
- */
-function keywordsForFind(capture: OnboardingCapture, given?: FirstTouchGiven | null): string[] {
-  // What they asked to find wins. Classes they already take stay in `activities`
-  // and are the search only when this turn named no find.
-  const asked = acceptCatalogKeywords([
-    ...(capture.findAsk ? [capture.findAsk] : []),
-    ...(capture.findKeywords ?? []),
-    ...(given?.findAsk ? [given.findAsk] : []),
-    ...(given?.findKeywords ?? []),
-  ]);
-  if (asked.length > 0) return asked;
-  return acceptCatalogKeywords(
-    (capture.activities ?? []).flatMap((item) => (item.health ? [] : [item.activity])),
+function findRefinedThisTurn(capture: OnboardingCapture): boolean {
+  return (
+    Boolean(capture.findArea?.trim()) ||
+    (capture.findExclude?.length ?? 0) > 0 ||
+    capture.findPreferCheap === true ||
+    capture.findShortCommitment === true ||
+    Boolean(acceptCatalogWindow(capture.findWindow))
   );
 }
 
-function findWindowFor(
-  capture: OnboardingCapture,
-  given?: FirstTouchGiven | null,
-): 'weekend' | null {
-  if (capture.findWindow === 'weekend' || given?.findWindow === 'weekend') return 'weekend';
-  return null;
+/**
+ * Catalog words for this turn. The model sets findAsk and findKeywords. A class
+ * they already take stays in `activities` and is not a search word. A later
+ * cheaper, nearer, or window ask reuses the find they already named.
+ */
+function keywordsForFind(capture: OnboardingCapture, given?: FirstTouchGiven | null): string[] {
+  const askedNow = acceptCatalogKeywords([
+    ...(capture.findAsk ? [capture.findAsk] : []),
+    ...(capture.findKeywords ?? []),
+  ]);
+  if (askedNow.length > 0) return askedNow;
+  if (!findRefinedThisTurn(capture)) return [];
+  return acceptCatalogKeywords([
+    ...(given?.findAsk ? [given.findAsk] : []),
+    ...(given?.findKeywords ?? []),
+  ]);
+}
+
+function findWindowFor(capture: OnboardingCapture, given?: FirstTouchGiven | null): string | null {
+  const now = acceptCatalogWindow(capture.findWindow);
+  if (now) return now;
+  if (!findRefinedThisTurn(capture)) return null;
+  return acceptCatalogWindow(given?.findWindow);
 }
 
 function findAreaFor(
@@ -4769,24 +4781,22 @@ async function friendColdTurn(
     child.ageMonths == null ? [] : [child.ageMonths],
   );
   const storedFind = latestFindBody.trim().length > 0 || progress.findSearched === true;
-  const refinedThisTurn =
-    Boolean(spoken.capture.findArea?.trim()) ||
-    (spoken.capture.findExclude?.length ?? 0) > 0 ||
-    spoken.capture.findPreferCheap === true ||
-    spoken.capture.findShortCommitment === true;
+  const refinedThisTurn = findRefinedThisTurn(spoken.capture);
+  const askedThisTurn =
+    Boolean(spoken.capture.findAsk?.trim()) || (spoken.capture.findKeywords?.length ?? 0) > 0;
   // A yes to the one Google link is that card. The activity is kept, and the
   // find waits, so this turn still sends the card instead of a second draft.
   const connectorYes = spoken.capture.connectGoogle === true;
   // Age and a city are enough. A named activity narrows the live search; it is
-  // not required before the first class. A stored find is searched again when
-  // this turn named an activity, a window, a neighbourhood, or a constraint.
+  // not required before the first class. A stored find is searched again only
+  // when this turn named an activity, a window, a neighbourhood, or a constraint.
   if (
     threadOnboardingV2Enabled() &&
     spoken.capture.stopAsking !== true &&
     !connectorYes &&
     !spoken.activityOffer &&
-    (findAsk ||
-      findWindow ||
+    (askedThisTurn ||
+      Boolean(acceptCatalogWindow(spoken.capture.findWindow)) ||
       (Boolean(findTown) && findAges.length > 0 && (!storedFind || refinedThisTurn)))
   ) {
     const found = await runNamedFind({
@@ -6011,7 +6021,7 @@ async function provision(
     Boolean(
       session.firstTouch?.given?.findAsk ||
         (session.firstTouch?.given?.findKeywords?.length ?? 0) > 0 ||
-        session.firstTouch?.given?.findWindow,
+        acceptCatalogWindow(session.firstTouch?.given?.findWindow),
     );
   // City and an age are enough for the live search. A named activity is not.
   const areaFind =
@@ -6028,7 +6038,7 @@ async function provision(
             null,
           keyword: askedFind ? (session.firstTouch?.given?.findAsk ?? null) : null,
           keywords: askedFind ? (session.firstTouch?.given?.findKeywords ?? []) : [],
-          window: session.firstTouch?.given?.findWindow === 'weekend' ? 'weekend' : null,
+          window: acceptCatalogWindow(session.firstTouch?.given?.findWindow),
           exclude: session.firstTouch?.given?.findExclude ?? [],
           preferCheap: session.firstTouch?.given?.findPreferCheap === true,
           shortCommitment: session.firstTouch?.given?.findShortCommitment === true,

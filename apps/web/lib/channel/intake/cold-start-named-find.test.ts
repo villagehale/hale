@@ -213,11 +213,13 @@ it('searches the activity they asked for, and not the classes they already take'
   const callsBeforeDance = calls.length;
   const before = transport.bodies().length;
   await say('She does gymnastics and swimming but she would like dance');
-  const keywords = calls.slice(callsBeforeDance).flatMap((call) => [
-    call.options?.toronto?.keyword,
-    ...(call.options?.toronto?.keywords ?? []),
-    call.query.subject,
-  ]);
+  const keywords = calls
+    .slice(callsBeforeDance)
+    .flatMap((call) => [
+      call.options?.toronto?.keyword,
+      ...(call.options?.toronto?.keywords ?? []),
+      call.query.subject,
+    ]);
   expect(keywords.some((word) => word === 'dance')).toBe(true);
   expect(
     keywords.some((word) => word === 'gymnastics' || word === 'swim' || word === 'swimming'),
@@ -225,6 +227,86 @@ it('searches the activity they asked for, and not the classes they already take'
   const sent = transport.bodies().slice(before).join('\n');
   expect(sent).toMatch(/Creative Dance/);
   expect(sent).not.toMatch(/Tiny Gym|Ultra Swim/);
+});
+
+it('does not search again on a later turn that named no find', async () => {
+  const calls: { query: ActivityQuery; options?: ActivityFindOptions }[] = [];
+  const finder: ActivityFinder = {
+    async find(query, options) {
+      calls.push({ query, options });
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'Making Music',
+            ageFit: 'Age at least 3 yrs but less than 6 yrs,',
+            when: 'Thursdays 6:00 PM',
+            price: '$63.72',
+            openings: 8,
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: MUSIC_URL,
+          },
+        ],
+      };
+    },
+  };
+  const { fake, transport, deps } = harness(finder);
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 3');
+  await say('A');
+  await say("I'm looking for music classes");
+  const afterFind = calls.length;
+  expect(afterFind).toBeGreaterThan(0);
+  await say("What's on our week?");
+  expect(calls.length).toBe(afterFind);
+});
+
+it('does not search the swim they already take when they ask what else', async () => {
+  const calls: { query: ActivityQuery; options?: ActivityFindOptions }[] = [];
+  const finder: ActivityFinder = {
+    async find(query, options) {
+      calls.push({ query, options });
+      const swim =
+        options?.toronto?.catalog === 'swim' ||
+        options?.toronto?.keyword === 'swim' ||
+        query.subject === 'swim';
+      return {
+        found: true,
+        picks: [
+          {
+            name: swim ? 'Guardian Swim' : 'Young Artist',
+            ageFit: 'Age at least 3 yrs but less than 6 yrs,',
+            when: 'Tuesdays 4:00 PM',
+            price: null,
+            openings: 4,
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: 'https://www.toronto.ca/explore-enjoy/recreation/swimming/',
+          },
+        ],
+      };
+    },
+  };
+  const { fake, transport, deps } = harness(finder);
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 3');
+  await say('A');
+  const before = calls.length;
+  await say('She naps 1 to 3 and already does swim on Tuesdays. What else?');
+  const swimCalls = calls
+    .slice(before)
+    .filter(
+      (call) =>
+        call.options?.toronto?.catalog === 'swim' ||
+        call.options?.toronto?.keyword === 'swim' ||
+        call.query.subject === 'swim',
+    );
+  expect(swimCalls).toEqual([]);
 });
 
 it('attaches the page when the reply cites the find ref', async () => {
@@ -343,7 +425,7 @@ it('does not append a catalog page as its own bare bubble', async () => {
   expect(sent.join('\n')).not.toContain(MUSIC_URL);
 });
 
-it('searches when the activities answer names an activity and never sets findAsk', async () => {
+it('does not search the activity they already take when the model never sets findAsk', async () => {
   const calls: { query: ActivityQuery; options?: ActivityFindOptions }[] = [];
   const finder: ActivityFinder = {
     async find(query, options) {
@@ -371,14 +453,12 @@ it('searches when the activities answer names an activity and never sets findAsk
   await say('Toronto, 3');
   await say('A');
   const before = transport.bodies().length;
+  const beforeCalls = calls.length;
   await say('swim');
-  const swim = calls.filter((call) => call.options?.toronto?.catalog === 'swim');
-  expect(swim.length).toBeGreaterThan(0);
-  expect(swim[0]?.options?.ageMonths).toContain(36);
+  const swim = calls.slice(beforeCalls).filter((call) => call.options?.toronto?.catalog === 'swim');
+  expect(swim).toEqual([]);
   const sent = transport.bodies().slice(before).join('\n');
-  expect(sent).toMatch(/Ultra Swim/);
   expect(sent).toMatch(/\?/);
-  expect(sent).not.toBe('What should I call you?');
 });
 
 it('searches a city outside Toronto and names a live class', async () => {
@@ -502,20 +582,30 @@ async function compose(input: FriendVoiceInput) {
       },
     };
   }
-  if (words === 'swim') {
-    if (input.findLines.length === 0 && input.search?.ran !== true) {
-      return withModelFields(input, {
-        reply: 'What should I call you?',
-        asks: true,
-        capture: {
-          ...EMPTY_ONBOARDING_CAPTURE,
-          activities: [{ child: 'A', activity: 'swim', when: null }],
-          language: 'en' as const,
-        },
-      });
-    }
+  if (words === "What's on our week?") {
     return withModelFields(input, {
-      reply: 'I found Ultra Swim.\n\nWant that one?',
+      reply: 'This week is still open.\n\nWhat should I call you?',
+      asks: true,
+      capture: {
+        ...EMPTY_ONBOARDING_CAPTURE,
+        language: 'en' as const,
+      },
+    });
+  }
+  if (words === 'She naps 1 to 3 and already does swim on Tuesdays. What else?') {
+    return withModelFields(input, {
+      reply: 'Swim on Tuesdays, and a nap from 1 to 3.\n\nWhat should I call you?',
+      asks: true,
+      capture: {
+        ...EMPTY_ONBOARDING_CAPTURE,
+        activities: [{ child: 'A', activity: 'swim', when: 'Tuesdays' }],
+        language: 'en' as const,
+      },
+    });
+  }
+  if (words === 'swim') {
+    return withModelFields(input, {
+      reply: 'Swim, got it.\n\nWhat should I call you?',
       asks: true,
       capture: {
         ...EMPTY_ONBOARDING_CAPTURE,

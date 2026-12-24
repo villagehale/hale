@@ -1056,3 +1056,182 @@ describe('lit: a health activity is not repeated', () => {
     expect(spoken.body).toContain('?');
   });
 });
+
+describe('lit: a class price, a last-ditch draft, and an activities retry', () => {
+  const campLine = JSON.stringify({
+    name: 'Winter STEM Camp',
+    when: 'December 21 to 24',
+    price: '$619.05',
+  });
+
+  beforeEach(() => {
+    lit();
+  });
+
+  it('sends a class price from the find, and does not treat it as Hale price', () => {
+    const asked = blank({
+      step: 'activities',
+      parentWords: 'How much do they cost?',
+      findLines: [campLine],
+      checklist: LIT_CHECKLIST,
+    });
+    expect(
+      judgeFriendReply('Winter STEM Camp is $619.05.', asked, {
+        parentAsked: true,
+        questionAnswer: 'Winter STEM Camp is $619.05.',
+      }),
+    ).toEqual({ ok: true });
+    expect(
+      judgeFriendReply('Winter STEM Camp is $619.05.', asked, {
+        parentAsked: true,
+        questionAnswer: 'Winter STEM Camp is $619.05.',
+        asksHalePrice: false,
+      }),
+    ).toEqual({ ok: true });
+  });
+
+  it('still points Hale price at the site when the model says they asked that', () => {
+    const asked = blank({
+      step: 'activities',
+      parentWords: 'How much does Hale cost?',
+      checklist: LIT_CHECKLIST,
+    });
+    expect(
+      judgeFriendReply('Hale is free for now.', asked, {
+        parentAsked: true,
+        questionAnswer: 'Hale is free for now.',
+        asksHalePrice: true,
+      }),
+    ).toMatchObject({ ok: false, reason: 'identity', detail: 'price' });
+    expect(
+      judgeFriendReply('villagehale.com has the details, including price.', asked, {
+        parentAsked: true,
+        questionAnswer: 'villagehale.com has the details, including price.',
+        asksHalePrice: true,
+      }),
+    ).toEqual({ ok: true });
+  });
+
+  it('sends a last-ditch draft that no longer asks a question', () => {
+    lit();
+    vi.stubEnv(FRIEND_VOICE_MODEL_FIELDS_ENABLED_ENV, 'true');
+    const asked = blank({
+      step: 'activities',
+      parentWords: 'How much do they cost?',
+      findLines: [campLine],
+      checklist: LIT_CHECKLIST,
+    });
+    const fields = {
+      asksCount: 0,
+      asksName: false,
+      speaksAsParent: false,
+      questionBeforeList: false,
+    };
+    expect(judgeFriendReply('Winter STEM Camp is $619.05.', asked, fields)).toMatchObject({
+      ok: false,
+      reason: 'question',
+    });
+    expect(
+      judgeFriendReply('Winter STEM Camp is $619.05.', asked, { ...fields, lastDitch: true }),
+    ).toEqual({ ok: true });
+  });
+
+  it('does not append the activities question on an activities_again retry', async () => {
+    const seen: string[] = [];
+    const composer = {
+      async compose(input: FriendVoiceInput) {
+        seen.push(input.retry?.problem ?? '');
+        if (!input.retry) {
+          return {
+            reply: 'What activities do they already do?',
+            capture: {},
+            asks: true,
+            asksActivities: true,
+            parentQuestion: false,
+            connectorsOffered: [],
+            joinPointer: null,
+            claimsSaved: false,
+          } satisfies FriendComposed;
+        }
+        return {
+          reply: 'Winter STEM Camp is $619.05.\n\nWant that one?',
+          capture: {},
+          asks: true,
+          asksActivities: false,
+          parentQuestion: true,
+          questionAnswer: 'Winter STEM Camp is $619.05.',
+          connectorsOffered: [],
+          joinPointer: null,
+          claimsSaved: false,
+        } satisfies FriendComposed;
+      },
+    };
+    const spoken = await speakFriend(
+      composer,
+      blank({
+        step: 'activities',
+        parentWords: 'How much do they cost?',
+        findLines: [campLine],
+        recentTurns: [
+          {
+            role: 'hale',
+            body: 'What do the kids already do?',
+            asksActivities: true,
+          },
+        ],
+        checklist: LIT_CHECKLIST,
+      }),
+      { page: async () => undefined },
+    );
+    expect(seen[1]).toContain('You already asked what activities');
+    expect(seen[1]).not.toContain('ask what the kids already do');
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body).toContain('$619.05');
+  });
+
+  it('sends the last stripped draft when every try asks activities again', async () => {
+    vi.stubEnv(FRIEND_VOICE_MODEL_FIELDS_ENABLED_ENV, 'true');
+    const composer = {
+      async compose() {
+        return {
+          reply: 'Winter STEM Camp is $619.05. What activities do they already do?',
+          capture: {},
+          asks: true,
+          asksActivities: true,
+          parentQuestion: true,
+          questionAnswer: 'Winter STEM Camp is $619.05.',
+          connectorsOffered: [],
+          joinPointer: null,
+          claimsSaved: false,
+          asksCount: 1,
+          asksName: false,
+          speaksAsParent: false,
+          joinInProse: false,
+          messageIsYes: false,
+          messageOnlyName: null,
+          questionBeforeList: false,
+        } satisfies FriendComposed;
+      },
+    };
+    const spoken = await speakFriend(
+      composer,
+      blank({
+        step: 'activities',
+        parentWords: 'How much do they cost?',
+        findLines: [campLine],
+        recentTurns: [
+          {
+            role: 'hale',
+            body: 'What do the kids already do?',
+            asksActivities: true,
+          },
+        ],
+        checklist: LIT_CHECKLIST,
+      }),
+      { page: async () => undefined },
+    );
+    expect(spoken.source).not.toBe('unsent');
+    expect(spoken.body).toContain('$619.05');
+    expect(spoken.body).not.toMatch(/What activities/);
+  });
+});

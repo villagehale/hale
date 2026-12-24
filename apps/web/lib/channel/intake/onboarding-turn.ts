@@ -134,8 +134,8 @@ export interface OnboardingCapture {
   findAsk?: string;
   /** Lit only. Up to three catalog words or synonyms for that search. */
   findKeywords?: string[];
-  /** Lit only. They want this weekend. Absent otherwise. */
-  findWindow?: 'weekend';
+  /** Lit only. Weekend, a weekday, a month, or a season they named. */
+  findWindow?: string;
   /** Lit only. The ref of a full class this reply said Hale would watch. */
   watchRef?: string;
   /** Lit only. The neighbourhood or part of the city to rank a find from. */
