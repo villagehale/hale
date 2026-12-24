@@ -11,7 +11,7 @@ import {
   fakeSilentAnswerComposer,
   makeFakeDb,
 } from './fakes';
-import type { FriendVoiceInput } from './friend-voice';
+import { type FriendVoiceInput, friendVoiceContext, retryProblem } from './friend-voice';
 import { type IntakeDeps, handleInboundSms } from './machine';
 import { namedFindLine } from './named-find';
 import { EMPTY_ONBOARDING_CAPTURE, type OnboardingCapture } from './onboarding-turn';
@@ -1110,3 +1110,163 @@ async function compose(input: FriendVoiceInput) {
   }
   return scriptedFriendVoice.compose(input);
 }
+
+it('tells the reply path there is no other Sunday option after an empty Sunday search', async () => {
+  const seen: FriendVoiceInput[] = [];
+  const finder: ActivityFinder = {
+    async find(query, options) {
+      const window = options?.toronto?.window ?? query.window;
+      if (window === 'sunday') return { found: true, picks: [] };
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'Guardian Swim 1',
+            ageFit: 'Age at least 3 yrs but less than 6 yrs,',
+            when: 'Saturdays 9:00 AM',
+            price: null,
+            openings: 4,
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: 'https://www.toronto.ca/explore-enjoy/recreation/swimming/',
+          },
+        ],
+      };
+    },
+  };
+  const fake = makeFakeDb();
+  const transport = new FakeTransport();
+  const deps: IntakeDeps = {
+    transport,
+    threadMessage: async () => 'conv-1',
+    openQuestions: fakeNoOpenQuestions,
+    extractor: new FakeExtractor([EMPTY]),
+    intentReader: new FakeIntentReader([
+      { intent: 'assent', verbatim: 'yes', interpretation: 'plain yes' },
+    ]),
+    radar: {
+      async compose() {
+        throw new Error('radar catalog');
+      },
+    },
+    answerComposer: fakeSilentAnswerComposer,
+    identityAsk: new FakeIdentityAsk(),
+    limiter: new FakeRateLimiter(() => NOW.getTime()),
+    weekFinder: finder,
+    friendVoice: {
+      async compose(input: FriendVoiceInput) {
+        seen.push(input);
+        const words = input.parentWords.trim();
+        if (words === 'Toronto, 5') {
+          return withModelFields(input, {
+            reply: 'Toronto, and a 5-year-old. What is their name?',
+            asks: true,
+            capture: {
+              ...EMPTY_ONBOARDING_CAPTURE,
+              city: 'Toronto',
+              children: [{ name: null, ageMonths: 60, agePrecision: 'years' as const }],
+              language: 'en' as const,
+            },
+          });
+        }
+        if (words === 'Leo') {
+          return withModelFields(input, {
+            reply: 'Leo. What should I call you?',
+            asks: true,
+            capture: {
+              ...EMPTY_ONBOARDING_CAPTURE,
+              children: [{ name: 'Leo', ageMonths: null, agePrecision: null }],
+              language: 'en' as const,
+            },
+          });
+        }
+        if (words === 'Swim in Leslieville') {
+          const line = input.findLines.find((text) => text.includes('Guardian Swim 1'));
+          const ref = line ? (JSON.parse(line) as { ref?: string }).ref : undefined;
+          return withModelFields(input, {
+            reply: ref
+              ? `Guardian Swim 1 is on Saturday in Leslieville [${ref}].\n\nWant that one?`
+              : 'Guardian Swim 1 is on Saturday in Leslieville.\n\nWant that one?',
+            asks: true,
+            capture: {
+              ...EMPTY_ONBOARDING_CAPTURE,
+              findAsk: 'swim',
+              findKeywords: ['swim'],
+              findArea: 'Leslieville',
+              language: 'en' as const,
+            },
+          });
+        }
+        if (words === 'No thanks, not that one. Something on Sunday?') {
+          return withModelFields(input, {
+            reply: 'Sunday swim is the ask.\n\nWant me to keep that window?',
+            asks: true,
+            parentQuestion: true,
+            questionAnswer: 'Sunday swim is the ask.',
+            capture: {
+              ...EMPTY_ONBOARDING_CAPTURE,
+              findAsk: 'swim',
+              findKeywords: ['swim'],
+              findWindow: 'sunday',
+              findArea: 'Leslieville',
+              findExclude: ['Guardian Swim 1'],
+              language: 'en' as const,
+            },
+          });
+        }
+        return scriptedFriendVoice.compose(input);
+      },
+    },
+    now: NOW,
+  };
+  let n = 0;
+  const say = (body: string) => {
+    n += 1;
+    return handleInboundSms(
+      fake.db,
+      transport.inbound(PHONE, body, {
+        providerId: `sunday-${n}`,
+        receivedAt: new Date(NOW.getTime() + n * 60_000),
+      }),
+      { ...deps, now: new Date(NOW) },
+    );
+  };
+
+  await say('Hey Hale (via eemf)');
+  await say('Toronto, 5');
+  await say('Leo');
+  await say('Swim in Leslieville');
+  const beforeSunday = seen.length;
+  await say('No thanks, not that one. Something on Sunday?');
+
+  const sundayTurns = seen.slice(beforeSunday);
+  const emptySunday = sundayTurns.find(
+    (input) => input.search?.ran === true && input.search.empty === true,
+  );
+  expect(emptySunday).toBeDefined();
+  if (!emptySunday) throw new Error('Sunday search did not reach the reply path');
+  expect(emptySunday.findWindow).toBe('sunday');
+  expect(emptySunday.findLines).toEqual([]);
+  const facts = (friendVoiceContext(emptySunday) as { facts: Record<string, unknown> }).facts;
+  expect(facts.search).toEqual({
+    ran: true,
+    empty: true,
+    window: 'sunday',
+    noOtherSunday: true,
+  });
+  expect(facts.findWindow).toBe('sunday');
+  const retry = retryProblem('invented', 'bare_nothing', emptySunday);
+  expect(retry).toContain('no other Sunday option');
+  expect(retry).toContain('Do not ask for another day');
+  expect(retry).toContain('Do not ask for another part of the city');
+  expect(retry).not.toContain('ask whether a nearby age');
+  expect(retry).not.toContain('another session');
+  const asked = retryProblem('question', 'parent_asked', emptySunday);
+  expect(asked).toContain('no other Sunday option');
+  expect(asked).toContain('Do not ask for another part of the city');
+  expect(asked).not.toContain('ask which of a nearby age');
+  const session = await loadOpenSession(fake.db, PHONE);
+  expect(session?.firstTouch?.given?.findWindow).toBe('sunday');
+  expect(session?.firstTouch?.coldStart?.findSearched).toBe(true);
+  expect(session?.firstTouch?.coldStart?.findBody ?? '').toBe('');
+});
