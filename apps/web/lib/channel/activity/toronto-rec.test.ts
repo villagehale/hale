@@ -20,6 +20,27 @@ import {
 const SIX = [72];
 const TODAY = '2026-12-08';
 
+function guardianSwimItem(input: {
+  id: number;
+  venue: string;
+  day?: string;
+  time?: string;
+}): ActiveNetItem {
+  return {
+    id: input.id,
+    name: 'Guardian Swim 1',
+    age_description: 'Age at least 6m but less than 6 yrs,',
+    days_of_week: input.day ?? 'Sun',
+    time_range: input.time ?? '9:30 AM - 10:00 AM',
+    date_range: 'January 10, 2027 to March 7, 2027',
+    date_range_end: '2027-03-07',
+    detail_url: `https://ca.apm.activecommunities.com/toronto/Activity_Search/guardian-swim-1/${input.id}?locale=en-US`,
+    fee: { label: '$56.43' },
+    location: { label: input.venue },
+    total_open: 10,
+  };
+}
+
 function danceItem(input: {
   id: number;
   name: string;
@@ -239,6 +260,105 @@ describe('City of Toronto recreation catalogs', () => {
       exclude: ['Guardian Swim 1'],
     });
     expect(declined.picks?.map((pick) => pick.name) ?? []).not.toContain('Guardian Swim 1');
+  });
+
+  it('keeps a nearer Sunday Guardian Swim at another venue and ranks it first', async () => {
+    const client: TorontoRecClient = {
+      async activeNet(input) {
+        if (input.keyword !== 'Guardian Swim') return [];
+        return [
+          guardianSwimItem({ id: 201060, venue: 'Agincourt Cmty Rec Centre' }),
+          guardianSwimItem({ id: 203075, venue: 'Main Square Cmty Rec Centre' }),
+          guardianSwimItem({ id: 203076, venue: 'Main Square Cmty Rec Centre' }),
+        ];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(
+      { ...QUERY, window: 'weekend' },
+      {
+        ageMonths: [60],
+        client,
+        program: 'swim',
+        days: 'weekend',
+        near: 'Leslieville',
+        locate: async (label) => {
+          if (label === 'Leslieville') return { lat: 43.66, lng: -79.33 };
+          if (label === 'Main Square Cmty Rec Centre') return { lat: 43.689, lng: -79.301 };
+          if (label === 'Agincourt Cmty Rec Centre') return { lat: 43.787, lng: -79.276 };
+          return null;
+        },
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks.length).toBeLessThanOrEqual(3);
+    expect(read.picks[0]?.venue).toBe('Main Square Cmty Rec Centre');
+    expect(read.picks[0]?.name).toBe('Guardian Swim 1');
+    expect(read.picks[0]?.when).toMatch(/Sunday/);
+    expect(
+      read.picks.some((pick) => pick.url?.includes('203075') || pick.url?.includes('203076')),
+    ).toBe(true);
+    expect(read.picks.some((pick) => pick.venue === 'Agincourt Cmty Rec Centre')).toBe(true);
+    expect(
+      read.picks.findIndex((pick) => pick.venue === 'Main Square Cmty Rec Centre'),
+    ).toBeLessThan(read.picks.findIndex((pick) => pick.venue === 'Agincourt Cmty Rec Centre'));
+  });
+
+  it('reads a later swim page when the first ActiveNet page is full', async () => {
+    const pages: number[] = [];
+    const client: TorontoRecClient = {
+      async activeNet(input) {
+        const page = input.page ?? 1;
+        pages.push(page);
+        if (input.keyword !== 'Guardian Swim') return [];
+        if (page === 1) {
+          return Array.from({ length: 20 }, (_, index) =>
+            guardianSwimItem({
+              id: 201000 + index,
+              venue: 'Agincourt Cmty Rec Centre',
+            }),
+          );
+        }
+        if (page === 2) {
+          return [guardianSwimItem({ id: 203075, venue: 'Main Square Cmty Rec Centre' })];
+        }
+        return [];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(
+      { ...QUERY, window: 'weekend' },
+      {
+        ageMonths: [60],
+        client,
+        program: 'swim',
+        days: 'weekend',
+        near: 'Leslieville',
+        locate: async (label) => {
+          if (label === 'Leslieville') return { lat: 43.66, lng: -79.33 };
+          if (label === 'Main Square Cmty Rec Centre') return { lat: 43.689, lng: -79.301 };
+          if (label === 'Agincourt Cmty Rec Centre') return { lat: 43.787, lng: -79.276 };
+          return null;
+        },
+      },
+    );
+    expect(pages).toContain(2);
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks.length).toBeLessThanOrEqual(3);
+    expect(read.picks[0]?.venue).toBe('Main Square Cmty Rec Centre');
+    expect(read.picks.some((pick) => pick.url?.includes('203075'))).toBe(true);
   });
 
   it('routes the catalog from the model field, not the subject', async () => {

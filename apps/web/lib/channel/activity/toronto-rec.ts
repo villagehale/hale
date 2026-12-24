@@ -107,7 +107,7 @@ export interface TorontoRecClient {
   activeNet(input: {
     keyword: string;
     dateAfter: string | null;
-    /** Page of the keyword read. Swim omits it and stays on page 1. */
+    /** Page of the ActiveNet read. Absent stays on page 1. */
     page?: number;
   }): Promise<ActiveNetItem[]>;
   dropIn(courseTitle: string): Promise<DropInRecord[]>;
@@ -272,16 +272,19 @@ function catalogNamesAdapted(name: string | null | undefined): boolean {
   return word === 'adapted' || word.startsWith('adapted ');
 }
 
+/** Keep the latest session of each name at each venue. */
 function keepLatestSession(items: readonly ActiveNetItem[]): ActiveNetItem[] {
-  const byName = new Map<string, ActiveNetItem>();
+  const byNameAndVenue = new Map<string, ActiveNetItem>();
   for (const item of items) {
     const name = item.name?.trim() ?? '';
     if (name === '') continue;
-    const current = byName.get(name);
+    const venue = item.location?.label?.trim() ?? '';
+    const key = `${name}\n${venue}`;
+    const current = byNameAndVenue.get(key);
     if (!current || (item.date_range_end ?? '') > (current.date_range_end ?? ''))
-      byName.set(name, item);
+      byNameAndVenue.set(key, item);
   }
-  return [...byName.values()].sort((left, right) => {
+  return [...byNameAndVenue.values()].sort((left, right) => {
     const leftAdapted = catalogNamesAdapted(left.name) ? 1 : 0;
     const rightAdapted = catalogNamesAdapted(right.name) ? 1 : 0;
     if (leftAdapted !== rightAdapted) return leftAdapted - rightAdapted;
@@ -362,14 +365,14 @@ async function readSwim(
 ): Promise<{ items: ActiveNetItem[]; failed: boolean }> {
   const dateAfter = today ? nextMonthStart(today) : null;
   const jobs = SWIM_KEYWORDS.flatMap((keyword) => [
-    client.activeNet({ keyword, dateAfter: null }),
-    ...(dateAfter ? [client.activeNet({ keyword, dateAfter })] : []),
+    readPagedActiveNet(client, keyword, null),
+    ...(dateAfter ? [readPagedActiveNet(client, keyword, dateAfter)] : []),
   ]);
-  const settled = await Promise.allSettled(jobs);
-  const items = settled.flatMap((result) => (result.status === 'fulfilled' ? result.value : []));
+  const parts = await Promise.all(jobs);
+  const items = parts.flatMap((part) => part.items);
   return {
     items,
-    failed: settled.some((result) => result.status === 'rejected') && items.length === 0,
+    failed: parts.some((part) => part.failed) && items.length === 0,
   };
 }
 
@@ -833,28 +836,26 @@ function chooseKeywordPicks(
   return sortKeyword(chosen);
 }
 
-async function readKeywordPage(
+async function readActiveNetPage(
   client: TorontoRecClient,
   keyword: string,
-  today: string | null,
+  dateAfter: string | null,
   page: number,
 ): Promise<ActiveNetItem[]> {
-  return client.activeNet({ keyword, dateAfter: today, page });
+  return client.activeNet({ keyword, dateAfter, page });
 }
 
-async function readOneKeyword(
+/** Walk ActiveNet pages of 20 until a short page or the page cap. */
+async function readPagedActiveNet(
   client: TorontoRecClient,
   keyword: string,
-  today: string | null,
-  _ageMonths: readonly number[] | undefined,
-  _window: 'weekend' | null,
-  signal: AbortSignal | undefined,
-  _constraints?: TorontoFindConstraints,
+  dateAfter: string | null,
+  signal?: AbortSignal,
 ): Promise<{ items: ActiveNetItem[]; failed: boolean }> {
   const items: ActiveNetItem[] = [];
   if (signal?.aborted) return { items, failed: false };
   try {
-    const first = await readKeywordPage(client, keyword, today, 1);
+    const first = await readActiveNetPage(client, keyword, dateAfter, 1);
     items.push(...first);
     if (first.length < KEYWORD_PAGE_SIZE) return { items, failed: false };
   } catch (error) {
@@ -875,7 +876,7 @@ async function readOneKeyword(
       batch.push(page + offset);
     }
     const settled = await Promise.allSettled(
-      batch.map((pageNumber) => readKeywordPage(client, keyword, today, pageNumber)),
+      batch.map((pageNumber) => readActiveNetPage(client, keyword, dateAfter, pageNumber)),
     );
     let stop = false;
     let batchFailed = false;
@@ -894,6 +895,18 @@ async function readOneKeyword(
     page += batch.length;
   }
   return { items, failed: false };
+}
+
+async function readOneKeyword(
+  client: TorontoRecClient,
+  keyword: string,
+  today: string | null,
+  _ageMonths: readonly number[] | undefined,
+  _window: 'weekend' | null,
+  signal: AbortSignal | undefined,
+  _constraints?: TorontoFindConstraints,
+): Promise<{ items: ActiveNetItem[]; failed: boolean }> {
+  return readPagedActiveNet(client, keyword, today, signal);
 }
 
 /**
