@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ActivityFindOptions, ActivityFinder } from '~/lib/channel/activity/lane';
 import { resetTorontoPlaceCache } from '~/lib/channel/activity/toronto-place';
-import { runNamedFind } from './named-find';
+import { namedFindLine, runNamedFind } from './named-find';
 
 it('ranks a cold-start find from the area the family named', async () => {
   let seen: ActivityFindOptions | undefined;
@@ -68,6 +68,132 @@ it('passes exclude, cheap, and short-commitment constraints to the Toronto catal
   expect(seen?.toronto?.exclude).toEqual(['ballet']);
   expect(seen?.toronto?.preferCheap).toBe(true);
   expect(seen?.toronto?.shortCommitment).toBe(true);
+});
+
+it('puts venue, distance, area, and the requested activity on a find line', () => {
+  expect(
+    JSON.parse(
+      namedFindLine(
+        {
+          name: 'Piano Lessons',
+          ageFit: '6 yrs',
+          when: 'Tuesdays 4:30 PM',
+          price: '$70.00',
+          venue: 'East York Community Centre',
+          distanceKm: 2.4,
+          area: 'East York',
+          sourceName: 'City of Toronto',
+          source: 'web',
+        },
+        'piano',
+      ),
+    ),
+  ).toEqual({
+    name: 'Piano Lessons',
+    requested: 'piano',
+    ageFit: '6 yrs',
+    when: 'Tuesdays 4:30 PM',
+    venue: 'East York Community Centre',
+    distanceKm: 2.4,
+    area: 'East York',
+    price: '$70.00',
+  });
+});
+
+it('passes time of day, midday, and already-offered classes to the catalog', async () => {
+  let seen: ActivityFindOptions | undefined;
+  const finder: ActivityFinder = {
+    async find(_query, options) {
+      seen = options;
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'Drum Circle',
+            ageFit: '6 yrs',
+            when: 'Tuesdays 4:30 PM',
+            price: '$40.00',
+            venue: 'East York',
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/drum/1',
+          },
+          {
+            name: 'Making Music',
+            ageFit: '6 yrs',
+            when: 'Thursdays 6:00 PM',
+            price: '$63.72',
+            venue: 'Hilltop',
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/music/2',
+          },
+        ],
+      };
+    },
+  };
+  const found = await runNamedFind({
+    finder,
+    town: 'Toronto',
+    near: 'York Mills and Bayview',
+    keyword: 'drum',
+    window: null,
+    timeOfDay: 'late_afternoon',
+    avoidMidday: true,
+    offered: ['Making Music'],
+    ageMonths: [72],
+    now: new Date('2026-12-14T15:00:00.000Z'),
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+  expect(seen?.toronto?.time).toBe('late_afternoon');
+  expect(seen?.toronto?.avoidMidday).toBe(true);
+  expect(seen?.offered).toEqual(['Making Music']);
+  expect(found.lines).toHaveLength(1);
+  expect(JSON.parse(found.lines[0] ?? '{}')).toMatchObject({
+    name: 'Drum Circle',
+    requested: 'drum',
+    venue: 'East York',
+  });
+});
+
+it('keeps a piano class when the finder also returned a different activity', async () => {
+  const finder: ActivityFinder = {
+    async find() {
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'Making Music',
+            ageFit: '6 yrs',
+            when: 'Thursdays',
+            price: null,
+            sourceName: 'City of Toronto',
+            source: 'web',
+          },
+          {
+            name: 'Piano Lessons',
+            ageFit: '6 yrs',
+            when: 'Tuesdays',
+            price: null,
+            sourceName: 'City of Toronto',
+            source: 'web',
+          },
+        ],
+      };
+    },
+  };
+  const found = await runNamedFind({
+    finder,
+    town: 'Toronto',
+    keyword: 'piano',
+    window: null,
+    ageMonths: [72],
+    now: new Date('2026-12-14T15:00:00.000Z'),
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+  expect(found.lines.map((line) => JSON.parse(line).name)).toEqual(['Piano Lessons']);
 });
 
 it('searches age and a city when no activity was named', async () => {

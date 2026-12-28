@@ -1,8 +1,16 @@
-import { acceptCatalogKeywords, catalogForKeywords } from '~/lib/channel/activity/catalog-keyword';
+import {
+  type FindTimeOfDay,
+  acceptCatalogKeywords,
+  catalogForKeywords,
+} from '~/lib/channel/activity/catalog-keyword';
 import { deidentifyActivityQuery, namesAPerson } from '~/lib/channel/activity/deidentify';
 import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
 import { locateTorontoPlace } from '~/lib/channel/activity/toronto-place';
-import { isTorontoTown } from '~/lib/channel/activity/toronto-rec';
+import {
+  isTorontoTown,
+  omitOfferedPicks,
+  preferKeywordNamePicks,
+} from '~/lib/channel/activity/toronto-rec';
 import { linkRef } from '~/lib/channel/coach/activity-links';
 import { absoluteHttpsUrl } from '~/lib/format/http-url';
 import { dayKeyIn } from '~/lib/plan/spine';
@@ -40,18 +48,83 @@ export interface NamedFindResult {
  * Fields, not a sentence. The model writes the reply in the parent's language
  * and does not copy an English label out of the line.
  */
-export function namedFindLine(pick: ActivityPick): string {
+export function namedFindLine(pick: ActivityPick, requested?: string | null): string {
   const age = pick.ageFit.trim();
   const page = absoluteHttpsUrl(pick.url);
+  const venue = pick.venue?.trim() ?? '';
+  const area = pick.area?.trim() ?? '';
+  const asked = requested?.trim() ?? '';
   return JSON.stringify({
     name: pick.name,
+    ...(asked ? { requested: asked } : {}),
     ...(age ? { ageFit: age } : {}),
     ...(pick.when ? { when: pick.when } : {}),
+    ...(venue ? { venue } : {}),
+    ...(typeof pick.distanceKm === 'number' && Number.isFinite(pick.distanceKm)
+      ? { distanceKm: pick.distanceKm }
+      : {}),
+    ...(area ? { area } : {}),
     ...(pick.price ? { price: pick.price } : {}),
     ...(typeof pick.openings === 'number' ? { openings: pick.openings } : {}),
     ...(pick.openings === 0 ? { full: true } : {}),
     ...(pick.alternative ? { alternative: pick.alternative } : {}),
     ...(page ? { ref: linkRef(page) } : {}),
+  });
+}
+
+/** Names and page refs from find lines already shown to this parent. */
+export function offeredKeysFromFindLines(lines: readonly string[]): string[] {
+  const keys: string[] = [];
+  const seen = new Set<string>();
+  for (const line of lines) {
+    try {
+      const row = JSON.parse(line) as { name?: unknown; ref?: unknown };
+      for (const value of [row.ref, row.name]) {
+        if (typeof value !== 'string') continue;
+        const key = value.trim();
+        if (!key) continue;
+        const fold = key.toLowerCase();
+        if (seen.has(fold)) continue;
+        seen.add(fold);
+        keys.push(key);
+      }
+    } catch {
+      // Older numbered map lines are not named-find JSON.
+    }
+  }
+  return keys;
+}
+
+/** Prior offered keys plus the classes on these find lines. */
+export function mergeOfferedKeys(
+  prior: readonly string[] | null | undefined,
+  lines: readonly string[],
+): string[] {
+  const keys: string[] = [];
+  const seen = new Set<string>();
+  for (const key of [...(prior ?? []), ...offeredKeysFromFindLines(lines)]) {
+    const trimmed = key.trim();
+    if (!trimmed) continue;
+    const fold = trimmed.toLowerCase();
+    if (seen.has(fold)) continue;
+    seen.add(fold);
+    keys.push(trimmed);
+  }
+  return keys;
+}
+
+/** Find lines whose class name appears in Hale's reply. */
+export function linesNamedInReply(reply: string, lines: readonly string[]): string[] {
+  const folded = reply.toLowerCase();
+  return lines.filter((line) => {
+    try {
+      const name = (JSON.parse(line) as { name?: unknown }).name;
+      return typeof name === 'string' && name.trim().length > 0
+        ? folded.includes(name.trim().toLowerCase())
+        : false;
+    } catch {
+      return false;
+    }
   });
 }
 
@@ -87,8 +160,12 @@ function cachedFindLocate(
   };
 }
 
-function fromPicks(picks: readonly ActivityPick[], subject: string | null): NamedFindResult {
-  const lines = picks.map(namedFindLine);
+function fromPicks(
+  picks: readonly ActivityPick[],
+  subject: string | null,
+  requested?: string | null,
+): NamedFindResult {
+  const lines = picks.map((pick) => namedFindLine(pick, requested));
   const urls = picks.flatMap((pick) => {
     const url = absoluteHttpsUrl(pick.url);
     return url ? [url] : [];
@@ -130,6 +207,11 @@ export async function runNamedFind(input: {
   exclude?: readonly string[] | null;
   preferCheap?: boolean | null;
   shortCommitment?: boolean | null;
+  preferTransit?: boolean | null;
+  timeOfDay?: FindTimeOfDay | null;
+  avoidMidday?: boolean | null;
+  /** Class names or page refs already offered to this parent. */
+  offered?: readonly string[] | null;
 }): Promise<NamedFindResult> {
   const town = input.town?.trim() ?? '';
   if (town !== '' && !isTorontoTown(town)) {
@@ -205,6 +287,7 @@ export async function runNamedFind(input: {
             locate: cachedFindLocate(town),
           }
         : {}),
+      ...(input.offered && input.offered.length > 0 ? { offered: input.offered } : {}),
       ...(toronto && !unnamed
         ? {
             toronto: {
@@ -214,6 +297,8 @@ export async function runNamedFind(input: {
               ...(input.exclude && input.exclude.length > 0 ? { exclude: input.exclude } : {}),
               ...(input.preferCheap === true ? { preferCheap: true } : {}),
               ...(input.shortCommitment === true ? { shortCommitment: true } : {}),
+              ...(input.timeOfDay ? { time: input.timeOfDay } : {}),
+              ...(input.avoidMidday === true ? { avoidMidday: true } : {}),
             },
           }
         : {}),
@@ -272,5 +357,9 @@ export async function runNamedFind(input: {
       catalogOutside: null,
     };
   }
-  return fromPicks(found.picks, query.query.subject);
+  const named = preferKeywordNamePicks(found.picks, keywords);
+  const unused = omitOfferedPicks(named, input.offered);
+  // When every remaining row was already offered, keep the closest of those so
+  // the reply can name it and say none is closer.
+  return fromPicks(unused.length > 0 ? unused : named, query.query.subject, keywords[0] ?? null);
 }

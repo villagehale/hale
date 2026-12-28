@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import artFixture from './fixtures/toronto-activenet-art.json';
 import musicFixture from './fixtures/toronto-activenet-music.json';
 import registeredSkateFixture from './fixtures/toronto-activenet-skate.json';
 import swimFixture from './fixtures/toronto-activenet-swim.json';
 import skateFixture from './fixtures/toronto-dropin-skate.json';
 import { createActivityFinder } from './lane';
+import { resetTorontoPlaceCache } from './toronto-place';
 import {
   type ActiveNetItem,
   type DropInLocation,
@@ -19,6 +20,19 @@ import {
 
 const SIX = [72];
 const TODAY = '2026-12-08';
+
+beforeEach(() => {
+  resetTorontoPlaceCache();
+  vi.stubGlobal('fetch', async () => ({
+    ok: true,
+    json: async () => ({ features: [] }),
+  }));
+});
+
+afterEach(() => {
+  resetTorontoPlaceCache();
+  vi.unstubAllGlobals();
+});
 
 function danceItem(input: {
   id: number;
@@ -342,6 +356,8 @@ describe('City of Toronto recreation catalogs', () => {
     if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
     expect(read.picks[0]?.url).toContain('202726');
     expect(read.picks[0]?.openings).toBe(8);
+    expect(read.picks[0]?.venue).toBe('Stephen Leacock Cmty Rec Centre');
+    expect(read.picks[0]?.distanceKm).toEqual(expect.any(Number));
   });
 
   it('keeps adapted music for a 6-year-old and drops the under-6 section', async () => {
@@ -786,6 +802,146 @@ describe('City of Toronto recreation catalogs', () => {
     if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
     expect(read.picks[0]?.venue).toBe('Jimmie Simpson Rec Centre');
     expect(read.picks[0]?.name).toBe('Dance: Creative Movement');
+    expect(read.picks[0]?.distanceKm).toEqual(expect.any(Number));
+  });
+
+  it('leaves out a class already offered and keeps a later unused one', async () => {
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return [
+          danceItem({
+            id: 1,
+            name: 'Dance: Ballet',
+            venue: 'Fairmount Park',
+            fee: '$63.72',
+          }),
+          danceItem({
+            id: 2,
+            name: 'Dance: Acro',
+            venue: 'Jimmie Simpson Rec Centre',
+            fee: '$62.00',
+          }),
+        ];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'dance' },
+      {
+        ageMonths: [48],
+        client,
+        program: 'keyword',
+        keyword: 'dance',
+        offered: ['Dance: Ballet'],
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks.map((pick) => pick.name)).toEqual(['Dance: Acro']);
+  });
+
+  it('keeps a late-afternoon class and drops a midday one when that time was named', async () => {
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return [
+          {
+            ...danceItem({
+              id: 1,
+              name: 'Piano Midday',
+              venue: 'East York',
+              fee: '$60.00',
+            }),
+            time_range: '12:00 PM - 12:45 PM',
+          },
+          {
+            ...danceItem({
+              id: 2,
+              name: 'Piano Late',
+              venue: 'East York',
+              fee: '$60.00',
+            }),
+            time_range: '4:30 PM - 5:15 PM',
+          },
+        ];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const late = await readTorontoRec(
+      { ...QUERY, subject: 'piano' },
+      {
+        ageMonths: [48],
+        client,
+        program: 'keyword',
+        keyword: 'piano',
+        time: 'late_afternoon',
+      },
+    );
+    expect(late.status).toBe('picks');
+    if (late.status !== 'picks' || !late.picks) throw new Error('expected picks');
+    expect(late.picks.map((pick) => pick.name)).toEqual(['Piano Late']);
+
+    const noMidday = await readTorontoRec(
+      { ...QUERY, subject: 'piano' },
+      {
+        ageMonths: [48],
+        client,
+        program: 'keyword',
+        keyword: 'piano',
+        avoidMidday: true,
+      },
+    );
+    expect(noMidday.status).toBe('picks');
+    if (noMidday.status !== 'picks' || !noMidday.picks) throw new Error('expected picks');
+    expect(noMidday.picks.map((pick) => pick.name)).toEqual(['Piano Late']);
+  });
+
+  it('prefers a class whose name matches the catalog word', async () => {
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return [
+          danceItem({
+            id: 1,
+            name: 'Making Music',
+            venue: 'Hilltop Cmty School',
+            fee: '$63.72',
+          }),
+          danceItem({
+            id: 2,
+            name: 'Piano Lessons',
+            venue: 'East York',
+            fee: '$70.00',
+          }),
+        ];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'piano' },
+      {
+        ageMonths: [48],
+        client,
+        program: 'keyword',
+        keyword: 'piano',
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks.map((pick) => pick.name)).toEqual(['Piano Lessons']);
   });
 
   it('falls through to web search when the catalog cannot be read', async () => {

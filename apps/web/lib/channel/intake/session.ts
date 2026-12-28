@@ -111,6 +111,11 @@ export interface TranscriptEntry {
    */
   asksActivities?: boolean;
   /**
+   * The model set `asksKidsName` on this outbound. Absent on older rows.
+   * The reply's words are not a substitute.
+   */
+  asksKidsName?: boolean;
+  /**
    * INBOUND only: this text was read as a crisis and took the crisis path. A reply
    * the crisis writer could not send is never followed up with an onboarding ask.
    */
@@ -284,6 +289,20 @@ export interface FirstTouchGiven {
   findPreferCheap?: boolean;
   /** They do not want a long commitment. */
   findShortCommitment?: boolean;
+  /** They asked for a place they can get to by transit. */
+  findPreferTransit?: boolean;
+  /** The time of day they asked for. */
+  findTimeOfDay?:
+    | 'morning'
+    | 'midday'
+    | 'afternoon'
+    | 'late_afternoon'
+    | 'evening'
+    | 'after_school';
+  /** They said a middle-of-the-day time does not work. */
+  findAvoidMidday?: boolean;
+  /** A reply already asked the child's name. */
+  kidsNameAsked?: boolean;
 }
 
 export interface ColdStartProgress {
@@ -338,6 +357,11 @@ export interface ColdStartProgress {
    * unset so the next text can retry.
    */
   findSearched?: boolean;
+  /**
+   * Class names and page refs already offered on this walk. A later find
+   * leaves them out so a too-far reply cannot repeat them.
+   */
+  offeredFinds?: string[];
 }
 
 /** How many times this ladder step was asked again after a non-answer. */
@@ -586,6 +610,10 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     findExclude?: unknown;
     findPreferCheap?: unknown;
     findShortCommitment?: unknown;
+    findPreferTransit?: unknown;
+    findTimeOfDay?: unknown;
+    findAvoidMidday?: unknown;
+    kidsNameAsked?: unknown;
   };
   const parentName =
     typeof row.parentName === 'string' && row.parentName.trim() ? row.parentName : null;
@@ -632,6 +660,10 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
   const findExclude = decodeFindKeywords(row.findExclude, null);
   const findPreferCheap = row.findPreferCheap === true;
   const findShortCommitment = row.findShortCommitment === true;
+  const findPreferTransit = row.findPreferTransit === true;
+  const findTimeOfDay = decodeFindTimeOfDay(row.findTimeOfDay);
+  const findAvoidMidday = row.findAvoidMidday === true;
+  const kidsNameAsked = row.kidsNameAsked === true;
   if (
     !parentName &&
     activityPick == null &&
@@ -660,7 +692,11 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     !findArea &&
     findExclude.length === 0 &&
     !findPreferCheap &&
-    !findShortCommitment
+    !findShortCommitment &&
+    !findPreferTransit &&
+    !findTimeOfDay &&
+    !findAvoidMidday &&
+    !kidsNameAsked
   ) {
     return null;
   }
@@ -693,7 +729,24 @@ function decodeFirstTouchGiven(value: unknown): FirstTouchPersisted['given'] {
     ...(findExclude.length > 0 ? { findExclude } : {}),
     ...(findPreferCheap ? { findPreferCheap } : {}),
     ...(findShortCommitment ? { findShortCommitment } : {}),
+    ...(findPreferTransit ? { findPreferTransit } : {}),
+    ...(findTimeOfDay ? { findTimeOfDay } : {}),
+    ...(findAvoidMidday ? { findAvoidMidday } : {}),
+    ...(kidsNameAsked ? { kidsNameAsked } : {}),
   };
+}
+
+function decodeFindTimeOfDay(
+  value: unknown,
+): 'morning' | 'midday' | 'afternoon' | 'late_afternoon' | 'evening' | 'after_school' | null {
+  return value === 'morning' ||
+    value === 'midday' ||
+    value === 'afternoon' ||
+    value === 'late_afternoon' ||
+    value === 'evening' ||
+    value === 'after_school'
+    ? value
+    : null;
 }
 
 function decodeFindKeywords(value: unknown, ask: unknown): string[] {
@@ -792,6 +845,7 @@ function decodeColdStart(value: unknown): ColdStartProgress | null {
     askOwed?: unknown;
     findPages?: unknown;
     findSearched?: unknown;
+    offeredFinds?: unknown;
   };
   if (
     row.step !== 'pick' &&
@@ -828,7 +882,27 @@ function decodeColdStart(value: unknown): ColdStartProgress | null {
       const findPages = decodeFindPages(row.findPages);
       return findPages.length > 0 ? { findPages } : {};
     })(),
+    ...(() => {
+      const offeredFinds = decodeOfferedFinds(row.offeredFinds);
+      return offeredFinds.length > 0 ? { offeredFinds } : {};
+    })(),
   };
+}
+
+function decodeOfferedFinds(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of value) {
+    if (typeof item !== 'string') continue;
+    const key = item.trim();
+    if (!key) continue;
+    const fold = key.toLowerCase();
+    if (seen.has(fold)) continue;
+    seen.add(fold);
+    out.push(key);
+  }
+  return out;
 }
 
 function decodeFindPages(value: unknown): { ref: string; url: string; title: string }[] {
