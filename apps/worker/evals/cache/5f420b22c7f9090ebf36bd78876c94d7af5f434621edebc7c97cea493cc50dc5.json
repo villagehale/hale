@@ -1,0 +1,10 @@
+{
+  "value": {
+    "text": "Brookfield Recreation confirmed Robin's spot in Swim Level 1 at the Leisure Centre on Saturday, September 26 at 9 AM, and 2 other Hale families are going too. Want me to add it to your calendar?",
+    "clear": true,
+    "reason": "Recreation center swim registration confirmation for the child",
+    "about_the_kids": "yes",
+    "asks_to_add": true
+  },
+  "stopReason": "tool_use"
+}

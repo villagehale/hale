@@ -39,6 +39,7 @@ import {
   cacheGet,
   cacheKey,
   evalRunTag,
+  flashJudgeEnv,
   installEvalSpendCap,
   lazyAnthropic,
   makeCost,
@@ -229,7 +230,8 @@ async function main() {
   const skill = await agent.loadSkill(SKILL_PATH);
   const bodySkill = await agent.loadSkill(BODY_SKILL_PATH);
   const lane = agent.pickLane(skill.meta.task);
-  const judgeModel = await readJudgeModel();
+  const judgeEnv = flashJudgeEnv();
+  const judgeModel = await readJudgeModel('haiku', judgeEnv);
 
   if (dry) {
     console.info(await dryRun({ agent, lane, skill, bodySkill, notice, judgeModel }));
@@ -248,6 +250,7 @@ async function main() {
     cachedOnly,
     getJudgeClient,
     cost,
+    { env: judgeEnv },
   );
 
   console.info(
@@ -314,7 +317,12 @@ async function main() {
     const why = read.notice.send ? 'written' : read.notice.why;
     const failures = decisionFailures(fixture, sent);
     if (failures.length === 0 && sent !== null) {
-      const verdict = await judge(fixture.id, { facts, text: sent, watchFor: fixture.watchFor });
+      const verdict = await judge(fixture.id, {
+        facts,
+        ...(fixture.body ? { body: fixture.body } : {}),
+        text: sent,
+        watchFor: fixture.watchFor,
+      });
       if (verdict.score < JUDGE_MIN) failures.push(`judge:${verdict.score} (${verdict.reason})`);
     }
     results.push({ fixture, sent, why, failures });
