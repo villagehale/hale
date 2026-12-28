@@ -41,10 +41,11 @@ import {
   totalUsd,
 } from './lib/harness.mjs';
 import { judgePrompt } from './lib/judge-prompt.mjs';
+import { katAlertGeminiClient } from './lib/kat-alert-client.mjs';
 import { EvalCacheMiss, rerecordGate } from './lib/needs-rerecord.mjs';
 
 /** Fixtures whose verdicts stay on the Claude judge (see the judge setup in main). */
-const CLAUDE_JUDGED = new Set(['P11']);
+const CLAUDE_JUDGED = new Set([]);
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB_LIB = join(HERE, '..', '..', 'web', 'lib');
@@ -200,6 +201,7 @@ async function main() {
   };
   const cost = makeCost();
   const getClient = lazyAnthropic('kat-proactive');
+  const getAlertClient = katAlertGeminiClient(await import('@hale/agent'));
   const judgeEnv = flashJudgeEnv();
   const judge = makeJudge(
     await readJudgeModel('haiku', judgeEnv),
@@ -227,7 +229,8 @@ async function main() {
   const runCase = async (fixture, draw) => {
     const tag = `kat-proactive:${fixture.id}${draw > 1 ? `:d${draw}` : ''}`;
     const responses = [];
-    const inner = cachedAgentClient(tag, cachedOnly, getClient, cost, { onMiss: 'throw' });
+    const caseClient = fixture.path === 'email_alert' ? getAlertClient : getClient;
+    const inner = cachedAgentClient(tag, cachedOnly, caseClient, cost, { onMiss: 'throw' });
     // The composers catch a model error and return a fallback or nothing. The miss
     // still has to count: a swallowed cache miss is not a cached answer.
     let missed = false;

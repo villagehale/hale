@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The text is completely accurate, captures all the details (child, activity, sender, date, old time, new time) clearly without hallucinating any unsupported claims, does not ask an offer since offer is null, and avoids repeating the repetitive lead-in phrasing found in recent notices.",
+    "score": 5
+  }
+}

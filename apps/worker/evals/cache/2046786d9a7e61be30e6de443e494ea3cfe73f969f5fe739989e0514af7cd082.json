@@ -1,0 +1,10 @@
+{
+  "value": {
+    "reason": "daycare picture day for a child",
+    "about_the_kids": "yes",
+    "asks_to_add": true,
+    "text": "La journée photo de Robin à Maple Daycare est prévue le vendredi 2 octobre à 9h. Je l'ajoute à votre semaine ?",
+    "clear": true
+  },
+  "stopReason": "tool_use"
+}

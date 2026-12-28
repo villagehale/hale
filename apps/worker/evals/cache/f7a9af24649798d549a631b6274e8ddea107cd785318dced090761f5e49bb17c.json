@@ -1,0 +1,10 @@
+{
+  "value": {
+    "asks_to_add": true,
+    "text": "Little Kickers has their winter toddler soccer session open for ages 2–4, and the first class is this Saturday, September 19 at 9am. It's parent-tot on indoor turf (shin pads optional), and if you reply by Friday they'll hold a spot for Robin. Want me to add it to your week?",
+    "reason": "Toddler soccer program for ages 2-4 matching child's age, with clear first class time and registration details.",
+    "about_the_kids": "yes",
+    "clear": true
+  },
+  "stopReason": "tool_use"
+}

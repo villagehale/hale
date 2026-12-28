@@ -1,0 +1,10 @@
+{
+  "value": {
+    "clear": true,
+    "text": "",
+    "about_the_kids": "no",
+    "asks_to_add": false,
+    "reason": "Recruiting email about a staff engineer role, not about the child."
+  },
+  "stopReason": "tool_use"
+}

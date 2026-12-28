@@ -1,0 +1,10 @@
+{
+  "value": {
+    "reason": "kids gym reschedule naming the child with old and new times",
+    "clear": true,
+    "asks_to_add": false,
+    "about_the_kids": "yes",
+    "text": "Robin's Tumble class at Little Movers Gym on Tuesday, Sept 22 moved from 5:30 PM to 6:30 PM."
+  },
+  "stopReason": "tool_use"
+}

@@ -1,0 +1,10 @@
+{
+  "value": {
+    "about_the_kids": "yes",
+    "text": "Sam's booked for a haircut at Cookie Cutters today at 3:30 PM, though that overlaps with Kids haircut at RAMI's Lounge at 3:45 PM. Want me to add it to the calendar?",
+    "asks_to_add": true,
+    "reason": "Child's haircut booking today with a calendar clash",
+    "clear": true
+  },
+  "stopReason": "tool_use"
+}
