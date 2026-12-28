@@ -258,10 +258,12 @@ The handler does not text a parent in either case.
 `.github/scripts/prod-text-gate.mjs` writes the commit status
 `Vercel - hale-web: prod-text-gate (production)`. Vercel's status action does
 not. A skipped or cancelled production check is a failure. A preview event
-does not set the status. An older run cannot overwrite a newer one. The
-pending event sets the status to pending while the build is still going, so a
-success left by an earlier deployment of the same commit cannot release the
-new one. The workflow does not alias and it does not roll a deployment back.
+does not set the status. An older run cannot overwrite a newer one. An event
+whose commit is neither main's current head nor the SHA being gated is
+ignored, so a late `vercel.deployment.error` for an older deploy does not
+skip the probe or hold production. The pending event sets the status to
+pending while the build is still going, so a success left by an earlier
+deployment of the same commit cannot release the new one. The workflow does not alias and it does not roll a deployment back.
 With the Deployment Check required, Vercel aliases the production domains only
 after that status succeeds for the deployment that was probed. A failure
 leaves the previous deployment serving, posts one Slack message to #ops, and

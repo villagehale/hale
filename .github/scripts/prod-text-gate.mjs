@@ -9,6 +9,8 @@
  *     Judge a body on stdin. The test path. No network.
  *   node prod-text-gate.mjs --status start|finish
  *     Write the commit status Vercel waits on, or leave it alone.
+ *   node prod-text-gate.mjs --event
+ *     Count this dispatch only when its commit is the SHA being gated.
  *
  * Exit 0 only when the candidate deployment answered the probe itself.
  * Anything else — a refusal, a redirect, an unparseable body, a skipped
@@ -33,6 +35,63 @@ const LIVE_HOSTS = new Set(['app.villagehale.com', 'villagehale.com', 'www.villa
 
 /** The context the hale-web Deployment Check is required to name. */
 export const PROD_STATUS_CONTEXT = 'Vercel - hale-web: prod-text-gate (production)';
+
+function normalizeSha(value) {
+  const sha = String(value ?? '')
+    .trim()
+    .toLowerCase();
+  return /^[0-9a-f]{7,40}$/.test(sha) ? sha : '';
+}
+
+function shaMatches(left, right) {
+  if (!left || !right) return false;
+  return left === right || left.startsWith(right) || right.startsWith(left);
+}
+
+/**
+ * Whether this Vercel dispatch is for the commit the gate is judging.
+ *
+ * A `vercel.deployment.error` for an older SHA is a late report about a
+ * deployment that is not the one production is waiting on. Counting it skips
+ * the probe path and holds production. The event counts when its commit is
+ * main's current head or the SHA being gated. A missing SHA fails closed and
+ * still counts.
+ *
+ * @param {{
+ *   action?: string,
+ *   eventSha?: string,
+ *   gatedSha?: string,
+ *   mainHeadSha?: string,
+ * }} event
+ */
+export function deploymentEventCounts(event) {
+  const action = String(event?.action ?? '');
+  const eventSha = normalizeSha(event?.eventSha);
+  const gatedSha = normalizeSha(event?.gatedSha);
+  const mainHeadSha = normalizeSha(event?.mainHeadSha);
+  const probeWanted = action === 'vercel.deployment.ready';
+
+  if (!eventSha || (!gatedSha && !mainHeadSha)) {
+    return {
+      count: true,
+      ignore: false,
+      probe: probeWanted,
+      reason: 'sha_unknown',
+    };
+  }
+
+  const matchesGated = shaMatches(eventSha, gatedSha);
+  const matchesHead = shaMatches(eventSha, mainHeadSha);
+  if (matchesGated || matchesHead) {
+    return {
+      count: true,
+      ignore: false,
+      probe: probeWanted,
+      reason: matchesHead ? 'current_head' : 'gated_sha',
+    };
+  }
+  return { count: false, ignore: true, probe: false, reason: 'stale_sha' };
+}
 
 /**
  * True only for a hale-web production deployment. Preview events are not.
@@ -431,7 +490,31 @@ async function reportStatus(phase) {
   if (decision.state === 'failure') process.exitCode = 1;
 }
 
+function reportEvent() {
+  const decision = deploymentEventCounts({
+    action: process.env.EVENT_ACTION || '',
+    eventSha: process.env.EVENT_SHA || '',
+    gatedSha: process.env.GATED_SHA || process.env.GITHUB_SHA || '',
+    mainHeadSha: process.env.MAIN_SHA || process.env.GITHUB_SHA || '',
+  });
+  writeOutput('ignore', decision.ignore ? 'true' : 'false');
+  writeOutput('probe', decision.probe ? 'true' : 'false');
+  writeOutput('reason', decision.reason);
+  const sha = String(process.env.EVENT_SHA || 'unknown');
+  const action = process.env.EVENT_ACTION || 'event';
+  const line = decision.ignore
+    ? `prod text gate ignored ${action} for ${sha} (${decision.reason}); probe=${decision.probe}`
+    : `prod text gate counted ${action} for ${sha} (${decision.reason}); probe=${decision.probe}`;
+  console.info(line);
+  const summary = process.env.GITHUB_STEP_SUMMARY;
+  if (summary) appendFileSync(summary, `${line}\n`);
+}
+
 async function main() {
+  if (process.argv[2] === '--event') {
+    reportEvent();
+    return;
+  }
   if (process.argv[2] === '--status') {
     const phase = process.argv[3];
     if (phase !== 'start' && phase !== 'finish') {
