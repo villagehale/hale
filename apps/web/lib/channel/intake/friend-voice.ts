@@ -818,6 +818,11 @@ type JudgeOptions = Omit<SpeakOptions, 'linkFollows'> & {
    */
   lastDitch?: boolean;
   /**
+   * The repeated child-name question was removed from this draft. The rest of
+   * the model's reply still goes, including when no question remains.
+   */
+  nameAskRemoved?: boolean;
+  /**
    * The sender already split a long bubble at its own sentence ends. Length and
    * the bubble count that split produced are not a reason to send nothing.
    */
@@ -953,6 +958,62 @@ export function kidsNameAskProblem(
 ): 'kids_name_again' | null {
   if (draft.asksKidsName !== true) return null;
   return kidsNameAlreadyStored(turns, kidsNameAsked) ? 'kids_name_again' : null;
+}
+
+function sameAskSentence(left: string, right: string): boolean {
+  return left.replace(/\s+/g, ' ').trim() === right.replace(/\s+/g, ' ').trim();
+}
+
+/** Question sentences from a Hale turn the model marked as asking the child's name. */
+export function priorKidsNameAskSentences(turns: readonly FriendTurn[]): string[] {
+  const asks: string[] = [];
+  for (const turn of turns) {
+    if (turn.role !== 'hale' || turn.asksKidsName !== true) continue;
+    for (const sentence of modelSentences(turn.body)) {
+      if (sentence.includes('?')) asks.push(sentence);
+    }
+  }
+  return asks;
+}
+
+function replyRepeatsKidsNameAsk(reply: string, turns: readonly FriendTurn[]): boolean {
+  const prior = priorKidsNameAskSentences(turns);
+  if (prior.length === 0) return false;
+  return modelSentences(reply).some((sentence) =>
+    prior.some((ask) => sameAskSentence(sentence, ask)),
+  );
+}
+
+/**
+ * Drops only the repeated child-name question. Other sentences, including a
+ * different question, stay. Null when nothing Hale wrote would remain.
+ */
+export function replyWithoutRepeatedKidsNameAsk(
+  reply: string,
+  turns: readonly FriendTurn[],
+  asksKidsName: boolean | undefined,
+  kidsNameAsked: boolean | undefined,
+): string | null {
+  if (!kidsNameAlreadyStored(turns, kidsNameAsked)) return reply.trim() || null;
+  const prior = priorKidsNameAskSentences(turns);
+  const bubbles = splitBlankLineBubbles(reply);
+  const questions = bubbles.flatMap((bubble) =>
+    modelSentences(bubble).filter((sentence) => sentence.includes('?')),
+  );
+  const kept: string[] = [];
+  for (const bubble of bubbles) {
+    const sentences = modelSentences(bubble).filter((sentence) => {
+      if (!sentence.includes('?')) return true;
+      if (prior.some((ask) => sameAskSentence(sentence, ask))) return false;
+      // The model marked this reply as the name ask, and it asked only once.
+      // That one question is the repeat. A second question stays.
+      if (asksKidsName === true && questions.length === 1) return false;
+      return true;
+    });
+    if (sentences.length > 0) kept.push(sentences.join(' '));
+  }
+  const text = kept.join('\n\n').trim();
+  return text.length > 0 ? text : null;
 }
 
 /**
@@ -3311,11 +3372,14 @@ export function judgeFriendReply(
     (intakeKatWalkEnabled() || threadOnboardingV2Enabled()) && options.parentAsked === true;
   const closedThis = intakeKatWalkEnabled() && options.closedThis === true;
   const lastDitch = intakeKatWalkEnabled() && options.lastDitch === true;
+  // The repeated name question was taken out. The class lines still go, even
+  // when that leaves the step with no question.
+  const nameAskRemoved = options.nameAskRemoved === true;
   const flex =
     FLEX_QUESTION_STEPS.has(input.step) || receipt || answerFirst || input.findPending === true;
   // Lit, a receipt asks nothing. Code no longer deletes the question, so a
   // count of one is a refusal, not a trim. name_reply may still ask one or none.
-  if (lastDitch) {
+  if (lastDitch || nameAskRemoved) {
     // No count: the draft says something, and a re-ask was already taken out.
   } else if (closedThis) {
     if ((asked ?? 0) !== 0) return { ok: false, reason: 'question', detail: 'asks_nothing' };
@@ -3334,6 +3398,7 @@ export function judgeFriendReply(
     input.search?.ran === true &&
     input.findPending !== true &&
     !lastDitch &&
+    !nameAskRemoved &&
     !receipt &&
     (asked ?? 0) < 1
   ) {
@@ -4096,6 +4161,7 @@ export async function speakFriend(
         };
       }
       let lastDitch = false;
+      let nameAskRemoved = false;
       // A flag on the draft says the name was refused, the question was asked again,
       // or an expecting parent was asked for an age. An earlier draft goes back.
       // The last draft does not go out when that flag is the whole reply.
@@ -4103,7 +4169,12 @@ export async function speakFriend(
         findAsk: capture.findAsk ?? input.findAsk,
         activitiesAsked: input.activitiesAsked,
       });
-      const kidsNameAgain = kidsNameAskProblem(composed, input.recentTurns, input.kidsNameAsked);
+      const kidsNameAgain =
+        kidsNameAskProblem(composed, input.recentTurns, input.kidsNameAsked) ??
+        (kidsNameAlreadyStored(input.recentTurns, input.kidsNameAsked) &&
+        replyRepeatsKidsNameAsk(composed.reply, input.recentTurns)
+          ? 'kids_name_again'
+          : null);
       const wordProblem = activitiesAgain
         ? activitiesAgain
         : kidsNameAgain
@@ -4124,7 +4195,7 @@ export async function speakFriend(
         };
       }
       if (wordProblem && lastTry) {
-        const kept = flaggedDraftRemainder(composed, wordProblem);
+        const kept = flaggedDraftRemainder(composed, wordProblem, input);
         if (kept) {
           composed = {
             ...composed,
@@ -4139,6 +4210,7 @@ export async function speakFriend(
             connectorsOffered: [],
           };
           lastDitch = true;
+          if (wordProblem === 'kids_name_again') nameAskRemoved = true;
         } else if ((wordProblem === 'argued_name' || wordProblem === 'reasked') && !sendFlagged) {
           const rewritten = await attempt(
             'short',
@@ -4166,6 +4238,11 @@ export async function speakFriend(
           composed.reply.trim() === composed.nameArgument.trim()
         ) {
           noteRefusal({ reason: wordProblem, step: input.step, prompt }, 'unusable');
+          return { fail: 'unusable', capture };
+        } else if (wordProblem === 'kids_name_again') {
+          // The repeated name question was the whole draft. Nothing Hale wrote
+          // is left, and the question itself does not go out again.
+          noteRefusal({ reason: 'kids_name_again_empty', step: input.step, prompt }, 'unusable');
           return { fail: 'unusable', capture };
         } else {
           lastDitch = true;
@@ -4437,6 +4514,7 @@ export async function speakFriend(
                 : {}),
             }
           : {}),
+        ...(nameAskRemoved ? { nameAskRemoved: true } : {}),
         ...(composed.deniesOpeningDate !== undefined
           ? { deniesOpeningDate: composed.deniesOpeningDate }
           : {}),
@@ -5136,9 +5214,18 @@ export function replyWithoutNameArgument(
 function flaggedDraftRemainder(
   composed: FriendComposed,
   problem: 'argued_name' | 'reasked' | 'expecting_age' | 'activities_again' | 'kids_name_again',
+  input?: Pick<FriendVoiceInput, 'recentTurns' | 'kidsNameAsked'>,
 ): string | null {
   if (problem === 'argued_name') {
     return replyWithoutNameArgument(composed.reply, composed.nameArgument);
+  }
+  if (problem === 'kids_name_again') {
+    return replyWithoutRepeatedKidsNameAsk(
+      composed.reply,
+      input?.recentTurns ?? [],
+      composed.asksKidsName,
+      input?.kidsNameAsked,
+    );
   }
   const stripped = dropQuestionSentences(composed.reply).trim();
   return stripped.length > 0 ? stripped : null;
