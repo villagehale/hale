@@ -81,6 +81,19 @@ export function typedOutsideGrant(typed: readonly string[], allowed: readonly st
 }
 
 /**
+ * Prepared slots the stored grant already lists. A stored value the parent
+ * did not authorize stays off this list, so the run does not type it and
+ * does not treat that extra stored value as a wider share.
+ */
+export function fieldsWithinGrant(
+  prepared: readonly ShareableSignupField[],
+  allowed: readonly string[],
+): ShareableSignupField[] {
+  const grant = new Set(allowed);
+  return prepared.filter((field) => grant.has(field));
+}
+
+/**
  * Slots this browser or connector run is prepared to type. Only slots that
  * already have a value, plus the session and its visit date when those exist.
  * A handoff pack is narrower and is computed separately.
