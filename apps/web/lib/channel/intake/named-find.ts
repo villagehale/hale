@@ -1,8 +1,17 @@
-import { acceptCatalogKeywords, catalogForKeywords } from '~/lib/channel/activity/catalog-keyword';
+import {
+  type FindTimeOfDay,
+  acceptCatalogKeywords,
+  catalogForKeywords,
+} from '~/lib/channel/activity/catalog-keyword';
 import { deidentifyActivityQuery, namesAPerson } from '~/lib/channel/activity/deidentify';
 import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
 import { locateTorontoPlace } from '~/lib/channel/activity/toronto-place';
-import { isTorontoTown } from '~/lib/channel/activity/toronto-rec';
+import {
+  isTorontoTown,
+  offeredVenueKey,
+  omitOfferedPicks,
+  preferKeywordNamePicks,
+} from '~/lib/channel/activity/toronto-rec';
 import { linkRef } from '~/lib/channel/coach/activity-links';
 import { absoluteHttpsUrl } from '~/lib/format/http-url';
 import { dayKeyIn } from '~/lib/plan/spine';
@@ -40,19 +49,189 @@ export interface NamedFindResult {
  * Fields, not a sentence. The model writes the reply in the parent's language
  * and does not copy an English label out of the line.
  */
-export function namedFindLine(pick: ActivityPick): string {
+export function namedFindLine(pick: ActivityPick, requested?: string | null): string {
   const age = pick.ageFit.trim();
   const page = absoluteHttpsUrl(pick.url);
+  const venue = pick.venue?.trim() ?? '';
+  const area = pick.area?.trim() ?? '';
+  const asked = requested?.trim() ?? '';
   return JSON.stringify({
     name: pick.name,
+    ...(asked ? { requested: asked } : {}),
     ...(age ? { ageFit: age } : {}),
     ...(pick.when ? { when: pick.when } : {}),
+    ...(venue ? { venue } : {}),
+    ...(typeof pick.distanceKm === 'number' && Number.isFinite(pick.distanceKm)
+      ? { distanceKm: pick.distanceKm }
+      : {}),
+    ...(area ? { area } : {}),
     ...(pick.price ? { price: pick.price } : {}),
     ...(typeof pick.openings === 'number' ? { openings: pick.openings } : {}),
     ...(pick.openings === 0 ? { full: true } : {}),
     ...(pick.alternative ? { alternative: pick.alternative } : {}),
     ...(page ? { ref: linkRef(page) } : {}),
   });
+}
+
+/** Page refs and venue keys from find lines already shown to this parent. */
+export function offeredKeysFromFindLines(lines: readonly string[]): string[] {
+  const keys: string[] = [];
+  const seen = new Set<string>();
+  const add = (value: string) => {
+    const key = value.trim();
+    if (!key) return;
+    const fold = key.toLowerCase();
+    if (seen.has(fold)) return;
+    seen.add(fold);
+    keys.push(key);
+  };
+  for (const line of lines) {
+    try {
+      const row = JSON.parse(line) as { name?: unknown; venue?: unknown; ref?: unknown };
+      if (typeof row.ref === 'string') add(row.ref);
+      const name = typeof row.name === 'string' ? row.name.trim() : '';
+      const venue = typeof row.venue === 'string' ? row.venue.trim() : '';
+      if (name && venue) add(offeredVenueKey(name, venue));
+      else if (name && typeof row.ref !== 'string') add(name);
+    } catch {
+      // Older numbered map lines are not named-find JSON.
+    }
+  }
+  return keys;
+}
+
+/** Prior offered keys plus the classes on these find lines. */
+export function mergeOfferedKeys(
+  prior: readonly string[] | null | undefined,
+  lines: readonly string[],
+): string[] {
+  const keys: string[] = [];
+  const seen = new Set<string>();
+  for (const key of [...(prior ?? []), ...offeredKeysFromFindLines(lines)]) {
+    const trimmed = key.trim();
+    if (!trimmed) continue;
+    const fold = trimmed.toLowerCase();
+    if (seen.has(fold)) continue;
+    seen.add(fold);
+    keys.push(trimmed);
+  }
+  return keys;
+}
+
+function offeredReplies(priorReply: string | readonly string[] | null | undefined): string[] {
+  if (!priorReply) return [];
+  return (typeof priorReply === 'string' ? [priorReply] : [...priorReply])
+    .map((reply) => reply.trim())
+    .filter(Boolean);
+}
+
+function parseOfferedLine(line: string): { name: string; venue: string; ref: string } | null {
+  try {
+    const row = JSON.parse(line) as { name?: unknown; venue?: unknown; ref?: unknown };
+    return {
+      name: typeof row.name === 'string' ? row.name.trim() : '',
+      venue: typeof row.venue === 'string' ? row.venue.trim() : '',
+      ref: typeof row.ref === 'string' ? row.ref.trim() : '',
+    };
+  } catch {
+    return null;
+  }
+}
+
+function isBareOfferedName(key: string): boolean {
+  const trimmed = key.trim();
+  return trimmed.length > 0 && !/^link-[0-9a-f]{6}$/i.test(trimmed) && !trimmed.includes(' @ ');
+}
+
+/**
+ * A bare class name cannot say which venue was offered. On a too-far follow-up,
+ * recover that venue from the earlier find lines or the earlier reply.
+ */
+export function recoverNameOnlyOfferedKeys(input: {
+  offered?: readonly string[] | null;
+  priorFindLines?: readonly string[] | null;
+  priorReply?: string | readonly string[] | null;
+}): string[] {
+  const offered = [...(input.offered ?? [])];
+  const replies = offeredReplies(input.priorReply);
+  const lines = (input.priorFindLines ?? [])
+    .map(parseOfferedLine)
+    .filter((row): row is { name: string; venue: string; ref: string } => row !== null);
+  const add = (value: string) => {
+    const key = value.trim();
+    if (!key) return;
+    if (offered.some((seen) => seen.toLowerCase() === key.toLowerCase())) return;
+    offered.push(key);
+  };
+  for (const key of input.offered ?? []) {
+    if (!isBareOfferedName(key)) continue;
+    const named = lines.filter((row) => row.name.toLowerCase() === key.trim().toLowerCase());
+    let recovered = false;
+    for (let index = replies.length - 1; index >= 0; index -= 1) {
+      const folded = replies[index]?.toLowerCase() ?? '';
+      const hits = named.filter((row) => row.venue && folded.includes(row.venue.toLowerCase()));
+      if (hits.length === 0) continue;
+      for (const hit of hits) {
+        if (hit.venue) add(offeredVenueKey(hit.name, hit.venue));
+        if (hit.ref) add(hit.ref);
+      }
+      recovered = true;
+      break;
+    }
+    if (!recovered && named.length === 1 && named[0]?.venue) {
+      add(offeredVenueKey(named[0].name, named[0].venue));
+      if (named[0].ref) add(named[0].ref);
+    }
+  }
+  return offered;
+}
+
+function dropNameOnlyReplyVenue(
+  pick: ActivityPick,
+  offered: readonly string[] | null | undefined,
+  priorFindLines: readonly string[] | null | undefined,
+  priorReply: string | readonly string[] | null | undefined,
+): boolean {
+  const name = pick.name.trim().toLowerCase();
+  const venue = pick.venue?.trim().toLowerCase() ?? '';
+  if (!name || !venue) return false;
+  if (!(offered ?? []).some((key) => isBareOfferedName(key) && key.trim().toLowerCase() === name)) {
+    return false;
+  }
+  const lined = (priorFindLines ?? [])
+    .map(parseOfferedLine)
+    .some((row) => row?.name.toLowerCase() === name && Boolean(row.venue));
+  if (lined) return false;
+  return offeredReplies(priorReply).some((reply) => reply.toLowerCase().includes(venue));
+}
+
+/** Find lines whose venue, page, or unique class name appears in Hale's reply. */
+export function linesNamedInReply(reply: string, lines: readonly string[]): string[] {
+  const folded = reply.toLowerCase();
+  const parsed = lines.map((line) => {
+    try {
+      const row = JSON.parse(line) as { name?: unknown; venue?: unknown; ref?: unknown };
+      return {
+        line,
+        name: typeof row.name === 'string' ? row.name.trim() : '',
+        venue: typeof row.venue === 'string' ? row.venue.trim() : '',
+        ref: typeof row.ref === 'string' ? row.ref.trim() : '',
+      };
+    } catch {
+      return { line, name: '', venue: '', ref: '' };
+    }
+  });
+  return parsed
+    .filter((row) => {
+      if (row.ref && folded.includes(row.ref.toLowerCase())) return true;
+      if (row.venue && folded.includes(row.venue.toLowerCase())) return true;
+      if (!row.name || !folded.includes(row.name.toLowerCase())) return false;
+      const sameName = parsed.filter(
+        (other) => other.name.toLowerCase() === row.name.toLowerCase(),
+      );
+      return sameName.length === 1;
+    })
+    .map((row) => row.line);
 }
 
 const findLocateCache = new Map<string, Promise<{ lat: number; lng: number } | null>>();
@@ -87,8 +266,12 @@ function cachedFindLocate(
   };
 }
 
-function fromPicks(picks: readonly ActivityPick[], subject: string | null): NamedFindResult {
-  const lines = picks.map(namedFindLine);
+function fromPicks(
+  picks: readonly ActivityPick[],
+  subject: string | null,
+  requested?: string | null,
+): NamedFindResult {
+  const lines = picks.map((pick) => namedFindLine(pick, requested));
   const urls = picks.flatMap((pick) => {
     const url = absoluteHttpsUrl(pick.url);
     return url ? [url] : [];
@@ -130,6 +313,17 @@ export async function runNamedFind(input: {
   exclude?: readonly string[] | null;
   preferCheap?: boolean | null;
   shortCommitment?: boolean | null;
+  preferTransit?: boolean | null;
+  timeOfDay?: FindTimeOfDay | null;
+  avoidMidday?: boolean | null;
+  /** Venue keys or page refs already offered to this parent. */
+  offered?: readonly string[] | null;
+  /** The parent said the offered class is too far. */
+  tooFar?: boolean | null;
+  /** Find lines from the earlier search, used to recover a name-only offer. */
+  priorFindLines?: readonly string[] | null;
+  /** Earlier Hale replies, used to recover a name-only offer. */
+  priorReply?: string | readonly string[] | null;
 }): Promise<NamedFindResult> {
   const town = input.town?.trim() ?? '';
   if (town !== '' && !isTorontoTown(town)) {
@@ -189,6 +383,14 @@ export async function runNamedFind(input: {
       catalogOutside: null,
     };
   }
+  const offered =
+    input.tooFar === true
+      ? recoverNameOnlyOfferedKeys({
+          offered: input.offered,
+          priorFindLines: input.priorFindLines,
+          priorReply: input.priorReply,
+        })
+      : input.offered;
   const toronto = isTorontoTown(query.query.town);
   const controller = new AbortController();
   const kill = setTimeout(() => controller.abort(), NAMED_FIND_BUDGET_MS);
@@ -205,6 +407,7 @@ export async function runNamedFind(input: {
             locate: cachedFindLocate(town),
           }
         : {}),
+      ...(offered && offered.length > 0 ? { offered } : {}),
       ...(toronto && !unnamed
         ? {
             toronto: {
@@ -214,6 +417,8 @@ export async function runNamedFind(input: {
               ...(input.exclude && input.exclude.length > 0 ? { exclude: input.exclude } : {}),
               ...(input.preferCheap === true ? { preferCheap: true } : {}),
               ...(input.shortCommitment === true ? { shortCommitment: true } : {}),
+              ...(input.timeOfDay ? { time: input.timeOfDay } : {}),
+              ...(input.avoidMidday === true ? { avoidMidday: true } : {}),
             },
           }
         : {}),
@@ -272,5 +477,13 @@ export async function runNamedFind(input: {
       catalogOutside: null,
     };
   }
-  return fromPicks(found.picks, query.query.subject);
+  const named = preferKeywordNamePicks(found.picks, keywords);
+  const unused = omitOfferedPicks(named, offered).filter(
+    (pick) =>
+      input.tooFar !== true ||
+      !dropNameOnlyReplyVenue(pick, input.offered, input.priorFindLines, input.priorReply),
+  );
+  // When every remaining row was already offered, keep the closest of those so
+  // the reply can name it and say none is closer.
+  return fromPicks(unused.length > 0 ? unused : named, query.query.subject, keywords[0] ?? null);
 }

@@ -1,4 +1,9 @@
-import { acceptCatalogKeywords, acceptCatalogWindow } from '~/lib/channel/activity/catalog-keyword';
+import {
+  type FindTimeOfDay,
+  acceptCatalogKeywords,
+  acceptCatalogWindow,
+  acceptFindTimeOfDay,
+} from '~/lib/channel/activity/catalog-keyword';
 import {
   type ParentRoleGuess,
   acceptParentRole,
@@ -142,6 +147,14 @@ export interface OnboardingCapture {
   findPreferCheap?: boolean;
   /** Lit only. They do not want a long commitment. */
   findShortCommitment?: boolean;
+  /** Lit only. They asked for a place they can get to by transit. */
+  findPreferTransit?: boolean;
+  /** Lit only. The time of day they asked for. */
+  findTimeOfDay?: FindTimeOfDay;
+  /** Lit only. They said a middle-of-the-day time does not work. */
+  findAvoidMidday?: boolean;
+  /** Lit only. This turn, they said the offered class is too far. Not kept as a later constraint. */
+  findTooFar?: boolean;
   /**
    * The baby has not arrived. The model sets this. Ages are not asked again,
    * and no age is invented.
@@ -350,11 +363,42 @@ export function newActivities(
   return fresh;
 }
 
-/** VIL-721. The activities item is answered: something was kept, or they said none. */
+/** VIL-721. The activities item is answered: something was kept, they said none, or they already asked to find a class. */
 export function activitiesAnswered(
-  given: { activities?: readonly KidActivity[]; activitiesNone?: boolean } | null | undefined,
+  given:
+    | {
+        activities?: readonly KidActivity[];
+        activitiesNone?: boolean;
+        findAsk?: string;
+      }
+    | null
+    | undefined,
 ): boolean {
-  return (given?.activities?.length ?? 0) > 0 || given?.activitiesNone === true;
+  return (
+    (given?.activities?.length ?? 0) > 0 ||
+    given?.activitiesNone === true ||
+    Boolean(given?.findAsk?.trim())
+  );
+}
+
+/**
+ * This turn's catalog words replace the ones already stored. A later piano ask
+ * does not keep drum or music from an earlier search. When this turn named
+ * none, the stored words stay.
+ */
+export function findKeywordsThisTurnOrKept(
+  next: { findAsk?: string; findKeywords?: readonly string[] },
+  prior?: { findAsk?: string; findKeywords?: readonly string[] } | null,
+): string[] {
+  const named = acceptCatalogKeywords([
+    ...(next.findAsk ? [next.findAsk] : []),
+    ...(next.findKeywords ?? []),
+  ]);
+  if (named.length > 0) return named;
+  return acceptCatalogKeywords([
+    ...(prior?.findAsk ? [prior.findAsk] : []),
+    ...(prior?.findKeywords ?? []),
+  ]);
 }
 
 /** VIL-721. The Google item is answered: a yes, a no, or a not-now to the one link. */
@@ -708,6 +752,7 @@ function threadV2CaptureFields(row: Record<string, unknown>): Partial<Onboarding
   const watchRef = acceptWatchRef(row.watchRef);
   const findArea = acceptFindArea(row.findArea);
   const findExclude = acceptCatalogKeywords(row.findExclude);
+  const findTimeOfDay = acceptFindTimeOfDay(row.findTimeOfDay);
   return {
     activities,
     activitiesNone: row.activitiesNone === true && activities.length === 0,
@@ -721,6 +766,10 @@ function threadV2CaptureFields(row: Record<string, unknown>): Partial<Onboarding
     ...(findExclude.length > 0 ? { findExclude } : {}),
     ...(row.findPreferCheap === true ? { findPreferCheap: true } : {}),
     ...(row.findShortCommitment === true ? { findShortCommitment: true } : {}),
+    ...(row.findPreferTransit === true ? { findPreferTransit: true } : {}),
+    ...(findTimeOfDay ? { findTimeOfDay } : {}),
+    ...(row.findAvoidMidday === true ? { findAvoidMidday: true } : {}),
+    ...(row.findTooFar === true ? { findTooFar: true } : {}),
   };
 }
 
@@ -887,16 +936,15 @@ function mergeThreadV2(
     capture.findArea !== undefined ||
     capture.findExclude !== undefined ||
     capture.findPreferCheap !== undefined ||
-    capture.findShortCommitment !== undefined;
+    capture.findShortCommitment !== undefined ||
+    capture.findPreferTransit !== undefined ||
+    capture.findTimeOfDay !== undefined ||
+    capture.findAvoidMidday !== undefined ||
+    capture.findTooFar !== undefined;
   if (!carries(prior) && !carries(next)) return {};
   const priorActivities = prior.activities ?? [];
   const activities = [...priorActivities, ...newActivities(priorActivities, next.activities ?? [])];
-  const findKeywords = acceptCatalogKeywords([
-    ...(next.findAsk ? [next.findAsk] : []),
-    ...(next.findKeywords ?? []),
-    ...(prior.findAsk ? [prior.findAsk] : []),
-    ...(prior.findKeywords ?? []),
-  ]);
+  const findKeywords = findKeywordsThisTurnOrKept(next, prior);
   const findExclude = acceptCatalogKeywords([
     ...(next.findExclude ?? []),
     ...(prior.findExclude ?? []),
@@ -922,6 +970,17 @@ function mergeThreadV2(
     ...(next.findShortCommitment === true || prior.findShortCommitment === true
       ? { findShortCommitment: true }
       : {}),
+    ...(next.findPreferTransit === true || prior.findPreferTransit === true
+      ? { findPreferTransit: true }
+      : {}),
+    ...(next.findTimeOfDay || prior.findTimeOfDay
+      ? { findTimeOfDay: next.findTimeOfDay ?? prior.findTimeOfDay }
+      : {}),
+    ...(next.findAvoidMidday === true || prior.findAvoidMidday === true
+      ? { findAvoidMidday: true }
+      : {}),
+    // This turn only. A later nearby-option ask is not still too far.
+    ...(next.findTooFar === true ? { findTooFar: true } : {}),
   };
 }
 
