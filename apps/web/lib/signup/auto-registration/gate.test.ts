@@ -8,6 +8,23 @@ import { detectPlatform } from './platforms';
 import { parentCountryCode } from './profile';
 import type { DryRunRecord, ParentAddress } from './types';
 
+const JACKRABBIT_STATE = `<select id="State" name="State">
+  <option></option>
+  <option value="AB">Alberta</option>
+  <option value="BC">British Columbia</option>
+  <option value="MB">Manitoba</option>
+  <option value="NB">New Brunswick</option>
+  <option value="NL">Newfoundland and Labrador</option>
+  <option value="NS">Nova Scotia</option>
+  <option value="NT">Northwest Territories</option>
+  <option value="NU">Nunavut</option>
+  <option selected value="ON">Ontario</option>
+  <option value="PE">Prince Edward Island</option>
+  <option value="QC">Quebec</option>
+  <option value="SK">Saskatchewan</option>
+  <option value="YT">Yukon</option>
+</select>`;
+
 const EMPTY: ParentAddress = { country: null, region: null, city: null, postalCode: null };
 const CA: ParentAddress = {
   country: 'CA',
@@ -75,6 +92,41 @@ describe('address fit', () => {
       ),
     ).toBe('absent');
     expect(addressFit(usOnly, EMPTY)).toBe('incomplete');
+  });
+
+  it('matches a preselected province whose value is the stored region', () => {
+    const controls = readPageControls(JACKRABBIT_STATE);
+    const fields = addressFieldsFrom(
+      controls,
+      controls.map((control) => ({ id: control.id, kind: 'region' as const })),
+    ).fields;
+    expect(fields.regionValue).toBe('Ontario');
+    expect(fields.regionOptionValue).toBe('ON');
+    expect(fields.regionOptions).toContain('ON');
+    expect(
+      addressFit(fields, { country: 'CA', region: 'ON', city: 'Toronto', postalCode: 'M5V2T6' }),
+    ).toBe('ok');
+  });
+
+  it('still mismatches a different province, and does not guess a name the page left unlabeled', () => {
+    const offeredControls = readPageControls(JACKRABBIT_STATE);
+    const offered = addressFieldsFrom(
+      offeredControls,
+      offeredControls.map((control) => ({ id: control.id, kind: 'region' as const })),
+    ).fields;
+    expect(
+      addressFit(offered, { country: 'CA', region: 'QC', city: 'Montreal', postalCode: 'H2X1Y4' }),
+    ).toBe('mismatch');
+    const unlabeledControls = readPageControls(
+      '<select name="State"><option selected>Ontario</option></select>',
+    );
+    const unlabeled = addressFieldsFrom(
+      unlabeledControls,
+      unlabeledControls.map((control) => ({ id: control.id, kind: 'region' as const })),
+    ).fields;
+    expect(
+      addressFit(unlabeled, { country: 'CA', region: 'ON', city: 'Toronto', postalCode: 'M5V2T6' }),
+    ).toBe('mismatch');
   });
 
   it('sees a required street, which the profile cannot fill', () => {
