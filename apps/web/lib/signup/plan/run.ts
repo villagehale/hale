@@ -1623,21 +1623,62 @@ async function runOnePlan(
       runner.settlePayment({ resume: held, waitUntil: sweep.waitUntil, onStep, onConfirmed }),
     );
   }
-  // An earlier sweep died during the checkout review. What the review did was never read and
-  // it may have placed the order, so a charge may exist, whatever the plan's state now.
+  // An earlier sweep died during the checkout review. Read the order before any check may
+  // end the plan: a confirmation is reported, and an unread order stays unconfirmed. The
+  // engine never starts another run on this resume.
   if (held?.phase === 'signup' && held.reviewStarted) {
-    await pageIfReviewMayHavePlaced('unknown', 'total_unread');
-    return end({
-      outcome: 'needs_human',
-      detail: 'total_unread',
-      choiceIndex: null,
-      cartTotalCents: null,
-      amountChargedCents: null,
-      charged: 'unknown',
-      confirmationNumber: null,
-      liveViewUrl: null,
-      holdExpiresAt: null,
-    });
+    const identity = (await loadSignupIdentity(database, {
+      familyId: plan.familyId,
+      childId: plan.childId,
+      parentUserId: plan.parentUserId,
+      now,
+    })) ?? {
+      childFirstName: null,
+      childLastName: null,
+      childDob: null,
+      parentFirstName: null,
+      parentEmail: null,
+      postalCode: null,
+      teenager: false,
+    };
+    const choices = plan.choiceIds.flatMap((id) => plan.sessions.filter((s) => s.id === id));
+    return carry(false, () =>
+      runner.run({
+        mode: 'auto',
+        familyId: plan.familyId,
+        correlationId: plan.offerId,
+        registrationUrl: allowed.ok ? allowed.href : plan.registrationUrl,
+        identity,
+        fieldsAllowed: [],
+        choices: choices.length > 0 ? choices : plan.sessions,
+        maxPriceCents: plan.maxPriceCents,
+        waiverAccepted: plan.waiverAccepted,
+        paymentEnabled: false,
+        providerSession: {
+          storageState: { cookies: [], origins: [] },
+          browserUseProfileId: null,
+        },
+        onProfileCreated: async () => undefined,
+        proxyCountryCode: null,
+        checkSpendingCap: async () => ({ ok: true, reason: 'within' }),
+        stillAuthorized: async () => true,
+        onStep,
+        resume: held,
+        waitUntil: sweep.waitUntil,
+        onCheckpoint: async (resume) => {
+          const saved = await savePlanResume(database, {
+            offerId: plan.offerId,
+            familyId: plan.familyId,
+            resume,
+            letGo: false,
+          });
+          if (saved && resume.phase === 'paying') paymentMayExist = true;
+          if (resume.phase === 'signup' && resume.reviewStarted) reviewMayExist = true;
+          return saved;
+        },
+        onConfirmed,
+      }),
+    );
   }
   const lapse = plan.takenBack ? 'taken_back' : await planLapse(database, plan);
   if (lapse) {
@@ -1909,15 +1950,31 @@ async function runOnePlan(
     if (asked) return asked;
     return handBack('no_provider_session', 'needs_login');
   }
-  // VIL-825. An earlier sweep claimed this plan and stored no run's id: a run that nobody can
-  // read or cancel may exist. Hardened, no other is created beside it. So too for the turn after
-  // a takeover that an earlier sweep set out to start and never stored (VIL-718, VIL-897).
-  if (
-    plan.resume !== null &&
-    (held === null || parked?.queuedAt !== undefined) &&
-    browserUseSignupHardeningEnabled()
-  ) {
+  // VIL-718, VIL-897. A takeover turn an earlier sweep set out to start and never stored is
+  // not queued again. Hardened, that unread turn is unconfirmed.
+  if (parked?.queuedAt !== undefined && browserUseSignupHardeningEnabled()) {
     return handBack('unconfirmed');
+  }
+  // A later sweep of a claim whose run id and session were never stored cannot read the
+  // order. Retrying would submit or pay twice, so the plan ends unconfirmed.
+  const unreadSignup = !held && plan.resume?.phase === 'signup' ? plan.resume : null;
+  if (unreadSignup && unreadSignup.runId === null && unreadSignup.sessionId === null) {
+    console.info(
+      { offerId: plan.offerId },
+      'signup plans: dropped claim has no run or session to read; not retried',
+    );
+    if (browserUseSignupHardeningEnabled()) await pageRunUnread('unconfirmed');
+    return end({
+      outcome: 'needs_human',
+      detail: 'unconfirmed',
+      choiceIndex: null,
+      cartTotalCents: null,
+      amountChargedCents: null,
+      charged: 'unknown',
+      confirmationNumber: null,
+      liveViewUrl: null,
+      holdExpiresAt: null,
+    });
   }
   // A saved password is bound into the browser when its run is created, and only a skill
   // sentence clears it from the page, so that browser is never handed over by link. A later
@@ -2076,7 +2133,9 @@ async function runOnePlan(
       onStep,
       onConfirmed,
       // A takeover token's run is over: the parent's done picks up its session instead.
-      resume: parked ? null : held,
+      // A claim that stored a session and no run id is a drop: the engine reads the order
+      // before it starts another run.
+      resume: parked ? null : (held ?? unreadSignup),
       takeover: mayOfferTakeover,
       takeoverResume: parked?.doneAt
         ? {
