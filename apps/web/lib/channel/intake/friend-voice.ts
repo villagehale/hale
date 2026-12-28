@@ -985,30 +985,22 @@ function replyRepeatsKidsNameAsk(reply: string, turns: readonly FriendTurn[]): b
 }
 
 /**
- * Drops only the repeated child-name question. Other sentences, including a
- * different question, stay. Null when nothing Hale wrote would remain.
+ * Drops only a question that matches Hale's own earlier name-ask sentence.
+ * A different question stays, even when it is the only question. Null when
+ * nothing Hale wrote would remain.
  */
 export function replyWithoutRepeatedKidsNameAsk(
   reply: string,
   turns: readonly FriendTurn[],
-  asksKidsName: boolean | undefined,
   kidsNameAsked: boolean | undefined,
 ): string | null {
   if (!kidsNameAlreadyStored(turns, kidsNameAsked)) return reply.trim() || null;
   const prior = priorKidsNameAskSentences(turns);
-  const bubbles = splitBlankLineBubbles(reply);
-  const questions = bubbles.flatMap((bubble) =>
-    modelSentences(bubble).filter((sentence) => sentence.includes('?')),
-  );
   const kept: string[] = [];
-  for (const bubble of bubbles) {
+  for (const bubble of splitBlankLineBubbles(reply)) {
     const sentences = modelSentences(bubble).filter((sentence) => {
       if (!sentence.includes('?')) return true;
-      if (prior.some((ask) => sameAskSentence(sentence, ask))) return false;
-      // The model marked this reply as the name ask, and it asked only once.
-      // That one question is the repeat. A second question stays.
-      if (asksKidsName === true && questions.length === 1) return false;
-      return true;
+      return !prior.some((ask) => sameAskSentence(sentence, ask));
     });
     if (sentences.length > 0) kept.push(sentences.join(' '));
   }
@@ -4018,6 +4010,12 @@ export async function speakFriend(
     return unsent('voice_unavailable', input.step);
   }
 
+  /**
+   * Extra composer passes when the last draft is only the repeated child-name
+   * question. The model writes the continuation. Code does not.
+   */
+  let kidsNameAgainEmptyRetries = 2;
+
   const cardRides = (step: FriendStep): boolean =>
     typeof options.linkFollows === 'function'
       ? options.linkFollows(step)
@@ -4240,9 +4238,29 @@ export async function speakFriend(
           noteRefusal({ reason: wordProblem, step: input.step, prompt }, 'unusable');
           return { fail: 'unusable', capture };
         } else if (wordProblem === 'kids_name_again') {
-          // The repeated name question was the whole draft. Nothing Hale wrote
-          // is left, and the question itself does not go out again.
+          // The repeated name question was the whole draft. Ask the model to
+          // continue without it. Do not send that question, and do not invent a line.
           noteRefusal({ reason: 'kids_name_again_empty', step: input.step, prompt }, 'unusable');
+          if (kidsNameAgainEmptyRetries > 0) {
+            kidsNameAgainEmptyRetries -= 1;
+            return attempt(
+              'short',
+              {
+                ...input,
+                retry: {
+                  draft: composed.reply.trim(),
+                  problem: retryProblem('kids_name_again', undefined, input),
+                },
+              },
+              true,
+              sendFlagged,
+              fast,
+            );
+          }
+          console.error(
+            { reason: 'kids_name_again_empty', step: input.step, prompt },
+            'onboarding-friend: repeated child-name question was the whole draft after bounded retries',
+          );
           return { fail: 'unusable', capture };
         } else {
           lastDitch = true;
@@ -5223,7 +5241,6 @@ function flaggedDraftRemainder(
     return replyWithoutRepeatedKidsNameAsk(
       composed.reply,
       input?.recentTurns ?? [],
-      composed.asksKidsName,
       input?.kidsNameAsked,
     );
   }

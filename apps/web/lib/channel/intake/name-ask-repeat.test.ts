@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { speakFriend, type FriendTurn, type FriendVoiceInput } from './friend-voice';
+import {
+  replyWithoutRepeatedKidsNameAsk,
+  speakFriend,
+  type FriendTurn,
+  type FriendVoiceInput,
+} from './friend-voice';
 
 /**
  * Stored Dec 25 intake replies. The composer returns those Hale lines and makes
@@ -76,7 +81,9 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-function turn(over: Partial<FriendVoiceInput> & Pick<FriendVoiceInput, 'parentWords'>): FriendVoiceInput {
+function turn(
+  over: Partial<FriendVoiceInput> & Pick<FriendVoiceInput, 'parentWords'>,
+): FriendVoiceInput {
   return {
     step: 'names',
     language: 'en',
@@ -92,7 +99,7 @@ function turn(over: Partial<FriendVoiceInput> & Pick<FriendVoiceInput, 'parentWo
     day: null,
     parentName: null,
     checklist: CHECKLIST,
-   ...over,
+    ...over,
   };
 }
 
@@ -229,11 +236,7 @@ it('keeps a different question when the repeated name question comes out', async
       parentWords: 'Looking for drum lessons',
       recentTurns: priorAsk(),
       kidsNameAsked: true,
-      findLines: [
-        'Making Music at Beaches Rec Centre.',
-        'Does Saturday morning work?',
-        DRUM_LINK,
-      ],
+      findLines: ['Making Music at Beaches Rec Centre.', 'Does Saturday morning work?', DRUM_LINK],
       findGroups: [{ category: 'music', lines: ['Making Music'], pages: [DRUM_LINK] }],
     }),
     true,
@@ -257,7 +260,9 @@ it('keeps the stored Thursday question that is not the name ask', async () => {
         'Thursdays 4:45–5:15 PM, Jan 7 to Mar 4, $63.72 (ages 4–5).',
         THURSDAY_LINK,
       ],
-      findGroups: [{ category: 'music', lines: ['Making Music with Caregiver'], pages: [THURSDAY_LINK] }],
+      findGroups: [
+        { category: 'music', lines: ['Making Music with Caregiver'], pages: [THURSDAY_LINK] },
+      ],
     }),
     false,
   );
@@ -267,19 +272,138 @@ it('keeps the stored Thursday question that is not the name ask', async () => {
   expect(spoken.bubbles.join('\n')).toContain(THURSDAY_LINK);
 });
 
-it('sends nothing when the repeated name question is the whole reply', async () => {
-  const { spoken } = await speakStored(
-    NAME_ASK,
+const CONTINUATION = 'There are 3 spots left in that one. Does that still work?';
+
+it('retries a draft that is only the repeated name question and sends the continuation', async () => {
+  let calls = 0;
+  const problems: Array<string | null> = [];
+  const spoken = await speakFriend(
+    {
+      async compose(input) {
+        calls += 1;
+        problems.push(input.retry?.problem ?? null);
+        if (calls < 3)
+          return { reply: NAME_ASK, asks: true, asksKidsName: true, wantsLinks: false };
+        return { reply: CONTINUATION, asks: true, asksKidsName: false, wantsLinks: false };
+      },
+    },
     turn({
       parentWords: 'Yes',
       recentTurns: priorAsk(),
       kidsNameAsked: true,
     }),
+    { page: async () => {} },
+  );
+  expect(calls).toBeGreaterThan(2);
+  expect(problems.some((problem) => problem?.includes('Do not ask it again'))).toBe(true);
+  expect(spoken.source).not.toBe('unsent');
+  expect(spoken.prose).toContain('There are 3 spots left in that one');
+  expect(spoken.prose).toContain('Does that still work?');
+  expect(spoken.prose).not.toContain(NAME_ASK);
+  expect(spoken.bubbles.join('\n')).not.toContain(NAME_ASK);
+});
+
+it('does not drop a different single question from the remainder', () => {
+  const reply = [
+    'Making Music at Beaches Rec Centre.',
+    'Does Saturday morning work?',
+    DRUM_LINK,
+  ].join('\n\n');
+  expect(replyWithoutRepeatedKidsNameAsk(reply, priorAsk(), true)).toContain(
+    'Does Saturday morning work?',
+  );
+  expect(replyWithoutRepeatedKidsNameAsk('Does that time work?', priorAsk(), true)).toBe(
+    'Does that time work?',
+  );
+});
+
+it('keeps a different single question even when the draft sets asksKidsName', async () => {
+  const reply = ['Making Music at Beaches Rec Centre.', 'Does Saturday morning work?'].join('\n\n');
+  const { spoken } = await speakStored(
+    reply,
+    turn({
+      parentWords: 'Looking for drum lessons',
+      recentTurns: priorAsk(),
+      kidsNameAsked: true,
+      findLines: ['Making Music at Beaches Rec Centre.', 'Does Saturday morning work?'],
+      findGroups: [{ category: 'music', lines: ['Making Music'], pages: [] }],
+    }),
     true,
   );
-  expect(spoken.source).toBe('unsent');
-  expect(spoken.fallback).toBe('unusable');
-  expect(spoken.body).toBe('');
-  expect(spoken.bubbles).toEqual([]);
+  expect(spoken.source).not.toBe('unsent');
+  expect(spoken.prose).toContain('Does Saturday morning work?');
+  expect(spoken.prose).toContain('Making Music at Beaches Rec Centre');
   expect(spoken.prose).not.toContain(NAME_ASK);
+});
+
+it('sends a different single question that is the whole draft', async () => {
+  const { spoken } = await speakStored(
+    'Does that time work?',
+    turn({
+      parentWords: 'Looking for drum lessons',
+      recentTurns: priorAsk(),
+      kidsNameAsked: true,
+    }),
+    true,
+  );
+  expect(spoken.source).not.toBe('unsent');
+  expect(spoken.prose).toContain('Does that time work?');
+  expect(spoken.prose).not.toContain(NAME_ASK);
+});
+
+it('retries again when the first rewrite is still only the repeated name question', async () => {
+  let calls = 0;
+  const spoken = await speakFriend(
+    {
+      async compose() {
+        calls += 1;
+        if (calls < 4)
+          return { reply: NAME_ASK, asks: true, asksKidsName: true, wantsLinks: false };
+        return { reply: CONTINUATION, asks: true, asksKidsName: false, wantsLinks: false };
+      },
+    },
+    turn({
+      parentWords: 'Yes',
+      recentTurns: priorAsk(),
+      kidsNameAsked: true,
+    }),
+    { page: async () => {} },
+  );
+  expect(calls).toBeGreaterThan(3);
+  expect(spoken.source).not.toBe('unsent');
+  expect(spoken.prose).toContain('There are 3 spots left in that one');
+  expect(spoken.prose).toContain('Does that still work?');
+  expect(spoken.prose).not.toContain(NAME_ASK);
+});
+
+it('reports when every bounded retry is still only the repeated name question', async () => {
+  const errors: unknown[] = [];
+  const spy = vi.spyOn(console, 'error').mockImplementation((...args) => {
+    errors.push(args);
+  });
+  try {
+    let calls = 0;
+    const spoken = await speakFriend(
+      {
+        async compose() {
+          calls += 1;
+          return { reply: NAME_ASK, asks: true, asksKidsName: true, wantsLinks: false };
+        },
+      },
+      turn({
+        parentWords: 'Yes',
+        recentTurns: priorAsk(),
+        kidsNameAsked: true,
+      }),
+      { page: async () => {} },
+    );
+    expect(calls).toBeGreaterThan(2);
+    expect(calls).toBeLessThanOrEqual(8);
+    expect(spoken.prose).not.toContain(NAME_ASK);
+    expect(spoken.bubbles.join('\n')).not.toContain(NAME_ASK);
+    expect(spoken.body).not.toContain(NAME_ASK);
+    expect(JSON.stringify(errors)).toMatch(/kids_name_again_empty|repeated child-name question/);
+  } finally {
+    spy.mockRestore();
+  }
 });
