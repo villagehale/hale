@@ -1484,7 +1484,7 @@ export async function alertParentForEmail(
     // would make every bare affirmative in this household ambiguous for a day against a
     // question that was never asked. A group tells several emails in one message, so only
     // a single text keeps its own question.
-    if (mode.kind === 'single' && offer !== null) {
+    if (mode.kind === 'single' && offer !== null && notice.asksToAdd !== false) {
       await recordEmailAlertOffer(database, {
         familyId,
         parentUserId,
@@ -2838,6 +2838,8 @@ const TRAILING_PUNCTUATION = /[.,;:!?]+$/;
  *   · The mail must not already BE the parent's calendar. A Google Calendar notification
  *     is the week speaking about an event that is on it; "Want me to add it to your
  *     week?" asks them to add what they already have.
+ *   · A reminder is how to attend something the parent already has, including a
+ *     know-before-you-go note. The text says the constraint. It does not ask to add it.
  *
  * Everything else is told without a question, and that is still the common case.
  */
@@ -2862,7 +2864,10 @@ export function emailAlertOfferDraft(input: {
     input.teenContent ||
     input.teenAttributed ||
     input.matchedEventRef !== null ||
-    fromParentsCalendar(input.from)
+    fromParentsCalendar(input.from) ||
+    // A reminder, including a know-before-you-go note, is how to attend. Asking to add
+    // it ends the text on a question instead of the constraint the email already gave.
+    input.kind === 'reminder_only'
   ) {
     return null;
   }

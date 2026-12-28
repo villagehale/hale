@@ -1004,6 +1004,17 @@ describe('the offer at the end', () => {
       ['a 13+ child read as logistics', future({ teenAttributed: true })],
       // A title that survives sanitising as nothing at all.
       ['a title outside the alphabet', future({ title: '。。。' })],
+      // A reminder, including a know-before-you-go note, is how to attend. Asking to add
+      // it ends the text on a question instead of the constraint.
+      [
+        'a reminder',
+        classified({
+          kind: 'reminder_only',
+          title: "Sheraton Hawai'i Bowl",
+          originalTime: '2026-10-02T13:00:00.000Z',
+          newTime: null,
+        }),
+      ],
     ];
 
     for (const [why, classification] of silent) {

@@ -552,7 +552,11 @@ describe('the edges after the writers, flag on', () => {
   it('the alert’s link check reads the text after the undo', async () => {
     const copied = 'Swim <untrusted source="web" field="rec.example"> moved </untrusted> today';
     expect(hasLinkShape(copied)).toBe(true);
-    expect(await notice(copied)).toEqual({ send: true, text: 'Swim moved today' });
+    expect(await notice(copied)).toEqual({
+      send: true,
+      text: 'Swim moved today',
+      asksToAdd: false,
+    });
     expect(await notice('Swim moved, see rec.example')).toEqual({ send: false, why: 'unwritten' });
   });
 

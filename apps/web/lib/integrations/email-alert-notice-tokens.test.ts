@@ -39,4 +39,26 @@ describe('stripEmailOnlyNoticeTokens', () => {
       'Robin’s Saturday swim is off.',
     );
   });
+
+  it('keeps a sender host glued inside the facts JSON', () => {
+    const trusted = JSON.stringify({
+      email: { sender: 'Amazon.com', subject: 'Your toddler cot sheet shipped!' },
+    });
+    expect(
+      stripEmailOnlyNoticeTokens(
+        'Amazon.com sent an email this morning confirming your order for a toddler cot sheet, arriving January 2.',
+        trusted,
+      ),
+    ).toBe(
+      'Amazon.com sent an email this morning confirming your order for a toddler cot sheet, arriving January 2.',
+    );
+    expect(
+      stripEmailOnlyNoticeTokens(
+        'Your toddler cot sheet shipped! Amazon.com sent an email today letting you know it is arriving Saturday.',
+        trusted,
+      ),
+    ).toBe(
+      'Your toddler cot sheet shipped! Amazon.com sent an email today letting you know it is arriving Saturday.',
+    );
+  });
 });
