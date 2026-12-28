@@ -294,6 +294,89 @@ it('stores the offered class as that venue or page, and keeps a later unused ven
   ]);
 });
 
+const makingMusicBeaches = {
+  name: 'Making Music',
+  ageFit: 'ages 3-5',
+  when: 'Saturdays 9:30 AM',
+  price: '$63.72',
+  venue: 'Beaches Rec Centre',
+  distanceKm: 8.6,
+  area: 'The Beaches',
+  sourceName: 'City of Toronto',
+  source: 'web' as const,
+  url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/making-music/215455?locale=en-US',
+};
+const makingMusicParkway = {
+  ...makingMusicBeaches,
+  when: 'Saturdays 1:00 PM',
+  venue: 'Parkway Forest Cmty Centre',
+  distanceKm: 4.9,
+  area: 'Henry Farm',
+  url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/making-music/214445?locale=en-US',
+};
+
+function makingMusicFinder(): ActivityFinder {
+  return {
+    async find() {
+      return { found: true, picks: [makingMusicBeaches, makingMusicParkway] };
+    },
+  };
+}
+
+it('on a too-far follow-up, a name-only stored offer keeps only the closer unused venue', async () => {
+  const found = await runNamedFind({
+    finder: makingMusicFinder(),
+    town: 'Toronto',
+    near: 'York Mills',
+    keyword: 'music',
+    window: null,
+    offered: ['Making Music'],
+    tooFar: true,
+    priorFindLines: [
+      namedFindLine(makingMusicBeaches, 'music'),
+      namedFindLine(makingMusicParkway, 'music'),
+    ],
+    priorReply: 'Closest to drums is Making Music at Beaches Rec Centre .',
+    ageMonths: [60],
+    now: new Date('2026-12-25T23:01:26.000Z'),
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+  expect(found.lines.map((line) => JSON.parse(line))).toEqual([
+    expect.objectContaining({
+      name: 'Making Music',
+      venue: 'Parkway Forest Cmty Centre',
+      distanceKm: 4.9,
+      area: 'Henry Farm',
+    }),
+  ]);
+});
+
+it('does not hide the same class name at another venue when the parent asks for another nearby option', async () => {
+  const found = await runNamedFind({
+    finder: makingMusicFinder(),
+    town: 'Toronto',
+    near: 'York Mills',
+    keyword: 'music',
+    window: null,
+    offered: ['Making Music'],
+    tooFar: false,
+    priorFindLines: [
+      namedFindLine(makingMusicBeaches, 'music'),
+      namedFindLine(makingMusicParkway, 'music'),
+    ],
+    priorReply: 'Closest to drums is Making Music at Beaches Rec Centre .',
+    ageMonths: [60],
+    now: new Date('2026-12-25T23:01:26.000Z'),
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+  expect(found.lines.map((line) => JSON.parse(line).venue)).toEqual([
+    'Beaches Rec Centre',
+    'Parkway Forest Cmty Centre',
+  ]);
+});
+
 it('does not hand Making Music to a drum or piano find', async () => {
   const finder: ActivityFinder = {
     async find() {

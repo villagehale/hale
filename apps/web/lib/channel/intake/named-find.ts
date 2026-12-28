@@ -118,6 +118,98 @@ export function mergeOfferedKeys(
   return keys;
 }
 
+function offeredReplies(priorReply: string | readonly string[] | null | undefined): string[] {
+  if (!priorReply) return [];
+  return (typeof priorReply === 'string' ? [priorReply] : [...priorReply])
+    .map((reply) => reply.trim())
+    .filter(Boolean);
+}
+
+function parseOfferedLine(line: string): { name: string; venue: string; ref: string } | null {
+  try {
+    const row = JSON.parse(line) as { name?: unknown; venue?: unknown; ref?: unknown };
+    return {
+      name: typeof row.name === 'string' ? row.name.trim() : '',
+      venue: typeof row.venue === 'string' ? row.venue.trim() : '',
+      ref: typeof row.ref === 'string' ? row.ref.trim() : '',
+    };
+  } catch {
+    return null;
+  }
+}
+
+function isBareOfferedName(key: string): boolean {
+  const trimmed = key.trim();
+  return trimmed.length > 0 && !/^link-[0-9a-f]{6}$/i.test(trimmed) && !trimmed.includes(' @ ');
+}
+
+/**
+ * A bare class name cannot say which venue was offered. On a too-far follow-up,
+ * recover that venue from the earlier find lines or the earlier reply.
+ */
+export function recoverNameOnlyOfferedKeys(input: {
+  offered?: readonly string[] | null;
+  priorFindLines?: readonly string[] | null;
+  priorReply?: string | readonly string[] | null;
+}): string[] {
+  const offered = [...(input.offered ?? [])];
+  const replies = offeredReplies(input.priorReply);
+  const lines = (input.priorFindLines ?? [])
+    .map(parseOfferedLine)
+    .filter((row): row is { name: string; venue: string; ref: string } => row !== null);
+  const add = (value: string) => {
+    const key = value.trim();
+    if (!key) return;
+    if (offered.some((seen) => seen.toLowerCase() === key.toLowerCase())) return;
+    offered.push(key);
+  };
+  for (const key of input.offered ?? []) {
+    if (!isBareOfferedName(key)) continue;
+    const named = lines.filter((row) => row.name.toLowerCase() === key.trim().toLowerCase());
+    let recovered = false;
+    for (let index = replies.length - 1; index >= 0; index -= 1) {
+      const folded = replies[index]?.toLowerCase() ?? '';
+      const hits = named.filter((row) => row.venue && folded.includes(row.venue.toLowerCase()));
+      if (hits.length === 0) continue;
+      for (const hit of hits) {
+        if (hit.venue) add(offeredVenueKey(hit.name, hit.venue));
+        if (hit.ref) add(hit.ref);
+      }
+      recovered = true;
+      break;
+    }
+    if (!recovered && named.length === 1 && named[0]?.venue) {
+      add(offeredVenueKey(named[0].name, named[0].venue));
+      if (named[0].ref) add(named[0].ref);
+    }
+  }
+  return offered;
+}
+
+/** True when the parent said the offered class is too far. */
+export function parentSaidTooFar(words: string): boolean {
+  return /\btoo far\b/i.test(words) || /\breally(?:\s+really)?\s+far\b/i.test(words);
+}
+
+function dropNameOnlyReplyVenue(
+  pick: ActivityPick,
+  offered: readonly string[] | null | undefined,
+  priorFindLines: readonly string[] | null | undefined,
+  priorReply: string | readonly string[] | null | undefined,
+): boolean {
+  const name = pick.name.trim().toLowerCase();
+  const venue = pick.venue?.trim().toLowerCase() ?? '';
+  if (!name || !venue) return false;
+  if (!(offered ?? []).some((key) => isBareOfferedName(key) && key.trim().toLowerCase() === name)) {
+    return false;
+  }
+  const lined = (priorFindLines ?? [])
+    .map(parseOfferedLine)
+    .some((row) => row?.name.toLowerCase() === name && Boolean(row.venue));
+  if (lined) return false;
+  return offeredReplies(priorReply).some((reply) => reply.toLowerCase().includes(venue));
+}
+
 /** Find lines whose venue, page, or unique class name appears in Hale's reply. */
 export function linesNamedInReply(reply: string, lines: readonly string[]): string[] {
   const folded = reply.toLowerCase();
@@ -231,6 +323,12 @@ export async function runNamedFind(input: {
   avoidMidday?: boolean | null;
   /** Venue keys or page refs already offered to this parent. */
   offered?: readonly string[] | null;
+  /** The parent said the offered class is too far. */
+  tooFar?: boolean | null;
+  /** Find lines from the earlier search, used to recover a name-only offer. */
+  priorFindLines?: readonly string[] | null;
+  /** Earlier Hale replies, used to recover a name-only offer. */
+  priorReply?: string | readonly string[] | null;
 }): Promise<NamedFindResult> {
   const town = input.town?.trim() ?? '';
   if (town !== '' && !isTorontoTown(town)) {
@@ -290,6 +388,14 @@ export async function runNamedFind(input: {
       catalogOutside: null,
     };
   }
+  const offered =
+    input.tooFar === true
+      ? recoverNameOnlyOfferedKeys({
+          offered: input.offered,
+          priorFindLines: input.priorFindLines,
+          priorReply: input.priorReply,
+        })
+      : input.offered;
   const toronto = isTorontoTown(query.query.town);
   const controller = new AbortController();
   const kill = setTimeout(() => controller.abort(), NAMED_FIND_BUDGET_MS);
@@ -306,7 +412,7 @@ export async function runNamedFind(input: {
             locate: cachedFindLocate(town),
           }
         : {}),
-      ...(input.offered && input.offered.length > 0 ? { offered: input.offered } : {}),
+      ...(offered && offered.length > 0 ? { offered } : {}),
       ...(toronto && !unnamed
         ? {
             toronto: {
@@ -377,7 +483,11 @@ export async function runNamedFind(input: {
     };
   }
   const named = preferKeywordNamePicks(found.picks, keywords);
-  const unused = omitOfferedPicks(named, input.offered);
+  const unused = omitOfferedPicks(named, offered).filter(
+    (pick) =>
+      input.tooFar !== true ||
+      !dropNameOnlyReplyVenue(pick, input.offered, input.priorFindLines, input.priorReply),
+  );
   // When every remaining row was already offered, keep the closest of those so
   // the reply can name it and say none is closer.
   return fromPicks(unused.length > 0 ? unused : named, query.query.subject, keywords[0] ?? null);

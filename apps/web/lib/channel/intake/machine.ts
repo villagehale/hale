@@ -229,7 +229,7 @@ import type { ReplyIntent, ReplyIntentReader } from './intent';
 import { keepKidActivities } from './kid-activity-facts';
 import { keepKidProfiles } from './kid-profile-facts';
 import { intakeAsksLiveOpening, intakeAsksLiveOpeningFor } from './live-registration';
-import { linesNamedInReply, mergeOfferedKeys, runNamedFind } from './named-find';
+import { linesNamedInReply, mergeOfferedKeys, parentSaidTooFar, runNamedFind } from './named-find';
 import { type NumberOrigin, sourceCodeIsQr } from './number-origin';
 import {
   type CoparentGroupMode,
@@ -4909,6 +4909,11 @@ async function friendColdTurn(
       timeOfDay: findTimeOfDayFor(spoken.capture, given),
       avoidMidday: spoken.capture.findAvoidMidday === true || given?.findAvoidMidday === true,
       offered: progress.offeredFinds ?? [],
+      tooFar: parentSaidTooFar(inbound.body),
+      priorFindLines: linesOfFind(progress.findBody),
+      priorReply: session.transcript
+        .filter((entry) => entry.direction === 'out')
+        .map((entry) => entry.body),
       ageMonths: findAges,
       now,
       timeZone,
@@ -6155,6 +6160,11 @@ async function provision(
           timeOfDay: session.firstTouch?.given?.findTimeOfDay ?? null,
           avoidMidday: session.firstTouch?.given?.findAvoidMidday === true,
           offered: session.firstTouch?.coldStart?.offeredFinds ?? [],
+          tooFar: parentSaidTooFar(inbound.body),
+          priorFindLines: linesOfFind(session.firstTouch?.coldStart?.findBody ?? ''),
+          priorReply: session.transcript
+            .filter((entry) => entry.direction === 'out')
+            .map((entry) => entry.body),
           ageMonths: findAges,
           now,
           timeZone: location?.timezone ?? null,
