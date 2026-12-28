@@ -458,6 +458,50 @@ it('asks the fallback client after every bounded retry is only the repeated name
   expect(spoken.prose).not.toContain(NAME_ASK);
 });
 
+it('sends the extra model continuation when the last other model also returns only the repeated name question', async () => {
+  let calls = 0;
+  let fallbackCalls = 0;
+  const problems: Array<string | null> = [];
+  const spoken = await speakFriend(
+    {
+      async compose(input, options) {
+        calls += 1;
+        problems.push(input.retry?.problem ?? null);
+        if (options?.fallback) {
+          fallbackCalls += 1;
+          if (fallbackCalls === 1) {
+            return { reply: NAME_ASK, asks: true, asksKidsName: true, wantsLinks: false };
+          }
+          return { reply: CONTINUATION, asks: true, asksKidsName: false, wantsLinks: false };
+        }
+        return { reply: NAME_ASK, asks: true, asksKidsName: true, wantsLinks: false };
+      },
+    },
+    turn({
+      parentWords: 'Yes',
+      recentTurns: priorAsk(),
+      kidsNameAsked: true,
+    }),
+    { page: async () => {} },
+  );
+  expect(fallbackCalls).toBe(2);
+  expect(calls).toBeGreaterThan(3);
+  expect(
+    problems.some(
+      (problem) =>
+        problem?.includes("parent's latest message still needs an answer") &&
+        problem.includes("child's name") &&
+        problem.includes('continue the conversation'),
+    ),
+  ).toBe(true);
+  expect(spoken.source).not.toBe('unsent');
+  expect(spoken.prose).toContain('There are 3 spots left in that one');
+  expect(spoken.prose).toContain('Does that still work?');
+  expect(spoken.prose).not.toContain(NAME_ASK);
+  expect(spoken.bubbles.join('\n')).not.toContain(NAME_ASK);
+  expect(spoken.body).not.toContain(NAME_ASK);
+});
+
 it('reports when the last other model also returns only the repeated name question', async () => {
   const errors: unknown[] = [];
   const spy = vi.spyOn(console, 'error').mockImplementation((...args) => {
@@ -481,14 +525,14 @@ it('reports when the last other model also returns only the repeated name questi
       }),
       { page: async () => {} },
     );
-    expect(fallbackCalls).toBe(1);
-    expect(calls).toBeGreaterThan(2);
+    expect(fallbackCalls).toBe(2);
+    expect(calls).toBeGreaterThan(3);
     expect(calls).toBeLessThanOrEqual(8);
     expect(spoken.prose).not.toContain(NAME_ASK);
     expect(spoken.bubbles.join('\n')).not.toContain(NAME_ASK);
     expect(spoken.body).not.toContain(NAME_ASK);
     expect(JSON.stringify(errors)).toMatch(
-      /last other model also returned only the repeated child-name question/,
+      /extra attempt also returned only the repeated child-name question/,
     );
   } finally {
     spy.mockRestore();

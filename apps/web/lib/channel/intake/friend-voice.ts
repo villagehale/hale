@@ -4030,6 +4030,8 @@ export async function speakFriend(
   let kidsNameAgainEmptyRetries = 2;
   /** The last other-model write already ran. A later empty remainder does not ask Gemini again. */
   let kidsNameAgainFallbackUsed = false;
+  /** One more model write after that other model also returned only the name question. */
+  let kidsNameAgainContinueUsed = false;
 
   const cardRides = (step: FriendStep): boolean =>
     typeof options.linkFollows === 'function'
@@ -4300,9 +4302,30 @@ export async function speakFriend(
               true,
             );
           }
+          if (!kidsNameAgainContinueUsed) {
+            console.error(
+              { reason: 'kids_name_again_empty', step: input.step, prompt, fallback: true },
+              'onboarding-friend: last other model also returned only the repeated child-name question',
+            );
+            kidsNameAgainContinueUsed = true;
+            return attempt(
+              'short',
+              {
+                ...input,
+                retry: {
+                  draft: composed.reply.trim(),
+                  problem: retryProblem('kids_name_again', 'continue', input),
+                },
+              },
+              true,
+              sendFlagged,
+              false,
+              true,
+            );
+          }
           console.error(
             { reason: 'kids_name_again_empty', step: input.step, prompt, fallback: true },
-            'onboarding-friend: last other model also returned only the repeated child-name question',
+            'onboarding-friend: extra attempt also returned only the repeated child-name question',
           );
           return { fail: 'unusable', capture };
         } else {
@@ -5388,6 +5411,9 @@ export function retryProblem(
     case 'activities_again':
       return 'You already asked what activities, lessons, or sports they do, or they already asked to find a class. Do not ask that again. When facts.findLines has lines, name up to two of them, then exactly one question. Keep the activity in facts.findAsk. Do not answer a drum or piano ask with a different activity. Do not say nothing unless facts.search ran and facts.search.empty is true. When it is empty, name the nearest alternative in the lines, or ask whether a nearby age, another part of the city, or another session would do. The reply ends with one question. Write the reply again.';
     case 'kids_name_again':
+      if (detail === 'continue') {
+        return "The parent's latest message still needs an answer. You already asked the child's name. Do not ask it again. The reply must continue the conversation. Write the reply again.";
+      }
       return "You already asked the child's name. Do not ask it again. When facts.findLines has lines, name up to two of them, then exactly one question you have not asked. Write the reply again.";
     case 'place_closed':
       return 'They turned the place down twice, so it is settled, and the draft asked for it again. Accept the no and ask `next`, with no code, ZIP or town in it.';
