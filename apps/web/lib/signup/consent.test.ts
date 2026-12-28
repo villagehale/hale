@@ -5,6 +5,7 @@ import {
   SHAREABLE_SIGNUP_FIELDS,
   fieldListWiderThanTyped,
   fieldsPreparedToType,
+  fieldsWithinGrant,
   normalizeShareFields,
   signupProviderHost,
   typedOutsideGrant,
@@ -56,6 +57,21 @@ describe('signup field consent', () => {
     ).toBe(false);
     expect(typedOutsideGrant(['parent_email', 'postal_code'], ['parent_email'])).toBe(true);
     expect(typedOutsideGrant(['parent_email'], ['parent_email', 'postal_code'])).toBe(false);
+    expect(
+      fieldsWithinGrant(
+        ['child_first_name', 'postal_code', 'allergy_notes', 'session'],
+        ['child_first_name', 'session'],
+      ),
+    ).toEqual(['child_first_name', 'session']);
+    expect(
+      typedOutsideGrant(
+        fieldsWithinGrant(
+          ['child_first_name', 'postal_code', 'allergy_notes', 'session'],
+          ['child_first_name', 'session'],
+        ),
+        ['child_first_name', 'session'],
+      ),
+    ).toBe(false);
   });
 
   it('prepares only slots that already have a value, plus the session and its date', () => {

@@ -57,7 +57,7 @@ import {
   providerSessionStill,
   recordBrowserUseProfile,
 } from '../browser-use/vault';
-import { signupProviderHost, typedOutsideGrant } from '../consent';
+import { fieldsWithinGrant, signupProviderHost, typedOutsideGrant } from '../consent';
 import { providerAccountCreateEnabled, providerCredentialsEnabled } from '../credentials/flag';
 import { markCredentialsStale, readCredentialsForRun } from '../credentials/store';
 import { deliverSignupBubbles } from '../deliver-bubbles';
@@ -1682,7 +1682,10 @@ async function runOnePlan(
     providerHost,
   });
   if (!granted) return handBack('consent_missing');
-  if (typedOutsideGrant(planFieldsToType(identity, choices), granted)) {
+  // A stored postal code or allergy note the parent did not authorize is not
+  // a field this run is prepared to type, and it does not widen the grant.
+  const preparedToType = fieldsWithinGrant(planFieldsToType(identity, choices), granted);
+  if (typedOutsideGrant(preparedToType, granted)) {
     return handBack('consent_wider');
   }
   if (held === null) {

@@ -243,7 +243,7 @@ describe('a registration parked on a field', () => {
     );
   });
 
-  it('grants stored allergy, postal code, and emergency contact on resume and does not hand back consent_wider', async () => {
+  it('leaves stored allergy and postal code off the grant on resume and does not hand back consent_wider', async () => {
     const family = await parkedOnDob();
     if (!family.dateOfBirth) throw new Error('seeded child has no date of birth');
     await savePersistedAuto(db.database, {
@@ -305,13 +305,14 @@ describe('a registration parked on a field', () => {
     const swept = sweepDeps();
     const result = await runDueSignupPlans(db.database, { now: NOW }, swept.deps);
     const grant = await grantedSlots(family.familyId);
-    expect(grant).toEqual(
-      expect.arrayContaining(['allergy_notes', 'postal_code', 'emergency_contact']),
-    );
+    expect(grant).not.toContain('allergy_notes');
+    expect(grant).not.toContain('postal_code');
     expect(grant).not.toContain('medical_notes');
     expect(swept.asked).toEqual([]);
     expect(swept.runner.run).toHaveBeenCalled();
     expect(swept.inputs[0]?.paymentEnabled).toBe(false);
+    expect(swept.inputs[0]?.fieldsAllowed).not.toContain('allergy_notes');
+    expect(swept.inputs[0]?.fieldsAllowed).not.toContain('postal_code');
     const finished = result.plans.find((plan) => plan.offerId === family.offerId);
     expect(finished && 'detail' in finished ? finished.detail : null).not.toBe('consent_wider');
   });

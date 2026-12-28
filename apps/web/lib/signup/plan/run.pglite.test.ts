@@ -486,6 +486,40 @@ describe("the plan runs only on its own parent's consent", () => {
     const armed = await runDueSignupPlans(db.database, { now: NOW }, deps(runner).deps);
     expect(armed.plans.find((p) => p.offerId === own.offerId)?.outcome).toBe('completed');
   });
+
+  it('does not hand back consent_wider when stored postal code and allergy notes are outside the grant', async () => {
+    const family = await plannedFamily();
+    const offer = await offerRow(family.offerId);
+    if (!offer?.childId) throw new Error('planned offer has no child');
+    const [before] = await db.database
+      .select({ fieldsAllowed: schema.authorizedSignupConsents.fieldsAllowed })
+      .from(schema.authorizedSignupConsents)
+      .where(eq(schema.authorizedSignupConsents.familyId, family.familyId));
+    expect(before?.fieldsAllowed).not.toContain('postal_code');
+    expect(before?.fieldsAllowed).not.toContain('allergy_notes');
+    await db.database
+      .update(schema.families)
+      .set({ postalCode: 'M5V2T6' })
+      .where(eq(schema.families.id, family.familyId));
+    await db.database
+      .update(schema.children)
+      .set({ allergyNotes: 'peanuts' })
+      .where(eq(schema.children.id, offer.childId));
+    const { runner, inputs } = engineLike(PAID);
+    const result = await runDueSignupPlans(db.database, { now: NOW }, deps(runner).deps);
+    const finished = result.plans.find((plan) => plan.offerId === family.offerId);
+    expect(finished && 'detail' in finished ? finished.detail : null).not.toBe('consent_wider');
+    expect(finished).toMatchObject({ outcome: 'completed', detail: 'none' });
+    expect(runner.run).toHaveBeenCalled();
+    const input = inputs.find((item) => item.correlationId === family.offerId);
+    expect(input?.fieldsAllowed).not.toContain('postal_code');
+    expect(input?.fieldsAllowed).not.toContain('allergy_notes');
+    const [after] = await db.database
+      .select({ fieldsAllowed: schema.authorizedSignupConsents.fieldsAllowed })
+      .from(schema.authorizedSignupConsents)
+      .where(eq(schema.authorizedSignupConsents.familyId, family.familyId));
+    expect(after?.fieldsAllowed).toEqual(before?.fieldsAllowed);
+  });
 });
 
 describe('carrying out plans at the open', () => {
