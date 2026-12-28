@@ -22,5 +22,7 @@ describe('live onboarding reply route', () => {
     expect(src).toContain('friendVoice: createFriendVoiceComposer(reply)');
     expect(src).toContain('answerComposer: createIntakeAnswerComposer(\n      reply,');
     expect(src).toContain('saidLine: createSaidLineWriter(reply)');
+    expect(src).toContain('rememberFamilyFactsTurn');
+    expect(src).toContain('memoryExtractClient()');
   });
 });

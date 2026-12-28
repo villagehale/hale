@@ -778,6 +778,36 @@ describe('Gemini attempt budget', () => {
     expect(geminiRetrySleepMs({ NODE_ENV: 'test' })).toBe(0);
   });
 
+  it('retries a 529 before the error leaves the Gemini client', async () => {
+    let n = 0;
+    const { calls, impl } = fakeFetch(() => {
+      n += 1;
+      return n === 1
+        ? json({ error: { message: 'overloaded' } }, 529)
+        : json({
+            candidates: [{ content: { parts: [{ text: 'ok' }] }, finishReason: 'STOP' }],
+            usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1 },
+          });
+    });
+    const client = createGeminiClient({
+      apiKey: 'k',
+      fetch: impl,
+      timeout: 30_000,
+      maxRetries: 1,
+      env: {},
+    });
+    await expect(
+      client.messages.create({
+        model: 'gemini-4-hydrogen',
+        max_tokens: 8,
+        messages: [{ role: 'user' as const, content: 'hi' }],
+      }),
+    ).resolves.toMatchObject({
+      content: [{ type: 'text', text: 'ok' }],
+    });
+    expect(calls).toHaveLength(2);
+  });
+
   it('retries a 503 once when budget remains, and does not retry a caller abort', async () => {
     let n = 0;
     const { calls, impl } = fakeFetch(() => {

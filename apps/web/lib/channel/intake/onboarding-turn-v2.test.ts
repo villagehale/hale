@@ -6,6 +6,7 @@ import {
   acceptOnboardingCapture,
   activitiesAnswered,
   checklistAfter,
+  findKeywordsThisTurnOrKept,
   googleAnswered,
   mergeCaptures,
   newActivities,
@@ -213,6 +214,45 @@ describe('the capture', () => {
     expect(merged.activities?.map((item) => item.activity)).toEqual(['swim lessons', 'ballet']);
     expect(merged.connectGoogle).toBe(true);
   });
+
+  it('lit, a later piano ask replaces drum, and keeps time, area, and transit', () => {
+    lit();
+    const first = acceptOnboardingCapture({
+      findAsk: 'drum',
+      findKeywords: ['drum', 'drums'],
+      findArea: 'York Mills and Bayview',
+      findPreferCheap: true,
+      findPreferTransit: true,
+      findTimeOfDay: 'late_afternoon',
+      findAvoidMidday: true,
+    });
+    expect(first.findAsk).toBe('drum');
+    expect(first.findTimeOfDay).toBe('late_afternoon');
+    expect(first.findPreferTransit).toBe(true);
+    expect(first.findAvoidMidday).toBe(true);
+    const second = acceptOnboardingCapture({
+      findAsk: 'piano',
+      findKeywords: ['piano'],
+    });
+    const merged = mergeCaptures(first, second);
+    expect(merged.findAsk).toBe('piano');
+    expect(merged.findKeywords).toEqual(['piano']);
+    expect(merged.findArea).toBe('York Mills and Bayview');
+    expect(merged.findPreferCheap).toBe(true);
+    expect(merged.findPreferTransit).toBe(true);
+    expect(merged.findTimeOfDay).toBe('late_afternoon');
+    expect(findKeywordsThisTurnOrKept(second, first)).toEqual(['piano']);
+    expect(findKeywordsThisTurnOrKept({}, first)).toEqual(['drum', 'drums']);
+  });
+
+  it('keeps a too-far reading from this turn and does not keep it as a later constraint', () => {
+    lit();
+    const tooFar = acceptOnboardingCapture({ findTooFar: true, findAsk: 'music' });
+    expect(tooFar.findTooFar).toBe(true);
+    const nearby = acceptOnboardingCapture({ findAsk: 'music' });
+    expect(nearby.findTooFar).toBeUndefined();
+    expect(mergeCaptures(tooFar, nearby).findTooFar).toBeUndefined();
+  });
 });
 
 describe('the checklists', () => {
@@ -274,6 +314,8 @@ describe('the small readers', () => {
     expect(activitiesAnswered({ activities: [{ child: null, activity: 'x', when: null }] })).toBe(
       true,
     );
+    expect(activitiesAnswered({ findAsk: 'drum' })).toBe(true);
+    expect(activitiesAnswered({ findAsk: 'piano' })).toBe(true);
     expect(googleAnswered({ connectGoogle: false })).toBe(true);
     expect(googleAnswered({ googleLater: true })).toBe(true);
     expect(googleAnswered({ connectGoogle: null })).toBe(false);

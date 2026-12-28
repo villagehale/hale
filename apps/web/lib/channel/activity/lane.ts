@@ -218,6 +218,10 @@ export interface ActivityPick {
   openings?: number;
   /** Venue label the catalog published. Used to rank by distance. Not a street address. */
   venue?: string;
+  /** Kilometres from the family's area, when both points were placed. */
+  distanceKm?: number;
+  /** Neighbourhood or ranking area for the venue, when the city lists named one. */
+  area?: string;
   /** Set when this row is not an exact age or day match. The find line carries this key. */
   alternative?: 'nearby_age' | 'other_session';
 }
@@ -291,6 +295,11 @@ export interface ActivityFindOptions {
   near?: string | null;
   locate?: (label: string) => Promise<{ lat: number; lng: number } | null>;
   /**
+   * Venue keys or page refs already offered to this parent. A later find
+   * leaves them out so a too-far reply cannot repeat them.
+   */
+  offered?: readonly string[];
+  /**
    * The model already named the Toronto catalog. Set, the lane reads that
    * catalog and does not classify again. Absent, the lane classifies as before.
    */
@@ -302,7 +311,15 @@ export interface ActivityFindOptions {
     days?: 'weekday' | 'weekend' | null;
     level?: string | null;
     access?: 'drop_in' | 'registered' | null;
-    time?: 'after_school' | null;
+    time?:
+      | 'after_school'
+      | 'morning'
+      | 'midday'
+      | 'afternoon'
+      | 'late_afternoon'
+      | 'evening'
+      | null;
+    avoidMidday?: boolean;
     exclude?: readonly string[];
     preferCheap?: boolean;
     shortCommitment?: boolean;
@@ -1240,6 +1257,7 @@ export function createActivityFinder(
             ...(options.toronto.level ? { level: options.toronto.level } : {}),
             ...(options.toronto.access ? { access: options.toronto.access } : {}),
             ...(options.toronto.time ? { time: options.toronto.time } : {}),
+            ...(options.toronto.avoidMidday === true ? { avoidMidday: true } : {}),
             ...(options.toronto.exclude && options.toronto.exclude.length > 0
               ? { exclude: options.toronto.exclude }
               : {}),
@@ -1248,6 +1266,7 @@ export function createActivityFinder(
             ...(options.signal ? { signal: options.signal } : {}),
             ...(options.near ? { near: options.near } : {}),
             ...(options.locate ? { locate: options.locate } : {}),
+            ...(options.offered && options.offered.length > 0 ? { offered: options.offered } : {}),
             client: deps?.torontoClient,
           });
           if (read.status === 'picks' && read.picks && read.picks.length > 0) {
@@ -1300,6 +1319,9 @@ export function createActivityFinder(
                   ...(options?.signal ? { signal: options.signal } : {}),
                   ...(options?.near ? { near: options.near } : {}),
                   ...(options?.locate ? { locate: options.locate } : {}),
+                  ...(options?.offered && options.offered.length > 0
+                    ? { offered: options.offered }
+                    : {}),
                   client: deps?.torontoClient,
                 }),
           });

@@ -4,7 +4,10 @@ import {
   buildGenerationProperties,
   generationRoute,
   hashLlmFamilyId,
+  copyServedCall,
+  servedCallFromRoute,
   servedCallsForContext,
+  servedRouteOf,
   llmContentCaptureEnabled,
   llmDeployEnv,
   redactLlmPii,
@@ -234,6 +237,49 @@ describe('servedCallsForContext', () => {
     nested.push({ provider: 'bedrock', model: 'us.anthropic.claude-opus-4-6-v1' });
     expect(parent.servedCalls).toHaveLength(2);
     expect(servedCallsForContext(parent, { familyId: 'family-a', traceId: 'run-2' })).toEqual([]);
+  });
+});
+
+describe('servedRouteOf', () => {
+  it('keeps the failover reason stamped on the answering call', () => {
+    const message = { model: 'us.anthropic.claude-sonnet-4-6' };
+    Object.defineProperty(message, Symbol.for('hale.servedRoute'), {
+      value: {
+        provider: 'bedrock',
+        model: 'us.anthropic.claude-sonnet-4-6',
+        outcome: 'failover',
+        httpStatus: 503,
+        errorKind: 'InternalServerError',
+        timeoutReason: null,
+        geminiRetry: true,
+      },
+    });
+    expect(servedRouteOf(message)).toEqual({
+      provider: 'bedrock',
+      model: 'us.anthropic.claude-sonnet-4-6',
+      outcome: 'failover',
+      httpStatus: 503,
+      errorKind: 'InternalServerError',
+      timeoutReason: null,
+      geminiRetry: true,
+    });
+    const stamped = servedRouteOf(message);
+    expect(stamped).not.toBeNull();
+    if (!stamped) throw new Error('served route missing');
+    expect(servedCallFromRoute(stamped, 440, 'failover')).toEqual({
+      provider: 'bedrock',
+      model: 'us.anthropic.claude-sonnet-4-6',
+      latencyMs: 440,
+      outcome: 'failover',
+      httpStatus: 503,
+      errorKind: 'InternalServerError',
+      timeoutReason: null,
+      geminiRetry: true,
+    });
+    expect(copyServedCall(servedCallFromRoute(stamped, 440, 'failover'))).toMatchObject({
+      geminiRetry: true,
+      errorKind: 'InternalServerError',
+    });
   });
 });
 

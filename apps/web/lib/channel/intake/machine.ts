@@ -1,5 +1,7 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { type Database, schema } from '@hale/db';
 import { ageInMonths } from '@hale/types';
+import { waitUntil } from '@vercel/functions';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import type { AnalyticsEvent } from '~/lib/analytics/events';
 import { signupFunnelExtras } from '~/lib/analytics/funnel';
@@ -7,7 +9,11 @@ import { withLlmContext } from '~/lib/analytics/llm-trace';
 import { noteMessage } from '~/lib/analytics/product-hooks';
 import { captureServerEvent, captureWebEvent, hashFamilyId } from '~/lib/analytics/server-capture';
 import { connectLinkFamilyEnabled } from '~/lib/auth/connect-link-family';
-import { acceptCatalogKeywords } from '~/lib/channel/activity/catalog-keyword';
+import {
+  type FindTimeOfDay,
+  acceptCatalogKeywords,
+  acceptFindTimeOfDay,
+} from '~/lib/channel/activity/catalog-keyword';
 import {
   defaultActivityPromisePorts,
   recordActivityPromise,
@@ -214,18 +220,18 @@ import {
   speakFriend,
   turnsFromTranscript,
 } from './friend-voice';
-import { priorForIntakeAppend } from './intake-append-prompt';
-import { rememberIntakeAppend } from './intake-append-record';
 import { householdGroupChat, householdGroupForTurn } from './household-group';
 import { identityChallengeReply } from './identity-challenge';
 import { dialableOrUnaddressed, imessageEmailParentKey } from './imessage-email';
 import { foldIntakeBurst } from './inbound-burst';
+import { priorForIntakeAppend } from './intake-append-prompt';
+import { rememberIntakeAppend } from './intake-append-record';
 import { intakePhotoReadEnabled } from './intake-photo';
 import type { ReplyIntent, ReplyIntentReader } from './intent';
 import { keepKidActivities } from './kid-activity-facts';
 import { keepKidProfiles } from './kid-profile-facts';
 import { intakeAsksLiveOpening, intakeAsksLiveOpeningFor } from './live-registration';
-import { runNamedFind } from './named-find';
+import { linesNamedInReply, mergeOfferedKeys, runNamedFind } from './named-find';
 import { type NumberOrigin, sourceCodeIsQr } from './number-origin';
 import {
   type CoparentGroupMode,
@@ -236,7 +242,9 @@ import {
   activitiesAnswered,
   addAgesTheTextStated,
   agesAreComplete,
+  checklistAfter,
   coldStartQuestionIsStale,
+  findKeywordsThisTurnOrKept,
   googleAnswered,
   kidsAreNamed,
   lastTranscriptAt,
@@ -504,6 +512,21 @@ export interface IntakeDeps {
    * browser so a cold-start yes can start a run without a live model.
    */
   authorizedSignup?: SignupRunDeps;
+  /**
+   * After a successfully sent intake reply, extract durable family facts from
+   * this turn. Same post-reply extract the coach uses, and the same flag gate
+   * inside that extract. Optional so a test that never needs it does not grow
+   * a dependency. Production always sets it. The parent is not waiting: the
+   * call is scheduled and not awaited.
+   */
+  rememberFamilyFacts?(input: {
+    familyId: string;
+    parentUserId: string;
+    parentText: string;
+    haleText: string;
+    audience: 'direct' | 'group';
+    now: Date;
+  }): Promise<void>;
   now?: Date;
 }
 
@@ -704,15 +727,82 @@ function caregiverPorts(deps: IntakeDeps): CaregiverDeps {
   };
 }
 
+/**
+ * Hale text that left on this intake turn, collected so the extract can run
+ * once after the last successful send rather than once per bubble.
+ */
+type IntakeSentReply = {
+  haleParts: string[];
+  familyId: string | null;
+  parentUserId: string | null;
+};
+
+const intakeSentReply = new AsyncLocalStorage<IntakeSentReply>();
+
+function noteIntakeReplySent(ctx: SendContext, haleText: string): void {
+  const sent = intakeSentReply.getStore();
+  if (!sent) return;
+  const text = haleText.trim();
+  if (!text) return;
+  sent.haleParts.push(text);
+  if (ctx.session.familyId && ctx.session.userId) {
+    sent.familyId = ctx.session.familyId;
+    sent.parentUserId = ctx.session.userId;
+  }
+}
+
+/**
+ * The extract starts when the intake reply is already out. It is not part of
+ * the turn: waiting would hold the parent on a model call that cannot change
+ * the text they already have. `rememberFamilyFactsTurn` still owns the flag
+ * gate, so a dark flag saves nothing.
+ */
+function scheduleIntakeFamilyFacts(
+  inbound: Inbound,
+  deps: IntakeDeps,
+  sent: IntakeSentReply,
+): void {
+  if (!deps.rememberFamilyFacts) return;
+  if (!sent.familyId || !sent.parentUserId || sent.haleParts.length === 0) return;
+  const task = deps
+    .rememberFamilyFacts({
+      familyId: sent.familyId,
+      parentUserId: sent.parentUserId,
+      parentText: inbound.body,
+      haleText: sent.haleParts.join('\n'),
+      audience: inbound.isGroup === true ? 'group' : 'direct',
+      now: deps.now ?? inbound.receivedAt,
+    })
+    .catch((err: unknown) => {
+      console.error(
+        { err: err instanceof Error ? err.name : 'unknown' },
+        'intake: family fact extract failed',
+      );
+    });
+  try {
+    waitUntil(task);
+  } catch {
+    // Outside a request context waitUntil can throw; the promise still runs.
+  }
+}
+
 export async function handleInboundSms(
   database: Database,
   inbound: Inbound,
   deps: IntakeDeps,
 ): Promise<IntakeOutcome> {
   return withLlmContext({ stage: 'onboarding' }, async () => {
+    const sentReply: IntakeSentReply = {
+      haleParts: [],
+      familyId: null,
+      parentUserId: null,
+    };
     try {
-      return await bindFirstTextInbound(() => handleBoundInbound(database, inbound, deps));
+      return await intakeSentReply.run(sentReply, () =>
+        bindFirstTextInbound(() => handleBoundInbound(database, inbound, deps)),
+      );
     } finally {
+      scheduleIntakeFamilyFacts(inbound, deps, sentReply);
       await recordOnboardingTurnServe(database, inbound.providerId);
     }
   });
@@ -1883,6 +1973,7 @@ async function sendAndRecord(
     }
     // What the parent reads back, and what the coach re-reads next turn. The body as
     // SENT: intake appends no CASL footer, so the wire and the thread are one string.
+    noteIntakeReplySent(ctx, threaded);
     await deps.threadMessage(database, {
       familyId: ctx.session.familyId,
       parentUserId: ctx.session.userId,
@@ -1890,10 +1981,14 @@ async function sendAndRecord(
     });
     return { transcript: pending, channelMessageId: id };
   }
-  if (remembered !== null) return { transcript: pending, channelMessageId: null };
+  if (remembered !== null) {
+    noteIntakeReplySent(ctx, wireBody);
+    return { transcript: pending, channelMessageId: null };
+  }
   const next = [...pending];
   next[next.length - 1] = entry;
   ctx.session.transcript = next;
+  noteIntakeReplySent(ctx, entry.body);
   return { transcript: next, channelMessageId: null };
 }
 
@@ -2540,7 +2635,10 @@ function pageTraceFrom(
 async function friendSpeak(
   deps: IntakeDeps,
   heard: {
-    transcript: readonly Pick<TranscriptEntry, 'direction' | 'body' | 'inGroup' | 'chatId'>[];
+    transcript: readonly Pick<
+      TranscriptEntry,
+      'direction' | 'body' | 'inGroup' | 'chatId' | 'asked' | 'asksActivities' | 'asksKidsName'
+    >[];
     door: TurnDoor;
     session?: IntakeSession | null;
     database?: Database;
@@ -2882,7 +2980,7 @@ function threadForNext(
   asked = false,
   /** Lit only: where this turn was said. Undefined keeps a dark entry's bytes. */
   door?: TurnDoor,
-  marks?: { asksActivities?: boolean },
+  marks?: { asksActivities?: boolean; asksKidsName?: boolean },
 ): TranscriptEntry[] {
   const heard = door === undefined ? {} : { inGroup: door.isGroup, chatId: door.chatId };
   const last = transcript.at(-1);
@@ -2916,6 +3014,7 @@ function threadForNext(
       at: now.toISOString(),
       ...(asked ? { asked: true } : {}),
       ...(marks?.asksActivities ? { asksActivities: true } : {}),
+      ...(marks?.asksKidsName ? { asksKidsName: true } : {}),
       ...heard,
     },
   ];
@@ -3089,8 +3188,15 @@ function givenFromStored(
     findExclude?: string[];
     findPreferCheap?: boolean;
     findShortCommitment?: boolean;
+    findPreferTransit?: boolean;
+    findTimeOfDay?: FindTimeOfDay;
+    findAvoidMidday?: boolean;
   },
-  extra: { scheduled?: FirstTouchScheduled[]; coarseCodeAsked?: boolean } = {},
+  extra: {
+    scheduled?: FirstTouchScheduled[];
+    coarseCodeAsked?: boolean;
+    kidsNameAsked?: boolean;
+  } = {},
 ): FirstTouchGiven | null {
   const scheduled = [...(prior?.scheduled ?? []), ...(extra.scheduled ?? [])];
   // VIL-721. Kept from earlier turns plus what this message added, by kid and phrase.
@@ -3130,12 +3236,7 @@ function givenFromStored(
       : {}),
     ...(prior?.ageGiven === true || capture.ageGiven === true ? { ageGiven: true } : {}),
   };
-  const findKeywords = acceptCatalogKeywords([
-    ...(capture.findAsk ? [capture.findAsk] : []),
-    ...(capture.findKeywords ?? []),
-    ...(prior?.findAsk ? [prior.findAsk] : []),
-    ...(prior?.findKeywords ?? []),
-  ]);
+  const findKeywords = findKeywordsThisTurnOrKept(capture, prior);
   const findAsk = findKeywords[0];
   const findWindow = capture.findWindow ?? prior?.findWindow;
   const findArea = capture.findArea ?? prior?.findArea;
@@ -3146,6 +3247,10 @@ function givenFromStored(
   const findPreferCheap = capture.findPreferCheap === true || prior?.findPreferCheap === true;
   const findShortCommitment =
     capture.findShortCommitment === true || prior?.findShortCommitment === true;
+  const findPreferTransit = capture.findPreferTransit === true || prior?.findPreferTransit === true;
+  const findTimeOfDay = capture.findTimeOfDay ?? prior?.findTimeOfDay;
+  const findAvoidMidday = capture.findAvoidMidday === true || prior?.findAvoidMidday === true;
+  const kidsNameAsked = prior?.kidsNameAsked === true || extra.kidsNameAsked === true;
   if (findAsk) {
     given.findAsk = findAsk;
     given.findKeywords = findKeywords;
@@ -3155,6 +3260,10 @@ function givenFromStored(
   if (findExclude.length > 0) given.findExclude = findExclude;
   if (findPreferCheap) given.findPreferCheap = true;
   if (findShortCommitment) given.findShortCommitment = true;
+  if (findPreferTransit) given.findPreferTransit = true;
+  if (findTimeOfDay) given.findTimeOfDay = findTimeOfDay;
+  if (findAvoidMidday) given.findAvoidMidday = true;
+  if (kidsNameAsked) given.kidsNameAsked = true;
   if (
     !given.parentName &&
     given.activityPick == null &&
@@ -3182,7 +3291,11 @@ function givenFromStored(
     !given.findArea &&
     (given.findExclude?.length ?? 0) === 0 &&
     given.findPreferCheap !== true &&
-    given.findShortCommitment !== true
+    given.findShortCommitment !== true &&
+    given.findPreferTransit !== true &&
+    !given.findTimeOfDay &&
+    given.findAvoidMidday !== true &&
+    given.kidsNameAsked !== true
   ) {
     return null;
   }
@@ -3743,6 +3856,7 @@ async function friendOnboardingTurn(
       : spoken.capture,
     {
       coarseCodeAsked: friendOutbound(spoken) != null && spoken.placeAsk === 'coarse',
+      kidsNameAsked: spoken.asksKidsName === true,
     },
   );
   const children = withKnownAges(collected.children, now);
@@ -4227,18 +4341,71 @@ async function recordOnboardingChoices(
  * those words are the search too. Health stays off the catalog.
  */
 function keywordsForFind(capture: OnboardingCapture, given?: FirstTouchGiven | null): string[] {
-  // What they asked to find wins. Classes they already take stay in `activities`
-  // and are the search only when this turn named no find.
-  const asked = acceptCatalogKeywords([
-    ...(capture.findAsk ? [capture.findAsk] : []),
-    ...(capture.findKeywords ?? []),
-    ...(given?.findAsk ? [given.findAsk] : []),
-    ...(given?.findKeywords ?? []),
-  ]);
+  // What they asked to find wins. A later piano ask replaces drum or music.
+  // Classes they already take stay in `activities` and are the search only
+  // when this turn named no find and none is stored.
+  const asked = findKeywordsThisTurnOrKept(capture, given);
   if (asked.length > 0) return asked;
   return acceptCatalogKeywords(
     (capture.activities ?? []).flatMap((item) => (item.health ? [] : [item.activity])),
   );
+}
+
+function findTimeOfDayFor(
+  capture: OnboardingCapture,
+  given?: FirstTouchGiven | null,
+): FindTimeOfDay | null {
+  return acceptFindTimeOfDay(capture.findTimeOfDay) ?? given?.findTimeOfDay ?? null;
+}
+
+function statedFindFacts(
+  given: FirstTouchGiven | null | undefined,
+  capture?: OnboardingCapture | null,
+): {
+  findAsk?: string;
+  findKeywords?: string[];
+  findWindow?: 'weekend';
+  findArea?: string;
+  findExclude?: string[];
+  findPreferCheap?: boolean;
+  findShortCommitment?: boolean;
+  findPreferTransit?: boolean;
+  findTimeOfDay?: FindTimeOfDay;
+  findAvoidMidday?: boolean;
+  kidsNameAsked?: boolean;
+  activitiesAsked?: boolean;
+} {
+  const findAsk = capture?.findAsk || given?.findAsk;
+  const findKeywords = findKeywordsThisTurnOrKept(capture ?? {}, given);
+  const findWindow = capture?.findWindow ?? given?.findWindow;
+  const findArea = capture?.findArea || given?.findArea;
+  const findExclude = acceptCatalogKeywords([
+    ...(capture?.findExclude ?? []),
+    ...(given?.findExclude ?? []),
+  ]);
+  const findTimeOfDay = capture?.findTimeOfDay ?? given?.findTimeOfDay;
+  return {
+    ...(findAsk ? { findAsk } : {}),
+    ...(findKeywords.length > 0 ? { findKeywords } : {}),
+    ...(findWindow ? { findWindow } : {}),
+    ...(findArea ? { findArea } : {}),
+    ...(findExclude.length > 0 ? { findExclude } : {}),
+    ...(capture?.findPreferCheap === true || given?.findPreferCheap === true
+      ? { findPreferCheap: true }
+      : {}),
+    ...(capture?.findShortCommitment === true || given?.findShortCommitment === true
+      ? { findShortCommitment: true }
+      : {}),
+    ...(capture?.findPreferTransit === true || given?.findPreferTransit === true
+      ? { findPreferTransit: true }
+      : {}),
+    ...(findTimeOfDay ? { findTimeOfDay } : {}),
+    ...(capture?.findAvoidMidday === true || given?.findAvoidMidday === true
+      ? { findAvoidMidday: true }
+      : {}),
+    ...(given?.kidsNameAsked === true ? { kidsNameAsked: true } : {}),
+    ...(findAsk ? { activitiesAsked: true } : {}),
+  };
 }
 
 function findWindowFor(
@@ -4666,9 +4833,7 @@ async function friendColdTurn(
     asking: gap === 'coparent',
   });
   let owedSubject: string | null = null;
-  let catalogPages: { ref: string; url: string; title: string }[] = [
-    ...(progress.findPages ?? []),
-  ];
+  let catalogPages: { ref: string; url: string; title: string }[] = [...(progress.findPages ?? [])];
   let latestFindBody = progress.findBody;
   let findSearched = progress.findSearched === true;
   const coldFields = {
@@ -4700,6 +4865,7 @@ async function friendColdTurn(
     ...registrationVoice(registrationOpening),
     ...walkAskFields(given, progress),
     ...(progress.holdOffers === true ? { holdOffers: true } : {}),
+    ...statedFindFacts(given),
   };
   const speakOptions = {
     // A card rides only the ask for its own connector, and only the first time.
@@ -4797,7 +4963,12 @@ async function friendColdTurn(
     Boolean(spoken.capture.findArea?.trim()) ||
     (spoken.capture.findExclude?.length ?? 0) > 0 ||
     spoken.capture.findPreferCheap === true ||
-    spoken.capture.findShortCommitment === true;
+    spoken.capture.findShortCommitment === true ||
+    spoken.capture.findPreferTransit === true ||
+    Boolean(spoken.capture.findTimeOfDay) ||
+    spoken.capture.findAvoidMidday === true ||
+    spoken.capture.findTooFar === true ||
+    Boolean(spoken.capture.findAsk);
   // A yes to the one Google link is that card. The activity is kept, and the
   // find waits, so this turn still sends the card instead of a second draft.
   const connectorYes = spoken.capture.connectGoogle === true;
@@ -4824,6 +4995,15 @@ async function friendColdTurn(
       preferCheap: spoken.capture.findPreferCheap === true || given?.findPreferCheap === true,
       shortCommitment:
         spoken.capture.findShortCommitment === true || given?.findShortCommitment === true,
+      preferTransit: spoken.capture.findPreferTransit === true || given?.findPreferTransit === true,
+      timeOfDay: findTimeOfDayFor(spoken.capture, given),
+      avoidMidday: spoken.capture.findAvoidMidday === true || given?.findAvoidMidday === true,
+      offered: progress.offeredFinds ?? [],
+      tooFar: spoken.capture.findTooFar === true,
+      priorFindLines: linesOfFind(progress.findBody),
+      priorReply: session.transcript
+        .filter((entry) => entry.direction === 'out')
+        .map((entry) => entry.body),
       ageMonths: findAges,
       now,
       timeZone,
@@ -4836,6 +5016,8 @@ async function friendColdTurn(
       { transcript: heardTranscript, door: ctx.pipe, session, database },
       friendFields(step, language, friendAddress(ctx), {
         ...coldFields,
+        ...statedFindFacts(given, spoken.capture),
+        checklist: checklistAfter(checklist, spoken.capture),
         findLines: found.lines,
         findGroups: [],
         ...(found.search ? { search: found.search } : {}),
@@ -4993,6 +5175,7 @@ async function friendColdTurn(
       : { scheduled: [], eventIds: [] };
   const nextGiven = givenFromStored(given, stored, spoken.capture, {
     scheduled: written.scheduled,
+    kidsNameAsked: spoken.asksKidsName === true,
   });
   await recordOnboardingChoices(database, {
     familyId,
@@ -5026,6 +5209,11 @@ async function friendColdTurn(
     findBody: latestFindBody,
     ...(findSearched ? { findSearched: true } : {}),
     ...(catalogPages.length > 0 ? { findPages: catalogPages } : {}),
+    ...(() => {
+      const named = linesNamedInReply(friendOutbound(spoken) ?? '', lines);
+      const offeredFinds = mergeOfferedKeys(progress.offeredFinds, named);
+      return offeredFinds.length > 0 ? { offeredFinds } : {};
+    })(),
     step: next === 'name' || next === 'kids' ? 'names' : 'follow',
     nameLineSent: parentIsKnown || next === 'name' || next === 'kids' || next == null,
     calendarAsked: after.calendar,
@@ -5305,7 +5493,12 @@ async function friendColdTurn(
     now,
     spoken.asks,
     threadOnboardingV2Enabled() ? ctx.pipe : undefined,
-    spoken.asksActivities === true ? { asksActivities: true } : undefined,
+    spoken.asksActivities === true || spoken.asksKidsName === true
+      ? {
+          ...(spoken.asksActivities === true ? { asksActivities: true } : {}),
+          ...(spoken.asksKidsName === true ? { asksKidsName: true } : {}),
+        }
+      : undefined,
   );
   const door = threadOnboardingV2Enabled() ? ctx.pipe : undefined;
   const withLinks =
@@ -6053,6 +6246,14 @@ async function provision(
           exclude: session.firstTouch?.given?.findExclude ?? [],
           preferCheap: session.firstTouch?.given?.findPreferCheap === true,
           shortCommitment: session.firstTouch?.given?.findShortCommitment === true,
+          preferTransit: session.firstTouch?.given?.findPreferTransit === true,
+          timeOfDay: session.firstTouch?.given?.findTimeOfDay ?? null,
+          avoidMidday: session.firstTouch?.given?.findAvoidMidday === true,
+          offered: session.firstTouch?.coldStart?.offeredFinds ?? [],
+          priorFindLines: linesOfFind(session.firstTouch?.coldStart?.findBody ?? ''),
+          priorReply: session.transcript
+            .filter((entry) => entry.direction === 'out')
+            .map((entry) => entry.body),
           ageMonths: findAges,
           now,
           timeZone: location?.timezone ?? null,
@@ -6078,6 +6279,8 @@ async function provision(
         : linesOfFind(findBody);
   let outboundBody = findBody;
   let outboundAsked = false;
+  let outboundAsksActivities = false;
+  let outboundAsksKidsName = false;
   let outboundKey: string | undefined = radar?.weekendPickOffered
     ? INTAKE_RADAR_WEEKEND_PICK_TEMPLATE_KEY
     : undefined;
@@ -6179,6 +6382,7 @@ async function provision(
       ...(coparentLink === null ? {} : { coparentLink }),
       ...kidActivitiesFor(given, ctx.pipe.isGroup),
       ...registrationVoice(registrationOpening),
+      ...statedFindFacts(given),
     };
     // Flag off: the map, as two or three bubbles with no question, then the next
     // ask as its own message. Both are written at once so this turn costs one
@@ -6272,6 +6476,8 @@ async function provision(
     outboundBody = unseenBubble(sentBodies, outboundBody) ?? '';
     if (!connectorSent && outboundBody.trim().length === 0) askUnsent = unsentReason(spoken);
     outboundAsked = !mapUnsent && spoken.asks;
+    outboundAsksActivities = !mapUnsent && spoken.asksActivities === true;
+    outboundAsksKidsName = !mapUnsent && spoken.asksKidsName === true;
     if (discoveryOn && (step === 'find_empty' || step === 'names')) {
       outboundKey = PARENT_NAME_ASK_TEMPLATE_KEY;
     }
@@ -6330,6 +6536,11 @@ async function provision(
         findBody,
         ...(namedFind && !namedFind.pending ? { findSearched: true } : {}),
         ...(namedFind ? { findPages: findPagesFrom(namedFind) } : {}),
+        ...(() => {
+          const named = linesNamedInReply(outboundBody, findLines);
+          const offeredFinds = mergeOfferedKeys(session.firstTouch?.coldStart?.offeredFinds, named);
+          return offeredFinds.length > 0 ? { offeredFinds } : {};
+        })(),
         activity: null,
         day: null,
         nameLineSent: cityAges ? false : !mapUnsent,
@@ -6522,6 +6733,8 @@ async function provision(
                 providerId: null,
                 at: now.toISOString(),
                 ...(outboundAsked ? { asked: true } : {}),
+                ...(outboundAsksActivities ? { asksActivities: true } : {}),
+                ...(outboundAsksKidsName ? { asksKidsName: true } : {}),
               },
             ]
           : []),
@@ -6537,6 +6750,18 @@ async function provision(
         ? {
             firstTouch: {
               ...session.firstTouch,
+              ...(outboundAsksKidsName
+                ? {
+                    given: {
+                      parentName: session.firstTouch.given?.parentName ?? null,
+                      activityPick: session.firstTouch.given?.activityPick ?? null,
+                      connectCalendar: session.firstTouch.given?.connectCalendar ?? null,
+                      connectGmail: session.firstTouch.given?.connectGmail ?? null,
+                      ...session.firstTouch.given,
+                      kidsNameAsked: true,
+                    },
+                  }
+                : {}),
               coldStart: friendCold ?? {
                 step: 'pick',
                 group: ctx.pipe.isGroup,

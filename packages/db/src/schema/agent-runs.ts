@@ -49,13 +49,17 @@ export const agentRuns = pgTable(
     servedProvider: text('served_provider'),
     /** Model id that served the last call. Pair with served_provider. */
     servedModel: text('served_model'),
-    /** Every served call on the turn, in order. Each entry is {provider, model, latencyMs?, outcome?}. */
+    /** Every served call on the turn, in order. Failover entries also carry the Gemini miss. */
     servedCalls: jsonb('served_calls').$type<
       | {
           provider: string;
           model: string;
           latencyMs?: number;
           outcome?: 'ok' | 'failed' | 'failover';
+          httpStatus?: number | null;
+          errorKind?: string | null;
+          timeoutReason?: string | null;
+          geminiRetry?: boolean;
         }[]
       | null
     >(),

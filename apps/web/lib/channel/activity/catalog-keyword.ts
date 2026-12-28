@@ -35,6 +35,24 @@ export function acceptCatalogWindow(value: unknown): 'weekend' | null {
   return value === 'weekend' ? 'weekend' : null;
 }
 
+export const FIND_TIME_OF_DAY = [
+  'morning',
+  'midday',
+  'afternoon',
+  'late_afternoon',
+  'evening',
+  'after_school',
+] as const;
+
+export type FindTimeOfDay = (typeof FIND_TIME_OF_DAY)[number];
+
+/** The model's time-of-day field. Never read off the parent's message. */
+export function acceptFindTimeOfDay(value: unknown): FindTimeOfDay | null {
+  return typeof value === 'string' && (FIND_TIME_OF_DAY as readonly string[]).includes(value)
+    ? (value as FindTimeOfDay)
+    : null;
+}
+
 /**
  * Swim and skate stay on the catalogs they already use. Any other word is an
  * ActiveNet keyword. This reads the model's field, not the parent's message.

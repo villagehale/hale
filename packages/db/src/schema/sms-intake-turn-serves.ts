@@ -18,8 +18,20 @@ export const smsIntakeTurnServes = pgTable(
     servedProvider: text('served_provider').notNull(),
     /** Model id that served the last call. Pair with served_provider. */
     servedModel: text('served_model').notNull(),
-    /** Every served call on the turn, in order. Each entry is {provider, model}. */
-    servedCalls: jsonb('served_calls').$type<{ provider: string; model: string }[] | null>(),
+    /** Every served call on the turn, in order. Failover entries also carry the Gemini miss. */
+    servedCalls: jsonb('served_calls').$type<
+      | {
+          provider: string;
+          model: string;
+          latencyMs?: number;
+          outcome?: 'ok' | 'failed' | 'failover';
+          httpStatus?: number | null;
+          errorKind?: string | null;
+          timeoutReason?: string | null;
+          geminiRetry?: boolean;
+        }[]
+      | null
+    >(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => ({

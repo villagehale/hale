@@ -1,6 +1,18 @@
 import type { AgentClient, LaneConfig } from '@hale/agent';
-import { BEDROCK_FAILOVER_TIMEOUT_MS, HAIKU_MODEL, SPARSE_CACHE_TTL, pickLane } from '@hale/agent';
+import {
+  BEDROCK_FAILOVER_TIMEOUT_MS,
+  HAIKU_MODEL,
+  SPARSE_CACHE_TTL,
+  pickLane,
+  resolveBedrockFailoverModel,
+  resolveTaskFallback,
+} from '@hale/agent';
 import { z } from 'zod';
+import {
+  FIND_TIME_OF_DAY,
+  type FindTimeOfDay,
+  acceptFindTimeOfDay,
+} from '~/lib/channel/activity/catalog-keyword';
 import {
   sentencePieces as modelSentences,
   splitBlankLineBubbles,
@@ -32,6 +44,7 @@ import { asHandsetReads, linksOutside, noteLinkGate } from '~/lib/format/link-sh
 import { isWithinQuietHours } from '~/lib/loop/prefs';
 import { findInventedFacts } from '~/lib/loop/voice/facts-lint';
 import { postOpsSlack } from '~/lib/monitoring/ops-slack';
+import { budgetedAnthropic } from '~/lib/pipeline/client';
 import { StructuredOutputError, forceToolJson, llmTransport } from '~/lib/pipeline/structured';
 import { addDaysToKey, dayKeyIn } from '~/lib/plan/spine';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
@@ -270,6 +283,11 @@ export interface FriendTurn {
    * Absent on older rows. The reply's words are not a substitute.
    */
   asksActivities?: boolean;
+  /**
+   * The model set `asksKidsName` on the outbound that produced this turn.
+   * Absent on older rows. The reply's words are not a substitute.
+   */
+  asksKidsName?: boolean;
 }
 
 /** One group on the activity map, as code found it. */
@@ -480,6 +498,24 @@ export interface FriendVoiceInput {
    */
   activitiesAsked?: boolean;
   /**
+   * The child's name was already asked, from stored ask-state. Absent means it
+   * has not, so a turn that was never asked keeps its bytes.
+   */
+  kidsNameAsked?: boolean;
+  /** The activity they asked to find. Absent when none is stored. */
+  findAsk?: string;
+  findKeywords?: readonly string[];
+  findWindow?: 'weekend';
+  findArea?: string;
+  findExclude?: readonly string[];
+  findPreferCheap?: boolean;
+  findShortCommitment?: boolean;
+  findPreferTransit?: boolean;
+  findTimeOfDay?: FindTimeOfDay;
+  findAvoidMidday?: boolean;
+  /** This turn, the model read that the offered class is too far. */
+  findTooFar?: boolean;
+  /**
    * Lit append-prompt only. Earlier Gemini contents of this onboarding, replayed
    * byte for byte. Absent on a dark turn, so those request bytes stay put.
    */
@@ -518,6 +554,8 @@ export interface FriendVoiceResult {
   placeAsk?: PlaceAsk | null;
   /** The model set `asksActivities` on the reply that went out. */
   asksActivities?: boolean;
+  /** The model set `asksKidsName` on the reply that went out. */
+  asksKidsName?: boolean;
   /** The model set `wantsLinks`: code sends each official page as its own bubble. */
   wantsLinks?: boolean;
   /** Their message asked to sign a child up, or sent an activity link. */
@@ -535,6 +573,11 @@ export interface FriendComposeOptions {
   prompt?: 'full' | 'short';
   /** After a timeout: Haiku, thinking off, a short answer. Still the model. */
   fast?: boolean;
+  /**
+   * Last write after Gemini kept returning only the repeated child-name
+   * question. The parent-reply Bedrock failover model writes this one.
+   */
+  fallback?: boolean;
   /** Stops the hung call when the attempt budget runs out. */
   signal?: AbortSignal;
 }
@@ -585,6 +628,8 @@ export interface FriendComposed {
   reasked?: boolean;
   /** True only when this reply asks what activities, lessons, or sports the kids do. */
   asksActivities?: boolean;
+  /** True only when this reply asks the child's name. */
+  asksKidsName?: boolean;
   /** True only when their message asks to be sent the links, the pages, or the listings. */
   wantsLinks?: boolean;
   /** Their message has an activity link or asks to sign a child up. */
@@ -786,6 +831,11 @@ type JudgeOptions = Omit<SpeakOptions, 'linkFollows'> & {
    */
   lastDitch?: boolean;
   /**
+   * The repeated child-name question was removed from this draft. The rest of
+   * the model's reply still goes, including when no question remains.
+   */
+  nameAskRemoved?: boolean;
+  /**
    * The sender already split a long bubble at its own sentence ends. Length and
    * the bubble count that split produced are not a reason to send nothing.
    */
@@ -895,9 +945,80 @@ export function activitiesAlreadyStored(turns: readonly FriendTurn[]): boolean {
 export function activitiesAskProblem(
   draft: { asksActivities?: boolean },
   turns: readonly FriendTurn[],
+  asked?: { findAsk?: string | null; activitiesAsked?: boolean },
 ): 'activities_again' | null {
   if (draft.asksActivities !== true) return null;
-  return activitiesAlreadyStored(turns) ? 'activities_again' : null;
+  if (activitiesAlreadyStored(turns) || asked?.activitiesAsked === true) return 'activities_again';
+  // They already asked to find a class. Asking what the child does is a second ask.
+  if (asked?.findAsk?.trim()) return 'activities_again';
+  return null;
+}
+
+export function kidsNameAlreadyStored(
+  turns: readonly FriendTurn[],
+  kidsNameAsked?: boolean,
+): boolean {
+  return (
+    kidsNameAsked === true ||
+    turns.some((turn) => turn.role === 'hale' && turn.asksKidsName === true)
+  );
+}
+
+export function kidsNameAskProblem(
+  draft: { asksKidsName?: boolean },
+  turns: readonly FriendTurn[],
+  kidsNameAsked?: boolean,
+): 'kids_name_again' | null {
+  if (draft.asksKidsName !== true) return null;
+  return kidsNameAlreadyStored(turns, kidsNameAsked) ? 'kids_name_again' : null;
+}
+
+function sameAskSentence(left: string, right: string): boolean {
+  return left.replace(/\s+/g, ' ').trim() === right.replace(/\s+/g, ' ').trim();
+}
+
+/** Question sentences from a Hale turn the model marked as asking the child's name. */
+export function priorKidsNameAskSentences(turns: readonly FriendTurn[]): string[] {
+  const asks: string[] = [];
+  for (const turn of turns) {
+    if (turn.role !== 'hale' || turn.asksKidsName !== true) continue;
+    for (const sentence of modelSentences(turn.body)) {
+      if (sentence.includes('?')) asks.push(sentence);
+    }
+  }
+  return asks;
+}
+
+function replyRepeatsKidsNameAsk(reply: string, turns: readonly FriendTurn[]): boolean {
+  const prior = priorKidsNameAskSentences(turns);
+  if (prior.length === 0) return false;
+  return modelSentences(reply).some((sentence) =>
+    prior.some((ask) => sameAskSentence(sentence, ask)),
+  );
+}
+
+/**
+ * Drops only a question that matches Hale's own earlier name-ask sentence.
+ * A different question stays, even when it is the only question. Null when
+ * nothing Hale wrote would remain.
+ */
+export function replyWithoutRepeatedKidsNameAsk(
+  reply: string,
+  turns: readonly FriendTurn[],
+  kidsNameAsked: boolean | undefined,
+): string | null {
+  if (!kidsNameAlreadyStored(turns, kidsNameAsked)) return reply.trim() || null;
+  const prior = priorKidsNameAskSentences(turns);
+  const kept: string[] = [];
+  for (const bubble of splitBlankLineBubbles(reply)) {
+    const sentences = modelSentences(bubble).filter((sentence) => {
+      if (!sentence.includes('?')) return true;
+      return !prior.some((ask) => sameAskSentence(sentence, ask));
+    });
+    if (sentences.length > 0) kept.push(sentences.join(' '));
+  }
+  const text = kept.join('\n\n').trim();
+  return text.length > 0 ? text : null;
 }
 
 /**
@@ -1029,6 +1150,7 @@ const replyFields = z.object({
   // The model's own flags. Optional with no default, so a recorded tool value
   // that never had them parses to what it did. An omitted field is not a miss.
   asksActivities: z.boolean().optional(),
+  asksKidsName: z.boolean().optional(),
   wantsLinks: z.boolean().optional(),
   signupAsk: z.boolean().optional(),
   signupPage: z.string().nullable().optional(),
@@ -1050,6 +1172,10 @@ const replyFields = z.object({
   findExclude: z.array(z.string()).optional().catch(undefined),
   findPreferCheap: z.boolean().optional().catch(undefined),
   findShortCommitment: z.boolean().optional().catch(undefined),
+  findPreferTransit: z.boolean().optional().catch(undefined),
+  findTimeOfDay: z.enum(FIND_TIME_OF_DAY).nullable().optional().catch(undefined),
+  findAvoidMidday: z.boolean().optional().catch(undefined),
+  findTooFar: z.boolean().optional().catch(undefined),
   saysNothing: z.boolean().optional().catch(undefined),
   // Optional with no default, so a turn whose tool has no such field still parses.
   deniesOpeningDate: z.boolean().optional(),
@@ -1409,7 +1535,7 @@ function withOpeningDenialSchema<
   };
 }
 
-const LINK_ASK_FIELDS = ['asksActivities', 'wantsLinks'] as const;
+const LINK_ASK_FIELDS = ['asksActivities', 'asksKidsName', 'wantsLinks'] as const;
 
 const LINK_ASK_JSON: Record<
   (typeof LINK_ASK_FIELDS)[number],
@@ -1418,7 +1544,12 @@ const LINK_ASK_JSON: Record<
   asksActivities: {
     type: 'boolean',
     description:
-      'True only when this reply asks what activities, lessons, or sports the kids do. False when it does not. This is about the reply you just wrote.',
+      'True only when this reply asks what activities, lessons, or sports the kids do. False when it does not. This is about the reply you just wrote. False when they already asked to find a class, such as drum or piano lessons.',
+  },
+  asksKidsName: {
+    type: 'boolean',
+    description:
+      "True only when this reply asks the child's name. False when it does not. This is about the reply you just wrote. False when facts.kidsNameAsked is true, or a child is already named.",
   },
   wantsLinks: {
     type: 'boolean',
@@ -1506,6 +1637,52 @@ function withLiveTurnSchema<
     if (key in properties) continue;
     properties[key] = spec;
     required.push(key);
+  }
+  if (threadOnboardingV2Enabled()) {
+    const findAsk = properties.findAsk;
+    if (findAsk && typeof findAsk === 'object') {
+      properties.findAsk = {
+        ...findAsk,
+        description:
+          'The catalog keyword for the activity they named. Drum stays drum. Piano stays piano. Do not replace drum or piano with music. Null when they did not name an activity. Age and a city still run a live class search.',
+      };
+    }
+    const findKeywords = properties.findKeywords;
+    if (findKeywords && typeof findKeywords === 'object') {
+      properties.findKeywords = {
+        ...findKeywords,
+        description:
+          'Up to 3 catalog keywords or synonyms for that search. Keep the activity they named: drum, drums; piano. Do not replace drum or piano with music or making music. No age and no name. Empty when they did not name an activity.',
+      };
+    }
+    if (!('findPreferTransit' in properties)) {
+      properties.findPreferTransit = {
+        type: 'boolean',
+        description:
+          'True when they asked for a place they can get to by transit. False otherwise.',
+      };
+    }
+    if (!('findTimeOfDay' in properties)) {
+      properties.findTimeOfDay = {
+        type: ['string', 'null'],
+        enum: [...FIND_TIME_OF_DAY, null],
+        description:
+          'morning, midday, afternoon, late_afternoon, evening, or after_school when they named a time of day. Null otherwise.',
+      };
+    }
+    if (!('findAvoidMidday' in properties)) {
+      properties.findAvoidMidday = {
+        type: 'boolean',
+        description: 'True when they said a middle-of-the-day time does not work. False otherwise.',
+      };
+    }
+    if (!('findTooFar' in properties)) {
+      properties.findTooFar = {
+        type: 'boolean',
+        description:
+          'True when they said the offered class is too far, in any wording or language. False when they asked for another nearby option, or they did not say the offered class is too far.',
+      };
+    }
   }
   return { ...schema, properties, required };
 }
@@ -1775,6 +1952,7 @@ export function turnsFromTranscript(
     body: string;
     asked?: boolean;
     asksActivities?: boolean;
+    asksKidsName?: boolean;
   }[],
 ): FriendTurn[] {
   return transcript.slice(-8).map((entry) => ({
@@ -1782,6 +1960,7 @@ export function turnsFromTranscript(
     body: entry.body,
     ...(entry.asked === true ? { asked: true } : {}),
     ...(entry.asksActivities === true ? { asksActivities: true } : {}),
+    ...(entry.asksKidsName === true ? { asksKidsName: true } : {}),
   }));
 }
 
@@ -2164,9 +2343,28 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
           }
         : {}),
       // Set only after Hale has already asked what they do, so other turns keep their bytes.
-      ...(activitiesAlreadyStored(input.recentTurns) || input.activitiesAsked === true
+      ...(activitiesAlreadyStored(input.recentTurns) ||
+      input.activitiesAsked === true ||
+      Boolean(input.findAsk?.trim())
         ? { activitiesAsked: true }
         : {}),
+      ...(kidsNameAlreadyStored(input.recentTurns, input.kidsNameAsked)
+        ? { kidsNameAsked: true }
+        : {}),
+      ...(input.findAsk ? { findAsk: input.findAsk } : {}),
+      ...(input.findKeywords && input.findKeywords.length > 0
+        ? { findKeywords: input.findKeywords }
+        : {}),
+      ...(input.findWindow ? { findWindow: input.findWindow } : {}),
+      ...(input.findArea ? { findArea: input.findArea } : {}),
+      ...(input.findExclude && input.findExclude.length > 0
+        ? { findExclude: input.findExclude }
+        : {}),
+      ...(input.findPreferCheap === true ? { findPreferCheap: true } : {}),
+      ...(input.findShortCommitment === true ? { findShortCommitment: true } : {}),
+      ...(input.findPreferTransit === true ? { findPreferTransit: true } : {}),
+      ...(input.findTimeOfDay ? { findTimeOfDay: input.findTimeOfDay } : {}),
+      ...(input.findAvoidMidday === true ? { findAvoidMidday: true } : {}),
     },
     ...(input.retry ? { retry: input.retry } : {}),
   };
@@ -3179,11 +3377,14 @@ export function judgeFriendReply(
     (intakeKatWalkEnabled() || threadOnboardingV2Enabled()) && options.parentAsked === true;
   const closedThis = intakeKatWalkEnabled() && options.closedThis === true;
   const lastDitch = intakeKatWalkEnabled() && options.lastDitch === true;
+  // The repeated name question was taken out. The class lines still go, even
+  // when that leaves the step with no question.
+  const nameAskRemoved = options.nameAskRemoved === true;
   const flex =
     FLEX_QUESTION_STEPS.has(input.step) || receipt || answerFirst || input.findPending === true;
   // Lit, a receipt asks nothing. Code no longer deletes the question, so a
   // count of one is a refusal, not a trim. name_reply may still ask one or none.
-  if (lastDitch) {
+  if (lastDitch || nameAskRemoved) {
     // No count: the draft says something, and a re-ask was already taken out.
   } else if (closedThis) {
     if ((asked ?? 0) !== 0) return { ok: false, reason: 'question', detail: 'asks_nothing' };
@@ -3202,6 +3403,7 @@ export function judgeFriendReply(
     input.search?.ran === true &&
     input.findPending !== true &&
     !lastDitch &&
+    !nameAskRemoved &&
     !receipt &&
     (asked ?? 0) < 1
   ) {
@@ -3761,7 +3963,7 @@ export async function speakFriend(
     step: FriendStep,
     asks: boolean,
     placeAsk: PlaceAsk | null,
-    marks?: { asksActivities?: boolean; wantsLinks?: boolean },
+    marks?: { asksActivities?: boolean; asksKidsName?: boolean; wantsLinks?: boolean },
   ): FriendVoiceResult => {
     const capture = withPre(turnCapture);
     const sent = bubblesWithOfficialPages(
@@ -3785,6 +3987,7 @@ export async function speakFriend(
       asks,
       placeAsk,
       ...(marks?.asksActivities ? { asksActivities: true } : {}),
+      ...(marks?.asksKidsName ? { asksKidsName: true } : {}),
       ...(marks?.wantsLinks ? { wantsLinks: true } : {}),
     });
   };
@@ -3820,6 +4023,16 @@ export async function speakFriend(
     return unsent('voice_unavailable', input.step);
   }
 
+  /**
+   * Extra composer passes when the last draft is only the repeated child-name
+   * question. The model writes the continuation. Code does not.
+   */
+  let kidsNameAgainEmptyRetries = 2;
+  /** The last other-model write already ran. A later empty remainder does not ask Gemini again. */
+  let kidsNameAgainFallbackUsed = false;
+  /** One more model write after that other model also returned only the name question. */
+  let kidsNameAgainContinueUsed = false;
+
   const cardRides = (step: FriendStep): boolean =>
     typeof options.linkFollows === 'function'
       ? options.linkFollows(step)
@@ -3837,6 +4050,11 @@ export async function speakFriend(
     sendFlagged = false,
     /** A timeout's one faster pass. It does not start another hang of the same size. */
     fast = false,
+    /**
+     * Gemini already spent the bounded name-ask retries. This pass is the
+     * parent-reply Bedrock failover model.
+     */
+    fallback = false,
   ): Promise<
     | {
         prose: string;
@@ -3846,6 +4064,7 @@ export async function speakFriend(
         asks: boolean;
         placeAsk: PlaceAsk | null;
         asksActivities?: boolean;
+        asksKidsName?: boolean;
         wantsLinks?: boolean;
       }
     | {
@@ -3889,6 +4108,7 @@ export async function speakFriend(
             prompt,
             signal: controller.signal,
             ...(fast ? { fast: true } : {}),
+            ...(fallback ? { fallback: true } : {}),
           }),
           outerMs,
           () => controller.abort(),
@@ -3962,15 +4182,27 @@ export async function speakFriend(
         };
       }
       let lastDitch = false;
+      let nameAskRemoved = false;
       // A flag on the draft says the name was refused, the question was asked again,
       // or an expecting parent was asked for an age. An earlier draft goes back.
       // The last draft does not go out when that flag is the whole reply.
-      const activitiesAgain = activitiesAskProblem(composed, input.recentTurns);
+      const activitiesAgain = activitiesAskProblem(composed, input.recentTurns, {
+        findAsk: capture.findAsk ?? input.findAsk,
+        activitiesAsked: input.activitiesAsked,
+      });
+      const kidsNameAgain =
+        kidsNameAskProblem(composed, input.recentTurns, input.kidsNameAsked) ??
+        (kidsNameAlreadyStored(input.recentTurns, input.kidsNameAsked) &&
+        replyRepeatsKidsNameAsk(composed.reply, input.recentTurns)
+          ? 'kids_name_again'
+          : null);
       const wordProblem = activitiesAgain
         ? activitiesAgain
-        : input.parentWords.trim().length > 0
-          ? draftAnswerProblem(composed)
-          : null;
+        : kidsNameAgain
+          ? kidsNameAgain
+          : input.parentWords.trim().length > 0
+            ? draftAnswerProblem(composed)
+            : null;
       const lastTry = prompt === 'short' && last;
       if (wordProblem && !lastTry) {
         noteRefusal({ reason: wordProblem, step: input.step, prompt }, 'unusable');
@@ -3984,7 +4216,7 @@ export async function speakFriend(
         };
       }
       if (wordProblem && lastTry) {
-        const kept = flaggedDraftRemainder(composed, wordProblem);
+        const kept = flaggedDraftRemainder(composed, wordProblem, input);
         if (kept) {
           composed = {
             ...composed,
@@ -3994,10 +4226,12 @@ export async function speakFriend(
             stillAsksAge: false,
             asks: false,
             asksActivities: false,
+            asksKidsName: false,
             asksCount: 0,
             connectorsOffered: [],
           };
           lastDitch = true;
+          if (wordProblem === 'kids_name_again') nameAskRemoved = true;
         } else if ((wordProblem === 'argued_name' || wordProblem === 'reasked') && !sendFlagged) {
           const rewritten = await attempt(
             'short',
@@ -4025,6 +4259,74 @@ export async function speakFriend(
           composed.reply.trim() === composed.nameArgument.trim()
         ) {
           noteRefusal({ reason: wordProblem, step: input.step, prompt }, 'unusable');
+          return { fail: 'unusable', capture };
+        } else if (wordProblem === 'kids_name_again') {
+          // The repeated name question was the whole draft. Ask the model to
+          // continue without it. Do not send that question, and do not invent a line.
+          noteRefusal({ reason: 'kids_name_again_empty', step: input.step, prompt }, 'unusable');
+          if (kidsNameAgainEmptyRetries > 0) {
+            kidsNameAgainEmptyRetries -= 1;
+            return attempt(
+              'short',
+              {
+                ...input,
+                retry: {
+                  draft: composed.reply.trim(),
+                  problem: retryProblem('kids_name_again', undefined, input),
+                },
+              },
+              true,
+              sendFlagged,
+              fast,
+              fallback,
+            );
+          }
+          if (!fallback) {
+            console.error(
+              { reason: 'kids_name_again_empty', step: input.step, prompt },
+              'onboarding-friend: repeated child-name question was the whole draft after bounded retries',
+            );
+            kidsNameAgainFallbackUsed = true;
+            return attempt(
+              'short',
+              {
+                ...input,
+                retry: {
+                  draft: composed.reply.trim(),
+                  problem: retryProblem('kids_name_again', undefined, input),
+                },
+              },
+              true,
+              sendFlagged,
+              false,
+              true,
+            );
+          }
+          if (!kidsNameAgainContinueUsed) {
+            console.error(
+              { reason: 'kids_name_again_empty', step: input.step, prompt, fallback: true },
+              'onboarding-friend: last other model also returned only the repeated child-name question',
+            );
+            kidsNameAgainContinueUsed = true;
+            return attempt(
+              'short',
+              {
+                ...input,
+                retry: {
+                  draft: composed.reply.trim(),
+                  problem: retryProblem('kids_name_again', 'continue', input),
+                },
+              },
+              true,
+              sendFlagged,
+              false,
+              true,
+            );
+          }
+          console.error(
+            { reason: 'kids_name_again_empty', step: input.step, prompt, fallback: true },
+            'onboarding-friend: extra attempt also returned only the repeated child-name question',
+          );
           return { fail: 'unusable', capture };
         } else {
           lastDitch = true;
@@ -4296,6 +4598,7 @@ export async function speakFriend(
                 : {}),
             }
           : {}),
+        ...(nameAskRemoved ? { nameAskRemoved: true } : {}),
         ...(composed.deniesOpeningDate !== undefined
           ? { deniesOpeningDate: composed.deniesOpeningDate }
           : {}),
@@ -4500,6 +4803,7 @@ export async function speakFriend(
           ...(sentProse === prose && composed.asksActivities === true
             ? { asksActivities: true }
             : {}),
+          ...(sentProse === prose && composed.asksKidsName === true ? { asksKidsName: true } : {}),
           ...(composed.wantsLinks === true ? { wantsLinks: true } : {}),
         };
       }
@@ -4549,7 +4853,7 @@ export async function speakFriend(
         placeInPlay(input) &&
         options.attemptTimeoutMs == null
       ) {
-        return attempt(prompt, { ...input, placeSkipped: true }, last, sendFlagged, fast);
+        return attempt(prompt, { ...input, placeSkipped: true }, last, sendFlagged, fast, fallback);
       }
       noteRefusal(
         {
@@ -4609,7 +4913,11 @@ export async function speakFriend(
         fast.step,
         fast.asks,
         fast.placeAsk,
-        { asksActivities: fast.asksActivities, wantsLinks: fast.wantsLinks },
+        {
+          asksActivities: fast.asksActivities,
+          asksKidsName: fast.asksKidsName,
+          wantsLinks: fast.wantsLinks,
+        },
       );
     }
     console.info(
@@ -4628,6 +4936,8 @@ export async function speakFriend(
     priorRetry: FriendVoiceInput['retry'],
   ) => {
     if (!threadOnboardingV2Enabled() || reason !== 'unusable') return failed(reason, capture);
+    // Bedrock already wrote the last attempt. Another Gemini pass is not that last model.
+    if (kidsNameAgainFallbackUsed) return failed(reason, capture);
     const told = priorRetry?.problem?.trim() ?? '';
     const problem = told
       ? `${told} The last draft was not sent. Write one reply that passes.`
@@ -4650,7 +4960,11 @@ export async function speakFriend(
         again.step,
         again.asks,
         again.placeAsk,
-        { asksActivities: again.asksActivities, wantsLinks: again.wantsLinks },
+        {
+          asksActivities: again.asksActivities,
+          asksKidsName: again.asksKidsName,
+          wantsLinks: again.wantsLinks,
+        },
       );
     }
     if (again.timedOut && options.attemptTimeoutMs == null) {
@@ -4670,7 +4984,11 @@ export async function speakFriend(
       first.step,
       first.asks,
       first.placeAsk,
-      { asksActivities: first.asksActivities, wantsLinks: first.wantsLinks },
+      {
+        asksActivities: first.asksActivities,
+        asksKidsName: first.asksKidsName,
+        wantsLinks: first.wantsLinks,
+      },
     );
   }
   // A caller that set the budget (the opening turn, 4.5s twice, under ten seconds)
@@ -4728,7 +5046,11 @@ export async function speakFriend(
       second.step,
       second.asks,
       second.placeAsk,
-      { asksActivities: second.asksActivities, wantsLinks: second.wantsLinks },
+      {
+        asksActivities: second.asksActivities,
+        asksKidsName: second.asksKidsName,
+        wantsLinks: second.wantsLinks,
+      },
     );
   }
   if (second.timedOut && options.attemptTimeoutMs == null) {
@@ -4776,7 +5098,11 @@ export async function speakFriend(
         again.step,
         again.asks,
         again.placeAsk,
-        { asksActivities: again.asksActivities, wantsLinks: again.wantsLinks },
+        {
+          asksActivities: again.asksActivities,
+          asksKidsName: again.asksKidsName,
+          wantsLinks: again.wantsLinks,
+        },
       );
     }
     if (again.timedOut && options.attemptTimeoutMs == null) {
@@ -4973,10 +5299,18 @@ export function replyWithoutNameArgument(
  */
 function flaggedDraftRemainder(
   composed: FriendComposed,
-  problem: 'argued_name' | 'reasked' | 'expecting_age' | 'activities_again',
+  problem: 'argued_name' | 'reasked' | 'expecting_age' | 'activities_again' | 'kids_name_again',
+  input?: Pick<FriendVoiceInput, 'recentTurns' | 'kidsNameAsked'>,
 ): string | null {
   if (problem === 'argued_name') {
     return replyWithoutNameArgument(composed.reply, composed.nameArgument);
+  }
+  if (problem === 'kids_name_again') {
+    return replyWithoutRepeatedKidsNameAsk(
+      composed.reply,
+      input?.recentTurns ?? [],
+      input?.kidsNameAsked,
+    );
   }
   const stripped = dropQuestionSentences(composed.reply).trim();
   return stripped.length > 0 ? stripped : null;
@@ -5037,7 +5371,8 @@ export function retryProblem(
     | 'denies_capability'
     | 'zip_unreacted'
     | 'postal_opener'
-    | 'activities_again',
+    | 'activities_again'
+    | 'kids_name_again',
   detail?: string,
   input?: FriendVoiceInput,
 ): string {
@@ -5074,7 +5409,12 @@ export function retryProblem(
     case 'postal_opener':
       return 'The first text is two short bubbles: who you are, then which city and how old the kids are. Do not lead with a postal code or a ZIP. Set placeAsk to none. Write the reply again.';
     case 'activities_again':
-      return 'You already asked what activities, lessons, or sports they do. Do not ask that again. When facts.findLines has lines, name up to two of them, then exactly one question. Do not say nothing unless facts.search ran and facts.search.empty is true. When it is empty, name the nearest alternative in the lines, or ask whether a nearby age, another part of the city, or another session would do. The reply ends with one question. Write the reply again.';
+      return 'You already asked what activities, lessons, or sports they do, or they already asked to find a class. Do not ask that again. When facts.findLines has lines, name up to two of them, then exactly one question. Keep the activity in facts.findAsk. Do not answer a drum or piano ask with a different activity. Do not say nothing unless facts.search ran and facts.search.empty is true. When it is empty, name the nearest alternative in the lines, or ask whether a nearby age, another part of the city, or another session would do. The reply ends with one question. Write the reply again.';
+    case 'kids_name_again':
+      if (detail === 'continue') {
+        return "The parent's latest message still needs an answer. You already asked the child's name. Do not ask it again. The reply must continue the conversation. Write the reply again.";
+      }
+      return "You already asked the child's name. Do not ask it again. When facts.findLines has lines, name up to two of them, then exactly one question you have not asked. Write the reply again.";
     case 'place_closed':
       return 'They turned the place down twice, so it is settled, and the draft asked for it again. Accept the no and ask `next`, with no code, ZIP or town in it.';
     case 'no_group_bubble':
@@ -5354,6 +5694,10 @@ function factsOnly(capture: OnboardingCapture): OnboardingCapture {
     ...(capture.findExclude ? { findExclude: capture.findExclude } : {}),
     ...(capture.findPreferCheap === true ? { findPreferCheap: true } : {}),
     ...(capture.findShortCommitment === true ? { findShortCommitment: true } : {}),
+    ...(capture.findPreferTransit === true ? { findPreferTransit: true } : {}),
+    ...(capture.findTimeOfDay ? { findTimeOfDay: capture.findTimeOfDay } : {}),
+    ...(capture.findAvoidMidday === true ? { findAvoidMidday: true } : {}),
+    ...(capture.findTooFar === true ? { findTooFar: true } : {}),
     ...googleDeclineKept(capture),
   };
 }
@@ -5770,6 +6114,13 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
       ...(Array.isArray(value.findExclude) ? { findExclude: value.findExclude } : {}),
       ...(value.findPreferCheap === true ? { findPreferCheap: true } : {}),
       ...(value.findShortCommitment === true ? { findShortCommitment: true } : {}),
+      ...(value.findPreferTransit === true ? { findPreferTransit: true } : {}),
+      ...(() => {
+        const findTimeOfDay = acceptFindTimeOfDay(value.findTimeOfDay);
+        return findTimeOfDay ? { findTimeOfDay } : {};
+      })(),
+      ...(value.findAvoidMidday === true ? { findAvoidMidday: true } : {}),
+      ...(value.findTooFar === true ? { findTooFar: true } : {}),
     },
     ahaMention: value.ahaMention,
     asks: value.asks,
@@ -5808,6 +6159,7 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
       : {}),
     ...(value.saysNothing === true ? { saysNothing: true } : {}),
     ...(value.asksActivities !== undefined ? { asksActivities: value.asksActivities } : {}),
+    ...(value.asksKidsName !== undefined ? { asksKidsName: value.asksKidsName } : {}),
     ...(value.wantsLinks !== undefined ? { wantsLinks: value.wantsLinks } : {}),
     ...(value.signupAsk !== undefined ? { signupAsk: value.signupAsk } : {}),
     ...(value.signupPage !== undefined ? { signupPage: value.signupPage } : {}),
@@ -5820,18 +6172,77 @@ export function parseReplyTool(raw: unknown): FriendComposed {
   return composedFromReply(replySchema.parse(raw));
 }
 
-export function createFriendVoiceComposer(client: AgentClient | null): FriendVoiceComposer {
+/**
+ * The parent_reply peer. A configured Bedrock fallback wins; otherwise the
+ * same Sonnet profile Gemini already fails over to.
+ */
+function parentReplyBedrockFallbackClient(): AgentClient {
+  const configured = resolveTaskFallback('parent_reply');
+  const model =
+    configured?.provider === 'bedrock' && configured.model
+      ? configured.model
+      : resolveBedrockFailoverModel();
+  return budgetedAnthropic(
+    { timeout: BEDROCK_FAILOVER_TIMEOUT_MS, maxRetries: 0 },
+    {
+      stage: 'onboarding',
+      taskClass: 'parent_reply',
+      env: {
+        ...process.env,
+        MODEL_ROUTE_PARENT_REPLY: `bedrock:${model}`,
+      },
+      failover: false,
+    },
+  ) as unknown as AgentClient;
+}
+
+export function createFriendVoiceComposer(
+  client: AgentClient | null,
+  fallbackClient?: AgentClient | null,
+): FriendVoiceComposer {
   let lastAppend: IntakeAppendRequest | null = null;
+  let cachedFallback: AgentClient | null | undefined = fallbackClient;
   return {
     lastAppendRequest: () => lastAppend,
     async compose(input, options) {
-      if (!client) throw new Error('onboarding-friend: voice_unavailable');
+      const fallback = options?.fallback === true;
+      let active = client;
+      if (fallback) {
+        try {
+          if (cachedFallback === undefined) cachedFallback = parentReplyBedrockFallbackClient();
+          active = cachedFallback;
+        } catch (err) {
+          console.error(
+            {
+              reason: 'kids_name_again_fallback_unavailable',
+              err: err instanceof Error ? err.message : 'unknown',
+            },
+            'onboarding-friend: another model cannot write the continuation',
+          );
+          throw err;
+        }
+      }
+      if (!active) {
+        if (fallback) {
+          console.error(
+            { reason: 'kids_name_again_fallback_unavailable' },
+            'onboarding-friend: another model cannot write the continuation',
+          );
+        }
+        throw new Error(
+          fallback
+            ? 'onboarding-friend: fallback_unavailable'
+            : 'onboarding-friend: voice_unavailable',
+        );
+      }
       const short = options?.prompt === 'short';
       const { skill, extras } = await friendComposePrompt(input, short);
       // Annotated: a ternary with pickLane widens `model` to string, which is not a lane.
-      const lane: LaneConfig = options?.fast
-        ? { model: HAIKU_MODEL, thinking: 'disabled', effort: 'low' }
-        : pickLane(skill.meta.task);
+      // The last other-model pass stays on that model's own lane, not the timeout Haiku pass.
+      const lane: LaneConfig =
+        options?.fast && !fallback
+          ? { model: HAIKU_MODEL, thinking: 'disabled', effort: 'low' }
+          : pickLane(skill.meta.task);
       const current = friendVoiceContext(input);
       const currentJson = JSON.stringify(current);
       const append = intakeAppendPromptEnabled()
@@ -5850,7 +6261,7 @@ export function createFriendVoiceComposer(client: AgentClient | null): FriendVoi
           }
         : null;
       const { value } = await forceToolJson({
-        client,
+        client: active,
         lane,
         system: skill.instructions,
         systemExtras: extras,
@@ -5871,7 +6282,7 @@ export function createFriendVoiceComposer(client: AgentClient | null): FriendVoi
             : 'Return the onboarding reply and any facts the parent just gave.',
         inputJsonSchema: await friendReplySchemaForTurn(input),
         schema: replySchema,
-        maxTokens: options?.fast ? 800 : onboardingReplyMaxTokens(),
+        maxTokens: options?.fast && !fallback ? 800 : onboardingReplyMaxTokens(),
         transport: llmTransport(),
         signal: options?.signal,
       });
