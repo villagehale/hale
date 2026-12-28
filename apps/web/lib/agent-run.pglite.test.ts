@@ -115,6 +115,43 @@ describe('recordAgentRun — served provider', () => {
     ]);
   });
 
+  it('stores the failover reason on the served call', async () => {
+    const family = await seedFamily(db.database, 'Failover Reason Family');
+    const id = await recordAgentRun(db.database, {
+      ...BASE,
+      familyId: family.familyId,
+      modelUsed: 'gemini-4-hydrogen',
+      servedCalls: [
+        {
+          provider: 'bedrock',
+          model: 'us.anthropic.claude-sonnet-4-6',
+          latencyMs: 440,
+          outcome: 'failover',
+          httpStatus: 503,
+          errorKind: 'InternalServerError',
+          timeoutReason: null,
+          geminiRetry: true,
+        },
+      ],
+    });
+    const [row] = await db.database
+      .select({ servedCalls: schema.agentRuns.servedCalls })
+      .from(schema.agentRuns)
+      .where(eq(schema.agentRuns.id, id));
+    expect(row?.servedCalls).toEqual([
+      {
+        provider: 'bedrock',
+        model: 'us.anthropic.claude-sonnet-4-6',
+        latencyMs: 440,
+        outcome: 'failover',
+        httpStatus: 503,
+        errorKind: 'InternalServerError',
+        timeoutReason: null,
+        geminiRetry: true,
+      },
+    ]);
+  });
+
   it('stores NULL when the turn made no model call', async () => {
     const family = await seedFamily(db.database, 'Unserved Family');
     const id = await recordAgentRun(db.database, { ...BASE, familyId: family.familyId });

@@ -1,3 +1,4 @@
+import { copyServedCall } from '@hale/agent';
 import { type Database, schema } from '@hale/db';
 import { servedCallsThisTurn } from '~/lib/analytics/llm-trace';
 
@@ -47,6 +48,10 @@ export interface RecordAgentRunInput {
     model: string;
     latencyMs?: number;
     outcome?: 'ok' | 'failed' | 'failover';
+    httpStatus?: number | null;
+    errorKind?: string | null;
+    timeoutReason?: string | null;
+    geminiRetry?: boolean;
   }[];
 }
 
@@ -59,15 +64,14 @@ function servedColumns(input: RecordAgentRunInput): {
         model: string;
         latencyMs?: number;
         outcome?: 'ok' | 'failed' | 'failover';
+        httpStatus?: number | null;
+        errorKind?: string | null;
+        timeoutReason?: string | null;
+        geminiRetry?: boolean;
       }[]
     | null;
 } {
-  const calls = (input.servedCalls ?? servedCallsThisTurn()).map((call) => ({
-    provider: call.provider,
-    model: call.model,
-    ...(typeof call.latencyMs === 'number' ? { latencyMs: call.latencyMs } : {}),
-    ...(call.outcome ? { outcome: call.outcome } : {}),
-  }));
+  const calls = (input.servedCalls ?? servedCallsThisTurn()).map((call) => copyServedCall(call));
   const last = calls[calls.length - 1];
   if (!last) return { servedProvider: null, servedModel: null, servedCalls: null };
   return { servedProvider: last.provider, servedModel: last.model, servedCalls: calls };

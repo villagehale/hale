@@ -342,6 +342,41 @@ describe('with a key: one $ai_generation per call, privacy mode by default', () 
     });
   });
 
+  it('keeps the failover reason on the served call', async () => {
+    const served = Symbol.for('hale.servedRoute');
+    const create = vi.fn(async (_params: unknown) => {
+      const message = {
+        model: 'us.anthropic.claude-sonnet-4-6',
+        content: [{ type: 'text', text: 'Saturday swim is at 9.' }],
+        usage: { input_tokens: 1, output_tokens: 8 },
+      };
+      Object.defineProperty(message, served, {
+        value: {
+          provider: 'bedrock',
+          model: 'us.anthropic.claude-sonnet-4-6',
+          outcome: 'failover',
+          httpStatus: 503,
+          errorKind: 'InternalServerError',
+          timeoutReason: null,
+          geminiRetry: true,
+        },
+      });
+      return message;
+    });
+    const traced = traceAnthropic({ messages: { create } }, { stage: 'coach' }, null);
+    await withLlmContext({ stage: 'coach' }, async () => {
+      await traced.messages.create(params as never);
+      expect(servedCallsThisTurn().at(-1)).toMatchObject({
+        provider: 'bedrock',
+        outcome: 'failover',
+        httpStatus: 503,
+        errorKind: 'InternalServerError',
+        timeoutReason: null,
+        geminiRetry: true,
+      });
+    });
+  });
+
   it('takes distinct id, trace id and stage from the surrounding context', async () => {
     const ph = fakePosthog();
     const traced = traceAnthropic(fakeAnthropic(), {}, ph.client);

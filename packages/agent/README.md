@@ -33,9 +33,11 @@ result. The fallback is not called, so the parent is not sent two replies.
 ## Circuit breaker
 
 The breaker is per provider and task class. After `MODEL_CIRCUIT_FAILURES`
-consecutive primary failures or timeouts (default 3), calls go straight to the
-fallback for `MODEL_CIRCUIT_COOLDOWN_MS` (default 30000). The next call probes
-the primary. A success closes the breaker. A probe failure opens it again.
+consecutive primary failures or timeouts (default 3), background calls go
+straight to the fallback for `MODEL_CIRCUIT_COOLDOWN_MS` (default 30000). The
+next call probes the primary. A success closes the breaker. A probe failure
+opens it again. A `parent_reply` Gemini call still asks Gemini while the
+circuit is open. Bedrock stays last resort, after Gemini has been tried.
 
 Each transition logs one JSON line: `event` is `model_route_circuit`, with
 `class`, `provider`, `from`, `to`, `failures`, and `cooldown_ms`.
