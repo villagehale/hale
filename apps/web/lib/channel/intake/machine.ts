@@ -1,5 +1,7 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { type Database, schema } from '@hale/db';
 import { ageInMonths } from '@hale/types';
+import { waitUntil } from '@vercel/functions';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import type { AnalyticsEvent } from '~/lib/analytics/events';
 import { signupFunnelExtras } from '~/lib/analytics/funnel';
@@ -510,6 +512,21 @@ export interface IntakeDeps {
    * browser so a cold-start yes can start a run without a live model.
    */
   authorizedSignup?: SignupRunDeps;
+  /**
+   * After a successfully sent intake reply, extract durable family facts from
+   * this turn. Same post-reply extract the coach uses, and the same flag gate
+   * inside that extract. Optional so a test that never needs it does not grow
+   * a dependency. Production always sets it. The parent is not waiting: the
+   * call is scheduled and not awaited.
+   */
+  rememberFamilyFacts?(input: {
+    familyId: string;
+    parentUserId: string;
+    parentText: string;
+    haleText: string;
+    audience: 'direct' | 'group';
+    now: Date;
+  }): Promise<void>;
   now?: Date;
 }
 
@@ -710,15 +727,82 @@ function caregiverPorts(deps: IntakeDeps): CaregiverDeps {
   };
 }
 
+/**
+ * Hale text that left on this intake turn, collected so the extract can run
+ * once after the last successful send rather than once per bubble.
+ */
+type IntakeSentReply = {
+  haleParts: string[];
+  familyId: string | null;
+  parentUserId: string | null;
+};
+
+const intakeSentReply = new AsyncLocalStorage<IntakeSentReply>();
+
+function noteIntakeReplySent(ctx: SendContext, haleText: string): void {
+  const sent = intakeSentReply.getStore();
+  if (!sent) return;
+  const text = haleText.trim();
+  if (!text) return;
+  sent.haleParts.push(text);
+  if (ctx.session.familyId && ctx.session.userId) {
+    sent.familyId = ctx.session.familyId;
+    sent.parentUserId = ctx.session.userId;
+  }
+}
+
+/**
+ * The extract starts when the intake reply is already out. It is not part of
+ * the turn: waiting would hold the parent on a model call that cannot change
+ * the text they already have. `rememberFamilyFactsTurn` still owns the flag
+ * gate, so a dark flag saves nothing.
+ */
+function scheduleIntakeFamilyFacts(
+  inbound: Inbound,
+  deps: IntakeDeps,
+  sent: IntakeSentReply,
+): void {
+  if (!deps.rememberFamilyFacts) return;
+  if (!sent.familyId || !sent.parentUserId || sent.haleParts.length === 0) return;
+  const task = deps
+    .rememberFamilyFacts({
+      familyId: sent.familyId,
+      parentUserId: sent.parentUserId,
+      parentText: inbound.body,
+      haleText: sent.haleParts.join('\n'),
+      audience: inbound.isGroup === true ? 'group' : 'direct',
+      now: deps.now ?? inbound.receivedAt,
+    })
+    .catch((err: unknown) => {
+      console.error(
+        { err: err instanceof Error ? err.name : 'unknown' },
+        'intake: family fact extract failed',
+      );
+    });
+  try {
+    waitUntil(task);
+  } catch {
+    // Outside a request context waitUntil can throw; the promise still runs.
+  }
+}
+
 export async function handleInboundSms(
   database: Database,
   inbound: Inbound,
   deps: IntakeDeps,
 ): Promise<IntakeOutcome> {
   return withLlmContext({ stage: 'onboarding' }, async () => {
+    const sentReply: IntakeSentReply = {
+      haleParts: [],
+      familyId: null,
+      parentUserId: null,
+    };
     try {
-      return await bindFirstTextInbound(() => handleBoundInbound(database, inbound, deps));
+      return await intakeSentReply.run(sentReply, () =>
+        bindFirstTextInbound(() => handleBoundInbound(database, inbound, deps)),
+      );
     } finally {
+      scheduleIntakeFamilyFacts(inbound, deps, sentReply);
       await recordOnboardingTurnServe(database, inbound.providerId);
     }
   });
@@ -1889,6 +1973,7 @@ async function sendAndRecord(
     }
     // What the parent reads back, and what the coach re-reads next turn. The body as
     // SENT: intake appends no CASL footer, so the wire and the thread are one string.
+    noteIntakeReplySent(ctx, threaded);
     await deps.threadMessage(database, {
       familyId: ctx.session.familyId,
       parentUserId: ctx.session.userId,
@@ -1896,10 +1981,14 @@ async function sendAndRecord(
     });
     return { transcript: pending, channelMessageId: id };
   }
-  if (remembered !== null) return { transcript: pending, channelMessageId: null };
+  if (remembered !== null) {
+    noteIntakeReplySent(ctx, wireBody);
+    return { transcript: pending, channelMessageId: null };
+  }
   const next = [...pending];
   next[next.length - 1] = entry;
   ctx.session.transcript = next;
+  noteIntakeReplySent(ctx, entry.body);
   return { transcript: next, channelMessageId: null };
 }
 

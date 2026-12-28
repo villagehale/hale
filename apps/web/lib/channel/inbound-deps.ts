@@ -54,6 +54,7 @@ import type { MessageTransport } from '~/lib/channel/transport-address';
 import { createSaidLineWriter } from '~/lib/channel/voice/said-line';
 import { channelSmsNoteKey } from '~/lib/coach/note-key';
 import { db } from '~/lib/db';
+import { memoryExtractClient, rememberFamilyFactsTurn } from '~/lib/memory/turn-extract';
 import { failurePageCrisisPager } from '~/lib/monitoring/failure-page';
 import { providerPreflight } from '~/lib/monitoring/provider-health';
 import {
@@ -169,6 +170,13 @@ export function buildIntakeDeps(
     weekFinder: createActivityFinder(activityClient),
     readAreaPlace: createAreaPlaceReader(() => triage),
     armFindWatch: armFindWatchFor(database, activityClient()),
+    rememberFamilyFacts: async (input) => {
+      await rememberFamilyFactsTurn({
+        database,
+        ...input,
+        client: memoryExtractClient(),
+      });
+    },
   };
 }
 
