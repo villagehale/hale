@@ -271,8 +271,31 @@ export function emailAlertNoticeUserMessage(
 }
 
 /**
- * Structural refusals only, never wording or length: empty, or a link. Whether the text
- * asks to add it is the model's own structured `asks_to_add`, held to the offer row in
+ * A Latin fragment left after a host, phone or code was cut: the text starts
+ * mid-sentence, or a sentence ends and the next one starts in lowercase. Chinese and
+ * other uncased scripts are not this check. `a.m.` / `p.m.` stay, because a clock is
+ * not a dropped sender.
+ */
+const LOWERCASE_START = /^\p{Ll}/u;
+const JOIN_AFTER_BANG = /[!?]\s+\p{Ll}/u;
+const JOIN_AFTER_PERIOD = /\.\s+\p{Ll}/gu;
+const CLOCK_OR_ABBREV_BEFORE_PERIOD = /(?:\b[ap]\.m|\b[ei]\.[eg]|\b(?:mr|mrs|ms|dr|st|jr|sr|vs|inc|ltd|co|corp))\.$/iu;
+
+export function noticeLooksLikeFragment(text: string): boolean {
+  const body = text.trim();
+  if (LOWERCASE_START.test(body)) return true;
+  if (JOIN_AFTER_BANG.test(body)) return true;
+  for (const match of body.matchAll(JOIN_AFTER_PERIOD)) {
+    const before = body.slice(0, match.index + 1);
+    if (!CLOCK_OR_ABBREV_BEFORE_PERIOD.test(before)) return true;
+  }
+  return false;
+}
+
+/**
+ * Structural refusals only, never a rewrite of the model's words: empty, a link, or a
+ * fragment left after an email-only token was cut. Whether the text asks to add it is
+ * the model's own structured `asks_to_add`, held to the offer row in
  * {@link readEmailAlertNotice} — a question with no row behind it makes every bare YES in
  * the household ambiguous (#649), and an offer row with no ask is a CTA nobody saw.
  */
@@ -283,6 +306,7 @@ export function emailAlertNoticeRefusals(text: string): string[] {
     noteLinkGate('email-alert', 'redraft');
     return ['link'];
   }
+  if (noticeLooksLikeFragment(body)) return ['fragment'];
   return [];
 }
 

@@ -14,6 +14,7 @@ import {
   emailAlertNoticeFacts,
   emailAlertNoticeRefusals,
   emailAlertNoticeUserMessage,
+  noticeLooksLikeFragment,
   offerMismatch,
   quietBeforeWriting,
   readEmailAlertNotice,
@@ -269,14 +270,35 @@ describe('senderLabel', () => {
 });
 
 describe('emailAlertNoticeRefusals', () => {
-  it('refuses only an empty text or a link, and nothing about wording or punctuation', () => {
+  it('refuses an empty text, a link, or a fragment, and nothing about length', () => {
     expect(emailAlertNoticeRefusals(answer().text)).toEqual([]);
     expect(emailAlertNoticeRefusals('Swim is off Saturday. Okay?')).toEqual([]);
     expect(emailAlertNoticeRefusals('  ')).toEqual(['empty']);
     // No length or segment cap: the model decides how long the text is.
-    expect(emailAlertNoticeRefusals(`${'a'.repeat(1200)}?`)).toEqual([]);
+    expect(emailAlertNoticeRefusals(`${'A'.repeat(1200)}?`)).toEqual([]);
     expect(emailAlertNoticeRefusals('See https://maple.example. Add it?')).toEqual(['link']);
     expect(emailAlertNoticeRefusals(`${'好'.repeat(150)}?`)).toEqual([]);
+    expect(emailAlertNoticeRefusals('托儿所回你了，午睡用带松紧边的床笠最好。')).toEqual([]);
+    expect(emailAlertNoticeRefusals('Class is at 9 a.m. tomorrow.')).toEqual([]);
+  });
+
+  it('refuses a lowercase start and a sentence joined without its subject', () => {
+    expect(noticeLooksLikeFragment('sent an email this morning confirming the order.')).toBe(
+      true,
+    );
+    expect(
+      noticeLooksLikeFragment(
+        'Your toddler cot sheet shipped! sent an email today letting you know.',
+      ),
+    ).toBe(true);
+    expect(emailAlertNoticeRefusals('sent an email this morning confirming the order.')).toEqual([
+      'fragment',
+    ]);
+    expect(
+      emailAlertNoticeRefusals(
+        'Your toddler cot sheet shipped! sent an email today letting you know.',
+      ),
+    ).toEqual(['fragment']);
   });
 });
 
@@ -313,6 +335,69 @@ describe('readEmailAlertNotice', () => {
   it('a refused draft is not a notice', () => {
     expect(readEmailAlertNotice(answer({ asks_to_add: false }), facts())).toEqual({
       refused: ['offer_unasked'],
+    });
+  });
+
+  it('refuses the fragment left when a leading host is cut, so the alert is not sent lowercase', () => {
+    const order = facts({
+      from: 'Amazon.com <orders@amazon.example>',
+      subject: 'Your toddler cot sheet shipped!',
+      extraction: extraction({ event: { title: 'toddler cot sheet' } }),
+      offer: null,
+    });
+    expect(order.email.sender).toBe('Amazon.com');
+    expect(
+      readEmailAlertNotice(
+        answer({
+          asks_to_add: false,
+          text: 'evil.example sent an email this morning confirming your order for a toddler cot sheet, arriving January 2.',
+        }),
+        order,
+        'Your order for a toddler cot sheet is confirmed. Arriving January 2.',
+      ),
+    ).toEqual({ refused: ['fragment'] });
+  });
+
+  it('refuses the broken join left when the sender between two sentences is cut', () => {
+    const shipped = facts({
+      from: 'Amazon.com <orders@amazon.example>',
+      subject: 'Your toddler cot sheet shipped!',
+      extraction: extraction({ event: { title: 'toddler cot sheet' } }),
+      offer: null,
+    });
+    expect(
+      readEmailAlertNotice(
+        answer({
+          asks_to_add: false,
+          text: 'Your toddler cot sheet shipped! evil.example sent an email today letting you know it is arriving Saturday.',
+        }),
+        shipped,
+        'Your toddler cot sheet shipped. Arriving Saturday.',
+      ),
+    ).toEqual({ refused: ['fragment'] });
+  });
+
+  it('sends a whole sentence about the order when the body was handed', () => {
+    const order = facts({
+      from: 'Amazon.com <orders@amazon.example>',
+      subject: 'Your toddler cot sheet shipped!',
+      extraction: extraction({ event: { title: 'toddler cot sheet' } }),
+      offer: null,
+    });
+    expect(
+      readEmailAlertNotice(
+        answer({
+          asks_to_add: false,
+          text: 'Your toddler cot sheet order is confirmed, arriving January 2.',
+        }),
+        order,
+        'Your order for a toddler cot sheet is confirmed. Arriving January 2.',
+      ),
+    ).toEqual({
+      notice: {
+        send: true,
+        text: 'Your toddler cot sheet order is confirmed, arriving January 2.',
+      },
     });
   });
 
