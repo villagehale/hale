@@ -6,8 +6,10 @@ import {
   buildGenerationProperties,
   generationRoute,
   hashLlmFamilyId,
+  copyServedCall,
   llmContentCaptureEnabled,
   logModelFailure,
+  servedCallFromRoute,
   servedCallsForContext,
   servedRouteOf,
 } from '@hale/agent';
@@ -54,15 +56,14 @@ export function servedCallsThisTurn(): {
   model: string;
   latencyMs?: number;
   outcome?: 'ok' | 'failed' | 'failover';
+  httpStatus?: number | null;
+  errorKind?: string | null;
+  timeoutReason?: string | null;
+  geminiRetry?: boolean;
 }[] {
   const calls = storage.getStore()?.servedCalls;
   if (!calls || calls.length === 0) return [];
-  return calls.map((call) => ({
-    provider: call.provider,
-    model: call.model,
-    ...(typeof call.latencyMs === 'number' ? { latencyMs: call.latencyMs } : {}),
-    ...(call.outcome ? { outcome: call.outcome } : {}),
-  }));
+  return calls.map((call) => copyServedCall(call));
 }
 
 /**
@@ -92,13 +93,13 @@ function afterCall(
   const stamped = servedRouteOf(error !== undefined ? error : result);
   if (stamped) {
     const failedBefore = ctx.servedCalls?.some((call) => call.outcome === 'failed') === true;
-    ctx.servedCalls?.push({
-      provider: stamped.provider,
-      model: stamped.model,
-      latencyMs: Math.max(0, Date.now() - started),
-      outcome:
+    ctx.servedCalls?.push(
+      servedCallFromRoute(
+        stamped,
+        Math.max(0, Date.now() - started),
         stamped.outcome ?? (error !== undefined ? 'failed' : failedBefore ? 'failover' : 'ok'),
-    });
+      ),
+    );
   }
   if (error !== undefined) {
     logModelFailure({ model: served.model, ...(ctx.stage ? { stage: ctx.stage } : {}) }, error);

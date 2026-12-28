@@ -59,6 +59,58 @@ describe('recordOnboardingTurnServe', () => {
     });
   });
 
+  it('keeps the failover reason on a Bedrock intake serve row', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    try {
+      await recordOnboardingTurnServe(db.database, 'SM-serve-failover', [
+        {
+          provider: 'gemini',
+          model: 'gemini-4-hydrogen',
+          latencyMs: 120,
+          outcome: 'failed',
+        },
+        {
+          provider: 'bedrock',
+          model: 'us.anthropic.claude-sonnet-4-6',
+          latencyMs: 440,
+          outcome: 'failover',
+          httpStatus: 503,
+          errorKind: 'InternalServerError',
+          timeoutReason: null,
+          geminiRetry: true,
+        },
+      ]);
+    } finally {
+      info.mockRestore();
+    }
+    const [row] = await db.database
+      .select()
+      .from(schema.smsIntakeTurnServes)
+      .where(eq(schema.smsIntakeTurnServes.providerMessageId, 'SM-serve-failover'));
+    expect(row).toMatchObject({
+      servedProvider: 'bedrock',
+      servedModel: 'us.anthropic.claude-sonnet-4-6',
+      servedCalls: [
+        {
+          provider: 'gemini',
+          model: 'gemini-4-hydrogen',
+          latencyMs: 120,
+          outcome: 'failed',
+        },
+        {
+          provider: 'bedrock',
+          model: 'us.anthropic.claude-sonnet-4-6',
+          latencyMs: 440,
+          outcome: 'failover',
+          httpStatus: 503,
+          errorKind: 'InternalServerError',
+          timeoutReason: null,
+          geminiRetry: true,
+        },
+      ],
+    });
+  });
+
   it('writes nothing when the turn made no model call', async () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
     try {

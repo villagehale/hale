@@ -31,7 +31,9 @@
 // MODEL_CIRCUIT_FAILURES consecutive primary failures or timeouts (default 3)
 // send that provider and class straight to the fallback for
 // MODEL_CIRCUIT_COOLDOWN_MS (default 30000). The next call probes the primary.
-// Each transition is one JSON line, event model_route_circuit.
+// A parent_reply Gemini lane still calls Gemini while the circuit is open:
+// Bedrock stays last resort, and an open circuit is not evidence Gemini cannot
+// answer this turn. Each transition is one JSON line, event model_route_circuit.
 //
 // Route, fallback, and circuit env are read on every call. The worker
 // (anthropicClient) and the web factories (pipelineClient, activityClient)
@@ -635,7 +637,7 @@ export function isFailoverError(err) {
 /** The trace reads this. The request model is the lane id, which is not the provider that ran. */
 const SERVED_ROUTE = Symbol.for('hale.servedRoute');
 
-export function stampServedRoute(value, provider, model, outcome) {
+export function stampServedRoute(value, provider, model, outcome, reason) {
   if (!value || (typeof value !== 'object' && typeof value !== 'function')) return value;
   const servedModel =
     typeof value.model === 'string' && value.model
@@ -643,12 +645,28 @@ export function stampServedRoute(value, provider, model, outcome) {
       : typeof model === 'string' && model
         ? model
         : null;
+  const failover =
+    reason && typeof reason === 'object'
+      ? {
+          ...(typeof reason.httpStatus === 'number' || reason.httpStatus === null
+            ? { httpStatus: reason.httpStatus }
+            : {}),
+          ...(typeof reason.errorKind === 'string' || reason.errorKind === null
+            ? { errorKind: reason.errorKind }
+            : {}),
+          ...(reason.timeoutReason === null || typeof reason.timeoutReason === 'string'
+            ? { timeoutReason: reason.timeoutReason }
+            : {}),
+          ...(typeof reason.geminiRetry === 'boolean' ? { geminiRetry: reason.geminiRetry } : {}),
+        }
+      : {};
   try {
     Object.defineProperty(value, SERVED_ROUTE, {
       value: {
         provider,
         model: servedModel,
         ...(outcome === 'ok' || outcome === 'failed' || outcome === 'failover' ? { outcome } : {}),
+        ...failover,
       },
       enumerable: false,
       configurable: true,
@@ -657,6 +675,20 @@ export function stampServedRoute(value, provider, model, outcome) {
     // A frozen error still has its status. The trace falls back to the request model.
   }
   return value;
+}
+
+function geminiRetryRan(err, timeoutRetries, emptyRetries) {
+  return timeoutRetries > 0 || emptyRetries > 0 || err?.geminiRetry === true;
+}
+
+function failoverReasonFrom(err, extras = {}) {
+  return {
+    httpStatus: extras.httpStatus !== undefined ? extras.httpStatus : httpStatusOf(err),
+    errorKind: extras.errorKind ?? (err ? errorKind(err) : null),
+    timeoutReason:
+      extras.timeoutReason !== undefined ? extras.timeoutReason : timeoutReasonOf(err),
+    geminiRetry: extras.geminiRetry === true || err?.geminiRetry === true,
+  };
 }
 
 function stampStream(stream, provider, model) {
@@ -824,12 +856,20 @@ function primaryCircuitOpen(options) {
 }
 
 /** Closed and half-open call the primary. Open, inside the cooldown, does not. */
+function parentReplyKeepsGemini(options) {
+  return options.taskClass === 'parent_reply' && options.from === 'gemini';
+}
+
 function beginPrimary(options) {
   const settings = circuitSettings(circuitEnv(options));
   const row = circuitRow(options.taskClass, options.from);
   const now = circuitClock(options)();
   if (row.state !== 'open') return true;
-  if (now - row.openedAt < settings.cooldownMs) return false;
+  if (now - row.openedAt < settings.cooldownMs) {
+    // Parent replies stay on Gemini while that lane can still be asked. An open
+    // circuit records earlier misses; it does not skip this turn's Gemini call.
+    return parentReplyKeepsGemini(options);
+  }
   row.state = 'half_open';
   logCircuit(options, 'open', 'half_open', row.failures, settings.cooldownMs);
   return true;
@@ -1285,6 +1325,7 @@ export function withProviderFailover(primary, options) {
       status: httpStatusOf(err),
       errorKind: errorKind(err),
       timeoutReason: timeoutReasonOf(err),
+      geminiRetry: err?.geminiRetry === true,
       type: err?.error?.error?.type ?? errorKind(err),
     });
   };
@@ -1317,15 +1358,22 @@ export function withProviderFailover(primary, options) {
   const primaryModelOf = (params) => options.primaryModel ?? params?.model ?? null;
   const fallbackModelOf = (params) =>
     options.fallback.model ?? options.primaryModel ?? params?.model ?? null;
-  const finishFallbackError = (fallbackErr, params, cause) => {
+  const finishFallbackError = (fallbackErr, params, cause, reason) => {
     logFallbackFailure(fallbackErr);
     if (fallbackUnavailable(fallbackErr)) return refuseFallback(fallbackErr, params, cause);
     if (fallbackErr && typeof fallbackErr === 'object' && cause && !fallbackErr.cause) {
       fallbackErr.cause = cause;
     }
-    throw stampServedRoute(fallbackErr, options.fallback.provider, fallbackModelOf(params));
+    throw stampServedRoute(
+      fallbackErr,
+      options.fallback.provider,
+      fallbackModelOf(params),
+      'failover',
+      reason ?? failoverReasonFrom(cause),
+    );
   };
-  const callFallback = async (method, params, rest, cause) => {
+  const callFallback = async (method, params, rest, cause, reason) => {
+    const failover = reason ?? failoverReasonFrom(cause);
     const started = (options.now ?? Date.now)();
     let fallback;
     try {
@@ -1354,15 +1402,16 @@ export function withProviderFailover(primary, options) {
           options.fallback.provider,
           fallbackModelOf(params),
           'failover',
+          failover,
         );
       }
       if (options.from === 'gemini' && isBedrockThrottle(outcome.err)) {
         if (cause || primaryCircuitOpen(options)) {
-          return bedrockLastRetry(params, rest, outcome.err, cause);
+          return bedrockLastRetry(params, rest, outcome.err, cause, failover);
         }
         return geminiAfterThrottle(params, rest, outcome.err);
       }
-      return finishFallbackError(outcome.err, params, cause);
+      return finishFallbackError(outcome.err, params, cause, failover);
     }
     try {
       const attemptRest =
@@ -1386,9 +1435,10 @@ export function withProviderFailover(primary, options) {
         options.fallback.provider,
         fallbackModelOf(params),
         'failover',
+        failover,
       );
     } catch (fallbackErr) {
-      return finishFallbackError(fallbackErr, params, cause);
+      return finishFallbackError(fallbackErr, params, cause, failover);
     }
   };
   const refuseFallback = (err, params, cause) => {
@@ -1460,7 +1510,8 @@ export function withProviderFailover(primary, options) {
       throw stampServedRoute(err, options.from, primaryModelOf(params));
     }
   }
-  async function bedrockLastRetry(params, rest, firstThrottleErr, cause) {
+  async function bedrockLastRetry(params, rest, firstThrottleErr, cause, reason) {
+    const failover = reason ?? failoverReasonFrom(cause);
     const failoverRest = restForBedrockFailover(rest);
     let throttleErr = firstThrottleErr;
     const wait = lastRetryWaitMs(options.random);
@@ -1476,6 +1527,7 @@ export function withProviderFailover(primary, options) {
           options.fallback.provider,
           fallbackModelOf(params),
           'failover',
+          failover,
         );
       } catch (err) {
         if (isAbortError(err)) {
@@ -1485,7 +1537,7 @@ export function withProviderFailover(primary, options) {
       }
     }
     logThrottle(throttleErr, { retry: 'none', skipped: 'gemini_already_failed' });
-    return finishFallbackError(throttleErr, params, cause ?? throttleErr);
+    return finishFallbackError(throttleErr, params, cause ?? throttleErr, failover);
   }
   async function bedrockCreateWithBackoff(params, rest, priorErr) {
     const failoverRest = restForBedrockFailover(rest);
@@ -1518,7 +1570,12 @@ export function withProviderFailover(primary, options) {
     const started = (options.now ?? Date.now)();
     if (!beginPrimary(options)) {
       logHedge(options, { fired: false, winner: 'fallback', ms: 0 });
-      return callFallback('create', params, rest, null);
+      return callFallback('create', params, rest, null, {
+        httpStatus: null,
+        errorKind: 'circuit_open',
+        timeoutReason: null,
+        geminiRetry: false,
+      });
     }
     const primaryAbort = new AbortController();
     const timerAbort = new AbortController();
@@ -1559,7 +1616,13 @@ export function withProviderFailover(primary, options) {
       notePrimary(options, true);
       logFailover(outcome.err, elapsedMs(options, started));
       logHedge(options, { fired: false, winner: null, ms: elapsedMs(options, started) });
-      return callFallback('create', params, rest, outcome.err);
+      return callFallback(
+        'create',
+        params,
+        rest,
+        outcome.err,
+        failoverReasonFrom(outcome.err, { geminiRetry: geminiRetryRan(outcome.err, 0, 0) }),
+      );
     };
     if (first.from === 'primary' || primaryCall.finished()) {
       const outcome = first.from === 'primary' ? first.outcome : await primaryCall.promise;
@@ -1645,10 +1708,17 @@ export function withProviderFailover(primary, options) {
           options.fallback.provider,
           fallbackModelOf(params),
           'failover',
+          failoverReasonFrom(primaryOutcome.err),
         );
       }
       if (isFailoverError(primaryOutcome.err) || primaryCircuitOpen(options)) {
-        return bedrockLastRetry(params, rest, more.err ?? fallbackOutcome.err, primaryOutcome.err);
+        return bedrockLastRetry(
+          params,
+          rest,
+          more.err ?? fallbackOutcome.err,
+          primaryOutcome.err,
+          failoverReasonFrom(primaryOutcome.err),
+        );
       }
       return geminiAfterThrottle(params, rest, more.err ?? fallbackOutcome.err);
     }
@@ -1670,7 +1740,14 @@ export function withProviderFailover(primary, options) {
   const send = async (method, params, rest) => {
     const blocked = fallbackBlocked(params);
     if (method === 'create' && hedgeOn(params)) return hedgedCreate(params, rest);
-    if (!blocked && !beginPrimary(options)) return callFallback(method, params, rest, null);
+    if (!blocked && !beginPrimary(options)) {
+      return callFallback(method, params, rest, null, {
+        httpStatus: null,
+        errorKind: 'circuit_open',
+        timeoutReason: null,
+        geminiRetry: false,
+      });
+    }
     const started = (options.now ?? Date.now)();
     let attemptParams = params;
     let attemptRest = rest;
@@ -1746,9 +1823,15 @@ export function withProviderFailover(primary, options) {
             errorKind: 'empty_reply',
             timeoutReason: null,
             type: 'empty_reply',
+            geminiRetry: emptyRetries > 0,
             ...diagnostics,
           });
-          return callFallback(method, params, rest, null);
+          return callFallback(method, params, rest, null, {
+            httpStatus: 200,
+            errorKind: 'empty_reply',
+            timeoutReason: null,
+            geminiRetry: emptyRetries > 0,
+          });
         }
         logCall({
           provider: options.from,
@@ -1788,7 +1871,15 @@ export function withProviderFailover(primary, options) {
         timeoutReason: timeoutReasonOf(err),
       });
       logFailover(err, durationMs);
-      return callFallback(method, params, rest, err);
+      return callFallback(
+        method,
+        params,
+        rest,
+        err,
+        failoverReasonFrom(err, {
+          geminiRetry: geminiRetryRan(err, timeoutRetries, emptyRetries),
+        }),
+      );
     }
   };
   async function retryGeminiStream(facade, params, rest, throttleErr) {
@@ -1816,7 +1907,8 @@ export function withProviderFailover(primary, options) {
     }
     facade.finish(stampServedRoute(outcome.message, options.from, primaryModelOf(params)));
   }
-  async function pipeFallback(facade, params, rest, cause) {
+  async function pipeFallback(facade, params, rest, cause, reason) {
+    const failover = reason ?? failoverReasonFrom(cause);
     const started = (options.now ?? Date.now)();
     const attemptRest =
       options.fallback.provider === 'bedrock' ? restForBedrockFailover(rest) : rest;
@@ -1871,6 +1963,7 @@ export function withProviderFailover(primary, options) {
             options.fallback.provider,
             fallbackModelOf(params),
             'failover',
+            failover,
           ),
         );
         return;
@@ -1903,7 +1996,13 @@ export function withProviderFailover(primary, options) {
     if (lastErr && typeof lastErr === 'object' && cause && !lastErr.cause) {
       lastErr.cause = cause;
     }
-    throw stampServedRoute(lastErr, options.fallback.provider, fallbackModelOf(params));
+    throw stampServedRoute(
+      lastErr,
+      options.fallback.provider,
+      fallbackModelOf(params),
+      'failover',
+      failover,
+    );
   }
   function streamUsable(event) {
     return event?.kind === 'content' || event?.kind === 'end';
@@ -1927,14 +2026,27 @@ export function withProviderFailover(primary, options) {
     }
     if (who === 'primary') notePrimary(options, false);
     logHedge(options, { fired, winner: who, ms: elapsedMs(options, started) });
-    facade.finish(stampServedRoute(outcome.message, provider, model));
+    facade.finish(
+      stampServedRoute(
+        outcome.message,
+        provider,
+        model,
+        who === 'fallback' ? 'failover' : undefined,
+        who === 'fallback' ? failoverReasonFrom(null) : undefined,
+      ),
+    );
   }
   async function hedgedDrive(facade, params, rest) {
     const delay = hedgeDelayMs({ taskClass: options.taskClass, env: options.env });
     const started = (options.now ?? Date.now)();
     if (!beginPrimary(options)) {
       logHedge(options, { fired: false, winner: 'fallback', ms: 0 });
-      await pipeFallback(facade, params, rest, null);
+      await pipeFallback(facade, params, rest, null, {
+        httpStatus: null,
+        errorKind: 'circuit_open',
+        timeoutReason: null,
+        geminiRetry: false,
+      });
       return;
     }
     const primaryAbort = new AbortController();
@@ -2085,7 +2197,12 @@ export function withProviderFailover(primary, options) {
       return;
     }
     if (!blocked && !beginPrimary(options)) {
-      await pipeFallback(facade, params, rest, null);
+      await pipeFallback(facade, params, rest, null, {
+        httpStatus: null,
+        errorKind: 'circuit_open',
+        timeoutReason: null,
+        geminiRetry: false,
+      });
       return;
     }
     let attemptParams = params;
@@ -2123,7 +2240,15 @@ export function withProviderFailover(primary, options) {
         }
         notePrimary(options, true);
         logFailover(err, elapsedMs(options, started));
-        await pipeFallback(facade, params, rest, err);
+        await pipeFallback(
+          facade,
+          params,
+          rest,
+          err,
+          failoverReasonFrom(err, {
+            geminiRetry: geminiRetryRan(err, timeoutRetries, emptyRetries),
+          }),
+        );
         return;
       }
       const outcome = await readStream(stream, (event) => facade.push(event));
@@ -2148,7 +2273,15 @@ export function withProviderFailover(primary, options) {
         if (!outcome.saw && isFailoverError(outcome.error) && !blocked) {
           notePrimary(options, true);
           logFailover(outcome.error, elapsedMs(options, started));
-          await pipeFallback(facade, params, rest, outcome.error);
+          await pipeFallback(
+            facade,
+            params,
+            rest,
+            outcome.error,
+            failoverReasonFrom(outcome.error, {
+              geminiRetry: geminiRetryRan(outcome.error, timeoutRetries, emptyRetries),
+            }),
+          );
           return;
         }
         if (isFailoverError(outcome.error)) notePrimary(options, true);
@@ -2195,9 +2328,15 @@ export function withProviderFailover(primary, options) {
           errorKind: 'empty_reply',
           timeoutReason: null,
           type: 'empty_reply',
+          geminiRetry: emptyRetries > 0,
           ...diagnostics,
         });
-        await pipeFallback(facade, params, rest, null);
+        await pipeFallback(facade, params, rest, null, {
+          httpStatus: 200,
+          errorKind: 'empty_reply',
+          timeoutReason: null,
+          geminiRetry: emptyRetries > 0,
+        });
         return;
       }
       notePrimary(options, false);

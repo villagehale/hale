@@ -207,6 +207,10 @@ describe('coach turn serve telemetry', () => {
         provider: 'bedrock',
         model: sonnet,
         outcome: 'failover',
+        httpStatus: null,
+        errorKind: 'APIConnectionTimeoutError',
+        timeoutReason: 'attempt_timeout',
+        geminiRetry: true,
       }),
     ]);
     expect(row?.servedCalls?.[0]?.latencyMs).toEqual(expect.any(Number));
