@@ -126,7 +126,7 @@ export function quietBeforeWriting(
 }
 
 export type EmailAlertNotice =
-  | { send: true; text: string }
+  | { send: true; text: string; asksToAdd?: boolean }
   | { send: false; why: 'not_about_the_kids' | 'unclear' | 'unwritten' };
 
 function momentOf(at: Date, timeZone: string): NoticeMoment {
@@ -271,8 +271,31 @@ export function emailAlertNoticeUserMessage(
 }
 
 /**
- * Structural refusals only, never wording or length: empty, or a link. Whether the text
- * asks to add it is the model's own structured `asks_to_add`, held to the offer row in
+ * A Latin fragment left after a host, phone or code was cut: the text starts
+ * mid-sentence, or a sentence ends and the next one starts in lowercase. Chinese and
+ * other uncased scripts are not this check. `a.m.` / `p.m.` stay, because a clock is
+ * not a dropped sender.
+ */
+const LOWERCASE_START = /^\p{Ll}/u;
+const JOIN_AFTER_BANG = /[!?]\s+\p{Ll}/u;
+const JOIN_AFTER_PERIOD = /\.\s+\p{Ll}/gu;
+const CLOCK_OR_ABBREV_BEFORE_PERIOD = /(?:\b[ap]\.m|\b[ei]\.[eg]|\b(?:mr|mrs|ms|dr|st|jr|sr|vs|inc|ltd|co|corp))\.$/iu;
+
+export function noticeLooksLikeFragment(text: string): boolean {
+  const body = text.trim();
+  if (LOWERCASE_START.test(body)) return true;
+  if (JOIN_AFTER_BANG.test(body)) return true;
+  for (const match of body.matchAll(JOIN_AFTER_PERIOD)) {
+    const before = body.slice(0, match.index + 1);
+    if (!CLOCK_OR_ABBREV_BEFORE_PERIOD.test(before)) return true;
+  }
+  return false;
+}
+
+/**
+ * Structural refusals only, never a rewrite of the model's words: empty, a link, or a
+ * fragment left after an email-only token was cut. Whether the text asks to add it is
+ * the model's own structured `asks_to_add`, held to the offer row in
  * {@link readEmailAlertNotice} — a question with no row behind it makes every bare YES in
  * the household ambiguous (#649), and an offer row with no ask is a CTA nobody saw.
  */
@@ -283,6 +306,7 @@ export function emailAlertNoticeRefusals(text: string): string[] {
     noteLinkGate('email-alert', 'redraft');
     return ['link'];
   }
+  if (noticeLooksLikeFragment(body)) return ['fragment'];
   return [];
 }
 
@@ -317,14 +341,16 @@ export const EMAIL_ALERT_NOTICE_TOOL_SCHEMA = {
 
 /**
  * What the model's answer means, read the same way by production and by the eval. A
- * refused draft is `null`: the caller may ask again, and after the last attempt it is
- * `unwritten`. "Not about the kids" and "unclear" are the model's own verdicts and final.
+ * refused draft carries the model's own text after the privacy cuts: the caller may ask
+ * again, and on the last attempt a fragment or an unasked offer still sends that text.
+ * An empty text or a link stays refused. "Not about the kids" and "unclear" are the
+ * model's own verdicts and final.
  */
 export function readEmailAlertNotice(
   answer: EmailAlertNoticeAnswer,
   facts: EmailAlertNoticeFacts,
   body?: string | null,
-): { notice: EmailAlertNotice } | { refused: string[] } {
+): { notice: EmailAlertNotice } | { refused: string[]; text: string; asksToAdd: boolean } {
   if (answer.about_the_kids !== 'yes') {
     return { notice: { send: false, why: 'not_about_the_kids' } };
   }
@@ -334,8 +360,19 @@ export function readEmailAlertNotice(
     text = stripEmailOnlyNoticeTokens(text, JSON.stringify(facts));
   }
   const refusals = [...emailAlertNoticeRefusals(text), ...offerMismatch(answer.asks_to_add, facts)];
-  if (refusals.length > 0) return { refused: refusals };
-  return { notice: { send: true, text } };
+  if (refusals.length > 0) return { refused: refusals, text, asksToAdd: answer.asks_to_add };
+  return { notice: { send: true, text, asksToAdd: answer.asks_to_add } };
+}
+
+/** Last attempt only. A non-empty model text whose only refusals are a fragment or an
+ * unasked offer is sent as written. Empty text and a link stay unsent. */
+export function lastAttemptNotice(
+  read: { refused: string[]; text: string; asksToAdd: boolean },
+): EmailAlertNotice | null {
+  if (read.text === '' || hasLinkShape(read.text)) return null;
+  if (read.refused.length === 0) return null;
+  if (read.refused.some((why) => why !== 'fragment' && why !== 'offer_unasked')) return null;
+  return { send: true, text: read.text, asksToAdd: read.asksToAdd };
 }
 
 export async function composeEmailAlertNotice(
@@ -404,6 +441,16 @@ export async function composeEmailAlertNotice(
       const read = readEmailAlertNotice(value, facts, handed);
       if ('notice' in read) return read.notice;
       console.warn({ familyId, attempt, refusals: read.refused }, 'email alert: notice refused');
+      if (attempt === EMAIL_ALERT_NOTICE_MAX_ATTEMPTS) {
+        const kept = lastAttemptNotice(read);
+        if (kept !== null) {
+          console.warn(
+            { familyId, attempt, refusals: read.refused },
+            'email alert: last attempt sent the model-written text',
+          );
+          return kept;
+        }
+      }
     } catch (err) {
       console.warn(
         { familyId, attempt, err: err instanceof Error ? err.name : 'unknown' },
