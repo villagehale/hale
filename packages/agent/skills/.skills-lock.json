@@ -919,6 +919,10 @@
     "file": "signup-approval-ask.md",
     "sha256": "309a566167d0ad83a05baa2341b3334788ebb99fab29ea4e335401ef1455a5ac"
   },
+  "signup-change-read.md": {
+    "file": "signup-change-read.md",
+    "sha256": "f0a45e469c232df258eff0ebd330f873913630abbdc765e139d7f098bedc4ebd"
+  },
   "signup-consent.md": {
     "file": "signup-consent.md",
     "sha256": "513194d90d30bb7d18b73c87edf874f0ba900d5a5b5081af2a038673d12b4b45"
@@ -966,6 +970,10 @@
   "signup-pending-approval-reply.md": {
     "file": "signup-pending-approval-reply.md",
     "sha256": "d0d8bfa2ff74363c7b45fdc1922104bf2921b7aa6c8cd96ff793ace159ad32ea"
+  },
+  "signup-plan-change.md": {
+    "file": "signup-plan-change.md",
+    "sha256": "80f5f309cc8b47178e3232121df4982ebfaebf24ba28b4a24f0ce1a5bf67ccf5"
   },
   "signup-plan-hardening.md": {
     "file": "signup-plan-hardening.md",
