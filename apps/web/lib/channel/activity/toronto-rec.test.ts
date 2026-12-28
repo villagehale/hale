@@ -944,6 +944,47 @@ describe('City of Toronto recreation catalogs', () => {
     expect(read.picks.map((pick) => pick.name)).toEqual(['Piano Lessons']);
   });
 
+  it('does not offer Making Music as the drum or piano result', async () => {
+    const client: TorontoRecClient = {
+      async activeNet() {
+        return [
+          danceItem({
+            id: 1,
+            name: 'Making Music',
+            venue: 'Hilltop Cmty School',
+            fee: '$63.72',
+          }),
+        ];
+      },
+      async dropIn() {
+        return [];
+      },
+      async location() {
+        return null;
+      },
+    };
+    const drum = await readTorontoRec(
+      { ...QUERY, subject: 'drum' },
+      {
+        ageMonths: [72],
+        client,
+        program: 'keyword',
+        keyword: 'drum',
+      },
+    );
+    expect(drum.status).toBe('none');
+    const piano = await readTorontoRec(
+      { ...QUERY, subject: 'piano' },
+      {
+        ageMonths: [72],
+        client,
+        program: 'keyword',
+        keyword: 'piano',
+      },
+    );
+    expect(piano.status).toBe('none');
+  });
+
   it('falls through to web search when the catalog cannot be read', async () => {
     let calls = 0;
     const finder = createActivityFinder(

@@ -492,7 +492,8 @@ export function picksAfterOffered(
 /**
  * When any pick's name contains a search word, drop the ones that do not.
  * A synonym whose catalog name does not contain the word stays, so gymnastics
- * can still return Tiny Gym.
+ * can still return Tiny Gym. Drum and piano stay those activities: a result
+ * whose name is neither is left out, even when it is the only row.
  */
 export function preferKeywordNamePicks(
   picks: readonly ActivityPick[],
@@ -502,9 +503,21 @@ export function preferKeywordNamePicks(
   if (words.length === 0) return [...picks];
   const matched = picks.filter((pick) => {
     const name = pick.name.toLowerCase();
-    return words.some((word) => name.includes(word));
+    return words.some((word) => nameContainsCatalogWord(name, word));
   });
-  return matched.length > 0 ? matched : [...picks];
+  if (matched.length > 0) return matched;
+  if (words.some((word) => catalogWordIsDrumOrPiano(word))) return [];
+  return [...picks];
+}
+
+function catalogWordIsDrumOrPiano(word: string): boolean {
+  return word.includes('drum') || word.includes('piano');
+}
+
+function nameContainsCatalogWord(name: string, word: string): boolean {
+  if (name.includes(word)) return true;
+  if (word.endsWith('s') && word.length > 3 && name.includes(word.slice(0, -1))) return true;
+  return false;
 }
 
 async function withPlaceFacts(

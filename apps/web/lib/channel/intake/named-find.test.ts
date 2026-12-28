@@ -196,6 +196,81 @@ it('keeps a piano class when the finder also returned a different activity', asy
   expect(found.lines.map((line) => JSON.parse(line).name)).toEqual(['Piano Lessons']);
 });
 
+it('does not hand Making Music to a drum or piano find', async () => {
+  const finder: ActivityFinder = {
+    async find() {
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'Making Music',
+            ageFit: '6 yrs',
+            when: 'Thursdays',
+            price: '$63.72',
+            sourceName: 'City of Toronto',
+            source: 'web',
+          },
+        ],
+      };
+    },
+  };
+  const drum = await runNamedFind({
+    finder,
+    town: 'Toronto',
+    keyword: 'drum',
+    window: null,
+    ageMonths: [72],
+    now: new Date('2026-12-14T15:00:00.000Z'),
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+  expect(drum.lines).toEqual([]);
+  expect(drum.status).toBe('empty');
+  const piano = await runNamedFind({
+    finder,
+    town: 'Toronto',
+    keyword: 'piano',
+    window: null,
+    ageMonths: [72],
+    now: new Date('2026-12-14T15:00:00.000Z'),
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+  expect(piano.lines).toEqual([]);
+  expect(piano.status).toBe('empty');
+});
+
+it('still keeps Tiny Gym when a gymnastics search returns that name', async () => {
+  const finder: ActivityFinder = {
+    async find() {
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'Tiny Gym',
+            ageFit: '2 yrs',
+            when: 'Saturdays',
+            price: null,
+            sourceName: 'City of Toronto',
+            source: 'web',
+          },
+        ],
+      };
+    },
+  };
+  const found = await runNamedFind({
+    finder,
+    town: 'Toronto',
+    keyword: 'gymnastics',
+    window: null,
+    ageMonths: [30],
+    now: new Date('2026-12-14T15:00:00.000Z'),
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+  expect(found.lines.map((line) => JSON.parse(line).name)).toEqual(['Tiny Gym']);
+});
+
 it('searches age and a city when no activity was named', async () => {
   let seen:
     | { queryTown: string | null; ageMonths?: readonly number[]; toronto?: unknown }

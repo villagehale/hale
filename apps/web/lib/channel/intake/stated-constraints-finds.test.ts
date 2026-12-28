@@ -160,16 +160,25 @@ async function statedVoice(input: FriendVoiceInput) {
   if (/drum lessons/i.test(words)) {
     capture.findAsk = 'drum';
     capture.findKeywords = ['drum', 'drums'];
-    const line = input.findLines[0];
+    const line = input.findLines.find((text) => {
+      try {
+        const row = JSON.parse(text) as { name?: string; requested?: string };
+        return row.requested === 'drum' || /drum/i.test(row.name ?? '');
+      } catch {
+        return false;
+      }
+    });
     const named = line
       ? (JSON.parse(line) as { name?: string; venue?: string; distanceKm?: number })
       : null;
     if (!named) {
       return withModelFields(input, {
-        reply: "Looking for drum lessons. What's their name?",
+        reply: input.search?.ran
+          ? 'Looking for drum lessons. Want a later session?'
+          : "Looking for drum lessons. What's their name?",
         asks: true,
-        asksKidsName: true,
-        asksActivities: true,
+        asksKidsName: input.search?.ran !== true,
+        asksActivities: input.search?.ran !== true,
         capture,
       });
     }
@@ -388,4 +397,53 @@ it('puts venue, distance, and area on the drum find line the reply can use', asy
     area: 'York Mills',
     price: '$55.00',
   });
+});
+
+it('does not offer Making Music as the drum result, and still sends a model-written reply', async () => {
+  const calls: FindCall[] = [];
+  const seenLines: string[] = [];
+  const finder: ActivityFinder = {
+    async find(_query, options) {
+      const keyword = options?.toronto?.keyword ?? null;
+      calls.push({ keyword, options });
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'Making Music',
+            ageFit: 'Age at least 6 yrs',
+            when: 'Thursdays 6:00 PM',
+            price: '$63.72',
+            venue: 'Hilltop Cmty School',
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: MUSIC_URL,
+          },
+        ],
+      };
+    },
+  };
+  const { fake, transport, deps } = harness(finder);
+  let drumSearchSpoken = false;
+  deps.friendVoice = {
+    async compose(input) {
+      if (input.search?.ran === true && /drum lessons/i.test(input.parentWords)) {
+        drumSearchSpoken = true;
+        seenLines.push(...input.findLines);
+      }
+      return statedVoice(input);
+    },
+  };
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+  await say('Hey Hale');
+  await say('Toronto, 6');
+  const before = transport.bodies().length;
+  await say('Looking for drum lessons');
+  const sent = transport.bodies().slice(before).join('\n');
+  expect(calls.some((call) => call.keyword === 'drum')).toBe(true);
+  expect(drumSearchSpoken).toBe(true);
+  expect(seenLines.some((line) => line.includes('Making Music'))).toBe(false);
+  expect(sent.trim().length).toBeGreaterThan(0);
+  expect(sent).not.toMatch(/Making Music/);
 });
