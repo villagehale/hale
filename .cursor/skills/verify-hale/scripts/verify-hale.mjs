@@ -49,7 +49,7 @@ const SECRET = readSecret();
 const redact = (s) => String(s).split(SECRET).join('<redacted>');
 
 function hst(d = new Date()) {
-  return new Date(d.getTime() - 10 * 3600 * 1000).toISOString().replace('T', ' ').replace('Z', '') + ' HST';
+  return `${new Date(d.getTime() - 10 * 3600 * 1000).toISOString().replace('T', ' ').replace('Z', '')} HST`;
 }
 
 async function req(path, init = {}) {
@@ -112,7 +112,7 @@ async function doctor(args) {
   say(`doctor at ${hst()} against ${BASE}`);
   let health = 0;
   try {
-    const res = await fetch(BASE + '/api/health', { signal: AbortSignal.timeout(30_000) });
+    const res = await fetch(`${BASE}/api/health`, { signal: AbortSignal.timeout(30_000) });
     health = res.status;
   } catch (e) { say(`health: request failed ${redact(e.message)}`); }
   say(`health: HTTP ${health}`);
@@ -125,7 +125,7 @@ async function doctor(args) {
   }
   const ok = health >= 200 && health < 500 && cap.status === 200;
   say(ok ? 'doctor: OK' : 'doctor: NOT OK');
-  writeFileSync(join(EVIDENCE, 'doctor.txt'), lines.join('\n') + '\n');
+  writeFileSync(join(EVIDENCE, 'doctor.txt'), `${lines.join('\n')}\n`);
   process.exit(ok ? 0 : 1);
 }
 
@@ -154,7 +154,7 @@ async function send(args) {
     const r = await req('/api/channels/probe/inbound', { method: 'POST', body: JSON.stringify({ from, text }) });
     L(`IN  ${from} ${JSON.stringify(text)} [${r.status} ${r.text.slice(0, 200)}]`);
     inbound.push({ text, sentAt: sentAt.toISOString(), status: r.status, response: r.json ?? r.text.slice(0, 200) });
-    appendFileSync(LEDGER, JSON.stringify({ at: sentAt.toISOString(), hst: hst(sentAt), from, feature, status: r.status }) + '\n');
+    appendFileSync(LEDGER, `${JSON.stringify({ at: sentAt.toISOString(), hst: hst(sentAt), from, feature, status: r.status })}\n`);
     if (r.status !== 200) {
       L(`STOP inbound refused with HTTP ${r.status}; not retrying`);
       break;
@@ -182,8 +182,8 @@ async function send(args) {
   const verdict = accepted && fresh.length > 0 ? 'REPLIED' : accepted ? 'NO_REPLY' : 'REFUSED';
   L(`END verdict=${verdict} bubbles=${fresh.length}`);
 
-  writeFileSync(join(dir, 'drive.log'), log.join('\n') + '\n');
-  writeFileSync(join(dir, 'drive.json'), JSON.stringify({ feature, from, startedAt: t0.toISOString(), inbound, replies: fresh, verdict }, null, 2) + '\n');
+  writeFileSync(join(dir, 'drive.log'), `${log.join('\n')}\n`);
+  writeFileSync(join(dir, 'drive.json'), `${JSON.stringify({ feature, from, startedAt: t0.toISOString(), inbound, replies: fresh, verdict }, null, 2)}\n`);
   console.log(`evidence: ${dir}`);
   process.exit(verdict === 'REPLIED' ? 0 : 1);
 }
