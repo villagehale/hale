@@ -2,12 +2,14 @@ import type { AgentClient } from '@hale/agent';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SentinelClassification } from '~/lib/sentinel';
 import { correlateExtraction } from '~/lib/sentinel/correlate';
+import { structuredReply } from '~/lib/testing/structured-reply';
 import {
   EMAIL_ALERT_BODY_CLOSE,
   EMAIL_ALERT_BODY_OPEN,
   EMAIL_ALERT_BODY_PREAMBLE,
   EMAIL_ALERT_NOTICE_BODY_MAX_CHARS,
   EMAIL_ALERT_NOTICE_MAX_ATTEMPTS,
+  EMAIL_ALERT_NOTICE_TOOL,
   type EmailAlertNoticeAnswer,
   type EmailAlertNoticeFacts,
   composeEmailAlertNotice,
@@ -314,7 +316,7 @@ describe('offerMismatch', () => {
 describe('readEmailAlertNotice', () => {
   it('sends only a yes that is clear and passes the refusals', () => {
     expect(readEmailAlertNotice(answer(), facts())).toEqual({
-      notice: { send: true, text: answer().text },
+      notice: { send: true, text: answer().text, asksToAdd: true },
     });
   });
 
@@ -333,7 +335,7 @@ describe('readEmailAlertNotice', () => {
   });
 
   it('a refused draft is not a notice', () => {
-    expect(readEmailAlertNotice(answer({ asks_to_add: false }), facts())).toEqual({
+    expect(readEmailAlertNotice(answer({ asks_to_add: false }), facts())).toMatchObject({
       refused: ['offer_unasked'],
     });
   });
@@ -355,7 +357,11 @@ describe('readEmailAlertNotice', () => {
         order,
         'Your order for a toddler cot sheet is confirmed. Arriving January 2.',
       ),
-    ).toEqual({ refused: ['fragment'] });
+    ).toEqual({
+      refused: ['fragment'],
+      text: 'sent an email this morning confirming your order for a toddler cot sheet, arriving January 2.',
+      asksToAdd: false,
+    });
   });
 
   it('refuses the broken join left when the sender between two sentences is cut', () => {
@@ -374,7 +380,11 @@ describe('readEmailAlertNotice', () => {
         shipped,
         'Your toddler cot sheet shipped. Arriving Saturday.',
       ),
-    ).toEqual({ refused: ['fragment'] });
+    ).toEqual({
+      refused: ['fragment'],
+      text: 'Your toddler cot sheet shipped! sent an email today letting you know it is arriving Saturday.',
+      asksToAdd: false,
+    });
   });
 
   it('sends a whole sentence about the order when the body was handed', () => {
@@ -397,6 +407,7 @@ describe('readEmailAlertNotice', () => {
       notice: {
         send: true,
         text: 'Your toddler cot sheet order is confirmed, arriving January 2.',
+        asksToAdd: false,
       },
     });
   });
@@ -416,6 +427,7 @@ describe('readEmailAlertNotice', () => {
       notice: {
         send: true,
         text: 'Picture day at Maple is Friday at 9. Call or visit code. Want me to add it to your week?',
+        asksToAdd: true,
       },
     });
   });
@@ -427,7 +439,7 @@ describe('readEmailAlertNotice', () => {
         facts(),
         'click https://evil.example/x',
       ),
-    ).toEqual({ refused: ['empty'] });
+    ).toMatchObject({ refused: ['empty'] });
   });
 
   it('without a body, phones and codes in the draft are not this gate — flag-off is unchanged', () => {
@@ -435,7 +447,7 @@ describe('readEmailAlertNotice', () => {
       text: 'Picture day at Maple is Friday at 9. Call 416-555-0199. Want me to add it to your week?',
     });
     expect(readEmailAlertNotice(withPhone, facts())).toEqual({
-      notice: { send: true, text: withPhone.text },
+      notice: { send: true, text: withPhone.text, asksToAdd: true },
     });
   });
 });
@@ -616,6 +628,75 @@ describe('composeEmailAlertNotice', () => {
     });
     expect(create).toHaveBeenCalledTimes(EMAIL_ALERT_NOTICE_MAX_ATTEMPTS);
   });
+
+  it('a last attempt whose only refusal is a fragment still sends the model-written alert', async () => {
+    const written =
+      'sent an email this morning confirming your order for a toddler cot sheet, arriving January 2.';
+    const create = vi.fn(async (request: unknown) =>
+      structuredReply(request, EMAIL_ALERT_NOTICE_TOOL, {
+        reason: 'order confirmation',
+        about_the_kids: 'yes',
+        clear: true,
+        text: written,
+        asks_to_add: false,
+      }),
+    );
+    const client = { messages: { create } } as unknown as AgentClient;
+    const order = facts({
+      from: 'Amazon.com <orders@amazon.example>',
+      subject: 'Your toddler cot sheet shipped!',
+      extraction: extraction({ event: { title: 'toddler cot sheet' } }),
+      offer: null,
+    });
+
+    await expect(
+      composeEmailAlertNotice(
+        client,
+        order,
+        'fam-1',
+        'Your order for a toddler cot sheet is confirmed. Arriving January 2.',
+      ),
+    ).resolves.toEqual({ send: true, text: written, asksToAdd: false });
+    expect(create).toHaveBeenCalledTimes(EMAIL_ALERT_NOTICE_MAX_ATTEMPTS);
+  });
+
+  it('a last attempt that is empty or a link still sends nothing', async () => {
+    const create = vi.fn(async (request: unknown) =>
+      structuredReply(request, EMAIL_ALERT_NOTICE_TOOL, {
+        reason: 'link',
+        about_the_kids: 'yes',
+        clear: true,
+        text: 'See https://maple.example for picture day.',
+        asks_to_add: true,
+      }),
+    );
+    const client = { messages: { create } } as unknown as AgentClient;
+
+    await expect(composeEmailAlertNotice(client, facts(), 'fam-1')).resolves.toEqual({
+      send: false,
+      why: 'unwritten',
+    });
+    expect(create).toHaveBeenCalledTimes(EMAIL_ALERT_NOTICE_MAX_ATTEMPTS);
+  });
+
+  it('a last attempt with empty text still sends nothing', async () => {
+    const create = vi.fn(async (request: unknown) =>
+      structuredReply(request, EMAIL_ALERT_NOTICE_TOOL, {
+        reason: 'empty',
+        about_the_kids: 'yes',
+        clear: true,
+        text: '',
+        asks_to_add: true,
+      }),
+    );
+    const client = { messages: { create } } as unknown as AgentClient;
+
+    await expect(composeEmailAlertNotice(client, facts(), 'fam-1')).resolves.toEqual({
+      send: false,
+      why: 'unwritten',
+    });
+    expect(create).toHaveBeenCalledTimes(EMAIL_ALERT_NOTICE_MAX_ATTEMPTS);
+  });
 });
 
 describe('a tonight reminder', () => {
@@ -648,5 +729,10 @@ describe('a tonight reminder', () => {
     expect(told.email.location).toBe('the Cedar Grove centre');
     expect(told.offer).toBeNull();
     expect(told.alreadyOnCalendar).toBe(false);
+    expect(told.language).toBe('en');
+  });
+
+  it('hands the writer the parent language it was given', () => {
+    expect(facts({ language: 'zh' }).language).toBe('zh');
   });
 });
