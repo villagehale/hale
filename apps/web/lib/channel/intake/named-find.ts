@@ -186,11 +186,6 @@ export function recoverNameOnlyOfferedKeys(input: {
   return offered;
 }
 
-/** True when the parent said the offered class is too far. */
-export function parentSaidTooFar(words: string): boolean {
-  return /\btoo far\b/i.test(words) || /\breally(?:\s+really)?\s+far\b/i.test(words);
-}
-
 function dropNameOnlyReplyVenue(
   pick: ActivityPick,
   offered: readonly string[] | null | undefined,

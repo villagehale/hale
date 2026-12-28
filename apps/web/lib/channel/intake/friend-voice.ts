@@ -505,6 +505,8 @@ export interface FriendVoiceInput {
   findPreferTransit?: boolean;
   findTimeOfDay?: FindTimeOfDay;
   findAvoidMidday?: boolean;
+  /** This turn, the model read that the offered class is too far. */
+  findTooFar?: boolean;
   /**
    * Lit append-prompt only. Earlier Gemini contents of this onboarding, replayed
    * byte for byte. Absent on a dark turn, so those request bytes stay put.
@@ -1107,6 +1109,7 @@ const replyFields = z.object({
   findPreferTransit: z.boolean().optional().catch(undefined),
   findTimeOfDay: z.enum(FIND_TIME_OF_DAY).nullable().optional().catch(undefined),
   findAvoidMidday: z.boolean().optional().catch(undefined),
+  findTooFar: z.boolean().optional().catch(undefined),
   saysNothing: z.boolean().optional().catch(undefined),
   // Optional with no default, so a turn whose tool has no such field still parses.
   deniesOpeningDate: z.boolean().optional(),
@@ -1605,6 +1608,13 @@ function withLiveTurnSchema<
       properties.findAvoidMidday = {
         type: 'boolean',
         description: 'True when they said a middle-of-the-day time does not work. False otherwise.',
+      };
+    }
+    if (!('findTooFar' in properties)) {
+      properties.findTooFar = {
+        type: 'boolean',
+        description:
+          'True when they said the offered class is too far, in any wording or language. False when they asked for another nearby option, or they did not say the offered class is too far.',
       };
     }
   }
@@ -5512,6 +5522,7 @@ function factsOnly(capture: OnboardingCapture): OnboardingCapture {
     ...(capture.findPreferTransit === true ? { findPreferTransit: true } : {}),
     ...(capture.findTimeOfDay ? { findTimeOfDay: capture.findTimeOfDay } : {}),
     ...(capture.findAvoidMidday === true ? { findAvoidMidday: true } : {}),
+    ...(capture.findTooFar === true ? { findTooFar: true } : {}),
     ...googleDeclineKept(capture),
   };
 }
@@ -5934,6 +5945,7 @@ function composedFromReply(value: z.infer<typeof replySchema>): FriendComposed {
         return findTimeOfDay ? { findTimeOfDay } : {};
       })(),
       ...(value.findAvoidMidday === true ? { findAvoidMidday: true } : {}),
+      ...(value.findTooFar === true ? { findTooFar: true } : {}),
     },
     ahaMention: value.ahaMention,
     asks: value.asks,

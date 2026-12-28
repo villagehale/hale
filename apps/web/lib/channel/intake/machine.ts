@@ -229,7 +229,7 @@ import type { ReplyIntent, ReplyIntentReader } from './intent';
 import { keepKidActivities } from './kid-activity-facts';
 import { keepKidProfiles } from './kid-profile-facts';
 import { intakeAsksLiveOpening, intakeAsksLiveOpeningFor } from './live-registration';
-import { linesNamedInReply, mergeOfferedKeys, parentSaidTooFar, runNamedFind } from './named-find';
+import { linesNamedInReply, mergeOfferedKeys, runNamedFind } from './named-find';
 import { type NumberOrigin, sourceCodeIsQr } from './number-origin';
 import {
   type CoparentGroupMode,
@@ -4878,6 +4878,7 @@ async function friendColdTurn(
     spoken.capture.findPreferTransit === true ||
     Boolean(spoken.capture.findTimeOfDay) ||
     spoken.capture.findAvoidMidday === true ||
+    spoken.capture.findTooFar === true ||
     Boolean(spoken.capture.findAsk);
   // A yes to the one Google link is that card. The activity is kept, and the
   // find waits, so this turn still sends the card instead of a second draft.
@@ -4909,7 +4910,7 @@ async function friendColdTurn(
       timeOfDay: findTimeOfDayFor(spoken.capture, given),
       avoidMidday: spoken.capture.findAvoidMidday === true || given?.findAvoidMidday === true,
       offered: progress.offeredFinds ?? [],
-      tooFar: parentSaidTooFar(inbound.body),
+      tooFar: spoken.capture.findTooFar === true,
       priorFindLines: linesOfFind(progress.findBody),
       priorReply: session.transcript
         .filter((entry) => entry.direction === 'out')
@@ -6160,7 +6161,6 @@ async function provision(
           timeOfDay: session.firstTouch?.given?.findTimeOfDay ?? null,
           avoidMidday: session.firstTouch?.given?.findAvoidMidday === true,
           offered: session.firstTouch?.coldStart?.offeredFinds ?? [],
-          tooFar: parentSaidTooFar(inbound.body),
           priorFindLines: linesOfFind(session.firstTouch?.coldStart?.findBody ?? ''),
           priorReply: session.transcript
             .filter((entry) => entry.direction === 'out')

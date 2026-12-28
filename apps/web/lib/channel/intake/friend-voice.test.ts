@@ -167,6 +167,7 @@ describe('friend voice brief', () => {
     expect(recorded.properties).not.toHaveProperty('asksKidsName');
     expect(recorded.properties).not.toHaveProperty('findPreferTransit');
     expect(recorded.properties).not.toHaveProperty('findTimeOfDay');
+    expect(recorded.properties).not.toHaveProperty('findTooFar');
   });
 
   it('does not ask the child name again, and does not ask activities after a drum or piano find', () => {
@@ -220,6 +221,9 @@ describe('friend voice brief', () => {
     expect(live.properties).toHaveProperty('findPreferTransit');
     expect(live.properties).toHaveProperty('findTimeOfDay');
     expect(live.properties).toHaveProperty('findAvoidMidday');
+    expect(live.properties).toHaveProperty('findTooFar');
+    const recorded = await onboardingReplySchemaForTurn();
+    expect(recorded.properties).not.toHaveProperty('findTooFar');
     const findAsk = live.properties.findAsk as { description?: string };
     expect(findAsk.description).toMatch(/Drum stays drum/);
     expect(findAsk.description).toMatch(/Piano stays piano/);

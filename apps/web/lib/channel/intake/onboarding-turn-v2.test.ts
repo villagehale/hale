@@ -244,6 +244,15 @@ describe('the capture', () => {
     expect(findKeywordsThisTurnOrKept(second, first)).toEqual(['piano']);
     expect(findKeywordsThisTurnOrKept({}, first)).toEqual(['drum', 'drums']);
   });
+
+  it('keeps a too-far reading from this turn and does not keep it as a later constraint', () => {
+    lit();
+    const tooFar = acceptOnboardingCapture({ findTooFar: true, findAsk: 'music' });
+    expect(tooFar.findTooFar).toBe(true);
+    const nearby = acceptOnboardingCapture({ findAsk: 'music' });
+    expect(nearby.findTooFar).toBeUndefined();
+    expect(mergeCaptures(tooFar, nearby).findTooFar).toBeUndefined();
+  });
 });
 
 describe('the checklists', () => {

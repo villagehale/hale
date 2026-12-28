@@ -153,6 +153,8 @@ export interface OnboardingCapture {
   findTimeOfDay?: FindTimeOfDay;
   /** Lit only. They said a middle-of-the-day time does not work. */
   findAvoidMidday?: boolean;
+  /** Lit only. This turn, they said the offered class is too far. Not kept as a later constraint. */
+  findTooFar?: boolean;
   /**
    * The baby has not arrived. The model sets this. Ages are not asked again,
    * and no age is invented.
@@ -767,6 +769,7 @@ function threadV2CaptureFields(row: Record<string, unknown>): Partial<Onboarding
     ...(row.findPreferTransit === true ? { findPreferTransit: true } : {}),
     ...(findTimeOfDay ? { findTimeOfDay } : {}),
     ...(row.findAvoidMidday === true ? { findAvoidMidday: true } : {}),
+    ...(row.findTooFar === true ? { findTooFar: true } : {}),
   };
 }
 
@@ -936,7 +939,8 @@ function mergeThreadV2(
     capture.findShortCommitment !== undefined ||
     capture.findPreferTransit !== undefined ||
     capture.findTimeOfDay !== undefined ||
-    capture.findAvoidMidday !== undefined;
+    capture.findAvoidMidday !== undefined ||
+    capture.findTooFar !== undefined;
   if (!carries(prior) && !carries(next)) return {};
   const priorActivities = prior.activities ?? [];
   const activities = [...priorActivities, ...newActivities(priorActivities, next.activities ?? [])];
@@ -975,6 +979,8 @@ function mergeThreadV2(
     ...(next.findAvoidMidday === true || prior.findAvoidMidday === true
       ? { findAvoidMidday: true }
       : {}),
+    // This turn only. A later nearby-option ask is not still too far.
+    ...(next.findTooFar === true ? { findTooFar: true } : {}),
   };
 }
 
