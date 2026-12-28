@@ -457,16 +457,27 @@ function memoLocate(
   };
 }
 
-/** True when this class name or page ref was already offered to the parent. */
+/** The class at one venue. A later class with the same name at another venue is a different offer. */
+export function offeredVenueKey(name: string, venue: string): string {
+  return `${name.trim()} @ ${venue.trim()}`;
+}
+
+/**
+ * True when this class at this venue, or this page, was already offered.
+ * A bare class name does not match a later row that has its own venue or page.
+ */
 export function pickWasOffered(
   pick: ActivityPick,
   offered: readonly string[] | null | undefined,
 ): boolean {
   if (!offered || offered.length === 0) return false;
   const keys = new Set(offered.map((key) => key.trim().toLowerCase()).filter(Boolean));
-  if (keys.has(pick.name.trim().toLowerCase())) return true;
   const url = absoluteHttpsUrl(pick.url);
-  return Boolean(url && keys.has(linkRef(url)));
+  if (url && keys.has(linkRef(url))) return true;
+  const name = pick.name.trim();
+  const venue = pick.venue?.trim() ?? '';
+  if (name && venue && keys.has(offeredVenueKey(name, venue).toLowerCase())) return true;
+  return Boolean(name && !venue && !url && keys.has(name.toLowerCase()));
 }
 
 export function omitOfferedPicks(
@@ -1009,7 +1020,7 @@ export async function readTorontoRec(
     /** Coarse home area used only to rank picks. Never sent to ActiveNet. */
     near?: string | null;
     locate?: (label: string) => Promise<{ lat: number; lng: number } | null>;
-    /** Class names or page refs already offered. Left out before the three-pick cap. */
+    /** Venue keys or page refs already offered. Left out before the three-pick cap. */
     offered?: readonly string[] | null;
   } = {},
 ): Promise<TorontoRecRead> {

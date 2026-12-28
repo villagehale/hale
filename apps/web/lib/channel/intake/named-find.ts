@@ -8,6 +8,7 @@ import type { ActivityFinder, ActivityPick } from '~/lib/channel/activity/lane';
 import { locateTorontoPlace } from '~/lib/channel/activity/toronto-place';
 import {
   isTorontoTown,
+  offeredVenueKey,
   omitOfferedPicks,
   preferKeywordNamePicks,
 } from '~/lib/channel/activity/toronto-rec';
@@ -72,22 +73,26 @@ export function namedFindLine(pick: ActivityPick, requested?: string | null): st
   });
 }
 
-/** Names and page refs from find lines already shown to this parent. */
+/** Page refs and venue keys from find lines already shown to this parent. */
 export function offeredKeysFromFindLines(lines: readonly string[]): string[] {
   const keys: string[] = [];
   const seen = new Set<string>();
+  const add = (value: string) => {
+    const key = value.trim();
+    if (!key) return;
+    const fold = key.toLowerCase();
+    if (seen.has(fold)) return;
+    seen.add(fold);
+    keys.push(key);
+  };
   for (const line of lines) {
     try {
-      const row = JSON.parse(line) as { name?: unknown; ref?: unknown };
-      for (const value of [row.ref, row.name]) {
-        if (typeof value !== 'string') continue;
-        const key = value.trim();
-        if (!key) continue;
-        const fold = key.toLowerCase();
-        if (seen.has(fold)) continue;
-        seen.add(fold);
-        keys.push(key);
-      }
+      const row = JSON.parse(line) as { name?: unknown; venue?: unknown; ref?: unknown };
+      if (typeof row.ref === 'string') add(row.ref);
+      const name = typeof row.name === 'string' ? row.name.trim() : '';
+      const venue = typeof row.venue === 'string' ? row.venue.trim() : '';
+      if (name && venue) add(offeredVenueKey(name, venue));
+      else if (name && typeof row.ref !== 'string') add(name);
     } catch {
       // Older numbered map lines are not named-find JSON.
     }
@@ -113,19 +118,33 @@ export function mergeOfferedKeys(
   return keys;
 }
 
-/** Find lines whose class name appears in Hale's reply. */
+/** Find lines whose venue, page, or unique class name appears in Hale's reply. */
 export function linesNamedInReply(reply: string, lines: readonly string[]): string[] {
   const folded = reply.toLowerCase();
-  return lines.filter((line) => {
+  const parsed = lines.map((line) => {
     try {
-      const name = (JSON.parse(line) as { name?: unknown }).name;
-      return typeof name === 'string' && name.trim().length > 0
-        ? folded.includes(name.trim().toLowerCase())
-        : false;
+      const row = JSON.parse(line) as { name?: unknown; venue?: unknown; ref?: unknown };
+      return {
+        line,
+        name: typeof row.name === 'string' ? row.name.trim() : '',
+        venue: typeof row.venue === 'string' ? row.venue.trim() : '',
+        ref: typeof row.ref === 'string' ? row.ref.trim() : '',
+      };
     } catch {
-      return false;
+      return { line, name: '', venue: '', ref: '' };
     }
   });
+  return parsed
+    .filter((row) => {
+      if (row.ref && folded.includes(row.ref.toLowerCase())) return true;
+      if (row.venue && folded.includes(row.venue.toLowerCase())) return true;
+      if (!row.name || !folded.includes(row.name.toLowerCase())) return false;
+      const sameName = parsed.filter(
+        (other) => other.name.toLowerCase() === row.name.toLowerCase(),
+      );
+      return sameName.length === 1;
+    })
+    .map((row) => row.line);
 }
 
 const findLocateCache = new Map<string, Promise<{ lat: number; lng: number } | null>>();
@@ -210,7 +229,7 @@ export async function runNamedFind(input: {
   preferTransit?: boolean | null;
   timeOfDay?: FindTimeOfDay | null;
   avoidMidday?: boolean | null;
-  /** Class names or page refs already offered to this parent. */
+  /** Venue keys or page refs already offered to this parent. */
   offered?: readonly string[] | null;
 }): Promise<NamedFindResult> {
   const town = input.town?.trim() ?? '';

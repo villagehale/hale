@@ -1,7 +1,12 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ActivityFindOptions, ActivityFinder } from '~/lib/channel/activity/lane';
 import { resetTorontoPlaceCache } from '~/lib/channel/activity/toronto-place';
-import { namedFindLine, runNamedFind } from './named-find';
+import {
+  linesNamedInReply,
+  namedFindLine,
+  offeredKeysFromFindLines,
+  runNamedFind,
+} from './named-find';
 
 it('ranks a cold-start find from the area the family named', async () => {
   let seen: ActivityFindOptions | undefined;
@@ -194,6 +199,99 @@ it('keeps a piano class when the finder also returned a different activity', asy
     householdNames: [],
   });
   expect(found.lines.map((line) => JSON.parse(line).name)).toEqual(['Piano Lessons']);
+});
+
+it('stores the offered class as that venue or page, and keeps a later unused venue', async () => {
+  const beaches = namedFindLine(
+    {
+      name: 'Making Music',
+      ageFit: 'ages 3-5',
+      when: 'Saturdays 9:30 AM',
+      price: '$63.72',
+      venue: 'Beaches Rec Centre',
+      sourceName: 'City of Toronto',
+      source: 'web',
+      url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/making-music/215455?locale=en-US',
+    },
+    'music',
+  );
+  const parkway = namedFindLine(
+    {
+      name: 'Making Music',
+      ageFit: 'ages 3-5',
+      when: 'Saturdays 1:00 PM',
+      price: '$63.72',
+      venue: 'Parkway Forest Cmty Centre',
+      sourceName: 'City of Toronto',
+      source: 'web',
+      url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/making-music/214445?locale=en-US',
+    },
+    'music',
+  );
+  const offered = offeredKeysFromFindLines([beaches]);
+  expect(offered).toContain('Making Music @ Beaches Rec Centre');
+  expect(offered.some((key) => key.startsWith('link-'))).toBe(true);
+  expect(offered).not.toContain('Making Music');
+
+  const named = linesNamedInReply('Making Music at Beaches Rec Centre is the one I found.', [
+    beaches,
+    parkway,
+  ]);
+  expect(named).toEqual([beaches]);
+
+  const finder: ActivityFinder = {
+    async find() {
+      return {
+        found: true,
+        picks: [
+          {
+            name: 'Making Music',
+            ageFit: 'ages 3-5',
+            when: 'Saturdays 9:30 AM',
+            price: '$63.72',
+            venue: 'Beaches Rec Centre',
+            distanceKm: 8.6,
+            area: 'The Beaches',
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/making-music/215455?locale=en-US',
+          },
+          {
+            name: 'Making Music',
+            ageFit: 'ages 3-5',
+            when: 'Saturdays 1:00 PM',
+            price: '$63.72',
+            venue: 'Parkway Forest Cmty Centre',
+            distanceKm: 4.9,
+            area: 'Henry Farm',
+            sourceName: 'City of Toronto',
+            source: 'web',
+            url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/making-music/214445?locale=en-US',
+          },
+        ],
+      };
+    },
+  };
+  const found = await runNamedFind({
+    finder,
+    town: 'Toronto',
+    near: 'York Mills',
+    keyword: 'music',
+    window: null,
+    offered,
+    ageMonths: [60],
+    now: new Date('2026-12-25T23:01:26.000Z'),
+    timeZone: 'America/Toronto',
+    householdNames: [],
+  });
+  expect(found.lines.map((line) => JSON.parse(line))).toEqual([
+    expect.objectContaining({
+      name: 'Making Music',
+      venue: 'Parkway Forest Cmty Centre',
+      distanceKm: 4.9,
+      area: 'Henry Farm',
+    }),
+  ]);
 });
 
 it('does not hand Making Music to a drum or piano find', async () => {

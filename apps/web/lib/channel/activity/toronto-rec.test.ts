@@ -14,6 +14,7 @@ import {
   TORONTO_DROP_IN_SOURCE,
   type TorontoRecClient,
   isTorontoTown,
+  omitOfferedPicks,
   picksFromTorontoCatalog,
   readTorontoRec,
 } from './toronto-rec';
@@ -805,6 +806,54 @@ describe('City of Toronto recreation catalogs', () => {
     expect(read.picks[0]?.distanceKm).toEqual(expect.any(Number));
   });
 
+  it('leaves out the offered class at that venue and keeps the same name at another venue', () => {
+    const beaches = {
+      name: 'Making Music',
+      ageFit: 'ages 3-5',
+      when: 'Saturdays 9:30 AM',
+      price: '$63.72',
+      venue: 'Beaches Rec Centre',
+      sourceName: 'City of Toronto',
+      source: 'web' as const,
+      url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/making-music/215455?locale=en-US',
+    };
+    const parkway = {
+      ...beaches,
+      venue: 'Parkway Forest Cmty Centre',
+      url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/making-music/214445?locale=en-US',
+    };
+    const ellesmere = {
+      name: 'Dance: Acro',
+      ageFit: 'ages 4-5',
+      when: 'Thursdays 5:30 PM',
+      price: '$63.72',
+      venue: 'Ellesmere Cmty Rec Centre',
+      sourceName: 'City of Toronto',
+      source: 'web' as const,
+      url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/dance-acro/202600?locale=en-US',
+    };
+    const marcellus = {
+      ...ellesmere,
+      venue: 'St. Marcellus Cmty School',
+      url: 'https://ca.apm.activecommunities.com/toronto/Activity_Search/dance-acro/217438?locale=en-US',
+    };
+
+    expect(
+      omitOfferedPicks(
+        [beaches, parkway],
+        ['Making Music @ Beaches Rec Centre', 'link-d70627'],
+      ).map((pick) => pick.venue),
+    ).toEqual(['Parkway Forest Cmty Centre']);
+    expect(
+      omitOfferedPicks([ellesmere, marcellus], ['Dance: Acro @ Ellesmere Cmty Rec Centre']).map(
+        (pick) => pick.venue,
+      ),
+    ).toEqual(['St. Marcellus Cmty School']);
+    expect(
+      omitOfferedPicks([beaches, parkway], ['Making Music']).map((pick) => pick.venue),
+    ).toEqual(['Beaches Rec Centre', 'Parkway Forest Cmty Centre']);
+  });
+
   it('leaves out a class already offered and keeps a later unused one', async () => {
     const client: TorontoRecClient = {
       async activeNet() {
@@ -837,7 +886,7 @@ describe('City of Toronto recreation catalogs', () => {
         client,
         program: 'keyword',
         keyword: 'dance',
-        offered: ['Dance: Ballet'],
+        offered: ['Dance: Ballet @ Fairmount Park'],
       },
     );
     expect(read.status).toBe('picks');

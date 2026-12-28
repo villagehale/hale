@@ -295,7 +295,7 @@ export interface ActivityFindOptions {
   near?: string | null;
   locate?: (label: string) => Promise<{ lat: number; lng: number } | null>;
   /**
-   * Class names or page refs already offered to this parent. A later find
+   * Venue keys or page refs already offered to this parent. A later find
    * leaves them out so a too-far reply cannot repeat them.
    */
   offered?: readonly string[];

@@ -358,7 +358,7 @@ export interface ColdStartProgress {
    */
   findSearched?: boolean;
   /**
-   * Class names and page refs already offered on this walk. A later find
+   * Venue keys and page refs already offered on this walk. A later find
    * leaves them out so a too-far reply cannot repeat them.
    */
   offeredFinds?: string[];
