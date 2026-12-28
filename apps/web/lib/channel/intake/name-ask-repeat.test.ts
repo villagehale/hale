@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
+  createFriendVoiceComposer,
   replyWithoutRepeatedKidsNameAsk,
   speakFriend,
   type FriendTurn,
@@ -376,17 +377,100 @@ it('retries again when the first rewrite is still only the repeated name questio
   expect(spoken.prose).not.toContain(NAME_ASK);
 });
 
-it('reports when every bounded retry is still only the repeated name question', async () => {
+it('sends the other model continuation when every bounded retry is only the repeated name question', async () => {
+  let calls = 0;
+  let fallbackCalls = 0;
+  const spoken = await speakFriend(
+    {
+      async compose(_input, options) {
+        calls += 1;
+        if (options?.fallback) {
+          fallbackCalls += 1;
+          return { reply: CONTINUATION, asks: true, asksKidsName: false, wantsLinks: false };
+        }
+        return { reply: NAME_ASK, asks: true, asksKidsName: true, wantsLinks: false };
+      },
+    },
+    turn({
+      parentWords: 'Yes',
+      recentTurns: priorAsk(),
+      kidsNameAsked: true,
+    }),
+    { page: async () => {} },
+  );
+  expect(fallbackCalls).toBe(1);
+  expect(calls).toBeGreaterThan(2);
+  expect(spoken.source).not.toBe('unsent');
+  expect(spoken.prose).toContain('There are 3 spots left in that one');
+  expect(spoken.prose).toContain('Does that still work?');
+  expect(spoken.prose).not.toContain(NAME_ASK);
+  expect(spoken.bubbles.join('\n')).not.toContain(NAME_ASK);
+  expect(spoken.body).not.toContain(NAME_ASK);
+});
+
+it('asks the fallback client after every bounded retry is only the repeated name question', async () => {
+  const fake = (reply: string, asksKidsName: boolean) => {
+    let calls = 0;
+    const response = {
+      id: 'msg_test',
+      type: 'message',
+      role: 'assistant',
+      model: 'test',
+      content: [
+        {
+          type: 'tool_use',
+          id: 'toolu_test',
+          name: 'reply',
+          input: { reply, asks: true, asksKidsName, wantsLinks: false },
+        },
+      ],
+      stop_reason: 'tool_use',
+      stop_sequence: null,
+      usage: { input_tokens: 8, output_tokens: 8 },
+    };
+    const next = async () => {
+      calls += 1;
+      return response;
+    };
+    return {
+      calls: () => calls,
+      client: {
+        messages: { create: next, stream: () => ({ finalMessage: next }) },
+      },
+    };
+  };
+  const primary = fake(NAME_ASK, true);
+  const other = fake(CONTINUATION, false);
+  const spoken = await speakFriend(
+    createFriendVoiceComposer(primary.client as never, other.client as never),
+    turn({
+      parentWords: 'Yes',
+      recentTurns: priorAsk(),
+      kidsNameAsked: true,
+    }),
+    { page: async () => {} },
+  );
+  expect(primary.calls()).toBeGreaterThan(2);
+  expect(other.calls()).toBe(1);
+  expect(spoken.source).not.toBe('unsent');
+  expect(spoken.prose).toContain('There are 3 spots left in that one');
+  expect(spoken.prose).toContain('Does that still work?');
+  expect(spoken.prose).not.toContain(NAME_ASK);
+});
+
+it('reports when the last other model also returns only the repeated name question', async () => {
   const errors: unknown[] = [];
   const spy = vi.spyOn(console, 'error').mockImplementation((...args) => {
     errors.push(args);
   });
   try {
     let calls = 0;
+    let fallbackCalls = 0;
     const spoken = await speakFriend(
       {
-        async compose() {
+        async compose(_input, options) {
           calls += 1;
+          if (options?.fallback) fallbackCalls += 1;
           return { reply: NAME_ASK, asks: true, asksKidsName: true, wantsLinks: false };
         },
       },
@@ -397,12 +481,15 @@ it('reports when every bounded retry is still only the repeated name question', 
       }),
       { page: async () => {} },
     );
+    expect(fallbackCalls).toBe(1);
     expect(calls).toBeGreaterThan(2);
     expect(calls).toBeLessThanOrEqual(8);
     expect(spoken.prose).not.toContain(NAME_ASK);
     expect(spoken.bubbles.join('\n')).not.toContain(NAME_ASK);
     expect(spoken.body).not.toContain(NAME_ASK);
-    expect(JSON.stringify(errors)).toMatch(/kids_name_again_empty|repeated child-name question/);
+    expect(JSON.stringify(errors)).toMatch(
+      /last other model also returned only the repeated child-name question/,
+    );
   } finally {
     spy.mockRestore();
   }

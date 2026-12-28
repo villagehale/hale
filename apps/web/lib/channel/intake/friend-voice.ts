@@ -1,5 +1,12 @@
 import type { AgentClient, LaneConfig } from '@hale/agent';
-import { BEDROCK_FAILOVER_TIMEOUT_MS, HAIKU_MODEL, SPARSE_CACHE_TTL, pickLane } from '@hale/agent';
+import {
+  BEDROCK_FAILOVER_TIMEOUT_MS,
+  HAIKU_MODEL,
+  SPARSE_CACHE_TTL,
+  pickLane,
+  resolveBedrockFailoverModel,
+  resolveTaskFallback,
+} from '@hale/agent';
 import { z } from 'zod';
 import {
   FIND_TIME_OF_DAY,
@@ -37,6 +44,7 @@ import { asHandsetReads, linksOutside, noteLinkGate } from '~/lib/format/link-sh
 import { isWithinQuietHours } from '~/lib/loop/prefs';
 import { findInventedFacts } from '~/lib/loop/voice/facts-lint';
 import { postOpsSlack } from '~/lib/monitoring/ops-slack';
+import { budgetedAnthropic } from '~/lib/pipeline/client';
 import { StructuredOutputError, forceToolJson, llmTransport } from '~/lib/pipeline/structured';
 import { addDaysToKey, dayKeyIn } from '~/lib/plan/spine';
 import type { RateLimiter } from '~/lib/rate-limit/limiter';
@@ -565,6 +573,11 @@ export interface FriendComposeOptions {
   prompt?: 'full' | 'short';
   /** After a timeout: Haiku, thinking off, a short answer. Still the model. */
   fast?: boolean;
+  /**
+   * Last write after Gemini kept returning only the repeated child-name
+   * question. The parent-reply Bedrock failover model writes this one.
+   */
+  fallback?: boolean;
   /** Stops the hung call when the attempt budget runs out. */
   signal?: AbortSignal;
 }
@@ -4015,6 +4028,8 @@ export async function speakFriend(
    * question. The model writes the continuation. Code does not.
    */
   let kidsNameAgainEmptyRetries = 2;
+  /** The last other-model write already ran. A later empty remainder does not ask Gemini again. */
+  let kidsNameAgainFallbackUsed = false;
 
   const cardRides = (step: FriendStep): boolean =>
     typeof options.linkFollows === 'function'
@@ -4033,6 +4048,11 @@ export async function speakFriend(
     sendFlagged = false,
     /** A timeout's one faster pass. It does not start another hang of the same size. */
     fast = false,
+    /**
+     * Gemini already spent the bounded name-ask retries. This pass is the
+     * parent-reply Bedrock failover model.
+     */
+    fallback = false,
   ): Promise<
     | {
         prose: string;
@@ -4086,6 +4106,7 @@ export async function speakFriend(
             prompt,
             signal: controller.signal,
             ...(fast ? { fast: true } : {}),
+            ...(fallback ? { fallback: true } : {}),
           }),
           outerMs,
           () => controller.abort(),
@@ -4255,11 +4276,33 @@ export async function speakFriend(
               true,
               sendFlagged,
               fast,
+              fallback,
+            );
+          }
+          if (!fallback) {
+            console.error(
+              { reason: 'kids_name_again_empty', step: input.step, prompt },
+              'onboarding-friend: repeated child-name question was the whole draft after bounded retries',
+            );
+            kidsNameAgainFallbackUsed = true;
+            return attempt(
+              'short',
+              {
+                ...input,
+                retry: {
+                  draft: composed.reply.trim(),
+                  problem: retryProblem('kids_name_again', undefined, input),
+                },
+              },
+              true,
+              sendFlagged,
+              false,
+              true,
             );
           }
           console.error(
-            { reason: 'kids_name_again_empty', step: input.step, prompt },
-            'onboarding-friend: repeated child-name question was the whole draft after bounded retries',
+            { reason: 'kids_name_again_empty', step: input.step, prompt, fallback: true },
+            'onboarding-friend: last other model also returned only the repeated child-name question',
           );
           return { fail: 'unusable', capture };
         } else {
@@ -4787,7 +4830,7 @@ export async function speakFriend(
         placeInPlay(input) &&
         options.attemptTimeoutMs == null
       ) {
-        return attempt(prompt, { ...input, placeSkipped: true }, last, sendFlagged, fast);
+        return attempt(prompt, { ...input, placeSkipped: true }, last, sendFlagged, fast, fallback);
       }
       noteRefusal(
         {
@@ -4870,6 +4913,8 @@ export async function speakFriend(
     priorRetry: FriendVoiceInput['retry'],
   ) => {
     if (!threadOnboardingV2Enabled() || reason !== 'unusable') return failed(reason, capture);
+    // Bedrock already wrote the last attempt. Another Gemini pass is not that last model.
+    if (kidsNameAgainFallbackUsed) return failed(reason, capture);
     const told = priorRetry?.problem?.trim() ?? '';
     const problem = told
       ? `${told} The last draft was not sent. Write one reply that passes.`
@@ -6101,18 +6146,77 @@ export function parseReplyTool(raw: unknown): FriendComposed {
   return composedFromReply(replySchema.parse(raw));
 }
 
-export function createFriendVoiceComposer(client: AgentClient | null): FriendVoiceComposer {
+/**
+ * The parent_reply peer. A configured Bedrock fallback wins; otherwise the
+ * same Sonnet profile Gemini already fails over to.
+ */
+function parentReplyBedrockFallbackClient(): AgentClient {
+  const configured = resolveTaskFallback('parent_reply');
+  const model =
+    configured?.provider === 'bedrock' && configured.model
+      ? configured.model
+      : resolveBedrockFailoverModel();
+  return budgetedAnthropic(
+    { timeout: BEDROCK_FAILOVER_TIMEOUT_MS, maxRetries: 0 },
+    {
+      stage: 'onboarding',
+      taskClass: 'parent_reply',
+      env: {
+        ...process.env,
+        MODEL_ROUTE_PARENT_REPLY: `bedrock:${model}`,
+      },
+      failover: false,
+    },
+  ) as unknown as AgentClient;
+}
+
+export function createFriendVoiceComposer(
+  client: AgentClient | null,
+  fallbackClient?: AgentClient | null,
+): FriendVoiceComposer {
   let lastAppend: IntakeAppendRequest | null = null;
+  let cachedFallback: AgentClient | null | undefined = fallbackClient;
   return {
     lastAppendRequest: () => lastAppend,
     async compose(input, options) {
-      if (!client) throw new Error('onboarding-friend: voice_unavailable');
+      const fallback = options?.fallback === true;
+      let active = client;
+      if (fallback) {
+        try {
+          if (cachedFallback === undefined) cachedFallback = parentReplyBedrockFallbackClient();
+          active = cachedFallback;
+        } catch (err) {
+          console.error(
+            {
+              reason: 'kids_name_again_fallback_unavailable',
+              err: err instanceof Error ? err.message : 'unknown',
+            },
+            'onboarding-friend: another model cannot write the continuation',
+          );
+          throw err;
+        }
+      }
+      if (!active) {
+        if (fallback) {
+          console.error(
+            { reason: 'kids_name_again_fallback_unavailable' },
+            'onboarding-friend: another model cannot write the continuation',
+          );
+        }
+        throw new Error(
+          fallback
+            ? 'onboarding-friend: fallback_unavailable'
+            : 'onboarding-friend: voice_unavailable',
+        );
+      }
       const short = options?.prompt === 'short';
       const { skill, extras } = await friendComposePrompt(input, short);
       // Annotated: a ternary with pickLane widens `model` to string, which is not a lane.
-      const lane: LaneConfig = options?.fast
-        ? { model: HAIKU_MODEL, thinking: 'disabled', effort: 'low' }
-        : pickLane(skill.meta.task);
+      // The last other-model pass stays on that model's own lane, not the timeout Haiku pass.
+      const lane: LaneConfig =
+        options?.fast && !fallback
+          ? { model: HAIKU_MODEL, thinking: 'disabled', effort: 'low' }
+          : pickLane(skill.meta.task);
       const current = friendVoiceContext(input);
       const currentJson = JSON.stringify(current);
       const append = intakeAppendPromptEnabled()
@@ -6131,7 +6235,7 @@ export function createFriendVoiceComposer(client: AgentClient | null): FriendVoi
           }
         : null;
       const { value } = await forceToolJson({
-        client,
+        client: active,
         lane,
         system: skill.instructions,
         systemExtras: extras,
@@ -6152,7 +6256,7 @@ export function createFriendVoiceComposer(client: AgentClient | null): FriendVoi
             : 'Return the onboarding reply and any facts the parent just gave.',
         inputJsonSchema: await friendReplySchemaForTurn(input),
         schema: replySchema,
-        maxTokens: options?.fast ? 800 : onboardingReplyMaxTokens(),
+        maxTokens: options?.fast && !fallback ? 800 : onboardingReplyMaxTokens(),
         transport: llmTransport(),
         signal: options?.signal,
       });
