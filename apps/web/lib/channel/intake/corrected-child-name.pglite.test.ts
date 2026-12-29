@@ -124,7 +124,14 @@ async function walk(options: { sibling: boolean }) {
             asks: true,
             capture: {
               ...EMPTY_ONBOARDING_CAPTURE,
-              children: [{ name: 'Ada', ageMonths: 84, agePrecision: 'years' as const }],
+              children: [
+                {
+                  name: 'Ada',
+                  ageMonths: 84,
+                  agePrecision: 'years' as const,
+                  corrects: 'Maya',
+                },
+              ],
               language: 'en' as const,
             },
           });
@@ -195,4 +202,116 @@ it('stores a corrected child name and uses it on the next turn', async () => {
 
 it('stores the correction when the new name already belongs to the other child', async () => {
   await walk({ sibling: true });
+});
+
+/**
+ * A same-age name that is not a correction must leave the stored child alone.
+ * The fixture is the model's reading: a new name at Maya's age, and no `corrects`.
+ */
+async function storedNameAfter(reading: {
+  words: string;
+  name: string;
+}): Promise<(string | null)[]> {
+  const finder: ActivityFinder = {
+    async find() {
+      return { found: false, reason: 'no_picks' };
+    },
+  };
+  const transport = new FakeTransport();
+  const deps: IntakeDeps = {
+    transport,
+    threadMessage: async () => 'conv-1',
+    openQuestions: fakeNoOpenQuestions,
+    extractor: new FakeExtractor([EMPTY]),
+    intentReader: new FakeIntentReader([
+      { intent: 'assent', verbatim: 'yes', interpretation: 'plain yes' },
+    ]),
+    radar: {
+      async compose() {
+        throw new Error('radar catalog');
+      },
+    },
+    answerComposer: fakeSilentAnswerComposer,
+    identityAsk: new FakeIdentityAsk(),
+    limiter: new FakeRateLimiter(() => NOW.getTime()),
+    weekFinder: finder,
+    friendVoice: {
+      async compose(input: FriendVoiceInput) {
+        const words = input.parentWords.trim();
+        if (words === 'Toronto, Maya is 7') {
+          return withModelFields(input, {
+            reply: 'Maya is 7, in Toronto.\n\nWant me to keep going?',
+            asks: true,
+            capture: {
+              ...EMPTY_ONBOARDING_CAPTURE,
+              city: 'Toronto',
+              children: [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' as const }],
+              language: 'en' as const,
+            },
+          });
+        }
+        if (words === 'Alex') {
+          return withModelFields(input, {
+            reply: 'Thanks, Alex.\n\nWant me to keep going?',
+            asks: true,
+            capture: {
+              ...EMPTY_ONBOARDING_CAPTURE,
+              parentName: 'Alex',
+              language: 'en' as const,
+            },
+          });
+        }
+        if (words === reading.words) {
+          return withModelFields(input, {
+            reply: 'Thanks.\n\nWant me to keep going?',
+            asks: true,
+            capture: {
+              ...EMPTY_ONBOARDING_CAPTURE,
+              children: [{ name: reading.name, ageMonths: 84, agePrecision: 'years' as const }],
+              language: 'en' as const,
+            },
+          });
+        }
+        return withModelFields(input, {
+          reply: 'Hey. What city are you in, and how old are the kids?',
+          asks: true,
+          capture: {
+            ...EMPTY_ONBOARDING_CAPTURE,
+            language: 'en' as const,
+          },
+        });
+      },
+    },
+    now: NOW,
+  };
+  let sequence = 0;
+  const say = (body: string) => {
+    sequence += 1;
+    const inbound: InboundMessage = transport.inbound(PHONE, body, {
+      providerId: `guard-${reading.name}-${sequence}`,
+      receivedAt: new Date(NOW.getTime() + sequence * 60_000),
+    });
+    return handleInboundSms(db.database, inbound, { ...deps, now: new Date(NOW) });
+  };
+  await say('Hey Hale');
+  await say('Toronto, Maya is 7');
+  await say('Alex');
+  await say(reading.words);
+  const stored = await db.database.select({ name: schema.children.name }).from(schema.children);
+  return stored.map((row) => row.name);
+}
+
+it('keeps the stored child when a same-age sibling, twin, friend, cousin, or nickname is named', async () => {
+  const readings = [
+    { words: 'I also have a 7-year-old daughter Ada.', name: 'Ada' },
+    { words: 'Maya has a twin named Zoe, also 7.', name: 'Zoe' },
+    { words: "Maya's friend Leo is 7 too.", name: 'Leo' },
+    { words: 'My cousin Nora is 7.', name: 'Nora' },
+    { words: 'We call Maya May.', name: 'May' },
+  ];
+  for (const reading of readings) {
+    await db.close();
+    db = await createTestDb();
+    expect(await storedNameAfter(reading)).toEqual(['Maya']);
+  }
 });
