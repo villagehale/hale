@@ -239,6 +239,12 @@ async function record() {
     speaksAsParent: value?.speaksAsParent,
     questionBeforeList: value?.questionBeforeList,
     connectorsOffered: value?.connectorsOffered,
+    scheduleRecorded: Array.isArray(value?.scheduleAdds) && value.scheduleAdds.length > 0,
+    ...(value?.asksHalePrice !== undefined ? { asksHalePrice: value.asksHalePrice } : {}),
+    ...(value?.deniesOpeningDate !== undefined
+      ? { deniesOpeningDate: value.deniesOpeningDate }
+      : {}),
+    ...(value?.saysNothing !== undefined ? { saysNothing: value.saysNothing } : {}),
   });
   for (const fixture of THREAD_V2_FIXTURES) {
     const drawCount = fixture.draws ?? 1;

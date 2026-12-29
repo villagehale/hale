@@ -5991,19 +5991,24 @@ function sentencesOf(text: string): string[] {
 /**
  * What the lit walk sends when a bubble is still past about 80 characters.
  * Sentence ends first. A sentence past the limit breaks at a pause, then a
- * word, never inside a name, a URL, or a number.
+ * word, never inside a name, a URL, or a number. A blank line the model wrote
+ * stays a bubble break, including when that bubble has no closing punctuation.
  */
 export function settleLitWalkReply(reply: string): { text: string; settled: boolean } {
   if (!threadOnboardingV2Enabled()) return { text: reply, settled: false };
-  const over = splitBlankLineBubbles(reply).some((bubble) => bubble.length > LIT_WALK_BUBBLE_MAX);
+  const bubbles = splitBlankLineBubbles(reply);
+  const over = bubbles.some((bubble) => bubble.length > LIT_WALK_BUBBLE_MAX);
   if (!over) return { text: reply, settled: false };
   // A sentence past about 80 breaks at a pause the model already wrote. A
   // sentence with no such pause stays whole through 120, then breaks at a space.
-  return {
-    text:
-      prefixSentencesToBubbles(reply, LIT_WALK_BUBBLE_MAX, 8, KAT_BUBBLE_HOLD) ?? reply,
-    settled: true,
-  };
+  // Pack each bubble on its own so a missing period does not glue the next bubble.
+  const packed = bubbles.flatMap((bubble) => {
+    if (bubble.length <= LIT_WALK_BUBBLE_MAX) return [bubble];
+    const settled =
+      prefixSentencesToBubbles(bubble, LIT_WALK_BUBBLE_MAX, 8, KAT_BUBBLE_HOLD) ?? bubble;
+    return splitBlankLineBubbles(settled);
+  });
+  return { text: packed.join('\n\n'), settled: true };
 }
 
 /**

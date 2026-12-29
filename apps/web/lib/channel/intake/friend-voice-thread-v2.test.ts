@@ -484,6 +484,49 @@ describe('lit: the judge on the one-link ask', () => {
     expect(settled.text.replace(/\s+/g, ' ').trim()).toBe(venue);
   });
 
+  it('keeps a bubble that ends without a period separate from the next bubble', () => {
+    lit();
+    const line =
+      '{"name":"Young Artist","ageFit":"Age at least 6 yrs but less than 13 yrs","when":"Saturdays 9:30 AM - 10:30 AM","venue":"Jenner Jean-Marie Community Centre","price":"$63.72","openings":7,"misses":["price"],"ref":"link-3a0041"}';
+    const reply =
+      'Nothing fits under $20 for Saturday mornings in the east end.\n\nClosest is Young Artist at Jenner Jean-Marie, Sat 9:30-10:30 AM, $63.72 [link-3a0041]\n\nWould another day or a higher budget work for Ada?';
+    const middle = reply.split('\n\n')[1] ?? '';
+    expect(middle.length).toBeGreaterThan(80);
+    expect(middle.endsWith('.')).toBe(false);
+    const settled = settleLitWalkReply(reply);
+    expect(settled.settled).toBe(true);
+    expect(settled.text).not.toMatch(/\[link-3a0041\] Would/u);
+    const bubbles = settled.text.split('\n\n');
+    expect(bubbles.some((bubble) => bubble.startsWith('Would another day'))).toBe(true);
+    expect(bubbles.every((bubble) => bubble.length <= 120)).toBe(true);
+    const retry =
+      'Nothing came up under $20 for Saturday mornings in the east end.\n\nClosest is Young Artist at Jenner Jean-Marie, Sat 9:30–10:30 AM, $63.72 [link-3a0041]\n\nWant to look at another day or a higher budget?';
+    const settledRetry = settleLitWalkReply(retry);
+    expect(settledRetry.text).not.toMatch(/\[link-3a0041\] Want/u);
+    expect(settledRetry.text.split('\n\n').some((bubble) => bubble.startsWith('Want to look'))).toBe(
+      true,
+    );
+    const find = blank({
+      step: 'activities',
+      parentWords:
+        "Can you find a Saturday morning class for Ada, my 7-year-old, under $20? Just looking, don't sign her up.",
+      children: [{ name: 'Ada', ageMonths: 84 }],
+      ageMonths: [84],
+      agesLabel: 'Ada, 7',
+      placeLabel: 'Toronto',
+      findLines: [line],
+      search: { ran: true, empty: true },
+    });
+    expect(
+      judgeFriendReply(settled.text, find, {
+        lengthSettled: true,
+        parentAsked: true,
+        saysNothing: true,
+        asksHalePrice: false,
+      }),
+    ).toEqual({ ok: true });
+  });
+
   it('sends an answer to their question without the connect ask', () => {
     lit();
     const asked = blank({
