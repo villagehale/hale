@@ -1,0 +1,46 @@
+{
+  "value": {
+    "findArea": "east end",
+    "arguedName": false,
+    "findMaxPrice": 20,
+    "findTimeOfDay": "morning",
+    "ageGiven": true,
+    "childName": "Ada",
+    "findDay": "saturday",
+    "reasked": false,
+    "claimsSaved": false,
+    "saysNothing": true,
+    "asksKidsName": false,
+    "connectorsOffered": [],
+    "reply": "Nothing under $20 came up for Saturday mornings in the east end.\n\nYoung Artist at Jenner Jean-Marie, Sat 9:30 AM, $63.72 [link-3a0041]\n\nWant to try another day or a higher budget?",
+    "signupPage": "",
+    "parentNameMisfiled": false,
+    "asksActivities": false,
+    "dueDate": null,
+    "joinPointer": null,
+    "expecting": false,
+    "findWindow": "saturday",
+    "wantsLinks": false,
+    "asks": true,
+    "stillAsksAge": false,
+    "signupAsk": false,
+    "children": [
+      {
+        "agePrecision": "years",
+        "name": "Ada",
+        "theirs": true,
+        "ageMonths": 84
+      }
+    ],
+    "nameArgument": null,
+    "parentQuestion": false,
+    "deniesCapability": false
+  },
+  "latencyMs": 13198,
+  "usage": {
+    "input_tokens": 8794,
+    "output_tokens": 1740,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}
