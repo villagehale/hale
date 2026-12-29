@@ -2004,7 +2004,7 @@ describe('friend voice onboarding', () => {
     expect(bodies.join('\n').match(/[?？]/g) ?? []).toHaveLength(1);
   });
 
-  it('holds the ages question until a slow week find lands, then sends one burst', async () => {
+  it('waits for a slow week find and sends the pick with the ages question', async () => {
     vi.stubEnv('FIRST_TEXT_CITY_AGES_ENABLED', 'true');
     let started = false;
     let release: () => void = () => {};
@@ -2054,13 +2054,12 @@ describe('friend voice onboarding', () => {
     await vi.waitUntil(() => pending.length > 0);
     expect(transport.bodies().join('\n')).not.toContain(url);
     pending.shift()?.();
-    await Promise.resolve();
-    await Promise.resolve();
+    await vi.waitUntil(() => started);
+    expect(transport.bodies().join('\n')).not.toContain('How old are your kids?');
     expect(typing.length).toBeGreaterThan(0);
     expect(transport.bodies().join('\n')).not.toContain(url);
     expect(transport.bodies().join('\n')).not.toContain('How old are your kids?');
     expect(transport.bodies().join('\n')).not.toMatch(/I'll look|look for next/);
-    await vi.waitUntil(() => started);
     release();
     const opened = await done;
     expect(opened.status).toBe('first_touch');
@@ -2070,7 +2069,7 @@ describe('friend voice onboarding', () => {
     const urlAt = transport.bodies().indexOf(url);
     expect(agesAt).toBeGreaterThanOrEqual(0);
     expect(urlAt).toBeGreaterThanOrEqual(0);
-    expect(agesAt).toBeGreaterThan(urlAt);
+    expect(urlAt).toBeLessThan(agesAt);
   });
 
   it('answers a slow find turn once, and does not repeat a class already sent', async () => {

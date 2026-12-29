@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_ATksa9bgKPu5xdIPyanm4Q4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I can't phone the pool - I can watch the registration morning and text you before it opens.",
+        "citations": null,
+        "_gemini_signature": "EoYKCoMKAVjVB3sxMPwSR8HDqN9LlnAEhesV7MKNKmiY21fliAN925rEU/F4vK+XSP3UBdPqEQVCjdyfGQlB6KpggWaBQlaYCsitbWITk4ahgtACUkmSIXMrsp0cDmeCE1M9XJRNh9rmejiQV71MK3GQ7r0T8n4EJNvHcT+MRYM6NX1hcUcLTfZpJkpFppS2EBUs+DyDe2+uxtQxhLOudYqnlNhEMy8/zNswLkDPzWB7bjUHYlKdcE6/QhQndIYKDkndn/WfGKZ/HiV7TDyV1t8o2ovLq9lJ4+CHGwkYS4G3rt4BD9xcI4NGr6+xkQPvblh0hUy+LIlB/zQmeWg7o0GCQYI1EFYM/43nCHQA1sP2XY/q1XrJGtCCO5px06orM9maWt+IWb22VTwOS77NPaYtG/GalfInj4dFbyqrEa6tVmCAjr6sOqMLBu+XASov4MXCqlc9CW3w0++/3J1HFKSL0E1djaQDTsXfStyGV77/CnlhnpXsZ86BmDMM6w0zvxXsR649gX4UUFehwC4YELox6sb5Cn5ZoQp3MOQ23nhH82ROhuuCvBzWVWpbRh6wl3rNkjdSKvpioyAD2kPl6TM1JBtpDNegWc+gpZFKlxCoIlGhfO/RNqry7io8Np/2rTEresg7Ukl2ECS4TTYI+S7PYy2oqe6gWYujAVgoPLg9H5MIiQfEDwmvkdEOJXuEJBN+YixKTViWyqSOmlFvb3P/bZXBiiBiM7sesdkXzcwRT5Z8lX4os5vnUKNLaowGZgFVvR1iRvsPfOjxBeIF0ZKkrp3C6nBl25P43K0j6FSSfwEWpPs++7xIZ+zbTodCWK3LFSWm4m8T0ctK1sY0hQ5O3nOwYLIAJF5rWNHrUPevmsUfUc/GBGB3kBfS3/YQuA4CNFqiaOXOAujBWPqfq3ZGBbG0U84QrtWwEEQAYd6Bbhfw8Q1hT0hhu9jWHKhJE+2dy6cL6qz2RKScC6ZUVJZ48RAPC3DirA7cMoVFih4N8JJ5F0tSwW2qd5momITjRA5SbnkgXTnOAuDvufiPmo07DOZul16x+2tVIcnGmUnLmeTa3v4Maq5/ERh8jeZmHY7IVT8j8lpsFGAVwljofPyB98IS+usEIZDwzzhhw3ZsUJ2XPYrs1FcFrK3s0pPBOayGPYRX0C7XMEhWFuOc0crq/Zs9UDFUEZgCznzjkXC+x0ip1SJclxmWq8N+L2cZRcA20lMKWOth5VtJboNqDVqAKYEfA/Am2A6cmOhmNWo4V6di//LqiGT4YwGha74wDE1PjLPxVzqTtpjmjPuLuBXxzckquGDF46a5y+qEWH4uC7ZFeSK/XuRPGmDwJIepXEtvW+CCpxuERmyLG8Vqsph16vNnl1gRyOYQMh4VWId1tROcf/rsXfm6rgWz5HXQij+Aj1ymwwHrH3JaYXNDSNmHrmExRFww8pCPgdUvzp+9tZGWIAYjPAFuPU4PRdl2neYLrzw8jc9e9en2nPS9+ZlK8acOvnv+T3QhnemQcZT+JMWCJ2FaVAcD00qaSwfjTrQD9JlINAuYgSTISjkHklOpeflhM2TVgUL2AulIqXHkb8vJihYVWxpMM6DBebTurf/w9PQ7JkmsiFq7CKo6Uxxm4+vnuYFEeLxUbVQNdHQtNDFkxpmcUXpXn2fEGX3Crd8K1ImLQaJAmJn/7ND94JvHhmBqDTIVJfo5aucZRUy8BbKi6rcBEmk="
+      }
+    ],
+    "usage": {
+      "input_tokens": 15775,
+      "output_tokens": 302,
+      "candidate_tokens": 22,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

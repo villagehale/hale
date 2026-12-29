@@ -1,0 +1,28 @@
+{
+  "value": {
+    "asks": true,
+    "children": [
+      {
+        "name": "True"
+      }
+    ],
+    "claimsSaved": false,
+    "language": "en",
+    "placeReacted": false,
+    "connectorsOffered": [],
+    "reasked": false,
+    "stillAsksAge": false,
+    "arguedName": false,
+    "reply": "Got it, True.\n\nWhat should I call you?",
+    "parentQuestion": false,
+    "joinPointer": null,
+    "expecting": false
+  },
+  "latencyMs": 3763,
+  "usage": {
+    "input_tokens": 6282,
+    "output_tokens": 798,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

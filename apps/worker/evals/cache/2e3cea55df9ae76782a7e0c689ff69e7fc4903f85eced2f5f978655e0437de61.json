@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_NxQsa_aMJafJ0_gPwOanuAk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "You've got Cedarvale Park on Saturday at 10am for soccer practice. If you want another outdoor spot, Riverdale Farm is a free outdoor farm on Sun, Aug 9. [link-b8b9f6]",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2088,
+      "output_tokens": 628,
+      "candidate_tokens": 51,
+      "cache_read_input_tokens": 17274,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 3514
+}

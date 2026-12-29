@@ -1,0 +1,43 @@
+{
+  "response": {
+    "id": "msg_gem_Zj8sa-75Ar_bytMPgNjbgQk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_3590747380990872793",
+        "name": "lookup_week",
+        "input": {
+          "date": "2026-12-05"
+        },
+        "_gemini_signature": "EoUHCoIHAVjVB3v9jBlG667s+JhYijPhf6AGMyJTi5lpda4KjaE4xv4Dr+JA4OypgGWO/YJL5cuEGvIt3Yl5nTNQl7sfWYlQlpPRkc/H9aqCNObh9lz5wH7Og+rRtXYurwBqJXFZcV3BGcZSaJRAfhtjN8G6NAqbsYRUUBZXc0VivpBrJ9N/4xvAKS0tXCnLgjmB9QIKZLsIu/HsWYzkc81rHLNHoZtZqF0UfADOrIHnYannRdRrS4dc1wQX2XTOjHGSbdXcWaCf4fzy9BqeBUboqKisGxhvNoLYUeaa3A7b0/4Mrd4EX6iO+ltUvCkQFa6PUjC0QsV2GVFnotpq/e7ppc4E2wM38T/y36QWvEQpqaDyB/1H1OiQiJ3Z8Rv+A0Ui0xDPXBdaVeQQy/dHPtjWpqLnzavSm+1ElJfTGtWEBS4DEwdRm1+7WsL0pSVOBF55k+DZJDOaA9JPWnadFWNqMaTA3LXwrpo04lPUzqlyKvVk62JnC4PLQ8gOizrnaQYcvSGcUzicTwH7pwQbIEh6gMezl09jlI0dvlNm0LktphWv2P/eGEdlg8GyX3XgGjDlNRnYCq3pCE5KD1h6+zDwoZoSE099UFswGUjWajxiluu9dsi32ftvaBcVvyx1zD9JZlM2FiwpuuoqPHDJScjarZohUgCZavVUbkl8rz+AdIW22GIxl4caRJdGhgGGokFz5L2tekNS/wihLtocC/VeiKpOqPR/QBjwBMUZLs52s6kgSXkK8xBUhUeQVI3A1PBn5X+3XUIr598Re9V2IKrJ/i7qUUupeOC9FFh4d7No7Hm22x44B60c5hcbH2f6KkaxWr53W+T/Hp48+SxepGIN42lydBC8yB6bTTzu0r9gFvFbHS5Z7b5CuvRxPvl1sjd+lKWwrfjLAEwzg085gJC3ERKjs2X4l+MywFbuzwRo5mltsQUE0QYeDXPzgz49WDN6iOdQDH04rAb3ya8wE69uQEDQRvhblgJWTL6HJHq3CnNA7VbqXHqz7oT5qDrWpd6NhDfddvmhVBFWGZQaKGJq+o2CVe15NlbD/UT495RlegJuoDWRi9qcbYRoDmR6lHG7W05fKflq9rc7G4WMpxk+GqQUdXQh3W/fhqIJpAwhORPYEae/Lk7vbKfpFVikv7khiV86NbtDbHjTvVPGd/CHIFmKLGR7q7kV5cvN/4cNhtBOUX88jg=="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_3590747380990871528",
+        "name": "search_village",
+        "input": {
+          "date": "2026-12-05",
+          "window": "Saturday",
+          "query": "indoors toddler"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2313,
+      "output_tokens": 281,
+      "candidate_tokens": 69,
+      "cache_read_input_tokens": 16667,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2637
+}

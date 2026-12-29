@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply directly gives the single best event fitting both children (mentioning Mina and Jonah), includes the day and time, attaches the link, avoids the soccer pick, and doesn't re-prompt for Gmail/calendar/chat setup.",
+    "score": 5
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "value": {
+    "joinPointer": null,
+    "asks": true,
+    "reply": "I can set a weekly reminder for Swim at the rec centre on Saturdays at 10:00 — does that work?",
+    "language": "en",
+    "connectorsOffered": [],
+    "parentQuestion": false,
+    "handOff": null,
+    "claimsSaved": false
+  },
+  "latencyMs": 3467,
+  "usage": {
+    "input_tokens": 9461,
+    "output_tokens": 668,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

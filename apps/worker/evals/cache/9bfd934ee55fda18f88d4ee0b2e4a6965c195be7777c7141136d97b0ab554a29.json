@@ -1,0 +1,44 @@
+{
+  "response": {
+    "id": "msg_gem_Ns0ra5elK5z_ytMP8MiH4AE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_13641459186055143360",
+        "name": "get_framework_guidance",
+        "input": {
+          "ageMonths": 5,
+          "stage": "newborn"
+        },
+        "_gemini_signature": "EvwFCvkFAVjVB3tGadjfpXfHyojb4H9bOCyA6JQm3wd/ISYjnNj/KQg4xGxwOxZgmLy4AOVqyhQisC7tkxQr3kPZ2bAIbJao+tmznKE0mBp1wbIib7j3B9qR/QNGk0w3kN/Oyf8mIEq5R4vaOi2Yr35uhQz3sn0EhEsHxg9gcWoX/1AmvYZgZcm40pJRV1wJ5bT3z+sVdBN8ls2Zz4F6J5P0+Z23UObbWBggsFwdAUxQRWs6KwdPRd1Hvvh1Vv/oIEHJ57DD0N+LbX7352hhDF+5ZDf7FK/UA17fYUmdgutvwTzvH1e/C6kEljkCFzqD9JkC13ItyWltGy5xnxci8EOKn+CIX1VpT6shlNyCG+fKXJdLFx4Kk5JnRGA+nChWasg0Z4ieiS06uh5VZZuZ/0zN/lrN9J4lhXwvO2hGKc82d+iR4WgjDqwqoOiwvTTo3Y9+IiSxIKPZypAIIz2Qa15dKg8TVSZ+nd8rgz0tEFq3jKlbbSD3b1j4uWmXvakGvJ9fdVsYlo6b6spHwCf5w/lcUlwRowcp+zli8L/QOjFEmYkH1JxbwgvglQgSlYKYo4ylhO09QSN3XuNvN7Gp7abGZKgxlRlmHjigueq9z91KRA/HLIu+3RZJO8ZOHVGJAeau8DUm/YxgOt8+VMDH6gRPCIi0Vdyfnhq7bahCEQxvhr+weNia0DJDq32HlFP43yJcbnjVHb/VAcDXulotIrSl1CLqSoovkLBHOXw9bIDWc4KdkNkvdIKcTsAaLfYgVfsV/zy413bHDwL/OgIzYs6YjJppUiiW/G5uzaxOtJ2Sz9RawpuMz3Rv/krKTg1IsfgeRQZ4/tOC8YnmwP0hVHAB0poyFIAOdhW6Y7n/V1DXM1G9Sj5iAP4OThB/tocVlX7GA7J7w6AoqkL0YEIj3cXnyq8KDaWLD15MqDMT3FEJ5cfU0eHwDD3cHKAGTZXsZHUEHsZ6wyRDF5GT6UD6vqla9nKOg00zvzZtk7NgBU4aXxsjID92qn1MHFIvPZ4="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_13641459186055141589",
+        "name": "offer_full_plan",
+        "input": {
+          "childId": "kid-theo",
+          "offer": "Want me to send the full plan?",
+          "topic": "starting solids"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 18664,
+      "output_tokens": 241,
+      "candidate_tokens": 70,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1602
+}

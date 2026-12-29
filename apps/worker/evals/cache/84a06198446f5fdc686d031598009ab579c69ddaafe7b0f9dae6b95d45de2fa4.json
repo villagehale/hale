@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_xL4ra5voNdvBxdIPpfO40A0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "周日下午2点在 Danforth Library 有 Toddler music circle，室内的，适合1到3岁宝宝，免费参加。[link-60f088]",
+        "citations": null,
+        "_gemini_signature": "EvIHCu8HAVjVB3uUgL9EVkinwZLAlDjMBK6AtvD/oRJ134CflzXXlebXNzG0ImSetnRQ+/T9VcDA74k6WPbGpeFm1sIFeSoUTAXrYpNYQJ7iIJT97hDmr5PBN4pdGhifoCz7+Lkq22S6nBsu0byiciFoPwQEftB+t8r+GTA6O/02GOdkPWmI69Ps8KLjJel/GB9MT7gYqcw7g0hDc6FPqyzjgiK4HGwrX6qUh2GtsLxch6Rrwr/EK+D4msxtyxyJawD6n0a580SSxjdQnrFyVcudcurkCT5kyZN54d4ycrdiNeRUcENLB8ZuEQd5FPQNJV5y6MECEQq0SdNFdm21pjsep3/Hi3a163eFK9Sn8J+txT2psVckURAwPJsgZcpOMEj/hQVc4USNDAQC/Df5v3M4ghOHWBbWSrJIPskc+dOBmk6PwV6kqNt5lcswUi0sZj5OiNuPmaPEuKqpNBQJloFF0PjMfX2CuDaYml9iGsfpgDNcc6XEYPCzDWay6xhsAFhWfZTr0VInP4OT+Ie/jU68WU8VEmpNUroTRWwdrsJuvccncxm4DU+wrLenLzM6B8+lY10Sn72ny7pi75pX5gYyX7L2xvFSyxCVEiwmsBl9bNMui8PQarMDFLdoi/rsa/U+nXkXb2MFRLbLOJECWovIr63GEY0emR7GII2Do4B8Fg7lpCH7FhrmVjQncvyhqcSCz3K0wjjox3yHApxtR55AVYOpACfxiZS5jVqwHw42aEike6KsnlWwQKXMyFX6e3nU7hhxuDC2WQkMUh1DqC/T2QSz4AG0q1OKFthd32LlETNNrWrG0i67+dE3Z2JIPtPWfS6dqO0wrIxqyq/T4YcrrvDfkgKzpBeaFxv/44FN7LsBhmRp04Rooe/WUdSHComSxSNdUsL3pXRCMK1P8C4S8N1615qYSRahoWUMX9hOHbYFOjlychE/z4/zkPkHb0KICyydjdEqEl4Di31+YZ4RVAvFh9wn3zYLGF+92hcWOs+f9jxzePmsc8mupDONhCxmIxuCOTsc7N4HyHReKiEKdFmSt/cgAYaZGHWMyx3SOVd5Tgw2jv9LsDrpd82R4ClFVQsBaS0dSyeodKs/HhE9JndU5vn6B5RH3pozpA218UJGHZxMty7JeNNFw0o/pPIdrSUwoFs3zgudZaGfICTV3KXjr8lNUSrm1Y1lAmONibEVEBLDFoq9CqWrq1hLO97neloiK2O4yKvtfESiOBGjIweThQkpnrcyJopm65MyySvMWISTlM7BD1k3OEsfrClWANBQ7ljhwDYK7o7y+YIQ27hTAo9c5QBKnyns4AjcM/9XMDp/fl+j3rCBSiXuYN/NKiQ="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2677,
+      "output_tokens": 291,
+      "candidate_tokens": 36,
+      "cache_read_input_tokens": 15906,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "value": {
+    "expecting": false,
+    "placeReacted": false,
+    "reply": "Got it, True. What should I call you?",
+    "connectorsOffered": [],
+    "parentQuestion": false,
+    "asks": true,
+    "reasked": false,
+    "children": [
+      {
+        "name": "True"
+      }
+    ],
+    "language": "en",
+    "arguedName": false,
+    "joinPointer": null,
+    "claimsSaved": false,
+    "stillAsksAge": false
+  },
+  "latencyMs": 3577,
+  "usage": {
+    "input_tokens": 6253,
+    "output_tokens": 778,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

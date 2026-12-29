@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_L8wra8-tCtP7wbUPkeLZ6Ac",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_7346228515514260307",
+        "name": "share_referral_link",
+        "input": {
+          "forward": "This is Hale — the text assistant that helps manage our family week and kids' activities."
+        },
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 18635,
+      "output_tokens": 389,
+      "candidate_tokens": 38,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 3141
+}

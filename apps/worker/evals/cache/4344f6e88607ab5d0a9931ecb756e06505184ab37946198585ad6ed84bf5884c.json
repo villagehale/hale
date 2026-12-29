@@ -1,0 +1,36 @@
+{
+  "response": {
+    "id": "msg_gem_GQ8sa7DzIOyC1sgP5pyjgQ8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_10682821335049620483",
+        "name": "propose_calendar_add",
+        "input": {
+          "weekday": "Saturday",
+          "endTime": "20:00",
+          "title": "Rink shift",
+          "startTime": "16:00",
+          "date": "2026-11-14"
+        },
+        "_gemini_signature": "ErUHCrIHAVjVB3vSah/yrgxW+fTD/rwfI2Ox8FPb9YWZL6mcv1Y4gn7JyvXp2KFCAWEFSPtwQQCAJqzJfIaXBF4aijFmho7Mrbp9A3HIXOa6WeF1iSXBqbAu1RAMLxNwub18J1H6GSvvacBJeqj6B9SYA/gtMnYu8ww+Gca6fFAsdFGa8uUffNZYCL55W7+b+ua+BqOGCCBV/Pil81xN9A9XzL1YL+ItQ4xyk5FhtoV6viya5KMowglgvTGWVZJ6ACepmmeKN6TOmYcuYffSBiakGTM2pkx32R6UfX2Zd2IQ9Fjx7wNFdF8V4/UqqAdBBo6IY+l979lht6oCqRumOJg6pRIqjfQTwr7M/BmoyZ0xRctdU8YQHfjvpJknxEdr4xuElMJ+y1x88iV73RGqJmlaEBwc1+NA1VvaRTB0isUvLtiVMePC8ggaEc3wdLiaeKRlwspphYYFJKAUUqVIKUXTP6uObW8gy4J3shPWH2x8FNJK90mhxkpXlBQrFIVafqctd0Lx0RsDZD9jQBdOgaXRzIBxNhek/+xeoDc8cIi5ICBq1O+bvAqz3/ZkPNxLVkEAg5W7fhsq+NOKIb66Vop5mjBDehJ0whb5HnRhAP6XJIUOhbB06flgKlFQxjbeMy+JdNIuKK6RyyQmSb9n0YButooZX1psriRyni+gOwEwu2TJk+//Gv90GxxG8ItCw4oEMDeKg6AnQeNUMi6GQEv3jMcHNGfioq6wO/j8U0NvIMmjdaCHsSyr29sU+lYaGC3Nrd3qgTn+II5Gy8MACe7IiH9RNq5yYJXi5d7f0CTCmxNstWYdFdokntt6Tk5QEOGJrmJ+DC1uy131ksdscheGBP8MQE63oXxOIdPcyp8gLZz/tX1/ixo4LHOU/y8LIh3oZ2bG7CsfDypJjLKfleY75X+imFy8MxHF2GzYDtjd+NL/ZoiyBUyalodRSqP/PG6I9YP9s0cXwlTeVSbKMf3pZNgvkhtffliEtKnjqUzmiJOJhuGDEMy8R/nLaYe858spY14Mz3b8vjunx8Ecz3qzvVj0ZRCpOJ/QzKZe97W0ZnauVbQqUhijOJwWNTDpwfXU4PUbCHkDvuHc8nXK9pU+TIluW/YyM1ZzHZrO+zxq729aZuauj6dqwYvKsl1ogFgswMNfpQRVS27Iu3rCkA/WqEWIYQse7JhmtQXjHBpgEVTnBzeeZl1w6iP82MxK5x3KObPBSYd6YZMyHr1kpRlOg3ls9KEPzP3i6sljUkBATrCLD4movw=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18148,
+      "output_tokens": 342,
+      "candidate_tokens": 67,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_h6ora9jEFIrNxdIP3bHv8QM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "You're welcome.",
+        "citations": null,
+        "_gemini_signature": "EogICoUIAVjVB3vgwI7VPxq7IdMsnQ41V41uH/6K8p0UahxNa1wIST0USDCn4T9OS0dMjlchoUkNWNKj++b5BRbizn0zWAcDkG+Vub4BwqHfFfp0vLO5zp+x3NJiO0CqLZBPla/MNGCRz6lUfGMU/wYLcTl1pE0S0/f8J7JBrtYX9tb5svYeCMIaQ91o8WKJZg9PCR1glpDchBowfJA6q6vZ1Hv+69tjhfj5ABdYQlQDXdxCKhkcWJy4M8KjXuITWPalAXpB+dttO5hlJJbceBf2FunKgYZj0/wT2LDQR3iQ4S8yspa4FWFDoNoJerL1vBbQBNZKiGleOyqsBZMeJMgQ/UBkBZSX901dQnNIVeo+yTzbvpH9w203u3rfaMe2f+1KEmNsutUb3aKvVVQpLLs38t8g2bv7ZQZdh0QisdAfuAPeEF4CzgWp+URHfILXuMhj65bjin+IV6SPhWBPXMZu2+3ZIZbj3mnYtdp7LR1czSJaroqCcOV9U8aBQC6sIqSEja7cX1UekIU9Jp7dnbYvQ9Yi6C9c3RgqCx8SOx2ygeo93BPPp9xq4OidQLxqHnsiYayMpmHPlWpOkzstwwtTlRPGt7VmeRBdKYoWqCG5xvRo8fWsVuIoQQApUBEZuD6eyNy0C8wWQIY36POvs0BVV/i02WpNwFooU7VYDtk9+kvMF9uj9ZzFC5QWjMNH2DXK53T4PkS5IrAaplnNNYhNN3IMz7XTeAcS+cgjTyNFQxiWdPfNk3ZtDO1wpKr+03wDieRR6Jf/ehRtiuOGBOICcMmqJcbQVciE3/c1bU9v5VloFeEKLmFh9jPxhO8L5KyTEueZCEmIiTpUHxRgydV/Gjhd9jasYBa99szZxK7xm77ZqtzxA6TUcP2jqs+XD871EXWYl7um9vpzXr2wpBeaNxSDznRcPkNMLvp3CAVfsqUJVOtT4lF3Erx86wxyaQMGxOXEG4n0lv/MyNO0wWdnk68v1/ha8CnrCol1zISrbF5BtZ3XRlDu6VCvb1U+UVcCvljTDObEkSm16HPFhYyoBgaFkdP9ncN3kd+WdNET0Q/1kKetK0S0EBLjc/5o8sGuD7Q5Hh/xkvIqtIUX3GWVphijZwKoz1PDBEIkltKyMQlkyYYhFD1iVP3peR/Q4YF4WQIm/Jw+R2W2ztzzIHCyIyKvXZ1oLjpBN1R8Zn+9wnhWibxV75q6vlGVnQsqQ9lAjbIswclCrAQWB81TmzQmmhjR9ZNUjTln402RUeLFJn+u+aSCcYPNokkC9beZA5NWPi5uP1HhO5/gYoy9Dq9QmkBBLXxddlBhW7SF/D5DV9sP+D+V1r4pG68iJWjMX1N5KyQJ9Wi7r5sYoOboFSMPoHJXngD1DxNO"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2263,
+      "output_tokens": 244,
+      "candidate_tokens": 6,
+      "cache_read_input_tokens": 15746,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

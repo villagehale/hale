@@ -1,0 +1,20 @@
+{
+  "value": {
+    "joinPointer": null,
+    "parentQuestion": false,
+    "questionAnswer": "",
+    "connectorsOffered": [],
+    "reply": "No problem.\n\nWant a reminder for Swim at the rec centre for Maya on Saturdays at 10:00?",
+    "stopAsking": false,
+    "claimsSaved": false,
+    "googleLater": true,
+    "asks": true
+  },
+  "latencyMs": 2296,
+  "usage": {
+    "input_tokens": 6857,
+    "output_tokens": 454,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

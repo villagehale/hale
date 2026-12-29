@@ -1,0 +1,45 @@
+{
+  "response": {
+    "id": "msg_gem_PUgsa9_dJa7j0_gP7Nua6As",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_16529844096111932137",
+        "name": "lookup_week",
+        "input": {
+          "dates": [
+            "2026-12-12",
+            "2026-12-13"
+          ]
+        },
+        "_gemini_signature": "Ep8HCpwHAVjVB3sVrHK/5pznrVlGg5e6amFuNrukoTSupW31of1hZtU+0Nk5Pw0OiklwBp6KBzaWpc9anWF4XAgD2aMn/8/9phBRvMQNmIPzJkHM6dy6Q1UXJk3c5uULQxXBh6hIsmqqzVkptNB/SCSrEE1rBZeADnGa/2GSKQ+VKT6qtXU4xc1lCmLn3jHdrD1ujuNYy51p8yiiqBZUhdm4E+n+k9uB+7rD+Vg80o3NDKbOfkNgtJJfGoLa9vajj0M/TtdAYFUmVW3J7HXAhdHrZ/ZuCYnJeaUY6nOPqhp8CIeRDRiLGInCVvazVoAu4VHidZyz1x4eShtglFh0y3FKIPuqtXPVXWGsnij9Bteg5Q7yFKDzrb0cnkmG/biRnY1nIH4wf3oHMoczlK4ZyYHrF6ZacE6ajRmQgHB0KOaItry9XEW8pb9lHfT/93Ru+77yeSwT4CFRzQW1vVxKsBaDwhnI65W88zDjgmlXO88dC6X/fAHNd8vxqkz2X3lUU7vfzsP/urh36IyGTrGLtGhRm+iAvChnrs7D87o5nOaPJy0I9mUXa1fgXNnJ2Xbb/AEKPDHIU6SglrMEf7SyMuNJktu3uIvPkDIWqWDfZXYFv2YcSR8PPY1TQ8lfqzK4ysWKc1lMymV+EQ522db9p5NKB/TSrrEdju/94qF4O0SDzFB2EOM5zisrorlBLb47VQlvGC4kmwFhc/iidFHjMrjOyOChBz15l8utnfgJWaUb47bsyHWpUn9K5bhtNWPoPTJoXHKLtjKcPPn6QyQgkuj99Imo14guoxVrzSccC1IW+X+tbAAdjhRjhiXGYip/ZnSrhEc0bYfIQ2Qd/BaXVXxrf2kueGklmATYKO2DIr/IrXkE9jIbkZ617IQkPjvzJ7aZjYI5TerfGpLfQ/u937Jtw5jyNtXqiYTdC2BuHIGwP1Me0KR3NdVk4VV+xnhR0xGTqNPPW2taImcX2CggBNLZsnweftEYnsh6M/Ofyt9ld/htcwRD44lx8/YVRviR7MIvSZTMlMIFfJNoWRXuCv6JfuRjhkcwya+//bl94pI0d10f0+aPuHxuJBWfOgUNKq5WGibLV+Zk34MJKXa7HRsyIx0i6rDpMk+yZpq5O2+/Nvn05McZBKZ6amuW8t8aprBNg/ymSrlhG+610XzbJdXcVAtF//b871E1YZb6MlfUg/6s4POOrbrrix9fmKyImPzTNPkQO9uGb1lM2DCxVTAX"
+      },
+      {
+        "type": "tool_use",
+        "id": "call_16529844096111935154",
+        "name": "search_village",
+        "input": {
+          "window": "this weekend",
+          "date": "2026-12-12"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 19121,
+      "output_tokens": 348,
+      "candidate_tokens": 75,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2416
+}

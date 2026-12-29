@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_PtEra_XfGMm9ytMPsuLp8Ac",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "It's not on this week's calendar, though I saw in an email from Harbour Art Studio on July 28 that Ada's art class is Fridays at 4:30. Want me to add it to this Friday?",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2096,
+      "output_tokens": 446,
+      "candidate_tokens": 51,
+      "cache_read_input_tokens": 17244,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 4274
+}

@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_h-Era-XlGaCLytMP9_-m8Ag",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_2208360342271817693",
+        "name": "search_village",
+        "input": {
+          "query": "parent-and-tot swim",
+          "date": "2026-12-02",
+          "window": "this week"
+        },
+        "_gemini_signature": "Eq0ICqoIAVjVB3s11eUVoYXtnMGM/LJPsXCOzE4YTWIL8xpykq6NDmHNxF8HBXvl9ZyBEcY1qVLU3gOuINzKOFhp/Mg3istH9GCyC4QNHoVEHbAxtPf2KI4UscwJKQUqHmn7T8f8OgYdeFCD4fjj4L+GPpu323/I2jJh4y5Mo9dQ8rq29We3ohxek2oQwl6zIdqFnNNxKOvMaPigqjNkdfgw3B8lkbhE62NGaR9ucf70hnl5N4D4IyM0tB/7PmgwpqOvb2nxWvrmBzV/uPBkPaeeuUTJlUBqrucyZrYeRvKzpfSBSyFB5Hoh1qtCRS2ZTmXj8QrcwJa1jYyRLS2yysR7dNmY5fdWPJCWcOdo4EY7T/xYHZV4tYNW3+0teP95YyRZ4PUw0Su0dsYCdk51B94Ngc1Wl6g8+a2TZkb5FnQp7CeBhLcOr1hpF8JMXQOHvb4yVG+rw+2t9Giz7BH1VrOaNC6sYYJprT5mZmbLdpy4pbIxPvgKN9JCFuOoLHAbKgbA9u7AMnxtyU3qa5+0wWDSBW7T64FLXyRgDtEa1btcf2POkrG5mbMW8d7fIH2QvgQG0pj59qxEH9/Aok/o/FF7/H1O8gnYZI6GEXH9bdmj1bJHLU0DJMxggE79U0X9PCXphbTeqey4qdGV/0E9lH4m8j8AjxOVcpyLl4AjtcazffdUF5GCU9l3EGnZtzTM16IZ75Uu7o4SRb5yX85xwNF6sft3/46wCwqWq2IKS+1c+MRKrUwHRukVO2NPhh6QTBeJreCq1KgDSernuD5Zv+yZK7yeGoQlqWzLXG/WOk35b+8tAtG2jgig2uY9ciiiXCVcqcDDybfjATeIO8HPWzu/gysKgrJ5fCpgvcFLIrcqW5xTLgA3X2PJukkOTVut1HAYcJ1apSMXp/TgjNSAZV8t1/D4Y4V0mOzXlQtOn+vQKjfRe33/46TpiYPB2u50Ft0CA5xsX7/Q35DZbl3uD7WAUNxg54jpeVAaV/uneBbVJKsZSNqGzhQ4MMw8To5EBTIv+QR62XIxe56xfnJ7YsH8DiN6LPLwIkcs+Og8B1Bnt1X77HhUbfPd1BcViCLsVMA4Q2qX4e/ei2nv+22Vmzhx/SEyyYbVeJjjCKCC+YbHzfvrT2atQyl2k6XMQ5FfA4pPm7wEBwYTCW7pKjXpfm7M/jsy6JDyajYNF5phjSZEVRW2mKcyvSRGIbh+p3m+m7XpfHohJJ2EHvWrFdrUzEe8tKpkpFBdj/6a+joVuf7GyFIB3fEPAWq9WdD41b5nROfSo9g0mHYg8rAqSX7UqAu0MRcBuyPoaCCWmMKd4KQd8oL9hp4p+uY3e0iXTudKZYXlthDuWtL62mizlKgZESUBE9TsDmnTV/uZf3Av4TyRoQlznQ1XVdJpeHJ9W4jq7y09fN7q1qEqYoRJ54kMtA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 20625,
+      "output_tokens": 328,
+      "candidate_tokens": 46,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2239
+}

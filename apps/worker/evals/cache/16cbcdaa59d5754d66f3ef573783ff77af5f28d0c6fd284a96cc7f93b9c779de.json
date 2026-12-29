@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_FkYsa9-3DsWMytMP5tTq4Ak",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "周日下午 Danforth Library 有 Toddler music circle，11月15日周日下午2点，室内免费，适合1到3岁。[link-60f088]",
+        "citations": null,
+        "_gemini_signature": "Eo4KCosKAVjVB3v0yDca3/DM1fxZnN0HF4KMS9idIA7fnq5DwnsfEPfEWbiX94jz8jQNwWvqWMn61zlnWbW5COwwNOsMO+RWz7VZ5T/njs646/BoIvwVY7wPmFlWFJi36DdC68vDvq11IY7AIXgLv9zJyEDMq4rYglxOeJqjiAn5N285H2Hbn7owHn+x9S0W6INjRDH0zBdZlOejwO+OzlzTyI/jbcClblPzptlaQzHHMVoeDWlRgQJ9XWlugtBajRFnhXYCWk9X3oC5HSRrhPhXzLRin865bzfnhDwxn9FUTMVJ6o+/7l/OrWfD5eOMv1zLO+jeWVbOoZB4kNCzFCqQoyeHsWMYnsCHc3+SGefaZGHQxParL5P7WizzqTcV5Wmx3DjizPT8kVTAZAhfeu6vZFbd4xs7kHd2rBH2+ZUqDvPG/pvSj3E3gXCJiBuZmcEzD5gfzAIwyzsKosIehmAaAPyWDuRvpbDjEA+/a6ulPZqXOeaS+xgbkCqtMyBFTlY9uqBmklWTyHcdybRaKNlTAml9M1NceCcojV5aSl/9wso6u7BVFPSD9fKkgSVwklSjbuFFYVOQhNyXZ+BLgf4GSgEY4nxbr5+DU5D+B/ejhp8U+Z14a0/SPH4At4lKUdN6dnzP8oa1/3jL+F5+iokdK5EiTDi8LdZZPmHYWMyz1S3crL05f/4KLth1OSoia78oeVRin7WGIM2f0tornVbz/NXWWBZ52/DPc0wK593uexFG53U80WLQ+PtFc7k9qPDVNqeDw1a2Ns9mRdSz4Di5H9mG6YghQzQQ+rBMB+eeLTl7ZIiSwyF/lXGr8tO++lj4ka1amaJNpQxgfrKuLi0d2ZrlPXjVBbB60GcHfLbdv4EzVTtnYsqf3RpJ3E9R0uxy15ccyQWfU2geh77XYtGhoy3W3teG/lUOqh1JxtxnrMnU/n8v127G10t54qd/PQ7uiWXMAam1SZP45fpIZoVJHwgcNXXk8BkRcUE2gzhpra/6L8f54ioGFG6YpXVIb6dAu1ne/Wl2CA5ZepapQ3YdA03WJ6NikE+nXdhF17NQ/amNs2wzyZqPVQiOczErgQ6jWX0P6lBdrAA+t23OMqKXxQM86m4EEd+z7CS1F2GOA+Hv2GBUEgUMB7v5/mVg7GxN+JkOpIq8D4fFPQyjzJjNX1xid9O1t8hJvMiui/ARqpBxxgjZYVdp2GPtytXGMSUjbJylECd7Qxn6Xrv16uFA4M51ys7LsBF9p6sisPYvtQHbtH4yHbI7RW6USaFW30smllRZqtCkxGJp7dFx71qWHqdjLKMBxfW5gh2fAKmWrRDuqpdKa+HcdQxdOj/9rfCoIpoZrzYoTLJt/Pl235ARLs969DuQFXnRRRmDZgvAxoSZvLbv6t+ynp3bPY61b8tlW5eRJBhEZg6avjJEBjGm5UsBg/hDqDEq58L7WEQBahDZoR34f8VwbkUf/U5Zz9rdlqEGyWWnjMko0kjf1y4I9/qhD66XWX/U8tNMz3kfniDP1RQ2LayYLHPaMzm2CQAJzM+Y1kTfS2PEYjHIy/NDxfeepB11ZnYDazDOFbZjVUBVszmPhtaeW6vfRBbOvj69hSZnrNBy4Egm5wazyxD3CYRASotUyRFSp/5/Ob32HOM4c/LTL9WKimEXB99QPEGs/q+dWOWfg6Lb75RaAO0TkVfGzLBMk06zWx9pueg1gWd3oHrW6BoUMg6tgXa60w=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2613,
+      "output_tokens": 399,
+      "candidate_tokens": 40,
+      "cache_read_input_tokens": 16132,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

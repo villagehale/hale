@@ -11,7 +11,10 @@ import { absoluteHttpsUrl, safeHttpUrl } from '~/lib/format/http-url';
 import { wordSpans } from '~/lib/format/link-shape';
 
 function tidy(value: string): string {
-  return value.replace(/\s+/g, ' ').trim();
+  return value
+    .replace(/[ \t]+([.,;:!?])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function hasQuestion(value: string): boolean {
@@ -49,12 +52,16 @@ export function katThread(input: {
   const bubbles = cut.prose
     .split(/\n+/)
     .map((line) => tidy(line))
-    .filter((line) => line.length > 0);
+    .filter((line) => line.length > 0 && !/^[.,;:!?]+$/u.test(line));
   if (bubbles.length === 0) return [];
   const urls = cut.urls;
   const extra = absoluteHttpsUrl(input.url);
   if (extra && !urls.includes(extra)) urls.push(extra);
-  bubbles.push(...urls);
+  const questionAt = bubbles.findLastIndex(hasQuestion);
+  if (urls.length > 0) {
+    if (questionAt >= 0) bubbles.splice(questionAt, 0, ...urls);
+    else bubbles.push(...urls);
+  }
   const ask = input.ask ? tidy(input.ask) : '';
   if (ask && !bubbles.some(hasQuestion) && !hasQuestion(bubbles.join(' '))) {
     bubbles.push(ask);

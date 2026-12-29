@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_4CEsa5qlN4ylo_UPvK2jkAQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_18301938717515284800",
+        "name": "find_activities",
+        "input": {
+          "subject": "8 year old fall classes",
+          "window": "fall",
+          "childId": "kid-ada"
+        },
+        "_gemini_signature": "EtUGCtIGAVjVB3uBeN8pgvVqth0jDomBmADltqH12SDHz1q/AXZCF8cb/R/r5qpuFa2QdXUz0ruQQHTyvWWkG6PXTzObfSzMSp2PG5n4pIJRCQnJ/yGJ97E4xPM1oyh61TTjPp+b7XPqtHXx33ihkdxZDHCBpvQaEVrkXqdlnImUX5l/nb7Tg3Oy28l+ThthfU4epzlUGQXGVZXD81264f3pT3besuLwpPAUxRB5ka/b0/i0fJE2TL5/1urAFytmQ4saLp8L3VMnyofc79zrCn5bt/wj7t0n6t9mYa4y8G8gTzKCT/xW6Cjs5Ffj2agSXs9YTW5e+uPMaeY5ti9gKgkMYeqpw1ObKYT4Rig9ha8QxAWgT1Zc4m4IFZeLi3SHfZQrYCM0axfGKvZAXNeoOizInwMAU2pdOHRP2YSW8tvNwPxhOO84+9hStHAr85R3SQKXwOH2WnNYpMdBoCNHtvgVlyXNEDwUrK1ZGJ8jcR54AMdh3AGMi7Tlgr0RD3tcsVwZWIVaqN9RynOj7STb3lcY9iY9L0sLRTQ59FcIGE+uUuOkAkPusgxZ3SN5/NIXci3onB6yuNC9OY+QZLgErqtH7H4C/SwJV1+8b2yI7oCcAf4NY7ro8cYh5GbXV6ZaR325X8bH46UfHx2RoycWjbzcAFOQeGl09xHBkld6HD8BOn1W4EMefbFniMDLAMA7ojRlZ7qcHBhvzHxzp4GPRAHorhRrpY45dgPmJNBxa88/WNwC/g8qO5ONW44SnQWAdrXnkTbGEt7q7wntYei7pEpCe/+E8V/Xq9dt+I1Eh5cx4nPoHib/rpbr15uLboi1eITHxq8DXgwbpxpy7JA3Uk8AAVhYATCAcXf0YX4TUPyKSzWHSVsDi8i74Psgh03ZGoAaGd46OrnjT1CkZjjBXUZo+7Nd9NQ/L5qHq9dWzhCTBc0XDQyLbWK78nwpMq5zT+BLu+IZIQHG9ITD8cAmyiu6U0S5nDJtpbQpsZZQZZhzwPZ48OND0N1YMqV5GPQQlAgOktyCOJK7te7aZ9H5Ws1IBjjjMo6z46FXqPvjHitW9spsJBlA39oaf9hTyYY/+EXr5Vv8nW42/MTnyPYzxMZ/uM+N2yCc166XC4+0wmMBcqqyUEd/6w=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2128,
+      "output_tokens": 206,
+      "candidate_tokens": 38,
+      "cache_read_input_tokens": 17078,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1785
+}

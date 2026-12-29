@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_7jgsa42lIoOuuMYP7JiAmQ0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Cancel Thursday swim at 5:15pm? Soccer practice at Cedarvale Park is at 10am Saturday. For something indoors, there's Central Library story time at Bloor/Gladstone branch, Sat, Aug 8. [link-c9bfa2]",
+        "citations": null,
+        "_gemini_signature": "EroFCrcFAVjVB3t/B+nK/j/sji6EAJWGVPV0jqrxPg1Tu5ZTT0UTzryTxzk0zGOwLKiAIpHNuXf5IF9f8qwdPh2F0vmJE9Anx27/BT02fovzXIWkxgdE8GsDECo4jFwxKKtwmU+OgMTNhhRtQ9w4EcGZYrM2VQPsQ6xxuON9eHBD9LoUJbR9uPlWXhU2Vq3a7wMSMuuB0w54TFMUWm0qQ3DB2bFo/xQ2H4v7l3R3X4ruVfrEJk7urS/+RHo5Spa+/oiuhrlouvLScOPfHMZH9CAceDTeyzqs+mdFlg+/GoNrDDJEmHCFP96Je84uuQQ11gdSFnQg8iyvLxqJSvytbcRUyLhhTsEDlqUQDeC2jXtAKnCd9AoM1QMUljCvFtqmUoybzLoxdWNRlMkYMJ3IHtIWO8ik/oAOzwwGIiMz/xctguf0Q2TNvuEykcx5wSyiYmI9N1I6fUQZkouBQsVB061wexi3ZUziPCDihk869meOxiDltYd7aCcZszfDH6xMQNOaepeaavleGOMmOifGlcdUO3COu/vd4fY10P/ClfCT0yLtLwiVJCCuIPCUJ7abCAGW0BXsDC0Way8xNoibsQNbtQ6jsj5PhvCMmEv23hQkVZ6AUQNfoTI4DZ8mVvKANx4tKj5qZX5Z+CHXpFfw/lMfLwZW+qOtsNi0ZbkWIGEHe1uxyL2wttUeKOAtNt8TXQkO5zFBCzmfNmdoWR1ZSGmlpKDha21lY/Rb7Z7gR0FX7KeJWWviu5c+vxJ5Xw7n9z57zgN1g1XHMaKPihijuHUy6ZXewzA+t5eMkSp9cbvf+txbUzcBmoFU8B4P0qjo1U2c525DncHmsssthZq4jmXc5FM409xSGytaPRfgSVdbHQZqRUwPkbZTKEpkesxxVf5RgkBbg1nMVgyCUxvbaOvYB+uCrM+hzycjplo="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2259,
+      "output_tokens": 191,
+      "candidate_tokens": 59,
+      "cache_read_input_tokens": 17230,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1739
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_MhAsa6088OPK0w-Aou-4DA",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Very normal at 20 months, especially with language taking off and big developmental leaps.\n\nTonight, keep the 2am check-in brief and boring: a quick shush and pat in the crib with the lights off, then step back out so they learn to settle again.",
+        "citations": null,
+        "_gemini_signature": "EqsHCqgHAVjVB3sLjH4TS6/x+dTGp+9SqzLzb1v0De1/hlGH1x+wnvQtYHIlqjx3vVFntoI6CTor+jFQu419Oj7vRI1CaMMaqtNsDFjtNvvngJPITdbo8pHkJrj+7BAjrHTvYhiLOSjggb+JLcaeiP4xMOiIM4z7I9ReSCGQs4V2+Mk5AJDvL9y9QeCFHUX98c5DG2YQ69tPApEzAmaJpg5X4H5n3+ZYDR00OiMd1pdOIdZlvUkKV/A6Q+4M7CxrvBp3A4jr1yVQlrqt5lqMPlXNPXf+vqLdJf4UQ2xESiidpMskOZy40VcFZdi4oLHzYBmnVMdqC84lOQLKrILI6t83RvKehQvnAPyAb6gND7XJ7cY+EUavxaZYrQ9xLN4MyjXHmtK6PcVmTzp1eVqZCWr0NKJvLRlLQpgMGBiL9sQNYbJ5wz7VRU2JotJiedxtey+tHinS+tw3++7Ar4i/8vi6M+q96FVsw1tRLchbhj2K8hCB94q9uzQyxObLPcbnxAuHMPJxk4FHFp6vaBCKDPSLCjUSiQvYoDlEtUNccQf3kdsjrU9qfFjZAs7hHHvqjt8zt/mDFE9fnSURNB5ONfga9IgmgJtkWG1/ay8LqxedmPLJizk5xiP7SsDWmcyFpCnChHyWDoHEwYhAv9I2DeYk+RNQgOt3MiXlrYrFgnhPsfpZkzY026HT+Maea/Oh640L3Xb7xz75fkOOJRKBDKcKAKmjRwNTtisG8cxo8G0LbVsM7yamk4JdlzxI9Sb+epM8TINQApV2JZWAbtoN4/0CnLwt4yk9z16XZlGFJgdVCHFi3qjY/RpJKjdGFSUFVgneLJz3pbt5euGUiWF2jnuZEcSrXGZ8T5H5JLGqm9zD8sfWD7jStycUkAgk1qzjq6y9WeSDJin+hIJqBi9hF4H7ymgoL66Wo8ir3EhotmREWMVMM89zaKPi4iwQUo+h0rFr7ws/Oj+ASvS3LKyCMrAqFKdS8UcIsi16133HGfeVtxiU6GUGWhdoPcEHKvxdTU8yrBYa3WmerJ2yCQqEBRur20To/0FdRk0TKwd2hdKjawsTYopqkovE4GkXAfpjg3Q+T5MjgqhKZSJ+koRp4g3qx64A02QoNE7d9CHmsWOAfcPn8CnMJ3QA6FyQZkwHgKG7X7iKTR5y2gNvmYQY8y/KVdLQNlZXF0+aXXioJjA7yZQPX6n33dFN2iNIctib5ePB4IOnUBxOvDKpO8/OUtC/wzqn1NCiW6O24ccR"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2093,
+      "output_tokens": 250,
+      "candidate_tokens": 59,
+      "cache_read_input_tokens": 16693,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

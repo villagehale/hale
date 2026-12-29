@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_bd4ra923DZGho_UPrpWUuAs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Night wakings around 20 months are really common, especially with big language leaps and separation awareness happening right now.\n\nTonight, keep the 2am check-in brief and boring: a calm shush or pat in the crib without turning on lights or picking them up, then step back out.",
+        "citations": null,
+        "_gemini_signature": "EscHCsQHAVjVB3viHsLHNuATw4GVUPC+sps+nqUGDSfPF4ANAKPEZwQztQRpyl6lC0OE984FqTiqmXKH4SrSfDj8176dtyGOYsPJogpbg+xRNOwFgUNNXmD+NKbDYfS2aod7iTOqfD+54rRKZVxhHzFtWukcYx2vvbr/YyWVc4Wr93McY36xayiuglNATA8hgInbTfkBKaaTzmq1tIrrT1q5RAwlR1pg2yO2c3TEGi5qXOnhbdqauymAxwZjdf87brqSCurZ90KjV6xwoMPT7YrNzeIdvrUrZGxz5bZeFEYPy5IpN5xXCzh0R9MWbEZf7gNtjPI3Tblx51z30QvVeVcvTIHK5uO2Fzyh6PRHSkB4xkwclJaji12SJEHMIJFtTe3uZ9A2rhRTK7lYnVfmaGm0Nlo6wYiDFCRIS5dEq+BVfGQ37saHbQFHoEWaAAnKLaB1VKNGprn5iHIV2zDNLkRfepLbNaaJpwI2F/4Qnc6aVANakqL6vwhbmSMd2RuEbLufttqRVOtfCHz/7wvYdlUWqBp7wMt2FQ5Up9r8DKqqFkn+7zG3+Er1UY5d2/vXX+tbOaHsn2BGbJXwtn7gXwcLSrENfs0CTWrv+t0i+2mzjVYAHnqGLvvOs2ma6iV0vyvcNkaARaofnY3f/HicYVKWjVFRGYGNp6Nw/2Zd0nTKT4pqPlAtPGbKus680/TCKxRP/9+yC/EKrROgQ0e46ZG07a9Nl6CaFQ+TBuuJSa5jzISa3XVbenzTE8s7312LqXiz0ppM3p/UGXma5ZCFWpTOEnF21qrgvJiOZnD3RWO8i+f94D4X7jXA5B4p+WhitRvyNSHlSgvtZmy1CB0AtCygMd50DuD+UwFiAhZ+HoT8LakHBJ7cP8QD1ROX4T9cFkGxJS7/ReECE/mmW2GMZyWSbnUfZ/OQYfhZQO+keQRlOEmLdI4Y0KJ3tB73u8Lyb/vz/lgFYLFcugz8N0nu5VXEEatPbB15zgPtlC4WXZeTKhn8I0U2WrN3dVrMj+vIX0ZNrZDnatEsZFcKD/tdVorrU39pnMbnOVLZJNCs76a4i3nIgjebWD6cGrDfJwIYxU+a+h9qT4rdYiSdydKrv4qLxf/wVpA8W2e6pGrKtaul7jD27xRuQxpMnBecUgWMbQPn4G93NhMfX20HcKJnA5i0VSX7bGh8RsBTAyl0Sxq5ku4XuEdu/OUhQNbS3G82xK5NbAY5BEIovGGNIAUaMyUtZod7YvtiKny2+IGdrEZAPVbuCw9qQiWMdPT+esNN9BNg9GLlGhp+cg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2084,
+      "output_tokens": 259,
+      "candidate_tokens": 63,
+      "cache_read_input_tokens": 16595,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

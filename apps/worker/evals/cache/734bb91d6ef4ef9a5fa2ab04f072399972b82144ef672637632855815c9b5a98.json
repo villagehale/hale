@@ -1,0 +1,41 @@
+{
+  "response": {
+    "id": "msg_gem_t94ra_qdBJaEytMP3fSvoA0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_6727037026708860060",
+        "name": "lookup_conditions",
+        "input": {
+          "what": "current weather today"
+        },
+        "_gemini_signature": "EsMICsAIAVjVB3vV3LfUcphhDfvAHDM/3UMp9icVRfadNbMrHhsp2ol+DkE33PKLqZHsHOiyB7g+S1ldJ8j9Esr1qI4pXA+4ZiyZQN29hu4oaBmSZgiuNuDcAg/BePhYo/NtT9zpSi03UaJicsjjO0KrGMqWeTonZ01A6L8Y0eRUtHC8jwuKOphg3QzsNHYTT1jf25zSfbz3p8qn8T7xgDreDS6zEv2i+tXdc9+4Q6L9X6H4nNgqVrjXXO2jdP/sb4Q9TvIpmfZV45pWLyRfVAbDMETPUOJi4ZjON2v+fENfFQsCD4mXHchjx7SLr71SRPip7pi9OeLmWzOA9r2KlYbL1s2K8zECGVrPgzs+wQ/Wq6PQdcgyRknAGk5UHNC6U3pzSHC4C1oIeZL9zVbF6yAo6hvSXx7EgpYjgTTpjazpWbaXSYVgo1QznC/4FzDr8iA4ZvLWdt40TR+eQthUmWgJg5bAIta8mXkYBEwDMGLbsrxHCWv1rSgi0KZI5g/Cxc1XhWVYimnFTN/G9CwEX1k/CFSnJ11uA2mMyfjwz07GcRBLKYDdkfwUvWLsUyM7+fmtTIyqaM5VO+eYTHtUP//T8wHAMEzbHa1DYiGiABblHF5c177nwXUyBIwSheFja2foaO2fWqIY/I2dLeNEfqOcZXT/uWaFPSOpuRNjCDe7De01sk2WHuNNtRi0kWKvK4/jvA+uojhCznhG65wdNDobG1TVD22ZFj4BIik9dUZVhlpexGSI5TMrpaWpKdJlrIUncgIY27V04uY1e41bBdc1a2Xt+SXCWcyl2ZwIfbpRfQDufKpFKm4Td+pT0Gkkxm1ujrFcTWuFBivhkYQmX8nwrPn+5PSnSlrXayHx2Hks7I2tE+OyQ/HT4BHfvV6L39jgaszV6b9MPHM5OTl1wWDZKR7Ax3/Ef6YhwVfRc7N6wjBTcxF24DNUPQ8fZEEcAR+cuqk/WA0GqrePcoD2VvfriB7gxelLFN6HEudHO/uoWyNEuEjbfaLv1feXJUZBWWYBqkq5qdK8f0hvXrNn+/S6eOAiqNu9tCI3xLn1K3/fWVHxh91QKmCJFUStjxaAanOdMwPSDKscVmW1qQf7t4GyAL5QLrKaDSUXvLCaGtvdQlhbtTUohJTOdyAeG4HhELTHunadqHUY+RuOv1X/+wLXy0pmBYj4n/x9EWBE72JisEdJpfgy91B3PBSUSIjboQ87g9Rev2MN/vHK/lKp5vchdHHgKBSxiXPeR/AARC5fvepR7ZpyqukNqKCq8d2PSiqso+Q1Py/6vNcmVc4tp3l1mZZGSIg1Pk4HiPftNO7mopcQYiakpY27+ZK7Fpa4fGeblaIwYvewxvW0P3xmu/MCZWUJn6/ZdjzVroeN+T8ImyAZeE68KHF4zErckSaGBfwbWNo9U1pmBxKJuMLcDyWNskxXRk2MJV88hRMnabD2rHJuuFk="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_6727037026708859249",
+        "name": "lookup_week",
+        "input": {
+          "date": "2026-12-02"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 18266,
+      "output_tokens": 295,
+      "candidate_tokens": 48,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3057
+}

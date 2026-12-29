@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_r8sra7WUN_C3xdIPrIaEqQc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "What to give her for vomiting isn't something to decide over text. Call Health811 at 811 any time for advice, or 911 if it's an emergency.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 18639,
+      "output_tokens": 430,
+      "candidate_tokens": 43,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2434
+}

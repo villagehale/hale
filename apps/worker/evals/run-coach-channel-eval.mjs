@@ -1129,7 +1129,7 @@ function buildFixtureTools(
     monetary: false,
     touchesChildContent: false,
     description:
-      "Get this family's own link for telling somebody else about Hale — call it whenever a parent asks how to refer, invite, share, or recommend Hale to a friend, or asks whether there is a referral link. `forward` is the line THEY will forward to their friend, in your voice: what Hale is, one short line, no link and nothing about this family. Write it in the parent's language. The real link is added onto the end of your message for you, so never write a URL yourself and never write the forwarded line twice. Nothing is sent to anyone by this tool — the parent forwards it, and their friend texting in is that friend's own consent.",
+      "Get this family's own link for telling somebody else about Hale — call it whenever a parent asks how to refer, invite, share, or recommend Hale to a friend, or asks whether there is a referral link. `forward` is the line THEY will forward to their friend, in your voice: what Hale is, one short line, no link and nothing about this family. Write it in the parent's language. Say what Hale does for a family week. Do not call Hale an assistant. The real link is added onto the end of your message for you, so never write a URL yourself and never write the forwarded line twice. Nothing is sent to anyone by this tool — the parent forwards it, and their friend texting in is that friend's own consent.",
     handler: async (input) => {
       const violations = forwardViolations(input.forward);
       if (violations.length > 0) {

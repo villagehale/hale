@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_cd8ra7C3EdWko_UPje-5uAI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Saturday looks great for the park in Honolulu. It's forecast to be mostly sunny, high of 28 C with light trade winds.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2105,
+      "output_tokens": 441,
+      "candidate_tokens": 30,
+      "cache_read_input_tokens": 16509,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2914
+}

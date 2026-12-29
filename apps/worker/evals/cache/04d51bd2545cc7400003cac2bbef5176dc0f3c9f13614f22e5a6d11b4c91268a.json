@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_gUQsa8DaBr6vytMPypSVgAs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I can text you a one-tap link to connect it. Just text \"connect my Google Calendar\" and I'll send it over.",
+        "citations": null,
+        "_gemini_signature": "Es4KCssKAVjVB3uPA6Vk41n/SeRmO2eW0AX6LF5HWQjFMj98D1Anse34+Nv/Qt0HIJrBoz8tsydwOI6IUR7oO39xIoah3iXR4nCOkpU6I5MGNBkusr0ybxQZAYXtig6fLC4mKhGCGoIfLJ8S0OhUgmE8ddrEiBhS6V6y/ry/2Ie+6s2Fn0BsymOmLK3kOQMyu4HGeL92ZSEM4HSdzs447mTDnwAEI2WIEFZtLgFpfeDbYs1mRWWPPaARi67qkOc8nFNi+48YoUW8lVjAo6p6S6lexRre145+7NvwHD/l70jH/zYBxrbecH12nIVheLQbpk5qJ0LR0dCgdOCizp3BGwglRrUNQNZ0LBjXnwnc5JgC7Xht2+QXD1MXCRLtX1j2YwHsw6KKNi2osXZF2F5ohARqLtdpabu2jGc0uBrbhh/kzNfsmBEXqphMMybXVCBl3elkhmqIMjJ2ZlIZ5K9OBL0FBtfxu8azo7kQf+X8cVPGOmvvvh8OkvEp/a0uHWM+GJedt24JIKSOJUqsaJTi4QZ4vfnefO0CAN7mUcNl6cn7q1rpj6qRzJvipBLJ4xgGdE/ey3YsOuuwaSnEC8asZF9jvyKPqqtH/e+FEUtHuBmHubLV4tgrcIQgzLgJ/ZM3MNipibvkhxT2CApOzo1gbcG6GBrJB5W9FInne81jAd4EeZgyEyWFmmCTHcao6I1Uw/UFV9Kvt4IDh+jj2Shxi8oCNdrHfWkZt3nF6jXxA9DltNfZVwe6NMXKJJ6VSHXfucx0TZjVr4ToBX0+tkE0hD8FRE/B5cjFOYEeLoIdaKLz0qSJ1+dUdUOcPIk9a6nRmimuUzZYgK1s3mEsRgwntJtjxhqwd2yuklFe2nZWtwRNc9LyMwsDfKb2/hLiuipmqkw6AuU+Wssl+87h95hyBQf2LkYHmGBz7MQj8Xwhi2yPGuMTL7hpfpdOpS9S8n3CM1+u3B6X6Hquttg/460dnpxwZ/cQoJx+g031AbCou8aOnIzs3lwQUJ0Tcrw5KL32JzBlHFrT4KmbKm7gD/aHFh5G1QOMWFr8ASrEYnfTFyo9kio/qr/zoiyamrVqBy6SprQfZzg+53+926imZLWbwYpzZyoRQm2hgfXbTcDBERIsR/12GSH4NmFj/QNVxvysncte1wDGNcr4tfaZ1QhuGJDB0ylWLEJ41w5Nlt0w7ecMiLHb/qJ40CboQDg40tfMIVtTOhm93LSHAZkmUQKY7TVJrJw1F6rMLsSAw/QAA2hY/ypsDyCFJJyAu9g+WuIccOXFQBmFJquT58enExC90MWDfvreXLtW+8A6MdPAi+xjP9Crl1K5cdo8FwOW97JD9FwgXvzy90f5eNIKJ+cp8LqZlnV5y6TcMn7fKuWkPRZViUKa1skHVNt0S5QA8MXiPJCNkwTlD6HDeJY4EXqUmN45EKGzMd8a+j+ZAfz4N9m5onZSSPablkGQfNH4t0PY0tQWLUpzfAn1RTxvObUXd65VoiNknjd5moU/DlgBcuiICouWKCe4hf7cVXEIxSgng6Avn8csVvXyB55yfk/9RuZScoS7KjJJnVNEN7WgG1b+GB5xVCugDmI+5Mj+hB4/69oTuWbhYN4RUZuBI96OV/ab+9btveKKVi4yMcUql7mHwtxw8LgRQecv3DlmPY9dnx0Vfutp6B0E1tVhY+JNZExPxejxjKEiKRDmDE+wu2Urd9eYoaOvX73Rk0iITp9vWq8t15HWX9PrOCYN8oB3c6VJGpIjwwGQpKyqw5fF80rvxmt4Oa2t2WpFCWf2gODNWs+DvAVjJLySc4foMmxjPsc="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18861,
+      "output_tokens": 310,
+      "candidate_tokens": 30,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1852
+}

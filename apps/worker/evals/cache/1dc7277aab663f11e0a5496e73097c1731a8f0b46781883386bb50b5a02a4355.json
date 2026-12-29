@@ -1,0 +1,44 @@
+{
+  "response": {
+    "id": "msg_gem_JUUsa4naJKmHytMPrIeC6Ak",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_9476837507890591673",
+        "name": "get_framework_guidance",
+        "input": {
+          "stage": "newborn",
+          "ageMonths": 5
+        },
+        "_gemini_signature": "EoQKCoEKAVjVB3v8Ab49KXNawksJjxql7Ae05MQ5eyzjzm7kKIs87JzOuP1Ul/7ow/SxalkN6JnHOCmHXToLMXSFxtCWk7Q9SqXifB/71JD9oeWfRqWFXvDGoYOVZmz978+3qPcMepWep8YP6972mX2ruzF0aSnV5ZqqwlmI7cvz/Odk5NAkRIJoKy4V0a+neUqA96imD2sbN18nQu19aALG6DztGjkBM4fGNZ6opHx2DqUv78VqMRNLPhayDUQhObC8ZEEo/RSsYHokavA62ImJRaTCr3ltKRaNKg3WM08aj2qQpfZxvAyN8HxtT1ZsmU5FGjARkywmlVE2HOH4hQUHlboZdZ0bHCJCJ23QLVgT2xcihuDcc5vxGVexAlAYDwx4NJHumB6EPVEXGx14JGc5cs62nT9TSu2LxSBOwbFXTGbqvv8fP32Bu1k3Xn9tpY8ZIFWd043qWMXtbCbRg8Ien5cIk9fRzgiNyPXPQJqNjiqBUSe4Qmh19KpmNiAhYsTU6+uzbMPVPrO49o0OkqWBRFNyZqJ3mjydS449u9XbFnwVZuClLL/8hI/daUIbdpPMMHoG5T7LgJRP7Z5EtPyxOWZlhqvt5C4qCFUdUVm/dKVAPaaP4bf8cP9keEHbLMbdFY1PbAnxaVCAjCsKCxRXa3MA7PGVeqALZ5M1uf16a3wMloedapZlWlRXShSIg0JBOR8GuiviBFo+wEhSU74pkCX60PbwVZGiE6qT4HZWFabDS9SpVlJ+jWUNwxIKta4SBw2uGdpt98XuMPBj0lSMiRlBHTyjyT+ReAdKvE1bscps8JYODETIGYeKAMSDtzlUTFSk9sBv+q4uRy6sQFcghqcbcCUAhZMZ4p8rkVu0T68f0QLZBQjjZ2oHdBYNlytCh0V0gFOOhZgcJ7m6k6hcWqDkdR6n772Pj7xFr5CP3EO+xhiCa3IN9sUYZG6UEeN2pw4vrPGoAFhOatO6proJbkirX/JkF4v6Fpd4UQLSgzei+CRRcL0muWOqZ4Sz0aZpaPIPbRb0HEHn/euMY0PitbIlPgraEi7LxRJG8b6hs5ONjbwwGb78ed1fN188O4RJqLSNy2QDfvlzwOTLtsTPn0io4jPzeaGN+PexxnYgLzh3sAfftOALVRlz4wQMwYGFDYygWyDvFhCwVpe/h69M3EJGoaIDmOv9irAR1slKKjdHiZEr7EgS8Pyn9hj8/7jx0eDj1MdTVsu18Tf1dQ+eY6oaJUXIUeCE69Kxe1R+USCvDSHEoiY8Bq9cSJ6of6NwAvv/R6XzChXSsPhK8wyIQ5pwBvDItA3cCmtR7GhqZcJhbLmhRANUoDKwSTU5Dtjz2/zLGC/x6S59EqB1CjiSnq4eTcz/3V41RqJp/lZUOfeuD2wUQ+bEbUkVfqYo6fRe84V6RH/mKvYZul1V7uSwn1fpCx/2JSHSQZPSF/mfmg0glHMYfo/B3/JY9SePdWQQH2DI6zbtNA7HEsmkwdOX047mBiZog5mD5eK6AqZrOQ9saTL1YPm385GoL9lTW1K2HyHP8/imqNzihEHK4GgBFJGOUgSYoUuTy2kbpp/tvw4M0Vq2a0DZyzoY8EWcX8H0FNsT3fArMJr1vS1yunL67l9wdPHOHtT3A7T+344f7xJiwAhEjUCS/+L/icMRhR1YuHxLlNvHtvpqAWTPRgtyX6kdOB1tT83pZtTHkbMpIUmTR6Vg"
+      },
+      {
+        "type": "tool_use",
+        "id": "call_9476837507890593664",
+        "name": "offer_full_plan",
+        "input": {
+          "offer": "Want me to send the full plan?",
+          "topic": "starting solids",
+          "childId": "kid-theo"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 18890,
+      "output_tokens": 369,
+      "candidate_tokens": 70,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2556
+}

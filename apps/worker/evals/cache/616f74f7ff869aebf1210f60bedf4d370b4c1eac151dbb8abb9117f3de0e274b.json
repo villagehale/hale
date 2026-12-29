@@ -1,0 +1,21 @@
+{
+  "value": {
+    "reply": "Got it, no classes yet.\n\nWhat should I call you?",
+    "connectorsOffered": [],
+    "parentQuestion": false,
+    "joinPointer": null,
+    "asks": true,
+    "activitiesNone": true,
+    "language": "en",
+    "activities": [],
+    "saysNothing": false,
+    "claimsSaved": false
+  },
+  "latencyMs": 2491,
+  "usage": {
+    "input_tokens": 9115,
+    "output_tokens": 370,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

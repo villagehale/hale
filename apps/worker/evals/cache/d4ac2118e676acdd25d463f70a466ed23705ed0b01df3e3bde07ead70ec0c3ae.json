@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_JUIsa9PiN8qqxdIPm7O32Qw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Picture day moved to Friday, November 13, with retakes on Wednesday, December 2.",
+        "citations": null,
+        "_gemini_signature": "EpEGCo4GAVjVB3tfd7k/mnMf7TjDHtG06c/9ndbFwsg+vkDHxdhVn0ElpKpbH4IN+Q5xBtans4mmc012gtEpPHHMpU4M6kPVtuqCbUCsW4meXAW2HPYDm+hclkj4/wEm2lsJEcbmXhwkPU5FHcTFGjUmtwsoBKggQ9djuXJvqFSoa0Wgwu+fTvBy2mFXvJ26T4jsj+B8w5zndqYyfXmplgZ1GQQ0/6gwwIFsgAYHq2jr7/t8mi0Xjz34U/UCgk+hAcp2a+ZGq3KPu8Ugt3mC3YXZFsD3RaRvHLRQfCBc/LYXQUOxxmMUTsED0/nLojXqjX3A0ZkzM5sWfAzW7biISmnJ43CTxVF77ZmV8BZkCOUh+YWNC6AapOzXUpk0IH4UW+1TS3WywnhTiCMihB/MOo8LLNdIsCtPAtOtU1EZJRNe0+k4DwnEDfb0WWzxuUQw8+Gw4XwHa596+JuCzMIQ9EzZCxtxKE45Pc8zR7gtj6iwGTcX12pO1epVEzcE7/+w+pBskLZ5eBoZRy5SHc5B0cRhUpT+VBBS2X68Uzyvspcw1o7Cr6WMRs/unZaU+xtg92yjgaJlDx2TtR8QL8l5qTWDpwPcNsF4wyMQw4VMVx3vlC3MFl5MEgMz5N3B9+NmEyi4AmLGADhc/zIjvymoud8kbnsCTcd1rUltKhyjcYtgPF6H0HwPq4mpZI0njAkRLbZG849KQHEdPNnfV4BhfGD+gveUl8p8bb/gYndnXpFhmORAQbjxY8Ptrz7nmwfsqgEdQ3Ls9j6jJBktrq/RoYBZMXgBZ8rjUlCq1eaQvPv739mhMyrBYMnhS7idUadURZRqbdOaxAyE3uwGAXGLmlYRxaVuctiFLvV3JS0JXIcDv93A8Q3VtZ7hmmNZJoDjy+4HNJ/hMOa0uhPsAagD93OWUdSM0j7FBviBrkEZy7+2PsDEJTBalXsxLYyjQLXXQ9xn10+YFqQAsL5sZGuX8lECMoJtomRg1ius8xdbybJRI6B7AJjZ7ufRk+/CzuFRp5D0aaM56sXsz2lGEU5IYhquWXE="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2609,
+      "output_tokens": 171,
+      "candidate_tokens": 22,
+      "cache_read_input_tokens": 13010,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

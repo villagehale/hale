@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_YEMsa4eMBMDk0_gPutXz2Q0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Most babies start solids around 6 months, so Theo is right around the corner. He's ready when he can sit up with minimal support, hold his head steady, and starts reaching for food on your plate — for now, letting him sit in his high chair while you eat is great practice.",
+        "citations": null,
+        "_gemini_signature": "EuwGCukGAVjVB3vQdLNyH/5QJ8//ywL2RyYgUtczpqa1Rq0TiNT+iA1518KvzWCgoGo5PhrbNqWFNvBAtziBYmRKFAYq2yO2gJdEKDic0j7DV9/T8mXVRbaDAyg+O9SEcZ9sRm5EcCvlKyIjWyYgnKOT7Iz6FNa4/jislEw57pf2ndzlJOZGNYlviAU5+V4OnbPx5EDQDBbj3HqF+zDDMPdKwfbU/Hj10uezisfNmtEBAGFoyvPOXvB9M0CeCUtIYq9uOcSRNjdMn3z2QmZ7YXus3PupXWB97mqg0IjwBeHRcTM2RPsCcnG1a56hQMQy/+KcFAIu4j01evIZRp/TwSEzNqY76u2eq7Iam0fTnW9nspW1oEXQp8G3BXJGaCWW7f0kVzKMnoxghV+DnZ92MHf+QVAC7C9/ChLhrLMTCQ/9LIlDGPTcEnxKsjTz12cq1Zzpt6a2nl/YaCsLkU9SJwbuyS1d1NqythLXnJZBbiosERcqFdNkicOojot9wTLn8UvVVViWymWSmNQOlEig/knxXC0FHc0TkBy1aVBbiw7WaOJJ9+xf7khXioD7cosBnAO3OYkLxLeKGczJZig48ydVocaV3EZ8DDaOSMo1cOTe1/LyLUihj9GT4MVLxoaSnwmWARly8MR8mWOhpw6CxlXx9ssAw4UpOU4yHpZcsGIMUarFhC08hqZJegcGuvActPAyVXDcEXPrFRhqP9hGqPv+4MYjsaVRQByhURvm9M/Ji5QSOXn6UAdeHb0QzmZ6CP+62OnBPF6xxZeeSNyeXd83MRQIiG56q3GM8HE5hCCoaFmsSRsX9wexg287s47NKkREjm9znpuAyO8H8RKRnWrdNKw0ST8iwJG/2UA4mWyzo6AysVk9PGgRlZM0H0lK2zkH5EMF+u87703k37mV8cYvDx1loPFC+/qTFq//CILjw3QXXifQ1Fa9rJTLI5+5djG6V3JwBqzs09t1fndlpopz0+1rzdx4d/IX93XM8CwwW9ciEvhBG4DJOcUoYOpQuHAfaz86YGe0/ARedNZKLmc1lE+9w22dSg5YbTrPx4C0GCQBl4hrJyKXoKMakF1+A0U+p0WvTKI7v5LPPsLtil+krdScqHnuTuBCDBlZV1tWyYqfgTQcjnQxYEkUvoyWUcO0Bsya1VJc/JRNjgn7"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2421,
+      "output_tokens": 234,
+      "candidate_tokens": 62,
+      "cache_read_input_tokens": 17181,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 5405
+}

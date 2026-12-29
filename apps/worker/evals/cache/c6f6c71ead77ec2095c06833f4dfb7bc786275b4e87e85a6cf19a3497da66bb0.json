@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Accurately confirms that autonomous email sending has been turned off (matching turnedOffThisTurn) in a single plain, concise sentence in the parent's language, with no greeting, sign-off, markdown, or internal machinery.",
+    "score": 5
+  }
+}

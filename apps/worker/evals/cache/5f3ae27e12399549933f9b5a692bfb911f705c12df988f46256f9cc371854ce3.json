@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_gem_zs4ra7KSAqGCytMP7OzhqAg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_1029514364729903992",
+        "name": "search_village",
+        "input": {},
+        "_gemini_signature": "EuIGCt8GAVjVB3tYL4mmsKGTsM0bsZItmmzlIEJpOjacLUhECbahwiWIf7xA4oMEznIbm6WGk+uxnSZu70VaZ6KOzkGo/riRtvS/66uyztpTyweupvexoZBdgbyARuHO5T7DTpv8ejB6qjRtCDxQMDg5yuKxoIf9eQD/JVa75rOqIsxq2EyAApNdFJESoFY6fjs+Nf5HzO6b5oMsIXQBsZPUAIn0AdMpSgQyWTFL8N4qy6lMObWpIOpsM57Y3hM92Z+KlDg4dgd+YoFbbBEYcJ9eAxB7kg78mgsyq/IE66fzk4MZ7xidI/xp2VsfvNNl+30o79kVeOeigVGMWMUi3QQy6eSmGXbsbWhzjJK86RMfpUB599e3TtPEYV+bCeQf+/PwApcnjcwn4ET66xVzIQaWYiKnheLT27S3zCuXl3s8/Y4ZLC+1F+P94odYxjJxGbnXOJB/QneB1keY+6sLZvVw2pif04ENyccBbmZ/urH3Hrz9ai6bnaUI2pYT2hx0l+id4MZF45Jzp5xDqF1oZlWLKOpcPVvFx7x36LKwfQdeKHcMkNGsZ0kq0gGDPViw6/cuN9bEqsHCHoIDdnAzS5sAZoHUVOYkkhwUdpVqHYbMOEZsHRyikZA5Afh1Yhrave6ar5BWch/4jbEDWnKoUjrY9jnqe4t7an/cqa9Yjm/keteFOBa/Vml+XwaTR4t1Tab1I9L/qnTXuVstBuDdTx0JLNhWVOncylqjfuxtrIS4/aBz+wsWHn9NlS8XP2PuOlWbjCSfa6rHcCsnhzrP4j7Y2BywNz+Jh6yfe3/YKR+IsA/48/9whBXZy7/kicla+UY7HlivOAfVx+wyI3jenPptRzIbruKKuGFV5LIOTGQ05qDUCmhUHzI5sKLAqA6lYGhdvg3LWVS9uxAju1flat1czSvoWHhJhb4g32ELpMvzgh/wZ0q0jwC+fdDg89/RpXCnJy2u1/fnM55Ac16J2FpmemHshGYK5oKvqxw7WtMXq7vtSZFHvuL7cMBkWVuoKxzdCXfGsiNj2yD7QIwA5KHjGR5WP5zYybqwS+ostHDovYBeHUzdi6c6EDC7WG7JrFpqtploIMKYbVs1K67/GlEcdfWsPL9ioXprdzt9K8mLnNtZMA2/fI7zlvpPBHAUdzLJ+fs="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_1029514364729903945",
+        "name": "lookup_week",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 18635,
+      "output_tokens": 251,
+      "candidate_tokens": 25,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2177
+}

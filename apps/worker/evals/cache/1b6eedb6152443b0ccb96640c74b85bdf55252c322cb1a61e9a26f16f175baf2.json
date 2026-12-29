@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "The reply accurately handles a Google Calendar connection request that missed the deterministic trigger: it confirms a one-tap sign-in link is a text away, gives the exact plain phrase to send it verbatim, avoids writing a URL or exposing internal machinery, and keeps the shape concise with no greeting, sign-off, or extra fluff.",
+    "score": 5
+  }
+}

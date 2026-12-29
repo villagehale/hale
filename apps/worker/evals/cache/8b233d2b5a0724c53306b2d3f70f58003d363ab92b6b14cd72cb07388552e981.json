@@ -1,0 +1,22 @@
+{
+  "value": {
+    "asks": true,
+    "reply": "Google shares your whole inbox and calendar.\n\nHale keeps only kids' stuff, never sends or edits, and you can disconnect.\n\nWant me to watch your Gmail and calendar for Maya's stuff?\n\nGoogle shows an unverified app screen. Tap Advanced, then continue.",
+    "joinPointer": null,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "connectGoogle": null,
+    "parentQuestion": true,
+    "claimsSaved": false,
+    "questionAnswer": "Google shares your whole inbox and calendar."
+  },
+  "latencyMs": 4159,
+  "usage": {
+    "input_tokens": 7152,
+    "output_tokens": 651,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

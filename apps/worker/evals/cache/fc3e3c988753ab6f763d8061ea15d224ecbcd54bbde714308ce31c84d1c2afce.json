@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_ATosa5CJEb-5wbUPjpLjmAk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Saturday: Swim Kids 3 at the West pool at 11:00 a.m., Central Library story time at Bloor/Gladstone, and High Park playground.\n\nSunday: Riverdale Farm visit.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 18846,
+      "output_tokens": 497,
+      "candidate_tokens": 46,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2586
+}

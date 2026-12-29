@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_4jksa9azApDjytMP4OGB-QU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Central Library story time is a free indoor drop-in for all ages at Bloor/Gladstone branch on Sat, Aug 8. [link-c9bfa2]\n\nRiverdale Farm is a free outdoor farm on Sun, Aug 9. [link-b8b9f6]",
+        "citations": null,
+        "_gemini_signature": "EscGCsQGAVjVB3tHcekjlq12h4TSI80AWAsXBhsGCeA9Ydkkg6ROD8n1+xXHcsQxCtKTz2oY4QCbZ7wrb0u1QRV4PXMKLU7KXD1KW5CVTiiMaT3LTX1LLIEanVseaubIZ5fCwzMbXdMAd0F/oexUeRRFFn9fPFxG1vtkofpFZlgRytcAC7toZQQornEniv1V9BFL3iZ5n2Abj/ITp6NUd8vzypbDKSgtkvZr5Wv9SW31/T5YO2B8qbGSOXXgVZauOoBqqtAzbxCS/LiqQlqFErBry6LhWoTls1Np9rucM/PpCp0l6/mXQJbDxBNENsOuCSFTmC40lyj+rxPhIITfVCIXXZRBQWohgydqUMhnK1yUo4VX76LeqmVos+irnLXlmTEhYlkUo1r5BQ6ZZ1vTK1KJd60rqgpenUStuu6MDLiGmCTwQXMJYeBM6UmBOOnlDAcxTu6S+r38QwrvzClyi7weqLLcjnW+nUfRlhE1YmAsJS/T/y5pR0VaQJMmLNkIpi1nH9YXr1AirlzyKUkqlU1Z7jfyymMq9hnvVrhPyAfvSODXS4eTabaqOwcX44wLxr+qqCPpa1AsAFwTmv2YVhH80S/gG5PT1t5QIGMI6wg/M07ZVrwLgIEGFKn8sa7WtxhPbvP+hkFlPCHz5OdHUTgyChFBgStnX4T7ZcYUvoThR8KR0GiWik4tjCtS3OIvreP/wCZsjhIxbgL84QoYq8uM5KaEOK3IztlOsa837zwkZ2B6DiwKsJvvMBWLeMcr51nsWGeT3B1lmFs+nr6rZLqJpsISr3oazW2fzq+M9CWjIzBbUtGJrNBC8rrifDLVkg83MGB6HlUcJ3Bp4dY2wepq8y2jnGCjTM/5jETCCW4UB7fa4Cx/0upVxQIUxyXNRG72qw9NnvBbYi5GXAr3B1sU4mxScX+tVF7d9Ry/7dbyhPalg7eT5UobvxFx6jZkLJweDfyeUo2y8oZNCIXAW4O8lG4Klf3CZT432OlOj0WH4RIdkoFjMg9QwxqXADOdSxrZNkbS3XumwQzHS54ZQL9OfX+lrfTpmDtE+iriSNvIEhM0EE4utK6Z6dDXnXNivI17OOaa5tG5ol4wWHiCpepK0tyZzm7XED0="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2765,
+      "output_tokens": 265,
+      "candidate_tokens": 63,
+      "cache_read_input_tokens": 16202,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2019
+}

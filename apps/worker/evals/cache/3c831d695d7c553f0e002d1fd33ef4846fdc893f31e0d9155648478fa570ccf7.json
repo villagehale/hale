@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_F78ra5jMEPXGxdIP0fWg4Aw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Yes, 2am wakings are really common around 20 months, often tied to a language burst or separation awareness.\n\nKeep the check-in brief and boring tonight, just a quick pat and \"it's still sleep time\" without turning on lights or picking them up.",
+        "citations": null,
+        "_gemini_signature": "EtEHCs4HAVjVB3sGsup+FX7rW1QGGnDwWns6zUwOq3WQh/1pxF+NidZ+Tw3YWAcXgoNE6rEF99SqNHRSBRLuFZ3IagRiXkqIxkJLnkDcumVVugPuYp0Rr/SMtIUFAZgbaLOyv/W06DslsHJ2EacbxWFAChmCwGmQ8/zGy8K3sDMayBsAymbIttcj3SlIMQUgrlfprdGhD0n1UrJFG4fuMSHLKoanqpK8HO7MtKcGPeO0bm8rfKgNslnB5aJ7VjJwHgK6qY3kHfe7WGO+Y7taOmc1bvmnc5VHZ7DaoAo8NrC+vGpS6FTltGYUn13AUDJWt/9DG4TBbYQPlHz3EKifeI1zq5n/8EIyjLqmXoE2Kqiepze6d+OlORg/qXIuol+NlZN6NdDtW/8kTt7eHOZYrR0mv+rEOXmKpEZK0CYWn58mZEL7KV1vogx+8b8oa/nlT3xVsk7Y1Pszcde4+s69roa9AiuTC7SLWf6Xzjxaev4VZiENRuHAUPrAe0A5n/NWgOPioJXKbzvc2WQQAaRvSz8XuDQ4qKlQI86/yK9h5x2q3Dl/u24cjMt7WGZzqKW7tYx1yKhx0jUnQh4RSoPunNcQHJLNm9m8PjEz8uycgdIEHXrlijI71rYGMtHAn2DHu7aGJ4SyjnViyDNHJcA3o7PG5IyNXzxnZcHO7e3uDtcHh4W31fwkjDH5DCCPTpAlTF6fU7qHPRNm841lO0aDHqPWpv0lIEUxiMLwcqdZdMe2uGgm9ja58sxyxbgBLC5AhttFs+17BGcI3NyqM36LpSjb8iohA0EtG88Q28Mo8Gdyr2/BADwUzSCpfPl1CEAFOYamV5yslTp6X50sC9XH8NEWgg6GQgitJPfR2jf3PvpKifZthOwBZ3B0lg3ov3GSgOiv87OFyiQHlPfMK4gjXCLaWw5aFYDNxrloz7bUYPyQVAdzIONvVMBVQRgoQMNDh9Tjei5enr/a4jc4/o4p4KLxrXuA7Ysiqpvj83Y+DOHHTLQi+EBcToYR324JyvlQEVYz2rfYUVT4aQ7COizX1H99YkOG3KryQv34pm4Gapt8IEPtwaFrINwjK4z7PGisfKiO21pZ1KzVGHUQkqWeN5TPno6MdyHAkXCeeC0NhJuUif95ijgA7p6ku+mRHPel2VLQJXy9LXnXl99rALNrfLJTZF7fMKlrTy4Z8WvpxO+siemwf2APWn4f2ZD+/m+PAVDSFmlcJNbqQ30FpULKkNiUzIFx7XVnoW12fgpqDh1TozrHOtPMTho7Iy9xuLdazuMK1Dj6bQnQsO3vIzHMttEXGao="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2098,
+      "output_tokens": 263,
+      "candidate_tokens": 60,
+      "cache_read_input_tokens": 16651,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Directly confirms both sending and replying to emails were switched off as recorded in turnedOffThisTurn, with no padding, greeting, sign-off, or internal machinery.",
+    "score": 5
+  }
+}

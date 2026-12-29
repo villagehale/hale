@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_50Asa7OeKeOs5NoPrrepkQQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_16073066762733045526",
+        "name": "search_village",
+        "input": {
+          "window": "this week",
+          "date": "2026-12-02",
+          "subject": "swim"
+        },
+        "_gemini_signature": "EpQICpEIAVjVB3sGJT1kfp2R7YTv0ODHB5caEWpQ2DUMLBSULuzlQ7oelc4MtmyXzRbXWfMg3F6DVP0czJBm1xSFSgrQIMho/YUvQHR198ISqhPLNgw5aJx4e24YFtX9jrekZ6hOvcbPi/JX+p4jgG8tshqUCdEvLANvj86eF7yhpzbyBz0UZUo253/Y/R8koGK35Ac5TKkAAqZD0OO+fCIGBaztWYmv3shXiohz1mIR8mjzoyhDOCmy4/mCz+0s0+muC7W4kqaDfuP9wV2fQeDQ078f2kAtxOefLIHGOWeccYo5JxUL8UUHGG3Nzr8IkUp2nvJu6geLtuqt/TrhAXUE/LjAIfsVV73UA2hkoSLb3jMR4Mz6pUnvKJlHqiXm+EzAG33qsCaVnnM/bfAKTC0oPG8er6huVj39/+kTIvCZilBbAwu8lz65zG+RI2vRSjOamRMIy6ULn2Joj/AJF5iFBjSE9ojrJl0qw91AKW98ghNMqQ8mwUY5yMTKibfHNYoSKl3rlqy/1woR2UEq+2GHzQj82F/2tPtLWaNO5tfhYn2ke9/q95DPBfjpgTWRY4LtawvCwt5Q7gmilez2NsqJCbT1fsZpN/xzOA0H5hvqSs80GmCSaSTUTGjZ5ogdIhhp0tjJB5WYxzY3eEd7YpdXiy9F0RWoerKsE21mmLuRPQMWsYO7BDSHD1gTYMIDQZbLVvVeIpfxas9BjTFmySyamXfY/zMC1Tmx1r2CPtISZlxHIE1/eUEJg5gz6at6Ydd1J/lXx0+N+QvFH6CbAeUsUYQ3rFGvW9RylYz4Bz/guMImFPZ22x20W2qWyOIeg9uG9YPHDt/HliF4FZmXBtJiSSJZlc1jaU0IxhlH7X0AtvSiiWOO00ry1fe4uHbq5p4t6CYD5XQJy5NyP4jaM/gEy1gEEmLYCZNCfDvUkXM17oLKMiuIR6wweL4v51+QDg46Cb7tON7opjoCZwICmv85ynR8AOINfEUAnrPj7elbY/thskbhRiOC9wDPeFgOd+wA4GgNsJEVMFEwVwY8b/RYR5odzZ4COSvuoIk3ca/v2IsvNV/5OvMRjPkBpF2l9rGY6otDsXZF+D5t9wSm3e+pBJh/Pp58dO562PclxoIE/to+F3ymvmLjzYd4GGsdPfjrHjbh6QFy56FadKzCptO00FwVNtYPob+EQv5DXc/ete1PpReHNhXO0AlXiFV1315tYYsWGCfhllKVgCObyxJxd4FIyz0IgoP0kOZ8OWJw8JR95lCuLjibXFg9M9LS8YUs1ddY/NuyO2ENTK/ZV1/iw/+CoELBRqz/jnY5VRNnycU+gBO33XvffiZtz/0Sg0zamiPlR/1MY5lA1Hu9iM3OBV6hprgAMwmRFL253tmxmL0Z9WBr"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2341,
+      "output_tokens": 286,
+      "candidate_tokens": 41,
+      "cache_read_input_tokens": 18861,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1878
+}

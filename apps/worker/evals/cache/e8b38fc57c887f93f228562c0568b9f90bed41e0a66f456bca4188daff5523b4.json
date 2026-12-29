@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_xzwsa7OeMpOt5NoPo6SN2Q8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Very common at 20 months, especially with all the language and independence leaps happening right now.\n\nTonight, try keeping the 2am check-in brief and boring: go in for a quick pat and a calm word, then leave while they're still awake so they can practice settling back down on their own.",
+        "citations": null,
+        "_gemini_signature": "Et8ICtwIAVjVB3tj6/+eLf5/XfxzA2q7F+2xz5Tda81n5BIncua6HnIKgw8wkdUK/X2l6bW79UAxbKVy/wW6NNoi8GKxyy8aI+7zEnjR2hxAKkPP7GW6c57OIywkzfsJsC3cOlX5X3MynhK8ExIDN+pp3MiYwelKNhm15oCqXs47CfMhBV3/wXzYhxWNa+GUJUfuPt2ZkNspgwe3mMV4dYdcbb4nPWNzQlXXOWnJi4UnK1r6PoDJmaQRAwLvaJxX3VreUDokhpXDkwTqF2YjXSKE8tv4tNcIG91iqYJSKP3PGYcrBv8hUrNI7ajImv+ZJP1Plhr+JS7HQrXnTcBJcyV35n1RpMJc8yL2J2fsgToj03ju16qLdqbM9aKda6AVHwyq9j5XYR1BnUmHNTWBXS06Em+V8SS3lYhYZdzM4e1jQo1UjH/Z60XYT/ebwbJk0MPfkyZTgfwBzLB5D4b2KcR2WWTYPV31SLVx3IdAyCAgCEQnwmjVBN9o/O18wOPqBIDJ6vyjS9ckClpbKit2hLk+kE3Fyo1R/8xFG1grUGAiyEaGJLBTvKRv8OOlKz9DhRytwKq2tmvunXykY16Jt0KKFj9r/+fReMX/5nCxqxfHckvZOezcRGoVpc0x12x+JyejHKfuZfklguknzXAdJHF9y4EIy7aUhObAZEPfTmQupb2a95b2MqEbbWcbdHHie05AfEBl9850v6n7+CcMIeAfGQgLPNr9R1BsYLj8JcIuY6QghyzxapYazRMS+2R+wlu4hKx3zKP4TVfp0ExAPc3jITtpKxzKP1Fyj2pOSO2q/e1HaNloMnGRKhFWswma8YFu1943QSuKfLAMEmHjxQUzJyJlgbgJ+mrCJn9o9ZxznEuFsEkI8n0EBL5YXb6on0c0TKr1U4TVwG15eVMTZZwoqvQtYHeXn7aN31TE8SgkksWmHbJgPMdsMZwwHCacCayluI9M4oqYuaw2hf/bnqOqH6DSRrJVRfvTaxYh4RH3FwjfjEmYSABlEuYZRRPxqQdU1ApsYz0ADUyZPCo9EQBzts/4BiXD51ONnYAOCnfSLTtD9Mt1V/iHzCWXSWSlc5t85ms8iHc3w5oFB4xeG9LEBhFYnn/uSIhqqIxchxscZ+tB5P7CorHuY7o2LNjy5uUR0SMLwz+A8P+q4SGl1ngHypmrnvz9rN8kIDNTIAdhJYn9xlJrgJHdNIKy+rK0WzxkCiZlU+Me4tF3qUFpr41miK+xh5clFPSWwyk/2aXSn2iTsSj0EGkn0m0Lhaj35e0OhUbJpLRZoFI+melAmW6DJ5lLqAsGACsj7Je/MUMgJoxTjpfpKZ/YnuBFkXj9FQ5GNa9JjykAq08LBAgHE0qxUoPEzPvXYkmaBeOeW8WhDRc5W9ayYTorOm17cG5aSWMmZTt2UtX1xWMl+4QsA4QYQo6cZ2Ffkh03Gkg0eyjetUfGQxm/jiUMb+eUAdGwhCpy/m6g+VBuT/Zt4IdNK6nO"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2157,
+      "output_tokens": 304,
+      "candidate_tokens": 67,
+      "cache_read_input_tokens": 16645,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

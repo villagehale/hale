@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Hale correctly chose reply_only with no tapback because the parent made a request Hale cannot fulfill, requiring the written explanation, and a tapback would have been unnecessary or misleading.",
+    "score": 5
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_L0Isa_KLOLS0xdIPs9mt0AY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Move Saturday soccer practice to 11am?",
+        "citations": null,
+        "_gemini_signature": "EvECCu4CAVjVB3s+aMrerKRtVMTICP2v6uQrKw7q3RWA2r7cmG9mCX0kos0fm9wTuph4agHI+2esmieBbK3IXaY0AQR+ylFb2G8ACH0AKQOIYE6PlAwJV7+T79P83ppq8TkpzxRLzEGknwsEIjVE/cCt7HWy2fRH/j8Vrh4U7/yTl2J2WZ/yJJ0aT6KpDPn2iXmvGaapwrJQfS4yAfrCFajHV2wtgohfGvOovJ3gLwfK4jxKhGZeiGdeHX4rHxYbghxyDpx0vukRj6V+REL9UC0xS6E+qTtU+Xw9W4A4PetOE1xBnN9Q4y2BX1MTcWusT5iD/FQL5nHTUOZpuN9hxHS38+uja0q56F11zV1BnJ8uyscmltIBC6vK3GKta7oDfRW1g9RE7dpLj6IxOab7OLei0OsM+dNSTTNhkBCg0+RcGpFp4+v5HY07A1kuSJ/2u07zE6ctMaPgth13C2z5lgcURBehoRWSFCj4GJl2VHa38JyF"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2175,
+      "output_tokens": 54,
+      "candidate_tokens": 11,
+      "cache_read_input_tokens": 17506,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1216
+}

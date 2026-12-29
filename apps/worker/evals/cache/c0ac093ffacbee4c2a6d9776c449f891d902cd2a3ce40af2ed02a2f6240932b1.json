@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_Lxksa8m5H4erxdIPjqmMsQw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Got bread and bananas on Groceries for you, milk was already on there.",
+        "citations": null,
+        "_gemini_signature": "EpcICpQIAVjVB3tUNZzV1gflIl0HFCCSrWnJ56y/JjPp3qd0wxgDORjld20vBhzXR+gYm3kTnfHvcjZ1ZwQ+KVB3SGArmDhqb/zGytqlJ2r+gUhFj3Szp469Yzp7J59JDGUXCdv3NfN6iJSejUn+b8VjtvMJwxDJidwCCyBC149vudJ9oOY63HIkSxncKTFN5Q28F962d5Qsl3Uy4JkMBlzv3/wtXgBQh5h75g/4XkP56oBZG/L0vAYx896X4VM45Zhm+vrbPiYr1SaV3bBOtc6AJuNwFCElj1DJkGiZykoyBdv+lQ+fwdFpsMUwH95jjX6s2EJM6HBKVL6yzegaual0bLiYH6V4lacDrMD2gtXzk53+Z1PntDJuwm6M8y0XeQAIzPDyzE3OSEhFhByM8cKqirHw6vHCpv+437ioQ7qlDLOYPCnR1oEUuaZKXTI2gKEPjrUNwGcAZU3GMyI1BVuAxRFtPMQbCui8Ohs0M6RZImsPfivLRg/sWebGtLlULuJfcIGqA+VCXmBxBP4t3fwek9+Al7KLef/ZNvp3WPVd+SB6d456TOoY37R0TXrjbBiC+c23PRYDbfjTTP9acI/zr5aum005LwmDVvpRDQFjAYWYcwtD0s80JVguZNFecrJihc5+/qEikJ2QKVcxBg7NoSb1IGiv77cG8pRD9du4Y7HQBPOx9EOB9FJPcFRJXpW4QdoWLIKnnuRav84uOMxcN0L2YsmcnuzX20jSah+m09a5lSLUOMVH/QIFJSjpUiGqOWaWefEuU/aczVySlod0DrndTgwypaYhewia7/AMlNMSfeNuEVhYjOVK5N4cFnZMCdWW5jTuhWSi6Wc9MRMmSfboyC4yyKJa3ciVUEIauozYglrNaTYdSH/zV9XvZ8qzr+UBdTPb/nlA7alpRaw5o0PWvqjK/+Ygscx1K3Nx4HyN5yp42DZUOdFAm23EzciJg4LJut4XCzp3umM1rrBwQvqnyMFpsZrRIcobIdqdFeEwRHu6Bh6jXMLtW+ftJxa6Fg3B9ygeH4KIMvKWcrephCLy9V2NQXVI8nFIy25eHsrYapYaVsmYIkxl7E7J8uBv3Gb+XaJYVJG81u3MpXhUdABG0+Ux9alfLfOcVnigMocB3UPWfPJ1Z9XNluHo3Ir6Xb73FP8bbbNCbkN8r3QIxQUqvU+6FRcQ1t1EvHb3/NwGqYPiVrDqRGHdR9pRosEuzS8NSPyZSBgkyxwgk1Dy9KhuBcjUcEzMcJgKYYpzqa3LYZhDJqmNVP8zqOaTMVYBjDk7MIoMcywRjPd68TQ2ZOZP+aKOOQk7Cd65ohd0CB2hRYOZoVacD1tQp1Jyh/m3LYpjLX0OL/JyJ226rnY/5jnRUfQrQwgdkggJlZYpc0w2jpGpArhS"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2199,
+      "output_tokens": 238,
+      "candidate_tokens": 17,
+      "cache_read_input_tokens": 14203,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

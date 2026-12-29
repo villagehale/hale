@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_VM0ra73FLK-ko_UP_8rZsAs",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_7921618719286926802",
+        "name": "find_activities",
+        "input": {
+          "subject": "parks and playgrounds"
+        },
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2185,
+      "output_tokens": 504,
+      "candidate_tokens": 21,
+      "cache_read_input_tokens": 17189,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2637
+}

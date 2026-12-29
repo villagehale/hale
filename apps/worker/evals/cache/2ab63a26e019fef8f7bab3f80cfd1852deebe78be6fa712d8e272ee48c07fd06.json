@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_9UYsa6e9OOOs5NoPrrepkQQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Juice boxes and orange slices are on Soccer snacks now.",
+        "citations": null,
+        "_gemini_signature": "EoIECv8DAVjVB3ustTU7hyM6IUK/ndSMqiCb2fX94uI+kmAfmBcffAaqGS+aXNVE3EJ9nebb5LWi2H1WBXDU98TK/Vt76SL7RbR3y+k4yzFHbCqwRBLzz8SW3cGkbi0znq9Tb+XtXmNCU/k5qJEHbTVnc8C8rVG7QZ1dJXqPUOhQLzV3TM4/M1cFTkw8HCod3LCIktBHSiSFY+vIS9WMwvZcnGnHy29rpF2N8ygcagorCzfTyHk57a2kqTJQNwjXMmq+6w+dwLLQAVa8OOsHmPWI/m76MK6xO0qP/wpMWzCCIGO1VNssqgdJ91JPPsAJI8wCu/vdVfL0+csZfsXVZB98ppi3qaTwKXteIuA3IUoBNiWOF29cVhmEsHPRiJBoA6QjToLrP/ZQWKJUckzEqumiDU9etx77whGk2DcRnzV4PlE6AHhcqp1ZibiabrqqapM/NsLTg3f61CCkRmr/ukVjfuKCzUPPFIeE+MYpyO90G4VnPfRJemGhn7yYaB3qGgenOxdbA/xD0g8jShTad9DQ4gl7IRHk1xAWgsTvm3GamWIwhbbWgjvDsXguILeZcVILi/Nv1XH2Gyzeeil7xHfeBRBtAoCCJGDXE7TPvKIpgAqF0STZ9x+WE0apmEDBd75fNJDa0LFOtceVa3wviy55/AqPx8W0KnsmmrSJ3nl64179/w=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2171,
+      "output_tokens": 83,
+      "candidate_tokens": 12,
+      "cache_read_input_tokens": 14448,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

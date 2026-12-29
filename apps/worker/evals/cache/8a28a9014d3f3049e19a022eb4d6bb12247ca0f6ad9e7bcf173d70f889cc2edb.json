@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_MQ8sa9PnHfqlo_UP49iXsA0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Add your teen's shift at the rink on Sat, Nov 14, 4 to 8pm?",
+        "citations": null,
+        "_gemini_signature": "EqsECqgEAVjVB3tzNnh87YiATjNZP2JJYE/mGdOKuoU3dggtastKOumWdI8EwRHzXXItnm1QeHKkgt1uiYa7qfM57Eylv8OEH8GnnK+2rlcR/KhKpX+HlqaYALEx//pSCfeKOURESP6j1ycMekRDYdtc/sQixqq1z94ej+KnDo/F3WKofuogvzMe2lvEP4qV3lwLtJJlR2Y9smQ5g7+3ba4T07yYww06uukEDm0+BLiXya20H8iOKyeQcJmtwyeMjEFGUwUA0oF7h1628Oc2mGdRLZoLzaWwVAVDJikvxjbqgyb1syGKbbUjeuEbGV3FnHcEXU5BvMLH3I9Lg63WdGTNbRhb/qNl9LRkn7ZVxOQ9dtg/3O2nQ10tPlJUScP2a8oMk1w6O1QNaMnMAHiEn5XMzC4BqXeWMvUEss157EROyG1N0PkSWNdqDHN1mFpwPWA11AU5MPheSDoKtFo8qOx9BWL6+6JWtt2Mwbdez3jZrMMniZmT+owsdLclyjaLnUBIDQYur1nFPi+Xe6QBA7mgybsSXr2+BEuJNPBKv8NnMPmGBXcFkK2tjdnxZqkH0ZffRMKAexnBrwlk1SOhm1vR4RiXcgZ+MCN2hno3XiKdQm/91Ax5noVt+DRO4inY2qfcI2r5vMvsbCiWk8SvAGjNxtci9JU9YC558FBRFZR0l+/BPIi8tmcp0X6CG6gUtNhWcvmMug9yqh7HdhXlrjbFrKaTY62K/Crg4TUa"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2828,
+      "output_tokens": 140,
+      "candidate_tokens": 25,
+      "cache_read_input_tokens": 15884,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

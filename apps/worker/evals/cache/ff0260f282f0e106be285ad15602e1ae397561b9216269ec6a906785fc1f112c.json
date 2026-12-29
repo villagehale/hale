@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Directly answers the ask using grounded recall from both the week (Cedarvale Park for Saturday soccer) and verified offerable options (Riverdale Farm with its exact title, date, and URL), while properly omitting the too-young webFind. Concise, accurate, and clean in shape with no greeting, sign-off, markdown, or invention.",
+    "score": 5
+  }
+}

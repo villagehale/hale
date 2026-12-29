@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_SQksa7r9DPih5NoPhoe40Q8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I couldn't check the current weather for Georgetown right now.",
+        "citations": null,
+        "_gemini_signature": "Es8FCswFAVjVB3uoxlKGCES8xgek46DravD5Tn/jHFyZWkfJrwhMMb9+o17kSRU/Jfrn2F4Jd3uyJjhmCVbu3FHTLxURS31DnHW7luwtb1wkOpy1wiJ439bFiBnj/DHpQrtmT4ym1f7n6bxT1gyl5CrJj8LcCaOxv1qdene+BDObwwaujjn705ypMGghaulBAjX5f+eU+p2L+DLAlCxEOvEQ07HhObKpXmrpm06r8MAmIMzjQbv9jtKIf2OVeQrh4x4vxkjnAAcHVtHqj2UmbKsoHMFWFskML/H1Mzz/G5Z/knHMTYsGuEMhdu73JinaKCJ17OZB0cabSoBvs1DjFFhl1ERegukTFsl0k1RQ9AIw/bf9Nhh6zek8aA5mhkxoXtbiLCU2PvJZEF1Wo5T25Ph7SIURdUP8izkaHD5f96zPDzJlgUCijpmFOs8apT2b2A1313YiEhtil27zEIkgGo1m+pfJUREH5Be+iq2PHNmxaIzh9TQCqibcJi4xC/uGCLqgGtKbfkkqbeMF1bX35LuLk1LkIgS/NqKLonw2b/WlSD4WvX4oOJzZAMO4tQNQ6QQa9L+KAB7EtNWsLng8ijUnkEWE3DWwkxFM6MYqIFmM+XbT5HlreSbqr+I0ODjK8Iyk3awZkv5o4/MFJpksLSD1giKVeKoI4E0/aPyMYpXQ72J5yNSd8qJ4+OFxAtzc34sZIeRfP/nRSws6/5yUEDJOHfqG7E/fRGpCNpfzCMdji1/4lAix6akPoLCYQG243uegftqMTQkKk4KoZ4jomsiZ+vvPbys990yGkkQh1Qs8CgGtw94KNk+soQDvZ6Pn2z1Sbisuhuz4eZs0hX4/OeizQzKhYA3H/Q/RNdMzrh6pMLKaSFzonwlwZjLJ3sNWo6/q/9giWAtHkAoFmzgrchn/3bX33iyB+h98nN0bM20NS4X28U0eD7kFCNg9QbOgZqg="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2528,
+      "output_tokens": 147,
+      "candidate_tokens": 14,
+      "cache_read_input_tokens": 15992,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 1691
+}

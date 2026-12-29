@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_fjcsa_exEeu-xdIP5M6TsAI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I don't have the email itself here, just that Maple Tree Montessori wrote back about your tour.",
+        "citations": null,
+        "_gemini_signature": "EtYICtMIAVjVB3vOoIT/GCFUd6DwaGPJy7iBKjb9nAPZXsZvdwd90EPHM6c8EMC1MgVrn15r7VZas/wT3DEhkLGQ3vKMDRnm3Wy2j61T57VKJGp/WXizm0zAt3Y44nPViAYZ7oozLh2sXyZhyUsfaJnV96wKqnzvu0O2U0jhcgfCgE2+E74LyKOS4XN9QRk0ZjjBtRzE0+6UbYOP0YErmc+kvjswMjozAgmQbCm1otd08QC5nmp6wtcS4XobbCju6Qekk45hMLDxhx55QaK/qsmdR/ttKDuRk8dWGex9Ud0Fowh5RpUoS9kCTFG+D1EOrjOr8p26WfxEDpFvL+zam2q51dbt0wr2NgczzT5SMc7v5hUAmuJ4jKUFW7hFC2DVv2XXnnE2AUR2MTZ0QPB63kgiN9iTIHQfbAQyJBhmc+kbdC1m9Idpj05O12fv4pPXX/R1RkmlVPHJwxnEwArt5KDW+hcAZSpa5l9Zrz3i8Z/6gMY/G+3liRh6tDHI2VERttN1gN6l+Q9iqohP1chNjYmcxnmUHO/LwjjxjMbgBt5g85howTZLmZvhNpg6TMArxAXLAVyA3NU7m+sQAxNLTWmJDU7VPRCZ/+YPgwJ6DTRfmYjZRA0eV51MDexvA1j9SveVLvKu3DsutExDoOOfPBdSqO1IEIDgUKQbsXsBEM/C42Lfco8ttAWR7R0w5l90ZilfGAhgdtMT58j1bGUsPJ8Qk/Z9kohCyIhn/WvO+T4U9yS5DKxBtriS9Fh/Vmu/jszwxqxVS4C0DM52xV9EJPUOF7D7Norx+pKs8Y5O1LvF0CEOxSWXuQrzJjOAK/4w58+RCB3jf6Y0x78pgDsob8no7vk1szTC9HE08HvyuynIy4q1wRSo2nv3yobS7EB3N5zwro5V1Mg635O5Nf6+G2G/bzIkoZVlDzuLTI0nMFfwI5OXaTSkUZdnzNsqdDEB2pjXfIzQ4Sq5bpOm8BuDDzOqYLTi1Sr+Yi+KCjlGo8Ls5Fe9vlqX/eAzNdb2ScOmujHKbeNjNmnkXXXW3dlM2l5w3FAAM6f4HJSXayj7cfhkysXyXXr2J3dHwCV34a3aDl8FKtU3qm90XIWyNRfWqxq7Qasss2c1g80PA4oRNvH++Zpuvl3mNYNlVxMvANS6MvD2pJUukAXofaYXuWiOePkEmofCErFDoOYRjYxhTK/bCgRglQ90S8muHpEMG0xMfVUIKNSqfhZWl13oJ+8j5jmw/qP+j/HHofPycZQUDSgqL5XWj5WsmnOj1hEr6vAb0WLGbbV2SbI4RWR0ICWetavKfNJUOoaOBrX481VdVuO/dRcsO1sHwwamupeSe+5vIRsq82/V+9BuZCk/cGh4AsK+im/Il8rjh16qeMM1o5yPj5x10RpryTweHGo7sPqPnRMY6D7ZDe4ln2fybeOD9ZuFUQGfYVHY0SyjwGkDjrO1tam2CcnELrs5ssbh9ECGIPhaReqvcA5D"
+      }
+    ],
+    "usage": {
+      "input_tokens": 14648,
+      "output_tokens": 250,
+      "candidate_tokens": 22,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

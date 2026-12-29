@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_gem_PMkra_bWL8-6xdIP-vWA-QI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_9246050094500269566",
+        "name": "lookup_week",
+        "input": {},
+        "_gemini_signature": "EoIJCv8IAVjVB3sSFah9X3hRiMuN5TLGMuIk1FxC5JRl2ikzQkuhTguQsy8sMtMWyn/L9GVyL2GT0yUSzfqjgnaEtdCYymmpvaUpCsppUgcDZByseZBMPqxpA6UITb3pV5V7LacZQtrqDpf4FcPWS6pVQhJvykBR75/KGa+F6GthRh1UaraOU/0RPz69O01rFR1MA9xhac9Q/WeeZ9Mm8a97lhRhLEm55JBvNjJkoZ3DRsygOITGM0NgN/05adiEM7PbdXW/pCnwGpX51iz8j3niVn+XcXjVAPu16JqLCDvdAyzzfLoVzpAv3Jr2fnP337XT9jIaESFhz9KP4uisTes90T2MGRigDiQ2E19knpUw/c9KgrWgQMmi+C+NrnO6xftn3XnFEDPHiJHO9iJfGorTvqiI8jr7YhzqjBVRRz4ZTIniLL4OSGYOxyyc1vXtjDFLp7BV2Q6f+f1diiURLuIJjj+/EmVpDz/Y51br8k9oSbU5A6hBsRhQi168xz9GDoUNkC0SooMqGnFBwtI8NIcR/nP1GCy2nK72X2SYe19y3/mVQLEjBQbwUZPRPybH9da7bVBuep7USEU/eZqouD/8CukQfgm0z+5rJjsSDhr12ojSyz0v/ZFHx5wDNxyGEavx2ADgXtdbFKhQlEb4d9ncMwtiFLYZQb+Wkzq+gHcvDEHZXdoLRI0QlB9X6bwUWwwr9rEVmYUHvrn/EYnardHlAFADjTD+OPLXjv4lkaNwg0YN+Rw22Xg39LA4nChtq/WgxMiA2P+U7Wc03DLgKW1kMiRy7foflt9m1HjXqF5lx2IJzRTPTwL1Fw89D4cyYLGUjvgIC54R+/lKVwK6TgGK7v7z/GGtHQ4ycTWEGXAxAD3GjMmKDn6ujIYNKw1pNgt5fpqVITvj5pvSG8RQAHIVDatdRMvuRGIA7IVrP3+TaWLJR7dV6nGf1bGYzL0GmALvH8iVabGjZZNgDCrFu6QavuDBiBUSapplju+tG1dP60vbRrODphDNgAWg825abKzK7yKU2QEfVHZa51ifom66YQ4uqFKG+EJI/I4SL+b7SEUtGZ49J8U6H5VSK3qUJUY2+0uYxsF0dWfnKd4SMcQq3vxTWpe0inApJcJ1wTPfXxXqLHlrfI4V4bkG3D/oTiBsD6+nL9Wcvn+XhA0r6OuzTMNQGx4CQOzv6DXo5Bm0cAWDwWU2FUV2Ix1dzst9thdQu9O6GUAn7FVEMkcqgJS44+FxU9ULYWp1VaZQ3dle1t2I/GFM87ffaMovlXXC/p/CIc95DbnhhcszqHOSuHiGg7bH45iZ/Q5+sJZWiZyCrFb4Ic34+bF/qvHnJpr1v/ujJF49uc7hfvZDb8I7hkc1TtXj/XjJ78g8iD1bv8/E+1e5AQKr41+uF8Rzr4V/V2RD2MFmsf5iKaCwCXUIv65YPkMrxxe/rAGjG6cYj3n0FrxkssNphk+bh7IP2Ffjr/KLYNPBoh4ZWNhpADkCAzydZh3bYl4tN1Qpe+yxTE/aSlTicuX/ZJSBaY8CRfFwG+0J5N0="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_9246050094500267163",
+        "name": "search_village",
+        "input": {}
+      }
+    ],
+    "usage": {
+      "input_tokens": 18637,
+      "output_tokens": 283,
+      "candidate_tokens": 25,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1945
+}

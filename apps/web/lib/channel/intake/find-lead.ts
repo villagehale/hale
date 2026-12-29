@@ -1,11 +1,12 @@
 /**
  * One reply burst on a find turn.
  *
- * The live search is the slow part. Wait for it, then send the find and the
- * reply that was already written together. A slow search does not send the
- * known reply first and the results as a second burst. Nothing here is a
- * holding line. A find bubble is sent only when the finder returned a line,
- * or when an empty search has finished and the model wrote that.
+ * The live search is the slow part. Wait for it, then send one reply. A slow
+ * search does not send the known reply first and the results as a second
+ * burst, and a later drop-in is not stitched after an onboarding reply.
+ * Nothing here is a holding line. A find bubble is sent only when the finder
+ * returned a line, or when an empty search has finished and the model wrote
+ * that.
  */
 
 export const FIND_LEAD_BUDGET_MS = 8_000;

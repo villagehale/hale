@@ -1,0 +1,24 @@
+{
+  "value": {
+    "parentQuestion": false,
+    "placeAsk": "none",
+    "expecting": true,
+    "stillAsksAge": false,
+    "connectorsOffered": [],
+    "joinPointer": null,
+    "language": "en",
+    "claimsSaved": false,
+    "placeReacted": false,
+    "asks": true,
+    "reply": "Exciting! When are you due?",
+    "arguedName": false,
+    "reasked": false
+  },
+  "latencyMs": 2889,
+  "usage": {
+    "input_tokens": 6489,
+    "output_tokens": 585,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

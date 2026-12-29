@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_XUIsa9qeLuiko_UP78XPoAg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I don't have the full email here, just that Maple Tree Montessori wrote back about your tour.",
+        "citations": null,
+        "_gemini_signature": "EswKCskKAVjVB3uYylA4htvvY4pux2oZS/zSEoulqeKO8YxWaY+SxGK4k4TnNyqxyB32xW9LG1Cwzr7GqwPf3UaQn2S70l6coTcDmeQ5/ppsO7G1s7V5k2HsU8XKo2AqwArV3yPazx2EfmY5NVj3ujp+PQwriVBe+TSKCgdc/b4qc0U1YYpD/Bd249cXveTrQVhAdRqB+20onem28Kayk8yHzam/MeDXlXvYFSvS5aAjG0IdPdqeG8+7nSVWpLsq3tZhXMcCes6UziFCCJi7BkfkzGMqr76oYPxsMy0Wg8hIX8L9WCr3ZcJgVISE3fNVDJwA4PzJ8p+13Rn2D/k7sJnU/njRuaCQK3ijKZuNnu7Hf/j218IVt1BF/ZOQGlkNDJwFFJDFiLcpeKZs9078qTLVn4Hx9/SnIyTWR+2ghDxEVgxlRpSADBvwlbmut2M5msUmnrLMi+GxiP5yXYMDoevJV4Q2ZSU4W7x0SnWvq6B+9jxPTM9Bbdy3HCVQTD5PnzFoR6Ef5uEN6IXG32uPAiHafTzrWf+tfHPbrXn09x+t1P11ivFxzjtkRee6IJp7G4cBP7Kiy8q0qTdcDc503B06kmnE5nG7xudADAx61aTMrNNJeXSWQ8VsKn/+XWwXiS6QxtDKOyjysLxxHUb3X/kShuIGDD9PXJ+p4K9bhm7Krhtd0PS0nzhWep0gjbzbOZuFHRbgRreNECb7QQ5ruEcvUTpN24PBtXJpkRdFz61W+TRMPneegSKUzBDSrj56uWTmF59La+10a6naR5K/Ij6yxZUplA+yB0kZ4PXD+DMu7ZRfxq58plSxTZgfNlO7F/QRGXN5Eyn9n7O2L+kD5fE6CYM+qnOQdlZf+YiHpVhfgLp2EzvU/9X0ui0H91623ZVFiyZDwiiSO//5eLH/CxcRF72F3E/UK4IcTVmxN6ytOS5I66EiYOJr5K0gMl7EpknQZJl3QMnBMxdxEpk1/dPPyvU9ZekttQtTaU4apbZl1GCbQlCB24agFL5XSRXUdnKX1xUthZhzdVlZaN7M7tYBFUUeRVllQ+S3S6B142LYCutmS+areTkhhgRLIwrSzThNhwoOj6zJwZLgag5RSQr+jnigTIM8hl+fARPiIpbZUGtf+8dLv5ACzGVRNI/InBjUFjLX5F4MJFDFIUd8HQj8gvyNIypJ0yGghQOoVay9AIp5iQTQNTA/+5W/ZlWT9EImD3xTK0KFWswXjNKK/tqLhIL8VQUMUGawuRH7K5w9R5fwly68uCtaTKiTcgua3awm9TfQl79xZUElfsAwBs49s/cVSm7jpytB2NTl9dabcUDLwSzpUCmxKDLzyX95cABKA+c4fAP3FLFYdnq77QeYH59rnmuy3k1d/JHq+490qwN8TVrQALFUjmXule+Z3mjni3WiDTnSo2KqFUjKTzbm1B1d2yiY241GrHQPp8Sp2NS4kn5rsIJ7zjJnCpIY2FVuDAj8soulr+mDw7d384pu8Kz9VA1OlQFXJZu6SkZawMvJQ0vdhp79JL5J3xKjLUXshWChABahDF8lkIiNaCyV/oUWQaFPx4/jtETObqEkmOyf67WoL/snaMWsZKp10QK2NIK1PdmhlFf7CDl0naG+92XGii81f3/kjyuJLhACwO5SgwUKSV082e0lW5dFN7v9rYR2G+gOPv0CB6OIP2AZG03sPd7fOGa44iIJ5z0x8+Fu65NgUsrVDuIi86RpgA9u8snkyYF2lTT665HKboQiPGBNEpKBzgkOfFFcZ47QSst9n4U3VQ7B7hCx1vi8ewPVVZWocFrtJ2nuZDQC"
+      }
+    ],
+    "usage": {
+      "input_tokens": 14777,
+      "output_tokens": 308,
+      "candidate_tokens": 22,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_cUIsa42tEKmlo_UP8Omz6AQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "You've got Swim lesson at Community pool Saturday 10:00 to 10:45am, and your afternoon is open. I searched local activities and the live web for Saturday afternoon in Toronto and nothing turned up to hand over.",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2334,
+      "output_tokens": 545,
+      "candidate_tokens": 53,
+      "cache_read_input_tokens": 14141,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

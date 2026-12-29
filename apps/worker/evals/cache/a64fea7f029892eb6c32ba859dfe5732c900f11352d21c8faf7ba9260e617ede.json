@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_txksa9f-LPHhytMPv6CJyAY",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Still on Cottage packing: bug spray and sunscreen from Dana, and life jackets from Jordan.",
+        "citations": null,
+        "_gemini_signature": "EooFCocFAVjVB3sh4Pm3wTr6Iyw66sDVpAAAZp4V5nlZEFsiVvG0PUKp+vGEAKHJ+g2/vmM5AtfNRuWb8YX8ElThJEsLH7X9rcl0JRATyYudmu6dQAaA4zAk0hoDynep5A7qUXLEhfOBA7YDIWWONacnZo37KYLQlPElw3nUcveRkIf5l+xBXKHMRNwC9gdWjRATQBzoHqtV2UcHSCNytQuCYHA4F+mvBXQ++lMiIVnyCblM+c1KxaTqnhpnGdHHTf3rg5wleb8dLbWgHBoMuqgPf5/PcSIUXCid47uVtKFXf3fljzcGft2hq2uUttcF0N4yEnBCq0i14ORUiiZF7pMe4xgbBAYptugUtbqMpDd3B8wB44FSxIZ3Ulth1P5eci1T6YjvNHormgCzwNJMFY5VkZkuVPw4eZ9oXllHrttK+7b0JV6Mo2yikJitwcZFwuUMPi+EIxPaLE9V+bLKptluLIXRXYS6IKBHiwroamcozZ2oryzET9mMCMpsKRZbgUscQqICWSqzRf2glzJDGCnXZhol5rY+tzLacQMP2cythn+UizXOF8KLxk3xYYESuANMmYn8UAGhfKsF4KV32cX3+jWNlR3zlSHHoYR5F29vYlQYEA2/KPf9ZnqqeWv5AxUgBHNFs5Ibpe+5K+TK+lH73R4XmTBtkwo+0aLzvbBEx13kCaRWAbJzhaT172yWydsPQNTfH3mlBAEb71gifro9SavlWEqage+ML8YxZ53KYr0rAubK90Fx1EC5CBkUPUzFJA4mvvPM9tbDYaIa/PVZnj2n3v38SZCjXPYDW/hvYQ+qqB8nJ0GpJEmRcpsFftOFaeGusXcPQ8k3ct4oXv9zbvSoijnO1V8QUOU="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2709,
+      "output_tokens": 146,
+      "candidate_tokens": 19,
+      "cache_read_input_tokens": 13714,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

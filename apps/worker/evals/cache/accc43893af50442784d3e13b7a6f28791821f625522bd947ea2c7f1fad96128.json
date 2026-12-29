@@ -1,0 +1,36 @@
+{
+  "response": {
+    "id": "msg_gem_9Bksa9PAGvC3xdIPrIaEqQc",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_6438265858297891985",
+        "name": "add_to_group_list",
+        "input": {
+          "items": [
+            "鸡蛋",
+            "酱油"
+          ],
+          "listName": "购物清单"
+        },
+        "_gemini_signature": "EoQDCoEDAVjVB3tQrFzIEQ/dZsTZ5Lt46gerfk7+CRh4tSf/ZKUQMN7rA5rX9I+zP4TlC7pBTIf7Cc9dn1+W4+WWIyFBvHN/Y4I6kHVoxQzcg276GuN+Y3/NN/awhGSeZkGlJtGjWe5QFvRzZLsvZI4qmwMhklImkBSTUKNi6NtBLJ5rir+uTmyyLa8aUNEYkbMDHXCSzpXFYBppDXsQdB4tdDr+kwUeyykQUhNnWZCglkk6K030ARAwBk7B3Ax01khPuXFt4x8R41uVcpk4xhw649GmKVyR5eNHQBcPgotZaUZIDx/3YsXJPSO4A/DWNFB4VpnexDFgm9x5qpzh3f7SAWz+xP0uKDwiYerZMgDid4AnY5sHZ8c0hufFri0ydHNTYESCB73UeDvlwVfmDc2/ZA23nanfa386w9n9Xo06EsvMsJNefse3e5mFgyh9IkKKDS+w5qh3OukJILRLgJuwSNWzYoeuyY65RywQSgYkvzerdGTnLQpMDWyZEXG33UJ0/mURSA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2620,
+      "output_tokens": 94,
+      "candidate_tokens": 36,
+      "cache_read_input_tokens": 13714,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

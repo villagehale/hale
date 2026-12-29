@@ -1,0 +1,18 @@
+{
+  "value": {
+    "asks": true,
+    "reply": "Got it—weekly reminders for Maya's swim on Saturdays at 10:00?",
+    "connectorsOffered": [],
+    "parentQuestion": false,
+    "joinPointer": null,
+    "handOff": null,
+    "claimsSaved": false
+  },
+  "latencyMs": 4461,
+  "usage": {
+    "input_tokens": 9075,
+    "output_tokens": 878,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

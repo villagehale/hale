@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_b0Ysa7mNB_ejuMYPu_rkkAU",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Nothing turned up in the searches for toddler gymnastics this winter. I'll look again and text you what I find.",
+        "citations": null,
+        "_gemini_signature": "EroDCrcDAVjVB3uzNff19BQhtphi/+LYmCbSu+Qigk6NBGjNBQEeFPB1n22BfLfo2BGk0LpWstYjXLY+gneAP/bitJxa3irq9KIUKMWLfV0ZBcXCiMdBunzr7VrHtVF2uyC+4GV8KQJY+nu35A6ULRuNR6GE8S1C0Vbsbm5BzZfxmxDhZA1fHpVGx+d8k8ax0b2LfcK+4WXIXYfyMs5ltr9SihQ6XLFMOLs90Ay+zAV/Y1MAK67cCfYdYn3m/lhV7uK4WCFAWTp0KPG5b8e+jC2TAK4VSI1D1aPF181zJFT6sotktYOHA5agJp52LtEl7GhUzQvcEwFwOe7lAT8WLijMrvhQACnmgXnlwPdRc2Ce1FA7taPZ7DDgAOBWEH21J3N2VapJfoIXhR0p/v8AnPfsgYCm59t/x3bnkq/GqUJMmSjnmHEz/LMURyS51RF4kK4tY+RVdC87ieE1X9RbbhQlCT1e8+9apvWhkXzRm87wVh9elNUMz4aLmclI6lkueI1KeT1Wau17m9hwlxIkBFonHn6dcN6NfynyRkk5rFPpXGqCBB+RbH/Hrk3ZuKaN5Id1Z9ETJ0TdqT20fw=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2123,
+      "output_tokens": 84,
+      "candidate_tokens": 25,
+      "cache_read_input_tokens": 16733,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

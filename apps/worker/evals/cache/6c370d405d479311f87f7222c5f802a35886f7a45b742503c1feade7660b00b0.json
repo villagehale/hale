@@ -1,0 +1,21 @@
+{
+  "value": {
+    "questionAnswer": "Yes, Google shares it all, though I only keep kids' stuff and never send.",
+    "claimsSaved": false,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "parentQuestion": true,
+    "reply": "Yes, Google shares it all, though I only keep kids' stuff and never send.\n\nWant me to watch your Gmail and calendar for the kids' stuff?\n\nGoogle shows an unverified app screen. Tap Advanced, then continue.",
+    "joinPointer": null,
+    "asks": true
+  },
+  "latencyMs": 3818,
+  "usage": {
+    "input_tokens": 6942,
+    "output_tokens": 699,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

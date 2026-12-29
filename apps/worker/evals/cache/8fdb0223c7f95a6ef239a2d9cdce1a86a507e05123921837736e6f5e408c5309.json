@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_lasra_uDKZLCxdIPzP6E0A4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "With rain in the forecast today, Indoor open play gym at Riverbend Community Centre is open Saturdays 9 a.m. to noon for ages 1 to 5, $6 per child, their site says. [link-187000]",
+        "citations": null,
+        "_gemini_signature": "EpEHCo4HAVjVB3uYdAtrBaVHSiBRdDK7x5RDXgXwFY/Z7r6tTWtGP738jymtUwZkPZSIrBo3AiqPMtkcC9KW4M2Yka+e/2vwQWU3puqZ16JxAe43lKkAFYLZzp0Z5hvX+jTyFqV6084lpzVq2Xs3ZOMFAPVUpp/MaeuMtTtFMzHt84b2a1J5S/lQdYP0YbFOx4o00wcuHdyFd4jnKTT+HOOxSyChx6zJe94+yexzgQqIsFHNBJvThfZNOcAHJFNTPTUuiypaX3ALuLCm+r8+YQizlfCjEOGuA/I/Ow6mP1xCGVWlfbNBZTzz3P+/ywdcatQ0xKsmiy0KtnHKZb5i8vqDZ+32xlyUhFHVuK8JToeohdY/TV7khOqLfancLFdbJQbZwEl74AIAf3lw5gofMUCfRUCLue/rIKDbUMGLPp4uhSWEjZ+Sw8UnESb5RYhExiifNSPP6VLOPHWuKa9KxR6nRNq6jMFC1aZTKDAGPrP5mAJpm7FxvhG1uqN0w5DBUjQcV1q0eWo0U+rhcRYggeKOmoD+HTcKBKDbeenKQ2ivN6M1DZ1PCis91/UKsaJsMePYlWhbV+u4I9dVuaCScZYLJPutKSbIWnUXiYE4skndPhItIm3dEKSXrHokMmVYn59hMO5i96wzHqg901a9A7sl4XZBeQLtK+RjYghpUuDGnhJ8nuhJ2Q1VAVBRoyoA4O0Os23bpakWs8SXwKxYVfCQD1STklVS28xoAjye+yJYe1x4e5V7W/peFvKj//k0L1EsH4Tk142oLcZrWZMe0lcT1FanzMgWQr8AfYI/uW+pbEkXlnI8znjhQjoL4J+wGw6HbFiPQnRLf88xU4g6/lNMV9ouNUvUwSJiG2uR8woEGLm1Z+6kDA1Nim19Dw/+bK33LplrTkmiAnywT2HQlKdDiPxyA20VrsG7oD2o1WZ9WgR1XzalwdB9dwMuLHV4BhCiejAfU7zbT/JpCUJO2FfM6w7s1Rmqpi+6YpyJTZsart/MKrVN6uAuxr7kEppNZWXgUJLpTBOq/T0fkAHMPxSR9zm7XDBS3HQzJKM2BQMwRCKoMeY9NwwOKOgfarMjLhSCIgwAY9zPCUHoSYc5/gJ0bg0waH0ns3iwA0v67+FnXa7OMegnZiaPsfg/miL8mWdr+akVcoimj+MAvooHcq175SsGvwEeJdbD4eyATTLu0f4D9BsKLUxv/oitYYlQbHA0tA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2327,
+      "output_tokens": 275,
+      "candidate_tokens": 55,
+      "cache_read_input_tokens": 15836,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

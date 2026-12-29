@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_tz0sa7vpNNCj5NoPl_OcmAI",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "City Lights Saturday evening in Honolulu is Saturday Dec 5 at 6pm, good for all ages. [link-f2bc1f]\n\nSanta photos at the mall are Saturday and Sunday, 10am to 4pm, also all ages. [link-0fbf9e]",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2742,
+      "output_tokens": 476,
+      "candidate_tokens": 63,
+      "cache_read_input_tokens": 16667,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 3769
+}

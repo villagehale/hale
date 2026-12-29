@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_gem_VB0sa7OmNZm-xdIP2qCVgA4",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_5369889266288687926",
+        "name": "turn_off_autonomy",
+        "input": {
+          "interpretation": "Stop sending or replying to emails on the family's behalf without asking first.",
+          "kinds": [
+            "send_email",
+            "reply_to_email"
+          ]
+        },
+        "_gemini_signature": "ErEGCq4GAVjVB3t9nzdlKWgn3rVhDbbJHQl/Y2aiXcY4rhiBTjQWZv0k9WTJnUh0fkKzA+mAMu71wHiuYrLJg9bIxRPhiyxG6wLUCZ+gWbUHwyXWPfwTsDoCoPDiUpLELYiqtNdYOAS7P+JbEX7P9oQ7T4CP+nggwSz4Yr+qcWLNSXIxKHy7UkRNViUtzG7c6xQj+syDnrRKtt77Ss7YD0K3w17csgOnkqOEKbVEAhrNUfW4YJ9anxDuu3AQW2QCUYIlnmwyISP/mDSoeHsb89K4Vfyz/ln40Vw1s0nRwqPIqt6h2S3qOXFA+fzUq7VhyhjVS1hg9v0eKXwV31XV5LWLu5OmEdVR0O8yoWM9dQi23k2g1fhQ0rz0sFi6CiZ2rcIgxitki8qXMhc0ecPcMFyY6NBRe0ajIRUmXLt9XoPVXAFJJL31vYdtD3DymFY5AzQwcoWvrjkoHbRBpnMgW1cLrsDcO7BP1AM3bEnKv1KvdCCoXTHGi4n0a0+526o0wg7Yid2YHMyJR/VPNRv/ErNDQbyTpWbmoh8OZfXu3mIgxxsKD8TV//kWun9NQ2UH+7dGY/A3HkroS2Xym+YGePDboG9YX3o9llTW7otE/iKgst/mJzgco68AJfkRTfKyJWUbfs3+Ed5qOE2AZ0ySabc93rCaBzolkwz/XdOPo26AnofDU/8nZ62H6oQAZAfTCWttX4a9gWG9ZTfKbfL+YgKxHTgeu/qZLCkB4QlW7L5ES1orqOSAjIVj1AI0Dv2x++QPaPzsFb4zEAmiu6za7LR786daYddQ+t/Xijt843BxafmpUfvDD7IdsIk6+DWDibh23SZEgxJFaiyekYFnth8HJyKvIBwWvULYel+p8s+H3q0gHQMpVBNly/df+HzgkIx5I0mMtdWYG4mXy6JysTid4FzQK44ra+7NFLIjkf/2D1DZ06TrKF6k6B8jy+VwXVJP74SRKsrFpZuawA482iJqgERjC2wATMfYhhpCxIkwkRHmhlBxhy5PMmiIcDeRIel8yRftiRiWh2dTGDWowAZHjhrjNjciKj5mJ7M35V40/oZX1MNcXJUzvYp47SXHOFYRAQ=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 18992,
+      "output_tokens": 208,
+      "candidate_tokens": 53,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1985
+}

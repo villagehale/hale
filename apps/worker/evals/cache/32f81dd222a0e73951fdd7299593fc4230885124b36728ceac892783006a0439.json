@@ -1,0 +1,41 @@
+{
+  "response": {
+    "id": "msg_gem_RiAsa-KlOZvExdIP4vaJ2A0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_16370745635452683391",
+        "name": "get_framework_guidance",
+        "input": {
+          "stage": "toddler",
+          "ageMonths": 28
+        },
+        "_gemini_signature": "EoQICoEIAVjVB3urs9zDlyVfSRrej7z8xQunR0iQYWkn/aY3xqggPTc4UAjFg6qWZyRM2nGqBKPjctqbYMtAaNiGmF5Zx9uh1LJCvgxhncbsPOlg4cqqkoQ5WRLjQOwcT3LjjFm4vr44eU0gPkuKMV0cAIy236sxtgcGiIcfkp0z4isTrvhZoq5NU4zZB8pE+bktR/cE3c7wYlZax+KvBt0NRUTO47EIgyq5r/BubZIXvKSAgqwpmY0EypUwNSuWQGl363toHES4yha695QEdBxjRKcpTE8ezxioXPoc7qRQCIPLVmvkQmIMw1f4ZOLs/67h6ZfYkWtm9pD33ZAE5r+UU8+I6/32IUgTWTTyBdVGC4BmaptpDmmOh2gqtGZsPDwVIuETTCtRWlbTqUKoYzxOvISMw+hS2z+i8HsCOrVKsFKyWBDsxMbvkmRyYXj4CiWhR879kzhapHjCxfpLxiv2t5ONh6HghOjH4Y+MI344E93KgoQrpfPZananEH+MULWI2EtEy8AG4VEdyAXg4FNGbyA9hvU0iYMSxn0QGp3xTpIQ70YHujoZL9TG7youKwBSUcjqwADmmpC9fWJGhggdMdrmCKih44ZqX6jc+lnTEs4X8rdFS34/9+a5VgadxMgouPeZ9AjB2+2v9LsP1XKD7RfnmJ+f9QxxfSymHbDos//a/pZ5m0DO447xQHV9fT2IJ68KADYM/yZWcDZmoiL6EYk1/AtMhGKsCjXynYakwOz2mYKu/HVfH3Vo1B1vp9u4oba7arvGMCr2nUkEiKYC+jqqO6EQ2TQj4+RBFVNQL0r6cKhc4675Y0F3b/H2SKRkahOc2qrGxpHPCyR3WICEAG3cGfQVOM+po2l+kFkhz/NBerWnyFiNvCSYu9ubkuC+viICBe1WRiEekjGzQSQX6gaOlUykRe8cPfvY2yaU1Xw9UexDvDugziCP6pOKARZQcRSOYOM0qSxjzys3hk5o1SDwwNGiPoktuu8yCKH2BmjxiPHNqux3UgzW3fJx6JJHdcYB29iXDgO8TyABuxWCYEHfvuyc43KfLG5KSJ/a2x2qROeirtvubWyRV2iUQAAmLuqHeMrbzd4uDiSKyO/kOitQt+p35e457LA8zdieFvHop12uXWxCcME0nhP3BpsNgXdYBlBZFhPnvsEw1EWaXQNMUjoNZTg+Io49LY8iXtmQexYsI9hyrl3MBCKeo0CQd56zoQUmO5ebDTb/+OEzWlv1WGgsRebaonhub9iAXQRlfGEV9G37GqLuDWXbMUNKi0StHLhwRlaq9mfScdG6mCusJLhttO/6W+6NJEkSz/xevUiubWMBZMo/ciuFxWNJp144J3PAtOC/L9jVA2V/vzQPin4="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_16370745635452683930",
+        "name": "note_capability_correction",
+        "input": {
+          "capability": "sign_up"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 15677,
+      "output_tokens": 298,
+      "candidate_tokens": 51,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

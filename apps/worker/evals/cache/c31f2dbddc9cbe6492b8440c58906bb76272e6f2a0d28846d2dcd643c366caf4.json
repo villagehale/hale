@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_9s0ra5S1E4ylo_UP_uKk-Ac",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "I'm watching Tuesday preschool swim now and will text you if a spot opens up.",
+        "citations": null,
+        "_gemini_signature": "EoIGCv8FAVjVB3sM1fLWw9/3QGICmW5cIQL3iUFtcQ2N4oQtPpHTiM/N/KKCdkDSJyAR5q6A+v9m+LERjVq7RzxDBaAEUkxbRzQri64Gy/3Mjp+2dvvxeI582hLBXga7k1Dy0PJvfeyYN1DRWWuY0JeJrJeX679jBVh/nKhODkowLYOwuounbs1C+agZxEtX7q1aWMtwMe1FmjQh7TyvfhavZWsYiShT+54eerFFOceprzotk1d2aU4SwovY89GvsiuWaCq5IMEizsggkqiIKdlcXSreA6rOQzsoJwntulO+mMmirFunC3ntcUHpB30bhhSvI/Y3OOaCof+07B3UbF5+JBFP5HR7r+Git9rz5Ni7f+a9En9GalsNeIpZMxMdwYBdm7EBl7ruOtbx1tT6GyOsEeO//EIhQl2Imw6CxEb+afD1oHPUScEat5IIVEXd0FpmSg4MuCjLyykapzJxiT+HVpaf2u+pBhgVTE+PZat92KmfzA2DAlJmZhYEng5neh2HbfW83dYYhoSIj8qNcL54cQiJHfiW5kOYsg02g8aFuOkgY19bCrb1F2yCZ8abxHxuEmz/EORH+Wo8Rpzibfvh/eko14xdH/iXSjEDcnW9gLoPXYtxsHJm81N5OnbgOE0jFykJCVE4LKtflbu2hmJITnszZR54i78ji5fysMpIeJGBiKc+q9d1LIHy3r3JSXBvDl7gb9gV9qrG0BFyZpeyvRs0kG0lKNje4eeFeLm3VNlEsVPJxaIaQBHW9cQU42FXjPFmrJIJ/XdiNFnSZJAofSSFlwaD0wFPRrCvc6tnctoxDn+S9K7My6Jxjsm6fpEe9SX/ikp4B7iKjS4rdrJi20wTf4wxLfS5DOrRxPW8gHFdinCN4RaSLa+zAvSe3e3j9uFQlYXxTqELmmPH7JpjslrzbNC/wJJVKWRIcyO7+Zoxwiy18e3KOk0f+y3i1/Scutax2OLEOWKFtQzmQ+E4EXtT6yNIhGJaE4PpIIhByxv6Zq7AdWCDYKuk6EIijWcViY0="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2134,
+      "output_tokens": 164,
+      "candidate_tokens": 19,
+      "cache_read_input_tokens": 17164,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1825
+}

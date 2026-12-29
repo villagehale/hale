@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_5UIsa6j2NMbjytMPrbajsQ0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Family skate at Lakeside Arena is today at 1pm, all ages (helmets required for under-sixes, so Milo will need one). [link-f51d1e]",
+        "citations": null,
+        "_gemini_signature": "Er8ICrwIAVjVB3sQ/DBLBVn+acSjFBA9/8Ptir4qwQqj91PYPCp6b3kkCLyDbDH0VmOdi2+xETwQr7o6qED6hvcygirguD9+skZ8x6xeKEVo6+OjEj7DZY5u+8lPvcfZXqnXPBLbAFsDGGUwKSxvXFvvosIvkdZbCnGWjeqNYTSF1NLuYBiwTE3nvoopk73Ek9cxJymcdTIU6/MhwkNA0q1UicgUIkcbzv/t3RcncUqC7LJyC1YI834nIss3bzZHCp9mlqpUcIZ6/SYR9XKKVXsTE2CeN4OP4Fo1lU7eZlrmYU1qiXWW18AZvaw4IGIHZZPrmrOfQhGbcF+nHoTMWs+LBsF2Ujf8NqJl40lkTFMIUIb/mb5c1eZMeULwk3ZG2h1hMMPn0VIaR31xOyfiOV/INC5cLHjlVtUG4RyVQEi7lVMi0Vf/HowtcKZUum25n0fr6zzfWcgl/XUdrCux+sUE2p7Se4Zts9/abwF+cS8c4E1ZBdYpNYlyBAPiquJ3jjJ+PaDoYH12HRKLIM/YFRbPRVGInsS959FvXHaxhAWaqEF227B9cAsNVqubtjG58H1Yt2yGk6BQOL1z2tvt1JLVIfQjCNL6KfSGhgLzHn9EdCdAU410y4A4+oPzzIQdBhNFCnYbC3TzSSrSDKb+GY/hLYv8igFqSkDC/G6BJrSPWv99e5ZcIBo620IN1gmswVjXMuyxS9PNEGl0/KFg4BpvNtCNiT5c6uL9PSGUqTgbJXK3veLtAiBlY5HIHiS0zVejm5NqLUTv3RacbhiuG4TFhx+o0ZWR0le0ObgrMmjAxkNHtIeSnjlEbATw0CzjX/GIBxqnN7X2GnWzlpwqGsMbEReL+R3B5k2D/TzSZIuMt8p6EyZXudjefrOorEiUmYCdFgwaWTTAzgNQA4EbzhbI4fGXyp+wa14ZOYd4iNiQ0C2u5lRCYq67uu1HJKANH7TBRQj/p1DrIMwKC+JQ0M20abhqHoViOdtBtF8cpZqw/eDyaZYp94kw4eAnLMWMuWtK2bcFnEPQ2GAyv89cxMOZbbPXR+LatCXaWsdhAoTe8Ve66jZqglBU4UT/sVgltWr7k6eDuar2N++oEXL9Af80tEJSf+PRMGCeNnRFXoZBI+5ORos+VkumlkVE9RnJ1K/uxblBoyRmMLAXSJrW0DKtV+qUgZY5h8XIhTziyw5YLRGTaTYkMSRuLnPumfeVG8XyNgkWNGowKQCnZMOngH96PuwFrSu4uPRvHcfANVNRdam332yrqUMAv0yH+4NdNNCsGWvqk1s/P8HPuN3qzr1WPiTSuR4pJ7hap/pJKM67h1j0t/hPo9bu6ujafpJc38QhyZAjvqa0RnWaA0Pw3+C3UBijpVreTknxLsaXewbIu1hGZjyH22m0XWBitDpl3kd5EunSSbhyYMLGVtoG01a07aRWckgP7AfZhZGf/JMkpg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2641,
+      "output_tokens": 325,
+      "candidate_tokens": 41,
+      "cache_read_input_tokens": 16913,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 3979
+}

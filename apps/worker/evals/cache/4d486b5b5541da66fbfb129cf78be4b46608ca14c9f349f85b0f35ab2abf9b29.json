@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_fjosa5qHM5_HxdIP-5TKyAM",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "At 5, a lot of kids still want you close at bedtime. Tonight, try sitting in a chair beside his bed instead of lying down with him, and keep things quiet and boring until he's asleep.",
+        "citations": null,
+        "_gemini_signature": "ErsHCrgHAVjVB3su3/BL3wd14kdXS4ZkuNAZdBGAPfZ8pRjlq02pdlkULTWwxTwZI7IlfLpDTfc7UGJl1Fgaes0wZQZ1tJCW9sLH3X8rVkVjSUhMZAQor2VCLg2Y2v5CYMpjQZD63+GZFmo7dWlvOogzNPqJ0V+VqnugF5IPU4rPlOzSsY9o39mpJyhwcB9iT9Rne011YC29HUh8JRogsbw6ANDycB+dRKJ6hhO6HRvPl5HVof6HKWX2qNyYGzJ5VSnJ+ZJBXfy1LgIhjv5LqmXGElPyAX4TBfGZZLPo5qJ6cQXu9spQ0v99p+3+LoJjSTf7SkR8e2S8vfs8+35nLERiTE7LfY/fCymaN8EG1TDDm5FbWxM+OTWQ7qkMKR5S8U4bXmBU1ixQTiAnzoucEQfQ5TvgCDchKyrf624BgqgAfoJE762zUBX/VtYq+v71RRpb0CtP+nfLgcB6/B/A7SSqpyn6c/NotEqNYYQUEAaL98670GCPFgJ4u9g8kjq9R/rFPHxhisLj47qIlyxEZhhXJ4TViwj/cSYsNvouGb5ZVwGEzocYc3l3VHjcdlxpZ3j3dMWNUhllvGxC4kE3W/F2YanurIC0Z4grtYX9Dpbq4rKoDqK0PkpjpXPB1YZvfPkMJd3s/SOwBjDSn6ED6ibA2eJWU8nD+4KNM4ZYkSlcmG5GxQheKuMpTnLP1BgRkL3uLV0MnCzocGXCAkvQhjzTJA8aGJSnsZ7TDZV/7iSdRvBfVeWupydw6hZqnWr7oW5wcB8I1EP4h2KF1RLk0WeExPehJSb254yNVr80GyiPFqC3wBy8czvAapodHi5kKpiMIepgubsI7SjrQRgobon91QiKVkfzZjI9BqI8gzYNxWJe1EqIU1XGnktWjBciwiJZS9Mnsr8kKwKh1F2/PquN1WGdjDG/sAy7XUCGPbfpSpn4pJjv35RQ3X2yRuCgvJ56gH4keQt5yDTvvPVDrR/b0yVR0DYNKvEvWGQ15bfiYBk0QdEF6HWkn9SS5ARx7HmBvmAfdPlwgtV54ndOC8fSJF5Jcm9RnwIPXZyg1SgRWZdl7Purf/898ISGdo24VYs8SDRZ2LPE/QD04CkNNlPXMRLs92/g86z0lOjHAdQzEGj4uCMDk/v13SQGerPpFKbMqTU+bxkcvFUtIN2bk9qyghmuHVxYgp3J7267pnwJ+voppWie6PyBnfoZvsI2cu4hF/s7D1LvtuQpj0LYzCgS85e/LSSqKzVEaHt2zM0YbhojnSIYFZwSmJhyUw=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2128,
+      "output_tokens": 274,
+      "candidate_tokens": 45,
+      "cache_read_input_tokens": 17269,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2552
+}

@@ -1,0 +1,44 @@
+{
+  "response": {
+    "id": "msg_gem_XkMsa--xAvDjytMP1bzwuAE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_3300692357444579942",
+        "name": "get_framework_guidance",
+        "input": {
+          "ageMonths": 5,
+          "stage": "newborn"
+        },
+        "_gemini_signature": "EuUFCuIFAVjVB3vWX71wQ3EANQkpIeHAPzp+aFuSP3L5O7q2e125ye7AnOhbbISfx0S+QARQbHP6NbjaB8rHJ8K8tTDmg8COUt3pBpFOZFVCj7Rr3HyWlRhE65JOJb3Nj4fhibl2vA7YqYMBJ75brt46Mfi3KYW9S5WXytm5SBk0rX5uoihaETRJv+eFuOxrK56I3y60nETfgCEjzVy9nNe1fVTbeiLBPSyjqn0fXzlkKCkJdXzUR9mo3HZCBusGX1/QCfq90Xfy+PQDaZl27bTVHbrPITrX/wuSvMjoYMQ0L3M3/j2FUx71gJ2K9bghTSdDypZqSIE7jDIpJrhzke4Wfo9p2SFV5GK9CGW+myfbsdZx/hQ4+5waSpNusbYJutW416/wPBiZl9FyW+Kkz6XOPxMZoIFuPmDxOv/u4nB4SXqsP3jwDLLTXj/kRQyqF52nazgImbUrDsmClkPo1lX/y43Nv496BwUg27ijyzvYLbxi1OCiOQDHwvS0LXtOUM84lROswdPQz1pV3tuReTCk9EldOLv6SoYisUcD6jM+d40hiCaWXQJLlhvJ5q6wIdCoBfjhgFA9z6WgB1Vkn9d3QQJ3cPFh3Ia5WBJtwmZZgXbGPKy3jJE3iLYtStp1movLGWohyW1/uu7mQoGgvLDLoygnGV6g1tP408s/zOC3EdHx1vc4tM9cq/lXYXIcpX/vH/qtA73xgFYJ+Pz/urIqjjOBtyQ0yMjRbja/qXt7PkbZc510rx3V1M4BaGp5BfFfj39oj4b7vs+6moQNnZPSe+nlj/7LTnLk8ISWObwWXbQSGJD2iLEIHao6uy9peVJ7VrXXZ/iKq5UGRaaUnPnWUlm//z7AB5ObTymaQOAnnMpJ38CzBbtXYHRoj/adJuCDAoJ1yyfzkuowWN37YnyexbH8FX/u0Kp+VGigMkRwkVUCEx1FR08RjzQkEmFxj5JApBkxXTA1IFjUtPqr/Zs8nBDoALJ4"
+      },
+      {
+        "type": "tool_use",
+        "id": "call_3300692357444583309",
+        "name": "offer_full_plan",
+        "input": {
+          "childId": "kid-theo",
+          "topic": "starting solids",
+          "offer": "Want me to send the full plan?"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 18888,
+      "output_tokens": 223,
+      "candidate_tokens": 70,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2074
+}

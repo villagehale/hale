@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_lKsra6_SCu_aytMPhOydyAQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_2330062583030287000",
+        "name": "find_activities",
+        "input": {
+          "subject": "indoor toddler activities",
+          "days": "weekend",
+          "childId": "child-toddler",
+          "window": "today"
+        },
+        "_gemini_signature": "EtMDCtADAVjVB3ss32fiyfEx3jmI/qgyqFLN8RyLguE4R2x1XdCpKhSlzuRgjaTm2jwTlk/fZmHTtHKgjW1qNxPtqB6Ri69VxQQaizjggnu3ZSULrLFCfdfcD8emIe0l50H5A1XDg1md3nH2uTYSfTMTEo0tIKODlORhcfqhicUmvDXfHqa7zF42tGY1UDVnLq7TZZg5ZvUfqzETIg9bExtgSQwCh1jjwc+TXfwDLv+NKWQ5OHUQZQC2wPOo0n/hfoAyVeEJD/jaQwsezqFTkthaBROa6t2ym5Gj2Cbapf55y/ErWgWLxkHEQM1q0F9bDhbf/tBu4MgXZhX3SvHgv598PXdoAAYsXEzXdOd15GbvM+JzZiNOH+y2wHP3BDdQJVuwD8v+QbzZgeow/lV3rpUHm+bwn/3yVDQjWK6dLMDMBLZsVospa3tC5AJDC9kjo779iFm0h0TjQoWvVEyB+J1/l5fBap/kTdWuZOaz8J5G1+LwuzsO56aDJhqu7rhbWq3fHFuX4U8LQMmD87NaM4PVMrmRpqU1Ov6OwuSVRXYaiuMsoUTS8yhQypPujOthlxWoOhya44ro7WW39CjlaRjWCFa9LIm5DVpAjyUzCQCtTQssrXc="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2753,
+      "output_tokens": 118,
+      "candidate_tokens": 44,
+      "cache_read_input_tokens": 15132,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "response": {
+    "id": "msg_gem_RUUsa5X5Eo_NytMPzqSkgQQ",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_15367475583831893358",
+        "name": "lookup_week",
+        "input": {},
+        "_gemini_signature": "EsYICsMIAVjVB3tNsG/vx6kEtkB1iJlg0/YXdk73/RgVdgR2NIMvdG4Gj8yF2IF4NABNvgq8bcxen8+pZLgy7R6kDiMManz8CAjsFnOWHnyhpWZB96OxtGoLMZ8ricb3ItycdOPNdg9pR9NGwk4oj4Rkob1vUpoS1QoTtqyoUcumqzjME91mp8Sylhz5iNXQlsXntfujz8RAHILtEQLbgtwkZUWBx7gZVB4Yo3u0nNHyn8LYI8SkwauvZu7XTuuXPbl/vcCRm8FkMN7Y6FKjGjIcucKPbBbqePh++iQcy7igIdzPQ44DIOsVqUZoKk9y90h+lTE3UoQUouY7QwJIq//hpOp1mo2s8GhXBBN7s7n3XwmqWhqHt9r0+PsK4AN79Ofis6gxHhmH0TkpkLFeoYZVIKwnz69KXRyO/iPRkyB63LpQNnDryBS288c8JHy4Tz1ZSbY6HGRyvX6RktXCkyszZ6t1zEW5T7mmbGy/IM/o+/cekTokAq4qLKNxVUTgc9cHXfDCjVZU0sHn0oXCyxqsZKdmljBeN3NgmPPlVMoqGmVO4Df36YY/EHY+ChW909LSJDuce/yrlgfo3lcBm5LAW99VsuvGuXM3eGcsJ48OfnD4VoeqttO5rJCbKRuIcS1bSQ80K32yToEb3q5uvAmMwLQYhk7B+SbZGMuzPRdX4+vij+SpuWg5QVNbHdyre8lV9Y7AawDI03Q8yNf9qHPFkGXJATTgLgw598B/HSHFES9tFK1cZEsDT03GSB+Sbal0O8WPYkMKk03BLvhhZcfFQQmP034IfkDDNkXXAEzUAkc8Hhc65P/ZNOs4QMxzXppIdKJ1lyEEiPK/bZGwOG6XVb1OwMkmwV+Irt/Fn/1ixkceDeK/v7gn4X0iCMMIXPr3wYGpB/25gVVXmOpKKhz3wLwG6Z1kHkErvGSgziOKhHV1PTnOPswlvq72pObEX4RtR7aC8PEGGe/iJkbiH9XvrmI+HKu80HwHrR0MTNYhQ0wuXqzQmUZp/RnvGlX6JME1wE5kvUzjJN6HvKSxPwsIJEfH1cNfi8CerSl5pRPvSu+vhZz3Vt+PGi4Huyd7akTspVwRYDiDrihSkAR3KDHDXuwusT+D5HAfAUhrbgd5nHQOptOk1UyQirxHAFqmPNUZK5qmcH+WhJkh1BeH7EuX0oOoLw6nn1zY91TMqBu8ekx7npZWmDEawRaS/v19hHS9QuVqbrmbF7qmBMec64vQdnVH2QbC13VMCYUKqS46jS/wMdANL+RmopD8AE7phxlz5fasEc1DM3EUmu7Wc5rHUKrtmD2vIq/WnrzXhiBF1tzlXn+3//Uj1mEfBfznF5Iml3OYLSjh/8ncZnQM9dVIm+eL41nwoJSDY6Me4OEuRcWxapBvI9A/IXL6kpj9vUJscyVV0sWmPEd74RgoYdXYoy3Or/YtV9yyWPESmmQGDo0Srvi72fo="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_15367475583831894443",
+        "name": "search_village",
+        "input": {
+          "query": "park"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 18861,
+      "output_tokens": 287,
+      "candidate_tokens": 31,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2371
+}

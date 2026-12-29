@@ -1,0 +1,21 @@
+{
+  "value": {
+    "parentName": "Sam",
+    "reply": "Nice to meet you, Sam! Want me to watch Gmail and Calendar for kids' stuff?\n\nGoogle shows an unverified app screen—just tap Advanced, then continue.",
+    "joinPointer": null,
+    "parentQuestion": false,
+    "connectorsOffered": [
+      "gmail",
+      "calendar"
+    ],
+    "claimsSaved": false,
+    "asks": true
+  },
+  "latencyMs": 3316,
+  "usage": {
+    "input_tokens": 6746,
+    "output_tokens": 485,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

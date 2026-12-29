@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_98kra6fiAdWko_UP2v7ugQg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "You've got Soccer practice on Saturday at 10:00am at Cedarvale Park. There's also Central Library story time at Bloor/Gladstone branch, Sat, Aug 8. [link-c9bfa2]",
+        "citations": null,
+        "_gemini_signature": "Ev0JCvoJAVjVB3vhPKdmZieD1japMq4CnhEVLrq1uqHyDSqg9UVhC0YFz8qGvqOoP3MwqiN3t3FzG7G/hHljEBfKMX/3SaDqcKT5mLqBGkhLqTEPT6hoSKmpx7mkN23yHwJqJTuMJl59lGgIQBigCTer3zrdv87JJx5aA/zBauMVi/c1xzXkIexx41wx4YZC442IFGrtJz6jkDGyUTJW4LJMfoRKMlT065rzJZl9NCk8zybRTGB/fbSyiLYPNrEjnBUMPetXkD3Qikyt1eweFx3u9Y/eFLR+duRdgT1Cjv7Q6fXLkgYeJOyfRnD3nIDNYgGLC2utw+WyT1BQOeU/VTEo/orNWdY6vqIyFFcTXn9VHyZTXJ56CX0o8avtKJA+BhJKL8HyYISPXnzXfebM+QFgfeVGD+m++dgoOEkcHogp/SlyrbT+JVMNyYIcN2kOlvXLA9sKCjSrKl02l3Pc/JCQr9SAN3zNZlHr9y4mc/WSTh8BwUfieVE4PppvsQWmTBX0pDdryRt5JyBWQbqNIx6WkgV5ep5mo0pKh4ePo6vBbfFBdqQrbXe15QqX+YQdY86t9E/J9dh/pIfyhxXZPWJgZS7g1SZMyw9ovqN/Cy3dLZEoqdkyNca+WY1FtgvGjeqEV+bgYJPvTmo8m1E5uPmxLGh/8nBpwgpyBgfxn2nuTPMtHEMdDCYvVi6CCCBinSUsY+S6AHpxaODy8TY/wLJLuNrXFhIWTd4YLjdyEeBSX0Hn6uYLWc6pOrLr5qBsG9yuoh+dVn2w8Hewb6uwPuuq4EBXruVM05TZCrq4ijdlLq0Fj6/rByvFsyfASK6fUrZSyt/cTzumd0nAF+CYL2CrYJuBJR9Ue9vFoM5dhF6bWNq3oMe/epfGtCSytV18T83cqVcQkeR/qpadNHXvtdYIvOnvyavnzDcZcEj/0Eqv9Cqbzg1JRGrsCwLu5izqyfCNrgaBTakIncI9K3QOvKXJ9NksHdfl6h3rMopaboBDyvLxbReaKQnYI4NaXzycMdPcVe97+6WdP64YHHoKh7ZSMnq7qnwrTFoSr9Ea2la063V5Jjrp1kBl00mLw11uN7YwP6PPeA8uQBSxsZIMSTFNQdN6wpIq7r/y21UqbM8dUf86KiCNshhZyrfjYcCmpu5SjV2KgZlT3mblLENZzEqUc6ceSEPwe5Wb1QoxLoo6f6X6irGDReH3fXeZR+gb/wONcUgMlfbeZtfRPUj+Rfzds+baS1rgV4mqOhymFf25WMUe5YKNXyoqeeR2uF9Sm+wikkhAYA5l30EV+kttlFnDh6ziiEtF1QF3ZDWd8WccXU/eBiy74rUYRG7z3NRFTZ1JjTIu95tlDQuQzbQQiebtN7NmzN4A9XnrBsY9mq9ZJHTDJhAt6qnXt7mkqIRxpIGAcW4+Ya+W+ijK8tun3+FFsQFqPttlY7dCSCiHCNN69qU0CxskBjm5duReDE6Q4urnUPKanzvzcOA+iszcS/m/wVwWzBZfuLRHP4AKkJk4y1se/nDlD73bgTq3uZkeX0mFRjB1FDuZI8UsV0AQtJkofdt8CNx8aI1p585Qd6ZPqu73cWPxiOhvy99fdCZnvi74oZj00eC2RFMsvGmLMTEKBdNrpTC6v1/igQtY/E/dP5miIUtJJ8BI1swfB9vR0mAoA70Ppr7JaK6ijgwBKEktv7iJ1G91YzQHFs6nSxc="
+      }
+    ],
+    "usage": {
+      "input_tokens": 3065,
+      "output_tokens": 392,
+      "candidate_tokens": 52,
+      "cache_read_input_tokens": 16105,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 2437
+}

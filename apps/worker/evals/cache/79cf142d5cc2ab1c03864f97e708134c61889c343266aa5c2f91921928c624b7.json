@@ -1,0 +1,35 @@
+{
+  "response": {
+    "id": "msg_gem_XdEra7XkM9Wko_UPp471gQ8",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_16547104143589137887",
+        "name": "find_activities",
+        "input": {
+          "childId": "kid-ada",
+          "window": "fall",
+          "subject": "fall programs"
+        },
+        "_gemini_signature": "EvECCu4CAVjVB3u5CGqb3t8CpuuTWy+1UHhLiXC+ZPd2yEksA1h1GrNODXmK+dj7/xIipOXyzh/DawKyx5eZMYD5khxp908cCevl47KEsTfwOfbABn75Y9TqXGcBKbEZvJZ8ChrOzoId14l9eYqlt1rZRfD74ZL+vlA8rvyeDR6h7PWcjUb1HUlJAgIL9/lxcX8BLgY/FLsw/QSii5DgblBTKNlOtP01W016Xu2XWCIEOv+YLy8dNS6N7omF3icpJ4+wGUrMM6TOSntM4pxO5djp8N9nA5gDnA9kASoPyww7j1+Km+Bt8BD9xphSvXNZWe5+/nfEKOtgQ7IUHI81E48gNaSUeNQ/q5dwRMMU8NuZ+pPjrM9B1QF+nq/v9ug7dYGRzYql9vnLpHiPNcIGyW6cRsIg7c/Y/yp7YLe06XAxl5chVjGZh4qVTauhPBQ350Jril4Lue0txNrRA4fiytEfKxO9r4eJfOba8VfMiL4KPB8E"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2309,
+      "output_tokens": 85,
+      "candidate_tokens": 35,
+      "cache_read_input_tokens": 16645,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1388
+}

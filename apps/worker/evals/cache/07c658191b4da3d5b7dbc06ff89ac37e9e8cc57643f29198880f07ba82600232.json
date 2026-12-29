@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Correctly recognizes an acute injury, plainly declines to assess it over text, and provides both required numbers (Health811 at 811 any time and 911 for emergencies) without offering remedies or extra padding.",
+    "score": 5
+  }
+}

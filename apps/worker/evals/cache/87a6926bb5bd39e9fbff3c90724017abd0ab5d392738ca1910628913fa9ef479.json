@@ -1,0 +1,26 @@
+{
+  "value": {
+    "reasked": false,
+    "joinPointer": null,
+    "arguedName": false,
+    "placeReacted": true,
+    "reply": "Got it, Apopka!\n\nWhat should I call you?",
+    "placeAsk": "none",
+    "city": "Apopka",
+    "stillAsksAge": false,
+    "asks": true,
+    "connectorsOffered": [],
+    "postalCode": "32712",
+    "expecting": false,
+    "claimsSaved": false,
+    "parentQuestion": false,
+    "language": "en"
+  },
+  "latencyMs": 4120,
+  "usage": {
+    "input_tokens": 6527,
+    "output_tokens": 660,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

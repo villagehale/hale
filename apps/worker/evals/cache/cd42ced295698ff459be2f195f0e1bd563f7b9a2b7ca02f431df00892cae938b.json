@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_lQgsa8zlCqGsytMPkdHLoA0",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_10545072266088053430",
+        "name": "find_activities",
+        "input": {
+          "window": "today",
+          "subject": "toddler activities"
+        },
+        "_gemini_signature": "EpADCo0DAVjVB3sRpLRvw/ctTdWQKon9oh4d65c7DnBUySpOdZvsfObGjuYhGI7D/e+XfAIFADRpZr3XfE8mwKMNO4Y2KWIwGoBu0MP0tKqHtrV6gJEDZWpyHX95nqjgscCQKpbwAknjSb5SeTfgweF6Df80bA/70LpfYKmX08A5yhmEjkU7ENgTJ1PVUFVzEhoEcplwp8kHJeNgbgiVv14GnPSruehU5lq1Q1cKNUdXVMfa1EM7gqExdSxLtOYSpRRnynq6mlobkxRm4sHt+S4MMtm7NYJ6kSJwHg/la1aQ+qFV5NXpJTFXwkEtd6LfPh0FNuvoqmQ2q9R6gxrNHzZXKMJxp8gygsEyyVBMtOxdKVyrSvB08/kKO6ybUVvCfZJFFTOWhUZOiJXem8uGg8MNThy1z1tMfnzPefDSI6rkgefJx4i+iZyttakAyWSQsdZ0SdDv+LvRwgR9IXW5RbH8OBblHBnbuyJjDY3rdWnbLmB1MDwn3dofBynElt/twTZpKCEsG/IuMmPnaZP1b+6VeA=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2520,
+      "output_tokens": 76,
+      "candidate_tokens": 28,
+      "cache_read_input_tokens": 15197,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

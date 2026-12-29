@@ -1,0 +1,6 @@
+{
+  "parsed": {
+    "reason": "Sending only the reply with no tapback is the right call because the parent needs the explanation and follow-up question, and a tapback on a request that was not fulfilled would be misleading or unnecessary.",
+    "score": 5
+  }
+}

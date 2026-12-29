@@ -1,0 +1,33 @@
+{
+  "response": {
+    "id": "msg_gem_sDksa6j3EtrFxdIPx-qqsQg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_14848965107023805297",
+        "name": "search_village",
+        "input": {
+          "childId": "child-toddler",
+          "subject": "toddler swimming class winter"
+        },
+        "_gemini_signature": "EqkHCqYHAVjVB3sclNdsPVVVUlbNkoPoEE5lYGdIIwqcamvug+PkB045wN0g5KVVoRMvDhX/4RdCSyh2pEX8xDh6NZEnuD2+KxpQj2kNuJ4qrB1v7ifzo9DsRkwqB6++Oy8/iTbwTIBS3e7Ra9uVZECtljIViU3dV2/FOo/z7jE/k5OVJdjY17ee5D4FCjeR/dyYdZB52pbyx1hMMy9WiYLzedZIpGbvz1QExZKvXC5JloP83zUGiMxIjHts+Q/7vbTSaGrzzPxF2HIaBFBkBoGzKLwjWcYC05zSEqdSlkKbGOp/TtrcYBtUKarMeOyGtIec9rGTAii2PV3T7qx2YIoBPEQ/RSpr0/MoNL1K6vAMe9NVAlc70+tOklUuPj8h92N8nkd65Tr/mQqvDxDH0p12jVKfhGtinVSJj9VqV9y3+kB4HvuI40tf6WgC6SLS2WqFrt+B2ZOaPVn5npOhEY0z4snES6l2cN8l7nz6ukIMDWDZ7kYXnelB6cqWAACL47gDZaHNrsRGfA6CF4Dy1dfVpCZX62ymFMxCJi1DVxuTLo8BJtdE57x/4rSvzED3/4hskCCNl9iwkV9XiSU7jyOaICA5pJlJ0XEgk85MzOshKZ5a/CY14a4aN0sLNQMUAvgH8bhxaQPFv+3WQEYi5ke4GZfn4vHmuOdTudeKVcgJQwfHj0iFkL0lLzUZnMjwGioAMJa9DeBurok0Y709vcsSpMoeDP0NDtPWxdVkFm7fuHk987kYfRAJYEiv1V0qlH5//PnTMHVp23vCbrYmRcpyn7E0qdg5v+GOIdF2KrwqpSB3echt5T+bKZSujcF4rIakRsRX6LMe0tyWSl6Yk4Eyhgu4gbF23wa91aMkBgAFkrtvlVw1gerBWjbkVbLd0lPOECAkf90T7hrOsaR3z3GrhzZljOpLLXOBeFfCZgQiQX7hwSdQK/j+qyaDbn2GxOlbgqtTAnpbmeVHY49ZXlrX/TnE7/JXUlpvdKBRR40+t/zuZ4Tn63HWqaIoHgfX7TLTyzX9lbtGP9baUO4I3chdJeq8RpoKi28PLG8zCvuBElIT22WlDIM57tKgN5rA1/sfJpun7rgqcHYjn3MOYB5cgZjUcxNmYfCRz4kDhWoJrTrGsgvmUYf9OrZ12cwDJ2CqygTFc/+FK+T9HPtLwbaTqliCdkNCZfBKi49LOXDek9W8GaTG9Bk6ITws3g0O4at5DCUFNTTscAfRpsuQLrw0dS5EhI/NjRhKrg=="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2257,
+      "output_tokens": 231,
+      "candidate_tokens": 35,
+      "cache_read_input_tokens": 15991,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

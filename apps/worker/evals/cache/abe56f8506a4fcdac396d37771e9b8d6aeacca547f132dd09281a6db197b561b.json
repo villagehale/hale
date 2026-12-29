@@ -1,0 +1,29 @@
+{
+  "response": {
+    "id": "msg_gem_bRosa5DYDNWko_UP2v7ugQg",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "周六上午 9:00 到 10:00 有人有事，10:00 Leo 在社区中心有足球课。",
+        "citations": null,
+        "_gemini_signature": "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"
+      }
+    ],
+    "usage": {
+      "input_tokens": 2551,
+      "output_tokens": 495,
+      "candidate_tokens": 34,
+      "cache_read_input_tokens": 12752,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  }
+}

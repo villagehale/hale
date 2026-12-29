@@ -1,0 +1,37 @@
+{
+  "response": {
+    "id": "msg_gem_Qc8ra65wj-fBtQ-ks8PZBw",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_4105712366887447656",
+        "name": "turn_off_autonomy",
+        "input": {
+          "interpretation": "The parent asked Hale to stop sending or replying to emails on their behalf without asking first.",
+          "kinds": [
+            "send_email",
+            "reply_to_email"
+          ]
+        },
+        "_gemini_signature": "EqEGCp4GAVjVB3uqQ/s1LO+41c+Z0KWvD+bhkMVi1kezTY5BJsTZ4Fqbo1laJsLUdpGTMR0GaF/Rliyve68B3Tks7HKD0coQwvZrdJjYs8DEm/epVeJXJT7r8UFMRlRwc4BGeuJBCejXOgWcB86gIMaSVsYevPZHuJpWSyK2z6UzCH1mwjuY5wP3C4cjH8/Y4WeEuy5i7xGdx++V9i0UlK99ugZ3nApuDtHBi0R5wSXHMxjsKURU+Whivhvks9Cx6Q36wXf4eADZovOHdiErSHO9Kj78wkj9AL91mAbgm+TExt90l1pH/QDAVX/QKNwKYwGtMobCsV8qxHCiV4/nUtVUH6lIHI7YcYcD2TRq/LnIiGGmPS8ufx2gsz6tfmdtsvr2bWkuBoiEqJ+kejVQlPQl2PjmMA5SPDON5EIi86N9aJSRL7QspT4R+dRp10HlZo92qvgc3BmClQ4oP8NOzvT+YbxeHb+CpgebDwixlerzoOM8J13cZWCgGOB/UBAw/UvV3QOO6v28knAMrlWTWWYoGg+UyMOnGTR0gyzWlN5OBYHPOvVeTzF56bHu6BJ1AZmTo9P6YCTtuJL6g8q1LSu/IrkwVyNe/2sSQNIxyB8qSRjtNzYzneDp4pCrUERDEcA01XQSJAOCud41uGBhVRRVEomJBGJOypCA2JB2eyYtIZQsWEt+II5e9dyY5+ymMFf8m/IQH6fp9xmgief2++8E+wShYXaIKeW8q1Mn5H9UXPMG9kZB6+J0KBE5r5LRvhLB5MsnINVqvKervBCuF7+qD3W+N3Jh4uxBx9pwL1eUElXyw7WZ08PyL5oK2n9c0uBpAQN23KoJRrRb4oLj/y/1gF6nFRKWxQspioNkbENHqnISkrqRTy2C5rm3QRgWaJeuOSydFTumASh25IESQhQyRo8V2HyGiskppaLBnGzrOMEZ3JsSivPZ3A/+98pLfg8fNnp/u4xD2/z7dNLKmeHsitOaFKgEUHfSN0+sSEEpKMOLcEUh3LoIdwttaw8RnwvWGtWIPTmC6JVBMoWIMnaslNZlh4gH6EaObXX7fLfSLllv"
+      }
+    ],
+    "usage": {
+      "input_tokens": 18971,
+      "output_tokens": 206,
+      "candidate_tokens": 55,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1931
+}

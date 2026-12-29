@@ -1,0 +1,30 @@
+{
+  "response": {
+    "id": "msg_gem_askra7qPEcXhytMP4uz3uAE",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Move Saturday soccer to 11am?",
+        "citations": null,
+        "_gemini_signature": "EvYCCvMCAVjVB3vsZ7RcpLr5pTH73UOY67NEefCKzm6ZQkwF/5JPiyPWPhG1CxGQZss/gnt+zwFhFVV2jJJSdYr/j/onpt73EeUvfJLwsWX7C169czIZ7FWdRivZa8RJz954vY+wdAdzYBmQM2nbdHBqBSbUVv/F7nQftXlfDroX4X7s9vpkBtaiZ+T0jVOyZlNgAwj7rD7qMwlwLWxM/GqzKTpiYQ3qz7yY1ApZlhjCzxlrLMK6rv+8usXIHoPoMVWzhCUor/PbsqMQzCriCY15voYBSJJSzGV9RfAEqvXYG7l0ZvqZPrfZhhYXUAyfwRbL1VhDscIBVUY243n1ajs/xCN74VDAydBvQtkWc5OmApf2H5JDL6krgTOpRqPyDKfWTd4WBLTzZFDJhvi6NGgHNa4IeMNLPrTPG5hm3fq0k3tbXyA4ydRvB6TckkS7s80s2OtqcUqLuZpLpXOW8jMQ1PMcoYCemilIRmYHavnwvT4Xf/qoMbQ="
+      }
+    ],
+    "usage": {
+      "input_tokens": 2070,
+      "output_tokens": 60,
+      "candidate_tokens": 10,
+      "cache_read_input_tokens": 17193,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "latencyMs": 1534
+}

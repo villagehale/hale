@@ -1,0 +1,43 @@
+{
+  "response": {
+    "id": "msg_gem_leAra8qWE92lo_UP246KiQk",
+    "type": "message",
+    "role": "assistant",
+    "model": "gemini-4-hydrogen",
+    "stop_reason": "tool_use",
+    "stop_sequence": null,
+    "content": [
+      {
+        "type": "tool_use",
+        "id": "call_7942506809831181347",
+        "name": "lookup_week",
+        "input": {
+          "date": "2026-12-05"
+        },
+        "_gemini_signature": "EuoFCucFAVjVB3sCa4AeVgJdiTzN3jEtWzZLmQSMapVg32frKYBsMMzPSqOAw3s1T17QM/MyWXzWC5GEpr45mn5WO4JHaJzjDv+IEIB6ONY8Phq8UXi9YaQ6nXmAXurWYEdnm2S/6Ib/b57rRJD6DfuCpKFtXgzoH15v+zFLRmrHXwiWLlwibtjT51LIJ4xNqWWq4k+HR1HyhdxcJszMK/HER/g9+Br/H7M84QW6nou7nlzepeb3WeBuVbUavo7zyt1CY04LzBpHaqaokY1/Xzwo7JjeJxhKUeT4KgJ9biACqdM32yanMI0dG/tnoWso5qfWbISlq3xreoX20a7Xbzs+bt8N5bSVzKpY+h5IQpDW0GSDcGN+cpeH6v8PgGtPhPJ8BvRb+evHBR8lS9innr21IyPZPjlhARJvv986Tt/3ApXyJg2ZLFBgrpz5wsjJwG7YurkfUySPyeFOdpk3beqHbyO1HyVXuw+bihHxKiqTnt5d8vf7RIK9lZMFel1cqu4xbB8gkCfPnIxDQEBEHdnWa9VijJn4URSd47FGZaF+aA52I0aOcIa4aU/tkFAzJ6tpi1g4rbe9d0rNarPlenAZXEeCkcVkxrEXQUYcmHNb6tP3BkakkBVawuIFGGOqoietW+Dn/eFnuTNWRf8Gl1YgKPs4cnrq+VGjZXarjpkSvXGu7hdx9xALDjPmWpXEa7HVnQgbvbfU+2Swhdo3v3rDcZb6Qg7ut20ZHs0UFFzL5+Yi/RfP0VlcPC3j/2ndPqJYO/UnnwDUnscfavc2gQlQc6A6pX1wa2WHPHz1HyZz0DZcLy+ZPbVdOfupHS/2Ils9qPJdB336rO3S5i8ZlZ3wIxbX4DibUCbZp5hplODIqbWY/9Jgneb7bCLKsnyByAEuvjrMZPI0NIC+7ermcw+y4HOXObUVfQOx5JRypwQa8bfm0t4nyK4g2c1Bxhl5d1SQgE3pyOOTVzbs5NfE0Cjr2IbR3+hw8Rv6mUw="
+      },
+      {
+        "type": "tool_use",
+        "id": "call_7942506809831181572",
+        "name": "search_village",
+        "input": {
+          "window": "Saturday",
+          "query": "indoors toddler",
+          "date": "2026-12-05"
+        }
+      }
+    ],
+    "usage": {
+      "input_tokens": 2313,
+      "output_tokens": 274,
+      "candidate_tokens": 69,
+      "cache_read_input_tokens": 16514,
+      "cache_creation_input_tokens": 0,
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      }
+    }
+  },
+  "elapsedMs": 2634
+}
