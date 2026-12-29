@@ -477,6 +477,7 @@ describe('what an approval may rest on', () => {
         { sessionId: 'sun-1000', cents: [0] },
       ],
       freeSessionIds: ['sun-1000'],
+      tax: 'included' as const,
     };
     const OFFER_T: PlanReadOffer = {
       ...OFFER,
@@ -553,6 +554,30 @@ describe('what an approval may rest on', () => {
       expect(Object.keys(reading ?? {}).filter((key) => key.startsWith('prerequisite'))).toEqual(
         [],
       );
+    });
+
+    it('tax included: a yes the model approved binds even when they restated the price', () => {
+      const text = 'yes, $84.88 is fine';
+      expect(toPlanReading(yes({ said: text, taxAccepted: true }), OFFER_T, text)).toMatchObject({
+        verdict: 'approve',
+        maxPriceCents: 8488,
+      });
+    });
+
+    it('tax unknown: a yes the model marked as covering any tax binds, even with the price restated', () => {
+      const text = 'Yes, $84.88 (plus tax if any) is fine';
+      const offer: PlanReadOffer = { ...OFFER_T, terms: { ...TERMS, tax: 'unknown' } };
+      expect(
+        toPlanReading(yes({ said: text, taxAccepted: true }), offer, text),
+      ).toMatchObject({ verdict: 'approve', maxPriceCents: 8488, taxAccepted: true });
+    });
+
+    it('tax unknown: a yes the model did not mark as covering tax asks once', () => {
+      const text = 'Yes, please sign her up, $84.88';
+      const offer: PlanReadOffer = { ...OFFER_T, terms: { ...TERMS, tax: 'unknown' } };
+      expect(toPlanReading(yes({ said: text, taxAccepted: false }), offer, text)).toMatchObject({
+        verdict: 'unclear',
+      });
     });
   });
 });

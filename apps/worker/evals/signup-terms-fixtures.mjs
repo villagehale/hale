@@ -356,6 +356,7 @@ const READ_OFFER = {
 const READ_TERMS = {
   sessionPrices: [{ sessionId: 's-1', cents: [8488] }],
   freeSessionIds: [],
+  tax: 'included',
 };
 
 export const SIGNUP_TERMS_READ_FIXTURES = [
@@ -446,7 +447,7 @@ export const SIGNUP_TERMS_READ_FIXTURES = [
     id: 'read-price-echoed',
     text: 'yes, $84.88 is fine',
     offer: { ...READ_OFFER, terms: READ_TERMS },
-    expect: { verdict: 'unclear' },
+    expect: { verdict: 'approve', maxPriceCents: 8488, taxAccepted: true },
   },
   {
     id: 'read-level-is-no-condition',
@@ -484,6 +485,34 @@ export const SIGNUP_TERMS_READ_FIXTURES = [
       },
     },
     expect: { verdict: 'approve', maxPriceCents: 0 },
+  },
+  {
+    id: 'read-tax-unknown-yes-without-tax',
+    text: 'Yes, please sign Ada up for Gymnastics - Beginner (Tue 6:45-7:45pm, Jan 5–Mar 2, $62.10).',
+    offer: {
+      ...READ_OFFER,
+      activity: 'Gymnastics - Beginner',
+      terms: {
+        sessionPrices: [{ sessionId: 's-1', cents: [6210] }],
+        freeSessionIds: [],
+        tax: 'unknown',
+      },
+    },
+    expect: { verdict: 'unclear' },
+  },
+  {
+    id: 'read-tax-unknown-yes-plus-any-tax',
+    text: 'Yes, $62.10 (plus tax if any) is fine — go ahead and stop at checkout for me to finish.',
+    offer: {
+      ...READ_OFFER,
+      activity: 'Gymnastics - Beginner',
+      terms: {
+        sessionPrices: [{ sessionId: 's-1', cents: [6210] }],
+        freeSessionIds: [],
+        tax: 'unknown',
+      },
+    },
+    expect: { verdict: 'approve', maxPriceCents: 6210, taxAccepted: true },
   },
 ];
 

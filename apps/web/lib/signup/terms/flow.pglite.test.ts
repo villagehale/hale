@@ -576,22 +576,23 @@ describe('the yes', () => {
     expect((await offerRow(offerId)).status).toBe('planned');
   });
 
-  describe('a yes with money of their own beside it', () => {
+  describe('a yes the model reads as a limit on the price', () => {
     const body = 'yes up to $100';
-    // The stipulated model output takes the worst read: a plain approval of the stated price.
-    const approvesPrice: PlanReader = {
+    // The model reads the limit. Code does not scan the parent's words for a price.
+    const asksPrice: PlanReader = {
       read: vi.fn(async ({ text, offer }) =>
         toPlanReading(
           {
             reason: 'r',
-            said: text,
+            said: null,
             named: null,
-            verdict: 'approve',
-            choiceIds: ['s-1'],
-            maxPriceCents: 8488,
+            verdict: 'unclear',
+            choiceIds: [],
+            maxPriceCents: null,
             waiverSaid: null,
             waiverAccepted: false,
-            question: null,
+            question: 'May Hale pay the stated price?',
+            taxAccepted: false,
           },
           offer,
           text,
@@ -602,7 +603,7 @@ describe('the yes', () => {
     it('asks about the stated price with the price in hand, then a plain yes binds it', async () => {
       const f = await household();
       const offerId = await askedAndSent(f);
-      const turn = await yes(f, YES, { body, reader: approvesPrice });
+      const turn = await yes(f, YES, { body, reader: asksPrice });
       expect(turn.result.outcome).toBe('plan_clarify');
       const asked = turn.written.at(-1);
       expect(asked?.question).toMatch(/stated price/);
@@ -625,7 +626,7 @@ describe('the yes', () => {
       const offerId = await askedAndSent(f);
       const turn = await yes(f, YES, {
         body,
-        reader: approvesPrice,
+        reader: asksPrice,
         declineSeat: async () => true,
       });
       expect(turn.result.outcome).toBe('plan_clarify');
@@ -633,6 +634,96 @@ describe('the yes', () => {
       expect(turn.written.at(-1)?.terms).toBeUndefined();
       expect((await termsRow(offerId))?.approved).toBeNull();
     });
+  });
+
+  it('tax unknown: a yes that accepts the stated price plus any tax binds after one clarify', async () => {
+    const f = await household();
+    const offerId = await askedAndSent(f, { planOpensAt: new Date(NOW.getTime() - 60_000) });
+    const row = await termsRow(offerId);
+    if (!row) throw new Error('no terms');
+    await db.database
+      .update(schema.authorizedSignupTerms)
+      .set({
+        shown: {
+          ...row.shown,
+          sessions: row.shown.sessions.map((session) => ({
+            ...session,
+            rates: [{ rate: 'flat' as const, cents: 6210 }],
+            tax: 'unknown' as const,
+          })),
+        },
+      })
+      .where(eq(schema.authorizedSignupTerms.offerId, offerId));
+
+    const reads = (taxAccepted: boolean): PlanReader => ({
+      read: vi.fn(async ({ text, offer }) =>
+        toPlanReading(
+          {
+            reason: 'r',
+            said: text,
+            named: null,
+            verdict: 'approve',
+            choiceIds: ['s-1'],
+            maxPriceCents: 6210,
+            waiverSaid: null,
+            waiverAccepted: false,
+            question: null,
+            taxAccepted,
+          },
+          offer,
+          text,
+        ),
+      ),
+    });
+
+    const first =
+      'I saved my City of Toronto login! Yes, please sign Ada up for Gymnastics - Beginner (Tue 6:45-7:45pm, Jan 5–Mar 2, $62.10).';
+    const asked = await yes(f, YES, { body: first, reader: reads(false) });
+    expect(asked.result.outcome).toBe('plan_clarify');
+    expect((await offerRow(offerId)).status).toBe('pending');
+    expect((await offerRow(offerId)).planApprovedAt).toBeNull();
+    expect((await termsRow(offerId))?.approved).toBeNull();
+
+    const second =
+      'Yes, $62.10 (plus tax if any) is fine — go ahead and stop at checkout for me to finish.';
+    const approved = await yes(f, YES, {
+      body: second,
+      reader: reads(true),
+      now: new Date(NOW.getTime() + 60_000),
+    });
+    expect(approved.result.outcome).toBe('plan_approved');
+    expect(approved.browserUseSignup.run).not.toHaveBeenCalled();
+    const offer = await offerRow(offerId);
+    expect(offer.status).toBe('planned');
+    expect(offer.planApprovedAt).not.toBeNull();
+    expect(offer.planMaxPriceCents).toBe(6210);
+    expect((await termsRow(offerId))?.approved).toMatchObject({
+      maxCents: 6210,
+      taxUnknownAccepted: true,
+      sessions: [{ amount: { kind: 'exact', cents: [6210] } }],
+    });
+
+    await db.database
+      .update(schema.authorizedSignupOffers)
+      .set({ status: 'handed_back' })
+      .where(
+        and(
+          eq(schema.authorizedSignupOffers.status, 'planned'),
+          sql`${schema.authorizedSignupOffers.id} <> ${offerId}`,
+        ),
+      );
+    const { deps, inputs } = sweepDeps();
+    await sweep(deps, new Date(NOW.getTime() + 2 * 60_000));
+    expect(inputs).toHaveLength(1);
+
+    const again = await yes(f, YES, {
+      body: second,
+      reader: reads(true),
+      now: new Date(NOW.getTime() + 3 * 60_000),
+    });
+    expect(again.browserUseSignup.run).not.toHaveBeenCalled();
+    await sweep(deps, new Date(NOW.getTime() + 4 * 60_000));
+    expect(inputs).toHaveLength(1);
   });
 
   it('terms that never reached them bind nothing: they go out as a new ask, then bind', async () => {

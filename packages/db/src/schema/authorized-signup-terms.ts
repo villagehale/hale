@@ -118,6 +118,12 @@ export interface SignupTermsApproved {
   /** The season this yes took a sign-up from. Given back if no run reached the provider. */
   seasonKey: string | null;
   hold: SignupTermsHold | null;
+  /**
+   * The parent accepted the stated price plus any tax, when the page did not say whether
+   * tax is added. Absent on an approval that did not need that acceptance. Does not raise
+   * `maxCents`.
+   */
+  taxUnknownAccepted?: boolean;
 }
 
 /**

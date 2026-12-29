@@ -603,6 +603,11 @@ async function approveOnTerms(
       : 'unknown',
     taxBound: taxBoundFor(new URL(plan.registrationUrl).hostname),
     timeZone,
+    taxUnknownAccepted:
+      reading.taxAccepted === true &&
+      shown.sessions.some(
+        (session) => reading.choiceIds.includes(session.sessionId) && session.tax === 'unknown',
+      ),
   });
   const opensNow = plan.alreadyOpen || plan.opensAt.getTime() <= input.now.getTime();
   if (bound.kind === 'terms_unsent') {

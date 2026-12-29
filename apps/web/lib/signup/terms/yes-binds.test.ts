@@ -41,16 +41,32 @@ const SESSION_ROWS = ['s-1', 's-2'].map((id, index) => ({
 }));
 
 /** The model's reading of a yes to `choiceIds`, as the terms tool returns it. */
-const modelYes = (text: string, maxPriceCents: number | null, choiceIds = ['s-1']) => ({
+const modelYes = (
+  text: string,
+  maxPriceCents: number | null,
+  choiceIds = ['s-1'],
+): {
+  reason: string;
+  said: string | null;
+  named: null;
+  verdict: 'approve' | 'unclear';
+  choiceIds: string[];
+  maxPriceCents: number | null;
+  waiverSaid: null;
+  waiverAccepted: false;
+  question: string | null;
+  taxAccepted: boolean;
+} => ({
   reason: 'r',
   said: text,
   named: null,
-  verdict: 'approve' as const,
+  verdict: 'approve',
   choiceIds,
   maxPriceCents,
   waiverSaid: null,
   waiverAccepted: false,
   question: null,
+  taxAccepted: false,
 });
 
 function run(
@@ -136,17 +152,19 @@ describe('what a yes to a stated price binds', () => {
     expect(amountOf(bound)).toEqual(EXACT(12000, { kind: 'rate', basisPoints: 1300 }));
   });
 
-  it('the price said back on a plus-tax class asks: it could be a cap on the total', () => {
+  it('the price said back on a plus-tax class binds when the model approved it', () => {
     const { reading, bound } = run(
       shownWith(session('s-1', 12000, 'plus_tax')),
       'yes, $120 is fine',
       12000,
+      ['s-1'],
+      { taxAccepted: true },
     );
-    expect(reading?.verdict).toBe('unclear');
-    expect(bound).toBeNull();
+    expect(reading?.verdict).toBe('approve');
+    expect(amountOf(bound)).toEqual(EXACT(12000, { kind: 'rate', basisPoints: 1300 }));
   });
 
-  it('"up to $80" on a class with two rates asks, although $80 is one of them', () => {
+  it('"up to $80" on a class with two rates asks when the model reads a limit', () => {
     const twoRates: Session = {
       ...session('s-1', 8000),
       rates: [
@@ -158,23 +176,39 @@ describe('what a yes to a stated price binds', () => {
       { ...shownWith(twoRates), residency: 'unknown' },
       'yes, up to $80',
       12000,
+      ['s-1'],
+      {
+        verdict: 'unclear',
+        said: null,
+        choiceIds: [],
+        maxPriceCents: null,
+        question: 'May Hale pay the stated price?',
+      },
     );
     expect(reading?.verdict).toBe('unclear');
     expect(bound).toBeNull();
   });
 
-  it('money beside a two-session pick asks, although it is the price of one of them', () => {
+  it('a two-session pick asks when the model reads a limit beside it', () => {
     const shown = shownWith(session('s-1', 8000), session('s-2', 12000));
-    const { reading, bound } = run(shown, 'yes both, $80', 12000, ['s-1', 's-2']);
+    const { reading, bound } = run(shown, 'yes both, $80', 12000, ['s-1', 's-2'], {
+      verdict: 'unclear',
+      said: null,
+      choiceIds: [],
+      maxPriceCents: null,
+      question: 'May Hale pay the stated price?',
+    });
     expect(reading?.verdict).toBe('unclear');
     expect(bound).toBeNull();
   });
 
   for (const text of ['yes, $84.88 is fine', 'oui, 84,88 $ ça va', '可以，84.88加币']) {
-    it(`money in any format beside the yes asks, even the price itself: ${text}`, () => {
-      const { reading, bound } = run(shownWith(session('s-1', 8488)), text, 8488);
-      expect(reading?.verdict).toBe('unclear');
-      expect(bound).toBeNull();
+    it(`the stated price said back binds when the model approved it: ${text}`, () => {
+      const { reading, bound } = run(shownWith(session('s-1', 8488)), text, 8488, ['s-1'], {
+        taxAccepted: true,
+      });
+      expect(reading?.verdict).toBe('approve');
+      expect(amountOf(bound)).toEqual(EXACT(8488));
     });
   }
 
@@ -184,8 +218,14 @@ describe('what a yes to a stated price binds', () => {
     'last year it was $40 so this is fine',
     'yes, as long as it is under 150 bucks',
   ]) {
-    it(`asks and binds nothing on a class that costs 120: ${text}`, () => {
-      const { reading, bound } = run(shownWith(session('s-1', 12000)), text, 12000);
+    it(`asks and binds nothing when the model reads a limit: ${text}`, () => {
+      const { reading, bound } = run(shownWith(session('s-1', 12000)), text, 12000, ['s-1'], {
+        verdict: 'unclear',
+        said: null,
+        choiceIds: [],
+        maxPriceCents: null,
+        question: 'May Hale pay the stated price?',
+      });
       expect(reading).toMatchObject({ verdict: 'unclear', named: null });
       expect(reading?.verdict === 'unclear' && reading.question).toMatch(/stated price/);
       expect(bound).toBeNull();
@@ -200,13 +240,25 @@ describe('what a yes to a stated price binds', () => {
 
   it("a price stated for a session they did not pick is no echo of this one's", () => {
     const shown = shownWith(session('s-1', 8400), session('s-2', 12000));
-    const { reading, bound } = run(shown, 'yes the second one, $84 max', 12000, ['s-2']);
+    const { reading, bound } = run(shown, 'yes the second one, $84 max', 12000, ['s-2'], {
+      verdict: 'unclear',
+      said: null,
+      choiceIds: [],
+      maxPriceCents: null,
+      question: 'May Hale pay the stated price?',
+    });
     expect(reading?.verdict).toBe('unclear');
     expect(bound).toBeNull();
   });
 
-  it('money on a free class asks', () => {
-    const { reading } = run(shownWith(session('s-1', 0)), 'yes, up to $20', 0);
+  it('a limit on a free class asks when the model reads it', () => {
+    const { reading } = run(shownWith(session('s-1', 0)), 'yes, up to $20', 0, ['s-1'], {
+      verdict: 'unclear',
+      said: null,
+      choiceIds: [],
+      maxPriceCents: null,
+      question: 'May Hale go ahead with the free class?',
+    });
     expect(reading?.verdict).toBe('unclear');
   });
 
@@ -242,9 +294,15 @@ describe('what a yes to a session with no stated price binds', () => {
     expect(bound).toMatchObject({ approved: { hold: 'price_unstated', maxCents: 0 } });
   });
 
-  it('money beside a yes to that mix still asks', () => {
+  it('a limit beside a yes to that mix asks when the model reads it', () => {
     const shown = shownWith(session('s-1', 12000), session('s-2', null));
-    const { reading, bound } = run(shown, 'yes both, up to $120', 12000, ['s-1', 's-2']);
+    const { reading, bound } = run(shown, 'yes both, up to $120', 12000, ['s-1', 's-2'], {
+      verdict: 'unclear',
+      said: null,
+      choiceIds: [],
+      maxPriceCents: null,
+      question: 'May Hale pay the stated price?',
+    });
     expect(reading?.verdict).toBe('unclear');
     expect(bound).toBeNull();
   });
@@ -262,5 +320,57 @@ describe('what a yes to a session with no stated price binds', () => {
     const { bound } = run(shownWith(session('s-1', 8488)), 'yes', 8488);
     expect(amountOf(bound)).toEqual(EXACT(8488));
     expect(bound).toMatchObject({ approved: { hold: null, maxCents: 8488 } });
+  });
+});
+
+describe('tax unknown', () => {
+  it('a yes the model marked as covering any tax binds the stated price and records that acceptance', () => {
+    const text = 'Yes, $62.10 (plus tax if any) is fine';
+    const shown = shownWith(session('s-1', 6210, 'unknown'));
+    const offer: PlanReadOffer = {
+      status: 'pending',
+      activity: 'Gymnastics - Beginner',
+      host: 'register.example-rec.test',
+      opensAt: new Date('2026-02-24T11:30:00.000Z'),
+      approvedPriceCents: null,
+      plan: null,
+      asksWaiver: false,
+      sessions: SESSION_ROWS,
+      terms: planReadTerms(shown),
+    };
+    const reading = toPlanReading(
+      { ...modelYes(text, 6210), taxAccepted: true },
+      offer,
+      text,
+    );
+    expect(reading).toMatchObject({ verdict: 'approve', maxPriceCents: 6210, taxAccepted: true });
+    const bound = bindApproval({
+      shown,
+      askedMessageId: 'm-1',
+      sessions: SESSION_ROWS,
+      activityLabel: 'Gymnastics - Beginner',
+      choiceIds: ['s-1'],
+      ageFit: 'in_band',
+      taxBound: { kind: 'ceiling', basisPoints: 1500 },
+      timeZone: 'America/Toronto',
+      taxUnknownAccepted: true,
+    });
+    expect(amountOf(bound)).toEqual(EXACT(6210));
+    expect(bound).toMatchObject({
+      kind: 'bound',
+      approved: { maxCents: 6210, taxUnknownAccepted: true },
+    });
+  });
+
+  it('a yes the model did not mark as covering tax asks and binds nothing', () => {
+    const { reading, bound } = run(
+      shownWith(session('s-1', 6210, 'unknown')),
+      'Yes, please sign her up, $62.10',
+      6210,
+      ['s-1'],
+      { taxAccepted: false },
+    );
+    expect(reading?.verdict).toBe('unclear');
+    expect(bound).toBeNull();
   });
 });

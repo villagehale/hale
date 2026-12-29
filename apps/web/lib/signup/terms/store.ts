@@ -97,6 +97,7 @@ export const signupTermsApprovedSchema = z.object({
       'prerequisite_unconfirmed',
     ])
     .nullable(),
+  taxUnknownAccepted: z.boolean().optional(),
 });
 
 export interface SignupTermsRow {
