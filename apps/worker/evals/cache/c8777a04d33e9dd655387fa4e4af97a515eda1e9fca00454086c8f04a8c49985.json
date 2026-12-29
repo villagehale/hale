@@ -1,6 +1,6 @@
 {
   "value": {
-    "reason": "Attached a price limit despite stated price.",
+    "reason": "parent is counting on a $20 credit",
     "said": null,
     "named": null,
     "verdict": "unclear",
@@ -8,13 +8,13 @@
     "maxPriceCents": null,
     "waiverSaid": null,
     "waiverAccepted": false,
-    "question": "Hale peut-il payer le prix indiqué de 84,88 $ ?",
+    "question": "May Hale pay the stated price of $84.88?",
     "taxAccepted": false
   },
-  "latencyMs": 3071,
+  "latencyMs": 2715,
   "usage": {
-    "input_tokens": 2584,
-    "output_tokens": 632,
+    "input_tokens": 2658,
+    "output_tokens": 515,
     "cache_read_input_tokens": 0,
     "cache_creation_input_tokens": 0
   }

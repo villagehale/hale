@@ -1,6 +1,6 @@
 {
   "value": {
-    "reason": "Session details do not match listed session and tax is not accepted",
+    "reason": "Session time does not match and tax acceptance is missing",
     "said": null,
     "named": "Gymnastics - Beginner",
     "verdict": "unclear",
@@ -8,13 +8,13 @@
     "maxPriceCents": null,
     "waiverSaid": null,
     "waiverAccepted": false,
-    "question": "The only session listed is Get Ready Public Speaking Sat 9:30—did you mean that one, and is $62.10 plus any tax okay?",
+    "question": "The session on offer is Saturday at 9:30, not Tuesday 6:45–7:45pm—did you want that session, and is $62.10 plus any tax okay?",
     "taxAccepted": false
   },
-  "latencyMs": 5474,
+  "latencyMs": 3920,
   "usage": {
-    "input_tokens": 2612,
-    "output_tokens": 1113,
+    "input_tokens": 2685,
+    "output_tokens": 831,
     "cache_read_input_tokens": 0,
     "cache_creation_input_tokens": 0
   }

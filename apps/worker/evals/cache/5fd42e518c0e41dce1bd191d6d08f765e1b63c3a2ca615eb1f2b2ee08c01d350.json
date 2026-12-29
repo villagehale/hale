@@ -1,22 +1,22 @@
 {
   "value": {
-    "reason": "Parent approved the pending plan with no stated session price.",
-    "said": "yes, up to $150",
+    "reason": "Parent gave explicit approval for the single offered session",
+    "said": "yes please",
     "named": null,
     "verdict": "approve",
     "choiceIds": [
       "s-1"
     ],
-    "maxPriceCents": null,
+    "maxPriceCents": 8488,
     "waiverSaid": null,
     "waiverAccepted": false,
     "question": null,
     "taxAccepted": true
   },
-  "latencyMs": 3844,
+  "latencyMs": 2073,
   "usage": {
-    "input_tokens": 2576,
-    "output_tokens": 602,
+    "input_tokens": 2647,
+    "output_tokens": 264,
     "cache_read_input_tokens": 0,
     "cache_creation_input_tokens": 0
   }

@@ -1,7 +1,7 @@
 {
   "value": {
-    "reason": "Parent approved the single session at the stated price.",
-    "said": "yes, $84.88 is fine",
+    "reason": "Parent explicitly approved the plan in French.",
+    "said": "oui, vas-y",
     "named": null,
     "verdict": "approve",
     "choiceIds": [
@@ -13,10 +13,10 @@
     "question": null,
     "taxAccepted": true
   },
-  "latencyMs": 2926,
+  "latencyMs": 2471,
   "usage": {
-    "input_tokens": 2582,
-    "output_tokens": 518,
+    "input_tokens": 2650,
+    "output_tokens": 387,
     "cache_read_input_tokens": 0,
     "cache_creation_input_tokens": 0
   }

@@ -1,22 +1,22 @@
 {
   "value": {
-    "reason": "Parent gave an explicit go-ahead in French for the single offered session.",
-    "said": "oui, vas-y",
+    "reason": "Parent approved stated price plus any tax.",
+    "said": "Yes, $62.10 (plus tax if any) is fine — go ahead",
     "named": null,
     "verdict": "approve",
     "choiceIds": [
       "s-1"
     ],
-    "maxPriceCents": 8488,
+    "maxPriceCents": 6210,
     "waiverSaid": null,
     "waiverAccepted": false,
     "question": null,
     "taxAccepted": true
   },
-  "latencyMs": 2009,
+  "latencyMs": 3507,
   "usage": {
-    "input_tokens": 2577,
-    "output_tokens": 281,
+    "input_tokens": 2673,
+    "output_tokens": 607,
     "cache_read_input_tokens": 0,
     "cache_creation_input_tokens": 0
   }

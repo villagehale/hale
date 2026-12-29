@@ -1,22 +1,22 @@
 {
   "value": {
-    "reason": "Parent clearly approved the free session.",
-    "said": "yes sign her up",
+    "reason": "Parent approved the session with no stated price",
+    "said": "yes please",
     "named": null,
     "verdict": "approve",
     "choiceIds": [
       "s-1"
     ],
-    "maxPriceCents": 0,
+    "maxPriceCents": null,
     "waiverSaid": null,
     "waiverAccepted": false,
     "question": null,
     "taxAccepted": true
   },
-  "latencyMs": 2445,
+  "latencyMs": 3094,
   "usage": {
-    "input_tokens": 2577,
-    "output_tokens": 468,
+    "input_tokens": 2643,
+    "output_tokens": 554,
     "cache_read_input_tokens": 0,
     "cache_creation_input_tokens": 0
   }

@@ -1,20 +1,20 @@
 {
   "value": {
-    "reason": "Parent attached a price limit when a stated price exists",
-    "said": null,
+    "reason": "Parent declined the plan",
+    "said": "no thanks",
     "named": null,
-    "verdict": "unclear",
+    "verdict": "take_back",
     "choiceIds": [],
     "maxPriceCents": null,
     "waiverSaid": null,
     "waiverAccepted": false,
-    "question": "May Hale pay the stated price of $84.88?",
+    "question": null,
     "taxAccepted": false
   },
-  "latencyMs": 3969,
+  "latencyMs": 2430,
   "usage": {
-    "input_tokens": 2584,
-    "output_tokens": 769,
+    "input_tokens": 2659,
+    "output_tokens": 308,
     "cache_read_input_tokens": 0,
     "cache_creation_input_tokens": 0
   }
