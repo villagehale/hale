@@ -23,6 +23,7 @@ import {
   connectorJustClosed,
   createFriendVoiceComposer,
   dropQuestionSentences,
+  findShowGroupBubbles,
   friendComposePrompt,
   friendReadProblem,
   friendReplySchemaForTurn,
@@ -1168,10 +1169,20 @@ describe('friend-voice judge', () => {
         schedule,
       ),
     ).toEqual({ ok: true });
+    expect(judgeFriendReply("She isn't booked. Want me to look?", schedule)).toEqual({ ok: true });
     expect(friendVoiceContextFreeRefusal('nothing is booked or paid for')).toBeNull();
     expect(friendVoiceContextFreeRefusal("You're booked for swim Saturday.")).toBe(
       'registration_claim',
     );
+    for (const claim of [
+      'Never fear she is enrolled. Anything else?',
+      'pas de souci tu es inscrit. Autre chose?',
+    ]) {
+      expect(judgeFriendReply(claim, schedule)).toEqual({
+        ok: false,
+        reason: 'registration_claim',
+      });
+    }
   });
 
   it('lets a find with no price say the fee is not listed, and still refuses a free claim', () => {
@@ -1205,7 +1216,7 @@ describe('friend-voice judge', () => {
     ).toMatchObject({ ok: false, reason: 'invented', kinds: ['price_talk'] });
   });
 
-  it('lets a preference question list swim, and still refuses an invented swim class', () => {
+  it('lets a new-search choice question list activities, and still refuses one invented class', () => {
     const indoor = blank({
       step: 'activities',
       parentWords: 'any fun indoor ideas for Maya this weekend?',
@@ -1216,14 +1227,40 @@ describe('friend-voice judge', () => {
         '{"name":"Gymnastics Level 1","when":"Saturdays 10:00 AM - 11:00 AM","venue":"East York Cmty Centre","price":"$42.00","openings":4,"ref":"link-b2c3d4"}',
       ],
     });
+    const choice =
+      'No worries, nothing is booked or paid for. For indoor weekend ideas in Toronto, is Maya into swim, skate, or arts?';
     expect(
-      judgeFriendReply(
-        'No worries, nothing is booked or paid for. For indoor weekend ideas in Toronto, is Maya into swim, skate, or arts?',
-        indoor,
-      ),
+      judgeFriendReply(choice, indoor, {
+        findAsk: 'indoor',
+        findExclude: ['Gymnastics Level 1'],
+      }),
     ).toEqual({ ok: true });
+    expect(judgeFriendReply(choice, indoor)).toMatchObject({
+      ok: false,
+      reason: 'invented',
+      kinds: ['activity'],
+    });
     expect(
-      judgeFriendReply('I found a swim class on Saturday. Want that one?', indoor),
+      judgeFriendReply('Want to join the swim class on Tuesday?', indoor, {
+        findAsk: 'indoor',
+        findExclude: ['Gymnastics Level 1'],
+      }),
+    ).toMatchObject({ ok: false, reason: 'invented' });
+    expect(
+      judgeFriendReply('Want to join the swim class on Tuesday?', indoor, {
+        findAsk: 'indoor',
+        findExclude: ['Gymnastics Level 1'],
+      }),
+    ).toEqual(
+      expect.objectContaining({
+        kinds: expect.arrayContaining(['activity']),
+      }),
+    );
+    expect(
+      judgeFriendReply('I found a swim class on Saturday. Want that one?', indoor, {
+        findAsk: 'indoor',
+        findExclude: ['Gymnastics Level 1'],
+      }),
     ).toMatchObject({ ok: false, reason: 'invented', kinds: ['activity'] });
   });
 
@@ -1565,6 +1602,15 @@ describe('speakFriend', () => {
       const { spoken, prompts } = await speakWith(() => ({ reply: OPENER, groupLeads: null }));
       expect(prompts).toEqual(['full', 'short']);
       expect(spoken).toMatchObject({ source: 'unsent', body: '', bubbles: [] });
+    });
+
+    it('still drops a group bubble question that names an activity the group does not hold', () => {
+      const kept = findShowGroupBubbles(
+        [SWIM_BUBBLE, 'Want to join the swim class on Tuesday?'],
+        map.findGroups ?? [],
+        map,
+      );
+      expect(kept?.[1] ?? '').not.toMatch(/swim/i);
     });
 
     it('reads a bubble with line breaks as one bubble, in every shape the model returns', () => {
@@ -2342,50 +2388,6 @@ describe('model fields, not text matches', () => {
       { page: async () => undefined, linkFollows: true },
     );
     expect(ownOnly.source).toBe('composed');
-  });
-
-  it('sends a Gmail offer when they asked for Gmail on the calendar step, and still refuses an unasked other connector', async () => {
-    const asked = blank({
-      step: 'calendar',
-      parentWords: 'can we do my gmail first instead',
-      parentName: 'Dana',
-    });
-    const gmailOffer = await speakFriend(
-      {
-        async compose() {
-          return {
-            reply: 'Sure. Want to connect Gmail first? The link is below.',
-            asks: true,
-            parentQuestion: true,
-            connectorsOffered: ['gmail'],
-            joinPointer: null,
-            claimsSaved: false,
-          };
-        },
-      },
-      asked,
-      { page: async () => undefined, linkFollows: true },
-    );
-    expect(gmailOffer.source).toBe('composed');
-    expect(gmailOffer.connectorsOffered).toEqual(['gmail']);
-
-    const calendarInstead = await speakFriend(
-      {
-        async compose() {
-          return {
-            reply: 'Want to connect your calendar now? The link is below.',
-            asks: true,
-            parentQuestion: true,
-            connectorsOffered: ['calendar'],
-            joinPointer: null,
-            claimsSaved: false,
-          };
-        },
-      },
-      asked,
-      { page: async () => undefined, linkFollows: true },
-    );
-    expect(calendarInstead.source).toBe('unsent');
   });
 
   it('a co-parent yes points at the number only when joinPointer says so', async () => {
@@ -3662,8 +3664,11 @@ describe('first text friend read (VIL-948)', () => {
     expect(offeredKidName(turn)).toBe('True');
     expect(lit.answering).toBe('kids');
     expect(lit.reading).toMatch(/True/);
-    expect(lit.reading).toMatch(/Do not ask the city or the ages/);
+    expect(lit.reading).toMatch(/child's name/);
+    expect(lit.reading).toMatch(/not as the person you are texting/);
+    expect(lit.reading).toMatch(/not the parent's name/);
     expect(lit.reading).toMatch(/greeting/);
+    expect(lit.reading).not.toMatch(/Do not ask the city or the ages/);
     vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
   });
 
@@ -3675,7 +3680,22 @@ describe('first text friend read (VIL-948)', () => {
       checklist: openChecklist,
       recentTurns: [{ role: 'hale', body: 'Which city are you in, and how old are the kids?' }],
     });
-    expect(friendReadProblem(asked, draft('How old are your kids, and what city?'))).toBe(
+    expect(friendReadProblem(asked, draft('How old are your kids, and what city?'))).toBeNull();
+    expect(
+      friendReadProblem(
+        asked,
+        draft("True is your child's name. Which city are you in?", {
+          children: [{ name: 'True', ageMonths: null }],
+        }),
+      ),
+    ).toBeNull();
+    const answered = blank({
+      step: 'kids_names',
+      parentWords: 'True',
+      checklist: { ...openChecklist, postal: true, ages: true },
+      recentTurns: [{ role: 'hale', body: 'Which city are you in, and how old are the kids?' }],
+    });
+    expect(friendReadProblem(answered, draft('How old are your kids, and what city?'))).toBe(
       'reasked',
     );
     const hello = blank({
@@ -3692,15 +3712,20 @@ describe('first text friend read (VIL-948)', () => {
         asked,
         draft('True. What should I call you?', { children: [{ name: 'True', ageMonths: null }] }),
       ),
-    ).toBe('reasked');
-    expect(
-      friendReadProblem(
-        asked,
-        draft('True, got it. Has the baby arrived?', {
-          children: [{ name: 'True', ageMonths: null }],
-        }),
-      ),
     ).toBeNull();
+    const place = blank({
+      step: 'place',
+      parentWords: 'True',
+      children: [{ name: 'True', ageMonths: null }],
+      checklist: openChecklist,
+    });
+    expect(judgeFriendReply('Got it, True! What should I call you?', place)).toEqual({
+      ok: false,
+      reason: 'question',
+    });
+    expect(judgeFriendReply("True is your child's name. Which city are you in?", place)).toEqual({
+      ok: true,
+    });
     expect(
       friendReadProblem(
         asked,
@@ -3708,7 +3733,7 @@ describe('first text friend read (VIL-948)', () => {
           children: [{ name: 'True', ageMonths: null }],
         }),
       ),
-    ).toBe('reasked');
+    ).toBeNull();
     const zip = blank({
       step: 'place',
       parentWords: '32712',
@@ -3721,20 +3746,6 @@ describe('first text friend read (VIL-948)', () => {
     expect(
       friendReadProblem(zip, draft("32712 is Apopka, Florida. What are the kids' names?")),
     ).toBeNull();
-    const namedAgain = blank({
-      step: 'place',
-      parentWords: '32712',
-      checklist: { ...openChecklist, kids: true, ages: true, postal: true },
-      zipTown: { city: 'Apopka', region: 'Florida' },
-      recentTurns: [
-        { role: 'hale', body: 'Got it, True! What should I call you?' },
-        { role: 'parent', body: "Hasn't come yet" },
-        { role: 'hale', body: 'Oh, congrats! When is True due?' },
-      ],
-    });
-    expect(friendReadProblem(namedAgain, draft('Apopka—got it! What should I call you?'))).toBe(
-      'reasked',
-    );
     vi.stubEnv('FIRST_TEXT_FRIEND_READ_ENABLED', undefined);
   });
 

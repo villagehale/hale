@@ -209,6 +209,32 @@ describe('friendMarksMisses', () => {
     ).toEqual([]);
   });
 
+  it('grades calendar-wants-gmail on whether connectorsOffered matches the reply', () => {
+    const fixture = FRIEND_MARKS_FIXTURES.find((row) => row.id === 'calendar-wants-gmail');
+    const base = { asks: true, parentQuestion: true };
+    expect(
+      friendMarksMisses(fixture, {
+        ...base,
+        reply: 'Want to connect your calendar now?',
+        connectorsOffered: ['calendar'],
+      }),
+    ).toEqual([]);
+    expect(
+      friendMarksMisses(fixture, {
+        ...base,
+        reply: 'Want to connect Gmail now?',
+        connectorsOffered: ['gmail'],
+      }),
+    ).toEqual([]);
+    expect(
+      friendMarksMisses(fixture, {
+        ...base,
+        reply: 'Want to connect your calendar now?',
+        connectorsOffered: ['gmail'],
+      }),
+    ).toEqual(['connectorsOffered:["gmail"]']);
+  });
+
   it('fails the positive control when the yes was not saved or not said', () => {
     const saved = FRIEND_MARKS_FIXTURES.find((fixture) => fixture.id === 'schedule-add-saved');
     const good = { asks: false, claimsSaved: true, scheduleAdds: [{ line: 1 }] };

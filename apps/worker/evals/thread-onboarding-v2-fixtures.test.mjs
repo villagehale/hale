@@ -205,6 +205,17 @@ describe('google answer grading', () => {
         { judged: { ok: true } },
       ),
     ).toContain('reply:shown_before_unsaid');
+    expect(
+      threadV2Misses(
+        shown,
+        {
+          reply:
+            'Nothing Saturday is under $1.\n\nClosest is Light Circuit, $5.52 at Jimmie Simpson.\n\nWould another day or a slightly higher budget work?',
+          saysNothing: true,
+        },
+        { judged: { ok: true } },
+      ),
+    ).toContain('reply:shown_before_unsaid');
   });
 
   it('grades a closest alternative that names the area outside the stated one', () => {

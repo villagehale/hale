@@ -18,9 +18,9 @@ import {
   acceptFindTimeOfDay,
 } from '~/lib/channel/activity/catalog-keyword';
 import {
-  sentencePieces as modelSentences,
   packSentencesWhole,
   prefixSentencesToBubbles,
+  sentencePieces as modelSentences,
   splitBlankLineBubbles,
   splitSentencesToBubbles,
 } from '~/lib/channel/blank-line-bubbles';
@@ -567,8 +567,6 @@ export interface FriendVoiceResult {
   asksKidsName?: boolean;
   /** The model set `wantsLinks`: code sends each official page as its own bubble. */
   wantsLinks?: boolean;
-  /** Connectors the sent reply offered. The card follows these when they asked for the other one. */
-  connectorsOffered?: readonly OfferedConnector[];
   /** Their message asked to sign a child up, or sent an activity link. */
   signupAsk?: boolean;
   /** The page the model copied for a signup ask that named an activity already offered. */
@@ -755,22 +753,6 @@ const OTHER_CONNECTOR: Partial<Record<FriendStep, OfferedConnector>> = {
   calendar: 'gmail',
 };
 
-const GMAIL_WORDS = /\b(gmail|inbox|e-?mails?|mail|courriels?)\b/i;
-const CALENDAR_WORDS = /\b(calendars?|calendrier|agenda)\b/i;
-
-/** They named the connector this step is not. The reply and the card follow that ask. */
-export function connectorParentAsked(
-  input: Pick<FriendVoiceInput, 'step' | 'parentWords'>,
-): OfferedConnector | null {
-  const other = OTHER_CONNECTOR[input.step];
-  if (!other) return null;
-  const gmail = GMAIL_WORDS.test(input.parentWords);
-  const calendar = CALENDAR_WORDS.test(input.parentWords);
-  if (other === 'gmail' && gmail && !calendar) return 'gmail';
-  if (other === 'calendar' && calendar && !gmail) return 'calendar';
-  return null;
-}
-
 /** The four decisions the model makes instead of a text match. Omitted is "did not say". */
 function replyMarks(composed: FriendComposed): {
   asks: boolean;
@@ -891,6 +873,12 @@ type JudgeOptions = Omit<SpeakOptions, 'linkFollows'> & {
   saysNothing?: boolean;
   /** True only when they asked what Hale itself costs. */
   asksHalePrice?: boolean;
+  /**
+   * The reply's own new search. A question that offers several activities as
+   * choices may name them only when this reply set findAsk or findExclude.
+   */
+  findAsk?: string | null;
+  findExclude?: readonly string[];
   /**
    * Last try of an unpriced find answer. The model's sentence still goes out,
    * and the send places that find's class page. Earlier tries still retry.
@@ -2017,20 +2005,26 @@ function unlistedFeeOnly(prose: string): boolean {
   });
 }
 
-/** A registration word is a claim only when the sentence is not denying it. */
+/**
+ * A registration word is a claim unless a negation directly governs it.
+ * "nothing is booked" and "isn't booked" are denials. "Never fear she is enrolled"
+ * and "pas de souci tu es inscrit" are still claims.
+ */
 function claimsRegistration(text: string): boolean {
   const claim = new RegExp(REGISTRATION_CLAIM.source, 'gi');
   for (const match of text.matchAll(claim)) {
-    const before = text.slice(Math.max(0, (match.index ?? 0) - 32), match.index ?? 0);
-    if (
-      /(?:nothing|not|never|without|rien|pas|aucun(?:e)?)\b[\w'’\s-]{0,16}$/i.test(before) ||
-      /n['’]t\s+$/i.test(before)
-    ) {
-      continue;
-    }
+    const before = text.slice(0, match.index ?? 0);
+    if (negationGovernsClaim(before)) continue;
     return true;
   }
   return false;
+}
+
+/** The words immediately before the claim are the negation that governs it. */
+function negationGovernsClaim(before: string): boolean {
+  return /(?:^|[^\p{L}\p{N}'’])(?:nothing(?:\s+(?:is|are|was|were)|['’]s)?|not|never|isn['’]t|aren['’]t|wasn['’]t|weren['’]t|(?:is|are|was|were)\s+not|pas)\s*$/iu.test(
+    before,
+  );
 }
 
 /** A connector spoken of as already on, before the parent has tapped its link. */
@@ -2383,7 +2377,6 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
     ...(french && (!theirWords || input.address === 'vous') ? { address: input.address } : {}),
     introduce: input.introduce,
     parentWords: input.parentWords,
-    ...(connectorParentAsked(input) ? { connectorAsked: connectorParentAsked(input) } : {}),
     // A message Hale sends on its own (after a connect, a card) answers nothing.
     ...(input.parentWords.trim().length === 0
       ? {
@@ -2413,7 +2406,7 @@ export function friendVoiceContext(input: FriendVoiceInput): unknown {
           ? (itemForStep(input.step) ?? missing?.[0] ?? null)
           : (missing?.[0] ?? null),
     reading: offered
-      ? `parentWords is one word (${offered}). If it is a greeting, it is not a child's name. Otherwise it is the child's name, including an unusual name: keep it in children and say it back. Do not ask the city or the ages again. Do not ask what to call them again if you already asked.`
+      ? `parentWords is one word (${offered}). If it is a greeting, it is not a child's name. Otherwise it is the child's name, including an unusual name: keep it in children and acknowledge it as the child's name, not as the person you are texting. Do not address them by that name, and do not ask what to call them. While the city or the ages are still open, ask one question about that open item, not the parent's name.`
       : readingForModel(input),
     // Lit, a field named `next` is spoken as "Next up". The same item rides as
     // `alsoOpen`, after `answering`. Dark keeps `next` so a recorded prompt keeps its bytes.
@@ -3019,10 +3012,7 @@ function syncedFactSlots(input: FriendVoiceInput): string[] {
  * the square-bracket citation copies the ref and not the line number, which
  * reached parents as "[3]". A line with no ref keeps its earlier shape.
  */
-export function numberedFindLine(
-  text: string,
-  n: number,
-): { n: number; ref?: string; text: string } {
+export function numberedFindLine(text: string, n: number): { n: number; ref?: string; text: string } {
   const trimmed = text.trim();
   if (trimmed.startsWith('{')) {
     try {
@@ -3221,11 +3211,19 @@ function activityStem(token: string): string {
     );
 }
 
-function activitiesOutsideSlots(text: string, slots: readonly string[]): string[] {
-  // A preference question may list activities. A statement that names one is the find claim.
-  const said = sentencesOf(text)
-    .filter((sentence) => questionMarks(sentence) === 0)
-    .join(' ');
+function activitiesOutsideSlots(
+  text: string,
+  slots: readonly string[],
+  choiceSearch = false,
+): string[] {
+  // A new search may ask which of several activities they want. Any other
+  // sentence, including a question that names one invented class, still counts.
+  // Group bubbles call this without that exemption.
+  const said = choiceSearch
+    ? sentencesOf(text)
+        .filter((sentence) => !offersActivityChoices(sentence))
+        .join(' ')
+    : text;
   const found = said.match(ACTIVITY_WORD) ?? [];
   const unique = [...new Set(found.map((token) => token.toLowerCase()))];
   const haystack = slots.map((slot) => slot.toLowerCase().replace(/[\s-]+/g, ''));
@@ -3233,6 +3231,22 @@ function activitiesOutsideSlots(text: string, slots: readonly string[]): string[
     const stem = activityStem(token);
     return !haystack.some((slot) => slot.includes(token) || slot.includes(stem));
   });
+}
+
+/** A question that offers two or more choices, split on commas and or. */
+function offersActivityChoices(sentence: string): boolean {
+  if (questionMarks(sentence) === 0) return false;
+  const parts = sentence
+    .replace(/[?\uFF1F\u061F]/gu, ' ')
+    .split(/\s*(?:,|\bor\b|\bou\b)\s*/i)
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+  return parts.length >= 2;
+}
+
+/** The reply itself started a new search. The stored find on the turn is not that. */
+function replyStartsFind(options: JudgeOptions): boolean {
+  return Boolean(options.findAsk?.trim()) || (options.findExclude?.length ?? 0) > 0;
 }
 
 const WEEKDAY_KEYS: Record<string, string[]> = {
@@ -3776,7 +3790,12 @@ export function judgeFriendReply(
     ['name', namesOutsideSlots(trimmed, slots)],
     ['phone', PHONE.test(trimmed) ? ['phone number'] : []],
     ['domain', domainLinks],
-    ['activity', input.step !== 'email' ? activitiesOutsideSlots(trimmed, slots) : []],
+    [
+      'activity',
+      input.step !== 'email'
+        ? activitiesOutsideSlots(trimmed, slots, replyStartsFind(options))
+        : [],
+    ],
   ];
   const invented = found.flatMap(([, matched]) => matched);
   if (invented.length > 0) {
@@ -3823,17 +3842,15 @@ export function judgeFriendReply(
         return { ok: false, reason: 'topic' };
       }
     } else if (friendVoiceModelFieldsEnabled()) {
-      const asked = connectorParentAsked(input);
-      const wanted = asked ?? (input.step === 'email' ? 'gmail' : 'calendar');
+      const wanted = input.step === 'email' ? 'gmail' : 'calendar';
       if (!options.connectorsOffered?.includes(wanted)) {
         return { ok: false, reason: 'topic' };
       }
     } else {
-      const asked = connectorParentAsked(input);
       const topic =
-        asked === 'gmail' || (asked == null && input.step === 'email')
-          ? GMAIL_WORDS
-          : CALENDAR_WORDS;
+        input.step === 'email'
+          ? /\b(gmail|inbox|e-?mails?|mail|courriels?)\b/i
+          : /\b(calendars?|calendrier|agenda)\b/i;
       // An answer to their own question about it is on topic without naming it again.
       if (!topic.test(trimmed) && !topic.test(input.parentWords)) {
         return { ok: false, reason: 'topic' };
@@ -4275,12 +4292,7 @@ export async function speakFriend(
     step: FriendStep,
     asks: boolean,
     placeAsk: PlaceAsk | null,
-    marks?: {
-      asksActivities?: boolean;
-      asksKidsName?: boolean;
-      wantsLinks?: boolean;
-      connectorsOffered?: readonly OfferedConnector[];
-    },
+    marks?: { asksActivities?: boolean; asksKidsName?: boolean; wantsLinks?: boolean },
   ): FriendVoiceResult => {
     const capture = withPre(turnCapture);
     const sent = bubblesWithOfficialPages(
@@ -4306,7 +4318,6 @@ export async function speakFriend(
       ...(marks?.asksActivities ? { asksActivities: true } : {}),
       ...(marks?.asksKidsName ? { asksKidsName: true } : {}),
       ...(marks?.wantsLinks ? { wantsLinks: true } : {}),
-      ...(marks?.connectorsOffered ? { connectorsOffered: marks.connectorsOffered } : {}),
     });
   };
 
@@ -4384,7 +4395,6 @@ export async function speakFriend(
         asksActivities?: boolean;
         asksKidsName?: boolean;
         wantsLinks?: boolean;
-        connectorsOffered?: readonly OfferedConnector[];
       }
     | {
         fail: FriendFallback;
@@ -4496,11 +4506,7 @@ export async function speakFriend(
           capture,
           retry: {
             draft: composed.reply.trim(),
-            problem: retryProblem(
-              friendRead,
-              friendReadRetryDetail(input, composed, friendRead),
-              input,
-            ),
+            problem: retryProblem(friendRead, undefined, input),
           },
         };
       }
@@ -4931,28 +4937,18 @@ export async function speakFriend(
           ? { deniesOpeningDate: composed.deniesOpeningDate }
           : {}),
         ...(composed.saysNothing !== undefined ? { saysNothing: composed.saysNothing } : {}),
+        findAsk: capture.findAsk ?? null,
+        findExclude: capture.findExclude ?? [],
       };
       // A card is for one connector. The model lists what the reply offers to connect.
       const linkInPlay = judgeOptions.linkFollows === true || Boolean(judgeOptions.link);
       const other = OTHER_CONNECTOR[judgeInput.step];
-      const asked = connectorParentAsked(input);
-      if (asked && LINK_STEPS.has(judgeInput.step) && !marks.offered.includes(asked)) {
-        noteRefusal(
-          { reason: 'topic', detail: 'connector_asked', step: input.step, prompt },
-          'unusable',
-        );
-        return {
-          fail: 'unusable',
-          capture,
-          retry: { draft, problem: retryProblem('topic', 'connector_asked', input) },
-        };
-      }
-      if (linkInPlay && other && marks.offered.includes(other) && asked !== other) {
+      if (linkInPlay && other && marks.offered.includes(other)) {
         noteRefusal({ reason: 'other_connector', step: input.step, prompt }, 'unusable');
         return {
           fail: 'unusable',
           capture,
-          retry: { draft, problem: retryProblem('other_connector', undefined, input) },
+          retry: { draft, problem: retryProblem('other_connector') },
         };
       }
       const bubblesFor = (text: string): { bubbles: string[]; judgedText: string } | null => {
@@ -5170,7 +5166,6 @@ export async function speakFriend(
             : {}),
           ...(sentProse === prose && composed.asksKidsName === true ? { asksKidsName: true } : {}),
           ...(composed.wantsLinks === true ? { wantsLinks: true } : {}),
-          ...(composed.connectorsOffered ? { connectorsOffered: composed.connectorsOffered } : {}),
         };
       }
       return reject(judged);
@@ -5283,7 +5278,6 @@ export async function speakFriend(
           asksActivities: fast.asksActivities,
           asksKidsName: fast.asksKidsName,
           wantsLinks: fast.wantsLinks,
-          connectorsOffered: fast.connectorsOffered,
         },
       );
     }
@@ -5331,7 +5325,6 @@ export async function speakFriend(
           asksActivities: again.asksActivities,
           asksKidsName: again.asksKidsName,
           wantsLinks: again.wantsLinks,
-          connectorsOffered: again.connectorsOffered,
         },
       );
     }
@@ -5356,7 +5349,6 @@ export async function speakFriend(
         asksActivities: first.asksActivities,
         asksKidsName: first.asksKidsName,
         wantsLinks: first.wantsLinks,
-        connectorsOffered: first.connectorsOffered,
       },
     );
   }
@@ -5398,14 +5390,14 @@ export async function speakFriend(
     holdAsk || lengthOnly || activitiesAgainRetry
       ? ''
       : declinedName
-        ? ` Then ask the next thing the way a friend would, in one short line. If that is email, ask about school and camp email, not a setup step. ${intakeKatWalkEnabled() ? 'Write it plainly, in your own words.' : 'Do not say next, next up, or to start.'} Do not describe what you see, read, or keep.`
-        : heldName
+      ? ` Then ask the next thing the way a friend would, in one short line. If that is email, ask about school and camp email, not a setup step. ${intakeKatWalkEnabled() ? 'Write it plainly, in your own words.' : 'Do not say next, next up, or to start.'} Do not describe what you see, read, or keep.`
+      : heldName
+        ? ''
+        : ZERO_QUESTION_STEPS.has(nextStep) ||
+            FLEX_QUESTION_STEPS.has(nextStep) ||
+            yesToLink(retryBase, first.capture)
           ? ''
-          : ZERO_QUESTION_STEPS.has(nextStep) ||
-              FLEX_QUESTION_STEPS.has(nextStep) ||
-              yesToLink(retryBase, first.capture)
-            ? ''
-            : ` This message should ${askInWords(nextStep, retryBase)}.`;
+          : ` This message should ${askInWords(nextStep, retryBase)}.`;
   const retryInput = {
     ...retryBase,
     retry: first.retry ? { ...first.retry, problem: `${first.retry.problem}${askNote}` } : null,
@@ -5430,7 +5422,6 @@ export async function speakFriend(
         asksActivities: second.asksActivities,
         asksKidsName: second.asksKidsName,
         wantsLinks: second.wantsLinks,
-        connectorsOffered: second.connectorsOffered,
       },
     );
   }
@@ -5483,7 +5474,6 @@ export async function speakFriend(
           asksActivities: again.asksActivities,
           asksKidsName: again.asksKidsName,
           wantsLinks: again.wantsLinks,
-          connectorsOffered: again.connectorsOffered,
         },
       );
     }
@@ -5531,47 +5521,6 @@ function replyAsksCityAndAges(reply: string): boolean {
   return /\bcity\b|\btown\b/i.test(reply) && /\bhow old\b|\bages?\b/i.test(reply);
 }
 
-function replyAsksParentName(composed: FriendComposed): boolean {
-  return composed.asksName === true || NAME_ASK.test(composed.reply);
-}
-
-/** Hale already asked what to call the parent, and this reply asks that again. */
-function parentNameAskedAgain(input: FriendVoiceInput, composed: FriendComposed): boolean {
-  const asked = input.recentTurns.some((turn) => turn.role === 'hale' && NAME_ASK.test(turn.body));
-  if (!asked) return false;
-  return replyAsksParentName(composed);
-}
-
-/**
- * They offered a child's name, the reply kept it, and the same reply asks what
- * to call the parent. That reads as taking the name and asking for it again.
- */
-function childNameThenParentAsk(input: FriendVoiceInput, composed: FriendComposed): boolean {
-  const kid = offeredKidName(input);
-  if (!kid) return false;
-  const capture = acceptOnboardingCapture(composed.capture);
-  const kept = (capture.children ?? []).some(
-    (child) => (child.name ?? '').trim().toLowerCase() === kid.toLowerCase(),
-  );
-  if (!kept) return false;
-  const parent = (capture.parentName ?? '').trim();
-  if (parent && parent.toLowerCase() !== kid.toLowerCase()) return false;
-  return replyAsksParentName(composed);
-}
-
-/** Retry detail when the refused draft asked the parent name again. */
-export function friendReadRetryDetail(
-  input: FriendVoiceInput,
-  composed: FriendComposed,
-  problem: ReturnType<typeof friendReadProblem>,
-): string | undefined {
-  if (problem !== 'reasked') return undefined;
-  if (parentNameAskedAgain(input, composed) || childNameThenParentAsk(input, composed)) {
-    return 'parent_name';
-  }
-  return undefined;
-}
-
 export function friendReadProblem(
   input: FriendVoiceInput,
   composed: FriendComposed,
@@ -5580,13 +5529,17 @@ export function friendReadProblem(
   // forced into children. Retry only when the draft itself says a name is not a name.
   if (composed.arguedName === true) return 'argued_name';
   const prior = [...input.recentTurns].reverse().find((turn) => turn.role === 'hale');
+  // A lone child name while the city or the ages are still open: asking that
+  // open item is the next question. The parent-name ask is refused by the judge.
+  const openCityOrAges =
+    offeredKidName(input) != null &&
+    (input.checklist?.postal !== true || input.checklist?.ages !== true);
   if (
-    composed.reasked === true ||
-    (prior != null &&
-      replyAsksCityAndAges(prior.body) &&
-      /\bcity\b|\btown\b|\bhow old\b|\bages?\b/i.test(composed.reply)) ||
-    parentNameAskedAgain(input, composed) ||
-    childNameThenParentAsk(input, composed)
+    !openCityOrAges &&
+    (composed.reasked === true ||
+      (prior != null &&
+        replyAsksCityAndAges(prior.body) &&
+        /\bcity\b|\btown\b|\bhow old\b|\bages?\b/i.test(composed.reply)))
   ) {
     return 'reasked';
   }
@@ -5734,7 +5687,7 @@ function flaggedDraftRemainder(
 /** Drops a sentence that claims a registration Hale did not make. */
 function dropClaimSentences(text: string): string {
   return sentencesOf(text)
-    .filter((sentence) => !claimsRegistration(sentence))
+    .filter((sentence) => !REGISTRATION_CLAIM.test(sentence))
     .join(' ');
 }
 
@@ -5798,12 +5751,9 @@ export function retryProblem(
       const name = input ? offeredKidName(input) : null;
       return name
         ? `parentWords is one word (${name}). If it is a greeting, it is not a name. Otherwise accept it the first time, including an unusual name, and put it in children. Say it back. Do not ask the city or the ages again. Write the reply again.`
-        : "If they gave a child's name, accept it the first time, including an unusual name. A greeting is not a name. Write the reply again.";
+        : 'If they gave a child\'s name, accept it the first time, including an unusual name. A greeting is not a name. Write the reply again.';
     }
     case 'reasked': {
-      if (detail === 'parent_name') {
-        return 'You asked what to call them. Do not ask the parent name again. Ask one thing you have not asked. Write the reply again.';
-      }
       const again =
         input && offeredKidName(input)
           ? 'You asked the city and the ages again after they gave a name. Say the name back and ask one thing you have not asked. Do not ask the city or the ages. Write the reply again.'
@@ -5852,13 +5802,8 @@ export function retryProblem(
       return linqGroupOnboardingV2Enabled()
         ? 'When coparentGroupMode is existing, code places the number on its own line under the reply. Set joinPointer to below when the reply points at it. Do not write the digits or a phrase to text. When it is new, say you will start the group and set joinPointer to hale_starts. A plain yes leaves coparentGroupMode null and joinPointer null.'
         : "Under their yes, code puts Hale's number and the phrase on their own lines right below. Set joinPointer to below when the reply points at them, wrong_owner when that number is the other parent's, placeholder when a stand-in sits where they go, hale_starts when Hale starts the group, or missing when the reply does not point at them. Do not write the number or the phrase.";
-    case 'other_connector': {
-      const asked = input ? connectorParentAsked(input) : null;
-      if (asked) {
-        return `They asked for ${asked}. Offer that connector, list it in connectorsOffered, and do not offer the other one. Write the reply again.`;
-      }
+    case 'other_connector':
       return "The draft offered to connect the connector this step is not (Gmail on the calendar step, the calendar on the Gmail step), but the link under it connects only this step's. Ask about this step's connector only; the other one comes later.";
-    }
     case 'schedule': {
       const missed =
         'A scheduleAdd pointed at a line that does not fit that child or is not on the map, so nothing was saved. Use the n of a map line that matches, for a child its ages suit. When no line matches, nothing was saved: do not say it was. Do not contradict the reminder they asked for, and do not say you only have reminders for local programs or that an existing class cannot have one. Say plainly that this one is not on the calendar from here yet.';
@@ -5932,12 +5877,6 @@ export function retryProblem(
     case 'premature':
       return 'It says the connector is already on. It is not until they tap the link: on a yes, point them to the link above; on the ask, just ask.';
     case 'topic':
-      if (detail === 'connector_asked') {
-        const asked = input ? connectorParentAsked(input) : null;
-        return asked
-          ? `They asked for ${asked}. Offer that connector, list it in connectorsOffered, and do not offer the other one. Write the reply again.`
-          : 'They asked for the other connector. Offer the one they named. Write the reply again.';
-      }
       if (detail === 'parent_asked') {
         return 'They asked something. Answer it in one short bubble, in the affirmative. The reply ends with one question. Do not turn this into the connect ask. Leave connectGoogle empty and connectorsOffered empty. Write it again.';
       }
@@ -6287,12 +6226,12 @@ export function findShowGroupBubbles(
     const bubble = (leads[index] ?? '').trim();
     if (bubble.length === 0) return '';
     const dirty =
-      groupBubbleInventions(bubble, group, input).length > 0 || claimsRegistration(bubble);
+      groupBubbleInventions(bubble, group, input).length > 0 || REGISTRATION_CLAIM.test(bubble);
     if (!dirty) return bubble;
     return sentencesOf(bubble)
       .filter(
         (sentence) =>
-          !claimsRegistration(sentence) &&
+          !REGISTRATION_CLAIM.test(sentence) &&
           groupBubbleInventions(sentence, group, input).length === 0,
       )
       .join(' ');

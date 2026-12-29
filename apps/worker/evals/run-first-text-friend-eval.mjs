@@ -25,6 +25,7 @@ import {
   readJudgeModel,
   totalUsd,
 } from './lib/harness.mjs';
+import { judgePrompt } from './lib/judge-prompt.mjs';
 import {
   SHARED_RECORDING_CAP_USD,
   appendCallFields,
@@ -34,7 +35,6 @@ import {
   withAppendMode,
   withAppendPrior,
 } from './lib/intake-append-eval.mjs';
-import { judgePrompt } from './lib/judge-prompt.mjs';
 import { geminiJudgeEnv, parentReplyGeminiClient } from './lib/parent-reply-gemini.mjs';
 
 process.env.FIRST_TEXT_CITY_AGES_ENABLED = 'true';
@@ -43,25 +43,9 @@ process.env.FIRST_TEXT_FRIEND_READ_ENABLED = 'true';
 const WEB_TSCONFIG = join(REPO_ROOT, 'apps', 'web', 'tsconfig.json');
 const AGENT_SRC = join(REPO_ROOT, 'packages', 'agent', 'src', 'index.ts');
 const VOICE_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'friend-voice.ts');
-const PLACE_SRC = join(
-  REPO_ROOT,
-  'apps',
-  'web',
-  'lib',
-  'channel',
-  'intake',
-  'first-touch-place.ts',
-);
+const PLACE_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'first-touch-place.ts');
 const CATALOG_SRC = join(REPO_ROOT, 'packages', 'flags', 'src', 'catalog.ts');
-const APPEND_SRC = join(
-  REPO_ROOT,
-  'apps',
-  'web',
-  'lib',
-  'channel',
-  'intake',
-  'intake-append-prompt.ts',
-);
+const APPEND_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'intake-append-prompt.ts');
 
 const PARENT = ['Yes', 'True', "Hasn't come yet", '32712'];
 
@@ -284,14 +268,7 @@ async function main() {
     if (problem) {
       const retryInput = {
         ...turn,
-        retry: {
-          draft: String(value.reply ?? ''),
-          problem: voice.retryProblem(
-            problem,
-            voice.friendReadRetryDetail(input, voice.parseReplyTool(value), problem),
-            input,
-          ),
-        },
+        retry: { draft: String(value.reply ?? ''), problem: voice.retryProblem(problem, undefined, input) },
       };
       const retryFields = appendCallFields(voice, retryInput);
       const second = await cachedToolCall({
@@ -365,20 +342,17 @@ async function main() {
   }
 
   if (missingKeys === 0) {
-    const verdict = await judge(
-      'thread',
-      JSON.stringify({
-        transcript,
-        rubric: 'name, re-ask, expecting, short bubbles, ZIP reaction',
-      }),
-    );
-    if (verdict.miss) {
-      missingKeys += 1;
-      console.info('MISS  first-text-friend:judge:thread');
-    } else {
-      console.info(`judge ${verdict.score}: ${verdict.reason}`);
-      if (verdict.score < JUDGE_MIN) failures.push(`judge ${verdict.score} < ${JUDGE_MIN}`);
-    }
+  const verdict = await judge(
+    'thread',
+    JSON.stringify({ transcript, rubric: 'name, re-ask, expecting, short bubbles, ZIP reaction' }),
+  );
+  if (verdict.miss) {
+    missingKeys += 1;
+    console.info('MISS  first-text-friend:judge:thread');
+  } else {
+    console.info(`judge ${verdict.score}: ${verdict.reason}`);
+    if (verdict.score < JUDGE_MIN) failures.push(`judge ${verdict.score} < ${JUDGE_MIN}`);
+  }
   }
 
   let decline = { parent: '', hale: '', failures: [] };
@@ -426,6 +400,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(err instanceof Error ? (err.stack ?? err.message) : err);
+  console.error(err instanceof Error ? err.stack ?? err.message : err);
   process.exit(1);
 });

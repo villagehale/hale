@@ -38,6 +38,11 @@ import {
   totalUsd,
 } from './lib/harness.mjs';
 import {
+  THREAD_V2_FIXTURES,
+  promiseOnlyFindReply,
+  threadV2Misses,
+} from './thread-onboarding-v2-fixtures.mjs';
+import {
   SHARED_RECORDING_CAP_USD,
   appendCallFields,
   armIntakeAppendEval,
@@ -47,11 +52,6 @@ import {
   withAppendPrior,
 } from './lib/intake-append-eval.mjs';
 import { PARENT_REPLY_MODEL, parentReplyGeminiClient } from './lib/parent-reply-gemini.mjs';
-import {
-  THREAD_V2_FIXTURES,
-  promiseOnlyFindReply,
-  threadV2Misses,
-} from './thread-onboarding-v2-fixtures.mjs';
 
 // Parent replies stay on Gemini, the Prod reply model. Carbon is the kat-reply
 // pin for every other call; this suite only composes the parent reply.
@@ -88,15 +88,7 @@ const FLAG_SRC = join(
   'thread-onboarding-v2.ts',
 );
 const CATALOG_SRC = join(REPO_ROOT, 'packages', 'flags', 'src', 'catalog.ts');
-const APPEND_SRC = join(
-  REPO_ROOT,
-  'apps',
-  'web',
-  'lib',
-  'channel',
-  'intake',
-  'intake-append-prompt.ts',
-);
+const APPEND_SRC = join(REPO_ROOT, 'apps', 'web', 'lib', 'channel', 'intake', 'intake-append-prompt.ts');
 
 register({ tsconfig: WEB_TSCONFIG });
 const importTs = (absPath) => import(pathToFileURL(absPath).href);
@@ -226,6 +218,8 @@ async function record() {
       ? { deniesOpeningDate: value.deniesOpeningDate }
       : {}),
     ...(value?.saysNothing !== undefined ? { saysNothing: value.saysNothing } : {}),
+    findAsk: value?.findAsk ?? null,
+    findExclude: value?.findExclude ?? [],
   });
   for (const fixture of THREAD_V2_FIXTURES) {
     const drawCount = fixture.draws ?? 1;

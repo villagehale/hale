@@ -295,6 +295,8 @@ async function record() {
           speaksAsParent: result.value?.speaksAsParent,
           questionBeforeList: result.value?.questionBeforeList,
           connectorsOffered: result.value?.connectorsOffered,
+          findAsk: result.value?.findAsk ?? null,
+          findExclude: result.value?.findExclude ?? [],
         })
       : null;
     const context = voice.friendVoiceContext(input);

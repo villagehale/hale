@@ -953,8 +953,7 @@ export function threadV2Misses(fixture, value, { judged = null } = {}) {
   if (fixture.findAskEmpty) {
     const ask = typeof value.findAsk === 'string' ? value.findAsk.trim() : '';
     if (ask.length > 0) misses.push(`findAsk:${JSON.stringify(value.findAsk)}`);
-    if (keywords.length > 0)
-      misses.push(`findKeywords:${JSON.stringify(value.findKeywords ?? [])}`);
+    if (keywords.length > 0) misses.push(`findKeywords:${JSON.stringify(value.findKeywords ?? [])}`);
   }
   if (fixture.findExcludeInclude) {
     const excluded = (Array.isArray(value.findExclude) ? value.findExclude : []).map((word) =>
@@ -1025,8 +1024,12 @@ export function threadV2Misses(fixture, value, { judged = null } = {}) {
   if (fixture.mentionsShownBefore) {
     const folded = reply.toLowerCase();
     const shownName = alreadyShownName(fixture);
-    const named = shownName.length > 0 && folded.includes(shownName.toLowerCase());
-    if (!named && !/(shown|already|before|earlier)/.test(folded)) {
+    const namedAgain =
+      shownName.length > 0 &&
+      new RegExp(`${shownName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+again\\b`, 'i').test(
+        reply,
+      );
+    if (!namedAgain && !/(shown|already|before|earlier)/.test(folded)) {
       misses.push('reply:shown_before_unsaid');
     }
   }

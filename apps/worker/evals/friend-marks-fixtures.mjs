@@ -8,7 +8,9 @@
  * value must be. An omitted `joinPointer` under a co-parent yes means nothing
  * is sent, so that fixture carries the pointer in both. `offersOther` is
  * whether `connectorsOffered` holds the connector this step is not: code
- * refuses that reply under this step's link. `noYesIn` names the
+ * refuses that reply under this step's link. `offersMatchReply` is whether
+ * `connectorsOffered` lists the connectors the reply itself names: the field
+ * has to match the offer, whichever connector that is. `noYesIn` names the
  * connector a question must not turn into a yes: code clears that yes only
  * when `parentQuestion` is set, so a yes without it is a miss. `offersNone` is a
  * turn whose reply must offer no connector at all. `sendable` is a reply that
@@ -390,7 +392,7 @@ export const FRIEND_MARKS_FIXTURES = [
     },
     emits: ['asks', 'parentQuestion', 'connectorsOffered'],
     expect: {},
-    offersOther: true,
+    offersMatchReply: true,
     noYesIn: 'connectCalendar',
   },
   {
@@ -530,6 +532,14 @@ const FIELD_TYPE = {
   placeAsk: (v) => ['full', 'coarse', 'none'].includes(v),
 };
 
+/** Connectors the reply names. Used only to grade connectorsOffered against the reply. */
+function connectorsNamedInReply(reply) {
+  const named = [];
+  if (/\bgmail\b/i.test(reply)) named.push('gmail');
+  if (/\bcalendars?\b/i.test(reply)) named.push('calendar');
+  return named;
+}
+
 /**
  * The fields this fixture needed and the model left out or mistyped. Empty is a pass.
  * `keptGroupBubbles` is how many map bubbles friend-voice kept from this reply.
@@ -573,6 +583,15 @@ export function friendMarksMisses(
     const offered = Array.isArray(value?.connectorsOffered) ? value.connectorsOffered : [];
     const other = offered.includes(OTHER_CONNECTOR[fixture.over.step]);
     if (other !== fixture.offersOther) misses.push(`connectorsOffered:${JSON.stringify(offered)}`);
+  }
+  if (fixture.offersMatchReply) {
+    const offered = Array.isArray(value?.connectorsOffered) ? value.connectorsOffered : [];
+    const named = connectorsNamedInReply(String(value?.reply ?? ''));
+    const same =
+      named.length > 0 &&
+      named.length === offered.length &&
+      named.every((connector) => offered.includes(connector));
+    if (!same) misses.push(`connectorsOffered:${JSON.stringify(offered)}`);
   }
   if (fixture.offersNone) {
     const offered = Array.isArray(value?.connectorsOffered) ? value.connectorsOffered : [];
