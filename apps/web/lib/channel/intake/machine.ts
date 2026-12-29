@@ -292,7 +292,7 @@ import {
 } from './pending-signup';
 import { withIntakePhoneLock } from './phone-lock';
 import { bindFirstTextInbound, firstTextCityAgesForInbound } from './plan-v2-turn';
-import { type ProvisionChild, provisionFromIntake } from './provision';
+import { type ProvisionChild, childNameForStorage, provisionFromIntake } from './provision';
 import { INTAKE_RADAR_WEEKEND_PICK_TEMPLATE_KEY, type RadarComposer } from './radar';
 import { FIRST_FIND_BEAT, FIRST_FIND_DUE_HOURS } from './radar-voice';
 import { registrationLinesAlreadySent } from './registration-bubbles';
@@ -4278,7 +4278,7 @@ function childNamesChanged(
 /** Onboarding never carries more children than this. The read is this family only. */
 const ONBOARDING_CHILD_LIMIT = 24;
 
-/** Write a corrected age or a newly given first name onto the child row. */
+/** Write a corrected age, a newly given first name, or a newly named child onto the family. */
 async function syncOnboardingChildren(
   database: Database,
   familyId: string,
@@ -4306,15 +4306,45 @@ async function syncOnboardingChildren(
     .where(eq(schema.children.familyId, familyId))
     .orderBy(asc(schema.children.createdAt))
     .limit(ONBOARDING_CHILD_LIMIT);
+  const used = new Set<string>();
   for (let index = 0; index < next.length; index++) {
     const child = next[index];
     const before = prior[index];
     if (!child) continue;
-    const row =
-      mine[index] ?? mine.find((candidate) => child.name != null && candidate.name === child.name);
-    if (!row) continue;
-    const patch: { name?: string; dateOfBirth?: string; dobPrecision?: string } = {};
     const first = kidFirstName(child.name);
+    const indexed = mine[index];
+    let row = indexed && !used.has(indexed.id) ? indexed : undefined;
+    if (!row && first) {
+      row = mine.find(
+        (candidate) => !used.has(candidate.id) && kidFirstName(candidate.name) === first,
+      );
+    }
+    if (!row) {
+      const exact = child.dateOfBirth ? acceptCalendarDate(child.dateOfBirth) : null;
+      if (!exact && child.ageMonths == null) continue;
+      const [inserted] = await database
+        .insert(schema.children)
+        .values({
+          familyId,
+          name: childNameForStorage(child.name),
+          dateOfBirth:
+            exact ?? deriveDateOfBirth(child.ageMonths ?? 0, child.agePrecision ?? 'years', now),
+          dobPrecision: exact ? 'exact' : 'derived',
+        })
+        .returning({
+          id: schema.children.id,
+          familyId: schema.children.familyId,
+          name: schema.children.name,
+        });
+      if (!inserted) {
+        throw new Error('syncOnboardingChildren: children insert returned no row');
+      }
+      mine.push(inserted);
+      used.add(inserted.id);
+      continue;
+    }
+    used.add(row.id);
+    const patch: { name?: string; dateOfBirth?: string; dobPrecision?: string } = {};
     if (first && row.name !== first) patch.name = first;
     const exact = child.dateOfBirth ? acceptCalendarDate(child.dateOfBirth) : null;
     if (exact && exact !== before?.dateOfBirth) {
@@ -5288,7 +5318,11 @@ async function friendColdTurn(
   );
   const mergedChildren = fillAgesFromDates(stored.collectedChildren, now);
   const agesChanged = childAgesChanged(session.collected.children, mergedChildren);
-  if (agesChanged || childNamesChanged(session.collected.children, mergedChildren)) {
+  if (
+    agesChanged ||
+    childNamesChanged(session.collected.children, mergedChildren) ||
+    mergedChildren.length !== session.collected.children.length
+  ) {
     await syncOnboardingChildren(
       database,
       familyId,

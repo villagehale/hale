@@ -287,6 +287,14 @@ describe('lit: the in-thread walk', () => {
     expect(schema.properties.activities.items.required).toEqual(['activity']);
   });
 
+  it('tells the model to put a newly named child of theirs in children', async () => {
+    lit();
+    const addendum = (await loadCronSkill('onboarding-friend-thread-v2')).instructions;
+    expect(addendum).toMatch(/another of their children/i);
+    expect(addendum).toMatch(/put that child in `children`/i);
+    expect(addendum).toMatch(/later mention of that same child/i);
+  });
+
   it('tells the model to restate the earlier activity on a cheaper or Sunday refinement', async () => {
     lit();
     const addendum = (await loadCronSkill('onboarding-friend-thread-v2')).instructions;

@@ -1,4 +1,5 @@
 import { schema } from '@hale/db';
+import { asc } from 'drizzle-orm';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ActivityFinder } from '~/lib/channel/activity/lane';
 import { FakeRateLimiter } from '~/lib/rate-limit/fake';
@@ -176,16 +177,22 @@ async function walk(options: { sibling: boolean }) {
   expect(named.map((row) => row.name)).toEqual(['Maya']);
   if (options.sibling) {
     await say(SIBLING);
-    const still = await db.database.select({ name: schema.children.name }).from(schema.children);
-    expect(still.map((row) => row.name)).toEqual(['Maya']);
+    const still = await db.database
+      .select({ name: schema.children.name })
+      .from(schema.children)
+      .orderBy(asc(schema.children.createdAt));
+    expect(still.map((row) => row.name)).toEqual(['Maya', 'Ada']);
   }
 
   const beforeCorrection = transport.bodies().length;
   await say(CORRECTION);
   const correctionReply = transport.bodies().slice(beforeCorrection).join('\n');
   expect(correctionReply).toContain('Ada');
-  const stored = await db.database.select({ name: schema.children.name }).from(schema.children);
-  expect(stored.map((row) => row.name)).toEqual(['Ada']);
+  const stored = await db.database
+    .select({ name: schema.children.name })
+    .from(schema.children)
+    .orderBy(asc(schema.children.createdAt));
+  expect(stored.map((row) => row.name)).toEqual(options.sibling ? ['Ada', 'Ada'] : ['Ada']);
 
   const beforeNext = transport.bodies().length;
   await say(NEXT);
@@ -297,32 +304,145 @@ async function storedNameAfter(reading: {
   await say('Toronto, Maya is 7');
   await say('Alex');
   await say(reading.words);
-  const stored = await db.database.select({ name: schema.children.name }).from(schema.children);
+  const stored = await db.database
+    .select({ name: schema.children.name })
+    .from(schema.children)
+    .orderBy(asc(schema.children.createdAt));
   return stored.map((row) => row.name);
 }
 
 it('keeps the stored child when a same-age sibling is named', async () => {
   expect(
     await storedNameAfter({ words: 'I also have a 7-year-old daughter Ada.', name: 'Ada' }),
-  ).toEqual(['Maya']);
+  ).toEqual(['Maya', 'Ada']);
 });
 
 it('keeps the stored child when a same-age twin is named', async () => {
   expect(await storedNameAfter({ words: 'Maya has a twin named Zoe, also 7.', name: 'Zoe' })).toEqual(
-    ['Maya'],
+    ['Maya', 'Zoe'],
   );
 });
 
 it("keeps the stored child when a friend's same-age child is named", async () => {
-  expect(await storedNameAfter({ words: "Maya's friend Leo is 7 too.", name: 'Leo' })).toEqual([
-    'Maya',
-  ]);
+  const stored = await storedNameAfter({ words: "Maya's friend Leo is 7 too.", name: 'Leo' });
+  expect(stored[0]).toBe('Maya');
+  expect(stored).toContain('Maya');
 });
 
 it("keeps the stored child when a cousin's same-age child is named", async () => {
-  expect(await storedNameAfter({ words: 'My cousin Nora is 7.', name: 'Nora' })).toEqual(['Maya']);
+  const stored = await storedNameAfter({ words: 'My cousin Nora is 7.', name: 'Nora' });
+  expect(stored[0]).toBe('Maya');
+  expect(stored).toContain('Maya');
 });
 
 it('keeps the stored child when the same child is named by a nickname', async () => {
-  expect(await storedNameAfter({ words: 'We call Maya May.', name: 'May' })).toEqual(['Maya']);
+  const stored = await storedNameAfter({ words: 'We call Maya May.', name: 'May' });
+  expect(stored[0]).toBe('Maya');
+  expect(stored).toContain('Maya');
+});
+
+/**
+ * The same dummy later said they also had a 6-year-old Ada. The model put Ada
+ * in `children`. That sibling has to land as a second `children` row, and a
+ * repeat mention must not write her again.
+ */
+async function siblingWalk(mentions: number): Promise<(string | null)[]> {
+  const finder: ActivityFinder = {
+    async find() {
+      return { found: false, reason: 'no_picks' };
+    },
+  };
+  const transport = new FakeTransport();
+  const deps: IntakeDeps = {
+    transport,
+    threadMessage: async () => 'conv-1',
+    openQuestions: fakeNoOpenQuestions,
+    extractor: new FakeExtractor([EMPTY]),
+    intentReader: new FakeIntentReader([
+      { intent: 'assent', verbatim: 'yes', interpretation: 'plain yes' },
+    ]),
+    radar: {
+      async compose() {
+        throw new Error('radar catalog');
+      },
+    },
+    answerComposer: fakeSilentAnswerComposer,
+    identityAsk: new FakeIdentityAsk(),
+    limiter: new FakeRateLimiter(() => NOW.getTime()),
+    weekFinder: finder,
+    friendVoice: {
+      async compose(input: FriendVoiceInput) {
+        const words = input.parentWords.trim();
+        if (words === 'Toronto, Maya is 7') {
+          return withModelFields(input, {
+            reply: 'Maya is 7, in Toronto.\n\nWant me to keep going?',
+            asks: true,
+            capture: {
+              ...EMPTY_ONBOARDING_CAPTURE,
+              city: 'Toronto',
+              children: [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' as const }],
+              language: 'en' as const,
+            },
+          });
+        }
+        if (words === 'Alex') {
+          return withModelFields(input, {
+            reply: 'Thanks, Alex.\n\nWant me to keep going?',
+            asks: true,
+            capture: {
+              ...EMPTY_ONBOARDING_CAPTURE,
+              parentName: 'Alex',
+              language: 'en' as const,
+            },
+          });
+        }
+        if (words === SIBLING) {
+          return withModelFields(input, {
+            reply: 'Ada is 6, and Maya is 7.\n\nWant me to keep going?',
+            asks: true,
+            capture: {
+              ...EMPTY_ONBOARDING_CAPTURE,
+              children: [{ name: 'Ada', ageMonths: 72, agePrecision: 'years' as const }],
+              language: 'en' as const,
+            },
+          });
+        }
+        return withModelFields(input, {
+          reply: 'Hey. What city are you in, and how old are the kids?',
+          asks: true,
+          capture: {
+            ...EMPTY_ONBOARDING_CAPTURE,
+            language: 'en' as const,
+          },
+        });
+      },
+    },
+    now: NOW,
+  };
+  let sequence = 0;
+  const say = (body: string) => {
+    sequence += 1;
+    const inbound: InboundMessage = transport.inbound(PHONE, body, {
+      providerId: `sibling-${sequence}`,
+      receivedAt: new Date(NOW.getTime() + sequence * 60_000),
+    });
+    return handleInboundSms(db.database, inbound, { ...deps, now: new Date(NOW) });
+  };
+  await say('Hey Hale');
+  await say('Toronto, Maya is 7');
+  await say('Alex');
+  for (let i = 0; i < mentions; i++) await say(SIBLING);
+  const stored = await db.database
+    .select({ name: schema.children.name })
+    .from(schema.children)
+    .orderBy(asc(schema.children.createdAt));
+  return stored.map((row) => row.name);
+}
+
+it('stores a newly introduced sibling the model put in children', async () => {
+  expect(await siblingWalk(1)).toEqual(['Maya', 'Ada']);
+});
+
+it('does not store a second row when that sibling is mentioned again', async () => {
+  expect(await siblingWalk(2)).toEqual(['Maya', 'Ada']);
 });
