@@ -138,6 +138,8 @@ describe('the workflow holds production instead of promoting', () => {
     expect(yml).toContain('vercel.deployment.pending');
     expect(yml).toContain('vercel.deployment.ready');
     expect(yml).toContain('vercel.deployment.canceled');
+    expect(yml).toContain('vercel.deployment.error');
+    expect(yml).toContain('--event');
     expect(yml).toContain('--status start');
     expect(yml).toContain('--status finish');
     expect(yml).toContain("needs.check.result == 'skipped'");

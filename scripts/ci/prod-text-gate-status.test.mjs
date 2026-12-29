@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   PROD_STATUS_CONTEXT,
   decideCommitStatus,
+  deploymentEventCounts,
   deploymentMarker,
   encodeStatusDescription,
   readStatusMarker,
@@ -308,6 +309,144 @@ describe('deployment marker', () => {
       prior: [],
     });
     expect(decision.state).toBe('success');
+  });
+});
+
+/** Run 52406856551: vercel.deployment.error for #1417, not main's head. */
+const STALE_ERROR_EVENT = {
+  action: 'vercel.deployment.error',
+  eventSha: '30054865f06d1f91d86b265e5472b4aecb89b7c4',
+  gatedSha: 'beb3d1491c678599543b686aeda92366a6ddd5d4',
+  mainHeadSha: 'beb3d1491c678599543b686aeda92366a6ddd5d4',
+  deploymentId: 'dpl_DUaduVeF2ezQfi8Q3ymCGh4QfuR8',
+  url: 'https://hale-push9p8q8-village-hale-project.vercel.app',
+  project: 'hale-web',
+  environment: 'production',
+};
+
+function runEvent(env) {
+  return spawnSync(process.execPath, [script, '--event'], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      GITHUB_STEP_SUMMARY: '',
+      GITHUB_OUTPUT: '',
+      ...env,
+    },
+  });
+}
+
+describe('deploymentEventCounts', () => {
+  it('replays the stale-SHA error from run 52406856551 and passes', () => {
+    const decision = deploymentEventCounts(STALE_ERROR_EVENT);
+    expect(decision).toMatchObject({
+      count: false,
+      ignore: true,
+      probe: false,
+      reason: 'stale_sha',
+    });
+  });
+
+  it('still counts a vercel.deployment.error for the gated head', () => {
+    const decision = deploymentEventCounts({
+      ...STALE_ERROR_EVENT,
+      eventSha: STALE_ERROR_EVENT.gatedSha,
+    });
+    expect(decision).toMatchObject({
+      count: true,
+      ignore: false,
+      probe: false,
+      reason: 'current_head',
+    });
+  });
+
+  it('counts an error whose SHA is the SHA being gated even if main has moved', () => {
+    const decision = deploymentEventCounts({
+      ...STALE_ERROR_EVENT,
+      eventSha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      gatedSha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      mainHeadSha: STALE_ERROR_EVENT.mainHeadSha,
+    });
+    expect(decision).toMatchObject({ count: true, ignore: false, reason: 'gated_sha' });
+  });
+
+  it('keeps the probe running for a ready event on the gated head', () => {
+    const decision = deploymentEventCounts({
+      action: 'vercel.deployment.ready',
+      eventSha: STALE_ERROR_EVENT.gatedSha,
+      gatedSha: STALE_ERROR_EVENT.gatedSha,
+      mainHeadSha: STALE_ERROR_EVENT.mainHeadSha,
+    });
+    expect(decision).toMatchObject({
+      count: true,
+      ignore: false,
+      probe: true,
+      reason: 'current_head',
+    });
+  });
+
+  it('does not let a stale ready event skip or replace the current probe', () => {
+    const decision = deploymentEventCounts({
+      action: 'vercel.deployment.ready',
+      eventSha: STALE_ERROR_EVENT.eventSha,
+      gatedSha: STALE_ERROR_EVENT.gatedSha,
+      mainHeadSha: STALE_ERROR_EVENT.mainHeadSha,
+    });
+    expect(decision).toMatchObject({
+      count: false,
+      ignore: true,
+      probe: false,
+      reason: 'stale_sha',
+    });
+  });
+});
+
+describe('prod text gate --event command', () => {
+  it('replays the stale-SHA error event and exits 0', () => {
+    const result = runEvent({
+      EVENT_ACTION: STALE_ERROR_EVENT.action,
+      EVENT_SHA: STALE_ERROR_EVENT.eventSha,
+      GATED_SHA: STALE_ERROR_EVENT.gatedSha,
+      MAIN_SHA: STALE_ERROR_EVENT.mainHeadSha,
+      DEPLOYMENT_ID: STALE_ERROR_EVENT.deploymentId,
+      DEPLOYMENT_URL: STALE_ERROR_EVENT.url,
+    });
+    expect(result.status).toBe(0);
+    expect(`${result.stdout}${result.stderr}`).toContain('stale_sha');
+    expect(`${result.stdout}${result.stderr}`).toContain(STALE_ERROR_EVENT.eventSha.slice(0, 12));
+  });
+
+  it('a current-head error still fails after the probe is skipped', () => {
+    const counted = runEvent({
+      EVENT_ACTION: 'vercel.deployment.error',
+      EVENT_SHA: STALE_ERROR_EVENT.gatedSha,
+      GATED_SHA: STALE_ERROR_EVENT.gatedSha,
+      MAIN_SHA: STALE_ERROR_EVENT.mainHeadSha,
+      DEPLOYMENT_ID: 'dpl_CTiHCuYg3S2uqYP7vWm5jCgLjqR5',
+    });
+    expect(counted.status).toBe(0);
+    expect(`${counted.stdout}${counted.stderr}`).toContain('current_head');
+
+    expect(
+      decideCommitStatus({
+        production: true,
+        phase: 'finish',
+        outcome: 'skipped',
+        deploymentId: 'dpl_CTiHCuYg3S2uqYP7vWm5jCgLjqR5',
+        runId: '52406856551',
+      }),
+    ).toMatchObject({ write: true, state: 'failure', reason: 'skipped' });
+  });
+
+  it('a ready event on the gated head still asks for the probe', () => {
+    const result = runEvent({
+      EVENT_ACTION: 'vercel.deployment.ready',
+      EVENT_SHA: STALE_ERROR_EVENT.gatedSha,
+      GATED_SHA: STALE_ERROR_EVENT.gatedSha,
+      MAIN_SHA: STALE_ERROR_EVENT.mainHeadSha,
+    });
+    expect(result.status).toBe(0);
+    expect(`${result.stdout}${result.stderr}`).toMatch(/probe/);
   });
 });
 
