@@ -80,8 +80,8 @@ export const ACTIVITY_CLIENT_OPTIONS = { timeout: 50_000, maxRetries: 0 } as con
  * Options for a model call inside a CRON-HOSTED SWEEP or drained batch job — the
  * weekly registration-verify, discovery, inference, week-plan, rank/curate, the
  * followup and intros composers. Nobody is holding a phone, but the hosting
- * function's wall is real: every cron route here runs at maxDuration 300 (drain
- * at 800 with its own 700s budget), while the SDK's silent defaults are 600s +
+ * function's wall is real: most cron routes here run at maxDuration 300 (drain
+ * and inference at 800), while the SDK's silent defaults are 600s +
  * 2 retries — one stalled call may legally outlive the whole window (2026-09-03
  * audit P1-7: registration-verify claims its week BEFORE working, so that stall
  * burned the claim and the sweep silently skipped to next Monday). 60s bounds

@@ -1,13 +1,15 @@
 import { NextResponse } from 'next/server';
-import { db } from '~/lib/db';
 import { cronRoute } from '~/lib/cron/auth';
 import { runInferenceCron } from '~/lib/cron/inference';
+import { db } from '~/lib/db';
 import { flushTelemetry } from '~/lib/telemetry/langfuse';
 
 // Node runtime: the agent reads its skill file off disk and calls the Anthropic
 // SDK — neither works on the edge runtime.
 export const runtime = 'nodejs';
-export const maxDuration = 300;
+// Pro + Fluid allows 800s; drain already runs at that wall. 100 families at two
+// in flight need more than the old 300s window (VIL-992).
+export const maxDuration = 800;
 
 /**
  * GET /api/cron/inference — the nightly memory-inference run, triggered by Vercel

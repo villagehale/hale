@@ -137,9 +137,9 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-/** Only the incident claim and the sweep rotation mark may be written by an aborted
- * window. The mark is scheduling metadata: it says the run took the family, not that
- * any work was done for it. */
+/** Only the incident claim may be written by an aborted inference window. Inference
+ * stamps a family after that family's attempt, so an abort that starts no family
+ * writes no sweep mark. */
 function assertNoFamilyWork(capture: DbCapture): void {
   expect(
     capture.insertedTables.filter(
