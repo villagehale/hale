@@ -338,6 +338,26 @@ describe('onboarding capture', () => {
     );
   });
 
+  it('keeps corrects and theirs when the later capture repeats the same child', () => {
+    const first = acceptOnboardingCapture({
+      children: [
+        {
+          name: 'Addie',
+          ageMonths: 72,
+          agePrecision: 'years',
+          corrects: 'Ada',
+          theirs: true,
+        },
+      ],
+    });
+    const second = acceptOnboardingCapture({
+      children: [{ name: 'Addie', ageMonths: 72, agePrecision: 'years' }],
+    });
+    const merged = mergeCaptures(first, second).children.find((child) => child.name === 'Addie');
+    expect(merged?.corrects).toBe('Ada');
+    expect(merged?.theirs).toBe(true);
+  });
+
   it('still adds a child whose age is not already stored', () => {
     const merged = mergeChildFacts(
       [{ name: 'Maya', ageMonths: 84, agePrecision: 'years' }],

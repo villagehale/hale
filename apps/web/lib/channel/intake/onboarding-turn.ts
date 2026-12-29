@@ -908,6 +908,30 @@ function sameAdd(a: ScheduleAdd, b: ScheduleAdd): boolean {
   return a.line === b.line && a.date === b.date && a.cadence === b.cadence;
 }
 
+/** The later speak may repeat a child and omit the correction or family mark. */
+function carryChildReadings(
+  prior: OnboardingCapture['children'],
+  next: OnboardingCapture['children'],
+): OnboardingCapture['children'] {
+  const used = new Set<number>();
+  return next.map((child) => {
+    const index = prior.findIndex((row, i) => {
+      if (used.has(i)) return false;
+      if (child.name && row.name) return child.name.toLowerCase() === row.name.toLowerCase();
+      return !child.name && !row.name && child.ageMonths === row.ageMonths;
+    });
+    const match = index >= 0 ? prior[index] : undefined;
+    if (index >= 0) used.add(index);
+    const corrects = child.corrects ?? match?.corrects;
+    const theirs = child.theirs ?? match?.theirs;
+    return {
+      ...child,
+      ...(corrects ? { corrects } : {}),
+      ...(theirs === undefined ? {} : { theirs }),
+    };
+  });
+}
+
 /** Prefer the later capture, and keep a prior fact when the new one is empty. */
 export function mergeCaptures(
   prior: OnboardingCapture,
@@ -920,7 +944,8 @@ export function mergeCaptures(
   return {
     postalCode: next.postalCode ?? prior.postalCode,
     city: next.city ?? prior.city,
-    children: next.children.length > 0 ? next.children : prior.children,
+    children:
+      next.children.length > 0 ? carryChildReadings(prior.children, next.children) : prior.children,
     parentName: next.parentName ?? prior.parentName,
     parentRole: preferParentRole(prior.parentRole, next.parentRole),
     nameConfirmed: next.nameConfirmed ?? prior.nameConfirmed,
