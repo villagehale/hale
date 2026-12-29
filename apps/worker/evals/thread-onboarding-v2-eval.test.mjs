@@ -32,8 +32,9 @@ describe('thread-onboarding-v2 eval subject', () => {
   it('calls Gemini through the routed parent-reply client, not Claude', () => {
     expect(SOURCE).toContain('createRoutedClient');
     expect(SOURCE).toContain("taskClass: 'parent_reply'");
-    expect(SOURCE).toContain('gemini-4-hydrogen');
+    expect(SOURCE).toContain('gemini-4-neon');
     expect(SOURCE).toContain('gemini-4-carbon');
+    expect(SOURCE).toContain('gemini-3.8-flash is not a recording route');
     expect(SOURCE).toContain('failover: false');
     expect(SOURCE).not.toContain('lazyAnthropic');
     expect(SOURCE).not.toContain('evalGatewayOptions');
@@ -42,7 +43,7 @@ describe('thread-onboarding-v2 eval subject', () => {
   it('--estimate prices the Gemini parent reply and writes nothing', () => {
     const out = run(['--estimate']);
     expect(out.status).toBe(0);
-    expect(out.stdout).toContain('on gemini-4-hydrogen');
+    expect(out.stdout).toContain('on gemini-4-neon');
     expect(out.stdout).toContain('live API calls: 0');
     expect(out.stdout).not.toContain('claude-');
   });

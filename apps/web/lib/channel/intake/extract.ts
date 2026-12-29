@@ -56,6 +56,11 @@ export interface ExtractedChild {
   dateOfBirth?: string | null;
   /** Civil due date YYYY-MM-DD for a baby who has not arrived. Not a birth date. */
   dueDate?: string | null;
+  /**
+   * True when the model read this child as one of this parent's own children.
+   * A new named child is stored only when this is true. Absent otherwise.
+   */
+  theirs?: boolean;
 }
 
 export interface IntakeCollected {

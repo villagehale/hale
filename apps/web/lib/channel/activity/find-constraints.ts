@@ -10,6 +10,8 @@ export interface FindConstraintInput {
   time?: FindTimeOfDay | null;
   maxPrice?: number | null;
   ageMonths?: readonly number[] | null;
+  /** When set, a full class is not a fit. A later alternative still prefers an open spot. */
+  openSpots?: boolean | null;
 }
 
 const DAY_TOKEN: Record<FindDay, string> = {
@@ -120,28 +122,63 @@ export function hasFindConstraints(constraints: FindConstraintInput): boolean {
   );
 }
 
+/** Day, time, or a max price. Age alone stays on the ordinary keyword ranking. */
+export function hasClassFindConstraints(constraints: FindConstraintInput): boolean {
+  return Boolean(constraints.day || constraints.time || constraints.maxPrice != null);
+}
+
+function pickIsOpen(pick: ActivityPick): boolean {
+  return pick.openings !== 0;
+}
+
+function requireOpenSpots(constraints: FindConstraintInput): boolean {
+  return (
+    constraints.openSpots === true ||
+    Boolean(constraints.day || constraints.time || constraints.maxPrice != null)
+  );
+}
+
+/** Catalog marked this pick adapted. A general ask keeps a general row when one is there. */
+function preferGeneralPrograms<T extends { pick: ActivityPick }>(entries: readonly T[]): T[] {
+  const general = entries.filter((entry) => entry.pick.adapted !== true);
+  return general.length > 0 ? general : [...entries];
+}
+
 /**
- * Fits stay unmarked. When none fit, the closest rows keep their miss keys so
- * the model can say what is closest. A miss is never returned as an unmarked fit.
+ * Fits stay unmarked. When none fit, one closest open alternative keeps its
+ * miss keys so the model can say what is closest. A miss is never returned as
+ * an unmarked fit. A full or out-of-age row is not the alternative when an
+ * open age-fit row is there. An adapted catalog program is not the fit or the
+ * alternative when a general program is still there.
  */
 export function rankPicksByConstraints(
   picks: readonly ActivityPick[],
   constraints: FindConstraintInput,
 ): ActivityPick[] {
   if (!hasFindConstraints(constraints)) return [...picks];
+  const openRequired = requireOpenSpots(constraints);
   const scored = picks.map((pick, index) => ({
     pick,
     index,
     misses: pickConstraintMisses(pick, constraints),
+    open: pickIsOpen(pick),
+    ageFit: !pickConstraintMisses(pick, { ageMonths: constraints.ageMonths }).includes('age'),
   }));
-  const fits = scored.filter((entry) => entry.misses.length === 0);
+  const fits = preferGeneralPrograms(
+    scored.filter((entry) => entry.misses.length === 0 && (!openRequired || entry.open)),
+  ).sort((left, right) => {
+    if (left.open !== right.open) return left.open ? -1 : 1;
+    return left.index - right.index;
+  });
   if (fits.length > 0) return fits.map((entry) => entry.pick);
-  return scored
-    .sort((left, right) => {
-      if (left.misses.length !== right.misses.length)
-        return left.misses.length - right.misses.length;
-      return left.index - right.index;
-    })
-    .slice(0, 3)
-    .map((entry) => ({ ...entry.pick, misses: entry.misses }));
+  const open = scored.filter((entry) => entry.open);
+  const pool = preferGeneralPrograms(open.length > 0 ? open : scored);
+  const ranked = [...pool].sort((left, right) => {
+    if (left.ageFit !== right.ageFit) return left.ageFit ? -1 : 1;
+    if (left.misses.length !== right.misses.length) return left.misses.length - right.misses.length;
+    return left.index - right.index;
+  });
+  const best = ranked[0];
+  if (!best) return [];
+  return [{ ...best.pick, misses: best.misses }];
 }

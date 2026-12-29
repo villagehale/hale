@@ -76,6 +76,16 @@ export interface OnboardingCapture {
     dateOfBirth?: string | null;
     /** Civil due date YYYY-MM-DD. Not a birth date. Absent when they named no day. */
     dueDate?: string | null;
+    /**
+     * The stored name this child corrects. The model sets it only when this
+     * message corrects that child's name. Absent otherwise.
+     */
+    corrects?: string | null;
+    /**
+     * True when the model read this child as one of this parent's own children.
+     * A new named child is stored only when this is true.
+     */
+    theirs?: boolean;
   }[];
   parentName: string | null;
   /**
@@ -671,6 +681,8 @@ export function acceptOnboardingCapture(
     const name = acceptName(item.name);
     const dateOfBirth = acceptCalendarDate(item.dateOfBirth);
     const dueDate = acceptCalendarDate(item.dueDate);
+    const corrects = acceptName(item.corrects);
+    const theirs = item.theirs === true ? true : item.theirs === false ? false : undefined;
     if (ageMonths === null && !name && !dateOfBirth && !dueDate) return [];
     const agePrecision: 'years' | 'months' | null =
       ageMonths === null
@@ -685,6 +697,8 @@ export function acceptOnboardingCapture(
         agePrecision,
         ...(dateOfBirth ? { dateOfBirth } : {}),
         ...(dueDate ? { dueDate } : {}),
+        ...(corrects ? { corrects } : {}),
+        ...(theirs === undefined ? {} : { theirs }),
       },
     ];
   });
@@ -1017,6 +1031,10 @@ export interface StoredOnboarding {
  * A named child updates that child. One unnamed age updates the only child,
  * which is how "actually 5" lands. A name with no age is kept so the age
  * question can come back for that child.
+ * A stored name changes only when the model set `corrects` to that stored name.
+ * A new name at the same age is another child, a nickname, or someone else's
+ * child, and it does not replace the child already stored.
+ * A new named child is kept only when the model set `theirs` true.
  */
 export function mergeChildFacts(
   prior: readonly ExtractedChild[],
@@ -1026,23 +1044,36 @@ export function mergeChildFacts(
     agePrecision: 'years' | 'months' | null;
     dateOfBirth?: string | null;
     dueDate?: string | null;
+    corrects?: string | null;
+    theirs?: boolean;
   }[],
 ): ExtractedChild[] {
   if (incoming.length === 0) return prior.map((child) => ({ ...child }));
   if (prior.length === 0) {
-    return incoming.map((child) => ({
-      name: child.name,
-      ageMonths: child.ageMonths,
-      agePrecision: child.ageMonths == null ? null : (child.agePrecision ?? 'months'),
-      ...(child.dateOfBirth ? { dateOfBirth: child.dateOfBirth } : {}),
-      ...(child.dueDate ? { dueDate: child.dueDate } : {}),
-    }));
+    return incoming
+      .filter((child) => child.theirs !== false)
+      .map((child) => ({
+        name: child.name,
+        ageMonths: child.ageMonths,
+        agePrecision: child.ageMonths == null ? null : (child.agePrecision ?? 'months'),
+        ...(child.dateOfBirth ? { dateOfBirth: child.dateOfBirth } : {}),
+        ...(child.dueDate ? { dueDate: child.dueDate } : {}),
+        ...(child.theirs === true ? { theirs: true } : {}),
+      }));
   }
   const next = prior.map((child) => ({ ...child }));
   const used = new Set<number>();
   for (const child of incoming) {
     let index = -1;
-    if (child.name) {
+    // A rename is the model's reading of a correction, named by the stored
+    // child it corrects. Age alone does not say which child a new name is.
+    const corrects = child.corrects?.trim() ?? '';
+    if (corrects && child.name) {
+      index = next.findIndex(
+        (row, i) => !used.has(i) && row.name?.toLowerCase() === corrects.toLowerCase(),
+      );
+    }
+    if (index < 0 && child.name) {
       index = next.findIndex(
         (row, i) => !used.has(i) && row.name?.toLowerCase() === child.name?.toLowerCase(),
       );
@@ -1089,12 +1120,16 @@ export function mergeChildFacts(
       if (child.dateOfBirth) row.dateOfBirth = child.dateOfBirth;
       if (child.dueDate) row.dueDate = child.dueDate;
     } else if (child.name || child.ageMonths != null || child.dateOfBirth || child.dueDate) {
+      // Lit, a new named child is this family's only when the model said so.
+      // Dark keeps the earlier append: the shared schema does not ask for theirs.
+      if (threadOnboardingV2Enabled() && child.name && child.theirs !== true) continue;
       next.push({
         name: child.name,
         ageMonths: child.ageMonths,
         agePrecision: child.ageMonths == null ? null : (child.agePrecision ?? 'months'),
         ...(child.dateOfBirth ? { dateOfBirth: child.dateOfBirth } : {}),
         ...(child.dueDate ? { dueDate: child.dueDate } : {}),
+        ...(child.theirs === true ? { theirs: true } : {}),
       });
     }
   }

@@ -1,0 +1,17 @@
+{
+  "value": {
+    "parentQuestion": false,
+    "reply": "Maya's ballet isn't on the calendar from here.\n\nWant a reminder for the swim at the rec centre or story time?",
+    "connectorsOffered": [],
+    "asks": true,
+    "joinPointer": null,
+    "claimsSaved": false
+  },
+  "latencyMs": 7981,
+  "usage": {
+    "input_tokens": 9945,
+    "output_tokens": 1056,
+    "cache_read_input_tokens": 0,
+    "cache_creation_input_tokens": 0
+  }
+}

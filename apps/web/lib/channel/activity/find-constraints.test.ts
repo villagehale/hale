@@ -60,3 +60,145 @@ it('returns an unknown-fee row as a miss when nothing confirmed fits the max', (
   expect(ranked).toHaveLength(1);
   expect(ranked[0]?.misses).toEqual(['price']);
 });
+
+it('offers one open age-fit alternative instead of a full wrong-age class', () => {
+  const texture: ActivityPick = {
+    name: 'Workshop: Winter Texture Art with Caregiver',
+    ageFit: 'Age at least 3 yrs but less than 5 yrs',
+    when: 'Saturdays 11:00 AM - Noon',
+    price: '$7.36',
+    openings: 0,
+    sourceName: 'City of Toronto',
+    source: 'web',
+  };
+  const youngArtist: ActivityPick = {
+    name: 'Young Artist',
+    ageFit: 'Age at least 6 yrs but less than 13 yrs',
+    when: 'Saturdays 9:30 AM - 10:30 AM',
+    price: '$63.72',
+    openings: 7,
+    sourceName: 'City of Toronto',
+    source: 'web',
+  };
+  const ranked = rankPicksByConstraints([texture, youngArtist], {
+    day: 'saturday',
+    time: 'morning',
+    maxPrice: 20,
+    ageMonths: [84],
+  });
+  expect(ranked).toHaveLength(1);
+  expect(ranked[0]?.name).toBe('Young Artist');
+  expect(ranked[0]?.misses).toEqual(['price']);
+});
+
+it('offers a general open alternative instead of an adapted program', () => {
+  const adapted: ActivityPick = {
+    name: 'Adapted Young Artist',
+    adapted: true,
+    ageFit: 'Age at least 6 yrs but less than 13 yrs',
+    when: 'Saturdays 10:00 AM - 11:00 AM',
+    price: '$63.72',
+    openings: 6,
+    sourceName: 'City of Toronto',
+    source: 'web',
+  };
+  const youngArtist: ActivityPick = {
+    name: 'Young Artist',
+    ageFit: 'Age at least 6 yrs but less than 13 yrs',
+    when: 'Saturdays 9:30 AM - 10:30 AM',
+    price: '$63.72',
+    openings: 7,
+    sourceName: 'City of Toronto',
+    source: 'web',
+  };
+  const ranked = rankPicksByConstraints([adapted, youngArtist], {
+    day: 'saturday',
+    time: 'morning',
+    maxPrice: 20,
+    ageMonths: [84],
+  });
+  expect(ranked).toHaveLength(1);
+  expect(ranked[0]?.name).toBe('Young Artist');
+  expect(ranked[0]?.misses).toEqual(['price']);
+});
+
+it('keeps an adapted alternative when it is the only open age-fit row', () => {
+  const adapted: ActivityPick = {
+    name: 'Adapted Young Artist',
+    adapted: true,
+    ageFit: 'Age at least 6 yrs but less than 13 yrs',
+    when: 'Saturdays 10:00 AM - 11:00 AM',
+    price: '$63.72',
+    openings: 6,
+    sourceName: 'City of Toronto',
+    source: 'web',
+  };
+  const ranked = rankPicksByConstraints([adapted], {
+    day: 'saturday',
+    time: 'morning',
+    maxPrice: 20,
+    ageMonths: [84],
+  });
+  expect(ranked).toHaveLength(1);
+  expect(ranked[0]?.name).toBe('Adapted Young Artist');
+  expect(ranked[0]?.misses).toEqual(['price']);
+});
+
+it('keeps constrained fits in input order, with open rows first', () => {
+  const zebra: ActivityPick = {
+    name: 'Zebra Studio',
+    ageFit: 'Age at least 6 yrs but less than 10 yrs',
+    when: 'Saturdays 10:00 AM - 11:00 AM',
+    price: '$12.00',
+    openings: 4,
+    sourceName: 'City of Toronto',
+    source: 'web',
+  };
+  const alpha: ActivityPick = {
+    ...zebra,
+    name: 'Alpha Studio',
+    price: '$10.00',
+    openings: 3,
+  };
+  const ranked = rankPicksByConstraints([zebra, alpha], {
+    day: 'saturday',
+    time: 'morning',
+    maxPrice: 20,
+    ageMonths: [84],
+  });
+  expect(ranked.map((pick) => pick.name)).toEqual(['Zebra Studio', 'Alpha Studio']);
+  const fullZebra: ActivityPick = { ...zebra, openings: 0 };
+  const openFirst = rankPicksByConstraints([fullZebra, alpha], {
+    ageMonths: [84],
+  });
+  expect(openFirst.map((pick) => pick.name)).toEqual(['Alpha Studio', 'Zebra Studio']);
+});
+
+it('returns a general fit instead of an adapted fit when both meet the limits', () => {
+  const adapted: ActivityPick = {
+    name: 'Adapted Young Artist',
+    adapted: true,
+    ageFit: 'Age at least 6 yrs but less than 13 yrs',
+    when: 'Saturdays 10:00 AM - 11:00 AM',
+    price: '$18.00',
+    openings: 6,
+    sourceName: 'City of Toronto',
+    source: 'web',
+  };
+  const youngArtist: ActivityPick = {
+    name: 'Young Artist',
+    ageFit: 'Age at least 6 yrs but less than 13 yrs',
+    when: 'Saturdays 9:30 AM - 10:30 AM',
+    price: '$18.00',
+    openings: 7,
+    sourceName: 'City of Toronto',
+    source: 'web',
+  };
+  const ranked = rankPicksByConstraints([adapted, youngArtist], {
+    day: 'saturday',
+    time: 'morning',
+    maxPrice: 20,
+    ageMonths: [84],
+  });
+  expect(ranked.map((pick) => pick.name)).toEqual(['Young Artist']);
+});

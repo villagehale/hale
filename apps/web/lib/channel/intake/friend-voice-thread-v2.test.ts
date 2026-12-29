@@ -10,6 +10,7 @@ import {
   OPENING_ATTEMPT_TIMEOUT_MS,
   createFriendVoiceComposer,
   friendFactSlots,
+  friendReplySchemaForTurn,
   friendVoiceContext,
   friendVoiceSystem,
   judgeFriendReply,
@@ -137,10 +138,16 @@ describe('dark: the model reads what it read before VIL-721', () => {
   });
 
   it('keeps the tool schema without any VIL-721 field', () => {
-    const schema = onboardingReplyToolSchema({ step: 'email' });
+    const schema = onboardingReplyToolSchema({ step: 'email' }) as unknown as {
+      properties: {
+        children: { items: { properties: Record<string, unknown> } };
+      } & Record<string, unknown>;
+    };
     for (const field of ['activities', 'activitiesNone', 'connectGoogle', 'googleLater']) {
       expect(schema.properties).not.toHaveProperty(field);
     }
+    expect(schema.properties.children.items.properties).not.toHaveProperty('theirs');
+    expect(schema.properties.children.items.properties).not.toHaveProperty('corrects');
   });
 
   it('keeps the system prompt without the in-thread addendum', async () => {
@@ -284,6 +291,50 @@ describe('lit: the in-thread walk', () => {
     };
     expect(schema.properties.activities.items.properties.health).toEqual({ type: 'boolean' });
     expect(schema.properties.activities.items.required).toEqual(['activity']);
+  });
+
+  it('tells the model to put a newly named child of theirs in children', async () => {
+    lit();
+    const addendum = (await loadCronSkill('onboarding-friend-thread-v2')).instructions;
+    expect(addendum).toMatch(/another of their children/i);
+    expect(addendum).toMatch(/put that child in `children`/i);
+    expect(addendum).toMatch(/later mention of that same child/i);
+    expect(addendum).toMatch(/only this family's own children/i);
+    expect(addendum).toMatch(/once each/i);
+    expect(addendum).toMatch(/`theirs` true/i);
+    const schema = onboardingReplyToolSchema({ step: 'activities' }) as unknown as {
+      properties: {
+        children: { items: { properties: { theirs?: { description?: string } } } };
+      };
+    };
+    expect(schema.properties.children.items.properties.theirs?.description).toMatch(
+      /this family's own children/i,
+    );
+  });
+
+  it('tells the model to restate the earlier activity on a cheaper or Sunday refinement', async () => {
+    lit();
+    const addendum = (await loadCronSkill('onboarding-friend-thread-v2')).instructions;
+    expect(addendum).toMatch(/anything cheaper/i);
+    expect(addendum).toMatch(/what about Sunday/i);
+    expect(addendum).toMatch(/set `findKeywords` again/i);
+    const schema = (await friendReplySchemaForTurn({ step: 'activities' })) as unknown as {
+      properties: {
+        findKeywords?: { description?: string };
+        findAsk?: { description?: string };
+        findDay?: unknown;
+        findTimeOfDay?: unknown;
+        findMaxPrice?: unknown;
+      };
+    };
+    expect(schema.properties.findKeywords?.description).toMatch(/anything cheaper/i);
+    expect(schema.properties.findKeywords?.description).toMatch(/what about Sunday/i);
+    expect(schema.properties.findAsk?.description).toMatch(/anything cheaper/i);
+    expect(addendum).toMatch(/follow-up that adjusts one limit/i);
+    expect(addendum).toMatch(/stand-alone request that restates the limits/i);
+    expect(schema.properties.findDay).toBeTruthy();
+    expect(schema.properties.findTimeOfDay).toBeTruthy();
+    expect(schema.properties.findMaxPrice).toBeTruthy();
   });
 
   it('keeps the neighbourhood the model set for a find', () => {
@@ -431,6 +482,49 @@ describe('lit: the judge on the one-link ask', () => {
     expect(bubbles.some((bubble) => bubble.includes('Agincourt Cmty Rec Centre'))).toBe(true);
     expect(bubbles.every((bubble) => !bubble.endsWith(','))).toBe(true);
     expect(settled.text.replace(/\s+/g, ' ').trim()).toBe(venue);
+  });
+
+  it('keeps a bubble that ends without a period separate from the next bubble', () => {
+    lit();
+    const line =
+      '{"name":"Young Artist","ageFit":"Age at least 6 yrs but less than 13 yrs","when":"Saturdays 9:30 AM - 10:30 AM","venue":"Jenner Jean-Marie Community Centre","price":"$63.72","openings":7,"misses":["price"],"ref":"link-3a0041"}';
+    const reply =
+      'Nothing fits under $20 for Saturday mornings in the east end.\n\nClosest is Young Artist at Jenner Jean-Marie, Sat 9:30-10:30 AM, $63.72 [link-3a0041]\n\nWould another day or a higher budget work for Ada?';
+    const middle = reply.split('\n\n')[1] ?? '';
+    expect(middle.length).toBeGreaterThan(80);
+    expect(middle.endsWith('.')).toBe(false);
+    const settled = settleLitWalkReply(reply);
+    expect(settled.settled).toBe(true);
+    expect(settled.text).not.toMatch(/\[link-3a0041\] Would/u);
+    const bubbles = settled.text.split('\n\n');
+    expect(bubbles.some((bubble) => bubble.startsWith('Would another day'))).toBe(true);
+    expect(bubbles.every((bubble) => bubble.length <= 120)).toBe(true);
+    const retry =
+      'Nothing came up under $20 for Saturday mornings in the east end.\n\nClosest is Young Artist at Jenner Jean-Marie, Sat 9:30–10:30 AM, $63.72 [link-3a0041]\n\nWant to look at another day or a higher budget?';
+    const settledRetry = settleLitWalkReply(retry);
+    expect(settledRetry.text).not.toMatch(/\[link-3a0041\] Want/u);
+    expect(settledRetry.text.split('\n\n').some((bubble) => bubble.startsWith('Want to look'))).toBe(
+      true,
+    );
+    const find = blank({
+      step: 'activities',
+      parentWords:
+        "Can you find a Saturday morning class for Ada, my 7-year-old, under $20? Just looking, don't sign her up.",
+      children: [{ name: 'Ada', ageMonths: 84 }],
+      ageMonths: [84],
+      agesLabel: 'Ada, 7',
+      placeLabel: 'Toronto',
+      findLines: [line],
+      search: { ran: true, empty: true },
+    });
+    expect(
+      judgeFriendReply(settled.text, find, {
+        lengthSettled: true,
+        parentAsked: true,
+        saysNothing: true,
+        asksHalePrice: false,
+      }),
+    ).toEqual({ ok: true });
   });
 
   it('sends an answer to their question without the connect ask', () => {
