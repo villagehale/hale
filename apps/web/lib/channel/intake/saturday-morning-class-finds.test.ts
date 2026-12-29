@@ -60,12 +60,13 @@ function catalogRow(input: {
   open: number;
   enrolled: number;
   venue: string;
+  day?: string;
 }): ActiveNetItem {
   return {
     id: input.id,
     name: input.name,
     age_description: input.age,
-    days_of_week: 'Sat',
+    days_of_week: input.day ?? 'Sat',
     time_range: input.time,
     date_range: 'January 23, 2027',
     date_range_end: '2027-01-23',
@@ -110,13 +111,56 @@ const YOUNG_ARTIST = catalogRow({
   venue: 'Gord and Irene Risk Cmty Rec Centre',
 });
 
-function catalogClient(rowsFor: (keyword: string) => ActiveNetItem[]): TorontoRecClient {
+const ADAPTED_YOUNG_ARTIST = catalogRow({
+  id: 221916,
+  name: 'Adapted Young Artist',
+  age: 'Age at least 6 yrs but less than 13 yrs,',
+  time: '10:00 AM - 11:00 AM',
+  fee: '$63.72',
+  open: 6,
+  enrolled: 2,
+  venue: 'Centennial Park Cmty Rec Centre',
+});
+
+const SUNDAY_ART: ActiveNetItem = {
+  ...catalogRow({
+    id: 204610,
+    name: 'Sunday Young Artist',
+    age: 'Age at least 6 yrs but less than 13 yrs,',
+    time: '10:00 AM - 11:00 AM',
+    fee: '$18.00',
+    open: 5,
+    enrolled: 1,
+    venue: 'East York Cmty Centre',
+  }),
+  days_of_week: 'Sun',
+};
+
+const CHEAPER_ART = catalogRow({
+  id: 204611,
+  name: 'Art Studio Drawing',
+  age: 'Age at least 6 yrs but less than 13 yrs,',
+  time: '10:00 AM - 11:00 AM',
+  fee: '$12.00',
+  open: 4,
+  enrolled: 1,
+  venue: 'East York Cmty Centre',
+});
+
+function catalogClient(
+  rowsFor: (keyword: string) => ActiveNetItem[],
+  seenKeywords?: string[],
+): TorontoRecClient {
   return {
     async activeNet(input) {
+      seenKeywords?.push(input.keyword);
       const days = (input as { daysOfWeek?: string | null }).daysOfWeek;
-      const rows = rowsFor(input.keyword).filter((row) =>
-        days === '0000001' ? (row.days_of_week ?? '').toLowerCase().includes('sat') : true,
-      );
+      const rows = rowsFor(input.keyword).filter((row) => {
+        const day = (row.days_of_week ?? '').toLowerCase();
+        if (days === '0000001') return day.includes('sat');
+        if (days === '1000000') return day.includes('sun');
+        return true;
+      });
       const page = input.page ?? 1;
       return rows.slice((page - 1) * 20, page * 20);
     },
@@ -129,12 +173,12 @@ function catalogClient(rowsFor: (keyword: string) => ActiveNetItem[]): TorontoRe
   };
 }
 
-function classFinder(rowsFor: (keyword: string) => ActiveNetItem[]) {
+function classFinder(rowsFor: (keyword: string) => ActiveNetItem[], seenKeywords?: string[]) {
   return createActivityFinder(
     () => {
       throw new Error('model');
     },
-    { torontoClient: catalogClient(rowsFor) },
+    { torontoClient: catalogClient(rowsFor, seenKeywords) },
   );
 }
 
@@ -301,7 +345,7 @@ it('after an art turn, a fresh Saturday morning ask returns a fitting class with
 
 it('a Saturday morning art search with no fit returns one open age-fit alternative', async () => {
   const seenLines: string[] = [];
-  const finder = classFinder(() => [TEXTURE_ART, YOUNG_ARTIST]);
+  const finder = classFinder(() => [ADAPTED_YOUNG_ARTIST, TEXTURE_ART, YOUNG_ARTIST]);
   const { fake, transport, deps } = harness(finder);
   deps.friendVoice = {
     async compose(input) {
@@ -352,4 +396,112 @@ it('a Saturday morning art search with no fit returns one open age-fit alternati
   expect(row.openings).toBe(7);
   expect(row.misses).toEqual(['price']);
   expect(seenLines[0]).not.toMatch(/Winter Texture Art/);
+  expect(seenLines[0]).not.toMatch(/Adapted Young Artist/);
+});
+
+it('after an art turn, anything cheaper keeps the art search', async () => {
+  const seenKeywords: string[] = [];
+  const seenLines: string[] = [];
+  const finder = classFinder((keyword) => {
+    if (keyword === 'art') return [YOUNG_ARTIST, CHEAPER_ART];
+    return [LIGHT_CIRCUIT, YOUNG_ARTIST, CHEAPER_ART];
+  }, seenKeywords);
+  const { fake, transport, deps } = harness(finder);
+  deps.friendVoice = {
+    async compose(input) {
+      const words = input.parentWords.trim();
+      if (/anything cheaper/i.test(words)) {
+        if (input.search?.ran === true) seenLines.push(...input.findLines);
+        const capture: OnboardingCapture = {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          language: 'en',
+          findAsk: 'art',
+          findKeywords: ['art'],
+          findArea: 'east end',
+          findPreferCheap: true,
+        };
+        const line = input.findLines.find((text) => /Studio Drawing/.test(text));
+        const named = line ? (JSON.parse(line) as { name?: string; price?: string }) : null;
+        return withModelFields(input, {
+          reply: named?.name
+            ? `${named.name} is the cheaper art class, at ${named.price}.\n\nWant that one?`
+            : 'Looking for a cheaper art class.',
+          asks: true,
+          capture,
+        });
+      }
+      return classVoice(input);
+    },
+  };
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+
+  await say('Hey Hale');
+  await say('Toronto east end, Ada is 7');
+  await say('Can you find an art class?');
+  seenKeywords.length = 0;
+  const before = transport.bodies().length;
+  await say('anything cheaper?');
+
+  expect(seenKeywords.some((keyword) => keyword === 'art')).toBe(true);
+  expect(seenKeywords.some((keyword) => keyword === '')).toBe(false);
+  expect(seenLines.some((line) => /Studio Drawing/.test(line))).toBe(true);
+  expect(seenLines.some((line) => /Light Circuit/.test(line))).toBe(false);
+  const sent = transport.bodies().slice(before).join('\n');
+  expect(sent).toMatch(/Studio Drawing/);
+  expect(sent).not.toMatch(/Light Circuit/);
+});
+
+it('after an art turn, what about Sunday keeps the art search', async () => {
+  const seenKeywords: string[] = [];
+  const seenLines: string[] = [];
+  const finder = classFinder((keyword) => {
+    if (keyword === 'art') return [YOUNG_ARTIST, SUNDAY_ART];
+    return [LIGHT_CIRCUIT, SUNDAY_ART];
+  }, seenKeywords);
+  const { fake, transport, deps } = harness(finder);
+  deps.friendVoice = {
+    async compose(input) {
+      const words = input.parentWords.trim();
+      if (/what about Sunday/i.test(words)) {
+        if (input.search?.ran === true) seenLines.push(...input.findLines);
+        const capture: OnboardingCapture = {
+          ...EMPTY_ONBOARDING_CAPTURE,
+          language: 'en',
+          findAsk: 'art',
+          findKeywords: ['art'],
+          findArea: 'east end',
+          findDay: 'sunday',
+          findWindow: 'sunday',
+        };
+        const line = input.findLines.find((text) => /Sunday Young Artist/.test(text));
+        const named = line ? (JSON.parse(line) as { name?: string }) : null;
+        return withModelFields(input, {
+          reply: named?.name
+            ? `${named.name} is a Sunday art class.\n\nWant that one?`
+            : 'Looking for a Sunday art class.',
+          asks: true,
+          capture,
+        });
+      }
+      return classVoice(input);
+    },
+  };
+  const say = (body: string) =>
+    handleInboundSms(fake.db, inbound(transport, body), { ...deps, now: new Date(NOW) });
+
+  await say('Hey Hale');
+  await say('Toronto east end, Ada is 7');
+  await say('Can you find an art class?');
+  seenKeywords.length = 0;
+  const before = transport.bodies().length;
+  await say('what about Sunday?');
+
+  expect(seenKeywords.some((keyword) => keyword === 'art')).toBe(true);
+  expect(seenKeywords.some((keyword) => keyword === '')).toBe(false);
+  expect(seenLines.some((line) => /Sunday Young Artist/.test(line))).toBe(true);
+  expect(seenLines.some((line) => /Light Circuit/.test(line))).toBe(false);
+  const sent = transport.bodies().slice(before).join('\n');
+  expect(sent).toMatch(/Sunday Young Artist/);
+  expect(sent).not.toMatch(/Light Circuit/);
 });

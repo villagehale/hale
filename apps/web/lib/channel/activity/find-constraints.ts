@@ -133,11 +133,18 @@ function requireOpenSpots(constraints: FindConstraintInput): boolean {
   );
 }
 
+/** Catalog marked this pick adapted. A general ask keeps a general row when one is there. */
+function preferGeneralPrograms<T extends { pick: ActivityPick }>(entries: readonly T[]): T[] {
+  const general = entries.filter((entry) => entry.pick.adapted !== true);
+  return general.length > 0 ? general : [...entries];
+}
+
 /**
  * Fits stay unmarked. When none fit, one closest open alternative keeps its
  * miss keys so the model can say what is closest. A miss is never returned as
  * an unmarked fit. A full or out-of-age row is not the alternative when an
- * open age-fit row is there.
+ * open age-fit row is there. An adapted catalog program is not the fit or the
+ * alternative when a general program is still there.
  */
 export function rankPicksByConstraints(
   picks: readonly ActivityPick[],
@@ -152,12 +159,12 @@ export function rankPicksByConstraints(
     open: pickIsOpen(pick),
     ageFit: !pickConstraintMisses(pick, { ageMonths: constraints.ageMonths }).includes('age'),
   }));
-  const fits = scored.filter(
-    (entry) => entry.misses.length === 0 && (!openRequired || entry.open),
+  const fits = preferGeneralPrograms(
+    scored.filter((entry) => entry.misses.length === 0 && (!openRequired || entry.open)),
   );
   if (fits.length > 0) return fits.map((entry) => entry.pick);
   const open = scored.filter((entry) => entry.open);
-  const pool = open.length > 0 ? open : scored;
+  const pool = preferGeneralPrograms(open.length > 0 ? open : scored);
   const ranked = [...pool].sort((left, right) => {
     if (left.ageFit !== right.ageFit) return left.ageFit ? -1 : 1;
     if (left.misses.length !== right.misses.length) return left.misses.length - right.misses.length;

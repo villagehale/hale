@@ -1862,6 +1862,39 @@ describe('City of Toronto recreation catalogs', () => {
     expect(read.picks[0]?.price).toBe('$63.72');
   });
 
+  it('does not offer Adapted Young Artist as the Saturday art alternative when Young Artist is open', async () => {
+    const adapted = catalogRow({
+      id: 221916,
+      name: 'Adapted Young Artist',
+      day: 'Sat',
+      time: '10:00 AM - 11:00 AM',
+      age: 'Age at least 6 yrs but less than 13 yrs,',
+      fee: '$63.72',
+      open: 6,
+      enrolled: 2,
+      venue: 'Centennial Park Cmty Rec Centre',
+    });
+    const client = pagedCatalogClient([adapted, textureArt(), youngArtistOverBudget()]);
+    const read = await readTorontoRec(
+      { ...QUERY, subject: 'art', today: '2026-12-29 (Tuesday)' },
+      {
+        ageMonths: [84],
+        client,
+        program: 'keyword',
+        keyword: 'art',
+        day: 'saturday',
+        time: 'morning',
+        maxPrice: 20,
+      },
+    );
+    expect(read.status).toBe('picks');
+    if (read.status !== 'picks' || !read.picks) throw new Error('expected picks');
+    expect(read.picks).toHaveLength(1);
+    expect(read.picks[0]?.name).toBe('Young Artist');
+    expect(read.picks[0]?.adapted).toBeUndefined();
+    expect(read.picks[0]?.misses).toEqual(['price']);
+  });
+
   it('falls through to web search when the catalog cannot be read', async () => {
     let calls = 0;
     const finder = createActivityFinder(

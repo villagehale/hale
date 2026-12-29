@@ -10,6 +10,7 @@ import {
   OPENING_ATTEMPT_TIMEOUT_MS,
   createFriendVoiceComposer,
   friendFactSlots,
+  friendReplySchemaForTurn,
   friendVoiceContext,
   friendVoiceSystem,
   judgeFriendReply,
@@ -284,6 +285,20 @@ describe('lit: the in-thread walk', () => {
     };
     expect(schema.properties.activities.items.properties.health).toEqual({ type: 'boolean' });
     expect(schema.properties.activities.items.required).toEqual(['activity']);
+  });
+
+  it('tells the model to restate the earlier activity on a cheaper or Sunday refinement', async () => {
+    lit();
+    const addendum = (await loadCronSkill('onboarding-friend-thread-v2')).instructions;
+    expect(addendum).toMatch(/anything cheaper/i);
+    expect(addendum).toMatch(/what about Sunday/i);
+    expect(addendum).toMatch(/set `findKeywords` again/i);
+    const schema = (await friendReplySchemaForTurn({ step: 'activities' })) as unknown as {
+      properties: { findKeywords?: { description?: string }; findAsk?: { description?: string } };
+    };
+    expect(schema.properties.findKeywords?.description).toMatch(/anything cheaper/i);
+    expect(schema.properties.findKeywords?.description).toMatch(/what about Sunday/i);
+    expect(schema.properties.findAsk?.description).toMatch(/anything cheaper/i);
   });
 
   it('keeps the neighbourhood the model set for a find', () => {
