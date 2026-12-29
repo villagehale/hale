@@ -15,9 +15,10 @@ import { saveProviderCredentials } from '../credentials/store';
 import { AUTHORIZED_SIGNUP_ENABLED_ENV } from '../flag';
 import { runAuthorizedSignup } from '../run';
 import { askStamp, recordSignupOffer } from '../store';
+import { finishStaleFieldDecisions } from './fill-ask';
 import { REGISTRATION_PLAN_RUN_ENABLED_ENV } from './flag';
 import type { PlanReader, PlanReading } from './reader';
-import { claimDuePlan } from './store';
+import { approveSignupPlan, claimDuePlan } from './store';
 import type { PlanReplyFacts, PlanReplyWriter } from './writer';
 
 const KEY = Buffer.alloc(32, 4).toString('base64');
@@ -368,4 +369,279 @@ describe('a plan yes that still needs a field', () => {
     expect(models.written.filter((row) => row.moment === 'approved')).toHaveLength(1);
     expect(again.reply).not.toBe('reply for approved');
   });
+
+  it('a take-back during the field-decision hold cancels the plan and does not ask a field', async () => {
+    const f = await family();
+    const yesId = await leaveFieldDecisionHold(f);
+    const models = fakes();
+    const takeBack: PlanReader = {
+      read: vi.fn(async () => ({ verdict: 'take_back' as const, named: null })),
+    };
+    const result = await runAuthorizedSignup(
+      db.database,
+      {
+        familyId: f.familyId,
+        parentUserId: f.parentUserId,
+        body: "actually don't sign her up",
+        inboundChannelMessageId: await inbound(f, "actually don't sign her up"),
+        existingThread: true,
+        now: new Date(NOW.getTime() + 1000),
+      },
+      { ...models, planReader: takeBack },
+    );
+    expect(yesId).toBeTruthy();
+    expect(takeBack.read).toHaveBeenCalled();
+    expect(result.outcome).toBe('plan_cancelled');
+    expect(result.reply).toBe('reply for cancelled');
+    expect(models.asked).toEqual([]);
+    const [offer] = await db.database
+      .select({ status: schema.authorizedSignupOffers.status })
+      .from(schema.authorizedSignupOffers)
+      .where(eq(schema.authorizedSignupOffers.id, f.offerId));
+    expect(offer?.status).toBe('handed_back');
+  });
+
+  it('an unrelated message during the hold is read and not swallowed', async () => {
+    const f = await family();
+    await leaveFieldDecisionHold(f);
+    const models = fakes();
+    const unrelated: PlanReader = { read: vi.fn(async () => ({ verdict: 'unrelated' as const })) };
+    const questionId = await inbound(f, 'what time does pickup start?');
+    const result = await runAuthorizedSignup(
+      db.database,
+      {
+        familyId: f.familyId,
+        parentUserId: f.parentUserId,
+        body: 'what time does pickup start?',
+        inboundChannelMessageId: questionId,
+        existingThread: true,
+        now: new Date(NOW.getTime() + 1000),
+      },
+      { ...models, planReader: unrelated },
+    );
+    expect(unrelated.read).toHaveBeenCalled();
+    expect(result.claimed).toBe(false);
+    expect(models.asked).toEqual([]);
+    const [question] = await db.database
+      .select({ signupConsumedAt: schema.channelMessages.signupConsumedAt })
+      .from(schema.channelMessages)
+      .where(eq(schema.channelMessages.id, questionId));
+    expect(question?.signupConsumedAt).toBeNull();
+    const [held] = await db.database
+      .select({ autoRegistration: schema.authorizedSignupOffers.autoRegistration })
+      .from(schema.authorizedSignupOffers)
+      .where(eq(schema.authorizedSignupOffers.id, f.offerId));
+    expect(held?.autoRegistration).toMatchObject({ phase: 'awaiting_field_decision' });
+
+    const sent: string[] = [];
+    const finished = await finishStaleFieldDecisions(
+      db.database,
+      { now: new Date(NOW.getTime() + 61_000) },
+      {
+        fetchRegistrationPage: models.fetchRegistrationPage,
+        fieldAskWrite: models.fieldAskWrite,
+        transport: {
+          send: async (message) => {
+            sent.push(message.body);
+            return {
+              providerMessageId: 'msg-field',
+              transport: 'imessage' as const,
+              chatId: 'chat-1',
+            };
+          },
+        },
+      },
+    );
+    expect(finished).toBe(1);
+    expect(sent).toEqual(['ask for child_last_name']);
+    const [after] = await db.database
+      .select({ autoRegistration: schema.authorizedSignupOffers.autoRegistration })
+      .from(schema.authorizedSignupOffers)
+      .where(eq(schema.authorizedSignupOffers.id, f.offerId));
+    expect(after?.autoRegistration).toMatchObject({ phase: 'awaiting_field' });
+    const [stillOpen] = await db.database
+      .select({ signupConsumedAt: schema.channelMessages.signupConsumedAt })
+      .from(schema.channelMessages)
+      .where(eq(schema.channelMessages.id, questionId));
+    expect(stillOpen?.signupConsumedAt).toBeNull();
+  });
+
+  it('a second turn during the yes does not run the field decision again', async () => {
+    const f = await family();
+    const models = fakes();
+    let releaseFetch: () => void = () => undefined;
+    const fetchGate = new Promise<void>((resolve) => {
+      releaseFetch = resolve;
+    });
+    let fetches = 0;
+    const yesId = await inbound(f, 'yes');
+    const first = runAuthorizedSignup(
+      db.database,
+      {
+        familyId: f.familyId,
+        parentUserId: f.parentUserId,
+        body: 'yes',
+        inboundChannelMessageId: yesId,
+        existingThread: true,
+        now: NOW,
+      },
+      {
+        ...models,
+        fetchRegistrationPage: async () => {
+          fetches += 1;
+          if (fetches === 1) await fetchGate;
+          return { outcome: 'fetched' as const, body: Buffer.from(HTML) };
+        },
+      },
+    );
+    await vi.waitFor(async () => {
+      const [offer] = await db.database
+        .select({ autoRegistration: schema.authorizedSignupOffers.autoRegistration })
+        .from(schema.authorizedSignupOffers)
+        .where(eq(schema.authorizedSignupOffers.id, f.offerId));
+      expect(offer?.autoRegistration).toMatchObject({ phase: 'awaiting_field_decision' });
+    });
+    const unrelated: PlanReader = { read: vi.fn(async () => ({ verdict: 'unrelated' as const })) };
+    const second = await runAuthorizedSignup(
+      db.database,
+      {
+        familyId: f.familyId,
+        parentUserId: f.parentUserId,
+        body: 'what time does pickup start?',
+        inboundChannelMessageId: await inbound(f, 'what time does pickup start?'),
+        existingThread: true,
+        now: new Date(NOW.getTime() + 500),
+      },
+      {
+        ...models,
+        planReader: unrelated,
+        fetchRegistrationPage: async () => {
+          fetches += 1;
+          return { outcome: 'fetched' as const, body: Buffer.from(HTML) };
+        },
+      },
+    );
+    releaseFetch();
+    const firstResult = await first;
+    expect(second.claimed).toBe(false);
+    expect(unrelated.read).toHaveBeenCalled();
+    expect(firstResult.reply).toBe('ask for child_last_name');
+    expect(models.asked).toEqual(['child_last_name']);
+    expect(fetches).toBe(1);
+  });
+
+  it('a group message during the hold does not resume the field decision', async () => {
+    const f = await family();
+    await leaveFieldDecisionHold(f);
+    const models = fakes();
+    const takeBackReader: PlanReader = {
+      read: vi.fn(async () => ({ verdict: 'unrelated' as const })),
+    };
+    const [row] = await db.database
+      .insert(schema.channelMessages)
+      .values({
+        familyId: f.familyId,
+        parentUserId: f.parentUserId,
+        channel: 'imessage',
+        direction: 'in',
+        category: 'reply',
+        status: 'delivered',
+        body: 'what time does pickup start?',
+        inGroup: true,
+        sentAt: NOW,
+      })
+      .returning({ id: schema.channelMessages.id });
+    if (!row) throw new Error('no inbound');
+    const result = await runAuthorizedSignup(
+      db.database,
+      {
+        familyId: f.familyId,
+        parentUserId: f.parentUserId,
+        body: 'what time does pickup start?',
+        inboundChannelMessageId: row.id,
+        existingThread: true,
+        now: new Date(NOW.getTime() + 1000),
+      },
+      { ...models, takeBackReader },
+    );
+    expect(result.claimed).toBe(false);
+    expect(models.asked).toEqual([]);
+    expect(takeBackReader.read).toHaveBeenCalled();
+  });
+
+  it('retries the authorizing yes and finishes a hold left by a crash', async () => {
+    const f = await family();
+    const yesId = await leaveFieldDecisionHold(f);
+    const models = fakes();
+    const retried = await runAuthorizedSignup(
+      db.database,
+      {
+        familyId: f.familyId,
+        parentUserId: f.parentUserId,
+        body: 'yes',
+        inboundChannelMessageId: yesId,
+        existingThread: true,
+        now: new Date(NOW.getTime() + 1000),
+      },
+      models,
+    );
+    expect(retried.reply).toBe('ask for child_last_name');
+    expect(models.asked).toEqual(['child_last_name']);
+  });
+
+  it('keeps auto-registration state the plan already had when the hold is written', async () => {
+    const f = await family();
+    await db.database
+      .update(schema.authorizedSignupOffers)
+      .set({
+        autoRegistration: {
+          phase: 'ready',
+          parentSaidYes: false,
+          accountLinkSent: false,
+          pendingField: null,
+          pendingPageField: null,
+          asked: [],
+          askedPageKeys: [],
+          pageQueue: [],
+          accountUsername: null,
+          actions: [],
+          hasStoredLogin: true,
+          required: ['child_last_name'],
+        },
+      })
+      .where(eq(schema.authorizedSignupOffers.id, f.offerId));
+    await leaveFieldDecisionHold(f);
+    const [offer] = await db.database
+      .select({ autoRegistration: schema.authorizedSignupOffers.autoRegistration })
+      .from(schema.authorizedSignupOffers)
+      .where(eq(schema.authorizedSignupOffers.id, f.offerId));
+    expect(offer?.autoRegistration).toMatchObject({
+      phase: 'awaiting_field_decision',
+      hasStoredLogin: true,
+      required: ['child_last_name'],
+    });
+  });
 });
+
+async function leaveFieldDecisionHold(f: {
+  familyId: string;
+  parentUserId: string;
+  offerId: string;
+}): Promise<string> {
+  const yesId = await inbound(f, 'yes');
+  const approved = await approveSignupPlan(db.database, {
+    offerId: f.offerId,
+    familyId: f.familyId,
+    parentUserId: f.parentUserId,
+    messageId: yesId,
+    choiceIds: ['205038-tue-1845'],
+    maxPriceCents: 6210,
+    opensAt: NOW,
+    waiverAccepted: true,
+    alreadyOpen: true,
+    holdFieldDecision: true,
+    now: NOW,
+  });
+  if (!approved.ok) throw new Error(approved.reason);
+  return yesId;
+}

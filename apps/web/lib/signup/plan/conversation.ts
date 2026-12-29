@@ -14,7 +14,7 @@ import {
 } from '../asks';
 import { autoRegistrationEnabled } from '../auto-registration/flag';
 import type { writeFieldAsk } from '../auto-registration/parent-ask';
-import { clearFieldDecisionHold } from '../auto-registration/persist';
+import { clearFieldDecisionHold, releaseFieldDecisionClaim } from '../auto-registration/persist';
 import {
   browserUseSignupHardeningEnabled,
   browserUseSignupPaymentEnabled,
@@ -50,7 +50,7 @@ import {
 } from '../terms/store';
 import type { SignupTermsShown } from '../terms/types';
 import type { SignupSession } from '../types';
-import { fieldAskAfterPlanYes } from './fill-ask';
+import { decideFieldsAfterClaim, fieldAskAfterPlanYes } from './fill-ask';
 import { type MismatchReader, createMismatchReader } from './mismatch-reader';
 import { noticeOpensAt } from './open-clock';
 import { hasPlanNotice } from './prep';
@@ -304,8 +304,34 @@ export async function runPlanAsk(
       readAudit: planReadAuditOf(reading),
     });
   }
-  const parked = await fieldAskAfterPlanYes(database, input, plan, deps);
-  if (parked) return parked;
+  const parked = holdFieldDecision
+    ? await decideFieldsAfterClaim(database, input, plan, deps)
+    : await fieldAskAfterPlanYes(database, input, plan, deps);
+  if (parked === 'busy') {
+    return {
+      claimed: true,
+      outcome: 'awaiting_parent',
+      reply: null,
+      deliverOnThread: false,
+      unsent: 'reply_unwritten',
+    };
+  }
+  if (parked && parked !== 'no_field') return parked;
+  const approvedReply = await reply(database, input, deps, plan, 'approved', {
+    choiceIds: reading.choiceIds,
+    maxPriceCents: reading.maxPriceCents,
+    waiverAccepted: reading.waiverAccepted,
+    boundBy,
+    readAudit: planReadAuditOf(reading),
+  });
+  if (holdFieldDecision && approvedReply.unsent) {
+    await releaseFieldDecisionClaim(database, {
+      offerId: plan.offerId,
+      familyId: input.familyId,
+      now: input.now,
+    });
+    return approvedReply;
+  }
   if (holdFieldDecision) {
     await clearFieldDecisionHold(database, {
       offerId: plan.offerId,
@@ -313,13 +339,7 @@ export async function runPlanAsk(
       now: input.now,
     });
   }
-  return reply(database, input, deps, plan, 'approved', {
-    choiceIds: reading.choiceIds,
-    maxPriceCents: reading.maxPriceCents,
-    waiverAccepted: reading.waiverAccepted,
-    boundBy,
-    readAudit: planReadAuditOf(reading),
-  });
+  return approvedReply;
 }
 
 /** The plan as its reader sees it, in the private thread and outside it. */
@@ -738,16 +758,20 @@ async function approveOnTerms(
       readAudit,
     });
   }
-  const parked = await fieldAskAfterPlanYes(database, input, plan, deps);
-  if (parked) return parked;
-  if (holdFieldDecision) {
-    await clearFieldDecisionHold(database, {
-      offerId: plan.offerId,
-      familyId: input.familyId,
-      now: input.now,
-    });
+  const parked = holdFieldDecision
+    ? await decideFieldsAfterClaim(database, input, plan, deps)
+    : await fieldAskAfterPlanYes(database, input, plan, deps);
+  if (parked === 'busy') {
+    return {
+      claimed: true,
+      outcome: 'awaiting_parent',
+      reply: null,
+      deliverOnThread: false,
+      unsent: 'reply_unwritten',
+    };
   }
-  return reply(database, input, deps, plan, 'approved', {
+  if (parked && parked !== 'no_field') return parked;
+  const approvedReply = await reply(database, input, deps, plan, 'approved', {
     choiceIds: reading.choiceIds,
     maxPriceCents: boundPriceCents(approved),
     waiverAccepted: reading.waiverAccepted,
@@ -755,6 +779,22 @@ async function approveOnTerms(
     boundBy,
     readAudit,
   });
+  if (holdFieldDecision && approvedReply.unsent) {
+    await releaseFieldDecisionClaim(database, {
+      offerId: plan.offerId,
+      familyId: input.familyId,
+      now: input.now,
+    });
+    return approvedReply;
+  }
+  if (holdFieldDecision) {
+    await clearFieldDecisionHold(database, {
+      offerId: plan.offerId,
+      familyId: input.familyId,
+      now: input.now,
+    });
+  }
+  return approvedReply;
 }
 
 /**

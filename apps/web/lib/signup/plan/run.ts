@@ -87,6 +87,7 @@ import { pageUnheardPlan } from '../unheard';
 import { registrationUrlAllowed } from '../url';
 import { recordVerifiedRegistration } from '../verified-confirmation';
 import { childFirstName, parentTimeZone } from './conversation';
+import { finishStaleFieldDecisions } from './fill-ask';
 import {
   registrationPlanAtOpenEnabled,
   registrationPlanRunEnabled,
@@ -462,6 +463,10 @@ export async function runDueSignupPlans(
   deps: PlanRunDeps,
 ): Promise<PlanSweepResult> {
   if (!registrationPlanRunEnabled(undefined)) return { skipped: 'flag_off', plans: [] };
+  const finishedHolds = await finishStaleFieldDecisions(database, { now: input.now }, deps);
+  if (finishedHolds > 0) {
+    console.info({ finishedHolds }, 'signup plans: finished a field decision the yes left open');
+  }
   const runner = deps.runner;
   if (!runner) {
     const unnoticed = await deliverUnnoticedPlanEndings(database, deps.notifyParent);

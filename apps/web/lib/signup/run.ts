@@ -49,6 +49,7 @@ import {
   loadFieldDecisionHold,
   loadPersistedAuto,
   loadSignupOffer,
+  releaseFieldDecisionClaim,
   savePersistedAuto,
 } from './auto-registration/persist';
 import { handWalkthrough, oneShotAutoRegistration } from './auto-registration/turn';
@@ -121,7 +122,7 @@ import {
   runPlanAsk,
   runPlanTakeBack,
 } from './plan/conversation';
-import { fieldAskAfterPlanYes, sendApprovedAfterLastField } from './plan/fill-ask';
+import { decideFieldsAfterClaim, sendApprovedAfterLastField } from './plan/fill-ask';
 import type { PlanPrepWriter } from './plan/prep';
 import { bindProviderEmailSender } from './plan/provider-email';
 import { untrustedActivityLabel } from './plan/reader';
@@ -360,9 +361,9 @@ function signupTurnHandled(result: SignupRunResult): boolean {
 }
 
 /**
- * A yes already stored the plan and left the field decision unfinished. A retry
- * finishes that decision. A yes on a planned plan reads as unrelated, so this
- * cannot wait for the plan reader.
+ * A yes already stored the plan and left the field decision unfinished. Only a
+ * retry of that authorizing inbound, in the asker's private thread, finishes it.
+ * Any later message is read by the plan ask, including a take-back.
  */
 async function resumeFieldDecision(
   database: Database,
@@ -374,11 +375,27 @@ async function resumeFieldDecision(
     parentUserId: input.parentUserId,
   });
   if (!hold) return null;
-  const asked = await fieldAskAfterPlanYes(database, input, hold, {
+  if ((await yesThread(database, input)) !== 'private') return null;
+  if (
+    !input.inboundChannelMessageId ||
+    input.inboundChannelMessageId !== hold.authorizingMessageId
+  ) {
+    return null;
+  }
+  const asked = await decideFieldsAfterClaim(database, input, hold, {
     ...(deps.fetchRegistrationPage ? { fetchRegistrationPage: deps.fetchRegistrationPage } : {}),
     ...(deps.fieldAskWrite ? { fieldAskWrite: deps.fieldAskWrite } : {}),
   });
-  if (asked) return asked;
+  if (asked === 'busy') {
+    return {
+      claimed: true,
+      outcome: 'awaiting_parent',
+      reply: null,
+      deliverOnThread: false,
+      unsent: 'reply_unwritten',
+    };
+  }
+  if (asked !== 'no_field') return asked;
   const approved = await sendApprovedAfterLastField(
     database,
     {
@@ -389,7 +406,14 @@ async function resumeFieldDecision(
     },
     parkedFromHold(hold),
   );
-  if (approved.unsent) return approved;
+  if (approved.unsent) {
+    await releaseFieldDecisionClaim(database, {
+      offerId: hold.offerId,
+      familyId: input.familyId,
+      now: input.now,
+    });
+    return approved;
+  }
   await clearFieldDecisionHold(database, {
     offerId: hold.offerId,
     familyId: input.familyId,
@@ -515,14 +539,19 @@ async function runAuthorizedSignupTurn(
     }
     return startParkedBrowser(database, input, deps, parked.offer);
   }
-  const heldDecision = await resumeFieldDecision(database, input, deps);
-  if (heldDecision) return heldDecision;
   // VIL-715: a registration's terms are the asker's alone, so a yes counts only in their own
   // thread. Elsewhere only a take-back moves an ask (VIL-760); the coach takes any other turn.
   // That holds for every ask, whatever the pre-flight flag says (VIL-682).
   // A tapback or a poll is already tied to one ask message, so it is not held. A typed yes
   // in the group counts only when that ask was sent in the group.
   const structured = input.askSurface === 'tapback' || input.askSurface === 'poll';
+  // A retry of the authorizing yes finishes a hold the yes left open. A later
+  // message, and any group message, is read below so a take-back still acts and
+  // an unrelated question is not swallowed.
+  if (!structured) {
+    const heldDecision = await resumeFieldDecision(database, input, deps);
+    if (heldDecision) return heldDecision;
+  }
   if (asks.length > 0 && !structured) {
     const thread = await yesThread(database, input);
     if (thread !== 'private') {

@@ -3,7 +3,7 @@ import { type SQL, and, eq, gt, inArray, isNotNull, isNull, lte, not, or, sql } 
 import { isParentHeld } from '~/lib/channel/intake/opt-out-hold';
 import { loadSmsChannelState } from '~/lib/channels/sms-consent-core';
 import { redactSignupAudit } from '../audit';
-import { fieldDecisionHoldState } from '../auto-registration/flow';
+import { FIELD_DECISION_PHASE, fieldDecisionHoldState } from '../auto-registration/flow';
 import {
   type ShareableSignupField,
   ensureSignupConsent,
@@ -159,7 +159,25 @@ export async function approveSignupPlan(
         authorizingMessageId: input.messageId,
         planAlreadyOpen: input.alreadyOpen === true,
         ...(input.holdFieldDecision
-          ? { autoRegistration: { ...fieldDecisionHoldState(), required: [] } }
+          ? {
+              // Keep state the plan already had. The hold only changes the phase.
+              autoRegistration: sql`
+                case
+                  when ${schema.authorizedSignupOffers.autoRegistration} is null
+                    then ${JSON.stringify({
+                      ...fieldDecisionHoldState(),
+                      required: [],
+                      fieldDecisionPrior: null,
+                    })}::jsonb
+                  else ${schema.authorizedSignupOffers.autoRegistration}
+                    || jsonb_build_object(
+                      'phase', ${FIELD_DECISION_PHASE}::text,
+                      'parentSaidYes', true,
+                      'fieldDecisionPrior', ${schema.authorizedSignupOffers.autoRegistration}
+                    )
+                end
+              `,
+            }
           : {}),
         updatedAt: input.now,
       })

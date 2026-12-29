@@ -313,7 +313,15 @@ export interface FieldDecisionHold {
   planOpensAt: Date | null;
   approvedPriceCents: number | null;
   sessions: SignupSession[];
+  /** The inbound that approved the plan. Only a retry of this message resumes the hold. */
+  authorizingMessageId: string | null;
 }
+
+/** A decision claim older than this is a crashed turn, and the next turn may take it. */
+export const FIELD_DECISION_LEASE_MS = 120_000;
+
+/** A hold with no live claim is finished by the sweep once it is this old. */
+export const FIELD_DECISION_FALLBACK_MS = 60_000;
 
 /** The yes is stored, and the field decision has not finished. */
 export async function loadFieldDecisionHold(
@@ -333,6 +341,7 @@ export async function loadFieldDecisionHold(
       planOpensAt: offers.planOpensAt,
       approvedPriceCents: offers.approvedPriceCents,
       sessions: offers.sessions,
+      authorizingMessageId: offers.authorizingMessageId,
     })
     .from(offers)
     .where(
@@ -356,10 +365,88 @@ export async function loadFieldDecisionHold(
     planOpensAt: row.planOpensAt,
     approvedPriceCents: row.approvedPriceCents,
     sessions: row.sessions,
+    authorizingMessageId: row.authorizingMessageId,
   };
 }
 
-/** Clears the hold only while the field decision is still open, so a later park stays. */
+/**
+ * One turn owns the field decision. A second turn that arrives while the first
+ * still holds the claim does not fetch the page or send a reply.
+ */
+export async function claimFieldDecision(
+  database: Database,
+  input: { offerId: string; familyId: string; now: Date },
+): Promise<boolean> {
+  const offers = schema.authorizedSignupOffers;
+  const staleBefore = new Date(input.now.getTime() - FIELD_DECISION_LEASE_MS).toISOString();
+  const rows = await database
+    .update(offers)
+    .set({
+      autoRegistration: sql`jsonb_set(coalesce(${offers.autoRegistration}, '{}'::jsonb), '{fieldDecisionClaimedAt}', to_jsonb(${input.now.toISOString()}::text), true)`,
+      updatedAt: input.now,
+    })
+    .where(
+      and(
+        eq(offers.id, input.offerId),
+        eq(offers.familyId, input.familyId),
+        eq(offers.status, 'planned'),
+        sql`${offers.autoRegistration}->>'phase' = ${FIELD_DECISION_PHASE}`,
+        sql`(
+          ${offers.autoRegistration}->>'fieldDecisionClaimedAt' is null
+          or ${offers.autoRegistration}->>'fieldDecisionClaimedAt' < ${staleBefore}
+        )`,
+      ),
+    )
+    .returning({ id: offers.id });
+  return rows.length > 0;
+}
+
+/** Lets a later retry take the decision after this turn could not finish it. */
+export async function releaseFieldDecisionClaim(
+  database: Database,
+  input: { offerId: string; familyId: string; now: Date },
+): Promise<void> {
+  const offers = schema.authorizedSignupOffers;
+  await database
+    .update(offers)
+    .set({
+      autoRegistration: sql`${offers.autoRegistration} - 'fieldDecisionClaimedAt'`,
+      updatedAt: input.now,
+    })
+    .where(
+      and(
+        eq(offers.id, input.offerId),
+        eq(offers.familyId, input.familyId),
+        sql`${offers.autoRegistration}->>'phase' = ${FIELD_DECISION_PHASE}`,
+      ),
+    );
+}
+
+/** True while this offer is still the planned hold the yes wrote. */
+export async function fieldDecisionStillHeld(
+  database: Database,
+  input: { offerId: string; familyId: string },
+): Promise<boolean> {
+  const offers = schema.authorizedSignupOffers;
+  const [row] = await database
+    .select({ id: offers.id })
+    .from(offers)
+    .where(
+      and(
+        eq(offers.id, input.offerId),
+        eq(offers.familyId, input.familyId),
+        eq(offers.status, 'planned'),
+        sql`${offers.autoRegistration}->>'phase' = ${FIELD_DECISION_PHASE}`,
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
+}
+
+/**
+ * Clears the hold only while the field decision is still open, so a later park stays.
+ * State the plan already had is put back.
+ */
 export async function clearFieldDecisionHold(
   database: Database,
   input: { offerId: string; familyId: string; now: Date },
@@ -367,7 +454,15 @@ export async function clearFieldDecisionHold(
   const offers = schema.authorizedSignupOffers;
   await database
     .update(offers)
-    .set({ autoRegistration: null, updatedAt: input.now })
+    .set({
+      autoRegistration: sql`case
+        when ${offers.autoRegistration}->'fieldDecisionPrior' is null
+          or ${offers.autoRegistration}->'fieldDecisionPrior' = 'null'::jsonb
+        then null
+        else ${offers.autoRegistration}->'fieldDecisionPrior'
+      end`,
+      updatedAt: input.now,
+    })
     .where(
       and(
         eq(offers.id, input.offerId),
